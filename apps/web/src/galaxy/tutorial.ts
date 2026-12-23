@@ -95,17 +95,10 @@ export const GALAXY_TUTORIAL_LEVEL = 0;
 
 const ko = (id: string) => boardStar(id).star.ko;
 const groupKo = (id: string) => boardGroup(id).ko;
-/** 받침이 있으면 「이」, 없으면 「가」(한글 끝 글자 기준) */
-export function subject(word: string): string {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0 ? "이" : "가";
-}
 /** 천분율 → 별 값의 몇 % */
 const pct = (permille: number) => `${permille / 10}%`;
 /** 천분율 → 「절반」 또는 몇 %(글에 숫자를 그대로 적지 않고 엔진 표에서 읽는다) */
 const part = (permille: number) => (permille === 500 ? "절반" : pct(permille));
-/** 낱말 뒤 「이에요/예요」(받침에 따라) */
-const isEnding = (word: string) => (subject(word) === "이" ? "이에요" : "예요");
 const lyOf = (id: string) => lyText(boardStar(id).star.ly) ?? "";
 const kOf = (id: string) => `${boardStar(id).star.k.toLocaleString("ko-KR")} K`;
 
@@ -371,7 +364,7 @@ export function compareExplain(
       : by === "hotter"
         ? "푸른 별일수록 뜨겁고 붉은 별일수록 차가워요."
         : "광년이 클수록 멀어요.";
-  return `${name(a)} ${val(a)} · ${name(b)} ${val(b)}. ${why} **${win ? name(win) : ""}**${win ? subject(name(win)) : ""} ${COMPARE_WORD[by]} 별이에요.`;
+  return `${name(a)} ${val(a)} · ${name(b)} ${val(b)}. ${why} ${win ? subj(`**${name(win)}**`) : "****"} ${COMPARE_WORD[by]} 별이에요.`;
 }
 
 /** 8단원 견주기 넷 */
@@ -878,7 +871,7 @@ const BASIC_LESSONS: readonly LessonSource[] = [
         question: "이 선 그림은 어느 별자리일까요?",
         scene: { kind: "sky", group: id },
         ...placed(groupKo(id), others.map(groupKo), at),
-        explain: `**${groupKo(id)}**${isEnding(groupKo(id))}. ${SHAPE_HINTS[id] ?? ""}`,
+        explain: `${copula(`**${groupKo(id)}**`)}. ${SHAPE_HINTS[id] ?? ""}`,
       })),
     ],
   },

@@ -26,10 +26,10 @@ import {
 } from "@game/janggi-engine";
 
 import type { Commentary, GameKit, KitStats, Verdict } from "@/game/kit";
+import { obj } from "@/lib/josa";
 import { anyRound } from "@/stats/achievements";
 import type { RoundRecord } from "@/stats/records";
 import { reviewNotes } from "./review-notes";
-import { obj } from "./study";
 
 export type JanggiKit = GameKit<
   JanggiRules,

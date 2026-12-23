@@ -23,6 +23,8 @@ import {
   type PuzzleState,
 } from "@game/puzzle-core";
 
+import { subj } from "@/lib/josa";
+
 import { setHold } from "../learn/alg-hold";
 import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
 import { centersSolved, goalMet, unpairedEdgeLines } from "../learn/judge";
@@ -114,8 +116,7 @@ function leftMessage(corners: number, edges: number): string {
   const parts: string[] = [];
   if (corners > 0) parts.push(`코너 ${count(corners)}`);
   if (edges > 0) parts.push(`엣지 ${count(edges)}`);
-  const last = corners > 0 && edges === 0 ? corners : edges;
-  return `${parts.join("·")}${last === 1 ? "가" : "이"} 남음`;
+  return `${subj(parts.join("·"))} 남음`;
 }
 
 /**

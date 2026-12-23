@@ -33,7 +33,7 @@ import {
   xyOf,
 } from "@game/janggi-engine";
 import { adviseWith } from "@/game/bot-runner";
-import { topic } from "@/lib/josa";
+import { obj, ro, subj, topic, wa } from "@/lib/josa";
 
 import { threatenedPieces } from "./danger";
 import type { JanggiPuzzle } from "./puzzles";
@@ -199,33 +199,6 @@ function attackers(board: Board, at: number, side: "c" | "h" = "c"): Kind[] {
   return kinds;
 }
 
-/**
- * 끝 글자에 받침이 있나(을/를, 과/와를 고른다). 자리 이름 숫자는 읽는 소리로 본다
- * (0 영·1 일·3 삼·6 육·7 칠·8 팔은 받침이 있다)
- */
-export function hasBatchim(word: string): boolean {
-  const last = word.at(-1) ?? "";
-  if (/[0-9]/.test(last)) return "013678".includes(last);
-  const code = last.charCodeAt(0) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0;
-}
-export const obj = (word: string) => `${word}${hasBatchim(word) ? "을" : "를"}`;
-/** 「이·가」: 받침에 맞춘다(「졸이」·「마가」) */
-const subj = (word: string) => `${word}${hasBatchim(word) ? "이" : "가"}`;
-
-/**
- * 「로·으로」: 받침이 없거나 ㄹ이면 로, 다른 받침이면 으로. 자리 이름 숫자는 읽는 소리로 본다
- * (0 영·3 삼·6 육은 으로, 1 일·7 칠·8 팔은 ㄹ이라 로)
- */
-export function ro(word: string): string {
-  const last = word.at(-1) ?? "";
-  if (/[0-9]/.test(last))
-    return `${word}${"036".includes(last) ? "으로" : "로"}`;
-  const code = last.charCodeAt(0) - 0xac00;
-  const jong = code >= 0 && code <= 11171 ? code % 28 : 0;
-  return `${word}${jong === 0 || jong === 8 ? "로" : "으로"}`;
-}
-
 const names = (kinds: Kind[]) =>
   [...new Set(kinds)].map((k) => KIND_NAMES[k]).join("·");
 
@@ -267,14 +240,11 @@ export function explainFork(board: Board, move: Move): string[] {
     .filter((t) => after[t]?.startsWith("h"))
     .map((t) => ({ at: t, kind: (after[t] as string)[1] as Kind }))
     .sort((a, b) => (b.kind === "K" ? 1 : 0) - (a.kind === "K" ? 1 : 0));
-  const words = targets.map((t) => KIND_NAMES[t.kind]);
   // "차(26)와 궁(15)을"처럼 앞 낱말 받침에 맞춰 와/과, 끝 낱말에 맞춰 을/를을 붙인다.
   const list = targets
     .map((t, i) => {
       const word = `${KIND_NAMES[t.kind]}(${pointName(t.at)})`;
-      if (i === targets.length - 1)
-        return `${word}${hasBatchim(words[i] ?? "") ? "을" : "를"}`;
-      return `${word}${hasBatchim(words[i] ?? "") ? "과" : "와"}`;
+      return i === targets.length - 1 ? obj(word) : wa(word);
     })
     .join(" ");
   const check = targets.some((t) => t.kind === "K");
@@ -571,18 +541,10 @@ export function legBlock(
 
 /** "차(14)"처럼 기물과 자리. 조사는 기물 이름 받침에 맞춘다 */
 function pieceAt(board: Board, at: number, josa: "을" | "이" | "의" | "") {
-  const word = KIND_NAMES[(board[at] as string)[1] as Kind];
-  const tail =
-    josa === "을"
-      ? hasBatchim(word)
-        ? "을"
-        : "를"
-      : josa === "이"
-        ? hasBatchim(word)
-          ? "이"
-          : "가"
-        : josa;
-  return `${word}(${pointName(at)})${tail}`;
+  const word = `${KIND_NAMES[(board[at] as string)[1] as Kind]}(${pointName(at)})`;
+  if (josa === "을") return obj(word);
+  if (josa === "이") return subj(word);
+  return `${word}${josa}`;
 }
 
 /** 포 길 열기를 말로 풀어 준다. 장면에서 엔진으로 만든다 */
@@ -642,11 +604,10 @@ export function explainPin(board: Board, move: Move): string[] {
   const mover = KIND_NAMES[(after[move.to] as string)[1] as Kind];
   const pinnedKind = (after[pin.pinned] as string)[1] as Kind;
   const pinnedName = KIND_NAMES[pinnedKind];
-  const pinnerName = KIND_NAMES[(after[pin.pinner] as string)[1] as Kind];
   const line = xyOf(king)[0] === xyOf(pin.pinned)[0] ? "세로줄" : "가로줄";
   const lines = [
     `${obj(mover)} ${ro(pointName(move.to))}: 한의 ${pieceAt(after, pin.pinned, "을")} 노려요.`,
-    `${pieceAt(after, pin.pinned, "")}${hasBatchim(pinnedName) ? "은" : "는"} 초 ${pinnerName}(${pointName(pin.pinner)})${hasBatchim(pinnerName) ? "과" : "와"} 한의 궁(${pointName(king)}) 사이, 같은 ${line}에 서 있어요. 비키면 궁이 잡혀서 움직일 수 없어요.`,
+    `${topic(pieceAt(after, pin.pinned, ""))} 초 ${wa(pieceAt(after, pin.pinner, ""))} 한의 궁(${pointName(king)}) 사이, 같은 ${line}에 서 있어요. 비키면 궁이 잡혀서 움직일 수 없어요.`,
   ];
   // 그 판의 사실: 한이 어떻게 받아도 잡은 뒤 다시 잡히지 않는지(문제는 그런 판만 고른다), 궁성 밖이라 궁·사가 못 오는지
   if (safeAfterEveryReply(after, pin.pinned)) {

@@ -1,8 +1,9 @@
 import { createJanggiScenario, type Piece, pointAt } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
+import { obj } from "@/lib/josa";
+
 import { reviewNotes } from "./review-notes";
-import { obj } from "./study";
 
 /** 두 궁은 엇갈린 줄에 둔다(빅장이 아니게) */
 const KINGS: Record<string, Piece> = { "95": "cK", "24": "hK" };

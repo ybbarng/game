@@ -11,6 +11,7 @@
  * 값을 받는 스스로 닫는 태그(`<SuitText text={name} />는`) 뒤. JSX에서는 `{topic(x)}`처럼 값과 조사를 함께 내거나
  * `{josaOf(m, obj)}`로 조사만 낸다. 태그 안이 고정 글(`<code>type</code>이`)이거나 속성이 모두 고정 글인 것은
  * 받침이 정해져 있어 보지 않는다.
+ * 같은 파일들에서 받침을 직접 세거나 `? "을" : "를"`처럼 조사 짝에서 고르는 코드도 찾는다(「조사를 직접 고르는 코드」).
  */
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: 소스에서 찾은 템플릿 자리를 글 그대로 적어 견준다
 import { describe, expect, it } from "vitest";
@@ -265,6 +266,70 @@ describe("템플릿 자리·JSX 본문 뒤 조사", () => {
         !key || !tails(key, files[key] as string).some((t) => t.place === place)
       );
     }).map((e) => `${e.file}  ${e.place}`);
+    expect(stale).toEqual([]);
+  });
+});
+
+/** 받침에 따라 갈리는 조사 짝 */
+const PAIRS = [
+  ["이", "가"],
+  ["은", "는"],
+  ["을", "를"],
+  ["과", "와"],
+  ["으로", "로"],
+  ["이에요", "예요"],
+];
+const PAIR = PAIRS.flatMap(([a, b]) => [
+  `"${a}"\\s*:\\s*"${b}"`,
+  `"${b}"\\s*:\\s*"${a}"`,
+]);
+/** 조사를 직접 고르는 꼴: 한글 첫 글자 번호로 받침을 세거나, 「? "을" : "를"」로 짝에서 고른다 */
+const OWN_PICK = new RegExp(
+  `0xac00|\\b44032\\b|\\?\\s*(?:${PAIR.join("|")})`,
+  "gi",
+);
+
+/** 받침을 직접 보지만 조사를 고르는 것이 아닌 파일 */
+const OWN_PICK_EXCEPTIONS = [
+  // 꾸미는 말(「넣을」·「돌아간」)이 ㄴ·ㄹ로 끝나는지 본다
+  "apps/web/src/cube/learn/glossary-333.ts",
+];
+
+const ownPicks = (source: string) =>
+  [...source.matchAll(OWN_PICK)].map((m) => m[0].replace(/\s+/g, " "));
+
+describe("조사를 직접 고르는 코드", () => {
+  it("받침을 직접 세거나 조사 짝에서 고르는 꼴을 찾는다", () => {
+    const source = [
+      "const code = word.charCodeAt(0) - 0xAC00;",
+      'const a = `${who}${who === "지구" ? "와" : "과"} 같아요`;',
+      "const b = last === 1",
+      '  ? "가"',
+      '  : "이";',
+      'const c = parts.length === 1 ? "가" : "는";',
+      "const d = `${obj(name)} 잡아요`;",
+    ].join("\n");
+    expect(ownPicks(source)).toEqual([
+      "0xAC00",
+      '? "와" : "과"',
+      '? "가" : "이"',
+    ]);
+  });
+
+  it("조사는 공용 도우미(`@game/core/josa`)로만 고른다", () => {
+    const problems = Object.entries(files).flatMap(([key, source]) =>
+      OWN_PICK_EXCEPTIONS.includes(repoPath(key))
+        ? []
+        : ownPicks(source).map((place) => `${repoPath(key)}  ${place}`),
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it("예외 파일은 아직 받침을 직접 본다", () => {
+    const stale = OWN_PICK_EXCEPTIONS.filter((file) => {
+      const key = Object.keys(files).find((k) => repoPath(k) === file);
+      return !key || ownPicks(files[key] as string).length === 0;
+    });
     expect(stale).toEqual([]);
   });
 });
