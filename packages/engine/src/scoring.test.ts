@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { presetRules } from "./presets";
-import { type ScoreInput, scoreRound } from "./scoring";
+import { moneyBeforeRound, type ScoreInput, scoreRound } from "./scoring";
 
 const standard = presetRules("standard5");
 
@@ -144,5 +144,36 @@ describe("분배", () => {
     );
     expect(result.money[2]).toBe(0);
     expect(result.money.reduce((a, b) => a + b, 0)).toBe(410);
+  });
+});
+
+describe("끝난 판 앞의 돈", () => {
+  const money = [120, 90, 100, 80, 110];
+
+  it.each([
+    ["여당 승, 프렌드 있음", { ruling: 19 }],
+    ["야당 승, 프렌드 있음", { ruling: 12 }],
+    ["노프렌드", { ruling: 19, friend: null, noFriendDeclared: true }],
+    [
+      "4마(프렌드 없는 규칙)",
+      { ruling: 16, players: [0, 1, 2, 3], friend: null },
+    ],
+    ["6마에서 한 명이 쉼", { ruling: 12, players: [0, 1, 2, 3, 4] }],
+  ])("%s: 결과에서 거꾸로 세면 시작 때와 같다", (_, overrides) => {
+    const start = [...money, 70];
+    const round = input({ ...overrides, money: start });
+    const result = scoreRound(round);
+    expect(result.money).not.toEqual(start);
+    expect(moneyBeforeRound({ ...round, money: result.money, result })).toEqual(
+      start,
+    );
+  });
+
+  it("누군가 0이 됐으면 덜 낸 만큼을 알 수 없어 null이다", () => {
+    const round = input({ ruling: 20, money: [100, 100, 10, 100, 100] });
+    const result = scoreRound(round);
+    expect(
+      moneyBeforeRound({ ...round, money: result.money, result }),
+    ).toBeNull();
   });
 });

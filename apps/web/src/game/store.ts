@@ -6,7 +6,7 @@ import type {
   PresetDeal,
   RuleSet,
 } from "@game/mighty-engine";
-import { isJoker, mightyOf } from "@game/mighty-engine";
+import { isJoker, mightyOf, moneyBeforeRound } from "@game/mighty-engine";
 import { create } from "zustand";
 import { useFairBar } from "@/net/fair-bar";
 import {
@@ -95,7 +95,7 @@ interface GameStore {
     /** 섞는 연출 시간(멘탈 포커로 이미 섞는 연출을 보였으면 남은 만큼) */
     shuffleMs: number;
   } | null;
-  /** 판 시작 때의 돈. 결과 화면에서 변화를 보여 준다 */
+  /** 판 시작 때의 돈. 결과 화면에서 변화를 보여 준다. 알 수 없으면 비어 있다 */
   roundStartMoney: number[];
   busy: boolean;
   notice: string | null;
@@ -146,6 +146,13 @@ let solo: LocalMatch | null = null;
 function clearTimer(): void {
   if (timer !== null) clearTimeout(timer);
   timer = null;
+}
+
+/** 붙인 화면의 판이 시작할 때 돈. 이미 끝난 판이면 결과에서 거꾸로 센다 */
+function startMoneyOf(view: PlayerView): number[] {
+  const { result, declarer } = view;
+  if (!result || declarer === null) return [...view.money];
+  return moneyBeforeRound({ ...view, result, declarer }) ?? [];
 }
 
 export const useGame = create<GameStore>((set, get) => {
@@ -321,7 +328,7 @@ export const useGame = create<GameStore>((set, get) => {
       roundResult: null,
       dealing: null,
       busy: false,
-      roundStartMoney: [...current.money],
+      roundStartMoney: startMoneyOf(current),
       seatNames: options.seatNames,
       network: options.network ?? false,
       invalid: null,

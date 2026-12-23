@@ -289,8 +289,9 @@ export function RoundResultPanel({
                         : "opacity-50",
                   )}
                 >
-                  {delta > 0 ? "+" : ""}
-                  {delta * 10}
+                  {/* 판 앞의 돈을 모르면 0으로 적지 않고 비운다 */}
+                  {startMoney[seat] !== undefined &&
+                    `${delta > 0 ? "+" : ""}${delta * 10}`}
                 </td>
               </tr>
             );
