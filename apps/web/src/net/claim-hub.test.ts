@@ -682,7 +682,7 @@ describe("ClaimHub", () => {
       wire.send = (m, to, onLost) => {
         if ((m as { kind?: string }).kind !== "claim") return send(m, to);
         send(m, "host");
-        onLost?.("g2");
+        t.clock.after(1, () => onLost?.("g2"));
       };
       t.g1.claim({ button: targetOf(0) });
       t.clock.advance(20_000);
