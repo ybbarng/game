@@ -96,12 +96,14 @@ export function ReplayView({
     setReady(true);
   }, [jump, startIndex]);
 
-  // 재생: 화면이 사건을 다 보여 주면 다음 걸음.
+  // 재생: 화면이 사건을 다 보여 주면 다음 걸음. 보여 줄 사건이 없는 걸음(「다음 판」)이나 원카드처럼 화면이 내내 쉬고
+  // 있으면 `idle`이 바뀌지 않으므로 걸음이 바뀔 때마다 다시 건다
+  // biome-ignore lint/correctness/useExhaustiveDependencies: index는 다시 거는 때를 정한다
   useEffect(() => {
     if (!playing || !idle) return;
     const timer = setTimeout(forward, table.pauseMs);
     return () => clearTimeout(timer);
-  }, [playing, idle, forward, table.pauseMs]);
+  }, [playing, idle, index, forward, table.pauseMs]);
 
   const span =
     [...spans].reverse().find((s) => s.start <= index) ?? spans[0] ?? null;
