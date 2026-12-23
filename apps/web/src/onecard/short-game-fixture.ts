@@ -42,13 +42,14 @@ export const SHORT_RULES = {
 /**
  * 판을 끝까지 둔다(fair-room.test.ts의 진행과 같다). 방장은 다시 섞기가 한 번 일어날 때까지 먹고, 그 뒤로는
  * 참가자가 이어 낼 수 있게 되는 카드를 낸다. 참가자는 낼 수 있으면 늘 낸다. 그래서 판이 반드시 끝난다.
- * `beforeStep`은 걸음마다 두기 전에 기다린다
+ * `beforeStep`은 걸음마다 두기 전에 기다린다. `stopped`가 참이 되면 그만 둔다(방장이 새로고침해 이 대국이 멈췄다)
  */
 export async function playToEnd(
   host: AnyHost,
   guest: AnyGuest,
   incidents: unknown[],
   beforeStep?: (state: OnecardState) => Promise<void>,
+  stopped: () => boolean = () => false,
 ): Promise<void> {
   const match = host.match;
   if (!match) throw new Error("시작하지 않았다");
@@ -57,7 +58,7 @@ export async function playToEnd(
   let rejections = 0;
   host.onOwnError(() => rejections++);
   guest.on("rejected", () => rejections++);
-  while (raw().phase !== "over" && incidents.length === 0) {
+  while (raw().phase !== "over" && incidents.length === 0 && !stopped()) {
     await beforeStep?.(raw());
     const state = raw();
     const version = state.version;
@@ -72,6 +73,7 @@ export async function playToEnd(
     const stamp = JSON.stringify([match.current(), guestView()]);
     await until(
       () =>
+        stopped() ||
         incidents.length > 0 ||
         rejections !== rejected ||
         (raw().version !== version &&

@@ -26,9 +26,9 @@ import { type HostRestore, hostedRoom } from "@/net/host-store";
 import { useHeartsTutorialProgress } from "@/tutorial/progress";
 
 import { HEARTS_LEVELS } from "../bots";
+import { leaveHearts } from "../leave-play";
 import { heartsRoom } from "../online";
 import { HEARTS_OPTION_CHOICES } from "../option-choices";
-import { endHeartsSession } from "../session";
 import { heartsRules, useHeartsSettings } from "../settings";
 import { clearHearts, type HeartsSaved, loadHearts, useHearts } from "../store";
 import { HEARTS_LESSONS } from "../tutorial";
@@ -54,21 +54,13 @@ const BG = cn("flex min-h-dvh justify-center p-4", SAFE_P4, HEARTS_BG);
 
 /** 하트(/hearts) */
 export function HeartsApp() {
-  // 판·방을 떠날 때(나가기 단추든 뒤로가기든) 하는 정리
-  function leavePlay() {
-    endHeartsSession();
-    useHearts.setState({
-      seatNames: null,
-      audit: null,
-      hostLeft: false,
-      reconnecting: false,
-      offlineSeats: [],
-    });
-  }
   // 화면마다 브라우저 기록에 남겨 뒤로가기가 바로 전 화면으로 간다(game/screen-history)
   const [screen, setScreen] = useScreenHistory<Screen>(
     { kind: "start" },
-    { leavePlay, restorable: ["options", "rules", "tutorial"] },
+    {
+      leavePlay: leaveHearts,
+      restorable: ["options", "rules", "tutorial"],
+    },
   );
   const [saved, setSaved] = useState<HeartsSaved | null>(null);
   const ruleCode = useHeartsSettings((s) => s.ruleCode);

@@ -243,6 +243,18 @@ describe("그만둔 게임인가(endsWithRetire)", () => {
       endsWithRetire([]),
     ]).toEqual([true, false, false]);
   });
+
+  it("끝내기 뒤에 들어간 청구 묶음은 넘기고 본다", () => {
+    const claims = {
+      seat: 0,
+      action: { type: "claims", batch: 1, shouts: [] },
+    };
+    expect([
+      endsWithRetire([play, retire, claims]),
+      endsWithRetire([play, claims]),
+      endsWithRetire([retire, play, claims]),
+    ]).toEqual([true, false, false]);
+  });
 });
 
 describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
