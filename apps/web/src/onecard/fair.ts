@@ -58,6 +58,15 @@ export const onecardFair: OnecardTableSpec<
     return {
       ...view,
       hand,
+      // 엔진은 결과 손패를 자리 표로 줄 세웠다. 진짜 카드로 다시 계산한 결과와 같게 다시 줄 세운다
+      ...(view.result
+        ? {
+            result: {
+              ...view.result,
+              hands: view.result.hands.map((h) => h && sortOnecards(h)),
+            },
+          }
+        : {}),
       moves: mine
         ? movesOf(
             {

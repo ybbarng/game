@@ -351,7 +351,8 @@ export async function verifyFairLog(
   }
 
   // 다시 계산하지 못한 뒤쪽(끝까지 치지 않은 판)의 내 행동도 내가 보낸 차례 그대로여야 한다. 방장이 내 수를
-  // 지어내 판을 끝까지 친 것처럼 꾸미지 못한다(보냈는데 그만두기에 밀려 빠진 끝쪽 행동은 괜찮다).
+  // 지어내 판을 끝까지 친 것처럼 꾸미지 못한다. 보냈는데 그만두기에 밀려 빠진 끝쪽 행동은 괜찮다. 그만둔 판도 열쇠가
+  // 늦게 와 다 열리면 끝까지 다시 계산하므로, 다시 계산한 길이가 아니라 그만뒀는지로 본다.
   const mine = log
     .filter((e) => e.seat === seat && !game.byClock?.(e.action))
     .map((e) =>
@@ -361,7 +362,10 @@ export async function verifyFairLog(
   const prefix = sent.slice(0, mine.length);
   if (
     JSON.stringify(prefix) !== JSON.stringify(mine) ||
-    (!partial && !input.inFlight && sent.length !== mine.length)
+    (!partial &&
+      !input.inFlight &&
+      !endsWithRetire(log) &&
+      sent.length !== mine.length)
   )
     return {
       ok: false,

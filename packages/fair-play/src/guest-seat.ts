@@ -16,6 +16,7 @@ import {
   type Incident,
   type PublicView,
   roundDealOf,
+  seatCards,
   whenRevealedOpened,
 } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
@@ -188,7 +189,7 @@ export class FairGuestSeat {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: PlayerView; events: GameEvent[] };
       const round = next.view.roundNumber;
-      const cards = this.device.myCards(round);
+      const cards = seatCards(this.coordinator, this.device, round);
       const real =
         revealSeatView(next.view, cards) ??
         (this.quit.mayHide(round) ? hideUnopenedSeat(next.view, cards) : null);

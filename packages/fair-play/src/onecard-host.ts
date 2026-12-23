@@ -20,7 +20,7 @@ import {
   onecardReshuffleMessage,
 } from "./onecard-table";
 import type { PartySnapshot } from "./protocol";
-import { hideUnopenedHands } from "./quit-views";
+import { hideUnopenedHands, QuitViews } from "./quit-views";
 import { slotOfToken, swapTokens } from "./slot-token";
 import type { SeededTestRandom } from "./test-random";
 
@@ -159,6 +159,8 @@ abstract class OnecardSide<
   readonly deals = new Map<number, OnecardRoundDeal>();
   protected readonly guests: Set<number>;
   protected readonly clock: Clock;
+  /** 게임이 끝났다(그만두기 포함) */
+  protected over = false;
   private busy: BusyReason | null = null;
   private readonly busyListeners = new Set<(busy: BusyReason | null) => void>();
 
@@ -237,9 +239,7 @@ abstract class OnecardSide<
     return () => this.busyListeners.delete(listener);
   }
 
-  /** 게임이 끝났다(그만두기 포함) */
-  protected over = false;
-  /** 더 열 카드를 기다리지 않는다: 다시 섞던 중이어도 섞는 중 표시를 끈다 */
+  /** 게임이 끝났다: 다시 섞던 중이어도 섞는 중 표시를 끈다 */
   protected gameOver(): void {
     this.over = true;
     this.updateBusy();
@@ -293,17 +293,14 @@ abstract class OnecardSide<
   }
 
   /**
-   * 화면 속 자리 표를 이 기기가 아는 카드로. 못 연 카드가 있으면 null. 그만둔 게임(`quit`, 끝 화면은 `retired`)은 덱을
-   * 열지 않으니 못 연 카드를 빼고 돌려준다(quit-views.ts)
+   * `seat` 자리 화면 속 자리 표를 이 기기가 아는 카드로. 못 연 카드가 있으면 null이고, `hide`면 그 카드를 빼고
+   * 돌려준다(그만둔 게임, quit-views.ts)
    */
-  protected reveal(
-    view: View,
-    quit = (view as { retired?: unknown }).retired === true,
-  ): View | null {
+  protected reveal(view: View, seat: number, hide: boolean): View | null {
     const swapped = swapTokens(view, this.deck.knownCards(ROUND));
     if (swapped.missing === 0) return this.spec.refreshView(swapped.value);
-    if (!quit) return null;
-    const hidden = hideUnopenedHands(swapped.value);
+    if (!hide) return null;
+    const hidden = hideUnopenedHands(swapped.value, seat);
     return hidden ? this.spec.refreshView(hidden) : null;
   }
 
@@ -499,15 +496,18 @@ export class OnecardHostTable<
     this.deck.resume(saved.deck);
     if (saved.ended) this.ended = true;
     if (this.spec.gameOver(this.hooks.state())) {
-      this.over = true;
+      this.gameOver();
       this.verify();
     }
   }
 
-  /** 방장 기기 자리(방장·컴퓨터) 화면을 내 카드로 바꾼다. 아직 못 연 카드가 있으면 null */
+  /**
+   * 방장 기기 자리(방장·컴퓨터) 화면을 내 카드로 바꾼다. 아직 못 연 카드가 있으면 null, 그만둔 게임의 끝 화면이면
+   * 그 카드를 뺀다
+   */
   viewFor(seat: number, view: View): View | null {
     if (this.deviceOf(seat) !== 0) return view;
-    return this.reveal(view);
+    return this.reveal(view, seat, isRetired(view));
   }
 
   pendingSeats(state: State): number[] {
@@ -638,6 +638,10 @@ export class OnecardHostTable<
   }
 }
 
+/** 도중에 그만둔 게임의 화면인가 */
+const isRetired = (view: unknown): boolean =>
+  (view as { retired?: unknown }).retired === true;
+
 /** 엔진이 처음 카드를 다시 편 횟수(`flipAgain` 사건) */
 export function flipCount(events: readonly unknown[]): number {
   return events.filter((e) => (e as { type?: string }).type === "flipAgain")
@@ -661,6 +665,15 @@ export class OnecardGuestSeat<
   private started = false;
   /** 받은 차례대로, 앞서 온 열쇠를 다 처리한 뒤에 보는 방장 알림(더미 열기·다시 섞기) */
   private control: Promise<void> = Promise.resolve();
+  /** 방장이 판 끝 열쇠를 모두 공개하라고 했다(`all`). 앞서 온 열쇠를 처리하느라 공개가 조금 늦어도 여기서 안다 */
+  private opening = false;
+  private readonly quit = new QuitViews({
+    revealed: (round) =>
+      (this.opening || this.deck.rounds.get(round)?.allRevealed === true) &&
+      !this.deals.has(round),
+    whenOpened: (round) => this.whenOpened(round),
+    flush: () => this.flush(),
+  });
 
   constructor(
     private readonly options: {
@@ -716,16 +729,19 @@ export class OnecardGuestSeat<
   snapshot(view: View, events: Event[], resync = false): void {
     this.last = view;
     this.queue.push({ view, events: resync ? [] : events });
-    // 그만둔 게임이면 앞에 붙잡아 둔 화면(방금 먹은 카드를 기다리던 것)도 못 연 카드를 빼고 넘긴다. 끝까지 친 게임은
-    // 덱을 모두 여니 기다린다.
-    if ((view as { retired?: unknown }).retired === true) this.gameOver();
+    // 끝까지 친 게임은 덱을 모두 여니 기다린다. 그만둔 게임이면 앞에 붙잡아 둔 화면(방금 먹은 카드를 기다리던 것)도
+    // `quit`이 정하는 때에 못 연 카드를 빼고 넘긴다.
+    if (isRetired(view)) {
+      this.gameOver();
+      this.quit.end(ROUND);
+    }
     this.flush();
   }
 
   private flush(): void {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: View; events: Event[] };
-      const real = this.reveal(next.view, this.over);
+      const real = this.reveal(next.view, this.seat, this.quit.mayHide(ROUND));
       if (!real) return;
       this.queue.shift();
       this.lastReal = real;
@@ -790,7 +806,10 @@ export class OnecardGuestSeat<
         }
         break;
       case "all":
-        if (from === 0) this.later(() => this.deck.revealAll(ROUND));
+        if (from === 0) {
+          this.opening = true;
+          this.later(() => this.deck.revealAll(ROUND));
+        }
         break;
       case "log":
         if (from === 0) {

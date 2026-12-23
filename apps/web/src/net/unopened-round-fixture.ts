@@ -26,7 +26,7 @@ export function forgeHostViews(
  */
 export function neverSends(
   guest: { transport: { send(message: unknown, to?: string): void } },
-  kind: "chain" | "keys",
+  kind: "chain" | "keys" | "handover",
   when: (deal: number) => boolean = () => true,
 ): void {
   const { transport } = guest;
@@ -35,6 +35,32 @@ export function neverSends(
     const m = message as { k?: unknown; deal?: unknown };
     if (m.k === kind && when(Number(m.deal))) return;
     send(message, to);
+  };
+}
+
+/**
+ * 참가자 기기가 판을 다 열려고 공개한 열쇠(`audit`)가 늦게 닿는다(마지막 턴에 잠깐 끊겼다 돌아온 것과 같다).
+ * `count`는 붙잡아 둔 열쇠 메시지 수, `release`를 부르면 그때 모두 보낸다
+ */
+export function delaysOpeningKeys(guest: {
+  transport: { send(message: unknown, to?: string): void };
+}): { count(): number; release(): void } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  const held: [unknown, string | undefined][] = [];
+  let open = false;
+  transport.send = (message, to) => {
+    const m = message as { k?: unknown; reason?: unknown };
+    if (!open && m.k === "keys" && m.reason === "audit")
+      held.push([message, to]);
+    else send(message, to);
+  };
+  return {
+    count: () => held.length,
+    release: () => {
+      open = true;
+      for (const [message, to] of held.splice(0)) send(message, to);
+    },
   };
 }
 

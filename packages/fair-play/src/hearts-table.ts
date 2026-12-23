@@ -20,6 +20,7 @@ import {
   type BusyReason,
   type Incident,
   reportShuffleTamper,
+  seatCards,
   whenRevealedOpened,
 } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
@@ -473,7 +474,13 @@ export class HeartsHostTable {
   /** 방장 기기 자리 화면을 내 카드로 바꾼다 */
   viewFor(seat: number, view: PlayerView): PlayerView | null {
     if (this.deviceOf(seat) !== 0) return view;
-    return revealHeartsView(view, this.device.myCards(view.roundNumber));
+    const cards = seatCards(this.coordinator, this.device, view.roundNumber);
+    const real = revealHeartsView(view, cards);
+    // 그만둔 게임의 끝 화면: 못 연 카드만 뺀다(quit-views.ts)
+    return (
+      real ??
+      (view.phase === "gameOver" ? hideUnopenedHearts(view, cards) : null)
+    );
   }
 
   /**
@@ -785,7 +792,7 @@ export class HeartsGuestSeat {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: PlayerView; events: GameEvent[] };
       const round = next.view.roundNumber;
-      const cards = this.device.myCards(round);
+      const cards = seatCards(this.coordinator, this.device, round);
       const real =
         revealHeartsView(next.view, cards) ??
         (this.quit.mayHide(round)

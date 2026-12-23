@@ -498,6 +498,22 @@ export function whenRevealedOpened(
   });
 }
 
+/**
+ * 화면의 자리 표를 바꿀 카드: 내가 연 카드, 판이 다 열렸으면 모든 자리의 카드. 마이티 끝 화면에는 주공이 버린 카드도
+ * 실려(엔진 `viewOf`), 다른 자리는 판이 열려야 그 카드를 안다
+ */
+export function seatCards(
+  coordinator: {
+    readonly openedDeals: ReadonlyMap<number, ReadonlyMap<number, Card>>;
+  },
+  device: FairDevice,
+  deal: number,
+): ReadonlyMap<number, Card> {
+  const mine = device.myCards(deal);
+  const opened = coordinator.openedDeals.get(deal);
+  return opened ? new Map([...mine, ...opened]) : mine;
+}
+
 /** 판 하나의 실제 패(진짜 카드로 다시 계산할 때). 아직 다 열지 못했으면 null */
 export function roundDealOf(
   coordinator: FairCoordinator,

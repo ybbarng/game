@@ -27,6 +27,7 @@ import {
   type Incident,
   type PublicView,
   roundDealOf,
+  seatCards,
 } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
 import type { FairControl, FairQuery } from "./messages";
@@ -205,7 +206,12 @@ export class FairHostTable {
   /** 방장 기기 자리의 화면. 내가 연 카드로 바꾼다. 아직 못 열었으면 null */
   viewFor(seat: number, view: PlayerView): PlayerView | null {
     if (this.deviceOf(seat) !== 0) return view;
-    return revealSeatView(view, this.device.myCards(view.roundNumber));
+    const cards = seatCards(this.coordinator, this.device, view.roundNumber);
+    const real = revealSeatView(view, cards);
+    // 그만둔 게임의 끝 화면: 못 연 카드(참가자 주공이 버린 카드 등)만 뺀다(quit-views.ts)
+    return (
+      real ?? (view.phase === "gameOver" ? hideUnopenedSeat(view, cards) : null)
+    );
   }
 
   /** 엔진 한 걸음(자리 표 상태) */
@@ -598,7 +604,23 @@ export function revealSeatView(
   )
     real.friend = view.seat;
   real.decision = decisionFromView(real);
-  return real;
+  return quitMidRoundView(real);
+}
+
+/**
+ * 판을 끝내지 않고 그만둔 게임의 끝 화면이면 패를 다 알아야 정해지는 것을 뺀다: 아직 드러나지 않은 프렌드(본인만
+ * 안다)와 그 프렌드로 편을 갈라 센 판 분석(`history`). 엔진은 게임이 끝나면 둘을 모두에게 싣는데, 자리 표로 진행한
+ * 방장 엔진은 숨은 프렌드를 몰라 진짜 카드로 다시 계산한 값과 다르다. 화면은 점수를 매긴 판에서만 둘을 그린다.
+ * 받은 화면과 다시 계산한 화면(`mightyReplay`)에 똑같이 쓴다
+ */
+export function quitMidRoundView(view: PlayerView): PlayerView {
+  if (view.phase !== "gameOver" || view.result !== null) return view;
+  const knowsFriend = view.friendRevealed || view.friend === view.seat;
+  return {
+    ...view,
+    friend: knowsFriend ? view.friend : null,
+    history: null,
+  };
 }
 
 /**

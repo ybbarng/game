@@ -1,10 +1,10 @@
 // @vitest-environment node
-// 마이티 암호화방: 못 여는 카드가 남은 채 그만둔 게임의 끝 화면(하트·화투·원카드는 각 폴더의 fair-room-quit.test.ts)
-import { heuristicBot } from "@game/mighty-ai";
-import { type PlayerView, presetRules } from "@game/mighty-engine";
+// 마이티 암호화방: 못 여는 카드가 남은 채 그만둔 게임의 끝 화면(하트·화투·원카드는 각 폴더의 fair-room-quit.test.ts,
+// 마지막 턴에 그만두기는 fair-room-quit-last-turn.test.ts)
+import { presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
-import { hostBidsTop, setup, until } from "./fair-room-fixture";
+import { playUntil, setup, until } from "./fair-room-fixture";
 import type { AuditResult } from "./guest-room";
 import { neverSends, shownCards, shownScreen } from "./unopened-round-fixture";
 
@@ -33,54 +33,51 @@ describe("마이티 암호화방: 못 여는 카드가 남은 채 그만하기",
     expect(incidents).toEqual([]);
   });
 
-  it("주공이 버린 카드는 참가자가 열 수 없지만, 교환 뒤에 끝내도 참가자는 끝 화면을 본다", async () => {
-    const { host, guests, incidents } = await setup(
-      presetRules("standard5"),
-      1,
-    );
-    const guest = guests[0];
-    if (!guest) throw new Error("참가자가 없다");
-    const audits: AuditResult[] = [];
-    guest.on("audit", (r) => audits.push(r));
-    await host.start();
-    await until(() => guest.match !== null);
-    const match = host.match;
-    if (!match) throw new Error("시작하지 않았다");
-    // 방장이 주공이 되어 카드를 버리고 첫 트릭이 시작될 때까지 둔다
-    const act = (
-      key: string,
-      view: PlayerView | undefined,
-      submit: (a: never) => void,
-    ) => {
-      if (!view?.decision) return;
-      submit(
-        (hostBidsTop(view, key) ??
-          heuristicBot.decide(view, { seed: 3 })) as never,
+  for (const [who, declarer] of [
+    ["방장", "host"],
+    ["참가자", "g0"],
+  ] as const)
+    it(`주공이 ${who}일 때 교환 뒤에 끝내도, 둘 다 제 손패가 있는 끝 화면을 보고 주공이 버린 카드는 주공만 본다`, async () => {
+      const { host, guests, incidents } = await setup(
+        presetRules("standard5"),
+        1,
       );
-    };
-    await until(() => {
-      if (match.current().phase === "play") return true;
-      act("host", match.current(), (a) => match.submit(a));
-      act("g0", guest.match?.current(), (a) => guest.match?.submit(a));
-      return false;
+      const guest = guests[0];
+      if (!guest) throw new Error("참가자가 없다");
+      const audits: AuditResult[] = [];
+      guest.on("audit", (r) => audits.push(r));
+      await host.start();
+      await until(() => guest.match !== null);
+      // 주공이 카드를 버리고 첫 턴이 시작될 때까지 둔다
+      await playUntil(
+        host,
+        guests,
+        () =>
+          host.match?.current().phase === "play" &&
+          guest.match?.current().phase === "play",
+        false,
+        declarer,
+      );
+      const [ruling, other] =
+        declarer === "host" ? [host, guest] : [guest, host];
+      const mine = ruling.match?.current();
+      const discarded = mine?.discarded ?? [];
+      const rulingHand = mine?.hand ?? [];
+      const otherHand = other.match?.current().hand ?? [];
+      expect(discarded).toHaveLength(3);
+      expect(rulingHand.length).toBeGreaterThan(0);
+      expect(otherHand.length).toBeGreaterThan(0);
+      host.abandon();
+      await until(() => audits.length === 1);
+      expect(shownScreen(host)).toEqual(ENDED);
+      expect(shownScreen(guest)).toEqual(ENDED);
+      expect(ruling.match?.current().hand).toEqual(rulingHand);
+      expect(ruling.match?.current().discarded).toEqual(discarded);
+      expect(other.match?.current().hand).toEqual(otherHand);
+      // 서로의 손패와 주공이 버린 카드는 새로 드러나지 않는다
+      expect(shownCards(other, [...rulingHand, ...discarded])).toEqual([]);
+      expect(shownCards(ruling, otherHand)).toEqual([]);
+      expect(audits).toEqual([{ ok: true }]);
+      expect(incidents).toEqual([]);
     });
-    await until(() => guest.match?.current().phase === "play");
-    const hand = guest.match?.current().hand ?? [];
-    const declarer = match.current();
-    const discarded = declarer.discarded ?? [];
-    expect([hand.length, declarer.hand.length, discarded.length]).toEqual([
-      10, 10, 3,
-    ]);
-    host.abandon();
-    await until(() => audits.length === 1);
-    expect(shownScreen(host)).toEqual(ENDED);
-    expect(shownScreen(guest)).toEqual(ENDED);
-    // 내 손패는 그대로 보이고, 서로의 손패와 주공이 버린 카드는 새로 드러나지 않는다
-    expect(guest.match?.current().hand).toEqual(hand);
-    expect(shownCards(guest, [...declarer.hand, ...discarded])).toEqual([]);
-    expect(shownCards(host, hand)).toEqual([]);
-    expect(shownCards(host, discarded)).toEqual(discarded);
-    expect(audits).toEqual([{ ok: true }]);
-    expect(incidents).toEqual([]);
-  });
 });

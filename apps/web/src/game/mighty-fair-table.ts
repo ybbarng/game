@@ -4,6 +4,7 @@ import {
   FairHostTable,
   hiddenFriend,
   type OwnAnswers,
+  quitMidRoundView,
   type RoundDeal,
   realAction,
   type SeenFriendView,
@@ -58,7 +59,8 @@ export function mightyReplay(own?: OwnAnswers): FairReplayGame {
       );
       return hidden ? { ok: false, ...hidden } : checked;
     },
-    viewOf: (state, seat) => viewOf(state as MatchState, seat),
+    viewOf: (state, seat) =>
+      quitMidRoundView(viewOf(state as MatchState, seat)),
     realAction: (action, cards) =>
       realAction(action as Action, cards as ReadonlyMap<number, Card>),
     annotate: (view, action) =>

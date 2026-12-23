@@ -864,8 +864,11 @@ export class HwatuHostTable<
       view,
       this.coordinator.knownCards(view.roundNumber),
     );
-    if (swapped.missing > 0) return null;
-    return this.spec.refreshView(swapped.value);
+    if (swapped.missing === 0) return this.spec.refreshView(swapped.value);
+    if (!this.spec.viewGameOver(view)) return null;
+    // 그만둔 게임의 끝 화면: 못 연 카드만 뺀다(quit-views.ts)
+    const hidden = hideUnopenedHands(swapped.value, seat);
+    return hidden ? this.spec.refreshView(hidden) : null;
   }
 
   /**
@@ -1281,7 +1284,7 @@ export class HwatuGuestSeat<
         swapped.missing === 0
           ? swapped.value
           : this.quit.mayHide(round)
-            ? hideUnopenedHands(swapped.value)
+            ? hideUnopenedHands(swapped.value, this.seat)
             : null;
       if (!view) return;
       this.queue.shift();

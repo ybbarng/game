@@ -299,4 +299,38 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
       reason: "기록 속 내 행동이 내가 보낸 것과 달라요.",
     });
   });
+
+  describe("그만둔 판이 다 열려 기록을 끝까지 다시 계산했을 때", () => {
+    const opened = (log: (typeof play)[], sent: number) => ({
+      ...input(log, [], {
+        sent: Array.from({ length: sent }, () => JSON.stringify(play.action)),
+      }),
+      game: {
+        ...stoppedAtStart,
+        check: () => ({
+          ok: true as const,
+          states: [{ roundNumber: 1 }],
+          upTo: log.length,
+        }),
+      },
+    });
+    const forged = {
+      ok: false,
+      seat: 0,
+      reason: "기록 속 내 행동이 내가 보낸 것과 달라요.",
+    };
+
+    it("보냈는데 그만두기에 밀려 빠진 내 마지막 행동은 짚지 않는다", async () => {
+      expect(await verifyFairLog(opened([play, retire], 2))).toEqual({
+        ok: true,
+      });
+    });
+
+    it("그만두지 않은 게임에서 내 행동이 빠졌거나, 그만둔 게임에 내가 보내지 않은 수가 있으면 짚는다", async () => {
+      expect(await verifyFairLog(opened([play], 2))).toEqual(forged);
+      expect(await verifyFairLog(opened([play, play, retire], 1))).toEqual(
+        forged,
+      );
+    });
+  });
 });

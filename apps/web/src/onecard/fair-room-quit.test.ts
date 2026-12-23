@@ -71,6 +71,10 @@ describe("원카드 암호화방: 못 여는 카드가 남은 채 그만하기",
     expect(shownScreen(host)).toEqual(ENDED);
     expect(shownScreen(stays)).toEqual(ENDED);
     expect(viewOf(stays.match)?.hand).toEqual(hand);
+    // 끝 화면은 내 손패를 결과에서 그린다
+    const result = viewOf(stays.match)?.result;
+    expect(result?.hands[seat]).toEqual(hand);
+    expect(result?.hands.filter((_, s) => s !== seat)).toEqual([null, null]);
     expect(viewOf(stays.match)?.handCounts[seat]).toBe(drawn());
     // 남의 손패는 새로 드러나지 않는다
     const others = [match, gone.match].flatMap((m) => viewOf(m)?.hand ?? []);
