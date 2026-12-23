@@ -268,6 +268,73 @@ describe("ClaimHub", () => {
     ]);
   });
 
+  it("방장과만 끊긴 사이 남의 청구를 받고 발표를 놓쳐도 이의가 없고, 화면을 다시 받은 뒤 빠뜨린 것은 이의한다", () => {
+    // 고친 방장이 1번 판부터 2번 자리 청구를 뺀다. 0번 판의 발표는 끊긴 g1에게 가지 않는다
+    let linked = false;
+    const { clock, g1, g2, show, objections } = setup(
+      (from, to, _n, message) =>
+        !linked &&
+        from === "host" &&
+        to === "g1" &&
+        (message as { kind?: unknown }).kind === "claims-resolved"
+          ? 1_000_000
+          : 10,
+      (r) => ({ ...r, entries: r.entries.filter((e) => e.claim.seen === 0) }),
+    );
+    g2.claim({ button: targetOf(0) });
+    clock.advance(20);
+    g1.hostLost();
+    clock.advance(2_000);
+    expect(objections).toEqual([]);
+
+    linked = true;
+    g1.hostBack();
+    show(1);
+    g2.claim({ button: targetOf(1) });
+    clock.advance(2_000);
+    expect(objections.filter((o) => o.startsWith("g1:"))).toEqual([
+      "g1:0:방장이 2번 자리의 청구(1번 판)를 발표하지 않았어요.",
+    ]);
+  });
+
+  it("다시 이어진 뒤 발표가 화면보다 먼저 와도 판 번호가 다르다고 이의하지 않는다", () => {
+    const { clock, host, g1, g2, objections } = setup();
+    g1.hostLost();
+    host.observe(1);
+    g2.observe(1);
+    g1.hostBack();
+    g2.claim({ button: targetOf(1) });
+    clock.advance(200);
+    g1.observe(1);
+    expect(objections).toEqual([]);
+  });
+
+  it("끊겨서 늦음이 되는 판을 늦게 받았으면 방장이 발표를 미뤘다고 이의하지 않는다", () => {
+    // 청구가 방장에게 늦게 닿아 정직하게 늦음이 됐고, 발표는 g1이 화면을 다시 받은 뒤에 닿는다
+    const { clock, host, g1, g2, objections } = setup((from, to) =>
+      from === "g2" && to === "host" ? 300 : from === "host" ? 400 : 10,
+    );
+    const got: ClaimsResolved[] = [];
+    g1.onResolved((r) => got.push(r));
+    g2.claim({ button: targetOf(0) });
+    clock.advance(20);
+    g1.hostLost();
+    for (const board of [1, 2]) {
+      clock.advance(50);
+      host.observe(board);
+      g2.observe(board);
+    }
+    clock.advance(400);
+    g1.hostBack();
+    g1.observe(2);
+    clock.advance(2_000);
+    expect(got[0]?.entries[0]?.outcome).toEqual({
+      status: "ignored",
+      reason: "stale",
+    });
+    expect(objections).toEqual([]);
+  });
+
   it("받은 청구 기억은 발표로 정리되고 옛 판이면 지워져 쌓이지 않는다", () => {
     const { clock, host, g1, g2, show, objections } = setup();
     for (let board = 1; board <= 40; board++) {

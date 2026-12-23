@@ -359,6 +359,128 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     expect(t.objections.some((o) => o.startsWith("g2:"))).toBe(false);
   });
 
+  it("다시 이어진 뒤 놓친 묶음 뒤에서 기다리다 온 판에 외쳐도 정직한 방장을 짚지 않는다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    const { host, g1, g2 } = t.hubs;
+    g1.hostLost();
+    host.observe(1);
+    g2.observe(1);
+    g1.hostBack();
+    // 묶음을 보내는 2초 사이에 2번 판이 나왔고, 1번 판 화면 바로 뒤에 닿는다
+    t.clock.advance(100);
+    host.observe(2);
+    g2.observe(2);
+    t.clock.advance(2_000);
+    g1.observe(1);
+    g1.observe(2);
+    t.pressAt("g1", 2, 250);
+    t.clock.advance(1_500);
+    await until(() => t.resolved.length === 1);
+    let checked = false;
+    g1.onResolved(() => {
+      checked = true;
+    });
+    t.clock.advance(500);
+    await until(() => checked);
+    await new Promise((r) => setTimeout(r, 5));
+    // 묶음 뒤에서 기다린 2초 + 반응 250 + 청구가 가는 60 − 왕복 120 − 여유 50
+    expect(t.resolved[0]?.race?.rt).toEqual([2_000 + 250 + 60 - 120 - 50]);
+    expect(t.objections).toEqual([]);
+  });
+
+  /** g1이 지금 본 `board`에 250ms 뒤 외치고, 발표를 받아 견줄 때까지 */
+  const g1Shouts = async (t: ReturnType<typeof setup>, board: number) => {
+    let checked = false;
+    t.hubs.g1.onResolved(() => {
+      checked = true;
+    });
+    t.pressAt("g1", board, 250);
+    t.clock.advance(1_500);
+    await until(() => t.resolved.length === 1);
+    t.clock.advance(500);
+    await until(() => checked);
+    await new Promise((r) => setTimeout(r, 5));
+    return t.resolved[0]?.race?.rt[0];
+  };
+
+  it("끊긴 채 새 게임이 시작돼 첫 판을 늦게 보고 외쳐도 정직한 방장을 짚지 않는다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    const { host, g1, g2 } = t.hubs;
+    g1.hostLost();
+    for (const h of [host, g1, g2]) h.reopen();
+    host.observe(0);
+    g2.observe(0);
+    t.clock.advance(3_000);
+    g1.hostBack();
+    g1.observe(0);
+
+    expect(await g1Shouts(t, 0)).toBeGreaterThan(3_000);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("끊긴 것을 안 뒤 끊기기 전에 보낸 화면이 닿아도, 놓친 판을 늦게 본 것을 봐준다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    const { host, g1, g2 } = t.hubs;
+    host.observe(1);
+    g2.observe(1);
+    g1.hostLost();
+    g1.observe(1);
+    host.observe(2);
+    g2.observe(2);
+    t.clock.advance(3_000);
+    g1.hostBack();
+    g1.observe(2);
+
+    expect(await g1Shouts(t, 2)).toBeGreaterThan(3_000);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("핑 답이 화면을 앞질러 온 뒤 끊겨도, 그 화면을 늦게 본 것을 모두 봐준다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    const { host, g1, g2 } = t.hubs;
+    // 1번 판 화면이 오지 않는 사이에 핑 둘이 오간다
+    host.observe(1);
+    g2.observe(1);
+    t.clock.advance(RACE_PING_MS * 2);
+    g1.hostLost();
+    t.clock.advance(1_000);
+    g1.hostBack();
+    g1.observe(1);
+
+    expect(await g1Shouts(t, 1)).toBeGreaterThan(RACE_PING_MS * 2 + 1_000);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("방장에게 늦게 닿은 남의 청구의 발표를 끊겨서 놓쳤어도 방장을 짚지 않는다", async () => {
+    let dropped = false;
+    const t = setup({
+      // g2의 청구는 방장에게 4초 뒤에 닿는다
+      delay: (from, to, n, message) =>
+        from === "g2" && to === "host" ? 4_000 : BASE(from, to, n, message),
+      tamper: (r) => {
+        dropped = true;
+        // 끊긴 g1은 이 발표를 받지 못한다
+        return { ...r, game: "lost" };
+      },
+    });
+    warmUp(t.clock);
+    const { g1 } = t.hubs;
+    t.hubs.g2.claim({}, { seen: 0, rtMs: 250 });
+    // g1이 받고 2.1초가 지난 뒤 보낸 핑(3초 뒤)에 방장이 답한다
+    t.clock.advance(3_500);
+    g1.hostLost();
+    t.clock.advance(1_500);
+    await until(() => dropped);
+    g1.hostBack();
+    g1.observe(0);
+    t.clock.advance(5_000);
+    expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+  });
+
   it("발표에 반응 시간이 없으면(1층 순서로 몰래 돌아가면) 이의", async () => {
     const t = setup({
       tamper: (r) => {
