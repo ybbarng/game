@@ -271,9 +271,10 @@ export function withRefill(
 
 export function resultOf(state: OnecardState): OnecardResult {
   const n = state.rules.players;
-  const remaining = activeSeats(state).sort(
-    (a, b) => hand(state, a).length - hand(state, b).length || a - b,
-  );
+  const { resigned } = state;
+  const remaining = activeSeats(state)
+    .filter((s) => s !== resigned)
+    .sort((a, b) => hand(state, a).length - hand(state, b).length || a - b);
   const bankrupt = [...state.bankrupt].reverse();
   const order = [...state.finished, ...remaining, ...bankrupt];
   const ranks = new Array<number>(n).fill(0);
@@ -293,6 +294,11 @@ export function resultOf(state: OnecardState): OnecardResult {
     ranks[s] = state.finished.length + remaining.length + i + 1;
     scores[s] = state.bankruptCounts[s] ?? 0;
   });
+  if (resigned !== undefined) {
+    order.push(resigned);
+    ranks[resigned] = n;
+    scores[resigned] = hand(state, resigned).length;
+  }
   return {
     ranks,
     scores,
@@ -792,18 +798,30 @@ function stepCore(
     return fail("끝난 판이에요.");
   }
 
-  if (action.type === "retire") {
+  if (action.type === "retire" || action.type === "resign") {
+    const resign = action.type === "resign";
+    // 암호화방은 아직 열지 않은 카드가 있어 판 끝 확인을 할 수 없다. 끝내기 투표(`retire`)로만 그만둔다
+    if (resign && state.fair) return fail("이 방에서는 기권할 수 없어요.");
+    if (resign && !activeSeats(state).includes(seat))
+      return fail("이미 순위가 정해졌어요.");
     const next = clone(state);
     next.phase = "over";
     next.windows = [];
     next.queue = [];
     delete next.racePending;
     delete next.raceSince;
-    next.retired = true;
+    if (resign) next.resigned = seat;
+    else next.retired = true;
     next.result = resultOf(next);
     return done(
       next,
-      [{ type: "ended", result: next.result, retired: true }],
+      [
+        {
+          type: "ended",
+          result: next.result,
+          ...(resign ? {} : { retired: true }),
+        },
+      ],
       true,
     );
   }
@@ -1109,6 +1127,7 @@ export function viewOf(state: OnecardState, seat: number): OnecardView {
     decision: state.phase === "play" && state.turn === seat ? "turn" : null,
     result: state.result,
     ...(state.retired ? { retired: true } : {}),
+    ...(state.resigned !== undefined ? { resigned: state.resigned } : {}),
   };
 }
 
