@@ -47,6 +47,10 @@ function setup(
     loose?: boolean;
     /** 방장이 핑 답에 싣는 판 번호를 고친다 */
     tamperPong?: (at: number) => number;
+    /** 첫 화면을 아직 받지 못한 참가자 */
+    unseen?: string[];
+    /** 방장 탭이 첫 핑에 답한 뒤 이 시각까지 잠든다: 그사이 핑의 답은 깨어나는 때 나간다 */
+    asleepUntil?: number;
   } = {},
 ) {
   const clock = new ManualClock();
@@ -79,7 +83,10 @@ function setup(
     ...t,
     send: (m, to) => {
       const { kind, at } = m as { kind?: unknown; at?: number };
+      const wakesIn = (extra.asleepUntil ?? 0) - clock.now();
       if (kind === "claims-resolved") t.send(tamper(m as ClaimsResolved), to);
+      else if (kind === "claim-pong" && clock.now() > 100 && wakesIn > 0)
+        clock.after(wakesIn, () => t.send(m, to));
       else if (kind === "claim-pong" && extra.tamperPong && at !== undefined)
         t.send({ ...(m as object), at: extra.tamperPong(at) }, to);
       else t.send(m, to);
@@ -91,7 +98,8 @@ function setup(
   const show = (board: number) => {
     for (const h of [host, g1, g2]) h.observe(board);
   };
-  show(0);
+  for (const [id, h] of Object.entries({ host, g1, g2 }))
+    if (!extra.unseen?.includes(id)) h.observe(0);
   return { clock, host, g1, g2, show, objections, raws };
 }
 
@@ -396,6 +404,119 @@ describe("ClaimHub", () => {
     });
   });
 
+  describe("발표를 받기 전에 끊김 알림 없이 길이 막힌 정직한 방장", () => {
+    /** 외치고 0.1초도 되기 전에 `blocked` 길이 12초 막혔다가, 밀린 것이 차례대로 닿는다 */
+    function stalled(
+      claimer: "g1" | "g2",
+      blocked: (from: string, to: string) => boolean,
+    ) {
+      let slow = 10;
+      const t = setup((from, to) => (blocked(from, to) ? slow : 10));
+      const got: ClaimsResolved[] = [];
+      t.g1.onResolved((r) => got.push(r));
+      slow = 12_000;
+      t[claimer].claim({ button: targetOf(0) });
+      t.clock.advance(100);
+      slow = 10;
+      t.clock.advance(30_000);
+      expect(got).toHaveLength(1);
+      return t.objections;
+    }
+
+    // 잠들었다 깨어난 내 탭에서 타이머가 밀린 메시지보다 먼저 도는 것도 이와 같다
+    it("방장에서 오는 길이 막히면 외친 사람이 이의하지 않는다", () => {
+      expect(
+        stalled("g1", (from, to) => from === "host" && to === "g1"),
+      ).toEqual([]);
+    });
+
+    it("방장에서 오는 길이 막히면 남의 외침을 지켜본 사람도 이의하지 않는다", () => {
+      expect(
+        stalled("g2", (from, to) => from === "host" && to === "g1"),
+      ).toEqual([]);
+    });
+
+    it("외침이 가는 길이 막히면 외친 사람은 이의하지 않는다", () => {
+      expect(
+        stalled("g1", (from, to) => from === "g1" && to === "host").filter(
+          (o) => o.startsWith("g1:"),
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  it("외침을 받고 잠든 방장이 깨어나 핑에 먼저 답하고 발표해도 이의가 없다", () => {
+    const { clock, g1, objections } = setup(undefined, undefined, {
+      // 묶음을 닫는 타이머가 밀린 핑의 답보다 5ms 늦게 돈다
+      hostRules: { windowMs: 9_995 },
+      asleepUntil: 10_000,
+    });
+    const got: ClaimsResolved[] = [];
+    g1.onResolved((r) => got.push(r));
+    g1.claim({ button: targetOf(0) });
+    clock.advance(20_000);
+    expect(got).toHaveLength(1);
+    expect(objections).toEqual([]);
+  });
+
+  it("외침을 발표하지 않은 방장이 핑에 답하면, 외친 사람과 지켜본 사람이 한 번씩 이의", () => {
+    const omit = (id: string) =>
+      `${id}:0:방장이 1번 자리의 청구(0번 판)를 발표하지 않았어요.`;
+    const { clock, g1, objections } = setup(undefined, undefined, {
+      hostRules: { windowMs: 60_000 },
+    });
+    g1.claim({ button: targetOf(0) });
+    clock.advance(20_000);
+    expect(objections).toEqual([omit("g1"), omit("g2")]);
+  });
+
+  it("판 번호를 판마다 부풀려도 이의는 한 게임에 한 번만 낸다", () => {
+    const t = setup(undefined, undefined, {
+      loose: true,
+      tamperPong: (at) => at + 100,
+    });
+    for (let board = 1; board <= 4; board++) {
+      t.g1.claim({ button: targetOf(board - 1) });
+      t.clock.advance(6_000);
+      t.show(board);
+    }
+    expect(t.objections).toEqual([
+      "g1:0:방장이 나오지 않은 판 번호(100)를 말했어요.",
+    ]);
+  });
+
+  it("처음 들어와 화면을 기다리는 동안 핑 답이 여러 번 닿아도 정직한 방장에게 이의가 없다", () => {
+    const t = setup(undefined, undefined, { loose: true, unseen: ["g1"] });
+    t.g2.claim({ button: targetOf(0) });
+    t.clock.advance(100);
+    // 첫 화면이 큰 묶음 뒤에 서 있고, 그사이 말은 계속 닿는다
+    for (let i = 0; i < 6; i++) {
+      t.g2.claim({ button: targetOf(0) });
+      t.clock.advance(1_500);
+    }
+    t.g1.observe(0);
+    t.clock.advance(5_000);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("끊기기 전에 센 말은 다시 이어진 뒤 첫 화면부터 새로 센다", () => {
+    const t = setup(undefined, undefined, { loose: true });
+    t.g1.claim({ button: targetOf(0) });
+    for (const h of [t.host, t.g2])
+      for (const board of [1, 2]) h.observe(board);
+    // 핑 답이 두 번 닿은 뒤 끊긴다
+    t.clock.advance(2_500);
+    t.g1.hostLost();
+    t.g1.hostBack();
+    t.clock.advance(1_000);
+    // 놓친 묶음에 든 앞 화면이 먼저, 지금 화면은 1.5초 뒤에 닿는다
+    t.g1.observe(1);
+    t.clock.advance(1_500);
+    t.g1.observe(2);
+    t.clock.advance(5_000);
+    expect(t.objections).toEqual([]);
+  });
+
   it("발표를 미루면서 늦지 않은 것처럼 핑 답의 판 번호를 앞당기면, 그 판이 나오지 않아 이의", () => {
     const t = setup(undefined, undefined, {
       hostRules: { windowMs: 4_500 },
@@ -464,16 +585,19 @@ describe("ClaimHub", () => {
   it("방장과만 끊긴 사이 남의 청구를 받고 발표를 놓쳐도 이의가 없고, 화면을 다시 받은 뒤 빠뜨린 것은 이의한다", () => {
     // 고친 방장이 1번 판부터 2번 자리 청구를 뺀다. 0번 판의 발표는 끊긴 g1에게 가지 않는다
     let linked = false;
-    const { clock, g1, g2, show, objections } = setup(
-      (from, to, _n, message) =>
-        !linked &&
-        from === "host" &&
-        to === "g1" &&
-        (message as { kind?: unknown }).kind === "claims-resolved"
-          ? 1_000_000
-          : 10,
-      (r) => ({ ...r, entries: r.entries.filter((e) => e.claim.seen === 0) }),
-    );
+    const { clock, g1, g2, show, objections, raws } = setup(undefined, (r) => ({
+      ...r,
+      entries: r.entries.filter((e) => e.claim.seen === 0),
+    }));
+    const wire = raws.host as Transport;
+    const send = wire.send.bind(wire);
+    wire.send = (m, to) =>
+      send(
+        m,
+        !linked && (m as { kind?: unknown }).kind === "claims-resolved"
+          ? "g2"
+          : to,
+      );
     g2.claim({ button: targetOf(0) });
     clock.advance(20);
     g1.hostLost();

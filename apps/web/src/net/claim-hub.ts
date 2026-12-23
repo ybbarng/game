@@ -141,6 +141,10 @@ interface Received {
   heldAt: number | null;
   /** 발표했어야 할 때가 지난 뒤에 방장이 답했다. `board`는 그때 방장의 판 번호(답에 없으면 null) */
   overdue: { board: number | null } | null;
+  /** 유예가 지났는데 방장이 답하지 않아, 빠뜨렸다고 하지 않고 기다린다 */
+  waiting: boolean;
+  /** 기다리다 보낸 핑의 번호. `last`면 이 답을 받고도 발표가 없을 때 빠뜨린 것으로 본다 */
+  probe: { n: number; last: boolean } | null;
   /** 발표에서 보았다 */
   announced: boolean;
   /** 방장과 끊긴 때에 걸쳐 있다: 발표를 놓쳤을 수 있어 빠뜨림 이의를 내지 않는다 */
@@ -288,8 +292,11 @@ export class ClaimHub<View = unknown> {
     this.losses++;
     this.line = { state: "lost" };
     const me = this.options.mySeat();
-    for (const entry of this.received.values())
-      entry.excused ||= entry.claim.seat !== me || entry.overdue === null;
+    for (const [id, entry] of this.received) {
+      // 유예가 지나 기다리던 것은 답을 받기 전에 끊겨 더 알 수 없다
+      if (entry.waiting) this.received.delete(id);
+      else entry.excused ||= entry.claim.seat !== me || entry.overdue === null;
+    }
   }
 
   /** 방장이 청구를 받고 이만큼 안에 발표한다(ms) */
@@ -304,6 +311,12 @@ export class ClaimHub<View = unknown> {
    */
   private answered(n: number, sent: number, board: number | null): void {
     for (const entry of this.received.values()) {
+      if (entry.probe) {
+        if (n < entry.probe.n) continue;
+        if (entry.probe.last) this.omitted(entry);
+        else this.probe(entry, true);
+        continue;
+      }
       if (entry.ping === null) continue;
       if (entry.heldAt === null) {
         if (n < entry.ping) continue;
@@ -312,8 +325,29 @@ export class ClaimHub<View = unknown> {
           if (!this.closed && this.received.get(entry.claim.claimId) === entry)
             this.ping();
         });
-      } else if (sent >= entry.heldAt + this.dueMs) entry.overdue ??= { board };
+      } else if (sent >= entry.heldAt + this.dueMs) {
+        entry.overdue ??= { board };
+        if (entry.waiting) this.probe(entry, true);
+      }
     }
+  }
+
+  /**
+   * 참가자: 유예가 지난 청구를 방장에게 핑으로 묻는다. 시간만 보면 길이 멈췄거나 내 탭이 잠들었던 때 정직한 방장을 짚는다.
+   * 잠들었던 방장은 깨어나 밀린 핑에 먼저 답하고 바로 발표하므로, 첫 답 뒤에 한 번 더 묻는다
+   */
+  private probe(entry: Received, last: boolean): void {
+    entry.probe = { n: this.pingSeq, last };
+    this.ping();
+  }
+
+  private omitted({ claim }: Received): void {
+    this.received.delete(claim.claimId);
+    this.raise(
+      `omit:${claim.claimId}`,
+      0,
+      `방장이 ${claim.seat}번 자리의 청구(${claim.seen}번 판)를 발표하지 않았어요.`,
+    );
   }
 
   /**
@@ -352,7 +386,8 @@ export class ClaimHub<View = unknown> {
       counted = true;
       if (a.steps < AHEAD_STEPS) return true;
       this.raise(
-        `ahead:${a.board}`,
+        // 번호마다 내면 판마다 알림이 뜬다. 한 게임에 한 번만 낸다
+        "ahead",
         0,
         `방장이 나오지 않은 판 번호(${a.board})를 말했어요.`,
       );
@@ -405,11 +440,10 @@ export class ClaimHub<View = unknown> {
         until: at + CATCH_UP_MS,
       };
     this.arrivedSeen = Math.max(this.arrivedSeen ?? seen, seen);
-    const arrival = { at, late, losses: this.losses };
     // 이 화면을 낸 때는 가장 이르면 `at - late`다. 그 뒤에 나온 판은 아직 오는 중일 수 있다.
     if (late !== LATE_UNKNOWN)
       this.caughtUpAt = Math.max(this.caughtUpAt ?? 0, at - late);
-    return arrival;
+    return { at, late, losses: this.losses };
   }
 
   /**
@@ -691,6 +725,8 @@ export class ClaimHub<View = unknown> {
       ping: from === null ? this.pingSeq : null,
       heldAt: null,
       overdue: null,
+      waiting: false,
+      probe: null,
       announced: false,
       // 내 청구는 방장이 나를 다시 맞은 뒤에만 나가므로 방장이 발표해야 한다. 남의 청구는 끊긴 사이에 발표됐을 수 있다.
       excused: from !== null && this.behind,
@@ -698,13 +734,13 @@ export class ClaimHub<View = unknown> {
     };
     entry.cancel = this.options.clock.after(this.rules.graceMs, () => {
       entry.cancel = null;
-      this.received.delete(claim.claimId);
-      if (!entry.announced && !entry.excused && !this.closed)
-        this.raise(
-          `omit:${claim.claimId}`,
-          0,
-          `방장이 ${claim.seat}번 자리의 청구(${claim.seen}번 판)를 발표하지 않았어요.`,
-        );
+      if (this.closed || entry.announced || entry.excused)
+        this.received.delete(claim.claimId);
+      else if (entry.overdue) this.omitted(entry);
+      else {
+        entry.waiting = true;
+        if (from !== null) this.probe(entry, false);
+      }
     });
     this.received.set(claim.claimId, entry);
     // 내 청구는 방장이 받았는지, 발표했어야 할 때가 지났는지 핑으로 묻는다(`answered`)
