@@ -21,7 +21,7 @@ import {
 } from "./onecard-table";
 import type { PartySnapshot } from "./protocol";
 import { hideUnopenedHands, type LateView, QuitViews } from "./quit-views";
-import { slotOfToken, swapTokens } from "./slot-token";
+import { slotOfToken, swapTokens, unknownSlots } from "./slot-token";
 import type { SeededTestRandom } from "./test-random";
 
 /*
@@ -745,7 +745,33 @@ export class OnecardGuestSeat<
     this.flush();
   }
 
+  /** 붙잡아 둔 화면이 지금 방장 아닌 다른 기기의 열쇠를 기다리나, 그렇게 기다린 마지막 시각 */
+  private readonly others = { waiting: false, until: null as number | null };
+
+  /**
+   * 방장 아닌 다른 기기의 열쇠를 마지막으로 기다린 시각(`Clock.now`). 그때까지 화면이 늦은 것은 방장 탓이 아니다.
+   * 방장의 열쇠만 남은 동안은 넣지 않는다
+   */
+  othersWaitedUntil(): number | null {
+    return this.others.until;
+  }
+
+  /** 맨 앞 화면이 기다리는 열쇠를 다시 본다 */
+  private noteOthers(view: View | null): void {
+    if (this.others.waiting) this.others.until = this.clock.now();
+    this.others.waiting =
+      view !== null &&
+      unknownSlots(view, this.deck.knownCards(ROUND)).some((global) => {
+        const at = this.deck.locate(ROUND, global);
+        const ledger = at && this.device.ledger(at.deal);
+        return this.deck.devices.some(
+          (d) => d !== 0 && d !== this.seat && !ledger?.has(at?.slot ?? -1, d),
+        );
+      });
+  }
+
   private flush(): void {
+    this.noteOthers(this.queue[0]?.view ?? null);
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: View; events: Event[] };
       const open = () => this.reveal(next.view, this.seat, false);
