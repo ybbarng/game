@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { evaluateHeartsPlays, heartsNormalBot } from "@game/hearts-ai";
+import {
+  evaluateHeartsPlays,
+  heartsNormalBot,
+  moonHopeful,
+} from "@game/hearts-ai";
 import {
   createMatch,
   type MatchState,
@@ -11,6 +15,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { signed } from "@/review/commentary";
+import { commentaryLines, commentaryProblems } from "@/review/tone";
 
 import { explainHearts } from "./commentary";
 
@@ -65,6 +70,8 @@ function plainLoss(view: PlayerView, card: string): number {
 const AIM = { seed: 175, steps: 8 };
 /** 5턴, P1이 나온 점수를 모두 먹었다. P0이 ♠A로 이 턴의 하트 두 장을 먹으면 P1의 문 슛이 막힌다 */
 const STOP = { seed: 735, steps: 23 };
+/** 4턴, 문 슛을 노려 볼 만한 패지만 평소처럼 ♠Q를 버리는 것이 가장 좋다. ♠7만은 문 슛을 노릴 때의 평균이 더 높다 */
+const CALM = { seed: 784, steps: 19 };
 
 describe("하트 다시 보기 해설: 문 슛", () => {
   it("문 슛을 노린 수를 고수처럼 셈한다", () => {
@@ -95,6 +102,31 @@ describe("하트 다시 보기 해설: 문 슛", () => {
     expect(text).toContain("가장 좋은 카드는 ♠A예요");
   });
 
+  it("노려 볼 만한 패여도 평소처럼 두는 것이 나으면 고수처럼 문 슛을 셈에 넣지 않는다", () => {
+    const { view, text } = explainAt(CALM, "S7");
+    expect(moonHopeful(view)).toBe(true);
+    const plain = evaluateHeartsPlays(view, { seed: 1 }, 120);
+    const mean = plain?.find((v) => v.card === "S7")?.mean as number;
+    expect(text).toContain(`♠7은 평균 ${signed(mean)}점이에요`);
+    expect(text).toContain("가장 좋은 카드는 ♠Q예요");
+    expect(text).not.toContain("문 슛");
+  });
+
+  it("다른 후보 가운데 문 슛을 노릴 때의 평균인 카드를 밝힌다", () => {
+    const { text } = explainAt(AIM, "S7");
+    expect(text).toMatch(/다른 후보: ♠2 \+\d+\.\d\(문 슛을 노릴 때\), ◆A −\d/);
+  });
+
+  it("문 슛 해설도 해요체 문장이나 꼬리표다", () => {
+    const lines = [
+      explainAt(AIM, "S2"),
+      explainAt(STOP, "SA"),
+      explainAt(STOP, "S4"),
+      explainAt(CALM, "S7"),
+    ].flatMap(({ commentary }) => commentaryLines(commentary));
+    expect(commentaryProblems(lines)).toEqual([]);
+  });
+
   it("문 슛이 없는 규칙에서는 문 슛을 말하지도 셈하지도 않는다", () => {
     const off = { ...WINDOWS_RULES, moon: "off" as const };
     for (const [at, card] of [
@@ -117,6 +149,16 @@ describe("하트 다시 보기 해설", () => {
     const c = explainHearts(state, { seat: 0, action }, null, 1, name);
     expect(c.situation[0]).toContain("넘기기 단계");
     expect(c.verdict).toBeNull();
+  });
+
+  it("낼 카드가 하나뿐이면 셈하지 않고 그렇게만 말한다", () => {
+    const state = playUntil((s) => s.round.phase === "play");
+    const seat = [0, 1, 2, 3].find((s) => viewOf(state, s).decision) as number;
+    const action = { type: "play", card: "C2" };
+    const c = explainHearts(state, { seat, action }, null, 1, name);
+    expect(c.reasons).toEqual(["낼 수 있는 카드가 하나뿐이에요."]);
+    expect(c.verdict).toBeNull();
+    expect(c.expert).toEqual(action);
   });
 
   it("카드 내기: 카드마다 평균 점수를 견주고, 턴이 끝나면 누가 먹었는지 말한다", () => {
