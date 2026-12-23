@@ -3,7 +3,7 @@ import { OMOK_LESSONS } from "../src/omok/tutorial";
 import { useTestSpeed } from "./fast";
 import { setSize } from "./set-size";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
-import { expect, leaveOnline, type Page, ready, test } from "./test";
+import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -515,8 +515,7 @@ test(
     });
 
     // 남은 2분 40초 + 초읽기 30초×3을 넘기면 시간패
-    await page.clock.runFor(250_001);
-    // 결과 띠는 2.6초만 떠 먼저 본다
+    await endHeld(page, async () => {}, 1_000);
     await expect(page.locator('[data-result-banner="lose"]')).toBeVisible();
     await expect(page.getByRole("status")).toHaveText("시간이 다 돼 졌어요.");
     await page.screenshot({ path: info.outputPath("omok-time.png") });

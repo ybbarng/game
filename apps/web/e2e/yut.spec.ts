@@ -23,6 +23,7 @@ import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import {
   animationsDone,
+  endHeld,
   expect,
   fastForwardUntil,
   holdClock,
@@ -164,6 +165,7 @@ test("윷놀이: 게임 목록에서 들어가 입문 컴퓨터와 두다가 판
   page,
 }, info) => {
   const touch = info.project.name.startsWith("phone");
+  await page.clock.install();
   await page.goto("/");
   await page
     .getByRole("link", { name: /윷놀이/ })
@@ -214,24 +216,26 @@ test("윷놀이: 게임 목록에서 들어가 입문 컴퓨터와 두다가 판
   // 엔진 단위 시험과 아래 온라인 시험이 본다. 판 끝 화면은 이기든 기권하든 같은 모양이다.
   for (let i = 0; i < 4; i++) if (!(await playStep(page, touch))) break;
   // 내 던지기 차례가 오면 기권한다. 그 전에 판이 끝났으면(짧은 판이라 컴퓨터가 먼저 날 수 있다) 그대로 본다.
-  for (let i = 0; i < 40; i++) {
-    await expect(
-      throwButton(page)
-        .or(movableStacks(page))
-        .or(newPiece(page))
-        .or(over(page))
-        .first(),
-    ).toBeVisible({ timeout: 20_000 });
-    if (await over(page).isVisible()) break;
-    if (await throwButton(page).isVisible()) {
-      await page.getByRole("button", { name: "기권" }).click();
-      await page.getByRole("button", { name: "기권하기" }).click();
-      break;
+  const banner = page.locator("[data-result-banner]");
+  await endHeld(page, async () => {
+    for (let i = 0; i < 40; i++) {
+      await expect(
+        throwButton(page)
+          .or(movableStacks(page))
+          .or(newPiece(page))
+          .or(banner)
+          .first(),
+      ).toBeVisible({ timeout: 20_000 });
+      if (await banner.isVisible()) break;
+      if (await throwButton(page).isVisible()) {
+        await page.getByRole("button", { name: "기권" }).click();
+        await page.getByRole("button", { name: "기권하기" }).click();
+        break;
+      }
+      await pickTarget(page, touch);
     }
-    await pickTarget(page, touch);
-  }
-  // 결과 띠는 2.6초만 떠 먼저 본다
-  await expect(page.locator("[data-result-banner]")).toBeVisible();
+  });
+  await expect(banner).toBeVisible();
   await expect(over(page)).toBeVisible();
   await expect(status(page)).toHaveText(/이겼|먼저 말을 모두|기권/);
   await page.screenshot({ path: info.outputPath("yut-end.png") });

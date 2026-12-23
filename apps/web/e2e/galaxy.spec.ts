@@ -1,6 +1,7 @@
 import { GALAXY_LESSONS } from "../src/galaxy/tutorial";
 import { useTestSpeed } from "./fast";
 import {
+  endHeld,
   expect,
   fastForwardUntil,
   leaveOnline,
@@ -117,6 +118,7 @@ test.beforeEach(async ({ page, context }) => {
 test("은하 한 바퀴: 게임 목록에서 들어가 굴리고 사다가 기권해 판 끝 화면까지 간다", async ({
   page,
 }, info) => {
+  await page.clock.install();
   await page.goto("/");
   await page
     .getByRole("link", { name: /은하 한 바퀴/ })
@@ -165,12 +167,13 @@ test("은하 한 바퀴: 게임 목록에서 들어가 굴리고 사다가 기�
   ).toBeVisible();
 
   // 내 굴리기 차례에 기권해 판 끝 화면(가운데 띠·결과·순위 표)을 본다
-  if (!(await over(page).isVisible())) {
+  await endHeld(page, async () => {
     await untilMyRoll(page);
     await resign(page);
-  }
-  // 결과 띠는 2.6초만 떠 먼저 본다
+  });
   await expect(page.locator("[data-result-banner]")).toBeVisible();
+  // 순위표는 띠가 사라진 뒤에 뜬다
+  await page.clock.resume();
   await expect(over(page)).toBeVisible();
   await expect(status(page)).toHaveText(/기권|등/);
   await expect(page.locator("[data-standings]")).toBeVisible();

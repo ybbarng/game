@@ -25,7 +25,7 @@ import { BADUK_LESSONS } from "../src/baduk/tutorial";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { setSize } from "./set-size";
-import { expect, leaveOnline, type Page, ready, test } from "./test";
+import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
 import {
   everyPixel,
   linesBreakAtSpaces,
@@ -124,6 +124,7 @@ test("바둑: 게임 목록에서 들어가 두고, 새로고침 뒤 이어 두�
   const touch = info.project.name.startsWith("phone");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.clock.install();
   await page.goto("/");
   await page.getByRole("link", { name: /바둑/ }).first().click();
   await expect(page).toHaveURL(/\/baduk$/);
@@ -194,8 +195,9 @@ test("바둑: 게임 목록에서 들어가 두고, 새로고침 뒤 이어 두�
   await expect(page.getByRole("button", { name: "쉬기" })).toBeVisible();
   await expect(stones(page)).toHaveCount(2);
   await page.getByRole("button", { name: "기권" }).click();
-  await page.getByRole("button", { name: "기권하기" }).click();
-  // 결과 띠는 2.6초만 떠 먼저 본다
+  await endHeld(page, () =>
+    page.getByRole("button", { name: "기권하기" }).click(),
+  );
   await expect(page.locator('[data-result-banner="lose"]')).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("기권했어요.");
   await page.screenshot({ path: info.outputPath("baduk-end.png") });

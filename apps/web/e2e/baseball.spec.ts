@@ -1,7 +1,7 @@
 import { BASEBALL_LESSONS } from "../src/baseball/tutorial";
 import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
-import { expect, leaveOnline, type Page, ready, test } from "./test";
+import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -322,13 +322,14 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 흐름은 화면 크기와 상관없다. 컴퓨터 수를 늘 같게 둔다(SEED 설명)
+    await page.clock.install();
     await page.goto(`/baseball?seed=${SEED}`);
     await startSolo(page, "입문", "컴퓨터 수만 맞히기");
     await expect(page.getByRole("button", { name: "무작위" })).toHaveCount(0);
     await expect(status(page)).toContainText("컴퓨터 수를 맞혀 보세요");
-    // 후보 수 도움말을 보며 남은 후보 가운데 첫 수를 묻는다(앞 답을 화면에서 읽는다).
-    for (let i = 0; i < 12; i++) {
-      if (await over(page).isVisible()) break;
+    const solved = status(page).filter({ hasText: "맞혔어요" });
+    // 후보 수 도움말을 보며 남은 후보 가운데 첫 수를 묻는다(앞 답을 화면에서 읽는다). 맞혔으면 false
+    const askFirstLeft = async () => {
       const rows = await myRows(page).evaluateAll((els) =>
         els.map((el) => ({
           guess: el.getAttribute("data-guess") ?? "",
@@ -363,8 +364,11 @@ test(
       await expect(
         status(page).filter({ hasText: /내 차례|맞혔어요/ }),
       ).toBeVisible({ timeout: 10_000 });
-    }
-    // 결과 띠는 2.6초만 떠 먼저 본다
+      return (await solved.count()) === 0;
+    };
+    await endHeld(page, async () => {
+      for (let i = 0; i < 12; i++) if (!(await askFirstLeft())) return;
+    });
     await expect(page.locator('[data-result-banner="win"]')).toBeVisible();
     await expect(status(page)).toContainText("번 만에 맞혔어요!");
     await page.screenshot({ path: info.outputPath("baseball-puzzle.png") });
