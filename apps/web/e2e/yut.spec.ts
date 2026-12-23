@@ -25,6 +25,7 @@ import {
   animationsDone,
   expect,
   fastForwardUntil,
+  holdClock,
   leaveOnline,
   type Page,
   ready,
@@ -951,6 +952,7 @@ test(
     await fastForwardUntil(page, () => throwButton(page).isVisible(), {
       step: 200,
     });
+    await holdClock(page);
     const plays = () =>
       page.evaluate(
         () =>
@@ -1280,6 +1282,7 @@ test(
     await fastForwardUntil(page, () => throwButton(page).isVisible(), {
       step: 200,
     });
+    await holdClock(page);
     await watchShownResults(page);
     await throwSticks(page);
     await fastForwardUntil(
@@ -1530,6 +1533,7 @@ test(
     await expect(stage(review)).toHaveAttribute("data-instant", "");
     // 휴대폰 세로는 끝 걸음이 말 옮기는 장면이라 멍석을 여기서 처음 그린다
     await tossDrawn(review);
+    await holdClock(review);
 
     // 한 걸음씩 앞으로: 던지기 결과가 나온 걸음에서 굴린다. 그동안 던지는 장면에 머문다
     await stepUntilToss(review);
@@ -1586,6 +1590,7 @@ test("윷놀이 다시 보기: 자동 재생은 던지기 연출이 끝나고 �
 }, async ({ page }) => {
   const review = await openReplay(page);
   await review.getByRole("button", { name: "처음" }).click();
+  await holdClock(review);
   await review.getByRole("button", { name: "자동 재생" }).click();
   await fastForwardUntil(
     review,

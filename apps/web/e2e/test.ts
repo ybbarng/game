@@ -220,6 +220,16 @@ export async function fastForwardUntil(
 }
 
 /**
+ * 가짜 시계를 멈춘다. `page.clock.install()`만 하면 시계가 실제 시간으로도 흘러, 느린 기기에서는 잠깐 보이는 장면이 확인
+ * 사이에 지나간다. 멈춘 뒤에는 `fastForward`·`fastForwardUntil`로 감을 때만 간다. `requestAnimationFrame`도 멈추니
+ * 프레임을 기다리는 일(3D 첫 장)은 그 앞에서 마친다
+ */
+export async function holdClock(page: Page): Promise<void> {
+  // 페이지에서 읽은 뒤에도 시계가 흐르므로 넉넉히 앞에서 멈춘다(바로 뒤면 지난 시각이 될 수 있다)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+}
+
+/**
  * 3D 장면이 뜰 때까지의 상한. 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치다(GPU 없는 CI는 첫 장면에 5초 넘게 걸린다)
  */
 export const SCENE_LIMIT = 30_000;
