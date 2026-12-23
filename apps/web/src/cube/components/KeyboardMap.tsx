@@ -4,7 +4,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import type { KeyChord, Keymap } from "../input/keymaps";
 import { capRepeats } from "../keys/key-colors";
-import { fitWordSize } from "../keys/label-fit";
+import { fitWordSize, KEY_GRID } from "../keys/label-fit";
 import {
   type ActionKind,
   ARROWS,
@@ -90,6 +90,10 @@ export interface KeyboardMapProps {
   layer?: LayerView;
   /** 칠 키(빛난다) */
   lit?: readonly KeyChord[];
+  /** 문제 차례. 바뀌면 칠 키가 앞 문제와 같아도 굴림 상자 안으로 다시 데려온다 */
+  turn?: unknown;
+  /** 굴림 상자의 이름. 주면 키보드로 상자를 골라 방향키로 굴릴 수 있다(칠 키를 받는 훈련 화면에는 주지 않는다) */
+  label?: string;
   /** 방금 누른 키 */
   pressed?: string | null;
   /** 방금 틀린 키 */
@@ -108,6 +112,8 @@ export function KeyboardMap({
   n,
   layer: view = "live",
   lit = [],
+  turn,
+  label,
   pressed = null,
   wrong = null,
   hideActions = false,
@@ -144,7 +150,7 @@ export function KeyboardMap({
           : null;
 
   const box = useRef<HTMLDivElement>(null);
-  useShowKey(box, lit[0]?.code);
+  useShowKey(box, lit[0]?.code, turn);
 
   const grid = (
     <div className={cn("@container", !shrink && "min-w-[720px] print:min-w-0")}>
@@ -152,14 +158,19 @@ export function KeyboardMap({
         // `--text-min`은 바탕 글자, `--key-min`은 칸 안 작은 글(키 글자·화살표 동작)의 하한. 종이는 굴릴 수 없어 그림을 종이
         // 폭에 맞춰 줄이므로 글자도 함께 줄인다
         className={cn(
-          "relative grid gap-[0.35cqw]",
+          "relative grid",
           shrink
             ? "[--key-min:0px] [--text-min:6px]"
             : "[--key-min:8px] [--text-min:9px] print:[--key-min:0px] print:[--text-min:6px]",
         )}
         style={{
-          gridTemplateColumns: "repeat(60, minmax(0, 1fr))",
-          gridAutoRows: "calc(100cqw / 15.6)",
+          gap: `${KEY_GRID.gap}cqw`,
+          gridTemplateColumns: `repeat(${KEY_GRID.tracks}, minmax(0, 1fr))`,
+          // 네 층을 모두 적는 칸(「표기」·사용자 배치)이 있는 줄은 글이 잘리지 않게 그만큼 높인다. Cubie 미니 화면은 앱이 그리는
+          // 표와 칸 높이가 같아야 해서 그대로 둔다
+          gridAutoRows: shrink
+            ? "calc(100cqw / 15.6)"
+            : "minmax(calc(100cqw / 15.6), auto)",
           fontSize: "clamp(var(--text-min), 1.15cqw, 12px)",
         }}
       >
@@ -201,11 +212,10 @@ export function KeyboardMap({
       className={cn(
         "select-none",
         // 빛나는 칸의 테두리와 손가락 막대가 굴림 상자에 잘리지 않게 둘레를 4px 넓힌다
-        shrink
-          ? "w-full"
-          : "-m-1 overflow-x-auto p-1 motion-safe:scroll-smooth print:overflow-visible",
+        shrink ? "w-full" : "-m-1 overflow-x-auto p-1 print:overflow-visible",
         className,
       )}
+      {...(label && { role: "region", "aria-label": label, tabIndex: 0 })}
       data-keyboard-map
       data-layer={layer}
     >
@@ -214,20 +224,36 @@ export function KeyboardMap({
   );
 }
 
-/** 좁은 화면에서 칠 키가 굴림 상자 밖에 있으면 가운데로 굴린다 */
+/**
+ * 좁은 화면에서 칠 키가 굴림 상자 밖에 있으면 가운데로 옮긴다. 문제가 넘어가거나 상자 폭이 바뀌어도 다시 본다. 부드럽게
+ * 굴리면 도는 동안 다음 키의 자리를 잘못 재서 놓치므로 바로 옮긴다
+ */
 function useShowKey(
   box: RefObject<HTMLDivElement | null>,
   code: string | undefined,
+  turn: unknown,
 ) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `turn`은 같은 키가 이어지는 다음 문제에서 다시 돌리려고 둔다
   useEffect(() => {
     const el = box.current;
     const key = code && el?.querySelector(`[data-key="${code}"]`);
     if (!el || !key) return;
-    const b = el.getBoundingClientRect();
-    const k = key.getBoundingClientRect();
-    if (k.left >= b.left && k.right <= b.right) return;
-    el.scrollLeft += k.left + k.width / 2 - (b.left + b.width / 2);
-  }, [box, code]);
+    const show = () => {
+      const b = el.getBoundingClientRect();
+      const k = key.getBoundingClientRect();
+      if (k.left >= b.left && k.right <= b.right) return;
+      el.scrollLeft += k.left + k.width / 2 - (b.left + b.width / 2);
+    };
+    show();
+    let width = el.clientWidth;
+    const resized = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      show();
+    });
+    resized.observe(el);
+    return () => resized.disconnect();
+  }, [box, code, turn]);
 }
 
 type KeyState = "lit" | "pressed" | "wrong" | null;
@@ -260,7 +286,10 @@ function Key({
   fitWords: boolean;
 }) {
   const w = Math.round(cell.width * 4);
-  const span = { gridColumn: first ? `1 / span ${w}` : `span ${w}` };
+  const span = {
+    gridColumn: first ? `1 / span ${w}` : `span ${w}`,
+    paddingInline: `${KEY_GRID.padX}cqw`,
+  };
   if (cell.code === "Gap") return <div style={span} aria-hidden />;
   const mod = /^Shift/.test(cell.code)
     ? "shift"
@@ -315,7 +344,9 @@ function Key({
       data-key-stripe={paint?.striped ? "" : undefined}
       style={state ? span : { ...span, ...paint?.cell }}
       className={cn(
-        "relative flex min-w-0 flex-col overflow-hidden rounded-[0.6cqw] border px-[0.4cqw] pt-[0.25cqw] pb-[0.8cqw] leading-[1.15] transition-colors print:bg-white",
+        "relative flex min-w-0 flex-col overflow-hidden rounded-[0.6cqw] border pt-[0.25cqw] leading-[1.15] transition-colors print:bg-white",
+        // 네 줄 칸은 아래 여백을 줄여 줄이 덜 높아지게 한다
+        lines.length > 3 && fitWords ? "pb-[0.25cqw]" : "pb-[0.8cqw]",
         cell.modifier
           ? "border-white/[0.06] bg-transparent text-white/30 print:border-neutral-300 print:text-neutral-500"
           : idle
@@ -346,8 +377,8 @@ function Key({
                 key={key}
                 data-layer-line={key}
                 style={
-                  fitWords && strong && isWordy(a)
-                    ? { fontSize: fitWordSize(a.label, w) }
+                  fitWords && isWordy(a)
+                    ? { fontSize: fitWordSize(a.label, w, strong ? 1.1 : 1) }
                     : undefined
                 }
                 className={cn(

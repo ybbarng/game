@@ -154,7 +154,12 @@ export function KeysApp() {
 
         {keymap && (
           <section className="flex flex-col gap-2">
-            <KeyboardMap keymap={keymap} n={n} layer={layer} />
+            <KeyboardMap
+              keymap={keymap}
+              n={n}
+              layer={layer}
+              label="단축키 표"
+            />
             <p className="break-keep text-white/60 text-xs print:text-neutral-600">
               {layer === "all"
                 ? "칸마다 맨 위 굵은 글은 그냥 칠 때, 그 아래는 Shift와 함께, 맨 아래는 Alt(그리고 Alt+Shift)와 함께 칠 때예요. 흐린 글은 이 크기에서 쓰지 않아요."

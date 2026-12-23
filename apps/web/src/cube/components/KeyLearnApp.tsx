@@ -416,6 +416,7 @@ export function KeyLearnApp({ onFinish }: { onFinish: () => void }) {
             keymap={keymap}
             n={TUTORIAL_N}
             lit={finished ? [] : lit}
+            turn={run?.index}
             pressed={pressed}
             wrong={wrong}
             hideActions={current?.kind === "move" && !!current.ask}

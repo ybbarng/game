@@ -462,6 +462,7 @@ function SeeDrill({
         keymap={keymap}
         n={n}
         lit={lit}
+        turn={snap?.hits}
         pressed={pressed}
         wrong={wrong}
       />
@@ -599,7 +600,13 @@ function QuizDrill({ keymap, record, save, clock }: DrillProps) {
       />
       {q ? (
         <>
-          <KeyboardMap keymap={keymap} n={n} lit={[q.chord]} hideActions />
+          <KeyboardMap
+            keymap={keymap}
+            n={n}
+            lit={[q.chord]}
+            turn={q}
+            hideActions
+          />
           <div
             className="flex flex-wrap items-center gap-2"
             data-quiz-answer={q.answer}
@@ -862,6 +869,7 @@ function FormulaDrill({
         keymap={keymap}
         n={3}
         lit={lit}
+        turn={`${laps.length}-${run.index}`}
         pressed={pressed}
         wrong={wrong}
       />

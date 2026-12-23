@@ -36,12 +36,23 @@ describe("키 그림 칸 글의 크기", () => {
     expect(wordCellWidth(shortLabel("depth:2"))).toBe("25px");
   });
 
-  it("키보드 그림의 낱말은 칸이 넓을수록 크게, 바탕 글자의 1.1배까지", () => {
-    expect(fitWordSize(shortLabel("undo"), 4)).toBe(
-      "min(1.1em, calc(1.25cqw - 0.45px))",
+  it("키보드 그림의 낱말은 가장 좁은 그림(720px, 바탕 글자 9px)에서도 칸 안쪽 너비의 90%에 들어가고, 넓은 칸에서는 정한 배수까지 커진다", () => {
+    const px = (label: string, tracks: number, em: number) => {
+      const [, max, cqw, less] =
+        /^min\(([\d.]+)em, calc\(([\d.]+)cqw - ([\d.]+)px\)\)$/.exec(
+          fitWordSize(label, tracks, em),
+        ) ?? [];
+      return Math.min(Number(max) * 9, Number(cqw) * 7.2 - Number(less));
+    };
+    const undo = shortLabel("undo");
+    // 글자 키 한 칸은 폭 (720 − 59 × 2.52) ÷ 60 × 4 + 3 × 2.52 = 45.6px, 여백과 테두리를 빼면 37.9px
+    const inner = 45.6 - 2 * 2.88 - 2;
+    // 0.5px는 cqw를 소수 둘째 자리로 반올림한 몫
+    expect(px(undo, 4, 1.1) * widestWord(undo)).toBeLessThanOrEqual(
+      inner * 0.9 + 0.5,
     );
-    expect(fitWordSize(shortLabel("undo"), 8)).toBe(
-      "min(1.1em, calc(2.75cqw - 0.45px))",
-    );
+    expect(px(undo, 4, 1.1)).toBeGreaterThan(8);
+    expect(px(undo, 8, 1.1)).toBeCloseTo(9.9);
+    expect(px(undo, 8, 1)).toBeCloseTo(9);
   });
 });
