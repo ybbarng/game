@@ -15,7 +15,7 @@ import {
 import type { Card } from "@game/mighty-engine";
 
 import { isToken, slotOfToken, tokenOf } from "./blind";
-import { type Clock, realClock } from "./clock";
+import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import {
   type BusyReason,
   type Incident,
@@ -318,7 +318,9 @@ function slotInHand(
   return null;
 }
 
-type Prepared = { ok: true; action: Action } | { ok: false; error: string };
+type Prepared =
+  | { ok: true; action: Action }
+  | { ok: false; error: string; why?: "keys" };
 
 export interface HeartsHostHooks {
   patch(fn: (state: MatchState) => MatchState): void;
@@ -633,8 +635,7 @@ export class HeartsHostTable {
     const opened = await this.waitFor(
       () => this.device.open(deal, slot) ?? undefined,
     );
-    if (opened === undefined)
-      return { ok: false, error: "카드 열쇠가 오지 않았어요." };
+    if (opened === undefined) return keysLate();
     if (opened !== action.card) {
       const reason = `낸다고 한 카드와 열쇠로 연 카드가 달라요.`;
       this.coordinator.incident({ seat, reason });
@@ -653,7 +654,7 @@ export class HeartsHostTable {
 
   private waitFor<T>(
     probe: () => T | undefined,
-    ms = 15_000,
+    ms = KEY_WAIT_MS,
   ): Promise<T | undefined> {
     return new Promise((resolve) => {
       const tryNow = () => {

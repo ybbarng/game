@@ -21,7 +21,7 @@ import {
   tokenDeal,
   tokenOf,
 } from "./blind";
-import { type Clock, realClock } from "./clock";
+import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import {
   FairCoordinator,
   type Incident,
@@ -78,7 +78,9 @@ export interface HostTableSaved<Pub = PublicView> {
   device: Record<number, PartySnapshot>;
 }
 
-type Prepared = { ok: true; action: Action } | { ok: false; error: string };
+type Prepared =
+  | { ok: true; action: Action }
+  | { ok: false; error: string; why?: "keys" };
 
 export class FairHostTable {
   readonly rules: RuleSet;
@@ -108,7 +110,7 @@ export class FairHostTable {
     this.seed = options.seed;
     this.guests = new Set(options.guestSeats);
     this.hooks = options.hooks;
-    this.answerTimeoutMs = options.answerTimeoutMs ?? 15_000;
+    this.answerTimeoutMs = options.answerTimeoutMs ?? KEY_WAIT_MS;
     this.clock = options.clock ?? realClock;
     this.device = new FairDevice({
       id: 0,
@@ -359,8 +361,7 @@ export class FairHostTable {
           ? this.device.open(deal, slot as number)
           : undefined,
       );
-      if (opened === undefined)
-        return { ok: false, error: "카드 열쇠가 오지 않았어요." };
+      if (opened === undefined) return keysLate();
       if (opened !== action.card)
         return this.cheat(
           seat,
@@ -432,7 +433,7 @@ export class FairHostTable {
       }
       return map;
     });
-    if (!cards) return { ok: false, error: "패를 공개하지 않았어요." };
+    if (!cards) return keysLate("패를 공개하지 않았어요.");
     this.hooks.patch((s) => revealInHand(s, seat, cards));
     return { ok: true, action };
   }

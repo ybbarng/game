@@ -77,3 +77,38 @@ describe("RemoteMatch: 결과를 기다리는 행동", () => {
     expect(match.awaiting()).toBe(true);
   });
 });
+
+describe("RemoteMatch: 게임 끝에 따져 볼 거절", () => {
+  const claim = { at: 7, refuted: false };
+
+  it("거절된 행동을 방장이 말한 기록 길이와 함께 남긴다", () => {
+    const { match } = remote(0);
+    match.submit("call");
+    match.rejected(1, claim);
+    expect(match.rejections).toEqual([
+      {
+        action: '"call"',
+        before: 0,
+        at: 7,
+        sawBefore: match.seen.length,
+        sawAfter: match.seen.length,
+        refuted: false,
+      },
+    ]);
+  });
+
+  it("다시 보낸 행동의 거절은 남기지 않는다", () => {
+    const { match } = remote(0);
+    match.submit("call");
+    match.resendLost(0);
+    match.rejected(1, claim);
+    expect(match.rejections).toEqual([]);
+  });
+
+  it("기록 길이를 싣지 않는 예전 판 방장의 거절은 남기지 않는다", () => {
+    const { match } = remote(0);
+    match.submit("call");
+    match.rejected(1);
+    expect(match.rejections).toEqual([]);
+  });
+});

@@ -57,6 +57,54 @@ export function hostSwallows(
   return { count: () => count };
 }
 
+/** 거짓 거절을 보낼 방장(자리 번호로 참가자의 연결 아이디를 찾는다) */
+interface LyingHost {
+  transport: { send(message: unknown, to?: string): void };
+  lobby(): { seats: readonly { seat: number; peerId?: string }[] };
+  match: { actionLog(): readonly unknown[] } | null;
+}
+
+/**
+ * 고친 방장 기기가 이 참가자의 첫 `kind` 행동을 엔진에 넣어 보지도 않고 거절한다. `claim`으로 거절에 실을 말(기록 길이
+ * `at`, 까닭 `why`)을 바꾼다. 없으면 「엔진이 거절했다」고 한다. `count`는 거짓으로 거절한 수
+ */
+export function hostRejects(
+  host: LyingHost,
+  guest: {
+    seat: number | null;
+    transport: { send(message: unknown, to?: string): void };
+  },
+  kind: string,
+  claim: (at: number) => Record<string, unknown> = () => ({}),
+): { count(): number } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let count = 0;
+  transport.send = (message, to) => {
+    const m = message as {
+      t?: unknown;
+      nth?: number;
+      action?: { type?: unknown };
+    };
+    if (m.t !== "action" || m.action?.type !== kind || count > 0)
+      return send(message, to);
+    count++;
+    const at = host.match?.actionLog().length ?? 0;
+    const peer = host.lobby().seats.find((s) => s.seat === guest.seat)?.peerId;
+    host.transport.send(
+      {
+        t: "rejected",
+        error: "지금은 할 수 없어요.",
+        nth: m.nth,
+        at,
+        ...claim(at),
+      },
+      peer,
+    );
+  };
+  return { count: () => count };
+}
+
 /**
  * 참가자 기기가 판을 다 열려고 공개한 열쇠(`audit`)가 늦게 닿는다(마지막 턴에 잠깐 끊겼다 돌아온 것과 같다).
  * `count`는 붙잡아 둔 열쇠 메시지 수, `release`를 부르면 그때 모두 보낸다

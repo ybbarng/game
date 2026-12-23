@@ -53,6 +53,7 @@ import {
   tagFair,
   untagFair,
 } from "./protocol";
+import { type Rejection, refutes } from "./rejection";
 import {
   ArrivalBook,
   arrivalsByState,
@@ -88,6 +89,12 @@ export class RemoteMatch<
   readonly seen: string[] = [];
   /** 내가 보낸 행동. 판 끝 기록 속 내 자리 행동과 맞춰 본다(방장의 바꿔치기) */
   readonly sent: string[] = [];
+  /** 방장이 거절한 내 행동. 게임 끝에 거짓 거절인지 다시 계산해 본다(rejection.ts) */
+  readonly rejections: Rejection[] = [];
+  /** 결과를 기다리는 행동을 보낼 때까지 받은 화면 수 */
+  private sawBefore = 0;
+  /** 결과를 기다리는 행동을 다시 보냈다. 방장이 앞서 보낸 것을 어떻게 했는지 몰라 거절을 따지지 않는다 */
+  private repeated = false;
   /** 방장 기록 속 내 자리 행동 수(방장이 화면마다 알려 준다). 모르면 null */
   private mine: number | null;
   /** 결과를 기다리는 행동이 기록에 들어가면 될 `mine`. 모르면 null(화면이 오면 결과로 본다) */
@@ -148,6 +155,8 @@ export class RemoteMatch<
     if (outgoing === null)
       return { ok: false, error: "지금은 할 수 없어요(섞고 나누는 중)." };
     this.sent.push(JSON.stringify(outgoing));
+    this.sawBefore = this.seen.length;
+    this.repeated = false;
     this.inFlight = true;
     this.expectMine = this.mine === null ? null : this.mine + 1;
     this.undelivered = !this.sendAction(outgoing, this.expectMine ?? undefined);
@@ -170,6 +179,7 @@ export class RemoteMatch<
 
   /** 결과를 기다리는 행동을 한 번 더 보낸다 */
   private sendLast(): boolean {
+    this.repeated = true;
     return this.sendAction(
       JSON.parse(this.sent.at(-1) as string) as ActionT,
       this.expectMine ?? undefined,
@@ -210,12 +220,23 @@ export class RemoteMatch<
   /**
    * 보낸 행동이 거절됐다. 결과를 기다리는 행동의 거절이 아니면(같은 거절이 두 번 왔거나, 이미 기록에 들어간 행동의 거절)
    * 보낸 목록을 그대로 두고 false: 받아들이면 기록에 든 행동이 보낸 목록에서 빠진다. `mine`을 모르는 옛 방장이면 다른 사람의
-   * 화면이 기다림을 먼저 풀 수 있어 그대로 받는다
+   * 화면이 기다림을 먼저 풀 수 있어 그대로 받는다. `claim`은 방장이 실은 거절의 상황(예전 판 방장이면 없다)
    */
-  rejected(nth?: number): boolean {
+  rejected(
+    nth?: number,
+    claim?: Pick<Rejection, "at" | "why" | "refuted">,
+  ): boolean {
     if (this.mine !== null && !this.inFlight) return false;
     if (nth !== undefined && nth !== this.expectMine) return false;
-    this.sent.pop();
+    const action = this.sent.pop();
+    if (claim && action !== undefined && !this.repeated)
+      this.rejections.push({
+        action,
+        before: this.sent.length,
+        sawBefore: this.sawBefore,
+        sawAfter: this.seen.length,
+        ...claim,
+      });
     this.settle();
     return true;
   }
@@ -329,6 +350,8 @@ export interface GuestRoomOptions<
 export interface FairSaved {
   snapshots: Record<number, PartySnapshot>;
   sent: string[];
+  /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
+  rejections?: Rejection[];
 }
 
 /** 방장과의 연결 상태 */
@@ -854,6 +877,11 @@ export class GuestRoom<
     });
     this.fair = fair;
     this.restoredSent = saved?.sent ?? [];
+    this.restoredRejections = (saved?.rejections ?? []).map((r) => ({
+      ...r,
+      sawBefore: null,
+      sawAfter: null,
+    }));
     fair.device.on("persist", () => this.persistFair());
     watchFairDevice(fair.device);
     for (const { message, from } of this.fairEarly.splice(0))
@@ -896,6 +924,12 @@ export class GuestRoom<
 
   /** 새로고침 전에 보낸 행동(되살린 대국의 `sent` 앞에 붙인다) */
   private restoredSent: string[] = [];
+  /** 새로고침 전에 거절된 행동 */
+  private restoredRejections: Rejection[] = [];
+  /** 마지막으로 행동을 보낸 때 */
+  private actionSentAt = 0;
+  /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
+  private hostStopped = false;
 
   /** 이 게임 시드에 넣을 내 비밀 값. 제품은 Web Crypto, 시험 난수원이 있으면 게임 번호로 정한다 */
   private newGameSecret(gameNo: number): string {
@@ -907,6 +941,9 @@ export class GuestRoom<
     this.fairStore.save({
       snapshots: this.fair.device.snapshotAll(),
       sent: this.match ? [...this.match.sent] : this.restoredSent,
+      rejections: this.match
+        ? [...this.match.rejections]
+        : this.restoredRejections,
     });
   }
 
@@ -952,6 +989,7 @@ export class GuestRoom<
       snapshot,
       (action, nth) => {
         const delivered = this.hostId !== null;
+        this.actionSentAt = this.clock.now();
         if (this.hostId)
           this.send(
             { t: "action", action, ...(nth === undefined ? {} : { nth }) },
@@ -969,6 +1007,7 @@ export class GuestRoom<
       mine,
       late,
     );
+    this.match.rejections.push(...this.restoredRejections);
     this.match.restore(this.restoredSent, (action) =>
       this.fair?.revealAgain(action),
     );
@@ -1044,6 +1083,7 @@ export class GuestRoom<
       bot: bot as never,
       unchecked,
       sent: this.match.sent,
+      rejections: this.match.rejections,
       seen: this.match.seenOpened(),
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
       watchedFrom:
@@ -1199,6 +1239,7 @@ export class GuestRoom<
         if (seat === null || seat === this.seat || seat !== message.reporter)
           return;
         if (typeof message.reason !== "string") return;
+        if (seat === 0) this.hostStopped = true;
         for (const l of this.listeners.incident)
           l({
             reporter: seat,
@@ -1368,7 +1409,20 @@ export class GuestRoom<
         if (!this.fromHost(from)) return;
         // 거절된 행동은 기록에 없으므로 보낸 목록에서 뺀다. 보낼 때 남긴 목록에도 그 행동이 들어 있으니 다시 남긴다
         // (그대로 두면 새로고침 뒤 되살린 목록에 거절된 행동이 남아 판 끝 검증이 "내가 보낸 것과 다르다"고 한다).
-        this.match?.rejected(message.nth);
+        this.match?.rejected(
+          message.nth,
+          typeof message.at === "number"
+            ? {
+                at: message.at,
+                ...(message.why ? { why: message.why } : {}),
+                refuted: refutes(message.why, {
+                  waitedMs: this.clock.now() - this.actionSentAt,
+                  steady: !this.everDisconnected && !this.resumedFair,
+                  hostStopped: this.hostStopped,
+                }),
+              }
+            : undefined,
+        );
         this.persistFair();
         for (const l of this.listeners.rejected) l(message.error);
         break;
@@ -1493,6 +1547,8 @@ export class GuestRoom<
     this.hostRounds = GuestRoom.freshHostRounds();
     this.lastHostView = undefined;
     this.restoredSent = [];
+    this.restoredRejections = [];
+    this.hostStopped = false;
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
     this.checkLost = false;

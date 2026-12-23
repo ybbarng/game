@@ -6,6 +6,7 @@ import type {
 } from "@game/fair-play";
 import type { Action, GameEvent, PlayerView } from "@game/mighty-engine";
 
+import type { RejectWhy } from "@/game/host";
 import type { KitLoggedAction } from "@/game/kit";
 
 /** 대기실 자리 하나 */
@@ -189,8 +190,11 @@ export type HostMessage<V = PlayerView, E = GameEvent, A = Action> =
    * 다시 보낸다
    */
   | { t: "snapshot"; view: V; events: E[]; resync?: boolean; mine?: number }
-  /** `nth`: 거절한 행동의 `nth`(실려 왔을 때만) */
-  | { t: "rejected"; error: string; nth?: number }
+  /**
+   * `nth`: 거절한 행동의 `nth`(실려 왔을 때만). `at`: 거절할 때의 기록 길이. `why`: 엔진이 아닌 까닭(없으면 엔진이
+   * 거절했다). 참가자가 게임 끝에 이 거절이 맞는지 본다(net/rejection.ts). 예전 판 방장은 `at`·`why`를 싣지 않는다
+   */
+  | { t: "rejected"; error: string; nth?: number; at?: number; why?: RejectWhy }
   /** 게임이 끝나면 모든 비밀 값과 행동 기록을 공개한다. 참가자가 시드와 진행을 직접 다시 계산해 확인한다 */
   | {
       t: "audit";

@@ -131,7 +131,9 @@ export interface KitHostTable<State, View, Action, Event> {
     state: State,
     seat: number,
     action: Action,
-  ): Promise<{ ok: true; action: Action } | { ok: false; error: string }>;
+  ): Promise<
+    { ok: true; action: Action } | { ok: false; error: string; why?: "keys" }
+  >;
   viewFor(seat: number, view: View): View | null;
   after(state: State, events: readonly Event[]): void;
   snapshot(): unknown;

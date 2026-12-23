@@ -15,6 +15,7 @@ import type {
 } from "@game/mighty-engine";
 import { botName } from "@/game/bot-names";
 import type { BotRunner } from "@/game/bot-runner";
+import type { RejectWhy } from "@/game/host";
 import {
   botPlanOf,
   type GameKit,
@@ -1087,10 +1088,10 @@ export class HostRoom<
         table.after(state, events);
         this.persist();
       },
-      onLateError: (seat, error) => {
+      onLateError: (seat, error, why) => {
         if (seat === 0) for (const l of this.errorListeners) l(error);
         const guest = this.guests.get(seat);
-        if (guest?.peerId) this.reject(guest.peerId, error, guest.acting);
+        if (guest?.peerId) this.reject(guest.peerId, error, guest.acting, why);
       },
       ...(start.resume ? { resume: start.resume } : {}),
     });
@@ -1098,9 +1099,24 @@ export class HostRoom<
     return match;
   }
 
-  private reject(peerId: string, error: string, nth?: number): void {
+  /** 거절에 그 순간의 기록 길이와 엔진이 아닌 까닭을 싣는다. 참가자는 게임 끝에 그 상태를 다시 계산해 거절이 맞는지 본다 */
+  private reject(
+    peerId: string,
+    error: string,
+    nth?: number,
+    why?: RejectWhy,
+  ): void {
+    const { match } = this;
+    // 멈춘 대국은 준비하던 행동도 열쇠를 더 기다리지 않고 바로 거절한다.
+    const reason = !match ? "resuming" : match.halted ? "stopped" : why;
     this.send(
-      { t: "rejected", error, ...(nth === undefined ? {} : { nth }) },
+      {
+        t: "rejected",
+        error,
+        ...(nth === undefined ? {} : { nth }),
+        at: match?.actionLog().length ?? 0,
+        ...(reason ? { why: reason } : {}),
+      },
       peerId,
     );
   }
@@ -1344,7 +1360,7 @@ export class HostRoom<
           return;
         }
         const result = this.match.submitAs(seat, message.action);
-        if (!result.ok) this.reject(from, result.error, nth);
+        if (!result.ok) this.reject(from, result.error, nth, result.why);
         break;
       }
       case "chat": {

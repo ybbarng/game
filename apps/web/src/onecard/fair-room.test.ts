@@ -17,6 +17,8 @@ import {
 import type { AuditResult } from "@/net/guest-room";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
+import { FALSE_REJECTION } from "@/net/rejection";
+import { hostRejects } from "@/net/unopened-round-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
 import { onecardFair } from "./fair";
@@ -287,6 +289,15 @@ describe("원카드 암호화방", () => {
     expect(reasons.some((r) => r.includes("청구 통로를 거치지 않고"))).toBe(
       true,
     );
+  }, 60_000);
+
+  it("방장이 참가자가 낸 카드를 거짓으로 거절하면 판 끝 검증이 짚는다", async () => {
+    let lies = { count: () => 0 };
+    const { audits } = await playFair((host, guest) => {
+      lies = hostRejects(host, guest, "play");
+    });
+    expect(lies.count()).toBe(1);
+    expect(audits).toEqual([{ ok: false, reason: FALSE_REJECTION }]);
   }, 60_000);
 
   it("방장이 발표는 바르게 하고 기록에서 청구를 빼면 판 끝 검증이 짚는다", async () => {

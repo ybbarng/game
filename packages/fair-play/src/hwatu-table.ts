@@ -1,7 +1,7 @@
 import { cardOf, HWATU_DECK, type PresetDeal } from "@game/hwatu";
 import type { Card } from "@game/mighty-engine";
 
-import { type Clock, realClock } from "./clock";
+import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
 import type { FairControl } from "./messages";
@@ -668,7 +668,7 @@ export function checkHwatuReplay<
 
 type Prepared<Action> =
   | { ok: true; action: Action }
-  | { ok: false; error: string };
+  | { ok: false; error: string; why?: "keys" };
 
 export interface HwatuHostHooks<State, Action> {
   patch(fn: (state: State) => State): void;
@@ -888,7 +888,7 @@ export class HwatuHostTable<
     if (deal === null) return Promise.resolve(false);
     return this.until(
       () => slots.every((s) => this.device.open(deal, s) !== null),
-      15_000,
+      KEY_WAIT_MS,
     );
   }
 
@@ -928,7 +928,11 @@ export class HwatuHostTable<
       slots = Array.isArray(claimed)
         ? claimed.filter((s): s is number => Number.isInteger(s))
         : [];
-      if (slots.some((s) => !hand.includes(tokenOf(s)))) {
+      // 판이 끝나 카드가 다 열렸으면 손패가 자리 표가 아니라 진짜 카드다(판이 끝난 뒤 늦게 닿은 「뽕」은 엔진이 거절한다).
+      const holds = (s: number) =>
+        hand.includes(tokenOf(s)) ||
+        hand.includes(this.device.open(deal, s) ?? "");
+      if (!slots.every(holds)) {
         this.coordinator.incident({
           seat,
           reason: "자기 손에 없는 자리의 카드를 내려 했어요.",
@@ -937,8 +941,7 @@ export class HwatuHostTable<
       }
     }
     if (slots.length > 0) {
-      if (!(await this.waitOpen(round, slots)))
-        return { ok: false, error: "카드 열쇠가 오지 않았어요." };
+      if (!(await this.waitOpen(round, slots))) return keysLate();
       const opened = slots.map((s) => this.device.open(deal, s) as string);
       const known = new Set([...opened, ...hand]);
       if (this.spec.claimedOf(action).some((c) => !known.has(c))) {
@@ -999,7 +1002,7 @@ export class HwatuHostTable<
         }
         if (publicSlots.length > 0) {
           if (!(await this.waitOpen(r, publicSlots)))
-            return { ok: false, error: "뒤집을 카드 열쇠가 오지 않았어요." };
+            return keysLate("뒤집을 카드 열쇠가 오지 않았어요.");
           continue;
         }
       }
@@ -1013,10 +1016,10 @@ export class HwatuHostTable<
         if (
           !(await this.until(
             () => this.device.openAll(ctx.dealId) !== null,
-            15_000,
+            KEY_WAIT_MS,
           ))
         )
-          return { ok: false, error: "판 끝 열쇠가 오지 않았어요." };
+          return keysLate("판 끝 열쇠가 오지 않았어요.");
         continue;
       }
       break;

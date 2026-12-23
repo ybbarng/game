@@ -1,6 +1,6 @@
 import type { Card } from "@game/mighty-engine";
 
-import { type Clock, realClock } from "./clock";
+import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
 import type { FairControl } from "./messages";
@@ -81,7 +81,7 @@ const ROUND = 1;
 
 type Prepared<Action> =
   | { ok: true; action: Action }
-  | { ok: false; error: string };
+  | { ok: false; error: string; why?: "keys" };
 
 /**
  * 판 끝 검증: 처음 펼칠 때 모두에게 연 더미 자리(특수 카드 다시 펴기)를 엔진이 다시 편 것과 맞춰 본 뒤,
@@ -565,7 +565,11 @@ export class OnecardHostTable<
         slots = Array.isArray(claimed)
           ? claimed.filter((s): s is number => Number.isInteger(s))
           : [];
-        if (slots.some((s) => !hand.includes(`?_${s}`))) {
+        // 게임이 끝나 카드가 다 열렸으면 손패가 진짜 카드다(늦게 닿은 행동은 엔진이 거절한다).
+        const cards = this.deck.knownCards(ROUND);
+        const holds = (s: number) =>
+          hand.includes(`?_${s}`) || hand.includes(cards.get(s) ?? "");
+        if (!slots.every(holds)) {
           this.deck.incident({
             seat,
             reason: "자기 손에 없는 자리의 카드를 내려 했어요.",
@@ -575,9 +579,12 @@ export class OnecardHostTable<
       }
       if (slots.length > 0) {
         if (
-          !(await this.until(() => slots.every((s) => this.isOpen(s)), 15_000))
+          !(await this.until(
+            () => slots.every((s) => this.isOpen(s)),
+            KEY_WAIT_MS,
+          ))
         )
-          return { ok: false, error: "카드 열쇠가 오지 않았어요." };
+          return keysLate();
         const known = this.deck.knownCards(ROUND);
         const opened = new Set([...slots.map((s) => known.get(s)), ...hand]);
         if (reveals.some((c) => !opened.has(c))) {
@@ -616,8 +623,8 @@ export class OnecardHostTable<
         this.ended = true;
         this.hooks.broadcast({ t: "fp", k: "all", deal: ROUND });
         this.deck.revealAll(ROUND);
-        if (!(await this.until(() => this.deals.has(ROUND), 15_000)))
-          return { ok: false, error: "판 끝 열쇠가 오지 않았어요." };
+        if (!(await this.until(() => this.deals.has(ROUND), KEY_WAIT_MS)))
+          return keysLate("판 끝 열쇠가 오지 않았어요.");
         continue;
       }
       break;

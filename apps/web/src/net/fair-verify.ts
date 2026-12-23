@@ -2,6 +2,7 @@ import { createRng } from "@game/core";
 import type { FairLogged } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
+import { type Rejection, rejectionProblem } from "./rejection";
 
 export type FairVerdict =
   | { ok: true }
@@ -125,6 +126,8 @@ export interface FairVerifyInput {
   sent: readonly string[];
   /** 게임 중 받은 화면(내 카드로 바꾼 것, JSON) */
   seen: readonly string[];
+  /** 방장이 거절한 내 행동. 게임 끝 검증에서만 본다 */
+  rejections?: readonly Rejection[];
   /** 게임 중 검증: 기록 뒤에 보낸 내 행동이 더 있을 수 있다 */
   inFlight?: boolean;
   /**
@@ -285,9 +288,15 @@ function cutOffByRetire(
   if (!endsWithRetire(log) || action === undefined || more.length > 0)
     return false;
   if (!before) return false;
-  // 판 번호가 없는 게임(원카드)은 판 1
-  const cards = deals.get(before.roundNumber ?? 1)?.cards ?? new Map();
-  return game.accepts(before, seat, JSON.parse(action), cards);
+  return game.accepts(before, seat, JSON.parse(action), cardsOf(deals, before));
+}
+
+/** 이 상태의 판 카드(자리 표 → 카드). 판 번호가 없는 게임(원카드)은 판 1 */
+function cardsOf(
+  deals: FairVerifyInput["deals"],
+  state: { roundNumber: number },
+): ReadonlyMap<number, unknown> {
+  return deals.get(state.roundNumber ?? 1)?.cards ?? new Map();
 }
 
 function idle(): Promise<void> {
@@ -414,12 +423,17 @@ export async function verifyFairLog(
       reason: SENT_MISMATCH,
     };
 
-  // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 마지막 다시 계산한 화면 뒤로 받은 것은
-  // 검증 시점 뒤의 진행이므로 건너뛴다.
+  // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 게임 중이거나 끝까지 다시 계산하지 못했으면, 마지막 다시
+  // 계산한 화면 뒤로 받은 것은 그 뒤의 진행이므로 건너뛴다. 끝까지 다시 계산한 게임 끝에는 그런 화면이 없다(끝 화면 뒤에
+  // 방장이 다른 끝 화면을 더 보냈다).
   const replayed = states.map((s) => JSON.stringify(game.viewOf(s, seat)));
+  const more = partial || input.inFlight === true;
+  /** 받은 화면마다 다시 계산한 화면에서 찾은 자리 */
+  const where: number[] = [];
   let cursor = 0;
   for (const [i, view] of input.seen.entries()) {
-    if (cursor === replayed.length - 1 && replayed[cursor] !== view) break;
+    if (more && cursor === replayed.length - 1 && replayed[cursor] !== view)
+      break;
     while (cursor < replayed.length && replayed[cursor] !== view) cursor++;
     if (cursor === replayed.length) {
       if (partial) break;
@@ -429,6 +443,25 @@ export async function verifyFairLog(
         reason: `게임 중 받은 ${i + 1}번째 화면이 진짜 카드로 다시 계산한 것과 달라요.`,
       };
     }
+    where[i] = cursor;
   }
+
+  if (!input.inFlight)
+    for (const rejection of input.rejections ?? []) {
+      const problem = rejectionProblem(rejection, {
+        log,
+        mineBefore: (at) =>
+          log
+            .slice(0, at)
+            .filter((e) => e.seat === seat && !game.byClock?.(e.action)).length,
+        where,
+        acceptsAt: (at, action) => {
+          const state = states[at];
+          if (!state) return null;
+          return game.accepts(state, seat, action, cardsOf(deals, state));
+        },
+      });
+      if (problem) return { ok: false, seat: 0, reason: problem };
+    }
   return { ok: true };
 }
