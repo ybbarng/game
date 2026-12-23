@@ -10,6 +10,7 @@ import {
 
 import { SuitMark, SuitText } from "@/components/SuitText";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { RichText } from "@/components/tutorial/RichText";
 import type { Commentary, Verdict } from "@/game/kit";
 import { cn } from "@/lib/cn";
 
@@ -312,7 +313,6 @@ function Board({
   // 「고수라면:」 줄: 셈하는 중이면 null, 고수와 견주지 않는 걸음이면 undefined(줄을 두지 않는다)
   const comparable = next !== null && !kit.hostAction?.(next.action);
   const expert = !comparable ? undefined : review ? review.expert : null;
-  const actual = next ? kit.review.describe(next.action) : null;
   const { title: playedTitle, cards: played } = table.played(state);
   // 무늬 없는 카드(조커)는 무늬 줄 뒤에 따로
   const unsuited = played.filter((c) => !SUITS.some((s) => c.startsWith(s)));
@@ -324,48 +324,24 @@ function Board({
     // 세로 휴대폰은 다른 사람 패와 가운데 턴 카드를 가리지 않게 아래(내 손패 자리)에 낮게 붙인다.
     <aside
       className={cn(
-        "fixed z-[400] flex flex-col overflow-y-auto rounded-2xl bg-black/90 text-sm shadow-2xl",
+        "wrap-anywhere fixed z-[400] flex flex-col overflow-y-auto break-keep rounded-2xl bg-black/90 text-sm shadow-2xl",
         compact
           ? "inset-x-2 bottom-2 max-h-[40dvh] gap-2 bg-black/95 p-2"
           : "top-28 left-2 max-h-[calc(100dvh-8rem)] w-80 max-w-[calc(100vw-1rem)] gap-3 p-3",
       )}
       aria-label="상황판"
     >
-      {next && (
-        <section>
-          <h3 className="mb-1 font-bold text-white/80 text-xs">
-            다음 수 · {name(next.seat)}
-          </h3>
-          <div
-            className={cn(
-              "flex text-xs",
-              compact ? "flex-wrap gap-x-3" : "flex-col gap-0.5",
-            )}
-          >
-            <span>
-              실제: <b>{actual && <SuitText text={actual} />}</b>
-            </span>
-            {expert !== undefined && (
-              <span className="text-white/70">
-                고수라면:{" "}
-                {expert === null ? (
-                  "생각하는 중…"
-                ) : (
-                  <b
-                    className={
-                      expert === actual ? "text-sky-300" : "text-amber-200"
-                    }
-                  >
-                    <SuitText text={expert} />
-                    {expert === actual ? " (같다)" : ""}
-                  </b>
-                )}
-              </span>
-            )}
-          </div>
-          <Explanation review={review} compact={compact} />
-        </section>
-      )}
+      <NextMove
+        move={
+          next && {
+            who: name(next.seat),
+            actual: kit.review.describe(next.action),
+          }
+        }
+        expert={expert}
+        review={review}
+        compact={compact}
+      />
       {compact && situation.tally.length > 0 && (
         <p className="text-white/70 text-xs">
           {situation.tally
@@ -490,19 +466,25 @@ const VERDICT_STYLE: Record<Verdict, string> = {
 };
 
 /**
- * 걸음 해설 칸. 셈하는 동안과 해설이 없는 걸음(「다음 판」)에는 앞 해설의 높이를 지킨다. 칸이 한 줄로 줄었다 다시 늘면
- * 그 아래 점수와 패가 걸음마다 위아래로 튄다. 휴대폰에서 근거를 펼쳤으면 다음 걸음에서도 펼쳐 둔다
+ * 다음 수와 그 해설. 셈하는 동안과 해설이 없는 걸음(「다음 판」)에는 앞 해설이 있던 때의 높이를 지킨다. 칸이 줄었다
+ * 다시 늘면 그 아래 점수와 패가 걸음마다 위아래로 튄다. 휴대폰에서 근거를 펼쳤으면 다음 걸음에서도 펼쳐 둔다.
+ * 마지막 걸음을 다녀와도 높이와 펼침을 기억하도록, 상황판은 둘 수가 없는 걸음(`move`가 null)에도 이것을 그린다
  */
-export function Explanation({
+export function NextMove({
+  move,
+  expert,
   review,
   compact,
 }: {
+  move: { who: string; actual: string } | null;
+  /** 고수의 수. 셈하는 중이면 null, 고수와 견주지 않는 걸음이면 undefined(줄을 두지 않는다) */
+  expert: string | null | undefined;
   /** 셈하는 중이면 null */
   review: StepReview | null;
   compact: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLElement>(null);
   const [height, setHeight] = useState(0);
   const text = review?.commentary;
   const filled =
@@ -511,14 +493,47 @@ export function Explanation({
       : null;
   // 그릴 때마다 잰다. 근거를 펴고 접어도(`open`) 다시 그린다
   useLayoutEffect(() => {
-    if (filled) setHeight(box.current?.offsetHeight ?? 0);
+    if (filled && box.current) setHeight(box.current.offsetHeight);
   });
+  if (!move) return null;
+  const { who, actual } = move;
   return (
-    <div
+    <section
       ref={box}
-      className="flow-root"
+      className="shrink-0"
       style={filled ? undefined : { minHeight: height }}
     >
+      <h3 className="mb-1 font-bold text-white/80 text-xs">다음 수 · {who}</h3>
+      <div
+        className={cn(
+          "flex text-xs",
+          compact ? "flex-wrap gap-x-3" : "flex-col gap-0.5",
+        )}
+      >
+        <span>
+          실제:{" "}
+          <b>
+            <SuitText text={actual} />
+          </b>
+        </span>
+        {expert !== undefined && (
+          <span className="text-white/70">
+            고수라면:{" "}
+            {expert === null ? (
+              "생각하는 중…"
+            ) : (
+              <b
+                className={
+                  expert === actual ? "text-sky-300" : "text-amber-200"
+                }
+              >
+                <SuitText text={expert} />
+                {expert === actual ? " (같다)" : ""}
+              </b>
+            )}
+          </span>
+        )}
+      </div>
       {review === null && (
         <p className="mt-2 text-white/75 text-xs">해설을 계산하는 중…</p>
       )}
@@ -530,7 +545,7 @@ export function Explanation({
           onOpen={setOpen}
         />
       )}
-    </div>
+    </section>
   );
 }
 
@@ -565,18 +580,18 @@ function ExplanationText({
             </span>
           )}
           <span className="text-white/70">
-            <SuitText text={situation[0] ?? ""} />
+            <RichText text={situation[0] ?? ""} />
           </span>
         </summary>
         <div className="mt-1 flex flex-col gap-1">
           {situation.slice(1).map((line) => (
             <p key={line} className="text-white/70">
-              <SuitText text={line} />
+              <RichText text={line} />
             </p>
           ))}
           {reasons.map((line) => (
             <p key={line} className="leading-snug">
-              · <SuitText text={line} />
+              · <RichText text={line} />
             </p>
           ))}
         </div>
@@ -596,12 +611,12 @@ function ExplanationText({
       )}
       {situation.map((line) => (
         <p key={line} className="text-white/70">
-          <SuitText text={line} />
+          <RichText text={line} />
         </p>
       ))}
       {reasons.map((line) => (
         <p key={line} className="leading-snug">
-          · <SuitText text={line} />
+          · <RichText text={line} />
         </p>
       ))}
     </div>
