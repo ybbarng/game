@@ -43,6 +43,8 @@ function setup(
     hostRules?: typeof spec.rules;
     /** 새로고침 뒤 다시 들어온 참가자 */
     resumed?: string[];
+    /** 암호화방처럼 발표의 판 번호가 내 화면보다 앞서도 된다(`strictAt`) */
+    loose?: boolean;
   } = {},
 ) {
   const clock = new ManualClock();
@@ -62,6 +64,7 @@ function setup(
           ? { ...spec, rules: { ...spec.rules, ...extra.hostRules } }
           : spec,
       resumed: extra.resumed?.includes(id) ?? false,
+      strictAt: () => !extra.loose,
       role: id === "host" ? "host" : "guest",
       clock,
       mySeat: () => seats[id] ?? null,
@@ -213,6 +216,131 @@ describe("ClaimHub", () => {
       "g1:0:방장이 1번 자리의 청구(0번 판)를 늦게 발표해 늦음으로 버렸어요.",
       "g2:0:방장이 1번 자리의 청구(0번 판)를 늦게 발표해 늦음으로 버렸어요.",
     ]);
+  });
+
+  describe("화면이 발표보다 늦을 수 있는 방(암호화방)에서 늦음으로 버린 청구", () => {
+    const LATE =
+      "g1:0:방장이 1번 자리의 청구(0번 판)를 늦게 발표해 늦음으로 버렸어요.";
+    /** 방장이 발표의 판 번호를 `by`만큼 부풀리고, 판정도 그 번호로 맞춘다 */
+    const inflatedBy =
+      (by: number) =>
+      (r: ClaimsResolved): ClaimsResolved => ({
+        ...r,
+        at: r.at + by,
+        entries: r.entries.map((e) => ({
+          ...e,
+          outcome: { status: "ignored", reason: "stale" },
+        })),
+      });
+
+    it("판 번호를 부풀린 것이면, 그 판이 한참 뒤에야 나올 때 이의", () => {
+      const t = setup(undefined, inflatedBy(2), { loose: true });
+      t.g1.claim({ button: targetOf(0) });
+      t.clock.advance(1_000);
+      t.show(1);
+      t.clock.advance(1_000);
+      expect(t.objections).toEqual([]);
+      t.show(2);
+      expect(t.objections).toContain(LATE);
+    });
+
+    it("그 판에 닿지 않고 게임이 끝나도 이의", () => {
+      const t = setup(undefined, inflatedBy(2), { loose: true });
+      t.g1.claim({ button: targetOf(0) });
+      t.clock.advance(1_000);
+      t.show(1);
+      t.g1.finish();
+      expect(t.objections).toEqual([LATE]);
+    });
+
+    it("정직한 방장의 발표가 화면을 조금 앞질렀으면 이의가 없다", () => {
+      const t = setup(undefined, undefined, { loose: true });
+      const got: ClaimsResolved[] = [];
+      t.g1.onResolved((r) => got.push(r));
+      t.g1.claim({ button: targetOf(0) });
+      for (const h of [t.host, t.g2])
+        for (const board of [1, 2]) h.observe(board);
+      t.clock.advance(100);
+      expect(got[0]?.entries[0]?.outcome).toEqual({
+        status: "ignored",
+        reason: "stale",
+      });
+      t.g1.observe(1);
+      t.g1.observe(2);
+      t.g1.finish();
+      expect(t.objections).toEqual([]);
+    });
+
+    it("화면은 바로 닿았지만 카드를 여느라 늦게 보였으면 이의가 없다", () => {
+      const t = setup(undefined, undefined, { loose: true });
+      t.g1.claim({ button: targetOf(0) });
+      for (const h of [t.host, t.g2])
+        for (const board of [1, 2]) h.observe(board);
+      const arrivals = [1, 2].map((board) => t.g1.arrive(board));
+      t.clock.advance(5_000);
+      t.g1.observe(1, arrivals[0]);
+      t.g1.observe(2, arrivals[1]);
+      t.clock.advance(5_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("다시 이어진 뒤 화면이 놓친 메시지 묶음에 7초 밀리고 발표만 먼저 왔으면 이의가 없다", () => {
+      // 175KB 묶음 뒤에 선 화면은 250kbps WebRTC에서 7초쯤 늦었다. 발표는 줄을 서지 않아 바로 온다
+      const t = setup(undefined, undefined, { loose: true });
+      t.g1.hostLost();
+      t.clock.advance(1_000);
+      t.g1.hostBack();
+      t.g1.claim({ button: targetOf(0) });
+      for (const h of [t.host, t.g2])
+        for (const board of [1, 2]) h.observe(board);
+      t.clock.advance(7_000);
+      t.g1.observe(2);
+      t.g1.finish();
+      expect(t.objections).toEqual([]);
+    });
+
+    it("정직하게 늦음이 된 발표가 늦게 닿는 사이 판이 많이 넘어갔어도 이의가 없다", () => {
+      const t = setup(
+        (from, to) => (from === "host" && to === "g1" ? 900 : 10),
+        undefined,
+        { loose: true },
+      );
+      t.g1.claim({ button: targetOf(0) });
+      t.show(1);
+      t.show(2);
+      for (let board = 3; board <= 20; board++) {
+        t.clock.advance(45);
+        t.show(board);
+      }
+      t.clock.advance(2_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("발표를 받은 뒤 끊겨 지금 화면을 못 받은 채 게임이 끝나면 이의가 없다", () => {
+      const t = setup(undefined, undefined, { loose: true });
+      t.g1.claim({ button: targetOf(0) });
+      for (const h of [t.host, t.g2])
+        for (const board of [1, 2]) h.observe(board);
+      t.clock.advance(100);
+      t.g1.hostLost();
+      t.g1.hostBack();
+      t.g1.finish();
+      expect(t.objections).toEqual([]);
+    });
+
+    it("발표를 받은 뒤 끊겨 그 판을 늦게 받았으면 이의가 없다", () => {
+      const t = setup(undefined, undefined, { loose: true });
+      t.g1.claim({ button: targetOf(0) });
+      for (const h of [t.host, t.g2])
+        for (const board of [1, 2]) h.observe(board);
+      t.clock.advance(100);
+      t.g1.hostLost();
+      t.clock.advance(10_000);
+      t.g1.hostBack();
+      t.g1.observe(2);
+      t.g1.finish();
+      expect(t.objections).toEqual([]);
+    });
   });
 
   it("청구가 방장에게 늦게 닿아 정직하게 늦음이 된 것은 이의가 없다", () => {

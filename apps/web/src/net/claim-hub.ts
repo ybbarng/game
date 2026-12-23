@@ -60,6 +60,13 @@ export interface ScreenArrival {
   losses: number;
 }
 
+/** 늦음으로 버려진 청구, 내가 받은 시각, 늦음이 되는 첫 판 번호 */
+interface Voided {
+  claim: ClaimMessage;
+  at: number;
+  board: number;
+}
+
 /**
  * 참가자가 본 방장과의 연결. 끊김(`lost`) → 방장이 다시 맞아 줌(`back`) → 첫 화면이 옴(`catching`) → 이어짐(`steady`)
  *
@@ -157,6 +164,10 @@ export class ClaimHub<View = unknown> {
   private answeredAt: number | null = null;
   /** 참가자: 방장과 끊긴 횟수 */
   private losses = 0;
+  /** 참가자: 판 번호 → 그 판의 화면이 처음 닿은 때 */
+  private readonly arrivedAt = new Map<number, ScreenArrival>();
+  /** 참가자: 방장이 늦음으로 버렸는데, 늦음이 되는 판이 아직 닿지 않은 청구 */
+  private voided: Voided[] = [];
   /** 참가자: 방장과의 연결 */
   private line: HostLine;
   private latest: number | null = null;
@@ -304,10 +315,19 @@ export class ClaimHub<View = unknown> {
         until: at + CATCH_UP_MS,
       };
     this.arrivedSeen = Math.max(this.arrivedSeen ?? seen, seen);
+    const arrival = { at, late, losses: this.losses };
+    if (!this.arrivedAt.has(seen)) this.arrivedAt.set(seen, arrival);
+    // 판정할 판이 먼저 지워지면 더 늦은 판과 견줘 정직한 방장을 짚으니 넉넉히 남긴다
+    trim(this.arrivedAt, MAX_REMEMBERED);
+    this.voided = this.voided.filter((v) => {
+      if (seen < v.board) return true;
+      this.judgeVoided(v, arrival);
+      return false;
+    });
     // 이 화면을 낸 때는 가장 이르면 `at - late`다. 그 뒤에 나온 판은 아직 오는 중일 수 있다.
     if (late !== LATE_UNKNOWN)
       this.caughtUpAt = Math.max(this.caughtUpAt ?? 0, at - late);
-    return { at, late, losses: this.losses };
+    return arrival;
   }
 
   /**
@@ -463,6 +483,8 @@ export class ClaimHub<View = unknown> {
     this.shownAt.clear();
     this.lateBy.clear();
     this.arrivedSeen = null;
+    this.arrivedAt.clear();
+    this.voided = [];
     if (this.line.state === "catching") this.line = { state: "steady" };
     this.latest = null;
     this.first = null;
@@ -843,22 +865,53 @@ export class ClaimHub<View = unknown> {
    * 방장 판이 이미 `seen + staleBoards + 1`(늦음이 되는 판, S)이어야 한다. 방장 판은 내게 편도만큼 늦게 오고
    * 청구도 방장에게 편도만큼 늦게 닿으므로, 정직하면 "내가 S를 받은 시각 − 내가 청구를 받은(보낸) 시각"이
    * 편도 몇 번 안쪽이다. 그보다 한참 뒤(`staleSlackMs`)에 S를 받았는데 늦음이면, 방장이 청구를 받고도
-   * 발표를 미루다 판을 넘긴 것이다
+   * 발표를 미루다 판을 넘겼거나, 아직 나오지 않은 판 번호를 댄 것이다. 발표가 S보다 먼저 왔으면 S가 닿을 때
+   * (`arrive`)나 게임이 끝날 때(`finish`) 본다. 카드를 여느라 늦게 보인 것은 세지 않게 닿은 때로 견준다
    */
   private checkStaleDelay(entry: ResolvedClaim, got: Received): void {
     if (entry.outcome.status !== "ignored" || entry.outcome.reason !== "stale")
       return;
-    const staleBoard = entry.claim.seen + this.rules.staleBoards + 1;
-    const shown = this.shownAt.get(staleBoard);
-    if (shown === undefined) return;
+    const voided = {
+      claim: entry.claim,
+      at: got.at,
+      board: entry.claim.seen + this.rules.staleBoards + 1,
+    };
+    if (this.arrivedSeen === null || this.arrivedSeen < voided.board) {
+      this.voided.push(voided);
+      if (this.voided.length > MAX_REMEMBERED) this.voided.shift();
+      return;
+    }
+    // 끊긴 사이 지나간 판은 못 받았을 수 있다: S나 그 뒤로 처음 닿은 판과 견준다
+    let first: number | null = null;
+    for (const seen of this.arrivedAt.keys())
+      if (seen >= voided.board && (first === null || seen < first))
+        first = seen;
+    const arrival = first === null ? undefined : this.arrivedAt.get(first);
+    if (arrival) this.judgeVoided(voided, arrival);
+  }
+
+  private judgeVoided(voided: Voided, { at, late }: ScreenArrival): void {
     // 끊겨서 그 판을 늦게 받았으면 방장은 그만큼 일찍 냈을 수 있다
-    const late = this.lateBy.get(staleBoard) ?? 0;
-    if (shown - late - got.at > this.rules.staleSlackMs)
-      this.raise(
-        `late:${entry.claim.claimId}`,
-        0,
-        `방장이 ${entry.claim.seat}번 자리의 청구(${entry.claim.seen}번 판)를 늦게 발표해 늦음으로 버렸어요.`,
-      );
+    if (at - late - voided.at > this.rules.staleSlackMs)
+      this.raiseVoided(voided.claim);
+  }
+
+  private raiseVoided(claim: ClaimMessage): void {
+    this.raise(
+      `late:${claim.claimId}`,
+      0,
+      `방장이 ${claim.seat}번 자리의 청구(${claim.seen}번 판)를 늦게 발표해 늦음으로 버렸어요.`,
+    );
+  }
+
+  /**
+   * 참가자: 게임이 끝나 방장이 기록을 공개했다. 화면은 기록보다 먼저 차례대로 오므로, 늦음이라던 판이 끝내 오지
+   * 않았으면 방장이 없는 판 번호를 댄 것이다. 끊긴 뒤 지금 화면을 못 받았으면 마지막 판을 몰라 짚지 않는다
+   */
+  finish(): void {
+    if (!this.closed && !this.behind)
+      for (const { claim } of this.voided) this.raiseVoided(claim);
+    this.close();
   }
 
   /** 판정 비교. 내가 그 판을 기록하지 못했으면(늦게 들어옴) 판정은 건너뛴다 */

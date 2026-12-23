@@ -173,6 +173,16 @@ async function setup() {
     inflate,
     incidents,
     move,
+    hostClaims: host.claims,
+    finish: () => host.finish(),
+    /** 방장의 지금 판 번호 */
+    turn: hostTurn,
+    /** 차례인 사람이 누구든 한 번 둔다 */
+    moveNext: async () => {
+      await until(() => PLAYERS.every(shown), "모두 같은 판");
+      await until(() => mover() !== undefined, "차례인 사람");
+      await move(mover() as Player);
+    },
     /** 철수가 카드를 먹는데 그 카드를 열 `from`의 열쇠가 막혀, 철수는 화면을 받고도 보지 못한다 */
     drawHeldBy: async (from: Player) => {
       net.holdKeys(from);
@@ -207,6 +217,43 @@ async function setup() {
     reasons: () => incidents.map((n) => n.reason),
   };
 }
+
+describe("암호화방: 발표의 판 번호를 부풀리는 방장", () => {
+  /** 이어져 있던 철수의 외침을, 지금 판을 세 판 뒤라고 속여 늦음으로 버렸다. 엔진에도 넣지 않아 기록과 어긋나지 않는다 */
+  async function voidedShout() {
+    const t = await setup();
+    await t.moveNext();
+    await t.chulsooSees();
+    const from = t.turn();
+    const hub = t.hostClaims as unknown as { latest: number };
+    hub.latest = from + 3;
+    expect(await t.shout(250)).toBeDefined();
+    hub.latest = from;
+    expect(t.reasons()).toEqual([]);
+    return { ...t, from };
+  }
+
+  it("그 판에 닿기 전에 게임이 끝나도 판 끝에 짚는다", async () => {
+    const t = await voidedShout();
+    t.finish();
+    const reason = `방장이 1번 자리의 청구(${t.from}번 판)를 늦게 발표해 늦음으로 버렸어요.`;
+    await until(() => t.reasons().includes(reason), "이의");
+  });
+
+  it("그 판이 실제로 나올 때 짚는다", async () => {
+    const t = await voidedShout();
+    const { from } = t;
+
+    t.clock.advance(2_000);
+    while (t.turn() < from + 3) {
+      await t.moveNext();
+      await t.chulsooSees();
+    }
+    expect(t.reasons()).toContain(
+      `방장이 1번 자리의 청구(${from}번 판)를 늦게 발표해 늦음으로 버렸어요.`,
+    );
+  });
+});
 
 describe("암호화방: 화면을 붙잡아 둔 채 끊겼다 돌아온 참가자의 외침", () => {
   it("끊기기 전 화면이 끊긴 동안 보여도, 돌아와 처음 본 판에서 정직한 방장을 짚지 않는다", async () => {

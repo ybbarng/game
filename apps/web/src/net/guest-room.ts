@@ -1624,7 +1624,7 @@ export class GuestRoom<
         this.audited = true;
         // 판이 끝났다: 청구 통로를 닫는다. 방장도 기록을 공개하기 전에 닫아 발표 전 묶음을 버렸으므로, 그 묶음의 청구로
         // 빠뜨림 이의를 내지 않고 뒤늦은 발표도 받지 않는다(모두 같은 결론, docs/42 16-3).
-        this.claims?.close();
+        this.claims?.finish();
         // 한 판 더는 이 검증(복기 기록 알림까지)이 끝난 뒤에 앞 게임 상태를 지운다.
         const task = this.finishAudit(message);
         this.auditTask = task;
