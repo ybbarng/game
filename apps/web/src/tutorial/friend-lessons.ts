@@ -36,7 +36,6 @@ import {
 } from "./mighty-record";
 import { about, voidReason } from "./odds-lessons";
 import { layoutOf, shareOptionTexts } from "./odds-quiz";
-import { suitObj, suitSubj } from "./record-count";
 import { missLines } from "./void-lessons";
 import { jokerDenials, mightyIn, missesIn } from "./void-quiz";
 
@@ -484,7 +483,7 @@ function ruledOutLines(scene: RecordScene): string[] {
   const who = first.map((m) => nameOf(m.seat)).join("·");
   return [
     ...missLines(scene, first),
-    `${suitSubj(s)} 없으니 ${who}에게는 ${label}도 없어요.`,
+    `${subj(s)} 없으니 ${who}에게는 ${label}도 없어요.`,
   ];
 }
 
@@ -503,8 +502,8 @@ function keptLines(scene: RecordScene): string[] {
     const s = SUIT_SYMBOL[other.suit];
     lines.push(
       isJoker(card)
-        ? `${topic(name)} ${other.turn}턴에 ${suitObj(s)} 따라 내지 않았지만, 조커는 어느 무늬도 아니라서 조커가 있을 수도 있어요.`
-        : `${topic(name)} ${other.turn}턴에 ${suitObj(s)} 따라 내지 않았지만, ${topic(label)} ${SUIT_SYMBOL[own as Suit]} 카드라서 있을 수도 있어요.`,
+        ? `${topic(name)} ${other.turn}턴에 ${obj(s)} 따라 내지 않았지만, 조커는 어느 무늬도 아니라서 조커가 있을 수도 있어요.`
+        : `${topic(name)} ${other.turn}턴에 ${obj(s)} 따라 내지 않았지만, ${topic(label)} ${SUIT_SYMBOL[own as Suit]} 카드라서 있을 수도 있어요.`,
     );
   }
   // 조커콜에 조커를 내지 않아도 되는 사람과 아직 내지 않은 사람
@@ -531,8 +530,8 @@ function keptLines(scene: RecordScene): string[] {
       )
         lines.push(
           t.called && isJoker(p.card)
-            ? `${i + 1}턴은 조커콜이라 조커가 있던 ${topic(nameOf(p.seat))} 조커만 낼 수 있었어요. ${suitSubj(SUIT_SYMBOL[own])} 있어도 조커를 내야 하니, ${label}도 있을 수 있어요.`
-            : `${topic(nameOf(p.seat))} ${i + 1}턴에 ${suitObj(SUIT_SYMBOL[own])} 따라 내지 않고 ${obj(cardLabel(p.card))} 냈어요. ${topic(cardLabel(p.card))} ${suitSubj(SUIT_SYMBOL[own])} 있어도 낼 수 있으니, ${label}도 있을 수 있어요.`,
+            ? `${i + 1}턴은 조커콜이라 조커가 있던 ${topic(nameOf(p.seat))} 조커만 낼 수 있었어요. ${subj(SUIT_SYMBOL[own])} 있어도 조커를 내야 하니, ${label}도 있을 수 있어요.`
+            : `${topic(nameOf(p.seat))} ${i + 1}턴에 ${obj(SUIT_SYMBOL[own])} 따라 내지 않고 ${obj(cardLabel(p.card))} 냈어요. ${topic(cardLabel(p.card))} ${subj(SUIT_SYMBOL[own])} 있어도 낼 수 있으니, ${label}도 있을 수 있어요.`,
         );
   return lines;
 }
@@ -583,7 +582,7 @@ function explainSure(scene: RecordScene, seat: number) {
   const lead = scene.record.tricks[gift.turn - 1]?.leadSuit as Suit;
   const s = SUIT_SYMBOL[lead];
   return [
-    `${topic(name)} ${gift.turn}턴에 주공이 이기는데도 ${obj(cardLabel(gift.card))} 냈어요. 그래도 ${suitObj(s)} 따라 내야 했으니, 남은 ${suitSubj(s)} 점수 카드뿐이었을 수도 있어요.`,
+    `${topic(name)} ${gift.turn}턴에 주공이 이기는데도 ${obj(cardLabel(gift.card))} 냈어요. 그래도 ${obj(s)} 따라 내야 했으니, 남은 ${subj(s)} 점수 카드뿐이었을 수도 있어요.`,
     ...out,
     `규칙으로는 ${peopleText(all)} 모두 ${subj(label)} 있을 수 있어서 아직 알 수 없어요.`,
   ].join(" ");
@@ -623,7 +622,7 @@ function explainMore(scene: RecordScene, seats: readonly [number, number]) {
   if (!empty) throw new Error("없는 무늬를 아는 사람이 없다");
   const other = empty.seat === a ? b : a;
   const s = SUIT_SYMBOL[empty.suit];
-  return `${pair} ${voidReason(scene, empty.suit, [empty.seat])} ${nameOf(empty.seat)}의 손은 ${suitSubj(s)} 아닌 카드로만 차 있으니 ${subj(friendText(scene))} 있기 더 쉬워요. 셈하면 ${topic(nameOf(empty.seat))} ${about(shareOf(scene, empty.seat))}, ${topic(nameOf(other))} ${copula(about(shareOf(scene, other)))}.`;
+  return `${pair} ${voidReason(scene, empty.suit, [empty.seat])} ${nameOf(empty.seat)}의 손은 ${subj(s)} 아닌 카드로만 차 있으니 ${subj(friendText(scene))} 있기 더 쉬워요. 셈하면 ${topic(nameOf(empty.seat))} ${about(shareOf(scene, empty.seat))}, ${topic(nameOf(other))} ${copula(about(shareOf(scene, other)))}.`;
 }
 
 function explainOf(scene: RecordScene, { asked, tells = [] }: FriendProblem) {
@@ -649,7 +648,7 @@ function questionOf(scene: RecordScene, { asked, tells = [] }: FriendProblem) {
     case "sure": {
       const s = SUIT_SYMBOL[suitOf(friendCardOf(scene)) as Suit];
       return tells.includes("follow")
-        ? `${suitObj(s)} 따라 내지 않은 사람을 빼고 보면 **${topic(nameOf(asked.seat))}** 프렌드일까요?`
+        ? `${obj(s)} 따라 내지 않은 사람을 빼고 보면 **${topic(nameOf(asked.seat))}** 프렌드일까요?`
         : `**${topic(nameOf(asked.seat))}** 프렌드일까요?`;
     }
     case "share": {

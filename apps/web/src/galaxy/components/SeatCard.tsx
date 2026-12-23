@@ -5,9 +5,10 @@ import {
   requestById,
   requestProgress,
 } from "@game/galaxy-engine";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { useRecent } from "@/lib/use-recent";
 import {
   REACTIONS,
   type Reaction,
@@ -29,23 +30,23 @@ const REACTION_NAMES: Record<ReactionKind, string> = {
   aww: "아쉬움",
 };
 
-/** 이 자리에 온 반응 가운데 아직 떠 있는 것. 떠 있는 동안만 다시 그린다 */
-function useShownReactions(seat: number): Reaction[] {
+/**
+ * 이 자리에 온 반응 가운데 아직 떠 있는 것과 그 칸(오른쪽부터 0). 올 때 비어 있던 칸을 끝까지 써서, 먼저 온 반응이
+ * 사라져도 옆으로 튀지 않는다
+ */
+function useShownReactions(seat: number): (Reaction & { slot: number })[] {
   const reactions = useChat((s) => s.reactions);
-  const [now, setNow] = useState(() => Date.now());
-  const mine = reactions.filter(
-    (r) => r.to === seat && now - r.at < REACTION_SHOWN_MS,
-  );
-  const latest = reactions.filter((r) => r.to === seat).at(-1)?.at ?? 0;
-  useEffect(() => {
-    const t = Date.now();
-    setNow(t);
-    const left = latest + REACTION_SHOWN_MS - t;
-    if (left <= 0) return;
-    const id = setTimeout(() => setNow(Date.now()), left + 20);
-    return () => clearTimeout(id);
-  }, [latest]);
-  return mine;
+  const placed: (Reaction & { slot: number })[] = [];
+  for (const r of reactions) {
+    if (r.to !== seat) continue;
+    const taken = placed
+      .filter((p) => r.at - p.at < REACTION_SHOWN_MS)
+      .map((p) => p.slot);
+    let slot = 0;
+    while (taken.includes(slot)) slot += 1;
+    placed.push({ ...r, slot });
+  }
+  return useRecent(placed, REACTION_SHOWN_MS);
 }
 
 /** 별자리 이름을 짧게(「자리」를 뗀다) */
@@ -221,14 +222,14 @@ export function SeatCard({
           ))}
         </div>
       )}
-      {shown.map((r, i) => (
+      {shown.map((r) => (
         <span
           key={r.id}
           data-reaction={r.kind}
           role="img"
           aria-label={REACTION_NAMES[r.kind]}
           className="galaxy-react pointer-events-none absolute -top-3 z-30 text-2xl drop-shadow-lg"
-          style={{ right: `${12 + i * 22}px` }}
+          style={{ right: `${12 + r.slot * 22}px` }}
         >
           {REACTIONS[r.kind]}
         </span>

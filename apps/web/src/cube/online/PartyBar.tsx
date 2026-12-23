@@ -30,14 +30,14 @@ export function PartyBar({
     prev.current = hp;
     if (hp >= before - 1e-6) return;
     seq.current += 1;
-    const key = seq.current;
-    setHit({ key, amount: before - hp });
-    const timer = window.setTimeout(
-      () => setHit((h) => (h?.key === key ? null : h)),
-      HIT_MS,
-    );
-    return () => window.clearTimeout(timer);
+    setHit({ key: seq.current, amount: before - hp });
   }, [hp]);
+  // 체력이 다시 차도 끄지 않게, 체력이 아니라 깎인 몫에 맞춰 잰다
+  useEffect(() => {
+    if (!hit) return;
+    const timer = window.setTimeout(() => setHit(null), HIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [hit]);
   const pct = Math.max(0, Math.min(100, (hp / PARTY_HP) * 100));
   const low = hp > 0 && hp < PARTY_LOW;
   const shown = Math.max(0, Math.ceil(hp - 1e-9));
