@@ -25,6 +25,7 @@ import { mightyKit } from "./mighty-kit";
 import { MightyLocalMatch } from "./mighty-local-match";
 import { browserPace } from "./pace";
 import { saveGame } from "./persistence";
+import { isRepeatedScene } from "./repeated-scene";
 import { roundStartMoney, type StartMoney } from "./round-start-money";
 import { useSettings } from "./settings";
 import { play as playCue } from "./sound";
@@ -373,7 +374,7 @@ export const useGame = create<GameStore>((set, get) => {
       persist();
       recorder?.observe(snapshot);
       archiver?.observe(snapshot);
-      enqueue([snapshot]);
+      if (!isRepeatedScene(snapshot, get())) enqueue([snapshot]);
     });
     enqueue(pending);
   };
