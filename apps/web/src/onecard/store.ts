@@ -550,7 +550,12 @@ export const useOnecard = create<OnecardStore>((set, get) => {
     },
 
     resign() {
-      get().local?.end();
+      const { local, view } = get();
+      if (!local || !view) return;
+      // 이미 다 냈거나 파산했으면 내 순위는 그대로 두고 남은 판만 끝낸다
+      const decided = [...view.finished, ...view.bankrupt].includes(local.seat);
+      if (decided) local.end();
+      else local.submit({ type: "resign" });
     },
 
     leave() {
