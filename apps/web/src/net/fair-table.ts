@@ -197,6 +197,10 @@ export interface KitFairSeat {
   restoreSent?(cards: readonly string[]): void;
   /** 시드가 공개됐다: 첫 판 섞기에 낀다(시드로 판을 정하는 판). 없으면 할 일이 없다 */
   start?(): void;
+  /**
+   * 화면을 붙잡아 두고 방장 아닌 다른 기기의 열쇠를 마지막으로 기다린 시각(`Clock.now`). 외침 통로가 있는 게임만 둔다
+   */
+  othersWaitedUntil?(): number | null;
 }
 
 /**

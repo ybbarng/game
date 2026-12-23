@@ -23,6 +23,17 @@ export function isToken(card: string): boolean {
   return slotOfToken(card) !== null;
 }
 
+/** 값 안의 자리 표 가운데 `cards`에 없는(아직 모르는) 자리들 */
+export function unknownSlots(
+  value: unknown,
+  cards: ReadonlyMap<number, Card>,
+): number[] {
+  const slots = [...JSON.stringify(value).matchAll(/"\?_(\d+)"/g)].map((m) =>
+    Number(m[1]),
+  );
+  return slots.filter((slot) => !cards.has(slot));
+}
+
 /** 값 안의 자리 표를 아는 카드로 바꾼다. 모르는 자리 표 수도 센다 */
 export function swapTokens<T>(
   value: T,

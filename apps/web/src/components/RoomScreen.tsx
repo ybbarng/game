@@ -475,9 +475,14 @@ export function RoomScreen<
           useStore.setState({ invalid: null, notice: null });
           useFairBar.getState().clearRound();
         });
-        guest.on("connection", (state) =>
-          useStore.setState({ reconnecting: state === "reconnecting" }),
-        );
+        guest.on("connection", (state) => {
+          // 나간 것으로 봤던 방장이 돌아올 수도 있다
+          useStore.setState({
+            reconnecting: state === "reconnecting",
+            hostLeft: false,
+          });
+          useRematch.setState({ role: "guest" });
+        });
         guest.on("rejected", (e) => {
           useStore.setState({ notice: e });
           if (e === OTHER_GAME_ROOM) {
