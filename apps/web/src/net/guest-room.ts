@@ -468,6 +468,9 @@ const HELD_UNTIL_WELCOME: ReadonlySet<string> = new Set([
   "rematch",
 ]);
 
+/** 다시 이어지기를 기다리는 시간(`reconnectTimeoutMs`)을 이만큼 나눠, 마지막 말고는 끝마다 다시 청한다 */
+const REJOIN_ROUNDS = 6;
+
 /**
  * 참가자 기기의 방. 방장을 찾아 들어가고, 대기실 정보와 대국 스냅숏을 받는다.
  * 게임이 끝나면 방장이 공개한 비밀 값과 기록으로 시드와 진행을 직접 다시 계산해 확인한다.
@@ -593,6 +596,8 @@ export class GuestRoom<
   /** 새로고침 뒤 다시 들어온 기기(그 전에 받은 발표는 모른다) */
   private resumedClaims = false;
   private audited = false;
+  /** 방장이 나간 것으로 봐서 기록 없이 끝냈다(`emitHostLeft`). 돌아오면 푼다 */
+  private auditMissing = false;
   private readonly listeners: {
     [K in keyof GuestEvents<View, ActionT, Event>]: Set<
       GuestEvents<View, ActionT, Event>[K]
@@ -782,9 +787,29 @@ export class GuestRoom<
     this.claims?.hostLost();
     this.arrivals.breakSegment();
     for (const l of this.listeners.connection) l("reconnecting");
+    // 끊긴 것을 모르던 연결이면 여기부터 환영을 확인할 때까지 온 것을 모아 둔다(holdUntilWelcome).
+    if (this.hostId !== null && !this.heldFromHost.has(this.hostId))
+      this.heldFromHost.set(this.hostId, []);
     this.reconnectTimer?.();
-    this.reconnectTimer = this.clock.after(this.reconnectTimeoutMs, () =>
-      this.emitHostLeft(),
+    this.askAgain(1);
+  }
+
+  /**
+   * 환영이 사라졌거나 확인하지 못했으면(연결 지문을 못 읽음) 다시 청한다. 시계로만 청해, 가짜 방장이 틀린 환영을 많이
+   * 보내도 요청이 늘지 않는다. 마지막까지 이어지지 않으면 방장이 나간 것으로 본다
+   */
+  private askAgain(nth: number): void {
+    this.reconnectTimer = this.clock.after(
+      this.reconnectTimeoutMs / REJOIN_ROUNDS,
+      () => {
+        if (nth === REJOIN_ROUNDS) {
+          this.emitHostLeft();
+          return;
+        }
+        const peers = this.hostId === null ? this.peers : [this.hostId];
+        for (const peer of peers) void this.sendJoin(peer, true);
+        this.askAgain(nth + 1);
+      },
     );
   }
 
@@ -795,6 +820,7 @@ export class GuestRoom<
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 나갔다(모의 침투 A2).
     if (this.match && !this.audited) {
       this.audited = true;
+      this.auditMissing = true;
       const result: AuditResult = {
         ok: false,
         reason: "방장이 판 끝 기록을 공개하지 않고 나가 검증하지 못했어요.",
@@ -804,8 +830,9 @@ export class GuestRoom<
     for (const l of this.listeners.hostLeft) l();
   }
 
-  private async sendJoin(peerId: string): Promise<void> {
-    const nonce = newSecret();
+  /** 들어가겠다고 청한다. `again`이면 앞서 보낸 값을 그대로 써서, 늦게 온 앞 환영도 받는다 */
+  private async sendJoin(peerId: string, again = false): Promise<void> {
+    const nonce = (again && this.nonces.get(peerId)) || newSecret();
     this.nonces.set(peerId, nonce);
     this.send(
       {
@@ -1323,7 +1350,8 @@ export class GuestRoom<
   }
 
   /**
-   * 방장과 끊긴 뒤 아직 환영을 확인하지 않은 연결이 보낸 방장 메시지면 모아 두고 true(heldFromHost 설명).
+   * 방장과 끊긴 뒤(방장만 끊김을 알아챈 것 포함, waitForHost) 아직 환영을 확인하지 않은 연결이 보낸 방장 메시지면
+   * 모아 두고 true(heldFromHost 설명).
    * 환영을 확인하는 중인 연결이 보낸 것은 모두 모은다(greeting 설명).
    * 그 밖에 처음 들어갈 때(방장을 한 번도 정하지 않음)와 다른 참가자가 보낸 것(부정 알림, 검증 결과, 자리를 아는
    * 사람의 멘탈 포커 메시지)은 모으지 않는다
@@ -1335,9 +1363,13 @@ export class GuestRoom<
     if (this.greeting.has(from)) {
       if (!isFairMessage(message) && message.t === "welcome") return false;
     } else {
-      if (this.hostId !== null || this.lastHostId === null) return false;
+      const waiting =
+        this.hostId === null
+          ? this.lastHostId !== null
+          : this.hostId === from && this.heldFromHost.has(from);
+      if (!waiting) return false;
       const hostOnly = isFairMessage(message)
-        ? this.seatOfPeer(from) === null
+        ? this.seatOfPeer(from) === null || from === this.hostId
         : HELD_UNTIL_WELCOME.has(message.t);
       if (!hostOnly) return false;
     }
@@ -1410,6 +1442,7 @@ export class GuestRoom<
         // 이미 방장을 정했으면 다른 연결의 "어서 와"는 무시한다(방장 사칭).
         if (this.hostId !== null && from !== this.hostId) return;
         this.greeting.set(from, (this.greeting.get(from) ?? 0) + 1);
+        const asked = this.nonces.get(from);
         const genuine = await this.isGenuineHost(from, message).catch(
           () => false,
         );
@@ -1418,11 +1451,20 @@ export class GuestRoom<
         else this.greeting.delete(from);
         if (!genuine) {
           this.impostors++;
-          // 이미 방장으로 확인한 연결이면 그사이 모은 것은 방장의 말이다
-          if (from === this.hostId) this.releaseHeld(from);
+          // 이미 방장으로 확인한 연결이면 그사이 모은 것은 방장의 말이다. 다시 맞아 주기를 기다리는 중이면 지금 화면이
+          // 환영보다 먼저 처리되지 않게 그대로 모아 둔다(다시 청한다, askAgain).
+          if (from === this.hostId && this.reconnectTimer === null)
+            this.releaseHeld(from);
           return;
         }
-        const reconnected = this.reconnectTimer !== null;
+        // 확인하는 사이 그 연결이 끊겼거나 다시 이어졌다: 새로 청한 것의 환영을 기다린다.
+        if (!this.peers.has(from) || this.nonces.get(from) !== asked) return;
+        const reconnected = this.reconnectTimer !== null || this.hostGone;
+        if (this.auditMissing) {
+          // 나간 것으로 봤던 방장이 돌아왔다: 판 끝 기록을 받아 확인한다.
+          this.auditMissing = false;
+          this.audited = false;
+        }
         this.reconnectTimer?.();
         this.reconnectTimer = null;
         const restarted = this.lastHostId !== null && this.lastHostId !== from;
@@ -1680,6 +1722,7 @@ export class GuestRoom<
     this.claimGaps.length = 0;
     this.resumedClaims = false;
     this.audited = false;
+    this.auditMissing = false;
     this.auditTask = null;
     this.endLog = null;
     this.fair = null;
