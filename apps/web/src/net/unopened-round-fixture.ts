@@ -83,6 +83,53 @@ export function delaysOpeningKeys(guest: {
   };
 }
 
+/**
+ * 참가자가 보내는 것 가운데 `when`에 맞는 것이 사라진다(끊기는 순간 보낸 것과 같다). `back`을 부르면 그 뒤로는 모두 닿는다.
+ * `count`는 사라진 수
+ */
+export function losesUntilBack(
+  guest: { transport: { send(message: unknown, to?: string): void } },
+  when: (message: Record<string, unknown>) => boolean,
+): { count(): number; back(): void } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let lost = 0;
+  let away = true;
+  transport.send = (message, to) => {
+    if (away && when(message as Record<string, unknown>)) lost++;
+    else send(message, to);
+  };
+  return {
+    count: () => lost,
+    back: () => {
+      away = false;
+    },
+  };
+}
+
+/** 방장이 보내는 것 가운데 `when`에 맞는 것이 늦게 닿는다(보낸 차례와 닿는 차례를 바꾼다). `release`를 부르면 그때 닿는다 */
+export function holdsFromHost(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  when: (message: Record<string, unknown>) => boolean,
+): { count(): number; release(): void } {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  const held: [unknown, string | undefined][] = [];
+  let open = false;
+  transport.send = (message, to) => {
+    if (!open && when(message as Record<string, unknown>))
+      held.push([message, to]);
+    else send(message, to);
+  };
+  return {
+    count: () => held.length,
+    release: () => {
+      open = true;
+      for (const [message, to] of held.splice(0)) send(message, to);
+    },
+  };
+}
+
 /** 이 기기에 지금 보이는 화면: 단계, 섞는 중 표시, 자리 표(못 연 카드)가 남았는지 */
 export function shownScreen(room: {
   match: { current(): unknown } | null;

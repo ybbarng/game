@@ -24,7 +24,12 @@ import type { ClaimsResolved } from "./claim";
 import { ClaimHub } from "./claim-hub";
 import { watchFairDevice } from "./diag";
 import { FAIR_TABLE_MISSING, type KitFairSeat } from "./fair-table";
-import { verifyFairLog } from "./fair-verify";
+import {
+  type FairVerdict,
+  type FairVerifyInput,
+  SENT_MISMATCH,
+  verifyFairLog,
+} from "./fair-verify";
 import { commit, deriveSeed, newSecret, tokenProof } from "./fairness";
 import { verifyHostProof, welcomeStatement } from "./identity";
 import {
@@ -159,11 +164,26 @@ export class RemoteMatch<
   /** 결과를 기다리는 행동을 방장 연결이 없어(방장 새로고침 중) 아예 보내지 못했다 */
   private undelivered = false;
 
-  /** 보낸 행동이 거절됐다 */
-  rejected(): void {
+  private readonly answered = new Set<() => void>();
+
+  /** 보낸 행동의 결과가 오면 한 번 부른다. 돌려주는 함수를 부르면 그만둔다 */
+  onceAnswered(listener: () => void): () => void {
+    this.answered.add(listener);
+    return () => this.answered.delete(listener);
+  }
+
+  private settle(): void {
     this.inFlight = false;
     this.expectMine = null;
+    const listeners = [...this.answered];
+    this.answered.clear();
+    for (const l of listeners) l();
+  }
+
+  /** 보낸 행동이 거절됐다 */
+  rejected(): void {
     this.sent.pop();
+    this.settle();
   }
 
   /**
@@ -218,10 +238,7 @@ export class RemoteMatch<
     ) {
       // 내 행동이 아직 기록에 없다: 방장이 준비하는 동안 다른 사람 차례로 온 화면이다. 결과를 계속 기다린다
       // (이 화면을 결과로 보면 지난 화면을 보고 한 번 더 누르게 된다).
-    } else {
-      this.inFlight = false;
-      this.expectMine = null;
-    }
+    } else this.settle();
     this.last = snapshot.view;
     this.see(snapshot.view, late);
     if (this.listeners.size === 0) this.pending.push(snapshot);
@@ -350,6 +367,11 @@ export class GuestRoom<
   private rematching: Promise<void> | null = null;
   /** 판 끝 기록 검증(끝날 때 풀린다). 한 판 더는 이것을 기다린 뒤에 앞 게임 상태를 지운다 */
   private auditTask: Promise<void> | null = null;
+  /**
+   * 게임 끝 검증이 카드가 열리길 기다린 뒤에 본 게임 끝 기록. 그 뒤에야 열린 판은 이 기록으로 다시 계산한다. 마이티·하트의
+   * 판 기록은 마지막 턴이 시작될 때 와서 그만두기가 들어 있지 않아, 그것만 보면 끝 화면을 견주지 못한다
+   */
+  private endLog: FairLogged[] | null = null;
   /** 내가 아직 시작하지 않은 다음 게임의 멘탈 포커 메시지(다른 참가자가 먼저 시작했다). 시작하면 넣는다 */
   private readonly futureFair: { message: FairMessage; from: number }[] = [];
   seat: number | null = null;
@@ -984,6 +1006,50 @@ export class GuestRoom<
     };
   }
 
+  /**
+   * 기록을 검증한다. 보낸 행동의 결과를 기다리던 중에 내 행동이 다르다고 나오면, 방장의 답이 온 뒤에 다시 본다. 끊긴 사이
+   * 그만둔 게임에 돌아오면 다시 보낸 행동의 거절보다 판 기록이 먼저 올 수 있다. 답이 끝내 없으면 다르다고 한다(삼킨 행동)
+   */
+  private async verdictOf(input: FairVerifyInput): Promise<FairVerdict> {
+    const waiting = this.match?.awaiting() ?? false;
+    const verdict = await verifyFairLog(input);
+    if (verdict.ok || verdict.reason !== SENT_MISMATCH || !waiting)
+      return verdict;
+    await this.whenAnswered();
+    // `sent`는 대국의 목록 그대로라 거절된 행동은 이제 빠져 있다.
+    return verifyFairLog(input);
+  }
+
+  /** 보낸 행동의 결과가 올 때까지. 방장과 이어진 채로 `ms`가 지나도 없으면 그만 기다린다 */
+  private whenAnswered(ms = 30_000): Promise<void> {
+    const { match } = this;
+    if (!match?.awaiting()) return Promise.resolve();
+    return new Promise((resolve) => {
+      let cancel = () => {};
+      const offs: (() => void)[] = [];
+      const done = () => {
+        cancel();
+        for (const off of offs) off();
+        resolve();
+      };
+      const arm = () => {
+        cancel();
+        cancel = this.clock.after(ms, () => {
+          if (this.hostId !== null) done();
+        });
+      };
+      offs.push(
+        match.onceAnswered(done),
+        // 끊긴 동안은 답을 받을 수 없다. 다시 이어지면 처음부터 잰다.
+        this.on("connection", (state) => {
+          if (state === "connected") arm();
+        }),
+        this.on("hostLeft", done),
+      );
+      arm();
+    });
+  }
+
   /** 마지막 턴에 판 전체를 진짜 카드로 다시 계산한다 */
   private async verifyRound(deal: number, log: FairLogged[]): Promise<void> {
     // 새로고침한 참가자는 손패 카드를 다 알기 전까지 화면 전달을 미룬다. 그 사이 끝난 판, 첫 화면보다 앞 판,
@@ -999,7 +1065,7 @@ export class GuestRoom<
       (deal < this.firstRound || (this.resumedFair && deal === this.firstRound))
     )
       return;
-    const input = this.fairInput(log, false);
+    const input = this.fairInput(this.endLog ?? log, false);
     if (!input) {
       this.raiseIncident({
         seat: 0,
@@ -1007,7 +1073,11 @@ export class GuestRoom<
       });
       return;
     }
-    const verdict = await verifyFairLog({ ...input, inFlight: true });
+    const verdict = await this.verdictOf({
+      ...input,
+      inFlight: true,
+      restored: this.resumedFair,
+    });
     // 계산하는 사이 한 판 더로 새 게임이 시작했으면 앞 게임 결과로 새 게임을 건드리지 않는다.
     if (gen !== this.gameNo) return;
     if (verdict.ok) {
@@ -1337,6 +1407,7 @@ export class GuestRoom<
     this.resumedClaims = false;
     this.audited = false;
     this.auditTask = null;
+    this.endLog = null;
     this.fair = null;
     this.seedEarly = { snapshots: [], history: null };
     this.fairSeed = null;
@@ -1385,10 +1456,11 @@ export class GuestRoom<
         view: this.match?.current(),
         finished: this.hostRounds.finished,
       });
+    this.endLog = log;
     const input = this.fairInput(log);
     if (!input) return { ok: false, reason: "검증할 정보가 없어요." };
     // 끝까지 하지 못한 판(그만두기 등)은 열쇠가 다 모이지 않아 그 앞까지만 본다(verifyFairLog).
-    const verdict = await verifyFairLog(input);
+    const verdict = await this.verdictOf(input);
     if (verdict.ok) this.emitArchive(input.rules, input.seed, log);
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return input.unchecked

@@ -78,6 +78,9 @@ export const STANDING_KEYS: Readonly<Record<string, readonly string[]>> = {
   nyrongppong: ["totals"],
 };
 
+/** 기록 속 내 행동이 보낸 것과 다를 때. 결과를 기다리는 행동이 있으면 답을 받고 다시 본다(`GuestRoom.verdictOf`) */
+export const SENT_MISMATCH = "기록 속 내 행동이 내가 보낸 것과 달라요.";
+
 /** 그만둔 게임 끝 화면의 쌓인 값이 확인한 판까지와 다를 때 */
 export const STANDING_MISMATCH =
   "그만둔 게임 끝 화면의 점수가 확인한 판까지의 점수와 달라요.";
@@ -124,6 +127,11 @@ export interface FairVerifyInput {
   seen: readonly string[];
   /** 게임 중 검증: 기록 뒤에 보낸 내 행동이 더 있을 수 있다 */
   inFlight?: boolean;
+  /**
+   * 새로고침한 기기다. 되살린 보낸 행동 목록에는 새로고침하며 잃은 행동이 남을 수 있고 그 결과를 알 길이 없어, 게임 중
+   * 검증은 빠진 행동을 보지 않는다
+   */
+  restored?: boolean;
   /**
    * 이 기기가 처음부터 지켜본 첫 판(없으면 1). 새로고침해 판 중간에 다시 들어왔으면 그다음 판이다.
    * 게임 끝 검증에서 패를 모르는 판이 끝난 판인지 따질 때 이 판부터만 본다(`unopenedRoundProblem`)
@@ -396,14 +404,14 @@ export async function verifyFairLog(
   if (
     JSON.stringify(prefix) !== JSON.stringify(mine) ||
     (!partial &&
-      (!input.inFlight || endsWithRetire(log)) &&
+      (!input.inFlight || (endsWithRetire(log) && !input.restored)) &&
       sent.length !== mine.length &&
       !cutOffByRetire(input, states, sent.slice(mine.length)))
   )
     return {
       ok: false,
       seat: 0,
-      reason: "기록 속 내 행동이 내가 보낸 것과 달라요.",
+      reason: SENT_MISMATCH,
     };
 
   // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 마지막 다시 계산한 화면 뒤로 받은 것은

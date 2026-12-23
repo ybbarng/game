@@ -360,6 +360,16 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
       ).toEqual(forged);
     });
 
+    it("새로고침한 기기의 판 검증은 빠진 행동을 짚지 않는다(새로고침하며 잃은 행동의 결과를 모른다)", async () => {
+      expect(
+        await verifyFairLog({
+          ...opened([play, retire], 2, () => false),
+          inFlight: true,
+          restored: true,
+        }),
+      ).toEqual({ ok: true });
+    });
+
     it("그만두지 않은 게임에서 내 행동이 빠졌거나, 그만둔 게임에 내가 보내지 않은 수가 있으면 짚는다", async () => {
       expect(await verifyFairLog(opened([play], 2))).toEqual(forged);
       expect(await verifyFairLog(opened([play, play, retire], 1))).toEqual(
