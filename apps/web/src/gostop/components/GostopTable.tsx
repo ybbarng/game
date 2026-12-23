@@ -39,6 +39,7 @@ import {
   HwatuFloor,
   HwatuHand,
 } from "@/hwatu/components/HwatuLayout";
+import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
   at,
   HWATU_PRIMARY,
@@ -50,6 +51,13 @@ import {
   HwatuStage,
   HwatuVerifyLines,
 } from "@/hwatu/components/HwatuTable";
+import {
+  type PlateText,
+  plateCardWidth,
+  plateInset,
+  platePlan,
+  REVEALED,
+} from "@/hwatu/plate-plan";
 import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
@@ -93,61 +101,63 @@ function SeatPlate({
   mine?: boolean;
 }) {
   const turn = view.phase === "play" && view.turn === seat;
-  const tags = [
-    view.dealer === seat ? "선" : null,
-    view.goCount[seat] ? `${view.goCount[seat]}고` : null,
-    view.shakes[seat] ? `흔들 ${view.shakes[seat]}` : null,
-    view.ppeok[seat] ? `뻑 ${view.ppeok[seat]}` : null,
-  ].filter(Boolean);
+  const go = view.goCount[seat] ?? 0;
   const revealed = mine ? [] : (view.revealed[seat] ?? []);
+  const lead = `${view.liveScores[seat] ?? 0}점`;
+  const text: PlateText = {
+    name,
+    dealer: view.dealer === seat,
+    marks: [
+      go > 0 ? `${go}고` : null,
+      view.shakes[seat] ? `흔들 ${view.shakes[seat]}` : null,
+      view.ppeok[seat] ? `뻑 ${view.ppeok[seat]}` : null,
+    ].filter((t) => t !== null),
+    count: mine ? undefined : (view.handCounts[seat] ?? 0),
+    lead,
+    score: `합 ${view.scores[seat] ?? 0}`,
+    revealed: revealed.length,
+  };
+  const plan = platePlan(rect.w, text);
   return (
     <SeatPlateFrame
       rect={rect}
       active={turn}
       label={`${name} 자리`}
-      className="justify-start gap-1 py-1.5"
+      className={hwatuPlateClass(plan)}
     >
-      <div
-        data-seat={seat}
-        data-turn={turn || undefined}
-        className="flex min-w-0 items-center gap-1.5"
-      >
-        <span className="min-w-0 truncate font-semibold text-sm">{name}</span>
-        {tags.map((t) => (
-          <span
-            key={t}
-            className="shrink-0 rounded bg-white/15 px-1 text-[10px] text-white/90"
-          >
-            {t}
-          </span>
-        ))}
-        {!mine && (
-          <span
-            className="shrink-0 tabular-nums text-white/70"
-            data-hand-count={seat}
-          >
-            {view.handCounts[seat] ?? 0}장
-          </span>
-        )}
-        {revealed.length > 0 && (
-          <span className="flex shrink-0 -space-x-1" data-revealed={seat}>
-            {revealed.map((id) => (
-              <HwatuCardView key={id} id={id} width={14} />
-            ))}
-          </span>
-        )}
-        <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-white/80">
+      <HwatuPlateHead
+        plan={plan}
+        text={text}
+        seat={seat}
+        turn={turn}
+        revealed={
+          revealed.length > 0 && (
+            <span className="flex shrink-0" data-revealed={seat}>
+              {revealed.map((id, i) => (
+                <HwatuCardView
+                  key={id}
+                  id={id}
+                  width={REVEALED.width}
+                  {...(i > 0
+                    ? { style: { marginLeft: REVEALED.step - REVEALED.width } }
+                    : {})}
+                />
+              ))}
+            </span>
+          )
+        }
+        lead={
           <b data-live-score={seat} className="text-amber-200">
-            {view.liveScores[seat] ?? 0}점
-          </b>{" "}
-          · 합 {view.scores[seat] ?? 0}
-        </span>
-      </div>
+            {lead}
+          </b>
+        }
+        score={text.score}
+      />
       <HwatuCaptured
         ids={view.captured[seat] ?? []}
-        width={layout.captured}
+        width={Math.min(layout.captured, plateCardWidth(rect.h, plan))}
         label={name}
-        fitWidth={rect.w - 16}
+        fitWidth={rect.w - plateInset(plan.rows)}
       />
     </SeatPlateFrame>
   );
@@ -493,6 +503,7 @@ export function GostopTable({
     <>
       <HwatuHud
         rect={hud}
+        stacked={layout.orientation === "portrait"}
         title="← 고스톱"
         onExit={onExit}
         online={online}

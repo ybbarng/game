@@ -50,7 +50,8 @@ export function OnecardReviewRound({
               className={s === seat ? "font-bold text-amber-200" : undefined}
             >
               {result.ranks[s]}등 {name(s)}
-              {end.bankrupt.includes(s) ? " (파산)" : ""} · 남은 카드{" "}
+              {end.bankrupt.includes(s) ? " (파산)" : ""}
+              {end.resigned === s ? " (기권)" : ""} · 남은 카드{" "}
               {result.scores[s]}장
             </li>
           ))}
