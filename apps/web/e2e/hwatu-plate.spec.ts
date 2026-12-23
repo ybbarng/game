@@ -2,6 +2,7 @@ import { textWidth } from "../src/hwatu/plate-plan";
 import { prepareFast, TEST_SPEED } from "./fast";
 import { openScene, type Scene } from "./hwatu-scene";
 import { expect, type Locator, type Page, test } from "./test";
+import { lineSlack } from "./word-wrap";
 
 /*
  * 화투 자리 판(`HwatuPlateHead`·`HwatuCaptured`)의 글과 카드가 판 안에 들고 서로 가리지 않는지. 표시와 먹은 패가 많은 장면을
@@ -255,6 +256,12 @@ for (const { players, scene } of FLIPPED)
             `${width}×${height}`,
           )
           .toEqual([]);
+        // 두 줄이 되면 앞 걸음 글을 카드 쪽으로 밀어 올린다. 글꼴이 넓은 기기에서도 한 줄이게 여유를 본다
+        const status = board.getByRole("status");
+        expect(
+          await lineSlack(status, status.locator("../..")),
+          `${width}×${height}`,
+        ).toBeGreaterThan(0.15);
         await page.screenshot({
           animations: "disabled",
           path: info.outputPath(`minhwatu-flip-${players}-${width}.png`),

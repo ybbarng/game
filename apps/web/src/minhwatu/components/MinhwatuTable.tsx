@@ -66,7 +66,7 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
-import { subj, wa } from "@/lib/josa";
+import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { minhwatuDealCounts, minhwatuMoves } from "../card-fx";
 import { MINHWATU_LEVELS, useMinhwatuSettings } from "../settings";
@@ -465,12 +465,12 @@ export function MinhwatuTable({
     status = "보내는 중…";
   else if (view.phase === "pick")
     status = myPick
-      ? `뒤집은 ${wa(cardOf(view.pending?.flipped ?? "01g").name)} 짝: 먹을 바닥 패를 고르세요.`
+      ? "뒤집은 패로 먹을 바닥 패를 고르세요."
       : `${subj(name(view.turn))} 먹을 패를 고르는 중`;
   else if (view.phase === "play")
     status = myPlay
       ? needTarget
-        ? "같은 달 바닥 패가 둘이에요. 먹을 패를 누르세요."
+        ? "같은 달 둘 가운데 먹을 패를 누르세요."
         : selected
           ? `내 차례 · ${cardOf(selected).name}`
           : "내 차례 — 낼 패를 누르세요."
