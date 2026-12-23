@@ -423,6 +423,8 @@ export interface FairSaved {
   direct?: [number, DirectSent[]][];
   /** 자리마다 마지막으로 이어져 있던 연결(예전 판이 남긴 것에는 없다) */
   lastPeers?: [number, string][];
+  /** 이 게임에서 내 기기가 찾은 부정(없었거나 예전 판이 남긴 것에는 없다) */
+  foundIncident?: Incident;
 }
 
 /**
@@ -998,6 +1000,7 @@ export class GuestRoom<
       onIncident: (incident: Incident) => {
         if (!live()) return;
         this.foundIncident = incident;
+        this.persistFair();
         this.raiseIncident(incident);
       },
       clock: this.clock,
@@ -1027,6 +1030,7 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
+    this.foundIncident ??= saved?.foundIncident ?? null;
     this.restoredSent = (saved?.sent ?? []).map((s) =>
       typeof s === "string"
         ? { action: s, id: randomId(), screen: null, saw: null }
@@ -1185,6 +1189,7 @@ export class GuestRoom<
         : this.restoredRejections,
       ...(this.direct.size > 0 ? { direct: [...this.direct] } : {}),
       lastPeers: [...this.lastPeers],
+      ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
     });
   }
 
@@ -1192,8 +1197,8 @@ export class GuestRoom<
   private readonly notices: (IncidentReport | AuditReport)[] = [];
 
   /**
-   * 이 게임에서 내 기기의 멘탈 포커 진행이 찾은 마지막 부정(열쇠·카드·기록을 맞춰 본 것). 청구의 반응 시간 이의는 어림한
-   * 시간을 견준 것이라 넣지 않는다
+   * 이 게임에서 내 기기의 멘탈 포커 진행이 찾은 마지막 부정(열쇠·카드·기록을 맞춰 본 것). 청구 통로의 이의(발표하지 않은
+   * 외침, 다른 판정, 중복, 차례, 반응 시간)는 정직한 방장에게도 나올 수 있어 알리기만 하고 넣지 않는다(docs/42 16-4)
    */
   private foundIncident: Incident | null = null;
 

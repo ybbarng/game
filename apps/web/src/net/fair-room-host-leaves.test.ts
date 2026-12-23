@@ -10,11 +10,16 @@ import {
   minhwatuIntermediateBot,
 } from "@game/minhwatu-ai";
 import { type MinhwatuView, STANDARD_RULES } from "@game/minhwatu-engine";
+import { nyrongppongIntermediateBot } from "@game/nyrongppong-ai";
+import { STANDARD_RULES as NYRONGPPONG_RULES } from "@game/nyrongppong-engine";
 import { expect, it } from "vitest";
 
 import { setup as setupHearts } from "@/hearts/fair-room-fixture";
 import { playHwatu, setupHwatu, until } from "@/hwatu/fair-room-fixture";
+import { reloadGuest } from "@/hwatu/nyrongppong-reload-guest-fixture";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
+import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
+import { onlineRules } from "@/nyrongppong/settings";
 import { onecardBotFor, toKitBot } from "@/onecard/bots";
 import { SHORT_RULES, shortKit } from "@/onecard/short-game-fixture";
 
@@ -106,3 +111,27 @@ it.each(Object.entries(ROOMS))(
     expect(audits).toEqual([{ ok: false, reason }]);
   },
 );
+
+it("부정을 찾은 참가자가 새로고침한 뒤 방장이 나가도 통과로 보지 않는다", async () => {
+  const room = await setupHwatu({
+    kit: nyrongppongRoomKit,
+    rules: onlineRules({ ...NYRONGPPONG_RULES, players: 2, rounds: 1 }),
+    bot: nyrongppongIntermediateBot,
+    botLevel: 1,
+    guests: 1,
+    HostRoom: HostRoom as never,
+    GuestRoom: GuestRoom as never,
+  });
+  const { host, guests } = room;
+  const [guest] = guests;
+  if (!guest) throw new Error("참가자가 없다");
+  await host.start();
+  await until(() => guest.match !== null, "첫 화면");
+  const reason = "보낸 열쇠가 약속과 달라요.";
+  guest.fair?.coordinator.incident({ seat: 0, reason });
+  const { audits } = await reloadGuest(room, guest);
+  await host.finish();
+  host.close();
+  await until(() => audits.length > 0, "게임 끝 검증");
+  expect(audits).toEqual([{ ok: false, reason }]);
+});
