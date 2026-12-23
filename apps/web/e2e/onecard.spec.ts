@@ -156,9 +156,8 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
   await drawButton(page).click();
   await expect(hand(page).getByRole("button")).toHaveCount(count + 2);
   await expect(bubble).toBeVisible();
-  await fastForwardUntil(page, async () => (await bubble.count()) === 0, {
-    step: 50,
-  });
+  await page.clock.fastForward(1_500);
+  await expect(bubble).toHaveCount(0);
 
   // 판 끝 화면은 기권으로(docs/21 10절). 판을 끝까지 두지 않는다. 결과 띠도 2.6초뿐이라 시계를 멈춘 채 본다
   await page.getByRole("button", { name: "기권", exact: true }).click();
