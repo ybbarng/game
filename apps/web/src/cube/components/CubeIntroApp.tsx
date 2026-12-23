@@ -598,13 +598,13 @@ function LayoutStep({ onDone }: { onDone: () => void }) {
                 key={r.move}
                 className="flex items-center gap-2 rounded-lg bg-white/5 px-2 py-1"
               >
-                <b className="w-8 font-mono text-sm">{r.move}</b>
+                <b className="w-8 shrink-0 font-mono text-sm">{r.move}</b>
                 <KeyCaps
                   keys={chordsFor(TWO_HAND, r.move).filter(
                     (c) => c.code === r.code,
                   )}
                 />
-                <span className="text-white/50">
+                <span className="shrink-0 whitespace-nowrap text-white/50">
                   {r.hand === "right" ? "오른손" : "왼손"}{" "}
                   {r.row === "up" ? "↑" : r.row === "down" ? "↓" : "·"}
                 </span>

@@ -8,6 +8,22 @@ import {
   symbolSplits,
 } from "./word-wrap";
 
+test("사이트 쓰는 법 「키 배치」: 가장 좁은 휴대폰에서 손 이름과 손가락 설명이 낱말 중간에서 갈리지 않는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await no3d(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/cube/intro");
+  await page
+    .getByRole("navigation", { name: "안내 차례" })
+    .getByText("키 배치")
+    .click();
+  const cells = page.locator("[data-layout-rule='twoHand'] li > span");
+  const words = await brokenWords(cells);
+  expect(words.checked).toBeGreaterThan(5);
+  expect(words.broken).toEqual([]);
+});
+
 test(
   "사이트 쓰는 법 「화면 읽기」: 가장 좁은 휴대폰에서 「✓예요」의 ✓와 뒤 글이 갈리지 않는다",
   { tag: "@only-desktop" },
