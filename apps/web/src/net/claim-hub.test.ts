@@ -51,6 +51,8 @@ function setup(
     unseen?: string[];
     /** 방장 탭이 첫 핑에 답한 뒤 이 시각까지 잠든다: 그사이 핑의 답은 깨어나는 때 나간다 */
     asleepUntil?: number;
+    /** 방장이 보내지 않는 핑 답 */
+    mutes?: (pong: { ordered?: boolean }) => boolean;
   } = {},
 ) {
   const clock = new ManualClock();
@@ -84,6 +86,7 @@ function setup(
     send: (m, to) => {
       const { kind, at } = m as { kind?: unknown; at?: number };
       const wakesIn = (extra.asleepUntil ?? 0) - clock.now();
+      if (kind === "claim-pong" && extra.mutes?.(m as object)) return;
       if (kind === "claims-resolved") t.send(tamper(m as ClaimsResolved), to);
       else if (kind === "claim-pong" && clock.now() > 100 && wakesIn > 0)
         clock.after(wakesIn, () => t.send(m, to));
@@ -436,12 +439,346 @@ describe("ClaimHub", () => {
       ).toEqual([]);
     });
 
-    it("외침이 가는 길이 막히면 외친 사람은 이의하지 않는다", () => {
+    it("방장이 외친 뒤 발표가 오는 길이 막혀도 이의하지 않는다", () => {
+      let slow = 10;
+      const t = setup((from, to) =>
+        from === "host" && to === "g1" ? slow : 10,
+      );
+      t.host.claim({ button: targetOf(0) });
+      slow = 12_000;
+      t.clock.advance(100);
+      slow = 10;
+      t.clock.advance(30_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("외침이 가는 길이 막히면 외친 사람도 지켜본 사람도 이의하지 않는다", () => {
       expect(
-        stalled("g1", (from, to) => from === "g1" && to === "host").filter(
-          (o) => o.startsWith("g1:"),
-        ),
+        stalled("g1", (from, to) => from === "g1" && to === "host"),
       ).toEqual([]);
+    });
+  });
+
+  describe("외침을 받았는지 묻는 핑에 답하지 않는 방장", () => {
+    const DEAF =
+      "g1:0:방장이 내 행동은 받으면서 확인 요청에는 두 번 이어 답하지 않았어요. 외침을 빼거나 늦췄는지 확인할 수 없어요.";
+    const omitted = (id: string) =>
+      `${id}:0:방장이 1번 자리의 청구(0번 판)를 발표하지 않았어요.`;
+    const isPing = (m: unknown) =>
+      (m as { kind?: string }).kind === "claim-ping";
+
+    /** 철수(g1)가 외친 뒤 `acts`번 둔다. 둘 때마다 0.1초 뒤 그 행동이 든 화면이 온다 */
+    function shoutAndAct(t: ReturnType<typeof setup>, acts: number, from = 1) {
+      t.g1.claim({ button: targetOf(0) });
+      for (let nth = from; nth < from + acts; nth++) {
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(100);
+        t.g1.acted(nth);
+      }
+    }
+
+    it("발표했더라도, 외친 뒤 둔 두 수가 반영됐는데 답이 없으면 한 게임에 한 번 이의", () => {
+      const t = setup(undefined, undefined, { mutes: () => true });
+      const got: ClaimsResolved[] = [];
+      t.g1.onResolved((r) => got.push(r));
+      shoutAndAct(t, 1);
+      expect(got).toHaveLength(1);
+      expect(t.objections).toEqual([]);
+      shoutAndAct(t, 4, 2);
+      expect(t.objections).toEqual([DEAF]);
+    });
+
+    it("화면에서 내 행동 수를 빼고 보내도 짚는다", () => {
+      const t = setup(undefined, undefined, { mutes: () => true });
+      t.g1.claim({ button: targetOf(0) });
+      for (const nth of [1, 2]) {
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(100);
+        t.g1.acted(undefined);
+      }
+      expect(t.objections).toEqual([DEAF]);
+    });
+
+    it("외침은 숨기고 행동 앞의 핑에만 답하면, 외침을 받은 것이 드러나 빠뜨림으로 이의", () => {
+      const t = setup(undefined, undefined, {
+        hostRules: { windowMs: 60_000 },
+        mutes: (pong) => !pong.ordered,
+      });
+      for (let nth = 1; nth <= 5; nth++) {
+        if (nth === 1) t.g1.claim({ button: targetOf(0) });
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(3_000);
+        t.g1.acted(nth);
+      }
+      expect(t.objections).toEqual([omitted("g1")]);
+    });
+
+    it("외침을 받았다고 답한 뒤 입을 다물고 발표하지 않아도 이의", () => {
+      let answers = 1;
+      const t = setup(undefined, undefined, {
+        hostRules: { windowMs: 60_000 },
+        mutes: () => answers-- <= 0,
+      });
+      shoutAndAct(t, 0);
+      t.clock.advance(3_000);
+      for (const nth of [1, 2]) {
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(100);
+        t.g1.acted(nth);
+      }
+      expect(t.objections).toEqual([DEAF]);
+    });
+
+    it("내 행동이 아직 반영되지 않았으면(대신 둔 수는 세지 않는다) 이의가 없다", () => {
+      const t = setup(undefined, undefined, { mutes: () => true });
+      t.g1.claim({ button: targetOf(0) });
+      for (let i = 0; i < 4; i++) {
+        t.g1.beforeAct("host", 1);
+        t.clock.advance(100);
+        t.g1.acted(0);
+      }
+      expect(t.objections).toEqual([]);
+    });
+
+    it("답 하나가 화면보다 늦게 닿는 옛 방장에게는 이의가 없다", () => {
+      const t = setup();
+      t.g1.claim({ button: targetOf(0) });
+      for (const nth of [1, 2, 3]) {
+        t.g1.beforeAct("host", nth);
+        // 답(왕복 20ms)보다 화면이 먼저
+        t.g1.acted(nth);
+        t.clock.advance(30);
+      }
+      expect(t.objections).toEqual([]);
+    });
+
+    it.each([
+      [
+        "끊겼다 이어지면",
+        (g1: ClaimHub<number>) => {
+          g1.hostLost();
+          g1.hostBack();
+        },
+      ],
+      ["한 판 더를 시작하면", (g1: ClaimHub<number>) => g1.reopen()],
+    ])("%s 그 전에 물은 것은 세지 않는다", (_, again) => {
+      const t = setup(undefined, undefined, { mutes: () => true });
+      shoutAndAct(t, 1);
+      t.g1.beforeAct("host", 2);
+      again(t.g1);
+      t.g1.acted(2);
+      t.g1.beforeAct("host", 3);
+      t.clock.advance(100);
+      t.g1.acted(3);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("행동 앞의 핑은 외침의 확인이 끝나기 전까지만 보낸다", () => {
+      const pings: unknown[] = [];
+      const t = setup((from, _to, _n, m) => {
+        if (from === "g1" && (m as { ordered?: true }).ordered && isPing(m))
+          pings.push(m);
+        return 10;
+      });
+      t.g1.beforeAct("host", 1);
+      expect(pings).toHaveLength(0);
+      t.g1.claim({ button: targetOf(0) });
+      t.g1.beforeAct("host", 2);
+      expect(pings).toHaveLength(1);
+      t.clock.advance(200);
+      t.g1.beforeAct("host", 3);
+      expect(pings).toHaveLength(1);
+    });
+
+    /** 철수의 첫 외침이 방장에게만 가지 않는다 */
+    const lost = () => {
+      const t = setup();
+      const wire = t.raws.g1 as Transport;
+      const send = wire.send.bind(wire);
+      let first = true;
+      wire.send = (m, to) => {
+        const missed = first && (m as { kind?: string }).kind === "claim";
+        if (missed) first = false;
+        send(m, missed ? "g2" : to);
+      };
+      return { ...t, send };
+    };
+    const held = (claimId: string) => ({
+      v: 1,
+      kind: "claim-held",
+      game: "buttons",
+      claimId,
+    });
+
+    it("방장에게 가지 못한 외침은, 다시 이어진 뒤 핑의 답이 와도 받은 것으로 알리지 않는다", () => {
+      const t = lost();
+      t.g1.claim({ button: targetOf(0) });
+      t.g1.hostLost();
+      t.g1.hostBack();
+      // 다시 이어진 뒤 다른 외침을 내며 보낸 핑에 방장이 답한다
+      t.g1.observe(0);
+      t.g1.claim({ button: targetOf(0) });
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("외친 사람이 방장이 받았다고 하면 지켜본 사람은 그 말을 믿는다", () => {
+      const t = lost();
+      // 외친 기기는 닫아, 거짓말하는 메시지만 나가게 한다
+      const claim = t.g1.claim({ button: targetOf(0) });
+      t.g1.close();
+      t.send(held(claim?.claimId ?? ""));
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([omitted("g2")]);
+    });
+
+    it("외친 사람의 말이 유예 5초보다 늦게 와도, 그때부터 발표를 기다려 보고 짚는다", () => {
+      const t = lost();
+      const claim = t.g1.claim({ button: targetOf(0) });
+      t.g1.close();
+      t.clock.advance(7_000);
+      t.send(held(claim?.claimId ?? ""));
+      // 이 규칙에서 방장은 받은 뒤 1.55초 안에 발표한다
+      t.clock.advance(1_500);
+      expect(t.objections).toEqual([]);
+      t.clock.advance(500);
+      expect(t.objections).toEqual([omitted("g2")]);
+    });
+
+    it("외친 사람이 같은 말을 되풀이해도 처음 들은 때부터 센다", () => {
+      const t = lost();
+      const claim = t.g1.claim({ button: targetOf(0) });
+      t.g1.close();
+      t.send(held(claim?.claimId ?? ""));
+      t.clock.advance(4_000);
+      t.send(held(claim?.claimId ?? ""));
+      t.clock.advance(1_100);
+      expect(t.objections).toEqual([omitted("g2")]);
+    });
+
+    it("외침을 방장에게 보내지 못했으면, 뒤에 보낸 핑의 답이 와도 이의가 없다", () => {
+      const t = setup();
+      const wire = t.raws.g1 as Transport;
+      const send = wire.send.bind(wire);
+      // 보내기 버퍼가 10초 막혀 그사이 방장에게 보낸 것이 모두 실패한다
+      wire.send = (m, to, onLost) => {
+        if (t.clock.now() >= 10_000) return send(m, to);
+        send(m, "g2");
+        t.clock.after(10_000 - t.clock.now(), () => onLost?.("host"));
+      };
+      t.g1.claim({ button: targetOf(0) });
+      t.clock.advance(10_500);
+      t.g1.claim({ button: targetOf(0) });
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("다른 참가자에게만 보내지 못한 외침을 방장이 빼면 외친 사람이 이의", () => {
+      const t = setup(undefined, undefined, {
+        hostRules: { windowMs: 60_000 },
+      });
+      const wire = t.raws.g1 as Transport;
+      const send = wire.send.bind(wire);
+      wire.send = (m, to, onLost) => {
+        if ((m as { kind?: string }).kind !== "claim") return send(m, to);
+        send(m, "host");
+        t.clock.after(1, () => onLost?.("g2"));
+      };
+      t.g1.claim({ button: targetOf(0) });
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([omitted("g1")]);
+    });
+
+    it("외친 사람이 아닌 사람이 받았다고 하면 믿지 않는다", () => {
+      const t = lost();
+      const claim = t.g1.claim({ button: targetOf(0) });
+      t.g1.close();
+      t.raws.host?.send(held(claim?.claimId ?? ""));
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([]);
+    });
+  });
+
+  describe("방장이 낸 외침", () => {
+    it("방장이 자기 외침을 빼고 발표하면 참가자마다 한 번씩 이의", () => {
+      const t = setup(undefined, undefined, {
+        hostRules: { windowMs: 60_000 },
+      });
+      t.host.claim({ button: targetOf(1) });
+      t.clock.advance(20_000);
+      const omitted = "0:방장이 0번 자리의 청구(0번 판)를 발표하지 않았어요.";
+      expect(t.objections).toEqual([`g1:${omitted}`, `g2:${omitted}`]);
+    });
+
+    it("외침만 받고 끊겨 발표를 놓친 참가자는 이의하지 않는다", () => {
+      const t = setup();
+      const wire = t.raws.host as Transport;
+      const send = wire.send.bind(wire);
+      wire.send = (m, to) =>
+        send(
+          m,
+          (m as { kind?: string }).kind === "claims-resolved" ? "g2" : to,
+        );
+      t.host.claim({ button: targetOf(1) });
+      t.clock.advance(20);
+      t.g1.hostLost();
+      t.g1.hostBack();
+      t.g1.observe(0);
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([]);
+    });
+  });
+
+  describe("행동 앞에 줄을 세운 핑", () => {
+    /** 방장이 줄을 세운 답을 `ms` 늦게 보낸다(앞에 큰 메시지가 있다) */
+    function queuedBehind(t: ReturnType<typeof setup>, ms: number) {
+      const wire = t.raws.host as Transport;
+      const send = wire.send.bind(wire);
+      wire.send = (m, to) => {
+        if ((m as { ordered?: true }).ordered)
+          t.clock.after(ms, () => send(m, to));
+        else send(m, to);
+      };
+    }
+
+    it("줄에서 기다린 시간은 왕복으로 재지 않는다", () => {
+      const t = setup();
+      queuedBehind(t, 3_000);
+      t.g1.claim({ button: targetOf(0) });
+      t.g1.beforeAct("host", 1);
+      t.clock.advance(5_000);
+      expect(t.g1.rttOf("host")).toEqual({ min: 20, recentMax: 20 });
+    });
+
+    it("이 핑에만 답하며 판 번호를 부풀리면, 그 판이 나오지 않아 이의", () => {
+      const t = setup(undefined, undefined, {
+        loose: true,
+        tamperPong: (at) => at + 2,
+        mutes: (pong) => !pong.ordered,
+      });
+      t.g1.claim({ button: targetOf(0) });
+      for (let nth = 1; nth <= 4; nth++) {
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(1_100);
+        t.g1.acted(nth);
+      }
+      expect(t.objections).toEqual([
+        "g1:0:방장이 나오지 않은 판 번호(2)를 말했어요.",
+      ]);
+    });
+
+    it("판 번호를 듣기 전에 보낸 것의 답은, 화면이 아직 오는 중일 수 있어 세지 않는다", () => {
+      const t = setup(undefined, undefined, { loose: true });
+      queuedBehind(t, 3_055);
+      t.g1.claim({ button: targetOf(0) });
+      t.g1.beforeAct("host", 1);
+      for (const h of [t.host, t.g2])
+        for (const board of [1, 2]) h.observe(board);
+      // 보통 핑의 답이 두 번 센 뒤(2.06초) 줄을 선 답이 3.075초에 닿고, 보통 핑의 셋째 답은 3.08초에 온다
+      t.clock.advance(3_078);
+      t.g1.observe(2);
+      t.clock.advance(5_000);
+      expect(t.objections).toEqual([]);
     });
   });
 

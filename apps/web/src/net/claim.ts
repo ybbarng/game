@@ -70,12 +70,27 @@ export interface ClaimsResolved<Body = unknown, Verdict = unknown> {
   race?: { rt: number[] };
 }
 
-/** 2층 왕복 재기(방 안 앱 핑). 판정 경계의 왕복 최소를 여기서만 잰다(`getStats`는 쓰지 않는다) */
-export type ClaimPing =
-  | { v: 1; kind: "claim-ping"; game: string; n: number }
-  | { v: 1; kind: "claim-pong"; game: string; n: number };
+/**
+ * 2층 왕복 재기(방 안 앱 핑). 판정 경계의 왕복 최소를 여기서만 잰다(`getStats`는 쓰지 않는다).
+ * `ordered`는 방 메시지와 같은 줄에 서는 핑과 그 답이다(`ClaimHub.beforeAct`)
+ */
+export interface ClaimPing {
+  v: 1;
+  kind: "claim-ping" | "claim-pong";
+  game: string;
+  n: number;
+  ordered?: true;
+}
 
-export type ClaimWire = ClaimMessage | ClaimsResolved | ClaimPing;
+/** 청구를 낸 사람이 다른 참가자에게: 방장이 내 청구를 받은 것을 알았다. 옛 화면은 모르는 `kind`라 버린다 */
+export interface ClaimHeld {
+  v: 1;
+  kind: "claim-held";
+  game: string;
+  claimId: string;
+}
+
+export type ClaimWire = ClaimMessage | ClaimsResolved | ClaimPing | ClaimHeld;
 
 /** 판정 규칙 값. 게임마다 `KitClaims.rules`로 바꾼다 */
 export interface ClaimRules {
@@ -224,7 +239,8 @@ export function isClaimWire(value: unknown): value is ClaimWire {
     (m.kind === "claim" ||
       m.kind === "claims-resolved" ||
       m.kind === "claim-ping" ||
-      m.kind === "claim-pong")
+      m.kind === "claim-pong" ||
+      m.kind === "claim-held")
   );
 }
 

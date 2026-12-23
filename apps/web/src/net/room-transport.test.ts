@@ -78,6 +78,40 @@ describe("보낸 차례대로 닿는다", () => {
     await flush();
     expect(heard.g0).toEqual(["발표"]);
   });
+
+  it("행동 바로 앞에 보낸 핑은 큰 메시지 뒤에 서고 행동보다 먼저 닿는다", async () => {
+    const { net, host, heard } = await setup();
+    // 앞지르거나 뒤처지면 방장이 행동만 받고 핑에는 답하지 않은 것처럼 보인다
+    const big = net.holdBig();
+    const ping = { v: 1, kind: "claim-ping", game: "onecard", n: 1 };
+    host.send({ name: "큰 것", body: BIG }, "g0");
+    host.send({ ...ping, name: "행동 앞의 핑", ordered: true }, "g0");
+    host.send({ name: "행동", t: "action" }, "g0");
+    host.send({ ...ping, name: "보통 핑" }, "g0");
+    await flush();
+    expect(heard.g0).toEqual(["보통 핑"]);
+    big.release();
+    await flush();
+    expect(heard.g0).toEqual(["보통 핑", "큰 것", "행동 앞의 핑", "행동"]);
+  });
+});
+
+it("줄을 서지 않는 외침을 보내지 못하면, 누구에게 못 보냈는지 보낸 쪽에 알린다", async () => {
+  const room = {
+    makeAction: () => ({
+      send: (_: string, { target }: { target: string }) =>
+        target === "g0"
+          ? Promise.reject(new Error("버퍼가 10초 동안 빠지지 않음"))
+          : Promise.resolve(),
+    }),
+  } as unknown as WireRoom;
+  const guest = roomTransport(room, "me", new ManualClock());
+  for (const id of ["g0", "g1"]) room.onPeerJoin?.(id);
+  const lost: string[] = [];
+  const claim = { v: 1, kind: "claim", game: "onecard" };
+  guest.send(claim, undefined, (peer) => lost.push(peer));
+  await flush();
+  expect(lost).toEqual(["g0"]);
 });
 
 describe("오래 걸리는 메시지", () => {

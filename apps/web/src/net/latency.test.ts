@@ -294,6 +294,18 @@ describe("withLatency: 방 통로에 붙이기", () => {
     expect(clock.pending()).toBe(0);
   });
 
+  it("안쪽 연결이 메시지를 보내지 못했다고 하면 보낸 쪽에 그대로 알린다", () => {
+    const { transport } = fakeTransport("me");
+    const clock = new ManualClock();
+    const wrapped = withLatency(
+      { ...transport, send: (_m, _to, onLost) => onLost?.("host") },
+      { clock, mono: { now: () => clock.now() } },
+    );
+    const lost: string[] = [];
+    wrapped.send({ kind: "claim" }, undefined, (peer) => lost.push(peer));
+    expect(lost).toEqual(["host"]);
+  });
+
   it("요약은 10분마다 낸다(진단 서버 용량을 아끼려고 드물게)", () => {
     expect(LATENCY_PROBE.reportMs).toBe(600_000);
     const clock = new ManualClock();
