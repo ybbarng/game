@@ -57,7 +57,8 @@ export function heartsCuesFor(
       // 마지막 판이면 승리·패배 소리만 낸다.
       else if (!over) calls.push({ cue: "roundEnd", delay: afterTrick });
     }
-    if (e.type === "gameOver")
+    // 중간에 끝낸 게임은 이긴 사람이 없어 승리·패배 소리를 내지 않는다.
+    if (e.type === "gameOver" && !e.retired)
       calls.push({
         cue: e.winners.includes(view.seat) ? "win" : "lose",
         // 문 소리와 겹치지 않게 그 뒤에 낸다.

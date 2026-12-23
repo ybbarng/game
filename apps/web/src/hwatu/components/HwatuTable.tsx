@@ -21,6 +21,7 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
 import { useChat } from "@/net/chat";
+import { endBoxWide } from "../table-layout";
 
 /*
  * 화투 둘러앉은 판(고스톱·민화투·나이롱뽕)이 함께 쓰는 틀(docs/05 4.11): 무대, 위 막대(채팅 단추·채팅 창),
@@ -248,7 +249,9 @@ export function HwatuEndBox({
   /** 점수표·검증 줄 */
   side: ReactNode;
 }) {
-  const wide = rect.w > rect.h * 1.8;
+  const wide = endBoxWide(rect);
+  // 낮은 상자(휴대폰 가로)는 결과 글의 테두리·바탕·여백을 빼 단추까지 굴리지 않고 보이게 한다
+  const low = wide && rect.h < 150;
   // 안쪽 상자를 m-auto로 가운데 둔다. 넘치면 위가 잘리지 않고 굴려 볼 수 있다(items-center는 위를 잘랐다)
   return (
     <div
@@ -266,7 +269,11 @@ export function HwatuEndBox({
             "flex min-w-0 flex-col items-center gap-2",
             wide
               ? "flex-1 [&_[role=status]]:text-xl"
-              : "[&_[role=status]]:text-2xl",
+              : rect.w < 340
+                ? "[&_[role=status]]:text-xl"
+                : "[&_[role=status]]:text-2xl",
+            low &&
+              "gap-1 [&_[data-outcome]]:border-0 [&_[data-outcome]]:bg-transparent [&_[data-outcome]]:py-0 [&_[data-outcome]]:shadow-none",
           )}
         >
           {main}

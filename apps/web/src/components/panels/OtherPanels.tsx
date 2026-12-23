@@ -9,6 +9,7 @@ import {
   type Suit,
 } from "@game/mighty-engine";
 import { useState } from "react";
+import { QUIT_TITLE } from "@/game/quit-end";
 import { useCardTheme } from "@/game/settings";
 import {
   cardLabel,
@@ -27,7 +28,7 @@ import { PANEL_BUTTONS, RoundEndButtons } from "../RoundEndButtons";
 import { SuitMark, SuitText } from "../SuitText";
 import { RichText } from "../tutorial/RichText";
 
-import { ActionButton, CardPicker, Panel } from "./common";
+import { ActionButton, CardPicker, Panel, PanelButtons } from "./common";
 
 /** 6·7마: 죽일 카드 지목 */
 export function KillPanel({
@@ -227,7 +228,7 @@ export function RoundResultPanel({
   // 판 점수 없이 끝났다: 끊긴 사람을 더 기다리지 않고 중간에 끝냈다(멘탈 포커 온라인).
   if (view.phase === "gameOver" && (!result || !view.goal))
     return (
-      <Panel title="게임을 중간에 끝냈어요">
+      <Panel title={QUIT_TITLE}>
         <p className="text-center text-sm">이번 판은 점수를 매기지 않았어요.</p>
         <div className="flex flex-wrap justify-center gap-2">
           <RoundEndButtons
@@ -249,7 +250,7 @@ export function RoundResultPanel({
   const teamRow = (seat: number) =>
     cn(isRuling(seat) === ruling && "bg-white/10 font-bold");
   return (
-    <Panel title={won ? "승리!" : "패배"}>
+    <Panel title={gameOver && !bankrupt ? QUIT_TITLE : won ? "승리!" : "패배"}>
       <p className="text-center text-sm">
         <RichText
           text={`${seatName(view.declarer ?? 0)}의 공약 ${goalLabel(view.goal, view.rules.playerCount)} — 여당 ${result.rulingPoints}장 ${result.rulingWon ? "달성" : "실패"}`}
@@ -352,12 +353,9 @@ export function RoundResultPanel({
         </details>
       )}
       {gameOver ? (
-        <div className="flex flex-col items-center gap-2">
+        <>
           <p className="text-center text-sm">
-            {bankrupt
-              ? "돈이 0이 된 사람이 생겨 게임이 끝났어요."
-              : "게임을 끝냈어요."}{" "}
-            내 등수는{" "}
+            {bankrupt && "돈이 0이 된 사람이 생겨 게임이 끝났어요. "}내 등수는{" "}
             <b>
               {view.order.filter(
                 (s) => (view.money[s] ?? 0) > (view.money[view.seat] ?? 0),
@@ -366,23 +364,21 @@ export function RoundResultPanel({
             </b>
             이에요.
           </p>
-          <div className="flex flex-wrap justify-center gap-2">
+          <PanelButtons>
             <RoundEndButtons
               onRestart={onRestart}
               onHome={onHome}
               {...PANEL_BUTTONS}
             />
-          </div>
-        </div>
+          </PanelButtons>
+        </>
       ) : (
         view.decision?.kind === "continue" && (
-          // 낮은 화면에서 표가 길어 스크롤되어도 단추는 패널 아래에 붙어 늘 보인다. 낮은 패널은 안쪽 여백이 좁아
-          // (globals.css `.panel`) 바깥으로 나가는 만큼도 줄인다. 그대로 두면 패널이 옆으로 밀린다
-          <div className="sticky -bottom-4 -mx-4 -mb-4 [@container_panel_(max-height:300px)]:-bottom-2.5 [@container_panel_(max-height:300px)]:-mx-3 [@container_panel_(max-height:300px)]:-mb-2.5 flex justify-center bg-gradient-to-t from-black via-black/90 to-transparent px-4 pt-3 pb-4">
+          <PanelButtons>
             <ActionButton onClick={() => onSubmit({ type: "continue" })}>
               다음 판
             </ActionButton>
-          </div>
+          </PanelButtons>
         )
       )}
     </Panel>

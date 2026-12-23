@@ -242,8 +242,8 @@ export const badukKit: BadukKit = {
           return "시간패";
         case "continue":
           return "다음 판";
-        default:
-          return a.type;
+        case "retire":
+          return "그만하기";
       }
     },
     sortHand: (_state, cards) => [...cards],

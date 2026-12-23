@@ -157,15 +157,28 @@ export function rowStep(
 /** 판 끝 결과 상자를 판에만 두기에 이보다 낮으면 아래(손패 줄)까지 넓힌다 */
 const END_BOX_MIN_H = 220;
 
+/** 결과 상자 안을 옆으로 나란히(결과 | 점수표) 놓는가. 좁으면 반쪽에 단추 셋이 한 줄로 들어가지 않아 위아래로 쌓는다 */
+export const endBoxWide = (rect: Rect): boolean =>
+  rect.w >= 400 && rect.w > rect.h * 1.8;
+
+/** 결과와 단추가 굴리지 않고 다 보이는 높이 */
+const endBoxNeeds = (rect: Rect): number => (endBoxWide(rect) ? 110 : 160);
+
 /**
  * 판 끝 결과 상자 자리. 보통은 가운데 판이고, 판이 낮으면(휴대폰 가로에 여럿) 판이 끝나 비는 손패 줄까지 아래로
- * 넓힌다. 손패 옆 내 자리 판·단추 칸은 가리지 않게 그 사이 폭만 쓴다. 그 폭이 판보다 많이 좁으면 판 그대로
+ * 넓힌다. 손패 옆 내 자리 판·단추 칸은 가리지 않게 그 사이 폭만 쓴다. 그 폭이 판보다 많이 좁으면 판 그대로 두되,
+ * 단추까지 보이지 않을 만큼 낮으면 내 자리 판을 덮는다. 중간에 끝낸 판(`quit`)은 볼 결과가 없으니 화면 아래까지 덮는다
  */
-export function endBoxRect(layout: HwatuLayout, height: number): Rect {
-  const { center, gutter: g, myPlate, actions } = layout;
+export function endBoxRect(
+  layout: HwatuLayout,
+  height: number,
+  quit = false,
+): Rect {
+  const { center, gutter: g, myPlate, actions, hand } = layout;
   if (center.h >= END_BOX_MIN_H) return center;
   const y = center.y;
   const h = height - g - y;
+  if (quit) return { ...center, h };
   let x0 = center.x;
   let x1 = center.x + center.w;
   const probe: Rect = { x: x0, y, w: x1 - x0, h };
@@ -175,6 +188,13 @@ export function endBoxRect(layout: HwatuLayout, height: number): Rect {
       x0 = Math.max(x0, r.x + r.w + g / 2);
     else x1 = Math.min(x1, r.x - g / 2);
   }
-  if (x1 - x0 < center.w * 0.6) return center;
+  if (x1 - x0 < center.w * 0.6) {
+    if (center.h >= endBoxNeeds(center)) return center;
+    // 내 자리 판이 손패 위에 있으면 손패는 남긴다
+    const handTop =
+      Math.min(...hand.slots.map((s) => s.y)) - hand.card.h / 2 - g / 2;
+    const bottom = myPlate.y + myPlate.h <= handTop ? handTop : height - g;
+    return { ...center, h: bottom - y };
+  }
   return { x: x0, y, w: x1 - x0, h };
 }

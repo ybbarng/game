@@ -113,8 +113,10 @@ export const heartsKit: HeartsKit = {
           return `넘기기 ${a.cards.map((c) => cardLabel(c)).join(" ")}`;
         case "play":
           return cardLabel(a.card);
-        default:
-          return a.type === "continue" ? "다음 판" : a.type;
+        case "continue":
+          return "다음 판";
+        case "retire":
+          return "그만하기";
       }
     },
     cleanup: (state) => {
