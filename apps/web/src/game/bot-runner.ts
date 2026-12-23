@@ -1,9 +1,11 @@
 import type { RngState } from "@game/mighty-engine";
 
+import { createJobWorker, isAbort } from "@/lib/job-worker";
+
 import {
   type BotJob,
   type BotKey,
-  type BotReply,
+  type BotResult,
   loadBot,
 } from "./bot-registry";
 
@@ -18,132 +20,29 @@ export type BotRunner<View, ActionT> = (
   signal?: AbortSignal,
 ) => Promise<{ action: ActionT; rng: RngState }>;
 
-interface Job {
-  key: BotKey;
-  view: unknown;
-  seed: number;
-  resolve: (result: { action: unknown; rng: RngState }) => void;
-  reject: (err: unknown) => void;
-}
-
-/** 워커 하나를 함께 쓴다. 워커는 받은 차례로 한 수씩 센다 */
-let worker: Worker | null = null;
-/** 워커를 만들 수 없거나 워커가 죽었다. 그 뒤로는 화면 스레드에서 센다 */
-let broken = false;
-let nextId = 1;
-/** 워커에 보내 답을 기다리는 일 */
-const jobs = new Map<number, Job>();
-
-/** 번들러가 알아보는 모양 그대로 둔다(`new Worker(new URL(…, import.meta.url))`) */
-function spawnBotWorker(): Worker {
-  return new Worker(new URL("./bot-worker", import.meta.url));
-}
-
-function ensureWorker(): Worker | null {
-  if (worker || broken) return worker;
-  try {
-    const created = spawnBotWorker();
-    created.onmessage = (event: MessageEvent<BotReply>) => {
-      const reply = event.data;
-      const job = jobs.get(reply.id);
-      if (!job) return;
-      jobs.delete(reply.id);
-      if ("error" in reply) job.reject(new Error(reply.error));
-      else job.resolve({ action: reply.action, rng: { seed: reply.seed } });
-    };
-    created.onerror = (event) => {
-      // 워커 파일을 못 불러왔거나 워커가 죽었다: 남은 일은 화면 스레드에서 센다.
-      event.preventDefault();
-      broken = true;
-      created.terminate();
-      if (worker === created) worker = null;
-      for (const [id, job] of [...jobs]) {
-        jobs.delete(id);
-        runInline(job);
-      }
-    };
-    worker = created;
-  } catch {
-    broken = true;
-  }
-  return worker;
-}
+/** 워커 하나를 함께 쓴다. 번들러가 알아보는 모양 그대로 둔다(`new Worker(new URL(…, import.meta.url))`) */
+const bots = createJobWorker<BotJob, BotResult>(
+  () => new Worker(new URL("./bot-worker", import.meta.url)),
+);
 
 /** 같은 스레드에서 센다(워커를 못 쓸 때) */
-function runInline(job: Job): void {
-  loadBot(job.key).then((bot) => {
-    const rng = { seed: job.seed };
-    const action = bot.decide(job.view, rng);
-    job.resolve({ action, rng });
-  }, job.reject);
-}
-
-function post(id: number, job: Job): void {
-  const target = ensureWorker();
-  if (!target) {
-    jobs.delete(id);
-    runInline(job);
-    return;
-  }
-  try {
-    target.postMessage({
-      id,
-      key: job.key,
-      view: job.view,
-      seed: job.seed,
-    } satisfies BotJob);
-  } catch {
-    // 화면을 넘길 수 없는 모양이면(복사할 수 없는 값) 여기서 센다.
-    jobs.delete(id);
-    runInline(job);
-  }
-}
-
-/** 계산을 버린다. 워커가 그 일을 세는 중일 수 있으니 워커를 끝내고, 남은 일은 새 워커에 다시 보낸다 */
-function cancel(id: number): void {
-  if (!jobs.has(id)) return;
-  jobs.delete(id);
-  if (!worker) return;
-  worker.terminate();
-  worker = null;
-  for (const [rest, job] of jobs) post(rest, job);
-}
-
-function abortError(): Error {
-  const err = new Error("컴퓨터 계산을 버렸다");
-  err.name = "AbortError";
-  return err;
+async function decideHere({ key, view, seed }: BotJob): Promise<BotResult> {
+  const bot = await loadBot(key);
+  const rng = { seed };
+  const action = bot.decide(view, rng);
+  return { action, seed: rng.seed };
 }
 
 /** 이 열쇠의 봇으로 한 수를 센다. 워커가 있으면 워커에서, 없으면 같은 스레드에서(늘 비동기) */
-export function thinkWith<ActionT>(
+export async function thinkWith<ActionT>(
   key: BotKey,
   view: unknown,
   rng: RngState,
   signal?: AbortSignal,
 ): Promise<{ action: ActionT; rng: RngState }> {
-  if (signal?.aborted) return Promise.reject(abortError());
-  return new Promise((resolve, reject) => {
-    const id = nextId++;
-    const job: Job = {
-      key,
-      view,
-      seed: rng.seed,
-      resolve: resolve as Job["resolve"],
-      reject,
-    };
-    jobs.set(id, job);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        if (!jobs.has(id)) return;
-        cancel(id);
-        reject(abortError());
-      },
-      { once: true },
-    );
-    post(id, job);
-  });
+  const job: BotJob = { key, view, seed: rng.seed };
+  const { action, seed } = await bots.run(job, () => decideHere(job), signal);
+  return { action: action as ActionT, rng: { seed } };
 }
 
 /**
@@ -160,8 +59,7 @@ export async function adviseWith<ActionT>(
   try {
     return (await thinkWith<ActionT>(key, view, { seed })).action;
   } catch (err) {
-    if (!fallback || (err instanceof Error && err.name === "AbortError"))
-      throw err;
+    if (!fallback || isAbort(err)) throw err;
     console.error("컴퓨터 계산 실패, 화면 스레드에서 이어서 센다", err);
     return fallback();
   }

@@ -2,7 +2,7 @@
 
 import type { Action, MinhwatuState } from "@game/minhwatu-engine";
 import { sumPoints, YAK_NAMES, yaksOf } from "@game/minhwatu-engine";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { botName } from "@/game/bot-names";
 import { useSettings } from "@/game/settings";
 import {
@@ -15,7 +15,8 @@ import type { GameArchive } from "@/review/archive";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
 
-import { describeAction, explainMinhwatu, minhwatuKit } from "../kit";
+import { useStepReview } from "@/review/use-step-review";
+import { describeAction, minhwatuKit } from "../kit";
 import { ScoreTable } from "./MinhwatuTable";
 
 /** 자동 재생에서 한 걸음 사이 시간 */
@@ -49,8 +50,6 @@ export function MinhwatuReplay({
   const state = states[index] as MinhwatuState;
   const next = archive.log[index] ?? null;
   const go = (i: number) => setIndex(Math.max(0, Math.min(last, i)));
-  const nameRef = useRef(name);
-  nameRef.current = name;
 
   useEffect(() => {
     if (!playing) return;
@@ -71,30 +70,10 @@ export function MinhwatuReplay({
     return () => window.removeEventListener("keydown", onKey);
   }, [last]);
 
-  // 고수 계산이 조금 걸려 그린 뒤에 한다.
-  const [explained, setExplained] = useState<{
-    index: number;
-    commentary: ReturnType<typeof explainMinhwatu>;
-  } | null>(null);
-  useEffect(() => {
-    if (!next) return;
-    const timer = setTimeout(
-      () =>
-        setExplained({
-          index,
-          commentary: explainMinhwatu(
-            state,
-            next,
-            states[index + 1] ?? null,
-            index,
-            nameRef.current,
-          ),
-        }),
-      30,
-    );
-    return () => clearTimeout(timer);
-  }, [state, next, states, index]);
-  const commentary = explained?.index === index ? explained.commentary : null;
+  const after = states[index + 1] ?? null;
+  const commentary =
+    useStepReview(minhwatuKit, { state, next, after, index }, name)
+      ?.commentary ?? null;
   const n = state.hands.length;
 
   return (

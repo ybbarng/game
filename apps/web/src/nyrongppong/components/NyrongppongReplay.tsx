@@ -2,7 +2,7 @@
 
 import type { Action, NyrongppongState } from "@game/nyrongppong-engine";
 import { handValue } from "@game/nyrongppong-engine";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { cn } from "@/lib/cn";
@@ -10,7 +10,8 @@ import type { GameArchive } from "@/review/archive";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
 
-import { describeAction, explainNyrongppong, nyrongppongKit } from "../kit";
+import { useStepReview } from "@/review/use-step-review";
+import { describeAction, nyrongppongKit } from "../kit";
 import { endText } from "./NyrongppongGame";
 
 /** 자동 재생에서 한 걸음 사이 시간 */
@@ -38,8 +39,6 @@ export function NyrongppongReplay({
   const state = states[index] as NyrongppongState;
   const next = archive.log[index] ?? null;
   const go = (i: number) => setIndex(Math.max(0, Math.min(last, i)));
-  const nameRef = useRef(name);
-  nameRef.current = name;
 
   useEffect(() => {
     if (!playing) return;
@@ -60,29 +59,10 @@ export function NyrongppongReplay({
     return () => window.removeEventListener("keydown", onKey);
   }, [last]);
 
-  const [explained, setExplained] = useState<{
-    index: number;
-    commentary: ReturnType<typeof explainNyrongppong>;
-  } | null>(null);
-  useEffect(() => {
-    if (!next) return;
-    const timer = setTimeout(
-      () =>
-        setExplained({
-          index,
-          commentary: explainNyrongppong(
-            state,
-            next,
-            states[index + 1] ?? null,
-            index,
-            nameRef.current,
-          ),
-        }),
-      30,
-    );
-    return () => clearTimeout(timer);
-  }, [state, next, states, index]);
-  const commentary = explained?.index === index ? explained.commentary : null;
+  const after = states[index + 1] ?? null;
+  const commentary =
+    useStepReview(nyrongppongKit, { state, next, after, index }, name)
+      ?.commentary ?? null;
   const top = state.pile.at(-1);
 
   return (

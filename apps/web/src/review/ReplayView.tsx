@@ -4,17 +4,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SuitMark, SuitText } from "@/components/SuitText";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
-import type { Commentary, Verdict } from "@/game/kit";
+import type { Verdict } from "@/game/kit";
 import { cn } from "@/lib/cn";
 
 import { CardChip } from "./CardChip";
 import { VERDICT_LABEL } from "./commentary";
-import { boardExpert, stepSeed } from "./expert-move";
 import type { Replayed } from "./replay";
 import type { ReplayHost } from "./replay-host";
 import { showStep, stepForward } from "./replay-step";
-import type { AnyKit, ReplayTable } from "./replay-table";
+import type { ReplayTable } from "./replay-table";
 import type { RoundSpan } from "./rounds";
+import type { StepReview } from "./step-review";
+import { useStepReview } from "./use-step-review";
 
 const SUITS = ["S", "H", "D", "C"] as const;
 
@@ -278,63 +279,6 @@ function Ctl({
   );
 }
 
-/**
- * 다음 수 해설과 고수(실력 단계 2)라면 둘 수. 고수의 계산이 무거워 그린 뒤에 한다.
- * 상황판 「고수라면:」은 `boardExpert`가 정한다(까닭은 그 주석).
- * 대국을 돌리는 기기가 넣은 행동(원카드 시간 끝·다시 섞기·외침 등, `kit.hostAction`)은 견주지 않는다(`expert` undefined).
- * 계산 중이면 `expert`는 null, 고를 수 없으면 undefined
- */
-function useStepReview(
-  kit: AnyKit,
-  state: unknown,
-  next: { seat: number; action: unknown } | null,
-  after: unknown,
-  index: number,
-  name: (seat: number) => string,
-): { commentary: Commentary | null; expert: string | null | undefined } {
-  const comparable = next !== null && !kit.hostAction?.(next.action);
-  // 어느 걸음의 결과인지 함께 둔다. 걸음을 옮긴 직후 한 번 그릴 동안 앞 걸음 결과가 새 「실제:」 옆에 보이지 않게
-  const [result, setResult] = useState<{
-    state: unknown;
-    next: { seat: number; action: unknown };
-    commentary: Commentary | null;
-    expert: string | undefined;
-  } | null>(null);
-  const done =
-    result && result.state === state && result.next === next ? result : null;
-  useEffect(() => {
-    if (!next) return;
-    const timer = setTimeout(() => {
-      let commentary: Commentary | null = null;
-      try {
-        commentary = kit.review.explain(
-          state,
-          next,
-          after,
-          stepSeed(index),
-          name,
-        );
-      } catch {
-        commentary = null;
-      }
-      let expert: string | undefined;
-      if (comparable)
-        try {
-          const move = boardExpert(kit, state, next, commentary, index);
-          if (move !== null) expert = kit.review.describe(move);
-        } catch {
-          expert = undefined;
-        }
-      setResult({ state, next, commentary, expert });
-    }, 30);
-    return () => clearTimeout(timer);
-  }, [kit, state, next, after, index, name, comparable]);
-  return {
-    commentary: done?.commentary ?? null,
-    expert: !comparable ? undefined : done ? done.expert : null,
-  };
-}
-
 /** 상황판: 다음 수와 고수의 수, 점수, 모든 자리의 패와 떨어진 무늬, 이 판에 나온 카드(무늬별) */
 function Board({
   state,
@@ -358,14 +302,10 @@ function Board({
 }) {
   const { kit } = table;
   const situation = kit.review.situation(state);
-  const { commentary, expert } = useStepReview(
-    kit,
-    state,
-    next,
-    after,
-    index,
-    name,
-  );
+  const review = useStepReview(kit, { state, next, after, index }, name, true);
+  // 「고수라면:」 줄: 셈하는 중이면 null, 고수와 견주지 않는 걸음이면 undefined(줄을 두지 않는다)
+  const comparable = next !== null && !kit.hostAction?.(next.action);
+  const expert = !comparable ? undefined : review ? review.expert : null;
   const actual = next ? kit.review.describe(next.action) : null;
   const { title: playedTitle, cards: played } = table.played(state);
   // 무늬 없는 카드(조커)는 무늬 줄 뒤에 따로
@@ -417,7 +357,7 @@ function Board({
               </span>
             )}
           </div>
-          <Explanation commentary={commentary} compact={compact} />
+          <Explanation review={review} compact={compact} />
         </section>
       )}
       {compact && situation.tally.length > 0 && (
@@ -545,15 +485,18 @@ const VERDICT_STYLE: Record<Verdict, string> = {
 
 /** 걸음 해설: 평가, 상황, 판단과 근거. 좁은 화면에서는 근거를 접어 둔다 */
 function Explanation({
-  commentary,
+  review,
   compact,
 }: {
-  commentary: Commentary | null;
+  /** 셈하는 중이면 null */
+  review: StepReview | null;
   compact: boolean;
 }) {
-  if (commentary === null)
+  if (review === null)
     return <p className="mt-2 text-white/75 text-xs">해설을 계산하는 중…</p>;
-  const { situation, verdict, reasons } = commentary;
+  // 셈하지 못한 걸음은 해설 없이 둔다(계산하는 중에 멈춘 것처럼 보이지 않게)
+  if (review.commentary === null) return null;
+  const { situation, verdict, reasons } = review.commentary;
   if (situation.length === 0 && reasons.length === 0) return null;
   if (compact)
     return (
