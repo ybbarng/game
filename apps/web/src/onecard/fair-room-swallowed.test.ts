@@ -30,16 +30,23 @@ describe("원카드 암호화방: 방장이 외침을 삼키기", () => {
     if (!guest) throw new Error("참가자가 없다");
     await host.start();
     await until(() => guest.match !== null && guest.claims !== null, "첫 화면");
-    // 방장이 못 받은 척하는 것과 참가자가 보낸 외침이 닿지 않은 것은 참가자에게 똑같이 보인다
+    // 방장이 외침만 못 받은 척하고 핑에는 답하는 것과, 외침만 빼고 보내는 것은 참가자에게 똑같이 보인다
     const { transport } = guest as unknown as { transport: Transport };
     const send = transport.send.bind(transport);
     transport.send = (message, to) => {
-      if (!isClaimWire(message)) send(message, to);
+      if (!isClaimWire(message) || message.kind !== "claim") send(message, to);
     };
     const view = guest.match?.current() as OnecardView;
     expect(guest.claims?.claim({}, { seen: view.turnNo })).not.toBeNull();
-    clock.advance(CLAIM_RULES.graceMs + 1);
-    await until(() => incidents.length > 0, "이의");
+    // 망은 지연이 없지만 핑과 답은 마이크로태스크로 오가, 유예가 지날 때까지 나눠 옮긴다
+    let passed = 0;
+    await until(() => {
+      if (incidents.length > 0) return true;
+      clock.advance(100);
+      passed += 100;
+      return false;
+    }, "이의");
+    expect(passed).toBeGreaterThanOrEqual(CLAIM_RULES.graceMs);
     expect(incidents[0]).toMatchObject({
       reporter: 1,
       seat: 0,

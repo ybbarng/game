@@ -14,6 +14,7 @@ import {
   setupHwatu,
   until,
 } from "@/hwatu/fair-room-fixture";
+import { inflateBoards } from "@/net/claim-cheat-fixture";
 import type { AuditResult } from "@/net/guest-room";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
@@ -309,5 +310,15 @@ describe("원카드 암호화방", () => {
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({ ok: false });
     expect(audits[0]?.ok ? "" : audits[0]?.reason).toContain("빠졌어요");
+  }, 60_000);
+
+  it("방장이 나오지 않은 판 번호를 대고 외침을 늦음으로 버리면 판 끝 검증이 짚는다", async () => {
+    const { audits } = await playFair((host) =>
+      inflateBoards(host.claims, 1_000),
+    );
+    expect(audits).toHaveLength(1);
+    expect(audits[0]?.ok ? "" : audits[0]?.reason).toContain(
+      "없는 판을 댔어요",
+    );
   }, 60_000);
 });
