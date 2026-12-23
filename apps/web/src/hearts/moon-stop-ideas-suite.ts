@@ -36,14 +36,25 @@ export function shooterOf({ taken }: Pick<HeartsEnd, "taken">): number | null {
 }
 
 /** 이번 턴이 끝난 모습 */
-interface TurnEnd {
+export interface TurnEnd {
   after: HeartsEnd;
   trick: Trick;
   winner: number;
 }
 
+/** 요령과 틀린 생각이 같은 판을 되풀이해 묻는다. 판마다 한 번만 센다 */
+const endsOf = new WeakMap<HeartsEnd, Map<Card, TurnEnd[]>>();
+
 /** 그 카드를 냈을 때 이번 턴이 끝날 수 있는 모든 모습 */
 export function turnEnds(state: HeartsEnd, card: Card): TurnEnd[] {
+  const known = endsOf.get(state) ?? new Map<Card, TurnEnd[]>();
+  endsOf.set(state, known);
+  const ends = known.get(card) ?? listEnds(state, card);
+  known.set(card, ends);
+  return ends;
+}
+
+function listEnds(state: HeartsEnd, card: Card): TurnEnd[] {
   const next = playHeartsEnd(state, card);
   if (next.trickIndex > state.trickIndex)
     return [
@@ -56,7 +67,7 @@ export function turnEnds(state: HeartsEnd, card: Card): TurnEnd[] {
         winner: next.turn,
       },
     ];
-  return heartsEndMoves(next).flatMap((c) => turnEnds(next, c));
+  return heartsEndMoves(next).flatMap((c) => listEnds(next, c));
 }
 
 const withPenalty = ({ trick }: TurnEnd) =>
@@ -82,13 +93,13 @@ function asIfAlone(state: HeartsEnd): HeartsEnd {
 }
 
 /** 문 슛이 없는 규칙으로 본 판 */
-const moonless = (state: HeartsEnd): HeartsEnd => ({
+export const moonless = (state: HeartsEnd): HeartsEnd => ({
   ...state,
   rules: { ...state.rules, moon: "off" },
 });
 
 /** 낼 수 있는 카드마다, 남이 내 점수를 가장 많이 늘리려고 낼 때의 점수. `see`는 이번 턴이 끝난 판을 보는 눈 */
-function cardValues(
+export function cardValues(
   state: HeartsEnd,
   see: (end: TurnEnd, card: Card) => number,
 ): { card: Card; value: number }[] {
@@ -98,7 +109,7 @@ function cardValues(
   }));
 }
 
-const leastOf = (values: { card: Card; value: number }[]): Card[] => {
+export const leastOf = (values: { card: Card; value: number }[]): Card[] => {
   const least = Math.min(...values.map((v) => v.value));
   return values.filter((v) => v.value === least).map((v) => v.card);
 };
@@ -179,7 +190,7 @@ const turnPoints = (state: HeartsEnd, card: Card) =>
   );
 
 /** 그 카드를 내면 내가 이번 턴을 먹을 수 있는가 */
-const canWin = (state: HeartsEnd, card: Card) =>
+export const canWin = (state: HeartsEnd, card: Card) =>
   turnEnds(state, card).some((end) => end.winner === ME);
 
 /** 이번 턴에 무늬가 없어 버리는 자리인가 */
