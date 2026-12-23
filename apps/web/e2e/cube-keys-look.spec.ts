@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { bind, twoHandKeymap } from "../src/cube/input/keymaps";
 import { goStep, inputReady, no3d, PAGES, presetCurrentSize } from "./cube";
 import { expect, test } from "./test";
 import { brokenWords } from "./word-wrap";
@@ -276,6 +277,120 @@ test("폭을 줄인 PC 창의 단축키 모음: 칸 글이 칸 밖으로 나가�
   );
   await expectLabelsFit(keys);
   await page.keyboard.up("Shift");
+});
+
+/** 되돌리기를 글자 키 G에 둔 사용자 배치: 칸 하나에 네 글자 낱말 */
+async function undoOnLetterKey(page: Page): Promise<void> {
+  const keymap = bind(twoHandKeymap(), { code: "KeyG" }, "undo");
+  await page.addInitScript(
+    (value) => localStorage.setItem("cube.keymap.v1", value),
+    JSON.stringify(keymap),
+  );
+}
+
+test("좁은 휴대폰의 키 그림: 글자 키에 둔 「되돌리기」가 두 줄로 갈리지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await undoOnLetterKey(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/cube/solo");
+  await inputReady(page);
+  await page.locator("[data-cube-input-toggle]").click();
+  const keys = page.locator("[data-cube-keys]");
+  await expect(keys.locator('[data-key="KeyG"] [data-key-label]')).toHaveText(
+    "되돌리기",
+  );
+  const words = await brokenWords(keys.locator("[data-key-label]"));
+  expect(words.checked).toBeGreaterThan(10);
+  expect(words.broken).toEqual([]);
+});
+
+test("좁은 휴대폰의 단축키 표: 글자는 8px 이상이고 칸에서 잘리지 않으며, 표만 가로로 굴린다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await presetCurrentSize(page, 7);
+  await undoOnLetterKey(page);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/cube/keys");
+    await expect(page.locator("[data-keys-ready]")).toBeVisible();
+    const table = page.locator("[data-keyboard-map]");
+    await expect(
+      table.locator('[data-key="KeyG"] [data-layer-line="plain"]'),
+    ).toHaveText("되돌리기");
+    const seen = await table.evaluate((root) => {
+      const bad: string[] = [];
+      let checked = 0;
+      for (const cell of root.querySelectorAll("[data-key]")) {
+        const box = cell.getBoundingClientRect();
+        for (const el of cell.querySelectorAll("span")) {
+          const text = [...el.childNodes].find(
+            (c) => c.nodeType === Node.TEXT_NODE,
+          );
+          if (!text) continue;
+          checked++;
+          const size = Number.parseFloat(getComputedStyle(el).fontSize);
+          if (size < 8) bad.push(`${el.textContent}: ${size}px`);
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          const t = r.getBoundingClientRect();
+          if (
+            el.scrollWidth > el.clientWidth + 1 ||
+            t.right > box.right ||
+            t.bottom > box.bottom
+          )
+            bad.push(`${el.textContent}: 잘림`);
+        }
+      }
+      const page = document.documentElement;
+      return {
+        bad,
+        checked,
+        scrolls: root.scrollWidth > root.clientWidth,
+        pageScrolls: page.scrollWidth > page.clientWidth,
+      };
+    });
+    expect(seen.checked).toBeGreaterThan(60);
+    expect(seen.bad).toEqual([]);
+    expect(seen.scrolls).toBe(true);
+    expect(seen.pageScrolls).toBe(false);
+    const words = await brokenWords(table.locator("[data-layer-line]"));
+    expect(words.broken).toEqual([]);
+  }
+});
+
+test("좁은 휴대폰의 공식 따라 치기: 다음에 칠 키가 굴림 상자 안에 보인다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/cube/keys/drill");
+  await expect(page.locator("[data-keys-ready]")).toBeVisible();
+  await page.locator('[data-drill-tab="formula"]').click();
+  const map = page.locator("[data-keyboard-map]");
+  const lit = map.locator('[data-key-state="lit"]:not([data-key^="Shift"])');
+  const used = new Set<string>();
+  for (let i = 0; i < 4; i++) {
+    const code = (await lit.first().getAttribute("data-key")) ?? "";
+    used.add(code);
+    await expect
+      .poll(() =>
+        map.evaluate((root, key) => {
+          const b = root.getBoundingClientRect();
+          const k = root
+            .querySelector(`[data-key="${key}"]`)
+            ?.getBoundingClientRect();
+          return !!k && k.left >= b.left && k.right <= b.right;
+        }, code),
+      )
+      .toBe(true);
+    await page.keyboard.press(code);
+    // 넷째 수를 치면 다음 반복이 처음부터 시작한다
+    await expect(
+      page.locator("[data-formula-tokens] [data-target-state=done]"),
+    ).toHaveCount((i + 1) % 4);
+  }
+  // 섹시 무브: 오른손 셋(R·U·R')과 왼손 하나(U'). 굴리지 않으면 한쪽은 보이지 않는다
+  expect([...used]).toEqual(["KeyI", "KeyJ", "KeyK", "KeyF"]);
 });
 
 test(

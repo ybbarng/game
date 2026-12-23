@@ -21,6 +21,22 @@ export function widestWord(label: string): number {
   );
 }
 
+/** 8px 글자로도 가장 긴 낱말이 갈리지 않는 칸 너비(테두리까지). 「되돌리기」를 글자 키에 둔 배치에서 그 칸만 넓힌다 */
+export function wordCellWidth(label: string): string {
+  return `${Math.ceil((widestWord(label) * 8) / 0.95 + 2)}px`;
+}
+
+/**
+ * 키보드 그림(`KeyboardMap`) 칸의 낱말 크기. `tracks`는 그 칸이 차지하는 격자 칸 수(전체 60, 틈 0.35cqw), 바탕 글자의
+ * 1.1배에서 시작해 칸 안쪽 너비의 90%에 들어가게 줄인다
+ */
+export function fitWordSize(label: string, tracks: number): string {
+  const track = (100 - 59 * 0.35) / 60;
+  const inner = tracks * track + (tracks - 1) * 0.35 - 0.8;
+  const share = 0.9 / widestWord(label);
+  return `min(1.1em, calc(${(inner * share).toFixed(2)}cqw - ${(2 * share).toFixed(2)}px))`;
+}
+
 /**
  * 칸(`container-type: inline-size`) 안 글자 크기. `max`(px)에서 시작해 가장 긴 낱말이 칸 너비의 90%에 들어가게 줄이고
  * (글꼴이 더 넓은 기기의 몫을 남긴다), 읽을 수 있게 8px 아래로는 줄이지 않는다

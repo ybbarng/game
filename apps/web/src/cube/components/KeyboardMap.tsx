@@ -1,8 +1,10 @@
 "use client";
 
+import { type CSSProperties, type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import type { KeyChord, Keymap } from "../input/keymaps";
 import { capRepeats } from "../keys/key-colors";
+import { fitWordSize } from "../keys/label-fit";
 import {
   type ActionKind,
   ARROWS,
@@ -28,7 +30,8 @@ import { PRESS_CLASS, useVirtualKeys, type VirtualKeys } from "./VirtualKeys";
 
 /**
  * 키보드 그림(단축키 표·키 익히기·조작 훈련). 실제 키보드 비례로 그리고, 키마다 지금 배치의 동작을 층별로 적는다.
- * 테두리 색은 그냥 칠 때 동작의 묶음(면은 큐브 표준 색). 폭은 감싼 칸에 맞춰 줄어 휴대폰에서도 가로로 넘치지 않는다.
+ * 테두리 색은 그냥 칠 때 동작의 묶음(면은 큐브 표준 색). 폭은 감싼 칸에 맞추되 720px 아래로는 줄이지
+ * 않고 그림만 가로로 굴린다(휴대폰 390px에 맞춰 줄이면 칸이 23px이라 글자가 5~6px이고 잘렸다, 2026-12-23).
  */
 
 /**
@@ -95,6 +98,8 @@ export interface KeyboardMapProps {
   hideActions?: boolean;
   /** 칸을 눌러 칠 수 있다(화면 키보드, `VirtualKeys`). Shift·Alt 칸은 토글 */
   pressable?: boolean;
+  /** 굴리지 않고 감싼 칸에 맞춰 줄인다(Cubie 미니 화면: 앱이 창 크기를 그림에 맞춘다) */
+  shrink?: boolean;
   className?: string;
 }
 
@@ -107,6 +112,7 @@ export function KeyboardMap({
   wrong = null,
   hideActions = false,
   pressable = false,
+  shrink = false,
   className,
 }: KeyboardMapProps) {
   const rows = keyboardCells(keymap, n);
@@ -137,19 +143,22 @@ export function KeyboardMap({
           ? "pressed"
           : null;
 
-  return (
-    <div
-      className={cn("@container w-full select-none", className)}
-      data-keyboard-map
-      data-layer={layer}
-    >
+  const box = useRef<HTMLDivElement>(null);
+  useShowKey(box, lit[0]?.code);
+
+  const grid = (
+    <div className={cn("@container", !shrink && "min-w-[720px] print:min-w-0")}>
       <div
         className="relative grid gap-[0.35cqw]"
-        style={{
-          gridTemplateColumns: "repeat(60, minmax(0, 1fr))",
-          gridAutoRows: "calc(100cqw / 15.6)",
-          fontSize: "clamp(6px, 1.15cqw, 12px)",
-        }}
+        style={
+          {
+            gridTemplateColumns: "repeat(60, minmax(0, 1fr))",
+            gridAutoRows: "calc(100cqw / 15.6)",
+            fontSize: `clamp(${shrink ? 6 : 9}px, 1.15cqw, 12px)`,
+            // 칸 안 작은 글(키 글자·화살표 동작)의 하한
+            "--key-min": shrink ? "0px" : "8px",
+          } as CSSProperties
+        }
       >
         {rows.map((row) =>
           row.map((cell, i) =>
@@ -172,6 +181,7 @@ export function KeyboardMap({
                 hideActions={hideActions}
                 look={look}
                 press={press}
+                fitWords={!shrink}
               />
             ),
           ),
@@ -182,6 +192,39 @@ export function KeyboardMap({
       </div>
     </div>
   );
+  return (
+    <div
+      ref={box}
+      className={cn(
+        "select-none",
+        // 빛나는 칸의 테두리와 손가락 막대가 굴림 상자에 잘리지 않게 둘레를 4px 넓힌다
+        shrink
+          ? "w-full"
+          : "-m-1 overflow-x-auto p-1 motion-safe:scroll-smooth print:overflow-visible",
+        className,
+      )}
+      data-keyboard-map
+      data-layer={layer}
+    >
+      {grid}
+    </div>
+  );
+}
+
+/** 좁은 화면에서 칠 키가 굴림 상자 밖에 있으면 가운데로 굴린다 */
+function useShowKey(
+  box: RefObject<HTMLDivElement | null>,
+  code: string | undefined,
+) {
+  useEffect(() => {
+    const el = box.current;
+    const key = code && el?.querySelector(`[data-key="${code}"]`);
+    if (!el || !key) return;
+    const b = el.getBoundingClientRect();
+    const k = key.getBoundingClientRect();
+    if (k.left >= b.left && k.right <= b.right) return;
+    el.scrollLeft += k.left + k.width / 2 - (b.left + b.width / 2);
+  }, [box, code]);
 }
 
 type KeyState = "lit" | "pressed" | "wrong" | null;
@@ -199,6 +242,7 @@ function Key({
   hideActions,
   look,
   press,
+  fitWords,
   state: given,
 }: {
   cell: KeyCell;
@@ -209,6 +253,8 @@ function Key({
   hideActions: boolean;
   look: (action: string | undefined) => KeyLook | null;
   press: VirtualKeys | null;
+  /** 낱말이 칸보다 길면 글자를 줄인다 */
+  fitWords: boolean;
 }) {
   const w = Math.round(cell.width * 4);
   const span = { gridColumn: first ? `1 / span ${w}` : `span ${w}` };
@@ -280,7 +326,7 @@ function Key({
         <span
           data-key-cap
           className={cn(
-            "text-[0.8em]",
+            "text-[max(var(--key-min),0.8em)]",
             idle ? "text-white/15" : "text-white/35",
             "print:text-neutral-500",
           )}
@@ -295,6 +341,11 @@ function Key({
               <span
                 key={key}
                 data-layer-line={key}
+                style={
+                  fitWords && strong && isWordy(a)
+                    ? { fontSize: fitWordSize(a.label, w) }
+                    : undefined
+                }
                 className={cn(
                   // 낱말(되돌리기·왼손 층 +1)은 칸에서 잘리지 않게 줄을 접고, 수는 한 줄
                   isWordy(a) ? "break-keep" : "truncate",
@@ -361,7 +412,7 @@ function Arrows({
           {capOf(code)}
         </span>
         {a && !hideActions && (
-          <span className="truncate text-[0.85em] text-white/80 print:text-black">
+          <span className="truncate text-[max(var(--key-min),0.85em)] text-white/80 print:text-black">
             {a.label}
           </span>
         )}
