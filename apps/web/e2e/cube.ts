@@ -2,6 +2,7 @@ import {
   type BrowserContext,
   expect,
   fastForwardUntil,
+  holdClock,
   type Locator,
   type Page,
   realFrames,
@@ -87,8 +88,9 @@ const CLOCK_PAUSE_AFTER = 10 * 60_000;
  * Playwright 가짜 시계를 정해 둔 시각(`CLOCK_START`)에서 흐르게 건다. `page.goto` 전에 부르고, 준비가 끝나면
  * `pauseClock`으로 멈춘다(그 뒤로는 `fastForward`로만 흐른다).
  *
- * 큐브 워커의 시간 상한(`createJobRunner`, 20~40초)은 끈다(`window.__cubeNoJobLimit`): 멈출 때 시계가
- * `CLOCK_PAUSE_AFTER`만큼 건너뛰면서 그 사이에 걸린 상한이 터져 멀쩡한 워커를 버릴 수 있어서다. 상한은 멈춘 워커를
+ * 큐브 워커의 시간 상한(`JOB_LIMIT_MS`, 섞기 10초)은 끈다(`window.__cubeNoJobLimit`): 멈출 때 시계가
+ * `CLOCK_PAUSE_AFTER`만큼 건너뛰거나 워커를 기다리며 시계를 감으면, 그 사이에 걸린 상한이 터져 멀쩡한 워커를 버릴 수
+ * 있어서다. 큐브 화면 시험은 `page.clock.install()` 대신 이것을 부른다. 상한은 멈춘 워커를
  * 잡는 안전장치이고, 시험에서는 시험 시간 상한이 그 일을 한다.
  */
 export async function installClock(page: Page): Promise<void> {
@@ -106,6 +108,23 @@ export async function installClock(page: Page): Promise<void> {
  */
 export async function pauseClock(page: Page): Promise<void> {
   await page.clock.pauseAt(CLOCK_START + CLOCK_PAUSE_AFTER);
+}
+
+/**
+ * 컴퓨터와 대결 화면에서 시계를 멈추고 대결을 시작해, 판이 열리고 키 입력이 준비될 때까지 조금씩 감는다. 그 뒤로도 감을
+ * 때만 흘러, 컴퓨터는 계획 시각이 지난 수만 둔다. 페이지를 열기 전에 `installClock`을 부른다
+ */
+export async function startRacePaused(page: Page): Promise<void> {
+  await holdClock(page);
+  await page.locator("[data-cube-vs-start]").click();
+  const racing = page.locator('[data-cube-race-phase="race"]');
+  const ready = page.locator("[data-cube-stage][data-input-ready]");
+  await fastForwardUntil(
+    page,
+    async () => (await racing.count()) > 0 && (await ready.count()) > 0,
+    { step: 50, timeout: 60_000 },
+  );
+  await inputReady(page);
 }
 
 /**
