@@ -5,10 +5,16 @@
  * 채 나가는 것은 onecard/fair-room-reload-audit.test.ts가 본다
  */
 import { presetRules } from "@game/mighty-engine";
+import {
+  minhwatuBeginnerBot,
+  minhwatuIntermediateBot,
+} from "@game/minhwatu-ai";
+import { type MinhwatuView, STANDARD_RULES } from "@game/minhwatu-engine";
 import { expect, it } from "vitest";
 
 import { setup as setupHearts } from "@/hearts/fair-room-fixture";
-import { setupHwatu, until } from "@/hwatu/fair-room-fixture";
+import { playHwatu, setupHwatu, until } from "@/hwatu/fair-room-fixture";
+import { minhwatuRoomKit } from "@/minhwatu/fair-table";
 import { onecardBotFor, toKitBot } from "@/onecard/bots";
 import { SHORT_RULES, shortKit } from "@/onecard/short-game-fixture";
 
@@ -29,7 +35,20 @@ const ROOMS = {
       HostRoom: HostRoom as never,
       GuestRoom: GuestRoom as never,
     }),
+  민화투: openMinhwatu,
 };
+
+function openMinhwatu() {
+  return setupHwatu({
+    kit: minhwatuRoomKit,
+    rules: { ...STANDARD_RULES, rounds: 2 },
+    bot: minhwatuIntermediateBot,
+    botLevel: 1,
+    guests: 1,
+    HostRoom: HostRoom as never,
+    GuestRoom: GuestRoom as never,
+  });
+}
 
 it.each(Object.entries(ROOMS))(
   "%s: 게임 중간에 나간 방장은 의심받지 않는다",
@@ -46,5 +65,44 @@ it.each(Object.entries(ROOMS))(
     await until(() => audits.length > 0, "게임 끝 검증");
     expect(audits).toEqual([{ ok: true }]);
     expect(incidents).toEqual([]);
+  },
+);
+
+it("민화투: 판과 판 사이에 나간 방장은 의심받지 않는다", async () => {
+  const { host, guests, incidents, audits } = await openMinhwatu();
+  const phase = () =>
+    (host.match?.current() as MinhwatuView | undefined)?.phase;
+  await host.start();
+  await playHwatu({
+    host,
+    guests,
+    bot: minhwatuBeginnerBot,
+    incidents,
+    done: () => phase() === "roundEnd",
+  });
+  expect(phase()).toBe("roundEnd");
+  await host.finish();
+  host.close();
+  await until(() => audits.length > 0, "게임 끝 검증");
+  expect(audits).toEqual([{ ok: true }]);
+  expect(incidents).toEqual([]);
+});
+
+it.each(Object.entries(ROOMS))(
+  "%s: 참가자 기기가 부정을 찾은 게임은 방장이 나가도 통과로 보지 않는다",
+  async (_, open) => {
+    const { host, guests } = await open();
+    const [guest] = guests;
+    if (!guest) throw new Error("참가자가 없다");
+    const audits: AuditResult[] = [];
+    guest.on("audit", (r) => audits.push(r));
+    await host.start();
+    await until(() => guest.match !== null, "첫 화면");
+    const reason = "보낸 열쇠가 약속과 달라요.";
+    guest.fair?.coordinator.incident({ seat: 0, reason });
+    await host.finish();
+    host.close();
+    await until(() => audits.length > 0, "게임 끝 검증");
+    expect(audits).toEqual([{ ok: false, reason }]);
   },
 );

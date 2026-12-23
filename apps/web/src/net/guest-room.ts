@@ -996,7 +996,9 @@ export class GuestRoom<
         this.transport.send(tagged);
       },
       onIncident: (incident: Incident) => {
-        if (live()) this.raiseIncident(incident);
+        if (!live()) return;
+        this.foundIncident = incident;
+        this.raiseIncident(incident);
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
@@ -1188,6 +1190,12 @@ export class GuestRoom<
 
   /** 이 게임에서 내가 알린 부정과 검증 결과. 끊기며 방장에게 가지 못했을 수 있어 다시 이어지면 또 보낸다 */
   private readonly notices: (IncidentReport | AuditReport)[] = [];
+
+  /**
+   * 이 게임에서 내 기기의 멘탈 포커 진행이 찾은 마지막 부정(열쇠·카드·기록을 맞춰 본 것). 청구의 반응 시간 이의는 어림한
+   * 시간을 견준 것이라 넣지 않는다
+   */
+  private foundIncident: Incident | null = null;
 
   /** 내 기기가 부정을 찾았다: 모두에게 알리고 화면에 표시한다 */
   private raiseIncident(incident: Incident): void {
@@ -1814,9 +1822,13 @@ export class GuestRoom<
   private async finishAudit(
     message: Extract<HostMessage<View, Event, ActionT>, { t: "audit" }>,
   ): Promise<void> {
-    const result = this.fair
+    const checked = this.fair
       ? await this.verifyFairEnd(message.log as unknown as FairLogged[])
       : await this.verify(message.reveals, message.log, message.commitments);
+    // 게임 중에 내 기기가 부정을 찾았으면, 그 뒤에 끝낸 기록이 맞아떨어져도 통과가 아니다.
+    const found = this.foundIncident;
+    const result: AuditResult =
+      checked.ok && found ? { ok: false, reason: found.reason } : checked;
     for (const l of this.listeners.audit) l(result);
     if (result.ok && this.pendingArchive)
       for (const l of this.listeners.archive) l(this.pendingArchive);
@@ -1888,6 +1900,7 @@ export class GuestRoom<
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
     this.notices.length = 0;
+    this.foundIncident = null;
     this.direct.clear();
     this.checkLost = false;
     this.arrivals = new ArrivalBook(this.clock);
