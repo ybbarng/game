@@ -17,6 +17,7 @@ import { hwatuCardLessons } from "@/hwatu/learn/card-lessons";
 import { HWATU_CARD_IDS } from "@/hwatu/learn/ids";
 import { cardTutorial, HwatuPictureView } from "@/hwatu/learn/kit";
 import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
+import { seedFromUrl } from "@/lib/url-seed";
 
 import { useGostopTutorialProgress } from "../progress";
 import { useGostop } from "../store";
@@ -66,11 +67,12 @@ export const gostopTutorial: TutorialKit<
     if (scenario && isPicture(scenario))
       throw new Error("미션 장면은 판 장면이어야 해요.");
     const rules = scenario ? tutorialRulesOf(scenario) : GOSTOP_TUTORIAL_RULES;
+    const seed = seedFromUrl();
     useGostop
       .getState()
       .startPractice(
         scenario ? createGostopScenario({ rules, ...scenario }) : null,
-        { rules },
+        { rules, ...(seed === undefined ? {} : { seed }) },
       );
   },
   subscribe: (listener) =>

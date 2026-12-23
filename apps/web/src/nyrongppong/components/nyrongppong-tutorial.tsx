@@ -16,6 +16,7 @@ import { nyrongppongCardLessons } from "@/hwatu/learn/hand-lessons";
 import { NYRONGPPONG_CARD_IDS } from "@/hwatu/learn/ids";
 import { cardTutorial, HwatuPictureView } from "@/hwatu/learn/kit";
 import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
+import { seedFromUrl } from "@/lib/url-seed";
 
 import { useNyrongppongTutorialProgress } from "../progress";
 import { useNyrongppong } from "../store";
@@ -93,8 +94,10 @@ export const nyrongppongTutorial: TutorialKit<
       throw new Error("미션 장면은 판 장면이어야 해요.");
     const state = scenario
       ? createNyrongppongScenario(scenario)
-      : createMatch({ ...NYRONGPPONG_TUTORIAL_RULES, rounds: 1 }, Date.now())
-          .state;
+      : createMatch(
+          { ...NYRONGPPONG_TUTORIAL_RULES, rounds: 1 },
+          seedFromUrl() ?? Date.now(),
+        ).state;
     useNyrongppong.getState().startPractice(state);
   },
   subscribe: (listener) =>

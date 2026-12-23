@@ -1,6 +1,7 @@
 import { createRng, nextInt, type RngState } from "@game/core";
 import * as gostop from "@game/gostop-engine";
 import * as minhwatu from "@game/minhwatu-engine";
+import * as nyrongppong from "@game/nyrongppong-engine";
 
 import type { Page } from "./test";
 
@@ -13,6 +14,8 @@ export interface Scene {
   seed: number;
   /** 이만큼 둔 뒤의 장면 */
   moves: number;
+  /** 고스톱: 폭탄을 할 수 있으면 흔들지 않고 폭탄을 둔다 */
+  bomb?: boolean;
 }
 
 interface Move {
@@ -28,6 +31,7 @@ export function playGostop(
   seed: number,
   rules: gostop.GostopRules,
   see: (state: gostop.GostopState, log: readonly Move[]) => boolean,
+  bomb = false,
 ): void {
   const rng = createRng(seed);
   let { state } = gostop.createMatch(rules, seed);
@@ -40,6 +44,8 @@ export function playGostop(
     if (d?.kind === "goStop") action = { type: "go" };
     else if (d?.kind === "choose")
       action = { type: "choose", card: pick(rng, d.options) };
+    else if (bomb && d?.kind === "play" && d.bombs[0] !== undefined)
+      action = { type: "bomb", month: d.bombs[0] };
     else if (d?.kind === "play" && d.shakeable.length > 0)
       action = { type: "play", card: d.shakeable[0] as string, shake: true };
     else if (d?.kind === "play" && d.cards.length > 0)
@@ -84,18 +90,52 @@ export function playMinhwatu(
   }
 }
 
+/** 뽕할 수 있으면 언제나 뽕하고, 스톱과 약 내기는 하지 않으며, 버릴 카드는 막 고르는 두기 */
+export function playNyrongppong(
+  seed: number,
+  rules: nyrongppong.NyrongppongRules,
+  see: (state: nyrongppong.NyrongppongState, log: readonly Move[]) => boolean,
+): void {
+  const rng = createRng(seed);
+  let { state } = nyrongppong.createMatch(rules, seed);
+  const log: Move[] = [];
+  while (state.phase !== "roundEnd" && state.phase !== "gameOver") {
+    if (see(state, log)) return;
+    const seat = nyrongppong.pendingSeats(state)[0] as number;
+    const action: nyrongppong.Action =
+      state.phase === "call"
+        ? { type: "call" }
+        : state.phase === "draw"
+          ? { type: "draw" }
+          : { type: "discard", card: pick(rng, state.hands[seat] ?? []) };
+    const next = nyrongppong.step(state, seat, action);
+    if (!next.ok) throw new Error(next.error);
+    log.push({ seat, action });
+    state = next.state;
+  }
+}
+
 const PLAY = {
   gostop: (
-    seed: number,
+    { seed, bomb }: Scene,
     rules: unknown,
     see: (log: readonly Move[]) => boolean,
-  ) => playGostop(seed, rules as gostop.GostopRules, (_, log) => see(log)),
+  ) =>
+    playGostop(seed, rules as gostop.GostopRules, (_, log) => see(log), bomb),
   minhwatu: (
-    seed: number,
+    { seed }: Scene,
     rules: unknown,
     see: (log: readonly Move[]) => boolean,
   ) =>
     playMinhwatu(seed, rules as minhwatu.MinhwatuRules, (_, log) => see(log)),
+  nyrongppong: (
+    { seed }: Scene,
+    rules: unknown,
+    see: (log: readonly Move[]) => boolean,
+  ) =>
+    playNyrongppong(seed, rules as nyrongppong.NyrongppongRules, (_, log) =>
+      see(log),
+    ),
 };
 
 /** 지금 저장된 대국을 `scene`까지 둔 것으로 바꾸고 이어서 연다 */
@@ -109,7 +149,7 @@ export async function openScene(
     (await page.evaluate((k) => localStorage.getItem(k), key)) as string,
   );
   let log: Move[] = [];
-  PLAY[game](scene.seed, saved.rules, (now) => {
+  PLAY[game](scene, saved.rules, (now) => {
     log = [...now];
     return now.length === scene.moves;
   });

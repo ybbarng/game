@@ -25,13 +25,14 @@ import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
+import { useBarMission } from "@/hwatu/bar-mission";
 import { HwatuDeal, useHwatuDealing, useHwatuFlights } from "@/hwatu/card-fx";
+import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
-import { HwatuDeck } from "@/hwatu/components/HwatuLayout";
+import { CountOnCard, HwatuDeck } from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
-  at,
   HWATU_PRIMARY,
   HWATU_SECONDARY,
   HwatuBoard,
@@ -53,6 +54,7 @@ import {
   endBoxRect,
   handStepFor,
   hwatuLayout,
+  pileSize,
   rowStep,
 } from "@/hwatu/table-layout";
 import type { Rect } from "@/layout/compute-layout";
@@ -65,7 +67,7 @@ import {
   nyrongppongDealMs,
   nyrongppongMoves,
 } from "../card-fx";
-import { drawStatus, penaltyLabel } from "../penalty-text";
+import { drawStatus, penaltyLabel, yakStatus } from "../penalty-text";
 import { NYRONGPPONG_LEVELS, useNyrongppongSettings } from "../settings";
 import { useNyrongppong } from "../store";
 
@@ -298,6 +300,7 @@ export function NyrongppongGame({
   const clearNotice = useNyrongppong((s) => s.clearNotice);
   const botNames = useSettings((s) => s.botNames);
   const stage = useStageSize();
+  const barMission = useBarMission(mission);
   const [selected, setSelected] = useState<string | null>(null);
   const pointer = useRef<string>("mouse");
   const callLeft = useCallLeft(view, viewAt);
@@ -354,7 +357,7 @@ export function NyrongppongGame({
     <HwatuStage
       game="nyrongppong"
       background={NYRONGPPONG_BG}
-      mission={mission}
+      mission={barMission.above}
       stageRef={stage.ref}
       fx={fx}
       handlers={controls.handlers}
@@ -382,7 +385,7 @@ export function NyrongppongGame({
     stage.height,
     n,
     Math.max(HAND_SIZE + 1, view.hand.length),
-    { compact: true },
+    { compact: true, missionBar: barMission.bar !== undefined },
   );
   // 행동을 보낸 뒤 다음 장면이 오기 전에는 손패·단추를 닫는다(두 번 내기 방지)
   const d = sent.waiting ? null : view.decision;
@@ -441,7 +444,7 @@ export function NyrongppongGame({
     status = drawStatus(d.canStop, handValue(view.hand));
   else if (myDiscard)
     status = d.yak
-      ? `약이 됐어요: ${YAK_NAMES[d.yak.kind]}! 내거나 한 장 버리세요.`
+      ? yakStatus(d.yak.kind)
       : view.hand.length % 3 === 0 &&
           view.drawn === null &&
           view.melds[me]?.length
@@ -476,13 +479,7 @@ export function NyrongppongGame({
 
   const callOpen = view.call !== null;
   const { center, hud } = layout;
-  // 가운데 판의 더미·버린 패: 판 높이에 맞추고 손패보다 크게 하지 않는다
-  const pileW = Math.floor(
-    Math.max(
-      32,
-      Math.min(layout.hand.card.w, cardWidth(HWATU_SHAPE, center.h - 80)),
-    ),
-  );
+  const { width: pileW, countOnCard } = pileSize(layout);
   const myHand = roundOver && result ? (result.hands[me] ?? []) : view.hand;
   const outcomeView = (
     <RoundOutcome
@@ -502,6 +499,7 @@ export function NyrongppongGame({
         stacked={layout.orientation === "portrait"}
         title="← 나이롱뽕"
         onExit={onExit}
+        mission={barMission.bar}
         online={online}
         mySeat={me}
         settings={
@@ -565,13 +563,21 @@ export function NyrongppongGame({
 
       <HwatuBoard
         rect={center}
+        notes={layout.notes}
         label="가운데"
         dim={roundOver}
         footer={
           !roundOver && (
             <>
               {outcomeView}
-              <p className="text-white/60 text-xs">
+              <p
+                className={cn(
+                  "max-w-full text-white/60 text-xs",
+                  layout.notes === "beside"
+                    ? "break-keep text-center"
+                    : "truncate",
+                )}
+              >
                 {penaltyLabel(handValue(view.hand))}
                 {view.drawn ? ` · 가져온 카드: ${cardOf(view.drawn).name}` : ""}
               </p>
@@ -588,11 +594,18 @@ export function NyrongppongGame({
       >
         <div
           className={cn(
-            "flex w-full items-center justify-center gap-8",
+            "flex items-center justify-center",
+            layout.notes === "beside" && !roundOver
+              ? "shrink-0 gap-3 pl-2"
+              : "w-full gap-8",
             dealing && "invisible",
           )}
         >
-          <HwatuDeck count={view.deckCount} width={pileW * 0.85} />
+          <HwatuDeck
+            count={view.deckCount}
+            width={pileW * 0.85}
+            countOnCard={countOnCard}
+          />
           <div className="flex flex-col items-center gap-1">
             <div
               className={cn(
@@ -617,10 +630,19 @@ export function NyrongppongGame({
                   }}
                 />
               )}
+              {countOnCard && (
+                <CountOnCard
+                  label="버린 패 "
+                  count={view.pile.length}
+                  width={pileW}
+                />
+              )}
             </div>
-            <span className="text-white/70 text-xs">
-              버린 패 {view.pile.length}장
-            </span>
+            {!countOnCard && (
+              <span data-pile-count className="text-white/70 text-xs">
+                버린 패 {view.pile.length}장
+              </span>
+            )}
           </div>
         </div>
       </HwatuBoard>
@@ -694,16 +716,13 @@ export function NyrongppongGame({
 
       {/* 내 단추(방장이 나가 끝난 판에서는 두지 않는다) */}
       {layout.actions && !hostLeft && (
-        <div
-          className="absolute flex flex-wrap content-center items-center justify-center gap-2"
-          style={at(layout.actions)}
-        >
+        <HwatuActions rect={layout.actions} packed={layout.packedActions}>
           {d?.kind === "call" && view.call && (
-            <div className="flex w-full items-center gap-2">
+            <div className="flex w-full items-center gap-2 group-data-narrow/act:gap-1">
               <button
                 type="button"
                 onClick={() => send({ type: "call" })}
-                className="ppong-button relative flex-1 overflow-hidden rounded-2xl bg-rose-600 py-2 font-black text-2xl shadow-[0_0_24px_rgba(244,63,94,0.7)] hover:bg-rose-500"
+                className="ppong-button relative flex-1 overflow-hidden rounded-2xl bg-rose-600 py-2 font-black text-2xl shadow-[0_0_24px_rgba(244,63,94,0.7)] hover:bg-rose-500 group-data-narrow/act:h-10 group-data-narrow/act:py-0 group-data-narrow/act:text-xl"
               >
                 뽕!
                 <span
@@ -717,7 +736,7 @@ export function NyrongppongGame({
               <button
                 type="button"
                 onClick={() => send({ type: "pass" })}
-                className="rounded-2xl bg-white/10 px-3 py-3 text-sm"
+                className="whitespace-nowrap rounded-2xl bg-white/10 px-3 py-3 text-sm group-data-narrow/act:h-10 group-data-narrow/act:px-1 group-data-narrow/act:py-0 group-data-narrow/act:text-[13px]"
               >
                 넘기기
               </button>
@@ -726,52 +745,51 @@ export function NyrongppongGame({
           {d?.kind === "draw" && (
             <>
               {d.canStop && (
-                <button
-                  type="button"
+                <HwatuAct
+                  cell="confirm"
+                  primary
                   onClick={() => send({ type: "stop" })}
-                  className={HWATU_PRIMARY}
                 >
                   스톱
-                </button>
+                </HwatuAct>
               )}
-              <button
-                type="button"
+              <HwatuAct
+                cell="wide"
                 onClick={() => send({ type: "draw" })}
-                className={cn(HWATU_SECONDARY, "bg-white/15")}
+                className="bg-white/15"
               >
                 한 장 가져오기
-              </button>
+              </HwatuAct>
             </>
           )}
           {myDiscard && d.yak && (
-            <button
-              type="button"
+            <HwatuAct
+              cell="wide"
+              primary
               onClick={() => send({ type: "declare" })}
-              className={HWATU_PRIMARY}
             >
               약 내기: {YAK_NAMES[d.yak.kind]}({d.yak.value}점)
-            </button>
+            </HwatuAct>
           )}
           {myDiscard && selected && (
-            <button
-              type="button"
+            <HwatuAct
+              cell="confirm"
               onClick={() => discard(selected)}
-              className={cn(HWATU_SECONDARY, "bg-white/15")}
+              className="bg-white/15"
             >
-              {cardOf(selected).name} 버리기
-            </button>
+              {/* 고른 카드는 손패에서 떠 있어, 좁으면 이름은 화면 읽기에만 남긴다 */}
+              <span className="group-data-narrow/act:@max-[280px]/act:sr-only">
+                {cardOf(selected).name}{" "}
+              </span>
+              버리기
+            </HwatuAct>
           )}
           {!online && !mission && !roundOver && (
-            <button
-              type="button"
-              disabled={!canUndo}
-              onClick={() => undo()}
-              className={HWATU_SECONDARY}
-            >
+            <HwatuAct cell="undo" disabled={!canUndo} onClick={() => undo()}>
               무르기
-            </button>
+            </HwatuAct>
           )}
-        </div>
+        </HwatuActions>
       )}
 
       {/* 내 손패 */}

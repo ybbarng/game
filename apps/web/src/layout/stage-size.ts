@@ -26,5 +26,10 @@ export function useStageSize<T extends HTMLElement = HTMLDivElement>() {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  // 판을 어느 크기로 놓았는지 무대에 적는다. 화면 시험이 새 크기로 놓일 때까지 기다린다(`e2e/resize.ts`)
+  useLayoutEffect(() => {
+    if (ref.current && size.width > 0)
+      ref.current.dataset.stageSize = `${size.width}x${size.height}`;
+  }, [size]);
   return { ref, ...size };
 }
