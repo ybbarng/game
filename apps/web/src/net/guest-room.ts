@@ -705,6 +705,7 @@ export class GuestRoom<
           strictAt: () => !this.lobby?.fair,
           // 토큰이 있으면 새로고침 뒤 다시 들어온 것이다(그 전에 낸 내 청구 아이디는 모른다).
           resumed: options.token !== null,
+          hostReachable: () => this.hostId !== null,
         })
       : null;
     this.resumedClaims = options.token !== null;
@@ -719,6 +720,7 @@ export class GuestRoom<
       if (this.hostId === peerId) {
         this.hostRejoined = true;
         this.everDisconnected = true;
+        this.claims?.hostLost();
       }
       // 누가 방장인지 모르므로 새로 보이는 상대에게 들어가겠다고 알린다. 방장만 답한다.
       // 방장과 끊긴 뒤라면 다시 보이는 상대에게 토큰으로 들어가 같은 자리를 받는다.
@@ -740,6 +742,7 @@ export class GuestRoom<
       }
       this.everDisconnected = true;
       this.markClaimGap();
+      this.claims?.hostLost();
       this.arrivals.breakSegment();
       // 잠깐 끊겼을 수 있으니 바로 끝내지 않고 다시 연결되기를 기다린다.
       for (const l of this.listeners.connection) l("reconnecting");
@@ -1442,6 +1445,7 @@ export class GuestRoom<
           this.markClaimGap();
           this.arrivals.breakSegment();
         }
+        this.claims?.hostBack();
         this.seat = message.seat;
         this.token = message.token;
         for (const l of this.listeners.seat) l(message.seat, message.token);

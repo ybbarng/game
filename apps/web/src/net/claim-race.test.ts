@@ -359,6 +359,36 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     expect(t.objections.some((o) => o.startsWith("g2:"))).toBe(false);
   });
 
+  it("다시 이어진 뒤 놓친 묶음 뒤에서 기다리다 온 판에 외쳐도 정직한 방장을 짚지 않는다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    const { host, g1, g2 } = t.hubs;
+    g1.hostLost();
+    host.observe(1);
+    g2.observe(1);
+    g1.hostBack();
+    // 묶음을 보내는 2초 사이에 2번 판이 나왔고, 1번 판 화면 바로 뒤에 닿는다
+    t.clock.advance(100);
+    host.observe(2);
+    g2.observe(2);
+    t.clock.advance(2_000);
+    g1.observe(1);
+    g1.observe(2);
+    t.pressAt("g1", 2, 250);
+    t.clock.advance(1_500);
+    await until(() => t.resolved.length === 1);
+    let checked = false;
+    g1.onResolved(() => {
+      checked = true;
+    });
+    t.clock.advance(500);
+    await until(() => checked);
+    await new Promise((r) => setTimeout(r, 5));
+    // 묶음 뒤에서 기다린 2초 + 반응 250 + 청구가 가는 60 − 왕복 120 − 여유 50
+    expect(t.resolved[0]?.race?.rt).toEqual([2_000 + 250 + 60 - 120 - 50]);
+    expect(t.objections).toEqual([]);
+  });
+
   it("발표에 반응 시간이 없으면(1층 순서로 몰래 돌아가면) 이의", async () => {
     const t = setup({
       tamper: (r) => {
