@@ -1,7 +1,7 @@
 name: CI
 
 # 바뀐 것과 그것에 기대는 것만 시험한다(2026-11-04 사용자). 단위 시험은 vitest --changed(바뀐 파일을 불러오는 시험만),
-# 화면 시험은 scripts/affected-e2e.mjs가 고른 spec만. 기준 커밋은 PR이면 base와의 merge-base, main push면 직전 커밋이
+# 화면 시험은 scripts/affected-e2e.mjs가 고른 spec만. 기준 커밋은 PR이면 PR과 합친 main 커밋, main push면 직전 커밋이
 # 아니라 "마지막으로 CI가 성공한 main 커밋"이다(앞 실행이 취소·실패했으면 그 변경도 함께 시험한다). 기준을 못 찾거나,
 # 매일 실행(schedule)·손으로 돌리기(workflow_dispatch)는 전부.
 # 화면 시험은 PR에서만 돈다(2026-11-10 사용자). main은 보호 규칙으로 PR·CI 통과(ci-ok)·최신 main 반영을 요구하므로,
@@ -65,7 +65,13 @@ jobs:
           base=""
           case "$EVENT" in
             pull_request)
-              base=$(git merge-base "$PR_BASE" HEAD 2>/dev/null || true)
+              # 받은 것은 GitHub이 PR을 그때의 main과 합친 커밋이고, 첫째 부모가 그 main이다. 이벤트에 적힌 base는 그보다
+              # 옛 커밋일 수 있어, 그것을 쓰면 그사이 main에 들어온 남의 변경까지 이 PR 것으로 센다
+              if git rev-parse --verify --quiet 'HEAD^2' >/dev/null; then
+                base=$(git rev-parse 'HEAD^1')
+              else
+                base=$(git merge-base "$PR_BASE" HEAD 2>/dev/null || true)
+              fi
               ;;
             push)
               # 이 저장소 main에서 성공한 CI(push·매일·손으로)의 커밋 가운데, 지금 커밋의 조상인 가장 새 것
