@@ -2,8 +2,9 @@
  * 무거운 계산을 웹 워커에 맡기는 틀(컴퓨터 수 `game/bot-runner.ts`, 다시 보기 해설 `review/use-step-review.ts`).
  *
  * 워커에는 `{ id, ...일 }`을 보내고 `{ id, ...답 }`이나 `{ id, error }`를 받는다. 워커는 받은 차례로 하나씩 셈한다.
- * 워커를 만들 수 없거나 죽으면 남은 일부터 그 뒤의 모든 일을 `inline`으로 화면 스레드에서 셈한다. 넘길 수 없는
- * 모양의 일(복사할 수 없는 값)도 그렇게 셈한다. 답은 늘 비동기로 온다
+ * 워커를 만들 수 없거나 죽으면 남은 일을 `inline`으로 화면 스레드에서 셈한다. 그 뒤의 일은 `retryMs`를 주었으면 쉬는
+ * 동안만, 주지 않았으면 모두 그렇게 셈한다. 넘길 수 없는 모양의 일(복사할 수 없는 값)도 화면 스레드에서 셈한다.
+ * 답은 늘 비동기로 온다
  */
 export interface JobWorker<Payload extends object, Result extends object> {
   /** `signal`이 끊기면 계산을 버리고 이름이 AbortError인 오류로 거절한다 */
