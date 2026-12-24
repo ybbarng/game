@@ -21,7 +21,7 @@ import {
 } from "@/net/unopened-round-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
-import { stateOf, viewOf } from "./brink-fixture";
+import { stateOf, turnShown, viewOf } from "./brink-fixture";
 import { onecardFair } from "./fair";
 import { onecardFairTableOf } from "./fair-table";
 import { type OnecardKit, onecardKit } from "./kit";
@@ -56,9 +56,9 @@ async function toLastDraw() {
   await host.start();
   await until(() => guest.match !== null, "첫 화면");
   for (;;) {
+    await turnShown(host, [guest]);
     const { version, turn, deck, hands, pile } = stateOf(host);
     if (version > 40) throw new Error("이 씨앗으로는 그 차례가 오지 않는다");
-    await until(() => viewOf(guest).version === version, "같은 화면");
     const full = hands[0]?.length === BANKRUPT_AT - 1;
     if (turn === 0 && full && deck.length === 0 && pile.length > 1)
       return { ...room, guest, opened: countsOpenedKeys(guest as never) };
@@ -67,7 +67,9 @@ async function toLastDraw() {
     const play = viewOf(mover).moves.find((m) => m.type === "play");
     const draw: Action = { type: "draw" };
     const keeps = turn === 0 ? full : !full && (hands[1]?.length ?? 0) > 2;
-    mover.match?.submit(keeps && play ? play : draw);
+    expect(mover.match?.submit(keeps && play ? play : draw)).toEqual({
+      ok: true,
+    });
     await until(() => stateOf(host).version !== version, "다음 걸음");
     expect(incidents).toEqual([]);
   }
@@ -146,7 +148,7 @@ it.each<[string, Spoil, object]>([
     const room = await toLastDraw();
     const { host, guest, opened, incidents, audits, clock } = room;
     const ready = spoil(room);
-    host.match?.submit({ type: "draw" });
+    expect(host.match?.submit({ type: "draw" })).toEqual({ ok: true });
     await until(() => opened() > 0, "참가자 열쇠");
     if (typeof ready === "function")
       await until(ready as () => boolean, "그만둘 때");

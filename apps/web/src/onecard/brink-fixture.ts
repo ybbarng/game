@@ -51,6 +51,21 @@ export const stateOf = (host: AnyHost) =>
 export const viewOf = (room: AnyHost | AnyGuest) =>
   room.match?.current() as OnecardView;
 
+/**
+ * 모두 같은 화면을 보고, 둘 사람의 화면에 제 차례가 나올 때까지. 방장도 제가 먹은 카드를 열기 전에는 차례가 보이지 않고
+ * 수를 받지 않으므로, 방장 엔진이나 참가자 화면만 보고 방장 자리로 두면 안 된다
+ */
+export async function turnShown(host: AnyHost, guests: AnyGuest[]) {
+  const players = [host, ...guests];
+  await until(() => {
+    const { turn, version } = stateOf(host);
+    return (
+      players.every((p) => viewOf(p).version === version) &&
+      viewOf(players[turn] as AnyHost | AnyGuest).decision === "turn"
+    );
+  }, "둘 사람의 차례 화면");
+}
+
 /** `seat`의 파산하는 걸음 */
 export const drawsLast = (seat: number) => ({
   seat,
