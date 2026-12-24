@@ -25,6 +25,7 @@ import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import {
   MissionOverlay,
@@ -36,6 +37,7 @@ import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { badukKit, countText } from "../kit";
+import { badukOnline } from "../online";
 import { BADUK_LEVELS, useBadukSettings } from "../settings";
 import { useBaduk } from "../store";
 import { BadukBoard } from "./BadukBoard";
@@ -267,6 +269,7 @@ export function BadukGame({
               useStore={useBadukSettings}
               levels={BADUK_LEVELS}
               solo={!online && !mission}
+              rules={online ? ruleListOf(badukOnline, view.rules) : undefined}
               onQuit={
                 !gameOver && !online && !mission
                   ? () => submit(badukKit.quitAction ?? badukKit.retireAction)

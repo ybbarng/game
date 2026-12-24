@@ -10,6 +10,7 @@ import {
   NUMBERS,
   pendingSeats,
   timeControlOf,
+  turnLimitOf,
   viewOf,
 } from "@game/galaxy-engine";
 import { createRng } from "@game/mighty-engine";
@@ -20,7 +21,7 @@ import type { KitTimer } from "@/game/kit";
 import { bidAction } from "./chain";
 import { type GalaxyKit, galaxyKit } from "./kit";
 import { galaxySession } from "./session";
-import { lengthDetail } from "./settings";
+import { GALAXY_LENGTHS } from "./settings";
 import { useGalaxy } from "./store";
 
 /**
@@ -228,17 +229,25 @@ export const galaxyOnlineKit: GalaxyKit = {
   },
 };
 
+/** 판 길이와 판이 끝나는 때, 짧은 판에 나눠 받는 별. 시간 상한은 방 시계가 잰다(`galaxyTimers`) */
+function lengthSummary(rules: GalaxyRules): string {
+  const name = GALAXY_LENGTHS.find((l) => l.value === rules.length)?.label;
+  const turns = turnLimitOf(rules);
+  const cap = NUMBERS.timeCap[rules.length];
+  const stars = NUMBERS.dealStars[rules.length];
+  const detail = [
+    turns === null ? "한 사람만 남을 때까지" : `한 사람에 ${turns}차례`,
+    cap === null ? null : `${cap / 60_000}분이 지나면 그 돌림에서 끝`,
+    stars > 0 ? `시작할 때 별 ${stars}개씩 받음` : null,
+  ].filter(Boolean);
+  return `${name}(${detail.join(", ")})`;
+}
+
 /** 방을 만들 때 보이는 규칙 요약 */
 export function galaxyRulesSummary(rules: GalaxyRules): string {
-  const length =
-    rules.length === "short"
-      ? "짧은 판"
-      : rules.length === "long"
-        ? "긴 판"
-        : "기본 판";
   return [
     `${rules.players}명`,
-    `${length}(${lengthDetail(rules).split(" · ")[0]})`,
+    lengthSummary(rules),
     rules.takeover ? "사들이기" : "사들이기 없음",
     rules.seasonal ? "제철 하늘" : null,
     rules.meteor && rules.length !== "long" ? "유성우의 밤" : null,
@@ -267,6 +276,8 @@ export const galaxyOnline = boardRoom<
   useStore: useGalaxy,
   botFor: galaxyBotFor,
   rulesSummary(rules) {
-    return `${galaxyRulesSummary(rules)} · 결정마다 ${DECISION_MS / 1000}초`;
+    // 개인 시간을 켜면 차례 결정은 그 시계로 재고, 봉투 입찰만 따로 잰다(`galaxyTimers`)
+    const timed = timeControlOf(rules) === null ? "결정마다" : "봉투 입찰마다";
+    return `${galaxyRulesSummary(rules)} · ${timed} ${DECISION_MS / 1000}초`;
   },
 });

@@ -7,7 +7,8 @@ import type {
   RoomStore,
   StoreHook,
 } from "@/components/RoomScreen";
-import { timePresetLabel } from "@/components/TimePresetPicker";
+import { timeRuleLabel } from "@/components/TimePresetPicker";
+import { winsLabel } from "@/components/wins-options";
 import type { GameKit, KitBot } from "@/game/kit";
 import type { GuestRoom } from "@/net/guest-room";
 import type { HostRoom } from "@/net/host-room";
@@ -27,9 +28,15 @@ export interface BoardOnlineStore<View, ActionT, Event> extends RoomStore {
   ): void;
 }
 
+/** 판 게임이 함께 쓰는 규칙: 개인 시간과 몇 판을 이기면 끝나는지(없는 게임도 있다) */
+interface BoardRules {
+  time?: TimePreset;
+  winsToFinish?: number;
+}
+
 /** 판 게임마다 다른 것. `boardRoom`이 방 화면 설정(`RoomGame`)으로 바꾼다 */
 export interface BoardOnlineGame<
-  Rules extends { time?: TimePreset },
+  Rules extends BoardRules,
   State,
   View extends { decision: unknown; roundNumber: number },
   ActionT,
@@ -48,7 +55,7 @@ export interface BoardOnlineGame<
   useStore: StoreHook<BoardOnlineStore<View, ActionT, Event>>;
   /** 단계별 컴퓨터 */
   botFor(level: number): KitBot<View, ActionT>;
-  /** 방장이 방을 만들 때와 대기실에서 모두에게 보이는 규칙 요약(시간 규칙은 앞에 붙는다) */
+  /** 방장이 방을 만들 때와 대기실에서 모두에게 보이는 규칙 요약(시간 규칙과 판 수는 앞에 붙는다) */
   rulesSummary(rules: Rules): string;
   /** 규칙 요약 아래 설명 문장(있으면) */
   rulesNote?(rules: Rules): string;
@@ -59,7 +66,7 @@ export interface BoardOnlineGame<
  * 숨길 패가 없어 암호화방은 쓰지 않는다
  */
 export function boardRoom<
-  Rules extends { time?: TimePreset },
+  Rules extends BoardRules,
   State,
   View extends { decision: unknown; roundNumber: number },
   ActionT,
@@ -78,10 +85,14 @@ export function boardRoom<
       useStore.getState().attachOnline(match, seatNames, stats, archive),
     botFor: game.botFor,
     standInMs: STAND_IN_MS,
-    rulesSummary(rules) {
-      const time = timePresetLabel(rules.time);
-      return `${time ? `${time} · ` : ""}${game.rulesSummary(rules)}`;
-    },
+    rulesSummary: (rules) =>
+      [
+        timeRuleLabel(rules.time),
+        rules.winsToFinish === undefined ? null : winsLabel(rules.winsToFinish),
+        game.rulesSummary(rules),
+      ]
+        .filter(Boolean)
+        .join(" · "),
     ...(game.rulesNote ? { rulesNote: game.rulesNote } : {}),
     needsFriend: true,
     botSeatLabel: "친구를 기다리는 중",

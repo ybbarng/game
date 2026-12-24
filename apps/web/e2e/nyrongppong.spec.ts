@@ -1,6 +1,7 @@
 import { NYRONGPPONG_CARD_IDS } from "../src/hwatu/learn/ids";
 import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
 import { CLOCK_START, pauseClock } from "./cube";
+import { expectEndBoxFitsPhone } from "./hwatu-end";
 import {
   expect,
   fastForwardUntil,
@@ -329,6 +330,14 @@ test(
     await host.getByRole("button", { name: "시작하기" }).click();
     await expect(hand(guest)).toBeVisible();
     await expect(hand(host)).toBeVisible();
+    // 설정 단추가 한 줄 글 막대 안에 있어도 규칙 글은 상자 안에서 줄이 바뀐다
+    await guest.getByRole("button", { name: "설정", exact: true }).click();
+    const rules = guest.locator("[data-rule-list] > p");
+    await expect(rules).toHaveText(
+      /^2명\s· 1판\s· .+\s· 버릴 때마다 뽕 기다리기 3초$/,
+    );
+    expect(await rules.evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0);
+    await guest.keyboard.press("Escape");
     await pauseClock(host);
 
     // 두 화면이 번갈아 제 할 일을 한다. 게임이 끝날 때까지.
@@ -355,6 +364,7 @@ test(
     await expect(guest.getByText(/\[검증\] 나 — 문제없음/)).toBeVisible({
       timeout: 10_000,
     });
+    await expectEndBoxFitsPhone(guest, info);
     expect(errors).toEqual([]);
   },
 );
