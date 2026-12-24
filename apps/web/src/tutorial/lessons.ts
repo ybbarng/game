@@ -31,6 +31,7 @@ import { oddsLesson } from "./odds-lessons";
 import { roomRulesLesson } from "./room-rules-lessons";
 import { ruffLesson } from "./ruff-lessons";
 import { scoreLesson } from "./score-lessons";
+import { seatLesson } from "./seat-lessons";
 import type {
   MissionStatus,
   MissionContext as TutorialContext,
@@ -542,6 +543,7 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   roomRulesLesson(),
+  seatLesson(),
   // 초급 1, 초급 4, 초급 5(docs/60-curriculum-mighty.md)
   bidCountLesson(),
   leadLesson(),

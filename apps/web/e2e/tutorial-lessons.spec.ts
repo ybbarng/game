@@ -19,6 +19,7 @@ import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { ROOM_RULES_LESSON_ID } from "../src/tutorial/room-rules-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
+import { SEAT_LESSON_ID } from "../src/tutorial/seat-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Locator, type Page, test } from "./test";
 import {
@@ -372,6 +373,7 @@ const TEXT_LESSONS = LESSONS.filter((l) =>
     "declarer",
     "score",
     ROOM_RULES_LESSON_ID,
+    SEAT_LESSON_ID,
     BID_COUNT_LESSON_ID,
     BID_VALUE_LESSON_ID,
   ].includes(l.id),
