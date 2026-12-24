@@ -753,14 +753,17 @@ export function HeartsTable({
             </div>
           )}
 
-          {notice && (
-            <div
-              className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
-              style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
-            >
-              <RichText text={notice} />
-            </div>
-          )}
+          {/* 알림. 화면 낭독기가 새 글을 읽게 바깥 상자는 늘 둔다 */}
+          <div role="status">
+            {notice && (
+              <div
+                className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
+                style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
+              >
+                <RichText text={notice} />
+              </div>
+            )}
+          </div>
 
           {network && chatOpen && (
             <div className="absolute top-14 right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-felt-dark/95 p-3 shadow-2xl backdrop-blur">

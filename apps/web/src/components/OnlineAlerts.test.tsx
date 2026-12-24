@@ -10,16 +10,26 @@ afterEach(() => {
 });
 
 describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
-  it("알릴 것이 없으면 아무것도 그리지 않는다", () => {
-    const { container } = render(
+  // 화면 읽기 도구는 상자와 글이 한꺼번에 생기면 놓칠 수 있다. 같은 상자에 글만 들어와야 한다
+  it("알릴 것이 없을 때도 글 없는 상자를 두고, 끊기면 그 상자에 글을 넣는다", () => {
+    const alerts = (reconnecting: boolean) => (
       <BoardOnlineAlerts
         invalid={null}
-        reconnecting={false}
+        reconnecting={reconnecting}
         hostLeft={false}
         onExit={() => {}}
-      />,
+      />
     );
-    expect(container.innerHTML).toBe("");
+    const { container, rerender } = render(alerts(false));
+    const box = container.querySelector("[aria-live='polite']");
+    expect(box?.textContent).toBe("");
+    // 감싼 칸이 줄을 차지하지 않게 하는 표시(`ALERT_SLOT`)
+    expect(container.querySelector("[data-quiet]")).not.toBeNull();
+
+    rerender(alerts(true));
+    expect(container.querySelector("[aria-live='polite']")).toBe(box);
+    expect(box?.textContent).toBe("방장과 연결이 끊겼어요. 다시 연결하는 중…");
+    expect(container.querySelector("[data-quiet]")).toBeNull();
   });
 
   it("내 기기 검증이 실패하면 사유를 단 무효 띠를 보인다", () => {
@@ -62,7 +72,7 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
         onExit={onExit}
       />,
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/다시 연결하는 중/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "처음으로" }));
     expect(onExit).toHaveBeenCalledTimes(1);
   });

@@ -1,4 +1,6 @@
+import { lookAway } from "./lobby-start";
 import { expect, type Page, ready, speedUpAnimations, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /*
  * 원카드 친구와 하기(docs/42 16절): 탭 둘(방장 + 참가자)을 BroadcastChannel로 잇는다(?net=local).
@@ -21,8 +23,14 @@ async function prepare(page: Page) {
   });
 }
 
-/** 방장이 방을 만들고 참가자가 링크로 들어와 시작한다 */
-async function openRoom(host: Page, guest: Page, fair: boolean, shots: string) {
+/** 방장이 방을 만들고 참가자가 링크로 들어와 시작한다. `beforeStart`는 대기실에서 시작하기 바로 앞에 하는 일 */
+async function openRoom(
+  host: Page,
+  guest: Page,
+  fair: boolean,
+  shots: string,
+  beforeStart = async () => {},
+) {
   await host.goto("/onecard?net=local");
   await ready(host);
   await host.getByRole("button", { name: /다함께 원카드/ }).click();
@@ -41,12 +49,33 @@ async function openRoom(host: Page, guest: Page, fair: boolean, shots: string) {
     host.getByText(fair ? /암호화방/ : /일반방/).first(),
   ).toBeVisible();
   await host.screenshot({ path: test.info().outputPath(`${shots}-lobby.png`) });
+  await beforeStart();
   await host.getByRole("button", { name: "시작하기" }).click();
   for (const p of [host, guest])
     await expect(hand(p).locator("[data-card]").first()).toBeVisible({
       timeout: 60_000,
     });
 }
+
+// 마이티와 화면 틀이 다른 게임에서도 알림이 뜨는지 본다(마이티는 online.spec.ts)
+test("원카드: 방장이 일반방으로 바꾸고 곧바로 시작하면, 다른 탭을 보던 참가자의 첫 화면에 알린다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  for (const p of [host, guest]) await prepare(p);
+  await guest.setViewportSize({ width: 320, height: 640 });
+  await openRoom(host, guest, true, "onecard-late", async () => {
+    await lookAway(guest);
+    await host.getByRole("button", { name: "일반방으로" }).click();
+  });
+  const late = guest.getByText(
+    "방장이 시작 직전에 일반방으로 바꿨어요. 방장 기기에 모든 패가 있어요.",
+  );
+  await expect(late).toBeInViewport({ ratio: 1 });
+  expect((await brokenWords(late)).broken).toEqual([]);
+  await guest.screenshot({ path: test.info().outputPath("late-onecard.png") });
+});
 
 const myTurn = async (page: Page) =>
   (await hand(page).getAttribute("data-turn")) !== null;
