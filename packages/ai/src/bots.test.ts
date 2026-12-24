@@ -6,6 +6,7 @@ import {
   presetRules,
   RULE_PRESETS,
   step,
+  suitOf,
   viewOf,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
@@ -124,6 +125,31 @@ describe("정석", () => {
     if (action.type === "exchange") expect(action.discard).toContain("CQ");
   });
 
+  it("기루다 세기: 3마는 한 무늬가 여덟 장뿐이라, 여덟 장을 다 쥐었으면 기루다를 빼지 않는다", () => {
+    const led = (preset: "standard3" | "standard5") => {
+      const state = createScenario({
+        rules: presetRules(preset),
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "H", score: 13 },
+        leader: 0,
+        hands: [
+          ["HA", "HK", "HQ", "HJ", "H10", "H9", "H8", "H3", "D8", "D9"],
+          ["S8", "S9"],
+          ["C8", "C9"],
+        ],
+      });
+      const action = createRuleBot({ book: ["countKiruda"] }).decide(
+        viewOf(state, 0),
+        createRng(1),
+      );
+      return action.type === "play" ? suitOf(action.card) : null;
+    };
+    expect(led("standard3")).toBe("D");
+    // 다섯 명은 열세 장이라 밖에 다섯 장이 남았다
+    expect(led("standard5")).toBe("H");
+  });
+
   describe("초간: ♣ 선에 ♣가 없어 ♥(기루다)로 간을 친다", () => {
     const cut = createRuleBot({ book: ["kirudaCut"] });
     const plain = createRuleBot();
@@ -224,9 +250,49 @@ describe("정석", () => {
       expect(played(state, 1)).toMatchObject({ card: "HA" });
       expect(played(state, 1, plain)).toMatchObject({ card: "H5" });
     });
+
+    it("4마는 ♣2·♣4가 없으니, 나머지 ♣가 다 나왔으면 프렌드는 ♣3으로 쳐도 된다", () => {
+      let state = createScenario({
+        rules: presetRules("standard4"),
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "C", score: 14 },
+        friend: { kind: "card", card: "DA" },
+        leader: 0,
+        hands: [
+          ["CA", "CQ", "D5", "H10", "S9"],
+          ["C5", "C8", "D6", "C3", "CK", "DA"],
+          ["C6", "C9", "D7", "S5", "S6"],
+          ["C7", "C10", "CJ", "HK", "H9"],
+        ],
+      });
+      // ♣가 두 턴 돌고, ◆가 없는 3번이 ♣J로 간을 친 뒤 ♥K를 낸다. 0번은 ♥10으로 따라 낸다
+      const plays: [number, Card][] = [
+        [0, "CA"],
+        [1, "C5"],
+        [2, "C6"],
+        [3, "C7"],
+        [0, "CQ"],
+        [1, "C8"],
+        [2, "C9"],
+        [3, "C10"],
+        [0, "D5"],
+        [1, "D6"],
+        [2, "D7"],
+        [3, "CJ"],
+        [3, "HK"],
+        [0, "H10"],
+      ];
+      for (const [seat, card] of plays) {
+        const result = step(state, seat, { type: "play", card });
+        if (!result.ok) throw new Error(result.error);
+        state = result.state;
+      }
+      expect(played(state, 1)).toMatchObject({ card: "C3" });
+    });
   });
 
-  describe("조커 자살: ♣A 프렌드를 보면 첫 트릭에 조커를 버린다", () => {
+  describe("조커 자살: 조커와 ♣A를 함께 쥔 프렌드만 첫 트릭에 조커를 버린다", () => {
     const suicide = createRuleBot({ book: ["jokerSuicide"] });
     const plain = createRuleBot();
     const firstJoker = { ...rules, jokerInFirstTrick: true };
@@ -274,7 +340,7 @@ describe("정석", () => {
       expect(played(state, 1, plain)).toMatchObject({ card: "CA" });
     });
 
-    it("야당도 조커콜에 끌려 나오기 전에 조커를 버린다", () => {
+    it("야당은 조커콜에 끌려 나올 수 있어도 조커를 버리지 않는다", () => {
       const state = scene(
         [
           ["DA", "S5", "C3"],
@@ -285,37 +351,36 @@ describe("정석", () => {
         ],
         thenFriend,
       );
-      expect(played(state, 2)).toMatchObject({ card: "JK" });
-      expect(played(state, 2, plain)).toMatchObject({ card: "D3" });
+      expect(played(state, 2)).toMatchObject({ card: "D3" });
     });
 
     it("조커콜을 내가 쥐었으면 버리지 않는다", () => {
       const state = scene(
         [
           ["DA", "S5", "S4"],
-          ["CA", "S2", "S3"],
-          ["JK", "D3", "C3"],
+          ["JK", "CA", "C3"],
+          ["S2", "D3", "S3"],
           ["D4", "S8", "S9"],
           ["D5", "H8", "H9"],
         ],
-        thenFriend,
+        opened,
       );
-      expect(played(state, 2)).toMatchObject({ card: "D3" });
+      expect(played(state, 1)).not.toMatchObject({ card: "JK" });
     });
 
     it("첫 트릭에 조커를 못 내는 기본 규칙에서는 버리지 않는다", () => {
       const state = scene(
         [
           ["DA", "S5", "C3"],
-          ["CA", "S2", "S3"],
-          ["JK", "D3", "S6"],
+          ["JK", "CA", "S2"],
+          ["D3", "S6", "S7"],
           ["D4", "S8", "S9"],
           ["D5", "H8", "H9"],
         ],
-        thenFriend,
+        opened,
         rules,
       );
-      expect(played(state, 2)).toMatchObject({ card: "D3" });
+      expect(played(state, 1)).toMatchObject({ card: "CA" });
     });
   });
 });
