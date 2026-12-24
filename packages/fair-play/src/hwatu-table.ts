@@ -1075,7 +1075,7 @@ export class HwatuHostTable<
     // 나이롱뽕 응답 창에서는 아직 정하지 않은 자리 모두다.
     const due = this.spec.pendingSeats(state).includes(seat);
     const refused = () => outOfTurn(() => this.spec.step(state, seat, action));
-    // 화면은 카드 이름으로 낸다.
+    // 화면은 카드 이름으로 낸다. 자리 표를 그대로 넣으면 어떤 카드인지 모르는 채로 판이 나아간다.
     if (this.spec.claimedOf(action).some(isHiddenId))
       return { ok: false, error: "손에 없는 카드예요." };
     let out = action;
