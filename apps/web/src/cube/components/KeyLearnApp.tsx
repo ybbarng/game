@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { copula } from "@/lib/josa";
+import { useLater } from "@/lib/use-later";
 import type { Command } from "../input/actions";
 import { chordsFor, codeLabel, type KeyChord } from "../input/keymaps";
 import {
@@ -58,6 +59,7 @@ export function KeyLearnApp({ onFinish }: { onFinish: () => void }) {
   const [done, setDone] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [pressed, setPressed] = useState<string | null>(null);
+  const later = useLater();
   const [wrong, setWrong] = useState<string | null>(null);
   const [, bump] = useState(0);
   const cube = usePracticeCube(TUTORIAL_N, settings);
@@ -109,10 +111,7 @@ export function KeyLearnApp({ onFinish }: { onFinish: () => void }) {
       const r = runRef.current;
       if (!r || !keymap || r.done) return;
       setPressed(input.code);
-      window.setTimeout(
-        () => setPressed((c) => (c === input.code ? null : c)),
-        200,
-      );
+      later(200, () => setPressed((c) => (c === input.code ? null : c)));
       const before = r.current;
       const outcomes = [r.feed({ kind: "code", code: input.code })];
       if (result?.kind === "move") {
@@ -140,7 +139,7 @@ export function KeyLearnApp({ onFinish }: { onFinish: () => void }) {
       else if (outcomes.includes("partial"))
         setFeedback({ kind: "ok", text: partialText(before, r) });
     },
-    [keymap, cube, step, markDone],
+    [keymap, cube, step, markDone, later],
   );
 
   usePracticeKeys(TUTORIAL_N, keymap, true, onKey);

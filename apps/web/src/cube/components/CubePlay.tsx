@@ -15,6 +15,7 @@ import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { useSettings } from "@/game/settings";
 import { type Cue, play } from "@/game/sound";
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 
 import { type StickerMarks, stickersFromState } from "../bridge";
 import { type CubeSound, comboSound, comboStep } from "../game-sounds";
@@ -208,6 +209,7 @@ export function CubePlay({
   const [failed, setFailed] = useState(false);
   const [keymap, setKeymap] = useState<Keymap | null>(null);
   const [lit, setLit] = useState<string | null>(null);
+  const later = useLater();
   const [depth, setDepth] = useState<number | null>(null);
   /** 짝수 큐브의 들고 있는 방향(받은 수를 따라간다, 키 색의 기준). 홀수는 가운데 칸으로 읽는다 */
   const [evenOrient, setEvenOrient] = useState<Orient>(HOME_ORIENT);
@@ -505,7 +507,7 @@ export function CubePlay({
   useEffect(() => {
     const flash = (code: string) => {
       setLit(code);
-      window.setTimeout(() => setLit((c) => (c === code ? null : c)), 160);
+      later(160, () => setLit((c) => (c === code ? null : c)));
     };
     /** 살짝 보기를 일으킨 키(떼면 보기를 되돌린다) */
     let peekKey: string | null = null;
@@ -538,7 +540,7 @@ export function CubePlay({
       detach();
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, []);
+  }, [later]);
 
   const tap = (base: string) => {
     if (locked || !interpreter) return;
