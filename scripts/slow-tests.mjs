@@ -24,7 +24,7 @@ import {
 export const LABEL = "slow-test";
 const STATE_OPEN = "<!-- slow-tests-state";
 const STATE_CLOSE = "-->";
-/** 숨긴 기록이 이보다 크면 옛 실행부터 버린다 */
+/** 숨긴 기록이 이보다 크면 줄인다: 기준을 넘은 적 없는 시험부터, 그래도 크면 옛 실행부터(update) */
 const STATE_MAX_CHARS = 45_000;
 /** GitHub 이슈 본문 상한은 65,536자이고 넘으면 고치기가 통째로 실패한다. 이보다 길면 혼자 돌려 보는 명령을 뺀다 */
 const BODY_MAX_CHARS = 65_000;
@@ -174,7 +174,7 @@ const isFull = (run, group) => run.ran?.[group] == null;
  *   ① 최근 keep번 ② 종류마다 전부 잰 최근 window번 ③ 기록에 있는 시험마다 그것을 잰 최근 window번
  * ③이 있어야 고친 뒤 빨라진 일부 실행이 먼저 사라져 옛 전체 실행만 보고 다시 느리다고 하지 않는다.
  * 돈 파일 목록은 기록에 있는 시험의 파일만 남기고 개수를 따로 적는다. 목록에 없던 시험이 나중에 느려져도, 빠진 것은
- * 기준의 80% 아래였던 실행뿐이라 넘은 횟수는 그대로다
+ * 기준을 넘지 않은 실행뿐이라 넘은 횟수는 그대로다
  */
 function retain(runs, items, { keep, window }) {
   const seen = new Set(runs.flatMap((r) => Object.keys(r.times)));
@@ -300,23 +300,44 @@ export function update(prev, current, config, meta) {
       ...d,
       hits: 1 + (prev.drift?.find((p) => p.spec === d.spec)?.hits ?? 0),
     })) ?? prev.drift;
-  // 그래도 크면 옛 실행부터 버린다. 시험마다 새 기록부터 남으므로 옛 값으로 되돌아가지 않고, 전체 실행까지 버렸으면
-  // lackingGroups가 모자란다고 알린다
-  let state;
-  for (;;) {
-    const used = new Set(runs.flatMap((r) => Object.keys(r.times)));
-    const kept = Object.fromEntries(
-      Object.entries(items).filter(([id]) => used.has(id)),
-    );
-    state = {
+  /** 이 실행들만 남긴 기록. 이름표는 남은 실행에 시간이 있는 시험만 */
+  const stateOf = (rs) => {
+    const used = new Set(rs.flatMap((r) => Object.keys(r.times)));
+    return {
       v: 1,
-      items: kept,
-      runs,
+      items: Object.fromEntries(
+        Object.entries(items).filter(([id]) => used.has(id)),
+      ),
+      runs: rs,
       firstSeen,
       ...(drift?.length ? { drift } : {}),
     };
-    if (stateBlock(state).length <= STATE_MAX_CHARS || runs.length <= 1) break;
+  };
+  const tooBig = (s) => stateBlock(s).length > STATE_MAX_CHARS;
+  let state = stateOf(runs);
+  // 크면 남긴 실행에서 한 번도 기준을 넘지 않은 시험부터 버린다. 넘은 횟수는 그대로고 표에 「—」로 보일 뿐이다.
+  // 옛 실행부터 버리면 매일 전체 실행이 먼저 사라져, 느린 화면 시험이 많을수록 하나도 못 올린다(2026-12-24)
+  if (tooBig(state)) {
+    const ever = new Set(
+      runs.flatMap((r) =>
+        Object.keys(r.times).filter(
+          (id) => r.times[id] > limits[items[id]?.kind],
+        ),
+      ),
+    );
+    runs = runs.map((r) => ({
+      ...r,
+      times: Object.fromEntries(
+        Object.entries(r.times).filter(([id]) => ever.has(id)),
+      ),
+    }));
+    state = stateOf(runs);
+  }
+  // 그래도 크면 옛 실행부터 버린다. 시험마다 새 기록부터 남으므로 옛 값으로 되돌아가지 않고, 전체 실행까지 버렸으면
+  // lackingGroups가 모자란다고 알린다
+  while (tooBig(state) && runs.length > 1) {
     runs = runs.slice(1);
+    state = stateOf(runs);
   }
 
   const slow = slowIds
@@ -402,7 +423,7 @@ function bodyText(state, slow, config, meta, solo) {
     }
     lines.push(
       "",
-      "`—`는 그 실행에서 기준의 80% 아래였다는 뜻이다(기록을 줄이려고 적지 않는다). 그 시험이 돌지 않은 실행은 칸에 넣지 않는다.",
+      "`—`는 그 실행에서 기준을 넘지 않았다는 뜻이다(기록을 줄이려고, 기준의 80% 아래거나 기록이 넘쳐 버린 값은 적지 않는다). 그 시험이 돌지 않은 실행은 칸에 넣지 않는다.",
       "",
       ...(solo.length
         ? [
