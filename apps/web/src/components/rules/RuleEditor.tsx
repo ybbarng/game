@@ -24,6 +24,7 @@ import {
   scoringTerms,
   WIN_SCORING,
   WIN_SCORING_TITLE,
+  withPlayers,
 } from "./rule-fields";
 
 function Toggle({
@@ -142,7 +143,9 @@ export function RuleEditor({
           <span>인원</span>
           <select
             value={rules.playerCount}
-            onChange={(e) => set("playerCount", Number(e.target.value))}
+            onChange={(e) =>
+              setRules((r) => withPlayers(r, Number(e.target.value)))
+            }
             className="rounded-md bg-black/40 px-2 py-1 max-sm:text-base"
           >
             {[2, 3, 4, 5, 6, 7].map((n) => (

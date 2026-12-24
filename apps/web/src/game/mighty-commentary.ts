@@ -64,8 +64,8 @@ export function explainMighty(
         ? `공약 단계 · 지금 최고 ${goalLabel(goal, playerCount)} (${name(bidder)})`
         : "공약 단계 · 아직 출마한 사람 없음",
     );
-    // 패 어림(`estimatePoints`)은 점수 카드 장수의 어림이라 이긴 턴 수와 맞지 않는다(표준 2마 3,000판에서 평균 6.6 높다).
-    // 출마·포기의 평균 돈과 고수의 공약도 이 어림으로 정하므로 둘이 하는 판에서는 견주지 않는다
+    // 둘이 하는 판에서는 출마·포기의 평균 돈을 말하지 않는다. 추측한 판으로 셈한 값이 실제 패로 끝까지 둔 것보다 크게 높다
+    // (상대가 부른 뒤 출마는 엔진 돈으로 1.7~2.2, 포기는 0.7~0.8, docs/10 11절). 고수의 공약도 이 셈으로 정한다
     if (two) return { situation, verdict, reasons, expert: null };
     if (decision.canDealMiss || decision.bids.length === 0)
       return { situation, verdict, reasons };
