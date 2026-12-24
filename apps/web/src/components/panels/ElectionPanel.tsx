@@ -72,7 +72,7 @@ export function ElectionPanel({
           />
         )}
       </div>
-      {/* 패 어림은 점수 카드 장수라, 이긴 턴을 세는 둘이 하는 판에는 맞지 않는다 */}
+      {/* 둘이 하는 판의 패 어림은 이긴 턴 수와 판마다 1.4턴쯤 달라 권하지 않는다(docs/10 11절) */}
       {view.rules.playerCount !== 2 && (
         <p className="panel-aside text-center text-xs opacity-60">
           <RichText

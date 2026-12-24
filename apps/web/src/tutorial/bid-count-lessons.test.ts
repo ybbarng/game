@@ -511,7 +511,7 @@ describe("설명의 수", () => {
 });
 
 describe("득점 표", () => {
-  it("기록은 지금 소스 지문으로 만든 것이다(다르면 bench를 GROUP=a·b와 UPDATE=1로 다시 돌린다)", () => {
+  it("기록은 지금 소스 지문으로 만든 것이다(다르면 bench를 GROUP=a·b와 UPDATE=1로 다시 돌린다. 수가 그대로면 restamp.strength.ts)", () => {
     expect(bidCellsSourceCount()).toBeGreaterThan(30);
     for (const record of [RECORD_A, RECORD_B]) {
       expect(record.source).toBe(bidCellsSourceHash());

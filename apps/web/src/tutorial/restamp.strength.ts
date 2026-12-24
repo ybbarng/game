@@ -1,0 +1,172 @@
+/*
+ * 마이티 단원 기록의 소스 지문만 갱신한다. 두 명 판의 컴퓨터만 고친 것처럼 다섯 명 판의 수가 그대로인데 소스가 바뀌었을 때,
+ * 전부 다시 재는 대신(묶음 하나에 한 시간이 넘는다) 자리마다 판을 뽑아 다시 두고 기록과 똑같은지 본다:
+ * `ONLY=basics pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/tutorial/restamp.strength.ts`
+ * `UPDATE=1`을 주면 뽑은 판이 모두 같을 때만 지문을 갈아 끼운다(잰 값은 그대로 둔다). 지문을 손으로 고치지 않는다.
+ * 한 판이라도 다르면 컴퓨터의 수가 달라진 것이니 그 기록의 bench로 다시 잰다. `ONLY`는 basics·bid·lead 가운데 하나이고 없으면 모두다.
+ *
+ * 뽑는 자리는 결과를 보고 고르지 않게 씨앗(`SAMPLE.seed`)으로 정한다: 기록을 앞·가운데·뒤 셋으로 나눠 두 판씩.
+ * - 초급 2·3 장면(basics-bench.json)은 몇 분이면 되어 뽑지 않고 모두 다시 고른다.
+ * - 공약 표(bid-rounds·bid-cells)는 칸마다 뽑아 다시 두고, 칸을 채운 씨앗의 차례는 모두 다시 맞춰 본다.
+ * - 두 갈래 비교(lead-pairs)는 자리마다 뽑아 다시 두고, 바로 앞 판까지의 씨앗이 여전히 맞지 않는 패인지도 본다.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+
+import { createRng, nextInt } from "@game/mighty-engine";
+import { describe, expect, it } from "vitest";
+
+import { basicsSourceHash } from "./basics-hash-suite";
+import { BASICS_SELECT, selectBasics } from "./basics-select-suite";
+import { bidCellsSourceHash } from "./bid-cells-hash-suite";
+import {
+  BID_CELLS,
+  type BidRounds,
+  dealtHand,
+  HIGHER,
+  play,
+  summarize,
+} from "./bid-cells-suite";
+import { leadPairsSourceHash } from "./lead-pairs-hash-suite";
+import {
+  LEAD_PAIRS,
+  type Pair,
+  playPair,
+  SITUATION_IDS,
+} from "./lead-pairs-suite";
+
+declare const console: { log(...args: unknown[]): void };
+declare const process: { env: Record<string, string | undefined> };
+
+const UPDATE = process.env.UPDATE === "1";
+const ONLY = process.env.ONLY;
+const HOURS = 3_600_000;
+const GROUPS = ["a", "b"] as const;
+/** 표준 규칙의 가장 낮은 공약(`measureBidCells`가 부르는 공약) */
+const LOWEST_GOAL = 13;
+
+const SAMPLE = { seed: 20261224, perThird: 2 };
+
+/** 판 n개짜리 기록에서 다시 둘 차례(앞·가운데·뒤에서 `perThird`개씩) */
+function sampleIndexes(n: number, key: string): number[] {
+  const salt = [...key].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) >>> 0;
+  const rng = createRng((SAMPLE.seed ^ salt) >>> 0);
+  const third = Math.floor(n / 3);
+  const picked = new Set<number>();
+  for (const part of [0, 1, 2]) {
+    const from = part * third;
+    const size = part === 2 ? n - from : third;
+    const goal = picked.size + Math.min(SAMPLE.perThird, size);
+    while (picked.size < goal) picked.add(from + nextInt(rng, size));
+  }
+  return [...picked].sort((a, b) => a - b);
+}
+
+const fileOf = (name: string) => new URL(`./${name}.json`, import.meta.url);
+const read = (name: string) => JSON.parse(readFileSync(fileOf(name), "utf8"));
+
+/** 확인이 끝난 기록의 지문만 갈아 끼운다. 지문 밖의 글자는 그대로다 */
+function restamp(name: string, hash: string, checked: string) {
+  const text = readFileSync(fileOf(name), "utf8");
+  const old = JSON.parse(text).source as string;
+  const mark = `"source": "${old}"`;
+  expect(text.split(mark)).toHaveLength(2);
+  console.log(
+    `${name}: ${checked} 기록과 같음, 지문 ${old} → ${hash}${UPDATE ? "" : " (UPDATE=1이면 갱신)"}`,
+  );
+  if (UPDATE)
+    writeFileSync(fileOf(name), text.replace(mark, `"source": "${hash}"`));
+}
+
+describe("마이티 단원 기록: 뽑은 판을 다시 두면 기록과 같다", () => {
+  it.runIf(!ONLY || ONLY === "basics")(
+    "초급 2·3 장면",
+    () => {
+      const { source: _old, ...record } = read("basics-bench");
+      const again = { ...BASICS_SELECT, ...selectBasics(() => {}) };
+      expect(JSON.parse(JSON.stringify(again))).toEqual(record);
+      restamp("basics-bench", basicsSourceHash(), "장면을 모두 다시 골라");
+    },
+    HOURS,
+  );
+
+  it.runIf(!ONLY || ONLY === "bid").each(GROUPS)(
+    "공약 어림하기 표 묶음 %s",
+    (group) => {
+      const { rounds, higher }: BidRounds = read(`bid-rounds-${group}`);
+      const cells = Object.entries(rounds);
+      // 칸을 채운 씨앗의 차례: 패를 나눠 칸만 정하는 것이라 모두 본다
+      const seeds: Record<string, number[]> = Object.fromEntries(
+        cells.map(([key]) => [key, []]),
+      );
+      const last = Math.max(...cells.map(([, list]) => list.at(-1)?.[0] ?? 0));
+      for (
+        let seed: number = BID_CELLS.firstSeed[group];
+        seed <= last;
+        seed++
+      ) {
+        const cell = seeds[dealtHand(seed).key] as number[];
+        if (cell.length < BID_CELLS.rounds) cell.push(seed);
+      }
+      expect(seeds).toEqual(
+        Object.fromEntries(cells.map(([k, list]) => [k, list.map(([s]) => s)])),
+      );
+      let played = 0;
+      for (const [key, list] of cells)
+        for (const i of sampleIndexes(list.length, `${group}${key}`)) {
+          const [seed, points] = list[i] as [number, number];
+          const dealt = dealtHand(seed);
+          expect([key, seed, play(seed, dealt, LOWEST_GOAL)]).toEqual([
+            key,
+            seed,
+            points,
+          ]);
+          played++;
+          if (key !== HIGHER.cell) continue;
+          expect([seed, play(seed, dealt, HIGHER.goal)]).toEqual([
+            seed,
+            higher[i],
+          ]);
+          played++;
+        }
+      // 화면이 쓰는 분포 기록은 판마다의 기록에서 다시 셈한 것과 같아야 한다
+      const {
+        source: _old,
+        rounds: count,
+        ...table
+      } = read(`bid-cells-${group}`);
+      expect(count).toBe(BID_CELLS.rounds);
+      expect(table).toEqual(summarize({ rounds, higher }));
+      for (const name of [`bid-rounds-${group}`, `bid-cells-${group}`])
+        restamp(name, bidCellsSourceHash(), `뽑은 ${played}판이`);
+    },
+    HOURS,
+  );
+
+  it.runIf(!ONLY || ONLY === "lead").each(GROUPS)(
+    "주공의 첫 턴과 기루다 빼기 묶음 %s",
+    (group) => {
+      const { pairs }: { pairs: Record<string, Pair[]> } = read(
+        `lead-pairs-${group}`,
+      );
+      expect(Object.keys(pairs)).toEqual(SITUATION_IDS);
+      let played = 0;
+      for (const id of SITUATION_IDS) {
+        const list = pairs[id] as Pair[];
+        for (const i of sampleIndexes(list.length, `${group}${id}`)) {
+          const want = list[i] as Pair;
+          const from = list[i - 1]?.[0] ?? LEAD_PAIRS.firstSeed[group] - 1;
+          for (let seed = from + 1; seed < want[0]; seed++)
+            expect([id, seed, playPair(id, seed)]).toEqual([id, seed, null]);
+          expect([id, playPair(id, want[0])]).toEqual([id, want]);
+          played += 2;
+        }
+      }
+      restamp(
+        `lead-pairs-${group}`,
+        leadPairsSourceHash(),
+        `뽑은 ${played}판(두 갈래)이`,
+      );
+    },
+    HOURS,
+  );
+});

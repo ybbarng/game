@@ -28,6 +28,8 @@ import type { Bot } from "./bot";
 import { bestKiruda, cardKeepValue, estimatePoints, KIRUDAS } from "./hand";
 import { jokerCallChance } from "./joker-call";
 import { isRulingSelf, relationTo } from "./sides";
+import { lastToBid, takesFaceUp } from "./two-seat-auction";
+import { isTwoSeats, TWO_SEAT_OVERBID, twoSeatBook } from "./two-seats";
 
 /**
  * 정석(나무위키 "전술 및 전략", docs/09-ai-strategy.md). 하나씩 켜고 끌 수 있어 세기를 따로 잰다.
@@ -39,6 +41,8 @@ import { isRulingSelf, relationTo } from "./sides";
  * - `kirudaCut` 초간: 선 무늬가 없어 기루다로 간을 칠 때 편과 뒷사람을 보고 어느 기루다로 칠지 고른다
  * - `jokerSuicide` 조커 자살: 조커콜 무늬 A 프렌드(보통 ♣A)를 보면 첫 트릭에 조커를 버린다
  * - `jokerCallOdds` 조커콜 가리기: 효과 있을(상대 조커를 끌어내고 우리 편이 먹을) 가능성이 낮으면 조커콜을 하지 않는다
+ *
+ * 둘이 하는 판에서는 `voidSuit`·`kirudaCut`·`jokerCallOdds`를 쓰지 않는다(`two-seats.ts` `twoSeatBook`)
  */
 export type BookRule =
   | "mightyAttack"
@@ -390,11 +394,18 @@ function electionAction(
   const { kiruda, estimate } = bestKiruda(view.rules, view.hand);
   // 초보 실수: 패 세기보다 들쭉날쭉하게 부른다.
   const noise = slip(style) ? (nextFloat(style.rng) < 0.6 ? 1 : -1) : 0;
-  const target = Math.floor(estimate) + noise;
+  const over = isTwoSeats(view.rules) ? TWO_SEAT_OVERBID : 0;
+  const target = Math.floor(estimate + over) + noise;
   const bid = decision.bids
     .filter((g) => g.kiruda === kiruda && g.score <= target)
     .sort((a, b) => a.score - b.score)[0];
   if (bid) return { type: "bid", goal: bid };
+  if (lastToBid(view)) {
+    const low = decision.bids
+      .filter((g) => g.kiruda === kiruda)
+      .sort((a, b) => a.score - b.score)[0];
+    if (low) return { type: "bid", goal: low };
+  }
   if (decision.canPass) return { type: "pass" };
   return {
     type: "bid",
@@ -518,6 +529,7 @@ export const JOKER_CALL_MIN = 0.2;
 /** 규칙 기반 봇. 보이는 정보만으로 공약·교환·프렌드·카드를 고른다. */
 export function createRuleBot(options: RuleBotOptions = {}): Bot {
   const book = new Set(options.book ?? []);
+  const bookForTwo = twoSeatBook(book);
   const mistakes = options.mistakes ?? 0;
   const jokerCallMin = options.jokerCallMin ?? JOKER_CALL_MIN;
   return {
@@ -525,13 +537,18 @@ export function createRuleBot(options: RuleBotOptions = {}): Bot {
     decide(view: PlayerView, rng: RngState): Action {
       const decision = view.decision;
       if (decision === null) throw new Error("결정할 것이 없다");
-      const style: Style = { book, mistakes, rng, jokerCallMin };
+      const style: Style = {
+        book: isTwoSeats(view.rules) ? bookForTwo : book,
+        mistakes,
+        rng,
+        jokerCallMin,
+      };
       switch (decision.kind) {
         case "pick": {
           const card = decision.faceUp;
           return {
             type: "pick",
-            index: isJoker(card) || rankPower(card) >= rankPower("SJ") ? 0 : 1,
+            index: takesFaceUp(card) ? 0 : 1,
           };
         }
         case "election":
