@@ -567,6 +567,8 @@ export class CubeRoom {
   private linkHost?: string;
   /** 손님: 방장을 기다리는 예약을 거둔다 */
   private hostWait?: () => void;
+  /** 손님: 방장과 끊겼거나 새로고침해, 그사이 방 상태를 놓쳤을 수 있다. 다음 방 상태를 받으면 지운다 */
+  private missedHost = false;
   /**
    * 처음 들어온 손님: 링크의 방장 연결이 아닌 연결이 보낸 방 상태(연결 → 가장 새 것). 그 연결이 방장 열쇠 증명을 보이면 받는다
    * (docs/47 9-11 「옛 링크로 처음 들어오는 사람」)
@@ -1419,6 +1421,7 @@ export class CubeRoom {
   private waitForHost(): void {
     if (this.hostLeft || this.hostWait) return;
     this.hostAway = true;
+    this.missedHost = true;
     this.hostWait = this.init.clock.after(HOST_REJOIN_GRACE_MS, () => {
       delete this.hostWait;
       if (this.disposed || !this.hostAway) return;
@@ -1685,6 +1688,7 @@ export class CubeRoom {
       isRoomState(fixed, (p) => this.deviceOk(p))
     )
       this.state = fixed;
+    this.missedHost = true;
     const race = readJson<SavedRace>(store?.get("race") ?? null);
     if (race && typeof race.race === "string" && race.resume) {
       const now = (this.init.wall ?? pageWallClock)() - this.init.clock.now();
@@ -1852,8 +1856,12 @@ export class CubeRoom {
     this.hostPeer = hostPeer;
     this.linkHost ??= from;
     if (firstHost) this.saveSeat();
-    if (next.round === 0) this.rounds = [];
-    this.state = next;
+    const now = this.state;
+    const fresh = !now || newMatch(now, next, this.missedHost);
+    this.missedHost = false;
+    if (now && fresh) this.rounds = [];
+    // 경기 중에 바꿔 알린 규칙은 받지 않는다.
+    this.state = fresh ? next : { ...next, settings: now.settings };
     this.unproven.clear();
     this.connected.add(from);
     this.hostLeft = false;
@@ -2473,6 +2481,19 @@ export function summarizeItems(
     if (h.blocked) blocked[h.to] = (blocked[h.to] ?? 0) + 1;
     else hit[h.to]?.push(h.item);
   return { got, used, hit, blocked, out: { ...items.out } };
+}
+
+/**
+ * 손님이 받은 방 상태가 새 경기인가. 정직한 방장은 규칙을 바꾸면 판 번호를 0으로 돌려 알리고, 그 뒤 1부터 하나씩 올린다.
+ * `missed`(이 기기가 방장과 끊겼다 이어졌다)면 그 알림을 놓쳤을 수 있어, 다른 판이면서 규칙이 다르면 새 경기로 본다
+ */
+function newMatch(now: RoomState, next: RoomState, missed: boolean): boolean {
+  if (next.round === 0 || now.round === 0) return true;
+  if (!next.race || next.race.id === now.race?.id) return false;
+  if (next.round <= now.round) return true;
+  return (
+    missed && JSON.stringify(next.settings) !== JSON.stringify(now.settings)
+  );
 }
 
 /**

@@ -3,6 +3,7 @@ import type { DiagContext } from "./diag";
 import type { FairSaved, GuestRoom } from "./guest-room";
 import type { HostRoom } from "./host-room";
 import { endRoomSession } from "./room-session";
+import type { StartFacts } from "./start-facts";
 import { joinBroadcast, type Transport } from "./transport";
 
 /** 지금 들어가 있는 온라인 방. 화면이 바뀌어도(대기실 → 게임) 연결은 이어진다 */
@@ -85,26 +86,43 @@ export function endOnlineSession(): void {
 
 const tokenKey = (room: string) => `mighty-room-${room}`;
 
-/** 새로고침해도 같은 자리로 돌아오도록 방별 토큰과 비밀 값을 탭에 남긴다 */
-export function loadSeatToken(
-  room: string,
-): { token: string; secret: string } | null {
+interface SavedSeat {
+  token: string;
+  secret: string;
+  /** 시작할 때 들은 값(`GuestRoom.keptStart`). 남기지 못했으면 없다 */
+  startFacts?: StartFacts | null | undefined;
+  /** 이 자리를 준 방장의 열쇠 지문(초대 링크). 지문이 없는 링크이거나 이것을 남기기 전 화면이면 없다 */
+  host?: string | undefined;
+}
+
+/**
+ * 새로고침해도 같은 자리로 돌아오도록 방별 토큰과 비밀 값, 시작할 때 들은 값을 탭에 남긴다. 방 코드가 같아도 방장이
+ * 다르면(탭을 닫고 새로 연 방) 다른 방이라, 앞 방에서 남긴 것을 지우고 새 손님으로 들어간다
+ */
+export function loadSeatToken(room: string, host?: string): SavedSeat | null {
   try {
     const raw = sessionStorage.getItem(tokenKey(room));
-    return raw ? (JSON.parse(raw) as { token: string; secret: string }) : null;
+    const saved = raw ? (JSON.parse(raw) as SavedSeat) : null;
+    if (!saved?.host || !host || saved.host === host) return saved;
+    sessionStorage.removeItem(tokenKey(room));
+    fairStoreFor(room).clear();
+    return null;
   } catch {
     return null;
   }
 }
 
-export function saveSeatToken(
-  room: string,
-  value: { token: string; secret: string },
-): void {
+export function saveSeatToken(room: string, value: SavedSeat): void {
+  const { startFacts: _, ...seat } = value;
   try {
     sessionStorage.setItem(tokenKey(room), JSON.stringify(value));
   } catch {
-    // 저장하지 못하면 새로고침 때 새 손님으로 들어간다.
+    // 자리가 모자라면 앞서 남긴 것이 「아직 시작하지 않았다」인 채 남는다. 들은 값을 모른다고 바꿔 둔다.
+    try {
+      sessionStorage.setItem(tokenKey(room), JSON.stringify(seat));
+    } catch {
+      // 저장하지 못하면 새로고침 때 새 손님으로 들어간다.
+    }
   }
 }
 

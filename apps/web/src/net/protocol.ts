@@ -220,6 +220,8 @@ export type GuestMessage<A = Action> =
        */
       tokenProof: string | null;
       commit: string;
+      /** 이 약속은 이미 시작을 들은 게임의 것이다. 새 자리를 주면 새 약속(`recommit`)을 기다려야 한다 */
+      used?: boolean;
       /** 방장 서명에 넣을 임의의 값(identity.ts) */
       nonce?: string;
     }
@@ -233,7 +235,7 @@ export type GuestMessage<A = Action> =
   | { t: "chat"; text: string }
   /** 끝내기 투표의 표(`LobbyState.endVote`) */
   | { t: "vote"; end: boolean }
-  /** 한 판 더: 앞 게임 검증을 마친 참가자가 새 게임 비밀 값의 약속(해시)을 낸다 */
+  /** 앞 게임 검증을 마쳤거나(한 판 더) 다음 게임에 새로 앉은 참가자가 새 게임 비밀 값의 약속(해시)을 낸다 */
   | { t: "recommit"; gameNo: number; commit: string }
   | AuditReport
   | IncidentReport

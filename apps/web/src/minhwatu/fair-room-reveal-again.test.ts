@@ -70,6 +70,7 @@ it("둘째 판 첫 카드와 「계속」을 차례로 거절하고 새로고침
       name: "손님0",
       token: old.token,
       secret: old.secret,
+      startFacts: old.startFacts,
       fairStore: (old as unknown as { fairStore: never }).fairStore,
       clock,
       testRandom: guestRandom(random.child(peer), 0),

@@ -150,6 +150,7 @@ export function reloadTrickGuest(
     name: `손님${index}`,
     token: old.token,
     secret: old.secret,
+    startFacts: old.startFacts,
     fairStore: (old as unknown as { fairStore: never }).fairStore,
     clock: room.clock as never,
     testRandom: mighty.guestRandom(room.random.child("reloaded"), index),

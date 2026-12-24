@@ -67,6 +67,7 @@ describe("멘탈 포커 온라인 대전: 끊김과 기록", () => {
       name: "손님0",
       token,
       secret,
+      startFacts: old.startFacts,
       fairStore: store,
       clock,
       // 같은 난수면 남겨 둔 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 통과한다
@@ -117,6 +118,7 @@ describe("멘탈 포커 온라인 대전: 끊김과 기록", () => {
       name: "손님0",
       token: (guests[0] as GuestRoom).token,
       secret: (guests[0] as GuestRoom).secret,
+      startFacts: (guests[0] as GuestRoom).startFacts,
       fairStore: (
         guests[0] as unknown as { fairStore: ReturnType<typeof memoryStore> }
       ).fairStore,
