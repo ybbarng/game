@@ -26,6 +26,7 @@ import { SHORT_RULES, shortKit } from "@/onecard/short-game-fixture";
 import { setup as setupMighty } from "./fair-room-fixture";
 import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
+import { isFairMessage } from "./protocol";
 
 const ROOMS = {
   마이티: () => setupMighty(presetRules("standard2"), 1),
@@ -112,7 +113,16 @@ it.each(Object.entries(ROOMS))(
   },
 );
 
-it("부정을 찾은 참가자가 새로고침한 뒤 방장이 나가도 통과로 보지 않는다", async () => {
+it("부정을 찾은 참가자가 새로고침한 뒤 방장이 나가도 통과로 보지 않는다", () =>
+  leavesAfterIncident());
+
+it("방장이 다른 게임 번호를 말해도 새로고침하기 전에 찾은 부정은 남는다", () =>
+  leavesAfterIncident(5));
+
+it("시작할 때 들은 값을 남기지 않던 탭이어도 새로고침하기 전에 찾은 부정은 남는다", () =>
+  leavesAfterIncident(5, true));
+
+async function leavesAfterIncident(gameNo?: number, oldTab = false) {
   const room = await setupHwatu({
     kit: nyrongppongRoomKit,
     rules: onlineRules({ ...NYRONGPPONG_RULES, players: 2, rounds: 1 }),
@@ -129,9 +139,34 @@ it("부정을 찾은 참가자가 새로고침한 뒤 방장이 나가도 통과
   await until(() => guest.match !== null, "첫 화면");
   const reason = "보낸 열쇠가 약속과 달라요.";
   guest.fair?.coordinator.incident({ seat: 0, reason });
-  const { audits } = await reloadGuest(room, guest);
+  if (gameNo) saysGameNo(host as never, gameNo);
+  if (oldTab) Object.assign(guest, { startFacts: undefined });
+  // 몇 번째 게임인지 모르는 탭은 남긴 카드 열쇠를 되살리지 않아 화면을 받지 못한다.
+  const { audits } = await reloadGuest(room, guest, (g) =>
+    oldTab ? g.fair !== null : g.match !== null,
+  );
   await host.finish();
   host.close();
   await until(() => audits.length > 0, "게임 끝 검증");
   expect(audits).toEqual([{ ok: false, reason }]);
-});
+}
+
+type Message = { t: string; lobby?: object };
+
+/** 방장이 이제부터 모든 말에 `gameNo`번째 게임이라고 적는다 */
+function saysGameNo(
+  { transport }: { transport: { send(m: Message, to?: string): void } },
+  gameNo: number,
+) {
+  const send = transport.send.bind(transport);
+  transport.send = (m, to) =>
+    send(
+      {
+        ...m,
+        ...(m.t === "welcome" || "gameNo" in m ? { gameNo } : {}),
+        ...(m.lobby ? { lobby: { ...m.lobby, gameNo } } : {}),
+        ...(isFairMessage(m as never) ? { g: gameNo } : {}),
+      } as Message,
+      to,
+    );
+}
