@@ -11,7 +11,11 @@ import { describe, expect, it } from "vitest";
 
 import { baseballKit } from "@/baseball/kit";
 import { galaxyOnlineKit } from "@/galaxy/online";
-import type { AnyGuest, AnyHost } from "@/hwatu/fair-room-fixture";
+import {
+  type AnyGuest,
+  type AnyHost,
+  memoryFairStore,
+} from "@/hwatu/fair-room-fixture";
 import { yutKit } from "@/yut/kit";
 
 import { closeWhenDone } from "./close-when-done";
@@ -54,6 +58,7 @@ async function openRoom({ kit, rules, bot }: (typeof GAMES)[number]) {
   } as never);
   const audits: AuditResult[] = [];
   const guests: AnyGuest[] = [];
+  const fairStore = memoryFairStore();
   closeWhenDone(host, guests);
   /** 참가자가 들어온다. `old`가 있으면 그 탭을 새로고침한 것이다 */
   const enter = (id: string, old?: AnyGuest): AnyGuest => {
@@ -64,6 +69,7 @@ async function openRoom({ kit, rules, bot }: (typeof GAMES)[number]) {
       name: "철수",
       token: old?.token ?? null,
       ...(old ? { secret: old.secret, startFacts: old.keptStart } : {}),
+      fairStore,
       testRandom: random.guest(guests.length),
     } as never);
     guest.on("audit", (r) => audits.push(r));

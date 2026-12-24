@@ -557,6 +557,8 @@ export interface FairSaved {
   lost?: number;
   /** 게임이 끝난 뒤에 거절된 내 행동(`RemoteMatch.refusedAfterEnd`) */
   refusedAfterEnd?: string;
+  /** 끊긴 줄 모르는 채로 끝 화면을 받았다(`GuestRoom.endedHere`) */
+  endedHere?: true;
   /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
@@ -1656,6 +1658,7 @@ export class GuestRoom<
 
   private restoreMoves(saved: FairSaved | null): void {
     this.restoredRefusal = saved?.refusedAfterEnd ?? null;
+    if (saved?.endedHere) this.endedHere = true;
     this.restoredSent = (saved?.sent ?? []).map((s) =>
       typeof s === "string"
         ? { action: s, id: randomId(), screen: null, saw: null }
@@ -1679,6 +1682,7 @@ export class GuestRoom<
       ...(this.match?.refusedAfterEnd
         ? { refusedAfterEnd: this.match.refusedAfterEnd }
         : {}),
+      ...(this.endedHere ? { endedHere: true as const } : {}),
       rejections: this.match
         ? [...this.match.rejections]
         : this.restoredRejections,
@@ -2303,7 +2307,10 @@ export class GuestRoom<
         // 끝 기록이 게임의 끝이다. 그 뒤에 온 화면은 기록으로 확인할 수 없어 받지 않는다.
         if (this.endHeard) return;
         if (!this.kit.isOver(message.view)) this.sawLive = true;
-        else if (this.sawLive) this.endedHere = true;
+        else if (this.sawLive) {
+          this.endedHere = true;
+          this.persistFair();
+        }
         const snapshot = { view: message.view, events: message.events };
         this.noteHostRound(message.view);
         // 화면마다 온 기록 속 내 행동 수. 수가 아니면 빼고 보낸 것과 같다
