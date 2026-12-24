@@ -14,7 +14,7 @@ export const isHostLeftFailure = (failure: string | null | undefined) =>
   failure != null &&
   [HOST_LEFT_UNREAD, OWN_OFFLINE_UNREAD].some((r) => failure.endsWith(r));
 
-/** 한 사람의 판 끝 검증 결과.내 결과(`AuditResult`)와 남이 알린 결과(`AuditReport`)를 함께 읽는다 */
+/** 한 사람의 판 끝 검증 결과. 내 결과(`AuditResult`)와 남이 알린 결과(`AuditReport`)를 함께 읽는다 */
 export interface AuditOutcome {
   ok: boolean;
   reason?: string;
