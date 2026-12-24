@@ -17,14 +17,15 @@ export function DrawnNotice({
 }: {
   /** 알릴 회차(작은 번호부터) */
   rounds: readonly number[];
-  schedule: Schedule;
+  /** 아직 받지 못했으면 빈 상자만 둔다 */
+  schedule: Schedule | undefined;
   onDraw: (round: number) => void;
   onClose: () => void;
 }) {
   const latest = rounds.at(-1);
   return (
     <LiveBox partly>
-      {latest !== undefined && (
+      {latest !== undefined && schedule && (
         <div
           data-drawn-notice={rounds.join(",")}
           className="sd-rise flex items-center gap-2 rounded-2xl border border-amber-200/40 bg-amber-200/10 py-2 pr-2 pl-4"

@@ -63,7 +63,8 @@ export function FairBar({
       )}
       <LiveBox
         partly
-        className="flex w-full max-w-3xl flex-col gap-2 short-landscape:col-span-2"
+        // 알림이 둘이면 놓인 자리의 틈을 그대로 쓴다
+        className="flex w-full max-w-3xl flex-col gap-[inherit] short-landscape:col-span-2"
       >
         {fair && shuffling && shuffling !== "wait" && !incident && (
           <p

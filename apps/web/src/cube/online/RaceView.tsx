@@ -913,15 +913,13 @@ function CubeRaceView({
                   onUse={() => room.spendItem()}
                   useKey="Space"
                 />
-                {screen && (
-                  <ItemNotices
-                    notices={screen.notices}
-                    nameOf={(id) => room.playerName(id)}
-                    reduced={reduced}
-                    // 휴대폰은 폭이 모자라 흑백 화면 동안 짝 표를 먼저 보인다
-                    className={screen.gray ? "max-md:hidden" : ""}
-                  />
-                )}
+                <ItemNotices
+                  notices={screen?.notices ?? []}
+                  nameOf={(id) => room.playerName(id)}
+                  reduced={reduced}
+                  // 휴대폰은 폭이 모자라 흑백 화면 동안 짝 표를 먼저 보인다. 화면 읽기 도구에는 그대로 알린다
+                  className={screen?.gray ? "max-md:sr-only" : ""}
+                />
                 {screen?.gray && <GrayLegend colors={settings.colors} />}
                 {hintMove && (
                   <span

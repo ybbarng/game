@@ -2,6 +2,7 @@
 
 import type React from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 
 import { ballColor, type SkyStar, starOf } from "../sky";
@@ -80,28 +81,36 @@ export function StarLine({
 
 /**
  * 누른 별의 정보 칸. 응모 화면은 하늘 아래 자리를 늘 비워 두고, 다른 하늘(영수증·추첨)은 `className`으로
- * 하늘 위에 띄운다(SkyBoard `info`)
+ * 하늘 위에 띄운다(SkyBoard `info`). 고르기 전에도 그려 둔다(알리는 상자가 먼저 있어야 첫 별부터 읽힌다)
  */
-export function StarInfo({
-  n,
-  className,
-  onClose,
-  compact = false,
-}: {
-  n: number | null;
+export function StarInfo({ n, ...box }: { n: number | null } & StarBoxProps) {
+  return (
+    <LiveBox turn={n}>
+      {n !== null ? (
+        <StarBox n={n} {...box} />
+      ) : box.onClose ? null : (
+        <div className="min-h-20 rounded-xl border border-white/10 bg-white/5" />
+      )}
+    </LiveBox>
+  );
+}
+
+type StarBoxProps = {
   className?: string | undefined;
   /** 좁은 하늘(영수증): 공·글씨를 한 단계 작게, 여백을 줄여 줄 수를 줄인다(2026-11-01 사용자) */
   compact?: boolean;
   /** 하늘 위에 띄운 칸: 오른쪽 위에 ✕ 닫기 단추(칸이 누르기를 아래로 넘겨도 단추는 받는다) */
   onClose?: (() => void) | undefined;
-}) {
-  if (n === null)
-    return (
-      <div className="min-h-20 rounded-xl border border-white/10 bg-white/5" />
-    );
+};
+
+function StarBox({
+  n,
+  className,
+  onClose,
+  compact = false,
+}: { n: number } & StarBoxProps) {
   return (
     <div
-      aria-live="polite"
       data-star-info={n}
       className={cn(
         "rounded-xl border border-white/10 bg-white/5",

@@ -1058,7 +1058,8 @@ export function RoomView({
           data-room-round={round}
           className={cn(
             "text-center break-keep font-semibold text-amber-100",
-            fit && "hidden",
+            // 말을 쓰는 동안 자리만 비운다. `hidden`이면 그사이 바뀐 진행 상황을 화면 읽기 도구가 놓친다
+            fit && "sr-only",
           )}
         >
           {/* 남은 시간은 1초마다 바뀌어 알리지 않는다 */}
@@ -1115,20 +1116,21 @@ export function RoomView({
                 info={phase === "open" || phase === "closed"}
               />
             )}
-            {phase === "count" && (
-              <div
-                aria-live="assertive"
-                data-room-countdown
-                className="pointer-events-none absolute inset-0 grid place-items-center"
-              >
+            {/* 마지막 초읽기는 화면 읽기 도구에도 바로 읽어 준다. 첫 숫자부터 읽게 상자는 늘 둔다 */}
+            <div
+              aria-live="assertive"
+              className="pointer-events-none absolute inset-0 grid place-items-center"
+            >
+              {phase === "count" && (
                 <span
                   key={Math.ceil(toShow / 1000)}
+                  data-room-countdown
                   className="sd-room-count font-black text-8xl text-amber-50 tabular-nums"
                 >
                   {Math.ceil(toShow / 1000)}
                 </span>
-              </div>
-            )}
+              )}
+            </div>
             {phase === "live" && !record && (
               <p className="absolute inset-x-0 bottom-3 text-center text-sm text-white/75">
                 곧 별이 빛납니다.

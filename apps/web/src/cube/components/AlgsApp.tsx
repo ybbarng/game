@@ -693,12 +693,13 @@ function CaseDetail({
             className="rounded-lg bg-black/40 px-3 py-2 font-mono outline-none ring-1 ring-white/15 focus:ring-sky-400 max-sm:text-base"
           />
         </label>
-        {/* 치는 동안 수가 늘 때마다 읽지 않게, 판정만 알리고 수는 상자 밖에 둔다 */}
+        {/* 치는 동안 수가 늘 때마다 읽지 않게, 판정만 알리고 수는 상자 밖에 둔다. 판정이 없을 때 칸을 `hidden`으로 숨기면
+            안의 상자도 없는 것이 되어, 자리만 없앤다 */}
         <div
           data-alg-check={result && (result.ok ? "ok" : "bad")}
           className={cn(
             "flex flex-wrap items-center gap-x-3 gap-y-1 text-sm",
-            !result && "hidden",
+            !result && "absolute size-0",
             result?.ok ? "text-emerald-300" : "text-red-300",
           )}
         >

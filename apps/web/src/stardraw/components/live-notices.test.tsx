@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { DrawnNotice } from "./DrawnNotice";
 import { HurryNotice } from "./EntryDeadline";
+import { RecordNotice } from "./MyRecords";
+import { StarInfo } from "./parts";
 
 afterEach(cleanup);
 
@@ -32,10 +34,11 @@ describe("마감 1분 전 알림", () => {
 
 describe("관측 결과가 나왔다는 띠", () => {
   it("알릴 회차가 생기면 앞서 있던 빈 상자에 들어온다", () => {
+    // 일정을 아직 받지 못한 첫 화면에도 상자가 있다
     const strip = (rounds: number[]) => (
       <DrawnNotice
         rounds={rounds}
-        schedule={HOURLY}
+        schedule={rounds.length > 0 ? HOURLY : undefined}
         onDraw={() => {}}
         onClose={() => {}}
       />
@@ -48,5 +51,35 @@ describe("관측 결과가 나왔다는 띠", () => {
     expect(before?.textContent).toContain(
       "예측한 2개 회차의 관측 결과가 나왔습니다.",
     );
+  });
+});
+
+describe("새 기념 서류 띠", () => {
+  it("받은 것이 생기면 앞서 있던 빈 상자에 들어온다", () => {
+    const strip = (count: number) => (
+      <RecordNotice count={count} onOpen={() => {}} onClose={() => {}} />
+    );
+    const { rerender } = render(strip(0));
+    const before = box();
+    expect(before?.childNodes).toHaveLength(0);
+    rerender(strip(1));
+    expect(box()).toBe(before);
+    expect(before?.textContent).toContain("새 기념 서류가 도착했습니다.");
+  });
+});
+
+describe("누른 별의 설명", () => {
+  it("별을 누르면 앞서 있던 빈 상자에 들어오고, 다른 별이면 새로 넣는다", () => {
+    const info = (n: number | null) => <StarInfo n={n} onClose={() => {}} />;
+    const { rerender } = render(info(null));
+    const before = box();
+    expect(before?.childNodes).toHaveLength(0);
+    rerender(info(7));
+    expect(box()).toBe(before);
+    const first = before?.firstChild;
+    expect(first?.textContent).toContain("별 이야기에서 더 보기");
+    rerender(info(1));
+    expect(box()).toBe(before);
+    expect(before?.firstChild).not.toBe(first);
   });
 });

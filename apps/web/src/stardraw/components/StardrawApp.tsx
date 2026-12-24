@@ -626,24 +626,25 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
             onGo={goWatch}
           />
         )}
-        {services && (
-          <DrawnNotice
-            rounds={noticeRounds}
-            schedule={services.ledger.schedule}
-            onDraw={(round) => go({ name: "draw", round })}
-            onClose={() => {
-              services.wallet.closeNotice(noticeRounds);
-              setNoticeClosed(services.wallet.noticeClosedRounds());
-            }}
-          />
-        )}
-        {!observing && !picking && view.name !== "records" && (
-          <RecordNotice
-            count={newRecords.length}
-            onOpen={openRecords}
-            onClose={markSeen}
-          />
-        )}
+        <DrawnNotice
+          rounds={noticeRounds}
+          schedule={services?.ledger.schedule}
+          onDraw={(round) => go({ name: "draw", round })}
+          onClose={() => {
+            if (!services) return;
+            services.wallet.closeNotice(noticeRounds);
+            setNoticeClosed(services.wallet.noticeClosedRounds());
+          }}
+        />
+        <RecordNotice
+          count={
+            observing || picking || view.name === "records"
+              ? 0
+              : newRecords.length
+          }
+          onOpen={openRecords}
+          onClose={markSeen}
+        />
         {handover && records && services && (
           <RecordHandover
             {...newestRecord(records, newRecords)}
