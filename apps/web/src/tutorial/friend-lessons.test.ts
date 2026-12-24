@@ -40,7 +40,6 @@ import {
   sceneOf,
 } from "./mighty-record";
 import { neighborGuessFaults, repeatedAnswers } from "./neighbor-answers-suite";
-import { countWorlds } from "./odds-exact-suite";
 import { about } from "./odds-lessons";
 import { nearestGap } from "./odds-options";
 import { layoutOf, nearestOption, shareOptionTexts } from "./odds-quiz";
@@ -50,6 +49,7 @@ import {
   guessMissesEnough,
   optionShortcutFaults,
 } from "./option-shortcuts";
+import { friendShare } from "./rule-answers-suite";
 import { missedFollows } from "./trick-record";
 import { jokerDenials, OTHERS } from "./void-quiz";
 
@@ -66,23 +66,11 @@ const EACH = QUIZZES.map((q) => [q.name, q] as const);
 type Quiz = (typeof QUIZZES)[number];
 const right = ({ step }: Quiz) => step.options[step.answer] as string;
 
-/** 자리마다 프렌드 카드를 쥔 판의 비율. 될 수 있는 판을 엔진 규칙으로 모두 세어 구한다(0번은 나) */
-function counted(game: RecordGame): number[] {
-  const held = [ME, ...OTHERS].map((seat) => {
-    if (seat === ME)
-      return sceneOf(game).record.hand.includes(game.friend as "JK") ? 1 : 0;
-    const { hits, all } = countWorlds(
-      game,
-      (c) => c === game.friend,
-      (f) => f[seat]?.length === 1,
-    );
-    return Number(hits) / Number(all);
-  });
-  return held;
-}
+/** 자리마다 프렌드 카드를 쥔 판의 비율(0번은 나) */
 const COUNTED = new Map<RecordGame, number[]>();
 const sharesIn = (game: RecordGame) => {
-  const found = COUNTED.get(game) ?? counted(game);
+  const found =
+    COUNTED.get(game) ?? [ME, ...OTHERS].map((s) => friendShare(game, s));
   COUNTED.set(game, found);
   return found;
 };

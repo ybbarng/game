@@ -38,6 +38,7 @@ import {
   sideOf,
   takerOf,
 } from "./ruff-quiz";
+import { type AsksStandard, asStandard } from "./standard-rules";
 
 /* ---------- 풀이 ---------- */
 
@@ -326,7 +327,7 @@ function questionOf(asked: RuffAsked): string {
 
 /* ---------- 문제 ---------- */
 
-export interface RuffProblem {
+export interface RuffProblem extends AsksStandard {
   concept: RuffConcept;
   /** 물음 앞 문장이 알려 주는 앞 개념. 이 문제는 `concept` 하나로만 갈린다 */
   tells?: readonly RuffConcept[];
@@ -743,7 +744,9 @@ export const RUFF_PROBLEMS: Record<
       },
     },
     {
+      // 첫 턴이라 마이티 ♠A가 힘을 잃는 방이 있다
       concept: "top",
+      standard: true,
       tells: ["side", "behind"],
       asked: { kind: "side", card: "S8" },
       game: {
@@ -838,9 +841,12 @@ function quizStep(problem: RuffProblem): Step {
   const { options, answer, ordered } = ruffOptions(scene, asked, tells);
   const step: Step = {
     kind: "quiz",
-    question: [tellText(tells, asked.kind), questionOf(asked)]
-      .filter(Boolean)
-      .join(" "),
+    question: asStandard(
+      problem,
+      [tellText(tells, asked.kind), questionOf(asked)]
+        .filter(Boolean)
+        .join(" "),
+    ),
     record: scene.record,
     options,
     answer,
@@ -1045,7 +1051,7 @@ function buildSteps(): Step[] {
         "턴을 이긴 카드에는 노란 테두리가 있어요. 조커로 시작한 턴에는 「선 ♥」처럼 조커를 낸 사람이 정한 무늬가 함께 있고, 조커콜을 외친 턴에는 「선」 대신 「조커콜」이 있어요.",
         "내 차례가 되면 세 가지를 봐요. **내 뒤에 낼 사람이 남았는지, 지금 누가 이기고 있는지, 점수 카드가 나왔는지**예요.",
         "나와 같은 편을 **우리 편**, 나머지를 **상대편**이라고 할게요. 내가 여당이면 여당이, 야당이면 야당이 우리 편이에요.",
-        `이 판을 볼게요. 네 사람이 모두 내서 내가 마지막이에요. 지금은 서연이 ♠10으로 이기고 있어요. ${sideLine(scenes.look, 2)} 나온 점수 카드는 ♠10 1장이에요.`,
+        `이 판을 볼게요. 네 사람이 모두 내서 내가 마지막이에요. 지금은 서연이 ♠10으로 이기고 있어요. ${sideLine(scenes.look, 2)} 나온 점수 카드는 ♠10 1장이에요. 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.`,
       ],
       record: scenes.look.record,
     },

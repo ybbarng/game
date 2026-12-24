@@ -36,7 +36,7 @@ const suitAt = (symbol: string | undefined): Suit => {
   return suit;
 };
 /** 글에 나온 카드(「♥10」, 「조커」)를 나온 차례대로 */
-export const cardsIn = (text: string): Card[] =>
+const cardsIn = (text: string): Card[] =>
   [...text.matchAll(/([♠♥◆♣])(10|[2-9JQKA])|조커/g)].map(([all, suit, rank]) =>
     all === "조커" ? "JK" : (`${suitAt(suit)}${rank}` as Card),
   );
@@ -176,6 +176,7 @@ const ANSWERS: readonly {
             { kiruda: suitAt(to), score: Number(o) },
           ),
         )
+        .toSorted((a, b) => Number(a) - Number(b))
         .slice(0, 1),
   },
   {
