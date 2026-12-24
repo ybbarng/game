@@ -727,7 +727,10 @@ export class GuestRoom<
    * 돌아오면 다시 보낸다
    */
   private direct = new Map<number, DirectSent[]>();
-  /** 자리마다 마지막으로 이어져 있던 연결. 끊긴 사이 넘긴 카드의 열쇠는 이 연결이 돌아오면 보낸다 */
+  /**
+   * 자리마다 마지막으로 이어져 있던 연결. 끊긴 사이 넘긴 카드의 열쇠는 이 연결이 돌아오면 보낸다. 받을 때도 대기실에
+   * 연결이 빈 자리의 것인지 이 연결로 알아본다(`seatOfPeer`)
+   */
   private readonly lastPeers = new Map<number, string>();
   /**
    * 누구 것인지 모르는 연결이 보낸 넘긴 카드 열쇠. 넘긴 사람이 새로고침해 연결이 바뀌었는데, 그 자리의 새 연결을 알리는
@@ -1317,7 +1320,8 @@ export class GuestRoom<
 
   /**
    * 연결 아이디 → 자리(대기실에 적힌 연결). 모르면 null. 새로고침한 방장에게 아직 다시 들어가지 않은 사람은 대기실에 연결이
-   * 없다. 나와는 그대로 이어져 있으니, 비어 있는 자리는 마지막으로 이어져 있던 연결로 본다
+   * 없다. 나와는 그대로 이어져 있으니, 비어 있는 자리는 마지막으로 이어져 있던 연결로 본다. 대기실에 적힌 연결을 먼저
+   * 찾는다: 방장이 지금 알려 준 것이 옛 기억보다 맞다
    */
   private seatOfPeer(peerId: string): number | null {
     if (peerId === this.hostId) return 0;
@@ -2400,9 +2404,8 @@ export class GuestRoom<
       }
       case "auditReport": {
         if (message.seat === this.seat) return;
-        // 보낸 연결이 대기실에 적힌 그 자리의 연결인지 맞춰 본다(다른 자리 사칭).
-        const owner = this.lobby?.seats.find((s) => s.seat === message.seat);
-        if (!owner?.peerId || owner.peerId !== from) return;
+        // 보낸 연결이 그 자리의 연결인지 맞춰 본다(다른 자리 사칭).
+        if (this.seatOfPeer(from) !== message.seat) return;
         for (const l of this.listeners.report) l(message);
         break;
       }

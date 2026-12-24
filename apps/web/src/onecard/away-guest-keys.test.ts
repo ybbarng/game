@@ -48,7 +48,7 @@ interface Message {
   to?: number;
 }
 
-it("더미를 먹는 참가자는 새 카드를 받아 자기 차례를 이어 간다", async () => {
+it("방장이 새로고침하고 다른 참가자가 아직 돌아오지 않아도, 먹은 카드가 열려 다음 차례에 이어 둔다", async () => {
   const room = await setupHwatu({
     ...OPTIONS,
     guests: 2,
@@ -73,12 +73,15 @@ it("더미를 먹는 참가자는 새 카드를 받아 자기 차례를 이어 �
   };
   const waiting: (() => void)[] = [];
   let away = true;
+  let heldKeys = false;
   const sendOther = other.transport.send.bind(other.transport);
   other.transport.send = (message, to) => {
-    if (asked && away) waiting.push(() => sendOther(message, to));
-    else sendOther(message, to);
+    if (asked && away) {
+      if ((message as Message).k === "keys") heldKeys = true;
+      waiting.push(() => sendOther(message, to));
+    } else sendOther(message, to);
   };
-  await playHwatu({ ...room, ...OPTIONS, done: () => waiting.length > 0 });
+  await playHwatu({ ...room, ...OPTIONS, done: () => heldKeys });
 
   net.disconnect("host");
   tab.reload(host);
