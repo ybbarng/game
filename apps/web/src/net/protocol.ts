@@ -252,9 +252,10 @@ export type HostMessage<V = PlayerView, E = GameEvent, A = Action> =
       /** 이 방에서 지금 몇 번째 게임인가(한 판 더). 첫 게임이면 없다 */
       gameNo?: number;
     }
-  | { t: "full" }
-  /** 방장이 대기실에서 내보냈다. 같은 방에는 다시 들어올 수 없다 */
-  | { t: "kicked" }
+  /** 자리가 없거나 이미 시작했다. `proof`는 입장 요청에 답할 때 붙이는 방장 서명(`refusalStatement`). 예전 화면의 방장은 붙이지 않는다 */
+  | { t: "full"; proof?: { key: string; sig: string } }
+  /** 방장이 대기실에서 내보냈다. 같은 방에는 다시 들어올 수 없다. `proof`는 위와 같다 */
+  | { t: "kicked"; proof?: { key: string; sig: string } }
   /** 방장이 방을 닫는다. 이 메시지 없이 연결이 끊기면 참가자는 잠시 다시 연결을 기다린다 */
   | { t: "closed" }
   | { t: "lobby"; lobby: LobbyState }

@@ -49,7 +49,12 @@ import {
   type SeedResult,
   tokenProof,
 } from "./fairness";
-import { verifyHostProof, welcomeStatement } from "./identity";
+import {
+  type Refusal,
+  refusalStatement,
+  verifyHostProof,
+  welcomeStatement,
+} from "./identity";
 import {
   type AuditReport,
   type ChatMessage,
@@ -1119,21 +1124,51 @@ export class GuestRoom<
     },
   ): Promise<boolean> {
     if (this.hostFingerprint === null) return true;
+    const { seat, token } = message;
+    return this.isSigned(from, message.proof, (request) =>
+      welcomeStatement({ ...request, seat, token }),
+    );
+  }
+
+  /**
+   * 처음 온 내게 초대 링크의 방장이 한 거절인가. 한 번이라도 앉았던 사람은 듣지 않는다(그때는 `fromHost`가 가른다).
+   * 서명이 없으면(예전 화면의 방장, 다른 참가자) 듣지 않는다
+   */
+  private async isGenuineRefusal(
+    from: string,
+    message: { t: Refusal; proof?: { key: string; sig: string } },
+  ): Promise<boolean> {
+    const signed = await this.isSigned(from, message.proof, (request) =>
+      refusalStatement({ ...request, kind: message.t }),
+    );
+    // 확인하는 사이 앉았을 수 있어 확인한 뒤에 본다
+    return signed && this.lastHostId === null;
+  }
+
+  /** 초대 링크의 방장이 이 연결에서 보낸 내 입장 요청에 대고 서명한 문장인가 */
+  private async isSigned(
+    from: string,
+    proof: { key: string; sig: string } | undefined,
+    statement: (request: {
+      game: string;
+      nonce: string;
+      peerId: string;
+      dtls: { host: string; guest: string } | null;
+    }) => string,
+  ): Promise<boolean> {
     const nonce = this.nonces.get(from);
-    if (!nonce || !message.proof) return false;
+    if (this.hostFingerprint === null || !nonce || !proof) return false;
     // WebRTC 연결이면 내가 본 이 연결의 인증서가 방장이 서명한 것과 같아야 한다(신호 릴레이 중간자).
     // 지문을 못 얻는 WebRTC 연결은 확인하지 못하므로 믿지 않는다(지문을 빼서 피해 가지 못하게).
     const dtls = await connectionFingerprints(this.transport, from);
     if (this.transport.fingerprints && !dtls) return false;
     return verifyHostProof(
       this.hostFingerprint,
-      message.proof,
-      welcomeStatement({
+      proof,
+      statement({
         game: this.kit.id,
         nonce,
         peerId: this.transport.selfId,
-        seat: message.seat,
-        token: message.token,
         dtls: dtls ? { host: dtls.remote, guest: dtls.local } : null,
       }),
     );
@@ -1985,13 +2020,21 @@ export class GuestRoom<
         this.hostClosed = true;
         break;
       case "full":
-        if (!this.fromHost(from)) return;
+        if (
+          !this.fromHost(from) &&
+          !(await this.isGenuineRefusal(from, message))
+        )
+          return;
         // 앉아 있던 방이면 나를 두고 새 게임을 시작했다는 말이다. 앞서 받은 앞 게임 기록의 검증부터 마친다.
         await this.auditTask;
         for (const l of this.listeners.full) l();
         break;
       case "kicked":
-        if (!this.fromHost(from)) return;
+        if (
+          !this.fromHost(from) &&
+          !(await this.isGenuineRefusal(from, message))
+        )
+          return;
         this.kicked = true;
         this.leaveTransport();
         for (const l of this.listeners.kicked) l();
