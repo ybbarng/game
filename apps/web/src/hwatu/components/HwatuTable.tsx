@@ -11,7 +11,6 @@ import {
 } from "@/components/card-fx";
 import { BAR_BUTTON } from "@/components/GameSettingsMenu";
 import { BACK_BUTTON } from "@/components/hit-area";
-import { ConnectionNotices, InvalidBanner } from "@/components/OnlineAlerts";
 import { SAFE_STAGE } from "@/components/safe-area";
 import {
   MISSION_PAD_VALUE,
@@ -269,10 +268,13 @@ export function HwatuBoard({
  */
 export function HwatuEndBox({
   rect,
+  alerts,
   main,
   side,
 }: {
   rect: Rect;
+  /** 검증 결과 띠와 연결 알림. 상자 위에 띄우면 결과와 단추를 가려 맨 위에 넣는다 */
+  alerts?: ReactNode;
   /** 결과·단추 */
   main: ReactNode;
   /** 점수표·검증 줄 */
@@ -288,33 +290,36 @@ export function HwatuEndBox({
       className="wrap-anywhere pop-in absolute z-[200] flex overflow-y-auto break-keep rounded-[2rem] bg-black/60 p-2 backdrop-blur-sm"
       style={at(rect)}
     >
-      <div
-        className={cn(
-          "m-auto flex w-full items-center justify-center gap-2",
-          wide ? "flex-row" : "flex-col",
-        )}
-      >
+      <div className="m-auto flex w-full flex-col gap-2">
+        {alerts}
         <div
           className={cn(
-            "flex min-w-0 flex-col items-center gap-2",
-            wide
-              ? "flex-1 [&_[role=status]]:text-xl"
-              : rect.w < 340
-                ? "[&_[role=status]]:text-xl"
-                : "[&_[role=status]]:text-2xl",
-            low &&
-              "gap-1 [&_[data-outcome]]:border-0 [&_[data-outcome]]:bg-transparent [&_[data-outcome]]:py-0 [&_[data-outcome]]:shadow-none",
+            "flex w-full items-center justify-center gap-2",
+            wide ? "flex-row" : "flex-col",
           )}
         >
-          {main}
-        </div>
-        <div
-          className={cn(
-            "flex w-full max-w-md flex-col gap-1",
-            wide && "min-w-0 flex-1",
-          )}
-        >
-          {side}
+          <div
+            className={cn(
+              "flex min-w-0 flex-col items-center gap-2",
+              wide
+                ? "flex-1 [&_[role=status]]:text-xl"
+                : rect.w < 340
+                  ? "[&_[role=status]]:text-xl"
+                  : "[&_[role=status]]:text-2xl",
+              low &&
+                "gap-1 [&_[data-outcome]]:border-0 [&_[data-outcome]]:bg-transparent [&_[data-outcome]]:py-0 [&_[data-outcome]]:shadow-none",
+            )}
+          >
+            {main}
+          </div>
+          <div
+            className={cn(
+              "flex w-full max-w-md flex-col gap-1",
+              wide && "min-w-0 flex-1",
+            )}
+          >
+            {side}
+          </div>
         </div>
       </div>
     </div>
@@ -337,21 +342,16 @@ export function HwatuVerifyLines() {
   );
 }
 
-/** 온라인 판 위쪽 알림: 암호화방 띠, 공정성 검증 실패, 연결 끊김·방장 나감(「처음으로」) */
+/**
+ * 온라인 판 위쪽 알림: 암호화방 띠와 `BoardOnlineAlerts`. 판 끝 결과 상자가 떠 있으면 `BoardOnlineAlerts`는 상자
+ * 안(`HwatuEndBox` `alerts`)에 둔다
+ */
 export function HwatuOnlineNotes({
   rect,
   children,
-  reconnecting,
-  hostLeft,
-  invalid,
-  onExit,
 }: {
   rect: Rect;
   children: ReactNode;
-  reconnecting: boolean;
-  hostLeft: boolean;
-  invalid: string | null;
-  onExit: () => void;
 }) {
   return (
     <div
@@ -359,12 +359,6 @@ export function HwatuOnlineNotes({
       style={{ left: rect.x, width: rect.w, top: rect.y + 6 }}
     >
       {children}
-      <InvalidBanner invalid={invalid} />
-      <ConnectionNotices
-        reconnecting={reconnecting}
-        hostLeft={hostLeft}
-        onExit={onExit}
-      />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
 import { KeepJosa } from "@/components/KeepJosa";
+import { BoardOnlineAlerts } from "@/components/OnlineAlerts";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
@@ -478,6 +479,16 @@ export function GostopTable({
   const threshold = goThreshold(view.rules);
   const { center, hud } = layout;
 
+  // 결과 상자가 떠 있으면 온라인 알림은 상자 안에 둔다
+  const boxed = ended && !bannerUp;
+  const alerts = online && (
+    <BoardOnlineAlerts
+      invalid={invalid}
+      reconnecting={reconnecting}
+      hostLeft={hostLeft}
+      onExit={onExit}
+    />
+  );
   const outcomeView = (
     <RoundOutcome
       outcome={outcome}
@@ -665,9 +676,10 @@ export function GostopTable({
       </HwatuBoard>
 
       {/* 판 끝 결과 상자(판이 낮으면 비는 손패 줄까지 넓힌다) */}
-      {ended && !bannerUp && (
+      {boxed && (
         <HwatuEndBox
-          rect={endBoxRect(layout, stage.height, view.retired)}
+          rect={endBoxRect(layout, stage.height, view.retired, hostLeft)}
+          alerts={alerts}
           main={
             <>
               {outcomeView}
@@ -693,14 +705,9 @@ export function GostopTable({
       )}
 
       {online && (
-        <HwatuOnlineNotes
-          rect={center}
-          reconnecting={reconnecting}
-          hostLeft={hostLeft}
-          invalid={invalid}
-          onExit={onExit}
-        >
+        <HwatuOnlineNotes rect={center}>
           <FairBar me={me} over={view.phase === "gameOver"} />
+          {!boxed && alerts}
         </HwatuOnlineNotes>
       )}
 

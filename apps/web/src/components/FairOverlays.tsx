@@ -13,8 +13,51 @@ import { KeepJosa } from "./KeepJosa";
 import { LateKeys } from "./LateKeys";
 
 /**
- * 멘탈 포커 판의 화면 위 표시. 마이티와 하트가 함께 쓴다.
- * - 부정 감지: 누가, 무엇을. 내 기기가 찾은 것과 방장이 알린 것을 구분한다
+ * 부정 감지: 누가, 무엇을. 내 기기가 찾은 것과 방장이 알린 것을 구분한다. 마이티와 하트가 판 위쪽 알림
+ * 칸(`TableOnlineAlerts`)에 넣는다
+ */
+export function IncidentAlert({
+  incident,
+  whoName,
+}: {
+  incident: IncidentState | null;
+  whoName: (seat: number) => string;
+}) {
+  if (!incident) return null;
+  return (
+    <div
+      role="alert"
+      className="wrap-anywhere flex w-fit max-w-full items-center gap-3 break-keep rounded-xl border border-rose-300/60 bg-rose-800/95 px-4 py-2 text-sm shadow-2xl"
+    >
+      <Police searching={incident.pending === true} />
+      <div className="min-w-0 text-center">
+        <div className="font-bold">
+          ⚠ 부정 감지 —{" "}
+          {incident.pending
+            ? "누가 했는지 확인하는 중…"
+            : incident.seat === null
+              ? "누군지는 가릴 수 없어요."
+              : whoName(incident.seat)}
+        </div>
+        <div className="mt-0.5 text-xs opacity-90">
+          <KeepJosa text={incident.reason} />
+        </div>
+        <div className="mt-1 text-[11px] opacity-75">
+          <KeepJosa
+            text={
+              incident.own
+                ? "내 기기가 직접 확인한 거예요. 이 판을 멈췄어요."
+                : "판을 진행하는 방장 기기가 찾아 판을 멈췄어요(내 기기는 따로 확인하지 못했어요)."
+            }
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 멘탈 포커 판의 화면 위 표시. 마이티와 하트가 함께 쓴다(부정 감지는 `IncidentAlert`).
  * - 모두 함께 섞는 동안: 가운데 덱이 갈라졌다 합쳐지기를 되풀이한다. 무엇을 하는지는 위 상태 막대에 쓴다(`FairStatus`)
  * - 연결이 끊긴 사람: 컴퓨터가 대신할 수 없어 기다린다. 방장은 게임을 끝낼 수 있고,
  *   오래 기다리면 남은 사람이 투표한다(과반이 끝내기를 고르면 끝난다)
@@ -32,7 +75,6 @@ export function FairOverlays({
   center,
   card,
   deckCount,
-  top,
 }: {
   incident: IncidentState | null;
   /** 섞는 중(나눠 주는 연출 중이면 null로 넘긴다) */
@@ -47,42 +89,9 @@ export function FairOverlays({
   center: Point;
   card: Size;
   deckCount: number;
-  /** 경고를 띄울 높이(위 막대 아래) */
-  top: number;
 }) {
   return (
     <>
-      {incident && (
-        <div
-          role="alert"
-          className="absolute inset-x-0 wrap-anywhere z-[345] mx-auto flex w-fit max-w-[94%] items-center gap-3 break-keep rounded-xl border border-rose-300/60 bg-rose-800/95 px-4 py-2 text-sm shadow-2xl"
-          style={{ top }}
-        >
-          <Police searching={incident.pending === true} />
-          <div className="min-w-0 text-center">
-            <div className="font-bold">
-              ⚠ 부정 감지 —{" "}
-              {incident.pending
-                ? "누가 했는지 확인하는 중…"
-                : incident.seat === null
-                  ? "누군지는 가릴 수 없어요."
-                  : whoName(incident.seat)}
-            </div>
-            <div className="mt-0.5 text-xs opacity-90">
-              <KeepJosa text={incident.reason} />
-            </div>
-            <div className="mt-1 text-[11px] opacity-75">
-              <KeepJosa
-                text={
-                  incident.own
-                    ? "내 기기가 직접 확인한 거예요. 이 판을 멈췄어요."
-                    : "판을 진행하는 방장 기기가 찾아 판을 멈췄어요(내 기기는 따로 확인하지 못했어요)."
-                }
-              />
-            </div>
-          </div>
-        </div>
-      )}
       {shuffling &&
         !incident &&
         shuffling !== "wait" &&

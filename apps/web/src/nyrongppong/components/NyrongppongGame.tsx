@@ -16,6 +16,7 @@ import { cardHeight, cardWidth, HWATU_SHAPE } from "@/components/card-fx";
 import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
+import { BoardOnlineAlerts } from "@/components/OnlineAlerts";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
@@ -483,6 +484,16 @@ export function NyrongppongGame({
   const { center, hud } = layout;
   const { width: pileW, countOnCard } = pileSize(layout);
   const myHand = roundOver && result ? (result.hands[me] ?? []) : view.hand;
+  // 결과 상자가 떠 있으면 온라인 알림은 상자 안에 둔다
+  const boxed = roundOver && !bannerUp;
+  const alerts = online && (
+    <BoardOnlineAlerts
+      invalid={invalid}
+      reconnecting={reconnecting}
+      hostLeft={hostLeft}
+      onExit={onExit}
+    />
+  );
   const outcomeView = (
     <RoundOutcome
       outcome={outcome}
@@ -651,9 +662,10 @@ export function NyrongppongGame({
       </HwatuBoard>
 
       {/* 판 끝 결과 상자(판이 낮으면 비는 손패 줄까지 넓힌다) */}
-      {roundOver && !bannerUp && (
+      {boxed && (
         <HwatuEndBox
-          rect={endBoxRect(layout, stage.height, view.retired)}
+          rect={endBoxRect(layout, stage.height, view.retired, hostLeft)}
+          alerts={alerts}
           main={
             <>
               {outcomeView}
@@ -696,14 +708,9 @@ export function NyrongppongGame({
       )}
 
       {online && (
-        <HwatuOnlineNotes
-          rect={center}
-          reconnecting={reconnecting}
-          hostLeft={hostLeft}
-          invalid={invalid}
-          onExit={onExit}
-        >
+        <HwatuOnlineNotes rect={center}>
           <FairBar me={me} over={view.phase === "gameOver"} />
+          {!boxed && alerts}
         </HwatuOnlineNotes>
       )}
 
