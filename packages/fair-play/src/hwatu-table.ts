@@ -655,6 +655,46 @@ export const DECK_STEP_CHANGED = "방장이 더미 카드를 연 뒤에 둘 것�
 export const DECK_STEP_UNKNOWN =
   "방장이 더미를 열 때 무엇을 두는지 알리지 않아, 그대로 뒀는지 확인하지 못했어요.";
 
+/** 기록에 엔진이 읽지 못하는 행동이 있다 */
+const UNREADABLE_ACTION = "방장 기록에 규칙에 없는 행동이 있어요.";
+
+/** 카드 대신 자리 표만 넣은 판 패(진짜 패를 아직 모르는 판) */
+function dummyPreset(shape: { hands: number[]; floor: number }): PresetDeal {
+  const layout = hwatuLayout(shape.hands, shape.floor);
+  return {
+    hands: layout.hands.map((s) => s.map(tokenOf)),
+    floor: layout.floor.map(tokenOf),
+    deck: layout.deck.map(tokenOf),
+  };
+}
+
+/** 다음 판 패만 있으면 이 행동으로 다음 판이 시작되나. 패 대신 자리 표를 넣어 본다 */
+function opensNextRound<
+  Rules,
+  State,
+  View extends HwatuViewLike,
+  Action,
+  Event,
+>(
+  spec: HwatuFairSpec<Rules, State, View, Action, Event>,
+  rules: Rules,
+  seed: number,
+  state: State,
+  { seat, action }: HwatuLogged<Action>,
+): boolean {
+  const round = spec.roundOf(state);
+  const input = spec.withPreset(
+    state,
+    dummyPreset(spec.layout(rules, seed, round + 1)),
+  );
+  try {
+    const result = spec.step(input, seat, realHwatuAction(action));
+    return result.ok && spec.roundOf(result.state) !== round;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 판마다의 진짜 패로 기록을 처음부터 다시 돌린다. 아직 패를 모르는 판에 들어서면 거기서 멈춘다.
  * `requests`(판 → 방장이 연 더미 자리)가 있으면 더미를 엔진이 쓴 대로만 열었는지도 본다
@@ -715,8 +755,11 @@ export function checkHwatuReplay<
     try {
       result = spec.step(input, entry.seat, realHwatuAction(entry.action));
     } catch {
-      // 다음 판 패를 아직 모른다(그 판을 시작하는 걸음).
-      return passed(index);
+      // 다음 판 패를 아직 모르면, 그 판을 시작하는 걸음에서 멈춘다.
+      if (!next && opensNextRound(spec, rules, seed, state, entry))
+        return passed(index);
+      // 방장은 엔진이 읽지 못한 행동을 거절하므로 기록에 남지 않는다.
+      return { ok: false, index, seat: 0, reason: UNREADABLE_ACTION };
     }
     if (!result.ok)
       return {
@@ -1149,13 +1192,7 @@ export class HwatuHostTable<
 
   /** 아직 섞지 않은 다음 판 자리(미리 돌려 보기에서 판이 바뀌는지만 본다) */
   private dummyPreset(round: number): PresetDeal {
-    const shape = this.spec.layout(this.rules, this.seed, round);
-    const layout = hwatuLayout(shape.hands, shape.floor);
-    return {
-      hands: layout.hands.map((s) => s.map(tokenOf)),
-      floor: layout.floor.map(tokenOf),
-      deck: layout.deck.map(tokenOf),
-    };
+    return dummyPreset(this.spec.layout(this.rules, this.seed, round));
   }
 
   receive(message: FairWire | FairControl, from: number): void {
