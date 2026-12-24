@@ -768,8 +768,10 @@ function ViewStep({ onDone }: { onDone: () => void }) {
   const settings = useCubeSettings();
   const noKeyboard = useNoKeyboard();
   const start = useMemo(() => solvedCube(3), []);
-  const back = settings.backView;
-  // 뒷면 보기를 끈 사람은 뒤 면 찾기를 건너뛴다
+  // 거울 판이 실제로 보이나: 설정이 거울이어도 좁은 휴대폰(320px)과 3D를 못 그리는 기기에는 없다. 큐브가 알리기 전에는 없는 것으로 둔다
+  const [fits, setFits] = useState(false);
+  const back = fits ? settings.backView : "off";
+  // 거울 판이 없으면 뒤 면 찾기를 건너뛴다. 휴대폰을 눕혀 거울 판이 나오면 다시 묻는다
   const [seen, setSeen] = useState<number[]>([]);
   const [miss, setMiss] = useState<string | null>(null);
   const backDone = back === "off" || seen.length >= BACK_FACES.length;
@@ -819,6 +821,7 @@ function ViewStep({ onDone }: { onDone: () => void }) {
             mask={null}
             settings={settings}
             marks={faceMarks(seen, "right")}
+            onMirrorFits={setFits}
             onSticker={(sticker) => {
               if (ask === undefined) return;
               const face = Math.floor(sticker / 9);
@@ -847,6 +850,7 @@ function ViewStep({ onDone }: { onDone: () => void }) {
             mask={null}
             settings={settings}
             onPassed={onDone}
+            onMirrorFits={setFits}
           />
         </>
       )}

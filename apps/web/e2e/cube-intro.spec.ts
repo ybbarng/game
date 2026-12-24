@@ -1,5 +1,5 @@
-import { no3d } from "./cube";
-import { expect, test } from "./test";
+import { inputReady, keysFor, no3d, useNotationKeys } from "./cube";
+import { expect, type Page, test } from "./test";
 import {
   brokenWords,
   closeBracketSplits,
@@ -7,6 +7,53 @@ import {
   overflowingGlue,
   symbolSplits,
 } from "./word-wrap";
+
+/** 3D 코드를 받지 못한 기기처럼. 막은 요청 수를 돌려준다 */
+async function no3dFile(page: Page): Promise<() => number> {
+  let blocked = 0;
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (!body.includes("THREE.WebGLRenderer"))
+      return route.fulfill({ response, body });
+    blocked++;
+    return route.abort();
+  });
+  return () => blocked;
+}
+
+test.describe("3D가 없는 「보는 법」", () => {
+  // `page.route`로 받는 파일을 막는다
+  test.use({ serviceWorkers: "block" });
+  for (const how of ["3D를 못 그리는 기기", "3D 코드를 받지 못한 기기"])
+    test(`사이트 쓰는 법 「보는 법」: ${how}에서도 해 보기가 그대로 있고 끝까지 할 수 있다`, {
+      tag: "@only-desktop",
+    }, async ({ page }) => {
+      await useNotationKeys(page);
+      const blocked = how.includes("코드") ? await no3dFile(page) : null;
+      if (!blocked) await no3d(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/cube/intro");
+      await page
+        .getByRole("navigation", { name: "안내 차례" })
+        .getByText("보는 법")
+        .click();
+      const view = page.locator("[data-intro-step='view']");
+      const look = view.locator("[data-act='look']");
+      await expect(look).toBeVisible();
+      // 해 보기에 표시를 달아, 큐브가 그림으로 바뀐 뒤에도 같은 상자인지 본다(거울 문제와 서로 바뀌면 새 상자가 된다)
+      await look.evaluate((el) => el.setAttribute("data-same-look", ""));
+      const same = view.locator("[data-same-look]");
+      await expect(same.locator("[data-cube-no3d]")).toBeVisible();
+      await expect(view.locator("[data-intro-mirror]")).toHaveCount(0);
+      await expect(view).not.toContainText("거울에서");
+      await inputReady(page);
+      for (const key of keysFor("x")) await page.keyboard.press(key);
+      await expect(same).toHaveAttribute("data-act-passed", "");
+      await expect(view).toHaveAttribute("data-intro-done", "");
+      if (blocked) expect(blocked()).toBeGreaterThan(0);
+    });
+});
 
 test("사이트 쓰는 법 「키 배치」: 가장 좁은 휴대폰에서 손 이름과 손가락 설명이 낱말 중간에서 갈리지 않는다", {
   tag: "@only-desktop",

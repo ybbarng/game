@@ -6,6 +6,7 @@ import { afterShownFrames, whenGpuDone } from "@/lib/first-draw";
 import { PATTERN_INK, patternShape, type StickerPattern } from "../item-look";
 import { pictureRight, pictureUp, twistOf } from "../picture/geometry";
 import { type MarkArt, markArtOf, type PictureMark } from "../picture/mark";
+import { rememberDraw } from "./can-draw";
 import {
   cubiePositions,
   inMove,
@@ -493,7 +494,14 @@ export class CubeView {
   private height = 1;
 
   static create(canvas: HTMLCanvasElement, options: CubeViewOptions): CubeView {
-    return new CubeView(canvas, options);
+    try {
+      const view = new CubeView(canvas, options);
+      rememberDraw(true);
+      return view;
+    } catch (e) {
+      rememberDraw(false);
+      throw e;
+    }
   }
 
   private constructor(canvas: HTMLCanvasElement, o: CubeViewOptions) {

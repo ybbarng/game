@@ -1,5 +1,6 @@
 import { goStep, goToStep } from "./cube";
 import { expect, type Page, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /**
  * 3D 길 확인(2026-11-04, #1 느린 시험 줄이기와 함께). 다른 큐브 화면 시험은 시간을 아끼려고 「3D 끄기」(e2e/cube.ts
@@ -208,6 +209,99 @@ test("3D: 첫 화면 연출이 숨었다 돌아와 WebGL 문맥을 잃었으면 
   );
   await expect(hero.locator("[data-hero-poster]")).toHaveCount(0);
   await expect(hero.locator("[data-hero-label]")).not.toHaveText("");
+});
+
+/** 강 본문에 `word`가 한 번이라도 나온 글을 모은다. 페이지를 열기 전에 부른다 */
+async function watchBody(page: Page, word: string): Promise<void> {
+  await page.addInitScript((w) => {
+    const seen: string[] = [];
+    (window as { __bodyTexts?: string[] }).__bodyTexts = seen;
+    new MutationObserver(() => {
+      const text = document.querySelector("[data-step-body]")?.textContent;
+      if (text?.includes(w)) seen.push(text);
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  }, word);
+}
+const bodyTexts = (page: Page) =>
+  page.evaluate(() => (window as { __bodyTexts?: string[] }).__bodyTexts);
+
+test("3D: 거울 판이 있는 폭에서는 처음 연 찾기 쪽이 처음부터 거울을 말한다", async ({
+  page,
+}) => {
+  await skipSplash(page);
+  await watchBody(page, "(뒤쪽은 끌어서 둘러보고)");
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto("/cube/learn/444-centers");
+  await goToStep(page, "find");
+  await expect(
+    page.locator("[data-cube-still] [data-cube-canvas][data-cube-drawn]"),
+  ).toHaveAttribute("data-cube-mirror", "on", SCENE);
+  await expect(page.locator("[data-step-body]")).toContainText(
+    "(뒤쪽은 거울에서)",
+  );
+  expect(await bodyTexts(page)).toEqual([]);
+});
+
+test("3D: 거울 판이 없는 가장 좁은 휴대폰에서는 글도 거울 대신 끌어 둘러보라고 한다", async ({
+  page,
+}) => {
+  await skipSplash(page);
+  // 찾기 쪽을 처음 열 때부터, 다른 쪽에 갔다 올 때까지 「거울에서」로 바뀌었다 돌아오지 않는다
+  await watchBody(page, "거울에서");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/cube/learn/444-centers");
+  await goToStep(page, "find");
+  const canvas = page.locator(
+    "[data-cube-still] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
+  );
+  const body = page.locator("[data-step-body]");
+  await expect(canvas).toBeVisible(SCENE);
+  await expect(canvas).not.toHaveAttribute("data-cube-mirror", "on");
+  await expect(body).toContainText("(뒤쪽은 끌어서 둘러보고)");
+  await goStep(page, 1);
+  await expect(body).not.toContainText("뒤쪽은");
+  await goToStep(page, "find");
+  await expect(canvas).toBeVisible(SCENE);
+  await expect(body).toContainText("(뒤쪽은 끌어서 둘러보고)");
+  expect(await bodyTexts(page)).toEqual([]);
+  // 폭이 넓어져 거울 판이 나오면 글도 거울을 말한다
+  await page.setViewportSize({ width: 390, height: 640 });
+  await expect(canvas).toHaveAttribute("data-cube-mirror", "on", SCENE);
+  await expect(body).toContainText("(뒤쪽은 거울에서)");
+});
+
+test("3D: 가장 좁은 휴대폰에서 사이트 쓰는 법은 없는 거울 판을 설명하거나 누르게 하지 않는다", async ({
+  page,
+}) => {
+  await skipSplash(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/cube/intro");
+  await page
+    .getByRole("navigation", { name: "안내 차례" })
+    .getByText("보는 법")
+    .click();
+  const view = page.locator("[data-intro-step='view']");
+  await expect(view).toContainText("초록 면이 위로 오게");
+  await expect(view.locator("[data-intro-mirror]")).toHaveCount(0);
+  await expect(view).not.toContainText("거울에서");
+  await expect(
+    view.locator("[data-cube-canvas][data-cube-ready][data-cube-drawn]"),
+  ).toBeVisible(SCENE);
+  // 큐브 위 안내 한 줄도 낱말 중간에서 갈리지 않는다(「돌 / 려 보세요」)
+  const words = await brokenWords(view.getByRole("status"));
+  expect(words.checked).toBe(1);
+  expect(words.broken).toEqual([]);
+  // 휴대폰을 눕혀 거울 판이 나오면 거울 설명과 뒤 면 찾기가 돌아오고, 세우면 다시 없어진다
+  await page.setViewportSize({ width: 640, height: 320 });
+  await expect(view.locator("[data-intro-mirror]")).toBeVisible();
+  await expect(view).toContainText("거울에서 뒤 면의 스티커를 눌러 보세요.");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(view.locator("[data-intro-mirror]")).toHaveCount(0);
+  await expect(view).toContainText("초록 면이 위로 오게");
 });
 
 test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾는다", async ({

@@ -6,6 +6,7 @@ import {
   lessonBackView,
   MIRROR_MIN_WIDTH,
   MIRROR_VIEW_MIN_WIDTH,
+  mirrorFits,
 } from "./back-view";
 import { COURSES } from "./learn";
 import { DEFAULT_SETTINGS } from "./settings";
@@ -30,6 +31,14 @@ describe("뒷면 보기 고르기", () => {
     expect(backViewFor("mirror", w, true, w)).toBe("mirror");
     expect(backViewFor("mirror", w - 1, true, w)).toBe("off");
     expect(backViewFor("off", 800, true, w)).toBe("off");
+  });
+
+  it("거울 판이 들어가는지는 폭을 잰 뒤에만 안다. 3D를 못 그리면 바로 없다고 안다", () => {
+    expect(mirrorFits(null, true)).toBeNull();
+    expect(mirrorFits(MIRROR_MIN_WIDTH - 1, true)).toBe(false);
+    expect(mirrorFits(MIRROR_MIN_WIDTH, true)).toBe(true);
+    expect(mirrorFits(null, false)).toBe(false);
+    expect(mirrorFits(800, false)).toBe(false);
   });
 
   it("강 안 큐브는 설정이 거울이고 해 보기 「거울」 스위치가 켜졌을 때만 거울", () => {

@@ -1,12 +1,6 @@
-// 배우기 문제의 물음이 「○○가 △△에 있어요」라고 말한 상황과 그림(`setup`)이 같은지 엔진으로 본다. 물음은 조각 자리를
-// 말하는데 그림은 섞은 그대로이거나 맞춘 큐브여서, 그림을 보고 풀 수 없던 문제 열아홉이 있었다(2026-12-24).
-import {
-  applyMoves,
-  cubeTopology,
-  faceColors,
-  parseMoves,
-  solvedCube,
-} from "@game/cube-engine";
+// 배우기 문제의 물음이 「○○가 △△에 있어요」라고 말한 상황과 그림(`setup`)이 같은지 엔진으로 본다.
+// 여기서 견주지 않는 물음은 quiz-answers-*.test.ts가 견주거나, 까닭과 함께 quiz-answers.test.ts의 목록에 있다.
+import { applyMoves, cubeTopology, parseMoves } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
@@ -16,78 +10,16 @@ import { COURSES } from "./courses";
 import { stepPicture } from "./interact";
 import { maskFor, placedTopCorners } from "./judge";
 import { sendCorners } from "./lessons-bld";
-import type { LessonStep } from "./types";
+import { FACE, look, pictureOf, quizOf, wing } from "./quiz-fixture";
 import { badEdges, pieceAt, pieceSolved } from "./zz-path";
 
-const FACE = "URFDLB";
 const [W, R, G, Y, O, B] = [0, 1, 2, 3, 4, 5];
-
-const QUIZZES = COURSES.flatMap((c) =>
-  c.lessons.flatMap((l) =>
-    l.steps.flatMap((step, i) =>
-      step.quiz
-        ? [
-            {
-              where: `${l.id} ${i + 1}쪽`,
-              lesson: l.id,
-              size: l.size,
-              step: step as LessonStep,
-              question: step.quiz.question,
-            },
-          ]
-        : [],
-    ),
-  ),
-);
 
 /** 그 강에서 물음에 이 글이 든 문제의 그림 */
 function picture(lesson: string, text: string) {
-  const found = QUIZZES.filter(
-    (q) => q.lesson === lesson && q.question.includes(text),
-  );
-  expect(found.map((q) => q.where)).toHaveLength(1);
-  const { size, step } = found[0] as (typeof QUIZZES)[number];
-  const setup = step.setup;
-  if (!setup || !("alg" in setup)) throw new Error(`그림이 없다: ${text}`);
-  return look(
-    size,
-    applyMoves(size, solvedCube(size), parseMoves(size, setup.alg)),
-  );
-}
-
-/** 그 큐브의 스티커 색 읽기 */
-function look(size: number, state: PuzzleState) {
-  const topo = cubeTopology(size);
-  const colors = faceColors(size, state);
-  /** 면과 좌표(x 오른쪽, y 위, z 앞. 가장자리 면의 좌표는 그대로 두고 나머지 둘만 견준다)의 스티커 색 */
-  const at = (face: string, x: number, y: number, z: number) => {
-    const p = topo.stickers.findIndex(
-      (s) =>
-        FACE[s.face] === face &&
-        [x, y, z].every((v, k) => {
-          const axis = { U: 1, D: 1, F: 2, B: 2, R: 0, L: 0 }[face];
-          return k === axis || s.position[k] === v;
-        }),
-    );
-    if (p < 0) throw new Error(`자리 없음 ${face} ${x},${y},${z}`);
-    return colors[p];
-  };
-  return { state, at, colors, topo };
-}
-
-/** 가운데 줄 날개: 줄(앞-오른쪽 등)과 위·아래 → 두 면의 색 */
-function wing(
-  p: ReturnType<typeof picture>,
-  line: "FR" | "FL" | "BR" | "BL",
-  y: number,
-  edge: number,
-): number[] {
-  const x = line[1] === "R" ? edge : -edge;
-  const z = line[0] === "F" ? edge : -edge;
-  return [
-    p.at(line[0] as string, x, y, 0) as number,
-    p.at(line[1] as string, 0, y, z) as number,
-  ].sort();
+  const quiz = quizOf(lesson, text);
+  if (!quiz.step.setup) throw new Error(`그림이 없다: ${quiz.where}`);
+  return pictureOf(quiz);
 }
 
 describe("3×3 문제 그림", () => {
@@ -279,9 +211,7 @@ describe("큰 큐브 문제 그림", () => {
 describe("색 배치를 묻는 문제: 물음이 말한 조각만 보이고 답은 가린다", () => {
   /** 그 문제에서 색이 보이는 스티커의 면 */
   const shown = (lesson: string, text: string) => {
-    const { size, step } = QUIZZES.find(
-      (q) => q.lesson === lesson && q.question.includes(text),
-    ) as (typeof QUIZZES)[number];
+    const { size, step } = quizOf(lesson, text);
     const topo = cubeTopology(size);
     return (maskFor(size, step.mask) ?? topo.stickers.map(() => "visible"))
       .flatMap((v, s) =>
@@ -318,19 +248,4 @@ it("문제 그림은 가까운 쪽의 가리기를 물려받아 말한 조각을
     ),
   );
   expect(new Set(inherited)).toEqual(INHERITS_OK);
-});
-
-/** 상황을 말로 주지만 맞춘 큐브에서 물음이 말한 조각만 보이면 되거나(바로 위 시험) 특정한 상황이 아닌 문제 */
-const NO_PICTURE_OK = new Set([
-  "222-intro 2쪽", // 흰-초록-주황 코너 블럭이 앞-왼쪽 위(그 블럭만 보인다)
-  "444-centers 10쪽", // 흰 면이 위, 초록이 앞(그 두 센터만 보인다)
-  "big67-centers 9쪽", // 옆면을 만드는 동안 쓰지 않는 수(어느 상황이든 같다)
-]);
-
-it("상황을 말하는 물음에 그림을 빠뜨리지 않았다(그림이 물음과 같은지는 위 시험들이 본다)", () => {
-  const bare = QUIZZES.filter(
-    (q) =>
-      !q.step.setup && !q.step.cases && /요\. |있으면|그럴 때/.test(q.question),
-  ).map((q) => q.where);
-  expect(new Set(bare)).toEqual(NO_PICTURE_OK);
 });

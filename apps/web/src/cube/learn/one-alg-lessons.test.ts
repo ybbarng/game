@@ -20,6 +20,7 @@ import { goalMet, maskFor } from "./judge";
 import { ONE_ALG_333 } from "./lessons-one-alg";
 import {
   bottomYellows,
+  EDGE_FLIP,
   edgesMatched,
   edgesUp,
   nextOneAlgStep,
@@ -220,12 +221,12 @@ describe("고르기 문제의 답 = 그림 상황", () => {
     expect(edgesUp(s).sort()).toEqual(["L", "R"]);
   });
 
-  it("노란 십자 점 쪽은 세 번이고, 점에서 한 번 친 그림은 앞과 오른쪽 ㄱ자다", () => {
-    const after = stateOf(stepWith("333-one-alg-eo", "늘 앞과 오른쪽에"));
-    expect(edgesUp(after).sort()).toEqual(["F", "R"]);
-    const dot = stateOf(stepWith("333-one-alg-eo", "점이에요"));
+  it("노란 십자 점 쪽은 그림이 점이고 세 번이며, 한 번 치면 앞과 오른쪽 ㄱ자다", () => {
+    const dot = stateOf(stepWith("333-one-alg-eo", "늘 앞과 오른쪽에"));
     expect(edgesUp(dot)).toEqual([]);
     expect(runOneAlgStage("eo", dot).steps.length).toBe(3);
+    const after = applyMoves(3, dot, parseMoves(3, EDGE_FLIP));
+    expect(edgesUp(after).sort()).toEqual(["F", "R"]);
   });
 
   it("위 엣지 위치 첫 쪽: 제자리 엣지 블럭은 앞 하나", () => {
