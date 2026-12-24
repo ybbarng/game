@@ -284,7 +284,7 @@
 - 시험
   - 열쇠를 내는 때: `net/early-keys-trick.test.ts`(마이티·하트), `hwatu/early-keys.test.ts`(고스톱·민화투·나이롱뽕), `onecard/early-keys.test.ts`. 빠진 열쇠는 `net/lost-pair-keys.test.ts`.
   - 약속: `onecard/promised-end.test.ts`·`promised-end-reload.test.ts`, `hwatu/nyrongppong-promised-end.test.ts`, 더미 셈 `onecard-promised-retire.test.ts`.
-  - 게임 끝 결과를 정하는 표는 `net/end-verdict.test.ts`. 열리지 않은 판은 `withheld-keys.test.ts`와 `unreached-round.test.ts`(각각 `net/`·`hwatu/`), 다시 섞던 중에 그만둔 판은 `onecard/quit-while-reshuffling.test.ts`, 섞은 덱이 빠진 판은 `omitted-chains.test.ts`(`net/`·`hwatu/`), 예전 화면의 방장은 `onecard/outdated-host.test.ts`. 새로고침이 겹친 정직한 방은 `net/both-reload.test.ts`, 느린 방장은 `net/slow-host-end.test.ts`. 마지막 턴에 새로고침한 참가자는 `net/last-turn-end.test.ts`.
+  - 게임 끝 결과를 정하는 표는 `net/end-verdict.test.ts`. 열리지 않은 판은 `withheld-keys.test.ts`와 `unreached-round.test.ts`(각각 `net/`·`hwatu/`), 다시 섞던 중에 그만둔 판은 `onecard/quit-while-reshuffling.test.ts`, 다시 섞은 뒤 끊긴 사람이 있는 판은 `onecard/away-after-reshuffle.test.ts`, 섞은 덱이 빠진 판은 `omitted-chains.test.ts`(`net/`·`hwatu/`), 예전 화면의 방장은 `onecard/outdated-host.test.ts`. 새로고침이 겹친 정직한 방은 `net/both-reload.test.ts`, 느린 방장은 `net/slow-host-end.test.ts`. 마지막 턴에 새로고침한 참가자는 `net/last-turn-end.test.ts`.
   - 실제로 끝난 걸음 앞에서 늘 끝날 수 있다고 보는지는 `onecard/fair-ends-next.test.ts`와 나이롱뽕 `card-table-sim.ts`, 판단만은 `key-release.test.ts`·`release-check.test.ts`.
 
 ### 마지막 턴: 판 전체를 진짜 카드로 다시 계산하고 누구 탓인지 짚는다

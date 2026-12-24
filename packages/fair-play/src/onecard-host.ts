@@ -834,10 +834,10 @@ export class OnecardGuestSeat<
   owing(_round: number): number[] {
     if (this.deals.has(ROUND)) return [];
     const quit = this.pieceAtQuit();
-    const late = this.deck
-      .dealsOf(ROUND)
-      .filter((piece) => piece !== quit)
-      .flatMap((piece) => this.device.othersOwing(piece));
+    const late = this.deck.dealsOf(ROUND).flatMap((piece) => {
+      const devices = this.device.othersOwing(piece);
+      return piece === quit && devices.includes(0) ? [] : devices;
+    });
     return [...new Set(late)];
   }
 
@@ -852,8 +852,9 @@ export class OnecardGuestSeat<
   }
 
   /**
-   * 그만둔 게임에서 마지막으로 다시 섞은 조각. 그 조각의 열쇠는 없는 것이 정상일 수 있다. 내 기기에서는 다 섞었어도 마지막
-   * 단계가 방장에게 닿기 전에 그만뒀을 수 있다. 방장은 다 섞기 전에 더미를 열라고 하니 그 요청으로는 가리지 못한다
+   * 그만둔 게임에서 마지막으로 다시 섞은 조각. 그 조각의 방장 열쇠는 없는 것이 정상일 수 있다. 내 기기에서는 다 섞었어도
+   * 마지막 단계가 방장에게 닿기 전에 그만뒀을 수 있다. 방장은 다 섞기 전에 더미를 열라고 하니 그 요청으로는 가리지 못한다.
+   * 방장이 제 열쇠를 냈으면 섞기는 끝났으니, 남은 기기가 열지 않은 것이다
    */
   private pieceAtQuit(): number | null {
     if (!isRetired(this.last)) return null;
