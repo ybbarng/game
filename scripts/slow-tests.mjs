@@ -24,9 +24,9 @@ import {
 export const LABEL = "slow-test";
 const STATE_OPEN = "<!-- slow-tests-state";
 const STATE_CLOSE = "-->";
-/** 숨긴 기록이 이보다 크면 줄인다: 기준을 넘은 적 없는 시험부터, 그래도 크면 옛 실행부터(update) */
-const STATE_MAX_CHARS = 45_000;
-/** GitHub 이슈 본문 상한은 65,536자이고 넘으면 고치기가 통째로 실패한다. 이보다 길면 혼자 돌려 보는 명령을 뺀다 */
+/** 숨긴 기록이 이보다 크면 줄인다: 기준을 넘은 적 없는 시험부터, 그래도 크면 자리를 더 쓰는 종류의 옛 기록부터(update) */
+const STATE_MAX_CHARS = 40_000;
+/** GitHub 이슈 본문 상한은 65,536자이고 넘으면 고치기가 통째로 실패한다. 이보다 길면 덜 필요한 것부터 뺀다(renderBody) */
 const BODY_MAX_CHARS = 65_000;
 
 const KIND_LABEL = {
@@ -131,7 +131,9 @@ export function parseState(body) {
     const s = JSON.parse(body.slice(at + STATE_OPEN.length, end));
     return {
       v: 1,
-      items: s.items ?? {},
+      items: Object.fromEntries(
+        Object.entries(s.items ?? {}).map(([id, item]) => [id, unpack(item)]),
+      ),
       runs: Array.isArray(s.runs) ? s.runs : [],
       firstSeen: s.firstSeen ?? {},
       ...(s.drift?.length ? { drift: s.drift } : {}),
@@ -141,9 +143,35 @@ export function parseState(body) {
   }
 }
 
+/**
+ * 같은 글을 두 번 적지 않는다: 단위 파일의 이름은 경로와 같고, 단위 시험의 이름은 제목으로 끝나 제목의 길이만 적는다
+ * (`title`이 숫자)
+ */
+function pack({ name, title, ...item }) {
+  return {
+    ...item,
+    ...(name === item.file ? {} : { name }),
+    ...(title ? { title: name.endsWith(title) ? title.length : title } : {}),
+  };
+}
+
+function unpack({ title, ...item }) {
+  const name = item.name ?? item.file;
+  return {
+    ...item,
+    name,
+    ...(title
+      ? { title: typeof title === "number" ? name.slice(-title) : title }
+      : {}),
+  };
+}
+
 /** HTML 주석 안에 넣어도 닫히지 않게 `<`·`>`를 JSON 이스케이프로(JSON 밖에는 이 글자가 없다) */
 function stateBlock(state) {
-  const json = JSON.stringify(state)
+  const items = Object.fromEntries(
+    Object.entries(state.items).map(([id, item]) => [id, pack(item)]),
+  );
+  const json = JSON.stringify({ ...state, items })
     .replace(/</g, "\\u003c")
     .replace(/>/g, "\\u003e");
   return `${STATE_OPEN}\n${json}\n${STATE_CLOSE}`;
@@ -174,30 +202,57 @@ const isFull = (run, group) => run.ran?.[group] == null;
  *   ① 최근 keep번 ② 종류마다 전부 잰 최근 window번 ③ 기록에 있는 시험마다 그것을 잰 최근 window번
  * ③이 있어야 고친 뒤 빨라진 일부 실행이 먼저 사라져 옛 전체 실행만 보고 다시 느리다고 하지 않는다.
  * 돈 파일 목록은 기록에 있는 시험의 파일만 남기고 개수를 따로 적는다. 목록에 없던 시험이 나중에 느려져도, 빠진 것은
- * 기준을 넘지 않은 실행뿐이라 넘은 횟수는 그대로다
+ * 기준을 넘지 않은 실행뿐이라 넘은 횟수는 그대로다. 시험의 시간도 그것을 잰 최근 window번 것만 남긴다. 그보다 옛
+ * 시간은 다시 쓰이지 않는다
  */
 function retain(runs, items, { keep, window }) {
   const seen = new Set(runs.flatMap((r) => Object.keys(r.times)));
   const tracked = Object.entries(items).filter(([id]) => seen.has(id));
   const needed = new Set(runs.slice(-keep));
   const need = (list) => {
-    for (const r of list.slice(-window)) needed.add(r);
+    for (const r of list) needed.add(r);
   };
-  for (const g of GROUPS) need(runs.filter((r) => isFull(r, g)));
-  for (const [, item] of tracked) need(runs.filter((r) => measured(r, item)));
+  for (const g of GROUPS) need(runs.filter((r) => isFull(r, g)).slice(-window));
+  const recent = new Map(runs.map((r) => [r, new Set()]));
+  for (const [id, item] of tracked) {
+    const list = runs.filter((r) => measured(r, item)).slice(-window);
+    need(list);
+    for (const r of list) recent.get(r).add(id);
+  }
   const files = new Set(tracked.map(([, item]) => fileId(item.file)));
   return runs
     .filter((r) => needed.has(r))
     .map((r) => {
-      if (!r.ran) return r;
+      const times = Object.fromEntries(
+        Object.entries(r.times).filter(([id]) => recent.get(r).has(id)),
+      );
+      if (!r.ran) return { ...r, times };
       const ran = {};
       const ranCount = {};
       for (const g of GROUPS) {
         ran[g] = r.ran[g]?.filter((id) => files.has(id)) ?? null;
-        ranCount[g] = r.ranCount?.[g] ?? r.ran[g]?.length ?? null;
+        ranCount[g] = (r.ranCount ? r.ranCount[g] : r.ran[g]?.length) ?? null;
       }
-      return { ...r, ran, ranCount };
+      return { ...r, times, ran, ranCount };
     });
+}
+
+/** 그 실행에 이 종류를 잰 기록이 남아 있는가 */
+const hasGroup = (run, group) =>
+  isFull(run, group) || run.ran[group].length > 0;
+
+/** 그 실행에서 이 종류의 기록만 버린다. 잰 적 없는 것으로 남아 빨라졌다고 읽지 않는다. 전체 시간과 잰 파일 수는 둔다 */
+function dropGroup(run, group, items) {
+  return {
+    ...run,
+    times: Object.fromEntries(
+      Object.entries(run.times).filter(
+        ([id]) => KIND_GROUP[items[id].kind] !== group,
+      ),
+    ),
+    ran: { unit: null, e2e: null, ...run.ran, [group]: [] },
+    ranCount: { unit: null, e2e: null, ...run.ranCount },
+  };
 }
 
 /**
@@ -313,6 +368,9 @@ export function update(prev, current, config, meta) {
       ...(drift?.length ? { drift } : {}),
     };
   };
+  const fileOf = (id) => items[id].file;
+  /** 줄이기 전 기록. 이번 표는 이것으로 쓴다 */
+  const kept = runs;
   const tooBig = (s) => stateBlock(s).length > STATE_MAX_CHARS;
   let state = stateOf(runs);
   // 크면 남긴 실행에서 한 번도 기준을 넘지 않은 시험부터 버린다. 넘은 횟수는 그대로고 표에 「—」로 보일 뿐이다.
@@ -333,10 +391,37 @@ export function update(prev, current, config, meta) {
     }));
     state = stateOf(runs);
   }
-  // 그래도 크면 옛 실행부터 버린다. 시험마다 새 기록부터 남으므로 옛 값으로 되돌아가지 않고, 전체 실행까지 버렸으면
-  // lackingGroups가 모자란다고 알린다
+  // 그래도 크면 자리를 더 쓰는 종류의 가장 옛 기록부터 버린다. 실행을 통째로 버리면 느린 단위 시험이 많을 때 매일 전체
+  // 실행이 밀려나, 거기서만 재는 화면 시험이 하나도 남지 않는다(2026-12-25). 종류마다 새 기록부터 남으므로 옛 값으로
+  // 되돌아가지 않고, 전체 실행까지 버렸으면 lackingGroups가 모자란다고 알린다
+  const sizeWithout = (group) =>
+    stateBlock(stateOf(runs.map((r) => dropGroup(r, group, items)))).length;
+  const slowFiles = new Set(
+    slowIds.filter((id) => items[id].kind === "unit-file").map(fileOf),
+  );
+  let covered = slowIds.filter(
+    (id) => items[id].kind === "unit-test" && slowFiles.has(fileOf(id)),
+  );
   while (tooBig(state) && runs.length > 1) {
-    runs = runs.slice(1);
+    const group = sizeWithout("unit") < sizeWithout("e2e") ? "unit" : "e2e";
+    const having = runs.filter((r) => hasGroup(r, group));
+    if (having.length === 0) break;
+    if (group === "unit" && having.length <= minHits && covered.length) {
+      // 더 버리면 느린 단위 시험을 하나도 알 수 없다. 파일 전체가 이미 느린 파일의 시험 하나하나를 먼저 덜어 낸다
+      const drop = new Set(covered);
+      covered = [];
+      runs = runs.map((r) => ({
+        ...r,
+        times: Object.fromEntries(
+          Object.entries(r.times).filter(([id]) => !drop.has(id)),
+        ),
+      }));
+    } else {
+      const newest = runs.at(-1);
+      runs = runs
+        .filter((r) => r === newest || GROUPS.some((g) => hasGroup(r, g)))
+        .map((r) => (r === having[0] ? dropGroup(r, group, items) : r));
+    }
     state = stateOf(runs);
   }
 
@@ -345,7 +430,7 @@ export function update(prev, current, config, meta) {
       id,
       ...items[id],
       limit: limits[items[id].kind],
-      times: recent(id, state.runs).map((r) => r.times[id] ?? null),
+      times: recent(id, kept).map((r) => r.times[id] ?? null),
       firstSeen: firstSeen[id],
     }))
     .sort(
@@ -376,16 +461,35 @@ export function soloCommand(item) {
   return `pnpm --filter @game/web exec playwright test ${spec}:${item.line} --project=${item.project} --workers=1`;
 }
 
-/** 이슈 본문(한국어). 끝에 다음 실행이 읽을 기록을 숨겨 둔다 */
+/**
+ * 이슈 본문(한국어). 끝에 다음 실행이 읽을 기록을 숨겨 둔다. 너무 길면 혼자 돌려 보는 명령, 파일 전체가 이미 표에 있는
+ * 단위 시험, 종류마다 많이 걸린 것 뒤의 나머지 차례로 뺀다. 뺀 것도 기록에는 있다
+ */
 export function renderBody(state, slow, config, meta = {}) {
-  const body = bodyText(state, slow, config, meta, slow);
-  return body.length <= BODY_MAX_CHARS
-    ? body
-    : bodyText(state, slow, config, meta, []);
+  const listed = new Set(
+    slow.filter((s) => s.kind === "unit-file").map((s) => s.file),
+  );
+  const brief = slow.filter(
+    (s) => !(s.kind === "unit-test" && listed.has(s.file)),
+  );
+  const top = (n) =>
+    KIND_ORDER.flatMap((k) => brief.filter((s) => s.kind === k).slice(0, n));
+  const tries = [
+    [slow, slow],
+    [slow, []],
+    [brief, []],
+    ...[60, 30, 15, 5].map((n) => [top(n), []]),
+  ];
+  let body;
+  for (const [rows, solo] of tries) {
+    body = bodyText(state, slow, config, meta, rows, solo);
+    if (body.length <= BODY_MAX_CHARS) break;
+  }
+  return body;
 }
 
-/** solo: 혼자 돌려 보는 명령을 적을 시험 */
-function bodyText(state, slow, config, meta, solo) {
+/** rows: 표에 적을 시험, solo: 혼자 돌려 보는 명령을 적을 시험 */
+function bodyText(state, slow, config, meta, rows, solo) {
   const { limits, window, minHits } = config;
   const last = state.runs.at(-1);
   const lines = [];
@@ -414,11 +518,17 @@ function bodyText(state, slow, config, meta, solo) {
       "| 종류 | 시험 | 파일 | 잰 최근 시간(옛 → 새) | 기준 | 처음 본 날 |",
       "|---|---|---|---|---|---|",
     );
-    for (const s of slow) {
+    for (const s of rows) {
       const where = s.line ? `${s.file}:${s.line}` : s.file;
       const recent = s.times.map((t) => (t == null ? "—" : sec(t))).join(" · ");
       lines.push(
         `| ${KIND_LABEL[s.kind]} | ${cell(s.kind === "unit-file" ? "(파일 전체)" : s.name)} | \`${cell(where)}\` | ${recent} | ${sec(s.limit)} | ${s.firstSeen} |`,
+      );
+    }
+    if (rows.length < slow.length) {
+      lines.push(
+        "",
+        `본문이 길어 ${slow.length - rows.length}개는 표에서 뺐다(파일 전체가 표에 있는 단위 시험부터).`,
       );
     }
     lines.push(
@@ -461,10 +571,11 @@ function bodyText(state, slow, config, meta, solo) {
     "|---|---|---|",
   );
   // 고른 시험만 돈 실행은 「일부」를 붙인다(전체 시간이 줄어도 빨라진 것이 아니다)
-  const part = (r, group) =>
-    isFull(r, group)
-      ? ""
-      : ` (일부 ${r.ranCount?.[group] ?? r.ran[group].length}파일)`;
+  // 개수가 없으면 전부 돈 실행이다(시험마다의 기록은 자리가 모자라 버렸을 수 있다)
+  const part = (r, group) => {
+    const n = r.ranCount ? r.ranCount[group] : r.ran?.[group]?.length;
+    return n == null ? "" : ` (일부 ${n}파일)`;
+  };
   for (const r of state.runs) {
     lines.push(
       `| ${r.at} ${shortSha(r.sha)} | ${r.unitMs == null ? "—" : `${sec(r.unitMs)}${part(r, "unit")}`} | ${r.e2eMs.length ? `${r.e2eMs.map(sec).join(" · ")}${part(r, "e2e")}` : "—"} |`,
