@@ -17,6 +17,7 @@ import { CHANGE_SHOWN_MS } from "./lobby-change";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   useSettings.setState({ fairPlay: true });
 });
 
@@ -77,7 +78,6 @@ describe("대기실: 방장이 방 종류를 바꾸면", () => {
     expect(lit()).toBe(true);
     room.wait(1);
     expect(lit()).toBe(false);
-    visibility.mockRestore();
   });
 
   it("무엇으로 바뀌었는지 읽어 준다", () => {
