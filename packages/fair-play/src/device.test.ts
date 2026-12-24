@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { FairDevice, FairWire } from "./device";
+import { FairDevice, type FairWire } from "./device";
 import {
   TEST_DECK as DECK,
   network,
@@ -85,6 +85,45 @@ describe("메시지로 하는 멘탈 포커", () => {
     host.reveal(1, [0], "play");
     await settle();
     expect(whenOpened).toEqual([{ opened: true, sent: [0] }]);
+  });
+
+  it("넘겨받은 열쇠를 남긴 순간 새로고침해도, 그 카드를 다시 연다", async () => {
+    const said: [FairWire, number][] = [];
+    const { devices, clock, settle } = network([0, 1, 2], {
+      rewrite: (message, from) => {
+        said.push([message, from]);
+        return message;
+      },
+    });
+    for (const d of devices) {
+      d.start(1, [0, 1, 2], DECK);
+      d.assign(1, OWNERS);
+    }
+    await settle();
+    const [, giver, taker] = devices as [FairDevice, FairDevice, FairDevice];
+    // 넘겨주는 열쇠는 받는 기기에만 간다
+    (giver as unknown as { sendTo: (m: FairWire) => void }).sendTo = (m) =>
+      taker.receive(m, 1);
+    let saved: ReturnType<FairDevice["snapshotAll"]> | undefined;
+    taker.on("persist", () => {
+      saved ??= taker.snapshotAll();
+    });
+    giver.handover(1, [4], 2);
+    await settle();
+    if (!saved) throw new Error("남긴 것이 없다");
+
+    const fresh = new FairDevice({
+      id: 2,
+      group: "r255",
+      clock,
+      send: () => {},
+      restore: saved,
+    });
+    fresh.start(1, [0, 1, 2], DECK);
+    fresh.assign(1, OWNERS);
+    for (const [message, from] of said) fresh.receive(message, from, true);
+    await fresh.idle();
+    expect(fresh.myCards(1).get(4)).toBe(giver.myCards(1).get(4));
   });
 
   describe("열쇠 증명: 카드가 열리지 않으면 누가 틀린 열쇠를 냈는지 짚는다", () => {

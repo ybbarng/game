@@ -480,7 +480,9 @@ export class FairDevice {
   assign(deal: number, owners: ReadonlyMap<number, number>): void {
     const ctx = this.deals.get(deal);
     if (!ctx) return;
-    for (const [slot, device] of owners) {
+    for (const [slot, first] of owners) {
+      // 새로고침하기 전에 넘겨받은 자리(하트)는 처음 나눈 사람이 아니라 내 것이다. 되돌리면 그 카드를 다시 열지 않는다.
+      const device = ctx.handed.has(slot) ? this.id : first;
       const before = ctx.owners.get(slot);
       if (before !== undefined && before !== device) {
         this.emit(
