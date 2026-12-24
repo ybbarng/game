@@ -10,6 +10,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { useMemo, useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { cn } from "@/lib/cn";
 import { obj } from "@/lib/josa";
 import type { StickerMarks } from "../../bridge";
@@ -309,6 +310,7 @@ export function ReassembleCard({ settings }: { settings: CubeSettings }) {
             <button
               key={String(g)}
               type="button"
+              aria-pressed={guess === g}
               data-guess={g ? "yes" : "no"}
               onClick={() => setGuess(g)}
               className={cn(
@@ -324,10 +326,9 @@ export function ReassembleCard({ settings }: { settings: CubeSettings }) {
             </button>
           ))}
         </div>
-        {guess !== null && (
-          <>
+        <AnswerBox turn={String(guess)}>
+          {guess !== null && (
             <p
-              role="status"
               className="text-sm"
               data-verdict={solvable ? "solvable" : "impossible"}
             >
@@ -336,27 +337,29 @@ export function ReassembleCard({ settings }: { settings: CubeSettings }) {
                 ? "세 규칙을 모두 지켜서 돌려서 맞출 수 있어요."
                 : "규칙을 어긴 게 있어서 아무리 돌려도 못 맞춰요. 다시 뽑아서 고쳐 끼워야 해요."}
             </p>
-            <div className="grid grid-cols-3 gap-1.5">
-              <Meter
-                label="엣지 뒤집힘 합"
-                value={v.flipSum}
-                rule="짝수"
-                ok={flipRule}
-              />
-              <Meter
-                label="코너 비틀림 합"
-                value={v.twistSum}
-                rule="3의 배수"
-                ok={twistRule}
-              />
-              <Meter
-                label="코너 홀짝 / 엣지 홀짝"
-                value={`${v.cornerParity ? "홀수" : "짝수"} / ${v.edgeParity ? "홀수" : "짝수"}`}
-                rule="같다"
-                ok={parityRule}
-              />
-            </div>
-          </>
+          )}
+        </AnswerBox>
+        {guess !== null && (
+          <div className="grid grid-cols-3 gap-1.5">
+            <Meter
+              label="엣지 뒤집힘 합"
+              value={v.flipSum}
+              rule="짝수"
+              ok={flipRule}
+            />
+            <Meter
+              label="코너 비틀림 합"
+              value={v.twistSum}
+              rule="3의 배수"
+              ok={twistRule}
+            />
+            <Meter
+              label="코너 홀짝 / 엣지 홀짝"
+              value={`${v.cornerParity ? "홀수" : "짝수"} / ${v.edgeParity ? "홀수" : "짝수"}`}
+              rule="같다"
+              ok={parityRule}
+            />
+          </div>
         )}
       </div>
       <Lead>

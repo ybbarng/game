@@ -10,6 +10,7 @@ import { resumeStep } from "@/tutorial/progress";
 import type { MissionStatus } from "@/tutorial/types";
 import { warmLessons } from "@/tutorial/warm-lessons";
 
+import { AnswerBox } from "../AnswerBox";
 import { CardArt } from "../card-art/CardArt";
 import { ActionButton } from "../panels/common";
 import { RuleDiffList } from "../rules/RuleDiffList";
@@ -275,6 +276,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                     <button
                       key={option}
                       type="button"
+                      aria-pressed={picked}
                       disabled={chosen !== null}
                       onClick={() => setChosen(i)}
                       className={cn(
@@ -298,28 +300,35 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                   );
                 })}
               </div>
-              {chosen !== null && (
-                <div
-                  className={cn(
-                    "rounded-2xl p-3 text-sm",
-                    chosen === step.answer
-                      ? "bg-emerald-500/15"
-                      : "bg-rose-500/15",
+              <div
+                className={cn(
+                  "text-sm",
+                  chosen === null
+                    ? "absolute size-0"
+                    : chosen === step.answer
+                      ? "rounded-2xl bg-emerald-500/15 p-3"
+                      : "rounded-2xl bg-rose-500/15 p-3",
+                )}
+              >
+                {/* 한 번만 고르지만, 상자는 고르기 전부터 있어야 읽힌다 */}
+                <AnswerBox turn={chosen}>
+                  {chosen !== null && (
+                    <>
+                      <p className="mb-1 font-bold">
+                        {chosen === step.answer ? "정답이에요!" : "아쉬워요"}
+                      </p>
+                      <RichText
+                        text={step.outcomes?.[chosen]?.text ?? step.explain}
+                      />
+                    </>
                   )}
-                >
-                  <p className="mb-1 font-bold">
-                    {chosen === step.answer ? "정답이에요!" : "아쉬워요"}
-                  </p>
-                  <RichText
-                    text={step.outcomes?.[chosen]?.text ?? step.explain}
-                  />
-                  {step.outcomes?.[chosen] && (
-                    <div className="mt-3">
-                      <TrickRecordTable record={step.outcomes[chosen].record} />
-                    </div>
-                  )}
-                </div>
-              )}
+                </AnswerBox>
+                {chosen !== null && step.outcomes?.[chosen] && (
+                  <div className="mt-3">
+                    <TrickRecordTable record={step.outcomes[chosen].record} />
+                  </div>
+                )}
+              </div>
               {chosen !== null &&
                 (chosen === step.answer ? (
                   <ActionButton className="py-3 text-base" onClick={next}>
