@@ -6,6 +6,7 @@ import {
   presetRules,
   RULE_PRESETS,
   step,
+  suitOf,
   viewOf,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
@@ -122,6 +123,31 @@ describe("정석", () => {
     expect(action.type).toBe("exchange");
     // ♣Q 한 장뿐인 ♣를 비운다.
     if (action.type === "exchange") expect(action.discard).toContain("CQ");
+  });
+
+  it("기루다 세기: 3마는 한 무늬가 여덟 장뿐이라, 여덟 장을 다 쥐었으면 기루다를 빼지 않는다", () => {
+    const led = (preset: "standard3" | "standard5") => {
+      const state = createScenario({
+        rules: presetRules(preset),
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "H", score: 13 },
+        leader: 0,
+        hands: [
+          ["HA", "HK", "HQ", "HJ", "H10", "H9", "H8", "H3", "D8", "D9"],
+          ["S8", "S9"],
+          ["C8", "C9"],
+        ],
+      });
+      const action = createRuleBot({ book: ["countKiruda"] }).decide(
+        viewOf(state, 0),
+        createRng(1),
+      );
+      return action.type === "play" ? suitOf(action.card) : null;
+    };
+    expect(led("standard3")).toBe("D");
+    // 다섯 명은 열세 장이라 밖에 다섯 장이 남았다
+    expect(led("standard5")).toBe("H");
   });
 
   describe("초간: ♣ 선에 ♣가 없어 ♥(기루다)로 간을 친다", () => {
@@ -274,7 +300,7 @@ describe("정석", () => {
       expect(played(state, 1, plain)).toMatchObject({ card: "CA" });
     });
 
-    it("야당도 조커콜에 끌려 나오기 전에 조커를 버린다", () => {
+    it("야당은 조커콜에 끌려 나올 수 있어도 조커를 버리지 않는다", () => {
       const state = scene(
         [
           ["DA", "S5", "C3"],
@@ -285,37 +311,36 @@ describe("정석", () => {
         ],
         thenFriend,
       );
-      expect(played(state, 2)).toMatchObject({ card: "JK" });
-      expect(played(state, 2, plain)).toMatchObject({ card: "D3" });
+      expect(played(state, 2)).toMatchObject({ card: "D3" });
     });
 
     it("조커콜을 내가 쥐었으면 버리지 않는다", () => {
       const state = scene(
         [
           ["DA", "S5", "S4"],
-          ["CA", "S2", "S3"],
-          ["JK", "D3", "C3"],
+          ["JK", "CA", "C3"],
+          ["S2", "D3", "S3"],
           ["D4", "S8", "S9"],
           ["D5", "H8", "H9"],
         ],
-        thenFriend,
+        opened,
       );
-      expect(played(state, 2)).toMatchObject({ card: "D3" });
+      expect(played(state, 1)).not.toMatchObject({ card: "JK" });
     });
 
     it("첫 트릭에 조커를 못 내는 기본 규칙에서는 버리지 않는다", () => {
       const state = scene(
         [
           ["DA", "S5", "C3"],
-          ["CA", "S2", "S3"],
-          ["JK", "D3", "S6"],
+          ["JK", "CA", "S2"],
+          ["D3", "S6", "S7"],
           ["D4", "S8", "S9"],
           ["D5", "H8", "H9"],
         ],
-        thenFriend,
+        opened,
         rules,
       );
-      expect(played(state, 2)).toMatchObject({ card: "D3" });
+      expect(played(state, 1)).toMatchObject({ card: "CA" });
     });
   });
 });

@@ -49,7 +49,8 @@ export function bidBias(view: PlayerView): Bias {
     const big = card === mighty || isHigh(card);
     const bid = lastBid.get(seat);
     if (bid) {
-      // 높이 부를수록 확신이 크다.
+      // 높이 부를수록 확신이 크다. 둘이 하면 13이 가장 높은 공약이라 늘 1이다. 턴 수에 맞춰 7부터 늘려 봤지만 나아지지
+      // 않아 그대로 둔다(docs/10 12절)
       const strength = 1 + Math.max(0, bid.score - 13) * 0.15;
       if (bid.kiruda === "NT") {
         if (big) w *= 1.6 * strength;

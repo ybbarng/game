@@ -13,8 +13,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { heuristicBot } from "./heuristic-bot";
+import { CAREFUL } from "./persona";
 import {
   createSearchBot,
+  evaluatePlays,
   inferFromPlays,
   sampleHands,
   searchBot,
@@ -22,6 +24,8 @@ import {
 import { simulate } from "./simulate";
 
 const standard5 = presetRules("standard5");
+/** 중수끼리 두면 3마 마지막 턴의 선이 주공이 되는 판 */
+const LAST_LEAD_SEED = 4;
 
 /** 기루다 ♥, 1번이 선으로 ♣를 낸 장면에서 몇 장을 내 본다 */
 function playedScene(plays: [number, Card][]) {
@@ -47,6 +51,33 @@ function playedScene(plays: [number, Card][]) {
   }
   return current;
 }
+
+describe("수마다의 셈", () => {
+  it("3마 마지막 턴에는 남은 두 장이 정해져 있어, 어떻게 추측해도 셈이 같다", () => {
+    const rules = presetRules("standard3");
+    // 마지막 턴의 선이 주공인 판. 주공은 묻은 카드도 안다
+    let { state } = createMatch({ rules, seed: LAST_LEAD_SEED });
+    const rng = createRng(1);
+    while (state.round.trickIndex < 9) {
+      const seat = state.round.turn as number;
+      const action = heuristicBot.decide(viewOf(state, seat), rng);
+      const result = step(state, seat, action);
+      if (!result.ok) throw new Error(result.error);
+      state = result.state;
+    }
+    const { declarer, turn } = state.round;
+    expect(turn).toBe(declarer);
+    const view = viewOf(state, declarer as number);
+    const means = Array.from(
+      { length: 20 },
+      (_, seed) =>
+        evaluatePlays(view, createRng(seed), 1, { ...CAREFUL, memory: 1 })?.[0]
+          ?.mean,
+    );
+    expect(means[0]).toBeTypeOf("number");
+    expect(new Set(means).size).toBe(1);
+  });
+});
 
 describe("낸 카드로 알아내기", () => {
   it("선 무늬를 따라 내지 않은 사람은 그 무늬가 떨어졌다", () => {

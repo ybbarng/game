@@ -62,11 +62,13 @@ export const PRINTS: Readonly<
   Record<string, Readonly<Record<number, string>>>
 > = {
   // 2: 조커콜 가리기(PR #321, 2026-11-17) · 3: 둘이 하는 판의 공약과 요령(2026-12-24). 다섯 명 판만 두면 2와 3이 같아
-  // (b95fc6345c0bdcd9) 장면(`scenes`)을 더하고 1과 2도 그때의 컴퓨터로 새로 쟀다
+  // (b95fc6345c0bdcd9) 장면(`scenes`)을 더하고 1과 2도 그때의 컴퓨터로 새로 쟀다 ·
+  // 4: 야당은 첫 턴에 조커를 버리지 않고, 3마·4마의 덱을 셈(2026-12-25). 장면 셋을 더하고 1~3도 그때의 컴퓨터로 새로 쟀다
   mighty: {
-    1: "a06a87c53c65b5c5",
-    2: "d5ea55684ae960f0",
-    3: "f3595f7681f13d44",
+    1: "efdc0b246629a39c",
+    2: "cb4ccb033cac1e42",
+    3: "d4af0429e62236f6",
+    4: "1e816349c99125dc",
   },
   // 2: 고수가 문 슛이 없는 규칙에서는 막지 않고, ◆J 옵션에서는 벌점 카드만 보고 막음(2026-12-23). 기본 규칙만 두면
   // 1과 2가 같아(ec73feddd42ca178) 장면(`scenes`)을 더하고 1도 새로 쟀다
@@ -106,9 +108,12 @@ export interface PlanCase {
 }
 
 /**
- * 마이티: 지문을 재는 판은 다섯 명이라, 둘이 하는 판의 세 국면을 둔다. 컴퓨터에 묻지 않고 만들어 컴퓨터를 고쳐도 같은 국면이다.
- * - 처음 부르는 사람의 공약과, 당선된 뒤의 바닥 카드 교환
- * - 조커콜 카드로 상대의 조커를 부를 수 있는 선
+ * 마이티: 지문을 재는 판은 표준 5마라, 다른 인원과 다른 규칙에서만 갈리는 국면을 둔다. 컴퓨터에 묻지 않고 만들어 컴퓨터를
+ * 고쳐도 같은 국면이다.
+ * - 둘이 하는 판: 처음 부르는 사람의 공약, 상대가 높이 부른 뒤의 공약, 당선된 뒤의 바닥 카드 교환
+ * - 둘이 하는 판: 조커콜 카드로 상대의 조커를 부를 수 있는 선
+ * - 세 명이 하는 판: 기루다를 다 쥔 주공의 선
+ * - 첫 턴에 조커를 낼 수 있는 방: 조커콜에 끌려 나올 수 있는 야당
  */
 function mightyScenes(): unknown[] {
   const rules = presetRules("standard2");
@@ -134,7 +139,47 @@ function mightyScenes(): unknown[] {
     ],
     trickIndex: 7,
   });
-  return [election, exchange, jokerCall];
+  // 여덟 장뿐인 기루다를 다 쥔 3마 주공의 선
+  const allKiruda = createScenario({
+    rules: presetRules("standard3"),
+    phase: "play",
+    declarer: 0,
+    goal: { kiruda: "H", score: 13 },
+    leader: 0,
+    hands: [
+      ["HA", "HK", "HQ", "HJ", "H10", "H9", "H8", "H3", "D8", "D9"],
+      ["SA", "SK", "SQ", "SJ", "S10", "S9", "S8", "S3", "C8", "C9"],
+      ["CA", "CK", "CQ", "CJ", "C10", "C3", "DQ", "DJ", "D10", "D3"],
+    ],
+    trickIndex: 0,
+    discarded: ["DA", "DK", "JK"],
+  });
+  // 주공이 ♣A를 프렌드로 부른 판의 첫 턴에 조커를 쥔 야당
+  let foeJoker = createScenario({
+    rules: { ...presetRules("standard5"), jokerInFirstTrick: true },
+    phase: "play",
+    declarer: 0,
+    goal: { kiruda: "H", score: 13 },
+    friend: { kind: "card", card: "CA" },
+    leader: 0,
+    trickIndex: 0,
+    hands: [
+      ["HA", "HK", "HQ", "HJ", "H10", "DA", "DK", "C3", "S5", "S4"],
+      ["CA", "CK", "C9", "C8", "S2", "S3", "S6", "S7", "H2", "H3"],
+      ["JK", "D3", "D4", "D5", "CQ", "CJ", "S8", "S9", "H4", "H5"],
+      ["D6", "D7", "D8", "D9", "C4", "C5", "SA", "SQ", "H6", "H7"],
+      ["D10", "DJ", "DQ", "D2", "C6", "C7", "SJ", "S10", "H8", "H9"],
+    ],
+    discarded: ["SK", "C2", "C10"],
+  });
+  for (const card of ["DA", "S2"] as const)
+    foeJoker = act(foeJoker, { type: "play", card });
+  // 상대가 노기루다로 높이 불러, 그런 패를 찾기 어려운 공약 차례
+  const highBid = act(election, {
+    type: "bid",
+    goal: { kiruda: "NT", score: 10 },
+  });
+  return [election, exchange, jokerCall, allKiruda, foeJoker, highBid];
 }
 
 /** 윷: 4번 칸 말과 뒷모 지름길로 와 방에 선 말, 모은 결과 걸. 방 말의 지나온 길로 남은 던지기를 재야 중수가 4번 칸 말을 민다 */
