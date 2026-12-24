@@ -268,6 +268,9 @@ export interface OpenShuffle {
   atQuit: boolean;
 }
 
+/** 바꾸기 증명(`cproof`)이 증명하는 단계 */
+const CONVERT_PROOF_STAGE = { round: 1, stage: "convert" } as const;
+
 /** 다시 잠그는 단계에서 푸는 섞기 열쇠(그 단계의 V를 낸다) */
 const RELOCK_PASSES: Partial<Record<Stage, readonly string[]>> = {
   relock: ["shuffle"],
@@ -482,10 +485,7 @@ export class FairDevice {
       void this.queue(() => this.emit("cards", deal, ctx.mine));
     // 시작 명령보다 먼저 온 사슬 결과·열쇠를 먼저 넣는다. 새로고침 뒤라면 내가 전에 보낸 결과도
     // 여기 들어 있어서, 내 차례를 다시 계산하지 않는다(다시 섞으면 남들이 쓴 덱과 달라진다).
-    const early = this.early.filter((e) => e.message.deal === deal);
-    this.early = this.early.filter((e) => e.message.deal !== deal);
-    for (const { message, from, told } of early)
-      this.receive(message, from, told);
+    this.replayEarly(deal);
     void this.queue(() => this.advance(ctx));
   }
 
@@ -495,6 +495,7 @@ export class FairDevice {
     if (!ctx || ctx.pool) return;
     ctx.pool = [...pool];
     ctx.round = 1;
+    this.replayEarly(deal);
     void this.queue(() => this.advance(ctx));
   }
 
@@ -797,11 +798,17 @@ export class FairDevice {
       return;
     }
     if (message.k !== "chain" && message.from !== from) return;
-    if (!ctx) {
-      // 아직 시작 명령을 받기 전에 온 사슬 결과와 증명은 잠시 맡아 둔다.
+    const { round, stage } =
+      message.k === "cproof" ? CONVERT_PROOF_STAGE : message;
+    if (!ctx || round > ctx.round) {
+      // 시작 명령이나 다시 나누기 명령보다 먼저 온 사슬 결과와 증명은 잠시 맡아 둔다. 그 단계를 하지 않는 판이면 쓰지 않는다.
       this.early.push({ message, from, told });
       return;
     }
+    // 하지 않는 단계나 이 판에 없는 사람의 것을 적어 두면, 나중에 증명을 끝내지 않은 기기를 잘못 가린다.
+    if (round !== 0 && round !== 1) return;
+    if (!this.stagesOf(round).includes(stage)) return;
+    if (message.k !== "chain" && !ctx.devices.includes(from)) return;
     if (message.k === "cproof") {
       this.onConvertProof(ctx, message.proof, from, told);
       return;
@@ -818,6 +825,14 @@ export class FairDevice {
     from: number;
     told: boolean;
   }[] = [];
+
+  /** 이 판이 시작되거나 다시 나누기를 시작하면 맡아 둔 것을 다시 넣는다 */
+  private replayEarly(deal: number): void {
+    const early = this.early.filter((e) => e.message.deal === deal);
+    this.early = this.early.filter((e) => e.message.deal !== deal);
+    for (const { message, from, told } of early)
+      this.receive(message, from, told);
+  }
 
   /**
    * 틀린 것이 나왔을 때 이 기기를 짚어도 되면 그 기기. 그 판단에 쓴 덱(`chains`)이나 증명·열쇠(`toldOther`) 가운데
@@ -902,7 +917,8 @@ export class FairDevice {
     told: boolean,
   ): void {
     if (told && ctx.cproofs.has(from)) return;
-    const id = proofId(1, "convert", from);
+    const { round, stage } = CONVERT_PROOF_STAGE;
+    const id = proofId(round, stage, from);
     // 문제가 생겼을 때만 확인하므로, 본인이 직접 낸 것이 오면 그것을 쓴다.
     if (told) ctx.toldProofs.add(id);
     else ctx.toldProofs.delete(id);
@@ -1192,6 +1208,7 @@ export class FairDevice {
       this.earlyKeys.push({ message, from, told });
       return;
     }
+    if (!ctx.devices.includes(from)) return;
     // 아직 장부에 없는 자리(사슬이 덜 끝남)는 증명과 함께 맡아 두었다가 자리가 생기면 다시 넣는다. 열쇠만 남기면 카드가
     // 열리지 않을 때 누가 틀렸는지 가릴 수 없다.
     const later = message.keys.filter(([slot]) => !ctx.ledger.keys.has(slot));
@@ -1943,12 +1960,14 @@ export class FairDevice {
         const st = this.convertStatement(ctx, d, (slot) =>
           ctx.ledger.keys.get(slot)?.get(d),
         );
-        if (!st || (await verifyKeys(this.g, st, proof))) continue;
+        if (!st) continue;
+        // 확인하는 사이 본인의 것이 오면 표시가 지워지니, 지금 확인할 증명과 열쇠를 전해 받았는지 먼저 본다.
         const told =
           ctx.toldProofs.has(proofId(1, "convert", d)) ||
           ctx.pool.some((slot) => ctx.told.has(`${slot}:${d}`));
         const chains = this.chainsOf(ctx, 1, "convert", d);
-        if (this.blamable(ctx, d, chains, told) !== null)
+        const culprit = this.blamable(ctx, d, chains, told);
+        if (culprit !== null && !(await verifyKeys(this.g, st, proof)))
           return {
             device: d,
             reason: "다시 섞을 카드를 바꿀 때 값을 바꿨어요(바꾸기 증명 실패).",

@@ -1,11 +1,12 @@
 /** 틀린 것이 나왔을 때 이름을 말하는 것은 그 판단에 쓴 것을 모두 본인에게 직접 받은 때다 */
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { FairDevice, FairWire } from "./device";
 import {
   TEST_DECK as DECK,
   network,
   TEST_OWNERS as OWNERS,
+  passWaits,
 } from "./device-fixture";
 
 const IDS = [0, 1, 2];
@@ -16,22 +17,23 @@ type Found = [device: number, reason: string, culprit: number | null];
 const isChain = (message: FairWire, stage: string) =>
   message.k === "chain" && message.stage === stage;
 
-/** 1번이 보낸 것 가운데 `relayed`가 고른 것을 2번은 방장에게 전해 받는다. `twice`면 본인에게도 받는다 */
+/**
+ * 1번이 보낸 것 가운데 `relayed`가 고른 것을 2번은 방장에게 전해 받는다. `twice`면 본인에게도 받는다. 돌려준 함수를 부르면
+ * 그 뒤로는 받은 그대로 둔다
+ */
 function relayTo(
   device: FairDevice,
   relayed: (message: FairWire) => boolean,
   twice = false,
-): void {
+): () => void {
   const receive = device.receive.bind(device);
-  device.receive = (message, from, again) => {
-    // 시작하며 맡아 둔 것을 다시 넣는 것은 기기가 정한 대로 둔다
-    if (again !== undefined) {
-      receive(message, from, again);
-      return;
-    }
+  device.receive = (message, from) => {
     const told = from === 1 && relayed(message);
     if (told) receive(message, from, true);
     if (!told || twice) receive(message, from);
+  };
+  return () => {
+    device.receive = receive;
   };
 }
 
@@ -83,10 +85,11 @@ it("시작하기 전에 방장이 전해 준 덱도 직접 받은 것으로 치�
   const { devices, settle } = network(IDS, brokenDeck("shuffle"));
   const [host, sender, late] = devices as [FairDevice, FairDevice, FairDevice];
   const found: Found[] = [];
-  relayTo(late, (message) => isChain(message, "shuffle"));
+  const stop = relayTo(late, (message) => isChain(message, "shuffle"));
   begin(host, found);
   begin(sender, found);
   await settle();
+  stop();
   begin(late, found);
   await settle();
   expect(found).toEqual([
@@ -114,3 +117,71 @@ it.each([
     expect(mine.map(([, , culprit]) => culprit)).toEqual([1, 1]);
   },
 );
+
+/** `from`번이 냈다는 섞기 증명의 약속 */
+const proofOf = (
+  from: number,
+  round: number,
+  stage: "shuffle" | "poolShuffle",
+): FairWire => ({
+  t: "fp",
+  k: "sproof",
+  deal: 1,
+  from,
+  round,
+  stage,
+  commit: { z: [], d: [] },
+});
+
+describe("그 판에서 하지 않은 섞기의 증명은 누구를 짚을지에 쓰지 않는다", () => {
+  /** 2번이 `extra`를 받은 판에서 조작이 드러났을 때 짚는 기기. `silent`번은 섞기 증명을 내지 않는다 */
+  async function culpritWith(
+    extra: FairWire,
+    from: number,
+    relayed: boolean,
+    silent?: number,
+  ): Promise<number | null> {
+    const net = network(IDS, {
+      drop: (message, sender) => sender === silent && message.k === "sproof",
+    });
+    for (const d of net.devices) begin(d, []);
+    const device = net.devices[2] as FairDevice;
+    device.receive(extra, from, relayed);
+    await passWaits(net);
+    const culprit = device.shuffleCulprit(1);
+    await passWaits(net);
+    return (await culprit)?.device ?? null;
+  }
+
+  it.each([
+    ["다시 섞지 않은 판의 다시 섞기 증명", proofOf(1, 1, "poolShuffle"), 1],
+    ["그 섞기에 없는 단계의 증명", proofOf(1, 0, "poolShuffle"), 1],
+    ["없는 섞기의 증명", proofOf(1, -1, "poolShuffle"), 1],
+    ["이 판에 없는 사람의 증명", proofOf(7, 0, "shuffle"), 7],
+  ])(
+    "%s을 전해 받았어도, 증명을 끝내지 않은 기기를 짚는다",
+    async (_name, extra, from) => {
+      expect(await culpritWith(extra, from, true, 0)).toBe(0);
+    },
+  );
+
+  it("다시 섞지 않은 판의 다시 섞기 증명을 한 사람만 냈어도, 다른 사람을 짚지 않는다", async () => {
+    const extra = proofOf(1, 1, "poolShuffle");
+    expect(await culpritWith(extra, 1, false)).toBeNull();
+  });
+});
+
+it("다른 기기가 다시 섞기를 먼저 시작했어도, 그 덱으로 이어 섞어 끝낸다", async () => {
+  const { devices, settle } = network(IDS);
+  const found: Found[] = [];
+  for (const d of devices) begin(d, found);
+  await settle();
+  const pool = [0, 4, 6];
+  for (const d of devices.slice(0, 2)) d.reshuffle(1, pool);
+  await settle();
+  expect(devices[0]?.shufflingAt(1)).toBe(2);
+  devices[2]?.reshuffle(1, pool);
+  await settle();
+  expect(devices.map((d) => d.shufflingAt(1))).toEqual([null, null, null]);
+  expect(found).toEqual([]);
+});
