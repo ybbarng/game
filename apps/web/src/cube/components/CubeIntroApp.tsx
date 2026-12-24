@@ -38,7 +38,7 @@ import {
 } from "../learn/intro-quiz";
 import type { Lesson, LessonStep } from "../learn/types";
 import { firstSolveLessons } from "../nav/next-step";
-import { type BackView, useCubeSettings } from "../settings";
+import { useCubeSettings } from "../settings";
 import type { MarkTone } from "../view/types";
 import { CubePlay } from "./CubePlay";
 import { KeyGuide } from "./KeyGuide";
@@ -769,9 +769,9 @@ function ViewStep({ onDone }: { onDone: () => void }) {
   const noKeyboard = useNoKeyboard();
   const start = useMemo(() => solvedCube(3), []);
   // 거울 판이 실제로 보이나: 설정이 거울이어도 좁은 휴대폰(320px)과 3D를 못 그리는 기기에는 없다
-  const [shownBack, setShownBack] = useState<BackView>("mirror");
-  const back = settings.backView === "mirror" ? shownBack : "off";
-  // 거울 판이 없으면 뒤 면 찾기를 건너뛴다
+  const [fits, setFits] = useState(true);
+  const back = fits ? settings.backView : "off";
+  // 거울 판이 없으면 뒤 면 찾기를 건너뛴다. 휴대폰을 눕혀 거울 판이 나오면 다시 묻는다
   const [seen, setSeen] = useState<number[]>([]);
   const [miss, setMiss] = useState<string | null>(null);
   const backDone = back === "off" || seen.length >= BACK_FACES.length;
@@ -821,7 +821,7 @@ function ViewStep({ onDone }: { onDone: () => void }) {
             mask={null}
             settings={settings}
             marks={faceMarks(seen, "right")}
-            onBackView={setShownBack}
+            onMirrorFits={setFits}
             onSticker={(sticker) => {
               if (ask === undefined) return;
               const face = Math.floor(sticker / 9);
@@ -850,6 +850,7 @@ function ViewStep({ onDone }: { onDone: () => void }) {
             mask={null}
             settings={settings}
             onPassed={onDone}
+            onMirrorFits={setFits}
           />
         </>
       )}

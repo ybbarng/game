@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 
-import { backViewFor } from "../back-view";
+import { backViewFor, mirrorFits } from "../back-view";
 import type { BackView } from "../settings";
 
 /**
@@ -18,6 +18,8 @@ export function useBackView(
   can3d: boolean,
   /** 거울 판을 보일 가장 좁은 자리(기본 `MIRROR_MIN_WIDTH`, 보기만 하는 큐브는 `MIRROR_VIEW_MIN_WIDTH`) */
   minWidth?: number,
+  /** 이 자리에 거울 판이 들어가는지 재고 나서, 그리고 바뀔 때 알린다. 거울을 말하는 글을 맞춘다 */
+  onMirrorFits?: (fits: boolean) => void,
 ): { ref: RefObject<HTMLDivElement | null>; mode: BackView } {
   const ref = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number | null>(null);
@@ -30,6 +32,10 @@ export function useBackView(
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const fits = mirrorFits(width, can3d, minWidth);
+  useEffect(() => {
+    if (fits !== null) onMirrorFits?.(fits);
+  }, [fits, onMirrorFits]);
   return { ref, mode: backViewFor(setting, width, can3d, minWidth) };
 }
 

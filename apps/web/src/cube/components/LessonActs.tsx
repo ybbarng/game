@@ -103,11 +103,11 @@ export function FindPanel({
   onPassed,
   explore = false,
   backView,
-  onBackView,
+  onMirrorFits,
   done = false,
 }: {
-  /** 실제로 보이는 뒷면 보기(`StillCube`) */
-  onBackView?: (mode: BackView) => void;
+  /** 이 자리에 거울 판이 들어가는지(`useBackView`) */
+  onMirrorFits?: (fits: boolean) => void;
   lesson: Lesson;
   step: LessonStep;
   start: PuzzleState;
@@ -270,7 +270,7 @@ export function FindPanel({
         onSticker={onSticker}
         marks={marks}
         backView={backView}
-        onBackView={onBackView}
+        onMirrorFits={onMirrorFits}
       />
     </div>
   );
@@ -475,6 +475,7 @@ export function LookPanel({
   settings,
   onPassed,
   marks = null,
+  onMirrorFits,
 }: {
   lesson: Lesson;
   step: LessonStep;
@@ -484,6 +485,8 @@ export function LookPanel({
   onPassed: () => void;
   /** 쥐는 기준 조각의 노란 고리(쥐어 보기, 스티커 정체마다) */
   marks?: StickerMarks | null;
+  /** 이 자리에 거울 판이 들어가는지(`useBackView`) */
+  onMirrorFits?: (fits: boolean) => void;
 }) {
   const n = lesson.size;
   const play = usePlay(n, start);
@@ -535,6 +538,7 @@ export function LookPanel({
         settings={settings}
         onMove={onMove}
         onCommand={play.onCommand}
+        onMirrorFits={onMirrorFits}
       />
     </div>
   );

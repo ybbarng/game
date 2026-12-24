@@ -214,7 +214,8 @@ function LessonView({
   // 강 안의 모든 큐브는 해 보기 큐브와 같은 거울 보기(docs/47 16-37)
   const backView = lessonBackView(settings);
   // 설정이 거울이어도 좁은 휴대폰(320px)과 3D를 못 그리는 기기에는 거울 판이 없다. 거울을 말하는 글은 실제로 보이는 것을 따른다
-  const [shownBack, setShownBack] = useState(backView);
+  const [fits, setFits] = useState(true);
+  const shownBack = fits ? backView : "off";
   const noKeyboard = useNoKeyboard();
   // 나갔다 들어오면 마지막으로 본 단계로 연다(진도는 단원을 그리기 전에 읽혀 있다)
   const [at, setAt] = useState(() =>
@@ -520,7 +521,7 @@ function LessonView({
               mask={mask}
               settings={settings}
               backView={backView}
-              onBackView={setShownBack}
+              onMirrorFits={setFits}
             />
           )}
           {lesson.stageMap && !step.stageMap && (
@@ -603,7 +604,7 @@ function LessonView({
               settings={settings}
               onPassed={markActed}
               backView={backView}
-              onBackView={setShownBack}
+              onMirrorFits={setFits}
               // 이미 마친 찾기 쪽은 다 찾은 모습으로 연다(처음 열 때만 읽는다)
               done={acted.includes(at)}
             />

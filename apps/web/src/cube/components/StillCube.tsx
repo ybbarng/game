@@ -26,10 +26,10 @@ export function StillCube({
   hint = true,
   mirrorMinWidth,
   backView,
-  onBackView,
+  onMirrorFits,
 }: {
-  /** 실제로 보이는 뒷면 보기(좁은 자리·3D를 못 그리는 기기는 끔)가 정해지거나 바뀔 때. 거울을 말하는 글을 맞춘다 */
-  onBackView?: ((mode: BackView) => void) | undefined;
+  /** 이 자리에 거울 판이 들어가는지(`useBackView`) */
+  onMirrorFits?: ((fits: boolean) => void) | undefined;
   /** 뒷면 보기. 없으면 설정 「거울 / 끔」대로(배우기는 `lessonBackView`를 넘긴다) */
   backView?: BackView | undefined;
   n: number;
@@ -56,14 +56,12 @@ export function StillCube({
     backView ?? settings.backView,
     !failed,
     mirrorMinWidth,
+    onMirrorFits,
   );
   const mirror = back.mode === "mirror";
   useEffect(() => {
     if (ready) viewRef.current?.setMirror(mirror);
   }, [mirror, ready]);
-  useEffect(() => {
-    onBackView?.(back.mode);
-  }, [back.mode, onBackView]);
   usePictureOnView(viewRef, ready);
 
   useEffect(() => {
