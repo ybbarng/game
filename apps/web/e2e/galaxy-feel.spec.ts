@@ -92,14 +92,20 @@ test.describe("단계가 섞인 장면", () => {
     await expect(card.locator("[data-card-season]")).toContainText("겨울");
     await expect(card.locator("[data-card-tier]")).toContainText("1.5배");
     await expect(card.locator("[data-card-rent]")).toBeVisible();
-    // 이용료 표는 어느 화면에서나 세 칸: 윗줄 1단·별 둘·완성, 아랫줄 정거장 셋
-    expect(
-      await card
-        .locator("[data-card-rents]")
-        .evaluate(
-          (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
-        ),
-    ).toBe(3);
+    // 이용료 표는 어느 폭에서나 세 칸: 윗줄 1단·별 둘·완성, 아랫줄 정거장 셋. 가장 넓은 화면과 가장 좁은 휴대폰에서 본다
+    const size = page.viewportSize();
+    const extreme = {
+      desktop: { width: 1920, height: 1080 },
+      "phone-portrait": { width: 320, height: 640 },
+    }[info.project.name];
+    if (size && extreme) {
+      await page.setViewportSize(extreme);
+      await expect(card.locator("[data-card-rents]")).toHaveCSS(
+        "grid-template-columns",
+        /^\S+ \S+ \S+$/,
+      );
+      await page.setViewportSize(size);
+    }
     await expect(board(page).locator("[data-kin]")).toHaveCount(2);
     // 휴대폰 세로에서도 스크롤 없이 한 번에 보인다. 별 이야기는 두 줄까지, 「더 보기」로 편다
     if (info.project.name !== "phone-landscape")

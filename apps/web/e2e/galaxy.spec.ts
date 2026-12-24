@@ -885,6 +885,13 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await page.screenshot({ path: info.outputPath("galaxy-star-quiz.png") });
   // 좁은 휴대폰에서도 낱말 중간이나 온도의 숫자와 K 사이에서 갈리지 않는다
   if (info.project.name === "phone-portrait") {
+    // 최대 폭을 줄여 가며 재므로 창이 넓을 때 먼저 잰다
+    const kelvin = await kelvinSplits(
+      page.locator("[data-star-quiz] div:has(> p.font-bold)"),
+      everyPixel(200, 330),
+    );
+    expect(kelvin.checked).toBeGreaterThan(0);
+    expect(kelvin.split).toEqual([]);
     await page.setViewportSize({ width: 320, height: 640 });
     const texts = page.locator(
       "[data-star-quiz] :is(h2, p, [data-star-option], div:has(> p.font-bold))",
@@ -892,11 +899,5 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
     const { checked, broken } = await brokenWords(texts);
     expect(checked).toBeGreaterThan(5);
     expect(broken).toEqual([]);
-    const kelvin = await kelvinSplits(
-      page.locator("[data-star-quiz] div:has(> p.font-bold)"),
-      everyPixel(200, 262),
-    );
-    expect(kelvin.checked).toBeGreaterThan(0);
-    expect(kelvin.split).toEqual([]);
   }
 });
