@@ -90,6 +90,7 @@ function DotGrid({
             type="button"
             aria-label={label}
             title={label}
+            {...(onSelect ? { "aria-pressed": selected === i } : {})}
             data-moved={moved.has(i) || undefined}
             onClick={() => onSelect?.(i)}
             className={cn(

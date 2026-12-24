@@ -8,6 +8,7 @@ import {
 } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa, KeepJosaTree } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { copula, topic } from "@/lib/josa";
@@ -112,6 +113,7 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
           <button
             key={c}
             type="button"
+            aria-pressed={pick === i}
             data-choice={i}
             onClick={() => {
               setPick(i);
@@ -129,13 +131,15 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
             {c}
           </button>
         ))}
-      {pick !== null && (
-        <p role="status" className="break-keep text-white/80 text-xs">
-          <KeepJosa
-            text={pick === answer ? `맞아요! ${why}` : "다시 골라 보세요."}
-          />
-        </p>
-      )}
+      <AnswerBox turn={pick}>
+        {pick !== null && (
+          <p className="break-keep text-white/80 text-xs">
+            <KeepJosa
+              text={pick === answer ? `맞아요! ${why}` : "다시 골라 보세요."}
+            />
+          </p>
+        )}
+      </AnswerBox>
     </div>
   );
 }
