@@ -56,6 +56,18 @@ it("click만 와도 키를 눌렀다 떼고, 켠 Shift는 그 키에 한 번만 
   ]);
 });
 
+it.each([
+  ["오른쪽 단추", { button: 2 }],
+  ["Control을 누른 클릭", { button: 0, ctrlKey: true }],
+])("%s로 글자 칸을 눌러도 켜 둔 Shift는 꺼지지 않는다", (_how, press) => {
+  render(<Keys />);
+  clickOnly("Shift");
+  fireEvent.pointerDown(button("I"), { pointerId: 1, ...press });
+  fireEvent.pointerUp(button("I"), { pointerId: 1, ...press });
+  expect(sent).toEqual([]);
+  expect(button("Shift").getAttribute("aria-pressed")).toBe("true");
+});
+
 it("포인터로 누른 뒤 딸려 온 click은 또 누르지 않는다", () => {
   render(<Keys />);
   for (const name of ["Shift", "I"]) {

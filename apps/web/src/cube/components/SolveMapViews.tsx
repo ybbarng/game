@@ -1330,7 +1330,8 @@ function MapFrame({
   const MINI_W = width * ms;
   const miniH = height * ms;
   const miniMove = (ev: ReactPointerEvent<HTMLDivElement>) => {
-    if (ev.buttons === 0 && ev.type === "pointermove") return;
+    // 받아들인 누름만 아래에서 이 칸에 묶는다. 묶이지 않은 포인터(올리기, 오른쪽 단추)는 따라가지 않는다
+    if (!ev.currentTarget.hasPointerCapture(ev.pointerId)) return;
     const r = ev.currentTarget.getBoundingClientRect();
     const p = { x: (ev.clientX - r.left) / ms, y: (ev.clientY - r.top) / ms };
     setView((v) => centerOn(p, v.k));

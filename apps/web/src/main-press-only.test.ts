@@ -12,13 +12,15 @@ const sources: Record<string, string> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
-/** 어떤 단추로 눌렀는지 가리지 않아도 되는 곳과 까닭 */
+/** 어떤 단추로 눌렀는지 구별하지 않아도 되는 곳과 까닭 */
 const ANY_PRESS: Record<string, string> = {
   "./components/hand-controls.ts": "손가락(touch)만 받는다",
   "./components/options/SoundSetting.tsx": "바뀐 크기로 소리만 들려준다",
   "./game/sound.ts": "첫 누름에 소리를 켠다",
   "./lib/space-for-focused.ts": "마지막에 누른 것이 포인터인지만 본다",
-  "./minhwatu/components/MinhwatuTable.tsx": "손가락인지만 적는다",
+  "./minhwatu/components/MinhwatuTable.tsx": "마우스가 아닌지만 적는다",
+  "./nyrongppong/components/NyrongppongGame.tsx":
+    "마우스인지 손가락인지만 적는다",
   "./stardraw/components/IdleHint.tsx": "쉬는 시간을 잰다",
   "./stardraw/components/RoomView.tsx": "길게 누르기와 오른쪽 클릭이 같은 메뉴",
   "./stardraw/components/SkyBoard.tsx": "바깥을 누르면 닫는다",
@@ -28,7 +30,7 @@ const ANY_PRESS: Record<string, string> = {
 
 /** 포인터 누름을 받는 코드. 이벤트를 막기만 하는 줄은 뺀다 */
 const takesPress = (src: string) =>
-  /onPointer(?:Down|Up)(?:=\{|: )(?!\(e\) => e\.stopPropagation\(\)\})|"pointer(?:down|up)"/.test(
+  /onPointer(?:Down|Up)(?:Capture)?(?:=\{|: )(?!\(e\) => e\.stopPropagation\(\)\})|"pointer(?:down|up)"/.test(
     src,
   );
 const usesShared = (src: string) => /\b(?:mainPress|pressedHere)\(/.test(src);
@@ -61,6 +63,7 @@ describe("포인터 누름", () => {
   it("누름을 받는 꼴을 알아본다", () => {
     expect(takesPress("onPointerUp={release}")).toBe(true);
     expect(takesPress("onPointerDown: (e) => {")).toBe(true);
+    expect(takesPress("onPointerDownCapture={(e) => {")).toBe(true);
     expect(takesPress('c.addEventListener("pointerdown", down)')).toBe(true);
     expect(takesPress("onPointerDown={(e) => e.stopPropagation()}")).toBe(
       false,
