@@ -208,6 +208,8 @@ interface DealCtx {
   proofs: Map<string, ProofRecord>;
   /** 본인에게 직접 받지 못하고 방장이 전해 준 열쇠(`${slot}:${기기}`) */
   told: Set<string>;
+  /** 본인이 아니라 카드를 넘겨받은 사람이 대신 낸 열쇠(`${slot}:${기기}`) */
+  standIns: Set<string>;
   /** 이미 탓한 자리(같은 자리를 두 번 알리지 않는다) */
   blamed: Set<number>;
   /** 섞는 단계마다 섞기 증명 진행 */
@@ -242,12 +244,23 @@ interface ProofRecord {
   checked?: Promise<boolean | null>;
 }
 
+/** 그 판의 그 자리 카드를 넘기는 기기와 받는 기기. 넘기지 않으면 null */
+export type PassRoute = (
+  deal: number,
+  slot: number,
+) => { from: number; to: number } | null;
+
 export interface FairDeviceOptions {
   id: number;
   group: GroupName;
   send: (message: FairWire) => void;
   /** 한 기기에게만 보낸다(하트 카드 넘기기 열쇠) */
   sendTo?: (message: FairWire, device: number) => void;
+  /**
+   * 이 판에서 그 자리의 카드를 누가 누구에게 넘길 수 있는가(하트). 넣지 않으면 카드를 넘기지 않는 게임이라, 남의 여는 값을 대신
+   * 낸 것과 카드를 넘긴다는 말을 받지 않는다
+   */
+  passedTo?: PassRoute;
   /** 새로고침 전에 남겨 둔 열쇠(`snapshotAll`) */
   restore?: Record<number, PartySnapshot>;
   /** 섞기 증명 도전값이 정해진 뒤 응답을 기다리는 시간. 지나도 응답하지 않으면 그 기기를 짚는다 */
@@ -277,6 +290,7 @@ export class FairDevice {
   readonly g: SraGroup;
   private readonly send: (message: FairWire) => void;
   private readonly sendTo: ((message: FairWire, device: number) => void) | null;
+  private readonly passedTo: PassRoute;
   private readonly proofTimeoutMs: number;
   private readonly clock: Clock;
   private readonly testRandom: SeededTestRandom | null;
@@ -300,6 +314,7 @@ export class FairDevice {
     this.g = groupOf(options.group);
     this.send = options.send;
     this.sendTo = options.sendTo ?? null;
+    this.passedTo = options.passedTo ?? (() => null);
     this.proofTimeoutMs = options.proofTimeoutMs ?? 30_000;
     this.clock = options.clock ?? realClock;
     this.testRandom = options.testRandom ?? null;
@@ -452,6 +467,7 @@ export class FairDevice {
       commitments: new Map(),
       proofs: new Map(),
       told: new Set(),
+      standIns: new Set(),
       blamed: new Set(),
       shuffles: new Map(),
       deferredProofs: new Set(),
@@ -555,12 +571,26 @@ export class FairDevice {
     });
   }
 
+  /** 이 판에서 이 자리들의 카드를 모두 `from`이 `to`에게 넘길 수 있는가 */
+  private canPass(
+    deal: number,
+    keys: readonly [number, string][],
+    from: number,
+    to: number,
+  ): boolean {
+    return keys.every(([slot]) => {
+      const route = this.passedTo(deal, slot);
+      return route?.from === from && route.to === to;
+    });
+  }
+
   /** 넘겨받은 열쇠. `from`은 부르는 쪽이 연결로 확인한 기기 */
   receiveHandover(
     message: Extract<FairWire, { k: "handover" }>,
     from: number,
   ): void {
     if (message.to !== this.id || message.from !== from) return;
+    if (!this.canPass(message.deal, message.keys, from, this.id)) return;
     void this.queue(() => {
       const ctx = this.deals.get(message.deal);
       if (!ctx) return;
@@ -796,6 +826,8 @@ export class FairDevice {
   receive(message: FairWire, from: number, relayed = false): void {
     const ctx = this.deals.get(message.deal);
     if (message.k === "handover") {
+      // 넘기는 열쇠는 주는 사람이 직접 보낸다. 방장은 적어 두지도 다시 전하지도 않는다.
+      if (relayed && from !== 0) return;
       // 새로고침한 받는 사람이 그 판을 되살리기 전에 왔다. 준 사람은 내 연결이 바뀌면 다시 보내지 않으니 맡아 둔다.
       if (!ctx) this.early.push({ message, from });
       else this.receiveHandover(message, from);
@@ -1086,13 +1118,17 @@ export class FairDevice {
       this.earlyKeys.push({ message, from, told });
       return;
     }
+    const of = typeof message.of === "number" ? message.of : from;
+    // 남의 열쇠는 그 카드를 넘겨받은 사람만 대신 낼 수 있다.
+    if (of !== from && !this.canPass(ctx.id, message.keys, of, from)) return;
     // 아직 장부에 없는 자리(사슬이 덜 끝남)는 증명과 함께 맡아 두었다가 자리가 생기면 다시 넣는다. 열쇠만 남기면 카드가
     // 열리지 않을 때 누가 틀렸는지 가릴 수 없다.
     const later = message.keys.filter(([slot]) => !ctx.ledger.keys.has(slot));
     if (later.length > 0)
       this.earlyKeys.push({ message: { ...message, keys: later }, from, told });
     const slots: number[] = [];
-    const of = typeof message.of === "number" ? message.of : from;
+    /** 본인이 직접 낸 것이다 */
+    const own = !told && of === from;
     for (const [slot, hex] of message.keys) {
       if (!ctx.ledger.keys.has(slot)) continue;
       let key: bigint;
@@ -1104,11 +1140,11 @@ export class FairDevice {
       }
       const known = ctx.ledger.keys.get(slot)?.get(of);
       const id = `${slot}:${of}`;
-      // 전해 들은 열쇠는 본인이 직접 낸 열쇠로 바꾼다.
-      const corrects = !told && ctx.told.has(id);
+      // 전해 들은 열쇠와 남이 대신 낸 열쇠는 본인이 직접 낸 열쇠로 바꾼다. 누가 틀렸는지는 카드가 열리지 않을 때 증명으로 본다.
+      const corrects = own && (ctx.told.has(id) || ctx.standIns.has(id));
       if (known !== undefined && known !== key && !corrects) {
-        // 이미 받은 열쇠가 있으면 방장이 전해 준 다른 열쇠는 쓰지 않는다. 그 사람이 정말 그렇게 냈는지도 모른다.
-        if (!told)
+        // 이미 받은 열쇠가 있으면 방장이 전해 준 다른 열쇠나 남이 대신 낸 다른 열쇠는 쓰지 않는다. 어느 쪽이 틀렸는지 모른다.
+        if (own)
           this.emit(
             "problem",
             ctx.id,
@@ -1117,8 +1153,10 @@ export class FairDevice {
           );
         continue;
       }
-      if (!told) ctx.told.delete(id);
-      else if (known === undefined) ctx.told.add(id);
+      if (own) {
+        ctx.told.delete(id);
+        ctx.standIns.delete(id);
+      } else if (known === undefined) (told ? ctx.told : ctx.standIns).add(id);
       ctx.ledger.publish(slot, of, key);
       slots.push(slot);
     }
