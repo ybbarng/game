@@ -101,6 +101,7 @@ export function KirudaPicker({
           type="button"
           data-choice
           title={kirudaName(k)}
+          aria-pressed={value === k}
           disabled={!enabled(k)}
           onClick={() => picked(onChange, k)}
           className={cn(
@@ -181,7 +182,8 @@ export function CardPicker({
           <button
             key={s}
             type="button"
-            aria-pressed={shownSuit === s}
+            // 처음의 ♠는 아직 고른 것이 아니다. 무늬를 누르면 바로 그 무늬의 카드가 골라진다
+            aria-pressed={suit === s}
             onClick={() => {
               const rank =
                 value && value !== "JK" ? (value.slice(1) as Rank) : "A";
@@ -215,7 +217,12 @@ export function CardPicker({
           </button>
         )}
       </div>
-      <div className="flex flex-wrap justify-center gap-1">
+      {/* biome-ignore lint/a11y/useSemanticElements: 입력 칸 묶음(fieldset)이 아니라 단추 묶음이다 */}
+      <div
+        role="group"
+        aria-label={`${kirudaName(currentSuit)} 카드`}
+        className="flex flex-wrap justify-center gap-1"
+      >
         {[...RANKS].reverse().map((rank) => {
           const card: Card = `${currentSuit}${rank}`;
           return (

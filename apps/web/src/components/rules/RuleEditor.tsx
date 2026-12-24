@@ -283,8 +283,8 @@ export function RuleEditor({
       </Section>
 
       <div
-        // 뒤로 지나가는 옵션 글이 단추에 비치지 않게 바탕은 불투명하고 위 끝만 흐리다(`PanelButtons`와 같다)
         data-rule-buttons
+        // 뒤로 지나가는 옵션 글이 단추에 비치지 않게 바탕은 불투명하고 위 끝만 흐리다(`PanelButtons`와 같다).
         // 창의 아래 여백까지 덮어 단추 밑으로도 글이 새지 않는다
         className="sticky bottom-[calc(-1*max(0.75rem,env(safe-area-inset-bottom)))] flex gap-2 bg-gradient-to-t from-[calc(100%-1rem)] from-felt-dark to-transparent pt-4 pb-[calc(0.5rem+max(0.75rem,env(safe-area-inset-bottom)))]"
       >

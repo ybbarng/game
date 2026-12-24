@@ -124,6 +124,7 @@ export function OptionsScreen({ onBack }: { onBack: () => void }) {
                 <input
                   value={saveName}
                   onChange={(e) => setSaveName(e.target.value)}
+                  aria-label="이 규칙의 이름"
                   placeholder="이 규칙의 이름 (예: 우리 학교 5마)"
                   className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-base sm:text-xs"
                 />

@@ -109,20 +109,36 @@ describe("화면 읽기 도구에 들리는 옵션 이름", () => {
   });
 
   it("인원, 최소 공약, 하나만 고르는 묶음도 이름이 있다", () => {
-    open("standard2");
+    open();
     expect(screen.getByRole("combobox", { name: "인원" })).toBeTruthy();
     expect(screen.getByRole("spinbutton", { name: "최소 공약" })).toBeTruthy();
+    // 백런 2배를 켜면 바로 아래에 조건이 나온다
+    fireEvent.click(screen.getByRole("switch", { name: /^백런 2배/ }));
     const groups = screen.getAllByRole("radiogroup");
-    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(
-      expect.arrayContaining([
-        "여당이 이겼을 때 점수",
-        "야당이 이겼을 때 점수",
-      ]),
-    );
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([
+      "백런 조건",
+      "여당이 이겼을 때 점수",
+      "야당이 이겼을 때 점수",
+    ]);
     // 묶음마다 하나씩만 켜져 있다
     for (const group of groups)
       expect(
         within(group).getAllByRole("radio", { checked: true }),
       ).toHaveLength(1);
+  });
+
+  it("하나만 고르는 단추는 묶음 안에서 `name`이 같고 묶음끼리 달라, 화살표 키가 묶음 안에서만 옮겨 간다", () => {
+    open();
+    fireEvent.click(screen.getByRole("switch", { name: /^백런 2배/ }));
+    const names = screen.getAllByRole("radiogroup").map((g) => [
+      ...new Set(
+        within(g)
+          .getAllByRole<HTMLInputElement>("radio")
+          .map((r) => r.name),
+      ),
+    ]);
+    expect(names.map((n) => n.length)).toEqual([1, 1, 1]);
+    expect(new Set(names.flat()).size).toBe(3);
+    expect(names.flat()).not.toContain("");
   });
 });

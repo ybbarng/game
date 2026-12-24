@@ -350,7 +350,7 @@ test("규칙 고치기: 켜고 끄는 규칙은 스위치, 이름은 규칙 이�
   });
 });
 
-test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이나 닫는 괄호 뒤에서 갈리지 않는다", {
+test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이나 닫는 괄호 뒤에서 갈리지 않고, 흐린 풀이까지 읽히고, 아래 단추 줄에 뒤의 글이 비치지 않는다", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
@@ -405,8 +405,8 @@ test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이
     expect(
       await dialog
         .locator("[data-rule-buttons]")
-        .evaluate(
-          (el) => window.innerHeight - el.getBoundingClientRect().bottom,
+        .evaluate((el) =>
+          Math.abs(window.innerHeight - el.getBoundingClientRect().bottom),
         ),
       title,
     ).toBeLessThanOrEqual(0.5);

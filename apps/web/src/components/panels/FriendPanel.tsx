@@ -75,6 +75,7 @@ export function FriendPanel({
             data-choice
             key={q.label}
             type="button"
+            aria-pressed={sameFriend(q.friend, choice)}
             onClick={() => choose(q.friend)}
             className={cn(
               "rounded-full border px-3 py-1 text-sm",
@@ -94,6 +95,7 @@ export function FriendPanel({
               data-choice
               key={p.seat}
               type="button"
+              aria-pressed={sameFriend(p, choice)}
               onClick={() => choose(p)}
               className={cn(
                 "rounded-full border px-3 py-1 text-xs",
