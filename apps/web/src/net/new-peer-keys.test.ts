@@ -2,7 +2,7 @@
 /** 새로고침한 참가자가 보낸 카드 여는 값이, 그 사람의 새 연결을 알리는 방장 소식보다 먼저 닿아도 버리지 않는다 */
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
 import { STANDARD_RULES } from "@game/minhwatu-engine";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 
 import {
   type AnyGuest,
@@ -19,6 +19,7 @@ import { closeWhenDone } from "./close-when-done";
 import { GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import { reloadTab } from "./reload-tab";
+import { MemoryNetwork } from "./transport";
 
 const OPTIONS = {
   kit: minhwatuRoomKit as never,
@@ -99,12 +100,30 @@ it.each([
 
     // 방장에서 첫째 참가자로 가는 길만 느리다
     const letThrough = holdForFirst(host, ["g1-again"]);
+    const first = guests[0] as AnyGuest;
+    const arrived: string[] = [];
     let early = false;
-    guests[0]?.transport.onMessage((message, from) => {
+    first.transport.onMessage((message, from) => {
       const { k, reason } = message as Sent;
-      if (from === "g1-again" && k === "keys" && reason === "play")
-        early = true;
+      if (from !== "g1-again") return;
+      if (k) arrived.push(k);
+      if (k === "keys" && reason === "play") early = true;
     });
+    // 첫째 참가자의 기기가 둘째 참가자의 것으로 받아들인 차례. 방장이 다시 보낸 지난 것은 뺀다
+    const used: string[] = [];
+    const fair = first.fair as unknown as {
+      receive(message: Sent, from: number, relayed?: boolean): void;
+    };
+    const receive = fair.receive.bind(fair);
+    fair.receive = (message, from, relayed) => {
+      if (from === old.seat && !relayed && message.k) used.push(message.k);
+      receive(message, from, relayed);
+    };
+    // 모르는 연결 여럿이 먼저 말을 걸었어도 둘째 참가자의 것을 받는다
+    for (let i = 0; i < 20; i++)
+      net
+        .join(`stranger${i}`)
+        .send({ t: "fp", k: "keys", deal: 0, keys: [] }, "g0");
     const again: AnyGuest = new GuestRoom({
       kit: minhwatuRoomKit,
       transport: net.join("g1-again"),
@@ -131,5 +150,29 @@ it.each([
       done: () => steps() >= before + 4 || incidents.length > 0,
     });
     expect(incidents).toEqual([]);
+    expect(used).toEqual(arrived);
   },
 );
+
+it("자리를 모르는 연결이 많으면, 먼저 온 연결의 것부터 버려 정해진 수까지만 맡는다", async () => {
+  const net = new MemoryNetwork();
+  const guest = new GuestRoom({
+    kit: minhwatuRoomKit,
+    transport: net.join("g0"),
+    name: "손님0",
+    token: null,
+  });
+  onTestFinished(() => guest.leave());
+  const { strangerFair } = guest as unknown as {
+    strangerFair: Map<string, unknown[]>;
+  };
+  for (let i = 0; i < 20; i++) {
+    const stranger = net.join(`stranger${i}`);
+    for (let n = 0; n < 70; n++)
+      stranger.send({ t: "fp", k: "keys", deal: 0, keys: [] }, "g0");
+  }
+  await until(() => strangerFair.get("stranger19")?.length === 64, "맡은 값");
+  expect([...strangerFair.keys()]).toEqual(
+    Array.from({ length: 16 }, (_, i) => `stranger${i + 4}`),
+  );
+});

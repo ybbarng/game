@@ -629,6 +629,9 @@ const HELD_UNTIL_WELCOME: ReadonlySet<string> = new Set([
 /** 자리를 모르는 연결 하나에서 맡아 두는 멘탈 포커 메시지 수. 여섯 게임에서 새로고침한 참가자가 처음 보낸 것은 열한 개까지였다 */
 const STRANGER_FAIR = 64;
 
+/** 멘탈 포커 메시지를 맡아 두는, 자리를 모르는 연결 수. 한 방의 참가자보다 넉넉히 많다 */
+const STRANGER_PEERS = 16;
+
 /** 다시 이어지기를 기다리는 시간(`reconnectTimeoutMs`)을 이만큼 나눠, 마지막 말고는 끝마다 다시 청한다 */
 const REJOIN_ROUNDS = 6;
 
@@ -2076,11 +2079,8 @@ export class GuestRoom<
           ? this.lastHostId !== null
           : this.hostId === from && this.heldFromHost.has(from);
       if (!waiting) return false;
-      // 넘긴 카드 열쇠는 그사이 새로고침한 다른 참가자의 것일 수 있다. 버리지 않게 따로 둔다(`strangerFair`).
       const hostOnly = isFairMessage(message)
-        ? from === this.hostId ||
-          (this.seatOfPeer(from) === null &&
-            (message as FairMessage).k !== "handover")
+        ? from === this.hostId || this.seatOfPeer(from) === null
         : HELD_UNTIL_WELCOME.has(message.t);
       if (!hostOnly) return false;
     }
@@ -2143,6 +2143,11 @@ export class GuestRoom<
         const kept = this.strangerFair.get(from) ?? [];
         if (kept.length < STRANGER_FAIR) kept.push(fair);
         this.strangerFair.set(from, kept);
+        // 연결이 너무 많으면 가장 먼저 맡은 연결의 것부터 버린다. 정직한 참가자는 곧 자리를 알게 되어 오래 머물지 않는다.
+        for (const oldest of this.strangerFair.keys()) {
+          if (this.strangerFair.size <= STRANGER_PEERS) break;
+          this.strangerFair.delete(oldest);
+        }
       }
       return;
     }
