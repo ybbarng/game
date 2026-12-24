@@ -281,6 +281,7 @@ test(
       p.on("pageerror", (e) => errors.push(e.message));
       // 고른 카드가 떠오르는 움직임이 멎기를 차례마다 기다리지 않는다
       await speedUpAnimations(p);
+      await p.clock.install();
     }
 
     await host.goto("/gostop?net=local");
@@ -329,7 +330,8 @@ test(
     };
     const verified = guest.getByText(/\[검증\] 나 — 문제없음/);
     await playUntil();
-    await expect(guest.locator("[data-outcome]")).toBeVisible();
+    for (const p of [host, guest])
+      await fastForwardUntil(p, () => p.locator("[data-outcome]").isVisible());
     await guest.screenshot({ path: info.outputPath("gostop-online.png") });
 
     // 게임이 끝나면 기록이 공개되고, 참가자가 처음부터 다시 돌려 확인한다.

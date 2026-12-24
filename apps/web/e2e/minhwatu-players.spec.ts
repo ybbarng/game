@@ -1,6 +1,12 @@
 import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { useTestSpeed } from "./fast";
-import { expect, type Locator, type Page, test } from "./test";
+import {
+  expect,
+  fastForwardUntil,
+  type Locator,
+  type Page,
+  test,
+} from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
 /*
@@ -88,6 +94,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page, context }, info) => {
     await useTestSpeed(context);
+    await page.clock.install();
     await page.goto("/minhwatu");
     await page.getByRole("button", { name: /민화투 배우기/ }).click();
     await page
@@ -133,8 +140,9 @@ test(
       });
       for (let guard = 0; guard < cards + 2; guard++)
         if (!(await playTurn(page))) break;
-      await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible(
-        { timeout: 20_000 },
+      // 결과 띠가 떠 있는 동안을 실제 시간으로 기다리지 않는다
+      await fastForwardUntil(page, () =>
+        page.getByRole("dialog", { name: "미션 성공" }).isVisible(),
       );
       await next(page);
     }
