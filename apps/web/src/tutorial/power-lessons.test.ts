@@ -420,6 +420,9 @@ describe("규칙 문제의 정답은 엔진이 정한다", () => {
     expect(free).toEqual([8]);
     expect(playable(9, hand.slice(0, 2))).toEqual(["JK"]);
     expect(quiz.options[quiz.answer]).toBe("여덟째 턴");
+    // 여덟째 턴에 남은 카드는 11 − 8장
+    expect(hand).toHaveLength(11 - 8);
+    expect(quiz.explain).toContain("여덟째 턴에는 세 장이 남아서");
   });
 
   it("마이티와 조커만 남으면 아홉째 턴에 조커만 낼 수 있다", () => {
@@ -639,6 +642,12 @@ describe("두 갈래 비교 기록", () => {
     const all = STEPS.flatMap((s) => (s.kind === "explain" ? s.body : []));
     const text = all.join("\n");
     expect(text).toContain("절반이 넘는 판이 둘째 턴이었어요.");
+    // 재기의 갈래는 「나온 점수 카드 두 장 이상」과 「한 장 이하」다
+    expect(POWER_MEASURED.friendMighty).toContain(
+      "한 장 이하면 차이가 작았어요.",
+    );
+    expect(text).toContain("같은 판에서 카드 한 장만 다르게 내고");
+    expect(text).toContain("상대편에게 그 무늬가 마이티 한 장만 남았다면");
     expect(text).toContain(
       "프렌드 카드가 조커인 판에서는 야당은 외치고 주공은 외치지 않는 쪽이 나았어요.",
     );
@@ -832,7 +841,18 @@ describe("풀이 글의 카드", () => {
     expect(seen).toBeGreaterThan(QUIZZES.length);
   });
 
-  const COUNTS = ["한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"];
+  const COUNTS = [
+    "한",
+    "두",
+    "세",
+    "네",
+    "다섯",
+    "여섯",
+    "일곱",
+    "여덟",
+    "아홉",
+    "열",
+  ];
   const COUNT = `(${COUNTS.join("|")}) 장`;
   /** 「나온 점수 카드는 ◆Q와 ◆K 」, 「나온 」 바로 뒤의 장수 */
   const OUT = new RegExp(
@@ -981,12 +1001,16 @@ describe("풀이 글의 카드", () => {
     for (const text of at.body) {
       // 결과 문장이 없는 문단이 말하는 장수는 이미 나온 점수 카드 수뿐이다
       const { trick } = endStateOf(replayGame(scene.game));
-      for (const [, said] of text.matchAll(
-        new RegExp(`나온 점수 카드는 ${CARD}(?:[와과] ${CARD})* ${COUNT}`, "g"),
-      ))
-        expect(COUNTS.indexOf(said as string) + 1, text).toBe(
-          countPoints(trick.plays.map((p) => p.card)),
-        );
+      for (const [, out, said] of text.matchAll(
+        new RegExp(
+          `나온 점수 카드는 (${CARD}(?:[와과] ${CARD})*) ${COUNT}`,
+          "g",
+        ),
+      )) {
+        const points = pointCards(trick.plays.map((p) => p.card));
+        expect(cardsIn(out as string).sort(), text).toEqual(points);
+        expect(COUNTS.indexOf(said as string) + 1, text).toBe(points.length);
+      }
       const same = Object.entries(scene.lines).filter(([, line]) =>
         text.includes(resultLine(scene.game, line)),
       );
