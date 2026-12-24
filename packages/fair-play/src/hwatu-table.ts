@@ -383,7 +383,8 @@ export class HwatuCoordinator<
 
   /**
    * 이 판을 엔진에 넣는 패: 아직 모르는 카드는 자리 표, 모두에게 열린 카드는 진짜 카드. 손패는 준비와 함께 보인 총통만
-   * 진짜 카드로 넣는다. 그 밖의 손패는 이미 열렸어도 자리 표로 두고, 그 카드를 내거나 보일 때 넣는다
+   * 진짜 카드로 넣는다. 그 밖의 손패는 이미 열렸어도 판을 시작할 때는 자리 표로 두고, 다음 걸음부터 진짜 카드로
+   * 바뀐다(`opened`)
    */
   presetFor(round: number): PresetDeal | null {
     const ctx = this.rounds.get(round);

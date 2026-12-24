@@ -1,5 +1,8 @@
 // @vitest-environment node
-/** 화투 암호화방의 다시 계산은 다음 판 패를 모를 때만 멈춘다 */
+/**
+ * 화투 암호화방의 다시 계산은 다음 판 패를 모를 때만 멈추고, 정직한 방장이라면 남기지 않는 행동이 기록에 있으면 방장을
+ * 짚는다
+ */
 import { checkHwatuReplay, NOT_ROUND_END } from "@game/fair-play";
 import { gostopBeginnerBot } from "@game/gostop-ai";
 import { GOSTOP3_RULES } from "@game/gostop-engine";

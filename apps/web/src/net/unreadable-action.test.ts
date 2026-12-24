@@ -62,10 +62,10 @@ describe.each([
   });
 });
 
-it("암호화방: 엔진이 거절할 행동에 든 카드는 열지 않는다", async () => {
+it("암호화방: 공약 중에 보낸 「죽이기」에 든 카드는 열지 않는다", async () => {
   const { host, sent, send, rejected, passes } = await atElection(true);
   send({ type: "kill", card: host.match?.current().hand[0] });
-  expect(await rejected()).toHaveLength(1);
+  expect(await rejected()).toEqual(["죽일 차례가 아니에요."]);
   // 앞에서 카드를 열기로 했다면 패스를 기록하기 전에 여는 값이 나간다
   await passes();
   const opened = sent.flatMap((m) =>

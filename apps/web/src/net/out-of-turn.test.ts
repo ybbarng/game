@@ -1,6 +1,7 @@
 // @vitest-environment node
 /** 멘탈 포커 방장은 차례가 아닌 사람이 카드를 내면 바로 거절한다 */
 
+import { slotOfToken } from "@game/fair-play";
 import { gostopBeginnerBot } from "@game/gostop-ai";
 import { GOSTOP3_RULES } from "@game/gostop-engine";
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
@@ -74,7 +75,7 @@ const GAMES: [string, () => Promise<Room>, object, string][] = [
     "차례가 아니에요.",
   ],
   [
-    "나이롱뽕 응답 창 밖의 「뽕」",
+    "나이롱뽕의 응답 창 밖 「뽕」",
     nyrongppong,
     { type: "call" },
     "뽕을 부를 때가 아니에요.",
@@ -93,32 +94,37 @@ const GAMES: [string, () => Promise<Room>, object, string][] = [
   ],
 ];
 
-it.each(GAMES)("%s", async (_name, open, action, error) => {
-  const { host, guests, incidents } = await open();
-  const guest = guests[0] as AnyGuest;
-  await host.start();
-  await until(() => guest.match != null, "첫 화면");
-  const state = host.match?.rawState() as {
-    turn?: number;
-    hands?: string[][];
-    round?: { hands: string[][] };
-  };
-  expect(state.turn ?? 0).toBe(0);
-  const hands = state.hands ?? state.round?.hands ?? [];
-  const slot = Number(
-    /\d+/.exec(hands[guest.seat as number]?.[0] as string)?.[0],
-  );
-  const answers: string[] = [];
-  guest.on("rejected", (e) => answers.push(String(e)));
-  guest.transport.send(
-    {
-      t: "action",
-      action: { ...action, fairSlots: [slot], deckSlot: slot },
-    } as never,
-    host.transport.selfId,
-  );
-  // 시험 시계를 옮기지 않으니, 기다렸다가 하는 거절은 오지 않는다.
-  await until(() => answers.length > 0, "거절");
-  expect(answers).toEqual([error]);
-  expect(incidents).toEqual([]);
-});
+it.each(GAMES)(
+  "%s: 차례가 아니면 바로 거절한다",
+  async (_name, open, action, error) => {
+    const { host, guests, incidents } = await open();
+    const guest = guests[0] as AnyGuest;
+    await host.start();
+    await until(() => guest.match != null, "첫 화면");
+    const state = host.match?.rawState() as {
+      hands?: string[][];
+      round?: { hands: string[][] };
+    };
+    // 하트는 카드를 넘기는 중이고, 나머지는 방장 차례다
+    expect(state).toMatchObject(
+      state.round ? { round: { phase: "passing" } } : { turn: 0 },
+    );
+    const hands = state.hands ?? state.round?.hands ?? [];
+    // 참가자가 든 진짜 자리를 싣는다. 자리가 틀리면 카드를 기다리지 않고도 거절된다
+    const slot = slotOfToken(hands[guest.seat as number]?.[0] ?? "");
+    expect(slot).not.toBeNull();
+    const answers: string[] = [];
+    guest.on("rejected", (e) => answers.push(String(e)));
+    guest.transport.send(
+      {
+        t: "action",
+        action: { ...action, fairSlots: [slot], deckSlot: slot },
+      } as never,
+      host.transport.selfId,
+    );
+    // 시험 시계를 옮기지 않으니, 기다렸다가 하는 거절은 오지 않는다.
+    await until(() => answers.length > 0, "거절");
+    expect(answers).toEqual([error]);
+    expect(incidents).toEqual([]);
+  },
+);
