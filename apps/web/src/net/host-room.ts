@@ -4,7 +4,7 @@ import type {
   PartySnapshot,
   SeededTestRandom,
 } from "@game/fair-play";
-import { type Clock, realClock } from "@game/fair-play/clock";
+import { type Clock, KEY_WAIT_MS, realClock } from "@game/fair-play/clock";
 import type {
   Action,
   GameEvent,
@@ -738,6 +738,7 @@ export class HostRoom<
   > {
     // 앞 게임 판 끝 기록을 다 공개한 뒤에만 지운다(참가자에게 닿기 전에 상태를 지우지 않는다).
     await this.sendAudit();
+    await this.keysSent();
     // 준비하는 사이 끊긴 사람은 앞 게임의 끝을 받지 못했을 수 있다. 지우기 전에 자리마다 챙겨 둔다.
     for (const [seat, guest] of this.guests)
       guest.ending = {
@@ -1344,11 +1345,28 @@ export class HostRoom<
 
   /**
    * 게임을 끝내며 검증용 기록을 공개한다. 발표한 청구 묶음이 아직 준비 줄에 있으면(암호화방) 기록에 들어간 뒤 공개하고,
-   * 그때 풀린다(방을 닫기 전에 기다린다)
+   * 내 열쇠까지 다 보낸 뒤에 풀린다(방을 닫기 전에 기다린다)
    */
-  finish(): Promise<void> {
+  async finish(): Promise<void> {
     this.endUnfinished();
-    return this.sendAudit();
+    await this.sendAudit();
+    await this.keysSent();
+  }
+
+  /**
+   * 내 기기가 열쇠를 다 보낼 때까지 기다린다. 느린 기기는 판 끝 기록이 열쇠보다 먼저 나가는데(`sendAudit`의 유예), 그대로
+   * 떠나면 참가자는 방장이 열쇠를 내지 않은 것으로 본다. 참가자가 기다리는 `KEY_WAIT_MS`까지만 기다린다
+   */
+  private keysSent(): Promise<void> {
+    const device = this.fair?.device;
+    if (!device?.busy()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const cancel = this.clock.after(KEY_WAIT_MS, resolve);
+      void device.settled().then(() => {
+        cancel();
+        resolve();
+      });
+    });
   }
 
   /**
