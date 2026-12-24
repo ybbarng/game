@@ -345,7 +345,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         options: ["9점", "11점", "18점"],
         ordered: true,
         answer: 1,
-        explain: "2고는 +2점이라 9 + 2 = 11점이에요. 3고부터 두 배가 돼요.",
+        explain:
+          "2고는 +2점이라 9 + 2 = 11점이에요. 3고부터 두 배가 돼요. 첫 판이고 흔들기와 폭탄도 없어서, 달리 두 배가 되는 것은 없어요.",
       },
       {
         kind: "mission",
