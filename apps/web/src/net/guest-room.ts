@@ -32,7 +32,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import { stoppedView } from "@/game/stopped-view";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
-import { HOST_LEFT_UNREAD } from "./audit-text";
+import { HOST_LEFT_UNREAD, OWN_OFFLINE_UNREAD } from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
 import type { ClaimsResolved } from "./claim";
 import { ClaimHub, type ScreenArrival } from "./claim-hub";
@@ -500,6 +500,8 @@ export interface GuestRoomOptions<
   startFacts?: StartFacts | null;
   /** 방장과 연결이 끊긴 뒤 다시 연결되기를 기다리는 시간. 지나면 방장이 나간 것으로 본다 */
   reconnectTimeoutMs?: number;
+  /** 내 기기의 인터넷이 끊기는 것을 듣는다(끄는 함수를 돌려준다). 없으면 브라우저의 `offline` 신호 */
+  watchOffline?: (onOffline: () => void) => () => void;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
   clock?: Clock;
   /**
@@ -686,6 +688,9 @@ export class GuestRoom<
   private arrivals: ArrivalBook;
   /** 화면 가려짐 듣기를 끈다 */
   private readonly unwatchVisibility: () => void;
+  /** 내 기기의 인터넷이 끊긴 뒤로 아직 방장의 말을 듣지 못했다 */
+  private wentOffline = false;
+  private readonly unwatchOffline: () => void;
   /** 지금 보이는 상대들. 방장이 끊긴 사이 새로 보인 상대도 기억해 끊김을 안 뒤 들어가 본다 */
   private readonly peers = new Set<string>();
   /** 마지막으로 확인한 방장 연결. 다른 연결로 돌아오면 방장이 새로고침한 것이다 */
@@ -1053,6 +1058,9 @@ export class GuestRoom<
     this.unwatchVisibility = watchVisibility((hidden) =>
       this.arrivals.setHidden(hidden),
     );
+    this.unwatchOffline = (options.watchOffline ?? watchOffline)(() => {
+      this.wentOffline = true;
+    });
     this.hostFingerprint = options.hostFingerprint ?? null;
     this.fairStore = options.fairStore ?? null;
     this.claims = this.kit.claims
@@ -1141,6 +1149,7 @@ export class GuestRoom<
     if (this.hostId) this.send({ t: "leave" }, this.hostId);
     this.claims?.close();
     this.unwatchVisibility();
+    this.unwatchOffline();
     this.leaveTransport();
   }
 
@@ -1194,7 +1203,10 @@ export class GuestRoom<
       this.audited = true;
       this.auditMissing = true;
       // 잠깐 끊긴 방장이 돌아오면 다시 확인한다. 그래서 내 화면에만 알린다.
-      this.tellAudit({ ok: false, reason: HOST_LEFT_UNREAD });
+      this.tellAudit({
+        ok: false,
+        reason: this.wentOffline ? OWN_OFFLINE_UNREAD : HOST_LEFT_UNREAD,
+      });
     }
     for (const l of this.listeners.hostLeft) l();
   }
@@ -2007,6 +2019,7 @@ export class GuestRoom<
     from: string,
   ): Promise<void> {
     if (this.kicked) return;
+    if (from === this.hostId) this.wentOffline = false;
     if (this.holdUntilWelcome(message, from)) return;
     // 다시 보낸 것이 어느 게임의 것인지는 여기서만 정한다. 한 판 더로 이미 떠난 게임의 것은 버린다.
     const game = gameOf(message);
@@ -2936,6 +2949,13 @@ export class GuestRoom<
       decided ? [UNANSWERED_END, unchecked ?? ""].join(" ").trim() : unchecked,
     );
   }
+}
+
+/** 이 기기의 인터넷이 끊기는 것을 듣는다. 브라우저가 아니면 듣지 않는다. 끄는 함수를 돌려준다 */
+function watchOffline(onOffline: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("offline", onOffline);
+  return () => window.removeEventListener("offline", onOffline);
 }
 
 /**

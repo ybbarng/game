@@ -2,9 +2,17 @@
 export const HOST_LEFT_UNREAD =
   "방장이 판 끝 기록을 공개하지 않고 나가 검증하지 못했어요.";
 
+/**
+ * 같은 결과지만 내 기기의 인터넷이 끊긴 뒤로 방장의 말을 듣지 못했다. 방장이 언제 나갔는지는 모르니 내가 아는 것만
+ * 말한다
+ */
+export const OWN_OFFLINE_UNREAD =
+  "내 연결이 끊긴 뒤 방장과 다시 이어지지 않아 기록을 받지 못했어요.";
+
 /** 방장이 돌아오면 거둘 실패인가(`나: 까닭` 꼴의 글도 본다). 다른 까닭의 실패는 거두지 않는다 */
 export const isHostLeftFailure = (failure: string | null | undefined) =>
-  failure?.endsWith(HOST_LEFT_UNREAD) === true;
+  failure != null &&
+  [HOST_LEFT_UNREAD, OWN_OFFLINE_UNREAD].some((r) => failure.endsWith(r));
 
 /** 한 사람의 판 끝 검증 결과.내 결과(`AuditResult`)와 남이 알린 결과(`AuditReport`)를 함께 읽는다 */
 export interface AuditOutcome {
