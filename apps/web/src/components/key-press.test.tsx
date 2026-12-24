@@ -75,7 +75,9 @@ describe.each(Object.entries(PIECES).filter(([name]) => name !== "화투 카드"
 it("카드를 누른 포인터에 딸려 온 click은 카드를 또 내지 않는다", () => {
   render(PIECES["서양 카드"]);
   const button = screen.getByRole("button");
+  fireEvent.pointerDown(button);
   fireEvent.pointerUp(button);
+  expect(act).toHaveBeenCalledTimes(1);
   fireEvent.click(button, { detail: 0 });
   expect(act).toHaveBeenCalledTimes(1);
 });

@@ -16,6 +16,7 @@ import {
 } from "react";
 
 import { cn } from "@/lib/cn";
+import { mainPress } from "@/lib/pressed-here";
 import type { LearnProgress, TrainBook } from "../learn/progress";
 import {
   type CubeSize,
@@ -1267,6 +1268,7 @@ function MapFrame({
     };
   };
   const onDown = (ev: ReactPointerEvent) => {
+    if (!mainPress(ev)) return;
     pointers.current.set(ev.pointerId, local(ev));
     if (pointers.current.size === 1) suppress.current = false;
     startGesture();
@@ -1392,6 +1394,7 @@ function MapFrame({
         style={{ width: MINI_W, height: miniH }}
         onPointerDown={(e) => {
           e.stopPropagation();
+          if (!mainPress(e)) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           miniMove(e);
         }}

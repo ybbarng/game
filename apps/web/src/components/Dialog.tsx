@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { cn } from "@/lib/cn";
+import { mainPress } from "@/lib/pressed-here";
 
 /** 열린 대화 상자 차례. Esc·Tab은 맨 위 것만 받는다(설정 메뉴에서 용어 사전을 여는 것처럼 겹칠 때) */
 const openStack: symbol[] = [];
@@ -123,7 +124,8 @@ export function Dialog({
     <div
       className={cn("fixed inset-0 z-[800]", overlayClassName)}
       onPointerDown={(e) => {
-        if (closeOnOutside && e.target === e.currentTarget) onClose();
+        if (closeOnOutside && e.target === e.currentTarget && mainPress(e))
+          onClose();
       }}
     >
       <div
