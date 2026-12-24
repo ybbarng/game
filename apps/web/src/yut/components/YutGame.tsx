@@ -212,7 +212,6 @@ export function YutGame({
         setSelected(chosen);
         return;
       }
-      if (e.repeat) return;
       if ((e.key === "Enter" || e.key === " ") && boardMayAct(e)) {
         if (decision?.kind === "throw") {
           e.preventDefault();

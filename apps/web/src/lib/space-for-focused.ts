@@ -92,15 +92,30 @@ export function boardMayTake(e: KeyboardEvent): boolean {
 }
 
 /**
+ * 수를 두는 단추(카드·윷)가 제 초점에서 받은 키를 처리한다. Enter·Space를 처음 누를 때 한 번만 `act`를 부르고, 브라우저가
+ * 그 키로 단추를 또 누르지 않게 막는다. 맡은 키면 true
+ */
+export function pressWithKey(
+  e: Pick<KeyboardEvent, "key" | "repeat" | "preventDefault">,
+  act: () => void,
+): boolean {
+  if (e.key !== "Enter" && e.key !== " ") return false;
+  e.preventDefault();
+  if (!e.repeat) act();
+  return true;
+}
+
+/**
  * Enter·Space로 판이 수를 두어도 되는가. 되돌릴 수 없는 수(카드 내기·외침·던지기)가 나가므로, 초점이 스스로 눌리는 것
  * (단추·링크·펴고 접는 줄)에 있으면 그것이 눌리게 둔다. `afterPointer`는 마우스로 눌러 초점만 남은 단추를 판에 둔다
- * (화면 단추로 숫자를 넣고 Enter로 내는 것처럼 눌렀던 단추를 다시 누를 까닭이 없을 때)
+ * (화면 단추로 숫자를 넣고 Enter로 내는 것처럼 눌렀던 단추를 다시 누를 까닭이 없을 때). 누른 채 있는 키는 앞에서 이미
+ * 무언가를 눌렀으니 새 수를 두지 않는다. `held`는 누르고 있어도 되는 키(숫자를 올리고 내리는 화살표 등)만 켠다
  */
 export function boardMayAct(
   e: KeyboardEvent,
-  { afterPointer = false } = {},
+  { afterPointer = false, held = false } = {},
 ): boolean {
-  if (!boardMayTake(e)) return false;
+  if (!boardMayTake(e) || (e.repeat && !held)) return false;
   if (!(e.target instanceof Element)) return true;
   if (e.target.closest("a[href]")) return false;
   return afterPointer

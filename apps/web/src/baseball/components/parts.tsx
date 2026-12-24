@@ -504,7 +504,6 @@ export function NumberPad({
       else if (e.key === "Escape") clear();
       else if (
         e.key === "Enter" &&
-        !e.repeat &&
         full &&
         !disabled &&
         !submitDisabled &&

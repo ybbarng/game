@@ -12,6 +12,8 @@ const HAND: readonly Card[] = ["H3", "H10", "HQ"];
 const play = vi.fn();
 const close = vi.fn();
 const confirm = vi.fn();
+const choose = vi.fn();
+const up = vi.fn();
 
 function Table({ panel = false }: { panel?: boolean }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -35,9 +37,18 @@ function Table({ panel = false }: { panel?: boolean }) {
       <button type="button" onClick={close}>
         닫기
       </button>
+      <button type="button" data-pile>
+        더미
+      </button>
       <a href="/rules">규칙</a>
       {panel && (
         <div className="panel-area">
+          <button type="button" data-choice onClick={choose}>
+            스페이드
+          </button>
+          <button type="button" data-step="up" onClick={up}>
+            올리기
+          </button>
           <button type="button" data-primary onClick={confirm}>
             확정
           </button>
@@ -138,6 +149,28 @@ describe("손패 조작의 Enter", () => {
     expect(confirm).not.toHaveBeenCalled();
     press("Enter");
     expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("원카드 더미를 쳐서 초점이 더미에 남아 있어도 고른 카드를 낸다", () => {
+    render(<Table />);
+    press("ArrowRight");
+    screen.getByRole("button", { name: "더미" }).focus();
+    press("Enter", { repeat: true });
+    expect(play).not.toHaveBeenCalled();
+    press("Enter");
+    expect(play.mock.calls).toEqual([["H3"]]);
+  });
+
+  it("누른 채 있는 화살표는 공약을 이어서 올리고, 누른 채 있는 숫자는 고르지 않는다", () => {
+    const { rerender } = render(<Table />);
+    rerender(<Table panel />);
+    press("ArrowUp");
+    press("ArrowUp", { repeat: true });
+    expect(up).toHaveBeenCalledTimes(2);
+    press("1", { repeat: true });
+    expect(choose).not.toHaveBeenCalled();
+    press("1");
+    expect(choose).toHaveBeenCalledTimes(1);
   });
 
   it("⌘·Ctrl과 함께 누른 키는 받지 않는다", () => {

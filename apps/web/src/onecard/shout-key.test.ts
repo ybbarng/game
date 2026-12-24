@@ -2,13 +2,14 @@
 /** 어떤 Space가 「원카드!」인가 */
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { isShoutKey } from "./shout-press";
+import { takeShoutKey } from "./shout-press";
 
 const at = (id: string) => document.getElementById(id) as HTMLElement;
 
 function space(target: Element, init: KeyboardEventInit = {}): KeyboardEvent {
   const e = new KeyboardEvent("keydown", {
     bubbles: true,
+    cancelable: true,
     key: " ",
     code: "Space",
     ...init,
@@ -39,29 +40,44 @@ describe("원카드의 Space", () => {
   });
 
   it("판에서 누르면 외침이고, 다른 키나 Ctrl+Space는 아니다", () => {
-    expect(isShoutKey(space(at("table")))).toBe(true);
-    expect(isShoutKey(space(at("table"), { key: "a", code: "KeyA" }))).toBe(
+    expect(takeShoutKey(space(at("table")))).toBe(true);
+    expect(takeShoutKey(space(at("table"), { key: "a", code: "KeyA" }))).toBe(
       false,
     );
-    expect(isShoutKey(space(at("table"), { ctrlKey: true }))).toBe(false);
+    expect(takeShoutKey(space(at("table"), { ctrlKey: true }))).toBe(false);
   });
 
-  it("채팅 칸에서 띄어쓰기를 하면 외침이 아니다", () => {
+  it("채팅 칸에서 띄어쓰기를 하면 외침이 아니고, 띄어쓰기는 그대로 된다", () => {
     tabTo("chat");
-    expect(isShoutKey(space(at("chat")))).toBe(false);
+    const e = space(at("chat"));
+    expect(takeShoutKey(e)).toBe(false);
+    expect(e.defaultPrevented).toBe(false);
   });
 
   it("Tab으로 간 단추에서는 외침이 아니고, 마우스로 누른 단추에서는 외침이다", () => {
     tabTo("settings");
-    expect(isShoutKey(space(at("settings")))).toBe(false);
+    const e = space(at("settings"));
+    expect(takeShoutKey(e)).toBe(false);
+    // 막지 않아야 그 단추가 눌린다
+    expect(e.defaultPrevented).toBe(false);
     at("settings").blur();
     clickOn("settings");
-    expect(isShoutKey(space(at("settings")))).toBe(true);
+    expect(takeShoutKey(space(at("settings")))).toBe(true);
   });
 
   it.each(["pile", "card"])("Tab으로 %s에 가 있어도 외침이다", (id) => {
     tabTo(id);
-    expect(isShoutKey(space(at(id)))).toBe(true);
-    expect(isShoutKey(space(at(id), { ctrlKey: true }))).toBe(false);
+    expect(takeShoutKey(space(at(id)))).toBe(true);
+    expect(takeShoutKey(space(at(id), { ctrlKey: true }))).toBe(false);
   });
+
+  it.each(["table", "settings", "pile"])(
+    "%s에서 누른 채 있는 Space는 다시 외치지 않고, 초점이 남은 단추도 누르지 않는다",
+    (id) => {
+      clickOn(id);
+      const e = space(at(id), { repeat: true });
+      expect(takeShoutKey(e)).toBe(false);
+      expect(e.defaultPrevented).toBe(true);
+    },
+  );
 });

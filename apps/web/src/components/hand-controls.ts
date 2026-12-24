@@ -145,6 +145,10 @@ export function useHandControls<C extends string = Card>() {
   };
 }
 
+/** 원카드 더미는 Enter로 하는 일이 없는 단추다. 쳐서 외친 뒤 초점이 남아 있어도 Enter는 고른 카드의 것이다 */
+const onPile = (e: KeyboardEvent): boolean =>
+  e.target instanceof Element && e.target.closest("[data-pile]") !== null;
+
 function handleKey<C extends string>(
   e: KeyboardEvent,
   s: HandControlsState<C>,
@@ -153,9 +157,10 @@ function handleKey<C extends string>(
     s.cancel();
     return;
   }
-  // 누른 채 있는 Enter는 앞에서 이미 무언가를 눌렀다. 초점이 옮겨 간 뒤 카드를 내지 않게 버린다
-  if (e.key === "Enter" && e.repeat) return;
-  const mayAct = boardMayAct(e);
+  // 화살표와 +·−는 누르고 있으면 이어서 옮기고 바꾼다
+  const mayAct =
+    boardMayAct(e, { held: /^(?:Arrow\w+|[+=-])$/.test(e.key) }) ||
+    (e.key === "Enter" && !e.repeat && onPile(e));
   const panel = s.stage?.querySelector(".panel-area");
   if (panel && mayAct) {
     const press = (selector: string, index = 0) => {
