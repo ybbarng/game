@@ -105,6 +105,8 @@ export interface HostStore {
 export function sessionHostStore(room: string): HostStore {
   const key = `mighty-host-${room}`;
   const ownKey = (deal: number) => `${key}-fp-${deal}`;
+  /** 마지막에 남기지 못한 판. 진행만 새것이고 이 판의 열쇠가 옛것이면 이어 갈 수 없다 */
+  const unsaved = new Set<number>();
   const ownKeys = (): string[] => {
     const keys: string[] = [];
     for (let i = 0; i < sessionStorage.length; i++) {
@@ -143,22 +145,29 @@ export function sessionHostStore(room: string): HostStore {
           return false;
         }
       };
-      if (write(saved) || !saved.endings) return;
-      // 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다. 그래도 못 남기면 새로고침 뒤 이 방을 이어 가지 못한다.
-      const { messages: _, seats } = saved.endings;
-      write({
-        ...saved,
-        endings: {
+      if (unsaved.size === 0) {
+        if (write(saved)) return;
+        // 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다.
+        const light = saved.endings && {
           messages: [],
-          seats: seats.map((seat) => ({ ...seat, order: [] })),
-        },
-      });
+          seats: saved.endings.seats.map((seat) => ({ ...seat, order: [] })),
+        };
+        if (light && write({ ...saved, endings: light })) return;
+      }
+      // 그래도 못 남기면 앞서 남긴 것도 지운다. 새로고침 뒤 지난 진행으로 되돌아가면 참가자가 이미 본 것과 어긋나 정직한
+      // 방장이 부정으로 보인다. 이 방은 이어 가지 못한다.
+      try {
+        sessionStorage.removeItem(key);
+      } catch {
+        // 저장소를 쓸 수 없으면 남은 것도 없다.
+      }
     },
     saveOwn(deal, messages) {
       try {
         sessionStorage.setItem(ownKey(deal), JSON.stringify(messages));
+        unsaved.delete(deal);
       } catch {
-        // 위와 같다.
+        unsaved.add(deal);
       }
     },
     clear() {
