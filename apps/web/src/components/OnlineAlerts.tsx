@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { useFairBar } from "@/net/fair-bar";
 
 import { KeepJosa } from "./KeepJosa";
+import { LateNotice } from "./LateNotice";
 
 /**
  * 게임 끝 검증 결과 띠(모든 게임이 같은 글). 실패하면 빨간 띠, 끝까지 확인하지 못했으면(`useFairBar`의 `unchecked`) 까닭을
@@ -131,7 +132,10 @@ export function BoardOnlineAlerts({
   );
 }
 
-/** 온라인 판의 연결 알림 한 묶음: 방장이 나갔으면 「처음으로」, 끊겼으면 다시 잇는 중 */
+/**
+ * 온라인 판의 연결 알림 한 묶음: 방장이 나갔으면 「처음으로」, 끊겼으면 다시 잇는 중. 둘 다 아니면 방장이 시작 직전에 바꾼
+ * 것을 알린다(끊긴 동안 가려지면 이은 뒤 다시 처음부터 보인다)
+ */
 export function ConnectionNotices({
   reconnecting,
   hostLeft,
@@ -145,5 +149,5 @@ export function ConnectionNotices({
 }) {
   if (hostLeft) return <HostLeftNotice onExit={onExit} floating={floating} />;
   if (reconnecting) return <ReconnectingNotice floating={floating} />;
-  return null;
+  return <LateNotice floating={floating} />;
 }
