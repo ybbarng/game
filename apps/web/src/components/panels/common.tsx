@@ -181,6 +181,7 @@ export function CardPicker({
           <button
             key={s}
             type="button"
+            aria-pressed={shownSuit === s}
             onClick={() => {
               const rank =
                 value && value !== "JK" ? (value.slice(1) as Rank) : "A";
@@ -200,6 +201,7 @@ export function CardPicker({
         {allowJoker && (
           <button
             type="button"
+            aria-pressed={value === "JK"}
             disabled={!available("JK")}
             onClick={() => picked(onChange, "JK")}
             className={cn(
@@ -220,6 +222,7 @@ export function CardPicker({
             <button
               key={rank}
               type="button"
+              aria-pressed={value === card}
               disabled={!available(card)}
               onClick={() => picked(onChange, card)}
               className={cn(

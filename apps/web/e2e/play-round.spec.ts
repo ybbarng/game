@@ -1,4 +1,5 @@
 import { bestSaid } from "../src/review/commentary";
+import { lowContrast } from "./contrast";
 import { prepareFast } from "./fast";
 import { startSolo } from "./start";
 import { endHeld, expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
@@ -7,6 +8,7 @@ import {
   closeBracketSplits,
   everyPixel,
   tableSpills,
+  widenText,
 } from "./word-wrap";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
@@ -366,8 +368,10 @@ test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이
   // 둘이 하면 풀이가 달라진다
   for (const players of ["5명", "2명"]) {
     await dialog.getByRole("combobox").selectOption({ label: players });
+    // 휴대폰마다 한글 너비가 달라 넓은 글꼴로 잰다
+    await widenText(dialog);
     const { checked, broken } = await brokenWords(
-      dialog.locator("h3, p, label, [role='switch'], [data-card-rule]"),
+      dialog.locator("h3, p, label > span, [role='switch'], [data-card-rule]"),
     );
     expect(checked).toBeGreaterThan(30);
     expect(broken, players).toEqual([]);
@@ -376,6 +380,42 @@ test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이
         path: test.info().outputPath(`rules-320-${players}.png`),
       });
   }
+  // 이름과 작은 풀이 모두, 꺼진 옵션의 흐린 글까지 읽을 수 있다
+  const contrast = await lowContrast(
+    dialog.locator(
+      "h3, p, label > span, [data-card-rule],[data-card-rule] > span, [role='switch'] > span:not([aria-hidden]), [role='switch'] > span:not([aria-hidden]) > span",
+    ),
+  );
+  expect(contrast.checked).toBeGreaterThan(60);
+  expect(contrast.low).toEqual([]);
+
+  // 아래에 붙은 단추 줄은 화면 끝까지 덮고, 뒤로 지나가는 글이 비치지 않는다(뒤의 글을 숨겨도 단추가 똑같이 보인다)
+  const cancel = dialog.getByRole("button", { name: "취소" });
+  const showOptions = (shown: boolean) =>
+    dialog.locator("section").evaluateAll(
+      (els, visibility) => {
+        for (const el of els) (el as HTMLElement).style.visibility = visibility;
+      },
+      shown ? "visible" : "hidden",
+    );
+  for (const title of ["진행", "공약", "딜미스"]) {
+    await dialog
+      .getByRole("heading", { name: title, exact: true })
+      .evaluate((el) => el.scrollIntoView({ block: "start" }));
+    expect(
+      await dialog
+        .locator("[data-rule-buttons]")
+        .evaluate(
+          (el) => window.innerHeight - el.getBoundingClientRect().bottom,
+        ),
+      title,
+    ).toBeLessThanOrEqual(0.5);
+    const over = await cancel.screenshot();
+    await showOptions(false);
+    expect(over.equals(await cancel.screenshot()), title).toBe(true);
+    await showOptions(true);
+  }
+
   const formula = dialog.getByText("식으로 나온 값에 따라 돈이 오가요.");
   const splits = await closeBracketSplits(formula, everyPixel(200, 290));
   expect(splits.checked).toBeGreaterThan(0);

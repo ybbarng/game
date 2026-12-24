@@ -1,7 +1,7 @@
 "use client";
 
 import { type Card, maxGoal, type RuleSet } from "@game/mighty-engine";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 
 import { cardLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
@@ -27,6 +27,9 @@ import {
   withPlayers,
 } from "./rule-fields";
 
+/** 옵션 이름 아래 풀이. 꺼진 스위치의 글은 이미 75%로 흐려, 더 흐리면 대비가 4.5보다 낮아진다 */
+const HINT = "block text-xs opacity-75";
+
 function Toggle({
   checked,
   onChange,
@@ -47,7 +50,7 @@ function Toggle({
       <span className="text-sm">
         <RichText text={label} />
         {hint && (
-          <span className="block text-xs opacity-55">
+          <span className={HINT}>
             <RichText text={hint} />
           </span>
         )}
@@ -66,16 +69,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Choice<T extends string>({
+  label,
   value,
   options,
   onChange,
 }: {
+  /** 무엇을 고르는지. 화면에는 바로 위 제목으로 보인다 */
+  label: string;
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
 }) {
+  // 이름이 같은 단추끼리 묶여 화살표 키로 옮겨 간다
+  const name = useId();
   return (
-    <div className="flex flex-col gap-1">
+    <div role="radiogroup" aria-label={label} className="flex flex-col gap-1">
       {options.map((o) => (
         <label
           key={o.value}
@@ -83,6 +91,7 @@ function Choice<T extends string>({
         >
           <input
             type="radio"
+            name={name}
             checked={value === o.value}
             onChange={() => onChange(o.value)}
             className="accent-amber-400"
@@ -116,6 +125,7 @@ export function RuleEditor({
   const set = <K extends keyof RuleSet>(key: K, value: RuleSet[K]) =>
     setRules((r) => ({ ...r, [key]: value }));
   const max = maxGoal(rules);
+  const ids = useId();
 
   return (
     <Dialog
@@ -139,7 +149,7 @@ export function RuleEditor({
       </div>
 
       <Section title="기본">
-        <div className="flex items-center justify-between py-1.5 text-sm">
+        <label className="flex items-center justify-between py-1.5 text-sm">
           <span>인원</span>
           <select
             value={rules.playerCount}
@@ -154,8 +164,8 @@ export function RuleEditor({
               </option>
             ))}
           </select>
-        </div>
-        <div className="flex items-center justify-between py-1.5 text-sm">
+        </label>
+        <label className="flex items-center justify-between py-1.5 text-sm">
           <span>{MIN_GOAL_LABEL}</span>
           <input
             type="number"
@@ -170,20 +180,25 @@ export function RuleEditor({
             }
             className="w-20 rounded-md bg-black/40 px-2 py-1 text-right max-sm:text-base"
           />
-        </div>
+        </label>
         {CARD_FIELDS.map((f) => (
           <div key={f.key} className="py-1.5 text-sm">
             <div className="flex items-center justify-between gap-3">
               <span data-card-rule={f.key}>
                 {f.label}
                 {"hint" in f && (
-                  <span className="block text-xs opacity-55">
+                  <span id={`${ids}-${f.key}-hint`} className={HINT}>
                     <RichText text={f.hint} />
                   </span>
                 )}
               </span>
               <button
                 type="button"
+                aria-label={`${f.label}: ${cardLabel(rules[f.key])}`}
+                aria-describedby={
+                  "hint" in f ? `${ids}-${f.key}-hint` : undefined
+                }
+                aria-expanded={pickingCard === f.key}
                 onClick={() =>
                   setPickingCard(pickingCard === f.key ? null : f.key)
                 }
@@ -219,6 +234,7 @@ export function RuleEditor({
                 <div className="mt-1 mb-2 pl-3">
                   <p className="mb-1 text-xs opacity-60">{REVERSE_RUN_LABEL}</p>
                   <Choice
+                    label={REVERSE_RUN_LABEL}
                     value={rules.reverseRunCondition}
                     options={reverseRunOptions(rules.playerCount)}
                     onChange={(v) => set("reverseRunCondition", v)}
@@ -251,6 +267,7 @@ export function RuleEditor({
           <RichText text={scoringTerms(rules.playerCount)} />
         </p>
         <Choice
+          label={WIN_SCORING_TITLE}
           value={rules.winScoring}
           options={WIN_SCORING}
           onChange={(v) => set("winScoring", v)}
@@ -258,6 +275,7 @@ export function RuleEditor({
       </Section>
       <Section title={LOSE_SCORING_TITLE}>
         <Choice
+          label={LOSE_SCORING_TITLE}
           value={rules.loseScoring}
           options={LOSE_SCORING}
           onChange={(v) => set("loseScoring", v)}
@@ -265,9 +283,10 @@ export function RuleEditor({
       </Section>
 
       <div
-        className={cn(
-          "sticky bottom-0 flex gap-2 bg-gradient-to-t from-black/80 to-transparent pt-4 pb-2",
-        )}
+        // 뒤로 지나가는 옵션 글이 단추에 비치지 않게 바탕은 불투명하고 위 끝만 흐리다(`PanelButtons`와 같다)
+        data-rule-buttons
+        // 창의 아래 여백까지 덮어 단추 밑으로도 글이 새지 않는다
+        className="sticky bottom-[calc(-1*max(0.75rem,env(safe-area-inset-bottom)))] flex gap-2 bg-gradient-to-t from-[calc(100%-1rem)] from-felt-dark to-transparent pt-4 pb-[calc(0.5rem+max(0.75rem,env(safe-area-inset-bottom)))]"
       >
         <ActionButton variant="secondary" className="flex-1" onClick={onClose}>
           취소
