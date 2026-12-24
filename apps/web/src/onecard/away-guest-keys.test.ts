@@ -1,6 +1,7 @@
 // @vitest-environment node
 /** 방장이 새로고침한 뒤, 아직 다시 들어오지 않은 참가자가 보낸 카드 여는 값도 다른 참가자가 받아들인다 */
-import { type OnecardCard, STANDARD_ONECARD_RULES } from "@game/onecard-engine";
+import type { Card } from "@game/mighty-engine";
+import { STANDARD_ONECARD_RULES } from "@game/onecard-engine";
 import { expect, it } from "vitest";
 
 import {
@@ -23,9 +24,7 @@ import { onecardKit } from "./kit";
 
 /** 특수 카드 없는 21장: 손패 5·5·5, 펼칠 카드 1, 더미 5 */
 const DECK = ["H", "D", "S"].flatMap((suit) =>
-  ["3", "4", "5", "6", "8", "9", "10"].map(
-    (rank) => `${suit}${rank}` as OnecardCard,
-  ),
+  ["3", "4", "5", "6", "8", "9", "10"].map((rank) => `${suit}${rank}` as Card),
 );
 
 const OPTIONS = {
