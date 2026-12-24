@@ -59,7 +59,7 @@ import {
   verifyHostProof,
   welcomeStatement,
 } from "./identity";
-import { isLargeFair, MissedFair } from "./missed-fair";
+import { MissedFair } from "./missed-fair";
 import {
   type AuditReport,
   type ChatMessage,
@@ -560,8 +560,6 @@ export interface FairSaved {
   foundIncident?: Incident;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
-  /** 다른 참가자가 받지 못했을 수 있는, 모두에게 보낸 것(없었거나 예전 판이 남긴 것에는 없다) */
-  broadcasts?: FairMessage[];
 }
 
 /**
@@ -1462,11 +1460,6 @@ export class GuestRoom<
       if (!this.lastPeers.has(seat)) this.lastPeers.set(seat, peer);
     }
     for (const device of this.direct.keys()) this.resendDirect(device);
-    // 탭이 닫히던 순간 모두에게 보낸 것은 방장에게만 닿았을 수 있다. 내가 남긴 것만 다시 보낸다. 방장이 돌려준 것은 내가
-    // 보냈다는 것이 방장의 말뿐이라, 내 이름으로 보내지 않는다.
-    this.missed.restore(saved?.broadcasts ?? [], this.otherGuests());
-    for (const seat of this.otherGuests())
-      this.sendMissed(seat, this.peerOfDevice(seat));
     fair.device.on("persist", () => this.persistFair());
     watchFairDevice(fair.device);
     const lastSent = this.restoredSent.at(-1);
@@ -1524,8 +1517,6 @@ export class GuestRoom<
       message,
       this.otherGuests().filter((s) => !this.isLinked(this.peerOfDevice(s))),
     );
-    // 보내는 사이 탭이 닫혀도 돌아와 다시 보낼 수 있게 먼저 남긴다.
-    if (!isLargeFair(message)) this.persistFair();
   }
 
   /** 이어져 있는 참가자에게 보내던 것이 사라졌다. 조금 뒤 다시 보낸다. 그사이 끊기면 다시 이어졌을 때 보낸다 */
@@ -1754,7 +1745,6 @@ export class GuestRoom<
   private persistFair(): void {
     if (!this.fairStore) return;
     if (!this.fair && (!this.match || this.lobby?.fair)) return;
-    const broadcasts = this.missed.toKeep();
     this.fairStore.save({
       gameNo: this.playing(),
       snapshots: this.fair?.device.snapshotAll() ?? {},
@@ -1772,7 +1762,6 @@ export class GuestRoom<
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
         : {}),
-      ...(broadcasts.length > 0 ? { broadcasts } : {}),
     });
   }
 
@@ -2258,7 +2247,8 @@ export class GuestRoom<
       }
       case "fpRelay": {
         if (from !== this.hostId || !Array.isArray(message.items)) return;
-        // 내가 새로고침했으면 내가 보냈던 것도 여기서 다시 안다. 방장에게만 다시 보낸다(`resendOwnFair`).
+        // 내가 새로고침했으면 내가 보냈던 것도 여기서 다시 안다. 내가 보냈다는 것은 방장의 말뿐이라 방장에게만 다시
+        // 보내고(`resendOwnFair`), 다른 참가자에게는 내 기기가 남긴 열쇠로 만든 것만 보낸다.
         for (const item of message.items)
           if (isFairMessage(item.message) && typeof item.from === "number") {
             if (item.from === this.seat) this.rememberOwn(item.message, null);

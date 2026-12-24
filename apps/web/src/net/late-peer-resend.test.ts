@@ -59,6 +59,13 @@ it("다른 참가자가 새 연결로 돌아온 것을 옛 연결이 끊긴 것�
   await room.expectGoesOn();
 });
 
+it("카드를 여는 값이 방장에게만 닿고 탭이 닫혔어도, 새로고침한 뒤 멈추지 않고 이어 둔다", async () => {
+  const room = await startPairRoom();
+  await room.closeSecondOn(opensPlayed, "host");
+  room.reloadSecond();
+  await room.expectGoesOn();
+});
+
 it("방장이 내가 보냈다며 돌려준 것은 다른 참가자에게 보내지 않는다", async () => {
   const room = await startPairRoom();
   const got = heard(room, 0, "g1");

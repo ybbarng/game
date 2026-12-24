@@ -157,13 +157,8 @@ export function fairStoreFor(room: string): {
       try {
         sessionStorage.setItem(key, JSON.stringify(saved));
       } catch {
-        // 암호화방은 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다. 다른 참가자에게 다시 보낼 것은
-        // 없어도 되니, 그것만 빼면 들어가는지 먼저 본다.
-        if (Object.keys(saved.snapshots).length > 0) {
-          const { broadcasts, ...rest } = saved;
-          if (broadcasts) this.save(rest);
-          return;
-        }
+        // 암호화방은 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다.
+        if (Object.keys(saved.snapshots).length > 0) return;
         // 일반방은 낡은 목록이 온전한 것처럼 남지 않게, 맨 끝 행동과 남기지 못한 행동의 수만 둔다.
         try {
           sessionStorage.setItem(key, JSON.stringify(onlyLastMove(saved)));

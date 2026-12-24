@@ -112,28 +112,6 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
     store().save({ ...fair, sent: [place(1), place(2)] });
     expect(store().load()).toEqual(fair);
   });
-
-  it("암호화방은 다른 참가자에게 다시 보낼 것만 빼면 들어갈 때 나머지를 남긴다", () => {
-    const fair = {
-      ...plain(112, 97),
-      snapshots: { 1: {} },
-    } as unknown as FairSaved;
-    limitTo(JSON.stringify(fair).length);
-    store().save({
-      ...fair,
-      broadcasts: [
-        {
-          t: "fp",
-          k: "keys",
-          deal: 1,
-          from: 1,
-          reason: "play",
-          keys: [[7, "3f9c1a7be2d04c58"]],
-        },
-      ],
-    });
-    expect(store().load()).toEqual(fair);
-  });
 });
 
 /**
