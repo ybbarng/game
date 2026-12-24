@@ -7,6 +7,7 @@ import { EVENTS_AHEAD } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
 import { until } from "./fair-room-fixture";
+import { UNNOTICED_MS } from "./guest-room";
 import {
   endAfterReload,
   openLongTrickRoom,
@@ -42,8 +43,11 @@ describe.each(TRICK_TABLES)("$name 암호화방", (table) => {
     "새로고침한 참가자에게 첫 판의 %s 섞은 덱을 빼고 보내면 방장을 짚는다",
     async (_name, shuffler, people) => {
       const room = await openLongTrickRoom(table, people);
-      const spoil = (host: never) =>
+      const spoil = (host: never) => {
+        // 끊기기 바로 앞에 보낸 것은 보낸 참가자가 스스로 다시 보내므로, 섞은 뒤 시간이 지나야 방장만 채워 줄 수 있다
+        room.clock.advance(UNNOTICED_MS);
         omitsRelayedChains(host, shuffler, ofFirstRound);
+      };
       expect(await endAfterReload(table, room, spoil)).toEqual([OMITTED]);
     },
   );

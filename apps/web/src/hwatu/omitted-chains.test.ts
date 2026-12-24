@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { UNNOTICED_MS } from "@/net/guest-room";
 import { omitsRelayedChains } from "@/net/unopened-round-fixture";
 
 import { ofFirstRound, openTable, TABLES } from "./two-round-fixture";
@@ -21,6 +22,8 @@ async function verdictWithout(
 ) {
   const room = await openTable(table, people);
   await room.play(() => room.viewOf(room.host)?.roundNumber === 2);
+  // 끊기기 바로 앞에 보낸 것은 보낸 참가자가 스스로 다시 보내므로, 섞은 뒤 시간이 지나야 방장만 채워 줄 수 있다
+  room.clock.advance(UNNOTICED_MS);
   omitsRelayedChains(room.host as never, shuffler, ofFirstRound);
   await room.reload();
   return room.verdict();

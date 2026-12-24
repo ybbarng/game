@@ -135,10 +135,44 @@ export class MemoryNetwork {
     }
   }
 
+  /** 아직 서로 이어지지 않은 두 사람. WebRTC 연결은 짝마다 따로 이어져 한 짝만 늦을 수 있다 */
+  private readonly unlinked = new Set<string>();
+
+  private isUnlinked(a: string, b: string): boolean {
+    return this.unlinked.has(`${a}>${b}`) || this.unlinked.has(`${b}>${a}`);
+  }
+
+  /**
+   * 시험: 이 둘은 `link`를 부를 때까지 서로 이어지지 않는다. 이미 이어져 있었으면 둘 사이만 끊기고, 끊긴 것은
+   * `noticeUnlinked`를 부를 때 알아챈다
+   */
+  keepUnlinked(a: string, b: string): void {
+    this.unlinked.add(`${a}>${b}`);
+  }
+
+  /** 두 사람이 서로 끊긴 것을 알아챈다 */
+  noticeUnlinked(a: string, b: string): void {
+    queueMicrotask(() => {
+      for (const h of this.peers.get(a)?.leave ?? []) h(b);
+      for (const h of this.peers.get(b)?.leave ?? []) h(a);
+    });
+  }
+
+  /** 늦던 두 사람이 이어진다 */
+  link(a: string, b: string): void {
+    this.unlinked.delete(`${a}>${b}`);
+    this.unlinked.delete(`${b}>${a}`);
+    queueMicrotask(() => {
+      for (const h of this.peers.get(a)?.join ?? []) h(b);
+      for (const h of this.peers.get(b)?.join ?? []) h(a);
+    });
+  }
+
   join(selfId = randomId()): Transport {
     const handlers = emptyHandlers();
     const deliver = (fn: () => void) => queueMicrotask(fn);
     for (const [id, other] of this.peers) {
+      if (this.isUnlinked(id, selfId)) continue;
       deliver(() => {
         for (const h of other.join) h(selfId);
         for (const h of handlers.join) h(id);
@@ -155,7 +189,7 @@ export class MemoryNetwork {
           return;
         for (const [id, other] of this.peers) {
           if (id === selfId || (to !== undefined && id !== to)) continue;
-          if (this.down.has(id)) continue;
+          if (this.down.has(id) || this.isUnlinked(id, selfId)) continue;
           deliver(() => {
             for (const h of other.message) h(copy, selfId);
           });

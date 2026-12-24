@@ -632,6 +632,13 @@ const STRANGER_FAIR = 64;
 /** 멘탈 포커 메시지를 맡아 두는, 자리를 모르는 연결 수. 한 방의 참가자보다 넉넉히 많다 */
 const STRANGER_PEERS = 16;
 
+/** 이어져 있지 않은 참가자 한 명에게 나중에 보내려고 남기는 메시지 수. 그 사람 없이는 게임이 곧 멈춰 이만큼 쌓이지 않는다 */
+const MISSED_FAIR = 200;
+/** 연결이 끊긴 것을 알아채기까지 넉넉히 잡은 시간 */
+export const UNNOTICED_MS = 30_000;
+/** 탭이 닫히던 순간 다른 참가자에게 닿지 못했을 수 있는 메시지 수 */
+const CLOSING_FAIR = 8;
+
 /** 다시 이어지기를 기다리는 시간(`reconnectTimeoutMs`)을 이만큼 나눠, 마지막 말고는 끝마다 다시 청한다 */
 const REJOIN_ROUNDS = 6;
 
@@ -725,6 +732,13 @@ export class GuestRoom<
   /** 내 기기가 보낸 멘탈 포커 메시지. 새로고침한 방장에게 다시 보낸다 */
   private readonly ownFair: { message: FairMessage; to: number | null }[] = [];
   private readonly ownFairSeen = new Set<string>();
+  /**
+   * 참가자 자리 → 모두에게 보낸 것 가운데 그 사람과 이어져 있지 않아 닿지 못한 것. 참가자끼리는 짝마다 따로 이어져,
+   * 새로고침한 사람은 방장과 먼저 이어지고 다른 참가자와는 늦게 이어질 수 있다
+   */
+  private readonly missed = new Map<number, FairMessage[]>();
+  /** 모두에게 막 보낸 것. 끊긴 것을 알아채면 그 사람이 받지 못한 것으로 본다 */
+  private lately: { message: FairMessage; at: number }[] = [];
   /**
    * 받을 기기 → 그 기기에게만 보낸 것. 방장을 거치지 않아 방장이 다시 보내 주지 못한다. 받을 사람이 같은 연결로
    * 돌아오면 다시 보낸다
@@ -1112,6 +1126,7 @@ export class GuestRoom<
       // 방장은 모르고 우리 둘 사이만 끊겼다 이어졌으면 대기실 정보가 바뀌지 않는다.
       const device = this.seatOfPeer(peerId);
       if (device !== null) this.resendDirect(device);
+      if (device) this.sendMissed(device, peerId);
       // 이어져 있다고 알던 방장이 다시 보인다: 방장만 끊김을 알아챘다. 그사이 보낸 것은 방장이 버렸다.
       if (this.hostId === peerId) this.waitForHost();
       // 누가 방장인지 모르므로 새로 보이는 상대에게 들어가겠다고 알린다. 방장만 답한다.
@@ -1122,6 +1137,13 @@ export class GuestRoom<
     this.transport.onPeerLeave((peerId) => {
       this.peers.delete(peerId);
       this.strangerFair.delete(peerId);
+      // 끊긴 것을 알아채기 전에 보낸 것도 닿지 않았을 수 있다.
+      const seat = this.seatOfPeer(peerId);
+      if (seat)
+        this.addMissed(
+          seat,
+          this.sentLately().map((sent) => sent.message),
+        );
       if (peerId !== this.hostId) return;
       this.hostId = null;
       this.hostPlaying = false;
@@ -1390,6 +1412,7 @@ export class GuestRoom<
         if (!live()) return;
         const tagged = tagFair(message, gen);
         this.rememberOwn(tagged, null);
+        this.noteBroadcast(tagged);
         this.transport.send(tagged);
       },
       onIncident: (incident: Incident) => {
@@ -1484,21 +1507,59 @@ export class GuestRoom<
     return bare(JSON.parse(last.action)) === bare(action);
   }
 
-  /** 내가 보낸 멘탈 포커 메시지를 기억한다(묻는 말에 한 답은 그때뿐이라 뺀다) */
-  private rememberOwn(message: FairMessage, to: number | null): void {
-    if (message.k === "answer") return;
+  /** 나를 뺀 다른 참가자의 자리 */
+  private otherGuests(): number[] {
+    return (this.lobby?.seats ?? [])
+      .filter((s) => s.kind === "guest" && s.seat !== this.seat)
+      .map((s) => s.seat);
+  }
+
+  /** 이 자리가 받지 못한 내 메시지에 더한다. 모두에게 보낸 것만 넣는다 */
+  private addMissed(seat: number, messages: readonly FairMessage[]): void {
+    const kept = this.missed.get(seat) ?? [];
+    const more = messages.filter((m) => !kept.includes(m));
+    if (more.length > 0)
+      this.missed.set(seat, [...kept, ...more].slice(-MISSED_FAIR));
+  }
+
+  private sentLately() {
+    const since = this.clock.now() - UNNOTICED_MS;
+    return this.lately.filter((sent) => sent.at > since);
+  }
+
+  /** 모두에게 보내는 메시지를, 지금 나와 이어져 있지 않은 참가자에게는 이어진 뒤에 보내게 남긴다 */
+  private noteBroadcast(message: FairMessage): void {
+    this.lately = [...this.sentLately(), { message, at: this.clock.now() }];
+    for (const seat of this.otherGuests()) {
+      const peer = this.peerOfDevice(seat);
+      if (!peer || !this.peers.has(peer)) this.addMissed(seat, [message]);
+    }
+  }
+
+  /** 이 자리와 이어졌으면 그 사람만 받지 못한 것을 보낸다(받는 쪽은 같은 것을 여러 번 받아도 된다) */
+  private sendMissed(seat: number, peer: string | null): void {
+    if (!peer || !this.peers.has(peer)) return;
+    const messages = this.missed.get(seat) ?? [];
+    this.missed.delete(seat);
+    for (const message of messages) this.transport.send(message, peer);
+  }
+
+  /** 내가 보낸 멘탈 포커 메시지를 기억한다(묻는 말에 한 답은 그때뿐이라 뺀다). 처음 기억하는 것이면 true */
+  private rememberOwn(message: FairMessage, to: number | null): boolean {
+    if (message.k === "answer") return false;
     // 섞기 증명 약속은 커서 진행 중인 판 것만 메모리에 둔다(새로고침한 방장이 nonce를 공개하는 데 필요하다).
     if (message.k === "sproof" && message.commit) {
       this.ownCommits = [
         ...this.ownCommits.filter((m) => m.deal >= message.deal),
         message,
       ];
-      return;
+      return false;
     }
     const key = JSON.stringify(message);
-    if (this.ownFairSeen.has(key)) return;
+    if (this.ownFairSeen.has(key)) return false;
     this.ownFairSeen.add(key);
     this.ownFair.push({ message, to });
+    return true;
   }
 
   /** 새로고침한 방장에게 내가 보냈던 멘탈 포커 메시지를 다시 보낸다(새로고침하는 사이에 닿지 못했을 수 있다) */
@@ -1551,6 +1612,8 @@ export class GuestRoom<
       this.strangerFair.delete(from);
       for (const message of messages) this.onFair(message, seat);
     }
+    for (const seat of this.otherGuests())
+      this.sendMissed(seat, this.peerOfDevice(seat));
   }
 
   /**
@@ -2177,12 +2240,19 @@ export class GuestRoom<
       }
       case "fpRelay": {
         if (from !== this.hostId || !Array.isArray(message.items)) return;
+        // 내가 새로고침했으면 내가 보냈던 것도 여기서 다시 안다.
+        const mine: FairMessage[] = [];
         for (const item of message.items)
           if (isFairMessage(item.message) && typeof item.from === "number") {
-            // 내가 새로고침했으면 내가 보냈던 것도 여기서 다시 안다.
-            if (item.from === this.seat) this.rememberOwn(item.message, null);
+            if (item.from === this.seat && this.rememberOwn(item.message, null))
+              mine.push(item.message);
             this.onFair(item.message, item.from, true);
           }
+        // 탭이 닫히던 순간의 것은 방장에게만 닿았을 수 있다.
+        for (const seat of this.otherGuests()) {
+          this.addMissed(seat, mine.slice(-CLOSING_FAIR));
+          this.sendMissed(seat, this.peerOfDevice(seat));
+        }
         break;
       }
       case "welcome": {
@@ -2670,6 +2740,8 @@ export class GuestRoom<
     this.hostStopped = false;
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
+    this.missed.clear();
+    this.lately = [];
     this.notices.length = 0;
     this.foundIncident = null;
     this.direct.clear();
