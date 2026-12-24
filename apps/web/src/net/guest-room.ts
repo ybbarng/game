@@ -36,6 +36,7 @@ import { ClaimHub, type ScreenArrival } from "./claim-hub";
 import { watchFairDevice } from "./diag";
 import { FAIR_TABLE_MISSING, type KitFairSeat } from "./fair-table";
 import {
+  endsWithRetire,
   type FairVerdict,
   type FairVerifyInput,
   type Progress,
@@ -99,6 +100,9 @@ export const NOT_FAIR = "방장이 암호화방이라고 알리고 일반방으�
 /** 이번 게임의 시작을 들은 것이 남아 있지 않거나, 이 방의 앞 게임을 끝까지 보지 못했다(`startUnheard`) */
 export const START_UNHEARD =
   "이 방에서 시작부터 끝까지 확인하지 못한 게임이 있을 수 있어요.";
+
+/** 끊긴 적이 있는 게임의 기록에 내 행동이 없다(그동안 컴퓨터가 대신 둔 수는 있을 수 있다) */
+const SENT_MISSING = "내가 보낸 행동이 기록에서 빠졌거나 바뀌었어요.";
 
 const commitChanged = (seat: number) =>
   `${seat}번 자리 약속이 시작 때와 달라요.`;
@@ -2167,7 +2171,7 @@ export class GuestRoom<
     if (this.lobby?.fair) await this.seedCheck;
     const checked = this.fair
       ? await this.verifyFairEnd(message.log as unknown as FairLogged[])
-      : await this.verify(message.reveals, message.log, message.commitments);
+      : await this.verifyOpen(message);
     // 게임 중에 내 기기가 부정을 찾았으면, 그 뒤에 끝낸 기록이 맞아떨어져도 통과가 아니다.
     const found = this.foundIncident;
     const verdict: AuditResult =
@@ -2394,6 +2398,37 @@ export class GuestRoom<
     return deriveSeed(used.commitments, reveals);
   }
 
+  /**
+   * 일반방 기록을 검증한다. 보낸 행동의 결과를 기다리던 중에 내 행동이 다르다고 나오면, 방장의 답이 온 뒤에 다시 본다
+   * (암호화방은 `verdictOf`). 끝난 게임에 닿은 행동의 거절은 판 끝 기록보다 늦게 온다
+   */
+  private async verifyOpen(
+    message: Extract<HostMessage<View, Event, ActionT>, { t: "audit" }>,
+  ): Promise<AuditResult> {
+    const again = () =>
+      this.verify(message.reveals, message.log, message.commitments);
+    const waiting = this.match?.awaiting() ?? false;
+    const checked = await again();
+    const mine =
+      !checked.ok &&
+      (checked.reason === SENT_MISMATCH || checked.reason === SENT_MISSING);
+    if (!mine || !waiting) return checked;
+    await this.whenAnswered();
+    return again();
+  }
+
+  /**
+   * 결과를 받지 못한 내 마지막 행동이 게임이 도중에 끝나 버려진 것인가: 끝나기 바로 앞 상태에서 엔진이 받아들인다
+   * (암호화방은 `fair-verify`의 `cutOffByRetire`)
+   */
+  private cutOffByEnd(state: State, action: string): boolean {
+    const seat = this.seat as number;
+    return (
+      !this.kit.isOver(this.kit.viewOf(state, seat)) &&
+      this.kit.step(state, seat, JSON.parse(action) as ActionT).ok
+    );
+  }
+
   /** 방장이 공개한 값으로 시드와 진행을 다시 계산해 내가 본 것과 맞춰 본다 */
   private async verify(
     reveals: Reveal[],
@@ -2426,6 +2461,8 @@ export class GuestRoom<
       log.some((e) => e.bot === true || botSeats.has(e.seat)),
     );
     let { state } = this.kit.createMatch(rules.rules, seed.seed);
+    /** 맨 끝 기록 앞의 상태 */
+    let before = state;
     const replayedViews = [JSON.stringify(this.kit.viewOf(state, this.seat))];
     const context = this.verifyContext(true);
     // 손님 시계 확인에 쓸 상태마다의 시계 차례·열린 시간 창과 기록마다의 쓴 시간(`witnessTimes`)
@@ -2493,6 +2530,7 @@ export class GuestRoom<
           ok: false,
           reason: `기록 ${index + 1}번째 행동이 규칙에 맞지 않아요.`,
         };
+      before = state;
       state = result.state;
       if (timing) turns.push(timing.turn(state));
       if (timers) windows.push(windowsOf(state));
@@ -2519,22 +2557,29 @@ export class GuestRoom<
       .map((entry) => (timing ? timing.strip(entry.action) : entry.action))
       .filter((action) => action !== null)
       .map((action) => JSON.stringify(action));
-    const sent = this.match.sent;
-    if (!this.everDisconnected) {
-      if (JSON.stringify(mineInLog) !== JSON.stringify(sent))
-        return {
-          ok: false,
-          reason: "기록 속 내 행동이 내가 보낸 것과 달라요.",
-        };
-    } else {
+    const matches = (sent: readonly string[]): boolean => {
+      if (!this.everDisconnected)
+        return JSON.stringify(mineInLog) === JSON.stringify(sent);
       let at = 0;
       for (const action of mineInLog) if (action === sent[at]) at++;
-      if (at < sent.length)
-        return {
-          ok: false,
-          reason: "내가 보낸 행동이 기록에서 빠졌거나 바뀌었어요.",
-        };
-    }
+      return at === sent.length;
+    };
+    const { sent } = this.match;
+    if (
+      !matches(sent) &&
+      !(
+        this.match.awaiting() &&
+        matches(sent.slice(0, -1)) &&
+        this.cutOffByEnd(
+          endsWithRetire(log) ? before : state,
+          sent.at(-1) as string,
+        )
+      )
+    )
+      return {
+        ok: false,
+        reason: this.everDisconnected ? SENT_MISSING : SENT_MISMATCH,
+      };
     // 게임 중 받은 화면이 모두 다시 돌린 화면 중에 차례대로 있어야 한다(중간 화면 조작).
     let cursor = 0;
     for (const [i, seen] of this.match.seen.entries()) {

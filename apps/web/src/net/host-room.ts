@@ -24,6 +24,7 @@ import {
   type KitLoggedAction,
 } from "@/game/kit";
 import { LocalMatch, type ResumeState } from "@/game/local-match";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
 import { lobbyBotFields, savedPlanDiffers } from "./bot-plan";
@@ -548,6 +549,7 @@ export class HostRoom<
           this.match?.setStandIn(seat, true),
         );
     }
+    if (this.audited) this.stopAtEnd(match);
     this.subscribeGuests(match);
     this.watchEnd(match);
     this.watchClaims(match);
@@ -1530,8 +1532,19 @@ export class HostRoom<
   private publishAudit(): void {
     if (!this.match || this.audited) return;
     this.audited = true;
+    this.stopAtEnd(this.match);
     this.persist();
     this.send(this.auditMessage(this.match));
+  }
+
+  /**
+   * 게임을 중간에 두고 나가는 방장은 기록을 공개하는 순간부터 대국을 멈춘다. 방을 닫을 때까지 잠깐이라도 이어지면, 그사이 둔
+   * 수가 공개한 기록에 없어 참가자가 기록과 화면이 다르다고 본다
+   */
+  private stopAtEnd(
+    match: LocalMatch<Rules, State, View, ActionT, Event, Extra>,
+  ): void {
+    if (!match.halted && !this.engineOver(match)) match.halt(QUIT_STATUS);
   }
 
   /** 판 끝 기록. 이미 받은 참가자는 다시 받아도 무시한다 */
