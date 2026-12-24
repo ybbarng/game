@@ -68,6 +68,7 @@ import {
   type Reveal,
   roomPlanField,
   tagFair,
+  tagGame,
   untagFair,
 } from "./protocol";
 import { connectionFingerprints, randomId, type Transport } from "./transport";
@@ -1498,9 +1499,10 @@ export class HostRoom<
    * 시작한 뒤 들어온 사람)은 대기실·채팅·판 끝 기록을 받지 못한다.
    */
   private send(
-    message: HostMessage<View, Event, ActionT> | FairMessage,
+    untagged: HostMessage<View, Event, ActionT> | FairMessage,
     to?: string,
   ): void {
+    const message = tagGame(untagged, this.gameNo);
     if (to !== undefined) {
       this.transport.send(message, to);
       return;
@@ -1877,7 +1879,8 @@ export class HostRoom<
     ending: NonNullable<GuestSeat["ending"]>,
   ): void {
     this.send({ ...welcome, gameNo: ending.gameNo } as typeof welcome, peerId);
-    for (const message of ending.messages) this.send(message, peerId);
+    for (const message of ending.messages)
+      this.send(tagGame(message, ending.gameNo), peerId);
   }
 
   /** 이 자리 사람이 끊긴 사이 놓쳤을 수 있는 것을 처음부터 지금 화면까지. 이미 받은 것은 참가자가 건너뛴다 */

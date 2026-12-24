@@ -142,6 +142,7 @@ export function actsAsOldHost(
   const send = transport.send.bind(transport);
   const bare = (message: unknown): unknown => {
     const m = message as {
+      t?: unknown;
       k?: unknown;
       lobby?: { roomPlan?: number };
       items?: { from: number; message: unknown }[];
@@ -159,6 +160,11 @@ export function actsAsOldHost(
         ...m,
         items: m.items.map((x) => ({ ...x, message: bare(x.message) })),
       };
+    // 게임 번호는 환영과 한 판 더에만 적었다
+    if (m.t !== "welcome" && m.t !== "rematch") {
+      const { gameNo: _, ...rest } = m as { gameNo?: number };
+      return rest;
+    }
     return m;
   };
   transport.send = (message, to) => send(bare(message), to);
@@ -367,28 +373,33 @@ export function losesUntilBack(
 
 /**
  * 이 기기가 보내는 것 가운데 `when`에 맞는 것이 `lost`에게만 닿지 않는다(둘 사이 연결만 잠깐 끊긴 것과 같다).
- * `count`는 닿지 않은 수
+ * `count`는 닿지 않은 수, `release`를 부르면 그때까지 닿지 않은 것이 늦게 닿는다
  */
 export function losesToOne(
   guest: { transport: { send(message: unknown, to?: string): void } },
   peers: readonly string[],
   lost: string,
   when: (message: Record<string, unknown>) => boolean,
-): { count(): number } {
+): { count(): number; release(): void } {
   const { transport } = guest;
   const send = transport.send.bind(transport);
-  let count = 0;
+  const missed: unknown[] = [];
   transport.send = (message, to) => {
     const reaches = to !== undefined && to !== lost;
     if (reaches || !when(message as Record<string, unknown>)) {
       send(message, to);
       return;
     }
-    count++;
+    missed.push(message);
     if (to === undefined)
       for (const peer of peers) if (peer !== lost) send(message, peer);
   };
-  return { count: () => count };
+  return {
+    count: () => missed.length,
+    release: () => {
+      for (const message of missed) send(message, lost);
+    },
+  };
 }
 
 /** 방장이 보내는 것 가운데 `when`에 맞는 것이 늦게 닿는다(보낸 차례와 닿는 차례를 바꾼다). `release`를 부르면 그때 닿는다 */

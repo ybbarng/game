@@ -51,6 +51,7 @@ import {
   type FairMessage,
   fairGameOf,
   type GuestMessage,
+  gameOf,
   type HostMessage,
   hostIsOutdated,
   type IncidentReport,
@@ -530,8 +531,10 @@ export class GuestRoom<
   secret: string;
   /** 이 방에서 몇 번째 게임인가(한 판 더마다 1씩) */
   gameNo = 1;
-  /** 한 판 더: 앞 게임 검증을 마치고 상태를 지우는 중. 그동안 온 방장 메시지는 이것을 기다린 뒤 처리한다 */
+  /** 한 판 더: 앞 게임 검증을 마치고 상태를 지우는 중. 그동안 온 새 게임의 메시지는 이것을 기다린 뒤 처리한다 */
   private rematching: Promise<void> | null = null;
+  /** `rematching`이 넘어가려는 게임 번호 */
+  private rematchingTo = 1;
   /** 판 끝 기록 검증(끝날 때 풀린다). 한 판 더는 이것을 기다린 뒤에 앞 게임 상태를 지운다 */
   private auditTask: Promise<void> | null = null;
   /**
@@ -1140,6 +1143,22 @@ export class GuestRoom<
     for (const message of this.ownCommits) this.transport.send(message, hostId);
   }
 
+  /** 앞 게임을 검증하는 사이 받은 새 게임의 대기실. 누가 이어져 있는지만 본다. 자리가 바뀌었을 수 있어 검증에는 쓰지 않는다 */
+  private nextLobby: LobbyState | null = null;
+  private readonly nextLobbyWaits = new Set<() => void>();
+
+  private seeNextLobby(lobby: LobbyState): void {
+    this.nextLobby = lobby;
+    for (const probe of [...this.nextLobbyWaits]) probe();
+  }
+
+  /** 이 게임의 참가자가 지금 방장과 이어져 있나. 새 게임에서 자리를 비웠으면 아니다 */
+  private isHere(seat: number): boolean {
+    const lobby = this.nextLobby ?? this.lobby;
+    const now = lobby?.seats.find((s) => s.seat === seat);
+    return now?.kind === "guest" && now.connected;
+  }
+
   private onLobby(lobby: LobbyState): void {
     const before = new Map(
       [...this.direct.keys()].map((d) => [d, this.peerOfDevice(d)]),
@@ -1437,7 +1456,9 @@ export class GuestRoom<
         openView: (view: unknown) => fair.openView(view),
         owing: (round: number) => fair.owing(round),
         shuffling: (round: number) => fair.shuffling(round),
-        away: lobby.seats.filter((s) => !s.connected).map((s) => s.seat),
+        away: lobby.seats
+          .filter((s) => s.kind === "guest" && !this.isHere(s.seat))
+          .map((s) => s.seat),
         nameOf: (seat: number) =>
           lobby.seats.find((s) => s.seat === seat)?.name ?? `${seat}번 자리`,
       },
@@ -1602,13 +1623,28 @@ export class GuestRoom<
   ): Promise<void> {
     if (this.kicked) return;
     if (this.holdUntilWelcome(message, from)) return;
-    // 한 판 더: 앞 게임 상태를 지우는 동안 온 메시지는 다 지운 뒤에 받은 차례대로 처리한다. 다만 앞 게임 검증이 기다리는
-    // 거절은 바로 받는다(미루면 답이 왔는데도 검증이 시간이 다 될 때까지 기다린다).
-    const awaited =
-      this.answerWaits.size > 0 &&
-      !isFairMessage(message) &&
-      message.t === "rejected";
-    if (this.rematching && !awaited) await this.rematching;
+    // 다시 보낸 것이 어느 게임의 것인지는 여기서만 정한다. 한 판 더로 이미 떠난 게임의 것은 버린다.
+    const game = gameOf(message);
+    if (game !== null && game < this.gameNo) return;
+    if (this.rematching) {
+      // 앞 게임을 아직 검증하고 있다. 그 게임의 것(늦은 열쇠, 다시 청해 받은 앞 게임의 끝)과 검증이 기다리는 거절은 바로
+      // 받는다. 미루면 다 왔는데도 검증이 시간이 다 될 때까지 기다린다.
+      const awaited =
+        (game !== null && game < this.rematchingTo) ||
+        (this.answerWaits.size > 0 &&
+          !isFairMessage(message) &&
+          message.t === "rejected");
+      if (!awaited) {
+        if (
+          !isFairMessage(message) &&
+          message.t === "lobby" &&
+          this.fromHost(from)
+        )
+          this.seeNextLobby(message.lobby);
+        // 나머지는 앞 게임 상태를 다 지운 뒤에 받은 차례대로 처리한다.
+        await this.rematching;
+      }
+    }
     if (isFairMessage(message)) {
       const seat = this.seatOfPeer(from);
       const fair: FairMessage = message;
@@ -1753,7 +1789,10 @@ export class GuestRoom<
       case "started": {
         if (from !== this.hostId) return;
         // 방장이 내 약속을 빼거나 바꿔 알리면 시드를 혼자 정하려는 것이다(모의 침투 A1).
+        const now = this.gameNo;
         const myHash = await this.commitHash;
+        // 기다리는 사이 한 판 더로 새 게임이 시작했다. 앞 게임의 약속을 새 게임 것으로 읽지 않는다.
+        if (now !== this.gameNo) return;
         const mine = message.commitments.find((c) => c.seat === this.seat);
         if (mine?.hash !== myHash)
           this.startProblem = "방장이 시작할 때 내 약속을 빼거나 바꿨어요.";
@@ -1856,6 +1895,7 @@ export class GuestRoom<
       case "rematch": {
         if (from !== this.hostId || typeof message.gameNo !== "number") return;
         if (message.gameNo <= this.gameNo) return;
+        this.rematchingTo = message.gameNo;
         const task = this.beginRematch(message.gameNo);
         this.rematching = task;
         try {
@@ -1881,8 +1921,11 @@ export class GuestRoom<
     message: Extract<HostMessage<View, Event, ActionT>, { t: "seed" }>,
   ): Promise<void> {
     // 바로 앞의 "started"가 먼저 처리되게 같은 값을 기다린다(메시지 처리가 비동기다).
+    const game = this.gameNo;
     await this.commitHash;
+    if (game !== this.gameNo) return;
     const checked = await this.checkSeed(message.reveals, message.commitments);
+    if (game !== this.gameNo) return;
     if (!checked.ok) {
       this.raiseIncident({ seat: 0, reason: checked.reason });
       return;
@@ -1943,6 +1986,7 @@ export class GuestRoom<
       for (const l of this.listeners.audit) l(result);
     }
     this.gameNo = gameNo;
+    this.nextLobby = null;
     this.secret = this.newGameSecret(gameNo);
     this.commitHash = commit(this.secret);
     this.commitments = [];
@@ -2049,9 +2093,7 @@ export class GuestRoom<
         })
         .filter(
           (device) =>
-            device === 0 ||
-            device === this.seat ||
-            this.lobby?.seats.find((s) => s.seat === device)?.connected,
+            device === 0 || device === this.seat || this.isHere(device),
         );
     };
     await fair.device.settled();
@@ -2073,9 +2115,11 @@ export class GuestRoom<
         fair.device.on("keys", probe),
         fair.coordinator.onOpened(probe),
         this.on("lobby", probe),
+        () => this.nextLobbyWaits.delete(probe),
         this.clock.after(KEY_ASK_MS, ask),
         this.clock.after(ms, done),
       ];
+      this.nextLobbyWaits.add(probe);
       probe();
     });
     await fair.device.settled();
@@ -2147,13 +2191,12 @@ export class GuestRoom<
         return { ok: false, reason: "방장 약속이 없어요." };
       this.commitments = finalCommitments;
     }
+    // 시작을 알리지 않았거나 지난 게임의 것이라고 했으면 약속이 비어, 시드가 내 값 없이 정해진다.
+    if (!this.commitments.some((c) => c.seat === this.seat))
+      return { ok: false, reason: "방장이 내 값을 시드에서 뺐어요." };
     const mine = reveals.find((r) => r.seat === this.seat);
-    if (
-      this.commitments.some((c) => c.seat === this.seat) &&
-      mine?.secret !== this.secret
-    ) {
+    if (mine?.secret !== this.secret)
       return { ok: false, reason: "방장이 내 비밀 값을 바꿨어요." };
-    }
     const seed = await deriveSeed(this.commitments, reveals);
     if (!seed.ok) return seed;
     const rules = this.kit.decodeRules(this.lobby.ruleCode);
