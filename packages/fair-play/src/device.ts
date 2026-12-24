@@ -208,6 +208,10 @@ interface DealCtx {
   proofs: Map<string, ProofRecord>;
   /** 본인에게 직접 받지 못하고 방장이 전해 준 열쇠(`${slot}:${기기}`) */
   told: Set<string>;
+  /** 본인에게 직접 받지 못하고 방장이 전해 준 사슬 결과(`chains`의 열쇠) */
+  toldChains: Set<string>;
+  /** 섞기·바꾸기 증명을 방장이 전해 준 기기 */
+  toldProofs: Set<number>;
   /** 이미 탓한 자리(같은 자리를 두 번 알리지 않는다) */
   blamed: Set<number>;
   /** 섞는 단계마다 섞기 증명 진행 */
@@ -449,6 +453,8 @@ export class FairDevice {
       commitments: new Map(),
       proofs: new Map(),
       told: new Set(),
+      toldChains: new Set(),
+      toldProofs: new Set(),
       blamed: new Set(),
       shuffles: new Map(),
       deferredProofs: new Set(),
@@ -478,7 +484,8 @@ export class FairDevice {
     // 여기 들어 있어서, 내 차례를 다시 계산하지 않는다(다시 섞으면 남들이 쓴 덱과 달라진다).
     const early = this.early.filter((e) => e.message.deal === deal);
     this.early = this.early.filter((e) => e.message.deal !== deal);
-    for (const { message, from } of early) this.receive(message, from);
+    for (const { message, from, told } of early)
+      this.receive(message, from, told);
     void this.queue(() => this.advance(ctx));
   }
 
@@ -778,62 +785,87 @@ export class FairDevice {
     const ctx = this.deals.get(message.deal);
     if (message.k === "handover") {
       // 새로고침한 받는 사람이 그 판을 되살리기 전에 왔다. 준 사람은 내 연결이 바뀌면 다시 보내지 않으니 맡아 둔다.
-      if (!ctx) this.early.push({ message, from });
+      if (!ctx) this.early.push({ message, from, told: false });
       else this.receiveHandover(message, from);
       return;
     }
+    // 방장이 제 것을 다시 보낸 것은 방장이 직접 낸 것과 같다.
+    const told = relayed && from !== 0;
     if (message.k === "keys") {
       if (message.from !== from) return;
-      // 방장이 제 열쇠를 다시 보낸 것은 방장이 직접 낸 것과 같다.
-      const told = relayed && from !== 0;
       void this.queue(() => this.onKeys(message, from, told));
       return;
     }
-    if (message.k === "sproof" || message.k === "cproof") {
-      if (message.from !== from) return;
-      if (!ctx) {
-        this.early.push({ message, from });
-        return;
-      }
-      if (message.k === "cproof") ctx.cproofs.set(from, message.proof);
-      else void this.queue(() => this.onShuffleProof(ctx, message, from));
-      return;
-    }
+    if (message.k !== "chain" && message.from !== from) return;
     if (!ctx) {
-      // 아직 시작 명령을 받기 전에 온 사슬 결과는 잠시 맡아 둔다.
-      this.early.push({ message, from });
+      // 아직 시작 명령을 받기 전에 온 사슬 결과와 증명은 잠시 맡아 둔다.
+      this.early.push({ message, from, told });
       return;
     }
-    void this.queue(() => this.onChain(ctx, message, from));
+    if (message.k === "cproof") {
+      this.onConvertProof(ctx, message.proof, from, told);
+      return;
+    }
+    void this.queue(() =>
+      message.k === "chain"
+        ? this.onChain(ctx, message, from, told)
+        : this.onShuffleProof(ctx, message, from, told),
+    );
   }
 
   private early: {
     message: Exclude<FairWire, { k: "keys" }>;
     from: number;
+    told: boolean;
   }[] = [];
+
+  /**
+   * 틀린 것이 나왔을 때 이 기기를 짚어도 되면 그 기기. 이 판의 덱이나 그 기기의 증명을 방장의 말로만 알면, 그 사람이
+   * 틀렸는지 방장이 다르게 전했는지 가릴 수 없어 null
+   */
+  private suspect(ctx: DealCtx, device: number): number | null {
+    if (device === 0) return device;
+    return ctx.toldChains.size > 0 || ctx.toldProofs.has(device)
+      ? null
+      : device;
+  }
+
+  private onConvertProof(
+    ctx: DealCtx,
+    proof: KeyProof,
+    from: number,
+    told: boolean,
+  ): void {
+    if (told && ctx.cproofs.has(from)) return;
+    ctx.cproofs.set(from, proof);
+    if (told) ctx.toldProofs.add(from);
+  }
 
   private onChain(
     ctx: DealCtx,
-    message: Exclude<FairWire, { k: "keys" | "handover" }>,
+    message: ChainWire,
     from: number,
+    told = false,
   ): Promise<void> | void {
-    if (message.k !== "chain") {
-      // 시작 명령보다 먼저 온 증명 메시지
-      if (message.k === "cproof") ctx.cproofs.set(from, message.proof);
-      else return this.onShuffleProof(ctx, message, from);
-      return;
-    }
     if (ctx.devices[message.index] !== from) {
       this.emit(
         "problem",
         ctx.id,
         "섞기 차례가 아닌 사람이 섞은 덱을 보냈어요.",
-        from,
+        told ? null : from,
       );
       return;
     }
     const key = `${message.round}:${message.stage}:${message.index}`;
-    if (ctx.chains.has(key)) return;
+    if (ctx.chains.has(key)) {
+      // 전해 들은 것과 똑같은 것을 본인이 보냈으면 더는 방장의 말이 아니다.
+      if (!told && this.sameChain(ctx, message, from))
+        ctx.toldChains.delete(key);
+      return;
+    }
+    // 내가 섞어 보내지 않은 차례는 내가 섞는다.
+    if (told && from === this.id && ctx.sent && !ctx.sent.has(key)) return;
+    if (told) ctx.toldChains.add(key);
     try {
       ctx.chains.set(
         key,
@@ -845,7 +877,12 @@ export class FairDevice {
           BigInt(`0x${message.v}`),
         );
     } catch {
-      this.emit("problem", ctx.id, "덱 값이 숫자가 아니에요.", from);
+      this.emit(
+        "problem",
+        ctx.id,
+        "덱 값이 숫자가 아니에요.",
+        told ? null : from,
+      );
       return;
     }
     if (isShuffleStage(message.stage)) {
@@ -859,6 +896,20 @@ export class FairDevice {
       if (from === this.id) this.scheduleShuffleProof(ctx, state);
     }
     return this.advance(ctx);
+  }
+
+  /** 이미 가진 그 차례의 결과와 똑같은가(덱, 다시 잠근 값의 V, 섞기 증명 nonce의 약속) */
+  private sameChain(ctx: DealCtx, message: ChainWire, from: number): boolean {
+    const { round, stage, index, deck, v, nc } = message;
+    const known = ctx.chains.get(`${round}:${stage}:${index}`);
+    const hex = (value: bigint | undefined) => value?.toString(16);
+    return (
+      known?.length === deck.length &&
+      known.every((card, i) => hex(card) === deck[i]) &&
+      hex(ctx.commitments.get(commitmentKey(round, stage, index))) === v &&
+      (!isShuffleStage(stage) ||
+        this.shuffleState(ctx, round, stage).nc.get(from) === nc)
+    );
   }
 
   private stagesOf(round: number): Stage[] {
@@ -1079,7 +1130,12 @@ export class FairDevice {
       try {
         key = BigInt(`0x${hex}`);
       } catch {
-        this.emit("problem", ctx.id, "카드를 여는 값이 숫자가 아니에요.", from);
+        this.emit(
+          "problem",
+          ctx.id,
+          "카드를 여는 값이 숫자가 아니에요.",
+          told ? null : from,
+        );
         continue;
       }
       const known = ctx.ledger.keys.get(slot)?.get(of);
@@ -1363,7 +1419,7 @@ export class FairDevice {
         const st = this.statement(ctx, rec.device, rec.round, rec.keys);
         return st ? verifyKeys(this.g, st, rec.proof) : null;
       })();
-      if ((await rec.checked) === false) return rec.sender;
+      if ((await rec.checked) === false) return this.suspect(ctx, rec.sender);
     }
     return null;
   }
@@ -1479,10 +1535,18 @@ export class FairDevice {
     ctx: DealCtx,
     message: Extract<FairWire, { k: "sproof" }>,
     from: number,
+    told: boolean,
   ): Promise<void> {
     if (message.stage !== "shuffle" && message.stage !== "poolShuffle")
       return Promise.resolve();
     const state = this.shuffleState(ctx, message.round, message.stage);
+    if (
+      told &&
+      ((message.commit && !state.commits.has(from)) ||
+        (message.nonce && !state.nonces.has(from)) ||
+        (message.answers && !state.answers.has(from)))
+    )
+      ctx.toldProofs.add(from);
     if (message.commit && !state.commits.has(from))
       state.commits.set(from, message.commit);
     if (typeof message.nonce === "string" && !state.nonces.has(from))
@@ -1532,7 +1596,7 @@ export class FairDevice {
             "problem",
             ctx.id,
             "섞을 때 건 값과 다른 nonce를 공개했어요(섞기 증명).",
-            d,
+            this.suspect(ctx, d),
           );
           return;
         }
@@ -1619,7 +1683,7 @@ export class FairDevice {
             "problem",
             ctx.id,
             "섞기 증명이 맞지 않아요(섞을 때 카드를 바꿨어요).",
-            d,
+            this.suspect(ctx, d),
           );
       });
     }
@@ -1762,7 +1826,11 @@ export class FairDevice {
     use: (culprit: { device: number; reason: string } | null) => void,
   ): void {
     this.whenProofsDone(ctx, () =>
-      this.track(this.findChainCulprit(ctx).then(use)),
+      this.track(
+        this.findChainCulprit(ctx).then((found) =>
+          use(found && this.suspect(ctx, found.device) !== null ? found : null),
+        ),
+      ),
     );
   }
 
