@@ -13,7 +13,13 @@ import type {
 } from "@game/mighty-engine";
 
 import type { BotRunner } from "./bot-runner";
-import type { MatchHost, RejectWhy, Snapshot, SubmitResult } from "./host";
+import {
+  type MatchHost,
+  type RejectWhy,
+  type Snapshot,
+  type SubmitResult,
+  UNREADABLE_ACTION,
+} from "./host";
 import type { GameKit, KitBot, KitLoggedAction, StepOutcome } from "./kit";
 import { QUIT_STATUS } from "./quit-end";
 
@@ -644,7 +650,7 @@ export class LocalMatch<
       this.enqueue(seat, action, false);
       return { ok: true };
     }
-    const result = this.apply(seat, action);
+    const result = this.apply(seat, action, false, seat !== this.seat);
     if (!result.ok) return result;
     this.runBots();
     return { ok: true };
@@ -687,6 +693,8 @@ export class LocalMatch<
     const react = who === "react";
     const auto = who === "auto";
     const byClock = who === "clock" || who === "host" || react || auto;
+    // 다른 기기가 보낸 행동은 모양이 틀릴 수 있다. 준비하다 던진 예외도 거절로 답해 뒤 행동을 이어 처리한다.
+    const sent = who === false && seat !== this.seat;
     const prepare = this.options.prepare as NonNullable<
       LocalMatchOptions<Rules, State, View, ActionT, Event, Extra>["prepare"]
     >;
@@ -709,7 +717,12 @@ export class LocalMatch<
       }
       debug("준비 시작", seat);
       this.readying = { who, rng };
-      const prepared = await prepare(this.state, seat, action);
+      const prepared = await prepare(this.state, seat, action).catch(
+        (e): Awaited<ReturnType<typeof prepare>> => {
+          if (!sent) throw e;
+          return { ok: false, error: UNREADABLE_ACTION };
+        },
+      );
       this.readying = null;
       debug("준비 끝", seat, JSON.stringify(prepared).slice(0, 200));
       if (auto) this.autoQueued = false;
@@ -719,7 +732,7 @@ export class LocalMatch<
       }
       beforeApply?.();
       const result = prepared.ok
-        ? this.apply(seat, prepared.action, bot || react)
+        ? this.apply(seat, prepared.action, bot || react, sent)
         : prepared;
       debug("적용", seat, JSON.stringify(result).slice(0, 200));
       if (!bot && !byClock) this.preparing.delete(seat);
@@ -801,7 +814,26 @@ export class LocalMatch<
     return JSON.stringify(this.state);
   }
 
-  private apply(seat: number, raw: ActionT, bot = false): SubmitResult {
+  /** 엔진 한 걸음. 다른 기기가 보낸 행동(`sent`)을 엔진이 읽지 못하면 거절한다(그 밖의 예외는 우리 잘못이라 던진다) */
+  private stepWith(
+    seat: number,
+    action: ActionT,
+    sent: boolean,
+  ): StepOutcome<State, Event> {
+    try {
+      return this.stepper(this.state, seat, action);
+    } catch (e) {
+      if (!sent) throw e;
+      return { ok: false, error: UNREADABLE_ACTION };
+    }
+  }
+
+  private apply(
+    seat: number,
+    raw: ActionT,
+    bot = false,
+    sent = false,
+  ): SubmitResult {
     // 개인 시간: 이 수에 쓴 시간을 싣는다(대국을 돌리는 이 기기가 잰다. 참가자가 보낸 값은 덮어쓴다).
     // 시간 규칙이 없는 판은 싣지 않아 예전 기록과 같다.
     const timing = this.kit.timing;
@@ -813,7 +845,7 @@ export class LocalMatch<
     if (bot && before && this.isComputer(seat))
       spent = Math.min(spent, Math.max(0, before.left - 1));
     const action = timing && before ? timing.stamp(raw, spent) : raw;
-    const result = this.stepper(this.state, seat, action);
+    const result = this.stepWith(seat, action, sent);
     if (!result.ok) return result;
     this.state = result.state;
     // 컴퓨터가 지난 판을 보고 세던 수는 버린다(사람이 기권·무승부 제안을 했거나 시간패). 부른 쪽이 다시 깨운다.
