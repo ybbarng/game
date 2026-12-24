@@ -135,6 +135,18 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
   const suits = page.getByRole("group", { name: "바꿀 무늬" });
   await expect(suits.getByRole("button", { name: "스페이드" })).toBeFocused();
   await page.screenshot({ path: info.outputPath("onecard-suits.png") });
+  if (!touch) {
+    // 「취소」를 Enter로 누른 채 있어도, 초점이 돌아온 7이 다시 눌려 상자가 열리지 않는다
+    await suits.getByRole("button", { name: "취소" }).focus();
+    await page.keyboard.down("Enter");
+    await expect(suits).toHaveCount(0);
+    await expect(hand(page).locator(`[data-card="${seven}"]`)).toBeFocused();
+    await page.keyboard.down("Enter");
+    await expect(suits).toHaveCount(0);
+    await page.keyboard.up("Enter");
+    await playCard(page, seven as string, touch);
+    await expect(suits).toBeVisible();
+  }
   const heart = suits.getByRole("button", { name: "하트", exact: true });
   // PC는 초점이 무늬 단추에 있는 채로 숫자 키로 고른다
   if (touch) await heart.click();
@@ -155,8 +167,7 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
   await waitTurn(page);
   const count = await hand(page).getByRole("button").count();
   await holdClock(page);
-  // PC는 화면 읽기 도구처럼 포인터 없이 click만 보낸다
-  await slap(page, { clickOnly: !touch });
+  await slap(page);
   const bubble = hand(page).locator('[data-bubble="false"]');
   await fastForwardUntil(page, async () => (await bubble.count()) > 0, {
     step: 50,
@@ -233,6 +244,16 @@ test("원카드 키보드: 카드를 고른 뒤 Tab으로 간 단추에서 Enter
   const next = await picked.getAttribute("data-card");
   await page.keyboard.press("Enter");
   await expect(hand(page).locator(`[data-card="${next}"]`)).toHaveCount(0);
+
+  // 화면 읽기 도구처럼 포인터 없이 click만 보내도 더미를 친다
+  await waitTurn(page);
+  await holdClock(page);
+  await slap(page, { clickOnly: true });
+  const bubble = hand(page).locator("[data-bubble]");
+  await fastForwardUntil(page, async () => (await bubble.count()) > 0, {
+    step: 50,
+  });
+  await expect(bubble).toBeVisible();
 });
 
 /** 글이 낱말(띄어쓰기) 경계에서만 줄이 바뀌었는지 본다 */

@@ -37,6 +37,36 @@ export function takeShoutKey(e: KeyboardEvent): boolean {
   return !e.repeat;
 }
 
+/**
+ * 창에서 외침 Space를 듣는다. 끝낼 때 부를 함수를 돌려준다. 맡은 Space는 뗄 때도 막는다: 누를 때 막아도 뗄 때 초점이 있는
+ * 단추를 누르는 브라우저가 있으면, 외치려던 Space가 무늬나 카드까지 골라 되돌릴 수 없는 수가 나간다
+ */
+export function listenShoutKey(
+  win: Pick<Window, "addEventListener" | "removeEventListener">,
+  { off, shout }: { off: () => boolean; shout: (e: KeyboardEvent) => void },
+): () => void {
+  let taken = false;
+  const down = (e: KeyboardEvent) => {
+    if (e.code !== "Space") return;
+    taken = false;
+    if (off()) return;
+    const now = takeShoutKey(e);
+    taken = e.defaultPrevented;
+    if (now) shout(e);
+  };
+  const up = (e: KeyboardEvent) => {
+    if (e.code !== "Space" || !taken) return;
+    taken = false;
+    e.preventDefault();
+  };
+  win.addEventListener("keydown", down);
+  win.addEventListener("keyup", up);
+  return () => {
+    win.removeEventListener("keydown", down);
+    win.removeEventListener("keyup", up);
+  };
+}
+
 export class ShoutPress {
   /** 확정을 기다리는 누름 */
   private pending: {

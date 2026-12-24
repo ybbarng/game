@@ -91,7 +91,10 @@ export function useVirtualKeys(): VirtualKeys {
     sendKey("keyup", chord);
   }, []);
 
-  /** `take`는 누른 순간의 키 조합 */
+  /**
+   * `take`는 누른 순간의 키 조합. 다른 단추와 달리 `clickOnly.handledKey`는 없다: 화면 키는 눌러도 Tab으로도 초점을 받지
+   * 않아(`preventDefault`, `tabIndex={-1}`) 진짜 Enter·Space가 화면 키를 누르지 않는다
+   */
   const press = useCallback(
     (take: () => KeyChord): PressProps => ({
       onPointerDown: (e) => {

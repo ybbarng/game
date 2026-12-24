@@ -86,7 +86,7 @@ import { fanFlipId, onecardDealPattern, planFx } from "../card-fx";
 import { isRedSuit, onecardChip, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
 import { onecardRoom } from "../online";
 import { ONECARD_LEVELS } from "../settings";
-import { ShoutPress, takeShoutKey } from "../shout-press";
+import { listenShoutKey, ShoutPress } from "../shout-press";
 import { useOnecard } from "../store";
 import { ONECARD_CARD, OnecardCardView } from "./OnecardCard";
 import { SuitPicker } from "./SuitPicker";
@@ -328,14 +328,13 @@ function Pile({
   );
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const stop = listenShoutKey(window, {
       // 판이 끝난 뒤와 다시 보기의 Space는 초점을 둔 단추(「다시 하기」·「자동 재생」 등)의 것이다
-      if (overRef.current || !takeShoutKey(e)) return;
-      press.current?.key(...seenAt(e.timeStamp));
-    };
-    window.addEventListener("keydown", onKey);
+      off: () => overRef.current,
+      shout: (e) => press.current?.key(...seenAt(e.timeStamp)),
+    });
     return () => {
-      window.removeEventListener("keydown", onKey);
+      stop();
       press.current?.dispose();
     };
   }, [seenAt]);
@@ -353,6 +352,8 @@ function Pile({
       data-turn-no={view.turnNo}
       data-shown-turn={shownTurn ?? undefined}
       disabled={disabled}
+      // 포인터 누름은 `clickOnly.handled`로 적지 않는다. 마우스·손가락의 click은 `detail`로 걸러지고, 화면 읽기 도구가 포인터를
+      // 짧게 흉내 낸 누름은 누르고 있기(HOLD_MS)를 채우지 못해, 뒤에 온 click으로 쳐야 외침이 된다
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         press.current?.press(e.pointerId, ...seenAt(e.timeStamp));

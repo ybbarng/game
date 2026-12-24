@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** 어떤 Space가 「원카드!」인가 */
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { takeShoutKey } from "./shout-press";
+import { listenShoutKey, takeShoutKey } from "./shout-press";
 
 const at = (id: string) => document.getElementById(id) as HTMLElement;
 
@@ -81,4 +81,49 @@ describe("원카드의 Space", () => {
       expect(e.defaultPrevented).toBe(true);
     },
   );
+
+  describe("뗄 때", () => {
+    let off = false;
+    let shouts = 0;
+    let stop = () => {};
+    beforeEach(() => {
+      off = false;
+      shouts = 0;
+      stop = listenShoutKey(window, {
+        off: () => off,
+        shout: () => shouts++,
+      });
+    });
+    afterEach(() => stop());
+    /** 눌렀다 뗀 Space 가운데 뗀 것 */
+    const pressAndRelease = (id: string) => {
+      space(at(id));
+      const up = new KeyboardEvent("keyup", {
+        bubbles: true,
+        cancelable: true,
+        key: " ",
+        code: "Space",
+      });
+      at(id).dispatchEvent(up);
+      return up;
+    };
+
+    it.each(["pile", "card", "suit"])(
+      "%s에서 외친 Space는 뗄 때도 막아 그 단추를 누르지 않는다",
+      (id) => {
+        tabTo(id);
+        expect(pressAndRelease(id).defaultPrevented).toBe(true);
+        expect(shouts).toBe(1);
+      },
+    );
+
+    it("Tab으로 간 단추와 판이 끝난 뒤의 Space는 뗄 때 막지 않는다", () => {
+      tabTo("settings");
+      expect(pressAndRelease("settings").defaultPrevented).toBe(false);
+      off = true;
+      tabTo("pile");
+      expect(pressAndRelease("pile").defaultPrevented).toBe(false);
+      expect(shouts).toBe(0);
+    });
+  });
 });
