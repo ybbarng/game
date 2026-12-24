@@ -57,8 +57,12 @@ export interface Try {
   names?: Record<string, string>;
   /** 「두 번」만 적힌 보기의 공식 */
   base?: string;
-  /** 보기 첫머리 → 그 보기가 뜻하는 수 */
+  /** 보기 → 그 보기가 뜻하는 수. 빈 글("")은 「그대로 둔다·건너뛴다」처럼 정말 아무 수도 치지 않는 보기만 */
   moves?: Record<string, Moves>;
+  /** 정해진 수가 없어 쳐 보지 못하는 틀린 보기 → 답이 아닌 까닭. 큐브로 확인하지 않은 것이다 */
+  untried?: Record<string, string>;
+  /** 「가장 적은 수로」를 묻는 문제: 보기가 모두 목표에 닿고, 정답의 수가 가장 적다 */
+  fewest?: true;
   /** 보기 뒤에 이어 칠 수(「무엇부터」를 묻는 문제) */
   rest?: string;
   says?: Says;
@@ -68,7 +72,7 @@ export interface QuizTable {
   read: Read[];
   /** 단계·공식 목록에서 답을 읽는다. 큐브로 다시 구하는 것은 아니다 */
   data: Read[];
-  /** 보기마다 적힌 수를 그림에 쳐 보고, 목표에 닿는 보기가 정답 하나뿐인지 본다 */
+  /** 칠 수 있는 보기를 그림에 쳐 보고, 목표에 닿는 보기가 정답 하나뿐인지 본다(`untried`는 치지 않고, `fewest`는 수를 센다) */
   tries: Try[];
   /** 정답과 따로, 물음이 말한 상황을 그림에서 읽어 견준다 */
   situation: [lesson: string, text: string, says: Says][];

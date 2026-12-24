@@ -1195,7 +1195,7 @@ const firstCorners: Lesson = {
     },
     {
       kind: "quiz",
-      body: "공식을 하다 말고 멈추는 실수를 자주 해요. R' D'까지 치면 흰 십자 엣지 블럭 하나가 잠깐 내려가요. R D까지 끝내면 돌아와요.",
+      body: "공식을 하다 말고 멈추는 실수를 자주 해요. R' D'에서 멈추면 이렇게 흰 십자 엣지 블럭 하나가 내려가 있어요.",
       setup: { alg: "R' D'" },
       mask: "first-layer",
       quiz: {

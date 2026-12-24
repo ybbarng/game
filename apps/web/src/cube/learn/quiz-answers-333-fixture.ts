@@ -421,7 +421,10 @@ export const TABLE_333: QuizTable = {
       moves: {
         "지금 쥔 그대로 공식을 한 번 쳐요": beginner.CORNER_CYCLE,
         "윗면을 돌려 맞춰요": ["U", "U2", "U'"],
-        "처음부터 다시 섞어요": "",
+      },
+      untried: {
+        "처음부터 다시 섞어요":
+          "섞는 수가 정해져 있지 않고, 맞춘 것을 다 버린다",
       },
       goal: (p) => topEdges(p) && [1, 4].includes(placedCorners(p)),
       says: (p) => when(placedCorners(p) === 0, "하나도 없어요"),
@@ -462,8 +465,16 @@ export const TABLE_333: QuizTable = {
     },
     {
       lesson: "333-cross-order",
-      text: "어떻게 끝낼까요",
-      moves: { "D'를 한 번 쳐요": "D'", "블럭마다 올렸다가 다시 넣어요": "" },
+      text: "가장 적은 수로 끝내려면",
+      moves: {
+        "D'를 한 번 쳐요": "D'",
+        // 하나를 올려 제자리 위에서 넣으면 그 자리에 있던 블럭이 올라온다. 네 번 이어 넣는다
+        "블럭마다 올렸다가 다시 넣어요": [
+          "F2 U L2 U B2 U R2 U F2",
+          "F2 U' R2 U' B2 U' L2 U' F2",
+        ],
+      },
+      fewest: true,
       goal: cross,
     },
     {

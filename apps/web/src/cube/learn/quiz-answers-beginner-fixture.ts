@@ -296,7 +296,9 @@ export const TABLE_BEGINNER: QuizTable = {
         "U'를 한 번 더 돌려 하나만 맞게 해요": "U'",
         "그대로 공식을 쳐요": "",
       },
-      goal: (p) => edgesIn(p) === 1,
+      // 하나만 맞게 해 두면 그 하나가 벌써 뒤에 있어, 이어 친 공식 한 번으로 넷이 맞는다
+      rest: twistFirst.EDGE_CYCLE,
+      goal: topEdges,
       says: (p) => [`${pairNames(solvedEdges(p))[0]} 엣지 블럭이 제자리예요`],
     },
     {

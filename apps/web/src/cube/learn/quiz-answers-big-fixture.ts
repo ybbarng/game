@@ -287,8 +287,7 @@ export const TABLE_BIG: QuizTable = {
     {
       lesson: "555-as-333",
       text: "센터가 갈라졌어요",
-      moves: { "센터부터 다시 모아요": "" },
-      goal: (p) => centersSolved(5, p.state),
+      goal: (p) => centersSolved(5, p.state) && paired(p),
       says: (p) => when(!centersSolved(5, p.state), "센터가 갈라졌어요"),
     },
     { lesson: "big67-centers", text: "윗면 3L 층은 이미", goal: solved },

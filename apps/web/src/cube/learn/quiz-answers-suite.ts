@@ -67,26 +67,38 @@ export function quizAnswersSuite({ read, data, tries, situation }: QuizTable) {
     });
 
   if (tries.length)
-    describe("보기대로 치면 정답만 목표에 닿는다", () => {
+    describe("칠 수 있는 보기 가운데 정답만 목표에 닿는다", () => {
       it.each(tries)("$lesson: $text", (t) => {
         const quiz = quizOf(t.lesson, t.text);
         checkSays(quiz, t.says);
         const start = pictureOf(quiz);
         // 보기의 글을 고치면 칠 수도 다시 보게 한다
-        for (const said of Object.keys(t.moves ?? {}))
+        const untried = Object.keys(t.untried ?? {});
+        for (const said of [...Object.keys(t.moves ?? {}), ...untried])
           expect(quiz.choices).toContain(said);
-        const works = quiz.choices.filter((c) =>
-          movesOf(c, t, start).some((alg) =>
-            t.goal(
-              look(
-                start.size,
-                turn(start.size, start.state, `${alg} ${t.rest ?? ""}`),
-              ),
-              start,
-            ),
-          ),
-        );
-        expect(works).toEqual([quiz.answer]);
+        expect(untried).not.toContain(quiz.answer);
+        /** 목표에 닿는 가장 짧은 수. 닿지 않으면 Infinity */
+        const cost = (c: string) =>
+          Math.min(
+            ...movesOf(c, t, start)
+              .filter((alg) =>
+                t.goal(
+                  look(
+                    start.size,
+                    turn(start.size, start.state, `${alg} ${t.rest ?? ""}`),
+                  ),
+                  start,
+                ),
+              )
+              .map((alg) => alg.split(" ").filter(Boolean).length),
+          );
+        const tried = quiz.choices.filter((c) => !untried.includes(c));
+        const works = tried.filter((c) => cost(c) < Number.POSITIVE_INFINITY);
+        if (t.fewest) {
+          expect(works).toEqual(quiz.choices);
+          const least = Math.min(...works.map(cost));
+          expect(works.filter((c) => cost(c) === least)).toEqual([quiz.answer]);
+        } else expect(works).toEqual([quiz.answer]);
       });
     });
 

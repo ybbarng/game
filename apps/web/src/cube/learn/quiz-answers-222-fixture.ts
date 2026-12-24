@@ -165,7 +165,10 @@ export const TABLE_222: QuizTable = {
             HOLDS.flatMap((y) => CYCLES.map((alg) => `${u} ${y} ${alg}`)),
           ),
         "그대로 공식 U R U' L' U R' U' L을 쳐요": CORNER_CYCLE,
-        "처음부터 다시 해요": "",
+      },
+      untried: {
+        "처음부터 다시 해요":
+          "다시 맞추는 수가 정해져 있지 않고, 맞춘 첫 층을 다 버린다",
       },
       goal: (p) => byTop(p, placedCorners).includes(4),
       says: (p) => [
