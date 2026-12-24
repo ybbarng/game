@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // 둘이 하는 마이티는 점수 카드가 아니라 이긴 턴을 센다. 컴퓨터끼리 한 판을 끝까지 두고 화면마다 같은 수를 말하는지 본다
-import type { MatchState } from "@game/mighty-engine";
+import { type MatchState, viewOf } from "@game/mighty-engine";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
+import { GameTable } from "@/components/GameTable";
+import { ElectionPanel } from "@/components/panels/ElectionPanel";
 import { ExchangePanel } from "@/components/panels/ExchangePanel";
 import { RoundResultPanel } from "@/components/panels/OtherPanels";
 import { MightyRound } from "@/review/MightyRounds";
@@ -14,6 +16,7 @@ import { tallyLine } from "@/review/tally-line";
 import { playRounds } from "./bot-rounds-fixture";
 import { explainMighty } from "./mighty-commentary";
 import { mightyKit } from "./mighty-kit";
+import { useGame } from "./store";
 import { setSlangTerms } from "./terms";
 
 afterEach(() => {
@@ -144,9 +147,53 @@ it("은어를 켜면 공약 13을 교환 상자와 다시 보기에서 모두 �
       .getAllByRole("button", { name: /공약|확정/ })
       .map((b) => b.textContent),
   ).toEqual(["공약 바꾸기 (지금 ♠13 (풀삽))", "♠13 (풀삽)으로 확정"]);
-  expect(mightyKit.review.describe({ type: "bid", goal }, states[0])).toBe(
-    "공약 ♠13 (풀삽)",
-  );
+  expect(
+    mightyKit.review.describe({ type: "bid", goal }, states[0] as MatchState),
+  ).toBe("공약 ♠13 (풀삽)");
+});
+
+it("판 위쪽은 몇 턴째인지만, 이름표는 이긴 턴 수를 말한다", () => {
+  // 야당이 두 턴을 이긴 뒤. 주공이 딴 것은 원래 이름표에 쌓지 않는다
+  const state = states.find(
+    (s) =>
+      s.round.phase === "play" &&
+      wonBy(s.round.tricks as { winner?: number }[], 1 - declarer) === 2,
+  ) as MatchState;
+  const shown = viewOf(state, 0);
+  // 딴 카드를 숨기는 옵션이면 이름표가 카드 대신 수로 말한다
+  useGame.setState({ view: { ...shown, pointPiles: null }, seatNames: null });
+  render(<GameTable onExit={() => {}} />);
+  const text = document.body.textContent;
+  expect(text).toContain(`${shown.trickIndex + 1}/13턴`);
+  expect(text).toContain("2턴 이김");
+  expect(text).not.toMatch(/남은 점수|점수 \d+장/);
+});
+
+it("공약 상자는 점수 카드 장수로 어림한 도움말을 두지 않는다", () => {
+  const help = (players: 2 | 5) => {
+    const { match } = playRounds(players, 41, () => true);
+    let current = match.current();
+    if (current.decision?.kind === "pick") {
+      const election = states.find((s) => s.round.phase === "election");
+      current = viewOf(election as MatchState, election?.round.turn as number);
+    }
+    const { decision } = current;
+    if (decision?.kind !== "election") throw new Error("공약 차례가 아니다");
+    render(
+      <ElectionPanel
+        view={current}
+        decision={decision}
+        seatName={(seat) => `자리 ${seat}`}
+        onSubmit={() => {}}
+      />,
+    );
+    const shown = document.body.textContent?.includes("도움말");
+    expect(document.body.textContent).toContain("출마");
+    cleanup();
+    return shown;
+  };
+  expect(help(5)).toBe(true);
+  expect(help(2)).toBe(false);
 });
 
 it("다시 보기 해설은 공약과 끝난 턴을 장수로 말하지 않는다", () => {
@@ -164,8 +211,8 @@ it("다시 보기 해설은 공약과 끝난 턴을 장수로 말하지 않는�
     return [...c.situation, ...c.reasons].join("\n");
   };
   const election = at((s) => s.round.phase === "election");
-  expect(election).toMatch(/패 어림: .+ 약 [\d.]+턴/);
-  expect(election).not.toMatch(/\d장/);
+  // 패 어림은 점수 카드 장수라 이긴 턴 수와 맞지 않아 말하지 않는다
+  expect(election).toBe("공약 단계 · 아직 출마한 사람 없음");
   // 점수 카드가 든 턴이 끝나는 걸음
   const trick = at((s, next) => {
     const done = next?.round.tricks[s.round.tricks.length];

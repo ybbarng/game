@@ -56,25 +56,27 @@ export function explainMighty(
   // 둘이 하면 점수 카드가 아니라 이긴 턴을 센다
   const { playerCount } = view.rules;
   const two = playerCount === 2;
-  const unit = two ? "턴" : "장";
 
   if (decision?.kind === "election") {
     const { goal, bidder } = view.election;
     situation.push(
       goal && bidder !== null
-        ? `공약 단계 · 지금 최고 ${goalLabel(goal, playerCount)}(${name(bidder)})`
+        ? `공약 단계 · 지금 최고 ${goalLabel(goal, playerCount)} (${name(bidder)})`
         : "공약 단계 · 아직 출마한 사람 없음",
     );
+    // 패 어림(`estimatePoints`)은 점수 카드 장수의 어림이라 이긴 턴 수와 맞지 않는다(표준 2마 3,000판에서 평균 6.6 높다).
+    // 출마·포기의 평균 돈과 고수의 공약도 이 어림으로 정하므로 둘이 하는 판에서는 견주지 않는다
+    if (two) return { situation, verdict, reasons, expert: null };
     if (decision.canDealMiss || decision.bids.length === 0)
       return { situation, verdict, reasons };
     const a = analyzeElection(view, decision, PLAN_WORLDS, { seed });
     situation.push(
-      `패 어림: ${ro(kirudaName(a.estimate.kiruda))} 약 ${a.estimate.estimate.toFixed(1)}${unit} · 지금 부를 수 있는 가장 낮은 공약 ${a.floor}${unit}`,
+      `패 어림: ${ro(kirudaName(a.estimate.kiruda))} 약 ${a.estimate.estimate.toFixed(1)}장 · 지금 부를 수 있는 가장 낮은 공약 ${a.floor}장`,
     );
     const bid = action.type === "bid";
     if (a.hopeless) {
       reasons.push(
-        `어림값이 가장 낮은 공약보다 ${SEARCH_TUNING.hopelessGap}${unit} 넘게 모자라요. 마이티·조커·높은 기루다가 모자라 출마할 패가 아니에요.`,
+        `어림값이 가장 낮은 공약보다 ${SEARCH_TUNING.hopelessGap}장 넘게 모자라요. 마이티·조커·높은 기루다가 모자라 출마할 패가 아니에요.`,
       );
       verdict = bid ? "bad" : "good";
       expert = { type: "pass" };

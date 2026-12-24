@@ -90,6 +90,10 @@ export const BOOL_GROUPS: RuleGroup[] = [
         key: "discardedPointsToOpposition",
         label: "묻은 점수 카드는 야당 몫",
         hint: "끄면 주공이 바닥에 묻은 점수 카드를 여당이 딴 것으로 쳐요.",
+        // 둘이면 꺼도 여당에 더하지 않고, 켜면 야당이 이긴 턴 수에 더해 백런만 달라진다(`scoreRound`)
+        two: {
+          hint: "켜면 백런인지 따질 때, 주공이 바닥에 묻은 점수 카드의 장수를 야당이 이긴 턴 수에 더해요.",
+        },
       },
       {
         key: "friendLeadsNextRound",
@@ -268,9 +272,9 @@ export const reverseRunOptions = (
 ): { value: ReverseRunCondition; label: string }[] =>
   playerCount === 2
     ? [
-        { value: "goal", label: "상대가 공약한 턴 수 이상" },
-        { value: "eleven", label: "상대가 11턴 이상" },
-        { value: "minGoal", label: "상대가 최소 공약 턴 수 이상" },
+        { value: "goal", label: "야당이 공약 턴 수 이상" },
+        { value: "eleven", label: "야당이 11턴 이상" },
+        { value: "minGoal", label: "야당이 최소 공약 턴 수 이상" },
       ]
     : [
         { value: "goal", label: "야당이 공약 장수 이상" },

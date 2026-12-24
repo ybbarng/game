@@ -266,7 +266,7 @@ for (const [preset, players] of [
         }
         if (
           shot < 2 &&
-          (await pages[1]?.getByText(/턴 · 남은 점수/).isVisible())
+          (await pages[1]?.getByText(/^\d+\/\d+턴/).isVisible())
         ) {
           await pages[1]?.screenshot({
             path: info.outputPath(`guest-trick-${shot}.png`),

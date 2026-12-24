@@ -556,6 +556,13 @@ function ExplanationText({
   open: boolean;
   onOpen: (open: boolean) => void;
 }) {
+  // 접어 둘 근거가 없으면 펴는 단추도 두지 않는다
+  if (compact && verdict === null && situation.length + reasons.length === 1)
+    return (
+      <p className="mt-1 rounded-xl bg-white/5 p-2 text-white/70 text-xs">
+        <RichText text={situation[0] ?? reasons[0] ?? ""} />
+      </p>
+    );
   if (compact)
     return (
       <details

@@ -165,7 +165,7 @@ export const mightyKit: MightyKit = {
         case "play":
           return `${cardLabel(a.card)}${a.jokerCall ? " 조커콜" : ""}${a.jokerSuit ? ` (${SUIT_SYMBOL[a.jokerSuit]} 지정)` : ""}`;
         case "bid":
-          return `공약 ${goalLabel(a.goal, state?.rules.playerCount ?? 5)}`;
+          return `공약 ${goalLabel(a.goal, state.rules.playerCount)}`;
         case "pass":
           return "포기";
         case "kill":
