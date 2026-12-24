@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
 import { useFairBar } from "@/net/fair-bar";
@@ -11,9 +11,24 @@ import { LateNotice } from "./LateNotice";
 import { RichText } from "./tutorial/RichText";
 
 /**
+ * 온라인 알림을 모은 상자. 안의 단추가 사라지면 초점을 여기로 옮긴다. 이 상자의 단추를 누른 Enter와 스페이스는 판의 단축키
+ * (고른 카드 내기, 원카드 외침)로 가지 않고, 누른 채 있어도 초점을 옮긴 뒤 카드를 내지 않는다
+ */
+const ALERT_BOX = {
+  role: "group",
+  "aria-label": "게임 알림",
+  "data-alert-box": true,
+  tabIndex: -1,
+  onKeyDown: (e: KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (e.repeat || e.target instanceof HTMLButtonElement) e.stopPropagation();
+  },
+} as const;
+
+/**
  * 게임 끝 검증 결과 띠(모든 게임이 같은 글). 실패하면 빨간 띠, 도중에 끝났거나 끝까지 확인하지 못했으면(`useFairBar`의
  * `unchecked`) 까닭을 적은 중립 띠다. 방을 나가거나 새 게임을 할 때까지 남는다. 앞 게임의 문제(`invalidBefore`)는 새
- * 게임의 결과가 나와도 참가자가 닫을 때까지 따로 보인다
+ * 게임의 결과가 나와도 따로 보인다. 언제 내리는지는 `FairBarState.invalidBefore`에 있다
  */
 function InvalidBanner({ invalid }: { invalid: string | null }) {
   const unchecked = useFairBar((s) => s.unchecked);
@@ -56,7 +71,13 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
           </span>
           <button
             type="button"
-            onClick={() => useFairBar.setState({ invalidBefore: null })}
+            aria-label="앞 게임 알림 닫기"
+            onClick={(e) => {
+              e.currentTarget
+                .closest<HTMLElement>("[data-alert-box]")
+                ?.focus({ preventScroll: true });
+              useFairBar.setState({ invalidBefore: null });
+            }}
             className="min-h-11 shrink-0 rounded-lg bg-white/15 px-3"
           >
             닫기
@@ -122,11 +143,13 @@ export function BoardOnlineAlerts({
   const quiet = !(invalid || caveat || reconnecting || hostLeft || late);
   return (
     <div
+      {...ALERT_BOX}
       data-quiet={quiet || undefined}
       // 화투 결과 상자(`HwatuEndBox`)처럼 위아래로 쌓는 칸에서도 비었으면 틈을 만들지 않는다
-      className={
-        quiet ? "absolute size-0" : "flex w-full flex-col items-center gap-2"
-      }
+      className={cn(
+        "outline-none",
+        quiet ? "absolute size-0" : "flex w-full flex-col items-center gap-2",
+      )}
     >
       <InvalidBanner invalid={invalid} />
       <ConnectionNotices
@@ -162,7 +185,8 @@ export function TableOnlineAlerts({
 }) {
   return (
     <div
-      className="pointer-events-none absolute inset-x-2 z-[345] flex flex-col items-center gap-1.5 [&_button]:pointer-events-auto"
+      {...ALERT_BOX}
+      className="pointer-events-none absolute inset-x-2 z-[345] flex outline-none flex-col items-center gap-1.5 [&_button]:pointer-events-auto"
       style={{ top }}
     >
       {children}
