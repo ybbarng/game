@@ -62,11 +62,16 @@ export function playAction(text: string): Extract<Action, { type: "play" }> {
   };
 }
 
+/** 엔진이 적어 둔 수를 거절했다 */
+export class RefusedAction extends Error {}
+
 function act(state: MatchState, action: Action): MatchState {
   const seat = state.round.turn as number;
   const result = step(state, seat, action);
   if (!result.ok)
-    throw new Error(`${seat} ${JSON.stringify(action)}: ${result.error}`);
+    throw new RefusedAction(
+      `${seat} ${JSON.stringify(action)}: ${result.error}`,
+    );
   return result.state;
 }
 
@@ -76,7 +81,7 @@ export const playOn = (state: MatchState, tricks: readonly string[]) =>
     .flatMap((trick) => trick.split(" "))
     .reduce((now, text) => act(now, playAction(text)), state);
 
-/** 적어 둔 판을 엔진으로 처음부터 두어 지금 상태까지 간다. 그 규칙에서 둘 수 없는 판이면 던진다 */
+/** 적어 둔 판을 엔진으로 처음부터 두어 지금 상태까지 간다. 그 규칙에서 둘 수 없는 판이면 RefusedAction을 던진다 */
 export function replayGame(
   game: RecordGame,
   rules: RuleSet = RECORD_RULES,

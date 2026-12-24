@@ -16,31 +16,41 @@ export const OTHER_RULES = RULE_PRESETS.filter(
 /** 시험 파일을 따로 둔 단원: 간과 흘리기, 점수 싣기 */
 export const SLOW_LESSON = "ruff-duck";
 
-/** 표준 규칙과 답이 다른 기본 제공 규칙. 그 방에서 나올 수 없는 판과, 규칙으로 답을 구하지 않는 문제는 뺀다 */
-function differing(quiz: Quiz): string[] {
+/** 다른 기본 제공 규칙마다 표준 규칙과 답이 다른가. 그 방에서 나올 수 없는 판은 뺀다. 규칙으로 답을 구하지 않는 문제는 null */
+function compared(quiz: Quiz): { id: string; differs: boolean }[] | null {
   const answer = answerUnder(quiz);
   if (!answer) {
     if ([...NO_RULE_ANSWER.keys()].some((q) => quiz.question.includes(q)))
-      return [];
+      return null;
     throw new Error(`답을 구하는 셈이 없다: ${quiz.question}`);
   }
   const here = JSON.stringify(answer(STANDARD));
-  return OTHER_RULES.filter(({ rules }) => {
+  return OTHER_RULES.flatMap(({ id, rules }) => {
     try {
-      return JSON.stringify(answer(rules)) !== here;
+      return [{ id, differs: JSON.stringify(answer(rules)) !== here }];
     } catch (error) {
-      if (error instanceof NotPlayed) return false;
+      if (error instanceof NotPlayed) return [];
       throw error;
     }
-  }).map(({ id }) => id);
+  });
 }
 
-/** 답이 바뀌는데 말하지 않거나, 바뀌지 않는데 말하는 물음 */
-export const wrongLines = (id: string): string[] =>
-  (LESSONS.find((l) => l.id === id)?.steps ?? []).flatMap((step, i) => {
-    if (step.kind !== "quiz") return [];
-    const others = differing(step);
-    return step.question.startsWith("표준 규칙") === others.length > 0
-      ? []
-      : [`${i + 1}쪽: 답이 다른 규칙 ${others.join(", ") || "없음"}`];
-  });
+/**
+ * 단원의 물음마다 본다. `wrong`은 답이 바뀌는데 말하지 않거나 바뀌지 않는데 말하는 물음, `alone`은 견줄 수 있는 방이 하나도 없어
+ * 답이 바뀌는지 알 수 없는 물음
+ */
+export function checkLesson(id: string): { wrong: string[]; alone: string[] } {
+  const wrong: string[] = [];
+  const alone: string[] = [];
+  for (const [i, step] of (
+    LESSONS.find((l) => l.id === id)?.steps ?? []
+  ).entries()) {
+    if (step.kind !== "quiz") continue;
+    const rooms = compared(step);
+    if (rooms?.length === 0) alone.push(`${i + 1}쪽 ${step.question}`);
+    const others = (rooms ?? []).filter((r) => r.differs).map((r) => r.id);
+    if (step.question.startsWith("표준 규칙") !== others.length > 0)
+      wrong.push(`${i + 1}쪽: 답이 다른 규칙 ${others.join(", ") || "없음"}`);
+  }
+  return { wrong, alone };
+}

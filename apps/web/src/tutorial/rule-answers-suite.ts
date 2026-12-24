@@ -56,7 +56,12 @@ import {
   LEAD_STEP_DATA,
 } from "./lead-lessons";
 import type { Step as TutorialStep } from "./lessons";
-import { ME, type RecordGame, replayGame } from "./mighty-record";
+import {
+  ME,
+  type RecordGame,
+  RefusedAction,
+  replayGame,
+} from "./mighty-record";
 import { countWorlds } from "./odds-exact-suite";
 import {
   COMBO_QUESTION,
@@ -670,7 +675,8 @@ function recordAnswer(quiz: TutorialStep) {
       try {
         replayGame(game, rules);
       } catch (error) {
-        throw new NotPlayed(String(error));
+        if (error instanceof RefusedAction) throw new NotPlayed(error.message);
+        throw error;
       }
       return answer(rules);
     };

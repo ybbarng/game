@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { LESSONS } from "./lessons";
 import {
+  checkLesson,
   OTHER_RULES,
   SLOW_LESSON,
-  wrongLines,
 } from "./standard-rule-lines-suite";
 
 describe("표준 규칙이라고 말하는 물음", () => {
@@ -15,9 +15,9 @@ describe("표준 규칙이라고 말하는 물음", () => {
   });
 
   it.each(LESSONS.map((l) => l.id).filter((id) => id !== SLOW_LESSON))(
-    "%s: 답이 바뀌는 규칙이 있는 물음만 표준 규칙이라고 말한다",
+    "%s: 답이 바뀌는 규칙이 있는 물음만 표준 규칙이라고 말한다. 물음마다 견준 방이 있다",
     (id) => {
-      expect(wrongLines(id)).toEqual([]);
+      expect(checkLesson(id)).toEqual({ wrong: [], alone: [] });
     },
   );
 });
@@ -37,7 +37,7 @@ describe("단원 첫 설명", () => {
     (id, first) => {
       if (first?.kind !== "explain") throw new Error("첫 쪽이 설명이 아니다");
       const said = first.body.filter((p) =>
-        /표준 규칙\(옵션의 표준 5마\)[^.]*\.[^.]*\.?$/.test(p),
+        /표준 규칙\(옵션의 표준 5마\)[^.]*\.$/.test(p),
       );
       expect(said).toHaveLength(id in SILENT ? 0 : 1);
     },

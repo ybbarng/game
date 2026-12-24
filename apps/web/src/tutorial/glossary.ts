@@ -59,6 +59,13 @@ export const GLOSSARY: readonly Term[] = [
     group: "basic",
   },
   {
+    id: "standardRules",
+    term: "표준 규칙",
+    meaning:
+      "이 게임이 처음에 쓰는 규칙. 옵션에서 「표준 5마」라는 이름으로 고른다. 배우기는 이 규칙으로 가르친다.",
+    group: "basic",
+  },
+  {
     id: "noKiruda",
     term: "노기루다",
     meaning: "기루다 없이 하는 판. 표준 규칙에서는 이기면 주고받는 돈이 2배다.",
@@ -116,13 +123,6 @@ export const GLOSSARY: readonly Term[] = [
     meaning:
       "주공과 프렌드가 여당, 나머지가 야당이다. 원작은 선거·출마·당선·정권처럼 정치에 빗댄 말을 쓴다.",
     general: "디클러러 편·수비 편(디펜더)",
-    group: "basic",
-  },
-  {
-    id: "standardRules",
-    term: "표준 규칙",
-    meaning:
-      "이 게임이 처음에 쓰는 규칙. 옵션에서 「표준 5마」라는 이름으로 고른다. 배우기는 이 규칙으로 가르친다.",
     group: "basic",
   },
   {
