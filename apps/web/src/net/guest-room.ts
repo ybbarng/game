@@ -902,6 +902,8 @@ export class GuestRoom<
   }
   /** 새로고침 뒤 다시 들어온 기기(그 전에 받은 발표는 모른다) */
   private resumedClaims = false;
+  /** 방장과 다시 이어진 뒤 아직 화면을 하나도 받지 못했다(끊긴 사이의 화면을 놓쳤을 수 있다) */
+  private screenLost = false;
   /** 받았지만 아직 확인을 시작하지 않은 끝 기록 */
   private earlyEnd: Extract<
     HostMessage<View, Event, ActionT>,
@@ -2035,6 +2037,7 @@ export class GuestRoom<
           // 내가 보낸 멘탈 포커 메시지를 다시 보내고(방장은 같은 것을 한 번만 받는다),
           // 받지 못한 행동이 있는지 지금 화면에서 확인한다.
           this.checkLost = true;
+          this.screenLost = true;
           this.resendOwnFair(from);
           for (const notice of this.notices) this.transport.send(notice, from);
           // 끊김을 알기 전에 새로고침한 방장이 먼저 보였을 수 있다: 받지 못한 발표는 지금까지 받은 것 뒤에 낀다.
@@ -2181,7 +2184,7 @@ export class GuestRoom<
         if (from !== this.hostId) return;
         this.earlyEnd = message;
         // 다시 이어진 방장은 놓친 화면을 곧 보낸다. 모두에게 보낸 끝 기록이 그보다 먼저 닿았으면 그 화면까지 받고 확인한다.
-        if (!this.checkLost) this.hearEnd();
+        if (!this.screenLost) this.hearEnd();
         break;
       }
       case "rematch": {
@@ -2207,7 +2210,10 @@ export class GuestRoom<
       }
     }
     // 놓친 화면까지 받았다: 그보다 먼저 닿은 끝 기록을 확인한다.
-    if (message.t === "snapshot" && !this.checkLost) this.hearEnd();
+    if (message.t === "snapshot") {
+      this.screenLost = false;
+      this.hearEnd();
+    }
   }
 
   /** 받은 끝 기록(`earlyEnd`)이 있으면 확인을 시작한다 */
@@ -2411,6 +2417,7 @@ export class GuestRoom<
     this.foundIncident = null;
     this.direct.clear();
     this.checkLost = false;
+    this.screenLost = false;
     this.arrivals = new ArrivalBook(this.clock);
     this.claims?.reopen();
     this.fairStore?.clear();
