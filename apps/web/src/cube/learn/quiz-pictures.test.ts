@@ -1,6 +1,5 @@
-// 배우기 문제의 물음이 「○○가 △△에 있어요」라고 말한 상황과 그림(`setup`)이 같은지 엔진으로 본다. 물음은 조각 자리를
-// 말하는데 그림은 섞은 그대로이거나 맞춘 큐브여서, 그림을 보고 풀 수 없던 문제 열아홉이 있었다(2026-12-24).
-// 여기서 견주지 않는 물음은 quiz-answers.test.ts가 견주거나 까닭을 적은 목록에 둔다.
+// 배우기 문제의 물음이 「○○가 △△에 있어요」라고 말한 상황과 그림(`setup`)이 같은지 엔진으로 본다.
+// 여기서 견주지 않는 물음은 quiz-answers-*.test.ts가 견주거나, 까닭과 함께 quiz-answers.test.ts의 목록에 있다.
 import { applyMoves, cubeTopology, parseMoves } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";

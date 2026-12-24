@@ -1,5 +1,5 @@
 // 배우기 문제의 그림을 엔진으로 읽는 시험 도구. 그림이 물음과 같은지(quiz-pictures.test.ts)와 정답이 큐브로 다시 구한 답과
-// 같은지(quiz-answers.test.ts)가 함께 쓴다.
+// 같은지(quiz-answers-*.test.ts)가 함께 쓴다.
 import {
   applyMoves,
   cubeTopology,
