@@ -70,9 +70,9 @@ describe.each(GAMES)("$name", ({ kit, spec, rules, bot }) => {
   it.each([
     ["둘째 판 패를 몰라도", 1],
     ["패를 모두 알아도", 2],
-  ])("%s 엔진이 읽지 못하는 행동이 기록에 있으면 짚는다", (_name, rounds) => {
+  ])("%s 엔진이 읽지 못하는 행동이 있으면 방장을 짚는다", (_name, rounds) => {
     const { log, opening, replay } = played();
-    const broken = log.with(opening, { seat: 0, action: null } as never);
+    const broken = log.with(opening, { seat: 1, action: null } as never);
     expect(replay(broken, rounds)).toEqual({
       ok: false,
       index: opening,
