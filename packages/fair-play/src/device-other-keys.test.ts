@@ -253,6 +253,35 @@ describe("1번이 2번에게 카드를 넘기는 판", () => {
     expect(carried).toEqual([[{ round: 0, proof }]]);
   });
 
+  it("맞지 않는 증명 뒤에 맞는 증명을 다시 줬으면, 카드가 열리지 않아도 넘겨준 1번을 짚지 않는다", async () => {
+    let first = true;
+    const { owner, other, problems, settle } = await dealt(
+      true,
+      (message, from) => {
+        if (message.k === "handover" && message.proofs && first) {
+          first = false;
+          return spoiled(message);
+        }
+        // 0번의 값은 아직 오지 않았다
+        return from === 0 && message.k === "keys"
+          ? {
+              ...message,
+              keys: message.keys.filter(([slot]) => slot !== SLOT),
+              proofs: [],
+            }
+          : message;
+      },
+    );
+    for (let i = 0; i < 2; i++) {
+      owner.handover(1, [SLOT], 2);
+      await settle();
+    }
+    const { of: _, ...late } = wrongKeyOfFirst(0);
+    other.receive(late, 0);
+    await settle();
+    expect(problems.map(([, , culprit]) => culprit)).toEqual([null, null]);
+  });
+
   it("방장이 전해 준 「1번이 카드를 넘긴다」는 메시지는 받지 않는다", async () => {
     const { other, settle } = await dealt(true);
     other.receive(
