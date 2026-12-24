@@ -66,7 +66,8 @@ export function ActionButton({
       // 패널 키보드: Enter는 첫 번째 주 단추를 누른다(GameTable).
       data-primary={variant === "primary" ? "" : undefined}
       className={cn(
-        "action-button rounded-xl px-4 py-2 font-semibold text-sm transition disabled:cursor-not-allowed disabled:opacity-40",
+        // 나란한 단추가 길면 줄어들되 가장 긴 낱말보다 좁아지지 않는다(좁은 휴대폰에서 「포 / 기」로 갈렸다)
+        "action-button wrap-break-word rounded-xl px-4 py-2 font-semibold text-sm transition disabled:cursor-not-allowed disabled:opacity-40",
         variant === "primary" && "bg-amber-400 text-black hover:bg-amber-300",
         variant === "secondary" && "bg-white/15 hover:bg-white/25",
         variant === "danger" && "bg-red-500/80 hover:bg-red-500",

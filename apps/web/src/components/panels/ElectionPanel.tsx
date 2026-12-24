@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { goalLabel } from "@/game/terms";
 
-import { SuitText } from "../SuitText";
+import { GoalText } from "../GoalText";
 import { TermQuestion } from "../TermHint";
 import { RichText } from "../tutorial/RichText";
 
@@ -95,11 +95,9 @@ export function ElectionPanel({
           }
         >
           출마{" "}
-          <SuitText
-            text={goalLabel(
-              { kiruda, score: validScore },
-              view.rules.playerCount,
-            )}
+          <GoalText
+            goal={{ kiruda, score: validScore }}
+            playerCount={view.rules.playerCount}
           />
         </ActionButton>
         {decision.canPass && (

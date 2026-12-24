@@ -7,6 +7,7 @@ import { goalChangeHint } from "@/game/goal-change-hint";
 import { goalLabel } from "@/game/terms";
 import { ro } from "@/lib/josa";
 
+import { GoalText } from "../GoalText";
 import { SuitText } from "../SuitText";
 import { RichText } from "../tutorial/RichText";
 
@@ -66,7 +67,8 @@ export function ExchangePanel({
           className="text-center text-xs underline opacity-70"
           onClick={() => setChanging(true)}
         >
-          공약 바꾸기 (지금 <SuitText text={goalLabel(elected, playerCount)} />)
+          공약 바꾸기 (지금{" "}
+          <GoalText goal={elected} playerCount={playerCount} />)
         </button>
       )}
       <div className="flex justify-center">

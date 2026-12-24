@@ -116,17 +116,24 @@ export function isRedSuit(kiruda: Kiruda | null): boolean {
   return kiruda === "D" || kiruda === "H";
 }
 
-/** 은어를 뺀 공약: "♠13", 노기루다는 "노기루다 13" */
-export function goalName(goal: Goal): string {
-  return goal.kiruda === "NT"
-    ? `노기루다 ${goal.score}`
-    : `${SUIT_SYMBOL[goal.kiruda]}${goal.score}`;
+/**
+ * 은어를 뺀 공약: "♠13", 노기루다는 "노기루다 13". 둘이 하는 판은 공약이 7부터라 카드 이름(♥8)과 겹치므로
+ * "♥ 8"로 띄운다(줄바꿈 없는 빈칸). 그래서 인원을 꼭 받는다
+ */
+export function goalName(goal: Goal, playerCount: number): string {
+  if (goal.kiruda === "NT") return `노기루다 ${goal.score}`;
+  const gap = playerCount === 2 ? "\u00a0" : "";
+  return `${SUIT_SYMBOL[goal.kiruda]}${gap}${goal.score}`;
+}
+
+/** 은어를 켰을 때 공약 뒤에 붙이는 글: " (셋삽)". 껐으면 빈 글 */
+export function goalSlangNote(goal: Goal, playerCount: number): string {
+  return slang ? ` (${goalSlang(goal, playerCount)})` : "";
 }
 
 /** 공약(`goalName`). 은어를 켰으면 "♠13 (셋삽)"처럼 은어를 함께 적는다. 둘이 하면 은어가 달라 인원을 꼭 받는다 */
 export function goalLabel(goal: Goal, playerCount: number): string {
-  const base = goalName(goal);
-  return slang ? `${base} (${goalSlang(goal, playerCount)})` : base;
+  return `${goalName(goal, playerCount)}${goalSlangNote(goal, playerCount)}`;
 }
 
 export function cardLabel(card: Card): string {

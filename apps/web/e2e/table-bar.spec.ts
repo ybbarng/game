@@ -7,7 +7,7 @@ import {
   type Page,
   test,
 } from "./test";
-import { lineSlack } from "./word-wrap";
+import { brokenWords, lineSlack, widenText } from "./word-wrap";
 
 /*
  * 카드 판 위 상태 막대(`components/TableBar`)와 내 이름표(`components/SeatPlate`의 `mine`)의 글이 가장 좁은 휴대폰에서도
@@ -209,6 +209,60 @@ test(
     ).toBeGreaterThan(0.15);
   },
 );
+
+/** 공약에서 ◆를 고르고 가장 높은 수까지 올린다 */
+async function raiseDiamonds(page: Page) {
+  await page.locator("button[title='다이아몬드']").click();
+  const up = page.getByRole("button", { name: "올리기" });
+  for (let i = 0; i < 15 && (await up.isEnabled()); i++) await up.click();
+}
+
+for (const { style, text } of [
+  { style: "outline", text: "◆\u00a013" },
+  { style: "name", text: "다이아몬드\u00a013" },
+])
+  test(
+    `둘이 하는 마이티(무늬 표기 ${style}): 공약을 카드 이름과 다르게 띄워 쓰고, 가장 긴 공약도 좁은 휴대폰에 다 보인다`,
+    { tag: "@only-phone-portrait" },
+    async ({ page }, info) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await prepareFast(page, {
+        "mighty-settings": {
+          state: { speed: TEST_SPEED, sound: false, suitStyle: style },
+          version: 1,
+        },
+      });
+      await page.goto("/mighty?seed=7");
+      await startSolo(page, "표준 2마");
+      const bid = page.getByRole("button", { name: /^출마/ });
+      const hidden = page.getByRole("button", { name: "안 보이는 카드" });
+      await expect(async () => {
+        if (await hidden.isVisible()) await hidden.click();
+        await expect(bid).toBeVisible({ timeout: 100 });
+      }).toPass({ timeout: 60_000, intervals: [50] });
+      await page.screenshot({ path: info.outputPath("two-bid.png") });
+
+      await raiseDiamonds(page);
+      await page.screenshot({ path: info.outputPath("two-bid-13.png") });
+      // 화면 읽기 도구는 「13턴」으로 듣는다
+      expect(await bid.textContent()).toBe(`출마 ${text}턴 (풀다리)`);
+      // 글꼴이 15% 넓은 기기에서도 두 단추가 판 안에 들고, 「포 / 기」로 갈리지 않는다
+      const pass = page.getByRole("button", { name: "포기", exact: true });
+      const row = bid.locator("xpath=..");
+      await widenText(row);
+      expect(await brokenWords(pass)).toEqual({ checked: 1, broken: [] });
+      expect(
+        await row.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(0);
+
+      await bid.click();
+      await expect(page.getByText("당선을 축하해요")).toBeVisible();
+      const bar = barOf(page);
+      await expect(bar.locator("button").first()).toHaveText(`${text}턴`);
+      expect(await barProblems(bar, true)).toEqual([]);
+      await page.screenshot({ path: info.outputPath("two-won.png") });
+    },
+  );
 
 /** 이름이 `name`인 남의 이름표 */
 const plateOf = (page: Page, name: string): Locator =>

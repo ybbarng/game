@@ -2,9 +2,10 @@
 
 import type { MatchState } from "@game/mighty-engine";
 import { mightyOf } from "@game/mighty-engine";
+import { GoalText } from "@/components/GoalText";
 import { SuitText } from "@/components/SuitText";
 import { shownMoney } from "@/game/shown-money";
-import { friendLabel, goalLabel } from "@/game/terms";
+import { friendLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
 
 import { CardChip } from "./CardChip";
@@ -85,7 +86,7 @@ export function MightyRound({
           <dt className="text-white/60">주공</dt>
           <dd>
             {name(declarer)} ·{" "}
-            <SuitText text={goalLabel(goal, start.rules.playerCount)} />
+            <GoalText goal={goal} playerCount={start.rules.playerCount} />
           </dd>
           <dt className="text-white/60">프렌드</dt>
           <dd>
