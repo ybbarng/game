@@ -12,8 +12,9 @@ const CHIP_ROWS: Record<string, string> = {
   "./cube/components/AlgCheckApp.tsx": "<MoveText text={answer} n={3} />",
 };
 const PIECES =
-  /<(?:KeepJosa|KeepJosaTree|RichText|SuitText|NoBreakTimes|MoveText)\b/;
-const BOX = /(?<![\w:-])(?:inline-)?(?:flex|grid)(?![\w-])/;
+  /<(?:KeepJosa|KeepJosaTree|RichText|SuitText|NoBreakTimes|MoveText)\b/g;
+/** `sm:flex`처럼 어떤 폭에서만 flex가 되는 칸도 넣는다 */
+const BOX = /(?<![\w-])(?:inline-)?(?:flex|grid)(?![\w-])/;
 const indent = (line: string) => line.length - line.trimStart().length;
 
 /** 그 줄을 바로 감싸는 태그의 여는 글. 서식(biome)이 자식을 두 칸 들여 쓰는 것에 기댄다. 조건·되풀이·빈 태그는 건너뛴다 */
@@ -33,23 +34,39 @@ function wrapper(lines: readonly string[], at: number): string {
   return "";
 }
 
-/** 글 조각이 flex·grid 칸에 바로 든 줄 번호 */
+/** 같은 줄 앞쪽에서 열고 아직 닫지 않은 가장 안쪽 태그. 그 앞에서 닫힌 형제는 넘어간다 */
+function openTag(before: string): string | undefined {
+  const open: string[] = [];
+  for (const [tag, close] of before.matchAll(
+    /<(\/?)[\w.]+(?:"[^"]*"|\{[^{}]*\}|[^<>"{}])*>/g,
+  ))
+    if (close) open.pop();
+    else if (!tag.endsWith("/>")) open.push(tag);
+  return open.at(-1);
+}
+
+/**
+ * 글 조각이 flex·grid 칸에 바로 든 줄 번호. 태그에 적힌 글자만 보므로, `className`에 변수나 다른 곳의 상수를 넣어
+ * flex가 되는 칸과 컴포넌트가 안에서 만드는 칸은 찾지 못한다
+ */
 function bare(src: string): number[] {
   const lines = src.split("\n");
-  return lines.flatMap((line, i) => {
-    const found = PIECES.exec(line);
-    if (!found) return [];
-    const before = line.slice(0, found.index);
-    const same = [...before.matchAll(/<[a-z]\w*[^<]*>/g)].at(-1)?.[0];
-    const tag = same ?? wrapper(lines, i);
-    // 컴포넌트는 안에서 글을 어떤 상자에 담는지 이 줄로는 알 수 없다
-    return /^\s*<[a-z]/.test(tag) && BOX.test(tag) ? [i + 1] : [];
-  });
+  return lines.flatMap((line, i) =>
+    [...line.matchAll(PIECES)].some((found) => {
+      const tag =
+        openTag(line.slice(0, found.index)) ?? wrapper(lines, i).trimStart();
+      return /^<[a-z]/.test(tag) && BOX.test(tag);
+    })
+      ? [i + 1]
+      : [],
+  );
 }
 
 describe("글 조각은 flex·grid 칸에 바로 두지 않는다", () => {
   it("웹 화면 전체에 그런 자리가 없다", () => {
-    const users = Object.entries(sources).filter(([, src]) => PIECES.test(src));
+    const users = Object.entries(sources).filter(
+      ([, src]) => src.search(PIECES) >= 0,
+    );
     expect(users.length).toBeGreaterThan(50);
     const found = users.flatMap(([file, src]) =>
       bare(src).map((n) => {
@@ -86,5 +103,17 @@ describe("글 조각은 flex·grid 칸에 바로 두지 않는다", () => {
       `</ul>`,
     ].join("\n");
     expect(bare(src)).toEqual([5, 13, 16]);
+  });
+
+  it.each([
+    [`<p className="sm:flex"><KeepJosa text={a} /></p>`, true],
+    [`<p className="max-sm:inline-flex"><KeepJosa text={a} /></p>`, true],
+    [`<li className="flex"><span>●</span><KeepJosa text={a} /></li>`, true],
+    [`<li className="flex"><Dot /><KeepJosa text={a} /></li>`, true],
+    [`<li className="flex"><b><RichText text={a} /></b><i /></li>`, false],
+    [`<li className="flex-1"><span>●</span><KeepJosa text={a} /></li>`, false],
+    [`<li className="flex"><Row><KeepJosa text={a} /></Row></li>`, false],
+  ])("한 줄로 쓴 칸: %s → %s", (line, found) => {
+    expect(bare(line)).toEqual(found ? [1] : []);
   });
 });
