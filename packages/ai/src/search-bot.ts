@@ -13,6 +13,7 @@ import {
   type Kiruda,
   lastTrickIndex,
   leadSuitOf,
+  maxGoal,
   mightyOf,
   nextFloat,
   type PlayerView,
@@ -34,6 +35,12 @@ import type { Bot } from "./bot";
 import { bestKiruda, cardKeepValue, estimatePoints, KIRUDAS } from "./hand";
 import { heuristicBot } from "./heuristic-bot";
 import { chance, forgets, type Persona, personaForSeat } from "./persona";
+import {
+  guessTwoSeatHand,
+  lastToBid,
+  twoSeatAuction,
+} from "./two-seat-auction";
+import { isTwoSeats } from "./two-seats";
 
 /*
  * 2단계 봇: 카드를 낼 때 앞을 내다본다. 공약·교환·프렌드도 같은 방법으로 판 끝까지 둬 보고 정한다(아래 "판 전체 계획").
@@ -514,6 +521,21 @@ function sampleWorlds(
   rng: RngState,
 ): World[] {
   const pool = deckFor(view.rules).filter((c) => !known.includes(c));
+  if (isTwoSeats(view.rules)) {
+    const foe = 1 - view.seat;
+    const said =
+      view.election.log.findLast((l) => l.seat === foe && l.bid)?.bid ?? null;
+    return Array.from({ length: count }, () => {
+      const need = view.handCounts[foe] ?? 0;
+      const guess = guessTwoSeatHand(view.rules, pool, need, said, rng);
+      return {
+        hands: new Map([
+          [foe, guess.hand],
+          [-1, guess.rest],
+        ]),
+      };
+    });
+  }
   const needs = new Map<number, number>();
   for (const s of view.players)
     if (s !== view.seat) needs.set(s, view.handCounts[s] ?? 0);
@@ -532,6 +554,43 @@ function handsOf(view: PlayerView, world: World, mine: readonly Card[]) {
   for (const [seat, cards] of world.hands) if (seat >= 0) hands[seat] = cards;
   hands[view.seat] = [...mine];
   return hands;
+}
+
+/**
+ * 추측한 판의 바닥 카드. 둘이 하면 아무도 받지 않는 카드가 많아(표준 2마는 27장 가운데 바닥 카드가 1장) 받을 장수만
+ * 앞에서 뗀다. 카드마다 자리를 무작위로 정했으니 어느 한 장이나 같다
+ */
+function kittyOf(view: PlayerView, world: World): readonly Card[] {
+  const rest = world.hands.get(-1) ?? [];
+  return isTwoSeats(view.rules) ? rest.slice(0, view.kittyCount) : rest;
+}
+
+/** `seat`이 이 공약으로 주공이 되어 1단계 봇처럼 바닥 카드를 바꾸고 프렌드를 부른 뒤 끝까지 뒀을 때 내 돈 변화 */
+function declarerPayoff(
+  view: PlayerView,
+  world: World,
+  { seat, goal }: { seat: number; goal: Goal },
+  rng: RngState,
+): number {
+  const { rules } = view;
+  const hands = handsOf(view, world, view.hand);
+  const kitty = kittyOf(view, world);
+  const full = [...(hands[seat] ?? []), ...kitty];
+  const discard = discardFor(rules, full, goal.kiruda, kitty.length);
+  const hand = full.filter((c) => !discard.includes(c));
+  hands[seat] = hand;
+  const sim = roundStart(
+    rules,
+    view.players,
+    view.money,
+    seat,
+    goal,
+    likelyFriend(rules, goal.kiruda, hand),
+    hands,
+    discard,
+  );
+  playOut(sim, rng);
+  return payoff(sim, view.seat, view.money);
 }
 
 /** 이 계획으로 추측한 판마다 끝까지 둔 돈 변화 */
@@ -750,26 +809,53 @@ function passPayoffs(
         }
       }
     }
-    if (!pick) return 0;
-    const kitty = world.hands.get(-1) ?? [];
-    const full = [...(world.hands.get(pick.seat) ?? []), ...kitty];
-    const discard = discardFor(rules, full, pick.goal.kiruda, kitty.length);
-    const declarerHand = full.filter((c) => !discard.includes(c));
-    const hands = handsOf(view, world, view.hand);
-    hands[pick.seat] = declarerHand;
-    const sim = roundStart(
-      rules,
-      view.players,
-      view.money,
-      pick.seat,
-      pick.goal,
-      likelyFriend(rules, pick.goal.kiruda, declarerHand),
-      hands,
-      discard,
-    );
-    playOut(sim, rng);
-    return payoff(sim, view.seat, view.money);
+    return pick ? declarerPayoff(view, world, pick, rng) : 0;
   });
+}
+
+/** 둘이 하는 판에서 내가 포기했을 때의 기대 이득. 이미 공약한 상대가 주공이고, 아직이면 상대가 가장 낮은 공약을 부른다 */
+function twoSeatPassPayoffs(
+  view: PlayerView,
+  worlds: readonly World[],
+  rng: RngState,
+): number[] {
+  const foe = 1 - view.seat;
+  const { goal, passed } = view.election;
+  return worlds.map((world) => {
+    // 상대도 이미 포기했으면 다시 나눈다
+    if (passed[foe]) return 0;
+    const end = goal
+      ? { seat: foe, goal }
+      : twoSeatAuction(view.rules, handsOf(view, world, view.hand), {
+          turn: foe,
+          goal: null,
+          bidder: null,
+          passed: passed.map((p, seat) => p || seat === view.seat),
+        });
+    return end ? declarerPayoff(view, world, end, rng) : 0;
+  });
+}
+
+/** 내가 이 공약을 부른 뒤의 주공과 공약. 둘이 하는 판은 상대가 더 부를지까지 이어 본다 */
+function afterBid(
+  view: PlayerView,
+  world: World,
+  goal: Goal,
+): { seat: number; goal: Goal } {
+  const mine = { seat: view.seat, goal };
+  const { rules, election } = view;
+  const foe = 1 - view.seat;
+  if (!isTwoSeats(rules) || goal.score >= maxGoal(rules)) return mine;
+  if (election.passed[foe] && !rules.passAgain) return mine;
+  const passed = election.passed.map((p) => p && !rules.passAgain);
+  return (
+    twoSeatAuction(rules, handsOf(view, world, view.hand), {
+      turn: foe,
+      goal,
+      bidder: view.seat,
+      passed,
+    }) ?? mine
+  );
 }
 
 /** 공약 판단의 근거(복기 해설에도 쓴다) */
@@ -796,9 +882,12 @@ export function analyzeElection(
   const { rules } = view;
   const floor = Math.min(...decision.bids.map((g) => g.score));
   const estimate = bestKiruda(rules, view.hand);
-  if (decision.canPass && estimate.estimate < floor - SEARCH_TUNING.hopelessGap)
+  if (
+    decision.canPass &&
+    !lastToBid(view) &&
+    estimate.estimate < floor - SEARCH_TUNING.hopelessGap
+  )
     return { estimate, floor, hopeless: true, bid: null, stay: [] };
-  const kitty = view.kittyCount;
   const worlds = sampleWorlds(view, view.hand, worldCount, rng);
 
   let best: { goal: Goal; samples: number[] } | null = null;
@@ -808,30 +897,17 @@ export function analyzeElection(
       .sort((a, b) => a.score - b.score);
     const lowest = bids[0];
     if (!lowest) continue;
-    // 바닥 카드를 받아 1단계 봇처럼 버리고 프렌드를 부른 뒤 끝까지 둔다.
-    const samples = worlds.map((world) => {
-      const full = [...view.hand, ...(world.hands.get(-1) ?? [])];
-      const discard = discardFor(rules, full, kiruda, kitty);
-      const hand = full.filter((c) => !discard.includes(c));
-      const sim = roundStart(
-        rules,
-        view.players,
-        view.money,
-        view.seat,
-        lowest,
-        likelyFriend(rules, kiruda, hand),
-        handsOf(view, world, hand),
-        discard,
-      );
-      playOut(sim, rng);
-      return payoff(sim, view.seat, view.money);
-    });
+    const samples = worlds.map((world) =>
+      declarerPayoff(view, world, afterBid(view, world, lowest), rng),
+    );
     if (!best || mean(samples) > mean(best.samples))
       best = { goal: lowest, samples };
   }
-  const stay = decision.canPass
-    ? passPayoffs(view, floor, worlds, rng)
-    : worlds.map(() => 0);
+  const pass = () =>
+    isTwoSeats(rules)
+      ? twoSeatPassPayoffs(view, worlds, rng)
+      : passPayoffs(view, floor, worlds, rng);
+  const stay = decision.canPass ? pass() : worlds.map(() => 0);
   return { estimate, floor, hopeless: false, bid: best, stay };
 }
 
@@ -852,6 +928,7 @@ function planElection(
     rng,
   );
   if (hopeless) return { type: "pass" };
+  if (bid && lastToBid(view)) return { type: "bid", goal: bid.goal };
   // 포기했을 때(프렌드·야당)와 같은 추측 판끼리 비교해, 출마가 확실히 나은 정도가 성향의 기준을 넘어야
   // 나선다. 마이티를 들었어도 주공으로 이기는 판이 많으면 출마하고, 애매하면 포기한다.
   const margin = SEARCH_TUNING.bidMargins?.[persona.name] ?? persona.bidMargin;
@@ -957,8 +1034,7 @@ export function createSearchBot(options: SearchBotOptions = {}): Bot {
     const decision = view.decision;
     const persona = options.persona ?? personaForSeat(view.seat);
     const fallback = book.decide(view, rng);
-    // 2마는 판 흐름(카드 고르기)이 달라 공약·교환은 어림으로 둔다.
-    if (planWorlds > 0 && view.rules.playerCount >= 3) {
+    if (planWorlds > 0) {
       const planned =
         decision?.kind === "election"
           ? planElection(view, decision, planWorlds, rng, persona)

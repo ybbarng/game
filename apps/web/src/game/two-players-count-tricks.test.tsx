@@ -152,22 +152,28 @@ it("은어를 켜면 공약 13을 교환 상자와 다시 보기에서 모두 �
   ).toBe("공약 ♠13 (풀삽)");
 });
 
-it("판 위쪽은 몇 턴째인지만, 이름표는 이긴 턴 수를 말한다", () => {
-  // 야당이 두 턴을 이긴 뒤. 주공이 딴 것은 원래 이름표에 쌓지 않는다
-  const state = states.find(
-    (s) =>
-      s.round.phase === "play" &&
-      wonBy(s.round.tricks as { winner?: number }[], 1 - declarer) === 2,
-  ) as MatchState;
-  const shown = viewOf(state, 0);
-  // 딴 카드를 숨기는 옵션이면 이름표가 카드 대신 수로 말한다
-  useGame.setState({ view: { ...shown, pointPiles: null }, seatNames: null });
-  render(<GameTable onExit={() => {}} />);
-  const text = document.body.textContent;
-  expect(text).toContain(`${shown.trickIndex + 1}/13턴`);
-  expect(text).toContain("2턴 이김");
-  expect(text).not.toMatch(/남은 점수|점수 \d+장/);
-});
+// 주공이 딴 것은 원래 이름표에 쌓지 않아, 「n턴 이김」은 야당의 이름표에만 뜬다
+it.each([
+  { seat: 1 - declarer, who: "야당이면 내 이름표가" },
+  { seat: declarer, who: "주공이면 상대 이름표가" },
+])(
+  "판 위쪽은 몇 턴째인지만 말하고, 내가 $who 이긴 턴 수를 말한다",
+  ({ seat }) => {
+    const state = states.find(
+      (s) =>
+        s.round.phase === "play" &&
+        wonBy(s.round.tricks as { winner?: number }[], 1 - declarer) === 2,
+    ) as MatchState;
+    const shown = viewOf(state, seat);
+    // 딴 카드를 숨기는 옵션이면 이름표가 카드 대신 수로 말한다
+    useGame.setState({ view: { ...shown, pointPiles: null }, seatNames: null });
+    render(<GameTable onExit={() => {}} />);
+    const text = document.body.textContent;
+    expect(text).toContain(`${shown.trickIndex + 1}/13턴`);
+    expect(text).toContain("2턴 이김");
+    expect(text).not.toMatch(/남은 점수|점수 \d+장/);
+  },
+);
 
 it("공약 상자는 점수 카드 장수로 어림한 도움말을 두지 않는다", () => {
   const help = (players: 2 | 5) => {
