@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import {
   expectEffectInside,
   expectHandsApart,
+  expectLongestFits,
+  expectNamesStill,
   expectQuitPanel,
 } from "./open-hands";
 import { NO_PHONE_LANDSCAPE } from "./projects";
@@ -155,6 +157,28 @@ test(
       }),
     ).toBe(255);
     await page.screenshot({ path: info.outputPath("open-board-320.png") });
+  },
+);
+
+test(
+  "마이티 다시 보기: 눕힌 휴대폰에서 「주공」이 붙고 첫 점수를 따도 이름과 장수가 제자리에 있고, 가장 긴 장수·돈·점수도 판 안에 든다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.goto("/review");
+    await page.getByLabel("복기 기록 파일").setInputFiles(ARCHIVE);
+    await page.getByRole("button", { name: /마이티 · 혼자/ }).click();
+    await roundCard(page, 1)
+      .getByRole("button", { name: "▶ 이 판 다시 보기" })
+      .click();
+    // 패를 덮은 넓은 판은 「주공」이 이름 옆에, 펼친 좁은 판은 셋째 줄에 붙는다
+    const steps = 24;
+    await expectNamesStill(page, "한 걸음 앞으로", steps, ["주공", "점수"]);
+    await expectLongestFits(page);
+    await page.screenshot({ path: info.outputPath("low-wide.png") });
+    await page.getByRole("switch", { name: "모든 패 보기" }).click();
+    await expectNamesStill(page, "한 걸음 뒤로", steps, ["주공", "점수"]);
+    await expectLongestFits(page);
+    await page.screenshot({ path: info.outputPath("low-narrow.png") });
   },
 );
 

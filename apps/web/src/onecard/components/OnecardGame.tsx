@@ -4,6 +4,8 @@ import { realClock } from "@game/fair-play";
 import type { Card } from "@game/mighty-engine";
 import {
   type Action,
+  BLACK_JOKER,
+  COLOR_JOKER,
   type GameEvent,
   type OnecardCard,
   type OnecardView,
@@ -39,7 +41,7 @@ import { FairBar } from "@/components/FairBar";
 import { BAR_BUTTON, GameSettingsMenu } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
 import { TableOnlineAlerts } from "@/components/OnlineAlerts";
-import { OpenHand } from "@/components/OpenHand";
+import { OPEN_CHIP, OpenHand } from "@/components/OpenHand";
 import { Panel, PanelButtons } from "@/components/panels/common";
 import { ResignConfirm } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
@@ -78,9 +80,10 @@ import { useAutoClear } from "@/lib/use-auto-clear";
 import { useBrief } from "@/lib/use-brief";
 import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
+import { CardChip } from "@/review/CardChip";
 
 import { fanFlipId, onecardDealPattern, planFx } from "../card-fx";
-import { isRedSuit, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
+import { isRedSuit, onecardChip, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
 import { onecardRoom } from "../online";
 import { ONECARD_LEVELS } from "../settings";
 import { ShoutPress } from "../shout-press";
@@ -92,10 +95,12 @@ import "@/onecard/components/onecard.css";
 export const ONECARD_BG =
   "bg-[radial-gradient(ellipse_at_center,#1e3a8a_0%,#0b1533_80%)]";
 
-/** 펼친 남의 카드 한 장이 차지하는 크기(사이 포함, 카드 폭 20) */
-const OPEN_CARD = { w: 22, h: 30 };
-/** 여럿이 많이 들어 자리가 모자랄 때: 왼쪽 위 끗수와 무늬만 보이게 겹친다 */
-const OPEN_CARD_TIGHT = { w: 14, h: 30, over: 8 };
+/** 펼친 남의 패의 칩. 폭이 정해져 있어 조커는 두 글자로 줄인다 */
+function openCardChip(card: string) {
+  if (card === BLACK_JOKER) return { label: "흑백", red: false };
+  if (card === COLOR_JOKER) return { label: "컬러", red: true };
+  return onecardChip(card);
+}
 
 /** 말풍선이 머무는 시간 */
 const BUBBLE_MS = 1500;
@@ -125,7 +130,8 @@ export function bubblesOf(events: readonly GameEvent[]): Map<number, Bubble> {
 
 function BubbleTag({
   bubble,
-  className = "-top-4 right-1",
+  // 판이 좁아도 이름을 가리지 않게 판 위로 다 올린다(말풍선 높이 24px)
+  className = "-top-6 right-1",
 }: {
   bubble: Bubble;
   className?: string;
@@ -547,8 +553,7 @@ export function OnecardGame({
             { length: n },
             (_, offset) => openHands[(me + offset) % n]?.length ?? 0,
           ),
-          chip: OPEN_CARD,
-          tightChip: OPEN_CARD_TIGHT,
+          chip: OPEN_CHIP,
           played: false,
         })
       : null;
@@ -872,9 +877,8 @@ export function OnecardGame({
                       y: plate.y + plate.h + 4,
                     }
                   }
-                  chip={open?.chip ?? OPEN_CARD}
                   renderCard={(card) => (
-                    <OnecardCardView card={card as OnecardCard} width={20} />
+                    <CardChip card={card} short {...openCardChip(card)} />
                   )}
                 />,
               ];

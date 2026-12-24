@@ -1,18 +1,10 @@
 "use client";
 
-import {
-  BLACK_JOKER,
-  COLOR_JOKER,
-  type GameEvent,
-  type OnecardCard,
-  type OnecardState,
-  rankOf,
-  suitOf,
-} from "@game/onecard-engine";
+import type { GameEvent, OnecardState } from "@game/onecard-engine";
 
 import type { ReplayTable, ReplayTableProps } from "@/review/replay-table";
 
-import { isRedSuit, SUIT_SYMBOLS } from "./cards";
+import { onecardChip } from "./cards";
 import { OnecardGame } from "./components/OnecardGame";
 import { OnecardReviewRound } from "./components/OnecardReviewRound";
 import { onecardKit } from "./kit";
@@ -20,17 +12,6 @@ import { type OnecardHost, useOnecard } from "./store";
 
 function OnecardReplayTable({ onExit, openHands, topInset }: ReplayTableProps) {
   return <OnecardGame onExit={onExit} replay={{ openHands, topInset }} />;
-}
-
-/** 상황판 카드 글자(무늬 기호 + 숫자, 조커는 이름) */
-export function onecardChip(card: string): { label: string; red: boolean } {
-  const c = card as OnecardCard;
-  if (c === BLACK_JOKER) return { label: "흑백 조커", red: false };
-  if (c === COLOR_JOKER) return { label: "컬러 조커", red: true };
-  const suit = suitOf(c);
-  return suit
-    ? { label: `${SUIT_SYMBOLS[suit]}${rankOf(c)}`, red: isRedSuit(suit) }
-    : { label: card, red: false };
 }
 
 /**

@@ -15,11 +15,6 @@ import {
   type Size,
 } from "./compute-layout";
 
-/** 펼친 카드 한 장이 차지하는 크기. 겹쳐 놓으면 줄의 마지막 카드가 `over`만큼 더 나온다 */
-export interface Chip extends Size {
-  over?: number;
-}
-
 export interface OpenHandsInput extends LayoutInput {
   /**
    * 자리를 정할 때 쓰는 내 손패 장수. 마이티·하트는 판을 시작할 때의 장수를 넘겨 카드를 낼 때마다 자리가 바뀌지 않게
@@ -29,9 +24,7 @@ export interface OpenHandsInput extends LayoutInput {
   /** `offset`마다 자리를 잡아 둘 패 장수(0번은 쓰지 않는다) */
   counts: readonly number[];
   /** 펼친 카드 한 장이 차지하는 크기(사이 포함) */
-  chip: Chip;
-  /** 자리가 모자라면 카드를 겹쳐 놓을 때의 크기. 없으면 겹치지 않는다 */
-  tightChip?: Chip;
+  chip: Size;
   /** 낸 카드를 사람마다 놓는 게임(마이티·하트). 아니면 그 자리를 패에 준다 */
   played: boolean;
 }
@@ -40,8 +33,6 @@ export interface OpenHands {
   layout: Layout;
   /** `offset`마다 펼친 패의 자리(0번과 패가 없는 사람은 null) */
   boxes: (Rect | null)[];
-  /** 자리를 정한 카드 크기(`chip`이나 `tightChip`) */
-  chip: Chip;
   /** 한 사람을 한 칸으로 모은 배치인가 */
   gathered: boolean;
   /** 잠깐 뜨는 효과 글자의 가운데. 모은 배치는 바닥이 한쪽으로 치우쳐 있어 화면 가운데에 띄운다 */
@@ -69,11 +60,11 @@ const PILE_H = 80;
 /** 내 자리 판에 두 줄이 드는 가장 낮은 높이 */
 const MY_PLATE_H = 26;
 
-const linesIn = (width: number, count: number, chip: Chip) => {
+const linesIn = (width: number, count: number, chip: Size) => {
   const per = Math.floor((width - 2 * OPEN_PAD) / chip.w);
   return { per, lines: Math.ceil(count / Math.max(1, per)) };
 };
-const boxHeight = (lines: number, chip: Chip) =>
+const boxHeight = (lines: number, chip: Size) =>
   lines === 0 ? 0 : lines * chip.h + 2 * OPEN_PAD;
 
 /** 판을 시작할 때의 손패로 잡은 자리와, 지금 손패가 놓일 자리 */
@@ -96,14 +87,11 @@ export function openHandsLayout(input: OpenHandsInput): OpenHands {
     return {
       layout: { ...base, hand },
       boxes,
-      chip: input.chip,
       gathered: false,
       effectAt: { x: x + w / 2, y: y + h / 2 },
     };
   }
-  const tries = [input.chip, input.tightChip].flatMap((chip) =>
-    chip ? TIGHTNESS.map((t) => gather({ ...input, chip }, t)) : [],
-  );
+  const tries = TIGHTNESS.map((t) => gather(input, t));
   return (tries.find((t) => t.fits) ?? tries.at(-1)) as OpenHands;
 }
 
@@ -225,7 +213,6 @@ function gather(
   return {
     layout: { ...base, hand, seats, center, myPlate, trick: { card, slots } },
     boxes,
-    chip: input.chip,
     gathered: true,
     effectAt: { x: input.width / 2, y: input.height / 2 },
     fits,
@@ -242,12 +229,7 @@ function gridOf(g: Gathering): Grid {
   const plan = (columns: number): Grid => {
     const w = Math.min(CELL_MAX_W, (table.w - (columns - 1) * gap) / columns);
     const cardH = w >= 360 ? CARD_MAX_H : CARD_H;
-    const box =
-      w -
-      g.plateW -
-      gap -
-      (played ? cardH / g.ratio + gap : 0) -
-      (chip.over ?? 0);
+    const box = w - g.plateW - gap - (played ? cardH / g.ratio + gap : 0);
     const rows: number[] = [];
     for (let i = 0; i < others; i++) {
       const row = Math.floor(i / columns);

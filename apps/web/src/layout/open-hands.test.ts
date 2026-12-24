@@ -146,17 +146,16 @@ describe("다시 보기의 펼친 패 자리", () => {
   it("원카드: 펼친 패가 많아도 가운데 더미를 둘 자리(80px)가 남는다", () => {
     for (const [width, height] of STAGES)
       for (const playerCount of [2, 3, 4, 5]) {
-        // 화면 높이가 320px인 휴대폰을 눕히면 다섯 명의 9장씩은 겹쳐도 들지 않는다
+        // 화면 높이가 320px인 휴대폰을 눕히면 다섯 명의 9장씩은 들지 않는다
         if (playerCount === 5 && height === 258) continue;
-        const { layout, boxes, chip } = openHandsLayout({
+        const { layout, boxes } = openHandsLayout({
           width,
           height,
           playerCount,
           handCount: 7,
           fullHand: 7,
           counts: Array<number>(playerCount).fill(9),
-          chip: { w: 22, h: 30 },
-          tightChip: { w: 14, h: 30, over: 8 },
+          chip: { w: 28, h: 19 },
           played: false,
         });
         const at = `${width}×${height} ${playerCount}명`;
@@ -167,11 +166,9 @@ describe("다시 보기의 펼친 패 자리", () => {
           if (box) {
             expect(rectsOverlap(box, layout.center), at).toBe(false);
             expect(box.y + box.h, at).toBeLessThanOrEqual(layout.hand.top);
-            // 겹쳐 놓은 줄의 마지막 카드는 상자보다 더 나온다
-            const cards = { ...box, w: box.w + (chip.over ?? 0) };
-            expect(cards.x + cards.w, at).toBeLessThanOrEqual(width);
+            expect(box.x + box.w, at).toBeLessThanOrEqual(width);
             for (const { plate } of layout.seats.slice(1))
-              expect(rectsOverlap(cards, plate), at).toBe(false);
+              expect(rectsOverlap(box, plate), at).toBe(false);
           }
       }
   });

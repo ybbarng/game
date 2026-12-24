@@ -1,5 +1,6 @@
 import { prepareFast } from "./fast";
-import { expectHandsApart } from "./open-hands";
+import { expectHandsApart, expectNamesStill } from "./open-hands";
+import { resizeTable } from "./resize";
 import { expect, type Page, test } from "./test";
 
 /*
@@ -87,6 +88,12 @@ test("원카드 복기: 판 위에서 한 걸음씩 앞뒤로 넘기고, 헛외�
   const held = counts.reduce((sum, text) => sum + Number.parseInt(text, 10), 0);
   if (testInfo.project.name === "desktop")
     await expectHandsApart(page, held, testInfo, "onecard");
+  // 패를 덮은 낮은 판은 차례마다 셋째 줄에 「차례」가 붙었다 떨어진다
+  if (testInfo.project.name === "desktop") {
+    await reveal.click();
+    await expectNamesStill(page, "한 걸음 뒤로", 6, ["차례"]);
+    await resizeTable(page, 1280, 720);
+  }
   await page.getByRole("button", { name: "상황판" }).click();
   const board = page.getByRole("complementary", { name: "상황판" });
   await expect(board).toContainText("버린 더미");

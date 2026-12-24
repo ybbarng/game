@@ -2,6 +2,7 @@ import type { TestInfo } from "@playwright/test";
 
 import { resizeTable } from "./resize";
 import { expect, type Page } from "./test";
+import { widenText } from "./word-wrap";
 
 /** 다시 보기에서 모든 패를 펼쳤을 때 재는 화면: 좁은 휴대폰 둘, 보통 휴대폰, 눕힌 휴대폰, PC */
 const OPEN_SIZES = [
@@ -186,6 +187,84 @@ export async function expectQuitPanel(page: Page, info: TestInfo) {
     await page.screenshot({
       path: info.outputPath(`quit-${size.width}x${size.height}.png`),
     });
+  }
+}
+
+/**
+ * 눕힌 휴대폰의 낮은 자리 판에서 `button`을 `steps`번 눌러 가는 동안 이름과 장수가 판 안에서 제자리에 있는지 본다.
+ * `marks`(「차례」·「주공」·「점수」)가 그 사이에 정말 붙거나 떨어졌는지도 확인한다. 걸음은 끝난 자리에 머문다
+ */
+export async function expectNamesStill(
+  page: Page,
+  button: "한 걸음 앞으로" | "한 걸음 뒤로",
+  steps: number,
+  marks: string[],
+) {
+  await resizeTable(page, 740, 360);
+  const places = new Map<string, Set<string>>();
+  const texts = new Map<string, Set<string>>();
+  for (let k = 0; k <= steps; k++) {
+    if (k > 0) await page.getByRole("button", { name: button }).click();
+    const plates = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-seat]")]
+        .filter((el) => el.querySelector("[data-count]"))
+        .map((el) => {
+          const top = el.getBoundingClientRect().top;
+          const at = (e: Element | null | undefined) =>
+            Math.round(((e?.getBoundingClientRect().top ?? 0) - top) * 10) / 10;
+          return {
+            seat: el.dataset.seat ?? "",
+            place: `이름 ${at(el.querySelector("span"))} 장수 ${at(el.querySelector("[data-count]"))}`,
+            text: el.innerText,
+          };
+        }),
+    );
+    for (const { seat, place, text } of plates) {
+      places.set(seat, (places.get(seat) ?? new Set()).add(place));
+      texts.set(seat, (texts.get(seat) ?? new Set()).add(text));
+    }
+  }
+  for (const mark of marks) {
+    const changed = [...texts.values()].some(
+      (seen) =>
+        [...seen].some((t) => t.includes(mark)) &&
+        [...seen].some((t) => !t.includes(mark)),
+    );
+    expect(changed, `「${mark}」가 붙거나 떨어진 자리가 있다`).toBe(true);
+  }
+  expect(places.size).toBeGreaterThan(0);
+  for (const [seat, seen] of places)
+    expect([...seen], `자리 ${seat}의 이름과 장수`).toHaveLength(1);
+}
+
+/** 마이티 자리 판에 가장 긴 장수·돈·점수를 넣고 CI의 넓은 글꼴만큼 키워도 줄이 판 밖으로 나가지 않는다 */
+export async function expectLongestFits(page: Page) {
+  const plates = page.locator("[data-seat]:has([data-count])");
+  const n = await plates.count();
+  expect(n).toBeGreaterThan(0);
+  for (let i = 0; i < n; i++) {
+    const copy = await plates.nth(i).evaluateHandle((el) => {
+      const twin = el.cloneNode(true) as HTMLElement;
+      twin.removeAttribute("data-seat");
+      const rows = [...twin.children] as HTMLElement[];
+      const [count, money] = rows[1]?.children ?? [];
+      const last = rows.at(-1);
+      if (!count || !money || !last) throw new Error("석 줄이 아니다");
+      count.textContent = "13장";
+      money.textContent = "-6400";
+      last.innerHTML = "<span>점수 20장</span>";
+      twin.dataset.longest = "";
+      el.after(twin);
+      return twin;
+    });
+    await widenText(page.locator("[data-longest]"));
+    const over = await copy.evaluate((el) =>
+      ([...el.children] as HTMLElement[])
+        .filter((row) => row.scrollWidth > row.clientWidth)
+        .map((row) => row.innerText),
+    );
+    await copy.evaluate((el) => el.remove());
+    expect(over).toEqual([]);
   }
 }
 
