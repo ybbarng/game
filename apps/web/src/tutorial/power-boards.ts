@@ -7,9 +7,15 @@ import type { EndExample, EndScene } from "./endgame-lessons";
 
 /**
  * 다섯 손을 보이는 문제가 가르치는 개념. 문제마다 하나이고, 그 개념만 모르는 풀이는 틀린다(power-ideas-suite.ts).
- * 상대편 조커에 외치기, 외치지 않기, 마이티 나오게 하기, 센 카드 지금 쓰기, 센 카드 아끼기
+ * 상대편 조커에 외치기, 외치지 않기, 마이티 나오게 하기, 같은 무늬가 더 있으면 마이티가 나오지 않는 것, 센 카드 지금 쓰기, 센 카드 아끼기
  */
-export type PowerConcept = "call" | "hold" | "pull" | "spend" | "save";
+export type PowerConcept =
+  | "call"
+  | "hold"
+  | "pull"
+  | "guarded"
+  | "spend"
+  | "save";
 
 export interface PowerProblem extends EndScene {
   concept: PowerConcept;
@@ -118,43 +124,6 @@ export const POWER_PROBLEMS: Record<PowerPage, readonly PowerProblem[]> = {
   pull: [
     {
       concept: "pull",
-      answer: "S9",
-      game: {
-        hands: [
-          "SQ C4 S5 C10 H4 H5 H10 D10 C8 S9",
-          "CJ DJ CA D7 H7 SK C9 D5 S3 HK",
-          "D3 C6 S4 SA DK D8 H8 HQ SJ H3",
-          "CK H9 HJ H6 S8 C3 D4 D9 S10 DQ",
-          "HA DA D2 S7 C7 S2 C5 CQ D6 JK",
-        ],
-        kitty: "C2 S6 H2",
-        declarer: 4,
-        goal: "C13",
-        buried: "D2 S2 C2",
-        friend: "SA",
-        tricks: [
-          "HA H4 H7 H3 H6",
-          "DA D10 D5 D3 D4",
-          "H2 H5 HK H8 H9",
-          "D7 D8 D9 D6 C10",
-          "S5 SK S4 S8 S6",
-          "C9 C6 CK C5 C4",
-          "S10 S7 SQ S3 SJ",
-        ],
-      },
-      lines: {
-        H10: "H10 CJ HQ HJ JK / C7 C8 CA SA C3 / DK DQ CQ S9 DJ",
-        C8: "C8 CJ HQ C3 JK / C7 S9 CA SA HJ / DK DQ CQ H10 DJ",
-        S9: "S9 CJ SA C3 CQ / HQ HJ JK H10 DJ / C7 C8 CA DK DQ",
-      },
-      why: {
-        H10: "민준이 ♣J로 간을 쳐도 하린이 조커로 이겨요. 다음 턴에는 민준의 ♣A가 서연의 마이티에 져요.",
-        C8: "하린이 조커로 이겨요. 마이티가 아직 서연에게 있어서, 다음 턴에 민준의 ♣A도 져요.",
-        S9: "서연에게 남은 ♠는 마이티뿐이라 마이티를 내야 해요. 마이티가 나갔으니 마지막 턴은 민준이 ♣A로 이겨요.",
-      },
-    },
-    {
-      concept: "pull",
       standard: true,
       answer: "S10",
       game: {
@@ -189,6 +158,44 @@ export const POWER_PROBLEMS: Record<PowerPage, readonly PowerProblem[]> = {
         H10: "민준이 조커를 내도 하린의 마이티에 져요. 뒤의 두 턴도 여당이 이겨요.",
         S10: "하린에게 남은 ♠는 마이티뿐이라 마이티를 내야 해요. 마이티가 나갔으니 다음 턴은 민준이 조커로 이겨요.",
         H6: "민준이 조커로 이기지만 이 턴에는 점수 카드가 없어요. 마지막 턴에 하린이 마이티로 다섯 장을 가져가요.",
+      },
+    },
+    {
+      concept: "guarded",
+      standard: true,
+      answer: "HK",
+      game: {
+        hands: [
+          "HK HJ S6 DJ S5 H2 D2 H4 D3 CA",
+          "CJ DK S2 C4 C7 H9 SJ C3 H3 H5",
+          "S9 C8 SK C2 S4 CK DQ SA SQ H6",
+          "D4 D5 D7 C9 DA S8 H7 D9 C6 H10",
+          "C10 C5 S3 D10 S10 CQ D6 S7 HQ JK",
+        ],
+        kitty: "D8 HA H8",
+        declarer: 2,
+        goal: "S15",
+        buried: "DQ D8 C2",
+        friend: "DA",
+        tricks: [
+          "HA H7 HQ H2 H3",
+          "SA S8 S3 S5 S2",
+          "SK D4 S7 S6 SJ",
+          "SQ D5 S10 D2 C4",
+          "H6 H10 C5 HJ H5",
+          "D3 DK S4 D7 D6",
+          "C8 C6 C10 CA C7",
+        ],
+      },
+      lines: {
+        HK: "HK H9 H8 C9 D10 / H4 C3 S9 D9 JK / CQ DJ CJ CK DA",
+        DJ: "DJ C3 S9 D9 JK / D10 H4 H9 H8 DA / C9 CQ HK CJ CK",
+        H4: "H4 H9 H8 C9 D10 / C3 CK DA JK DJ / D9 CQ HK CJ S9",
+      },
+      why: {
+        HK: "♥K로 바로 이겨서 ◆10까지 두 장을 가져와요. 다음 턴은 하린이 조커로 이겨요. 마지막 턴에 지호가 마이티로 이겨도 여당은 한 장이 모자라요.",
+        DJ: "지호에게 ◆9도 있어서 마이티를 남기고 ◆9를 내요. 하린이 조커로 이기지만, 다음 턴은 지호가 남긴 마이티로 이겨요. 마지막 턴에는 ♥K도 내줘요.",
+        H4: "민준이 ♥9로 이겨요. 다음 턴에 하린이 조커를 내도 지호가 마이티로 이겨요. 마지막 턴에는 ♥K도 내줘요.",
       },
     },
   ],
@@ -267,7 +274,7 @@ export const POWER_PROBLEMS: Record<PowerPage, readonly PowerProblem[]> = {
       },
       why: {
         S8: "나온 점수 카드는 ◆10 한 장뿐이에요. 마이티를 남기면 마지막 턴에 ♥K와 ◆K까지 네 장을 얻어요.",
-        SA: "마이티까지 두 장을 얻지만 마지막에 ♠8이 남아요. 그 턴은 하린이 ◆K로 이겨서 네 장을 가져가요.",
+        SA: "마이티까지 두 장을 얻지만 마지막에 ♠8이 남아요. 그 턴은 하린이 ◆K로 이겨서 세 장을 가져가요.",
         SJ: "마이티는 남겼지만 ♠J를 이 턴에 내줘서 한 장이 모자라요.",
       },
     },
@@ -359,41 +366,42 @@ export const POWER_PROBLEMS: Record<PowerPage, readonly PowerProblem[]> = {
 /** 어느 방법을 쓸지 알리지 않고 이어 내는 문제. 문제마다 쓰는 방법이 다르다 */
 export const POWER_MIXED: readonly PowerProblem[] = [
   {
-    concept: "pull",
+    concept: "save",
     standard: true,
-    answer: "SK",
+    answer: "C8",
     game: {
       hands: [
-        "H8 C7 D6 C5 S9 SK DA C8 DJ S3",
-        "H4 CA H9 CQ S5 CJ H7 S10 SA D8",
-        "D5 JK C10 H3 C3 S6 C6 S7 HJ CK",
-        "DK C9 C4 D10 H6 SJ DQ D7 C2 H2",
-        "D9 S8 D2 HA H5 H10 D4 D3 HQ HK",
+        "D5 C8 JK C7 C6 C5 H8 H4 HJ D8",
+        "D2 HQ S4 HA CQ H7 D10 SJ S6 CK",
+        "H5 D9 S10 D4 HK CJ C10 DA D7 C9",
+        "H9 SQ S3 CA C2 H2 C3 S7 H3 D3",
+        "DJ SA S5 SK H6 H10 S2 S9 S8 D6",
       ],
-      kitty: "S4 S2 SQ",
+      kitty: "C4 DK DQ",
       declarer: 4,
-      goal: "H14",
-      buried: "D2 S2 D3",
-      friend: "SA",
+      goal: "S15",
+      buried: "C4 H6 H10",
+      friend: "DA",
       tricks: [
-        "D4 D6 D8 D5 D10",
-        "C2 H5 C5 CJ C6",
-        "HA H8 H4 H3 H2",
-        "HK S3 H7 HJ H6",
-        "HQ C7 H9 S6 C4",
-        "S4 S9 S10 S7 SJ",
-        "D7 D9 DJ S5 C10",
+        "D6 D8 D10 D4 D3",
+        "D2 D7 S3 DJ D5",
+        "C2 S2 C5 CQ C10",
+        "SA H4 S4 S10 S7",
+        "SK C6 S6 H5 SQ",
+        "S9 C7 SJ D9 H2",
+        "HA HK H3 S5 H8",
+        "DQ",
       ],
     },
     lines: {
-      SK: "SK SA C3 C9 SQ / CQ JK DQ S8 C8 / CK DK H10 DA CA",
-      DA: "DA SA C3 DQ H10 / CQ JK C9 S8 C8 / CK DK SQ SK CA",
-      C8: "C8 CQ JK C9 S8 / C3 DQ H10 SK CA / SQ DA SA CK DK",
+      C8: "C8 H7 DA C3 / C9 CA DK JK CK / HJ HQ CJ H9 S8",
+      JK: "JK H7 DA C3 / C9 CA S8 C8 CK / DK HJ HQ CJ H9",
+      HJ: "HJ H7 DA C3 / C9 CA S8 JK CK / C8 HQ CJ H9 DK",
     },
     why: {
-      SK: "민준에게 남은 ♠는 마이티뿐이라 마이티를 내야 해요. 마이티가 나갔으니 다음 턴은 서연이 조커로 이겨요.",
-      DA: "민준이 마이티로 이기면서 ◆Q와 ♥10까지 네 장을 가져가요. ♠K를 냈을 때보다 한 장이 많아요.",
-      C8: "서연이 조커로 이기지만 마이티가 남아요. 마지막 턴에 민준이 마이티로 다섯 장을 가져가요.",
+      C8: "이 턴은 서연이 마이티로 이겨요. 마이티가 나갔으니, 남긴 조커로 다음 턴에 ♣A와 ♣K와 ◆K까지 세 장을 가져와요.",
+      JK: "서연에게 남은 ◆는 마이티뿐이라 마이티가 나와요. 조커가 마이티에 져서, 뒤의 두 턴도 여당이 이겨요.",
+      HJ: "조커는 남겼지만 이 턴에 ♥J를 내줘요. 다음 턴을 조커로 이겨도 한 장이 모자라요.",
     },
   },
   {

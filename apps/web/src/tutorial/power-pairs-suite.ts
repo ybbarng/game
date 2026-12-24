@@ -379,31 +379,23 @@ export const playPower = (
   playOut(state, pair[1], seed),
 ];
 
-/** 자리마다 `rounds`판이 찰 때까지 씨앗을 차례로 본다. `resume`이 있으면 이어서 잰다 */
+/** 자리마다 `POWER_PAIRS.rounds`판이 찰 때까지 씨앗을 차례로 본다 */
 export function measurePower(
   ids: readonly PowerId[],
   group: PowerGroup,
-  {
-    rounds = POWER_PAIRS.rounds,
-    each = () => {},
-    resume,
-  }: {
-    rounds?: number;
-    each?: (seed: number, pairs: Record<string, PowerPair[]>) => void;
-    resume?: { seed: number; pairs: Record<string, PowerPair[]> };
-  } = {},
 ): Record<string, PowerPair[]> {
-  const pairs: Record<string, PowerPair[]> =
-    resume?.pairs ?? Object.fromEntries(ids.map((id) => [id, []]));
-  let seed: number = resume?.seed ?? POWER_PAIRS.firstSeed[group];
-  for (; ; seed++) {
-    const left = ids.filter((id) => (pairs[id]?.length ?? 0) < rounds);
+  const pairs: Record<string, PowerPair[]> = Object.fromEntries(
+    ids.map((id) => [id, []]),
+  );
+  for (let seed: number = POWER_PAIRS.firstSeed[group]; ; seed++) {
+    const left = ids.filter(
+      (id) => (pairs[id]?.length ?? 0) < POWER_PAIRS.rounds,
+    );
     if (!left.length) return pairs;
     const spots = findSpots(left, seed);
     for (const id of left) {
       const spot = spots[id];
       if (spot) pairs[id]?.push(playPower(spot, seed));
     }
-    if (Object.keys(spots).length) each(seed + 1, pairs);
   }
 }

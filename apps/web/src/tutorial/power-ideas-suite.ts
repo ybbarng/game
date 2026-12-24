@@ -33,17 +33,23 @@ export const seatWith = (s: EndState, card: Card) =>
   s.hands.findIndex((h) => h.includes(card));
 
 const canCall = (s: EndState) => movesOf(s).some((m) => m.jokerCall);
-/** 상대편이 마이티를 쥐었고 그 무늬의 다른 카드가 없다: 그 무늬가 나오면 마이티를 낼 수밖에 없다 */
-export const mightyAlone = (s: EndState) => {
+const inMightySuit = (s: EndState) => (c: Card) =>
+  !isJoker(c) && suitOf(c) === suitOf(mightyIn(s));
+/** 마이티를 쥔 상대편이 가진 마이티 무늬 카드 수(마이티도 센다). 상대편에게 마이티가 없으면 0 */
+const mightySuitCount = (s: EndState) => {
   const seat = seatWith(s, mightyIn(s));
-  return (
-    seat >= 0 &&
-    s.ruling[seat] !== s.ruling[s.turn] &&
-    s.hands[seat]?.filter(
-      (c) => !isJoker(c) && suitOf(c) === suitOf(mightyIn(s)),
-    ).length === 1
-  );
+  if (seat < 0 || s.ruling[seat] === s.ruling[s.turn]) return 0;
+  return s.hands[seat]?.filter(inMightySuit(s)).length ?? 0;
 };
+/** 마이티를 쥔 상대편에게 그 무늬의 다른 카드가 없다: 그 무늬가 나오면 마이티를 낼 수밖에 없다 */
+export const mightyAlone = (s: EndState) => mightySuitCount(s) === 1;
+/** 마이티를 쥔 상대편에게 그 무늬의 다른 카드가 있다: 그 무늬가 나와도 마이티를 남길 수 있다 */
+export const mightyGuarded = (s: EndState) => mightySuitCount(s) > 1;
+/** 선이고 조커콜을 외칠 수 없을 때 마이티 무늬를 내는 수들 */
+const mightySuitLeads = (s: EndState) =>
+  leading(s) && !canCall(s)
+    ? movesOf(s).filter((m) => inMightySuit(s)(m.card))
+    : [];
 /** 상대편이 이기고 있는 턴을 내 마이티나 조커로 이길 수 있다 */
 export const canSpend = (s: EndState) =>
   !leading(s) &&
@@ -68,11 +74,11 @@ const BLIND: Record<PowerConcept, (s: EndState) => Move[] | null> = {
   // 마이티를 나오게 할 수 있는 줄 모르고, 그 무늬를 뺀 카드만 견준다
   pull: (s) =>
     leading(s) && !canCall(s) && mightyAlone(s)
-      ? bestAmong(
-          s,
-          (m) => isJoker(m.card) || suitOf(m.card) !== suitOf(mightyIn(s)),
-        )
+      ? bestAmong(s, (m) => !inMightySuit(s)(m.card))
       : null,
+  // 그 무늬를 내면 늘 마이티가 나온다고 본다
+  guarded: (s) =>
+    mightyGuarded(s) && mightySuitLeads(s).length ? mightySuitLeads(s) : null,
   // 센 카드를 더 아껴 둘 수 있다고 보고, 마이티와 조커를 뺀 카드만 견준다
   spend: (s) => (canSpend(s) ? bestAmong(s, (m) => !strong(s, m.card)) : null),
   // 이길 수 있으면 센 카드로 바로 이긴다
@@ -111,6 +117,7 @@ export const POWER_WRONG_IDEAS: Record<string, (state: EndState) => Move[]> = {
     canCall(s) ? pick(s, (c) => c === callCardIn(s), power) : [],
   "센 카드가 있으면 바로 쓴다": (s) =>
     movesOf(s).filter((m) => strong(s, m.card)),
+  "마이티 무늬를 내면 늘 마이티가 나온다": mightySuitLeads,
   "센 카드를 빼고 가장 높은 카드를 낸다": (s) => pick(s, plain(s), power),
   "가장 낮은 카드를 낸다": (s) => pick(s, plain(s), (c) => -power(c)),
   "기루다를 낸다": (s) => pick(s, isTrump(s), power),
