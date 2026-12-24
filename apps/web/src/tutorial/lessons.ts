@@ -28,6 +28,7 @@ import {
 } from "./joker-lessons";
 import { leadLesson } from "./lead-lessons";
 import { oddsLesson } from "./odds-lessons";
+import { powerLesson } from "./power-lessons";
 import { roomRulesLesson } from "./room-rules-lessons";
 import { ruffLesson } from "./ruff-lessons";
 import { scoreLesson } from "./score-lessons";
@@ -550,6 +551,7 @@ export const LESSONS: readonly Lesson[] = [
   bidCountLesson(),
   leadLesson(),
   ruffLesson(),
+  powerLesson(),
   // 여기부터 중급
   countLesson(),
   voidLesson(),

@@ -73,6 +73,12 @@ import {
 import { isCompare } from "./odds-quiz";
 import { plainAnswer } from "./plain-answers-suite";
 import {
+  type CallResult,
+  POWER_RULE_DATA,
+  POWER_STEP_DATA,
+  type PowerRuleProblem,
+} from "./power-lessons";
+import {
   ROOM_STEP_DATA,
   type RoomProblem,
   roomRules,
@@ -590,6 +596,62 @@ const firstAnswer = (p: FirstProblem, rules: RuleSet): unknown => {
     : callCards(p, rules);
 };
 
+/* ---------- 마이티·조커·조커콜 쓰는 때 ---------- */
+
+/** 선이 ♦Q를 낸 `turn`째 턴에 이 손으로 낼 수 있는 카드(기루다 ♥) */
+const followable = (rules: RuleSet, turn: number, hand: readonly Card[]) =>
+  playableCards({ rules, kiruda: "H", trickIndex: turn - 1 }, hand, {
+    cards: ["DQ"],
+    jokerSuit: null,
+    jokerCalled: false,
+  });
+
+/** 규칙 문제의 답: 조커를 고를 수 있는 마지막 턴, 아홉째 턴에 낼 수 있는 카드, 조커콜이 이룬 것, 첫 턴을 이긴 카드 */
+export function powerRuleAnswer(
+  p: PowerRuleProblem,
+  rules: RuleSet = STANDARD,
+): unknown {
+  switch (p.concept) {
+    case "deadline":
+      // 여덟째 턴의 손에서 조커를 아끼며 뒤 카드부터 버린다
+      return [8, 9, 10].findLast((turn) => {
+        const cards = followable(rules, turn, p.hand.slice(0, 11 - turn));
+        return cards.includes("JK") && cards.length > 1;
+      });
+    case "order":
+      return followable(rules, 9, p.hand);
+    case "called": {
+      if (jokerCallOf(rules, p.kiruda) !== p.cards[ME])
+        throw new NotPlayed("조커콜 카드가 다르다");
+      const winner = trickWinnerIndex(
+        { rules, kiruda: p.kiruda, trickIndex: 4 },
+        { cards: p.cards, jokerSuit: null, jokerCalled: true },
+      );
+      const ours = (seat: number) =>
+        p.ruling.includes(seat) === p.ruling.includes(ME);
+      const result: CallResult = ours(p.cards.indexOf("JK"))
+        ? "own"
+        : ours(winner)
+          ? "both"
+          : "killed";
+      return result;
+    }
+    case "dropped": {
+      // 물음이 말하는 방: 첫 턴에 조커를 낼 수 있고 힘은 없다
+      const room = {
+        ...rules,
+        jokerInFirstTrick: true,
+        jokerEffectInFirstTrick: false,
+      };
+      const winner = trickWinnerIndex(
+        { rules: room, kiruda: "H", trickIndex: 0 },
+        { cards: p.cards, jokerSuit: null, jokerCalled: false },
+      );
+      return p.cards[winner];
+    }
+  }
+}
+
 /* ---------- 판 기록 ---------- */
 
 /** 물은 것을 「누구에게 무엇이」 하나씩으로 나눈다 */
@@ -714,6 +776,8 @@ export function answerUnder(
       (rules) => bidValueGiven(value, rules),
       (rules) => bidValueAnswer(value, rules),
     );
+  const power = POWER_RULE_DATA.get(quiz);
+  if (power) return (rules) => powerRuleAnswer(power, rules);
   if (quiz.question === DEAL_MISS_QUESTION) return dealMissKinds;
   const record = recordAnswer(quiz);
   if (record) return record;
@@ -753,7 +817,10 @@ function recordAnswer(quiz: TutorialStep) {
     return on(count.game, (r) => countAnswer(count.game, count.asked, r));
   const ruff = RUFF_STEP_DATA.get(quiz);
   if (ruff) return on(ruff.game, (r) => ruffAnswer(ruff.game, ruff.asked, r));
-  const end = ENDGAME_STEP_DATA.get(quiz) ?? LEAD_STEP_DATA.get(quiz);
+  const end =
+    ENDGAME_STEP_DATA.get(quiz) ??
+    LEAD_STEP_DATA.get(quiz) ??
+    POWER_STEP_DATA.get(quiz)?.problem;
   if (end) return on(end.game, (r) => winningMoves(end.game, r));
   const odds = ODDS_STEP_DATA.get(quiz);
   if (!odds) return null;
