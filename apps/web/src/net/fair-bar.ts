@@ -47,7 +47,10 @@ interface FairBarState {
   incident: IncidentState | null;
   /** 내 기기의 게임 끝 검증이 부정을 찾지는 못했지만 「문제없음」도 아닌 까닭(모든 게임, `auditCaveat`) */
   unchecked: string | null;
-  /** 앞 게임의 끝에서 찾은 문제. 새 게임의 결과가 나오거나 방을 나갈 때까지 남긴다(모든 게임) */
+  /**
+   * 앞 게임의 끝에서 찾은 문제(모든 게임). 참가자가 띠를 닫거나, 방을 나가거나, 새로고침하면 사라진다. 좁은 화면에서 띠가
+   * 판을 가리지 않게 가장 최근의 무효 하나만 둔다. 앞서 무효인 게임은 검증 기록(`audit-history.ts`)에 남는다
+   */
   invalidBefore: string | null;
   /**
    * 내 카드를 아직 다 열지 못했다. 판 시작 섞기(`deal`), 다시 섞기(`redeal`),
@@ -118,7 +121,13 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
     const { incident, unchecked, invalidBefore } = get();
     get().clearRound();
     set({ invalidBefore: invalid ?? invalidBefore });
-    return () => set({ incident, unchecked, invalidBefore });
+    return () =>
+      set({
+        incident,
+        unchecked,
+        // 그사이 참가자가 띠를 닫았으면 다시 띄우지 않는다.
+        invalidBefore: get().invalidBefore && invalidBefore,
+      });
   },
   reset: () =>
     set({

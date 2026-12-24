@@ -344,6 +344,37 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
     });
   });
 
+  describe("둘째 판 도중에 그만둬 첫 판까지만 다시 계산했을 때", () => {
+    const at = (roundNumber: number, step: number) => ({ roundNumber, step });
+    const FIRST = [at(1, 0), at(1, 1), at(1, 2)];
+    const audit = (
+      seen: ReturnType<typeof at>[],
+      options: { inFlight?: boolean } = {},
+    ) =>
+      verifyFairLog({
+        ...input(
+          [play, play, play, retire],
+          seen.map((v) => JSON.stringify(v)),
+          { sent: Array(3).fill(JSON.stringify(play.action)), ...options },
+        ),
+        deals: opened(1),
+        hostRounds: rounds(2, 1),
+        game: {
+          ...stoppedAtStart,
+          check: () => ({ ok: true as const, states: FIRST, upTo: 2 }),
+          viewOf: (state: unknown) => state,
+        },
+      });
+
+    it("둘째 판 화면은 다시 계산하지 못해도 짚지 않는다", async () => {
+      expect(await audit([...FIRST, at(2, 0), at(2, 1)])).toEqual({ ok: true });
+    });
+
+    it("몇 화면을 받지 못했어도 받은 것이 맞으면 짚지 않는다", async () => {
+      expect(await audit([at(1, 1), at(2, 1)])).toEqual({ ok: true });
+    });
+  });
+
   describe("그만둔 판이 다 열려 기록을 끝까지 다시 계산했을 때", () => {
     /** 상태는 앞에 둔 행동 수. `open`이면 그 상태에서 내 행동을 받아들인다 */
     const opened = (
