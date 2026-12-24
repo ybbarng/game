@@ -210,7 +210,7 @@ export class RemoteMatch<
   readonly outbox: SentAction[] = [];
   /** 방장이 거절한 내 행동. 게임 끝에 거짓 거절인지 다시 계산해 본다(rejection.ts) */
   readonly rejections: Rejection[] = [];
-  /** 게임이 끝난 뒤에 거절된 내 행동(JSON) */
+  /** 게임이 끝난 뒤에 처음 거절된 내 행동(JSON) */
   refusedAfterEnd: string | null = null;
   /** 방장 기록 속 내 자리 행동 수(방장이 화면마다 알려 준다). 모르면 null */
   private mine: number | null;
@@ -390,7 +390,7 @@ export class RemoteMatch<
   /**
    * 보낸 행동이 거절됐다. 결과를 기다리는 행동의 거절이 아니면(같은 거절이 두 번 왔거나, 이미 기록에 들어간 행동의 거절)
    * 보낸 목록을 그대로 두고 false: 받아들이면 기록에 든 행동이 보낸 목록에서 빠진다. `mine`을 모르는 옛 방장이면 다른 사람의
-   * 화면이 기다림을 먼저 풀 수 있어 그대로 받는다. `claim`은 방장이 실은 거절의 상황(예전 판 방장이면 없다)
+   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황(예전 판 방장이면 없다)
    */
   rejected(
     nth?: number,
@@ -401,7 +401,8 @@ export class RemoteMatch<
     if (nth !== undefined && nth !== this.expectMine) return false;
     if (id !== undefined && id !== this.outbox.at(-1)?.id) return false;
     const refused = this.outbox.pop();
-    if (claim && refused)
+    if (!refused) return false;
+    if (claim)
       this.rejections.push({
         action: refused.action,
         before: this.outbox.length,
@@ -2280,7 +2281,7 @@ export class GuestRoom<
           this.endHeard ||
           this.earlyEnd !== null ||
           (match !== null && this.kit.isOver(match.received()));
-        if (match && refused && over) match.refusedAfterEnd = last;
+        if (match && refused && over) match.refusedAfterEnd ??= last;
         this.persistFair();
         for (const l of this.listeners.rejected) l(message.error);
         break;

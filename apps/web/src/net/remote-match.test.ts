@@ -10,7 +10,7 @@ interface View {
 }
 
 /** 방장 기록에 내 행동이 `mine`개 있을 때 만든 참가자 대국 */
-function remote(mine: number) {
+function remote(mine?: number) {
   const sent: string[] = [];
   const match = new RemoteMatch<View, string, never>(
     1,
@@ -23,7 +23,7 @@ function remote(mine: number) {
     undefined,
     mine,
   );
-  const screen = (count: number) =>
+  const screen = (count?: number) =>
     match.receive({ view: { decision: "call" }, events: [] }, count);
   return { match, sent, screen };
 }
@@ -75,6 +75,15 @@ describe("RemoteMatch: 결과를 기다리는 행동", () => {
     expect(match.rejected(4)).toBe(false);
     expect(match.sent).toEqual(['"call"', '"discard"']);
     expect(match.awaiting()).toBe(true);
+  });
+
+  it("행동 수를 알려 주지 않는 예전 방장이면, 다른 사람 차례의 화면 뒤에 온 거절도 한 번 받는다", () => {
+    const { match, screen } = remote();
+    match.submit("call");
+    screen();
+    expect(match.rejected()).toBe(true);
+    expect(match.sent).toEqual([]);
+    expect(match.rejected()).toBe(false);
   });
 });
 
