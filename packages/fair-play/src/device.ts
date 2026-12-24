@@ -222,6 +222,8 @@ interface DealCtx {
   sent: Set<string> | null;
   /** 마지막으로 보낸 내 사슬 결과. 다른 판의 덱을 보낸 뒤 비운다 */
   lastChain: ChainWire | null;
+  /** 판 도중에 내 열쇠를 모두에게 공개한 자리(나눠 줄 때와 판 끝에 공개한 것은 다시 만들어 보내므로 뺀다) */
+  revealed: Set<number>;
 }
 
 /** 섞기 사슬에서 한 기기가 계산해 보낸 결과 */
@@ -322,6 +324,7 @@ export class FairDevice {
         ),
         sent: [...(ctx.sent ?? [])],
         ...(ctx.lastChain ? { chain: ctx.lastChain } : {}),
+        ...(ctx.revealed.size > 0 ? { revealed: [...ctx.revealed] } : {}),
       };
     return out;
   }
@@ -460,6 +463,7 @@ export class FairDevice {
           : null
         : new Set(),
       lastChain: this.restored.get(deal)?.chain ?? null,
+      revealed: new Set(this.restored.get(deal)?.revealed),
     };
     // 새로고침 전에 넘겨받은 열쇠를 되살린다(장부에 자리가 생기면 들어간다).
     for (const [slot, of, hex, proof] of this.restored.get(deal)?.handed ??
@@ -613,6 +617,10 @@ export class FairDevice {
           : [];
       for (const [slot, key] of mine) ctx.ledger.publish(slot, this.id, key);
       for (const [slot] of keys) ctx.published.add(slot);
+      const known = ctx.revealed.size;
+      const midway = reason === "audit" ? [] : keys;
+      for (const [slot] of midway) ctx.revealed.add(slot);
+      if (ctx.revealed.size > known) this.emit("persist");
       if (keys.length > 0)
         this.send({
           t: "fp",
@@ -654,6 +662,17 @@ export class FairDevice {
         keys.map(([s]) => s),
       );
     });
+  }
+
+  /**
+   * 새로고침한 참가자: 전에 모두에게 공개한 내 열쇠를 다시 보낸다. 그때 나와 이어져 있지 않던 참가자는 받지 못했을 수 있다.
+   * 내 탭에 남긴 자리만 본다. 방장(0)의 것은 돌아온 참가자에게 방장이 다시 보낸다
+   */
+  private revealAgain(ctx: DealCtx, from: number, to: number): void {
+    if (this.id === 0) return;
+    const saved = this.restored.get(ctx.id)?.revealed ?? [];
+    const slots = saved.filter((slot) => slot >= from && slot < to);
+    if (slots.length > 0) this.reveal(ctx.id, slots, "play");
   }
 
   /** 판 끝(마지막 턴): 내 열쇠를 모두 공개한다 */
@@ -947,6 +966,7 @@ export class FairDevice {
         const base = ctx.ledger.extend(final);
         this.emit("slots", ctx.id, base, final.length);
         await this.publishGrants(ctx);
+        this.revealAgain(ctx, base, base + final.length);
         if (ctx.auditPending && this.chainsDone(ctx)) {
           ctx.auditPending = false;
           this.revealAll(ctx.id);

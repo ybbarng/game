@@ -57,14 +57,14 @@ it(`한 자리에 가장 나중 것 ${MISSED_FAIR}개까지만 남긴다`, () =>
   expect(kept[0]).toEqual(opens(1));
 });
 
-it("섞기 증명은 지금 판 것만 남긴다", () => {
+it("앞 판의 섞기 증명도 보낸 차례대로 남긴다", () => {
   const { missed } = setup();
   missed.sent(proof(1), [2]);
   missed.sent(opens(3), [2]);
   missed.sent(proof(2), [2]);
   missed.unlinked(3);
-  expect(missed.take(2)).toEqual([opens(3), proof(2)]);
-  expect(missed.take(3)).toEqual([opens(3), proof(2)]);
+  expect(missed.take(2)).toEqual([proof(1), opens(3), proof(2)]);
+  expect(missed.take(3)).toEqual([proof(1), opens(3), proof(2)]);
 });
 
 it("새 게임에는 앞 게임 것을 하나도 가져가지 않는다", () => {
