@@ -13,12 +13,13 @@ const IDS = [0, 1, 2];
 
 /**
  * 1번 기기가 `stage`의 덱을 보내자마자 탭이 닫힌다. 그 덱은 `reached`의 기기에만 닿고, 1번이 새로고침해 돌아온다. `first`면
- * 방장이 그 덱을 앞사람 덱보다 먼저 받아 그 차례로 돌려준다
+ * 방장이 그 덱을 앞사람 덱보다 먼저 받아 그 차례로 돌려준다. `returned`는 돌려받는 메시지를 바꾼다
  */
 async function reloadAfterSending(
   stage: "shuffle" | "relock",
   reached: readonly number[],
   first = false,
+  returned: (message: FairWire, from: number) => FairWire = (m) => m,
 ) {
   const said: [FairWire, number][] = [];
   const problems: string[] = [];
@@ -51,24 +52,43 @@ async function reloadAfterSending(
   await settle();
 
   const again: ChainWire[] = [];
+  /** 새로고침한 뒤 보낸 섞기 증명의 차례 */
+  const proved: string[] = [];
   const fresh = new FairDevice({
     id: 1,
     group: "r255",
     clock,
     send: (message) => {
       if (message.k === "chain") again.push(message);
+      if (message.k === "sproof")
+        proved.push(message.commit ? "약속" : message.nonce ? "nonce" : "응답");
       for (const d of [host, other]) d.receive(message, 1);
     },
     // 탭 저장소는 글로 남긴다
     restore: JSON.parse(JSON.stringify(saved)),
   });
-  for (const [message, from] of [...said]) fresh.receive(message, from, true);
+  for (const [message, from] of [...said])
+    fresh.receive(returned(message, from), from, true);
   devices[1] = fresh;
   begin(fresh);
   // 다시 보낸 덱의 섞기 증명까지 마친다
   await passWaits({ clock, settle });
-  return { devices, lost, again, problems };
+  return { devices, lost, again, proved, problems };
 }
+
+/** 이 기기가 1번의 섞기 증명을 확인한 결과. 받지 못했으면 undefined */
+const checkedFirst = (device: FairDevice | undefined) =>
+  (
+    device as unknown as {
+      deals: Map<
+        number,
+        { shuffles: Map<string, { checked: Map<number, Promise<boolean>> }> }
+      >;
+    }
+  ).deals
+    .get(1)
+    ?.shuffles.get("0:shuffle")
+    ?.checked.get(1);
 
 /** 받은 기기가 모두 1번의 섞기 증명을 받아 맞다고 봤고, 모든 카드가 주인에게 열렸고, 아무도 의심받지 않았다 */
 async function expectHonest({
@@ -86,9 +106,10 @@ async function expectHonest({
   const cards = devices.flatMap((d) => [...d.myCards(1).values()]);
   expect(cards.sort()).toEqual([...DECK].sort());
   expect(problems).toEqual([]);
-  // 증명을 내지 않은 기기가 하나면 그 기기가 나온다
-  expect(await devices[0]?.shuffleCulprit(1)).toBeNull();
-  expect(await devices[2]?.shuffleCulprit(1)).toBeNull();
+  expect([
+    await checkedFirst(devices[0]),
+    await checkedFirst(devices[2]),
+  ]).toEqual([true, true]);
 }
 
 it.each([
@@ -159,4 +180,17 @@ it("낸 카드를 여는 값이 방장에게만 닿았으면, 새로고침한 �
 
 it("덱이 모두에게 닿았으면, 방장이 돌려준 제 덱으로 이어 가고 아무도 의심받지 않는다", async () => {
   await expectHonest(await reloadAfterSending("shuffle", [0, 2]));
+});
+
+it("새로고침한 뒤 돌려받은 덱이 섞을 때의 덱과 달라 증명을 만들 수 없으면, 응답을 내지 않는다", async () => {
+  const { proved } = await reloadAfterSending(
+    "shuffle",
+    [0, 2],
+    false,
+    (message, from) =>
+      from === 0 && message.k === "chain" && message.stage === "shuffle"
+        ? { ...message, deck: message.deck.with(1, message.deck[2] as string) }
+        : message,
+  );
+  expect(proved).toEqual(["약속", "nonce"]);
 });

@@ -23,6 +23,7 @@ import {
   type ShuffleAnswer,
   type ShuffleCommit,
   type ShuffleLabel,
+  ShuffleMismatch,
   type ShuffleWork,
   shuffleNonce,
   verifyShuffle,
@@ -145,6 +146,8 @@ interface ShuffleState {
   checked: Map<number, Promise<boolean>>;
   work: ShuffleWork | null;
   proving: boolean;
+  /** 이 탭에서 섞었다. 새로고침한 뒤 돌려받은 섞기면 false. 받은 덱은 바꾸지 않으므로 참이면 섞을 때의 덱 그대로다 */
+  mixedHere: boolean;
   sentNonce: boolean;
   sentAnswer: boolean;
   /** 도전값이 정해진 뒤 응답 기다리기가 끝났다 */
@@ -284,7 +287,7 @@ export interface FairDeviceOptions {
   passedTo?: PassRoute;
   /** 새로고침 전에 남겨 둔 열쇠(`snapshotAll`) */
   restore?: Record<number, PartySnapshot>;
-  /** 섞기 증명 도전값이 정해진 뒤 응답을 기다리는 시간. 지나도 응답하지 않으면 그 기기를 짚는다 */
+  /** 섞기 증명 도전값이 정해진 뒤 응답을 기다리는 시간. 지나면 그만 기다린다 */
   proofTimeoutMs?: number;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
   clock?: Clock;
@@ -1140,7 +1143,7 @@ export class FairDevice {
       const state = this.shuffleState(ctx, message.round, message.stage);
       if (typeof message.nc === "string" && !state.nc.has(from)) {
         state.nc.set(from, message.nc);
-        // 섞은 뒤 정한 시간 안에 섞기 증명 약속을 내야 한다.
+        // 약속을 언제까지 기다릴지는 섞은 덱을 받은 때부터 잰다.
         if (from !== this.id) this.watch(ctx, state, "commit", from);
       }
       // 새로고침 전에 보낸 내 섞기가 돌아왔으면 증명을 다시 만든다(섞기 열쇠에서 정해져 같다).
@@ -1220,6 +1223,7 @@ export class FairDevice {
               ),
             );
             state.nc.set(this.id, nc);
+            state.mixedHere = true;
           }
           const message: ChainWire = {
             t: "fp",
@@ -1797,6 +1801,7 @@ export class FairDevice {
         checked: new Map(),
         work: null,
         proving: false,
+        mixedHere: false,
         sentNonce: false,
         sentAnswer: false,
         timedOut: false,
@@ -1833,7 +1838,8 @@ export class FairDevice {
    * 내 섞기 증명을 언제 만들지 정한다. 증명은 크고 무거워(휴대폰에서 1초 넘게 계산하고 약속이 약 150KB)
    * 바로 보내면 나눠 주기에 필요한 메시지가 그 뒤에 줄을 선다. 이미 공개한 섞기 결과에 대한 증명이라
    * 늦게 내도 속일 여지가 없으니, 내 카드가 열린 뒤(사람들이 고민하는 동안) 만든다.
-   * 부정으로 내 카드가 안 열려도 내 증명은 나가야 하므로(안 내면 내가 범인으로 몰린다) 정한 시간 뒤에는 그냥 만든다.
+   * 부정으로 내 카드가 안 열려도 내 증명은 나가야 하므로(모두의 증명이 모여야 누가 했는지 찾고, 둘뿐이면 내지 않은 내가
+   * 범인으로 몰린다) 정한 시간 뒤에는 그냥 만든다.
    */
   private scheduleShuffleProof(ctx: DealCtx, state: ShuffleState): void {
     if (ctx.mine.size > 0) {
@@ -1878,7 +1884,7 @@ export class FairDevice {
       });
       await this.queue(() => this.stepShuffle(ctx, state));
     })().catch(() => {
-      // 내 섞기로 증명을 만들 수 없으면 보내지 않는다(남들이 응답 없음으로 알아챈다).
+      // 증명을 만들 수 없으면 보내지 않는다. 남들은 정한 시간까지만 기다린다.
     });
     this.track(proving);
   }
@@ -1936,7 +1942,6 @@ export class FairDevice {
         stage: state.stage,
         nonce,
       });
-      // 모두의 약속이 모였는데 nonce를 공개하지 않으면(남의 nonce를 보고 도전값이 불리해 멈춘 것) 짚는다.
       this.watch(ctx, state, "nonce");
     }
     if (state.bits === null && all(state.nonces) && all(state.nc)) {
@@ -1964,10 +1969,8 @@ export class FairDevice {
         nonces,
         [],
       );
-      // 도전값이 정해진 뒤 오래 응답하지 않으면 그 기기를 짚는다. 속인 덱은 응답을 만들 수 없다.
       this.clock.after(this.proofTimeoutMs, () => {
         // 응답이 늦은 것만으로는 탓하지 않는다(다른 앱으로 넘어가 탭이 느려진 정직한 사람일 수 있다).
-        // 조작이 드러나면 그때 증명을 끝내지 않은 기기를 범인으로 본다(chainCulprit).
         state.timedOut = true;
         this.wakeProofWaiters();
       });
@@ -2007,8 +2010,20 @@ export class FairDevice {
             stage: state.stage,
             answers,
           });
-        })().catch(() => {
-          // 내 섞기 출력이 입력과 맞지 않으면 응답을 만들 수 없다.
+        })().catch((error: unknown) => {
+          // 섞은 것이 아닌 덱으로는 응답을 만들 수 없다. 이 탭에서 섞었는데도 그러면 빈 응답을 내, 남들이 틀린 증명으로 알게
+          // 한다. 정직하게 섞은 기기에는 생기지 않는다. 새로고침한 뒤 돌려받은 덱은 내가 섞은 것과 다를 수 있고, 그 밖의
+          // 오류는 섞기 탓이 아니니 그때는 내지 않는다.
+          if (error instanceof ShuffleMismatch && state.mixedHere)
+            this.send({
+              t: "fp",
+              k: "sproof",
+              deal: ctx.id,
+              from: this.id,
+              round: state.round,
+              stage: state.stage,
+              answers: [],
+            });
         });
         this.track(answering);
       }
@@ -2056,7 +2071,7 @@ export class FairDevice {
   /**
    * 섞기 증명 단계마다 시간 제한: 약속(섞은 뒤) → nonce(모두의 약속이 모인 뒤) → 응답(도전값이 정해진 뒤).
    * 정한 시간이 지나면 기다리기를 끝낸 것으로 적는다. 바로 탓하지는 않는다(느린 정직한 기기일 수 있다).
-   * 조작이 드러나면 그 단계를 끝내지 않은 기기를 범인으로 본다(chainCulprit). 틀린 증명만 바로 짚는다
+   * 틀린 증명만 바로 짚는다
    */
   private watch(
     ctx: DealCtx,
@@ -2068,7 +2083,7 @@ export class FairDevice {
     this.clock.after(this.proofTimeoutMs, () => {
       if (state.bits !== null || !this.isCurrent(ctx)) return;
       const map = step === "commit" ? state.commits : state.nonces;
-      // nonce 단계는 모두의 약속이 모였을 때만 따진다(약속이 빠진 것은 약속 단계에서 짚는다).
+      // nonce 단계는 모두의 약속이 모였을 때만 잰다(약속이 빠진 것은 약속 단계에서 잰다).
       if (step === "nonce" && !ctx.devices.every((d) => state.commits.has(d)))
         return;
       const missing = ctx.devices.filter(
@@ -2077,7 +2092,7 @@ export class FairDevice {
           !map.has(d) &&
           (device === undefined || d === device),
       );
-      // 늦은 것만으로는 탓하지 않고, 조작이 드러날 때 범인을 찾는 데 쓴다(chainCulprit).
+      // 늦은 것만으로는 탓하지 않는다. 조작이 드러났을 때 더 기다리지 않게 적어 둔다(whenProofsDone).
       if (missing.length > 0) {
         state.timedOut = true;
         this.wakeProofWaiters();
@@ -2188,8 +2203,8 @@ export class FairDevice {
   }
 
   /**
-   * 섞는 단계의 범인: 섞기·바꾸기 증명이 틀린 기기, 없으면 증명을 내지 않은 기기가 하나뿐일 때 그 기기.
-   * 정직한 기기는 증명을 낸다(새로고침 등으로 빠질 수는 있다). 증명 주고받기가 끝난 뒤에 부른다
+   * 섞는 단계의 범인: 섞기·바꾸기 증명이 틀린 기기. 기기가 둘뿐이면 증명을 끝내지 않은 상대도. 증명 주고받기가 끝난 뒤에
+   * 부른다
    */
   private async findChainCulprit(
     ctx: DealCtx,
@@ -2225,6 +2240,9 @@ export class FairDevice {
     // 그것에서 나왔을 수 있어, 증명이 늦은 사람을 짚지 않는다.
     if (ctx.told.size + ctx.toldChains.size + ctx.toldProofs.size > 0)
       return null;
+    // 셋 이상이면 내게 오지 않은 증명은 그 기기가 다른 기기의 것을 받지 못했거나 둘 사이가 끊긴 탓일 수 있어 짚지 않는다.
+    // 둘뿐이면 조작한 것이 내가 아니니 상대다.
+    if (ctx.devices.length !== 2) return null;
     const missing = new Map<number, string>();
     for (const state of ctx.shuffles.values()) {
       // 도전값 전: 약속이 다 모였으면 nonce를 공개하지 않은 기기, 아니면 약속을 내지 않은 기기
@@ -2242,12 +2260,8 @@ export class FairDevice {
         if (d !== this.id && !proved.has(d) && !missing.has(d))
           missing.set(d, reason);
     }
-    // 정직한 기기는 증명을 끝낸다. 끝내지 않은 기기가 하나뿐이면 그 기기다.
-    if (missing.size === 1) {
-      const [[device, reason]] = [...missing] as [[number, string]];
-      return { device, reason };
-    }
-    return null;
+    const [first] = missing;
+    return first ? { device: first[0], reason: first[1] } : null;
   }
 
   /**
