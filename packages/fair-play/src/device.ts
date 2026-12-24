@@ -270,7 +270,7 @@ export interface FairDeviceOptions {
   sendTo?: (message: FairWire, device: number) => void;
   /**
    * 이 판에서 그 자리의 카드를 누가 누구에게 넘길 수 있는가(하트). 넣지 않으면 카드를 넘기지 않는 게임이라, 남의 여는 값을 대신
-   * 낸 것과 카드를 넘긴다는 말을 받지 않는다
+   * 낸 것과 카드를 넘긴다는 메시지를 받지 않는다
    */
   passedTo?: PassRoute;
   /** 새로고침 전에 남겨 둔 열쇠(`snapshotAll`) */

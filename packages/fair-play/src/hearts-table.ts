@@ -84,7 +84,7 @@ export interface HeartsScreen extends ScreenAt<Phase> {
 const WRONG_DIRECTION = "방장이 카드를 넘기는 방향을 규칙과 다르게 알렸어요.";
 
 /** 자리마다 카드를 넘기는 기기와 받는 기기. 처음 나눈 자리와 그 판의 넘기는 방향으로 정해져 모두가 같게 안다 */
-function heartsPassRoute(
+export function heartsPassRoute(
   rules: HeartsRules,
   deviceOf: (seat: number) => number,
 ): PassRoute {
