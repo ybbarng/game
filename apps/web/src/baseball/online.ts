@@ -8,6 +8,7 @@ import type {
 } from "@game/baseball-engine";
 
 import { boardRoom } from "@/components/board-room";
+import { turnOrderLabel } from "@/components/wins-options";
 
 import { baseballKit } from "./kit";
 import { baseballSession } from "./session";
@@ -32,7 +33,13 @@ export const baseballOnline = boardRoom<
   useStore: useBaseball,
   botFor: baseballBotFor,
   rulesSummary(rules) {
-    return `${rules.digits}자리 · ${rules.zero ? "0~9" : "1~9"} · ${rules.fair ? "후공에게 한 번 더(공정 규칙)" : "먼저 맞히면 승"} · 첫 판 선은 무작위 · 판마다 선 바꿈`;
+    const order = turnOrderLabel(rules.winsToFinish, {
+      first: "선은",
+      swap: "선",
+      // 후공이 마지막 기회에 맞히면 비긴다. 먼저 맞히면 이기는 규칙에는 비기는 판이 없다
+      draws: rules.fair,
+    });
+    return `${rules.digits}자리 · ${rules.zero ? "0~9" : "1~9"} · ${rules.fair ? "후공에게 한 번 더(공정 규칙)" : "먼저 맞히면 승"} · ${order}`;
   },
   rulesNote: () => "비밀 수는 각자 기기에만 있고 방장도 몰라요.",
 });

@@ -1,6 +1,7 @@
 import { GOSTOP_LESSONS } from "../src/gostop/tutorial";
 import { HWATU_CARD_IDS } from "../src/hwatu/learn/ids";
 import { useTestSpeed } from "./fast";
+import { expectEndBoxFitsPhone } from "./hwatu-end";
 import {
   endHeld,
   expect,
@@ -330,6 +331,7 @@ test(
 
     // 게임이 끝나면 기록이 공개되고, 참가자가 처음부터 다시 돌려 확인한다.
     await expect(verified).toHaveCount(1, { timeout: 10_000 });
+    await expectEndBoxFitsPhone(guest, info);
     // 한 판 더: 방장만 고르고, 참가자는 기다린다. 누르면 두 기기 모두 새 게임(새로 섞어 나눈 패)으로 넘어간다.
     await expect(guest.locator("[data-rematch-wait]")).toHaveText(
       "방장이 고르는 중",

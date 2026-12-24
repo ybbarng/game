@@ -8,6 +8,7 @@ import type {
 } from "@game/baduk-engine";
 
 import { boardRoom } from "@/components/board-room";
+import { turnOrderLabel } from "@/components/wins-options";
 
 import { badukKit } from "./kit";
 import { badukSession } from "./session";
@@ -28,5 +29,9 @@ export const badukOnline = boardRoom<
   useStore: useBaduk,
   botFor: badukBotFor,
   rulesSummary: (rules) =>
-    `${rules.size}줄 · 덤 ${rules.komi} · 첫 판 흑(먼저 둠)은 무작위 · 판마다 흑백 바꿈`,
+    `${rules.size}줄 · 덤 ${rules.komi} · ${turnOrderLabel(rules.winsToFinish, {
+      first: "흑(먼저 둠)은",
+      swap: "흑백",
+      draws: false,
+    })}`,
 });

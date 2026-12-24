@@ -19,6 +19,7 @@ import { KeepJosa } from "@/components/KeepJosa";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
@@ -75,6 +76,7 @@ import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { gostopDealCounts, gostopMoves } from "../card-fx";
+import { gostopRoom } from "../online";
 import { ppukText } from "../ppuk";
 import { GOSTOP_LEVELS, useGostopSettings } from "../settings";
 import { useGostop } from "../store";
@@ -525,6 +527,7 @@ export function GostopTable({
             useStore={useGostopSettings}
             levels={GOSTOP_LEVELS}
             solo={!online && !mission}
+            rules={online ? ruleListOf(gostopRoom, view.rules) : undefined}
             tone="bg-[#0a3622]/95"
             onQuit={
               !online && !mission && view.phase !== "gameOver"

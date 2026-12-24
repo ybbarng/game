@@ -29,6 +29,7 @@ import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import {
   MissionOverlay,
   type MissionProps,
@@ -40,6 +41,7 @@ import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { hangingPieces } from "../danger";
 import { chessKit, DRAW_LABEL } from "../kit";
+import { chessOnline } from "../online";
 import { CHESS_LEVELS, useChessSettings } from "../settings";
 import { useChess } from "../store";
 import { ChessBoard, PieceIcon } from "./ChessBoard";
@@ -327,6 +329,7 @@ export function ChessGame({
               useStore={useChessSettings}
               levels={CHESS_LEVELS}
               solo={!online && !mission}
+              rules={online ? ruleListOf(chessOnline, view.rules) : undefined}
               onQuit={
                 !gameOver && !online && !mission
                   ? () => submit(chessKit.quitAction ?? chessKit.retireAction)

@@ -14,6 +14,7 @@ import {
   BOOL_GROUPS,
   CARD_FIELDS,
   DEAL_MISS_FIELDS,
+  fieldText,
   LOSE_SCORING,
   LOSE_SCORING_TITLE,
   MIN_GOAL_LABEL,
@@ -46,7 +47,7 @@ function hasNoEffect(rules: RuleSet, key: keyof RuleSet): boolean {
     // 첫 턴에 아무도 기루다를 못 내면 선도 못 낸다
     case "leaderKirudaInFirstTrick":
       return !rules.kirudaInFirstTrick;
-    // 런 점수는 「늘 20」이 먼저고, 그다음이 「20을 선언한 런만」이다
+    // 런 점수는 「기본 점수는 20」이 먼저고, 그다음이 「20을 선언한 런만」이다
     case "doubleForRun":
       return rules.staticRun || rules.doubleForDeclaredRunOnly;
     case "doubleForDeclaredRunOnly":
@@ -73,9 +74,14 @@ export function mightyRuleDiffs(rules: RuleSet): RuleDiff[] {
     if (rules[key] !== standard[key])
       diffs.push({ label, value: cardLabel(rules[key]) });
   for (const { fields } of BOOL_GROUPS)
-    for (const { key, label } of fields)
+    for (const field of fields) {
+      const { key } = field;
       if (rules[key] !== standard[key] && !hasNoEffect(rules, key))
-        diffs.push({ label, value: onOff(rules[key]) });
+        diffs.push({
+          label: fieldText(field, rules.playerCount).label,
+          value: onOff(rules[key]),
+        });
+    }
   // 백런 조건은 백런이 2배일 때만 쓰인다. 표준은 2배가 아니라서, 켜져 있으면 조건도 늘 알린다
   if (rules.doubleForReverseRun)
     diffs.push({

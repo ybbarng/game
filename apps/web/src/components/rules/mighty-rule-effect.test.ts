@@ -26,6 +26,7 @@ import {
   presetRules,
   type RngState,
   type RuleSet,
+  runScore,
   scoreRound,
   shuffleInPlace,
   step,
@@ -36,7 +37,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { mightyRuleDiffs } from "./mighty-rule-diffs";
-import { BOOL_GROUPS, DEAL_MISS_FIELDS } from "./rule-fields";
+import { BOOL_GROUPS, DEAL_MISS_FIELDS, fieldText } from "./rule-fields";
 
 const standard = presetRules("standard5");
 const pick = <T>(rng: RngState, items: readonly T[]) =>
@@ -251,16 +252,18 @@ const CONTEXTS: Record<string, Partial<RuleSet>> = {
   "막 턴에 마이티를 못 냄": { mightyInLastTrick: false },
   "막 턴에 조커를 냄": { jokerInLastTrick: true },
   "첫 턴에 기루다를 못 냄": { kirudaInFirstTrick: false },
-  "런이면 늘 20": { staticRun: true },
+  "런이면 기본 점수는 20": { staticRun: true },
   "선언한 런만 2배": { doubleForDeclaredRunOnly: true },
 };
 
 describe("켜고 끄는 옵션: 목록에 나오는 것과 엔진이 달라지는 것이 같다", () => {
   it.each(Object.entries(CONTEXTS))("%s", (_, context) => {
     const wrong: string[] = [];
-    for (const { key, label } of BOOL_GROUPS.flatMap((g) => g.fields)) {
+    for (const field of BOOL_GROUPS.flatMap((g) => g.fields)) {
+      const { key } = field;
       const base = { ...standard, ...context, [key]: standard[key] };
       const changed = { ...base, [key]: !standard[key] };
+      const { label } = fieldText(field, changed.playerCount);
       const listed = mightyRuleDiffs(changed).some((d) => d.label === label);
       const differs =
         scores(changed) !== scores(base) ||
@@ -271,6 +274,40 @@ describe("켜고 끄는 옵션: 목록에 나오는 것과 엔진이 달라지�
     }
     expect(wrong).toEqual([]);
   });
+});
+
+it("런이면 기본 점수는 20: 런 2배는 하지 않고, 노기루다와 노프렌드 2배는 한다", () => {
+  const moved = (kiruda: Kiruda, noFriend: boolean) =>
+    scoreRound({
+      rules: { ...standard, staticRun: true, doubleForNoFriend: true },
+      goal: { kiruda, score: 15 },
+      players: [0, 1, 2, 3, 4],
+      declarer: 0,
+      friend: noFriend ? null : 1,
+      noFriendDeclared: noFriend,
+      scoredBySeat: [20, 0, 0, 0, 0],
+      discardedPoints: 0,
+      money: [1000, 1000, 1000, 1000, 1000],
+    }).moved;
+  expect(moved("D", false)).toBe(20);
+  expect(moved("NT", false)).toBe(40);
+  expect(moved("D", true)).toBe(40);
+  expect(moved("NT", true)).toBe(80);
+});
+
+it.each([2, 5])("%i명일 때 런 옵션에 적힌 숫자는 엔진의 런과 같다", (n) => {
+  const run = runScore({ ...standard, playerCount: n });
+  const text = (key: string) => {
+    const field = BOOL_GROUPS.flatMap((g) => g.fields).find(
+      (f) => f.key === key,
+    );
+    if (!field) throw new Error(key);
+    const { label, hint } = fieldText(field, n);
+    return Number(/\d+/.exec(hint ?? label)?.[0]);
+  };
+  expect(
+    ["doubleForRun", "doubleForDeclaredRunOnly", "staticRun"].map(text),
+  ).toEqual([run, run, run]);
 });
 
 describe("딜미스 옵션(여덟 옵션의 모든 조합)", () => {

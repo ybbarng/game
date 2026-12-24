@@ -1023,7 +1023,9 @@ export function LearnPage() {
                   <span aria-hidden className="text-amber-300">
                     ●
                   </span>
-                  <KeepJosa text={p} />
+                  <span className="min-w-0">
+                    <KeepJosa text={p} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -1075,7 +1077,9 @@ export function LearnPage() {
                   <span aria-hidden className="text-sky-300">
                     ●
                   </span>
-                  <KeepJosa text={p} />
+                  <span className="min-w-0">
+                    <KeepJosa text={p} />
+                  </span>
                 </li>
               ))}
             </ul>

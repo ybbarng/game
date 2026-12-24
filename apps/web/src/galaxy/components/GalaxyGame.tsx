@@ -25,6 +25,7 @@ import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SAFE_PY2_PX3 } from "@/components/safe-area";
 import {
   MISSION_PAD_TOP,
@@ -43,7 +44,7 @@ import { money, seatLabel, squareName, subject } from "../format";
 import { shownCash } from "../fx";
 import { GALAXY_FX } from "../fx-timing";
 import { galaxyKit, metSquares, outcomeOf } from "../kit";
-import { DECISION_MS } from "../online";
+import { DECISION_MS, galaxyOnline } from "../online";
 import { botReactions } from "../reactions";
 import { galaxySession } from "../session";
 import { GALAXY_LENGTHS, GALAXY_LEVELS, useGalaxySettings } from "../settings";
@@ -896,6 +897,7 @@ export function GalaxyGame({
             useStore={useGalaxySettings}
             levels={GALAXY_LEVELS}
             solo={!online && !mission}
+            rules={online ? ruleListOf(galaxyOnline, view.rules) : undefined}
             tone="bg-slate-950/95"
             onQuit={
               !gameOver && !online && !mission

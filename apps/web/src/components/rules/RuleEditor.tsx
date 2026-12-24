@@ -15,6 +15,7 @@ import {
   BOOL_GROUPS,
   CARD_FIELDS,
   DEAL_MISS_FIELDS,
+  fieldText,
   LOSE_SCORING,
   LOSE_SCORING_TITLE,
   MIN_GOAL_LABEL,
@@ -201,8 +202,7 @@ export function RuleEditor({
               key={f.key}
               checked={rules[f.key]}
               onChange={(v) => set(f.key, v)}
-              label={f.label}
-              hint={f.hint}
+              {...fieldText(f, rules.playerCount)}
             />
           ))}
           {group.title === "점수 배수" && rules.doubleForReverseRun && (
