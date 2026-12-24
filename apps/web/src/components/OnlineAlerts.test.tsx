@@ -62,12 +62,12 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
     expect(screen.getByRole("status").textContent).toBe(unchecked);
   });
 
-  it("앞 게임을 끝내지 않고 시작한 새 게임에서는 앞 게임이 무효라고 알린다", () => {
+  it("앞 게임을 끝내지 않고 시작한 새 게임에서는 앞 게임이 무효라고 알리고, 닫으면 내린다", () => {
     useFairBar.setState({
       invalidBefore: "나: 방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.",
     });
     useFairBar.getState().clearRound();
-    render(
+    const { container } = render(
       <BoardOnlineAlerts
         invalid={null}
         reconnecting={false}
@@ -77,6 +77,77 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
     );
     expect(screen.getByRole("alert").textContent).toBe(
       "⚠ 공정성 검증 실패 — 앞 게임은 무효예요 (나: 방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.)",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "앞 게임 알림 닫기" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(container.querySelector("[data-quiet]")).not.toBeNull();
+  });
+
+  it("앞 게임 알림을 닫으면 초점이 알림 상자에 남는다", () => {
+    useFairBar.setState({ invalidBefore: "나: 섞기 증명이 맞지 않아요." });
+    render(
+      <BoardOnlineAlerts
+        invalid={null}
+        reconnecting={false}
+        hostLeft={false}
+        onExit={() => {}}
+      />,
+    );
+    const close = screen.getByRole("button", { name: "앞 게임 알림 닫기" });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(
+      screen.getByRole("group", { name: "게임 알림" }),
+    );
+  });
+
+  it("닫기 단추를 누른 키는 판의 단축키로 가지 않고, 닫은 뒤에 누른 키는 간다", () => {
+    useFairBar.setState({ invalidBefore: "나: 섞기 증명이 맞지 않아요." });
+    render(
+      <BoardOnlineAlerts
+        invalid={null}
+        reconnecting={false}
+        hostLeft={false}
+        onExit={() => {}}
+      />,
+    );
+    const shortcut = vi.fn();
+    window.addEventListener("keydown", shortcut);
+    const close = screen.getByRole("button", { name: "앞 게임 알림 닫기" });
+    fireEvent.keyDown(close, { key: "Enter" });
+    fireEvent.keyDown(close, { key: " " });
+    fireEvent.click(close);
+    const box = screen.getByRole("group", { name: "게임 알림" });
+    // 닫을 때 누른 Enter를 떼지 않았다
+    fireEvent.keyDown(box, { key: "Enter", repeat: true });
+    expect(shortcut).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(box, { key: " " });
+    expect(shortcut).toHaveBeenCalledTimes(1);
+    window.removeEventListener("keydown", shortcut);
+  });
+
+  it("새 게임도 무효면 두 게임을 따로 알리고, 앞 게임 것만 닫는다", () => {
+    useFairBar.setState({
+      invalidBefore: "나: 방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.",
+    });
+    render(
+      <BoardOnlineAlerts
+        invalid="나: 섞기 증명이 맞지 않아요."
+        reconnecting={false}
+        hostLeft={false}
+        onExit={() => {}}
+      />,
+    );
+    expect(screen.getAllByRole("alert").map((e) => e.textContent)).toEqual([
+      "⚠ 공정성 검증 실패 — 이 게임은 무효예요 (나: 섞기 증명이 맞지 않아요.)",
+      "⚠ 공정성 검증 실패 — 앞 게임은 무효예요 (나: 방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.)",
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "앞 게임 알림 닫기" }));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "⚠ 공정성 검증 실패 — 이 게임은 무효예요 (나: 섞기 증명이 맞지 않아요.)",
     );
   });
 
