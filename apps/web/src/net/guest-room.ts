@@ -147,10 +147,11 @@ export const UNANSWERED_END =
 
 /**
  * 나를 기다리던 중에 끝내 내가 졌는데, 내 기기는 끊긴 줄 몰랐다. 기다리지 않고 끝내기는 방장 화면에 그 사람이 끊긴 것으로
- * 보일 때만 나오지만, 정말 그렇게 보였는지 참가자는 알 수 없다
+ * 보일 때만 나오지만, 정말 그렇게 보였는지 참가자는 알 수 없다. `outcome`은 그 게임의 결과(`GameKit.quitOutcome`)
  */
-export const ENDED_ON_ME =
-  "내가 고르기 전에 게임이 끝나 진 것으로 됐어요. 방장에게 내 연결이 끊긴 것으로 보였는지는 알 수 없어요.";
+const endedOnMe = (
+  outcome = "내가 고르기 전에 게임이 끝나 내가 진 것으로 됐어요.",
+) => `${outcome} 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.`;
 
 /** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
 export const LEFT_MIDWAY =
@@ -2955,7 +2956,11 @@ export class GuestRoom<
       forfeited &&
       this.endedHere &&
       this.kit.pendingSeats(before).includes(this.seat);
-    const doubt = decided ? UNANSWERED_END : onMe ? ENDED_ON_ME : null;
+    const doubt = decided
+      ? UNANSWERED_END
+      : onMe
+        ? endedOnMe(this.kit.quitOutcome)
+        : null;
     return this.passed(
       this.endOf(log, this.kit.viewOf(state, this.seat)),
       doubt ? [doubt, unchecked ?? ""].join(" ").trim() : unchecked,

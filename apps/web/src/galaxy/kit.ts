@@ -321,6 +321,9 @@ export const galaxyKit: GalaxyKit = {
   botCanAct: botKnowsChain,
   retireAction: { type: "retire" },
   quitAction: { type: "retire", noForfeit: true },
+  // 운항을 멈춘 사람이 있으면 그 사람이 더 아래일 수 있다(`standingsOf`)
+  quitOutcome:
+    "내가 고르기 전에 게임이 끝나 남은 사람 가운데 내가 꼴찌가 됐어요.",
   stats: galaxyStats,
   // 숨긴 패가 없다. 주사위·공문은 기록 속 고리 공개로 다시 계산된다.
   review: {
