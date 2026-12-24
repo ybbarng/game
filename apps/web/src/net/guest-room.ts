@@ -153,7 +153,7 @@ export const UNANSWERED_END =
  * 보일 때만 나오지만, 정말 그렇게 보였는지 참가자는 알 수 없다. `outcome`은 그 게임의 결과(`GameKit.quitOutcome`)
  */
 const endedOnMe = (
-  outcome = "내가 고르기 전에 게임이 끝나 내가 진 것으로 됐어요.",
+  outcome = "나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.",
 ) => `${outcome} 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.`;
 
 /** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
