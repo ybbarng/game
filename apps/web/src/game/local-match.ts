@@ -662,9 +662,9 @@ export class LocalMatch<
   }
 
   /**
-   * 새로고침 전에 준비하던 행동을 맨 먼저 다시 준비한다. 멘탈 포커 판이 이 걸음으로 끝내겠다고 약속하고 남의 열쇠를 받았으면
-   * 다른 걸음을 먼저 넣을 수 없다(`KitHostTable.promised`). `refresh`보다 먼저 부른다. 다시 섞기는 대국을 되살리며 이미
-   * 맨 앞에 섰다. 방장 기기가 넣던 것(`host`)은 `waiting`에 있으니 부른 쪽이 먼저 넣는다(false)
+   * 새로고침 전에 준비하던 행동을 맨 먼저 다시 준비한다. 멘탈 포커 판에서 이 걸음으로 더미를 열거나 판을 끝낸다고 약속하고
+   * 남의 열쇠를 받았으면 다른 걸음을 먼저 넣을 수 없다(`KitHostTable.promised`). `refresh`보다 먼저 부른다. 다시 섞기는
+   * 대국을 되살리며 이미 맨 앞에 섰다. 방장 기기가 넣던 것(`host`)은 `waiting`에 있으니 부른 쪽이 먼저 넣는다(false)
    */
   resumePrepared(seat: number, action: ActionT): boolean {
     const { preparing } = this.options.resume ?? {};
