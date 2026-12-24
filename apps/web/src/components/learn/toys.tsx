@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnswerBox } from "@/components/AnswerBox";
 import { SuitText } from "@/components/SuitText";
 import { Box, Btn, Result } from "@/components/security/demos";
 import { cn } from "@/lib/cn";
@@ -226,6 +227,7 @@ export function QrLeakToy() {
                 // biome-ignore lint/suspicious/noArrayIndexKey: 섞은 순서가 곧 정체다
                 key={i}
                 type="button"
+                aria-pressed={guess.has(i)}
                 onClick={() =>
                   setGuess((g) => {
                     const next = new Set(g);
@@ -271,14 +273,16 @@ export function QrLeakToy() {
             </Btn>
             <Btn onClick={() => setJudged(true)}>정답 보기</Btn>
           </div>
-          {judged && (
-            <Result ok={squaresOnly}>
-              {hits}/8 맞혔습니다.{" "}
-              {squaresOnly
-                ? "모두 제곱수라 판정 값이 늘 1입니다. 아무것도 알 수 없습니다."
-                : "x¹¹이 1인지, 곧 제곱수인지는 잠가도 바뀌지 않습니다. 빨강을 제곱수가 아닌 수로 두면 잠근 뒤에도 빨강이 그대로 드러납니다."}
-            </Result>
-          )}
+          <AnswerBox turn={hits}>
+            {judged && (
+              <Result ok={squaresOnly}>
+                {hits}/8 맞혔습니다.{" "}
+                {squaresOnly
+                  ? "모두 제곱수라 판정 값이 늘 1입니다. 아무것도 알 수 없습니다."
+                  : "x¹¹이 1인지, 곧 제곱수인지는 잠가도 바뀌지 않습니다. 빨강을 제곱수가 아닌 수로 두면 잠근 뒤에도 빨강이 그대로 드러납니다."}
+              </Result>
+            )}
+          </AnswerBox>
         </>
       )}
     </Box>
@@ -907,18 +911,20 @@ export function OrProofToy() {
               </Btn>
             ))}
           </div>
-          {guess !== null && (
-            <Result ok>
-              {guess === real ? "맞혔습니다" : "틀렸습니다"}. 진짜는{" "}
-              {real === 0 ? "왼쪽" : "오른쪽"}입니다. 지금까지 {score.played}번
-              중 {score.right}번 맞혔습니다. 두 쪽 기록이 똑같이 생겨 반반
-              찍기보다 나을 수 없습니다. 모르는 쪽은 도전값을 미리 정해 흉내
-              내고, 두 도전값의 합만 확인하는 사람의 c와 맞으면 됩니다. "선
-              무늬가 없다"는 손의 카드마다
-              <SuitText text={'"♥이거나 ◆이거나 ♣이다"'} />를 이런 OR 증명이나
-              Groth–Kohlweiss의 one-out-of-many 증명으로 보이는 것입니다.
-            </Result>
-          )}
+          <AnswerBox turn={guess}>
+            {guess !== null && (
+              <Result ok>
+                {guess === real ? "맞혔습니다" : "틀렸습니다"}. 진짜는{" "}
+                {real === 0 ? "왼쪽" : "오른쪽"}입니다. 지금까지 {score.played}
+                번 중 {score.right}번 맞혔습니다. 두 쪽 기록이 똑같이 생겨 반반
+                찍기보다 나을 수 없습니다. 모르는 쪽은 도전값을 미리 정해 흉내
+                내고, 두 도전값의 합만 확인하는 사람의 c와 맞으면 됩니다. "선
+                무늬가 없다"는 손의 카드마다
+                <SuitText text={'"♥이거나 ◆이거나 ♣이다"'} />를 이런 OR 증명이나
+                Groth–Kohlweiss의 one-out-of-many 증명으로 보이는 것입니다.
+              </Result>
+            )}
+          </AnswerBox>
         </>
       )}
     </Box>

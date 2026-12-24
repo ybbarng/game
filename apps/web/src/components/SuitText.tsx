@@ -119,14 +119,24 @@ function SuitPart({ text, style }: { text: string; style: SuitStyle }) {
   );
 }
 
-/** 무늬 하나만 그린다(기루다 고르기 단추처럼). 좁은 단추라 이름 방식은 첫 글자로 줄인다 */
-export function SuitMark({ suit, style }: { suit: Suit; style?: SuitStyle }) {
+/** 폭이 정해진 좁은 칸의 문구. 이름 방식은 첫 글자로 줄인다(「스페이드 10」 → 「스10」) */
+export function ShortSuitText({
+  text,
+  style,
+}: {
+  text: string;
+  style?: SuitStyle;
+}) {
   const setting = useSuitStyle();
   const chosen = style ?? setting;
   return (
-    <SuitText
-      text={SUIT_GLYPH[suit]}
-      style={chosen === "name" ? "initial" : chosen}
-    />
+    <SuitText text={text} style={chosen === "name" ? "initial" : chosen} />
+  );
+}
+
+/** 무늬 하나만 그린다(기루다 고르기 단추처럼) */
+export function SuitMark({ suit, style }: { suit: Suit; style?: SuitStyle }) {
+  return (
+    <ShortSuitText text={SUIT_GLYPH[suit]} {...(style ? { style } : {})} />
   );
 }

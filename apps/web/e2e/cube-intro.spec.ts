@@ -85,7 +85,8 @@ test(
     const step = page.locator("[data-intro-step='screen']");
     // 보기는 화면에 놓인 차례와 상관없이 원래 번호로 고른다
     await step.locator("[data-choice='1']").click();
-    await expect(step.getByRole("status")).toContainText("맞아요!");
+    const answer = step.locator("[data-answer]");
+    await expect(answer).toContainText("맞아요!");
     await page.screenshot({
       path: info.outputPath("cube-intro-screen-320.png"),
       fullPage: true,
@@ -108,7 +109,7 @@ test(
       },
       // 답 풀이는 ✓가 글 앞쪽에 있어 아주 좁은 폭에서만 갈린다
       {
-        text: step.getByRole("status"),
+        text: answer,
         widths: everyPixel(40, 280),
       },
     ];
