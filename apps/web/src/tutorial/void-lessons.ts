@@ -16,6 +16,7 @@ import {
   SEAT_NAMES,
   sceneOf,
 } from "./mighty-record";
+import { type AsksStandard, asStandard } from "./standard-rules";
 import { playsOf, type RecordedPlay } from "./trick-record";
 import {
   callCardIn,
@@ -370,8 +371,7 @@ function questionOf({ view }: RecordScene, asked: VoidAsked): string {
     case "seat":
       return `${nameOf(asked.seat)}에게 **없는 것이 확실한 무늬**는 무엇일까요?`;
     case "joker":
-      // 조커를 꼭 내야 하는 때는 방 옵션으로 바뀐다. 답은 표준 규칙에서만 정해진다
-      return "표준 규칙으로 두는 판이에요. 다른 네 사람 가운데 **조커가 없는 것이 확실한 사람**은 누구일까요?";
+      return "다른 네 사람 가운데 **조커가 없는 것이 확실한 사람**은 누구일까요?";
     case "mighty":
       return "다른 네 사람 가운데 **마이티가 없는 것이 확실한 사람**은 누구일까요?";
   }
@@ -379,7 +379,7 @@ function questionOf({ view }: RecordScene, asked: VoidAsked): string {
 
 /* ---------- 문제 ---------- */
 
-export interface VoidProblem {
+export interface VoidProblem extends AsksStandard {
   concept: VoidConcept;
   /** 물음 앞 문장이 알려 주는 앞 개념. 이 문제는 `concept` 하나로만 갈린다 */
   tells?: readonly VoidConcept[];
@@ -703,6 +703,7 @@ export const VOID_PROBLEMS: Record<
     {
       // 조커콜에 마이티를 낸 사람(기루다가 ♣라 조커콜 카드는 ♠3)
       concept: "answer",
+      standard: true,
       asked: { kind: "joker" },
       game: {
         hands: [
@@ -724,6 +725,7 @@ export const VOID_PROBLEMS: Record<
   uncalled: [
     {
       concept: "ninth",
+      standard: true,
       asked: { kind: "joker" },
       game: {
         hands: [
@@ -959,9 +961,12 @@ function quizStep(problem: VoidProblem): Step {
   const options = voidOptions(scene, asked, tells);
   const step: Step = {
     kind: "quiz",
-    question: [tellText(scene, asked, tells), questionOf(scene, asked)]
-      .filter(Boolean)
-      .join(" "),
+    question: asStandard(
+      problem,
+      [tellText(scene, asked, tells), questionOf(scene, asked)]
+        .filter(Boolean)
+        .join(" "),
+    ),
     record: scene.record,
     options,
     answer: options.indexOf(voidOption(asked, voidValue(scene, asked))),
@@ -1145,7 +1150,7 @@ function buildSteps(): Step[] {
         `이 판의 2턴과 3턴을 볼게요. ${sureOf(follow, 2)} ${sureOf(follow, 4)} 두 사람이 낸 카드는 ◆지만, 없는 무늬는 그 턴의 선 무늬예요.`,
         "판 도중에 카드를 새로 받지 않으니, 한 번 없으면 판이 끝날 때까지 없어요. 앞 단원에서 배운 세기로도 알 수 있어요. 나온 것과 내 손, 내가 묻은 것을 더해 13장이면 **다른 사람에게는 그 무늬가 없어요.**",
         "없는 무늬를 알면 그 무늬로 시작할지 정할 수 있어요. 상대에게 없는 무늬로 시작하면 그 사람이 간을 칠 수 있고, 같은 편에게 없는 무늬로 시작하면 같은 편이 간을 쳐서 턴을 가져올 수 있어요.",
-        "이 단원에서는 이어서 기루다가 없는 사람, 마이티나 조커를 낸 사람, 조커나 마이티로 시작한 턴, 조커가 없는 사람, 마이티가 없는 사람을 차례로 알아내요.",
+        "이 단원에서는 이어서 기루다가 없는 사람, 마이티나 조커를 낸 사람, 조커나 마이티로 시작한 턴, 조커가 없는 사람, 마이티가 없는 사람을 차례로 알아내요. 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
       ],
       record: follow.record,
     },

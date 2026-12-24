@@ -11,6 +11,7 @@ import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
 import { wa } from "@/lib/josa";
 
 import type { Step } from "./lessons";
+import { type AsksStandard, asStandard } from "./standard-rules";
 
 export type JokerConcept =
   /** 조커를 선으로 내며 부른 무늬가 선 무늬다 */
@@ -74,21 +75,22 @@ export type JokerProblem = {
   /** 판 상황을 말하는 글 */
   setting: string;
   explain: string;
-} & (
-  | {
-      ask: "playable";
-      hand: readonly Card[];
-      /** 낼 수 있는 카드(첫째가 정답, 나머지는 틀린 생각대로 고른 카드) */
-      choices: readonly (readonly Card[])[];
-    }
-  | { ask: "winner"; choices: readonly Card[] }
-  | {
-      ask: "call";
-      /** 조커가 있는 곳 */
-      joker: "played" | "mine" | "other" | "buried";
-      right: CallOutcome;
-    }
-);
+} & AsksStandard &
+  (
+    | {
+        ask: "playable";
+        hand: readonly Card[];
+        /** 낼 수 있는 카드(첫째가 정답, 나머지는 틀린 생각대로 고른 카드) */
+        choices: readonly (readonly Card[])[];
+      }
+    | { ask: "winner"; choices: readonly Card[] }
+    | {
+        ask: "call";
+        /** 조커가 있는 곳 */
+        joker: "played" | "mine" | "other" | "buried";
+        right: CallOutcome;
+      }
+  );
 
 export type CallOutcome = "cannot" | "pulls" | "nothing";
 
@@ -185,6 +187,7 @@ export const JOKER_PROBLEMS: Record<
     {
       ask: "playable",
       concept: "jokerFirst",
+      standard: true,
       scene: { kiruda: "H", turn: 1, played: ["DQ"] },
       setting: "첫 턴이에요. 선이 ◆Q를 냈어요.",
       hand: ["JK", "SK", "S9", "S8", "S5", "S2", "CJ", "C10", "C7", "C4"],
@@ -209,6 +212,7 @@ export const JOKER_PROBLEMS: Record<
     {
       ask: "playable",
       concept: "jokerStuck",
+      standard: true,
       scene: { kiruda: "H", turn: 9, played: ["CJ"] },
       setting:
         "아홉째 턴이에요. 기루다는 ♥예요. 선이 ♣J를 냈고, 내 손에는 두 장이 남았어요.",
@@ -260,6 +264,7 @@ export const JOKER_PROBLEMS: Record<
     {
       ask: "playable",
       concept: "kirudaLead",
+      standard: true,
       scene: { kiruda: "H", turn: 1, played: [] },
       setting: "첫 턴이에요. 기루다는 ♥이고, 내가 선이에요.",
       hand: ["SK", "S8", "HA", "HQ", "HJ", "H9", "H5", "DA", "D6", "C7"],
@@ -291,6 +296,7 @@ export const JOKER_PROBLEMS: Record<
     {
       ask: "playable",
       concept: "noSwap",
+      standard: true,
       scene: { kiruda: "H", turn: 5, played: ["C3"], called: true },
       setting: "기루다는 ♥예요. 선이 ♣3을 내며 조커콜을 외쳤어요.",
       hand: ["JK", "SA", "H9", "D7", "D2", "C8"],
@@ -311,6 +317,7 @@ export const JOKER_PROBLEMS: Record<
     {
       ask: "playable",
       concept: "calledFirst",
+      standard: true,
       scene: { kiruda: "C", turn: 1, played: ["S3"], called: true },
       setting: "첫 턴이에요. 기루다는 ♣이고, 선이 ♠3을 내며 조커콜을 외쳤어요.",
       hand: ["JK", "SJ", "S9", "S6", "HQ", "H7", "DK", "D8", "D4", "C5"],
@@ -321,6 +328,7 @@ export const JOKER_PROBLEMS: Record<
     {
       ask: "winner",
       concept: "calledWeak",
+      standard: true,
       scene: {
         kiruda: "H",
         turn: 4,
@@ -371,6 +379,7 @@ export const JOKER_PROBLEMS: Record<
     {
       ask: "call",
       concept: "callFirst",
+      standard: true,
       scene: { kiruda: "D", turn: 1, played: [] },
       joker: "other",
       setting:
@@ -409,7 +418,8 @@ export const JOKER_PROBLEMS: Record<
 export const JOKER_STEP_DATA = new Map<Step, JokerProblem>();
 
 function quiz(problem: JokerProblem): Step {
-  const { setting, explain } = problem;
+  const { explain } = problem;
+  const setting = asStandard(problem, problem.setting);
   const step = ((): Step => {
     if (problem.ask === "playable")
       return {

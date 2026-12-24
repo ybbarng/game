@@ -8,7 +8,6 @@ import {
   fullDeck,
   type Kiruda,
   playableCards,
-  SUITS,
   type Suit,
   step,
   suitOf,
@@ -27,6 +26,7 @@ import {
   sceneOf,
 } from "./mighty-record";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
+import { claims } from "./rule-answers-suite";
 import {
   explainVoid,
   VOID_EXAMPLES,
@@ -43,7 +43,7 @@ import {
   voidValue,
   without,
 } from "./void-quiz";
-import { isSuit, isTheJoker, type Wanted, Worlds } from "./void-worlds-suite";
+import { Worlds } from "./void-worlds-suite";
 
 const LESSON = LESSONS.find((l) => l.id === "void-read");
 const QUIZZES = (LESSON?.steps ?? []).flatMap((step, i) => {
@@ -179,19 +179,6 @@ const names = (seats: readonly number[]) => {
     : seats.map((s) => SEAT_NAMES[s]).join("·");
 };
 const SYMBOL: Record<Suit, string> = { S: "♠", D: "◆", H: "♥", C: "♣" };
-
-/** 물은 것을 「누구에게 무엇이」 하나씩으로 나눈다 */
-function claims(asked: VoidAsked, mighty: Card) {
-  if (asked.kind === "seat")
-    return SUITS.map((suit) => ({ seat: asked.seat, suit, has: isSuit(suit) }));
-  const has: Wanted =
-    asked.kind === "suit"
-      ? isSuit(asked.suit)
-      : asked.kind === "joker"
-        ? isTheJoker
-        : (card) => card === mighty;
-  return [1, 2, 3, 4].map((seat) => ({ seat, suit: null, has }));
-}
 
 /**
  * 단원 셈 없이 구한 답. 손 장수까지 맞춰 될 수 있는 판을 빠짐없이 따져, 있는 판이 하나도 없으면 없는 것이 확실하다. 찾은 판은 내게

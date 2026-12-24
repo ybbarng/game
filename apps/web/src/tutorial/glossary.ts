@@ -119,6 +119,13 @@ export const GLOSSARY: readonly Term[] = [
     group: "basic",
   },
   {
+    id: "standardRules",
+    term: "표준 규칙",
+    meaning:
+      "이 게임이 처음에 쓰는 규칙. 옵션에서 「표준 5마」라는 이름으로 고른다. 배우기는 이 규칙으로 가르친다.",
+    group: "basic",
+  },
+  {
     id: "mighty",
     term: "마이티",
     meaning:

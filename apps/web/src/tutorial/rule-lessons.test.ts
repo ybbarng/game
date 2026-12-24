@@ -10,6 +10,7 @@ import { JOKER_STEP_DATA } from "./joker-lessons";
 import { LESSONS, type Step } from "./lessons";
 import { repeatedAnswers } from "./neighbor-answers-suite";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
+import { STANDARD_SETTING } from "./standard-rules";
 
 type Quiz = Extract<Step, { kind: "quiz" }>;
 const IDS = ["mighty", "jokerCall", "election"] as const;
@@ -50,6 +51,7 @@ describe.each(IDS)("%s", (id) => {
     const hints = quizzesOf(id)
       .filter((q) => JOKER_STEP_DATA.has(q) || ELECTION_STEP_DATA.has(q))
       .flatMap((q) => asidesOf(q.question))
+      .filter((s) => s !== STANDARD_SETTING)
       .filter((s) => /규칙|수 있어요|수 없어요|야 해요|때문/.test(s));
     expect(hints).toEqual([]);
   });

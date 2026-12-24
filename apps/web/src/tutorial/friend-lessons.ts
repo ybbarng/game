@@ -36,12 +36,13 @@ import {
 } from "./mighty-record";
 import { about, voidReason } from "./odds-lessons";
 import { layoutOf, shareOptionTexts } from "./odds-quiz";
+import { type AsksStandard, asStandard } from "./standard-rules";
 import { missLines } from "./void-lessons";
 import { jokerDenials, mightyIn, missesIn } from "./void-quiz";
 
 /* ---------- 문제 ---------- */
 
-export interface FriendProblem {
+export interface FriendProblem extends AsksStandard {
   concept: FriendConcept;
   /** 물음이 미리 알려 준 앞 개념 */
   tells?: readonly FriendConcept[];
@@ -241,6 +242,7 @@ export const FRIEND_PROBLEMS = {
     /** 769번 판 9턴 */
     {
       concept: "ninth",
+      standard: true,
       asked: { kind: "sure", seat: 4 },
       game: {
         hands: [
@@ -698,10 +700,7 @@ function quizStep(problem: FriendProblem): Step {
   const [options, right] = optionsAndRight();
   const step: Step = {
     kind: "quiz",
-    // 조커를 꼭 내야 하는 때는 방 옵션으로 바뀐다. 프렌드 카드가 조커면 답은 표준 규칙에서만 정해진다
-    question: isJoker(friendCardOf(scene))
-      ? `표준 규칙으로 두는 판이에요. ${questionOf(scene, problem)}`
-      : questionOf(scene, problem),
+    question: asStandard(problem, questionOf(scene, problem)),
     record: scene.record,
     options,
     answer: options.indexOf(right),
@@ -821,7 +820,7 @@ function buildSteps(): Step[] {
         "카드로 부른 프렌드는 그 카드를 낼 때 드러나요. 드러나기 전에도 기록을 보면 누가 프렌드일 수 있는지 좁힐 수 있어요.",
         "**주공은 자기 손에도 묻은 3장에도 없는 카드만 프렌드로 부를 수 있어요.** 그래서 주공은 프렌드가 아니고, 프렌드 카드는 묻히지 않았어요. 나머지 네 사람 가운데 한 명이 꼭 가지고 있어요.",
         "보는 사람마다 아는 것이 달라요. 내가 주공이면 나머지 네 사람을 따져요. 주공이 아니면 내 손부터 봐요. **프렌드 카드가 내 손에 있으면 내가 프렌드예요.** 없으면 주공과 나를 뺀 세 사람을 따져요.",
-        "이 단원은 표준 규칙으로 두고 프렌드를 카드로 부른 판만 다뤄요.",
+        "이 단원은 프렌드를 카드로 부른 판만 다뤄요. 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
       ],
     },
     ...FRIEND_PROBLEMS.rule.map(quizStep),

@@ -21,6 +21,7 @@ import {
   recordOf,
   replayGame,
 } from "./mighty-record";
+import { type AsksStandard, asStandard } from "./standard-rules";
 import type { TrickRecord } from "./trick-record";
 
 /** 가르치는 개념. 문제마다 하나이고, 그 개념만 모르는 풀이는 틀린다(endgame-ideas-suite.ts) */
@@ -34,7 +35,7 @@ export type EndConcept =
   | "joker"
   | "call";
 
-export interface EndScene {
+export interface EndScene extends AsksStandard {
   game: RecordGame;
   /** 내가 낼 수 있는 카드마다 그 카드부터 판 끝까지. 턴은 「/」로 나눈다. 조커로 무늬를 부르면 「JK>H」 */
   lines: Record<string, string>;
@@ -158,7 +159,8 @@ export const moveLabel = (move: string): string => {
   return jokerSuit ? `${SUIT_SYMBOL[jokerSuit]} 부르기` : cardLabel(card);
 };
 
-export function questionOf({ game, lines }: EndScene): string {
+export function questionOf(scene: EndScene): string {
+  const { game, lines } = scene;
   const state = startOf(game);
   const { round } = state;
   const goal = round.goal?.score as number;
@@ -168,12 +170,9 @@ export function questionOf({ game, lines }: EndScene): string {
   const what = Object.keys(lines).every(isCall)
     ? "조커를 내면서 어느 무늬를 불러야"
     : "무엇을 내야";
-  // 조커를 언제까지 낼 수 있는지는 방 옵션으로 바뀐다. 누구 손에든 조커가 있으면 답은 표준 규칙에서만 정해진다
-  const setting = round.hands.some((h) => h.includes("JK"))
-    ? "표준 규칙으로 두는 판이에요. "
-    : "";
+  const left = `${TURNS[10 - round.trickIndex]} 턴이 남았어요.${lead}`;
   return [
-    `${setting}${TURNS[10 - round.trickIndex]} 턴이 남았어요.${lead}`,
+    asStandard(scene, left),
     mine
       ? `나는 여당이고, ${need}장을 더 얻어야 공약을 지켜요.`
       : `나는 야당이고, 여당은 ${need}장을 더 얻으면 공약을 지켜요.`,
@@ -856,6 +855,7 @@ export const ENDGAME_PROBLEMS: Record<
   call: [
     {
       concept: "call",
+      standard: true,
       answer: "JK>D",
       game: {
         hands: [
@@ -1294,10 +1294,10 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "다섯 손이 모두 보일 때",
       body: [
-        "두세 턴만 남으면 남은 카드가 몇 장 되지 않아서, 판 끝까지 따져 볼 수 있어요. 판은 모두 표준 규칙으로 둬요. 누가 무엇을 들었는지까지는 다 알 수 없을 때가 많으니, 먼저 다섯 사람의 손을 모두 보고 따지는 연습을 해요.",
+        "두세 턴만 남으면 남은 카드가 몇 장 되지 않아서, 판 끝까지 따져 볼 수 있어요. 누가 무엇을 들었는지까지는 다 알 수 없을 때가 많으니, 먼저 다섯 사람의 손을 모두 보고 따지는 연습을 해요.",
         "표 맨 위 「손」 줄이 다섯 사람에게 남은 카드예요. 이름 아래에는 주공·프렌드·야당이 적혀 있어요. 주공과 프렌드가 한편인 여당이에요.",
         "표 위의 「여당 9장」은 여당이 지금까지 얻은 점수 카드예요. 주공이 묻은 점수 카드도 들어 있어요.",
-        "카드는 선부터 표의 오른쪽으로 차례로 내고, 하린 다음은 나예요. 이번 턴에 이미 나온 카드는 「손」 줄 아래에 따로 보여 줄게요. 그 줄의 빈칸은 아직 내지 않은 사람이에요.",
+        "카드는 선부터 표의 오른쪽으로 차례로 내고, 하린 다음은 나예요. 이번 턴에 이미 나온 카드는 「손」 줄 아래에 따로 보여 줄게요. 그 줄의 빈칸은 아직 내지 않은 사람이에요. 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
       ],
       record: openRecord(ENDGAME_EXAMPLES.first.game),
     },

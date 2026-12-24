@@ -1,66 +1,53 @@
-// 방 옵션으로 바뀌는 규칙을 모든 방의 사실처럼 쓰지 않는지 본다. 답이 표준 규칙에서만 정해지는 물음은 스스로 그렇게 말하고, 단원은
-// 첫 설명에서 표준 규칙으로 배운다고 한 번 말한다.
+// 방 옵션으로 바뀌는 규칙을 모든 방의 사실처럼 쓰지 않는지 본다. 물음은 다섯이 하는 다른 기본 제공 규칙에서 답이 바뀔 때만 표준
+// 규칙이라고 말하고, 단원은 첫 설명에서 한 번 말한다.
 import { describe, expect, it } from "vitest";
 
-import { ENDGAME_STEP_DATA } from "./endgame-lessons";
-import { FRIEND_STEP_DATA } from "./friend-lessons";
 import { LESSONS } from "./lessons";
-import { replayGame } from "./mighty-record";
-import { VOID_STEP_DATA } from "./void-lessons";
+import {
+  OTHER_RULES,
+  SLOW_LESSON,
+  wrongLines,
+} from "./standard-rule-lines-suite";
 
-type Step = (typeof LESSONS)[number]["steps"][number];
-
-const SETTING = "표준 규칙으로 두는 판이에요.";
-
-/** 조커를 꼭 내야 하는 때와 낼 수 있는 턴이 답을 정하는 물음인지. 판정 자료가 없는 단원의 물음은 보지 않는다 */
-function jokerDecides(step: Step): boolean | null {
-  const asked = VOID_STEP_DATA.get(step)?.asked;
-  if (asked) return asked.kind === "joker";
-  const friend = FRIEND_STEP_DATA.get(step);
-  if (friend) return friend.game.friend === "JK";
-  const end = ENDGAME_STEP_DATA.get(step);
-  if (end)
-    return replayGame(end.game).round.hands.some((h) => h.includes("JK"));
-  return null;
-}
-
-const ASKED = LESSONS.flatMap((lesson) =>
-  lesson.steps.flatMap((step, i) => {
-    if (step.kind !== "quiz") return [];
-    const joker = jokerDecides(step);
-    return joker === null
-      ? []
-      : [{ name: `${lesson.id} ${i + 1}쪽`, joker, question: step.question }];
-  }),
-);
-
-describe("표준 규칙에서만 맞는 것은 그렇다고 말한다", () => {
-  it("조커를 내는 규칙으로 답이 정해지는 물음은 모두, 그 밖의 물음은 하나도 표준 규칙이라고 말하지 않는다", () => {
-    expect(ASKED.some((q) => q.joker)).toBe(true);
-    expect(ASKED.some((q) => !q.joker)).toBe(true);
-    expect(
-      ASKED.filter((q) => q.question.startsWith(SETTING) !== q.joker).map(
-        (q) => q.name,
-      ),
-    ).toEqual([]);
+describe("표준 규칙이라고 말하는 물음", () => {
+  it("견줄 규칙이 있다", () => {
+    expect(OTHER_RULES.map((p) => p.id)).toContain("gyeonggi5");
   });
 
-  it.each([
-    "mighty",
-    "jokerCall",
-    "declarer",
-    "friend",
-    "lead-trumps",
-    "count",
-    "friend-who",
-    "goal-value",
-    "endgame-open",
-  ])("%s: 첫 설명이 표준 규칙으로 배운다고 말한다", (id) => {
-    const first = LESSONS.find((l) => l.id === id)?.steps[0];
-    if (first?.kind !== "explain")
-      throw new Error(`첫 쪽이 설명이 아니다: ${id}`);
+  it.each(LESSONS.map((l) => l.id).filter((id) => id !== SLOW_LESSON))(
+    "%s: 답이 바뀌는 규칙이 있는 물음만 표준 규칙이라고 말한다",
+    (id) => {
+      expect(wrongLines(id)).toEqual([]);
+    },
+  );
+});
+
+/** 첫 설명에서 표준 규칙이라고 말하지 않는 단원과 그 까닭 */
+const SILENT: Record<string, string> = {
+  goal: "표준 규칙이라는 말을 아직 배우지 않았다. 다섯 명이 하는 판이라고만 말한다",
+  trick: "표준 규칙이라는 말을 아직 배우지 않았다",
+  kiruda: "표준 규칙이라는 말을 아직 배우지 않았다",
+  mighty: "이 말을 여기서 처음 풀어 준다",
+  practice: "규칙을 설명하지 않고 한 판을 둔다",
+};
+
+describe("단원 첫 설명", () => {
+  it.each(LESSONS.map((l) => [l.id, l.steps[0]] as const))(
+    "%s: 표준 규칙으로 배운다고 문단 끝에서 한 번 말한다(빼는 단원은 말하지 않는다)",
+    (id, first) => {
+      if (first?.kind !== "explain") throw new Error("첫 쪽이 설명이 아니다");
+      const said = first.body.filter((p) =>
+        /표준 규칙\(옵션의 표준 5마\)[^.]*\.[^.]*\.?$/.test(p),
+      );
+      expect(said).toHaveLength(id in SILENT ? 0 : 1);
+    },
+  );
+
+  it("「표준 규칙」을 처음 풀 때 옵션의 이름을 알린다", () => {
+    const first = LESSONS.find((l) => l.id === "mighty")?.steps[0];
+    if (first?.kind !== "explain") throw new Error("첫 쪽이 설명이 아니다");
     expect(first.body.join(" ")).toMatch(
-      /표준 규칙으로 (?:배워요|두고|둬요|셈해요)/,
+      /옵션의 「표준 5마」예요\. .*\*\*표준 규칙\*\*/,
     );
   });
 });
