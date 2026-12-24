@@ -104,7 +104,7 @@ export function ReconnectingNotice({
 
 /**
  * 판 게임(BoardTable 알림 자리, 숫자야구·윷놀이·은하) 온라인 알림 묶음: 게임 끝 검증 결과 띠와 연결 알림.
- * 보일 것이 없으면 아무것도 그리지 않는다(`null`이라 알림 자리도 비운다)
+ * 무엇을 보일지는 여기서만 정한다. 부르는 쪽은 온라인이면 늘 두고, 감싼 칸은 비면 숨긴다(`empty:hidden`)
  */
 export function BoardOnlineAlerts({
   invalid,

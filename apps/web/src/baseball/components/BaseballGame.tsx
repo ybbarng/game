@@ -461,8 +461,8 @@ export function BaseballGame({
         }
       />
 
-      {online && (invalid || reconnecting || hostLeft) && (
-        <div className="w-full max-w-xl split:col-span-2 split:max-w-none">
+      {online && (
+        <div className="w-full max-w-xl empty:hidden split:col-span-2 split:max-w-none">
           <BoardOnlineAlerts
             invalid={invalid}
             reconnecting={reconnecting}
