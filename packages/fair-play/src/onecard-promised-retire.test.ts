@@ -4,6 +4,7 @@
  */
 import { expect, it } from "vitest";
 
+import { NOT_ENDED } from "./key-release";
 import { TOY_SPEC, type ToyAction } from "./onecard-fixture";
 import {
   checkOnecardReplay,
@@ -27,26 +28,37 @@ const RETIRED: OnecardLogged<ToyAction> = {
   seat: 0,
   action: { type: "retire" },
 };
-/** 약속한 걸음: 1번이 두 장을 먹는다 */
+/** 약속한 걸음: 1번이 두 장을 먹어 세 장이 되고 게임이 끝난다 */
 const PROMISED = { at: 1, seat: 1, action: { type: "draw", n: 2 } };
 
 const drawn = (...to: number[]): OnecardDraw[] =>
   to.map((device, i) => ({ deal: 0, slot: i, global: i, to: device }));
 
 /** 한 장 낸 뒤 그만둔 게임을 다시 계산한다. `opened`는 방장이 더미를 연 기기 */
-const checked = (opened: number[], promised: typeof PROMISED | null) =>
+const checked = (
+  opened: number[],
+  promised: typeof PROMISED | null,
+  deal = DEAL,
+) =>
   checkOnecardReplay(
     TOY_SPEC,
     null,
     0,
     [PLAYED, RETIRED],
-    new Map([[1, DEAL]]),
+    new Map([[1, deal]]),
     { of: () => drawn(...opened), deviceOf: (seat) => seat },
     { complete: true, promised },
   );
 
 it("약속한 걸음에 쓸 더미를 열고 다시 섞은 뒤 그만뒀으면 짚지 않는다", () => {
   expect(checked([1, 1], PROMISED)).toMatchObject({ ok: true, upTo: 2 });
+});
+
+it("게임이 끝나지 않는 행동을 약속하고 그 행동이 쓸 더미를 열었으면 방장을 짚는다", () => {
+  const drawsOne = { ...PROMISED, action: { type: "draw", n: 1 } };
+  expect(
+    checked([1], drawsOne, { ...DEAL, refills: [], declared: [] }),
+  ).toMatchObject({ ok: false, seat: 0, reason: NOT_ENDED });
 });
 
 it.each([

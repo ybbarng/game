@@ -4,7 +4,7 @@ import { obj } from "@game/mighty-engine/josa";
 import { type Clock, realClock } from "./clock";
 import type { Incident } from "./coordinator";
 import type { FairDevice } from "./device";
-import { type EndPromise, isRetired } from "./key-release";
+import { type EndPromise, isRetired, NOT_ENDED } from "./key-release";
 import type { FairControl } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 import { CARD_CODES, COLOR_JOKER, DECK } from "./protocol";
@@ -745,6 +745,8 @@ export interface OnecardFairSpec<Rules, State, Action, Event> {
   ): { state: State; events: Event[] };
   step(state: State, seat: number, action: Action): OnecardStep<State, Event>;
   roundOf(state: State): number;
+  /** 게임이 끝났다 */
+  gameOver(state: State): boolean;
   /** 다음 판 패를 넣는다(null이면 지운다). 판이 바뀌는 걸음에 쓴다 */
   withPreset(state: State, preset: OnecardPreset | null): State;
   /**
@@ -898,9 +900,11 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
           realOnecardAction(promised.action as Action),
         );
       } catch {
-        // 엔진이 모르는 행동을 약속했다. 정말 끝나는 행동인지는 약속 확인이 따로 본다.
+        // 엔진이 모르는 행동을 약속했다. 참가자가 규칙에 없는 행동을 보냈을 수도 있어 여기서는 짚지 않는다.
       }
       if (kept?.ok) {
+        if (!spec.gameOver(kept.state) || isRetired(kept.state))
+          return host(index, NOT_ENDED);
         const problem = deckProblem(kept.state, kept.events);
         if (problem) return host(index, problem);
         unusedReshuffles = spec.reshufflesOf(kept.state) - k;

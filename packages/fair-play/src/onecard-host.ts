@@ -70,8 +70,6 @@ export interface OnecardTableSpec<
   pendingSeats(state: State): number[];
   /** 이 행동으로 모두에게 보일 내 카드(낼 카드) */
   revealsOf(action: Action): string[];
-  /** 게임이 끝났다 */
-  gameOver(state: State): boolean;
   /** 엔진이 다시 섞기를 기다린다 */
   reshuffling(state: State): boolean;
   /** 다시 섞기 행동인가(방장 기기가 넣는다) */

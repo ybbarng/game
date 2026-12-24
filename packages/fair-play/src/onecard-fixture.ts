@@ -91,7 +91,7 @@ export function onecardNet(
   };
 }
 
-/* ---------- 장난감 원카드 엔진: 내기·뽑기·펼치기만(판 끝 검증 시험용) ---------- */
+/* ---------- 장난감 원카드 엔진: 내기·뽑기·펼치기만, 손패가 세 장이면 게임 끝(판 끝 검증 시험용) ---------- */
 
 export interface ToyState {
   round: number;
@@ -185,6 +185,7 @@ export const TOY_SPEC: OnecardFairSpec<null, ToyState, ToyAction, ToyEvent> = {
     return { ok: true, state: s, events };
   },
   roundOf: (s) => s.round,
+  gameOver: (s) => s.retired === true || s.hands.some((h) => h.length >= 3),
   withPreset: (s, preset) => ({ ...s, preset }),
   withRefill: (s, deck) => ({ ...s, refill: deck ? [...deck] : null }),
   reshufflesOf: (s) => s.reshuffles,
