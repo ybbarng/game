@@ -651,6 +651,10 @@ export type HwatuReplayCheck<State> =
 /** 방장이 더미를 열며 한 약속과 기록이 다르다 */
 export const DECK_STEP_CHANGED = "방장이 더미 카드를 연 뒤에 둘 것을 바꿨어요.";
 
+/** 더미를 연 행동이 진짜 카드로는 규칙에 맞지 않는다. 그 행동을 보낸 기기 탓이다(방장이 본다) */
+const DECK_STEP_BROKEN =
+  "더미 카드를 열게 한 행동이 진짜 카드로는 규칙에 맞지 않아요.";
+
 /** 방장이 약속 없이 더미를 열었다(예전 화면) */
 export const DECK_STEP_UNKNOWN =
   "방장이 더미를 열 때 무엇을 두는지 알리지 않아, 그대로 뒀는지 확인하지 못했어요.";
@@ -1120,9 +1124,15 @@ export class HwatuHostTable<
         return { ok: false, error: e instanceof Error ? e.message : String(e) };
       }
       if (!dry.ok) {
-        // 자리 표로는 끝나던 걸음이 진짜 카드로는 규칙에 맞지 않는다. 화면이 주지 않는 행동을 보낸 것이다.
-        if (this.promised && this.coordinator.ctxOf(r)?.allRevealed)
-          this.coordinator.incident(promiseBroken(this.deviceOf(seat)));
+        // 자리 표로는 받아들인 걸음이 진짜 카드로는 규칙에 맞지 않는다. 화면이 주지 않는 행동을 보낸 것이다. 카드를 연
+        // 뒤라 다른 행동으로 바꿀 수 없으니 판을 멈춘다.
+        const device = this.deviceOf(seat);
+        if (this.promised)
+          this.coordinator.incident(
+            this.coordinator.ctxOf(r)?.allRevealed
+              ? promiseBroken(device)
+              : { seat: device, reason: DECK_STEP_BROKEN },
+          );
         return dry;
       }
       if (this.spec.roundOf(dry.state) !== r) {
