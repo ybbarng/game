@@ -1246,8 +1246,9 @@ export class GuestRoom<
   }
 
   /**
-   * 처음 온 내게 초대 링크의 방장이 한 거절인가. 한 번이라도 앉았던 사람은 듣지 않는다(그때는 `fromHost`가 가른다).
-   * 서명이 없으면(예전 화면의 방장, 다른 참가자) 듣지 않는다
+   * 초대 링크의 방장이 한 거절인가. 아직 앉지 않았거나, 대기실에 앉아 있다 끊긴 사람만 듣는다(이어져 있으면 `fromHost`가
+   * 가른다). 게임을 시작한 화면은 확인할 기록이 있어 거절로 끝내지 않는다. 서명이 없으면(예전 화면의 방장, 다른 참가자)
+   * 듣지 않는다
    */
   private async isGenuineRefusal(
     from: string,
@@ -1257,7 +1258,21 @@ export class GuestRoom<
       refusalStatement({ ...request, kind: message.t }),
     );
     // 확인하는 사이 앉았을 수 있어 확인한 뒤에 본다
-    return signed && this.lastHostId === null;
+    if (!signed || this.hostId !== null) return false;
+    if (this.lastHostId !== null && !this.onlyWaited) return false;
+    // 앉지 못한 것이 정해졌다: 방장을 더 기다리지 않는다.
+    this.reconnectTimer?.();
+    this.reconnectTimer = null;
+    return true;
+  }
+
+  /** 대기실에만 있었다: 대국도, 들은 시작도, 확인하지 못한 앞 게임도 없다 */
+  private get onlyWaited(): boolean {
+    return (
+      this.match === null &&
+      this.startAwaitsLobby === null &&
+      this.keptStart === null
+    );
   }
 
   /** 초대 링크의 방장이 이 연결에서 보낸 내 입장 요청에 대고 서명한 문장인가 */
