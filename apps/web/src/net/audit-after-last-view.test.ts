@@ -87,7 +87,8 @@ async function openRoom(game: {
   };
   let host = open("host", { store: tab.store });
   const audits: Record<string, AuditResult[]> = {};
-  const guests = Array.from({ length: game.friends }, (_, i) => {
+  const guests: AnyGuest[] = [];
+  for (let i = 0; i < game.friends; i++) {
     const guest: AnyGuest = new GuestRoom({
       kit: game.kit,
       transport: net.join(`g${i}`),
@@ -99,10 +100,11 @@ async function openRoom(game: {
     const heard: AuditResult[] = [];
     audits[`g${i}`] = heard;
     guest.on("audit", (r) => heard.push(r));
-    return guest;
-  });
+    guests.push(guest);
+    // 한 명씩 앉힌다. 함께 들어오면 약속을 먼저 계산한 사람이 앞자리에 앉아, 씨앗이 같아도 판이 달라진다
+    await until(() => guest.seat !== null, "자리");
+  }
   closeWhenDone(host, guests);
-  await until(() => guests.every((g) => g.seat !== null), "자리");
   await host.start();
   await until(() => guests.every((g) => g.match !== null), "대국");
   const connected = (i: number) =>

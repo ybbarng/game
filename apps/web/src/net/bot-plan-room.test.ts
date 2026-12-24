@@ -145,7 +145,7 @@ function rigBots(host: HostRoom): { count: number } {
 }
 
 async function finish(host: HostRoom, audits: AuditResult[]) {
-  host.finish();
+  host.abandon();
   await until(() => audits.length === 1);
   return audits[0];
 }
@@ -372,7 +372,7 @@ describe("방장이 게임 중에 새로고침해 컴퓨터가 새 판으로 바
     const rigs = rigBots(host);
     await playUntil(host, a, () => rigs.count > 0);
     expect(rigs.count).toBeGreaterThan(0);
-    host.finish();
+    host.abandon();
     await until(() => audits.length === 2);
     expect(audits[1]).toEqual({
       ok: false,

@@ -8,6 +8,8 @@ export interface AuditRecord {
   failures: string[];
   /** 끝까지 확인하지 못한 까닭 */
   unchecked?: string;
+  /** 게임이 도중에 끝났다 */
+  midway?: true;
 }
 
 const KEY = "mighty-audit-history";
@@ -26,7 +28,7 @@ export function loadAuditHistory(): AuditRecord[] {
 export function recordAudit(
   room: string,
   failure: string | null,
-  unchecked?: string,
+  { unchecked, midway }: { unchecked?: string; midway?: true } = {},
 ): void {
   try {
     const history = loadAuditHistory();
@@ -40,6 +42,7 @@ export function recordAudit(
       if (!record.failures.includes(failure)) record.failures.push(failure);
     }
     if (unchecked) record.unchecked = unchecked;
+    if (midway) record.midway = true;
     const next = [record, ...history.filter((r) => r !== record)].slice(
       0,
       KEEP,

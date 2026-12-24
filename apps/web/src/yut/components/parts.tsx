@@ -420,7 +420,9 @@ export function SeatRing({
               <span
                 className={cn(
                   "flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-xs",
-                  view.turn === seat && "ring-2 ring-amber-300",
+                  view.phase !== "gameOver" &&
+                    view.turn === seat &&
+                    "ring-2 ring-amber-300",
                 )}
               >
                 <PieceToken side={sideOf(view.rules, seat)} size={12} />

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { ReactNode } from "react";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
 import { useFairBar } from "@/net/fair-bar";
@@ -8,27 +8,20 @@ import { useLateNotice } from "@/net/late-notice";
 
 import { KeepJosa } from "./KeepJosa";
 import { LateNotice } from "./LateNotice";
+import { RichText } from "./tutorial/RichText";
 
 /**
- * 게임 끝 검증 결과 띠(모든 게임이 같은 글). 실패하면 빨간 띠, 끝까지 확인하지 못했으면(`useFairBar`의 `unchecked`) 까닭을
- * 적은 중립 띠다. 방을 나가거나 새 게임을 할 때까지 남는다. `top`을 주면 판 위 그 높이에 띄우고, 없으면 그 자리에 그린다
+ * 게임 끝 검증 결과 띠(모든 게임이 같은 글). 실패하면 빨간 띠, 도중에 끝났거나 끝까지 확인하지 못했으면(`useFairBar`의
+ * `unchecked`) 까닭을 적은 중립 띠다. 방을 나가거나 새 게임을 할 때까지 남는다. 앞 게임을 끝내지 않고 새 게임을 시작한
+ * 문제(`invalidBefore`)는 새 게임에서도 보인다
  */
-export function InvalidBanner({
-  invalid,
-  top,
-}: {
-  invalid: string | null;
-  top?: number;
-}) {
+function InvalidBanner({ invalid }: { invalid: string | null }) {
   const unchecked = useFairBar((s) => s.unchecked);
-  if (!invalid && !unchecked) return null;
-  const style: CSSProperties | undefined =
-    top === undefined ? undefined : { top };
-  const place = cn(
-    "mx-auto w-fit max-w-[92%] rounded-xl px-3 py-1.5 text-center font-semibold text-sm shadow-xl",
-    top !== undefined && "absolute inset-x-0 z-[340]",
-  );
-  if (!invalid)
+  const before = useFairBar((s) => s.invalidBefore);
+  if (!invalid && !before && !unchecked) return null;
+  const place =
+    "mx-auto w-fit max-w-[92%] rounded-xl px-3 py-1.5 text-center font-semibold text-sm shadow-xl";
+  if (!invalid && !before)
     return (
       <div
         role="status"
@@ -37,7 +30,6 @@ export function InvalidBanner({
           place,
           "wrap-anywhere break-keep bg-slate-800/95 text-white",
         )}
-        style={style}
       >
         <KeepJosa text={unchecked as string} />
       </div>
@@ -47,29 +39,21 @@ export function InvalidBanner({
       role="alert"
       data-invalid-banner
       className={cn(place, "wrap-anywhere break-keep bg-rose-700/95")}
-      style={style}
     >
-      <KeepJosa text={`⚠ 공정성 검증 실패 — 이 게임은 무효예요 (${invalid})`} />
+      <KeepJosa
+        text={`⚠ 공정성 검증 실패 — ${invalid ? "이" : "앞"} 게임은 무효예요 (${invalid ?? before})`}
+      />
     </div>
   );
 }
 
-/** 방장이 나가 게임이 끝났을 때: 알림과 「처음으로」 단추. `floating`이면 판 위에 띄운다 */
-export function HostLeftNotice({
-  onExit,
-  floating = false,
-}: {
-  onExit: () => void;
-  floating?: boolean;
-}) {
+/** 방장이 나가 게임이 끝났을 때: 알림과 「처음으로」 단추 */
+function HostLeftNotice({ onExit }: { onExit: () => void }) {
   return (
     <div
       role="alert"
       data-host-left
-      className={cn(
-        "wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-3 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl",
-        floating && "absolute inset-x-0 top-16 z-[350]",
-      )}
+      className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-3 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl"
     >
       방장이 방을 나가 게임이 끝났어요.
       <button
@@ -99,8 +83,8 @@ export const ALERT_SLOT =
   "has-[>[data-quiet]]:absolute has-[>[data-quiet]]:size-0";
 
 /**
- * 판 게임(BoardTable 알림 자리, 숫자야구·윷놀이·은하) 온라인 알림 묶음: 게임 끝 검증 결과 띠와 연결 알림.
- * 무엇을 보일지는 여기서만 정한다. 부르는 쪽은 온라인이면 늘 두고, 감싼 칸에 `ALERT_SLOT`을 붙인다
+ * 판 게임(BoardTable 알림 자리, 숫자야구·윷놀이·은하)과 화투 셋의 온라인 알림 묶음: 게임 끝 검증 결과 띠와 연결 알림.
+ * 무엇을 보일지는 여기서만 정한다. 부르는 쪽은 온라인이면 늘 두고, 줄을 차지하는 칸에는 `ALERT_SLOT`을 붙인다
  */
 export function BoardOnlineAlerts({
   invalid,
@@ -113,14 +97,66 @@ export function BoardOnlineAlerts({
   hostLeft: boolean;
   onExit: () => void;
 }) {
-  const unchecked = useFairBar((s) => s.unchecked);
+  const caveat = useFairBar((s) => s.unchecked ?? s.invalidBefore);
   const late = useLateNotice((s) => s.text);
-  const quiet = !(invalid || unchecked || reconnecting || hostLeft || late);
+  const quiet = !(invalid || caveat || reconnecting || hostLeft || late);
   return (
     <div
       data-quiet={quiet || undefined}
-      className="flex w-full flex-col items-center gap-2"
+      // 화투 결과 상자(`HwatuEndBox`)처럼 위아래로 쌓는 칸에서도 비었으면 틈을 만들지 않는다
+      className={
+        quiet ? "absolute size-0" : "flex w-full flex-col items-center gap-2"
+      }
     >
+      <InvalidBanner invalid={invalid} />
+      <ConnectionNotices
+        reconnecting={reconnecting}
+        hostLeft={hostLeft}
+        onExit={onExit}
+      />
+    </div>
+  );
+}
+
+/**
+ * 카드 판(마이티·하트·원카드) 위쪽 막대 아래에 띄우는 알림 칸. 여럿이 함께 떠도 서로 가리지 않게 위에서부터 쌓는다:
+ * 부정 감지 같은 그 게임의 알림(`children`), 게임이 끝난 뒤의 알림 글(`notice`), 검증 결과 띠, 연결 알림. 단추만 눌리고
+ * 나머지는 아래 카드가 눌린다
+ */
+export function TableOnlineAlerts({
+  top,
+  children,
+  notice,
+  invalid,
+  reconnecting,
+  hostLeft,
+  onExit,
+}: {
+  top: number;
+  children?: ReactNode;
+  notice?: string | null;
+  invalid: string | null;
+  reconnecting: boolean;
+  hostLeft: boolean;
+  onExit: () => void;
+}) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-2 z-[345] flex flex-col items-center gap-1.5 [&_button]:pointer-events-auto"
+      style={{ top }}
+    >
+      {children}
+      {/* 화면 낭독기가 새 글을 읽게 바깥 상자는 늘 둔다 */}
+      <div
+        role="status"
+        className="wrap-anywhere w-full break-keep empty:absolute empty:w-0"
+      >
+        {notice && (
+          <div className="mx-auto w-fit max-w-[92%] rounded-2xl bg-black/80 px-4 py-1.5 text-center text-sm shadow">
+            <RichText text={notice} />
+          </div>
+        )}
+      </div>
       <InvalidBanner invalid={invalid} />
       <ConnectionNotices
         reconnecting={reconnecting}
@@ -139,28 +175,21 @@ export function ConnectionNotices({
   reconnecting,
   hostLeft,
   onExit,
-  floating = false,
 }: {
   reconnecting: boolean;
   hostLeft: boolean;
   onExit: () => void;
-  floating?: boolean;
 }) {
   return (
     <>
-      {hostLeft && <HostLeftNotice onExit={onExit} floating={floating} />}
+      {hostLeft && <HostLeftNotice onExit={onExit} />}
       {/* 화면 읽기 도구는 미리 있던 상자에 글이 들어올 때만 어김없이 읽어, 알릴 것이 없어도 상자를 둔다 */}
       <div
         aria-live="polite"
         aria-atomic
         data-connection-notices
-        className={cn(
-          "pointer-events-none!",
-          floating
-            ? "absolute inset-x-0 top-16 z-[350]"
-            : // 비었을 때 앞 알림과의 틈(`gap`)도 만들지 않는다
-              "w-full empty:absolute empty:w-0",
-        )}
+        // 비었을 때 앞 알림과의 틈(`gap`)도 만들지 않는다
+        className="pointer-events-none w-full empty:absolute empty:w-0"
       >
         {!hostLeft && (reconnecting ? <ReconnectingNotice /> : <LateNotice />)}
       </div>
