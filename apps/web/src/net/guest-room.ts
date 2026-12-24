@@ -1451,6 +1451,7 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
+    if (this.reloaded === false) fair.device.neverReloaded();
     this.restoreMoves(saved);
     // 새로고침하기 전에 보낸 것이 닿았는지 모르니 지금 보이는 사람에게 다시 보낸다.
     this.direct = new Map(saved?.direct ?? []);
