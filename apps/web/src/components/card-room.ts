@@ -8,6 +8,7 @@ export const TABLE_ROOM = {
   fair: true,
   theme: {
     background: "bg-[radial-gradient(ellipse_at_top,#1e293b_0%,#020617_70%)]",
+    panel: "bg-[#0a0f1a]",
     dataGame: "center",
   },
 } as const;

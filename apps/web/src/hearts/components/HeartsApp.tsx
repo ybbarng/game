@@ -5,7 +5,7 @@ import {
   type HeartsRules,
   WINDOWS_RULE_CODE,
 } from "@game/hearts-engine";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { GameHome } from "@/components/GameHome";
 import { HIT_AREA } from "@/components/hit-area";
 import { RoomScreen } from "@/components/LazyRoomScreen";
@@ -28,7 +28,11 @@ import { useHeartsTutorialProgress } from "@/tutorial/progress";
 import { HEARTS_LEVELS } from "../bots";
 import { leaveHearts } from "../leave-play";
 import { heartsRoom } from "../online";
-import { HEARTS_OPTION_CHOICES } from "../option-choices";
+import {
+  HEARTS_OPTION_CHOICES,
+  HEARTS_OPTION_FIELDS,
+  type HeartsOptionKey,
+} from "../option-choices";
 import { heartsRules, useHeartsSettings } from "../settings";
 import { clearHearts, type HeartsSaved, loadHearts, useHearts } from "../store";
 import { HEARTS_LESSONS } from "../tutorial";
@@ -228,58 +232,18 @@ function HeartsOptions({ onBack }: { onBack: () => void }) {
             </button>
           )}
         </div>
-        <span className="text-xs opacity-70">카드 넘기기</span>
-        <Chips
-          value={rules.passing}
-          options={HEARTS_OPTION_CHOICES.passing}
-          onChange={(passing) => update({ passing })}
-        />
-        <span className="text-xs opacity-70">
-          <SuitText text="문 슛(하트 13장과 ♠Q 독차지)" />
-        </span>
-        <Chips
-          value={rules.moon}
-          options={HEARTS_OPTION_CHOICES.moon}
-          onChange={(moon) => update({ moon })}
-        />
-        <span className="text-xs opacity-70">
-          하트 깨기(하트가 나오기 전에는 선일 때 하트를 못 낸다)
-        </span>
-        <Chips
-          value={rules.heartsBreak}
-          options={HEARTS_OPTION_CHOICES.heartsBreak}
-          onChange={(heartsBreak) => update({ heartsBreak })}
-        />
-        <span className="text-xs opacity-70">
-          <SuitText text="♠Q가 나와도 하트가 깨져요." />
-        </span>
-        <Chips
-          value={rules.queenBreaksHearts}
-          options={HEARTS_OPTION_CHOICES.queenBreaksHearts}
-          onChange={(queenBreaksHearts) => update({ queenBreaksHearts })}
-        />
-        <span className="text-xs opacity-70">
-          <SuitText text="첫 턴에 하트·♠Q를 낼 수 있어요." />
-        </span>
-        <Chips
-          value={rules.firstTrickPoints}
-          options={HEARTS_OPTION_CHOICES.firstTrickPoints}
-          onChange={(firstTrickPoints) => update({ firstTrickPoints })}
-        />
-        <span className="text-xs opacity-70">
-          <SuitText text="◆J를 먹은 사람 −10점" />
-        </span>
-        <Chips
-          value={rules.jackOfDiamonds}
-          options={HEARTS_OPTION_CHOICES.jackOfDiamonds}
-          onChange={(jackOfDiamonds) => update({ jackOfDiamonds })}
-        />
-        <span className="text-xs opacity-70">게임이 끝나는 점수</span>
-        <Chips
-          value={rules.endScore}
-          options={HEARTS_OPTION_CHOICES.endScore}
-          onChange={(endScore) => update({ endScore })}
-        />
+        {HEARTS_OPTION_FIELDS.map(({ key, label }) => (
+          <Fragment key={key}>
+            <span className="text-xs opacity-70">
+              <RichText text={label} />
+            </span>
+            <Chips<HeartsRules[HeartsOptionKey]>
+              value={rules[key]}
+              options={HEARTS_OPTION_CHOICES[key]}
+              onChange={(value) => update({ [key]: value })}
+            />
+          </Fragment>
+        ))}
       </Section>
     </SubScreen>
   );

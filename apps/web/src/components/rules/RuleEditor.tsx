@@ -13,10 +13,15 @@ import { ToggleSwitch } from "../ToggleSwitch";
 import { RichText } from "../tutorial/RichText";
 import {
   BOOL_GROUPS,
+  CARD_FIELDS,
   DEAL_MISS_FIELDS,
   LOSE_SCORING,
+  LOSE_SCORING_TITLE,
+  MIN_GOAL_LABEL,
   REVERSE_RUN,
+  REVERSE_RUN_LABEL,
   WIN_SCORING,
+  WIN_SCORING_TITLE,
 } from "./rule-fields";
 
 function Toggle({
@@ -88,13 +93,6 @@ function Choice<T extends string>({
   );
 }
 
-const CARD_FIELDS = [
-  { key: "mighty", label: "마이티" },
-  { key: "alterMighty", label: "기루다가 마이티 무늬일 때" },
-  { key: "jokerCall", label: "조커콜" },
-  { key: "alterJokerCall", label: "기루다가 조커콜 무늬일 때" },
-] as const;
-
 /** 원작 옵션 59개를 묶어서 고치는 화면 */
 export function RuleEditor({
   initial,
@@ -153,7 +151,7 @@ export function RuleEditor({
           </select>
         </div>
         <div className="flex items-center justify-between py-1.5 text-sm">
-          <span>최소 공약</span>
+          <span>{MIN_GOAL_LABEL}</span>
           <input
             type="number"
             min={4}
@@ -209,7 +207,7 @@ export function RuleEditor({
           ))}
           {group.title === "점수 배수" && rules.doubleForReverseRun && (
             <div className="mt-1">
-              <p className="mb-1 text-xs opacity-60">백런 조건</p>
+              <p className="mb-1 text-xs opacity-60">{REVERSE_RUN_LABEL}</p>
               <Choice
                 value={rules.reverseRunCondition}
                 options={REVERSE_RUN}
@@ -236,7 +234,7 @@ export function RuleEditor({
         ))}
       </Section>
 
-      <Section title="여당이 이겼을 때 점수">
+      <Section title={WIN_SCORING_TITLE}>
         <p className="pb-1 text-xs opacity-60">
           <RichText text="식으로 나온 값에 따라 돈이 오가요. 식에서 공약은 주공이 건 장수, 최소는 선거에서 부를 수 있는 가장 낮은 장수(최소 공약), 득점은 여당이 딴 점수 카드 장수예요." />
         </p>
@@ -246,7 +244,7 @@ export function RuleEditor({
           onChange={(v) => set("winScoring", v)}
         />
       </Section>
-      <Section title="야당이 이겼을 때 점수">
+      <Section title={LOSE_SCORING_TITLE}>
         <Choice
           value={rules.loseScoring}
           options={LOSE_SCORING}

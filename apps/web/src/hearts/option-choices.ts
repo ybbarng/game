@@ -11,6 +11,23 @@ const ON_OFF = [
   { value: false, label: "끄기" },
 ];
 
+/** 옵션 화면에 보이는 칸 이름과 차례. 대기실 규칙 목록(`rule-diffs.ts`)도 같은 이름·차례를 쓴다 */
+export const HEARTS_OPTION_FIELDS: readonly {
+  key: HeartsOptionKey;
+  label: string;
+}[] = [
+  { key: "passing", label: "카드 넘기기" },
+  { key: "moon", label: "문 슛(하트 13장과 ♠Q 독차지)" },
+  {
+    key: "heartsBreak",
+    label: "하트 깨기(하트가 나오기 전에는 선일 때 하트를 못 내요)",
+  },
+  { key: "queenBreaksHearts", label: "♠Q가 나와도 하트가 깨져요" },
+  { key: "firstTrickPoints", label: "첫 턴에 하트·♠Q를 낼 수 있어요" },
+  { key: "jackOfDiamonds", label: "◆J를 먹은 사람 −10점" },
+  { key: "endScore", label: "게임이 끝나는 점수" },
+];
+
 export const HEARTS_OPTION_CHOICES: {
   readonly [K in HeartsOptionKey]: readonly {
     value: HeartsRules[K];

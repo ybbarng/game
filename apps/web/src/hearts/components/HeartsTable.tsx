@@ -27,6 +27,7 @@ import { ActionButton, Panel, PanelButtons } from "@/components/panels/common";
 import { ResultBanner } from "@/components/ResultBanner";
 import { PANEL_BUTTONS, RoundEndButtons } from "@/components/RoundEndButtons";
 import { useRelayoutFade } from "@/components/relayout";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlate } from "@/components/SeatPlate";
 import { SuitText } from "@/components/SuitText";
 import { SAFE_STAGE } from "@/components/safe-area";
@@ -55,6 +56,7 @@ import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
 
 import { HEARTS_LEVELS } from "../bots";
+import { HEARTS_RULE_TEXTS } from "../rule-diffs";
 import { useHeartsSettings } from "../settings";
 import { canActHearts, HEARTS_DEAL_PATTERN, useHearts } from "../store";
 import { directionLabel, sortHearts } from "../terms";
@@ -792,6 +794,7 @@ export function HeartsTable({
               onClose={() => setShowSettings(false)}
               speed
               cards
+              rules={ruleListOf(HEARTS_RULE_TEXTS, view.rules)}
               levels={{
                 options: HEARTS_LEVELS,
                 value: level,
