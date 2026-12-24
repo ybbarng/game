@@ -78,6 +78,8 @@ export interface PartySnapshot {
    * 가장 늦게 섞은 판에만 있다
    */
   chain?: ChainWire;
+  /** 판 도중에 내가 열쇠를 모두에게 공개한 자리(낸 카드 등, 예전 판이 남긴 것에는 없다). 새로고침 뒤 다시 공개한다 */
+  revealed?: number[];
   id: number;
   passes: [string, string][];
   slotKeys: [number, string][];

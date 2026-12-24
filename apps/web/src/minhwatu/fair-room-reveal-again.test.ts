@@ -36,6 +36,25 @@ it("둘째 판 첫 카드와 「계속」을 차례로 거절하고 새로고침
   });
   const [first] = guests;
   if (!first) throw new Error("참가자가 없다");
+  /** 이 참가자 기기가 낸 카드라며 열쇠를 공개한 자리(「판:자리」) */
+  const shownBy = (guest: AnyGuest): Set<string> => {
+    const shown = new Set<string>();
+    const line = wire(guest);
+    const forward = line.send.bind(line);
+    line.send = (message, to) => {
+      const m = message as {
+        k?: string;
+        reason?: string;
+        deal?: number;
+        keys?: [number, string][];
+      };
+      if (m.k === "keys" && m.reason === "play")
+        for (const [slot] of m.keys ?? []) shown.add(`${m.deal}:${slot}`);
+      forward(message, to);
+    };
+    return shown;
+  };
+  const before = shownBy(first);
   await host.start();
   const view = () => first.match?.current() as MinhwatuView;
   await playHwatu({
@@ -58,8 +77,8 @@ it("둘째 판 첫 카드와 「계속」을 차례로 거절하고 새로고침
     const m = message as { t?: string; mine?: number };
     send(m.t === "snapshot" ? { ...m, mine: Number(m.mine) - hidden } : m, to);
   };
-  /** 참가자가 낸 카드라며 공개한 열쇠 수 */
-  let shown = 0;
+  /** 새로고침한 뒤 공개한 자리 */
+  const after: Set<string>[] = [];
   const reload = async (old: AnyGuest, peer: string): Promise<AnyGuest> => {
     hidden++;
     net.disconnect(wire(old).selfId);
@@ -76,13 +95,7 @@ it("둘째 판 첫 카드와 「계속」을 차례로 거절하고 새로고침
       testRandom: guestRandom(random.child(peer), 0),
     });
     closeWhenDone(host, [fresh]);
-    const line = wire(fresh);
-    const forward = line.send.bind(line);
-    line.send = (message, to) => {
-      const m = message as { k?: string; reason?: string };
-      if (m.k === "keys" && m.reason === "play") shown++;
-      forward(message, to);
-    };
+    after.push(shownBy(fresh));
     // 「계속」을 다시 보내면 그것도 거절해 보낸 목록의 끝을 앞 판에서 낸 카드로 만든다
     hostRejects(host, fresh, "continue");
     await until(() => fresh.match !== null, "새로고침한 참가자 화면");
@@ -91,5 +104,9 @@ it("둘째 판 첫 카드와 「계속」을 차례로 거절하고 새로고침
     return fresh;
   };
   await reload(await reload(first, "g0-1"), "g0-2");
-  expect(shown).toBe(0);
+  // 이미 공개한 자리만 다시 보낸다
+  expect(after.map((s) => [...s].sort())).toEqual([
+    [...before].sort(),
+    [...before].sort(),
+  ]);
 });
