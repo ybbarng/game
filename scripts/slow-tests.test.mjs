@@ -359,18 +359,20 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
       "desktop",
       13_000,
     ]);
-    const all = {
+    const full = (ms) => ({
       unit: otherFile,
-      e2e: [...slowE2e, ...near],
+      e2e: [["slow.spec.ts", 1, "느린 화면", "desktop", ms], ...near],
       selection: { unit: "all", e2e: "all" },
-    };
-    const once = run(null, all, "2026-11-01", KEEP);
-    const twice = run(once.body, all, "2026-11-02", KEEP);
-    expect(twice.slow.map((s) => [s.name, s.times])).toEqual([
-      ["[desktop] 묶음 › 느린 화면", [20_000, 20_000]],
+    });
+    // 가운데 실행에서는 기준 안이었다. 그 실행에서 기록이 넘쳐도 앞에서 넘은 시험의 기록은 남아야 한다
+    const once = run(null, full(20_000), "2026-11-01", KEEP);
+    const twice = run(once.body, full(13_000), "2026-11-02", KEEP);
+    const third = run(twice.body, full(20_000), "2026-11-03", KEEP);
+    expect(third.slow.map((s) => [s.name, s.times])).toEqual([
+      ["[desktop] 묶음 › 느린 화면", [20_000, 13_000, 20_000]],
     ]);
-    expect(lackingGroups(twice.state, KEEP)).toEqual([]);
-    expect(Object.keys(twice.state.items)).toHaveLength(1);
+    expect(lackingGroups(third.state, KEEP)).toEqual([]);
+    expect(Object.keys(third.state.items)).toHaveLength(1);
   });
 
   it("전체를 잰 기록이 모자라면 느린 시험이 없다고 말하지 않고, 열린 이슈를 닫지 않는다", () => {
