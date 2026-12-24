@@ -22,6 +22,7 @@ import {
 } from "./endgame-lessons";
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
+import { type AsksStandard, asStandard } from "./standard-rules";
 
 export const LEAD_LESSON_ID = "lead-trumps";
 
@@ -41,16 +42,18 @@ export interface LeadProblem extends EndScene {
 /** 첫 턴 문제의 개념: 반드시 이기는 카드, 조커콜을 외칠 수 있는 사람, 내가 쥔 조커콜 카드 */
 export type FirstConcept = "sure" | "caller" | "held";
 
-export type FirstProblem = { kiruda: Suit; explain: string } & (
-  | { concept: "sure"; hand: readonly Card[]; choices: readonly Card[] }
-  /** `decoy`는 기루다가 ♣일 때의 조커콜 카드 ♠3을 가진 사람 */
-  | { concept: "caller"; joker: number; callCard: number; decoy: number }
-  | { concept: "held"; choices: readonly Card[] }
-);
+export type FirstProblem = { kiruda: Suit; explain: string } & AsksStandard &
+  (
+    | { concept: "sure"; hand: readonly Card[]; choices: readonly Card[] }
+    /** `decoy`는 기루다가 ♣일 때의 조커콜 카드 ♠3을 가진 사람 */
+    | { concept: "caller"; joker: number; callCard: number; decoy: number }
+    | { concept: "held"; choices: readonly Card[] }
+  );
 
 export const FIRST_PROBLEMS: readonly FirstProblem[] = [
   {
     concept: "sure",
+    standard: true,
     kiruda: "S",
     hand: ["SA", "SK", "SJ", "S8", "S6", "DA", "D5", "HQ", "H9", "CK"],
     choices: ["DA", "SA", "CK"],
@@ -68,6 +71,7 @@ export const FIRST_PROBLEMS: readonly FirstProblem[] = [
   },
   {
     concept: "held",
+    standard: true,
     kiruda: "C",
     choices: ["S3", "C3", "H3"],
     explain:
@@ -707,8 +711,10 @@ const PLAYERS = ["나", "민준", "서연", "지호", "하린"];
 
 function firstQuiz(problem: FirstProblem): Step {
   const { kiruda, explain, concept } = problem;
-  // 마이티·조커콜 카드와 첫 턴의 효력은 방 옵션으로 바뀐다. 답은 표준 규칙에서만 정해진다
-  const setting = `표준 규칙으로 두는 판이에요. 기루다는 ${SUIT_SYMBOL[kiruda]}, 프렌드 카드는 조커예요. 나는 주공이고 첫 턴의 선이에요.`;
+  const setting = asStandard(
+    problem,
+    `기루다는 ${SUIT_SYMBOL[kiruda]}, 프렌드 카드는 조커예요. 나는 주공이고 첫 턴의 선이에요.`,
+  );
   const step = ((): Step => {
     if (concept === "sure")
       return {
@@ -783,7 +789,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "첫 턴에 낼 카드",
       body: [
-        "주공은 첫 턴의 선이에요. 첫 턴의 선은 기루다를 낼 수 없으니, 다른 무늬 카드나 마이티 가운데 골라요.",
+        "주공은 첫 턴의 선이에요. 첫 턴의 선은 기루다를 낼 수 없으니, 다른 무늬 카드나 마이티 가운데 골라요. 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
         "프렌드 카드가 조커라면 조커콜을 조심해요. **첫 턴을 야당이 이겼는데 그 사람에게 조커콜 카드가 있으면, 둘째 턴에 조커콜로 프렌드의 조커를 끌어낼 수 있어요.** 끌려 나온 조커는 힘을 잃어요.",
         "첫 턴을 여당이 이기면 둘째 턴의 선도 여당이라, 야당은 둘째 턴에 조커콜을 외칠 수 없어요.",
       ],

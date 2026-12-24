@@ -8,6 +8,8 @@
  */
 import type { Goal } from "@game/mighty-engine";
 
+import type { AsksStandard } from "./standard-rules";
+
 /**
  * 가르치는 개념
  * - gain: 공약이 오르면 같은 장수로 이겨도 이득이 커진다
@@ -131,7 +133,7 @@ export const winChance = ({ goal, outcomes }: Plan) =>
  */
 export type BidAsked = "amount" | "growth" | "value" | "better";
 
-export interface BidProblem {
+export interface BidProblem extends AsksStandard {
   asked: BidAsked;
   who: Who;
   /** 지금 공약, 그리고 올리거나 바꾼 공약. `value`는 하나뿐이다 */

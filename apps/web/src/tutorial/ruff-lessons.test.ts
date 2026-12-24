@@ -3,25 +3,19 @@
 // 나오는 결과가 하나면 확실하고, 둘이면 「아직 알 수 없어요」다. 문제마다 가르치는 개념 때문에 풀리는지와 겉모습 지름길도 본다.
 import {
   type Card,
-  fullDeck,
-  isPointCard,
-  type MatchState,
-  playableCards,
   type Suit,
-  step,
   suitOf,
   trickWinnerIndex,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
-import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
+import { SUIT_SYMBOL } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders } from "./answer-slots";
 import { asideShortcutFaults, asidesOf } from "./aside-shortcuts-suite";
 import { LESSONS } from "./lessons";
 import {
-  ME,
   RECORD_RULES,
   type RecordGame,
   replayGame,
@@ -45,7 +39,13 @@ import {
   ruffValue,
   without,
 } from "./ruff-quiz";
-import { Worlds } from "./void-worlds-suite";
+import {
+  endings,
+  play,
+  ruffAnswer,
+  rulingOf,
+  worldsOf,
+} from "./rule-answers-play-suite";
 
 const LESSON = LESSONS.find((l) => l.id === "ruff-duck");
 const QUIZZES = (LESSON?.steps ?? []).flatMap((step, i) => {
@@ -58,106 +58,11 @@ const QUIZZES = (LESSON?.steps ?? []).flatMap((step, i) => {
 });
 const EACH = QUIZZES.map((q) => [q.name, q] as const);
 
-/* ---------- 엔진으로 따로 구하는 답 ---------- */
-
-const play = (state: MatchState, card: Card): MatchState => {
-  const result = step(state, state.round.turn as number, {
-    type: "play",
-    card,
-  });
-  if (!result.ok) throw new Error(result.error);
-  return result.state;
-};
-
-/** 지금 차례인 사람이 낼 수 있는 카드(엔진 규칙) */
-function legal({ round }: MatchState): Card[] {
-  const seat = round.turn as number;
-  return playableCards(
-    {
-      rules: RECORD_RULES,
-      kiruda: round.goal?.kiruda ?? "NT",
-      trickIndex: round.trickIndex,
-    },
-    round.hands[seat] ?? [],
-    {
-      cards: (round.trick?.plays ?? []).map((p) => p.card),
-      jokerSuit: round.trick?.jokerSuit ?? null,
-      jokerCalled: round.trick?.jokerCalled ?? false,
-    },
-  );
-}
-
-/** 이 판을 이번 턴이 끝날 때까지 둘 수 있는 모든 끝 */
-function endings(state: MatchState, turn: number): MatchState[] {
-  if (state.round.tricks.length > turn) return [state];
-  return legal(state).flatMap((c) => endings(play(state, c), turn));
-}
-
-/** 이 판의 진짜 편. 프렌드는 프렌드 카드를 처음 받은 사람이다 */
-function ruling(world: RecordGame): Set<number> {
-  const friend = world.hands.findIndex((h) =>
-    h.split(" ").includes(world.friend),
-  );
-  return new Set([world.declarer, ...(friend < 0 ? [] : [friend])]);
-}
-
-/**
- * 내게 똑같이 보이는 판들. 숨은 카드마다 그 카드가 자리마다 놓인 판을 하나씩 찾고, 뒤에 낼 사람은 선 무늬가 하나도 없는 판까지
- * 찾는다. 이번 턴의 결과는 뒤에 낼 사람이 무엇을 낼 수 있는지와 프렌드 카드가 어디 있는지로만 정해진다
- */
-function worldsOf(game: RecordGame): RecordGame[] {
-  const worlds = new Worlds(game);
-  const { round } = worlds.state;
-  const plays = round.trick?.plays ?? [];
-  const behind = [1, 2, 3, 4].filter((s) => !plays.some((p) => p.seat === s));
-  const lead = round.trick?.jokerSuit ?? suitOf(plays[0]?.card as Card);
-  const deck = fullDeck();
-  const friendAt = (s: number) => (c: Card, seat: number) =>
-    c === game.friend && seat !== s;
-  const none = () => false;
-  const friends = [none, ...[1, 2, 3, 4].map(friendAt)];
-  const found = friends.flatMap((friend) => [
-    worlds.find(friend),
-    ...behind.flatMap((seat) =>
-      deck.flatMap((card) => {
-        const holds = (c: Card, s: number) => c === card && s !== seat;
-        const voidLead = (c: Card, s: number) =>
-          s === seat && c !== card && suitOf(c) === lead;
-        return [
-          worlds.find((c, s) => friend(c, s) || holds(c, s)),
-          worlds.find((c, s) => friend(c, s) || holds(c, s) || voidLead(c, s)),
-        ];
-      }),
-    ),
-  ]);
-  const seen = new Map<string, RecordGame>();
-  for (const w of found) if (w) seen.set(JSON.stringify(w), w);
-  return [...seen.values()];
-}
-
-interface Outcome {
-  /** 우리 편이 가져가나 */
-  ours: boolean;
-  winner: number;
-  /** 이 턴에 나온 점수 카드 장수(내 카드까지) */
-  points: number;
-}
-
-function outcomes(worlds: readonly RecordGame[], card: Card): Outcome[] {
-  return worlds.flatMap((world) => {
-    const before = replayGame(world);
-    const turn = before.round.tricks.length;
-    const rule = ruling(world);
-    return endings(play(before, card), turn).map((end) => {
-      const trick = end.round.tricks[turn];
-      if (!trick) throw new Error("턴이 끝나지 않음");
-      return {
-        ours: rule.has(trick.winner) === rule.has(ME),
-        winner: trick.winner,
-        points: trick.plays.filter((p) => isPointCard(p.card)).length,
-      };
-    });
-  });
+/** 엔진으로 따로 구한 답. 답을 구하며 찾은 판이 모두 내게 똑같이 보이는지도 본다 */
+function engineAnswer(game: RecordGame, asked: RuffAsked): string {
+  const { record } = sceneOf(game);
+  for (const w of worldsOf(game)) expect(sceneOf(w).record).toEqual(record);
+  return ruffAnswer(game, asked);
 }
 
 /** 내가 그 카드를 낸 바로 뒤에 이기고 있는 카드: 뒤에 낼 사람을 빼고 엔진의 이긴 카드 판정에 넣는다 */
@@ -177,52 +82,6 @@ function outcomeWithout(game: RecordGame, card: Card): Card {
     },
   );
   return cards[at] as Card;
-}
-
-/** 모든 판에서 같은 값. 갈리면 실패한다 */
-function sure<T>(values: readonly T[]): T {
-  const set = new Set(values);
-  expect(set.size, `갈리는 값 ${[...set].join()}`).toBe(1);
-  return values[0] as T;
-}
-
-function engineAnswer(game: RecordGame, asked: RuffAsked): string {
-  const worlds = worldsOf(game);
-  const { record } = sceneOf(game);
-  for (const w of worlds) expect(sceneOf(w).record).toEqual(record);
-  const can = legal(replayGame(game));
-  // 표에 보이는 손 차례
-  const cards = record.hand.filter((c) => can.includes(c));
-  const text = (cs: readonly Card[]) =>
-    cs.length === 0 ? "없어요" : cs.map(cardLabel).join("·");
-  switch (asked.kind) {
-    case "side": {
-      const sides = new Set(outcomes(worlds, asked.card).map((o) => o.ours));
-      if (sides.size > 1) return "아직 알 수 없어요";
-      return sides.has(true) ? "우리 편" : "상대편";
-    }
-    case "points":
-      return `${sure(outcomes(worlds, asked.card).map((o) => (o.ours ? o.points : 0)))}장`;
-    case "cheapest": {
-      const wins = cards.filter(
-        (c) => sure(outcomes(worlds, c).map((o) => o.winner)) === ME,
-      );
-      const order = "2 3 4 5 6 7 8 9 10 J Q K A".split(" ");
-      const rank = (c: Card) => order.indexOf(c.slice(1));
-      expect(new Set(wins.map(suitOf)).size).toBe(1);
-      return text(wins.toSorted((a, b) => rank(a) - rank(b)).slice(0, 1));
-    }
-    case "carry":
-      return text(
-        cards.filter((c) => sure(outcomes(worlds, c).map((o) => o.ours))),
-      );
-    case "best": {
-      const gain = (c: Card) =>
-        sure(outcomes(worlds, c).map((o) => (o.ours ? o.points : -o.points)));
-      const top = Math.max(...cards.map(gain));
-      return text(cards.filter((c) => gain(c) === top));
-    }
-  }
 }
 
 describe("정답과 보기", () => {
@@ -281,8 +140,8 @@ describe("정답과 보기", () => {
       for (const world of worldsOf(game)) {
         const before = replayGame(world);
         const turn = before.round.tricks.length;
-        const rule = ruling(world);
-        for (const end of endings(play(before, card), turn)) {
+        const rule = rulingOf(world);
+        for (const end of endings(play(before, card), turn, RECORD_RULES)) {
           const trick = end.round.tricks[turn];
           const won = trick?.plays.find((p) => p.seat === trick.winner)?.card;
           const held = trick?.plays.find((p) => p.card === holder)?.seat;

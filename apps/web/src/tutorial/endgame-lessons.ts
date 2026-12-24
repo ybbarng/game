@@ -21,6 +21,7 @@ import {
   recordOf,
   replayGame,
 } from "./mighty-record";
+import { type AsksStandard, asStandard } from "./standard-rules";
 import type { TrickRecord } from "./trick-record";
 
 /** 가르치는 개념. 문제마다 하나이고, 그 개념만 모르는 풀이는 틀린다(endgame-ideas-suite.ts) */
@@ -34,7 +35,7 @@ export type EndConcept =
   | "joker"
   | "call";
 
-export interface EndScene {
+export interface EndScene extends AsksStandard {
   game: RecordGame;
   /** 내가 낼 수 있는 카드마다 그 카드부터 판 끝까지. 턴은 「/」로 나눈다. 조커로 무늬를 부르면 「JK>H」 */
   lines: Record<string, string>;
@@ -158,7 +159,8 @@ export const moveLabel = (move: string): string => {
   return jokerSuit ? `${SUIT_SYMBOL[jokerSuit]} 부르기` : cardLabel(card);
 };
 
-export function questionOf({ game, lines }: EndScene): string {
+export function questionOf(scene: EndScene): string {
+  const { game, lines } = scene;
   const state = startOf(game);
   const { round } = state;
   const goal = round.goal?.score as number;
@@ -168,8 +170,9 @@ export function questionOf({ game, lines }: EndScene): string {
   const what = Object.keys(lines).every(isCall)
     ? "조커를 내면서 어느 무늬를 불러야"
     : "무엇을 내야";
+  const left = `${TURNS[10 - round.trickIndex]} 턴이 남았어요.${lead}`;
   return [
-    `${TURNS[10 - round.trickIndex]} 턴이 남았어요.${lead}`,
+    asStandard(scene, left),
     mine
       ? `나는 여당이고, ${need}장을 더 얻어야 공약을 지켜요.`
       : `나는 야당이고, 여당은 ${need}장을 더 얻으면 공약을 지켜요.`,
@@ -852,6 +855,7 @@ export const ENDGAME_PROBLEMS: Record<
   call: [
     {
       concept: "call",
+      standard: true,
       answer: "JK>D",
       game: {
         hands: [
@@ -1293,7 +1297,7 @@ function buildSteps(): Step[] {
         "두세 턴만 남으면 남은 카드가 몇 장 되지 않아서, 판 끝까지 따져 볼 수 있어요. 누가 무엇을 들었는지까지는 다 알 수 없을 때가 많으니, 먼저 다섯 사람의 손을 모두 보고 따지는 연습을 해요.",
         "표 맨 위 「손」 줄이 다섯 사람에게 남은 카드예요. 이름 아래에는 주공·프렌드·야당이 적혀 있어요. 주공과 프렌드가 한편인 여당이에요.",
         "표 위의 「여당 9장」은 여당이 지금까지 얻은 점수 카드예요. 주공이 묻은 점수 카드도 들어 있어요.",
-        "카드는 선부터 표의 오른쪽으로 차례로 내고, 하린 다음은 나예요. 이번 턴에 이미 나온 카드는 「손」 줄 아래에 따로 보여 줄게요. 그 줄의 빈칸은 아직 내지 않은 사람이에요.",
+        "카드는 선부터 표의 오른쪽으로 차례로 내고, 하린 다음은 나예요. 이번 턴에 이미 나온 카드는 「손」 줄 아래에 따로 보여 줄게요. 그 줄의 빈칸은 아직 내지 않은 사람이에요. 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
       ],
       record: openRecord(ENDGAME_EXAMPLES.first.game),
     },
@@ -1400,7 +1404,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "조커를 쓸 턴",
       body: [
-        "조커는 마지막 턴에 낼 수 없어요. 그래서 **9턴까지 조커를 들고 있으면 9턴에는 반드시 조커를 내야 해요.** 세 턴이 남았으면 이번 턴과 다음 턴 가운데 하나를 골라 써요.",
+        "표준 규칙에서는 조커를 마지막 턴에 낼 수 없어요. 그래서 **9턴까지 조커를 들고 있으면 9턴에는 반드시 조커를 내야 해요.** 세 턴이 남았으면 이번 턴과 다음 턴 가운데 하나를 골라 써요.",
         "두 가지를 봐요. **어느 턴에 점수가 더 많이 모이는지**, 그리고 **지금 조커를 쓰면 남는 두 장으로 더 이길 수 있는지**예요.",
         `이 판에서 지금 조커를 내면 하린의 ♥K를 이기고 선이 나에게 와요. 여당에게 남은 ♥는 하린의 ♥7뿐이고 기루다도 남지 않아서, ♥J와 ♥9로 뒤 두 턴까지 이겨요. ${endOf("joker", "JK")}`,
         `♥9를 내고 조커를 아끼면 이번 턴의 세 장을 여당이 가져가요. ${endOf("joker", "H9")}`,
@@ -1429,7 +1433,7 @@ function buildSteps(): Step[] {
         "**내가 선이면** 남은 카드 가운데 가장 센 카드를 먼저 내서 다음 카드까지 이기게 할지, 질 카드를 먼저 내고 이기는 카드를 마지막에 남길지 비교해요. 내 카드로는 이기기 어렵고 같은 편에게 이어서 이길 카드가 있으면 선을 넘겨요.",
         "**같은 편이 이기고 있고 뒤에 뒤집을 사람이 없으면** 점수를 싣고 이기는 카드를 남겨요. **이길 수 없으면** 남은 턴에 쓸 데가 없는 카드를 버려요. 점수 카드라도 쓸 데가 없으면 버려요.",
         "**이길 카드가 있으면** 무엇을 남겨야 뒤 턴까지 이기는지 봐요. 실린 점수가 적고 뒤 턴에 점수가 많으면, 이기지 않고 그 카드를 남겨요.",
-        "**조커는 늦어도 9턴에 써요.** 점수가 많이 모이는 턴인지, 쓴 뒤 남는 카드로 더 이길 수 있는지 봐요. 무늬를 부를 때는 내 마지막 카드를 이길 수 있는 카드를 나오게 하고, 그래도 마지막 턴을 이길 수 없으면 점수 카드가 가장 많이 나오는 무늬를 불러요.",
+        "**표준 규칙에서는 조커를 늦어도 9턴에 써요.** 점수가 많이 모이는 턴인지, 쓴 뒤 남는 카드로 더 이길 수 있는지 봐요. 무늬를 부를 때는 내 마지막 카드를 이길 수 있는 카드를 나오게 하고, 그래도 마지막 턴을 이길 수 없으면 점수 카드가 가장 많이 나오는 무늬를 불러요.",
       ],
     },
   ];

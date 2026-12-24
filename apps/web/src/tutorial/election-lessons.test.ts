@@ -1,16 +1,10 @@
 // 마이티 입문 5에 더한 쪽: 선거를 엔진에 그대로 두어 정답을 다시 구하고, 문제마다 가르치는 개념 하나로 풀리는지 본다.
 import {
-  type Card,
   countPoints,
-  createMatch,
   decisionFor,
-  deckFor,
-  type GameEvent,
   isDealMiss,
   isJoker,
   presetRules,
-  type RuleSet,
-  step,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
@@ -23,87 +17,13 @@ import {
   type Next,
   nextLabel,
 } from "./election-lessons";
+import { election, electionAnswer } from "./rule-answers-suite";
 
 const RULES = presetRules("standard5");
 const ALL = Object.values(ELECTION_PROBLEMS).flat();
 const EACH = ALL.map((p) => [`${p.ask} ${p.concept}`, p] as const);
 const ME = 0;
 
-/* ---------- 엔진 ---------- */
-
-/** 딜러부터 `calls`대로 부르고 포기한다. `mine`은 내 손 */
-function election(
-  dealer: number,
-  calls: readonly Call[],
-  { rules = RULES, mine }: { rules?: RuleSet; mine?: readonly Card[] } = {},
-) {
-  const rest = deckFor(rules).filter((c) => !mine?.includes(c));
-  const hands = [0, 1, 2, 3, 4].map((seat) =>
-    seat === ME && mine ? [...mine] : rest.splice(0, 10),
-  );
-  let { state } = createMatch({
-    rules,
-    seed: 1,
-    firstBeginner: dealer,
-    presetDeal: { hands, kitty: rest },
-  });
-  const events: GameEvent[] = [];
-  calls.forEach((call, i) => {
-    // 적은 차례가 엔진의 차례와 같은지도 본다
-    const seat = (dealer + i) % 5;
-    const result = step(
-      state,
-      seat,
-      call ? { type: "bid", goal: call } : { type: "pass" },
-    );
-    if (!result.ok) throw new Error(`${i + 1}번째: ${result.error}`);
-    state = result.state;
-    events.push(...result.events);
-  });
-  return { state, events };
-}
-
-function nextOf(
-  p: Extract<ElectionProblem, { ask: "next" }>,
-  rules = RULES,
-): Next {
-  const { state, events } = election(p.dealer, p.calls, { rules });
-  if (events.some((e) => e.type === "allPassed")) return { kind: "redeal" };
-  if (state.round.declarer !== null)
-    return { kind: "elected", seat: state.round.declarer };
-  return { kind: "turn", seat: state.round.turn as number };
-}
-
-function answerOf(p: ElectionProblem): unknown {
-  switch (p.ask) {
-    case "bid": {
-      // 내 차례까지 온 선거면 엔진이 받는지 보고, 내 차례가 오지 않으면 부를 수 없다
-      const { state } = election(p.dealer, p.calls);
-      return step(state, ME, { type: "bid", goal: p.goal }).ok;
-    }
-    case "pass":
-      return step(election(p.dealer, []).state, ME, { type: "pass" }).ok;
-    case "next":
-      return nextOf(p);
-    case "dealMiss": {
-      const { state } = election(p.dealer, p.calls, { mine: p.hand });
-      return step(state, ME, { type: "dealMiss" }).ok;
-    }
-    case "dealer": {
-      const hand = ELECTION_PROBLEMS.dealMiss[0];
-      if (hand?.ask !== "dealMiss") throw new Error("딜미스 패가 없다");
-      // 딜러부터 내 앞까지 포기하고 내가 딜미스를 선언한다
-      const before = Array.from({ length: (5 - p.dealer) % 5 }, () => null);
-      const { state } = election(p.dealer, before, { mine: hand.hand });
-      const money = [...state.money];
-      const result = step(state, ME, { type: "dealMiss" });
-      if (!result.ok) throw new Error(result.error);
-      expect(result.state.money).toEqual(money);
-      expect(result.state.round.turn).toBe(result.state.round.beginner);
-      return result.state.round.beginner;
-    }
-  }
-}
 const rightOf = (p: ElectionProblem): unknown =>
   "can" in p ? p.can : p.choices[0];
 
@@ -206,7 +126,7 @@ const CONCEPTS = [...new Set(ALL.map((p) => p.concept))];
 
 describe("정답", () => {
   it.each(EACH)("%s: 정답은 엔진에 그대로 두어 본 값이다", (_, p) => {
-    expect(rightOf(p)).toEqual(answerOf(p));
+    expect(rightOf(p)).toEqual(electionAnswer(p));
   });
 
   it("딜미스 패는 열 장이고, 표준 규칙의 조건으로만 갈린다", () => {

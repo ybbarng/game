@@ -34,7 +34,7 @@ import {
   sceneOf,
 } from "./mighty-record";
 import { neighborGuessFaults, repeatedAnswers } from "./neighbor-answers-suite";
-import { countWorlds, type Found } from "./odds-exact-suite";
+import { countWorlds } from "./odds-exact-suite";
 import {
   about,
   COMBO_CHOICES,
@@ -71,6 +71,7 @@ import {
   optionShortcutFaults,
   rankShortcutHits,
 } from "./option-shortcuts";
+import { oddsCounted, ruffShare } from "./rule-answers-play-suite";
 import { inSuit } from "./trick-record";
 import { callerOf, jokerDenials } from "./void-quiz";
 
@@ -85,65 +86,11 @@ const EACH = QUIZZES.map((q) => [q.name, q] as const);
 type Quiz = (typeof QUIZZES)[number];
 const right = ({ step }: Quiz) => step.options[step.answer];
 
-/** 판을 모두 세어 구한 확률 */
-function counted({ data }: Quiz): number {
-  const { asked, game } = data;
-  if (!game || isCompare(asked) || asked.kind === "kitty")
+/** 판을 모두 세어 구한 확률. 견주기는 카드마다 */
+function counted({ data: { asked, game } }: Quiz): number[] {
+  if (!game || asked.kind === "kitty")
     throw new Error("판을 세는 문제가 아니다");
-  const sizes = (found: Found) =>
-    found.map((f) => f.length).filter((n) => n > 0);
-  const wanted: readonly Card[] =
-    asked.kind === "seat" ? [asked.card] : asked.cards;
-  const { hits, all } = countWorlds(
-    game,
-    (c) => wanted.includes(c),
-    (found) => {
-      switch (asked.kind) {
-        case "seat":
-          return found[asked.seat]?.length === 1;
-        case "apart":
-          return sizes(found).every((n) => n === 1);
-        case "together":
-          return sizes(found).length === 1;
-        case "pair":
-          return sizes(found).length === 2;
-      }
-    },
-  );
-  return Number(hits) / Number(all);
-}
-
-/** 그 무늬로 시작했을 때 누군가 간을 칠 수 있을 확률을 판을 모두 세어: 기루다가 있고 그 무늬가 없는 사람이 있는 판 */
-function ruffShare(game: RecordGame, suit: Suit): number {
-  const kiruda = sceneOf(game).view.goal?.kiruda;
-  const { hits, all } = countWorlds(
-    game,
-    (c) => suitOf(c) === suit || suitOf(c) === kiruda,
-    (f) =>
-      f.some(
-        (held) =>
-          held.some((c) => suitOf(c) === kiruda) &&
-          !held.some((c) => suitOf(c) === suit),
-      ),
-  );
-  return Number(hits) / Number(all);
-}
-
-/** 그 카드로 시작했을 때의 확률을 판을 모두 세어 */
-function countedCompare({ data }: Quiz): number[] {
-  const { asked, game, layout, scene } = data;
-  if (!game || !scene || !isCompare(asked))
-    throw new Error("견주는 문제가 아니다");
-  return asked.cards.map((card) => {
-    const suit = suitOf(card) as Suit;
-    if (asked.kind === "ruff") return ruffShare(game, suit);
-    const { hits, all } = countWorlds(
-      game,
-      (c) => c === topUnseen(layout, suit),
-      (f) => f[asked.seat]?.length === 1,
-    );
-    return Number(hits) / Number(all);
-  });
+  return oddsCounted(game, asked);
 }
 
 const pick = ({ step, data }: Quiz, c: OddsConcept) => {
@@ -163,7 +110,10 @@ describe("정답과 보기", () => {
   it.each(EACH.filter(([, q]) => q.data.game && !isCompare(q.data.asked)))(
     "%s: 정답은 될 수 있는 판을 모두 세어 구한 확률이다",
     (_n, q) => {
-      expect(q.data.values[q.step.answer]).toBeCloseTo(counted(q), 12);
+      expect(q.data.values[q.step.answer]).toBeCloseTo(
+        counted(q)[0] as number,
+        12,
+      );
     },
   );
 
@@ -186,7 +136,7 @@ describe("정답과 보기", () => {
     (_n, q) => {
       if (!isCompare(q.data.asked)) return;
       const values = compareValues(q.data.layout, q.data.asked);
-      for (const [i, v] of countedCompare(q).entries())
+      for (const [i, v] of counted(q).entries())
         expect(values[i]).toBeCloseTo(v, 12);
     },
   );
