@@ -8,7 +8,6 @@ import {
   type OnecardCard,
   type OnecardView,
   rankOf,
-  SUITS,
   type Suit,
   suitOf,
 } from "@game/onecard-engine";
@@ -72,6 +71,7 @@ import {
 } from "@/layout/compute-layout";
 import { endPanelPlace, onecardEnd } from "@/layout/end-panel";
 import { useStageSize } from "@/layout/stage-size";
+import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useBrief } from "@/lib/use-brief";
@@ -85,6 +85,7 @@ import { ONECARD_LEVELS } from "../settings";
 import { ShoutPress, takeShoutKey } from "../shout-press";
 import { useOnecard } from "../store";
 import { ONECARD_CARD, OnecardCardView } from "./OnecardCard";
+import { SuitPicker } from "./SuitPicker";
 import "@/onecard/components/onecard.css";
 
 /** 원카드 화면 배경(짙은 남색 펠트). 하트는 붉은 펠트, 마이티는 초록 펠트 */
@@ -283,6 +284,7 @@ function Pile({
   const overRef = useRef(disabled);
   overRef.current = disabled;
   const [slap, setSlap] = useState(0);
+  const [clickOnly] = useState(() => new ClickOnly());
   const press = useRef<ShoutPress | null>(null);
   if (press.current === null)
     press.current = new ShoutPress(realClock, (s, rt) => {
@@ -336,6 +338,12 @@ function Pile({
       onPointerUp={release}
       onPointerCancel={release}
       onPointerLeave={release}
+      // 키로 누른 것은 창이 맡는다: Space는 외침이고 Enter는 고른 카드의 것이다
+      onKeyDown={(e) => clickOnly.handledKey(e)}
+      onKeyUp={(e) => clickOnly.handledKey(e)}
+      onClick={(e) => {
+        if (clickOnly.is(e)) press.current?.key(...seenAt(e.timeStamp));
+      }}
       onContextMenu={(e) => e.preventDefault()}
       className="relative select-none rounded-xl p-2 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
       style={{ touchAction: "none" }}
@@ -1011,37 +1019,13 @@ export function OnecardGame({
               }}
             >
               {seven && myTurn && (
-                <fieldset className="pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl border border-white/15 bg-black/70 p-2 shadow-2xl backdrop-blur">
-                  <legend className="sr-only">바꿀 무늬</legend>
-                  <p className="text-sm">7을 내요. 바꿀 무늬를 고르세요.</p>
-                  <div className="flex gap-1.5">
-                    {SUITS.map((suit) => (
-                      <button
-                        key={suit}
-                        type="button"
-                        data-pick-suit={suit}
-                        onClick={() => {
-                          setSeven(null);
-                          send({ type: "play", card: seven, suit });
-                        }}
-                        className={cn(
-                          "rounded-xl bg-white px-3 py-2 font-black text-xl",
-                          isRedSuit(suit) ? "text-red-600" : "text-slate-900",
-                        )}
-                        aria-label={SUIT_NAMES[suit]}
-                      >
-                        {SUIT_SYMBOLS[suit]}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setSeven(null)}
-                      className="rounded-xl bg-white/10 px-3 py-2 text-sm"
-                    >
-                      취소
-                    </button>
-                  </div>
-                </fieldset>
+                <SuitPicker
+                  onPick={(suit) => {
+                    setSeven(null);
+                    send({ type: "play", card: seven, suit });
+                  }}
+                  onCancel={() => setSeven(null)}
+                />
               )}
               {confirmResign && canResign && (
                 <ResignConfirm

@@ -36,6 +36,7 @@ describe("원카드의 Space", () => {
       <button id="settings">설정</button>
       <button id="pile" data-pile>더미</button>
       <button id="card" data-card="H9">하트 9</button>
+      <button id="suit" data-pick-suit="H">하트</button>
       <input id="chat" type="text" />`;
   });
 
@@ -65,7 +66,7 @@ describe("원카드의 Space", () => {
     expect(takeShoutKey(space(at("settings")))).toBe(true);
   });
 
-  it.each(["pile", "card"])("Tab으로 %s에 가 있어도 외침이다", (id) => {
+  it.each(["pile", "card", "suit"])("Tab으로 %s에 가 있어도 외침이다", (id) => {
     tabTo(id);
     expect(takeShoutKey(space(at(id)))).toBe(true);
     expect(takeShoutKey(space(at(id), { ctrlKey: true }))).toBe(false);

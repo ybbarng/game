@@ -36,7 +36,7 @@ const myTurn = async (page: Page) =>
 const waitTurn = (page: Page) => fastForwardUntil(page, () => myTurn(page));
 
 /** 가운데 더미를 150ms 넘게 누르고 있다 떼기(원카드!). 누르는 시간은 시계를 옮겨 만든다 */
-async function slap(page: Page) {
+async function slap(page: Page, { clickOnly = false } = {}) {
   // 지금 판을 그린 프레임이 적힌 뒤에 친다(앞 판 청구가 되지 않게)
   await fastForwardUntil(
     page,
@@ -48,6 +48,10 @@ async function slap(page: Page) {
       ),
     { step: 16 },
   );
+  if (clickOnly) {
+    await pile(page).evaluate((el: HTMLElement) => el.click());
+    return;
+  }
   await pile(page).dispatchEvent("pointerdown", {
     pointerId: 1,
     button: 0,
@@ -128,8 +132,15 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
   // 무늬를 고르는 동안은 「낼 카드를 누르세요」가 함께 뜨지 않는다(두 안내가 어긋난다)
   await expect(page.getByText("7을 내요. 바꿀 무늬를 고르세요.")).toBeVisible();
   await expect(page.getByText(/낼 카드를 누르세요/)).toHaveCount(0);
-  await page.getByRole("button", { name: "하트", exact: true }).click();
+  const suits = page.getByRole("group", { name: "바꿀 무늬" });
+  await expect(suits.getByRole("button", { name: "스페이드" })).toBeFocused();
+  await page.screenshot({ path: info.outputPath("onecard-suits.png") });
+  const heart = suits.getByRole("button", { name: "하트", exact: true });
+  // PC는 초점이 무늬 단추에 있는 채로 숫자 키로 고른다
+  if (touch) await heart.click();
+  else await page.keyboard.press("3");
   await expect(hand(page).locator(`[data-card="${seven}"]`)).toHaveCount(0);
+  await expect(suits).toHaveCount(0);
 
   // 다음 차례에는 먹는다(낼 카드가 있어도 먹을 수 있다).
   await waitTurn(page);
@@ -144,7 +155,8 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
   await waitTurn(page);
   const count = await hand(page).getByRole("button").count();
   await holdClock(page);
-  await slap(page);
+  // PC는 화면 읽기 도구처럼 포인터 없이 click만 보낸다
+  await slap(page, { clickOnly: !touch });
   const bubble = hand(page).locator('[data-bubble="false"]');
   await fastForwardUntil(page, async () => (await bubble.count()) > 0, {
     step: 50,
