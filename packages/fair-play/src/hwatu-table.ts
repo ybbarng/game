@@ -184,6 +184,11 @@ export function realHwatuAction<Action>(action: Action): Action {
 // 값 안의 자리 표를 아는 카드로 바꾸기는 slot-token.ts(여기서 다시 내보낸다)
 export { swapTokens };
 
+/** 준비하며 보인 카드가 제 손패의 같은 달 넉 장이 아니다 */
+export const NOT_CHONGTONG = "총통이 아닌 카드를 총통이라고 보였어요.";
+/** 끝나지 않은 판에 다음 판으로 가는 「계속」이 있다. 그 단추는 방장이 판이 끝났다고 한 화면에만 있다 */
+export const NOT_ROUND_END = "방장이 끝나지 않은 판을 끝났다고 했어요.";
+
 /** 같은 달 넉 장이 있는 달 */
 function fourMonth(cards: readonly string[]): number | null {
   const count = new Map<number, number>();
@@ -376,14 +381,20 @@ export class HwatuCoordinator<
     return out;
   }
 
-  /** 이 판을 엔진에 넣는 패: 아직 모르는 카드는 자리 표, 모두에게 열린 카드는 진짜 카드 */
+  /**
+   * 이 판을 엔진에 넣는 패: 아직 모르는 카드는 자리 표, 모두에게 열린 카드는 진짜 카드. 손패는 준비와 함께 보인 총통만
+   * 진짜 카드로 넣는다
+   */
   presetFor(round: number): PresetDeal | null {
     const ctx = this.rounds.get(round);
     if (!ctx?.floorOk) return null;
     const known = this.publicCards(round);
     const card = (slot: number) => (known.get(slot) ?? tokenOf(slot)) as string;
+    const shown = new Set([...ctx.ready.values()].flat());
+    const inHand = (slot: number) =>
+      shown.has(slot) ? card(slot) : tokenOf(slot);
     return {
-      hands: ctx.layout.hands.map((slots) => slots.map(card)),
+      hands: ctx.layout.hands.map((slots) => slots.map(inHand)),
       floor: ctx.layout.floor.map(card),
       deck: ctx.layout.deck.map(card),
       redeals: ctx.attempt,
@@ -403,13 +414,39 @@ export class HwatuCoordinator<
   readyAll(round: number): boolean {
     const ctx = this.rounds.get(round);
     if (!ctx?.readySent) return false;
-    for (const d of this.devices) {
-      const shown = ctx.ready.get(d);
-      if (!shown) return false;
-      if (shown.some((s) => this.device.open(ctx.dealId, s) === null))
-        return false;
-    }
-    return true;
+    return this.devices.every((d) => this.shownBy(ctx, d) === "ok");
+  }
+
+  /** 이 기기가 준비하며 보인 자리가 제 손패의 총통인가. 준비를 알리지 않았거나 아직 다 열리지 않았으면 wait */
+  private shownBy(ctx: RoundCtx, device: number): "ok" | "wait" | "wrong" {
+    const shown = ctx.ready.get(device);
+    if (!shown) return "wait";
+    if (shown.length === 0) return "ok";
+    // 컴퓨터 자리를 맡은 방장 기기는 총통이 여럿일 수 있다. 자리마다 넉 장이다.
+    const fours = ctx.layout.hands
+      .filter((_, seat) => this.deviceOf(seat) === device)
+      .map((slots) => slots.filter((s) => shown.includes(s)))
+      .filter((slots) => slots.length > 0);
+    if (
+      !this.spec.chongtong ||
+      fours.some((slots) => slots.length !== 4) ||
+      fours.flat().length !== shown.length
+    )
+      return "wrong";
+    const months = fours.map((slots) =>
+      slots.map((s) => this.device.open(ctx.dealId, s)),
+    );
+    if (months.flat().includes(null)) return "wait";
+    return months.every((cards) => fourMonth(cards as Card[]) !== null)
+      ? "ok"
+      : "wrong";
+  }
+
+  /** 총통이 아닌 카드를 총통이라고 보인 기기를 짚는다 */
+  private checkShown(ctx: RoundCtx): void {
+    const liar = this.devices.find((d) => this.shownBy(ctx, d) === "wrong");
+    if (liar !== undefined)
+      this.incident({ seat: liar, reason: NOT_CHONGTONG });
   }
 
   /** 다른 기기가 준비를 알렸다(`shown`: 먼저 보인 자리) */
@@ -421,13 +458,17 @@ export class HwatuCoordinator<
       return;
     }
     ctx.ready.set(from, slots);
+    this.checkShown(ctx);
     this.notify();
   }
 
   private earlyReady: { deal: number; from: number; shown: number[] }[] = [];
 
   private check(): void {
-    for (const ctx of this.rounds.values()) this.checkRound(ctx);
+    for (const ctx of this.rounds.values()) {
+      this.checkRound(ctx);
+      this.checkShown(ctx);
+    }
     this.notify();
   }
 
@@ -734,6 +775,13 @@ export function checkHwatuReplay<
       // 방장은 엔진이 읽지 못한 행동을 거절하므로 기록에 남지 않는다.
       return { ok: false, index, seat: 0, reason: UNREADABLE_ACTION };
     }
+    // 방장은 제 엔진이 판을 끝냈을 때만 「계속」을 기록한다. 누른 사람은 그 화면을 믿었을 뿐이다.
+    if (
+      !result.ok &&
+      (entry.action as { type?: unknown }).type === "continue" &&
+      !spec.roundOver(state)
+    )
+      return { ok: false, index, seat: 0, reason: NOT_ROUND_END };
     if (!result.ok)
       return {
         ok: false,
