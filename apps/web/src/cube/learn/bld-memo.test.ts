@@ -17,7 +17,7 @@ import type { PuzzleState, Vec3 } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
 import { BLD_ALGS, BLD_CORNER_TARGETS, BLD_EDGE_TARGETS } from "./bld";
-import { sendCorners, sendEdges } from "./lessons-bld";
+import { BLD_OP, sendCorners, sendEdges } from "./lessons-bld";
 
 const FACES = "URFDLB";
 const NORMAL: Record<string, Vec3> = {
@@ -240,6 +240,22 @@ describe("외우기 규칙만으로 끝까지", () => {
     expect(wrongEdge).toBeGreaterThan(0);
     expect(wrongCorner).toBeGreaterThan(0);
     expect(breaks).toBeGreaterThan(0);
+  });
+
+  it("고리 깨기 문제의 큐브: C, U를 적으면 버퍼 조각이 뒤집힌 채 나오고, 남은 위-뒤 엣지 블럭을 A부터 이어 적으면 맞는다", () => {
+    const step = BLD_OP.lessons
+      .find((l) => l.id === "bld-letters")
+      ?.steps.find((s) => s.quiz?.question.includes("뒤집힌 채 나와"));
+    expect(step?.quiz?.question).toMatch(/^C, U를 적고 나니/);
+    const setup = step?.setup as { alg: string };
+    const s = play(solvedCube(3), setup.alg);
+    const m = memorize(s, EDGE);
+    expect(m).toEqual({
+      letters: ["C", "U", "A", "Q"],
+      bufferCameBackWrong: true,
+      breaks: 1,
+    });
+    expect(isSolved(3, play(s, sendEdges(m.letters.join(" "))))).toBe(true);
   });
 
   it("아래 층 코너가 제자리에서 돌아간 경우도 「아랫면 칸 → 그 칸 스티커의 제자리」 두 글자로 맞는다", () => {
