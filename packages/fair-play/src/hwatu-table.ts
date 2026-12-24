@@ -383,7 +383,7 @@ export class HwatuCoordinator<
 
   /**
    * 이 판을 엔진에 넣는 패: 아직 모르는 카드는 자리 표, 모두에게 열린 카드는 진짜 카드. 손패는 준비와 함께 보인 총통만
-   * 진짜 카드로 넣는다
+   * 진짜 카드로 넣는다. 그 밖의 손패는 이미 열렸어도 자리 표로 두고, 그 카드를 내거나 보일 때 넣는다
    */
   presetFor(round: number): PresetDeal | null {
     const ctx = this.rounds.get(round);
@@ -433,11 +433,11 @@ export class HwatuCoordinator<
       fours.flat().length !== shown.length
     )
       return "wrong";
-    const months = fours.map((slots) =>
+    const cards = fours.map((slots) =>
       slots.map((s) => this.device.open(ctx.dealId, s)),
     );
-    if (months.flat().includes(null)) return "wait";
-    return months.every((cards) => fourMonth(cards as Card[]) !== null)
+    if (cards.flat().includes(null)) return "wait";
+    return cards.every((four) => fourMonth(four as Card[]) !== null)
       ? "ok"
       : "wrong";
   }

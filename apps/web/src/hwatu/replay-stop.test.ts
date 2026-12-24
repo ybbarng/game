@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** 화투 암호화방의 다시 계산은 다음 판 패를 모를 때만 멈춘다 */
-import { checkHwatuReplay } from "@game/fair-play";
+import { checkHwatuReplay, NOT_ROUND_END } from "@game/fair-play";
 import { gostopBeginnerBot } from "@game/gostop-ai";
 import { GOSTOP3_RULES } from "@game/gostop-engine";
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
@@ -78,6 +78,20 @@ describe.each(GAMES)("$name", ({ kit, spec, rules, bot }) => {
       index: opening,
       seat: 0,
       reason: "방장 기록에 규칙에 없는 행동이 있어요.",
+    });
+  });
+
+  it("끝나지 않은 판에 「계속」이 있으면 누른 사람이 아니라 방장을 짚는다", () => {
+    const { log, replay } = played();
+    const early = log.with(1, {
+      seat: 1,
+      action: { type: "continue" },
+    } as never);
+    expect(replay(early, 2)).toEqual({
+      ok: false,
+      index: 1,
+      seat: 0,
+      reason: NOT_ROUND_END,
     });
   });
 });
