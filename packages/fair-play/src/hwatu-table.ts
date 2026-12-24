@@ -1,7 +1,13 @@
 import { cardOf, HWATU_DECK, type PresetDeal } from "@game/hwatu";
 import type { Card } from "@game/mighty-engine";
 
-import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
+import {
+  type Clock,
+  KEY_WAIT_MS,
+  keysLate,
+  OUT_OF_TURN,
+  realClock,
+} from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
 import {
   FairDevice,
@@ -974,6 +980,8 @@ export class HwatuHostTable<
     const deal = this.coordinator.dealOf(round) as number;
     const state = this.hooks.state();
     const hand = this.spec.viewOf(state, seat).hand;
+    // 나이롱뽕 응답 창에서는 아직 정하지 않은 자리 모두다.
+    const due = this.spec.pendingSeats(state).includes(seat);
     let out = action;
     let slots: number[] = [];
     if (this.deviceOf(seat) === 0) {
@@ -990,6 +998,7 @@ export class HwatuHostTable<
         slots.push(slot);
       }
       if (slots.length > 0) {
+        if (!due) return OUT_OF_TURN;
         this.device.reveal(deal, slots, "play");
         out = { ...action, fairSlots: slots } as Action;
       }
@@ -998,6 +1007,7 @@ export class HwatuHostTable<
       slots = Array.isArray(claimed)
         ? claimed.filter((s): s is number => Number.isInteger(s))
         : [];
+      if (slots.length > 0 && !due) return OUT_OF_TURN;
       // 판이 끝나 카드가 다 열렸으면 손패가 자리 표가 아니라 진짜 카드다(판이 끝난 뒤 늦게 닿은 「뽕」은 엔진이 거절한다).
       const holds = (s: number) =>
         hand.includes(tokenOf(s)) ||

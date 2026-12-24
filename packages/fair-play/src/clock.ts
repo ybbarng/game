@@ -31,6 +31,12 @@ export function keysLate(error = "카드가 열리지 않았어요."): {
   return { ok: false, error, why: "keys" };
 }
 
+/** 카드를 여는 행동은 그 사람 차례일 때만 준비한다. 엔진에 넣기 전에 거절한다 */
+export const OUT_OF_TURN = {
+  ok: false,
+  error: "지금은 이 자리의 차례가 아니에요.",
+} as const;
+
 export const realClock: Clock = {
   now: () => Date.now(),
   after(ms, fn) {
