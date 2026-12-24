@@ -205,7 +205,7 @@ export function ReplayView({
             <Ctl
               label="상황판"
               onClick={() => {
-                // 세로 휴대폰 상황판은 손패 목록을 빼고, 손패는 자리 판 아래에 펼쳐 본다.
+                // 세로 휴대폰 상황판은 손패 목록을 빼고, 손패는 판 위에 펼쳐 본다.
                 if (!board && compact) setReveal(true);
                 setBoard((b) => !b);
               }}
@@ -305,7 +305,7 @@ function Board({
   index: number;
   next: { seat: number; action: unknown } | null;
   after: unknown;
-  /** 세로 휴대폰: 아래에 낮게 붙이고, 남의 손패 목록은 빼고(자리 판 아래 펼친 패로 본다) 내 패만 둔다 */
+  /** 세로 휴대폰: 아래에 낮게 붙이고, 남의 손패 목록은 빼고(판 위에 펼친 패로 본다) 내 패만 둔다 */
   compact: boolean;
 }) {
   const { kit } = table;
@@ -323,11 +323,12 @@ function Board({
   return (
     // 오른쪽 위는 게임 화면의 설정 메뉴가 열리는 곳이라 왼쪽에 둔다.
     // 세로 휴대폰은 다른 사람 패와 가운데 턴 카드를 가리지 않게 아래(내 손패 자리)에 낮게 붙인다.
+    // 뒤의 손패가 비치면 글과 겹쳐 읽기 어려워 바탕을 비치지 않게 둔다.
     <aside
       className={cn(
-        "wrap-anywhere fixed z-[400] flex flex-col overflow-y-auto break-keep rounded-2xl bg-black/90 text-sm shadow-2xl",
+        "wrap-anywhere fixed z-[400] flex flex-col overflow-y-auto break-keep rounded-2xl bg-neutral-950 text-sm shadow-2xl",
         compact
-          ? "inset-x-2 bottom-2 max-h-[40dvh] gap-2 bg-black/95 p-2"
+          ? "inset-x-2 bottom-2 max-h-[40dvh] gap-2 p-2"
           : "top-28 left-2 max-h-[calc(100dvh-8rem)] w-80 max-w-[calc(100vw-1rem)] gap-3 p-3",
       )}
       aria-label="상황판"
