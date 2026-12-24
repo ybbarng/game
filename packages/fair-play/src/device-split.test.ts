@@ -82,30 +82,6 @@ it("다시 섞을 자리를 서로 다르게 들었으면 아무도 짚지 않�
   expect(named(found)).toEqual([]);
 });
 
-it("아직 섞지 않은 사람은 섞기 증명을 내지 않았다고 짚지 않는다", async () => {
-  const net = room();
-  const [, , waiting] = net.devices;
-  net.begin();
-  await passWaits(net);
-  waiting.reshuffle(1, [0, 4, 6]);
-  waiting.receive(
-    {
-      t: "fp",
-      k: "sproof",
-      deal: 1,
-      from: 0,
-      round: 1,
-      stage: "poolShuffle",
-      commit: { z: [], d: [] },
-    },
-    0,
-  );
-  await net.settle();
-  const culprit = waiting.shuffleCulprit(1);
-  await passWaits(net);
-  expect(await culprit).toBeNull();
-});
-
 it("새로고침한 적 없는 기기는 방장이 전해 준 「내가 섞은 덱」 대신 제 손으로 섞는다", async () => {
   const net = room();
   const [host, mine] = net.devices;

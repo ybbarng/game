@@ -207,6 +207,8 @@ interface DealCtx {
   inputs: Map<string, { before: string; round: number; print: string }>;
   /** 섞은 덱이 사람마다 다르다. 누가 다르게 보냈는지 가릴 수 없어, 이 판의 섞기로는 아무도 짚지 않는다 */
   split: boolean;
+  /** 내가 전에 섞은 덱을 몰라 다시 섞었다. 남들이 가진 덱과 달라, 이 판에서는 아무도 짚지 않는다 */
+  remixed: boolean;
   /** 진행 중인 사슬 */
   round: number;
   pool: number[] | null;
@@ -512,6 +514,7 @@ export class FairDevice {
       chains: new Map(),
       inputs: new Map(),
       split: false,
+      remixed: false,
       round: 0,
       pool: null,
       published: new Set(),
@@ -1038,12 +1041,24 @@ export class FairDevice {
     chains: readonly string[],
     toldOther = false,
   ): number | null {
-    if (ctx.split || chains.some((key) => this.lacksPrint(ctx, key)))
+    if (
+      ctx.remixed ||
+      ctx.split ||
+      chains.some((key) => this.lacksPrint(ctx, key))
+    )
       return null;
     if (device === 0) return device;
     return toldOther || chains.some((key) => ctx.toldChains.has(key))
       ? null
       : device;
+  }
+
+  /**
+   * 덱의 지문을 견주는 판인가. 둘이 하는 판에는 덱을 서로 다르게 보낼 제3자가 없다. 상대의 증명이 틀렸으면 상대의
+   * 잘못이라 지문이 어떻든 짚는다
+   */
+  private usesPrints(ctx: DealCtx): boolean {
+    return ctx.devices.length > 2;
   }
 
   /** 그 차례 바로 앞 차례(`chains`의 열쇠). 맨 처음이면 null */
@@ -1133,7 +1148,7 @@ export class FairDevice {
   }
 
   private reportSplit(ctx: DealCtx): void {
-    if (ctx.split) return;
+    if (ctx.split || !this.usesPrints(ctx)) return;
     ctx.split = true;
     this.emit("problem", ctx.id, "섞은 덱이 사람마다 달라요.", null);
   }
@@ -1149,6 +1164,7 @@ export class FairDevice {
   ): number | null {
     // 지문을 싣는 화면인데 응답에 지문이 없으면 도전값을 정한 값이 같은지 알 수 없다. 전해 받은 응답은 아래에서 본다.
     if (
+      this.usesPrints(ctx) &&
       this.printing.has(device) &&
       answers.has(device) &&
       !ctx.toldProofs.has(proofId(round, stage, device, "answers")) &&
@@ -1230,13 +1246,23 @@ export class FairDevice {
     }
     const key = `${message.round}:${message.stage}:${message.index}`;
     if (ctx.chains.has(key)) {
+      // 새로고침하기 전에 섞은 열쇠가 저장되지 않아 다시 섞었는데, 돌려받은 예전 덱과 다르다. 남들은 예전 덱으로 이어 했다.
+      if (
+        relayed &&
+        from === this.id &&
+        !this.ownDecksKnown &&
+        !this.restored.has(ctx.id) &&
+        !this.sameChain(ctx, received, from)
+      )
+        ctx.remixed = true;
       // 본인에게 이미 직접 받았으면 처음 것을 쓴다. 다른 사람이 다른 것을 받았으면 이어 섞은 덱의 지문이 다르다.
       if (told || !ctx.toldChains.has(key)) return;
       // 전해 들은 것과 똑같은 것을 본인이 보냈으면 더는 방장의 말이 아니다. 다르면 다른 사람도 저마다 다른 것을 받았을 수 있다.
       if (this.sameChain(ctx, message, from)) {
-        ctx.toldChains.delete(key);
+        // 견주는 동안 따로 돌던 증명 확인이 끝날 수 있어, 표시는 견준 뒤에 지운다.
         this.keepInput(ctx, message, from);
         await this.compareInputs(ctx, key);
+        ctx.toldChains.delete(key);
       } else this.reportSplit(ctx);
       return;
     }
@@ -1276,8 +1302,8 @@ export class FairDevice {
     }
     // 방장이 전해 준 지문은 방장의 말이라 견주지 않는다. 그 사람의 증명이 틀려도 짚지 않으니 견줄 일도 없다.
     if (!told) this.keepInput(ctx, message, from);
-    // 증명 확인보다 늘 먼저다: 증명은 그 사람이 받은 덱과 넘긴 덱을 모두 적은 뒤에야 확인하는데, 둘 가운데 나중 것을 적는 이
-    // 일 안에서 견준다. 그래서 받은 덱이 다른 정직한 사람을 틀린 증명으로 짚지 않는다.
+    // 이 사람이 받은 덱이 내 것과 다른지는 직접 받은 덱이면 섞기 증명 확인을 시작하기 전에 안다: `stepShuffle`도 같은 작업
+    // 줄에서 돌고, 받은 덱과 넘긴 덱을 모두 적은 뒤에야 확인한다. 도전값을 정한 `nc`는 응답에 실린 지문으로 거기서 본다.
     await this.compareInputs(ctx, key);
     this.retryShuffleProofs(ctx, key);
     await this.advance(ctx);
@@ -1296,6 +1322,7 @@ export class FairDevice {
   private lacksPrint(ctx: DealCtx, key: string): boolean {
     const [round, stage, index] = key.split(":") as [string, Stage, string];
     return (
+      this.usesPrints(ctx) &&
       this.printing.has(ctx.devices[Number(index)] as number) &&
       ctx.chains.has(key) &&
       !ctx.toldChains.has(key) &&
@@ -2467,6 +2494,7 @@ export class FairDevice {
     // 그것에서 나왔을 수 있어, 증명이 늦은 사람을 짚지 않는다.
     if (
       ctx.split ||
+      ctx.remixed ||
       ctx.told.size + ctx.toldChains.size + ctx.toldProofs.size > 0
     )
       return null;

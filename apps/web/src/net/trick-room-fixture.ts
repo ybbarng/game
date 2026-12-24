@@ -192,18 +192,18 @@ export function auditsOf(guest: GuestRoom): AuditResult[] {
 
 /**
  * 게임 끝 검증 결과. 열쇠를 기다리는 시간도 지나가게 한다. 기기들이 받은 것을 다 처리한 뒤에만 시계를 넘겨, 계산이 느린
- * 컴퓨터에서도 이미 보낸 열쇠를 놓치지 않는다
+ * 컴퓨터에서도 이미 보낸 열쇠를 놓치지 않는다. 판을 다시 계산하는 것은 기기 밖의 일이라 결과가 나올 때까지 되풀이한다
  */
 export async function verdictIn(
   room: TrickRoom,
   audits: AuditResult[],
 ): Promise<AuditResult[]> {
-  for (let waited = 0; audits.length === 0; waited++) {
-    if (waited > 1_000) throw new Error("검증 결과가 나오지 않는다");
+  const start = Date.now();
+  for (;;) {
     await mighty.settleDevices(room.host, room.guests);
-    if (audits.length > 0) break;
+    if (audits.length > 0) return audits;
+    if (Date.now() - start > 50_000)
+      throw new Error("검증 결과가 나오지 않는다");
     room.clock.advance(KEY_WAIT_MS / 10);
-    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  return audits;
 }
