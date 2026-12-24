@@ -177,7 +177,7 @@ export interface FairVerifyInput {
    * 방장 화면을 믿고 낸 열쇠와, 그 화면을 내 카드로 바꾸는 법(`releaseProblem`). 열리지 않은 판은 누구 열쇠가 없는지 본다
    * (`judgeUnopened`)
    */
-  released?: Pick<ReleaseCheck, "releases" | "openView"> &
+  released?: Pick<ReleaseCheck, "releases" | "decks" | "openView"> &
     Pick<UnopenedRound, "nameOf" | "away"> & {
       oneRound?: boolean;
       owing(round: number): readonly number[];

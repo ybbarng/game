@@ -1910,6 +1910,7 @@ export class GuestRoom<
       hostRounds: this.hostRounds,
       released: {
         releases: fair.releases.items,
+        decks: fair.releases.deckOpenings,
         oneRound: fair.oneRound === true,
         openView: (view: unknown) => fair.openView(view),
         owing: (round: number) => fair.owing(round),

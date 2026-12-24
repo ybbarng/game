@@ -1699,7 +1699,11 @@ export class HwatuGuestSeat<
         this.device.receive(message, from, relayed);
         break;
       case "deck":
-        if (from === 0) this.guardDeck(message);
+        if (from !== 0) break;
+        // 다시 이어져 몰아 받은 지난 요청은 어느 화면에서 연 것인지 모른다.
+        if (!relayed && isStepPromise(message.by))
+          this.releases.deckAsked(roundOfDeal(message.deal), message.by.at);
+        this.guardDeck(message);
         break;
       case "all":
         if (from !== 0) break;

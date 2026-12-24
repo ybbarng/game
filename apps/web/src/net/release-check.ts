@@ -1,4 +1,5 @@
 import {
+  type DeckOpening,
   type EndPromise,
   type KeyRelease,
   NOT_ENDED,
@@ -24,6 +25,8 @@ export interface EndingRules {
  */
 export interface ReleaseCheck {
   releases: readonly KeyRelease[];
+  /** 방장이 더미를 열라고 한 때들(`KeyReleases.deckOpenings`) */
+  decks: readonly DeckOpening[];
   /** 방장 원본 화면을 내 카드로 바꾼다(`KitFairSeat.openView`) */
   openView(view: unknown): unknown;
   /** 다시 계산한 상태들과, 상태마다 만든 내 화면(JSON) */
@@ -43,6 +46,9 @@ export interface ReleaseCheck {
 const FALSE_SCREEN =
   "방장이 실제 진행과 다른 화면을 보내 카드를 미리 열게 했어요.";
 
+export const DECK_TOO_EARLY =
+  "방장이 더미 카드를 쓸 차례가 오기 전에 열었어요.";
+
 const host = (reason: string): FairVerdict => ({ ok: false, seat: 0, reason });
 
 const typeOf = (action: unknown): unknown =>
@@ -57,7 +63,23 @@ export function releaseProblem(input: ReleaseCheck): FairVerdict {
     const verdict = checkRelease(release, input);
     if (!verdict.ok) return verdict;
   }
-  return { ok: true };
+  return input.decks.some((deck) => openedEarly(deck, input))
+    ? host(DECK_TOO_EARLY)
+    : { ok: true };
+}
+
+/**
+ * 더미를 열라고 했을 때 내가 보던 화면이, 그 카드를 쓴다던 걸음 바로 앞의 화면이 아닌가. 방장은 화면을 보낸 뒤에 다음 걸음을
+ * 준비하고, 메시지는 보낸 차례대로 닿는다. 그 걸음까지 다시 계산하지 못했으면 모른다
+ */
+function openedEarly(
+  { at, view }: DeckOpening,
+  { replayed, openView }: ReleaseCheck,
+): boolean {
+  const due = replayed[at];
+  return (
+    due !== undefined && JSON.stringify(openView(JSON.parse(view))) !== due
+  );
 }
 
 function checkRelease(release: KeyRelease, input: ReleaseCheck): FairVerdict {
