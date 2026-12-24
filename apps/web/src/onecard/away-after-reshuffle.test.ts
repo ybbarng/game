@@ -8,6 +8,7 @@ import type { OnecardDeck } from "@game/fair-play";
 import { expect, it } from "vitest";
 
 import { type AnyGuest, setupHwatu, until } from "@/hwatu/fair-room-fixture";
+import { HOST_WITHHELD } from "@/net/end-verdict";
 import { type AuditResult, GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { hidesHostKeys, losesUntilBack } from "@/net/unopened-round-fixture";
@@ -107,13 +108,10 @@ it("다시 섞은 카드를 열어 주지 못하고 끊긴 참가자가 있으�
   expect(room.incidents).toEqual([]);
 });
 
-it("방장도 다시 섞은 카드를 열어 주지 않았으면, 끊긴 참가자 탓으로 돌리지 않는다", async () => {
+it("방장이 다시 섞은 카드를 치는 동안 열어 놓고 끝에 나머지를 숨겼으면, 끊긴 참가자 탓이 아니라 방장을 짚는다", async () => {
   const room = await losesSecondAtEnd({ hostHides: true });
   expect(await verdictAfterQuit(room)).toEqual([
-    {
-      ok: true,
-      unchecked: "카드가 다 열리지 않아 이 판을 확인하지 못했어요.",
-    },
+    { ok: false, reason: HOST_WITHHELD },
   ]);
   expect(room.incidents).toEqual([]);
 });

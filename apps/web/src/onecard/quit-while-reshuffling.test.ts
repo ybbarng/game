@@ -17,6 +17,7 @@ import {
   hidesHostKeys,
   losesUntilBack,
   neverSends,
+  opensOneHostKey,
 } from "@/net/unopened-round-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
@@ -127,6 +128,17 @@ it.each<[string, Spoil, object]>([
       return () => deck.segmentReady(1, pieces.length);
     },
     HALF_OPEN,
+  ],
+  [
+    "다시 섞은 카드의 제 열쇠를 일부만 낸 방장은 섞기가 끝난 것을 알았으니 짚는다",
+    ({ host, guest }) => {
+      const { deck } = guest.fair as unknown as { deck: OnecardDeck };
+      const pieces = deck.dealsOf(1);
+      const again = (deal: number) => !pieces.includes(deal);
+      const half = opensOneHostKey(host as never, again);
+      return () => half.count() > 0;
+    },
+    { ok: false, reason: HOST_WITHHELD },
   ],
 ])(
   "파산할 한 장을 먹으려고 다시 섞는 중에 그만두기: %s",

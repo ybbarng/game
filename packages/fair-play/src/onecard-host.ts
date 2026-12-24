@@ -745,6 +745,8 @@ export class OnecardGuestSeat<
   private readonly logs = new Map<number, OnecardLogged<Action>[]>();
   private readonly verified = new Set<number>();
   private started = false;
+  /** 끝까지 친 게임의 끝 화면을 받았다(그만둔 화면은 아니다) */
+  private finished = false;
   /** 받은 차례대로, 앞서 온 열쇠를 다 처리한 뒤에 보는 방장 알림(더미 열기·다시 섞기) */
   private control: Promise<void> = Promise.resolve();
   /** 열쇠를 모두 공개하기로 했다. 앞서 온 열쇠를 처리하느라 공개가 조금 늦어도 여기서 안다 */
@@ -836,9 +838,17 @@ export class OnecardGuestSeat<
     const quit = this.pieceAtQuit();
     const late = this.deck.dealsOf(ROUND).flatMap((piece) => {
       const devices = this.device.othersOwing(piece);
-      return piece === quit && devices.includes(0) ? [] : devices;
+      const unsure =
+        piece === quit && devices.includes(0) && !this.hostOpenedAny(piece);
+      return unsure ? [] : devices;
     });
     return [...new Set(late)];
+  }
+
+  /** 방장이 이 조각의 열쇠를 한 장이라도 냈다 */
+  private hostOpenedAny(piece: number): boolean {
+    const ledger = this.device.ledger(piece);
+    return ledger?.deck.some((_, slot) => ledger.has(slot, 0)) ?? false;
   }
 
   /** 섞은 덱이 없는 기기. 앞 조각부터 본다 */
@@ -854,7 +864,7 @@ export class OnecardGuestSeat<
   /**
    * 그만둔 게임에서 마지막으로 다시 섞은 조각. 그 조각의 방장 열쇠는 없는 것이 정상일 수 있다. 내 기기에서는 다 섞었어도
    * 마지막 단계가 방장에게 닿기 전에 그만뒀을 수 있다. 방장은 다 섞기 전에 더미를 열라고 하니 그 요청으로는 가리지 못한다.
-   * 방장이 제 열쇠를 냈으면 섞기는 끝났으니, 남은 기기가 열지 않은 것이다
+   * 방장이 제 열쇠를 한 장이라도 냈으면 섞기가 끝난 것을 알았으니, 덜 낸 기기가 방장이어도 그대로 말한다
    */
   private pieceAtQuit(): number | null {
     if (!isRetired(this.last)) return null;
@@ -903,7 +913,10 @@ export class OnecardGuestSeat<
     if (back) this.deck.incident({ seat: 0, reason: back });
     this.last = view;
     // 끝까지 친 게임은 방장이 달라고 하지 않아도(그 요청을 놓쳤어도) 모두 연다.
-    if (isOver(view) && !isRetired(view)) this.openAll();
+    if (isOver(view) && !isRetired(view)) {
+      this.finished = true;
+      this.openAll();
+    }
     this.requests.seen(view, resync);
     this.queue.push({ view, events: resync ? [] : events });
     // 끝까지 친 게임은 덱을 모두 여니 기다린다. 그만둔 게임이면 앞에 붙잡아 둔 화면(방금 먹은 카드를 기다리던 것)도
@@ -1035,6 +1048,14 @@ export class OnecardGuestSeat<
           }
           const { segment, cards } = message;
           if (segment >= this.piece) {
+            // 끊긴 사이 놓친 다시 섞기는 늘 화면보다 먼저 온다. 끝 화면 뒤에 오는 새 섞기는 다시 계산을 막으려는 것이다.
+            if (this.finished) {
+              this.deck.incident({
+                seat: 0,
+                reason: "방장이 끝난 게임의 카드를 다시 섞으려 했어요.",
+              });
+              break;
+            }
             this.piece = segment + 1;
             this.opening = false;
             this.asked = false;

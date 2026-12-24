@@ -1,5 +1,7 @@
 /** 시험 도우미: 고친 방장 기기·열리지 않는 판을 흉내 낸다(게임 끝 검증 시험, docs/13 4절) */
 
+import type { FairDevice } from "@game/fair-play";
+
 import type { BusyCoordinator } from "./fair-bar";
 import type { HostStore } from "./host-store";
 
@@ -210,6 +212,22 @@ export function hidesHostKeys(
       send({ ...(m as object), items: kept }, to);
     } else if (!own(m)) send(m, to);
   };
+}
+
+/** 고친 방장: `when`에 맞는 섞기(번호)를 다 열 때 제 열쇠를 한 장만 낸다. `count`는 그렇게 낸 수 */
+export function opensOneHostKey(
+  host: { fair: unknown },
+  when: (deal: number) => boolean,
+): { count(): number } {
+  const { device } = host.fair as { device: FairDevice };
+  const reveal = device.reveal.bind(device);
+  let count = 0;
+  device.reveal = (deal, slots, reason) => {
+    const few = reason === "audit" && when(deal);
+    if (few) count++;
+    reveal(deal, few ? slots.slice(0, 1) : slots, reason);
+  };
+  return { count: () => count };
 }
 
 /** 고친 방장: 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)에서 `from`의 섞은 덱 가운데 `when`에 맞는 섞기의 것을 뺀다 */

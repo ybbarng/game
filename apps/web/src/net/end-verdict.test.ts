@@ -95,6 +95,15 @@ describe("열리지 않은 판이 있는 게임의 결과", () => {
       HOST,
     ],
     [
+      "끝까지 친 뒤에 다시 섞다 그만둔 것처럼 꾸몄다",
+      {
+        gave: [2],
+        finished: FINISHED,
+        shuffling: { device: 1, atQuit: true },
+      },
+      OMITTED,
+    ],
+    [
       "열쇠가 다 있는데 끝난 판이 열리지 않는다",
       { finished: FINISHED },
       NOBODY,
