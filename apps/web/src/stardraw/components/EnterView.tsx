@@ -13,6 +13,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { play } from "@/game/sound";
+import { useLater } from "@/lib/use-later";
 import { astronautOf, residentPhrase } from "../astronaut/identity";
 import {
   clearDraft,
@@ -186,6 +187,7 @@ export function EnterView({
   }, [open, status.round]);
   /** 쓰다 만 예측서(다른 때 고르다 만 별). 첫 그리기 뒤에 읽는다 */
   const [draft, setDraft] = useState<DraftPaper | null>(null);
+  const later = useLater(services.clock);
   useEffect(() => {
     if (initialPicked.length === 0)
       setDraft(loadDraft(services.ns, services.ledger.id()));
@@ -213,14 +215,11 @@ export function EnterView({
     }
     setPicked([]);
     nums.forEach((n, i) => {
-      window.setTimeout(
-        () => {
-          setPicked((p) => (p.includes(n) || p.length >= 6 ? p : [...p, n]));
-          setFocus(n);
-          play("beep");
-        },
-        400 + i * 380,
-      );
+      later(400 + i * 380, () => {
+        setPicked((p) => (p.includes(n) || p.length >= 6 ? p : [...p, n]));
+        setFocus(n);
+        play("beep");
+      });
     });
   };
   // 데모는 실제 패스키 대신 화면 안 흉내 시트를 쓴다: 패스키를 못 쓰는 환경 안내로 막지 않는다

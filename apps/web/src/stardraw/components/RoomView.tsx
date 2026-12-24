@@ -21,6 +21,7 @@ import {
   useState,
 } from "react";
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 import {
   bestRank,
   hillFaces,
@@ -107,6 +108,8 @@ const HOLD_MS = 500;
 /** 말을 길게 누름(신고·국장 조치). 풍등과 당첨 소감이 같이 쓴다. onHold가 없으면 누를 수 없다 */
 function useHold(lantern: Lantern, onHold: ((l: Lantern) => void) | undefined) {
   const hold = useRef(0);
+  // 누르고 있는 동안 말이 사라지면(풍등이 다 떠오름) 창을 열지 않는다
+  useEffect(() => () => window.clearTimeout(hold.current), []);
   if (!onHold) return {};
   return {
     onPointerDown: () => {
@@ -312,6 +315,8 @@ export function RoomView({
 }) {
   const client = useMemo(() => new RoomClient(api, round), [api, round]);
   const clock = useMemo(() => roomClock(client, device), [client, device]);
+  /** 풍등·별똥별·반짝임 타이머. 관측지를 떠나면 모두 끈다 */
+  const later = useLater(device);
   const schedule = services.ledger.schedule;
   const times = roundTimes(schedule, round);
   const drawAt = drandTime(drandRoundForClose(times.closesAt));
@@ -593,14 +598,14 @@ export function RoomView({
       ...slots.current.filter((s) => s.at > now - LANTERN_CLEAR_MS),
       { x, at },
     ];
-    device.after(at - now, () => {
+    later(at - now, () => {
       const next = [
         ...lanternsRef.current.filter((l) => l.from !== from),
         { key, id, from, text, x, lane: 0, at, ...(hill ? { hill } : {}) },
       ].slice(-LANTERNS);
       lanternsRef.current = next;
       setLanterns(next);
-      device.after(LANTERN_MS, () => {
+      later(LANTERN_MS, () => {
         lanternsRef.current = lanternsRef.current.filter((l) => l.key !== key);
         setLanterns(lanternsRef.current);
       });
@@ -622,7 +627,7 @@ export function RoomView({
         },
       ].slice(-12),
     );
-    device.after(kind === "meteor" ? METEOR_MS : 2200, () =>
+    later(kind === "meteor" ? METEOR_MS : 2200, () =>
       setSparks((s) => s.filter((x) => x.key !== key)),
     );
   };
@@ -640,8 +645,7 @@ export function RoomView({
     }
     all.forEach(([kind, to], i) => {
       if (i === 0) spark(kind, to);
-      else
-        device.after((i * CHEER_SPREAD_MS) / all.length, () => spark(kind, to));
+      else later((i * CHEER_SPREAD_MS) / all.length, () => spark(kind, to));
     });
   };
 
@@ -812,7 +816,7 @@ export function RoomView({
     setPass(got.pass);
     setMe(got.id);
     // 쓰던 말 그대로 입력 칸으로
-    window.setTimeout(() => inputRef.current?.focus(), 0);
+    later(0, () => inputRef.current?.focus());
     return got.pass;
   };
 

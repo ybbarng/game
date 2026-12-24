@@ -306,6 +306,34 @@ describe("관측지 기기 시계", () => {
     expect(meteors()).toBe(CHEER_METEORS_MAX - 1);
   });
 
+  it("관측지를 떠나면 풍등·별똥별·펼치던 응원의 타이머가 하나도 남지 않는다", async () => {
+    const clock = new ManualClock();
+    const people = ["a", "b"].map((id, i) => ({
+      id,
+      pub: toBase64Url(new Uint8Array(33).fill(i + 1)),
+      entered: false,
+    }));
+    const at = Date.now();
+    const { view } = renderWith(clock, () =>
+      body(
+        hello(people) +
+          ev({ type: "say", id: "1-1", from: "a", text: "첫 말", at }) +
+          ev({ type: "say", id: "1-2", from: "b", text: "둘째 말", at }) +
+          ev({ type: "cheers", meteor: 3, twinkle: {} }),
+      ),
+    );
+    // 풍등 하나가 떠 있고, 둘째 풍등과 남은 응원은 차례를 기다리고, 첫 별똥별은 하늘에 있다
+    await waitFor(() => {
+      act(() => clock.advance(0));
+      expect(view.container.querySelector("[data-lantern='a']")).not.toBeNull();
+      expect(view.container.querySelector("[data-room-meteor]")).not.toBeNull();
+    });
+    // 첫 풍등 사라짐, 둘째 풍등 뜨기, 첫 별똥별 사라짐, 남은 별똥별 둘
+    expect(clock.pending()).toBe(5);
+    view.unmount();
+    expect(clock.pending()).toBe(0);
+  });
+
   it("스트림이 끊기면 2초 뒤에 다시 잇는다", async () => {
     const clock = new ManualClock();
     const { events } = renderWith(clock, () => body(hello(), true));
