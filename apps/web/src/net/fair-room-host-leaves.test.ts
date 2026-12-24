@@ -119,7 +119,10 @@ it("부정을 찾은 참가자가 새로고침한 뒤 방장이 나가도 통과
 it("방장이 다른 게임 번호를 말해도 새로고침하기 전에 찾은 부정은 남는다", () =>
   leavesAfterIncident(5));
 
-async function leavesAfterIncident(gameNo?: number) {
+it("시작할 때 들은 값을 남기지 않던 탭이어도 새로고침하기 전에 찾은 부정은 남는다", () =>
+  leavesAfterIncident(5, true));
+
+async function leavesAfterIncident(gameNo?: number, oldTab = false) {
   const room = await setupHwatu({
     kit: nyrongppongRoomKit,
     rules: onlineRules({ ...NYRONGPPONG_RULES, players: 2, rounds: 1 }),
@@ -137,7 +140,11 @@ async function leavesAfterIncident(gameNo?: number) {
   const reason = "보낸 열쇠가 약속과 달라요.";
   guest.fair?.coordinator.incident({ seat: 0, reason });
   if (gameNo) saysGameNo(host as never, gameNo);
-  const { audits } = await reloadGuest(room, guest);
+  if (oldTab) Object.assign(guest, { startFacts: undefined });
+  // 몇 번째 게임인지 모르는 탭은 남긴 카드 열쇠를 되살리지 않아 화면을 받지 못한다.
+  const { audits } = await reloadGuest(room, guest, (g) =>
+    oldTab ? g.fair !== null : g.match !== null,
+  );
   await host.finish();
   host.close();
   await until(() => audits.length > 0, "게임 끝 검증");

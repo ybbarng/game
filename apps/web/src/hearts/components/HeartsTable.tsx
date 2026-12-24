@@ -25,7 +25,7 @@ import {
 import { BAR_BUTTON, GameSettingsMenu } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
 import { TableOnlineAlerts } from "@/components/OnlineAlerts";
-import { OpenHand } from "@/components/OpenHand";
+import { OPEN_CHIP, OpenHand } from "@/components/OpenHand";
 import { PlayingCard } from "@/components/PlayingCard";
 import { ActionButton, Panel, PanelButtons } from "@/components/panels/common";
 import { ResultBanner } from "@/components/ResultBanner";
@@ -53,6 +53,7 @@ import {
   type Point,
 } from "@/layout/compute-layout";
 import { endPanelPlace, HEARTS_END } from "@/layout/end-panel";
+import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -171,15 +172,27 @@ export function HeartsTable({
   // 넘긴 카드는 모두 고를 때까지 엔진 손패에 남아 있다. 화면에서는 손패에서 빼 따로 보인다.
   const outgoing = view.phase === "passing" ? (view.myPass ?? sentPass) : null;
   const hand = sortHearts(view.hand).filter((c) => !outgoing?.includes(c));
-  const layout =
-    stage.width > 0
-      ? computeLayout({
-          width: stage.width,
-          height: stage.height,
-          playerCount: 4,
-          handCount: Math.max(hand.length, 1),
+  const layoutInput = {
+    width: stage.width,
+    height: stage.height,
+    playerCount: 4,
+    handCount: Math.max(hand.length, 1),
+  };
+  // 다시 보기에서 모든 패를 펼치면 서로 가리지 않는 자리로 옮긴다. 판이 끝나면 평소 자리다. 도중에 그만둔 게임은 패가
+  // 남아 있지만 결과 상자가 뜨니 펼치지 않는다
+  const ended = view.phase === "roundEnd" || view.phase === "gameOver";
+  const open =
+    !ended && openHands?.some((cards) => cards.length > 0) && stage.width > 0
+      ? openHandsLayout({
+          ...layoutInput,
+          fullHand: 13,
+          counts: [13, 13, 13, 13],
+          chip: OPEN_CHIP,
+          played: true,
         })
       : null;
+  const layout =
+    open?.layout ?? (stage.width > 0 ? computeLayout(layoutInput) : null);
 
   const acting = canActHearts({ queue, view, shownTrick, dealing });
   const decision = acting ? view.decision : null;
@@ -219,6 +232,7 @@ export function HeartsTable({
         y: layout.center.y + layout.center.h / 2,
       }
     : { x: 0, y: 0 };
+  const effectAt = open?.effectAt ?? tableCenter;
   // 미션 띠는 막대 바로 아래 가운데에 둔다. 맞은편 자리(낸 카드 포함)를 가리면
   // 가로 화면은 그 왼쪽 빈 곳으로 좁히고, 세로 화면은 그 아래로 내린다.
   const missionPlace = (() => {
@@ -447,16 +461,17 @@ export function HeartsTable({
             </button>
           </TableBar>
 
-          {/* 다른 사람 손패(뒷면). 다시 보기에서 펼치면 자리 판 아래에 칩으로 보인다 */}
+          {/* 다른 사람 손패(뒷면). 다시 보기에서 펼치면 `openHandsLayout`이 정한 자리에 칩으로 보인다 */}
           {openHands &&
             [1, 2, 3].map((offset) => {
               const seat = (me + offset) % 4;
-              const p = layout.seats[offset]?.plate;
-              return p ? (
+              const box = open?.boxes[offset];
+              return box ? (
                 <OpenHand
                   key={`open-${seat}`}
+                  owner={seatName(seat)}
                   cards={openHands[seat] ?? []}
-                  rect={p}
+                  rect={box}
                 />
               ) : null;
             })}
@@ -494,6 +509,7 @@ export function HeartsTable({
             return (
               <SeatPlate
                 key={seat}
+                seat={seat}
                 rect={p}
                 name={seatName(seat)}
                 handCount={view.handCounts[seat] ?? 0}
@@ -599,15 +615,18 @@ export function HeartsTable({
                 />
               );
             }),
-            // 넘긴 카드: 받을 사람 쪽으로 조금 옮겨 모아 둔다.
+            // 넘긴 카드: 받을 사람 쪽으로 조금 옮겨 모아 둔다. 모든 패를 펼쳤으면 패에 가리지 않게 내가 낸 카드 자리에 둔다
             ...(outgoing && passTo !== null
               ? outgoing.map((card, i) => {
                   const toward = plateCenter(passTo);
-                  const base = {
-                    x: myPile.x + (toward.x - myPile.x) * 0.55,
-                    y: myPile.y + (toward.y - myPile.y) * 0.55,
-                  };
                   const { w, h } = layout.trick.card;
+                  const mine = open && layout.trick.slots[0];
+                  const base = mine
+                    ? { x: mine.x + (open.gathered ? w * 0.5 : 0), y: mine.y }
+                    : {
+                        x: myPile.x + (toward.x - myPile.x) * 0.55,
+                        y: myPile.y + (toward.y - myPile.y) * 0.55,
+                      };
                   return (
                     <PlayingCard
                       key={card}
@@ -700,7 +719,7 @@ export function HeartsTable({
                       넘기기
                     </ActionButton>
                   </Panel>
-                ) : outgoing ? (
+                ) : outgoing && !open?.gathered ? (
                   <p className="text-center text-sm opacity-80">
                     다른 사람이 카드를 고르는 중…
                   </p>
@@ -728,8 +747,9 @@ export function HeartsTable({
           {effect && (
             <div
               key={seq}
+              data-effect
               className={cn(
-                "effect-pop pointer-events-none absolute z-[250] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-2xl px-5 py-2 font-black text-xl shadow-2xl",
+                "effect-pop wrap-anywhere pointer-events-none absolute z-[250] w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 break-keep rounded-2xl px-5 py-2 text-center font-black text-xl shadow-2xl",
                 effect.tone === "gold" &&
                   "bg-gradient-to-b from-amber-200 to-amber-400 text-amber-950",
                 effect.tone === "red" &&
@@ -737,7 +757,7 @@ export function HeartsTable({
                 effect.tone === "info" && "bg-black/75 text-white",
               )}
               style={{
-                left: tableCenter.x,
+                left: effectAt.x,
                 top: layout.center.y + layout.center.h * 0.25,
               }}
             >

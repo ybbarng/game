@@ -386,11 +386,7 @@ export function RoomScreen<
         ? null
         : `${who}: ${result.reason ?? "알 수 없는 문제"}`;
       if (failure) useStore.setState({ invalid: failure });
-      // 새 게임의 결과가 나왔으니 앞 게임의 문제는 내린다.
-      useFairBar.setState({
-        invalidBefore: null,
-        ...(failure ? {} : { unchecked: auditCaveat(result) }),
-      });
+      else useFairBar.setState({ unchecked: auditCaveat(result) });
       const gameNo = session.guest?.gameNo ?? 1;
       recordAudit(roomGameKey(roomCode, gameNo), failure, result);
       // 기다리던 내 기록을 확정하거나(통과) 버린다(실패, 복기에는 무효 표시).

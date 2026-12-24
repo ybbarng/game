@@ -87,7 +87,7 @@ export interface Layout {
   actions: Rect | null;
 }
 
-/** 자리 판을 아무리 줄여도 지키는 높이. 가장 촘촘한 네 줄(42px)과 위아래 테두리(2px)다 */
+/** 자리 판을 아무리 줄여도 지키는 높이. 석 줄(13+11+11)과 줄 사이·위아래에 2px 안팎, 테두리 2px다 */
 export const PLATE_MIN_H = 44;
 /**
  * 내 자리 판의 가장 좁은 폭. 「나 프렌드 선」과 「점수 20장 … -6400」이 두 줄에 들어간다(320px 화면에서 옆에 「내 차례」 안내가
@@ -108,17 +108,15 @@ const PLATE_INLINE_TAG_W = 118;
 const PLATE_CARDS_H = 58;
 /** 점수 카드 그림까지 드는 높이: 표시를 제 줄에 둔 좁은 판. 15+12+12+16과 줄 사이 3, 위 여백 2, 테두리 2 */
 const NARROW_CARDS_H = 62;
-/** 좁은 판의 네 줄이 보통 줄 높이로 드는 높이. 15+12+12+12와 줄 사이 3, 테두리 2 */
-const NARROW_SNUG_H = 56;
-/** 자리 판끼리 겹칠 때 폭보다 먼저 낮춰 보는 높이. 마지막 둘은 가장 촘촘한 네 줄(12+10+10+10)로 그린다 */
-const PLATE_LOWER_H = [60, NARROW_SNUG_H, 51, 46];
+/** 자리 판끼리 겹칠 때 폭보다 먼저 낮춰 보는 높이. 점수 카드 그림 없이 석 줄(13+11+11)로 그린다 */
+const PLATE_LOWER_H = [60, 56, 51, 46];
 
 export interface PlateRows {
   /** 「주공」·「프렌드」를 이름 옆 대신 셋째 줄에 둔다 */
   stacked: boolean;
   /** 점수 카드 그림이 들어간다. 아니면 「점수 N장」 */
   cards: boolean;
-  /** 줄 높이: 넉넉함(글자 기본값) · 글자에 맞춤 · 가장 촘촘함 */
+  /** 줄 높이: 넉넉함(글자 기본값) · 글자에 맞춤 · 가장 촘촘함(내 판만) */
   density: "roomy" | "snug" | "tight";
 }
 
@@ -128,9 +126,7 @@ export function plateRows({ w, h }: Size, mine: boolean): PlateRows {
   const cards = h >= (stacked ? NARROW_CARDS_H : PLATE_CARDS_H);
   if (mine)
     return { stacked, cards, density: h <= MY_PLATE_LOW_H ? "tight" : "roomy" };
-  if (stacked)
-    return { stacked, cards, density: h < NARROW_SNUG_H ? "tight" : "snug" };
-  return { stacked, cards, density: cards ? "roomy" : "snug" };
+  return { stacked, cards, density: cards && !stacked ? "roomy" : "snug" };
 }
 
 /** 뒷면 부채가 자리 판 끝에서 판 쪽으로 나오는 길이(카드 높이 배): 가운데 0.22 + 반 장 */

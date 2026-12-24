@@ -5,6 +5,7 @@ import { heuristicBot, intermediateBot } from "@game/mighty-ai";
 import { presetRules, type RuleSet } from "@game/mighty-engine";
 
 import { mightyRoomKit } from "@/game/mighty-fair-table";
+import { memoryFairStore } from "@/hwatu/fair-room-fixture";
 
 import { closeWhenDone } from "./close-when-done";
 import { type AuditResult, GuestRoom } from "./guest-room";
@@ -103,6 +104,7 @@ export async function openRoom(
   const hostFingerprint = await host.fingerprint();
   const audits: AuditResult[] = [];
   const guests: GuestRoom[] = [];
+  const stores = new Map<GuestRoom, ReturnType<typeof memoryFairStore>>();
   closeWhenDone({ close: () => host.close() }, [
     {
       leave: () => {
@@ -120,6 +122,9 @@ export async function openRoom(
       testRandom?: ReturnType<typeof random.guest>;
     } = {},
   ) => {
+    // 자리 토큰이 같으면 같은 탭이라 남긴 것도 같다.
+    const before = guests.findLast((g) => kept.token && g.token === kept.token);
+    const fairStore = (before && stores.get(before)) ?? memoryFairStore();
     const guest = new GuestRoom({
       kit: mightyRoomKit,
       transport: net.join(id),
@@ -128,9 +133,11 @@ export async function openRoom(
       token: null,
       hostFingerprint,
       testRandom: random.guest(0),
+      fairStore,
       ...kept,
     });
     guests.push(guest);
+    stores.set(guest, fairStore);
     return guest;
   };
   const hear = (guest: GuestRoom) => {

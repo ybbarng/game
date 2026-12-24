@@ -45,6 +45,14 @@ describe("한 판 더를 준비할 때 앞 게임의 문제", () => {
       invalidBefore: null,
     });
   });
+
+  it("참가자가 닫은 뒤에는 앞 게임으로 되돌려도 다시 띄우지 않는다", () => {
+    startNext(problem);
+    const back = startNext(null);
+    useFairBar.setState({ invalidBefore: null });
+    back();
+    expect(before()).toBeNull();
+  });
 });
 
 const NAMES = ["민준", "지호", "하은"];

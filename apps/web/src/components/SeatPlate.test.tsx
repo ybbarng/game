@@ -48,6 +48,38 @@ it("둘이 하는 마이티는 받은 카드가 줄을 넘으면 몇 턴을 이�
   expect(screen.queryByText("점수 5장")).toBeNull();
 });
 
+/** 낮은 자리 판(높이 44)의 줄마다 적힌 글 */
+function lowPlateRows(
+  w: number,
+  over: { pointCount?: number; declarer?: boolean; friend?: boolean },
+) {
+  const { container } = render(
+    <SeatPlate
+      rect={{ x: 0, y: 0, w, h: 44 }}
+      name="지호"
+      handCount={2}
+      active={false}
+      points={[]}
+      money={100}
+      {...over}
+    />,
+  );
+  return [...(container.firstElementChild?.children ?? [])].map(
+    (row) => row.textContent,
+  );
+}
+
+it.each([
+  ["아무것도 없을 때", 120, {}, ["지호", "2장1000", ""]],
+  ["점수", 120, { pointCount: 2 }, ["지호", "2장1000", "점수 2장"]],
+  ["넓은 판의 주공", 120, { declarer: true }, ["지호주공", "2장1000", ""]],
+  ["좁은 판의 주공", 77, { declarer: true }, ["지호", "2장1000", "주공"]],
+  ["좁은 판의 프렌드", 77, { friend: true }, ["지호", "2장1000", "프렌드"]],
+  ["좁은 판의 점수", 77, { pointCount: 2 }, ["지호", "2장1000", "점수 2장"]],
+])("낮은 자리 판은 붙은 것과 상관없이 늘 석 줄이다: %s", (_, w, over, rows) => {
+  expect(lowPlateRows(w, over)).toEqual(rows);
+});
+
 /** 폭 320 무대의 `x`에 있는 이름표에 폭 140 말풍선을 띄웠을 때 말풍선의 왼쪽·오른쪽 끝 */
 function bubbleAt(x: number): [number, number] {
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(140);
