@@ -384,7 +384,11 @@ export function RoomScreen<
         ? null
         : `${who}: ${result.reason ?? "알 수 없는 문제"}`;
       if (failure) useStore.setState({ invalid: failure });
-      else useFairBar.setState({ unchecked: auditCaveat(result) });
+      // 새 게임의 결과가 나왔으니 앞 게임의 문제는 내린다.
+      useFairBar.setState({
+        invalidBefore: null,
+        ...(failure ? {} : { unchecked: auditCaveat(result) }),
+      });
       const gameNo = session.guest?.gameNo ?? 1;
       recordAudit(roomGameKey(roomCode, gameNo), failure, result);
       // 기다리던 내 기록을 확정하거나(통과) 버린다(실패, 복기에는 무효 표시).
@@ -567,7 +571,10 @@ export function RoomScreen<
           cleared?.();
           cleared = null;
         });
-        guest.on("kicked", () => setPhase("kicked"));
+        guest.on("kicked", () => {
+          setPhase("kicked");
+          useRematch.setState({ role: null });
+        });
         useRematch.setState({ role: "guest", busy: false, start: null });
         guest.on("hostLeft", () => {
           useStore.setState({ hostLeft: true, reconnecting: false });
@@ -578,15 +585,14 @@ export function RoomScreen<
         guest.on("rematch", (_gameNo, problem) => {
           started.current = false;
           const { invalid, notice } = useStore.getState();
-          const { incident, unchecked } = useFairBar.getState();
-          cleared = () => {
-            useStore.setState({ invalid, notice });
-            useFairBar.setState({ incident, unchecked, invalidBefore: null });
-          };
+          const back = useFairBar.getState().startNext(invalid);
+          // 새 게임을 하지 않은 채 또 왔으면 이미 지운 화면이다. 처음 지운 것을 남겨 둔다.
+          if (!cleared || problem)
+            cleared = () => {
+              useStore.setState({ invalid, notice });
+              back();
+            };
           useStore.setState({ invalid: null, notice: null });
-          useFairBar.getState().clearRound();
-          // 앞 게임을 끝내지 않고 새 게임을 시작한 것은 지금 막 알았다. 새 게임에서도 보인다.
-          useFairBar.setState({ invalidBefore: problem ? invalid : null });
         });
         guest.on("connection", (state) => {
           // 나간 것으로 봤던 방장이 돌아올 수도 있다
@@ -603,6 +609,7 @@ export function RoomScreen<
           if (e === OTHER_GAME_ROOM) {
             setError(e);
             setPhase("error");
+            useRematch.setState({ role: null });
           }
         });
         guest.on("audit", (result) => {

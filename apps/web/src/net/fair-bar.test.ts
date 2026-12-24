@@ -1,6 +1,35 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { lateKeysText } from "./fair-bar";
+import { lateKeysText, useFairBar } from "./fair-bar";
+
+describe("한 판 더를 준비할 때 앞 게임의 문제", () => {
+  const problem = "나: 방장이 공개한 기록이 내가 본 화면과 달라요.";
+  const { startNext } = useFairBar.getState();
+  const before = () => useFairBar.getState().invalidBefore;
+  beforeEach(() => useFairBar.getState().reset());
+
+  it("앞 게임의 검증 실패를 새 게임으로 넘긴다", () => {
+    startNext(problem);
+    expect(before()).toBe(problem);
+  });
+
+  it("새 게임을 하지 않은 채 한 판 더가 또 와도 남는다", () => {
+    startNext(problem);
+    startNext(null);
+    expect(before()).toBe(problem);
+  });
+
+  it("앞 게임으로 되돌리면 넘긴 것을 거두고 지운 표시를 되살린다", () => {
+    useFairBar.setState({ unchecked: "게임이 도중에 끝났어요." });
+    const back = startNext(problem);
+    expect(useFairBar.getState().unchecked).toBeNull();
+    back();
+    expect(useFairBar.getState()).toMatchObject({
+      unchecked: "게임이 도중에 끝났어요.",
+      invalidBefore: null,
+    });
+  });
+});
 
 const NAMES = ["민준", "지호", "하은"];
 const nameOf = (seat: number) => NAMES[seat] ?? "";
