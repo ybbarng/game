@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { ALERT_SLOT } from "@/components/OnlineAlerts";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
 import {
   MISSION_PAD_TOP,
@@ -96,7 +97,7 @@ export function BoardTable({
           <div
             data-board-alerts
             // 알릴 것이 없으면 줄도 차지하지 않는다
-            className={cn(row, "order-3 empty:hidden landscape:order-none")}
+            className={cn(row, ALERT_SLOT, "order-3 landscape:order-none")}
           >
             {alerts}
           </div>

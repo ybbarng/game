@@ -249,9 +249,7 @@ test("방장이 규칙과 방 종류를 바꾸고 곧바로 시작하면, 다른
   await host.getByRole("button", { name: "신촌 5마" }).click();
   await host.getByRole("button", { name: "일반방으로" }).click();
   await host.getByRole("button", { name: "시작하기" }).click();
-  const late = guest
-    .getByRole("status")
-    .filter({ hasText: "방장이 시작 직전에" });
+  const late = guest.locator("[data-late-notice]");
   await expect(late).toHaveText(
     /^방장이 시작 직전에 규칙을 신촌 5마로 바꿨어요\. 달라진 규칙은 \d+개예요\. 지금 규칙은 「설정」에서 볼 수 있어요\. 방 종류도 일반방으로 바꿨어요\. 방장 기기에 모든 패가 있어요\.$/,
   );

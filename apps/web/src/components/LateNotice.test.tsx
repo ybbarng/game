@@ -16,7 +16,8 @@ afterEach(() => {
 });
 
 const TEXT = "방장이 시작 직전에 규칙을 바꿨어요. 최소 공약: 14.";
-const shown = () => screen.queryByRole("status")?.textContent ?? null;
+const shown = () =>
+  document.querySelector("[data-late-notice]")?.textContent ?? null;
 
 function open() {
   const clock = new ManualClock();
@@ -60,9 +61,26 @@ describe("시작 직전에 바뀐 것 알림", () => {
     );
     useLateNotice.setState({ text: TEXT });
     const { rerender } = render(notices(true));
-    expect(shown()).toContain("다시 연결하는 중");
+    expect(screen.queryByText(/다시 연결하는 중/)).not.toBeNull();
+    expect(shown()).toBeNull();
     rerender(notices(false));
     expect(shown()).toBe(TEXT);
+  });
+
+  // 상자와 글이 한꺼번에 생기면 화면 읽기 도구가 놓칠 수 있다
+  it("판이 그려질 때부터 있던 화면 읽기용 상자에 글이 들어온다", () => {
+    const { container } = render(
+      <ConnectionNotices
+        reconnecting={false}
+        hostLeft={false}
+        onExit={() => {}}
+      />,
+    );
+    const box = container.querySelector("[aria-live='polite']");
+    expect(box?.textContent).toBe("");
+    act(() => useLateNotice.setState({ text: TEXT }));
+    expect(container.querySelector("[aria-live='polite']")).toBe(box);
+    expect(box?.textContent).toBe(TEXT);
   });
 
   it("방을 떠나면 지운다", () => {

@@ -82,7 +82,7 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
         .filter((tag) => !tag.includes("data-shuffling"))
         .map((tag) => ({ file, tag })),
     );
-    expect(boxes).toHaveLength(5);
+    expect(boxes).toHaveLength(4);
     expect(boxes.filter((b) => !keeps(b.tag)).map((b) => b.file)).toEqual([]);
   });
 
@@ -91,6 +91,16 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
       "채팅 상자",
       "./components/ChatBox.tsx",
       /return \(\n\s*<div className="([^"]*)"/,
+    ],
+    [
+      "다시 연결하는 중 알림",
+      "./components/OnlineAlerts.tsx",
+      /function ReconnectingNotice\(\) \{\n\s*return \(\n\s*<div className="([^"]*)"/,
+    ],
+    [
+      "시작 직전에 바뀐 것 알림",
+      "./components/LateNotice.tsx",
+      /data-late-notice\n\s*className="([^"]*)"/,
     ],
     [
       "행동 패널",

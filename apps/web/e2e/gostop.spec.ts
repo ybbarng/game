@@ -2,6 +2,7 @@ import { GOSTOP_LESSONS } from "../src/gostop/tutorial";
 import { HWATU_CARD_IDS } from "../src/hwatu/learn/ids";
 import { useTestSpeed } from "./fast";
 import { expectEndBoxFitsPhone } from "./hwatu-end";
+import { lookAway } from "./lobby-start";
 import {
   endHeld,
   expect,
@@ -12,6 +13,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /*
  * 고스톱 화면 시험. 혼자 하기는 `?seed=`로 패를 정해 늘 같은 판이 나온다.
@@ -472,6 +474,85 @@ test(
     });
     await expect(landed).toHaveCSS("visibility", "visible");
     expect(errors).toEqual([]);
+  },
+);
+
+/** 알림에 덮인 바닥 패 하나의, 알림과 겹친 자리 한가운데. 겹친 패가 없으면 null */
+const floorUnderNotice = (page: Page) =>
+  page.evaluate(() => {
+    const a = document
+      .querySelector("[data-late-notice]")
+      ?.getBoundingClientRect();
+    if (!a) return null;
+    for (const card of document.querySelectorAll(
+      'section[aria-label="바닥"] [data-card]',
+    )) {
+      const b = card.getBoundingClientRect();
+      const left = Math.max(a.left, b.left);
+      const right = Math.min(a.right, b.right);
+      const top = Math.max(a.top, b.top);
+      const bottom = Math.min(a.bottom, b.bottom);
+      if (right - left > 4 && bottom - top > 4)
+        return { x: (left + right) / 2, y: (top + bottom) / 2 };
+    }
+    return null;
+  });
+
+// 화투 셋이 같은 알림 상자(`HwatuOnlineNotes`)를 쓴다
+test(
+  "고스톱: 방장이 시작 직전에 바꾼 것을 알리는 동안에도, 알림에 덮인 바닥 패가 눌린다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    const host = await context.newPage();
+    const guest = await context.newPage();
+    await guest.setViewportSize({ width: 320, height: 640 });
+    await host.goto("/gostop?net=local");
+    await setOptions(host);
+    await host.getByRole("button", { name: /다함께 고스톱/ }).click();
+    await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
+    await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+    await guest.goto(await host.locator("input[readonly]").inputValue());
+    await guest.getByPlaceholder("친구에게 보일 이름").fill("철수");
+    await guest.getByRole("button", { name: "들어가기" }).click();
+    await expect(host.getByText("철수")).toBeVisible();
+    // 다른 탭을 보는 동안은 알림이 사라지지 않아, 시험 기기가 느려도 결과가 같다
+    await lookAway(guest);
+    await host.getByRole("button", { name: "일반방으로" }).click();
+    await host.getByRole("button", { name: "시작하기" }).click();
+    const floor = guest.getByRole("region", { name: "바닥" });
+    await expect(floor.locator("[data-card]").first()).toBeVisible();
+    await guest.evaluate(() => {
+      document.addEventListener(
+        "pointerdown",
+        (e) => {
+          const on = (e.target as Element).closest("section[aria-label]");
+          document.body.dataset.pressed = on?.getAttribute("aria-label") ?? "";
+        },
+        true,
+      );
+    });
+
+    for (const [width, height] of [
+      [320, 640],
+      [740, 360],
+    ] as const) {
+      await guest.setViewportSize({ width, height });
+      const late = guest.locator("[data-late-notice]");
+      await expect(late).toBeInViewport({ ratio: 1 });
+      expect((await brokenWords(late)).broken).toEqual([]);
+      // 창 크기를 바꾼 뒤 판이 자리를 잡는 동안은 잰 자리와 누른 자리가 다를 수 있어, 자리부터 다시 재어 누른다
+      await expect
+        .poll(async () => {
+          const at = await floorUnderNotice(guest);
+          if (!at) return "알림에 덮인 바닥 패가 없음";
+          await guest.mouse.click(at.x, at.y);
+          return guest.evaluate(() => document.body.dataset.pressed);
+        })
+        .toBe("바닥");
+      await guest.screenshot({
+        path: info.outputPath(`gostop-late-${width}.png`),
+      });
+    }
   },
 );
 
