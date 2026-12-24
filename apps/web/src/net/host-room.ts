@@ -375,6 +375,27 @@ export class HostRoom<
     });
   }
 
+  /** 마지막에 묶은 앞 게임의 끝과 그때의 사람들(`packLeft`) */
+  private packedLeft: {
+    endings: readonly NonNullable<GuestSeat["ending"]>[];
+    packed: ReturnType<typeof packEndings>;
+  } = { endings: [], packed: null };
+
+  /** `leftBehind`에게 보낼 앞 게임의 끝. 게임 하나만큼 커서, 사람이 그대로면 저장할 때마다 다시 묶지 않는다 */
+  private packLeft(): ReturnType<typeof packEndings> {
+    const endings = [...this.leftBehind.values()].map((left) => left.ending);
+    const last = this.packedLeft.endings;
+    if (
+      endings.length !== last.length ||
+      endings.some((ending, i) => ending !== last[i])
+    )
+      this.packedLeft = {
+        endings,
+        packed: packEndings(endings.map((e, i) => ({ ...e, seat: i }))),
+      };
+    return this.packedLeft.packed;
+  }
+
   private writeStore(): void {
     const store = this.store;
     if (!store || !this.identityJwk) return;
@@ -386,12 +407,7 @@ export class HostRoom<
         ending ? [{ seat, ...ending }] : [],
       ),
     );
-    const leftEndings = packEndings(
-      [...this.leftBehind.values()].map(({ ending }, i) => ({
-        ...ending,
-        seat: i,
-      })),
-    );
+    const leftEndings = this.packLeft();
     const saved: HostSaved = {
       v: 1,
       game: this.kit.id,

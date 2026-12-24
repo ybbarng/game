@@ -119,3 +119,91 @@ describe("앞 게임의 끝 남기기", () => {
     );
   });
 });
+
+describe("새 게임에 함께하지 못한 사람에게 보낼 앞 게임의 끝", () => {
+  const { endings: _, ...room } = saved();
+  const left = [{ token: "표", seat: 1 }];
+  const leftEndings = packEndings(endings.slice(0, 1)) as NonNullable<
+    HostSaved["leftEndings"]
+  >;
+  const withLeft = { ...room, left, leftEndings };
+  const keysOf = (size: number) =>
+    [
+      { from: 1, message: { t: "fp", k: "keys", pad: "가".repeat(size) } },
+    ] as never;
+
+  /** 탭에 모두 `size` 글자까지만 들어간다 */
+  function holds(size: number) {
+    const write = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      let used = key.length + value.length;
+      for (let i = 0; i < this.length; i++) {
+        const k = this.key(i) as string;
+        if (k !== key) used += k.length + (this.getItem(k)?.length ?? 0);
+      }
+      if (used > size) throw new DOMException("가득 참", "QuotaExceededError");
+      write.call(this, key, value);
+    });
+  }
+  const used = () =>
+    Object.entries({ ...sessionStorage }).reduce(
+      (sum, [k, v]) => sum + k.length + v.length,
+      0,
+    );
+
+  it("방과 함께 되살린다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(withLeft);
+    expect(sessionHostStore("ABCD").load()?.saved).toEqual(withLeft);
+  });
+
+  it.each([
+    ["새 게임의 열쇠", keysOf(200), 1],
+    ["새 게임의 진행", keysOf(1), 200],
+  ])(
+    "%s까지 남길 자리가 모자라면 그것만 비우고 방은 남긴다",
+    (_name, keys, nameLength) => {
+      const store = sessionHostStore("ABCD");
+      store.save(withLeft);
+      holds(used() + 150);
+      const next = { ...withLeft, hostName: "가".repeat(nameLength) };
+      store.saveFair(7, keys);
+      store.save(next);
+      const { leftEndings: __, ...rest } = next;
+      expect(store.load()).toEqual({ saved: rest, fair: keys });
+    },
+  );
+
+  it("바뀌지 않았으면 다시 쓰지 않고, 사람이 늘면 새로 남긴다", () => {
+    const store = sessionHostStore("ABCD");
+    const wrote = vi.spyOn(Storage.prototype, "setItem");
+    const kept = () =>
+      wrote.mock.calls.filter(([, value]) => value.includes("fpRelay")).length;
+    store.save(withLeft);
+    store.save({ ...withLeft, gameNo: 3 });
+    expect(kept()).toBe(1);
+    const more = {
+      ...room,
+      left: [...left, { token: "표 둘", seat: 2 }],
+      leftEndings: packEndings(endings) as NonNullable<
+        HostSaved["leftEndings"]
+      >,
+    };
+    store.save(more);
+    expect(kept()).toBe(2);
+    expect(store.load()?.saved).toEqual(more);
+  });
+
+  it("방을 비우면 함께 지우고, 다시 남기면 되살린다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(withLeft);
+    store.clear();
+    expect(sessionStorage).toHaveLength(0);
+    store.save(withLeft);
+    expect(store.load()?.saved).toEqual(withLeft);
+  });
+});
