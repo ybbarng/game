@@ -1,5 +1,6 @@
 import { goStep, goToStep } from "./cube";
 import { expect, type Page, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /**
  * 3D 길 확인(2026-11-04, #1 느린 시험 줄이기와 함께). 다른 큐브 화면 시험은 시간을 아끼려고 「3D 끄기」(e2e/cube.ts
@@ -208,6 +209,49 @@ test("3D: 첫 화면 연출이 숨었다 돌아와 WebGL 문맥을 잃었으면 
   );
   await expect(hero.locator("[data-hero-poster]")).toHaveCount(0);
   await expect(hero.locator("[data-hero-label]")).not.toHaveText("");
+});
+
+test("3D: 거울 판이 없는 가장 좁은 휴대폰에서는 글도 거울 대신 끌어 둘러보라고 한다", {}, async ({
+  page,
+}) => {
+  await skipSplash(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/cube/learn/444-centers");
+  await goToStep(page, "find");
+  const canvas = page.locator(
+    "[data-cube-still] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
+  );
+  const body = page.locator("[data-step-body]");
+  await expect(canvas).toBeVisible(SCENE);
+  await expect(canvas).not.toHaveAttribute("data-cube-mirror", "on");
+  await expect(body).toContainText("(뒤쪽은 끌어서 둘러보고)");
+  // 폭이 넓어져 거울 판이 나오면 글도 거울을 말한다
+  await page.setViewportSize({ width: 390, height: 640 });
+  await expect(canvas).toHaveAttribute("data-cube-mirror", "on", SCENE);
+  await expect(body).toContainText("(뒤쪽은 거울에서)");
+});
+
+test("3D: 가장 좁은 휴대폰에서 사이트 쓰는 법은 없는 거울 판을 설명하거나 누르게 하지 않는다", async ({
+  page,
+}) => {
+  await skipSplash(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/cube/intro");
+  await page
+    .getByRole("navigation", { name: "안내 차례" })
+    .getByText("보는 법")
+    .click();
+  const view = page.locator("[data-intro-step='view']");
+  await expect(view).toContainText("초록 면이 위로 오게");
+  await expect(view.locator("[data-intro-mirror]")).toHaveCount(0);
+  await expect(view).not.toContainText("거울에서");
+  await expect(
+    view.locator("[data-cube-canvas][data-cube-ready][data-cube-drawn]"),
+  ).toBeVisible(SCENE);
+  // 큐브 위 안내 한 줄도 낱말 중간에서 갈리지 않는다(「돌 / 려 보세요」)
+  const words = await brokenWords(view.getByRole("status"));
+  expect(words.checked).toBe(1);
+  expect(words.broken).toEqual([]);
 });
 
 test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾는다", async ({

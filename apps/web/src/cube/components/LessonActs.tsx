@@ -74,7 +74,7 @@ function Status({
       role="status"
       data-act-pass={passed ? "" : undefined}
       className={cn(
-        "min-h-7 rounded-full px-4 py-1 text-center text-sm",
+        "min-h-7 break-keep wrap-anywhere rounded-full px-4 py-1 text-center text-sm",
         passed
           ? "border border-emerald-400/50 bg-emerald-400/15 font-bold text-emerald-300"
           : "text-white/70",
@@ -103,8 +103,11 @@ export function FindPanel({
   onPassed,
   explore = false,
   backView,
+  onBackView,
   done = false,
 }: {
+  /** 실제로 보이는 뒷면 보기(`StillCube`) */
+  onBackView?: (mode: BackView) => void;
   lesson: Lesson;
   step: LessonStep;
   start: PuzzleState;
@@ -267,6 +270,7 @@ export function FindPanel({
         onSticker={onSticker}
         marks={marks}
         backView={backView}
+        onBackView={onBackView}
       />
     </div>
   );
