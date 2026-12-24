@@ -482,7 +482,7 @@ export function widenText(box: Locator): Promise<void> {
 }
 
 /**
- * 줄이 낱말(띄어쓰기) 경계에서만 바뀌었는지 본다:줄마다 이어 붙이면 띄어쓰기로 나눈 낱말 목록과 같아야 한다.
+ * 줄이 낱말(띄어쓰기) 경계에서만 바뀌었는지 본다: 줄마다 이어 붙이면 띄어쓰기로 나눈 낱말 목록과 같아야 한다.
  * 실패하면 화면 줄과 낱말을 함께 보여 어디서 끊겼는지 알 수 있다.
  */
 export async function linesBreakAtSpaces(locator: Locator) {
