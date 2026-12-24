@@ -386,17 +386,10 @@ export function RoomScreen<
       const failure = result.ok
         ? null
         : `${who}: ${result.reason ?? "알 수 없는 문제"}`;
+      if (!failure) useFairBar.setState({ unchecked: auditCaveat(result) });
       // 방장이 돌아오면 거둘 실패로 앞서 찾은 실패를 덮지 않는다.
-      if (
-        failure &&
-        !(isHostLeftFailure(failure) && useStore.getState().invalid)
-      )
+      else if (!(isHostLeftFailure(failure) && useStore.getState().invalid))
         useStore.setState({ invalid: failure });
-      // 새 게임의 결과가 나왔으니 앞 게임의 문제는 내린다.
-      useFairBar.setState({
-        invalidBefore: null,
-        ...(failure ? {} : { unchecked: auditCaveat(result) }),
-      });
       const gameNo = session.guest?.gameNo ?? 1;
       // 방장이 나간 것으로 봤던 결과는 이번 결과로 바꾼다(그 뒤 새로고침해 돌아왔어도 남은 표시를 지운다).
       takeBackHostLeft(roomGameKey(roomCode, gameNo));
