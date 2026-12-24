@@ -18,10 +18,10 @@ import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { NO_PHONE_LANDSCAPE } from "./projects";
 import { setSize } from "./set-size";
+import { replied } from "./study-reply";
 import {
   endHeld,
   expect,
-  fastForwardUntil,
   holdClock,
   type Locator,
   leaveOnline,
@@ -1224,17 +1224,8 @@ test(
     const first = JANGGI_PUZZLE_SETS.find((s) => s.id === "endgame")
       ?.puzzles[0] as JanggiPuzzle;
     const line = endgameLine(first.pieces);
-    const status = page.getByRole("status");
-    /** 한이 받는 동안(600ms)을 실제 시간으로 기다리지 않고, 멈춘 시계를 감아 다음 상태 글을 본다 */
-    const answered = async (next: string | RegExp) => {
-      const waiting = "한이 받는 중…";
-      await expect(status).toHaveText(waiting);
-      await fastForwardUntil(
-        page,
-        async () => (await status.textContent()) !== waiting,
-      );
-      await expect(status).toHaveText(next);
-    };
+    const answered = (next: string | RegExp) =>
+      replied(page, "한이 받는 중…", next);
     await page.clock.install();
     await page.goto("/janggi");
     await page.getByRole("button", { name: /장기 배우기/ }).click();
