@@ -17,7 +17,13 @@ import {
 import type { Card } from "@game/mighty-engine";
 
 import { isToken, slotOfToken, tokenOf } from "./blind";
-import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
+import {
+  type Clock,
+  KEY_WAIT_MS,
+  keysLate,
+  outOfTurn,
+  realClock,
+} from "./clock";
 import {
   type BusyReason,
   type Incident,
@@ -719,6 +725,14 @@ export class HeartsHostTable {
       return { ok: true, action: { ...action, cards: tokens } };
     }
     if (action.type !== "play") return { ok: true, action };
+    // 첫 선은 엔진이 누구인지 몰라, ♣2를 낸다는 사람만 준비한다.
+    const due = awaitingOpening(state.round)
+      ? action.card === TWO_OF_CLUBS
+      : state.round.phase === "play" && state.round.turn === seat;
+    if (!due) return outOfTurn(() => this.step(state, seat, action));
+    // 넘기기와 달리 낼 때는 화면이 카드 이름으로 낸다. 자리 표를 그대로 넣으면 어떤 카드인지 모르는 채로 판이 나아간다.
+    if (isToken(action.card))
+      return { ok: false, error: "손에 없는 카드예요." };
     if (this.deviceOf(seat) === 0) {
       if (hand.includes(action.card)) return { ok: true, action };
       const slot = slotInHand(hand, cards, action.card);
