@@ -10,6 +10,7 @@ import { copula, ro, subj } from "@/lib/josa";
 import { BEST_WORDS, mean, signed, verdictOf } from "@/review/commentary";
 
 import type { Commentary, Verdict } from "./kit";
+import { shownMoney } from "./shown-money";
 import { cardLabel, goalLabel, kirudaName } from "./terms";
 
 /** 해설에 쓰는 추측 판 수. 고수가 두는 것과 같다 */
@@ -18,9 +19,8 @@ const PLAN_WORLDS = 24;
 /** 돈 손해로 평가하는 경계(판당 돈, 화면 돈의 1/10): 좋은·괜찮은·아쉬운 수 */
 const STEPS = [0.15, 0.5, 1.5] as const;
 
-/** 화면에 보이는 돈 단위(×10)로 */
 function money(value: number): string {
-  return `돈 ${signed(value * 10, 0)}`;
+  return `돈 ${signed(shownMoney(value), 0)}`;
 }
 
 function playLabel(action: Action): string {
@@ -97,7 +97,7 @@ export function explainMighty(
       reasons.push(
         chosen >= other
           ? `${bid ? "출마" : "포기"} 쪽이 나아요.`
-          : `${bid ? "포기" : "출마"} 쪽이 평균 돈 ${((other - chosen) * 10).toFixed(0)}만큼 나아요.`,
+          : `${bid ? "포기" : "출마"} 쪽이 평균 돈 ${shownMoney(other - chosen).toFixed(0)}만큼 나아요.`,
       );
       verdict = verdictOf(Math.max(0, other - chosen), STEPS);
       // 낫다고 말한 쪽(같으면 고른 쪽)

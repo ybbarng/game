@@ -2,6 +2,7 @@
 
 import type { Card } from "@game/mighty-engine";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { shownMoney } from "@/game/shown-money";
 import { cardLabel } from "@/game/terms";
 import { plateRows, type Rect } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
@@ -85,7 +86,8 @@ export function SeatPlate(props: SeatPlateProps) {
   // 낮은 내 자리 판은 장수가 없으니 점수를 돈과 한 줄에 둔다(두 줄).
   const inline = mine && !cards;
   const shortName = [...props.name].length <= 3;
-  const total = props.total ?? (money !== null ? String(money * 10) : null);
+  const total =
+    props.total ?? (money !== null ? String(shownMoney(money)) : null);
   const tagClass = cn(
     "shrink-0 whitespace-nowrap rounded px-1 text-[10px] text-black no-underline",
     dense && "leading-3",
