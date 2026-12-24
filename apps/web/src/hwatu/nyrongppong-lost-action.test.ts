@@ -217,6 +217,8 @@ describe("나이롱뽕 암호화방: 버린 순간에 끊긴 참가자", () => {
           fairStore: { load(): FairSaved; save(s: FairSaved): void };
         };
         const { snapshots, sent } = fairStore.load();
+        // 예전 판은 공개한 자리를 남기지 않았다
+        for (const kept of Object.values(snapshots)) delete kept.revealed;
         fairStore.save({
           snapshots,
           sent: sent.map((s) => (s as SentAction).action),
