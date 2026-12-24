@@ -212,7 +212,12 @@ describe("관측지 기기 시계", () => {
       }),
       { status: 200 },
     );
-  function renderWith(clock: ManualClock, streams: () => Response) {
+  function renderWith(
+    clock: ManualClock,
+    streams: () => Response,
+    /** 언덕에 올라 있는 사람의 대화 표 */
+    pass?: { pass: string; id: string },
+  ) {
     const events = vi.fn(streams);
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
       String(input).endsWith("/events")
@@ -220,6 +225,8 @@ describe("관측지 기기 시계", () => {
         : new Response("{}", { status: 404 }),
     );
     sessionStorage.clear();
+    if (pass)
+      sessionStorage.setItem("stardraw-room-pass-1", JSON.stringify(pass));
     const view = render(
       <RoomView
         api="http://room.test/stardraw-api"
@@ -304,6 +311,75 @@ describe("관측지 기기 시계", () => {
     expect(meteors()).toBe(CHEER_METEORS_MAX);
     act(() => clock.advance(1));
     expect(meteors()).toBe(CHEER_METEORS_MAX - 1);
+  });
+
+  /** 언덕에 올라 a의 첫 말을 보고 있다. `say`로 a가 새 말을 한다 */
+  async function listening() {
+    const clock = new ManualClock();
+    let push!: (text: string) => void;
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        push = (text) => c.enqueue(new TextEncoder().encode(text));
+      },
+    });
+    const say = (id: string, text: string) =>
+      push(ev({ type: "say", id, from: "a", text, at: Date.now() }));
+    push(
+      hello([
+        {
+          id: "a",
+          pub: toBase64Url(new Uint8Array(33).fill(1)),
+          entered: false,
+        },
+      ]),
+    );
+    say("1-1", "첫 말");
+    const { view } = renderWith(
+      clock,
+      () => new Response(stream, { status: 200 }),
+      { pass: "room-pass", id: "me" },
+    );
+    const lantern = () =>
+      view.container.querySelector("[data-lantern='a']") as HTMLElement;
+    await waitFor(() => {
+      act(() => clock.advance(0));
+      expect(lantern()).not.toBeNull();
+    });
+    const menu = () => view.container.querySelector("[data-room-menu]");
+    return { clock, view, say, lantern, menu };
+  }
+
+  it("누르고 있는 사이 같은 사람이 새 말을 해도, 처음 누른 말의 창이 열린다", async () => {
+    const { clock, say, lantern, menu } = await listening();
+    // 새 말은 앞 풍등이 비켜난 뒤에 뜬다. 그 조금 앞에서 누르기 시작한다
+    act(() => clock.advance(LANTERN_CLEAR_MS - 200));
+    const before = clock.pending();
+    say("1-2", "새 말");
+    await waitFor(() => expect(clock.pending()).toBe(before + 1));
+    fireEvent.pointerDown(lantern());
+    act(() => clock.advance(200));
+    expect(lantern().textContent).toBe("새 말");
+    expect(menu()).toBeNull();
+    act(() => clock.advance(300));
+    expect(menu()?.textContent).toContain("첫 말");
+  });
+
+  it("길게 누르기 전에 손을 떼면 창이 열리지 않는다", async () => {
+    const { clock, lantern, menu } = await listening();
+    fireEvent.pointerDown(lantern());
+    act(() => clock.advance(499));
+    fireEvent.pointerUp(lantern());
+    act(() => clock.advance(1));
+    expect(menu()).toBeNull();
+  });
+
+  it("누르고 있는 채로 관측지를 떠나면 누르기 타이머도 남지 않는다", async () => {
+    const { clock, view, lantern } = await listening();
+    const before = clock.pending();
+    fireEvent.pointerDown(lantern());
+    expect(clock.pending()).toBe(before + 1);
+    view.unmount();
+    expect(clock.pending()).toBe(0);
   });
 
   it("관측지를 떠나면 풍등·별똥별·펼치던 응원의 타이머가 하나도 남지 않는다", async () => {

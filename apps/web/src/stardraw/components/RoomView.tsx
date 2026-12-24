@@ -21,7 +21,7 @@ import {
   useState,
 } from "react";
 import { cn } from "@/lib/cn";
-import { useLater } from "@/lib/use-later";
+import { type Later, useLater } from "@/lib/use-later";
 import {
   bestRank,
   hillFaces,
@@ -105,23 +105,29 @@ const LANTERN_EDGE = 6;
 /** 풍등을 길게 누르는 시간(ms) */
 const HOLD_MS = 500;
 
-/** 말을 길게 누름(신고·국장 조치). 풍등과 당첨 소감이 같이 쓴다. onHold가 없으면 누를 수 없다 */
-function useHold(lantern: Lantern, onHold: ((l: Lantern) => void) | undefined) {
-  const hold = useRef(0);
-  // 누르고 있는 동안 말이 사라지면(풍등이 다 떠오름) 창을 열지 않는다
-  useEffect(() => () => window.clearTimeout(hold.current), []);
+/**
+ * 말을 길게 누름(신고·국장 조치). 풍등과 당첨 소감이 같이 쓴다. onHold가 없으면 누를 수 없다.
+ * 타이머는 관측지의 `later`로 건다: 누르고 있는 풍등이 사라져도(같은 사람이 새 말을 함) 누른 말의 창이 열리고,
+ * 관측지를 떠날 때만 꺼진다
+ */
+function useHold(
+  lantern: Lantern,
+  onHold: ((l: Lantern) => void) | undefined,
+  later: Later,
+) {
+  const stop = useRef(() => {});
   if (!onHold) return {};
   return {
     onPointerDown: () => {
-      window.clearTimeout(hold.current);
-      hold.current = window.setTimeout(() => onHold(lantern), HOLD_MS);
+      stop.current();
+      stop.current = later(HOLD_MS, () => onHold(lantern));
     },
-    onPointerUp: () => window.clearTimeout(hold.current),
-    onPointerLeave: () => window.clearTimeout(hold.current),
-    onPointerCancel: () => window.clearTimeout(hold.current),
+    onPointerUp: () => stop.current(),
+    onPointerLeave: () => stop.current(),
+    onPointerCancel: () => stop.current(),
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
-      window.clearTimeout(hold.current);
+      stop.current();
       onHold(lantern);
     },
   };
@@ -143,11 +149,13 @@ interface Speech {
 function SpeechBubble({
   speech,
   onHold,
+  later,
 }: {
   speech: Speech;
   onHold?: ((l: Lantern) => void) | undefined;
+  later: Later;
 }) {
-  const press = useHold(speech.lantern, onHold);
+  const press = useHold(speech.lantern, onHold, later);
   const a = speech.pub ? astronautOf(fromBase64Url(speech.pub)) : null;
   return (
     <div className="absolute inset-0 grid place-items-center px-5">
@@ -188,13 +196,15 @@ function SpeechBubble({
 function LanternBubble({
   lantern,
   onHold,
+  later,
 }: {
   lantern: Lantern;
   /** 길게 누름(신고·국장 조치). 없으면 누를 수 없다 */
   onHold?: ((l: Lantern) => void) | undefined;
+  later: Later;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const press = useHold(lantern, onHold);
+  const press = useHold(lantern, onHold, later);
   const [place, setPlace] = useState<{ left: number; tail: number } | null>(
     null,
   );
@@ -315,7 +325,7 @@ export function RoomView({
 }) {
   const client = useMemo(() => new RoomClient(api, round), [api, round]);
   const clock = useMemo(() => roomClock(client, device), [client, device]);
-  /** 풍등·별똥별·반짝임 타이머. 관측지를 떠나면 모두 끈다 */
+  /** 풍등·별똥별·반짝임·말 길게 누르기 타이머. 관측지를 떠나면 모두 끈다 */
   const later = useLater(device);
   const schedule = services.ledger.schedule;
   const times = roundTimes(schedule, round);
@@ -1148,6 +1158,7 @@ export function RoomView({
                   <LanternBubble
                     key={l.key}
                     lantern={l}
+                    later={later}
                     onHold={pass && l.from !== me ? openMenu : undefined}
                   />
                 ))}
@@ -1155,6 +1166,7 @@ export function RoomView({
                 <SpeechBubble
                   key={speech.lantern.key}
                   speech={speech}
+                  later={later}
                   onHold={
                     pass && speech.lantern.from !== me ? openMenu : undefined
                   }
