@@ -124,7 +124,7 @@ function lateChangeText(
   }
   if (fair !== null)
     parts.push(
-      `${rules ? "방 종류도 " : ""}${fair ? "암호화방" : "일반방"}으로 바꿨어요.`,
+      `${rules ? "방 종류도 " : ""}${ro(fair ? "암호화방" : "일반방")} 바꿨어요.`,
       ...(fair ? [] : [HOST_HAS_ALL]),
     );
   return parts.length > 0 ? `방장이 시작 직전에 ${parts.join(" ")}` : null;
