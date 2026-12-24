@@ -2,6 +2,7 @@
 
 import type { PlayerView, SeatRecord } from "@game/mighty-engine";
 
+import { shownMoney } from "@/game/shown-money";
 import { cn } from "@/lib/cn";
 
 import { Dialog } from "./Dialog";
@@ -91,7 +92,7 @@ export function Scoreboard({
                   {seatName(seat)}
                 </td>
                 <td className={cn(NUMBER, "max-[359px]:text-xs")}>
-                  {(view.money[seat] ?? 0) * 10}
+                  {shownMoney(view.money[seat] ?? 0)}
                 </td>
                 <td className={cn(NUMBER, SMALL)}>
                   {rate(r.declarerWins, r.declarerLosses)}

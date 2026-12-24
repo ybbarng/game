@@ -12,6 +12,7 @@ import { useState } from "react";
 import { QUIT_TITLE } from "@/game/quit-end";
 import type { StartMoney } from "@/game/round-start-money";
 import { useCardTheme } from "@/game/settings";
+import { shownMoney } from "@/game/shown-money";
 import {
   cardLabel,
   goalLabel,
@@ -376,7 +377,7 @@ export function RoundResultPanel({
                   {seat === view.friend && " (프렌드)"}
                   {after <= 0 && " (파산)"}
                 </td>
-                <td className="pr-3 text-right">{after * 10}</td>
+                <td className="pr-3 text-right">{shownMoney(after)}</td>
                 <td
                   className={cn(
                     "text-right",
@@ -389,7 +390,7 @@ export function RoundResultPanel({
                 >
                   {/* 판 앞의 돈을 모르면 0으로 적지 않고 비운다 */}
                   {startMoney[seat] !== undefined &&
-                    `${delta > 0 ? "+" : ""}${delta * 10}`}
+                    `${delta > 0 ? "+" : ""}${shownMoney(delta)}`}
                 </td>
               </tr>
             );

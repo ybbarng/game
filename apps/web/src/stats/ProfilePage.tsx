@@ -11,6 +11,7 @@ import { galaxyStats } from "@/galaxy/kit";
 import type { KitStats } from "@/game/kit";
 import { mightyStats, summarizeMighty } from "@/game/mighty-stats";
 import { useSettings } from "@/game/settings";
+import { shownMoney } from "@/game/shown-money";
 import { kirudaName } from "@/game/terms";
 import { GostopStats } from "@/gostop/components/GostopStats";
 import { gostopStats } from "@/gostop/kit";
@@ -420,8 +421,8 @@ function MightyStats({ book }: { book: StatsBook }) {
         />
         <StatTile
           label="번 돈"
-          value={signed(s.money)}
-          sub={`한 판 최고 ${signed(s.bestRound)}`}
+          value={signed(shownMoney(s.money))}
+          sub={`한 판 최고 ${signed(shownMoney(s.bestRound))}`}
         />
         <StatTile
           label="게임 1등"
@@ -501,10 +502,14 @@ function MightyStats({ book }: { book: StatsBook }) {
       </div>
 
       <Card title="번 돈 흐름(최근 100판)">
-        <TrendLine values={s.moneyLine} unit="" label="쌓인 돈" />
+        <TrendLine
+          values={s.moneyLine.map(shownMoney)}
+          unit=""
+          label="쌓인 돈"
+        />
         <p className="text-white/75 text-xs">
-          가장 크게 잃은 판 {signed(s.worstRound)} · 가장 긴 연승 {s.bestStreak}
-          판 ·{" "}
+          가장 크게 잃은 판 {signed(shownMoney(s.worstRound))} · 가장 긴 연승{" "}
+          {s.bestStreak}판 ·{" "}
           {s.streak >= 0 ? `지금 ${s.streak}연승` : `지금 ${-s.streak}연패`}
         </p>
       </Card>

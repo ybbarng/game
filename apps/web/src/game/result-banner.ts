@@ -1,5 +1,6 @@
 import type { GameEvent, PlayerView } from "@game/mighty-engine";
 import type { StartMoney } from "./round-start-money";
+import { shownMoney } from "./shown-money";
 
 /** 판이 끝났을 때 화면 가운데에 크게 띄우는 승패 문구 */
 export interface ResultBanner {
@@ -10,10 +11,7 @@ export interface ResultBanner {
   detail: string | null;
 }
 
-/**
- * 마이티: 판 점수가 난 장면이면 내 편이 이겼는지와 덧붙일 말을 고른다.
- * 돈은 결과 상자(`RoundResultPanel`)처럼 10배로 보인다
- */
+/** 마이티: 판 점수가 난 장면이면 내 편이 이겼는지와 덧붙일 말을 고른다 */
 export function mightyResultBanner(
   view: PlayerView,
   events: readonly GameEvent[],
@@ -25,7 +23,7 @@ export function mightyResultBanner(
   const won = ruling === scored.result.rulingWon;
   const { multipliers } = scored.result;
   const before = startMoney[view.seat] ?? view.money[view.seat] ?? 0;
-  const delta = ((view.money[view.seat] ?? 0) - before) * 10;
+  const delta = shownMoney((view.money[view.seat] ?? 0) - before);
   const parts = [
     multipliers.includes("run") ? "런!" : null,
     multipliers.includes("reverseRun") ? "백런!" : null,
