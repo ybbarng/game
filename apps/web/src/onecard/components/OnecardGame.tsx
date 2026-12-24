@@ -38,7 +38,7 @@ import {
 import { FairBar } from "@/components/FairBar";
 import { BAR_BUTTON, GameSettingsMenu } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
-import { ConnectionNotices, InvalidBanner } from "@/components/OnlineAlerts";
+import { TableOnlineAlerts } from "@/components/OnlineAlerts";
 import { OpenHand } from "@/components/OpenHand";
 import { Panel, PanelButtons } from "@/components/panels/common";
 import { ResignConfirm } from "@/components/ResignButton";
@@ -649,7 +649,8 @@ export function OnecardGame({
     if (view.resigned === me) status = "기권했어요.";
     else if (view.retired) status = QUIT_STATUS;
     else status = rank === 1 ? "1등!" : `${rank}등`;
-  } else if (view.phase === "reshuffle") status = "버린 더미를 섞는 중…";
+  } else if (view.retired) status = QUIT_STATUS;
+  else if (view.phase === "reshuffle") status = "버린 더미를 섞는 중…";
   else if (view.finished.includes(me))
     status = `다 냈어요! ${view.finished.indexOf(me) + 1}등 · 남은 사람을 기다려요.`;
   else if (view.bankrupt.includes(me)) status = "파산했어요 · 남은 판을 봐요.";
@@ -1195,25 +1196,6 @@ export function OnecardGame({
             />
           )}
 
-          {online && (
-            <div
-              className="pointer-events-none absolute z-[330] flex flex-col items-center gap-1 [&>*]:pointer-events-auto"
-              style={{
-                left: layout.gutter,
-                width: stage.width - 2 * layout.gutter,
-                top: layout.hud.y + layout.hud.h + 6,
-              }}
-            >
-              <FairBar me={me} over={over} />
-              <InvalidBanner invalid={invalid} />
-              <ConnectionNotices
-                reconnecting={reconnecting}
-                hostLeft={hostLeft}
-                onExit={onExit}
-              />
-            </div>
-          )}
-
           <ResultBanner
             banner={banner}
             seq={eventSeq}
@@ -1236,6 +1218,18 @@ export function OnecardGame({
               </div>
               <ChatBox mySeat={me} />
             </div>
+          )}
+
+          {online && (
+            <TableOnlineAlerts
+              top={layout.hud.y + layout.hud.h + 6}
+              invalid={invalid}
+              reconnecting={reconnecting}
+              hostLeft={hostLeft}
+              onExit={onExit}
+            >
+              <FairBar me={me} over={over} />
+            </TableOnlineAlerts>
           )}
 
           {showSettings && (

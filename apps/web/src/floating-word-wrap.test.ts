@@ -82,7 +82,7 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
         .filter((tag) => !tag.includes("data-shuffling"))
         .map((tag) => ({ file, tag })),
     );
-    expect(boxes).toHaveLength(4);
+    expect(boxes).toHaveLength(5);
     expect(boxes.filter((b) => !keeps(b.tag)).map((b) => b.file)).toEqual([]);
   });
 

@@ -318,7 +318,18 @@ describe("한 판 더를 준비할 때", () => {
     expect(t.audits).toEqual([{ ok: true }]);
   });
 
-  it("준비하는 중에 방장이 새로고침해도, 앞 게임에 남은 참가자는 앞 게임을 검증하고 새 게임을 한다", async () => {
+  it("두고 시작한 방장이 새로고침해도, 돌아온 참가자는 앞 게임을 검증한다", async () => {
+    const t = await stuckAudit();
+    t.clock.advance(30_001);
+    await t.next;
+    const back = t.reload();
+    t.held.release();
+    await until(() => t.seen.length > 1, "앞 게임의 끝");
+    expect(t.seen).toEqual([{ ok: true }, "새 게임이 먼저 시작됐다"]);
+    expect(back.lobby().seats[1]?.kind).toBe("bot");
+  });
+
+  it("준비하는 중에 방장이 새로고침해도 앞 게임에 남은 참가자는 앞 게임을 검증하고 새 게임을 한다", async () => {
     const t = await stuckAudit();
     const back = t.reload();
     t.held.release();

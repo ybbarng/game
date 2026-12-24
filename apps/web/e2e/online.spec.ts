@@ -301,6 +301,58 @@ test("게임 중에 참가자가 새로고침해도 같은 자리로 돌아온�
   ).toBeVisible({ timeout: 20_000 });
 });
 
+test("일반방 방장이 내 차례에 나가면 게임이 도중에 끝났다고 보이고, 낼 수 있는 단추가 남지 않는다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  for (const p of [host, guest]) await prepare(p);
+  await guest.setViewportSize({ width: 320, height: 640 });
+
+  await host.goto("/mighty?net=local");
+  await host.getByRole("button", { name: /다함께 마이티/ }).click();
+  await host.getByPlaceholder("친구들에게 보일 이름").fill("방장");
+  await host.getByRole("radio", { name: /일반방/ }).check();
+  await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+  const link = await host.locator("input[readonly]").inputValue();
+  await guest.goto(link);
+  await guest.getByPlaceholder("친구들에게 보일 이름").fill("철수");
+  await guest.getByRole("button", { name: "들어가기" }).click();
+  await expect(host.getByText("철수")).toBeVisible();
+  await host.getByRole("button", { name: "시작하기" }).click();
+
+  // 공약을 부를 차례가 올 때까지 방장만 둔다
+  const pass = guest.getByRole("button", { name: "포기", exact: true });
+  await expect(async () => {
+    if (!(await pass.isVisible())) await stepOnce(host);
+    await expect(pass).toBeVisible({ timeout: 100 });
+  }).toPass();
+  await leaveOnline(host, "나가기");
+
+  const verdict = guest.locator("[data-unchecked-banner]");
+  await expect(verdict).toHaveText(
+    "게임이 도중에 끝났어요. 여기까지의 기록에는 문제가 없어요.",
+  );
+  await expect(guest.getByText("게임을 중간에 끝냈어요")).toBeVisible();
+  await expect(pass).toHaveCount(0);
+  // 방장이 나갔다는 알림은 확인 결과 아래에 놓여 덮지 않고, 단추가 눌린다
+  const left = guest.locator("[data-host-left]");
+  await expect(left).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => {
+      const [above, below] = [
+        await verdict.boundingBox(),
+        await left.boundingBox(),
+      ];
+      return above && below && below.y >= above.y + above.height;
+    })
+    .toBe(true);
+  await left.getByRole("button", { name: "처음으로" }).click({ trial: true });
+  await guest.screenshot({
+    path: test.info().outputPath("ended-midway-320.png"),
+  });
+});
+
 test("시작을 알리고 새로고침한 방장은 규칙과 방 종류를 바꾸지 못하고, 다시 시작해 이어 간다", {
   tag: "@only-desktop",
 }, async ({ context }) => {

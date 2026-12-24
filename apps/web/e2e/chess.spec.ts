@@ -417,10 +417,13 @@ test(
     await expect(white.getByRole("status")).toHaveText("합의해 비겼어요.");
     await white.screenshot({ path: info.outputPath("chess-draw.png") });
 
+    // 비긴 판은 승수에 들지 않아 아직 다음 판이 남았다(먼저 1승).
     await leaveOnline(host, "← 체스");
-    await expect(guest.getByText(/검증.*문제없음/)).toBeVisible({
-      timeout: 10_000,
-    });
+    await expect(
+      guest.getByText(
+        "[검증] 나 — 게임이 도중에 끝났어요. 여기까지의 기록에는 문제가 없어요.",
+      ),
+    ).toBeVisible({ timeout: 10_000 });
     expect(errors).toEqual([]);
   },
 );

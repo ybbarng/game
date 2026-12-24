@@ -304,15 +304,17 @@ const endBoxNeeds = (rect: Rect): number => (endBoxWide(rect) ? 110 : 160);
 /**
  * 판 끝 결과 상자 자리. 보통은 가운데 판이고, 판이 낮으면(휴대폰 가로에 여럿) 판이 끝나 비는 손패 줄까지 아래로
  * 넓힌다. 손패 옆 내 자리 판·단추 칸은 가리지 않게 그 사이 폭만 쓴다. 그 폭이 판보다 많이 좁으면 판 그대로 두되,
- * 단추까지 보이지 않을 만큼 낮으면 내 자리 판을 덮는다. 중간에 끝낸 판(`quit`)은 볼 결과가 없으니 화면 아래까지 덮는다
+ * 단추까지 보이지 않을 만큼 낮으면 내 자리 판을 덮는다. 중간에 끝낸 판(`quit`)은 볼 결과가 없으니 화면 아래까지 덮는다.
+ * 상자 안에 방장이 나갔다는 알림까지 들면(`hostLeft`) 판이 높아도 그렇게 한다
  */
 export function endBoxRect(
   layout: HwatuLayout,
   height: number,
   quit = false,
+  hostLeft = false,
 ): Rect {
   const { center, gutter: g, myPlate, actions, hand } = layout;
-  if (center.h >= END_BOX_MIN_H) return center;
+  if (center.h >= END_BOX_MIN_H && !(quit && hostLeft)) return center;
   const y = center.y;
   const h = height - g - y;
   if (quit) return { ...center, h };
