@@ -41,6 +41,7 @@ export function Quiz({
             <button
               key={c}
               type="button"
+              aria-pressed={picked === i}
               data-choice={i}
               onClick={() => {
                 setPicked(i);

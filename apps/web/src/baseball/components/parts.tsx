@@ -423,6 +423,9 @@ const LogRow = memo(function LogRow({
 /** 숫자 메모: 없다고 지운 숫자, 있다고 표시한 숫자. 화면에만 있고 대국·기록에 들어가지 않는다 */
 export type DigitMemo = Partial<Record<string, "no" | "yes">>;
 
+/** 화면 읽기 도구에 들리는 표시 이름(화면에는 빨간 줄과 초록 점) */
+const MARK_NAMES = { no: "없는 숫자", yes: "있는 숫자" };
+
 /** 메모 차례: 없음 → 있음 → 표시 없음 */
 export function nextMemo(memo: DigitMemo, d: string): DigitMemo {
   const now = memo[d];
@@ -520,6 +523,7 @@ export function NumberPad({
       <button
         key={d}
         type="button"
+        aria-label={mark ? `${d}, ${MARK_NAMES[mark]}` : undefined}
         disabled={off}
         onClick={() => press(d)}
         className={cn(

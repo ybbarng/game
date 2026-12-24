@@ -615,6 +615,7 @@ function QuizDrill({ keymap, record, save, clock }: DrillProps) {
               <button
                 key={c}
                 type="button"
+                aria-pressed={picked.includes(c)}
                 data-quiz-choice={c}
                 onClick={(e) => {
                   choose(c);

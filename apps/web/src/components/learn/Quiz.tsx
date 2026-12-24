@@ -69,6 +69,7 @@ export function Quiz({
                 <button
                   key={o}
                   type="button"
+                  aria-pressed={chosen === k}
                   onClick={() => pick(i, k)}
                   className={cn(
                     "rounded-lg border px-3 py-1.5 text-left text-sm",
@@ -85,6 +86,7 @@ export function Quiz({
             </div>
             {chosen !== null && (
               <p
+                role="status"
                 className={cn(
                   "text-xs",
                   chosen === item.answer ? "text-emerald-200" : "text-rose-200",

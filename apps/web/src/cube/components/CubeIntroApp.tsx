@@ -112,6 +112,7 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
           <button
             key={c}
             type="button"
+            aria-pressed={pick === i}
             data-choice={i}
             onClick={() => {
               setPick(i);

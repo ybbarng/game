@@ -376,6 +376,7 @@ export function QuizPanel({
             <button
               key={c}
               type="button"
+              aria-pressed={choice === i}
               data-choice={i}
               onClick={(e) => {
                 setChoice(i);

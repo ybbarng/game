@@ -309,6 +309,7 @@ export function ReassembleCard({ settings }: { settings: CubeSettings }) {
             <button
               key={String(g)}
               type="button"
+              aria-pressed={guess === g}
               data-guess={g ? "yes" : "no"}
               onClick={() => setGuess(g)}
               className={cn(

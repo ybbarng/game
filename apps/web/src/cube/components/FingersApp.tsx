@@ -410,6 +410,7 @@ function FingerQuiz({
           <button
             key={c}
             type="button"
+            aria-pressed={picked === c}
             data-choice={c}
             onClick={(e) => {
               e.currentTarget.blur();
