@@ -1,10 +1,23 @@
-import type {
-  DealMissRules,
-  LoseScoring,
-  ReverseRunCondition,
-  RuleSet,
-  WinScoring,
+import {
+  type DealMissRules,
+  type LoseScoring,
+  presetRules,
+  type ReverseRunCondition,
+  type RulePresetId,
+  type RuleSet,
+  type WinScoring,
 } from "@game/mighty-engine";
+
+/**
+ * 인원만 바꾼 규칙. 둘이 하는 판의 공약은 점수 카드 장수가 아니라 이길 턴 수라, 둘로 바꾸거나 둘에서 바꾸면 최소 공약도
+ * 그 인원 표준 규칙의 값으로 맞춘다. 세 명부터는 공약의 뜻이 같아 고른 값을 그대로 둔다
+ */
+export function withPlayers(rules: RuleSet, playerCount: number): RuleSet {
+  const next = { ...rules, playerCount };
+  if ((rules.playerCount === 2) === (playerCount === 2)) return next;
+  const standard = presetRules(`standard${playerCount}` as RulePresetId);
+  return { ...next, minGoal: standard.minGoal };
+}
 
 type BoolKey = {
   [K in keyof RuleSet]: RuleSet[K] extends boolean ? K : never;

@@ -55,10 +55,10 @@ import {
   PLAYING_CARD,
   spreadDelay,
 } from "./card-fx";
-import { FairOverlays, FairStatus } from "./FairOverlays";
+import { FairOverlays, FairStatus, IncidentAlert } from "./FairOverlays";
 import { BAR_BUTTON } from "./GameSettingsMenu";
 import { useHandControls } from "./hand-controls";
-import { ConnectionNotices, InvalidBanner } from "./OnlineAlerts";
+import { TableOnlineAlerts } from "./OnlineAlerts";
 import { OPEN_CHIP, OpenHand } from "./OpenHand";
 import { PlayingCard } from "./PlayingCard";
 import { ElectionPanel } from "./panels/ElectionPanel";
@@ -814,7 +814,11 @@ export function GameTable({
                   declarer={seat === view.declarer}
                   friend={revealedFriend}
                   ruling={seat === view.declarer || revealedFriend}
-                  active={view.turn === seat && view.phase !== "roundEnd"}
+                  active={
+                    view.turn === seat &&
+                    view.phase !== "roundEnd" &&
+                    view.phase !== "gameOver"
+                  }
                   leader={view.phase === "play" && trick?.leader === seat}
                   dead={view.dead.includes(seat)}
                   offline={offlineSeats.includes(seat)}
@@ -1256,18 +1260,23 @@ export function GameTable({
               center={tableCenter}
               card={layout.trick.card}
               deckCount={deckFor(rules).length}
-              top={layout.hud.y + layout.hud.h + 6}
             />
-            <InvalidBanner
+            <TableOnlineAlerts
+              top={layout.hud.y + layout.hud.h + 6}
+              // 게임이 끝나면 손패 자리까지 온 결과 상자의 단추를 가리지 않게 여기에 둔다
+              notice={view.phase === "gameOver" ? notice : null}
               invalid={invalid}
-              top={layout.hud.y + layout.hud.h + 6}
-            />
-            <ConnectionNotices
               reconnecting={reconnecting}
               hostLeft={hostLeft}
               onExit={onExit}
-              floating
-            />
+            >
+              <IncidentAlert
+                incident={incident}
+                whoName={(seat) =>
+                  seat === view.seat ? "내 자리" : seatName(seat)
+                }
+              />
+            </TableOnlineAlerts>
 
             {/* 카드 툴팁: 같은 무늬에서 아직 안 나온 더 높은 카드 */}
             {tipCard && tipSlot && (
@@ -1286,7 +1295,7 @@ export function GameTable({
 
             {/* 알림. 화면 낭독기가 새 글을 읽게 바깥 상자는 늘 둔다 */}
             <div role="status">
-              {notice && (
+              {notice && view.phase !== "gameOver" && (
                 <div
                   className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
                   style={{ left: stage.width / 2, top: layout.hand.top - 36 }}

@@ -109,7 +109,7 @@ describe("온라인 방", () => {
     expect(host.lobby().started).toBe(false);
   });
 
-  it("두 판을 두고, 끝나면 참가자가 시드와 진행을 직접 다시 계산해 확인한다", async () => {
+  it("두 판을 두고 방장이 나가면 참가자가 시드와 진행을 직접 다시 계산해 확인한다", async () => {
     const { host, a, b } = await setup();
     const audits: AuditResult[] = [];
     a.on("audit", (r) => audits.push(r));
@@ -127,7 +127,10 @@ describe("온라인 방", () => {
     host.finish();
     await until(() => audits.length === 2);
 
-    expect(audits).toEqual([{ ok: true }, { ok: true }]);
+    expect(audits).toEqual([
+      { ok: true, midway: true },
+      { ok: true, midway: true },
+    ]);
     // 참가자가 받은 메시지에는 남의 손패나 게임 상태 전체가 없다.
     expect(seen.some((m) => m.includes('"hands"'))).toBe(false);
     // 게임 중에는 비밀 값이 오가지 않는다(감사 때 처음 공개된다).
@@ -196,7 +199,7 @@ describe("온라인 방", () => {
     );
     fresh.finish();
     await until(() => audits.length === 1, 5000);
-    expect(audits).toEqual([{ ok: true }]);
+    expect(audits).toEqual([{ ok: true, midway: true }]);
   });
 
   it("새로고침한 방장의 환영(서명 확인)보다 판 끝 검증이 먼저 와도 버리지 않고 환영을 확인한 뒤 검증한다", async () => {
@@ -268,7 +271,7 @@ describe("온라인 방", () => {
     expect(audits).toEqual([]);
     for (const [m, to] of heldWelcomes) inner.send(m, to);
     await until(() => audits.length === 1);
-    expect(audits).toEqual([{ ok: true }]);
+    expect(audits).toEqual([{ ok: true, midway: true }]);
   });
 
   it("토큰을 확인하는 사이 나가 버린 연결은 자리에 앉히지 않는다(떠난 연결이 자리를 '연결됨'으로 차지하지 않게)", async () => {

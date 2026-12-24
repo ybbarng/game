@@ -391,7 +391,7 @@ describe("원카드 일반방: 방장이 기록 속 외침을 고치면 판 끝 
       (guests[0] as Guest).claims?.claim({});
       await settleClaims(clock);
     });
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true, midway: true });
   });
 
   it("사람 자리의 외침을 지어내 기록에 넣으면(청구 없이) 짚는다", async () => {
@@ -457,7 +457,7 @@ describe("원카드 일반방: 방장이 기록 속 외침을 고치면 판 끝 
       // 기록을 공개한 바로 뒤 묶음 창이 지난다(예전에는 이때 발표가 나가, 참가자는 발표를 받았는데 기록엔 없었다)
       (clock) => clock.advance(200),
     );
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true, midway: true });
     expect(troubles).toEqual([]);
   });
 
@@ -493,7 +493,7 @@ describe("원카드 일반방: 방장이 기록 속 외침을 고치면 판 끝 
       (guests[0] as Guest).claims?.claim({});
       await settleClaims(clock);
     });
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true, midway: true });
   });
 
   it("끊긴 적이 있어도 끊긴 구간 밖에 지어낸 청구를 넣으면 짚는다", async () => {

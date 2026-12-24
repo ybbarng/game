@@ -145,7 +145,7 @@ function rigBots(host: HostRoom): { count: number } {
 }
 
 async function finish(host: HostRoom, audits: AuditResult[]) {
-  host.finish();
+  host.abandon();
   await until(() => audits.length === 1);
   return audits[0];
 }
@@ -190,7 +190,7 @@ describe("컴퓨터 계획 판 번호가 다르면", () => {
   });
 
   it("번호 없는 옛 방장이면 새 번호 손님은 확인 못 함, 번호 1 손님은 지금처럼 맞춰 본다", async () => {
-    // 지금 마이티는 번호 2라 번호 없는 방장(1)의 컴퓨터 수는 확인하지 못한다.
+    // 지금 마이티는 번호가 1보다 커서 번호 없는 방장(1)의 컴퓨터 수는 확인하지 못한다.
     const late = await botRoom({
       hostKit: kitWithPlan(),
       dropPlan: true,
@@ -202,7 +202,9 @@ describe("컴퓨터 계획 판 번호가 다르면", () => {
     await playRound(late.host, late.a);
     expect(await finish(late.host, late.audits)).toEqual({
       ok: true,
-      unchecked: expect.stringContaining("옛 판(1, 내 화면 2)"),
+      unchecked: expect.stringContaining(
+        `옛 판(1, 내 화면 ${MIGHTY_BOT_PLAN})`,
+      ),
     });
     // 번호 1인 손님(컴퓨터를 바꾸지 않은 게임과 같다)은 번호 없는 방장의 컴퓨터를 조종하면 잡는다.
     const same = await botRoom({
@@ -370,7 +372,7 @@ describe("방장이 게임 중에 새로고침해 컴퓨터가 새 판으로 바
     const rigs = rigBots(host);
     await playUntil(host, a, () => rigs.count > 0);
     expect(rigs.count).toBeGreaterThan(0);
-    host.finish();
+    host.abandon();
     await until(() => audits.length === 2);
     expect(audits[1]).toEqual({
       ok: false,

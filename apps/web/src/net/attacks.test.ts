@@ -248,7 +248,7 @@ describe("컴퓨터 자리", () => {
     await playRounds(host, a, 2);
     host.finish();
     await until(() => audits.length === 1);
-    expect(audits[0]).toEqual({ ok: true });
+    expect(audits[0]).toEqual({ ok: true, midway: true });
   });
 
   it("A4: 방장이 컴퓨터 자리를 다른 수로 조종하면 잡힌다", async () => {

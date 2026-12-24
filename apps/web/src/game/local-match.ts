@@ -386,8 +386,10 @@ export class LocalMatch<
     this.clearTimers();
   }
 
-  /** 창 시계와 걸어 둔 반응을 모두 끈다 */
+  /** 차례 시계, 창 시계와 걸어 둔 반응을 모두 끈다 */
   private clearTimers(): void {
+    this.cancelFlag?.();
+    this.cancelFlag = null;
     for (const cancel of this.windowTimers.values()) cancel();
     this.windowTimers.clear();
     for (const cancel of this.reactions.values()) cancel();

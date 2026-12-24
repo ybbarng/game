@@ -65,6 +65,13 @@ describe("작은 휴대폰의 판 끝 결과 상자", () => {
     expect(box.y).toBe(nyrong.center.y);
     expect(box.y + box.h).toBe(568 - nyrong.gutter);
   });
+
+  it("방장이 나가 중간에 끝난 판은 판이 높아도 알림과 합계표가 다 들게 손패까지 덮는다", () => {
+    const matgo = hwatuLayout(320, 640, 2, 10);
+    expect(endBoxRect(matgo, 640, true)).toEqual(matgo.center);
+    const box = endBoxRect(matgo, 640, true, true);
+    expect(box.y + box.h).toBe(640 - matgo.gutter);
+  });
 });
 
 /** 화면 시험 세 크기(PC 1280×720, Pixel 7 세로·가로)와 큰 PC, 작은 휴대폰 */

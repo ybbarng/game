@@ -1,0 +1,152 @@
+// @vitest-environment node
+/** 방을 떠나거나 방장을 더 기다리지 않게 될 때 게임의 결과를 알린다 */
+import { expect, it } from "vitest";
+
+import type { GuestRoom } from "./guest-room";
+import type { HostMessage, LobbyState } from "./protocol";
+import { openRoom, type StartRoom, until } from "./start-room-fixture";
+
+/** 철수가 겪은 일을 차례대로 */
+function hear(guest: GuestRoom): unknown[] {
+  const seen: unknown[] = [];
+  guest.on("audit", (r) => seen.push(r));
+  guest.on("full", () => seen.push("full"));
+  guest.on("kicked", () => seen.push("kicked"));
+  guest.on("rejected", () => seen.push("rejected"));
+  return seen;
+}
+
+const say = (room: StartRoom, message: HostMessage) =>
+  room.host.transport.send(message, "a");
+
+const REMOVALS: [string, (room: StartRoom) => void, string][] = [
+  ["내보냈다", (room) => say(room, { t: "kicked" }), "kicked"],
+  ["나를 빼고 새 게임을 시작했다", (room) => say(room, { t: "full" }), "full"],
+  [
+    "다른 게임을 시작했다",
+    (room) =>
+      say(room, {
+        t: "lobby",
+        lobby: { ...(room.a.lobby as LobbyState), game: "hearts" },
+      }),
+    "rejected",
+  ],
+];
+
+it.each(REMOVALS)(
+  "끝 기록에 이어 방장이 %s: 그 기록을 확인한 결과를 먼저 알린다",
+  async (_name, remove, last) => {
+    const room = await openRoom();
+    await room.start();
+    const seen = hear(room.a);
+    room.host.abandon();
+    remove(room);
+    await until(() => seen.includes(last));
+    expect(seen).toEqual([{ ok: true }, last]);
+  },
+);
+
+it("스스로 나가면 결과를 알리지 않는다", async () => {
+  const room = await openRoom();
+  await room.start();
+  const seen = hear(room.a);
+  room.a.leave();
+  await until(() => room.host.lobby().seats[1]?.connected === false);
+  expect(seen).toEqual([]);
+});
+
+it("끊긴 방장을 더 기다리지 않게 되면 내 화면에만 알린다", async () => {
+  const room = await openRoom();
+  const b = await room.join("b", "영희");
+  await room.start();
+  await until(() => b.match !== null);
+  const heard: unknown[] = [];
+  b.transport.onMessage((m, from) => {
+    if (from === "a") heard.push((m as { t: string }).t);
+  });
+  const seen = hear(room.a);
+  room.net.disconnect("host");
+  await until(() => {
+    room.clock.advance(1_000);
+    return seen.length > 0;
+  });
+  expect(seen).toEqual([
+    {
+      ok: false,
+      reason: "방장이 판 끝 기록을 공개하지 않고 나가 검증하지 못했어요.",
+    },
+  ]);
+  // 뒤에 보낸 말이 닿았으면 앞서 보낸 것도 다 닿았다
+  room.a.transport.send({ t: "뒤에 보낸 말" });
+  await until(() => heard.includes("뒤에 보낸 말"));
+  expect(heard).not.toContain("auditReport");
+});
+
+it("다시 이어진 방장이 화면을 주지 않아도 30초 뒤에는 받은 기록으로 확인한다", async () => {
+  const room = await openRoom();
+  await room.start();
+  const send = room.host.transport.send.bind(room.host.transport);
+  room.host.transport.send = (message, to) => {
+    if ((message as HostMessage).t !== "snapshot") send(message, to);
+  };
+  const states: string[] = [];
+  room.a.on("connection", (s) => states.push(s));
+  room.net.disconnect("a");
+  await until(() => states.includes("reconnecting"));
+  room.net.reconnect("a");
+  await until(() => states.at(-1) === "connected");
+  room.host.abandon();
+  const guest = room.a as unknown as { earlyEnd: unknown };
+  await until(() => guest.earlyEnd !== null);
+  room.clock.advance(29_999);
+  expect(room.audits).toEqual([]);
+  room.clock.advance(1);
+  await until(() => room.audits.length > 0);
+  expect(room.audits).toHaveLength(1);
+});
+
+it("그 30초 사이에 또 끊겼다 이어지면 끊긴 동안을 빼고 남은 시간만 더 기다린다", async () => {
+  const room = await openRoom();
+  await room.start();
+  const send = room.host.transport.send.bind(room.host.transport);
+  let ends = 0;
+  room.host.transport.send = (message, to) => {
+    if ((message as HostMessage).t === "audit") ends++;
+    if ((message as HostMessage).t !== "snapshot") send(message, to);
+  };
+  const states: string[] = [];
+  room.a.on("connection", (s) => states.push(s));
+  const drop = async () => {
+    room.net.disconnect("a");
+    await until(() => states.at(-1) === "reconnecting");
+  };
+  const back = async () => {
+    room.net.reconnect("a");
+    await until(() => states.at(-1) === "connected");
+  };
+  await drop();
+  await back();
+  room.host.abandon();
+  const guest = room.a as unknown as { earlyEnd: unknown };
+  await until(() => guest.earlyEnd !== null);
+  room.clock.advance(20_000);
+  await drop();
+  room.clock.advance(15_000);
+  // 이어진 방장은 끝 기록을 다시 보낸다
+  const first = guest.earlyEnd;
+  await back();
+  await until(() => ends === 2 && guest.earlyEnd !== first);
+  room.clock.advance(9_999);
+  expect(room.audits).toEqual([]);
+  room.clock.advance(1);
+  await until(() => room.audits.length > 0);
+  expect(room.audits).toHaveLength(1);
+});
+
+it("시작하기 전에 내보내면 결과를 알리지 않는다", async () => {
+  const room = await openRoom();
+  const seen = hear(room.a);
+  room.host.kick(1);
+  await until(() => seen.length > 0);
+  expect(seen).toEqual(["kicked"]);
+});

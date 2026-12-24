@@ -69,6 +69,14 @@ describe("혼자 하기의 개인 시간", () => {
     });
   });
 
+  it("멈춘 대국에서는 시간이 다 지나도 시간패를 기록하지 않는다", () => {
+    const { clock, match, view } = solo();
+    match.halt("게임을 중간에 끝냈어요.");
+    clock.advance(300_000);
+    expect(match.actionLog()).toEqual([]);
+    expect(view().phase).toBe("play");
+  });
+
   it("수를 두면 시계가 다시 걸려, 남은 시간 전체가 다시 지나야 시간패다", () => {
     const { clock, match, me, view } = solo();
     clock.advance(100_000);

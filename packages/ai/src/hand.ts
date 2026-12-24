@@ -11,6 +11,8 @@ import {
   suitOf,
 } from "@game/mighty-engine";
 
+import { isTwoSeats, twoSeatTurns } from "./two-seats";
+
 export const KIRUDAS: readonly Kiruda[] = ["S", "D", "H", "C", "NT"];
 
 const KIRUDA_HONOR: Partial<Record<string, number>> = {
@@ -54,13 +56,17 @@ export function handStrength(
   return strength;
 }
 
-/** 프렌드와 바닥 카드까지 생각해 여당이 가져갈 점수 카드 장수를 어림한다. */
+/**
+ * 프렌드와 바닥 카드까지 생각해 여당이 가져갈 점수 카드 장수를 어림한다.
+ * 둘이 하면 공약과 득점이 이긴 턴 수라 주공이 이길 턴 수를 어림한다
+ */
 export function estimatePoints(
   rules: RuleSet,
   hand: readonly Card[],
   kiruda: Kiruda,
 ): number {
-  const base = 7 + handStrength(rules, hand, kiruda) * 0.9;
+  const strength = handStrength(rules, hand, kiruda);
+  const base = isTwoSeats(rules) ? twoSeatTurns(strength) : 7 + strength * 0.9;
   // 노기루다는 이기면 2배지만 실패하기도 쉽다.
   return kiruda === "NT" ? base - 1 : base;
 }

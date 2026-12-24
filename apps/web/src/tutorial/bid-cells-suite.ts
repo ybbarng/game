@@ -97,7 +97,7 @@ const keepGoal = (view: PlayerView): PlayerView =>
     : view;
 
 /** 정해진 패에서 그 공약을 부르고 끝까지 둔 여당 득점 */
-function play(
+export function play(
   seed: number,
   { preset, kiruda }: ReturnType<typeof dealtHand>,
   score: number,

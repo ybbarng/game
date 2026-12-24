@@ -51,6 +51,11 @@ export interface HostSaved {
   endings?: SavedEndings;
   /** 새 게임에 함께하지 못한 사람(`HostRoom.leftBehind`). 돌아와도 새 사람으로 앉히지 않는다. 없으면 없다 */
   left?: { token: string; seat: number }[];
+  /**
+   * 그 사람들에게 보낼 앞 게임의 끝. `seat`는 `left`의 자리다. 저장소가 모자라 못 남겼거나 예전 화면이 남긴 것이면 없다.
+   * 새 게임 내내 그대로라 바뀌지 않았으면 같은 것을 다시 넘긴다(`HostStore.save`가 다시 쓰지 않는다)
+   */
+  leftEndings?: SavedEndings;
 }
 
 interface SavedEndings {
@@ -123,6 +128,25 @@ export interface HostStore {
 export function sessionHostStore(room: string): HostStore {
   const key = `mighty-host-${room}`;
   const fairKey = (deal: number) => `${key}-fp-${deal}`;
+  /** 앞 게임의 끝(`HostSaved.leftEndings`)은 게임 하나만큼 커서 따로 두고, 자리가 모자라면 이것부터 비운다 */
+  const leftKey = `${key}-left`;
+  /** 마지막에 남기려 한 앞 게임의 끝. 아직 남긴 적이 없으면 null(새로고침 전에 남긴 것이 있을 수 있다) */
+  let left: SavedEndings | undefined | null = null;
+  const write = (k: string, value: unknown): boolean => {
+    try {
+      sessionStorage.setItem(k, packHex(JSON.stringify(value)));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** 쓴다. 자리가 모자라면 앞 게임의 끝을 비우고 한 번 더 쓴다 */
+  const writeFirst = (k: string, value: unknown): boolean => {
+    if (write(k, value)) return true;
+    if (sessionStorage.getItem(leftKey) === null) return false;
+    sessionStorage.removeItem(leftKey);
+    return write(k, value);
+  };
   /** 마지막에 남기지 못한 판. 진행만 새것이고 이 판의 열쇠가 옛것이면 이어 갈 수 없다 */
   const unsaved = new Set<number>();
   const fairKeys = (): string[] => {
@@ -140,6 +164,8 @@ export function sessionHostStore(room: string): HostStore {
         if (!raw) return null;
         const saved = JSON.parse(unpackHex(raw)) as HostSaved;
         if (saved.v !== 1) return null;
+        const rawLeft = sessionStorage.getItem(leftKey);
+        if (rawLeft) saved.leftEndings = JSON.parse(unpackHex(rawLeft));
         const fair = fairKeys()
           .map((k) => ({
             deal: Number(k.slice(`${key}-fp-`.length)),
@@ -155,27 +181,25 @@ export function sessionHostStore(room: string): HostStore {
         return null;
       }
     },
-    save(saved) {
-      const write = (value: HostSaved): boolean => {
-        try {
-          sessionStorage.setItem(key, packHex(JSON.stringify(value)));
-          return true;
-        } catch {
-          return false;
-        }
-      };
-      if (unsaved.size === 0) {
-        if (write(saved)) return;
-        // 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다.
-        const light = saved.endings && {
-          messages: [],
-          seats: saved.endings.seats.map((seat) => ({ ...seat, order: [] })),
-        };
-        if (light && write({ ...saved, endings: light })) return;
-      }
-      // 그래도 못 남기면 앞서 남긴 것도 지운다. 새로고침 뒤 지난 진행으로 되돌아가면 참가자가 이미 본 것과 어긋나 정직한
-      // 방장이 부정으로 보인다. 이 방은 이어 가지 못한다.
+    save({ leftEndings, ...saved }) {
       try {
+        if (left !== leftEndings) {
+          left = leftEndings;
+          // 자리가 모자라 새것을 못 쓰면 옛것도 없어야 한다. 사람 목록(`left`)과 어긋난다.
+          sessionStorage.removeItem(leftKey);
+          if (leftEndings) write(leftKey, leftEndings);
+        }
+        if (unsaved.size === 0) {
+          if (writeFirst(key, saved)) return;
+          // 준비하는 동안 두는 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다.
+          const light = saved.endings && {
+            messages: [],
+            seats: saved.endings.seats.map((seat) => ({ ...seat, order: [] })),
+          };
+          if (light && write(key, { ...saved, endings: light })) return;
+        }
+        // 그래도 못 남기면 앞서 남긴 것도 지운다. 새로고침 뒤 지난 진행으로 되돌아가면 참가자가 이미 본 것과 어긋나 정직한
+        // 방장이 부정으로 보인다. 이 방은 이어 가지 못한다.
         sessionStorage.removeItem(key);
       } catch {
         // 저장소를 쓸 수 없으면 남은 것도 없다.
@@ -183,16 +207,18 @@ export function sessionHostStore(room: string): HostStore {
     },
     saveFair(deal, items) {
       try {
-        sessionStorage.setItem(fairKey(deal), packHex(JSON.stringify(items)));
-        unsaved.delete(deal);
+        if (writeFirst(fairKey(deal), items)) unsaved.delete(deal);
+        else unsaved.add(deal);
       } catch {
         unsaved.add(deal);
       }
     },
     clear() {
       unsaved.clear();
+      left = null;
       try {
         for (const k of fairKeys()) sessionStorage.removeItem(k);
+        sessionStorage.removeItem(leftKey);
         sessionStorage.removeItem(key);
       } catch {
         // 저장소를 쓸 수 없으면 지울 것도 없다.
