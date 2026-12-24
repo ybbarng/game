@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 import { astronautOf, residentPhrase } from "../astronaut/identity";
 import { errorText } from "../errors";
 import { FX } from "../fx-timing";
@@ -81,6 +82,7 @@ export function useAstronautSetup(
   const [pocketing, setPocketing] = useState(false);
   /** 신분증 제시(입장) 연출 */
   const id = useIdPresent(services);
+  const later = useLater(services.clock);
   /** 우주인 등록 신청서 단계(없으면 null) */
   const [apply, setApply] = useState<ApplyStage | null>(null);
   /** 앱 안 브라우저에서 신청서를 냈는데 패스키가 실패했으면 그 앱 이름(신청서 위에 바깥 브라우저 안내) */
@@ -252,7 +254,8 @@ export function useAstronautSetup(
     };
     if (reduced()) return done();
     setPocketing(true);
-    services.clock.after(FX.issuePocket + FX.pause, done);
+    // 넣는 사이 다른 화면으로 떠났으면 잇지 않는다(별 고르는 화면으로 끌려가지 않게)
+    later(FX.issuePocket + FX.pause, done);
   };
 
   return {

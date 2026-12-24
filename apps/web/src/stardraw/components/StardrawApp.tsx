@@ -14,6 +14,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useNoPullRefresh } from "@/game/no-pull-refresh";
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 import { AgencyFooter } from "@/stardraw/components/AgencyFooter";
 import { useChunkErrorReload, useStaleBuild } from "@/stardraw/stale-build";
 import { skipNextPageview } from "@/stats/analytics";
@@ -225,9 +226,8 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
   /** 인사가 물러날 때 홈이었는지(홈만 펼친다. 다른 화면은 인사가 걷히면 그대로 보인다) */
   const unfoldHome = useRef(false);
   /** 인사·편지가 걷힌 뒤 펼치기까지의 쉼 */
-  const unfoldAfterPause = () => {
-    window.setTimeout(() => setUnfold("run"), UNFOLD_PAUSE_MS);
-  };
+  const later = useLater();
+  const unfoldAfterPause = () => later(UNFOLD_PAUSE_MS, () => setUnfold("run"));
   useEffect(() => {
     if (unfold !== "run") return;
     const t = window.setTimeout(() => setUnfold(null), 2600);
