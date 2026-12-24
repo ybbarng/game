@@ -813,6 +813,11 @@ export function checkHwatuReplay<
       if (wrong) return wrong;
       used = 0;
     }
+    // 도중에 그만두면 준비하던 행동이 쓸 카드를 열어 둔 채일 수 있어, 두어서 끝난 판만 본다.
+    if (spec.roundOver(after) && !isRetired(after)) {
+      const wrong = finish(spec.roundOf(after), index);
+      if (wrong) return wrong;
+    }
     state = spec.withPreset(after, null);
     states.push(state);
   }
