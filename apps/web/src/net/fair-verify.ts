@@ -22,6 +22,8 @@ export interface Progress {
   opened: number;
   /** 이 판까지는 끝까지 다시 계산했다 */
   complete: number;
+  /** 기록을 끝까지 다시 계산했으면 마지막 상태의 내 화면 */
+  last?: unknown;
 }
 
 /** 게임마다 다른 것: 진짜 카드로 다시 돌리기, 화면 만들기, 기록 속 행동 바꾸기, 컴퓨터 행동 다듬기 */
@@ -535,6 +537,11 @@ export async function verifyFairLog(
       });
       if (problem) return { ok: false, seat: 0, reason: problem };
     }
-  onProgress?.({ opened: stopped - 1, complete });
+  const last = partial ? undefined : states[log.length];
+  onProgress?.({
+    opened: stopped - 1,
+    complete,
+    ...(last ? { last: game.viewOf(last, seat) } : {}),
+  });
   return unchecked ? { ok: true, unchecked } : { ok: true };
 }

@@ -118,7 +118,7 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
       room.clock.advance(1_000);
       return again.match !== null;
     });
-    room.host.finish();
+    room.host.abandon();
     await until(() => audits.length > 0);
     expect(audits).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
     // 앞 게임에 낸 비밀 값을 다시 쓰지 않는다.
@@ -172,7 +172,7 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
       room.clock.advance(1_000);
       return again.match !== null;
     });
-    room.host.finish();
+    room.host.abandon();
     await until(() => audits.length > 0);
     expect(audits).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
     // 앞 게임에 낸 비밀 값을 다시 쓰지 않는다.
@@ -302,7 +302,7 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
     await until(() => again.seat !== null && again.lobby !== null);
     void room.host.start();
     await until(() => again.match !== null);
-    room.host.finish();
+    room.host.abandon();
     await until(() => audits.length > 0);
     expect(audits).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
   });
@@ -324,7 +324,7 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
       room.clock.advance(1_000);
       return room.a.match !== null;
     });
-    room.host.finish();
+    room.host.abandon();
     await until(() => audits.length > 0);
     expect(audits).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
   });

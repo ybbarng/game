@@ -184,8 +184,9 @@ export async function openRoom(
       host.abandon();
       await until(() => audits.length > 0);
     },
+    /** 게임을 끝내고 결과를 듣는다 */
     async finish() {
-      host.finish();
+      host.abandon();
       await until(() => audits.length > 0);
       return audits;
     },
@@ -195,15 +196,16 @@ export async function openRoom(
 
 export type StartRoom = Awaited<ReturnType<typeof openRoom>>;
 
-/** 첫 판을 끝까지 둔다 */
-export async function playRound({
-  host,
-  a,
-}: Pick<StartRoom, "host" | "a">): Promise<void> {
+/** 첫 판을 끝까지 둔다. `roundEnd`면 둘째 판이 시작되기 전에 멈춘다 */
+export async function playRound(
+  { host, a }: Pick<StartRoom, "host" | "a">,
+  to: "nextRound" | "roundEnd" = "nextRound",
+): Promise<void> {
   const match = host.match;
   if (!match) throw new Error("시작하지 않았다");
   await until(() => {
-    if (match.current().roundNumber > 1) return true;
+    const { roundNumber, phase } = match.current();
+    if (roundNumber > 1 || phase === to) return true;
     const hv = match.current();
     if (hv.decision) match.submit(heuristicBot.decide(hv, { seed: 1 }));
     const gv = a.match?.current();

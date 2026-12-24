@@ -129,7 +129,11 @@ function AuditHistory() {
               </span>
             ) : (
               <span className={r.ok ? "text-emerald-300" : "text-rose-300"}>
-                {r.ok ? "문제없음" : `무효 — ${r.failures.join(", ")}`}
+                {!r.ok
+                  ? `무효 — ${r.failures.join(", ")}`
+                  : r.midway
+                    ? "도중에 끝남 — 여기까지는 문제없음"
+                    : "문제없음"}
               </span>
             )}
           </li>

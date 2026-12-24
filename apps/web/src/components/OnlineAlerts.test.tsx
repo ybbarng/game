@@ -52,6 +52,24 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
     expect(screen.getByRole("status").textContent).toBe(unchecked);
   });
 
+  it("앞 게임을 끝내지 않고 시작한 새 게임에서는 앞 게임이 무효라고 알린다", () => {
+    useFairBar.setState({
+      invalidBefore: "나: 방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.",
+    });
+    useFairBar.getState().clearRound();
+    render(
+      <BoardOnlineAlerts
+        invalid={null}
+        reconnecting={false}
+        hostLeft={false}
+        onExit={() => {}}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe(
+      "⚠ 공정성 검증 실패 — 앞 게임은 무효예요 (나: 방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.)",
+    );
+  });
+
   it("방장이 나가면 「처음으로」 단추로 나가고, 다시 잇는 중 알림은 내지 않는다", () => {
     const onExit = vi.fn();
     render(

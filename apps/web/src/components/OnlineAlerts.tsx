@@ -8,8 +8,9 @@ import { useFairBar } from "@/net/fair-bar";
 import { KeepJosa } from "./KeepJosa";
 
 /**
- * 게임 끝 검증 결과 띠(모든 게임이 같은 글). 실패하면 빨간 띠, 끝까지 확인하지 못했으면(`useFairBar`의 `unchecked`) 까닭을
- * 적은 중립 띠다. 방을 나가거나 새 게임을 할 때까지 남는다. `top`을 주면 판 위 그 높이에 띄우고, 없으면 그 자리에 그린다
+ * 게임 끝 검증 결과 띠(모든 게임이 같은 글). 실패하면 빨간 띠, 도중에 끝났거나 끝까지 확인하지 못했으면(`useFairBar`의
+ * `unchecked`) 까닭을 적은 중립 띠다. 방을 나가거나 새 게임을 할 때까지 남는다. 앞 게임을 끝내지 않고 새 게임을 시작한
+ * 문제(`invalidBefore`)는 새 게임에서도 보인다. `top`을 주면 판 위 그 높이에 띄우고, 없으면 그 자리에 그린다
  */
 export function InvalidBanner({
   invalid,
@@ -19,14 +20,15 @@ export function InvalidBanner({
   top?: number;
 }) {
   const unchecked = useFairBar((s) => s.unchecked);
-  if (!invalid && !unchecked) return null;
+  const before = useFairBar((s) => s.invalidBefore);
+  if (!invalid && !before && !unchecked) return null;
   const style: CSSProperties | undefined =
     top === undefined ? undefined : { top };
   const place = cn(
     "mx-auto w-fit max-w-[92%] rounded-xl px-3 py-1.5 text-center font-semibold text-sm shadow-xl",
     top !== undefined && "absolute inset-x-0 z-[340]",
   );
-  if (!invalid)
+  if (!invalid && !before)
     return (
       <div
         role="status"
@@ -47,7 +49,9 @@ export function InvalidBanner({
       className={cn(place, "wrap-anywhere break-keep bg-rose-700/95")}
       style={style}
     >
-      <KeepJosa text={`⚠ 공정성 검증 실패 — 이 게임은 무효예요 (${invalid})`} />
+      <KeepJosa
+        text={`⚠ 공정성 검증 실패 — ${invalid ? "이" : "앞"} 게임은 무효예요 (${invalid ?? before})`}
+      />
     </div>
   );
 }
@@ -117,8 +121,8 @@ export function BoardOnlineAlerts({
   hostLeft: boolean;
   onExit: () => void;
 }) {
-  const unchecked = useFairBar((s) => s.unchecked);
-  if (!invalid && !unchecked && !reconnecting && !hostLeft) return null;
+  const caveat = useFairBar((s) => s.unchecked ?? s.invalidBefore);
+  if (!invalid && !caveat && !reconnecting && !hostLeft) return null;
   return (
     <div className="flex w-full flex-col items-center gap-2">
       <InvalidBanner invalid={invalid} />

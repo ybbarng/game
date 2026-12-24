@@ -186,6 +186,8 @@ export interface AuditReport {
   reason?: string;
   /** 통과했지만 맞춰 보지 못한 것(컴퓨터 계획 판 번호가 달라 컴퓨터 수 확인 못 함 등) */
   unchecked?: string;
+  /** 기록에 문제가 없지만 게임이 도중에 끝났다 */
+  midway?: true;
 }
 
 /** 채팅 한 줄 */
