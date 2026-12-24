@@ -170,19 +170,24 @@ export function minusRanges(text: string): [number, number][] {
 /**
  * 카드 무늬와 뒤에 붙은 끗수·조사(「♠A예요」·「♣이면」)를 묶을 자리 [시작, 끝)들(2026-12-22 마이티 「남은 카드 세기」 「◆ / A예요」).
  * 무늬 그림 뒤에서는 끗수와 조사 모두, 무늬 글자 뒤에서는 한글 조사에서 줄이 바뀐다(Chrome으로 잼). 묶음은 무늬부터 빈칸 앞이나
- * 「·」까지이고, `GLUE_MAX_CHARS`자를 넘으면 무늬와 바로 뒤 숫자·영문만 묶는다. 무늬 앞은 묶지 않는다
+ * 「·」까지이고, `GLUE_MAX_CHARS`자를 넘으면 무늬와 바로 뒤 숫자·영문만 묶는다. 무늬 앞은 묶지 않는다.
+ * 무늬와 수를 줄바꿈 없는 빈칸으로 띄운 공약(「♥ 8은」)도 묶는다. 무늬 그림 뒤에서는 그 빈칸 앞에서도 줄이 바뀐다(2026-12-25)
  */
 export function suitRanges(text: string): [number, number][] {
   const out: [number, number][] = [];
-  for (const m of text.matchAll(/[♠◆♥♣][^\s·]*·?/g)) {
+  for (const m of text.matchAll(/[♠◆♥♣]\xa0?[^\s·]*·?/g)) {
     const len =
       m[0].length <= GLUE_MAX_CHARS
         ? m[0].length
-        : (/^.[0-9A-Za-z]*/.exec(m[0])?.[0].length ?? 1);
+        : (/^.\xa0?[0-9A-Za-z]*/.exec(m[0])?.[0].length ?? 1);
     if (len > 1) out.push([m.index, m.index + len]);
   }
   return out;
 }
+
+/** 띄어 쓴 공약의 무늬와 수(「♥ 9」)를 줄바꿈 없는 빈칸으로 잇는다. 붙여 쓰면 카드 ♥9로 읽히는 글에 쓴다 */
+export const keepBids = (text: string) =>
+  text.replace(/([♠◆♥♣]) (\d)/g, "$1\xa0$2");
 
 /** 화살표·도형·표시·곱셈 기호와 키 이름 기호(⌘). 카드 무늬(♠◆♥♣)는 `suitRanges`가 맡는다 */
 const SYMBOL_HANGUL =
