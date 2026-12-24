@@ -262,4 +262,105 @@ test("게임 중에 참가자가 새로고침해도 같은 자리로 돌아온�
   await guest.getByRole("button", { name: "들어가기" }).click();
   await expect(guest.getByRole("button", { name: "점수판" })).toBeVisible();
   await expect(host.getByText("연결 끊김 · 기다리는 중")).toBeHidden();
+
+  // 시작할 때 들은 값이 탭에 남아 있어, 방장이 나가 기록을 공개하면 끝까지 확인한다.
+  await leaveOnline(host, "나가기");
+  await expect(
+    guest.getByText("공정성 확인: 섞기와 진행에 문제가 없어요."),
+  ).toBeVisible({ timeout: 20_000 });
+});
+
+test("시작을 알리고 새로고침한 방장은 규칙과 방 종류를 바꾸지 못하고, 다시 시작해 이어 간다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  for (const p of [host, guest]) await prepare(p);
+  await host.setViewportSize({ width: 320, height: 640 });
+  // 시작을 알린 뒤 첫 화면을 만들기 전에 새로고침한 탭: 남긴 방에 시작을 알렸다는 표시만 있고 대국이 없다.
+  await host.addInitScript(() => {
+    for (const key of Object.keys(sessionStorage)) {
+      const saved = sessionStorage.getItem(key) ?? "";
+      if (/^mighty-host-(?!.*-fp-)/.test(key) && !saved.includes('"told"'))
+        sessionStorage.setItem(key, saved.replace("{", '{"told":true,'));
+    }
+  });
+
+  await host.goto("/mighty?net=local");
+  await host.getByRole("button", { name: /다함께 마이티/ }).click();
+  await host.getByPlaceholder("친구들에게 보일 이름").fill("방장");
+  await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+  const link = await host.locator("input[readonly]").inputValue();
+  await guest.goto(link);
+  await guest.getByPlaceholder("친구들에게 보일 이름").fill("철수");
+  await guest.getByRole("button", { name: "들어가기" }).click();
+  await expect(host.getByText("철수")).toBeVisible();
+  await expect(host.getByRole("button", { name: "일반방으로" })).toBeEnabled();
+
+  await host.reload();
+  const notice = host.getByText("이미 시작을 알린 게임이라");
+  await expect(notice).toBeVisible();
+  await expect(host.getByRole("button", { name: "일반방으로" })).toBeDisabled();
+  await expect(
+    host.getByRole("button", { name: "자세히 고치기" }),
+  ).toBeDisabled();
+  await notice.scrollIntoViewIfNeeded();
+  await host.screenshot({
+    path: test.info().outputPath("lobby-told-320.png"),
+  });
+
+  await expect(host.getByText("들어옴")).toHaveCount(2);
+  await host.getByRole("button", { name: "시작하기" }).click();
+  await expect(guest.getByRole("button", { name: "점수판" })).toBeVisible();
+});
+
+test("시작하지 못하면 까닭이 대기실에 보이고, 친구까지 없으면 방을 새로 만들라고 알린다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  for (const p of [host, guest]) await prepare(p);
+  await host.setViewportSize({ width: 320, height: 640 });
+
+  await host.goto("/omok?net=local");
+  await host.getByRole("button", { name: /다함께 오목/ }).click();
+  await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
+  await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+  const link = await host.locator("input[readonly]").inputValue();
+  await guest.goto(link);
+  await guest.getByPlaceholder("친구에게 보일 이름").fill("철수");
+  await guest.getByRole("button", { name: "들어가기" }).click();
+  await expect(host.getByText("철수")).toBeVisible();
+
+  // 모두의 값을 모아 시드를 만드는 계산만 실패하게 한다. 시작은 이미 알린 뒤다.
+  await host.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = (algorithm, data) =>
+      new TextDecoder().decode(data).startsWith("mighty-seed:")
+        ? Promise.reject(new Error("첫 판을 나누다 멈췄어요."))
+        : digest(algorithm, data);
+  });
+  const start = host.getByRole("button", { name: "시작하기" });
+  await start.click();
+  const failed = host.getByText("게임을 시작하지 못했어요.");
+  await expect(failed).toHaveText(
+    "게임을 시작하지 못했어요. 첫 판을 나누다 멈췄어요.",
+  );
+  await expect(start).toBeEnabled();
+  expect(await brokenWords(failed)).toEqual({ checked: 1, broken: [] });
+  await failed.scrollIntoViewIfNeeded();
+  await host.screenshot({
+    path: test.info().outputPath("lobby-start-failed-320.png"),
+  });
+
+  await host.getByRole("button", { name: "내보내기" }).click();
+  const alone = host.getByText("방을 새로 만들어 주세요.");
+  await expect(alone).toHaveText(
+    "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요.",
+  );
+  expect(await brokenWords(alone)).toEqual({ checked: 1, broken: [] });
+  await alone.scrollIntoViewIfNeeded();
+  await host.screenshot({
+    path: test.info().outputPath("lobby-told-alone-320.png"),
+  });
 });
