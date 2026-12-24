@@ -52,6 +52,7 @@ export const onecardRoom: RoomGame<
   pace: botPace,
   rulesSummary: (rules) =>
     `${rules.players}명 · ${rules.handSize}장 · ${rules.endOnFirst ? "한 명이 다 내면 끝" : "한 사람 남을 때까지"}`,
+  ruleBase: "기본 원카드",
   ruleDiffs: onecardRuleDiffs,
   botSeatLabel: "친구를 기다리는 중",
   footnote:

@@ -144,6 +144,7 @@ describe("옵션을 바꾸면 참가자가 읽는 규칙 글도 바뀐다", () =
   it("원카드 기본 규칙은 요약 한 줄뿐이다", () => {
     expect(ruleListOf(onecardRoom, STANDARD_ONECARD_RULES)).toEqual({
       title: "4명 · 7장 · 한 사람 남을 때까지",
+      base: "기본 원카드",
       diffs: [],
     });
   });
