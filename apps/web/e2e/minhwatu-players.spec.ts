@@ -1,4 +1,5 @@
 import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
+import { useTestSpeed } from "./fast";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -85,7 +86,8 @@ async function playTurn(page: Page): Promise<boolean> {
 test(
   "민화투 인원에 따라: 설명 넷, 퀴즈 여덟, 둘이서·넷이서 미션을 끝까지 해 단원을 마친다",
   { tag: "@only-desktop" },
-  async ({ page }, info) => {
+  async ({ page, context }, info) => {
+    await useTestSpeed(context);
     await page.goto("/minhwatu");
     await page.getByRole("button", { name: /민화투 배우기/ }).click();
     await page

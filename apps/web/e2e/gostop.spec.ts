@@ -270,15 +270,18 @@ test(
 );
 
 test(
-  "고스톱: 방장이 방을 만들고 친구가 링크로 들어와 맞고 한 판을 치고, 같은 방에서 한 판 더 친다(두 게임 모두 판 끝 검증)",
+  "고스톱: 방장이 방을 만들고 친구가 링크로 들어와 맞고 한 판을 치고, 같은 방에서 새 게임을 이어 친다(두 게임 모두 끝나면 검증)",
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     // 데스크톱에서만 돌린다
     const host = await context.newPage();
     const guest = await context.newPage();
     const errors: string[] = [];
-    for (const p of [host, guest])
+    for (const p of [host, guest]) {
       p.on("pageerror", (e) => errors.push(e.message));
+      // 고른 카드가 떠오르는 움직임이 멎기를 차례마다 기다리지 않는다
+      await speedUpAnimations(p);
+    }
 
     await host.goto("/gostop?net=local");
     await setOptions(host);
@@ -298,9 +301,9 @@ test(
     // 참가자 화면에는 상대 손패가 뒷면으로만 보인다.
     await expect(guest.getByRole("img", { name: /뒷면 10장/ })).toBeVisible();
 
-    /** 차례인 쪽이 친다. 두 화면 모두 판 끝이 될 때까지 */
-    const playToEnd = async () => {
-      for (let i = 0; i < 200; i++) {
+    /** 차례인 쪽이 친다. 두 화면 모두 판 끝이 되거나 `enough`면 멈춘다 */
+    const playUntil = async (enough = async () => false) => {
+      for (let i = 0; i < 200 && !(await enough()); i++) {
         let who: Page | null = null;
         await expect
           .poll(
@@ -323,10 +326,10 @@ test(
         if (!who) break;
         await actOnce(who);
       }
-      await expect(guest.locator("[data-outcome]")).toBeVisible();
     };
     const verified = guest.getByText(/\[검증\] 나 — 문제없음/);
-    await playToEnd();
+    await playUntil();
+    await expect(guest.locator("[data-outcome]")).toBeVisible();
     await guest.screenshot({ path: info.outputPath("gostop-online.png") });
 
     // 게임이 끝나면 기록이 공개되고, 참가자가 처음부터 다시 돌려 확인한다.
@@ -354,13 +357,15 @@ test(
     // 새로 나눈 손패(아직 아무도 내지 않았다). 총통으로 끝난 판도 손패는 그대로 보인다.
     for (const p of [host, guest]) await expect(hand(p)).toHaveCount(10);
     await expect(guest.getByRole("img", { name: /뒷면 10장/ })).toBeVisible();
-    await playToEnd();
-    // 새 게임도 처음부터 따로 검증한다.
+    // 새 게임에서도 둘 다 낸 것이 두 화면에 이어진다(총통이면 이미 끝났다). 끝까지 치는 것은 첫 게임이 보았다.
+    await playUntil(
+      async () =>
+        (await hand(host).count()) < 10 && (await hand(guest).count()) < 10,
+    );
+    // 방장이 나가면 참가자는 더 기다리지 않고, 새 게임도 처음부터 따로 검증한다.
+    await leaveOnline(host, "← 고스톱");
     await expect(verified).toHaveCount(2, { timeout: 10_000 });
     await guest.screenshot({ path: info.outputPath("gostop-rematch.png") });
-
-    // 방장이 나가면 참가자는 더 기다리지 않는다.
-    await leaveOnline(host, "← 고스톱");
     await expect(guest.locator("[data-rematch-wait]")).toHaveCount(0);
     expect(errors).toEqual([]);
   },
