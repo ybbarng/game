@@ -2,11 +2,14 @@
 import {
   type Card,
   countPoints,
+  createMatch,
+  createScenario,
   deckFor,
   discardCountFor,
   handSizeFor,
   lastTrickIndex,
   maxGoal,
+  playableCards,
   presetRules,
   type RuleSet,
 } from "@game/mighty-engine";
@@ -15,7 +18,13 @@ import { describe, expect, it } from "vitest";
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
 
 import { guessMissesEnough } from "./option-shortcuts";
-import { picked, playable, settledTwo, twoAnswer } from "./two-answers-suite";
+import {
+  act,
+  picked,
+  playable,
+  settledTwo,
+  twoAnswer,
+} from "./two-answers-suite";
 import {
   TWO_PROBLEMS,
   TWO_ROWS,
@@ -309,9 +318,66 @@ describe("글", () => {
       `${rules.minGoal}`,
       `${maxGoal(rules)}`,
       rules.friend ? "있음" : "없음",
-      `1, ${lastTrickIndex(rules) + 1}`,
+      `첫째, ${n === 2 ? "열셋째" : "열째"}`,
     ];
     expect(TWO_ROWS.map((r) => r[1])).toEqual(column(FIVE, 5));
     expect(TWO_ROWS.map((r) => r[2])).toEqual(column(TWO, 2));
+    // 조커를 못 내는 턴: 첫째와 열째, 첫째와 열셋째
+    const leading = { cards: [], jokerSuit: null, jokerCalled: false };
+    const banned = (rules: RuleSet) =>
+      Array.from({ length: lastTrickIndex(rules) + 1 }, (_, i) => i + 1).filter(
+        (turn) => {
+          const at = { rules, kiruda: "S" as const, trickIndex: turn - 1 };
+          return !playableCards(at, ["JK", "H4"], leading).includes("JK");
+        },
+      );
+    expect([banned(FIVE), banned(TWO)]).toEqual([
+      [1, 10],
+      [1, 13],
+    ]);
+  });
+
+  it("판을 시작하는 사람이 먼저 고르고, 번갈아 고른 뒤 공약도 먼저 부른다", () => {
+    let { state } = createMatch({ rules: TWO, seed: 1, firstBeginner: 1 });
+    const turns: unknown[] = [];
+    while (state.round.phase === "pick") {
+      turns.push(state.round.turn);
+      state = act(state, state.round.turn as number, {
+        type: "pick",
+        index: 0,
+      });
+    }
+    expect(turns).toEqual(Array.from({ length: 26 }, (_, i) => (i + 1) % 2));
+    expect([state.round.phase, state.round.turn]).toEqual(["election", 1]);
+  });
+
+  it("다음 판은 주공이 시작한다", () => {
+    let state = createScenario({
+      rules: TWO,
+      phase: "play",
+      declarer: 1,
+      goal: { kiruda: "H", score: 8 },
+      trickIndex: 12,
+      leader: 0,
+      hands: [["C4"], ["C5"]],
+    });
+    state = act(state, 0, { type: "play", card: "C4" });
+    state = act(state, 1, { type: "play", card: "C5" });
+    state = act(state, 0, { type: "continue" });
+    state = act(state, 1, { type: "continue" });
+    expect([state.round.phase, state.round.turn]).toEqual(["pick", 1]);
+  });
+
+  it("13을 부르면 상대에게 묻지 않고 바로 주공이 된다. 12는 상대의 차례로 넘어간다", () => {
+    const bid = (score: number) => {
+      const { state } = picked(TWO, 1);
+      const after = act(state, 0, {
+        type: "bid",
+        goal: { kiruda: "H", score },
+      });
+      return [after.round.phase, after.round.declarer, after.round.turn];
+    };
+    expect(bid(13)).toEqual(["exchange", 0, 0]);
+    expect(bid(12)).toEqual(["election", null, 1]);
   });
 });

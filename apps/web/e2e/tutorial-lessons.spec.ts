@@ -30,6 +30,7 @@ import {
   renderedLines,
   suitSplits,
   tableSpills,
+  widenText,
 } from "./word-wrap";
 
 /*
@@ -417,6 +418,11 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
         fullPage: true,
       });
     });
+    if (step.table) {
+      // 이 맥에서 들어맞던 표가 글꼴이 넓은 기기(CI)에서 상자를 넘었다(2026-12-25)
+      await widenText(table);
+      expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
+    }
     if (step.kind === "explain") {
       await page.setViewportSize(WIDE);
       for (const p of await page.locator("main p").all())

@@ -18,7 +18,7 @@ import {
 
 import type { Playable, TwoProblem, Where } from "./two-lessons";
 
-const act = (state: MatchState, seat: number, action: Action) => {
+export const act = (state: MatchState, seat: number, action: Action) => {
   const result = step(state, seat, action);
   if (!result.ok) throw new Error(result.error);
   return result.state;
