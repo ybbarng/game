@@ -32,7 +32,7 @@ it("방장이 나가며 기록을 공개한 바로 뒤에 둔 수는 받지 않�
   void room.host.finish();
   play(room);
   await until(() => room.audits.length > 0);
-  expect(room.audits).toEqual([expect.objectContaining({ ok: true })]);
+  expect(room.audits).toEqual([{ ok: true, midway: true }]);
   expect(room.host.match?.actionLog()).toHaveLength(moves as number);
 });
 
@@ -44,5 +44,5 @@ it("방장이 나가기 직전에 보내 답을 듣지 못한 수가 있어도 �
   void room.host.finish();
   room.host.close();
   await until(() => room.audits.length > 0);
-  expect(room.audits).toEqual([expect.objectContaining({ ok: true })]);
+  expect(room.audits).toEqual([{ ok: true, midway: true }]);
 });

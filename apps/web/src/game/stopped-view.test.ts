@@ -48,15 +48,12 @@ const GAMES: [string, unknown, unknown][] = [
   ["마이티", mightyKit, presetRules("standard5")],
   ["원카드", onecardKit, ONECARD],
 ];
-/** 엔진만 아는 값이라 참가자가 만들 수 없는 칸(원카드 순위는 남의 손패를 알아야 센다) */
-const ENGINE_ONLY = [
-  "turn",
-  "discarded",
-  "history",
-  "result",
-  "turnNo",
-  "version",
-];
+/** 엔진이 끝내며 바꾸지만 참가자 화면은 그대로 두는 칸. 원카드 순위는 남의 손패를 알아야 센다 */
+const ENGINE_ONLY: Record<string, string[]> = {
+  하트: ["turn"],
+  마이티: ["turn", "discarded", "history"],
+  원카드: ["result", "turnNo", "version"],
+};
 
 /** 컴퓨터가 몇 번 둔 뒤의 상태 */
 function afterSteps(kit: AnyKit, rules: unknown, steps: number): unknown {
@@ -82,17 +79,19 @@ function afterSteps(kit: AnyKit, rules: unknown, steps: number): unknown {
 }
 
 describe("도중에 끝난 게임의 화면", () => {
-  it.each(GAMES)("%s: 엔진이 중간에 끝낸 게임의 화면과 같다", (_, k, rules) => {
+  it.each(GAMES)("%s: 엔진이 중간에 끝낸 화면과 같다", (name, k, rules) => {
     const kit = k as AnyKit;
     const state = afterSteps(kit, rules, 6);
     const ended = kit.step(state, 0, kit.quitAction ?? kit.retireAction);
     if (!ended.ok) throw new Error(ended.error);
-    const seen = (view: unknown) =>
-      Object.fromEntries(
-        Object.entries({ retired: true, ...(view as AnyView) }).filter(
-          ([key]) => !ENGINE_ONLY.includes(key),
-        ),
-      );
+    const engineOnly = Object.fromEntries(
+      (ENGINE_ONLY[name] ?? []).map((key) => [key, "엔진만 안다"]),
+    );
+    const seen = (view: unknown) => ({
+      retired: true,
+      ...(view as AnyView),
+      ...engineOnly,
+    });
     for (const seat of [0, 1])
       expect(seen(stoppedView(kit, kit.viewOf(state, seat) as never))).toEqual(
         seen(kit.viewOf(ended.state, seat)),
