@@ -476,27 +476,9 @@ export async function verifyFairLog(
   // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 게임 중이거나 끝까지 다시 계산하지 못했으면, 마지막 다시
   // 계산한 화면 뒤로 받은 것은 그 뒤의 진행이므로 건너뛴다. 끝까지 다시 계산한 게임 끝에는 그런 화면이 없다(끝 화면 뒤에
   // 방장이 다른 끝 화면을 더 보냈다). 새로고침한 기기는 처음 받은 화면부터 이 기록보다 뒤일 수 있어(마지막 턴에
-  // 새로고침), 게임 중에는 첫 화면을 못 찾아도 게임 끝 검증에 맡긴다.
+  // 새로고침), 게임 중에는 첫 화면을 못 찾아도 게임 끝 검증에 맡긴다. 끝까지 다시 계산한 판(`complete`까지)의 화면은
+  // 언제나 있어야 한다.
   const replayed = states.map((s) => JSON.stringify(game.viewOf(s, seat)));
-  const more = partial || input.inFlight === true;
-  /** 받은 화면마다 다시 계산한 화면에서 찾은 자리 */
-  const where: number[] = [];
-  let cursor = 0;
-  for (const [i, view] of input.seen.entries()) {
-    if (more && cursor === replayed.length - 1 && replayed[cursor] !== view)
-      break;
-    while (cursor < replayed.length && replayed[cursor] !== view) cursor++;
-    if (cursor === replayed.length) {
-      if (partial || (i === 0 && input.inFlight && input.restored)) break;
-      return {
-        ok: false,
-        seat: 0,
-        reason: `게임 중 받은 ${i + 1}번째 화면이 진짜 카드로 다시 계산한 것과 달라요.`,
-      };
-    }
-    where[i] = cursor;
-  }
-
   // 패를 모르는 판에서 멈췄으면 그 앞 판까지, 게임 중이면 지금 판의 앞 판까지는 끝까지 다시 계산했다.
   const reached = states.length === 0 ? 0 : roundAt(states.at(-1));
   const complete = partial
@@ -504,6 +486,33 @@ export async function verifyFairLog(
     : input.inFlight
       ? reached - 1
       : Number.POSITIVE_INFINITY;
+  const more = partial || input.inFlight === true;
+  /** 받은 화면마다 다시 계산한 화면에서 찾은 자리. 그 뒤의 진행이면 마지막 자리다(진짜 자리보다 뒤일 수 없다) */
+  const where: number[] = [];
+  let cursor = 0;
+  /** 다시 계산한 화면 뒤의 진행에 들어섰다 */
+  let beyond = false;
+  for (const [i, view] of input.seen.entries()) {
+    if (!beyond) {
+      const found = replayed.indexOf(view, cursor);
+      if (found >= 0) {
+        cursor = found;
+        where[i] = found;
+        continue;
+      }
+      // 새로고침한 기기의 첫 화면은 이 기록보다 뒤일 수 있다. 그 뒤로 받은 것도 마찬가지다.
+      if (i === 0 && input.inFlight && input.restored) break;
+      beyond = partial || (more && cursor === replayed.length - 1);
+    }
+    if (!beyond || (roundOfView(view) ?? Number.POSITIVE_INFINITY) <= complete)
+      return {
+        ok: false,
+        seat: 0,
+        reason: `게임 중 받은 ${i + 1}번째 화면이 진짜 카드로 다시 계산한 것과 달라요.`,
+      };
+    where[i] = Math.max(0, replayed.length - 1);
+  }
+
   if (input.released) {
     const verdict = releaseProblem({
       ...input.released,
