@@ -382,6 +382,12 @@ export class HostRoom<
         ending ? [{ seat, ...ending }] : [],
       ),
     );
+    const leftEndings = packEndings(
+      [...this.leftBehind.values()].map(({ ending }, i) => ({
+        ...ending,
+        seat: i,
+      })),
+    );
     const saved: HostSaved = {
       v: 1,
       game: this.kit.id,
@@ -412,6 +418,7 @@ export class HostRoom<
             })),
           }
         : {}),
+      ...(leftEndings ? { leftEndings } : {}),
       botPlan: this.botPlanMixed ? null : botPlanOf(this.kit),
       match:
         this.match && this.seed !== null
@@ -486,12 +493,20 @@ export class HostRoom<
       guest.dropped = { peerId: "", at: this.clock.now() };
     }
     for (const t of saved.kickedTokens) this.kickedTokens.add(t);
-    for (const { token, seat } of saved.left ?? [])
+    const leftEndings = unpackEndings(saved.leftEndings);
+    for (const [i, { token, seat }] of (saved.left ?? []).entries()) {
+      const { seat: _, ...ending } = leftEndings[i] ?? {
+        // 앞 게임의 끝을 남기지 못했다. 새 게임이 먼저 시작됐다고만 알린다.
+        seat,
+        gameNo: this.gameNo - 1,
+        commit: "",
+        messages: [],
+      };
       this.leftBehind.set(token, {
         seat,
-        // 앞 게임의 끝은 남기지 않았다. 새 게임이 먼저 시작됐다고만 알린다.
-        ending: { gameNo: this.gameNo - 1, commit: "", messages: [] },
+        ending: ending as NonNullable<GuestSeat["ending"]>,
       });
+    }
     this.commitments = saved.commitments;
     const resumed = saved.match;
     // 시작만 알리고 새로고침했어도 참가자는 앞 화면의 판 번호를 들었다.

@@ -51,6 +51,8 @@ export interface HostSaved {
   endings?: SavedEndings;
   /** 새 게임에 함께하지 못한 사람(`HostRoom.leftBehind`). 돌아와도 새 사람으로 앉히지 않는다. 없으면 없다 */
   left?: { token: string; seat: number }[];
+  /** 그 사람들에게 보낼 앞 게임의 끝. `seat`는 `left`의 자리다. 저장소가 모자라 못 남겼거나 예전 화면이 남긴 것이면 없다 */
+  leftEndings?: SavedEndings;
 }
 
 interface SavedEndings {
@@ -166,12 +168,14 @@ export function sessionHostStore(room: string): HostStore {
       };
       if (unsaved.size === 0) {
         if (write(saved)) return;
-        // 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다.
+        // 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다. 이미 새 게임을 시작한 쪽의 것부터 뺀다.
+        const { leftEndings, ...rest } = saved;
+        if (leftEndings && write(rest)) return;
         const light = saved.endings && {
           messages: [],
           seats: saved.endings.seats.map((seat) => ({ ...seat, order: [] })),
         };
-        if (light && write({ ...saved, endings: light })) return;
+        if (light && write({ ...rest, endings: light })) return;
       }
       // 그래도 못 남기면 앞서 남긴 것도 지운다. 새로고침 뒤 지난 진행으로 되돌아가면 참가자가 이미 본 것과 어긋나 정직한
       // 방장이 부정으로 보인다. 이 방은 이어 가지 못한다.
