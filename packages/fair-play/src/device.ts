@@ -736,6 +736,12 @@ export class FairDevice {
     );
   }
 
+  /** 이 자리의 열쇠를 아직 내지 않은 기기 */
+  missingKeys(deal: number, slot: number): number[] {
+    const ctx = this.deals.get(deal);
+    return ctx?.devices.filter((d) => !ctx.ledger.has(slot, d)) ?? [];
+  }
+
   /** 다 섞은 판의 열쇠를 아직 다 내지 않은 다른 기기. 섞기가 끝나지 않은 판은 `shufflingAt`이 말한다 */
   othersOwing(deal: number): number[] {
     if (this.shufflingAt(deal) !== null) return [];
