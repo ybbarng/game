@@ -152,3 +152,25 @@ export function welcomeStatement(fields: {
       )
     : ["mighty-welcome-v1", ...base].join("|");
 }
+
+/** 방장이 앉히지 않는 까닭: 자리가 없거나 이미 시작했다, 내보낸 사람이다 */
+export type Refusal = "full" | "kicked";
+
+/** 방장이 서명하는 거절 문장. 처음 온 사람은 환영을 받지 않아 이것으로 방장의 말인지 안다 */
+export function refusalStatement(fields: {
+  game: string;
+  nonce: string;
+  peerId: string;
+  kind: Refusal;
+  dtls?: { host: string; guest: string } | null;
+}): string {
+  const { game, nonce, peerId, kind, dtls } = fields;
+  return [
+    "mighty-refusal-v1",
+    game,
+    nonce,
+    peerId,
+    kind,
+    ...(dtls ? [dtls.host, dtls.guest] : []),
+  ].join("|");
+}

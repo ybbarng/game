@@ -47,6 +47,8 @@ import {
 import {
   createHostIdentity,
   type HostIdentity,
+  type Refusal,
+  refusalStatement,
   restoreHostIdentity,
   welcomeStatement,
 } from "./identity";
@@ -1046,8 +1048,7 @@ export class HostRoom<
     // 인원이 줄면 넘치는 자리의 참가자는 내보낸다.
     for (const seat of [...this.guests.keys()]) {
       if (seat >= this.kit.playerCount(rules)) {
-        const guest = this.guests.get(seat);
-        if (guest?.peerId) this.send({ t: "full" }, guest.peerId);
+        this.turnOut("full", seat);
         this.vacate(seat);
       }
     }
@@ -1091,10 +1092,16 @@ export class HostRoom<
     this.kickedTokens.add(guest.token);
     if (guest.peerId) {
       this.kickedPeers.add(guest.peerId);
-      this.send({ t: "kicked" }, guest.peerId);
+      this.turnOut("kicked", seat);
     }
     this.vacate(seat);
     this.broadcastLobby();
+  }
+
+  /** 앉아 있던 사람에게 자리가 없어졌다고 알린다. 아직 환영하지 못한 사람에게는 `answerJoin`이 서명해 답한다 */
+  private turnOut(kind: Refusal, seat: number): void {
+    const peerId = this.guests.get(seat)?.peerId;
+    if (peerId && !this.comers.has(seat)) this.send({ t: kind }, peerId);
   }
 
   /** 대기실을 닫고 게임을 시작한다. 참가자의 비밀 값을 모아 시드를 만든다 */
@@ -1815,6 +1822,32 @@ export class HostRoom<
     };
   }
 
+  /** 앉히지 않는다고 답한다. 처음 온 사람은 누가 방장인지 몰라 서명이 있어야 듣는다 */
+  private async refuse(
+    kind: Refusal,
+    peerId: string,
+    nonce: string | null,
+  ): Promise<true> {
+    if (nonce === null) {
+      this.send({ t: kind }, peerId);
+      return true;
+    }
+    const identity = await this.identity;
+    const dtls = await connectionFingerprints(this.transport, peerId);
+    const sig = await identity.sign(
+      refusalStatement({
+        game: this.kit.id,
+        nonce,
+        peerId,
+        kind,
+        dtls: dtls ? { host: dtls.local, guest: dtls.remote } : null,
+      }),
+    );
+    if (!this.gone.has(peerId))
+      this.send({ t: kind, proof: { key: identity.publicKey, sig } }, peerId);
+    return true;
+  }
+
   /**
    * 입장 요청. 토큰을 견주거나 서명하는 사이 자리가 바뀌면(한 판 더, 내보내기) 처음부터 다시 본다. 입장은 하나씩
    * 처리해 그사이 자리가 늘지 않고, 한 판 더는 게임이 끝나야 다시 누를 수 있어 되풀이는 끝난다
@@ -1837,10 +1870,8 @@ export class HostRoom<
     let kickedToken = false;
     for (const token of this.kickedTokens)
       if (await matches(token)) kickedToken = true;
-    if (this.kickedPeers.has(peerId) || kickedToken) {
-      this.send({ t: "kicked" }, peerId);
-      return true;
-    }
+    if (this.kickedPeers.has(peerId) || kickedToken)
+      return this.refuse("kicked", peerId, nonce);
     // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않는다(gone 설명)
     if (this.gone.has(peerId)) return true;
     // 이미 앉은 연결이면 새 자리를 주지 않는다(한 연결로 여러 자리). 방장이 끊김을 몰랐을 뿐 그사이 보낸 것은 닿지
@@ -1881,18 +1912,12 @@ export class HostRoom<
       }
     // 토큰을 견주는 사이 내보낸 사람이면 새 자리에 앉히지 않는다.
     if (changed()) return false;
-    if (this.told) {
-      this.send({ t: "full" }, peerId);
-      return true;
-    }
+    if (this.told) return this.refuse("full", peerId, nonce);
     const free = Array.from(
       { length: this.kit.playerCount(this.rules) },
       (_, s) => s,
     ).find((s) => s !== 0 && !this.guests.has(s));
-    if (free === undefined) {
-      this.send({ t: "full" }, peerId);
-      return true;
-    }
+    if (free === undefined) return this.refuse("full", peerId, nonce);
     if (this.gone.has(peerId)) return true;
     const newToken = randomId(24);
     const guest: GuestSeat = {
@@ -1907,13 +1932,14 @@ export class HostRoom<
     this.names.set(free, name.trim().slice(0, 12) || "손님");
     this.comers.add(free);
     const welcome = await this.welcome(peerId, free, newToken, nonce);
-    // 서명하는 사이 내보냈거나 나갔으면 환영하지 않는다(내보냈다는 말은 이미 했다).
     if (this.guests.get(free) === guest) {
       this.comers.delete(free);
       this.send(welcome, peerId);
-    } else if (this.told && !this.kickedPeers.has(peerId))
-      // 기다리다 못해 이 사람 없이 시작했다.
-      this.send({ t: "full" }, peerId);
+    } else {
+      // 서명하는 사이 내보냈거나, 규칙을 바꿔 자리가 없어졌거나, 기다리다 못해 이 사람 없이 시작했다.
+      const kicked = this.kickedPeers.has(peerId);
+      await this.refuse(kicked ? "kicked" : "full", peerId, nonce);
+    }
     this.broadcastLobby();
     return true;
   }
