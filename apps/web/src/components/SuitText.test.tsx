@@ -1,5 +1,5 @@
 // 카드 무늬와 뒤에 붙은 끗수·조사가 다른 줄로 갈리지 않게 묶는지 본다(「◆ / A예요」, 2026-12-22 마이티 「남은 카드 세기」).
-// 실제 줄바꿈은 화면 시험 `tutorial.spec.ts` 「남은 카드 세기」가 잰다.
+// 실제 줄바꿈은 화면 시험 `tutorial-lessons.spec.ts` 「남은 카드 세기」가 잰다.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 

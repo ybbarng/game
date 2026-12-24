@@ -19,6 +19,7 @@ import { useHandControls } from "@/components/hand-controls";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
@@ -68,6 +69,7 @@ import {
   nyrongppongDealMs,
   nyrongppongMoves,
 } from "../card-fx";
+import { nyrongppongRoom } from "../online";
 import { drawStatus, penaltyLabel, yakStatus } from "../penalty-text";
 import { NYRONGPPONG_LEVELS, useNyrongppongSettings } from "../settings";
 import { useNyrongppong } from "../store";
@@ -123,7 +125,10 @@ function RoundTable({
   if (!result) return null;
   const ranks = ranksOf(view.totals);
   return (
-    <table aria-label="점수표" className="w-full max-w-xl text-sm tabular-nums">
+    <table
+      aria-label="점수표"
+      className="wrap-normal w-full max-w-xl text-sm tabular-nums"
+    >
       <thead className="text-white/60 text-xs">
         <tr>
           <th className="text-left font-normal">자리</th>
@@ -138,7 +143,7 @@ function RoundTable({
             key={seat}
             className={cn(seat === view.mySeat && "font-bold text-amber-200")}
           >
-            <td className="py-0.5">
+            <td className="wrap-anywhere py-0.5">
               {ranks[seat]}등 {name(seat)}
             </td>
             <td className="text-right">{score}</td>
@@ -504,6 +509,7 @@ export function NyrongppongGame({
             useStore={useNyrongppongSettings}
             levels={NYRONGPPONG_LEVELS}
             solo={!online && !mission}
+            rules={online ? ruleListOf(nyrongppongRoom, view.rules) : undefined}
             tone="bg-[#0a3622]/95"
             onQuit={
               !online && !mission && view.phase !== "gameOver"

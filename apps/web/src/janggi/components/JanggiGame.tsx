@@ -28,6 +28,7 @@ import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import {
   MissionOverlay,
   type MissionProps,
@@ -40,6 +41,7 @@ import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { piecesInDanger } from "../danger";
 import { janggiKit } from "../kit";
+import { janggiOnline } from "../online";
 import { planText } from "../plan-text";
 import { BIKJANG_INFO, JANGGI_LEVELS, useJanggiSettings } from "../settings";
 import { useJanggi } from "../store";
@@ -330,6 +332,7 @@ export function JanggiGame({
               useStore={useJanggiSettings}
               levels={JANGGI_LEVELS}
               solo={!online && !mission}
+              rules={online ? ruleListOf(janggiOnline, view.rules) : undefined}
               onQuit={
                 !gameOver && !online && !mission
                   ? () => submit(janggiKit.quitAction ?? janggiKit.retireAction)

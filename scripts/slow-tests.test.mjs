@@ -9,6 +9,8 @@ import {
   readVitest,
   renderBody,
   soloCommand,
+  steadyDrift,
+  timesDrift,
   update,
 } from "./slow-tests.mjs";
 
@@ -348,6 +350,31 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     expect(r.body).toContain("(일부 700파일)");
   });
 
+  it("기준 가까이 걸린 시험이 많아 기록이 커도, 전체 실행 대신 기준을 넘은 적 없는 시험부터 버린다", () => {
+    // 기준의 80%는 넘고 기준은 넘지 않은 시험 300개: 기록에는 남지만 느린 시험은 아니다
+    const near = Array.from({ length: 300 }, (_, i) => [
+      "near.spec.ts",
+      i,
+      `기준 가까이 걸리는 화면 시험 ${i}`,
+      "desktop",
+      13_000,
+    ]);
+    const full = (ms) => ({
+      unit: otherFile,
+      e2e: [["slow.spec.ts", 1, "느린 화면", "desktop", ms], ...near],
+      selection: { unit: "all", e2e: "all" },
+    });
+    // 가운데 실행에서는 기준 안이었다. 그 실행에서 기록이 넘쳐도 앞에서 넘은 시험의 기록은 남아야 한다
+    const once = run(null, full(20_000), "2026-11-01", KEEP);
+    const twice = run(once.body, full(13_000), "2026-11-02", KEEP);
+    const third = run(twice.body, full(20_000), "2026-11-03", KEEP);
+    expect(third.slow.map((s) => [s.name, s.times])).toEqual([
+      ["[desktop] 묶음 › 느린 화면", [20_000, 13_000, 20_000]],
+    ]);
+    expect(lackingGroups(third.state, KEEP)).toEqual([]);
+    expect(Object.keys(third.state.items)).toHaveLength(1);
+  });
+
   it("전체를 잰 기록이 모자라면 느린 시험이 없다고 말하지 않고, 열린 이슈를 닫지 않는다", () => {
     const r = partialRuns(null, 3);
     const lacking = lackingGroups(r.state, KEEP);
@@ -377,6 +404,54 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     expect(lacking).toEqual([]);
     expect(r.body).toContain("지금은 기준을 넘는 시험이 없다.");
     expect(issueStateOf(r.slow, lacking, "open")).toBe("closed");
+  });
+
+  it("조각 나누기 기준이 실제와 두 번 이어서 크게 다르면 이슈를 열고, 전부 다시 잴 때까지 일부 실행이 지우지 않는다", () => {
+    const times = { seconds: { a: 30, b: 100, c: 300 } };
+    // 자료에 없는 spec은 나눌 때처럼 평균(143초)으로 친다. 조각 하나 몫의 절반(120초)까지는 두고 본다
+    const drift = timesDrift({ a: 1160, b: 220, c: 100, d: 200 }, times);
+    expect(drift).toEqual([
+      { spec: "a", was: 30, now: 1160 },
+      { spec: "c", was: 300, now: 100 },
+    ]);
+
+    const [a, c] = drift;
+    const step = (prevBody, more) => {
+      const r = update(
+        parseState(prevBody),
+        { items: [], e2eMs: [], ...more },
+        CONFIG,
+        { at: "2026-12-24", sha: "abcdef0" },
+      );
+      const steady = steadyDrift(r.state, CONFIG);
+      return {
+        body: renderBody(r.state, r.slow, CONFIG),
+        specs: steady.map((d) => d.spec),
+        issue: issueStateOf(r.slow, [], "closed", steady),
+        title: issueTitle(r.slow, [], steady),
+      };
+    };
+    // 한 번 어긋난 것은 적어 두기만 한다
+    const once = step(null, { drift: [a, c] });
+    expect(once).toMatchObject({ specs: [], issue: "closed" });
+    expect(once.body).not.toContain("조각 나누기 기준이");
+    // 일부만 잰 실행은 세지 않는다. 두 번째에도 어긋난 a만 올리고, 이번에 맞은 c는 뺀다
+    const partial = step(once.body, {});
+    expect(partial.specs).toEqual([]);
+    const twiceOff = step(partial.body, { drift: [a] });
+    expect(twiceOff).toMatchObject({
+      specs: ["a"],
+      issue: "open",
+      title: "느린 시험: 화면 시험 조각 기준 새로 쓰기",
+    });
+    expect(twiceOff.body).toContain("| `a` | 30초 | 1160초 |");
+    expect(step(twiceOff.body, {}).specs).toEqual(["a"]);
+    // c는 다시 어긋나도 처음부터 센다
+    expect(step(twiceOff.body, { drift: [a, c] }).specs).toEqual(["a"]);
+    expect(step(twiceOff.body, { drift: [] })).toMatchObject({
+      specs: [],
+      issue: "closed",
+    });
   });
 
   it("전체 시간 표에 일부 실행을 표시한다", () => {

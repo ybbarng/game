@@ -10,10 +10,23 @@ type BoolKey = {
   [K in keyof RuleSet]: RuleSet[K] extends boolean ? K : never;
 }[keyof RuleSet];
 
-export interface BoolField {
-  key: BoolKey;
+interface FieldText {
   label: string;
   hint?: string;
+}
+
+export interface BoolField extends FieldText {
+  key: BoolKey;
+  /** 2명이 할 때 다르게 적는 글. 점수 카드가 아니라 이긴 턴을 세어, 런이 20장이 아니라 13턴이다(`runScore`) */
+  two?: Partial<FieldText>;
+}
+
+/** 이 인원에서 옵션 화면과 규칙 목록에 적을 글 */
+export function fieldText(
+  { label, hint, two }: BoolField,
+  playerCount: number,
+): FieldText {
+  return { label, ...(hint ? { hint } : {}), ...(playerCount === 2 && two) };
 }
 
 export interface DealMissField {
@@ -26,6 +39,23 @@ export interface RuleGroup {
   title: string;
   fields: BoolField[];
 }
+
+/** 옵션 화면과 대기실 규칙 목록이 함께 쓰는 칸 이름 */
+export const MIN_GOAL_LABEL = "최소 공약";
+export const REVERSE_RUN_LABEL = "백런 조건";
+export const WIN_SCORING_TITLE = "여당이 이겼을 때 점수";
+export const LOSE_SCORING_TITLE = "야당이 이겼을 때 점수";
+
+const STATIC_RUN_HINT =
+  "점수 계산식 대신 20점에서 시작해요. 런 2배는 하지 않고, 노기루다와 노프렌드 2배는 켜 두었으면 그대로 곱해요.";
+
+/** 카드를 고르는 옵션 */
+export const CARD_FIELDS = [
+  { key: "mighty", label: "마이티" },
+  { key: "alterMighty", label: "기루다가 마이티 무늬일 때" },
+  { key: "jokerCall", label: "조커콜" },
+  { key: "alterJokerCall", label: "기루다가 조커콜 무늬일 때" },
+] as const;
 
 /** 켜고 끄는 옵션. 원작 옵션 창(PRule*.cpp)의 묶음을 따른다 */
 export const BOOL_GROUPS: RuleGroup[] = [
@@ -155,12 +185,21 @@ export const BOOL_GROUPS: RuleGroup[] = [
   {
     title: "점수 배수",
     fields: [
-      { key: "doubleForRun", label: "런(20장) 2배" },
-      { key: "doubleForDeclaredRunOnly", label: "20을 선언한 런만 2배" },
+      {
+        key: "doubleForRun",
+        label: "런(20장) 2배",
+        two: { label: "런(13턴) 2배" },
+      },
+      {
+        key: "doubleForDeclaredRunOnly",
+        label: "20을 선언한 런만 2배",
+        two: { label: "13을 선언한 런만 2배" },
+      },
       {
         key: "staticRun",
-        label: "런이면 점수는 늘 20",
-        hint: "여당이 점수 카드 20장을 다 가져오면, 점수 계산식과 2배를 쓰지 않고 20점으로 정해요.",
+        label: "런이면 기본 점수는 20",
+        hint: `여당이 점수 카드 20장을 다 가져오면, ${STATIC_RUN_HINT}`,
+        two: { hint: `주공이 13턴을 모두 이기면, ${STATIC_RUN_HINT}` },
       },
       { key: "doubleForReverseRun", label: "백런 2배" },
       { key: "doubleForNoKiruda", label: "노기루다 승리 2배" },

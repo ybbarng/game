@@ -1,12 +1,16 @@
 "use client";
 
+import type { RuleSet } from "@game/mighty-engine";
 import { useState } from "react";
 
 import { BOT_LEVELS } from "@/game/bots";
 import { useSettings } from "@/game/settings";
+import { onlineSession } from "@/net/session";
 
 import { GameSettingsMenu, SettingRow } from "./GameSettingsMenu";
 import { Chips } from "./options/Chip";
+import { MIGHTY_RULE_TEXTS } from "./rules/mighty-rule-diffs";
+import { roomRuleName, ruleListOf } from "./rules/rule-list";
 import { GlossarySheet } from "./tutorial/GlossarySheet";
 
 const ON_OFF = [
@@ -16,9 +20,12 @@ const ON_OFF = [
 
 /** 마이티 판 중 설정: 공통 메뉴에 마이티 은어·용어 사전을 더한다 */
 export function SettingsMenu({
+  rules,
   onClose,
   onQuit,
 }: {
+  /** 이 판의 규칙 */
+  rules: RuleSet;
   onClose: () => void;
   /** 혼자 하기 도중 게임 전체 끝내기(온라인이면 넘기지 않는다) */
   onQuit?: (() => void) | undefined;
@@ -34,6 +41,8 @@ export function SettingsMenu({
       onClose={onClose}
       speed
       cards
+      // 온라인이면 대기실과 같은 이름: 방장이 저장한 규칙의 이름은 방 소식으로만 안다
+      rules={ruleListOf(MIGHTY_RULE_TEXTS, rules, roomRuleName(onlineSession))}
       extra={
         <SettingRow label="마이티 은어 (셋트·기아·삽컴)">
           <Chips options={ON_OFF} value={slangTerms} onChange={setSlangTerms} />

@@ -1,10 +1,9 @@
-import {
-  type Action,
-  type GameEvent,
-  type HeartsRules,
-  type MatchState,
-  PLAYER_COUNT,
-  type PlayerView,
+import type {
+  Action,
+  GameEvent,
+  HeartsRules,
+  MatchState,
+  PlayerView,
 } from "@game/hearts-engine";
 import type { Card } from "@game/mighty-engine";
 
@@ -12,6 +11,7 @@ import type { RoomGame } from "@/components/RoomScreen";
 
 import { heartsBotFor } from "./bots";
 import { heartsKit } from "./kit";
+import { HEARTS_RULE_TEXTS } from "./rule-diffs";
 import { heartsSession } from "./session";
 import { type HeartsLevel, useHeartsSettings } from "./settings";
 import { useHearts } from "./store";
@@ -39,7 +39,7 @@ export const heartsRoom: RoomGame<
     }),
   botFor: (level) => heartsBotFor(level as HeartsLevel),
   botLevel: () => useHeartsSettings.getState().level,
-  rulesSummary: (rules) => `${PLAYER_COUNT}명 · 끝 점수 ${rules.endScore}점`,
+  ...HEARTS_RULE_TEXTS,
   botSeatLabel: "빈자리 · 컴퓨터",
   footnote:
     "연결 문제를 고치려고 연결에 걸린 시간을 서버에 보내요(패·이름·채팅은 보내지 않아요).",
@@ -47,6 +47,7 @@ export const heartsRoom: RoomGame<
   theme: {
     background:
       "bg-[radial-gradient(ellipse_at_center,#7f1d1d_0%,#3b0a0a_80%)]",
+    panel: "bg-[#380c0c]",
   },
   fair: true,
   auditNotice: { title: "공정성 확인", ok: "섞기와 진행에 문제가 없어요." },

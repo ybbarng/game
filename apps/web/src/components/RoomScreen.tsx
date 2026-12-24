@@ -12,6 +12,7 @@ import { ConnectingNotice } from "@/components/ConnectingNotice";
 import { FairLine, RoomKindPicker } from "@/components/FairLine";
 import { HIT_AREA } from "@/components/hit-area";
 import { InviteLink } from "@/components/InviteLink";
+import { KeepJosa } from "@/components/KeepJosa";
 import {
   NameForm,
   NameInput,
@@ -21,6 +22,8 @@ import {
   usePlayerNameField,
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
+import { RuleDiffList } from "@/components/rules/RuleDiffList";
+import { type RuleTexts, ruleListOf } from "@/components/rules/rule-list";
 import { SAFE_P4 } from "@/components/safe-area";
 import { workerBotOption } from "@/game/bot-runner";
 import type { MatchHost, Snapshot } from "@/game/host";
@@ -70,6 +73,28 @@ type Phase = "name" | "connecting" | "lobby" | "full" | "kicked" | "error";
 const DEFAULT_BOT_LEVEL = 1;
 
 const EMPTY_LOBBY: LobbyState = { seats: [], ruleCode: "", started: true };
+
+/**
+ * 「시작하기」는 규칙 목록이 길어도 늘 보이게 창 아래에 붙는다. 낮은 창(휴대폰 가로, 키보드가 올라온 때)에서는 QR·채팅을
+ * 가려서 붙이지 않는다
+ */
+const STUCK_START =
+  "bottom-[max(0.75rem,env(safe-area-inset-bottom))] [@media(min-height:500px)]:sticky [@media(min-height:500px)]:z-10";
+
+/**
+ * 붙은 「시작하기」 아래 틈으로 뒤 글이 비치지 않게 상자 바탕색(`theme.panel`)으로 가린다. 따로 창 맨 아래에 붙고,
+ * 단추가 제자리에 있을 때는 음수 여백으로 단추 뒤에 숨어 자리도 차지하지 않는다(상자의 `gap-4`까지 되돌린다)
+ */
+const UNDER_START = [
+  "pointer-events-none bottom-0 z-[9] hidden shrink-0",
+  "[@media(min-height:500px)]:sticky [@media(min-height:500px)]:block",
+  "h-[calc(max(0.75rem,env(safe-area-inset-bottom))+0.5rem)]",
+  "-mt-[calc(max(0.75rem,env(safe-area-inset-bottom))+2rem)] mb-2",
+].join(" ");
+
+/** Tab으로 옮겨 간 것이 붙은 「시작하기」 뒤에 숨지 않게, 굴려 보일 때 단추 높이만큼 여유를 둔다 */
+const CLEAR_OF_START =
+  "[@media(min-height:500px)]:[&_:is(a,button,input)]:scroll-mb-24";
 
 /** 방 화면이 게임 저장소에서 쓰는 부분(모든 게임 저장소가 갖췄다) */
 export interface RoomStore {
@@ -127,7 +152,7 @@ export interface RoomGame<
   ActionT,
   Event,
   Extra,
-> {
+> extends RuleTexts<Rules> {
   kit: GameKit<Rules, State, View, ActionT, Event, Extra>;
   /** 화면에 보이는 게임 이름. 예: "오목" */
   name: string;
@@ -157,8 +182,6 @@ export interface RoomGame<
   hostRules?(rules: Rules): Rules;
   /** 방장이 저장해 둔 내 규칙이면 그 이름 */
   ruleName?(rules: Rules): string | undefined;
-  /** 방장이 방을 만들 때 보이는 규칙 요약(꼬리표) */
-  rulesSummary(rules: Rules): string;
   /** 규칙 요약 아래 설명 문장(있으면) */
   rulesNote?(rules: Rules): string;
   /** 친구가 한 명이라도 들어와야 시작할 수 있다 */
@@ -171,8 +194,8 @@ export interface RoomGame<
   footnote: string;
   /** 이름 칸 안내 */
   namePlaceholder?: string;
-  /** 바탕 */
-  theme: { background: string; dataGame?: string };
+  /** 바탕. `panel`은 대기실 상자 가운데쯤의 색(바탕에 검정 40%)으로, 붙은 「시작하기」 아래 틈을 가린다(`bg-…`) */
+  theme: { background: string; panel: string; dataGame?: string };
   /** 제목 위 그림(있으면) */
   header?: ReactNode;
   /**
@@ -209,6 +232,28 @@ function roundNumberOf(view: unknown): number {
   return typeof round === "number" ? round : 0;
 }
 
+/**
+ * 대기실에서 모두가 보는 이 방의 규칙. 방장이 보낸 이름이 아니라 규칙 문자열을 읽은 값으로 그린다.
+ * 방장이 규칙을 바꾸면 대기실 소식(`lobby`)이 와서 함께 바뀐다
+ */
+export function LobbyRuleList<Rules>({
+  game,
+  lobby,
+}: {
+  game: RuleTexts<Rules> & {
+    kit: {
+      decodeRules(
+        code: string,
+      ): { ok: true; rules: Rules } | { ok: false; reason: string };
+    };
+  };
+  lobby: Pick<LobbyState, "ruleCode" | "ruleName">;
+}) {
+  const decoded = game.kit.decodeRules(lobby.ruleCode);
+  if (!decoded.ok) return null;
+  return <RuleDiffList {...ruleListOf(game, decoded.rules, lobby.ruleName)} />;
+}
+
 /** 친구와 하기: 방장은 방을 만들어 초대 링크를 보내고, 친구는 링크로 들어온다. 빈자리는 컴퓨터가 앉는다 */
 export function RoomScreen<
   Rules,
@@ -219,13 +264,14 @@ export function RoomScreen<
   Extra,
 >({
   game,
-  rules,
+  rules: chosen,
   roomFromUrl,
   resume,
   onBack,
   onPlaying,
 }: {
   game: RoomGame<Rules, State, View, ActionT, Event, Extra>;
+  /** 옵션 화면에서 고른 규칙 */
   rules: Rules;
   /** 초대 링크로 들어왔으면 방 코드 */
   roomFromUrl: string | null;
@@ -236,6 +282,8 @@ export function RoomScreen<
 }) {
   const { kit, session, useStore, LobbyRules, NameExtra } = game;
   const gameId = kit.id;
+  /** 방을 만들 때 보이는 규칙과 실제로 여는 방의 규칙. 두 곳이 이것 하나를 쓴다 */
+  const rules = game.hostRules ? game.hostRules(chosen) : chosen;
   const setPlayerName = useSettings((s) => s.setPlayerName);
   const reconnecting = useStore((s) => s.reconnecting);
   const hostLeft = useStore((s) => s.hostLeft);
@@ -380,13 +428,12 @@ export function RoomScreen<
       );
       if (isHost) {
         const level = game.botLevel?.() ?? DEFAULT_BOT_LEVEL;
-        const hostRules = game.hostRules ? game.hostRules(rules) : rules;
-        const ruleName = game.ruleName?.(hostRules);
+        const ruleName = game.ruleName?.(rules);
         const host = new HostRoom<Rules, State, View, ActionT, Event, Extra>({
           kit: roomKit,
           transport,
           hostName: resume?.restore.saved.hostName ?? trimmed,
-          rules: hostRules,
+          rules,
           ...(ruleName ? { ruleName } : {}),
           store: sessionHostStore(roomCode),
           ...(resume ? { restore: resume.restore } : {}),
@@ -609,7 +656,12 @@ export function RoomScreen<
         game.theme.background,
       )}
     >
-      <div className="flex w-full max-w-md flex-col gap-4 rounded-3xl border border-white/10 bg-black/40 p-6 shadow-2xl">
+      <div
+        className={cn(
+          "flex w-full max-w-md flex-col gap-4 rounded-3xl border border-white/10 bg-black/40 p-6 shadow-2xl",
+          isHost && phase === "lobby" && !waitFriend && CLEAR_OF_START,
+        )}
+      >
         {game.header}
         <h2 className="text-center font-bold text-lg">
           {isHost ? title.host : title.guest}
@@ -625,12 +677,12 @@ export function RoomScreen<
                 : {})}
             />
             {isHost && (
-              <p className="text-white/60 text-xs">
-                {game.rulesSummary(rules)}
-              </p>
+              <RuleDiffList title={game.rulesSummary(rules)} diffs={[]} />
             )}
             {isHost && game.rulesNote && (
-              <p className="text-white/60 text-xs">{game.rulesNote(rules)}</p>
+              <p className="text-white/60 text-xs">
+                <KeepJosa text={game.rulesNote(rules)} />
+              </p>
             )}
             {isHost && game.fair && <RoomKindPicker />}
             <ActionButton type="submit" className="py-3 text-base">
@@ -664,6 +716,7 @@ export function RoomScreen<
             {LobbyRules && (
               <LobbyRules lobby={lobby} isHost={isHost} rules={rules} />
             )}
+            <LobbyRuleList game={game} lobby={lobby} />
             {game.fair && (
               <FairLine
                 lobby={lobby}
@@ -719,17 +772,29 @@ export function RoomScreen<
             </div>
             <ChatBox mySeat={isHost ? 0 : (session.guest?.seat ?? null)} />
             {isHost ? (
-              <ActionButton
-                className="py-3 text-base"
-                disabled={starting || waitFriend}
-                onClick={() => void start()}
-              >
-                {starting
-                  ? "시작하는 중…"
-                  : waitFriend
-                    ? "친구가 들어오면 시작할 수 있어요."
-                    : "시작하기"}
-              </ActionButton>
+              <>
+                <ActionButton
+                  // 시작하는 중에도 붙어 있으니 뒤 글이 비치지 않게 칠한다
+                  className={cn(
+                    "py-3 text-base shadow-lg disabled:bg-stone-600 disabled:text-white/70 disabled:opacity-100",
+                    !waitFriend && STUCK_START,
+                  )}
+                  disabled={starting || waitFriend}
+                  onClick={() => void start()}
+                >
+                  {starting
+                    ? "시작하는 중…"
+                    : waitFriend
+                      ? "친구가 들어오면 시작할 수 있어요."
+                      : "시작하기"}
+                </ActionButton>
+                {!waitFriend && (
+                  <div
+                    aria-hidden
+                    className={cn(UNDER_START, game.theme.panel)}
+                  />
+                )}
+              </>
             ) : (
               <p className="text-center text-sm opacity-80">
                 방장이 시작하기를 기다리는 중…
@@ -762,7 +827,9 @@ export function RoomScreen<
             이 방은 어떻게 지켜지나요?
           </a>
         )}
-        <RoomFootnote>{game.footnote}</RoomFootnote>
+        <RoomFootnote>
+          <KeepJosa text={game.footnote} />
+        </RoomFootnote>
         {phase !== "error" && <RoomBackLink onBack={onBack} phase={phase} />}
       </div>
     </main>

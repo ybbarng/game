@@ -98,6 +98,11 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
       /<div className="(panel [^"]*)"/,
     ],
     [
+      "화투 셋의 판 끝 상자(검증 결과)",
+      "./hwatu/components/HwatuTable.tsx",
+      /data-hwatu-end\n\s*className="([^"]*)"/,
+    ],
+    [
       "다시 보기 상황판(해설)",
       "./review/ReplayView.tsx",
       /<aside\n\s*className=\{cn\(\n\s*"([^"]*)"/,
@@ -113,12 +118,15 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
       "./components/panels/OtherPanels.tsx",
       "./hearts/components/HeartsTable.tsx",
       "./onecard/components/OnecardGame.tsx",
+      "./hwatu/components/HwatuTotals.tsx",
+      "./minhwatu/components/MinhwatuTable.tsx",
+      "./nyrongppong/components/NyrongppongGame.tsx",
     ].flatMap((file) =>
       [...(sources[file] ?? "").matchAll(/<table[\s\S]*?<\/table>/g)].map(
         (m) => m[0],
       ),
     );
-    expect(tables).toHaveLength(4);
+    expect(tables).toHaveLength(7);
     for (const table of tables) {
       expect(table).toMatch(/^<table[^>]*wrap-normal/);
       expect(table.match(/<td className="[^"]*wrap-anywhere/g)).toHaveLength(1);

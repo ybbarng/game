@@ -1133,6 +1133,7 @@ export function GameTable({
             )}
             {showSettings && (
               <SettingsMenu
+                rules={view.rules}
                 onClose={() => setShowSettings(false)}
                 // 혼자 하기 도중에만 게임 전체를 끝낼 수 있다(온라인은 방장 끝내기·투표, 미션·다시 보기는 없음)
                 onQuit={
