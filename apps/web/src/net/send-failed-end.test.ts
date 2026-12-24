@@ -329,7 +329,7 @@ describe("한 판 더를 준비할 때", () => {
     expect(back.lobby().seats[1]?.kind).toBe("bot");
   });
 
-  it("준비하는 중에 방장이 새로고침해도,앞 게임에 남은 참가자는 앞 게임을 검증하고 새 게임을 한다", async () => {
+  it("준비하는 중에 방장이 새로고침해도 앞 게임에 남은 참가자는 앞 게임을 검증하고 새 게임을 한다", async () => {
     const t = await stuckAudit();
     const back = t.reload();
     t.held.release();

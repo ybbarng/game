@@ -4,6 +4,13 @@ import type { Locator, Page } from "./test";
 export const startSticks = (start: Locator) =>
   start.evaluate((button) => getComputedStyle(button).position === "sticky");
 
+/** 이 탭을 두고 다른 탭을 보는 것처럼 만든다. 화면은 그대로 그려진다 */
+export const lookAway = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
 /** Tab으로 대기실을 처음부터 끝까지 옮겨 다니며, 초점이 「시작하기」 뒤에 가린 것의 이름을 모은다 */
 export async function hiddenBehindStart(
   page: Page,

@@ -134,7 +134,7 @@ describe.each(GAMES)("$name: 내가 낸 약속의 답을 듣지 못한 채 끝�
     ]);
   });
 
-  it("끊긴 사이 끝났으면 돌아와 답을 듣고, 기록에는 문제가 없다", async () => {
+  it("끊긴 사이 끝났으면 돌아와 답을 듣고, 끝나기 전에 닿았는지 모른다고 한다", async () => {
     const { net, host, guest, audits, send } = await openRoom(game);
     net.disconnect("guest", "self");
     send();
@@ -142,7 +142,7 @@ describe.each(GAMES)("$name: 내가 낸 약속의 답을 듣지 못한 채 끝�
     await until(() => host.isOver());
     net.reconnect("guest");
     await until(() => audits.length > 0);
-    expect(audits).toEqual([{ ok: true }]);
+    expect(audits).toEqual([{ ok: true, unchecked: UNANSWERED_END }]);
     expect(guest.match?.awaiting()).toBe(false);
   });
 
@@ -150,7 +150,7 @@ describe.each(GAMES)("$name: 내가 낸 약속의 답을 듣지 못한 채 끝�
     ["끝낸 뒤에", false],
     ["끝내고 바로 한 판 더를 시작한 뒤에", true],
   ])(
-    "%s 닿은 약속은 바로 답을 듣고, 기록에는 문제가 없다",
+    "%s 닿은 약속은 바로 답을 듣고, 끝나기 전에 닿았는지 모른다고 한다",
     async (_name, again) => {
       const { host, audits, send } = await openRoom(game);
       send();
@@ -158,7 +158,7 @@ describe.each(GAMES)("$name: 내가 낸 약속의 답을 듣지 못한 채 끝�
       if (again) void host.rematch();
       // 시계를 보내지 않는다: 30초를 기다리지 않고 풀린다
       await until(() => audits.length > 0);
-      expect(audits).toEqual([{ ok: true }]);
+      expect(audits).toEqual([{ ok: true, unchecked: UNANSWERED_END }]);
     },
   );
 });

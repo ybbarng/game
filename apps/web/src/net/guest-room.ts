@@ -138,9 +138,12 @@ const LOST_SCREEN_WAIT_MS = 30_000;
 /** 보낸 행동의 결과를 기다린 끝: 들었다, 방장이 이어진 채 답하지 않는다, 방장이 없어 들을 수 없다 */
 type Answer = "answered" | "silent" | "gone";
 
-/** 끝내기가 결과를 정했는데,그 앞에 보낸 내 행동의 답을 듣기 전에 방장이 나갔다 */
+/**
+ * 끝내기가 결과를 정했는데, 그 앞에 보낸 내 행동이 기록에 없다. 방장이 끝난 뒤에야 받았다고 답했거나, 답을 듣기 전에
+ * 방장이 나갔다. 정말 늦게 닿았는지 참가자는 알 수 없다
+ */
 export const UNANSWERED_END =
-  "마지막에 보낸 행동을 방장이 받았는지 알 수 없어요.";
+  "마지막에 보낸 행동이 게임이 끝나기 전에 방장에게 닿았는지 알 수 없어요.";
 
 /** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
 export const LEFT_MIDWAY =
@@ -207,6 +210,8 @@ export class RemoteMatch<
   readonly outbox: SentAction[] = [];
   /** 방장이 거절한 내 행동. 게임 끝에 거짓 거절인지 다시 계산해 본다(rejection.ts) */
   readonly rejections: Rejection[] = [];
+  /** 게임이 끝난 뒤에 거절된 내 행동(JSON) */
+  refusedAfterEnd: string | null = null;
   /** 방장 기록 속 내 자리 행동 수(방장이 화면마다 알려 준다). 모르면 null */
   private mine: number | null;
   /** 결과를 기다리는 행동이 기록에 들어가면 될 `mine`. 모르면 null(화면이 오면 결과로 본다) */
@@ -837,6 +842,7 @@ export class GuestRoom<
 
   /** 새 게임을 시작한다: 앞 게임의 끝을 잊는다 */
   private forgetEnd(): void {
+    this.stopScreenWait?.();
     this.earlyEnd = null;
     this.endHeard = false;
     this.audited = false;
@@ -1138,6 +1144,7 @@ export class GuestRoom<
 
   private leaveTransport(): void {
     this.left = true;
+    this.stopScreenWait?.();
     for (const { stop } of [...this.answerWaits]) stop();
     this.transport.leave();
   }
@@ -2247,7 +2254,9 @@ export class GuestRoom<
         if (!this.fromHost(from)) return;
         // 거절된 행동은 기록에 없으므로 보낸 목록에서 뺀다. 보낼 때 남긴 목록에도 그 행동이 들어 있으니 다시 남긴다
         // (그대로 두면 새로고침 뒤 되살린 목록에 거절된 행동이 남아 판 끝 검증이 "내가 보낸 것과 다르다"고 한다).
-        const refused = this.match?.rejected(
+        const { match } = this;
+        const last = match?.sent.at(-1) ?? null;
+        const refused = match?.rejected(
           message.nth,
           typeof message.at === "number"
             ? {
@@ -2267,6 +2276,11 @@ export class GuestRoom<
           message.id,
         );
         if (refused) this.fair?.sending?.(null);
+        const over =
+          this.endHeard ||
+          this.earlyEnd !== null ||
+          (match !== null && this.kit.isOver(match.received()));
+        if (match && refused && over) match.refusedAfterEnd = last;
         this.persistFair();
         for (const l of this.listeners.rejected) l(message.error);
         break;
@@ -2277,11 +2291,7 @@ export class GuestRoom<
         // 다시 이어진 방장은 놓친 화면을 곧 보낸다. 모두에게 보낸 끝 기록이 그보다 먼저 닿았으면 그 화면까지 받고 확인한다.
         if (!this.screenLost) this.hearEnd();
         // 이어진 채로도 화면을 주지 않으면 받은 데까지로 확인한다.
-        else
-          this.clock.after(LOST_SCREEN_WAIT_MS, () => {
-            if (this.earlyEnd === message && this.hostId !== null)
-              this.hearEnd();
-          });
+        else this.awaitLostScreen();
         break;
       }
       case "rematch": {
@@ -2313,8 +2323,43 @@ export class GuestRoom<
     }
   }
 
+  /** 놓친 화면을 기다리는 일(`awaitLostScreen`)을 걷는 함수 */
+  private stopScreenWait: (() => void) | null = null;
+
+  /**
+   * 놓친 화면을 `LOST_SCREEN_WAIT_MS`까지만 기다렸다가 받은 끝 기록을 확인한다. 끝 기록이 다시 와도 새로 재지 않는다.
+   * 끊긴 동안은 화면을 받을 수 없어 세지 않고, 다시 이어지면 남은 시간만 기다린다
+   */
+  private awaitLostScreen(): void {
+    if (this.stopScreenWait) return;
+    let left = LOST_SCREEN_WAIT_MS;
+    let since = 0;
+    let cancel: (() => void) | null = null;
+    const run = () => {
+      if (cancel) return;
+      since = this.clock.now();
+      cancel = this.clock.after(left, () => this.hearEnd());
+    };
+    const pause = () => {
+      if (!cancel) return;
+      cancel();
+      cancel = null;
+      left = Math.max(0, left - (this.clock.now() - since));
+    };
+    const off = this.on("connection", (state) =>
+      state === "connected" ? run() : pause(),
+    );
+    this.stopScreenWait = () => {
+      pause();
+      off();
+      this.stopScreenWait = null;
+    };
+    run();
+  }
+
   /** 받은 끝 기록(`earlyEnd`)이 있으면 확인을 시작한다 */
   private hearEnd(): void {
+    this.stopScreenWait?.();
     const message = this.earlyEnd;
     this.earlyEnd = null;
     if (!message || this.endHeard || this.audited) return;
@@ -2842,15 +2887,19 @@ export class GuestRoom<
       for (const action of mineInLog) if (action === sent[at]) at++;
       return at === sent.length;
     };
-    const { sent } = this.match;
+    const { sent, refusedAfterEnd } = this.match;
     const retired = endsWithRetire(log);
     const allLogged = matches(sent);
+    /** 끝난 뒤에 거절돼 보낸 목록에서 빠진 것이거나, 아직 답을 듣지 못한 것 */
+    const unheard = allLogged
+      ? refusedAfterEnd
+      : this.match.awaiting() && matches(sent.slice(0, -1))
+        ? (sent.at(-1) as string)
+        : null;
     const cutOff =
-      !allLogged &&
-      this.match.awaiting() &&
-      matches(sent.slice(0, -1)) &&
-      this.cutOffByEnd(retired ? before : state, sent.at(-1) as string);
-    // 끝내기가 결과까지 정했으면 버려진 내 행동에 결과가 달려 있다. 방장의 답을 기다려 보고, 들을 수 없을 때만 봐준다.
+      unheard !== null && this.cutOffByEnd(retired ? before : state, unheard);
+    // 끝내기가 결과까지 정했으면 버려진 내 행동에 결과가 달려 있다. 방장의 답을 기다려 보고, 이어진 방장이 답하지 않으면
+    // 다르다고 한다. 답을 들었어도 끝나기 전에 닿았는지는 방장만 아니 문제없다고 하지 않는다.
     const decided = cutOff && retired && this.endDecided(before, state);
     if (!allLogged && (!cutOff || (decided && answer !== "gone")))
       return {

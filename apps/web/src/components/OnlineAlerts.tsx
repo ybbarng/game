@@ -4,8 +4,10 @@ import type { ReactNode } from "react";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
 import { useFairBar } from "@/net/fair-bar";
+import { useLateNotice } from "@/net/late-notice";
 
 import { KeepJosa } from "./KeepJosa";
+import { LateNotice } from "./LateNotice";
 import { RichText } from "./tutorial/RichText";
 
 /**
@@ -66,22 +68,23 @@ function HostLeftNotice({ onExit }: { onExit: () => void }) {
   );
 }
 
-/** 방장과 연결이 끊겨 다시 잇는 중 */
+/** 방장과 연결이 끊겨 다시 잇는 중. 화면 읽기 도구에는 감싼 상자(`ConnectionNotices`)가 알린다 */
 function ReconnectingNotice() {
   return (
-    <div
-      role="status"
-      className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-2 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl"
-    >
+    <div className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-2 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl">
       <span className="inline-block size-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
       방장과 연결이 끊겼어요. 다시 연결하는 중…
     </div>
   );
 }
 
+/** `BoardOnlineAlerts`를 감싼 칸: 알릴 것이 없으면 줄을 차지하지 않되, 화면 읽기 도구가 보는 상자는 남긴다 */
+export const ALERT_SLOT =
+  "has-[>[data-quiet]]:absolute has-[>[data-quiet]]:size-0";
+
 /**
  * 판 게임(BoardTable 알림 자리, 숫자야구·윷놀이·은하)과 화투 셋의 온라인 알림 묶음: 게임 끝 검증 결과 띠와 연결 알림.
- * 무엇을 보일지는 여기서만 정한다. 부르는 쪽은 온라인이면 늘 두고, 감싼 칸은 비면 숨긴다(`empty:hidden`)
+ * 무엇을 보일지는 여기서만 정한다. 부르는 쪽은 온라인이면 늘 두고, 줄을 차지하는 칸에는 `ALERT_SLOT`을 붙인다
  */
 export function BoardOnlineAlerts({
   invalid,
@@ -95,9 +98,16 @@ export function BoardOnlineAlerts({
   onExit: () => void;
 }) {
   const caveat = useFairBar((s) => s.unchecked ?? s.invalidBefore);
-  if (!invalid && !caveat && !reconnecting && !hostLeft) return null;
+  const late = useLateNotice((s) => s.text);
+  const quiet = !(invalid || caveat || reconnecting || hostLeft || late);
   return (
-    <div className="flex w-full flex-col items-center gap-2">
+    <div
+      data-quiet={quiet || undefined}
+      // 화투 결과 상자(`HwatuEndBox`)처럼 위아래로 쌓는 칸에서도 비었으면 틈을 만들지 않는다
+      className={
+        quiet ? "absolute size-0" : "flex w-full flex-col items-center gap-2"
+      }
+    >
       <InvalidBanner invalid={invalid} />
       <ConnectionNotices
         reconnecting={reconnecting}
@@ -110,7 +120,8 @@ export function BoardOnlineAlerts({
 
 /**
  * 카드 판(마이티·하트·원카드) 위쪽 막대 아래에 띄우는 알림 칸. 여럿이 함께 떠도 서로 가리지 않게 위에서부터 쌓는다:
- * 부정 감지 같은 그 게임의 알림(`children`), 게임이 끝난 뒤의 알림 글(`notice`), 검증 결과 띠, 연결 알림
+ * 부정 감지 같은 그 게임의 알림(`children`), 게임이 끝난 뒤의 알림 글(`notice`), 검증 결과 띠, 연결 알림. 단추만 눌리고
+ * 나머지는 아래 카드가 눌린다
  */
 export function TableOnlineAlerts({
   top,
@@ -131,15 +142,21 @@ export function TableOnlineAlerts({
 }) {
   return (
     <div
-      className="pointer-events-none absolute inset-x-2 z-[345] flex flex-col items-center gap-1.5 [&>*]:pointer-events-auto"
+      className="pointer-events-none absolute inset-x-2 z-[345] flex flex-col items-center gap-1.5 [&_button]:pointer-events-auto"
       style={{ top }}
     >
       {children}
-      {notice && (
-        <div className="wrap-anywhere w-fit max-w-[92%] break-keep rounded-2xl bg-black/80 px-4 py-1.5 text-center text-sm shadow">
-          <RichText text={notice} />
-        </div>
-      )}
+      {/* 화면 낭독기가 새 글을 읽게 바깥 상자는 늘 둔다 */}
+      <div
+        role="status"
+        className="wrap-anywhere w-full break-keep empty:absolute empty:w-0"
+      >
+        {notice && (
+          <div className="mx-auto w-fit max-w-[92%] rounded-2xl bg-black/80 px-4 py-1.5 text-center text-sm shadow">
+            <RichText text={notice} />
+          </div>
+        )}
+      </div>
       <InvalidBanner invalid={invalid} />
       <ConnectionNotices
         reconnecting={reconnecting}
@@ -150,8 +167,11 @@ export function TableOnlineAlerts({
   );
 }
 
-/** 온라인 판의 연결 알림 한 묶음: 방장이 나갔으면 「처음으로」, 끊겼으면 다시 잇는 중 */
-function ConnectionNotices({
+/**
+ * 온라인 판의 연결 알림 한 묶음: 방장이 나갔으면 「처음으로」, 끊겼으면 다시 잇는 중. 둘 다 아니면 방장이 시작 직전에 바꾼
+ * 것을 알린다(끊긴 동안 가려지면 이은 뒤 다시 처음부터 보인다)
+ */
+export function ConnectionNotices({
   reconnecting,
   hostLeft,
   onExit,
@@ -160,7 +180,19 @@ function ConnectionNotices({
   hostLeft: boolean;
   onExit: () => void;
 }) {
-  if (hostLeft) return <HostLeftNotice onExit={onExit} />;
-  if (reconnecting) return <ReconnectingNotice />;
-  return null;
+  return (
+    <>
+      {hostLeft && <HostLeftNotice onExit={onExit} />}
+      {/* 화면 읽기 도구는 미리 있던 상자에 글이 들어올 때만 어김없이 읽어, 알릴 것이 없어도 상자를 둔다 */}
+      <div
+        aria-live="polite"
+        aria-atomic
+        data-connection-notices
+        // 비었을 때 앞 알림과의 틈(`gap`)도 만들지 않는다
+        className="pointer-events-none w-full empty:absolute empty:w-0"
+      >
+        {!hostLeft && (reconnecting ? <ReconnectingNotice /> : <LateNotice />)}
+      </div>
+    </>
+  );
 }

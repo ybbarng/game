@@ -3,7 +3,9 @@ import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { MINHWATU_LESSON_IDS } from "../src/minhwatu/tutorial";
 import { useTestSpeed } from "./fast";
 import { expectEndBoxFitsPhone } from "./hwatu-end";
+import { lookAway } from "./lobby-start";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /*
  * 민화투 화면 시험. 시드(`?seed=`)로 같은 판을 다시 쳐 결과가 기기 속도와 상관없게 한다.
@@ -282,6 +284,89 @@ test(
     });
     await expectEndBoxFitsPhone(guest, info);
     expect(errors).toEqual([]);
+  },
+);
+
+/** 알림에 덮인 바닥 패 하나의, 알림과 겹친 자리 한가운데. 겹친 패가 없으면 null */
+const floorUnderNotice = (page: Page) =>
+  page.evaluate(() => {
+    const a = document
+      .querySelector("[data-late-notice]")
+      ?.getBoundingClientRect();
+    if (!a) return null;
+    for (const card of document.querySelectorAll(
+      'section[aria-label="바닥"] [data-card]',
+    )) {
+      const b = card.getBoundingClientRect();
+      const left = Math.max(a.left, b.left);
+      const right = Math.min(a.right, b.right);
+      const top = Math.max(a.top, b.top);
+      const bottom = Math.min(a.bottom, b.bottom);
+      if (right - left > 4 && bottom - top > 4)
+        return { x: (left + right) / 2, y: (top + bottom) / 2 };
+    }
+    return null;
+  });
+
+/*
+ * 화투 셋이 같은 알림 상자(`HwatuOnlineNotes`)를 쓴다. 온라인 방은 패를 고를 수 없어 민화투로 본다: 고스톱은 총통
+ * (같은 달 넉 장)을 나눠 받으면 판이 바로 끝나 결과 상자가 바닥을 덮는다(2026-12-24 CI)
+ */
+test(
+  "민화투: 방장이 시작 직전에 바꾼 것을 알리는 동안에도, 알림에 덮인 바닥 패가 눌린다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    const host = await context.newPage();
+    const guest = await context.newPage();
+    await guest.setViewportSize({ width: 320, height: 640 });
+    await host.goto("/minhwatu?net=local");
+    // 컴퓨터가 없어 아무도 치지 않으니 바닥이 처음 그대로다
+    await chooseOptions(host, "2명");
+    await host.getByRole("button", { name: /다함께 민화투/ }).click();
+    await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
+    await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+    await guest.goto(await host.locator("input[readonly]").inputValue());
+    await guest.getByPlaceholder("친구에게 보일 이름").fill("철수");
+    await guest.getByRole("button", { name: "들어가기" }).click();
+    await expect(host.getByText("철수")).toBeVisible();
+    // 다른 탭을 보는 동안은 알림이 사라지지 않아, 시험 기기가 느려도 결과가 같다
+    await lookAway(guest);
+    await host.getByRole("button", { name: "일반방으로" }).click();
+    await host.getByRole("button", { name: "시작하기" }).click();
+    const floor = guest.getByRole("region", { name: "바닥" });
+    await expect(floor.locator("[data-card]").first()).toBeVisible();
+    await guest.evaluate(() => {
+      document.addEventListener(
+        "pointerdown",
+        (e) => {
+          const on = (e.target as Element).closest("section[aria-label]");
+          document.body.dataset.pressed = on?.getAttribute("aria-label") ?? "";
+        },
+        true,
+      );
+    });
+
+    for (const [width, height] of [
+      [320, 640],
+      [740, 360],
+    ] as const) {
+      await guest.setViewportSize({ width, height });
+      const late = guest.locator("[data-late-notice]");
+      await expect(late).toBeInViewport({ ratio: 1 });
+      expect((await brokenWords(late)).broken).toEqual([]);
+      // 창 크기를 바꾼 뒤 판이 자리를 잡는 동안은 잰 자리와 누른 자리가 다를 수 있어, 자리부터 다시 재어 누른다
+      await expect
+        .poll(async () => {
+          const at = await floorUnderNotice(guest);
+          if (!at) return "알림에 덮인 바닥 패가 없음";
+          await guest.mouse.click(at.x, at.y);
+          return guest.evaluate(() => document.body.dataset.pressed);
+        })
+        .toBe("바닥");
+      await guest.screenshot({
+        path: info.outputPath(`minhwatu-late-${width}.png`),
+      });
+    }
   },
 );
 
