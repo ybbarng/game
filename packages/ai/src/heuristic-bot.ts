@@ -28,7 +28,7 @@ import type { Bot } from "./bot";
 import { bestKiruda, cardKeepValue, estimatePoints, KIRUDAS } from "./hand";
 import { jokerCallChance } from "./joker-call";
 import { isRulingSelf, relationTo } from "./sides";
-import { isTwoSeats, TWO_SEAT_OVERBID } from "./two-seats";
+import { isTwoSeats, TWO_SEAT_OVERBID, twoSeatBook } from "./two-seats";
 
 /**
  * 정석(나무위키 "전술 및 전략", docs/09-ai-strategy.md). 하나씩 켜고 끌 수 있어 세기를 따로 잰다.
@@ -520,6 +520,7 @@ export const JOKER_CALL_MIN = 0.2;
 /** 규칙 기반 봇. 보이는 정보만으로 공약·교환·프렌드·카드를 고른다. */
 export function createRuleBot(options: RuleBotOptions = {}): Bot {
   const book = new Set(options.book ?? []);
+  const bookForTwo = twoSeatBook(book);
   const mistakes = options.mistakes ?? 0;
   const jokerCallMin = options.jokerCallMin ?? JOKER_CALL_MIN;
   return {
@@ -527,7 +528,12 @@ export function createRuleBot(options: RuleBotOptions = {}): Bot {
     decide(view: PlayerView, rng: RngState): Action {
       const decision = view.decision;
       if (decision === null) throw new Error("결정할 것이 없다");
-      const style: Style = { book, mistakes, rng, jokerCallMin };
+      const style: Style = {
+        book: isTwoSeats(view.rules) ? bookForTwo : book,
+        mistakes,
+        rng,
+        jokerCallMin,
+      };
       switch (decision.kind) {
         case "pick": {
           const card = decision.faceUp;

@@ -3,6 +3,7 @@ import {
   type Card,
   createMatch,
   createRng,
+  createScenario,
   type MatchState,
   presetRules,
   step,
@@ -66,6 +67,70 @@ describe("둘이 하는 판의 공약", () => {
       );
     },
   );
+});
+
+describe("둘이 하는 판에서 쓰지 않는 요령", () => {
+  it("한 장뿐인 무늬를 비우는 대신 가장 낮은 카드를 묻는다", () => {
+    const state = createScenario({
+      rules: two,
+      phase: "exchange",
+      declarer: 0,
+      goal: { kiruda: "D", score: 9 },
+      hands: [
+        [
+          ...(["C3", "C4", "C7", "CK", "CA", "D4", "D6"] as const),
+          ...(["D7", "DJ", "DQ", "H3", "H6", "HA", "SJ"] as const),
+        ],
+        [
+          ...(["C2", "C5", "C6", "D2", "D3", "D5", "H2"] as const),
+          ...(["H4", "H5", "S2", "S3", "S4", "S5"] as const),
+        ],
+      ],
+    });
+    expect(heuristicBot.decide(viewOf(state, 0), createRng(1))).toEqual({
+      type: "exchange",
+      goal: { kiruda: "D", score: 9 },
+      discard: ["H3"],
+    });
+  });
+
+  it("선 무늬가 없어 기루다로 자를 때 10 대신 가장 싼 기루다를 낸다", () => {
+    const lead = createScenario({
+      rules: two,
+      phase: "play",
+      declarer: 0,
+      goal: { kiruda: "H", score: 9 },
+      hands: [
+        ["CA", "D5", "CQ", "HJ", "DJ"],
+        ["SK", "S2", "DA", "H10", "H5"],
+      ],
+      trickIndex: 8,
+    });
+    const state = act(lead, { type: "play", card: "CA" });
+    expect(heuristicBot.decide(viewOf(state, 1), createRng(1))).toEqual({
+      type: "play",
+      card: "H5",
+    });
+  });
+
+  it("조커가 어디 있는지 몰라도 조커콜을 한다", () => {
+    const state = createScenario({
+      rules: two,
+      phase: "play",
+      declarer: 0,
+      goal: { kiruda: "H", score: 9 },
+      hands: [
+        ["C3", "H9", "H5", "D7", "S4", "S6"],
+        ["JK", "HQ", "C9", "D2", "D8", "S9"],
+      ],
+      trickIndex: 7,
+    });
+    expect(heuristicBot.decide(viewOf(state, 0), createRng(1))).toEqual({
+      type: "play",
+      card: "C3",
+      jokerCall: true,
+    });
+  });
 });
 
 describe("둘이 하는 판의 고수", () => {

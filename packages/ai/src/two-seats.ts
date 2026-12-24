@@ -1,8 +1,10 @@
 import type { RuleSet } from "@game/mighty-engine";
 
+import type { BookRule } from "./heuristic-bot";
+
 /**
  * 둘이 하는 판에서만 쓰는 값. 둘이 하면 공약과 득점이 점수 카드 장수가 아니라 이긴 턴 수(13턴 가운데)라, 세 명부터의
- * 어림이 맞지 않는다. 값을 정한 재기는 docs/10 11절.
+ * 어림과 요령이 맞지 않는다. 값을 정한 재기는 docs/10 11절.
  */
 export const isTwoSeats = (rules: RuleSet): boolean => rules.playerCount === 2;
 
@@ -17,3 +19,15 @@ export const twoSeatTurns = (strength: number): number => 3.4 + strength * 0.58;
  * 쪽이 돈으로 낫다. 더하는 양이 −1부터 +3까지 다른 컴퓨터끼리 모두 붙여, 어느 상대에게도 밀리지 않은 값이다
  */
 export const TWO_SEAT_OVERBID = 2;
+
+/** 둘이 하면 손해라 쓰지 않는 요령. 하나씩 빼 봐도 두 묶음 모두 낫다 */
+const TWO_SEAT_OFF: ReadonlySet<BookRule> = new Set([
+  "voidSuit",
+  "kirudaCut",
+  "jokerCallOdds",
+]);
+
+export const twoSeatBook = (
+  book: ReadonlySet<BookRule>,
+): ReadonlySet<BookRule> =>
+  new Set([...book].filter((rule) => !TWO_SEAT_OFF.has(rule)));
