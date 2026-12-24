@@ -536,7 +536,7 @@ export function RoomScreen<
             ? { startFacts: saved.startFacts }
             : {}),
           ...(hostKey ? { hostFingerprint: hostKey } : {}),
-          ...(game.fair ? { fairStore: fairStoreFor(roomCode) } : {}),
+          fairStore: fairStoreFor(roomCode),
         });
         session.guest = guest;
         useChat.getState().reset();
