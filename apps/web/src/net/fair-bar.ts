@@ -1,6 +1,7 @@
 import type { BusyReason, KeyWait } from "@game/fair-play";
 import { create } from "zustand";
 
+import { saidBy } from "./audit-text";
 import { useChat } from "./chat";
 import type { LobbyState } from "./protocol";
 import { randomId } from "./transport";
@@ -145,15 +146,17 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
 export function reportIncident(n: IncidentNoticeLike, names: string[]): void {
   const who =
     n.seat === null ? "누군지 모름" : (names[n.seat] ?? `${n.seat}번`);
+  const from = `${names[n.reporter] ?? `${n.reporter}번`}의 알림`;
+  const told = saidBy(n.reason);
   useChat.getState().receive({
     id: randomId(8),
     seat: -1,
     name: "부정 감지",
     text: n.pending
-      ? `⚠ ${n.own ? "내 기기가 찾음" : `${names[n.reporter] ?? `${n.reporter}번`}의 알림`} — ${n.reason}`
+      ? `⚠ ${n.own ? `내 기기가 찾음 — ${n.reason}` : `${from} — ${told}`}`
       : n.own
         ? `⚠ 내 기기가 찾음 — ${who}: ${n.reason}`
-        : `${names[n.reporter] ?? `${n.reporter}번`}의 알림 — ${who}: ${n.reason} (내 기기 확인과 따로 봐요)`,
+        : `${from} — ${who}: ${told} (내 기기 확인과 따로 봐요)`,
   });
   const current = useFairBar.getState().incident;
   // 확인하는 중이던 알림은 같은 사람의 확정 알림으로 바꾼다.

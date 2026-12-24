@@ -18,6 +18,12 @@ export function auditCaveat(result: AuditOutcome): string | null {
 }
 
 /**
+ * 다른 사람 기기가 알린 까닭. 그 사람 처지에서 쓴 글이라 「내가 진 것으로 됐어요」의 「내」는 알린 사람이다.
+ * 읽는 사람으로 보이지 않게 낫표로 묶는다
+ */
+export const saidBy = (reason: string): string => `「${reason}」`;
+
+/**
  * 판 끝 검증 결과를 채팅에 남길 한 줄(모든 게임 온라인 화면 공통). `own`이면 내 기기의 검증이고(`who`는 「나」),
  * 다른 사람이 알린 실패는 그 사람의 주장으로만 보인다(모의 침투 B3). 내 검증인지는 이름으로 가리지 않는다:
  * 참가자가 이름을 「나」로 지으면 그 사람의 주장이 내 검증처럼 보인다
@@ -27,9 +33,13 @@ export function auditChatText(
   own: boolean,
   result: AuditOutcome,
 ): string {
-  const { ok, reason = "", unchecked, midway } = result;
+  const { ok, midway } = result;
+  const told = own ? (text: string) => text : saidBy;
+  const reason = told(result.reason ?? "");
+  const unchecked = result.unchecked && told(result.unchecked);
   if (ok) {
-    if (midway) return `${who} — ${auditCaveat(result)}`;
+    if (midway)
+      return `${who} — ${auditCaveat(unchecked ? { ...result, unchecked } : result)}`;
     return unchecked
       ? `${who} — 확인하지 못함: ${unchecked}`
       : `${who} — 문제없음\u00a0✓`;
