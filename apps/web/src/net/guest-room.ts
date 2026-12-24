@@ -1160,6 +1160,8 @@ export class GuestRoom<
   }
 
   private onLobby(lobby: LobbyState): void {
+    // 새 게임으로 넘어왔으니 넘어오는 사이에 미리 본 소식은 쓰지 않는다.
+    this.nextLobby = null;
     const before = new Map(
       [...this.direct.keys()].map((d) => [d, this.peerOfDevice(d)]),
     );
