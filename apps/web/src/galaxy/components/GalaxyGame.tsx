@@ -20,6 +20,7 @@ import { ChatBox } from "@/components/ChatBox";
 import { GameClock } from "@/components/GameClock";
 import { GameHeader } from "@/components/GameHeader";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
+import { KeepJosa } from "@/components/KeepJosa";
 import { ALERT_SLOT, BoardOnlineAlerts } from "@/components/OnlineAlerts";
 import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
@@ -58,6 +59,7 @@ import {
   DebtSheet,
   ManagePanel,
   PRIMARY,
+  RentLine,
   rentTable,
   SECONDARY,
   Sheet,
@@ -226,15 +228,22 @@ function SquareInfo({
           </p>
           {rents && (
             <p className="text-white/75 text-xs">
-              1단 {money(rents.single)} · 별 둘 {money(rents.pair)} · 완성{" "}
-              {money(rents.complete)} · 2단 {money(rents.level2)} · 3단{" "}
-              {money(rents.level3)} · 큰 정거장 {money(rents.grand)}
+              <RentLine
+                rents={[
+                  ["1단", rents.single],
+                  ["별 둘", rents.pair],
+                  ["완성", rents.complete],
+                  ["2단", rents.level2],
+                  ["3단", rents.level3],
+                  ["큰 정거장", rents.grand],
+                ]}
+              />
             </p>
           )}
         </>
       ) : (
         <p className="text-white/60 text-xs">
-          {cornerHelp(view, square).join(" ")}
+          <KeepJosa text={cornerHelp(view, square).join(" ")} />
         </p>
       )}
     </Sheet>

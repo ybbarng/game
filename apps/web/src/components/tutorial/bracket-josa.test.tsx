@@ -143,7 +143,11 @@ describe("unitJosaRanges: 숫자·단위와 뒤에 붙은 조사를 한 묶음�
       "1만 K가",
       "7,500 K인",
     ]);
+    expect(allGlued("아주 뜨거운 별(30,000 K)은 푸릅니다.")).toEqual([
+      "별(30,000 K)은",
+    ]);
     expect(allGlued("카드는 J, Q, K 석 장")).toEqual([]);
+    expect(allGlued("카드는 9, 10, K 석 장")).toEqual([]);
   });
 
   it("숫자와 한글 단위(번·칸·점·가지)와 뒤 조사도 한 묶음이다", () => {

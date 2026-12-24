@@ -1,3 +1,4 @@
+import type { GalaxyStar } from "@game/galaxy-engine";
 import { copula } from "@/lib/josa";
 
 import { magText } from "./format";
@@ -109,22 +110,37 @@ export function starQuestion(
   for (;;) {
     const [a, b] = shuffle(stars, random);
     if (!a || !b) throw new Error("별이 모자란다");
-    const win = winnerOf(a.star.id, b.star.id, kind);
-    if (!win) continue;
-    const word =
-      kind === "brighter"
-        ? "더 밝은"
-        : kind === "hotter"
-          ? "더 뜨거운"
-          : "더 먼";
-    const options = [a.star.ko, b.star.ko];
-    return {
-      kind,
-      question: `두 별 가운데 **${word}** 별은?`,
-      scene: { kind: "pair", stars: [a.star.id, b.star.id] },
-      options,
-      answer: win === a.star.id ? 0 : 1,
-      explain: compareExplain(a.star.id, b.star.id, kind),
-    };
+    const question = pairQuestion(kind, a.star, b.star);
+    if (question) return question;
   }
+}
+
+/** 두 별을 견주는 문제. 값이 같으면 null */
+function pairQuestion(
+  kind: "brighter" | "farther" | "hotter",
+  a: GalaxyStar,
+  b: GalaxyStar,
+): StarQuestion | null {
+  const win = winnerOf(a.id, b.id, kind);
+  if (!win) return null;
+  const word =
+    kind === "brighter" ? "더 밝은" : kind === "hotter" ? "더 뜨거운" : "더 먼";
+  return {
+    kind,
+    question: `두 별 가운데 **${word}** 별은?`,
+    scene: { kind: "pair", stars: [a.id, b.id] },
+    options: [a.ko, b.ko],
+    answer: win === a.id ? 0 : 1,
+    explain: compareExplain(a.id, b.id, kind),
+  };
+}
+
+/** 온도를 견주는 문제 가운데 풀이가 가장 긴 것(화면 시험이 줄바꿈을 재는 문제) */
+export function longestHotterQuestion(): StarQuestion {
+  const all = stars.flatMap((a, i) =>
+    stars
+      .slice(i + 1)
+      .flatMap((b) => pairQuestion("hotter", a.star, b.star) ?? []),
+  );
+  return all.reduce((x, y) => (y.explain.length > x.explain.length ? y : x));
 }

@@ -92,6 +92,14 @@ test.describe("단계가 섞인 장면", () => {
     await expect(card.locator("[data-card-season]")).toContainText("겨울");
     await expect(card.locator("[data-card-tier]")).toContainText("1.5배");
     await expect(card.locator("[data-card-rent]")).toBeVisible();
+    // 이용료 표는 어느 화면에서나 세 칸: 윗줄 1단·별 둘·완성, 아랫줄 정거장 셋
+    expect(
+      await card
+        .locator("[data-card-rents]")
+        .evaluate(
+          (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+        ),
+    ).toBe(3);
     await expect(board(page).locator("[data-kin]")).toHaveCount(2);
     // 휴대폰 세로에서도 스크롤 없이 한 번에 보인다. 별 이야기는 두 줄까지, 「더 보기」로 편다
     if (info.project.name !== "phone-landscape")
@@ -146,9 +154,11 @@ test.describe("단계가 섞인 장면", () => {
       await expect(page.locator("[data-roll]")).toBeVisible();
       const keepsWords = async (box: Locator) => {
         await expect(box).toBeVisible();
-        // 칸으로 나눠 늘어놓은 줄은 글이 이어지지 않아 뺀다
+        // 칸으로 나눠 늘어놓은 줄은 글이 이어지지 않아, 줄 대신 그 안의 단추를 잰다
         const { checked, broken } = await brokenWords(
-          box.locator("p:not(.flex), li:not(.flex), dt, dd, td"),
+          box.locator(
+            "p:not(.flex), li:not(.flex), li.flex button, dt, dd, td",
+          ),
         );
         expect(checked).toBeGreaterThan(0);
         expect(broken).toEqual([]);

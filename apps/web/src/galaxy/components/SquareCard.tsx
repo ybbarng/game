@@ -262,9 +262,10 @@ function StarBody({
         )}
       </div>
       {rents && (
+        // 세 칸(윗줄 1단·별 둘·완성, 아랫줄 정거장 셋). 칸 폭을 똑같이 나누지 않고 글만큼 주어야 좁은 휴대폰에서도 「큰 정거장」이 한 줄에 든다
         <dl
           data-card-rents
-          className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-x-2 gap-y-0.5 text-[11px] text-white/60 tabular-nums"
+          className="grid grid-cols-[auto_auto_auto] gap-x-2 gap-y-0.5 text-[11px] text-white/60 tabular-nums"
         >
           {(
             [

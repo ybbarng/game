@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { KeepJosa } from "@/components/KeepJosa";
+import { KeepJosa, KeepJosaTree } from "@/components/KeepJosa";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { LottoBall } from "@/stardraw/components/parts";
@@ -250,8 +250,12 @@ function StarLab() {
           className="w-full accent-amber-200"
         />
         <div className="flex justify-between text-white/55 text-xs">
-          <span>2,000 K 차갑다</span>
-          <span>35,000 K 뜨겁다</span>
+          <span>
+            <KeepJosa text="2,000 K 차갑다" />
+          </span>
+          <span>
+            <KeepJosa text="35,000 K 뜨겁다" />
+          </span>
         </div>
       </div>
       <p className="text-sm text-white/70">
@@ -467,24 +471,26 @@ export function StarColorToys() {
       </P>
       <ThreeColors />
       <ul className="list-disc space-y-2 pl-5 text-sm text-white/85">
-        <li>
-          <b>계산한 색</b>은 플랑크 곡선을 눈의 색 감각으로 바꾼, 사진기로 찍은
-          듯한 색입니다. 언덕이 넓어 모두 옅고, 가장 붉은 베텔게우스도 연한
-          주황입니다.
-        </li>
-        <li>
-          <b>하늘의 별빛</b>은 여기에 흰빛을 조금 더 섞었습니다. 밤에 어두운
-          빛은 색을 못 느끼는 눈 세포(막대세포)가 받아서, 맨눈으로 본 별은
-          사진보다 더 하얗습니다. 예측판을 실제 밤하늘처럼 보이게 하려고 옅게
-          두었습니다.
-        </li>
-        <li>
-          <b>번호 공</b>은 한눈에 구별되어야 합니다. 실제 색은 서로 너무 비슷해
-          공으로 칠하면 흰 공과 노란 공을 가리기 어렵습니다. 그래서 표면 온도를
-          다섯 구간(4,000·5,500·7,000·10,000 K에서 나눔)으로 나눠 구간마다 진한
-          색 하나를 칠했습니다. 천문학자가 별을 O B A F G K M 분광형으로 나누는
-          것과 같은 생각입니다.
-        </li>
+        <KeepJosaTree>
+          <li>
+            <b>계산한 색</b>은 플랑크 곡선을 눈의 색 감각으로 바꾼, 사진기로
+            찍은 듯한 색입니다. 언덕이 넓어 모두 옅고, 가장 붉은 베텔게우스도
+            연한 주황입니다.
+          </li>
+          <li>
+            <b>하늘의 별빛</b>은 여기에 흰빛을 조금 더 섞었습니다. 밤에 어두운
+            빛은 색을 못 느끼는 눈 세포(막대세포)가 받아서, 맨눈으로 본 별은
+            사진보다 더 하얗습니다. 예측판을 실제 밤하늘처럼 보이게 하려고 옅게
+            두었습니다.
+          </li>
+          <li>
+            <b>번호 공</b>은 한눈에 구별되어야 합니다. 실제 색은 서로 너무
+            비슷해 공으로 칠하면 흰 공과 노란 공을 가리기 어렵습니다. 그래서
+            표면 온도를 다섯 구간(4,000·5,500·7,000·10,000 K에서 나눔)으로 나눠
+            구간마다 진한 색 하나를 칠했습니다. 천문학자가 별을 O B A F G K M
+            분광형으로 나누는 것과 같은 생각입니다.
+          </li>
+        </KeepJosaTree>
       </ul>
       <P>
         계산 방법: 별빛 곡선은 플랑크의 흑체 복사 식, 꼭대기 파장은 빈의

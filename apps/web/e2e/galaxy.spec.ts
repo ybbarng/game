@@ -1,3 +1,4 @@
+import { longestHotterQuestion } from "../src/galaxy/star-quiz";
 import { GALAXY_LESSONS } from "../src/galaxy/tutorial";
 import { useTestSpeed } from "./fast";
 import {
@@ -11,7 +12,12 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
-import { brokenWords, linesBreakAtSpaces } from "./word-wrap";
+import {
+  brokenWords,
+  everyPixel,
+  kelvinSplits,
+  linesBreakAtSpaces,
+} from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -863,14 +869,21 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
     await page.getByRole("button", { name: "단원 나가기" }).click();
   }
 
-  // 별자리 퀴즈: 하나 풀면 이 기기 기록이 쌓인다
+  // 별자리 퀴즈: 하나 풀면 이 기기 기록이 쌓인다. 첫 문제는 온도가 나오고 풀이가 가장 긴 것으로 정한다
+  const longest = longestHotterQuestion();
+  await page.evaluate((question) => {
+    (window as { __galaxyStarQuiz?: unknown }).__galaxyStarQuiz = question;
+  }, longest);
   await page.locator("[data-tutorial-extra]").click();
+  await expect(page.locator("[data-star-quiz] h2")).toHaveText(
+    longest.question.replaceAll("**", ""),
+  );
   await expect(page.locator("[data-star-quiz-score]")).toContainText("0/0");
   await page.locator("[data-star-option]").first().click();
   await expect(page.locator("[data-star-quiz-score]")).toContainText("/1");
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-star-quiz.png") });
-  // 문제는 무작위라 어느 문제가 나와도 지키는 것만 본다: 좁은 휴대폰에서도 낱말 중간에서 갈리지 않는다
+  // 좁은 휴대폰에서도 낱말 중간이나 온도의 숫자와 K 사이에서 갈리지 않는다
   if (info.project.name === "phone-portrait") {
     await page.setViewportSize({ width: 320, height: 640 });
     const texts = page.locator(
@@ -879,5 +892,11 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
     const { checked, broken } = await brokenWords(texts);
     expect(checked).toBeGreaterThan(5);
     expect(broken).toEqual([]);
+    const kelvin = await kelvinSplits(
+      page.locator("[data-star-quiz] div:has(> p.font-bold)"),
+      everyPixel(200, 262),
+    );
+    expect(kelvin.checked).toBeGreaterThan(0);
+    expect(kelvin.split).toEqual([]);
   }
 });
