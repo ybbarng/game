@@ -99,7 +99,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   // 2단원: 틀리면 다시 풀고, 미션은 실패하면 다시 한다.
   await page.getByRole("button", { name: /턴 이기기/ }).click();
   await next(page, 2);
-  await page.getByRole("button", { name: "♠A" }).click();
+  await page.getByRole("button", { name: "♣A" }).click();
   await expect(page.getByText("아쉬워요")).toBeVisible();
   await page.getByRole("button", { name: "다시 풀기" }).click();
   await page.getByRole("button", { name: "♥K" }).click();
