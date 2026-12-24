@@ -6,6 +6,7 @@ import { type CSSProperties, type ReactNode, useId } from "react";
 import { useFlightHidden } from "@/components/card-fx/flights";
 import { cardHeight, HWATU_SHAPE } from "@/components/card-fx/kind";
 import { cn } from "@/lib/cn";
+import { pressWithKey } from "@/lib/space-for-focused";
 
 import {
   CardArt,
@@ -244,10 +245,7 @@ export function HwatuCardView({
       onClick={onClick}
       // Enter·Space는 여기서 처리하고 막는다(손패 조작의 Enter가 고른 카드를 한 번 더 내지 않게)
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
+        pressWithKey(e, onClick);
       }}
       className={classes}
       style={shown}

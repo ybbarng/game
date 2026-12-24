@@ -183,6 +183,46 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
   expect(errors).toEqual([]);
 });
 
+test("원카드 키보드: 카드를 고른 뒤 Tab으로 간 단추에서 Enter·Space를 누르면 그 단추가 눌리고, 카드를 내거나 외치지 않는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await page.goto("/onecard?seed=10");
+  await page.getByRole("button", { name: /나홀로 원카드/ }).click();
+  await expect(hand(page)).toBeVisible();
+  await waitTurn(page);
+  const count = await hand(page).getByRole("button").count();
+  await page.keyboard.press("ArrowRight");
+  const picked = hand(page).locator('[aria-pressed="true"]');
+  await expect(picked).toHaveCount(1);
+  const card = await picked.getAttribute("data-card");
+
+  const settings = page.getByRole("button", { name: "설정", exact: true });
+  const dialog = page.getByRole("dialog", { name: "설정" });
+  // 바로 앞에서 Tab으로 들어온다
+  await settings.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(settings).toBeFocused();
+  for (const key of ["Enter", "Space"]) {
+    await page.keyboard.press(key);
+    await expect(dialog, key).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(settings).toBeFocused();
+    // 외침은 누른 뒤 150ms에 확정된다
+    await page.clock.fastForward(200);
+    await expect(hand(page).getByRole("button")).toHaveCount(count);
+    expect(await myTurn(page)).toBe(true);
+  }
+
+  // 단추에 초점이 있어도 화살표로 카드를 다시 고르면 Enter는 그 카드를 낸다
+  await page.keyboard.press("ArrowRight");
+  await expect(picked).not.toHaveAttribute("data-card", card as string);
+  const next = await picked.getAttribute("data-card");
+  await page.keyboard.press("Enter");
+  await expect(hand(page).locator(`[data-card="${next}"]`)).toHaveCount(0);
+});
+
 /** 글이 낱말(띄어쓰기) 경계에서만 줄이 바뀌었는지 본다 */
 async function breaksAtSpaces(locator: Locator, what: string) {
   const { lines, words, lineWords } = await linesBreakAtSpaces(locator);

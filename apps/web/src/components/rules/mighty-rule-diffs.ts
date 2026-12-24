@@ -15,6 +15,7 @@ import {
   CARD_FIELDS,
   DEAL_MISS_FIELDS,
   fieldText,
+  isUnusedBySeats,
   LOSE_SCORING,
   LOSE_SCORING_TITLE,
   MIN_GOAL_LABEL,
@@ -28,16 +29,6 @@ import type { RuleTexts } from "./rule-list";
 /** 다른 옵션 때문에 값을 바꿔도 아무것도 달라지지 않는 켜고 끄는 옵션 */
 function hasNoEffect(rules: RuleSet, key: keyof RuleSet): boolean {
   switch (key) {
-    // 둘이면 섞을 자리가 없고, 가장 높은 공약은 늘 13이다(`maxGoal`)
-    case "randomSeat":
-    case "highGoal":
-      return rules.playerCount === 2;
-    // 프렌드가 없으면 프렌드를 정하거나 밝히거나 딜러로 세울 일이 없다
-    case "jokerFriend":
-    case "revealFriendOnScore":
-    case "friendLeadsNextRound":
-    case "doubleForNoFriend":
-      return !rules.friend;
     // 막 턴에 못 내는 카드는 그 전에 내야 해서 막 턴에 힘을 쓸 일이 없다.
     // 첫 턴은 다르다: 조커콜을 당하거나 낼 카드가 그것뿐이면 못 내는 규칙에서도 나온다
     case "mightyEffectInLastTrick":
@@ -53,7 +44,7 @@ function hasNoEffect(rules: RuleSet, key: keyof RuleSet): boolean {
     case "doubleForDeclaredRunOnly":
       return rules.staticRun;
     default:
-      return false;
+      return isUnusedBySeats(rules, key);
   }
 }
 

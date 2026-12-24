@@ -16,6 +16,7 @@ import {
   CARD_FIELDS,
   DEAL_MISS_FIELDS,
   fieldText,
+  isShownInEditor,
   LOSE_SCORING,
   LOSE_SCORING_TITLE,
   MIN_GOAL_LABEL,
@@ -115,15 +116,15 @@ export function RuleEditor({
   onApply: (rules: RuleSet) => void;
   onClose: () => void;
 }) {
-  const [rules, setRules] = useState<RuleSet>({
-    ...initial,
-    dealMiss: { ...initial.dealMiss },
+  const [{ rules, kept }, setEdit] = useState<ReturnType<typeof withPlayers>>({
+    rules: { ...initial, dealMiss: { ...initial.dealMiss } },
+    kept: null,
   });
   const [pickingCard, setPickingCard] = useState<
     (typeof CARD_FIELDS)[number]["key"] | null
   >(null);
   const set = <K extends keyof RuleSet>(key: K, value: RuleSet[K]) =>
-    setRules((r) => ({ ...r, [key]: value }));
+    setEdit((e) => ({ ...e, rules: { ...e.rules, [key]: value } }));
   const max = maxGoal(rules);
   const ids = useId();
 
@@ -154,7 +155,7 @@ export function RuleEditor({
           <select
             value={rules.playerCount}
             onChange={(e) =>
-              setRules((r) => withPlayers(r, Number(e.target.value)))
+              setEdit(withPlayers(rules, Number(e.target.value), kept))
             }
             className="rounded-md bg-black/40 px-2 py-1 max-sm:text-base"
           >
@@ -223,26 +224,30 @@ export function RuleEditor({
 
       {BOOL_GROUPS.map((group) => (
         <Section key={group.title} title={group.title}>
-          {group.fields.map((f) => (
-            <Fragment key={f.key}>
-              <Toggle
-                checked={rules[f.key]}
-                onChange={(v) => set(f.key, v)}
-                {...fieldText(f, rules.playerCount)}
-              />
-              {f.key === "doubleForReverseRun" && rules[f.key] && (
-                <div className="mt-1 mb-2 pl-3">
-                  <p className="mb-1 text-xs opacity-60">{REVERSE_RUN_LABEL}</p>
-                  <Choice
-                    label={REVERSE_RUN_LABEL}
-                    value={rules.reverseRunCondition}
-                    options={reverseRunOptions(rules.playerCount)}
-                    onChange={(v) => set("reverseRunCondition", v)}
-                  />
-                </div>
-              )}
-            </Fragment>
-          ))}
+          {group.fields
+            .filter((f) => isShownInEditor(f.key, rules, initial))
+            .map((f) => (
+              <Fragment key={f.key}>
+                <Toggle
+                  checked={rules[f.key]}
+                  onChange={(v) => set(f.key, v)}
+                  {...fieldText(f, rules.playerCount)}
+                />
+                {f.key === "doubleForReverseRun" && rules[f.key] && (
+                  <div className="mt-1 mb-2 pl-3">
+                    <p className="mb-1 text-xs opacity-60">
+                      {REVERSE_RUN_LABEL}
+                    </p>
+                    <Choice
+                      label={REVERSE_RUN_LABEL}
+                      value={rules.reverseRunCondition}
+                      options={reverseRunOptions(rules.playerCount)}
+                      onChange={(v) => set("reverseRunCondition", v)}
+                    />
+                  </div>
+                )}
+              </Fragment>
+            ))}
         </Section>
       ))}
 

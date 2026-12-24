@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
 import { useFairBar } from "@/net/fair-bar";
@@ -11,19 +11,12 @@ import { LateNotice } from "./LateNotice";
 import { LiveBox } from "./LiveBox";
 import { RichText } from "./tutorial/RichText";
 
-/**
- * 온라인 알림을 모은 상자. 안의 단추가 사라지면 초점을 여기로 옮긴다. 이 상자의 단추를 누른 Enter와 스페이스는 판의 단축키
- * (고른 카드 내기, 원카드 외침)로 가지 않고, 누른 채 있어도 초점을 옮긴 뒤 카드를 내지 않는다
- */
+/** 온라인 알림을 모은 상자. 안의 단추가 사라지면 초점을 여기로 옮긴다 */
 const ALERT_BOX = {
   role: "group",
   "aria-label": "게임 알림",
   "data-alert-box": true,
   tabIndex: -1,
-  onKeyDown: (e: KeyboardEvent) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    if (e.repeat || e.target instanceof HTMLButtonElement) e.stopPropagation();
-  },
 } as const;
 
 /**
