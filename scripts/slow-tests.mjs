@@ -24,7 +24,7 @@ import {
 export const LABEL = "slow-test";
 const STATE_OPEN = "<!-- slow-tests-state";
 const STATE_CLOSE = "-->";
-/** 숨긴 기록이 이보다 크면 줄인다: 기준을 넘은 적 없는 시험부터, 그래도 크면 자리를 더 쓰는 종류의 옛 기록부터(update) */
+/** 숨긴 기록이 이보다 크면 줄인다: 기준을 넘은 적 없는 시험, 파일 전체가 느린 파일의 시험 하나하나, 자리를 더 쓰는 종류의 옛 기록 차례(update) */
 const STATE_MAX_CHARS = 40_000;
 /** GitHub 이슈 본문 상한은 65,536자이고 넘으면 고치기가 통째로 실패한다. 이보다 길면 덜 필요한 것부터 뺀다(renderBody) */
 const BODY_MAX_CHARS = 65_000;
@@ -128,12 +128,11 @@ export function parseState(body) {
   const end = body.indexOf(STATE_CLOSE, at + STATE_OPEN.length);
   if (end < 0) return empty;
   try {
-    const s = JSON.parse(body.slice(at + STATE_OPEN.length, end));
+    const json = JSON.parse(body.slice(at + STATE_OPEN.length, end));
+    const s = json.v === 2 ? unpack(json) : json;
     return {
       v: 1,
-      items: Object.fromEntries(
-        Object.entries(s.items ?? {}).map(([id, item]) => [id, unpack(item)]),
-      ),
+      items: s.items ?? {},
       runs: Array.isArray(s.runs) ? s.runs : [],
       firstSeen: s.firstSeen ?? {},
       ...(s.drift?.length ? { drift: s.drift } : {}),
@@ -144,34 +143,95 @@ export function parseState(body) {
 }
 
 /**
- * 같은 글을 두 번 적지 않는다: 단위 파일의 이름은 경로와 같고, 단위 시험의 이름은 제목으로 끝나 제목의 길이만 적는다
- * (`title`이 숫자)
+ * 이슈에 적는 꼴(v 2). 시험과 파일을 목록에 한 번만 적고 나머지는 그 번호로 가리켜, 코드가 쓰는 꼴의 절반쯤이다.
+ * 시험은 [종류, 파일, 이름(파일 전체면 0), 제목(이름이 제목으로 끝나면 그 길이), 줄, 프로젝트], 실행의 시간은
+ * [시험, ms, 시험, ms, …]. 시험의 id는 종류·이름·파일로 다시 계산한다
  */
-function pack({ name, title, ...item }) {
+function pack(state) {
+  const items = Object.entries(state.items);
+  const at = new Map(items.map(([id], i) => [id, i]));
+  const files = [...new Set(items.map(([, item]) => item.file))].sort((a, b) =>
+    fileId(a) < fileId(b) ? -1 : 1,
+  );
+  const fileIds = files.map(fileId);
   return {
-    ...item,
-    ...(name === item.file ? {} : { name }),
-    ...(title ? { title: name.endsWith(title) ? title.length : title } : {}),
+    ...state,
+    v: 2,
+    files,
+    items: items.map(([, { kind, name, file, title, line, project }]) => [
+      KIND_ORDER.indexOf(kind),
+      files.indexOf(file),
+      name === file ? 0 : name,
+      title && name.endsWith(title) ? title.length : (title ?? 0),
+      ...(line ? [line, project] : []),
+    ]),
+    runs: state.runs.map((r) => ({
+      ...r,
+      times: Object.entries(r.times).flatMap(([id, ms]) => [at.get(id), ms]),
+      ...(r.ran
+        ? {
+            ran: Object.fromEntries(
+              GROUPS.map((g) => [
+                g,
+                r.ran[g]?.map((id) => fileIds.indexOf(id)) ?? null,
+              ]),
+            ),
+          }
+        : {}),
+    })),
+    firstSeen: Object.entries(state.firstSeen).map(([id, day]) => [
+      at.get(id),
+      day,
+    ]),
   };
 }
 
-function unpack({ title, ...item }) {
-  const name = item.name ?? item.file;
+function unpack({ files, ...state }) {
+  const items = state.items.map(([kind, file, name, title, line, project]) => {
+    const full = name || files[file];
+    return {
+      kind: KIND_ORDER[kind],
+      name: full,
+      file: files[file],
+      ...(title
+        ? { title: typeof title === "number" ? full.slice(-title) : title }
+        : {}),
+      ...(line ? { line } : {}),
+      ...(project ? { project } : {}),
+    };
+  });
+  const ids = items.map((i) => itemId(i.kind, i.name, i.file));
+  const pairs = (flat) =>
+    Array.from({ length: flat.length / 2 }, (_, i) => [
+      ids[flat[2 * i]],
+      flat[2 * i + 1],
+    ]);
   return {
-    ...item,
-    name,
-    ...(title
-      ? { title: typeof title === "number" ? name.slice(-title) : title }
-      : {}),
+    ...state,
+    items: Object.fromEntries(items.map((item, i) => [ids[i], item])),
+    runs: state.runs.map((r) => ({
+      ...r,
+      times: Object.fromEntries(pairs(r.times)),
+      ...(r.ran
+        ? {
+            ran: Object.fromEntries(
+              GROUPS.map((g) => [
+                g,
+                r.ran[g]?.map((i) => fileId(files[i])) ?? null,
+              ]),
+            ),
+          }
+        : {}),
+    })),
+    firstSeen: Object.fromEntries(
+      state.firstSeen.map(([i, day]) => [ids[i], day]),
+    ),
   };
 }
 
 /** HTML 주석 안에 넣어도 닫히지 않게 `<`·`>`를 JSON 이스케이프로(JSON 밖에는 이 글자가 없다) */
 function stateBlock(state) {
-  const items = Object.fromEntries(
-    Object.entries(state.items).map(([id, item]) => [id, pack(item)]),
-  );
-  const json = JSON.stringify({ ...state, items })
+  const json = JSON.stringify(pack(state))
     .replace(/</g, "\\u003c")
     .replace(/>/g, "\\u003e");
   return `${STATE_OPEN}\n${json}\n${STATE_CLOSE}`;
@@ -355,20 +415,32 @@ export function update(prev, current, config, meta) {
       ...d,
       hits: 1 + (prev.drift?.find((p) => p.spec === d.spec)?.hits ?? 0),
     })) ?? prev.drift;
-  /** 이 실행들만 남긴 기록. 이름표는 남은 실행에 시간이 있는 시험만 */
+  /** 이 실행들만 남긴 기록. 이름표와 돈 파일 목록은 남은 실행에 시간이 있는 시험 것만 */
   const stateOf = (rs) => {
     const used = new Set(rs.flatMap((r) => Object.keys(r.times)));
+    const only = (byId) =>
+      Object.fromEntries(Object.entries(byId).filter(([id]) => used.has(id)));
+    const files = new Set([...used].map((id) => fileId(items[id].file)));
     return {
       v: 1,
-      items: Object.fromEntries(
-        Object.entries(items).filter(([id]) => used.has(id)),
+      items: only(items),
+      runs: rs.map((r) =>
+        r.ran
+          ? {
+              ...r,
+              ran: Object.fromEntries(
+                GROUPS.map((g) => [
+                  g,
+                  r.ran[g]?.filter((f) => files.has(f)) ?? null,
+                ]),
+              ),
+            }
+          : r,
       ),
-      runs: rs,
-      firstSeen,
+      firstSeen: only(firstSeen),
       ...(drift?.length ? { drift } : {}),
     };
   };
-  const fileOf = (id) => items[id].file;
   /** 줄이기 전 기록. 이번 표는 이것으로 쓴다 */
   const kept = runs;
   const tooBig = (s) => stateBlock(s).length > STATE_MAX_CHARS;
@@ -391,37 +463,43 @@ export function update(prev, current, config, meta) {
     }));
     state = stateOf(runs);
   }
+  // 그래도 크면 파일 전체가 기준을 넘은 파일의 시험 하나하나를 덜어 낸다. 파일은 그대로 표에 남는다
+  if (tooBig(state)) {
+    const over = new Set(
+      runs.flatMap((r) =>
+        Object.keys(r.times)
+          .filter(
+            (id) =>
+              items[id].kind === "unit-file" &&
+              r.times[id] > limits["unit-file"],
+          )
+          .map((id) => items[id].file),
+      ),
+    );
+    runs = runs.map((r) => ({
+      ...r,
+      times: Object.fromEntries(
+        Object.entries(r.times).filter(
+          ([id]) =>
+            !(items[id].kind === "unit-test" && over.has(items[id].file)),
+        ),
+      ),
+    }));
+    state = stateOf(runs);
+  }
   // 그래도 크면 자리를 더 쓰는 종류의 가장 옛 기록부터 버린다. 실행을 통째로 버리면 느린 단위 시험이 많을 때 매일 전체
   // 실행이 밀려나, 거기서만 재는 화면 시험이 하나도 남지 않는다(2026-12-25). 종류마다 새 기록부터 남으므로 옛 값으로
   // 되돌아가지 않고, 전체 실행까지 버렸으면 lackingGroups가 모자란다고 알린다
   const sizeWithout = (group) =>
     stateBlock(stateOf(runs.map((r) => dropGroup(r, group, items)))).length;
-  const slowFiles = new Set(
-    slowIds.filter((id) => items[id].kind === "unit-file").map(fileOf),
-  );
-  let covered = slowIds.filter(
-    (id) => items[id].kind === "unit-test" && slowFiles.has(fileOf(id)),
-  );
   while (tooBig(state) && runs.length > 1) {
     const group = sizeWithout("unit") < sizeWithout("e2e") ? "unit" : "e2e";
-    const having = runs.filter((r) => hasGroup(r, group));
-    if (having.length === 0) break;
-    if (group === "unit" && having.length <= minHits && covered.length) {
-      // 더 버리면 느린 단위 시험을 하나도 알 수 없다. 파일 전체가 이미 느린 파일의 시험 하나하나를 먼저 덜어 낸다
-      const drop = new Set(covered);
-      covered = [];
-      runs = runs.map((r) => ({
-        ...r,
-        times: Object.fromEntries(
-          Object.entries(r.times).filter(([id]) => !drop.has(id)),
-        ),
-      }));
-    } else {
-      const newest = runs.at(-1);
-      runs = runs
-        .filter((r) => r === newest || GROUPS.some((g) => hasGroup(r, g)))
-        .map((r) => (r === having[0] ? dropGroup(r, group, items) : r));
-    }
+    const oldest = runs.find((r) => hasGroup(r, group));
+    if (!oldest) break;
+    const newest = runs.at(-1);
+    runs = runs
+      .filter((r) => r === newest || GROUPS.some((g) => hasGroup(r, g)))
+      .map((r) => (r === oldest ? dropGroup(r, group, items) : r));
     state = stateOf(runs);
   }
 
@@ -463,7 +541,7 @@ export function soloCommand(item) {
 
 /**
  * 이슈 본문(한국어). 끝에 다음 실행이 읽을 기록을 숨겨 둔다. 너무 길면 혼자 돌려 보는 명령, 파일 전체가 이미 표에 있는
- * 단위 시험, 종류마다 많이 걸린 것 뒤의 나머지 차례로 뺀다. 뺀 것도 기록에는 있다
+ * 단위 시험, 종류마다 많이 걸린 것 뒤의 나머지 차례로 뺀다
  */
 export function renderBody(state, slow, config, meta = {}) {
   const listed = new Set(
@@ -502,8 +580,9 @@ function bodyText(state, slow, config, meta, rows, solo) {
   );
   const lacking = lackingGroups(state, config);
   for (const { group, full } of lacking) {
+    const some = slow.some((s) => KIND_GROUP[s.kind] === group);
     lines.push(
-      `${GROUP_LABEL[group]}은 전체를 잰 기록이 ${full}번뿐이라 느린 시험이 있는지 아직 모른다(${minHits}번부터 판단한다).`,
+      `${GROUP_LABEL[group]}은 전체를 잰 기록이 ${full}번뿐이라 ${some ? "표에 없는 느린 시험이 더 있을 수 있다" : "느린 시험이 있는지 아직 모른다"}(${minHits}번부터 ${some ? "모두 " : ""}판단한다).`,
       "",
     );
   }

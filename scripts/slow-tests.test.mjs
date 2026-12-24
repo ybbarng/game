@@ -351,8 +351,8 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
   });
 
   it("기준 가까이 걸린 시험이 많아 기록이 커도, 전체 실행 대신 기준을 넘은 적 없는 시험부터 버린다", () => {
-    // 기준의 80%는 넘고 기준은 넘지 않은 시험 300개: 기록에는 남지만 느린 시험은 아니다
-    const near = Array.from({ length: 300 }, (_, i) => [
+    // 기준의 80%는 넘고 기준은 넘지 않은 시험 800개: 기록에는 남지만 느린 시험은 아니다
+    const near = Array.from({ length: 800 }, (_, i) => [
       "near.spec.ts",
       i,
       `기준 가까이 걸리는 화면 시험 ${i}`,
@@ -375,19 +375,38 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     expect(Object.keys(third.state.items)).toHaveLength(1);
   });
 
-  it("느린 단위 시험이 아주 많고 일부 실행이 쌓여도, 전체 실행에서만 재는 느린 화면 시험이 이슈에 남는다", () => {
-    // 파일 50개에 셋씩, 단위 시험 150개가 늘 느리다(2026-12-24 이슈: 단위 시험 102개, 화면 시험 기록 0번)
-    const manySlow = (ms) =>
-      Object.fromEntries(
-        Array.from({ length: 50 }, (_, f) => [
-          `apps/web/src/net/slow-room-${f}.test.ts`,
-          [0, 1, 2].map((t) => [
-            `암호화방에서 참가자가 새로고침한 뒤에도 판을 끝까지 두고 다시 확인한다 ${f}-${t}`,
-            f === 0 ? ms : 4000,
-          ]),
+  const all = { unit: "all", e2e: "all" };
+  /** 파일 120개에 셋씩 늘 느린 단위 시험(시험 이름만으로도 기록이 상한을 넘는다). 첫 파일만 시험마다 ms */
+  const manySlow = (ms) =>
+    Object.fromEntries(
+      Array.from({ length: 120 }, (_, f) => [
+        `apps/web/src/net/slow-room-${f}.test.ts`,
+        [0, 1, 2].map((t) => [
+          `암호화방에서 참가자가 새로고침한 뒤에도 판을 끝까지 두고 다시 확인한다 ${f}-${t}`,
+          f === 0 ? ms : 4000,
         ]),
+      ]),
+    );
+
+  it("느린 단위 시험이 아주 많아도 전체 실행이 이어지는 동안 느린 파일과 화면 시험이 매번 모두 남는다", () => {
+    const shown = [];
+    let body = null;
+    for (let day = 1; day <= 6; day++) {
+      const r = run(
+        body,
+        { unit: manySlow(4000), e2e: slowE2e, selection: all },
+        `2026-11-0${day}`,
+        KEEP,
       );
-    const all = { unit: "all", e2e: "all" };
+      body = r.body;
+      const count = (kind) => r.slow.filter((s) => s.kind === kind).length;
+      shown.push([count("unit-file"), count("e2e")]);
+    }
+    expect(shown).toEqual([[0, 0], ...Array(5).fill([120, 1])]);
+  });
+
+  it("느린 단위 시험이 아주 많고 일부 실행이 쌓여도, 전체 실행에서만 재는 느린 화면 시험이 이슈에 남는다", () => {
+    // 2026-12-24 이슈: 느린 단위 시험이 102개일 때 화면 시험 기록이 0번이었다
     let r = run(
       null,
       { unit: manySlow(4000), e2e: slowE2e, selection: all },
@@ -415,7 +434,7 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     expect(lackingGroups(r.state, KEEP).map((l) => l.group)).not.toContain(
       "e2e",
     );
-    expect(r.slow.filter((s) => s.kind === "unit-file")).toHaveLength(49);
+    expect(r.slow.filter((s) => s.kind === "unit-file")).toHaveLength(119);
     expect(r.slow.map((s) => s.file)).not.toContain(
       "apps/web/src/net/slow-room-0.test.ts",
     );
@@ -605,9 +624,9 @@ describe("이슈 본문", () => {
 
   it("표가 너무 길면 파일 전체가 이미 표에 있는 단위 시험부터 빼고, 뺀 수를 알린다", () => {
     const unit = Object.fromEntries(
-      Array.from({ length: 70 }, (_, f) => [
+      Array.from({ length: 100 }, (_, f) => [
         `apps/web/src/net/slow-${f}.test.ts`,
-        [0, 1].map((t) => [`${"긴 이름 ".repeat(60)}${f}-${t}`, 4000]),
+        [0, 1, 2].map((t) => [`${"긴 이름 ".repeat(15)}${f}-${t}`, 4000]),
       ]),
     );
     const r = twice({
@@ -615,15 +634,29 @@ describe("이슈 본문", () => {
       e2e: [["online.spec.ts", 56, "한 판", "desktop", 22_800]],
     });
     expect(r.body.length).toBeLessThan(65_536);
-    expect(r.body.match(/^\| 단위 파일 \|/gm)).toHaveLength(70);
+    expect(r.body.match(/^\| 단위 파일 \|/gm)).toHaveLength(100);
     expect(r.body).not.toMatch(/^\| 단위 시험 \|/m);
     expect(r.body).toContain("| 화면 시험 | [desktop] 묶음 › 한 판 |");
-    expect(r.body).toContain("본문이 길어 140개는 표에서 뺐다");
-    expect(issueTitle(r.slow)).toContain("느린 시험 211개");
+    expect(r.body).toContain("본문이 길어 300개는 표에서 뺐다");
+    expect(issueTitle(r.slow)).toContain("느린 시험 401개");
     // 다음 실행이 읽을 기록에도 느린 파일과 화면 시험은 두 번씩 남는다
     const next = run(r.body, { unit: {} }, "2026-11-04");
-    expect(next.slow.filter((s) => s.kind === "unit-file")).toHaveLength(70);
+    expect(next.slow.filter((s) => s.kind === "unit-file")).toHaveLength(100);
     expect(next.slow.filter((s) => s.kind === "e2e")).toHaveLength(1);
+  });
+
+  it("시험을 번호로 가리키기 전 꼴(v 1)의 기록도 이어서 읽는다", () => {
+    const old = {
+      v: 1,
+      items: {
+        b1: { kind: "unit-file", name: "a/b.test.ts", file: "a/b.test.ts" },
+      },
+      runs: [{ at: "2026-11-02", sha: "abcdef0", times: { b1: 6000 } }],
+      firstSeen: { b1: "2026-11-02" },
+    };
+    expect(
+      parseState(`<!-- slow-tests-state\n${JSON.stringify(old)}\n-->`),
+    ).toEqual(old);
   });
 
   it("이름에 --> 가 있어도 숨긴 기록이 깨지지 않는다", () => {
