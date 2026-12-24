@@ -454,7 +454,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
           </span>
         ))}
       </div>
-      {t ? (
+      {t && (
         <TurnPanel
           key={t.n}
           n={t.n}
@@ -470,11 +470,12 @@ function WideStep({ onDone }: { onDone: () => void }) {
             );
           }}
         />
-      ) : (
-        <p className="text-emerald-300 text-sm" role="status">
-          세 크기 모두 해 봤어요.
-        </p>
       )}
+      <LiveBox>
+        {!t && (
+          <p className="text-emerald-300 text-sm">세 크기 모두 해 봤어요.</p>
+        )}
+      </LiveBox>
     </KeepJosaTree>
   );
 }

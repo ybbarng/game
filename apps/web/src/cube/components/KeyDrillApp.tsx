@@ -860,11 +860,11 @@ function FormulaDrill({
               </p>
             </>
           )}
-          {done && (
-            <p role="status" className="font-semibold text-emerald-300">
-              {reps}번 끝
-            </p>
-          )}
+          <LiveBox>
+            {done && (
+              <p className="font-semibold text-emerald-300">{reps}번 끝</p>
+            )}
+          </LiveBox>
         </div>
         <LiveCube
           cube={cube}

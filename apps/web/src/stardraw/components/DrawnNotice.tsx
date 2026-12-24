@@ -2,6 +2,7 @@
 
 import type { Schedule } from "@game/stardraw-core";
 
+import { LiveBox } from "@/components/LiveBox";
 import { roundShort } from "../round-label";
 
 /**
@@ -21,35 +22,37 @@ export function DrawnNotice({
   onClose: () => void;
 }) {
   const latest = rounds.at(-1);
-  if (latest === undefined) return null;
   return (
-    <div
-      role="status"
-      data-drawn-notice={rounds.join(",")}
-      className="sd-rise flex items-center gap-2 rounded-2xl border border-amber-200/40 bg-amber-200/10 py-2 pr-2 pl-4"
-    >
-      <span className="min-w-0 flex-1 break-keep font-semibold text-amber-50 text-sm">
-        {/* 방금 본 관측과 다른, 예전에 예측한 회차라는 것이 드러나게(「n회 관측이 끝났습니다」만으로는 다 본 관측을
+    <LiveBox partly>
+      {latest !== undefined && (
+        <div
+          data-drawn-notice={rounds.join(",")}
+          className="sd-rise flex items-center gap-2 rounded-2xl border border-amber-200/40 bg-amber-200/10 py-2 pr-2 pl-4"
+        >
+          <span className="min-w-0 flex-1 break-keep font-semibold text-amber-50 text-sm">
+            {/* 방금 본 관측과 다른, 예전에 예측한 회차라는 것이 드러나게(「n회 관측이 끝났습니다」만으로는 다 본 관측을
             또 알리는 줄 알았다, 2026-11-03 사용자) */}
-        {rounds.length === 1
-          ? `예측한 ${roundShort(schedule, latest)} 관측 결과가 나왔습니다. 지금 확인해 보세요.`
-          : `예측한 ${rounds.length}개 회차의 관측 결과가 나왔습니다. 지금 확인해 보세요.`}
-      </span>
-      <button
-        type="button"
-        onClick={() => onDraw(latest)}
-        className="shrink-0 rounded-lg bg-amber-200 px-3 py-1.5 font-bold text-slate-950 text-sm hover:bg-amber-100"
-      >
-        관측 보기
-      </button>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="닫기"
-        className="grid size-8 shrink-0 place-items-center rounded-lg text-amber-100/70 hover:bg-white/10 hover:text-amber-50"
-      >
-        ✕
-      </button>
-    </div>
+            {rounds.length === 1
+              ? `예측한 ${roundShort(schedule, latest)} 관측 결과가 나왔습니다. 지금 확인해 보세요.`
+              : `예측한 ${rounds.length}개 회차의 관측 결과가 나왔습니다. 지금 확인해 보세요.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => onDraw(latest)}
+            className="shrink-0 rounded-lg bg-amber-200 px-3 py-1.5 font-bold text-slate-950 text-sm hover:bg-amber-100"
+          >
+            관측 보기
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-amber-100/70 hover:bg-white/10 hover:text-amber-50"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+    </LiveBox>
   );
 }

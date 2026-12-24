@@ -12,6 +12,7 @@ import {
   toHex,
 } from "@game/stardraw-core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { useNoPullRefresh } from "@/game/no-pull-refresh";
 import { cn } from "@/lib/cn";
 import { AgencyFooter } from "@/stardraw/components/AgencyFooter";
@@ -1746,8 +1747,9 @@ function DrawWait({
         label={`${roundTitle(schedule, round)} 관측을 기다리는 하늘`}
         info
       />
-      <div className="flex flex-col items-center gap-0.5" role="status">
-        {left > 0 ? (
+      {/* 남은 시간은 1초마다 바뀌어 알리지 않고, 관측이 다가온 것만 알린다 */}
+      <div className="flex flex-col items-center gap-0.5">
+        {left > 0 && (
           <>
             <span className="text-sm text-white/60">관측까지</span>
             <span className="font-bold font-mono text-5xl text-amber-100 tabular-nums tracking-tight">
@@ -1757,9 +1759,12 @@ function DrawWait({
               관측 {clockOf(drawAt)}
             </span>
           </>
-        ) : (
-          <span className="break-keep text-white/75">곧 별이 빛납니다.</span>
         )}
+        <LiveBox>
+          {left <= 0 && (
+            <span className="break-keep text-white/75">곧 별이 빛납니다.</span>
+          )}
+        </LiveBox>
       </div>
       {onSkip && <PracticeSkip onSkip={onSkip} />}
     </section>
@@ -2356,49 +2361,50 @@ function RoundDetail({
             {checkError}
           </p>
         )}
-        {report && (
-          <div
-            role="status"
-            className="text-sm"
-            data-verify={report.problems.length === 0 ? "ok" : "fail"}
-          >
-            {report.problems.length === 0 ? (
-              <p className="text-emerald-200">문제가 없습니다</p>
-            ) : (
-              <ul className="list-disc pl-5 text-rose-200">
-                {/* 가린 회차의 문제는 회차만(문구에 당첨 번호가 들어갈 수 있다) */}
-                {report.problems.map((p) => (
-                  <li key={`${p.round}-${p.message}`}>
-                    {sealed(p.round) ? (
-                      <span className="inline-flex items-center gap-2">
-                        {roundShort(services.ledger.schedule, p.round)}
-                        <DrawFirst
-                          round={p.round}
-                          onDraw={() => onDraw(p.round)}
-                        />
-                      </span>
-                    ) : (
-                      `${roundShort(services.ledger.schedule, p.round)}: ${p.message}`
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {services.practice ? (
-              <p className="mt-1 text-white/50 text-xs">
-                연습 장부라 빛난 별과 마감 시각은 따로 확인하지 않습니다.
-              </p>
-            ) : (
-              <p className="mt-1 text-white/50 text-xs">
-                장부 전체는{" "}
-                <a href="/stardraw/verify" className="underline">
-                  검증하기
-                </a>
-                에서 처음부터 검사합니다.
-              </p>
-            )}
-          </div>
-        )}
+        <LiveBox>
+          {report && (
+            <div
+              className="text-sm"
+              data-verify={report.problems.length === 0 ? "ok" : "fail"}
+            >
+              {report.problems.length === 0 ? (
+                <p className="text-emerald-200">문제가 없습니다</p>
+              ) : (
+                <ul className="list-disc pl-5 text-rose-200">
+                  {/* 가린 회차의 문제는 회차만(문구에 당첨 번호가 들어갈 수 있다) */}
+                  {report.problems.map((p) => (
+                    <li key={`${p.round}-${p.message}`}>
+                      {sealed(p.round) ? (
+                        <span className="inline-flex items-center gap-2">
+                          {roundShort(services.ledger.schedule, p.round)}
+                          <DrawFirst
+                            round={p.round}
+                            onDraw={() => onDraw(p.round)}
+                          />
+                        </span>
+                      ) : (
+                        `${roundShort(services.ledger.schedule, p.round)}: ${p.message}`
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {services.practice ? (
+                <p className="mt-1 text-white/50 text-xs">
+                  연습 장부라 빛난 별과 마감 시각은 따로 확인하지 않습니다.
+                </p>
+              ) : (
+                <p className="mt-1 text-white/50 text-xs">
+                  장부 전체는{" "}
+                  <a href="/stardraw/verify" className="underline">
+                    검증하기
+                  </a>
+                  에서 처음부터 검사합니다.
+                </p>
+              )}
+            </div>
+          )}
+        </LiveBox>
       </div>
     </section>
   );

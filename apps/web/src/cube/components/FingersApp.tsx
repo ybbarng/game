@@ -326,11 +326,13 @@ export function FingersApp() {
                     </ol>
                   </>
                 )}
-                {phase === "done" && (
-                  <p role="status" className="font-semibold text-emerald-300">
-                    {reps}번 끝
-                  </p>
-                )}
+                <LiveBox>
+                  {phase === "done" && (
+                    <p className="font-semibold text-emerald-300">
+                      {reps}번 끝
+                    </p>
+                  )}
+                </LiveBox>
               </div>
             </div>
           </section>
