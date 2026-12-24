@@ -111,6 +111,7 @@
   - 힌트(혼자 하기, 넣는 게임만)는 공통 `HintButton`·`useHint`(components)를 쓴다. 혼자 하기·미션 아님·내 차례일 때만 보이고 수가 오가면 지운다. 고수 수 고르기와 판 위 표시(출발 점선·도착 초록 고리 #059669)는 게임이 맡는다
 - [ ] 온라인 화면
   - 모든 게임의 온라인 대기실은 공통 `RoomScreen`(components/RoomScreen.tsx)을 쓴다(2026-11-24). 게임마다 다른 것은 `<게임>/online.ts`의 `RoomGame` 설정 객체로 넘긴다: 킷, 이름, 공유 제목, 세션, 저장소, 대국 붙이기(`attach`), 컴퓨터와 단계, 규칙 요약(꼬리표)·설명 문장, 「친구가 들어와야 시작」(`needsFriend`), 대신 두기 시간(`standInMs`), 빈자리 글, 맨 아래 연결 안내 글. 판 게임은 `boardRoom(...)`(components/board-room.ts)으로 판 게임 기본값(친구가 들어와야 시작, 1분 대신 두기, 시간 규칙을 요약 앞에)을 채우고, 둘러앉은 카드 게임은 `TABLE_ROOM`(components/card-room.ts)을 펼친다. 멘탈 포커를 쓰는 카드 게임은 `fair: true`로 방 종류 고르기·대기실 암호화방 줄·「이 방은 어떻게 지켜지나요?」 링크·섞는 중과 부정 알림·끝내기 투표가 함께 붙는다. 아래 항목은 이 화면이 모두 맡는다
+  - 대기실에서 참가자도 이 방의 규칙을 모두 안다(2026-12-24): 규칙 요약(`rulesSummary`)은 모두에게 보이고, 요약에 없는 옵션은 `ruleDiffs`가 기본 규칙과 다른 것만 옵션 화면과 같은 이름·차례로 돌려준다. 방장이 보낸 이름이 아니라 규칙 문자열을 읽은 값으로 만든다. 판 중에는 설정 메뉴(`GameSettingsMenu`의 `rules`)에서 다시 본다. 본보기는 마이티 `components/rules/mighty-rule-diffs.ts`, 하트 `hearts/rule-diffs.ts`, 시험은 `components/rules/lobby-rules.test.tsx`
   - 멘탈 포커 판의 화면 상태(섞는 중·부정 알림·끝내기 투표·끊긴 자리)는 게임마다 두지 않고 `net/fair-bar.ts`의 `useFairBar` 하나에 둔다. 방을 떠나면(`endRoomSession`) 저절로 지운다. 화투 셋·원카드는 판 위쪽에 `FairBar`(components)를, 마이티·하트는 판 위에 `FairOverlays`를 그린다
   - 방장은 `HostRoom`, 참가자는 `GuestRoom`
   - 초대 링크(`?room=`)로 들어온다. 방장이 새로고침하면 `hostedRoom(<id>)`로 다시 연다

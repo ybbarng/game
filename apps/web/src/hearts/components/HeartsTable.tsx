@@ -55,6 +55,7 @@ import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
 
 import { HEARTS_LEVELS } from "../bots";
+import { heartsRuleDiffs, heartsRuleTitle } from "../rule-diffs";
 import { useHeartsSettings } from "../settings";
 import { canActHearts, HEARTS_DEAL_PATTERN, useHearts } from "../store";
 import { directionLabel, sortHearts } from "../terms";
@@ -792,6 +793,10 @@ export function HeartsTable({
               onClose={() => setShowSettings(false)}
               speed
               cards
+              rules={{
+                title: heartsRuleTitle(view.rules),
+                diffs: heartsRuleDiffs(view.rules),
+              }}
               levels={{
                 options: HEARTS_LEVELS,
                 value: level,

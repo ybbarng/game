@@ -14,6 +14,10 @@ import {
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import type { RoomGame, RoomLobbyProps } from "@/components/RoomScreen";
+import {
+  mightyRuleDiffs,
+  mightyRuleTitle,
+} from "@/components/rules/mighty-rule-diffs";
 import { RuleEditor } from "@/components/rules/RuleEditor";
 import { botFor } from "@/game/bots";
 import { mightyKit } from "@/game/mighty-kit";
@@ -29,17 +33,11 @@ function customName(code: string): string | undefined {
   return useSettings.getState().customRules.find((r) => r.code === code)?.name;
 }
 
-/** 대기실 규칙 줄: 방장은 기본 규칙·내 규칙을 고르거나 자세히 고치고, 참가자는 규칙 이름을 본다 */
+/** 대기실에서 방장이 기본 규칙·내 규칙을 고르거나 자세히 고치는 줄. 고른 규칙은 `RoomScreen`이 모두에게 보인다 */
 function MightyLobbyRules({ lobby, isHost, rules }: RoomLobbyProps<RuleSet>) {
   const customRules = useSettings((s) => s.customRules);
   const [editingRules, setEditingRules] = useState(false);
-  if (!isHost)
-    return (
-      <p className="text-xs opacity-60">
-        {lobby.ruleName ?? ruleLabel(lobby.ruleCode, customRules)} ·{" "}
-        {lobby.seats.length}명
-      </p>
-    );
+  if (!isHost) return null;
   return (
     <div className="flex flex-wrap items-center gap-1">
       {[
@@ -164,6 +162,9 @@ export const mightyRoom: RoomGame<
   ruleName: (rules) => customName(encodeRuleString(rules)),
   rulesSummary: (rules) =>
     `규칙: ${ruleLabel(encodeRuleString(rules), useSettings.getState().customRules)} · ${rules.playerCount}명`,
+  ruleTitle: (rules, hostName) =>
+    mightyRuleTitle(rules, useSettings.getState().customRules, hostName),
+  ruleDiffs: mightyRuleDiffs,
   botSeatLabel: "빈자리 · 컴퓨터",
   kickedText: "방장이 대기실에서 내보냈어요.",
   footnote:

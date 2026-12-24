@@ -27,6 +27,20 @@ export interface RuleGroup {
   fields: BoolField[];
 }
 
+/** 옵션 화면과 대기실 규칙 목록이 함께 쓰는 칸 이름 */
+export const MIN_GOAL_LABEL = "최소 공약";
+export const REVERSE_RUN_LABEL = "백런 조건";
+export const WIN_SCORING_TITLE = "여당이 이겼을 때 점수";
+export const LOSE_SCORING_TITLE = "야당이 이겼을 때 점수";
+
+/** 카드를 고르는 옵션 */
+export const CARD_FIELDS = [
+  { key: "mighty", label: "마이티" },
+  { key: "alterMighty", label: "기루다가 마이티 무늬일 때" },
+  { key: "jokerCall", label: "조커콜" },
+  { key: "alterJokerCall", label: "기루다가 조커콜 무늬일 때" },
+] as const;
+
 /** 켜고 끄는 옵션. 원작 옵션 창(PRule*.cpp)의 묶음을 따른다 */
 export const BOOL_GROUPS: RuleGroup[] = [
   {

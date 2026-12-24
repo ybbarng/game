@@ -1,5 +1,6 @@
 import { prepareFast } from "./fast";
 import { expect, leaveOnline, type Page, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /**
  * 친구와 하기: 같은 브라우저의 두 탭(방장, 참가자)을 BroadcastChannel로 이어(?net=local)
@@ -120,6 +121,67 @@ test("방장이 방을 만들고 친구가 링크로 들어와 한 판을 끝까
     { timeout: 10_000 },
   );
   expect(errors).toEqual([]);
+});
+
+test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바꾸면 따라 바뀌며, 게임 중에는 설정에서 다시 본다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  for (const p of [host, guest]) {
+    await prepare(p);
+    // 목록이 가장 길게 접히는 가장 좁은 휴대폰
+    await p.setViewportSize({ width: 320, height: 568 });
+  }
+  const list = (p: Page) => p.locator("[data-rule-list]");
+  const rule = (p: Page, label: string) =>
+    list(p)
+      .locator("div")
+      .filter({ has: p.locator("dt", { hasText: label }) })
+      .locator("dd");
+
+  await host.goto("/mighty?net=local");
+  await host.getByRole("button", { name: /다함께 마이티/ }).click();
+  await host.getByPlaceholder("친구들에게 보일 이름").fill("방장");
+  await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+  const link = await host.locator("input[readonly]").inputValue();
+  await guest.goto(link);
+  await guest.getByPlaceholder("친구들에게 보일 이름").fill("철수");
+  await guest.getByRole("button", { name: "들어가기" }).click();
+
+  // 표준이면 이름만 보인다
+  await expect(list(guest)).toHaveText("표준 5마 · 5명");
+
+  await host.getByRole("button", { name: "신촌 5마", exact: true }).click();
+  for (const p of [host, guest]) {
+    await expect(list(p)).toContainText("신촌 5마 · 5명");
+    await expect(rule(p, "최소 공약")).toHaveText("14");
+    await expect(rule(p, "마이티로 대신 내기")).toHaveText("켬");
+    const words = await brokenWords(list(p).locator("dt, dd"));
+    expect(words.broken).toEqual([]);
+    // 목록이 길어도 옆으로 넘치지 않는다
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+  }
+  // 긴 목록 아래에서도 「시작하기」가 가려지지 않는다
+  await expect(host.getByRole("button", { name: "시작하기" })).toBeInViewport({
+    ratio: 1,
+  });
+  await host.screenshot({
+    path: test.info().outputPath("rules-host.png"),
+    fullPage: true,
+  });
+  await guest.screenshot({
+    path: test.info().outputPath("rules-guest.png"),
+    fullPage: true,
+  });
+
+  await host.getByRole("button", { name: "시작하기" }).click();
+  await guest.getByRole("button", { name: "설정", exact: true }).click();
+  await expect(rule(guest, "최소 공약")).toHaveText("14");
+  await list(guest).scrollIntoViewIfNeeded();
+  await guest.screenshot({ path: test.info().outputPath("rules-playing.png") });
 });
 
 test("게임 중에 참가자가 새로고침해도 같은 자리로 돌아온다", {

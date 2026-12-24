@@ -21,6 +21,7 @@ import {
   usePlayerNameField,
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
+import { type RuleDiff, RuleDiffList } from "@/components/rules/RuleDiffList";
 import { SAFE_P4 } from "@/components/safe-area";
 import { workerBotOption } from "@/game/bot-runner";
 import type { MatchHost, Snapshot } from "@/game/host";
@@ -157,8 +158,12 @@ export interface RoomGame<
   hostRules?(rules: Rules): Rules;
   /** 방장이 저장해 둔 내 규칙이면 그 이름 */
   ruleName?(rules: Rules): string | undefined;
-  /** 방장이 방을 만들 때 보이는 규칙 요약(꼬리표) */
+  /** 방장이 방을 만들 때와 대기실에서 모두에게 보이는 규칙 요약(꼬리표) */
   rulesSummary(rules: Rules): string;
+  /** 대기실 규칙 이름 줄. 없으면 `rulesSummary`. `hostName`은 방장이 마음대로 적은 이름이다 */
+  ruleTitle?(rules: Rules, hostName?: string): string;
+  /** 기본 규칙과 다른 옵션 가운데 요약에 없는 것. 규칙 문자열을 읽은 실제 값으로 만든다 */
+  ruleDiffs?(rules: Rules): RuleDiff[];
   /** 규칙 요약 아래 설명 문장(있으면) */
   rulesNote?(rules: Rules): string;
   /** 친구가 한 명이라도 들어와야 시작할 수 있다 */
@@ -207,6 +212,39 @@ function offlineSeatsOf(lobby: LobbyState): number[] {
 function roundNumberOf(view: unknown): number {
   const round = (view as { roundNumber?: unknown }).roundNumber;
   return typeof round === "number" ? round : 0;
+}
+
+/**
+ * 대기실에서 모두가 보는 이 방의 규칙. 방장이 보낸 이름이 아니라 규칙 문자열을 읽은 값으로 그린다.
+ * 방장이 규칙을 바꾸면 대기실 소식(`lobby`)이 와서 함께 바뀐다
+ */
+export function LobbyRuleList<Rules>({
+  game,
+  lobby,
+}: {
+  game: {
+    kit: {
+      decodeRules(
+        code: string,
+      ): { ok: true; rules: Rules } | { ok: false; reason: string };
+    };
+    rulesSummary(rules: Rules): string;
+    ruleTitle?(rules: Rules, hostName?: string): string;
+    ruleDiffs?(rules: Rules): RuleDiff[];
+  };
+  lobby: Pick<LobbyState, "ruleCode" | "ruleName">;
+}) {
+  const decoded = game.kit.decodeRules(lobby.ruleCode);
+  if (!decoded.ok) return null;
+  const { rules } = decoded;
+  return (
+    <RuleDiffList
+      title={
+        game.ruleTitle?.(rules, lobby.ruleName) ?? game.rulesSummary(rules)
+      }
+      diffs={game.ruleDiffs?.(rules) ?? []}
+    />
+  );
 }
 
 /** 친구와 하기: 방장은 방을 만들어 초대 링크를 보내고, 친구는 링크로 들어온다. 빈자리는 컴퓨터가 앉는다 */
@@ -664,6 +702,7 @@ export function RoomScreen<
             {LobbyRules && (
               <LobbyRules lobby={lobby} isHost={isHost} rules={rules} />
             )}
+            <LobbyRuleList game={game} lobby={lobby} />
             {game.fair && (
               <FairLine
                 lobby={lobby}
@@ -720,7 +759,8 @@ export function RoomScreen<
             <ChatBox mySeat={isHost ? 0 : (session.guest?.seat ?? null)} />
             {isHost ? (
               <ActionButton
-                className="py-3 text-base"
+                // 규칙 목록이 길어도 늘 보이게 화면 아래에 붙는다. 못 누를 때도 뒤 글이 비치지 않게 칠한다
+                className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 py-3 text-base shadow-lg disabled:bg-stone-600 disabled:text-white/70 disabled:opacity-100"
                 disabled={starting || waitFriend}
                 onClick={() => void start()}
               >
