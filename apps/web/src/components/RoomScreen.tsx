@@ -24,6 +24,7 @@ import {
   usePlayerNameField,
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
+import { watchLateChange } from "@/components/rules/late-change";
 import { RuleDiffList } from "@/components/rules/RuleDiffList";
 import { ruleChange } from "@/components/rules/rule-change";
 import {
@@ -545,6 +546,7 @@ export function RoomScreen<
             host: hostKey,
           }),
         );
+        const lateChange = watchLateChange(guest);
         guest.on("lobby", (l) => {
           // 이 기기가 읽지 못하는 규칙(아직 열지 않은 하늘 등)이면 방에 들어가지 않는다.
           const decoded = kit.decodeRules(l.ruleCode);
@@ -654,6 +656,9 @@ export function RoomScreen<
             stats: { ...statsFor(guest.gameNo), hold: true },
             claims: guest.claims,
           });
+          // 새 대국을 붙이면 알림 자리가 비워지므로 그 뒤에 띄운다
+          const late = lateChange();
+          if (late) useStore.setState({ notice: late });
           if (game.fair)
             bindFair(guest.fair?.coordinator, null, (end) => guest.vote(end));
           onPlaying();

@@ -228,6 +228,32 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
   await guest.screenshot({ path: test.info().outputPath("rules-playing.png") });
 });
 
+test("방장이 방 종류를 바꾸고 곧바로 시작하면 참가자의 첫 화면에 알린다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  for (const p of [host, guest]) await prepare(p);
+  await host.goto("/mighty?net=local");
+  await host.getByRole("button", { name: /다함께 마이티/ }).click();
+  await host.getByPlaceholder("친구들에게 보일 이름").fill("방장");
+  await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+  await guest.setViewportSize({ width: 320, height: 640 });
+  // 시험 기기가 느려도 바꾼 뒤 시작할 때까지 5초가 지나지 않게, 참가자 기기의 시각을 멈춘다(타이머는 그대로 돈다)
+  await guest.clock.setFixedTime(new Date("2026-12-24T09:00:00Z"));
+  await guest.goto(await host.locator("input[readonly]").inputValue());
+  await guest.getByPlaceholder("친구들에게 보일 이름").fill("철수");
+  await guest.getByRole("button", { name: "들어가기" }).click();
+  await expect(host.getByText("철수")).toBeVisible();
+
+  await host.getByRole("button", { name: "일반방으로" }).click();
+  await host.getByRole("button", { name: "시작하기" }).click();
+  const late = guest.getByText("방장이 시작 직전에 일반방으로 바꿨어요.");
+  await expect(late).toBeVisible();
+  await guest.screenshot({ path: test.info().outputPath("late-change.png") });
+  await expect(late).toBeHidden();
+});
+
 test("게임 중에 참가자가 새로고침해도 같은 자리로 돌아온다", {
   tag: "@only-desktop",
 }, async ({ context }) => {
