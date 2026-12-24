@@ -418,7 +418,6 @@ const regionRow = (name: string, rules: RuleSet) => [
   `${rules.minGoal}`,
   `${lowestGoal(rules, "NT")}`,
   mark(rules.mightyOverridesJokerCall),
-  mark(rules.mightyEffectInFirstTrick),
 ];
 
 /* ---------- 단원 ---------- */
@@ -526,14 +525,14 @@ const build = (): Step[] => [
     body: [
       "옵션에서 고를 수 있는 지역 규칙이에요. 이름 끝의 「5마」는 다섯 명이 하는 규칙이라는 뜻이고, 관악컴반도 다섯 명이 해요.",
       `${topic(regions((r) => r.jokerInFirstTrick && r.jokerInLastTrick))} 첫 턴과 마지막 턴에 조커를 낼 수 있어요. 그 조커에 두 턴 모두 힘이 있는 곳은 ${copula(regions((r) => r.jokerInFirstTrick && r.jokerEffectInFirstTrick && r.jokerInLastTrick && r.jokerEffectInLastTrick))}.`,
-      `${topic(regions((r) => !r.jokerCallEffectInFirstTrick))} 첫 턴에 조커콜을 외칠 수 없어요. ${topic(regions((r) => !r.firstBidderMayPass))} 딜러가 첫 차례에 포기할 수 없어요.`,
+      `${topic(regions((r) => !r.mightyEffectInFirstTrick))} 첫 턴에 낸 마이티에 힘이 없고, ${topic(regions((r) => !r.jokerCallEffectInFirstTrick))} 첫 턴에 조커콜을 외칠 수 없어요. ${topic(regions((r) => !r.firstBidderMayPass))} 딜러가 첫 차례에 포기할 수 없어요.`,
       `${topic(regions((r) => r.alterJokerCall === "H3"))} 기루다가 ♣일 때 ♠3 대신 ♥3이 조커콜 카드예요. ${topic(regions((r) => r.highGoal))} 공약을 25까지 부르고, ${topic(regions((r) => !r.raise2ForKirudaChange))} 당선된 뒤 기루다를 바꿀 때 공약을 1만 올려요.`,
       `${topic(regions((r) => r.leaderKirudaInFirstTrick))} 첫 턴의 선도 기루다를 낼 수 있고, 조커콜로 끌려 나온 조커에 힘이 있고, 프렌드가 득점하면 바로 밝혀요. ${topic(regions((r) => r.discardedPointsToOpposition))} 묻은 점수 카드를 야당이 가져가요.`,
     ],
     table: {
       caption:
-        "지역 규칙마다 가장 낮은 공약, 조커콜에 마이티를 대신 낼 수 있는지, 첫 턴에 마이티의 힘이 있는지",
-      columns: ["규칙", "최소 공약", "노기루다", "대신 내기", "첫 턴 마이티"],
+        "지역 규칙마다 가장 낮은 공약과 노기루다 공약, 조커콜에 마이티를 대신 낼 수 있는지",
+      columns: ["규칙", "최소 공약", "노기루다", "대신 내기"],
       rows: [
         regionRow("표준 5마", presetRules("standard5")),
         ...REGIONS.map(({ name, rules }) => regionRow(name, rules)),

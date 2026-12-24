@@ -270,7 +270,19 @@ describe("정리 표", () => {
   const rows = LAST?.kind === "explain" ? (LAST.table?.rows ?? []) : [];
   const [swap] = ROOM_PROBLEMS.swap as [RoomProblem];
   const [noKiruda] = ROOM_PROBLEMS.noKiruda as [RoomProblem];
-  const [first] = ROOM_PROBLEMS.first as [RoomProblem];
+  const [mighty, call] = ROOM_PROBLEMS.first as [RoomProblem, RoomProblem];
+
+  it("첫 턴에 마이티의 힘이 없는 지역과 조커콜을 외칠 수 없는 지역을 글이 바로 말한다", () => {
+    const where = (has: (rules: RuleSet) => boolean) =>
+      REGIONS.filter(({ rules }) => has(rules))
+        .map(({ name }) => name)
+        .join("·");
+    const weak = where((r) => roomAnswer(mighty, r) !== "SA");
+    const silent = where((r) => roomAnswer(call, r) === "cannot");
+    expect(JSON.stringify(LAST)).toContain(
+      `${weak}는 첫 턴에 낸 마이티에 힘이 없고, ${silent}는 첫 턴에 조커콜을 외칠 수 없어요.`,
+    );
+  });
 
   it("줄마다 그 지역의 규칙으로 엔진이 낸 답과 같다", () => {
     const mark = (on: boolean) => (on ? "○" : "×");
@@ -279,9 +291,8 @@ describe("정리 표", () => {
       String(roomAnswer({ ...noKiruda, kiruda: "S" } as RoomProblem, rules)),
       String(roomAnswer(noKiruda, rules)),
       mark((roomAnswer(swap, rules) as Card[]).includes("SA")),
-      mark(roomAnswer(first, rules) === "SA"),
     ];
-    // 인원이 달라도 표의 네 값은 다섯 명 장면으로 볼 수 있다
+    // 인원이 달라도 표의 세 값은 다섯 명 장면으로 볼 수 있다
     expect(rows).toEqual([
       row("표준 5마", STANDARD),
       ...REGIONS.map(({ name, rules }) => row(name, rules)),
