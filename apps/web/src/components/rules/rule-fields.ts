@@ -52,10 +52,20 @@ const STATIC_RUN_HINT =
 /** 카드를 고르는 옵션 */
 export const CARD_FIELDS = [
   { key: "mighty", label: "마이티" },
-  { key: "alterMighty", label: "기루다가 마이티 무늬일 때" },
+  {
+    key: "alterMighty",
+    label: "기루다가 마이티 무늬일 때",
+    hint: "기루다가 마이티와 같은 무늬면 이 카드가 마이티가 돼요.",
+  },
   { key: "jokerCall", label: "조커콜" },
-  { key: "alterJokerCall", label: "기루다가 조커콜 무늬일 때" },
-] as const;
+  {
+    key: "alterJokerCall",
+    label: "기루다가 조커콜 무늬일 때",
+    hint: "기루다가 조커콜 카드와 같은 무늬면 이 카드가 조커콜 카드가 돼요.",
+  },
+] as const satisfies readonly (FieldText & { key: keyof RuleSet })[];
+
+const KIRUDA_FIRST_LABEL = "첫 턴에 기루다 내기 (선이 아닌 사람)";
 
 /** 켜고 끄는 옵션. 원작 옵션 창(PRule*.cpp)의 묶음을 따른다 */
 export const BOOL_GROUPS: RuleGroup[] = [
@@ -116,7 +126,11 @@ export const BOOL_GROUPS: RuleGroup[] = [
         label: "딜러도 포기할 수 있어요",
         hint: "공약을 가장 먼저 부르는 딜러가 부르지 않고 포기할 수 있어요.",
       },
-      { key: "passAgain", label: "포기한 사람도 다시 부를 수 있어요" },
+      {
+        key: "passAgain",
+        label: "포기한 사람도 다시 부를 수 있어요",
+        hint: "누가 공약을 새로 부르면 앞에서 포기한 사람에게도 다시 차례가 와요.",
+      },
       {
         key: "raise2ForKirudaChange",
         label: "당선 뒤 기루다를 바꾸면 공약 +2",
@@ -146,7 +160,11 @@ export const BOOL_GROUPS: RuleGroup[] = [
         label: "첫 턴 마이티의 힘",
         hint: "끄면 첫 턴에 마이티를 내도 가장 센 카드로 치지 않아요.",
       },
-      { key: "mightyInLastTrick", label: "마지막 턴에 마이티 내기" },
+      {
+        key: "mightyInLastTrick",
+        label: "마지막 턴에 마이티 내기",
+        hint: "끄면 마이티를 마지막 턴까지 아낄 수 없어요. 그 앞 턴까지 내야 해요.",
+      },
       {
         key: "mightyEffectInLastTrick",
         label: "마지막 턴 마이티의 힘",
@@ -185,11 +203,14 @@ export const BOOL_GROUPS: RuleGroup[] = [
       },
       {
         key: "kirudaInFirstTrick",
-        label: "첫 턴에 기루다 내기 (선이 아닌 사람)",
+        label: KIRUDA_FIRST_LABEL,
+        hint: "끄면 첫 턴에 선 무늬가 손에 없어도 기루다를 낼 수 없어요. 손에 기루다뿐이면 낼 수 있어요.",
       },
       {
         key: "leaderKirudaInFirstTrick",
         label: "첫 턴 선(주공)도 기루다 내기",
+        // 선은 두 옵션이 모두 켜져야 기루다를 낼 수 있다(`playableCards`)
+        hint: `주공이 첫 턴을 기루다로 시작할 수 있어요. 「${KIRUDA_FIRST_LABEL}」도 켜야 해요.`,
       },
     ],
   },
@@ -199,12 +220,20 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "doubleForRun",
         label: "런(20장) 2배",
-        two: { label: "런(13턴) 2배" },
+        hint: "여당이 점수 카드 20장을 다 가져오면 점수를 2배로 해요.",
+        two: {
+          label: "런(13턴) 2배",
+          hint: "주공이 13턴을 모두 이기면 점수를 2배로 해요.",
+        },
       },
       {
         key: "doubleForDeclaredRunOnly",
         label: "20을 선언한 런만 2배",
-        two: { label: "13을 선언한 런만 2배" },
+        hint: "공약으로 20 이상을 부르고 20장을 다 가져왔을 때만 2배예요.",
+        two: {
+          label: "13을 선언한 런만 2배",
+          hint: "공약으로 13을 부르고 13턴을 모두 이겼을 때만 2배예요.",
+        },
       },
       {
         key: "staticRun",
@@ -212,7 +241,14 @@ export const BOOL_GROUPS: RuleGroup[] = [
         hint: `여당이 점수 카드 20장을 다 가져오면, ${STATIC_RUN_HINT}`,
         two: { hint: `주공이 13턴을 모두 이기면, ${STATIC_RUN_HINT}` },
       },
-      { key: "doubleForReverseRun", label: "백런 2배" },
+      {
+        key: "doubleForReverseRun",
+        label: "백런 2배",
+        hint: "여당이 지고 야당이 점수 카드를 정한 장수 이상 가져오면 점수를 2배로 해요.",
+        two: {
+          hint: "주공이 지고 야당이 정한 수만큼 턴을 이기면 점수를 2배로 해요.",
+        },
+      },
       { key: "doubleForNoKiruda", label: "노기루다 승리 2배" },
       { key: "doubleForNoFriend", label: "노프렌드 승리 2배" },
     ],
@@ -237,7 +273,8 @@ export const DEAL_MISS_FIELDS: DealMissField[] = [
   { key: "mightyCountsZero", label: "마이티는 점수 카드로 세지 않음" },
   {
     key: "duplicate",
-    label: "조커·마이티로 장수를 줄인 뒤에도 10·J 조건을 다시 보기",
+    label: "줄인 장수로도 10·J 조건 보기",
+    hint: "점수 카드가 10과 K 두 장일 때 조커로 1장을 빼면 1장이 돼요. 그러면 점수 카드가 10 한 장뿐인 것으로 쳐요.",
   },
 ];
 

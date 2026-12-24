@@ -170,14 +170,21 @@ export function RuleEditor({
         </div>
         {CARD_FIELDS.map((f) => (
           <div key={f.key} className="py-1.5 text-sm">
-            <div className="flex items-center justify-between">
-              <span>{f.label}</span>
+            <div className="flex items-center justify-between gap-3">
+              <span data-card-rule={f.key}>
+                {f.label}
+                {"hint" in f && (
+                  <span className="block text-xs opacity-55">
+                    <RichText text={f.hint} />
+                  </span>
+                )}
+              </span>
               <button
                 type="button"
                 onClick={() =>
                   setPickingCard(pickingCard === f.key ? null : f.key)
                 }
-                className="rounded-md bg-white px-2 py-0.5 font-bold text-black"
+                className="shrink-0 rounded-md bg-white px-2 py-0.5 font-bold text-black"
               >
                 {cardLabel(rules[f.key])}
               </button>

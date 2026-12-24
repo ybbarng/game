@@ -359,7 +359,7 @@ test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이
   const dialog = page.getByRole("dialog", { name: "규칙 자세히" });
   await expect(dialog).toBeVisible();
   const { checked, broken } = await brokenWords(
-    dialog.locator("h3, p, label, [role='switch']"),
+    dialog.locator("h3, p, label, [role='switch'], [data-card-rule]"),
   );
   expect(checked).toBeGreaterThan(30);
   expect(broken).toEqual([]);
