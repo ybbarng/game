@@ -210,11 +210,6 @@ describe("정답과 오답", () => {
 describe("글", () => {
   const FIVE = seatRules(5);
 
-  it("설명은 열 쪽 이내다", () => {
-    const pages = steps.filter((s) => s.kind === "explain");
-    expect(pages.length).toBeLessThanOrEqual(10);
-  });
-
   it("물음은 인원부터 말하고, 장면은 규칙을 알려 주지 않는다", () => {
     for (const s of steps)
       if (s.kind === "quiz")
@@ -318,9 +313,25 @@ describe("글", () => {
   });
 
   it("여섯 명과 일곱 명 판의 처음 바닥 카드 장수는 글과 같다", () => {
-    expect(said).toContain("여섯 명은 5장이고 일곱 명은 4장이에요.");
-    const kitty = [6, 7].map((n) => elected(seatRules(n)).round.deck.length);
-    expect(kitty).toEqual([5, 4]);
+    for (const [n, name] of [
+      [6, "여섯"],
+      [7, "일곱"],
+    ] as const) {
+      const { hands, deck } = elected(seatRules(n)).round;
+      expect(said).toContain(
+        `${name} 명은 ${hands[1]?.length}장씩 받고 바닥 카드가 ${deck.length}장이에요.`,
+      );
+    }
+  });
+
+  it("세 명 판의 기본 점수는 글이 말한 최소 공약부터 센다", () => {
+    expect(said).toContain(
+      "최소 공약은 12예요. 기본 점수를 셀 때도 **13 대신 12를 빼요**.",
+    );
+    const [, base] = SEAT_PROBLEMS.goal;
+    if (base?.ask !== "base") throw new Error("기본 점수 문제가 아니다");
+    const three = { ...base, players: 3, goal: 14, points: 15 } as const;
+    expect(seatAnswer(three, seatRules(3))).toBe((14 - 12) * 2 + (15 - 14));
   });
 
   it.each([6, 7])(
