@@ -4,6 +4,7 @@
  * 끝나기 전에 모두의 열쇠를 부탁하므로, 그때 섞기가 멈춘 채 그만두면 다시 섞은 카드는 끝내 열리지 않는다. 정직한 방장을 짚지
  * 않고, 방장이 일부러 멈췄어도 통과시키지 않는다
  */
+import type { OnecardDeck } from "@game/fair-play";
 import type { Action } from "@game/onecard-engine";
 import { expect, it } from "vitest";
 
@@ -14,6 +15,7 @@ import { HostRoom } from "@/net/host-room";
 import {
   countsOpenedKeys,
   hidesHostKeys,
+  losesUntilBack,
   neverSends,
 } from "@/net/unopened-round-fixture";
 
@@ -76,7 +78,15 @@ const STOPPED = {
   unchecked: "방장님 기기가 카드 섞기를 마치지 못해 이 판을 확인하지 못했어요.",
 };
 
-it.each<[string, (room: Room) => void, object]>([
+const HALF_OPEN = {
+  ok: true,
+  unchecked: "카드가 다 열리지 않아 이 판을 확인하지 못했어요.",
+};
+
+/** 고친 기기나 끊긴 연결을 흉내 낸다. 조건을 돌려주면 그때까지 기다렸다 그만둔다 */
+type Spoil = (room: Room) => unknown;
+
+it.each<[string, Spoil, object]>([
   [
     "참가자의 섞은 카드가 닿지 않아 멈췄으면, 정직한 방장을 짚지 않고 확인하지 못했다고 한다",
     ({ guest }) => neverSends(guest as never, "chain"),
@@ -95,14 +105,39 @@ it.each<[string, (room: Room) => void, object]>([
     },
     { ok: false, reason: HOST_WITHHELD },
   ],
+  [
+    "참가자가 마지막 단계를 마쳤지만 방장에게 닿기 전에 그만뒀으면, 정직한 방장을 짚지 않는다",
+    ({ guest }) => {
+      const lost = losesUntilBack(
+        guest as never,
+        (m) => m.k === "chain" && m.stage === "relock",
+      );
+      return () => lost.count() > 0;
+    },
+    HALF_OPEN,
+  ],
+  [
+    "섞기를 마친 방장이 다시 섞은 카드의 제 열쇠만 숨겨도, 통과가 아니라 확인하지 못했다고 한다",
+    ({ host, guest }) => {
+      const { deck } = guest.fair as unknown as { deck: OnecardDeck };
+      const pieces = deck.dealsOf(1);
+      const again = (deal: number) => !pieces.includes(deal);
+      neverSends(guest as never, "keys", again);
+      hidesHostKeys(host as never, again);
+      return () => deck.segmentReady(1, pieces.length);
+    },
+    HALF_OPEN,
+  ],
 ])(
   "파산할 한 장을 먹으려고 다시 섞는 중에 그만두기: %s",
   async (_name, spoil, expected) => {
     const room = await toLastDraw();
     const { host, guest, opened, incidents, audits, clock } = room;
-    spoil(room);
+    const ready = spoil(room);
     host.match?.submit({ type: "draw" });
     await until(() => opened() > 0, "참가자 열쇠");
+    if (typeof ready === "function")
+      await until(ready as () => boolean, "그만둘 때");
     await guest.fair?.device.settled();
     host.abandon();
     await until(() => {

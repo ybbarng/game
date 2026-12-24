@@ -828,16 +828,23 @@ export class OnecardGuestSeat<
 
   /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 다른 기기(한 게임이 한 판이라 판 번호는 보지 않는다) */
   owing(_round: number): number[] {
-    const missing = this.missing(this.shufflingAtQuit(ROUND) !== null);
+    const missing = this.missing(this.pieceAtQuit() !== null);
     return missing.filter((d) => d !== this.seat);
   }
 
-  /** 다시 섞던 중에 그만뒀으면 그때 섞을 차례였던 기기. 그 조각은 끝나지 않는 것이 정상이라 열쇠를 안 낸 것으로 보지 않는다 */
+  /** 다시 섞던 중에 그만뒀으면 그때 섞을 차례였던 기기 */
   shufflingAtQuit(_round: number): number | null {
-    const last = this.deck.dealsOf(ROUND).slice(1).at(-1);
-    return last !== undefined && isRetired(this.last)
-      ? this.device.shufflingAt(last)
-      : null;
+    const piece = this.pieceAtQuit();
+    return piece === null ? null : this.device.shufflingAt(piece);
+  }
+
+  /**
+   * 그만둔 게임에서 마지막으로 다시 섞은 조각. 그 조각의 열쇠는 없는 것이 정상일 수 있다. 내 기기에서는 다 섞었어도 마지막
+   * 단계가 방장에게 닿기 전에 그만뒀을 수 있다. 방장은 다 섞기 전에 더미를 열라고 하니 그 요청으로는 가리지 못한다
+   */
+  private pieceAtQuit(): number | null {
+    if (!isRetired(this.last)) return null;
+    return this.deck.dealsOf(ROUND).slice(1).at(-1) ?? null;
   }
 
   /** 게임이 시작했다(시드가 공개됐다): 처음 덱을 함께 섞는다 */
