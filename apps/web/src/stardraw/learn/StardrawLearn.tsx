@@ -860,7 +860,9 @@ export function StardrawLearn() {
                     <span aria-hidden className="text-amber-200">
                       ●
                     </span>
-                    <KeepJosa text={p} />
+                    <span className="min-w-0">
+                      <KeepJosa text={p} />
+                    </span>
                   </li>
                 ))}
               </ul>
