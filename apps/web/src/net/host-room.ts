@@ -37,6 +37,7 @@ import {
 } from "./fair-table";
 import { commit, deriveSeed, newSecret, tokenProof } from "./fairness";
 import {
+  type FairItem,
   type HostRestore,
   type HostSaved,
   type HostStore,
@@ -339,10 +340,10 @@ export class HostRoom<
   }
 
   private persistScheduled = false;
-  /** 바뀐 판(방장 기기가 보낸 멘탈 포커 메시지) */
+  /** 새 메시지가 생긴 판(`keptFair`) */
   private readonly dirtyDeals = new Set<number>();
-  /** 판별 방장 기기가 보낸 멘탈 포커 메시지 */
-  private readonly ownFair = new Map<number, FairMessage[]>();
+  /** 탭에 남길 멘탈 포커 메시지(판별) */
+  private readonly keptFair = new Map<number, FairItem[]>();
 
   /** 방과 진행을 남긴다. 한 차례에 여러 번 바뀌어도 한 번만 쓴다 */
   private persist(): void {
@@ -358,7 +359,7 @@ export class HostRoom<
     const store = this.store;
     if (!store || !this.identityJwk) return;
     for (const deal of this.dirtyDeals)
-      store.saveOwn(deal, this.ownFair.get(deal) ?? []);
+      store.saveFair(deal, this.keptFair.get(deal) ?? []);
     this.dirtyDeals.clear();
     const endings = packEndings(
       [...this.guests].flatMap(([seat, { ending }]) =>
@@ -418,11 +419,11 @@ export class HostRoom<
     if (this.fpSeen.has(key)) return;
     this.fpSeen.add(key);
     this.fpLog.push({ from, message });
-    if (from !== 0) return;
+    if (from !== 0 && !REOPENS.has(message.k)) return;
     const deal = fairDealOf(message);
-    const list = this.ownFair.get(deal) ?? [];
-    list.push(message);
-    this.ownFair.set(deal, list);
+    const list = this.keptFair.get(deal) ?? [];
+    list.push({ from, message });
+    this.keptFair.set(deal, list);
     this.dirtyDeals.add(deal);
     this.persist();
   }
@@ -435,7 +436,7 @@ export class HostRoom<
   >();
 
   /** 새로고침 전에 남긴 방을 되살린다. 참가자는 토큰으로 같은 자리에 다시 들어온다 */
-  private restoreRoom({ saved, own }: HostRestore): void {
+  private restoreRoom({ saved, fair }: HostRestore): void {
     this.rules = saved.rules as Rules;
     this.ruleName = saved.ruleName;
     this.fairOption = saved.fair;
@@ -485,11 +486,11 @@ export class HostRoom<
       });
       this.match = match;
       const table = this.fair as NonNullable<typeof this.fair>;
-      // 내가 보냈던 메시지를 내 기기에 다시 넣는다(섞기 사슬을 다시 계산하지 않게).
-      for (const message of own) {
-        this.logFair(0, message);
-        if (message.k === "chain" || message.k === "keys")
-          table.receive(untagFair(message) as never, 0);
+      // 오간 메시지를 내 기기에 다시 넣는다(내 섞기를 다시 계산하지 않게).
+      for (const { from, message } of fair) {
+        this.logFair(from, message);
+        if (REOPENS.has(message.k))
+          table.receive(untagFair(message) as never, from);
       }
       table.resume(resumed.table as never);
     } else {
@@ -762,7 +763,7 @@ export class HostRoom<
     this.claimsLanding = null;
     this.fpLog.length = 0;
     this.fpSeen.clear();
-    this.ownFair.clear();
+    this.keptFair.clear();
     this.dirtyDeals.clear();
     this.proofCommits.clear();
     this.closeVote();
@@ -1968,6 +1969,9 @@ export class HostRoom<
     );
   }
 }
+
+/** 판의 카드를 다시 여는 데 필요한 메시지: 섞은 덱, 카드 열쇠, 다시 나눌 때의 바꾸기 증명 */
+const REOPENS: ReadonlySet<string> = new Set(["chain", "keys", "cproof"]);
 
 /** 이 사람이 지금 게임을 따라오지 못한다: 끊겼거나, 돌아왔지만 놓친 것을 아직 다 보내지 못했다 */
 function isAway(guest: GuestSeat): boolean {

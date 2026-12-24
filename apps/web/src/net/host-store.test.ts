@@ -56,7 +56,8 @@ function fullFor(full: (key: string, value: string) => boolean) {
 
 describe("더 남기지 못한 방", () => {
   const { endings: _, ...room } = saved();
-  const keys = [{ t: "fp", k: "keys", deal: 1 }] as never;
+  const message = { t: "fp", k: "keys", deal: 1 };
+  const keys = [{ from: 1, message }] as never;
 
   it("새 진행을 남기지 못하면 지난 진행으로 되살아나지 않는다", () => {
     const store = sessionHostStore("ABCD");
@@ -70,24 +71,31 @@ describe("더 남기지 못한 방", () => {
     const store = sessionHostStore("ABCD");
     let full = true;
     fullFor((key) => full && key.includes("-fp-"));
-    store.saveOwn(1, keys);
+    store.saveFair(1, keys);
     store.save(room);
     expect(store.load()).toBeNull();
     full = false;
-    store.saveOwn(1, keys);
+    store.saveFair(1, keys);
     store.save(room);
-    expect(store.load()).toEqual({ saved: room, own: keys });
+    expect(store.load()).toEqual({ saved: room, fair: keys });
+  });
+
+  it("보낸 자리 없이 남긴 예전 메시지는 방장이 보낸 것으로 되살린다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(room);
+    store.saveFair(1, [message] as never);
+    expect(store.load()?.fair).toEqual([{ from: 0, message }]);
   });
 
   it("열쇠를 남기지 못한 방을 비우고 새로 남긴 진행은 되살린다", () => {
     const store = sessionHostStore("ABCD");
     let full = true;
     fullFor((key) => full && key.includes("-fp-"));
-    store.saveOwn(1, keys);
+    store.saveFair(1, keys);
     full = false;
     store.clear();
     store.save(room);
-    expect(store.load()).toEqual({ saved: room, own: [] });
+    expect(store.load()).toEqual({ saved: room, fair: [] });
   });
 });
 

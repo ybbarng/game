@@ -6,8 +6,8 @@ import type { Commitment, FairMessage } from "./protocol";
 
 /**
  * 방장 새로고침 이어 가기. 방장 기기는 방(참가자 토큰·비밀 값·서명 열쇠)과 진행(엔진 상태·기록·컴퓨터 난수),
- * 멘탈 포커 열쇠와 자기가 보낸 메시지를 탭에 남긴다. 다른 기기가 보낸 멘탈 포커 메시지는 남기지 않는다
- * (크다). 방장이 돌아오면 참가자들이 자기가 보냈던 것을 다시 보내 준다(guest-room.ts).
+ * 멘탈 포커 열쇠, 오간 섞은 덱과 카드 열쇠를 탭에 남긴다. 참가자가 보낸 것도 남긴다. 참가자는 새로고침하면 제가 보낸 것을
+ * 잊어, 방장과 참가자가 함께 새로고침하면 앞 판을 아무도 다시 보여 주지 못한다. 한 판에 한 사람 몫이 약 16KB다
  */
 export interface HostSaved {
   v: 1;
@@ -87,27 +87,37 @@ export function unpackEndings(saved: SavedEndings | undefined): SeatEnding[] {
   }));
 }
 
-/** 되살릴 때 받는 것: 방 정보와 방장 기기가 보낸 멘탈 포커 메시지 */
+/** 자리 `from`의 기기가 보낸 멘탈 포커 메시지 */
+export interface FairItem {
+  from: number;
+  message: FairMessage;
+}
+
+/** 2026-12-24 전에는 방장이 보낸 메시지만 보낸 자리 없이 남겼다 */
+const fairItem = (kept: FairItem | FairMessage): FairItem =>
+  "message" in kept ? kept : { from: 0, message: kept };
+
+/** 되살릴 때 받는 것: 방 정보와 오간 멘탈 포커 메시지 */
 export interface HostRestore {
   saved: HostSaved;
-  own: FairMessage[];
+  fair: FairItem[];
 }
 
 export interface HostStore {
   load(): HostRestore | null;
   save(saved: HostSaved): void;
-  /** 방장 기기가 보낸 멘탈 포커 메시지. 판별로 나눠 그 판 것만 다시 쓴다 */
-  saveOwn(deal: number, messages: readonly FairMessage[]): void;
+  /** 오간 멘탈 포커 메시지. 판별로 나눠 그 판 것만 다시 쓴다 */
+  saveFair(deal: number, items: readonly FairItem[]): void;
   clear(): void;
 }
 
 /** 탭에 남긴다(sessionStorage). 같은 탭에서 새로고침할 때만 이어진다 */
 export function sessionHostStore(room: string): HostStore {
   const key = `mighty-host-${room}`;
-  const ownKey = (deal: number) => `${key}-fp-${deal}`;
+  const fairKey = (deal: number) => `${key}-fp-${deal}`;
   /** 마지막에 남기지 못한 판. 진행만 새것이고 이 판의 열쇠가 옛것이면 이어 갈 수 없다 */
   const unsaved = new Set<number>();
-  const ownKeys = (): string[] => {
+  const fairKeys = (): string[] => {
     const keys: string[] = [];
     for (let i = 0; i < sessionStorage.length; i++) {
       const k = sessionStorage.key(i);
@@ -122,16 +132,17 @@ export function sessionHostStore(room: string): HostStore {
         if (!raw) return null;
         const saved = JSON.parse(raw) as HostSaved;
         if (saved.v !== 1) return null;
-        const own = ownKeys()
+        const fair = fairKeys()
           .map((k) => ({
             deal: Number(k.slice(`${key}-fp-`.length)),
-            messages: JSON.parse(
-              sessionStorage.getItem(k) ?? "[]",
-            ) as FairMessage[],
+            kept: JSON.parse(sessionStorage.getItem(k) ?? "[]") as (
+              | FairItem
+              | FairMessage
+            )[],
           }))
           .sort((a, b) => a.deal - b.deal)
-          .flatMap((d) => d.messages);
-        return { saved, own };
+          .flatMap((d) => d.kept.map(fairItem));
+        return { saved, fair };
       } catch {
         return null;
       }
@@ -162,9 +173,9 @@ export function sessionHostStore(room: string): HostStore {
         // 저장소를 쓸 수 없으면 남은 것도 없다.
       }
     },
-    saveOwn(deal, messages) {
+    saveFair(deal, items) {
       try {
-        sessionStorage.setItem(ownKey(deal), JSON.stringify(messages));
+        sessionStorage.setItem(fairKey(deal), JSON.stringify(items));
         unsaved.delete(deal);
       } catch {
         unsaved.add(deal);
@@ -173,7 +184,7 @@ export function sessionHostStore(room: string): HostStore {
     clear() {
       unsaved.clear();
       try {
-        for (const k of ownKeys()) sessionStorage.removeItem(k);
+        for (const k of fairKeys()) sessionStorage.removeItem(k);
         sessionStorage.removeItem(key);
       } catch {
         // 저장소를 쓸 수 없으면 지울 것도 없다.
@@ -220,11 +231,11 @@ export function clearHostingRoom(): void {
 
 /** 시험용: 메모리에 남긴다 */
 export function memoryHostStore(): HostStore & {
-  data: { saved: HostSaved | null; own: Map<number, FairMessage[]> };
+  data: { saved: HostSaved | null; fair: Map<number, FairItem[]> };
 } {
   const data = {
     saved: null as HostSaved | null,
-    own: new Map<number, FairMessage[]>(),
+    fair: new Map<number, FairItem[]>(),
   };
   return {
     data,
@@ -232,20 +243,21 @@ export function memoryHostStore(): HostStore & {
       data.saved
         ? {
             saved: JSON.parse(JSON.stringify(data.saved)),
-            own: [...data.own.entries()]
+            fair: [...data.fair.entries()]
               .sort(([a], [b]) => a - b)
-              .flatMap(([, m]) => JSON.parse(JSON.stringify(m))),
+              .flatMap(([, items]) => JSON.parse(JSON.stringify(items)))
+              .map(fairItem),
           }
         : null,
     save: (saved) => {
       data.saved = JSON.parse(JSON.stringify(saved));
     },
-    saveOwn: (deal, messages) => {
-      data.own.set(deal, [...messages]);
+    saveFair: (deal, items) => {
+      data.fair.set(deal, [...items]);
     },
     clear: () => {
       data.saved = null;
-      data.own.clear();
+      data.fair.clear();
     },
   };
 }

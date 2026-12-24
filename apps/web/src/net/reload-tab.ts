@@ -20,8 +20,8 @@ export function reloadTab(store: HostStore): {
       save: (saved) => {
         if (open) store.save(saved);
       },
-      saveOwn: (deal, messages) => {
-        if (open) store.saveOwn(deal, messages);
+      saveFair: (deal, items) => {
+        if (open) store.saveFair(deal, items);
       },
       clear: () => {
         if (open) store.clear();

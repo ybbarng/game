@@ -169,9 +169,15 @@ export function actsAsOldHost(
     const { promise: _, ...table } = match.table as { promise?: unknown };
     save({ ...saved, match: { ...match, table: table as never } });
   };
-  const saveOwn = store.saveOwn.bind(store);
-  store.saveOwn = (deal, messages) =>
-    saveOwn(deal, messages.map(bare) as never);
+  // 예전 화면은 제가 보낸 메시지만 보낸 자리 없이 남겼다
+  const saveFair = store.saveFair.bind(store);
+  store.saveFair = (deal, items) =>
+    saveFair(
+      deal,
+      items
+        .filter(({ from }) => from === 0)
+        .map(({ message }) => bare(message)) as never,
+    );
 }
 
 /**
@@ -197,6 +203,37 @@ export function hidesHostKeys(
       const kept = items.filter((x) => x.from !== 0 || !own(x.message));
       send({ ...(m as object), items: kept }, to);
     } else if (!own(m)) send(m, to);
+  };
+}
+
+/** 고친 방장: 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)에서 `from`의 섞은 덱 가운데 `when`에 맞는 섞기의 것을 뺀다 */
+export function omitsRelayedChains(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  from: number,
+  when: (deal: number) => boolean,
+): void {
+  rewritesItems<{ from: number; message: { k?: unknown; deal?: unknown } }>(
+    host,
+    "fpRelay",
+    (items) =>
+      items.filter(
+        ({ from: sender, message: m }) =>
+          sender !== from || m.k !== "chain" || !when(Number(m.deal)),
+      ),
+  );
+}
+
+/** 고친 방장: 다시 이어진 참가자에게 모아 보내는 것 한 가지(`kind`)의 내용을 바꾼다 */
+export function rewritesItems<T>(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  kind: "fpRelay" | "fpHistory",
+  rewrite: (items: T[]) => T[],
+): void {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    const m = message as { t?: unknown; items: T[] };
+    send(m.t === kind ? { ...m, items: rewrite(m.items) } : message, to);
   };
 }
 
