@@ -78,6 +78,17 @@ describe("더 남기지 못한 방", () => {
     store.save(room);
     expect(store.load()).toEqual({ saved: room, own: keys });
   });
+
+  it("열쇠를 남기지 못한 방을 비우고 새로 남긴 진행은 되살린다", () => {
+    const store = sessionHostStore("ABCD");
+    let full = true;
+    fullFor((key) => full && key.includes("-fp-"));
+    store.saveOwn(1, keys);
+    full = false;
+    store.clear();
+    store.save(room);
+    expect(store.load()).toEqual({ saved: room, own: [] });
+  });
 });
 
 describe("앞 게임의 끝 남기기", () => {

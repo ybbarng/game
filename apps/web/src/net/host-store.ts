@@ -171,6 +171,7 @@ export function sessionHostStore(room: string): HostStore {
       }
     },
     clear() {
+      unsaved.clear();
       try {
         for (const k of ownKeys()) sessionStorage.removeItem(k);
         sessionStorage.removeItem(key);
