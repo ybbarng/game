@@ -149,7 +149,9 @@ export class MemoryNetwork {
       send: (message, to) => {
         // 실제 네트워크처럼 받는 쪽이 고쳐 쓰지 못하게 복사해서 보낸다.
         const copy = JSON.parse(JSON.stringify(message)) as unknown;
-        if (this.down.has(selfId)) return;
+        // 나간 기기의 메시지는 아무에게도 닿지 않는다.
+        if (this.down.has(selfId) || this.peers.get(selfId) !== handlers)
+          return;
         for (const [id, other] of this.peers) {
           if (id === selfId || (to !== undefined && id !== to)) continue;
           if (this.down.has(id)) continue;

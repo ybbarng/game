@@ -98,12 +98,23 @@ describe("원카드 암호화방: 판 끝 열쇠를 공개하는 사이에 그�
     clock.advance(31_000);
     await until(() => viewOf(stays.match)?.phase === "over", "가린 끝 화면");
     expect(viewOf(stays.match)?.result?.hands).toContain(null);
-    await until(() => audits.length === 2, "게임 끝 검증");
+    // 판 끝 기록을 받은 뒤에도 늦은 열쇠를 기다린다
+    await until(() => {
+      if (audits.length === 2) return true;
+      clock.advance(1_000);
+      return false;
+    }, "게임 끝 검증");
     keys.release();
     await until(() => verified.length + incidents.length > 0, "늦은 판 검증");
     expect(incidents).toEqual([]);
     expect(verified).toContain(1);
-    expect(audits).toEqual([{ ok: true }, { ok: true }]);
+    // 늦은 사람은 제 열쇠가 있어 확인을 마쳤고, 남은 사람은 게임 끝에 확인하지 못했다고 알린다
+    expect(audits).toContainEqual({ ok: true });
+    expect(audits).toContainEqual({
+      ok: true,
+      unchecked:
+        "손님0님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.",
+    });
   });
 
   it.each([

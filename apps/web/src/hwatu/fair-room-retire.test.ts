@@ -219,6 +219,6 @@ describe("화투 암호화방: 첫 판 도중에 그만하기", () => {
     const end = host.match?.current() as MinhwatuView | undefined;
     expect(end?.roundNumber).toBe(1);
     expect(incidents[0]?.seat).toBe(cheater);
-    expect(incidents[0]?.reason).toMatch(/열쇠로 연 카드가 달라요/);
+    expect(incidents[0]?.reason).toMatch(/실제로 연 카드가 달라요/);
   });
 });

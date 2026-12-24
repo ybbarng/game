@@ -1,6 +1,7 @@
 import {
   checkOnecardTable,
   flipCount,
+  isRetired,
   OnecardGuestSeat,
   OnecardHostTable,
   type OnecardTableSpec,
@@ -12,7 +13,7 @@ import {
   type KitHostTable,
   whenEndRoundOpened,
 } from "@/net/fair-table";
-import { endsWithRetire, finishedRoundOf } from "@/net/fair-verify";
+import { finishedRoundOf } from "@/net/fair-verify";
 import { onecardFair } from "./fair";
 import { type OnecardKit, onecardKit } from "./kit";
 
@@ -83,10 +84,30 @@ export function onecardFairTableOf<Rules, State, View, Action, Event, Extra>(
               deviceOf: (s) => fair.deviceOf(s),
             },
             flipCount,
-            // 그만둔 게임은 덱을 열지 않는다(끝까지 치지 않은 판, 결과 없음).
-            { retired: endsWithRetire(log) },
+            { promised: fair.promisedEnd },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
+        ending: {
+          over: (state) => spec.gameOver(state as State),
+          ends: (at, s, action) => {
+            const state = at as State;
+            // 다시 섞은 더미까지 먹어 파산하는 걸음도 있다.
+            const refill =
+              fair.deals.get(1)?.refills[spec.reshufflesOf(state)] ?? null;
+            try {
+              const next = spec.step(
+                spec.withRefill(state, refill),
+                s,
+                realOnecardAction(action) as Action,
+              );
+              return (
+                next.ok && spec.gameOver(next.state) && !isRetired(next.state)
+              );
+            } catch {
+              return false;
+            }
+          },
+        },
         accepts: (state, s, action) => {
           try {
             return spec.step(

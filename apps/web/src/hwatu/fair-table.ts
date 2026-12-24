@@ -3,6 +3,7 @@ import {
   type HwatuFairSpec,
   HwatuGuestSeat,
   HwatuHostTable,
+  isRetired,
   realHwatuAction,
 } from "@game/fair-play";
 import type { PresetDeal } from "@game/hwatu";
@@ -17,6 +18,7 @@ import {
   pickStanding,
   STANDING_KEYS,
 } from "@/net/fair-verify";
+import type { EndingRules } from "@/net/release-check";
 
 // biome-ignore lint/suspicious/noExplicitAny: 화면 모양은 게임마다 다르다(손패·결정·판 번호만 쓴다)
 type AnyHwatuSeat = HwatuGuestSeat<any, any, any, any, any>;
@@ -30,6 +32,25 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
   // biome-ignore lint/suspicious/noExplicitAny: 화면 모양은 게임마다 다르다(손패·결정·판 번호만 쓴다)
   spec: HwatuFairSpec<Rules, State, any, Action, Event>,
 ): KitFairTable<Rules, State, View, Action, Event, PresetDeal> {
+  const over = (state: State, round: number): boolean => {
+    const now = spec.roundOf(state);
+    return now > round || (now === round && spec.roundOver(state));
+  };
+  const ending: EndingRules = {
+    over: (state, round) => over(state as State, round),
+    ends: (state, seat, action, round) => {
+      try {
+        const next = spec.step(
+          state as State,
+          seat,
+          realHwatuAction(action) as Action,
+        );
+        return next.ok && over(next.state, round) && !isRetired(next.state);
+      } catch {
+        return false;
+      }
+    },
+  };
   return {
     seeded: true,
     host: ({ hooks, ...options }) => {
@@ -74,6 +95,7 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
             },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
+        ...(spec.revealBeforeEnd ? { ending } : {}),
         ...(STANDING_KEYS[kit.id]
           ? {
               standing: pickStanding(STANDING_KEYS[kit.id] ?? []),

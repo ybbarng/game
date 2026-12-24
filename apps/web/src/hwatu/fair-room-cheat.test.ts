@@ -98,7 +98,7 @@ describe("화투 암호화방: 고친 프로그램(부정)", () => {
       done: () => incidents.length > 0,
     });
     expect(incidents[0]?.seat).toBe(cheater);
-    expect(incidents[0]?.reason).toMatch(/열쇠로 연 카드가 달라요/);
+    expect(incidents[0]?.reason).toMatch(/실제로 연 카드가 달라요/);
   });
 
   it("나눠 줄 때 잠글 때와 다른 열쇠를 주면 받은 사람이 열쇠 증명으로 그 자리를 짚는다", async () => {
@@ -119,7 +119,7 @@ describe("화투 암호화방: 고친 프로그램(부정)", () => {
     }
     const own = incidents.find((i) => i.own && i.seat !== null);
     expect(own?.seat).toBe(cheater);
-    expect(own?.reason).toMatch(/열쇠 증명 실패/);
+    expect(own?.reason).toMatch(/잠글 때 쓴 값과 달라요/);
   });
 
   it("방장이 더미를 순서와 다르게 열라고 하면 참가자가 방장을 짚는다", async () => {

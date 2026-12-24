@@ -340,8 +340,7 @@ export function ChessGame({
         />
       }
       alerts={
-        online &&
-        (invalid || reconnecting || hostLeft) && (
+        online && (
           <BoardOnlineAlerts
             invalid={invalid}
             reconnecting={reconnecting}

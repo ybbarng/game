@@ -89,7 +89,7 @@ describe("멘탈 포커 온라인 대전", () => {
       expect(own.map((i) => i.reporter).sort()).toEqual(
         [0, (guests[1] as GuestRoom).seat].sort(),
       );
-      expect(own[0]?.reason).toMatch(/열쇠 증명 실패/);
+      expect(own[0]?.reason).toMatch(/잠글 때 쓴 값과 달라요/);
     });
 
     it("가짜 카드: 다른 자리 열쇠로 다른 카드를 낸다고 하면 방장이 바로 잡는다", async () => {
@@ -123,7 +123,7 @@ describe("멘탈 포커 온라인 대전", () => {
       const own = incidents.find((i) => i.own);
       expect(own?.reporter).toBe(0);
       expect(own?.seat).toBe(cheater);
-      expect(own?.reason).toMatch(/열쇠로 연 카드/);
+      expect(own?.reason).toMatch(/실제로 연 카드/);
     });
   });
 });

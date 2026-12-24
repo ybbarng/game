@@ -19,8 +19,15 @@ import {
   seatCards,
   whenRevealedOpened,
 } from "./coordinator";
-import { FairDevice, type FairWire, type GroupName } from "./device";
+import {
+  FairDevice,
+  type FairWire,
+  type GroupName,
+  type OpenShuffle,
+} from "./device";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
+import { type KeyRelease, KeyReleases } from "./key-release";
+import { KeyWait } from "./key-wait";
 import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
 import { type LateView, QuitViews } from "./quit-views";
@@ -52,6 +59,12 @@ export interface GuestSeatOptions {
   onVerify: (deal: number, log: FairLogged[]) => void;
   /** 새로고침 전에 남겨 둔 열쇠 */
   restore?: Record<number, PartySnapshot>;
+  /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
+  released?: readonly KeyRelease[];
+  /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
+  onRelease?: () => void;
+  /** 다른 기기의 열쇠가 덜 와 멈췄다: 방장에게 놓친 것을 다시 청한다 */
+  onKeysMissing?: () => void;
   /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
   testRandom?: SeededTestRandom;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
@@ -94,6 +107,13 @@ export class FairGuestSeat {
   private readonly logs = new Map<number, FairLogged[]>();
   readonly deals = new Map<number, RoundDeal>();
   private readonly clock: Clock;
+  /** 방장 화면을 믿고 낸 열쇠 */
+  readonly releases: KeyReleases;
+  private readonly keyWait: KeyWait;
+  /** 다시 연결해 받은 걸음별 사건. 뒤이어 오는 지금 화면과 맞춰 보고 처리한다 */
+  private readonly past: { events: GameEvent[]; pub: PublicView }[] = [];
+  /** 지금 화면을 기다리는 동안 온 방장 물음 */
+  private readonly askedEarly: [id: string, query: FairQuery][] = [];
   private readonly quit = new QuitViews({
     revealed: (deal) => this.coordinator.revealedDeals.has(deal),
     whenOpened: () => this.whenRevealedOpened(),
@@ -106,6 +126,9 @@ export class FairGuestSeat {
     this.rules = options.rules;
     this.guests = new Set(options.guestSeats);
     this.clock = options.clock ?? realClock;
+    this.releases = new KeyReleases(options.released, () =>
+      options.onRelease?.(),
+    );
     this.device = new FairDevice({
       id: options.seat,
       group: options.group,
@@ -120,7 +143,15 @@ export class FairGuestSeat {
       deviceOf: (seat) => this.deviceOf(seat),
       devices: [0, ...[...this.guests].sort((a, b) => a - b)],
       onIncident: options.onIncident,
+      onRelease: (deal, all) => this.releases.add(deal, all),
     });
+    this.keyWait = new KeyWait({
+      clock: this.clock,
+      missing: () => this.coordinator.waitingFor(),
+      ask: options.onKeysMissing,
+    });
+    this.coordinator.keyWait = this.keyWait;
+    this.device.on("keys", () => this.keyWait.check());
     this.device.on("cards", () => this.flush());
     this.coordinator.onOpened((deal) => {
       const real = roundDealOf(this.coordinator, deal);
@@ -138,6 +169,17 @@ export class FairGuestSeat {
     return whenRevealedOpened(this.coordinator, this.clock, ms);
   }
 
+  /** 아직 다 열리지 않은 이 판의 열쇠를 다 내지 않은 다른 기기(화투·하트·원카드의 자리도 같다) */
+  owing(round: number): number[] {
+    return this.deals.has(round) ? [] : this.device.othersOwing(round);
+  }
+
+  /** 이 판에서 섞은 덱이 없는 기기(화투·하트·원카드의 자리도 같다) */
+  shuffling(round: number): OpenShuffle | null {
+    const device = this.device.shufflingAt(round);
+    return device === null ? null : { device, atQuit: false };
+  }
+
   get halted(): boolean {
     return this.coordinator.halted;
   }
@@ -147,18 +189,27 @@ export class FairGuestSeat {
 
   /**
    * 다시 연결했을 때 방장이 보낸 걸음별 사건. 아직 처리하지 않은 걸음부터 이어서 처리한다
-   * (새로고침했으면 처음부터 다시 처리해 자리 주인과 카드를 되살린다)
+   * (새로고침했으면 처음부터 다시 처리해 자리 주인과 카드를 되살린다). 사건은 게임 끝에 견주지 않으니 바로 따르지 않고,
+   * 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`)
    */
   history(items: readonly { events: GameEvent[]; pub: PublicView }[]): void {
-    for (let i = this.steps; i < items.length; i++) {
-      const item = items[i] as { events: GameEvent[]; pub: PublicView };
-      this.coordinator.handle(item.events, item.pub);
-    }
+    this.past.push(...items.slice(this.steps));
     this.steps = Math.max(this.steps, items.length);
   }
 
   /** 방장 화면. `resync`면 다시 연결할 때 보낸 지금 화면(사건 없음) */
   snapshot(view: PlayerView, events: GameEvent[], resync = false): void {
+    const back = this.releases.receive(view);
+    if (back) this.coordinator.incident({ seat: 0, reason: back });
+    for (const item of this.past.splice(0))
+      this.coordinator.handle(item.events, item.pub, view);
+    this.show(view, events, resync);
+    this.keyWait.check();
+    for (const [id, query] of this.askedEarly.splice(0))
+      this.onQuery(id, query);
+  }
+
+  private show(view: PlayerView, events: GameEvent[], resync: boolean): void {
     // 답 뒤 첫 화면: 끊기지 않고 제때 왔으면 방장이 내 답을 받고 진행했다고 본다. 다시 연결한 화면이면 답이
     // 닿았는지 모른다.
     for (const s of this.sent)
@@ -182,10 +233,18 @@ export class FairGuestSeat {
         });
     }
     this.last = view;
-    this.coordinator.handle(events, view);
+    this.coordinator.handle(events, view, view);
     this.queue.push({ view, events });
     if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();
+  }
+
+  /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 아직 못 열었으면 null */
+  openView(view: PlayerView): PlayerView | null {
+    return revealSeatView(
+      view,
+      seatCards(this.coordinator, this.device, view.roundNumber),
+    );
   }
 
   /** 열 수 있는 화면부터 차례대로 넘긴다. 그만둔 게임이면 못 여는 카드를 빼고 넘긴다 */
@@ -274,7 +333,11 @@ export class FairGuestSeat {
   }
 
   /** 다른 기기의 멘탈 포커 메시지. `from`은 연결 아이디로 확인한 자리 */
-  receive(message: FairWire | FairControl, from: number): void {
+  receive(
+    message: FairWire | FairControl,
+    from: number,
+    relayed = false,
+  ): void {
     // 판을 멈추면 게임을 진행시키는 메시지(판 기록·물음)만 받지 않는다. 섞은 덱·열쇠·증명은 끝까지 받는다
     // (누가 조작했는지 확인하는 데 쓴다).
     if (this.halted && (message.k === "log" || message.k === "query")) return;
@@ -283,7 +346,7 @@ export class FairGuestSeat {
       case "keys":
       case "sproof":
       case "cproof":
-        this.device.receive(message, from);
+        this.device.receive(message, from, relayed);
         break;
       case "query":
         if (from === 0) {
@@ -339,6 +402,11 @@ export class FairGuestSeat {
   }
 
   private onQuery(id: string, query: FairQuery): void {
+    // 지난 사건을 처리하기 전에는 지금 판과 내 카드를 모른다.
+    if (this.past.length > 0) {
+      this.askedEarly.push([id, query]);
+      return;
+    }
     const view = this.last;
     if (!view || query.deal !== this.coordinator.deal) return;
     if (query.kind === "kill") {

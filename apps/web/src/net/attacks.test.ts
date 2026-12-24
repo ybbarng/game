@@ -133,6 +133,33 @@ describe("방장이 고친 경우", () => {
     });
   });
 
+  it.each<[string, (m: HostMessage) => HostMessage, string]>([
+    ["시드에 쓴 약속을 적으면", (m) => m, "0번 자리 약속이 시작 때와 달라요."],
+    [
+      "시드에 쓴 약속도 빼면",
+      (m) => (m.t === "audit" ? { ...m, commitments: undefined as never } : m),
+      "방장이 내 값을 시드에서 뺐어요.",
+    ],
+  ])(
+    "A1: 시작 알림을 지난 게임의 것이라고 속이고 자기 값만으로 시드를 정한 뒤 %s 판 끝 검증이 잡는다",
+    async (_name, spoil, reason) => {
+      const { host, a } = await room();
+      const audits: AuditResult[] = [];
+      a.on("audit", (r) => audits.push(r));
+      const send = host.transport.send.bind(host.transport);
+      host.transport.send = (message, to) => {
+        const m = message as HostMessage;
+        send(m.t === "started" ? { ...m, gameNo: 0 } : spoil(m), to);
+      };
+      dropGuestSecrets(host);
+      await host.start();
+      await until(() => a.match !== null);
+      host.finish();
+      await until(() => audits.length === 1);
+      expect(audits[0]).toEqual({ ok: false, reason });
+    },
+  );
+
   it("A3: 참가자가 낸 카드를 다른 카드로 바꿔 넣으면 잡힌다", async () => {
     const { host, a } = await room();
     const audits: AuditResult[] = [];

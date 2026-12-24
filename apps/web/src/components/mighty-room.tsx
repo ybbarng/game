@@ -13,6 +13,7 @@ import {
 } from "@game/mighty-engine";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
+import { KeepJosa } from "@/components/KeepJosa";
 import type { RoomGame, RoomLobbyProps } from "@/components/RoomScreen";
 import { MIGHTY_RULE_TEXTS } from "@/components/rules/mighty-rule-diffs";
 import { RuleEditor } from "@/components/rules/RuleEditor";
@@ -122,9 +123,15 @@ function AuditHistory() {
                 minute: "2-digit",
               })}
             </span>
-            <span className={r.ok ? "text-emerald-300" : "text-rose-300"}>
-              {r.ok ? "문제없음" : `무효 — ${r.failures.join(", ")}`}
-            </span>
+            {r.ok && r.unchecked ? (
+              <span className="wrap-anywhere break-keep">
+                <KeepJosa text={`확인하지 못함 — ${r.unchecked}`} />
+              </span>
+            ) : (
+              <span className={r.ok ? "text-emerald-300" : "text-rose-300"}>
+                {r.ok ? "문제없음" : `무효 — ${r.failures.join(", ")}`}
+              </span>
+            )}
           </li>
         ))}
       </ul>

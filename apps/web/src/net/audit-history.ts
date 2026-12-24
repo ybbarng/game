@@ -6,6 +6,8 @@ export interface AuditRecord {
   ok: boolean;
   /** 실패를 알린 사람과 이유 */
   failures: string[];
+  /** 끝까지 확인하지 못한 까닭 */
+  unchecked?: string;
 }
 
 const KEY = "mighty-audit-history";
@@ -21,7 +23,11 @@ export function loadAuditHistory(): AuditRecord[] {
 }
 
 /** 같은 방의 기록은 하나로 합친다(여러 사람의 알림이 차례로 온다) */
-export function recordAudit(room: string, failure: string | null): void {
+export function recordAudit(
+  room: string,
+  failure: string | null,
+  unchecked?: string,
+): void {
   try {
     const history = loadAuditHistory();
     const recent = history[0];
@@ -33,6 +39,7 @@ export function recordAudit(room: string, failure: string | null): void {
       record.ok = false;
       if (!record.failures.includes(failure)) record.failures.push(failure);
     }
+    if (unchecked) record.unchecked = unchecked;
     const next = [record, ...history.filter((r) => r !== record)].slice(
       0,
       KEEP,

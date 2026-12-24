@@ -3,7 +3,22 @@ import type { Card } from "@game/mighty-engine";
 
 import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
-import { FairDevice, type FairWire, type GroupName } from "./device";
+import {
+  FairDevice,
+  type FairWire,
+  type GroupName,
+  type OpenShuffle,
+} from "./device";
+import {
+  ASKED_TOO_EARLY,
+  type EndPromise,
+  EndRequests,
+  isRetired,
+  type KeyRelease,
+  KeyReleases,
+  promiseBroken,
+} from "./key-release";
+import { KeyWait } from "./key-wait";
 import type { FairControl } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 import type { PartySnapshot } from "./protocol";
@@ -69,8 +84,12 @@ export interface HwatuFairSpec<
   redealOnFour: boolean;
   /** 처음 받은 손패에 같은 달 넉 장(총통)이면 그 넉 장을 모두에게 보인다(고스톱) */
   chongtong?: boolean;
-  /** 판이 끝나는 걸음 전에 모든 카드를 연다(나이롱뽕: 남은 손패 합이 점수다) */
-  revealBeforeEnd?: boolean;
+  /**
+   * 판이 끝나는 걸음 전에 모든 카드를 연다(나이롱뽕: 남은 손패 합이 점수다). 이 화면에서 다음 걸음에 끝날 수 있는지로
+   * 둔다. 참가자는 남의 패를 몰라 넉넉히 보고, 정말 끝나는 행동이었는지는 게임 끝에 약속(`EndPromise`)으로 본다. 없는
+   * 게임의 방장은 열쇠를 모두 달라고(`all`) 하지 않는다
+   */
+  revealBeforeEnd?: (view: View) => boolean;
   createMatch(
     rules: Rules,
     seed: number,
@@ -127,6 +146,9 @@ export function hwatuLayout(
 export function hwatuDealId(round: number, attempt: number): number {
   return round * 64 + attempt;
 }
+
+/** `hwatuDealId`의 판 번호 */
+const roundOfDeal = (deal: number): number => Math.floor(deal / 64);
 
 /** 판 하나의 진짜 패: 엔진에 넣는 패와 자리 → 카드 */
 export interface HwatuRoundDeal {
@@ -202,6 +224,11 @@ export class HwatuCoordinator<
   readonly devices: readonly number[];
   private readonly onIncident: (incident: Incident) => void;
   private readonly onReady: (deal: number, shown: number[]) => void;
+  private readonly onRelease: (round: number) => boolean;
+  /** 판 끝에 덜 온 열쇠를 기다리면 화면에 알린다 */
+  readonly keyWait: KeyWait;
+  /** 방장이 모두 달라고 한 섞기. 내가 아직 내지 않았으면 내 열쇠도 기다리는 것으로 보인다 */
+  readonly asked = new Set<number>();
   halted = false;
   private pendingIncident = false;
   readonly rounds = new Map<number, RoundCtx>();
@@ -221,6 +248,11 @@ export class HwatuCoordinator<
     onIncident: (incident: Incident) => void;
     /** 내 패를 다 열었다(참가자는 방장에게 알린다). `shown`은 먼저 보인 자리(총통) */
     onReady: (deal: number, shown: number[]) => void;
+    /** 이 판의 열쇠를 모두 내기 직전(참가자만). false면 내지 않는다 */
+    onRelease?: (round: number) => boolean;
+    clock: Clock;
+    /** 놓친 열쇠를 방장에게 다시 청한다(참가자만) */
+    onKeysMissing?: (() => void) | undefined;
   }) {
     this.spec = options.spec;
     this.rules = options.rules;
@@ -230,6 +262,12 @@ export class HwatuCoordinator<
     this.devices = options.devices;
     this.onIncident = options.onIncident;
     this.onReady = options.onReady;
+    this.onRelease = options.onRelease ?? (() => true);
+    this.keyWait = new KeyWait({
+      clock: options.clock,
+      missing: () => this.waitingFor(),
+      ask: options.onKeysMissing,
+    });
     this.device.on("cards", () => this.check());
     this.device.on("slots", () => this.check());
     this.device.on("keys", () => this.check());
@@ -285,6 +323,8 @@ export class HwatuCoordinator<
     for (const slot of ctx.layout.floor) owners.set(slot, PUBLIC);
     this.device.start(ctx.dealId, this.devices, HWATU_CARDS);
     this.device.assign(ctx.dealId, owners);
+    // 끝난 판을 되살리다 다시 섞은 것을 알았다: 두었던 섞기의 열쇠를 연다.
+    if (ctx.allRevealed) this.device.revealAll(ctx.dealId);
     this.replayEarly(ctx);
     this.updateBusy();
   }
@@ -490,7 +530,7 @@ export class HwatuCoordinator<
       this.earlyAll.add(deal);
       return;
     }
-    if (ctx.allRevealed) return;
+    if (ctx.allRevealed || !this.onRelease(ctx.round)) return;
     ctx.allRevealed = true;
     this.device.revealAll(deal);
     this.check();
@@ -546,6 +586,16 @@ export class HwatuCoordinator<
   }
   private notify(): void {
     for (const w of [...this.waiters]) w();
+    this.keyWait.check();
+  }
+
+  /** 모두 열기로 한 판에서 열쇠를 다 내지 않은 기기. 그만둔 게임은 기다리지 않는다 */
+  private waitingFor(): number[] {
+    const ctx = this.rounds.get(this.latest);
+    if (this.halted || this.quit || !ctx || ctx.opened) return [];
+    return ctx.allRevealed || this.asked.has(ctx.dealId)
+      ? this.device.missingFrom(ctx.dealId)
+      : [];
   }
 
   private busy: BusyReason | null = null;
@@ -557,10 +607,13 @@ export class HwatuCoordinator<
   }
 
   private over = false;
-  /** 게임이 끝났다(그만두기 포함): 다음 판을 섞던 중이어도 섞는 중 표시를 끈다 */
-  gameOver(): void {
+  private quit = false;
+  /** 게임이 끝났다(그만두기면 `quit`): 다음 판을 섞던 중이어도 섞는 중 표시를 끈다 */
+  gameOver(quit: boolean): void {
     this.over = true;
+    this.quit = quit;
     this.updateBusy();
+    this.keyWait.check();
   }
 
   /** 섞고 나누는 중이면 "deal"(화면이 섞는 모습을 보인다) */
@@ -737,6 +790,7 @@ export class HwatuHostTable<
       devices: [0, ...[...this.guests].sort((a, b) => a - b)],
       onIncident: (i) => this.hooks.onIncident(i),
       onReady: () => this.hooks.refresh(),
+      clock: this.clock,
     });
     this.device.on("cards", () => this.hooks.refresh());
     this.coordinator.watch(() => this.hooks.refresh());
@@ -812,12 +866,23 @@ export class HwatuHostTable<
     if (this.spec.roundOver(state) && !this.ended.has(round)) {
       this.ended.add(round);
       // 끝내기(retire)로 끝난 게임은 열지 않는다(끊긴 사람 열쇠가 없다).
-      const retired = (state as { retired?: boolean }).retired === true;
-      if (!retired)
+      if (!isRetired(state))
         this.coordinator.roundEnded(round, this.spec.gameOver(state));
       if (this.awaitingEnd.delete(round)) this.verifyRound(round);
     }
-    if (this.spec.gameOver(state)) this.coordinator.gameOver();
+    if (this.spec.gameOver(state)) this.coordinator.gameOver(isRetired(state));
+  }
+
+  /**
+   * 판이 끝나는 걸음의 약속. 열쇠를 받은 뒤 이 걸음을 바꾸지 않으려고, 열쇠가 다 올 때까지 기다렸다 그대로 넣는다. 기록이
+   * 거기까지 왔으면 지난 약속이다
+   */
+  private promise: EndPromise | null = null;
+
+  /** 약속하고 아직 기록에 넣지 않은 걸음. 새로고침한 방장은 이 걸음부터 한다 */
+  get promised(): EndPromise | null {
+    const { promise } = this;
+    return promise?.at === this.hooks.log().length ? promise : null;
   }
 
   /** 새로고침에 대비해 남길 것 */
@@ -826,6 +891,7 @@ export class HwatuHostTable<
     device: Record<number, PartySnapshot>;
     requests: { deal: number; slot: number; to: number }[];
     all: number[];
+    promise?: EndPromise;
   } {
     const requests: { deal: number; slot: number; to: number }[] = [];
     const all: number[] = [];
@@ -838,6 +904,7 @@ export class HwatuHostTable<
       device: this.device.snapshotAll(),
       requests,
       all,
+      ...(this.promise ? { promise: this.promise } : {}),
     };
   }
 
@@ -848,6 +915,7 @@ export class HwatuHostTable<
     >,
   ): void {
     this.history.push(...saved.history);
+    this.promise = saved.promise ?? null;
     this.coordinator.beginRound(1);
     const state = this.hooks.state();
     for (let r = 2; r <= this.spec.roundOf(state); r++)
@@ -947,7 +1015,7 @@ export class HwatuHostTable<
       const opened = slots.map((s) => this.device.open(deal, s) as string);
       const known = new Set([...opened, ...hand]);
       if (this.spec.claimedOf(action).some((c) => !known.has(c))) {
-        const reason = "낸다고 한 카드와 열쇠로 연 카드가 달라요.";
+        const reason = "낸다고 한 카드와 실제로 연 카드가 달라요.";
         this.coordinator.incident({ seat, reason });
         return { ok: false, error: reason };
       }
@@ -968,7 +1036,12 @@ export class HwatuHostTable<
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : String(e) };
       }
-      if (!dry.ok) return dry;
+      if (!dry.ok) {
+        // 자리 표로는 끝나던 걸음이 진짜 카드로는 규칙에 맞지 않는다. 화면이 주지 않는 행동을 보낸 것이다.
+        if (this.promised)
+          this.coordinator.incident(promiseBroken(this.deviceOf(seat)));
+        return dry;
+      }
       if (this.spec.roundOf(dry.state) !== r) {
         if (ready) break;
         // 다음 판을 시작하는 걸음: 다음 판 패가 준비될 때까지 기다린다.
@@ -1004,24 +1077,26 @@ export class HwatuHostTable<
         }
         if (publicSlots.length > 0) {
           if (!(await this.waitOpen(r, publicSlots)))
-            return keysLate("뒤집을 카드 열쇠가 오지 않았어요.");
+            return keysLate("뒤집을 카드가 열리지 않았어요.");
           continue;
         }
       }
       if (
         this.spec.revealBeforeEnd &&
         this.spec.roundOver(dry.state) &&
-        !ctx.allRevealed
+        this.device.openAll(ctx.dealId) === null
       ) {
-        this.hooks.broadcast({ t: "fp", k: "all", deal: ctx.dealId });
+        const end = { at: this.hooks.log().length, seat, action: out };
+        this.promise = end;
+        this.hooks.broadcast({ t: "fp", k: "all", deal: ctx.dealId, end });
         this.coordinator.revealAll(ctx.dealId);
         if (
           !(await this.until(
             () => this.device.openAll(ctx.dealId) !== null,
-            KEY_WAIT_MS,
+            null,
           ))
         )
-          return keysLate("판 끝 열쇠가 오지 않았어요.");
+          return { ok: false, error: "판을 멈췄어요." };
         continue;
       }
       break;
@@ -1121,6 +1196,28 @@ export class HwatuGuestSeat<
   private readonly verified = new Set<number>();
   private steps = 0;
   private readonly ended = new Set<number>();
+  /** 방장이 끝났다고 사건으로 알린 판. 그만둔 끝 화면은 마지막 판을 끝냈는지 보이지 않아 이것으로 안다 */
+  private readonly told = new Set<number>();
+  /** 방장 화면을 믿고 낸 열쇠 */
+  readonly releases: KeyReleases;
+  /** 지금 따르는 약속(`KeyRelease.end`) */
+  private following: EndPromise | null = null;
+  private readonly requests = new EndRequests<View>({
+    judge: (view, round) => this.judgeEnd(view, round),
+    open: (round, end) => {
+      const deal = this.coordinator.dealOf(round);
+      if (deal === null) return;
+      this.following = end;
+      this.coordinator.revealAll(deal);
+      this.following = null;
+    },
+    refuse: (reason) => this.refuseEnd(reason),
+    hostPromises: () => this.options.hostPromises(),
+    stuckOnOldHost: (stuck) => this.coordinator.keyWait.stuckOnOldHost(stuck),
+    promised: (round) => this.releases.promised(round),
+    sentByMe: (action) => this.options.sentByMe(action),
+    seat: () => this.seat,
+  });
   private readonly quit = new QuitViews({
     revealed: (round) =>
       this.coordinator.ctxOf(round)?.allRevealed === true &&
@@ -1142,6 +1239,16 @@ export class HwatuGuestSeat<
       onSnapshot: (view: View, events: Event[], late?: LateView<View>) => void;
       onVerify: (round: number, log: HwatuLogged<Action>[]) => void;
       restore?: Record<number, PartySnapshot>;
+      /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
+      released?: readonly KeyRelease[];
+      /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
+      onRelease?: () => void;
+      /** 내가 이 행동을 보내고 결과를 기다리나(방장 시계가 넣는 행동이면 참) */
+      sentByMe: (action: unknown) => boolean;
+      /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다. 안내에만 쓴다 */
+      hostPromises: () => boolean;
+      /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
+      onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
       testRandom?: SeededTestRandom;
       clock?: Clock;
@@ -1150,6 +1257,9 @@ export class HwatuGuestSeat<
     this.seat = options.seat;
     this.spec = options.spec;
     this.guests = new Set(options.guestSeats);
+    this.releases = new KeyReleases(options.released, () =>
+      options.onRelease?.(),
+    );
     this.device = new FairDevice({
       id: options.seat,
       group: options.group,
@@ -1174,8 +1284,14 @@ export class HwatuGuestSeat<
           from: this.seat,
           ...(shown.length > 0 ? { shown } : {}),
         }),
+      onRelease: (round) => this.releases.add(round, true, this.following),
+      clock: options.clock ?? realClock,
+      onKeysMissing: options.onKeysMissing,
     });
-    this.coordinator.watch(() => this.flush());
+    this.coordinator.watch(() => {
+      this.joinOpened();
+      this.flush();
+    });
     this.device.on("cards", () => this.flush());
     this.coordinator.onOpened((round) => {
       const real = this.coordinator.roundDeal(round);
@@ -1217,67 +1333,116 @@ export class HwatuGuestSeat<
     });
   }
 
+  /** 아직 다 열리지 않은 이 판의 열쇠를 다 내지 않은 다른 기기 */
+  owing(round: number): number[] {
+    const deal = this.coordinator.dealOf(round);
+    if (deal === null || this.deals.has(round)) return [];
+    return this.device.othersOwing(deal);
+  }
+
+  /** 이 판에서 섞은 덱이 없는 기기 */
+  shuffling(round: number): OpenShuffle | null {
+    const deal = this.coordinator.dealOf(round);
+    const device = deal === null ? null : this.device.shufflingAt(deal);
+    return device === null ? null : { device, atQuit: false };
+  }
+
   /** 게임이 시작했다(시드가 공개됐다): 첫 판을 함께 섞는다 */
   start(): void {
     this.coordinator.beginRound(1);
   }
 
-  /** 다시 들어온 기기: 방장이 보낸 걸음별 사건으로 판 진행(다음 판 섞기)을 되살린다 */
+  /** 다시 들어온 기기: 방장이 보낸 걸음별 사건. 판이 끝났는지는 뒤이어 오는 지금 화면으로 본다(`endRounds`) */
   history(items: readonly { events: Event[] }[]): void {
     this.start();
-    for (let i = this.steps; i < items.length; i++)
-      this.handleEvents((items[i] as { events: Event[] }).events);
+    for (const item of items.slice(this.steps)) this.noteEvents(item.events);
     this.steps = Math.max(this.steps, items.length);
   }
 
-  /** 판 끝 사건이 있으면 다음 판을 섞는다(방장의 `after`와 같은 판단) */
-  private handleEvents(events: readonly Event[]): void {
+  private noteEvents(events: readonly Event[]): void {
     for (const e of events) {
-      const type = (e as { type?: string }).type;
-      if (type !== "roundEnded") continue;
-      const round = this.roundFromEvent(e);
-      if (round === null || this.ended.has(round)) continue;
-      this.ended.add(round);
-      const over = events.some(
-        (x) =>
-          (x as { type?: string }).type === "gameEnded" &&
-          !(x as { retired?: boolean }).retired,
-      );
-      this.coordinator.roundEnded(round, over);
+      if ((e as { type?: string }).type !== "roundEnded") continue;
+      const round =
+        (e as { result?: { roundNumber?: number } }).result?.roundNumber ??
+        (e as { roundNumber?: number }).roundNumber;
+      // 사건에 판 번호가 없으면 지금까지 끝난 판 다음
+      this.told.add(typeof round === "number" ? round : this.told.size + 1);
     }
   }
 
-  /** 판 끝 사건의 판 번호: 사건에 없으면 지금까지 끝난 판 다음 */
-  private roundFromEvent(e: Event): number | null {
-    const r =
-      (e as { result?: { roundNumber?: number } }).result?.roundNumber ??
-      (e as { roundNumber?: number }).roundNumber;
-    if (typeof r === "number") return r;
-    return this.ended.size + 1;
+  /**
+   * 끝난 판의 열쇠를 모두 내고 다음 판을 섞는다. 사건은 게임 끝에 견주지 않으므로 방장 화면으로만 정한다: 지금 화면보다 앞
+   * 판, 그리고 지금 화면이 판 끝인 판
+   */
+  private endRounds(view: View): void {
+    const { roundNumber: round } = view;
+    for (let r = 1; r < round; r++) this.endRound(r, false);
+    if (!this.spec.viewRoundOver(view)) return;
+    // 그만둔 끝 화면이면 마지막 판을 끝낸 뒤 그만둔 때만 연다(끊긴 사람 열쇠가 없다).
+    if (!isRetired(view) || this.told.has(round))
+      this.endRound(round, this.spec.viewGameOver(view));
+  }
+
+  private endRound(round: number, over: boolean): void {
+    if (this.ended.has(round)) return;
+    this.ended.add(round);
+    this.coordinator.roundEnded(round, over);
+  }
+
+  /** 방장이 이 판의 열쇠를 모두 달라고 했다: 이 화면에서 따라도 되나 */
+  private judgeEnd(
+    view: View,
+    round: number,
+  ): "open" | "again" | "drop" | "wait" {
+    if (this.ended.has(round) || round < view.roundNumber || isRetired(view))
+      return "drop";
+    if (this.releases.gaveAll(round)) return "again";
+    return round === view.roundNumber && this.spec.revealBeforeEnd?.(view)
+      ? "open"
+      : "wait";
+  }
+
+  private refuseEnd(reason: string): void {
+    this.coordinator.incident({ seat: 0, reason });
+  }
+
+  /**
+   * 그만둔 끝 화면을 받았고 다른 사람이 모두 이 판의 열쇠를 냈으면 나도 낸다. 판이 끝나는 걸음 앞에서 그만둔 판을 모두가
+   * 확인할 수 있다. 다른 사람이 냈다는 것은 본인에게 직접 받아서만 안다
+   */
+  private joinOpened(): void {
+    const { last } = this;
+    const deal = last && this.coordinator.dealOf(last.roundNumber);
+    if (last && deal !== null && isRetired(last))
+      if (this.device.othersOpened(deal)) this.coordinator.revealAll(deal);
   }
 
   snapshot(view: View, events: Event[], resync = false): void {
+    const back = this.releases.receive(view);
+    if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
     if (!resync) {
       this.steps++;
-      this.handleEvents(events);
+      this.noteEvents(events);
     }
-    // 화면으로도 판 끝을 본다(첫 판이 총통으로 바로 끝나면 판 끝 사건 없이 첫 화면이 온다).
-    if (this.spec.viewRoundOver(view) && !this.ended.has(view.roundNumber)) {
-      this.ended.add(view.roundNumber);
-      const retired = (view as { retired?: boolean }).retired === true;
-      if (!retired)
-        this.coordinator.roundEnded(
-          view.roundNumber,
-          this.spec.viewGameOver(view),
-        );
-    }
+    this.endRounds(view);
+    this.requests.seen(view, resync);
     this.queue.push({ view, events: resync ? [] : events });
+    this.joinOpened();
     if (this.spec.viewGameOver(view)) {
-      this.coordinator.gameOver();
+      this.coordinator.gameOver(isRetired(view));
       this.quit.end(view.roundNumber);
     }
     this.flush();
+  }
+
+  /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 아직 못 열었으면 null */
+  openView(view: View): View | null {
+    const swapped = swapTokens(
+      view,
+      this.coordinator.knownCards(view.roundNumber),
+    );
+    return swapped.missing === 0 ? this.spec.refreshView(swapped.value) : null;
   }
 
   private flush(): void {
@@ -1366,7 +1531,12 @@ export class HwatuGuestSeat<
     this.sent = cards;
   }
 
-  receive(message: FairWire | FairControl, from: number): void {
+  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  receive(
+    message: FairWire | FairControl,
+    from: number,
+    relayed = false,
+  ): void {
     if (this.halted && message.k === "log") return;
     switch (message.k) {
       case "chain":
@@ -1374,13 +1544,24 @@ export class HwatuGuestSeat<
       case "sproof":
       case "cproof":
       case "handover":
-        this.device.receive(message, from);
+        this.device.receive(message, from, relayed);
         break;
       case "deck":
         if (from === 0) this.guardDeck(message.deal, message.slot, message.to);
         break;
       case "all":
-        if (from === 0) this.coordinator.revealAll(message.deal);
+        if (from !== 0) break;
+        // 판이 끝나야 열쇠를 여는 게임(고스톱·민화투)의 방장은 이런 요청을 보내지 않는다.
+        if (this.spec.revealBeforeEnd) {
+          if (message.end) this.coordinator.asked.add(message.deal);
+          this.requests.ask(
+            roundOfDeal(message.deal),
+            message.end,
+            relayed,
+            this.last,
+          );
+          this.coordinator.keyWait.check();
+        } else this.refuseEnd(ASKED_TOO_EARLY);
         break;
       case "log":
         if (from === 0) {
@@ -1437,7 +1618,8 @@ export class HwatuGuestSeat<
     // 내 손패는 화면에 나온 카드로 치지 않는다: 열쇠가 늦어 거절된 카드는 모두에게 열린 채 내 손에 남아, 방장이 보내는 내
     // 손패에 자리 표가 아니라 카드로 실린다. 나중에 그 카드를 내면 막 낸 카드다. 내 차례에는 내가 낸 카드를 내가 아니,
     // 방장에게 보내 거절되지 않은 것만 막 낸 카드로 친다. 남의 차례에는 거절된 채 남은 카드와 막 낸 카드를 가를 수 없다.
-    const text = JSON.stringify({ ...view, hand: [] });
+    // 고를 수 있는 행동(`decision`)에도 그 손패가 실려 함께 뺀다.
+    const text = JSON.stringify({ ...view, hand: [], decision: null });
     const fresh: string[] = [];
     for (const s of ctx.layout.hands[turn] ?? []) {
       const card = this.device.open(deal, s);

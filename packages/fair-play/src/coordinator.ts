@@ -4,6 +4,7 @@ import {
   type GameEvent,
   type Kiruda,
   lastTrickIndex,
+  type Phase,
   type RuleSet,
   type Suit,
 } from "@game/mighty-engine";
@@ -13,6 +14,14 @@ import type { RoundDeal } from "./audit";
 import { cardText, redealOwners, slotOfToken, tokenDeal } from "./blind";
 import type { Clock } from "./clock";
 import type { FairDevice } from "./device";
+import {
+  EVENTS_AHEAD,
+  everyonePlayed,
+  type ScreenAt,
+  showsRound,
+  showsTrick,
+} from "./host-screen";
+import { type KeyWait, lackingPlays } from "./key-wait";
 import { RenegeWatch } from "./renege";
 import { reportShuffleTamper } from "./tamper";
 
@@ -54,6 +63,23 @@ export interface PublicView {
   goal: { kiruda: Kiruda } | null;
 }
 
+/** 참가자가 열쇠를 어디까지 낼지 정하는 방장 화면(마지막에 받은 것, `host-screen.ts`) */
+export interface HostScreen extends ScreenAt<Phase> {
+  players: readonly number[];
+  /** 고르고 공약하는 동안은 판의 첫 선, 당선한 뒤로는 당선자(엔진 `elect`) */
+  beginner: number;
+  election: { log: readonly { seat: number }[] };
+  declarer: number | null;
+  dead: readonly number[];
+  kittyCount: number;
+  handCounts: readonly number[];
+}
+
+export { EVENTS_AHEAD };
+
+/** 카드를 내는 사람 수. 6·7마는 죽은 사람을 빼고 다섯이 남는다 */
+const PLAYING_SEATS = 5;
+
 export interface CoordinatorOptions {
   rules: RuleSet;
   device: FairDevice;
@@ -62,6 +88,8 @@ export interface CoordinatorOptions {
   /** 섞는 순서(기기 번호) */
   devices: readonly number[];
   onIncident: (incident: Incident) => void;
+  /** 방장의 말을 믿고 열쇠를 내기 직전(참가자만). `all`이면 그 판의 열쇠를 모두 낸다. false면 내지 않는다 */
+  onRelease?: (deal: number, all: boolean) => boolean;
 }
 
 interface PendingPlay {
@@ -75,6 +103,11 @@ export class FairCoordinator {
   private readonly deviceOf: (seat: number) => number;
   private readonly devices: readonly number[];
   private readonly onIncident: (incident: Incident) => void;
+  private readonly onRelease: (deal: number, all: boolean) => boolean;
+  /** 참가자: 사건을 여기까지만 따른다. 방장은 자기 엔진의 사건이라 두지 않는다 */
+  private screen: HostScreen | null = null;
+  /** 마지막 턴이 시작했다는 사건을 받았다(열쇠는 `revealLastTurn`이 낸다) */
+  private lastTurn = false;
   /** 지금 판(=판 번호) */
   deal = 0;
   /** 자리 → 그 카드를 가진 자리 */
@@ -118,6 +151,7 @@ export class FairCoordinator {
     this.deviceOf = options.deviceOf;
     this.devices = options.devices;
     this.onIncident = options.onIncident;
+    this.onRelease = options.onRelease ?? (() => true);
     this.device.on("slots", (deal, base, count) => {
       this.onSlots(deal, base, count);
       // 새로고침 뒤에는 카드를 미리 알아서 사슬이 끝나도 새로 여는 카드가 없을 수 있다.
@@ -152,12 +186,24 @@ export class FairCoordinator {
 
   private pendingIncident = false;
 
-  /** 엔진 사건을 받는다. `view`는 사건 뒤의 공개 정보 */
-  handle(events: readonly GameEvent[], view: PublicView): void {
+  /**
+   * 엔진 사건을 받는다. `view`는 사건 뒤의 공개 정보, `screen`은 참가자가 마지막에 받은 방장 화면이다(다시 이어져
+   * 지난 사건을 한꺼번에 받으면 그 사건들보다 뒤의 화면)
+   */
+  handle(
+    events: readonly GameEvent[],
+    view: PublicView,
+    screen?: HostScreen,
+  ): void {
+    if (screen) this.screen = screen;
     if (events.some((e) => e.type === "gameOver")) this.gameOver();
     if (this.halted) return;
     const redealt = events.some((e) => e.type === "redealtForDead");
     for (const event of events) {
+      if (!this.shownBy(event, view)) {
+        this.incident({ seat: 0, reason: EVENTS_AHEAD });
+        return;
+      }
       switch (event.type) {
         case "roundStarted":
           this.startDeal(event.roundNumber);
@@ -181,11 +227,79 @@ export class FairCoordinator {
         case "trickWon":
           this.trickIndex = event.trickIndex + 1;
           this.trickSize = 0;
-          if (this.trickIndex === lastTrickIndex(this.rules))
-            this.revealDeal(this.deal);
+          if (this.trickIndex === lastTrickIndex(this.rules)) {
+            this.lastTurn = true;
+            this.revealLastTurn();
+          }
           break;
       }
     }
+  }
+
+  /** 열쇠를 내게 하는 사건이 방장 화면에도 나타났나(`HostScreen`). 화면이 다음 판이면 이 판은 끝났다 */
+  private shownBy(event: GameEvent, view: PublicView): boolean {
+    const { screen } = this;
+    if (!screen) return true;
+    if (event.type === "roundStarted")
+      return showsRound(screen, this.deal, event.roundNumber);
+    if (screen.roundNumber > this.deal) return true;
+    switch (event.type) {
+      case "picked": {
+        const taken = screen.handCounts.reduce((a, b) => a + b, 0);
+        return (
+          event.seat === this.pickTurn() &&
+          (screen.phase !== "pick" || this.pick.count < taken)
+        );
+      }
+      case "kittyTaken":
+        return screen.declarer === event.seat && screen.kittyCount === 0;
+      case "killAttempt":
+        return event.killed === null || screen.dead.includes(event.killed);
+      case "redealtForDead":
+        return (
+          screen.kittyCount === 0 &&
+          view.declarer === screen.declarer &&
+          view.players.join() === screen.players.join() &&
+          view.players.every((seat) => !this.dead.includes(seat))
+        );
+      case "trickWon":
+        return showsTrick(screen, event.trickIndex, lastTrickIndex(this.rules));
+      default:
+        return true;
+    }
+  }
+
+  /**
+   * 마지막 턴이 시작했다: 모두 열쇠를 공개한다. 참가자는 자리마다 그 앞 턴까지 낸 카드가 열쇠로 다 확인됐을 때만 낸다
+   * (방장이 마지막 턴이라고 말만 해서는 내지 않는다). 아직이면 열쇠가 올 때마다 다시 본다
+   */
+  private revealLastTurn(): void {
+    if (!this.lastTurn || this.halted || this.lastTurnBlocked()) return;
+    this.revealDeal(this.deal);
+  }
+
+  /** 참가자: 마지막 턴이 시작했다는데 그 앞 턴까지 낸 카드의 열쇠가 덜 왔다 */
+  lastTurnBlocked(): boolean {
+    if (!this.lastTurn || !this.screen || this.revealedDeals.has(this.deal))
+      return false;
+    return !everyonePlayed(
+      [...this.playedSlots].map((slot) => this.seatOwners.get(slot) ?? -1),
+      Math.min(this.rules.playerCount, PLAYING_SEATS),
+      lastTrickIndex(this.rules),
+    );
+  }
+
+  /** 덜 온 열쇠를 기다리면 화면에 알린다(참가자 자리가 넣는다) */
+  keyWait?: KeyWait;
+
+  /** 참가자: 마지막 턴에서 열쇠를 기다리는 기기 */
+  waitingFor(): number[] {
+    if (this.halted || !this.lastTurnBlocked()) return [];
+    return lackingPlays(
+      this.device,
+      this.deal,
+      this.pendingPlays.map((p) => this.deviceOf(p.seat)),
+    );
   }
 
   private startDeal(deal: number): void {
@@ -202,6 +316,7 @@ export class FairCoordinator {
     this.watch = null;
     this.trickIndex = 0;
     this.trickSize = 0;
+    this.lastTurn = false;
     const plan = tokenDeal(this.rules);
     this.tokenDeals.set(deal, plan);
     this.kitty = [];
@@ -225,13 +340,26 @@ export class FairCoordinator {
   /** 2마: 지금 보여 준 두 장(덱 맨 뒤부터)과 몇 번째 고르기인지 */
   private pick = { count: 0, faceUp: -1, faceDown: -1, seat: -1 };
 
+  /**
+   * 2마: 지금 고를 자리. 판의 첫 선부터 번갈아 고른다. 참가자가 방장 화면으로 센다(지난 판이거나 방장이면 null). 화면의 선은
+   * 당선하면 당선자로 바뀌므로, 공약을 시작했으면 맨 먼저 공약한 사람이 첫 선이다
+   */
+  private pickTurn(): number | null {
+    const { screen } = this;
+    if (screen?.roundNumber !== this.deal) return null;
+    const first = screen.election.log[0]?.seat ?? screen.beginner;
+    return (first + this.pick.count) % 2;
+  }
+
   /** 2마: 다음 두 장을 내놓고, 앞면 카드는 차례인 사람만 열게 한다 */
-  private offerPick(turn: number | null): void {
+  private offerPick(told: number | null): void {
     const size = this.tokenDeals.get(this.deal)?.size ?? 0;
     const top = size - 1 - this.pick.count * 2;
+    const turn = this.pickTurn() ?? told;
     if (turn === null || top < 1) return;
     this.pick = { ...this.pick, faceUp: top, faceDown: top - 1, seat: turn };
-    this.device.assign(this.deal, new Map([[top, this.deviceOf(turn)]]));
+    if (this.mayGive(turn))
+      this.device.assign(this.deal, new Map([[top, this.deviceOf(turn)]]));
     this.updateBusy();
   }
 
@@ -239,11 +367,18 @@ export class FairCoordinator {
     const { faceUp, faceDown } = this.pick;
     const slot = index === 0 ? faceUp : faceDown;
     this.seatOwners.set(slot, seat);
-    if (index === 1)
+    if (index === 1 && this.mayGive(seat))
       this.device.assign(this.deal, new Map([[slot, this.deviceOf(seat)]]));
     this.pick.count++;
     if (this.pick.count < 26) this.offerPick(turn);
     else this.pick.seat = -1;
+  }
+
+  /** 이 자리에게 줄 카드의 열쇠를 내도 되나. 내 자리면 낼 열쇠가 없다 */
+  private mayGive(seat: number): boolean {
+    return (
+      this.deviceOf(seat) === this.device.id || this.onRelease(this.deal, false)
+    );
   }
 
   private busy: BusyReason | null = null;
@@ -309,7 +444,7 @@ export class FairCoordinator {
       this.seatOwners.set(slot, seat);
       owners.set(slot, this.deviceOf(seat));
     }
-    this.device.assign(this.deal, owners);
+    if (this.mayGive(seat)) this.device.assign(this.deal, owners);
     this.updateBusy();
   }
 
@@ -328,7 +463,8 @@ export class FairCoordinator {
     this.redealPlan = { players: [...view.players], declarer: view.declarer };
     this.redealPlans.set(this.deal, this.redealPlan);
     for (const slot of this.pool) this.seatOwners.delete(slot);
-    this.device.reshuffle(this.deal, this.pool);
+    if (this.onRelease(this.deal, false))
+      this.device.reshuffle(this.deal, this.pool);
     this.updateBusy();
   }
 
@@ -402,6 +538,7 @@ export class FairCoordinator {
       else this.playedSlots.add(slot);
     }
     this.pendingPlays = waiting;
+    this.revealLastTurn();
   }
 
   private findPlayed(play: PendingPlay): number | null {
@@ -421,6 +558,7 @@ export class FairCoordinator {
   /** 이 판 열쇠를 모두 공개한다(마지막 턴 또는 끝나지 못한 판) */
   revealDeal(deal: number): void {
     if (this.revealedDeals.has(deal)) return;
+    if (!this.onRelease(deal, true)) return;
     this.revealedDeals.add(deal);
     // 다시 섞기 사슬이 아직이면(새로고침 뒤 다시 처리할 때) 새 자리까지 생긴 뒤에 공개한다.
     if (this.redealPending(deal)) return;

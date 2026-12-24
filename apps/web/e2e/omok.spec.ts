@@ -431,6 +431,9 @@ test(
     // 게임이 끝나면 기록이 공개되고, 참가자가 처음부터 다시 둬 보며 확인한다.
     const verified = guest.getByText(/검증.*문제없음/);
     await expect(verified).toHaveCount(1, { timeout: 10_000 });
+    // 알릴 것이 없으면 알림 자리가 줄을 차지하지 않는다.
+    await expect(guest.locator("[data-board-alerts]")).toHaveCount(1);
+    await expect(guest.locator("[data-board-alerts]")).toBeHidden();
 
     // 한 판 더: 방장만 고르고 참가자는 기다린다. 누르면 두 화면 모두 빈 판의 새 게임으로 넘어간다.
     await expect(guest.locator("[data-rematch-wait]")).toHaveText(

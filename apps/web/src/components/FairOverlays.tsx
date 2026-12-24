@@ -10,6 +10,7 @@ import type { EndVoteState, IncidentState } from "@/net/fair-bar";
 
 import { PLAYING_CARD, ShuffleLoop } from "./card-fx";
 import { KeepJosa } from "./KeepJosa";
+import { LateKeys } from "./LateKeys";
 
 /**
  * 멘탈 포커 판의 화면 위 표시. 마이티와 하트가 함께 쓴다.
@@ -93,6 +94,12 @@ export function FairOverlays({
             count={shuffling === "deal" ? deckCount : 13}
           />
         )}
+      {fair && offlineNames.length === 0 && (
+        <LateKeys
+          nameOf={whoName}
+          className="absolute inset-x-0 bottom-28 z-[340] mx-auto w-fit max-w-[92%] rounded-2xl bg-black/85 px-4 py-2 shadow-2xl"
+        />
+      )}
       {fair && offlineNames.length > 0 && !incident && (
         <div
           role="status"

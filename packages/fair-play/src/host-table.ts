@@ -365,7 +365,7 @@ export class FairHostTable {
       if (opened !== action.card)
         return this.cheat(
           seat,
-          `낸다고 한 카드(${cardText(action.card)})와 열쇠로 연 카드(${opened ? cardText(opened) : "카드 아님"})가 달라요.`,
+          `낸다고 한 카드(${cardText(action.card)})와 실제로 연 카드(${opened ? cardText(opened) : "카드 아님"})가 달라요.`,
         );
     }
     const withSlot = { ...action, deckSlot: slot } as Action;
@@ -517,7 +517,7 @@ export class FairHostTable {
     if (result && "problem" in result) {
       this.coordinator.incident({
         seat: result.problem,
-        reason: "가졌다고 한 카드가 열쇠로 연 카드와 달라요.",
+        reason: "가졌다고 한 카드가 실제로 연 카드와 달라요.",
       });
       return null;
     }

@@ -1,11 +1,15 @@
 import type {
   Clock,
+  EndPromise,
   FairControl,
   FairDevice,
   FairWire,
   GroupName,
   Incident,
+  KeyRelease,
+  KeyReleases,
   LateView,
+  OpenShuffle,
   PartySnapshot,
   SeededTestRandom,
 } from "@game/fair-play";
@@ -136,6 +140,10 @@ export interface KitHostTable<State, View, Action, Event> {
   >;
   viewFor(seat: number, view: View): View | null;
   after(state: State, events: readonly Event[]): void;
+  /**
+   * 이 걸음으로 판이 끝난다고 약속하고 모두의 열쇠를 받는 중인 걸음(나이롱뽕·원카드). 새로고침한 방장은 이 걸음부터 한다
+   */
+  readonly promised?: EndPromise | null;
   snapshot(): unknown;
   resume(saved: unknown): void;
   receive(message: FairWire, from: number): void;
@@ -164,6 +172,19 @@ export interface FairGuestContext<Rules, View, Event> {
   onSnapshot(view: View, events: Event[], late?: LateView<View>): void;
   /** 판의 모든 카드가 열리고 기록이 왔다: 다시 계산해 검증할 때 */
   onVerify(deal: number, log: readonly unknown[]): void;
+  /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KitFairSeat.releases`) */
+  released?: readonly KeyRelease[];
+  /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
+  onRelease(): void;
+  /**
+   * 내가 이 행동을 보내고 결과를 기다리나. 방장 시계가 넣는 행동이면 참이다. 방장이 내 행동으로 판이 끝난다며 열쇠를 달라고
+   * 할 때 본다
+   */
+  sentByMe(action: unknown): boolean;
+  /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다(`LobbyState.roomPlan`). 안내에만 쓴다 */
+  hostPromises(): boolean;
+  /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
+  onKeysMissing(): void;
 }
 
 /** 방이 쓰는 참가자 자리 진행(fair-play 자리 그대로) */
@@ -171,9 +192,26 @@ export interface KitFairSeat {
   readonly device: FairDevice;
   readonly coordinator: BusyCoordinator & {
     incident(incident: Incident): void;
+    /** 판의 카드가 다 열려 `deals`에 들어간 뒤에 부른다 */
+    onOpened(listener: (round: number) => void): () => void;
   };
   readonly deals: ReadonlyMap<number, KitRoundDeal>;
-  receive(message: FairWire | FairControl, from: number): void;
+  /** 방장 화면을 믿고 낸 열쇠와 그때의 화면. 게임 끝에 정말 있던 화면인지 본다(`release-check.ts`) */
+  readonly releases: KeyReleases;
+  /** 한 게임이 한 판이다(원카드). 그러면 `KeyRelease.round`는 그때까지의 덱 조각 수다 */
+  readonly oneRound?: true;
+  /** 아직 다 열리지 않은 이 판(`KeyRelease.round`)의 열쇠를 다 내지 않은 다른 기기. 섞은 덱이 빠진 판은 `shuffling`이 말한다 */
+  owing(round: number): number[];
+  /** 이 판의 섞기가 끝나지 않았으면 그 자리. 다 섞었거나 시작하지 않은 판이면 null */
+  shuffling(round: number): OpenShuffle | null;
+  /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 못 여는 카드가 있으면 null */
+  openView(view: unknown): unknown;
+  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  receive(
+    message: FairWire | FairControl,
+    from: number,
+    relayed?: boolean,
+  ): void;
   history(items: readonly unknown[]): void;
   snapshot(view: unknown, events: unknown[], resync?: boolean): void;
   /** 내가 보낼 행동을 자리 표로 바꾼다(못 바꾸면 null) */

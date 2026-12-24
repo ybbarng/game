@@ -180,6 +180,7 @@ export function ReviewPage() {
                         {" · 무효"}
                       </span>
                     )}
+                    {a.unchecked && !a.invalid && " · 확인하지 못함"}
                   </span>
                 </button>
                 <ConfirmButton

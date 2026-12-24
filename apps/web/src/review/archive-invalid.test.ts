@@ -11,6 +11,8 @@ import { type GameArchive, loadArchive, saveArchive } from "./archive";
 
 const KEY = "online:room1#1";
 const REASON = "보낸 열쇠가 약속과 달라요.";
+const UNCHECKED =
+  "손님1님 기기가 카드를 열어 주지 않아 1판을 확인하지 못했어요.";
 
 const archive: GameArchive = {
   id: KEY,
@@ -72,4 +74,17 @@ it("무효로 정해지는 사이 다음 판을 저장해도 무효 표시가 �
   await saveArchive({ ...archive, updatedAt: 2, rounds: 2 });
   await settled;
   expect(await loadArchive(KEY)).toMatchObject({ rounds: 2, invalid: REASON });
+});
+
+it("끝까지 확인하지 못한 게임은 무효가 아니라 확인하지 못했다고 표시한다", async () => {
+  await saveArchive(archive);
+  const settled = settleOwnAudit(KEY, null, UNCHECKED);
+  await saveArchive({ ...archive, updatedAt: 2, rounds: 2 });
+  await settled;
+  expect(await loadArchive(KEY)).toEqual({
+    ...archive,
+    updatedAt: 2,
+    rounds: 2,
+    unchecked: UNCHECKED,
+  });
 });

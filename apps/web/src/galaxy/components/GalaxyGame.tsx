@@ -908,8 +908,8 @@ export function GalaxyGame({
         }
       />
 
-      {online && (invalid || reconnecting || hostLeft) && (
-        <div className="w-full max-w-xl">
+      {online && (
+        <div className="w-full max-w-xl empty:hidden">
           <BoardOnlineAlerts
             invalid={invalid}
             reconnecting={reconnecting}

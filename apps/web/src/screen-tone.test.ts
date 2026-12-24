@@ -312,6 +312,21 @@ describe("게임 화면 글 말투", () => {
     expect(Object.keys(files)).not.toContain("./yut/tutorial-odds.ts");
   });
 
+  it("온라인 방의 알림과 까닭은 「열쇠」 대신 카드를 연다고 말한다", () => {
+    // 멘탈 포커의 열쇠는 게임만 하는 사람이 모르는 말이다. 보안 설명 화면은 이 파일 목록에 없다.
+    const online = /^\.\/(net|components)\/|\/fair-play\/src\//;
+    // 부르는 쪽 잘못을 알리는 오류라 화면에 나오지 않는다
+    const internal = /\/fair-play\/src\/protocol\.ts$/;
+    const out = Object.entries(files)
+      .filter(([path]) => online.test(path) && !internal.test(path))
+      .flatMap(([path, src]) =>
+        sourceTexts(src)
+          .filter((t) => t.text.includes("열쇠"))
+          .map((t) => `${path}:${t.line} ${t.text}`),
+      );
+    expect(out).toEqual([]);
+  });
+
   it("모든 게임 화면 파일", () => {
     const out: string[] = [];
     for (const [path, src] of Object.entries(files)) {

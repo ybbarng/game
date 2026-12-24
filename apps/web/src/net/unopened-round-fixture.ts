@@ -1,6 +1,9 @@
 /** 시험 도우미: 고친 방장 기기·열리지 않는 판을 흉내 낸다(게임 끝 검증 시험, docs/13 4절) */
 
+import type { FairDevice } from "@game/fair-play";
+
 import type { BusyCoordinator } from "./fair-bar";
+import type { HostStore } from "./host-store";
 
 /**
  * 고친 방장 기기. 참가자에게 나가는 화면(`snapshot`)을 `rewrite`로 바꾼다. null을 돌려주면 그 화면을 보내지 않는다
@@ -130,6 +133,239 @@ export function delaysOpeningKeys(guest: {
 }
 
 /**
+ * 판을 끝내는 걸음을 약속하기 전에 연 예전 화면의 방장: 대기실 소식에 약속 번호가 없고, 약속 없이 열쇠를 달라고 하며, 탭에도
+ * 약속을 남기지 않는다. `store`는 그 탭의 저장소다
+ */
+export function actsAsOldHost(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  store: HostStore,
+): void {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  const bare = (message: unknown): unknown => {
+    const m = message as {
+      t?: unknown;
+      k?: unknown;
+      lobby?: { roomPlan?: number };
+      items?: { from: number; message: unknown }[];
+    };
+    if (m.k === "all") {
+      const { end: _, ...rest } = m as { end?: unknown };
+      return rest;
+    }
+    if (m.lobby) {
+      const { roomPlan: _, ...lobby } = m.lobby;
+      return { ...m, lobby };
+    }
+    if (m.items)
+      return {
+        ...m,
+        items: m.items.map((x) => ({ ...x, message: bare(x.message) })),
+      };
+    // 게임 번호는 환영과 한 판 더에만 적었다
+    if (m.t !== "welcome" && m.t !== "rematch") {
+      const { gameNo: _, ...rest } = m as { gameNo?: number };
+      return rest;
+    }
+    return m;
+  };
+  transport.send = (message, to) => send(bare(message), to);
+  const save = store.save.bind(store);
+  store.save = (saved) => {
+    const { match } = saved;
+    if (!match?.table) return save(saved);
+    const { promise: _, ...table } = match.table as { promise?: unknown };
+    save({ ...saved, match: { ...match, table: table as never } });
+  };
+  // 예전 화면은 제가 보낸 메시지만 보낸 자리 없이 남겼다
+  const saveFair = store.saveFair.bind(store);
+  store.saveFair = (deal, items) =>
+    saveFair(
+      deal,
+      items
+        .filter(({ from }) => from === 0)
+        .map(({ message }) => bare(message)) as never,
+    );
+}
+
+/**
+ * 고친 방장: 판의 열쇠를 내지 않는다. 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)에서도 뺀다. `when`이 있으면 맞는
+ * 섞기(번호)의 것만 뺀다
+ */
+export function hidesHostKeys(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  when: (deal: number) => boolean = () => true,
+): void {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  const own = (m: unknown) => {
+    const { k, reason, deal } = m as Record<string, unknown>;
+    return k === "keys" && reason === "audit" && when(Number(deal));
+  };
+  transport.send = (m, to) => {
+    const { t, items } = m as {
+      t?: unknown;
+      items?: { from: number; message: unknown }[];
+    };
+    if (t === "fpRelay" && items) {
+      const kept = items.filter((x) => x.from !== 0 || !own(x.message));
+      send({ ...(m as object), items: kept }, to);
+    } else if (!own(m)) send(m, to);
+  };
+}
+
+/** 고친 방장: `when`에 맞는 섞기(번호)를 다 열 때 제 열쇠를 한 장만 낸다. `count`는 그렇게 낸 수 */
+export function opensOneHostKey(
+  host: { fair: unknown },
+  when: (deal: number) => boolean,
+): { count(): number } {
+  const { device } = host.fair as { device: FairDevice };
+  const reveal = device.reveal.bind(device);
+  let count = 0;
+  device.reveal = (deal, slots, reason) => {
+    const few = reason === "audit" && when(deal);
+    if (few) count++;
+    reveal(deal, few ? slots.slice(0, 1) : slots, reason);
+  };
+  return { count: () => count };
+}
+
+/** 고친 방장: 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)에서 `from`의 섞은 덱 가운데 `when`에 맞는 섞기의 것을 뺀다 */
+export function omitsRelayedChains(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  from: number,
+  when: (deal: number) => boolean,
+): void {
+  rewritesItems<{ from: number; message: { k?: unknown; deal?: unknown } }>(
+    host,
+    "fpRelay",
+    (items) =>
+      items.filter(
+        ({ from: sender, message: m }) =>
+          sender !== from || m.k !== "chain" || !when(Number(m.deal)),
+      ),
+  );
+}
+
+/** 고친 방장: 다시 이어진 참가자에게 모아 보내는 것 한 가지(`kind`)의 내용을 바꾼다 */
+export function rewritesItems<T>(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  kind: "fpRelay" | "fpHistory",
+  rewrite: (items: T[]) => T[],
+): void {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    const m = message as { t?: unknown; items: T[] };
+    send(m.t === kind ? { ...m, items: rewrite(m.items) } : message, to);
+  };
+}
+
+/**
+ * 고친 방장: 그 섞기(`deal`)의 제 열쇠를 두 자리씩 바꿔 틀리게 낸다. 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)도
+ * 같다
+ */
+export function swapsHostKeys(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  deal: number,
+): void {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  const swapped = (message: unknown) => {
+    const m = message as {
+      k?: unknown;
+      reason?: unknown;
+      deal?: unknown;
+      keys?: [number, string][];
+    };
+    if (m.k !== "keys" || m.reason !== "audit" || m.deal !== deal || !m.keys)
+      return message;
+    const { keys } = m;
+    return {
+      ...m,
+      keys: keys.map(([slot, key], i) => [slot, keys[i ^ 1]?.[1] ?? key]),
+    };
+  };
+  transport.send = (m, to) => {
+    const { t, items } = m as {
+      t?: unknown;
+      items?: { from: number; message: unknown }[];
+    };
+    if (t !== "fpRelay" || !items) return send(swapped(m), to);
+    const forged = items.map((x) =>
+      x.from === 0 ? { ...x, message: swapped(x.message) } : x,
+    );
+    send({ ...(m as object), items: forged }, to);
+  };
+}
+
+/** 이 참가자가 판의 열쇠를 모두 낸 횟수(`audit` 열쇠 메시지) */
+export function countsOpenedKeys(guest: {
+  transport: { send(message: unknown, to?: string): void };
+}): () => number {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let count = 0;
+  transport.send = (message, to) => {
+    const m = message as { k?: unknown; reason?: unknown };
+    if (m.k === "keys" && m.reason === "audit") count++;
+    send(message, to);
+  };
+  return () => count;
+}
+
+/**
+ * 고친 방장 기기: 참가자에게 가는 다음 화면 메시지를 `rewrite`로 한 번 바꾼다(화면과 사건 모두). null이면 그대로 보내고
+ * 다음 화면을 기다린다. `done`은 바꿔 보냈는지
+ */
+export function forgesOneSnapshot(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  rewrite: (
+    view: Record<string, unknown>,
+    events: readonly { type: string }[],
+  ) => { view: object; events: readonly object[] } | null,
+): { done(): boolean } {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  let done = false;
+  transport.send = (message, to) => {
+    const m = message as {
+      t?: unknown;
+      view: Record<string, unknown>;
+      events: { type: string }[];
+    };
+    const forged =
+      !done && m.t === "snapshot" ? rewrite(m.view, m.events) : null;
+    if (forged) done = true;
+    send(forged ? { ...m, ...forged } : message, to);
+  };
+  return { done: () => done };
+}
+
+/**
+ * 고친 방장 기기: 참가자에게 가는 화면 하나 앞에 지어낸 화면을 끼워 보내고, 곧바로 진짜 화면을 보내 게임을 이어 간다.
+ * `rewrite`가 null이면 끼우지 않고 다음 화면을 기다린다. `done`은 끼워 보냈는지
+ */
+export function slipsInSnapshot(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  rewrite: (view: Record<string, unknown>) => object | null,
+): { done(): boolean } {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  let done = false;
+  transport.send = (message, to) => {
+    const m = message as { t?: unknown; view: Record<string, unknown> };
+    const forged = !done && m.t === "snapshot" ? rewrite(m.view) : null;
+    if (forged) {
+      done = true;
+      send({ ...m, view: forged, events: [] }, to);
+    }
+    send(message, to);
+  };
+  return { done: () => done };
+}
+
+/**
  * 참가자가 보내는 것 가운데 `when`에 맞는 것이 사라진다(끊기는 순간 보낸 것과 같다). `back`을 부르면 그 뒤로는 모두 닿는다.
  * `count`는 사라진 수
  */
@@ -149,6 +385,37 @@ export function losesUntilBack(
     count: () => lost,
     back: () => {
       away = false;
+    },
+  };
+}
+
+/**
+ * 이 기기가 보내는 것 가운데 `when`에 맞는 것이 `lost`에게만 닿지 않는다(둘 사이 연결만 잠깐 끊긴 것과 같다).
+ * `count`는 닿지 않은 수, `release`를 부르면 그때까지 닿지 않은 것이 늦게 닿는다
+ */
+export function losesToOne(
+  guest: { transport: { send(message: unknown, to?: string): void } },
+  peers: readonly string[],
+  lost: string,
+  when: (message: Record<string, unknown>) => boolean,
+): { count(): number; release(): void } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  const missed: unknown[] = [];
+  transport.send = (message, to) => {
+    const reaches = to !== undefined && to !== lost;
+    if (reaches || !when(message as Record<string, unknown>)) {
+      send(message, to);
+      return;
+    }
+    missed.push(message);
+    if (to === undefined)
+      for (const peer of peers) if (peer !== lost) send(message, peer);
+  };
+  return {
+    count: () => missed.length,
+    release: () => {
+      for (const message of missed) send(message, lost);
     },
   };
 }

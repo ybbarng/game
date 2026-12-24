@@ -3,6 +3,7 @@
 import { useFairBar } from "@/net/fair-bar";
 
 import { KeepJosa } from "./KeepJosa";
+import { LateKeys } from "./LateKeys";
 
 /**
  * 암호화방 띠: 함께 섞는 중, 부정 감지(누가·무엇을), 끊긴 사람을 기다리는 동안 끝내기·투표.
@@ -69,6 +70,12 @@ export function FairBar({
             ? "바닥에 같은 달 넉 장이 깔려 다시 섞는 중…"
             : "모두 함께 섞고 나누는 중…"}
         </p>
+      )}
+      {!over && (
+        <LateKeys
+          nameOf={(seat) => names[seat] ?? `${seat + 1}번 자리`}
+          className="w-full max-w-3xl rounded-xl bg-black/70 px-3 py-2 short-landscape:col-span-2"
+        />
       )}
       {waiting.length > 0 && !incident && (
         <div
