@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { UNNOTICED_MS } from "@/net/guest-room";
+import { UNNOTICED_MS } from "@/net/missed-fair";
 import { omitsRelayedChains } from "@/net/unopened-round-fixture";
 
 import { ofFirstRound, openTable, TABLES } from "./two-round-fixture";

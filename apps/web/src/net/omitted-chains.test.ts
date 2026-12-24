@@ -7,7 +7,7 @@ import { EVENTS_AHEAD } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
 import { until } from "./fair-room-fixture";
-import { UNNOTICED_MS } from "./guest-room";
+import { UNNOTICED_MS } from "./missed-fair";
 import {
   endAfterReload,
   openLongTrickRoom,

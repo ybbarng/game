@@ -45,8 +45,8 @@ export async function startPairRoom() {
   await host.start();
   await until(() => guests.every((g) => g.match != null), "첫 화면");
 
-  const playUntil = (done: () => boolean, ms = 8_000) =>
-    playHwatu({ ...room, ...OPTIONS, done, ms });
+  const playUntil = (done: () => boolean) =>
+    playHwatu({ ...room, ...OPTIONS, done, ms: 50_000 });
 
   /** 둘째 참가자가 `what`을 보내는 순간 탭이 닫힌다. 그 메시지는 `reaches`에게만 닿는다 */
   const closeSecondOn = async (
@@ -90,7 +90,7 @@ export async function startPairRoom() {
   const expectGoesOn = async () => {
     const steps = () => host.match?.actionLog().length ?? 0;
     const before = steps();
-    await playUntil(() => steps() >= before + 4, 3_000);
+    await playUntil(() => steps() >= before + 4);
     expect(incidents).toEqual([]);
   };
   return { ...room, playUntil, closeSecondOn, reloadSecond, expectGoesOn };

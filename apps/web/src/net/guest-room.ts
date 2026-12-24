@@ -59,6 +59,7 @@ import {
   verifyHostProof,
   welcomeStatement,
 } from "./identity";
+import { isLargeFair, MissedFair } from "./missed-fair";
 import {
   type AuditReport,
   type ChatMessage,
@@ -559,6 +560,8 @@ export interface FairSaved {
   foundIncident?: Incident;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
+  /** 다른 참가자가 받지 못했을 수 있는, 모두에게 보낸 것(없었거나 예전 판이 남긴 것에는 없다) */
+  broadcasts?: FairMessage[];
 }
 
 /**
@@ -632,12 +635,8 @@ const STRANGER_FAIR = 64;
 /** 멘탈 포커 메시지를 맡아 두는, 자리를 모르는 연결 수. 한 방의 참가자보다 넉넉히 많다 */
 const STRANGER_PEERS = 16;
 
-/** 이어져 있지 않은 참가자 한 명에게 나중에 보내려고 남기는 메시지 수. 그 사람 없이는 게임이 곧 멈춰 이만큼 쌓이지 않는다 */
-const MISSED_FAIR = 200;
-/** 연결이 끊긴 것을 알아채기까지 넉넉히 잡은 시간 */
-export const UNNOTICED_MS = 30_000;
-/** 탭이 닫히던 순간 다른 참가자에게 닿지 못했을 수 있는 메시지 수 */
-const CLOSING_FAIR = 8;
+/** 다른 참가자에게 보내지 못하고 사라진 것을 다시 보내기까지 기다리는 시간. 연결은 살아 있어 바로 또 막히기 쉽다 */
+export const RESEND_MS = 5_000;
 
 /** 다시 이어지기를 기다리는 시간(`reconnectTimeoutMs`)을 이만큼 나눠, 마지막 말고는 끝마다 다시 청한다 */
 const REJOIN_ROUNDS = 6;
@@ -732,13 +731,10 @@ export class GuestRoom<
   /** 내 기기가 보낸 멘탈 포커 메시지. 새로고침한 방장에게 다시 보낸다 */
   private readonly ownFair: { message: FairMessage; to: number | null }[] = [];
   private readonly ownFairSeen = new Set<string>();
-  /**
-   * 참가자 자리 → 모두에게 보낸 것 가운데 그 사람과 이어져 있지 않아 닿지 못한 것. 참가자끼리는 짝마다 따로 이어져,
-   * 새로고침한 사람은 방장과 먼저 이어지고 다른 참가자와는 늦게 이어질 수 있다
-   */
-  private readonly missed = new Map<number, FairMessage[]>();
-  /** 모두에게 막 보낸 것. 끊긴 것을 알아채면 그 사람이 받지 못한 것으로 본다 */
-  private lately: { message: FairMessage; at: number }[] = [];
+  /** 모두에게 보낸 것 가운데 다른 참가자가 받지 못했을 수 있는 것 */
+  private readonly missed: MissedFair;
+  /** 참가자 자리 → 보내지 못한 것을 다시 보내기로 한 때를 그만두는 함수 */
+  private readonly resends = new Map<number, () => void>();
   /**
    * 받을 기기 → 그 기기에게만 보낸 것. 방장을 거치지 않아 방장이 다시 보내 주지 못한다. 받을 사람이 같은 연결로
    * 돌아오면 다시 보낸다
@@ -1093,6 +1089,7 @@ export class GuestRoom<
     this.commitHash = commit(this.secret);
     this.reconnectTimeoutMs = options.reconnectTimeoutMs ?? 60_000;
     this.clock = options.clock ?? realClock;
+    this.missed = new MissedFair(this.clock);
     this.arrivals = new ArrivalBook(this.clock);
     this.unwatchVisibility = watchVisibility((hidden) =>
       this.arrivals.setHidden(hidden),
@@ -1139,11 +1136,7 @@ export class GuestRoom<
       this.strangerFair.delete(peerId);
       // 끊긴 것을 알아채기 전에 보낸 것도 닿지 않았을 수 있다.
       const seat = this.seatOfPeer(peerId);
-      if (seat)
-        this.addMissed(
-          seat,
-          this.sentLately().map((sent) => sent.message),
-        );
+      if (seat) this.missed.unlinked(seat);
       if (peerId !== this.hostId) return;
       this.hostId = null;
       this.hostPlaying = false;
@@ -1157,10 +1150,11 @@ export class GuestRoom<
       }
       this.waitForHost();
     });
-    // 방장에게 보낸 것이 빠졌으면 연결을 닫고 다시 들어가, 빠진 행동과 멘탈 포커 메시지를 다시 보낸다. 다른 참가자와의
-    // 연결은 다시 이어도 놓친 것을 다시 보내는 길이 없어 닫지 않는다.
-    this.transport.onSendFailed?.((peerId) => {
+    // 방장에게 보낸 것이 빠졌으면 연결을 닫고 다시 들어가, 빠진 행동과 멘탈 포커 메시지를 다시 보낸다. 다른 참가자에게는
+    // 연결을 두고 빠진 것만 다시 보낸다.
+    this.transport.onSendFailed?.((peerId, message) => {
       if (peerId === this.hostId) this.transport.cut?.(peerId);
+      else this.resendLater(peerId, message);
     });
     this.transport.onMessage((message, from) => {
       if (isHostMessage<View, Event, ActionT>(message) && isWellFormed(message))
@@ -1200,6 +1194,7 @@ export class GuestRoom<
     this.left = true;
     this.stopScreenWait?.();
     for (const { stop } of [...this.answerWaits]) stop();
+    for (const cancel of this.resends.values()) cancel();
     this.transport.leave();
   }
 
@@ -1467,6 +1462,11 @@ export class GuestRoom<
       if (!this.lastPeers.has(seat)) this.lastPeers.set(seat, peer);
     }
     for (const device of this.direct.keys()) this.resendDirect(device);
+    // 탭이 닫히던 순간 모두에게 보낸 것은 방장에게만 닿았을 수 있다. 내가 남긴 것만 다시 보낸다. 방장이 돌려준 것은 내가
+    // 보냈다는 것이 방장의 말뿐이라, 내 이름으로 보내지 않는다.
+    this.missed.restore(saved?.broadcasts ?? [], this.otherGuests());
+    for (const seat of this.otherGuests())
+      this.sendMissed(seat, this.peerOfDevice(seat));
     fair.device.on("persist", () => this.persistFair());
     watchFairDevice(fair.device);
     const lastSent = this.restoredSent.at(-1);
@@ -1514,52 +1514,60 @@ export class GuestRoom<
       .map((s) => s.seat);
   }
 
-  /** 이 자리가 받지 못한 내 메시지에 더한다. 모두에게 보낸 것만 넣는다 */
-  private addMissed(seat: number, messages: readonly FairMessage[]): void {
-    const kept = this.missed.get(seat) ?? [];
-    const more = messages.filter((m) => !kept.includes(m));
-    if (more.length > 0)
-      this.missed.set(seat, [...kept, ...more].slice(-MISSED_FAIR));
-  }
-
-  private sentLately() {
-    const since = this.clock.now() - UNNOTICED_MS;
-    return this.lately.filter((sent) => sent.at > since);
+  private isLinked(peer: string | null): peer is string {
+    return peer !== null && this.peers.has(peer);
   }
 
   /** 모두에게 보내는 메시지를, 지금 나와 이어져 있지 않은 참가자에게는 이어진 뒤에 보내게 남긴다 */
   private noteBroadcast(message: FairMessage): void {
-    this.lately = [...this.sentLately(), { message, at: this.clock.now() }];
-    for (const seat of this.otherGuests()) {
-      const peer = this.peerOfDevice(seat);
-      if (!peer || !this.peers.has(peer)) this.addMissed(seat, [message]);
-    }
+    this.missed.sent(
+      message,
+      this.otherGuests().filter((s) => !this.isLinked(this.peerOfDevice(s))),
+    );
+    // 보내는 사이 탭이 닫혀도 돌아와 다시 보낼 수 있게 먼저 남긴다.
+    if (!isLargeFair(message)) this.persistFair();
+  }
+
+  /** 이어져 있는 참가자에게 보내던 것이 사라졌다. 조금 뒤 다시 보낸다. 그사이 끊기면 다시 이어졌을 때 보낸다 */
+  private resendLater(peerId: string, message: unknown): void {
+    const seat = this.seatOfPeer(peerId);
+    if (!seat || !isFairMessage(message) || fairGameOf(message) !== this.gameNo)
+      return;
+    // 넘긴 카드의 열쇠는 `direct`에 있다.
+    if (message.k !== "handover") this.missed.add(seat, [message]);
+    if (this.resends.has(seat)) return;
+    this.resends.set(
+      seat,
+      this.clock.after(RESEND_MS, () => {
+        this.resends.delete(seat);
+        this.resendDirect(seat);
+        this.sendMissed(seat, this.peerOfDevice(seat));
+      }),
+    );
   }
 
   /** 이 자리와 이어졌으면 그 사람만 받지 못한 것을 보낸다(받는 쪽은 같은 것을 여러 번 받아도 된다) */
   private sendMissed(seat: number, peer: string | null): void {
-    if (!peer || !this.peers.has(peer)) return;
-    const messages = this.missed.get(seat) ?? [];
-    this.missed.delete(seat);
-    for (const message of messages) this.transport.send(message, peer);
+    if (!this.isLinked(peer)) return;
+    for (const message of this.missed.take(seat))
+      this.transport.send(message, peer);
   }
 
-  /** 내가 보낸 멘탈 포커 메시지를 기억한다(묻는 말에 한 답은 그때뿐이라 뺀다). 처음 기억하는 것이면 true */
-  private rememberOwn(message: FairMessage, to: number | null): boolean {
-    if (message.k === "answer") return false;
+  /** 내가 보낸 멘탈 포커 메시지를 기억한다(묻는 말에 한 답은 그때뿐이라 뺀다) */
+  private rememberOwn(message: FairMessage, to: number | null): void {
+    if (message.k === "answer") return;
     // 섞기 증명 약속은 커서 진행 중인 판 것만 메모리에 둔다(새로고침한 방장이 nonce를 공개하는 데 필요하다).
     if (message.k === "sproof" && message.commit) {
       this.ownCommits = [
         ...this.ownCommits.filter((m) => m.deal >= message.deal),
         message,
       ];
-      return false;
+      return;
     }
     const key = JSON.stringify(message);
-    if (this.ownFairSeen.has(key)) return false;
+    if (this.ownFairSeen.has(key)) return;
     this.ownFairSeen.add(key);
     this.ownFair.push({ message, to });
-    return true;
   }
 
   /** 새로고침한 방장에게 내가 보냈던 멘탈 포커 메시지를 다시 보낸다(새로고침하는 사이에 닿지 못했을 수 있다) */
@@ -1594,6 +1602,9 @@ export class GuestRoom<
     const before = new Map(
       [...this.direct.keys()].map((d) => [d, this.peerOfDevice(d)]),
     );
+    const linked = new Map(
+      this.otherGuests().map((seat) => [seat, this.peerOfDevice(seat)]),
+    );
     this.lobby = lobby;
     if (this.startAwaitsLobby && this.hostId !== null)
       void this.hearStart(this.startAwaitsLobby, this.hostId);
@@ -1612,8 +1623,13 @@ export class GuestRoom<
       this.strangerFair.delete(from);
       for (const message of messages) this.onFair(message, seat);
     }
-    for (const seat of this.otherGuests())
-      this.sendMissed(seat, this.peerOfDevice(seat));
+    for (const seat of this.otherGuests()) {
+      const peer = this.peerOfDevice(seat);
+      // 연결이 바뀌었다. 옛 연결이 끊긴 것을 내가 알아채기 전일 수 있고, 나중에 알아채도 어느 자리였는지 모른다.
+      if (linked.get(seat) && linked.get(seat) !== peer)
+        this.missed.unlinked(seat);
+      this.sendMissed(seat, peer);
+    }
   }
 
   /**
@@ -1738,6 +1754,7 @@ export class GuestRoom<
   private persistFair(): void {
     if (!this.fairStore) return;
     if (!this.fair && (!this.match || this.lobby?.fair)) return;
+    const broadcasts = this.missed.toKeep();
     this.fairStore.save({
       gameNo: this.playing(),
       snapshots: this.fair?.device.snapshotAll() ?? {},
@@ -1755,6 +1772,7 @@ export class GuestRoom<
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
         : {}),
+      ...(broadcasts.length > 0 ? { broadcasts } : {}),
     });
   }
 
@@ -2240,19 +2258,12 @@ export class GuestRoom<
       }
       case "fpRelay": {
         if (from !== this.hostId || !Array.isArray(message.items)) return;
-        // 내가 새로고침했으면 내가 보냈던 것도 여기서 다시 안다.
-        const mine: FairMessage[] = [];
+        // 내가 새로고침했으면 내가 보냈던 것도 여기서 다시 안다. 방장에게만 다시 보낸다(`resendOwnFair`).
         for (const item of message.items)
           if (isFairMessage(item.message) && typeof item.from === "number") {
-            if (item.from === this.seat && this.rememberOwn(item.message, null))
-              mine.push(item.message);
+            if (item.from === this.seat) this.rememberOwn(item.message, null);
             this.onFair(item.message, item.from, true);
           }
-        // 탭이 닫히던 순간의 것은 방장에게만 닿았을 수 있다.
-        for (const seat of this.otherGuests()) {
-          this.addMissed(seat, mine.slice(-CLOSING_FAIR));
-          this.sendMissed(seat, this.peerOfDevice(seat));
-        }
         break;
       }
       case "welcome": {
@@ -2741,7 +2752,6 @@ export class GuestRoom<
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
     this.missed.clear();
-    this.lately = [];
     this.notices.length = 0;
     this.foundIncident = null;
     this.direct.clear();
