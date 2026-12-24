@@ -251,7 +251,7 @@ const CONTEXTS: Record<string, Partial<RuleSet>> = {
   "막 턴에 마이티를 못 냄": { mightyInLastTrick: false },
   "막 턴에 조커를 냄": { jokerInLastTrick: true },
   "첫 턴에 기루다를 못 냄": { kirudaInFirstTrick: false },
-  "런이면 늘 20": { staticRun: true },
+  "런이면 기본 점수는 20": { staticRun: true },
   "선언한 런만 2배": { doubleForDeclaredRunOnly: true },
 };
 
@@ -271,6 +271,25 @@ describe("켜고 끄는 옵션: 목록에 나오는 것과 엔진이 달라지�
     }
     expect(wrong).toEqual([]);
   });
+});
+
+it("런이면 기본 점수는 20: 런 2배는 하지 않고, 노기루다와 노프렌드 2배는 한다", () => {
+  const moved = (kiruda: Kiruda, noFriend: boolean) =>
+    scoreRound({
+      rules: { ...standard, staticRun: true, doubleForNoFriend: true },
+      goal: { kiruda, score: 15 },
+      players: [0, 1, 2, 3, 4],
+      declarer: 0,
+      friend: noFriend ? null : 1,
+      noFriendDeclared: noFriend,
+      scoredBySeat: [20, 0, 0, 0, 0],
+      discardedPoints: 0,
+      money: [1000, 1000, 1000, 1000, 1000],
+    }).moved;
+  expect(moved("D", false)).toBe(20);
+  expect(moved("NT", false)).toBe(40);
+  expect(moved("D", true)).toBe(40);
+  expect(moved("NT", true)).toBe(80);
 });
 
 describe("딜미스 옵션(여덟 옵션의 모든 조합)", () => {

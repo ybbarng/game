@@ -46,7 +46,7 @@ function hasNoEffect(rules: RuleSet, key: keyof RuleSet): boolean {
     // 첫 턴에 아무도 기루다를 못 내면 선도 못 낸다
     case "leaderKirudaInFirstTrick":
       return !rules.kirudaInFirstTrick;
-    // 런 점수는 「늘 20」이 먼저고, 그다음이 「20을 선언한 런만」이다
+    // 런 점수는 「기본 점수는 20」이 먼저고, 그다음이 「20을 선언한 런만」이다
     case "doubleForRun":
       return rules.staticRun || rules.doubleForDeclaredRunOnly;
     case "doubleForDeclaredRunOnly":

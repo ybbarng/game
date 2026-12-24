@@ -278,7 +278,7 @@ export function RoundResultPanel({
         </p>
         <p className="text-center text-xs opacity-70">
           <RichText
-            text={`기본 ${Math.max(0, result.base)}${result.multipliers.map((m) => ` × 2(${MULTIPLIER_LABEL[m]})`).join("")}${result.staticRun ? " (런 고정 20)" : ""} = 한 사람당 ${result.moved}`}
+            text={`기본 ${result.staticRun ? "20(런)" : Math.max(0, result.base)}${result.multipliers.map((m) => ` × 2(${MULTIPLIER_LABEL[m]})`).join("")} = 한 사람당 ${result.moved}`}
           />
         </p>
         {view.history && (

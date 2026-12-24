@@ -40,6 +40,22 @@ it("판 앞의 돈을 알면 자리마다 바뀐 돈을 적는다", () => {
   expect(changesWith(view, start)).toEqual(changes(view));
 });
 
+it("런이면 기본 점수가 20인 규칙에서는 셈의 첫 값이 20이라 곱한 값이 맞는다", () => {
+  const { view, start } = firstRound();
+  if (!view.result) throw new Error("끝난 판이 아니다");
+  const result = {
+    ...view.result,
+    base: 31,
+    staticRun: true,
+    multipliers: ["noKiruda" as const],
+    moved: 40,
+  };
+  changesWith({ ...view, result }, start);
+  expect(document.body.textContent).toContain(
+    "기본 20(런) × 2(노기루다) = 한 사람당 40",
+  );
+});
+
 it("판 앞의 돈을 모르는 자리만 0으로 적지 않고 비운다", () => {
   const { view, start } = firstRound();
   const unknown = view.order[1];

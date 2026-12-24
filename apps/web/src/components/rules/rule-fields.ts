@@ -173,8 +173,8 @@ export const BOOL_GROUPS: RuleGroup[] = [
       { key: "doubleForDeclaredRunOnly", label: "20을 선언한 런만 2배" },
       {
         key: "staticRun",
-        label: "런이면 점수는 늘 20",
-        hint: "여당이 점수 카드 20장을 다 가져오면, 점수 계산식과 2배를 쓰지 않고 20점으로 정해요.",
+        label: "런이면 기본 점수는 20",
+        hint: "여당이 점수 카드 20장을 다 가져오면, 점수 계산식 대신 20점에서 시작해요. 런 2배는 하지 않고, 노기루다와 노프렌드 2배는 그대로 해요.",
       },
       { key: "doubleForReverseRun", label: "백런 2배" },
       { key: "doubleForNoKiruda", label: "노기루다 승리 2배" },
