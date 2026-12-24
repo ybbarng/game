@@ -14,15 +14,12 @@ import {
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import type { RoomGame, RoomLobbyProps } from "@/components/RoomScreen";
-import {
-  mightyRuleDiffs,
-  mightyRuleTitle,
-} from "@/components/rules/mighty-rule-diffs";
+import { MIGHTY_RULE_TEXTS } from "@/components/rules/mighty-rule-diffs";
 import { RuleEditor } from "@/components/rules/RuleEditor";
 import { botFor } from "@/game/bots";
 import { mightyKit } from "@/game/mighty-kit";
 import { browserPace } from "@/game/pace";
-import { ruleLabel, useSettings } from "@/game/settings";
+import { useSettings } from "@/game/settings";
 import { useGame } from "@/game/store";
 import { cn } from "@/lib/cn";
 import { type AuditRecord, loadAuditHistory } from "@/net/audit-history";
@@ -160,11 +157,7 @@ export const mightyRoom: RoomGame<
   botLevel: () => useSettings.getState().botLevel,
   pace: browserPace,
   ruleName: (rules) => customName(encodeRuleString(rules)),
-  rulesSummary: (rules) =>
-    `규칙: ${ruleLabel(encodeRuleString(rules), useSettings.getState().customRules)} · ${rules.playerCount}명`,
-  ruleTitle: (rules, hostName) =>
-    mightyRuleTitle(rules, useSettings.getState().customRules, hostName),
-  ruleDiffs: mightyRuleDiffs,
+  ...MIGHTY_RULE_TEXTS,
   botSeatLabel: "빈자리 · 컴퓨터",
   kickedText: "방장이 대기실에서 내보냈어요.",
   footnote:
@@ -173,6 +166,7 @@ export const mightyRoom: RoomGame<
   theme: {
     background:
       "bg-[radial-gradient(ellipse_at_center,#166534_0%,#0a3622_75%)]",
+    panel: "bg-[#0a2f1a]",
   },
   header: (
     <div className="flex justify-center">

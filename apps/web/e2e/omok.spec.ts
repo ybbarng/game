@@ -1,6 +1,7 @@
 import { OMOK_PUZZLE_SETS } from "../src/omok/puzzles";
 import { OMOK_LESSONS } from "../src/omok/tutorial";
 import { useTestSpeed } from "./fast";
+import { startSticks } from "./lobby-start";
 import { setSize } from "./set-size";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { stickAudit } from "./stuck-audit";
@@ -271,10 +272,12 @@ async function openRoom(host: Page, guest: Page) {
   await host.getByRole("button", { name: /다함께 오목/ }).click();
   await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
   await host.getByRole("button", { name: "방 만들기", exact: true }).click();
-  // 친구가 들어오기 전에는 시작할 수 없다.
-  await expect(
-    host.getByRole("button", { name: "친구가 들어오면 시작할 수 있어요" }),
-  ).toBeDisabled();
+  // 친구가 들어오기 전에는 시작할 수 없고, 못 누르는 단추는 화면 아래에 붙어 있지 않는다.
+  const waiting = host.getByRole("button", {
+    name: "친구가 들어오면 시작할 수 있어요",
+  });
+  await expect(waiting).toBeDisabled();
+  expect(await startSticks(waiting)).toBe(false);
   const link = await host.locator("input[readonly]").inputValue();
   expect(link).toContain("/omok");
   expect(link).toContain("room=");

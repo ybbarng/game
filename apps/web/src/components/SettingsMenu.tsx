@@ -5,10 +5,12 @@ import { useState } from "react";
 
 import { BOT_LEVELS } from "@/game/bots";
 import { useSettings } from "@/game/settings";
+import { onlineSession } from "@/net/session";
 
 import { GameSettingsMenu, SettingRow } from "./GameSettingsMenu";
 import { Chips } from "./options/Chip";
-import { mightyRuleDiffs, mightyRuleTitle } from "./rules/mighty-rule-diffs";
+import { MIGHTY_RULE_TEXTS } from "./rules/mighty-rule-diffs";
+import { roomRuleName, ruleListOf } from "./rules/rule-list";
 import { GlossarySheet } from "./tutorial/GlossarySheet";
 
 const ON_OFF = [
@@ -32,7 +34,6 @@ export function SettingsMenu({
   const setSlangTerms = useSettings((s) => s.setSlangTerms);
   const botLevel = useSettings((s) => s.botLevel);
   const setBotLevel = useSettings((s) => s.setBotLevel);
-  const customRules = useSettings((s) => s.customRules);
   const [glossary, setGlossary] = useState(false);
   if (glossary) return <GlossarySheet onClose={onClose} />;
   return (
@@ -40,10 +41,8 @@ export function SettingsMenu({
       onClose={onClose}
       speed
       cards
-      rules={{
-        title: mightyRuleTitle(rules, customRules),
-        diffs: mightyRuleDiffs(rules),
-      }}
+      // 온라인이면 대기실과 같은 이름: 방장이 저장한 규칙의 이름은 방 소식으로만 안다
+      rules={ruleListOf(MIGHTY_RULE_TEXTS, rules, roomRuleName(onlineSession))}
       extra={
         <SettingRow label="마이티 은어 (셋트·기아·삽컴)">
           <Chips options={ON_OFF} value={slangTerms} onChange={setSlangTerms} />

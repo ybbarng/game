@@ -5,9 +5,10 @@ import {
   type RuleSet,
 } from "@game/mighty-engine";
 
-import { type CustomRule, ruleLabel } from "@/game/settings";
+import { type CustomRule, ruleLabel, useSettings } from "@/game/settings";
 import { cardLabel } from "@/game/terms";
 
+import { effectiveDealMissKeys } from "./deal-miss-effect";
 import { onOff, type RuleDiff } from "./RuleDiffList";
 import {
   BOOL_GROUPS,
@@ -21,10 +22,15 @@ import {
   WIN_SCORING,
   WIN_SCORING_TITLE,
 } from "./rule-fields";
+import type { RuleTexts } from "./rule-list";
 
 /** 다른 옵션 때문에 값을 바꿔도 아무것도 달라지지 않는 켜고 끄는 옵션 */
 function hasNoEffect(rules: RuleSet, key: keyof RuleSet): boolean {
   switch (key) {
+    // 둘이면 섞을 자리가 없고, 가장 높은 공약은 늘 13이다(`maxGoal`)
+    case "randomSeat":
+    case "highGoal":
+      return rules.playerCount === 2;
     // 프렌드가 없으면 프렌드를 정하거나 밝히거나 딜러로 세울 일이 없다
     case "jokerFriend":
     case "revealFriendOnScore":
@@ -45,24 +51,6 @@ function hasNoEffect(rules: RuleSet, key: keyof RuleSet): boolean {
       return rules.staticRun || rules.doubleForDeclaredRunOnly;
     case "doubleForDeclaredRunOnly":
       return rules.staticRun;
-    default:
-      return false;
-  }
-}
-
-/** 다른 딜미스 조건이 꺼져 있어 값을 바꿔도 달라지지 않는 딜미스 옵션 */
-function dealMissHasNoEffect(
-  { dealMiss }: RuleSet,
-  key: keyof RuleSet["dealMiss"],
-): boolean {
-  switch (key) {
-    case "oneOrLess":
-      return !dealMiss.noPoint;
-    case "duplicate":
-      return (
-        !(dealMiss.only10 || dealMiss.oneEyedJack) ||
-        !(dealMiss.jokerCountsMinusOne || dealMiss.mightyCountsZero)
-      );
     default:
       return false;
   }
@@ -94,11 +82,13 @@ export function mightyRuleDiffs(rules: RuleSet): RuleDiff[] {
       label: REVERSE_RUN_LABEL,
       value: labelOf(REVERSE_RUN, rules.reverseRunCondition),
     });
+  const dealMissKeys = effectiveDealMissKeys(
+    rules,
+    standard.dealMiss,
+    DEAL_MISS_FIELDS.map((f) => f.key),
+  );
   for (const { key, label } of DEAL_MISS_FIELDS)
-    if (
-      rules.dealMiss[key] !== standard.dealMiss[key] &&
-      !dealMissHasNoEffect(rules, key)
-    )
+    if (dealMissKeys.includes(key))
       diffs.push({
         label: `딜미스: ${label}`,
         value: onOff(rules.dealMiss[key]),
@@ -116,6 +106,12 @@ export function mightyRuleDiffs(rules: RuleSet): RuleDiff[] {
   return diffs;
 }
 
+/** 견줄 이름: 전각·반각을 합치고, 빈칸과 보이지 않는 글자를 지운다(U+2800은 빈 점자) */
+const bareName = (name: string) =>
+  name
+    .normalize("NFKC")
+    .replace(/[\s\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu, "");
+
 /**
  * 규칙 이름과 인원. 방장이 보낸 이름(`hostName`)은 방장이 마음대로 적은 글이라, 기본 규칙이면 그 이름을 먼저 쓰고
  * 기본 규칙이 아닌데 기본 규칙 이름을 붙였으면 쓰지 않는다
@@ -127,8 +123,21 @@ export function mightyRuleTitle(
 ): string {
   const code = encodeRuleString(rules);
   const isPreset = RULE_PRESETS.some((p) => p.code === code);
-  const borrowed = RULE_PRESETS.some((p) => p.name === hostName?.trim());
+  const bare = bareName(hostName ?? "");
+  const borrowed = RULE_PRESETS.some((p) => bareName(p.name) === bare);
   const name =
-    hostName && !isPreset && !borrowed ? hostName : ruleLabel(code, custom);
+    hostName && bare && !isPreset && !borrowed
+      ? hostName
+      : ruleLabel(code, custom);
   return `${name} · ${rules.playerCount}명`;
 }
+
+/** 대기실과 판 중 설정이 함께 쓰는 마이티 규칙 글 */
+export const MIGHTY_RULE_TEXTS: RuleTexts<RuleSet> = {
+  rulesSummary: (rules) =>
+    `규칙: ${ruleLabel(encodeRuleString(rules), useSettings.getState().customRules)} · ${rules.playerCount}명`,
+  ruleTitle: (rules, hostName) =>
+    mightyRuleTitle(rules, useSettings.getState().customRules, hostName),
+  ruleBase: "표준 5마",
+  ruleDiffs: mightyRuleDiffs,
+};

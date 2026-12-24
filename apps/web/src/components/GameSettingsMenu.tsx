@@ -10,7 +10,8 @@ import { Dialog } from "./Dialog";
 import { HIT_AREA } from "./hit-area";
 import { Chips } from "./options/Chip";
 import { SoundSetting } from "./options/SoundSetting";
-import { type RuleDiff, RuleDiffList } from "./rules/RuleDiffList";
+import { RuleDiffList } from "./rules/RuleDiffList";
+import type { RuleList } from "./rules/rule-list";
 import { SuitStylePicker } from "./SuitStylePicker";
 
 /** 위쪽 막대 단추(채팅·설정·점수판·나가기): 작은 겉모습, 누르는 자리는 44px */
@@ -70,7 +71,7 @@ export function GameSettingsMenu<T extends string | number>({
   cards?: boolean;
   levels?: LevelSetting<T> | undefined;
   /** 이 판의 규칙 이름과 기본 규칙과 다른 옵션 */
-  rules?: { title: string; diffs: readonly RuleDiff[] } | undefined;
+  rules?: RuleList | undefined;
   extra?: ReactNode;
   footer?: ReactNode;
   onQuit?: (() => void) | undefined;

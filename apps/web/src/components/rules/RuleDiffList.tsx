@@ -1,4 +1,7 @@
+import { wa } from "@/lib/josa";
+
 import { RichText } from "../tutorial/RichText";
+import type { RuleList } from "./rule-list";
 
 /** 기본 규칙과 다른 옵션 하나: 옵션 화면에 적힌 이름과 고른 값 */
 export interface RuleDiff {
@@ -13,18 +16,17 @@ export const onOff = (on: boolean) => (on ? "켬" : "끔");
  * 규칙 이름 한 줄과 기본 규칙과 다른 옵션 목록. 대기실과 판 중 설정 메뉴가 함께 쓴다.
  * 기본 규칙 그대로면 이름만 보인다
  */
-export function RuleDiffList({
-  title,
-  diffs,
-}: {
-  title: string;
-  diffs: readonly RuleDiff[];
-}) {
+export function RuleDiffList({ title, base, diffs }: RuleList) {
   return (
     <div data-rule-list className="flex flex-col gap-1.5 text-xs">
       <p className="opacity-70">
         <RichText text={title} />
       </p>
+      {base && diffs.length > 0 && (
+        <h3 className="mt-1 font-semibold">
+          <RichText text={`${wa(base)} 다른 규칙`} />
+        </h3>
+      )}
       {diffs.length > 0 && (
         <dl className="flex flex-col divide-y divide-white/10 rounded-lg bg-white/5 px-2.5 py-0.5">
           {diffs.map((d) => (

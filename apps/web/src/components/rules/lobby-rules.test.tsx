@@ -21,8 +21,9 @@ import { heartsRuleDiffs } from "@/hearts/rule-diffs";
 
 import { mightyRoom } from "../mighty-room";
 import { LobbyRuleList } from "../RoomScreen";
-import { mightyRuleDiffs } from "./mighty-rule-diffs";
+import { MIGHTY_RULE_TEXTS, mightyRuleDiffs } from "./mighty-rule-diffs";
 import { BOOL_GROUPS, DEAL_MISS_FIELDS } from "./rule-fields";
+import { roomRuleName, ruleListOf } from "./rule-list";
 
 afterEach(cleanup);
 
@@ -125,6 +126,104 @@ describe("마이티: 표준 5마와 다른 옵션 목록", () => {
       }),
     ).toEqual(["프렌드 제도: 끔"]);
   });
+
+  /*
+   * 숨기는 조건마다 한 쌍: `hide`를 켠 규칙에서는 빠지고 표준에서는 나온다.
+   * 빠뜨린 조건이 없는지는 `mighty-rule-effect.test.ts`가 엔진과 견준다
+   */
+  it.each<[string, Partial<RuleSet>, Partial<RuleSet>]>([
+    ["25까지 부르기: 켬", { highGoal: true }, { playerCount: 2 }],
+    ["판마다 자리 섞기: 켬", { randomSeat: true }, { playerCount: 2 }],
+    ["조커 프렌드 허용: 끔", { jokerFriend: false }, { friend: false }],
+    [
+      "프렌드가 득점하면 바로 공개: 켬",
+      { revealFriendOnScore: true },
+      { friend: false },
+    ],
+    [
+      "다음 판 딜러는 프렌드: 켬",
+      { friendLeadsNextRound: true },
+      { friend: false },
+    ],
+    ["노프렌드 승리 2배: 켬", { doubleForNoFriend: true }, { friend: false }],
+    [
+      "마지막 턴 마이티의 힘: 끔",
+      { mightyEffectInLastTrick: false },
+      { mightyInLastTrick: false },
+    ],
+    [
+      "첫 턴 선(주공)도 기루다 내기: 켬",
+      { leaderKirudaInFirstTrick: true },
+      { kirudaInFirstTrick: false },
+    ],
+    ["런(20장) 2배: 끔", { doubleForRun: false }, { staticRun: true }],
+    [
+      "런(20장) 2배: 끔",
+      { doubleForRun: false },
+      { doubleForDeclaredRunOnly: true },
+    ],
+    [
+      "20을 선언한 런만 2배: 켬",
+      { doubleForDeclaredRunOnly: true },
+      { staticRun: true },
+    ],
+  ])("「%s」은 효과가 있을 때만 나온다", (line, change, hide) => {
+    expect(lines({ ...standard(), ...change })).toContain(line);
+    expect(lines({ ...standard(), ...change, ...hide })).not.toContain(line);
+  });
+
+  it.each<[string, Partial<RuleSet["dealMiss"]>, Partial<RuleSet["dealMiss"]>]>(
+    [
+      ["점수 카드가 10 한 장뿐: 끔", { only10: false }, { oneOrLess: true }],
+      [
+        "점수 카드가 애꾸눈 J(♥J·♠J) 한 장뿐: 켬",
+        { oneEyedJack: true },
+        { oneOrLess: true },
+      ],
+      [
+        "조커는 점수 카드 −1장으로 세요: 켬",
+        { jokerCountsMinusOne: true },
+        { noPoint: false },
+      ],
+      [
+        "마이티는 점수 카드로 세지 않음: 켬",
+        { mightyCountsZero: true },
+        { noPoint: false },
+      ],
+      [
+        "조커·마이티로 장수를 줄인 뒤에도 10·J 조건을 다시 보기: 켬",
+        { duplicate: true, jokerCountsMinusOne: true },
+        { jokerCountsMinusOne: false },
+      ],
+    ],
+  )("「딜미스: %s」은 효과가 있을 때만 나온다", (line, change, hide) => {
+    const withDealMiss = (dealMiss: Partial<RuleSet["dealMiss"]>) =>
+      lines({
+        ...standard(),
+        dealMiss: { ...standard().dealMiss, ...dealMiss },
+      });
+    expect(withDealMiss(change)).toContain(`딜미스: ${line}`);
+    expect(withDealMiss({ ...change, ...hide })).not.toContain(
+      `딜미스: ${line}`,
+    );
+  });
+
+  it("마이티·조커콜 카드를 바꾸면 무슨 카드인지 나온다", () => {
+    expect(
+      lines({
+        ...standard(),
+        mighty: "HA",
+        alterMighty: "CA",
+        jokerCall: "D3",
+        alterJokerCall: "H3",
+      }),
+    ).toEqual([
+      "마이티: ♥A",
+      "기루다가 마이티 무늬일 때: ♣A",
+      "조커콜: ◆3",
+      "기루다가 조커콜 무늬일 때: ♥3",
+    ]);
+  });
 });
 
 describe("하트: 윈도우 하트와 다른 옵션 목록", () => {
@@ -149,21 +248,82 @@ describe("하트: 윈도우 하트와 다른 옵션 목록", () => {
       { label: "넘기는 카드", value: "2장" },
     ]);
   });
+
+  it("카드를 넘기지 않으면 넘기는 장수는, 하트 깨기가 없으면 ♠Q로 깨는 규칙은 빠진다", () => {
+    const labels = (change: Partial<HeartsRules>) =>
+      heartsRuleDiffs({ ...WINDOWS_RULES, ...change }).map((d) => d.label);
+    const labelOf = (key: string) =>
+      HEARTS_OPTION_FIELDS.find((f) => f.key === key)?.label;
+    expect(labels({ passing: "none", passCount: 2 })).toEqual([
+      labelOf("passing"),
+    ]);
+    const queen = { queenBreaksHearts: !WINDOWS_RULES.queenBreaksHearts };
+    expect(labels(queen)).toEqual([labelOf("queenBreaksHearts")]);
+    expect(labels({ ...queen, heartsBreak: false })).toEqual([
+      labelOf("heartsBreak"),
+    ]);
+  });
 });
 
 describe("대기실 규칙 목록", () => {
   const sinchon = encodeRuleString(presetRules("sinchon5"));
   const mine = encodeRuleString({ ...standard(), minGoal: 15 });
 
-  it("방장이 다른 이름을 보내도 규칙 문자열의 실제 값을 보인다", () => {
-    render(
-      <LobbyRuleList
-        game={mightyRoom}
-        lobby={{ ruleCode: mine, ruleName: "표준 5마" }}
-      />,
-    );
-    expect(title()).toBe("직접 정한 5마 · 5명");
-    expect(shown()).toEqual(["최소 공약: 15"]);
+  // 빈칸을 빼거나 보이지 않는 글자(폭 없는 빈칸, 한글 채움 문자, 빈 점자)를 끼우거나 전각으로 쓴 이름
+  it.each([
+    "표준 5마",
+    "표준5마",
+    " 표준\u00a0 5마 ",
+    "표준\u200b 5마",
+    "표준\u3164 5마\u2800",
+    "표준 \uff15마",
+    "\u200b\u3164",
+  ])(
+    "방장이 보낸 이름 %j가 기본 규칙 흉내거나 보이지 않으면 쓰지 않는다",
+    (ruleName) => {
+      render(
+        <LobbyRuleList
+          game={mightyRoom}
+          lobby={{ ruleCode: mine, ruleName }}
+        />,
+      );
+      expect(title()).toBe("직접 정한 5마 · 5명");
+      expect(shown()).toEqual(["최소 공약: 15"]);
+    },
+  );
+
+  it("다른 옵션이 있으면 무엇과 다른지 목록 제목이 나오고, 기본 규칙이면 없다", () => {
+    const heading = () => screen.queryByRole("heading")?.textContent;
+    const show = (ruleCode: string, game: "mighty" | "hearts" = "mighty") => {
+      cleanup();
+      if (game === "mighty")
+        render(<LobbyRuleList game={mightyRoom} lobby={{ ruleCode }} />);
+      else render(<LobbyRuleList game={heartsRoom} lobby={{ ruleCode }} />);
+    };
+    show(mine);
+    expect(heading()).toBe("표준 5마와 다른 규칙");
+    show(encodeRuleString(standard()));
+    expect(heading()).toBeUndefined();
+    show(encodeHeartsRules({ ...WINDOWS_RULES, moon: "self" }), "hearts");
+    expect(heading()).toBe("윈도우 하트와 다른 규칙");
+    show(encodeHeartsRules(WINDOWS_RULES), "hearts");
+    expect(heading()).toBeUndefined();
+    expect(title()).toBe("윈도우 하트 · 4명 · 끝 점수 100점");
+  });
+
+  it("온라인 게임 중 설정의 규칙은 대기실과 같다(방장·참가자)", () => {
+    const rules = { ...standard(), minGoal: 15 };
+    const lobby = { ruleName: "우리 학교 5마" };
+    const inLobby = ruleListOf(mightyRoom, rules, lobby.ruleName);
+    expect(inLobby.title).toBe("우리 학교 5마 · 5명");
+    for (const session of [
+      { host: { lobby: () => lobby }, guest: null },
+      { host: null, guest: { lobby } },
+    ])
+      expect(
+        ruleListOf(MIGHTY_RULE_TEXTS, rules, roomRuleName(session)),
+      ).toEqual(inLobby);
+    expect(roomRuleName({ host: null, guest: null })).toBeUndefined();
   });
 
   it("기본 규칙이면 방장이 보낸 이름 대신 그 규칙의 이름을 보인다", () => {

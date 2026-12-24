@@ -5,12 +5,15 @@ import {
 } from "@game/hearts-engine";
 
 import { onOff, type RuleDiff } from "@/components/rules/RuleDiffList";
+import type { RuleTexts } from "@/components/rules/rule-list";
 
 import { HEARTS_OPTION_CHOICES, HEARTS_OPTION_FIELDS } from "./option-choices";
 
-/** 하트 규칙 한 줄(인원과 끝 점수) */
+const BASE = "윈도우 하트";
+
+/** 하트 규칙 한 줄: 인원과 끝 점수. 다른 옵션이 모두 기본값이면 그 규칙의 이름도 적는다 */
 export const heartsRuleTitle = (rules: HeartsRules) =>
-  `${PLAYER_COUNT}명 · 끝 점수 ${rules.endScore}점`;
+  `${heartsRuleDiffs(rules).length === 0 ? `${BASE} · ` : ""}${PLAYER_COUNT}명 · 끝 점수 ${rules.endScore}점`;
 
 /** 기본 규칙(윈도우 하트)과 다른 옵션을 옵션 화면과 같은 이름·차례로. 끝 점수는 위 한 줄에 늘 보여서 뺀다 */
 export function heartsRuleDiffs(rules: HeartsRules): RuleDiff[] {
@@ -35,3 +38,10 @@ export function heartsRuleDiffs(rules: HeartsRules): RuleDiff[] {
   }
   return diffs;
 }
+
+/** 대기실과 판 중 설정이 함께 쓰는 하트 규칙 글 */
+export const HEARTS_RULE_TEXTS: RuleTexts<HeartsRules> = {
+  rulesSummary: heartsRuleTitle,
+  ruleBase: BASE,
+  ruleDiffs: heartsRuleDiffs,
+};

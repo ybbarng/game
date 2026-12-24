@@ -1,4 +1,5 @@
 import { prepareFast } from "./fast";
+import { hiddenBehindStart, startSticks } from "./lobby-start";
 import { expect, leaveOnline, type Page, test } from "./test";
 import { brokenWords } from "./word-wrap";
 
@@ -155,6 +156,9 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
   await host.getByRole("button", { name: "신촌 5마", exact: true }).click();
   for (const p of [host, guest]) {
     await expect(list(p)).toContainText("신촌 5마 · 5명");
+    await expect(list(p).getByRole("heading")).toHaveText(
+      "표준 5마와 다른 규칙",
+    );
     await expect(rule(p, "최소 공약")).toHaveText("14");
     await expect(rule(p, "마이티로 대신 내기")).toHaveText("켬");
     const words = await brokenWords(list(p).locator("dt, dd"));
@@ -164,10 +168,20 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);
   }
-  // 긴 목록 아래에서도 「시작하기」가 가려지지 않는다
-  await expect(host.getByRole("button", { name: "시작하기" })).toBeInViewport({
-    ratio: 1,
-  });
+  // 긴 목록 위에서도 「시작하기」가 창 아래에 붙어 보이고, Tab으로 옮긴 것이 그 뒤에 숨지 않는다
+  const start = host.getByRole("button", { name: "시작하기" });
+  await host.evaluate(() => scrollTo(0, 0));
+  expect(await startSticks(start)).toBe(true);
+  await expect(start).toBeInViewport({ ratio: 1 });
+  const tabbed = await hiddenBehindStart(host, start);
+  expect(tabbed.visited).toContain("내보내기");
+  expect(tabbed.visited).toContain("시작하기");
+  expect(tabbed.hidden).toEqual([]);
+  // 낮은 창(휴대폰 가로)에서는 QR·채팅을 가리지 않게 붙지 않는다
+  await host.setViewportSize({ width: 568, height: 320 });
+  expect(await startSticks(start)).toBe(false);
+  expect((await hiddenBehindStart(host, start)).hidden).toEqual([]);
+  await host.setViewportSize({ width: 320, height: 568 });
   await host.screenshot({
     path: test.info().outputPath("rules-host.png"),
     fullPage: true,
@@ -179,6 +193,7 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
 
   await host.getByRole("button", { name: "시작하기" }).click();
   await guest.getByRole("button", { name: "설정", exact: true }).click();
+  await expect(list(guest)).toContainText("신촌 5마 · 5명");
   await expect(rule(guest, "최소 공약")).toHaveText("14");
   await list(guest).scrollIntoViewIfNeeded();
   await guest.screenshot({ path: test.info().outputPath("rules-playing.png") });

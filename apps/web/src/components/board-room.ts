@@ -1,5 +1,6 @@
 import type { TimePreset } from "@game/mighty-engine";
 
+import { TABLE_ROOM } from "@/components/card-room";
 import type {
   RoomGame,
   RoomMatch,
@@ -47,7 +48,7 @@ export interface BoardOnlineGame<
   useStore: StoreHook<BoardOnlineStore<View, ActionT, Event>>;
   /** 단계별 컴퓨터 */
   botFor(level: number): KitBot<View, ActionT>;
-  /** 방장이 방을 만들 때 보이는 규칙 요약(시간 규칙은 앞에 붙는다) */
+  /** 방장이 방을 만들 때와 대기실에서 모두에게 보이는 규칙 요약(시간 규칙은 앞에 붙는다) */
   rulesSummary(rules: Rules): string;
   /** 규칙 요약 아래 설명 문장(있으면) */
   rulesNote?(rules: Rules): string;
@@ -86,9 +87,6 @@ export function boardRoom<
     botSeatLabel: "친구를 기다리는 중",
     footnote:
       "서버 없이 두 기기를 바로 이어요. 연결 문제를 고치려고 연결에 걸린 시간을 서버에 보내요. 둔 수·이름·채팅은 보내지 않아요.",
-    theme: {
-      background: "bg-[radial-gradient(ellipse_at_top,#1e293b_0%,#020617_70%)]",
-      dataGame: "center",
-    },
+    theme: TABLE_ROOM.theme,
   };
 }
