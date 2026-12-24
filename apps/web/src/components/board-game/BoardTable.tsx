@@ -93,7 +93,11 @@ export function BoardTable({
         <div aria-hidden className="order-1 flex-1 landscape:hidden" />
         <div className={cn(row, "order-2 landscape:order-none")}>{header}</div>
         {alerts && (
-          <div className={cn(row, "order-3 landscape:order-none")}>
+          <div
+            data-board-alerts
+            // 알릴 것이 없으면 줄도 차지하지 않는다
+            className={cn(row, "order-3 empty:hidden landscape:order-none")}
+          >
             {alerts}
           </div>
         )}

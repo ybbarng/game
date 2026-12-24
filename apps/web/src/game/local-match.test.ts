@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { heuristicBot } from "@game/mighty-ai";
-import { presetRules } from "@game/mighty-engine";
-import { describe, expect, it } from "vitest";
+import { type Action, presetRules } from "@game/mighty-engine";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Snapshot } from "./host";
 import { MightyLocalMatch } from "./mighty-local-match";
@@ -67,6 +67,49 @@ describe("LocalMatch", () => {
     const restored = MightyLocalMatch.restore(saved);
     expect(restored.serialize()).toBe(match.serialize());
     expect(restored.current()).toEqual(match.current());
+  });
+
+  it("컴퓨터 수를 준비하다 새로고침해 그 수부터 이어 가도, 컴퓨터 난수는 끊기지 않았을 때와 같다", async () => {
+    /** 고를 때마다 난수를 한 번 쓰는 컴퓨터 */
+    const bot: typeof heuristicBot = {
+      ...heuristicBot,
+      decide: (view, rng) => {
+        const action = heuristicBot.decide(view, { seed: rng.seed });
+        rng.seed++;
+        return action;
+      },
+    };
+    const ready = async (_state: unknown, _seat: number, action: Action) => ({
+      ok: true as const,
+      action,
+    });
+    const options = { rules, seed: 21, humanSeat: 2, bot };
+    const whole = new MightyLocalMatch({ ...options, prepare: ready });
+    let picked: { seat: number; action: Action } | null = null;
+    const closed = new MightyLocalMatch({
+      ...options,
+      prepare: (_state, seat, action) => {
+        picked = { seat, action };
+        return new Promise(() => {});
+      },
+    });
+    await vi.waitFor(() => expect(picked).not.toBeNull());
+
+    const back = new MightyLocalMatch({
+      ...options,
+      prepare: ready,
+      resume: structuredClone(closed.resumeState()),
+    });
+    const { seat, action } = picked as unknown as {
+      seat: number;
+      action: Action;
+    };
+    expect(back.resumePrepared(seat, action)).toBe(true);
+    back.refresh();
+    for (const match of [whole, back])
+      await vi.waitFor(() => expect(match.current().decision).not.toBeNull());
+    expect(back.actionLog()).toEqual(whole.actionLog());
+    expect(back.resumeState().rng).toBe(whole.resumeState().rng);
   });
 
   it("잘못된 행동은 거절하고 상태를 바꾸지 않는다", () => {

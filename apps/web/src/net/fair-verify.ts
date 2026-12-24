@@ -2,11 +2,27 @@ import { createRng } from "@game/core";
 import type { FairLogged } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
+import { judgeUnopened, type UnopenedRound } from "./end-verdict";
 import { type Rejection, rejectionProblem } from "./rejection";
+import {
+  type EndingRules,
+  type ReleaseCheck,
+  releaseProblem,
+  roundAt,
+} from "./release-check";
 
+/** `unchecked`는 부정의 증거는 없지만 확인하지 못한 것(「문제없음」이 아니다) */
 export type FairVerdict =
-  | { ok: true }
+  | { ok: true; unchecked?: string }
   | { ok: false; seat: number | null; reason: string };
+
+/** 게임 중 검증이 어디까지 봤나 */
+export interface Progress {
+  /** 이 판까지는 카드가 모두 열려 다시 계산했다 */
+  opened: number;
+  /** 이 판까지는 끝까지 다시 계산했다 */
+  complete: number;
+}
 
 /** 게임마다 다른 것: 진짜 카드로 다시 돌리기, 화면 만들기, 기록 속 행동 바꾸기, 컴퓨터 행동 다듬기 */
 export interface FairReplayGame {
@@ -54,6 +70,8 @@ export interface FairReplayGame {
    * 값이 없다) 보지 않는다
    */
   standing?(view: unknown): unknown;
+  /** 판이 끝나는 걸음 전에 열쇠를 모두 여는 게임(나이롱뽕·원카드)만 둔다 */
+  ending?: EndingRules;
   /** 패 없이 만든 게임 첫 상태(첫 판도 열리지 않았을 때 견줄 쌓인 값. 시작할 때 점수는 패와 상관없다) */
   initial?(rules: unknown, seed: number): unknown;
 }
@@ -147,6 +165,16 @@ export interface FairVerifyInput {
   hostRounds?: HostRounds;
   /** 방장이 보낸 마지막 원본 화면. 그만둔 게임이면 끝 화면의 쌓인 값을 견준다(`standingProblem`) */
   finalView?: unknown;
+  /**
+   * 방장 화면을 믿고 낸 열쇠와, 그 화면을 내 카드로 바꾸는 법(`releaseProblem`). 열리지 않은 판은 누구 열쇠가 없는지 본다
+   * (`judgeUnopened`)
+   */
+  released?: Pick<ReleaseCheck, "releases" | "openView"> &
+    Pick<UnopenedRound, "nameOf" | "away"> & {
+      oneRound?: boolean;
+      owing(round: number): readonly number[];
+      shuffling(round: number): UnopenedRound["shuffling"];
+    };
 }
 
 /**
@@ -253,8 +281,7 @@ function lastRoundOf(seen: readonly string[]): number | null {
  * - 끝까지 친 게임(그만두지 않음)의 마지막 판
  * 판과 판 끝은 방장이 보낸 원본 화면으로 센다(이미 보낸 화면은 거둘 수 없다). 이 기기가 처음부터 지켜본
  * 판(`watchedFrom`부터)만 따진다. 새로고침 앞 판은 이 기기가 다시 계산할 수 없다(`GuestRoom.verifyRound`).
- * 판 번호가 없는 게임(원카드, 한 게임이 한 판)은 판 끝 신호만 보고, 나머지는 그 게임의 다시 계산이 본다
- * (`checkOnecardTable`)
+ * 판 번호가 없는 게임(원카드, 한 게임이 한 판)은 그만두지 않았거나 판 끝 신호를 봤으면 끝난 판이다
  */
 export function unopenedRoundProblem(input: {
   deals: ReadonlyMap<number, unknown>;
@@ -267,8 +294,8 @@ export function unopenedRoundProblem(input: {
   const problem = `${stopped}판은 끝났는데 카드가 다 열리지 않아 다시 계산하지 못했어요.`;
   if (input.rounds.finished.has(stopped)) return problem;
   const last = input.rounds.last;
-  if (last === null) return null;
   const retired = endsWithRetire(input.log);
+  if (last === null) return retired ? null : problem;
   if (stopped < last || (stopped === last && !retired)) return problem;
   return null;
 }
@@ -315,6 +342,7 @@ function idle(): Promise<void> {
  */
 export async function verifyFairLog(
   input: FairVerifyInput,
+  onProgress?: (progress: Progress) => void,
 ): Promise<FairVerdict> {
   const { game, rules, seed, seat, log, deals } = input;
   const checked = game.check(rules, seed, log, deals, input.seen);
@@ -327,9 +355,11 @@ export async function verifyFairLog(
   const { states } = checked;
   const partial = checked.upTo < log.length;
   const done = log.slice(0, checked.upTo);
+  const stopped = firstUnopened(deals);
+  let unchecked: string | undefined;
   // 게임 끝: 다시 계산이 멈춘 판은 그만둔 게임의 마지막 판(끝까지 치지 않은 판)이어야 한다.
   if (partial && !input.inFlight) {
-    const problem = unopenedRoundProblem({
+    const finished = unopenedRoundProblem({
       deals,
       log,
       rounds: input.hostRounds ?? {
@@ -338,13 +368,26 @@ export async function verifyFairLog(
       },
       watchedFrom: input.watchedFrom ?? 1,
     });
-    if (problem) return { ok: false, seat: null, reason: problem };
-    // 그만둔 게임 끝 화면의 쌓인 값(점수·순위)은 다시 계산한 마지막 상태 그대로여야 한다. 이 기기가 처음부터
-    // 지켜보지 않은 판에서 멈췄으면(새로고침 앞 판) 견줄 상태가 없어 보지 않는다.
+    const { released } = input;
+    const verdict = judgeUnopened({
+      round: stopped,
+      gave: (released?.releases ?? []).filter((r) => r.all).map((r) => r.round),
+      finished,
+      owing: released?.owing(stopped) ?? [],
+      shuffling: released?.shuffling(stopped) ?? null,
+      away: released?.away ?? [],
+      oneRound: released?.oneRound === true,
+      nameOf: (s) => released?.nameOf(s) ?? "",
+    });
+    if (!verdict.ok) return verdict;
+    unchecked = verdict.unchecked;
+    // 그만둔 게임 끝 화면의 쌓인 값(점수·순위)은 다시 계산한 마지막 상태 그대로여야 한다. 끝난 판이 열리지 않았거나 이 기기가
+    // 처음부터 지켜보지 않은 판에서 멈췄으면(새로고침 앞 판) 견줄 상태가 없어 보지 않는다.
     if (
       endsWithRetire(log) &&
       input.finalView !== undefined &&
-      firstUnopened(deals) >= (input.watchedFrom ?? 1)
+      finished === null &&
+      stopped >= (input.watchedFrom ?? 1)
     ) {
       const standing = standingProblem({
         game,
@@ -430,7 +473,8 @@ export async function verifyFairLog(
 
   // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 게임 중이거나 끝까지 다시 계산하지 못했으면, 마지막 다시
   // 계산한 화면 뒤로 받은 것은 그 뒤의 진행이므로 건너뛴다. 끝까지 다시 계산한 게임 끝에는 그런 화면이 없다(끝 화면 뒤에
-  // 방장이 다른 끝 화면을 더 보냈다).
+  // 방장이 다른 끝 화면을 더 보냈다). 새로고침한 기기는 처음 받은 화면부터 이 기록보다 뒤일 수 있어(마지막 턴에
+  // 새로고침), 게임 중에는 첫 화면을 못 찾아도 게임 끝 검증에 맡긴다.
   const replayed = states.map((s) => JSON.stringify(game.viewOf(s, seat)));
   const more = partial || input.inFlight === true;
   /** 받은 화면마다 다시 계산한 화면에서 찾은 자리 */
@@ -441,7 +485,7 @@ export async function verifyFairLog(
       break;
     while (cursor < replayed.length && replayed[cursor] !== view) cursor++;
     if (cursor === replayed.length) {
-      if (partial) break;
+      if (partial || (i === 0 && input.inFlight && input.restored)) break;
       return {
         ok: false,
         seat: 0,
@@ -449,6 +493,28 @@ export async function verifyFairLog(
       };
     }
     where[i] = cursor;
+  }
+
+  // 패를 모르는 판에서 멈췄으면 그 앞 판까지, 게임 중이면 지금 판의 앞 판까지는 끝까지 다시 계산했다.
+  const reached = states.length === 0 ? 0 : roundAt(states.at(-1));
+  const complete = partial
+    ? Math.min(reached, stopped - 1)
+    : input.inFlight
+      ? reached - 1
+      : Number.POSITIVE_INFINITY;
+  if (input.released) {
+    const verdict = releaseProblem({
+      ...input.released,
+      states,
+      replayed,
+      log,
+      byHost: (s) => s === 0 || input.botSeats.has(s),
+      realAction: (action) => game.realAction(action, new Map()),
+      ending: game.ending,
+      complete,
+    });
+    if (!verdict.ok) return verdict;
+    unchecked ??= verdict.unchecked;
   }
 
   if (!input.inFlight)
@@ -469,5 +535,6 @@ export async function verifyFairLog(
       });
       if (problem) return { ok: false, seat: 0, reason: problem };
     }
-  return { ok: true };
+  onProgress?.({ opened: stopped - 1, complete });
+  return unchecked ? { ok: true, unchecked } : { ok: true };
 }

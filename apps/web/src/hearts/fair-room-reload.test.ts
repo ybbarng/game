@@ -119,6 +119,6 @@ describe("하트 멘탈 포커 온라인 대전: 새로고침·끊김·부정", 
     }
     const own = incidents.filter((i) => i.own);
     expect(own[0]?.seat).toBe(cheater);
-    expect(own[0]?.reason).toMatch(/열쇠 증명 실패/);
+    expect(own[0]?.reason).toMatch(/잠글 때 쓴 값과 달라요/);
   });
 });

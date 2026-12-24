@@ -43,7 +43,27 @@ export const nyrongppongFair: HwatuFairSpec<
     };
   },
   redealOnFour: false,
-  revealBeforeEnd: true,
+  // 남의 손패는 몇 장인지만 보인다: 여섯 장이면 약, 뽕한 적이 있으면 스톱, 두 장이면 뽕으로 끝낼 수도 있다고 본다.
+  revealBeforeEnd: (view) => {
+    const cards = view.handCounts[view.turn] ?? 0;
+    switch (view.phase) {
+      case "discard":
+        return cards === HAND_SIZE + 1;
+      case "draw":
+        return (
+          view.rules.stopLimit > 0 &&
+          (view.melds[view.turn]?.length ?? 0) > 0 &&
+          cards > 0
+        );
+      case "call":
+        return (
+          view.deckCount === 0 ||
+          view.handCounts.some((n, s) => n === 2 && s !== view.call?.from)
+        );
+      default:
+        return false;
+    }
+  },
   createMatch: (rules, seed, preset) => createMatch(rules, seed, preset),
   step,
   viewOf,

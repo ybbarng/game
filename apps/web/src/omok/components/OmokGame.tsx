@@ -220,8 +220,7 @@ export function OmokGame({
         />
       }
       alerts={
-        online &&
-        (invalid || reconnecting || hostLeft) && (
+        online && (
           <BoardOnlineAlerts
             invalid={invalid}
             reconnecting={reconnecting}

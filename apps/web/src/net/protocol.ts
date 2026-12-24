@@ -20,7 +20,25 @@ export interface LobbySeat {
   peerId?: string;
 }
 
+/**
+ * 방장과 참가자가 주고받는 약속의 번호. 2부터 방장은 판을 끝내는 걸음을 약속하고(`EndPromise`), 앞 게임의 끝에 게임
+ * 번호를 싣는다
+ */
+const ROOM_PLAN = 2;
+
+/** 방장이 대기실 소식에 싣는 약속 번호 */
+export const roomPlanField = { roomPlan: ROOM_PLAN };
+
+/**
+ * 방장이 이 약속이 생기기 전에 연 화면인가. 방장의 말일 뿐이라 새로고침해 달라는 안내에만 쓰고, 이것으로 확인을 건너뛰지
+ * 않는다
+ */
+export const hostIsOutdated = (lobby: LobbyState | null): boolean =>
+  lobby !== null && (lobby.roomPlan ?? 1) < ROOM_PLAN;
+
 export interface LobbyState {
+  /** 방장 화면이 따르는 약속 번호(`ROOM_PLAN`). 없으면 1 */
+  roomPlan?: number;
   /** 어떤 게임의 방인가(게임 키트 id: mighty, hearts). 다른 게임의 방에는 들어가지 않는다 */
   game?: string;
   /** 규칙 문자열(마이티는 원작 형식, 하트는 h1-…) */
@@ -70,6 +88,38 @@ export function tagFair(message: FairMessage, gameNo: number): FairMessage {
   const tagged: FairMessage & { g?: number } = { ...message };
   tagged.g = gameNo;
   return tagged;
+}
+
+/** 한 게임에만 쓰는 방장 메시지. 방장은 보낼 때 몇 번째 게임의 것인지(`gameNo`) 적는다 */
+const GAME_BOUND: ReadonlySet<string> = new Set([
+  "started",
+  "seed",
+  "fpRelay",
+  "fpHistory",
+  "snapshot",
+  "audit",
+]);
+
+/** 한 게임에만 쓰는 메시지에 게임 번호를 적는다. 이미 적었으면(다시 보내는 앞 게임의 끝) 그대로 둔다 */
+export function tagGame<M extends { t: string }>(message: M, gameNo: number) {
+  if (!GAME_BOUND.has(message.t) || "gameNo" in message) return message;
+  return { ...message, gameNo };
+}
+
+/**
+ * 받은 메시지가 몇 번째 게임의 것인가. 게임에 매이지 않거나, 번호를 적지 않는 예전 화면의 방장이 보냈으면 null.
+ *
+ * 번호는 방장의 말이다. 참가자는 지난 게임이라고 적힌 것을 버리기만 하고, 확인을 건너뛰는 데 쓰지 않는다. 방장이 번호를
+ * 속여 얻는 것은 그 메시지를 보내지 않은 것과 같다
+ */
+export function gameOf<V, E, A>(
+  message: HostMessage<V, E, A> | FairMessage,
+): number | null {
+  if (isFairMessage(message)) return fairGameOf(message);
+  if (message.t === "lobby") return message.lobby.gameNo ?? 1;
+  if (!GAME_BOUND.has(message.t)) return null;
+  const { gameNo } = message as { gameNo?: unknown };
+  return typeof gameNo === "number" ? gameNo : null;
 }
 
 /** 게임 꼬리표를 뗀다(멘탈 포커 진행에는 원래 메시지만 넣는다) */

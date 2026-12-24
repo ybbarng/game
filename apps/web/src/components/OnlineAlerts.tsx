@@ -3,12 +3,13 @@
 import type { CSSProperties } from "react";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
+import { useFairBar } from "@/net/fair-bar";
 
 import { KeepJosa } from "./KeepJosa";
 
 /**
- * 공정성 검증 실패 띠(모든 게임이 같은 글). 내 기기의 검증이 실패하면 게임이 끝날 때까지 남는다.
- * `top`을 주면 판 위 그 높이에 띄우고, 없으면 그 자리에 그린다
+ * 게임 끝 검증 결과 띠(모든 게임이 같은 글). 실패하면 빨간 띠, 끝까지 확인하지 못했으면(`useFairBar`의 `unchecked`) 까닭을
+ * 적은 중립 띠다. 방을 나가거나 새 게임을 할 때까지 남는다. `top`을 주면 판 위 그 높이에 띄우고, 없으면 그 자리에 그린다
  */
 export function InvalidBanner({
   invalid,
@@ -17,17 +18,33 @@ export function InvalidBanner({
   invalid: string | null;
   top?: number;
 }) {
-  if (!invalid) return null;
+  const unchecked = useFairBar((s) => s.unchecked);
+  if (!invalid && !unchecked) return null;
   const style: CSSProperties | undefined =
     top === undefined ? undefined : { top };
+  const place = cn(
+    "mx-auto w-fit max-w-[92%] rounded-xl px-3 py-1.5 text-center font-semibold text-sm shadow-xl",
+    top !== undefined && "absolute inset-x-0 z-[340]",
+  );
+  if (!invalid)
+    return (
+      <div
+        role="status"
+        data-unchecked-banner
+        className={cn(
+          place,
+          "wrap-anywhere break-keep bg-slate-800/95 text-white",
+        )}
+        style={style}
+      >
+        <KeepJosa text={unchecked as string} />
+      </div>
+    );
   return (
     <div
       role="alert"
       data-invalid-banner
-      className={cn(
-        "wrap-anywhere mx-auto w-fit max-w-[92%] break-keep rounded-xl bg-rose-700/95 px-3 py-1.5 text-center font-semibold text-sm shadow-xl",
-        top !== undefined && "absolute inset-x-0 z-[340]",
-      )}
+      className={cn(place, "wrap-anywhere break-keep bg-rose-700/95")}
       style={style}
     >
       <KeepJosa text={`⚠ 공정성 검증 실패 — 이 게임은 무효예요 (${invalid})`} />
@@ -86,8 +103,8 @@ export function ReconnectingNotice({
 }
 
 /**
- * 판 게임(BoardTable 알림 자리, 숫자야구·윷놀이·은하) 온라인 알림 묶음: 공정성 검증 실패 띠와 연결 알림.
- * 보일 것이 없으면 아무것도 그리지 않는다(`null`이라 알림 자리도 비운다)
+ * 판 게임(BoardTable 알림 자리, 숫자야구·윷놀이·은하) 온라인 알림 묶음: 게임 끝 검증 결과 띠와 연결 알림.
+ * 무엇을 보일지는 여기서만 정한다. 부르는 쪽은 온라인이면 늘 두고, 감싼 칸은 비면 숨긴다(`empty:hidden`)
  */
 export function BoardOnlineAlerts({
   invalid,
@@ -100,7 +117,8 @@ export function BoardOnlineAlerts({
   hostLeft: boolean;
   onExit: () => void;
 }) {
-  if (!invalid && !reconnecting && !hostLeft) return null;
+  const unchecked = useFairBar((s) => s.unchecked);
+  if (!invalid && !unchecked && !reconnecting && !hostLeft) return null;
   return (
     <div className="flex w-full flex-col items-center gap-2">
       <InvalidBanner invalid={invalid} />

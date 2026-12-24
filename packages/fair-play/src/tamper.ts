@@ -28,7 +28,7 @@ export function reportShuffleTamper(
         ? { seat: culprit.device, reason: `${what}: ${culprit.reason}` }
         : {
             seat: null,
-            reason: `${what}(섞기를 조작했는데 누군지 가리지 못했다)`,
+            reason: `${what}: 섞기 조작이에요. 누가 했는지 가리지 못했어요.`,
           },
     ),
   );

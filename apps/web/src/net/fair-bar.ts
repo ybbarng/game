@@ -1,4 +1,4 @@
-import type { BusyReason } from "@game/fair-play";
+import type { BusyReason, KeyWait } from "@game/fair-play";
 import { create } from "zustand";
 
 import { useChat } from "./chat";
@@ -31,6 +31,8 @@ export interface IncidentNoticeLike {
 
 export interface BusyCoordinator {
   onBusy(listener: (busy: BusyReason | null) => void): () => void;
+  /** 덜 온 카드 열쇠를 기다리는 자리를 알린다. 없는 판도 있다 */
+  readonly keyWait?: KeyWait;
 }
 
 /**
@@ -43,6 +45,8 @@ interface FairBarState {
    * `seat`가 null이면 누군지 가릴 수 없다
    */
   incident: IncidentState | null;
+  /** 내 기기의 게임 끝 검증이 부정을 찾지는 못했지만 끝까지 확인하지도 못한 까닭(모든 게임) */
+  unchecked: string | null;
   /**
    * 내 카드를 아직 다 열지 못했다. 판 시작 섞기(`deal`), 다시 섞기(`redeal`),
    * 그 밖에 바닥 카드·증명을 기다리는 중(`wait`)
@@ -61,6 +65,10 @@ interface FairBarState {
   /** 자리 이름과 연결이 끊긴 사람 자리(대기실 정보) */
   names: string[];
   offline: number[];
+  /** 판이 카드 열쇠를 기다리는 자리(오래 오지 않을 때만) */
+  lateKeys: number[];
+  /** 방장이 예전 화면이라 판을 끝낼 수 없다. 방장이 새로고침하면 이어진다 */
+  oldHost: boolean;
   /** 새 판을 붙일 때: 지난 판의 부정 알림과 섞는 중 표시를 지운다 */
   clearRound(): void;
   /** 혼자 하기·다시 보기·방을 떠날 때: 암호화방 표시를 모두 지운다 */
@@ -69,6 +77,7 @@ interface FairBarState {
 
 export const useFairBar = create<FairBarState>()((set, get) => ({
   incident: null,
+  unchecked: null,
   shuffling: null,
   shuffleStartedAt: null,
   setShuffling(reason) {
@@ -86,11 +95,21 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
   voteEnd: null,
   names: [],
   offline: [],
+  lateKeys: [],
+  oldHost: false,
   clearRound: () =>
-    set({ incident: null, shuffling: null, shuffleStartedAt: null }),
+    set({
+      incident: null,
+      unchecked: null,
+      shuffling: null,
+      shuffleStartedAt: null,
+      lateKeys: [],
+      oldHost: false,
+    }),
   reset: () =>
     set({
       incident: null,
+      unchecked: null,
       shuffling: null,
       shuffleStartedAt: null,
       fair: false,
@@ -99,6 +118,8 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       voteEnd: null,
       names: [],
       offline: [],
+      lateKeys: [],
+      oldHost: false,
     }),
 }));
 
@@ -149,6 +170,32 @@ export function bindFair(
   }
   useFairBar.setState({ fair: true, endGame, voteEnd });
   coordinator.onBusy((busy) => useFairBar.getState().setShuffling(busy));
+  stopLateKeys();
+  stopLateKeys =
+    coordinator.keyWait?.onChange((lateKeys, oldHost) =>
+      useFairBar.setState({ lateKeys, oldHost }),
+    ) ?? (() => {});
+}
+
+/** 앞 게임의 열쇠 기다림을 그만 듣는다 */
+let stopLateKeys: () => void = () => {};
+
+/** 게임 도중: 방장이 예전 화면이라 판을 끝낼 수 없다 */
+export const OLD_HOST_WAIT =
+  "방장 화면이 새로고침하지 않은 예전 화면이에요. 방장이 새로고침하면 이어져요.";
+
+/** 「지호님 기기가 카드를 열어 주기를 기다리고 있어요.」 끊긴 사람은 따로 알리므로 뺀다. 기다리는 사람이 없으면 null */
+export function lateKeysText(
+  lateKeys: readonly number[],
+  offline: readonly number[],
+  nameOf: (seat: number) => string,
+): string | null {
+  const names = lateKeys
+    .filter((seat) => !offline.includes(seat))
+    .map((seat) => `${nameOf(seat)}님`);
+  return names.length > 0
+    ? `${names.join(", ")} 기기가 카드를 열어 주기를 기다리고 있어요.`
+    : null;
 }
 
 /** 대기실 정보에서 끝내기 투표(열려 있을 때). 표를 낼 수 있는 사람은 연결된 사람 자리다 */

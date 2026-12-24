@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { FairDevice, type FairWire } from "./device";
 import {
   TEST_DECK as DECK,
   network,
@@ -47,6 +48,25 @@ describe("메시지로 하는 멘탈 포커", () => {
     );
   });
 
+  it("섞기가 멈췄으면 그때 섞을 차례인 기기만 기다린다", async () => {
+    const { devices, settle } = network([0, 1, 2]);
+    const [host, stopped] = devices as [FairDevice, FairDevice, FairDevice];
+    const wire = stopped as unknown as { send(m: FairWire): void };
+    const send = wire.send.bind(stopped);
+    let away = true;
+    const held: FairWire[] = [];
+    wire.send = (m) => (away ? void held.push(m) : send(m));
+    for (const d of devices) d.start(1, [0, 1, 2], DECK);
+    await settle();
+    expect(host.shufflingAt(1)).toBe(1);
+    expect(host.missingFrom(1)).toEqual([1]);
+    away = false;
+    for (const m of held) send(m);
+    await settle();
+    expect(host.shufflingAt(1)).toBeNull();
+    expect(host.missingFrom(1)).toEqual([0, 1, 2]);
+  });
+
   it("카드를 공개하는 기기에서 그 카드가 열렸으면 열쇠는 이미 보낸 뒤다", async () => {
     const { devices, settle } = network([0, 1, 2]);
     for (const d of devices) {
@@ -86,6 +106,45 @@ describe("메시지로 하는 멘탈 포커", () => {
     expect(whenOpened).toEqual([{ opened: true, sent: [0] }]);
   });
 
+  it("넘겨받은 열쇠를 남긴 순간 새로고침해도, 그 카드를 다시 연다", async () => {
+    const said: [FairWire, number][] = [];
+    const { devices, clock, settle } = network([0, 1, 2], {
+      rewrite: (message, from) => {
+        said.push([message, from]);
+        return message;
+      },
+    });
+    for (const d of devices) {
+      d.start(1, [0, 1, 2], DECK);
+      d.assign(1, OWNERS);
+    }
+    await settle();
+    const [, giver, taker] = devices as [FairDevice, FairDevice, FairDevice];
+    // 넘겨주는 열쇠는 받는 기기에만 간다
+    (giver as unknown as { sendTo: (m: FairWire) => void }).sendTo = (m) =>
+      taker.receive(m, 1);
+    let saved: ReturnType<FairDevice["snapshotAll"]> | undefined;
+    taker.on("persist", () => {
+      saved ??= taker.snapshotAll();
+    });
+    giver.handover(1, [4], 2);
+    await settle();
+    if (!saved) throw new Error("남긴 것이 없다");
+
+    const fresh = new FairDevice({
+      id: 2,
+      group: "r255",
+      clock,
+      send: () => {},
+      restore: saved,
+    });
+    fresh.start(1, [0, 1, 2], DECK);
+    fresh.assign(1, OWNERS);
+    for (const [message, from] of said) fresh.receive(message, from, true);
+    await fresh.idle();
+    expect(fresh.myCards(1).get(4)).toBe(giver.myCards(1).get(4));
+  });
+
   describe("열쇠 증명: 카드가 열리지 않으면 누가 틀린 열쇠를 냈는지 짚는다", () => {
     async function dealt(cheater: number, reason: RevealReason) {
       const { devices, settle } = network([0, 1, 2]);
@@ -115,7 +174,7 @@ describe("메시지로 하는 멘탈 포커", () => {
       const { problems } = await dealt(2, "deal");
       expect(problems.length).toBeGreaterThan(0);
       expect(problems.every((p) => p.device === 2 && p.by !== 2)).toBe(true);
-      expect(problems[0]?.reason).toMatch(/열쇠 증명 실패/);
+      expect(problems[0]?.reason).toMatch(/잠글 때 쓴 값과 달라요/);
     });
 
     it("카드를 낼 때 틀린 열쇠를 내면 모두가 그 기기를 짚는다", async () => {
@@ -131,6 +190,78 @@ describe("메시지로 하는 멘탈 포커", () => {
         [0, 1],
         [2, 1],
       ]);
+    });
+
+    /** 1번 기기가 낸 카드의 열쇠를 붙잡아 둔다. 2번 기기에는 시험이 고른 것만 닿는다 */
+    async function heldPlay() {
+      const { devices, problems, settle } = await dealt(1, "proof");
+      const [, player, me] = devices as [FairDevice, FairDevice, FairDevice];
+      const held: Extract<FairWire, { k: "keys" }>[] = [];
+      (player as unknown as { send(m: FairWire): void }).send = (m) => {
+        if (m.k === "keys") held.push(m);
+      };
+      const slot = [...player.myCards(1).keys()][0] as number;
+      player.reveal(1, [slot], "play");
+      await settle();
+      const direct = held[0] as (typeof held)[number];
+      const wrong = {
+        ...direct,
+        keys: direct.keys.map(([s, hex]): [number, string] => [
+          s,
+          (BigInt(`0x${hex}`) + 1n).toString(16),
+        ]),
+      };
+      return { player, me, slot, direct, wrong, problems, settle };
+    }
+
+    it("방장이 전해 준 열쇠가 틀리면 적힌 사람을 짚지 않고, 본인이 직접 낸 열쇠로 바꾼다", async () => {
+      const { player, me, slot, direct, wrong, problems, settle } =
+        await heldPlay();
+      me.receive(wrong, 1, true);
+      await settle();
+      // 「확인하는 중」과 확정 알림
+      const told = [
+        [2, null],
+        [2, null],
+      ];
+      expect(problems.map((p) => [p.by, p.device])).toEqual(told);
+      me.receive(direct, 1);
+      await settle();
+      expect(me.open(1, slot)).toBe(player.myCards(1).get(slot));
+      expect(problems).toHaveLength(told.length);
+    });
+
+    it("본인에게 받은 열쇠가 있으면 방장이 전해 준 다른 열쇠는 쓰지 않는다", async () => {
+      const { player, me, slot, direct, wrong, problems, settle } =
+        await heldPlay();
+      me.receive(direct, 1);
+      me.receive(wrong, 1, true);
+      await settle();
+      expect(me.open(1, slot)).toBe(player.myCards(1).get(slot));
+      expect(problems).toEqual([]);
+    });
+
+    it("판의 열쇠를 다른 사람이 모두 냈는지는 본인에게 직접 받은 것으로만 안다", async () => {
+      const { devices, settle } = await dealt(1, "proof");
+      const [host, player, me] = devices as [
+        FairDevice,
+        FairDevice,
+        FairDevice,
+      ];
+      const held: FairWire[] = [];
+      (player as unknown as { send(m: FairWire): void }).send = (m) =>
+        held.push(m);
+      host.revealAll(1);
+      player.revealAll(1);
+      await settle();
+      expect(me.missingFrom(1)).toEqual([1, 2]);
+      for (const m of held) me.receive(m, 1, true);
+      await settle();
+      expect(me.missingFrom(1)).toEqual([2]);
+      expect(me.othersOpened(1)).toBe(false);
+      for (const m of held) me.receive(m, 1);
+      await settle();
+      expect(me.othersOpened(1)).toBe(true);
     });
 
     it("정직하게 두면 아무도 짚지 않고 판 끝에 모든 자리가 열린다", async () => {

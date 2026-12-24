@@ -343,8 +343,7 @@ export function JanggiGame({
         />
       }
       alerts={
-        online &&
-        (invalid || reconnecting || hostLeft) && (
+        online && (
           <BoardOnlineAlerts
             invalid={invalid}
             reconnecting={reconnecting}

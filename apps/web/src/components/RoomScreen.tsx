@@ -57,7 +57,7 @@ import {
   setHostingRoom,
 } from "@/net/host-store";
 import { settleOwnAudit } from "@/net/own-audit";
-import type { LobbyState } from "@/net/protocol";
+import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
 import { endRoomSession } from "@/net/room-session";
 import {
@@ -383,10 +383,11 @@ export function RoomScreen<
     if (own) {
       const failure = ok ? null : `${who}: ${reason ?? "알 수 없는 문제"}`;
       if (failure) useStore.setState({ invalid: failure });
+      else useFairBar.setState({ unchecked: unchecked ?? null });
       const gameNo = session.guest?.gameNo ?? 1;
-      recordAudit(roomGameKey(roomCode, gameNo), failure);
+      recordAudit(roomGameKey(roomCode, gameNo), failure, unchecked);
       // 기다리던 내 기록을 확정하거나(통과) 버린다(실패, 복기에는 무효 표시).
-      void settleOwnAudit(statsFor(gameNo).key, failure);
+      void settleOwnAudit(statsFor(gameNo).key, failure, unchecked);
     }
   };
 
@@ -493,7 +494,9 @@ export function RoomScreen<
         useChat.getState().reset();
         useChat.setState({ send: (text) => host.chat(text) });
         host.onChat((m) => useChat.getState().receive(m));
-        host.onReport((r) => onAuditReport(r.name, false, r.ok, r.reason));
+        host.onReport((r) =>
+          onAuditReport(r.name, false, r.ok, r.reason, r.unchecked),
+        );
         if (game.fair)
           host.onIncident((n) => reportIncident(n, seatNamesOf(host.lobby())));
         host.onOwnError((e) => useStore.setState({ notice: e }));
@@ -565,10 +568,10 @@ export function RoomScreen<
         guest.on("rematch", () => {
           started.current = false;
           const { invalid, notice } = useStore.getState();
-          const { incident } = useFairBar.getState();
+          const { incident, unchecked } = useFairBar.getState();
           cleared = () => {
             useStore.setState({ invalid, notice });
-            useFairBar.setState({ incident });
+            useFairBar.setState({ incident, unchecked });
           };
           useStore.setState({ invalid: null, notice: null });
           useFairBar.getState().clearRound();
@@ -740,6 +743,15 @@ export function RoomScreen<
                 {hostLeft
                   ? "방장이 방을 나갔어요."
                   : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
+              </p>
+            )}
+            {!isHost && hostIsOutdated(lobby) && (
+              <p
+                role="status"
+                className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm"
+              >
+                방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
+                방장이 새로고침해야 해요.
               </p>
             )}
             {isHost && (

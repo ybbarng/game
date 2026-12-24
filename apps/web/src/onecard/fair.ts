@@ -15,6 +15,30 @@ import {
   withRefill,
 } from "@game/onecard-engine";
 
+import { CLAIM_RULES } from "@/net/claim";
+
+/** 한 걸음에 벌칙과 보상으로 먹을 수 있는 가장 많은 장 수. `presses`는 그 걸음에 판정할 한 사람의 외침 수 */
+const penalties = (rules: OnecardRules, presses: number): number =>
+  rules.catchPenalty +
+  (rules.shoutReward ? rules.players - 1 : 0) +
+  rules.falseShoutPenalty * presses;
+
+/**
+ * 다음 한 걸음으로 게임이 끝날 수 있나: 판에 남은 사람이 하나 이하가 되거나, 한 사람이 다 내면 끝나는 규칙에서 다 낼 수
+ * 있다. `out`은 이미 빠진 자리, `last`는 마지막 한 장을 낼 수 있는 자리, `most`는 그 걸음에 들 수 있는 가장 많은 장 수(파산)
+ */
+function mayEnd(
+  rules: OnecardRules,
+  seats: readonly { out: boolean; last: boolean; most: number }[],
+): boolean {
+  const active = seats.filter((s) => !s.out);
+  if (rules.endOnFirst && active.some((s) => s.last)) return true;
+  const staying = active.filter(
+    (s) => !s.last && !(rules.bankruptAt > 0 && s.most >= rules.bankruptAt),
+  );
+  return staying.length <= 1;
+}
+
 /**
  * 원카드 멘탈 포커(암호화방, docs/42 16절). 엔진 멘탈 포커 판(`createFairMatch`)을 fair-play
  * `OnecardHostTable`·`OnecardGuestSeat`에 잇는 연결 코드.
@@ -48,6 +72,24 @@ export const onecardFair: OnecardTableSpec<
         : [],
     ),
   revealsOf: (action) => (action.type === "play" ? [action.card] : []),
+  // 화면은 먹을 일이 얼마나 남았는지, 모으는 중인 누름이 몇인지 보이지 않아 넉넉히 잡는다.
+  endsNext: (view) => {
+    if (view.phase === "reshuffle") return view.rules.bankruptAt > 0;
+    return (
+      view.phase === "play" &&
+      mayEnd(
+        view.rules,
+        view.handCounts.map((cards, seat) => ({
+          out: view.finished.includes(seat) || view.bankrupt.includes(seat),
+          last: view.turn === seat && cards === 1,
+          most:
+            cards +
+            (view.turn === seat ? Math.max(view.attack, 1) : 0) +
+            penalties(view.rules, 2 * CLAIM_RULES.maxPerSeat),
+        })),
+      )
+    );
+  },
   gameOver: (state) => state.phase === "over",
   reshuffling: (state) => state.phase === "reshuffle",
   isReshuffle: (action) => action.type === "reshuffle",

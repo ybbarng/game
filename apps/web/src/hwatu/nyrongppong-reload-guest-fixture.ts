@@ -1,16 +1,84 @@
-/** 시험 도우미: 나이롱뽕 암호화방의 참가자가 새로고침한다 */
+/** 시험 도우미: 두 사람 나이롱뽕 암호화방 한 판. 참가자나 방장이 새로고침한다 */
+import { nyrongppongBeginnerBot } from "@game/nyrongppong-ai";
+import {
+  type NyrongppongState,
+  type NyrongppongView,
+  STANDARD_RULES,
+} from "@game/nyrongppong-engine";
+
 import { closeWhenDone } from "@/net/close-when-done";
 import { type AuditResult, GuestRoom } from "@/net/guest-room";
+import { HostRoom } from "@/net/host-room";
+import { reloadTab } from "@/net/reload-tab";
 import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
+import { ONLINE_CALL_SECONDS, onlineRules } from "@/nyrongppong/settings";
 
 import {
   type AnyGuest,
+  type AnyHost,
   guestRandom,
-  type setupHwatu,
+  hwatuHostOptions,
+  playHwatu,
+  setupHwatu,
   until,
 } from "./fair-room-fixture";
 
 type Room = Awaited<ReturnType<typeof setupHwatu>>;
+
+export const shown = (room: AnyHost | AnyGuest) =>
+  room.match?.current() as NyrongppongView | undefined;
+
+const tableFor = (players: 2 | 3) => ({
+  kit: nyrongppongRoomKit,
+  rules: onlineRules({ ...STANDARD_RULES, players, rounds: 1 }),
+  bot: nyrongppongBeginnerBot,
+  botLevel: 0,
+});
+
+/**
+ * 방장과 참가자, 한 판(사람이 모자라면 컴퓨터가 앉는다). `play`는 사람들이 초급 컴퓨터처럼 둔다. 새로고침하면
+ * `host`·`guests`를 바꿔 이어 둔다
+ */
+export async function openNyrongppong(
+  seed: string,
+  players: 2 | 3 = 2,
+  guests = 1,
+) {
+  const table = tableFor(players);
+  const room = await setupHwatu({
+    ...table,
+    guests,
+    HostRoom: HostRoom as never,
+    GuestRoom: GuestRoom as never,
+    hostStore: true,
+    seed,
+  });
+  const now = { host: room.host };
+  /** 뽕을 부를 사람이 없는 창이면 시계를 끝까지 보낸다 */
+  const closeCallWindow = () => {
+    const devices = [now.host, ...room.guests];
+    const state = now.host.match?.rawState() as NyrongppongState | undefined;
+    if (state?.phase !== "call") return;
+    if (devices.some((r) => r.fair?.device.busy() || shown(r)?.decision))
+      return;
+    room.clock.advance(ONLINE_CALL_SECONDS * 1000 + 1);
+  };
+  return {
+    ...room,
+    table,
+    guest: room.guests[0] as AnyGuest,
+    now,
+    play: (done: () => boolean) =>
+      playHwatu({
+        host: now.host,
+        guests: room.guests,
+        bot: nyrongppongBeginnerBot,
+        done,
+        incidents: room.incidents,
+        tick: closeCallWindow,
+      }),
+  };
+}
 
 /** 첫 참가자가 같은 자리 토큰과 저장소로 다시 들어온다. 첫 화면까지 기다린다 */
 export async function reloadGuest(
@@ -37,4 +105,32 @@ export async function reloadGuest(
   fresh.on("incident", (n) => incidents.push(n as never));
   await until(() => fresh.match !== null, "새로고침한 참가자 화면");
   return { fresh, audits };
+}
+
+/** 방장이 새로고침한다. 참가자가 다시 이어질 때까지 기다린다 */
+export async function reloadHost(
+  room: Awaited<ReturnType<typeof openNyrongppong>>,
+): Promise<AnyHost> {
+  const { net, clock, random, store, tab, incidents, now } = room;
+  if (!store || !tab) throw new Error("방장 저장소가 없다");
+  net.disconnect("host");
+  tab.reload(now.host);
+  const fresh = new HostRoom({
+    transport: net.join("host-reloaded"),
+    ...hwatuHostOptions({
+      ...room.table,
+      clock,
+      store: reloadTab(store).store,
+      random: random.child("reloaded"),
+    }),
+    restore: store.load(),
+  } as never) as AnyHost;
+  now.host = fresh;
+  fresh.onIncident((n) => incidents.push(n));
+  closeWhenDone(fresh);
+  await until(
+    () => fresh.lobby().seats.every((s) => s.connected),
+    "참가자 다시 연결",
+  );
+  return fresh;
 }

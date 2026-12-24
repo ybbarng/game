@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useFairBar } from "@/net/fair-bar";
 import { BoardOnlineAlerts } from "./OnlineAlerts";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useFairBar.getState().reset();
+});
 
 describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
   it("알릴 것이 없으면 아무것도 그리지 않는다", () => {
@@ -30,6 +34,22 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "⚠ 공정성 검증 실패 — 이 게임은 무효예요 (나: 섞기 증명이 맞지 않아요.)",
     );
+  });
+
+  it("끝까지 확인하지 못했으면 무효 띠 대신 까닭만 적은 띠를 보인다", () => {
+    const unchecked =
+      "손님1님 기기가 카드를 열어 주지 않아 1판을 확인하지 못했어요.";
+    useFairBar.setState({ unchecked });
+    render(
+      <BoardOnlineAlerts
+        invalid={null}
+        reconnecting={false}
+        hostLeft={false}
+        onExit={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe(unchecked);
   });
 
   it("방장이 나가면 「처음으로」 단추로 나가고, 다시 잇는 중 알림은 내지 않는다", () => {

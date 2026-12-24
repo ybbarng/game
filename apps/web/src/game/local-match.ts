@@ -111,6 +111,17 @@ export interface ResumeState<State = MatchState, ActionT = Action> {
   ended?: true;
   /** 준비 줄에서 기록에 들어가기를 기다리던 `submitHost` 행동(발표한 청구 묶음). 없으면 두지 않는다 */
   waiting?: ActionT[];
+  /** 준비하던 행동을 누가 넣었나(`LocalMatch.resumePrepared`). 준비하던 것이 없으면 두지 않는다 */
+  preparing?: Preparing;
+}
+
+/** 준비 줄에 행동을 세운 쪽: 사람(false), 컴퓨터(true), 창 시간 끝, 컴퓨터 차례 밖 반응, 다시 섞기, 방장 기기 */
+type Who = boolean | "clock" | "react" | "auto" | "host";
+
+interface Preparing {
+  who: Who;
+  /** 컴퓨터가 그 수를 고른 뒤의 난수 */
+  rng: number;
 }
 
 /** 브라우저에 남기는 저장 내용. 상태 대신 시작 조건과 행동 기록만 남기고 `replay`로 되살린다 */
@@ -182,6 +193,8 @@ export class LocalMatch<
   private botBusy = false;
   /** 사람 자리마다 준비 중인 행동(JSON) */
   private readonly preparing = new Map<number, string>();
+  /** 지금 준비하는 행동을 넣은 쪽. 기록에 넣기 바로 전에 지운다 */
+  private readying: Preparing | null = null;
   /** 아직 보여 줄 수 없어 미룬 화면(자리별) */
   private readonly held = new Map<number, Snapshot<View, Event>[]>();
   /** 자리별로 마지막에 보낸 화면 */
@@ -640,11 +653,30 @@ export class LocalMatch<
     return this.preparing.get(seat) === JSON.stringify(action);
   }
 
+  /**
+   * 새로고침 전에 준비하던 행동을 맨 먼저 다시 준비한다. 멘탈 포커 판이 이 걸음으로 끝내겠다고 약속하고 남의 열쇠를 받았으면
+   * 다른 걸음을 먼저 넣을 수 없다(`KitHostTable.promised`). `refresh`보다 먼저 부른다. 다시 섞기는 대국을 되살리며 이미
+   * 맨 앞에 섰다. 방장 기기가 넣던 것(`host`)은 `waiting`에 있으니 부른 쪽이 먼저 넣는다(false)
+   */
+  resumePrepared(seat: number, action: ActionT): boolean {
+    const { preparing } = this.options.resume ?? {};
+    if (!preparing) return true;
+    const { who, rng } = preparing;
+    if (who === "host") return false;
+    if (who === "auto") return true;
+    if (who === true) {
+      this.rng.seed = rng;
+      this.botBusy = true;
+    }
+    this.enqueue(seat, action, who);
+    return true;
+  }
+
   /** 준비가 필요한 행동을 차례로 처리한다. 돌려준 약속은 이 행동을 처리하면(넣거나 버리면) 풀린다 */
   private enqueue(
     seat: number,
     action: ActionT,
-    who: boolean | "clock" | "react" | "auto" | "host",
+    who: Who,
     beforeApply?: () => void,
   ): Promise<void> {
     // 시간패·창 시간 끝(`clock`)과 다시 섞기(`auto`)는 사람 자리 행동도 컴퓨터 수도 아니다(기록에 bot 표시 없이 남긴다).
@@ -660,6 +692,7 @@ export class LocalMatch<
       ? (...a: unknown[]) => console.info("[fair]", ...a)
       : () => {};
     debug("줄 섬", seat, JSON.stringify(action));
+    const rng = this.rng.seed;
     if (!bot && !byClock) this.preparing.set(seat, JSON.stringify(action));
     this.work = this.work.then(async () => {
       if (this.haltedReason) {
@@ -673,7 +706,9 @@ export class LocalMatch<
         return;
       }
       debug("준비 시작", seat);
+      this.readying = { who, rng };
       const prepared = await prepare(this.state, seat, action);
+      this.readying = null;
       debug("준비 끝", seat, JSON.stringify(prepared).slice(0, 200));
       if (auto) this.autoQueued = false;
       if (this.ended) {
@@ -750,6 +785,7 @@ export class LocalMatch<
       ...(this.hostWaiting.size > 0
         ? { waiting: [...this.hostWaiting].map((w) => w.action) }
         : {}),
+      ...(this.readying && !this.ended ? { preparing: this.readying } : {}),
     };
   }
 
