@@ -5,6 +5,7 @@ import { STANDARD_RULES } from "@game/omok-engine";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { LocalMatch } from "@/game/local-match";
+import { HOST_LEFT_UNREAD } from "@/net/audit-text";
 import { settleOwnAudit } from "@/net/own-audit";
 import { omokKit } from "@/omok/kit";
 
@@ -82,6 +83,16 @@ describe("검증을 기다리는 참가자 기록", () => {
       rounds: [],
       games: [],
     });
+  });
+
+  it("나간 것으로 봤던 방장이 돌아와 검증을 통과하면 내 기록에 넣는다", async () => {
+    const match = openMatch(guest);
+    loseRound(match);
+    await settleOwnAudit(KEY, `나: ${HOST_LEFT_UNREAD}`);
+    loseRound(match);
+    expect(counts()).toEqual({ rounds: 0, games: 0 });
+    await settleOwnAudit(KEY, null);
+    expect(counts()).toEqual({ rounds: 2, games: 1 });
   });
 
   it("결과가 먼저 나오면 그 뒤에 끝나는 판도 같은 결과를 따른다", async () => {

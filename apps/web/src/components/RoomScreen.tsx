@@ -38,12 +38,13 @@ import type { MatchHost, Snapshot } from "@/game/host";
 import type { GameKit, KitBot } from "@/game/kit";
 import { useSettings } from "@/game/settings";
 import { cn } from "@/lib/cn";
-import { recordAudit } from "@/net/audit-history";
+import { recordAudit, takeBackHostLeft } from "@/net/audit-history";
 import {
   type AuditOutcome,
   auditCaveat,
   auditChatText,
   auditNotice,
+  isHostLeftFailure,
 } from "@/net/audit-text";
 import { useChat } from "@/net/chat";
 import type { ClaimHub } from "@/net/claim-hub";
@@ -63,7 +64,7 @@ import {
   setHostingRoom,
 } from "@/net/host-store";
 import { useLateNotice } from "@/net/late-notice";
-import { settleOwnAudit } from "@/net/own-audit";
+import { settleOwnAudit, takeBackOwnAudit } from "@/net/own-audit";
 import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
 import { endRoomSession } from "@/net/room-session";
@@ -385,17 +386,32 @@ export function RoomScreen<
       const failure = result.ok
         ? null
         : `${who}: ${result.reason ?? "알 수 없는 문제"}`;
-      if (failure) useStore.setState({ invalid: failure });
+      // 방장이 돌아오면 거둘 실패로 앞서 찾은 실패를 덮지 않는다.
+      if (
+        failure &&
+        !(isHostLeftFailure(failure) && useStore.getState().invalid)
+      )
+        useStore.setState({ invalid: failure });
       // 새 게임의 결과가 나왔으니 앞 게임의 문제는 내린다.
       useFairBar.setState({
         invalidBefore: null,
         ...(failure ? {} : { unchecked: auditCaveat(result) }),
       });
       const gameNo = session.guest?.gameNo ?? 1;
+      // 방장이 나간 것으로 봤던 결과는 이번 결과로 바꾼다(그 뒤 새로고침해 돌아왔어도 남은 표시를 지운다).
+      takeBackHostLeft(roomGameKey(roomCode, gameNo));
       recordAudit(roomGameKey(roomCode, gameNo), failure, result);
       // 기다리던 내 기록을 확정하거나(통과) 버린다(실패, 복기에는 무효 표시).
       void settleOwnAudit(statsFor(gameNo).key, failure, result.unchecked);
     }
+  };
+
+  /** 나간 것으로 봤던 방장이 돌아왔다: 그 까닭으로 단 무효 표시를 띠·검증 기록·복기에서 거둔다. 다른 까닭의 실패는 남는다 */
+  const takeBackHostLeftAudit = (gameNo: number) => {
+    if (isHostLeftFailure(useStore.getState().invalid))
+      useStore.setState({ invalid: null });
+    takeBackHostLeft(roomGameKey(roomCode, gameNo));
+    void takeBackOwnAudit(statsFor(gameNo).key);
   };
 
   const syncLobby = (l: LobbyState) => {
@@ -608,6 +624,7 @@ export function RoomScreen<
             reconnecting: state === "reconnecting",
             hostLeft: false,
           });
+          if (state === "connected") takeBackHostLeftAudit(guest.gameNo);
           useRematch.setState((s) =>
             s.role === "left" ? s : { role: "guest" },
           );

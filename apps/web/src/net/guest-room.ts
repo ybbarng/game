@@ -32,6 +32,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import { stoppedView } from "@/game/stopped-view";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
+import { HOST_LEFT_UNREAD } from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
 import type { ClaimsResolved } from "./claim";
 import { ClaimHub, type ScreenArrival } from "./claim-hub";
@@ -1193,10 +1194,7 @@ export class GuestRoom<
       this.audited = true;
       this.auditMissing = true;
       // 잠깐 끊긴 방장이 돌아오면 다시 확인한다. 그래서 내 화면에만 알린다.
-      this.tellAudit({
-        ok: false,
-        reason: "방장이 판 끝 기록을 공개하지 않고 나가 검증하지 못했어요.",
-      });
+      this.tellAudit({ ok: false, reason: HOST_LEFT_UNREAD });
     }
     for (const l of this.listeners.hostLeft) l();
   }

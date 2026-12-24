@@ -1,4 +1,12 @@
-/** 한 사람의 판 끝 검증 결과. 내 결과(`AuditResult`)와 남이 알린 결과(`AuditReport`)를 함께 읽는다 */
+/** 방장이 나간 것으로 봐서 기록 없이 끝낸 결과(`GuestRoom`). 방장이 돌아오면 거두고 다시 확인한다 */
+export const HOST_LEFT_UNREAD =
+  "방장이 판 끝 기록을 공개하지 않고 나가 검증하지 못했어요.";
+
+/** 방장이 돌아오면 거둘 실패인가(`나: 까닭` 꼴의 글도 본다). 다른 까닭의 실패는 거두지 않는다 */
+export const isHostLeftFailure = (failure: string | null | undefined) =>
+  failure?.endsWith(HOST_LEFT_UNREAD) === true;
+
+/** 한 사람의 판 끝 검증 결과.내 결과(`AuditResult`)와 남이 알린 결과(`AuditReport`)를 함께 읽는다 */
 export interface AuditOutcome {
   ok: boolean;
   reason?: string;
