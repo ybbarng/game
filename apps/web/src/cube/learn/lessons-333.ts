@@ -1514,7 +1514,7 @@ const yellowCross: Lesson = {
     {
       kind: "quiz",
       body: "점에서 공식을 한 번 치면 늘 앞과 오른쪽에 ㄱ자가 생겨요. U2로 뒤와 왼쪽에 두고 거꾸로 한 번 치면 십자예요.",
-      setup: flip(`U2 ${YELLOW_CROSS_BACK}`),
+      setup: flip(DOT_TO_CROSS),
       mask: "ll-cross",
       quiz: {
         question: "점에서 시작하면 공식을 모두 몇 번 칠까요?",

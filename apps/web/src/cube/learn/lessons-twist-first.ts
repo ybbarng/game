@@ -767,7 +767,7 @@ const edgeFlip: Lesson = {
     {
       kind: "quiz",
       body: "점에서 공식을 한 번 치면 늘 가로 일자가 생겨요. U로 세우고 두 번 더 치면 십자예요.",
-      setup: flip(`U ${EO_LINE}`),
+      setup: flip(EO_DOT),
       mask: "ll-cross",
       quiz: {
         question: "점에서 시작하면 공식을 모두 몇 번 칠까요?",

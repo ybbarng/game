@@ -19,6 +19,50 @@ const KNOWN: Record<2 | 3 | 4 | 5, string> = {
   5: "282870942277741856536180333107150328293127731985672134721536000000000000000",
 };
 
+const POWERS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+
+/** 「24! ÷ (4!)⁶」 같은 셈의 값(맨 앞 ÷는 나눌 수만 읽는다) */
+function calculate(text: string): bigint {
+  const tokens = text.match(/[\d,]+|[!×÷()]|[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g) ?? [];
+  let i = 0;
+  const factor = (): bigint => {
+    let v: bigint;
+    if (tokens[i] === "(") {
+      i++;
+      v = product();
+      i++;
+    } else v = BigInt((tokens[i++] as string).replaceAll(",", ""));
+    if (tokens[i] === "!") {
+      v = factorial(Number(v));
+      i++;
+    }
+    const power = tokens[i];
+    if (power && POWERS.includes(power[0] as string)) {
+      v **= BigInt([...power].map((c) => POWERS.indexOf(c)).join(""));
+      i++;
+    }
+    return v;
+  };
+  const product = (): bigint => {
+    if (tokens[i] === "÷") i++;
+    let v = factor();
+    while (tokens[i] === "×" || tokens[i] === "÷")
+      v = tokens[i++] === "×" ? v * factor() : v / factor();
+    return v;
+  };
+  return product();
+}
+
+/** 보기 글에 든 셈의 값(「=」·「:」로 이은 것마다). 줄이지 않는다는 말은 1 */
+function valuesIn(choice: string): bigint[] {
+  if (/그대로|여전히/.test(choice)) return [1n];
+  const math = choice.match(/\((÷\d+)\)/)?.[1] ?? choice.split("→").at(-1);
+  return (math as string)
+    .split(/[=:]/)
+    .filter((part) => /\d/.test(part) && !part.includes("…"))
+    .map(calculate);
+}
+
 describe("경우의 수", () => {
   it.each([2, 3, 4, 5] as const)("%d×%d는 알려진 값과 같다", (n) => {
     expect(COUNT_PLANS[n].total.toString()).toBe(KNOWN[n]);
@@ -54,12 +98,23 @@ describe("경우의 수", () => {
     }
   });
 
-  it("고를 것의 답 자리가 있다", () => {
-    for (const plan of Object.values(COUNT_PLANS)) {
+  it("보기의 셈을 계산하면 정답만 그 단계의 값과 같다", () => {
+    for (const plan of Object.values(COUNT_PLANS))
       for (const s of plan.steps) {
-        expect(s.choices[s.answer]).toBeDefined();
+        expect(valuesIn(s.expr), s.question).toEqual([s.value]);
+        const right = s.choices.filter((c) =>
+          valuesIn(c).every((v) => v === s.value),
+        );
+        expect(right, s.question).toEqual([s.choices[s.answer]]);
       }
-    }
+  });
+
+  it("보기의 셈 읽기: 등호로 이은 셈, 괄호 속 나눗셈, 말로 쓴 1", () => {
+    expect(valuesIn("8! = 8×7×…×1 = 40,320")).toEqual([40320n, 40320n]);
+    expect(valuesIn("÷(4!)⁶ = ÷24⁶")).toEqual([24n ** 6n, 24n ** 6n]);
+    expect(valuesIn("24가지: 윗면 6 × 앞면 4")).toEqual([24n, 24n]);
+    expect(valuesIn("2가지만 된다(÷2)")).toEqual([2n]);
+    expect(valuesIn("그대로")).toEqual([1n]);
   });
 
   it("조각 수가 엔진과 같다", () => {

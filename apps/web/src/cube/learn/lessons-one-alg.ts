@@ -600,7 +600,7 @@ const yellowCross: Lesson = {
     {
       kind: "quiz",
       body: "점에서 공식을 한 번 치면 늘 앞과 오른쪽에 ㄱ자가 생겨요. U2로 뒤와 왼쪽에 두고 두 번 더 치면 십자예요.",
-      setup: flip(`U2 ${EO_ELL}`),
+      setup: flip(EO_DOT),
       mask: "ll-cross",
       quiz: {
         question: "점에서 시작하면 공식을 모두 몇 번 칠까요?",
@@ -721,7 +721,7 @@ const edgePlace: Lesson = {
         question: "하나만 맞는 방향이 없으면 먼저 어떻게 할까요?",
         choices: [
           "하나도 안 맞게 윗면을 돌리고 공식을 한 번 쳐요",
-          "둘이 맞게 윗면을 돌리고 공식을 한 번 쳐요",
+          "하나만 맞는 방향을 찾아 윗면을 더 돌려요",
         ],
         answer: 0,
         why: "하나도 안 맞는 자리에서 한 번 치면 하나만 맞는 모양이 생겨요. 그다음은 하나일 때처럼 해요.",
