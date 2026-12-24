@@ -8,8 +8,15 @@ const HINT_AFTER_MS = 15_000;
 /**
  * 방에 이어지는 중 문구(마이티·하트 공통). 기기끼리 바로 잇기(WebRTC)가 막힌 망에서는
  * 끝없이 기다리기만 하므로, 참가자가 오래 기다리면 무엇을 해 볼지 알려 준다.
+ * `mayRefuse`: 시작했거나 자리가 다 차면 앉히지 않는 방. 예전 화면의 방장이 한 거절은 믿을 수 없어 이 안내로만 알린다
  */
-export function ConnectingNotice({ isHost }: { isHost: boolean }) {
+export function ConnectingNotice({
+  isHost,
+  mayRefuse = false,
+}: {
+  isHost: boolean;
+  mayRefuse?: boolean;
+}) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (isHost) return;
@@ -34,6 +41,12 @@ export function ConnectingNotice({ isHost }: { isHost: boolean }) {
               한쪽이라도 휴대폰 데이터로 바꿔 보세요.
             </li>
             <li>방장 화면이 켜져 있는지, 링크가 맞는지 확인해 보세요.</li>
+            {mayRefuse && (
+              <li>
+                이미 시작했거나 자리가 다 찬 방일 수도 있어요. 방장에게
+                물어보세요.
+              </li>
+            )}
           </ul>
         </div>
       )}

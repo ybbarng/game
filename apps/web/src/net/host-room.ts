@@ -48,6 +48,8 @@ import {
 import {
   createHostIdentity,
   type HostIdentity,
+  type Refusal,
+  refusalStatement,
   restoreHostIdentity,
   welcomeStatement,
 } from "./identity";
@@ -267,6 +269,8 @@ export class HostRoom<
   private readonly kickedTokens = new Set<string>();
   match: LocalMatch<Rules, State, View, ActionT, Event, Extra> | null = null;
   private joinQueue: Promise<void> = Promise.resolve();
+  /** `joinQueue`에 선 요청, 연결마다 하나 */
+  private readonly waitingJoins = new Map<string, JoinRequest>();
   /**
    * 나간 연결(같은 아이디로 다시 들어오면 지운다). 입장 처리는 토큰 확인을 기다리는 동안
    * 그 연결이 나갈 수 있다. 나가는 신호는 아직 앉지 않은 연결이라 무시되므로, 기다림 뒤에
@@ -1063,8 +1067,7 @@ export class HostRoom<
     // 인원이 줄면 넘치는 자리의 참가자는 내보낸다.
     for (const seat of [...this.guests.keys()]) {
       if (seat >= this.kit.playerCount(rules)) {
-        const guest = this.guests.get(seat);
-        if (guest?.peerId) this.send({ t: "full" }, guest.peerId);
+        this.turnOut("full", seat);
         this.vacate(seat);
       }
     }
@@ -1108,10 +1111,16 @@ export class HostRoom<
     this.kickedTokens.add(guest.token);
     if (guest.peerId) {
       this.kickedPeers.add(guest.peerId);
-      this.send({ t: "kicked" }, guest.peerId);
+      this.turnOut("kicked", seat);
     }
     this.vacate(seat);
     this.broadcastLobby();
+  }
+
+  /** 앉아 있던 사람에게 자리가 없어졌다고 알린다. 아직 환영하지 못한 사람에게는 `answerJoin`이 서명해 답한다 */
+  private turnOut(kind: Refusal, seat: number): void {
+    const peerId = this.guests.get(seat)?.peerId;
+    if (peerId && !this.comers.has(seat)) this.send({ t: kind }, peerId);
   }
 
   /** 대기실을 닫고 게임을 시작한다. 참가자의 비밀 값을 모아 시드를 만든다 */
@@ -1686,19 +1695,26 @@ export class HostRoom<
           for (const l of this.incidentListeners) l(notice);
         break;
       }
-      case "join":
-        // 입장 요청은 하나씩 처리한다. 동시에 처리하면 한 연결이 여러 자리를 받을 수 있다.
-        this.joinQueue = this.joinQueue.then(() =>
-          this.onJoin(
-            from,
-            typeof message.name === "string" ? message.name : "손님",
-            typeof message.tokenProof === "string" ? message.tokenProof : null,
-            typeof message.commit === "string" ? message.commit : "",
-            typeof message.nonce === "string" ? message.nonce : null,
-            message.used === true,
-          ),
-        );
+      case "join": {
+        // 입장 요청은 하나씩 처리한다. 동시에 처리하면 한 연결이 여러 자리를 받을 수 있다. 줄에는 연결마다 마지막
+        // 요청만 둔다(참가자는 마지막에 보낸 값에 대한 답만 듣는다)
+        const queued = this.waitingJoins.has(from);
+        this.waitingJoins.set(from, [
+          from,
+          typeof message.name === "string" ? message.name : "손님",
+          typeof message.tokenProof === "string" ? message.tokenProof : null,
+          typeof message.commit === "string" ? message.commit : "",
+          typeof message.nonce === "string" ? message.nonce : null,
+          message.used === true,
+        ]);
+        if (queued) break;
+        this.joinQueue = this.joinQueue.then(() => {
+          const request = this.waitingJoins.get(from) as JoinRequest;
+          this.waitingJoins.delete(from);
+          return this.onJoin(...request);
+        });
         break;
+      }
       case "reveal": {
         const seat = this.seatOf(from);
         const guest = seat === null ? undefined : this.guests.get(seat);
@@ -1822,25 +1838,50 @@ export class HostRoom<
   ): Promise<HostMessage<View, Event, ActionT>> {
     const game = this.gameNo > 1 ? { gameNo: this.gameNo } : {};
     if (nonce === null) return { t: "welcome", seat, token, ...game };
-    const identity = await this.identity;
-    const dtls = await connectionFingerprints(this.transport, peerId);
-    const sig = await identity.sign(
+    const proof = await this.prove(peerId, (dtls) =>
       welcomeStatement({
         game: this.kit.id,
         nonce,
         peerId,
         seat,
         token,
-        dtls: dtls ? { host: dtls.local, guest: dtls.remote } : null,
+        dtls,
       }),
     );
+    return { t: "welcome", seat, token, proof, ...game };
+  }
+
+  /** 이 연결에 하는 말에 방장 서명을 붙인다. 기다리는 사이 연결이 나갔으면 받을 사람이 없으니 바로 돌아온다 */
+  private async prove(
+    peerId: string,
+    statement: (dtls: { host: string; guest: string } | null) => string,
+  ): Promise<{ key: string; sig: string }> {
+    const identity = await this.identity;
+    const found = await connectionFingerprints(this.transport, peerId, () =>
+      this.gone.has(peerId),
+    );
+    const dtls = found ? { host: found.local, guest: found.remote } : null;
     return {
-      t: "welcome",
-      seat,
-      token,
-      proof: { key: identity.publicKey, sig },
-      ...game,
+      key: identity.publicKey,
+      sig: await identity.sign(statement(dtls)),
     };
+  }
+
+  /** 앉히지 않는다고 답한다. 처음 온 사람은 누가 방장인지 몰라 서명이 있어야 듣는다 */
+  private async refuse(
+    kind: Refusal,
+    peerId: string,
+    nonce: string | null,
+  ): Promise<true> {
+    if (nonce === null) {
+      this.send({ t: kind }, peerId);
+      return true;
+    }
+    const proof = await this.prove(peerId, (dtls) =>
+      refusalStatement({ game: this.kit.id, nonce, peerId, kind, dtls }),
+    );
+    if (!this.gone.has(peerId)) this.send({ t: kind, proof }, peerId);
+    return true;
   }
 
   /**
@@ -1865,12 +1906,10 @@ export class HostRoom<
     let kickedToken = false;
     for (const token of this.kickedTokens)
       if (await matches(token)) kickedToken = true;
-    if (this.kickedPeers.has(peerId) || kickedToken) {
-      this.send({ t: "kicked" }, peerId);
-      return true;
-    }
-    // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않는다(gone 설명)
+    // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않고 답도 하지 않는다(gone 설명)
     if (this.gone.has(peerId)) return true;
+    if (this.kickedPeers.has(peerId) || kickedToken)
+      return this.refuse("kicked", peerId, nonce);
     // 이미 앉은 연결이면 새 자리를 주지 않는다(한 연결로 여러 자리). 방장이 끊김을 몰랐을 뿐 그사이 보낸 것은 닿지
     // 않았을 수 있으니, 토큰으로 돌아온 사람과 똑같이 놓친 것을 보낸다.
     let back = this.seatOf(peerId);
@@ -1909,18 +1948,12 @@ export class HostRoom<
       }
     // 토큰을 견주는 사이 내보낸 사람이면 새 자리에 앉히지 않는다.
     if (changed()) return false;
-    if (this.told) {
-      this.send({ t: "full" }, peerId);
-      return true;
-    }
+    if (this.told) return this.refuse("full", peerId, nonce);
     const free = Array.from(
       { length: this.kit.playerCount(this.rules) },
       (_, s) => s,
     ).find((s) => s !== 0 && !this.guests.has(s));
-    if (free === undefined) {
-      this.send({ t: "full" }, peerId);
-      return true;
-    }
+    if (free === undefined) return this.refuse("full", peerId, nonce);
     if (this.gone.has(peerId)) return true;
     const newToken = randomId(24);
     const guest: GuestSeat = {
@@ -1935,13 +1968,14 @@ export class HostRoom<
     this.names.set(free, name.trim().slice(0, 12) || "손님");
     this.comers.add(free);
     const welcome = await this.welcome(peerId, free, newToken, nonce);
-    // 서명하는 사이 내보냈거나 나갔으면 환영하지 않는다(내보냈다는 말은 이미 했다).
     if (this.guests.get(free) === guest) {
       this.comers.delete(free);
       this.send(welcome, peerId);
-    } else if (this.told && !this.kickedPeers.has(peerId))
-      // 기다리다 못해 이 사람 없이 시작했다.
-      this.send({ t: "full" }, peerId);
+    } else {
+      // 서명하는 사이 내보냈거나, 규칙을 바꿔 자리가 없어졌거나, 기다리다 못해 이 사람 없이 시작했다.
+      const kicked = this.kickedPeers.has(peerId);
+      await this.refuse(kicked ? "kicked" : "full", peerId, nonce);
+    }
     this.broadcastLobby();
     return true;
   }
