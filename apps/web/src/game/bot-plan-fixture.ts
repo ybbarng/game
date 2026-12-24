@@ -8,7 +8,15 @@ import { MATGO_RULES } from "@game/gostop-engine";
 import { heartsIntermediateBot } from "@game/hearts-ai";
 import { type HeartsRules, WINDOWS_RULES } from "@game/hearts-engine";
 import { STANDARD_RULES as JANGGI_RULES } from "@game/janggi-engine";
-import { createRng, presetRules } from "@game/mighty-engine";
+import {
+  type Action,
+  createMatch,
+  createRng,
+  createScenario,
+  type MatchState,
+  presetRules,
+  step,
+} from "@game/mighty-engine";
 import { STANDARD_RULES as MINHWATU_RULES } from "@game/minhwatu-engine";
 import { STANDARD_RULES as NYRONGPPONG_RULES } from "@game/nyrongppong-engine";
 import { STANDARD_RULES as OMOK_RULES } from "@game/omok-engine";
@@ -53,8 +61,13 @@ import { mightyKit } from "./mighty-kit";
 export const PRINTS: Readonly<
   Record<string, Readonly<Record<number, string>>>
 > = {
-  // 2: 조커콜 가리기(PR #321, 2026-11-17)
-  mighty: { 1: "0dac799a1d6e1907", 2: "b95fc6345c0bdcd9" },
+  // 2: 조커콜 가리기(PR #321, 2026-11-17) · 3: 둘이 하는 판의 공약과 요령(2026-12-24). 다섯 명 판만 두면 2와 3이 같아
+  // (b95fc6345c0bdcd9) 장면(`scenes`)을 더하고 1과 2도 그때의 컴퓨터로 새로 쟀다
+  mighty: {
+    1: "a06a87c53c65b5c5",
+    2: "d5ea55684ae960f0",
+    3: "ca5d64bcd6e55c62",
+  },
   // 2: 고수가 문 슛이 없는 규칙에서는 막지 않고, ◆J 옵션에서는 벌점 카드만 보고 막음(2026-12-23). 기본 규칙만 두면
   // 1과 2가 같아(ec73feddd42ca178) 장면(`scenes`)을 더하고 1도 새로 쟀다
   hearts: { 1: "0cb0be9ff8383753", 2: "cb0d13accce10626" },
@@ -90,6 +103,38 @@ export interface PlanCase {
    * 걸음 수를 늘려도 지문이 갈리지 않는 고침을 잡으려고 둔다(윷 지나온 길, 2026-12-09)
    */
   scenes?: () => unknown[];
+}
+
+/**
+ * 마이티: 지문을 재는 판은 다섯 명이라, 둘이 하는 판의 세 국면을 둔다. 컴퓨터에 묻지 않고 만들어 컴퓨터를 고쳐도 같은 국면이다.
+ * - 처음 부르는 사람의 공약과, 당선된 뒤의 바닥 카드 교환
+ * - 조커콜 카드로 상대의 조커를 부를 수 있는 선
+ */
+function mightyScenes(): unknown[] {
+  const rules = presetRules("standard2");
+  const act = (state: MatchState, action: Action): MatchState => {
+    const result = step(state, state.round.turn as number, action);
+    if (!result.ok) throw new Error(`마이티 장면: ${result.error}`);
+    return result.state;
+  };
+  let { state } = createMatch({ rules, seed: 20261224 });
+  while (state.round.phase === "pick")
+    state = act(state, { type: "pick", index: 0 });
+  const election = state;
+  state = act(state, { type: "bid", goal: { kiruda: "S", score: 9 } });
+  const exchange = act(state, { type: "pass" });
+  const jokerCall = createScenario({
+    rules,
+    phase: "play",
+    declarer: 0,
+    goal: { kiruda: "H", score: 9 },
+    hands: [
+      ["C3", "H9", "H5", "D7", "S4", "S6"],
+      ["JK", "HQ", "C9", "D2", "D8", "S9"],
+    ],
+    trickIndex: 7,
+  });
+  return [election, exchange, jokerCall];
 }
 
 /** 윷: 4번 칸 말과 뒷모 지름길로 와 방에 선 말, 모은 결과 걸. 방 말의 지나온 길로 남은 던지기를 재야 중수가 4번 칸 말을 민다 */
@@ -164,6 +209,7 @@ export const CARD_CASES: PlanCase[] = [
     levels: [0, 1, 2],
     every: { 2: 150 },
     steps: 3000,
+    scenes: mightyScenes,
   },
   {
     kit: heartsKit,

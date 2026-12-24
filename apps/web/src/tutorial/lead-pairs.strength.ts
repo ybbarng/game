@@ -4,7 +4,8 @@
  * `GROUP=a pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/tutorial/lead-pairs.strength.ts`
  * (`GROUP=b`도). 그냥 돌리면 다시 재서 기록과 같은지 보고, `UPDATE=1`을 주면 기록 파일 `lead-pairs-<묶음>.json`(시험만 읽는다)을
  * 새로 쓴다. `ONLY=firstMightyAce`처럼 주면 그 자리만 재서 요약을 찍고 기록과 견주지 않는다.
- * 단위 시험은 기록이 지금 소스 지문에 맞는지, 글이 기록과 맞는지 본다.
+ * 단위 시험은 기록이 지금 소스 지문에 맞는지, 글이 기록과 맞는지 본다. 다섯 명 판의 수가 그대로인데 소스만 바뀌었으면 지문을
+ * 손으로 고치지 않고 `restamp.strength.ts`로 뽑은 판을 다시 둬 확인하고 갱신한다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 

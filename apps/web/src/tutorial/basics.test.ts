@@ -58,8 +58,8 @@ import { guessMissesEnough, optionShortcutHits } from "./option-shortcuts";
 const RULES = presetRules("standard5");
 
 describe("bench 기록", () => {
-  it("기록은 지금 소스 지문으로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
-    expect(basicsSourceCount()).toBe(34);
+  it("기록은 지금 소스 지문으로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다. 수가 그대로면 restamp.strength.ts)", () => {
+    expect(basicsSourceCount()).toBe(35);
     expect(RECORD.source).toBe(basicsSourceHash());
   });
 
