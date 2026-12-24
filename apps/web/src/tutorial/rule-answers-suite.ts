@@ -12,6 +12,7 @@ import {
   type GameEvent,
   isDealMiss,
   isJoker,
+  isValidBid,
   jokerCallOf,
   type MatchState,
   playableCards,
@@ -49,6 +50,7 @@ import {
   type CallOutcome,
   JOKER_STEP_DATA,
   type JokerProblem,
+  type TrickScene,
 } from "./joker-lessons";
 import {
   FIRST_STEP_DATA,
@@ -70,6 +72,11 @@ import {
 } from "./odds-lessons";
 import { isCompare } from "./odds-quiz";
 import { plainAnswer } from "./plain-answers-suite";
+import {
+  ROOM_STEP_DATA,
+  type RoomProblem,
+  roomRules,
+} from "./room-rules-lessons";
 import { RUFF_STEP_DATA } from "./ruff-lessons";
 import {
   bidCountAnswer,
@@ -97,12 +104,15 @@ export class NotPlayed extends Error {}
 
 /* ---------- 조커·조커콜 ---------- */
 
-const contextOf = (p: JokerProblem, rules: RuleSet): TrickContext => ({
+/** 장면이 있는 문제. 「마이티와 조커」·「조커콜」·「방마다 다른 규칙」이 함께 쓴다 */
+type WithScene = { scene: TrickScene };
+
+const contextOf = (p: WithScene, rules: RuleSet): TrickContext => ({
   rules,
   kiruda: p.scene.kiruda,
   trickIndex: p.scene.turn - 1,
 });
-const trickOf = (p: JokerProblem): TrickCards => ({
+const trickOf = (p: WithScene): TrickCards => ({
   cards: p.scene.played,
   jokerSuit: p.scene.suit ?? null,
   jokerCalled: p.scene.called ?? false,
@@ -110,18 +120,18 @@ const trickOf = (p: JokerProblem): TrickCards => ({
 
 /** 그 판에서 이 손으로 낼 수 있는 카드 */
 export const jokerPlayable = (
-  p: JokerProblem,
+  p: WithScene,
   hand: readonly Card[],
   rules: RuleSet = STANDARD,
 ) => playableCards(contextOf(p, rules), hand, trickOf(p));
 
 /** 그 턴을 이긴 카드 */
-export const jokerWinner = (p: JokerProblem, rules: RuleSet = STANDARD) =>
+export const jokerWinner = (p: WithScene, rules: RuleSet = STANDARD) =>
   p.scene.played[trickWinnerIndex(contextOf(p, rules), trickOf(p))] as Card;
 
 /** 엔진으로 두어 본 조커콜: ♣3으로 외칠 수 있는지, 외치면 다른 사람의 조커가 나오는지 */
 export function callOutcome(
-  p: Extract<JokerProblem, { ask: "call" }>,
+  p: Pick<Extract<JokerProblem, { ask: "call" }>, "scene" | "joker">,
   rules: RuleSet = STANDARD,
   joker = p.joker,
 ): CallOutcome {
@@ -182,6 +192,37 @@ const jokerAnswer = (p: JokerProblem, rules: RuleSet): unknown => {
   if (p.ask === "playable") return [...jokerPlayable(p, p.hand, rules)].sort();
   return p.ask === "winner" ? jokerWinner(p, rules) : callOutcome(p, rules);
 };
+
+/* ---------- 방마다 다른 규칙 ---------- */
+
+/** 「방마다 다른 규칙」 문제의 답을 이 규칙으로 구한다 */
+export function roomAnswer(p: RoomProblem, rules: RuleSet): unknown {
+  switch (p.ask) {
+    case "playable":
+      return [...jokerPlayable(p, p.hand, rules)].sort();
+    case "winner":
+      return jokerWinner(p, rules);
+    case "call":
+      return callOutcome(p, rules);
+    case "lowest": {
+      const { kiruda, before } = p;
+      const bids = Array.from({ length: 25 }, (_, i) => i + 1);
+      return bids.find((score) => isValidBid(rules, before, { kiruda, score }));
+    }
+    case "points":
+      return scoreRound({
+        rules,
+        goal: { kiruda: "S", score: 14 },
+        players: [0, 1, 2, 3, 4],
+        declarer: 0,
+        friend: 1,
+        noFriendDeclared: false,
+        scoredBySeat: [p.won, 0, 20 - p.won - p.buried, 0, 0],
+        discardedPoints: p.buried,
+        money: [100, 100, 100, 100, 100],
+      }).rulingPoints;
+  }
+}
 
 /* ---------- 선거 ---------- */
 
@@ -641,6 +682,9 @@ export function answerUnder(
 ): ((rules: RuleSet) => unknown) | null {
   const joker = JOKER_STEP_DATA.get(quiz);
   if (joker) return (rules) => jokerAnswer(joker, rules);
+  // 물음이 방의 규칙을 보이니, 푸는 사람이 어느 방에 있든 답이 같다
+  const room = ROOM_STEP_DATA.get(quiz);
+  if (room) return () => roomAnswer(room, roomRules(room.room));
   const bid = ELECTION_STEP_DATA.get(quiz);
   if (bid) return (rules) => electionAnswer(bid, rules);
   const score = SCORE_STEP_DATA.get(quiz);

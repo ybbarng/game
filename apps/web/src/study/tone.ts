@@ -18,8 +18,12 @@ export const sentencesOf = (text: string) =>
     .split(/(?<=[.!?])(?<!^\d{1,2}\.)\s+/)
     .filter((s) => s !== "");
 
+/** 앞 문장과 다음 문장이 빈칸 없이 붙었는가(「…떼요.윗면을 돌려요.」) */
+export const GLUED_SENTENCE = /[요죠][.!?][가-힣♠◆♥♣「]/;
+
 /** 문장 하나가 어긋났으면 그 까닭, 맞으면 null */
 export function sentenceProblem(sentence: string): string | null {
+  if (GLUED_SENTENCE.test(sentence)) return "마침표 뒤 빈칸 없음";
   if (!/[.!?]$/.test(sentence)) return "마침표 없음";
   if (!sentence.endsWith(".")) return null;
   let body = sentence.slice(0, -1).trim();
