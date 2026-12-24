@@ -13,7 +13,6 @@ const IDS = [0, 1, 2];
 /** 1번이 나눠 받은 자리 */
 const SLOT = 4;
 const DIFFERENT = `자리 ${SLOT}의 카드를 여는 값을 앞서 낸 것과 다르게 냈어요.`;
-const BAD_PROOF = "넘겨준 카드를 여는 값의 증명이 맞지 않아요.";
 
 type Keys = Extract<FairWire, { k: "keys" }>;
 type Handover = Extract<FairWire, { k: "handover" }>;
@@ -172,10 +171,14 @@ describe("1번이 2번에게 카드를 넘기는 판", () => {
     host.receive(wrongKeyOfFirst(1), 1);
     await settle();
     expect(host.open(1, SLOT)).toBeNull();
-    problems.length = 0;
     await passAndPlay();
     expect(host.open(1, SLOT)).toBe(card);
-    expect(problems).toEqual([[0, DIFFERENT, 1]]);
+    // 1번의 값에는 증명이 없어, 카드가 열리지 않았을 때는 누구라고 말하지 못한다
+    expect(problems).toEqual([
+      [0, expect.stringContaining("확인하는 중"), null],
+      [0, expect.stringContaining("누가 했는지 가리지 못했어요."), null],
+      [0, DIFFERENT, 1],
+    ]);
   });
 
   it("방장이 전해 준 「2번이 대신 낸 값」은 2번이 직접 낸 값으로 바꾼다", async () => {
@@ -187,35 +190,68 @@ describe("1번이 2번에게 카드를 넘기는 판", () => {
     expect(host.open(1, SLOT)).toBe(card);
   });
 
-  it.each([
-    [
-      "틀린 증명을 붙이면",
-      BAD_PROOF,
-      (m: Handover): Handover => ({
-        ...m,
-        ...(m.proofs
-          ? { proofs: m.proofs.map(([slot, proof]) => [slot, spoil(proof)]) }
-          : {}),
+  it("1번이 앞서 준 것과 다른 값을 다시 주면, 받은 2번이 그때 1번을 짚고 카드는 그대로 쓴다", async () => {
+    const { owner, other, card, problems, settle } = await dealt(
+      true,
+      (message) =>
+        message.k === "handover" && message.proofs
+          ? { ...message, keys: [[SLOT, "1"]] }
+          : message,
+    );
+    owner.handover(1, [SLOT], 2);
+    await settle();
+    expect(problems).toEqual([
+      [2, DIFFERENT.replace("냈어요", "줬어요").replace("낸 것", "준 것"), 1],
+    ]);
+    expect(other.myCards(1).get(SLOT)).toBe(card);
+  });
+
+  /** 2번이 1번의 카드를 내며 옮겨 실은 증명들 */
+  const watchCarried = () => {
+    const carried: unknown[] = [];
+    const rewrite =
+      (change: (m: Handover) => Handover) =>
+      (message: FairWire, from: number): FairWire => {
+        if (message.k === "handover") return change(message);
+        if (from === 2 && message.k === "keys" && message.of === 1)
+          carried.push(message.proofs);
+        return message;
+      };
+    return { carried, rewrite };
+  };
+  const spoiled = (m: Handover): Handover => ({
+    ...m,
+    ...(m.proofs
+      ? { proofs: m.proofs.map(([slot, proof]) => [slot, spoil(proof)]) }
+      : {}),
+  });
+
+  it("넘겨받은 증명이 맞지 않아도 카드가 열리면, 아무도 짚지 않고 그 증명 없이 카드를 낸다", async () => {
+    const { carried, rewrite } = watchCarried();
+    const room = await dealt(true, rewrite(spoiled));
+    await room.passAndPlay();
+    expect(room.host.open(1, SLOT)).toBe(room.card);
+    expect(room.problems).toEqual([]);
+    expect(carried).toEqual([undefined]);
+  });
+
+  it("맞는 증명을 받은 뒤 맞지 않는 증명이 다시 와도, 아무도 짚지 않고 처음 증명과 함께 카드를 낸다", async () => {
+    const { carried, rewrite } = watchCarried();
+    let proof: unknown;
+    const room = await dealt(
+      true,
+      rewrite((m) => {
+        if (proof) return spoiled(m);
+        proof = m.proofs?.[0]?.[1];
+        return m;
       }),
-    ],
-    [
-      "앞서 준 것과 다른 값을 다시 주면",
-      DIFFERENT.replace("냈어요", "줬어요").replace("낸 것", "준 것"),
-      (m: Handover): Handover => (m.proofs ? { ...m, keys: [[SLOT, "1"]] } : m),
-    ],
-  ])(
-    "1번이 넘기는 카드에 %s, 받은 2번이 그때 1번을 짚고 카드는 그대로 쓴다",
-    async (_name, reason, change) => {
-      const { owner, other, card, problems, settle } = await dealt(
-        true,
-        (message) => (message.k === "handover" ? change(message) : message),
-      );
-      owner.handover(1, [SLOT], 2);
-      await settle();
-      expect(problems).toEqual([[2, reason, 1]]);
-      expect(other.myCards(1).get(SLOT)).toBe(card);
-    },
-  );
+    );
+    room.owner.handover(1, [SLOT], 2);
+    await room.settle();
+    await room.passAndPlay();
+    expect(room.problems).toEqual([]);
+    expect(carried).toEqual([[{ round: 0, proof }]]);
+  });
 
   it("방장이 전해 준 「1번이 카드를 넘긴다」는 메시지는 받지 않는다", async () => {
     const { other, settle } = await dealt(true);

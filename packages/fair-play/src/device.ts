@@ -200,10 +200,19 @@ interface DealCtx {
   mine: Map<number, Card>;
   initial: Card[];
   done: Set<string>;
-  /** 넘겨받은 카드: 자리 → 넘겨준 기기와 그 열쇠, 그 열쇠 증명. `refused`는 받은 증명이 틀려 버렸다는 표시다 */
+  /**
+   * 넘겨받은 카드: 자리 → 넘겨준 기기와 그 열쇠, 그 열쇠 증명. `proven`은 증명을 확인해 맞았다는, `refused`는 틀려 버렸다는
+   * 표시다
+   */
   handed: Map<
     number,
-    { of: number; key: bigint; proof?: KeyProof; refused?: true }
+    {
+      of: number;
+      key: bigint;
+      proof?: KeyProof;
+      proven?: true;
+      refused?: true;
+    }
   >;
   /** 다시 잠그는 단계의 V(`${round}:${index}` → V) */
   commitments: Map<string, bigint>;
@@ -641,8 +650,14 @@ export class FairDevice {
           );
           continue;
         }
-        const proof = proofs.get(slot) ?? before?.proof;
-        ctx.handed.set(slot, { of: from, key, ...(proof ? { proof } : {}) });
+        // 맞다고 본 증명이 있으면 새로 온 것으로 바꾸지 않는다.
+        const proof = before?.proven ? undefined : proofs.get(slot);
+        ctx.handed.set(slot, {
+          ...before,
+          of: from,
+          key,
+          ...(proof ? { proof } : {}),
+        });
         ctx.owners.set(slot, this.id);
         ctx.party.mySlots.add(slot);
         slots.push(slot);
@@ -656,7 +671,8 @@ export class FairDevice {
   }
 
   /**
-   * 넘겨받은 증명을 확인한다. 틀리면 준 사람을 알리고, 그 증명은 버려 내가 카드를 낼 때 옮겨 싣지 않는다. 증명은 열쇠보다 늦게
+   * 넘겨받은 증명을 확인한다. 틀리면 버려 내가 카드를 낼 때 옮겨 싣지 않는다. 준 사람을 짚지는 않는다: 내가 가진 섞은 덱이 그
+   * 사람의 것과 다르면 맞게 만든 증명도 내게는 틀리다. 카드가 열리지 않을 때 `report`가 누구인지 찾는다. 증명은 열쇠보다 늦게
    * 오기도 해, 올 때마다 본다. 아직 섞기가 끝나지 않은 자리는 자리가 생긴 뒤에 본다
    */
   private async checkHanded(
@@ -666,7 +682,7 @@ export class FairDevice {
     for (const slot of slots) {
       const handed = ctx.handed.get(slot);
       const round = this.roundOf(ctx, slot);
-      if (!handed?.proof || round === null) continue;
+      if (!handed?.proof || handed.proven || round === null) continue;
       const { of, key, proof } = handed;
       const rec: ProofRecord = {
         device: of,
@@ -677,16 +693,12 @@ export class FairDevice {
         told: false,
       };
       this.record(ctx, rec);
-      if ((await this.checkRecord(ctx, rec)) !== false) continue;
-      ctx.handed.set(slot, { of, key, refused: true });
-      const culprit = this.blamableFor(ctx, of, rec);
-      if (culprit !== null)
-        this.emit(
-          "problem",
-          ctx.id,
-          "넘겨준 카드를 여는 값의 증명이 맞지 않아요.",
-          culprit,
-        );
+      const right = await this.checkRecord(ctx, rec);
+      if (right === false) ctx.handed.set(slot, { of, key, refused: true });
+      if (right !== true) continue;
+      ctx.handed.set(slot, { of, key, proof, proven: true });
+      // 앞서 틀렸던 증명이 남아 있으면 맞는 것으로 바꾼다.
+      ctx.proofs.set(`${slot}:${of}`, rec);
     }
   }
 
@@ -897,7 +909,10 @@ export class FairDevice {
     return this.missingFrom(deal).filter((device) => device !== this.id);
   }
 
-  /** 다른 기기가 모두 이 판의 열쇠를 다 냈다. 본인에게 직접 받은 것만 센다(방장이 전해 준 말로는 참이 되지 않는다) */
+  /**
+   * 다른 기기의 열쇠를 모두 받았다. 직접 받은 것만 센다(방장이 전해 준 말로는 참이 되지 않는다). 넘겨받은 사람이 대신 낸 것도
+   * 직접 받은 것이다
+   */
   othersOpened(deal: number): boolean {
     const ctx = this.deals.get(deal);
     return (
