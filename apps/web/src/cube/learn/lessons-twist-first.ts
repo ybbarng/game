@@ -767,7 +767,7 @@ const edgeFlip: Lesson = {
     {
       kind: "quiz",
       body: "점에서 공식을 한 번 치면 늘 가로 일자가 생겨요. U로 세우고 두 번 더 치면 십자예요.",
-      setup: flip(`U ${EO_LINE}`),
+      setup: flip(EO_DOT),
       mask: "ll-cross",
       quiz: {
         question: "점에서 시작하면 공식을 모두 몇 번 칠까요?",
@@ -841,7 +841,7 @@ const edgePlace: Lesson = {
       sheet: "beginner-tf-ep",
       quiz: {
         question:
-          "지금은 앞과 왼쪽 엣지 블럭이 제자리예요. 둘이 이웃해 있으면 무엇을 할까요?",
+          "지금은 앞과 왼쪽 엣지 블럭이 제자리예요. 공식을 한 번만 쳐서 넷을 다 맞추려면 먼저 무엇을 할까요?",
         choices: ["U'를 한 번 더 돌려 하나만 맞게 해요", "그대로 공식을 쳐요"],
         answer: 0,
         why: "이웃한 둘에서 U'를 한 번 더 돌리면 하나만 맞아요. 그 하나를 뒤에 두고 쳐요.",
@@ -1190,7 +1190,7 @@ const place: Lesson = {
       focus: ["URF", "UBR", "ULB"],
       setup: flip(`y ${B}`),
       quiz: {
-        question: "어떻게 쥐고 무엇을 칠까요?",
+        question: "공식을 한 번만 쳐서 다 맞추려면 어떻게 쥐고 무엇을 칠까요?",
         choices: [
           "그대로 공식 A",
           "y로 돌려 쥐어 헤드라이트를 오른쪽 면에 두고 공식 B",

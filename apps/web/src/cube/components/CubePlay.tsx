@@ -164,6 +164,8 @@ export interface CubePlayProps {
    * 그림 밖(키 그림 위)에 겹치지 않게 무대 안에 그린다
    */
   stageCorner?: ReactNode;
+  /** 이 자리에 거울 판이 들어가는지(`useBackView`) */
+  onMirrorFits?: ((fits: boolean) => void) | undefined;
 }
 
 export function CubePlay({
@@ -190,6 +192,7 @@ export function CubePlay({
   glow = null,
   hideKeys = false,
   stageCorner,
+  onMirrorFits,
 }: CubePlayProps) {
   const swap = !!look?.swap;
   const gray = !!look?.gray;
@@ -266,7 +269,7 @@ export function CubePlay({
   };
 
   // 뒷면 보기: 거울이면 3D 장면에 판을 띄운다(「거울」 스위치로 끈다)
-  const back = useBackView(settings.backView, !failed);
+  const back = useBackView(settings.backView, !failed, undefined, onMirrorFits);
   // 화면 높이에 맞추기: 큐브 칸 위 끝(문서 기준)을 잰다. 칸 크기는 위 끝을 바꾸지 않아 재기가 돌지 않는다
   const [stageTop, setStageTop] = useState<number | null>(null);
   useEffect(() => {

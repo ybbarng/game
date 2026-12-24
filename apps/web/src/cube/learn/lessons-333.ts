@@ -1195,15 +1195,15 @@ const firstCorners: Lesson = {
     },
     {
       kind: "quiz",
-      body: "공식을 하다 말고 멈추는 실수를 자주 해요. R' D'까지 치면 흰 십자 엣지 블럭 하나가 잠깐 내려가요. R D까지 끝내면 돌아와요.",
+      body: "공식을 하다 말고 멈추는 실수를 자주 해요. R' D'에서 멈추면 이렇게 흰 십자 엣지 블럭 하나가 내려가 있어요.",
       setup: { alg: "R' D'" },
       mask: "first-layer",
       quiz: {
         question:
           "R' D' R D를 R' D'까지 쳤더니 흰 십자가 흐트러졌어요. 어떻게 할까요?",
-        choices: ["흐트러진 엣지 블럭부터 고쳐요", "그대로 R D까지 끝내요"],
+        choices: ["처음부터 다시 R' D' R D를 쳐요", "그대로 R D까지 끝내요"],
         answer: 1,
-        why: "R D까지 치면 내려간 엣지 블럭이 제자리로 돌아와요.",
+        why: "R D까지 치면 내려간 엣지 블럭이 제자리로 돌아와요. 도중에 처음부터 다시 치면 흐트러진 채로 남아요.",
       },
     },
     {
@@ -1514,7 +1514,7 @@ const yellowCross: Lesson = {
     {
       kind: "quiz",
       body: "점에서 공식을 한 번 치면 늘 앞과 오른쪽에 ㄱ자가 생겨요. U2로 뒤와 왼쪽에 두고 거꾸로 한 번 치면 십자예요.",
-      setup: flip(`U2 ${YELLOW_CROSS_BACK}`),
+      setup: flip(DOT_TO_CROSS),
       mask: "ll-cross",
       quiz: {
         question: "점에서 시작하면 공식을 모두 몇 번 칠까요?",

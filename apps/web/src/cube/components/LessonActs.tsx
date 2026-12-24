@@ -74,7 +74,7 @@ function Status({
       role="status"
       data-act-pass={passed ? "" : undefined}
       className={cn(
-        "min-h-7 rounded-full px-4 py-1 text-center text-sm",
+        "min-h-7 break-keep wrap-anywhere rounded-full px-4 py-1 text-center text-sm",
         passed
           ? "border border-emerald-400/50 bg-emerald-400/15 font-bold text-emerald-300"
           : "text-white/70",
@@ -103,8 +103,11 @@ export function FindPanel({
   onPassed,
   explore = false,
   backView,
+  onMirrorFits,
   done = false,
 }: {
+  /** 이 자리에 거울 판이 들어가는지(`useBackView`) */
+  onMirrorFits?: (fits: boolean) => void;
   lesson: Lesson;
   step: LessonStep;
   start: PuzzleState;
@@ -267,6 +270,7 @@ export function FindPanel({
         onSticker={onSticker}
         marks={marks}
         backView={backView}
+        onMirrorFits={onMirrorFits}
       />
     </div>
   );
@@ -471,6 +475,7 @@ export function LookPanel({
   settings,
   onPassed,
   marks = null,
+  onMirrorFits,
 }: {
   lesson: Lesson;
   step: LessonStep;
@@ -480,6 +485,8 @@ export function LookPanel({
   onPassed: () => void;
   /** 쥐는 기준 조각의 노란 고리(쥐어 보기, 스티커 정체마다) */
   marks?: StickerMarks | null;
+  /** 이 자리에 거울 판이 들어가는지(`useBackView`) */
+  onMirrorFits?: (fits: boolean) => void;
 }) {
   const n = lesson.size;
   const play = usePlay(n, start);
@@ -531,6 +538,7 @@ export function LookPanel({
         settings={settings}
         onMove={onMove}
         onCommand={play.onCommand}
+        onMirrorFits={onMirrorFits}
       />
     </div>
   );

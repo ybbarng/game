@@ -17,6 +17,7 @@ import {
   CORNER_A,
   CORNER_B,
   cornerYellows,
+  EDGE_FLIP,
   edgesMatched,
   edgesUp,
   nextTwistFirstStep,
@@ -187,8 +188,11 @@ describe("고르기 문제의 답 = 그림 상황", () => {
     const line = stateOf(stepWith("333-tf-eo", "일자는 앞뒤로 세워"));
     expect(runTwistFirstStage("eo", line).steps.length).toBe(2);
     const dot = stateOf(stepWith("333-tf-eo", "늘 가로 일자"));
-    // 이 쪽 그림은 점에서 한 번 친 뒤의 가로 일자다
-    expect(edgesUp(dot).sort()).toEqual(["L", "R"]);
+    expect(edgesUp(dot)).toEqual([]);
+    expect(runTwistFirstStage("eo", dot).steps.length).toBe(3);
+    // 본문대로 한 번 치면 가로 일자다
+    const after = applyMoves(3, dot, parseMoves(3, EDGE_FLIP));
+    expect(edgesUp(after).sort()).toEqual(["L", "R"]);
   });
 
   it("엣지 위치 첫 쪽: 제자리 엣지 블럭은 뒤 하나", () => {
