@@ -1138,13 +1138,11 @@ export class GuestRoom<
     from: string,
     message: { t: Refusal; proof?: { key: string; sig: string } },
   ): Promise<boolean> {
-    const isNew = () => this.lastHostId === null;
-    if (!isNew()) return false;
     const signed = await this.isSigned(from, message.proof, (request) =>
       refusalStatement({ ...request, kind: message.t }),
     );
-    // 확인하는 사이 앉았을 수 있다
-    return signed && isNew();
+    // 확인하는 사이 앉았을 수 있어 확인한 뒤에 본다
+    return signed && this.lastHostId === null;
   }
 
   /** 초대 링크의 방장이 이 연결에서 보낸 내 입장 요청에 대고 서명한 문장인가 */
