@@ -21,7 +21,7 @@ import {
   type Clock,
   KEY_WAIT_MS,
   keysLate,
-  OUT_OF_TURN,
+  outOfTurn,
   realClock,
 } from "./clock";
 import {
@@ -729,7 +729,7 @@ export class HeartsHostTable {
     const due = awaitingOpening(state.round)
       ? action.card === TWO_OF_CLUBS
       : state.round.phase === "play" && state.round.turn === seat;
-    if (!due) return OUT_OF_TURN;
+    if (!due) return outOfTurn(() => this.step(state, seat, action));
     if (this.deviceOf(seat) === 0) {
       if (hand.includes(action.card)) return { ok: true, action };
       const slot = slotInHand(hand, cards, action.card);

@@ -4,7 +4,7 @@ import {
   type Clock,
   KEY_WAIT_MS,
   keysLate,
-  OUT_OF_TURN,
+  outOfTurn,
   realClock,
 } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
@@ -625,7 +625,8 @@ export class OnecardHostTable<
     const hand = this.spec.viewOf(state, seat).hand;
     const reveals = this.spec.revealsOf(action);
     if (reveals.length > 0) {
-      if (!this.spec.pendingSeats(state).includes(seat)) return OUT_OF_TURN;
+      if (!this.spec.pendingSeats(state).includes(seat))
+        return outOfTurn(() => this.step(state, seat, action));
       let slots: number[];
       if (this.deviceOf(seat) === 0) {
         slots = [];
