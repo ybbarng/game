@@ -79,7 +79,19 @@ export const TRICK_TABLES: TrickTable[] = [
   },
 ];
 
-/** 참가자 둘과 하다가 마지막 턴에 첫 참가자(`first`)가 열쇠를 모두 낸 방. `spoil`은 시작하기 전에 기기를 고친다 */
+/** 참가자 하나와 여러 판을 할 방을 열고 시작한다 */
+export async function openLongTrickRoom(table: TrickTable): Promise<TrickRoom> {
+  const room = await table.open(1, true);
+  await room.host.start();
+  await mighty.until(() => room.guests[0]?.match != null);
+  return room;
+}
+
+/** 방장이 몇째 판을 하는가 */
+export const trickRoundOf = ({ host }: TrickRoom): number =>
+  host.match?.current().roundNumber ?? 0;
+
+/** 참가자 둘과 하다가 마지막 턴에첫 참가자(`first`)가 열쇠를 모두 낸 방. `spoil`은 시작하기 전에 기기를 고친다 */
 export async function atLastTurn(
   table: TrickTable,
   spoil: (room: TrickRoom) => void = () => {},
@@ -143,6 +155,29 @@ export function reloadTrickGuest(
   fresh.on("incident", (n) => room.incidents.push(n));
   room.guests[index] = fresh;
   return fresh;
+}
+
+/** 첫 참가자가 새로고침하고 새 기기의 첫 화면까지 기다린다 */
+export async function reloadAndRejoin(
+  table: TrickTable,
+  room: TrickRoom,
+): Promise<GuestRoom> {
+  const fresh = reloadTrickGuest(table, room);
+  await mighty.until(() => fresh.match !== null);
+  return fresh;
+}
+
+/** 둘째 판에서 참가자가 새로고침하고 방장이 그만둔 게임의 검증 결과. `spoil`은 새로고침 앞에 방장 기기를 고친다 */
+export async function endAfterReload(
+  table: TrickTable,
+  room: TrickRoom,
+  spoil: (host: never) => void = () => {},
+): Promise<AuditResult[]> {
+  await room.play(() => trickRoundOf(room) === 2);
+  spoil(room.host as never);
+  const audits = auditsOf(await reloadAndRejoin(table, room));
+  room.host.abandon();
+  return verdictIn(room, audits);
 }
 
 export function auditsOf(guest: GuestRoom): AuditResult[] {
