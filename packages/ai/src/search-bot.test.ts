@@ -3,6 +3,7 @@ import {
   createMatch,
   createRng,
   createScenario,
+  deckFor,
   fullDeck,
   presetRules,
   RULE_PRESETS,
@@ -13,8 +14,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { heuristicBot } from "./heuristic-bot";
+import { CAREFUL } from "./persona";
 import {
   createSearchBot,
+  evaluatePlays,
   inferFromPlays,
   sampleHands,
   searchBot,
@@ -47,6 +50,50 @@ function playedScene(plays: [number, Card][]) {
   }
   return current;
 }
+
+describe("수마다의 셈", () => {
+  it("3마 마지막 턴에는 남은 두 장이 정해져 있어, 어떻게 추측해도 셈이 같다", () => {
+    const rules = presetRules("standard3");
+    // 주공이 ◆10을 내는 마지막 턴. 남은 ◆J에 지지만, 3마에 없는 ◆2·◆4~7이 남았다고 보면 이기는 판이 섞인다
+    const hands: Card[][] = [["D10"], ["DJ"], ["D3"]];
+    const discarded: Card[] = ["D8", "D9", "DQ"];
+    const state = createScenario({
+      rules,
+      phase: "play",
+      declarer: 0,
+      goal: { kiruda: "H", score: 12 },
+      trickIndex: 9,
+      hands,
+      discarded,
+    });
+    // 나머지 스물일곱 장은 앞의 아홉 턴에 나왔다: 조커로 ♠를 부른 턴부터 ♠, ♥, ♣, ◆ 차례
+    const left = [...hands.flat(), ...discarded];
+    const out: Card[] = ["JK"];
+    for (const suit of ["S", "H", "C", "D"])
+      out.push(
+        ...deckFor(rules).filter(
+          (c) => suitOf(c) === suit && !left.includes(c),
+        ),
+      );
+    expect(out).toHaveLength(27);
+    state.round.tricks = Array.from({ length: 9 }, (_, i) => ({
+      leader: 0,
+      plays: out.slice(i * 3, i * 3 + 3).map((card, seat) => ({ seat, card })),
+      jokerSuit: i === 0 ? "S" : null,
+      jokerCalled: false,
+      winner: 0,
+    }));
+    const view = viewOf(state, 0);
+    const means = Array.from(
+      { length: 20 },
+      (_, seed) =>
+        evaluatePlays(view, createRng(seed), 1, { ...CAREFUL, memory: 1 })?.[0]
+          ?.mean,
+    );
+    expect(means[0]).toBeTypeOf("number");
+    expect(new Set(means).size).toBe(1);
+  });
+});
 
 describe("낸 카드로 알아내기", () => {
   it("선 무늬를 따라 내지 않은 사람은 그 무늬가 떨어졌다", () => {

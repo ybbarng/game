@@ -88,6 +88,10 @@ export async function reloadGuest(
 ) {
   const { net, clock, random, host, incidents } = room;
   net.disconnect("g0");
+  const tab = old as unknown as { fairStore: { save(saved: never): void } };
+  const { fairStore } = tab;
+  // 닫힌 탭은 하던 계산이 끝나도 더 저장하지 못한다
+  tab.fairStore = { ...fairStore, save: () => {} };
   old.leave();
   const fresh = new GuestRoom({
     kit: nyrongppongRoomKit,
@@ -96,7 +100,7 @@ export async function reloadGuest(
     token: old.token,
     secret: old.secret,
     startFacts: old.startFacts,
-    fairStore: (old as unknown as { fairStore: never }).fairStore,
+    fairStore: fairStore as never,
     clock,
     // 같은 난수면 남긴 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 통과한다
     testRandom: guestRandom(random.child("reloaded"), 0),
