@@ -94,7 +94,7 @@ export type JokerProblem = {
 
 export type CallOutcome = "cannot" | "pulls" | "nothing";
 
-const CALL_OPTIONS: Record<CallOutcome, string> = {
+export const CALL_OPTIONS: Record<CallOutcome, string> = {
   cannot: "조커콜을 외칠 수 없어요",
   pulls: "다른 사람이 조커를 내야 해요",
   nothing: "외칠 수 있지만 조커가 나오지 않아요",

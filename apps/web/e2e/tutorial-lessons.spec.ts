@@ -17,6 +17,7 @@ import { friendWhoLesson } from "../src/tutorial/friend-lessons";
 import { LEAD_LESSON_ID, leadLesson } from "../src/tutorial/lead-lessons";
 import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
+import { ROOM_RULES_LESSON_ID } from "../src/tutorial/room-rules-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Locator, type Page, test } from "./test";
@@ -370,6 +371,7 @@ const TEXT_LESSONS = LESSONS.filter((l) =>
     "election",
     "declarer",
     "score",
+    ROOM_RULES_LESSON_ID,
     BID_COUNT_LESSON_ID,
     BID_VALUE_LESSON_ID,
   ].includes(l.id),
@@ -395,6 +397,9 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
     }
     const table = page.locator("[data-number-table] table");
     await expect(table).toHaveCount(step.table ? 1 : 0);
+    // 「방마다 다른 규칙」은 방 화면과 같은 규칙 목록을 보인다
+    const rules = page.locator("[data-rule-list] dl > div");
+    await expect(rules).toHaveCount(step.room?.diffs.length ?? 0);
     if (step.kind === "explain")
       await expect(
         page.getByRole("heading", { name: step.title }),

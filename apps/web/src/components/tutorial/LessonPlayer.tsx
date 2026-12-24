@@ -12,6 +12,7 @@ import { warmLessons } from "@/tutorial/warm-lessons";
 
 import { CardArt } from "../card-art/CardArt";
 import { ActionButton } from "../panels/common";
+import { RuleDiffList } from "../rules/RuleDiffList";
 import { SAFE_P4 } from "../safe-area";
 import { TermAside } from "../TermHint";
 import type { TutorialKit } from "./kit";
@@ -228,6 +229,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                 <Scene scenario={step.scene} />
               )}
               {step.record && <TrickRecordTable record={step.record} />}
+              {step.room && <RuleDiffList {...step.room} />}
               {step.table && <NumberTable table={step.table} />}
               {step.terms && step.terms.length > 0 && (
                 <dl className="flex flex-col gap-1.5 rounded-2xl bg-white/5 p-3 text-sm">
@@ -262,6 +264,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                 <Scene scenario={step.scene} />
               )}
               {step.record && <TrickRecordTable record={step.record} />}
+              {step.room && <RuleDiffList {...step.room} />}
               {step.table && <NumberTable table={step.table} />}
               <div className="flex flex-col gap-2">
                 {shownOrder(step.options.length).map((i) => {

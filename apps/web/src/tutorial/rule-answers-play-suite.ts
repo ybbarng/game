@@ -25,7 +25,7 @@ import {
   suitOf,
 } from "@game/mighty-engine";
 
-import { cardLabel, cardTipText } from "@/game/terms";
+import { cardLabel, cardTipText, setSlangTerms } from "@/game/terms";
 
 import type { BidAsked } from "./bid-count-quiz";
 import { choiceTexts } from "./bid-value-lessons";
@@ -315,6 +315,8 @@ export function countAnswer(
         ...(round.trick?.plays.map((p) => p.card) ?? []),
         ...(round.hands[ME] ?? []),
       ]);
+      // 설정(game/settings.ts)을 부르는 단원이 있으면 은어가 켜져 「♣A」가 「끌A」로 나온다. 카드 이름은 은어 없이 읽는다
+      setSlangTerms(false);
       const tip = cardTipText(
         asked.card,
         rules,
