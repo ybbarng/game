@@ -547,15 +547,22 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
       ? mine.find((m) => m.ticket.round === status.round)
       : undefined;
   // 이미 응모한 회차의 응모판으로 들어오면(주소로 바로·뒤로가기) 빈 응모권 대신 그 영수증으로
-  const enteredNow =
-    view.name === "enter" && loaded && status?.phase === "open"
-      ? mine.find((m) => m.ticket.round === status.round)
-      : undefined;
+  const enterOpen = view.name === "enter" && loaded && status?.phase === "open";
+  const enteredNow = enterOpen
+    ? mine.find((m) => m.ticket.round === status.round)
+    : undefined;
+  /** 이 회차에 낸 것이 없는 응모판을 보고 있었는지 */
+  const blankEnter = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: 응모한 응모권이 정해질 때만 옮긴다
   useEffect(() => {
-    if (enteredNow)
-      go({ name: "receipt", id: toHex(ticketId(enteredNow.ticket)) }, true);
+    if (!enteredNow) return;
+    // 빈 응모판을 보는 사이에 생긴 응모권은 방금 접수된 것이다(내고 떠났다가 접수 전에 돌아옴). 낸 순간이 통계에 남지 않게 한다
+    if (blankEnter.current) leaveAfterSubmit();
+    go({ name: "receipt", id: toHex(ticketId(enteredNow.ticket)) }, true);
   }, [enteredNow]);
+  useEffect(() => {
+    blankEnter.current = enterOpen && !enteredNow;
+  }, [enterOpen, enteredNow]);
 
   // 응모·추첨은 하던 일에 집중하게 휴대폰 탭바를 숨긴다(응모·추첨 모두 머리 줄 「홈」으로 첫 화면에 간다)
   // 마우스로 쓰는 넓은 화면은 위쪽 메뉴 줄(탭바 대신)이라 위에 자리를 둔다. 연출을 가리지 않아 추첨에도 둔다

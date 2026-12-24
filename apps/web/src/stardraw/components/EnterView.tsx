@@ -474,10 +474,7 @@ export function EnterView({
     if (key) await submit(key);
   };
 
-  /**
-   * 응모가 접수되면 보관한 답안지는 버린다(어느 쪽으로 냈든 한 회차 한 장). 접수를 기다리다 화면을 떠났어도 예측서는
-   * 남기고, 소리와 화면 넘김만 하지 않는다
-   */
+  /** 응모가 접수되면 보관한 답안지는 버린다(어느 쪽으로 냈든 한 회차 한 장) */
   const finish = (ticket: Ticket, receivedAt: number) => {
     clearDraft(services.ns);
     clearKept(services.ns);
