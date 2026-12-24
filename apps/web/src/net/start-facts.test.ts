@@ -1,0 +1,231 @@
+// @vitest-environment node
+
+import { beginnerBot, intermediateBot } from "@game/mighty-ai";
+import type { Action, RuleSet } from "@game/mighty-engine";
+import { describe, expect, it } from "vitest";
+
+import { BOARD_CASES, CARD_CASES } from "@/game/bot-plan-fixture";
+import { mightyRoomKit } from "@/game/mighty-fair-table";
+
+import { GuestRoom, NOT_FAIR, OTHER_RULES, START_UNHEARD } from "./guest-room";
+import type { HostRoom } from "./host-room";
+import type { HostMessage } from "./protocol";
+import {
+  openRoom,
+  playRound,
+  random,
+  rules,
+  type Tell,
+  until,
+} from "./start-room-fixture";
+
+/** 가장 낮은 공약만 하나 높은 규칙 */
+const otherRules: RuleSet = { ...rules, minGoal: rules.minGoal + 1 };
+
+/** 고를 카드가 둘 이상이면 중수와 늘 다른 카드를 내게 한다 */
+function rigBots(host: HostRoom) {
+  (host.match as unknown as { bot: unknown }).bot = {
+    name: "rigged",
+    decide(
+      view: Parameters<typeof intermediateBot.decide>[0],
+      rng: { seed: number },
+    ): Action {
+      const action = intermediateBot.decide(view, rng);
+      const d = view.decision;
+      if (action.type === "play" && d?.kind === "play") {
+        const other = d.cards.find((c) => c !== action.card && c !== "JK");
+        if (other) return { type: "play", card: other };
+      }
+      return action;
+    },
+  };
+}
+
+const code = mightyRoomKit.encodeRules(rules);
+const usualRules: Tell = (lobby) => ({ ...lobby, ruleCode: code });
+const botsAsPeople: Tell = ({ botLevel: _, ...lobby }) => ({
+  ...lobby,
+  seats: lobby.seats.map((s) =>
+    s.kind === "bot" ? { ...s, kind: "guest" as const } : s,
+  ),
+});
+
+describe("시작할 때 들은 값으로 끝까지 확인한다", () => {
+  it.each([false, true])(
+    "규칙이 다르면 첫 화면에서 바로 알린다(암호화방 %s)",
+    async (fair) => {
+      const room = await openRoom({
+        fair,
+        rules: otherRules,
+        before: usualRules,
+      });
+      await room.start();
+      expect(room.audits).toEqual([{ ok: false, reason: OTHER_RULES }]);
+    },
+  );
+
+  it("컴퓨터 수는 시작할 때 들은 규칙으로 다시 계산한다", async () => {
+    const room = await openRoom({
+      rules: otherRules,
+      before: usualRules,
+      view: (view) => ({ ...view, rules }),
+    });
+    await room.start();
+    await playRound(room);
+    expect(await room.finish()).toEqual([
+      { ok: false, reason: expect.stringMatching(/컴퓨터가 둘 수와 달라요/) },
+    ]);
+  });
+
+  it.each([false, true])(
+    "컴퓨터 수는 시작할 때 들은 단계로 다시 계산한다(암호화방 %s)",
+    async (fair) => {
+      const room = await openRoom({
+        fair,
+        bot: beginnerBot,
+        after: (lobby) => ({ ...lobby, botLevel: 0 }),
+      });
+      await room.start();
+      await playRound(room);
+      expect(await room.finish()).toEqual([
+        { ok: false, reason: expect.stringMatching(/컴퓨터가 둘 수와 달라요/) },
+      ]);
+    },
+    20_000,
+  );
+
+  it("컴퓨터 자리는 시작할 때 들은 자리로 본다", async () => {
+    const room = await openRoom({
+      after: botsAsPeople,
+      log: (log) => log.map(({ bot: _, ...entry }) => entry),
+    });
+    await room.start();
+    rigBots(room.host);
+    await playRound(room);
+    expect(await room.finish()).toEqual([
+      {
+        ok: false,
+        reason: expect.stringMatching(/컴퓨터 자리를 사람이 뒀어요/),
+      },
+    ]);
+  });
+
+  it("암호화방이라고 들었으면 일반방 화면을 문제로 알린다", async () => {
+    const room = await openRoom({
+      before: (lobby) => ({ ...lobby, fair: { group: "r255" } }),
+    });
+    await room.start();
+    expect(room.audits).toEqual([{ ok: false, reason: NOT_FAIR }]);
+  });
+
+  it("새로고침한 뒤에도 시작할 때 들은 자리로 본다", async () => {
+    const room = await openRoom({
+      after: botsAsPeople,
+      log: (log) => log.map(({ bot: _, ...entry }) => entry),
+    });
+    await room.start();
+    rigBots(room.host);
+    await room.reload("facts");
+    await playRound(room);
+    expect(await room.finish()).toEqual([
+      {
+        ok: false,
+        reason: expect.stringMatching(/컴퓨터 자리를 사람이 뒀어요/),
+      },
+    ]);
+  });
+});
+
+describe("정직한 방장", () => {
+  it("새로고침한 참가자는 남긴 값으로 이어 가고 문제없이 끝난다", async () => {
+    const room = await openRoom();
+    await room.start();
+    await room.reload("facts");
+    expect(await room.finish()).toEqual([{ ok: true }]);
+  });
+
+  it("시작할 때 들은 값이 남아 있지 않은 참가자는 확인하지 못했다고 알린다", async () => {
+    const room = await openRoom();
+    await room.start();
+    await room.reload("nothing");
+    expect(await room.finish()).toEqual([
+      { ok: true, unchecked: START_UNHEARD },
+    ]);
+  });
+
+  it("시작을 알린 뒤에는 규칙과 방 종류를 바꾸지 않고 새 사람도 앉히지 않는다", async () => {
+    const room = await openRoom();
+    const refused: string[] = [];
+    const send = room.host.transport.send;
+    room.host.transport.send = (message, to) => {
+      send(message, to);
+      if ((message as HostMessage).t !== "started") return;
+      room.host.setRules(otherRules);
+      room.host.setFair({ group: "r255" });
+      // 방장 지문을 모르는 옛 링크로 들어온 사람
+      const late = new GuestRoom({
+        kit: mightyRoomKit,
+        transport: room.net.join("late"),
+        clock: room.clock,
+        name: "영희",
+        token: null,
+        testRandom: random.guest(1),
+      });
+      late.on("full", () => refused.push("영희"));
+    };
+    await room.start();
+    await until(() => refused.length > 0);
+    expect(room.a.lobby).toMatchObject({ ruleCode: code });
+    expect(room.a.lobby?.fair).toBeUndefined();
+    expect(room.a.lobby?.seats.map((s) => s.kind)).toEqual([
+      "host",
+      "guest",
+      "bot",
+      "bot",
+      "bot",
+    ]);
+    expect(await room.finish()).toEqual([{ ok: true }]);
+  });
+
+  it("시작을 듣고 바로 나간 사람의 자리는 컴퓨터가 맡고, 그 수를 다시 계산해 통과한다", async () => {
+    const room = await openRoom();
+    const leaver = await room.join("b", "영희");
+    const send = room.host.transport.send;
+    room.host.transport.send = (message, to) => {
+      if ((message as HostMessage).t === "started") leaver.leave();
+      send(message, to);
+    };
+    await room.start();
+    expect(room.a.startFacts?.seats[2]?.kind).toBe("bot");
+    await playRound(room);
+    expect(await room.finish()).toEqual([{ ok: true }]);
+  });
+
+  it("한 판 더에서는 새로 시작할 때의 값을 듣는다", async () => {
+    const room = await openRoom();
+    await room.start();
+    const first = room.a.startFacts;
+    room.host.abandon();
+    await room.host.rematch();
+    await until(() => room.a.gameNo === 2 && room.a.match !== null);
+    const second = room.a.startFacts;
+    expect([first?.gameNo, second?.gameNo]).toEqual([1, 2]);
+    // 약속은 게임마다 새로 낸다.
+    expect(second?.commitments).not.toEqual(first?.commitments);
+    expect(second?.seats).toEqual(first?.seats);
+  });
+});
+
+describe("게임마다 첫 화면에 규칙이 있다", () => {
+  const cases = [...CARD_CASES, ...BOARD_CASES].map(
+    (c) => [c.kit.id, c] as const,
+  );
+  it.each(cases)("%s", (_, { kit, rules }) => {
+    const { state } = kit.createMatch(rules, 1);
+    const view = kit.viewOf(state, 1) as { rules?: unknown };
+    const told = kit.decodeRules(kit.encodeRules(rules));
+    expect(kit.encodeRules(view.rules)).toBe(
+      told.ok ? kit.encodeRules(told.rules) : told.reason,
+    );
+  });
+});

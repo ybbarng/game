@@ -144,6 +144,7 @@ async function setup(inflate: Cheat = { ms: 0 }) {
       clock,
       name: "철수",
       token: a.token,
+      startFacts: a.startFacts,
       testRandom: random.guest(0),
     });
     const seen = {

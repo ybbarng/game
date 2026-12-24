@@ -82,6 +82,7 @@ function reload({ kit, net, clock, random, host, guest, incidents }: Table) {
     name: "손님0",
     token: guest.token,
     secret: guest.secret,
+    startFacts: guest.startFacts,
     fairStore: (guest as unknown as { fairStore: never }).fairStore,
     clock,
     testRandom: guestRandom(random.child("reloaded"), 0),

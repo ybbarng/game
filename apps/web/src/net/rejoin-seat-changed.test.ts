@@ -139,7 +139,15 @@ it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 시작�
   guest.on("full", () => full++);
   await until(() => full > 0, "방장의 답");
 
-  expect(kinds).toEqual(["welcome", "started", "snapshot", "audit", "full"]);
+  // 시작을 알리기 앞에 대기실 소식을 준다. 참가자는 시작을 들은 때의 자리를 끝까지 기억한다.
+  expect(kinds).toEqual([
+    "welcome",
+    "lobby",
+    "started",
+    "snapshot",
+    "audit",
+    "full",
+  ]);
   expect(guest.gameNo).toBe(1);
   expect(host.lobby().seats[1]?.kind).toBe("bot");
 });

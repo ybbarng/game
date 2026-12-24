@@ -316,6 +316,7 @@ describe("참가자가 고친 경우", () => {
       name: "철수",
       token,
       secret: a.secret,
+      startFacts: a.startFacts,
       hostFingerprint: fingerprint,
       testRandom: random.guest(0),
     });
