@@ -18,12 +18,15 @@ import { BOOL_GROUPS } from "./rule-fields";
 
 afterEach(cleanup);
 
-/** `preset`에서 인원을 차례로 고르고 적용한 규칙 */
-function applyAfter(preset: RulePresetId, ...players: number[]): RuleSet {
+/** `from`에서 인원을 차례로 고르고 적용한 규칙 */
+function applyAfter(
+  from: RulePresetId | RuleSet,
+  ...players: number[]
+): RuleSet {
   const onApply = vi.fn<(rules: RuleSet) => void>();
   render(
     <RuleEditor
-      initial={presetRules(preset)}
+      initial={typeof from === "string" ? presetRules(from) : from}
       onApply={onApply}
       onClose={() => {}}
     />,
@@ -61,6 +64,17 @@ describe("옵션 화면에서 인원 바꾸기", () => {
     });
     cleanup();
     expect(applyAfter("standard2", 3).friend).toBe(false);
+  });
+
+  it("둘로 바꿨다가 되돌리면 앞서 고른 값이 그대로 남는다", () => {
+    // 신촌 5마는 묻은 점수 카드를, 고친 규칙은 프렌드 제도와 최소 공약을 표준과 다르게 골랐다
+    const chosen = { ...presetRules("sinchon5"), friend: false, minGoal: 16 };
+    expect(applyAfter(chosen, 2, 5)).toEqual(chosen);
+    cleanup();
+    expect(applyAfter(chosen, 2, 4)).toEqual({ ...chosen, playerCount: 4 });
+    cleanup();
+    const two = { ...presetRules("standard2"), minGoal: 9 };
+    expect(applyAfter(two, 5, 6, 2)).toEqual(two);
   });
 
   it("세 명부터는 고른 최소 공약을 그대로 둔다", () => {

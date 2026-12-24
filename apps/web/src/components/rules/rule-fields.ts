@@ -8,33 +8,61 @@ import {
   type WinScoring,
 } from "@game/mighty-engine";
 
+/** 둘이 할 때와 세 명부터가 뜻이 다른 옵션의 값 */
+type SeatValues = Pick<
+  RuleSet,
+  "minGoal" | "friend" | "discardedPointsToOpposition"
+>;
+
+const seatValues = (rules: RuleSet): SeatValues => ({
+  minGoal: rules.minGoal,
+  friend: rules.friend,
+  discardedPointsToOpposition: rules.discardedPointsToOpposition,
+});
+
 /**
- * 인원만 바꾼 규칙. 둘이 하는 판의 공약은 점수 카드 장수가 아니라 이길 턴 수라, 둘로 바꾸거나 둘에서 바꾸면 최소 공약도
- * 그 인원 표준 규칙의 값으로 맞춘다. 프렌드 제도도 함께 맞춘다: 둘이 할 때 상대가 프렌드면 야당이 없어, 늘 이기고
- * 오가는 돈이 없다. 세 명부터는 뜻이 같아 고른 값을 그대로 둔다
+ * 인원만 바꾼 규칙. 둘이 하는 판의 공약은 점수 카드 장수가 아니라 이길 턴 수이고, 상대가 프렌드면 야당이 없어 늘
+ * 이기고 오가는 돈이 없다. 그래서 둘로 바꾸거나 둘에서 바꾸면 이 옵션들을 앞서 그쪽에서 골랐던 값(`kept`)으로 되돌리고,
+ * 고른 적이 없으면 그 인원 표준 규칙의 값으로 맞춘다. 세 명부터는 뜻이 같아 고른 값을 그대로 둔다
  */
-export function withPlayers(rules: RuleSet, playerCount: number): RuleSet {
+export function withPlayers(
+  rules: RuleSet,
+  playerCount: number,
+  kept: SeatValues | null,
+): { rules: RuleSet; kept: SeatValues | null } {
   const next = { ...rules, playerCount };
-  if ((rules.playerCount === 2) === (playerCount === 2)) return next;
-  const { minGoal, friend } = presetRules(
-    `standard${playerCount}` as RulePresetId,
-  );
-  return {
-    ...next,
-    minGoal,
-    friend,
-    discardedPointsToOpposition:
-      playerCount !== 2 && rules.discardedPointsToOpposition,
-  };
+  if ((rules.playerCount === 2) === (playerCount === 2))
+    return { rules: next, kept };
+  const values =
+    kept ?? seatValues(presetRules(`standard${playerCount}` as RulePresetId));
+  return { rules: { ...next, ...values }, kept: seatValues(rules) };
 }
 
 type BoolKey = {
   [K in keyof RuleSet]: RuleSet[K] extends boolean ? K : never;
 }[keyof RuleSet];
 
+/** 둘이 하거나 프렌드가 없어서, 켜고 꺼도 아무것도 달라지지 않는 옵션 */
+export function isUnusedBySeats(rules: RuleSet, key: keyof RuleSet): boolean {
+  switch (key) {
+    // 둘이면 섞을 자리가 없고, 가장 높은 공약은 늘 13이다(`maxGoal`)
+    case "randomSeat":
+    case "highGoal":
+      return rules.playerCount === 2;
+    // 프렌드가 없으면 프렌드를 정하거나 밝히거나 딜러로 세울 일이 없다
+    case "jokerFriend":
+    case "revealFriendOnScore":
+    case "friendLeadsNextRound":
+    case "doubleForNoFriend":
+      return !rules.friend;
+    default:
+      return false;
+  }
+}
+
 /**
  * 옵션 화면에 보일 옵션인가. 둘이 할 때 뜻이 없는 것은 숨긴다. 묻은 점수 카드는 둘이면 이긴 턴 수에 카드 장수를
- * 더하는 셈이라 뜻이 없다. 다만 규칙 문자열로 켜 둔 채 연(`opened`) 것은 끌 수 있게 보인다
+ * 더하는 셈이라 뜻이 없다. 다만 켜 둔 채 연(`opened`) 것은 끌 수 있게 보인다
  */
 export function isShownInEditor(
   key: BoolKey,
@@ -42,22 +70,9 @@ export function isShownInEditor(
   opened: RuleSet,
 ): boolean {
   if (rules.playerCount !== 2) return true;
-  switch (key) {
-    case "friend":
-    case "discardedPointsToOpposition":
-      return opened.playerCount === 2 && opened[key];
-    case "jokerFriend":
-    case "revealFriendOnScore":
-    case "friendLeadsNextRound":
-    case "doubleForNoFriend":
-      return rules.friend;
-    // 섞을 자리가 없고, 가장 높은 공약은 늘 13이다(`maxGoal`)
-    case "randomSeat":
-    case "highGoal":
-      return false;
-    default:
-      return true;
-  }
+  if (key === "friend" || key === "discardedPointsToOpposition")
+    return opened.playerCount === 2 && opened[key];
+  return !isUnusedBySeats(rules, key);
 }
 
 interface FieldText {

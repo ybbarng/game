@@ -11,21 +11,17 @@ import { migrateSettings, SETTINGS_VERSION } from "./settings-migrate";
 const code = (over: Partial<RuleSet>) =>
   encodeRuleString({ ...presetRules("standard5"), ...over });
 
-/** 예전 옵션 화면에서 표준 5마의 인원만 둘로 바꾼 규칙 */
+/** 예전 옵션 화면에서 둘로 바꾸고 묻은 점수 카드 옵션을 켠 규칙 */
 const LEFTOVER = {
   playerCount: 2,
   minGoal: 7,
   friend: true,
   discardedPointsToOpposition: true,
 };
-const CLEANED = {
-  ...LEFTOVER,
-  friend: false,
-  discardedPointsToOpposition: false,
-};
+const CLEANED = { ...LEFTOVER, friend: false };
 
 describe("저장해 둔 설정을 지금 판에 맞추기", () => {
-  it("둘이 하는 규칙에 남은 프렌드 제도와 묻은 점수 카드 옵션만 끈다", () => {
+  it("둘이 하는 규칙에 남은 프렌드 제도만 끄고, 묻은 점수 카드 옵션은 그대로 둔다", () => {
     expect(
       migrateSettings(
         {

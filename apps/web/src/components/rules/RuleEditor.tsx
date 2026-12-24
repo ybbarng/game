@@ -116,15 +116,15 @@ export function RuleEditor({
   onApply: (rules: RuleSet) => void;
   onClose: () => void;
 }) {
-  const [rules, setRules] = useState<RuleSet>({
-    ...initial,
-    dealMiss: { ...initial.dealMiss },
+  const [{ rules, kept }, setEdit] = useState<ReturnType<typeof withPlayers>>({
+    rules: { ...initial, dealMiss: { ...initial.dealMiss } },
+    kept: null,
   });
   const [pickingCard, setPickingCard] = useState<
     (typeof CARD_FIELDS)[number]["key"] | null
   >(null);
   const set = <K extends keyof RuleSet>(key: K, value: RuleSet[K]) =>
-    setRules((r) => ({ ...r, [key]: value }));
+    setEdit((e) => ({ ...e, rules: { ...e.rules, [key]: value } }));
   const max = maxGoal(rules);
   const ids = useId();
 
@@ -155,7 +155,7 @@ export function RuleEditor({
           <select
             value={rules.playerCount}
             onChange={(e) =>
-              setRules((r) => withPlayers(r, Number(e.target.value)))
+              setEdit(withPlayers(rules, Number(e.target.value), kept))
             }
             className="rounded-md bg-black/40 px-2 py-1 max-sm:text-base"
           >
