@@ -8,6 +8,9 @@ export const CHANGE_SHOWN_MS = 3_000;
 export const CHANGED_LOOK =
   "bg-amber-300/20 shadow-[inset_3px_0_0_var(--color-amber-300)]";
 
+/** 일반방의 뜻 */
+export const HOST_HAS_ALL = "방장 기기에 모든 패가 있어요.";
+
 /** 방 종류(암호화방이면 true)를 견준다. 같으면 null */
 export const fairChange = (
   before: boolean,
@@ -18,23 +21,33 @@ export const fairChange = (
     : {
         spoken: now
           ? "방장이 암호화방으로 바꿨어요."
-          : "방장이 일반방으로 바꿨어요. 방장 기기에 모든 패가 있어요.",
+          : `방장이 일반방으로 바꿨어요. ${HOST_HAS_ALL}`,
       };
 
-/** 화면이 보이는 동안 `ms`가 지나면 `fn`을 부른다. 가려지면 멈추고, 다시 보이면 처음부터 센다. 끄는 함수를 돌려준다 */
-function afterSeen(clock: Clock, ms: number, fn: () => void): () => void {
+/** 화면이 보이는 동안 `ms`가 지나면 `fn`을 한 번 부른다. 가려지면 멈추고, 다시 보이면 처음부터 센다. 끄는 함수를 돌려준다 */
+export function afterSeen(
+  clock: Clock,
+  ms: number,
+  fn: () => void,
+): () => void {
   let cancel = () => {};
   const restart = () => {
     cancel();
     cancel =
-      document.visibilityState === "visible" ? clock.after(ms, fn) : () => {};
+      document.visibilityState === "visible"
+        ? clock.after(ms, () => {
+            stop();
+            fn();
+          })
+        : () => {};
   };
-  restart();
-  document.addEventListener("visibilitychange", restart);
-  return () => {
+  const stop = () => {
     document.removeEventListener("visibilitychange", restart);
     cancel();
   };
+  restart();
+  document.addEventListener("visibilitychange", restart);
+  return stop;
 }
 
 /**

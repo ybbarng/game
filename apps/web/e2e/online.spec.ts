@@ -1,5 +1,5 @@
 import { prepareFast } from "./fast";
-import { hiddenBehindStart, startSticks } from "./lobby-start";
+import { hiddenBehindStart, lookAway, startSticks } from "./lobby-start";
 import { expect, leaveOnline, type Page, test } from "./test";
 import { brokenWords } from "./word-wrap";
 
@@ -228,6 +228,37 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
   await guest.screenshot({ path: test.info().outputPath("rules-playing.png") });
 });
 
+test("방장이 규칙과 방 종류를 바꾸고 곧바로 시작하면, 다른 탭을 보던 참가자의 첫 화면에 알린다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  for (const p of [host, guest]) await prepare(p);
+  await host.goto("/mighty?net=local");
+  await host.getByRole("button", { name: /다함께 마이티/ }).click();
+  await host.getByPlaceholder("친구들에게 보일 이름").fill("방장");
+  await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+  await guest.setViewportSize({ width: 320, height: 640 });
+  await guest.goto(await host.locator("input[readonly]").inputValue());
+  await guest.getByPlaceholder("친구들에게 보일 이름").fill("철수");
+  await guest.getByRole("button", { name: "들어가기" }).click();
+  await expect(host.getByText("철수")).toBeVisible();
+
+  // 다른 탭을 보는 동안은 읽는 시간도 보이는 시간도 세지 않아, 시험 기기가 느려도 결과가 같다
+  await lookAway(guest);
+  await host.getByRole("button", { name: "신촌 5마" }).click();
+  await host.getByRole("button", { name: "일반방으로" }).click();
+  await host.getByRole("button", { name: "시작하기" }).click();
+  const late = guest.locator("[data-late-notice]");
+  await expect(late).toHaveText(
+    /^방장이 시작 직전에 규칙을 신촌 5마로 바꿨어요\. 달라진 규칙은 \d+개예요\. 지금 규칙은 「설정」에서 볼 수 있어요\. 방 종류도 일반방으로 바꿨어요\. 방장 기기에 모든 패가 있어요\.$/,
+  );
+  await expect(late).toBeInViewport({ ratio: 1 });
+  const words = await brokenWords(late);
+  expect(words).toEqual({ checked: 1, broken: [] });
+  await guest.screenshot({ path: test.info().outputPath("late-change.png") });
+});
+
 test("게임 중에 참가자가 새로고침해도 같은 자리로 돌아온다", {
   tag: "@only-desktop",
 }, async ({ context }) => {
@@ -304,9 +335,19 @@ test("일반방 방장이 내 차례에 나가면 게임이 도중에 끝났다�
   );
   await expect(guest.getByText("게임을 중간에 끝냈어요")).toBeVisible();
   await expect(pass).toHaveCount(0);
-  // 방장이 나갔다는 알림이 확인 결과를 덮지 않는다(덮이면 누를 수 없다)
-  await expect(guest.locator("[data-host-left]")).toBeVisible();
-  await verdict.click({ trial: true });
+  // 방장이 나갔다는 알림은 확인 결과 아래에 놓여 덮지 않고, 단추가 눌린다
+  const left = guest.locator("[data-host-left]");
+  await expect(left).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => {
+      const [above, below] = [
+        await verdict.boundingBox(),
+        await left.boundingBox(),
+      ];
+      return above && below && below.y >= above.y + above.height;
+    })
+    .toBe(true);
+  await left.getByRole("button", { name: "처음으로" }).click({ trial: true });
   await guest.screenshot({
     path: test.info().outputPath("ended-midway-320.png"),
   });

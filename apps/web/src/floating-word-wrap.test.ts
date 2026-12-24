@@ -93,6 +93,16 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
       /return \(\n\s*<div className="([^"]*)"/,
     ],
     [
+      "다시 연결하는 중 알림",
+      "./components/OnlineAlerts.tsx",
+      /function ReconnectingNotice\(\) \{\n\s*return \(\n\s*<div className="([^"]*)"/,
+    ],
+    [
+      "시작 직전에 바뀐 것 알림",
+      "./components/LateNotice.tsx",
+      /data-late-notice\n\s*className="([^"]*)"/,
+    ],
+    [
       "행동 패널",
       "./components/panels/common.tsx",
       /<div className="(panel [^"]*)"/,

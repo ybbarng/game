@@ -1,6 +1,7 @@
 import { useChat } from "./chat";
 import { useFairBar } from "./fair-bar";
 import { clearHostingRoom } from "./host-store";
+import { useLateNotice } from "./late-notice";
 import { useRematch } from "./rematch-store";
 
 /** 방장 쪽 방: 판 끝 기록을 공개하고(`finish`) 닫는다(`close`) */
@@ -33,4 +34,5 @@ export function endRoomSession(session: RoomSession): void {
   useChat.getState().reset();
   useFairBar.getState().reset();
   useRematch.getState().reset();
+  useLateNotice.setState({ text: null });
 }
