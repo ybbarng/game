@@ -126,7 +126,7 @@ export function saveSeatToken(room: string, value: SavedSeat): void {
   }
 }
 
-/** 멘탈 포커 열쇠와 보낸 행동을 방별로 탭에 남긴다(새로고침해도 내 카드를 다시 연다) */
+/** 보낸 행동과 멘탈 포커 열쇠를 방별로 탭에 남긴다(새로고침해도 내 행동을 확인하고 내 카드를 다시 연다) */
 export function fairStoreFor(room: string): {
   load(): FairSaved | null;
   save(saved: FairSaved): void;
