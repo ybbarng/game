@@ -279,13 +279,14 @@
   - 판 끝 기록 없이 사라진 방장은 휴대폰이 꺼진 정직한 방장과 가릴 수 없다.
   - 새로고침해 다른 사람의 열쇠를 전해 듣기만 한 화투·원카드 참가자는 그만둔 판의 제 열쇠를 내지 않는다. 다른 사람 쪽은 그 판을 확인하지 못했다고 알린다.
   - 고친 참가자가 남의 열쇠만 받고 제 것을 내지 않으면 그 판은 결과 없이 끝난다. 연결이 끊긴 것과 구별되지 않아 「확인하지 못함」까지만 된다.
-  - 고친 방장이 다른 참가자의 열쇠만 다시 보내 주지 않거나, 원카드에서 제 차례에 다시 섞기를 멈추고 그만두거나, 마지막으로 다시 섞은 카드의 제 열쇠를 숨기고 그만둬도 「확인하지 못함」까지만 된다. 정직한 방에서도 같은 일이 생긴다. 그보다 앞서 섞은 카드의 제 열쇠를 숨기면 방장이 짚인다.
+  - 고친 방장이 다른 참가자의 열쇠만 다시 보내 주지 않거나, 원카드에서 제 차례에 다시 섞기를 멈추고 그만두거나, 마지막으로 다시 섞은 카드의 제 열쇠를 하나도 내지 않고 그만둬도 「확인하지 못함」까지만 된다. 정직한 방에서도 같은 일이 생긴다. 한 장이라도 냈거나, 그보다 앞서 섞은 카드의 제 열쇠를 숨기면 방장이 짚인다. 끝까지 친 게임은 봐주지 않는다.
+  - 「연결이 끊겨」는 방장이 보낸 대기실 소식에 기댄 말이다. 고친 방장이 이어진 사람을 끊겼다고 해도 문구만 바뀌고 「확인하지 못함」은 그대로다.
   - 배포 전에 연 방장 탭은 참가자가 섞은 덱을 남기지 않았다. 그 게임 도중에 방장과 참가자가 모두 새로고침하면 정직한 방장이 짚일 수 있다.
   - 제 열쇠를 15초 안에 보내지 못할 만큼 느린 방장은 정직해도 짚인다. 열쇠를 숨긴 방장과 가릴 수 없다.
 - 시험
   - 열쇠를 내는 때: `net/early-keys-trick.test.ts`(마이티·하트), `hwatu/early-keys.test.ts`(고스톱·민화투·나이롱뽕), `onecard/early-keys.test.ts`. 빠진 열쇠는 `net/lost-pair-keys.test.ts`.
   - 약속: `onecard/promised-end.test.ts`·`promised-end-reload.test.ts`, `hwatu/nyrongppong-promised-end.test.ts`, 더미 셈 `onecard-promised-retire.test.ts`.
-  - 게임 끝 결과를 정하는 표는 `net/end-verdict.test.ts`. 열리지 않은 판은 `withheld-keys.test.ts`와 `unreached-round.test.ts`(각각 `net/`·`hwatu/`), 다시 섞던 중에 그만둔 판은 `onecard/quit-while-reshuffling.test.ts`, 다시 섞은 뒤 끊긴 사람이 있는 판은 `onecard/away-after-reshuffle.test.ts`, 섞은 덱이 빠진 판은 `omitted-chains.test.ts`(`net/`·`hwatu/`), 예전 화면의 방장은 `onecard/outdated-host.test.ts`. 새로고침이 겹친 정직한 방은 `net/both-reload.test.ts`, 느린 방장은 `net/slow-host-end.test.ts`. 마지막 턴에 새로고침한 참가자는 `net/last-turn-end.test.ts`.
+  - 게임 끝 결과를 정하는 표는 `net/end-verdict.test.ts`. 열리지 않은 판은 `withheld-keys.test.ts`와 `unreached-round.test.ts`(각각 `net/`·`hwatu/`), 다시 섞던 중에 그만둔 판은 `onecard/quit-while-reshuffling.test.ts`, 끝난 게임을 그렇게 꾸민 것은 `onecard/quit-after-win.test.ts`, 한 판 더 뒤의 연결 소식은 `net/rematch-presence.test.ts`, 다시 섞은 뒤 끊긴 사람이 있는 판은 `onecard/away-after-reshuffle.test.ts`, 섞은 덱이 빠진 판은 `omitted-chains.test.ts`(`net/`·`hwatu/`), 예전 화면의 방장은 `onecard/outdated-host.test.ts`. 새로고침이 겹친 정직한 방은 `net/both-reload.test.ts`, 느린 방장은 `net/slow-host-end.test.ts`. 마지막 턴에 새로고침한 참가자는 `net/last-turn-end.test.ts`.
   - 실제로 끝난 걸음 앞에서 늘 끝날 수 있다고 보는지는 `onecard/fair-ends-next.test.ts`와 나이롱뽕 `card-table-sim.ts`, 판단만은 `key-release.test.ts`·`release-check.test.ts`.
 
 ### 마지막 턴: 판 전체를 진짜 카드로 다시 계산하고 누구 탓인지 짚는다
@@ -333,7 +334,9 @@
 - 방: 규칙, 참가자 토큰·약속·비밀 값·이름, 내보낸 사람, 시드 약속
 - 서명 열쇠(개인 열쇠 JWK): 초대 링크의 지문이 그대로 맞아 참가자가 새 연결을 방장으로 믿는다
 - 진행: 엔진 상태(증명으로 고친 것까지라 기록만으로 되살릴 수 없다), 행동 기록, 컴퓨터 난수 상태(참가자가 같은 난수로 컴퓨터 수를 다시 계산한다)
-- 멘탈 포커: 방장 기기 열쇠, 걸음별 사건(방장 기기 자리가 넘긴 카드 포함), 방장 기기가 보낸 메시지, 참가자가 보낸 섞은 덱과 카드 열쇠(판별로 나눠 쓴다). 참가자 것까지 남기면 마이티 한 판에 참가자 한 사람마다 약 16KB가 는다. 참가자의 섞기 증명은 남기지 않는다.
+- 멘탈 포커: 방장 기기 열쇠, 걸음별 사건(방장 기기 자리가 넘긴 카드 포함), 방장 기기가 보낸 메시지, 참가자가 보낸 섞은 덱과 카드 열쇠(판별로 나눠 쓴다). 참가자의 섞기 증명은 남기지 않는다.
+- 참가자 것은 받은 차례대로 남긴다. 기기는 같은 차례의 섞은 덱을 처음 온 것만 쓰므로, 되살린 기기도 같은 덱을 쓴다(`net/both-reload.test.ts`).
+- 남기는 양: 다섯 사람이 하는 마이티 한 판에 약 6만 5천 글자다(2026-12-24에 세 판을 잰 평균, 긴 16진수는 `net/pack-hex.ts`로 줄여 담는다). 탭 저장소가 524만 글자면 한 게임에 약 80판이다. 넘으면 게임은 이어지지만, 그 뒤에 방장이 새로고침하면 방을 이어 가지 못한다. 참가자에게는 방장이 기록을 공개하지 않고 나간 것으로 보인다.
 
 참가자 것도 남기는 까닭(2026-12-24): 참가자는 새로고침하면 제가 보낸 것을 잊는다. 방장과 참가자가 함께 새로고침하면 앞 판에 그 참가자가 섞은 덱이 어디에도 없어, 정직한 방인데 게임 끝에 그 판을 확인하지 못했다(`net/both-reload.test.ts`).
 

@@ -2,12 +2,14 @@ import type { GroupName, HostTableSaved } from "@game/fair-play";
 
 import type { ResumeState } from "@/game/local-match";
 
+import { packHex, unpackHex } from "./pack-hex";
 import type { Commitment, FairMessage } from "./protocol";
 
 /**
  * 방장 새로고침 이어 가기. 방장 기기는 방(참가자 토큰·비밀 값·서명 열쇠)과 진행(엔진 상태·기록·컴퓨터 난수),
  * 멘탈 포커 열쇠, 오간 섞은 덱과 카드 열쇠를 탭에 남긴다. 참가자가 보낸 것도 남긴다. 참가자는 새로고침하면 제가 보낸 것을
- * 잊어, 방장과 참가자가 함께 새로고침하면 앞 판을 아무도 다시 보여 주지 못한다. 한 판에 한 사람 몫이 약 16KB다
+ * 잊어, 방장과 참가자가 함께 새로고침하면 앞 판을 아무도 다시 보여 주지 못한다. 글자 수를 줄여(`packHex`) 다섯 명이 하는
+ * 마이티 한 판에 모두 약 6만 5천 글자다
  */
 export interface HostSaved {
   v: 1;
@@ -130,12 +132,12 @@ export function sessionHostStore(room: string): HostStore {
       try {
         const raw = sessionStorage.getItem(key);
         if (!raw) return null;
-        const saved = JSON.parse(raw) as HostSaved;
+        const saved = JSON.parse(unpackHex(raw)) as HostSaved;
         if (saved.v !== 1) return null;
         const fair = fairKeys()
           .map((k) => ({
             deal: Number(k.slice(`${key}-fp-`.length)),
-            kept: JSON.parse(sessionStorage.getItem(k) ?? "[]") as (
+            kept: JSON.parse(unpackHex(sessionStorage.getItem(k) ?? "[]")) as (
               | FairItem
               | FairMessage
             )[],
@@ -150,7 +152,7 @@ export function sessionHostStore(room: string): HostStore {
     save(saved) {
       const write = (value: HostSaved): boolean => {
         try {
-          sessionStorage.setItem(key, JSON.stringify(value));
+          sessionStorage.setItem(key, packHex(JSON.stringify(value)));
           return true;
         } catch {
           return false;
@@ -175,7 +177,7 @@ export function sessionHostStore(room: string): HostStore {
     },
     saveFair(deal, items) {
       try {
-        sessionStorage.setItem(fairKey(deal), JSON.stringify(items));
+        sessionStorage.setItem(fairKey(deal), packHex(JSON.stringify(items)));
         unsaved.delete(deal);
       } catch {
         unsaved.add(deal);
