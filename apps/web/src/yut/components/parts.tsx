@@ -302,7 +302,7 @@ export function SideTray({
               {side === turnSide ? "▶" : ""}
             </span>
             <PieceToken side={side} size={14} />
-            <span className="min-w-0 flex-1 truncate font-semibold">
+            <span className="wrap-anywhere min-w-0 flex-1 break-keep font-semibold">
               {sideLabel(view, side, name)}
             </span>
             <span className="flex items-center gap-0.5" title="기다리는 말">

@@ -310,7 +310,10 @@ export function Moments({
   );
 }
 
-/** 숫자로 보기: 이름과 횟수(덧붙임이 있으면 작게) */
+/**
+ * 숫자로 보기: 이름과 횟수(덧붙임이 있으면 작게). 이름이 먼저 제 폭을 차지하고, 자리가 모자라면 덧붙임이, 그래도
+ * 모자라면 횟수까지 다음 줄로 간다
+ */
 export function Counts({
   items,
 }: {
@@ -321,13 +324,17 @@ export function Counts({
       {items.map((item) => (
         <div
           key={item.label}
-          className="flex items-baseline justify-between gap-2 border-white/10 border-b py-1"
+          className="flex flex-wrap items-baseline justify-between gap-x-2 border-white/10 border-b py-1"
         >
-          <dt className="min-w-0 text-white/70">{item.label}</dt>
-          <dd className="shrink-0 text-right tabular-nums">
-            <b className="text-white">{item.value.toLocaleString()}</b>
+          <dt className="max-w-full shrink-0 text-white/70">{item.label}</dt>
+          <dd className="min-w-min flex-1 basis-0 text-right tabular-nums">
+            <b className="whitespace-nowrap text-white">
+              {item.value.toLocaleString()}
+            </b>
             {item.sub && (
-              <span className="ml-1 text-white/75 text-xs">{item.sub}</span>
+              <span className="ml-1 inline-block whitespace-nowrap text-white/75 text-xs">
+                {item.sub}
+              </span>
             )}
           </dd>
         </div>

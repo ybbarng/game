@@ -119,7 +119,7 @@ export function BaseballReplay({
                   size="sm"
                 />
               ) : (
-                "없음"
+                <span>없음</span>
               )}
             </span>
           </div>

@@ -141,15 +141,29 @@ test(
   { tag: "@only-phone-portrait" },
   async ({ page }, info) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    // 판마다 돈 345: 화면에는 한 판 최고 네 자리, 번 돈 다섯 자리로 보인다
+    // 판마다 돈 345: 화면에는 한 판 최고 네 자리, 번 돈 다섯 자리로 보인다.
+    // 조커콜은 판마다 서른 번, 그 가운데 스물다섯 번이 효과 있다
     await openProfile(page, "mighty", {
       ...MIGHTY_BOOK,
       rounds: MIGHTY_BOOK.rounds.map((r) => ({
         ...r,
-        data: { ...r.data, money: 345 },
+        data: {
+          ...r.data,
+          money: 345,
+          calls: Array.from({ length: 30 }, (_, k) => ({
+            trick: 2,
+            from: 2,
+            fromSide: r.data.role === "opposition" ? "ruling" : "opposition",
+            won: k < 25,
+            points: 1,
+          })),
+        },
       })),
     });
     const main = page.locator("main");
+    await expect(page.locator("dt:text-is('조커콜') + dd")).toHaveText(
+      "120효과 100",
+    );
     await expect(main).toContainText("+13,800");
     await expect(main).toContainText("한 판 최고 +3,450");
     await page.screenshot({
