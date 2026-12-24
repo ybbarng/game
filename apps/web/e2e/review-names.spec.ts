@@ -3,7 +3,7 @@ import { STANDARD_RULES as NYRONGPPONG } from "@game/nyrongppong-engine";
 import { STANDARD_RULES as YUT } from "@game/yut-engine";
 
 import { expect, type Locator, type Page, test } from "./test";
-import { cutTexts } from "./word-wrap";
+import { cutTexts, widenText } from "./word-wrap";
 
 /** 온라인 방에서 쓸 수 있는 가장 긴 이름(12자). 띄어쓰기가 있는 것과 없는 것 */
 const NAMES = [
@@ -96,6 +96,8 @@ for (const { game, rules, seed, shown, box } of GAMES)
         .setInputFiles(archiveOf(game, rules, seed));
       await page.getByRole("button", { name: /· 친구와/ }).click();
       await expect(box(page).first()).toBeVisible();
+      // 휴대폰마다 한글 너비가 달라 넓은 글꼴로 잰다
+      await widenText(page.locator("body"));
       await page.screenshot({ path: info.outputPath(`names-${game}.png`) });
       for (const name of shown) await expectWhole(box(page), name);
       for (const one of await box(page).all())

@@ -30,9 +30,11 @@ export function StatTile({
   sub?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-white/[0.06] px-4 py-3">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-white/[0.06] px-3 py-3 min-[360px]:px-4">
       <div className="text-white/60 text-xs">{label}</div>
-      <div className="font-semibold text-2xl text-white">{value}</div>
+      <div className="font-semibold text-white text-xl min-[360px]:text-2xl">
+        {value}
+      </div>
       {sub && <div className="text-white/75 text-xs">{sub}</div>}
     </div>
   );
@@ -281,7 +283,7 @@ export function Card({
   );
 }
 
-/** 명장면 횟수(작은 칸 여럿) */
+/** 명장면 횟수(작은 칸 여럿). 휴대폰에서는 이름이 낱말 중간에 갈리지 않게 그림과 횟수 아래 한 줄을 다 쓴다 */
 export function Moments({
   items,
 }: {
@@ -293,17 +295,17 @@ export function Moments({
         <div
           key={m.label}
           className={cn(
-            "flex items-center gap-2 rounded-xl bg-white/[0.05] px-3 py-2",
+            "grid grid-cols-[auto_1fr] items-center gap-x-2 rounded-xl bg-white/[0.05] px-3 py-2 sm:flex",
             m.count === 0 && "opacity-45",
           )}
         >
           <span aria-hidden className="text-lg">
             {m.icon}
           </span>
-          <span className="min-w-0 flex-1 text-sm text-white/80">
+          <span className="order-last col-span-2 min-w-0 flex-1 text-sm text-white/80 sm:order-none">
             {m.label}
           </span>
-          <b className="text-white tabular-nums">{m.count}</b>
+          <b className="text-right text-white tabular-nums">{m.count}</b>
         </div>
       ))}
     </div>

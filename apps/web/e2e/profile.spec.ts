@@ -2,7 +2,7 @@ import { omokStats } from "../src/omok/kit";
 import { achievementsOf } from "../src/stats/achievements";
 import { NO_PHONE_LANDSCAPE } from "./projects";
 import { expect, type Page, test } from "./test";
-import { brokenWords, cutTexts } from "./word-wrap";
+import { brokenWords, cutTexts, widenText } from "./word-wrap";
 
 /*
  * 내 기록: 기간 고르기, 같이 한 사람, 업적. 판을 실제로 두지 않고 이 기기 기록(localStorage)을 미리 넣는다.
@@ -166,6 +166,8 @@ test(
     );
     await expect(main).toContainText("+13,800");
     await expect(main).toContainText("한 판 최고 +3,450");
+    // 휴대폰마다 한글 너비가 달라 넓은 글꼴로 잰다
+    await widenText(main);
     await page.screenshot({
       path: info.outputPath("profile-mighty-320.png"),
       fullPage: true,

@@ -130,8 +130,25 @@ describe("바뀐 파일 → 돌릴 화면 시험", () => {
   it("윷 엔진: 윷과, 윷 엔진에 기대는 은하", () => {
     const r = pick("packages/yut-engine/src/index.ts");
     expect(r.mode).toBe("some");
-    expect(r.specs).toEqual([...galaxySpecs, "yut", ...BASE_SPECS].sort());
+    expect(r.specs).toEqual(
+      [...galaxySpecs, "yut", "review-names", ...BASE_SPECS].sort(),
+    );
   });
+
+  it.each([
+    ["review/ReviewPage.tsx", true],
+    ["nyrongppong/components/NyrongppongReplay.tsx", true],
+    ["baseball/components/BaseballReplay.tsx", true],
+    ["yut/components/parts.tsx", true],
+    ["omok/components/OmokGame.tsx", false],
+  ])(
+    "복기의 긴 이름 시험은 복기 화면과 이름을 그리는 세 게임만: %s",
+    (file, runs) => {
+      expect(pick(`apps/web/src/${file}`).specs.includes("review-names")).toBe(
+        runs,
+      );
+    },
+  );
 
   it("net/ 공통: 그것에 닿는 화면의 게임만(온라인 방이 없는 별 따기는 안 돈다)", () => {
     const r = pick("apps/web/src/net/guest-room.ts");

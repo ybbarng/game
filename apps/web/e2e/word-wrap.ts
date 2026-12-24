@@ -452,8 +452,37 @@ export function everyPixel(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
+/** 이 맥 한글 글꼴(Apple SD Gothic Neo)의 한 글자 너비는 글자 크기의 0.865배다. 그보다 15% 넓은 글꼴 */
+const WIDE_HANGUL = 0.865 * 1.15;
+
 /**
- * 줄이 낱말(띄어쓰기) 경계에서만 바뀌었는지 본다: 줄마다 이어 붙이면 띄어쓰기로 나눈 낱말 목록과 같아야 한다.
+ * 상자 안의 글자를 키워 한글 한 글자가 이 맥 글꼴보다 15% 넓은 기기처럼 만든다. 어느 기기에서 돌려도 같은 너비가 되게,
+ * 지금 글꼴의 너비를 재서 모자란 만큼만 키운다. 칸과 여백은 그대로다
+ */
+export function widenText(box: Locator): Promise<void> {
+  return box.evaluate((el, target) => {
+    const probe = document.createElement("span");
+    probe.textContent = "가나다라마바사아자차";
+    probe.style.cssText =
+      "position:absolute;white-space:nowrap;font-size:100px";
+    el.append(probe);
+    const hangul = probe.getBoundingClientRect().width / 1000;
+    probe.remove();
+    const scale = Math.max(1, target / hangul);
+    const all = [el, ...el.querySelectorAll("*")].filter(
+      (e): e is HTMLElement => e instanceof HTMLElement,
+    );
+    // 다시 불러도 한 번만 키우고, 크기를 물려받는 요소가 두 번 커지지 않게 모두 잰 뒤에 바꾼다
+    for (const e of all) e.style.fontSize = "";
+    const sizes = all.map((e) => parseFloat(getComputedStyle(e).fontSize));
+    all.forEach((e, i) => {
+      e.style.fontSize = `${(sizes[i] as number) * scale}px`;
+    });
+  }, WIDE_HANGUL);
+}
+
+/**
+ * 줄이 낱말(띄어쓰기) 경계에서만 바뀌었는지 본다:줄마다 이어 붙이면 띄어쓰기로 나눈 낱말 목록과 같아야 한다.
  * 실패하면 화면 줄과 낱말을 함께 보여 어디서 끊겼는지 알 수 있다.
  */
 export async function linesBreakAtSpaces(locator: Locator) {
