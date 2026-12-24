@@ -52,16 +52,20 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
     await shot(page, "picture-vs-race", info.project.name);
 
     // 초고수 컴퓨터가 센터까지 맞춘다. 결과 상자는 그때 생기니 그 전에 속성을 읽어 기다리지 않는다. 느린 기기는 감을
-    // 때마다 한 수만 두므로, 가장 긴 풀이(약 116수)도 제한 시간(3×3 5분) 전에 끝나게 조금씩 감는다
+    // 때마다 한 수만 두므로, 잰 것 가운데 가장 긴 풀이(큐브 돌리기를 빼고 116수, docs/47 16-67)도 제한 시간(3×3 5분)
+    // 전에 끝나게 조금씩 감는다. 못 맞추고 판이 끝나도 멈춰, 컴퓨터의 상태로 까닭이 드러나게 한다
+    const bot = page.locator('[data-cube-peer="bot1"]');
     const botDone = page.locator(
       '[data-cube-peer="bot1"][data-cube-peer-status="done"]',
     );
-    await fastForwardUntil(page, async () => (await botDone.count()) > 0, {
-      step: 1_000,
-      timeout: 90_000,
-    });
-    // 나는 두지 않으니 제한 시간까지 감으면 판이 끝난다
     const final = page.locator('[data-cube-result="final"]');
+    await fastForwardUntil(
+      page,
+      async () => (await botDone.or(final).count()) > 0,
+      { step: 1_000, timeout: 90_000 },
+    );
+    await expect(bot).toHaveAttribute("data-cube-peer-status", "done");
+    // 나는 두지 않으니 제한 시간까지 감으면 판이 끝난다
     await fastForwardUntil(page, async () => (await final.count()) > 0, {
       step: 5_000,
       timeout: 90_000,
