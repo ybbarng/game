@@ -14,7 +14,7 @@ import { HostRoom } from "@/net/host-room";
 import { hidesHostKeys, losesUntilBack } from "@/net/unopened-round-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
-import { stateOf, viewOf } from "./brink-fixture";
+import { stateOf, turnShown, viewOf } from "./brink-fixture";
 import { onecardFair } from "./fair";
 import { onecardFairTableOf } from "./fair-table";
 import { onecardKit } from "./kit";
@@ -57,18 +57,16 @@ async function losesSecondAtEnd({ hostHides = false } = {}) {
   );
   if (hostHides) hidesHostKeys(host as never, again);
   while (lost.count() === 0) {
+    await turnShown(host, guests);
     const { version, turn, hands, reshuffles } = stateOf(host);
     if (version > 60) throw new Error("이 씨앗으로는 게임이 끝나지 않는다");
-    await until(
-      () => guests.every((g) => viewOf(g).version === version),
-      "같은 화면",
-    );
     // 다시 섞기 전에는 방장이 먹기만 하고, 참가자는 마지막 카드를 남겨 둔다
     const mayPlay =
       (reshuffles ?? 0) > 0 || (turn !== 0 && (hands[turn]?.length ?? 0) > 1);
     const mover = [host, first, second][turn];
     const play = viewOf(mover as AnyGuest).moves.find((m) => m.type === "play");
-    mover?.match?.submit((mayPlay && play) || { type: "draw" });
+    const action = (mayPlay && play) || { type: "draw" };
+    expect(mover?.match?.submit(action)).toEqual({ ok: true });
     await until(
       () => stateOf(host).version !== version || lost.count() > 0,
       "다음 걸음",
