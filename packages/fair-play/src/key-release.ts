@@ -6,6 +6,8 @@
  * 진행에 정말 있던 화면인지 본다. 새로고침해도 남도록 부르는 쪽이 저장한다(`onAdd`).
  */
 
+import type { Incident } from "./coordinator";
+
 /** 열쇠를 낸 일 하나 */
 export interface KeyRelease {
   /** 열쇠를 낸 판(한 게임이 한 판인 원카드는 그때의 덱 조각 수) */
@@ -14,48 +16,98 @@ export interface KeyRelease {
   view: string;
   /** 그 판의 열쇠를 모두 냈다(아니면 바닥 카드·넘긴 카드처럼 그 화면이 말한 몇 장만) */
   all: boolean;
-  /** 끊긴 사이에 온 요청을 다시 연결한 뒤에 따랐다. 방장은 이 화면보다 앞의 걸음에서 요청했을 수 있다 */
-  past?: true;
+  /** 그때 방장이 한 약속. 화면이 판 끝이라 냈거나, 약속을 싣지 않는 옛 방장이면 없다 */
+  end?: EndPromise;
+  /** 이 판은 모두 열려 확인을 마쳤다. 새로고침하면 열린 판을 잊어, 게임 끝에 열리지 않은 판으로 보지 않게 적는다 */
+  checked?: true;
 }
 
 /**
- * 판이 끝나는 걸음 전에 열쇠를 모두 여는 게임(나이롱뽕·원카드): 다음 한 걸음으로 판이 끝날 수 있나.
- * `view`는 화면에 보이는 것만으로 너그럽게(남의 손패는 모른다), `state`는 게임 끝에 진짜 카드로 다시 계산한 상태로 본다.
- * 둘 다 실제로 끝난 걸음 앞에서는 반드시 참이어야 한다. 아니면 정직한 방장을 짚는다
+ * 판이 끝나는 걸음 전에 열쇠를 모두 여는 게임(나이롱뽕·원카드)에서 방장이 열쇠를 달라며 하는 약속: 기록 `at`번째(0부터)에
+ * 이 자리가 이 행동을 하고, 그 걸음으로 판이 끝난다. 열쇠를 받은 뒤 다른 수를 두면 남의 패를 보고 둔 것이라, 게임 끝에
+ * 약속대로 했는지 본다. 게임을 그만두는 것은 괜찮다(결과가 없다)
  */
-export interface EndsNext<View, State> {
-  view(view: View): boolean;
-  state(state: State): boolean;
+export interface EndPromise {
+  at: number;
+  seat: number;
+  action: unknown;
+}
+
+/**
+ * 약속(`EndPromise`)을 싣지 않은 요청도 따른다. 이 약속이 생기기 전에 연 탭이 방장인 방을 위한 것이다. 배포하고 2주 뒤
+ * `false`로 바꾸고 관련 갈래를 지운다
+ */
+const FOLLOW_WITHOUT_PROMISE = true;
+
+/** 받은 약속의 모양이 맞나 */
+function isEndPromise(value: unknown): value is EndPromise {
+  if (typeof value !== "object" || value === null) return false;
+  const { at, seat, action } = value as Partial<EndPromise>;
+  return (
+    Number.isInteger(at) &&
+    Number.isInteger(seat) &&
+    typeof action === "object" &&
+    action !== null
+  );
 }
 
 /** 방장이 끝날 수 없는 판의 열쇠를 모두 달라고 했다 */
 export const ASKED_TOO_EARLY =
   "방장이 판이 끝나기 전에 모든 열쇠를 달라고 했어요.";
 
+/** 한 판에 약속은 하나다. 열쇠를 받은 뒤 약속을 바꾸면 남의 패를 보고 고른 것이다 */
+export const PROMISE_CHANGED =
+  "방장이 판을 끝내겠다고 한 행동을 다른 행동으로 바꿨어요.";
+
+/** 약속한 자리가 나인데 나는 그 행동을 보낸 적이 없다 */
+export const PROMISE_NOT_MINE =
+  "방장이 내가 하지 않은 행동으로 판이 끝난다고 했어요.";
+
+/** 약속한 행동이 진짜 카드로는 규칙에 맞지 않는다. 그 행동을 보낸 기기 탓이다(방장이 본다) */
+export const promiseBroken = (seat: number): Incident => ({
+  seat,
+  reason: "판을 끝낸다고 한 행동이 진짜 카드로는 규칙에 맞지 않아요.",
+});
+
 /**
  * 판이 끝나는 걸음 전에 열쇠를 모두 달라는 방장의 요청(`all`, 나이롱뽕·원카드). 마지막 화면에서 다음 한 걸음으로 판이
- * 끝날 수 있을 때만 따르고, 아니면 다음 화면까지 기다렸다가 그래도 끝날 수 없으면 알린다.
+ * 끝날 수 있을 때만 따르고, 아니면 다음 화면까지 기다렸다가 그래도 끝날 수 없으면 알린다. 약속이 앞서 받은 것과 다르거나
+ * 내가 하지 않은 행동을 내 것이라고 해도 따르지 않고 알린다.
  *
- * 다시 연결하며 받은 지난 요청(`relayed`)은 끊기기 전 화면으로 보지 않고 지금 화면을 기다린다. 정직한 방장도 열쇠가 늦어
- * 그 걸음을 물리고 다른 수로 이어 갈 수 있다. 그런 요청은 알리지 않고 두었다가 판이 끝날 수 있을 때 따른다(방장은 한
- * 판에 한 번만 요청한다)
+ * 다시 연결하며 받은 지난 요청(`relayed`)은 끊기기 전 화면으로 보지 않고 지금 화면을 기다린다. 약속한 방장은 그 걸음에서
+ * 기다리고 있으니 그대로 본다. 약속을 싣지 않은 옛 방장은 열쇠가 늦어 그 걸음을 물리고 이어 갔을 수 있어, 따르지도 알리지도
+ * 않는다. 판이 끝난 화면을 보면 요청 없이도 모두 낸다
  */
 export class EndRequests<View> {
-  private asked: { round: number; past: boolean }[] = [];
+  private asked: { round: number; end: EndPromise | null; past: boolean }[] =
+    [];
+  /** 그만둔 뒤에야(끊겼다 돌아와) 받아 따르지 못한 약속. 방장이 그 걸음에 연 더미 카드를 짚지 않는 데 쓴다 */
+  missed: EndPromise | null = null;
 
   constructor(
     private readonly options: {
-      /** open: 따른다, drop: 할 일이 없다(그 판은 이미 열었거나 그만뒀다), wait: 아직 끝날 수 없다 */
-      judge: (view: View, round: number) => "open" | "drop" | "wait";
-      /** `past`면 지난 요청이다(`KeyRelease.past`) */
-      open: (round: number, past: boolean) => void;
-      refuse: () => void;
+      /**
+       * open: 따른다, again: 이미 모두 낸 판이라 다시 낸다, drop: 할 일이 없다(그 판은 끝났거나 그만뒀다),
+       * wait: 아직 끝날 수 없다
+       */
+      judge: (view: View, round: number) => "open" | "again" | "drop" | "wait";
+      open: (round: number, end: EndPromise | null) => void;
+      refuse: (reason: string) => void;
+      /** 이 판의 열쇠를 낼 때 받은 약속(`KeyReleases.promised`) */
+      promised: (round: number) => EndPromise | null;
+      /** 내가 이 행동을 보내고 결과를 기다리나(시간이 다 되어 방장 시계가 넣는 행동이면 참) */
+      sentByMe: (action: unknown) => boolean;
+      seat: () => number;
     },
   ) {}
 
-  /** 요청을 받았다. `last`는 마지막에 받은 화면 */
-  ask(round: number, relayed: boolean, last: View | null): void {
-    this.asked.push({ round, past: relayed });
+  /** 요청을 받았다. `end`는 메시지에 실린 약속, `last`는 마지막에 받은 화면 */
+  ask(round: number, end: unknown, relayed: boolean, last: View | null): void {
+    if (end !== undefined && !isEndPromise(end)) {
+      this.options.refuse(ASKED_TOO_EARLY);
+      return;
+    }
+    this.asked.push({ round, end: end ?? null, past: relayed });
     if (!relayed && last !== null) this.check(last, false);
   }
 
@@ -68,12 +120,31 @@ export class EndRequests<View> {
   private check(view: View, last: boolean): void {
     for (const a of this.asked.splice(0)) {
       const verdict = this.options.judge(view, a.round);
-      if (verdict === "open") this.options.open(a.round, a.past);
-      else if (verdict === "wait") {
-        if (last && !a.past) this.options.refuse();
-        else this.asked.push(a);
+      if (verdict === "drop") {
+        this.missed = a.end;
+        continue;
       }
+      const lie = a.end && this.falsePromise(a.round, a.end);
+      if (lie) this.options.refuse(lie);
+      else if (verdict === "again") this.options.open(a.round, a.end);
+      else if (!a.end && (a.past || !FOLLOW_WITHOUT_PROMISE)) continue;
+      else if (verdict === "open") this.options.open(a.round, a.end);
+      else if (last) this.options.refuse(ASKED_TOO_EARLY);
+      else this.asked.push(a);
     }
+  }
+
+  private falsePromise(round: number, end: EndPromise): string | null {
+    const first = this.options.promised(round);
+    // 같은 약속을 다시 보내는 것은 괜찮다(끊겼다 이어졌거나 방장이 새로고침했다).
+    if (first)
+      return JSON.stringify(first) === JSON.stringify(end)
+        ? null
+        : PROMISE_CHANGED;
+    return end.seat === this.options.seat() &&
+      !this.options.sentByMe(end.action)
+      ? PROMISE_NOT_MINE
+      : null;
   }
 }
 
@@ -88,8 +159,12 @@ export function roundOfHostView(view: unknown): number {
   return typeof round === "number" ? round : 1;
 }
 
+/** 도중에 그만둔 게임의 화면이나 상태인가 */
+export const isRetired = (at: unknown): boolean =>
+  (at as { retired?: unknown } | null)?.retired === true;
+
 /** 게임이 끝난 화면인가 */
-const isOver = (view: unknown): boolean => {
+export const isOver = (view: unknown): boolean => {
   const phase = (view as Placed | null)?.phase;
   return phase === "gameOver" || phase === "over";
 };
@@ -118,6 +193,11 @@ export class KeyReleases {
     return this.kept.some((r) => r.all && r.round === round);
   }
 
+  /** 이 판의 열쇠를 낼 때 받은 약속 */
+  promised(round: number): EndPromise | null {
+    return this.kept.find((r) => r.all && r.round === round)?.end ?? null;
+  }
+
   /** 방장 화면을 받았다. 열쇠를 내게 한 화면보다 앞으로 되돌아갔으면 그 까닭 */
   receive(view: unknown): string | null {
     this.latest = JSON.stringify(view);
@@ -127,25 +207,32 @@ export class KeyReleases {
     return back ? "방장이 끝났다고 했던 판을 다시 보냈어요." : null;
   }
 
-  /** 마지막에 받은 화면을 믿고 이 판의 열쇠를 낸다. 열쇠를 보내기 전에 부른다 */
-  add(round: number, all: boolean, past = false): void {
+  /**
+   * 마지막에 받은 화면을 믿고 이 판의 열쇠를 낸다. 열쇠를 보내기 전에 부른다. `end`는 그때 방장이 한 약속. 믿을 화면이 아직
+   * 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
+   */
+  add(round: number, all: boolean, end: EndPromise | null = null): boolean {
     const view = this.latest;
-    if (view === null) return;
+    if (view === null) return false;
     // 모두 낸 판은 처음 낸 때만 남긴다. 그 뒤로는 더 낼 열쇠가 없다(새로고침하면 지난 걸음을 다시 처리한다).
     const known = this.kept.some(
       (r) => r.round === round && (r.all || (!all && r.view === view)),
     );
-    if (known) return;
-    this.kept.push({ round, view, all, ...(past ? { past } : {}) });
+    if (known) return true;
+    this.kept.push({ round, view, all, ...(end ? { end } : {}) });
     this.reach(view);
     this.onAdd();
+    return true;
   }
 
-  /** 이 판보다 앞의 화면은 확인을 마쳤다. 몇 장만 낸 것은 더 볼 일이 없어 지운다 */
+  /** 이 판까지 모두 열려 확인을 마쳤다. 앞 판에서 몇 장만 낸 것은 더 볼 일이 없어 지운다 */
   settle(round: number): void {
-    this.kept = this.kept.filter(
-      (r) => r.all || roundOfHostView(JSON.parse(r.view)) >= round,
-    );
+    this.kept = this.kept
+      .filter((r) => r.all || roundOfHostView(JSON.parse(r.view)) >= round)
+      .map((r) =>
+        r.all && r.round <= round ? { ...r, checked: true as const } : r,
+      );
+    this.onAdd();
   }
 
   private reach(text: string): void {

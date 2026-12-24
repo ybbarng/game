@@ -88,8 +88,8 @@ export interface CoordinatorOptions {
   /** 섞는 순서(기기 번호) */
   devices: readonly number[];
   onIncident: (incident: Incident) => void;
-  /** 방장의 말을 믿고 열쇠를 내기 직전(참가자만). `all`이면 그 판의 열쇠를 모두 낸다 */
-  onRelease?: (deal: number, all: boolean) => void;
+  /** 방장의 말을 믿고 열쇠를 내기 직전(참가자만). `all`이면 그 판의 열쇠를 모두 낸다. false면 내지 않는다 */
+  onRelease?: (deal: number, all: boolean) => boolean;
 }
 
 interface PendingPlay {
@@ -103,7 +103,7 @@ export class FairCoordinator {
   private readonly deviceOf: (seat: number) => number;
   private readonly devices: readonly number[];
   private readonly onIncident: (incident: Incident) => void;
-  private readonly onRelease: (deal: number, all: boolean) => void;
+  private readonly onRelease: (deal: number, all: boolean) => boolean;
   /** 참가자: 사건을 여기까지만 따른다. 방장은 자기 엔진의 사건이라 두지 않는다 */
   private screen: HostScreen | null = null;
   /** 마지막 턴이 시작했다는 사건을 받았다(열쇠는 `revealLastTurn`이 낸다) */
@@ -151,7 +151,7 @@ export class FairCoordinator {
     this.deviceOf = options.deviceOf;
     this.devices = options.devices;
     this.onIncident = options.onIncident;
-    this.onRelease = options.onRelease ?? (() => {});
+    this.onRelease = options.onRelease ?? (() => true);
     this.device.on("slots", (deal, base, count) => {
       this.onSlots(deal, base, count);
       // 새로고침 뒤에는 카드를 미리 알아서 사슬이 끝나도 새로 여는 카드가 없을 수 있다.
@@ -358,8 +358,8 @@ export class FairCoordinator {
     const turn = this.pickTurn() ?? told;
     if (turn === null || top < 1) return;
     this.pick = { ...this.pick, faceUp: top, faceDown: top - 1, seat: turn };
-    this.noteGiving(turn);
-    this.device.assign(this.deal, new Map([[top, this.deviceOf(turn)]]));
+    if (this.mayGive(turn))
+      this.device.assign(this.deal, new Map([[top, this.deviceOf(turn)]]));
     this.updateBusy();
   }
 
@@ -367,19 +367,18 @@ export class FairCoordinator {
     const { faceUp, faceDown } = this.pick;
     const slot = index === 0 ? faceUp : faceDown;
     this.seatOwners.set(slot, seat);
-    if (index === 1) {
-      this.noteGiving(seat);
+    if (index === 1 && this.mayGive(seat))
       this.device.assign(this.deal, new Map([[slot, this.deviceOf(seat)]]));
-    }
     this.pick.count++;
     if (this.pick.count < 26) this.offerPick(turn);
     else this.pick.seat = -1;
   }
 
-  /** 이 자리에게 줄 카드의 열쇠를 낸다(내 자리면 내지 않는다) */
-  private noteGiving(seat: number): void {
-    if (this.deviceOf(seat) !== this.device.id)
-      this.onRelease(this.deal, false);
+  /** 이 자리에게 줄 카드의 열쇠를 내도 되나. 내 자리면 낼 열쇠가 없다 */
+  private mayGive(seat: number): boolean {
+    return (
+      this.deviceOf(seat) === this.device.id || this.onRelease(this.deal, false)
+    );
   }
 
   private busy: BusyReason | null = null;
@@ -441,12 +440,11 @@ export class FairCoordinator {
 
   private giveSlots(slots: readonly number[], seat: number): void {
     const owners = new Map<number, number>();
-    this.noteGiving(seat);
     for (const slot of slots) {
       this.seatOwners.set(slot, seat);
       owners.set(slot, this.deviceOf(seat));
     }
-    this.device.assign(this.deal, owners);
+    if (this.mayGive(seat)) this.device.assign(this.deal, owners);
     this.updateBusy();
   }
 
@@ -465,8 +463,8 @@ export class FairCoordinator {
     this.redealPlan = { players: [...view.players], declarer: view.declarer };
     this.redealPlans.set(this.deal, this.redealPlan);
     for (const slot of this.pool) this.seatOwners.delete(slot);
-    this.onRelease(this.deal, false);
-    this.device.reshuffle(this.deal, this.pool);
+    if (this.onRelease(this.deal, false))
+      this.device.reshuffle(this.deal, this.pool);
     this.updateBusy();
   }
 
@@ -560,7 +558,7 @@ export class FairCoordinator {
   /** 이 판 열쇠를 모두 공개한다(마지막 턴 또는 끝나지 못한 판) */
   revealDeal(deal: number): void {
     if (this.revealedDeals.has(deal)) return;
-    this.onRelease(deal, true);
+    if (!this.onRelease(deal, true)) return;
     this.revealedDeals.add(deal);
     // 다시 섞기 사슬이 아직이면(새로고침 뒤 다시 처리할 때) 새 자리까지 생긴 뒤에 공개한다.
     if (this.redealPending(deal)) return;

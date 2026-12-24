@@ -81,7 +81,7 @@ export class HeartsCoordinator {
   halted = false;
   /** 열어서 확인한 낸 자리 → 낸 사람 */
   private readonly playedSlots = new Map<number, number>();
-  private readonly onRelease: (deal: number, all: boolean) => void;
+  private readonly onRelease: (deal: number, all: boolean) => boolean;
   /** 참가자: 사건을 여기까지만 따른다. 방장은 자기 엔진의 사건이라 두지 않는다 */
   private screen: HeartsScreen | null = null;
   /** 마지막 턴이 시작했다는 사건을 받았다(열쇠는 `revealLastTurn`이 낸다) */
@@ -102,15 +102,15 @@ export class HeartsCoordinator {
     deviceOf: (seat: number) => number;
     devices: readonly number[];
     onIncident: (incident: Incident) => void;
-    /** 방장의 말을 믿고 열쇠를 내기 직전(참가자만). `all`이면 그 판의 열쇠를 모두 낸다 */
-    onRelease?: (deal: number, all: boolean) => void;
+    /** 방장의 말을 믿고 열쇠를 내기 직전(참가자만). `all`이면 그 판의 열쇠를 모두 낸다. false면 내지 않는다 */
+    onRelease?: (deal: number, all: boolean) => boolean;
   }) {
     this.rules = options.rules;
     this.device = options.device;
     this.deviceOf = options.deviceOf;
     this.devices = options.devices;
     this.onIncident = options.onIncident;
-    this.onRelease = options.onRelease ?? (() => {});
+    this.onRelease = options.onRelease ?? (() => true);
     this.watch = new HeartsRenegeWatch(this.rules);
     this.device.on("cards", () => this.updateBusy());
     this.device.on("slots", () => this.updateBusy());
@@ -260,7 +260,7 @@ export class HeartsCoordinator {
       const slots = cards
         .map((c) => slotOfToken(c))
         .filter((s): s is number => s !== null);
-      if (to !== me) this.onRelease(this.deal, false);
+      if (to !== me && !this.onRelease(this.deal, false)) continue;
       this.device.handover(this.deal, slots, to);
     }
     // 다른 기기 자리가 내 기기 자리에게 넘긴 카드는 열쇠를 받을 때까지 기다린다.
@@ -330,7 +330,7 @@ export class HeartsCoordinator {
 
   revealDeal(deal: number): void {
     if (this.revealedDeals.has(deal)) return;
-    this.onRelease(deal, true);
+    if (!this.onRelease(deal, true)) return;
     this.revealedDeals.add(deal);
     this.device.revealAll(deal);
   }
@@ -873,6 +873,12 @@ export class HeartsGuestSeat {
       this.options.clock ?? realClock,
       ms,
     );
+  }
+
+  /** 아직 다 열리지 않은 이 판의 열쇠를 다 내지 않은 다른 기기 */
+  owing(round: number): number[] {
+    if (this.deals.has(round)) return [];
+    return this.device.missingFrom(round).filter((d) => d !== this.seat);
   }
 
   get halted(): boolean {

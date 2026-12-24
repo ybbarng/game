@@ -7,7 +7,7 @@ import type {
   PartySnapshot,
   SeededTestRandom,
 } from "@game/fair-play";
-import { type Clock, realClock } from "@game/fair-play/clock";
+import { type Clock, KEY_WAIT_MS, realClock } from "@game/fair-play/clock";
 import type {
   Action,
   GameEvent,
@@ -1020,6 +1020,7 @@ export class GuestRoom<
       onRelease: () => {
         if (live()) this.persistFair();
       },
+      sentByMe: (action: unknown) => this.sentByMe(action),
       // 방장은 앉아 있는 사람이 다시 들어오겠다고 해도 그 사람이 놓친 것을 모두 다시 보낸다.
       onKeysMissing: () => {
         if (live() && this.hostId !== null) void this.sendJoin(this.hostId);
@@ -1083,6 +1084,28 @@ export class GuestRoom<
         fair.snapshot(s.view, s.events, s.resync);
     }
     return fair;
+  }
+
+  /**
+   * 내가 이 행동을 보내고 결과를 기다리나. 새로고침한 뒤에는 되살린 목록이 방장 기록 속 내 행동보다 하나 많은지로 본다
+   * (`RemoteMatch.restore`와 같다). 방장 시계가 넣는 행동은 내가 보내지 않으므로 늘 참이다
+   */
+  private sentByMe(action: unknown): boolean {
+    if (isUnsigned(this.kit, action as ActionT)) return true;
+    const { match, restoredSent } = this;
+    const waiting = match
+      ? match.awaiting()
+      : restoredSent.length === (this.screenQueue.at(-1)?.mine ?? -1) + 1;
+    const last = (match?.outbox ?? restoredSent).at(-1);
+    if (!waiting || !last) return false;
+    // 방장은 연 카드의 자리와 쓴 시간을 덧붙인다.
+    const bare = (sent: unknown) => {
+      const { timing } = this.kit;
+      const own = timing ? timing.strip(sent as ActionT) : sent;
+      const { fairSlots: _, ...rest } = own as { fairSlots?: unknown };
+      return JSON.stringify(rest);
+    };
+    return bare(JSON.parse(last.action)) === bare(action);
   }
 
   /** 내가 보낸 멘탈 포커 메시지를 기억한다(묻는 말에 한 답은 그때뿐이라 뺀다) */
@@ -1403,6 +1426,9 @@ export class GuestRoom<
       released: {
         releases: fair.releases.items,
         openView: (view: unknown) => fair.openView(view),
+        owing: (round: number) => fair.owing(round),
+        nameOf: (seat: number) =>
+          lobby.seats.find((s) => s.seat === seat)?.name ?? `${seat}번 자리`,
       },
       ...(this.lastHostView !== undefined
         ? { finalView: this.lastHostView }
@@ -1854,6 +1880,8 @@ export class GuestRoom<
   private async finishAudit(
     message: Extract<HostMessage<View, Event, ActionT>, { t: "audit" }>,
   ): Promise<void> {
+    // 새로고침하자마자 게임이 끝나면 시드를 확인하기 전이라 암호화방 진행이 아직 없다. 일반방처럼 검증하지 않게 기다린다.
+    if (this.lobby?.fair) await this.seedCheck;
     const checked = this.fair
       ? await this.verifyFairEnd(message.log as unknown as FairLogged[])
       : await this.verify(message.reveals, message.log, message.commitments);
@@ -1960,10 +1988,13 @@ export class GuestRoom<
     if (this.fair && fairTable?.seeded) await this.whenMatch();
     // 마지막 판 카드가 다 열리기 전에 게임 끝 기록이 올 수 있다(판 끝에 열쇠를 공개한다). 다 열리길 기다린다.
     if (this.fair && fairTable)
-      await fairTable.whenEndOpened(this.fair, {
-        view: this.match?.current(),
-        finished: this.hostRounds.finished,
-      });
+      await Promise.all([
+        fairTable.whenEndOpened(this.fair, {
+          view: this.match?.current(),
+          finished: this.hostRounds.finished,
+        }),
+        this.whenKeysCome(this.fair),
+      ]);
     this.endLog = log;
     const input = this.fairInput(log);
     if (!input) return { ok: false, reason: "검증할 정보가 없어요." };
@@ -1974,6 +2005,42 @@ export class GuestRoom<
     return input.unchecked
       ? { ok: true, unchecked: input.unchecked }
       : { ok: true };
+  }
+
+  /**
+   * 내 열쇠를 모두 낸 판에 다른 사람의 열쇠가 덜 왔으면 `ms`까지 기다린다. 판 끝 기록이 열쇠보다 먼저 닿을 수 있다. 연결이
+   * 끊긴 참가자의 것만 남았으면 올 수 없으니 바로 본다
+   */
+  private async whenKeysCome(
+    fair: NonNullable<typeof this.fair>,
+    ms = KEY_WAIT_MS,
+  ): Promise<void> {
+    const waiting = () =>
+      fair.releases.items
+        .filter((r) => r.all && !r.checked)
+        .flatMap((r) => fair.owing(r.round))
+        .some(
+          (device) =>
+            device === 0 ||
+            this.lobby?.seats.find((s) => s.seat === device)?.connected,
+        );
+    await fair.device.settled();
+    if (!waiting()) return;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        for (const off of offs) off();
+        resolve();
+      };
+      const probe = () => {
+        if (!waiting()) done();
+      };
+      const offs = [
+        fair.device.on("keys", probe),
+        this.on("lobby", probe),
+        this.clock.after(ms, done),
+      ];
+    });
+    await fair.device.settled();
   }
 
   /** 첫 화면을 받아 대국이 생길 때까지 기다린다. `ms`가 지나면 false(`HwatuGuestSeat.whenOpened`와 같은 상한) */

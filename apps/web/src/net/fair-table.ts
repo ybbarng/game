@@ -1,5 +1,6 @@
 import type {
   Clock,
+  EndPromise,
   FairControl,
   FairDevice,
   FairWire,
@@ -138,6 +139,10 @@ export interface KitHostTable<State, View, Action, Event> {
   >;
   viewFor(seat: number, view: View): View | null;
   after(state: State, events: readonly Event[]): void;
+  /**
+   * 이 걸음으로 판이 끝난다고 약속하고 모두의 열쇠를 받는 중인 걸음(나이롱뽕·원카드). 새로고침한 방장은 이 걸음부터 한다
+   */
+  readonly promised?: EndPromise | null;
   snapshot(): unknown;
   resume(saved: unknown): void;
   receive(message: FairWire, from: number): void;
@@ -170,6 +175,11 @@ export interface FairGuestContext<Rules, View, Event> {
   released?: readonly KeyRelease[];
   /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
   onRelease(): void;
+  /**
+   * 내가 이 행동을 보내고 결과를 기다리나. 방장 시계가 넣는 행동이면 참이다. 방장이 내 행동으로 판이 끝난다며 열쇠를 달라고
+   * 할 때 본다
+   */
+  sentByMe(action: unknown): boolean;
   /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
   onKeysMissing(): void;
 }
@@ -183,6 +193,8 @@ export interface KitFairSeat {
   readonly deals: ReadonlyMap<number, KitRoundDeal>;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면. 게임 끝에 정말 있던 화면인지 본다(`release-check.ts`) */
   readonly releases: KeyReleases;
+  /** 아직 다 열리지 않은 이 판(`KeyRelease.round`)의 열쇠를 다 내지 않은 다른 기기. 다 열렸으면 비었다 */
+  owing(round: number): number[];
   /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 못 여는 카드가 있으면 null */
   openView(view: unknown): unknown;
   /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */

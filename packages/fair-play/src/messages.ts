@@ -1,6 +1,7 @@
 import type { Card } from "@game/mighty-engine";
 
 import type { FairLogged } from "./audit";
+import type { EndPromise } from "./key-release";
 
 /** 방장이 참가자에게 묻는 것 */
 export type FairQuery =
@@ -27,8 +28,11 @@ export type FairControl =
    * 기기 번호면 그 기기에게만(나이롱뽕 가져오기). 판 끝에 진짜 카드로 다시 계산해 맞았는지 본다
    */
   | { t: "fp"; k: "deck"; deal: number; slot: number; to: number }
-  /** 화투: 판이 끝나기 전에 모든 열쇠를 공개한다(나이롱뽕: 손패 합이 점수다) */
-  | { t: "fp"; k: "all"; deal: number }
+  /**
+   * 나이롱뽕·원카드: 판이 끝나는 걸음 전에 모든 열쇠를 공개한다(끝 화면에 모든 손패가 보인다). `end`는 다음 기록이
+   * 무엇일지의 약속이다(`EndPromise`). 약속을 모르는 옛 방장은 싣지 않는다
+   */
+  | { t: "fp"; k: "all"; deal: number; end?: EndPromise }
   /** 화투: 내 패를 다 열었다(고스톱 총통이면 그 넉 장을 먼저 공개했다). 방장은 모두 준비되면 판을 시작한다 */
   | { t: "fp"; k: "ready"; deal: number; from: number; shown?: number[] }
   /**

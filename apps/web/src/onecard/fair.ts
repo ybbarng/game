@@ -2,9 +2,7 @@ import type { OnecardTableSpec } from "@game/fair-play";
 import {
   type Action,
   createFairMatch,
-  faceOf,
   type GameEvent,
-  isActive,
   movesOf,
   type OnecardCard,
   type OnecardRules,
@@ -74,51 +72,23 @@ export const onecardFair: OnecardTableSpec<
         : [],
     ),
   revealsOf: (action) => (action.type === "play" ? [action.card] : []),
-  endsNext: {
-    // 화면은 먹을 일이 얼마나 남았는지, 모으는 중인 누름이 몇인지 보이지 않아 넉넉히 잡는다.
-    view: (view) => {
-      if (view.phase === "reshuffle") return view.rules.bankruptAt > 0;
-      return (
-        view.phase === "play" &&
-        mayEnd(
-          view.rules,
-          view.handCounts.map((cards, seat) => ({
-            out: view.finished.includes(seat) || view.bankrupt.includes(seat),
-            last: view.turn === seat && cards === 1,
-            most:
-              cards +
-              (view.turn === seat ? Math.max(view.attack, 1) : 0) +
-              penalties(view.rules, 2 * CLAIM_RULES.maxPerSeat),
-          })),
-        )
-      );
-    },
-    state: (state) =>
-      state.phase !== "over" &&
+  // 화면은 먹을 일이 얼마나 남았는지, 모으는 중인 누름이 몇인지 보이지 않아 넉넉히 잡는다.
+  endsNext: (view) => {
+    if (view.phase === "reshuffle") return view.rules.bankruptAt > 0;
+    return (
+      view.phase === "play" &&
       mayEnd(
-        state.rules,
-        state.hands.map((hand, seat) => {
-          const mine = state.phase === "play" && state.turn === seat;
-          const pressed = (state.racePending ?? []).filter(
-            (p) => p.seat === seat,
-          ).length;
-          const queued = state.queue
-            .filter((task) => task.seat === seat)
-            .reduce((sum, task) => sum + task.left, 0);
-          return {
-            out: !isActive(state, seat),
-            last:
-              mine &&
-              hand.length === 1 &&
-              movesOf(faceOf(state), hand).some((a) => a.type === "play"),
-            most:
-              hand.length +
-              queued +
-              (mine ? Math.max(state.attack, 1) : 0) +
-              penalties(state.rules, pressed + CLAIM_RULES.maxPerSeat),
-          };
-        }),
-      ),
+        view.rules,
+        view.handCounts.map((cards, seat) => ({
+          out: view.finished.includes(seat) || view.bankrupt.includes(seat),
+          last: view.turn === seat && cards === 1,
+          most:
+            cards +
+            (view.turn === seat ? Math.max(view.attack, 1) : 0) +
+            penalties(view.rules, 2 * CLAIM_RULES.maxPerSeat),
+        })),
+      )
+    );
   },
   gameOver: (state) => state.phase === "over",
   reshuffling: (state) => state.phase === "reshuffle",

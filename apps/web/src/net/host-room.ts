@@ -515,10 +515,15 @@ export class HostRoom<
     this.subscribeGuests(match);
     this.watchEnd(match);
     this.watchClaims(match);
-    match.refresh();
+    // 이 걸음으로 판이 끝난다고 약속하고 열쇠를 받던 중이면 그 걸음부터 한다.
+    const end = this.fair?.promised;
+    const claimsFirst =
+      !!end && !match.resumePrepared(end.seat, end.action as ActionT);
+    if (!claimsFirst) match.refresh();
     // 발표했지만 기록에 들어가기 전에 새로고침한 청구 묶음을 다시 세운다
     for (const action of resumed.resume.waiting ?? [])
       this.landClaims(action as ActionT);
+    if (claimsFirst) match.refresh();
     // 멘탈 포커 판에서 돌아오지 않는 사람이 있으면 전처럼 투표로 끝낼 수 있게 한다.
     this.updateVote();
   }
@@ -1398,7 +1403,12 @@ export class HostRoom<
     if (!this.match || this.audited) return Promise.resolve();
     if (this.auditing) return this.auditing;
     this.claims?.close();
-    const landing = this.claimsLanding;
+    // 암호화방은 내 열쇠와 증명을 다 보낸 뒤에 공개한다. 기록만 받은 참가자는 방장이 열쇠를 내지 않은 것으로 본다.
+    const device = this.fair?.device;
+    const landing =
+      this.claimsLanding || device?.busy()
+        ? Promise.all([this.claimsLanding, device?.settled()])
+        : null;
     if (!landing) {
       this.publishAudit();
       return Promise.resolve();

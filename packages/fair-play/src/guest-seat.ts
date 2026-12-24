@@ -164,6 +164,12 @@ export class FairGuestSeat {
     return whenRevealedOpened(this.coordinator, this.clock, ms);
   }
 
+  /** 아직 다 열리지 않은 이 판의 열쇠를 다 내지 않은 다른 기기(화투·하트·원카드의 자리도 같다) */
+  owing(round: number): number[] {
+    if (this.deals.has(round)) return [];
+    return this.device.missingFrom(round).filter((d) => d !== this.seat);
+  }
+
   get halted(): boolean {
     return this.coordinator.halted;
   }

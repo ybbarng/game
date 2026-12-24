@@ -4,6 +4,7 @@ import { obj } from "@game/mighty-engine/josa";
 import { type Clock, realClock } from "./clock";
 import type { Incident } from "./coordinator";
 import type { FairDevice } from "./device";
+import { type EndPromise, isRetired } from "./key-release";
 import type { FairControl } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 import { CARD_CODES, COLOR_JOKER, DECK } from "./protocol";
@@ -789,6 +790,9 @@ export type OnecardReplayCheck<State> =
  * - 기록 끝까지 다시 계산해야 한다(엔진이 다시 섞었는데 그 조각이 없으면, 예전에는 거기서 조용히 멈췄다)
  * - 마지막 판의 덱 조각 수 = 엔진이 다시 섞은 횟수 + 1(엔진이 쓰지 않은 다시 섞기를 열지 않았다)
  * - 방장이 연 더미 자리를 엔진이 모두 썼다(마지막 판 끝의 남는 뽑기로 더미를 엿보지 않았다)
+ *
+ * `promised`는 끝내기 앞에서 방장이 한 약속(`EndPromise`)이다. 그 걸음 자리에서 그만뒀으면 약속한 걸음이 쓸 만큼은 더
+ * 열어도 된다
  */
 export function checkOnecardReplay<Rules, State, Action, Event>(
   spec: OnecardFairSpec<Rules, State, Action, Event>,
@@ -800,7 +804,7 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
     of(round: number): readonly OnecardDraw[];
     deviceOf(seat: number): number;
   },
-  options: { complete?: boolean } = {},
+  options: { complete?: boolean; promised?: EndPromise | null } = {},
 ): OnecardReplayCheck<State> {
   const complete = options.complete === true;
   const first = deals.get(1);
@@ -811,6 +815,8 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
   let state = spec.createMatch(rules, seed, first.preset).state;
   const states = [state];
   let used = 0;
+  /** 약속한 걸음에서 다시 섞었지만 그만둬 엔진은 하지 않은 횟수 */
+  let unusedReshuffles = 0;
   const host = (index: number, reason: string): OnecardReplayCheck<State> => ({
     ok: false,
     index,
@@ -870,23 +876,39 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
         reason: `진짜 카드로 다시 계산하니 규칙에 맞지 않는 행동이었다(${result.error})`,
       };
     const after = result.state;
-    if (spec.roundOf(after) === round) {
-      const k2 = spec.reshufflesOf(after);
+    /** 판이 이어지는 걸음에서 방장이 다시 섞고 더미를 연 것이 엔진과 다르면 그 까닭 */
+    const deckProblem = (to: State, events: readonly Event[]) => {
+      const k2 = spec.reshufflesOf(to);
       if (k2 > k + 1)
-        return host(
-          index,
-          "한 걸음에 두 번 다시 섞었어요(엔진과 맞지 않아요).",
+        return "한 걸음에 두 번 다시 섞었어요(엔진과 맞지 않아요).";
+      if (k2 === k + 1 && !sameCards(pool, deal.declared[k] ?? []))
+        return "방장이 다시 섞을 카드를 버린 더미와 다르게 알렸어요.";
+      return drawsMatch(events)
+        ? null
+        : "방장이 더미 카드를 엔진과 다르게 열었어요.";
+    };
+    const { promised } = options;
+    if (promised?.at === index && isRetired(after)) {
+      // 약속한 걸음에 쓸 더미를 연 뒤 열쇠를 기다리다 그만뒀다. 그 걸음이 쓰는 만큼만 연 것인지 본다.
+      let kept: OnecardStep<State, Event> | null = null;
+      try {
+        kept = spec.step(
+          input,
+          promised.seat,
+          realOnecardAction(promised.action as Action),
         );
-      if (k2 === k + 1) {
-        const declared = deal.declared[k] ?? [];
-        if (!sameCards(pool, declared))
-          return host(
-            index,
-            "방장이 다시 섞을 카드를 버린 더미와 다르게 알렸어요.",
-          );
+      } catch {
+        // 엔진이 모르는 행동을 약속했다. 정말 끝나는 행동인지는 약속 확인이 따로 본다.
       }
-      if (!drawsMatch(result.events))
-        return host(index, "방장이 더미 카드를 엔진과 다르게 열었어요.");
+      if (kept?.ok) {
+        const problem = deckProblem(kept.state, kept.events);
+        if (problem) return host(index, problem);
+        unusedReshuffles = spec.reshufflesOf(kept.state) - k;
+      }
+    }
+    if (spec.roundOf(after) === round) {
+      const problem = deckProblem(after, result.events);
+      if (problem) return host(index, problem);
     } else {
       // 판이 바뀌는 걸음에도 바뀌기 전에 그 판 더미에서 뽑은 카드가 있을 수 있다(원카드 엔진: 먹다가
       // 파산해 판이 끝남). 그것까지 맞춰 본 뒤 남은 연 자리가 있는지 본다. 이 걸음의 다시 섞기는 상태가 다음 판으로
@@ -905,7 +927,7 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
     round = spec.roundOf(state);
     const deal = deals.get(round);
     const made = spec.reshufflesOf(state);
-    if (deal && deal.refills.length !== made)
+    if (deal && deal.refills.length !== made + unusedReshuffles)
       return host(
         log.length,
         `방장이 엔진이 쓰지 않은 다시 섞기를 열었어요(덱 조각 ${deal.refills.length + 1}개, 엔진 다시 섞기 ${made}번).`,
