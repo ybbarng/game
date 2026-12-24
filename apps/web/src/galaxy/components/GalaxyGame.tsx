@@ -35,6 +35,7 @@ import {
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
+import { boardMayAct, boardMayTake } from "@/lib/space-for-focused";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChat } from "@/net/chat";
 import { IdleHint, useIdleHint } from "@/stardraw/components/IdleHint";
@@ -469,8 +470,7 @@ export function GalaxyGame({
   // 키보드: Space 굴리기, B 사기, N 넘기기, ←→ 칸 살피기, Esc 닫기
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea")) return;
+      if (!boardMayTake(e)) return;
       if (e.key === "Escape") {
         setSelected(null);
         return;
@@ -480,8 +480,8 @@ export function GalaxyGame({
         setSelected((s) => ((s ?? view?.positions[view.mySeat] ?? 0) + d) % 32);
         return;
       }
-      if (!ready || !decision) return;
-      if (e.key === " " && !target?.closest("button")) {
+      if (!ready || !decision || e.repeat) return;
+      if (e.key === " " && boardMayAct(e)) {
         if (decision.kind === "roll") {
           e.preventDefault();
           act({ type: "roll" });

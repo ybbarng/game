@@ -19,7 +19,21 @@ const PRESSABLE = [
  * 누르는 순간 그 요소를 `:focus-visible`로 바꿔, 마우스로 누른 뒤 남은 초점도 keydown 때는 키보드 초점처럼 보였다
  */
 let pointerFocused: Element | null = null;
-let pointerDown = false;
+/**
+ * 마지막으로 초점을 옮길 만한 입력이 마우스·손가락이었나. 대화 상자를 닫으면 연 단추로 초점이 코드로 돌아오는데
+ * (`Dialog`), 마우스로 열고 닫았으면 그것도 마우스로 받은 초점이다
+ */
+let byPointer = false;
+/** 초점을 옮기는 키 */
+const FOCUS_KEYS = [
+  "Tab",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+];
 
 /** 창에 한 번 단다(문서마다 하나). 시험은 새 문서마다 다시 단다 */
 export function watchFocusSource(win: Window): void {
@@ -29,23 +43,22 @@ export function watchFocusSource(win: Window): void {
   win.addEventListener(
     "pointerdown",
     () => {
-      pointerDown = true;
+      byPointer = true;
     },
     true,
   );
-  for (const type of ["pointerup", "pointercancel"])
-    win.addEventListener(
-      type,
-      () => {
-        pointerDown = false;
-      },
-      true,
-    );
+  win.addEventListener(
+    "keydown",
+    (e) => {
+      if (FOCUS_KEYS.includes(e.key)) byPointer = false;
+    },
+    true,
+  );
   win.addEventListener(
     "focusin",
     (e) => {
       pointerFocused =
-        pointerDown && e.target instanceof Element ? e.target : null;
+        byPointer && e.target instanceof Element ? e.target : null;
     },
     true,
   );
@@ -64,4 +77,33 @@ export function spaceForFocused(target: EventTarget | null): boolean {
   const control = target.closest(PRESSABLE);
   if (!control) return false;
   return control !== pointerFocused && !control.contains(pointerFocused);
+}
+
+/**
+ * 창 단위 단축키를 판이 받아도 되는 키인가. 글을 쓰는 칸과 열린 대화 상자에서 누른 키, 브라우저·운영체제 단축키
+ * (⌘1, Ctrl+Space 등)는 판의 것이 아니다
+ */
+export function boardMayTake(e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (!(e.target instanceof Element)) return true;
+  return !e.target.closest(
+    'input, textarea, select, [contenteditable="true"], [aria-modal="true"]',
+  );
+}
+
+/**
+ * Enter·Space로 판이 수를 두어도 되는가. 되돌릴 수 없는 수(카드 내기·외침·던지기)가 나가므로, 초점이 스스로 눌리는 것
+ * (단추·링크·펴고 접는 줄)에 있으면 그것이 눌리게 둔다. `afterPointer`는 마우스로 눌러 초점만 남은 단추를 판에 둔다
+ * (화면 단추로 숫자를 넣고 Enter로 내는 것처럼 눌렀던 단추를 다시 누를 까닭이 없을 때)
+ */
+export function boardMayAct(
+  e: KeyboardEvent,
+  { afterPointer = false } = {},
+): boolean {
+  if (!boardMayTake(e)) return false;
+  if (!(e.target instanceof Element)) return true;
+  if (e.target.closest("a[href]")) return false;
+  return afterPointer
+    ? !spaceForFocused(e.target)
+    : e.target.closest(PRESSABLE) === null;
 }

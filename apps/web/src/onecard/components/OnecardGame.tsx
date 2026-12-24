@@ -82,7 +82,7 @@ import { fanFlipId, onecardDealPattern, planFx } from "../card-fx";
 import { isRedSuit, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
 import { onecardRoom } from "../online";
 import { ONECARD_LEVELS } from "../settings";
-import { ShoutPress } from "../shout-press";
+import { isShoutKey, ShoutPress } from "../shout-press";
 import { useOnecard } from "../store";
 import { ONECARD_CARD, OnecardCardView } from "./OnecardCard";
 import "@/onecard/components/onecard.css";
@@ -306,8 +306,10 @@ function Pile({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // 판이 끝난 뒤와 다시 보기의 Space는 초점을 둔 단추(「다시 하기」·「자동 재생」 등)의 것이다
-      if (e.code !== "Space" || e.repeat || overRef.current) return;
+      if (overRef.current || !isShoutKey(e)) return;
+      // 누른 채 있어도 막는다(마우스로 눌러 초점이 남은 단추가 Space를 뗄 때 눌리지 않게)
       e.preventDefault();
+      if (e.repeat) return;
       press.current?.key(...seenAt(e.timeStamp));
     };
     window.addEventListener("keydown", onKey);

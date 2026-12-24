@@ -102,7 +102,7 @@ export function PlayingCard({
       onKeyDown={(e) => {
         if (interactive && onActivate && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
-          onActivate("keyboard");
+          if (!e.repeat) onActivate("keyboard");
         }
       }}
       className={cn(

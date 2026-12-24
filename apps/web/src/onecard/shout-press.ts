@@ -10,7 +10,22 @@
  */
 import type { Clock } from "@game/fair-play";
 
+import { boardMayAct, boardMayTake } from "@/lib/space-for-focused";
+
 export const HOLD_MS = 150;
+
+/**
+ * 이 Space가 「원카드!」인가. 채팅 칸이나 Tab으로 간 단추에서 누른 것은 아니다. 급한 외침이라, 마우스로 눌러 초점만 남은
+ * 단추와 더미·손패 카드(Enter로 낸다)에서 누른 것은 외침으로 받는다
+ */
+export function isShoutKey(e: KeyboardEvent): boolean {
+  if (e.code !== "Space" || !boardMayTake(e)) return false;
+  return (
+    boardMayAct(e, { afterPointer: true }) ||
+    (e.target instanceof Element &&
+      e.target.closest("[data-pile], [data-card]") !== null)
+  );
+}
 
 export class ShoutPress {
   /** 확정을 기다리는 누름 */

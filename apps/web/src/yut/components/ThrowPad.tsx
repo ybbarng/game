@@ -96,7 +96,7 @@ export function ThrowPad({
         if (e.key !== "Enter" && e.key !== " ") return;
         e.preventDefault();
         e.stopPropagation();
-        onThrow(STEADY_GESTURE);
+        if (!e.repeat) onThrow(STEADY_GESTURE);
       }}
       className={cn(
         "yut-throw-pad relative flex h-36 w-full max-w-xs touch-none select-none items-start justify-center rounded-2xl border border-amber-200/30 bg-black/25 pt-3 outline-none focus-visible:ring-2 focus-visible:ring-amber-300 short-landscape:h-28",

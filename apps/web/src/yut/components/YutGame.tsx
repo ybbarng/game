@@ -32,6 +32,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
+import { boardMayAct, boardMayTake } from "@/lib/space-for-focused";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChatBubbles } from "@/net/use-chat-bubbles";
 import { outcomeFor, yutKit } from "../kit";
@@ -196,8 +197,7 @@ export function YutGame({
   // 키보드: 숫자로 결과 고르기(1 도 ~ 5 모, 0·b 빽도), Enter·Space로 던지기·겨눈 말 움직이기
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea")) return;
+      if (!boardMayTake(e)) return;
       const map: Record<string, ThrowValue> = {
         "1": 1,
         "2": 2,
@@ -212,7 +212,8 @@ export function YutGame({
         setSelected(chosen);
         return;
       }
-      if ((e.key === "Enter" || e.key === " ") && !target?.closest("button")) {
+      if (e.repeat) return;
+      if ((e.key === "Enter" || e.key === " ") && boardMayAct(e)) {
         if (decision?.kind === "throw") {
           e.preventDefault();
           if (!tossing) throwGesture(STEADY_GESTURE);
