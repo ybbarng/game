@@ -38,6 +38,7 @@ import {
   type Point,
 } from "@/layout/compute-layout";
 import { endPanelBox, mightyEndFull } from "@/layout/end-panel";
+import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
@@ -58,7 +59,7 @@ import { FairOverlays, FairStatus, IncidentAlert } from "./FairOverlays";
 import { BAR_BUTTON } from "./GameSettingsMenu";
 import { useHandControls } from "./hand-controls";
 import { TableOnlineAlerts } from "./OnlineAlerts";
-import { OpenHand } from "./OpenHand";
+import { OPEN_CHIP, OpenHand } from "./OpenHand";
 import { PlayingCard } from "./PlayingCard";
 import { ElectionPanel } from "./panels/ElectionPanel";
 import { ExchangePanel } from "./panels/ExchangePanel";
@@ -74,7 +75,7 @@ import { useRelayoutFade } from "./relayout";
 import { Scoreboard } from "./Scoreboard";
 import { SeatPlate } from "./SeatPlate";
 import { SettingsMenu } from "./SettingsMenu";
-import { SuitText } from "./SuitText";
+import { ShortSuitText, SuitText } from "./SuitText";
 import { SAFE_STAGE } from "./safe-area";
 import { TableBar } from "./TableBar";
 import { Term, TermProvider } from "./TermHint";
@@ -253,15 +254,32 @@ export function GameTable({
       ? new Set(hand.filter((c) => !beforeKitty.current?.hand.includes(c)))
       : null;
 
-  const layout =
-    stage.width > 0
-      ? computeLayout({
-          width: stage.width,
-          height: stage.height,
-          playerCount: n,
-          handCount: hand.length,
+  const layoutInput = {
+    width: stage.width,
+    height: stage.height,
+    playerCount: n,
+    handCount: hand.length,
+  };
+  // 다시 보기에서 모든 패를 펼치면 서로 가리지 않는 자리로 옮긴다. 판이 끝나면 평소 자리다. 도중에 그만둔 게임은 패가
+  // 남아 있지만 결과 상자가 뜨니 펼치지 않는다
+  const fullHand = n === 2 ? 13 : 10;
+  const ended = view.phase === "roundEnd" || view.phase === "gameOver";
+  const open =
+    !ended && openHands?.some((cards) => cards.length > 0) && stage.width > 0
+      ? openHandsLayout({
+          ...layoutInput,
+          fullHand,
+          counts: view.order.map((_, offset) => {
+            const seat = view.order[(myIndex + offset) % n] as number;
+            if (view.dead.includes(seat)) return 0;
+            return Math.max(fullHand, openHands[seat]?.length ?? 0);
+          }),
+          chip: OPEN_CHIP,
+          played: true,
         })
       : null;
+  const layout =
+    open?.layout ?? (stage.width > 0 ? computeLayout(layoutInput) : null);
 
   const acting = canAct({ queue, view, shownTrick, dealing });
   const decision: Decision | null = acting ? view.decision : null;
@@ -416,11 +434,13 @@ export function GameTable({
     return text === null ? null : `💬 ${text}`;
   };
 
-  const lastBid = (seat: number): string | null => {
+  /** 마지막에 부른 공약. `short`면 은어를 빼 좁은 자리에 들게 한다 */
+  const lastBid = (seat: number, short = false): string | null => {
     if (view.phase !== "election") return null;
     const entry = [...view.election.log].reverse().find((e) => e.seat === seat);
     if (!entry) return null;
-    return entry.bid ? goalLabel(entry.bid, n) : "포기";
+    if (!entry.bid) return "포기";
+    return short ? goalName(entry.bid) : goalLabel(entry.bid, n);
   };
 
   // 세로 화면은 패널이 양옆 자리 판을 가리지 않게 자리 판 아래부터 손패 위까지 쓴다.
@@ -484,6 +504,25 @@ export function GameTable({
         y: layout.center.y + layout.center.h / 2,
       }
     : { x: 0, y: 0 };
+  const effectAt = open?.effectAt ?? tableCenter;
+  /** 조커 무늬·조커콜 표시의 자리: 바닥 위. 모든 패를 모아 놓은 배치는 내가 낸 카드 오른쪽 */
+  const jokerTagAt = (() => {
+    if (!layout) return {};
+    const mine = layout.trick.slots[0];
+    if (!open?.gathered || !mine)
+      return {
+        left: tableCenter.x,
+        top: layout.center.y - 8,
+        transform: "translate(-50%,-100%)",
+      };
+    const left = mine.x + layout.trick.card.w / 2 + 6;
+    return {
+      left,
+      top: mine.y,
+      maxWidth: layout.center.x + layout.center.w - left,
+      transform: "translateY(-50%)",
+    };
+  })();
   const myPile: Point = layout
     ? { x: stage.width / 2, y: layout.hand.slots[0]?.y ?? layout.hand.top }
     : { x: 0, y: 0 };
@@ -521,7 +560,8 @@ export function GameTable({
           ),
         )
       : { top: panelArea.top, height: panelArea.bottom - panelArea.top };
-  const waiting = waitingText(view, seatName);
+  // 모든 패를 모아 놓은 배치는 이 글을 둘 자리가 없다(차례는 자리 판의 빛으로 보인다)
+  const waiting = open?.gathered ? null : waitingText(view, seatName);
   /** 차례 안내와 기다림 안내 양옆 빈칸의 가장 좁은 폭. 내 이름표는 손패 위 왼쪽이나 오른쪽 구석에 있다.
    * 손패가 비면 안내가 이름표보다 아래에 떠서 비켜날 일이 없다 */
   const turnGap = { left: 4, right: 4 };
@@ -692,7 +732,7 @@ export function GameTable({
               });
             })}
 
-            {/* 다른 사람 손패(뒷면). 다시 보기에서 펼치면 자리 판 아래에 칩으로 보인다 */}
+            {/* 다른 사람 손패(뒷면). 다시 보기에서 펼치면 `openHandsLayout`이 정한 자리에 칩으로 보인다 */}
             {!dealing &&
               !openHands &&
               view.phase !== "roundEnd" &&
@@ -721,17 +761,16 @@ export function GameTable({
               })}
 
             {openHands &&
-              layout.seats.slice(1).map((seatLayout) => {
-                const seat = view.order[
-                  (myIndex + seatLayout.offset) % n
-                ] as number;
-                return (
+              open?.boxes.map((box, offset) => {
+                const seat = view.order[(myIndex + offset) % n] as number;
+                return box ? (
                   <OpenHand
                     key={`open-${seat}`}
+                    owner={seatName(seat)}
                     cards={openHands[seat] ?? []}
-                    rect={seatLayout.plate}
+                    rect={box}
                   />
-                );
+                ) : null;
               })}
 
             {/* 자리 판 */}
@@ -741,9 +780,29 @@ export function GameTable({
               ] as number;
               const revealedFriend =
                 view.friend === seat && view.friendRevealed;
+              // 자리 판 아래 말풍선은 펼친 패를 가린다. 공약하는 동안 비어 있는 점수 카드 줄에 적는다
+              const openBid = open ? lastBid(seat, true) : null;
               return (
                 <SeatPlate
                   key={seat}
+                  {...(openBid
+                    ? {
+                        extra: (
+                          <span
+                            data-open-bid
+                            className={cn(
+                              "shrink-0 rounded px-1 font-bold text-[10px] text-black",
+                              view.election.bidder === seat
+                                ? "bg-white"
+                                : "bg-white/60",
+                            )}
+                          >
+                            <ShortSuitText text={openBid} />
+                          </span>
+                        ),
+                      }
+                    : {})}
+                  seat={seat}
                   rect={seatLayout.plate}
                   name={seatName(seat)}
                   // 나눠 주는 동안은 아직 받지 않은 것으로 센다.
@@ -766,7 +825,7 @@ export function GameTable({
                   waiting={fair}
                   ended={view.phase === "gameOver"}
                   accused={incident?.seat === seat}
-                  bubble={chatBubble(seat) ?? lastBid(seat)}
+                  bubble={open ? null : (chatBubble(seat) ?? lastBid(seat))}
                   bubbleDim={
                     view.phase === "election" && view.election.bidder !== seat
                   }
@@ -777,6 +836,7 @@ export function GameTable({
             {/* 내 자리 판: 이름·돈·주공·프렌드 표시·내가 먹은 점수 카드 */}
             <SeatPlate
               mine
+              seat={view.seat}
               rect={layout.myPlate}
               name={seatName(view.seat)}
               handCount={view.hand.length}
@@ -936,12 +996,9 @@ export function GameTable({
             {/* 조커 무늬 같은 짧은 표시 */}
             {trick?.jokerSuit && trickPlays.length > 0 && (
               <div
-                className="absolute rounded-full bg-white px-3 py-1 font-bold text-black text-sm shadow"
-                style={{
-                  left: layout.center.x + layout.center.w / 2,
-                  top: layout.center.y - 8,
-                  transform: "translate(-50%,-100%)",
-                }}
+                data-joker-tag
+                className="wrap-anywhere absolute break-keep rounded-2xl bg-white px-3 py-1 font-bold text-black text-sm shadow"
+                style={jokerTagAt}
               >
                 <SuitText
                   text={
@@ -957,12 +1014,9 @@ export function GameTable({
               !trick.jokerSuit &&
               trickPlays.length > 0 && (
                 <div
-                  className="absolute rounded-full bg-red-500 px-3 py-1 font-bold text-sm shadow"
-                  style={{
-                    left: layout.center.x + layout.center.w / 2,
-                    top: layout.center.y - 8,
-                    transform: "translate(-50%,-100%)",
-                  }}
+                  data-joker-tag
+                  className="wrap-anywhere absolute break-keep rounded-2xl bg-red-500 px-3 py-1 font-bold text-sm shadow"
+                  style={jokerTagAt}
                 >
                   {jokerCallLabel()}
                 </div>
@@ -1073,10 +1127,11 @@ export function GameTable({
             {effect && (
               <div
                 key={seq}
+                data-effect
                 className={cn(
-                  "pointer-events-none absolute z-[250] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-2xl px-5 py-2 font-black text-2xl shadow-2xl",
+                  "wrap-anywhere pointer-events-none absolute z-[250] w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 break-keep rounded-2xl px-5 py-2 text-center font-black text-2xl shadow-2xl",
                   bigEffect ? "effect-pop-long" : "effect-pop",
-                  effect.lines && "px-7 py-3 text-center",
+                  effect.lines && "px-7 py-3",
                   effect.tone === "gold" &&
                     "bg-gradient-to-b from-amber-200 to-amber-400 text-amber-950",
                   effect.tone === "red" &&
@@ -1084,13 +1139,13 @@ export function GameTable({
                   effect.tone === "info" && "bg-black/75 text-white",
                 )}
                 style={{
-                  left: tableCenter.x,
+                  left: effectAt.x,
                   // 큰 발표는 진행 속도 설정에 맞춰 머문다.
                   ...(bigEffect
                     ? { animationDuration: `${2800 / speedSetting}ms` }
                     : {}),
                   top: bigEffect
-                    ? tableCenter.y
+                    ? effectAt.y
                     : showPanel
                       ? Math.max(
                           layout.hud.y + layout.hud.h + 24,

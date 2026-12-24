@@ -1,5 +1,5 @@
 import type { Card } from "@game/mighty-engine";
-import { SuitText } from "@/components/SuitText";
+import { ShortSuitText, SuitText } from "@/components/SuitText";
 import { cardLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
 
@@ -14,8 +14,11 @@ export function CardChip({
   penalty = false,
   label,
   red,
+  short = false,
 }: {
   card: string;
+  /** 폭이 정해진 칸: 무늬 이름을 첫 글자로 줄인다 */
+  short?: boolean;
   dim?: boolean;
   strong?: boolean;
   /** 하트의 점수 카드처럼 눈에 띄게: 분홍 바탕 */
@@ -26,6 +29,7 @@ export function CardChip({
   red?: boolean;
 }) {
   const isRed = red ?? (card.startsWith("H") || card.startsWith("D"));
+  const Label = short ? ShortSuitText : SuitText;
   return (
     <span
       data-card-chip
@@ -37,7 +41,7 @@ export function CardChip({
         strong && "ring-2 ring-amber-300",
       )}
     >
-      <SuitText text={label ?? cardLabel(card as Card)} />
+      <Label text={label ?? cardLabel(card as Card)} />
     </span>
   );
 }
