@@ -475,7 +475,7 @@ function MightyStats({ book }: { book: StatsBook }) {
           {s.byGoal.length > 0 ? (
             <RateColumns
               items={s.byGoal.map((g) => ({
-                label: `${g.score}`,
+                label: g.tricks ? `${g.score}턴` : `${g.score}`,
                 won: g.rate.won,
                 n: g.rate.n,
               }))}

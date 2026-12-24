@@ -605,11 +605,14 @@ export function GameTable({
                   <FairStatus shuffling={shuffling} />
                 ) : (
                   <span className="opacity-80">
-                    {view.phase === "play"
-                      ? compactHud
-                        ? `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1} · ${20 - pointsTaken}점`
-                        : `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1}턴 · 남은 점수 ${20 - pointsTaken}`
-                      : `${view.roundNumber}판`}
+                    {view.phase !== "play"
+                      ? `${view.roundNumber}판`
+                      : n === 2
+                        ? // 둘이 하면 점수 카드가 아니라 이긴 턴을 센다
+                          `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1}턴`
+                        : compactHud
+                          ? `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1} · ${20 - pointsTaken}점`
+                          : `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1}턴 · 남은 점수 ${20 - pointsTaken}`}
                   </span>
                 )
               }
@@ -747,6 +750,7 @@ export function GameTable({
                   handCount={dealing ? 0 : (view.handCounts[seat] ?? 0)}
                   points={plateView.pointPiles?.[seat] ?? null}
                   pointCount={plateView.pointCounts[seat] ?? 0}
+                  countsTricks={n === 2}
                   money={plateView.money[seat] ?? 0}
                   declarer={seat === view.declarer}
                   friend={revealedFriend}
@@ -774,6 +778,7 @@ export function GameTable({
               handCount={view.hand.length}
               points={plateView.pointPiles?.[view.seat] ?? null}
               pointCount={plateView.pointCounts[view.seat] ?? 0}
+              countsTricks={n === 2}
               money={plateView.money[view.seat] ?? 0}
               declarer={view.seat === view.declarer}
               friend={view.friend === view.seat && view.friendRevealed}
@@ -995,6 +1000,7 @@ export function GameTable({
                     />
                   ) : decision?.kind === "exchange" ? (
                     <ExchangePanel
+                      playerCount={n}
                       decision={decision}
                       discards={discards}
                       onSubmit={act}

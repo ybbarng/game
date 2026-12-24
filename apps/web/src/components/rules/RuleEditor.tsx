@@ -19,8 +19,9 @@ import {
   LOSE_SCORING,
   LOSE_SCORING_TITLE,
   MIN_GOAL_LABEL,
-  REVERSE_RUN,
   REVERSE_RUN_LABEL,
+  reverseRunOptions,
+  scoringTerms,
   WIN_SCORING,
   WIN_SCORING_TITLE,
 } from "./rule-fields";
@@ -210,7 +211,7 @@ export function RuleEditor({
               <p className="mb-1 text-xs opacity-60">{REVERSE_RUN_LABEL}</p>
               <Choice
                 value={rules.reverseRunCondition}
-                options={REVERSE_RUN}
+                options={reverseRunOptions(rules.playerCount)}
                 onChange={(v) => set("reverseRunCondition", v)}
               />
             </div>
@@ -236,7 +237,7 @@ export function RuleEditor({
 
       <Section title={WIN_SCORING_TITLE}>
         <p className="pb-1 text-xs opacity-60">
-          <RichText text="식으로 나온 값에 따라 돈이 오가요. 식에서 공약은 주공이 건 장수, 최소는 선거에서 부를 수 있는 가장 낮은 장수(최소 공약), 득점은 여당이 딴 점수 카드 장수예요." />
+          <RichText text={scoringTerms(rules.playerCount)} />
         </p>
         <Choice
           value={rules.winScoring}

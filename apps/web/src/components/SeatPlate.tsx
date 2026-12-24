@@ -18,6 +18,8 @@ interface SeatPlateProps {
   /** 마이티: 딴 점수 카드(null이면 장수만). 주지 않으면 점수 카드 줄이 없다 */
   points?: Card[] | null;
   pointCount?: number;
+  /** 둘이 하는 마이티: 점수 카드 대신 턴을 이긴 카드를 턴마다 한 장씩 받는다 */
+  countsTricks?: boolean;
   /** 마이티 돈(10배로 보인다). 주지 않거나 null이면 돈 줄을 숨긴다 */
   money?: number | null;
   declarer?: boolean;
@@ -103,15 +105,17 @@ export function SeatPlate(props: SeatPlateProps) {
       )}
     </>
   );
+  const wonLabel = (n: number) =>
+    props.countsTricks ? `${n}턴 이김` : `점수 ${n}장`;
   const detail =
     props.extra !== undefined ? (
       props.extra
     ) : props.points == null || props.compact || !cards ? (
       <span className={inline ? "opacity-70" : "opacity-80"}>
-        {pointCount > 0 ? `점수 ${pointCount}장` : ""}
+        {pointCount > 0 ? wonLabel(pointCount) : ""}
       </span>
     ) : (
-      <PointCards cards={props.points} />
+      <PointCards cards={props.points} label={wonLabel(props.points.length)} />
     );
   const lineClass = cn(
     "flex items-center justify-between gap-1 whitespace-nowrap text-[11px] tabular-nums",
@@ -193,10 +197,10 @@ export function SeatPlate(props: SeatPlateProps) {
 }
 
 /**
- * 딴 점수 카드 한 줄. 줄에 다 들어가지 않으면 뒤쪽 카드를 말없이 자르는 대신 「점수 N장」으로 바꿔 몇 장인지 늘 보인다.
+ * 딴 점수 카드 한 줄. 줄에 다 들어가지 않으면 뒤쪽 카드를 말없이 자르는 대신 `label`(「점수 N장」)로 바꿔 몇 장인지 늘 보인다.
  * 카드 폭은 무늬 표기 설정과 글꼴마다 달라 그려서 잰다
  */
-function PointCards({ cards }: { cards: Card[] }) {
+function PointCards({ cards, label }: { cards: Card[]; label: string }) {
   const row = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState(true);
   useLayoutEffect(() => {
@@ -221,11 +225,7 @@ function PointCards({ cards }: { cards: Card[] }) {
           <SuitText text={cardLabel(card)} />
         </span>
       ))}
-      {!fits && (
-        <span className="absolute left-0 opacity-80">
-          점수 {cards.length}장
-        </span>
-      )}
+      {!fits && <span className="absolute left-0 opacity-80">{label}</span>}
     </div>
   );
 }

@@ -103,6 +103,7 @@ describe("공약 바꾸기 안내", () => {
   it("공약이 20이면 숫자를 올리지 않고 다른 기루다 단추를 누를 수 있다", () => {
     const { container } = render(
       <ExchangePanel
+        playerCount={5}
         decision={exchangeAt("standard5", { kiruda: "S", score: 20 })}
         discards={[]}
         onSubmit={() => {}}

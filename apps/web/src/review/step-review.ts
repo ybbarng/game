@@ -48,7 +48,8 @@ export function reviewStep(kit: AnyKit, job: StepReviewJob): StepReview {
   if (!job.board || kit.hostAction?.(next.action)) return { commentary };
   try {
     const move = boardExpert(kit, state, next, commentary, index);
-    if (move !== null) return { commentary, expert: kit.review.describe(move) };
+    if (move !== null)
+      return { commentary, expert: kit.review.describe(move, state) };
   } catch {
     // 고수의 수를 고르지 못하면 그 줄만 뺀다
   }

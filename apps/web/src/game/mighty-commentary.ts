@@ -53,38 +53,42 @@ export function explainMighty(
   const reasons: string[] = [];
   let verdict: Verdict | null = null;
   let expert: Action | undefined;
+  // 둘이 하면 점수 카드가 아니라 이긴 턴을 센다
+  const { playerCount } = view.rules;
+  const two = playerCount === 2;
+  const unit = two ? "턴" : "장";
 
   if (decision?.kind === "election") {
     const { goal, bidder } = view.election;
     situation.push(
       goal && bidder !== null
-        ? `공약 단계 · 지금 최고 ${goalLabel(goal)} (${name(bidder)})`
+        ? `공약 단계 · 지금 최고 ${goalLabel(goal, playerCount)}(${name(bidder)})`
         : "공약 단계 · 아직 출마한 사람 없음",
     );
     if (decision.canDealMiss || decision.bids.length === 0)
       return { situation, verdict, reasons };
     const a = analyzeElection(view, decision, PLAN_WORLDS, { seed });
     situation.push(
-      `패 어림: ${ro(kirudaName(a.estimate.kiruda))} 약 ${a.estimate.estimate.toFixed(1)}장 · 지금 부를 수 있는 가장 낮은 공약 ${a.floor}장`,
+      `패 어림: ${ro(kirudaName(a.estimate.kiruda))} 약 ${a.estimate.estimate.toFixed(1)}${unit} · 지금 부를 수 있는 가장 낮은 공약 ${a.floor}${unit}`,
     );
     const bid = action.type === "bid";
     if (a.hopeless) {
       reasons.push(
-        `어림값이 가장 낮은 공약보다 ${SEARCH_TUNING.hopelessGap}장 넘게 모자라요. 마이티·조커·높은 기루다가 모자라 출마할 패가 아니에요.`,
+        `어림값이 가장 낮은 공약보다 ${SEARCH_TUNING.hopelessGap}${unit} 넘게 모자라요. 마이티·조커·높은 기루다가 모자라 출마할 패가 아니에요.`,
       );
       verdict = bid ? "bad" : "good";
       expert = { type: "pass" };
     } else if (a.bid && !decision.canPass) {
       // 처음 부르는 사람이 포기할 수 없는 규칙: 견줄 포기가 없다
       reasons.push(
-        `처음 부르는 사람이라 포기할 수 없어요. 남의 패를 ${a.bid.samples.length}가지로 추측해 둬 보면 출마(${goalLabel(a.bid.goal)})는 평균 ${copula(money(mean(a.bid.samples)))}.`,
+        `처음 부르는 사람이라 포기할 수 없어요. 남의 패를 ${a.bid.samples.length}가지로 추측해 둬 보면 출마(${goalLabel(a.bid.goal, playerCount)})는 평균 ${copula(money(mean(a.bid.samples)))}.`,
       );
       expert = { type: "bid", goal: a.bid.goal };
     } else if (a.bid) {
       const bidMean = mean(a.bid.samples);
       const stayMean = mean(a.stay);
       reasons.push(
-        `남의 패를 ${a.stay.length}가지로 추측해 둬 보면 출마(${goalLabel(a.bid.goal)})는 평균 ${money(bidMean)}, 포기는 평균 ${subj(money(stayMean))} 나와요.`,
+        `남의 패를 ${a.stay.length}가지로 추측해 둬 보면 출마(${goalLabel(a.bid.goal, playerCount)})는 평균 ${money(bidMean)}, 포기는 평균 ${subj(money(stayMean))} 나와요.`,
       );
       const chosen = bid ? bidMean : stayMean;
       const other = bid ? stayMean : bidMean;
@@ -146,7 +150,7 @@ export function explainMighty(
         done.winner === after.round.declarer ||
         done.winner === after.round.friend;
       reasons.push(
-        `이 턴은 ${subj(name(done.winner))} 먹었어요.${points > 0 ? ` 점수 카드 ${points}장이 ${ruling ? "여당" : "야당"}으로 갔어요.` : ""}`,
+        `이 턴은 ${subj(name(done.winner))} 먹었어요.${points > 0 && !two ? ` 점수 카드 ${points}장이 ${ruling ? "여당" : "야당"}으로 갔어요.` : ""}`,
       );
     }
     return { situation, verdict, reasons, ...withExpert(expert) };

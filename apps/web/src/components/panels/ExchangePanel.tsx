@@ -16,10 +16,12 @@ type ExchangeDecision = Extract<Decision, { kind: "exchange" }>;
 
 /** 주공: 바닥 카드를 받은 뒤 버릴 카드 고르기(손패에서 누른다)와 공약 바꾸기 */
 export function ExchangePanel({
+  playerCount,
   decision,
   discards,
   onSubmit,
 }: {
+  playerCount: number;
   decision: ExchangeDecision;
   discards: Card[];
   onSubmit: (action: Action) => void;
@@ -64,7 +66,7 @@ export function ExchangePanel({
           className="text-center text-xs underline opacity-70"
           onClick={() => setChanging(true)}
         >
-          공약 바꾸기 (지금 <SuitText text={goalLabel(elected)} />)
+          공약 바꾸기 (지금 <SuitText text={goalLabel(elected, playerCount)} />)
         </button>
       )}
       <div className="flex justify-center">
@@ -74,7 +76,7 @@ export function ExchangePanel({
             onSubmit({ type: "exchange", goal, discard: discards })
           }
         >
-          <SuitText text={ro(goalLabel(goal))} /> 확정
+          <SuitText text={ro(goalLabel(goal, playerCount))} /> 확정
         </ActionButton>
       </div>
     </Panel>

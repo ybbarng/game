@@ -12,7 +12,7 @@ afterEach(() => {
 const CARDS: Card[] = ["SA", "SK", "SQ", "HJ", "CA"];
 
 /** jsdom은 폭을 재지 않으므로 점수 카드 줄 폭(`room`)과 카드 한 장 폭(22px)을 넣어 준다 */
-function pointsIn(room: number, cards: Card[]) {
+function pointsIn(room: number, cards: Card[], countsTricks = false) {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(room);
   vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(
     cards.length * 22,
@@ -25,6 +25,7 @@ function pointsIn(room: number, cards: Card[]) {
       active={false}
       points={cards}
       pointCount={cards.length}
+      countsTricks={countsTricks}
       money={100}
     />,
   );
@@ -39,6 +40,12 @@ it("딴 점수 카드가 줄에 다 들어가면 카드를 보인다", () => {
 it("다 들어가지 않으면 뒤를 자르지 않고 몇 장인지 보인다", () => {
   pointsIn(100, CARDS);
   expect(screen.getByText("점수 5장")).toBeTruthy();
+});
+
+it("둘이 하는 마이티는 받은 카드가 줄을 넘으면 몇 턴을 이겼는지 보인다", () => {
+  pointsIn(100, CARDS, true);
+  expect(screen.getByText("5턴 이김")).toBeTruthy();
+  expect(screen.queryByText("점수 5장")).toBeNull();
 });
 
 /** 폭 320 무대의 `x`에 있는 이름표에 폭 140 말풍선을 띄웠을 때 말풍선의 왼쪽·오른쪽 끝 */

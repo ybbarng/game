@@ -100,8 +100,8 @@ export interface KitReview<State, Extra> {
     /** `seat`가 있으면 그 자리 이름을 앞에 붙인다 */
     tally: { label: string; value: string; seat?: number }[];
   };
-  /** 행동 한 줄 설명(다시 보기에서 실제 수와 고수 수를 견준다) */
-  describe(action: unknown): string;
+  /** 행동 한 줄 설명(다시 보기에서 실제 수와 고수 수를 견준다). `state`는 그 수를 두기 전 상태 */
+  describe(action: unknown, state?: State): string;
   /** 상황판·펼친 패에 보일 손패 순서(게임 화면과 같은 정렬) */
   sortHand(state: State, cards: readonly string[]): string[];
   /**

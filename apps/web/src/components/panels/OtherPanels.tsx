@@ -250,6 +250,13 @@ export function RoundResultPanel({
     view.order.filter((s) => (view.money[s] ?? 0) > myMoney).length + 1;
   const isRuling = (seat: number) =>
     seat === view.declarer || seat === view.friend;
+  // 둘이 하면 점수 카드가 아니라 이긴 턴을 센다(엔진 `history.scored`·`rulingPoints`)
+  const two = view.rules.playerCount === 2;
+  /** 선을 잡은 턴의 비율. 엔진 값은 턴마다 10이라 10턴인 판에서만 그대로 %다 */
+  const leadShare = (seat: number) =>
+    Math.round(
+      ((view.history?.share[seat] ?? 0) * 10) / Math.max(1, view.tricks.length),
+    );
   // 우리 편 줄은 굵게, 배경을 살짝 밝게
   const teamRow = (seat: number) =>
     cn(isRuling(seat) === ruling && "bg-white/10 font-bold");
@@ -273,7 +280,7 @@ export function RoundResultPanel({
       <div className="contents [@container_panel_(max-height:300px)]:flex [@container_panel_(max-height:300px)]:flex-wrap [@container_panel_(max-height:300px)]:justify-center [@container_panel_(max-height:300px)]:gap-x-3">
         <p className="text-center text-sm [@container_panel_(max-height:300px)]:text-xs">
           <RichText
-            text={`${seatName(view.declarer ?? 0)}의 공약 ${goalLabel(view.goal, view.rules.playerCount)} — 여당 ${result.rulingPoints}장 ${result.rulingWon ? "달성" : "실패"}`}
+            text={`${seatName(view.declarer ?? 0)}의 공약 ${goalLabel(view.goal, view.rules.playerCount)} — 여당 ${result.rulingPoints}${two ? "턴" : "장"} ${result.rulingWon ? "달성" : "실패"}`}
           />
         </p>
         <p className="text-center text-xs opacity-70">
@@ -292,19 +299,23 @@ export function RoundResultPanel({
                 <tr>
                   <th />
                   <th className="pr-3 text-left">이름</th>
-                  <th className="px-1">득점</th>
-                  <th
-                    className="px-1"
-                    title="같은 편이 이긴 턴에 점수 카드를 낸 수"
-                  >
-                    도움
-                  </th>
-                  <th
-                    className="px-1"
-                    title="상대 편이 이긴 턴에 점수 카드를 낸 수"
-                  >
-                    실점
-                  </th>
+                  <th className="px-1">{two ? "이긴 턴" : "득점"}</th>
+                  {!two && (
+                    <>
+                      <th
+                        className="px-1"
+                        title="같은 편이 이긴 턴에 점수 카드를 낸 수"
+                      >
+                        도움
+                      </th>
+                      <th
+                        className="px-1"
+                        title="상대 편이 이긴 턴에 점수 카드를 낸 수"
+                      >
+                        실점
+                      </th>
+                    </>
+                  )}
                   <th className="px-1" title="선을 잡은 턴의 비율">
                     점유율
                   </th>
@@ -322,15 +333,17 @@ export function RoundResultPanel({
                     <td className="px-1 text-center">
                       {view.history?.scored[seat] ?? 0}
                     </td>
-                    <td className="px-1 text-center">
-                      {view.history?.assist[seat] ?? 0}
-                    </td>
-                    <td className="px-1 text-center">
-                      {view.history?.lost[seat] ?? 0}
-                    </td>
-                    <td className="px-1 text-center">
-                      {view.history?.share[seat] ?? 0}%
-                    </td>
+                    {!two && (
+                      <>
+                        <td className="px-1 text-center">
+                          {view.history?.assist[seat] ?? 0}
+                        </td>
+                        <td className="px-1 text-center">
+                          {view.history?.lost[seat] ?? 0}
+                        </td>
+                      </>
+                    )}
+                    <td className="px-1 text-center">{leadShare(seat)}%</td>
                   </tr>
                 ))}
               </tbody>

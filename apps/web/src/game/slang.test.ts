@@ -47,9 +47,9 @@ describe("마이티 은어(원작 GetGoalString·GetString)", () => {
   });
 
   it("설정을 켜면 화면 문구에 은어를 함께 적는다", () => {
-    expect(goalLabel({ kiruda: "H", score: 13 })).toBe("♥13");
+    expect(goalLabel({ kiruda: "H", score: 13 }, 5)).toBe("♥13");
     setSlangTerms(true);
-    expect(goalLabel({ kiruda: "H", score: 13 })).toBe("♥13 (셋트)");
+    expect(goalLabel({ kiruda: "H", score: 13 }, 5)).toBe("♥13 (셋트)");
     expect(
       friendLabel({ kind: "card", card: "HA" }, String, { rules, kiruda: "H" }),
     ).toBe("♥A (기아) 프렌드");
@@ -61,9 +61,9 @@ describe("마이티 은어(원작 GetGoalString·GetString)", () => {
 
 describe("무늬는 기호로 적고 화면이 표기 방식대로 바꾼다", () => {
   it("공약과 노기루다", () => {
-    expect(goalLabel({ kiruda: "S", score: 13 })).toBe("♠13");
-    expect(goalLabel({ kiruda: "NT", score: 12 })).toBe("노기루다 12");
-    expect(suitText(goalLabel({ kiruda: "S", score: 13 }), "name")).toBe(
+    expect(goalLabel({ kiruda: "S", score: 13 }, 5)).toBe("♠13");
+    expect(goalLabel({ kiruda: "NT", score: 12 }, 5)).toBe("노기루다 12");
+    expect(suitText(goalLabel({ kiruda: "S", score: 13 }, 5), "name")).toBe(
       "스페이드 13",
     );
   });
