@@ -975,6 +975,8 @@ export class FairDevice {
         ctx.toldChains.delete(key);
       return;
     }
+    // 방장에게는 닿았어도 다른 참가자는 받지 못했을 수 있다. 여기서 받아 적으면 내 차례가 지나 `advance`가 다시 보내지 않는다.
+    if (mine) this.send(message);
     if (told) ctx.toldChains.add(key);
     try {
       ctx.chains.set(
