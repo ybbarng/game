@@ -464,7 +464,11 @@ export function RoomScreen<
         { mentalPoker: roomKit.fairTable !== undefined, pressedAt },
       );
       if (isHost) {
-        const level = game.botLevel?.() ?? DEFAULT_BOT_LEVEL;
+        // 새로고침한 방은 다른 탭에서 단계를 바꿨어도 그 방의 단계로 이어 둔다(참가자가 컴퓨터 수를 다시 계산한다).
+        const level =
+          resume?.restore.saved.botLevel ??
+          game.botLevel?.() ??
+          DEFAULT_BOT_LEVEL;
         const ruleName = game.ruleName?.(rules);
         const host = new HostRoom<Rules, State, View, ActionT, Event, Extra>({
           kit: roomKit,
@@ -515,16 +519,18 @@ export function RoomScreen<
           onPlaying();
         }
       } else {
-        const saved = loadSeatToken(roomCode);
+        const hostKey = hostFingerprintFromUrl();
+        const saved = loadSeatToken(roomCode, hostKey);
         const guest = new GuestRoom<Rules, State, View, ActionT, Event, Extra>({
           kit: roomKit,
           transport,
           name: trimmed,
           token: saved?.token ?? null,
           ...(saved ? { secret: saved.secret } : {}),
-          ...(hostFingerprintFromUrl()
-            ? { hostFingerprint: hostFingerprintFromUrl() as string }
+          ...(saved?.startFacts !== undefined
+            ? { startFacts: saved.startFacts }
             : {}),
+          ...(hostKey ? { hostFingerprint: hostKey } : {}),
           ...(game.fair ? { fairStore: fairStoreFor(roomCode) } : {}),
         });
         session.guest = guest;
@@ -532,7 +538,12 @@ export function RoomScreen<
         useChat.setState({ send: (text) => guest.chat(text) });
         guest.on("chat", (m) => useChat.getState().receive(m));
         guest.on("seat", (_seat, token) =>
-          saveSeatToken(roomCode, { token, secret: guest.secret }),
+          saveSeatToken(roomCode, {
+            token,
+            secret: guest.secret,
+            startFacts: guest.keptStart,
+            host: hostKey,
+          }),
         );
         guest.on("lobby", (l) => {
           // 이 기기가 읽지 못하는 규칙(아직 열지 않은 하늘 등)이면 방에 들어가지 않는다.
@@ -665,6 +676,7 @@ export function RoomScreen<
     const host = session.host;
     if (!host || starting) return;
     setStarting(true);
+    setError(null);
     try {
       attachHost(host, await host.start());
       onPlaying();
@@ -680,6 +692,7 @@ export function RoomScreen<
       : inviteUrl(roomCode, fingerprint);
   const friendIn = lobby?.seats.some((s) => s.kind === "guest") ?? false;
   const waitFriend = game.needsFriend === true && !friendIn;
+  const told = isHost && (session.host?.told ?? false);
   const title = game.title ?? {
     host: `${game.name} 방 만들기`,
     guest: `초대받은 ${game.name} 방에 들어가기`,
@@ -761,17 +774,39 @@ export function RoomScreen<
                 shareTitle={game.shareTitle}
               />
             )}
-            {LobbyRules && (
-              <LobbyRules lobby={lobby} isHost={isHost} rules={rules} />
+            {told && !starting && (
+              <p
+                role="status"
+                className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere"
+              >
+                <KeepJosa
+                  text={
+                    // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
+                    waitFriend
+                      ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
+                      : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
+                  }
+                />
+              </p>
             )}
-            <LobbyRuleList game={game} lobby={lobby} tellChanges={!isHost} />
-            {game.fair && (
-              <FairLine
-                lobby={lobby}
-                isHost={isHost}
-                setFair={(fair) => session.host?.setFair(fair)}
-              />
-            )}
+            {/* 시작을 알린 뒤에는 방이 규칙과 방 종류를 바꾸지 않는다(`HostRoom.told`) */}
+            <fieldset
+              disabled={told || starting}
+              className="contents [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-50"
+            >
+              <legend className="sr-only">규칙과 방 종류</legend>
+              {LobbyRules && (
+                <LobbyRules lobby={lobby} isHost={isHost} rules={rules} />
+              )}
+              <LobbyRuleList game={game} lobby={lobby} tellChanges={!isHost} />
+              {game.fair && (
+                <FairLine
+                  lobby={lobby}
+                  isHost={isHost}
+                  setFair={(fair) => session.host?.setFair(fair)}
+                />
+              )}
+            </fieldset>
             {game.showRuleCode && (
               <p className="text-white/70 text-xs">
                 규칙 문자열{" "}
@@ -821,6 +856,14 @@ export function RoomScreen<
             <ChatBox mySeat={isHost ? 0 : (session.guest?.seat ?? null)} />
             {isHost ? (
               <>
+                {error && !starting && (
+                  <p
+                    role="alert"
+                    className="break-keep rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm wrap-anywhere"
+                  >
+                    게임을 시작하지 못했어요. {error}
+                  </p>
+                )}
                 <ActionButton
                   // 시작하는 중에도 붙어 있으니 뒤 글이 비치지 않게 칠한다
                   className={cn(

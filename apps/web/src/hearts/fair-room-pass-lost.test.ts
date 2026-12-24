@@ -168,7 +168,7 @@ describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤�
   ) => {
     const old = guests[i];
     if (!old) throw new Error("참가자가 없다");
-    const { token, secret } = old;
+    const { token, secret, startFacts } = old;
     net.disconnect(`g${i}`);
     old.leave();
     const fresh = new GuestRoom({
@@ -177,6 +177,7 @@ describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤�
       name: `손님${i}`,
       token,
       secret,
+      startFacts,
       fairStore: stores[i] as never,
       clock,
       testRandom: random.child(`reloaded/guest${i}`),

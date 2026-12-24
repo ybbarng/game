@@ -42,7 +42,13 @@ import {
   SENT_MISMATCH,
   verifyFairLog,
 } from "./fair-verify";
-import { commit, deriveSeed, newSecret, tokenProof } from "./fairness";
+import {
+  commit,
+  deriveSeed,
+  newSecret,
+  type SeedResult,
+  tokenProof,
+} from "./fairness";
 import { verifyHostProof, welcomeStatement } from "./identity";
 import {
   type AuditReport,
@@ -65,6 +71,14 @@ import {
 } from "./protocol";
 import { type Rejection, refutes } from "./rejection";
 import {
+  changedCommitment,
+  holdStart,
+  type StartFacts,
+  startFactsOf,
+  strayCommitment,
+  vacatedIn,
+} from "./start-facts";
+import {
   ArrivalBook,
   arrivalsByState,
   spentOf,
@@ -74,6 +88,20 @@ import { connectionFingerprints, randomId, type Transport } from "./transport";
 
 /** 다른 게임의 방에 들어왔을 때 알리는 글. 화면들이 이 글로 오류 화면을 고른다(글을 바꾸면 함께 바뀌게 상수 하나) */
 export const OTHER_GAME_ROOM = "다른 게임의 방이에요.";
+
+/** 첫 화면의 규칙이 시작할 때 들은 것과 다르다 */
+export const OTHER_RULES =
+  "방장이 게임을 시작할 때 알린 것과 다른 규칙으로 진행했어요.";
+
+/** 암호화방이라고 들었는데 함께 섞지 않고 첫 화면이 왔다 */
+export const NOT_FAIR = "방장이 암호화방이라고 알리고 일반방으로 진행했어요.";
+
+/** 이번 게임의 시작을 들은 것이 남아 있지 않거나, 이 방의 앞 게임을 끝까지 보지 못했다(`startUnheard`) */
+export const START_UNHEARD =
+  "이 방에서 시작부터 끝까지 확인하지 못한 게임이 있을 수 있어요.";
+
+const commitChanged = (seat: number) =>
+  `${seat}번 자리 약속이 시작 때와 달라요.`;
 
 /**
  * 판 끝 검증 결과. `unchecked`는 통과했지만 맞춰 보지 못한 것(방장과 컴퓨터 계획 판 번호가 달라 컴퓨터 수를 다시
@@ -395,6 +423,11 @@ export interface GuestRoomOptions<
   token: string | null;
   /** 재접속할 때 처음 약속한 비밀 값을 그대로 쓴다 */
   secret?: string;
+  /**
+   * 재접속할 때 새로고침 전에 남긴 `GuestRoom.startFacts`. 아직 시작을 듣지 않았으면 null, 남긴 것이 없으면(이것을 남기기
+   * 전 화면) 뺀다
+   */
+  startFacts?: StartFacts | null;
   /** 방장과 연결이 끊긴 뒤 다시 연결되기를 기다리는 시간. 지나면 방장이 나간 것으로 본다 */
   reconnectTimeoutMs?: number;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
@@ -549,7 +582,6 @@ export class GuestRoom<
   lobby: LobbyState | null = null;
   match: RemoteMatch<View, ActionT, Event> | null = null;
   private hostId: string | null = null;
-  private commitments: Commitment[] = [];
   private readonly name: string;
   private commitHash: Promise<string>;
   /** 방장이 내보냈으면 그 뒤 메시지는 받지 않는다 */
@@ -615,10 +647,168 @@ export class GuestRoom<
   private readonly strangerHandovers = new Map<string, FairMessage[]>();
   /** 서명이 맞지 않아 무시한 "방장" 응답 수(시험·화면 표시용) */
   impostors = 0;
-  /** 시작할 때 방장이 알린 약속 */
-  private startedCommitments: Commitment[] = [];
-  /** 시작 때 방장이 내 약속을 빼거나 바꿨다 */
+  /** 시작할 때 방장이 내 약속을 빼거나 바꿨거나, 다시 알린 약속이 처음과 다르다 */
   private startProblem: string | null = null;
+  /**
+   * 방장이 시작을 알린 때의 규칙·방 종류·컴퓨터 단계·자리·약속. 그 뒤로 `lobby`는 이 값에 맞춘 것이다(`holdStart`).
+   * 새로고침해도 이어 가게 `seat` 알림을 받는 쪽이 토큰·비밀 값과 함께 남긴다. 아직 시작하지 않았으면 null
+   */
+  startFacts: StartFacts | null = null;
+  /**
+   * 시작은 들었는데 대기실 소식을 아직 못 받았다. 그때 들은 약속. 지금 방장은 대기실 소식을 먼저 보내지만, 예전 화면의
+   * 방장은 새로고침한 사람에게 시작부터 알린다
+   */
+  private startAwaitsLobby: Commitment[] | null = null;
+  /**
+   * 확인하지 못한 시작이 있다. 새로고침 전에 들은 값을 남겨 두지 못했거나, 비밀 값을 보낸 게임의 끝을 보지 못했다.
+   * 검증 결과를 한 번 알릴 때까지 새 게임으로 넘어가도 남는다
+   */
+  private startUnheard = false;
+  /** 새 자리에 앉으며 버린 약속. 새 게임의 시작을 듣기 전에 방장이 이것으로 시작하면 새 약속을 모르는 예전 화면이다 */
+  private droppedCommit: string | null = null;
+
+  /** 탭에 남길 「시작할 때 들은 값」. 무엇을 들었는지 모르면 없다 */
+  get keptStart(): StartFacts | null | undefined {
+    return this.startFacts ?? (this.startUnheard ? undefined : null);
+  }
+
+  /**
+   * 시작할 때 들은 값을 기억하고 남긴다. 한 게임에 처음 들은 것 하나다. 방장은 돌아온 사람에게 시작을 다시 알리는데,
+   * 그때 약속은 처음 것에서 값을 내지 못한 사람 것이 빠진 것이어야 한다
+   */
+  private keepStart(told: Commitment[]): void {
+    const heard = this.heardCommitments();
+    const changed = heard && changedCommitment(told, heard);
+    if (typeof changed === "number") this.failStart(commitChanged(changed));
+    if (this.startFacts) return;
+    this.startAwaitsLobby ??= told;
+    if (!this.lobby) return;
+    this.startFacts = startFactsOf(this.lobby, {
+      gameNo: this.gameNo,
+      commitments: this.startAwaitsLobby,
+      unheard: this.startUnheard,
+      problem: this.startProblem,
+    });
+    this.startAwaitsLobby = null;
+    const stray = strayCommitment(this.startFacts);
+    if (stray !== null) this.failStart(commitChanged(stray));
+    this.tellSeat();
+  }
+
+  /** 시작을 알린 말에 문제가 있다. 들은 값과 함께 남긴다 */
+  private failStart(problem: string): void {
+    this.startProblem = problem;
+    if (!this.startFacts) return;
+    this.startFacts = { ...this.startFacts, problem };
+    this.tellSeat();
+  }
+
+  /** 시작을 들은 게임의 시드나 화면이 왔다 */
+  private noteBegun(): void {
+    if (!this.startFacts || this.startFacts.begun) return;
+    this.startFacts = { ...this.startFacts, begun: true };
+    this.tellSeat();
+  }
+
+  /**
+   * 방장이 시작을 알렸다. 들은 값을 기억하고, 모든 약속이 내 것까지 맞는지 본 뒤에 비밀 값을 방장에게만 보낸다. 대기실
+   * 소식을 아직 못 받았으면 받을 때까지 미룬다(`onLobby`). 보냈다는 것을 먼저 남긴다
+   */
+  private async hearStart(told: Commitment[], from: string): Promise<void> {
+    const mine = told.find((c) => c.seat === this.seat);
+    // 앞 게임에 쓴 비밀 값으로는 하지 않는다. 새 약속을 모르는 예전 화면의 방장일 수 있어 짚지 않고 나간다.
+    if (
+      mine &&
+      mine.hash === this.droppedCommit &&
+      !this.startFacts &&
+      !this.match
+    ) {
+      this.leave();
+      for (const l of this.listeners.full) l();
+      return;
+    }
+    this.keepStart(told);
+    // 방장이 내 약속을 빼거나 바꿔 알리면 시드를 혼자 정하려는 것이다(모의 침투 A1).
+    const now = this.gameNo;
+    const myHash = await this.commitHash;
+    // 기다리는 사이 한 판 더로 새 게임이 시작했다. 앞 게임의 약속을 새 게임 것으로 읽지 않는다.
+    if (now !== this.gameNo) return;
+    if (mine?.hash !== myHash)
+      this.failStart("방장이 시작할 때 내 약속을 빼거나 바꿨어요.");
+    // 그사이 끊겼으면 방장이 돌아온 나에게 시작을 다시 알린다.
+    if (!this.startFacts || this.hostId !== from) return;
+    if (!this.startFacts.revealed) {
+      this.startFacts = { ...this.startFacts, revealed: true };
+      this.tellSeat();
+    }
+    this.send({ t: "reveal", secret: this.secret }, from);
+  }
+
+  /** 새 자리를 받았다. 다음 게임이면 시작을 새로 듣고, 이미 보낸 비밀 값은 새로 뽑아 약속부터 다시 낸다 */
+  private takeNewSeat(): void {
+    if (this.match) return;
+    this.startAwaitsLobby = null;
+    const facts = this.startFacts;
+    if (!facts || this.gameNo <= facts.gameNo) return;
+    if (!facts.over && (facts.begun || facts.problem)) return;
+    this.startFacts = null;
+    this.startProblem = null;
+    this.audited = false;
+    this.fairStore?.clear();
+    // 아무에게도 보내지 않은 비밀 값은 그대로 쓴다.
+    if (!facts.revealed) return;
+    this.startUnheard = true;
+    const old = this.commitHash;
+    this.newSecretFor(this.gameNo);
+    void this.sendRecommit(this.gameNo);
+    void old.then((hash) => {
+      this.droppedCommit = hash;
+    });
+  }
+
+  private newSecretFor(gameNo: number): void {
+    this.secret = this.newGameSecret(gameNo);
+    this.commitHash = commit(this.secret);
+  }
+
+  /** 이 게임에 쓸 새 약속을 낸다 */
+  private async sendRecommit(gameNo: number): Promise<void> {
+    const hash = await this.commitHash;
+    if (this.hostId)
+      this.send({ t: "recommit", gameNo, commit: hash }, this.hostId);
+  }
+
+  /** 이 게임에서 처음 들은 약속 */
+  private heardCommitments(): Commitment[] | null {
+    return this.startFacts?.commitments ?? this.startAwaitsLobby;
+  }
+
+  /**
+   * 방장이 시드에 썼다고 적은 약속이 맞으면 그것을, 아니면 까닭을 준다. 처음 들은 것 가운데 것만 받고, 내 것과 방장 것은
+   * 반드시 있어야 한다. 적지 않았으면 처음 들은 것으로 센다
+   */
+  private usedCommitments(
+    told: readonly Commitment[] | undefined,
+  ):
+    | { ok: true; commitments: readonly Commitment[] }
+    | { ok: false; reason: string } {
+    if (this.startProblem) return { ok: false, reason: this.startProblem };
+    const heard = this.heardCommitments() ?? [];
+    const commitments = told ?? heard;
+    const changed = changedCommitment(commitments, heard);
+    if (changed !== null) return { ok: false, reason: commitChanged(changed) };
+    const counted = new Set(commitments.map((c) => c.seat));
+    if (this.seat === null || !counted.has(this.seat))
+      return { ok: false, reason: "방장이 내 값을 시드에서 뺐어요." };
+    if (!counted.has(0)) return { ok: false, reason: "방장 약속이 없어요." };
+    return { ok: true, commitments };
+  }
+
+  /** 새로고침에 대비해 남길 것(토큰, 비밀 값, 시작할 때 들은 값)이 정해졌거나 바뀌었다 */
+  private tellSeat(): void {
+    if (this.seat === null || this.token === null) return;
+    for (const l of this.listeners.seat) l(this.seat, this.token);
+  }
   /** 방장과 한 번이라도 끊겼다(그동안 컴퓨터가 대신 둘 수 있다) */
   private everDisconnected = false;
   /** 받아들인 방장 발표로 만든 청구 묶음 행동(JSON, 받은 차례) */
@@ -741,6 +931,12 @@ export class GuestRoom<
     this.token = options.token;
     this.testRandom = options.testRandom ?? null;
     this.secret = options.secret ?? this.newGameSecret(1);
+    this.startFacts = options.startFacts ?? null;
+    this.startUnheard =
+      options.token !== null &&
+      (options.startFacts === undefined ||
+        options.startFacts?.unheard === true);
+    this.startProblem = options.startFacts?.problem ?? null;
     this.commitHash = commit(this.secret);
     this.reconnectTimeoutMs = options.reconnectTimeoutMs ?? 60_000;
     this.clock = options.clock ?? realClock;
@@ -906,6 +1102,7 @@ export class GuestRoom<
         // 토큰은 받는 사람 연결 아이디에 묶은 증명으로만 보낸다(엿들어도 다른 데서 못 쓴다).
         tokenProof: this.token ? await tokenProof(this.token, peerId) : null,
         commit: await this.commitHash,
+        ...(this.startFacts?.revealed ? { used: true } : {}),
         nonce,
       },
       peerId,
@@ -1159,13 +1356,18 @@ export class GuestRoom<
     return now?.kind === "guest" && now.connected;
   }
 
-  private onLobby(lobby: LobbyState): void {
+  private onLobby(told: LobbyState): void {
     // 새 게임으로 넘어왔으니 넘어오는 사이에 미리 본 소식은 쓰지 않는다.
     this.nextLobby = null;
+    // 시작한 뒤에는 규칙·방 종류·자리를 바꿔 알려도 시작할 때 들은 값으로 본다.
+    if (this.startFacts) this.startFacts = vacatedIn(this.startFacts, told);
+    const lobby = this.startFacts ? holdStart(told, this.startFacts) : told;
     const before = new Map(
       [...this.direct.keys()].map((d) => [d, this.peerOfDevice(d)]),
     );
     this.lobby = lobby;
+    if (this.startAwaitsLobby && this.hostId !== null)
+      void this.hearStart(this.startAwaitsLobby, this.hostId);
     const known = [...this.lastPeers].join();
     for (const s of lobby.seats)
       if (s.kind !== "guest") this.lastPeers.delete(s.seat);
@@ -1372,6 +1574,25 @@ export class GuestRoom<
     const round = (snapshot.view as { roundNumber?: unknown }).roundNumber;
     this.firstRound = typeof round === "number" ? round : null;
     for (const l of this.listeners.match) l(this.match);
+    if (this.otherRules(snapshot.view)) this.failNow(OTHER_RULES);
+  }
+
+  /** 시작할 때 들은 것과 다른 게임이다. 뒤에 올 기록이 어떻든 통과할 수 없어 게임 끝까지 기다리지 않고 알린다 */
+  private failNow(reason: string): void {
+    if (this.audited) return;
+    this.audited = true;
+    this.report({ ok: false, reason });
+  }
+
+  /** 첫 화면의 규칙이 시작할 때 들은 것과 다른가. 글자가 아니라 읽은 규칙으로 견준다(같은 규칙의 옛 표기) */
+  private otherRules(view: View): boolean {
+    const played = (view as { rules?: Rules }).rules;
+    if (!played || !this.startFacts) return false;
+    const told = this.kit.decodeRules(this.startFacts.ruleCode);
+    return (
+      told.ok &&
+      this.kit.encodeRules(played) !== this.kit.encodeRules(told.rules)
+    );
   }
 
   /** 이 기기가 받은 첫 화면의 판 번호(판 번호가 있는 게임). 그보다 앞 판은 이 기기에서 검증할 수 없다 */
@@ -1669,6 +1890,7 @@ export class GuestRoom<
       }
       case "seed": {
         if (from !== this.hostId) return;
+        this.noteBegun();
         const task = this.acceptSeed(message);
         this.seedCheck = task;
         await task;
@@ -1746,8 +1968,9 @@ export class GuestRoom<
         }
         this.claims?.hostBack();
         this.seat = message.seat;
+        if (message.token !== this.token) this.takeNewSeat();
         this.token = message.token;
-        for (const l of this.listeners.seat) l(message.seat, message.token);
+        this.tellSeat();
         const early = this.unverifiedLobby.get(from);
         this.unverifiedLobby.clear();
         if (early) void this.onMessage({ t: "lobby", lobby: early }, from);
@@ -1790,24 +2013,13 @@ export class GuestRoom<
         break;
       case "started": {
         if (from !== this.hostId) return;
-        // 방장이 내 약속을 빼거나 바꿔 알리면 시드를 혼자 정하려는 것이다(모의 침투 A1).
-        const now = this.gameNo;
-        const myHash = await this.commitHash;
-        // 기다리는 사이 한 판 더로 새 게임이 시작했다. 앞 게임의 약속을 새 게임 것으로 읽지 않는다.
-        if (now !== this.gameNo) return;
-        const mine = message.commitments.find((c) => c.seat === this.seat);
-        if (mine?.hash !== myHash)
-          this.startProblem = "방장이 시작할 때 내 약속을 빼거나 바꿨어요.";
-        if (this.startedCommitments.length === 0)
-          this.startedCommitments = message.commitments;
-        this.commitments = message.commitments;
-        // 방장 것까지 모든 약속을 받은 뒤에야 비밀 값을 방장에게만 보낸다.
-        this.send({ t: "reveal", secret: this.secret }, from);
+        await this.hearStart(message.commitments, from);
         break;
       }
       case "snapshot": {
         if (from !== this.hostId || this.seat === null) return;
         this.hostPlaying = true;
+        this.noteBegun();
         // 내가 끊긴 사이에 방장이 판을 멈췄다.
         if (message.stopped && !this.hostStopped)
           this.noteIncident(message.stopped, 0);
@@ -1829,6 +2041,12 @@ export class GuestRoom<
           mine,
           arrival: this.claims?.arrive(message.view),
         });
+        // 암호화방의 방장은 언제나 시드를 먼저 공개한다. 시드 없이 화면이 왔으면 방장 기기가 섞은 일반방이다.
+        if (this.lobby?.fair && !this.seedCheck) {
+          this.deliver(snapshot);
+          this.failNow(NOT_FAIR);
+          break;
+        }
         const fair = this.ensureFair();
         if (!fair && this.kit.fairTable?.seeded && this.lobby?.fair) {
           this.seedEarly.snapshots.push({
@@ -1885,6 +2103,10 @@ export class GuestRoom<
       case "audit": {
         if (from !== this.hostId || this.audited) return;
         this.audited = true;
+        if (this.startFacts && !this.startFacts.over) {
+          this.startFacts = { ...this.startFacts, over: true };
+          this.tellSeat();
+        }
         // 판이 끝났다: 청구 통로를 닫는다. 방장도 기록을 공개하기 전에 닫아 발표 전 묶음을 버렸으므로, 그 묶음의 청구로
         // 빠뜨림 이의를 내지 않고 뒤늦은 발표도 받지 않는다(모두 같은 결론, docs/42 16-3).
         this.claims?.close();
@@ -1948,13 +2170,26 @@ export class GuestRoom<
       : await this.verify(message.reveals, message.log, message.commitments);
     // 게임 중에 내 기기가 부정을 찾았으면, 그 뒤에 끝낸 기록이 맞아떨어져도 통과가 아니다.
     const found = this.foundIncident;
-    const result: AuditResult =
+    const verdict: AuditResult =
       checked.ok && found ? { ok: false, reason: found.reason } : checked;
+    const result: AuditResult =
+      verdict.ok && this.startUnheard
+        ? {
+            ok: true,
+            unchecked: [START_UNHEARD, verdict.unchecked ?? ""]
+              .join(" ")
+              .trim(),
+          }
+        : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
     if (result.ok && this.pendingArchive)
       for (const l of this.listeners.archive) l(this.pendingArchive);
+    this.report(result);
+  }
+
+  /** 이 게임의 검증 결과를 화면에 알리고, 방장을 거치지 않고 모두에게도 알린다 */
+  private report(result: AuditResult): void {
     for (const l of this.listeners.audit) l(result);
-    // 방장을 거치지 않고 모두에게 결과를 알린다.
     if (this.seat === null) return;
     const report: AuditReport = {
       t: "auditReport",
@@ -1979,7 +2214,13 @@ export class GuestRoom<
   private async beginRematch(gameNo: number): Promise<void> {
     await this.auditTask;
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 다음 게임으로 넘어가려 한다(나간 것과 같다, 모의 침투 A2).
-    if (this.match && !this.audited) {
+    // 화면을 받지 못했어도 비밀 값을 보낸 게임이면 같다. 정직한 방장은 끝난 게임에서만 넘어간다.
+    const unfinished =
+      (this.startFacts?.revealed && !this.startFacts.over) ||
+      (this.match !== null && !this.audited);
+    // 앞 게임의 끝을 보았고 그 결과를 알렸을 때만 지운다.
+    this.startUnheard = unfinished || (this.startUnheard && !this.audited);
+    if (unfinished && !this.audited) {
       this.audited = true;
       const result: AuditResult = {
         ok: false,
@@ -1989,11 +2230,11 @@ export class GuestRoom<
     }
     this.gameNo = gameNo;
     this.nextLobby = null;
-    this.secret = this.newGameSecret(gameNo);
-    this.commitHash = commit(this.secret);
-    this.commitments = [];
-    this.startedCommitments = [];
+    this.newSecretFor(gameNo);
     this.startProblem = null;
+    this.startFacts = null;
+    this.startAwaitsLobby = null;
+    this.droppedCommit = null;
     this.everDisconnected = false;
     this.resolvedClaims.length = 0;
     this.claimGaps.length = 0;
@@ -2030,12 +2271,9 @@ export class GuestRoom<
     this.claims?.reopen();
     this.fairStore?.clear();
     // 새로고침에 대비해 남긴 비밀 값도 새 것으로(자리 토큰은 그대로).
-    if (this.seat !== null && this.token !== null)
-      for (const l of this.listeners.seat) l(this.seat, this.token);
+    this.tellSeat();
     for (const l of this.listeners.rematch) l(gameNo);
-    const hash = await this.commitHash;
-    if (this.hostId)
-      this.send({ t: "recommit", gameNo, commit: hash }, this.hostId);
+    await this.sendRecommit(gameNo);
     // 먼저 새 게임을 시작한 다른 참가자의 멘탈 포커 메시지
     for (const { message, from, relayed } of this.futureFair.splice(0))
       this.onFair(message, from, relayed);
@@ -2146,24 +2384,14 @@ export class GuestRoom<
   /** 시작 때 알린 약속과 공개한 값으로 시드를 다시 만든다 */
   private async checkSeed(
     reveals: Reveal[],
-    finalCommitments: Commitment[],
-  ): Promise<{ ok: true; seed: number } | { ok: false; reason: string }> {
-    if (this.startProblem) return { ok: false, reason: this.startProblem };
-    for (const c of finalCommitments) {
-      const announced = this.startedCommitments.find((s) => s.seat === c.seat);
-      if (announced?.hash !== c.hash)
-        return {
-          ok: false,
-          reason: `${c.seat}번 자리 약속이 시작 때와 달라요.`,
-        };
-    }
-    if (!finalCommitments.some((c) => c.seat === this.seat))
-      return { ok: false, reason: "방장이 내 값을 시드에서 뺐어요." };
+    finalCommitments: Commitment[] | undefined,
+  ): Promise<SeedResult> {
+    const used = this.usedCommitments(finalCommitments);
+    if (!used.ok) return used;
     const mine = reveals.find((r) => r.seat === this.seat);
     if (mine?.secret !== this.secret)
       return { ok: false, reason: "방장이 내 비밀 값을 바꿨어요." };
-    const seed = await deriveSeed(finalCommitments, reveals);
-    return seed;
+    return deriveSeed(used.commitments, reveals);
   }
 
   /** 방장이 공개한 값으로 시드와 진행을 다시 계산해 내가 본 것과 맞춰 본다 */
@@ -2174,32 +2402,7 @@ export class GuestRoom<
   ): Promise<AuditResult> {
     if (this.seat === null || !this.lobby || !this.match)
       return { ok: false, reason: "대국 정보가 없어요." };
-    if (this.startProblem) return { ok: false, reason: this.startProblem };
-    // 실제로 시드에 쓴 약속: 시작 때 알린 것 중에서만, 바꾸지 않고, 내 것과 방장 것은 반드시 들어 있어야 한다.
-    if (finalCommitments) {
-      for (const c of finalCommitments) {
-        const announced = this.startedCommitments.find(
-          (s) => s.seat === c.seat,
-        );
-        if (announced?.hash !== c.hash)
-          return {
-            ok: false,
-            reason: `${c.seat}번 자리 약속이 시작 때와 달라요.`,
-          };
-      }
-      if (!finalCommitments.some((c) => c.seat === this.seat))
-        return { ok: false, reason: "방장이 내 값을 시드에서 뺐어요." };
-      if (!finalCommitments.some((c) => c.seat === 0))
-        return { ok: false, reason: "방장 약속이 없어요." };
-      this.commitments = finalCommitments;
-    }
-    // 시작을 알리지 않았거나 지난 게임의 것이라고 했으면 약속이 비어, 시드가 내 값 없이 정해진다.
-    if (!this.commitments.some((c) => c.seat === this.seat))
-      return { ok: false, reason: "방장이 내 값을 시드에서 뺐어요." };
-    const mine = reveals.find((r) => r.seat === this.seat);
-    if (mine?.secret !== this.secret)
-      return { ok: false, reason: "방장이 내 비밀 값을 바꿨어요." };
-    const seed = await deriveSeed(this.commitments, reveals);
+    const seed = await this.checkSeed(reveals, finalCommitments);
     if (!seed.ok) return seed;
     const rules = this.kit.decodeRules(this.lobby.ruleCode);
     if (!rules.ok) return { ok: false, reason: rules.reason };

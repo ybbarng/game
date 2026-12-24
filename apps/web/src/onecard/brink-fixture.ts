@@ -153,6 +153,7 @@ export function reloadGuest(room: OnecardRoom): AnyGuest {
     name: "손님0",
     token: guest.token,
     secret: guest.secret,
+    startFacts: guest.startFacts,
     fairStore: (guest as unknown as { fairStore: never }).fairStore,
     clock,
     testRandom: guestRandom(random.child("reloaded"), 0),

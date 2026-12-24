@@ -504,6 +504,106 @@ describe("큐브 대결 방: 남의 결과를 꾸미지 못한다", () => {
   });
 });
 
+describe("큐브 대결 방: 판을 연 때의 규칙", () => {
+  it("손님은 판을 연 때의 규칙으로 승부를 본다", () => {
+    const { clock, net, host, guest } = setup();
+    host.startRound();
+    clock.advance(100);
+    net.filter = (m) => {
+      const msg = m as { type?: string; state?: RoomState };
+      if (msg.type !== "cube-room" || !msg.state) return m;
+      const { settings } = msg.state;
+      return {
+        ...msg,
+        state: { ...msg.state, settings: { ...settings, format: "ao5" } },
+      };
+    };
+    solveWhenReleased(clock, host, 500);
+    solveWhenReleased(clock, guest, 300);
+    runUntil(clock, () => guest.state?.status === "over", 120_000, 50);
+    expect(guest.state?.settings).toEqual(host.state?.settings);
+    expect(guest.matchOver()).toBe(true);
+  });
+
+  /** 「먼저 3판」 경기의 첫 판까지 마친다 */
+  function firstRoundDone() {
+    const room = setup();
+    const { clock, host, guest } = room;
+    host.setSettings({ format: "firstTo", target: 3 });
+    host.startRound();
+    solveWhenReleased(clock, host, 500);
+    solveWhenReleased(clock, guest, 300);
+    runUntil(clock, () => guest.state?.status === "between", 120_000, 50);
+    return room;
+  }
+
+  it("이길 판 수는 경기가 끝날 때까지 그대로다", () => {
+    const { clock, net, host, guest } = firstRoundDone();
+    net.filter = (m) => {
+      const msg = m as { type?: string; state?: RoomState };
+      if (msg.type !== "cube-room" || !msg.state) return m;
+      const { race: _, ...state } = msg.state;
+      return {
+        ...msg,
+        state: { ...state, settings: { ...state.settings, target: 1 } },
+      };
+    };
+    host.addBot(PRO);
+    clock.advance(100);
+    expect(guest.state?.players).toHaveLength(3);
+    expect(guest.state?.settings.target).toBe(3);
+    expect(guest.matchOver()).toBe(false);
+  });
+
+  it("이길 판 수는 다음 판에서도 그대로다", () => {
+    const { clock, net, host, guest } = firstRoundDone();
+    net.filter = (m) => {
+      const msg = m as { type?: string; state?: RoomState };
+      if (msg.type !== "cube-room" || !msg.state) return m;
+      const { settings } = msg.state;
+      return {
+        ...msg,
+        state: { ...msg.state, settings: { ...settings, target: 1 } },
+      };
+    };
+    host.startRound();
+    clock.advance(100);
+    expect(guest.state?.round).toBe(2);
+    expect(guest.state?.settings.target).toBe(3);
+  });
+
+  it("끊긴 사이 방장이 규칙을 바꿔 새 경기를 열었으면, 돌아온 손님은 새 규칙과 빈 승부로 이어 간다", () => {
+    const { clock, net, host, guest } = firstRoundDone();
+    net.disconnect("g");
+    clock.advance(100);
+    host.setSettings({ target: 2 });
+    host.startRound();
+    clock.advance(100);
+    net.reconnect("g");
+    clock.advance(100);
+    expect(guest.state?.settings.target).toBe(2);
+    expect(guest.rounds).toEqual([]);
+  });
+
+  it("끊긴 사이 새 경기가 앞 경기보다 많은 판까지 갔어도, 돌아온 손님은 새 규칙과 빈 승부로 이어 간다", () => {
+    const { clock, net, host, guest } = firstRoundDone();
+    net.disconnect("g");
+    clock.advance(100);
+    host.addBot(PRO);
+    host.setSettings({ target: 2 });
+    for (const round of [1, 2]) {
+      host.startRound();
+      runUntil(clock, () => host.rounds.length === round, 120_000, 50);
+      clock.advance(100);
+    }
+    net.reconnect("g");
+    clock.advance(100);
+    expect(host.state?.round).toBe(2);
+    expect(guest.state?.settings.target).toBe(2);
+    expect(guest.rounds).toEqual([]);
+  });
+});
+
 describe("큐브 대결 방: 한 기기·이름 흉내", () => {
   it("④ 방장 기기의 사람과 컴퓨터가 함께 손님 하한을 크게 지어내도 기기 하나로만 세어(컴퓨터는 증인 아님) 손님 시간은 「확인 안 됨」(순위 없음)이다", () => {
     const { clock, net, host, guest } = setup();

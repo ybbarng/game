@@ -6,7 +6,9 @@ vi.mock("@game/fair-play/group", () => ({ prepareGroup }));
 vi.mock("@/stats/track", () => ({ track: vi.fn() }));
 vi.mock("./transport", () => ({ joinBroadcast: vi.fn(() => ({})) }));
 
-const { openTransport } = await import("./session");
+const { loadSeatToken, openTransport, saveSeatToken } = await import(
+  "./session"
+);
 
 const context = { role: "host", game: "omok" } as const;
 
@@ -28,6 +30,28 @@ describe("openTransport: 멘탈 포커 잠그기 군은 쓰는 방에서만 준�
       { mentalPoker: true, pressedAt: 0 },
     );
     expect(prepareGroup.mock.calls).toEqual([["r255"]]);
+  });
+});
+
+describe("새로고침한 참가자가 탭에 남긴 자리", () => {
+  const seat = {
+    token: "3f9c1a7be2d04c58a6b1",
+    secret: "0123456789abcdef0123456789abcdef",
+    startFacts: null,
+    host: "ab12cd34",
+  };
+  beforeEach(() => {
+    sessionStorage.clear();
+    saveSeatToken("k3m9x2", seat);
+  });
+
+  it("같은 방장의 방이면 되찾는다", () => {
+    expect(loadSeatToken("k3m9x2", "ab12cd34")).toEqual(seat);
+  });
+
+  it("방 코드가 같아도 방장이 다르면 지우고 새 손님으로 들어간다", () => {
+    expect(loadSeatToken("k3m9x2", "ef56ab78")).toBeNull();
+    expect(loadSeatToken("k3m9x2", "ab12cd34")).toBeNull();
   });
 });
 

@@ -32,6 +32,10 @@ export interface HostSaved {
   commitments: Commitment[];
   /** 이 방에서 몇 번째 게임인가(한 판 더). 첫 게임이면 없다 */
   gameNo?: number;
+  /** 이 게임의 시작을 알렸다(`HostRoom.told`). 아직이면 없다 */
+  told?: true;
+  /** 컴퓨터의 실력 단계(이것을 남기기 전 화면이 남긴 것에는 없다) */
+  botLevel?: number;
   /**
    * 이 게임의 컴퓨터 수를 둔 계획 판 번호(net/bot-plan.ts). 새로고침 사이에 번호가 바뀌어 두 번호의 수가 섞인
    * 게임이면 null. 없으면 1(2026-12-23 전에 남긴 것)
@@ -45,6 +49,8 @@ export interface HostSaved {
   } | null;
   /** 한 판 더를 준비하는 동안: 아직 새 약속을 내지 않은 사람에게 보낼 앞 게임의 끝. 여럿에게 같은 것은 한 번만 남긴다 */
   endings?: SavedEndings;
+  /** 새 게임에 함께하지 못한 사람(`HostRoom.leftBehind`). 돌아와도 새 사람으로 앉히지 않는다. 없으면 없다 */
+  left?: { token: string; seat: number }[];
 }
 
 interface SavedEndings {

@@ -56,6 +56,7 @@ async function quitAfterReload(hides: boolean): Promise<AuditResult[]> {
     name: "손님0",
     token: old.token,
     secret: old.secret,
+    startFacts: old.startFacts,
     fairStore: (old as unknown as { fairStore: never }).fairStore,
     clock,
     testRandom: guestRandom(random.child("reloaded"), 0),

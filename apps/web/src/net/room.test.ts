@@ -411,6 +411,7 @@ describe("온라인 방", () => {
       name: "철수",
       token,
       secret: a.secret,
+      startFacts: a.startFacts,
       testRandom: random.guest(0),
     });
     await until(() => back.match !== null);

@@ -154,6 +154,7 @@ async function nyrongppongReloadScenario(): Promise<void> {
     name: "손님0",
     token: old.token,
     secret: old.secret,
+    startFacts: old.startFacts,
     fairStore: (old as unknown as { fairStore: never }).fairStore,
     clock,
     // 다른 시험 난수를 준다. 같은 난수면 남긴 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 통과한다(방장도 같다)
