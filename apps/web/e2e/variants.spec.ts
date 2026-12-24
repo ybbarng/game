@@ -126,9 +126,103 @@ for (const variant of VARIANTS) {
     // 주공으로 당선되어 첫 트릭에 카드를 냈다(인원마다 다른 장면을 모두 지났다).
     expect(shots.has("election")).toBe(true);
     expect(played).toBe(true);
+    // 둘이 하면 점수 카드가 아니라 이긴 턴을 세어, 판 위쪽에 남은 점수가 없다
+    if (variant.name === "2ma")
+      await expect(page.getByText(/^\d+\/13턴$/)).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath(`${variant.name}-played.png`),
     });
     expect(errors).toEqual([]);
   });
 }
+
+test(
+  "내 기록: 둘이 한 판과 여럿이 한 판의 공약이 많이 섞여도 가장 좁은 휴대폰에서 칸이 겹치지 않는다",
+  {
+    tag: "@only-phone-portrait",
+  },
+  async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    const goals = [
+      ...[13, 14, 15, 16, 17, 18, 19, 20].map((score) => ({
+        players: 5,
+        score,
+      })),
+      ...[7, 8, 9, 10, 11, 12, 13].map((score) => ({ players: 2, score })),
+    ];
+    const at = Date.parse("2026-12-24T12:00:00+09:00");
+    const rounds = goals.flatMap(({ players, score }) =>
+      Array.from({ length: 12 }, (_, i) => ({
+        id: `${players}-${score}-${i}`,
+        game: "mighty",
+        at,
+        mode: "solo",
+        data: {
+          players,
+          role: "declarer",
+          won: score % 2 === 1,
+          goal: { kiruda: "S", score },
+          friend: players === 2 ? "none" : "card",
+          multipliers: [],
+          rulingPoints: score,
+          money: 2,
+          moneyAfter: 100,
+          bid: score,
+          tricks: 6,
+          points: 6,
+          mighty: false,
+          joker: false,
+          jokerCall: false,
+          killed: false,
+          killer: false,
+        },
+      })),
+    );
+    await page.addInitScript(
+      (book) => localStorage.setItem("mighty-stats", book),
+      JSON.stringify({ version: 1, since: at, rounds, games: [] }),
+    );
+    await page.goto("/profile");
+    const card = page
+      .locator("section")
+      .filter({ hasText: "공약별 성공률(주공)" });
+    const bars = card.getByRole("button", { name: /^\d+턴?: / });
+    await expect(bars).toHaveCount(goals.length);
+    await expect(card.getByRole("button", { name: "13: 100%" })).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: "13턴: 100%" }),
+    ).toBeVisible();
+    await card.screenshot({ path: testInfo.outputPath("profile-goals.png") });
+    // 글마다 자리를 재서, 같은 줄의 이웃과 겹치거나 상자 밖으로 나가거나 두 줄이 되지 않는지 본다
+    const problems = await card.evaluate((box) => {
+      const outer = box.getBoundingClientRect();
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      const spots: { text: string; r: DOMRect }[] = [];
+      const wrong: string[] = [];
+      while (walker.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(walker.currentNode);
+        const text = walker.currentNode.textContent ?? "";
+        if (!text.trim()) continue;
+        const tops = new Set(
+          [...range.getClientRects()].map((r) => Math.round(r.top)),
+        );
+        const r = range.getBoundingClientRect();
+        if (tops.size > 1) wrong.push(`두 줄: ${text}`);
+        if (r.left < outer.left || r.right > outer.right)
+          wrong.push(`밖으로: ${text}`);
+        for (const s of spots)
+          if (
+            r.left < s.r.right &&
+            s.r.left < r.right &&
+            r.top < s.r.bottom - 1 &&
+            s.r.top < r.bottom - 1
+          )
+            wrong.push(`겹침: ${s.text} / ${text}`);
+        spots.push({ text, r });
+      }
+      return wrong;
+    });
+    expect(problems).toEqual([]);
+  },
+);

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { WINDOWS_RULES } from "@game/hearts-engine";
-import { presetRules } from "@game/mighty-engine";
+import { type MatchState, presetRules } from "@game/mighty-engine";
 import { STANDARD_ONECARD_RULES } from "@game/onecard-engine";
 import { describe, expect, it } from "vitest";
 
@@ -81,8 +81,8 @@ function compare(kit: AnyKit, steps: readonly Step[]) {
     const said = bestSaid(text);
     if (said === null) continue;
     compared[said]++;
-    const shown = kit.review.describe(board);
-    const actual = kit.review.describe(step.next.action);
+    const shown = kit.review.describe(board, step.state);
+    const actual = kit.review.describe(step.next.action, step.state);
     if (said === "played" && shown !== actual)
       problems.push(
         `${step.index}걸음: 해설은 둔 수(${actual})가 가장 좋다는데 상황판 ${shown}`,
@@ -128,8 +128,26 @@ describe("다시 보기 상황판 「고수라면:」은 해설이 견준 수와
       .find(({ r }) =>
         r.commentary.reasons.join(" ").includes("출마할 패가 아니에요"),
       );
-    expect(step).toBeDefined();
-    expect(mightyKit.review.describe(step?.r.board)).toBe("포기");
+    if (!step) throw new Error("가망 없는 패가 없다");
+    expect(
+      mightyKit.review.describe(step.r.board, step.s.state as MatchState),
+    ).toBe("포기");
+  });
+
+  it("둘이 하는 마이티의 공약은 고수와 견주지 않는다", () => {
+    const steps = walk(
+      mightyKit as AnyKit,
+      presetRules("standard2"),
+      3,
+      40,
+    ).filter((s) => s.kind === "election");
+    expect(steps.length).toBeGreaterThan(0);
+    for (const step of steps) {
+      const { commentary, board } = review(mightyKit as AnyKit, step);
+      expect(commentary).toMatchObject({ verdict: null, reasons: [] });
+      expect(commentary.situation).toHaveLength(1);
+      expect(board).toBeNull();
+    }
   });
 
   it("원카드: 해설이 수를 말하지 않는 걸음은 같은 걸음 씨앗으로 고수를 돌린다", () => {

@@ -389,7 +389,7 @@ function viewsAlong(log: readonly LoggedAction[], seed: number, seat: number) {
 function describe(action: Action): string {
   switch (action.type) {
     case "bid":
-      return `공약 ${goalLabel(action.goal)}`;
+      return `공약 ${goalLabel(action.goal, 5)}`;
     case "pass":
       return "포기";
     case "play":

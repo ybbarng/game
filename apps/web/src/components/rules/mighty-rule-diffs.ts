@@ -18,8 +18,8 @@ import {
   LOSE_SCORING,
   LOSE_SCORING_TITLE,
   MIN_GOAL_LABEL,
-  REVERSE_RUN,
   REVERSE_RUN_LABEL,
+  reverseRunOptions,
   WIN_SCORING,
   WIN_SCORING_TITLE,
 } from "./rule-fields";
@@ -87,7 +87,10 @@ export function mightyRuleDiffs(rules: RuleSet): RuleDiff[] {
   if (rules.doubleForReverseRun)
     diffs.push({
       label: REVERSE_RUN_LABEL,
-      value: labelOf(REVERSE_RUN, rules.reverseRunCondition),
+      value: labelOf(
+        reverseRunOptions(rules.playerCount),
+        rules.reverseRunCondition,
+      ),
     });
   const dealMissKeys = effectiveDealMissKeys(
     rules,

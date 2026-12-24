@@ -100,8 +100,8 @@ export interface KitReview<State, Extra> {
     /** `seat`가 있으면 그 자리 이름을 앞에 붙인다 */
     tally: { label: string; value: string; seat?: number }[];
   };
-  /** 행동 한 줄 설명(다시 보기에서 실제 수와 고수 수를 견준다) */
-  describe(action: unknown): string;
+  /** 행동 한 줄 설명(다시 보기에서 실제 수와 고수 수를 견준다). `state`는 그 수를 두기 전 상태 */
+  describe(action: unknown, state: State): string;
   /** 상황판·펼친 패에 보일 손패 순서(게임 화면과 같은 정렬) */
   sortHand(state: State, cards: readonly string[]): string[];
   /**
@@ -139,7 +139,7 @@ export interface Commentary {
   /**
    * 해설이 권한(또는 유일한) 수(행동): 가장 좋은 수, 낼 수 있는 수가 하나뿐일 때 그 수, 마이티 공약에서 낫다고 말한
    * 출마나 포기. 상황판 「고수라면:」 줄이 이것을 그대로 보인다(까닭은 `review/expert-move.ts` `boardExpert`).
-   * 권한 수가 없는 걸음은 두지 않는다
+   * 권한 수가 없는 걸음은 두지 않는다. null이면 고수의 수도 믿을 것이 못 되어 그 줄을 빼는 걸음이다(둘이 하는 마이티의 공약)
    */
   expert?: unknown;
 }

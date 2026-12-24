@@ -146,6 +146,8 @@ describe("복기: 남긴 기록을 다시 돌린다", () => {
       expect(cards).toBeLessThanOrEqual(20);
     }
     expect(checked).toBeGreaterThan(0);
-    expect(mightyKit.review.describe({ type: "pass" })).toBe("포기");
+    expect(mightyKit.review.describe({ type: "pass" }, match.rawState())).toBe(
+      "포기",
+    );
   });
 });

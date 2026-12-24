@@ -92,6 +92,17 @@ describe("상황판의 다음 수와 해설(NextMove)", () => {
     expect(view.details().open).toBe(true);
   });
 
+  it("휴대폰에서 접어 둘 근거가 없으면 펴는 단추 없이 한 줄만 보인다", () => {
+    const view = open(
+      {
+        commentary: { situation: ["공약 단계"], verdict: null, reasons: [] },
+      },
+      true,
+    );
+    expect(view.text()).toContain("공약 단계");
+    expect(view.details()).toBeNull();
+  });
+
   it("마지막 걸음을 다녀와도 높이와 펼침을 기억한다", () => {
     height = 140;
     const view = open(FULL, true);

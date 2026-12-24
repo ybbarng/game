@@ -16,6 +16,7 @@ import {
   type PresetDeal,
   type RuleSet,
   replay,
+  runScore,
   step,
   suitOf,
   viewOf,
@@ -105,6 +106,8 @@ export const mightyKit: MightyKit = {
         ? mightyOf(state.rules, round.goal.kiruda)
         : null;
       const voids = state.order.map(() => new Set<string>());
+      // 둘이 하면 점수 카드가 아니라 이긴 턴을 센다
+      const two = state.rules.playerCount === 2;
       let ruling = 0;
       let opposition = 0;
       const ruler = (seat: number) =>
@@ -123,37 +126,46 @@ export const mightyKit: MightyKit = {
             voids[play.seat]?.add(SUIT_SYMBOL[lead]);
         }
         if ("winner" in trick) {
-          const points = trick.plays.filter((p) => isPointCard(p.card)).length;
+          const points = two
+            ? 1
+            : trick.plays.filter((p) => isPointCard(p.card)).length;
           if (ruler(trick.winner as number)) ruling += points;
           else opposition += points;
         }
       }
-      const total = 20;
+      const total = runScore(state.rules);
+      const unit = two ? "턴" : "장";
       return {
         voids: voids.map((v) => [...v]),
         tally:
           round.declarer === null
             ? []
             : [
-                { label: "여당 점수 카드", value: `${ruling}장` },
-                { label: "야당 점수 카드", value: `${opposition}장` },
                 {
-                  label: "남은 점수 카드",
-                  value: `${total - ruling - opposition}장`,
+                  label: two ? "여당이 이긴 턴" : "여당 점수 카드",
+                  value: `${ruling}${unit}`,
+                },
+                {
+                  label: two ? "야당이 이긴 턴" : "야당 점수 카드",
+                  value: `${opposition}${unit}`,
+                },
+                {
+                  label: two ? "남은 턴" : "남은 점수 카드",
+                  value: `${total - ruling - opposition}${unit}`,
                 },
                 ...(round.goal
-                  ? [{ label: "공약", value: `${round.goal.score}장` }]
+                  ? [{ label: "공약", value: `${round.goal.score}${unit}` }]
                   : []),
               ],
       };
     },
-    describe: (action) => {
+    describe: (action, state) => {
       const a = action as Action;
       switch (a.type) {
         case "play":
           return `${cardLabel(a.card)}${a.jokerCall ? " 조커콜" : ""}${a.jokerSuit ? ` (${SUIT_SYMBOL[a.jokerSuit]} 지정)` : ""}`;
         case "bid":
-          return `공약 ${goalLabel(a.goal)}`;
+          return `공약 ${goalLabel(a.goal, state.rules.playerCount)}`;
         case "pass":
           return "포기";
         case "kill":

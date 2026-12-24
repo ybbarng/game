@@ -22,6 +22,7 @@ import { showStep, stepForward } from "./replay-step";
 import type { ReplayTable } from "./replay-table";
 import type { RoundSpan } from "./rounds";
 import type { StepReview } from "./step-review";
+import { tallyLine } from "./tally-line";
 import { useStepReview } from "./use-step-review";
 
 const SUITS = ["S", "H", "D", "C"] as const;
@@ -335,7 +336,7 @@ function Board({
         move={
           next && {
             who: name(next.seat),
-            actual: kit.review.describe(next.action),
+            actual: kit.review.describe(next.action, state),
           }
         }
         expert={expert}
@@ -344,13 +345,7 @@ function Board({
       />
       {compact && situation.tally.length > 0 && (
         <p className="text-white/70 text-xs">
-          {situation.tally
-            .map((t) =>
-              t.seat !== undefined
-                ? `${name(t.seat)} ${t.value}`
-                : `${t.label.replace(" 점수 카드", "")} ${t.value}`,
-            )
-            .join(" · ")}
+          {tallyLine(situation.tally, name)}
         </p>
       )}
       {!compact && situation.tally.length > 0 && (
@@ -561,6 +556,13 @@ function ExplanationText({
   open: boolean;
   onOpen: (open: boolean) => void;
 }) {
+  // 접어 둘 근거가 없으면 펴는 단추도 두지 않는다
+  if (compact && verdict === null && situation.length + reasons.length === 1)
+    return (
+      <p className="mt-1 rounded-xl bg-white/5 p-2 text-white/70 text-xs">
+        <RichText text={situation[0] ?? reasons[0] ?? ""} />
+      </p>
+    );
   if (compact)
     return (
       <details

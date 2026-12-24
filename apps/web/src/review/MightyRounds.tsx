@@ -57,8 +57,10 @@ export function MightyRound({
               result.rulingWon ? "bg-sky-600" : "bg-white/15",
             )}
           >
-            여당 {result.rulingWon ? "성공" : "실패"} · 점수 카드{" "}
-            {result.rulingPoints}장
+            여당 {result.rulingWon ? "성공" : "실패"} ·{" "}
+            {start.rules.playerCount === 2
+              ? `${result.rulingPoints}턴 이김`
+              : `점수 카드 ${result.rulingPoints}장`}
           </span>
         )}
         {result?.multipliers.map((m) => (

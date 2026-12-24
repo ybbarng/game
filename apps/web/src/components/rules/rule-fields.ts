@@ -81,11 +81,19 @@ export const BOOL_GROUPS: RuleGroup[] = [
         key: "hideScoredCards",
         label: "딴 점수 카드 숨기기",
         hint: "각자 딴 점수 카드를 장수로만 보여 줘요.",
+        two: {
+          label: "턴을 이긴 카드 숨기기",
+          hint: "각자 턴을 이긴 카드를 턴 수로만 보여 줘요.",
+        },
       },
       {
         key: "discardedPointsToOpposition",
         label: "묻은 점수 카드는 야당 몫",
         hint: "끄면 주공이 바닥에 묻은 점수 카드를 여당이 딴 것으로 쳐요.",
+        // 둘이면 꺼도 여당에 더하지 않고, 켜면 야당이 이긴 턴 수에 더해 백런만 달라진다(`scoreRound`)
+        two: {
+          hint: "켜면 백런인지 따질 때, 주공이 바닥에 묻은 점수 카드의 장수를 야당이 이긴 턴 수에 더해요.",
+        },
       },
       {
         key: "friendLeadsNextRound",
@@ -113,6 +121,9 @@ export const BOOL_GROUPS: RuleGroup[] = [
         key: "raise2ForKirudaChange",
         label: "당선 뒤 기루다를 바꾸면 공약 +2",
         hint: "당선된 뒤 기루다를 바꾸려면 공약 장수를 2 올려야 해요. 끄면 1만 올려요. 가장 높은 공약으로 바꿀 때는 덜 올려도 돼요.",
+        two: {
+          hint: "당선된 뒤 기루다를 바꾸려면 공약한 턴 수를 2 올려야 해요. 끄면 1만 올려요. 가장 높은 공약으로 바꿀 때는 덜 올려도 돼요.",
+        },
       },
       {
         key: "noKirudaAdvantage",
@@ -255,8 +266,24 @@ export const LOSE_SCORING: { value: LoseScoring; label: string }[] = [
   },
 ];
 
-export const REVERSE_RUN: { value: ReverseRunCondition; label: string }[] = [
-  { value: "goal", label: "야당이 공약 장수 이상" },
-  { value: "eleven", label: "야당이 11장 이상" },
-  { value: "minGoal", label: "야당이 최소 공약 장수 이상" },
-];
+/** 백런 조건 보기. 둘이 하면 점수 카드가 아니라 이긴 턴을 센다 */
+export const reverseRunOptions = (
+  playerCount: number,
+): { value: ReverseRunCondition; label: string }[] =>
+  playerCount === 2
+    ? [
+        { value: "goal", label: "야당이 공약 턴 수 이상" },
+        { value: "eleven", label: "야당이 11턴 이상" },
+        { value: "minGoal", label: "야당이 최소 공약 턴 수 이상" },
+      ]
+    : [
+        { value: "goal", label: "야당이 공약 장수 이상" },
+        { value: "eleven", label: "야당이 11장 이상" },
+        { value: "minGoal", label: "야당이 최소 공약 장수 이상" },
+      ];
+
+/** 점수 계산식에 나오는 말 풀이 */
+export const scoringTerms = (playerCount: number): string =>
+  playerCount === 2
+    ? "식으로 나온 값에 따라 돈이 오가요. 식에서 공약은 주공이 이기겠다고 건 턴 수, 최소는 선거에서 부를 수 있는 가장 적은 턴 수(최소 공약), 득점은 주공이 이긴 턴 수예요."
+    : "식으로 나온 값에 따라 돈이 오가요. 식에서 공약은 주공이 건 장수, 최소는 선거에서 부를 수 있는 가장 낮은 장수(최소 공약), 득점은 여당이 딴 점수 카드 장수예요.";

@@ -71,7 +71,10 @@ export function RateBar({
   );
 }
 
-/** 세로 막대 여럿(항목마다 이긴 비율). 막대에 손을 대면 값이 뜬다 */
+/**
+ * 세로 막대 여럿(항목마다 이긴 비율). 막대에 손을 대면 값이 뜬다.
+ * 칸은 「100%」가 옆 칸과 겹치지 않는 폭을 지키고, 다 들어가지 않으면 다음 줄로 넘긴다
+ */
 export function RateColumns({
   items,
 }: {
@@ -80,20 +83,23 @@ export function RateColumns({
   const [hover, setHover] = useState<number | null>(null);
   const H = 96;
   return (
-    <div className="flex flex-col gap-1">
-      <div className="relative flex items-end gap-1.5" style={{ height: H }}>
-        {items.map((item, i) => {
-          const ratio = item.n === 0 ? 0 : item.won / item.n;
-          return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(2.25rem,1fr))] gap-x-1.5 gap-y-3">
+      {items.map((item, i) => {
+        const ratio = item.n === 0 ? 0 : item.won / item.n;
+        return (
+          <div
+            key={item.label}
+            className="flex flex-col gap-1 text-center text-[11px] text-white/70"
+          >
             <button
               type="button"
-              key={item.label}
               aria-label={`${item.label}: ${pct(item.won, item.n)} (${item.won}/${item.n})`}
               onPointerEnter={() => setHover(i)}
               onPointerLeave={() => setHover(null)}
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
-              className="relative flex h-full flex-1 items-end justify-center"
+              className="relative flex items-end justify-center"
+              style={{ height: H }}
             >
               <span
                 className="block w-full max-w-6 rounded-t"
@@ -121,20 +127,13 @@ export function RateColumns({
                 </span>
               )}
             </button>
-          );
-        })}
-      </div>
-      <div className="flex gap-1.5">
-        {items.map((item) => (
-          <div
-            key={item.label}
-            className="flex-1 text-center text-[11px] text-white/70"
-          >
-            {item.label}
-            <div className="text-[10px] text-white/75">{item.n}판</div>
+            <div>
+              {item.label}
+              <div className="text-[10px] text-white/75">{item.n}판</div>
+            </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }

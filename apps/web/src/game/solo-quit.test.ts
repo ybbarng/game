@@ -81,9 +81,10 @@ describe("혼자 하기 그만하기", () => {
     });
 
     it(`${name}: 복기는 그만둔 것을 「그만하기」로 적는다`, () => {
-      expect(kit.review.describe(kit.quitAction ?? kit.retireAction)).toBe(
-        "그만하기",
-      );
+      const { state } = kit.createMatch(rules, 1);
+      expect(
+        kit.review.describe(kit.quitAction ?? kit.retireAction, state),
+      ).toBe("그만하기");
     });
   }
 

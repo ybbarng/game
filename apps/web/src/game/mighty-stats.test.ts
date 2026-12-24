@@ -108,6 +108,26 @@ describe("내 기록: 효과 있는 조커콜(남긴 기록에서 다시 계산)
     expect(c.jokerCallEffective).toBe(0);
   });
 
+  it("둘이 한 판의 득점은 이긴 턴 수라 딴 점수 카드에 더하지 않는다", () => {
+    const five = round("d:1", "declarer", []);
+    const two = round("d:2", "declarer", []);
+    two.data = { ...two.data, players: 2, tricks: 8, points: 8 };
+    const c = summarizeMighty([five, two], []).counts;
+    expect(c.points).toBe(five.data.points);
+    expect(c.tricks).toBe(five.data.tricks + 8);
+  });
+
+  it("공약별 성공률은 둘이 한 판의 턴 수 공약을 장수 공약과 섞지 않는다", () => {
+    const five = round("e:1", "declarer", []);
+    const two = round("e:2", "declarer", []);
+    five.data = { ...five.data, goal: { kiruda: "S", score: 13 } };
+    two.data = { ...five.data, players: 2, won: false };
+    expect(summarizeMighty([two, five], []).byGoal).toEqual([
+      { score: 13, tricks: false, rate: { n: 1, won: 1 } },
+      { score: 13, tricks: true, rate: { n: 1, won: 0 } },
+    ]);
+  });
+
   it("기간을 고르면 그 기간의 판만 센다", () => {
     const book: StatsBook = {
       version: 1,

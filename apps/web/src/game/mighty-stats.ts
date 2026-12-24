@@ -236,8 +236,8 @@ export interface MightySummary {
   games: number;
   overall: Rate;
   byRole: Record<Exclude<MightyRound["role"], "out">, Rate>;
-  /** 주공일 때 공약 점수별 성공 */
-  byGoal: { score: number; rate: Rate }[];
+  /** 주공일 때 공약별 성공. 둘이 한 판(`tricks`)의 공약은 점수 카드 장수가 아니라 턴 수라 따로 센다 */
+  byGoal: { score: number; tricks: boolean; rate: Rate }[];
   /** 주공일 때 기루다 */
   byKiruda: { kiruda: Kiruda; rate: Rate }[];
   /** 몇 마별 */
@@ -331,9 +331,16 @@ export function summarizeMighty(
   }
   const winsWith = (m: ScoreMultiplier) =>
     all.filter((r) => r.won && r.multipliers.includes(m)).length;
-  const goals = [...new Set(declared.map((r) => r.goal.score))].sort(
-    (a, b) => a - b,
-  );
+  const byGoal = [false, true].flatMap((tricks) => {
+    const same = declared.filter((r) => (r.players === 2) === tricks);
+    return [...new Set(same.map((r) => r.goal.score))]
+      .sort((a, b) => a - b)
+      .map((score) => ({
+        score,
+        tricks,
+        rate: rate(same.filter((r) => r.goal.score === score)),
+      }));
+  });
   const players = [...new Set(all.map((r) => r.players))].sort((a, b) => a - b);
   return {
     rounds: every.length,
@@ -344,10 +351,7 @@ export function summarizeMighty(
       friend: rate(all.filter((r) => r.role === "friend")),
       opposition: rate(all.filter((r) => r.role === "opposition")),
     },
-    byGoal: goals.map((score) => ({
-      score,
-      rate: rate(declared.filter((r) => r.goal.score === score)),
-    })),
+    byGoal,
     byKiruda: KIRUDA_ORDER.map((kiruda) => ({
       kiruda,
       rate: rate(declared.filter((r) => r.goal.kiruda === kiruda)),
@@ -380,7 +384,8 @@ export function summarizeMighty(
       oppositionWon: all.filter((r) => r.role === "opposition" && r.won).length,
       bids: full.filter((r) => r.bid !== null).length,
       tricks: full.reduce((n, r) => n + r.tricks, 0),
-      points: full.reduce((n, r) => n + r.points, 0),
+      // 둘이 하는 판의 `points`는 점수 카드가 아니라 이긴 턴 수다
+      points: full.reduce((n, r) => n + (r.players === 2 ? 0 : r.points), 0),
       jokerPlays: full.filter((r) => r.joker).length,
       jokerCalls: full.reduce(
         (n, r) => n + (r.calls?.length ?? (r.jokerCall ? 1 : 0)),

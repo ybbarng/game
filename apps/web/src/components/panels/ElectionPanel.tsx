@@ -72,18 +72,21 @@ export function ElectionPanel({
           />
         )}
       </div>
-      <p className="panel-aside text-center text-xs opacity-60">
-        <RichText
-          text={
-            reachable
-              ? `도움말: 지금 손에 든 카드라면 ${goalLabel(
-                  { kiruda: suggestion.kiruda, score: target },
-                  view.rules.playerCount,
-                )} 정도까지 노려볼 만해요.`
-              : "도움말: 지금 공약보다 높게 부르기엔 손에 든 카드가 약해 보여요. 포기를 고려해 보세요."
-          }
-        />
-      </p>
+      {/* 패 어림은 점수 카드 장수라, 이긴 턴을 세는 둘이 하는 판에는 맞지 않는다 */}
+      {view.rules.playerCount !== 2 && (
+        <p className="panel-aside text-center text-xs opacity-60">
+          <RichText
+            text={
+              reachable
+                ? `도움말: 지금 손에 든 카드라면 ${goalLabel(
+                    { kiruda: suggestion.kiruda, score: target },
+                    view.rules.playerCount,
+                  )} 정도까지 노려볼 만해요.`
+                : "도움말: 지금 공약보다 높게 부르기엔 손에 든 카드가 약해 보여요. 포기를 고려해 보세요."
+            }
+          />
+        </p>
+      )}
       <div className="flex justify-center gap-2">
         <ActionButton
           disabled={scores.length === 0}
