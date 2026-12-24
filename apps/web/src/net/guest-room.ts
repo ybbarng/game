@@ -1410,7 +1410,7 @@ export class GuestRoom<
       },
       onIncident: (incident: Incident) => {
         if (!live()) return;
-        this.foundIncident = incident;
+        this.foundIncident ??= incident;
         this.persistFair();
         this.raiseIncident(incident);
       },
@@ -2581,10 +2581,12 @@ export class GuestRoom<
         return { ok: false, reason: UNREADABLE_END };
       },
     );
-    // 게임 중에 내 기기가 부정을 찾았으면, 그 뒤에 끝낸 기록이 맞아떨어져도 통과가 아니다.
+    // 게임 중에 내 기기가 부정을 찾았으면, 그 뒤에 끝낸 기록이 맞아떨어져도 통과가 아니다. 끝 기록까지 어긋나도 게임
+    // 중에 알린 까닭 그대로 말한다.
     const found = this.foundIncident;
-    const verdict: AuditResult =
-      checked.ok && found ? { ok: false, reason: found.reason } : checked;
+    const verdict: AuditResult = found
+      ? { ok: false, reason: found.reason }
+      : checked;
     const result: AuditResult =
       verdict.ok && this.startUnheard
         ? {
