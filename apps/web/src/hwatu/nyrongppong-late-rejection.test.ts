@@ -13,8 +13,29 @@ import { playLatePpong } from "./nyrongppong-late-ppong-fixture";
 const isCall = (m: Record<string, unknown>) =>
   (m.action as { type?: unknown } | undefined)?.type === "call";
 
+/** 예전 화면의 방장: 대기실 소식에 약속 번호가, 거절에 기록 길이와 까닭이 없다 */
+function rejectsAsOldHost(host: AnyHost): void {
+  const { transport } = host as unknown as {
+    transport: { send(message: unknown, to?: string): void };
+  };
+  const send = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    const m = message as { t?: string; lobby?: { roomPlan?: number } };
+    if (m.t === "rejected") {
+      const { at: _, why: _why, ...old } = m as { at?: number; why?: string };
+      return send(old, to);
+    }
+    if (!m.lobby) return send(message, to);
+    const { roomPlan: _, ...lobby } = m.lobby;
+    send({ ...m, lobby }, to);
+  };
+}
+
 /** 「뽕」을 보낸 뒤 기록에 `after` 행동이 들어간 다음에야 「뽕」이 방장에게 닿은 게임의 검증 결과 */
-async function lateAfter(after: "timeout" | "continue") {
+async function lateAfter(
+  after: "timeout" | "continue",
+  change: (host: AnyHost) => void = () => {},
+) {
   let line = { count: () => 0, release: () => {} };
   let sentAt = 0;
   let room: AnyHost | null = null;
@@ -22,6 +43,7 @@ async function lateAfter(after: "timeout" | "continue") {
   const { host, guest, audits, incidents } = await playLatePpong(
     (g, h) => {
       room = h;
+      change(h);
       g.on("rejected", () => rejected++);
       line = holdsFromHost(g, (m) => {
         if (!isCall(m)) return false;
@@ -52,6 +74,19 @@ describe("나이롱뽕 암호화방: 정직한 방장이 늦은 「뽕」을 거
   it("시간이 끝난 뒤에 닿은 「뽕」의 거절은 짚지 않는다", async () => {
     expect(await lateAfter("timeout")).toEqual({
       audits: [{ ok: true }],
+      incidents: [],
+    });
+  });
+
+  it("예전 화면의 방장이 거절했으면 짚지 않고 확인하지 못했다고 한다", async () => {
+    expect(await lateAfter("timeout", rejectsAsOldHost)).toEqual({
+      audits: [
+        {
+          ok: true,
+          unchecked:
+            "방장 화면이 예전 것이라 거절된 내 행동은 확인하지 못했어요.",
+        },
+      ],
       incidents: [],
     });
   });

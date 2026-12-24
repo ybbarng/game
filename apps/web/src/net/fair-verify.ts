@@ -3,7 +3,11 @@ import type { FairLogged } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
 import { judgeUnopened, type UnopenedRound } from "./end-verdict";
-import { type Rejection, rejectionProblem } from "./rejection";
+import {
+  REJECTION_UNREAD,
+  type Rejection,
+  rejectionProblem,
+} from "./rejection";
 import {
   type EndingRules,
   type ReleaseCheck,
@@ -536,6 +540,7 @@ export async function verifyFairLog(
         },
       });
       if (problem) return { ok: false, seat: 0, reason: problem };
+      if (rejection.at === null) unchecked ??= REJECTION_UNREAD;
     }
   const last = partial ? undefined : states[log.length];
   onProgress?.({

@@ -9,6 +9,8 @@ import { KEY_WAIT_MS } from "@game/fair-play/clock";
 
 import type { RejectWhy } from "@/game/host";
 
+import type { StartFacts } from "./start-facts";
+
 /** 「열쇠가 오지 않았다」는 거절이 이보다 일찍 오면 거짓이다(시계가 조금 어긋나도 되게 넉넉히 뺀다) */
 const KEYS_TOO_SOON_MS = KEY_WAIT_MS - 5_000;
 
@@ -18,16 +20,27 @@ export interface Rejection {
   action: string;
   /** 그 앞에 보내 기록에 든 내 행동 수 */
   before: number;
-  /** 거절할 때의 기록 길이(방장의 말) */
-  at: number;
+  /** 거절할 때의 기록 길이(방장의 말). 방장이 말하지 않았으면 null */
+  at: number | null;
   why?: RejectWhy;
   /** 보낼 때까지 받은 화면 수. 새로고침 전 것이면 null(받은 화면 목록은 새로고침하면 사라진다) */
   saw: number | null;
   /** 보낼 때 보고 있던 화면(JSON). 새로고침한 뒤에는 이것으로 자리를 찾는다 */
   screen: string | null;
-  /** 까닭이 내 기기가 아는 사실과 맞지 않는다(`refutes`) */
+  /** 까닭이 내 기기가 아는 사실과 맞지 않는다(`refutes`). 기록 길이가 없으면, 있어야 하는 방장인가(`tellsRejectAt`) */
   refuted: boolean;
 }
+
+/** 거절에 늘 기록 길이를 싣는 화면의 가장 낮은 약속 번호(`LobbyState.roomPlan`) */
+const REJECT_AT_PLAN = 2;
+
+/**
+ * 방장이 거절에 기록 길이를 싣는 화면인가. 시작할 때 들은 번호로 본다: 정직한 방장은 게임 중에 새로고침하면 번호가 오르기만
+ * 한다
+ */
+export const tellsRejectAt = (
+  start: Pick<StartFacts, "roomPlan"> | null,
+): boolean => (start?.roomPlan ?? 1) >= REJECT_AT_PLAN;
 
 /** 거절을 받았을 때 내 기기가 아는 것 */
 export interface RejectionFacts {
@@ -67,6 +80,10 @@ export function refutes(
 /** 거짓 거절을 찾았을 때 */
 export const FALSE_REJECTION = "방장이 받아들여야 할 내 행동을 거절했어요.";
 
+/** 예전 화면의 방장이 거절해 맞는지 볼 수 없을 때 */
+export const REJECTION_UNREAD =
+  "방장 화면이 예전 것이라 거절된 내 행동은 확인하지 못했어요.";
+
 /**
  * 거절 하나가 거짓이면 까닭. `where[i]`는 받은 화면 i를 다시 계산한 화면에서 찾은 가장 이른 자리(진짜 자리보다 뒤일 수
  * 없다)
@@ -85,8 +102,9 @@ export function rejectionProblem(
   },
 ): string | null {
   const { at, before, why, saw, screen } = rejection;
-  // 판을 이어 가지 못한 방장은 기록 길이를 모른다.
-  if (why === "resuming") return rejection.refuted ? FALSE_REJECTION : null;
+  // 기록 길이가 없으면 볼 수 없고, 판을 이어 가지 못한 방장은 기록 길이를 모른다.
+  if (at === null || why === "resuming")
+    return rejection.refuted ? FALSE_REJECTION : null;
   // 거절할 때의 기록에는 그 앞에 보낸 내 행동이 모두 들어 있고, 내가 보고 있던 화면보다 짧을 수 없다. 내 차례처럼 나만
   // 기록을 늘릴 수 있는 때는 이 둘로 `at`이 하나로 정해진다.
   if (!Number.isInteger(at) || at < 0 || at > game.log.length)

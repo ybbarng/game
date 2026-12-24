@@ -121,11 +121,4 @@ describe("RemoteMatch: 게임 끝에 따져 볼 거절", () => {
     expect(match.rejected(1, claim, "다른 행동")).toBe(false);
     expect(match.awaiting()).toBe(true);
   });
-
-  it("기록 길이를 싣지 않는 예전 판 방장의 거절은 남기지 않는다", () => {
-    const { match } = remote(0);
-    match.submit("call");
-    match.rejected(1);
-    expect(match.rejections).toEqual([]);
-  });
 });

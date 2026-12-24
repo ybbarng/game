@@ -78,7 +78,7 @@ import {
   tagFair,
   untagFair,
 } from "./protocol";
-import { type Rejection, refutes } from "./rejection";
+import { type Rejection, refutes, tellsRejectAt } from "./rejection";
 import {
   changedCommitment,
   holdStart,
@@ -390,7 +390,7 @@ export class RemoteMatch<
   /**
    * 보낸 행동이 거절됐다. 결과를 기다리는 행동의 거절이 아니면(같은 거절이 두 번 왔거나, 이미 기록에 들어간 행동의 거절)
    * 보낸 목록을 그대로 두고 false: 받아들이면 기록에 든 행동이 보낸 목록에서 빠진다. `mine`을 모르는 옛 방장이면 다른 사람의
-   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황(예전 판 방장이면 없다)
+   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황
    */
   rejected(
     nth?: number,
@@ -2273,7 +2273,7 @@ export class GuestRoom<
                   hostStopped: this.hostStopped,
                 }),
               }
-            : undefined,
+            : { at: null, refuted: tellsRejectAt(this.startFacts) },
           message.id,
         );
         if (refused) this.fair?.sending?.(null);
