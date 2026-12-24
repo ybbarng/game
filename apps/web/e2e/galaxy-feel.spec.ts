@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+
 import { useTestSpeed } from "./fast";
 import {
   expect,
@@ -8,6 +10,7 @@ import {
   SAVE_SCREENSHOTS,
   test,
 } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /**
  * 은하 한 바퀴 칸 모습과 칸 카드(docs/48 15-9). 이용료 단계가 섞인 장면 하나로
@@ -131,6 +134,49 @@ test.describe("단계가 섞인 장면", () => {
     await expect(missed).toContainText("2/3에서 멈춘 별자리 1개(페가수스자리)");
     await expect(missed).toContainText("쓰지 않은 별빛 ✦950");
   });
+
+  test(
+    "은하 한 바퀴 판 위의 글: 가장 좁은 휴대폰에서도 낱말 중간에서 줄이 바뀌지 않는다",
+    { tag: "@only-phone-portrait" },
+    async ({ page }, info) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto("/galaxy");
+      await ready(page);
+      await page.getByRole("button", { name: /나홀로 은하 한 바퀴/ }).click();
+      await expect(page.locator("[data-roll]")).toBeVisible();
+      const keepsWords = async (box: Locator) => {
+        await expect(box).toBeVisible();
+        // 칸으로 나눠 늘어놓은 줄은 글이 이어지지 않아 뺀다
+        const { checked, broken } = await brokenWords(
+          box.locator("p:not(.flex), li:not(.flex), dt, dd, td"),
+        );
+        expect(checked).toBeGreaterThan(0);
+        expect(broken).toEqual([]);
+      };
+
+      const card = page.locator("[data-square-card]");
+      await page.locator('[data-square="15"]').click();
+      await card.locator("[data-star-more]").click();
+      await keepsWords(card);
+      await shot(page, info.outputPath("galaxy-card-320.png"));
+      // 소행성대: 설명이 가장 긴 칸
+      await page.locator('[data-square="8"]').click();
+      await expect(card).toContainText("궤도 이탈");
+      await keepsWords(card);
+      await shot(page, info.outputPath("galaxy-corner-320.png"));
+      await page.locator("[data-card-close]").click();
+
+      await page.getByText("정거장 관리").click();
+      await keepsWords(
+        page.locator("details", { has: page.locator("[data-manage-help]") }),
+      );
+      await page.getByRole("button", { name: "기권" }).click();
+      await page.getByRole("button", { name: "기권하기" }).click();
+      await keepsWords(page.locator("[data-recap]"));
+      await page.locator("[data-recap]").scrollIntoViewIfNeeded();
+      await shot(page, info.outputPath("galaxy-recap-320.png"));
+    },
+  );
 
   test("은하 한 바퀴 주사위: 둘이 던져져 튕기며 구르다 결과 눈으로 멈춘다", async ({
     page,

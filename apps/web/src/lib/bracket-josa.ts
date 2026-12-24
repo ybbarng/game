@@ -74,6 +74,12 @@ const NUMBER_UNIT = /\d[%％‰°℃℉]*[가-힣]/;
 const SPACED_UNIT = /(?<!\S)\S+ [%％‰°℃℉]+[가-힣]\S*/g;
 
 /**
+ * 별의 온도 「12,500 K」·「1만 K가」. 숫자와 단위를 빈칸으로 띄워 써서 「12,500 / K」로 갈린다(2026-12-24 별자리 퀴즈).
+ * 「4,000~7,500 K인」은 통째로 묶으면 길어 「~」 뒤부터 묶는다
+ */
+const KELVIN = /(?<![\d,.])\d[\d,.]*만? K(?![A-Za-z])\S*/g;
+
+/**
  * 묶는 낱말의 보이는 글자 수 상한. 묶음은 줄을 바꾸지 못해, 상자보다 길면 밖으로 넘친다. 360px 휴대폰의 글 상자(여백 빼고
  * 약 300px)에 제목 글씨(20px)로도 들어가게 한글 12자(240px)까지만 묶고, 더 긴 낱말(「43,252,003,274,489,856,000가지,」)은
  * 묶지 않아 `wrap-anywhere`가 끊게 둔다. 실행 중에 숫자를 이어 붙이는 글도 이 상한에 걸린다
@@ -81,7 +87,7 @@ const SPACED_UNIT = /(?<!\S)\S+ [%％‰°℃℉]+[가-힣]\S*/g;
 export const GLUE_MAX_CHARS = 12;
 
 /**
- * 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. 낱말 첫머리부터 빈칸 앞까지이고 「몇 %일까요?」처럼 단위로 시작하는 낱말만 앞 낱말부터다.
+ * 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. 낱말 첫머리부터 빈칸 앞까지이고 「몇 %일까요?」·「12,500 K」처럼 단위로 시작하는 낱말만 앞 낱말부터다.
  * `GLUE_MAX_CHARS`자를 넘으면 묶지 않는다
  */
 export function unitJosaRanges(text: string): [number, number][] {
@@ -89,9 +95,10 @@ export function unitJosaRanges(text: string): [number, number][] {
   for (const m of text.matchAll(/\S+/g))
     if (m[0].length <= GLUE_MAX_CHARS && NUMBER_UNIT.test(m[0]))
       out.push([m.index, m.index + m[0].length]);
-  for (const m of text.matchAll(SPACED_UNIT))
-    if (m[0].length <= GLUE_MAX_CHARS)
-      out.push([m.index, m.index + m[0].length]);
+  for (const spaced of [SPACED_UNIT, KELVIN])
+    for (const m of text.matchAll(spaced))
+      if (m[0].length <= GLUE_MAX_CHARS)
+        out.push([m.index, m.index + m[0].length]);
   return out.sort((a, b) => a[0] - b[0]);
 }
 

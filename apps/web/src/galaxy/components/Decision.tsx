@@ -15,6 +15,7 @@ import {
   unmortgageCost,
 } from "@game/galaxy-engine";
 import { type ReactNode, useState } from "react";
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { IdleHint, useIdleHint } from "@/stardraw/components/IdleHint";
@@ -84,13 +85,13 @@ export function StarFacts({
   return (
     <div className="flex flex-col gap-1">
       <p data-star-line className="text-sky-100/85 text-xs leading-snug">
-        {starLine(info.star, info.constellation)}
+        <KeepJosa text={starLine(info.star, info.constellation)} />
       </p>
       {!compact &&
         fact &&
         (more ? (
           <p className="rounded-lg bg-white/5 p-2 text-white/80 text-xs leading-relaxed">
-            {fact}
+            <KeepJosa text={fact} />
           </p>
         ) : (
           <button
@@ -131,7 +132,9 @@ export function BuySheet({
             {info?.constellation}
           </span>
         </p>
-        <p className="font-bold text-amber-200">{money(price)}</p>
+        <p className="whitespace-nowrap font-bold text-amber-200">
+          {money(price)}
+        </p>
       </div>
       <StarFacts view={view} square={square} />
       {rents && (
@@ -195,7 +198,9 @@ export function TakeoverSheet({
             {name(owner)}의 별
           </span>
         </p>
-        <p className="font-bold text-amber-200">{money(price)}</p>
+        <p className="whitespace-nowrap font-bold text-amber-200">
+          {money(price)}
+        </p>
       </div>
       <div className="mt-1 flex gap-2">
         <button

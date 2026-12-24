@@ -11,7 +11,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
-import { linesBreakAtSpaces } from "./word-wrap";
+import { brokenWords, linesBreakAtSpaces } from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -870,4 +870,14 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await expect(page.locator("[data-star-quiz-score]")).toContainText("/1");
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-star-quiz.png") });
+  // 문제는 무작위라 어느 문제가 나와도 지키는 것만 본다: 좁은 휴대폰에서도 낱말 중간에서 갈리지 않는다
+  if (info.project.name === "phone-portrait") {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const texts = page.locator(
+      "[data-star-quiz] :is(h2, p, [data-star-option], div:has(> p.font-bold))",
+    );
+    const { checked, broken } = await brokenWords(texts);
+    expect(checked).toBeGreaterThan(5);
+    expect(broken).toEqual([]);
+  }
 });

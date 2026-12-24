@@ -34,7 +34,10 @@ export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
   return (
     <main
       data-star-quiz
-      className={cn("flex min-h-dvh justify-center p-4 text-white", GALAXY_BG)}
+      className={cn(
+        "wrap-anywhere flex min-h-dvh justify-center break-keep p-4 text-white",
+        GALAXY_BG,
+      )}
     >
       <div className="flex w-full max-w-lg flex-col gap-4 py-4">
         <div className="flex items-center justify-between">

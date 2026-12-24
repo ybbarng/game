@@ -9,6 +9,7 @@ import {
   takeoverPriceOf,
 } from "@game/galaxy-engine";
 import { useLayoutEffect, useRef, useState } from "react";
+import { KeepJosa } from "@/components/KeepJosa";
 import { StarGlyph } from "@/components/star/StarGlyph";
 import { cn } from "@/lib/cn";
 import { obj } from "@/lib/josa";
@@ -160,7 +161,7 @@ export function SquareCard({
               data-star-line
               className="mt-0.5 text-[11px] text-sky-100/80 leading-snug"
             >
-              {starFacts(info.star)}
+              <KeepJosa text={starFacts(info.star)} />
             </p>
           )}
         </div>
@@ -179,7 +180,9 @@ export function SquareCard({
       ) : (
         <div className="mt-2 flex flex-col gap-1 text-sm text-white/85 leading-snug">
           {cornerHelp(view, square).map((line) => (
-            <p key={line}>{line}</p>
+            <p key={line}>
+              <KeepJosa text={line} />
+            </p>
           ))}
         </div>
       )}
@@ -261,7 +264,7 @@ function StarBody({
       {rents && (
         <dl
           data-card-rents
-          className="grid grid-cols-3 gap-x-2 gap-y-0.5 text-[11px] text-white/60 tabular-nums"
+          className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-x-2 gap-y-0.5 text-[11px] text-white/60 tabular-nums"
         >
           {(
             [
@@ -275,7 +278,7 @@ function StarBody({
           ).map(([k, v]) => (
             <div key={k} className="flex justify-between gap-1">
               <dt>{k}</dt>
-              <dd className="text-white/85">{money(v)}</dd>
+              <dd className="whitespace-nowrap text-white/85">{money(v)}</dd>
             </div>
           ))}
         </dl>
@@ -327,7 +330,7 @@ function StarStory({ text }: { text: string }) {
           !open && "line-clamp-2",
         )}
       >
-        {text}
+        <KeepJosa text={text} />
       </p>
       {/* 둘째 줄 끝에 겹쳐 둔다(줄을 하나 더 쓰지 않게) */}
       {long && !open && (

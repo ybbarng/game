@@ -137,6 +137,15 @@ describe("unitJosaRanges: 숫자·단위와 뒤에 붙은 조사를 한 묶음�
     expect(unitGlued("몇 장인지 세요")).toEqual([]);
   });
 
+  it("별의 온도는 숫자와 K, 뒤 조사까지 한 묶음이다", () => {
+    expect(allGlued("푸른색 12,500 K")).toEqual(["12,500 K"]);
+    expect(allGlued("1만 K가 넘는 별, 4,000~7,500 K인 별")).toEqual([
+      "1만 K가",
+      "7,500 K인",
+    ]);
+    expect(allGlued("카드는 J, Q, K 석 장")).toEqual([]);
+  });
+
   it("숫자와 한글 단위(번·칸·점·가지)와 뒤 조사도 한 묶음이다", () => {
     expect(unitGlued("모 1가지, 2번은 3칸을 가고 10점이에요.")).toEqual([
       "1가지,",

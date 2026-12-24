@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { LottoBall } from "@/stardraw/components/parts";
@@ -201,7 +202,7 @@ function StarLab() {
           <span className="font-bold text-lg" data-lab-name>
             {picked ? `${picked.n} ${picked.ko}` : k === SUN ? "해" : "별"}{" "}
             <span className="font-normal text-base text-white/70 tabular-nums">
-              {k.toLocaleString()} K
+              <KeepJosa text={`${k.toLocaleString()} K`} />
             </span>
           </span>
           <span className="text-sm text-white/75">
@@ -390,7 +391,9 @@ function ThreeColors() {
                 <td className="py-2">
                   <span className="font-semibold">{tempWord(s.k)}</span>
                   <span className="block text-white/55 text-xs">
-                    {s.ko} {s.k.toLocaleString()} K · 45개 중 {count(n)}개
+                    <KeepJosa
+                      text={`${s.ko} ${s.k.toLocaleString()} K · 45개 중 ${count(n)}개`}
+                    />
                   </span>
                 </td>
                 <td className="py-2">
