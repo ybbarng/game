@@ -40,7 +40,7 @@ const KEEP = 20;
 /** sessionStorage를 쓸 수 없을 때(사생활 보호 창 등) 이 페이지 안에서만 기억한다 */
 let memory: Shelf = {};
 
-/** 이 페이지를 연 뒤에 담은 기록의 id. 검증은 이 페이지가 받은 화면만 맞춰 본다 */
+/** 이 페이지를 연 뒤에 담은 기록의 id */
 const seenHere = new Set<string>();
 
 function load(): Shelf {
