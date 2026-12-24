@@ -1133,7 +1133,7 @@ export class GuestRoom<
     this.ownFair.push({ message, to });
   }
 
-  /** 새로고침한 방장에게 내가 보냈던 멘탈 포커 메시지를 다시 보낸다(방장은 자기 것만 남긴다) */
+  /** 새로고침한 방장에게 내가 보냈던 멘탈 포커 메시지를 다시 보낸다(새로고침하는 사이에 닿지 못했을 수 있다) */
   private resendOwnFair(hostId: string): void {
     for (const { message } of this.ownFair)
       this.transport.send(message, hostId);
@@ -1436,7 +1436,8 @@ export class GuestRoom<
         oneRound: fair.oneRound === true,
         openView: (view: unknown) => fair.openView(view),
         owing: (round: number) => fair.owing(round),
-        shuffling: (round: number) => fair.shufflingAtQuit?.(round) ?? null,
+        shuffling: (round: number) => fair.shuffling(round),
+        away: lobby.seats.filter((s) => !s.connected).map((s) => s.seat),
         nameOf: (seat: number) =>
           lobby.seats.find((s) => s.seat === seat)?.name ?? `${seat}번 자리`,
       },
@@ -2041,11 +2042,10 @@ export class GuestRoom<
         .filter((round) => !fair.deals.has(round))
         .flatMap((round) => {
           const owing = fair.owing(round);
-          const quitShuffling =
-            (fair.shufflingAtQuit?.(round) ?? null) !== null;
-          return owing.length === 0 && !quitShuffling
-            ? [this.seat as number]
-            : owing;
+          const shuffling = fair.shuffling(round);
+          // 끝까지 친 판의 섞은 덱은 방장이 다시 보낸다. 다시 섞던 중에 그만뒀으면 더 오지 않는다.
+          if (shuffling) return shuffling.atQuit ? owing : [...owing, 0];
+          return owing.length === 0 ? [this.seat as number] : owing;
         })
         .filter(
           (device) =>

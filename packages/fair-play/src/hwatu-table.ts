@@ -3,7 +3,12 @@ import type { Card } from "@game/mighty-engine";
 
 import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
-import { FairDevice, type FairWire, type GroupName } from "./device";
+import {
+  FairDevice,
+  type FairWire,
+  type GroupName,
+  type OpenShuffle,
+} from "./device";
 import {
   ASKED_TOO_EARLY,
   type EndPromise,
@@ -1332,7 +1337,14 @@ export class HwatuGuestSeat<
   owing(round: number): number[] {
     const deal = this.coordinator.dealOf(round);
     if (deal === null || this.deals.has(round)) return [];
-    return this.device.missingFrom(deal).filter((d) => d !== this.seat);
+    return this.device.othersOwing(deal);
+  }
+
+  /** 이 판에서 섞은 덱이 없는 기기 */
+  shuffling(round: number): OpenShuffle | null {
+    const deal = this.coordinator.dealOf(round);
+    const device = deal === null ? null : this.device.shufflingAt(deal);
+    return device === null ? null : { device, atQuit: false };
   }
 
   /** 게임이 시작했다(시드가 공개됐다): 첫 판을 함께 섞는다 */

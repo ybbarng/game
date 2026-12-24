@@ -251,6 +251,14 @@ export interface FairDeviceOptions {
   testRandom?: SeededTestRandom;
 }
 
+/** 섞기가 끝나지 않은 판(게임 끝 결과를 정할 때 본다) */
+export interface OpenShuffle {
+  /** 섞은 덱이 없는 기기 */
+  device: number;
+  /** 다시 섞던 중에 그만둬 끝나지 않은 것이 정상일 수 있다(원카드) */
+  atQuit: boolean;
+}
+
 /** 다시 잠그는 단계에서 푸는 섞기 열쇠(그 단계의 V를 낸다) */
 const RELOCK_PASSES: Partial<Record<Stage, readonly string[]>> = {
   relock: ["shuffle"],
@@ -719,6 +727,12 @@ export class FairDevice {
     return ctx.devices.filter((d) =>
       ctx.ledger.deck.some((_, slot) => !ctx.ledger.has(slot, d)),
     );
+  }
+
+  /** 다 섞은 판의 열쇠를 아직 다 내지 않은 다른 기기. 섞기가 끝나지 않은 판은 `shufflingAt`이 말한다 */
+  othersOwing(deal: number): number[] {
+    if (this.shufflingAt(deal) !== null) return [];
+    return this.missingFrom(deal).filter((device) => device !== this.id);
   }
 
   /** 다른 기기가 모두 이 판의 열쇠를 다 냈다. 본인에게 직접 받은 것만 센다(방장이 전해 준 말로는 참이 되지 않는다) */

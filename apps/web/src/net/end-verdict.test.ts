@@ -9,6 +9,11 @@ const HOST = {
   seat: 0,
   reason: "방장 기기가 카드를 열어 주지 않았어요.",
 };
+const OMITTED = {
+  ok: false,
+  seat: 0,
+  reason: "방장 기기가 2판의 카드를 다시 보내 주지 않았어요.",
+};
 const NOBODY = { ok: false, seat: null, reason: FINISHED };
 const unchecked = (text: string) => ({ ok: true, unchecked: text });
 
@@ -20,6 +25,7 @@ const judge = (more: Partial<UnopenedRound>) =>
     finished: null,
     owing: [],
     shuffling: null,
+    away: [],
     oneRound: false,
     nameOf: (seat) => ["민준", "서연", "지호", "하은"][seat] ?? "",
     ...more,
@@ -43,22 +49,49 @@ describe("열리지 않은 판이 있는 게임의 결과", () => {
       ),
     ],
     [
+      "끊긴 참가자의 열쇠만 없다",
+      { gave: [2], owing: [2], away: [2] },
+      unchecked("지호님 연결이 끊겨 2판을 확인하지 못했어요."),
+    ],
+    [
+      "끊긴 참가자와 이어진 참가자의 열쇠가 없다",
+      { gave: [2], owing: [2, 3], away: [2] },
+      unchecked(
+        "지호님 연결이 끊기고 하은님 기기가 카드를 열어 주지 않아 2판을 확인하지 못했어요.",
+      ),
+    ],
+    [
+      "끝까지 친 판의 내 섞은 덱이 없다",
+      { finished: FINISHED, shuffling: { device: 1, atQuit: false } },
+      OMITTED,
+    ],
+    [
+      "뒤 판에서 다 냈고 이 판에서 끊긴 참가자의 섞은 덱이 없다",
+      { gave: [3], shuffling: { device: 2, atQuit: false }, away: [2] },
+      OMITTED,
+    ],
+    [
       "참가자 차례에서 다시 섞다 그만뒀다",
-      { gave: [2], shuffling: 1 },
+      { gave: [2], shuffling: { device: 1, atQuit: true } },
       unchecked(
         "서연님 기기가 카드 섞기를 마치지 못해 2판을 확인하지 못했어요.",
       ),
     ],
     [
+      "끊긴 참가자 차례에서 다시 섞다 그만뒀다",
+      { gave: [2], shuffling: { device: 1, atQuit: true }, away: [1] },
+      unchecked("서연님 연결이 끊겨 2판을 확인하지 못했어요."),
+    ],
+    [
       "방장 차례에서 다시 섞다 그만뒀다",
-      { gave: [2], shuffling: 0 },
+      { gave: [2], shuffling: { device: 0, atQuit: true } },
       unchecked(
         "민준님 기기가 카드 섞기를 마치지 못해 2판을 확인하지 못했어요.",
       ),
     ],
     [
       "다시 섞다 그만뒀고 앞 조각의 방장 열쇠가 없다",
-      { gave: [2], shuffling: 1, owing: [0] },
+      { gave: [2], shuffling: { device: 1, atQuit: true }, owing: [0] },
       HOST,
     ],
     [
@@ -67,8 +100,8 @@ describe("열리지 않은 판이 있는 게임의 결과", () => {
       NOBODY,
     ],
     [
-      "누구 열쇠가 없는지 모른다",
-      { gave: [3] },
+      "그만둔 게임에서 마지막으로 다시 섞은 카드만 덜 열렸다",
+      { gave: [2] },
       unchecked("카드가 다 열리지 않아 2판을 확인하지 못했어요."),
     ],
   ])("%s", (_name, more, expected) => {

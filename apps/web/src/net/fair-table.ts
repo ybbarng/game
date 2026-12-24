@@ -9,6 +9,7 @@ import type {
   KeyRelease,
   KeyReleases,
   LateView,
+  OpenShuffle,
   PartySnapshot,
   SeededTestRandom,
 } from "@game/fair-play";
@@ -199,10 +200,10 @@ export interface KitFairSeat {
   readonly releases: KeyReleases;
   /** 한 게임이 한 판이다(원카드). 그러면 `KeyRelease.round`는 그때까지의 덱 조각 수다 */
   readonly oneRound?: true;
-  /** 아직 다 열리지 않은 이 판(`KeyRelease.round`)의 열쇠를 다 내지 않은 다른 기기. 다 열렸으면 비었다 */
+  /** 아직 다 열리지 않은 이 판(`KeyRelease.round`)의 열쇠를 다 내지 않은 다른 기기. 섞은 덱이 빠진 판은 `shuffling`이 말한다 */
   owing(round: number): number[];
-  /** 이 판을 다시 섞던 중에 그만뒀으면 그때 섞을 차례였던 기기. 판 도중에 다시 섞는 게임(원카드)만 둔다 */
-  shufflingAtQuit?(round: number): number | null;
+  /** 이 판의 섞기가 끝나지 않았으면 그 자리. 다 섞었거나 시작하지 않은 판이면 null */
+  shuffling(round: number): OpenShuffle | null;
   /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 못 여는 카드가 있으면 null */
   openView(view: unknown): unknown;
   /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */

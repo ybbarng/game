@@ -170,10 +170,10 @@ export interface FairVerifyInput {
    * (`judgeUnopened`)
    */
   released?: Pick<ReleaseCheck, "releases" | "openView"> &
-    Pick<UnopenedRound, "nameOf"> & {
+    Pick<UnopenedRound, "nameOf" | "away"> & {
       oneRound?: boolean;
       owing(round: number): readonly number[];
-      shuffling(round: number): number | null;
+      shuffling(round: number): UnopenedRound["shuffling"];
     };
 }
 
@@ -375,6 +375,7 @@ export async function verifyFairLog(
       finished,
       owing: released?.owing(stopped) ?? [],
       shuffling: released?.shuffling(stopped) ?? null,
+      away: released?.away ?? [],
       oneRound: released?.oneRound === true,
       nameOf: (s) => released?.nameOf(s) ?? "",
     });

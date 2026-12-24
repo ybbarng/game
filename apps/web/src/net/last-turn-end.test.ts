@@ -55,8 +55,7 @@ describe.each(TRICK_TABLES)(
       expect(await verdictIn(room, audits)).toEqual([
         {
           ok: true,
-          unchecked:
-            "손님1님 기기가 카드를 열어 주지 않아 1판을 확인하지 못했어요.",
+          unchecked: "손님1님 연결이 끊겨 1판을 확인하지 못했어요.",
         },
       ]);
       expect(room.incidents).toEqual([]);

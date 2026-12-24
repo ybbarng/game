@@ -25,7 +25,12 @@ import {
   seatCards,
   whenRevealedOpened,
 } from "./coordinator";
-import { FairDevice, type FairWire, type GroupName } from "./device";
+import {
+  FairDevice,
+  type FairWire,
+  type GroupName,
+  type OpenShuffle,
+} from "./device";
 import {
   checkHeartsReplay,
   HEARTS_DECK,
@@ -877,8 +882,13 @@ export class HeartsGuestSeat {
 
   /** 아직 다 열리지 않은 이 판의 열쇠를 다 내지 않은 다른 기기 */
   owing(round: number): number[] {
-    if (this.deals.has(round)) return [];
-    return this.device.missingFrom(round).filter((d) => d !== this.seat);
+    return this.deals.has(round) ? [] : this.device.othersOwing(round);
+  }
+
+  /** 이 판에서 섞은 덱이 없는 기기 */
+  shuffling(round: number): OpenShuffle | null {
+    const device = this.device.shufflingAt(round);
+    return device === null ? null : { device, atQuit: false };
   }
 
   get halted(): boolean {

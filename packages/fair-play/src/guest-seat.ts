@@ -19,7 +19,12 @@ import {
   seatCards,
   whenRevealedOpened,
 } from "./coordinator";
-import { FairDevice, type FairWire, type GroupName } from "./device";
+import {
+  FairDevice,
+  type FairWire,
+  type GroupName,
+  type OpenShuffle,
+} from "./device";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import { type KeyRelease, KeyReleases } from "./key-release";
 import { KeyWait } from "./key-wait";
@@ -166,8 +171,13 @@ export class FairGuestSeat {
 
   /** 아직 다 열리지 않은 이 판의 열쇠를 다 내지 않은 다른 기기(화투·하트·원카드의 자리도 같다) */
   owing(round: number): number[] {
-    if (this.deals.has(round)) return [];
-    return this.device.missingFrom(round).filter((d) => d !== this.seat);
+    return this.deals.has(round) ? [] : this.device.othersOwing(round);
+  }
+
+  /** 이 판에서 섞은 덱이 없는 기기(화투·하트·원카드의 자리도 같다) */
+  shuffling(round: number): OpenShuffle | null {
+    const device = this.device.shufflingAt(round);
+    return device === null ? null : { device, atQuit: false };
   }
 
   get halted(): boolean {

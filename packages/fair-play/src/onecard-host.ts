@@ -2,7 +2,12 @@ import type { Card } from "@game/mighty-engine";
 
 import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
-import { FairDevice, type FairWire, type GroupName } from "./device";
+import {
+  FairDevice,
+  type FairWire,
+  type GroupName,
+  type OpenShuffle,
+} from "./device";
 import {
   type EndPromise,
   EndRequests,
@@ -244,13 +249,12 @@ abstract class OnecardSide<
     return this.missing();
   }
 
-  /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 기기. `butLast`면 마지막 덱 조각은 빼고 본다 */
-  protected missing(butLast = false): number[] {
+  /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 기기 */
+  protected missing(): number[] {
     if (this.deals.has(ROUND)) return [];
-    const pieces = this.deck.dealsOf(ROUND);
-    const late = (butLast ? pieces.slice(0, -1) : pieces).flatMap((deal) =>
-      this.device.missingFrom(deal),
-    );
+    const late = this.deck
+      .dealsOf(ROUND)
+      .flatMap((deal) => this.device.missingFrom(deal));
     return [...new Set(late)].sort((a, b) => a - b);
   }
 
@@ -828,14 +832,23 @@ export class OnecardGuestSeat<
 
   /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 다른 기기(한 게임이 한 판이라 판 번호는 보지 않는다) */
   owing(_round: number): number[] {
-    const missing = this.missing(this.pieceAtQuit() !== null);
-    return missing.filter((d) => d !== this.seat);
+    if (this.deals.has(ROUND)) return [];
+    const quit = this.pieceAtQuit();
+    const late = this.deck
+      .dealsOf(ROUND)
+      .filter((piece) => piece !== quit)
+      .flatMap((piece) => this.device.othersOwing(piece));
+    return [...new Set(late)];
   }
 
-  /** 다시 섞던 중에 그만뒀으면 그때 섞을 차례였던 기기 */
-  shufflingAtQuit(_round: number): number | null {
-    const piece = this.pieceAtQuit();
-    return piece === null ? null : this.device.shufflingAt(piece);
+  /** 섞은 덱이 없는 기기. 앞 조각부터 본다 */
+  shuffling(_round: number): OpenShuffle | null {
+    const quit = this.pieceAtQuit();
+    for (const piece of this.deck.dealsOf(ROUND)) {
+      const device = this.device.shufflingAt(piece);
+      if (device !== null) return { device, atQuit: piece === quit };
+    }
+    return null;
   }
 
   /**

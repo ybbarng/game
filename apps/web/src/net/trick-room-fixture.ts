@@ -79,11 +79,14 @@ export const TRICK_TABLES: TrickTable[] = [
   },
 ];
 
-/** 참가자 하나와 여러 판을 할 방을 열고 시작한다 */
-export async function openLongTrickRoom(table: TrickTable): Promise<TrickRoom> {
-  const room = await table.open(1, true);
+/** 여러 판을 할 방을 열고 시작한다 */
+export async function openLongTrickRoom(
+  table: TrickTable,
+  guests = 1,
+): Promise<TrickRoom> {
+  const room = await table.open(guests, true);
   await room.host.start();
-  await mighty.until(() => room.guests[0]?.match != null);
+  await mighty.until(() => room.guests.every((g) => g.match !== null));
   return room;
 }
 
