@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { actionLabel, type Command } from "../input/actions";
@@ -589,6 +590,7 @@ function QuizDrill({ keymap, record, save, clock }: DrillProps) {
   };
 
   const weak = weakKeys(record.quiz, pool);
+  const last = picked.at(-1);
   return (
     <section className="flex flex-col gap-3" data-drill="quiz">
       <LevelPicker
@@ -615,6 +617,7 @@ function QuizDrill({ keymap, record, save, clock }: DrillProps) {
               <button
                 key={c}
                 type="button"
+                aria-pressed={picked.includes(c)}
                 data-quiz-choice={c}
                 onClick={(e) => {
                   choose(c);
@@ -636,6 +639,10 @@ function QuizDrill({ keymap, record, save, clock }: DrillProps) {
               맞힘 {tally.right} · 틀림 {tally.wrong}
             </span>
           </div>
+          {/* 눈으로는 고른 보기의 색으로 안다 */}
+          <AnswerBox turn={picked.length} className="sr-only">
+            {last && (last === q.answer ? "맞아요." : "아니에요.")}
+          </AnswerBox>
         </>
       ) : (
         <p className="text-amber-200 text-sm">

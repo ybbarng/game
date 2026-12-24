@@ -415,6 +415,9 @@ test("숫자야구 숫자 패드: 키보드로 넣고 지우고, 메모는 수�
   await expect(memo).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "7", exact: true }).click();
   await entered("없음");
+  // 빨간 줄은 화면 읽기 도구에 이름으로 들린다
+  const seven = page.getByRole("button", { name: "7, 없는 숫자" });
+  await expect(seven).toBeVisible();
   // 키보드(Enter·Space)로도 켜고 끈다.
   await memo.focus();
   await page.keyboard.press("Enter");
@@ -423,7 +426,7 @@ test("숫자야구 숫자 패드: 키보드로 넣고 지우고, 메모는 수�
   await expect(memo).toHaveAttribute("aria-checked", "true");
   await memo.click();
   await expect(memo).toHaveAttribute("aria-checked", "false");
-  await page.getByRole("button", { name: "7", exact: true }).click();
+  await seven.click();
   await entered("7");
   // 메모는 대국 저장에 들어가지 않는다(화면에만 있다).
   const saved = await page.evaluate(() =>

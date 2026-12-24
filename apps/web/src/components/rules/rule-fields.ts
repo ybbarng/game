@@ -8,20 +8,72 @@ import {
   type WinScoring,
 } from "@game/mighty-engine";
 
+/** 둘이 할 때와 세 명부터가 뜻이 다른 옵션의 값 */
+type SeatValues = Pick<
+  RuleSet,
+  "minGoal" | "friend" | "discardedPointsToOpposition"
+>;
+
+const seatValues = (rules: RuleSet): SeatValues => ({
+  minGoal: rules.minGoal,
+  friend: rules.friend,
+  discardedPointsToOpposition: rules.discardedPointsToOpposition,
+});
+
 /**
- * 인원만 바꾼 규칙. 둘이 하는 판의 공약은 점수 카드 장수가 아니라 이길 턴 수라, 둘로 바꾸거나 둘에서 바꾸면 최소 공약도
- * 그 인원 표준 규칙의 값으로 맞춘다. 세 명부터는 공약의 뜻이 같아 고른 값을 그대로 둔다
+ * 인원만 바꾼 규칙. 둘이 하는 판의 공약은 점수 카드 장수가 아니라 이길 턴 수이고, 상대가 프렌드면 야당이 없어 늘
+ * 이기고 오가는 돈이 없다. 그래서 둘로 바꾸거나 둘에서 바꾸면 이 옵션들을 앞서 그쪽에서 골랐던 값(`kept`)으로 되돌리고,
+ * 고른 적이 없으면 그 인원 표준 규칙의 값으로 맞춘다. 세 명부터는 뜻이 같아 고른 값을 그대로 둔다
  */
-export function withPlayers(rules: RuleSet, playerCount: number): RuleSet {
+export function withPlayers(
+  rules: RuleSet,
+  playerCount: number,
+  kept: SeatValues | null,
+): { rules: RuleSet; kept: SeatValues | null } {
   const next = { ...rules, playerCount };
-  if ((rules.playerCount === 2) === (playerCount === 2)) return next;
-  const standard = presetRules(`standard${playerCount}` as RulePresetId);
-  return { ...next, minGoal: standard.minGoal };
+  if ((rules.playerCount === 2) === (playerCount === 2))
+    return { rules: next, kept };
+  const values =
+    kept ?? seatValues(presetRules(`standard${playerCount}` as RulePresetId));
+  return { rules: { ...next, ...values }, kept: seatValues(rules) };
 }
 
 type BoolKey = {
   [K in keyof RuleSet]: RuleSet[K] extends boolean ? K : never;
 }[keyof RuleSet];
+
+/** 둘이 하거나 프렌드가 없어서, 켜고 꺼도 아무것도 달라지지 않는 옵션 */
+export function isUnusedBySeats(rules: RuleSet, key: keyof RuleSet): boolean {
+  switch (key) {
+    // 둘이면 섞을 자리가 없고, 가장 높은 공약은 늘 13이다(`maxGoal`)
+    case "randomSeat":
+    case "highGoal":
+      return rules.playerCount === 2;
+    // 프렌드가 없으면 프렌드를 정하거나 밝히거나 딜러로 세울 일이 없다
+    case "jokerFriend":
+    case "revealFriendOnScore":
+    case "friendLeadsNextRound":
+    case "doubleForNoFriend":
+      return !rules.friend;
+    default:
+      return false;
+  }
+}
+
+/**
+ * 옵션 화면에 보일 옵션인가. 둘이 할 때 뜻이 없는 것은 숨긴다. 묻은 점수 카드는 둘이면 이긴 턴 수에 카드 장수를
+ * 더하는 셈이라 뜻이 없다. 다만 켜 둔 채 연(`opened`) 것은 끌 수 있게 보인다
+ */
+export function isShownInEditor(
+  key: BoolKey,
+  rules: RuleSet,
+  opened: RuleSet,
+): boolean {
+  if (rules.playerCount !== 2) return true;
+  if (key === "friend" || key === "discardedPointsToOpposition")
+    return opened.playerCount === 2 && opened[key];
+  return !isUnusedBySeats(rules, key);
+}
 
 interface FieldText {
   label: string;
@@ -59,8 +111,11 @@ export const REVERSE_RUN_LABEL = "백런 조건";
 export const WIN_SCORING_TITLE = "여당이 이겼을 때 점수";
 export const LOSE_SCORING_TITLE = "야당이 이겼을 때 점수";
 
-const STATIC_RUN_HINT =
-  "점수 계산식 대신 20점에서 시작해요. 런 2배는 하지 않고, 노기루다와 노프렌드 2배는 켜 두었으면 그대로 곱해요.";
+const staticRunHint = (kept: string) =>
+  `점수 계산식 대신 20점에서 시작해요. 런 2배는 하지 않고, ${kept} 2배는 켜 두었으면 그대로 곱해요.`;
+
+const NO_KIRUDA_ALWAYS =
+  "선거 내내 노기루다 공약을 숫자가 1 큰 기루다 공약과 같게 쳐요.";
 
 /** 둘 다 켜면 선언한 런의 조건만 쓴다(`scoreRound`) */
 const INSTEAD_OF_RUN = "켜면 위의 「런 2배」 대신 이 조건을 써요.";
@@ -163,7 +218,11 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "noKirudaAlways",
         label: "노기루다는 늘 1 적게 쳐요",
-        hint: "선거 내내 노기루다 공약을 숫자가 1 큰 기루다 공약과 같게 쳐요. 그래서 ♠15 다음에 노기루다 15를 부를 수 있어요.",
+        hint: `${NO_KIRUDA_ALWAYS} 그래서 ♠15 다음에 노기루다 15를 부를 수 있어요.`,
+        // 둘이면 가장 높은 공약이 13이다
+        two: {
+          hint: `${NO_KIRUDA_ALWAYS} 그래서 ♠8 다음에 노기루다 8을 부를 수 있어요.`,
+        },
       },
     ],
   },
@@ -254,8 +313,10 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "staticRun",
         label: "런이면 기본 점수는 20",
-        hint: `여당이 점수 카드 20장을 다 가져오면, ${STATIC_RUN_HINT}`,
-        two: { hint: `주공이 13턴을 모두 이기면, ${STATIC_RUN_HINT}` },
+        hint: `여당이 점수 카드 20장을 다 가져오면, ${staticRunHint("노기루다와 노프렌드")}`,
+        two: {
+          hint: `주공이 13턴을 모두 이기면, ${staticRunHint("노기루다")}`,
+        },
       },
       {
         key: "doubleForReverseRun",

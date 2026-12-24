@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { ActionButton } from "@/components/panels/common";
 import { RichText } from "@/components/tutorial/RichText";
 import { cn } from "@/lib/cn";
@@ -66,6 +67,7 @@ export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
                 <button
                   key={option}
                   type="button"
+                  aria-pressed={chosen === i}
                   data-star-option
                   disabled={chosen !== null}
                   onClick={() => choose(i)}
@@ -91,8 +93,8 @@ export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
               );
             })}
           </div>
-          {chosen !== null && (
-            <>
+          <AnswerBox turn={chosen}>
+            {chosen !== null && (
               <div
                 className={cn(
                   "rounded-2xl p-3 text-sm",
@@ -104,10 +106,12 @@ export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
                 </p>
                 <RichText text={question.explain} />
               </div>
-              <ActionButton className="py-3 text-base" onClick={next}>
-                다음 문제
-              </ActionButton>
-            </>
+            )}
+          </AnswerBox>
+          {chosen !== null && (
+            <ActionButton className="py-3 text-base" onClick={next}>
+              다음 문제
+            </ActionButton>
           )}
         </div>
       </div>
