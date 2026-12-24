@@ -44,8 +44,7 @@ describe("다시 섞은 사슬을 조작하면 드러난다", () => {
     } finally {
       PartyClass.prototype.lockAndShuffle = real;
     }
-    // 속인 기기는 맞는 증명을 만들 수 없어 내지 못한다. 늦은 것만으로는 탓하지 않고, 판 끝에 같은 카드가
-    // 두 번 열리면 범인을 찾는다(증명을 끝내지 않은 기기가 하나뿐이다).
+    // 속인 기기는 맞는 증명을 만들 수 없다.
     const seg1 = net.decks[0]?.dealsOf(1)[1] as number;
     const culprit = await net.devices[0]?.shuffleCulprit(seg1);
     expect(culprit?.device).toBe(1);
