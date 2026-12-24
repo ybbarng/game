@@ -234,7 +234,10 @@ function linkStatement(
   };
 }
 
-/** 응답: 도전 0이면 σ·t, 도전 1이면 τ와 Z → Y 증명 */
+/** 내보낸 덱이 들어온 덱을 내 열쇠로 섞은 것이 아니다 */
+export class ShuffleMismatch extends Error {}
+
+/** 응답: 도전 0이면 σ·t, 도전 1이면 τ와 Z → Y 증명. 섞은 것이 아니면 `ShuffleMismatch` */
 export async function answerShuffle(
   g: SraGroup,
   l: ShuffleLabel,
@@ -253,8 +256,7 @@ export async function answerShuffle(
     if (i % 8 === 7) await breathe();
   }
   const pi = output.map((y) => positions.get(y)?.shift());
-  if (pi.some((i) => i === undefined))
-    throw new Error("내 섞기 출력이 입력과 맞지 않는다");
+  if (pi.some((i) => i === undefined)) throw new ShuffleMismatch();
   const answers: ShuffleAnswer[] = [];
   for (let r = 0; r < SHUFFLE_ROUNDS; r++) {
     const sigma = work.sigmas[r] as number[];
