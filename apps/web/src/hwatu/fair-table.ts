@@ -81,6 +81,11 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
     // 진짜 패로 돌리며 방장이 더미를 엔진대로만 열었는지도 본다.
     replay: ({ kit, seat }) => {
       const fair = seat as AnyHwatuSeat;
+      // 방장이 실은 쓴 시간(응답 창)도 떼고 견준다.
+      const realAction = (action: unknown) => {
+        const bare = realHwatuAction(action) as Action;
+        return kit.timing ? (kit.timing.strip(bare) ?? bare) : bare;
+      };
       return {
         check: (rules, seed, log, deals) =>
           checkHwatuReplay(
@@ -92,6 +97,7 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
             {
               of: (round) => fair.coordinator.requestsOf(round),
               deviceOf: (s) => fair.deviceOf(s),
+              bare: realAction,
             },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
@@ -116,11 +122,7 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
             return true; // 받아들였고, 다음 판을 나누려는데 그 패를 모른다
           }
         },
-        // 방장이 실은 쓴 시간(응답 창)도 떼고 견준다.
-        realAction: (action) => {
-          const bare = realHwatuAction(action) as Action;
-          return kit.timing ? (kit.timing.strip(bare) ?? bare) : bare;
-        },
+        realAction,
         // 방장이 실은 쓴 시간(`spent`)만 뗀다(내가 보낸 연 자리는 그대로 둔다).
         sentForm: (action) => {
           if (!kit.timing || typeof action !== "object" || action === null)

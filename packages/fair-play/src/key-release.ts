@@ -25,16 +25,19 @@ export interface KeyRelease {
  * 이 자리가 이 행동을 하고, 그 걸음으로 판이 끝난다. 열쇠를 받은 뒤 다른 수를 두면 남의 패를 보고 둔 것이라, 게임 끝에
  * 약속대로 했는지 본다. 게임을 그만두는 것은 괜찮다(결과가 없다)
  */
-export interface EndPromise {
+export type EndPromise = StepPromise;
+
+/** 기록 `at`번째(0부터)에 이 자리가 이 행동을 한다는 방장의 약속 */
+export interface StepPromise {
   at: number;
   seat: number;
   action: unknown;
 }
 
 /** 받은 약속의 모양이 맞나 */
-function isEndPromise(value: unknown): value is EndPromise {
+export function isStepPromise(value: unknown): value is StepPromise {
   if (typeof value !== "object" || value === null) return false;
-  const { at, seat, action } = value as Partial<EndPromise>;
+  const { at, seat, action } = value as Partial<StepPromise>;
   return (
     Number.isInteger(at) &&
     Number.isInteger(seat) &&
@@ -110,7 +113,7 @@ export class EndRequests<View> {
       if (!relayed && last !== null) this.checkBare(last);
       return;
     }
-    if (!isEndPromise(end)) {
+    if (!isStepPromise(end)) {
       this.options.refuse(ASKED_TOO_EARLY);
       return;
     }
