@@ -3,6 +3,7 @@ import {
   createMatch,
   createRng,
   createScenario,
+  deckFor,
   fullDeck,
   presetRules,
   RULE_PRESETS,
@@ -24,8 +25,6 @@ import {
 import { simulate } from "./simulate";
 
 const standard5 = presetRules("standard5");
-/** 중수끼리 두면 3마 마지막 턴의 선이 주공이 되는 판 */
-const LAST_LEAD_SEED = 4;
 
 /** 기루다 ♥, 1번이 선으로 ♣를 낸 장면에서 몇 장을 내 본다 */
 function playedScene(plays: [number, Card][]) {
@@ -55,19 +54,36 @@ function playedScene(plays: [number, Card][]) {
 describe("수마다의 셈", () => {
   it("3마 마지막 턴에는 남은 두 장이 정해져 있어, 어떻게 추측해도 셈이 같다", () => {
     const rules = presetRules("standard3");
-    // 마지막 턴의 선이 주공인 판. 주공은 묻은 카드도 안다
-    let { state } = createMatch({ rules, seed: LAST_LEAD_SEED });
-    const rng = createRng(1);
-    while (state.round.trickIndex < 9) {
-      const seat = state.round.turn as number;
-      const action = heuristicBot.decide(viewOf(state, seat), rng);
-      const result = step(state, seat, action);
-      if (!result.ok) throw new Error(result.error);
-      state = result.state;
-    }
-    const { declarer, turn } = state.round;
-    expect(turn).toBe(declarer);
-    const view = viewOf(state, declarer as number);
+    // 주공이 ◆10을 내는 마지막 턴. 남은 ◆J에 지지만, 3마에 없는 ◆2·◆4~7이 남았다고 보면 이기는 판이 섞인다
+    const hands: Card[][] = [["D10"], ["DJ"], ["D3"]];
+    const discarded: Card[] = ["D8", "D9", "DQ"];
+    const state = createScenario({
+      rules,
+      phase: "play",
+      declarer: 0,
+      goal: { kiruda: "H", score: 12 },
+      trickIndex: 9,
+      hands,
+      discarded,
+    });
+    // 나머지 스물일곱 장은 앞의 아홉 턴에 나왔다: 조커로 ♠를 부른 턴부터 ♠, ♥, ♣, ◆ 차례
+    const left = [...hands.flat(), ...discarded];
+    const out: Card[] = ["JK"];
+    for (const suit of ["S", "H", "C", "D"])
+      out.push(
+        ...deckFor(rules).filter(
+          (c) => suitOf(c) === suit && !left.includes(c),
+        ),
+      );
+    expect(out).toHaveLength(27);
+    state.round.tricks = Array.from({ length: 9 }, (_, i) => ({
+      leader: 0,
+      plays: out.slice(i * 3, i * 3 + 3).map((card, seat) => ({ seat, card })),
+      jokerSuit: i === 0 ? "S" : null,
+      jokerCalled: false,
+      winner: 0,
+    }));
+    const view = viewOf(state, 0);
     const means = Array.from(
       { length: 20 },
       (_, seed) =>

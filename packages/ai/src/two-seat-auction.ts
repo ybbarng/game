@@ -103,11 +103,12 @@ export function guessTwoSeatHand(
     }
     return { hand, rest: shuffleInPlace(rng, [...deck, ...left]) };
   };
-  let dealt = deal();
-  if (!said) return dealt;
-  let nearest = dealt;
+  let nearest = deal();
+  if (!said) return nearest;
+  let dealt = nearest;
   let least = Infinity;
   for (let i = 0; i < BELIEVE_TRIES; i++) {
+    if (i > 0) dealt = deal();
     const { kiruda, estimate } = bestKiruda(rules, dealt.hand);
     const own = estimatePoints(rules, dealt.hand, said.kiruda);
     const short = Math.max(0, said.score - TWO_SEAT_OVERBID - own);
@@ -118,7 +119,6 @@ export function guessTwoSeatHand(
       least = gap;
       nearest = dealt;
     }
-    dealt = deal();
   }
   return nearest;
 }

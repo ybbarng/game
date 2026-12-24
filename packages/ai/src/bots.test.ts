@@ -250,9 +250,49 @@ describe("정석", () => {
       expect(played(state, 1)).toMatchObject({ card: "HA" });
       expect(played(state, 1, plain)).toMatchObject({ card: "H5" });
     });
+
+    it("4마는 ♣2·♣4가 없으니, 나머지 ♣가 다 나왔으면 프렌드는 ♣3으로 쳐도 된다", () => {
+      let state = createScenario({
+        rules: presetRules("standard4"),
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "C", score: 14 },
+        friend: { kind: "card", card: "DA" },
+        leader: 0,
+        hands: [
+          ["CA", "CQ", "D5", "H10", "S9"],
+          ["C5", "C8", "D6", "C3", "CK", "DA"],
+          ["C6", "C9", "D7", "S5", "S6"],
+          ["C7", "C10", "CJ", "HK", "H9"],
+        ],
+      });
+      // ♣가 두 턴 돌고, ◆가 없는 3번이 ♣J로 간을 친 뒤 ♥K를 낸다. 0번은 ♥10으로 따라 낸다
+      const plays: [number, Card][] = [
+        [0, "CA"],
+        [1, "C5"],
+        [2, "C6"],
+        [3, "C7"],
+        [0, "CQ"],
+        [1, "C8"],
+        [2, "C9"],
+        [3, "C10"],
+        [0, "D5"],
+        [1, "D6"],
+        [2, "D7"],
+        [3, "CJ"],
+        [3, "HK"],
+        [0, "H10"],
+      ];
+      for (const [seat, card] of plays) {
+        const result = step(state, seat, { type: "play", card });
+        if (!result.ok) throw new Error(result.error);
+        state = result.state;
+      }
+      expect(played(state, 1)).toMatchObject({ card: "C3" });
+    });
   });
 
-  describe("조커 자살: ♣A 프렌드를 보면 첫 트릭에 조커를 버린다", () => {
+  describe("조커 자살: 조커와 ♣A를 함께 쥔 프렌드만 첫 트릭에 조커를 버린다", () => {
     const suicide = createRuleBot({ book: ["jokerSuicide"] });
     const plain = createRuleBot();
     const firstJoker = { ...rules, jokerInFirstTrick: true };
