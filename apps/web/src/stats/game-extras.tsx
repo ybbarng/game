@@ -45,7 +45,7 @@ export function PeopleCard({
             key={p.name}
             className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 text-sm"
           >
-            <span className="truncate text-white/90">{p.name}</span>
+            <span className="text-white/90">{p.name}</span>
             <span className="text-white/60 text-xs tabular-nums">
               {p.n}
               {unit} · {p.won}승 {p.lost}패{p.drawn > 0 ? ` ${p.drawn}무` : ""}

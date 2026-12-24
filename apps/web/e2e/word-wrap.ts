@@ -434,6 +434,19 @@ export function clippedLines(locator: Locator): Promise<boolean> {
   return locator.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
 }
 
+/** 상자 안에서 한 줄 자르기(`truncate`)로 가로가 잘린 글을 모은다. 아무것도 자르지 않으면 빈 목록 */
+export function cutTexts(box: Locator): Promise<string[]> {
+  return box.evaluate((el) =>
+    [...el.querySelectorAll<HTMLElement>("*")]
+      .filter(
+        (e) =>
+          getComputedStyle(e).textOverflow === "ellipsis" &&
+          e.scrollWidth > e.clientWidth,
+      )
+      .map((e) => e.innerText),
+  );
+}
+
 /** [from, to] 폭을 1px 간격으로 */
 export function everyPixel(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);

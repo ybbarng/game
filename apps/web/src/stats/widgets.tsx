@@ -31,9 +31,9 @@ export function StatTile({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-white/[0.06] px-4 py-3">
-      <div className="truncate text-white/60 text-xs">{label}</div>
+      <div className="text-white/60 text-xs">{label}</div>
       <div className="font-semibold text-2xl text-white">{value}</div>
-      {sub && <div className="truncate text-white/75 text-xs">{sub}</div>}
+      {sub && <div className="text-white/75 text-xs">{sub}</div>}
     </div>
   );
 }
@@ -51,7 +51,7 @@ export function RateBar({
   const ratio = n === 0 ? 0 : won / n;
   return (
     <div className="grid grid-cols-[5.5rem_1fr_6.5rem] items-center gap-3 text-sm">
-      <div className="truncate text-white/85">{label}</div>
+      <div className="text-white/85">{label}</div>
       <div
         className="h-2.5 overflow-hidden rounded-full"
         style={{ background: n === 0 ? MUTED : TRACK }}
@@ -300,7 +300,7 @@ export function Moments({
           <span aria-hidden className="text-lg">
             {m.icon}
           </span>
-          <span className="min-w-0 flex-1 truncate text-sm text-white/80">
+          <span className="min-w-0 flex-1 text-sm text-white/80">
             {m.label}
           </span>
           <b className="text-white tabular-nums">{m.count}</b>
@@ -323,7 +323,7 @@ export function Counts({
           key={item.label}
           className="flex items-baseline justify-between gap-2 border-white/10 border-b py-1"
         >
-          <dt className="min-w-0 truncate text-white/70">{item.label}</dt>
+          <dt className="min-w-0 text-white/70">{item.label}</dt>
           <dd className="shrink-0 text-right tabular-nums">
             <b className="text-white">{item.value.toLocaleString()}</b>
             {item.sub && (
