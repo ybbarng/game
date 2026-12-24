@@ -528,7 +528,8 @@ const twoLookCorners: Lesson = {
       setup: flip(T_PERM),
       mask: "pll",
       quiz: {
-        question: "헤드라이트가 하나 있어요. 어디에 두고 T퍼뮤를 할까요?",
+        question:
+          "헤드라이트가 하나 있어요. T퍼뮤 한 번으로 위 층 코너를 맞추려면 헤드라이트를 어디에 둘까요?",
         choices: ["왼쪽", "오른쪽", "앞"],
         answer: 0,
         why: "T퍼뮤는 코너 블럭 가운데 오른쪽 둘을 맞바꿔요. 이미 서로 맞은 헤드라이트는 U로 돌려 건드리지 않는 왼쪽에 둬요(U는 코너 블럭끼리의 이웃 관계를 바꾸지 않아요).",
@@ -688,7 +689,7 @@ const twoLookEdges: Lesson = {
       sheet: "ll-2look-pll-edges",
       quiz: {
         question:
-          "앞·뒤 엣지 블럭끼리, 왼쪽·오른쪽 엣지 블럭끼리 바뀌었어요. 어느 공식을 할까요?",
+          "앞·뒤 엣지 블럭끼리, 왼쪽·오른쪽 엣지 블럭끼리 바뀌었어요. 한 번 쳐서 다 맞추려면 어느 공식을 쓸까요?",
         choices: [
           "Ua퍼뮤·Ub퍼뮤(셋 돌리기)",
           "H퍼뮤(맞은편끼리)",

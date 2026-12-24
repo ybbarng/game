@@ -517,7 +517,7 @@ export const TABLE_333: QuizTable = {
     },
     {
       lesson: "333-2look-corners",
-      text: "어디에 두고 T퍼뮤",
+      text: "T퍼뮤 한 번으로",
       moves: { 왼쪽: "", 오른쪽: "U2", 앞: "U" },
       rest: T_PERM,
       goal: topCornersAnyTop,

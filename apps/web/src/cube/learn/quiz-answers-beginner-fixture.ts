@@ -291,7 +291,7 @@ export const TABLE_BEGINNER: QuizTable = {
     },
     {
       lesson: "333-tf-ep",
-      text: "둘이 이웃해 있으면",
+      text: "공식을 한 번만 쳐서",
       moves: {
         "U'를 한 번 더 돌려 하나만 맞게 해요": "U'",
         "그대로 공식을 쳐요": "",
@@ -309,7 +309,7 @@ export const TABLE_BEGINNER: QuizTable = {
     },
     {
       lesson: "333-tf-place",
-      text: "어떻게 쥐고 무엇을 칠까요?",
+      text: "공식을 한 번만 쳐서",
       names: { "공식 A": twistFirst.CORNER_A, "공식 B": twistFirst.CORNER_B },
       goal: solved,
     },
