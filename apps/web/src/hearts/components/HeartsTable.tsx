@@ -21,7 +21,7 @@ import { FairOverlays, FairStatus } from "@/components/FairOverlays";
 import { BAR_BUTTON, GameSettingsMenu } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
 import { ConnectionNotices, InvalidBanner } from "@/components/OnlineAlerts";
-import { OpenHand } from "@/components/OpenHand";
+import { OPEN_CHIP, OpenHand } from "@/components/OpenHand";
 import { PlayingCard } from "@/components/PlayingCard";
 import { ActionButton, Panel, PanelButtons } from "@/components/panels/common";
 import { ResultBanner } from "@/components/ResultBanner";
@@ -49,6 +49,7 @@ import {
   type Point,
 } from "@/layout/compute-layout";
 import { endPanelPlace, HEARTS_END } from "@/layout/end-panel";
+import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -167,15 +168,25 @@ export function HeartsTable({
   // 넘긴 카드는 모두 고를 때까지 엔진 손패에 남아 있다. 화면에서는 손패에서 빼 따로 보인다.
   const outgoing = view.phase === "passing" ? (view.myPass ?? sentPass) : null;
   const hand = sortHearts(view.hand).filter((c) => !outgoing?.includes(c));
-  const layout =
-    stage.width > 0
-      ? computeLayout({
-          width: stage.width,
-          height: stage.height,
-          playerCount: 4,
-          handCount: Math.max(hand.length, 1),
+  const layoutInput = {
+    width: stage.width,
+    height: stage.height,
+    playerCount: 4,
+    handCount: Math.max(hand.length, 1),
+  };
+  // 다시 보기에서 모든 패를 펼치면 서로 가리지 않는 자리로 옮긴다. 판이 끝나 패가 없으면 평소 자리다
+  const open =
+    openHands?.some((cards) => cards.length > 0) && stage.width > 0
+      ? openHandsLayout({
+          ...layoutInput,
+          fullHand: 13,
+          counts: [13, 13, 13, 13],
+          chip: OPEN_CHIP,
+          played: true,
         })
       : null;
+  const layout =
+    open?.layout ?? (stage.width > 0 ? computeLayout(layoutInput) : null);
 
   const acting = canActHearts({ queue, view, shownTrick, dealing });
   const decision = acting ? view.decision : null;
@@ -447,12 +458,12 @@ export function HeartsTable({
           {openHands &&
             [1, 2, 3].map((offset) => {
               const seat = (me + offset) % 4;
-              const p = layout.seats[offset]?.plate;
-              return p ? (
+              const box = open?.boxes[offset];
+              return box ? (
                 <OpenHand
                   key={`open-${seat}`}
                   cards={openHands[seat] ?? []}
-                  rect={p}
+                  rect={box}
                 />
               ) : null;
             })}
@@ -490,6 +501,7 @@ export function HeartsTable({
             return (
               <SeatPlate
                 key={seat}
+                seat={seat}
                 rect={p}
                 name={seatName(seat)}
                 handCount={view.handCounts[seat] ?? 0}

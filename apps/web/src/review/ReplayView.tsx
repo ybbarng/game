@@ -323,11 +323,12 @@ function Board({
   return (
     // 오른쪽 위는 게임 화면의 설정 메뉴가 열리는 곳이라 왼쪽에 둔다.
     // 세로 휴대폰은 다른 사람 패와 가운데 턴 카드를 가리지 않게 아래(내 손패 자리)에 낮게 붙인다.
+    // 뒤의 손패가 비치면 글과 겹쳐 읽기 어려워 바탕을 비치지 않게 둔다.
     <aside
       className={cn(
-        "wrap-anywhere fixed z-[400] flex flex-col overflow-y-auto break-keep rounded-2xl bg-black/90 text-sm shadow-2xl",
+        "wrap-anywhere fixed z-[400] flex flex-col overflow-y-auto break-keep rounded-2xl bg-neutral-950 text-sm shadow-2xl",
         compact
-          ? "inset-x-2 bottom-2 max-h-[40dvh] gap-2 bg-black/95 p-2"
+          ? "inset-x-2 bottom-2 max-h-[40dvh] gap-2 p-2"
           : "top-28 left-2 max-h-[calc(100dvh-8rem)] w-80 max-w-[calc(100vw-1rem)] gap-3 p-3",
       )}
       aria-label="상황판"

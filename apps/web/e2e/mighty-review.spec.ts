@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 
+import { expectHandsApart } from "./open-hands";
 import { NO_PHONE_LANDSCAPE } from "./projects";
+import { resizeTable } from "./resize";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 import { brokenWords, cutTexts } from "./word-wrap";
 
@@ -95,6 +97,46 @@ test(
     const board = page.getByRole("complementary", { name: "상황판" });
     await expect(board.getByText("이 판에 나온 카드: 아직 없음")).toBeVisible();
     await page.screenshot({ path: info.outputPath("review-board-320.png") });
+  },
+);
+
+test(
+  "마이티 다시 보기: 다섯 명의 패를 모두 펼쳐도 좁은 휴대폰부터 PC까지 이름·패·낸 카드가 서로 가리지 않는다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.goto("/review");
+    await page.getByLabel("복기 기록 파일").setInputFiles(ARCHIVE);
+    await page.getByRole("button", { name: /마이티 · 혼자/ }).click();
+    await roundCard(page, 1)
+      .getByRole("button", { name: "▶ 이 판 다시 보기" })
+      .click();
+    await page.getByRole("switch", { name: "모든 패 보기" }).click();
+    const forward = page.getByRole("button", { name: "한 걸음 앞으로" });
+
+    // 4걸음째: 나와 세 사람이 공약을 포기했다
+    for (let k = 0; k < 4; k++) await forward.click();
+    await expect(page.locator("[data-open-bid]")).toHaveCount(3);
+    await expectHandsApart(page, 40, info, "bid");
+
+    // 11걸음째: 첫 턴에 네 장이 놓였고 조커콜 표시가 떠 있다
+    for (let k = 4; k < 11; k++) await forward.click();
+    await expect(page.locator("[data-joker-tag]")).toBeVisible();
+    await expectHandsApart(page, 37, info, "play");
+
+    // 상황판은 뒤의 손패가 비치지 않는다
+    await resizeTable(page, 320, 640);
+    await page.getByRole("button", { name: "상황판" }).click();
+    const board = page.getByRole("complementary", { name: "상황판" });
+    expect(
+      await board.evaluate((el) => {
+        const ctx = document.createElement("canvas").getContext("2d");
+        if (!ctx) throw new Error("그림판을 못 만들었다");
+        ctx.fillStyle = getComputedStyle(el).backgroundColor;
+        ctx.fillRect(0, 0, 1, 1);
+        return ctx.getImageData(0, 0, 1, 1).data[3];
+      }),
+    ).toBe(255);
+    await page.screenshot({ path: info.outputPath("open-board-320.png") });
   },
 );
 

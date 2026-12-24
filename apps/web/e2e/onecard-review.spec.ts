@@ -1,4 +1,5 @@
 import { prepareFast } from "./fast";
+import { expectHandsApart } from "./open-hands";
 import { expect, type Page, test } from "./test";
 
 /*
@@ -79,6 +80,13 @@ test("원카드 복기: 판 위에서 한 걸음씩 앞뒤로 넘기고, 헛외�
   await reveal.click();
   await expect(reveal).toHaveAttribute("aria-checked", "true");
   await page.screenshot({ path: testInfo.outputPath("3-replay-open.png") });
+  // 다른 두 사람이 든 장수(자리 판에 적힌 수의 합)만큼 펼쳐지고, 이름·패·가운데 더미가 서로 가리지 않는다
+  const counts = await table
+    .locator("[data-seat] [data-count]")
+    .allInnerTexts();
+  const held = counts.reduce((sum, text) => sum + Number.parseInt(text, 10), 0);
+  if (testInfo.project.name === "desktop")
+    await expectHandsApart(page, held, testInfo, "onecard");
   await page.getByRole("button", { name: "상황판" }).click();
   const board = page.getByRole("complementary", { name: "상황판" });
   await expect(board).toContainText("버린 더미");

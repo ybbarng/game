@@ -71,6 +71,7 @@ import {
   type Rect,
 } from "@/layout/compute-layout";
 import { endPanelPlace, onecardEnd } from "@/layout/end-panel";
+import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -90,6 +91,9 @@ import "@/onecard/components/onecard.css";
 /** 원카드 화면 배경(짙은 남색 펠트). 하트는 붉은 펠트, 마이티는 초록 펠트 */
 export const ONECARD_BG =
   "bg-[radial-gradient(ellipse_at_center,#1e3a8a_0%,#0b1533_80%)]";
+
+/** 펼친 남의 카드 한 장이 차지하는 크기(사이 포함, 카드 폭 20) */
+const OPEN_CARD = { w: 22, h: 30 };
 
 /** 말풍선이 머무는 시간 */
 const BUBBLE_MS = 1500;
@@ -151,6 +155,7 @@ function OnecardSeatPlate({
   bubble,
   rect,
   offline = false,
+  gathered = false,
 }: {
   view: OnecardView;
   seat: number;
@@ -159,6 +164,8 @@ function OnecardSeatPlate({
   rect: Rect;
   /** 온라인: 연결이 끊긴 사람 */
   offline?: boolean;
+  /** 자리 판이 위아래로 붙어 있어 말풍선을 판 안에 둔다 */
+  gathered?: boolean;
 }) {
   const turn = view.phase === "play" && view.turn === seat;
   const place = view.finished.indexOf(seat);
@@ -186,7 +193,14 @@ function OnecardSeatPlate({
               파산
             </span>
           )}
-          {bubble && <BubbleTag bubble={bubble} />}
+          {bubble && (
+            <BubbleTag
+              bubble={bubble}
+              {...(gathered
+                ? { className: "right-1 bottom-1 px-1.5 text-[10px]" }
+                : {})}
+            />
+          )}
         </div>
       }
     />
@@ -520,12 +534,29 @@ export function OnecardGame({
   };
   const firstLayout =
     view && stage.width > 0 ? computeLayout(layoutInput) : null;
-  const layout = firstLayout
-    ? computeLayout({
-        ...layoutInput,
-        fanHeight: fanCardSize(firstLayout).h,
-      })
-    : null;
+  // 다시 보기에서 모든 패를 펼치면 서로와 가운데 더미를 가리지 않는 자리로 옮긴다(판이 끝나면 평소 자리에 펼친다)
+  const openHands = over ? null : replay?.openHands;
+  const open =
+    firstLayout && openHands
+      ? openHandsLayout({
+          ...layoutInput,
+          fullHand: hand.length,
+          counts: Array.from(
+            { length: n },
+            (_, offset) => openHands[(me + offset) % n]?.length ?? 0,
+          ),
+          chip: OPEN_CARD,
+          played: false,
+        })
+      : null;
+  const layout =
+    open?.layout ??
+    (firstLayout
+      ? computeLayout({
+          ...layoutInput,
+          fanHeight: fanCardSize(firstLayout).h,
+        })
+      : null);
   // 나눠 주는 동안은 내 차례여도 손패를 내지 않는다(하트 `canActHearts`와 같다)
   const myTurn =
     !replay && view?.phase === "play" && view.turn === me && !dealing;
@@ -830,7 +861,13 @@ export function OnecardGame({
                 <OpenHand
                   key={`open-${seat}`}
                   cards={revealed}
-                  rect={plate}
+                  rect={
+                    open?.boxes[offset] ?? {
+                      ...plate,
+                      y: plate.y + plate.h + 4,
+                    }
+                  }
+                  chip={OPEN_CARD}
                   renderCard={(card) => (
                     <OnecardCardView card={card as OnecardCard} width={20} />
                   )}
@@ -882,6 +919,7 @@ export function OnecardGame({
                 name={name(seat)}
                 bubble={bubbles.get(seat)}
                 rect={plate}
+                gathered={open?.gathered ?? false}
                 offline={offlineSeats.includes(seat)}
               />
             ) : null;

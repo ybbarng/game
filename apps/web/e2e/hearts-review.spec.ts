@@ -12,6 +12,7 @@ import { suitText } from "../src/game/suit-style";
 import { HEARTS_LESSONS } from "../src/hearts/tutorial";
 import { BID_VALUE_LESSON_ID } from "../src/tutorial/bid-value-lessons";
 import { LESSONS } from "../src/tutorial/lessons";
+import { expectHandsApart } from "./open-hands";
 import { expect, type Locator, type Page, test } from "./test";
 import { brokenWords, tableSpills } from "./word-wrap";
 
@@ -122,6 +123,24 @@ for (const { what, file, at, says } of SCENES)
       expect(lines.broken).toEqual([]);
     },
   );
+
+test(
+  "하트 다시 보기: 넷의 패를 모두 펼쳐도 좁은 휴대폰부터 PC까지 이름·패·낸 카드가 서로 가리지 않는다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.goto("/review");
+    await page
+      .getByLabel("복기 기록 파일")
+      .setInputFiles(archive(175, 8, "S2"));
+    await page.getByRole("button", { name: /하트 · 혼자/ }).click();
+    await page.getByRole("button", { name: "▶ 이 판 다시 보기" }).click();
+    await page.getByRole("switch", { name: "모든 패 보기" }).click();
+    const forward = page.getByRole("button", { name: "한 걸음 앞으로" });
+    // 넷이 카드를 넘긴 뒤 첫 턴에 나와 두 사람이 한 장씩 냈다. 다른 셋의 39장에서 두 장이 준다
+    for (let k = 0; k < 7; k++) await forward.click();
+    await expectHandsApart(page, 37, info, "hearts");
+  },
+);
 
 test(
   "하트 지난 게임에서 「복기 배우기」로 가서 단원을 가장 좁은 휴대폰에서 마치고 지난 게임으로 돌아온다",
