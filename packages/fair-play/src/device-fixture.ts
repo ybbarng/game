@@ -70,6 +70,19 @@ export function network(
   const clock = new ManualClock();
   const devices: FairDevice[] = [];
   let inFlight = 0;
+  /** `to`가 없으면 모두에게 보낸다 */
+  const deliver = (sent: FairWire, from: number, to?: number) => {
+    if (options.drop?.(sent, from)) return;
+    const m = options.rewrite ? options.rewrite(sent, from) : sent;
+    for (const d of devices)
+      if (to === undefined ? d.id !== from : d.id === to) {
+        inFlight++;
+        setTimeout(() => {
+          inFlight--;
+          d.receive(m, from);
+        }, 0);
+      }
+  };
   for (const id of ids)
     devices.push(
       new FairDevice({
@@ -77,18 +90,8 @@ export function network(
         group: "r255",
         clock,
         ...(options.passedTo ? { passedTo: options.passedTo } : {}),
-        send: (sent: FairWire) => {
-          if (options.drop?.(sent, id)) return;
-          const m = options.rewrite ? options.rewrite(sent, id) : sent;
-          for (const d of devices)
-            if (d.id !== id) {
-              inFlight++;
-              setTimeout(() => {
-                inFlight--;
-                d.receive(m, id);
-              }, 0);
-            }
-        },
+        send: (sent) => deliver(sent, id),
+        sendTo: (sent, to) => deliver(sent, id, to),
       }),
     );
   const settle = async () => {
