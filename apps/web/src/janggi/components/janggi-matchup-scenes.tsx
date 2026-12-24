@@ -11,6 +11,7 @@ import {
 } from "@game/janggi-engine";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { RichText } from "@/components/tutorial/RichText";
 import { paced } from "@/game/settings";
 import { cn } from "@/lib/cn";
@@ -461,36 +462,38 @@ export function SetupDrill({ count }: { count: number }) {
           }
         />
       )}
-      {result && picked && (
-        <div
-          className={cn(
-            "w-full rounded-xl p-2 text-sm leading-relaxed",
-            result.grade === "best" && "bg-emerald-500/15",
-            result.grade === "ok" && "bg-amber-500/15",
-            result.grade === "avoid" && "bg-rose-500/15",
-          )}
-          data-drill-result={result.grade}
-        >
-          <p className="font-semibold">
-            {result.grade === "best"
-              ? "좋아요!"
-              : `${GRADE_NAMES[result.grade]}. 권하는 것은 ${copula(best.map(setupLabel).join("·"))}.`}
-          </p>
-          <p className="opacity-85">
-            <RichText text={result.reason} />
-          </p>
-          <p
-            className="mt-1 opacity-85"
-            data-first-move={goodFirst ? "good" : first ? "other" : "wait"}
+      <AnswerBox turn={picked} className="w-full">
+        {result && picked && (
+          <div
+            className={cn(
+              "rounded-xl p-2 text-sm leading-relaxed",
+              result.grade === "best" && "bg-emerald-500/15",
+              result.grade === "ok" && "bg-amber-500/15",
+              result.grade === "avoid" && "bg-rose-500/15",
+            )}
+            data-drill-result={result.grade}
           >
-            {!first
-              ? "초라서 내가 먼저 둬요. 첫 수를 판에 둬 보세요."
-              : goodFirst
-                ? `첫 수 ${firstText}. 차 앞 졸을 옆으로 쓸어 찻길을 열었어요.`
-                : `첫 수 ${firstText}. 첫 수로는 흔히 ${recommended.join(" 또는 ")}처럼 차 앞 졸을 옆으로 쓸어 찻길을 열어요.`}
-          </p>
-        </div>
-      )}
+            <p className="font-semibold">
+              {result.grade === "best"
+                ? "좋아요!"
+                : `${GRADE_NAMES[result.grade]}. 권하는 것은 ${copula(best.map(setupLabel).join("·"))}.`}
+            </p>
+            <p className="opacity-85">
+              <RichText text={result.reason} />
+            </p>
+            <p
+              className="mt-1 opacity-85"
+              data-first-move={goodFirst ? "good" : first ? "other" : "wait"}
+            >
+              {!first
+                ? "초라서 내가 먼저 둬요. 첫 수를 판에 둬 보세요."
+                : goodFirst
+                  ? `첫 수 ${firstText}. 차 앞 졸을 옆으로 쓸어 찻길을 열었어요.`
+                  : `첫 수 ${firstText}. 첫 수로는 흔히 ${recommended.join(" 또는 ")}처럼 차 앞 졸을 옆으로 쓸어 찻길을 열어요.`}
+            </p>
+          </div>
+        )}
+      </AnswerBox>
       {first && picked && (
         <div className="flex flex-wrap justify-center gap-2">
           <button
