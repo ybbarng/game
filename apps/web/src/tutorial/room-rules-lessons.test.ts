@@ -1,11 +1,14 @@
 // 「방마다 다른 규칙」: 정답을 그 방의 규칙으로 엔진에 다시 묻고, 문제마다 묻는 규칙 하나로 답이 갈리는지 본다.
 import {
+  type Action,
   type Card,
-  isValidGoalChange,
+  createScenario,
+  isValidBid,
   mightyOf,
   presetRules,
   type RuleSet,
   rankPower,
+  step,
   suitOf,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
@@ -21,7 +24,11 @@ import {
   roomRules,
   roomRulesLesson,
 } from "./room-rules-lessons";
-import { electionAnswer, roomAnswer } from "./rule-answers-suite";
+import {
+  electionAnswer,
+  jokerPlayable,
+  roomAnswer,
+} from "./rule-answers-suite";
 
 const STANDARD = presetRules("standard5");
 const ALL = Object.values(ROOM_PROBLEMS).flat();
@@ -30,6 +37,9 @@ const nameOf = (p: RoomProblem) =>
 const EACH = ALL.map((p) => [nameOf(p), p] as const);
 const TWISTED = EACH.filter(([, p]) => !p.same);
 const SAME = EACH.filter(([, p]) => p.same);
+
+const sameRules = (a: Partial<RuleSet>, b: Partial<RuleSet>) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 const steps = roomRulesLesson().steps;
 const LAST = steps.at(-1);
@@ -42,7 +52,7 @@ const rightOf = (p: RoomProblem) =>
   text("right" in p ? p.right : (p.choices[0] as unknown));
 const wrongsOf = (p: RoomProblem) =>
   p.ask === "call"
-    ? ["pulls", "nothing"]
+    ? ["cannot", "pulls", "nothing"].filter((c) => c !== p.right)
     : p.choices.map(text).filter((c) => c !== rightOf(p));
 
 /* ---------- 틀린 생각 ---------- */
@@ -66,12 +76,40 @@ const myMighty: Thought = (p) =>
 /** 표준 규칙과 답이 같은 장면에서, 그 규칙을 이 장면에도 잘못 쓰는 풀이 */
 const MISREAD: Partial<Record<keyof RuleSet, [string, Thought]>> = {
   mightyOverridesJokerCall: [
-    "조커콜을 당하면 조커가 없어도 마이티를 내야 한다",
-    myMighty,
+    "조커콜을 당하면 조커가 없어도 마이티를 내야 하고, 아홉째 턴에도 마이티로 대신할 수 있다",
+    (p) =>
+      p.ask === "playable" && p.hand.includes("JK")
+        ? withRules({ jokerInLastTrick: true })(p)
+        : myMighty(p),
   ],
   jokerInLastTrick: [
     "마지막 턴에 조커를 내는 방이면 첫 턴에도 낸다",
     withRules({ jokerInFirstTrick: true }),
+  ],
+  jokerEffectInFirstTrick: [
+    "첫 턴에 조커를 내는 방이면 그 조커에 힘도 있다",
+    withRules({ jokerEffectInFirstTrick: true }),
+  ],
+  jokerEffectInLastTrick: [
+    "첫 턴처럼 마지막 턴의 조커에도 힘이 없다",
+    withRules({ jokerEffectInLastTrick: false }),
+  ],
+  jokerCallEffectInFirstTrick: [
+    "첫 턴이 아니어도 조커콜이 통하지 않는다",
+    (p) =>
+      p.ask === "call"
+        ? roomAnswer(
+            { ...p, scene: { ...p.scene, turn: 1 } },
+            roomRules(p.room),
+          )
+        : null,
+  ],
+  minGoal: [
+    "앞사람이 불렀어도 이 방의 최소 공약부터 부른다",
+    (p) =>
+      p.ask === "lowest"
+        ? roomAnswer({ ...p, before: null }, roomRules(p.room))
+        : null,
   ],
   noKirudaAdvantage: [
     "노기루다는 앞사람이 부른 공약과도 늘 1 적게 친다",
@@ -117,8 +155,12 @@ const OTHER_THOUGHTS: Record<string, Thought> = {
     p.ask === "winner"
       ? highest(p.scene.played.filter((c) => c !== "JK"))
       : null,
+  "조커콜인데 조커가 없으면 아무 카드나 낼 수 있다": (p) =>
+    p.ask === "playable" && p.scene.called ? p.hand : null,
   "최소 공약보다 하나 높게 불러야 한다": (p) =>
     p.ask === "lowest" ? roomRules(p.room).minGoal + 1 : null,
+  "앞사람과 같은 수도 부를 수 있다": (p) =>
+    p.ask === "lowest" ? (p.before?.score ?? null) : null,
   "앞사람이 부른 공약과 상관없이 최소 공약부터 부른다": (p) =>
     p.ask === "lowest"
       ? roomAnswer({ ...p, before: null }, roomRules(p.room))
@@ -163,7 +205,7 @@ describe("정답", () => {
         : [],
     );
     for (const [here, there] of said) expect(here).toBe(there);
-    expect(said.filter(([here]) => here)).toHaveLength(1);
+    expect(said.filter(([here]) => here)).toHaveLength(2);
   });
 });
 
@@ -184,7 +226,8 @@ describe("묻는 규칙", () => {
   );
 
   it.each(EACH)("%s: 목록의 다른 규칙은 몰라도 정답이 나온다", (_, p) => {
-    const only = { [p.rule]: p.room[p.rule] };
+    // 줄이 없는 것을 읽는 문제는 목록이 비어도 정답이 나온다
+    const only = p.rule in p.room ? { [p.rule]: p.room[p.rule] } : {};
     expect(answerIn(p, roomRules(only))).toBe(rightOf(p));
   });
 
@@ -223,13 +266,37 @@ describe("묻는 규칙", () => {
     // 두 갈래가 모두 넉넉히 있다
     expect(SAME.length).toBeGreaterThanOrEqual(5);
   });
+
+  it("낼 수 있는 카드 문제에서 카드를 가장 많이 담은 보기만 고르는 풀이는 3분의 2를 넘게 맞히지 못한다", () => {
+    const hits = ALL.flatMap((p) => {
+      if (p.ask !== "playable") return [];
+      const most = Math.max(...p.choices.map((c) => c.length));
+      return [p.choices[0]?.length === most];
+    });
+    expect(guessMissesEnough(hits.filter(Boolean).length, hits.length)).toBe(
+      true,
+    );
+  });
 });
 
 describe("글", () => {
   it.each(EACH)("%s: 방의 다른 규칙이 모두 목록에 보인다", (_, p) => {
-    expect(mightyRuleDiffs(roomRules(p.room))).toHaveLength(
-      Object.keys(p.room).length,
+    const region = REGIONS.some(({ rules }) => sameRules(rules, p.room));
+    if (!region)
+      expect(mightyRuleDiffs(roomRules(p.room))).toHaveLength(
+        Object.keys(p.room).length,
+      );
+  });
+
+  it("섞인 문제 가운데 둘은 다섯 명이 하는 지역 규칙의 목록을 통째로 보인다", () => {
+    const whole = ROOM_PROBLEMS.mixed.filter((p) =>
+      REGIONS.some(({ rules }) => sameRules(rules, p.room)),
     );
+    expect(whole).toHaveLength(2);
+    for (const { room } of whole) {
+      expect(room.playerCount).toBe(5);
+      expect(mightyRuleDiffs(roomRules(room)).length).toBeGreaterThanOrEqual(9);
+    }
   });
 
   it.each(EACH)("%s: 풀이가 표준 규칙에서는 어떤지 한 번 말한다", (_, p) => {
@@ -237,6 +304,16 @@ describe("글", () => {
     expect(p.explain.endsWith("표준 규칙에서도 답이 같아요.")).toBe(
       p.same === true,
     );
+    if (p.same !== "notPlayed" || !("scene" in p)) return;
+    // 표준 규칙에서는 그 턴에 조커를 낼 수 없다고 말한다
+    const { turn } = p.scene;
+    expect(p.explain).toMatch(
+      turn === 1
+        ? /표준 규칙에서는 조커를 첫 턴에 스스로 낼 수 없어요\.$/
+        : /표준 규칙에서는 조커를 마지막 턴에 낼 수 없어요\.$/,
+    );
+    const alone = { scene: { ...p.scene, played: p.scene.played.slice(0, 1) } };
+    expect(jokerPlayable(alone, ["JK", "S4"])).toEqual(["S4"]);
   });
 
   it("물음 화면은 그 문제의 방 규칙 목록을 보인다", () => {
@@ -270,18 +347,12 @@ describe("정리 표", () => {
   const rows = LAST?.kind === "explain" ? (LAST.table?.rows ?? []) : [];
   const [swap] = ROOM_PROBLEMS.swap as [RoomProblem];
   const [noKiruda] = ROOM_PROBLEMS.noKiruda as [RoomProblem];
-  const [mighty, call] = ROOM_PROBLEMS.first as [RoomProblem, RoomProblem];
 
-  it("첫 턴에 마이티의 힘이 없는 지역과 조커콜을 외칠 수 없는 지역을 글이 바로 말한다", () => {
-    const where = (has: (rules: RuleSet) => boolean) =>
-      REGIONS.filter(({ rules }) => has(rules))
-        .map(({ name }) => name)
-        .join("·");
-    const weak = where((r) => roomAnswer(mighty, r) !== "SA");
-    const silent = where((r) => roomAnswer(call, r) === "cannot");
-    expect(JSON.stringify(LAST)).toContain(
-      `${weak}는 첫 턴에 낸 마이티에 힘이 없고, ${silent}는 첫 턴에 조커콜을 외칠 수 없어요.`,
-    );
+  it("「마」 앞의 숫자는 그 규칙의 인원이다", () => {
+    for (const { name, rules } of REGIONS) {
+      const said = name.match(/ (\d)마$/)?.[1];
+      if (said) expect(Number(said)).toBe(rules.playerCount);
+    }
   });
 
   it("줄마다 그 지역의 규칙으로 엔진이 낸 답과 같다", () => {
@@ -301,21 +372,84 @@ describe("정리 표", () => {
 });
 
 describe("설명만 하고 묻지 않는 규칙", () => {
-  const change = (rules: Partial<RuleSet>, score: number) =>
-    isValidGoalChange(
-      roomRules(rules),
-      { kiruda: "H", score: 15 },
-      { kiruda: "NT", score },
-    );
+  const said = JSON.stringify(steps);
 
-  it("주공이 된 뒤 노기루다로 바꿀 때 표준 규칙에서는 2장, 1 적게 부르는 방에서는 1장 올린다", () => {
-    expect(JSON.stringify(steps)).toContain(
-      "표준 규칙에서는 2장, 이 방에서는 1장을 올려요.",
-    );
-    expect([16, 17].map((n) => change({}, n))).toEqual([false, true]);
-    expect([15, 16].map((n) => change({ noKirudaAdvantage: true }, n))).toEqual(
-      [false, true],
-    );
+  it("「최소 공약 14」인 방에서는 14장부터 부른다", () => {
+    expect(said).toContain("「최소 공약 14」인 방에서는 공약을 14장부터");
+    const bid = (score: number) =>
+      isValidBid(roomRules({ minGoal: 14 }), null, { kiruda: "S", score });
+    expect([13, 14].map(bid)).toEqual([false, true]);
+  });
+
+  it("다음 판 딜러는 표준 규칙에서 주공이고, 켠 방에서는 프렌드(없으면 주공)다", () => {
+    expect(said).toContain("이번 판의 주공이 다음 판의 딜러예요.");
+    expect(said).toContain("프렌드가 없던 판이면 주공이 맡아요.");
+    /** 0번이 주공인 판의 마지막 턴만 두고 다음 판으로 넘어간다 */
+    const nextDealer = (rules: RuleSet, friend: number | null) => {
+      let state = createScenario({
+        rules,
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "H", score: 13 },
+        ...(friend === null
+          ? {}
+          : { friend: { kind: "player", seat: friend } }),
+        trickIndex: 9,
+        hands: [["D9"], ["D8"], ["D7"], ["D6"], ["D5"]],
+      });
+      const act = (seat: number, action: Action) => {
+        const result = step(state, seat, action);
+        if (!result.ok) throw new Error(result.error);
+        state = result.state;
+      };
+      (["D9", "D8", "D7", "D6", "D5"] as const).forEach((card, seat) => {
+        act(seat, { type: "play", card });
+      });
+      for (const seat of [0, 1, 2, 3, 4]) act(seat, { type: "continue" });
+      return state.round.beginner;
+    };
+    const on = roomRules({ friendLeadsNextRound: true });
+    expect(nextDealer(STANDARD, 2)).toBe(0);
+    expect(nextDealer(on, 2)).toBe(2);
+    expect(nextDealer(on, null)).toBe(0);
+  });
+
+  it("♥ 15장 다음의 노기루다 15장은 「늘 1 적게 쳐요」를 켠 방에서만 부를 수 있다", () => {
+    expect(said).toContain("♥ 15장 다음에 노기루다 15장을 부를 수 있어요.");
+    const bid = (room: Partial<RuleSet>) =>
+      isValidBid(
+        roomRules(room),
+        { kiruda: "H", score: 15 },
+        { kiruda: "NT", score: 15 },
+      );
+    expect(bid({ noKirudaAlways: true })).toBe(true);
+    expect(bid({ noKirudaAdvantage: true })).toBe(false);
+  });
+
+  it("조커콜에 마이티로 대신 내기는 마지막 턴에 조커를 못 내는 방의 아홉째 턴에는 통하지 않는다", () => {
+    expect(said).toContain("아홉째 턴은 달라요.");
+    const play = (turn: number, room: Partial<RuleSet>) =>
+      [
+        ...jokerPlayable(
+          { scene: { kiruda: "H", turn, played: ["C3"], called: true } },
+          ["JK", "SA"],
+          roomRules({ mightyOverridesJokerCall: true, ...room }),
+        ),
+      ].sort();
+    expect(play(8, {})).toEqual(["JK", "SA"]);
+    expect(play(9, {})).toEqual(["JK"]);
+    expect(play(9, { jokerInLastTrick: true })).toEqual(["JK", "SA"]);
+  });
+
+  it("첫 턴 마이티의 힘을 꺼도 선 무늬를 든 채 마이티를 낼 수 있다", () => {
+    expect(said).toContain("손에 선 무늬가 있어도 마이티를 낼 수 있는 것은");
+    expect(
+      jokerPlayable(
+        { scene: { kiruda: "H", turn: 1, played: ["DK"] } },
+        ["SA", "D7"],
+        roomRules({ mightyEffectInFirstTrick: false }),
+      ),
+    ).toContain("SA");
   });
 
   it("딜러의 포기를 끈 방에서는 딜러가 첫 차례에 포기할 수 없다", () => {
@@ -330,20 +464,5 @@ describe("설명만 하고 묻지 않는 규칙", () => {
     expect(electionAnswer(pass, roomRules({ firstBidderMayPass: false }))).toBe(
       false,
     );
-  });
-
-  it("정리 쪽에서 한 문장으로 묶은 규칙은 같은 지역이 쓴다", () => {
-    const where = (has: (r: RuleSet) => boolean) =>
-      REGIONS.filter(({ rules }) => has(rules)).map(({ id }) => id);
-    expect(where((r) => r.jokerInFirstTrick)).toEqual(
-      where((r) => r.jokerInLastTrick),
-    );
-    const lead = where((r) => r.leaderKirudaInFirstTrick);
-    expect(lead).toHaveLength(1);
-    expect(where((r) => r.calledJokerKeepsEffect)).toEqual(lead);
-    expect(where((r) => r.revealFriendOnScore)).toEqual(lead);
-    // 이름의 「n마」는 인원이고, 그렇지 않은 이름은 다섯 명이다
-    for (const { name, rules } of REGIONS)
-      expect(Number(name.match(/ (\d)마$/)?.[1] ?? 5)).toBe(rules.playerCount);
   });
 });

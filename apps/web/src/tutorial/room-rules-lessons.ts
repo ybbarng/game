@@ -16,7 +16,6 @@ import {
 import { mightyRuleDiffs } from "@/components/rules/mighty-rule-diffs";
 import type { RuleList } from "@/components/rules/rule-list";
 import { cardLabel } from "@/game/terms";
-import { copula, topic } from "@/lib/josa";
 
 import {
   CALL_OPTIONS,
@@ -36,8 +35,11 @@ export type RoomProblem = {
   rule: keyof RuleSet;
   /** 표준 규칙과 다른 값. 묻지 않는 규칙도 섞여 있다 */
   room: Room;
-  /** 묻는 규칙이 이 장면에 쓰이지 않아 표준 규칙과 답이 같다 */
-  same?: true;
+  /**
+   * 묻는 규칙의 값이 이 장면에서 표준 규칙과 다르지 않아 답이 같다. `notPlayed`는 힘의 규칙은 같지만 표준 규칙에서는 그 카드를 그 턴에 낼
+   * 수 없어, 풀이가 「답이 같다」 대신 그 사실을 말하는 문제다
+   */
+  same?: true | "notPlayed";
   setting: string;
   explain: string;
 } & (
@@ -107,9 +109,13 @@ export const ROOM_PROBLEMS: Record<
       scene: { kiruda: "D", turn: 5, played: ["C3"], called: true },
       setting: "기루다는 ◆예요. 선이 ♣3을 내며 조커콜을 외쳤어요.",
       hand: ["SA", "S9", "DK", "CJ", "C8", "C5"],
-      choices: [["SA", "CJ", "C8", "C5"], ["SA"], ["CJ", "C8", "C5"]],
+      choices: [
+        ["SA", "CJ", "C8", "C5"],
+        ["SA"],
+        ["SA", "S9", "DK", "CJ", "C8", "C5"],
+      ],
       explain:
-        "내 손에는 조커가 없어서 조커 대신 낼 일도 없어요. 평소처럼 선 무늬 ♣를 내거나, 언제든 낼 수 있는 마이티를 내요. 표준 규칙에서도 답이 같아요.",
+        "내 손에는 조커가 없어서 조커 대신 낼 일도 없어요. 평소처럼 선 무늬 ♣를 따라 내거나, 선 무늬가 있어도 낼 수 있는 마이티를 내요. 표준 규칙에서도 답이 같아요.",
     },
   ],
   edge: [
@@ -140,49 +146,48 @@ export const ROOM_PROBLEMS: Record<
   power: [
     {
       ask: "winner",
+      rule: "jokerEffectInFirstTrick",
+      room: { minGoal: 12, jokerInFirstTrick: true, jokerInLastTrick: true },
+      same: "notPlayed",
+      scene: {
+        kiruda: "S",
+        turn: 1,
+        played: ["DK", "JK", "D4", "C7", "HA"],
+      },
+      setting: "첫 턴이에요. 기루다는 ♠이고, 선은 ◆K를 냈어요.",
+      choices: ["DK", "JK", "HA"],
+      explain:
+        "목록에 첫 턴 조커의 힘을 켠다는 줄이 없으니 이 조커는 힘이 없어요. 선 무늬에서 가장 높은 ◆K가 이겨요. 표준 규칙에서는 조커를 첫 턴에 스스로 낼 수 없어요.",
+    },
+    {
+      ask: "winner",
       rule: "jokerEffectInLastTrick",
-      room: { jokerInLastTrick: true, jokerEffectInLastTrick: false },
+      room: { minGoal: 12, jokerInFirstTrick: true, jokerInLastTrick: true },
+      same: "notPlayed",
       scene: {
         kiruda: "S",
         turn: 10,
         played: ["DK", "JK", "D4", "C7", "HA"],
       },
       setting: "마지막 턴이에요. 기루다는 ♠이고, 선은 ◆K를 냈어요.",
-      choices: ["DK", "JK", "HA"],
+      choices: ["JK", "DK", "HA"],
       explain:
-        "이 방에서는 마지막 턴에 조커를 낼 수 있지만 힘이 없어요. 선 무늬에서 가장 높은 ◆K가 이겨요. 표준 규칙에서는 조커를 마지막 턴에 낼 수 없어요.",
-    },
-    {
-      ask: "winner",
-      rule: "jokerEffectInFirstTrick",
-      room: {
-        minGoal: 12,
-        jokerInFirstTrick: true,
-        jokerEffectInFirstTrick: true,
-      },
-      scene: {
-        kiruda: "H",
-        turn: 1,
-        played: ["CQ", "JK", "CA", "H3", "C5"],
-      },
-      setting: "첫 턴이에요. 기루다는 ♥이고, 선은 ♣Q를 냈어요.",
-      choices: ["JK", "H3", "CA"],
-      explain:
-        "이 방의 목록에는 첫 턴 조커의 힘이 켜져 있어요. 마이티가 나오지 않았으니 조커가 기루다 ♥3도 이겨요. 표준 규칙에서는 조커를 첫 턴에 스스로 낼 수 없어요.",
+        "목록에 마지막 턴 조커의 힘을 끈다는 줄이 없으니 이 조커는 힘이 있어요. 마이티가 나오지 않아서 조커가 이겨요. 표준 규칙에서는 조커를 마지막 턴에 낼 수 없어요.",
     },
   ],
   lowest: [
     {
       ask: "lowest",
       rule: "minGoal",
-      room: { minGoal: 14, mightyOverridesJokerCall: true },
+      room: { minGoal: 12, mightyOverridesJokerCall: true },
+      same: true,
       kiruda: "S",
-      before: null,
-      setting: "아직 아무도 공약을 부르지 않았고, 내 차례예요.",
-      choices: [13, 14, 15],
+      before: { kiruda: "H", score: 13 },
+      setting: "민준이 ♥ 13장을 불렀고, 내 차례예요.",
+      choices: [12, 13, 14],
       right: 14,
       explain:
-        "이 방의 최소 공약은 14예요. 아직 아무도 부르지 않았으니 14장부터 부를 수 있어요. 표준 규칙에서는 13장부터예요.",
+        "최소 공약 12는 아직 아무도 부르지 않았을 때 쓰여요. 민준이 13장을 불렀으니 그보다 큰 14장부터예요. 표준 규칙에서도 답이 같아요.",
     },
   ],
   noKiruda: [
@@ -209,7 +214,7 @@ export const ROOM_PROBLEMS: Record<
       choices: [12, 15, 16],
       right: 16,
       explain:
-        "앞사람이 부른 뒤에는 노기루다도 더 큰 수를 불러야 해요. 1 적게 부르는 규칙은 최소 공약을 부를 때 쓰여요. 표준 규칙에서도 답이 같아요.",
+        "이 방의 노기루다가 1 적은 것은 아직 아무도 부르지 않았을 때예요. 민준이 15장을 불렀으니 노기루다도 16장부터예요. 표준 규칙에서도 답이 같아요.",
     },
   ],
   first: [
@@ -225,7 +230,7 @@ export const ROOM_PROBLEMS: Record<
       setting: "첫 턴이에요. 기루다는 ♥이고, 선은 ◆K를 냈어요.",
       choices: ["H2", "SA", "DK"],
       explain:
-        "이 방에서는 첫 턴에 낸 마이티 ♠A가 보통 ♠A와 같아요. 하나뿐인 기루다 ♥2가 이겨요. 표준 규칙에서는 ♠A가 이겨요.",
+        "이 방에서 첫 턴에 낸 마이티 ♠A는 이기는 힘이 보통 ♠A와 같아요. 하나뿐인 기루다 ♥2가 이겨요. 표준 규칙에서는 ♠A가 이겨요.",
     },
     {
       ask: "call",
@@ -237,13 +242,39 @@ export const ROOM_PROBLEMS: Record<
       scene: { kiruda: "H", turn: 1, played: [] },
       joker: "other",
       setting:
-        "첫 턴이에요. 기루다는 ♥이고, 내가 선이에요. 조커는 다른 사람의 손에 있어요.",
+        "첫 턴이에요. 기루다는 ♥이고, 내가 선이에요. ♣3은 내 손에, 조커는 다른 사람의 손에 있어요.",
       right: "cannot",
       explain:
         "이 방에서는 첫 턴에 조커콜이 통하지 않아 외칠 수 없어요. ♣3을 내면 보통 ♣3이에요. 표준 규칙에서는 첫 턴에도 외칠 수 있고, 조커를 가진 사람이 조커를 내야 해요.",
     },
+    {
+      ask: "call",
+      rule: "jokerCallEffectInFirstTrick",
+      room: { minGoal: 12, jokerCallEffectInFirstTrick: false },
+      same: true,
+      scene: { kiruda: "S", turn: 2, played: [] },
+      joker: "other",
+      setting:
+        "둘째 턴이에요. 기루다는 ♠이고, 내가 선이에요. ♣3은 내 손에, 조커는 다른 사람의 손에 있어요.",
+      right: "pulls",
+      explain:
+        "목록이 끈 것은 첫 턴의 조커콜뿐이에요. 둘째 턴에는 외칠 수 있고, 조커를 가진 사람이 조커를 내야 해요. 표준 규칙에서도 답이 같아요.",
+    },
   ],
   mixed: [
+    {
+      ask: "playable",
+      rule: "mightyOverridesJokerCall",
+      room: { noKirudaAdvantage: true, mightyOverridesJokerCall: true },
+      same: true,
+      scene: { kiruda: "D", turn: 9, played: ["C3"], called: true },
+      setting:
+        "아홉째 턴이에요. 기루다는 ◆예요. 선이 ♣3을 내며 조커콜을 외쳤어요.",
+      hand: ["JK", "SA"],
+      choices: [["JK"], ["JK", "SA"], ["SA"]],
+      explain:
+        "목록에 마지막 턴에 조커를 내는 줄이 없으니, 남은 조커는 지금 내야 해요. 그래서 마이티 ♠A로 대신할 수 없어요. 표준 규칙에서도 답이 같아요.",
+    },
     {
       ask: "winner",
       rule: "mightyEffectInFirstTrick",
@@ -266,11 +297,7 @@ export const ROOM_PROBLEMS: Record<
     {
       ask: "winner",
       rule: "calledJokerKeepsEffect",
-      room: {
-        minGoal: 12,
-        mightyOverridesJokerCall: true,
-        calledJokerKeepsEffect: true,
-      },
+      room: presetRules("gyeonggi5"),
       scene: {
         kiruda: "D",
         turn: 4,
@@ -301,6 +328,20 @@ export const ROOM_PROBLEMS: Record<
       ],
       explain:
         "목록의 「첫 턴 선(주공)도 기루다 내기」가 켜져 있어 ♥도 낼 수 있어요. 꼭 기루다를 내야 하는 것은 아니에요. 표준 규칙에서는 첫 턴의 선이 기루다를 낼 수 없어요.",
+    },
+    {
+      ask: "winner",
+      rule: "jokerEffectInLastTrick",
+      room: presetRules("gwangju5"),
+      scene: {
+        kiruda: "C",
+        turn: 10,
+        played: ["HQ", "DK", "JK", "H5", "S9"],
+      },
+      setting: "마지막 턴이에요. 기루다는 ♣이고, 선은 ♥Q를 냈어요.",
+      choices: ["HQ", "JK", "DK"],
+      explain:
+        "목록에서 볼 줄은 「마지막 턴 조커의 힘」이에요. 꺼져 있으니 조커는 이기지 못하고, 선 무늬에서 가장 높은 ♥Q가 이겨요. 표준 규칙에서는 조커를 마지막 턴에 낼 수 없어요.",
     },
     {
       ask: "points",
@@ -389,7 +430,7 @@ function quiz(problem: RoomProblem): Step {
   const { ask, ...rest } = asked(problem);
   const step: Step = {
     kind: "quiz",
-    question: `아래는 이 방의 규칙이에요. ${problem.setting} ${ask}`,
+    question: `${rest.cards ? "카드 아래" : "아래"} 목록은 이 방의 규칙이에요. ${problem.setting} ${ask}`,
     room: listOf(problem.room),
     ...rest,
     explain: problem.explain,
@@ -404,12 +445,6 @@ function quiz(problem: RoomProblem): Step {
 export const REGIONS = RULE_PRESETS.filter(
   ({ id }) => !id.startsWith("standard"),
 );
-
-/** 조건에 맞는 지역 규칙의 이름. 「경기 5마·광주 5마」 */
-const regions = (has: (rules: RuleSet) => boolean) =>
-  REGIONS.filter(({ rules }) => has(rules))
-    .map(({ name }) => name)
-    .join("·");
 
 const mark = (on: boolean) => (on ? "○" : "×");
 
@@ -429,8 +464,8 @@ const build = (): Step[] => [
     body: [
       "배우기의 다른 단원은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
       "친구와 하는 방에서는 방장이 다른 규칙을 고를 수 있어요. 방에 들어가면 대기실에 아래와 같은 **규칙 목록**이 보여요. 게임 중에는 설정에서 다시 볼 수 있어요.",
-      "목록에는 표준 규칙과 다른 것만 나와요. **목록에 없는 규칙은 표준 규칙과 같아요**.",
-      "**켬**은 적힌 대로 한다는 뜻이고, **끔**은 적힌 대로 하지 않는다는 뜻이에요.",
+      "목록에는 표준 규칙과 다른 것만 나와요. **목록에 없는 규칙은 표준 규칙과 같아요**. 인원은 목록의 줄이 아니라 맨 위 이름 옆에 적혀 있고, 이 단원의 방은 모두 다섯 명이 해요.",
+      "**켬**은 적힌 대로 한다는 뜻이고, **끔**은 적힌 대로 하지 않는다는 뜻이에요. 숫자가 적힌 줄은 그 숫자를 써요. 「최소 공약 14」인 방에서는 공약을 14장부터 불러요.",
     ],
     room: listOf({
       minGoal: 14,
@@ -445,6 +480,7 @@ const build = (): Step[] => [
       "표준 규칙에서는 조커콜을 당했을 때 조커가 있으면 조커만 낼 수 있어요.",
       "아래 규칙이 켜진 방에서는 **조커와 마이티 가운데 하나를 골라** 낼 수 있어요. 마이티를 내면 조커는 손에 남아요.",
       "이 규칙은 조커를 든 사람에게만 쓰여요. 조커가 없는 사람은 표준 규칙과 똑같이 내요.",
+      "아홉째 턴은 달라요. 마지막 턴에 조커를 낼 수 없는 방에서는 남은 조커를 아홉째 턴에 내야 해서, 마이티로 대신할 수 없어요.",
     ],
     room: listOf({ mightyOverridesJokerCall: true }),
   },
@@ -465,8 +501,8 @@ const build = (): Step[] => [
     title: "첫 턴과 마지막 턴에 낸 조커의 힘",
     body: [
       "조커를 낼 수 있는지와 그 조커에 힘이 있는지는 **다른 규칙**이에요. 힘이 없는 조커는 어떤 카드도 이기지 못해요.",
-      "**첫 턴**: 표준 규칙에서는 조커의 힘이 꺼져 있어요. 아래 목록처럼 힘이 켜졌다는 줄이 없으면, 첫 턴에 낸 조커는 힘이 없어요.",
-      "**마지막 턴**: 표준 규칙에서는 조커의 힘이 켜져 있어요. 그래서 힘을 끈다는 줄이 없으면, 마지막 턴에 낸 조커는 마이티 다음으로 세요.",
+      "**첫 턴**: 표준 규칙에서는 조커의 힘이 꺼져 있어요. 아래 목록처럼 힘을 켠다는 줄이 없으면, 첫 턴에 낸 조커는 힘이 없어요.",
+      "**마지막 턴**: 표준 규칙에서는 조커의 힘이 켜져 있어요. 표준 규칙으로 하면 이 턴에 조커를 낼 수 없어서 드러나지 않을 뿐이에요. 그래서 낼 수 있는 방에 힘을 끈다는 줄이 없으면, 마지막 턴에 낸 조커는 마이티 다음으로 세요.",
     ],
     room: listOf({ jokerInFirstTrick: true, jokerInLastTrick: true }),
   },
@@ -476,9 +512,9 @@ const build = (): Step[] => [
     title: "가장 낮은 공약",
     body: [
       "표준 규칙에서는 공약을 13장부터 부를 수 있어요. 목록에 **최소 공약**이 있으면 그 수부터 불러요.",
-      "아래 방에서는 12장도 부를 수 있어요. 앞사람이 공약을 부른 뒤에는 어느 방에서든 더 큰 수를 불러야 해요.",
+      "아래 방에서는 아직 아무도 공약을 부르지 않았을 때 14장부터 부를 수 있어요. 앞사람이 부른 뒤에는 표준 규칙처럼 더 큰 수를 불러야 해요.",
     ],
-    room: listOf({ minGoal: 12 }),
+    room: listOf({ minGoal: 14 }),
   },
   ...ROOM_PROBLEMS.lowest.map(quiz),
   {
@@ -486,9 +522,8 @@ const build = (): Step[] => [
     title: "노기루다는 1 적게 부르기",
     body: [
       "표준 규칙에서는 노기루다 공약도 최소 공약부터 불러요.",
-      "아래 규칙이 켜진 방에서는 **최소 공약을 부를 때** 노기루다만 1 적게 부를 수 있어요. 최소 공약이 14인 방이라면 노기루다는 13장부터예요.",
-      "주공이 된 뒤 기루다가 있는 공약을 노기루다로 바꿀 때도 1 적게 올려요. 표준 규칙에서는 2장, 이 방에서는 1장을 올려요.",
-      "앞사람이 부른 공약보다 큰 수를 불러야 하는 것은 노기루다도 같아요.",
+      "아래 규칙이 켜진 방에서는 **아직 아무도 공약을 부르지 않았다면** 노기루다는 최소 공약보다 1 적게 부를 수 있어요. 최소 공약이 14인 방이라면 노기루다는 13장부터예요.",
+      "앞사람이 부른 뒤에는 이 방의 노기루다도 더 큰 수를 불러야 해요. 목록에 「노기루다는 늘 1 적게 쳐요」가 켜져 있으면 달라요. 그 방에서는 ♥ 15장 다음에 노기루다 15장을 부를 수 있어요.",
     ],
     room: listOf({ minGoal: 14, noKirudaAdvantage: true }),
   },
@@ -498,7 +533,7 @@ const build = (): Step[] => [
     title: "첫 턴에 통하지 않는 것",
     body: [
       "표준 규칙에서는 첫 턴에도 마이티가 가장 세고, 선이 조커콜을 외칠 수 있어요. 아래처럼 **둘을 끈 방**도 있어요.",
-      "첫 턴 마이티의 힘을 끈 방에서는 첫 턴에 낸 마이티가 **보통 카드**와 같아요. 마이티가 ♠A라면 가장 높은 ♠일 뿐이라 기루다에 져요.",
+      "첫 턴 마이티의 힘을 끈 방에서는 첫 턴에 낸 마이티의 **이기는 힘**이 보통 카드와 같아요. 마이티가 ♠A라면 가장 높은 ♠일 뿐이라 기루다에 져요. 손에 선 무늬가 있어도 마이티를 낼 수 있는 것은 그대로예요.",
       "첫 턴 조커콜의 힘을 끈 방에서는 첫 턴에 조커콜을 외칠 수 없어요.",
       "둘 다 첫 턴 이야기예요. 둘째 턴부터는 표준 규칙과 같아요.",
     ],
@@ -514,20 +549,32 @@ const build = (): Step[] => [
     body: [
       "목록에는 여기서 배우지 않은 규칙도 나와요. **이름을 읽고, 켬이면 그대로 하고 끔이면 하지 않아요.**",
       "아래 방은 딜러의 포기를 꺼 두었어요. 표준 규칙에서는 딜러가 공약을 부르지 않고 포기할 수 있지만, 이 방의 딜러는 첫 차례에 공약을 꼭 불러야 해요.",
-      "이름만으로 알기 어려운 규칙은 옵션의 「규칙 자세히 보기·고치기」에 풀이가 있어요.",
+      "이름만으로 알기 어려우면 옵션의 「규칙 자세히 보기·고치기」를 보세요. 이름 아래에 풀이가 적힌 규칙도 있어요.",
     ],
     room: listOf({ firstBidderMayPass: false }),
+  },
+  {
+    kind: "explain",
+    title: "딜러, 백런, 딜미스가 적힌 줄",
+    body: [
+      "표준 규칙에서는 이번 판의 주공이 다음 판의 딜러예요. 「다음 판 딜러는 프렌드」가 켜진 방에서는 **이번 판의 프렌드**가 맡아요. 프렌드가 없던 판이면 주공이 맡아요.",
+      "「백런」이 적힌 줄은 **점수 계산**에 쓰여요. 야당이 점수 카드를 많이 가져가 백런이 되면 점수를 2배로 하는지, 몇 장부터 백런인지 정해요.",
+      "「딜미스」가 적힌 줄은 **카드를 다시 나누자고 할 수 있는 조건**만 바꿔요.",
+      "어느 줄도 카드를 내고 이기는 법은 바꾸지 않아요. 턴 중에는 건너뛰고 읽어도 돼요.",
+    ],
+    room: listOf({
+      friendLeadsNextRound: true,
+      doubleForReverseRun: true,
+      dealMiss: { ...presetRules("standard5").dealMiss, oneEyedJack: true },
+    }),
   },
   ...ROOM_PROBLEMS.mixed.map(quiz),
   {
     kind: "explain",
     title: "한눈에 정리",
     body: [
-      "옵션에서 고를 수 있는 지역 규칙이에요. 이름 끝의 「5마」는 다섯 명이 하는 규칙이라는 뜻이고, 관악컴반도 다섯 명이 해요.",
-      `${topic(regions((r) => r.jokerInFirstTrick && r.jokerInLastTrick))} 첫 턴과 마지막 턴에 조커를 낼 수 있어요. 그 조커에 두 턴 모두 힘이 있는 곳은 ${copula(regions((r) => r.jokerInFirstTrick && r.jokerEffectInFirstTrick && r.jokerInLastTrick && r.jokerEffectInLastTrick))}.`,
-      `${topic(regions((r) => !r.mightyEffectInFirstTrick))} 첫 턴에 낸 마이티에 힘이 없고, ${topic(regions((r) => !r.jokerCallEffectInFirstTrick))} 첫 턴에 조커콜을 외칠 수 없어요. ${topic(regions((r) => !r.firstBidderMayPass))} 딜러가 첫 차례에 포기할 수 없어요.`,
-      `${topic(regions((r) => r.alterJokerCall === "H3"))} 기루다가 ♣일 때 ♠3 대신 ♥3이 조커콜 카드예요. ${topic(regions((r) => r.highGoal))} 공약을 25까지 부르고, ${topic(regions((r) => !r.raise2ForKirudaChange))} 당선된 뒤 기루다를 바꿀 때 공약을 1만 올려요.`,
-      `${topic(regions((r) => r.leaderKirudaInFirstTrick))} 첫 턴의 선도 기루다를 낼 수 있고, 조커콜로 끌려 나온 조커에 힘이 있고, 프렌드가 득점하면 바로 밝혀요. ${topic(regions((r) => r.discardedPointsToOpposition))} 묻은 점수 카드를 야당이 가져가요.`,
+      "옵션에는 지역 이름이 붙은 규칙도 있어요. 외우지 않아도 돼요. 방에 들어가 **목록만 읽으면** 그 방에 맞게 둘 수 있어요.",
+      "이름에서 「마」 앞의 숫자는 인원이에요.",
     ],
     table: {
       caption:
