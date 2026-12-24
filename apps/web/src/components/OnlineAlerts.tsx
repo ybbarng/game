@@ -49,12 +49,9 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
       {before && (
         <div
           data-invalid-before
-          className={cn(
-            place,
-            "wrap-anywhere flex items-center gap-2 break-keep bg-rose-700/95 pr-1.5",
-          )}
+          className={cn(place, "flex items-center gap-2 bg-rose-700/95 pr-1.5")}
         >
-          <span role="alert">
+          <span role="alert" className="wrap-anywhere break-keep">
             <KeepJosa text={failed("앞", before)} />
           </span>
           <button
