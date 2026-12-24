@@ -300,6 +300,23 @@ export function update(prev, current, config, meta) {
       ...d,
       hits: 1 + (prev.drift?.find((p) => p.spec === d.spec)?.hits ?? 0),
     })) ?? prev.drift;
+  // 크면 남긴 실행에서 한 번도 기준을 넘지 않은 시험부터 버린다. 넘은 횟수는 그대로고 표에 「—」로 보일 뿐이다.
+  // 옛 실행부터 버리면 매일 전체 실행이 먼저 사라져, 느린 화면 시험이 많을수록 하나도 못 올린다(2026-12-24)
+  if (stateBlock({ v: 1, items, runs, firstSeen }).length > STATE_MAX_CHARS) {
+    const ever = new Set(
+      runs.flatMap((r) =>
+        Object.keys(r.times).filter(
+          (id) => r.times[id] > limits[items[id]?.kind],
+        ),
+      ),
+    );
+    runs = runs.map((r) => ({
+      ...r,
+      times: Object.fromEntries(
+        Object.entries(r.times).filter(([id]) => ever.has(id)),
+      ),
+    }));
+  }
   // 그래도 크면 옛 실행부터 버린다. 시험마다 새 기록부터 남으므로 옛 값으로 되돌아가지 않고, 전체 실행까지 버렸으면
   // lackingGroups가 모자란다고 알린다
   let state;
