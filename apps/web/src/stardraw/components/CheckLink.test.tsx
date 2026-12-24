@@ -45,16 +45,25 @@ afterEach(() => {
 
 const STARS = [3, 17, 42];
 
-/** 입상자가 보낸 별 셋을 모두 누르고, 판정을 저장하기 직전에 멈춘다. `answer`로 판정이 끝난다 */
+/**
+ * 입상자가 보낸 별 셋을 모두 누르고, 판정을 서버에 알리는 답이 오기 전에 멈춘다. `answer`로 답이 오면 판정을 저장한다.
+ * `saved`는 저장할 때의 판정들이다
+ */
 async function pickedAll() {
   const clock = new ManualClock();
   let answer!: () => void;
-  const stored = new Promise<void>((r) => {
+  const reported = new Promise<void>((r) => {
     answer = r;
   });
+  const saved: string[] = [];
   const checker = new Checker(
-    { report: async () => {} } as unknown as ConfirmRelay,
-    { list: async () => [], put: () => stored },
+    { report: () => reported } as unknown as ConfirmRelay,
+    {
+      list: async () => [],
+      put: async (s) => {
+        saved.push(s.status);
+      },
+    },
     clock,
     sitePolicy(),
   );
@@ -92,7 +101,8 @@ async function pickedAll() {
     });
   expect(play.mock.calls).toEqual([["beep"], ["beep"], ["beep"]]);
   play.mockClear();
-  return { view, session, answer };
+  expect(saved).toEqual([]);
+  return { view, saved, answer };
 }
 
 describe("입상 확인: 별 세 개 판정", () => {
@@ -104,10 +114,10 @@ describe("입상 확인: 별 세 개 판정", () => {
   });
 
   it("셋째 별을 누르고 화면을 떠나면 판정은 남고 소리는 나지 않는다", async () => {
-    const { view, session, answer } = await pickedAll();
+    const { view, saved, answer } = await pickedAll();
     view.unmount();
     await act(async () => answer());
-    expect(session.status).toBe("confirmed");
+    expect(saved).toEqual(["confirmed"]);
     expect(play).not.toHaveBeenCalled();
   });
 });

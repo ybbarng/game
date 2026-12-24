@@ -31,6 +31,9 @@ import { StardrawApp } from "./StardrawApp";
 // 2026-10-29 14:55 KST. 1회차 마감까지 한 시간
 const START = 1793253300;
 
+/** 연출을 100ms씩 감는 횟수의 상한(지금은 많아야 13번) */
+const MAX_STEPS = 500;
+
 /** 통계로 나간 이벤트 */
 const sent: { name: string; data: unknown }[] = [];
 /** 접수증 화면의 페이지 보기가 통계로 나가는지(나갈 것이면 참). 건너뛰기 표시는 지워진다 */
@@ -178,21 +181,27 @@ describe("예측서 접수", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // 마감이 가까우면 별이 하나씩 날아가지 않고 바로 용지를 낸다
     const { view, clock, wallet, submit, accept } = await picked("enter", 25);
-    /** 화면 연출 시계만 감으며 그 단추가 눌리기를 기다릴 때까지 간다 */
-    const press = async (name: RegExp) => {
-      const ready = () => {
-        const b = view.queryByRole("button", { name });
-        return b?.getAttribute("aria-disabled") === "false" ? b : null;
-      };
-      while (!ready()) await act(() => vi.advanceTimersByTimeAsync(100));
+    /** 화면 연출 시계만 감으며 기다린다. 끝내 되지 않으면 무엇을 기다렸는지로 실패한다 */
+    const until = async (what: string, done: () => boolean) => {
+      for (let step = 0; step < MAX_STEPS; step++) {
+        if (done()) return;
+        await act(() => vi.advanceTimersByTimeAsync(100));
+      }
+      throw new Error(`${what}을 기다렸지만 되지 않았다`);
+    };
+    const press = async (name: string) => {
+      const button = () => view.queryByRole("button", { name });
+      await until(
+        `「${name}」 단추가 눌리는 것`,
+        () => button()?.getAttribute("aria-disabled") === "false",
+      );
       await act(async () => {
-        fireEvent.keyDown(ready() as HTMLElement, { key: "Enter" });
+        fireEvent.keyDown(button() as HTMLElement, { key: "Enter" });
       });
     };
-    await press(/^예측서 제출$/);
-    await press(/^신분증 제출$/);
-    while (submit.mock.calls.length === 0)
-      await act(() => vi.advanceTimersByTimeAsync(100));
+    await press("예측서 제출");
+    await press("신분증 제출");
+    await until("장부에 내는 것", () => submit.mock.calls.length > 0);
     play.mockClear();
     await comeTo("/stardraw");
     await act(async () => accept());
