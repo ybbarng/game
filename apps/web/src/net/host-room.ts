@@ -588,10 +588,10 @@ export class HostRoom<
     this.subscribeGuests(match);
     this.watchEnd(match);
     this.watchClaims(match);
-    // 이 걸음으로 판이 끝난다고 약속하고 열쇠를 받던 중이면 그 걸음부터 한다.
-    const end = this.fair?.promised;
+    // 더미를 열거나 판을 끝내는 데 쓴다고 약속하고 열쇠를 받던 걸음이 있으면 그 걸음부터 한다.
+    const step = this.fair?.promised;
     const claimsFirst =
-      !!end && !match.resumePrepared(end.seat, end.action as ActionT);
+      !!step && !match.resumePrepared(step.seat, step.action as ActionT);
     if (!claimsFirst) match.refresh();
     // 발표했지만 기록에 들어가기 전에 새로고침한 청구 묶음을 다시 세운다
     for (const action of resumed.resume.waiting ?? [])

@@ -649,7 +649,8 @@ export type HwatuReplayCheck<State> =
   | { ok: false; index: number; seat: number; reason: string };
 
 /** 방장이 더미를 열며 한 약속과 기록이 다르다 */
-export const DECK_STEP_CHANGED = "방장이 더미 카드를 연 뒤에 둘 것을 바꿨어요.";
+export const DECK_STEP_CHANGED =
+  "방장이 더미 카드를 연 뒤에 다른 행동으로 바꿨어요.";
 
 /** 더미를 연 행동이 진짜 카드로는 규칙에 맞지 않는다. 그 행동을 보낸 기기 탓이다(방장이 본다) */
 const DECK_STEP_BROKEN =
@@ -657,7 +658,7 @@ const DECK_STEP_BROKEN =
 
 /** 방장이 약속 없이 더미를 열었다(예전 화면) */
 export const DECK_STEP_UNKNOWN =
-  "방장이 더미를 열 때 무엇을 두는지 알리지 않아, 그대로 뒀는지 확인하지 못했어요.";
+  "방장이 더미를 열 때 어떤 행동에 쓰는지 알리지 않아, 그대로 했는지 확인하지 못했어요.";
 
 /** 기록에 엔진이 읽지 못하는 행동이 있다 */
 const UNREADABLE_ACTION = "방장 기록에 규칙에 없는 행동이 있어요.";
@@ -702,7 +703,7 @@ function opensNextRound<
 /**
  * 판마다의 진짜 패로 기록을 처음부터 다시 돌린다. 아직 패를 모르는 판에 들어서면 거기서 멈춘다.
  * `requests`(판 → 방장이 연 더미 자리)가 있으면 더미를 엔진이 쓴 대로만 열었는지도 본다
- * (방장이 더미를 미리 열어 보거나, 남이 가져갈 카드를 자기 기기로 열지 않았는지, 연 뒤에 둘 것을 바꾸지 않았는지)
+ * (방장이 더미를 미리 열어 보거나, 남이 가져갈 카드를 자기 기기로 열지 않았는지, 연 뒤에 다른 행동으로 바꾸지 않았는지)
  */
 export function checkHwatuReplay<
   Rules,
@@ -1173,7 +1174,10 @@ export class HwatuHostTable<
         }
         if (publicSlots.length > 0) {
           if (!(await this.waitOpen(ctx.dealId, publicSlots)))
-            return { ok: false, error: "판을 멈췄어요." };
+            // 약속이 없는 것은 예전 화면이 더미를 연 저장본을 이어받았을 때뿐이다. 그때는 끝까지 기다리지 않는다.
+            return this.halted
+              ? { ok: false, error: "판을 멈췄어요." }
+              : keysLate("뒤집을 카드가 열리지 않았어요.");
           continue;
         }
       }

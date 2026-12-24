@@ -7,13 +7,17 @@ import { STANDARD_RULES } from "@game/minhwatu-engine";
 
 import { gostopRoomKit } from "@/gostop/fair-table";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
+import { closeWhenDone } from "@/net/close-when-done";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
+import type { HostRestore } from "@/net/host-store";
+import { reloadTab } from "@/net/reload-tab";
 import { holdsFromHost } from "@/net/unopened-round-fixture";
 
 import {
   type AnyGuest,
   type AnyHost,
+  hwatuHostOptions,
   playHwatu,
   setupHwatu,
 } from "./fair-room-fixture";
@@ -43,6 +47,8 @@ export const cardsOf = (host: AnyHost, seat: number) =>
 export async function untilFlip(
   { kit, rules, bot }: typeof MINHWATU | typeof GOSTOP,
   seat: number,
+  /** `oldScreen`: 방장이 더미를 어떤 행동에 쓰는지 싣지 않는다 */
+  { oldScreen = false } = {},
 ) {
   const room = await setupHwatu({
     kit,
@@ -64,7 +70,8 @@ export async function untilFlip(
   transport.send = (message, to) => {
     const view = host.match?.current() as { turn?: number } | undefined;
     if (message.k === "deck" && view?.turn === seat) flipping = true;
-    send(message, to);
+    const { by: _, ...old } = message;
+    send(oldScreen ? old : message, to);
   };
   const late = holdsFromHost(
     guest as never,
@@ -82,6 +89,35 @@ export async function untilFlip(
 }
 
 export type LateFlipRoom = Awaited<ReturnType<typeof untilFlip>>;
+
+/** 새로고침한 방장. `asSaved`는 이어받을 저장본을 바꾼다 */
+export function reloaded(
+  room: LateFlipRoom,
+  { kit, rules, bot }: typeof MINHWATU,
+  asSaved = (restore: HostRestore | null) => restore,
+): AnyHost {
+  const { net, store, tab, host, clock, random, incidents } = room;
+  if (!store || !tab) throw new Error("방장 저장소가 없다");
+  net.disconnect("host");
+  tab.reload(host);
+  const restore = asSaved(store.load());
+  const again = new HostRoom({
+    transport: net.join("host1"),
+    ...hwatuHostOptions({
+      kit,
+      rules,
+      bot,
+      botLevel: 0,
+      clock,
+      store: reloadTab(store).store,
+      random: random.child("reloaded"),
+    }),
+    ...(restore ? { restore } : {}),
+  } as never) as AnyHost;
+  again.onIncident((n) => incidents.push(n));
+  closeWhenDone(again);
+  return again;
+}
 
 /** 열쇠를 기다리는 시간이 지났다 */
 export async function waitTooLong({ host, clock }: LateFlipRoom) {
