@@ -207,8 +207,6 @@ interface DealCtx {
   inputs: Map<string, { before: string; round: number; print: string }>;
   /** 섞은 덱이 사람마다 다르다. 누가 다르게 보냈는지 가릴 수 없어, 이 판의 섞기로는 아무도 짚지 않는다 */
   split: boolean;
-  /** 내가 전에 섞은 덱을 몰라 다시 섞었다. 남들이 가진 덱과 달라, 이 판에서는 아무도 짚지 않는다 */
-  remixed: boolean;
   /** 진행 중인 사슬 */
   round: number;
   pool: number[] | null;
@@ -514,7 +512,6 @@ export class FairDevice {
       chains: new Map(),
       inputs: new Map(),
       split: false,
-      remixed: false,
       round: 0,
       pool: null,
       published: new Set(),
@@ -1041,11 +1038,7 @@ export class FairDevice {
     chains: readonly string[],
     toldOther = false,
   ): number | null {
-    if (
-      ctx.remixed ||
-      ctx.split ||
-      chains.some((key) => this.lacksPrint(ctx, key))
-    )
+    if (ctx.split || chains.some((key) => this.lacksPrint(ctx, key)))
       return null;
     if (device === 0) return device;
     return toldOther || chains.some((key) => ctx.toldChains.has(key))
@@ -1135,6 +1128,17 @@ export class FairDevice {
   ): Promise<string> {
     const ncs = ctx.devices.map((d) => state.nc.get(d) ?? "");
     return (await hash(["ncs", ...ncs])).toString(16);
+  }
+
+  /** 그 기기가 응답에 실은 `nc`의 지문이 내 것과 같은가 */
+  private async compareNonces(
+    ctx: DealCtx,
+    state: ShuffleState,
+    device: number,
+  ): Promise<void> {
+    const ncs = state.ncs.get(device);
+    if (ncs !== undefined && ncs !== (await this.noncesPrint(ctx, state)))
+      this.reportSplit(ctx);
   }
 
   /** 방금 적은 차례와 그 앞뒤가 이어지는가: 이어 한 사람이 받았다는 것과 내가 받은 것이 같은가 */
@@ -1246,15 +1250,6 @@ export class FairDevice {
     }
     const key = `${message.round}:${message.stage}:${message.index}`;
     if (ctx.chains.has(key)) {
-      // 새로고침하기 전에 섞은 열쇠가 저장되지 않아 다시 섞었는데, 돌려받은 예전 덱과 다르다. 남들은 예전 덱으로 이어 했다.
-      if (
-        relayed &&
-        from === this.id &&
-        !this.ownDecksKnown &&
-        !this.restored.has(ctx.id) &&
-        !this.sameChain(ctx, received, from)
-      )
-        ctx.remixed = true;
       // 본인에게 이미 직접 받았으면 처음 것을 쓴다. 다른 사람이 다른 것을 받았으면 이어 섞은 덱의 지문이 다르다.
       if (told || !ctx.toldChains.has(key)) return;
       // 전해 들은 것과 똑같은 것을 본인이 보냈으면 더는 방장의 말이 아니다. 다르면 다른 사람도 저마다 다른 것을 받았을 수 있다.
@@ -2126,14 +2121,13 @@ export class FairDevice {
     this.track(proving);
   }
 
-  private onShuffleProof(
+  private async onShuffleProof(
     ctx: DealCtx,
     message: Extract<FairWire, { k: "sproof" }>,
     from: number,
     told: boolean,
   ): Promise<void> {
-    if (message.stage !== "shuffle" && message.stage !== "poolShuffle")
-      return Promise.resolve();
+    if (message.stage !== "shuffle" && message.stage !== "poolShuffle") return;
     const { round, stage, commit, nonce, answers } = message;
     const state = this.shuffleState(ctx, round, stage);
     const keep = <T>(part: string, proofs: Map<number, T>, proof: T) =>
@@ -2148,14 +2142,16 @@ export class FairDevice {
     if (commit) keep("commit", state.commits, commit);
     if (typeof nonce === "string") keep("nonce", state.nonces, nonce);
     if (Array.isArray(answers)) {
-      keep("answers", state.answers, answers);
-      // 지문은 본인에게 직접 받은 것만 쓴다.
+      // 지문은 본인에게 직접 받은 것만 쓴다. 방장에게 전해 받은 같은 응답을 확인하는 중일 수 있어, 전해 받았다는 표시는
+      // 지문을 견준 뒤에 지운다(`keep`).
       if (typeof message.ncs === "string" && !told && !state.ncs.has(from)) {
         state.ncs.set(from, message.ncs);
         this.printing.add(from);
+        if (state.bits !== null) await this.compareNonces(ctx, state, from);
       }
+      keep("answers", state.answers, answers);
     }
-    return this.stepShuffle(ctx, state);
+    await this.stepShuffle(ctx, state);
   }
 
   /**
@@ -2279,9 +2275,7 @@ export class FairDevice {
       if (d === this.id) continue;
       // 도전값을 정한 `nc`가 서로 다르면 정직한 응답도 내게는 틀린다. 단계의 맨 끝 차례가 낸 `nc`는 다음 단계의 덱이 와야
       // 견줄 수 있어, 응답에 실린 지문으로 확인보다 먼저 본다. 전해 받은 응답을 확인한 뒤 본인의 지문이 올 수도 있다.
-      const ncs = state.ncs.get(d);
-      if (ncs !== undefined && ncs !== (await this.noncesPrint(ctx, state)))
-        this.reportSplit(ctx);
+      await this.compareNonces(ctx, state, d);
       if (state.checked.has(d)) continue;
       const commit = state.commits.get(d);
       const answers = state.answers.get(d);
@@ -2494,7 +2488,6 @@ export class FairDevice {
     // 그것에서 나왔을 수 있어, 증명이 늦은 사람을 짚지 않는다.
     if (
       ctx.split ||
-      ctx.remixed ||
       ctx.told.size + ctx.toldChains.size + ctx.toldProofs.size > 0
     )
       return null;
