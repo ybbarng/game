@@ -210,8 +210,8 @@ interface DealCtx {
   told: Set<string>;
   /** 본인에게 직접 받지 못하고 방장이 전해 준 사슬 결과(`chains`의 열쇠) */
   toldChains: Set<string>;
-  /** 섞기·바꾸기 증명을 방장이 전해 준 기기 */
-  toldProofs: Set<number>;
+  /** 본인에게 직접 받지 못하고 방장이 전해 준 섞기·바꾸기 증명(`proofId`) */
+  toldProofs: Set<string>;
   /** 이미 탓한 자리(같은 자리를 두 번 알리지 않는다) */
   blamed: Set<number>;
   /** 섞는 단계마다 섞기 증명 진행 */
@@ -820,14 +820,79 @@ export class FairDevice {
   }[] = [];
 
   /**
-   * 틀린 것이 나왔을 때 이 기기를 짚어도 되면 그 기기. 이 판의 덱이나 그 기기의 증명을 방장의 말로만 알면, 그 사람이
-   * 틀렸는지 방장이 다르게 전했는지 가릴 수 없어 null
+   * 틀린 것이 나왔을 때 이 기기를 짚어도 되면 그 기기. 그 판단에 쓴 덱(`chains`)이나 증명·열쇠(`toldOther`) 가운데
+   * 방장의 말로만 아는 것이 있으면, 그 사람이 틀렸는지 방장이 다르게 전했는지 가릴 수 없어 null
    */
-  private suspect(ctx: DealCtx, device: number): number | null {
+  private blamable(
+    ctx: DealCtx,
+    device: number,
+    chains: readonly string[],
+    toldOther = false,
+  ): number | null {
     if (device === 0) return device;
-    return ctx.toldChains.size > 0 || ctx.toldProofs.has(device)
+    return toldOther || chains.some((key) => ctx.toldChains.has(key))
       ? null
       : device;
+  }
+
+  /** 그 기기가 그 단계에서 받은 덱과 넘긴 덱(`chains`의 열쇠). 맨 처음 받는 덱은 모두가 알아 넣지 않는다 */
+  private chainsOf(
+    ctx: DealCtx,
+    round: number,
+    stage: Stage,
+    device: number,
+  ): string[] {
+    const index = ctx.devices.indexOf(device);
+    const last = ctx.devices.length - 1;
+    const stages = this.stagesOf(round);
+    const before = stages[stages.indexOf(stage) - 1];
+    const own = `${round}:${stage}:${index}`;
+    if (index > 0) return [`${round}:${stage}:${index - 1}`, own];
+    if (before) return [`${round}:${before}:${last}`, own];
+    return round === 0 ? [own] : [`0:relock:${last}`, own];
+  }
+
+  /**
+   * 섞기 증명이 틀렸을 때 짚을 기기. 도전값은 모두의 nonce로 정하고 nonce는 섞은 덱과 함께 온 해시(`nc`)로 확인하므로,
+   * 그 단계의 덱은 모두의 것을 본다
+   */
+  private shuffleBlame(
+    ctx: DealCtx,
+    { round, stage }: ShuffleState,
+    device: number,
+  ): number | null {
+    return this.blamable(
+      ctx,
+      device,
+      [
+        ...this.chainsOf(ctx, round, stage, device),
+        ...ctx.devices.map((_, index) => `${round}:${stage}:${index}`),
+      ],
+      ["commit", "answers"].some((part) =>
+        ctx.toldProofs.has(proofId(round, stage, device, part)),
+      ),
+    );
+  }
+
+  /** 증명을 적는다. 먼저 받은 것을 쓰고, 전해 들은 것과 똑같은 것을 본인이 보냈으면 더는 방장의 말이 아니다 */
+  private keepProof<T>(
+    ctx: DealCtx,
+    proofs: Map<number, T>,
+    id: string,
+    proof: T,
+    from: number,
+    told: boolean,
+  ): void {
+    const known = proofs.get(from);
+    if (known === undefined) {
+      proofs.set(from, proof);
+      if (told) ctx.toldProofs.add(id);
+    } else if (
+      !told &&
+      ctx.toldProofs.has(id) &&
+      JSON.stringify(known) === JSON.stringify(proof)
+    )
+      ctx.toldProofs.delete(id);
   }
 
   private onConvertProof(
@@ -837,16 +902,28 @@ export class FairDevice {
     told: boolean,
   ): void {
     if (told && ctx.cproofs.has(from)) return;
+    const id = proofId(1, "convert", from);
+    // 문제가 생겼을 때만 확인하므로, 본인이 직접 낸 것이 오면 그것을 쓴다.
+    if (told) ctx.toldProofs.add(id);
+    else ctx.toldProofs.delete(id);
     ctx.cproofs.set(from, proof);
-    if (told) ctx.toldProofs.add(from);
   }
 
   private onChain(
     ctx: DealCtx,
-    message: ChainWire,
+    received: ChainWire,
     from: number,
-    told = false,
+    relayed: boolean,
   ): Promise<void> | void {
+    // 내가 마지막으로 보낸 덱을 방장이 돌려주었으면 탭에 남긴 것을 쓴다. 방장의 말이 아니라 내가 아는 덱이다.
+    const { lastChain } = ctx;
+    const mine =
+      relayed &&
+      from === this.id &&
+      lastChain?.round === received.round &&
+      lastChain.stage === received.stage;
+    const message = mine ? lastChain : received;
+    const told = relayed && !mine;
     if (ctx.devices[message.index] !== from) {
       this.emit(
         "problem",
@@ -863,8 +940,6 @@ export class FairDevice {
         ctx.toldChains.delete(key);
       return;
     }
-    // 내가 섞어 보내지 않은 차례는 내가 섞는다.
-    if (told && from === this.id && ctx.sent && !ctx.sent.has(key)) return;
     if (told) ctx.toldChains.add(key);
     try {
       ctx.chains.set(
@@ -943,7 +1018,7 @@ export class FairDevice {
             )
               return;
             this.send(last);
-            return this.onChain(ctx, last, this.id) ?? undefined;
+            return this.onChain(ctx, last, this.id, false) ?? undefined;
           }
           const started = Date.now();
           const output = await this.compute(ctx, stage, input);
@@ -1419,7 +1494,19 @@ export class FairDevice {
         const st = this.statement(ctx, rec.device, rec.round, rec.keys);
         return st ? verifyKeys(this.g, st, rec.proof) : null;
       })();
-      if ((await rec.checked) === false) return this.suspect(ctx, rec.sender);
+      if ((await rec.checked) !== false) continue;
+      // 확인에는 열쇠 주인이 다시 잠글 때 받은 덱과 넘긴 덱을 쓴다.
+      const culprit = this.blamable(
+        ctx,
+        rec.sender,
+        this.chainsOf(
+          ctx,
+          rec.round,
+          rec.round === 0 ? "relock" : "poolRelock",
+          rec.device,
+        ),
+      );
+      if (culprit !== null) return culprit;
     }
     return null;
   }
@@ -1539,20 +1626,20 @@ export class FairDevice {
   ): Promise<void> {
     if (message.stage !== "shuffle" && message.stage !== "poolShuffle")
       return Promise.resolve();
-    const state = this.shuffleState(ctx, message.round, message.stage);
-    if (
-      told &&
-      ((message.commit && !state.commits.has(from)) ||
-        (message.nonce && !state.nonces.has(from)) ||
-        (message.answers && !state.answers.has(from)))
-    )
-      ctx.toldProofs.add(from);
-    if (message.commit && !state.commits.has(from))
-      state.commits.set(from, message.commit);
-    if (typeof message.nonce === "string" && !state.nonces.has(from))
-      state.nonces.set(from, message.nonce);
-    if (Array.isArray(message.answers) && !state.answers.has(from))
-      state.answers.set(from, message.answers);
+    const { round, stage, commit, nonce, answers } = message;
+    const state = this.shuffleState(ctx, round, stage);
+    const keep = <T>(part: string, proofs: Map<number, T>, proof: T) =>
+      this.keepProof(
+        ctx,
+        proofs,
+        proofId(round, stage, from, part),
+        proof,
+        from,
+        told,
+      );
+    if (commit) keep("commit", state.commits, commit);
+    if (typeof nonce === "string") keep("nonce", state.nonces, nonce);
+    if (Array.isArray(answers)) keep("answers", state.answers, answers);
     return this.stepShuffle(ctx, state);
   }
 
@@ -1596,7 +1683,12 @@ export class FairDevice {
             "problem",
             ctx.id,
             "섞을 때 건 값과 다른 nonce를 공개했어요(섞기 증명).",
-            this.suspect(ctx, d),
+            this.blamable(
+              ctx,
+              d,
+              [`${state.round}:${state.stage}:${ctx.devices.indexOf(d)}`],
+              ctx.toldProofs.has(proofId(state.round, state.stage, d, "nonce")),
+            ),
           );
           return;
         }
@@ -1683,7 +1775,7 @@ export class FairDevice {
             "problem",
             ctx.id,
             "섞기 증명이 맞지 않아요(섞을 때 카드를 바꿨어요).",
-            this.suspect(ctx, d),
+            this.shuffleBlame(ctx, state, d),
           );
       });
     }
@@ -1826,11 +1918,7 @@ export class FairDevice {
     use: (culprit: { device: number; reason: string } | null) => void,
   ): void {
     this.whenProofsDone(ctx, () =>
-      this.track(
-        this.findChainCulprit(ctx).then((found) =>
-          use(found && this.suspect(ctx, found.device) !== null ? found : null),
-        ),
-      ),
+      this.track(this.findChainCulprit(ctx).then(use)),
     );
   }
 
@@ -1843,7 +1931,7 @@ export class FairDevice {
   ): Promise<{ device: number; reason: string } | null> {
     for (const state of ctx.shuffles.values())
       for (const [d, check] of state.checked)
-        if (!(await check))
+        if (!(await check) && this.shuffleBlame(ctx, state, d) !== null)
           return {
             device: d,
             reason: "섞기 증명이 맞지 않아요(섞을 때 카드를 바꿨어요).",
@@ -1855,12 +1943,21 @@ export class FairDevice {
         const st = this.convertStatement(ctx, d, (slot) =>
           ctx.ledger.keys.get(slot)?.get(d),
         );
-        if (st && !(await verifyKeys(this.g, st, proof)))
+        if (!st || (await verifyKeys(this.g, st, proof))) continue;
+        const told =
+          ctx.toldProofs.has(proofId(1, "convert", d)) ||
+          ctx.pool.some((slot) => ctx.told.has(`${slot}:${d}`));
+        const chains = this.chainsOf(ctx, 1, "convert", d);
+        if (this.blamable(ctx, d, chains, told) !== null)
           return {
             device: d,
             reason: "다시 섞을 카드를 바꿀 때 값을 바꿨어요(바꾸기 증명 실패).",
           };
       }
+    // 아래는 「조작이 있었고 나머지는 모두 증명했다」에서 거꾸로 찾는다. 방장의 말로만 아는 것이 하나라도 있으면 조작이
+    // 그것에서 나왔을 수 있어, 증명이 늦은 사람을 짚지 않는다.
+    if (ctx.told.size + ctx.toldChains.size + ctx.toldProofs.size > 0)
+      return null;
     const missing = new Map<number, string>();
     for (const state of ctx.shuffles.values()) {
       // 도전값 전: 약속이 다 모였으면 nonce를 공개하지 않은 기기, 아니면 약속을 내지 않은 기기
@@ -1906,6 +2003,16 @@ export class FairDevice {
 
 function isShuffleStage(stage: Stage): stage is "shuffle" | "poolShuffle" {
   return stage === "shuffle" || stage === "poolShuffle";
+}
+
+/** 기기 하나가 그 단계에서 낸 증명 하나(`DealCtx.toldProofs`) */
+function proofId(
+  round: number,
+  stage: Stage,
+  device: number,
+  part = "proof",
+): string {
+  return `${round}:${stage}:${device}:${part}`;
 }
 
 /** 단계별 V 자리. 다시 잠그기는 예전처럼 `${round}:${index}` */
