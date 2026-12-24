@@ -7,7 +7,7 @@ import type { EndExample, EndScene } from "./endgame-lessons";
 
 /**
  * 다섯 손을 보이는 문제가 가르치는 개념. 문제마다 하나이고, 그 개념만 모르는 풀이는 틀린다(power-ideas-suite.ts).
- * 상대편 조커에 외치기, 외치지 않기, 마이티 나오게 하기, 같은 무늬가 더 있으면 마이티가 나오지 않는 것, 센 카드 지금 쓰기, 센 카드 아끼기
+ * 상대편 조커에 외치기, 외치지 않기, 마이티가 나오게 하기, 같은 무늬가 더 있으면 마이티가 나오지 않는 것, 센 카드 지금 쓰기, 센 카드 아끼기
  */
 export type PowerConcept =
   | "call"

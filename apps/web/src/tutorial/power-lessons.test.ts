@@ -75,6 +75,7 @@ import {
 import {
   POWER_IDS,
   POWER_PAIRS,
+  POWER_SITUATIONS,
   type PowerId,
   type PowerPair,
 } from "./power-pairs-suite";
@@ -227,7 +228,7 @@ describe("쪽이 말하는 자리와 판이 같다", () => {
       }
   });
 
-  it("마이티 나오게 하기 쪽: 상대편에게 남은 마이티 무늬가 마이티뿐일 때만 답이 그 무늬이고, 두 경우가 모두 있다", () => {
+  it("마이티가 나오게 하기 쪽: 상대편에게 남은 마이티 무늬가 마이티뿐일 때만 답이 그 무늬이고, 두 경우가 모두 있다", () => {
     const answers = [
       POWER_EXAMPLES.pull,
       ...QUIZZES.filter((q) => q.page === "pull").map((q) => q.problem),
@@ -651,8 +652,15 @@ describe("두 갈래 비교 기록", () => {
     expect(text).toContain(
       "프렌드 카드가 조커인 판에서는 야당은 외치고 주공은 외치지 않는 쪽이 나았어요.",
     );
+    for (const id of [
+      "friendMightyRich",
+      "friendMightyPoor",
+      "foeJokerRich",
+      "foeJokerPoor",
+    ] as const)
+      expect(POWER_SITUATIONS[id].friend, id).toBe("mighty");
     expect(text).toContain(
-      "다른 카드로는 이길 수 없는 턴에 점수 카드가 두 장 이상 나왔을 때 쓰는 쪽이 나았어요. 프렌드는 야당이 이기고 있을 때, 야당은 주공이 이기고 있을 때를 비교했어요. 판의 앞쪽에서 한 장 이하면 야당은 조커를 아끼는 쪽이 나았어요.",
+      "프렌드 카드가 마이티인 판에서 비교했어요. 다른 카드로는 이길 수 없는 턴에 점수 카드가 두 장 이상 나왔을 때 쓰는 쪽이 나았어요. 프렌드는 야당이 이기고 있을 때, 야당은 주공이 이기고 있을 때를 비교했어요. 판의 앞쪽에서 한 장 이하면 야당은 조커를 아끼는 쪽이 나았어요.",
     );
   });
 
@@ -853,7 +861,10 @@ describe("풀이 글의 카드", () => {
     "아홉",
     "열",
   ];
-  const COUNT = `(${COUNTS.join("|")}) 장`;
+  /** 「세 장」과 「3장」을 모두 읽는다(「1.4장」 같은 평균은 아니다) */
+  const COUNT = `(${COUNTS.join("|")}|(?<![\\d.])\\d+) ?장`;
+  const countOf = (said: string) => Number(said) || COUNTS.indexOf(said) + 1;
+  const countsIn = (text: string) => [...text.matchAll(new RegExp(COUNT, "g"))];
   /** 「나온 점수 카드는 ◆Q와 ◆K 」, 「나온 」 바로 뒤의 장수 */
   const OUT = new RegExp(
     `나온 (?:점수 카드[는가]? )?(?:${CARD}(?:[와과] ${CARD})* )?$`,
@@ -883,8 +894,8 @@ describe("풀이 글의 카드", () => {
         turns = word[1](tricks.length);
         continue;
       }
-      for (const m of part.matchAll(new RegExp(COUNT, "g"))) {
-        const said = COUNTS.indexOf(m[1] as string) + 1;
+      for (const m of countsIn(part)) {
+        const said = countOf(m[1] as string);
         const before = part.slice(0, m.index);
         const after = part.slice(m.index);
         const [, than] =
@@ -900,13 +911,13 @@ describe("풀이 글의 카드", () => {
         );
         const real = () => {
           // 여당은 공약까지, 야당은 공약보다 한 장 적은 데까지 모자란 수
-          if (/^\S+ 장이 모자라/.test(after))
+          if (/^\S+? ?장이 모자라/.test(after))
             return side * (goal - now) + (side < 0 ? 1 : 0);
-          if (/^\S+ 장이 적어요/.test(after)) return side * (versus - now);
-          if (/^\S+ 장(?:이 많아요| 늘어요)/.test(after))
+          if (/^\S+? ?장이 적어요/.test(after)) return side * (versus - now);
+          if (/^\S+? ?장(?:이 많아요| 늘어요)/.test(after))
             return side * (now - versus);
           // 내 차례 전에 나온 점수 카드
-          if (OUT.test(before) || /^\S+ 장이나 나왔/.test(after))
+          if (OUT.test(before) || /^\S+? ?장이나 나왔/.test(after))
             return pointsOf(start.trick.plays);
           return turns.reduce(
             (sum, t) => sum + pointsOf(tricks[t]?.plays ?? []),
@@ -1001,6 +1012,7 @@ describe("풀이 글의 카드", () => {
     for (const text of at.body) {
       // 결과 문장이 없는 문단이 말하는 장수는 이미 나온 점수 카드 수뿐이다
       const { trick } = endStateOf(replayGame(scene.game));
+      let counted = 0;
       for (const [, out, said] of text.matchAll(
         new RegExp(
           `나온 점수 카드는 (${CARD}(?:[와과] ${CARD})*) ${COUNT}`,
@@ -1009,12 +1021,18 @@ describe("풀이 글의 카드", () => {
       )) {
         const points = pointCards(trick.plays.map((p) => p.card));
         expect(cardsIn(out as string).sort(), text).toEqual(points);
-        expect(COUNTS.indexOf(said as string) + 1, text).toBe(points.length);
+        expect(countOf(said as string), text).toBe(points.length);
+        counted++;
       }
       const same = Object.entries(scene.lines).filter(([, line]) =>
         text.includes(resultLine(scene.game, line)),
       );
-      if (same.length === 0) continue;
+      if (same.length === 0) {
+        // 견주지 못한 장수가 남지 않는다. 표를 읽는 법의 장수는 아래 시험이 본다
+        if (!text.startsWith("표 위의"))
+          expect(countsIn(text), text).toHaveLength(counted);
+        continue;
+      }
       const lines =
         same.length === 1
           ? same
@@ -1025,7 +1043,7 @@ describe("풀이 글의 카드", () => {
         .replace(resultLine(scene.game, line), "")
         .replace(/마이티는 [♠◆]A/, "");
       follow(said, scene, line);
-      countCards(said, scene, line);
+      expect(countCards(said, scene, line), text).toBe(countsIn(said).length);
       followed++;
     }
     expect(followed).toBeGreaterThanOrEqual(2);
