@@ -126,7 +126,7 @@ function BoardArchiveView({
   const name = (seat: number) =>
     seat === archive.seat ? "나" : (archive.seatNames?.[seat] ?? "컴퓨터");
   return (
-    <main className="min-h-dvh bg-[#1c1917] px-4 py-6 text-white">
+    <main className="wrap-anywhere min-h-dvh break-keep bg-[#1c1917] px-4 py-6 text-white">
       <div className="mx-auto flex max-w-xl flex-col gap-4">
         <button
           type="button"
@@ -206,7 +206,7 @@ function CardArchiveView({
     );
 
   return (
-    <main className="min-h-dvh bg-slate-950 px-4 py-6 text-white">
+    <main className="wrap-anywhere min-h-dvh break-keep bg-slate-950 px-4 py-6 text-white">
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <button

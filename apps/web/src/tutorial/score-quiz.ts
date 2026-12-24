@@ -7,14 +7,16 @@
  */
 import type { Goal } from "@game/mighty-engine";
 
+import { shownMoney } from "@/game/shown-money";
 import type { AsksStandard } from "./standard-rules";
 
 /** 자리 번호 순서의 이름. 0번이 나 */
 export const SEATS = ["나", "민준", "서연", "지호", "하린"] as const;
 
-/** 게임을 시작할 때 한 사람이 가진 점수(엔진 `STARTING_MONEY`). 화면의 돈은 이 값의 10배다 */
+/** 게임을 시작할 때 한 사람이 가진 점수(엔진 `STARTING_MONEY`) */
 export const START = 100;
-export const COIN = 10;
+/** 점수 1이 화면에서 얼마인가 */
+export const COIN = shownMoney(1);
 
 export interface ScoreScene {
   goal: Goal;

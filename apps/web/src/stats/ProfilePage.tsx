@@ -192,7 +192,7 @@ export function ProfilePage() {
   };
 
   return (
-    <main className="min-h-dvh bg-slate-950 px-4 py-6 text-white">
+    <main className="wrap-anywhere min-h-dvh break-keep bg-slate-950 px-4 py-6 text-white">
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <header className="flex flex-col gap-4 rounded-3xl bg-[linear-gradient(135deg,#14532d_0%,#0f172a_70%)] p-5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
@@ -222,7 +222,7 @@ export function ProfilePage() {
               </span>
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <h1 className="truncate font-black text-2xl">
+              <h1 className="font-black text-2xl">
                 {name || "이름 없는 플레이어"}
               </h1>
               <div className="text-sm text-white/70">
