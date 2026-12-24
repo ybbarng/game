@@ -9,9 +9,9 @@ import { HOST_LEFT_UNREAD } from "@/net/audit-text";
 import { settleOwnAudit } from "@/net/own-audit";
 import { omokKit } from "@/omok/kit";
 
-import { heldStats } from "./pending";
+import { type HeldStats, heldStats } from "./pending";
 import { StatsRecorder, type StatsTarget } from "./recorder";
-import { loadStats } from "./records";
+import { loadStats, type RoundRecord } from "./records";
 
 beforeEach(() => {
   localStorage.clear();
@@ -72,6 +72,41 @@ describe("검증을 기다리는 참가자 기록", () => {
     await settleOwnAudit(KEY, null);
     expect(counts()).toEqual({ rounds: 2, games: 1 });
     expect(loadStats().games[0]).toMatchObject({ id: KEY, mode: "online" });
+  });
+
+  it("검증이 다시 계산한 기록이 있으면, 끝난 때와 같이 한 사람만 담은 것을 쓰고 나머지는 그 값으로 넣는다", async () => {
+    playToEnd(openMatch({ ...guest, people: () => ["민수"] }));
+    const held = heldStats(KEY) as HeldStats;
+    const again = (r: RoundRecord): RoundRecord => {
+      const { with: _, ...rest } = r;
+      return { ...rest, at: 0, data: { ...(r.data as object), moves: 31 } };
+    };
+    await settleOwnAudit(KEY, null, undefined, {
+      rounds: held.rounds.map(again),
+      games: held.games,
+      whole: true,
+    });
+    expect(loadStats().rounds).toEqual(
+      held.rounds.map((r) => ({
+        ...r,
+        with: ["민수"],
+        data: { ...(r.data as object), moves: 31 },
+      })),
+    );
+  });
+
+  it("열리지 않은 카드가 있어 끝까지 다시 계산하지 못했으면 화면으로 담은 기록을 그대로 넣는다", async () => {
+    playToEnd(openMatch(guest));
+    const held = heldStats(KEY) as HeldStats;
+    await settleOwnAudit(KEY, null, undefined, {
+      rounds: held.rounds.slice(0, 1),
+      games: [],
+      whole: false,
+    });
+    expect(loadStats()).toMatchObject({
+      rounds: held.rounds,
+      games: held.games,
+    });
   });
 
   it("검증이 실패한 게임은 판도 게임도 내 기록에 넣지 않는다", async () => {

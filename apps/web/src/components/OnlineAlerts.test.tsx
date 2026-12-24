@@ -157,12 +157,26 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
       <BoardOnlineAlerts
         invalid={null}
         reconnecting={true}
-        hostLeft={true}
+        hostLeft="left"
         onExit={onExit}
       />,
     );
     expect(screen.queryByText(/다시 연결하는 중/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "처음으로" }));
     expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it("내 연결이 끊긴 것이면 방장이 나갔다고 하지 않는다", () => {
+    render(
+      <BoardOnlineAlerts
+        invalid={null}
+        reconnecting={false}
+        hostLeft="offline"
+        onExit={() => {}}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe(
+      "내 연결이 끊긴 뒤 방장과 다시 이어지지 않았어요.처음으로",
+    );
   });
 });

@@ -11,7 +11,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadAuditHistory } from "@/net/audit-history";
 import { isHostLeftFailure } from "@/net/audit-text";
+import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
+import { useRematch } from "@/net/rematch-store";
 import { roomRandom } from "@/net/room-random-fixture";
 import { endRoomSession } from "@/net/room-session";
 import { MemoryNetwork } from "@/net/transport";
@@ -66,8 +68,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 방장이 연 오목 방에 이 화면으로 들어가 대국을 시작한다. `spoil`은 시작하기 전에 방장 기기를 고친다 */
-async function play(spoil: (host: HostRoom<never>) => void = () => {}) {
+/** 방장이 연 오목 방의 대기실에 이 화면으로 앉는다. `spoil`은 들어가기 전에 방장 기기를 고친다 */
+async function sit(spoil: (host: HostRoom<never>) => void = () => {}) {
   const host = new HostRoom({
     kit: omokKit,
     transport: (net.current as MemoryNetwork).join("host"),
@@ -79,6 +81,8 @@ async function play(spoil: (host: HostRoom<never>) => void = () => {}) {
     testRandom: roomRandom("host-back").host,
   });
   spoil(host as never);
+  // 초대 링크로 들어온다(방장 지문이 주소에 있다)
+  window.history.replaceState(null, "", `/?k=${await host.fingerprint()}`);
   const screen = render(
     <RoomScreen
       game={omokOnline}
@@ -92,6 +96,12 @@ async function play(spoil: (host: HostRoom<never>) => void = () => {}) {
   await until(() => omokSession.guest !== null, "방에 들어가기");
   net.current?.reconnect("guest");
   await until(() => omokSession.guest?.seat != null, "자리");
+  return { host, screen };
+}
+
+/** 이 화면으로 들어가 대국을 시작한다 */
+async function play(spoil?: (host: HostRoom<never>) => void) {
+  const { host } = await sit(spoil);
   await host.start();
   await until(() => omokSession.guest?.match != null, "첫 화면");
   return host;
@@ -123,6 +133,43 @@ async function finish(host: Awaited<ReturnType<typeof play>>) {
     "게임 끝 화면",
   );
 }
+
+describe("방 화면: 대기실에서 방장과 끊기면", () => {
+  it("자리가 없다는 말을 들은 뒤 다시 앉으면, 다시 연결하는 중이라는 알림 없이 대기실로 돌아온다", async () => {
+    const network = net.current as MemoryNetwork;
+    const { host, screen } = await sit();
+    network.disconnect("guest");
+    await until(() => host.lobby().seats[1]?.kind !== "guest", "빈자리");
+    expect(screen.queryByText(/다시 연결하는 중/)).not.toBeNull();
+    const other = new GuestRoom({
+      kit: omokKit,
+      transport: network.join("other"),
+      clock,
+      name: "다른 친구",
+      token: null,
+      testRandom: roomRandom("host-back").guest(1),
+    });
+    await until(() => other.seat !== null, "다른 친구");
+    network.reconnect("guest");
+    await until(() => screen.queryByText(/자리가 다 찼거나/) !== null, "거절");
+
+    other.leave();
+    await until(() => host.lobby().seats[1]?.kind !== "guest", "빈자리");
+    network.disconnect("guest");
+    network.reconnect("guest");
+    await until(() => screen.queryByText(/자리가 다 찼거나/) === null, "앉음");
+    expect(screen.queryByText(/다시 연결하는 중/)).toBeNull();
+    expect(useRematch.getState().role).toBe("guest");
+  });
+
+  it("내 인터넷이 끊긴 것이면 방장이 나갔다고 하지 않는다", async () => {
+    const { screen } = await sit();
+    window.dispatchEvent(new Event("offline"));
+    await loseHost();
+    expect(screen.queryByText("방장이 방을 나갔어요.")).toBeNull();
+    screen.getByText("내 연결이 끊긴 뒤 방장과 다시 이어지지 않았어요.");
+  });
+});
 
 describe("방 화면: 끊겼던 방장이 돌아오면", () => {
   it("무효를 거두고, 마친 게임을 내 기록에 넣는다", async () => {

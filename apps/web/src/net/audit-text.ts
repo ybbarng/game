@@ -9,6 +9,22 @@ export const HOST_LEFT_UNREAD =
 export const OWN_OFFLINE_UNREAD =
   "내 연결이 끊긴 뒤 방장과 다시 이어지지 않아 기록을 받지 못했어요.";
 
+/** 방장과 더 이어지지 않는 까닭. 내 기기의 인터넷이 끊긴 뒤로 방장의 말을 듣지 못했으면 `offline` */
+export type HostLeft = "left" | "offline";
+
+const OFFLINE = "내 연결이 끊긴 뒤 방장과 다시 이어지지 않았어요.";
+
+/** 그 까닭을 알리는 글. 내 연결이 끊긴 때는 방장이 나갔는지 모르고, 다시 이어지면 이어서 할 수 있다 */
+export const HOST_LEFT_TEXTS: Readonly<
+  Record<HostLeft, { playing: string; lobby: string }>
+> = {
+  left: {
+    playing: "방장이 방을 나가 게임이 끝났어요.",
+    lobby: "방장이 방을 나갔어요.",
+  },
+  offline: { playing: OFFLINE, lobby: OFFLINE },
+};
+
 /** 방장이 돌아오면 거둘 실패인가(`나: 까닭` 꼴의 글도 본다). 다른 까닭의 실패는 거두지 않는다 */
 export const isHostLeftFailure = (failure: string | null | undefined) =>
   failure != null &&

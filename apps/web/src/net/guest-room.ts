@@ -32,7 +32,11 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import { stoppedView } from "@/game/stopped-view";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
-import { HOST_LEFT_UNREAD, OWN_OFFLINE_UNREAD } from "./audit-text";
+import {
+  HOST_LEFT_UNREAD,
+  type HostLeft,
+  OWN_OFFLINE_UNREAD,
+} from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
 import type { ClaimsResolved } from "./claim";
 import { ClaimHub, type ScreenArrival } from "./claim-hub";
@@ -581,9 +585,10 @@ export interface GuestEvents<
   kicked: () => void;
   chat: (message: ChatMessage) => void;
   report: (report: AuditReport) => void;
-  hostLeft: () => void;
+  hostLeft: (why: HostLeft) => void;
   connection: (state: ConnectionState) => void;
-  audit: (result: AuditResult) => void;
+  /** 이 게임의 검증 결과. `checked`는 다시 계산해 문제가 없던 기록(실패했으면 null) */
+  audit: (result: AuditResult, checked: ArchiveSource | null) => void;
   /** 부정 알림. `own`이면 내 기기가 찾은 것이다 */
   incident: (notice: {
     reporter: number;
@@ -998,8 +1003,9 @@ export class GuestRoom<
   private ownCommits: Extract<FairMessage, { k: "sproof" }>[] = [];
   /** 일반 판: 게임 끝 검증 중인 복기용 기록 */
   private pendingArchive: ArchiveSource | null = null;
+  /** 멘탈 포커 판: 게임 끝 검증에서 다시 계산한 기록(`finishAudit`이 결과와 함께 알린다) */
+  private fairChecked: ArchiveSource | null = null;
 
-  /** 멘탈 포커 판: 검증을 통과한 기록과 판별 실제 패를 복기용으로 알린다 */
   /** 복기용 기록에 남길 방장 컴퓨터의 계획 판 번호(컴퓨터가 있는 방만) */
   private archiveBotPlan(): { botPlan?: number } {
     const lobby = this.lobby;
@@ -1008,12 +1014,13 @@ export class GuestRoom<
       : {};
   }
 
+  /** 멘탈 포커 판: 검증을 통과한 기록과 판별 실제 패를 복기용으로 알린다 */
   private emitArchive(
     rules: unknown,
     seed: number,
     log: readonly FairLogged[],
-  ): void {
-    if (!this.fair) return;
+  ): ArchiveSource | null {
+    if (!this.fair) return null;
     const source: ArchiveSource = {
       rules,
       seed,
@@ -1027,6 +1034,7 @@ export class GuestRoom<
       ),
     };
     for (const l of this.listeners.archive) l(source);
+    return source;
   }
   /** 진행을 만들기 전에 온 멘탈 포커 메시지 */
   private readonly fairEarly: HeldFair[] = [];
@@ -1198,6 +1206,7 @@ export class GuestRoom<
     this.reconnectTimer?.();
     this.reconnectTimer = null;
     this.hearEnd();
+    const why = this.wentOffline ? "offline" : "left";
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 나갔다(모의 침투 A2). 받은 기록을 확인하는 중이면 그 결과를 기다린다.
     if (this.match && !this.audited && !this.endHeard) {
       this.audited = true;
@@ -1205,10 +1214,10 @@ export class GuestRoom<
       // 잠깐 끊긴 방장이 돌아오면 다시 확인한다. 그래서 내 화면에만 알린다.
       this.tellAudit({
         ok: false,
-        reason: this.wentOffline ? OWN_OFFLINE_UNREAD : HOST_LEFT_UNREAD,
+        reason: why === "offline" ? OWN_OFFLINE_UNREAD : HOST_LEFT_UNREAD,
       });
     }
-    for (const l of this.listeners.hostLeft) l();
+    for (const l of this.listeners.hostLeft) l(why);
   }
 
   /** 들어가겠다고 청한다. `again`이면 앞서 보낸 값을 그대로 써서, 늦게 온 앞 환영도 받는다 */
@@ -2135,6 +2144,7 @@ export class GuestRoom<
         this.reconnectTimer = null;
         const restarted = this.lastHostId !== null && this.lastHostId !== from;
         this.hostId = from;
+        this.wentOffline = false;
         this.hostGone = false;
         this.lastHostId = from;
         // 새로고침해 다시 들어왔는데 방은 한 판 더로 뒤 게임을 하고 있다(기록 열쇠·멘탈 포커 꼬리표가 그 게임 것).
@@ -2446,11 +2456,12 @@ export class GuestRoom<
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
     if (result.ok && this.pendingArchive)
       for (const l of this.listeners.archive) l(this.pendingArchive);
+    const source = result.ok ? (this.pendingArchive ?? this.fairChecked) : null;
     // 확인하는 사이 새 자리에 앉았으면(`takeNewSeat`) 결과만 알리고, 새 게임의 끝으로 적지 않는다.
-    if (!this.endHeard) return this.report(result);
+    if (!this.endHeard) return this.report(result, source);
     this.audited = true;
     this.endedMidway = result.ok && result.midway === true;
-    this.report(result);
+    this.report(result, source);
     // 결과를 알린 뒤에 남긴다: 확인하는 동안 새로고침하면 끝 기록을 다시 받아 처음부터 확인한다. 도중에 끝난 게임은 끝난
     // 것으로 남기지 않는다(`beginRematch`).
     if (this.startFacts && !this.startFacts.over && !this.endedMidway) {
@@ -2496,13 +2507,19 @@ export class GuestRoom<
   }
 
   /** 이 게임의 검증 결과를 내 화면에 알린다 */
-  private tellAudit(result: AuditResult): void {
-    for (const l of this.listeners.audit) l(result);
+  private tellAudit(
+    result: AuditResult,
+    checked: ArchiveSource | null = null,
+  ): void {
+    for (const l of this.listeners.audit) l(result, checked);
   }
 
   /** 이 게임의 검증 결과를 화면에 알리고, 방장을 거치지 않고 모두에게도 알린다 */
-  private report(result: AuditResult): void {
-    this.tellAudit(result);
+  private report(
+    result: AuditResult,
+    checked: ArchiveSource | null = null,
+  ): void {
+    this.tellAudit(result, checked);
     if (this.seat === null) return;
     const report: AuditReport = {
       t: "auditReport",
@@ -2573,6 +2590,7 @@ export class GuestRoom<
     this.seedCheck = null;
     this.ownCommits = [];
     this.pendingArchive = null;
+    this.fairChecked = null;
     this.fairEarly.length = 0;
     this.match = null;
     this.screenQueue.length = 0;
@@ -2629,7 +2647,8 @@ export class GuestRoom<
     const verdict = await this.verdictOf(input, (p) => {
       last = p.last as View | undefined;
     });
-    if (verdict.ok) this.emitArchive(input.rules, input.seed, log);
+    if (verdict.ok)
+      this.fairChecked = this.emitArchive(input.rules, input.seed, log);
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return this.passed(
       this.endOf(log, last),

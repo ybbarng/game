@@ -44,6 +44,8 @@ import {
   auditCaveat,
   auditChatText,
   auditNotice,
+  HOST_LEFT_TEXTS,
+  type HostLeft,
   isHostLeftFailure,
 } from "@/net/audit-text";
 import { useChat } from "@/net/chat";
@@ -78,7 +80,12 @@ import {
   testVoteDelayMs,
 } from "@/net/session";
 import { randomId } from "@/net/transport";
-import { type ArchiveTarget, saveGuestArchive } from "@/review/recorder";
+import {
+  type ArchiveSource,
+  type ArchiveTarget,
+  saveGuestArchive,
+} from "@/review/recorder";
+import { checkedStats } from "@/stats/checked";
 import { sessionPeople } from "@/stats/people";
 import type { StatsTarget } from "@/stats/recorder";
 
@@ -114,7 +121,7 @@ const CLEAR_OF_START =
 /** 방 화면이 게임 저장소에서 쓰는 부분(모든 게임 저장소가 갖췄다) */
 export interface RoomStore {
   reconnecting: boolean;
-  hostLeft: boolean;
+  hostLeft: HostLeft | false;
   /** 내 기기의 판 끝 검증이 실패했으면 그 사유(이 게임은 무효) */
   invalid: string | null;
   offlineSeats: number[];
@@ -373,9 +380,14 @@ export function RoomScreen<
    * 판 끝 검증 결과를 채팅에 남긴다. 게임을 무효로 표시하는 것은 **내 기기의 검증**뿐이다.
    * 다른 사람의 실패 알림은 그 사람의 주장으로만 보여 준다. 판 끝 기록은 모두 같은 것을 받으므로,
    * 남이 거짓으로 "실패"라고 알려 게임을 무효로 만드는 것을 막는다(모의 침투 B3). 내 검증인지는 `own`으로만 가린다
-   * (이름 「나」로 가리면 이름을 「나」로 지은 참가자의 주장이 내 검증이 된다).
+   * (이름 「나」로 가리면 이름을 「나」로 지은 참가자의 주장이 내 검증이 된다). `source`는 내 검증이 다시 계산한 기록이다
    */
-  const onAuditReport = (who: string, own: boolean, result: AuditOutcome) => {
+  const onAuditReport = (
+    who: string,
+    own: boolean,
+    result: AuditOutcome,
+    source: ArchiveSource | null = null,
+  ) => {
     useChat.getState().receive({
       id: randomId(8),
       seat: -1,
@@ -392,8 +404,16 @@ export function RoomScreen<
       // 방장이 나간 것으로 봤던 결과는 이번 결과로 바꾼다(그 뒤 새로고침해 돌아왔어도 남은 표시를 지운다).
       takeBackHostLeft(roomGameKey(roomCode, gameNo));
       recordAudit(roomGameKey(roomCode, gameNo), failure, result);
-      // 기다리던 내 기록을 확정하거나(통과) 버린다(실패, 복기에는 무효 표시).
-      void settleOwnAudit(statsFor(gameNo).key, failure, result.unchecked);
+      // 기다리던 내 기록을 확정하거나(통과, 다시 계산한 값으로) 버린다(실패, 복기에는 무효 표시).
+      const target = statsFor(gameNo);
+      const checked =
+        source && checkedStats(kit, source, session.guest?.seat ?? 0, target);
+      void settleOwnAudit(
+        target.key,
+        failure,
+        result.unchecked,
+        checked ?? undefined,
+      );
     }
   };
 
@@ -580,19 +600,21 @@ export function RoomScreen<
         let cleared: (() => void) | null = null;
         guest.on("full", () => {
           setPhase("full");
-          if (guest.seat === null) return;
-          // 앉아 있던 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알리고, 지운 결과를 되살린다.
+          useStore.setState({ reconnecting: false });
+          if (guest.match === null && cleared === null) return;
+          // 게임을 한 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알리고, 지운 결과를 되살린다.
           useRematch.setState({ role: "left" });
           cleared?.();
           cleared = null;
         });
         guest.on("kicked", () => {
           setPhase("kicked");
+          useStore.setState({ reconnecting: false });
           useRematch.setState({ role: null });
         });
         useRematch.setState({ role: "guest", busy: false, start: null });
-        guest.on("hostLeft", () => {
-          useStore.setState({ hostLeft: true, reconnecting: false });
+        guest.on("hostLeft", (why) => {
+          useStore.setState({ hostLeft: why, reconnecting: false });
           // 방장이 나갔으니 한 판 더를 기다리지 않는다.
           useRematch.setState({ role: null });
         });
@@ -628,7 +650,7 @@ export function RoomScreen<
             useRematch.setState({ role: null });
           }
         });
-        guest.on("audit", (result) => {
+        guest.on("audit", (result, checked) => {
           const texts = game.auditNotice ?? {
             title: "기록 확인",
             ok: "진행에 문제가 없어요.",
@@ -637,7 +659,7 @@ export function RoomScreen<
           useStore.setState({
             notice: auditNotice(result, texts.title, texts.ok),
           });
-          onAuditReport("나", true, result);
+          onAuditReport("나", true, result, checked);
         });
         guest.on("report", (r) => onAuditReport(r.name, false, r));
         if (game.fair) {
@@ -773,7 +795,7 @@ export function RoomScreen<
                 className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm"
               >
                 {hostLeft
-                  ? "방장이 방을 나갔어요."
+                  ? HOST_LEFT_TEXTS[hostLeft].lobby
                   : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
               </p>
             )}
