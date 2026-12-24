@@ -28,6 +28,7 @@ import type { Bot } from "./bot";
 import { bestKiruda, cardKeepValue, estimatePoints, KIRUDAS } from "./hand";
 import { jokerCallChance } from "./joker-call";
 import { isRulingSelf, relationTo } from "./sides";
+import { lastToBid, takesFaceUp } from "./two-seat-auction";
 import { isTwoSeats, TWO_SEAT_OVERBID, twoSeatBook } from "./two-seats";
 
 /**
@@ -40,6 +41,8 @@ import { isTwoSeats, TWO_SEAT_OVERBID, twoSeatBook } from "./two-seats";
  * - `kirudaCut` 초간: 선 무늬가 없어 기루다로 간을 칠 때 편과 뒷사람을 보고 어느 기루다로 칠지 고른다
  * - `jokerSuicide` 조커 자살: 조커콜 무늬 A 프렌드(보통 ♣A)를 보면 첫 트릭에 조커를 버린다
  * - `jokerCallOdds` 조커콜 가리기: 효과 있을(상대 조커를 끌어내고 우리 편이 먹을) 가능성이 낮으면 조커콜을 하지 않는다
+ *
+ * 둘이 하는 판에서는 `voidSuit`·`kirudaCut`·`jokerCallOdds`를 쓰지 않는다(`two-seats.ts` `twoSeatBook`)
  */
 export type BookRule =
   | "mightyAttack"
@@ -397,6 +400,12 @@ function electionAction(
     .filter((g) => g.kiruda === kiruda && g.score <= target)
     .sort((a, b) => a.score - b.score)[0];
   if (bid) return { type: "bid", goal: bid };
+  if (lastToBid(view)) {
+    const low = decision.bids
+      .filter((g) => g.kiruda === kiruda)
+      .sort((a, b) => a.score - b.score)[0];
+    if (low) return { type: "bid", goal: low };
+  }
   if (decision.canPass) return { type: "pass" };
   return {
     type: "bid",
@@ -539,7 +548,7 @@ export function createRuleBot(options: RuleBotOptions = {}): Bot {
           const card = decision.faceUp;
           return {
             type: "pick",
-            index: isJoker(card) || rankPower(card) >= rankPower("SJ") ? 0 : 1,
+            index: takesFaceUp(card) ? 0 : 1,
           };
         }
         case "election":
