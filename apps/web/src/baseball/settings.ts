@@ -89,9 +89,3 @@ export const BASEBALL_LEVELS: readonly {
       "어떤 답이 와도 후보가 가장 많이 줄어드는 수를 골라 빨리 좁혀요.",
   },
 ];
-
-export const WINS_OPTIONS = [
-  { value: 1, label: "한 판" },
-  { value: 2, label: "3판 2승" },
-  { value: 3, label: "5판 3승" },
-] as const;

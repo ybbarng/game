@@ -133,7 +133,11 @@ export function Dialog({
         aria-label={label}
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={cn("wrap-anywhere break-keep outline-none", className)}
+        // 연 단추가 한 줄 글(`whitespace-nowrap`) 막대 안에 있으면 상자도 그것을 이어받으니 되돌린다
+        className={cn(
+          "wrap-anywhere whitespace-normal break-keep outline-none",
+          className,
+        )}
         style={style}
         {...data}
       >

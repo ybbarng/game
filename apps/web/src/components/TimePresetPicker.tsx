@@ -15,6 +15,13 @@ export function timePresetLabel(preset: TimePreset | undefined): string | null {
   return !preset || preset === "none" ? null : TIME_PRESET_NAMES[preset];
 }
 
+/** 방 규칙 요약에 적는 시간 규칙. 옵션 설명을 보지 않은 참가자도 알게 초읽기까지 적는다 */
+export function timeRuleLabel(preset: TimePreset | undefined): string | null {
+  if (!preset || preset === "none") return null;
+  const { byoyomi, periods } = TIME_PRESETS[preset];
+  return `${TIME_PRESET_NAMES[preset]}(초읽기 ${byoyomi / 1000}초씩 ${periods}번)`;
+}
+
 /** 시간 규칙 설명(해요체, docs/standing-rules.md 3절) */
 export function timePresetHelp(preset: TimePreset): string {
   if (preset === "none") return "시간 제한 없이 둬요.";

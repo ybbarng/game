@@ -13,6 +13,7 @@ import {
 } from "@/components/TimePresetPicker";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { RichText } from "@/components/tutorial/RichText";
+import { WINS_OPTIONS } from "@/components/wins-options";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
@@ -43,12 +44,6 @@ const OmokLearn = dynamic(
 
 /** 오목 화면들의 배경(대국 화면의 짙은 돌색과 이어진다) */
 const BG = "bg-[radial-gradient(ellipse_at_center,#44403c_0%,#1c1917_80%)]";
-
-const WINS_OPTIONS = [
-  { value: 1, label: "한 판" },
-  { value: 2, label: "3판 2승" },
-  { value: 3, label: "5판 3승" },
-] as const;
 
 const PICK_OPTIONS: readonly { value: StonePick; label: string }[] = [
   { value: "black", label: "● 흑(먼저)" },

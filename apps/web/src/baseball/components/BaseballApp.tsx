@@ -13,6 +13,7 @@ import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { RichText } from "@/components/tutorial/RichText";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
+import { WINS_OPTIONS } from "@/components/wins-options";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
@@ -25,7 +26,6 @@ import {
   type BaseballLevel,
   rulesFromSettings,
   useBaseballSettings,
-  WINS_OPTIONS,
 } from "../settings";
 import {
   type BaseballSaved,
