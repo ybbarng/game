@@ -459,6 +459,7 @@ export function maskFor(
         ...cubeGroups(n, U).centers,
       ]);
     case "piece:UFR":
+    case "piece:UFL":
     case "piece:UF": {
       const p = pieceByName(n, name.slice(PIECE_PREFIX.length));
       return maskFromPieces(n, [

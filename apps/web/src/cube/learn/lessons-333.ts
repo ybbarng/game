@@ -1626,7 +1626,7 @@ const llEdges: Lesson = {
     {
       kind: "quiz",
       body: "제자리인 둘이 마주 볼 때도 있어요. 그 둘이 앞과 뒤에 오게 쥐고 공식을 한 번 쳐요. 왼쪽과 오른쪽에 있으면 y로 돌려 쥐어요. 공식을 한 번 친 뒤 U'를 치면 꼭 앞과 오른쪽이 제자리에 들어요. 이웃한 둘이 된 거예요. y'로 돌려 쥐어 그 둘을 뒤와 오른쪽에 두고 한 번 더 쳐요.",
-      setup: flip(EDGE_OPPOSITE),
+      setup: { alg: `${setupFor(EDGE_OPPOSITE, "z2")} U` },
       mask: "ll-edges",
       quiz: {
         question: "제자리인 엣지 블럭 둘이 마주 보면 공식을 모두 몇 번 칠까요?",

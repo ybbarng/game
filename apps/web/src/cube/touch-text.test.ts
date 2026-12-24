@@ -17,6 +17,11 @@ describe("touchText", () => {
     );
   });
 
+  it("「쳐」로 끝나는 다른 낱말은 그대로 둔다", () => {
+    const text = "①로 한 번 더 고쳐요. 두 층을 합쳐서 돌리고, 고쳐 보세요.";
+    expect(touchText(text, true)).toBe(text);
+  });
+
   it("바꾼 배우기 글에 「쳐」가 남지 않는다(고쳐요·합쳐요 같은 낱말은 빼고)", () => {
     const left = COURSES.flatMap((c) => c.lessons)
       .flatMap((l) => l.steps)
