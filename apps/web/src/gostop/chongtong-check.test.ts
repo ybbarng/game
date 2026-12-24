@@ -5,6 +5,7 @@ import {
   CHONGTONG_UNCLEAR,
   CHONGTONG_UNTOLD,
   checkHwatuReplay,
+  realHwatuAction,
 } from "@game/fair-play";
 import { gostopBeginnerBot } from "@game/gostop-ai";
 import {
@@ -70,6 +71,7 @@ describe("총통이 나온 판이 이어진 기록", () => {
         of: () => [],
         deviceOf: (seat) => (computers.includes(seat) ? 0 : seat),
         self,
+        bare: realHwatuAction,
       },
     );
   };
@@ -105,7 +107,12 @@ describe("총통이 나온 판이 이어진 기록", () => {
       })),
       play(deals.get(2)?.preset.hands ?? [], 0),
     ];
-    const requests = { of: () => [], deviceOf: (s: number) => s, self: 0 };
+    const requests = {
+      of: () => [],
+      deviceOf: (seat: number) => seat,
+      self: 0,
+      bare: realHwatuAction,
+    };
     expect(
       checkHwatuReplay(gostopFair, RULES, 1, log, deals, requests),
     ).toEqual({ ok: false, index: 3, seat: 1, reason: CHONGTONG_UNTOLD });

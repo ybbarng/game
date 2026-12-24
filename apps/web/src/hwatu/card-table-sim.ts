@@ -510,6 +510,7 @@ export function simulateCardTable(options: {
     of: (r) => rounds.get(r)?.requests ?? [],
     deviceOf: (seat) => seat,
     self: 0,
+    bare: realHwatuAction,
   });
   if (finished.size === 0) return result();
   if (!checked.ok) fail(`진짜 패로 다시 돌리니 틀렸다: ${checked.reason}`);
