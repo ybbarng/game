@@ -49,6 +49,9 @@ export const LOSE_SCORING_TITLE = "야당이 이겼을 때 점수";
 const STATIC_RUN_HINT =
   "점수 계산식 대신 20점에서 시작해요. 런 2배는 하지 않고, 노기루다와 노프렌드 2배는 켜 두었으면 그대로 곱해요.";
 
+/** 둘 다 켜면 선언한 런의 조건만 쓴다(`scoreRound`) */
+const INSTEAD_OF_RUN = "켜면 위의 「런 2배」 대신 이 조건을 써요.";
+
 /** 카드를 고르는 옵션 */
 export const CARD_FIELDS = [
   { key: "mighty", label: "마이티" },
@@ -163,7 +166,7 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "mightyInLastTrick",
         label: "마지막 턴에 마이티 내기",
-        hint: "끄면 마이티를 마지막 턴까지 아낄 수 없어요. 그 앞 턴까지 내야 해요.",
+        hint: "끄면 마이티를 든 사람은 마지막 턴 바로 앞 턴까지 마이티를 내야 해요.",
       },
       {
         key: "mightyEffectInLastTrick",
@@ -204,7 +207,7 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "kirudaInFirstTrick",
         label: KIRUDA_FIRST_LABEL,
-        hint: "끄면 첫 턴에 선 무늬가 손에 없어도 기루다를 낼 수 없어요. 손에 기루다뿐이면 낼 수 있어요.",
+        hint: "끄면 첫 턴에는 선이 낸 무늬가 손에 없어도 기루다를 낼 수 없어요. 손에 기루다뿐이면 낼 수 있어요.",
       },
       {
         key: "leaderKirudaInFirstTrick",
@@ -229,10 +232,10 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "doubleForDeclaredRunOnly",
         label: "20을 선언한 런만 2배",
-        hint: "공약으로 20 이상을 부르고 20장을 다 가져왔을 때만 2배예요.",
+        hint: `공약으로 20 이상을 부르고 20장을 다 가져왔을 때만 2배예요. ${INSTEAD_OF_RUN}`,
         two: {
           label: "13을 선언한 런만 2배",
-          hint: "공약으로 13을 부르고 13턴을 모두 이겼을 때만 2배예요.",
+          hint: `공약으로 13을 부르고 13턴을 모두 이겼을 때만 2배예요. ${INSTEAD_OF_RUN}`,
         },
       },
       {
@@ -244,9 +247,9 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "doubleForReverseRun",
         label: "백런 2배",
-        hint: "여당이 지고 야당이 점수 카드를 정한 장수 이상 가져오면 점수를 2배로 해요.",
+        hint: `여당이 지고 야당이 점수 카드를 많이 가져오면 점수를 2배로 해요. 몇 장부터인지는 켜면 나오는 「${REVERSE_RUN_LABEL}」에서 골라요.`,
         two: {
-          hint: "주공이 지고 야당이 정한 수만큼 턴을 이기면 점수를 2배로 해요.",
+          hint: `주공이 지고 야당이 턴을 많이 이기면 점수를 2배로 해요. 몇 턴부터인지는 켜면 나오는 「${REVERSE_RUN_LABEL}」에서 골라요.`,
         },
       },
       { key: "doubleForNoKiruda", label: "노기루다 승리 2배" },
@@ -274,7 +277,7 @@ export const DEAL_MISS_FIELDS: DealMissField[] = [
   {
     key: "duplicate",
     label: "줄인 장수로도 10·J 조건 보기",
-    hint: "점수 카드가 10과 K 두 장일 때 조커로 1장을 빼면 1장이 돼요. 그러면 점수 카드가 10 한 장뿐인 것으로 쳐요.",
+    hint: "위의 두 옵션으로 조커나 마이티를 빼고 센 장수로 10·J 조건을 한 번 더 봐요. 예를 들어 점수 카드가 10과 K이고 조커가 있으면, 10 한 장뿐인 것으로 쳐요.",
   },
 ];
 

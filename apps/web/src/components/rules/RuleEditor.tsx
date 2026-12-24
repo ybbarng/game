@@ -1,7 +1,7 @@
 "use client";
 
 import { type Card, maxGoal, type RuleSet } from "@game/mighty-engine";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { cardLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
@@ -206,23 +206,24 @@ export function RuleEditor({
       {BOOL_GROUPS.map((group) => (
         <Section key={group.title} title={group.title}>
           {group.fields.map((f) => (
-            <Toggle
-              key={f.key}
-              checked={rules[f.key]}
-              onChange={(v) => set(f.key, v)}
-              {...fieldText(f, rules.playerCount)}
-            />
-          ))}
-          {group.title === "점수 배수" && rules.doubleForReverseRun && (
-            <div className="mt-1">
-              <p className="mb-1 text-xs opacity-60">{REVERSE_RUN_LABEL}</p>
-              <Choice
-                value={rules.reverseRunCondition}
-                options={reverseRunOptions(rules.playerCount)}
-                onChange={(v) => set("reverseRunCondition", v)}
+            <Fragment key={f.key}>
+              <Toggle
+                checked={rules[f.key]}
+                onChange={(v) => set(f.key, v)}
+                {...fieldText(f, rules.playerCount)}
               />
-            </div>
-          )}
+              {f.key === "doubleForReverseRun" && rules[f.key] && (
+                <div className="mt-1 mb-2 pl-3">
+                  <p className="mb-1 text-xs opacity-60">{REVERSE_RUN_LABEL}</p>
+                  <Choice
+                    value={rules.reverseRunCondition}
+                    options={reverseRunOptions(rules.playerCount)}
+                    onChange={(v) => set("reverseRunCondition", v)}
+                  />
+                </div>
+              )}
+            </Fragment>
+          ))}
         </Section>
       ))}
 
