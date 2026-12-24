@@ -126,6 +126,14 @@ export function saveSeatToken(room: string, value: SavedSeat): void {
   }
 }
 
+/** 맨 끝 행동만 남긴다. 결과를 듣지 못했으면 새로고침한 뒤 다시 보내야 한다 */
+const onlyLastMove = (saved: FairSaved): FairSaved => ({
+  ...saved,
+  sent: saved.sent.slice(-1),
+  rejections: [],
+  lost: (saved.lost ?? 0) + Math.max(0, saved.sent.length - 1),
+});
+
 /** 보낸 행동과 멘탈 포커 열쇠를 방별로 탭에 남긴다(새로고침해도 내 행동을 확인하고 내 카드를 다시 연다) */
 export function fairStoreFor(room: string): {
   load(): FairSaved | null;
@@ -146,7 +154,14 @@ export function fairStoreFor(room: string): {
       try {
         sessionStorage.setItem(key, JSON.stringify(saved));
       } catch {
-        // 저장하지 못하면 새로고침 뒤 이 판을 이어 가지 못한다.
+        // 암호화방은 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다.
+        if (Object.keys(saved.snapshots).length > 0) return;
+        // 일반방은 낡은 목록이 온전한 것처럼 남지 않게, 맨 끝 행동과 남기지 못한 행동의 수만 둔다.
+        try {
+          sessionStorage.setItem(key, JSON.stringify(onlyLastMove(saved)));
+        } catch {
+          this.clear();
+        }
       }
     },
     clear() {
