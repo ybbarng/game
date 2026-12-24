@@ -383,7 +383,8 @@ export class HwatuCoordinator<
 
   /**
    * 이 판을 엔진에 넣는 패: 아직 모르는 카드는 자리 표, 모두에게 열린 카드는 진짜 카드. 손패는 준비와 함께 보인 총통만
-   * 진짜 카드로 넣는다
+   * 진짜 카드로 넣는다. 그 밖의 손패는 이미 열렸어도 판을 시작할 때는 자리 표로 두고, 다음 걸음부터 진짜 카드로
+   * 바뀐다(`opened`)
    */
   presetFor(round: number): PresetDeal | null {
     const ctx = this.rounds.get(round);
@@ -433,11 +434,11 @@ export class HwatuCoordinator<
       fours.flat().length !== shown.length
     )
       return "wrong";
-    const months = fours.map((slots) =>
+    const cards = fours.map((slots) =>
       slots.map((s) => this.device.open(ctx.dealId, s)),
     );
-    if (months.flat().includes(null)) return "wait";
-    return months.every((cards) => fourMonth(cards as Card[]) !== null)
+    if (cards.flat().includes(null)) return "wait";
+    return cards.every((four) => fourMonth(four as Card[]) !== null)
       ? "ok"
       : "wrong";
   }
@@ -1079,7 +1080,7 @@ export class HwatuHostTable<
     // 나이롱뽕 응답 창에서는 아직 정하지 않은 자리 모두다.
     const due = this.spec.pendingSeats(state).includes(seat);
     const refused = () => outOfTurn(() => this.spec.step(state, seat, action));
-    // 화면은 카드 이름으로 낸다.
+    // 화면은 카드 이름으로 낸다. 자리 표를 그대로 넣으면 어떤 카드인지 모르는 채로 판이 나아간다.
     if (this.spec.claimedOf(action).some(isHiddenId))
       return { ok: false, error: "손에 없는 카드예요." };
     let out = action;
