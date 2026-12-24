@@ -73,7 +73,7 @@ async function quitAfterReload(hides: boolean): Promise<AuditResult[]> {
 
 it("방장이 제 열쇠를 숨기면 짚는다", async () => {
   expect(await quitAfterReload(true)).toEqual([
-    { ok: false, reason: "방장의 카드 열쇠가 오지 않았어요." },
+    { ok: false, reason: "방장 기기가 카드를 열어 주지 않았어요." },
   ]);
 });
 

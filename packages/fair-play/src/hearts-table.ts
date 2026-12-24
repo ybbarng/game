@@ -735,7 +735,7 @@ export class HeartsHostTable {
     );
     if (opened === undefined) return keysLate();
     if (opened !== action.card) {
-      const reason = `낸다고 한 카드와 열쇠로 연 카드가 달라요.`;
+      const reason = "낸다고 한 카드와 실제로 연 카드가 달라요.";
       this.coordinator.incident({ seat, reason });
       return { ok: false, error: reason };
     }

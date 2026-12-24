@@ -55,7 +55,8 @@ describe.each(TRICK_TABLES)(
       expect(await verdictIn(room, audits)).toEqual([
         {
           ok: false,
-          reason: "손님1님의 카드 열쇠가 오지 않아 이 판을 확인하지 못했어요.",
+          reason:
+            "손님1님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.",
         },
       ]);
       expect(room.incidents).toEqual([]);

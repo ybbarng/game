@@ -363,7 +363,7 @@ test(
     }
     await expect(host.getByText(/부정 감지 — 손님1/)).toBeVisible();
     await expect(
-      host.getByText(/열쇠로 연 카드\([♠♥◆♣]/).first(),
+      host.getByText(/실제로 연 카드\([♠♥◆♣]/).first(),
     ).toBeVisible();
     await expect(host.getByText("⚠ 부정 감지", { exact: true })).toBeVisible();
     await host.screenshot({ path: info.outputPath("incident-host.png") });

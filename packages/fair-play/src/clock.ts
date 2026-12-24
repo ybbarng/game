@@ -20,7 +20,7 @@ export interface Clock {
 export const KEY_WAIT_MS = 15_000;
 
 /** 카드 열쇠를 `KEY_WAIT_MS`만큼 기다렸지만 오지 않아 행동을 거절한다. 엔진이 거절한 것이 아니다 */
-export function keysLate(error = "카드 열쇠가 오지 않았어요."): {
+export function keysLate(error = "카드가 열리지 않았어요."): {
   ok: false;
   error: string;
   why: "keys";

@@ -112,7 +112,7 @@ describe("원카드 암호화방: 판 끝 열쇠를 공개하는 사이에 그�
     expect(audits).toContainEqual({ ok: true });
     expect(audits).toContainEqual({
       ok: false,
-      reason: "손님0님의 카드 열쇠가 오지 않아 이 판을 확인하지 못했어요.",
+      reason: "손님0님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.",
     });
   });
 

@@ -32,12 +32,12 @@ const PASS = { ok: true };
 const FALSE_SCREEN = {
   ok: false,
   seat: 0,
-  reason: "방장이 실제 진행과 다른 화면을 보내 열쇠를 미리 받아 갔어요.",
+  reason: "방장이 실제 진행과 다른 화면을 보내 카드를 미리 열게 했어요.",
 };
 const NOT_ENDED = {
   ok: false,
   seat: 0,
-  reason: "모두의 카드 열쇠를 받은 뒤 판을 끝내지 않았어요.",
+  reason: "방장이 모두의 카드를 열어 달라고 한 뒤 판을 끝내지 않았어요.",
 };
 
 const check = (
@@ -162,7 +162,7 @@ describe("내 열쇠를 모두 냈는데 열리지 않은 판", () => {
     expect(withheld([0, 2])).toEqual({
       ok: false,
       seat: 0,
-      reason: "방장의 카드 열쇠가 오지 않았어요.",
+      reason: "방장 기기가 카드를 열어 주지 않았어요.",
     });
   });
 
@@ -170,7 +170,8 @@ describe("내 열쇠를 모두 냈는데 열리지 않은 판", () => {
     expect(withheld([3, 2])).toEqual({
       ok: false,
       seat: null,
-      reason: "지호·하은님의 카드 열쇠가 오지 않아 이 판을 확인하지 못했어요.",
+      reason:
+        "지호·하은님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.",
     });
   });
 

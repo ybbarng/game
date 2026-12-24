@@ -155,7 +155,7 @@ describe("메시지로 하는 멘탈 포커", () => {
       const { problems } = await dealt(2, "deal");
       expect(problems.length).toBeGreaterThan(0);
       expect(problems.every((p) => p.device === 2 && p.by !== 2)).toBe(true);
-      expect(problems[0]?.reason).toMatch(/열쇠 증명 실패/);
+      expect(problems[0]?.reason).toMatch(/잠글 때 쓴 값과 달라요/);
     });
 
     it("카드를 낼 때 틀린 열쇠를 내면 모두가 그 기기를 짚는다", async () => {

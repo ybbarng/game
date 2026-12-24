@@ -654,7 +654,7 @@ export class OnecardHostTable<
         const known = this.deck.knownCards(ROUND);
         const opened = new Set([...slots.map((s) => known.get(s)), ...hand]);
         if (reveals.some((c) => !opened.has(c))) {
-          const reason = "낸다고 한 카드와 열쇠로 연 카드가 달라요.";
+          const reason = "낸다고 한 카드와 실제로 연 카드가 달라요.";
           this.deck.incident({ seat, reason });
           return { ok: false, error: reason };
         }

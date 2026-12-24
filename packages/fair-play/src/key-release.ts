@@ -53,7 +53,7 @@ function isEndPromise(value: unknown): value is EndPromise {
 
 /** 방장이 끝날 수 없는 판의 열쇠를 모두 달라고 했다 */
 export const ASKED_TOO_EARLY =
-  "방장이 판이 끝나기 전에 모든 열쇠를 달라고 했어요.";
+  "방장이 판이 끝나기 전에 모든 카드를 열어 달라고 했어요.";
 
 /** 한 판에 약속은 하나다. 열쇠를 받은 뒤 약속을 바꾸면 남의 패를 보고 고른 것이다 */
 export const PROMISE_CHANGED =

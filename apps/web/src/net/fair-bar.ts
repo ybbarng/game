@@ -170,7 +170,7 @@ export function bindFair(
 /** 앞 게임의 열쇠 기다림을 그만 듣는다 */
 let stopLateKeys: () => void = () => {};
 
-/** 「지호님의 카드 열쇠를 기다리고 있어요.」 끊긴 사람은 따로 알리므로 뺀다. 기다리는 사람이 없으면 null */
+/** 「지호님 기기가 카드를 열어 주기를 기다리고 있어요.」 끊긴 사람은 따로 알리므로 뺀다. 기다리는 사람이 없으면 null */
 export function lateKeysText(
   lateKeys: readonly number[],
   offline: readonly number[],
@@ -180,7 +180,7 @@ export function lateKeysText(
     .filter((seat) => !offline.includes(seat))
     .map((seat) => `${nameOf(seat)}님`);
   return names.length > 0
-    ? `${names.join(", ")}의 카드 열쇠를 기다리고 있어요.`
+    ? `${names.join(", ")} 기기가 카드를 열어 주기를 기다리고 있어요.`
     : null;
 }
 

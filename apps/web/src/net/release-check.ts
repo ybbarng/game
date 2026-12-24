@@ -40,9 +40,10 @@ export interface ReleaseCheck {
 }
 
 const FALSE_SCREEN =
-  "방장이 실제 진행과 다른 화면을 보내 열쇠를 미리 받아 갔어요.";
+  "방장이 실제 진행과 다른 화면을 보내 카드를 미리 열게 했어요.";
 /** 열쇠를 다 받은 뒤 그 판을 약속대로 끝내지 않았다 */
-export const NOT_ENDED = "모두의 카드 열쇠를 받은 뒤 판을 끝내지 않았어요.";
+export const NOT_ENDED =
+  "방장이 모두의 카드를 열어 달라고 한 뒤 판을 끝내지 않았어요.";
 
 const host = (reason: string): FairVerdict => ({ ok: false, seat: 0, reason });
 
@@ -130,12 +131,12 @@ export function withheldProblem(input: {
       .filter((r) => r.all && !r.checked)
       .flatMap((r) => input.owing(r.round)),
   );
-  if (owing.has(0)) return host("방장의 카드 열쇠가 오지 않았어요.");
+  if (owing.has(0)) return host("방장 기기가 카드를 열어 주지 않았어요.");
   if (owing.size === 0) return { ok: true };
   const names = [...owing].sort((a, b) => a - b).map(input.nameOf);
   return {
     ok: false,
     seat: null,
-    reason: `${names.join("·")}님의 카드 열쇠가 오지 않아 이 판을 확인하지 못했어요.`,
+    reason: `${names.join("·")}님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.`,
   };
 }

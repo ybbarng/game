@@ -17,7 +17,10 @@ import {
 } from "./trick-room-fixture";
 import { forgesOneSnapshot, hidesHostKeys } from "./unopened-round-fixture";
 
-const WITHHELD = { ok: false, reason: "방장의 카드 열쇠가 오지 않았어요." };
+const WITHHELD = {
+  ok: false,
+  reason: "방장 기기가 카드를 열어 주지 않았어요.",
+};
 
 const hostHides = ({ host }: TrickRoom) => hidesHostKeys(host as never);
 

@@ -1018,7 +1018,7 @@ export class FairDevice {
       try {
         key = BigInt(`0x${hex}`);
       } catch {
-        this.emit("problem", ctx.id, "열쇠 값이 숫자가 아니에요.", from);
+        this.emit("problem", ctx.id, "카드를 여는 값이 숫자가 아니에요.", from);
         continue;
       }
       const known = ctx.ledger.keys.get(slot)?.get(of);
@@ -1031,7 +1031,7 @@ export class FairDevice {
           this.emit(
             "problem",
             ctx.id,
-            `자리 ${slot}에 앞서 낸 것과 다른 열쇠를 냈어요.`,
+            `자리 ${slot}의 카드를 여는 값을 앞서 낸 것과 다르게 냈어요.`,
             from,
           );
         continue;
@@ -1269,7 +1269,7 @@ export class FairDevice {
         this.emit(
           "problem",
           ctx.id,
-          `${what}: 공개한 열쇠가 카드를 잠글 때 쓴 열쇠와 달라요(열쇠 증명 실패).`,
+          `${what}: 카드를 여는 값이 카드를 잠글 때 쓴 값과 달라요.`,
           culprit,
         );
         return;
@@ -1289,7 +1289,7 @@ export class FairDevice {
           ctx.id,
           chain
             ? `${what}: ${chain.reason}`
-            : `${what}(열쇠·섞기 증명으로 누군지 가리지 못했다)`,
+            : `${what}: 누가 했는지 가리지 못했어요.`,
           chain?.device ?? null,
         ),
       );

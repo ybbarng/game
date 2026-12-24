@@ -119,7 +119,7 @@ describe("열쇠를 받고 제 열쇠는 내지 않은 방장", () => {
       return false;
     }, "게임 끝 검증");
     expect(audits).toEqual([
-      { ok: false, reason: "방장의 카드 열쇠가 오지 않았어요." },
+      { ok: false, reason: "방장 기기가 카드를 열어 주지 않았어요." },
     ]);
   });
 
