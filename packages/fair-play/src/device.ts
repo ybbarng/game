@@ -220,7 +220,7 @@ interface DealCtx {
   auditPending: boolean;
   /** 계산해 보낸 사슬 차례. 새로고침 전 것이 없으면(예전 저장) null */
   sent: Set<string> | null;
-  /** 마지막으로 보낸 내 사슬 결과. 더 늦은 판을 섞기 시작하면 비운다 */
+  /** 마지막으로 보낸 내 사슬 결과. 다른 판의 덱을 보낸 뒤 비운다 */
   lastChain: ChainWire | null;
 }
 
