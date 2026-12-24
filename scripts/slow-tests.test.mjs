@@ -350,6 +350,31 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     expect(r.body).toContain("(일부 700파일)");
   });
 
+  it("기준 가까이 걸린 시험이 많아 기록이 커도, 전체 실행 대신 기준을 넘은 적 없는 시험부터 버린다", () => {
+    // 기준의 80%는 넘고 기준은 넘지 않은 시험 300개: 기록에는 남지만 느린 시험은 아니다
+    const near = Array.from({ length: 300 }, (_, i) => [
+      "near.spec.ts",
+      i,
+      `기준 가까이 걸리는 화면 시험 ${i}`,
+      "desktop",
+      13_000,
+    ]);
+    const full = (ms) => ({
+      unit: otherFile,
+      e2e: [["slow.spec.ts", 1, "느린 화면", "desktop", ms], ...near],
+      selection: { unit: "all", e2e: "all" },
+    });
+    // 가운데 실행에서는 기준 안이었다. 그 실행에서 기록이 넘쳐도 앞에서 넘은 시험의 기록은 남아야 한다
+    const once = run(null, full(20_000), "2026-11-01", KEEP);
+    const twice = run(once.body, full(13_000), "2026-11-02", KEEP);
+    const third = run(twice.body, full(20_000), "2026-11-03", KEEP);
+    expect(third.slow.map((s) => [s.name, s.times])).toEqual([
+      ["[desktop] 묶음 › 느린 화면", [20_000, 13_000, 20_000]],
+    ]);
+    expect(lackingGroups(third.state, KEEP)).toEqual([]);
+    expect(Object.keys(third.state.items)).toHaveLength(1);
+  });
+
   it("전체를 잰 기록이 모자라면 느린 시험이 없다고 말하지 않고, 열린 이슈를 닫지 않는다", () => {
     const r = partialRuns(null, 3);
     const lacking = lackingGroups(r.state, KEEP);
