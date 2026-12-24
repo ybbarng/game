@@ -19,8 +19,8 @@ import { describe, expect, it } from "vitest";
 import { onecardFair } from "./fair";
 
 /**
- * 원카드 암호화방에서 열쇠를 모두 내도 되는 때(`onecardFair.endsNext`). 실제로 게임이 끝난 걸음 앞에서는 화면으로도 다시
- * 계산한 상태로도 반드시 참이어야 정직한 방장이 거절당하거나 짚이지 않는다. 진짜 카드로 엔진만 돌려 본다
+ * 원카드 암호화방에서 열쇠를 모두 내도 되는 때(`onecardFair.endsNext`). 실제로 게임이 끝난 걸음 앞 화면에서는 반드시
+ * 참이어야 정직한 방장이 거절당하지 않는다. 진짜 카드로 엔진만 돌려 본다
  */
 const start = (rules: OnecardRules, seed: number): OnecardState => {
   const deck = shuffledOnecardDeck(seed);
@@ -83,7 +83,7 @@ function beforeEnd(rules: OnecardRules, seed: number): OnecardState {
 
 const { endsNext } = onecardFair;
 const seenBy = (state: OnecardState) =>
-  state.hands.map((_, seat) => endsNext.view(viewOf(state, seat)));
+  state.hands.map((_, seat) => endsNext(viewOf(state, seat)));
 
 describe("원카드 암호화방: 다음 걸음에 게임이 끝날 수 있나", () => {
   it.each<[string, Partial<OnecardRules>]>([
@@ -105,9 +105,8 @@ describe("원카드 암호화방: 다음 걸음에 게임이 끝날 수 있나",
     const rules = { ...STANDARD_ONECARD_RULES, ...over };
     for (let seed = 1; seed <= 40; seed++) {
       const last = beforeEnd(rules, seed);
-      expect([seed, endsNext.state(last), ...seenBy(last)]).toEqual([
+      expect([seed, ...seenBy(last)]).toEqual([
         seed,
-        true,
         ...last.hands.map(() => true),
       ]);
     }
@@ -115,22 +114,6 @@ describe("원카드 암호화방: 다음 걸음에 게임이 끝날 수 있나",
 
   it("막 나눠 받은 판과 손패가 넉넉한 판은 끝날 수 없다고 본다", () => {
     const first = start(STANDARD_ONECARD_RULES, 1);
-    expect([endsNext.state(first), ...seenBy(first)]).toEqual(
-      Array(5).fill(false),
-    );
-  });
-
-  it("한 장 남은 차례라도 그 카드를 낼 수 없으면, 화면으로는 몰라도 다시 계산한 상태로는 끝날 수 없다", () => {
-    const base = start({ ...STANDARD_ONECARD_RULES, players: 2 }, 1);
-    const at = (card: "S9" | "H9"): OnecardState => ({
-      ...base,
-      hands: [["S9" === card ? "S9" : "H9"], ["C3", "C4", "C5"]],
-      pile: ["S4"],
-      suit: "S",
-      turn: 0,
-    });
-    expect(endsNext.view(viewOf(at("H9"), 1))).toBe(true);
-    expect(endsNext.state(at("H9"))).toBe(false);
-    expect(endsNext.state(at("S9"))).toBe(true);
+    expect(seenBy(first)).toEqual(Array(4).fill(false));
   });
 });

@@ -102,6 +102,8 @@ export interface ToyState {
   reshuffles: number;
   refill: string[] | null;
   preset: OnecardPreset | null;
+  /** 도중에 그만뒀다 */
+  retired?: true;
 }
 
 export type ToyAction =
@@ -109,7 +111,8 @@ export type ToyAction =
   | { type: "draw"; n: number }
   | { type: "flip" }
   /** 판을 끝내고 다음 판으로. `n`이 있으면 먼저 그만큼 뽑는다(먹다가 파산해 판이 끝나는 걸음 흉내) */
-  | { type: "end"; n?: number };
+  | { type: "end"; n?: number }
+  | { type: "retire" };
 
 export type ToyEvent = { type: "draw"; seat: number | null };
 
@@ -168,6 +171,9 @@ export const TOY_SPEC: OnecardFairSpec<null, ToyState, ToyAction, ToyEvent> = {
         events.push({ type: "draw", seat: null });
         break;
       }
+      case "retire":
+        s.retired = true;
+        break;
       case "end":
         for (let k = 0; k < (action.n ?? 0); k++) {
           hand.push(drawOne(s));

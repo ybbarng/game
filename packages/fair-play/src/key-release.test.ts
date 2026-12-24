@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { EndRequests, KeyReleases } from "./key-release";
+import {
+  ASKED_TOO_EARLY,
+  type EndPromise,
+  EndRequests,
+  KeyReleases,
+  PROMISE_CHANGED,
+  PROMISE_NOT_MINE,
+} from "./key-release";
 
 /** 화면 하나: 판 번호와 다음 걸음에 끝날 수 있는지 */
 interface Shown {
@@ -11,14 +18,26 @@ interface Shown {
 const FAR: Shown = { roundNumber: 1, phase: "play" };
 const NEAR: Shown = { roundNumber: 1, phase: "play", near: true };
 
-/** 일어난 일을 차례대로 적는 요청 처리 */
-function requests() {
+const STOP: EndPromise = { at: 7, seat: 0, action: { type: "stop" } };
+/** 참가자(1번 자리)가 한다는 약속 */
+const MY_STOP: EndPromise = { ...STOP, seat: 1 };
+
+/** 1번 자리 참가자의 요청 처리. 일어난 일을 차례대로 적는다 */
+function requests(
+  options: { given?: EndPromise; sent?: boolean; done?: boolean } = {},
+) {
   const did: string[] = [];
   const ask = new EndRequests<Shown>({
-    judge: (view) => (view.near ? "open" : "wait"),
-    open: (round, past) =>
-      did.push(`${round}판 엶${past ? "(지난 요청)" : ""}`),
-    refuse: () => did.push("알림"),
+    judge: (view) => {
+      if (options.done) return "drop";
+      if (options.given) return "again";
+      return view.near ? "open" : "wait";
+    },
+    open: (round, end) => did.push(`${round}판 엶${end ? "(약속)" : ""}`),
+    refuse: (reason) => did.push(reason),
+    promised: () => options.given ?? null,
+    sentByMe: () => options.sent === true,
+    seat: () => 1,
   });
   return { ask, did };
 }
@@ -26,41 +45,91 @@ function requests() {
 describe("판이 끝나는 걸음 전에 열쇠를 모두 달라는 요청", () => {
   it("다음 걸음에 끝날 수 있는 화면이면 바로 따른다", () => {
     const { ask, did } = requests();
-    ask.ask(1, false, NEAR);
-    expect(did).toEqual(["1판 엶"]);
+    ask.ask(1, STOP, false, NEAR);
+    expect(did).toEqual(["1판 엶(약속)"]);
   });
 
   it("끝날 수 없으면 따르지 않고, 다음 화면에서도 끝날 수 없으면 알린다", () => {
     const { ask, did } = requests();
-    ask.ask(1, false, FAR);
+    ask.ask(1, STOP, false, FAR);
     expect(did).toEqual([]);
     ask.seen(FAR, false);
-    expect(did).toEqual(["알림"]);
+    expect(did).toEqual([ASKED_TOO_EARLY]);
   });
 
   it("첫 화면보다 먼저 온 요청은 화면을 기다린다", () => {
     const { ask, did } = requests();
-    ask.ask(1, false, null);
+    ask.ask(1, STOP, false, null);
     expect(did).toEqual([]);
     ask.seen(NEAR, false);
-    expect(did).toEqual(["1판 엶"]);
+    expect(did).toEqual(["1판 엶(약속)"]);
   });
 
-  it("다시 연결하며 받은 지난 요청은 끝날 수 없어도 알리지 않고, 끝날 수 있을 때 따른다", () => {
-    const { ask, did } = requests();
-    ask.ask(1, true, FAR);
-    ask.seen(FAR, true);
+  it("이미 끝났거나 그만둔 판의 요청은 따르지도 알리지도 않는다", () => {
+    const { ask, did } = requests({ done: true });
+    ask.ask(1, STOP, false, NEAR);
     ask.seen(FAR, false);
     expect(did).toEqual([]);
-    ask.seen(NEAR, false);
-    expect(did).toEqual(["1판 엶(지난 요청)"]);
   });
 
-  it("요청을 받고 답하기 전에 끊겼으면 다시 연결한 화면에서 알리지 않는다", () => {
+  it("약속의 모양이 맞지 않으면 알린다", () => {
     const { ask, did } = requests();
-    ask.ask(1, false, FAR);
-    ask.seen(FAR, true);
+    ask.ask(1, { at: 7, seat: 0 }, false, NEAR);
+    expect(did).toEqual([ASKED_TOO_EARLY]);
+  });
+});
+
+describe("판을 끝낸다는 약속", () => {
+  it("내가 하지 않은 행동을 내 것이라고 하면 따르지 않고 알린다", () => {
+    const { ask, did } = requests({ sent: false });
+    ask.ask(1, MY_STOP, false, NEAR);
+    expect(did).toEqual([PROMISE_NOT_MINE]);
+  });
+
+  it("내가 보낸 행동이면 따른다", () => {
+    const { ask, did } = requests({ sent: true });
+    ask.ask(1, MY_STOP, false, NEAR);
+    expect(did).toEqual(["1판 엶(약속)"]);
+  });
+
+  it.each([
+    ["다른 자리", { ...STOP, seat: 2 }],
+    ["다른 기록 번호", { ...STOP, at: 9 }],
+    ["다른 행동", { ...STOP, action: { type: "draw" } }],
+  ])("열쇠를 낸 뒤 약속을 바꾸면 알린다: %s", (_name, changed) => {
+    const { ask, did } = requests({ given: STOP });
+    ask.ask(1, changed, false, NEAR);
+    expect(did).toEqual([PROMISE_CHANGED]);
+  });
+
+  it("같은 약속을 다시 보내면 열쇠를 다시 낸다", () => {
+    const { ask, did } = requests({ given: STOP });
+    ask.ask(1, { ...STOP, action: { type: "stop" } }, false, NEAR);
+    expect(did).toEqual(["1판 엶(약속)"]);
+  });
+});
+
+describe("다시 연결하며 받은 요청", () => {
+  it("약속이 있으면 다시 연결한 화면을 보고 따른다", () => {
+    const { ask, did } = requests();
+    ask.ask(1, STOP, true, FAR);
+    expect(did).toEqual([]);
+    ask.seen(NEAR, true);
+    expect(did).toEqual(["1판 엶(약속)"]);
+  });
+
+  it("약속이 없으면 따르지도 알리지도 않는다", () => {
+    const { ask, did } = requests();
+    ask.ask(1, undefined, true, FAR);
+    ask.seen(NEAR, true);
     ask.seen(FAR, false);
+    expect(did).toEqual([]);
+  });
+
+  it("약속 없는 요청을 받고 답하기 전에 끊겼어도 같다", () => {
+    const { ask, did } = requests();
+    ask.ask(1, undefined, false, FAR);
+    ask.seen(NEAR, true);
     expect(did).toEqual([]);
   });
 });
@@ -71,17 +140,24 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     return { save: () => count++, count: () => count };
   };
 
-  it("마지막에 받은 화면을 남기고, 모두 낸 판은 처음 낸 때만 남긴다", () => {
+  it("마지막에 받은 화면과 약속을 남기고, 모두 낸 판은 처음 낸 때만 남긴다", () => {
     const s = saves();
     const kept = new KeyReleases(undefined, s.save);
     kept.receive(NEAR);
-    kept.add(1, true);
+    kept.add(1, true, STOP);
     kept.receive({ roundNumber: 1, phase: "roundEnd" });
     kept.add(1, true);
     expect(kept.items).toEqual([
-      { round: 1, view: JSON.stringify(NEAR), all: true },
+      { round: 1, view: JSON.stringify(NEAR), all: true, end: STOP },
     ]);
+    expect(kept.promised(1)).toEqual(STOP);
     expect(s.count()).toBe(1);
+  });
+
+  it("믿을 화면이 아직 없으면 열쇠를 내지 않는다", () => {
+    const kept = new KeyReleases(undefined, () => {});
+    expect(kept.add(1, true, STOP)).toBe(false);
+    expect(kept.items).toEqual([]);
   });
 
   it.each([
@@ -103,7 +179,7 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     expect(after.receive(FAR)).not.toBeNull();
   });
 
-  it("확인을 마친 판의 몇 장짜리 기록은 지우고, 모두 낸 기록은 둔다", () => {
+  it("다 열려 확인을 마친 판은 표시해 남기고, 그 판까지 몇 장만 낸 기록은 지운다", () => {
     const kept = new KeyReleases(undefined, () => {});
     kept.receive(FAR);
     kept.add(1, false);
@@ -111,9 +187,9 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     kept.add(1, true);
     kept.add(2, false);
     kept.settle(2);
-    expect(kept.items.map((r) => [r.round, r.all])).toEqual([
-      [1, true],
-      [2, false],
+    expect(kept.items.map((r) => [r.round, r.all, r.checked])).toEqual([
+      [1, true, true],
+      [2, false, undefined],
     ]);
   });
 });

@@ -129,6 +129,28 @@ export function delaysOpeningKeys(guest: {
   };
 }
 
+/** 고친 방장: 판의 열쇠를 내지 않는다. 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)에서도 뺀다 */
+export function hidesHostKeys(host: {
+  transport: { send(message: unknown, to?: string): void };
+}): void {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  const own = (m: unknown) => {
+    const { k, reason } = m as { k?: unknown; reason?: unknown };
+    return k === "keys" && reason === "audit";
+  };
+  transport.send = (m, to) => {
+    const { t, items } = m as {
+      t?: unknown;
+      items?: { from: number; message: unknown }[];
+    };
+    if (t === "fpRelay" && items) {
+      const kept = items.filter((x) => x.from !== 0 || !own(x.message));
+      send({ ...(m as object), items: kept }, to);
+    } else if (!own(m)) send(m, to);
+  };
+}
+
 /** 이 참가자가 판의 열쇠를 모두 낸 횟수(`audit` 열쇠 메시지) */
 export function countsOpenedKeys(guest: {
   transport: { send(message: unknown, to?: string): void };
@@ -197,7 +219,7 @@ export function losesUntilBack(
 }
 
 /**
- * 이 참가자가 모두에게 보내는 것 가운데 `when`에 맞는 것이 `lost`에게만 닿지 않는다(둘 사이 연결만 잠깐 끊긴 것과 같다).
+ * 이 기기가 보내는 것 가운데 `when`에 맞는 것이 `lost`에게만 닿지 않는다(둘 사이 연결만 잠깐 끊긴 것과 같다).
  * `count`는 닿지 않은 수
  */
 export function losesToOne(
@@ -210,12 +232,14 @@ export function losesToOne(
   const send = transport.send.bind(transport);
   let count = 0;
   transport.send = (message, to) => {
-    if (to !== undefined || !when(message as Record<string, unknown>)) {
+    const reaches = to !== undefined && to !== lost;
+    if (reaches || !when(message as Record<string, unknown>)) {
       send(message, to);
       return;
     }
     count++;
-    for (const peer of peers) if (peer !== lost) send(message, peer);
+    if (to === undefined)
+      for (const peer of peers) if (peer !== lost) send(message, peer);
   };
   return { count: () => count };
 }

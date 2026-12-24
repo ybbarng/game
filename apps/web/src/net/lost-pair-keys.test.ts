@@ -92,8 +92,9 @@ describe.each(TABLES)(
       const votes: unknown[] = [];
       for (const g of guests) g.on("lobby", (l) => votes.push(l.endVote));
       clock.advance(KEY_ASK_MS);
+      // 아무도 카드를 더 내지 않아도 열쇠가 온다(하트는 판이 끝난 화면이 와도 풀려, 진행한 뒤에는 가를 수 없다).
+      await mighty.until(() => waitingFor(first).length === 0);
       await play(() => host.match?.current().phase !== "play");
-      expect(waitingFor(first)).toEqual([]);
       expect(incidents).toEqual([]);
       expect(connection).toEqual([]);
       expect(votes.filter(Boolean)).toEqual([]);

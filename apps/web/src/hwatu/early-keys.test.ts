@@ -3,46 +3,48 @@
  * 화투 암호화방: 판이 끝나기 전에 방장이 열쇠를 모두 달라고 하는 경우. 판이 끝나야 여는 게임(고스톱·민화투)은 바로 짚고,
  * 끝나는 걸음 전에 여는 나이롱뽕은 다음 걸음에 끝날 수 없으면 내지 않는다. 받아 갔으면 게임 끝에 짚는다
  */
-import { ASKED_TOO_EARLY, hwatuDealId } from "@game/fair-play";
+import {
+  ASKED_TOO_EARLY,
+  type EndPromise,
+  hwatuDealId,
+  PROMISE_NOT_MINE,
+} from "@game/fair-play";
 import { gostopBeginnerBot } from "@game/gostop-ai";
 import { GOSTOP3_RULES } from "@game/gostop-engine";
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
 import { STANDARD_RULES as MINHWATU_RULES } from "@game/minhwatu-engine";
-import { nyrongppongBeginnerBot } from "@game/nyrongppong-ai";
-import {
-  STANDARD_RULES as NYRONGPPONG_RULES,
-  type NyrongppongState,
-  type NyrongppongView,
-} from "@game/nyrongppong-engine";
 import { describe, expect, it } from "vitest";
 
 import { gostopRoomKit } from "@/gostop/fair-table";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
+import { NOT_ENDED } from "@/net/release-check";
 import {
   countsOpenedKeys,
   forgesOneSnapshot,
 } from "@/net/unopened-round-fixture";
 import { nyrongppongFair } from "@/nyrongppong/fair";
-import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
-import { ONLINE_CALL_SECONDS, onlineRules } from "@/nyrongppong/settings";
 
 import {
   type AnyGuest,
   type AnyHost,
-  playHwatu,
   setupHwatu,
   until,
 } from "./fair-room-fixture";
-import { reloadGuest } from "./nyrongppong-reload-guest-fixture";
+import {
+  openNyrongppong,
+  reloadGuest,
+  shown,
+} from "./nyrongppong-reload-guest-fixture";
 
 /** 방장 프로그램: 첫 판의 열쇠를 모두 달라고 한다 */
-const asksForAll = (host: AnyHost) =>
+const asksForAll = (host: AnyHost, end?: EndPromise) =>
   (host as unknown as { send(m: unknown): void }).send({
     t: "fp",
     k: "all",
     deal: hwatuDealId(1, 0),
+    ...(end ? { end } : {}),
   });
 
 describe("화투 암호화방: 판이 끝나기 전의 열쇠", () => {
@@ -73,86 +75,64 @@ describe("화투 암호화방: 판이 끝나기 전의 열쇠", () => {
   );
 });
 
-const shown = (room: AnyHost | AnyGuest) =>
-  room.match?.current() as NyrongppongView | undefined;
-
 describe("나이롱뽕 암호화방: 판이 끝나기 전의 열쇠", () => {
   async function start() {
-    const room = await setupHwatu({
-      kit: nyrongppongRoomKit,
-      rules: onlineRules({ ...NYRONGPPONG_RULES, players: 2, rounds: 1 }),
-      guests: 1,
-      bot: nyrongppongBeginnerBot,
-      botLevel: 0,
-      HostRoom: HostRoom as never,
-      GuestRoom: GuestRoom as never,
-      seed: "nyrongppong-guest-first",
-    });
-    const { host, guests, clock, incidents } = room;
-    const guest = guests[0] as AnyGuest;
-    const opened = countsOpenedKeys(guest);
-    /** 뽕을 부를 사람이 없는 창이면 시계를 끝까지 보낸다 */
-    const closeCallWindow = () => {
-      const devices = [host, ...guests];
-      const state = host.match?.rawState() as NyrongppongState | undefined;
-      if (state?.phase !== "call") return;
-      if (devices.some((r) => r.fair?.device.busy() || shown(r)?.decision))
-        return;
-      clock.advance(ONLINE_CALL_SECONDS * 1000 + 1);
-    };
-    const play = (done: () => boolean) =>
-      playHwatu({
-        host,
-        guests,
-        bot: nyrongppongBeginnerBot,
-        done,
-        incidents,
-        tick: closeCallWindow,
-      });
-    return { ...room, guest, opened, play };
+    const room = await openNyrongppong("nyrongppong-guest-first");
+    const opened = countsOpenedKeys(room.guest);
+    return { ...room, opened };
   }
 
   it("다음 걸음에 끝날 수 없는 화면에서는 달라고 해도 내지 않는다", async () => {
-    const { host, guest, opened, play } = await start();
+    const { host, guest, incidents, opened, play } = await start();
+    const heard: string[] = [];
+    guest.on("chat", (m) => heard.push(m.text));
     await host.start();
     await until(() => guest.match !== null, "첫 화면");
     // 버린 카드에 뽕을 부를지 묻는 때: 더미가 남았고 손패가 두 장인 사람이 없어 이 걸음으로는 끝나지 않는다
     await play(() => shown(guest)?.phase === "call");
     asksForAll(host);
-    const waiting = () =>
-      (guest.fair as unknown as { requests: { asked: unknown[] } }).requests
-        .asked;
-    await until(() => waiting().length === 1, "두고 기다리는 요청");
+    // 뒤에 보낸 말이 닿았으면 앞선 요청도 처리했다
+    host.chat("안녕하세요");
+    await until(() => heard.length > 0, "방장의 말");
+    await guest.fair?.device.settled();
     expect(shown(guest)?.phase).toBe("call");
+    expect(incidents).toEqual([]);
     expect(opened()).toBe(0);
   });
 
-  it("화면으로는 끝날 수도 있어 냈더라도, 진짜 패로는 끝날 수 없던 때면 판 끝에 짚는다", async () => {
+  it("화면으로는 끝날 수도 있어 냈더라도, 판을 끝내지 않고 이어 가면 판 끝에 짚는다", async () => {
     const { host, guest, incidents, opened, play } = await start();
     await host.start();
     await until(() => guest.match !== null, "첫 화면");
-    // 방장이 여섯 장을 들고 버릴 차례: 참가자는 약인지 모르지만 방장은 제 손패에 약이 없는 것을 안다
-    const { revealBeforeEnd } = nyrongppongFair;
-    const hostDiscards = (view: NyrongppongView | undefined) =>
-      view?.phase === "discard" && view.turn === 0;
+    // 방장이 여섯 장을 들고 버릴 차례: 참가자는 약인지 모른다. 방장은 약을 내지 않고 한 장을 버린다
     await play(() => {
-      const mine = shown(host);
       const seen = shown(guest);
-      if (!mine || !seen || !hostDiscards(mine) || !hostDiscards(seen))
-        return false;
-      const state = { ...mine, hands: [mine.hand] };
       return (
-        revealBeforeEnd?.view(seen) === true &&
-        revealBeforeEnd.state(state as unknown as NyrongppongState) === false
+        shown(host)?.phase === "discard" &&
+        seen?.phase === "discard" &&
+        seen.turn === 0 &&
+        nyrongppongFair.revealBeforeEnd?.(seen) === true
       );
     });
     asksForAll(host);
     await until(() => opened() > 0, "참가자 열쇠");
     await play(() => incidents.length > 0);
-    expect(incidents[0]).toMatchObject({
-      seat: 0,
-      reason: "방장이 판이 끝날 수 없는 때에 모든 열쇠를 미리 받아 갔어요.",
-    });
+    expect(incidents[0]).toMatchObject({ seat: 0, reason: NOT_ENDED });
+  });
+
+  it("참가자가 새로고침한 뒤에도, 하지 않은 행동을 약속하면 열쇠를 내지 않고 알린다", async () => {
+    const room = await start();
+    const { host, guest, incidents, play } = room;
+    await host.start();
+    await until(() => guest.match !== null, "첫 화면");
+    await play(() => shown(guest)?.phase === "call");
+    const { fresh } = await reloadGuest(room, guest);
+    const opened = countsOpenedKeys(fresh as never);
+    const at = host.match?.actionLog().length ?? 0;
+    asksForAll(host, { at, seat: 1, action: { type: "stop" } });
+    await until(() => incidents.length > 0, "참가자 알림");
+    expect(incidents[0]).toMatchObject({ seat: 0, reason: PROMISE_NOT_MINE });
+    expect(opened()).toBe(0);
   });
 
   it("끝날 수 있는 화면을 지어내 받아 가면, 참가자가 새로고침했어도 게임 끝에 짚는다", async () => {
