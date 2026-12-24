@@ -220,7 +220,12 @@ interface DealCtx {
   auditPending: boolean;
   /** 계산해 보낸 사슬 차례. 새로고침 전 것이 없으면(예전 저장) null */
   sent: Set<string> | null;
+  /** 마지막으로 보낸 내 사슬 결과. 다른 판의 덱을 보낸 뒤 비운다 */
+  lastChain: ChainWire | null;
 }
+
+/** 섞기 사슬에서 한 기기가 계산해 보낸 결과 */
+export type ChainWire = Extract<FairWire, { k: "chain" }>;
 
 /** 공개된 열쇠 몇 개와 그 증명. `sender`는 메시지를 보낸 기기(넘겨받은 열쇠를 대신 공개하면 `device`와 다르다) */
 interface ProofRecord {
@@ -316,6 +321,7 @@ export class FairDevice {
             : [slot, h.of, h.key.toString(16)],
         ),
         sent: [...(ctx.sent ?? [])],
+        ...(ctx.lastChain ? { chain: ctx.lastChain } : {}),
       };
     return out;
   }
@@ -453,6 +459,7 @@ export class FairDevice {
           ? new Set(this.restored.get(deal)?.sent)
           : null
         : new Set(),
+      lastChain: this.restored.get(deal)?.chain ?? null,
     };
     // 새로고침 전에 넘겨받은 열쇠를 되살린다(장부에 자리가 생기면 들어간다).
     for (const [slot, of, hex, proof] of this.restored.get(deal)?.handed ??
@@ -866,10 +873,21 @@ export class FairDevice {
           const input = this.inputOf(ctx, round, stages, si, index);
           if (input === null) return;
           if (ctx.devices[index] !== this.id) return;
-          // 새로고침 전에 이미 계산해 보낸 차례면 다시 하지 않고 그 결과가 다시 오기를 기다린다
-          // (다시 섞으면 남들이 쓴 덱과 달라진다). 계산만 하고 보내지 못했으면 아무도 못 봤으니 다시 한다.
-          if (ctx.sent ? ctx.sent.has(key) : this.alreadyDone(ctx, stage))
-            return;
+          // 새로고침 전에 이미 계산해 보낸 차례면 다시 하지 않는다(다시 섞으면 남들이 쓴 덱과 달라진다). 계산만 하고
+          // 보내지 못했으면 아무도 못 봤으니 다시 한다.
+          if (ctx.sent ? ctx.sent.has(key) : this.alreadyDone(ctx, stage)) {
+            // 마지막으로 보낸 것은 나가기 전에 탭이 닫혔을 수 있다. 남긴 것을 글자까지 그대로 다시 보낸다. 이미 받은
+            // 기기는 둘째 것을 버린다. 그 앞의 것은 남들이 이어 섞었으니 닿았고, 방장이 다시 보내 준다.
+            const last = ctx.lastChain;
+            if (
+              last?.round !== round ||
+              last.stage !== stage ||
+              last.index !== index
+            )
+              return;
+            this.send(last);
+            return this.onChain(ctx, last, this.id) ?? undefined;
+          }
           const started = Date.now();
           const output = await this.compute(ctx, stage, input);
           this.emit("timing", ctx.id, "compute", Date.now() - started, stage);
@@ -895,7 +913,7 @@ export class FairDevice {
             );
             state.nc.set(this.id, nc);
           }
-          this.send({
+          const message: ChainWire = {
             t: "fp",
             k: "chain",
             deal: ctx.id,
@@ -905,8 +923,11 @@ export class FairDevice {
             deck: output.map((c) => c.toString(16)),
             ...(v !== null ? { v: v.toString(16) } : {}),
             ...(nc !== null ? { nc } : {}),
-          });
+          };
+          this.send(message);
           ctx.sent?.add(key);
+          for (const other of this.deals.values()) other.lastChain = null;
+          ctx.lastChain = message;
           this.emit("persist");
           if (state) this.scheduleShuffleProof(ctx, state);
         }
