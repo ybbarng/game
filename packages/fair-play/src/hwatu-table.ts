@@ -1,4 +1,4 @@
-import { cardOf, HWATU_DECK, type PresetDeal } from "@game/hwatu";
+import { cardOf, HWATU_DECK, isHiddenId, type PresetDeal } from "@game/hwatu";
 import type { Card } from "@game/mighty-engine";
 
 import {
@@ -1074,6 +1074,9 @@ export class HwatuHostTable<
     // 나이롱뽕 응답 창에서는 아직 정하지 않은 자리 모두다.
     const due = this.spec.pendingSeats(state).includes(seat);
     const refused = () => outOfTurn(() => this.spec.step(state, seat, action));
+    // 화면은 카드 이름으로 낸다.
+    if (this.spec.claimedOf(action).some(isHiddenId))
+      return { ok: false, error: "손에 없는 카드예요." };
     let out = action;
     let slots: number[] = [];
     if (this.deviceOf(seat) === 0) {
