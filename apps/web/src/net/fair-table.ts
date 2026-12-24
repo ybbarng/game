@@ -180,6 +180,8 @@ export interface FairGuestContext<Rules, View, Event> {
    * 할 때 본다
    */
   sentByMe(action: unknown): boolean;
+  /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다(`LobbyState.roomPlan`). 안내에만 쓴다 */
+  hostPromises(): boolean;
   /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
   onKeysMissing(): void;
 }

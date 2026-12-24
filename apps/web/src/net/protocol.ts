@@ -20,7 +20,25 @@ export interface LobbySeat {
   peerId?: string;
 }
 
+/**
+ * 방장과 참가자가 주고받는 약속의 번호. 2부터 방장은 판을 끝내는 걸음을 약속하고(`EndPromise`), 앞 게임의 끝에 게임
+ * 번호를 싣는다
+ */
+const ROOM_PLAN = 2;
+
+/** 방장이 대기실 소식에 싣는 약속 번호 */
+export const roomPlanField = { roomPlan: ROOM_PLAN };
+
+/**
+ * 방장이 이 약속이 생기기 전에 연 화면인가. 방장의 말일 뿐이라 새로고침해 달라는 안내에만 쓰고, 이것으로 확인을 건너뛰지
+ * 않는다
+ */
+export const hostIsOutdated = (lobby: LobbyState | null): boolean =>
+  lobby !== null && (lobby.roomPlan ?? 1) < ROOM_PLAN;
+
 export interface LobbyState {
+  /** 방장 화면이 따르는 약속 번호(`ROOM_PLAN`). 없으면 1 */
+  roomPlan?: number;
   /** 어떤 게임의 방인가(게임 키트 id: mighty, hearts). 다른 게임의 방에는 들어가지 않는다 */
   game?: string;
   /** 규칙 문자열(마이티는 원작 형식, 하트는 h1-…) */

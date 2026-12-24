@@ -1207,6 +1207,8 @@ export class HwatuGuestSeat<
       this.following = null;
     },
     refuse: (reason) => this.refuseEnd(reason),
+    hostPromises: () => this.options.hostPromises(),
+    stuckOnOldHost: (stuck) => this.coordinator.keyWait.stuckOnOldHost(stuck),
     promised: (round) => this.releases.promised(round),
     sentByMe: (action) => this.options.sentByMe(action),
     seat: () => this.seat,
@@ -1238,6 +1240,8 @@ export class HwatuGuestSeat<
       onRelease?: () => void;
       /** 내가 이 행동을 보내고 결과를 기다리나(방장 시계가 넣는 행동이면 참) */
       sentByMe: (action: unknown) => boolean;
+      /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다. 안내에만 쓴다 */
+      hostPromises: () => boolean;
       /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
       onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -1537,7 +1541,7 @@ export class HwatuGuestSeat<
         if (from !== 0) break;
         // 판이 끝나야 열쇠를 여는 게임(고스톱·민화투)의 방장은 이런 요청을 보내지 않는다.
         if (this.spec.revealBeforeEnd) {
-          this.coordinator.asked.add(message.deal);
+          if (message.end) this.coordinator.asked.add(message.deal);
           this.requests.ask(
             roundOfDeal(message.deal),
             message.end,

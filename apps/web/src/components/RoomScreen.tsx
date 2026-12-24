@@ -50,7 +50,7 @@ import {
   setHostingRoom,
 } from "@/net/host-store";
 import { settleOwnAudit } from "@/net/own-audit";
-import type { LobbyState } from "@/net/protocol";
+import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
 import { endRoomSession } from "@/net/room-session";
 import {
@@ -707,6 +707,15 @@ export function RoomScreen<
                 {hostLeft
                   ? "방장이 방을 나갔어요."
                   : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
+              </p>
+            )}
+            {!isHost && hostIsOutdated(lobby) && (
+              <p
+                role="status"
+                className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm"
+              >
+                방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
+                방장이 새로고침해야 해요.
               </p>
             )}
             {isHost && (

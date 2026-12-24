@@ -30,7 +30,7 @@ export type FairControl =
   | { t: "fp"; k: "deck"; deal: number; slot: number; to: number }
   /**
    * 나이롱뽕·원카드: 판이 끝나는 걸음 전에 모든 열쇠를 공개한다(끝 화면에 모든 손패가 보인다). `end`는 다음 기록이
-   * 무엇일지의 약속이다(`EndPromise`). 약속을 모르는 옛 방장은 싣지 않는다
+   * 무엇일지의 약속이다(`EndPromise`). 약속을 모르는 예전 화면의 방장은 싣지 않고, 참가자는 그런 요청을 따르지 않는다
    */
   | { t: "fp"; k: "all"; deal: number; end?: EndPromise }
   /** 화투: 내 패를 다 열었다(고스톱 총통이면 그 넉 장을 먼저 공개했다). 방장은 모두 준비되면 판을 시작한다 */

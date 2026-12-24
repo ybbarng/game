@@ -1,6 +1,7 @@
 /** 시험 도우미: 고친 방장 기기·열리지 않는 판을 흉내 낸다(게임 끝 검증 시험, docs/13 4절) */
 
 import type { BusyCoordinator } from "./fair-bar";
+import type { HostStore } from "./host-store";
 
 /**
  * 고친 방장 기기. 참가자에게 나가는 화면(`snapshot`)을 `rewrite`로 바꾼다. null을 돌려주면 그 화면을 보내지 않는다
@@ -127,6 +128,50 @@ export function delaysOpeningKeys(guest: {
       for (const [message, to] of held.splice(0)) send(message, to);
     },
   };
+}
+
+/**
+ * 판을 끝내는 걸음을 약속하기 전에 연 예전 화면의 방장: 대기실 소식에 약속 번호가 없고, 약속 없이 열쇠를 달라고 하며, 탭에도
+ * 약속을 남기지 않는다. `store`는 그 탭의 저장소다
+ */
+export function actsAsOldHost(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  store: HostStore,
+): void {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  const bare = (message: unknown): unknown => {
+    const m = message as {
+      k?: unknown;
+      lobby?: { roomPlan?: number };
+      items?: { from: number; message: unknown }[];
+    };
+    if (m.k === "all") {
+      const { end: _, ...rest } = m as { end?: unknown };
+      return rest;
+    }
+    if (m.lobby) {
+      const { roomPlan: _, ...lobby } = m.lobby;
+      return { ...m, lobby };
+    }
+    if (m.items)
+      return {
+        ...m,
+        items: m.items.map((x) => ({ ...x, message: bare(x.message) })),
+      };
+    return m;
+  };
+  transport.send = (message, to) => send(bare(message), to);
+  const save = store.save.bind(store);
+  store.save = (saved) => {
+    const { match } = saved;
+    if (!match?.table) return save(saved);
+    const { promise: _, ...table } = match.table as { promise?: unknown };
+    save({ ...saved, match: { ...match, table: table as never } });
+  };
+  const saveOwn = store.saveOwn.bind(store);
+  store.saveOwn = (deal, messages) =>
+    saveOwn(deal, messages.map(bare) as never);
 }
 
 /**

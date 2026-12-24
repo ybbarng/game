@@ -1,9 +1,9 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { lateKeysText, useFairBar } from "@/net/fair-bar";
+import { lateKeysText, OLD_HOST_WAIT, useFairBar } from "@/net/fair-bar";
 
-/** 암호화방: 카드 열쇠가 오래 오지 않는 사람을 알린다. 방장은 게임을 끝낼 수 있다 */
+/** 암호화방: 카드 열쇠가 오래 오지 않는 사람이나 예전 화면인 방장을 알린다. 방장은 게임을 끝낼 수 있다 */
 export function LateKeys({
   nameOf,
   className,
@@ -11,9 +11,11 @@ export function LateKeys({
   nameOf: (seat: number) => string;
   className: string;
 }) {
-  const { lateKeys, offline, incident, endGame } = useFairBar();
-  const text = incident ? null : lateKeysText(lateKeys, offline, nameOf);
-  if (!text) return null;
+  const { lateKeys, offline, incident, endGame, oldHost } = useFairBar();
+  const text = oldHost
+    ? OLD_HOST_WAIT
+    : lateKeysText(lateKeys, offline, nameOf);
+  if (!text || incident) return null;
   return (
     <div
       role="status"

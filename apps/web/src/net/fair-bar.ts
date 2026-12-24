@@ -67,6 +67,8 @@ interface FairBarState {
   offline: number[];
   /** 판이 카드 열쇠를 기다리는 자리(오래 오지 않을 때만) */
   lateKeys: number[];
+  /** 방장이 예전 화면이라 판을 끝낼 수 없다. 방장이 새로고침하면 이어진다 */
+  oldHost: boolean;
   /** 새 판을 붙일 때: 지난 판의 부정 알림과 섞는 중 표시를 지운다 */
   clearRound(): void;
   /** 혼자 하기·다시 보기·방을 떠날 때: 암호화방 표시를 모두 지운다 */
@@ -94,6 +96,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
   names: [],
   offline: [],
   lateKeys: [],
+  oldHost: false,
   clearRound: () =>
     set({
       incident: null,
@@ -101,6 +104,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       shuffling: null,
       shuffleStartedAt: null,
       lateKeys: [],
+      oldHost: false,
     }),
   reset: () =>
     set({
@@ -115,6 +119,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       names: [],
       offline: [],
       lateKeys: [],
+      oldHost: false,
     }),
 }));
 
@@ -167,13 +172,17 @@ export function bindFair(
   coordinator.onBusy((busy) => useFairBar.getState().setShuffling(busy));
   stopLateKeys();
   stopLateKeys =
-    coordinator.keyWait?.onChange((lateKeys) =>
-      useFairBar.setState({ lateKeys }),
+    coordinator.keyWait?.onChange((lateKeys, oldHost) =>
+      useFairBar.setState({ lateKeys, oldHost }),
     ) ?? (() => {});
 }
 
 /** 앞 게임의 열쇠 기다림을 그만 듣는다 */
 let stopLateKeys: () => void = () => {};
+
+/** 게임 도중: 방장이 예전 화면이라 판을 끝낼 수 없다 */
+export const OLD_HOST_WAIT =
+  "방장 화면이 새로고침하지 않은 예전 화면이에요. 방장이 새로고침하면 이어져요.";
 
 /** 「지호님 기기가 카드를 열어 주기를 기다리고 있어요.」 끊긴 사람은 따로 알리므로 뺀다. 기다리는 사람이 없으면 null */
 export function lateKeysText(

@@ -26,7 +26,10 @@ export function lackingPlays(
 export class KeyWait {
   private stop: (() => void) | null = null;
   private shown = "";
-  private readonly listeners = new Set<(devices: number[]) => void>();
+  private oldHost = false;
+  private readonly listeners = new Set<
+    (devices: number[], oldHost: boolean) => void
+  >();
 
   constructor(
     private readonly options: {
@@ -37,10 +40,21 @@ export class KeyWait {
     },
   ) {}
 
-  /** 기다리는 기기가 바뀔 때마다 부른다. 기다림이 끝나면 빈 목록 */
-  onChange(listener: (devices: number[]) => void): () => void {
+  /**
+   * 기다리는 기기가 바뀔 때마다 부른다. 기다림이 끝나면 빈 목록. `oldHost`면 방장이 예전 화면이라 새로고침해야 이어진다
+   */
+  onChange(
+    listener: (devices: number[], oldHost: boolean) => void,
+  ): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** 예전 화면의 방장이라 판을 끝낼 수 없나(`EndRequests`) */
+  stuckOnOldHost(stuck: boolean): void {
+    if (stuck === this.oldHost) return;
+    this.oldHost = stuck;
+    this.tell();
   }
 
   /** 화면이나 열쇠를 받았다 */
@@ -71,6 +85,13 @@ export class KeyWait {
     const key = devices.join();
     if (key === this.shown) return;
     this.shown = key;
-    for (const l of this.listeners) l(devices);
+    this.devices = devices;
+    this.tell();
+  }
+
+  private devices: number[] = [];
+
+  private tell(): void {
+    for (const l of this.listeners) l(this.devices, this.oldHost);
   }
 }

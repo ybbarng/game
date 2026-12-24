@@ -65,6 +65,7 @@ import {
   type LobbySeat,
   type LobbyState,
   type Reveal,
+  roomPlanField,
   tagFair,
   untagFair,
 } from "./protocol";
@@ -654,6 +655,7 @@ export class HostRoom<
       },
     );
     return {
+      ...roomPlanField,
       game: this.kit.id,
       ruleCode: this.kit.encodeRules(this.rules),
       ...(this.ruleName ? { ruleName: this.ruleName } : {}),

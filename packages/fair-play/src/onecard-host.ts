@@ -758,6 +758,8 @@ export class OnecardGuestSeat<
     },
     open: (_piece, end) => this.openAll(end),
     refuse: (reason) => this.deck.incident({ seat: 0, reason }),
+    hostPromises: () => this.options.hostPromises(),
+    stuckOnOldHost: (stuck) => this.keyWait.stuckOnOldHost(stuck),
     promised: (piece) => this.releases.promised(piece),
     sentByMe: (action) => this.options.sentByMe(action),
     seat: () => this.seat,
@@ -790,6 +792,8 @@ export class OnecardGuestSeat<
       onRelease?: () => void;
       /** 내가 이 행동을 보내고 결과를 기다리나(방장 시계가 넣는 행동이면 참) */
       sentByMe: (action: unknown) => boolean;
+      /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다. 안내에만 쓴다 */
+      hostPromises: () => boolean;
       /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
       onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -1019,7 +1023,7 @@ export class OnecardGuestSeat<
         break;
       case "all":
         if (from !== 0) break;
-        this.asked = true;
+        if (message.end) this.asked = true;
         this.requests.ask(this.piece, message.end, relayed, this.last);
         this.keyWait.check();
         break;

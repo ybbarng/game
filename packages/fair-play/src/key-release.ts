@@ -16,7 +16,7 @@ export interface KeyRelease {
   view: string;
   /** 그 판의 열쇠를 모두 냈다(아니면 바닥 카드·넘긴 카드처럼 그 화면이 말한 몇 장만) */
   all: boolean;
-  /** 그때 방장이 한 약속. 화면이 판 끝이라 냈거나, 약속을 싣지 않는 옛 방장이면 없다 */
+  /** 그때 방장이 한 약속. 화면이 판 끝이라 냈으면 없다 */
   end?: EndPromise;
 }
 
@@ -30,12 +30,6 @@ export interface EndPromise {
   seat: number;
   action: unknown;
 }
-
-/**
- * 약속(`EndPromise`)을 싣지 않은 요청도 따른다. 이 약속이 생기기 전에 연 탭이 방장인 방을 위한 것이다. 배포하고 2주 뒤
- * `false`로 바꾸고 관련 갈래를 지운다
- */
-const FOLLOW_WITHOUT_PROMISE = true;
 
 /** 받은 약속의 모양이 맞나 */
 function isEndPromise(value: unknown): value is EndPromise {
@@ -77,12 +71,14 @@ export const promiseBroken = (seat: number): Incident => ({
  * 내가 하지 않은 행동을 내 것이라고 해도 따르지 않고 알린다.
  *
  * 다시 연결하며 받은 지난 요청(`relayed`)은 끊기기 전 화면으로 보지 않고 지금 화면을 기다린다. 약속한 방장은 그 걸음에서
- * 기다리고 있으니 그대로 본다. 약속을 싣지 않은 옛 방장은 열쇠가 늦어 그 걸음을 물리고 이어 갔을 수 있어, 따르지도 알리지도
- * 않는다. 판이 끝난 화면을 보면 요청 없이도 모두 낸다
+ * 기다리고 있으니 그대로 본다. 판이 끝난 화면을 보면 요청 없이도 모두 낸다.
+ *
+ * 약속을 싣지 않은 요청은 따르지 않는다. 약속이 생기기 전에 연 탭의 정직한 방장이면 알리지 않고, 새로고침해야 한다고 보인다
  */
 export class EndRequests<View> {
-  private asked: { round: number; end: EndPromise | null; past: boolean }[] =
-    [];
+  private asked: { round: number; end: EndPromise }[] = [];
+  /** 예전 화면의 방장이 약속 없이 열쇠를 달라고 한 판 */
+  private bare: number | null = null;
   /** 그만둔 뒤에야(끊겼다 돌아와) 받아 따르지 못한 약속. 방장이 그 걸음에 연 더미 카드를 짚지 않는 데 쓴다 */
   missed: EndPromise | null = null;
 
@@ -93,8 +89,12 @@ export class EndRequests<View> {
        * wait: 아직 끝날 수 없다
        */
       judge: (view: View, round: number) => "open" | "again" | "drop" | "wait";
-      open: (round: number, end: EndPromise | null) => void;
+      open: (round: number, end: EndPromise) => void;
       refuse: (reason: string) => void;
+      /** 방장이 약속을 싣는 화면이라고 했다(대기실 소식) */
+      hostPromises: () => boolean;
+      /** 예전 화면의 방장이 약속 없이 달라고 해 판이 멈췄나 */
+      stuckOnOldHost: (stuck: boolean) => void;
       /** 이 판의 열쇠를 낼 때 받은 약속(`KeyReleases.promised`) */
       promised: (round: number) => EndPromise | null;
       /** 내가 이 행동을 보내고 결과를 기다리나(시간이 다 되어 방장 시계가 넣는 행동이면 참) */
@@ -105,18 +105,36 @@ export class EndRequests<View> {
 
   /** 요청을 받았다. `end`는 메시지에 실린 약속, `last`는 마지막에 받은 화면 */
   ask(round: number, end: unknown, relayed: boolean, last: View | null): void {
-    if (end !== undefined && !isEndPromise(end)) {
+    if (end === undefined && (relayed || !this.options.hostPromises())) {
+      this.bare = round;
+      if (!relayed && last !== null) this.checkBare(last);
+      return;
+    }
+    if (!isEndPromise(end)) {
       this.options.refuse(ASKED_TOO_EARLY);
       return;
     }
-    this.asked.push({ round, end: end ?? null, past: relayed });
+    this.bare = null;
+    this.options.stuckOnOldHost(false);
+    this.asked.push({ round, end });
     if (!relayed && last !== null) this.check(last, false);
   }
 
   /** 새 화면을 받았다. `resync`면 다시 연결하며 받은 지금 화면 */
   seen(view: View, resync: boolean): void {
-    if (resync) for (const a of this.asked) a.past = true;
+    // 다음 화면이 왔으면 방장이 그 걸음을 물리고 이어 갔다. 다시 연결해 받은 화면이면 아직 그 자리일 수 있다.
+    if (!resync) this.bare = null;
+    this.checkBare(view);
     this.check(view, true);
+  }
+
+  /** 방장이 이미 새로고침했으면 전에 남긴 요청일 뿐이다 */
+  private checkBare(view: View): void {
+    this.options.stuckOnOldHost(
+      this.bare !== null &&
+        !this.options.hostPromises() &&
+        this.options.judge(view, this.bare) === "open",
+    );
   }
 
   private check(view: View, last: boolean): void {
@@ -126,11 +144,9 @@ export class EndRequests<View> {
         this.missed = a.end;
         continue;
       }
-      const lie = a.end && this.falsePromise(a.round, a.end);
+      const lie = this.falsePromise(a.round, a.end);
       if (lie) this.options.refuse(lie);
-      else if (verdict === "again") this.options.open(a.round, a.end);
-      else if (!a.end && (a.past || !FOLLOW_WITHOUT_PROMISE)) continue;
-      else if (verdict === "open") this.options.open(a.round, a.end);
+      else if (verdict !== "wait") this.options.open(a.round, a.end);
       else if (last) this.options.refuse(ASKED_TOO_EARLY);
       else this.asked.push(a);
     }

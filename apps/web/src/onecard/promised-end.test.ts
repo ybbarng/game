@@ -4,6 +4,7 @@
  * 않은 행동을 지어내면 참가자가 알아챈다. 정직한 방장은 열쇠가 늦어도 기다렸다 약속한 걸음을 두고, 짚이지 않는다
  */
 import {
+  ASKED_TOO_EARLY,
   KEY_ASK_MS,
   KEY_WAIT_MS,
   NOT_ENDED,
@@ -13,7 +14,6 @@ import type { Action } from "@game/onecard-engine";
 import { describe, expect, it } from "vitest";
 
 import { type AnyHost, until } from "@/hwatu/fair-room-fixture";
-import { OLD_HOST } from "@/net/release-check";
 import {
   countsOpenedKeys,
   delaysOpeningKeys,
@@ -30,7 +30,7 @@ import {
 } from "./brink-fixture";
 import { playToEnd } from "./short-game-fixture";
 
-/** 고친 방장: 약속을 실어(없으면 싣지 않고) 모두의 열쇠를 달라고 하고, `own`이면 제 열쇠도 낸다 */
+/** 고친 방장: 약속(`end`)을 실어 모두의 열쇠를 달라고 하고, `own`이면 제 열쇠도 낸다 */
 function takesKeys(
   host: AnyHost,
   end?: { seat: number; action: Action },
@@ -61,23 +61,29 @@ const DRAW = drawsLast(0);
 const BROKEN = { ok: false, reason: NOT_ENDED };
 
 describe("열쇠를 받고 약속과 다르게 둔 방장", () => {
-  it.each([
-    ["약속하고 열쇠를 받은 뒤 다른 수를 두면 게임 끝에 짚는다", DRAW, BROKEN],
-    [
-      "약속을 싣지 않는 옛 방장이 열쇠를 받은 뒤 이어 가면, 물린 것인지 알 수 없어 확인하지 못했다고 한다",
-      undefined,
-      { ok: true, unchecked: OLD_HOST },
-    ],
-  ])("%s", async (_n, end, expected) => {
+  it("약속하고 열쇠를 받은 뒤 다른 수를 두면 게임 끝에 짚는다", async () => {
     const room = await startOnecard({ bankrupt: true });
     const opened = countsOpenedKeys(room.guest as never);
     await toBrink(room, { canPlay: true });
-    takesKeys(room.host, end);
+    takesKeys(room.host, DRAW);
     await until(() => opened() > 0, "참가자 열쇠");
     await playsOnInstead(room);
     room.host.abandon();
     await until(() => room.audits.length > 0, "게임 끝 검증");
-    expect(room.audits).toEqual([expected]);
+    expect(room.audits).toEqual([BROKEN]);
+  });
+
+  it("약속을 싣는다던 방장이 약속 없이 달라고 하면 열쇠를 내지 않고 알린다", async () => {
+    const room = await startOnecard({ bankrupt: true });
+    const opened = countsOpenedKeys(room.guest as never);
+    await toBrink(room);
+    takesKeys(room.host);
+    await until(() => room.incidents.length > 0, "참가자 알림");
+    expect(room.incidents[0]).toMatchObject({
+      seat: 0,
+      reason: ASKED_TOO_EARLY,
+    });
+    expect(opened()).toBe(0);
   });
 
   it("셋이 하다 둘이 남았을 때도 남은 사람과 빠진 사람이 모두 짚는다", async () => {

@@ -24,9 +24,15 @@ const MY_STOP: EndPromise = { ...STOP, seat: 1 };
 
 /** 1번 자리 참가자의 요청 처리. 일어난 일을 차례대로 적는다 */
 function requests(
-  options: { given?: EndPromise; sent?: boolean; done?: boolean } = {},
+  options: {
+    given?: EndPromise;
+    sent?: boolean;
+    done?: boolean;
+    oldHost?: boolean;
+  } = {},
 ) {
   const did: string[] = [];
+  let stuck = false;
   const ask = new EndRequests<Shown>({
     judge: (view) => {
       if (options.done) return "drop";
@@ -35,6 +41,11 @@ function requests(
     },
     open: (round, end) => did.push(`${round}판 엶${end ? "(약속)" : ""}`),
     refuse: (reason) => did.push(reason),
+    hostPromises: () => !options.oldHost,
+    stuckOnOldHost: (now) => {
+      if (now !== stuck) did.push(now ? "예전 방장" : "안내 지움");
+      stuck = now;
+    },
     promised: () => options.given ?? null,
     sentByMe: () => options.sent === true,
     seat: () => 1,
@@ -118,19 +129,40 @@ describe("다시 연결하며 받은 요청", () => {
     expect(did).toEqual(["1판 엶(약속)"]);
   });
 
-  it("약속이 없으면 따르지도 알리지도 않는다", () => {
+  it("방장이 새로고침하기 전에 약속 없이 달라고 한 것은 따르지도 알리지도 않는다", () => {
     const { ask, did } = requests();
     ask.ask(1, undefined, true, FAR);
     ask.seen(NEAR, true);
     ask.seen(FAR, false);
     expect(did).toEqual([]);
   });
+});
 
-  it("약속 없는 요청을 받고 답하기 전에 끊겼어도 같다", () => {
+describe("약속 없는 요청", () => {
+  it("약속을 싣는다던 방장이면 내지 않고 알린다", () => {
     const { ask, did } = requests();
-    ask.ask(1, undefined, false, FAR);
+    ask.ask(1, undefined, false, NEAR);
+    expect(did).toEqual([ASKED_TOO_EARLY]);
+  });
+
+  it("예전 화면의 방장이면 내지도 알리지도 않고, 다음 화면이 올 때까지 새로고침해야 한다고 보인다", () => {
+    const { ask, did } = requests({ oldHost: true });
+    ask.ask(1, undefined, false, NEAR);
+    expect(did).toEqual(["예전 방장"]);
+    // 예전 화면의 방장은 열쇠가 늦으면 그 걸음을 물리고 이어 간다
+    ask.seen(NEAR, false);
+    expect(did).toEqual(["예전 방장", "안내 지움"]);
+  });
+
+  it("그사이 참가자가 끊겼다 돌아와도 보이고, 방장이 새로고침해 약속을 실어 달라고 하면 지우고 따른다", () => {
+    const host = { oldHost: true };
+    const { ask, did } = requests(host);
+    ask.ask(1, undefined, true, null);
     ask.seen(NEAR, true);
-    expect(did).toEqual([]);
+    expect(did).toEqual(["예전 방장"]);
+    host.oldHost = false;
+    ask.ask(1, STOP, false, NEAR);
+    expect(did).toEqual(["예전 방장", "안내 지움", "1판 엶(약속)"]);
   });
 });
 

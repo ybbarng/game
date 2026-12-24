@@ -17,12 +17,13 @@ import { describe, expect, it } from "vitest";
 
 import { gostopRoomKit } from "@/gostop/fair-table";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
-import { type AuditResult, GuestRoom } from "@/net/guest-room";
+import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
-import { OLD_HOST } from "@/net/release-check";
 import {
+  actsAsOldHost,
   countsOpenedKeys,
   forgesOneSnapshot,
+  holdsFromHost,
 } from "@/net/unopened-round-fixture";
 import { nyrongppongFair } from "@/nyrongppong/fair";
 
@@ -90,7 +91,8 @@ describe("나이롱뽕 암호화방: 판이 끝나기 전의 열쇠", () => {
     await until(() => guest.match !== null, "첫 화면");
     // 버린 카드에 뽕을 부를지 묻는 때: 더미가 남았고 손패가 두 장인 사람이 없어 이 걸음으로는 끝나지 않는다
     await play(() => shown(guest)?.phase === "call");
-    asksForAll(host);
+    const at = host.match?.actionLog().length ?? 0;
+    asksForAll(host, { at, seat: 0, action: { type: "stop" } });
     // 뒤에 보낸 말이 닿았으면 앞선 요청도 처리했다
     host.chat("안녕하세요");
     await until(() => heard.length > 0, "방장의 말");
@@ -100,13 +102,12 @@ describe("나이롱뽕 암호화방: 판이 끝나기 전의 열쇠", () => {
     expect(opened()).toBe(0);
   });
 
-  it("약속을 싣지 않는 옛 방장이 열쇠를 받은 뒤 판을 이어 가면, 물린 것인지 알 수 없어 확인하지 못했다고 한다", async () => {
-    const { host, guest, incidents, opened, play } = await start();
-    const audits: AuditResult[] = [];
-    guest.on("audit", (r) => audits.push(r));
+  it("끝날 수 있는 화면이어도, 약속 없이 달라고 하면 내지 않고 방장이 새로고침해야 한다고 보인다", async () => {
+    const { host, guest, store, incidents, opened, play } = await start();
+    actsAsOldHost(host as never, store as never);
     await host.start();
     await until(() => guest.match !== null, "첫 화면");
-    // 방장이 여섯 장을 들고 버릴 차례: 참가자는 약인지 모른다. 방장은 약을 내지 않고 한 장을 버린다
+    // 방장이 여섯 장을 들고 버릴 차례: 참가자는 약인지 모른다
     await play(() => {
       const seen = shown(guest);
       return (
@@ -116,13 +117,16 @@ describe("나이롱뽕 암호화방: 판이 끝나기 전의 열쇠", () => {
         nyrongppongFair.revealBeforeEnd?.(seen) === true
       );
     });
+    const stuck: boolean[] = [];
+    guest.fair?.coordinator.keyWait?.onChange((_, oldHost) =>
+      stuck.push(oldHost),
+    );
     asksForAll(host);
-    await until(() => opened() > 0, "참가자 열쇠");
-    await play(() => shown(host)?.phase === "gameOver");
-    host.finish();
-    await until(() => audits.length > 0, "게임 끝 검증");
+    await until(() => stuck.length > 0, "예전 화면 안내");
+    await guest.fair?.device.settled();
+    expect(stuck).toEqual([true]);
     expect(incidents).toEqual([]);
-    expect(audits).toEqual([{ ok: true, unchecked: OLD_HOST }]);
+    expect(opened()).toBe(0);
   });
 
   it("참가자가 새로고침한 뒤에도, 하지 않은 행동을 약속하면 열쇠를 내지 않고 알린다", async () => {
@@ -151,8 +155,11 @@ describe("나이롱뽕 암호화방: 판이 끝나기 전의 열쇠", () => {
     await host.start();
     await until(() => guest.match !== null, "첫 화면");
     await play(() => forged.done());
-    asksForAll(host);
+    const at = host.match?.actionLog().length ?? 0;
+    asksForAll(host, { at, seat: 0, action: { type: "stop" } });
     await until(() => opened() > 0, "참가자 열쇠");
+    // 판이 정말 끝날 때 다시 달라고 하면 약속을 바꾼 것이 드러나니 보내지 않는다
+    holdsFromHost(host as never, (m) => m.k === "all");
     // 새로고침하면 받은 화면 목록은 사라지고, 열쇠를 내게 한 화면만 남는다
     const { fresh, audits } = await reloadGuest(room, guest);
     guests[0] = fresh as never;

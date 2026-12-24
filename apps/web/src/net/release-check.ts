@@ -43,10 +43,6 @@ export interface ReleaseCheck {
 const FALSE_SCREEN =
   "방장이 실제 진행과 다른 화면을 보내 카드를 미리 열게 했어요.";
 
-/** 약속을 싣지 않는 옛 방장이 열쇠를 받은 뒤 판을 바로 끝내지 않았다 */
-export const OLD_HOST =
-  "방장 화면이 옛 판이라 모두의 카드를 열 때가 맞았는지 확인하지 못했어요.";
-
 const host = (reason: string): FairVerdict => ({ ok: false, seat: 0, reason });
 
 const typeOf = (action: unknown): unknown =>
@@ -57,13 +53,11 @@ export const roundAt = (at: unknown): number =>
   (at as { roundNumber?: number } | null)?.roundNumber ?? 1;
 
 export function releaseProblem(input: ReleaseCheck): FairVerdict {
-  let result: FairVerdict = { ok: true };
   for (const release of input.releases) {
     const verdict = checkRelease(release, input);
     if (!verdict.ok) return verdict;
-    if (verdict.unchecked) result = verdict;
   }
-  return result;
+  return { ok: true };
 }
 
 function checkRelease(release: KeyRelease, input: ReleaseCheck): FairVerdict {
@@ -77,12 +71,10 @@ function checkRelease(release: KeyRelease, input: ReleaseCheck): FairVerdict {
   if (!release.all || !ending) return { ok: true };
   if (at.some((i) => ending.over(states[i], release.round)))
     return { ok: true };
-  if (release.end) return checkPromise(release.end, release.round, at, input);
-  // 약속을 싣지 않는 옛 방장: 어느 걸음을 말한 것인지 몰라, 바로 다음 기록이 판을 끝냈는지 본다. 그만뒀거나 판이 이어졌으면
-  // 끝낼 수 있던 자리였는지 알 수 없다. 정직한 옛 방장도 열쇠가 늦으면 그 걸음을 물리고 이어 간다.
-  return at.some((i) => endedAt(i, release.round, input))
-    ? { ok: true }
-    : { ok: true, unchecked: OLD_HOST };
+  // 약속 없이는 열쇠를 내지 않는다(`EndRequests`). 약속이 없으면 판이 끝났다는 화면이라 낸 것인데, 끝나지 않았다.
+  return release.end
+    ? checkPromise(release.end, release.round, at, input)
+    : host(NOT_ENDED);
 }
 
 /** 이 기록에서 그만뒀거나 아직 기록이 없나 */
