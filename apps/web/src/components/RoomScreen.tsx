@@ -12,6 +12,7 @@ import { ConnectingNotice } from "@/components/ConnectingNotice";
 import { FairLine, RoomKindPicker } from "@/components/FairLine";
 import { HIT_AREA } from "@/components/hit-area";
 import { InviteLink } from "@/components/InviteLink";
+import { KeepJosa } from "@/components/KeepJosa";
 import {
   NameForm,
   NameInput,
@@ -674,12 +675,12 @@ export function RoomScreen<
                 : {})}
             />
             {isHost && (
-              <p className="text-white/60 text-xs">
-                {game.rulesSummary(rules)}
-              </p>
+              <RuleDiffList title={game.rulesSummary(rules)} diffs={[]} />
             )}
             {isHost && game.rulesNote && (
-              <p className="text-white/60 text-xs">{game.rulesNote(rules)}</p>
+              <p className="text-white/60 text-xs">
+                <KeepJosa text={game.rulesNote(rules)} />
+              </p>
             )}
             {isHost && game.fair && <RoomKindPicker />}
             <ActionButton type="submit" className="py-3 text-base">
@@ -824,7 +825,9 @@ export function RoomScreen<
             이 방은 어떻게 지켜지나요?
           </a>
         )}
-        <RoomFootnote>{game.footnote}</RoomFootnote>
+        <RoomFootnote>
+          <KeepJosa text={game.footnote} />
+        </RoomFootnote>
         {phase !== "error" && <RoomBackLink onBack={onBack} phase={phase} />}
       </div>
     </main>

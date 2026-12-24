@@ -1,6 +1,6 @@
 import { OMOK_PUZZLE_SETS } from "../src/omok/puzzles";
 import { OMOK_LESSONS } from "../src/omok/tutorial";
-import { useTestSpeed } from "./fast";
+import { prepareFast, useTestSpeed } from "./fast";
 import { startSticks } from "./lobby-start";
 import { setSize } from "./set-size";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
@@ -15,6 +15,7 @@ import {
   ready,
   test,
 } from "./test";
+import { everyPixel, renderedLines } from "./word-wrap";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -291,6 +292,42 @@ async function openRoom(host: Page, guest: Page) {
   await expect(board(guest)).toBeVisible();
   await expect(guest.getByText("방장", { exact: true })).toBeVisible();
 }
+
+test(
+  "오목: 참가자는 방장이 고른 판 수를 대국 중 설정에서도 본다",
+  {
+    tag: "@only-desktop",
+  },
+  async ({ context }, info) => {
+    const host = await context.newPage();
+    const guest = await context.newPage();
+    await prepareFast(host, {
+      "omok-settings": { state: { winsToFinish: 2 }, version: 0 },
+    });
+    await guest.setViewportSize({ width: 320, height: 640 });
+    await openRoom(host, guest);
+    await guest.getByRole("button", { name: "설정", exact: true }).click();
+    await expect(guest.locator("[data-rule-list]")).toHaveText(
+      /^3판 2승\s· .+ 규칙\s· 첫 판 흑은 무작위/,
+    );
+    // 줄이 바뀌어도 「·」가 줄 첫머리에 오지 않는다
+    const line = guest.locator("[data-rule-list] > p");
+    const heads: string[] = [];
+    for (const width of everyPixel(150, 220)) {
+      await line.evaluate((p, w) => {
+        p.style.maxWidth = `${w}px`;
+      }, width);
+      const lines = await renderedLines(line);
+      expect(lines.length).toBeGreaterThan(1);
+      heads.push(...lines.map((l) => l.trim().charAt(0)));
+    }
+    expect(heads).not.toContain("·");
+    await line.evaluate((p) => {
+      p.style.maxWidth = "";
+    });
+    await guest.screenshot({ path: info.outputPath("omok-rules-playing.png") });
+  },
+);
 
 /** 둘 차례인 쪽이 기권해 게임을 바로 끝낸다 */
 async function resignOnTurn(host: Page, guest: Page) {

@@ -21,6 +21,7 @@ import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
 import {
   MISSION_PAD_TOP,
@@ -34,6 +35,7 @@ import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChatBubbles } from "@/net/use-chat-bubbles";
 import { outcomeFor, yutKit } from "../kit";
+import { yutOnline } from "../online";
 import { sceneOf } from "../scene";
 import { yutSession } from "../session";
 import { useYutSettings, YUT_LEVELS } from "../settings";
@@ -305,6 +307,7 @@ export function YutGame({
             useStore={useYutSettings}
             levels={YUT_LEVELS}
             solo={!online && !mission}
+            rules={online ? ruleListOf(yutOnline, view.rules) : undefined}
             onQuit={
               !gameOver && !online && !mission
                 ? () => submit(yutKit.quitAction ?? yutKit.retireAction)

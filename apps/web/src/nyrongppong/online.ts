@@ -10,6 +10,7 @@ import type {
 
 import { TABLE_ROOM } from "@/components/card-room";
 import type { RoomGame } from "@/components/RoomScreen";
+import { onOff } from "@/components/rules/RuleDiffList";
 
 import { nyrongppongKit } from "./kit";
 import { nyrongppongRulesSummary } from "./rules-screen";
@@ -37,7 +38,13 @@ export const nyrongppongRoom: RoomGame<
   botFor: nyrongppongBotFor,
   pace: (next) => setTimeout(next, BOT_PACE_MS),
   hostRules: onlineRules,
-  rulesSummary: nyrongppongRulesSummary,
+  rulesSummary: (rules) =>
+    `${nyrongppongRulesSummary(rules)} · 뽕 기다리기 ${rules.callSeconds}초`,
+  // 온라인 방은 버릴 때마다 기다린다(`onlineRules`). 규칙 문자열이 그렇지 않으면 알린다
+  ruleDiffs: (rules) =>
+    rules.everyDiscard
+      ? []
+      : [{ label: "버릴 때마다 뽕 기다리기", value: onOff(false) }],
   rulesNote: () => `버릴 때마다 모두 ${ONLINE_CALL_SECONDS}초씩 뽕을 기다려요.`,
   botSeatLabel: "친구를 기다리는 중",
   footnote:

@@ -19,6 +19,7 @@ import { useHandControls } from "@/components/hand-controls";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
@@ -68,6 +69,7 @@ import {
   nyrongppongDealMs,
   nyrongppongMoves,
 } from "../card-fx";
+import { nyrongppongRoom } from "../online";
 import { drawStatus, penaltyLabel, yakStatus } from "../penalty-text";
 import { NYRONGPPONG_LEVELS, useNyrongppongSettings } from "../settings";
 import { useNyrongppong } from "../store";
@@ -504,6 +506,7 @@ export function NyrongppongGame({
             useStore={useNyrongppongSettings}
             levels={NYRONGPPONG_LEVELS}
             solo={!online && !mission}
+            rules={online ? ruleListOf(nyrongppongRoom, view.rules) : undefined}
             tone="bg-[#0a3622]/95"
             onQuit={
               !online && !mission && view.phase !== "gameOver"

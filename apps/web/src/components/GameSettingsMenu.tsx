@@ -174,12 +174,15 @@ export function BoardSettingsButton<T extends string | number>({
   useStore,
   levels,
   solo,
+  rules,
   tone,
   onQuit,
 }: {
   useStore: LevelStore<T>;
   levels: readonly { value: T; label: string }[];
   solo: boolean;
+  /** 온라인이면 이 방의 규칙(대기실과 같은 글, `ruleListOf`). 혼자 하기는 스스로 고른 규칙이라 두지 않는다 */
+  rules: RuleList | undefined;
   tone?: string;
   /** 혼자 하기 도중 게임 전체 끝내기(「그만하기」) */
   onQuit?: (() => void) | undefined;
@@ -191,6 +194,7 @@ export function BoardSettingsButton<T extends string | number>({
       // 판 게임 바탕(짙은 돌색)에 맞춘 기본 상자 색
       tone={tone ?? "bg-stone-900/95"}
       onQuit={onQuit}
+      rules={rules}
       levels={
         solo
           ? {

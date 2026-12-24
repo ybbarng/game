@@ -19,6 +19,7 @@ import { useHandControls } from "@/components/hand-controls";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
@@ -73,6 +74,7 @@ import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { minhwatuDealCounts, minhwatuMoves } from "../card-fx";
+import { minhwatuRoom } from "../online";
 import { MINHWATU_LEVELS, useMinhwatuSettings } from "../settings";
 import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../status-text";
 import { useMinhwatu } from "../store";
@@ -589,6 +591,7 @@ export function MinhwatuTable({
             useStore={useMinhwatuSettings}
             levels={MINHWATU_LEVELS}
             solo={!online && !mission}
+            rules={online ? ruleListOf(minhwatuRoom, view.rules) : undefined}
             tone="bg-[#0a3622]/95"
             onQuit={
               !gameOver && !online && !mission

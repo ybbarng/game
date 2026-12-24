@@ -329,6 +329,12 @@ test(
     await host.getByRole("button", { name: "시작하기" }).click();
     await expect(hand(guest)).toBeVisible();
     await expect(hand(host)).toBeVisible();
+    // 설정 단추가 한 줄 글 막대 안에 있어도 규칙 글은 상자 안에서 줄이 바뀐다
+    await guest.getByRole("button", { name: "설정", exact: true }).click();
+    const rules = guest.locator("[data-rule-list] > p");
+    await expect(rules).toHaveText(/^2명\s· 1판\s· .+\s· 뽕 기다리기 3초$/);
+    expect(await rules.evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0);
+    await guest.keyboard.press("Escape");
     await pauseClock(host);
 
     // 두 화면이 번갈아 제 할 일을 한다. 게임이 끝날 때까지.
