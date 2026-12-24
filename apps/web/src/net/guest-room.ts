@@ -975,6 +975,10 @@ export class GuestRoom<
   private resumedClaims = false;
   /** 방장과 다시 이어진 뒤 아직 화면을 하나도 받지 못했다(끊긴 사이의 화면을 놓쳤을 수 있다) */
   private screenLost = false;
+  /** 들어가겠다고 청하고 아직 환영을 받지 못한 수(연결마다). 방장은 청할 때마다 놓친 메시지와 지금 화면을 한 묶음 보낸다 */
+  private readonly joins = new Map<string, number>();
+  /** 게임 중에 내가 청한 환영을 받고, 그 묶음의 지금 화면은 아직 받지 못했다 */
+  private catchingUp = false;
   /** 받았지만 아직 확인을 시작하지 않은 끝 기록 */
   private earlyEnd: Extract<
     HostMessage<View, Event, ActionT>,
@@ -1251,6 +1255,7 @@ export class GuestRoom<
   private async sendJoin(peerId: string, again = false): Promise<void> {
     const nonce = (again && this.nonces.get(peerId)) || newSecret();
     this.nonces.set(peerId, nonce);
+    this.joins.set(peerId, (this.joins.get(peerId) ?? 0) + 1);
     this.send(
       {
         t: "join",
@@ -1365,7 +1370,18 @@ export class GuestRoom<
       this.fairEarly.push({ message, from, relayed });
       return;
     }
-    this.fair.receive(message, from, relayed);
+    this.fair.receive(message, from, relayed, this.mayMissScreen());
+  }
+
+  /**
+   * 놓친 화면이 있거나, 지금 받는 것이 이미 받은 화면보다 앞선 때의 것일 수 있나. 내가 다시 청한 때부터 그 묶음의 화면을 받을
+   * 때까지다. 청하지 않았는데 방장이 지난 메시지라고 보낸 것은 넣지 않는다
+   */
+  private mayMissScreen(): boolean {
+    const { hostId } = this;
+    return (
+      this.catchingUp || hostId === null || (this.joins.get(hostId) ?? 0) > 0
+    );
   }
 
   /** 첫 화면을 받으면 멘탈 포커 진행을 만든다 */
@@ -1464,8 +1480,9 @@ export class GuestRoom<
     watchFairDevice(fair.device);
     const lastSent = this.restoredSent.at(-1);
     if (lastSent) fair.restoreSent?.(cardsOf(lastSent));
+    // 화면보다 먼저 푼다.
     for (const { message, from, relayed } of this.fairEarly.splice(0))
-      fair.receive(message, from, relayed);
+      fair.receive(message, from, relayed, true);
     if (fairTable.seeded) {
       // 시드가 공개됐으니 첫 판 섞기에 끼고, 시드를 확인하기 전에 온 걸음별 사건·화면을 넘긴다.
       fair.start?.();
@@ -2278,6 +2295,11 @@ export class GuestRoom<
         }
         // 확인하는 사이 그 연결이 끊겼거나 다시 이어졌다: 새로 청한 것의 환영을 기다린다.
         if (!this.peers.has(from) || this.nonces.get(from) !== asked) return;
+        const joins = this.joins.get(from) ?? 0;
+        if (joins > 0) {
+          this.joins.set(from, joins - 1);
+          this.catchingUp = this.fair !== null;
+        }
         const reconnected = this.reconnectTimer !== null || this.hostGone;
         if (this.auditMissing) {
           // 나간 것으로 봤던 방장이 돌아왔다: 판 끝 기록을 받아 확인한다.
@@ -2380,7 +2402,10 @@ export class GuestRoom<
         if (message.stopped && !this.hostStopped)
           this.noteIncident(message.stopped, 0);
         // 다시 맞춘 화면은 끊김 뒤에 온다: 그 앞뒤로 사이를 재지 않는다.
-        if (message.resync) this.arrivals.breakSegment();
+        if (message.resync) {
+          this.arrivals.breakSegment();
+          this.catchingUp = false;
+        }
         if (message.resync && this.checkLost) {
           this.checkLost = false;
           if (typeof message.mine === "number")
@@ -2750,6 +2775,7 @@ export class GuestRoom<
     this.direct.clear();
     this.checkLost = false;
     this.screenLost = false;
+    this.catchingUp = false;
     this.arrivals = new ArrivalBook(this.clock);
     this.claims?.reopen();
     this.fairStore?.clear();

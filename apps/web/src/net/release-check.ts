@@ -70,7 +70,8 @@ export function releaseProblem(input: ReleaseCheck): FairVerdict {
 
 /**
  * 더미를 열라고 했을 때 내가 보던 화면이, 그 카드를 쓴다던 걸음 바로 앞의 화면이 아닌가. 방장은 화면을 보낸 뒤에 다음 걸음을
- * 준비하고, 메시지는 보낸 차례대로 닿는다. 그 걸음까지 다시 계산하지 못했으면 모른다
+ * 준비하고, 놓친 화면이 없으면 메시지는 보낸 차례대로 닿는다. 놓쳤을 수 있을 때 받은 것은 `decks`에 없다. 그 걸음까지
+ * 다시 계산하지 못했으면 모른다
  */
 function openedEarly(
   { at, view }: DeckOpening,

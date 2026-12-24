@@ -1734,11 +1734,15 @@ export class HwatuGuestSeat<
     this.sent = cards;
   }
 
-  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  /**
+   * `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지. `mayMissScreen`이면 방장이 이것을 보낼 때의 화면이 내가 마지막에
+   * 받은 화면과 다를 수 있다. 이것은 방장의 말이 아니라 내가 다시 청했는지로 정한다
+   */
   receive(
     message: FairWire | FairControl,
     from: number,
     relayed = false,
+    mayMissScreen = relayed,
   ): void {
     if (this.halted && message.k === "log") return;
     switch (message.k) {
@@ -1751,8 +1755,8 @@ export class HwatuGuestSeat<
         break;
       case "deck":
         if (from !== 0) break;
-        // 다시 이어져 몰아 받은 지난 요청은 어느 화면에서 연 것인지 모른다.
-        if (!relayed && isStepPromise(message.by))
+        // 놓친 화면이 있으면 어느 화면에서 연 것인지 모른다.
+        if (!mayMissScreen && isStepPromise(message.by))
           this.releases.deckAsked(roundOfDeal(message.deal), message.by.at);
         this.guardDeck(message);
         break;
