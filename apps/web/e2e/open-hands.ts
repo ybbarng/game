@@ -66,8 +66,19 @@ function openHandProblems(page: Page) {
       )
         problems.push(`공약 「${bid.textContent}」이 자리 판을 벗어난다`);
     }
-    for (const el of document.querySelectorAll("[data-seat]"))
+    for (const el of document.querySelectorAll("[data-seat]")) {
       add("plate", el, `자리 판 ${el.getAttribute("data-seat")}`);
+      // 글자 칸은 글자보다 조금 높아, 테두리(1px) 안에 들면 이름이 테두리에 닿지 않는다
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const name = document.createRange();
+      if (texts.nextNode()) name.selectNodeContents(texts.currentNode);
+      const gap =
+        name.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      if (gap < 1)
+        problems.push(
+          `자리 판 ${el.getAttribute("data-seat")}의 「${name}」이 위 테두리에 닿는다`,
+        );
+    }
     for (const el of document.querySelectorAll("[data-card], [data-pile]"))
       if (!el.closest("[data-open-hand]"))
         add("card", el, `카드 ${el.getAttribute("data-card") ?? "더미"}`);
@@ -112,6 +123,70 @@ function openHandProblems(page: Page) {
     });
     return { chips, problems };
   });
+}
+
+/**
+ * 좁은 휴대폰과 눕힌 휴대폰에서 다음 걸음으로 가면 뜨는 효과 글자(「지호에게서 3장을 받았어요.」)가 화면 안에 든다.
+ * 글자는 1초쯤 뒤에 사라지니 뜨는 순간의 자리를 적어 두고 본다. 걸음은 그 걸음에 머문 채 끝난다
+ */
+export async function expectEffectInside(page: Page, text: RegExp) {
+  for (const size of [
+    { width: 740, height: 360 },
+    { width: 320, height: 640 },
+  ]) {
+    await resizeTable(page, size.width, size.height);
+    await page.evaluate(() => {
+      const seen: { text: string; left: number; right: number }[] = [];
+      Object.assign(window, { seenEffects: seen });
+      new MutationObserver(() => {
+        const el = document.querySelector<HTMLElement>("[data-effect]");
+        if (!el || seen.some((s) => s.text === el.innerText)) return;
+        // 튀어나오는 연출로 커지고 작아져, 배치에서 정한 폭으로 센다
+        const left = el.offsetLeft - el.offsetWidth / 2;
+        const right = left + el.offsetWidth;
+        seen.push({ text: el.innerText, left, right });
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole("button", { name: "한 걸음 앞으로" }).click();
+    const effect = async () => {
+      const seen = await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              seenEffects: { text: string; left: number; right: number }[];
+            }
+          ).seenEffects,
+      );
+      return seen.find((s) => text.test(s.text));
+    };
+    await expect.poll(effect, `${size.width}×${size.height}`).toBeTruthy();
+    const { left, right } = (await effect()) as { left: number; right: number };
+    expect(left, `${size.width} 왼쪽`).toBeGreaterThanOrEqual(0);
+    expect(right, `${size.width} 오른쪽`).toBeLessThanOrEqual(size.width);
+    if (size.width === 740)
+      await page.getByRole("button", { name: "한 걸음 뒤로" }).click();
+  }
+}
+
+/** 도중에 그만둔 게임의 끝: 손패가 남아 있어도 결과 상자가 화면 안에 다 보이고, 펼친 패가 그 뒤에 남지 않는다 */
+export async function expectQuitPanel(page: Page, info: TestInfo) {
+  for (const size of OPEN_SIZES) {
+    await resizeTable(page, size.width, size.height);
+    const message = `${size.width}×${size.height}`;
+    await expect(
+      page.getByText("게임을 중간에 끝냈어요"),
+      message,
+    ).toBeInViewport({ ratio: 1 });
+    for (const name of ["처음으로", "게임 목록"])
+      await expect(
+        page.locator(".panel-area").getByText(name, { exact: true }),
+        message,
+      ).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("[data-open-hand]")).toHaveCount(0);
+    await page.screenshot({
+      path: info.outputPath(`quit-${size.width}x${size.height}.png`),
+    });
+  }
 }
 
 /** 화면 크기를 바꿔 가며, 펼친 카드가 `chips`장 모두 보이고 아무것도 서로 가리지 않는지 본다 */

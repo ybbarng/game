@@ -75,7 +75,7 @@ import { useRelayoutFade } from "./relayout";
 import { Scoreboard } from "./Scoreboard";
 import { SeatPlate } from "./SeatPlate";
 import { SettingsMenu } from "./SettingsMenu";
-import { SuitText } from "./SuitText";
+import { ShortSuitText, SuitText } from "./SuitText";
 import { SAFE_STAGE } from "./safe-area";
 import { TableBar } from "./TableBar";
 import { Term, TermProvider } from "./TermHint";
@@ -260,10 +260,12 @@ export function GameTable({
     playerCount: n,
     handCount: hand.length,
   };
-  // 다시 보기에서 모든 패를 펼치면 서로 가리지 않는 자리로 옮긴다. 판이 끝나 패가 없으면 평소 자리다
+  // 다시 보기에서 모든 패를 펼치면 서로 가리지 않는 자리로 옮긴다. 판이 끝나면 평소 자리다. 도중에 그만둔 게임은 패가
+  // 남아 있지만 결과 상자가 뜨니 펼치지 않는다
   const fullHand = n === 2 ? 13 : 10;
+  const ended = view.phase === "roundEnd" || view.phase === "gameOver";
   const open =
-    openHands?.some((cards) => cards.length > 0) && stage.width > 0
+    !ended && openHands?.some((cards) => cards.length > 0) && stage.width > 0
       ? openHandsLayout({
           ...layoutInput,
           fullHand,
@@ -502,6 +504,7 @@ export function GameTable({
         y: layout.center.y + layout.center.h / 2,
       }
     : { x: 0, y: 0 };
+  const effectAt = open?.effectAt ?? tableCenter;
   /** 조커 무늬·조커콜 표시의 자리: 바닥 위. 모든 패를 모아 놓은 배치는 내가 낸 카드 오른쪽 */
   const jokerTagAt = (() => {
     if (!layout) return {};
@@ -729,7 +732,7 @@ export function GameTable({
               });
             })}
 
-            {/* 다른 사람 손패(뒷면). 다시 보기에서 펼치면 자리 판 아래에 칩으로 보인다 */}
+            {/* 다른 사람 손패(뒷면). 다시 보기에서 펼치면 `openHandsLayout`이 정한 자리에 칩으로 보인다 */}
             {!dealing &&
               !openHands &&
               view.phase !== "roundEnd" &&
@@ -763,6 +766,7 @@ export function GameTable({
                 return box ? (
                   <OpenHand
                     key={`open-${seat}`}
+                    owner={seatName(seat)}
                     cards={openHands[seat] ?? []}
                     rect={box}
                   />
@@ -793,7 +797,7 @@ export function GameTable({
                                 : "bg-white/60",
                             )}
                           >
-                            <SuitText text={openBid} />
+                            <ShortSuitText text={openBid} />
                           </span>
                         ),
                       }
@@ -1119,10 +1123,11 @@ export function GameTable({
             {effect && (
               <div
                 key={seq}
+                data-effect
                 className={cn(
-                  "pointer-events-none absolute z-[250] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-2xl px-5 py-2 font-black text-2xl shadow-2xl",
+                  "wrap-anywhere pointer-events-none absolute z-[250] w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 break-keep rounded-2xl px-5 py-2 text-center font-black text-2xl shadow-2xl",
                   bigEffect ? "effect-pop-long" : "effect-pop",
-                  effect.lines && "px-7 py-3 text-center",
+                  effect.lines && "px-7 py-3",
                   effect.tone === "gold" &&
                     "bg-gradient-to-b from-amber-200 to-amber-400 text-amber-950",
                   effect.tone === "red" &&
@@ -1130,13 +1135,13 @@ export function GameTable({
                   effect.tone === "info" && "bg-black/75 text-white",
                 )}
                 style={{
-                  left: tableCenter.x,
+                  left: effectAt.x,
                   // 큰 발표는 진행 속도 설정에 맞춰 머문다.
                   ...(bigEffect
                     ? { animationDuration: `${2800 / speedSetting}ms` }
                     : {}),
                   top: bigEffect
-                    ? tableCenter.y
+                    ? effectAt.y
                     : showPanel
                       ? Math.max(
                           layout.hud.y + layout.hud.h + 24,

@@ -12,7 +12,11 @@ import { suitText } from "../src/game/suit-style";
 import { HEARTS_LESSONS } from "../src/hearts/tutorial";
 import { BID_VALUE_LESSON_ID } from "../src/tutorial/bid-value-lessons";
 import { LESSONS } from "../src/tutorial/lessons";
-import { expectHandsApart } from "./open-hands";
+import {
+  expectEffectInside,
+  expectHandsApart,
+  expectQuitPanel,
+} from "./open-hands";
 import { expect, type Locator, type Page, test } from "./test";
 import { brokenWords, tableSpills } from "./word-wrap";
 
@@ -48,11 +52,11 @@ const optionOf = (page: Page, option: string) =>
     hasText: new RegExp(`^${option.replace(/[()+?.*]/g, "\\$&")}$`),
   });
 
-/** 중수 넷이 `seed` 판을 끝까지 두되 `at`걸음에는 `card`를 낸 복기 기록 파일 */
-function archive(seed: number, at: number, card: string) {
+/** 중수 넷이 `seed` 판을 끝까지 두되 `at`걸음에는 `card`를 낸 복기 기록 파일. `quitAt`걸음에는 내가 게임을 그만둔다 */
+function archive(seed: number, at: number, card: string, quitAt?: number) {
   let state = createMatch({ rules: WINDOWS_RULES, seed }).state;
   const log: { seat: number; action: Action }[] = [];
-  while (state.round.roundPoints === null) {
+  while (state.round.roundPoints === null && log.length !== quitAt) {
     const seat = pendingSeats(state)[0] as number;
     const action: Action =
       log.length === at
@@ -63,6 +67,7 @@ function archive(seed: number, at: number, card: string) {
     log.push({ seat, action });
     state = result.state;
   }
+  if (quitAt !== undefined) log.push({ seat: 0, action: { type: "retire" } });
   const game = {
     id: `solo:${seed}`,
     game: "hearts",
@@ -75,7 +80,7 @@ function archive(seed: number, at: number, card: string) {
     seat: 0,
     seatNames: null,
     rounds: 1,
-    over: false,
+    over: quitAt !== undefined,
   };
   return {
     name: "hearts.json",
@@ -136,9 +141,37 @@ test(
     await page.getByRole("button", { name: "▶ 이 판 다시 보기" }).click();
     await page.getByRole("switch", { name: "모든 패 보기" }).click();
     const forward = page.getByRole("button", { name: "한 걸음 앞으로" });
-    // 넷이 카드를 넘긴 뒤 첫 턴에 나와 두 사람이 한 장씩 냈다. 다른 셋의 39장에서 두 장이 준다
-    for (let k = 0; k < 7; k++) await forward.click();
+    // 내가 먼저 넘길 카드 석 장을 골랐다
+    await forward.click();
+    await expect(page.getByText("넘김")).toHaveCount(3);
+    await expectHandsApart(page, 39, info, "pass");
+
+    // 넷이 모두 넘겨 카드를 받았다
+    for (let k = 1; k < 3; k++) await forward.click();
+    await expectEffectInside(page, /에게서 3장을 받았어요/);
+
+    // 첫 턴에 나와 두 사람이 한 장씩 냈다. 다른 셋의 39장에서 두 장이 준다
+    for (let k = 4; k < 7; k++) await forward.click();
     await expectHandsApart(page, 37, info, "hearts");
+  },
+);
+
+test(
+  "하트 다시 보기: 도중에 그만둔 게임도 패를 펼친 채 끝까지 가면 결과 상자가 다 보인다",
+  {
+    tag: "@only-desktop",
+  },
+  async ({ page }, info) => {
+    await page.goto("/review");
+    await page
+      .getByLabel("복기 기록 파일")
+      .setInputFiles(archive(175, 8, "S2", 10));
+    await page.getByRole("button", { name: /하트 · 혼자/ }).click();
+    await page.getByRole("button", { name: "▶ 이 판 다시 보기" }).click();
+    await page.getByRole("switch", { name: "모든 패 보기" }).click();
+    const forward = page.getByRole("button", { name: "한 걸음 앞으로" });
+    for (let k = 0; k < 11; k++) await forward.click();
+    await expectQuitPanel(page, info);
   },
 );
 

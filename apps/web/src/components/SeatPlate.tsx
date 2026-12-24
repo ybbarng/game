@@ -80,11 +80,22 @@ export function SeatPlate(props: SeatPlateProps) {
   const money = props.money ?? null;
   const mine = props.mine ?? false;
   const { stacked, cards, density } = plateRows(rect, mine);
-  const tight = density === "tight";
   // 줄 높이를 글자에 맞춘 남의 자리 판
   const dense = !mine && density !== "roomy";
+  /** 이름 옆에 표시까지 드는 낮고 넓은 남의 자리 판. 보통 줄로 석 줄을 쌓으면 이름이 위 테두리에 붙는다 */
+  const low = dense && !stacked && !cards;
+  // 게임이 넣은 글(`extra`)은 길 수 있어 제 줄에 두고 줄을 촘촘하게 한다
+  const tight = density === "tight" || (low && props.extra !== undefined);
   // 낮은 내 자리 판은 장수가 없으니 점수를 돈과 한 줄에 둔다(두 줄).
   const inline = mine && !cards;
+  // 낮고 넓은 남의 자리 판도 장수·점수·돈을 한 줄에 둔다
+  const joined = low && props.extra === undefined;
+  // 가장 촘촘한 줄(12+10+10+10)은 표시의 바탕색이 윗줄 글자에 닿는다. 지금 보이는 줄이 2px씩 띄워도 들면 띄운다
+  const lines =
+    2 +
+    (stacked && (props.declarer || props.friend) ? 1 : 0) +
+    (pointCount > 0 || props.extra !== undefined ? 1 : 0);
+  const airy = rect.h - 2 >= 12 + 10 * (lines - 1) + 2 * lines;
   const shortName = [...props.name].length <= 3;
   const total =
     props.total ?? (money !== null ? String(shownMoney(money)) : null);
@@ -140,13 +151,15 @@ export function SeatPlate(props: SeatPlateProps) {
       {...(props.label ? { label: props.label } : {})}
       {...(props.offlineLabel ? { offlineLabel: props.offlineLabel } : {})}
       className={cn(
-        // 줄이 늘어도 이름·장수 줄이 움직이지 않게 위부터 쌓는다. 두 줄뿐인 낮은 판만 위아래로 벌린다
+        // 줄이 늘어도 이름·장수 줄이 움직이지 않게 위부터 쌓는다. 두 줄뿐인 낮은 내 판만 위아래로 벌린다
         !inline && "justify-start",
+        // 점수 카드 줄을 비워 두지 않는 낮은 판은 위부터 쌓으면 이름이 테두리에 붙고 아래만 남는다
+        dense && !cards && "justify-center",
         mine && "px-1.5",
         mine && tight && "justify-center gap-px py-0 leading-none",
         dense && "gap-px px-1.5 py-0",
         dense && cards && "pt-0.5",
-        dense && tight && "gap-0",
+        dense && tight && (airy ? "gap-0.5" : "gap-0"),
         props.className,
       )}
       {...(props.seat === undefined
@@ -187,13 +200,16 @@ export function SeatPlate(props: SeatPlateProps) {
             {props.dead ? "탈락" : `${props.handCount}장`}
           </span>
         )}
+        {joined && pointCount > 0 && (
+          <span className="mr-auto opacity-80">· {wonLabel(pointCount)}</span>
+        )}
         {inline ? detail : mine && <span />}
         {total !== null && <span className="opacity-70">{total}</span>}
       </div>
       {stacked && (props.declarer || props.friend) && (
         <div className="flex items-center">{side}</div>
       )}
-      {!inline && <div className={lineClass}>{detail}</div>}
+      {!inline && !joined && <div className={lineClass}>{detail}</div>}
     </SeatPlateFrame>
   );
 }

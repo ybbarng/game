@@ -48,6 +48,22 @@ it("둘이 하는 마이티는 받은 카드가 줄을 넘으면 몇 턴을 이�
   expect(screen.queryByText("점수 5장")).toBeNull();
 });
 
+it("눕힌 휴대폰의 낮은 자리 판은 장수와 점수를 한 줄에 두어 두 줄로 그린다", () => {
+  render(
+    <SeatPlate
+      rect={{ x: 0, y: 0, w: 120, h: 44 }}
+      name="지호"
+      handCount={2}
+      active={false}
+      points={["SA", "SK"]}
+      pointCount={2}
+      money={100}
+    />,
+  );
+  const count = screen.getByText("2장");
+  expect(count.parentElement?.textContent).toBe("2장· 점수 2장1000");
+});
+
 /** 폭 320 무대의 `x`에 있는 이름표에 폭 140 말풍선을 띄웠을 때 말풍선의 왼쪽·오른쪽 끝 */
 function bubbleAt(x: number): [number, number] {
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(140);

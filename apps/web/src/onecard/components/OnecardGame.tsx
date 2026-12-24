@@ -94,6 +94,8 @@ export const ONECARD_BG =
 
 /** 펼친 남의 카드 한 장이 차지하는 크기(사이 포함, 카드 폭 20) */
 const OPEN_CARD = { w: 22, h: 30 };
+/** 여럿이 많이 들어 자리가 모자랄 때: 왼쪽 위 끗수와 무늬만 보이게 겹친다 */
+const OPEN_CARD_TIGHT = { w: 14, h: 30, over: 8 };
 
 /** 말풍선이 머무는 시간 */
 const BUBBLE_MS = 1500;
@@ -546,6 +548,7 @@ export function OnecardGame({
             (_, offset) => openHands[(me + offset) % n]?.length ?? 0,
           ),
           chip: OPEN_CARD,
+          tightChip: OPEN_CARD_TIGHT,
           played: false,
         })
       : null;
@@ -860,6 +863,7 @@ export function OnecardGame({
               return [
                 <OpenHand
                   key={`open-${seat}`}
+                  owner={name(seat)}
                   cards={revealed}
                   rect={
                     open?.boxes[offset] ?? {
@@ -867,7 +871,7 @@ export function OnecardGame({
                       y: plate.y + plate.h + 4,
                     }
                   }
-                  chip={OPEN_CARD}
+                  chip={open?.chip ?? OPEN_CARD}
                   renderCard={(card) => (
                     <OnecardCardView card={card as OnecardCard} width={20} />
                   )}

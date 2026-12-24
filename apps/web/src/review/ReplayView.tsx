@@ -205,7 +205,7 @@ export function ReplayView({
             <Ctl
               label="상황판"
               onClick={() => {
-                // 세로 휴대폰 상황판은 손패 목록을 빼고, 손패는 자리 판 아래에 펼쳐 본다.
+                // 세로 휴대폰 상황판은 손패 목록을 빼고, 손패는 판 위에 펼쳐 본다.
                 if (!board && compact) setReveal(true);
                 setBoard((b) => !b);
               }}
@@ -305,7 +305,7 @@ function Board({
   index: number;
   next: { seat: number; action: unknown } | null;
   after: unknown;
-  /** 세로 휴대폰: 아래에 낮게 붙이고, 남의 손패 목록은 빼고(자리 판 아래 펼친 패로 본다) 내 패만 둔다 */
+  /** 세로 휴대폰: 아래에 낮게 붙이고, 남의 손패 목록은 빼고(판 위에 펼친 패로 본다) 내 패만 둔다 */
   compact: boolean;
 }) {
   const { kit } = table;

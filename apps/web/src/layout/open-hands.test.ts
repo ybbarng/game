@@ -21,8 +21,18 @@ const STAGES = [
   [1440, 838],
 ] as const;
 
-/** 마이티 인원마다 나눠 주는 장수와, 하트(넷이 13장) */
-const TABLES = [
+interface Table {
+  playerCount: number;
+  full: number;
+  /** 바닥 카드 석 장까지 든 주공의 `offset` */
+  declarer?: number;
+}
+
+/** 마이티 인원마다 나눠 주는 장수, 주공이 바닥 카드를 받은 걸음, 하트(넷이 13장) */
+const TABLES: Table[] = [
+  { playerCount: 5, full: 10, declarer: 1 },
+  { playerCount: 5, full: 10, declarer: 2 },
+  { playerCount: 5, full: 10, declarer: 4 },
   { playerCount: 2, full: 13 },
   { playerCount: 3, full: 10 },
   { playerCount: 4, full: 10 },
@@ -34,7 +44,7 @@ const TABLES = [
 
 const inputOf = (
   [width, height]: readonly [number, number],
-  { playerCount, full }: { playerCount: number; full: number },
+  { playerCount, full, declarer }: Table,
   handCount = full,
 ) => ({
   width,
@@ -42,7 +52,9 @@ const inputOf = (
   playerCount,
   handCount,
   fullHand: full,
-  counts: Array<number>(playerCount).fill(full),
+  counts: Array.from({ length: playerCount }, (_, offset) =>
+    offset === declarer ? full + 3 : full,
+  ),
   chip: { w: 28, h: 19 },
   played: true,
 });
@@ -120,10 +132,23 @@ describe("다시 보기의 펼친 패 자리", () => {
     expect(openHandsLayout(inputOf([320, 542], five)).gathered).toBe(true);
   });
 
+  it("효과 글자는 바닥이 한쪽으로 치우친 배치에서도 화면 가운데에 뜬다", () => {
+    for (const stage of STAGES)
+      for (const table of TABLES) {
+        const { effectAt } = openHandsLayout(inputOf(stage, table));
+        expect(
+          effectAt.x,
+          `${stage[0]}×${stage[1]} ${table.playerCount}명`,
+        ).toBeCloseTo(stage[0] / 2);
+      }
+  });
+
   it("원카드: 펼친 패가 많아도 가운데 더미를 둘 자리(80px)가 남는다", () => {
     for (const [width, height] of STAGES)
-      for (const playerCount of [2, 3, 4]) {
-        const { layout, boxes } = openHandsLayout({
+      for (const playerCount of [2, 3, 4, 5]) {
+        // 화면 높이가 320px인 휴대폰을 눕히면 다섯 명의 9장씩은 겹쳐도 들지 않는다
+        if (playerCount === 5 && height === 258) continue;
+        const { layout, boxes, chip } = openHandsLayout({
           width,
           height,
           playerCount,
@@ -131,6 +156,7 @@ describe("다시 보기의 펼친 패 자리", () => {
           fullHand: 7,
           counts: Array<number>(playerCount).fill(9),
           chip: { w: 22, h: 30 },
+          tightChip: { w: 14, h: 30, over: 8 },
           played: false,
         });
         const at = `${width}×${height} ${playerCount}명`;
@@ -141,6 +167,11 @@ describe("다시 보기의 펼친 패 자리", () => {
           if (box) {
             expect(rectsOverlap(box, layout.center), at).toBe(false);
             expect(box.y + box.h, at).toBeLessThanOrEqual(layout.hand.top);
+            // 겹쳐 놓은 줄의 마지막 카드는 상자보다 더 나온다
+            const cards = { ...box, w: box.w + (chip.over ?? 0) };
+            expect(cards.x + cards.w, at).toBeLessThanOrEqual(width);
+            for (const { plate } of layout.seats.slice(1))
+              expect(rectsOverlap(cards, plate), at).toBe(false);
           }
       }
   });
