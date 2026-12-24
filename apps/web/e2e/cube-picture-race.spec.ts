@@ -51,17 +51,21 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
     await firstBotPlanned(page);
     await shot(page, "picture-vs-race", info.project.name);
 
-    // 제한 시간(3×3 5분)까지 감으면 판이 끝난다. 초고수 컴퓨터는 그 안에 센터까지 맞춘다
-    const result = page.locator("[data-cube-result]");
-    await fastForwardUntil(
-      page,
-      async () => (await result.getAttribute("data-cube-result")) === "final",
-      { step: 5_000, timeout: 90_000 },
+    // 초고수 컴퓨터가 센터까지 맞춘다. 결과 상자는 그때 생기니 그 전에 속성을 읽어 기다리지 않는다. 느린 기기는 감을
+    // 때마다 한 수만 두므로, 가장 긴 풀이(약 116수)도 제한 시간(3×3 5분) 전에 끝나게 조금씩 감는다
+    const botDone = page.locator(
+      '[data-cube-peer="bot1"][data-cube-peer-status="done"]',
     );
-    await expect(page.locator('[data-cube-peer="bot1"]')).toHaveAttribute(
-      "data-cube-peer-status",
-      "done",
-    );
+    await fastForwardUntil(page, async () => (await botDone.count()) > 0, {
+      step: 1_000,
+      timeout: 90_000,
+    });
+    // 나는 두지 않으니 제한 시간까지 감으면 판이 끝난다
+    const final = page.locator('[data-cube-result="final"]');
+    await fastForwardUntil(page, async () => (await final.count()) > 0, {
+      step: 5_000,
+      timeout: 90_000,
+    });
     await expect(page.locator('[data-cube-rank="bot1"]')).toContainText(
       "컴퓨터 계획 확인",
     );
