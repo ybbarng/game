@@ -810,6 +810,7 @@ export class GuestRoom<
 
   /** 새 게임을 시작한다: 앞 게임의 끝을 잊는다 */
   private forgetEnd(): void {
+    this.earlyEnd = null;
     this.endHeard = false;
     this.audited = false;
     this.endedMidway = false;
@@ -901,6 +902,11 @@ export class GuestRoom<
   }
   /** 새로고침 뒤 다시 들어온 기기(그 전에 받은 발표는 모른다) */
   private resumedClaims = false;
+  /** 받았지만 아직 확인을 시작하지 않은 끝 기록 */
+  private earlyEnd: Extract<
+    HostMessage<View, Event, ActionT>,
+    { t: "audit" }
+  > | null = null;
   /** 이 게임의 끝 기록을 받았다. 확인하는 동안에도 뒤에 온 화면과 두 번째 기록은 받지 않는다 */
   private endHeard = false;
   /** 이 게임의 결과를 알렸다 */
@@ -1143,6 +1149,7 @@ export class GuestRoom<
     this.hostGone = true;
     this.reconnectTimer?.();
     this.reconnectTimer = null;
+    this.hearEnd();
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 나갔다(모의 침투 A2). 받은 기록을 확인하는 중이면 그 결과를 기다린다.
     if (this.match && !this.audited && !this.endHeard) {
       this.audited = true;
@@ -2171,17 +2178,10 @@ export class GuestRoom<
         break;
       }
       case "audit": {
-        if (from !== this.hostId || this.endHeard || this.audited) return;
-        this.endHeard = true;
-        // 판이 끝났다: 청구 통로를 닫는다. 방장도 기록을 공개하기 전에 닫아 발표 전 묶음을 버렸으므로, 그 묶음의 청구로
-        // 빠뜨림 이의를 내지 않고 뒤늦은 발표도 받지 않는다(모두 같은 결론, docs/42 16-3).
-        this.claims?.close();
-        // 한 판 더는 이 검증(복기 기록 알림까지)이 끝난 뒤에 앞 게임 상태를 지운다.
-        const task = this.finishAudit(message);
-        this.auditTask = task;
-        // 받은 화면이 이상해 멈추지 못해도 결과는 나오게 확인을 먼저 시작한다.
-        this.stopScreen();
-        await task;
+        if (from !== this.hostId) return;
+        this.earlyEnd = message;
+        // 다시 이어진 방장은 놓친 화면을 곧 보낸다. 모두에게 보낸 끝 기록이 그보다 먼저 닿았으면 그 화면까지 받고 확인한다.
+        if (!this.checkLost) this.hearEnd();
         break;
       }
       case "rematch": {
@@ -2206,6 +2206,23 @@ export class GuestRoom<
         break;
       }
     }
+    // 놓친 화면까지 받았다: 그보다 먼저 닿은 끝 기록을 확인한다.
+    if (message.t === "snapshot" && !this.checkLost) this.hearEnd();
+  }
+
+  /** 받은 끝 기록(`earlyEnd`)이 있으면 확인을 시작한다 */
+  private hearEnd(): void {
+    const message = this.earlyEnd;
+    this.earlyEnd = null;
+    if (!message || this.endHeard || this.audited) return;
+    this.endHeard = true;
+    // 판이 끝났다: 청구 통로를 닫는다. 방장도 기록을 공개하기 전에 닫아 발표 전 묶음을 버렸으므로, 그 묶음의 청구로
+    // 빠뜨림 이의를 내지 않고 뒤늦은 발표도 받지 않는다(모두 같은 결론, docs/42 16-3).
+    this.claims?.close();
+    // 한 판 더는 이 검증(복기 기록 알림까지)이 끝난 뒤에 앞 게임 상태를 지운다.
+    this.auditTask = this.finishAudit(message);
+    // 받은 화면이 이상해 멈추지 못해도 결과는 나오게 확인을 먼저 시작한다.
+    this.stopScreen();
   }
 
   /** 방장이 공개한 비밀 값으로 시드를 확인해 둔다 */
@@ -2325,6 +2342,7 @@ export class GuestRoom<
 
   /** 받은 끝 기록의 확인이 끝날 때까지. 기다리는 사이 시작된 확인(다시 청해 받은 앞 게임의 끝)도 기다린다 */
   private async endChecked(): Promise<void> {
+    this.hearEnd();
     let task: Promise<void> | null = null;
     while (task !== this.auditTask) {
       task = this.auditTask;

@@ -103,6 +103,26 @@ describe("게임이 끝나지 않은 기록", () => {
 
 describe("끝내기로 끝난 게임", () => {
   it.each(ROOMS)(
+    "%s: 끊겼다 돌아온 참가자에게 끝 기록이 마지막 화면보다 먼저 닿아도 문제가 없고, 끝난 화면을 본다",
+    async (_name, fair) => {
+      const room = await openRoom({ fair });
+      await room.start();
+      room.net.disconnect("a", "self");
+      room.host.abandon();
+      await until(() => room.host.isOver());
+      room.net.reconnect("a");
+      // 방장이 모두에게 보낸 기록이, 이 사람에게 놓친 화면을 다시 보내기 전에 닿는다
+      sendRecordNow(room);
+      await until(() => room.audits.length > 0);
+      expect(room.audits).toEqual([{ ok: true }]);
+      // `result`는 방장이 보낸 끝 화면에만 있다. 참가자가 스스로 끝낸 화면이면 다르다
+      const { phase, result } = room.host.match?.viewFor(1) ?? {};
+      await until(() => room.a.match?.current().phase === phase);
+      expect(room.a.match?.current()).toMatchObject({ phase, result });
+    },
+  );
+
+  it.each(ROOMS)(
     "%s: 방장이 새로고침한 뒤 한 판 더를 해도 두 게임 모두 문제가 없다",
     async (_name, fair) => {
       const store = memoryHostStore();
