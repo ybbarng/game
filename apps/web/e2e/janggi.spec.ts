@@ -21,6 +21,8 @@ import { setSize } from "./set-size";
 import {
   endHeld,
   expect,
+  fastForwardUntil,
+  holdClock,
   type Locator,
   leaveOnline,
   type Page,
@@ -1222,6 +1224,18 @@ test(
     const first = JANGGI_PUZZLE_SETS.find((s) => s.id === "endgame")
       ?.puzzles[0] as JanggiPuzzle;
     const line = endgameLine(first.pieces);
+    const status = page.getByRole("status");
+    /** 한이 받는 동안(600ms)을 실제 시간으로 기다리지 않고, 멈춘 시계를 감아 다음 상태 글을 본다 */
+    const answered = async (next: string | RegExp) => {
+      const waiting = "한이 받는 중…";
+      await expect(status).toHaveText(waiting);
+      await fastForwardUntil(
+        page,
+        async () => (await status.textContent()) !== waiting,
+      );
+      await expect(status).toHaveText(next);
+    };
+    await page.clock.install();
     await page.goto("/janggi");
     await page.getByRole("button", { name: /장기 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
@@ -1239,6 +1253,7 @@ test(
       { timeout: 30_000 },
     );
     await shot("start");
+    await holdClock(page);
 
     // 차 38을 옆(39)으로 비키면 두 궁 사이가 비어, 한의 궁이 15로 와서 빅장으로 피한다
     await tapPoint(page, "38", touch);
@@ -1258,10 +1273,7 @@ test(
       } else await tapPoint(page, m.from, touch);
       await tapPoint(page, m.to, touch);
       if (m.left === null) break;
-      await expect(page.getByRole("status")).toHaveText(
-        `내가 가장 빨리 두면 ${m.left}번 만에 외통해요.`,
-        { timeout: 10_000 },
-      );
+      await answered(`내가 가장 빨리 두면 ${m.left}번 만에 외통해요.`);
     }
     await expect(page.getByRole("status")).toHaveText("외통!");
     await shot("solved");
@@ -1287,10 +1299,7 @@ test(
       await expect(page.locator("[data-target]")).toHaveCount(1);
       if (i === 1) await shot("reveal");
       await tapPoint(page, to, touch);
-      await expect(page.getByRole("status")).toHaveText(
-        `내가 가장 빨리 두면 ${m.left}번 만에 외통해요.`,
-        { timeout: 10_000 },
-      );
+      await answered(`내가 가장 빨리 두면 ${m.left}번 만에 외통해요.`);
     }
 
     // 열셋째 연습(마와 졸): 졸을 54↔53으로 오가면 여섯째 수는 한이 받으면 같은 판이 세 번이라 틀린 수다
@@ -1308,12 +1317,7 @@ test(
       await tapPoint(page, from, touch);
       await tapPoint(page, to, touch);
       if (i === 5) break;
-      // 한이 받는 동안(600ms 넘게)을 거쳐 다시 내 차례가 된 뒤에 다음 수를 둔다
-      await expect(page.getByRole("status")).toHaveText("한이 받는 중…");
-      await expect(page.getByRole("status")).toHaveText(
-        /^내가 가장 빨리 두면 \d+번 만에 외통해요\.$/,
-        { timeout: 10_000 },
-      );
+      await answered(/^내가 가장 빨리 두면 \d+번 만에 외통해요\.$/);
     }
     await expect(page.getByRole("status")).toHaveText(
       "그 수로는 판이 점수로 끝나요.",
