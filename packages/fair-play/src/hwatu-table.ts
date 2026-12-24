@@ -750,7 +750,8 @@ function opensNextRound<
 /**
  * 판마다의 진짜 패로 기록을 처음부터 다시 돌린다. 아직 패를 모르는 판에 들어서면 거기서 멈춘다.
  * `requests`(판 → 방장이 연 더미 자리)가 있으면 더미를 엔진이 쓴 대로만 열었는지도 본다
- * (방장이 더미를 미리 열어 보거나, 남이 가져갈 카드를 자기 기기로 열지 않았는지, 연 뒤에 다른 행동으로 바꾸지 않았는지)
+ * (방장이 더미를 미리 열어 보거나, 남이 가져갈 카드를 자기 기기로 열지 않았는지, 연 뒤에 다른 행동으로 바꾸지 않았는지).
+ * 도중에 그만둔 판은 쓰지 않고 남은 더미 요청을 보지 않는다
  */
 export function checkHwatuReplay<
   Rules,
@@ -784,20 +785,6 @@ export function checkHwatuReplay<
     upTo,
     ...(unchecked ? { unchecked } : {}),
   });
-  const finish = (
-    round: number,
-    index: number,
-  ): HwatuReplayCheck<State> | null => {
-    if (!requests) return null;
-    if (requests.of(round).length > used)
-      return {
-        ok: false,
-        index,
-        seat: 0,
-        reason: "방장이 엔진이 쓰지 않은 더미 카드를 열었어요.",
-      };
-    return null;
-  };
   for (const [index, entry] of log.entries()) {
     const round = spec.roundOf(state);
     if (!deals.has(round)) return passed(index);
@@ -853,15 +840,16 @@ export function checkHwatuReplay<
           used += 1;
         }
       }
-    } else {
-      const wrong = finish(round, index);
-      if (wrong) return wrong;
-      used = 0;
-    }
-    // 도중에 그만두면 준비하던 행동이 쓸 카드를 열어 둔 채일 수 있어, 두어서 끝난 판만 본다.
-    if (spec.roundOver(after) && !isRetired(after)) {
-      const wrong = finish(spec.roundOf(after), index);
-      if (wrong) return wrong;
+    } else used = 0;
+    // 도중에 그만두면 준비하던 행동이 쓸 카드를 열어 둔 채일 수 있어, 끝까지 친 판만 본다.
+    if (requests && spec.roundOver(after) && !isRetired(after)) {
+      if (requests.of(spec.roundOf(after)).length > used)
+        return {
+          ok: false,
+          index,
+          seat: 0,
+          reason: "방장이 엔진이 쓰지 않은 더미 카드를 열었어요.",
+        };
     }
     state = spec.withPreset(after, null);
     states.push(state);
@@ -1193,9 +1181,9 @@ export class HwatuHostTable<
       }
       if (!dry.ok) {
         // 자리 표로는 받아들인 걸음이 진짜 카드로는 규칙에 맞지 않는다. 화면이 주지 않는 행동을 보낸 것이다. 카드를 연
-        // 뒤라 다른 행동으로 바꿀 수 없으니 판을 멈춘다.
+        // 뒤라 다른 행동으로 바꿀 수 없으니 판을 멈춘다. 다른 자리가 약속한 동안 닿은 행동은 연 카드와 상관없어 거절만 한다.
         const device = this.deviceOf(seat);
-        if (this.promised)
+        if (this.promised?.seat === seat)
           this.coordinator.incident(
             this.coordinator.ctxOf(r)?.allRevealed
               ? promiseBroken(device)
