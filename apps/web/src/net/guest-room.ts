@@ -1363,6 +1363,7 @@ export class GuestRoom<
     if (!fairTable) throw new Error(FAIR_TABLE_MISSING);
     // 판을 시드로 정하는 판(화투 셋·원카드)은 시드로 판마다의 선(나이롱뽕 손패 장수)을 계산하므로 시드를 확인한 뒤에 만든다.
     if (fairTable.seeded && this.fairSeed === null) return null;
+    this.foundIncident ??= this.savedIncident();
     const saved = this.loadSaved();
     this.resumedFair = saved !== null;
     // 만든 때의 게임 번호. 한 판 더 뒤 앞 게임 진행이 늦게 보내거나 알리는 것은 버린다.
@@ -1423,7 +1424,6 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
-    this.foundIncident ??= saved?.foundIncident ?? null;
     this.restoreMoves(saved);
     // 새로고침하기 전에 보낸 것이 닿았는지 모르니 지금 보이는 사람에게 다시 보낸다.
     this.direct = new Map(saved?.direct ?? []);
@@ -1625,18 +1625,26 @@ export class GuestRoom<
   }
 
   /**
+   * 내 기기가 찾아 남긴 부정. 시작할 때 들은 값이 탭에 없었으면 몇 번째 게임이었는지 방장의 말밖에 없어, 번호가 달라도 이어 간다
+   */
+  private savedIncident(): Incident | null {
+    const saved = this.startUnheard ? this.fairStore?.load() : this.loadSaved();
+    return saved?.foundIncident ?? null;
+  }
+
+  /**
    * 일반방: 새로고침하기 전에 보낸 행동을 되살리고, 남지 않은 것이 몇인지 정한다. `mine`은 방장이 말한 기록 속 내 행동
-   * 수다. 되살린 것 가운데 맨 끝 하나만 아직 기록에 없을 수 있다
+   * 수다. 남겨 둔 수는 방장의 말로 줄이지 않는다
    */
   private resumeMoves(mine = 0): void {
     const saved = this.loadSaved();
     this.restoreMoves(saved);
     const whole = saved ? saved.lost === undefined : this.reloaded === "early";
     if (whole) return;
-    const kept = this.restoredSent.length;
-    const least = Math.max(0, mine - kept);
-    const most = Math.max(0, mine - Math.max(0, kept - 1));
-    this.lostMoves = Math.min(Math.max(saved?.lost ?? least, least), most);
+    this.lostMoves = Math.max(
+      saved?.lost ?? 0,
+      mine - this.restoredSent.length,
+    );
   }
 
   private restoreMoves(saved: FairSaved | null): void {
@@ -2951,14 +2959,15 @@ export class GuestRoom<
       return { ok: false, reason: "다시 계산한 결과가 내가 본 화면과 달라요." };
     }
     // 기록 속 내 자리 행동이 내가 보낸 행동과 같아야 한다(방장의 바꿔치기, 모의 침투 A3).
-    // 끊긴 적이 있으면 그동안 컴퓨터가 대신 둔 수(`bot`, 위에서 다시 계산해 봤다)만 빼고 본다.
+    // 끊긴 적이 있으면 그동안 컴퓨터가 대신 뒀다고 적힌 수(`bot`)만 빼고 본다.
     // 개인 시간: 방장이 실은 쓴 시간(spent)과 방장 시계가 남긴 시간패는 내가 보낸 것이 아니라 빼고 본다.
-    const atMySeat = log.filter(
-      (entry) =>
-        entry.seat === this.seat && !isUnsigned(this.kit, entry.action),
-    );
-    const mineInLog = atMySeat
-      .filter((entry) => !(this.everDisconnected && entry.bot))
+    const mineInLog = log
+      .filter(
+        (entry) =>
+          entry.seat === this.seat &&
+          !isUnsigned(this.kit, entry.action) &&
+          !(this.everDisconnected && entry.bot),
+      )
       .map((entry) =>
         JSON.stringify(timing ? timing.strip(entry.action) : entry.action),
       );
@@ -2992,10 +3001,10 @@ export class GuestRoom<
             ? SENT_MISSING
             : SENT_MISMATCH,
       };
-    // 보낸 목록보다 많은 것이 새로고침하기 전에 내가 한 것인지, 컴퓨터가 대신 뒀는지 알 수 없다.
+    // 탭에 남지 않은 행동이 있으면 새로고침하기 전의 것은 맞춰 보지 못했다. 내 기기가 아는 사실이라 기록과 상관없이 알린다.
+    // 시작을 듣지 못한 게임은 이미 확인하지 못했다고 알리니(`START_UNHEARD`), 한 행동이 없으면 덧붙이지 않는다.
     const forgotten =
-      this.lostMoves !== null &&
-      atMySeat.length > (allLogged ? sent.length : sent.length - 1);
+      this.lostMoves !== null && !(this.startUnheard && this.lostMoves === 0);
     // 게임 중 받은 화면이 모두 다시 돌린 화면 중에 차례대로 있어야 한다(중간 화면 조작).
     let cursor = 0;
     for (const [i, seen] of this.match.seen.entries()) {

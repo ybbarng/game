@@ -358,6 +358,22 @@ describe("새로고침하기 전에 한 행동이 탭에 남아 있지 않다", 
     await room.playTo(4);
     expect(await room.verdict()).toEqual([{ ok: true, unchecked: UNKNOWN }]);
   });
+
+  it("맨 끝 행동만 남았고 그것이 방장에게 닿지 않았으면 다시 보낸다", async () => {
+    const room = await openRoom(OMOK_ROOM);
+    await firstScreen(room);
+    await room.playTo(2);
+    await room.guestsTurn();
+    losesUntilBack(room.guest(), (m) => m.t === "action");
+    room.guestMoves();
+    room.closeTab();
+    const saved = room.store.load();
+    if (!saved) throw new Error("남은 것이 없다");
+    room.store.save({ ...saved, sent: saved.sent.slice(-1), lost: 2 });
+    await room.comeBack();
+    await until(() => room.log().filter((e) => e.seat === 1).length === 3);
+    expect(await room.verdict()).toEqual([{ ok: true, unchecked: UNKNOWN }]);
+  });
 });
 
 it.each(GAMES.slice(1))(

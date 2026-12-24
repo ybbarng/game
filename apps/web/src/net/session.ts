@@ -127,12 +127,15 @@ export function saveSeatToken(room: string, value: SavedSeat): void {
 }
 
 /** 맨 끝 행동만 남긴다. 결과를 듣지 못했으면 새로고침한 뒤 다시 보내야 한다 */
-const onlyLastMove = (saved: FairSaved): FairSaved => ({
-  ...saved,
-  sent: saved.sent.slice(-1),
-  rejections: [],
-  lost: (saved.lost ?? 0) + Math.max(0, saved.sent.length - 1),
-});
+const onlyLastMove = (saved: FairSaved): FairSaved => {
+  const dropped = saved.sent.length - 1;
+  return {
+    ...saved,
+    sent: saved.sent.slice(-1),
+    rejections: [],
+    ...(dropped > 0 ? { lost: (saved.lost ?? 0) + dropped } : {}),
+  };
+};
 
 /** 보낸 행동과 멘탈 포커 열쇠를 방별로 탭에 남긴다(새로고침해도 내 행동을 확인하고 내 카드를 다시 연다) */
 export function fairStoreFor(room: string): {
