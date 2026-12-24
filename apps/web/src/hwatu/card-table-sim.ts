@@ -509,6 +509,7 @@ export function simulateCardTable(options: {
   const checked = checkHwatuReplay(spec, rules, seed, log, finished, {
     of: (r) => rounds.get(r)?.requests ?? [],
     deviceOf: (seat) => seat,
+    self: 0,
     bare: realHwatuAction,
   });
   if (finished.size === 0) return result();
