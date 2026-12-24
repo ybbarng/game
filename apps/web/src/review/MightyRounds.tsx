@@ -3,6 +3,7 @@
 import type { MatchState } from "@game/mighty-engine";
 import { mightyOf } from "@game/mighty-engine";
 import { SuitText } from "@/components/SuitText";
+import { shownMoney } from "@/game/shown-money";
 import { friendLabel, goalLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
 
@@ -120,7 +121,9 @@ export function MightyRound({
               <dt className="text-white/60">돈</dt>
               <dd className="flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
                 {seats.map((s) => {
-                  const delta = (result.money[s] ?? 0) - (start.money[s] ?? 0);
+                  const delta = shownMoney(
+                    (result.money[s] ?? 0) - (start.money[s] ?? 0),
+                  );
                   return (
                     <span
                       key={s}
