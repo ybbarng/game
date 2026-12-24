@@ -5,7 +5,6 @@ import {
   type EndingRules,
   type ReleaseCheck,
   releaseProblem,
-  withheldProblem,
 } from "./release-check";
 
 /** 두 판짜리 진행: 1판을 2번 자리의 스톱(기록 1번째)이 끝낸다 */
@@ -131,53 +130,44 @@ describe("판이 끝나는 걸음 전에 연 판: 약속대로 끝냈나", () =>
 });
 
 describe("약속 없이 달라고 한 옛 방장", () => {
-  it("판 끝 화면이거나 바로 다음 걸음이 판을 끝냈으면 괜찮고, 아니면 짚는다", () => {
+  const UNCHECKED = {
+    ok: true,
+    unchecked:
+      "방장 화면이 옛 판이라 모두의 카드를 열 때가 맞았는지 확인하지 못했어요.",
+  };
+
+  it("판 끝 화면이거나 바로 다음 걸음이 판을 끝냈으면 괜찮다", () => {
     expect(check(STATES[2] as object, {}, { ending })).toEqual(PASS);
     expect(check(STATES[1] as object, {}, { ending })).toEqual(PASS);
-    expect(check(STATES[0] as object, {}, { ending })).toEqual(NOT_ENDED);
+  });
+
+  it("판을 이어 갔거나 바로 그만뒀으면, 끝낼 수 있던 자리인지 알 수 없어 확인하지 못했다고 한다", () => {
+    const quit = { seat: 0, action: { type: "retire" } };
+    const states = [STATES[0], STATES[1], { ...STATES[1], over: true }];
+    expect(check(STATES[0] as object, {}, { ending })).toEqual(UNCHECKED);
+    expect(
+      check(
+        STATES[1] as object,
+        {},
+        {
+          ending,
+          log: [DISCARD, quit],
+          states,
+          replayed: states.map((s) => JSON.stringify(s)),
+        },
+      ),
+    ).toEqual(UNCHECKED);
+  });
+
+  it("확인하지 못한 판이 있어도 다른 판의 거짓 화면은 짚는다", () => {
+    const old = { round: 1, view: JSON.stringify(STATES[0]), all: true };
+    const releases = [old, { ...old, view: JSON.stringify(FAKE) }];
+    expect(check(FAKE, {}, { ending, releases })).toEqual(FALSE_SCREEN);
   });
 
   it("몇 장만 낸 것은 화면만 본다", () => {
     expect(check(STATES[0] as object, { all: false }, { ending })).toEqual(
       PASS,
     );
-  });
-});
-
-describe("내 열쇠를 모두 냈는데 열리지 않은 판", () => {
-  const gave = (more: Partial<KeyRelease> = {}): KeyRelease => ({
-    round: 1,
-    view: "{}",
-    all: true,
-    ...more,
-  });
-  const withheld = (owing: number[], release = gave()) =>
-    withheldProblem({
-      releases: [release],
-      owing: () => owing,
-      nameOf: (seat) => ["민준", "서연", "지호", "하은"][seat] ?? "",
-    });
-
-  it("방장의 열쇠가 없으면 방장을 짚는다", () => {
-    expect(withheld([0, 2])).toEqual({
-      ok: false,
-      seat: 0,
-      reason: "방장 기기가 카드를 열어 주지 않았어요.",
-    });
-  });
-
-  it("참가자의 열쇠만 없으면 누구 것인지 알리되 짚지 않는다", () => {
-    expect(withheld([3, 2])).toEqual({
-      ok: false,
-      seat: null,
-      reason:
-        "지호·하은님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.",
-    });
-  });
-
-  it("다 모였거나, 이미 확인한 판이거나, 몇 장만 낸 판이면 괜찮다", () => {
-    expect(withheld([])).toEqual(PASS);
-    expect(withheld([0], gave({ checked: true }))).toEqual(PASS);
-    expect(withheld([0], gave({ all: false }))).toEqual(PASS);
   });
 });

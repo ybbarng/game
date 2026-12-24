@@ -111,8 +111,9 @@ describe("원카드 암호화방: 판 끝 열쇠를 공개하는 사이에 그�
     // 늦은 사람은 제 열쇠가 있어 확인을 마쳤고, 남은 사람은 게임 끝에 확인하지 못했다고 알린다
     expect(audits).toContainEqual({ ok: true });
     expect(audits).toContainEqual({
-      ok: false,
-      reason: "손님0님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.",
+      ok: true,
+      unchecked:
+        "손님0님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.",
     });
   });
 

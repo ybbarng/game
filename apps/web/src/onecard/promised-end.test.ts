@@ -3,12 +3,17 @@
  * 원카드 암호화방: 게임이 끝나는 걸음 전에 방장은 그 걸음을 약속하고 모두의 열쇠를 받는다. 받은 뒤 다른 수를 두거나 하지
  * 않은 행동을 지어내면 참가자가 알아챈다. 정직한 방장은 열쇠가 늦어도 기다렸다 약속한 걸음을 두고, 짚이지 않는다
  */
-import { KEY_ASK_MS, KEY_WAIT_MS, PROMISE_NOT_MINE } from "@game/fair-play";
+import {
+  KEY_ASK_MS,
+  KEY_WAIT_MS,
+  NOT_ENDED,
+  PROMISE_NOT_MINE,
+} from "@game/fair-play";
 import type { Action } from "@game/onecard-engine";
 import { describe, expect, it } from "vitest";
 
 import { type AnyHost, until } from "@/hwatu/fair-room-fixture";
-import { NOT_ENDED } from "@/net/release-check";
+import { OLD_HOST } from "@/net/release-check";
 import {
   countsOpenedKeys,
   delaysOpeningKeys,
@@ -53,12 +58,17 @@ async function playsOnInstead({ host }: OnecardRoom) {
 }
 
 const DRAW = drawsLast(0);
+const BROKEN = { ok: false, reason: NOT_ENDED };
 
 describe("열쇠를 받고 약속과 다르게 둔 방장", () => {
   it.each([
-    ["약속하고", DRAW],
-    ["약속 없이", undefined],
-  ])("%s 열쇠를 받은 뒤 다른 수를 두면 게임 끝에 짚는다", async (_n, end) => {
+    ["약속하고 열쇠를 받은 뒤 다른 수를 두면 게임 끝에 짚는다", DRAW, BROKEN],
+    [
+      "약속을 싣지 않는 옛 방장이 열쇠를 받은 뒤 이어 가면, 물린 것인지 알 수 없어 확인하지 못했다고 한다",
+      undefined,
+      { ok: true, unchecked: OLD_HOST },
+    ],
+  ])("%s", async (_n, end, expected) => {
     const room = await startOnecard({ bankrupt: true });
     const opened = countsOpenedKeys(room.guest as never);
     await toBrink(room, { canPlay: true });
@@ -67,7 +77,7 @@ describe("열쇠를 받고 약속과 다르게 둔 방장", () => {
     await playsOnInstead(room);
     room.host.abandon();
     await until(() => room.audits.length > 0, "게임 끝 검증");
-    expect(room.audits).toEqual([{ ok: false, reason: NOT_ENDED }]);
+    expect(room.audits).toEqual([expected]);
   });
 
   it("셋이 하다 둘이 남았을 때도 남은 사람과 빠진 사람이 모두 짚는다", async () => {

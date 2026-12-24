@@ -1,8 +1,5 @@
-import type { Clock } from "./clock";
+import { type Clock, KEY_ASK_MS } from "./clock";
 import type { FairDevice } from "./device";
-
-/** 열쇠가 오지 않는지 이만큼마다 본다 */
-export const KEY_ASK_MS = 5_000;
 
 /** 놓친 열쇠를 방장에게 다시 청하는 횟수 */
 const ASKS = 3;

@@ -18,8 +18,6 @@ export interface KeyRelease {
   all: boolean;
   /** 그때 방장이 한 약속. 화면이 판 끝이라 냈거나, 약속을 싣지 않는 옛 방장이면 없다 */
   end?: EndPromise;
-  /** 이 판은 모두 열려 확인을 마쳤다. 새로고침하면 열린 판을 잊어, 게임 끝에 열리지 않은 판으로 보지 않게 적는다 */
-  checked?: true;
 }
 
 /**
@@ -58,6 +56,10 @@ export const ASKED_TOO_EARLY =
 /** 한 판에 약속은 하나다. 열쇠를 받은 뒤 약속을 바꾸면 남의 패를 보고 고른 것이다 */
 export const PROMISE_CHANGED =
   "방장이 판을 끝내겠다고 한 행동을 다른 행동으로 바꿨어요.";
+
+/** 열쇠를 다 받은 뒤 그 판을 약속대로 끝내지 않았다 */
+export const NOT_ENDED =
+  "방장이 모두의 카드를 열어 달라고 한 뒤 판을 끝내지 않았어요.";
 
 /** 약속한 자리가 나인데 나는 그 행동을 보낸 적이 없다 */
 export const PROMISE_NOT_MINE =
@@ -225,13 +227,14 @@ export class KeyReleases {
     return true;
   }
 
-  /** 이 판까지 모두 열려 확인을 마쳤다. 앞 판에서 몇 장만 낸 것은 더 볼 일이 없어 지운다 */
-  settle(round: number): void {
-    this.kept = this.kept
-      .filter((r) => r.all || roundOfHostView(JSON.parse(r.view)) >= round)
-      .map((r) =>
-        r.all && r.round <= round ? { ...r, checked: true as const } : r,
-      );
+  /**
+   * 이 판까지 끝까지 다시 계산해 봤다. 거기까지에서 몇 장만 낸 것은 더 볼 일이 없어 지운다. 모두 낸 판은 게임 끝에 다시 보므로
+   * 남긴다
+   */
+  settle(upTo: number): void {
+    this.kept = this.kept.filter(
+      (r) => r.all || roundOfHostView(JSON.parse(r.view)) > upTo,
+    );
     this.onAdd();
   }
 

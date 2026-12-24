@@ -699,10 +699,23 @@ export class FairDevice {
     return cards;
   }
 
-  /** 이 판의 열쇠를 아직 다 내지 않은 기기. 섞는 중이거나 없는 판이면 모든 기기 */
+  /** 섞기가 끝나지 않았으면 지금 섞을 차례인 기기. 없는 판이거나 다 섞었으면 null */
+  shufflingAt(deal: number): number | null {
+    const ctx = this.deals.get(deal);
+    if (!ctx) return null;
+    for (let round = 0; round <= ctx.round; round++)
+      for (const stage of this.stagesOf(round))
+        for (const [index, device] of ctx.devices.entries())
+          if (!ctx.chains.has(`${round}:${stage}:${index}`)) return device;
+    return null;
+  }
+
+  /** 이 판의 열쇠를 아직 다 내지 않은 기기. 섞기가 끝나지 않았으면 지금 섞을 차례인 기기만 */
   missingFrom(deal: number): number[] {
     const ctx = this.deals.get(deal);
-    if (!ctx || !this.chainsDone(ctx)) return ctx ? [...ctx.devices] : [];
+    if (!ctx) return [];
+    const shuffling = this.shufflingAt(deal);
+    if (shuffling !== null) return [shuffling];
     return ctx.devices.filter((d) =>
       ctx.ledger.deck.some((_, slot) => !ctx.ledger.has(slot, d)),
     );
@@ -710,9 +723,10 @@ export class FairDevice {
 
   /** 다른 기기가 모두 이 판의 열쇠를 다 냈다. 본인에게 직접 받은 것만 센다(방장이 전해 준 말로는 참이 되지 않는다) */
   othersOpened(deal: number): boolean {
-    const told = this.deals.get(deal)?.told;
+    const ctx = this.deals.get(deal);
     return (
-      told?.size === 0 &&
+      ctx?.told.size === 0 &&
+      this.chainsDone(ctx) &&
       this.missingFrom(deal).every((device) => device === this.id)
     );
   }

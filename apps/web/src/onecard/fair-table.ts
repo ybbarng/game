@@ -13,7 +13,7 @@ import {
   type KitHostTable,
   whenEndRoundOpened,
 } from "@/net/fair-table";
-import { endsWithRetire, finishedRoundOf } from "@/net/fair-verify";
+import { finishedRoundOf } from "@/net/fair-verify";
 import { onecardFair } from "./fair";
 import { type OnecardKit, onecardKit } from "./kit";
 
@@ -84,11 +84,7 @@ export function onecardFairTableOf<Rules, State, View, Action, Event, Extra>(
               deviceOf: (s) => fair.deviceOf(s),
             },
             flipCount,
-            // 그만둔 게임은 덱을 열지 않는다(끝까지 치지 않은 판, 결과 없음).
-            {
-              retired: endsWithRetire(log),
-              promised: fair.promisedEnd,
-            },
+            { promised: fair.promisedEnd },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
         ending: {

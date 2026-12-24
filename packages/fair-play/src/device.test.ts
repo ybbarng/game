@@ -48,6 +48,25 @@ describe("메시지로 하는 멘탈 포커", () => {
     );
   });
 
+  it("섞기가 멈췄으면 그때 섞을 차례인 기기만 기다린다", async () => {
+    const { devices, settle } = network([0, 1, 2]);
+    const [host, stopped] = devices as [FairDevice, FairDevice, FairDevice];
+    const wire = stopped as unknown as { send(m: FairWire): void };
+    const send = wire.send.bind(stopped);
+    let away = true;
+    const held: FairWire[] = [];
+    wire.send = (m) => (away ? void held.push(m) : send(m));
+    for (const d of devices) d.start(1, [0, 1, 2], DECK);
+    await settle();
+    expect(host.shufflingAt(1)).toBe(1);
+    expect(host.missingFrom(1)).toEqual([1]);
+    away = false;
+    for (const m of held) send(m);
+    await settle();
+    expect(host.shufflingAt(1)).toBeNull();
+    expect(host.missingFrom(1)).toEqual([0, 1, 2]);
+  });
+
   it("카드를 공개하는 기기에서 그 카드가 열렸으면 열쇠는 이미 보낸 뒤다", async () => {
     const { devices, settle } = network([0, 1, 2]);
     for (const d of devices) {

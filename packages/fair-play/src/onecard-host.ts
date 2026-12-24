@@ -17,7 +17,6 @@ import type { FairControl } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 import {
   checkOnecardReplay,
-  FIRST_DECK_MISSING,
   isOnecardReshuffle,
   OnecardDeck,
   type OnecardDeckSnapshot,
@@ -114,15 +113,13 @@ export function checkOnecardTable<Rules, State, Action, Event>(
     deviceOf(seat: number): number;
   },
   flipsOf: (events: readonly Event[]) => number,
-  options: { retired?: boolean; promised?: EndPromise | null } = {},
+  options: { promised?: EndPromise | null } = {},
 ): OnecardReplayCheck<State> {
   const first = deals.get(ROUND);
-  // 그만둔 게임(`retired`)은 덱을 열지 않는다(끊긴 사람 열쇠가 없을 수 있다). 다시 계산할 것이 없고 판은 결과 없음.
-  // 이미 낸 카드·뽑은 카드는 열 때마다 그 자리에서 확인했다(낸다고 한 카드와 연 카드, 열쇠 증명, 더미 차례).
-  if (!first)
-    return options.retired
-      ? nothingOpened()
-      : { ok: false, index: -1, seat: 0, reason: FIRST_DECK_MISSING };
+  // 덱이 열리지 않았으면 다시 계산할 것이 없다. 그만둔 게임은 그럴 수 있고(끊긴 사람 열쇠가 없다), 끝까지 친 게임이면 누구
+  // 열쇠가 없는지 게임 끝 검증이 본다(웹 `net/end-verdict.ts`). 이미 낸 카드·뽑은 카드는 열 때마다 그 자리에서 확인했다(낸다고 한
+  // 카드와 연 카드, 열쇠 증명, 더미 차례).
+  if (!first) return nothingOpened();
   const flips = flipsOf(spec.createMatch(rules, seed, first.preset).events);
   const asked = requests.of(ROUND);
   const lead = asked.slice(0, flips);
@@ -249,22 +246,29 @@ abstract class OnecardSide<
     return this.missing();
   }
 
-  /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 기기 */
-  protected missing(): number[] {
+  /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 기기. `butLast`면 마지막 덱 조각은 빼고 본다 */
+  protected missing(butLast = false): number[] {
     if (this.deals.has(ROUND)) return [];
-    const late = this.deck
-      .dealsOf(ROUND)
-      .flatMap((deal) => this.device.missingFrom(deal));
+    const pieces = this.deck.dealsOf(ROUND);
+    const late = (butLast ? pieces.slice(0, -1) : pieces).flatMap((deal) =>
+      this.device.missingFrom(deal),
+    );
     return [...new Set(late)].sort((a, b) => a - b);
   }
 
   /** 화면 띠(`bindFair`)가 섞는 중을 듣는 곳. 화투의 `coordinator`와 같은 자리 */
   get coordinator(): {
     onBusy(listener: (busy: BusyReason | null) => void): () => void;
+    onOpened(listener: (round: number) => void): () => void;
     incident(incident: Incident): void;
     readonly keyWait: KeyWait;
   } {
     return this;
+  }
+
+  /** 판의 카드가 다 열릴 때마다 부른다(`OnecardDeck.onOpened`) */
+  onOpened(listener: (round: number) => void): () => void {
+    return this.deck.onOpened(listener);
   }
 
   /** 판을 멈추고 알린다(`OnecardDeck.incident`) */
@@ -760,6 +764,7 @@ export class OnecardGuestSeat<
     sentByMe: (action) => this.options.sentByMe(action),
     seat: () => this.seat,
   });
+  readonly oneRound = true;
   private readonly quit = new QuitViews({
     revealed: (round) =>
       (this.opening || this.deck.rounds.get(round)?.allRevealed === true) &&
@@ -821,7 +826,16 @@ export class OnecardGuestSeat<
 
   /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 다른 기기(한 게임이 한 판이라 판 번호는 보지 않는다) */
   owing(_round: number): number[] {
-    return this.missing().filter((d) => d !== this.seat);
+    const missing = this.missing(this.shufflingAtQuit(ROUND) !== null);
+    return missing.filter((d) => d !== this.seat);
+  }
+
+  /** 다시 섞던 중에 그만뒀으면 그때 섞을 차례였던 기기. 그 조각은 끝나지 않는 것이 정상이라 열쇠를 안 낸 것으로 보지 않는다 */
+  shufflingAtQuit(_round: number): number | null {
+    const last = this.deck.dealsOf(ROUND).slice(1).at(-1);
+    return last !== undefined && isRetired(this.last)
+      ? this.device.shufflingAt(last)
+      : null;
   }
 
   /** 게임이 시작했다(시드가 공개됐다): 처음 덱을 함께 섞는다 */

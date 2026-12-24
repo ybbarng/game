@@ -179,17 +179,17 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     expect(after.receive(FAR)).not.toBeNull();
   });
 
-  it("다 열려 확인을 마친 판은 표시해 남기고, 그 판까지 몇 장만 낸 기록은 지운다", () => {
+  it("끝까지 다시 계산한 판에서 몇 장만 낸 기록은 지우고, 모두 낸 기록은 남긴다", () => {
     const kept = new KeyReleases(undefined, () => {});
     kept.receive(FAR);
     kept.add(1, false);
     kept.receive({ roundNumber: 2, phase: "play" });
     kept.add(1, true);
     kept.add(2, false);
-    kept.settle(2);
-    expect(kept.items.map((r) => [r.round, r.all, r.checked])).toEqual([
-      [1, true, true],
-      [2, false, undefined],
+    kept.settle(1);
+    expect(kept.items.map((r) => [r.round, r.all])).toEqual([
+      [1, true],
+      [2, false],
     ]);
   });
 });

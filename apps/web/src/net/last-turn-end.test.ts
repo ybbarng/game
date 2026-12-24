@@ -44,7 +44,7 @@ describe.each(TRICK_TABLES)(
       expect(room.incidents).toEqual([]);
     });
 
-    it("끊긴 참가자의 열쇠만 없으면 방장을 짚지 않고, 누구 것이 없는지 알린다", async () => {
+    it("끊긴 참가자의 열쇠만 없으면 실패가 아니라, 누구 것이 없어 확인하지 못했는지 알린다", async () => {
       const room = await atLastTurn(table, ({ guests }) => {
         const away = guests[1] as GuestRoom;
         const atLast = () => away.match?.current().trickIndex === table.last;
@@ -54,9 +54,9 @@ describe.each(TRICK_TABLES)(
       await endByVote(room);
       expect(await verdictIn(room, audits)).toEqual([
         {
-          ok: false,
-          reason:
-            "손님1님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.",
+          ok: true,
+          unchecked:
+            "손님1님 기기가 카드를 열어 주지 않아 1판을 확인하지 못했어요.",
         },
       ]);
       expect(room.incidents).toEqual([]);

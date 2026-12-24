@@ -129,15 +129,19 @@ export function delaysOpeningKeys(guest: {
   };
 }
 
-/** 고친 방장: 판의 열쇠를 내지 않는다. 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)에서도 뺀다 */
-export function hidesHostKeys(host: {
-  transport: { send(message: unknown, to?: string): void };
-}): void {
+/**
+ * 고친 방장: 판의 열쇠를 내지 않는다. 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)에서도 뺀다. `when`이 있으면 맞는
+ * 섞기(번호)의 것만 뺀다
+ */
+export function hidesHostKeys(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  when: (deal: number) => boolean = () => true,
+): void {
   const { transport } = host;
   const send = transport.send.bind(transport);
   const own = (m: unknown) => {
-    const { k, reason } = m as { k?: unknown; reason?: unknown };
-    return k === "keys" && reason === "audit";
+    const { k, reason, deal } = m as Record<string, unknown>;
+    return k === "keys" && reason === "audit" && when(Number(deal));
   };
   transport.send = (m, to) => {
     const { t, items } = m as {
@@ -190,6 +194,29 @@ export function forgesOneSnapshot(
       !done && m.t === "snapshot" ? rewrite(m.view, m.events) : null;
     if (forged) done = true;
     send(forged ? { ...m, ...forged } : message, to);
+  };
+  return { done: () => done };
+}
+
+/**
+ * 고친 방장 기기: 참가자에게 가는 화면 하나 앞에 지어낸 화면을 끼워 보내고, 곧바로 진짜 화면을 보내 게임을 이어 간다.
+ * `rewrite`가 null이면 끼우지 않고 다음 화면을 기다린다. `done`은 끼워 보냈는지
+ */
+export function slipsInSnapshot(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  rewrite: (view: Record<string, unknown>) => object | null,
+): { done(): boolean } {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  let done = false;
+  transport.send = (message, to) => {
+    const m = message as { t?: unknown; view: Record<string, unknown> };
+    const forged = !done && m.t === "snapshot" ? rewrite(m.view) : null;
+    if (forged) {
+      done = true;
+      send({ ...m, view: forged, events: [] }, to);
+    }
+    send(message, to);
   };
   return { done: () => done };
 }

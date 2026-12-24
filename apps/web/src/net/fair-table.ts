@@ -189,12 +189,18 @@ export interface KitFairSeat {
   readonly device: FairDevice;
   readonly coordinator: BusyCoordinator & {
     incident(incident: Incident): void;
+    /** 판의 카드가 다 열려 `deals`에 들어간 뒤에 부른다 */
+    onOpened(listener: (round: number) => void): () => void;
   };
   readonly deals: ReadonlyMap<number, KitRoundDeal>;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면. 게임 끝에 정말 있던 화면인지 본다(`release-check.ts`) */
   readonly releases: KeyReleases;
+  /** 한 게임이 한 판이다(원카드). 그러면 `KeyRelease.round`는 그때까지의 덱 조각 수다 */
+  readonly oneRound?: true;
   /** 아직 다 열리지 않은 이 판(`KeyRelease.round`)의 열쇠를 다 내지 않은 다른 기기. 다 열렸으면 비었다 */
   owing(round: number): number[];
+  /** 이 판을 다시 섞던 중에 그만뒀으면 그때 섞을 차례였던 기기. 판 도중에 다시 섞는 게임(원카드)만 둔다 */
+  shufflingAtQuit?(round: number): number | null;
   /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 못 여는 카드가 있으면 null */
   openView(view: unknown): unknown;
   /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */

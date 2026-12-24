@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ManualClock } from "./clock";
-import { KEY_ASK_MS, KeyWait } from "./key-wait";
+import { KEY_ASK_MS, ManualClock } from "./clock";
+import { KeyWait } from "./key-wait";
 
 function setup(asks: boolean) {
   const clock = new ManualClock();

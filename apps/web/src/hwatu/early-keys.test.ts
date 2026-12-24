@@ -17,9 +17,9 @@ import { describe, expect, it } from "vitest";
 
 import { gostopRoomKit } from "@/gostop/fair-table";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
-import { GuestRoom } from "@/net/guest-room";
+import { type AuditResult, GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
-import { NOT_ENDED } from "@/net/release-check";
+import { OLD_HOST } from "@/net/release-check";
 import {
   countsOpenedKeys,
   forgesOneSnapshot,
@@ -100,8 +100,10 @@ describe("나이롱뽕 암호화방: 판이 끝나기 전의 열쇠", () => {
     expect(opened()).toBe(0);
   });
 
-  it("화면으로는 끝날 수도 있어 냈더라도, 판을 끝내지 않고 이어 가면 판 끝에 짚는다", async () => {
+  it("약속을 싣지 않는 옛 방장이 열쇠를 받은 뒤 판을 이어 가면, 물린 것인지 알 수 없어 확인하지 못했다고 한다", async () => {
     const { host, guest, incidents, opened, play } = await start();
+    const audits: AuditResult[] = [];
+    guest.on("audit", (r) => audits.push(r));
     await host.start();
     await until(() => guest.match !== null, "첫 화면");
     // 방장이 여섯 장을 들고 버릴 차례: 참가자는 약인지 모른다. 방장은 약을 내지 않고 한 장을 버린다
@@ -116,8 +118,11 @@ describe("나이롱뽕 암호화방: 판이 끝나기 전의 열쇠", () => {
     });
     asksForAll(host);
     await until(() => opened() > 0, "참가자 열쇠");
-    await play(() => incidents.length > 0);
-    expect(incidents[0]).toMatchObject({ seat: 0, reason: NOT_ENDED });
+    await play(() => shown(host)?.phase === "gameOver");
+    host.finish();
+    await until(() => audits.length > 0, "게임 끝 검증");
+    expect(incidents).toEqual([]);
+    expect(audits).toEqual([{ ok: true, unchecked: OLD_HOST }]);
   });
 
   it("참가자가 새로고침한 뒤에도, 하지 않은 행동을 약속하면 열쇠를 내지 않고 알린다", async () => {

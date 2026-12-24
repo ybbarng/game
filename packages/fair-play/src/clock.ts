@@ -19,6 +19,9 @@ export interface Clock {
  */
 export const KEY_WAIT_MS = 15_000;
 
+/** 열쇠가 오지 않는지 이만큼마다 보고, 오지 않으면 놓친 것을 방장에게 다시 청한다 */
+export const KEY_ASK_MS = 5_000;
+
 /** 카드 열쇠를 `KEY_WAIT_MS`만큼 기다렸지만 오지 않아 행동을 거절한다. 엔진이 거절한 것이 아니다 */
 export function keysLate(error = "카드가 열리지 않았어요."): {
   ok: false;

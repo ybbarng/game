@@ -7,7 +7,12 @@ import type {
   PartySnapshot,
   SeededTestRandom,
 } from "@game/fair-play";
-import { type Clock, KEY_WAIT_MS, realClock } from "@game/fair-play/clock";
+import {
+  type Clock,
+  KEY_ASK_MS,
+  KEY_WAIT_MS,
+  realClock,
+} from "@game/fair-play/clock";
 import type {
   Action,
   GameEvent,
@@ -33,6 +38,7 @@ import { FAIR_TABLE_MISSING, type KitFairSeat } from "./fair-table";
 import {
   type FairVerdict,
   type FairVerifyInput,
+  type Progress,
   SENT_MISMATCH,
   verifyFairLog,
 } from "./fair-verify";
@@ -1425,8 +1431,10 @@ export class GuestRoom<
       hostRounds: this.hostRounds,
       released: {
         releases: fair.releases.items,
+        oneRound: fair.oneRound === true,
         openView: (view: unknown) => fair.openView(view),
         owing: (round: number) => fair.owing(round),
+        shuffling: (round: number) => fair.shufflingAtQuit?.(round) ?? null,
         nameOf: (seat: number) =>
           lobby.seats.find((s) => s.seat === seat)?.name ?? `${seat}번 자리`,
       },
@@ -1442,19 +1450,19 @@ export class GuestRoom<
    */
   private async verdictOf(
     input: FairVerifyInput & { newGame: () => FairVerifyInput["game"] },
+    onProgress?: (progress: Progress) => void,
   ): Promise<FairVerdict> {
     const { match } = this;
     const waiting = match?.awaiting() ?? false;
-    const verdict = await verifyFairLog(input);
+    const verdict = await verifyFairLog(input, onProgress);
     if (verdict.ok || verdict.reason !== SENT_MISMATCH || !match || !waiting)
       return verdict;
     await this.whenAnswered();
     // 거절된 행동은 이제 보낸 목록에서 빠져 있다.
-    return verifyFairLog({
-      ...input,
-      game: input.newGame(),
-      sent: match.sent,
-    });
+    return verifyFairLog(
+      { ...input, game: input.newGame(), sent: match.sent },
+      onProgress,
+    );
   }
 
   /**
@@ -1520,16 +1528,21 @@ export class GuestRoom<
       });
       return;
     }
-    const verdict = await this.verdictOf({
-      ...input,
-      inFlight: true,
-      restored: this.resumedFair,
-    });
+    let progress: Progress = { opened: 0, complete: 0 };
+    const verdict = await this.verdictOf(
+      { ...input, inFlight: true, restored: this.resumedFair },
+      (p) => {
+        progress = p;
+      },
+    );
     // 계산하는 사이 한 판 더로 새 게임이 시작했으면 앞 게임 결과로 새 게임을 건드리지 않는다.
     if (gen !== this.gameNo) return;
     if (verdict.ok) {
-      this.fair?.releases.settle(deal);
-      for (const l of this.listeners.roundVerified) l(deal);
+      // 앞 판이 아직 열리지 않았으면(새로고침한 뒤 열쇠가 덜 왔다) 이 판은 보지 못했다. 게임 끝 검증이 다시 본다.
+      if (progress.opened < deal) return;
+      this.fair?.releases.settle(progress.complete);
+      if (!verdict.unchecked)
+        for (const l of this.listeners.roundVerified) l(deal);
       this.emitArchive(input.rules, input.seed, log);
       return;
     }
@@ -2002,43 +2015,65 @@ export class GuestRoom<
     const verdict = await this.verdictOf(input);
     if (verdict.ok) this.emitArchive(input.rules, input.seed, log);
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
-    return input.unchecked
-      ? { ok: true, unchecked: input.unchecked }
-      : { ok: true };
+    const unchecked = verdict.unchecked ?? input.unchecked;
+    return unchecked ? { ok: true, unchecked } : { ok: true };
   }
 
   /**
-   * 내 열쇠를 모두 낸 판에 다른 사람의 열쇠가 덜 왔으면 `ms`까지 기다린다. 판 끝 기록이 열쇠보다 먼저 닿을 수 있다. 연결이
-   * 끊긴 참가자의 것만 남았으면 올 수 없으니 바로 본다
+   * 내 열쇠를 모두 낸 판과 그 앞 판이 덜 열렸으면 `ms`까지 기다린다. 판 끝 기록이 열쇠보다 먼저 닿을 수 있고, 내가 막 낸
+   * 판은 아직 여는 중일 수 있다. 연결이 끊긴 참가자의 것만 남았으면 올 수 없으니 바로 본다. 잃어버린 열쇠일 수 있어
+   * `KEY_ASK_MS`가 지나면 방장에게 한 번 다시 청한다
    */
   private async whenKeysCome(
     fair: NonNullable<typeof this.fair>,
     ms = KEY_WAIT_MS,
   ): Promise<void> {
-    const waiting = () =>
-      fair.releases.items
-        .filter((r) => r.all && !r.checked)
-        .flatMap((r) => fair.owing(r.round))
-        .some(
+    /** 아직 올 열쇠가 있는 기기. 다 왔는데 여는 중이면 내 자리 */
+    const awaited = (): number[] => {
+      const gave = fair.releases.items.filter((r) => r.all);
+      const last = fair.oneRound
+        ? Math.min(gave.length, 1)
+        : Math.max(0, ...gave.map((r) => r.round));
+      return Array.from({ length: last }, (_, i) => i + 1)
+        .filter((round) => !fair.deals.has(round))
+        .flatMap((round) => {
+          const owing = fair.owing(round);
+          const quitShuffling =
+            (fair.shufflingAtQuit?.(round) ?? null) !== null;
+          return owing.length === 0 && !quitShuffling
+            ? [this.seat as number]
+            : owing;
+        })
+        .filter(
           (device) =>
             device === 0 ||
+            device === this.seat ||
             this.lobby?.seats.find((s) => s.seat === device)?.connected,
         );
+    };
     await fair.device.settled();
-    if (!waiting()) return;
+    if (awaited().length === 0) return;
     await new Promise<void>((resolve) => {
       const done = () => {
         for (const off of offs) off();
         resolve();
       };
-      const probe = () => {
-        if (!waiting()) done();
+      const probe = () =>
+        void fair.device.settled().then(() => {
+          if (awaited().length === 0) done();
+        });
+      const ask = () => {
+        const others = awaited().some((device) => device !== this.seat);
+        if (others && this.hostId !== null) void this.sendJoin(this.hostId);
       };
       const offs = [
         fair.device.on("keys", probe),
+        fair.coordinator.onOpened(probe),
         this.on("lobby", probe),
+        this.clock.after(KEY_ASK_MS, ask),
         this.clock.after(ms, done),
       ];
+      probe();
     });
     await fair.device.settled();
   }

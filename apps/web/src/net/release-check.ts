@@ -1,6 +1,7 @@
 import {
   type EndPromise,
   type KeyRelease,
+  NOT_ENDED,
   promiseBroken,
 } from "@game/fair-play";
 
@@ -41,9 +42,10 @@ export interface ReleaseCheck {
 
 const FALSE_SCREEN =
   "방장이 실제 진행과 다른 화면을 보내 카드를 미리 열게 했어요.";
-/** 열쇠를 다 받은 뒤 그 판을 약속대로 끝내지 않았다 */
-export const NOT_ENDED =
-  "방장이 모두의 카드를 열어 달라고 한 뒤 판을 끝내지 않았어요.";
+
+/** 약속을 싣지 않는 옛 방장이 열쇠를 받은 뒤 판을 바로 끝내지 않았다 */
+export const OLD_HOST =
+  "방장 화면이 옛 판이라 모두의 카드를 열 때가 맞았는지 확인하지 못했어요.";
 
 const host = (reason: string): FairVerdict => ({ ok: false, seat: 0, reason });
 
@@ -55,11 +57,13 @@ export const roundAt = (at: unknown): number =>
   (at as { roundNumber?: number } | null)?.roundNumber ?? 1;
 
 export function releaseProblem(input: ReleaseCheck): FairVerdict {
+  let result: FairVerdict = { ok: true };
   for (const release of input.releases) {
     const verdict = checkRelease(release, input);
     if (!verdict.ok) return verdict;
+    if (verdict.unchecked) result = verdict;
   }
-  return { ok: true };
+  return result;
 }
 
 function checkRelease(release: KeyRelease, input: ReleaseCheck): FairVerdict {
@@ -74,22 +78,22 @@ function checkRelease(release: KeyRelease, input: ReleaseCheck): FairVerdict {
   if (at.some((i) => ending.over(states[i], release.round)))
     return { ok: true };
   if (release.end) return checkPromise(release.end, release.round, at, input);
-  // 약속을 싣지 않는 옛 방장: 어느 걸음을 말한 것인지 몰라, 바로 다음 기록이 판을 끝냈는지 본다.
+  // 약속을 싣지 않는 옛 방장: 어느 걸음을 말한 것인지 몰라, 바로 다음 기록이 판을 끝냈는지 본다. 그만뒀거나 판이 이어졌으면
+  // 끝낼 수 있던 자리였는지 알 수 없다. 정직한 옛 방장도 열쇠가 늦으면 그 걸음을 물리고 이어 간다.
   return at.some((i) => endedAt(i, release.round, input))
     ? { ok: true }
-    : host(NOT_ENDED);
+    : { ok: true, unchecked: OLD_HOST };
 }
 
-/** 이 기록이 판을 끝냈나. 그 자리에서 그만뒀거나 아직 기록이 없어도 된다 */
-function endedAt(
-  index: number,
-  round: number,
-  { log, states, ending }: ReleaseCheck,
-): boolean {
-  const entry = log[index];
-  if (!entry || typeOf(entry.action) === "retire") return true;
-  const after = states[index + 1];
-  return after !== undefined && ending?.over(after, round) === true;
+/** 이 기록에서 그만뒀거나 아직 기록이 없나 */
+const stoppedAt = (index: number, { log }: ReleaseCheck): boolean =>
+  !log[index] || typeOf(log[index].action) === "retire";
+
+/** 이 기록이 판을 끝냈나. 그만둔 것은 아니다 */
+function endedAt(index: number, round: number, input: ReleaseCheck): boolean {
+  if (stoppedAt(index, input)) return false;
+  const after = input.states[index + 1];
+  return after !== undefined && input.ending?.over(after, round) === true;
 }
 
 /** 약속한 걸음이 믿은 화면 바로 다음이고, 진짜 카드로도 판을 끝내고, 정말 그 걸음을 뒀나 */
@@ -105,38 +109,11 @@ function checkPromise(
     return input.byHost(seat)
       ? host(NOT_ENDED)
       : { ok: false, seat: null, reason: promiseBroken(seat).reason };
+  if (stoppedAt(at, input)) return { ok: true };
   const entry = input.log[at];
-  if (entry && typeOf(entry.action) !== "retire") {
-    const same =
-      entry.seat === seat &&
-      JSON.stringify(input.realAction(entry.action)) ===
-        JSON.stringify(input.realAction(action));
-    if (!same) return host(NOT_ENDED);
-  }
-  return endedAt(at, round, input) ? { ok: true } : host(NOT_ENDED);
-}
-
-/**
- * 내 열쇠를 모두 낸 판이 끝내 열리지 않았으면 통과로 두지 않는다. 방장의 열쇠가 없으면 방장 탓이다: 정직한 방장은 모두의
- * 열쇠를 달라고 할 때 제 열쇠도 내고, 판 끝 기록은 그 뒤에 보낸다. 다른 참가자는 연결이 끊겼을 수 있어 누구 탓이라고 하지
- * 않는다
- */
-export function withheldProblem(input: {
-  releases: readonly KeyRelease[];
-  owing(round: number): readonly number[];
-  nameOf(seat: number): string;
-}): FairVerdict {
-  const owing = new Set(
-    input.releases
-      .filter((r) => r.all && !r.checked)
-      .flatMap((r) => input.owing(r.round)),
-  );
-  if (owing.has(0)) return host("방장 기기가 카드를 열어 주지 않았어요.");
-  if (owing.size === 0) return { ok: true };
-  const names = [...owing].sort((a, b) => a - b).map(input.nameOf);
-  return {
-    ok: false,
-    seat: null,
-    reason: `${names.join("·")}님 기기가 카드를 열어 주지 않아 이 판을 확인하지 못했어요.`,
-  };
+  const same =
+    entry?.seat === seat &&
+    JSON.stringify(input.realAction(entry.action)) ===
+      JSON.stringify(input.realAction(action));
+  return same && endedAt(at, round, input) ? { ok: true } : host(NOT_ENDED);
 }

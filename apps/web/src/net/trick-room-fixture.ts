@@ -29,7 +29,8 @@ export interface TrickTable {
   /** 마지막 턴 번호 */
   last: number;
   kit: unknown;
-  open(guests: number): Promise<TrickRoom>;
+  /** `long`이면 한 판에 끝나지 않게 하고, 판 끝에서 다음 판으로 넘어간다 */
+  open(guests: number, long?: boolean): Promise<TrickRoom>;
 }
 
 export const TRICK_TABLES: TrickTable[] = [
@@ -37,13 +38,18 @@ export const TRICK_TABLES: TrickTable[] = [
     name: "마이티",
     last: 9,
     kit: mightyRoomKit,
-    async open(count) {
+    async open(count, long = false) {
       const room = await mighty.setup(presetRules("standard5"), count);
       const { host, guests, incidents } = room;
       return {
         ...room,
         play: (done) =>
-          mighty.playUntil(host, guests, () => done() || incidents.length > 0),
+          mighty.playUntil(
+            host,
+            guests,
+            () => done() || incidents.length > 0,
+            long,
+          ),
       };
     },
   },
@@ -51,8 +57,13 @@ export const TRICK_TABLES: TrickTable[] = [
     name: "하트",
     last: 12,
     kit: heartsRoomKit,
-    async open(count) {
-      const room = await hearts.setup(count);
+    async open(count, long = false) {
+      const room = await hearts.setup(
+        count,
+        undefined,
+        undefined,
+        long ? 100 : undefined,
+      );
       const { host, guests, incidents } = room;
       for (const g of guests)
         (g as unknown as { fairStore: unknown }).fairStore =
