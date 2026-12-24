@@ -340,7 +340,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       {
         kind: "quiz",
         question:
-          "고를 두 번 불러 2고가 된 뒤 9점에서 스톱했어요. 몇 점일까요?",
+          "게임의 첫 판이에요. 흔들기와 폭탄 없이, 고를 두 번 불러 2고가 된 뒤 9점에서 스톱했어요. 몇 점일까요?",
         // 오답: 고 덤을 빼먹음(9점), 2고부터 두 배로 셈(18점, 두 배는 3고부터)
         options: ["9점", "11점", "18점"],
         ordered: true,

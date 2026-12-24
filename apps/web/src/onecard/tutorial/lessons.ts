@@ -786,7 +786,8 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
           "A는 다 냈어요. B는 3장, C는 1장 남았을 때, 연결이 끊긴 사람을 기다리지 않기로 해서 판을 중간에 끝냈어요. 2등은?",
         options: ["B", "C"],
         answer: 1,
-        explain: "다 낸 A가 1등, 남은 사람 중 카드가 적은 C가 2등이에요.",
+        explain:
+          "다 낸 A가 1등, 남은 사람 중 카드가 적은 C가 2등이에요. 연결이 끊긴 사람도 꼴찌로 밀리지 않고, 똑같이 남은 카드 수로 순위를 정해요.",
       },
       {
         kind: "mission",
