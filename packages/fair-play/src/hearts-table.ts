@@ -730,6 +730,9 @@ export class HeartsHostTable {
       ? action.card === TWO_OF_CLUBS
       : state.round.phase === "play" && state.round.turn === seat;
     if (!due) return outOfTurn(() => this.step(state, seat, action));
+    // 넘기기와 달리 낼 때는 화면이 카드 이름으로 낸다.
+    if (isToken(action.card))
+      return { ok: false, error: "손에 없는 카드예요." };
     if (this.deviceOf(seat) === 0) {
       if (hand.includes(action.card)) return { ok: true, action };
       const slot = slotInHand(hand, cards, action.card);
