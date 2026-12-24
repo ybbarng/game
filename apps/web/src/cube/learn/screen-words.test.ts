@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sourceTexts } from "@/lib/source-texts";
+import { GLUED_SENTENCE } from "@/study/tone";
 
 import { COURSES } from "./courses";
 import { stepText } from "./term-places";
@@ -127,6 +128,10 @@ describe("큐브 배우기 화면 글의 구조 낱말과 첫머리 틀(standing
 
   it("「이번 강에서는」·「이 강의에서는」 같은 가리킴 틀과 「화면의 큐브는 …상태예요」로 열지 않는다", () => {
     expect(FRAMES.flatMap(hits)).toEqual([]);
+  });
+
+  it("마침표 뒤에 다음 문장을 빈칸 없이 붙이지 않는다", () => {
+    expect(hits(GLUED_SENTENCE)).toEqual([]);
   });
 
   it("2×2 해 보기 목표 글은 색끼리 맞추는 「옆색」 대신 제자리·방향으로, 층은 「위 층」·「아래 층」으로 띄어 쓴다", () => {

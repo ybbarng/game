@@ -21,6 +21,7 @@ const TERMS: OrderedTerm[] = [
   { term: "선", use: /(^|[^가-힣])선(이|으로|$|\n| )/, define: entry("선") },
   { term: "점수 카드", use: /점수 카드/, define: entry("점수 카드") },
   { term: "기루다", use: /(^|[^노])기루다/, define: entry("기루다") },
+  { term: "표준 규칙", use: /표준 규칙/, define: entry("표준 규칙") },
   { term: "노기루다", use: /노기루다/, define: entry("노기루다") },
   { term: "선거", use: /선거/, define: entry("선거") },
   { term: "공약", use: /공약/, define: /약속이 공약|^공약\n/ },

@@ -2,21 +2,14 @@
 import {
   type Card,
   createMatch,
-  createScenario,
-  decisionFor,
   isJoker,
   jokerCallOf,
   mightyOf,
-  playableCards,
-  playDecision,
   presetRules,
   type RuleSet,
   rankPower,
   step,
   suitOf,
-  type TrickCards,
-  type TrickContext,
-  trickWinnerIndex,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
@@ -28,76 +21,11 @@ import {
   type JokerProblem,
 } from "./joker-lessons";
 import { LESSONS } from "./lessons";
+import { callOutcome, jokerPlayable, jokerWinner } from "./rule-answers-suite";
 
 const RULES = presetRules("standard5");
 const ALL = Object.values(JOKER_PROBLEMS).flat();
 const EACH = ALL.map((p) => [p.concept, p] as const);
-
-/* ---------- 엔진 ---------- */
-
-const context = (p: JokerProblem, rules: RuleSet = RULES): TrickContext => ({
-  rules,
-  kiruda: p.scene.kiruda,
-  trickIndex: p.scene.turn - 1,
-});
-const trick = (p: JokerProblem): TrickCards => ({
-  cards: p.scene.played,
-  jokerSuit: p.scene.suit ?? null,
-  jokerCalled: p.scene.called ?? false,
-});
-
-/** 엔진으로 두어 본 조커콜: 외칠 수 있는지, 외치면 다른 사람의 조커가 나오는지 */
-function callOutcome(
-  p: Extract<JokerProblem, { ask: "call" }>,
-  rules: RuleSet = RULES,
-  joker = p.joker,
-): CallOutcome {
-  const call = jokerCallOf(rules, p.scene.kiruda);
-  const ctx = context(p, rules);
-  // 엔진이 내 차례에 조커콜을 고르게 해 주는지 본다
-  const mine = playDecision(ctx, [call, "S5"], trick(p), joker === "played");
-  if (mine.kind !== "play" || mine.jokerCallCard === null) return "cannot";
-  const hands: Card[][] = [
-    joker === "mine" ? [call, "JK"] : [call, "S5"],
-    ["C9", "S6"],
-    ["C8", "S7"],
-    joker === "other" ? ["JK", "C7"] : ["C7", "S8"],
-    ["C6", "S9"],
-  ];
-  let state = createScenario({
-    rules,
-    phase: "play",
-    declarer: 0,
-    goal: { kiruda: p.scene.kiruda, score: 14 },
-    trickIndex: p.scene.turn - 1,
-    hands,
-    ...(joker === "buried" ? { discarded: ["JK", "D2", "D3"] } : {}),
-  });
-  // 엔진이 이 판에서도 조커콜을 고르게 해 주는지 본다(버린 조커는 나온 것으로 치지 않는다)
-  if (joker !== "played")
-    expect(decisionFor(state, 0)).toMatchObject({ jokerCallCard: call });
-  const out: Card[] = [];
-  const play = (card: Card, jokerCall = false) => {
-    const result = step(state, state.round.turn as number, {
-      type: "play",
-      card,
-      ...(jokerCall ? { jokerCall } : {}),
-    });
-    if (!result.ok) throw new Error(result.error);
-    state = result.state;
-    out.push(card);
-  };
-  play(call, true);
-  for (let i = 1; i < 5; i++) {
-    const decision = decisionFor(state, state.round.turn as number);
-    if (decision?.kind !== "play") throw new Error("낼 차례가 아니다");
-    // 조커를 낼 수밖에 없을 때만 낸다
-    play(
-      (decision.cards.find((c) => !isJoker(c)) ?? decision.cards[0]) as Card,
-    );
-  }
-  return out.some(isJoker) ? "pulls" : "nothing";
-}
 
 /* ---------- 개념 하나를 모르는 셈 ---------- */
 
@@ -106,11 +34,7 @@ const engineCards =
   (more: Partial<RuleSet> = {}, scene: Partial<JokerProblem["scene"]> = {}) =>
   (p: JokerProblem, hand: readonly Card[]) => {
     const changed = { ...p, scene: { ...p.scene, ...scene } } as JokerProblem;
-    return playableCards(
-      context(changed, { ...RULES, ...more }),
-      hand,
-      trick(changed),
-    );
+    return jokerPlayable(changed, hand, { ...RULES, ...more });
   };
 const suitCards = (hand: readonly Card[], suit: string) =>
   hand.filter((c) => suitOf(c) === suit);
@@ -179,21 +103,19 @@ const MISTAKES: Record<string, Playable> = {
   ],
 };
 
-const winner = (p: JokerProblem, rules = RULES, scene = {}) => {
-  const changed = { ...p, scene: { ...p.scene, ...scene } } as JokerProblem;
-  return p.scene.played[
-    trickWinnerIndex(context(changed, rules), trick(changed))
-  ] as Card;
-};
 /** 그 개념만 모를 때 이긴다고 보는 카드 */
 const NAIVE_WINNER: Partial<Record<JokerConcept, (p: JokerProblem) => Card>> = {
   // 선으로 나온 조커는 힘이 없다고 본다
   leadPower: (p) =>
     p.scene.suit
-      ? winner(p, { ...RULES, jokerEffectInFirstTrick: false }, { turn: 1 })
-      : winner(p),
-  mightyLast: (p) => winner(p, { ...RULES, mightyEffectInLastTrick: false }),
-  calledWeak: (p) => winner(p, { ...RULES, calledJokerKeepsEffect: true }),
+      ? jokerWinner({ ...p, scene: { ...p.scene, turn: 1 } } as JokerProblem, {
+          ...RULES,
+          jokerEffectInFirstTrick: false,
+        })
+      : jokerWinner(p),
+  mightyLast: (p) =>
+    jokerWinner(p, { ...RULES, mightyEffectInLastTrick: false }),
+  calledWeak: (p) => jokerWinner(p, { ...RULES, calledJokerKeepsEffect: true }),
 };
 const WINNER_MISTAKES: Record<string, (p: JokerProblem) => Card | undefined> = {
   "부른 무늬에서 가장 높은 카드가 이긴다": (p) =>
@@ -230,7 +152,7 @@ describe("정답", () => {
       expect([...(p.choices[0] ?? [])].sort()).toEqual(
         [...engineCards()(p, p.hand)].sort(),
       );
-    else if (p.ask === "winner") expect(p.choices[0]).toBe(winner(p));
+    else if (p.ask === "winner") expect(p.choices[0]).toBe(jokerWinner(p));
     else expect(p.right).toBe(callOutcome(p));
   });
 

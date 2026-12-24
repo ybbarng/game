@@ -1,17 +1,6 @@
 // 마이티 입문 8 「점수 계산」(score-lessons.ts). 정답은 단원 셈(score-quiz.ts)을 쓰지 않고 엔진 `scoreRound`로 구해 견주고,
 // 문제마다 가르치는 개념 하나로 풀리는지, 물음과 설명에 적은 수가 엔진 값인지, 겉모습 지름길이 없는지 본다.
-import {
-  type Card,
-  createScenario,
-  decisionFor,
-  deckFor,
-  isJoker,
-  isValidBid,
-  presetRules,
-  STARTING_MONEY,
-  scoreRound,
-  step,
-} from "@game/mighty-engine";
+import { isValidBid, presetRules, STARTING_MONEY } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { lessonTexts, toneProblems } from "@/study/tone";
@@ -25,16 +14,21 @@ import {
   rankShortcutHits,
 } from "./option-shortcuts";
 import {
+  declarerTakesFirstTrick,
+  dueOf,
+  scoreOf as engine,
+  scoreAnswer as engineValue,
+  moneyOf,
+} from "./rule-answers-suite";
+import {
   SCORE_EXAMPLES,
   SCORE_PROBLEMS,
   SCORE_STEP_DATA,
 } from "./score-lessons";
 import {
   COIN,
-  type ScoreAsked,
   type ScoreConcept,
   type ScoreScene,
-  type ScoreValue,
   SEATS,
   START,
   scoreOption,
@@ -54,133 +48,6 @@ const QUIZZES = (LESSON?.steps ?? []).flatMap((step, i) => {
 });
 const EACH = QUIZZES.map((q) => [q.name, q] as const);
 const CONCEPTS = [...new Set(QUIZZES.map((q) => q.data.concept))];
-
-/* ---------- 엔진으로 따로 구하는 답 ---------- */
-
-const moneyOf = (scene: ScoreScene) => scene.money ?? SEATS.map(() => 100);
-/** 같은 판을 아무도 돈이 모자라지 않게 */
-const rich = (scene: ScoreScene): ScoreScene => ({
-  ...scene,
-  money: SEATS.map(() => 10_000),
-});
-/** 모자라지 않을 때 그 자리가 내거나 받는 점수 */
-const dueOf = (scene: ScoreScene, seat: number) =>
-  Math.abs((engine(rich(scene)).money[seat] as number) - 10_000);
-
-function engine(scene: ScoreScene, rules = RULES) {
-  // 여당이 딴 점수 카드는 모두 주공이, 나머지는 야당 한 사람이 딴 것으로 둔다(편마다 더한 값만 쓴다)
-  const other = SEATS.findIndex(
-    (_, s) => s !== scene.declarer && s !== scene.friend,
-  );
-  return scoreRound({
-    rules,
-    goal: scene.goal,
-    players: SEATS.map((_, s) => s),
-    declarer: scene.declarer,
-    friend: scene.friend,
-    noFriendDeclared: scene.friend === null,
-    scoredBySeat: SEATS.map((_, s) =>
-      s === scene.declarer ? scene.points : s === other ? 20 - scene.points : 0,
-    ),
-    discardedPoints: 0,
-    money: moneyOf(scene),
-  });
-}
-
-function engineValue(scene: ScoreScene, asked: ScoreAsked): ScoreValue {
-  const result = engine(scene);
-  const change = (seat: number, from: ScoreScene) =>
-    (engine(from).money[seat] as number) - (moneyOf(from)[seat] as number);
-  switch (asked.kind) {
-    case "winner":
-      return result.rulingWon;
-    case "base":
-      return result.base;
-    case "each":
-      return result.moved;
-    case "pay":
-      return dueOf(scene, asked.seat);
-    case "coin":
-      return result.moved * 10;
-    case "over":
-      return result.money.some((m) => m <= 0);
-    case "left":
-      return (result.money[asked.seat] as number) * 10;
-    case "gain":
-      return change(asked.seat, scene) * 10;
-    case "friend":
-      return declarerTakesFirstTrick().friend === null;
-    case "last": {
-      const foes = SEATS.map((_, s) => s).filter(
-        (s) => s !== scene.declarer && s !== scene.friend,
-      );
-      const least = Math.min(...foes.map((s) => change(s, scene)));
-      const lowest = foes.filter((s) => change(s, scene) === least);
-      if (lowest.length !== 1) throw new Error("가장 덜 받는 야당이 여럿");
-      return lowest[0] as number;
-    }
-  }
-}
-
-/** 초구 프렌드를 고른 주공(서연)이 ♣A로 첫 턴을 이기는 판을 엔진으로 끝까지 둔다 */
-function declarerTakesFirstTrick() {
-  const declarer = 2;
-  const rest = deckFor(RULES).filter((c) => c !== "CA");
-  const hands = SEATS.map((_, s) =>
-    s === declarer ? (["CA"] as Card[]) : ([] as Card[]),
-  );
-  const discarded: Card[] = [];
-  let at = 0;
-  for (const card of rest) {
-    let tries = 0;
-    while (tries < 5 && (hands[at % 5] as Card[]).length === 10) {
-      at++;
-      tries++;
-    }
-    (tries === 5 ? discarded : (hands[at % 5] as Card[])).push(card);
-    at++;
-  }
-  let state = createScenario({
-    rules: RULES,
-    phase: "play",
-    declarer,
-    goal: { kiruda: "D", score: 16 },
-    friend: { kind: "firstTrick" },
-    trickIndex: 0,
-    hands,
-    discarded,
-  });
-  const played = (card: Card) => {
-    const seat = state.round.turn as number;
-    const result = step(state, seat, {
-      type: "play",
-      card,
-      ...(isJoker(card) ? { jokerSuit: "S" as const } : {}),
-    });
-    if (!result.ok) throw new Error(result.error);
-    state = result.state;
-  };
-  played("CA");
-  let first: { winner: number; friend: number | null } | null = null;
-  while (state.round.phase === "play") {
-    const decision = decisionFor(state, state.round.turn as number);
-    if (decision?.kind !== "play") throw new Error("낼 차례가 아니다");
-    // 첫 턴은 ♣A가 이기게 마이티와 기루다를 뺀 카드를 낸다
-    const plain = decision.cards.filter(
-      (c) => c !== "SA" && !c.startsWith("D") && !isJoker(c),
-    );
-    played((plain[0] ?? decision.cards[0]) as Card);
-    const trick = state.round.tricks[0];
-    if (trick && !first)
-      first = { winner: trick.winner, friend: state.round.friend };
-  }
-  return {
-    winner: first?.winner,
-    friend: first ? first.friend : undefined,
-    round: state.round,
-    money: state.money,
-  };
-}
 
 describe("정답", () => {
   it("시작 돈은 엔진과 같다", () => {

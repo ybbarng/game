@@ -1,5 +1,7 @@
 import type { Card } from "@game/mighty-engine";
 
+import type { RuleList } from "@/components/rules/rule-list";
+
 import type { TrickRecord } from "./trick-record";
 
 /** 모든 게임 튜토리얼이 함께 쓰는 단원 형식 */
@@ -33,6 +35,8 @@ export type Step<View, Event, Scenario, Action> =
       scene?: Scenario;
       /** 한 장씩 내는 게임: 지난 턴 기록과 내 손을 표로 보인다(`trick-record.ts`) */
       record?: TrickRecord;
+      /** 방 화면(대기실·게임 중 설정)과 같은 규칙 목록 */
+      room?: RuleList;
       table?: StepTable;
       terms?: string[];
     }
@@ -42,6 +46,7 @@ export type Step<View, Event, Scenario, Action> =
       cards?: Card[];
       scene?: Scenario;
       record?: TrickRecord;
+      room?: RuleList;
       table?: StepTable;
       /** 원래 차례의 보기. 화면은 `tutorial/answer-slots.ts`가 정한 차례로 섞어 보인다(정답 자리를 고르게) */
       options: string[];

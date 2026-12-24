@@ -258,10 +258,10 @@ export const LESSONS: Lesson[] = arrangeQuizLessons("security-learn", [
     ],
     quiz: [
       {
-        q: "철수가 열쇠 a로, 영희가 열쇠 b로 차례로 잠근 카드를 영희가 먼저 풀면 어떻게 될까요?",
+        q: "철수가 열쇠 a로, 영희가 열쇠 b로 차례로 잠근 카드를 철수가 먼저 풀면 어떻게 될까요?",
         options: [
           "풀 수 없습니다. 잠근 반대 순서로만 풀립니다",
-          "철수 자물쇠만 남은 상태가 됩니다",
+          "영희 자물쇠만 남은 상태가 됩니다",
           "카드가 망가집니다",
         ],
         answer: 1,
@@ -1023,7 +1023,9 @@ export function LearnPage() {
                   <span aria-hidden className="text-amber-300">
                     ●
                   </span>
-                  <KeepJosa text={p} />
+                  <span className="min-w-0">
+                    <KeepJosa text={p} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -1075,7 +1077,9 @@ export function LearnPage() {
                   <span aria-hidden className="text-sky-300">
                     ●
                   </span>
-                  <KeepJosa text={p} />
+                  <span className="min-w-0">
+                    <KeepJosa text={p} />
+                  </span>
                 </li>
               ))}
             </ul>

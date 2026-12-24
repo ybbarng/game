@@ -13,6 +13,7 @@ import {
   type MatchState,
   mightyOf,
   playableCards,
+  type RuleSet,
   type Suit,
   suitOf,
 } from "@game/mighty-engine";
@@ -33,8 +34,11 @@ export class Worlds {
   /** 못 본 카드마다 갈 수 있는 자리 */
   private readonly homes: ReadonlyMap<Card, readonly number[]>;
 
-  constructor(private readonly game: RecordGame) {
-    this.state = replayGame(game);
+  constructor(
+    private readonly game: RecordGame,
+    private readonly rules: RuleSet = RECORD_RULES,
+  ) {
+    this.state = replayGame(game, rules);
     const { round } = this.state;
     this.kiruda = round.goal?.kiruda ?? "NT";
     this.tricks = [...round.tricks, ...(round.trick ? [round.trick] : [])];
@@ -52,7 +56,7 @@ export class Worlds {
   }
 
   get mighty(): Card {
-    return mightyOf(RECORD_RULES, this.kiruda);
+    return mightyOf(this.rules, this.kiruda);
   }
 
   /**
@@ -75,7 +79,7 @@ export class Worlds {
       const card = trick.plays[at]?.card as Card;
       hand = [...hand, card];
       const playable = playableCards(
-        { rules: RECORD_RULES, kiruda: this.kiruda, trickIndex: i },
+        { rules: this.rules, kiruda: this.kiruda, trickIndex: i },
         hand,
         {
           cards: trick.plays.slice(0, at).map((p) => p.card),
@@ -142,7 +146,7 @@ export class Worlds {
     for (const card of this.homes.keys())
       if (!place(card, new Set())) return null;
     const world = this.dealt(held);
-    replayGame(world);
+    replayGame(world, this.rules);
     return world;
   }
 

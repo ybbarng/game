@@ -1,16 +1,8 @@
 // 마이티 중급 1 「남은 카드 세기」(count-lessons.ts). 정답을 모든 손을 아는 엔진 상태에서 따로 구해 견주고, 문제마다 가르치는
 // 개념 하나만 모르는 셈은 틀리고 다른 개념만 모르는 셈은 맞히는지, 오답이 이름 붙은 틀린 셈에서만 나왔는지, 겉모습 지름길을 본다.
-import {
-  type Card,
-  countPoints,
-  isPointCard,
-  JOKER,
-  mightyOf,
-  suitOf,
-} from "@game/mighty-engine";
+import { mightyOf, suitOf } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
-import { cardTipText } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders } from "./answer-slots";
@@ -33,7 +25,6 @@ import { LESSONS } from "./lessons";
 import {
   ME,
   RECORD_RULES,
-  type RecordGame,
   type RecordScene,
   replayGame,
 } from "./mighty-record";
@@ -43,6 +34,7 @@ import {
   optionShortcutFaults,
   rankShortcutHits,
 } from "./option-shortcuts";
+import { countAnswer as engineAnswer } from "./rule-answers-play-suite";
 
 const LESSON = LESSONS.find((l) => l.id === "count");
 const QUIZZES = (LESSON?.steps ?? []).flatMap((step, i) => {
@@ -52,69 +44,6 @@ const QUIZZES = (LESSON?.steps ?? []).flatMap((step, i) => {
   return [{ step, data, name: `${i + 1}쪽 ${data.asked.kind}` }];
 });
 const EACH = QUIZZES.map((q) => [q.name, q] as const);
-
-/** 엔진 상태에서 내가 못 본 카드: 남의 손과, 주공이 아니면 묻은 카드 */
-function hiddenCards(game: RecordGame): Card[] {
-  const { round } = replayGame(game);
-  return [
-    ...round.hands.flatMap((h, seat) => (seat === ME ? [] : h)),
-    ...(round.declarer === ME ? [] : round.discarded),
-  ];
-}
-
-/** 단원 코드의 셈을 쓰지 않고 엔진 상태로 구한 답. 공약 문제는 내가 주공일 때만 묻은 점수를 넣는다(아니면 턴만 묻는다) */
-function engineAnswer(game: RecordGame, asked: CountAsked): string {
-  const { round } = replayGame(game);
-  const hidden = hiddenCards(game);
-  switch (asked.kind) {
-    case "suit":
-      return `${hidden.filter((c) => suitOf(c) === asked.suit).length}장`;
-    case "points":
-      return `${hidden.filter(isPointCard).length}장`;
-    case "gap": {
-      const won = [round.declarer, round.friend].reduce(
-        (n: number, seat) =>
-          n + (seat === null ? 0 : (round.history.scored[seat] ?? 0)),
-        0,
-      );
-      const mine = round.declarer === ME ? countPoints(round.discarded) : 0;
-      return `${(round.goal?.score ?? 0) - won - mine}장`;
-    }
-    case "roles": {
-      const k = round.goal?.kiruda;
-      const cards: [string, Card][] = [
-        ["마이티", k === "S" ? "DA" : "SA"],
-        ["조커", JOKER],
-        ["조커콜 카드", k === "C" ? "S3" : "C3"],
-      ];
-      return cards
-        .filter(([, c]) => hidden.includes(c))
-        .map(([name]) => name)
-        .join("·");
-    }
-    case "higher": {
-      // 게임 카드 툴팁의 셈에, 나온 카드와 함께 내 손의 카드도 본 것으로 넣는다(게임에서는 나온 카드만 넣는다)
-      const seen = new Set<Card>([
-        ...round.tricks.flatMap((t) => t.plays.map((p) => p.card)),
-        ...(round.trick?.plays.map((p) => p.card) ?? []),
-        ...(round.hands[ME] ?? []),
-      ]);
-      const tip = cardTipText(
-        asked.card,
-        RECORD_RULES,
-        round.goal?.kiruda ?? null,
-        seen,
-      );
-      const inside = /\((.+)\)/.exec(tip)?.[1] ?? "";
-      return inside === "최고패"
-        ? "없어요"
-        : inside
-            .split(" ")
-            .map((r) => `${tip[0]}${r}`)
-            .join("·");
-    }
-  }
-}
 
 const optionOf = (
   scene: RecordScene,

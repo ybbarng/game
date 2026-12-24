@@ -1,5 +1,6 @@
 "use client";
 
+import type { Clock } from "@game/fair-play/clock";
 import {
   type ComponentType,
   type ReactNode,
@@ -13,6 +14,7 @@ import { FairLine, RoomKindPicker } from "@/components/FairLine";
 import { HIT_AREA } from "@/components/hit-area";
 import { InviteLink } from "@/components/InviteLink";
 import { KeepJosa } from "@/components/KeepJosa";
+import { useLobbyChange } from "@/components/lobby-change";
 import {
   NameForm,
   NameInput,
@@ -23,7 +25,12 @@ import {
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
 import { RuleDiffList } from "@/components/rules/RuleDiffList";
-import { type RuleTexts, ruleListOf } from "@/components/rules/rule-list";
+import { ruleChange } from "@/components/rules/rule-change";
+import {
+  type RuleList,
+  type RuleTexts,
+  ruleListOf,
+} from "@/components/rules/rule-list";
 import { SAFE_P4 } from "@/components/safe-area";
 import { workerBotOption } from "@/game/bot-runner";
 import type { MatchHost, Snapshot } from "@/game/host";
@@ -234,11 +241,14 @@ function roundNumberOf(view: unknown): number {
 
 /**
  * 대기실에서 모두가 보는 이 방의 규칙. 방장이 보낸 이름이 아니라 규칙 문자열을 읽은 값으로 그린다.
- * 방장이 규칙을 바꾸면 대기실 소식(`lobby`)이 와서 함께 바뀐다
+ * 방장이 규칙을 바꾸면 대기실 소식(`lobby`)이 와서 함께 바뀐다. `tellChanges`(참가자)면 바뀐 줄을 잠깐 밝히고
+ * 화면 낭독기에도 알린다
  */
 export function LobbyRuleList<Rules>({
   game,
   lobby,
+  tellChanges = false,
+  clock,
 }: {
   game: RuleTexts<Rules> & {
     kit: {
@@ -248,10 +258,36 @@ export function LobbyRuleList<Rules>({
     };
   };
   lobby: Pick<LobbyState, "ruleCode" | "ruleName">;
+  tellChanges?: boolean;
+  /** 시험이 넣는 시계 */
+  clock?: Clock;
 }) {
   const decoded = game.kit.decodeRules(lobby.ruleCode);
   if (!decoded.ok) return null;
-  return <RuleDiffList {...ruleListOf(game, decoded.rules, lobby.ruleName)} />;
+  const list = ruleListOf(game, decoded.rules, lobby.ruleName);
+  return tellChanges ? (
+    <ToldRuleList list={list} clock={clock} />
+  ) : (
+    <RuleDiffList {...list} />
+  );
+}
+
+function ToldRuleList({
+  list,
+  clock,
+}: {
+  list: RuleList;
+  clock: Clock | undefined;
+}) {
+  const { shown, spoken } = useLobbyChange(list, ruleChange, clock);
+  return (
+    <>
+      <RuleDiffList {...list} change={shown} />
+      <p role="status" className="sr-only">
+        {spoken}
+      </p>
+    </>
+  );
 }
 
 /** 친구와 하기: 방장은 방을 만들어 초대 링크를 보내고, 친구는 링크로 들어온다. 빈자리는 컴퓨터가 앉는다 */
@@ -728,7 +764,7 @@ export function RoomScreen<
             {LobbyRules && (
               <LobbyRules lobby={lobby} isHost={isHost} rules={rules} />
             )}
-            <LobbyRuleList game={game} lobby={lobby} />
+            <LobbyRuleList game={game} lobby={lobby} tellChanges={!isHost} />
             {game.fair && (
               <FairLine
                 lobby={lobby}

@@ -2,6 +2,8 @@
  * 시험 도우미: 물음 앞 도움 문장만 보는 풀이. 물음은 앞에서 배운 것을 문장으로 알려 주기도 하는데, 그 문장이 있는지 없는지가 답을
  * 가리키면 표를 보지 않고도 답을 좁힐 수 있다(「도움 문장이 없는 문제만 알 수 없어요」). 판 기록으로 푸는 단원들이 함께 쓴다.
  */
+import { STANDARD_SETTING } from "./standard-rules";
+
 /** 단원의 한 단계 가운데 여기서 읽는 것. 게임마다 단계 형식이 달라 이만큼만 본다 */
 type AnyStep =
   | { kind: "explain" | "mission" }
@@ -123,6 +125,13 @@ export function asideShortcutFaults(
       [...parts.values()].reduce((n, answers) => n + most(answers), 0);
     const faults: string[] = [];
     for (const sentence of new Set(quizzes.flatMap((q) => q.asides))) {
+      // 어느 규칙으로 두는 판인지 알리는 문장은 볼 곳을 말하지 않고, 붙일지도 엔진이 정한다(standard-rule-lines.test.ts). 묶음에서 한
+      // 문제에만 있으면 되풀이가 없어 단서로 쓸 수 없다. 둘 이상이면 다른 문장과 똑같이 본다
+      if (
+        sentence === STANDARD_SETTING &&
+        quizzes.filter((q) => q.asides.includes(sentence)).length === 1
+      )
+        continue;
       const parts = splitBy((asides) =>
         asides.includes(sentence) ? "있으면" : "없으면",
       );

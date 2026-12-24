@@ -1,12 +1,7 @@
 // 마이티 중급 5 「공약 높이기의 기댓값」(bid-value-lessons.ts). 돈은 단원 셈(bid-value-quiz.ts)을 쓰지 않고 엔진 `scoreRound`로,
 // 기댓값은 그 돈과 물음의 확률로 다시 셈해 견준다. 문제마다 가르치는 개념 하나로 풀리는지, 글과 표의 수가 맞는지, 겉모습 지름길이
 // 없는지 본다.
-import {
-  type Goal,
-  isValidGoalChange,
-  presetRules,
-  scoreRound,
-} from "@game/mighty-engine";
+import { type Goal, isValidGoalChange, presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { lessonTexts, toneProblems } from "@/study/tone";
@@ -45,6 +40,11 @@ import {
   guessMissesEnough,
   optionShortcutFaults,
 } from "./option-shortcuts";
+import {
+  bidValueAnswer,
+  engineMoney,
+  engineValue,
+} from "./rule-answers-play-suite";
 
 const RULES = presetRules("standard5");
 const LESSON = LESSONS.find((l) => l.id === BID_VALUE_LESSON_ID);
@@ -64,50 +64,6 @@ const isBetter = (q: Quiz) => q.data.asked === "better";
 const numbers = (q: Quiz) =>
   q.step.options.map((o) => Number(o.replace("−", "-")));
 
-/* ---------- 엔진으로 따로 구하는 답 ---------- */
-
-const RICH = 10_000;
-/** 그 사람이 주고받는 돈(화면의 돈). 여당이 딴 점수 카드는 모두 주공이 딴 것으로 둔다 */
-function engineMoney(goal: Goal, points: number, who: Who): number {
-  const { money } = scoreRound({
-    rules: RULES,
-    goal,
-    players: [0, 1, 2, 3, 4],
-    declarer: 2,
-    friend: who === "alone" ? null : 3,
-    noFriendDeclared: who === "alone",
-    scoredBySeat: [20 - points, 0, points, 0, 0],
-    discardedPoints: 0,
-    money: [RICH, RICH, RICH, RICH, RICH],
-  });
-  const change = (seat: number) => ((money[seat] as number) - RICH) * 10;
-  return who === "foe" ? -change(0) : change(who === "friend" ? 3 : 2);
-}
-const engineValue = ({ goal, outcomes }: Plan, who: Who) =>
-  outcomes.reduce(
-    (n, o) => n + o.chance * engineMoney(goal, o.points, who),
-    0,
-  ) / 100;
-
-function engineAnswer({ data }: Quiz): string {
-  const { asked, who, plans } = data;
-  const [now, up = now] = plans;
-  const points = now.outcomes[0]?.points ?? 0;
-  const paid = (p: Plan) => Math.abs(engineMoney(p.goal, points, who));
-  switch (asked) {
-    case "amount":
-      return `${paid(up)}`;
-    case "growth":
-      return `${paid(up) - paid(now)}`;
-    case "value":
-      return signed(engineValue(now, who));
-    case "better": {
-      const [a, b] = [engineValue(now, who), engineValue(up, who)];
-      return choiceTexts(data)[a === b ? "same" : b > a ? "raise" : "keep"];
-    }
-  }
-}
-
 /** 그 앎으로 고르는 보기. 수 문제는 셈한 값과 가장 가까운 보기 */
 const pick = (q: Quiz, knows: Knows): string =>
   isBetter(q)
@@ -123,7 +79,7 @@ describe("정답과 보기", () => {
   });
 
   it.each(EACH)("%s: 정답은 엔진으로 다시 셈한 답과 같다", (_n, q) => {
-    expect(right(q)).toBe(engineAnswer(q));
+    expect(right(q)).toBe(bidValueAnswer(q.data));
   });
 
   it.each(EACH)("%s: 오답은 모두 이름 붙은 틀린 셈에서 나온다", (_n, q) => {
