@@ -28,6 +28,7 @@ import type { Bot } from "./bot";
 import { bestKiruda, cardKeepValue, estimatePoints, KIRUDAS } from "./hand";
 import { jokerCallChance } from "./joker-call";
 import { isRulingSelf, relationTo } from "./sides";
+import { isTwoSeats, TWO_SEAT_OVERBID } from "./two-seats";
 
 /**
  * 정석(나무위키 "전술 및 전략", docs/09-ai-strategy.md). 하나씩 켜고 끌 수 있어 세기를 따로 잰다.
@@ -390,7 +391,8 @@ function electionAction(
   const { kiruda, estimate } = bestKiruda(view.rules, view.hand);
   // 초보 실수: 패 세기보다 들쭉날쭉하게 부른다.
   const noise = slip(style) ? (nextFloat(style.rng) < 0.6 ? 1 : -1) : 0;
-  const target = Math.floor(estimate) + noise;
+  const over = isTwoSeats(view.rules) ? TWO_SEAT_OVERBID : 0;
+  const target = Math.floor(estimate + over) + noise;
   const bid = decision.bids
     .filter((g) => g.kiruda === kiruda && g.score <= target)
     .sort((a, b) => a.score - b.score)[0];

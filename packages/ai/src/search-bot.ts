@@ -34,6 +34,7 @@ import type { Bot } from "./bot";
 import { bestKiruda, cardKeepValue, estimatePoints, KIRUDAS } from "./hand";
 import { heuristicBot } from "./heuristic-bot";
 import { chance, forgets, type Persona, personaForSeat } from "./persona";
+import { isTwoSeats } from "./two-seats";
 
 /*
  * 2단계 봇: 카드를 낼 때 앞을 내다본다. 공약·교환·프렌드도 같은 방법으로 판 끝까지 둬 보고 정한다(아래 "판 전체 계획").
@@ -534,6 +535,15 @@ function handsOf(view: PlayerView, world: World, mine: readonly Card[]) {
   return hands;
 }
 
+/**
+ * 추측한 판의 바닥 카드. 둘이 하면 아무도 받지 않는 카드가 많아(표준 2마는 27장 가운데 바닥 카드가 1장) 받을 장수만
+ * 앞에서 뗀다. 카드마다 자리를 무작위로 정했으니 어느 한 장이나 같다
+ */
+function kittyOf(view: PlayerView, world: World): readonly Card[] {
+  const rest = world.hands.get(-1) ?? [];
+  return isTwoSeats(view.rules) ? rest.slice(0, view.kittyCount) : rest;
+}
+
 /** 이 계획으로 추측한 판마다 끝까지 둔 돈 변화 */
 function payoffs(
   view: PlayerView,
@@ -751,7 +761,7 @@ function passPayoffs(
       }
     }
     if (!pick) return 0;
-    const kitty = world.hands.get(-1) ?? [];
+    const kitty = kittyOf(view, world);
     const full = [...(world.hands.get(pick.seat) ?? []), ...kitty];
     const discard = discardFor(rules, full, pick.goal.kiruda, kitty.length);
     const declarerHand = full.filter((c) => !discard.includes(c));
@@ -810,7 +820,7 @@ export function analyzeElection(
     if (!lowest) continue;
     // 바닥 카드를 받아 1단계 봇처럼 버리고 프렌드를 부른 뒤 끝까지 둔다.
     const samples = worlds.map((world) => {
-      const full = [...view.hand, ...(world.hands.get(-1) ?? [])];
+      const full = [...view.hand, ...kittyOf(view, world)];
       const discard = discardFor(rules, full, kiruda, kitty);
       const hand = full.filter((c) => !discard.includes(c));
       const sim = roundStart(
@@ -957,8 +967,7 @@ export function createSearchBot(options: SearchBotOptions = {}): Bot {
     const decision = view.decision;
     const persona = options.persona ?? personaForSeat(view.seat);
     const fallback = book.decide(view, rng);
-    // 2마는 판 흐름(카드 고르기)이 달라 공약·교환은 어림으로 둔다.
-    if (planWorlds > 0 && view.rules.playerCount >= 3) {
+    if (planWorlds > 0) {
       const planned =
         decision?.kind === "election"
           ? planElection(view, decision, planWorlds, rng, persona)
