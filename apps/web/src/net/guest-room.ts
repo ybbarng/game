@@ -1902,9 +1902,10 @@ export class GuestRoom<
     const found = this.foundIncident;
     const result: AuditResult =
       checked.ok && found ? { ok: false, reason: found.reason } : checked;
-    for (const l of this.listeners.audit) l(result);
+    // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
     if (result.ok && this.pendingArchive)
       for (const l of this.listeners.archive) l(this.pendingArchive);
+    for (const l of this.listeners.audit) l(result);
     // 방장을 거치지 않고 모두에게 결과를 알린다.
     if (this.seat === null) return;
     const report: AuditReport = {

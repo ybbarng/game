@@ -3,7 +3,8 @@ import type { AuditResult } from "./guest-room";
 /**
  * 판 끝 검증 결과를 채팅에 남길 한 줄(모든 게임 온라인 화면 공통). `own`이면 내 기기의 검증이고(`who`는 「나」),
  * 다른 사람이 알린 실패는 그 사람의 주장으로만 보인다(모의 침투 B3). 내 검증인지는 이름으로 가리지 않는다:
- * 참가자가 이름을 「나」로 지으면 그 사람의 주장이 내 검증처럼 보인다. `unchecked`는 통과했지만 맞춰 보지 못한 것
+ * 참가자가 이름을 「나」로 지으면 그 사람의 주장이 내 검증처럼 보인다. `unchecked`는 부정을 찾지는 못했지만 끝까지
+ * 확인하지도 못한 까닭이라, 「문제없음」이라고 하지 않는다
  */
 export function auditChatText(
   who: string,
@@ -14,7 +15,7 @@ export function auditChatText(
 ): string {
   if (ok)
     return unchecked
-      ? `${who} — 문제없음\u00a0✓ (확인 못 함: ${unchecked})`
+      ? `${who} — 확인하지 못함: ${unchecked}`
       : `${who} — 문제없음\u00a0✓`;
   return own
     ? `${who} — 실패 ⚠ ${reason ?? ""}`
@@ -28,7 +29,5 @@ export function auditNotice(
   fine: string,
 ): string {
   if (!result.ok) return `${label} 실패: ${result.reason}`;
-  return result.unchecked
-    ? `${label}: ${fine} 다만 ${result.unchecked}`
-    : `${label}: ${fine}`;
+  return `${label}: ${result.unchecked ?? fine}`;
 }

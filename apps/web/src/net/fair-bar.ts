@@ -45,6 +45,8 @@ interface FairBarState {
    * `seat`가 null이면 누군지 가릴 수 없다
    */
   incident: IncidentState | null;
+  /** 내 기기의 게임 끝 검증이 부정을 찾지는 못했지만 끝까지 확인하지도 못한 까닭(모든 게임) */
+  unchecked: string | null;
   /**
    * 내 카드를 아직 다 열지 못했다. 판 시작 섞기(`deal`), 다시 섞기(`redeal`),
    * 그 밖에 바닥 카드·증명을 기다리는 중(`wait`)
@@ -73,6 +75,7 @@ interface FairBarState {
 
 export const useFairBar = create<FairBarState>()((set, get) => ({
   incident: null,
+  unchecked: null,
   shuffling: null,
   shuffleStartedAt: null,
   setShuffling(reason) {
@@ -94,6 +97,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
   clearRound: () =>
     set({
       incident: null,
+      unchecked: null,
       shuffling: null,
       shuffleStartedAt: null,
       lateKeys: [],
@@ -101,6 +105,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
   reset: () =>
     set({
       incident: null,
+      unchecked: null,
       shuffling: null,
       shuffleStartedAt: null,
       fair: false,

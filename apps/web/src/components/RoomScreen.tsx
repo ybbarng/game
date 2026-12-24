@@ -347,10 +347,11 @@ export function RoomScreen<
     if (own) {
       const failure = ok ? null : `${who}: ${reason ?? "알 수 없는 문제"}`;
       if (failure) useStore.setState({ invalid: failure });
+      else useFairBar.setState({ unchecked: unchecked ?? null });
       const gameNo = session.guest?.gameNo ?? 1;
-      recordAudit(roomGameKey(roomCode, gameNo), failure);
+      recordAudit(roomGameKey(roomCode, gameNo), failure, unchecked);
       // 기다리던 내 기록을 확정하거나(통과) 버린다(실패, 복기에는 무효 표시).
-      void settleOwnAudit(statsFor(gameNo).key, failure);
+      void settleOwnAudit(statsFor(gameNo).key, failure, unchecked);
     }
   };
 
@@ -457,7 +458,9 @@ export function RoomScreen<
         useChat.getState().reset();
         useChat.setState({ send: (text) => host.chat(text) });
         host.onChat((m) => useChat.getState().receive(m));
-        host.onReport((r) => onAuditReport(r.name, false, r.ok, r.reason));
+        host.onReport((r) =>
+          onAuditReport(r.name, false, r.ok, r.reason, r.unchecked),
+        );
         if (game.fair)
           host.onIncident((n) => reportIncident(n, seatNamesOf(host.lobby())));
         host.onOwnError((e) => useStore.setState({ notice: e }));
@@ -529,10 +532,10 @@ export function RoomScreen<
         guest.on("rematch", () => {
           started.current = false;
           const { invalid, notice } = useStore.getState();
-          const { incident } = useFairBar.getState();
+          const { incident, unchecked } = useFairBar.getState();
           cleared = () => {
             useStore.setState({ invalid, notice });
-            useFairBar.setState({ incident });
+            useFairBar.setState({ incident, unchecked });
           };
           useStore.setState({ invalid: null, notice: null });
           useFairBar.getState().clearRound();

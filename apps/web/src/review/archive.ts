@@ -38,6 +38,8 @@ export interface GameArchive {
    * 내 기록에는 넣지 않는다(stats/pending.ts)
    */
   invalid?: string;
+  /** 온라인 참가자: 이 기기의 게임 끝 검증이 부정을 찾지는 못했지만 끝까지 확인하지도 못한 까닭 */
+  unchecked?: string;
 }
 
 const DB = "mighty-review";
@@ -100,7 +102,7 @@ function inTurn(work: () => Promise<void>): Promise<void> {
   return done;
 }
 
-/** 같은 대국이면 덮어쓴다(무효 표시는 지우지 않는다). 많아지면 오래된 것부터 지운다 */
+/** 같은 대국이면 덮어쓴다(검증 결과 표시는 지우지 않는다). 많아지면 오래된 것부터 지운다 */
 export function saveArchive(archive: GameArchive): Promise<void> {
   return inTurn(() => write(archive));
 }
@@ -108,11 +110,13 @@ export function saveArchive(archive: GameArchive): Promise<void> {
 async function write(archive: GameArchive): Promise<void> {
   const before = await loadArchive(archive.id);
   const invalid = archive.invalid ?? before?.invalid;
+  const unchecked = archive.unchecked ?? before?.unchecked;
   await run("readwrite", (s) =>
     s.put({
       ...archive,
       startedAt: before?.startedAt ?? archive.startedAt,
       ...(invalid ? { invalid } : {}),
+      ...(unchecked ? { unchecked } : {}),
     }),
   );
   const all = await listArchives();
@@ -146,12 +150,18 @@ export async function importArchives(text: string): Promise<number | null> {
   return count;
 }
 
-/** 그 대국의 복기 기록에 무효 표시를 단다. 저장하는 중이면 기다린다(기록이 없으면 아무것도 하지 않는다) */
-export function markArchiveInvalid(id: string, reason: string): Promise<void> {
+/**
+ * 그 대국의 복기 기록에 게임 끝 검증 결과(무효, 확인하지 못함)를 표시한다. 저장하는 중이면 기다린다(기록이 없으면 아무것도
+ * 하지 않는다)
+ */
+export function markArchive(
+  id: string,
+  mark: { invalid: string } | { unchecked: string },
+): Promise<void> {
   return inTurn(async () => {
     const before = await loadArchive(id);
     if (!before || before.invalid) return;
-    await run("readwrite", (s) => s.put({ ...before, invalid: reason }));
+    await run("readwrite", (s) => s.put({ ...before, ...mark }));
   });
 }
 

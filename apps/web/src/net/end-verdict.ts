@@ -1,3 +1,5 @@
+import { obj } from "@/lib/josa";
+
 import type { FairVerdict } from "./fair-verify";
 
 /** 방장이 낼 수 있었던 제 열쇠를 내지 않았다 */
@@ -40,7 +42,7 @@ export function judgeUnopened(input: UnopenedRound): FairVerdict {
   const which = input.oneRound ? "이 판" : `${round}판`;
   const unchecked = (why: string): FairVerdict => ({
     ok: true,
-    unchecked: `${why} ${which}을 확인하지 못했어요.`,
+    unchecked: `${why} ${obj(which)} 확인하지 못했어요.`,
   });
   if (owing.length > 0) {
     const names = [...owing].sort((a, b) => a - b).map(nameOf);
