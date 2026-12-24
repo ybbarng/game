@@ -8,6 +8,7 @@
  */
 import type { Goal } from "@game/mighty-engine";
 
+import { shownMoney } from "@/game/shown-money";
 import type { AsksStandard } from "./standard-rules";
 
 /**
@@ -57,8 +58,8 @@ export interface Plan {
 /** 누구의 돈인가: 야당 한 사람, 주공, 프렌드, 노프렌드로 한 주공 */
 export type Who = "foe" | "declarer" | "friend" | "alone";
 const SHARE: Record<Who, number> = { foe: 1, declarer: 2, friend: 1, alone: 4 };
-/** 화면의 돈은 점수의 10배 */
-export const COIN = 10;
+/** 점수 1이 화면에서 얼마인가 */
+export const COIN = shownMoney(1);
 
 /** 여당이 그 장수를 가져왔을 때 주고받는 돈. 여당이 이기면 양수, 지면 음수. `before`는 올리기 전 공약 */
 export function moneyOf(

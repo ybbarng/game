@@ -1,7 +1,7 @@
 import { bestSaid } from "../src/review/commentary";
 import { prepareFast } from "./fast";
 import { startSolo } from "./start";
-import { endHeld, expect, type Page, test } from "./test";
+import { endHeld, expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 import {
   brokenWords,
   closeBracketSplits,
@@ -358,11 +358,24 @@ test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이
   await page.getByRole("button", { name: "규칙 자세히 보기·고치기" }).click();
   const dialog = page.getByRole("dialog", { name: "규칙 자세히" });
   await expect(dialog).toBeVisible();
-  const { checked, broken } = await brokenWords(
-    dialog.locator("h3, p, label, [role='switch']"),
-  );
-  expect(checked).toBeGreaterThan(30);
-  expect(broken).toEqual([]);
+  // 백런 2배를 켜면 바로 아래에 조건이 나온다
+  await dialog.getByRole("switch", { name: /^백런 2배/ }).click();
+  await expect(
+    dialog.locator("[role='switch']:has-text('백런 2배') + div > p"),
+  ).toHaveText("백런 조건");
+  // 둘이 하면 풀이가 달라진다
+  for (const players of ["5명", "2명"]) {
+    await dialog.getByRole("combobox").selectOption({ label: players });
+    const { checked, broken } = await brokenWords(
+      dialog.locator("h3, p, label, [role='switch'], [data-card-rule]"),
+    );
+    expect(checked).toBeGreaterThan(30);
+    expect(broken, players).toEqual([]);
+    if (SAVE_SCREENSHOTS)
+      await dialog.screenshot({
+        path: test.info().outputPath(`rules-320-${players}.png`),
+      });
+  }
   const formula = dialog.getByText("식으로 나온 값에 따라 돈이 오가요.");
   const splits = await closeBracketSplits(formula, everyPixel(200, 290));
   expect(splits.checked).toBeGreaterThan(0);
