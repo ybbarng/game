@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** 방을 떠나거나 방장을 더 기다리지 않게 될 때 게임의 결과를 알린다 */
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { GuestRoom } from "./guest-room";
 import type { HostMessage, LobbyState } from "./protocol";
@@ -19,9 +19,19 @@ function hear(guest: GuestRoom): unknown[] {
 const say = (room: StartRoom, message: HostMessage) =>
   room.host.transport.send(message, "a");
 
-const REMOVALS: [string, (room: StartRoom) => void, string][] = [
-  ["내보냈다", (room) => say(room, { t: "kicked" }), "kicked"],
-  ["나를 빼고 새 게임을 시작했다", (room) => say(room, { t: "full" }), "full"],
+const REMOVALS: [string, (room: StartRoom) => void, string, RegExp][] = [
+  [
+    "내보냈다",
+    (room) => say(room, { t: "kicked" }),
+    "kicked",
+    /공개하지 않고 나를 내보냈어요/,
+  ],
+  [
+    "나를 빼고 새 게임을 시작했다",
+    (room) => say(room, { t: "full" }),
+    "full",
+    /공개하지 않고 나를 뺀 채 새 게임을 시작했어요/,
+  ],
   [
     "다른 게임을 시작했다",
     (room) =>
@@ -30,12 +40,25 @@ const REMOVALS: [string, (room: StartRoom) => void, string][] = [
         lobby: { ...(room.a.lobby as LobbyState), game: "hearts" },
       }),
     "rejected",
+    /공개하지 않고 다른 게임을 시작했어요/,
   ],
 ];
 
-it.each(REMOVALS)(
-  "끝 기록에 이어 방장이 %s: 그 기록을 확인한 결과를 먼저 알린다",
-  async (_name, remove, last) => {
+describe.each(REMOVALS)("게임 중에 방장이 %s", (_name, remove, last, why) => {
+  it("기록을 받지 못했으면 검증 실패를 알리고 판을 끝낸다", async () => {
+    const room = await openRoom();
+    await room.start();
+    const seen = hear(room.a);
+    remove(room);
+    await until(() => seen.includes(last));
+    expect(seen).toEqual([
+      { ok: false, reason: expect.stringMatching(why) },
+      last,
+    ]);
+    expect(room.a.match?.current().phase).toBe("gameOver");
+  });
+
+  it("끝 기록을 받은 뒤면 그 기록을 확인한 결과를 먼저 알린다", async () => {
     const room = await openRoom();
     await room.start();
     const seen = hear(room.a);
@@ -43,8 +66,8 @@ it.each(REMOVALS)(
     remove(room);
     await until(() => seen.includes(last));
     expect(seen).toEqual([{ ok: true }, last]);
-  },
-);
+  });
+});
 
 it("스스로 나가면 결과를 알리지 않는다", async () => {
   const room = await openRoom();
