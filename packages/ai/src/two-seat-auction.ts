@@ -12,7 +12,7 @@ import {
   shuffleInPlace,
 } from "@game/mighty-engine";
 
-import { bestKiruda } from "./hand";
+import { bestKiruda, estimatePoints } from "./hand";
 import { isTwoSeats, TWO_SEAT_OVERBID } from "./two-seats";
 
 /*
@@ -73,7 +73,7 @@ export function twoSeatAuction(
   }
 }
 
-/** 공약에 맞는 패를 찾아 다시 나눠 보는 횟수. 넘으면 마지막에 나눈 패를 쓴다 */
+/** 공약에 맞는 패를 찾아 다시 나눠 보는 횟수. 넘으면 나눠 본 패 가운데 공약에 가장 가까운 것을 쓴다 */
 const BELIEVE_TRIES = 40;
 
 /**
@@ -103,13 +103,22 @@ export function guessTwoSeatHand(
     }
     return { hand, rest: shuffleInPlace(rng, [...deck, ...left]) };
   };
-  let dealt = deal();
-  if (!said) return dealt;
+  let nearest = deal();
+  if (!said) return nearest;
+  let dealt = nearest;
+  let least = Infinity;
   for (let i = 0; i < BELIEVE_TRIES; i++) {
+    if (i > 0) dealt = deal();
     const { kiruda, estimate } = bestKiruda(rules, dealt.hand);
-    if (kiruda === said.kiruda && estimate + TWO_SEAT_OVERBID >= said.score)
-      break;
-    dealt = deal();
+    const own = estimatePoints(rules, dealt.hand, said.kiruda);
+    const short = Math.max(0, said.score - TWO_SEAT_OVERBID - own);
+    if (kiruda === said.kiruda && short === 0) return dealt;
+    // 공약에 모자란 턴 수와, 부른 기루다가 가장 나은 기루다에 못 미치는 턴 수를 더한다
+    const gap = short + (estimate - own);
+    if (gap < least) {
+      least = gap;
+      nearest = dealt;
+    }
   }
-  return dealt;
+  return nearest;
 }
