@@ -509,6 +509,7 @@ export function simulateCardTable(options: {
   const checked = checkHwatuReplay(spec, rules, seed, log, finished, {
     of: (r) => rounds.get(r)?.requests ?? [],
     deviceOf: (seat) => seat,
+    bare: realHwatuAction,
   });
   if (finished.size === 0) return result();
   if (!checked.ok) fail(`진짜 패로 다시 돌리니 틀렸다: ${checked.reason}`);
