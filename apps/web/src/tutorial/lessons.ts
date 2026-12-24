@@ -148,12 +148,12 @@ export const LESSONS: readonly Lesson[] = [
       {
         kind: "quiz",
         question:
-          "선이 ♥7을 냈고, 이어서 ♥K, ♠A, ♥2, ♣Q가 나왔어요. 누가 이길까요?",
-        cards: ["H7", "HK", "SA", "H2", "CQ"],
-        options: ["♥K", "♠A", "♣Q"],
+          "선이 ♥7을 냈고, 이어서 ♥K, ♣A, ♥2, ◆Q가 나왔어요. 누가 이길까요?",
+        cards: ["H7", "HK", "CA", "H2", "DQ"],
+        options: ["♥K", "♣A", "◆Q"],
         answer: 0,
         explain:
-          "선 무늬는 ♥예요. ♠A와 ♣Q는 무늬가 달라서 이길 수 없고, ♥ 중에서는 K가 가장 높아요.",
+          "선 무늬는 ♥예요. ♣A와 ◆Q는 무늬가 달라서 이길 수 없고, ♥ 중에서는 K가 가장 높아요.",
       },
       {
         kind: "mission",
@@ -204,9 +204,9 @@ export const LESSONS: readonly Lesson[] = [
       {
         kind: "quiz",
         question:
-          "기루다가 ♠예요. ♥A가 선으로 나오고 ♥K, ♠2, ♥Q, ◆A가 나왔어요. 누가 이길까요?",
-        cards: ["HA", "HK", "S2", "HQ", "DA"],
-        options: ["♥A", "♠2", "◆A"],
+          "기루다가 ♠예요. ♥A가 선으로 나오고 ♥K, ♠2, ♥Q, ♣A가 나왔어요. 누가 이길까요?",
+        cards: ["HA", "HK", "S2", "HQ", "CA"],
+        options: ["♥A", "♠2", "♣A"],
         answer: 1,
         explain: "♠가 기루다라서 가장 작은 ♠2도 다른 무늬를 모두 이겨요.",
       },
