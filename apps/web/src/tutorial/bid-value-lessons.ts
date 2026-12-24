@@ -32,6 +32,7 @@ import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
 import { SAME } from "./odds-options";
 import { tie } from "./score-lessons";
+import { asStandard } from "./standard-rules";
 import type { StepTable } from "./types";
 
 export const BID_VALUE_LESSON_ID = "goal-value";
@@ -263,6 +264,7 @@ export const BID_PROBLEMS: Record<
       who: "declarer",
       plans: [plan("H", 19, [20, 20], [19, 10], [17, 70])],
       concept: "run",
+      standard: true,
       tells: VALUE_TOLD,
       wrongs: ["손실에는 확률을 곱하지 않는다"],
     },
@@ -273,6 +275,7 @@ export const BID_PROBLEMS: Record<
       who: "declarer",
       plans: [plan("NT", 16, [20, 40], [14, 60])],
       concept: "both",
+      standard: true,
       tells: [...VALUE_TOLD, "noKiruda", "run"],
       wrongs: ["손실을 빼지 않고 더한다"],
     },
@@ -572,7 +575,7 @@ function quizStep(p: BidProblem): Step {
         };
   const step: Step = {
     kind: "quiz",
-    question: questionOf(p),
+    question: asStandard(p, questionOf(p)),
     ...(table ? { table } : {}),
     ...picks,
     explain: explainBid(p),
@@ -618,7 +621,7 @@ const pages = {
       tie(
         `여당이 지면 기본 점수는 공약 − 득점이라, 공약이 1장 높으면 야당 한 사람이 받는 돈도 10 늘어요. 14장을 가져왔을 때 ♥16이면 ${foe(16, 14)}, ♥17이면 ${copula(foe(17, 14))}.`,
       ),
-      "2배가 되는 판은 뒤에서 봐요. 여기 나오는 사람은 모두 낼 돈이 넉넉하다고 봐요.",
+      "2배가 되는 판은 뒤에서 봐요. 여기 나오는 사람은 모두 낼 돈이 넉넉하다고 봐요. 돈은 표준 규칙(옵션의 표준 5마)으로 셈해요.",
     ],
   }),
   share: (): Explain => ({

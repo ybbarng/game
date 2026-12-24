@@ -24,6 +24,7 @@ import {
   scoreValue,
   shortOf,
 } from "./score-quiz";
+import { asStandard } from "./standard-rules";
 
 /** 식의 빼기와 곱하기는 앞뒤 수와 갈라 줄을 바꾸지 않는다(「(15 / − 13)」). 더하기와 등호 앞뒤에서는 바뀐다 */
 export const tie = (text: string) =>
@@ -56,6 +57,7 @@ export const SCORE_PROBLEMS: Record<
       scene: scene({ kiruda: "H", score: 15 }, 17),
       asked: { kind: "base" },
       concept: "win",
+      standard: true,
       tells: [],
       wrongs: ["공약 부분만 센다", "13을 넘긴 장수를 모두 2배로 센다"],
     },
@@ -133,6 +135,7 @@ export const SCORE_PROBLEMS: Record<
       scene: scene({ kiruda: "S", score: 16 }, 3),
       asked: { kind: "each" },
       concept: "reverse",
+      standard: true,
       tells: ["lose"],
       wrongs: ["2배 한 판을 한 번 더 2배로 센다"],
     },
@@ -449,7 +452,7 @@ export const SCORE_STEP_DATA = new Map<Step, ScoreProblem>();
 function quizStep(problem: ScoreProblem): Step {
   const step: Step = {
     kind: "quiz",
-    question: questionOf(problem),
+    question: asStandard(problem, questionOf(problem)),
     ...scoreOptions(problem),
     explain: tie(explainScore(problem)),
   };
@@ -493,8 +496,9 @@ const EXPLAIN: Record<string, Step> = {
     body: [
       "여당이 실제로 가져온 점수 카드 장수를 **득점**이라고 해요. 득점이 공약과 같거나 더 많으면 여당이 이겨요.",
       "판이 끝나면 진 편이 이긴 편에게 점수를 줘요. 그 크기를 정하는 것이 **기본 점수**예요.",
-      "여당이 이기면 기본 점수는 **(공약 − 13) × 2 + (득점 − 공약)**이에요. 13은 이 게임이 기본으로 쓰는 **표준 규칙**에서 가장 낮은 공약이에요.",
+      "여당이 이기면 기본 점수는 **(공약 − 13) × 2 + (득점 − 공약)**이에요. 13은 표준 규칙(옵션의 표준 5마)에서 가장 낮은 공약이에요.",
       `똑같이 18장을 가져와도 공약이 15면 ${winFormula(EX.low)} = ${base(EX.low)}점, 공약이 18이면 ${winFormula(EX.high)} = ${base(EX.high)}점이에요. 높게 걸수록 많이 벌어요.`,
+      "기본 점수를 구하는 식은 방마다 다를 수 있어요. 식이 같고 가장 낮은 공약만 다른 방에서는 13 대신 그 숫자를 빼요.",
     ],
   },
   lose: {

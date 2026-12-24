@@ -9,14 +9,11 @@ import {
   isJoker,
   type Kiruda,
   mightyOf,
-  playableCards,
   presetRules,
   SUITS,
   type Suit,
-  scoreRound,
   step,
   suitOf,
-  trickWinnerIndex,
   viewOf,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
@@ -69,6 +66,13 @@ import {
   optionShortcutFaults,
   rankShortcutHits,
 } from "./option-shortcuts";
+import { bidsAfter, winnerOf } from "./plain-answers-suite";
+import {
+  beaters,
+  bidCountAnswer as engineAnswer,
+  firstRuff,
+  strongIn,
+} from "./rule-answers-play-suite";
 
 const RULES = presetRules("standard5");
 const LESSON = LESSONS.find((l) => l.id === BID_COUNT_LESSON_ID);
@@ -84,141 +88,8 @@ const QUIZZES = STEPS.flatMap((step, i) => {
 });
 const EACH = QUIZZES.map((q) => [q.name, q] as const);
 
-/* ---------- 엔진으로 따로 구하는 답 ---------- */
-
-const ctx = (kiruda: Kiruda, trickIndex = 1) => ({
-  rules: RULES,
-  kiruda,
-  trickIndex,
-});
-const plain = (cards: Card[]) => ({
-  cards,
-  jokerSuit: null,
-  jokerCalled: false,
-});
-const beats = (kiruda: Kiruda, lead: Card, card: Card) =>
-  trickWinnerIndex(ctx(kiruda), plain([lead, card])) === 1;
-
-/** 둘째 턴에 선으로 낸 카드를 이길 수 있는, 내 손에 없는 카드 */
-const beaters = (hand: readonly Card[], kiruda: Kiruda, card: Card) =>
-  fullDeck().filter((c) => !hand.includes(c) && beats(kiruda, card, c));
-
-/** 여당이 그만큼 가져왔을 때 여당이 이기나(엔진 정산) */
-const rulingWins = (goal: number, points: number) =>
-  scoreRound({
-    rules: RULES,
-    goal: { kiruda: "H", score: goal },
-    players: [0, 1, 2, 3, 4],
-    declarer: 0,
-    friend: 1,
-    noFriendDeclared: false,
-    scoredBySeat: [points, 0, 20 - points, 0, 0],
-    discardedPoints: 0,
-    money: [100, 100, 100, 100, 100],
-  }).rulingWon;
-
-/** 그 무늬가 나올 때마다 따라 내며 처음 기루다를 낼 수 있는 때(1부터) */
-function firstRuff(hand: readonly Card[], kiruda: Suit, suit: Suit): number {
-  let left = [...hand];
-  for (let n = 1; ; n++) {
-    const lead = fullDeck().find(
-      (c) => suitOf(c) === suit && !hand.includes(c),
-    );
-    const can = playableCards(ctx(kiruda, n), left, plain([lead as Card]));
-    if (can.some((c) => suitOf(c) === kiruda)) return n;
-    const follow = can.find((c) => suitOf(c) === suit);
-    left = left.filter((c) => c !== follow);
-  }
-}
-
-const strongIn = (hand: readonly Card[], kiruda: Kiruda) =>
-  hand.filter(
-    // 기루다 A를 이기는 것이 마이티와 조커다
-    (c) =>
-      isJoker(c) ||
-      (kiruda !== "NT" &&
-        c !== `${kiruda}A` &&
-        beats(kiruda, `${kiruda}A` as Card, c)),
-  );
-
 const nameOf = (kiruda: Kiruda, c: Card) =>
   c === mightyOf(RULES, kiruda) ? "마이티" : cardLabel(c);
-
-function engineAnswer(asked: BidAsked): string {
-  switch (asked.kind) {
-    case "room": {
-      const counts = Array.from({ length: 21 }, (_, n) => n);
-      const lost = counts.filter((n) => rulingWins(asked.goal, 20 - n));
-      return asked.side === "max"
-        ? `${Math.max(...lost)}장`
-        : `${Math.min(...counts.filter((n) => !lost.includes(n)))}장`;
-    }
-    case "strong":
-      return strongIn(asked.hand, asked.kiruda).map(cardLabel).join("·");
-    case "holds": {
-      const at = asked.suits.filter((s) =>
-        strongIn(asked.hand, s).some((c) => !isJoker(c)),
-      );
-      return at.length === 1
-        ? `${cardLabel(`${at[0] as Suit}A`)[0]}일 때만`
-        : "둘 다";
-    }
-    case "beat":
-      return `${beaters(asked.hand, asked.kiruda, asked.card).length}장`;
-    case "can": {
-      const can = playableCards(
-        ctx(asked.kiruda, 10 - asked.hand.length),
-        asked.hand,
-        plain([asked.lead]),
-      );
-      return can.includes(asked.card) &&
-        beats(asked.kiruda, asked.lead, asked.card)
-        ? "이길 수 있어요"
-        : "이길 수 없어요";
-    }
-    case "seats":
-      return `${
-        SUITS.filter(
-          (s) =>
-            s !== asked.kiruda && firstRuff(asked.hand, asked.kiruda, s) <= 2,
-        ).length
-      }개`;
-    case "when":
-      return `${["첫", "두", "세", "네"][firstRuff(asked.hand, asked.kiruda, asked.suit) - 1]} 번째부터`;
-    case "opponents":
-      return beaters(asked.hand, asked.kiruda, asked.card)
-        .filter((c) => c !== asked.friend)
-        .map((c) => nameOf(asked.kiruda, c))
-        .join("·");
-    case "cell": {
-      const n = asked.hand.filter(
-        (c) =>
-          suitOf(c) === asked.kiruda && c !== mightyOf(RULES, asked.kiruda),
-      ).length;
-      const row = n >= 6 ? "6장 이상" : `${n}장`;
-      return `기루다 ${row}, 마이티·조커 ${strongIn(asked.hand, asked.kiruda).length}장`;
-    }
-    case "bids": {
-      const [from, to] = asked.range;
-      return [...new Set(bidsAfter(asked.bid))]
-        .filter((n) => from <= n && n <= to)
-        .join("·");
-    }
-  }
-}
-
-/** 첫 사람이 ♠로 그 숫자를 부른 뒤 다음 사람이 부를 수 있는 숫자(엔진) */
-function bidsAfter(score: number): number[] {
-  const { state } = createMatch({ rules: RULES, seed: 1 });
-  const bid = step(state, state.round.turn as number, {
-    type: "bid",
-    goal: { kiruda: "S", score },
-  });
-  if (!bid.ok) throw new Error(bid.error);
-  const { decision } = viewOf(bid.state, bid.state.round.turn as number);
-  if (decision?.kind !== "election") throw new Error("선거가 아니다");
-  return decision.bids.map((b) => b.score).sort((a, b) => a - b);
-}
 
 describe("정답과 보기", () => {
   it.each(EACH)("%s: 정답은 엔진으로 따로 구한 답과 같다", (_n, q) => {
@@ -312,7 +183,7 @@ function explainNeeds(asked: BidAsked): string[] {
       );
       const ruffs = all.length - strong.length - same.length;
       const mine = hand
-        .filter((c) => c !== card && beats(kiruda, card, c))
+        .filter((c) => c !== card && winnerOf(kiruda, [card, c]) === c)
         .filter((c) => suitOf(c) === suitOf(card) || strongOf(kiruda, c));
       return [
         ...(all.length === 0 ? ["이길 수 있는 카드가 남아 있지 않아요."] : []),
@@ -385,7 +256,7 @@ function explainNeeds(asked: BidAsked): string[] {
     }
     case "bids":
       return [
-        `남이 ${asked.bid}를 불렀으니 나는 ${Math.min(...bidsAfter(asked.bid))}부터예요`,
+        `남이 ${asked.bid}를 불렀으니 나는 ${Math.min(...bidsAfter(asked.bid).map((b) => b.score))}부터예요`,
         `내 범위는 ${asked.range[1]}까지라서 부를 수 있는 숫자는 ${engineAnswer(asked)}뿐`,
       ];
   }

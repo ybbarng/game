@@ -7,6 +7,8 @@
  */
 import type { Goal } from "@game/mighty-engine";
 
+import type { AsksStandard } from "./standard-rules";
+
 /** 자리 번호 순서의 이름. 0번이 나 */
 export const SEATS = ["나", "민준", "서연", "지호", "하린"] as const;
 
@@ -286,7 +288,7 @@ export function scoreOption(asked: ScoreAsked, value: ScoreValue): string {
   return ["base", "each", "pay"].includes(asked.kind) ? `${text}점` : text;
 }
 
-export interface ScoreProblem {
+export interface ScoreProblem extends AsksStandard {
   scene: ScoreScene;
   asked: ScoreAsked;
   /** 이 문제가 가르치는 개념 하나 */

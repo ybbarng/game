@@ -5,7 +5,6 @@ import {
   type Card,
   countPoints,
   createMatch,
-  createScenario,
   fullDeck,
   type Kiruda,
   type MatchState,
@@ -67,6 +66,7 @@ import {
 import { LESSONS } from "./lessons";
 import { ME, playAction, RECORD_RULES, replayGame } from "./mighty-record";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
+import { callCards, callersAfterFirst, sureLeads } from "./rule-answers-suite";
 
 const LESSON = LESSONS.find((l) => l.id === LEAD_LESSON_ID);
 const STEPS = LESSON?.steps ?? [];
@@ -98,13 +98,6 @@ const act = (state: MatchState, action: Action): MatchState => {
   if (!result.ok) throw new Error(`${JSON.stringify(action)}: ${result.error}`);
   return result.state;
 };
-/** 지금 차례인 사람이 그 카드를 낼 수 있는가(조커콜로 내는 것까지) */
-const allowed = (state: MatchState, card: Card, jokerCall = false) =>
-  step(state, state.round.turn as number, {
-    type: "play",
-    card,
-    ...(jokerCall ? { jokerCall } : {}),
-  }).ok;
 
 describe("다섯 손을 보이는 문제의 정답", () => {
   it.each(SCENES)(
@@ -197,52 +190,6 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
         : [],
     );
 
-  /** 손을 정해 준 판. 0번이 주공이고 조커 프렌드 */
-  const dealt = (
-    kiruda: Suit,
-    wanted: Record<number, readonly Card[]>,
-    rules = RECORD_RULES,
-  ) => {
-    const used = new Set(Object.values(wanted).flat());
-    const rest = fullDeck().filter((c) => !used.has(c));
-    const hands = [0, 1, 2, 3, 4].map((seat) => {
-      const own = [...(wanted[seat] ?? [])];
-      return [...own, ...rest.splice(0, 10 - own.length)];
-    });
-    const goal = { kiruda, score: 13 };
-    const start = createScenario({
-      rules,
-      phase: "exchange",
-      declarer: ME,
-      goal,
-      hands,
-      kitty: rest,
-    });
-    return act(act(start, { type: "exchange", goal, discard: rest }), {
-      type: "friend",
-      friend: { kind: "card", card: "JK" },
-    });
-  };
-  /** 모두 정한 차례로 골라 한 턴을 끝낸 판. `prefer`가 고르지 않으면 낼 수 있는 첫 카드 */
-  const playTurn = (
-    state: MatchState,
-    lead: Card,
-    prefer: (cards: readonly Card[]) => Card | undefined = () => undefined,
-  ) => {
-    let now = act(state, { type: "play", card: lead });
-    while (now.round.tricks.length === state.round.tricks.length) {
-      const seat = now.round.turn as number;
-      const cards = (now.round.hands[seat] ?? []).filter((c) =>
-        allowed(now, c),
-      );
-      now = act(now, {
-        type: "play",
-        card: prefer(cards) ?? (cards[0] as Card),
-      });
-    }
-    return now;
-  };
-
   it("세 개념을 하나씩 묻는다", () => {
     expect(FIRST.map((f) => f.data.concept)).toEqual([
       "sure",
@@ -254,34 +201,16 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
 
   it("반드시 이기는 카드: 정답은 마이티이고, 나머지는 첫 턴에 낼 수 없거나 간을 맞아 지는 판이 있다", () => {
     const [{ quiz, data }] = of("sure") as [ReturnType<typeof of<"sure">>[0]];
-    const { kiruda, hand, choices } = data;
-    expect(quiz.options[quiz.answer]).toBe(
-      cardLabel(mightyOf(RECORD_RULES, kiruda)),
-    );
-    // 민준에게 기루다와 한 무늬만 몰아주어, 그 무늬가 아닌 선에는 간을 치게 한다
-    const others = fullDeck().filter((c) => !hand.includes(c) && c !== "JK");
-    const trumps = others.filter((c) => suitOf(c) === kiruda);
-    for (const card of choices) {
-      const plain = others.filter(
-        (c) => ![kiruda, suitOf(card)].includes(suitOf(c)),
-      );
-      const state = dealt(kiruda, {
-        0: hand,
-        1: [...trumps, ...plain].slice(0, 10),
-        4: ["JK"],
-      });
-      expect(allowed(state, card), card).toBe(suitOf(card) !== kiruda);
-      if (!allowed(state, card)) continue;
-      const cut = playTurn(state, card, (cards) =>
-        cards.find((c) => suitOf(c) === kiruda),
-      );
-      expect(cut.round.tricks[0]?.winner === ME, card).toBe(
-        card === mightyOf(RECORD_RULES, kiruda),
-      );
+    const { kiruda, hand } = data;
+    const mighty = mightyOf(RECORD_RULES, kiruda);
+    expect(quiz.options[quiz.answer]).toBe(cardLabel(mighty));
+    for (const { card, can, wins } of sureLeads(data)) {
+      expect(can, card).toBe(suitOf(card) !== kiruda);
+      expect(wins, card).toBe(card === mighty);
     }
     // 마이티와 다른 무늬 A가 함께 있으면 「A로 시작하는 쪽이 조금 나았다」는 뒤쪽과 부딪혀 보인다
     expect(hand.filter((c) => c[1] === "A" && suitOf(c) !== kiruda)).toEqual([
-      mightyOf(RECORD_RULES, kiruda),
+      mighty,
     ]);
   });
 
@@ -289,30 +218,7 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
     const [{ quiz, data }] = of("caller") as [
       ReturnType<typeof of<"caller">>[0],
     ];
-    const ruled: string[] = [];
-    for (const [i, name] of quiz.options.entries()) {
-      const seat = i + 1;
-      // 그 자리에만 ◆A를 주고 내가 ◆2를 낸다
-      const wanted: Record<number, Card[]> = {
-        0: ["D2", "D4"],
-        [data.joker]: ["JK"],
-      };
-      wanted[data.callCard] = [...(wanted[data.callCard] ?? []), "C3"];
-      wanted[data.decoy] = [...(wanted[data.decoy] ?? []), "S3"];
-      wanted[seat] = [...(wanted[seat] ?? []), "DA"];
-      for (const s of [1, 2, 3, 4])
-        if (s !== seat) wanted[s] = [...(wanted[s] ?? []), `D${s + 4}` as Card];
-      const next = playTurn(dealt(data.kiruda, wanted), "D2", (cards) =>
-        cards.find((c) => c === "DA"),
-      );
-      expect(next.round.turn).toBe(seat);
-      if (
-        (["C3", "S3"] as const).some(
-          (c) => next.round.hands[seat]?.includes(c) && allowed(next, c, true),
-        )
-      )
-        ruled.push(name);
-    }
+    const ruled = callersAfterFirst(data).map((seat) => quiz.options[seat - 1]);
     // 물음은 어느 것이 조커콜 카드인지 말하지 않는다. ♠3의 주인도 보기에 있다
     expect(quiz.question).not.toContain("조커콜 카드");
     expect(data.decoy).not.toBe(data.callCard);
@@ -323,22 +229,7 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
 
   it("내가 쥔 조커콜 카드: 그 기루다의 조커콜 카드가 답이다", () => {
     const [{ quiz, data }] = of("held") as [ReturnType<typeof of<"held">>[0]];
-    const callers = (rules = RECORD_RULES) => {
-      const state = dealt(data.kiruda, { 0: data.choices, 4: ["JK"] }, rules);
-      return data.choices
-        .filter((card) => allowed(state, card, true))
-        .map(cardLabel);
-    };
-    expect(callers()).toEqual([quiz.options[quiz.answer]]);
-    // 조커콜 카드를 바꾸는 방 옵션이면 답도 바뀐다. 그래서 물음이 표준 규칙이라고 말한다
-    expect(callers({ ...RECORD_RULES, alterJokerCall: "H3" })).toEqual([
-      cardLabel("H3"),
-    ]);
-  });
-
-  it("물음마다 표준 규칙이라고 말한다(마이티·조커콜 카드는 방 옵션으로 바뀐다)", () => {
-    for (const { quiz } of FIRST)
-      expect(quiz.question).toMatch(/^표준 규칙으로 두는 판이에요\./);
+    expect(callCards(data).map(cardLabel)).toEqual([quiz.options[quiz.answer]]);
   });
 });
 

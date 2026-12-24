@@ -16,6 +16,7 @@ import {
   SEAT_NAMES,
   sceneOf,
 } from "./mighty-record";
+import { type AsksStandard, asStandard } from "./standard-rules";
 import { playsOf, type RecordedPlay } from "./trick-record";
 import {
   callCardIn,
@@ -378,7 +379,7 @@ function questionOf({ view }: RecordScene, asked: VoidAsked): string {
 
 /* ---------- 문제 ---------- */
 
-export interface VoidProblem {
+export interface VoidProblem extends AsksStandard {
   concept: VoidConcept;
   /** 물음 앞 문장이 알려 주는 앞 개념. 이 문제는 `concept` 하나로만 갈린다 */
   tells?: readonly VoidConcept[];
@@ -702,6 +703,7 @@ export const VOID_PROBLEMS: Record<
     {
       // 조커콜에 마이티를 낸 사람(기루다가 ♣라 조커콜 카드는 ♠3)
       concept: "answer",
+      standard: true,
       asked: { kind: "joker" },
       game: {
         hands: [
@@ -723,6 +725,7 @@ export const VOID_PROBLEMS: Record<
   uncalled: [
     {
       concept: "ninth",
+      standard: true,
       asked: { kind: "joker" },
       game: {
         hands: [
@@ -958,9 +961,12 @@ function quizStep(problem: VoidProblem): Step {
   const options = voidOptions(scene, asked, tells);
   const step: Step = {
     kind: "quiz",
-    question: [tellText(scene, asked, tells), questionOf(scene, asked)]
-      .filter(Boolean)
-      .join(" "),
+    question: asStandard(
+      problem,
+      [tellText(scene, asked, tells), questionOf(scene, asked)]
+        .filter(Boolean)
+        .join(" "),
+    ),
     record: scene.record,
     options,
     answer: options.indexOf(voidOption(asked, voidValue(scene, asked))),
@@ -1144,7 +1150,7 @@ function buildSteps(): Step[] {
         `이 판의 2턴과 3턴을 볼게요. ${sureOf(follow, 2)} ${sureOf(follow, 4)} 두 사람이 낸 카드는 ◆지만, 없는 무늬는 그 턴의 선 무늬예요.`,
         "판 도중에 카드를 새로 받지 않으니, 한 번 없으면 판이 끝날 때까지 없어요. 앞 단원에서 배운 세기로도 알 수 있어요. 나온 것과 내 손, 내가 묻은 것을 더해 13장이면 **다른 사람에게는 그 무늬가 없어요.**",
         "없는 무늬를 알면 그 무늬로 시작할지 정할 수 있어요. 상대에게 없는 무늬로 시작하면 그 사람이 간을 칠 수 있고, 같은 편에게 없는 무늬로 시작하면 같은 편이 간을 쳐서 턴을 가져올 수 있어요.",
-        "이 단원에서는 이어서 기루다가 없는 사람, 마이티나 조커를 낸 사람, 조커나 마이티로 시작한 턴, 조커가 없는 사람, 마이티가 없는 사람을 차례로 알아내요.",
+        "이 단원에서는 이어서 기루다가 없는 사람, 마이티나 조커를 낸 사람, 조커나 마이티로 시작한 턴, 조커가 없는 사람, 마이티가 없는 사람을 차례로 알아내요. 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
       ],
       record: follow.record,
     },
@@ -1156,7 +1162,7 @@ function buildSteps(): Step[] {
         "선이 기루다로 시작한 턴도 똑같아요. 기루다를 따라 내지 않은 사람은 마이티나 조커를 낸 사람만 빼고 기루다가 없어요.",
         "기루다가 없는 사람은 이제 간을 칠 수 없어요. 상대에게 모두 기루다가 없으면 내 높은 카드를 기루다로 이길 상대가 없어요.",
         `이 판의 기루다는 ♣예요. ${explainVoid(kiruda, { kind: "suit", suit: "C" })}`,
-        "드물지만 첫 턴을 기루다로 시작한 사람이 있으면 반대로 알 수 있어요. 첫 턴은 다른 무늬가 하나라도 있으면 기루다로 시작할 수 없으니, 그 사람 손에는 기루다와 조커 말고는 없어요.",
+        "드물지만 첫 턴을 기루다로 시작한 사람이 있으면 반대로 알 수 있어요. 표준 규칙에서는 첫 턴에 다른 무늬가 하나라도 있으면 기루다로 시작할 수 없으니, 그 사람 손에는 기루다와 조커 말고는 없어요.",
       ],
       record: kiruda.record,
     },
@@ -1189,8 +1195,8 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "조커콜로 알기",
       body: [
-        "조커콜을 당하면 조커가 있는 사람은 반드시 조커를 내야 해요. 마이티는 보통 언제든 낼 수 있지만, 조커콜을 당했을 때 조커가 있으면 마이티도 낼 수 없고 조커만 내야 해요. 그래서 **조커콜에 조커를 내지 않은 사람은 조커가 없어요.**",
-        "첫 턴에는 원래 조커를 낼 수 없지만, 조커콜을 당하면 첫 턴이라도 내야 해요.",
+        "표준 규칙에서는 조커콜을 당하면 조커가 있는 사람은 조커만 낼 수 있어요. 마이티도 대신 낼 수 없어요. 그래서 **조커콜에 조커를 내지 않은 사람은 조커가 없어요.** 조커 대신 마이티를 내도 되는 규칙이라면, 마이티를 낸 사람에게 조커가 없는지는 알 수 없어요.",
+        "표준 규칙에서는 첫 턴에 조커를 낼 수 없지만, 조커콜을 당하면 첫 턴이라도 내야 해요.",
         `이 판의 4턴을 볼게요. ${explainVoid(joker, { kind: "joker" })}`,
         "「조커콜」을 외치지 않고 낸 조커콜 카드는 보통 카드와 같아서 알려 주는 것이 없어요. 표에는 「조커콜」 대신 「선」이 있어요.",
         "조커가 없는 사람을 알면 내 높은 카드를 누가 조커로 이길 수 있는지 좁힐 수 있어요.",
@@ -1202,7 +1208,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "조커콜 없이 알기",
       body: [
-        "조커콜이 없어도 알 수 있는 턴이 하나 있어요. 마지막인 10턴에는 조커를 낼 수 없어서, 조커가 있으면 바로 앞인 **9턴에는 반드시 조커를 내야 해요.** 9턴에 다른 카드를 낸 사람은 선이라도 조커가 없어요.",
+        "조커콜이 없어도 알 수 있는 턴이 하나 있어요. 표준 규칙에서는 마지막인 10턴에 조커를 낼 수 없어서, 조커가 있으면 바로 앞인 **9턴에는 반드시 조커를 내야 해요.** 9턴에 다른 카드를 낸 사람은 선이라도 조커가 없어요.",
         "주공이 프렌드로 부른 카드도 봐요. **주공은 자기에게 없는 카드만 부를 수 있어요.** 조커를 불렀으면 주공에게는 조커가 없어요.",
         `이 판에서 둘 다 볼 수 있어요. ${explainVoid(ninth, { kind: "joker" })}`,
         "조커가 이미 나왔거나 내 손에 있으면 다른 사람에게는 없어요.",

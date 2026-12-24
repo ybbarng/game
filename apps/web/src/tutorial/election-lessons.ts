@@ -9,6 +9,7 @@ import { copula, obj, subj } from "@/lib/josa";
 
 import { plainGoal } from "./basics";
 import type { Step } from "./lessons";
+import { type AsksStandard, asStandard } from "./standard-rules";
 
 export const ELECTION_SEATS = ["나", "민준", "서연", "지호", "하린"] as const;
 const name = (seat: number) => ELECTION_SEATS[seat] as string;
@@ -58,20 +59,21 @@ export type ElectionProblem = {
   concept: ElectionConcept;
   dealer: number;
   explain: string;
-} & (
-  | { ask: "bid"; calls: readonly Call[]; goal: Goal; can: boolean }
-  | { ask: "pass"; can: boolean }
-  /** 첫째가 정답 */
-  | { ask: "next"; calls: readonly Call[]; choices: readonly Next[] }
-  | {
-      ask: "dealMiss";
-      calls: readonly Call[];
-      hand: readonly Card[];
-      can: boolean;
-    }
-  /** 첫째가 정답 */
-  | { ask: "dealer"; choices: readonly number[] }
-);
+} & AsksStandard &
+  (
+    | { ask: "bid"; calls: readonly Call[]; goal: Goal; can: boolean }
+    | { ask: "pass"; can: boolean }
+    /** 첫째가 정답 */
+    | { ask: "next"; calls: readonly Call[]; choices: readonly Next[] }
+    | {
+        ask: "dealMiss";
+        calls: readonly Call[];
+        hand: readonly Card[];
+        can: boolean;
+      }
+    /** 첫째가 정답 */
+    | { ask: "dealer"; choices: readonly number[] }
+  );
 
 const S = (score: number): Goal => ({ kiruda: "S", score });
 const H = (score: number): Goal => ({ kiruda: "H", score });
@@ -108,6 +110,7 @@ export const ELECTION_PROBLEMS: Record<
     {
       ask: "pass",
       concept: "dealerPass",
+      standard: true,
       dealer: 0,
       can: true,
       explain:
@@ -158,13 +161,14 @@ export const ELECTION_PROBLEMS: Record<
       calls: [D(13), H(20)],
       choices: [elected(2), turn(3), turn(1)],
       explain:
-        "점수 카드는 모두 20장이라 20보다 큰 공약은 없어요. 남은 사람에게 묻지 않고 서연이 바로 당선돼요.",
+        "점수 카드는 모두 20장이라, 표준 규칙에서는 20이 가장 큰 공약이에요. 남은 사람에게 묻지 않고 서연이 바로 당선돼요.",
     },
   ],
   dealMiss: [
     {
       ask: "dealMiss",
       concept: "ten",
+      standard: true,
       dealer: 0,
       calls: [],
       hand: ["S9", "S7", "S2", "H8", "H5", "D10", "D6", "D4", "C9", "C4"],
@@ -194,6 +198,7 @@ export const ELECTION_PROBLEMS: Record<
     {
       ask: "dealMiss",
       concept: "otherOne",
+      standard: true,
       dealer: 0,
       calls: [],
       hand: ["S8", "S5", "S4", "HJ", "H6", "H3", "D9", "D2", "C7", "C6"],
@@ -273,7 +278,7 @@ export function nextLabel(next: Next): string {
 
 function quiz(problem: ElectionProblem): Step {
   const { dealer, explain } = problem;
-  const step = ((): Step => {
+  const plain = ((): Extract<Step, { kind: "quiz" }> => {
     const dealt = `딜러는 ${copula(name(dealer))}.`;
     switch (problem.ask) {
       case "bid":
@@ -320,6 +325,7 @@ function quiz(problem: ElectionProblem): Step {
         };
     }
   })();
+  const step = { ...plain, question: asStandard(problem, plain.question) };
   ELECTION_STEP_DATA.set(step, problem);
   return step;
 }
@@ -341,7 +347,7 @@ export const ELECTION_STEPS: Step[] = [
     title: "선거가 끝나는 때",
     body: [
       "공약을 부른 사람 **하나만 남으면** 그 사람이 바로 당선돼요.",
-      "누가 **20**을 부르면 더 큰 숫자가 없어요. 남은 사람에게 묻지 않고 바로 당선돼요.",
+      "표준 규칙에서는 13부터 20까지 부를 수 있어요. 누가 **20**을 부르면 더 큰 숫자가 없으니 남은 사람에게 묻지 않고 바로 당선돼요.",
       "아무도 부르지 않고 다섯 명이 모두 포기하면 **카드를 다시 나눠요**. 딜러는 바뀌지 않아요.",
       "아무도 부르지 않은 채 네 명이 포기하면 아직 끝난 것이 아니에요. 남은 한 명이 부르거나 포기할 차례예요.",
     ],
