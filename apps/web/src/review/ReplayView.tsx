@@ -378,7 +378,7 @@ function Board({
             >
               <span
                 className={cn(
-                  "w-14 truncate text-xs",
+                  "w-14 text-xs",
                   s === seat ? "text-amber-200" : "text-white/60",
                 )}
               >
@@ -411,17 +411,18 @@ function Board({
           )}
       </section>
       <section>
+        {/* 좁은 화면은 제목을 숨기되, 카드가 없으면 무엇이 없는지 알게 제목을 보인다 */}
         <h3
           className={cn(
             "font-bold text-white/80 text-xs",
-            compact ? "sr-only" : "mb-1",
+            compact ? played.length > 0 && "sr-only" : "mb-1",
           )}
         >
           {playedTitle}
+          {compact && played.length === 0 && (
+            <span className="font-normal text-white/75">: 아직 없음</span>
+          )}
         </h3>
-        {compact && played.length === 0 && (
-          <span className="text-white/75 text-xs">아직 없음</span>
-        )}
         {SUITS.map((suit) => {
           const cards = played.filter((c) => c.startsWith(suit));
           // 좁은 화면은 빈 무늬 줄을 빼서 높이를 줄인다.

@@ -335,7 +335,7 @@ export function GuessLog({
             {badge}
           </span>
         )}
-        <span className="truncate">{title}</span>
+        <span className="wrap-anywhere min-w-0 break-keep">{title}</span>
         {batting && (
           <span className="ml-auto shrink-0 text-[10px] text-amber-300">
             ● 공격 중

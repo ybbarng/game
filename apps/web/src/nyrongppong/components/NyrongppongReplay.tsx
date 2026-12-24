@@ -81,7 +81,7 @@ export function NyrongppongReplay({
                 : "bg-white/5",
             )}
           >
-            <span className="w-20 shrink-0 truncate text-sm">
+            <span className="min-w-20 max-w-full text-sm">
               {name(seat)}
               {state.dealer === seat ? " (선)" : ""}
             </span>

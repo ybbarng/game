@@ -2,6 +2,7 @@ import { omokStats } from "../src/omok/kit";
 import { achievementsOf } from "../src/stats/achievements";
 import { NO_PHONE_LANDSCAPE } from "./projects";
 import { expect, type Page, test } from "./test";
+import { brokenWords, cutTexts, widenText } from "./word-wrap";
 
 /*
  * 내 기록: 기간 고르기, 같이 한 사람, 업적. 판을 실제로 두지 않고 이 기기 기록(localStorage)을 미리 넣는다.
@@ -132,6 +133,53 @@ test(
     const period = page.getByRole("group", { name: "기간" });
     await period.getByRole("button", { name: "최근 7일" }).click();
     await expect(callCount).toHaveText("2효과 1");
+  },
+);
+
+test(
+  "내 기록 마이티: 가장 좁은 휴대폰에서도 이름과 큰 돈이 잘리거나 낱말 중간에 갈리지 않는다",
+  { tag: "@only-phone-portrait" },
+  async ({ page }, info) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    // 판마다 돈 345: 화면에는 한 판 최고 네 자리, 번 돈 다섯 자리로 보인다.
+    // 조커콜은 판마다 서른 번, 그 가운데 스물다섯 번이 효과 있다
+    await openProfile(page, "mighty", {
+      ...MIGHTY_BOOK,
+      rounds: MIGHTY_BOOK.rounds.map((r) => ({
+        ...r,
+        data: {
+          ...r.data,
+          money: 345,
+          calls: Array.from({ length: 30 }, (_, k) => ({
+            trick: 2,
+            from: 2,
+            fromSide: r.data.role === "opposition" ? "ruling" : "opposition",
+            won: k < 25,
+            points: 1,
+          })),
+        },
+      })),
+    });
+    const main = page.locator("main");
+    await expect(page.locator("dt:text-is('조커콜') + dd")).toHaveText(
+      "120효과 100",
+    );
+    await expect(main).toContainText("+13,800");
+    await expect(main).toContainText("한 판 최고 +3,450");
+    // 휴대폰마다 한글 너비가 달라 넓은 글꼴로 잰다
+    await widenText(main);
+    await page.screenshot({
+      path: info.outputPath("profile-mighty-320.png"),
+      fullPage: true,
+    });
+    expect(await cutTexts(main)).toEqual([]);
+    const words = await brokenWords(main.locator("*:not(:has(*), svg, svg *)"));
+    expect(words.checked).toBeGreaterThan(50);
+    expect(words.broken).toEqual([]);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
   },
 );
 
