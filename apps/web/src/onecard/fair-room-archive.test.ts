@@ -55,7 +55,6 @@ describe("원카드 암호화방의 기록을 다시 돌리면", () => {
     const checked = checkedStats(onecardKit, source, seat, TARGET);
     const rank = end.result?.ranks[seat];
     expect(checked).toMatchObject({
-      whole: true,
       rounds: [{ id: "online:room:1", data: { rank } }],
       games: [{ id: "online:room", data: { rank, retired: false } }],
     });
@@ -69,7 +68,6 @@ describe("원카드 암호화방의 기록을 다시 돌리면", () => {
     expect(error).toBeNull();
     expect((states.at(-1) as OnecardState).phase).toBe("reshuffle");
     expect(checkedStats(onecardKit, closed, seat, TARGET)).toEqual({
-      whole: false,
       rounds: [],
       games: [],
     });
@@ -83,7 +81,6 @@ describe("원카드 암호화방의 기록을 다시 돌리면", () => {
       deals: {},
     };
     expect(checkedStats(onecardKit, quit, 1, TARGET)).toMatchObject({
-      whole: false,
       rounds: [],
       games: [{ id: "online:room", data: { retired: true } }],
     });

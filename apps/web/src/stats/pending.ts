@@ -14,11 +14,10 @@ import {
   type RoundRecord,
 } from "./records";
 
-/** 검증이 다시 계산한 판·게임 기록(`checkedStats`). `whole`이면 게임 기록을 끝까지 다시 계산했다 */
+/** 검증이 다시 계산한 판·게임 기록(`checkedStats`). 내 기록에는 여기에 있는 것만 넣는다 */
 export interface CheckedStats {
   rounds: RoundRecord[];
   games: GameRecord[];
-  whole: boolean;
 }
 
 /** 한 대국(내 기록 키)의 기다리는 기록과, 결과가 나왔으면 그 결과 */
@@ -39,9 +38,6 @@ const KEEP = 20;
 
 /** sessionStorage를 쓸 수 없을 때(사생활 보호 창 등) 이 페이지 안에서만 기억한다 */
 let memory: Shelf = {};
-
-/** 이 페이지를 연 뒤에 담은 기록의 id */
-const seenHere = new Set<string>();
 
 function load(): Shelf {
   try {
@@ -73,15 +69,13 @@ function entry(shelf: Shelf, key: string): HeldStats {
 }
 
 /**
- * 통과한 게임에서 내 기록에 넣을 값. 검증이 다시 계산한 기록에 있으면 그 값이고, 없으면 넣지 않는다. 검증이 게임 끝까지
- * 다시 계산하지 못했으면(열리지 않은 카드가 있다) 이 페이지가 받은 화면으로 담은 것이 더 온전해 그대로 넣는다
+ * 통과한 게임에서 내 기록에 넣을 값. 늘 검증이 다시 계산한 값이고, 거기에 없으면 넣지 않는다. 담아 둔 기록에서는 끝난 때와
+ * 같이 한 사람만 쓴다
  */
 function settled<R extends RoundRecord | GameRecord>(
   record: R,
-  again: readonly R[],
-  whole: boolean,
+  again: readonly R[] = [],
 ): R | null {
-  if (!whole && seenHere.has(record.id)) return record;
   const same = again.find((r) => r.id === record.id);
   if (!same) return null;
   const { with: people } = record;
@@ -89,64 +83,51 @@ function settled<R extends RoundRecord | GameRecord>(
 }
 
 function putRound(record: RoundRecord, checked?: CheckedStats): void {
-  const round = checked
-    ? settled(record, checked.rounds, checked.whole)
-    : record;
+  const round = settled(record, checked?.rounds);
   if (round) addRound(round);
 }
 
 function putGame(record: GameRecord, checked?: CheckedStats): void {
-  const game = checked ? settled(record, checked.games, checked.whole) : record;
+  const game = settled(record, checked?.games);
   if (game) addGame(game);
-}
-
-/** 담아 둔다. 새로고침하기 전에 담은 같은 기록은 바꾸고, 이 페이지에서 이미 담았으면 false */
-function keep<R extends RoundRecord | GameRecord>(
-  list: R[],
-  record: R,
-): boolean {
-  const at = list.findIndex((r) => r.id === record.id);
-  if (at >= 0 && seenHere.has(record.id)) return false;
-  if (at >= 0) list[at] = record;
-  else list.push(record);
-  return true;
 }
 
 /** 판 기록을 검증 결과까지 둔다(결과가 이미 나왔으면 바로 넣거나 버린다) */
 export function holdRound(key: string, record: RoundRecord): void {
   const shelf = load();
   const held = entry(shelf, key);
-  const kept = held.verdict === undefined && keep(held.rounds, record);
-  seenHere.add(record.id);
   if (held.verdict === "ok") putRound(record, held.checked);
-  else if (kept) save(shelf);
+  else if (held.verdict === undefined) {
+    if (held.rounds.some((r) => r.id === record.id)) return;
+    held.rounds.push(record);
+    save(shelf);
+  }
 }
 
 /** 게임 기록을 검증 결과까지 둔다(결과가 이미 나왔으면 바로 넣거나 버린다) */
 export function holdGame(key: string, record: GameRecord): void {
   const shelf = load();
   const held = entry(shelf, key);
-  const kept = held.verdict === undefined && keep(held.games, record);
-  seenHere.add(record.id);
   if (held.verdict === "ok") putGame(record, held.checked);
-  else if (kept) save(shelf);
+  else if (held.verdict === undefined) {
+    if (held.games.some((g) => g.id === record.id)) return;
+    held.games.push(record);
+    save(shelf);
+  }
 }
 
 /**
- * 게임 끝 검증 결과로 기다리던 기록을 정한다. 통과하면 검증이 다시 계산한 값(`checked`)으로 내 기록에 넣고, 실패하면
- * 버린다. 결과는 그 대국에 남겨, 늦게 끝나는 판·게임 기록도 같은 결과를 따른다. 처음 나온 결과만 쓴다
+ * 게임 끝 검증 결과로 기다리던 기록을 정한다. 통과했으면 검증이 다시 계산한 기록(`checked`)에 있는 것만 그 값으로 내
+ * 기록에 넣고, 실패했으면(null) 버린다. 결과는 그 대국에 남겨, 늦게 끝나는 판·게임 기록도 같은 결과를 따른다. 처음 나온
+ * 결과만 쓴다
  */
-export function settleStats(
-  key: string,
-  ok: boolean,
-  checked?: CheckedStats,
-): void {
+export function settleStats(key: string, checked: CheckedStats | null): void {
   const shelf = load();
   const held = entry(shelf, key);
   if (held.verdict !== undefined) return;
-  held.verdict = ok ? "ok" : "invalid";
-  if (ok) {
-    if (checked) held.checked = checked;
+  held.verdict = checked ? "ok" : "invalid";
+  if (checked) {
+    held.checked = checked;
     for (const r of held.rounds) putRound(r, checked);
     for (const g of held.games) putGame(g, checked);
   }

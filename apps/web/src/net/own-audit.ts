@@ -5,7 +5,7 @@ import { isHostLeftFailure } from "./audit-text";
 
 /**
  * 참가자: 이 기기의 게임 끝 검증 결과를 내 기록과 복기에 반영한다. 모든 게임이 방 화면(`RoomScreen`)에서 부른다.
- * - 통과: 기다리던 판·게임 기록을 검증이 다시 계산한 값(`checked`)으로 내 기록에 넣는다
+ * - 통과: 기다리던 판·게임 기록 가운데 검증이 다시 계산한 것(`checked`)만 그 값으로 내 기록에 넣는다
  * - 끝까지 확인하지 못함(`unchecked`): 내 기록은 통과한 게임처럼 넣고, 복기에는 확인하지 못한 게임이라고 표시한다
  * - 실패(이 게임은 무효): 그 기록을 버리고, 복기 기록이 있으면 증거로 남기되 무효 표시를 단다
  * - 방장과 이어지지 않아 기록을 받지 못함(`isHostLeftFailure`): 무효 표시만 달고 기다리던 기록은 둔다. 방장이 돌아오면
@@ -17,12 +17,13 @@ export async function settleOwnAudit(
   key: string,
   failure: string | null,
   unchecked?: string,
-  checked?: CheckedStats,
+  checked: CheckedStats = { rounds: [], games: [] },
 ): Promise<void> {
   // 앞서 방장이 나간 것으로 봐서 단 표시는 이번 결과로 바꾼다.
   void takeBackOwnAudit(key);
   // 방장이 돌아올 수 있으니 기다리던 기록은 버리지 않고 둔다(돌아오지 않으면 탭과 함께 사라진다).
-  if (!isHostLeftFailure(failure)) settleStats(key, failure === null, checked);
+  if (!isHostLeftFailure(failure))
+    settleStats(key, failure === null ? checked : null);
   if (failure !== null) await markArchive(key, { invalid: failure });
   else if (unchecked) await markArchive(key, { unchecked });
 }
