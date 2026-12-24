@@ -15,7 +15,7 @@ import {
   type TrickTable,
   verdictIn,
 } from "./trick-room-fixture";
-import { hidesHostKeys } from "./unopened-round-fixture";
+import { hidesHostKeys, swapsHostKeys } from "./unopened-round-fixture";
 
 const WITHHELD = {
   ok: false,
@@ -34,6 +34,7 @@ async function openLong(table: TrickTable): Promise<TrickRoom> {
 async function reload(table: TrickTable, room: TrickRoom) {
   const fresh = reloadTrickGuest(table, room);
   await until(() => fresh.match !== null);
+  return fresh;
 }
 
 /** 둘째 판까지 끝내고 셋째 판에서 그만둔다. 참가자의 게임 끝 검증 결과 */
@@ -61,6 +62,17 @@ describe.each(TRICK_TABLES)(
       hidesHostKeys(room.host as never, (deal) => deal === 1);
       await reload(table, room);
       expect(await verdict(room)).toEqual([WITHHELD]);
+    });
+
+    it("새로고침한 참가자에게 앞 판의 제 열쇠를 틀리게 보내면 짚는다", async () => {
+      const room = await openLong(table);
+      await room.play(() => roundOf(room) === 2);
+      swapsHostKeys(room.host as never, 1);
+      const audits = auditsOf(await reload(table, room));
+      room.host.abandon();
+      const [result] = await verdictIn(room, audits);
+      expect(result).toMatchObject({ ok: false });
+      expect(room.incidents.map((i) => i.seat)).toContain(0);
     });
 
     it("정직한 방이면 참가자가 두 판에서 한 번씩 새로고침해도 통과한다", async () => {

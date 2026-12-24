@@ -1025,9 +1025,15 @@ export class FairDevice {
       this.earlyKeys.push({ message, from, told });
       return;
     }
+    // 아직 장부에 없는 자리(사슬이 덜 끝남)는 증명과 함께 맡아 두었다가 자리가 생기면 다시 넣는다. 열쇠만 남기면 카드가
+    // 열리지 않을 때 누가 틀렸는지 가릴 수 없다.
+    const later = message.keys.filter(([slot]) => !ctx.ledger.keys.has(slot));
+    if (later.length > 0)
+      this.earlyKeys.push({ message: { ...message, keys: later }, from, told });
     const slots: number[] = [];
     const of = typeof message.of === "number" ? message.of : from;
     for (const [slot, hex] of message.keys) {
+      if (!ctx.ledger.keys.has(slot)) continue;
       let key: bigint;
       try {
         key = BigInt(`0x${hex}`);
@@ -1048,11 +1054,6 @@ export class FairDevice {
             `자리 ${slot}의 카드를 여는 값을 앞서 낸 것과 다르게 냈어요.`,
             from,
           );
-        continue;
-      }
-      if (!ctx.ledger.keys.has(slot)) {
-        // 아직 장부에 없는 자리(사슬이 덜 끝남): 자리를 미리 만들어 둔다.
-        this.pendingKeys.push({ deal: ctx.id, slot, from: of, key, told });
         continue;
       }
       if (!told) ctx.told.delete(id);
@@ -1076,7 +1077,6 @@ export class FairDevice {
     slot: number;
     from: number;
     key: bigint;
-    told?: boolean;
   }[] = [];
 
   /** 장부가 늘었거나 판이 시작되면 맡아 둔 열쇠를 다시 넣는다 */
@@ -1086,10 +1086,7 @@ export class FairDevice {
     );
     this.pendingKeys = this.pendingKeys.filter((p) => !waiting.includes(p));
     for (const p of waiting) {
-      const id = `${p.slot}:${p.from}`;
-      if (!p.told) ctx.told.delete(id);
-      else if (ctx.ledger.has(p.slot, p.from)) continue;
-      else ctx.told.add(id);
+      ctx.told.delete(`${p.slot}:${p.from}`);
       ctx.ledger.publish(p.slot, p.from, p.key);
       this.emit("keys", ctx.id, p.from, [p.slot]);
     }
@@ -1097,7 +1094,11 @@ export class FairDevice {
       ctx,
       waiting.map((p) => p.slot),
     );
-    const early = this.earlyKeys.filter((e) => e.message.deal === ctx.id);
+    const early = this.earlyKeys.filter(
+      ({ message }) =>
+        message.deal === ctx.id &&
+        message.keys.some(([slot]) => ctx.ledger.keys.has(slot)),
+    );
     this.earlyKeys = this.earlyKeys.filter((e) => !early.includes(e));
     for (const e of early) this.onKeys(e.message, e.from, e.told);
   }

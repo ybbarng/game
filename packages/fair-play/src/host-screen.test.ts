@@ -250,6 +250,26 @@ describe("마지막 턴의 열쇠: 화면이 무슨 단계라고 하든 낸 카�
     expect(guest.incidents).toEqual([]);
     expect(guest.gaveAll()).toBe(true);
   });
+
+  it.each(["standard6", "standard7"] as const)(
+    "마이티 %s: 죽은 사람이 없으면 나를 뺀 모두가 받은 카드를 다 냈어도 내지 않는다",
+    (players) => {
+      const rules = presetRules(players);
+      const { state, events } = createMatch({ rules, seed: 1 });
+      const view = viewOf(state, ME);
+      const guest = mightyGuest(rules);
+      guest.coordinator.handle(events, view, view);
+      const now = { ...view, phase: "play" as const, trickIndex: 9 };
+      for (const [slot, seat] of tokenDeal(rules).owners.entries())
+        if (seat >= 0 && seat !== ME) guest.coordinator.playedSlots.add(slot);
+      guest.coordinator.handle(
+        [{ type: "trickWon", seat: 0, trickIndex: 8 } as never],
+        now,
+        now,
+      );
+      expect(guest.gaveAll()).toBe(false);
+    },
+  );
 });
 
 describe("하트", () => {

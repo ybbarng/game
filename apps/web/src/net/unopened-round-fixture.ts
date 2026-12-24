@@ -155,6 +155,44 @@ export function hidesHostKeys(
   };
 }
 
+/**
+ * 고친 방장: 그 섞기(`deal`)의 제 열쇠를 두 자리씩 바꿔 틀리게 낸다. 다시 이어진 참가자에게 모아 보내는 것(`fpRelay`)도
+ * 같다
+ */
+export function swapsHostKeys(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  deal: number,
+): void {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  const swapped = (message: unknown) => {
+    const m = message as {
+      k?: unknown;
+      reason?: unknown;
+      deal?: unknown;
+      keys?: [number, string][];
+    };
+    if (m.k !== "keys" || m.reason !== "audit" || m.deal !== deal || !m.keys)
+      return message;
+    const { keys } = m;
+    return {
+      ...m,
+      keys: keys.map(([slot, key], i) => [slot, keys[i ^ 1]?.[1] ?? key]),
+    };
+  };
+  transport.send = (m, to) => {
+    const { t, items } = m as {
+      t?: unknown;
+      items?: { from: number; message: unknown }[];
+    };
+    if (t !== "fpRelay" || !items) return send(swapped(m), to);
+    const forged = items.map((x) =>
+      x.from === 0 ? { ...x, message: swapped(x.message) } : x,
+    );
+    send({ ...(m as object), items: forged }, to);
+  };
+}
+
 /** 이 참가자가 판의 열쇠를 모두 낸 횟수(`audit` 열쇠 메시지) */
 export function countsOpenedKeys(guest: {
   transport: { send(message: unknown, to?: string): void };
