@@ -264,13 +264,14 @@ export function RoomScreen<
   Extra,
 >({
   game,
-  rules,
+  rules: chosen,
   roomFromUrl,
   resume,
   onBack,
   onPlaying,
 }: {
   game: RoomGame<Rules, State, View, ActionT, Event, Extra>;
+  /** 옵션 화면에서 고른 규칙 */
   rules: Rules;
   /** 초대 링크로 들어왔으면 방 코드 */
   roomFromUrl: string | null;
@@ -281,6 +282,8 @@ export function RoomScreen<
 }) {
   const { kit, session, useStore, LobbyRules, NameExtra } = game;
   const gameId = kit.id;
+  /** 방을 만들 때 보이는 규칙과 실제로 여는 방의 규칙. 두 곳이 이것 하나를 쓴다 */
+  const rules = game.hostRules ? game.hostRules(chosen) : chosen;
   const setPlayerName = useSettings((s) => s.setPlayerName);
   const reconnecting = useStore((s) => s.reconnecting);
   const hostLeft = useStore((s) => s.hostLeft);
@@ -425,13 +428,12 @@ export function RoomScreen<
       );
       if (isHost) {
         const level = game.botLevel?.() ?? DEFAULT_BOT_LEVEL;
-        const hostRules = game.hostRules ? game.hostRules(rules) : rules;
-        const ruleName = game.ruleName?.(hostRules);
+        const ruleName = game.ruleName?.(rules);
         const host = new HostRoom<Rules, State, View, ActionT, Event, Extra>({
           kit: roomKit,
           transport,
           hostName: resume?.restore.saved.hostName ?? trimmed,
-          rules: hostRules,
+          rules,
           ...(ruleName ? { ruleName } : {}),
           store: sessionHostStore(roomCode),
           ...(resume ? { restore: resume.restore } : {}),

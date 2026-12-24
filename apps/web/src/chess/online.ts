@@ -8,6 +8,7 @@ import type {
 } from "@game/chess-engine";
 
 import { boardRoom } from "@/components/board-room";
+import { turnOrderLabel } from "@/components/wins-options";
 
 import { chessKit } from "./kit";
 import { chessSession } from "./session";
@@ -27,5 +28,10 @@ export const chessOnline = boardRoom<
   session: chessSession,
   useStore: useChess,
   botFor: chessBotFor,
-  rulesSummary: () => "첫 판 백(먼저 둠)은 무작위 · 판마다 백·흑 바꿈",
+  rulesSummary: (rules) =>
+    turnOrderLabel(rules.winsToFinish, {
+      first: "백(먼저 둠)은",
+      swap: "백·흑",
+      draws: true,
+    }),
 });

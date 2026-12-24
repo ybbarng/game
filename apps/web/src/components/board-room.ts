@@ -7,7 +7,7 @@ import type {
   RoomStore,
   StoreHook,
 } from "@/components/RoomScreen";
-import { timePresetLabel } from "@/components/TimePresetPicker";
+import { timeRuleLabel } from "@/components/TimePresetPicker";
 import { winsLabel } from "@/components/wins-options";
 import type { GameKit, KitBot } from "@/game/kit";
 import type { GuestRoom } from "@/net/guest-room";
@@ -87,7 +87,7 @@ export function boardRoom<
     standInMs: STAND_IN_MS,
     rulesSummary: (rules) =>
       [
-        timePresetLabel(rules.time),
+        timeRuleLabel(rules.time),
         rules.winsToFinish === undefined ? null : winsLabel(rules.winsToFinish),
         game.rulesSummary(rules),
       ]

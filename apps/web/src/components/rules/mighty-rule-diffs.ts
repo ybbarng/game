@@ -14,6 +14,7 @@ import {
   BOOL_GROUPS,
   CARD_FIELDS,
   DEAL_MISS_FIELDS,
+  fieldText,
   LOSE_SCORING,
   LOSE_SCORING_TITLE,
   MIN_GOAL_LABEL,
@@ -73,9 +74,14 @@ export function mightyRuleDiffs(rules: RuleSet): RuleDiff[] {
     if (rules[key] !== standard[key])
       diffs.push({ label, value: cardLabel(rules[key]) });
   for (const { fields } of BOOL_GROUPS)
-    for (const { key, label } of fields)
+    for (const field of fields) {
+      const { key } = field;
       if (rules[key] !== standard[key] && !hasNoEffect(rules, key))
-        diffs.push({ label, value: onOff(rules[key]) });
+        diffs.push({
+          label: fieldText(field, rules.playerCount).label,
+          value: onOff(rules[key]),
+        });
+    }
   // 백런 조건은 백런이 2배일 때만 쓰인다. 표준은 2배가 아니라서, 켜져 있으면 조건도 늘 알린다
   if (rules.doubleForReverseRun)
     diffs.push({

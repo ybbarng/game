@@ -330,7 +330,7 @@
 
 계산 공식과 배수, 분배, 0 밑 보정은 02-research와 `MFSM.cpp:319-642` 참고. 여당 승패 = 여당 득점 ≥ `min(공약, 20)`(2마는 13) (`MFSM.cpp:382-383`).
 
-옵션 「런이면 기본 점수는 20」(`bS_StaticRun`)은 런이면 계산식의 값을 20으로 바꾸고 런 2배를 건너뛸 뿐, 노기루다·노프렌드 2배는 그 뒤에 그대로 곱한다(공개 저장소 skyser2003/mighty40 `MFSM.cpp:470-509`). 우리 엔진도 같다(`packages/engine/src/scoring.ts`, 시험은 `scoring.test.ts` 「런 고정액 20」과 `apps/web/src/components/rules/mighty-rule-effect.test.ts` 「런이면 기본 점수는 20: …」). 2026-12-24까지 옵션 설명이 「2배를 쓰지 않는다」고 잘못 적혀 있었다.
+옵션 「런이면 기본 점수는 20」(`bS_StaticRun`)은 런이면 계산식의 값을 20으로 바꾸고 런 2배를 건너뛸 뿐, 노기루다·노프렌드 2배는 그 옵션이 켜져 있으면 그 뒤에 그대로 곱한다(공개 저장소 skyser2003/mighty40 `MFSM.cpp:470-509`). 우리 엔진도 같다(`packages/engine/src/scoring.ts`, 시험은 `scoring.test.ts` 「런 고정액 20」과 `apps/web/src/components/rules/mighty-rule-effect.test.ts` 「런이면 기본 점수는 20: …」).
 
 ### 9.2 다음 판의 선 (`MFSM_Server.cpp:497-502`)
 
