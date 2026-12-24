@@ -1,7 +1,9 @@
 "use client";
 
 import type { GroupName } from "@game/fair-play";
+import type { Clock } from "@game/fair-play/clock";
 
+import { fairChange, useLobbyChange } from "@/components/rules/rule-change";
 import { useSettings } from "@/game/settings";
 import { cn } from "@/lib/cn";
 import type { LobbyState } from "@/net/protocol";
@@ -63,22 +65,40 @@ export function RoomKindPicker() {
   );
 }
 
-/** 대기실: 암호화방(멘탈 포커)인지 일반방인지. 방장은 시작 전에 바꿀 수 있다 */
+/**
+ * 대기실: 암호화방(멘탈 포커)인지 일반방인지. 방장은 시작 전에 바꿀 수 있고, 바꾸면 참가자 화면은 이 줄을
+ * 잠깐 밝히고 화면 낭독기에도 알린다
+ */
 export function FairLine({
   lobby,
   isHost,
   setFair,
+  clock,
 }: {
-  lobby: LobbyState;
+  lobby: Pick<LobbyState, "fair" | "seats">;
   isHost: boolean;
   setFair: (fair: { group: GroupName } | null) => void;
+  /** 시험이 넣는 시계 */
+  clock?: Clock;
 }) {
-  const fairPlay = useSettings((s) => s.fairPlay);
   const setFairPlay = useSettings((s) => s.setFairPlay);
-  if (lobby.seats.length < 2) return null;
   const on = lobby.fair !== undefined;
+  const { shown, spoken } = useLobbyChange(on, fairChange, clock);
+  if (lobby.seats.length < 2) return null;
+  const lit = !isHost && shown !== null;
   return (
-    <div className="flex items-start gap-2 rounded-lg bg-emerald-950/60 px-3 py-2 text-xs">
+    <div
+      data-fair-changed={lit || undefined}
+      className={cn(
+        "flex items-start gap-2 rounded-lg px-3 py-2 text-xs",
+        lit ? "bg-amber-300 text-black" : "bg-emerald-950/60",
+      )}
+    >
+      {!isHost && (
+        <span role="status" className="sr-only">
+          {spoken}
+        </span>
+      )}
       <span aria-hidden>{on ? "🔐" : "🔓"}</span>
       <span className="flex-1 leading-relaxed">
         {on ? (
@@ -105,7 +125,7 @@ export function FairLine({
         <button
           type="button"
           onClick={() => {
-            const next = !fairPlay;
+            const next = !on;
             setFairPlay(next);
             setFair(next ? { group: "r255" } : null);
           }}

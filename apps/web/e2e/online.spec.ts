@@ -168,6 +168,23 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);
   }
+  await guest.screenshot({
+    path: test.info().outputPath("rules-changed.png"),
+    fullPage: true,
+  });
+  // 바뀐 것은 참가자의 화면 낭독기에만 알린다
+  const told = (p: Page, text: string) =>
+    p.getByRole("status").filter({ hasText: text });
+  await expect(told(guest, "방장이 규칙을 바꿨어요.")).toContainText(
+    "최소 공약: 14.",
+  );
+  await host.getByRole("button", { name: "일반방으로" }).click();
+  await expect(told(guest, "방장이 일반방으로 바꿨어요.")).toHaveCount(1);
+  await expect(told(host, "방장이")).toHaveCount(0);
+  await guest.screenshot({
+    path: test.info().outputPath("kind-changed.png"),
+    fullPage: true,
+  });
   // 긴 목록 위에서도 「시작하기」가 창 아래에 붙어 보이고, Tab으로 옮긴 것이 그 뒤에 숨지 않는다
   const start = host.getByRole("button", { name: "시작하기" });
   await host.evaluate(() => scrollTo(0, 0));
