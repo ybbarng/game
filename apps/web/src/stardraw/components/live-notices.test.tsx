@@ -4,6 +4,7 @@ import { HOURLY } from "@game/stardraw-core/testing";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { starOf } from "../sky";
 import { DrawnNotice } from "./DrawnNotice";
 import { HurryNotice } from "./EntryDeadline";
 import { RecordNotice } from "./MyRecords";
@@ -69,17 +70,29 @@ describe("새 기념 서류 띠", () => {
 });
 
 describe("누른 별의 설명", () => {
-  it("별을 누르면 앞서 있던 빈 상자에 들어오고, 다른 별이면 새로 넣는다", () => {
+  it("별을 누르면 앞서 있던 빈 상자에 들어오고, 다른 별이면 별의 글만 바뀐다", () => {
     const info = (n: number | null) => <StarInfo n={n} onClose={() => {}} />;
     const { rerender } = render(info(null));
     const before = box();
     expect(before?.childNodes).toHaveLength(0);
     rerender(info(7));
     expect(box()).toBe(before);
-    const first = before?.firstChild;
-    expect(first?.textContent).toContain("별 이야기에서 더 보기");
+    // 바뀐 조각만 읽는 상자에서, 새로 들어온 글이 무엇인지 본다
+    expect(before?.getAttribute("aria-atomic")).toBe("false");
+    const seen = new MutationObserver(() => {});
+    seen.observe(before as Element, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
     rerender(info(1));
-    expect(box()).toBe(before);
-    expect(before?.firstChild).not.toBe(first);
+    const said = seen
+      .takeRecords()
+      .flatMap((r) =>
+        r.type === "characterData" ? [r.target] : [...r.addedNodes],
+      )
+      .map((node) => node.textContent);
+    expect(said).toContain(starOf(1).ko);
+    expect(said.join(" ")).not.toContain("별 이야기에서 더 보기");
   });
 });

@@ -36,7 +36,7 @@ const EARLY: Kept = {
     1,
     "연습판을 준비하는 화면 전체가 새로 열린다",
   ],
-  "./components/FairLine.tsx": [1, "두 자리 넘는 방이면 처음부터 있다"],
+  "./components/FairLine.tsx": [1, "두 자리 이상인 방이면 처음부터 있다"],
   "./components/tutorial/LessonPlayer.tsx": [1, "단원이 없을 때만 비운다"],
   "./cube/components/KeyTryBox.tsx": [1, "키 배치를 읽기 전에만 비운다"],
   "./cube/components/LessonActs.tsx": [1, "문제가 없는 쪽에서만 비운다"],
@@ -76,7 +76,7 @@ const born = (src: string) =>
 function early(src: string): number {
   const parts = src.match(/^(?:export )?function [\s\S]*?^}$/gm) ?? [];
   return parts.reduce((sum, part) => {
-    const at = part.search(/^ {2}if \([^\n]*return null;$/m);
+    const at = part.search(/^ {2}if \([^;{}]*return null;$/m);
     return sum + (at < 0 ? 0 : count(part.slice(at), new RegExp(BOX, "g")));
   }, 0);
 }
@@ -147,6 +147,8 @@ describe("나중에 나오는 알림은 미리 둔 상자에 넣는다", () => {
     const part = (first: string) =>
       `function A() {\n${first}  return (\n    <div>\n      <LiveBox>가</LiveBox>\n    </div>\n  );\n}`;
     expect(early(part("  if (!n) return null;\n"))).toBe(1);
+    expect(early(part("  if (!n || n < 2)\n    return null;\n"))).toBe(1);
+    expect(early(part("  if (!n) return <b>가</b>;\n"))).toBe(0);
     expect(early(part(""))).toBe(0);
   });
 
