@@ -80,10 +80,11 @@ export async function openNyrongppong(
   };
 }
 
-/** 첫 참가자가 같은 자리 토큰과 저장소로 다시 들어온다. 첫 화면까지 기다린다 */
+/** 첫 참가자가 같은 자리 토큰과 저장소로 다시 들어온다. 첫 화면까지(`ready`가 있으면 그것이 참일 때까지) 기다린다 */
 export async function reloadGuest(
   room: Pick<Room, "net" | "clock" | "random" | "host" | "incidents">,
   old: AnyGuest,
+  ready = (fresh: Pick<AnyGuest, "match" | "fair">) => fresh.match !== null,
 ) {
   const { net, clock, random, host, incidents } = room;
   net.disconnect("g0");
@@ -104,7 +105,7 @@ export async function reloadGuest(
   const audits: AuditResult[] = [];
   fresh.on("audit", (r) => audits.push(r));
   fresh.on("incident", (n) => incidents.push(n as never));
-  await until(() => fresh.match !== null, "새로고침한 참가자 화면");
+  await until(() => ready(fresh), "새로고침한 참가자 화면");
   return { fresh, audits };
 }
 
