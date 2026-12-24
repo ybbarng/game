@@ -253,6 +253,8 @@ export async function whenEndRoundOpened(
   seat: {
     whenOpened(round: number): Promise<boolean>;
     settled(): Promise<void>;
+    /** 오지 않은 카드를 기다리던 더미 요청을 더 미루지 않는다. 방장이 도중에 나가면 그 카드가 끝내 오지 않는다 */
+    closeDeck?(): void;
   },
   end: { view: unknown; finished: ReadonlySet<number> },
   noRound: number | null,
@@ -266,6 +268,7 @@ export async function whenEndRoundOpened(
     if (!view?.retired || end.finished.has(round)) await seat.whenOpened(round);
     else if (round > 1) await seat.whenOpened(round - 1);
   }
+  seat.closeDeck?.();
   await seat.settled();
 }
 

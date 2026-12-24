@@ -1536,6 +1536,7 @@ export class HwatuGuestSeat<
     if (this.spec.viewGameOver(view)) {
       this.coordinator.gameOver(isRetired(view));
       this.quit.end(view.roundNumber);
+      this.wakeDeck?.();
     }
     this.flush();
   }
@@ -1594,6 +1595,12 @@ export class HwatuGuestSeat<
     if (slots.length === 0) return action;
     this.device.reveal(deal, slots, "play");
     return { ...action, fairSlots: slots } as Action;
+  }
+
+  /** 게임 끝 검증을 시작한다: 오지 않은 카드를 기다리던 더미 요청을 더 미루지 않는다 */
+  closeDeck(): void {
+    this.deckClosed = true;
+    this.wakeDeck?.();
   }
 
   /** 지금까지 온 더미 요청을 모두 처리했다 */
@@ -1686,8 +1693,17 @@ export class HwatuGuestSeat<
     const { last: view, sent } = this;
     this.deckQueue = this.deckQueue
       .then(() => this.device.settled())
+      .then(() =>
+        to === -1 && view ? this.othersCard(view, deal, slot) : undefined,
+      )
       .then(() => {
-        if (to === -1 && view && !this.mayOpenDeck(view, sent, deal, slot)) {
+        // 기다리는 사이 게임이 끝났으면 언제 연 것인지 따지지 않는다. 판 끝에 기록과 맞춰 본다.
+        if (
+          to === -1 &&
+          view &&
+          !this.isDeckOver() &&
+          !this.mayOpenDeck(view, sent, deal, slot)
+        ) {
           this.coordinator.incident({
             seat: 0,
             reason:
@@ -1697,6 +1713,47 @@ export class HwatuGuestSeat<
         }
         this.coordinator.request(deal, slot, to);
       });
+  }
+
+  /** 기다리는 더미 요청을 다시 보게 한다 */
+  private wakeDeck: (() => void) | null = null;
+  /** 게임 끝 검증이 더미 요청을 모두 처리하기를 기다린다(방장이 도중에 나가면 끝 화면이 오지 않는다) */
+  private deckClosed = false;
+
+  /** 더미를 언제 열었는지 더 볼 까닭이 없다: 게임이 끝났거나 판을 멈췄다 */
+  private isDeckOver(): boolean {
+    return (
+      this.deckClosed ||
+      this.halted ||
+      (this.last !== null && this.spec.viewGameOver(this.last))
+    );
+  }
+
+  /**
+   * 다른 참가자의 차례면 그 사람이 낸 카드가 열릴 때까지 기다린다. 그 카드를 여는 값은 그 사람에게서 곧장 와서 방장의
+   * 더미 요청보다 늦을 수 있고, 바로 보면 정직한 방장을 짚는다. 기다리는 동안 내 열쇠를 내주지 않으니 방장이 먼저 열어
+   * 보려던 것이어도 열리지 않고, 카드를 내지 않은 그 사람의 기기가 곧바로 짚는다. 시간 제한은 두지 않는다
+   */
+  private othersCard(view: View, deal: number, slot: number): Promise<void> {
+    const { turn } = view as { turn?: unknown };
+    if (
+      typeof turn !== "number" ||
+      turn === this.seat ||
+      this.deviceOf(turn) === 0
+    )
+      return Promise.resolve();
+    return new Promise((resolve) => {
+      const probe = () => {
+        if (!this.isDeckOver() && !this.mayOpenDeck(view, [], deal, slot))
+          return;
+        stop();
+        this.wakeDeck = null;
+        resolve();
+      };
+      const stop = this.coordinator.watch(probe);
+      this.wakeDeck = probe;
+      probe();
+    });
   }
 
   /**
