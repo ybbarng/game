@@ -308,7 +308,7 @@ test(
     await openRoom(host, guest);
     await guest.getByRole("button", { name: "설정", exact: true }).click();
     await expect(guest.locator("[data-rule-list]")).toHaveText(
-      /^3판 2승\s· .+ 규칙\s· 첫 판 흑은 무작위/,
+      /^3판 2승\s· .+ 규칙\(.+\)\s· 첫 판 흑은 무작위/,
     );
     // 줄이 바뀌어도 「·」가 줄 첫머리에 오지 않는다
     const line = guest.locator("[data-rule-list] > p");

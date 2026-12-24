@@ -11,8 +11,14 @@ import { boardRoom } from "@/components/board-room";
 
 import { omokKit } from "./kit";
 import { omokSession } from "./session";
-import { VARIANT_INFO } from "./settings";
 import { useOmok } from "./store";
+
+/** 옵션 설명(`VARIANT_INFO`)을 보지 않은 참가자도 알게 금지 자리까지 적는다 */
+const VARIANT_SUMMARY: Record<OmokRules["variant"], string> = {
+  standard: "일반 규칙(3·3 금지, 여섯은 이기지 않음)",
+  free: "자유 규칙(금지 자리 없음, 다섯 이상이면 이김)",
+  renju: "렌주 규칙(흑만 3·3, 4·4, 여섯 이상 금지)",
+};
 
 /** 친구와 오목(`BoardOnlineScreen`)에서 오목만 다른 것 */
 export const omokOnline = boardRoom<
@@ -29,9 +35,6 @@ export const omokOnline = boardRoom<
   useStore: useOmok,
   botFor: omokBotFor,
   rulesSummary(rules) {
-    const variant = VARIANT_INFO.find((v) => v.value === rules.variant);
-    return `${variant?.label ?? ""} 규칙 · 첫 판 흑은 무작위 · 판마다 흑백 바꿈`;
+    return `${VARIANT_SUMMARY[rules.variant]} · 첫 판 흑은 무작위 · 판마다 흑백 바꿈`;
   },
-  rulesNote: (rules) =>
-    VARIANT_INFO.find((v) => v.value === rules.variant)?.description ?? "",
 });
