@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { AnswerBox } from "@/components/AnswerBox";
+import { LiveBox } from "@/components/LiveBox";
 import { ActionButton } from "@/components/panels/common";
 import { RichText } from "@/components/tutorial/RichText";
 import { cn } from "@/lib/cn";
@@ -90,7 +90,7 @@ export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
               );
             })}
           </div>
-          <AnswerBox turn={chosen}>
+          <LiveBox turn={chosen}>
             {chosen !== null && (
               <div
                 className={cn(
@@ -104,7 +104,7 @@ export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
                 <RichText text={question.explain} />
               </div>
             )}
-          </AnswerBox>
+          </LiveBox>
           {chosen !== null && (
             <ActionButton className="py-3 text-base" onClick={next}>
               다음 문제

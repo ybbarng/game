@@ -7,9 +7,8 @@ import {
   solvedCube,
 } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useState } from "react";
-
-import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa, KeepJosaTree } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { copula, topic } from "@/lib/josa";
 import type { StickerMarks } from "../bridge";
@@ -131,7 +130,7 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
             {c}
           </button>
         ))}
-      <AnswerBox turn={pick}>
+      <LiveBox turn={pick}>
         {pick !== null && (
           <p className="break-keep text-white/80 text-xs">
             <KeepJosa
@@ -139,7 +138,7 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
             />
           </p>
         )}
-      </AnswerBox>
+      </LiveBox>
     </div>
   );
 }

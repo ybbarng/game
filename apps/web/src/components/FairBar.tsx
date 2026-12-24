@@ -2,8 +2,10 @@
 
 import { useFairBar } from "@/net/fair-bar";
 
+import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
 import { LateKeys } from "./LateKeys";
+import { LiveBox } from "./LiveBox";
 
 /**
  * 암호화방 띠: 함께 섞는 중, 부정 감지(누가·무엇을), 끊긴 사람을 기다리는 동안 끝내기·투표.
@@ -27,13 +29,12 @@ export function FairBar({
     names,
     offline,
   } = useFairBar();
-  if (!fair) return null;
   const nameOf = (seat: number) =>
     seat === me ? "내 자리" : (names[seat] ?? `${seat + 1}번 자리`);
   const waiting = over ? [] : offline.map(nameOf);
   return (
     <>
-      {incident && (
+      {fair && incident && (
         <div
           role="alert"
           className="wrap-anywhere w-full max-w-3xl break-keep rounded-xl border border-rose-300/60 bg-rose-800/95 px-3 py-2 text-center text-sm short-landscape:col-span-2"
@@ -60,68 +61,72 @@ export function FairBar({
           </div>
         </div>
       )}
-      {shuffling && shuffling !== "wait" && !incident && (
-        <p
-          role="status"
-          className="wrap-anywhere w-full max-w-3xl break-keep rounded-xl bg-black/50 px-3 py-1.5 text-center text-sm short-landscape:col-span-2"
-        >
-          🔐{" "}
-          {shuffling === "redeal"
-            ? "바닥에 같은 달 넉 장이 깔려 다시 섞는 중…"
-            : "모두 함께 섞고 나누는 중…"}
-        </p>
-      )}
-      {!over && (
-        <LateKeys
-          nameOf={(seat) => names[seat] ?? `${seat + 1}번 자리`}
-          className="w-full max-w-3xl rounded-xl bg-black/70 px-3 py-2 short-landscape:col-span-2"
-        />
-      )}
-      {waiting.length > 0 && !incident && (
-        <div
-          role="status"
-          className="wrap-anywhere flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-black/70 px-3 py-2 text-center text-sm short-landscape:col-span-2"
-        >
-          {waiting.join(", ")}님 연결이 끊겼어요. 그 사람 카드는 그 사람만 열 수
-          있어 돌아오기를 기다려요.
-          {endVote && voteEnd ? (
-            <span className="flex items-center gap-1">
-              {endVote.voters.includes(me) &&
-              !endVote.votes.some((v) => v.seat === me) ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => voteEnd(true)}
-                    className="rounded-lg bg-rose-500 px-2 py-0.5 font-semibold"
-                  >
-                    그만하기
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => voteEnd(false)}
-                    className="rounded-lg bg-white/15 px-2 py-0.5"
-                  >
-                    더 기다리기
-                  </button>
-                </>
-              ) : (
-                <span className="text-xs opacity-70">
-                  투표 {endVote.votes.filter((v) => v.end).length}/
-                  {endVote.voters.length}
-                </span>
-              )}
-            </span>
-          ) : endGame ? (
-            <button
-              type="button"
-              onClick={endGame}
-              className="rounded-lg bg-rose-500 px-3 py-1 font-semibold"
-            >
-              그만하기
-            </button>
-          ) : null}
-        </div>
-      )}
+      <LiveBox
+        partly
+        className="flex w-full max-w-3xl flex-col gap-2 short-landscape:col-span-2"
+      >
+        {fair && shuffling && shuffling !== "wait" && !incident && (
+          <p
+            data-fair-notice="shuffling"
+            className="wrap-anywhere break-keep rounded-xl bg-black/50 px-3 py-1.5 text-center text-sm"
+          >
+            🔐{" "}
+            {shuffling === "redeal"
+              ? "바닥에 같은 달 넉 장이 깔려 다시 섞는 중…"
+              : "모두 함께 섞고 나누는 중…"}
+          </p>
+        )}
+        {fair && !over && (
+          <LateKeys
+            nameOf={(seat) => names[seat] ?? `${seat + 1}번 자리`}
+            className="rounded-xl bg-black/70 px-3 py-2"
+          />
+        )}
+        {fair && waiting.length > 0 && !incident && (
+          <div
+            data-fair-notice="offline"
+            className="wrap-anywhere flex flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-black/70 px-3 py-2 text-center text-sm"
+          >
+            {offlineText(waiting)}
+            {endVote && voteEnd ? (
+              <span className="flex items-center gap-1">
+                {endVote.voters.includes(me) &&
+                !endVote.votes.some((v) => v.seat === me) ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => voteEnd(true)}
+                      className="rounded-lg bg-rose-500 px-2 py-0.5 font-semibold"
+                    >
+                      그만하기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => voteEnd(false)}
+                      className="rounded-lg bg-white/15 px-2 py-0.5"
+                    >
+                      더 기다리기
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-xs opacity-70">
+                    {/* 글 하나로 두어야 수가 바뀔 때 숫자만 읽지 않는다 */}
+                    {`투표 ${endVote.votes.filter((v) => v.end).length}/${endVote.voters.length}`}
+                  </span>
+                )}
+              </span>
+            ) : endGame ? (
+              <button
+                type="button"
+                onClick={endGame}
+                className="rounded-lg bg-rose-500 px-3 py-1 font-semibold"
+              >
+                그만하기
+              </button>
+            ) : null}
+          </div>
+        )}
+      </LiveBox>
     </>
   );
 }

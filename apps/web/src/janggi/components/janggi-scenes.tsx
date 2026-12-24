@@ -16,9 +16,8 @@ import {
 } from "@game/janggi-engine";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-
-import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { RichText } from "@/components/tutorial/RichText";
 import { paced } from "@/game/settings";
 import { cn } from "@/lib/cn";
@@ -387,7 +386,7 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
           <RichText text={guess.ask} />
         </p>
       )}
-      <AnswerBox turn={picked} className="w-full">
+      <LiveBox turn={picked} className="w-full">
         {guess && result && (
           <div
             className={cn(
@@ -404,14 +403,14 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
             </p>
           </div>
         )}
-      </AnswerBox>
-      <AnswerBox turn={miss}>
+      </LiveBox>
+      <LiveBox turn={miss}>
         {miss > 0 && (
           <p className="text-rose-200 text-sm" data-follow-miss>
             이 예시에서 두는 수가 아니에요. 초록 고리를 보세요.
           </p>
         )}
-      </AnswerBox>
+      </LiveBox>
       <div className="flex w-full flex-col gap-1.5 text-sm">
         {notes.map((i) => (
           <p
@@ -514,13 +513,13 @@ export function FollowScene({ scenario }: { scenario: JanggiScene }) {
           ? `끝까지 따라 두었어요! 내 수 ${myCount}개`
           : `내 수 ${myDone + 1}/${myCount} · 초 차례예요`}
       </p>
-      <AnswerBox turn={miss}>
+      <LiveBox turn={miss}>
         {miss > 0 && (
           <p className="text-rose-200 text-sm" data-follow-miss>
             이 수순에서 두는 수가 아니에요. 「힌트」를 눌러 보세요.
           </p>
         )}
-      </AnswerBox>
+      </LiveBox>
       <div className="flex w-full flex-col gap-1.5 text-sm">
         {shownNotes.map(({ i, text }) => (
           <p key={i} className="leading-relaxed opacity-85">

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useFairBar } from "@/net/fair-bar";
 import { BoardOnlineAlerts } from "./OnlineAlerts";
@@ -21,13 +27,17 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
       />
     );
     const { container, rerender } = render(alerts(false));
-    const box = container.querySelector("[aria-live='polite']");
+    const box = container.querySelector(
+      "[data-connection-notices][aria-live='polite']",
+    );
     expect(box?.textContent).toBe("");
     // 감싼 칸이 줄을 차지하지 않게 하는 표시(`ALERT_SLOT`)
     expect(container.querySelector("[data-quiet]")).not.toBeNull();
 
     rerender(alerts(true));
-    expect(container.querySelector("[aria-live='polite']")).toBe(box);
+    expect(
+      container.querySelector("[data-connection-notices][aria-live='polite']"),
+    ).toBe(box);
     expect(box?.textContent).toBe("방장과 연결이 끊겼어요. 다시 연결하는 중…");
     expect(container.querySelector("[data-quiet]")).toBeNull();
   });
@@ -49,8 +59,7 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
   it("끝까지 확인하지 못했으면 무효 띠 대신 까닭만 적은 띠를 보인다", () => {
     const unchecked =
       "손님1님 기기가 카드를 열어 주지 않아 1판을 확인하지 못했어요.";
-    useFairBar.setState({ unchecked });
-    render(
+    const { container } = render(
       <BoardOnlineAlerts
         invalid={null}
         reconnecting={false}
@@ -58,8 +67,13 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
         onExit={() => {}}
       />,
     );
+    // 화면 읽기 도구가 읽게, 결과가 나오기 전부터 있던 상자에 글이 들어온다
+    const box = container.querySelector("[data-live-box]");
+    expect(box?.textContent).toBe("");
+    act(() => useFairBar.setState({ unchecked }));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe(unchecked);
+    expect(container.querySelector("[data-live-box]")).toBe(box);
+    expect(box?.textContent).toBe(unchecked);
   });
 
   it("앞 게임을 끝내지 않고 시작한 새 게임에서는 앞 게임이 무효라고 알리고, 닫으면 내린다", () => {

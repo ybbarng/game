@@ -3,7 +3,7 @@
 import { isRotation, parseMoves, solvedCube } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { AnswerBox } from "@/components/AnswerBox";
+import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
@@ -439,12 +439,12 @@ function FingerQuiz({
           !picked && "absolute size-0",
         )}
       >
-        <AnswerBox turn={picked}>
+        <LiveBox turn={picked}>
           {picked &&
             (right
               ? "맞아요! 실물로도 한 번 돌려 보세요."
               : "아쉬워요. 다시 골라 보세요.")}
-        </AnswerBox>
+        </LiveBox>
         {right && (
           <button
             type="button"
