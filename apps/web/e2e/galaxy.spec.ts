@@ -1,5 +1,6 @@
 import { GALAXY_LESSONS } from "../src/galaxy/tutorial";
 import { useTestSpeed } from "./fast";
+import { bannerPassed } from "./round-banner";
 import {
   endHeld,
   expect,
@@ -11,7 +12,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
-import { linesBreakAtSpaces } from "./word-wrap";
+import { renderedLinesAll } from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -173,7 +174,7 @@ test("은하 한 바퀴: 게임 목록에서 들어가 굴리고 사다가 기�
   });
   await expect(page.locator("[data-result-banner]")).toBeVisible();
   // 순위표는 띠가 사라진 뒤에 뜬다
-  await page.clock.resume();
+  await bannerPassed(page);
   await expect(over(page)).toBeVisible();
   await expect(status(page)).toHaveText(/기권|등/);
   await expect(page.locator("[data-standings]")).toBeVisible();
@@ -825,17 +826,16 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
     await page.getByRole("button", { name: lesson }).click();
     // 설명 둘: 문단마다 낱말 경계에서만 줄이 바뀐다
     for (const [i, title] of titles.entries()) {
-      const lines = page
+      const paragraphs = page
         .getByRole("heading", { name: title, exact: true })
         .locator("xpath=following-sibling::p");
-      await expect(lines.first()).toBeVisible();
-      for (const line of await lines.all()) {
-        const wrap = await linesBreakAtSpaces(line);
+      await expect(paragraphs.first()).toBeVisible();
+      const words = (s: string) => s.split(/\s+/).filter(Boolean);
+      for (const { lines, text } of await renderedLinesAll(paragraphs))
         expect(
-          wrap.lineWords,
-          `화면 줄 ${JSON.stringify(wrap.lines)}이 낱말 중간에서 끊겼다`,
-        ).toEqual(wrap.words);
-      }
+          lines.flatMap(words),
+          `화면 줄 ${JSON.stringify(lines)}이 낱말 중간에서 끊겼다`,
+        ).toEqual(words(text));
       if (SAVE_SCREENSHOTS)
         await page.screenshot({
           path: info.outputPath(`${shot}-explain-${i + 1}.png`),

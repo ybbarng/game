@@ -4,6 +4,7 @@ import { MINHWATU_LESSON_IDS } from "../src/minhwatu/tutorial";
 import { useTestSpeed } from "./fast";
 import { expectEndBoxFitsPhone } from "./hwatu-end";
 import { lookAway } from "./lobby-start";
+import { bannerPassed } from "./round-banner";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
 import { brokenWords } from "./word-wrap";
 
@@ -168,8 +169,7 @@ test("민화투: 목록에서 들어가 컴퓨터와 한 판을 끝까지 치고
   // 결과 띠가 먼저 뜨고, 띠가 사라진 뒤에야 점수표 상자가 뜬다(한꺼번에 뜨지 않는다)
   await expect(page.locator("[data-result-banner]")).toBeVisible();
   await expect(page.locator("[data-outcome]")).toHaveCount(0);
-  await page.clock.resume();
-  await expect(page.locator("[data-result-banner]")).toHaveCount(0);
+  await bannerPassed(page);
   await expect(page.locator("[data-outcome]")).toBeVisible();
   await expect(page.locator("[data-seat-score]")).toHaveCount(3);
   await noOverflow(page);
