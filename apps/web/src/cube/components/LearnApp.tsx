@@ -755,7 +755,9 @@ function LessonView({
                     : "bg-sky-500 font-semibold text-black",
                 )}
               >
-                다음 강: <KeepJosa text={next.title} /> →
+                <span>
+                  다음 강: <KeepJosa text={next.title} /> →
+                </span>
               </a>
             )}
           </>
