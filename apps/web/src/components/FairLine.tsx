@@ -3,7 +3,11 @@
 import type { GroupName } from "@game/fair-play";
 import type { Clock } from "@game/fair-play/clock";
 
-import { fairChange, useLobbyChange } from "@/components/rules/rule-change";
+import {
+  CHANGED_LOOK,
+  fairChange,
+  useLobbyChange,
+} from "@/components/lobby-change";
 import { useSettings } from "@/game/settings";
 import { cn } from "@/lib/cn";
 import type { LobbyState } from "@/net/protocol";
@@ -91,7 +95,7 @@ export function FairLine({
       data-fair-changed={lit || undefined}
       className={cn(
         "flex items-start gap-2 rounded-lg px-3 py-2 text-xs",
-        lit ? "bg-amber-300 text-black" : "bg-emerald-950/60",
+        lit ? CHANGED_LOOK : "bg-emerald-950/60",
       )}
     >
       {!isHost && (

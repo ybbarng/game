@@ -78,6 +78,7 @@ export function mightyRuleDiffs(rules: RuleSet): RuleDiff[] {
       const { key } = field;
       if (rules[key] !== standard[key] && !hasNoEffect(rules, key))
         diffs.push({
+          key,
           label: fieldText(field, rules.playerCount).label,
           value: onOff(rules[key]),
         });

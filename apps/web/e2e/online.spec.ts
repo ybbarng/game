@@ -154,6 +154,12 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
   await expect(list(guest)).toHaveText("표준 5마 · 5명");
 
   await host.getByRole("button", { name: "신촌 5마", exact: true }).click();
+  // 바뀐 것을 밝혀 두는 3초 안에 찍는다
+  await expect(list(guest)).toContainText("신촌 5마 · 5명");
+  await guest.screenshot({
+    path: test.info().outputPath("rules-changed.png"),
+    fullPage: true,
+  });
   for (const p of [host, guest]) {
     await expect(list(p)).toContainText("신촌 5마 · 5명");
     await expect(list(p).getByRole("heading")).toHaveText(
@@ -168,16 +174,22 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);
   }
-  await guest.screenshot({
-    path: test.info().outputPath("rules-changed.png"),
-    fullPage: true,
-  });
   // 바뀐 것은 참가자의 화면 낭독기에만 알린다
   const told = (p: Page, text: string) =>
     p.getByRole("status").filter({ hasText: text });
-  await expect(told(guest, "방장이 규칙을 바꿨어요.")).toContainText(
-    "최소 공약: 14.",
+  await expect(told(guest, "방장이 규칙을 신촌 5마로 바꿨어요.")).toHaveCount(
+    1,
   );
+  // 옵션 하나만 고치면 무엇이 바뀌었는지 짚어 준다
+  await host.getByRole("button", { name: "자세히 고치기" }).click();
+  await host.getByRole("switch", { name: /^첫 턴에 조커 내기/ }).click();
+  await host.getByRole("button", { name: "이 규칙으로" }).click();
+  await expect(told(guest, "첫 턴에 조커 내기: 켬.")).toHaveCount(1);
+  await guest.screenshot({
+    path: test.info().outputPath("rule-changed.png"),
+    fullPage: true,
+  });
+  await host.getByRole("button", { name: "신촌 5마", exact: true }).click();
   await host.getByRole("button", { name: "일반방으로" }).click();
   await expect(told(guest, "방장이 일반방으로 바꿨어요.")).toHaveCount(1);
   await expect(told(host, "방장이")).toHaveCount(0);

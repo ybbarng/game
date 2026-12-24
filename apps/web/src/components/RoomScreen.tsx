@@ -14,6 +14,7 @@ import { FairLine, RoomKindPicker } from "@/components/FairLine";
 import { HIT_AREA } from "@/components/hit-area";
 import { InviteLink } from "@/components/InviteLink";
 import { KeepJosa } from "@/components/KeepJosa";
+import { useLobbyChange } from "@/components/lobby-change";
 import {
   NameForm,
   NameInput,
@@ -24,7 +25,7 @@ import {
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
 import { RuleDiffList } from "@/components/rules/RuleDiffList";
-import { ruleChange, useLobbyChange } from "@/components/rules/rule-change";
+import { ruleChange } from "@/components/rules/rule-change";
 import {
   type RuleList,
   type RuleTexts,

@@ -13,7 +13,7 @@ import { useSettings } from "@/game/settings";
 import type { LobbyState } from "@/net/protocol";
 
 import { FairLine } from "./FairLine";
-import { CHANGE_SHOWN_MS } from "./rules/rule-change";
+import { CHANGE_SHOWN_MS } from "./lobby-change";
 
 afterEach(() => {
   cleanup();
@@ -55,6 +55,29 @@ describe("대기실: 방장이 방 종류를 바꾸면", () => {
     expect(lit()).toBe(true);
     room.wait(1);
     expect(lit()).toBe(false);
+  });
+
+  it("창을 가려 둔 동안에는 세지 않고, 다시 볼 때부터 3초 밝힌다", () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    const turn = (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    const room = lobby(true);
+    turn("hidden");
+    room.change(false);
+    room.wait(CHANGE_SHOWN_MS * 10);
+    turn("visible");
+    room.wait(CHANGE_SHOWN_MS - 1);
+    // 보다가 가렸다 돌아와도 다시 3초
+    turn("hidden");
+    room.wait(CHANGE_SHOWN_MS);
+    turn("visible");
+    room.wait(CHANGE_SHOWN_MS - 1);
+    expect(lit()).toBe(true);
+    room.wait(1);
+    expect(lit()).toBe(false);
+    visibility.mockRestore();
   });
 
   it("무엇으로 바뀌었는지 읽어 준다", () => {
