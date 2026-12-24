@@ -21,6 +21,7 @@ import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import {
   MissionOverlay,
   type MissionProps,
@@ -30,6 +31,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { omokKit } from "../kit";
+import { omokOnline } from "../online";
 import { OMOK_LEVELS, useOmokSettings, VARIANT_INFO } from "../settings";
 import { useOmok } from "../store";
 import { OmokBoard } from "./OmokBoard";
@@ -207,6 +209,7 @@ export function OmokGame({
               useStore={useOmokSettings}
               levels={OMOK_LEVELS}
               solo={!online && !mission}
+              rules={online ? ruleListOf(omokOnline, view.rules) : undefined}
               onQuit={
                 !gameOver && !online && !mission
                   ? () => submit(omokKit.quitAction ?? omokKit.retireAction)

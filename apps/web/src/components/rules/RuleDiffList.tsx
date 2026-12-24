@@ -1,3 +1,4 @@
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { wa } from "@/lib/josa";
 
 import { RichText } from "../tutorial/RichText";
@@ -20,7 +21,8 @@ export function RuleDiffList({ title, base, diffs }: RuleList) {
   return (
     <div data-rule-list className="flex flex-col gap-1.5 text-xs">
       <p className="opacity-70">
-        <RichText text={title} />
+        {/* 줄이 바뀌어도 「·」가 줄 첫머리에 오지 않게 한다 */}
+        <RichText text={title.replaceAll(" · ", NAME_DOT)} />
       </p>
       {base && diffs.length > 0 && (
         <h3 className="mt-1 font-semibold">

@@ -41,7 +41,9 @@ const shown = () =>
 
 /** 목록 위 규칙 이름 줄 */
 const title = () =>
-  document.querySelector("[data-rule-list] > p")?.textContent ?? "";
+  (
+    document.querySelector("[data-rule-list] > p")?.textContent ?? ""
+  ).replaceAll("\xa0", " ");
 
 describe("마이티: 표준 5마와 다른 옵션 목록", () => {
   it("표준 5마는 목록이 비어 있다", () => {

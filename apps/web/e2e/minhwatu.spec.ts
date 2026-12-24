@@ -2,6 +2,7 @@ import { HWATU_CARD_IDS } from "../src/hwatu/learn/ids";
 import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { MINHWATU_LESSON_IDS } from "../src/minhwatu/tutorial";
 import { useTestSpeed } from "./fast";
+import { expectEndBoxFitsPhone } from "./hwatu-end";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
 
 /*
@@ -279,6 +280,7 @@ test(
     await expect(guest.getByText(/\[검증\] 나 — 문제없음/)).toBeVisible({
       timeout: 20_000,
     });
+    await expectEndBoxFitsPhone(guest, info);
     expect(errors).toEqual([]);
   },
 );

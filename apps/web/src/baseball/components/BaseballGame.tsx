@@ -19,6 +19,7 @@ import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { RoundOutcome } from "@/components/RoundOutcome";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
 import {
   MISSION_PAD_TOP,
@@ -30,6 +31,7 @@ import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { baseballKit } from "../kit";
+import { baseballOnline } from "../online";
 import { mySecret, randomSecret, type SecretBook } from "../secret";
 import { baseballSession } from "../session";
 import { BASEBALL_LEVELS, useBaseballSettings } from "../settings";
@@ -448,6 +450,7 @@ export function BaseballGame({
             useStore={useBaseballSettings}
             levels={BASEBALL_LEVELS}
             solo={!online && !mission && !puzzle}
+            rules={online ? ruleListOf(baseballOnline, view.rules) : undefined}
             onQuit={
               !gameOver && !online && !mission
                 ? () =>

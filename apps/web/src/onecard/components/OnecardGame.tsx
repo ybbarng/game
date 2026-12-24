@@ -46,6 +46,7 @@ import { ResultBanner } from "@/components/ResultBanner";
 import { PANEL_BUTTONS, RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
 import { useRelayoutFade } from "@/components/relayout";
+import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlate } from "@/components/SeatPlate";
 import { SAFE_STAGE } from "@/components/safe-area";
 import { TableBar } from "@/components/TableBar";
@@ -79,6 +80,7 @@ import { useFairBar } from "@/net/fair-bar";
 
 import { fanFlipId, onecardDealPattern, planFx } from "../card-fx";
 import { isRedSuit, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
+import { onecardRoom } from "../online";
 import { ONECARD_LEVELS } from "../settings";
 import { ShoutPress } from "../shout-press";
 import { useOnecard } from "../store";
@@ -1249,6 +1251,7 @@ export function OnecardGame({
             <GameSettingsMenu
               onClose={() => setShowSettings(false)}
               tone="bg-[#0b1533]/95"
+              rules={online ? ruleListOf(onecardRoom, view.rules) : undefined}
               cards
             />
           )}
