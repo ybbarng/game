@@ -105,6 +105,44 @@ it("다시 이어진 방장이 화면을 주지 않아도 30초 뒤에는 받은
   expect(room.audits).toHaveLength(1);
 });
 
+it("그 30초 사이에 또 끊겼다 이어지면 끊긴 동안을 빼고 남은 시간만 더 기다린다", async () => {
+  const room = await openRoom();
+  await room.start();
+  const send = room.host.transport.send.bind(room.host.transport);
+  let ends = 0;
+  room.host.transport.send = (message, to) => {
+    if ((message as HostMessage).t === "audit") ends++;
+    if ((message as HostMessage).t !== "snapshot") send(message, to);
+  };
+  const states: string[] = [];
+  room.a.on("connection", (s) => states.push(s));
+  const drop = async () => {
+    room.net.disconnect("a");
+    await until(() => states.at(-1) === "reconnecting");
+  };
+  const back = async () => {
+    room.net.reconnect("a");
+    await until(() => states.at(-1) === "connected");
+  };
+  await drop();
+  await back();
+  room.host.abandon();
+  const guest = room.a as unknown as { earlyEnd: unknown };
+  await until(() => guest.earlyEnd !== null);
+  room.clock.advance(20_000);
+  await drop();
+  room.clock.advance(15_000);
+  // 이어진 방장은 끝 기록을 다시 보낸다
+  const first = guest.earlyEnd;
+  await back();
+  await until(() => ends === 2 && guest.earlyEnd !== first);
+  room.clock.advance(9_999);
+  expect(room.audits).toEqual([]);
+  room.clock.advance(1);
+  await until(() => room.audits.length > 0);
+  expect(room.audits).toHaveLength(1);
+});
+
 it("시작하기 전에 내보내면 결과를 알리지 않는다", async () => {
   const room = await openRoom();
   const seen = hear(room.a);
