@@ -263,10 +263,7 @@ export function bidValueGiven(
 /* ---------- 남은 카드 세기 ---------- */
 
 /** 엔진 상태에서 내가 못 본 카드: 남의 손과, 주공이 아니면 묻은 카드 */
-export function hiddenCards(
-  game: RecordGame,
-  rules: RuleSet = STANDARD,
-): Card[] {
+function hiddenCards(game: RecordGame, rules: RuleSet = STANDARD): Card[] {
   const { round } = replayGame(game, rules);
   return [
     ...round.hands.flatMap((h, seat) => (seat === ME ? [] : h)),

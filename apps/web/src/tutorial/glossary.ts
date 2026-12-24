@@ -53,7 +53,7 @@ export const GLOSSARY: readonly Term[] = [
     id: "kiruda",
     term: "기루다",
     meaning:
-      "그 판의 으뜸 무늬. 기루다 카드는 다른 무늬 카드를 모두 이긴다. 판마다 새로 정한다.",
+      "그 판의 으뜸 무늬. 기루다 카드는 다른 무늬 카드를 이긴다. 기루다보다 센 카드는 한 벌에 둘뿐이다. 판마다 새로 정한다.",
     aka: "기",
     general: "트럼프, 으뜸패",
     group: "basic",

@@ -212,7 +212,7 @@ export function election(
   return { state, events };
 }
 
-export function nextOf(
+function nextOf(
   p: Extract<ElectionProblem, { ask: "next" }>,
   rules: RuleSet = STANDARD,
 ): Next {
