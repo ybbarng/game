@@ -141,9 +141,9 @@ test(
       for (let guard = 0; guard < cards + 2; guard++)
         if (!(await playTurn(page))) break;
       // 결과 띠가 떠 있는 동안을 실제 시간으로 기다리지 않는다
-      await fastForwardUntil(page, () =>
-        page.getByRole("dialog", { name: "미션 성공" }).isVisible(),
-      );
+      const result = page.getByRole("dialog", { name: /^미션 (성공|실패)$/ });
+      await fastForwardUntil(page, () => result.isVisible());
+      await expect(result).toHaveAccessibleName("미션 성공");
       await next(page);
     }
     await expect(page.getByText("단원 완료!")).toBeVisible();

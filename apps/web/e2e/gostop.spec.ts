@@ -270,7 +270,7 @@ test(
 );
 
 test(
-  "고스톱: 방장이 방을 만들고 친구가 링크로 들어와 맞고 한 판을 치고, 같은 방에서 새 게임을 이어 친다(두 게임 모두 끝나면 검증)",
+  "고스톱: 방장이 방을 만들고 친구가 링크로 들어와 맞고 한 판을 치고, 같은 방에서 새 게임을 치다가 방장이 나간다(두 게임 모두 검증)",
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     // 데스크톱에서만 돌린다
@@ -364,6 +364,26 @@ test(
       async () =>
         (await hand(host).count()) < 10 && (await hand(guest).count()) < 10,
     );
+    // 총통이면 아무도 내지 않아 손패가 열 장 그대로다
+    if ((await hand(host).count()) < 10) {
+      // 한쪽의 손패 장수와 다른 쪽 화면의 뒷면 장수가 같고, 둘 다 열 장보다 적다
+      const backs = async (p: Page) =>
+        (await p
+          .getByRole("img", { name: /^뒷면 \d+장$/ })
+          .getAttribute("aria-label")) ?? "";
+      for (const [mine, other] of [
+        [host, guest],
+        [guest, host],
+      ] as const)
+        await expect
+          .poll(
+            async () =>
+              (await backs(other)) === `뒷면 ${await hand(mine).count()}장` &&
+              (await hand(mine).count()) < 10,
+            { timeout: 10_000, intervals: POLL },
+          )
+          .toBe(true);
+    }
     // 방장이 나가면 참가자는 더 기다리지 않고, 새 게임도 처음부터 따로 검증한다.
     await leaveOnline(host, "← 고스톱");
     await expect(verified).toHaveCount(2, { timeout: 10_000 });
