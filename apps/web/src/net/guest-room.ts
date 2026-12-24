@@ -330,15 +330,20 @@ export class RemoteMatch<
    * 새로고침 전에 보낸 행동을 되살린다. 기록에 든 것보다 하나 많으면 마지막 것은 결과를 못 받았다. 방장에게 닿지 않았을 수
    * 있으니 다시 보내고 결과를 기다린다(닿았으면 방장이 한 번만 처리한다). 기다리지 않으면 다른 행동을 골라 보낸 목록에 둘이
    * 남고, 판 끝에 기록과 어긋난다. `before`는 다시 보내기 전에 부른다(카드 열쇠를 다시 공개한다). false를 돌려주면 이제
-   * 보낼 수 없는 행동이라 목록에서 뺀다
+   * 보낼 수 없는 행동이라 목록에서 뺀다. `lost`는 남기지 못해 목록에 없는 앞 행동의 수(`FairSaved.lost`)
    */
   restore(
     sent: readonly SentAction[],
     before?: (action: ActionT, context: SentContext | undefined) => boolean,
+    lost = 0,
   ): void {
     this.outbox.push(...sent.map((s) => ({ ...s, saw: null })));
     const last = this.outbox.at(-1);
-    if (!last || this.mine === null || this.outbox.length !== this.mine + 1)
+    if (
+      !last ||
+      this.mine === null ||
+      lost + this.outbox.length !== this.mine + 1
+    )
       return;
     if (before?.(JSON.parse(last.action) as ActionT, last.context) === false) {
       this.outbox.pop();
@@ -540,6 +545,10 @@ export interface FairSaved {
   snapshots: Record<number, PartySnapshot>;
   /** 보낸 행동. 예전 판은 행동(JSON)만 남겼다 */
   sent: (SentAction | string)[];
+  /** 일반방: `sent` 앞에 있었지만 남기지 못한 행동의 수. 이 게임을 처음부터 빠짐없이 남겼으면 없다 */
+  lost?: number;
+  /** 게임이 끝난 뒤에 거절된 내 행동(`RemoteMatch.refusedAfterEnd`) */
+  refusedAfterEnd?: string;
   /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
@@ -834,6 +843,7 @@ export class GuestRoom<
     this.startFacts = null;
     this.startProblem = null;
     this.forgetEnd();
+    this.reloaded = false;
     this.fairStore?.clear();
     // 아무에게도 보내지 않은 비밀 값은 그대로 쓴다.
     if (!facts.revealed) return;
@@ -912,10 +922,13 @@ export class GuestRoom<
   }
   /** 방장과 한 번이라도 끊겼다(그동안 컴퓨터가 대신 둘 수 있다) */
   private everDisconnected = false;
-  /** 새로고침하기 전에 하던 게임의 번호. 남긴 것이 없어 모르면 "unknown" */
-  private reloadedIn: number | "unknown" | null;
-  /** 일반방: 새로고침하기 전에 보낸 행동이 남아 있지 않다 */
-  private movesLost = false;
+  /** 이 게임을 하다가 새로고침했다(남긴 것이 없어 모를 때도). 첫 화면을 받기 전이었으면 "early": 아직 보낸 행동이 없다 */
+  private reloaded: boolean | "early";
+  /**
+   * 일반방: 새로고침하기 전에 보냈지만 탭에 남지 않은 행동의 수. 이 게임을 처음부터 빠짐없이 남겼으면 null이고, 그때는
+   * 방장이 말하는 행동 수로 늘리지 않는다
+   */
+  private lostMoves: number | null = null;
   /** 받아들인 방장 발표로 만든 청구 묶음 행동(JSON, 받은 차례) */
   private readonly resolvedClaims: ClaimsResolved[] = [];
   /**
@@ -1049,10 +1062,9 @@ export class GuestRoom<
     this.testRandom = options.testRandom ?? null;
     this.secret = options.secret ?? this.newGameSecret(1);
     this.startFacts = options.startFacts ?? null;
-    this.reloadedIn =
-      options.token !== null && options.startFacts === undefined
-        ? "unknown"
-        : (this.startFacts?.gameNo ?? null);
+    this.reloaded = this.startFacts
+      ? this.startFacts.begun === true || "early"
+      : options.token !== null && options.startFacts === undefined;
     this.startUnheard =
       options.token !== null &&
       (options.startFacts === undefined ||
@@ -1571,6 +1583,8 @@ export class GuestRoom<
   private restoredSent: SentAction[] = [];
   /** 새로고침 전에 거절된 행동 */
   private restoredRejections: Rejection[] = [];
+  /** 새로고침 전에, 게임이 끝난 뒤 거절된 행동 */
+  private restoredRefusal: string | null = null;
   /** 마지막으로 이어진 뒤에 방장이 화면을 보냈다(방장이 대국을 가지고 있다) */
   private hostPlaying = false;
   /** 마지막으로 이어진 뒤에 내가 행동을 보냈다 */
@@ -1597,15 +1611,36 @@ export class GuestRoom<
     return this.testRandom?.secret(`guest/g${gameNo}`) ?? newSecret();
   }
 
+  /** 지금 하는 게임의 번호. 시작할 때 들은 값이 있으면 그 게임이다(돌아온 나에게 방장이 다른 번호를 말해도 바뀌지 않는다) */
+  private playing(): number {
+    return this.startFacts?.gameNo ?? this.gameNo;
+  }
+
   /** 이 게임에서 새로고침하기 전에 남긴 것 */
   private loadSaved(): FairSaved | null {
     const saved = this.fairStore?.load() ?? null;
-    return saved && (saved.gameNo ?? this.gameNo) === this.gameNo
+    return saved && (saved.gameNo ?? this.playing()) === this.playing()
       ? saved
       : null;
   }
 
+  /**
+   * 일반방: 새로고침하기 전에 보낸 행동을 되살리고, 남지 않은 것이 몇인지 정한다. `mine`은 방장이 말한 기록 속 내 행동
+   * 수다. 되살린 것 가운데 맨 끝 하나만 아직 기록에 없을 수 있다
+   */
+  private resumeMoves(mine = 0): void {
+    const saved = this.loadSaved();
+    this.restoreMoves(saved);
+    const whole = saved ? saved.lost === undefined : this.reloaded === "early";
+    if (whole) return;
+    const kept = this.restoredSent.length;
+    const least = Math.max(0, mine - kept);
+    const most = Math.max(0, mine - Math.max(0, kept - 1));
+    this.lostMoves = Math.min(Math.max(saved?.lost ?? least, least), most);
+  }
+
   private restoreMoves(saved: FairSaved | null): void {
+    this.restoredRefusal = saved?.refusedAfterEnd ?? null;
     this.restoredSent = (saved?.sent ?? []).map((s) =>
       typeof s === "string"
         ? { action: s, id: randomId(), screen: null, saw: null }
@@ -1622,9 +1657,13 @@ export class GuestRoom<
     if (!this.fairStore) return;
     if (!this.fair && (!this.match || this.lobby?.fair)) return;
     this.fairStore.save({
-      gameNo: this.gameNo,
+      gameNo: this.playing(),
       snapshots: this.fair?.device.snapshotAll() ?? {},
       sent: this.match ? [...this.match.outbox] : this.restoredSent,
+      ...(this.lostMoves === null ? {} : { lost: this.lostMoves }),
+      ...(this.match?.refusedAfterEnd
+        ? { refusedAfterEnd: this.match.refusedAfterEnd }
+        : {}),
       rejections: this.match
         ? [...this.match.rejections]
         : this.restoredRejections,
@@ -1691,14 +1730,10 @@ export class GuestRoom<
       this.match.receive(snapshot, mine, late);
       return;
     }
-    if (this.reloadedIn === this.gameNo || this.reloadedIn === "unknown") {
+    if (this.reloaded && !this.fair) {
       // 새로고침하는 사이 컴퓨터가 대신 뒀을 수 있다.
       this.everDisconnected = true;
-      if (!this.fair) {
-        const saved = this.loadSaved();
-        this.movesLost = saved === null;
-        this.restoreMoves(saved);
-      }
+      this.resumeMoves(mine);
     }
     this.match = new RemoteMatch<View, ActionT, Event>(
       this.seat,
@@ -1738,16 +1773,21 @@ export class GuestRoom<
       }),
     );
     this.match.rejections.push(...this.restoredRejections);
+    this.match.refusedAfterEnd = this.restoredRefusal;
     // 행동에는 카드의 자리 번호만 있다. 다른 판에서 보낸 행동의 열쇠를 다시 공개하면 이 판에서 아직 내지 않은 내 카드가
     // 열린다(방장이 `mine`을 줄여 말하면 그렇게 시킬 수 있다). 판이 넘어갔으면 그 행동은 쓸 곳이 없어 보내지도 않는다.
     // 예전 판이 남긴 행동은 어느 판 것인지 몰라 열쇠를 공개하지 않고 보내기만 한다.
     const { fair } = this;
-    this.match.restore(this.restoredSent, (action, context) => {
-      if (!fair || !context) return true;
-      if (context.deal !== fair.keyDeal()) return false;
-      fair.revealAgain(action);
-      return true;
-    });
+    this.match.restore(
+      this.restoredSent,
+      (action, context) => {
+        if (!fair || !context) return true;
+        if (context.deal !== fair.keyDeal()) return false;
+        fair.revealAgain(action);
+        return true;
+      },
+      this.lostMoves ?? 0,
+    );
     this.persistFair();
     const round = (snapshot.view as { roundNumber?: unknown }).roundNumber;
     this.firstRound = typeof round === "number" ? round : null;
@@ -2572,8 +2612,8 @@ export class GuestRoom<
     this.startAwaitsLobby = null;
     this.droppedCommit = null;
     this.everDisconnected = false;
-    this.reloadedIn = null;
-    this.movesLost = false;
+    this.reloaded = false;
+    this.lostMoves = null;
     this.resolvedClaims.length = 0;
     this.claimGaps.length = 0;
     this.resumedClaims = false;
@@ -2598,6 +2638,7 @@ export class GuestRoom<
     this.lastHostView = undefined;
     this.restoredSent = [];
     this.restoredRejections = [];
+    this.restoredRefusal = null;
     this.hostStopped = false;
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
@@ -2910,23 +2951,24 @@ export class GuestRoom<
       return { ok: false, reason: "다시 계산한 결과가 내가 본 화면과 달라요." };
     }
     // 기록 속 내 자리 행동이 내가 보낸 행동과 같아야 한다(방장의 바꿔치기, 모의 침투 A3).
-    // 끊긴 적이 있으면 그동안 컴퓨터가 대신 둔 수가 끼어 있을 수 있으므로, 내가 보낸 것이 빠짐없이 차례대로 들어 있는지만 본다.
+    // 끊긴 적이 있으면 그동안 컴퓨터가 대신 둔 수(`bot`, 위에서 다시 계산해 봤다)만 빼고 본다.
     // 개인 시간: 방장이 실은 쓴 시간(spent)과 방장 시계가 남긴 시간패는 내가 보낸 것이 아니라 빼고 본다.
-    const mineInLog = log
-      .filter(
-        (entry) =>
-          entry.seat === this.seat &&
-          this.kit.hostAction?.(entry.action) !== true,
-      )
-      .map((entry) => (timing ? timing.strip(entry.action) : entry.action))
-      .filter((action) => action !== null)
-      .map((action) => JSON.stringify(action));
+    const atMySeat = log.filter(
+      (entry) =>
+        entry.seat === this.seat && !isUnsigned(this.kit, entry.action),
+    );
+    const mineInLog = atMySeat
+      .filter((entry) => !(this.everDisconnected && entry.bot))
+      .map((entry) =>
+        JSON.stringify(timing ? timing.strip(entry.action) : entry.action),
+      );
+    /** 새로고침하기 전의 행동이 남아 있지 않으면 그 뒤에 보낸 것만 맨 끝에서 맞춰 본다 */
     const matches = (sent: readonly string[]): boolean => {
-      if (!this.everDisconnected)
-        return JSON.stringify(mineInLog) === JSON.stringify(sent);
-      let at = 0;
-      for (const action of mineInLog) if (action === sent[at]) at++;
-      return at === sent.length;
+      const from =
+        this.lostMoves === null
+          ? 0
+          : Math.max(0, mineInLog.length - sent.length);
+      return JSON.stringify(mineInLog.slice(from)) === JSON.stringify(sent);
     };
     const { sent, refusedAfterEnd } = this.match;
     const retired = endsWithRetire(log);
@@ -2945,14 +2987,15 @@ export class GuestRoom<
     if (!allLogged && (!cutOff || (decided && answer !== "gone")))
       return {
         ok: false,
-        reason: this.everDisconnected ? SENT_MISSING : SENT_MISMATCH,
+        reason:
+          this.everDisconnected && mineInLog.length <= sent.length
+            ? SENT_MISSING
+            : SENT_MISMATCH,
       };
-    // 컴퓨터가 대신 둔 수로 적히지 않은 것이 보낸 목록보다 많으면, 새로고침하기 전에 내가 보낸 것인지 알 수 없다.
+    // 보낸 목록보다 많은 것이 새로고침하기 전에 내가 한 것인지, 컴퓨터가 대신 뒀는지 알 수 없다.
     const forgotten =
-      this.movesLost &&
-      mineInLog.length -
-        log.filter((e) => e.seat === this.seat && e.bot === true).length >
-        sent.length;
+      this.lostMoves !== null &&
+      atMySeat.length > (allLogged ? sent.length : sent.length - 1);
     // 게임 중 받은 화면이 모두 다시 돌린 화면 중에 차례대로 있어야 한다(중간 화면 조작).
     let cursor = 0;
     for (const [i, seen] of this.match.seen.entries()) {
