@@ -2,6 +2,8 @@
 import { presetRules, type RuleSet, scoreRound } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
+import { goalName } from "@/game/terms";
+
 import { mightyRuleDiffs } from "./mighty-rule-diffs";
 import {
   BOOL_GROUPS,
@@ -56,7 +58,7 @@ describe("규칙 설정 화면", () => {
         .filter((f) => {
           const { label, hint } = fieldText(f, rules.playerCount);
           // 둘이 하는 판의 공약은 13까지다
-          return /프렌드|(?:[♠♥◆♣]|노기루다 |공약으로 )(?:1[4-9]|20)/.test(
+          return /프렌드|(?:[♠♥◆♣]\u00a0?|노기루다 |공약으로 )(?:1[4-9]|20)/.test(
             `${label} ${hint ?? ""}`,
           );
         })
@@ -65,6 +67,14 @@ describe("규칙 설정 화면", () => {
       expect.arrayContaining(["friend", "noKirudaAlways", "staticRun"]),
     );
     expect(wrong(presetRules("standard2"))).toEqual([]);
+  });
+
+  it("둘이 하는 규칙의 글은 공약을 카드 이름과 다르게 「♠ 8」로 띄운다", () => {
+    const goals = BOOL_GROUPS.flatMap((g) => g.fields).flatMap((f) => {
+      const { label, hint } = fieldText(f, 2);
+      return `${label} ${hint ?? ""}`.match(/[♠♥◆♣]\s?\d+/g) ?? [];
+    });
+    expect(goals).toEqual([goalName({ kiruda: "S", score: 8 }, 2)]);
   });
 
   it("둘이 할 때 상대가 프렌드면 이긴 턴이 몇이든 오가는 돈이 없다", () => {

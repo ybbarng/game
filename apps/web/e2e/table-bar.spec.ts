@@ -217,12 +217,44 @@ async function raiseDiamonds(page: Page) {
   for (let i = 0; i < 15 && (await up.isEnabled()); i++) await up.click();
 }
 
-for (const { style, text } of [
-  { style: "outline", text: "◆\u00a013" },
-  { style: "name", text: "다이아몬드\u00a013" },
+/** 칸 밖으로 나간 단추의 글. 가운데 맞춤이라 왼쪽으로 넘친 것은 `scrollWidth`에 잡히지 않아 자리를 직접 잰다 */
+const buttonsOutside = (row: Locator) =>
+  row.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return [...el.querySelectorAll("button")]
+      .filter((b) => {
+        const { left, right } = b.getBoundingClientRect();
+        return left < box.left - 0.5 || right > box.right + 0.5;
+      })
+      .map((b) => b.textContent);
+  });
+
+// 씨앗은 내 첫 차례에 딜미스를 부를 수 있는 패라 단추가 셋이다. 둘이 하는 판은 늘 안 보이는 카드를 고른다
+for (const { players, seed, style, bid: goal, bar: shown } of [
+  {
+    players: 2,
+    seed: 157,
+    style: "outline",
+    bid: "◆\u00a013턴 (풀다리)",
+    bar: "◆\u00a013턴",
+  },
+  {
+    players: 2,
+    seed: 157,
+    style: "name",
+    bid: "다이아몬드\u00a013턴 (풀다리)",
+    bar: "다이아몬드\u00a013턴",
+  },
+  {
+    players: 5,
+    seed: 6,
+    style: "name",
+    bid: "다이아몬드 20 (풀다리)",
+    bar: "다이아몬드 20",
+  },
 ])
   test(
-    `둘이 하는 마이티(무늬 표기 ${style}): 공약을 카드 이름과 다르게 띄워 쓰고, 가장 긴 공약도 좁은 휴대폰에 다 보인다`,
+    `마이티 ${players}명(무늬 표기 ${style}): 가장 긴 공약을 고르고 딜미스까지 있어도 좁은 휴대폰에 단추가 다 보인다`,
     { tag: "@only-phone-portrait" },
     async ({ page }, info) => {
       await page.setViewportSize({ width: 320, height: 640 });
@@ -232,35 +264,34 @@ for (const { style, text } of [
           version: 1,
         },
       });
-      await page.goto("/mighty?seed=7");
-      await startSolo(page, "표준 2마");
+      await page.goto(`/mighty?seed=${seed}`);
+      await startSolo(page, `표준 ${players}마`);
       const bid = page.getByRole("button", { name: /^출마/ });
       const hidden = page.getByRole("button", { name: "안 보이는 카드" });
       await expect(async () => {
         if (await hidden.isVisible()) await hidden.click();
         await expect(bid).toBeVisible({ timeout: 100 });
       }).toPass({ timeout: 60_000, intervals: [50] });
-      await page.screenshot({ path: info.outputPath("two-bid.png") });
+      await page.screenshot({ path: info.outputPath("bid-low.png") });
 
       await raiseDiamonds(page);
-      await page.screenshot({ path: info.outputPath("two-bid-13.png") });
-      // 화면 읽기 도구는 「13턴」으로 듣는다
-      expect(await bid.textContent()).toBe(`출마 ${text}턴 (풀다리)`);
-      // 글꼴이 15% 넓은 기기에서도 두 단추가 판 안에 들고, 「포 / 기」로 갈리지 않는다
-      const pass = page.getByRole("button", { name: "포기", exact: true });
+      await page.screenshot({ path: info.outputPath("bid-high.png") });
+      // 단추에 든 글(둘이 하면 화면에 안 보이는 「턴」까지)
+      expect(await bid.textContent()).toBe(`출마 ${goal}`);
+      // 글꼴이 15% 넓은 기기에서도 단추 셋이 칸 안에 들고, 「포 / 기」로 갈리지 않는다
       const row = bid.locator("xpath=..");
+      const others = row.getByRole("button", { name: /^(포기|딜미스)$/ });
+      await expect(others).toHaveCount(2);
       await widenText(row);
-      expect(await brokenWords(pass)).toEqual({ checked: 1, broken: [] });
-      expect(
-        await row.evaluate((el) => el.scrollWidth - el.clientWidth),
-      ).toBeLessThanOrEqual(0);
+      expect(await brokenWords(others)).toEqual({ checked: 2, broken: [] });
+      expect(await buttonsOutside(row)).toEqual([]);
 
       await bid.click();
       await expect(page.getByText("당선을 축하해요")).toBeVisible();
       const bar = barOf(page);
-      await expect(bar.locator("button").first()).toHaveText(`${text}턴`);
+      await expect(bar.locator("button").first()).toHaveText(shown);
       expect(await barProblems(bar, true)).toEqual([]);
-      await page.screenshot({ path: info.outputPath("two-won.png") });
+      await page.screenshot({ path: info.outputPath("won.png") });
     },
   );
 
