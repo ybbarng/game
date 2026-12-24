@@ -1774,112 +1774,123 @@ test("반송된 예측서 보관: 회차 카드로 들어와 새로 고르면 �
   await expect(page.locator("[data-kept-note]")).toHaveCount(0);
 });
 
-test("등록증 끌기: 가로는 민 방향으로 뒤집고 못 넘기면 제자리, 세로는 기울기만, 단추는 그대로", {
-  tag: "@no-phone-landscape",
-}, async ({ page }) => {
-  // PC와 휴대폰 세로로
-  // 끄는 동안 따라 도는 모습까지 보려고 움직임을 켠다. 판정은 각도 변수와 뒤집힘 표시로만(시간을 기다리지 않는다)
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/stardraw/demo#tour-id-card");
-  const screen = page.locator("[data-tour-screen][data-tour-ready]");
-  const stage = screen.locator("[data-idcard-stage]");
-  await expect(stage.locator("[data-idcard]")).toBeVisible({ timeout: 30_000 });
-  const turn = stage.locator(".sd-idcard-flip");
-  const angle = (name: "--ang" | "--rx") =>
-    turn.evaluate(
-      (el, n) => Number.parseFloat(el.style.getPropertyValue(n) || "0"),
-      name,
-    );
-  const box = (await stage.boundingBox()) as {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  /** 가운데에서 (fx, fy)만큼(카드 너비·높이 비율) 끈다. 떼기 전 할 일은 `during` */
-  const drag = async (fx: number, fy: number, during?: () => Promise<void>) => {
-    await page.mouse.move(cx, cy);
-    await page.mouse.down();
-    await page.mouse.move(cx + box.width * fx, cy + box.height * fy, {
-      steps: 5,
+test(
+  "등록증 끌기: 가로는 민 방향으로 뒤집고 못 넘기면 제자리, 세로는 기울기만, 단추는 그대로. 등록증을 내밀면 본인 확인과 열쇠 꺼내기",
+  {
+    tag: "@no-phone-landscape",
+  },
+  async ({ page }, info) => {
+    // PC와 휴대폰 세로로
+    // 끄는 동안 따라 도는 모습까지 보려고 움직임을 켠다. 판정은 각도 변수와 뒤집힘 표시로만(시간을 기다리지 않는다)
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/stardraw/demo#tour-id-card");
+    const screen = page.locator("[data-tour-screen][data-tour-ready]");
+    const stage = screen.locator("[data-idcard-stage]");
+    await expect(stage.locator("[data-idcard]")).toBeVisible({
+      timeout: 30_000,
     });
-    await during?.();
-    await page.mouse.up();
-  };
+    const turn = stage.locator(".sd-idcard-flip");
+    const angle = (name: "--ang" | "--rx") =>
+      turn.evaluate(
+        (el, n) => Number.parseFloat(el.style.getPropertyValue(n) || "0"),
+        name,
+      );
+    const box = (await stage.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    /** 가운데에서 (fx, fy)만큼(카드 너비·높이 비율) 끈다. 떼기 전 할 일은 `during` */
+    const drag = async (
+      fx: number,
+      fy: number,
+      during?: () => Promise<void>,
+    ) => {
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx + box.width * fx, cy + box.height * fy, {
+        steps: 5,
+      });
+      await during?.();
+      await page.mouse.up();
+    };
 
-  // 조금 밀면 민 만큼 돌고(너비 20% = 26도) 떼면 제자리
-  await drag(0.2, 0, async () => {
-    await expect.poll(() => angle("--ang")).toBeGreaterThan(20);
-    expect(await angle("--ang")).toBeLessThan(32);
-  });
-  await expect(turn).not.toHaveAttribute("data-flipped");
-  expect(await angle("--ang")).toBe(0);
-
-  // 문턱을 넘겨 오른쪽으로 밀면 오른쪽으로(+180) 뒤집힌다
-  await drag(0.5, 0);
-  await expect(turn).toHaveAttribute("data-flipped", "");
-  expect(await angle("--ang")).toBe(180);
-  await expect(screen.locator("[data-key-mask]")).toBeVisible();
-  // 뒷면에서 왼쪽으로 밀면 왼쪽으로 돌아 앞면, 한 번 더 왼쪽이면 -180(각이 쌓인다)
-  await drag(-0.5, 0);
-  await expect(turn).not.toHaveAttribute("data-flipped");
-  expect(await angle("--ang")).toBe(0);
-  await drag(-0.5, 0);
-  await expect(turn).toHaveAttribute("data-flipped", "");
-  expect(await angle("--ang")).toBe(-180);
-  // 「앞면 보기」 단추는 그대로
-  await page.locator("[data-flip-card]").click();
-  await expect(turn).not.toHaveAttribute("data-flipped");
-  expect(await angle("--ang")).toBe(0);
-
-  // 세로로 크게 끌어도 위아래로 기울 뿐(최대 22도) 뒤집히지 않는다
-  await drag(0, 0.45, async () => {
-    await expect.poll(() => angle("--rx")).toBeLessThan(-10);
-    expect(await angle("--rx")).toBeGreaterThanOrEqual(-22);
+    // 조금 밀면 민 만큼 돌고(너비 20% = 26도) 떼면 제자리
+    await drag(0.2, 0, async () => {
+      await expect.poll(() => angle("--ang")).toBeGreaterThan(20);
+      expect(await angle("--ang")).toBeLessThan(32);
+    });
+    await expect(turn).not.toHaveAttribute("data-flipped");
     expect(await angle("--ang")).toBe(0);
-  });
-  await expect(turn).not.toHaveAttribute("data-flipped");
-  expect(await angle("--rx")).toBe(0);
 
-  // 주소 단추 위에서 시작해 끌면 단추가 눌리지 않고, 짧게 누르면 눌린다
-  const address = stage.getByRole("button", { name: /^주소:/ });
-  const at = (await address.boundingBox()) as { x: number; y: number };
-  await page.mouse.move(at.x + 4, at.y + 4);
-  await page.mouse.down();
-  await page.mouse.move(at.x + 40, at.y + 4, { steps: 4 });
-  await page.mouse.up();
-  await expect(screen.locator("[data-full-address]")).toHaveCount(0);
-  await address.click();
-  await expect(screen.locator("[data-full-address]")).toBeVisible();
-  // 카드를 짧게 누르면 본인 확인(둘러보기는 확인을 바로 통과시킨다)
-  await stage.locator("[data-idcard]").click({ position: CARD_TAP });
-  // 본인 확인은 신분증 제시 틀: 아래에서 올라온 등록증을 내밀면(Enter도 같다) 확인, 연출이 끝나면 카드에 확인됨.
-  // 끌기 판정이 끝났으니 여기부터 연출은 실제 시간으로 기다리지 않는다(CSS 20배, 타이머는 시계로 빨리 감기)
-  await pressWhenShown(
-    page,
-    page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
-  );
-  await fastForwardUntil(page, () =>
-    stage.locator("[data-owner-ok]").isVisible(),
-  );
-  await expect(stage.locator("[data-owner-ok]")).toBeVisible();
-  // 뒷면 열쇠 꺼내기도 같은 틀: 가린 줄을 누르고 등록증을 내밀면 열쇠가 보인다
-  await page.locator("[data-flip-card]").click();
-  await expect(screen.locator("[data-public-key]")).toHaveCount(0);
-  await screen.locator("[data-key-mask]").click();
-  await pressWhenShown(
-    page,
-    page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
-  );
-  await fastForwardUntil(page, () =>
-    screen.locator("[data-public-key]").isVisible(),
-  );
-  await expect(screen.locator("[data-public-key]")).toHaveText(
-    /^04[0-9a-f]{128}$/,
-  );
-});
+    // 문턱을 넘겨 오른쪽으로 밀면 오른쪽으로(+180) 뒤집힌다
+    await drag(0.5, 0);
+    await expect(turn).toHaveAttribute("data-flipped", "");
+    expect(await angle("--ang")).toBe(180);
+    await expect(screen.locator("[data-key-mask]")).toBeVisible();
+    // 뒷면에서 왼쪽으로 밀면 왼쪽으로 돌아 앞면, 한 번 더 왼쪽이면 -180(각이 쌓인다)
+    await drag(-0.5, 0);
+    await expect(turn).not.toHaveAttribute("data-flipped");
+    expect(await angle("--ang")).toBe(0);
+    await drag(-0.5, 0);
+    await expect(turn).toHaveAttribute("data-flipped", "");
+    expect(await angle("--ang")).toBe(-180);
+    // 「앞면 보기」 단추는 그대로
+    await page.locator("[data-flip-card]").click();
+    await expect(turn).not.toHaveAttribute("data-flipped");
+    expect(await angle("--ang")).toBe(0);
+
+    // 세로로 크게 끌어도 위아래로 기울 뿐(최대 22도) 뒤집히지 않는다
+    await drag(0, 0.45, async () => {
+      await expect.poll(() => angle("--rx")).toBeLessThan(-10);
+      expect(await angle("--rx")).toBeGreaterThanOrEqual(-22);
+      expect(await angle("--ang")).toBe(0);
+    });
+    await expect(turn).not.toHaveAttribute("data-flipped");
+    expect(await angle("--rx")).toBe(0);
+
+    // 주소 단추 위에서 시작해 끌면 단추가 눌리지 않고, 짧게 누르면 눌린다
+    const address = stage.getByRole("button", { name: /^주소:/ });
+    const at = (await address.boundingBox()) as { x: number; y: number };
+    await page.mouse.move(at.x + 4, at.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 40, at.y + 4, { steps: 4 });
+    await page.mouse.up();
+    await expect(screen.locator("[data-full-address]")).toHaveCount(0);
+    await address.click();
+    await expect(screen.locator("[data-full-address]")).toBeVisible();
+    // 카드를 짧게 누르면 본인 확인(둘러보기는 확인을 바로 통과시킨다)
+    await stage.locator("[data-idcard]").click({ position: CARD_TAP });
+    // 본인 확인은 신분증 제시 틀: 아래에서 올라온 등록증을 내밀면(Enter도 같다) 확인, 연출이 끝나면 카드에 확인됨.
+    // 끌기 판정이 끝났으니 여기부터 연출은 실제 시간으로 기다리지 않는다(CSS 20배, 타이머는 시계로 빨리 감기)
+    await pressWhenShown(
+      page,
+      page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
+    );
+    await fastForwardUntil(page, () =>
+      stage.locator("[data-owner-ok]").isVisible(),
+    );
+    await expect(stage.locator("[data-owner-ok]")).toBeVisible();
+    // 뒷면 열쇠 꺼내기도 같은 틀: 가린 줄을 누르고 등록증을 내밀면 열쇠가 보인다. 틀은 위에서 두 크기로 보았으니 PC에서만
+    if (info.project.name !== "desktop") return;
+    await page.locator("[data-flip-card]").click();
+    await expect(screen.locator("[data-public-key]")).toHaveCount(0);
+    await screen.locator("[data-key-mask]").click();
+    await pressWhenShown(
+      page,
+      page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
+    );
+    await fastForwardUntil(page, () =>
+      screen.locator("[data-public-key]").isVisible(),
+    );
+    await expect(screen.locator("[data-public-key]")).toHaveText(
+      /^04[0-9a-f]{128}$/,
+    );
+  },
+);
 
 test(
   "입상 축하: 맞은 내 별로 나만의 별자리, 1~3등은 입상 직인, 5등은 가볍게",
