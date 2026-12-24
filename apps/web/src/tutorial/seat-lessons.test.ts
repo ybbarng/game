@@ -8,6 +8,8 @@ import {
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
+import { cardLabel } from "@/game/terms";
+
 import { guessMissesEnough } from "./option-shortcuts";
 import { elected, seatAnswer, sendOut, settled } from "./seat-answers-suite";
 import {
@@ -301,6 +303,18 @@ describe("글", () => {
       "none",
       "player",
     ]);
+  });
+
+  it("프렌드 문제: 손 열 장과 묻은 석 장은 그 판의 서로 다른 카드이고, 물음이 묻은 카드를 그대로 말한다", () => {
+    for (const p of SEAT_PROBLEMS.friend) {
+      if (p.ask !== "friend") throw new Error("프렌드 문제가 아니다");
+      const mine = new Set([...p.hand, ...p.buried]);
+      expect([p.hand.length, p.buried.length, mine.size]).toEqual([10, 3, 13]);
+      expect(deckFor(seatRules(p.players))).toEqual(
+        expect.arrayContaining([...mine]),
+      );
+      expect(p.setting).toContain(p.buried.map(cardLabel).join("·"));
+    }
   });
 
   it("여섯 명과 일곱 명 판의 처음 바닥 카드 장수는 글과 같다", () => {

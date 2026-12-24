@@ -108,9 +108,8 @@ export function seatAnswer(p: SeatProblem, rules: RuleSet): unknown {
       );
     }
     case "friend": {
-      const rest = deckFor(rules).filter((c) => !p.hand.includes(c));
-      const discarded = rest.filter((c) => !p.choices.includes(c)).slice(0, 3);
-      const others = rest.filter((c) => !discarded.includes(c));
+      const mine = [...p.hand, ...p.buried];
+      const others = deckFor(rules).filter((c) => !mine.includes(c));
       const state = createScenario({
         rules,
         phase: "friend",
@@ -119,7 +118,7 @@ export function seatAnswer(p: SeatProblem, rules: RuleSet): unknown {
         hands: Array.from({ length: rules.playerCount }, (_, seat) =>
           seat === 0 ? [...p.hand] : others.splice(0, 10),
         ),
-        discarded,
+        discarded: [...p.buried],
       });
       const decision = decisionFor(state, 0);
       if (decision?.kind !== "friend") throw new Error("프렌드 차례가 아니다");

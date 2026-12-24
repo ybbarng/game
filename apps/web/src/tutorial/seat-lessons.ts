@@ -94,6 +94,7 @@ export type SeatProblem = {
       /** 주공인 내가 프렌드로 부를 수 있는 카드. 첫째가 정답 */
       ask: "friend";
       hand: readonly Card[];
+      buried: readonly Card[];
       choices: readonly Card[];
     }
   | ({ ask: "base"; goal: number; points: number } & Numbers)
@@ -165,11 +166,12 @@ export const SEAT_PROBLEMS: Record<
       ask: "friend",
       players: 4,
       concept: "jokerFriend",
-      setting: "나는 기루다 ♥로 주공이 됐고, 카드를 묻은 뒤예요.",
+      setting: "나는 기루다 ♥로 주공이 됐고, ◆7·♣9·♣10을 묻었어요.",
       hand: ["SA", "SK", "HK", "HJ", "H9", "H7", "DA", "D6", "CK", "C8"],
+      buried: ["D7", "C9", "C10"],
       choices: ["HA", "JK", "SA"],
       explain:
-        "네 명 판에서는 조커를 프렌드로 부를 수 없어요. ♠A는 내 손에 있어서 부를 수 없어요. 남은 ♥A를 부를 수 있어요.",
+        "네 명 판에서는 조커를 프렌드로 부를 수 없어요. ♠A는 내 손에 있어서 부를 수 없어요. ♥A는 내 손에도 묻은 카드에도 없어서 부를 수 있어요.",
     },
   ],
   share: [
@@ -285,7 +287,7 @@ export const SEAT_PROBLEMS: Record<
       players: 6,
       concept: "share",
       setting:
-        "한 사람이 빠진 뒤 한 판이에요. 프렌드가 있는 여당이 이겼어요. 야당은 한 사람마다 5점을 내요.",
+        "한 사람이 빠지고 판을 끝까지 했어요. 프렌드가 있는 여당이 이겼어요. 야당은 한 사람마다 5점을 내요.",
       each: 5,
       friend: true,
       choices: [5, 10, 15],
