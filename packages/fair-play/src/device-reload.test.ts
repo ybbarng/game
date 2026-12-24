@@ -11,10 +11,14 @@ import {
 
 const IDS = [0, 1, 2];
 
-/** 1번 기기가 `stage`의 덱을 보내자마자 탭이 닫힌다. 그 덱은 `reached`의 기기에만 닿고, 1번이 새로고침해 돌아온다 */
+/**
+ * 1번 기기가 `stage`의 덱을 보내자마자 탭이 닫힌다. 그 덱은 `reached`의 기기에만 닿고, 1번이 새로고침해 돌아온다. `first`면
+ * 방장이 그 덱을 앞사람 덱보다 먼저 받아 그 차례로 돌려준다
+ */
 async function reloadAfterSending(
   stage: "shuffle" | "relock",
   reached: readonly number[],
+  first = false,
 ) {
   const said: [FairWire, number][] = [];
   const problems: string[] = [];
@@ -42,7 +46,7 @@ async function reloadAfterSending(
   await settle();
   if (!lost || !saved) throw new Error("보낸 덱이나 남긴 것이 없다");
   // 방장은 받은 것을 돌아온 사람에게 다시 보내 줄 목록에 넣는다
-  if (reached.includes(0)) said.push([lost, 1]);
+  if (reached.includes(0)) said.splice(first ? 0 : said.length, 0, [lost, 1]);
   for (const id of reached) devices[id]?.receive(lost, 1);
   await settle();
 
@@ -90,12 +94,16 @@ async function expectHonest({
 it.each([
   ["shuffle", "아무에게도 닿지 않았으면", []],
   ["shuffle", "다른 참가자에게만 닿았으면", [2]],
+  ["shuffle", "방장에게만 닿았으면", [0]],
+  ["shuffle", "방장에게만, 앞사람 덱보다 먼저 닿았으면", [0], true],
   ["relock", "아무에게도 닿지 않았으면", []],
   ["relock", "다른 참가자에게만 닿았으면", [2]],
+  ["relock", "방장에게만 닿았으면", [0]],
+  ["relock", "방장에게만, 앞사람 덱보다 먼저 닿았으면", [0], true],
 ] as const)(
   "%s 단계의 덱이 %s, 새로고침한 뒤 글자까지 같은 덱을 다시 보내 이어 가고 아무도 의심받지 않는다",
-  async (stage, _reached, reached) => {
-    const room = await reloadAfterSending(stage, reached);
+  async (stage, _reached, reached, first?: boolean) => {
+    const room = await reloadAfterSending(stage, reached, first);
     expect(JSON.stringify(room.again[0])).toBe(JSON.stringify(room.lost));
     await expectHonest(room);
   },
