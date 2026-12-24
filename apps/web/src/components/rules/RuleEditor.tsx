@@ -16,6 +16,7 @@ import {
   CARD_FIELDS,
   DEAL_MISS_FIELDS,
   fieldText,
+  isShownInEditor,
   LOSE_SCORING,
   LOSE_SCORING_TITLE,
   MIN_GOAL_LABEL,
@@ -223,26 +224,30 @@ export function RuleEditor({
 
       {BOOL_GROUPS.map((group) => (
         <Section key={group.title} title={group.title}>
-          {group.fields.map((f) => (
-            <Fragment key={f.key}>
-              <Toggle
-                checked={rules[f.key]}
-                onChange={(v) => set(f.key, v)}
-                {...fieldText(f, rules.playerCount)}
-              />
-              {f.key === "doubleForReverseRun" && rules[f.key] && (
-                <div className="mt-1 mb-2 pl-3">
-                  <p className="mb-1 text-xs opacity-60">{REVERSE_RUN_LABEL}</p>
-                  <Choice
-                    label={REVERSE_RUN_LABEL}
-                    value={rules.reverseRunCondition}
-                    options={reverseRunOptions(rules.playerCount)}
-                    onChange={(v) => set("reverseRunCondition", v)}
-                  />
-                </div>
-              )}
-            </Fragment>
-          ))}
+          {group.fields
+            .filter((f) => isShownInEditor(f.key, rules, initial))
+            .map((f) => (
+              <Fragment key={f.key}>
+                <Toggle
+                  checked={rules[f.key]}
+                  onChange={(v) => set(f.key, v)}
+                  {...fieldText(f, rules.playerCount)}
+                />
+                {f.key === "doubleForReverseRun" && rules[f.key] && (
+                  <div className="mt-1 mb-2 pl-3">
+                    <p className="mb-1 text-xs opacity-60">
+                      {REVERSE_RUN_LABEL}
+                    </p>
+                    <Choice
+                      label={REVERSE_RUN_LABEL}
+                      value={rules.reverseRunCondition}
+                      options={reverseRunOptions(rules.playerCount)}
+                      onChange={(v) => set("reverseRunCondition", v)}
+                    />
+                  </div>
+                )}
+              </Fragment>
+            ))}
         </Section>
       ))}
 

@@ -14,6 +14,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RuleEditor } from "./RuleEditor";
+import { BOOL_GROUPS } from "./rule-fields";
 
 afterEach(cleanup);
 
@@ -40,24 +41,87 @@ function applyAfter(preset: RulePresetId, ...players: number[]): RuleSet {
 }
 
 describe("옵션 화면에서 인원 바꾸기", () => {
-  it("둘로 바꾸면 최소 공약이 이길 턴 수(7)가 된다", () => {
-    expect(applyAfter("standard5", 2)).toEqual({
-      ...presetRules("standard5"),
+  it("둘로 바꾸면 최소 공약이 이길 턴 수(7)가 되고, 프렌드 제도와 묻은 점수 카드가 꺼진다", () => {
+    // 신촌 5마는 둘 다 켜져 있다
+    expect(applyAfter("sinchon5", 2)).toEqual({
+      ...presetRules("sinchon5"),
       playerCount: 2,
       minGoal: 7,
+      friend: false,
+      discardedPointsToOpposition: false,
     });
   });
 
-  it("둘에서 바꾸면 그 인원 표준 규칙의 최소 공약이 된다", () => {
+  it("둘에서 바꾸면 최소 공약과 프렌드 제도가 그 인원 표준 규칙과 같아진다", () => {
     expect(applyAfter("standard2", 4)).toEqual({
       ...presetRules("standard2"),
       playerCount: 4,
       minGoal: 14,
+      friend: true,
     });
+    cleanup();
+    expect(applyAfter("standard2", 3).friend).toBe(false);
   });
 
   it("세 명부터는 고른 최소 공약을 그대로 둔다", () => {
     expect(applyAfter("standard4", 3, 6).minGoal).toBe(14);
+  });
+});
+
+describe("둘이 할 때 뜻이 없는 옵션", () => {
+  /** 화면에 보이는 켜고 끄는 옵션의 이름 */
+  const shown = () => {
+    const texts = screen.getAllByRole("switch").map((s) => s.textContent ?? "");
+    return BOOL_GROUPS.flatMap((g) => g.fields.map((f) => f.label)).filter(
+      (label) => texts.some((text) => text.startsWith(label)),
+    );
+  };
+  const open = (rules: RuleSet) =>
+    render(
+      <RuleEditor initial={rules} onApply={() => {}} onClose={() => {}} />,
+    );
+  const FRIEND_ONLY = [
+    "조커 프렌드 허용",
+    "프렌드가 득점하면 바로 공개",
+    "다음 판 딜러는 프렌드",
+    "노프렌드 승리 2배",
+  ];
+
+  it("프렌드, 묻은 점수 카드, 자리 섞기, 25까지 부르기를 숨기고, 인원을 늘리면 다시 보인다", () => {
+    open(presetRules("standard5"));
+    const five = shown();
+    const players = screen.getByRole("combobox", { name: "인원" });
+    fireEvent.change(players, { target: { value: "2" } });
+    const two = shown();
+    expect(five.filter((name) => !two.includes(name))).toEqual(
+      expect.arrayContaining([
+        "프렌드 제도",
+        "묻은 점수 카드는 야당 몫",
+        "판마다 자리 섞기",
+        "25까지 부르기",
+        ...FRIEND_ONLY,
+      ]),
+    );
+    fireEvent.change(players, { target: { value: "3" } });
+    expect(shown()).toEqual(five);
+  });
+
+  it("규칙 문자열로 켜 둔 채 열면 끌 수 있게 보이고, 꺼도 사라지지 않는다", () => {
+    open({
+      ...presetRules("standard2"),
+      friend: true,
+      discardedPointsToOpposition: true,
+    });
+    expect(shown()).toEqual(
+      expect.arrayContaining([
+        "프렌드 제도",
+        "묻은 점수 카드는 야당 몫",
+        ...FRIEND_ONLY,
+      ]),
+    );
+    fireEvent.click(screen.getByRole("switch", { name: /^프렌드 제도/ }));
+    expect(shown()).toContain("프렌드 제도");
+    expect(shown()).not.toContain("노프렌드 승리 2배");
   });
 });
 

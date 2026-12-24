@@ -10,18 +10,55 @@ import {
 
 /**
  * 인원만 바꾼 규칙. 둘이 하는 판의 공약은 점수 카드 장수가 아니라 이길 턴 수라, 둘로 바꾸거나 둘에서 바꾸면 최소 공약도
- * 그 인원 표준 규칙의 값으로 맞춘다. 세 명부터는 공약의 뜻이 같아 고른 값을 그대로 둔다
+ * 그 인원 표준 규칙의 값으로 맞춘다. 프렌드 제도도 함께 맞춘다: 둘이 할 때 상대가 프렌드면 야당이 없어, 늘 이기고
+ * 오가는 돈이 없다. 세 명부터는 뜻이 같아 고른 값을 그대로 둔다
  */
 export function withPlayers(rules: RuleSet, playerCount: number): RuleSet {
   const next = { ...rules, playerCount };
   if ((rules.playerCount === 2) === (playerCount === 2)) return next;
-  const standard = presetRules(`standard${playerCount}` as RulePresetId);
-  return { ...next, minGoal: standard.minGoal };
+  const { minGoal, friend } = presetRules(
+    `standard${playerCount}` as RulePresetId,
+  );
+  return {
+    ...next,
+    minGoal,
+    friend,
+    discardedPointsToOpposition:
+      playerCount !== 2 && rules.discardedPointsToOpposition,
+  };
 }
 
 type BoolKey = {
   [K in keyof RuleSet]: RuleSet[K] extends boolean ? K : never;
 }[keyof RuleSet];
+
+/**
+ * 옵션 화면에 보일 옵션인가. 둘이 할 때 뜻이 없는 것은 숨긴다. 묻은 점수 카드는 둘이면 이긴 턴 수에 카드 장수를
+ * 더하는 셈이라 뜻이 없다. 다만 규칙 문자열로 켜 둔 채 연(`opened`) 것은 끌 수 있게 보인다
+ */
+export function isShownInEditor(
+  key: BoolKey,
+  rules: RuleSet,
+  opened: RuleSet,
+): boolean {
+  if (rules.playerCount !== 2) return true;
+  switch (key) {
+    case "friend":
+    case "discardedPointsToOpposition":
+      return opened.playerCount === 2 && opened[key];
+    case "jokerFriend":
+    case "revealFriendOnScore":
+    case "friendLeadsNextRound":
+    case "doubleForNoFriend":
+      return rules.friend;
+    // 섞을 자리가 없고, 가장 높은 공약은 늘 13이다(`maxGoal`)
+    case "randomSeat":
+    case "highGoal":
+      return false;
+    default:
+      return true;
+  }
+}
 
 interface FieldText {
   label: string;
@@ -59,8 +96,11 @@ export const REVERSE_RUN_LABEL = "백런 조건";
 export const WIN_SCORING_TITLE = "여당이 이겼을 때 점수";
 export const LOSE_SCORING_TITLE = "야당이 이겼을 때 점수";
 
-const STATIC_RUN_HINT =
-  "점수 계산식 대신 20점에서 시작해요. 런 2배는 하지 않고, 노기루다와 노프렌드 2배는 켜 두었으면 그대로 곱해요.";
+const staticRunHint = (kept: string) =>
+  `점수 계산식 대신 20점에서 시작해요. 런 2배는 하지 않고, ${kept} 2배는 켜 두었으면 그대로 곱해요.`;
+
+const NO_KIRUDA_ALWAYS =
+  "선거 내내 노기루다 공약을 숫자가 1 큰 기루다 공약과 같게 쳐요.";
 
 /** 둘 다 켜면 선언한 런의 조건만 쓴다(`scoreRound`) */
 const INSTEAD_OF_RUN = "켜면 위의 「런 2배」 대신 이 조건을 써요.";
@@ -163,7 +203,11 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "noKirudaAlways",
         label: "노기루다는 늘 1 적게 쳐요",
-        hint: "선거 내내 노기루다 공약을 숫자가 1 큰 기루다 공약과 같게 쳐요. 그래서 ♠15 다음에 노기루다 15를 부를 수 있어요.",
+        hint: `${NO_KIRUDA_ALWAYS} 그래서 ♠15 다음에 노기루다 15를 부를 수 있어요.`,
+        // 둘이면 가장 높은 공약이 13이다
+        two: {
+          hint: `${NO_KIRUDA_ALWAYS} 그래서 ♠8 다음에 노기루다 8을 부를 수 있어요.`,
+        },
       },
     ],
   },
@@ -254,8 +298,10 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "staticRun",
         label: "런이면 기본 점수는 20",
-        hint: `여당이 점수 카드 20장을 다 가져오면, ${STATIC_RUN_HINT}`,
-        two: { hint: `주공이 13턴을 모두 이기면, ${STATIC_RUN_HINT}` },
+        hint: `여당이 점수 카드 20장을 다 가져오면, ${staticRunHint("노기루다와 노프렌드")}`,
+        two: {
+          hint: `주공이 13턴을 모두 이기면, ${staticRunHint("노기루다")}`,
+        },
       },
       {
         key: "doubleForReverseRun",
