@@ -568,7 +568,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     quizzes: [
       {
         question: "마지막 LSE에서 돌리는 것은?",
-        choices: ["가운데 줄(M)과 윗면(U)만", "오른쪽(R)과 앞(F)"],
+        choices: ["가운데 세로 층(M)과 윗면(U)만", "오른쪽(R)과 앞(F)"],
         answer: 0,
         why: "두 블록과 위 층 코너를 지키려면 M과 U만 돌려요.",
       },
