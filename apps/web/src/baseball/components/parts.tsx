@@ -6,6 +6,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { playUiCue } from "@/game/ui-sound";
 import { cn } from "@/lib/cn";
+import { boardMayAct, boardMayTake } from "@/lib/space-for-focused";
 
 import { scoreText } from "../kit";
 import "@/baseball/components/baseball.css";
@@ -493,9 +494,7 @@ export function NumberPad({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
-      if (e.target instanceof HTMLTextAreaElement) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!boardMayTake(e)) return;
       if (/^[0-9]$/.test(e.key)) {
         if (!blocked(e.key)) {
           playUiCue("click");
@@ -503,7 +502,13 @@ export function NumberPad({
         }
       } else if (e.key === "Backspace") erase();
       else if (e.key === "Escape") clear();
-      else if (e.key === "Enter" && full && !disabled && !submitDisabled) {
+      else if (
+        e.key === "Enter" &&
+        full &&
+        !disabled &&
+        !submitDisabled &&
+        boardMayAct(e, { afterPointer: true })
+      ) {
         e.preventDefault();
         onSubmit();
       }
