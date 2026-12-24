@@ -386,6 +386,12 @@ describe("연습 장부: 데모 상품 자격(docs/36 11-13)", () => {
         verify: "demo",
       },
     ]);
+    // 차리며 지나간 회차는 비워 두고, 마지막 회차에만 연습 참가자가 응모한다(회차마다 채우면 화면이 멈춘다)
+    const filled = ledger
+      .closed()
+      .filter((r) => r.record.count > 0)
+      .map((r) => r.record.round);
+    expect(filled).toEqual([ledger.closed().length]);
     const period = info.periods[0];
     if (!period) throw new Error("기간이 없다");
     // 기기: 자격 열쇠를 만들어 가리고, 받은 도장을 벗긴다
