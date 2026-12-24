@@ -753,7 +753,9 @@ export function RoomScreen<
           </NameForm>
         )}
 
-        {phase === "connecting" && <ConnectingNotice isHost={isHost} />}
+        {phase === "connecting" && (
+          <ConnectingNotice isHost={isHost} mayRefuse />
+        )}
 
         {phase === "lobby" && lobby && (
           <>

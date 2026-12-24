@@ -345,6 +345,40 @@ test("시작을 알리고 새로고침한 방장은 규칙과 방 종류를 바�
   await expect(guest.getByRole("button", { name: "점수판" })).toBeVisible();
 });
 
+test("꽉 찬 방에 초대 링크로 온 사람은 자리가 없다는 말을 본다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const [host, guest, late] = await Promise.all([
+    context.newPage(),
+    context.newPage(),
+    context.newPage(),
+  ]);
+  for (const p of [host, guest, late]) await prepare(p);
+  await late.setViewportSize({ width: 320, height: 640 });
+
+  await host.goto("/omok?net=local");
+  await host.getByRole("button", { name: /다함께 오목/ }).click();
+  await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
+  await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+  const link = await host.locator("input[readonly]").inputValue();
+  const enter = async (page: Page, name: string) => {
+    await page.goto(link);
+    await page.getByPlaceholder("친구에게 보일 이름").fill(name);
+    await page.getByRole("button", { name: "들어가기" }).click();
+  };
+  await enter(guest, "철수");
+  await expect(host.getByText("철수")).toBeVisible();
+  await enter(late, "영희");
+
+  const refused = late.getByText("자리가 다 찼거나 이미 시작한 방이에요.");
+  await expect(refused).toBeVisible();
+  await expect(late.getByText("방장을 찾는 중")).toHaveCount(0);
+  expect(await brokenWords(refused)).toEqual({ checked: 1, broken: [] });
+  await late.screenshot({
+    path: test.info().outputPath("room-full-320.png"),
+  });
+});
+
 test("시작하지 못하면 까닭이 대기실에 보이고, 친구까지 없으면 방을 새로 만들라고 알린다", {
   tag: "@only-desktop",
 }, async ({ context }) => {

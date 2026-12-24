@@ -53,14 +53,15 @@ export function sdpFingerprint(sdp: string | undefined): string | null {
 
 /**
  * 연결의 인증서 지문. 메시지는 오가는데 연결 정보가 아직 다 붙지 않았을 수 있어 잠깐(3초) 다시 본다.
- * WebRTC가 아니면 바로 null
+ * WebRTC가 아니거나 연결이 나갔으면(`gone`) 바로 null
  */
 export async function connectionFingerprints(
   transport: Transport,
   peerId: string,
+  gone: () => boolean = () => false,
 ): Promise<ConnectionFingerprints | null> {
   if (!transport.fingerprints) return null;
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 30 && !gone(); i++) {
     const found = await transport.fingerprints(peerId);
     if (found) return found;
     await new Promise((resolve) => setTimeout(resolve, 100));
