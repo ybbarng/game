@@ -1,0 +1,91 @@
+/** 섞은 덱을 보낸 순간 탭이 닫혀도, 새로고침한 기기가 같은 덱을 다시 보내 이어 간다 */
+import { expect, it } from "vitest";
+
+import { type ChainWire, FairDevice, type FairWire } from "./device";
+import {
+  TEST_DECK as DECK,
+  network,
+  TEST_OWNERS as OWNERS,
+  passWaits,
+} from "./device-fixture";
+
+const IDS = [0, 1, 2];
+
+/** 1번 기기가 `stage`의 덱을 보내자마자 탭이 닫힌다. 그 덱은 `reached`의 기기에만 닿고, 1번이 새로고침해 돌아온다 */
+async function reloadAfterSending(
+  stage: "shuffle" | "relock",
+  reached: number[],
+) {
+  const said: [FairWire, number][] = [];
+  const problems: string[] = [];
+  let lost: ChainWire | undefined;
+  let saved: ReturnType<FairDevice["snapshotAll"]> | undefined;
+  const { devices, clock, settle } = network(IDS, {
+    drop: (message, from) => {
+      if (from === 1 && message.k === "chain" && message.stage === stage)
+        lost ??= message;
+      const closed = from === 1 && lost !== undefined;
+      if (!closed) said.push([message, from]);
+      return closed;
+    },
+  });
+  const [host, old, other] = devices as [FairDevice, FairDevice, FairDevice];
+  old.on("persist", () => {
+    if (lost) saved ??= old.snapshotAll();
+  });
+  const begin = (d: FairDevice) => {
+    d.on("problem", (_deal, reason) => problems.push(`${d.id}: ${reason}`));
+    d.start(1, IDS, DECK);
+    d.assign(1, OWNERS);
+  };
+  for (const d of devices) begin(d);
+  await settle();
+  if (!lost || !saved) throw new Error("보낸 덱이나 남긴 것이 없다");
+  for (const id of reached) devices[id]?.receive(lost, 1);
+  await settle();
+
+  const again: ChainWire[] = [];
+  const fresh = new FairDevice({
+    id: 1,
+    group: "r255",
+    clock,
+    send: (message) => {
+      if (message.k === "chain") again.push(message);
+      for (const d of [host, other]) d.receive(message, 1);
+    },
+    // 탭 저장소는 글로 남긴다
+    restore: JSON.parse(JSON.stringify(saved)),
+  });
+  // 방장이 지난 것을 다시 보내 준다
+  for (const [message, from] of [...said]) fresh.receive(message, from, true);
+  devices[1] = fresh;
+  begin(fresh);
+  // 다시 보낸 덱의 섞기 증명까지 마친다
+  await passWaits({ clock, settle });
+  return { devices, lost, again, problems };
+}
+
+it.each([
+  ["shuffle", "아무에게도 닿지 않았으면", []],
+  ["shuffle", "다른 참가자에게만 닿았으면", [2]],
+  ["shuffle", "모두에게 닿았으면", [0, 2]],
+  ["relock", "아무에게도 닿지 않았으면", []],
+  ["relock", "다른 참가자에게만 닿았으면", [2]],
+  ["relock", "모두에게 닿았으면", [0, 2]],
+] as const)(
+  "%s 단계의 덱이 %s, 새로고침한 뒤 글자까지 같은 덱을 다시 보내고 아무도 의심받지 않는다",
+  async (stage, _reached, reached) => {
+    const { devices, lost, again, problems } = await reloadAfterSending(stage, [
+      ...reached,
+    ]);
+    expect(JSON.stringify(again[0])).toBe(JSON.stringify(lost));
+    expect(devices.map((d) => [...d.myCards(1).keys()])).toEqual([
+      [0, 1, 2, 3],
+      [4, 5],
+      [6, 7],
+    ]);
+    const cards = devices.flatMap((d) => [...d.myCards(1).values()]);
+    expect(cards.sort()).toEqual([...DECK].sort());
+    expect(problems).toEqual([]);
+  },
+);
