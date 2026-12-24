@@ -423,6 +423,20 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
     skipView.current = true;
     skipNextPageview();
   };
+  /** 접수한 예측서를 이 기기에 남긴다(예측 화면을 떠난 뒤에 접수가 끝나도 불린다) */
+  const keepTicket = (ticket: Ticket, receivedAt: number) => {
+    if (!services) return;
+    services.wallet.addTicket({ ticket, receivedAt });
+    setMine(services.wallet.loadTickets());
+    void refresh();
+  };
+  /** 예측 화면 기록을 접수증으로 바꾼다: 뒤로 가기는 예측 전 화면으로 */
+  const showReceipt = (ticket: Ticket) => {
+    const id = toHex(ticketId(ticket));
+    leaveAfterSubmit();
+    setPrinting(id);
+    go({ name: "receipt", id }, true);
+  };
   useEffect(() => {
     setWhere(sdScreen);
   }, [sdScreen]);
@@ -710,17 +724,8 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
               status={status}
               onWatchDraw={goWatch}
               onBack={goHome}
-              onDone={(ticket, receivedAt) => {
-                const m = { ticket, receivedAt };
-                services.wallet.addTicket(m);
-                setMine(services.wallet.loadTickets());
-                void refresh();
-                // 응모 화면 기록을 영수증으로 바꾼다: 뒤로가기는 응모 전 화면으로
-                const id = toHex(ticketId(ticket));
-                leaveAfterSubmit();
-                setPrinting(id);
-                go({ name: "receipt", id }, true);
-              }}
+              onSubmitted={keepTicket}
+              onDone={showReceipt}
             />
           )
         ) : view.name === "enter" ? (
@@ -729,17 +734,8 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
             status={status}
             onWatchDraw={(round) => go({ name: "draw", round }, true)}
             onBack={goHome}
-            onDone={(ticket, receivedAt) => {
-              const m = { ticket, receivedAt };
-              services.wallet.addTicket(m);
-              setMine(services.wallet.loadTickets());
-              void refresh();
-              // 응모 화면 기록을 영수증으로 바꾼다: 뒤로가기는 응모 전 화면으로
-              const id = toHex(ticketId(ticket));
-              leaveAfterSubmit();
-              setPrinting(id);
-              go({ name: "receipt", id }, true);
-            }}
+            onSubmitted={keepTicket}
+            onDone={showReceipt}
           />
         ) : view.name === "receipt" ? (
           (() => {

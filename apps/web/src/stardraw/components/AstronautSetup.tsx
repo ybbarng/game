@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useAlive } from "@/lib/use-alive";
 import { useLater } from "@/lib/use-later";
 import { astronautOf, residentPhrase } from "../astronaut/identity";
 import { errorText } from "../errors";
@@ -83,6 +84,7 @@ export function useAstronautSetup(
   /** 신분증 제시(입장) 연출 */
   const id = useIdPresent(services);
   const later = useLater(services.clock);
+  const alive = useAlive();
   /** 우주인 등록 신청서 단계(없으면 null) */
   const [apply, setApply] = useState<ApplyStage | null>(null);
   /** 앱 안 브라우저에서 신청서를 냈는데 패스키가 실패했으면 그 앱 이름(신청서 위에 바깥 브라우저 안내) */
@@ -171,7 +173,7 @@ export function useAstronautSetup(
       const made = await makeKey();
       setApplyKey(made);
       setApply("stamp");
-      buzz("confirm");
+      if (alive.current) buzz("confirm");
       await wait(fillPlan(astronautOf(made.pub)).end);
       setApply("submit");
     } catch (err) {
