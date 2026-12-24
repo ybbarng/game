@@ -1315,12 +1315,16 @@ export class GuestRoom<
     this.transport.send(message, to);
   }
 
-  /** 연결 아이디 → 자리(대기실에 적힌 연결). 모르면 null */
+  /**
+   * 연결 아이디 → 자리(대기실에 적힌 연결). 모르면 null. 새로고침한 방장에게 아직 다시 들어가지 않은 사람은 대기실에 연결이
+   * 없다. 나와는 그대로 이어져 있으니, 비어 있는 자리는 마지막으로 이어져 있던 연결로 본다
+   */
   private seatOfPeer(peerId: string): number | null {
     if (peerId === this.hostId) return 0;
-    const seat = this.lobby?.seats.find(
-      (s) => s.kind === "guest" && s.peerId === peerId,
-    );
+    const guests = this.lobby?.seats.filter((s) => s.kind === "guest") ?? [];
+    const seat =
+      guests.find((s) => s.peerId === peerId) ??
+      guests.find((s) => !s.peerId && this.lastPeers.get(s.seat) === peerId);
     return seat ? seat.seat : null;
   }
 
