@@ -1602,7 +1602,8 @@ export class HwatuGuestSeat<
     // 내 손패는 화면에 나온 카드로 치지 않는다: 열쇠가 늦어 거절된 카드는 모두에게 열린 채 내 손에 남아, 방장이 보내는 내
     // 손패에 자리 표가 아니라 카드로 실린다. 나중에 그 카드를 내면 막 낸 카드다. 내 차례에는 내가 낸 카드를 내가 아니,
     // 방장에게 보내 거절되지 않은 것만 막 낸 카드로 친다. 남의 차례에는 거절된 채 남은 카드와 막 낸 카드를 가를 수 없다.
-    const text = JSON.stringify({ ...view, hand: [] });
+    // 고를 수 있는 행동(`decision`)에도 그 손패가 실려 함께 뺀다.
+    const text = JSON.stringify({ ...view, hand: [], decision: null });
     const fresh: string[] = [];
     for (const s of ctx.layout.hands[turn] ?? []) {
       const card = this.device.open(deal, s);
