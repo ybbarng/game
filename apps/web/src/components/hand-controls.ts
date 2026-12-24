@@ -3,6 +3,7 @@
 import type { Card } from "@game/mighty-engine";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import { boardMayAct, boardMayTake } from "@/lib/space-for-focused";
 
 /** 렌더할 때마다 새로 넘기는 손패 상태. `C`는 카드 id(마이티·하트는 서양 카드, 화투는 화투 id) */
 export interface HandControlsState<C extends string = Card> {
@@ -55,10 +56,7 @@ export function useHandControls<C extends string = Card>() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // 카드 단추가 Enter를 이미 처리했으면 두 번 내지 않는다.
-      if (e.defaultPrevented) return;
-      const target = e.target as HTMLElement | null;
-      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName))
-        return;
+      if (e.defaultPrevented || !boardMayTake(e)) return;
       const s = state.current;
       if (s) handleKey<C>(e, s);
     };
@@ -147,10 +145,9 @@ export function useHandControls<C extends string = Card>() {
   };
 }
 
-/** 초점을 두고 Enter를 누르면 스스로 눌리는 것(단추, 링크, 펴고 접는 줄)인가 */
-const pressesItself = (target: EventTarget | null): boolean =>
-  target instanceof Element &&
-  target.closest("button, a[href], summary") !== null;
+/** 원카드 더미는 Enter로 하는 일이 없는 단추다. 쳐서 외친 뒤 초점이 남아 있어도 Enter는 고른 카드의 것이다 */
+const onPile = (e: KeyboardEvent): boolean =>
+  e.target instanceof Element && e.target.closest("[data-pile]") !== null;
 
 function handleKey<C extends string>(
   e: KeyboardEvent,
@@ -160,8 +157,12 @@ function handleKey<C extends string>(
     s.cancel();
     return;
   }
+  // 화살표와 +·−는 누르고 있으면 이어서 옮기고 바꾼다
+  const mayAct =
+    boardMayAct(e, { held: /^(?:Arrow\w+|[+=-])$/.test(e.key) }) ||
+    (e.key === "Enter" && !e.repeat && onPile(e));
   const panel = s.stage?.querySelector(".panel-area");
-  if (panel && !pressesItself(e.target)) {
+  if (panel && mayAct) {
     const press = (selector: string, index = 0) => {
       const button = panel.querySelectorAll<HTMLButtonElement>(
         `${selector}:not([disabled])`,
@@ -190,7 +191,14 @@ function handleKey<C extends string>(
     const step = e.key === "ArrowRight" ? 1 : -1;
     const next = options[(i + step + options.length) % options.length];
     if (next) s.setSelected(next);
-  } else if (e.key === "Enter" && s.selected && s.playable.has(s.selected)) {
+    // 이제 Enter는 고른 카드의 것이다. 앞서 누른 단추나 다른 카드에 남은 초점을 거둔다
+    if (!mayAct) (e.target as HTMLElement).blur();
+  } else if (
+    e.key === "Enter" &&
+    mayAct &&
+    s.selected &&
+    s.playable.has(s.selected)
+  ) {
     e.preventDefault();
     s.play(s.selected);
   }

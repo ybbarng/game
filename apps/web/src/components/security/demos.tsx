@@ -79,17 +79,19 @@ export function Box({
 export function Btn({
   children,
   onClick,
-  active = false,
+  active,
   disabled = false,
 }: {
   children: React.ReactNode;
   onClick: () => void;
+  /** 여럿 가운데 고른 것인가. 고르는 단추가 아니면 비워 둔다 */
   active?: boolean;
   disabled?: boolean;
 }) {
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       disabled={disabled}
       className={cn(

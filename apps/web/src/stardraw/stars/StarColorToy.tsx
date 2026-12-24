@@ -221,6 +221,7 @@ function StarLab() {
               type="button"
               aria-label={`${s.n} ${s.ko} ${s.k} K`}
               title={`${s.n} ${s.ko} · ${s.k.toLocaleString()} K`}
+              aria-pressed={picked?.n === s.n}
               onClick={() => pick(s, s.k)}
               className={cn(
                 "absolute size-2.5 -translate-x-1/2 rounded-full",
