@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 import { sizeFor, useCurrentSize } from "../../current-size";
 import {
   bigNumberNote,
@@ -48,6 +49,7 @@ function duration(total: bigint, perSecond: bigint): string {
 export function CountCard() {
   // 보는 화면: 지금 크기로 열고, 여기서 바꿔도 지금 크기는 그대로(docs/47 16-28)
   const currentSize = useCurrentSize();
+  const later = useLater();
   const [viewing, setSize] = useState<Size | null>(null);
   const size = viewing ?? (sizeFor(SIZES, currentSize) as Size);
   const [done, setDone] = useState<Record<Size, number>>({
@@ -131,10 +133,7 @@ export function CountCard() {
           order={countQuizOrders(plan)[k]}
           why={current.why}
           onSolved={() =>
-            window.setTimeout(
-              () => setDone((d) => ({ ...d, [size]: d[size] + 1 })),
-              900,
-            )
+            later(900, () => setDone((d) => ({ ...d, [size]: d[size] + 1 })))
           }
         />
       )}
