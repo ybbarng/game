@@ -1,6 +1,7 @@
 import { NYRONGPPONG_CARD_IDS } from "../src/hwatu/learn/ids";
 import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
 import { CLOCK_START, pauseClock } from "./cube";
+import { expectEndBoxFitsPhone } from "./hwatu-end";
 import {
   expect,
   fastForwardUntil,
@@ -363,6 +364,7 @@ test(
     await expect(guest.getByText(/\[검증\] 나 — 문제없음/)).toBeVisible({
       timeout: 10_000,
     });
+    await expectEndBoxFitsPhone(guest, info);
     expect(errors).toEqual([]);
   },
 );

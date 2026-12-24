@@ -125,7 +125,10 @@ function RoundTable({
   if (!result) return null;
   const ranks = ranksOf(view.totals);
   return (
-    <table aria-label="점수표" className="w-full max-w-xl text-sm tabular-nums">
+    <table
+      aria-label="점수표"
+      className="wrap-normal w-full max-w-xl text-sm tabular-nums"
+    >
       <thead className="text-white/60 text-xs">
         <tr>
           <th className="text-left font-normal">자리</th>
@@ -140,7 +143,7 @@ function RoundTable({
             key={seat}
             className={cn(seat === view.mySeat && "font-bold text-amber-200")}
           >
-            <td className="py-0.5">
+            <td className="wrap-anywhere py-0.5">
               {ranks[seat]}등 {name(seat)}
             </td>
             <td className="text-right">{score}</td>

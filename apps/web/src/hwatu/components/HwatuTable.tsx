@@ -284,7 +284,8 @@ export function HwatuEndBox({
   // 안쪽 상자를 m-auto로 가운데 둔다. 넘치면 위가 잘리지 않고 굴려 볼 수 있다(items-center는 위를 잘랐다)
   return (
     <div
-      className="pop-in absolute z-[200] flex overflow-y-auto rounded-[2rem] bg-black/60 p-2 backdrop-blur-sm"
+      data-hwatu-end
+      className="wrap-anywhere pop-in absolute z-[200] flex overflow-y-auto break-keep rounded-[2rem] bg-black/60 p-2 backdrop-blur-sm"
       style={at(rect)}
     >
       <div

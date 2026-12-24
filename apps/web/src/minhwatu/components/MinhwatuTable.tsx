@@ -121,7 +121,7 @@ export function ScoreTable({
 }) {
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
   return (
-    <table className="mt-2 w-full text-xs tabular-nums [&_td]:px-1 [&_td]:text-right [&_th]:px-1 [&_th]:text-right">
+    <table className="wrap-normal mt-2 w-full text-xs tabular-nums [&_td]:px-1 [&_td]:text-right [&_th]:px-1 [&_th]:text-right">
       <thead className="text-white/60">
         <tr>
           <th className="!text-left font-normal">이름</th>
@@ -142,10 +142,10 @@ export function ScoreTable({
             data-seat-score={seat}
             className={cn(result.winners.includes(seat) && "text-amber-200")}
           >
-            <td className="!text-left">
+            <td className="!text-left wrap-anywhere">
               {name(seat)}
               {s.yaks.length > 0 && (
-                <span className="ml-1 text-[10px] text-amber-300">
+                <span className="wrap-normal ml-1 inline-block text-[10px] text-amber-300">
                   {s.yaks.map((y) => YAK_NAMES[y.id]).join("·")}
                 </span>
               )}
