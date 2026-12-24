@@ -246,6 +246,7 @@ export function BoardTile(p: BoardTileProps) {
       data-moonlit={p.moonlit || undefined}
       data-season={group?.season}
       aria-label={p.label}
+      aria-pressed={p.selected}
       onClick={() => p.onPick?.(sq.index)}
       onPointerEnter={(e) => e.pointerType === "mouse" && p.onHover?.(sq.index)}
       onPointerLeave={(e) => e.pointerType === "mouse" && p.onHover?.(null)}

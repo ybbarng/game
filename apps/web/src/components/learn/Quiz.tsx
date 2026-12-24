@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 
@@ -84,18 +85,21 @@ export function Quiz({
                 </button>
               ))}
             </div>
-            {chosen !== null && (
-              <p
-                role="status"
-                className={cn(
-                  "text-xs",
-                  chosen === item.answer ? "text-emerald-200" : "text-rose-200",
-                )}
-              >
-                {chosen === item.answer ? feedback.right : feedback.wrong}{" "}
-                {chosen === item.answer ? <KeepJosa text={item.why} /> : ""}
-              </p>
-            )}
+            <AnswerBox turn={chosen ?? null}>
+              {chosen !== null && (
+                <p
+                  className={cn(
+                    "text-xs",
+                    chosen === item.answer
+                      ? "text-emerald-200"
+                      : "text-rose-200",
+                  )}
+                >
+                  {chosen === item.answer ? feedback.right : feedback.wrong}{" "}
+                  {chosen === item.answer ? <KeepJosa text={item.why} /> : ""}
+                </p>
+              )}
+            </AnswerBox>
           </div>
         );
       })}

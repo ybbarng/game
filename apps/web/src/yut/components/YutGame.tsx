@@ -401,6 +401,7 @@ export function YutGame({
           <button
             type="button"
             data-new-piece
+            aria-pressed={armed === HOME}
             onPointerEnter={(e) => e.pointerType === "mouse" && setHover(HOME)}
             onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
             onFocus={() => setHover(HOME)}
