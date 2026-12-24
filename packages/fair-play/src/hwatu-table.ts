@@ -630,7 +630,34 @@ export class HwatuCoordinator<
 export type HwatuReplayCheck<State> =
   /** 첫 판 패도 모르면 `state`는 null(`nothingOpened`) */
   | { ok: true; state: State | null; states: State[]; upTo: number }
-  | { ok: false; index: number; seat: number; reason: string };
+  /** `seat`가 null이면 누구 탓인지 가릴 수 없다 */
+  | { ok: false; index: number; seat: number | null; reason: string };
+
+/** 총통을 받은 사람이 보이지 않았다. 방장은 모두의 준비를 직접 듣고 시작하므로 그 사람 탓임을 안다 */
+export const CHONGTONG_UNTOLD = "총통을 받고도 알리지 않았어요.";
+/** 총통이 나온 판을 방장이 끝내지 않았다. 받은 사람이 나이거나 방장 기기라 전하지 못한 사람이 따로 없다 */
+export const CHONGTONG_PLAYED_ON =
+  "총통이 나왔는데 방장이 판을 끝내지 않았어요.";
+/** 받은 사람이 알리지 않았는지, 방장이 전하지 않았는지 다른 참가자는 모른다 */
+export const CHONGTONG_UNCLEAR =
+  "총통이 나왔는데 판이 이어졌어요. 받은 사람이 알리지 않았는지, 방장이 전하지 않았는지는 알 수 없어요.";
+
+/** 총통으로 시작하자마자 끝났어야 할 판이 이어졌다. 이 판에 총통이 없으면 null. `self`는 확인하는 기기 */
+function chongtongPlayedOn(
+  { hands }: PresetDeal,
+  { deviceOf, self }: { deviceOf(seat: number): number; self: number },
+): { seat: number | null; reason: string } | null {
+  const holders = hands.flatMap((hand, seat) =>
+    fourMonth(hand) === null ? [] : [deviceOf(seat)],
+  );
+  if (holders.length === 0) return null;
+  const guest = holders.find((device) => device !== 0);
+  if (guest === undefined || (self !== 0 && holders.includes(self)))
+    return { seat: 0, reason: CHONGTONG_PLAYED_ON };
+  return self === 0
+    ? { seat: guest, reason: CHONGTONG_UNTOLD }
+    : { seat: null, reason: CHONGTONG_UNCLEAR };
+}
 
 /** 기록에 엔진이 읽지 못하는 행동이 있다 */
 const UNREADABLE_ACTION = "방장 기록에 규칙에 없는 행동이 있어요.";
@@ -692,6 +719,8 @@ export function checkHwatuReplay<
   requests?: {
     of(round: number): readonly DeckRequest[];
     deviceOf(seat: number): number;
+    /** 확인하는 기기 */
+    self: number;
   },
 ): HwatuReplayCheck<State> {
   const first = deals.get(1);
@@ -699,6 +728,8 @@ export function checkHwatuReplay<
   let state = spec.createMatch(rules, seed, first.preset).state;
   const states = [state];
   let used = 0;
+  /** 지금 판을 나눈 바로 뒤의 기록 자리 */
+  let dealt = 0;
   const finish = (
     round: number,
     index: number,
@@ -728,13 +759,20 @@ export function checkHwatuReplay<
       // 방장은 엔진이 읽지 못한 행동을 거절하므로 기록에 남지 않는다.
       return { ok: false, index, seat: 0, reason: UNREADABLE_ACTION };
     }
-    if (!result.ok)
+    if (!result.ok) {
+      const preset = deals.get(round)?.preset;
+      const missed =
+        spec.chongtong && requests && preset && index === dealt
+          ? chongtongPlayedOn(preset, requests)
+          : null;
+      if (missed) return { ok: false, index, ...missed };
       return {
         ok: false,
         index,
         seat: entry.seat,
         reason: `진짜 카드로 다시 계산하니 규칙에 맞지 않는 행동이었다(${result.error})`,
       };
+    }
     const after = result.state;
     if (spec.roundOf(after) === round) {
       const consumed = spec.deckOf(state).length - spec.deckOf(after).length;
@@ -757,6 +795,7 @@ export function checkHwatuReplay<
       const wrong = finish(round, index);
       if (wrong) return wrong;
       used = 0;
+      dealt = index + 1;
     }
     state = spec.withPreset(after, null);
     states.push(state);
@@ -1205,6 +1244,7 @@ export class HwatuHostTable<
       {
         of: (r) => this.coordinator.requestsOf(r),
         deviceOf: (seat) => this.deviceOf(seat),
+        self: 0,
       },
     );
     if (!checked.ok)
@@ -1458,6 +1498,12 @@ export class HwatuGuestSeat<
     const back = this.releases.receive(view);
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
+    // 방장은 내가 보인 총통이 열린 뒤에 판을 시작하므로, 그 판의 화면은 처음부터 끝난 판이다.
+    if (
+      this.coordinator.ctxOf(view.roundNumber)?.ready.get(this.seat)?.length &&
+      !this.spec.viewRoundOver(view)
+    )
+      this.coordinator.incident({ seat: 0, reason: CHONGTONG_PLAYED_ON });
     if (!resync) {
       this.steps++;
       this.noteEvents(events);

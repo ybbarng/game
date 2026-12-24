@@ -92,6 +92,7 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
             {
               of: (round) => fair.coordinator.requestsOf(round),
               deviceOf: (s) => fair.deviceOf(s),
+              self: fair.seat,
             },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
