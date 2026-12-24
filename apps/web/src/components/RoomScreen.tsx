@@ -24,6 +24,7 @@ import {
   usePlayerNameField,
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
+import { watchLateChange } from "@/components/rules/late-change";
 import { RuleDiffList } from "@/components/rules/RuleDiffList";
 import { ruleChange } from "@/components/rules/rule-change";
 import {
@@ -56,6 +57,7 @@ import {
   sessionHostStore,
   setHostingRoom,
 } from "@/net/host-store";
+import { useLateNotice } from "@/net/late-notice";
 import { settleOwnAudit } from "@/net/own-audit";
 import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
@@ -545,6 +547,12 @@ export function RoomScreen<
             host: hostKey,
           }),
         );
+        const lateChange = watchLateChange(guest, (l) => {
+          const decoded = game.kit.decodeRules(l.ruleCode);
+          return decoded.ok
+            ? ruleListOf(game, decoded.rules, l.ruleName)
+            : null;
+        });
         guest.on("lobby", (l) => {
           // 이 기기가 읽지 못하는 규칙(아직 열지 않은 하늘 등)이면 방에 들어가지 않는다.
           const decoded = kit.decodeRules(l.ruleCode);
@@ -654,6 +662,7 @@ export function RoomScreen<
             stats: { ...statsFor(guest.gameNo), hold: true },
             claims: guest.claims,
           });
+          useLateNotice.setState({ text: lateChange() });
           if (game.fair)
             bindFair(guest.fair?.coordinator, null, (end) => guest.vote(end));
           onPlaying();

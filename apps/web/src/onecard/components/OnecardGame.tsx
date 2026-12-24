@@ -1205,6 +1205,12 @@ export function OnecardGame({
               }}
             >
               <FairBar me={me} over={over} />
+              <InvalidBanner invalid={invalid} />
+              <ConnectionNotices
+                reconnecting={reconnecting}
+                hostLeft={hostLeft}
+                onExit={onExit}
+              />
             </div>
           )}
 
@@ -1230,21 +1236,6 @@ export function OnecardGame({
               </div>
               <ChatBox mySeat={me} />
             </div>
-          )}
-
-          {online && (
-            <>
-              <InvalidBanner
-                invalid={invalid}
-                top={layout.hud.y + layout.hud.h + 6}
-              />
-              <ConnectionNotices
-                reconnecting={reconnecting}
-                hostLeft={hostLeft}
-                onExit={onExit}
-                floating
-              />
-            </>
           )}
 
           {showSettings && (

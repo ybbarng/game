@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { ChatBox } from "@/components/ChatBox";
 import { GameHeader } from "@/components/GameHeader";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
-import { BoardOnlineAlerts } from "@/components/OnlineAlerts";
+import { ALERT_SLOT, BoardOnlineAlerts } from "@/components/OnlineAlerts";
 import { ResignButton } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
@@ -318,7 +318,12 @@ export function YutGame({
       />
 
       {online && (
-        <div className="w-full max-w-xl empty:hidden split:col-span-2 split:max-w-none">
+        <div
+          className={cn(
+            ALERT_SLOT,
+            "w-full max-w-xl split:col-span-2 split:max-w-none",
+          )}
+        >
           <BoardOnlineAlerts
             invalid={invalid}
             reconnecting={reconnecting}

@@ -355,7 +355,8 @@ export function HwatuOnlineNotes({
 }) {
   return (
     <div
-      className="absolute z-[230] flex flex-col items-center gap-1"
+      // 바닥 패 위에 떠 있어, 단추(「처음으로」·「그만하기」)만 눌리고 나머지는 아래 패가 눌린다
+      className="pointer-events-none absolute z-[230] flex flex-col items-center gap-1 [&_button]:pointer-events-auto"
       style={{ left: rect.x, width: rect.w, top: rect.y + 6 }}
     >
       {children}
