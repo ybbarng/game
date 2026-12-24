@@ -76,6 +76,13 @@ function setup(store: LedgerStore = memoryStore()) {
   return { clock, ledger, store };
 }
 
+/** 예측서가 한 장이라도 있는 회차 */
+const filledRounds = (ledger: LocalLedger) =>
+  ledger
+    .closed()
+    .filter((r) => r.record.count > 0)
+    .map((r) => r.record.round);
+
 async function enter(
   ledger: LocalLedger,
   signer: EntrantSigner,
@@ -341,6 +348,8 @@ describe("데모 국장 모드(운영 기록, docs/36 11-12)", () => {
       ),
     ).rejects.toThrow(/국장 패스키가 아닙니다/);
     await ledger.skipRounds(5);
+    // 1회차를 닫고 2~6회차를 건너뛰었다. 「예고 건너뛰기」는 최근 세 회차에 연습 참가자를 채운다
+    expect(filledRounds(ledger)).toEqual([1, 4, 5, 6]);
     state = await ledger.directorState();
     expect(state.view.directors).toHaveLength(1);
     const stranger = await passkey();
@@ -386,12 +395,8 @@ describe("연습 장부: 데모 상품 자격(docs/36 11-13)", () => {
         verify: "demo",
       },
     ]);
-    // 차리며 지나간 회차는 비워 두고, 마지막 회차에만 연습 참가자가 응모한다(회차마다 채우면 화면이 멈춘다)
-    const filled = ledger
-      .closed()
-      .filter((r) => r.record.count > 0)
-      .map((r) => r.record.round);
-    expect(filled).toEqual([ledger.closed().length]);
+    // 차리며 지나간 회차에는 연습 참가자가 없다(채우면 그동안 화면이 멈춘다)
+    expect(filledRounds(ledger)).toEqual([]);
     const period = info.periods[0];
     if (!period) throw new Error("기간이 없다");
     // 기기: 자격 열쇠를 만들어 가리고, 받은 도장을 벗긴다
@@ -420,6 +425,8 @@ describe("연습 장부: 데모 상품 자격(docs/36 11-13)", () => {
     );
     expect(mine.v).toBe(2);
     await ledger.skipToNextDraw();
+    // 차린 뒤의 회차에는 연습 참가자 둘이 다시 함께 낸다
+    expect(ledger.record(mine.round)?.count).toBe(3);
     const report = await ledger.verify();
     expect(report.problems).toEqual([]);
     const judged = report.qualification.rounds.find(

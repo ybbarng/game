@@ -305,7 +305,7 @@ export class LocalLedger implements Ledger {
   private readonly store: LedgerStore | undefined;
   private readonly random: (n: number) => Uint8Array;
   private readonly bots: number;
-  /** 이 회차부터 연습 참가자가 응모한다(데모 소속을 차리며 지나가는 회차는 비워 둔다) */
+  /** 이 회차부터 연습 참가자가 예측서를 낸다(데모 소속을 차리며 지나가는 회차는 비워 둔다) */
   private botsFrom = 1;
   readonly policy: WebAuthnPolicy;
 
@@ -1078,7 +1078,7 @@ export class LocalLedger implements Ledger {
         directorKeyConfig(director.credentialId, director.publicKey),
       );
       for (let i = 0; i < 3 && !(await directorActive()); i++)
-        await this.skipRounds(5, 0);
+        await this.skipRounds(5, false);
     }
     const sign = async (body: OpBody) =>
       this.submitOperation(await signAsDirector(body, director));
@@ -1094,7 +1094,7 @@ export class LocalLedger implements Ledger {
         effectiveRound: next() + 4,
         fields: DEMO_AFFILIATION,
       });
-      await this.skipRounds(5, 0);
+      await this.skipRounds(5, false);
     }
     const a = await affiliation();
     if (!a) throw new Error("데모 소속을 차리지 못했습니다");
@@ -1115,7 +1115,7 @@ export class LocalLedger implements Ledger {
       scheme: STAMP_SCHEME_BLS,
       issuerKey,
     });
-    await this.skipRounds(5, 1);
+    await this.skipRounds(5, false);
   }
 
   /** 데모의 "서버 설정에 넣기": 다음 기록에 데모 관인이 국장 열쇠 지정을 싣는다 */
@@ -1180,12 +1180,12 @@ export class LocalLedger implements Ledger {
 
   /**
    * 데모용: n회차만큼 시간을 건너뛰고 추첨한다(「예고 건너뛰기」는 5회차).
-   * 연습 참가자는 그 가운데 마지막 `withBots`회차에만 응모한다. 회차마다 24명의 작업 증명을 풀어 화면이 멈추므로,
-   * 결과를 볼 일이 없는 회차는 비운다
+   * 연습 참가자는 그 가운데 최근 회차(`BOT_ROUNDS`)에만 예측서를 낸다. `fill`이 false면 한 회차에도 내지 않는다:
+   * 회차마다 24명의 작업 증명을 풀어 화면이 멈추므로, 결과를 볼 일이 없는 회차는 비운다
    */
-  async skipRounds(n: number, withBots = n): Promise<void> {
+  async skipRounds(n: number, fill = true): Promise<void> {
     await this.settle();
-    this.botsFrom = this.records.length + 1 + n - withBots;
+    this.botsFrom = this.records.length + 1 + (fill ? 0 : n);
     const target = this.status().nextDrawAt + (n - 1) * PRACTICE_LENGTH + 1;
     if (target > this.now()) this.skipped += target - this.now();
     this.write();
