@@ -635,12 +635,12 @@ export type HwatuReplayCheck<State> =
 
 /** 총통을 받은 사람이 보이지 않았다. 방장은 모두의 준비를 직접 듣고 시작하므로 그 사람 탓임을 안다 */
 export const CHONGTONG_UNTOLD = "총통을 받고도 알리지 않았어요.";
-/** 총통이 나온 판을 방장이 끝내지 않았다. 받은 사람이 나이거나 방장 기기라 전하지 못한 사람이 따로 없다 */
+/** 총통이 나온 판을 방장이 끝내지 않았다. 방장 기기나 내가 받아, 방장이 알고 있었다 */
 export const CHONGTONG_PLAYED_ON =
   "총통이 나왔는데 방장이 판을 끝내지 않았어요.";
-/** 받은 사람이 알리지 않았는지, 방장이 전하지 않았는지 다른 참가자는 모른다 */
+/** 받은 사람이 알리지 않았는지, 방장이 알고도 이었는지 다른 참가자는 모른다 */
 export const CHONGTONG_UNCLEAR =
-  "총통이 나왔는데 판이 이어졌어요. 받은 사람이 알리지 않았는지, 방장이 전하지 않았는지는 알 수 없어요.";
+  "총통이 나왔는데 판이 이어졌어요. 받은 사람이 알리지 않았는지, 방장이 알고도 이었는지는 알 수 없어요.";
 
 /** 총통으로 시작하자마자 끝났어야 할 판이 이어졌다. 이 판에 총통이 없으면 null. `self`는 확인하는 기기 */
 function chongtongPlayedOn(
@@ -650,12 +650,13 @@ function chongtongPlayedOn(
   const holders = hands.flatMap((hand, seat) =>
     fourMonth(hand) === null ? [] : [deviceOf(seat)],
   );
-  if (holders.length === 0) return null;
-  const guest = holders.find((device) => device !== 0);
-  if (guest === undefined || (self !== 0 && holders.includes(self)))
+  const [holder] = holders;
+  if (holder === undefined) return null;
+  // 여럿이 받았어도 방장은 제 총통만으로 판을 끝냈어야 한다.
+  if (holders.includes(0) || holders.includes(self))
     return { seat: 0, reason: CHONGTONG_PLAYED_ON };
   return self === 0
-    ? { seat: guest, reason: CHONGTONG_UNTOLD }
+    ? { seat: holder, reason: CHONGTONG_UNTOLD }
     : { seat: null, reason: CHONGTONG_UNCLEAR };
 }
 
@@ -728,8 +729,6 @@ export function checkHwatuReplay<
   let state = spec.createMatch(rules, seed, first.preset).state;
   const states = [state];
   let used = 0;
-  /** 지금 판을 나눈 바로 뒤의 기록 자리 */
-  let dealt = 0;
   const finish = (
     round: number,
     index: number,
@@ -761,8 +760,9 @@ export function checkHwatuReplay<
     }
     if (!result.ok) {
       const preset = deals.get(round)?.preset;
+      // 총통으로 끝난 판에서 규칙에 맞는 행동은 「계속」과 그만두기뿐이다.
       const missed =
-        spec.chongtong && requests && preset && index === dealt
+        spec.chongtong && requests && preset
           ? chongtongPlayedOn(preset, requests)
           : null;
       if (missed) return { ok: false, index, ...missed };
@@ -795,7 +795,6 @@ export function checkHwatuReplay<
       const wrong = finish(round, index);
       if (wrong) return wrong;
       used = 0;
-      dealt = index + 1;
     }
     state = spec.withPreset(after, null);
     states.push(state);

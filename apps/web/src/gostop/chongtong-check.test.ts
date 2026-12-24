@@ -31,17 +31,19 @@ import { gostopRoomKit } from "./fair-table";
 
 const RULES = { ...GOSTOP3_RULES, rounds: 2 };
 
-/** 셋이 치는 판의 패. `holder`만 1월 넉 장을 받는다 */
-function dealTo(holder: number) {
+/** 셋이 치는 판의 패. `holders`만 저마다 한 달(1월, 2월…) 넉 장을 받는다 */
+function dealTo(...holders: number[]) {
   const ids = HWATU_DECK.map((card) => card.id);
-  const four = ids.filter((id) => monthOf(id) === 1);
   // 달이 고르게 섞이도록 달마다 한 장씩 돌아가며 놓는다
   const rest = [0, 1, 2, 3].flatMap((nth) =>
-    ids.filter((id) => monthOf(id) !== 1).filter((_, i) => i % 4 === nth),
+    ids
+      .filter((id) => monthOf(id) > holders.length)
+      .filter((_, i) => i % 4 === nth),
   );
   const { hands: sizes, floor } = gostopFair.layout(RULES, 1, 1);
   const hands = sizes.map((size, seat) => {
-    const own = seat === holder ? four : [];
+    const month = holders.indexOf(seat) + 1;
+    const own = ids.filter((id) => monthOf(id) === month);
     return [...own, ...rest.splice(0, size - own.length)];
   });
   return {
@@ -56,8 +58,8 @@ const play = (hands: string[][], seat: number) => ({
 
 describe("총통이 나온 판이 이어진 기록", () => {
   /** 방장(0)과 참가자 둘(1, 2). `self`가 확인한다 */
-  const check = (holder: number, self: number, computers: number[] = []) => {
-    const deal = dealTo(holder);
+  const check = (holders: number[], self: number, computers: number[] = []) => {
+    const deal = dealTo(...holders);
     return checkHwatuReplay(
       gostopFair,
       RULES,
@@ -73,16 +75,17 @@ describe("총통이 나온 판이 이어진 기록", () => {
   };
 
   it.each([
-    ["방장은 알리지 않은 참가자를 짚는다", 1, 0, 1, CHONGTONG_UNTOLD],
-    ["받은 참가자는 방장을 짚는다", 1, 1, 0, CHONGTONG_PLAYED_ON],
-    ["다른 참가자는 누구인지 모른다", 1, 2, null, CHONGTONG_UNCLEAR],
-    ["방장이 받았으면 방장을 짚는다", 0, 2, 0, CHONGTONG_PLAYED_ON],
-  ])("%s", (_name, holder, self, seat, reason) => {
-    expect(check(holder, self)).toEqual({ ok: false, index: 0, seat, reason });
+    ["방장은 알리지 않은 참가자를 짚는다", [1], 0, 1, CHONGTONG_UNTOLD],
+    ["받은 참가자는 방장을 짚는다", [1], 1, 0, CHONGTONG_PLAYED_ON],
+    ["다른 참가자는 누구인지 모른다", [1], 2, null, CHONGTONG_UNCLEAR],
+    ["방장이 받았으면 방장을 짚는다", [0], 2, 0, CHONGTONG_PLAYED_ON],
+    ["방장도 함께 받았으면 방장을 짚는다", [0, 1], 2, 0, CHONGTONG_PLAYED_ON],
+  ])("%s", (_name, holders, self, seat, reason) => {
+    expect(check(holders, self)).toEqual({ ok: false, index: 0, seat, reason });
   });
 
   it("방장 기기의 컴퓨터가 받았으면 방장을 짚는다", () => {
-    expect(check(1, 2, [1])).toEqual({
+    expect(check([1], 2, [1])).toEqual({
       ok: false,
       index: 0,
       seat: 0,
@@ -144,7 +147,7 @@ describe("참가자가 총통을 받은 방", () => {
     expect(room.audits).toEqual([{ ok: true }]);
   });
 
-  it("총통을 알린 참가자는 판이 이어지는 화면을 받자마자 방장을 짚는다", async () => {
+  it("총통을 알린 참가자는 판이 이어지는 화면을 받자마자 방장을 짚고, 게임 끝 결과도 같은 까닭이다", async () => {
     const room = await setup();
     const { transport } = room.host as unknown as {
       transport: { send(message: { view?: GostopView }, to?: string): void };
@@ -164,5 +167,11 @@ describe("참가자가 총통을 받은 방", () => {
       seat: 0,
       reason: CHONGTONG_PLAYED_ON,
     });
+    // 참가자에게는 끝나지 않은 판이라, 방장이 마지막 카드를 기다리는 시간이 지나야 끝 기록이 온다.
+    await until(() => {
+      room.clock.advance(1000);
+      return room.audits.length > 0;
+    }, "검증 결과");
+    expect(room.audits).toEqual([{ ok: false, reason: CHONGTONG_PLAYED_ON }]);
   });
 });
