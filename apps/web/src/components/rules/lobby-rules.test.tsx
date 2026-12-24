@@ -193,7 +193,7 @@ describe("마이티: 표준 5마와 다른 옵션 목록", () => {
         { noPoint: false },
       ],
       [
-        "조커·마이티로 장수를 줄인 뒤에도 10·J 조건을 다시 보기: 켬",
+        "줄인 장수로도 10·J 조건 보기: 켬",
         { duplicate: true, jokerCountsMinusOne: true },
         { jokerCountsMinusOne: false },
       ],
