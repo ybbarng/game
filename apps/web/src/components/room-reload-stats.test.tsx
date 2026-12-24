@@ -156,8 +156,8 @@ describe("방 화면: 게임 중에 새로고침한 참가자", () => {
   it("새로고침하기 전에 끝난 판까지 내 기록에 남는다", async () => {
     const host = await play();
     await winRound(host, "roundEnd");
-    await reload();
     await nextRound(host);
+    await reload();
     await winRound(host, "gameOver");
     await until(() => loadAuditHistory().length > 0, "게임 끝 검증");
     expect(loadAuditHistory()).toMatchObject([{ ok: true, failures: [] }]);

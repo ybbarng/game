@@ -227,7 +227,7 @@ describe.each(GAMES)("$name: 내가 낸 약속의 답을 듣지 못한 채 끝�
   );
 });
 
-it("끊겼다 돌아와 답한 뒤에 거절이 두 번 와도 처음 거절된 행동을 기억한다", async () => {
+it("끊겼다 돌아온 게임도 기록에 든 내 행동까지 거절됐으면 검증 실패로 알린다", async () => {
   const { net, host, guest, audits, send } = await openRoom(
     GAMES[0] as (typeof GAMES)[number],
   );
@@ -259,7 +259,9 @@ it("끊겼다 돌아와 답한 뒤에 거절이 두 번 와도 처음 거절된 
   ).toEqual({ ok: true });
   host.abandon();
   await until(() => audits.length > 0);
-  expect(audits).toEqual([{ ok: true, unchecked: UNANSWERED_END }]);
+  expect(audits).toEqual([
+    { ok: false, reason: "기록 속 내 행동이 내가 보낸 것과 달라요." },
+  ]);
 });
 
 it("끝내기가 결과를 정하지 않은 게임이면 버려진 내 수가 있어도 기록에는 문제가 없다", async () => {
