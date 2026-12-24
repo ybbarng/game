@@ -150,9 +150,7 @@ export function MightyRound({
         <div className="mt-2 flex flex-col gap-1">
           {seats.map((s) => (
             <div key={s} className="flex flex-wrap items-center gap-1">
-              <span className="w-16 truncate text-white/60 text-xs">
-                {name(s)}
-              </span>
+              <span className="w-16 text-white/60 text-xs">{name(s)}</span>
               {(start.round.hands[s] ?? []).map((c) => (
                 <CardChip key={c} card={c} />
               ))}

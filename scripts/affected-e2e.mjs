@@ -87,7 +87,16 @@ export const EXTRA_SPECS = {
   onecard: ["table-bar", "card-quit", "round-end"],
   gostop: ["card-quit", "hwatu-bar", "hwatu-plate"],
   minhwatu: ["fair-multi-hwatu", "card-quit", "hwatu-bar", "hwatu-plate"],
-  nyrongppong: ["card-quit", "hwatu-bar", "hwatu-plate", "round-end"],
+  nyrongppong: [
+    "card-quit",
+    "hwatu-bar",
+    "hwatu-plate",
+    "round-end",
+    "review-names",
+  ],
+  // 복기의 긴 이름. 이 세 게임만 이름을 제 화면에 그린다. 복기 화면이 바뀌면 그 주소를 여는 spec으로 골라진다
+  baseball: ["review-names"],
+  yut: ["review-names"],
 };
 
 /** 화면 시험과 상관없는 파일(문서, 단위 시험, 배포·저장소 도구, 별 따기 서버와 CLI) */

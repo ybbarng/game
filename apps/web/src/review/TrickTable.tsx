@@ -21,13 +21,16 @@ export function TrickTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-center text-xs">
+      {/* 카드 칸은 글자 사이에서 줄을 바꾸지 않고(`wrap-normal`), 긴 이름만 줄을 바꾼다 */}
+      <table className="wrap-normal w-full text-center text-xs">
         <thead className="text-white/60">
           <tr>
             <th className="px-1 py-1 text-left font-normal">턴</th>
             {seats.map((s) => (
               <th key={s} className="px-1 py-1 font-normal">
-                <span className="block max-w-16 truncate">{name(s)}</span>
+                <span className="wrap-break-word mx-auto block max-w-16">
+                  {name(s)}
+                </span>
               </th>
             ))}
           </tr>
