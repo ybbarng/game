@@ -258,6 +258,10 @@ function roundOfView(view: string): number | null {
   }
 }
 
+/** 판 번호는 1부터 하나씩 오른다 */
+const isRound = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) > 0;
+
 /** 패를 모르는 첫 판. 다시 계산은 판 차례대로 돌다가 이 판에서 멈춘다 */
 function firstUnopened(deals: ReadonlyMap<number, unknown>): number {
   let round = 1;
@@ -363,16 +367,17 @@ export async function verifyFairLog(
   const partial = checked.upTo < log.length;
   const done = log.slice(0, checked.upTo);
   const stopped = firstUnopened(deals);
+  const hostRounds: HostRounds = input.hostRounds ?? {
+    last: lastRoundOf(input.seen),
+    finished: new Set(),
+  };
   let unchecked: string | undefined;
   // 게임 끝: 다시 계산이 멈춘 판은 그만둔 게임의 마지막 판(끝까지 치지 않은 판)이어야 한다.
   if (partial && !input.inFlight) {
     const finished = unopenedRoundProblem({
       deals,
       log,
-      rounds: input.hostRounds ?? {
-        last: lastRoundOf(input.seen),
-        finished: new Set(),
-      },
+      rounds: hostRounds,
       watchedFrom: input.watchedFrom ?? 1,
     });
     const { released } = input;
@@ -481,27 +486,9 @@ export async function verifyFairLog(
   // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 게임 중이거나 끝까지 다시 계산하지 못했으면, 마지막 다시
   // 계산한 화면 뒤로 받은 것은 그 뒤의 진행이므로 건너뛴다. 끝까지 다시 계산한 게임 끝에는 그런 화면이 없다(끝 화면 뒤에
   // 방장이 다른 끝 화면을 더 보냈다). 새로고침한 기기는 처음 받은 화면부터 이 기록보다 뒤일 수 있어(마지막 턴에
-  // 새로고침), 게임 중에는 첫 화면을 못 찾아도 게임 끝 검증에 맡긴다.
+  // 새로고침), 게임 중에는 첫 화면을 못 찾아도 게임 끝 검증에 맡긴다. 끝까지 다시 계산한 판(`complete`까지)의 화면은
+  // 언제나 있어야 한다.
   const replayed = states.map((s) => JSON.stringify(game.viewOf(s, seat)));
-  const more = partial || input.inFlight === true;
-  /** 받은 화면마다 다시 계산한 화면에서 찾은 자리 */
-  const where: number[] = [];
-  let cursor = 0;
-  for (const [i, view] of input.seen.entries()) {
-    if (more && cursor === replayed.length - 1 && replayed[cursor] !== view)
-      break;
-    while (cursor < replayed.length && replayed[cursor] !== view) cursor++;
-    if (cursor === replayed.length) {
-      if (partial || (i === 0 && input.inFlight && input.restored)) break;
-      return {
-        ok: false,
-        seat: 0,
-        reason: `게임 중 받은 ${i + 1}번째 화면이 진짜 카드로 다시 계산한 것과 달라요.`,
-      };
-    }
-    where[i] = cursor;
-  }
-
   // 패를 모르는 판에서 멈췄으면 그 앞 판까지, 게임 중이면 지금 판의 앞 판까지는 끝까지 다시 계산했다.
   const reached = states.length === 0 ? 0 : roundAt(states.at(-1));
   const complete = partial
@@ -509,6 +496,60 @@ export async function verifyFairLog(
     : input.inFlight
       ? reached - 1
       : Number.POSITIVE_INFINITY;
+  const more = partial || input.inFlight === true;
+  // 이 게임의 화면에 판 번호가 있는가(원카드는 한 게임이 한 판이라 없다). 받은 화면이 아니라 이 기기가 만든 화면으로 본다.
+  const first = states[0] ?? game.initial?.(rules, seed);
+  const numbered =
+    first !== undefined &&
+    roundOfView(replayed[0] ?? JSON.stringify(game.viewOf(first, seat))) !==
+      null;
+  /** 받은 화면마다 다시 계산한 화면에서 찾은 자리. 그 뒤의 진행이면 마지막 자리다(진짜 자리보다 뒤일 수 없다) */
+  const where: number[] = [];
+  let cursor = 0;
+  /** 다시 계산한 화면 뒤의 진행에 들어섰다 */
+  let beyond = false;
+  for (const [i, view] of input.seen.entries()) {
+    if (!beyond) {
+      const found = replayed.indexOf(view, cursor);
+      if (found >= 0) {
+        cursor = found;
+        where[i] = found;
+        continue;
+      }
+      // 새로고침한 기기의 첫 화면은 이 기록보다 뒤일 수 있다. 그 뒤로 받은 것도 마찬가지다.
+      if (i === 0 && input.inFlight && input.restored) break;
+      beyond = partial || (more && cursor === replayed.length - 1);
+    }
+    const round = roundOfView(view);
+    if (!beyond || (numbered && !(isRound(round) && round > complete)))
+      return {
+        ok: false,
+        seat: 0,
+        reason: `게임 중 받은 ${i + 1}번째 화면이 진짜 카드로 다시 계산한 것과 달라요.`,
+      };
+    // 다음 판을 끝까지 치기 전에는 쌓인 값(점수·순위)이 확인한 판까지 그대로다. 처음부터 지켜본 판만 견준다(위 끝 화면과 같다).
+    if (
+      !input.inFlight &&
+      round === complete + 1 &&
+      round >= (input.watchedFrom ?? 1) &&
+      !hostRounds.finished.has(round) &&
+      standingProblem({
+        game,
+        rules,
+        seed,
+        seat,
+        verified: states.at(-1),
+        finalView: JSON.parse(view),
+      })
+    )
+      return {
+        ok: false,
+        seat: 0,
+        reason: `게임 중 받은 ${i + 1}번째 화면의 점수가 확인한 판까지의 점수와 달라요.`,
+      };
+    where[i] = Math.max(0, replayed.length - 1);
+  }
+
   if (input.released) {
     const verdict = releaseProblem({
       ...input.released,
