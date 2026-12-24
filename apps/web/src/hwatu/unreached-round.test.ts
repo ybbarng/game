@@ -20,6 +20,7 @@ import { HostRoom } from "@/net/host-room";
 import {
   countsOpenedKeys,
   hidesHostKeys,
+  losesToOne,
   slipsInSnapshot,
 } from "@/net/unopened-round-fixture";
 import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
@@ -54,10 +55,10 @@ interface Shown {
   decision: unknown;
 }
 
-async function openTable(table: (typeof TABLES)[number]) {
+async function openTable(table: (typeof TABLES)[number], people = 1) {
   const room = await setupHwatu({
     ...table,
-    guests: 1,
+    guests: people,
     botLevel: 0,
     HostRoom: HostRoom as never,
     GuestRoom: GuestRoom as never,
@@ -171,4 +172,17 @@ describe.each(TABLES)("$name 암호화방: 다시 계산이 닿지 못한 판", 
     await room.reload();
     expect(await room.verdict()).toEqual([{ ok: true }]);
   });
+});
+
+it("고스톱 암호화방: 앞 판에서 다른 참가자의 열쇠가 나에게만 닿지 않았으면 게임 끝에 방장에게 다시 청해 통과한다", async () => {
+  const room = await openTable(TABLES[0] as (typeof TABLES)[number], 2);
+  const lost = losesToOne(
+    room.guests[1] as never,
+    ["host", "g0"],
+    "g0",
+    (m) =>
+      m.k === "keys" && m.reason === "audit" && ofFirstRound(Number(m.deal)),
+  );
+  expect(await room.verdict()).toEqual([{ ok: true }]);
+  expect(lost.count()).toBeGreaterThan(0);
 });

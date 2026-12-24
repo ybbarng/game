@@ -62,6 +62,18 @@ describe.each(TRICK_TABLES)(
       expect(room.incidents).toEqual([]);
     });
 
+    it("다른 참가자의 열쇠가 나에게만 닿지 않았으면 방장에게 다시 청해 통과한다", async () => {
+      const room = await atLastTurn(table, ({ guests }) => {
+        const isKeys = (m: Record<string, unknown>) =>
+          m.k === "keys" && m.reason === "audit";
+        losesToOne(guests[1] as never, ["host", "g0"], "g0", isKeys);
+      });
+      const audits = auditsOf(room.first);
+      room.host.abandon();
+      expect(await verdictIn(room, audits)).toEqual([{ ok: true }]);
+      expect(room.incidents).toEqual([]);
+    });
+
     it("열쇠를 내지 못하고 연결이 죽은 줄 모르는 사이에 게임이 끝난 참가자도, 돌아와 제 열쇠를 내어 모두 통과한다", async () => {
       const room = await table.open(2);
       const { host, guests, net } = room;
