@@ -13,21 +13,21 @@ import { playLatePpong } from "./nyrongppong-late-ppong-fixture";
 const isCall = (m: Record<string, unknown>) =>
   (m.action as { type?: unknown } | undefined)?.type === "call";
 
-/** 예전 화면의 방장: 대기실 소식에 약속 번호가, 거절에 기록 길이와 까닭이 없다 */
-function rejectsAsOldHost(host: AnyHost): void {
+/** 예전 화면의 방장: 대기실 소식에 약속 번호(`unsaid`)가, 거절에 기록 길이와 까닭이 없다 */
+function rejectsAsOldHost(host: AnyHost, unsaid = ["roomPlan"]): void {
   const { transport } = host as unknown as {
     transport: { send(message: unknown, to?: string): void };
   };
   const send = transport.send.bind(transport);
   transport.send = (message, to) => {
-    const m = message as { t?: string; lobby?: { roomPlan?: number } };
+    const m = message as { t?: string; lobby?: object };
     if (m.t === "rejected") {
       const { at: _, why: _why, ...old } = m as { at?: number; why?: string };
       return send(old, to);
     }
     if (!m.lobby) return send(message, to);
-    const { roomPlan: _, ...lobby } = m.lobby;
-    send({ ...m, lobby }, to);
+    const lobby = Object.entries(m.lobby).filter(([k]) => !unsaid.includes(k));
+    send({ ...m, lobby: Object.fromEntries(lobby) }, to);
   };
 }
 
@@ -84,11 +84,24 @@ describe("나이롱뽕 암호화방: 정직한 방장이 늦은 「뽕」을 거
         {
           ok: true,
           unchecked:
-            "방장 화면이 예전 것이라 거절된 내 행동은 확인하지 못했어요.",
+            "방장 화면이 예전 것이라, 방장이 내 행동을 맞게 거절했는지 확인하지 못했어요.",
         },
       ],
       incidents: [],
     });
+  });
+
+  it("컴퓨터 수도 확인하지 못했으면 두 까닭을 모두 알린다", async () => {
+    const { audits } = await lateAfter("timeout", (host) =>
+      rejectsAsOldHost(host, ["roomPlan", "botLevel"]),
+    );
+    expect(audits).toEqual([
+      {
+        ok: true,
+        unchecked:
+          "방장 화면이 예전 것이라, 방장이 내 행동을 맞게 거절했는지 확인하지 못했어요. 방장이 컴퓨터 단계를 알리지 않아 컴퓨터 수는 확인하지 못했어요.",
+      },
+    ]);
   });
 
   // 이 「뽕」을 놓치면 판이 끝난다. 다음에 다른 사람이 하는 행동은 「다음 판」이다

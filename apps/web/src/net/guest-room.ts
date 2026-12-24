@@ -32,6 +32,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import { stoppedView } from "@/game/stopped-view";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
+import { joinUnchecked } from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
 import type { ClaimsResolved } from "./claim";
 import { ClaimHub, type ScreenArrival } from "./claim-hub";
@@ -393,8 +394,8 @@ export class RemoteMatch<
    * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황
    */
   rejected(
+    claim: Pick<Rejection, "at" | "why" | "refuted">,
     nth?: number,
-    claim?: Pick<Rejection, "at" | "why" | "refuted">,
     id?: string,
   ): boolean {
     if (this.mine !== null && !this.inFlight) return false;
@@ -402,14 +403,13 @@ export class RemoteMatch<
     if (id !== undefined && id !== this.outbox.at(-1)?.id) return false;
     const refused = this.outbox.pop();
     if (!refused) return false;
-    if (claim)
-      this.rejections.push({
-        action: refused.action,
-        before: this.outbox.length,
-        saw: refused.saw,
-        screen: refused.screen,
-        ...claim,
-      });
+    this.rejections.push({
+      action: refused.action,
+      before: this.outbox.length,
+      saw: refused.saw,
+      screen: refused.screen,
+      ...claim,
+    });
     this.settle();
     return true;
   }
@@ -2258,7 +2258,6 @@ export class GuestRoom<
         const { match } = this;
         const last = match?.sent.at(-1) ?? null;
         const refused = match?.rejected(
-          message.nth,
           typeof message.at === "number"
             ? {
                 at: message.at,
@@ -2274,6 +2273,7 @@ export class GuestRoom<
                 }),
               }
             : { at: null, refuted: tellsRejectAt(this.startFacts) },
+          message.nth,
           message.id,
         );
         if (refused) this.fair?.sending?.(null);
@@ -2412,9 +2412,7 @@ export class GuestRoom<
       verdict.ok && this.startUnheard
         ? {
             ...verdict,
-            unchecked: [START_UNHEARD, verdict.unchecked ?? ""]
-              .join(" ")
-              .trim(),
+            unchecked: joinUnchecked(START_UNHEARD, verdict.unchecked) ?? "",
           }
         : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
@@ -2607,7 +2605,7 @@ export class GuestRoom<
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return this.passed(
       this.endOf(log, last),
-      verdict.unchecked ?? input.unchecked,
+      joinUnchecked(verdict.unchecked, input.unchecked),
     );
   }
 

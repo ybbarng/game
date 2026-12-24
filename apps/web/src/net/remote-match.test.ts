@@ -28,6 +28,9 @@ function remote(mine?: number) {
   return { match, sent, screen };
 }
 
+/** 방장이 거절에 실은 것 */
+const claim = { at: 7, refuted: false };
+
 describe("RemoteMatch: 결과를 기다리는 행동", () => {
   it("기록에 들어가지 않은 채 다른 사람 차례의 화면이 와도 다음 행동을 보내지 않는다", () => {
     const { match, sent, screen } = remote(3);
@@ -52,7 +55,7 @@ describe("RemoteMatch: 결과를 기다리는 행동", () => {
   it("거절되면 보낸 목록에서 빠지고 다시 보낼 수 있다", () => {
     const { match, sent } = remote(3);
     match.submit("call");
-    expect(match.rejected(4)).toBe(true);
+    expect(match.rejected(claim, 4)).toBe(true);
     expect(match.sent).toEqual([]);
     expect(match.submit("discard").ok).toBe(true);
     expect(sent).toEqual(["call", "discard"]);
@@ -62,8 +65,8 @@ describe("RemoteMatch: 결과를 기다리는 행동", () => {
     const { match, screen } = remote(3);
     match.submit("call");
     screen(4);
-    expect(match.rejected(4)).toBe(false);
-    expect(match.rejected()).toBe(false);
+    expect(match.rejected(claim, 4)).toBe(false);
+    expect(match.rejected(claim)).toBe(false);
     expect(match.sent).toEqual(['"call"']);
   });
 
@@ -72,7 +75,7 @@ describe("RemoteMatch: 결과를 기다리는 행동", () => {
     match.submit("call");
     screen(4);
     match.submit("discard");
-    expect(match.rejected(4)).toBe(false);
+    expect(match.rejected(claim, 4)).toBe(false);
     expect(match.sent).toEqual(['"call"', '"discard"']);
     expect(match.awaiting()).toBe(true);
   });
@@ -81,19 +84,18 @@ describe("RemoteMatch: 결과를 기다리는 행동", () => {
     const { match, screen } = remote();
     match.submit("call");
     screen();
-    expect(match.rejected()).toBe(true);
+    const old = { at: null, refuted: false };
+    expect(match.rejected(old)).toBe(true);
     expect(match.sent).toEqual([]);
-    expect(match.rejected()).toBe(false);
+    expect(match.rejected(old)).toBe(false);
   });
 });
 
 describe("RemoteMatch: 게임 끝에 따져 볼 거절", () => {
-  const claim = { at: 7, refuted: false };
-
   it("거절된 행동을 방장이 말한 기록 길이와 함께 남긴다", () => {
     const { match } = remote(0);
     match.submit("call");
-    match.rejected(1, claim);
+    match.rejected(claim, 1);
     expect(match.rejections).toEqual([
       {
         action: '"call"',
@@ -111,14 +113,14 @@ describe("RemoteMatch: 게임 끝에 따져 볼 거절", () => {
     match.submit("call");
     match.resendLost(0);
     screen(0);
-    match.rejected(1, claim);
+    match.rejected(claim, 1);
     expect(match.rejections).toMatchObject([{ action: '"call"', saw: 1 }]);
   });
 
   it("다른 이름의 거절은 지금 기다리는 행동의 것이 아니다", () => {
     const { match } = remote(0);
     match.submit("call");
-    expect(match.rejected(1, claim, "다른 행동")).toBe(false);
+    expect(match.rejected(claim, 1, "다른 행동")).toBe(false);
     expect(match.awaiting()).toBe(true);
   });
 });
