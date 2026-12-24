@@ -626,8 +626,8 @@ const HELD_UNTIL_WELCOME: ReadonlySet<string> = new Set([
   "rematch",
 ]);
 
-/** 자리를 모르는 연결 하나에서 맡아 두는 넘긴 카드 열쇠 수. 한 판에 열쇠와 증명 둘이고, 다시 이어지며 또 올 수 있다 */
-const STRANGER_HANDOVERS = 8;
+/** 자리를 모르는 연결 하나에서 맡아 두는 멘탈 포커 메시지 수. 여섯 게임에서 새로고침한 참가자가 처음 보낸 것은 열한 개까지였다 */
+const STRANGER_FAIR = 64;
 
 /** 다시 이어지기를 기다리는 시간(`reconnectTimeoutMs`)을 이만큼 나눠, 마지막 말고는 끝마다 다시 청한다 */
 const REJOIN_ROUNDS = 6;
@@ -733,10 +733,10 @@ export class GuestRoom<
    */
   private readonly lastPeers = new Map<number, string>();
   /**
-   * 누구 것인지 모르는 연결이 보낸 넘긴 카드 열쇠. 넘긴 사람이 새로고침해 연결이 바뀌었는데, 그 자리의 새 연결을 알리는
-   * 대기실 정보보다 열쇠가 먼저 온 것일 수 있다
+   * 누구 것인지 모르는 연결이 보낸 멘탈 포커 메시지(카드 여는 값, 섞은 덱, 증명). 보낸 사람이 새로고침해 연결이 바뀌었는데,
+   * 그 자리의 새 연결을 알리는 대기실 정보보다 먼저 온 것일 수 있다. 방장이 그 연결의 자리를 알려 준 뒤에만 쓴다
    */
-  private readonly strangerHandovers = new Map<string, FairMessage[]>();
+  private readonly strangerFair = new Map<string, FairMessage[]>();
   /** 서명이 맞지 않아 무시한 "방장" 응답 수(시험·화면 표시용) */
   impostors = 0;
   /** 시작할 때 방장이 내 약속을 빼거나 바꿨거나, 다시 알린 약속이 처음과 다르다 */
@@ -1118,7 +1118,7 @@ export class GuestRoom<
     });
     this.transport.onPeerLeave((peerId) => {
       this.peers.delete(peerId);
-      this.strangerHandovers.delete(peerId);
+      this.strangerFair.delete(peerId);
       if (peerId !== this.hostId) return;
       this.hostId = null;
       this.hostPlaying = false;
@@ -1542,10 +1542,10 @@ export class GuestRoom<
     // 받을 사람이 돌아왔다.
     for (const [device, peer] of before)
       if (this.peerOfDevice(device) !== peer) this.resendDirect(device);
-    for (const [from, messages] of [...this.strangerHandovers]) {
+    for (const [from, messages] of [...this.strangerFair]) {
       const seat = this.seatOfPeer(from);
       if (seat === null) continue;
-      this.strangerHandovers.delete(from);
+      this.strangerFair.delete(from);
       for (const message of messages) this.onFair(message, seat);
     }
   }
@@ -2076,7 +2076,7 @@ export class GuestRoom<
           ? this.lastHostId !== null
           : this.hostId === from && this.heldFromHost.has(from);
       if (!waiting) return false;
-      // 넘긴 카드 열쇠는 그사이 새로고침한 다른 참가자의 것일 수 있다. 버리지 않게 따로 둔다(`strangerHandovers`).
+      // 넘긴 카드 열쇠는 그사이 새로고침한 다른 참가자의 것일 수 있다. 버리지 않게 따로 둔다(`strangerFair`).
       const hostOnly = isFairMessage(message)
         ? from === this.hostId ||
           (this.seatOfPeer(from) === null &&
@@ -2091,11 +2091,19 @@ export class GuestRoom<
     return true;
   }
 
-  /** 모아 둔 방장 메시지를 받은 차례대로 처리한다. 다른 연결의 것은 버린다 */
+  /**
+   * 모아 둔 방장 메시지를 받은 차례대로 처리한다. 다른 연결의 것은 버리되, 멘탈 포커 메시지는 그사이 새로고침한 다른
+   * 참가자의 것일 수 있어 자리를 알 때까지 맡아 둔다(`strangerFair`)
+   */
   private releaseHeld(from: string): void {
-    const held = this.heldFromHost.get(from) ?? [];
+    const all = [...this.heldFromHost];
     this.heldFromHost.clear();
-    for (const m of held) void this.onMessage(m, from);
+    for (const [peer, messages] of all)
+      if (peer !== from && this.peers.has(peer))
+        for (const m of messages)
+          if (isFairMessage(m)) void this.onMessage(m, peer);
+    for (const [peer, messages] of all)
+      if (peer === from) for (const m of messages) void this.onMessage(m, peer);
   }
 
   private async onMessage(
@@ -2130,11 +2138,11 @@ export class GuestRoom<
       const seat = this.seatOfPeer(from);
       const fair: FairMessage = message;
       if (seat !== null) this.onFair(fair, seat);
-      else if (fair.k === "handover") {
+      else {
         // 자리 없는 연결 하나가 쏟아 내도 끝없이 쌓이지 않고 다른 연결의 것을 막지 않게 연결마다 세어 둔다.
-        const kept = this.strangerHandovers.get(from) ?? [];
-        if (kept.length < STRANGER_HANDOVERS) kept.push(fair);
-        this.strangerHandovers.set(from, kept);
+        const kept = this.strangerFair.get(from) ?? [];
+        if (kept.length < STRANGER_FAIR) kept.push(fair);
+        this.strangerFair.set(from, kept);
       }
       return;
     }
