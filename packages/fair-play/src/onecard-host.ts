@@ -2,6 +2,7 @@ import type { Card } from "@game/mighty-engine";
 
 import {
   type Clock,
+  KEY_ASK_MS,
   KEY_WAIT_MS,
   keysLate,
   outOfTurn,
@@ -29,6 +30,7 @@ import { nothingOpened } from "./nothing-opened";
 import {
   checkOnecardReplay,
   isOnecardReshuffle,
+  ONECARD_SHOWN_ASKS,
   OnecardDeck,
   type OnecardDeckSnapshot,
   type OnecardFairSpec,
@@ -227,6 +229,7 @@ abstract class OnecardSide<
       deviceOf: (seat) => this.deviceOf(seat),
       onIncident: options.onIncident,
       clock: this.clock,
+      onKeysMissing: options.onKeysMissing,
       ...((options.cards ?? options.spec.deckCards)
         ? { cards: options.cards ?? options.spec.deckCards }
         : {}),
@@ -843,6 +846,27 @@ export class OnecardGuestSeat<
     return this.until(() => this.deals.has(round), ms);
   }
 
+  /** 끝 기록 뒤에 온 방장의 화면. 게임에는 쓰지 않고, 다시 섞은 카드를 청한 것의 답으로만 센다 */
+  heardHost(): void {
+    this.deck.heardHost();
+  }
+
+  /**
+   * 다시 섞은 카드가 모두에게 열린 것을 다 볼 때까지 기다린다. `ms`가 지나거나 `gone`이 끝나거나 판이 멈추면 false.
+   * 기본값은 `ONECARD_SHOWN_ASKS`만큼 청해 답을 받고도 한 번 더 기다릴 수 있는 시간이다
+   */
+  async whenRefillsShown(
+    gone: Promise<unknown>,
+    ms = KEY_ASK_MS * (ONECARD_SHOWN_ASKS + 2),
+  ): Promise<boolean> {
+    await this.settled();
+    // 마지막 일이 다시 섞기였으면 앞서 닿은 열쇠를 아직 푸는 중일 수 있다. 방장이 이미 나갔어도 받은 것까지는 본다.
+    await this.device.settled();
+    if (!this.deck.unshown) return true;
+    await Promise.race([gone, this.until(() => !this.deck.unshown, ms)]);
+    return !this.deck.unshown;
+  }
+
   /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 다른 기기(한 게임이 한 판이라 판 번호는 보지 않는다) */
   owing(_round: number): number[] {
     if (this.deals.has(ROUND)) return [];
@@ -920,6 +944,7 @@ export class OnecardGuestSeat<
   }
 
   snapshot(view: View, events: Event[], resync = false): void {
+    this.deck.heardHost();
     const back = this.releases.receive(view);
     if (back) this.deck.incident({ seat: 0, reason: back });
     this.last = view;
