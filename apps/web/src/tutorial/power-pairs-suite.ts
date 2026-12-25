@@ -55,7 +55,7 @@ export const POWER_PAIRS = {
 export type PowerGroup = keyof typeof POWER_PAIRS.firstSeed;
 export type Role = "주공" | "프렌드" | "야당";
 
-type FriendKind = "mighty" | "joker" | "callAce";
+export type FriendKind = "mighty" | "joker" | "callAce";
 
 /** 지금 둘 사람이 아는 것과, 읽는 쪽이 조건을 다시 볼 사실 */
 interface Spot {
