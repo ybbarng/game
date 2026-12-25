@@ -98,4 +98,43 @@ describe("하트 온라인 방", () => {
     await until(() => errors.length > 0);
     expect(errors).toEqual([OTHER_GAME_ROOM]);
   });
+
+  it("마이티를 하던 탭이 같은 방에 하트로 돌아와도 하트 대국을 만들지 않는다", async () => {
+    const net = new MemoryNetwork();
+    const random = roomRandom("hearts-other-game");
+    const host = new HostRoom({
+      kit: mightyKit,
+      transport: net.join("host"),
+      clock,
+      hostName: "방장",
+      rules: (await import("@game/mighty-engine")).presetRules("standard5"),
+      testRandom: random.host,
+    });
+    const before = new GuestRoom({
+      kit: mightyKit,
+      transport: net.join("a"),
+      clock,
+      name: "철수",
+      token: null,
+      testRandom: random.guest(0),
+    });
+    await until(() => before.seat !== null);
+    await host.start();
+    await until(() => before.match !== null);
+    net.disconnect("a");
+    const guest = new GuestRoom({
+      kit: heartsKit,
+      transport: net.join("a2"),
+      clock,
+      name: "철수",
+      token: before.token,
+      secret: before.secret,
+    });
+    const heard: unknown[] = [];
+    guest.on("match", () => heard.push("대국"));
+    guest.on("rejected", (e) => heard.push(e));
+    await until(() => heard.length > 0);
+    expect(heard).toEqual([OTHER_GAME_ROOM]);
+    host.close();
+  });
 });

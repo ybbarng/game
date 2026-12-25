@@ -1348,6 +1348,7 @@ export class GuestRoom<
 
   private leaveTransport(): void {
     this.left = true;
+    this.stopWaiting();
     this.dealAsk?.stop();
     this.stopScreenWait?.();
     for (const { stop } of [...this.answerWaits]) stop();
@@ -2633,7 +2634,8 @@ export class GuestRoom<
         }
         // 다른 게임(마이티 방에 하트로 들어오는 등)의 방이면 나간다.
         if (message.lobby.game && message.lobby.game !== this.kit.id) {
-          await this.removedByHost(OTHER_GAME_MIDWAY);
+          // 하던 게임이 없으면 바로 나간다. 기다리면 함께 온 화면을 이 게임의 것으로 받는다.
+          if (this.match) await this.removedByHost(OTHER_GAME_MIDWAY);
           if (this.kicked) return;
           this.kicked = true;
           this.leaveTransport();

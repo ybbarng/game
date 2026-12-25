@@ -260,6 +260,29 @@ describe("방 화면: 게임을 마친 뒤 한 판 더를 준비하는 방장이
   );
 
   it.each([
+    { what: "검증 실패", invalid: "기록이 화면과 달라요.", unchecked: null },
+    { what: "확인하지 못함", invalid: null, unchecked: "시작을 못 들었어요." },
+  ])(
+    "새 게임의 결과($what)를 이미 봤으면 앞 게임 결과로 되돌리지 않는다",
+    async ({ invalid, unchecked }) => {
+      const { host, again } = await alarmed();
+      useOmok.setState({ invalid, notice: "새 게임의 결과예요." });
+      useFairBar.setState({ unchecked });
+      host.kick(1);
+      await again;
+      await until(() => useRematch.getState().role === "kicked", "내보냄");
+      expect(useOmok.getState()).toMatchObject({
+        invalid,
+        notice: "새 게임의 결과예요.",
+      });
+      expect(useFairBar.getState()).toMatchObject({
+        unchecked,
+        incident: ALARM,
+      });
+    },
+  );
+
+  it.each([
     { how: "내보낸", role: "kicked" },
     { how: "두고 시작한", role: "left" },
   ])("60초가 지나 돌아와도 $how 까닭만 보인다", async ({ role }) => {

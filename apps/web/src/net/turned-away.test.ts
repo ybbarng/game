@@ -112,7 +112,11 @@ it.each(ROOMS)(
   },
 );
 
-it("첫 판을 함께 섞는 게임의 첫 화면을 받지 못한 친구도, 앞 게임을 확인한 결과부터 듣는다", async () => {
+/**
+ * 첫 판을 함께 섞는 게임의 첫 화면을 받지 못한 친구가, 내보낸 방에 돌아와 앞 게임을 확인하는 중이다. `finish`를 부르면
+ * 확인을 마치고 내보냈다는 말을 들을 때까지 기다린다
+ */
+async function checkingLast() {
   const room = await (SEEDED_TABLES[0] as SeededTable).open(2);
   const heard = hear(room.guests[0] as GuestRoom);
   const { transport } = room.host as unknown as {
@@ -139,8 +143,27 @@ it("첫 판을 함께 섞는 게임의 첫 화면을 받지 못한 친구도, �
   };
   room.net.reconnect("g0");
   await untilNamed(() => told, "내보냈다는 말");
-  opened();
-  await untilNamed(() => heard.includes("내보냄"), "까닭");
+  const finish = async () => {
+    opened();
+    await untilNamed(() => heard.includes("내보냄"), "까닭");
+  };
+  return { room, heard, finish };
+}
+
+it("첫 판을 함께 섞는 게임의 첫 화면을 받지 못한 친구도, 앞 게임을 확인한 결과부터 듣는다", async () => {
+  const { room, heard, finish } = await checkingLast();
+  await finish();
+  room.clock.advance(60_000);
+  expect(heard).toEqual([{ ok: true }, "내보냄"]);
+});
+
+it("앞 게임을 확인하는 사이 다시 끊겼어도, 내보냈다는 말을 들은 뒤에는 방장을 기다리지 않는다", async () => {
+  const { room, heard, finish } = await checkingLast();
+  const states: string[] = [];
+  room.guests[0]?.on("connection", (state) => states.push(state));
+  room.net.disconnect("g0");
+  await untilNamed(() => states.includes("reconnecting"), "다시 끊김");
+  await finish();
   room.clock.advance(60_000);
   expect(heard).toEqual([{ ok: true }, "내보냄"]);
 });
