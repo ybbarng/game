@@ -49,6 +49,7 @@ import {
   HOST_LEFT_TEXTS,
   type HostLeft,
   isHostLeftFailure,
+  KICKED,
 } from "@/net/audit-text";
 import { useChat } from "@/net/chat";
 import type { ClaimHub } from "@/net/claim-hub";
@@ -213,7 +214,7 @@ export interface RoomGame<
   needsFriend?: boolean;
   /** 대기실에서 컴퓨터가 앉은 자리 옆 글 */
   botSeatLabel: string;
-  /** 방장이 내보냈을 때 글. 없으면 「방장이 방에서 내보냈어요.」 */
+  /** 방장이 내보냈을 때 글. 없으면 `KICKED` */
   kickedText?: string;
   /** 맨 아래 연결 안내 글 */
   footnote: string;
@@ -644,19 +645,22 @@ export function RoomScreen<
         });
         // 새 게임을 준비하며 지운 앞 게임의 검증 결과와 부정 알림
         let cleared: (() => void) | null = null;
-        guest.on("full", () => {
-          setPhase("full");
-          useStore.setState({ reconnecting: false });
+        /** 자리가 없어졌다. 게임을 한 사람이면 앞 게임 화면에 까닭을 알리고, 지운 결과를 되살린다 */
+        const loseSeat = (role: "left" | "kicked") => {
+          // 60초 넘게 끊겨 방장이 나간 것으로 봤다가 돌아왔을 수도 있다
+          useStore.setState({ reconnecting: false, hostLeft: false });
           if (guest.match === null && cleared === null) return;
-          // 게임을 한 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알리고, 지운 결과를 되살린다.
-          useRematch.setState({ role: "left" });
+          useRematch.setState({ role });
           cleared?.();
           cleared = null;
+        };
+        guest.on("full", () => {
+          setPhase("full");
+          loseSeat("left");
         });
         guest.on("kicked", () => {
           setPhase("kicked");
-          useStore.setState({ reconnecting: false });
-          useRematch.setState({ role: null });
+          loseSeat("kicked");
         });
         useRematch.setState({ role: "guest", busy: false, start: null });
         guest.on("hostLeft", (why) => {
@@ -679,6 +683,9 @@ export function RoomScreen<
           // 새 게임을 하지 않은 채 또 왔으면 이미 지운 화면이다. 처음 지운 것을 남겨 둔다.
           if (!cleared || problem)
             cleared = () => {
+              // 새 게임의 확인 결과가 이미 나왔으면 덮지 않는다
+              const { unchecked } = useFairBar.getState();
+              if (useStore.getState().invalid || unchecked) return;
               useStore.setState({ invalid, notice });
               back();
             };
@@ -692,7 +699,7 @@ export function RoomScreen<
           });
           if (state === "connected") takeBackHostLeftAudit(guest.gameNo);
           useRematch.setState((s) =>
-            s.role === "left" ? s : { role: "guest" },
+            s.role === "left" || s.role === "kicked" ? s : { role: "guest" },
           );
         });
         guest.on("rejected", (e) => {
@@ -1011,9 +1018,7 @@ export function RoomScreen<
           </p>
         )}
         {phase === "kicked" && (
-          <p className="text-center text-sm">
-            {game.kickedText ?? "방장이 방에서 내보냈어요."}
-          </p>
+          <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
         )}
         {phase === "error" && (
           <RoomError error={error} onRetry={retry} onBack={onBack} />

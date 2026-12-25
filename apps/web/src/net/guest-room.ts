@@ -1282,6 +1282,8 @@ export class GuestRoom<
         void this.sendJoin(peerId);
     });
     this.transport.onPeerLeave((peerId) => {
+      // 내가 방을 나가며 닫은 연결이다. 방장을 기다리지 않는다.
+      if (this.left) return;
       this.peers.delete(peerId);
       const dropped = this.startPeers.get(peerId);
       if (dropped !== undefined) this.startDropped.add(dropped);
@@ -1346,6 +1348,7 @@ export class GuestRoom<
 
   private leaveTransport(): void {
     this.left = true;
+    this.stopWaiting();
     this.dealAsk?.stop();
     this.stopScreenWait?.();
     for (const { stop } of [...this.answerWaits]) stop();
@@ -1452,9 +1455,8 @@ export class GuestRoom<
   }
 
   /**
-   * 초대 링크의 방장이 한 거절인가. 아직 앉지 않았거나, 대기실에 앉아 있다 끊긴 사람만 듣는다(이어져 있으면 `fromHost`가
-   * 가른다). 게임을 시작한 화면은 확인할 기록이 있어 거절로 끝내지 않는다. 서명이 없으면(예전 화면의 방장, 다른 참가자)
-   * 듣지 않는다
+   * 초대 링크의 방장이 한 거절인가. 아직 앉지 않았거나, 앉아 있다 끊긴 사람 가운데 확인할 기록이 없는 사람만
+   * 듣는다(`nothingToCheck`, 이어져 있으면 `fromHost`가 가른다). 서명이 없으면(예전 화면의 방장, 다른 참가자) 듣지 않는다
    */
   private async isGenuineRefusal(
     from: string,
@@ -1463,22 +1465,28 @@ export class GuestRoom<
     const signed = await this.isSigned(from, message.proof, (request) =>
       refusalStatement({ ...request, kind: message.t }),
     );
+    // 받은 끝 기록을 확인하는 중이면 그 결과부터 알린다
+    if (signed) await this.endChecked();
     // 확인하는 사이 앉았을 수 있어 확인한 뒤에 본다
     if (!signed || this.hostId !== null) return false;
-    if (this.lastHostId !== null && !this.onlyWaited) return false;
-    // 앉지 못한 것이 정해졌다: 방장을 더 기다리지 않는다.
-    this.reconnectTimer?.();
-    this.reconnectTimer = null;
-    return true;
+    return this.lastHostId === null || this.nothingToCheck;
   }
 
-  /** 대기실에만 있었다: 대국도, 들은 시작도, 확인하지 못한 앞 게임도 없다 */
-  private get onlyWaited(): boolean {
-    return (
-      this.match === null &&
-      this.startAwaitsLobby === null &&
-      this.keptStart === null
-    );
+  /**
+   * 방장에게 더 받아 확인할 기록이 없다: 대기실에 있었거나, 시작만 들었거나(첫 화면 전), 끝난 게임의 확인을 마쳤다. 화면을
+   * 받은 게임이나 확인하지 못한 앞 게임이 있으면 아니다
+   */
+  private get nothingToCheck(): boolean {
+    if (this.match) return this.audited && !this.auditMissing;
+    if (this.startUnheard) return false;
+    const { shown, over, problem } = this.startFacts ?? {};
+    return !shown && !over && !problem;
+  }
+
+  /** 앉지 못한 것이 정해졌다: 방장을 더 기다리지 않는다 */
+  private stopWaiting(): void {
+    this.reconnectTimer?.();
+    this.reconnectTimer = null;
   }
 
   /** 초대 링크의 방장이 이 연결에서 보낸 내 입장 요청에 대고 서명한 문장인가 */
@@ -2600,6 +2608,7 @@ export class GuestRoom<
           !(await this.isGenuineRefusal(from, message))
         )
           return;
+        this.stopWaiting();
         // 앉아 있던 방이면 나를 두고 새 게임을 시작했다는 말이다. 앞서 받은 앞 게임 기록의 검증부터 마친다.
         await this.removedByHost(LEFT_BEHIND);
         for (const l of this.listeners.full) l();
@@ -2610,7 +2619,8 @@ export class GuestRoom<
           !(await this.isGenuineRefusal(from, message))
         )
           return;
-        if (this.match) await this.removedByHost(KICKED_MIDWAY);
+        this.stopWaiting();
+        await this.removedByHost(KICKED_MIDWAY);
         if (this.kicked) return;
         this.kicked = true;
         this.leaveTransport();
@@ -2624,6 +2634,7 @@ export class GuestRoom<
         }
         // 다른 게임(마이티 방에 하트로 들어오는 등)의 방이면 나간다.
         if (message.lobby.game && message.lobby.game !== this.kit.id) {
+          // 하던 게임이 없으면 바로 나간다. 기다리면 함께 온 화면을 이 게임의 것으로 받는다.
           if (this.match) await this.removedByHost(OTHER_GAME_MIDWAY);
           if (this.kicked) return;
           this.kicked = true;
