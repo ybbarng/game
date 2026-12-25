@@ -150,8 +150,9 @@ export function PendingChips({
 function Stick({ flat, marked }: { flat: boolean; marked: boolean }) {
   return (
     <span
+      data-stick
       className={cn(
-        "relative flex h-24 w-5 flex-col items-center justify-around rounded-full border-2 sm:h-28 sm:w-6 short-landscape:h-16 short-landscape:w-4",
+        "yut-stick relative flex h-24 w-5 flex-col items-center justify-around rounded-full border-2 sm:h-28 sm:w-6 short-landscape:h-16 short-landscape:w-4",
         flat
           ? "border-amber-700/70 bg-[linear-gradient(90deg,#e9cf9b,#f6e3bb_45%,#e2c28a)]"
           : "border-amber-950 bg-[linear-gradient(90deg,#6b3a12,#a8641f_40%,#7a4214)]",
@@ -221,7 +222,7 @@ export function YutSticks({
   return (
     <div className="flex flex-col items-center gap-1.5">
       <div
-        className="flex h-32 items-end gap-2.5 sm:h-36 short-landscape:h-20"
+        className="yut-sticks flex h-32 items-end gap-2.5 sm:h-36 short-landscape:h-20"
         aria-hidden="true"
         style={{ "--yut-roll": `${FLAT_ROLL_MS}ms` } as React.CSSProperties}
       >
@@ -419,15 +420,18 @@ export function SeatRing({
         .filter((seat) => seat !== view.mySeat)
         .map((seat) => {
           const a = seatAngle(seat - view.mySeat, players);
-          const left = Math.max(14, Math.min(86, 50 + Math.cos(a) * 44));
+          // 가운데에서 옆으로 떨어진 만큼(%). 멍석이 작으면 yut.css가 더 벌린다
+          const x = Math.max(-36, Math.min(36, Math.cos(a) * 44));
           const top = Math.max(7, Math.min(88, 50 + Math.sin(a) * 44));
           const said = bubble(seat);
           return (
             <div
               key={seat}
               data-mat-seat={seat}
-              className="pointer-events-none absolute z-[5] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
-              style={{ left: `${left}%`, top: `${top}%` }}
+              className="yut-mat-seat pointer-events-none absolute z-[5] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
+              style={
+                { "--seat-x": `${x}%`, top: `${top}%` } as React.CSSProperties
+              }
             >
               {said && (
                 <span

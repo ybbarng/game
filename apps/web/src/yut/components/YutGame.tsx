@@ -152,7 +152,8 @@ export function YutGame({
 
   useAutoClear(notice, clearNotice);
 
-  const decision = view?.decision ?? null;
+  // 방장이 나갔으면 던질 것도 옮길 것도 없다(받은 화면은 하던 차례 그대로다)
+  const decision = hostLeft ? null : (view?.decision ?? null);
   const scene = view ? sceneOf(view.phase, tossing) : "throw";
   const moving = scene === "move";
   // 던진 윷이 구르는 동안(던지는 장면)에는 말을 고르지 않는다
@@ -425,7 +426,7 @@ export function YutGame({
             {...(decision?.kind === "move" ? { onSelect: setSelected } : {})}
           />
         )}
-        {decision?.kind === "move" && homeOption && !hostLeft && (
+        {decision?.kind === "move" && homeOption && (
           <button
             type="button"
             data-new-piece
@@ -450,7 +451,7 @@ export function YutGame({
           </button>
         )}
         {/* 앞 윷이 구르거나 결과를 보이는 동안(윷·모 뒤)에는 손의 윷을 내밀지 않는다 */}
-        {decision?.kind === "throw" && !moving && !tossing && !hostLeft && (
+        {decision?.kind === "throw" && !moving && !tossing && (
           <ThrowPad
             onThrow={throwGesture}
             onTooLow={() => setNotice(TOO_LOW_NOTICE)}

@@ -2,15 +2,25 @@ import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 
 import { expect, fastForwardUntil, leaveOnline, ready } from "./test";
 
-/** 방장이 방을 만들고 철수가 링크로 들어와 게임을 시작한다 */
+/** 방장이 방을 만들고 철수가 링크로 들어와 게임을 시작한다. `timed`면 개인 시간을 재는 판이다 */
 async function startTogether(
   context: BrowserContext,
   path: string,
   title: string,
+  timed = false,
 ): Promise<{ host: Page; guest: Page }> {
   const host = await context.newPage();
   const guest = await context.newPage();
   await guest.clock.install();
+  if (timed)
+    await host.addInitScript(
+      (key) =>
+        localStorage.setItem(
+          key,
+          JSON.stringify({ state: { time: "fast" }, version: 0 }),
+        ),
+      `${path.slice(1)}-settings`,
+    );
   await host.goto(`${path}?net=local`);
   await ready(host);
   await host
@@ -54,15 +64,22 @@ export async function expectAlertInView(
   }
 }
 
-/** 방장의 창이 닫혀 게임이 끝나면, 누가 둘 차례라는 안내와 표시가 남지 않는지 본다. 참가자 화면을 돌려준다 */
+/**
+ * 방장의 창이 닫혀 게임이 끝나면, 누가 둘 차례라는 안내와 표시가 남지 않고 시계도 멈추는지 본다. `play`로 창이 닫힐
+ * 차례까지 둔다. 참가자 화면을 돌려준다
+ */
 export async function expectNoTurnAfterHostGone(
   context: BrowserContext,
   info: TestInfo,
   path: string,
   title: string,
+  play: (host: Page, guest: Page) => Promise<void>,
 ): Promise<Page> {
-  const { host, guest } = await startTogether(context, path, title);
-  const turnNotes = guest.locator("main").getByText(/차례|정하세요|던져|▶/);
+  const { host, guest } = await startTogether(context, path, title, true);
+  await play(host, guest);
+  const turnNotes = guest
+    .locator("main")
+    .getByText(/차례|고르세요|던져|공격 중|▶/);
   await expect(turnNotes).not.toHaveCount(0);
 
   await host.close();
@@ -73,5 +90,10 @@ export async function expectNoTurnAfterHostGone(
   });
   await guest.screenshot({ path: info.outputPath("host-gone.png") });
   await expect(turnNotes).toHaveCount(0);
+  const clocks = guest.locator("[data-clock]");
+  const left = await clocks.allTextContents();
+  expect(left).toHaveLength(2);
+  await guest.clock.fastForward(5000);
+  await expect(clocks).toHaveText(left);
   return guest;
 }

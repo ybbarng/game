@@ -559,7 +559,17 @@ test(
   "숫자야구: 방장의 창이 닫혀 게임이 끝나면 차례 안내가 남지 않는다",
   { tag: "@only-desktop" },
   async ({ context }, info) => {
-    await expectNoTurnAfterHostGone(context, info, "/baseball", "숫자야구");
+    await expectNoTurnAfterHostGone(
+      context,
+      info,
+      "/baseball",
+      "숫자야구",
+      async (host, guest) => {
+        await chooseSecret(host, HOST_SECRET);
+        await chooseSecret(guest, GUEST_SECRET);
+        await expect(guest.getByText("공격 중")).toHaveCount(1);
+      },
+    );
   },
 );
 

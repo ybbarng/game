@@ -215,7 +215,8 @@ export function BaseballGame({
   const opponent = online
     ? (seatNames?.[opp] ?? "상대")
     : `컴퓨터(${levelName})`;
-  const decision = view.decision;
+  // 방장이 나갔으면 정할 것도 물을 것도 없다(받은 화면은 하던 차례 그대로다)
+  const decision = hostLeft ? null : view.decision;
   const secret = mySecret(view, secrets);
   const keptOwn =
     secret !== null &&

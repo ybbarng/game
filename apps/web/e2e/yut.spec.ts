@@ -42,7 +42,13 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
-import { linesBreakAtSpaces, renderedLines, widenText } from "./word-wrap";
+import {
+  everyPixel,
+  linesBreakAtSpaces,
+  nameBreaks,
+  renderedLines,
+  widenText,
+} from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -276,6 +282,30 @@ test(
   },
 );
 
+/** 멍석에 2D로 놓인 윷가락 수와, 그 가운데 자리 이름표와 겹친 것의 수 */
+function sticksUnderNames(
+  page: Page,
+): Promise<{ sticks: number; covered: number }> {
+  return page.locator("[data-mat]").evaluate((mat) => {
+    const boxes = (selector: string) =>
+      [...mat.querySelectorAll(selector)].map((el) =>
+        el.getBoundingClientRect(),
+      );
+    const names = boxes("[data-mat-seat]");
+    const sticks = boxes("[data-stick]");
+    const covered = sticks.filter((s) =>
+      names.some(
+        (n) =>
+          n.left < s.right &&
+          s.left < n.right &&
+          n.top < s.bottom &&
+          s.top < n.bottom,
+      ),
+    );
+    return { sticks: sticks.length, covered: covered.length };
+  });
+}
+
 test(
   "윷놀이: 줄이 가장 많은 4인 개인 시간 판도 결과와 단추가 굴리지 않고 보인다",
   { tag: "@only-desktop" },
@@ -293,6 +323,8 @@ test(
     // PC에서는 두는 동안에도 사람 줄·시간 줄 아래의 단추까지 보인다
     const resign = page.getByRole("button", { name: "기권", exact: true });
     await expect(resign).toBeInViewport({ ratio: 1 });
+    // 멍석이 가장 작을 때도 2D 윷가락이 이름표에 가리지 않는다
+    expect(await sticksUnderNames(page)).toEqual({ sticks: 4, covered: 0 });
     await resign.click();
     await page.getByRole("button", { name: "기권하기" }).click();
     // 한 판을 끝낸 채 창 크기만 바꿔 본다: PC 둘, 눕힌 휴대폰, 휴대폰 둘
@@ -326,6 +358,11 @@ test(
     await page.getByRole("button", { name: /이어하기/ }).click();
     const outcome = page.locator("[data-outcome]");
     await expect(outcome).toContainText("컴퓨터 3이 먼저 말을 모두 냈어요.");
+    // 말을 옮길 차례를 알리는 윷판의 노란 테두리도 없다
+    await expect(page.locator(".yut-board-layer")).toHaveCSS(
+      "box-shadow",
+      "none",
+    );
     for (const [width, height] of [
       [844, 390],
       [320, 568],
@@ -343,6 +380,10 @@ test(
     for (const line of lines)
       for (const one of line.split("·").filter((part) => part.trim()))
         expect(one.trim()).toMatch(/^(난 말 )?(나|컴퓨터\s\d)\s\d\/2$/);
+    // 「·」는 줄 첫머리에 오지 않는다
+    expect(
+      await nameBreaks(outcome.locator("p").last(), everyPixel(120, 300)),
+    ).toEqual([]);
   },
 );
 
@@ -563,23 +604,53 @@ test(
   },
 );
 
-test(
-  "윷놀이: 방장의 창이 닫혀 게임이 끝나면 차례 안내가 남지 않는다",
-  { tag: "@only-desktop" },
-  async ({ context }, info) => {
-    const guest = await expectNoTurnAfterHostGone(
-      context,
-      info,
-      "/yut",
-      "윷놀이",
-    );
-    // 던질 차례를 알리는 멍석의 노란 테두리도 없다
-    await expect(guest.locator(".yut-mat-layer")).toHaveCSS(
-      "box-shadow",
-      "none",
-    );
-  },
-);
+/** 둘이 두어 참가자가 판 위의 말을 옮길 수 있을 때까지 간다(첫 던지기에는 새 말밖에 없다) */
+async function untilGuestPicks(host: Page, guest: Page): Promise<void> {
+  const canStep = async (page: Page) =>
+    (await throwButton(page).isVisible()) ||
+    (await movableStacks(page).count()) + (await newPiece(page).count()) > 0;
+  for (let i = 0; i < 40; i++) {
+    let next: "pick" | "guest" | "host" | null = null;
+    await expect
+      .poll(
+        async () => {
+          if ((await movableStacks(guest).count()) > 0) next = "pick";
+          else if (await canStep(guest)) next = "guest";
+          else if (await canStep(host)) next = "host";
+          return next;
+        },
+        { intervals: [50], timeout: 20_000 },
+      )
+      .not.toBeNull();
+    if (next === "pick") return;
+    await playStep(next === "guest" ? guest : host, false);
+  }
+  throw new Error("참가자가 말을 고를 차례가 오지 않는다");
+}
+
+for (const [when, play] of [
+  ["던지기 전에", async () => {}],
+  ["말을 고를 차례에", untilGuestPicks],
+] as const)
+  test(
+    `윷놀이: ${when} 방장의 창이 닫혀 끝나면 차례 안내도 누를 말도 남지 않는다`,
+    { tag: "@only-desktop" },
+    async ({ context }, info) => {
+      const guest = await expectNoTurnAfterHostGone(
+        context,
+        info,
+        "/yut",
+        "윷놀이",
+        play,
+      );
+      await expect(movableStacks(guest)).toHaveCount(0);
+      await expect(newPiece(guest)).toHaveCount(0);
+      await expect(throwButton(guest)).toHaveCount(0);
+      // 던지거나 옮길 차례를 알리는 노란 테두리도 없다
+      for (const layer of [".yut-mat-layer", ".yut-board-layer"])
+        await expect(guest.locator(layer)).toHaveCSS("box-shadow", "none");
+    },
+  );
 
 test(
   "윷놀이: 끝낸 판은 내 기록에 쌓이고 복기에서 한 걸음씩 다시 본다",
