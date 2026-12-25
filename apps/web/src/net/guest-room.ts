@@ -3221,7 +3221,9 @@ export class GuestRoom<
         (this.startFacts?.revealed && !this.startFacts.over) ||
         (this.match !== null && !this.audited));
     // 앞 게임의 끝을 보았고 그 결과를 알렸을 때만 지운다.
-    this.startUnheard = unfinished || (this.startUnheard && !this.audited);
+    // 결과를 알리고 새로고침했으면 `audited`는 모르지만 끝난 것은 남아 있다.
+    const reported = this.audited || this.startFacts?.over === true;
+    this.startUnheard = unfinished || (this.startUnheard && !reported);
     const problem = this.endedMidway
       ? this.midwayTold
         ? null
@@ -3232,11 +3234,7 @@ export class GuestRoom<
           ? (this.startProblem ?? this.foundProblem)
           : null;
     if (problem) this.report({ ok: false, reason: problem });
-    // 결과를 알리고 새로고침했으면 `audited`는 모르지만 끝난 것은 남아 있다
-    this.settleDoubts(
-      problem !== null || this.audited || this.startFacts?.over === true,
-      folded !== null,
-    );
+    this.settleDoubts(problem !== null || reported, folded !== null);
     // 내가 없던 게임이면 앞서 센 것을 그대로 둔다.
     if (folded) this.folds = [...this.folds, {}];
     else if (this.startFacts || this.match) this.folds = [];

@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { until } from "@/hwatu/fair-room-fixture";
 
+import { hears } from "./called-back-fixture";
 import { type FairSaved, MOVES_LOST, NOT_SAVED } from "./guest-room";
 import { FALSE_REJECTION } from "./rejection";
 import { fairStoreFor, saveSeatToken } from "./session";
@@ -72,14 +73,17 @@ it("결과를 듣고 새로고침해도 다음 게임에서는 알리지 않는�
   await room.start();
   await reloadWith(room, () => ({ unsaved: true, noteLost: true }));
   await room.end();
+  await until(() => room.a.keptStart?.over === true, "끝난 것을 남김");
   await room.reload("facts");
-  room.audits.length = 0;
+  await until(() => room.audits.length === 2, "다시 들은 결과");
+  // 다시 들은 결과를 지워, 방장이 앞 게임의 끝을 다시 보내지 못한 것과 같게 한다.
+  Object.assign(room.a, { audited: false, match: null });
+  const heard = hears(room.a);
   await room.host.rematch();
   await until(() => room.a.gameNo === 2 && room.a.match !== null, "다음 게임");
-  room.audits.length = 0;
   room.host.abandon();
-  await until(() => room.audits.length > 0, "다음 게임의 결과");
-  expect(room.audits).toEqual([{ ok: true }]);
+  await until(() => heard.length > 0, "다음 게임의 결과");
+  expect(heard).toEqual([{ ok: true }]);
 });
 
 it("표시가 앞 게임에서 넘어왔어도 이 게임에서 한 행동은 그대로 확인한다", async () => {
