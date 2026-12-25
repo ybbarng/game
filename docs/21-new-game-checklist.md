@@ -97,6 +97,7 @@
   - 판이 끝나면 가운데에 `ResultBanner`("승리!"/"패배"/"비김")를 띄우고, 상태 줄은 `RoundOutcome` 결과 상자로 남긴다(모든 게임 같은 모양)
   - 마우스: 올리면 미리 보이고, 누르면 행동한다
   - 터치: 겨누고 다시 눌러 행동한다
+  - 포인터 이벤트로 바로 움직이면 `lib/pressed-here.ts`의 `mainPress`(누를 때)·`pressedHere`(뗄 때)로 왼쪽 단추로 그 자리에서 누른 것만 받는다(점검 `main-press-only.test.ts`)
   - 키보드로 움직일 수 있다. 창에서 키를 받아 수를 두면 공용 `boardMayTake`·`boardMayAct`(`lib/space-for-focused.ts`)를 거친다
   - 상태 글은 `role="status"`. 나중에 나오는 알림은 처음부터 있는 상자 `components/LiveBox`에 넣는다
   - 휴대폰 가로(`short-landscape`)는 판을 화면 높이에 맞추고 나머지를 옆에 둔다

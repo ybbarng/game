@@ -48,7 +48,7 @@ describe("나이롱뽕 암호화방: 답을 기다리는 중에 내가 나가기
     const timers = clock.pending();
     guest.leave();
     expect(clock.pending()).toBe(timers - 1);
-    match.rejected();
+    match.rejected({ at: 0, refuted: false });
     clock.advance(60_000);
     // 결과를 낸다면 다시 계산이 끝난 뒤다. 그만큼 이벤트 루프를 돌린다
     for (let i = 0; i < 50; i++)

@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+
 import { useTestSpeed } from "./fast";
 import {
   expect,
@@ -8,6 +10,7 @@ import {
   SAVE_SCREENSHOTS,
   test,
 } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /**
  * 은하 한 바퀴 칸 모습과 칸 카드(docs/48 15-9). 이용료 단계가 섞인 장면 하나로
@@ -89,6 +92,20 @@ test.describe("단계가 섞인 장면", () => {
     await expect(card.locator("[data-card-season]")).toContainText("겨울");
     await expect(card.locator("[data-card-tier]")).toContainText("1.5배");
     await expect(card.locator("[data-card-rent]")).toBeVisible();
+    // 이용료 표는 어느 폭에서나 세 칸: 윗줄 1단·별 둘·완성, 아랫줄 정거장 셋. 가장 넓은 화면과 가장 좁은 휴대폰에서 본다
+    const size = page.viewportSize();
+    const extreme = {
+      desktop: { width: 1920, height: 1080 },
+      "phone-portrait": { width: 320, height: 640 },
+    }[info.project.name];
+    if (size && extreme) {
+      await page.setViewportSize(extreme);
+      await expect(card.locator("[data-card-rents]")).toHaveCSS(
+        "grid-template-columns",
+        /^\S+ \S+ \S+$/,
+      );
+      await page.setViewportSize(size);
+    }
     await expect(board(page).locator("[data-kin]")).toHaveCount(2);
     // 휴대폰 세로에서도 스크롤 없이 한 번에 보인다. 별 이야기는 두 줄까지, 「더 보기」로 편다
     if (info.project.name !== "phone-landscape")
@@ -131,6 +148,51 @@ test.describe("단계가 섞인 장면", () => {
     await expect(missed).toContainText("2/3에서 멈춘 별자리 1개(페가수스자리)");
     await expect(missed).toContainText("쓰지 않은 별빛 ✦950");
   });
+
+  test(
+    "은하 한 바퀴 판 위의 글: 가장 좁은 휴대폰에서도 낱말 중간에서 줄이 바뀌지 않는다",
+    { tag: "@only-phone-portrait" },
+    async ({ page }, info) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto("/galaxy");
+      await ready(page);
+      await page.getByRole("button", { name: /나홀로 은하 한 바퀴/ }).click();
+      await expect(page.locator("[data-roll]")).toBeVisible();
+      const keepsWords = async (box: Locator) => {
+        await expect(box).toBeVisible();
+        // 칸으로 나눠 늘어놓은 줄은 글이 이어지지 않아, 줄 대신 그 안의 단추를 잰다
+        const { checked, broken } = await brokenWords(
+          box.locator(
+            "p:not(.flex), li:not(.flex), li.flex button, dt, dd, td",
+          ),
+        );
+        expect(checked).toBeGreaterThan(0);
+        expect(broken).toEqual([]);
+      };
+
+      const card = page.locator("[data-square-card]");
+      await page.locator('[data-square="15"]').click();
+      await card.locator("[data-star-more]").click();
+      await keepsWords(card);
+      await shot(page, info.outputPath("galaxy-card-320.png"));
+      // 소행성대: 설명이 가장 긴 칸
+      await page.locator('[data-square="8"]').click();
+      await expect(card).toContainText("궤도 이탈");
+      await keepsWords(card);
+      await shot(page, info.outputPath("galaxy-corner-320.png"));
+      await page.locator("[data-card-close]").click();
+
+      await page.getByText("정거장 관리").click();
+      await keepsWords(
+        page.locator("details", { has: page.locator("[data-manage-help]") }),
+      );
+      await page.getByRole("button", { name: "기권" }).click();
+      await page.getByRole("button", { name: "기권하기" }).click();
+      await keepsWords(page.locator("[data-recap]"));
+      await page.locator("[data-recap]").scrollIntoViewIfNeeded();
+      await shot(page, info.outputPath("galaxy-recap-320.png"));
+    },
+  );
 
   test("은하 한 바퀴 주사위: 둘이 던져져 튕기며 구르다 결과 눈으로 멈춘다", async ({
     page,

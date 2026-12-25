@@ -225,6 +225,31 @@ test(
   },
 );
 
+test("오목: 오른쪽 단추나 판 밖에서 시작한 누름으로는 돌이 놓이지 않는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await page.goto("/omok");
+  await startSolo(page, "입문");
+  await expect(page.getByRole("status")).toContainText("내 차례");
+  const at = await pointXY(page, 7, 7);
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  await page.mouse.move(2, 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y, { steps: 3 });
+  await page.mouse.up();
+  await expect(stones(page)).toHaveCount(0);
+
+  // 판 안에서 누른 채 옮기면 뗀 자리에 놓인다
+  const from = await pointXY(page, 3, 3);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y, { steps: 3 });
+  await page.mouse.up();
+  await expect(
+    page.locator(`[data-stone="black"][data-point="${pointName(7, 7)}"]`),
+  ).toHaveCount(1);
+});
+
 test("오목: 두던 게임은 새로고침해도 이어 둔다", {
   tag: "@only-desktop",
 }, async ({ page }) => {

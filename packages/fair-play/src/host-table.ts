@@ -36,6 +36,8 @@ import {
   seatCards,
 } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
+import type { StepPromise } from "./key-release";
+import { KeyWait } from "./key-wait";
 import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
 import type { SeededTestRandom } from "./test-random";
@@ -72,8 +74,6 @@ export interface HostTableOptions {
   guestSeats: readonly number[];
   group: GroupName;
   hooks: HostTableHooks;
-  /** 참가자 답을 기다리는 시간 */
-  answerTimeoutMs?: number;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
   clock?: Clock;
   /** 새로고침 전에 남겨 둔 방장 기기 열쇠(`snapshot`) */
@@ -86,7 +86,12 @@ export interface HostTableOptions {
 export interface HostTableSaved<Pub = PublicView> {
   history: { events: GameEvent[]; pub: Pub }[];
   device: Record<number, PartySnapshot>;
+  /** 물음에 답을 받아 하겠다고 한 걸음(마이티). 예전 화면이 남긴 것에는 없다 */
+  promise?: StepPromise;
 }
+
+/** 답을 들으면 할 걸음 */
+type AskedStep = { seat: number; action: Action };
 
 type Prepared =
   | { ok: true; action: Action }
@@ -109,8 +114,11 @@ export class FairHostTable {
     Map<number, { have: boolean; slot?: number }>
   >();
   private answerWaiters = new Set<() => void>();
-  private queryId = 0;
-  private readonly answerTimeoutMs: number;
+  /** 참가자에게 물으며 하겠다고 한 걸음. 기록이 거기까지 왔으면 지난 약속이다 */
+  private promise: StepPromise | null = null;
+  /** 물음의 답이나 「있다」고 한 카드의 열쇠를 아직 보내지 않은 기기 */
+  private owing: () => number[] = () => [];
+  private readonly keyWait: KeyWait;
   private readonly clock: Clock;
   /** 판 번호 → 실제 패 */
   readonly deals = new Map<number, RoundDeal>();
@@ -120,7 +128,6 @@ export class FairHostTable {
     this.seed = options.seed;
     this.guests = new Set(options.guestSeats);
     this.hooks = options.hooks;
-    this.answerTimeoutMs = options.answerTimeoutMs ?? KEY_WAIT_MS;
     this.clock = options.clock ?? realClock;
     this.device = new FairDevice({
       id: 0,
@@ -137,6 +144,11 @@ export class FairHostTable {
       devices: [0, ...[...this.guests].sort((a, b) => a - b)],
       onIncident: (i) => this.hooks.onIncident(i),
     });
+    this.keyWait = new KeyWait({
+      clock: this.clock,
+      missing: () => this.owing(),
+    });
+    this.coordinator.keyWait = this.keyWait;
     this.device.on("cards", () => this.hooks.refresh());
     this.device.on("keys", () => this.wakeAnswers());
     this.coordinator.onOpened((deal) => this.onOpened(deal));
@@ -165,9 +177,19 @@ export class FairHostTable {
     return this.coordinator.halted;
   }
 
+  /** 묻고 아직 기록에 넣지 않은 걸음. 새로고침한 방장은 이 걸음부터 한다 */
+  get promised(): StepPromise | null {
+    const { promise } = this;
+    return promise?.at === this.hooks.log().length ? promise : null;
+  }
+
   /** 새로고침에 대비해 남길 것 */
   snapshot(): HostTableSaved {
-    return { history: [...this.history], device: this.device.snapshotAll() };
+    return {
+      history: [...this.history],
+      device: this.device.snapshotAll(),
+      ...(this.promise ? { promise: this.promise } : {}),
+    };
   }
 
   /**
@@ -175,13 +197,17 @@ export class FairHostTable {
    * 다른 기기 메시지(`receive`)를 먼저 넣고 부른다. 열쇠는 되살린 것을 쓰므로 섞기를 다시 하지 않는다
    */
   resume(saved: HostTableSaved): void {
+    this.promise = saved.promise ?? null;
     for (const [i, item] of saved.history.entries()) {
       this.history.push(item);
       if (i > 0) this.observed.push([...item.events]);
       this.coordinator.handle(item.events, item.pub);
     }
-    void this.device.idle().then(() => this.resumeGate());
+    this.resumed = this.device.settled().then(() => this.resumeGate());
   }
+
+  /** 새로고침한 방장: 남긴 열쇠와 다시 나눈 자리의 주인까지 되살린 때 */
+  private resumed: Promise<void> = Promise.resolve();
 
   /** 마지막 턴 검증을 기다리던 중에 새로고침했으면 다시 기다린다 */
   private resumeGate(): void {
@@ -255,6 +281,8 @@ export class FairHostTable {
     const pub = this.publicOf(state);
     this.history.push({ events: [...events], pub });
     this.coordinator.handle(events, pub);
+    // 묻는 동안 게임을 그만뒀으면 더 기다리지 않는다.
+    if (state.round.phase === "gameOver") this.wakeAnswers();
     // 마지막 턴 열쇠 공개를 시작했으면 검증이 끝날 때까지 다음 걸음을 미룬다.
     const deal = this.coordinator.deal;
     if (
@@ -307,6 +335,7 @@ export class FairHostTable {
     seat: number,
     action: Action,
   ): Promise<Prepared> {
+    await this.resumed;
     await this.gate;
     if (this.halted) return { ok: false, error: "판을 멈췄어요." };
     const state = this.hooks.state();
@@ -374,7 +403,7 @@ export class FairHostTable {
       if (slot === null || this.coordinator.seatOwners.get(slot) !== seat)
         return this.cheat(seat, "자기 자리가 아닌 카드를 내려 했어요.");
       const opened = await this.waitFor(() =>
-        this.device.ledger(deal)?.has(slot as number, seat)
+        this.lacking(deal, slot as number).length === 0
           ? this.device.open(deal, slot as number)
           : undefined,
       );
@@ -388,6 +417,14 @@ export class FairHostTable {
     const withSlot = { ...action, deckSlot: slot } as Action;
     await this.checkFriendOnScore(state, seat, withSlot, slot);
     return { ok: true, action: withSlot };
+  }
+
+  /** 이 자리의 열쇠를 아직 받지 못한 기기. 다 받아야 연 것이 카드가 아닌지 안다 */
+  private lacking(deal: number, slot: number): number[] {
+    const ledger = this.device.ledger(deal);
+    return this.device
+      .devicesOf(deal)
+      .filter((device) => !ledger?.has(slot, device));
   }
 
   private cheat(seat: number, reason: string): Prepared {
@@ -418,12 +455,17 @@ export class FairHostTable {
     if (won.seat === round.declarer) return;
     if (trial.events.some((e) => e.type === "friendRevealed")) return;
     const winner = won.seat;
-    const friendSlot = await this.holderSlot(winner, declaration.card, {
-      kind: "friend",
-      deal: this.coordinator.deal,
-      seat: winner,
-      slot,
-    });
+    const friendSlot = await this.holderSlot(
+      winner,
+      declaration.card,
+      {
+        kind: "friend",
+        deal: this.coordinator.deal,
+        seat: winner,
+        slot,
+      },
+      { seat, action },
+    );
     if (friendSlot === null) return;
     this.hooks.patch((s) => {
       const next: MatchState = JSON.parse(JSON.stringify(s));
@@ -478,7 +520,10 @@ export class FairHostTable {
     }
     const query: FairQuery = { kind: "kill", deal, card: action.card };
     const guestSeats = candidates.filter((s) => this.deviceOf(s) !== 0);
-    const found = await this.ask(query, guestSeats, action.card);
+    const found = await this.ask(query, guestSeats, action.card, {
+      seat,
+      action,
+    });
     if (found) {
       const { seat: holder, slot } = found;
       this.hooks.patch((st) =>
@@ -493,6 +538,7 @@ export class FairHostTable {
     seat: number,
     card: Card,
     query: FairQuery,
+    step: AskedStep,
   ): Promise<number | null> {
     if (this.deviceOf(seat) === 0) {
       const slot = this.mySlotOf(card, seat);
@@ -500,39 +546,53 @@ export class FairHostTable {
       this.device.reveal(this.coordinator.deal, [slot], "proof");
       return slot;
     }
-    const found = await this.ask(query, [seat], card);
+    const found = await this.ask(query, [seat], card, step);
     return found?.slot ?? null;
   }
 
-  /** 참가자들에게 묻고, "있다"는 답은 공개한 열쇠로 연 카드로 확인한다 */
+  /**
+   * 참가자들에게 묻고, "있다"는 답은 공개한 열쇠로 연 카드로 확인한다. 답을 들으면 `step`을 그대로 해야 하므로 약속으로
+   * 남긴 뒤에 묻는다. 물음은 한 걸음에 하나라 기록 자리로 부른다: 새로고침한 방장이 다시 물어도 앞선 걸음의 답과 섞이지 않는다.
+   * 답은 올 때까지 기다린다
+   */
   private async ask(
     query: FairQuery,
     seats: readonly number[],
     card: Card,
+    step: AskedStep,
   ): Promise<{ seat: number; slot: number } | null> {
-    const id = `${++this.queryId}`;
-    this.answers.set(id, new Map());
-    this.hooks.broadcast({ t: "fp", k: "query", id, query });
+    const by: StepPromise = { at: this.hooks.log().length, ...step };
+    const id = `at${by.at}`;
+    const got = new Map<number, { have: boolean; slot?: number }>();
+    this.promise = by;
+    this.answers.set(id, got);
     const deal = this.coordinator.deal;
+    /** 이 자리의 답을 알려면 아직 기다려야 하는 기기 */
+    const owing = (s: number): number[] => {
+      const answer = got.get(s);
+      if (!answer) return [s];
+      return answer.have && answer.slot !== undefined
+        ? this.lacking(deal, answer.slot)
+        : [];
+    };
+    this.owing = () => [...new Set(seats.flatMap(owing))];
+    this.hooks.broadcast({ t: "fp", k: "query", id, query, by });
     const result = await this.waitFor(() => {
-      const got = this.answers.get(id) as Map<
-        number,
-        { have: boolean; slot?: number }
-      >;
       for (const s of seats) {
         const answer = got.get(s);
-        if (!answer) return undefined;
-        if (!answer.have) continue;
+        if (!answer?.have) continue;
         const slot = answer.slot;
         if (slot === undefined || this.coordinator.seatOwners.get(slot) !== s)
           return { problem: s };
-        if (!this.device.ledger(deal)?.has(slot, s)) return undefined;
+        if (owing(s).length > 0) continue;
         if (this.device.open(deal, slot) !== card) return { problem: s };
         return { seat: s, slot };
       }
-      return null;
-    });
+      return this.owing().length > 0 ? undefined : null;
+    }, null);
     this.answers.delete(id);
+    this.owing = () => [];
+    this.keyWait.check();
     if (result && "problem" in result) {
       this.coordinator.incident({
         seat: result.problem,
@@ -558,29 +618,35 @@ export class FairHostTable {
 
   private wakeAnswers(): void {
     for (const w of [...this.answerWaiters]) w();
+    this.keyWait.check();
   }
 
-  /** 조건이 값을 돌려줄 때까지 기다린다. 시간이 지나면 undefined */
-  private waitFor<T>(probe: () => T | undefined): Promise<T | undefined> {
+  /**
+   * 조건이 값을 돌려줄 때까지 기다린다. 시간이 지나거나 게임이 끝나면 undefined. `ms`가 null이면 끝없이 기다린다
+   */
+  private waitFor<T>(
+    probe: () => T | undefined,
+    ms: number | null = KEY_WAIT_MS,
+  ): Promise<T | undefined> {
     return new Promise((resolve) => {
       const tryNow = () => {
-        if (this.halted) {
+        if (this.halted || this.hooks.state().round.phase === "gameOver") {
           done(undefined);
           return;
         }
         const value = probe();
         if (value !== undefined) done(value);
       };
-      const cancel = this.clock.after(this.answerTimeoutMs, () =>
-        done(undefined),
-      );
+      const cancel =
+        ms === null ? null : this.clock.after(ms, () => done(undefined));
       const done = (value: T | undefined) => {
-        cancel();
+        cancel?.();
         this.answerWaiters.delete(tryNow);
         resolve(value);
       };
       this.answerWaiters.add(tryNow);
       tryNow();
+      this.keyWait.check();
     });
   }
 }

@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { ro } from "@/lib/josa";
+import { mainPress } from "@/lib/pressed-here";
 
 import { Avatar, EGG_LABEL } from "./Avatar";
 import { FingerMark } from "./FingerMark";
@@ -297,7 +298,7 @@ export function AstronautCard({
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (!e.isPrimary || !mainPress(e)) return;
     const r = e.currentTarget.getBoundingClientRect();
     dragged.current = false;
     press.current = {

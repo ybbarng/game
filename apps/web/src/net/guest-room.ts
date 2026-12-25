@@ -6,6 +6,7 @@ import type {
   LateView,
   PartySnapshot,
   SeededTestRandom,
+  ToldQuery,
 } from "@game/fair-play";
 import {
   type Clock,
@@ -32,9 +33,11 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import { stoppedView } from "@/game/stopped-view";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
+import { AskWhileDealing } from "./ask-while-dealing";
 import {
   HOST_LEFT_UNREAD,
   type HostLeft,
+  joinUnchecked,
   OWN_OFFLINE_UNREAD,
 } from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
@@ -84,7 +87,7 @@ import {
   tagFair,
   untagFair,
 } from "./protocol";
-import { type Rejection, refutes } from "./rejection";
+import { type Rejection, refutes, tellsRejectAt } from "./rejection";
 import {
   changedCommitment,
   holdStart,
@@ -412,11 +415,11 @@ export class RemoteMatch<
   /**
    * 보낸 행동이 거절됐다. 결과를 기다리는 행동의 거절이 아니면(같은 거절이 두 번 왔거나, 이미 기록에 들어간 행동의 거절)
    * 보낸 목록을 그대로 두고 false: 받아들이면 기록에 든 행동이 보낸 목록에서 빠진다. `mine`을 모르는 옛 방장이면 다른 사람의
-   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황(예전 판 방장이면 없다)
+   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황
    */
   rejected(
+    claim: Pick<Rejection, "at" | "why" | "refuted">,
     nth?: number,
-    claim?: Pick<Rejection, "at" | "why" | "refuted">,
     id?: string,
   ): boolean {
     if (this.mine !== null && !this.inFlight) return false;
@@ -424,14 +427,13 @@ export class RemoteMatch<
     if (id !== undefined && id !== this.outbox.at(-1)?.id) return false;
     const refused = this.outbox.pop();
     if (!refused) return false;
-    if (claim)
-      this.rejections.push({
-        action: refused.action,
-        before: this.outbox.length,
-        saw: refused.saw,
-        screen: refused.screen,
-        ...claim,
-      });
+    this.rejections.push({
+      action: refused.action,
+      before: this.outbox.length,
+      saw: refused.saw,
+      screen: refused.screen,
+      ...claim,
+    });
     this.settle();
     return true;
   }
@@ -577,6 +579,8 @@ export interface FairSaved {
   foundIncident?: Incident;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
+  /** 마이티: 방장에게 답해 준 물음(없었거나 예전 판이 남긴 것에는 없다) */
+  told?: readonly ToldQuery[];
 }
 
 /**
@@ -651,6 +655,7 @@ const IN_ORDER: ReadonlySet<string> = new Set([
   "reshuffle",
   "all",
   "log",
+  "query",
 ]);
 
 /** 자리를 모르는 연결 하나에서 맡아 두는 멘탈 포커 메시지 수. 여섯 게임에서 새로고침한 참가자가 처음 보낸 것은 열한 개까지였다 */
@@ -1050,6 +1055,11 @@ export class GuestRoom<
   /** 멘탈 포커 판: 시작하자마자 공개된 시드 */
   private fairSeed: number | null = null;
   /**
+   * 첫 판을 함께 섞는 참가자 자리: 시드를 받은 때의 사람 자리와 그 시드에 값을 낸 자리. 섞는 동안 나가 대기실에서 빠진
+   * 자리도 들어 있다
+   */
+  private seedSeats: number[] = [];
+  /**
    * 받은 시드를 확인하는 중(해시 계산이 비동기다). 메시지는 서로 기다리지 않고 처리되므로, 마이티·하트처럼 첫
    * 화면 뒤에 시드가 오는 판에서 방장이 곧바로 그만두면 판 끝 기록 검증이 시드 확인보다 먼저 돌 수 있다. 검증은
    * 이것을 먼저 기다린다
@@ -1228,6 +1238,7 @@ export class GuestRoom<
 
   private leaveTransport(): void {
     this.left = true;
+    this.dealAsk?.stop();
     this.stopScreenWait?.();
     for (const { stop } of [...this.answerWaits]) stop();
     for (const cancel of this.resends.values()) cancel();
@@ -1452,9 +1463,9 @@ export class GuestRoom<
     const live = () => gen === this.gameNo;
     const common = {
       seat,
-      guestSeats: lobby.seats
-        .filter((s) => s.kind === "guest")
-        .map((s) => s.seat),
+      guestSeats: fairTable.seeded
+        ? this.seedSeats
+        : lobby.seats.filter((s) => s.kind === "guest").map((s) => s.seat),
       group: lobby.fair.group,
       broadcast: (message: FairMessage) => {
         if (!live()) return;
@@ -1472,11 +1483,13 @@ export class GuestRoom<
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
       ...(saved?.released ? { released: saved.released } : {}),
+      ...(saved?.told ? { told: saved.told } : {}),
       onRelease: () => {
         if (live()) this.persistFair();
       },
       sentByMe: (action: unknown) => this.sentByMe(action),
       hostPromises: () => !hostIsOutdated(this.lobby),
+      hostLink: () => this.lastHostId,
       // 방장은 앉아 있는 사람이 다시 들어오겠다고 해도 그 사람이 놓친 것을 모두 다시 보낸다.
       onKeysMissing: () => {
         if (live() && this.hostId !== null) void this.sendJoin(this.hostId);
@@ -1506,6 +1519,15 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
+    // 다시 들어가겠다는 요청이다. 방장은 이어진 채 온 요청에도 다시 이어진 사람에게처럼 놓친 것을 처음부터 보낸다.
+    const asking = new AskWhileDealing(this.clock, () => {
+      if (this.hostId !== null && !this.foundIncident && !this.hostStopped)
+        void this.sendJoin(this.hostId, true);
+    });
+    this.dealAsk = asking;
+    fair.coordinator.onBusy((busy) => {
+      if (live() && !this.left) asking.dealing(busy !== null);
+    });
     if (this.reloaded === false) fair.device.neverReloaded();
     this.restoreMoves(saved);
     // 새로고침하기 전에 보낸 것이 닿았는지 모르니 지금 보이는 사람에게 다시 보낸다.
@@ -1732,6 +1754,8 @@ export class GuestRoom<
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   private hostStopped = false;
+  /** 섞고 나누는 일이 끝나지 않으면 놓친 것을 방장에게 다시 청한다 */
+  private dealAsk: AskWhileDealing | null = null;
 
   /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다) */
   private noteIncident(message: IncidentReport, seat: number): void {
@@ -1823,6 +1847,9 @@ export class GuestRoom<
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
+        : {}),
+      ...(this.fair?.toldQueries?.length
+        ? { told: this.fair.toldQueries }
         : {}),
     });
   }
@@ -2295,7 +2322,7 @@ export class GuestRoom<
       case "seed": {
         if (from !== this.hostId) return;
         this.noteBegun();
-        const task = this.acceptSeed(message);
+        const task = this.acceptSeed(message, this.seedCheck);
         this.seedCheck = task;
         await task;
         break;
@@ -2391,13 +2418,17 @@ export class GuestRoom<
           this.lobby &&
           !hostIsOutdated(this.lobby)
         ) {
+          const { fair } = this.lobby;
+          // 암호화방의 화면은 지난 사건(`fpHistory`)과 지금 화면으로 다시 온다.
+          const screen = (m: HostMessage<View, Event, ActionT>) =>
+            fair && m.t === "snapshot" && !m.resync;
           const again = (m: unknown) =>
             isFairMessage(m) &&
             IN_ORDER.has(m.k) &&
             fairGameOf(m) <= this.gameNo;
           this.heldFromHost.set(
             from,
-            held.filter((m, i) => i >= before || !again(m)),
+            held.filter((m, i) => i >= before || !(again(m) || screen(m))),
           );
         }
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
@@ -2524,7 +2555,6 @@ export class GuestRoom<
         const { match } = this;
         const last = match?.sent.at(-1) ?? null;
         const refused = match?.rejected(
-          message.nth,
           typeof message.at === "number"
             ? {
                 at: message.at,
@@ -2539,7 +2569,8 @@ export class GuestRoom<
                   hostStopped: this.hostStopped,
                 }),
               }
-            : undefined,
+            : { at: null, refuted: tellsRejectAt(this.startFacts) },
+          message.nth,
           message.id,
         );
         if (refused) this.fair?.sending?.(null);
@@ -2639,14 +2670,21 @@ export class GuestRoom<
     this.stopScreen();
   }
 
-  /** 방장이 공개한 비밀 값으로 시드를 확인해 둔다 */
+  /**
+   * 방장이 공개한 비밀 값으로 시드를 확인해 둔다. 이미 확인한 시드가 있으면 그것을 끝까지 쓴다. 다시 보낸 것에는 그사이
+   * 나간 사람의 값이 빠져 있을 수 있다(예전 화면의 방장)
+   */
   private async acceptSeed(
     message: Extract<HostMessage<View, Event, ActionT>, { t: "seed" }>,
+    before: Promise<void> | null,
   ): Promise<void> {
     // 바로 앞의 "started"가 먼저 처리되게 같은 값을 기다린다(메시지 처리가 비동기다).
     const game = this.gameNo;
+    // 확인하는 사이 나가는 사람도 함께 섞는 사람이다. 방장은 이 시드를 보낼 때의 사람으로 정했다.
+    const people = this.otherGuests();
+    await before;
     await this.commitHash;
-    if (game !== this.gameNo) return;
+    if (game !== this.gameNo || this.fairSeed !== null) return;
     const checked = await this.checkSeed(message.reveals, message.commitments);
     if (game !== this.gameNo) return;
     if (!checked.ok) {
@@ -2654,6 +2692,14 @@ export class GuestRoom<
       return;
     }
     this.fairSeed = checked.seed;
+    const counted = message.commitments ?? this.heardCommitments() ?? [];
+    const seats = new Set([
+      ...people,
+      ...this.otherGuests(),
+      ...counted.map((c) => c.seat),
+    ]);
+    seats.delete(0);
+    this.seedSeats = [...seats].sort((a, b) => a - b);
     // 판을 시드로 정하는 판(화투 셋·원카드): 시드가 정해지면 첫 판 섞기에 낀다(방장은 모두가 나눠 받은 뒤에 대국을 만든다).
     if (this.kit.fairTable?.seeded) this.ensureFair();
   }
@@ -2679,9 +2725,7 @@ export class GuestRoom<
       verdict.ok && this.startUnheard
         ? {
             ...verdict,
-            unchecked: [START_UNHEARD, verdict.unchecked ?? ""]
-              .join(" ")
-              .trim(),
+            unchecked: joinUnchecked(START_UNHEARD, verdict.unchecked) ?? "",
           }
         : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
@@ -2818,6 +2862,8 @@ export class GuestRoom<
     this.auditTask = null;
     this.endLog = null;
     this.fair = null;
+    this.dealAsk?.stop();
+    this.dealAsk = null;
     this.seedEarly = { snapshots: [], history: null };
     this.fairSeed = null;
     this.seedCheck = null;
@@ -2887,7 +2933,7 @@ export class GuestRoom<
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return this.passed(
       this.endOf(log, last),
-      verdict.unchecked ?? input.unchecked,
+      joinUnchecked(verdict.unchecked, input.unchecked),
     );
   }
 
@@ -3235,9 +3281,7 @@ export class GuestRoom<
         : null;
     return this.passed(
       this.endOf(log, this.kit.viewOf(state, this.seat)),
-      [doubt, forgotten ? MOVES_LOST : null, unchecked]
-        .filter(Boolean)
-        .join(" ") || undefined,
+      joinUnchecked(doubt, forgotten ? MOVES_LOST : null, unchecked),
     );
   }
 }

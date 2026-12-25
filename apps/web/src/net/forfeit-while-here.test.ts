@@ -24,6 +24,12 @@ import { HostRoom } from "./host-room";
 import { roomRandom } from "./room-random-fixture";
 import { until } from "./start-room-fixture";
 import { MemoryNetwork } from "./transport";
+import { hostRejects } from "./unopened-round-fixture";
+
+const LOST =
+  "나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요. 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.";
+const LAST =
+  "나를 기다리던 중에 게임이 끝나 남은 사람 가운데 내가 꼴찌가 됐어요. 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.";
 
 const GAMES = [
   {
@@ -31,13 +37,15 @@ const GAMES = [
     kit: baseballKit,
     rules: BASEBALL,
     bot: baseballBotFor(1),
+    lost: LOST,
   },
-  { name: "윷놀이", kit: yutKit, rules: YUT, bot: yutBotFor(1) },
+  { name: "윷놀이", kit: yutKit, rules: YUT, bot: yutBotFor(1), lost: LOST },
   {
     name: "은하",
     kit: galaxyOnlineKit,
     rules: { ...GALAXY, players: 2 },
     bot: galaxyBotFor(1),
+    lost: LAST,
   },
 ];
 
@@ -116,5 +124,45 @@ describe.each(GAMES)("$name: 나를 기다리던 중에 게임이 끝나 졌다"
     enter("guest-again", guest);
     await until(() => audits.length > 0);
     expect(audits).toEqual([{ ok: true }]);
+  });
+
+  it("이어져 있는 사이 끝났으면 확인하지 못했다고 한다", async () => {
+    const { host, audits } = await openRoom(game);
+    host.abandon();
+    await until(() => audits.length > 0);
+    expect(audits).toEqual([{ ok: true, unchecked: game.lost }]);
+  });
+
+  it("확인하지 못한 결과는 끝난 뒤 새로고침해도 같다", async () => {
+    const { net, host, guest, enter, audits } = await openRoom(game);
+    host.abandon();
+    await until(() => audits.length > 0);
+    net.disconnect("guest");
+    guest.leave();
+    enter("guest-again", guest);
+    await until(() => audits.length > 1);
+    expect(audits).toEqual([
+      { ok: true, unchecked: game.lost },
+      { ok: true, unchecked: game.lost },
+    ]);
+  });
+
+  it("끊겼다 이어져 보낸 약속이 거절된 뒤 끝났어도 확인하지 못했다고 한다", async () => {
+    const { net, host, guest, audits } = await openRoom(game);
+    net.disconnect("guest");
+    await until(() => host.lobby().seats[1]?.connected === false);
+    net.reconnect("guest");
+    await until(() => host.lobby().seats[1]?.connected === true);
+    const refused = hostRejects(host as never, guest as never, "commit");
+    const mine = game.bot.decide(
+      guest.match?.current() as never,
+      { seed: 2 } as never,
+    );
+    expect(guest.match?.submit(mine as never)).toEqual({ ok: true });
+    await until(() => guest.match?.awaiting() === false);
+    expect(refused.count()).toBe(1);
+    host.abandon();
+    await until(() => audits.length > 0);
+    expect(audits).toEqual([{ ok: true, unchecked: game.lost }]);
   });
 });
