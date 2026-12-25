@@ -203,6 +203,15 @@ describe("글", () => {
     expect(LESSON && toneProblems(lessonTexts([LESSON]).slice(1))).toEqual([]);
   });
 
+  it("표의 줄마다 칸 수가 머리글과 같다", () => {
+    const tables = STEPS.flatMap((s) =>
+      s.kind !== "mission" && s.table ? [s.table] : [],
+    );
+    expect(tables.length).toBeGreaterThan(0);
+    for (const { caption, columns, rows } of tables)
+      for (const row of rows) expect(row, caption).toHaveLength(columns.length);
+  });
+
   it("평가 표의 구간은 해설이 평가를 나누는 돈과 같다", () => {
     const page = STEPS.find(
       (s) => s.kind === "explain" && s.table?.columns[0] === "평가",

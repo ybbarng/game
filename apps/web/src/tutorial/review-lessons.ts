@@ -4,7 +4,7 @@
  * 아니라 해설이 무엇이라고 말하는지만 묻는다.
  */
 import { shownMoney } from "@/game/shown-money";
-import { cardLabel, goalLabel } from "@/game/terms";
+import { cardLabel, goalName } from "@/game/terms";
 import { MIGHTY_VERDICT_STEPS } from "@/game/verdict-steps";
 import { copula, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { signed } from "@/lib/signed";
@@ -73,7 +73,7 @@ const cardName = (text: string) => {
   const { card, jokerCall } = playAction(text);
   return `${cardLabel(card)}${jokerCall ? " 조커콜" : ""}`;
 };
-const bidName = ({ goal }: BidMove) => `출마(${goalLabel(goalOf(goal), 5)})`;
+const bidName = ({ goal }: BidMove) => `${goalName(goalOf(goal), 5)} 출마`;
 
 /** 고른 것마다의 이름과 평균. 고른 것이 맨 앞이다 */
 export function choicesOf(move: ReviewMove): [string, number][] {
@@ -307,10 +307,9 @@ function roundStep(rounds: readonly RoundScene[]): Step {
 
 /** 가장 좋은 수와 다음 수 */
 export const pairOf = (move: PlayMove) =>
-  choicesOf(move).sort((a, b) => b[1] - a[1]) as [
-    [string, number],
-    [string, number],
-  ];
+  choicesOf(move)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2) as [[string, number], [string, number]];
 export const pairGap = (move: PlayMove) => {
   const [a, b] = pairOf(move);
   return a[1] - b[1];
@@ -411,7 +410,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "진 판에도 좋은 수가 있어요",
       body: [
-        "해설은 판의 결과로 평가하지 않아요. 그때 내가 볼 수 있던 것만으로 평가해요. 그래서 **공약을 지켰어도 나쁜 수가 있고, 공약을 못 지켰어도 좋은 수만 둔 판이 있어요.**",
+        "해설은 판의 결과로 평가하지 않아요. 그때 내가 볼 수 있던 것만으로 평가해요. 그래서 **돈을 받은 판에도 나쁜 수가 있을 수 있고, 돈을 낸 판에서도 좋은 수만 뒀을 수 있어요.**",
         `이 표는 한 판에서 내가 고른 것이에요. ${endLine(EXAMPLE_ROUND.end)} 하지만 가장 큰 차이가 ${whenOf(worst)}의 ${gapOf(worst)}뿐이에요. 다르게 골라도 평균 돈은 거의 같았으니, **실수보다 패와 운 때문에 잃은 판**으로 봐요.`,
         "이런 판은 오래 들여다볼 것이 없어요.",
       ],

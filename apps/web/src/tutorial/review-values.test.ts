@@ -52,7 +52,7 @@ describe("해설 값", () => {
       expect(text.verdict).toBe(GRADE_ORDER[grade]);
       const reasons = text.reasons.join(" ");
       for (const [name] of [chosenOf(move), bestOf(move)])
-        expect(reasons).toContain(name.replace(/^출마\(|\)$/g, ""));
+        expect(reasons).toContain(name.replace(/ 출마$/, ""));
     },
   );
 

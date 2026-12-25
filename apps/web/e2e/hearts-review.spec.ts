@@ -247,7 +247,7 @@ const TABLE_LESSONS = [
 
 for (const { path, learn, lesson } of TABLE_LESSONS)
   test(
-    `「${lesson?.title}」: 무늬를 이름으로 적어도 표가 휴대폰 상자 안에 들고 칸이 붙지 않는다`,
+    `${path} 「${lesson?.title}」: 무늬를 이름으로 적어도 표가 휴대폰 상자 안에 들고 칸이 붙지 않는다`,
     { tag: "@only-desktop" },
     async ({ page }, info) => {
       if (!lesson) throw new Error(`없는 단원: ${path}`);
