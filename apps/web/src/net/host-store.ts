@@ -140,9 +140,110 @@ export interface HostStore {
   clear(): void;
 }
 
-/** 탭에 남긴다(sessionStorage). 같은 탭에서 새로고침할 때만 이어진다 */
-export function sessionHostStore(room: string): HostStore {
-  const key = `mighty-host-${room}`;
+const hostKey = (room: string) => `mighty-host-${room}`;
+
+/**
+ * 방마다 마지막으로 남긴 진행의 번호. 이 브라우저의 모든 탭이 함께 본다(localStorage). 이 기능을 되돌렸다가 다시 올릴
+ * 때는 앞머리를 바꾼다. 되돌린 동안 올리지 않은 옛 번호가 남아 있으면 방을 연 탭과 견줄 수 없다
+ */
+const NUMBER_PREFIX = "mighty-hosted-";
+/** 나가지 않고 닫은 방의 번호를 두는 시간 */
+const NUMBER_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** 탭에 남긴 진행의 번호 */
+interface TabNumber {
+  no?: number | undefined;
+  /** 모든 탭이 보는 번호도 적었다. 그런데도 없으면 끝난 방이다 */
+  shared?: true | undefined;
+}
+
+/** 모든 탭이 보는 번호. 적은 적이 없거나 지웠으면 null, 저장소를 읽을 수 없으면 undefined */
+function latestNumber(room: string): number | null | undefined {
+  try {
+    const raw = localStorage.getItem(NUMBER_PREFIX + room);
+    return raw === null ? null : (JSON.parse(raw) as { no: number }).no;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeNumber(room: string, no: number): boolean {
+  try {
+    localStorage.setItem(
+      NUMBER_PREFIX + room,
+      JSON.stringify({ no, at: Date.now() }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function dropNumber(room: string): void {
+  try {
+    localStorage.removeItem(NUMBER_PREFIX + room);
+  } catch {
+    // 저장소를 쓸 수 없으면 지울 것도 없다.
+  }
+}
+
+/** 나가지 않고 닫아 남은 오래된 방의 번호를 지운다 */
+function dropOldNumbers(): void {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(NUMBER_PREFIX)) continue;
+      const { at } = JSON.parse(localStorage.getItem(key) ?? "{}") as {
+        at?: number;
+      };
+      if (Date.now() - (at ?? 0) > NUMBER_KEEP_MS) localStorage.removeItem(key);
+    }
+  } catch {
+    // 지우지 못해도 방은 연다.
+  }
+}
+
+/** 이 탭에 남긴 것이 이 방의 마지막 진행이 아니다(다른 탭이 더 나아갔거나 방을 끝냈다) */
+function behind(room: string, { no = 0, shared }: TabNumber): boolean {
+  const latest = latestNumber(room);
+  if (latest === undefined) return false;
+  return latest === null ? shared === true : no < latest;
+}
+
+function tabNumber(room: string): TabNumber {
+  try {
+    const raw = sessionStorage.getItem(hostKey(room));
+    return raw ? (JSON.parse(unpackHex(raw)) as TabNumber) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** 이 탭에 남긴 진행으로 방을 이어 가도 되는가. 방을 잡은 뒤에 다시 본다(기다리는 사이 다른 탭이 나아갔을 수 있다) */
+export function isLatestHere(room: string): boolean {
+  return !behind(room, tabNumber(room));
+}
+
+/**
+ * 탭에 남긴다(sessionStorage). 같은 탭에서 새로고침할 때만 이어진다. 진행에 번호를 매겨, 탭을 복제해도 마지막 진행을
+ * 남긴 탭만 되살린다. `hold`를 잃었으면(`RoomHold.lost`) 남긴 것을 고치지 않는다
+ */
+export function sessionHostStore(
+  room: string,
+  hold?: { readonly lost: boolean },
+): HostStore {
+  const key = hostKey(room);
+  /** 마지막으로 매긴 번호. 이 페이지에서 아직 매기지 않았으면 null */
+  let no: number | null = null;
+  /** 다음 번호. 탭에 먼저 쓰고 나서 모든 탭이 보는 번호를 올린다. 거꾸로면 그 사이에 꺼졌을 때 제 방을 못 연다 */
+  const nextNumber = (): TabNumber & { no: number } => {
+    if (no === null) dropOldNumbers();
+    const latest = latestNumber(room);
+    no ??= Math.max(tabNumber(room).no ?? 0, latest ?? 0);
+    // 처음 적는 번호는 지금까지의 것이라 앞서지 않는다.
+    const shared = typeof latest === "number" || writeNumber(room, no);
+    no += 1;
+    return { no, ...(shared ? { shared: true } : {}) };
+  };
   const fairKey = (deal: number) => `${key}-fp-${deal}`;
   /** 앞 게임의 끝(`HostSaved.leftEndings`)은 게임 하나만큼 커서 따로 두고, 자리가 모자라면 이것부터 비운다 */
   const leftKey = `${key}-left`;
@@ -178,8 +279,10 @@ export function sessionHostStore(room: string): HostStore {
       try {
         const raw = sessionStorage.getItem(key);
         if (!raw) return null;
-        const saved = JSON.parse(unpackHex(raw)) as HostSaved;
-        if (saved.v !== 1) return null;
+        const { no, shared, ...saved } = JSON.parse(
+          unpackHex(raw),
+        ) as HostSaved & TabNumber;
+        if (saved.v !== 1 || behind(room, { no, shared })) return null;
         const rawLeft = sessionStorage.getItem(leftKey);
         if (rawLeft) saved.leftEndings = JSON.parse(unpackHex(rawLeft));
         const fair = fairKeys()
@@ -197,7 +300,10 @@ export function sessionHostStore(room: string): HostStore {
         return null;
       }
     },
-    save({ leftEndings, ...saved }) {
+    save({ leftEndings, ...progress }) {
+      if (hold?.lost) return;
+      const number = nextNumber();
+      const saved = { ...progress, ...number };
       try {
         if (left !== leftEndings) {
           left = leftEndings;
@@ -206,22 +312,30 @@ export function sessionHostStore(room: string): HostStore {
           if (leftEndings) write(leftKey, leftEndings);
         }
         if (unsaved.size === 0) {
-          if (writeFirst(key, saved)) return;
+          if (writeFirst(key, saved)) {
+            writeNumber(room, number.no);
+            return;
+          }
           // 준비하는 동안 두는 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다.
           const light = saved.endings && {
             messages: [],
             seats: saved.endings.seats.map((seat) => ({ ...seat, order: [] })),
           };
-          if (light && write(key, { ...saved, endings: light })) return;
+          if (light && write(key, { ...saved, endings: light })) {
+            writeNumber(room, number.no);
+            return;
+          }
         }
         // 그래도 못 남기면 앞서 남긴 것도 지운다. 새로고침 뒤 지난 진행으로 되돌아가면 참가자가 이미 본 것과 어긋나 정직한
-        // 방장이 부정으로 보인다. 이 방은 이어 가지 못한다.
+        // 방장이 부정으로 보인다. 이 방은 이어 가지 못한다. 번호는 올려, 지난 진행이 남은 다른 탭도 이어 가지 않게 한다.
         sessionStorage.removeItem(key);
+        writeNumber(room, number.no);
       } catch {
         // 저장소를 쓸 수 없으면 남은 것도 없다.
       }
     },
     saveFair(deal, items) {
+      if (hold?.lost) return;
       try {
         if (writeFirst(fairKey(deal), items)) unsaved.delete(deal);
         else unsaved.add(deal);
@@ -230,8 +344,10 @@ export function sessionHostStore(room: string): HostStore {
       }
     },
     clear() {
+      if (hold?.lost) return;
       unsaved.clear();
       left = null;
+      dropNumber(room);
       try {
         for (const k of fairKeys()) sessionStorage.removeItem(k);
         sessionStorage.removeItem(leftKey);
