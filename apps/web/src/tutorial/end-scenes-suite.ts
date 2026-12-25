@@ -245,7 +245,7 @@ const TURN_WORDS: [RegExp, (turns: number) => number[]][] = [
 const MARK = new RegExp(`(${TURN_WORDS.map(([r]) => r.source).join("|")})`);
 /** 「민준과 지호가 기루다로 이겨서」, 「하린이 마이티로 다섯 장을 가져가요」처럼 그 턴을 이긴 사람 */
 const WON = new RegExp(
-  `(${PEOPLE_RE})(?:[과와] (${PEOPLE_RE}))?[이가] (?:(?!${PEOPLE_RE})[^.])*?(?:이겨|이기(?!고 있|지)|가져가)`,
+  `(${PEOPLE_RE})(?:[과와] (${PEOPLE_RE}))?[이가] (?:(?!${PEOPLE_RE}|내가 )[^.])*?(?:이겨|이기(?!고 있|지)|가져가)`,
   "g",
 );
 export const pointCards = (cards: readonly Card[]) =>
@@ -297,7 +297,7 @@ export const followTurns = (text: string, scene: EndScene, line: string) => {
     const cards = cardsIn(
       part.replace(
         new RegExp(
-          `남긴 ${CARD}|${CARD}[을를] (?:냈을 때보다|쥐고|쥔|이미 써)|${CARD}[은는] 보통 카드`,
+          `남긴 ${CARD}|${CARD}[을를] (?:냈을 때보다|쥐고|쥔|이미 써)|${CARD}[은는] 보통 카드|${CARD}[이가] 아직 손에`,
           "g",
         ),
         "",
@@ -312,6 +312,24 @@ export const followTurns = (text: string, scene: EndScene, line: string) => {
         at.flatMap((t) => t?.plays.map((p) => p.card)),
         `${text} (${part})`,
       ).toContain(card);
+    // 「내 ◆K가 아직 손에 있어서」의 카드는 지금 말하는 턴보다 뒤에 내가 낸다
+    for (const [, card] of part.matchAll(
+      new RegExp(`(${CARD})[이가] 아직 손에`, "g"),
+    ))
+      expect(
+        tricks
+          .slice((turns[0] as number) + 1)
+          .flatMap((t) => t.plays.filter((p) => p.seat === ME))
+          .map((p) => p.card),
+        `${text} (${part})`,
+      ).toContain(cardsIn(card as string)[0]);
+    // 「다음 턴의 선도 지호예요」의 선은 이 턴을 이긴 사람이다
+    const [, leader] =
+      new RegExp(`^의 선[도은이] (${PEOPLE_RE})`).exec(part) ?? [];
+    if (leader)
+      expect(tricks[(turns[0] as number) - 1]?.winner, text).toBe(
+        seatOf(leader),
+      );
     // 「♥K를 이미 써서」의 카드는 지금 말하는 턴보다 앞에서 내가 냈다
     for (const [, card] of part.matchAll(
       new RegExp(`(${CARD})[을를] 이미 써`, "g"),

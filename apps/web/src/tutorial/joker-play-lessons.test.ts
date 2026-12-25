@@ -338,6 +338,44 @@ describe("기록으로 조커와 조커콜 카드의 자리를 찾는 문제", (
       );
     },
   );
+
+  it("풀이가 말하는 내 역할과 상대편·같은 야당은 그 판과 같다", () => {
+    let seen = 0;
+    for (const [, quiz, data] of READS) {
+      const { declarer, friend } = replayGame(data.game).round;
+      const ruling = (seat: number) => seat === declarer || seat === friend;
+      const { explain } = quiz;
+      const [, mine] = /나는 (프렌드|야당)이/.exec(explain) ?? [];
+      if (mine) {
+        expect(mine === "프렌드", explain).toBe(friend === ME);
+        expect(declarer).not.toBe(ME);
+        seen++;
+      }
+      const sides: [string, boolean][] = [
+        ...[
+          ...explain.matchAll(
+            new RegExp(`(${PEOPLE_RE})[은는] (?:[^.,]* )?상대편`, "g"),
+          ),
+        ].map((m): [string, boolean] => [m[1] as string, false]),
+        ...[
+          ...explain.matchAll(
+            new RegExp(
+              `(상대편|같은 야당)인 (${PEOPLE_RE})[과와] (${PEOPLE_RE})`,
+              "g",
+            ),
+          ),
+        ].flatMap(([, side, a, b]): [string, boolean][] => [
+          [a as string, side === "같은 야당"],
+          [b as string, side === "같은 야당"],
+        ]),
+      ];
+      for (const [who, same] of sides) {
+        expect(ruling(seatOf(who)) === ruling(ME), explain).toBe(same);
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
 });
 
 describe("지름길", () => {
@@ -381,14 +419,19 @@ describe("지름길", () => {
 });
 
 describe("풀이 글", () => {
+  // 「누가 다르게 냈다면」을 말하는 문장은 떼어서 그 수순과 견준다
   const WHYS = QUIZZES.flatMap(({ problem }) =>
-    Object.entries(problem.why).map(
-      ([move, why]) =>
-        [why, problem, problem.lines[move] as string] as [
-          string,
-          AnsweredScene,
-          string,
-        ],
+    Object.entries(problem.why).flatMap(
+      ([move, why]): [string, AnsweredScene, string][] => {
+        const detour = problem.detours?.[move];
+        const line = problem.lines[move] as string;
+        if (!detour) return [[why, problem, line]];
+        expect(why).toContain(detour.text);
+        return [
+          [why.replace(detour.text, ""), problem, line],
+          [detour.text, problem, detour.line],
+        ];
+      },
     ),
   );
   const sum = (of: (...args: (typeof WHYS)[number]) => number) =>
@@ -406,6 +449,23 @@ describe("풀이 글", () => {
 
   it("문제 풀이가 말하는 장수는 그 턴의 점수 카드 수이거나 공약과 견준 차다", () => {
     expect(sum(countTaken)).toBeGreaterThan(0);
+  });
+
+  it("다르게 냈다는 수순은 같은 카드로 시작하고, 공약을 지키는지는 원래 수순과 같다", () => {
+    let seen = 0;
+    for (const { problem } of QUIZZES)
+      for (const [move, { line }] of Object.entries(problem.detours ?? {})) {
+        const kept = [line, problem.lines[move] as string].map((l) => {
+          const { round } = playedOut(problem.game, l);
+          const points = round.result?.rulingPoints as number;
+          return points >= (round.goal?.score as number);
+        });
+        expect(line.split(" ")[0]).toBe(move);
+        expect(line).not.toBe(problem.lines[move]);
+        expect(kept[0], line).toBe(kept[1]);
+        seen++;
+      }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it.each(PAGES)("%s 설명이 말하는 사람·카드·턴·장수도 그렇다", (page) => {
