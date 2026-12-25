@@ -1789,28 +1789,25 @@ export class HwatuGuestSeat<
     const { screens } = this;
     let { last: view, sent } = this;
     this.deckQueue = this.deckQueue
-      .then(() => {
-        if (!relayed || to !== -1 || !this.spec.deckGuard) return undefined;
-        const ctx = this.coordinator.ctxOf(roundOfDeal(deal));
-        if (ctx?.dealId === deal && ctx.requests.some((r) => r.slot === slot))
-          return undefined;
-        return this.nextScreen(screens).then(() => {
-          ({ last: view, sent } = this);
-        });
-      })
       .then(() => this.device.settled())
-      .then(() =>
-        to === -1 && view && !(relayed && this.isFlipped(view, deal, slot))
-          ? this.othersCard(view, deal, slot)
-          : undefined,
-      )
+      .then(async () => {
+        if (to !== -1 || !view) return;
+        if (relayed && !this.mayOpenDeck(view, sent, deal, slot)) {
+          // 끊긴 사이 화면을 놓쳐 그렇게 보였을 수 있다. 바로 뒤에 오는 지금 화면으로 다시 본다.
+          await this.nextScreen(screens);
+          await this.device.settled();
+          const { last } = this;
+          view = last && !this.isFlipped(last, deal, slot) ? last : null;
+          sent = this.sent;
+        }
+        if (view) await this.othersCard(view, deal, slot);
+      })
       .then(() => {
         // 기다리는 사이 게임이 끝났으면 언제 연 것인지 따지지 않는다. 판 끝에 기록과 맞춰 본다.
         if (
           to === -1 &&
           view &&
           !this.isDeckOver() &&
-          !(relayed && this.isFlipped(view, deal, slot)) &&
           !this.mayOpenDeck(view, sent, deal, slot)
         ) {
           this.coordinator.incident({

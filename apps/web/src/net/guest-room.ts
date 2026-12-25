@@ -627,6 +627,14 @@ const HELD_UNTIL_WELCOME: ReadonlySet<string> = new Set([
   "rematch",
 ]);
 
+/** 방장이 정한 차례대로 처리해야 하는 멘탈 포커 메시지. 앞의 것이 빠진 채 처리하면 정직한 방장이 짚인다 */
+const IN_ORDER: ReadonlySet<string> = new Set([
+  "deck",
+  "reshuffle",
+  "all",
+  "log",
+]);
+
 /** 자리를 모르는 연결 하나에서 맡아 두는 멘탈 포커 메시지 수. 여섯 게임에서 새로고침한 참가자가 처음 보낸 것은 열한 개까지였다 */
 const STRANGER_FAIR = 64;
 
@@ -2320,11 +2328,18 @@ export class GuestRoom<
         const early = this.unverifiedLobby.get(from);
         this.unverifiedLobby.clear();
         if (early) void this.onMessage({ t: "lobby", lobby: early }, from);
-        // 환영보다 먼저 온 더미 요청은 환영 뒤에 놓친 것과 함께 차례대로 다시 오니 버린다. 아직 넘어가지 않은 다음 게임의
-        // 것은 남긴다.
-        if (held && this.heldFromHost.get(from) === held) {
+        // 환영보다 먼저 온 진행 메시지는 놓친 것이 빠져 있을 수 있다. 환영 뒤에 놓친 것까지 차례대로 다시 오니 버린다.
+        // 예전 화면의 방장은 다시 보내지 않을 수 있어 그대로 처리하고, 아직 넘어가지 않은 다음 게임의 것도 남긴다.
+        if (
+          held &&
+          this.heldFromHost.get(from) === held &&
+          this.lobby &&
+          !hostIsOutdated(this.lobby)
+        ) {
           const again = (m: unknown) =>
-            isFairMessage(m) && m.k === "deck" && fairGameOf(m) <= this.gameNo;
+            isFairMessage(m) &&
+            IN_ORDER.has(m.k) &&
+            fairGameOf(m) <= this.gameNo;
           this.heldFromHost.set(
             from,
             held.filter((m, i) => i >= before || !again(m)),

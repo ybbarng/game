@@ -24,13 +24,9 @@ interface Wire {
   keys?: [number, string][];
 }
 
-/** `wakeDeck`은 더미 요청을 받고 기다리는 동안에만 있다 */
-type Seat = Pick<
-  HwatuGuestSeat<never, never, never, never, never>,
-  "coordinator"
-> & { wakeDeck: (() => void) | null };
+type Seat = HwatuGuestSeat<never, never, never, never, never>;
 
-it("지난 더미 요청은 지금 화면이 올 때까지 값을 내지 않고, 카드를 내기 전에 연 것이면 방장을 짚는다", async () => {
+it("지난 더미 요청은 지금 화면이 올 때까지 열쇠를 내지 않고, 카드를 내기 전에 연 것이면 방장을 짚는다", async () => {
   const room = await setupHwatu({
     kit: minhwatuRoomKit,
     rules: { ...STANDARD_RULES, players: 2, rounds: 1 },
@@ -83,10 +79,16 @@ it("지난 더미 요청은 지금 화면이 올 때까지 값을 내지 않고,
     ),
   });
   room.net.reconnect("g0");
-  await until(
-    () => seat.wakeDeck !== null || room.incidents.length > 0,
-    "참가자가 요청을 본 때",
-  );
+  await until(() => showNow !== null, "지난 요청을 다시 보냄");
+  // 뒤따라 보낸 채팅이 닿았으면 지난 요청도 닿았다
+  let heard = false;
+  guest.on("chat", () => {
+    heard = true;
+  });
+  room.host.chat("안녕하세요.");
+  await until(() => heard, "채팅");
+  await seat.device.idle();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(room.incidents).toEqual([]);
   expect(given).toEqual([]);
 
