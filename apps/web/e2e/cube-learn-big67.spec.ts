@@ -75,7 +75,7 @@ test("6×6·7×7로 넓히기: 5×5 축소법 끝 「다음에 할 것」이 권
 });
 
 // 3D 장면을 강마다 따로 띄워 시험을 셋으로 나눈다(한 시험에 이으면 GPU 없는 CI에서 1분 가까이 걸렸다).
-// 그려지는지만 보므로 `lowQuality`로 돌린다
+// 7×7 둘은 그려지는지만 보므로 `lowQuality`로 돌리고, 6×6은 기본 품질로 큰 큐브를 그려 본다
 test(
   "6×6·7×7로 넓히기: 3D로 7×7 막대 넣기 시연이 그려진다",
   { tag: "@only-desktop" },
@@ -109,7 +109,6 @@ test(
   "6×6·7×7로 넓히기: 3D로 6×6 패리티 해 보기가 그려지고 안쪽 두 층 칩이 보인다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
-    await lowQuality(page);
     await page.goto("/cube/learn/big67-parity-666");
     await goToStep(page, "try");
     // 보이는 첫 장까지 기다린 뒤 다음 쪽으로 간다(그 전에는 GPU 없는 CI에서 페이지가 몇 초 멈춘다)
