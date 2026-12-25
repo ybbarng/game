@@ -55,10 +55,10 @@ export const POWER_PAIRS = {
 export type PowerGroup = keyof typeof POWER_PAIRS.firstSeed;
 export type Role = "주공" | "프렌드" | "야당";
 
-type FriendKind = "mighty" | "joker" | "callAce";
+export type FriendKind = "mighty" | "joker" | "callAce";
 
 /** 지금 둘 사람이 아는 것과, 읽는 쪽이 조건을 다시 볼 사실 */
-interface Spot {
+export interface Spot {
   seat: number;
   role: Role;
   hand: readonly Card[];
@@ -78,7 +78,7 @@ interface Spot {
   jokerOut: boolean;
 }
 
-type Play = Extract<Action, { type: "play" }>;
+export type Play = Extract<Action, { type: "play" }>;
 
 interface Situation {
   friend: FriendKind;
@@ -86,16 +86,16 @@ interface Situation {
   pair: (spot: Spot) => readonly [Play, Play] | null;
 }
 
-const lowest = (cards: readonly Card[]) =>
+export const lowest = (cards: readonly Card[]) =>
   [...cards].sort(
     (a, b) =>
       countPoints([a]) - countPoints([b]) || rankPower(a) - rankPower(b),
   )[0];
 
-const play = (card: Card): Play => ({ type: "play", card });
+export const play = (card: Card): Play => ({ type: "play", card });
 
 /** 조커콜 카드로 선을 잡아, 조커가 아직 안 나왔고 내게 없다: 외치며 내기 - 외치지 않고 내기 */
-const callOrNot =
+export const callOrNot =
   (role: Role): Situation["pair"] =>
   ({ role: mine, hand, call, canCall, jokerOut }) =>
     mine === role && canCall && !jokerOut && !hand.some(isJoker)
@@ -216,7 +216,7 @@ const keepGoal = (view: PlayerView): PlayerView =>
 
 const bot = createSearchBot();
 
-function botStep(state: MatchState, rng: RngState) {
+export function botStep(state: MatchState, rng: RngState) {
   const view = keepGoal(viewOf(state, state.round.turn as number));
   const { state: next, events } = act(state, bot.decide(view, rng));
   for (const e of events)
@@ -228,7 +228,7 @@ function botStep(state: MatchState, rng: RngState) {
 const roleOf = ({ round }: MatchState, seat: number): Role =>
   seat === DECLARER ? "주공" : seat === round.friend ? "프렌드" : "야당";
 
-function spotOf(state: MatchState): Spot | null {
+export function spotOf(state: MatchState): Spot | null {
   const { round } = state;
   const seat = round.turn as number;
   const decision = decisionFor(state, seat);
@@ -277,7 +277,7 @@ function playOut(state: MatchState, action: Action, seed: number) {
 }
 
 /** 프렌드를 부르고 첫 턴을 앞둔 판. 이 씨앗의 패가 그 프렌드에 맞지 않으면 null */
-function openRound(friend: FriendKind, seed: number, rng: RngState) {
+export function openRound(friend: FriendKind, seed: number, rng: RngState) {
   const rules = friend === "callAce" ? JOKER_FIRST : STANDARD;
   const deck = fullDeck();
   shuffleInPlace(createRng(seed), deck);

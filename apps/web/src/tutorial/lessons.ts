@@ -26,6 +26,7 @@ import {
   JOKER_CALL_STEPS,
   JOKER_STEPS,
 } from "./joker-lessons";
+import { jokerPlayLesson } from "./joker-play-lessons";
 import { leadLesson } from "./lead-lessons";
 import { oddsLesson } from "./odds-lessons";
 import { powerLesson } from "./power-lessons";
@@ -560,6 +561,7 @@ export const LESSONS: readonly Lesson[] = [
   bidValueLesson(),
   // 여기부터 고급
   endgameLesson(),
+  jokerPlayLesson(),
 ];
 
 export { rules as TUTORIAL_RULES };
