@@ -158,6 +158,8 @@ export interface FairVerifyInput {
   bot: KitBot<unknown, unknown> | null;
   /** 내가 보낸 행동(JSON) */
   sent: readonly string[];
+  /** 다 남기지 못한 채 새로고침했으면 되살린 행동의 수. `sent`의 그 자리에 빠진 행동이 있을 수 있다 */
+  unsavedAfter?: number;
   /** 게임 중 받은 화면(내 카드로 바꾼 것, JSON) */
   seen: readonly string[];
   /** 방장이 거절한 내 행동. 게임 끝 검증에서만 본다 */
@@ -343,6 +345,25 @@ function cutOffByRetire(
   return game.accepts(before, seat, JSON.parse(action), cardsOf(deals, before));
 }
 
+/**
+ * 기록 속 내 행동에서, 다 남기지 못한 채 새로고침해 보낸 목록에 없을 수 있는 행동을 뺀 것들. 빠진 행동은 되살린 행동(`after`개)
+ * 바로 뒤에 이어져 있다. 되살린 마지막 행동은 결과를 듣지 못했다가 거절됐을 수 있어 그 앞도 본다
+ */
+function withoutUnsaved(
+  mine: readonly string[],
+  after: number | undefined,
+): string[][] {
+  if (after === undefined) return [];
+  return [after, after - 1]
+    .filter((at) => at >= 0 && at < mine.length)
+    .flatMap((at) =>
+      Array.from({ length: mine.length - at }, (_, i) => [
+        ...mine.slice(0, at),
+        ...mine.slice(at + i + 1),
+      ]),
+    );
+}
+
 /** 이 상태의 판 카드(자리 표 → 카드). 판 번호가 없는 게임(원카드)은 판 1 */
 function cardsOf(
   deals: FairVerifyInput["deals"],
@@ -478,14 +499,16 @@ export async function verifyFairLog(
       JSON.stringify(game.sentForm ? game.sentForm(e.action) : e.action),
     );
   const sent = input.sent;
-  const prefix = sent.slice(0, mine.length);
-  if (
-    JSON.stringify(prefix) !== JSON.stringify(mine) ||
-    (!partial &&
-      (!input.inFlight || (endsWithRetire(log) && !input.restored)) &&
-      sent.length !== mine.length &&
-      !cutOffByRetire(input, states, sent.slice(mine.length)))
-  )
+  const asSent = (mine: readonly string[]) =>
+    JSON.stringify(sent.slice(0, mine.length)) === JSON.stringify(mine) &&
+    (partial ||
+      (input.inFlight && !(endsWithRetire(log) && !input.restored)) ||
+      sent.length === mine.length ||
+      cutOffByRetire(input, states, sent.slice(mine.length)));
+  // 보낸 행동의 결과가 오기 전에는 다음 행동을 보내지 않으므로, 끝난 기록에 없는 행동은 많아야 하나다
+  const forgot = (kept: readonly string[]) =>
+    (input.inFlight || sent.length - kept.length <= 1) && asSent(kept);
+  if (!asSent(mine) && !withoutUnsaved(mine, input.unsavedAfter).some(forgot))
     return {
       ok: false,
       seat: 0,
@@ -584,6 +607,7 @@ export async function verifyFairLog(
           log
             .slice(0, at)
             .filter((e) => e.seat === seat && !game.byClock?.(e.action)).length,
+        unsaved: input.unsavedAfter !== undefined,
         where,
         replayed,
         acceptsAt: (at, action) => {

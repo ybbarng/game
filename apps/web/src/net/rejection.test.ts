@@ -17,7 +17,11 @@ const RETIRE = -1;
  * 기록 넷(내 행동은 둘째와 넷째). 상태 2에서만 내 행동을 받아들인다. 받은 화면은 상태마다 하나씩이다.
  * 내 둘째 행동을 상태 2의 화면을 보고 보냈다가 거절당했다
  */
-const problem = (change: Partial<Rejection>, log = [0, 1, 0, 1]) =>
+const problem = (
+  change: Partial<Rejection>,
+  log = [0, 1, 0, 1],
+  unsaved = false,
+) =>
   rejectionProblem(
     {
       action: '{"type":"call"}',
@@ -34,6 +38,7 @@ const problem = (change: Partial<Rejection>, log = [0, 1, 0, 1]) =>
         action: { type: seat === RETIRE ? "retire" : "play" },
       })),
       mineBefore: (at) => log.slice(0, at).filter((s) => s === 1).length,
+      unsaved,
       where: [0, 1, 2, 3, 4],
       replayed: ["화면 0", "화면 1", "화면 2", "화면 3", "화면 4"],
       acceptsAt: (at) => at === 2,
@@ -70,6 +75,12 @@ describe("엔진이 거절했다는 말", () => {
     expect(problem({ at: 4 })).toBe(FALSE_REJECTION);
     expect(problem({ at: 1, before: 0, saw: 1 })).toBeNull();
     expect(problem({ at: 5, before: 2 })).toBe(FALSE_REJECTION);
+  });
+
+  it("새로고침하며 잊은 행동이 있을 수 있으면 그 기록에 든 내 행동이 더 적을 때만 거짓이다", () => {
+    const log = [0, 1, 0, 1];
+    expect(problem({ at: 4 }, log, true)).toBeNull();
+    expect(problem({ at: 1, saw: 1 }, log, true)).toBe(FALSE_REJECTION);
   });
 
   it("모르는 까닭을 대도 엔진이 거절했다는 말로 본다", () => {
@@ -143,6 +154,10 @@ describe("refutes: 까닭이 내 기기가 아는 사실과 맞지 않는가", (
   it("앞 행동을 준비하는 중이라는 말은 끊겼다 이어진 뒤에도 믿지 않는다", () => {
     expect(refutes("busy", facts)).toBe(true);
     expect(refutes("busy", { ...facts, hostPlaying: false })).toBe(true);
+  });
+
+  it("새로고침하며 잊은 행동이 있을 수 있으면 앞 행동을 준비하는 중이라는 말을 믿는다", () => {
+    expect(refutes("busy", { ...facts, mayWaitForgotten: true })).toBe(false);
   });
 
   it("멈췄다는 말은 방장이 부정을 알렸으면 믿는다", () => {

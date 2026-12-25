@@ -52,6 +52,8 @@ export interface RejectionFacts {
   sentHere: boolean;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   hostStopped: boolean;
+  /** 새로고침하기 전에 보내고 잊은 행동의 결과가 아직 나오지 않았을 수 있다 */
+  mayWaitForgotten?: boolean;
 }
 
 /** 엔진이 아닌 까닭이 내 기기가 아는 사실과 맞지 않는가 */
@@ -63,9 +65,9 @@ export function refutes(
     case "keys":
       return facts.waitedMs < KEYS_TOO_SOON_MS;
     // 결과가 오기 전에는 다음 행동을 보내지 않고, 다시 보낸 행동은 방장이 한 번만 처리한다(`HostRoom`). 끊긴 적이
-    // 있어도 준비하는 앞 행동은 있을 수 없다.
+    // 있어도 준비하는 앞 행동은 있을 수 없다. 잊은 행동이 있으면 방장은 아직 그것을 준비하는 중일 수 있다.
     case "busy":
-      return true;
+      return !facts.mayWaitForgotten;
     // 새로고침한 방장은 이번 연결로 받은 행동에, 판을 이어 가기 전에만 이렇게 답한다. 이어 가면 화면부터 보낸다.
     case "resuming":
       return facts.hostPlaying || !facts.sentHere;
@@ -94,6 +96,8 @@ export function rejectionProblem(
     log: readonly { action: unknown }[];
     /** 기록 앞 `at`개에 든 내 행동 수 */
     mineBefore(at: number): number;
+    /** 다 남기지 못한 채 새로고침했다. 내가 센 행동 수(`before`)가 실제보다 적을 수 있다 */
+    unsaved?: boolean;
     where: readonly number[];
     /** 다시 계산한 화면(기록 길이마다 하나) */
     replayed: readonly string[];
@@ -109,7 +113,8 @@ export function rejectionProblem(
   // 기록을 늘릴 수 있는 때는 이 둘로 `at`이 하나로 정해진다.
   if (!Number.isInteger(at) || at < 0 || at > game.log.length)
     return FALSE_REJECTION;
-  if (game.mineBefore(at) !== before) return FALSE_REJECTION;
+  const mine = game.mineBefore(at);
+  if (game.unsaved ? mine < before : mine !== before) return FALSE_REJECTION;
   const seen =
     saw !== null
       ? (game.where[saw - 1] ?? 0)
