@@ -14,7 +14,8 @@ import {
   starAt,
   unmortgageCost,
 } from "@game/galaxy-engine";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { IdleHint, useIdleHint } from "@/stardraw/components/IdleHint";
@@ -67,6 +68,23 @@ export function rentTable(view: GalaxyView, square: number) {
   };
 }
 
+/** 이용료를 「·」로 잇는 줄. 이름과 값은 한 덩이로 두고, 「·」는 앞 값에 붙여 줄을 바꾼다 */
+export function RentLine({
+  rents,
+}: {
+  rents: readonly (readonly [string, number])[];
+}) {
+  return rents.map(([label, rent], i) => (
+    <Fragment key={label}>
+      {i > 0 && " "}
+      <span className="whitespace-nowrap">
+        {label} {money(rent)}
+        {i < rents.length - 1 && " ·"}
+      </span>
+    </Fragment>
+  ));
+}
+
 /** 별 한 줄 사실과 「더 보기」 */
 export function StarFacts({
   view,
@@ -84,13 +102,13 @@ export function StarFacts({
   return (
     <div className="flex flex-col gap-1">
       <p data-star-line className="text-sky-100/85 text-xs leading-snug">
-        {starLine(info.star, info.constellation)}
+        <KeepJosa text={starLine(info.star, info.constellation)} />
       </p>
       {!compact &&
         fact &&
         (more ? (
           <p className="rounded-lg bg-white/5 p-2 text-white/80 text-xs leading-relaxed">
-            {fact}
+            <KeepJosa text={fact} />
           </p>
         ) : (
           <button
@@ -131,13 +149,21 @@ export function BuySheet({
             {info?.constellation}
           </span>
         </p>
-        <p className="font-bold text-amber-200">{money(price)}</p>
+        <p className="whitespace-nowrap font-bold text-amber-200">
+          {money(price)}
+        </p>
       </div>
       <StarFacts view={view} square={square} />
       {rents && (
         <p className="mt-2 text-white/60 text-xs">
-          이용료 1단 {money(rents.single)} · 별 둘 {money(rents.pair)} · 완성{" "}
-          {money(rents.complete)}
+          이용료{" "}
+          <RentLine
+            rents={[
+              ["1단", rents.single],
+              ["별 둘", rents.pair],
+              ["완성", rents.complete],
+            ]}
+          />
         </p>
       )}
       <div className="mt-3 flex gap-2">
@@ -195,7 +221,9 @@ export function TakeoverSheet({
             {name(owner)}의 별
           </span>
         </p>
-        <p className="font-bold text-amber-200">{money(price)}</p>
+        <p className="whitespace-nowrap font-bold text-amber-200">
+          {money(price)}
+        </p>
       </div>
       <div className="mt-1 flex gap-2">
         <button
@@ -344,7 +372,7 @@ export function DebtSheet({
               <button
                 type="button"
                 onClick={() => submit(a)}
-                className="rounded-lg bg-white/10 px-2 py-0.5 text-xs"
+                className="whitespace-nowrap rounded-lg bg-white/10 px-2 py-0.5 text-xs"
               >
                 하기
               </button>
@@ -416,7 +444,10 @@ export function ManagePanel({
             );
             if (here.length === 0) return null;
             return (
-              <li key={sq} className="flex items-center justify-between gap-2">
+              <li
+                key={sq}
+                className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"
+              >
                 <span className="truncate">
                   ✶ {squareName(view.board, sq)}{" "}
                   <span className="text-white/75 text-xs">
@@ -427,14 +458,14 @@ export function ManagePanel({
                     {money(rentOf(view, sq))}
                   </span>
                 </span>
-                <span className="flex gap-1">
+                <span className="ml-auto flex gap-1">
                   {here.map((a) => (
                     <button
                       key={a.type}
                       type="button"
                       data-manage={a.type}
                       onClick={() => submit(a)}
-                      className="rounded-lg bg-white/10 px-2 py-0.5 text-xs"
+                      className="whitespace-nowrap rounded-lg bg-white/10 px-2 py-0.5 text-xs"
                     >
                       {word[a.type]} {cost(a)}
                     </button>

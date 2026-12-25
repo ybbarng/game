@@ -10,7 +10,8 @@ export function closeWhenDone(
   guests: readonly { leave(): void }[] = [],
 ): void {
   onTestFinished(() => {
-    for (const g of guests) g.leave();
+    // 방장부터 닫는다. 첫 판을 나누는 중에 참가자가 먼저 나가면 방장이 게임을 접는다
     host.close();
+    for (const g of guests) g.leave();
   });
 }

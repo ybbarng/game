@@ -3,9 +3,11 @@
 import type { Clock } from "@game/fair-play";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 
 import { cn } from "@/lib/cn";
+import { mainPress } from "@/lib/pressed-here";
 import { spaceForFocused } from "@/lib/space-for-focused";
 import { SizePicker } from "../components/SizePicker";
 import { setCurrentSize, useCurrentSize } from "../current-size";
@@ -341,7 +343,7 @@ export function CubeTimerApp() {
 
   // 누름(휴대폰은 길게 누르기)
   const pointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (!mainPress(e)) return;
     e.preventDefault();
     if (!canBegin()) return;
     machine.press(inputTime(e.timeStamp));
@@ -367,15 +369,13 @@ export function CubeTimerApp() {
             ← 큐브
           </a>
           <h1 className="font-bold text-xl">큐브 타이머</h1>
-          {saveFailed && (
-            <span
-              role="status"
-              className="text-amber-300 text-sm"
-              data-cube-save-failed
-            >
-              저장하지 못했어요.
-            </span>
-          )}
+          <LiveBox>
+            {saveFailed && (
+              <p className="text-amber-300 text-sm" data-cube-save-failed>
+                저장하지 못했어요.
+              </p>
+            )}
+          </LiveBox>
         </header>
 
         <EventPicker

@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { setCurrentSize, sizeFor, useCurrentSize } from "../current-size";
 import type { Command } from "../input";
@@ -442,19 +443,21 @@ function ShapePlay({
         </span>
       </div>
       <div className="flex min-h-10 flex-wrap items-center justify-center gap-2">
-        {result ? (
-          <span
-            role="status"
-            data-cube-shape-done
-            data-cube-shape-best={result.best ? "" : undefined}
-            data-cube-shape-done-formula={result.formula ? "" : undefined}
-            className="rounded-full border border-emerald-400/50 bg-emerald-400/15 px-4 py-1 font-bold text-emerald-300"
-          >
-            완성! {formatMs(result.ms)} · {result.moves}수
-            {result.formula ? " · 만드는 법 보고" : ""}
-            {result.best ? " · 새 기록" : ""}
-          </span>
-        ) : (
+        <LiveBox>
+          {result && (
+            <p
+              data-cube-shape-done
+              data-cube-shape-best={result.best ? "" : undefined}
+              data-cube-shape-done-formula={result.formula ? "" : undefined}
+              className="rounded-full border border-emerald-400/50 bg-emerald-400/15 px-4 py-1 font-bold text-emerald-300"
+            >
+              완성! {formatMs(result.ms)} · {result.moves}수
+              {result.formula ? " · 만드는 법 보고" : ""}
+              {result.best ? " · 새 기록" : ""}
+            </p>
+          )}
+        </LiveBox>
+        {!result && (
           <span className="text-white/60 text-xs">
             {startedAt === null
               ? "첫 수를 두면 시간이 흘러요"

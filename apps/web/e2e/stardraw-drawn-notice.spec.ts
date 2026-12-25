@@ -37,7 +37,7 @@ async function enterAuto(page: Page, first: boolean) {
  * 응모한 회차의 추첨이 끝났는데 아직 열어 보지 않았으면 별 따기 어느 화면에서든 위쪽에 알림 띠가 뜬다.
  * 띠에는 숫자·등수가 없고, 「추첨 보기」로 그 회차 추첨으로 가며, 닫으면 다시 띄우지 않는다
  */
-test("추첨이 끝난 내 회차 알림 띠: 숫자 없이, 추첨 보기로 이어지고, 닫으면 다시 뜨지 않는다", async ({
+test("관측이 끝난 내 회차 알림 띠: 숫자 없이, 관측 보기로 이어지고, 닫으면 다시 뜨지 않는다", async ({
   page,
 }, info) => {
   await virtualAuthenticator(page);

@@ -22,7 +22,7 @@ export interface LobbySeat {
 
 /**
  * 방장과 참가자가 주고받는 약속의 번호. 2부터 방장은 판을 끝내는 걸음을 약속하고(`EndPromise`), 앞 게임의 끝에 게임
- * 번호를 싣는다
+ * 번호를 싣고, 거절에 그때의 기록 길이를 싣는다(`tellsRejectAt`)
  */
 const ROOM_PLAN = 2;
 
@@ -30,8 +30,8 @@ const ROOM_PLAN = 2;
 export const roomPlanField = { roomPlan: ROOM_PLAN };
 
 /**
- * 방장이 이 약속이 생기기 전에 연 화면인가. 방장의 말일 뿐이라 새로고침해 달라는 안내에만 쓰고, 이것으로 확인을 건너뛰지
- * 않는다
+ * 방장이 이 약속이 생기기 전에 연 화면인가. 새로고침해 달라고 안내하고, 예전 화면이 하지 않을 수 있는 일(판을 끝내는
+ * 걸음의 약속, 놓친 것을 다시 보내기)을 기다리지 않는 데 쓴다. 방장의 말일 뿐이라 이것으로 확인을 건너뛰지 않는다
  */
 export const hostIsOutdated = (lobby: LobbyState | null): boolean =>
   lobby !== null && (lobby.roomPlan ?? 1) < ROOM_PLAN;
@@ -71,6 +71,20 @@ export interface LobbyState {
   endVote?: { votes: { seat: number; end: boolean }[] };
   /** 이 방에서 몇 번째 게임인가(한 판 더). 첫 게임이면 없다 */
   gameNo?: number;
+  /** 바로 앞 게임을 첫 판을 나누다 접은 까닭. 다시 시작하면 뺀다 */
+  folded?: Folded;
+}
+
+/**
+ * 첫 판을 나누다 게임을 접은 까닭: 한 명이 나갔다(`left`), 방장이 내보냈다(`kicked`), 끊긴 채 돌아오지 않는다(`lost`),
+ * 방장이 새로고침했다(`reloaded`), 문제를 찾아 멈췄다(`halted`)
+ */
+export type FoldReason = "left" | "kicked" | "lost" | "reloaded" | "halted";
+
+/** `seat`은 빠진 사람의 자리. 이름은 받는 기기가 시작할 때 알던 대기실에서 찾는다 */
+export interface Folded {
+  why: FoldReason;
+  seat?: number;
 }
 
 /**
@@ -226,6 +240,8 @@ export type GuestMessage<A = Action> =
       used?: boolean;
       /** 방장 서명에 넣을 임의의 값(identity.ts) */
       nonce?: string;
+      /** 접은 게임(`rematch`의 `folded`)을 안다. 예전 화면은 싣지 않는다 */
+      folds?: true;
     }
   /**
    * `nth`: 기록에 들어가면 내 몇 번째 행동인가(1부터, 화면의 `mine`으로 센다). 다시 이어진 뒤 같은 행동을 한 번 더 보내도
@@ -309,9 +325,10 @@ export type HostMessage<V = PlayerView, E = GameEvent, A = Action> =
   | { t: "fpHistory"; items: { events: GameEvent[]; pub: FairPublicView }[] }
   /**
    * 한 판 더: 같은 방·같은 규칙으로 `gameNo`번째 게임을 시작한다. 앞 게임 판 끝 기록(`audit`)은 이미 보냈다.
-   * 참가자는 그 검증을 마친 뒤 앞 게임 상태를 지우고 새 비밀 값의 약속을 낸다(`recommit`)
+   * 참가자는 그 검증을 마친 뒤 앞 게임 상태를 지우고 새 비밀 값의 약속을 낸다(`recommit`). `folded`: 앞 게임은 첫 판을
+   * 나누다 접어 기록이 없다
    */
-  | { t: "rematch"; gameNo: number }
+  | { t: "rematch"; gameNo: number; folded?: Folded }
   | AuditReport
   | IncidentReport;
 

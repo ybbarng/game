@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { pressedHere } from "@/lib/pressed-here";
 
 /** 판 가장자리 여백(칸 단위). 바깥 줄 위 돌이 잘리지 않고 줄 이름이 들어갈 만큼 */
 export const BADUK_PAD = 1;
@@ -92,7 +93,7 @@ export function BadukBoard({
   };
 
   const onPointerUp = (e: PointerEvent<SVGSVGElement>) => {
-    if (!canPlay) return;
+    if (!canPlay || !pressedHere(e)) return;
     const at = pointFrom(e.clientX, e.clientY);
     if (at === null || board[at] !== 0) return;
     if (e.pointerType === "mouse" || aim === at) {

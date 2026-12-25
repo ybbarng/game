@@ -2,8 +2,13 @@ import { createRng } from "@game/core";
 import type { FairLogged } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
+import { joinUnchecked } from "./audit-text";
 import { judgeUnopened, type UnopenedRound } from "./end-verdict";
-import { type Rejection, rejectionProblem } from "./rejection";
+import {
+  REJECTION_UNREAD,
+  type Rejection,
+  rejectionProblem,
+} from "./rejection";
 import {
   type EndingRules,
   type ReleaseCheck,
@@ -80,7 +85,10 @@ export interface FairReplayGame {
   standing?(view: unknown): unknown;
   /** 판이 끝나는 걸음 전에 열쇠를 모두 여는 게임(나이롱뽕·원카드)만 둔다 */
   ending?: EndingRules;
-  /** 패 없이 만든 게임 첫 상태(첫 판도 열리지 않았을 때 견줄 쌓인 값. 시작할 때 점수는 패와 상관없다) */
+  /**
+   * 진짜 패를 모르고 만든 게임 첫 상태(첫 판도 열리지 않았을 때 견줄 쌓인 값). 나누자마자 판이 끝나는 패(고스톱 총통)면
+   * 점수가 이미 났으니, 판이 끝나지 않은 상태여야 한다
+   */
   initial?(rules: unknown, seed: number): unknown;
 }
 
@@ -177,7 +185,7 @@ export interface FairVerifyInput {
    * 방장 화면을 믿고 낸 열쇠와, 그 화면을 내 카드로 바꾸는 법(`releaseProblem`). 열리지 않은 판은 누구 열쇠가 없는지 본다
    * (`judgeUnopened`)
    */
-  released?: Pick<ReleaseCheck, "releases" | "openView"> &
+  released?: Pick<ReleaseCheck, "releases" | "decks" | "openView"> &
     Pick<UnopenedRound, "nameOf" | "away"> & {
       oneRound?: boolean;
       owing(round: number): readonly number[];
@@ -563,12 +571,13 @@ export async function verifyFairLog(
       complete,
     });
     if (!verdict.ok) return verdict;
-    unchecked ??= verdict.unchecked;
+    unchecked = joinUnchecked(unchecked, verdict.unchecked);
   }
-  unchecked ??= checked.unchecked;
+  unchecked = joinUnchecked(unchecked, checked.unchecked);
 
-  if (!input.inFlight)
-    for (const rejection of input.rejections ?? []) {
+  if (!input.inFlight) {
+    const { rejections = [] } = input;
+    for (const rejection of rejections) {
       const problem = rejectionProblem(rejection, {
         log,
         mineBefore: (at) =>
@@ -585,6 +594,9 @@ export async function verifyFairLog(
       });
       if (problem) return { ok: false, seat: 0, reason: problem };
     }
+    if (rejections.some((r) => r.at === null))
+      unchecked = joinUnchecked(unchecked, REJECTION_UNREAD);
+  }
   const last = partial ? undefined : states[log.length];
   onProgress?.({
     opened: stopped - 1,

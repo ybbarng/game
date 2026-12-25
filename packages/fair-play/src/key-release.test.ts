@@ -225,3 +225,28 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     ]);
   });
 });
+
+describe("방장이 더미를 열라고 한 때의 기록", () => {
+  it("그때 마지막으로 받은 화면을 적고, 받은 화면이 없으면 적지 않는다", () => {
+    const kept = new KeyReleases(undefined, () => {});
+    kept.deckAsked(1, 0);
+    expect(kept.deckOpenings).toEqual([]);
+    kept.receive(FAR);
+    kept.receive(NEAR);
+    kept.deckAsked(1, 3);
+    expect(kept.deckOpenings).toEqual([
+      { round: 1, at: 3, view: JSON.stringify(NEAR) },
+    ]);
+  });
+
+  it("끝까지 다시 계산한 판의 것은 지우고, 그 뒤 판의 것은 남긴다", () => {
+    const kept = new KeyReleases(undefined, () => {});
+    kept.receive(FAR);
+    kept.deckAsked(1, 3);
+    kept.deckAsked(2, 8);
+    kept.settle(1);
+    expect(kept.deckOpenings.map(({ round, at }) => [round, at])).toEqual([
+      [2, 8],
+    ]);
+  });
+});

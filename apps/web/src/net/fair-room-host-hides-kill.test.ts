@@ -9,7 +9,7 @@ import type { GuestRoom } from "./guest-room";
 // 한 판을 끝까지 두어야 드러나 오래 걸려, 다른 부정 시험과 파일을 나눠 동시에 돈다
 describe("멘탈 포커 온라인 대전", () => {
   describe("고친 프로그램으로 부정하는 방장(참가자는 정상)", () => {
-    it("6마 죽이기 숨기기: 불린 카드를 「갖고 있다」고 답했는데 방장이 실패로 하면 그 참가자 기기는 방장을, 다른 참가자 기기는 그 참가자를 짚는다", async () => {
+    it("6마 죽이기 숨기기: 불린 카드를 「갖고 있다」고 답했는데 방장이 실패로 하면 그 참가자 기기는 방장을 짚고, 다른 참가자 기기는 누구도 짚지 않는다", async () => {
       // 판의 패는 시험 난수원(기본 씨앗)으로 정해져 첫 판에서 죽이기 물음이 온다(docs/13 8절 「시험」).
       const { host, guests, incidents } = await setup(
         presetRules("standard6"),
@@ -52,9 +52,9 @@ describe("멘탈 포커 온라인 대전", () => {
           ),
         ],
       ]);
-      // 다른 기기는 가리지 못한다(docs/13 8절 「남은 한계」): 지금처럼 0번 참가자를 짚는다.
+      // 다른 기기는 「있다」고 한 것을 직접 들어 0번 참가자를 짚지 않는다. 방장 탓인지, 답이 방장에게 늦었는지는 모른다.
       expect(await verdicts(other.seat as number)).toEqual([
-        [victimSeat, expect.stringMatching(/갖고 있으면서 없다고 했어요\.$/)],
+        [null, expect.stringMatching(/누구 탓인지 가릴 수 없어요\.$/)],
       ]);
     });
   });

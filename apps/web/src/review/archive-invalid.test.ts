@@ -3,9 +3,10 @@
  * 게임 끝 검증이 실패한 온라인 게임의 복기: 저장과 거의 같은 때 무효로 정해져도 무효 표시가 남는다(첫 판에서 부정을 찾자마자
  * 방장이 나갈 때). IndexedDB는 jsdom에 없어, 요청을 받은 차례대로 하나씩 늦게 답하는 가짜를 쓴다
  */
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { settleOwnAudit } from "@/net/own-audit";
+import { HOST_LEFT_UNREAD } from "@/net/audit-text";
+import { settleOwnAudit, takeBackOwnAudit } from "@/net/own-audit";
 
 import { type GameArchive, loadArchive, saveArchive } from "./archive";
 
@@ -74,6 +75,33 @@ it("무효로 정해지는 사이 다음 판을 저장해도 무효 표시가 �
   await saveArchive({ ...archive, updatedAt: 2, rounds: 2 });
   await settled;
   expect(await loadArchive(KEY)).toMatchObject({ rounds: 2, invalid: REASON });
+});
+
+describe("나간 것으로 봤던 방장이 돌아오면", () => {
+  const LEFT = `나: ${HOST_LEFT_UNREAD}`;
+
+  it("그 까닭으로 단 무효 표시를 지운다", async () => {
+    await saveArchive(archive);
+    await settleOwnAudit(KEY, LEFT);
+    expect((await loadArchive(KEY))?.invalid).toBe(LEFT);
+    await takeBackOwnAudit(KEY);
+    expect(await loadArchive(KEY)).toEqual(archive);
+  });
+
+  it("다시 확인한 결과가 실패면 그 까닭으로 바꾼다", async () => {
+    await saveArchive(archive);
+    await settleOwnAudit(KEY, LEFT);
+    await settleOwnAudit(KEY, REASON);
+    expect((await loadArchive(KEY))?.invalid).toBe(REASON);
+  });
+
+  it("다른 까닭의 무효 표시는 남는다", async () => {
+    await saveArchive(archive);
+    await settleOwnAudit(KEY, REASON);
+    await settleOwnAudit(KEY, LEFT);
+    await takeBackOwnAudit(KEY);
+    expect((await loadArchive(KEY))?.invalid).toBe(REASON);
+  });
 });
 
 it("끝까지 확인하지 못한 게임은 무효가 아니라 확인하지 못했다고 표시한다", async () => {

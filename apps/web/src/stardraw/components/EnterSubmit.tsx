@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useRef, useState } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
 import { EASE, EASE_OUT, FX } from "../fx-timing";
@@ -365,13 +366,11 @@ export function SubmitView({
       className="flex min-h-full flex-1 flex-col gap-4"
       aria-label="예측서 제출"
     >
-      <p
-        key={text}
-        role="status"
-        className="sd-text-in sd-submit-status min-h-14 break-keep text-center font-bold text-amber-100 text-lg"
-      >
-        {text}
-      </p>
+      <LiveBox turn={text}>
+        <p className="sd-text-in sd-submit-status min-h-14 break-keep text-center font-bold text-amber-100 text-lg">
+          {text}
+        </p>
+      </LiveBox>
       {/*
         돌려받은 용지: 반송 화면(BounceSlip)과 같은 자리·같은 너비(같은 용지로 보이게)
         (출력구 위 여백 10px까지 같게). 새 용지가 올라올 때 함께 작아지며 물러나고, 아래로 접혀 사라진다.

@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { LiveBox } from "@/components/LiveBox";
 import { ScreenLoading } from "@/components/ScreenLoading";
 
 import {
@@ -138,11 +139,7 @@ export function ReviewPage() {
               e.target.value = "";
             }}
           />
-          {notice && (
-            <span role="status" className="text-white/70">
-              {notice}
-            </span>
-          )}
+          <LiveBox className="text-white/70">{notice}</LiveBox>
         </div>
         {list === null ? null : list.length === 0 ? (
           <p className="rounded-2xl bg-black/35 p-4 text-sm text-white/70">

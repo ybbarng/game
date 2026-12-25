@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { mainPress } from "@/lib/pressed-here";
 
 import { tempColor } from "../sky";
 
@@ -421,6 +422,7 @@ export function NearbyStars3D() {
       } else frame = 0;
     };
     const down = (e: PointerEvent) => {
+      if (!mainPress(e)) return;
       drag = { x: e.clientX, y: e.clientY };
       c.setPointerCapture(e.pointerId);
       cancelAnimationFrame(frame);

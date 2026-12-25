@@ -102,6 +102,11 @@ export function OnecardCardView({
       data-card={card ?? undefined}
       data-playable={playable || undefined}
       onClick={onClick}
+      // 누른 채 있는 Enter는 카드를 내지 않는다. 7의 무늬 상자를 Enter로 닫으면 초점이 그 7로 돌아와, 누른 채 있으면 상자가 또
+      // 열렸다
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.repeat) e.preventDefault();
+      }}
       className={cn(
         "block shrink-0 select-none rounded-[6.4%] p-0 shadow-md transition-transform duration-150",
         "focus-visible:outline-3 focus-visible:outline-amber-300",

@@ -85,7 +85,7 @@ test(
     const step = page.locator("[data-intro-step='screen']");
     // 보기는 화면에 놓인 차례와 상관없이 원래 번호로 고른다
     await step.locator("[data-choice='1']").click();
-    const answer = step.locator("[data-answer]");
+    const answer = step.locator("[data-live-box]");
     await expect(answer).toContainText("맞아요!");
     await page.screenshot({
       path: info.outputPath("cube-intro-screen-320.png"),

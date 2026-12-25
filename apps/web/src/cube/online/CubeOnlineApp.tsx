@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChatBox } from "@/components/ChatBox";
 import { ConnectingNotice } from "@/components/ConnectingNotice";
 import { InviteLink } from "@/components/InviteLink";
+import { LiveBox } from "@/components/LiveBox";
 import {
   INPUT_TEXT,
   RoomError,
@@ -315,15 +316,14 @@ export function CubeOnlineApp() {
           )}
         </header>
 
-        {phone && (
-          <p
-            role="status"
-            className="rounded-xl bg-amber-400/15 p-3 text-amber-100 text-sm"
-          >
-            친구와 대결은 키보드가 있는 기기에서만 참가할 수 있어요. 컴퓨터나
-            키보드를 연결한 태블릿으로 들어와 주세요.
-          </p>
-        )}
+        <LiveBox>
+          {phone && (
+            <p className="rounded-xl bg-amber-400/15 p-3 text-amber-100 text-sm">
+              친구와 대결은 키보드가 있는 기기에서만 참가할 수 있어요. 컴퓨터나
+              키보드를 연결한 태블릿으로 들어와 주세요.
+            </p>
+          )}
+        </LiveBox>
 
         {!phone && phase === "name" && roomFromUrl !== undefined && (
           <form
@@ -369,20 +369,21 @@ export function CubeOnlineApp() {
             }}
           />
         )}
-        {room?.hostLeft && (
-          <p role="status" className="text-center text-amber-300 text-sm">
-            방장 연결이 끊김
-          </p>
-        )}
-        {room?.hostAway && (
-          <p
-            role="status"
-            data-cube-host-away
-            className="text-center text-amber-200 text-sm"
-          >
-            방장을 기다리는 중
-          </p>
-        )}
+        <LiveBox partly>
+          {room?.hostLeft && (
+            <p className="text-center text-amber-300 text-sm">
+              방장 연결이 끊김
+            </p>
+          )}
+          {room?.hostAway && (
+            <p
+              data-cube-host-away
+              className="text-center text-amber-200 text-sm"
+            >
+              방장을 기다리는 중
+            </p>
+          )}
+        </LiveBox>
         {phase === "room" && room && !state && (
           <ConnectingNotice isHost={false} />
         )}

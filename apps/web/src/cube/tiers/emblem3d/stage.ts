@@ -3,8 +3,8 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-
 import type { ViewTurnTarget } from "@/cube/components/ViewHome";
+import { mainPress } from "@/lib/pressed-here";
 
 import { levelOf } from "../emblemArt";
 import { type LookParts, lookParts } from "./lookStats";
@@ -661,7 +661,7 @@ export class EmblemStage implements ViewTurnTarget {
   // ---------------------------------------------------------------- 끌기
 
   private onDown = (e: PointerEvent) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (!mainPress(e)) return;
     if (this.drag) return;
     this.canvas.setPointerCapture?.(e.pointerId);
     this.lastMoveAt = performance.now();

@@ -11,6 +11,8 @@ export interface StartFacts {
   fair?: LobbyState["fair"];
   botLevel?: number;
   botPlan?: number;
+  /** 방장 화면이 따르는 약속 번호. 없으면 1이거나, 이것을 남기기 전에 시작한 게임이다 */
+  roomPlan?: number;
   seats: Pick<LobbySeat, "seat" | "name" | "kind">[];
   /** 처음 들은 약속. 시드는 이 가운데 것으로만 센다 */
   commitments: Commitment[];
@@ -22,6 +24,8 @@ export interface StartFacts {
   revealed?: true;
   /** 이 게임의 시드나 화면을 받았다 */
   begun?: true;
+  /** 이 게임의 화면을 받았다 */
+  shown?: true;
   /** 이 게임의 끝 기록을 받았다 */
   over?: true;
 }
@@ -39,6 +43,7 @@ export function startFactsOf(
     ...(lobby.fair ? { fair: lobby.fair } : {}),
     ...(lobby.botLevel !== undefined ? { botLevel: lobby.botLevel } : {}),
     ...(lobby.botPlan !== undefined ? { botPlan: lobby.botPlan } : {}),
+    ...(lobby.roomPlan !== undefined ? { roomPlan: lobby.roomPlan } : {}),
     seats: lobby.seats.map(({ seat, name, kind }) => ({ seat, name, kind })),
     commitments: heard.commitments,
     ...(heard.unheard ? { unheard: true as const } : {}),

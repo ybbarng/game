@@ -1611,6 +1611,7 @@ export class HwatuGuestSeat<
     const back = this.releases.receive(view);
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
+    this.screens++;
     // 방장은 내가 보인 총통이 열린 뒤에 판을 시작하므로, 그 판의 화면은 처음부터 끝난 판이다.
     if (
       this.coordinator.ctxOf(view.roundNumber)?.ready.get(this.seat)?.length &&
@@ -1628,8 +1629,8 @@ export class HwatuGuestSeat<
     if (this.spec.viewGameOver(view)) {
       this.coordinator.gameOver(isRetired(view));
       this.quit.end(view.roundNumber);
-      this.wakeDeck?.();
     }
+    this.wakeDeck?.();
     this.flush();
   }
 
@@ -1734,11 +1735,18 @@ export class HwatuGuestSeat<
     this.sent = cards;
   }
 
-  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  /** 받은 더미 요청. 다시 온 것은 처음 들었을 때만 때를 적는다 */
+  private readonly heardDecks = new Set<string>();
+
+  /**
+   * `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지. `mayMissScreen`이면 방장이 이것을 보낼 때의 화면이 내가 마지막에
+   * 받은 화면과 다를 수 있다. 이것은 방장의 말이 아니라 내가 끊긴 것을 알았는지로 정한다
+   */
   receive(
     message: FairWire | FairControl,
     from: number,
     relayed = false,
+    mayMissScreen = relayed,
   ): void {
     if (this.halted && message.k === "log") return;
     switch (message.k) {
@@ -1750,7 +1758,9 @@ export class HwatuGuestSeat<
         this.device.receive(message, from, relayed);
         break;
       case "deck":
-        if (from === 0) this.guardDeck(message);
+        if (from !== 0) break;
+        this.noteDeck(message, relayed, mayMissScreen);
+        this.guardDeck(message, relayed);
         break;
       case "all":
         if (from !== 0) break;
@@ -1778,21 +1788,42 @@ export class HwatuGuestSeat<
     }
   }
 
+  /** 더미를 열라는 말을 들은 때를 적는다. 놓친 화면이 있으면 어느 화면에서 연 것인지 모른다 */
+  private noteDeck(
+    { deal, slot, to, by }: { deal: number } & DeckRequest,
+    relayed: boolean,
+    mayMissScreen: boolean,
+  ): void {
+    const key = JSON.stringify([deal, slot, to, by]);
+    const again = relayed && this.heardDecks.has(key);
+    this.heardDecks.add(key);
+    if (!again && !mayMissScreen && isStepPromise(by))
+      this.releases.deckAsked(roundOfDeal(deal), by.at);
+  }
+
   /** 더미 요청은 받은 차례대로, 앞서 온 열쇠를 다 처리한 뒤에 본다 */
   private deckQueue: Promise<void> = Promise.resolve();
 
-  private guardDeck({
-    deal,
-    slot,
-    to,
-    by,
-  }: { deal: number } & DeckRequest): void {
-    const { last: view, sent } = this;
+  private guardDeck(
+    { deal, slot, to, by }: { deal: number } & DeckRequest,
+    relayed: boolean,
+  ): void {
+    const { screens } = this;
+    let { last: view, sent } = this;
     this.deckQueue = this.deckQueue
       .then(() => this.device.settled())
-      .then(() =>
-        to === -1 && view ? this.othersCard(view, deal, slot) : undefined,
-      )
+      .then(async () => {
+        if (to !== -1 || !view) return;
+        if (relayed && !this.mayOpenDeck(view, sent, deal, slot)) {
+          // 끊긴 사이 화면을 놓쳐 그렇게 보였을 수 있다. 바로 뒤에 오는 지금 화면으로 다시 본다.
+          await this.nextScreen(screens);
+          await this.device.settled();
+          const { last } = this;
+          view = last && !this.isFlipped(last, deal, slot) ? last : null;
+          sent = this.sent;
+        }
+        if (view) await this.othersCard(view, deal, slot);
+      })
       .then(() => {
         // 기다리는 사이 게임이 끝났으면 언제 연 것인지 따지지 않는다. 판 끝에 기록과 맞춰 본다.
         if (
@@ -1814,6 +1845,35 @@ export class HwatuGuestSeat<
           ...(isStepPromise(by) ? { by } : {}),
         });
       });
+  }
+
+  /** 지금까지 받은 화면 수 */
+  private screens = 0;
+
+  /**
+   * 화면을 `seen`장 받은 뒤 다음 화면이 올 때까지 기다린다. 방장은 지난 메시지를 다시 보낸 바로 뒤에 지금 화면을 보낸다.
+   * 기다리는 동안 내 열쇠를 내주지 않으니 방장이 화면을 보내지 않아도 카드는 열리지 않는다
+   */
+  private nextScreen(seen: number): Promise<void> {
+    return new Promise((resolve) => {
+      const probe = () => {
+        if (this.screens === seen && !this.isDeckOver()) return;
+        this.wakeDeck = null;
+        resolve();
+      };
+      this.wakeDeck = probe;
+      probe();
+    });
+  }
+
+  /** 이 화면에서 벌써 뒤집혀 더미를 떠난 자리인가 */
+  private isFlipped(view: View, deal: number, slot: number): boolean {
+    const ctx = this.coordinator.ctxOf(view.roundNumber);
+    const { deckCount } = view as { deckCount?: unknown };
+    if (!ctx || ctx.dealId !== deal || typeof deckCount !== "number")
+      return false;
+    const { deck } = ctx.layout;
+    return deck.slice(0, deck.length - deckCount).includes(slot);
   }
 
   /** 기다리는 더미 요청을 다시 보게 한다 */

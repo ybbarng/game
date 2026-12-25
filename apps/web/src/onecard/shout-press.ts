@@ -16,14 +16,14 @@ export const HOLD_MS = 150;
 
 /**
  * 이 Space가 「원카드!」인가. 채팅 칸이나 Tab으로 간 단추에서 누른 것은 아니다. 급한 외침이라, 마우스로 눌러 초점만 남은
- * 단추와 더미·손패 카드(Enter로 낸다)에서 누른 것은 외침으로 받는다
+ * 단추와 더미·손패 카드·7의 무늬(Enter로 낸다)에서 누른 것은 외침으로 받는다
  */
 function isShoutKey(e: KeyboardEvent): boolean {
   if (e.code !== "Space" || !boardMayTake(e)) return false;
   return (
     boardMayAct(e, { afterPointer: true, held: true }) ||
     (e.target instanceof Element &&
-      e.target.closest("[data-pile], [data-card]") !== null)
+      e.target.closest("[data-pile], [data-card], [data-pick-suit]") !== null)
   );
 }
 
@@ -35,6 +35,36 @@ export function takeShoutKey(e: KeyboardEvent): boolean {
   if (!isShoutKey(e)) return false;
   e.preventDefault();
   return !e.repeat;
+}
+
+/**
+ * 창에서 외침 Space를 듣는다. 끝낼 때 부를 함수를 돌려준다. 맡은 Space는 뗄 때도 막는다: 누를 때 막아도 뗄 때 초점이 있는
+ * 단추를 누르는 브라우저가 있으면, 외치려던 Space가 무늬나 카드까지 골라 되돌릴 수 없는 수가 나간다
+ */
+export function listenShoutKey(
+  win: Pick<Window, "addEventListener" | "removeEventListener">,
+  { off, shout }: { off: () => boolean; shout: (e: KeyboardEvent) => void },
+): () => void {
+  let taken = false;
+  const down = (e: KeyboardEvent) => {
+    if (e.code !== "Space") return;
+    taken = false;
+    if (off()) return;
+    const now = takeShoutKey(e);
+    taken = e.defaultPrevented;
+    if (now) shout(e);
+  };
+  const up = (e: KeyboardEvent) => {
+    if (e.code !== "Space" || !taken) return;
+    taken = false;
+    e.preventDefault();
+  };
+  win.addEventListener("keydown", down);
+  win.addEventListener("keyup", up);
+  return () => {
+    win.removeEventListener("keydown", down);
+    win.removeEventListener("keyup", up);
+  };
 }
 
 export class ShoutPress {

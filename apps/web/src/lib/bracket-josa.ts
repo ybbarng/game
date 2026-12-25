@@ -10,8 +10,8 @@
  * - 숫자 셈식의 기호 앞뒤 빈칸(「8 / ÷ 15」, 2026-12-23): `formulaRanges`.
  * - 한글 뒤 빼기 기호 앞(「공약 / −최소」, 2026-12-23): `minusRanges`.
  * - 기호와 한글 사이(「✓ / 예요」·「▶ / 로」, 2026-12-23): `symbolRanges`.
- * 아홉을 합친 것이 `glueRanges`이고, 묶음은 「몇 %일까요?」 꼴과 셈식, 띄어 쓴 공약 「♥ 8은」만 빼고 모두 한 낱말(빈칸 사이) 안이며, 어느 것이나 보이는
- * 글자 `GLUE_MAX_CHARS`까지다.
+ * 아홉을 합친 것이 `glueRanges`이고, 묶음은 「몇 %일까요?」·「12,500 K」 꼴과 셈식, 띄어 쓴 공약 「♥ 8은」만 빼고 모두 한 낱말(빈칸 사이) 안이며,
+ * 어느 것이나 보이는 글자 `GLUE_MAX_CHARS`까지다.
  * 글은 그대로 두고 그리는 쪽(`RichText`·`KeepJosa`·큐브 `MoveText`)이 이 자리를 묶음으로 감싼다. 글자를 더 넣지 않으므로
  * (폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
  */
@@ -74,6 +74,12 @@ const NUMBER_UNIT = /\d[%％‰°℃℉]*[가-힣]/;
 const SPACED_UNIT = /(?<!\S)\S+ [%％‰°℃℉]+[가-힣]\S*/g;
 
 /**
+ * 별의 온도 「12,500 K」·「1만 K가」. 숫자와 단위를 빈칸으로 띄워 써서 「12,500 / K」로 갈린다(2026-12-24 별자리 퀴즈).
+ * 「4,000~7,500 K인」은 통째로 묶으면 길어 「~」 뒤부터 묶는다. 쉼표로 끊은 나열(「10, K」)은 온도가 아니다
+ */
+const KELVIN = /(?<![\d,.])\d(?:[\d,.]*\d)?만? K(?![A-Za-z])\S*/g;
+
+/**
  * 묶는 낱말의 보이는 글자 수 상한. 묶음은 줄을 바꾸지 못해, 상자보다 길면 밖으로 넘친다. 360px 휴대폰의 글 상자(여백 빼고
  * 약 300px)에 제목 글씨(20px)로도 들어가게 한글 12자(240px)까지만 묶고, 더 긴 낱말(「43,252,003,274,489,856,000가지,」)은
  * 묶지 않아 `wrap-anywhere`가 끊게 둔다. 실행 중에 숫자를 이어 붙이는 글도 이 상한에 걸린다
@@ -81,7 +87,7 @@ const SPACED_UNIT = /(?<!\S)\S+ [%％‰°℃℉]+[가-힣]\S*/g;
 export const GLUE_MAX_CHARS = 12;
 
 /**
- * 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. 낱말 첫머리부터 빈칸 앞까지이고 「몇 %일까요?」처럼 단위로 시작하는 낱말만 앞 낱말부터다.
+ * 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. 낱말 첫머리부터 빈칸 앞까지이고 「몇 %일까요?」·「12,500 K」처럼 단위로 시작하는 낱말만 앞 낱말부터다.
  * `GLUE_MAX_CHARS`자를 넘으면 묶지 않는다
  */
 export function unitJosaRanges(text: string): [number, number][] {
@@ -89,9 +95,10 @@ export function unitJosaRanges(text: string): [number, number][] {
   for (const m of text.matchAll(/\S+/g))
     if (m[0].length <= GLUE_MAX_CHARS && NUMBER_UNIT.test(m[0]))
       out.push([m.index, m.index + m[0].length]);
-  for (const m of text.matchAll(SPACED_UNIT))
-    if (m[0].length <= GLUE_MAX_CHARS)
-      out.push([m.index, m.index + m[0].length]);
+  for (const spaced of [SPACED_UNIT, KELVIN])
+    for (const m of text.matchAll(spaced))
+      if (m[0].length <= GLUE_MAX_CHARS)
+        out.push([m.index, m.index + m[0].length]);
   return out.sort((a, b) => a[0] - b[0]);
 }
 
@@ -259,8 +266,9 @@ export function formulaRanges(text: string): [number, number][] {
  * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
  * 가운뎃점과 앞 조각(`middotRanges`), 낱말 바로 뒤 여는 괄호(`openBracketRanges`), 한글 사이 붙임표(`hyphenRanges`),
  * 한글 뒤 빼기 기호(`minusRanges`), 카드 무늬와 뒤 끗수·조사(`suitRanges`), 기호와 뒤 한글(`symbolRanges`), 숫자 셈식(`formulaRanges`). 같은 낱말에 둘 다 있으면
- * (「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다. 「몇 %일까요?」 꼴과 셈식, 띄어 쓴 공약(`keepBids`) 말고는
- * 모두 한 낱말(빈칸 사이) 안이고, 이 셋도 낱말 경계에서 끝나 합쳐도 그 낱말이나 묶음보다 길어지지 않는다
+ * (「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다. 띄어 쓴 단위(「몇 %일까요?」·「12,500 K」)와 셈식, 띄어 쓴 공약(`keepBids`) 말고는
+ * 모두 한 낱말(빈칸 사이) 안이다. 셈식과 공약 묶음은 낱말 경계에서 끝나, 합쳐도 그 낱말이나 묶음보다 길어지지 않는다. 띄어 쓴
+ * 단위는 숫자 앞에 붙은 글까지 합쳐질 수 있다(「별(30,000 K)은」)
  */
 export function glueRanges(text: string): [number, number][] {
   return mergeRanges([

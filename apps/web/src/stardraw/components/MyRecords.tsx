@@ -3,6 +3,7 @@
 import type { Rank, Schedule } from "@game/stardraw-core";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { InviteQr } from "@/components/InviteQr";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { Seal } from "../astronaut/marks";
 import type { AwardGrade, EarnedAward } from "../awards";
@@ -913,31 +914,33 @@ export function RecordNotice({
   onOpen: () => void;
   onClose: () => void;
 }) {
-  if (count === 0) return null;
   return (
-    <div
-      role="status"
-      data-record-notice={count}
-      className="sd-rise flex items-center gap-2 rounded-2xl border border-amber-200/40 bg-amber-200/10 py-2 pr-2 pl-4"
-    >
-      <span className="min-w-0 flex-1 break-keep font-semibold text-amber-50 text-sm">
-        새 기념 서류가 도착했습니다.
-      </span>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="shrink-0 rounded-lg bg-amber-200 px-3 py-1.5 font-bold text-slate-950 text-sm hover:bg-amber-100"
-      >
-        보러 가기
-      </button>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="닫기"
-        className="grid size-8 shrink-0 place-items-center rounded-lg text-amber-100/70 hover:bg-white/10 hover:text-amber-50"
-      >
-        ✕
-      </button>
-    </div>
+    <LiveBox partly>
+      {count > 0 && (
+        <div
+          data-record-notice={count}
+          className="sd-rise flex items-center gap-2 rounded-2xl border border-amber-200/40 bg-amber-200/10 py-2 pr-2 pl-4"
+        >
+          <span className="min-w-0 flex-1 break-keep font-semibold text-amber-50 text-sm">
+            새 기념 서류가 도착했습니다.
+          </span>
+          <button
+            type="button"
+            onClick={onOpen}
+            className="shrink-0 rounded-lg bg-amber-200 px-3 py-1.5 font-bold text-slate-950 text-sm hover:bg-amber-100"
+          >
+            보러 가기
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-amber-100/70 hover:bg-white/10 hover:text-amber-50"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+    </LiveBox>
   );
 }
