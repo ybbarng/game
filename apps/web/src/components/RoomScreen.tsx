@@ -738,6 +738,7 @@ export function RoomScreen<
     typeof window === "undefined" || !fingerprint
       ? ""
       : inviteUrl(roomCode, fingerprint);
+  const inLobby = phase === "lobby" && lobby !== null;
   const friends = lobby?.seats.filter((s) => s.kind === "guest") ?? [];
   // 끊긴 친구는 자리에 있어도 함께 시작할 수 없다. 돌아올 때까지 기다린다.
   const waitFriend =
@@ -801,49 +802,52 @@ export function RoomScreen<
           <ConnectingNotice isHost={isHost} mayRefuse />
         )}
 
+        {/* 대기실에 들어설 때 이미 알릴 것이 있기도 해서, 대기실의 알림 상자 둘은 방에 들어가기 전부터 빈 채로 둔다 */}
+        <LiveBox partly className="flex flex-col gap-4">
+          {inLobby && (reconnecting || hostLeft) && (
+            <p className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm">
+              {hostLeft
+                ? HOST_LEFT_TEXTS[hostLeft].lobby
+                : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
+            </p>
+          )}
+          {inLobby && !isHost && hostIsOutdated(lobby) && (
+            <p className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm">
+              방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
+              방장이 새로고침해야 해요.
+            </p>
+          )}
+        </LiveBox>
+        {inLobby && isHost && (
+          <InviteLink
+            link={link}
+            roomCode={roomCode}
+            shareTitle={game.shareTitle}
+          />
+        )}
+        <LiveBox partly className="flex flex-col gap-4">
+          {inLobby && foldedLine && (
+            <p className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere">
+              <KeepJosa text={foldedLine} />
+            </p>
+          )}
+          {inLobby && told && !starting && (
+            <p className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere">
+              <KeepJosa
+                text={
+                  // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
+                  noFriend
+                    ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
+                    : waitFriend
+                      ? "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 끊긴 친구가 돌아오면 이어 갈 수 있어요."
+                      : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
+                }
+              />
+            </p>
+          )}
+        </LiveBox>
         {phase === "lobby" && lobby && (
           <>
-            <LiveBox partly className="flex flex-col gap-4">
-              {(reconnecting || hostLeft) && (
-                <p className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm">
-                  {hostLeft
-                    ? HOST_LEFT_TEXTS[hostLeft].lobby
-                    : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
-                </p>
-              )}
-              {!isHost && hostIsOutdated(lobby) && (
-                <p className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm">
-                  방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
-                  방장이 새로고침해야 해요.
-                </p>
-              )}
-            </LiveBox>
-            {isHost && (
-              <InviteLink
-                link={link}
-                roomCode={roomCode}
-                shareTitle={game.shareTitle}
-              />
-            )}
-            <LiveBox partly className="flex flex-col gap-4">
-              {foldedLine && (
-                <p className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm">
-                  <KeepJosa text={foldedLine} />
-                </p>
-              )}
-              {told && !starting && (
-                <p className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm">
-                  <KeepJosa
-                    text={
-                      // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
-                      noFriend
-                        ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
-                        : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
-                    }
-                  />
-                </p>
-              )}
-            </LiveBox>
             {/* 시작을 알린 뒤에는 방이 규칙과 방 종류를 바꾸지 않는다(`HostRoom.told`) */}
             <fieldset
               disabled={told || starting}
@@ -930,9 +934,11 @@ export function RoomScreen<
                 >
                   {starting
                     ? "시작하는 중…"
-                    : waitFriend
+                    : noFriend
                       ? "친구가 들어오면 시작할 수 있어요."
-                      : "시작하기"}
+                      : waitFriend
+                        ? "친구가 돌아오면 시작할 수 있어요."
+                        : "시작하기"}
                 </ActionButton>
                 {!waitFriend && (
                   <div
