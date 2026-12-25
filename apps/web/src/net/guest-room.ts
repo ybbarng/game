@@ -37,6 +37,7 @@ import { AskWhileDealing } from "./ask-while-dealing";
 import {
   HOST_LEFT_UNREAD,
   type HostLeft,
+  isHostLeftFailure,
   joinUnchecked,
   OWN_OFFLINE_UNREAD,
 } from "./audit-text";
@@ -185,7 +186,7 @@ const REMOVED = {
   },
 };
 
-/** 게임을 하다 새로고침했는데 방장이 다시 받지 않았다(`tellUnseen`) */
+/** 게임을 하다 새로고침했는데 방장이 다시 받지 않았다(`tellRefused`) */
 export const UNSEEN =
   "게임을 하다 새로고침한 뒤 방에 다시 들어가지 못해, 게임의 끝을 확인하지 못했어요.";
 
@@ -220,6 +221,14 @@ export type AuditResult = { folds?: string } & (
   | { ok: true; unchecked?: string; midway?: true }
   | { ok: false; reason: string }
 );
+
+/** 어느 게임의 어떤 결과인가 */
+export interface AuditAbout {
+  /** 이 방에서 몇 번째 게임의 결과인가 */
+  gameNo: number;
+  /** 게임에서 빠지거나 방에 들어가지 못해 알리는 것이다. 끝 기록을 본 결과가 아니고, 앞서 알린 것을 다시 보이기도 한다 */
+  refused: boolean;
+}
 
 /** 행동을 처음 보낼 때 방이 적어 두는 것 */
 interface SentContext {
@@ -658,7 +667,8 @@ export interface GuestEvents<
   Event,
 > {
   lobby: (lobby: LobbyState) => void;
-  seat: (seat: number, token: string) => void;
+  /** 탭에 남길 것이 바뀌었다. 새로고침한 뒤 아직 앉지 못했으면 자리는 null이다 */
+  seat: (seat: number | null, token: string) => void;
   match: (match: RemoteMatch<View, ActionT, Event>) => void;
   rejected: (error: string) => void;
   /** `again`이면 이어져 있는 동안 방장이 다음 게임에 부른다 */
@@ -668,8 +678,12 @@ export interface GuestEvents<
   report: (report: AuditReport) => void;
   hostLeft: (why: HostLeft) => void;
   connection: (state: ConnectionState) => void;
-  /** 이 게임의 검증 결과. `checked`는 다시 계산해 문제가 없던 기록(실패했으면 null) */
-  audit: (result: AuditResult, checked: ArchiveSource | null) => void;
+  /** 게임의 검증 결과. `checked`는 다시 계산해 문제가 없던 기록(실패했으면 null) */
+  audit: (
+    result: AuditResult,
+    checked: ArchiveSource | null,
+    about: AuditAbout,
+  ) => void;
   /** 부정 알림. `own`이면 내 기기가 찾은 것이다 */
   incident: (notice: {
     reporter: number;
@@ -925,9 +939,17 @@ export class GuestRoom<
   /** 시작을 들은 게임의 시드나 화면이 왔다 */
   private noteBegun(shown = false): void {
     const facts = this.startFacts;
-    if (!facts || (facts.begun && (facts.shown || !shown))) return;
+    if (!facts) return;
+    const { told, ...rest } = facts;
+    // 끝을 보지 못했다고 알린 게임을 다시 이어 본다. 결과는 이제부터 본 것으로 정한다
+    const again =
+      shown &&
+      !facts.over &&
+      told !== undefined &&
+      (told.ok ? !told.midway : isHostLeftFailure(told.reason));
+    if (!again && facts.begun && (facts.shown || !shown)) return;
     this.startFacts = {
-      ...facts,
+      ...(again ? rest : facts),
       begun: true,
       ...(shown ? { shown: true as const } : {}),
     };
@@ -1038,8 +1060,14 @@ export class GuestRoom<
     if (!facts) this.doubtSavedIncident();
     if (!facts || this.gameNo <= facts.gameNo) return;
     // 결과를 알렸으면(끝을 보지 못했다고 알린 것도) 떠난다. 아니면 다음 시작이나 한 판 더에서 본다.
-    const told = facts.over === true || facts.told === true;
+    const told = facts.over === true || facts.told !== undefined;
     if (!told && (facts.begun || facts.problem)) return;
+    // 알린 뒤에 찾은 문제가 있으면 알리고 떠난다
+    const problem = facts.told?.ok
+      ? (this.startProblem ?? this.foundProblem)
+      : null;
+    if (problem)
+      this.tellAudit({ ok: false, reason: problem }, null, { refused: true });
     this.startFacts = null;
     this.startProblem = null;
     this.forgetEnd();
@@ -1076,6 +1104,7 @@ export class GuestRoom<
     this.audited = false;
     this.endedMidway = false;
     this.midwayTold = false;
+    this.refusalTold = null;
     this.removed = false;
     this.sawLive = false;
     this.endedHere = false;
@@ -1130,9 +1159,9 @@ export class GuestRoom<
     return { ok: true, commitments };
   }
 
-  /** 새로고침에 대비해 남길 것(토큰, 비밀 값, 시작할 때 들은 값)이 정해졌거나 바뀌었다 */
+  /** 새로고침에 대비해 남길 것(토큰, 비밀 값, 시작할 때 들은 값, 알린 결과)이 정해졌거나 바뀌었다 */
   private tellSeat(): void {
-    if (this.seat === null || this.token === null) return;
+    if (this.token === null) return;
     for (const l of this.listeners.seat) l(this.seat, this.token);
   }
   /** 방장과 한 번이라도 끊겼다(그동안 컴퓨터가 대신 둘 수 있다) */
@@ -2469,44 +2498,52 @@ export class GuestRoom<
     // 확인하는 사이 한 판 더가 앞 게임을 치웠으면 그쪽이 결과를 알렸다.
     if (this.left || this.match !== match) return;
     if (this.endedMidway) {
-      if (!this.midwayTold) this.report({ ok: false, reason: why.midway });
+      if (!this.midwayTold)
+        this.report({ ok: false, reason: why.midway }, null, { refused: true });
       this.midwayTold = true;
       return;
     }
-    if (!match) return this.tellUnseen();
+    if (!match || this.startFacts?.over) return this.tellRefused(why.midway);
     if (this.audited || this.endHeard) return;
     this.audited = true;
-    this.report({ ok: false, reason: why.hidden });
+    this.report({ ok: false, reason: why.hidden }, null, { refused: true });
     match.stop(stoppedView(this.kit, match.received()));
   }
 
-  /** `tellUnseen`으로 이미 알렸다(시작할 때 들은 값이 없으면 탭에 남길 곳이 없다) */
-  private unseenTold = false;
+  /** 이 연결에서 `tellRefused`로 마지막에 알린 것. 거절을 거듭 들어도 같은 말을 되풀이하지 않는다 */
+  private refusalTold: string | null = null;
 
   /**
-   * 새로고침한 뒤 대국을 받기 전에 방에 들어가지 못하게 됐다. 끝을 보지 못한 게임이 있으면 한 번 알린다. 다시 앉으면 그
-   * 게임을 이어 보므로 확인을 마친 것으로 두지 않는다
+   * 새로고침한 뒤 방에 들어가지 못하게 됐다. 하던 게임의 결과를 보인다. 새로고침하거나 다시 시도할 때마다 보인다. 다시
+   * 앉으면 그 게임을 이어 보므로 확인을 마친 것으로 두지 않는다
    */
-  private tellUnseen(): void {
-    const facts = this.startFacts;
+  private tellRefused(midway: string): void {
     if (this.audited || this.endHeard) return;
-    if (facts ? facts.told : this.unseenTold) return;
-    if (facts?.over && !this.startUnheard) return;
-    const problem =
-      this.startProblem ?? (this.foundIncident ?? this.savedIncident())?.reason;
-    if (!problem && !this.startUnheard && !facts?.shown) return;
-    this.unseenTold = true;
-    // 새로고침한 탭은 첫 게임으로 안다. 결과는 끝을 보지 못한 그 게임의 것이다.
-    if (facts && facts.gameNo > this.gameNo) this.gameNo = facts.gameNo;
-    if (facts) {
-      this.startFacts = { ...facts, told: true };
-      this.tellSeat();
-    }
-    this.report(
-      problem
-        ? { ok: false, reason: problem }
-        : { ok: true, unchecked: this.startDoubt() ?? UNSEEN },
-    );
+    const result = this.refusedResult(midway);
+    if (!result) return;
+    const text = result.ok ? (result.unchecked ?? null) : result.reason;
+    if (text === null || text === this.refusalTold) return;
+    this.refusalTold = text;
+    this.report(result, null, { refused: true });
+  }
+
+  /**
+   * 들어가지 못한 화면에 보일 결과. 앞서 알린 실패가 먼저고, 그다음이 그 뒤에 찾은 문제, 앞서 알린 다른 결과다. 알린 것이
+   * 없는데 끝을 보지 못한 게임이 있으면 확인하지 못했다고 한다. 없으면 null
+   */
+  private refusedResult(midway: string): AuditResult | null {
+    const { told, over, shown } = this.startFacts ?? {};
+    if (told && !told.ok) return told;
+    // 결과를 남기기 전 화면에서 끝까지 본 게임이다. 그때 이미 알렸다
+    if (over && !told) return null;
+    const found = told
+      ? this.foundProblem
+      : (this.foundIncident ?? this.savedIncident())?.reason;
+    const problem = this.startProblem ?? found;
+    if (problem) return { ok: false, reason: problem };
+    if (told) return told.midway ? { ok: false, reason: midway } : told;
+    if (!this.startUnheard && !shown) return null;
+    return { ok: true, unchecked: this.startDoubt() ?? UNSEEN };
   }
 
   /** 시작할 때 들은 값이 없어 확인하지 못한 까닭. 들었으면 null */
@@ -2854,7 +2891,7 @@ export class GuestRoom<
         if (message.lobby.game && message.lobby.game !== this.kit.id) {
           // 하던 게임이 없으면 바로 나간다. 기다리면 함께 온 화면을 이 게임의 것으로 받는다.
           if (this.match) await this.removedByHost(REMOVED.otherGame);
-          else this.tellUnseen();
+          else this.tellRefused(REMOVED.otherGame.midway);
           if (this.kicked) return;
           this.kicked = true;
           this.leaveTransport();
@@ -3102,6 +3139,7 @@ export class GuestRoom<
   private async finishAudit(
     message: Extract<HostMessage<View, Event, ActionT>, { t: "audit" }>,
   ): Promise<void> {
+    const gameNo = this.playing();
     const checked = await this.checkEnd(message).catch(
       // 모양이 틀린 기록으로 다시 계산이 멈춰도 결과 없이 끝나지 않는다.
       (error: unknown): AuditResult => {
@@ -3132,10 +3170,10 @@ export class GuestRoom<
       for (const l of this.listeners.archive) l(this.pendingArchive);
     const source = result.ok ? (this.pendingArchive ?? this.fairChecked) : null;
     // 확인하는 사이 새 자리에 앉았으면(`takeNewSeat`) 결과만 알리고, 새 게임의 끝으로 적지 않는다.
-    if (!this.endHeard) return this.report(result, source);
+    if (!this.endHeard) return this.report(result, source, { gameNo });
     this.audited = true;
     this.endedMidway = result.ok && result.midway === true;
-    this.report(result, source);
+    this.report(result, source, { gameNo });
     // 결과를 알린 뒤에 남긴다: 확인하는 동안 새로고침하면 끝 기록을 다시 받아 처음부터 확인한다. 도중에 끝난 게임은 끝난
     // 것으로 남기지 않는다(`beginRematch`).
     if (this.startFacts && !this.startFacts.over && !this.endedMidway) {
@@ -3180,22 +3218,41 @@ export class GuestRoom<
     };
   }
 
-  /** 이 게임의 검증 결과를 내 화면에 알린다 */
+  /**
+   * 게임의 검증 결과를 내 화면에 알리고, 새로고침해도 같은 말을 하게 남긴다. 이미 알린 실패는 뒤에 나온 결과로 바꾸지
+   * 않는다(방장이 나간 것으로 본 것만 돌아오면 다시 정한다). 끝까지 확인한 게임을 새로고침해 다시 확인했으면 문제가 새로
+   * 나올 때만 바꾼다. 알린 결과를 준다
+   */
   private tellAudit(
-    result: AuditResult,
+    found: AuditResult,
     checked: ArchiveSource | null = null,
-  ): void {
+    about: Partial<AuditAbout> = {},
+  ): AuditResult {
+    const { gameNo = this.playing(), refused = false } = about;
+    const facts = this.startFacts?.gameNo === gameNo ? this.startFacts : null;
+    const told = facts?.told;
+    const settled =
+      told &&
+      (told.ok ? facts?.over && found.ok : !isHostLeftFailure(told.reason));
+    const result = settled ? told : found;
+    if (facts) {
+      this.startFacts = { ...facts, told: result };
+      this.tellSeat();
+    }
     const folds = foldTally(this.folds);
-    const told = folds ? { ...result, folds } : result;
-    for (const l of this.listeners.audit) l(told, checked);
+    const shown = folds ? { ...result, folds } : result;
+    for (const l of this.listeners.audit)
+      l(shown, result.ok ? checked : null, { gameNo, refused });
+    return result;
   }
 
-  /** 이 게임의 검증 결과를 화면에 알리고, 방장을 거치지 않고 모두에게도 알린다 */
+  /** 게임의 검증 결과를 화면에 알리고, 방장을 거치지 않고 모두에게도 알린다 */
   private report(
-    result: AuditResult,
+    found: AuditResult,
     checked: ArchiveSource | null = null,
+    about: Partial<AuditAbout> = {},
   ): void {
-    this.tellAudit(result, checked);
+    const result = this.tellAudit(found, checked, about);
     if (this.seat === null) return;
     const report: AuditReport = {
       t: "auditReport",

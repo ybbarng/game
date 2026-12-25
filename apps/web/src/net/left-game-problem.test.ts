@@ -8,8 +8,14 @@ import { until } from "@/hwatu/fair-room-fixture";
 import { hears } from "./called-back-fixture";
 import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
 import { dealing, resultOf } from "./fold-start-fixture";
-import { type FairSaved, type GuestRoom, START_UNHEARD } from "./guest-room";
+import {
+  type FairSaved,
+  type GuestRoom,
+  START_UNHEARD,
+  UNSEEN,
+} from "./guest-room";
 import type { HostMessage } from "./protocol";
+import type { StartFacts } from "./start-facts";
 import { inside, openRoom, type StartRoom } from "./start-room-fixture";
 
 const FOUND: Incident = { seat: 0, reason: "섞기 증명이 맞지 않아요." };
@@ -228,6 +234,19 @@ describe("다 남기지 못했다는 표시는", () => {
     await until(() => heard.length > 0, "결과");
     expect(heard).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
   });
+});
+
+it("확인하지 못했다고 알린 뒤 그 게임에서 찾은 문제는, 새 자리로 떠나기 전에 그 게임의 결과로 알린다", async () => {
+  const room = await openRoom({ fair: true });
+  await room.start();
+  room.a.fair?.coordinator.incident(FOUND);
+  const facts = room.a.startFacts as StartFacts;
+  await room.end();
+  const startFacts = { ...facts, told: { ok: true, unchecked: UNSEEN } };
+  const { heard } = await newSeat(room, { startFacts } as {
+    startFacts: StartFacts;
+  });
+  expect(heard).toEqual([{ ok: false, reason: FOUND.reason }]);
 });
 
 it("새 자리를 받아도 하던 게임에서 찾은 문제는 남는다", async () => {

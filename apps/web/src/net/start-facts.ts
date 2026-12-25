@@ -1,3 +1,4 @@
+import type { AuditResult } from "./guest-room";
 import type { Commitment, LobbySeat, LobbyState } from "./protocol";
 
 /**
@@ -28,8 +29,8 @@ export interface StartFacts {
   shown?: true;
   /** 이 게임의 끝 기록을 받았다 */
   over?: true;
-  /** 새로고침한 뒤 방에 들어가지 못해 끝을 보지 못했다고 알렸다 */
-  told?: true;
+  /** 이 게임의 결과로 알린 것. 새로고침한 뒤 방에 들어가지 못하면 같은 결과를 다시 보인다 */
+  told?: AuditResult;
 }
 
 export function startFactsOf(

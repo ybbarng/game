@@ -65,7 +65,12 @@ import {
 } from "@/net/fair-bar";
 import { withFairTable } from "@/net/fair-table";
 import { FoldedStart, foldedText, waitingText } from "@/net/folded-start";
-import { type AuditResult, GuestRoom, OTHER_GAME_ROOM } from "@/net/guest-room";
+import {
+  type AuditAbout,
+  type AuditResult,
+  GuestRoom,
+  OTHER_GAME_ROOM,
+} from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import {
   type HostRestore,
@@ -74,7 +79,11 @@ import {
   setHostingRoom,
 } from "@/net/host-store";
 import { useLateNotice } from "@/net/late-notice";
-import { settleOwnAudit, takeBackOwnAudit } from "@/net/own-audit";
+import {
+  noteRefusedAudit,
+  settleOwnAudit,
+  takeBackOwnAudit,
+} from "@/net/own-audit";
 import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
 import { holdRoom, type RoomHold } from "@/net/room-hold";
@@ -410,6 +419,7 @@ export function RoomScreen<
     own: boolean,
     result: AuditOutcome,
     source: ArchiveSource | null = null,
+    { gameNo, refused }: AuditAbout = { gameNo: 1, refused: false },
   ) => {
     useChat.getState().receive({
       id: randomId(8),
@@ -424,12 +434,16 @@ export function RoomScreen<
       if (failure) useStore.setState({ invalid: failure });
       else useFairBar.setState({ unchecked: auditCaveat(result) });
       useFairBar.setState({ folds: result.folds ?? null });
-      const gameNo = session.guest?.gameNo ?? 1;
-      // 방장이 나간 것으로 봤던 결과는 이번 결과로 바꾼다(그 뒤 새로고침해 돌아왔어도 남은 표시를 지운다).
-      takeBackHostLeft(roomGameKey(roomCode, gameNo));
-      recordAudit(roomGameKey(roomCode, gameNo), failure, result);
-      // 기다리던 내 기록을 확정하거나(통과, 다시 계산한 값으로) 버린다(실패, 복기에는 무효 표시).
       const target = statsFor(gameNo);
+      // 방장이 나간 것으로 봤던 결과는 이번 결과로 바꾼다(그 뒤 새로고침해 돌아왔어도 남은 표시를 지운다). 끝 기록을 보지
+      // 못하고 알린 결과로는 바꾸지 않는다.
+      if (!refused) takeBackHostLeft(roomGameKey(roomCode, gameNo));
+      recordAudit(roomGameKey(roomCode, gameNo), failure, result, refused);
+      if (refused) {
+        void noteRefusedAudit(target.key, failure, result.unchecked);
+        return;
+      }
+      // 기다리던 내 기록을 확정하거나(통과, 다시 계산한 값으로) 버린다(실패, 복기에는 무효 표시).
       const checked =
         source && checkedStats(kit, source, session.guest?.seat ?? 0, target);
       void settleOwnAudit(
@@ -548,6 +562,8 @@ export function RoomScreen<
     setPlayerName(trimmed);
     setPhase("connecting");
     shownGame.current = null;
+    // 앞서 있던 방이나 앞 연결의 결과가 남아 있을 수 있다. 이 방의 결과는 들어가며 다시 알린다
+    useStore.setState({ invalid: null });
     const pressedAt = performance.now();
     let hold: RoomHold | null = null;
     let seat: SeatHold | null = null;
@@ -771,7 +787,7 @@ export function RoomScreen<
             useRematch.setState({ role: null });
           }
         });
-        guest.on("audit", (result, checked) => {
+        guest.on("audit", (result, checked, about) => {
           const texts = game.auditNotice ?? {
             title: "기록 확인",
             ok: "진행에 문제가 없어요.",
@@ -780,7 +796,7 @@ export function RoomScreen<
           useStore.setState({
             notice: auditNotice(result, texts.title, texts.ok),
           });
-          onAuditReport("나", true, result, checked);
+          onAuditReport("나", true, result, checked, about);
         });
         guest.on("report", (r) => onAuditReport(r.name, false, r));
         if (game.fair) {
@@ -830,7 +846,6 @@ export function RoomScreen<
   /** 연결하지 못했거나 다른 탭이 자리를 쓰고 있었을 때, 지금 연결을 놓고 같은 방 주소로 다시 잇는다 */
   const retry = () => {
     endRoomSession(session);
-    useStore.setState({ invalid: null });
     setError(null);
     void enter();
   };

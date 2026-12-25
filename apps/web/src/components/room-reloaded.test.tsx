@@ -10,8 +10,9 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { loadAuditHistory } from "@/net/audit-history";
+import { failedText, HOST_LEFT_UNREAD } from "@/net/audit-text";
 import { useFairBar } from "@/net/fair-bar";
-import { UNSEEN } from "@/net/guest-room";
+import { OTHER_GAME_ROOM, UNSEEN } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { roomRandom } from "@/net/room-random-fixture";
 import { endRoomSession } from "@/net/room-session";
@@ -106,7 +107,7 @@ async function started() {
   await enter(net);
   await host.start();
   await until(() => omokSession.guest?.match != null, "첫 화면");
-  return { net, host, bot };
+  return { net, host, bot, clock };
 }
 
 /** 이 화면을 닫는다(새로고침의 앞쪽 반) */
@@ -139,21 +140,90 @@ it("일반방에서 둔 뒤 새로고침해도 게임 끝 확인에 문제가 �
   expect(loadAuditHistory()[0]).not.toHaveProperty("unchecked");
 });
 
-it("게임을 하다 새로고침했는데 자리가 없으면, 까닭과 함께 그 게임을 확인하지 못했다고 보인다", async () => {
-  const { net, host } = await started();
-  closeTab(net);
-  // 방장이 이 자리를 잃었고, 앞 게임의 끝도 남기지 못했다
-  const { guests, lostTokens } = host as unknown as {
+/** 방장이 이 자리를 잃었고, 앞 게임의 끝도 남기지 못했다 */
+function loseSeats(host: object) {
+  const { guests, lostTokens } = host as {
     guests: Map<number, { token: string }>;
     lostTokens: Set<string>;
   };
   for (const { token } of guests.values()) lostTokens.add(token);
   guests.clear();
+}
 
-  const screen = await knock(net);
-  const shown = () => screen.container.textContent ?? "";
+/** 방에 들어가려다 자리가 없다는 말을 들은 화면의 글 */
+async function refusedText(net: MemoryNetwork) {
+  const { container } = await knock(net);
+  const shown = () => container.textContent ?? "";
   await until(() => shown().includes("이미 시작한 방이에요."), "거절");
-  expect(shown()).toContain(UNSEEN);
+  return shown();
+}
+
+/** 방장과 이어지지 않은 채 다시 잇기를 그만둔다 */
+async function loseHost(net: MemoryNetwork, clock: ManualClock) {
+  net.disconnect("host");
+  await until(() => useOmok.getState().reconnecting, "끊김");
+  await until(() => {
+    if (useOmok.getState().hostLeft) return true;
+    clock.advance(1_000);
+    return false;
+  }, "방장 나감");
+  net.reconnect("host");
+}
+
+it("방장이 끝을 공개하지 않은 게임은, 방에 들어가지 못할 때마다 실패로 보이고 기록에는 한 번만 남는다", async () => {
+  const { net, host, clock } = await started();
+  await loseHost(net, clock);
+  closeTab(net);
+  loseSeats(host);
+  const failure = `나: ${HOST_LEFT_UNREAD}`;
+
+  expect(await refusedText(net)).toContain(failedText("하던", failure));
+  closeTab(net);
+  expect(await refusedText(net)).toContain(failedText("하던", failure));
+  expect(loadAuditHistory()).toMatchObject([
+    { ok: false, failures: [failure] },
+  ]);
+});
+
+it("다른 게임의 방이 되어 있어 「다시 연결」을 눌러도 같은 실패가 보인다", async () => {
+  const { net, host, clock } = await started();
+  await loseHost(net, clock);
+  closeTab(net);
+  const lobby = host.lobby.bind(host);
+  Object.assign(host, { lobby: () => ({ ...lobby(), game: "hearts" }) });
+  const failure = failedText("하던", `나: ${HOST_LEFT_UNREAD}`);
+
+  const { container, findByRole } = await knock(net);
+  const shown = () => container.textContent ?? "";
+  await until(() => shown().includes(OTHER_GAME_ROOM), "다른 게임");
+  expect(shown()).toContain(failure);
+
+  const { opened } = tab;
+  fireEvent.click(await findByRole("button", { name: "다시 연결" }));
+  await until(() => tab.opened > opened, "다시 연결");
+  await until(() => omokSession.guest !== null, "다시 들어가기");
+  expect(shown()).not.toContain(failure);
+  net.reconnect(`guest${tab.opened}`);
+  await until(() => shown().includes(OTHER_GAME_ROOM), "다시 다른 게임");
+  expect(shown()).toContain(failure);
+  expect(loadAuditHistory()).toHaveLength(1);
+});
+
+it("앞서 있던 방의 실패를 이 방의 것으로 보이지 않는다", async () => {
+  const { net, host } = await started();
+  closeTab(net);
+  sessionStorage.clear();
+  host.close();
+  useOmok.setState({ invalid: "나: 앞 방에서 찾은 문제예요." });
+  await knock(net);
+  expect(useOmok.getState().invalid).toBeNull();
+});
+
+it("게임을 하다 새로고침했는데 자리가 없으면, 까닭과 함께 그 게임을 확인하지 못했다고 보인다", async () => {
+  const { net, host } = await started();
+  closeTab(net);
+  loseSeats(host);
+  expect(await refusedText(net)).toContain(UNSEEN);
   expect(loadAuditHistory()).toMatchObject([{ ok: true, unchecked: UNSEEN }]);
 
   // 다음 게임에 다시 앉으면 앞 게임의 결과를 새 판에 남기지 않는다
