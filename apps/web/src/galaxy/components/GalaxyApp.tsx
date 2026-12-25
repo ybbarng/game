@@ -41,6 +41,7 @@ import {
   rulesFromSettings,
   useGalaxySettings,
 } from "../settings";
+import type { StarQuestion } from "../star-quiz";
 import {
   clearGalaxy,
   type GalaxySaved,
@@ -404,6 +405,8 @@ function GalaxyHome({
  */
 interface GalaxyTestHooks {
   __galaxySeed?: number;
+  /** 별자리 퀴즈의 첫 문제 */
+  __galaxyStarQuiz?: StarQuestion;
   __galaxyScenario?: {
     rules: GalaxyRules;
     level: number;
@@ -513,7 +516,12 @@ export function GalaxyApp() {
       />
     );
   if (screen.kind === "starQuiz")
-    return <GalaxyStarQuiz onBack={() => setScreen({ kind: "tutorial" })} />;
+    return (
+      <GalaxyStarQuiz
+        first={(window as GalaxyTestHooks).__galaxyStarQuiz}
+        onBack={() => setScreen({ kind: "tutorial" })}
+      />
+    );
   return (
     <GalaxyHome
       onOnline={() => setScreen({ kind: "online", room: null })}

@@ -7,6 +7,7 @@ import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 
 import { cn } from "@/lib/cn";
+import { mainPress } from "@/lib/pressed-here";
 import { spaceForFocused } from "@/lib/space-for-focused";
 import { SizePicker } from "../components/SizePicker";
 import { setCurrentSize, useCurrentSize } from "../current-size";
@@ -342,7 +343,7 @@ export function CubeTimerApp() {
 
   // 누름(휴대폰은 길게 누르기)
   const pointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (!mainPress(e)) return;
     e.preventDefault();
     if (!canBegin()) return;
     machine.press(inputTime(e.timeStamp));

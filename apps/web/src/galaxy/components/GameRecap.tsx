@@ -1,6 +1,8 @@
 "use client";
 
 import type { GalaxyView, GameEvent } from "@game/galaxy-engine";
+
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 
 import { money } from "../format";
@@ -81,7 +83,7 @@ export function GameRecap({
   return (
     <section data-recap className="w-full">
       <h2 className="mb-1 font-bold text-sm">판 돌아보기</h2>
-      <table className="w-full text-xs">
+      <table className="w-full text-xs [&_td:not(:first-child)]:whitespace-nowrap">
         <thead className="text-white/50">
           <tr>
             <th className="text-left font-normal" />
@@ -108,7 +110,7 @@ export function GameRecap({
           <ul data-recap-missed className="flex flex-col gap-0.5 text-xs">
             {recap.missed.map((line) => (
               <li key={line} className="text-white/80 leading-snug">
-                · {line}
+                · <KeepJosa text={line} />
               </li>
             ))}
           </ul>
