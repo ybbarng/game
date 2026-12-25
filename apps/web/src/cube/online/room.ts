@@ -2521,8 +2521,11 @@ function newMatch(now: RoomState, next: RoomState, missed: boolean): boolean {
   );
 }
 
+/** 받는 방 상태의 크기(글자). 여덟이 하는 방도 수천 자다. 탭에 남기는 값이라 정해 둔 크기만 받는다 */
+const MAX_STATE_CHARS = 50_000;
+
 /**
- * 받은 방 상태의 모양과 참가자 표를 확인한다. 방장도 남의 기기를 바꿀 수 없게:
+ * 받은 방 상태의 크기와 모양, 참가자 표를 확인한다. 방장도 남의 기기를 바꿀 수 없게:
  * - 사람은 자기 기기에서만 자기 수를 낸다(`device === id`). 새로고침으로 기기가 바뀐 사람은 이 기기가 그 되찾기를 직접
  *   확인한 새 연결만(`deviceOk`, docs/47 9-11).
  * - 컴퓨터는 아이디가 `bot숫자`이고 방장 기기가 맡는다.
@@ -2532,6 +2535,7 @@ function isRoomState(
   deviceOk: (p: RoomPlayer) => boolean,
 ): v is RoomState {
   if (typeof v !== "object" || v === null) return false;
+  if (JSON.stringify(v).length > MAX_STATE_CHARS) return false;
   const s = v as RoomState;
   if (
     !(
