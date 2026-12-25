@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Incident } from "@game/fair-play";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FairSaved } from "./guest-room";
@@ -191,19 +192,25 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
     });
 
     it("칸은 무엇을 적어도 크기가 같고 ASCII만 쓴다", () => {
-      const written = [
-        {},
-        { unsaved: true as const },
-        { foundIncident: { seat: 0, reason: "힣".repeat(1_000) } },
-        { foundBefore: true as const },
-      ].map((note) => {
+      // 칸에 적는 값과 부정 알림의 칸을 빠짐없이 채운 가장 긴 것. 칸이 늘면 여기서 타입이 어긋난다
+      const incident: Required<Incident> = {
+        seat: 6,
+        reason: "힣".repeat(1_000),
+        pending: true,
+      };
+      const longest: Required<
+        Pick<FairSaved, "unsaved" | "foundIncident" | "foundBefore">
+      > = { unsaved: true, foundIncident: incident, foundBefore: true };
+      const written = [{}, { unsaved: true as const }, longest].map((note) => {
         store().save({ ...fair(1), ...note });
         return sessionStorage.getItem(NOTE) ?? "";
       });
-      expect(written.map((text) => text.length)).toEqual([
-        1500, 1500, 1500, 1500,
-      ]);
+      expect(written.map((text) => text.length)).toEqual([1500, 1500, 1500]);
       expect(written.join("")).toMatch(/^[ -~]*$/);
+      expect(store().load()?.foundIncident).toEqual({
+        ...incident,
+        reason: "힣".repeat(200),
+      });
     });
   });
 });
