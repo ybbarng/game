@@ -76,6 +76,7 @@ import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
 import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
+import { mainPress } from "@/lib/pressed-here";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useBrief } from "@/lib/use-brief";
 import { useChat } from "@/net/chat";
@@ -355,7 +356,7 @@ function Pile({
       // 포인터 누름은 `clickOnly.handled`로 적지 않는다. 마우스·손가락의 click은 `detail`로 걸러지고, 화면 읽기 도구가 포인터를
       // 짧게 흉내 낸 누름은 누르고 있기(HOLD_MS)를 채우지 못해, 뒤에 온 click으로 쳐야 외침이 된다
       onPointerDown={(e) => {
-        if (e.button !== 0) return;
+        if (!mainPress(e)) return;
         press.current?.press(e.pointerId, ...seenAt(e.timeStamp));
       }}
       onPointerUp={release}

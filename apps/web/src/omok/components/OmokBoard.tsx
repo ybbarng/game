@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { pressedHere } from "@/lib/pressed-here";
 
 /** 판 가장자리 여백(칸 단위). 바깥 줄 위 돌이 잘리지 않게 */
 const PAD = 0.7;
@@ -107,7 +108,7 @@ export function OmokBoard({
   };
 
   const onPointerUp = (e: PointerEvent<SVGSVGElement>) => {
-    if (!canPlay) return;
+    if (!canPlay || !pressedHere(e)) return;
     const at = pointAt(e.clientX, e.clientY);
     if (at === null || board[at] !== 0) return;
     if (e.pointerType === "mouse" || aim === at) {

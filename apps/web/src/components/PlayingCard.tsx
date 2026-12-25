@@ -7,6 +7,7 @@ import { useCardTheme } from "@/game/settings";
 import { cardLabel } from "@/game/terms";
 import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
+import { pressedHere } from "@/lib/pressed-here";
 import { pressWithKey } from "@/lib/space-for-focused";
 
 import { CardArt } from "./card-art/CardArt";
@@ -85,7 +86,7 @@ export function PlayingCard({
   };
 
   const handlePointerUp = (e: PointerEvent<HTMLButtonElement>) => {
-    if (!interactive || !onActivate) return;
+    if (!interactive || !onActivate || !pressedHere(e)) return;
     e.preventDefault();
     clickOnly.handled(e);
     onActivate(e.pointerType);

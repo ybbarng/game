@@ -13,6 +13,7 @@ import {
   xyOf,
 } from "@game/chess-engine";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { mainPress, pressedHere } from "@/lib/pressed-here";
 
 import { type PieceSet, useChessSettings } from "../settings";
 import {
@@ -228,6 +229,7 @@ export function ChessBoard({
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const spot = locate(e);
     down.current = null;
+    if (!mainPress(e)) return;
     if (!spot || spot.square === null || !movable.has(spot.square)) return;
     const picked = selected !== spot.square;
     if (picked) onSelect(spot.square);
@@ -264,7 +266,7 @@ export function ChessBoard({
       }
       return;
     }
-    if (!spot || spot.square === null) return;
+    if (!spot || spot.square === null || !pressedHere(e)) return;
     // 방금 누르며 고른 기물이면 떼는 것으로 고르기를 풀지 않는다.
     if (start?.picked && start.from === spot.square) return;
     press(spot.square);

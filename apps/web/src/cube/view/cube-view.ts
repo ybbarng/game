@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { afterShownFrames, whenGpuDone } from "@/lib/first-draw";
+import { mainPress } from "@/lib/pressed-here";
 
 import { PATTERN_INK, patternShape, type StickerPattern } from "../item-look";
 import { pictureRight, pictureUp, twistOf } from "../picture/geometry";
@@ -1946,7 +1947,7 @@ export class CubeView {
   };
 
   private readonly onPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0 || this.drag || this.gesture) return;
+    if (!mainPress(e) || this.drag || this.gesture) return;
     const mouse = e.pointerType === "mouse";
     if (this.onSwipe && (!mouse || this.swipeMouse)) {
       // 마우스로 돌리기를 켠 사람의 마우스 끌기는 늘 큐브 전체(칸 위여도)

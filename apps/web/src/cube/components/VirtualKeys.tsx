@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { ClickOnly } from "@/lib/click-only";
+import { mainPress } from "@/lib/pressed-here";
 
 import type { KeyChord } from "../input/keymaps";
 
@@ -77,10 +78,12 @@ export function useVirtualKeys(): VirtualKeys {
   /** 누르고 있는 손가락마다 보낸 키 */
   const held = useRef(new Map<number, KeyChord>());
 
-  const down = useCallback((e: ReactPointerEvent, chord: KeyChord) => {
+  const down = useCallback((e: ReactPointerEvent, take: () => KeyChord) => {
     // 초점·글 고르기·늦은 마우스 이벤트를 막는다(누른 칸이 초점을 받으면 Space·Enter가 칸을 누른다)
     e.preventDefault();
-    if (e.button !== 0) return;
+    if (!mainPress(e)) return;
+    // `take`는 켜 둔 Shift·Alt를 끄므로 받아들인 누름에만 부른다
+    const chord = take();
     held.current.set(e.pointerId, chord);
     sendKey("keydown", chord);
   }, []);
@@ -99,7 +102,7 @@ export function useVirtualKeys(): VirtualKeys {
     (take: () => KeyChord): PressProps => ({
       onPointerDown: (e) => {
         clickOnly.handled(e);
-        down(e, take());
+        down(e, take);
       },
       onPointerUp: (e) => {
         clickOnly.handled(e);
@@ -125,7 +128,7 @@ export function useVirtualKeys(): VirtualKeys {
         onPointerDown: (e) => {
           e.preventDefault();
           clickOnly.handled(e);
-          toggle();
+          if (mainPress(e)) toggle();
         },
         onPointerUp: (e) => clickOnly.handled(e),
         onClick: (e) => {

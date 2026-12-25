@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 
 import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
+import { mainPress } from "@/lib/pressed-here";
 import { pressWithKey } from "@/lib/space-for-focused";
 
 /** 너무 낮게 던졌을 때 알림 */
@@ -65,6 +66,7 @@ export function ThrowPad({
       data-throw
       data-pull={Math.round(pull * 100)}
       onPointerDown={(e) => {
+        if (!mainPress(e)) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
         reach.current = reachOf();
         points.current = [at(e)];
