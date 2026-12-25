@@ -227,6 +227,7 @@ abstract class OnecardSide<
       deviceOf: (seat) => this.deviceOf(seat),
       onIncident: options.onIncident,
       clock: this.clock,
+      onKeysMissing: options.onKeysMissing,
       ...((options.cards ?? options.spec.deckCards)
         ? { cards: options.cards ?? options.spec.deckCards }
         : {}),
@@ -920,6 +921,7 @@ export class OnecardGuestSeat<
   }
 
   snapshot(view: View, events: Event[], resync = false): void {
+    this.deck.heardHost();
     const back = this.releases.receive(view);
     if (back) this.deck.incident({ seat: 0, reason: back });
     this.last = view;

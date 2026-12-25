@@ -1285,9 +1285,12 @@ export class GuestRoom<
     this.claims?.onResolved((resolved) => this.resolvedClaims.push(resolved));
 
     this.transport.onPeerJoin((peerId) => {
+      const thoughtLinked = this.peers.has(peerId);
       this.peers.add(peerId);
       // 방장은 모르고 우리 둘 사이만 끊겼다 이어졌으면 대기실 정보가 바뀌지 않는다.
       const device = this.seatOfPeer(peerId);
+      // 이어져 있다고 알던 참가자가 다시 보인다: 그 사람만 끊김을 알아챘다. 그사이 보낸 것은 닿지 않았을 수 있다.
+      if (device && thoughtLinked) this.missed.unlinked(device);
       if (device !== null) this.resendDirect(device);
       if (device) this.sendMissed(device, peerId);
       // 이어져 있다고 알던 방장이 다시 보인다: 방장만 끊김을 알아챘다. 그사이 보낸 것은 방장이 버렸다.

@@ -1,7 +1,7 @@
 import type { Card } from "@game/mighty-engine";
 import { obj } from "@game/mighty-engine/josa";
 
-import { type Clock, realClock } from "./clock";
+import { type Clock, KEY_ASK_MS, realClock } from "./clock";
 import type { Incident } from "./coordinator";
 import type { FairDevice } from "./device";
 import { type EndPromise, isRetired, NOT_ENDED } from "./key-release";
@@ -38,10 +38,12 @@ export const ONECARD_CARDS: readonly Card[] = [...DECK, COLOR_JOKER];
 export const ONECARD_MAX_SEGMENTS = 1024;
 
 /**
- * 다시 섞기 알림의 카드가 "이미 모두에게 열린 카드"가 될 때까지 기다리는 시간(ms). 카드를 낸 사람의 열쇠는
- * 방장을 거치지 않고 직접 오므로 다시 섞기 알림보다 늦게 닿을 수 있다. 이 시간 안에 열리지 않으면 방장을 짚는다
+ * 다시 섞기 알림의 카드가 아직 모두에게 열리지 않았을 때, 방장에게 놓친 열쇠를 다시 청하는 횟수. 카드를 낸 사람의 열쇠는
+ * 방장을 거치지 않고 직접 오므로 다시 섞기 알림보다 늦게 닿거나, 연결이 끊긴 사이에 빠질 수 있다. 정직한 방장은 그 열쇠를
+ * 모두 가지고 있으니 `KEY_ASK_MS`마다 청하고, 청한 뒤에 온 방장의 화면을 이만큼 보고도 열리지 않으면 방장을 짚는다.
+ * 방장과 끊겼거나 내 탭이 멈춘 동안은 화면이 오지 않아 세지 않는다
  */
-export const ONECARD_SHOWN_WAIT_MS = 10_000;
+export const ONECARD_SHOWN_ASKS = 2;
 
 /** 모두에게 여는 자리(처음 펼칠 카드·모두에게 펼치는 뽑기)의 주인 */
 const PUBLIC = -1;
@@ -231,12 +233,15 @@ export class OnecardDeck {
   /** 그 조각을 시작하기 전에 온 뽑기(다시 들어온 기기가 기록을 다시 받을 때) */
   private early: { deal: number; slot: number; to: number }[] = [];
   private readonly clock: Clock;
+  private readonly onKeysMissing: (() => void) | undefined;
   /** 다시 섞기 알림의 카드가 모두에게 열리기를 기다리는 것(열쇠가 알림보다 늦게 오는 망) */
   private readonly shownWaits = new Set<{
     ctx: RoundCtx;
     segment: number;
     cards: readonly Card[];
     cancel: () => void;
+    /** 다시 청했지만 방장의 소식이 없어 쉬는 중이면, 화면이 왔을 때 이어 세는 것 */
+    resume: (() => void) | null;
   }>();
 
   constructor(options: {
@@ -249,7 +254,10 @@ export class OnecardDeck {
     cards?: readonly Card[];
     /** 다시 섞은 카드가 열리기를 기다리는 시간을 잰다. 시험은 ManualClock */
     clock?: Clock;
+    /** 다시 섞은 카드가 아직 열리지 않았다: 방장에게 놓친 열쇠를 다시 청한다 */
+    onKeysMissing?: (() => void) | undefined;
   }) {
+    this.onKeysMissing = options.onKeysMissing;
     this.clock = options.clock ?? realClock;
     this.device = options.device;
     this.devices = options.devices;
@@ -384,7 +392,7 @@ export class OnecardDeck {
     );
     // 알린 카드가 정말 이미 모두에게 열린 카드인지는 앞서 온 열쇠를 다 처리한 뒤에 본다
     // (카드를 낸 열쇠와 다시 섞기 알림이 거의 함께 온다). 카드를 낸 사람의 열쇠는 방장을 거치지 않고 직접 와서
-    // 알림보다 늦을 수 있으니, 아직 안 열렸으면 열쇠가 닿을 때까지(`ONECARD_SHOWN_WAIT_MS`) 기다린 뒤 짚는다.
+    // 알림보다 늦거나 빠질 수 있으니, 아직 안 열렸으면 방장에게 다시 청해 보고 짚는다(`ONECARD_SHOWN_ASKS`).
     if (options.trusted) return seg.dealId;
     void this.device.settled().then(() => {
       if (this.halted || this.allShown(ctx, seg.segment, ordered)) return;
@@ -393,18 +401,60 @@ export class OnecardDeck {
         segment: seg.segment,
         cards: ordered,
         cancel: () => {},
+        resume: null as (() => void) | null,
       };
-      wait.cancel = this.clock.after(ONECARD_SHOWN_WAIT_MS, () => {
+      this.shownWaits.add(wait);
+      const settle = (open: boolean) => {
         this.shownWaits.delete(wait);
-        if (this.halted || this.allShown(ctx, seg.segment, ordered)) return;
+        if (open) return;
         this.incident({
           seat: 0,
           reason: "방장이 아직 모두에게 열리지 않은 카드를 다시 섞으려 했어요.",
         });
-      });
-      this.shownWaits.add(wait);
+      };
+      // `askedAt`은 마지막으로 청할 때까지 받은 방장 화면 수, `answers`는 청한 뒤에 온 화면을 본 횟수
+      const look = (askedAt: number | null, answers: number) => {
+        wait.cancel = this.clock.after(KEY_ASK_MS, () => {
+          const heard = askedAt !== null && this.hostViews > askedAt;
+          // 방금 받은 열쇠는 풀고 나서 본다.
+          void this.device.settled().then(() => {
+            if (!this.shownWaits.has(wait)) return;
+            const open =
+              this.halted || this.allShown(ctx, seg.segment, ordered);
+            const seen = answers + (heard ? 1 : 0);
+            const again = () => {
+              wait.resume = null;
+              this.askMissing();
+              look(this.hostViews, seen);
+            };
+            if (open || seen >= ONECARD_SHOWN_ASKS) settle(open);
+            else if (askedAt === null || heard) again();
+            else wait.resume = again;
+          });
+        });
+      };
+      look(null, 0);
     });
     return seg.dealId;
+  }
+
+  /** 받은 방장 화면 수 */
+  private hostViews = 0;
+  /** 마지막으로 놓친 열쇠를 청한 시각 */
+  private askedMissing = Number.NEGATIVE_INFINITY;
+
+  /** 방장의 화면을 받았다 */
+  heardHost(): void {
+    this.hostViews++;
+    for (const wait of [...this.shownWaits]) wait.resume?.();
+  }
+
+  /** 놓친 열쇠를 다시 청한다. 기다리는 다시 섞기가 여럿이어도 한 번에 모두 받으니 `KEY_ASK_MS`에 한 번만 */
+  private askMissing(): void {
+    const now = this.clock.now();
+    if (now - this.askedMissing < KEY_ASK_MS) return;
+    this.askedMissing = now;
+    this.onKeysMissing?.();
   }
 
   private allShown(

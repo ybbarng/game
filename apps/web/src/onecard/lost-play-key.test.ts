@@ -1,0 +1,130 @@
+// @vitest-environment node
+/**
+ * 원카드 암호화방: 한 참가자가 낸 카드를 여는 값이 다른 참가자에게만 닿지 않았다. 그 카드를 다시 섞어도 방장에게 다시 받아
+ * 이어 두고, 아무도 짚지 않는다
+ */
+import { KEY_ASK_MS, ONECARD_SHOWN_ASKS } from "@game/fair-play";
+import { expect, it } from "vitest";
+
+import { type AnyGuest, setupHwatu, until } from "@/hwatu/fair-room-fixture";
+import { GuestRoom } from "@/net/guest-room";
+import { HostRoom } from "@/net/host-room";
+import { opensPlayed } from "@/net/late-peer-link-fixture";
+
+import { onecardBotFor, toKitBot } from "./bots";
+import { stateOf, turnShown, viewOf } from "./brink-fixture";
+import { onecardFair } from "./fair";
+import { onecardFairTableOf } from "./fair-table";
+import { onecardKit } from "./kit";
+import { SHORT_RULES } from "./short-game-fixture";
+
+/** 특수 카드 없는 스물한 장: 셋이 다섯 장씩, 펼칠 카드 하나, 더미 다섯 */
+const DECK = (["H", "D", "S"] as const).flatMap((suit) =>
+  (["3", "4", "5", "6", "8", "9", "10"] as const).map(
+    (rank) => `${suit}${rank}` as const,
+  ),
+);
+
+interface Keys {
+  t: string;
+  k?: string;
+  deal: number;
+  keys: [number, string][];
+}
+/** 여는 값 하나씩: 누구의 몇째 덱 몇 번 자리 값 */
+const valuesOf = (from: number, message: unknown): string[] => {
+  const { k, deal, keys } = message as Keys;
+  if (k !== "keys") return [];
+  return keys.map(([slot, value]) => [from, deal, slot, value].join());
+};
+
+/** 둘째 참가자가 처음 낸 카드를 여는 값이 첫째에게만 닿지 않은 채, 그 카드를 다시 섞은 때까지 */
+async function reshuffledWithoutKey() {
+  const room = await setupHwatu({
+    kit: {
+      ...onecardKit,
+      fairTable: onecardFairTableOf({ ...onecardFair, deckCards: DECK }),
+    },
+    rules: { ...SHORT_RULES, players: 3 },
+    bot: toKitBot(onecardBotFor(1)),
+    botLevel: 1,
+    guests: 2,
+    HostRoom: HostRoom as never,
+    GuestRoom: GuestRoom as never,
+  });
+  const { host, guests, clock } = room;
+  const [first, second] = guests as [AnyGuest, AnyGuest];
+
+  const { transport } = second;
+  const send = transport.send.bind(transport);
+  /** 둘째 참가자가 보냈거나 본인에게 직접 받은 여는 값 */
+  const open = new Set<string>();
+  const seatOf = new Map([
+    ["host", 0],
+    ["g0", first.seat as number],
+  ]);
+  transport.onMessage((message, from) => {
+    for (const value of valuesOf(seatOf.get(from) ?? -1, message))
+      open.add(value);
+  });
+  let lost = 0;
+  transport.send = (message, to) => {
+    for (const value of valuesOf(second.seat as number, message))
+      open.add(value);
+    if (lost > 0 || to !== undefined || !opensPlayed(message))
+      return send(message, to);
+    lost++;
+    send(message, "host");
+  };
+  await host.start();
+  await until(() => guests.every((g) => g.match !== null), "첫 화면");
+
+  /** 다시 섞기 전에는 방장이 먹기만 하고 참가자가 낸다. 다시 섞은 뒤에는 모두 먹는다 */
+  const step = async () => {
+    await turnShown(host, guests);
+    const { version, turn, reshuffles } = stateOf(host);
+    const mover = [host, first, second][turn];
+    const play = viewOf(mover as AnyGuest).moves.find((m) => m.type === "play");
+    const plays = turn !== 0 && (reshuffles ?? 0) === 0;
+    const action = (plays && play) || { type: "draw" };
+    expect(mover?.match?.submit(action)).toEqual({ ok: true });
+    await until(() => stateOf(host).version !== version, "다음 걸음");
+  };
+  while ((stateOf(host).reshuffles ?? 0) === 0) await step();
+  expect(lost).toBe(1);
+  /** 시간을 보내며 이어 둔다 */
+  const goOn = async (waits: number) => {
+    for (let wait = 0; wait < waits; wait++) {
+      clock.advance(KEY_ASK_MS);
+      await step();
+      await first.fair?.device.settled();
+    }
+  };
+  return { ...room, first, open, goOn };
+}
+
+it("다른 참가자가 낸 카드를 여는 값을 놓친 채 다시 섞어도, 방장에게 다시 받아 아무도 짚지 않는다", async () => {
+  const { incidents, goOn } = await reshuffledWithoutKey();
+  // 다시 섞기를 받은 뒤 한 번, 다시 청할 때마다 한 번, 넉넉히 한 번 더
+  await goOn(ONECARD_SHOWN_ASKS + 2);
+  expect(incidents).toEqual([]);
+});
+
+it("다시 청하면 방장은 이미 모두에게 보낸 여는 값만 다시 보낸다", async () => {
+  const { host, first, open, goOn } = await reshuffledWithoutKey();
+  const told: string[] = [];
+  first.transport.onMessage((message, from) => {
+    const { t, items } = message as {
+      t?: string;
+      items?: { from: number; message: unknown }[];
+    };
+    if (from === "host" && t === "fpRelay")
+      for (const item of items ?? [])
+        told.push(...valuesOf(item.from, item.message));
+  });
+  await goOn(2);
+  await until(() => told.length > 0, "다시 받은 것");
+  expect(told.filter((value) => !open.has(value))).toEqual([]);
+  // 방장이 손에 든 카드의 제 여는 값은 아직 아무에게도 가지 않았다
+  expect(stateOf(host).hands[0]?.length).toBeGreaterThan(0);
+});
