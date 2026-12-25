@@ -907,6 +907,44 @@ test("전체 보기: 휠·두 손가락 밀기는 지도를 옮기고(Shift는 �
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("전체 보기: 미니맵은 왼쪽 단추로 끌면 지도가 따라오고, 오른쪽 단추로 끌면 그대로다", {
+  tag: ONLY_DESKTOP,
+}, async ({ page }) => {
+  await page.goto("/cube/methods?view=map&sel=beginner&more=1");
+  await page.getByRole("button", { name: "크게" }).click();
+  const content = page.locator("[data-map-content]");
+  await expect(content).toHaveAttribute("data-map-zoom", "1.25");
+  const mini = await page.locator("[data-map-mini]").boundingBox();
+  const frame = await page.locator("[data-map-frame]").boundingBox();
+  const start = await mapView(page);
+  if (!mini || !frame || !start) throw new Error("지도나 미니맵 없음");
+  const drag = async (button: "left" | "right") => {
+    await page.mouse.move(mini.x + mini.width / 2, mini.y + mini.height / 2);
+    await page.mouse.down({ button });
+    await page.mouse.move(
+      mini.x + mini.width * 0.8,
+      mini.y + mini.height * 0.8,
+      {
+        steps: 4,
+      },
+    );
+    await page.mouse.up({ button });
+  };
+
+  // 오른쪽 단추로 끈 뒤 휠로 40만 내리면 딱 그만큼만 옮겨져 있다
+  await drag("right");
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await page.mouse.wheel(0, 40);
+  await expect
+    .poll(() => mapView(page))
+    .toEqual({ x: start.x, y: start.y - 40, k: start.k });
+
+  await drag("left");
+  await expect
+    .poll(async () => (await mapView(page))?.y)
+    .toBeLessThan(start.y - 40);
+});
+
 /**
  * 맥 Safari 트랙패드 오므리기처럼 지도 틀 가운데에 제스처 사건(`gesturestart`·`gesturechange`·`gestureend`)을 보낸다.
  * 시험 브라우저(Chrome)는 이 사건을 만들지 않아 같은 이름·값(`scale`, 모인 배율)의 사건을 직접 보낸다.

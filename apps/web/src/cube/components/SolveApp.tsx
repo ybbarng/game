@@ -7,6 +7,7 @@ import { realClock } from "@game/fair-play/clock";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 
 import { caseById, shortName } from "../algs/check";
@@ -1054,11 +1055,9 @@ export function SolveApp({
             >
               {preparing ? "섞기 준비 중…" : session.scramble || " "}
             </p>
-            {notice && (
-              <p className="text-amber-300 text-xs" role="status">
-                {notice}
-              </p>
-            )}
+            <LiveBox>
+              {notice && <p className="text-amber-300 text-xs">{notice}</p>}
+            </LiveBox>
 
             {challenge && run && phase !== "free" && (
               <HpBar
@@ -1113,37 +1112,40 @@ export function SolveApp({
                 )}
               </>
             )}
-            {phase === "done" && result && challenge && lastEntry && (
-              <ChallengeResult
-                entry={lastEntry}
-                best={
-                  lastEntry.score > 0 &&
-                  (run?.priorBest == null || lastEntry.score > run.priorBest)
-                }
-                splits={shownSplits}
-                gold={shownGold}
-              />
-            )}
-            {phase === "done" && result && !challenge && (
-              <ResultBox
-                mode={mode}
-                result={result}
-                splits={shownSplits}
-                gold={shownGold}
-                best={isPersonalBest(
-                  result.ms === null ? null : result.ms + result.penalty,
-                  prior,
-                )}
-                combo={session.longestCombo}
-                tierUp={tierUp}
-                practice={daily && attempt?.kind === "practice"}
-                short={
-                  short && short.scramble === session.scramble
-                    ? short.value
-                    : null
-                }
-              />
-            )}
+            {/* 가장 짧은 풀이는 뒤늦게 붙어, 바뀐 조각만 알린다 */}
+            <LiveBox partly>
+              {phase === "done" && result && challenge && lastEntry && (
+                <ChallengeResult
+                  entry={lastEntry}
+                  best={
+                    lastEntry.score > 0 &&
+                    (run?.priorBest == null || lastEntry.score > run.priorBest)
+                  }
+                  splits={shownSplits}
+                  gold={shownGold}
+                />
+              )}
+              {phase === "done" && result && !challenge && (
+                <ResultBox
+                  mode={mode}
+                  result={result}
+                  splits={shownSplits}
+                  gold={shownGold}
+                  best={isPersonalBest(
+                    result.ms === null ? null : result.ms + result.penalty,
+                    prior,
+                  )}
+                  combo={session.longestCombo}
+                  tierUp={tierUp}
+                  practice={daily && attempt?.kind === "practice"}
+                  short={
+                    short && short.scramble === session.scramble
+                      ? short.value
+                      : null
+                  }
+                />
+              )}
+            </LiveBox>
             {phase === "done" &&
               daily &&
               attempt?.kind === "official" &&
@@ -1421,7 +1423,6 @@ function ResultBox({
   return (
     <div
       data-cube-result={dnf ? "dnf" : "solved"}
-      role="status"
       className={`flex flex-wrap items-baseline justify-center gap-x-5 gap-y-1 rounded-xl border px-4 py-2 ${
         dnf
           ? "border-rose-400/40 bg-rose-500/10"

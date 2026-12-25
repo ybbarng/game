@@ -8,8 +8,10 @@ import {
   ticketId,
 } from "@game/stardraw-core";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 import { AstronautCard } from "../astronaut/AstronautCard";
 import { astronautOf } from "../astronaut/identity";
 import { myTicketFor, prepareAnswer } from "../confirm";
@@ -81,6 +83,7 @@ export function Inbox({
     phase: "checking" | "ok";
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const later = useLater(services.clock);
   const ids = tickets.map(ticketId);
   const idKey = ids.length;
 
@@ -178,7 +181,7 @@ export function Inbox({
       saveAnswered(services.ns, list);
       setAnswered(list);
       setApproving({ id: req.id, key, phase: "ok" });
-      services.clock.after(1600, () => setApproving(null));
+      later(1600, () => setApproving(null));
       await refresh();
     } catch (err) {
       setApproving(null);
@@ -328,6 +331,8 @@ function AnsweredCard({
 
   const o = answered.outcome;
   const done = o && "ok" in o && o.ok;
+  const declined = !!o && "declined" in o;
+  const reasons = o && "reasons" in o ? o.reasons : null;
   return (
     <div
       data-answered={answered.id}
@@ -340,22 +345,29 @@ function AnsweredCard({
             : "border-white/15 bg-white/5",
       )}
     >
-      {done ? (
-        <p role="status" className="font-bold text-emerald-200">
-          확인하는 분의 화면에 초록불이 켜졌습니다
-        </p>
-      ) : o && "declined" in o ? (
-        <p className="text-white/70">거절한 요청입니다</p>
-      ) : o && "reasons" in o ? (
-        <div role="status">
-          <p className="font-bold text-rose-200">본인 확인에 실패했습니다</p>
-          <ul className="mt-1 list-disc pl-5 text-rose-100/80 text-sm">
-            {o.reasons.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        </div>
-      ) : (
+      <LiveBox>
+        {done ? (
+          <p className="font-bold text-emerald-200">
+            확인하는 분의 화면에 초록불이 켜졌습니다
+          </p>
+        ) : declined ? (
+          <p className="text-white/70">거절한 요청입니다</p>
+        ) : (
+          reasons && (
+            <>
+              <p className="font-bold text-rose-200">
+                본인 확인에 실패했습니다
+              </p>
+              <ul className="mt-1 list-disc pl-5 text-rose-100/80 text-sm">
+                {reasons.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </>
+          )
+        )}
+      </LiveBox>
+      {!done && !declined && !reasons && (
         <>
           <p className="break-keep font-semibold">
             링크를 보낸 사람에게, 입상을 알렸던 그 메신저·메일로 이 세 별 이름을

@@ -11,9 +11,8 @@ import {
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { copula, subj } from "@/lib/josa";
@@ -399,7 +398,7 @@ export function QuizPanel({
               <KeepJosa text={c} />
             </button>
           ))}
-        <AnswerBox turn={choice}>
+        <LiveBox turn={choice}>
           {choice !== null && (
             <p
               data-act-pass={right ? "" : undefined}
@@ -414,7 +413,7 @@ export function QuizPanel({
               />
             </p>
           )}
-        </AnswerBox>
+        </LiveBox>
       </div>
     </div>
   );

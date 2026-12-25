@@ -9,8 +9,10 @@ import type { Point, Size } from "@/layout/compute-layout";
 import type { EndVoteState, IncidentState } from "@/net/fair-bar";
 
 import { PLAYING_CARD, ShuffleLoop } from "./card-fx";
+import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
 import { LateKeys } from "./LateKeys";
+import { LiveBox } from "./LiveBox";
 
 /**
  * 부정 감지: 누가, 무엇을. 내 기기가 찾은 것과 방장이 알린 것을 구분한다. 마이티와 하트가 판 위쪽 알림
@@ -103,37 +105,46 @@ export function FairOverlays({
             count={shuffling === "deal" ? deckCount : 13}
           />
         )}
-      {fair && offlineNames.length === 0 && (
-        <LateKeys
-          nameOf={whoName}
-          className="absolute inset-x-0 bottom-28 z-[340] mx-auto w-fit max-w-[92%] rounded-2xl bg-black/85 px-4 py-2 shadow-2xl"
-        />
-      )}
-      {fair && offlineNames.length > 0 && !incident && (
-        <div
-          role="status"
-          className="absolute inset-x-0 wrap-anywhere bottom-28 z-[340] mx-auto flex w-fit max-w-[92%] flex-wrap items-center justify-center gap-2 break-keep rounded-2xl bg-black/85 px-4 py-2 text-center text-sm shadow-2xl"
-        >
-          {offlineNames.join(", ")}님 연결이 끊겼어요. 그 사람 카드는 그 사람만
-          열 수 있어 돌아오기를 기다려요.
-          {endVote && voteEnd ? (
-            <EndVote
-              vote={endVote}
-              mySeat={mySeat}
-              onVote={voteEnd}
-              host={endGame !== null}
-            />
-          ) : endGame ? (
-            <button
-              type="button"
-              onClick={endGame}
-              className="rounded-lg bg-rose-500 px-3 py-1 font-semibold"
-            >
-              그만하기
-            </button>
-          ) : null}
-        </div>
-      )}
+      <LiveBox partly>
+        {/* 상태 막대(`FairStatus`)는 섞을 때만 생기는 칸이라 여기서 알린다 */}
+        {shuffling && !incident && shuffling !== "wait" && (
+          <span className="sr-only">
+            {shuffling === "redeal"
+              ? "다시 섞는 중…"
+              : "모두 함께 섞고 나누는 중…"}
+          </span>
+        )}
+        {fair && offlineNames.length === 0 && (
+          <LateKeys
+            nameOf={whoName}
+            className="absolute inset-x-0 bottom-28 z-[340] mx-auto w-fit max-w-[92%] rounded-2xl bg-black/85 px-4 py-2 shadow-2xl"
+          />
+        )}
+        {fair && offlineNames.length > 0 && !incident && (
+          <div
+            data-fair-notice="offline"
+            className="absolute inset-x-0 wrap-anywhere bottom-28 z-[340] mx-auto flex w-fit max-w-[92%] flex-wrap items-center justify-center gap-2 break-keep rounded-2xl bg-black/85 px-4 py-2 text-center text-sm shadow-2xl"
+          >
+            {offlineText(offlineNames)}
+            {endVote && voteEnd ? (
+              <EndVote
+                vote={endVote}
+                mySeat={mySeat}
+                onVote={voteEnd}
+                host={endGame !== null}
+              />
+            ) : endGame ? (
+              <button
+                type="button"
+                onClick={endGame}
+                className="rounded-lg bg-rose-500 px-3 py-1 font-semibold"
+              >
+                그만하기
+              </button>
+            ) : null}
+          </div>
+        )}
+      </LiveBox>
     </>
   );
 }
@@ -268,7 +279,8 @@ function EndVote({
   return (
     <span className="flex w-full flex-wrap items-center justify-center gap-2">
       <span className="text-xs opacity-80" data-testid="end-vote-count">
-        끝내기 {ends}/{need}표{host ? " · 방장은 바로 끝낼 수 있어요." : ""}
+        {/* 글 하나로 두어야 수가 바뀔 때 숫자만 읽지 않는다 */}
+        {`끝내기 ${ends}/${need}표${host ? " · 방장은 바로 끝낼 수 있어요." : ""}`}
       </span>
       <button
         type="button"
@@ -290,11 +302,13 @@ function EndVote({
   );
 }
 
-/** 위 상태 막대에 쓰는 멘탈 포커 진행 상황. 섞는 동안은 지난 판 정보 대신 이것을 보인다 */
+/**
+ * 위 상태 막대에 쓰는 멘탈 포커 진행 상황. 섞는 동안은 지난 판 정보 대신 이것을 보인다. 화면 읽기 도구에는 섞는 것만
+ * `FairOverlays`가 알린다(「카드 여는 중」은 카드를 열 때마다 나와 알리지 않는다)
+ */
 export function FairStatus({ shuffling }: { shuffling: BusyReason }) {
   return (
     <span
-      role="status"
       data-shuffling={shuffling}
       className="flex shrink-0 items-center gap-1.5 text-amber-200"
     >

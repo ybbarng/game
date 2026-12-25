@@ -12,8 +12,10 @@ import {
   toHex,
 } from "@game/stardraw-core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { useNoPullRefresh } from "@/game/no-pull-refresh";
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 import { AgencyFooter } from "@/stardraw/components/AgencyFooter";
 import { useChunkErrorReload, useStaleBuild } from "@/stardraw/stale-build";
 import { skipNextPageview } from "@/stats/analytics";
@@ -225,9 +227,8 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
   /** 인사가 물러날 때 홈이었는지(홈만 펼친다. 다른 화면은 인사가 걷히면 그대로 보인다) */
   const unfoldHome = useRef(false);
   /** 인사·편지가 걷힌 뒤 펼치기까지의 쉼 */
-  const unfoldAfterPause = () => {
-    window.setTimeout(() => setUnfold("run"), UNFOLD_PAUSE_MS);
-  };
+  const later = useLater();
+  const unfoldAfterPause = () => later(UNFOLD_PAUSE_MS, () => setUnfold("run"));
   useEffect(() => {
     if (unfold !== "run") return;
     const t = window.setTimeout(() => setUnfold(null), 2600);
@@ -423,6 +424,20 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
     skipView.current = true;
     skipNextPageview();
   };
+  /** 접수한 예측서를 이 기기에 남긴다(예측 화면을 떠난 뒤에 접수가 끝나도 불린다) */
+  const keepTicket = (ticket: Ticket, receivedAt: number) => {
+    if (!services) return;
+    services.wallet.addTicket({ ticket, receivedAt });
+    setMine(services.wallet.loadTickets());
+    void refresh();
+  };
+  /** 예측 화면 기록을 접수증으로 바꾼다: 뒤로 가기는 예측 전 화면으로 */
+  const showReceipt = (ticket: Ticket) => {
+    const id = toHex(ticketId(ticket));
+    leaveAfterSubmit();
+    setPrinting(id);
+    go({ name: "receipt", id }, true);
+  };
   useEffect(() => {
     setWhere(sdScreen);
   }, [sdScreen]);
@@ -533,15 +548,22 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
       ? mine.find((m) => m.ticket.round === status.round)
       : undefined;
   // 이미 응모한 회차의 응모판으로 들어오면(주소로 바로·뒤로가기) 빈 응모권 대신 그 영수증으로
-  const enteredNow =
-    view.name === "enter" && loaded && status?.phase === "open"
-      ? mine.find((m) => m.ticket.round === status.round)
-      : undefined;
+  const enterOpen = view.name === "enter" && loaded && status?.phase === "open";
+  const enteredNow = enterOpen
+    ? mine.find((m) => m.ticket.round === status.round)
+    : undefined;
+  /** 이 회차에 낸 것이 없는 응모판을 보고 있었는지 */
+  const blankEnter = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: 응모한 응모권이 정해질 때만 옮긴다
   useEffect(() => {
-    if (enteredNow)
-      go({ name: "receipt", id: toHex(ticketId(enteredNow.ticket)) }, true);
+    if (!enteredNow) return;
+    // 빈 응모판을 보는 사이에 생긴 응모권은 방금 접수된 것이다(내고 떠났다가 접수 전에 돌아옴). 낸 순간이 통계에 남지 않게 한다
+    if (blankEnter.current) leaveAfterSubmit();
+    go({ name: "receipt", id: toHex(ticketId(enteredNow.ticket)) }, true);
   }, [enteredNow]);
+  useEffect(() => {
+    blankEnter.current = enterOpen && !enteredNow;
+  }, [enterOpen, enteredNow]);
 
   // 응모·추첨은 하던 일에 집중하게 휴대폰 탭바를 숨긴다(응모·추첨 모두 머리 줄 「홈」으로 첫 화면에 간다)
   // 마우스로 쓰는 넓은 화면은 위쪽 메뉴 줄(탭바 대신)이라 위에 자리를 둔다. 연출을 가리지 않아 추첨에도 둔다
@@ -625,24 +647,25 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
             onGo={goWatch}
           />
         )}
-        {services && (
-          <DrawnNotice
-            rounds={noticeRounds}
-            schedule={services.ledger.schedule}
-            onDraw={(round) => go({ name: "draw", round })}
-            onClose={() => {
-              services.wallet.closeNotice(noticeRounds);
-              setNoticeClosed(services.wallet.noticeClosedRounds());
-            }}
-          />
-        )}
-        {!observing && !picking && view.name !== "records" && (
-          <RecordNotice
-            count={newRecords.length}
-            onOpen={openRecords}
-            onClose={markSeen}
-          />
-        )}
+        <DrawnNotice
+          rounds={noticeRounds}
+          schedule={services?.ledger.schedule}
+          onDraw={(round) => go({ name: "draw", round })}
+          onClose={() => {
+            if (!services) return;
+            services.wallet.closeNotice(noticeRounds);
+            setNoticeClosed(services.wallet.noticeClosedRounds());
+          }}
+        />
+        <RecordNotice
+          count={
+            observing || picking || view.name === "records"
+              ? 0
+              : newRecords.length
+          }
+          onOpen={openRecords}
+          onClose={markSeen}
+        />
         {handover && records && services && (
           <RecordHandover
             {...newestRecord(records, newRecords)}
@@ -710,17 +733,8 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
               status={status}
               onWatchDraw={goWatch}
               onBack={goHome}
-              onDone={(ticket, receivedAt) => {
-                const m = { ticket, receivedAt };
-                services.wallet.addTicket(m);
-                setMine(services.wallet.loadTickets());
-                void refresh();
-                // 응모 화면 기록을 영수증으로 바꾼다: 뒤로가기는 응모 전 화면으로
-                const id = toHex(ticketId(ticket));
-                leaveAfterSubmit();
-                setPrinting(id);
-                go({ name: "receipt", id }, true);
-              }}
+              onSubmitted={keepTicket}
+              onDone={showReceipt}
             />
           )
         ) : view.name === "enter" ? (
@@ -729,17 +743,8 @@ export function StardrawApp({ page = "home" }: { page?: StardrawPage }) {
             status={status}
             onWatchDraw={(round) => go({ name: "draw", round }, true)}
             onBack={goHome}
-            onDone={(ticket, receivedAt) => {
-              const m = { ticket, receivedAt };
-              services.wallet.addTicket(m);
-              setMine(services.wallet.loadTickets());
-              void refresh();
-              // 응모 화면 기록을 영수증으로 바꾼다: 뒤로가기는 응모 전 화면으로
-              const id = toHex(ticketId(ticket));
-              leaveAfterSubmit();
-              setPrinting(id);
-              go({ name: "receipt", id }, true);
-            }}
+            onSubmitted={keepTicket}
+            onDone={showReceipt}
           />
         ) : view.name === "receipt" ? (
           (() => {
@@ -1746,8 +1751,9 @@ function DrawWait({
         label={`${roundTitle(schedule, round)} 관측을 기다리는 하늘`}
         info
       />
-      <div className="flex flex-col items-center gap-0.5" role="status">
-        {left > 0 ? (
+      {/* 남은 시간은 1초마다 바뀌어 알리지 않고, 관측이 다가온 것만 알린다 */}
+      <div className="flex flex-col items-center gap-0.5">
+        {left > 0 && (
           <>
             <span className="text-sm text-white/60">관측까지</span>
             <span className="font-bold font-mono text-5xl text-amber-100 tabular-nums tracking-tight">
@@ -1757,9 +1763,12 @@ function DrawWait({
               관측 {clockOf(drawAt)}
             </span>
           </>
-        ) : (
-          <span className="break-keep text-white/75">곧 별이 빛납니다.</span>
         )}
+        <LiveBox>
+          {left <= 0 && (
+            <span className="break-keep text-white/75">곧 별이 빛납니다.</span>
+          )}
+        </LiveBox>
       </div>
       {onSkip && <PracticeSkip onSkip={onSkip} />}
     </section>
@@ -2356,49 +2365,50 @@ function RoundDetail({
             {checkError}
           </p>
         )}
-        {report && (
-          <div
-            role="status"
-            className="text-sm"
-            data-verify={report.problems.length === 0 ? "ok" : "fail"}
-          >
-            {report.problems.length === 0 ? (
-              <p className="text-emerald-200">문제가 없습니다</p>
-            ) : (
-              <ul className="list-disc pl-5 text-rose-200">
-                {/* 가린 회차의 문제는 회차만(문구에 당첨 번호가 들어갈 수 있다) */}
-                {report.problems.map((p) => (
-                  <li key={`${p.round}-${p.message}`}>
-                    {sealed(p.round) ? (
-                      <span className="inline-flex items-center gap-2">
-                        {roundShort(services.ledger.schedule, p.round)}
-                        <DrawFirst
-                          round={p.round}
-                          onDraw={() => onDraw(p.round)}
-                        />
-                      </span>
-                    ) : (
-                      `${roundShort(services.ledger.schedule, p.round)}: ${p.message}`
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {services.practice ? (
-              <p className="mt-1 text-white/50 text-xs">
-                연습 장부라 빛난 별과 마감 시각은 따로 확인하지 않습니다.
-              </p>
-            ) : (
-              <p className="mt-1 text-white/50 text-xs">
-                장부 전체는{" "}
-                <a href="/stardraw/verify" className="underline">
-                  검증하기
-                </a>
-                에서 처음부터 검사합니다.
-              </p>
-            )}
-          </div>
-        )}
+        <LiveBox>
+          {report && (
+            <div
+              className="text-sm"
+              data-verify={report.problems.length === 0 ? "ok" : "fail"}
+            >
+              {report.problems.length === 0 ? (
+                <p className="text-emerald-200">문제가 없습니다</p>
+              ) : (
+                <ul className="list-disc pl-5 text-rose-200">
+                  {/* 가린 회차의 문제는 회차만(문구에 당첨 번호가 들어갈 수 있다) */}
+                  {report.problems.map((p) => (
+                    <li key={`${p.round}-${p.message}`}>
+                      {sealed(p.round) ? (
+                        <span className="inline-flex items-center gap-2">
+                          {roundShort(services.ledger.schedule, p.round)}
+                          <DrawFirst
+                            round={p.round}
+                            onDraw={() => onDraw(p.round)}
+                          />
+                        </span>
+                      ) : (
+                        `${roundShort(services.ledger.schedule, p.round)}: ${p.message}`
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {services.practice ? (
+                <p className="mt-1 text-white/50 text-xs">
+                  연습 장부라 빛난 별과 마감 시각은 따로 확인하지 않습니다.
+                </p>
+              ) : (
+                <p className="mt-1 text-white/50 text-xs">
+                  장부 전체는{" "}
+                  <a href="/stardraw/verify" className="underline">
+                    검증하기
+                  </a>
+                  에서 처음부터 검사합니다.
+                </p>
+              )}
+            </div>
+          )}
+        </LiveBox>
       </div>
     </section>
   );

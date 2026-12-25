@@ -1,11 +1,13 @@
 "use client";
 
 import type { Card } from "@game/mighty-engine";
-import type { CSSProperties, PointerEvent } from "react";
+import { type CSSProperties, type PointerEvent, useState } from "react";
 
 import { useCardTheme } from "@/game/settings";
 import { cardLabel } from "@/game/terms";
+import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
+import { pressedHere } from "@/lib/pressed-here";
 import { pressWithKey } from "@/lib/space-for-focused";
 
 import { CardArt } from "./card-art/CardArt";
@@ -65,6 +67,7 @@ export function PlayingCard({
   duration,
 }: PlayingCardProps) {
   const theme = useCardTheme();
+  const [clickOnly] = useState(() => new ClickOnly());
   const arrived = useArrival(from !== undefined);
   const style: CSSProperties = {
     ...spriteStyle({
@@ -83,8 +86,9 @@ export function PlayingCard({
   };
 
   const handlePointerUp = (e: PointerEvent<HTMLButtonElement>) => {
-    if (!interactive || !onActivate) return;
+    if (!interactive || !onActivate || !pressedHere(e)) return;
     e.preventDefault();
+    clickOnly.handled(e);
     onActivate(e.pointerType);
   };
 
@@ -101,8 +105,13 @@ export function PlayingCard({
       }}
       onPointerLeave={() => onHover?.(false)}
       onKeyDown={(e) => {
+        clickOnly.handledKey(e);
         if (interactive && onActivate)
           pressWithKey(e, () => onActivate("keyboard"));
+      }}
+      onKeyUp={(e) => clickOnly.handledKey(e)}
+      onClick={(e) => {
+        if (interactive && clickOnly.is(e)) onActivate?.("keyboard");
       }}
       className={cn(
         "absolute top-0 left-0 select-none rounded-[6.4%] bg-transparent p-0 shadow-md",

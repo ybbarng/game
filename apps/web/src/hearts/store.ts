@@ -19,6 +19,7 @@ import { savedMatchSlot } from "@/game/saved-slot";
 import { useSettings } from "@/game/settings";
 import { play as playCue } from "@/game/sound";
 import { dealPlan, prefersReducedMotion, SHUFFLE_MS } from "@/game/timing";
+import type { HostLeft } from "@/net/audit-text";
 import { useFairBar } from "@/net/fair-bar";
 import {
   ArchiveRecorder,
@@ -93,7 +94,7 @@ interface HeartsStore {
   busy: boolean;
   notice: string | null;
   audit: { ok: true } | { ok: false; reason: string } | null;
-  hostLeft: boolean;
+  hostLeft: HostLeft | false;
   reconnecting: boolean;
   offlineSeats: number[];
   invalid: string | null;

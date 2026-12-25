@@ -269,6 +269,8 @@ export class HostRoom<
   /** 자리별 마지막 채팅 시각. 도배를 막는다 */
   private readonly lastChat = new Map<number, number>();
   private commitments: Commitment[] = [];
+  /** 이 게임의 시드를 만든 비밀 값. 뒤에 자리가 비어도 처음 공개한 그대로 다시 보낸다. 시드를 만들기 전이면 null */
+  private revealed: Reveal[] | null = null;
   /** 내보낸 사람. 같은 기기로 다시 들어오려 하면 막는다 */
   private readonly kickedPeers = new Set<string>();
   private readonly kickedTokens = new Set<string>();
@@ -593,10 +595,10 @@ export class HostRoom<
     this.subscribeGuests(match);
     this.watchEnd(match);
     this.watchClaims(match);
-    // 이 걸음으로 판이 끝난다고 약속하고 열쇠를 받던 중이면 그 걸음부터 한다.
-    const end = this.fair?.promised;
+    // 더미를 열거나 판을 끝내는 데 쓴다고 약속하고 열쇠를 받던 걸음이 있으면 그 걸음부터 한다.
+    const step = this.fair?.promised;
     const claimsFirst =
-      !!end && !match.resumePrepared(end.seat, end.action as ActionT);
+      !!step && !match.resumePrepared(step.seat, step.action as ActionT);
     if (!claimsFirst) match.refresh();
     // 발표했지만 기록에 들어가기 전에 새로고침한 청구 묶음을 다시 세운다
     for (const action of resumed.resume.waiting ?? [])
@@ -857,6 +859,7 @@ export class HostRoom<
       guest.secret = null;
     }
     this.commitments = [];
+    this.revealed = null;
     this.hostSecret = this.newGameSecret(this.gameNo);
     this.hostCommit = await commit(this.hostSecret);
     // 앞 게임 진행과 멘탈 포커 메시지를 남긴 것도 지우고 방만 다시 남긴다.
@@ -1213,14 +1216,7 @@ export class HostRoom<
     for (const [seat] of gone) this.vacate(seat);
     // 비운 자리는 시드보다 먼저 알린다. 남은 사람이 그 자리의 섞기를 기다리지 않게.
     if (gone.length > 0) this.broadcastLobby();
-    // 값을 내지 않은 참가자는 시드에서 뺀다(그 사람의 약속도 함께 뺀다).
-    this.commitments = this.commitments.filter(
-      (c) => c.seat === 0 || this.guests.get(c.seat)?.secret,
-    );
-    const derived = await deriveSeed(this.commitments, this.reveals());
-    if (!derived.ok) throw new Error(derived.reason);
-
-    this.seed = derived.seed;
+    this.seed = await this.agreeSeed();
     const group = this.fairGroup();
     const sendSeed = () =>
       this.send({
@@ -1234,11 +1230,11 @@ export class HostRoom<
       // 판을 시드로 정하는 판(화투 셋·원카드)은 시드를 먼저 공개해 모두 첫 판 섞기에 끼게 하고, 첫 판을 함께 섞고
       // 나눈 뒤(바닥이 열리고 모두 준비되면) 그 패로 대국을 만든다.
       if (fairTable.seeded) sendSeed();
-      const fair = this.createFairHost(fairTable, derived.seed, group);
+      const fair = this.createFairHost(fairTable, this.seed, group);
       const dealt = fair.host.presetDeal();
       const preset = dealt instanceof Promise ? await dealt : dealt;
       if (!preset) throw new Error("첫 판을 나누다 멈췄어요.");
-      match = this.fairMatch(fair, derived.seed, { preset });
+      match = this.fairMatch(fair, this.seed, { preset });
       this.match = match;
       // 그 밖(마이티·하트)은 시드가 덱을 정하지 않으므로 대국을 만든 뒤 공개한다(참가자가 판마다 진행을 다시 계산한다).
       if (!fairTable.seeded) sendSeed();
@@ -1247,7 +1243,7 @@ export class HostRoom<
       match = new LocalMatch<Rules, State, View, ActionT, Event, Extra>({
         kit: this.kit,
         rules: this.rules,
-        seed: derived.seed,
+        seed: this.seed,
         humanSeat: 0,
         humanSeats: [0, ...this.guests.keys()],
         ...(this.bot ? { bot: this.bot } : {}),
@@ -1284,6 +1280,29 @@ export class HostRoom<
     this.broadcastLobby();
     this.persist();
     return match;
+  }
+
+  /**
+   * 받은 비밀 값으로 시드를 만든다. 값을 내지 않은 참가자의 약속은 뺀다. 계산하는 사이 값을 낸 사람이 나갔으면 아직 아무
+   * 값도 공개하지 않았으니 남은 사람끼리 다시 만든다. 그래야 함께 섞는 사람이 모두에게 같다
+   */
+  private async agreeSeed(): Promise<number> {
+    for (;;) {
+      this.commitments = this.commitments.filter(
+        (c) => c.seat === 0 || this.guests.get(c.seat)?.secret,
+      );
+      // 첫 판을 나누다 실패해 다시 시작한 게임이면 앞서 만든 것이 남아 있다
+      this.revealed = null;
+      const reveals = this.reveals();
+      const derived = await deriveSeed(this.commitments, reveals);
+      if (!derived.ok) throw new Error(derived.reason);
+      const all = reveals.every(
+        (r) => r.seat === 0 || this.guests.get(r.seat)?.secret === r.secret,
+      );
+      if (!all) continue;
+      this.revealed = reveals;
+      return derived.seed;
+    }
   }
 
   /** 킷의 멘탈 포커 판. 암호화방은 `withFairTable`로 불러 채운 킷이어야 한다 */
@@ -1605,6 +1624,7 @@ export class HostRoom<
   }
 
   private reveals(): Reveal[] {
+    if (this.revealed) return this.revealed;
     const reveals: Reveal[] = [{ seat: 0, secret: this.hostSecret }];
     for (const [seat, guest] of this.guests) {
       if (guest.secret) reveals.push({ seat, secret: guest.secret });
@@ -2019,11 +2039,12 @@ export class HostRoom<
     welcome: HostMessage<View, Event, ActionT>,
     ending: GuestSeat["ending"],
   ): void {
+    // 이어진 채로 다시 청한 사람은 끊긴 사람으로 보지 않는다. 그사이 낸 끝내기 표를 버리지 않게.
+    if (guest.peerId !== peerId) guest.catchingUp = true;
     guest.peerId = peerId;
     guest.standInTimer?.();
     guest.standInTimer = null;
     this.match?.setStandIn(seat, false);
-    guest.catchingUp = true;
     if (ending) {
       // 앞 게임의 끝을 받아 검증한 뒤 새 게임으로 넘어오게 한다. 새로고침했어도 앞 게임부터 이어 간다.
       this.sendEnding(peerId, welcome, ending);

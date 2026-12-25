@@ -37,6 +37,8 @@ export class KeyWait {
       /** 판이 기다리는 기기. 기다리지 않으면 비었다 */
       missing: () => number[];
       ask?: (() => void) | undefined;
+      /** 누구를 기다리는지 아직 모르나. 그동안은 세던 것을 그대로 둔다 */
+      unsure?: () => boolean;
     },
   ) {}
 
@@ -59,6 +61,7 @@ export class KeyWait {
 
   /** 화면이나 열쇠를 받았다 */
   check(): void {
+    if (this.options.unsure?.()) return;
     const waiting = this.options.missing().length > 0;
     if (!waiting) {
       this.stop?.();
@@ -71,6 +74,10 @@ export class KeyWait {
   private wait(asks: number): void {
     this.stop = this.options.clock.after(KEY_ASK_MS, () => {
       this.stop = null;
+      if (this.options.unsure?.()) {
+        this.wait(asks);
+        return;
+      }
       const missing = this.options.missing();
       if (missing.length === 0) return;
       if (asks === 0) this.show(missing);

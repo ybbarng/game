@@ -14,6 +14,7 @@ import { FairLine, RoomKindPicker } from "@/components/FairLine";
 import { HIT_AREA } from "@/components/hit-area";
 import { InviteLink } from "@/components/InviteLink";
 import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { useLobbyChange } from "@/components/lobby-change";
 import {
   NameForm,
@@ -38,12 +39,15 @@ import type { MatchHost, Snapshot } from "@/game/host";
 import type { GameKit, KitBot } from "@/game/kit";
 import { useSettings } from "@/game/settings";
 import { cn } from "@/lib/cn";
-import { recordAudit } from "@/net/audit-history";
+import { recordAudit, takeBackHostLeft } from "@/net/audit-history";
 import {
   type AuditOutcome,
   auditCaveat,
   auditChatText,
   auditNotice,
+  HOST_LEFT_TEXTS,
+  type HostLeft,
+  isHostLeftFailure,
 } from "@/net/audit-text";
 import { useChat } from "@/net/chat";
 import type { ClaimHub } from "@/net/claim-hub";
@@ -63,7 +67,7 @@ import {
   setHostingRoom,
 } from "@/net/host-store";
 import { useLateNotice } from "@/net/late-notice";
-import { settleOwnAudit } from "@/net/own-audit";
+import { settleOwnAudit, takeBackOwnAudit } from "@/net/own-audit";
 import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
 import { endRoomSession } from "@/net/room-session";
@@ -77,7 +81,12 @@ import {
   testVoteDelayMs,
 } from "@/net/session";
 import { randomId } from "@/net/transport";
-import { type ArchiveTarget, saveGuestArchive } from "@/review/recorder";
+import {
+  type ArchiveSource,
+  type ArchiveTarget,
+  saveGuestArchive,
+} from "@/review/recorder";
+import { checkedStats } from "@/stats/checked";
 import { sessionPeople } from "@/stats/people";
 import type { StatsTarget } from "@/stats/recorder";
 
@@ -113,7 +122,7 @@ const CLEAR_OF_START =
 /** 방 화면이 게임 저장소에서 쓰는 부분(모든 게임 저장소가 갖췄다) */
 export interface RoomStore {
   reconnecting: boolean;
-  hostLeft: boolean;
+  hostLeft: HostLeft | false;
   /** 내 기기의 판 끝 검증이 실패했으면 그 사유(이 게임은 무효) */
   invalid: string | null;
   offlineSeats: number[];
@@ -372,9 +381,14 @@ export function RoomScreen<
    * 판 끝 검증 결과를 채팅에 남긴다. 게임을 무효로 표시하는 것은 **내 기기의 검증**뿐이다.
    * 다른 사람의 실패 알림은 그 사람의 주장으로만 보여 준다. 판 끝 기록은 모두 같은 것을 받으므로,
    * 남이 거짓으로 "실패"라고 알려 게임을 무효로 만드는 것을 막는다(모의 침투 B3). 내 검증인지는 `own`으로만 가린다
-   * (이름 「나」로 가리면 이름을 「나」로 지은 참가자의 주장이 내 검증이 된다).
+   * (이름 「나」로 가리면 이름을 「나」로 지은 참가자의 주장이 내 검증이 된다). `source`는 내 검증이 다시 계산한 기록이다
    */
-  const onAuditReport = (who: string, own: boolean, result: AuditOutcome) => {
+  const onAuditReport = (
+    who: string,
+    own: boolean,
+    result: AuditOutcome,
+    source: ArchiveSource | null = null,
+  ) => {
     useChat.getState().receive({
       id: randomId(8),
       seat: -1,
@@ -388,10 +402,28 @@ export function RoomScreen<
       if (failure) useStore.setState({ invalid: failure });
       else useFairBar.setState({ unchecked: auditCaveat(result) });
       const gameNo = session.guest?.gameNo ?? 1;
+      // 방장이 나간 것으로 봤던 결과는 이번 결과로 바꾼다(그 뒤 새로고침해 돌아왔어도 남은 표시를 지운다).
+      takeBackHostLeft(roomGameKey(roomCode, gameNo));
       recordAudit(roomGameKey(roomCode, gameNo), failure, result);
-      // 기다리던 내 기록을 확정하거나(통과) 버린다(실패, 복기에는 무효 표시).
-      void settleOwnAudit(statsFor(gameNo).key, failure, result.unchecked);
+      // 기다리던 내 기록을 확정하거나(통과, 다시 계산한 값으로) 버린다(실패, 복기에는 무효 표시).
+      const target = statsFor(gameNo);
+      const checked =
+        source && checkedStats(kit, source, session.guest?.seat ?? 0, target);
+      void settleOwnAudit(
+        target.key,
+        failure,
+        result.unchecked,
+        checked ?? undefined,
+      );
     }
+  };
+
+  /** 나간 것으로 봤던 방장이 돌아왔다: 그 까닭으로 단 무효 표시를 띠·검증 기록·복기에서 거둔다. 다른 까닭의 실패는 남는다 */
+  const takeBackHostLeftAudit = (gameNo: number) => {
+    if (isHostLeftFailure(useStore.getState().invalid))
+      useStore.setState({ invalid: null });
+    takeBackHostLeft(roomGameKey(roomCode, gameNo));
+    void takeBackOwnAudit(statsFor(gameNo).key);
   };
 
   const syncLobby = (l: LobbyState) => {
@@ -569,19 +601,21 @@ export function RoomScreen<
         let cleared: (() => void) | null = null;
         guest.on("full", () => {
           setPhase("full");
-          if (guest.seat === null) return;
-          // 앉아 있던 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알리고, 지운 결과를 되살린다.
+          useStore.setState({ reconnecting: false });
+          if (guest.match === null && cleared === null) return;
+          // 게임을 한 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알리고, 지운 결과를 되살린다.
           useRematch.setState({ role: "left" });
           cleared?.();
           cleared = null;
         });
         guest.on("kicked", () => {
           setPhase("kicked");
+          useStore.setState({ reconnecting: false });
           useRematch.setState({ role: null });
         });
         useRematch.setState({ role: "guest", busy: false, start: null });
-        guest.on("hostLeft", () => {
-          useStore.setState({ hostLeft: true, reconnecting: false });
+        guest.on("hostLeft", (why) => {
+          useStore.setState({ hostLeft: why, reconnecting: false });
           // 방장이 나갔으니 한 판 더를 기다리지 않는다.
           useRematch.setState({ role: null });
         });
@@ -604,6 +638,7 @@ export function RoomScreen<
             reconnecting: state === "reconnecting",
             hostLeft: false,
           });
+          if (state === "connected") takeBackHostLeftAudit(guest.gameNo);
           useRematch.setState((s) =>
             s.role === "left" ? s : { role: "guest" },
           );
@@ -616,7 +651,7 @@ export function RoomScreen<
             useRematch.setState({ role: null });
           }
         });
-        guest.on("audit", (result) => {
+        guest.on("audit", (result, checked) => {
           const texts = game.auditNotice ?? {
             title: "기록 확인",
             ok: "진행에 문제가 없어요.",
@@ -625,7 +660,7 @@ export function RoomScreen<
           useStore.setState({
             notice: auditNotice(result, texts.title, texts.ok),
           });
-          onAuditReport("나", true, result);
+          onAuditReport("나", true, result, checked);
         });
         guest.on("report", (r) => onAuditReport(r.name, false, r));
         if (game.fair) {
@@ -695,6 +730,7 @@ export function RoomScreen<
     typeof window === "undefined" || !fingerprint
       ? ""
       : inviteUrl(roomCode, fingerprint);
+  const inLobby = phase === "lobby" && lobby !== null;
   const friendIn = lobby?.seats.some((s) => s.kind === "guest") ?? false;
   const waitFriend = game.needsFriend === true && !friendIn;
   const told = isHost && (session.host?.told ?? false);
@@ -753,49 +789,45 @@ export function RoomScreen<
           <ConnectingNotice isHost={isHost} mayRefuse />
         )}
 
+        {/* 대기실에 들어설 때 이미 알릴 것이 있기도 해서, 대기실의 알림 상자 둘은 방에 들어가기 전부터 빈 채로 둔다 */}
+        <LiveBox partly className="flex flex-col gap-4">
+          {inLobby && (reconnecting || hostLeft) && (
+            <p className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm">
+              {hostLeft
+                ? HOST_LEFT_TEXTS[hostLeft].lobby
+                : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
+            </p>
+          )}
+          {inLobby && !isHost && hostIsOutdated(lobby) && (
+            <p className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm">
+              방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
+              방장이 새로고침해야 해요.
+            </p>
+          )}
+        </LiveBox>
+        {inLobby && isHost && (
+          <InviteLink
+            link={link}
+            roomCode={roomCode}
+            shareTitle={game.shareTitle}
+          />
+        )}
+        <LiveBox>
+          {inLobby && told && !starting && (
+            <p className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere">
+              <KeepJosa
+                text={
+                  // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
+                  waitFriend
+                    ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
+                    : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
+                }
+              />
+            </p>
+          )}
+        </LiveBox>
         {phase === "lobby" && lobby && (
           <>
-            {(reconnecting || hostLeft) && (
-              <p
-                role="status"
-                className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm"
-              >
-                {hostLeft
-                  ? "방장이 방을 나갔어요."
-                  : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
-              </p>
-            )}
-            {!isHost && hostIsOutdated(lobby) && (
-              <p
-                role="status"
-                className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm"
-              >
-                방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
-                방장이 새로고침해야 해요.
-              </p>
-            )}
-            {isHost && (
-              <InviteLink
-                link={link}
-                roomCode={roomCode}
-                shareTitle={game.shareTitle}
-              />
-            )}
-            {told && !starting && (
-              <p
-                role="status"
-                className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere"
-              >
-                <KeepJosa
-                  text={
-                    // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
-                    waitFriend
-                      ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
-                      : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
-                  }
-                />
-              </p>
-            )}
             {/* 시작을 알린 뒤에는 방이 규칙과 방 종류를 바꾸지 않는다(`HostRoom.told`) */}
             <fieldset
               disabled={told || starting}

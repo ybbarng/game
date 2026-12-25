@@ -87,6 +87,17 @@ it.each([
   },
 );
 
+it("한 사람의 걸음을 약속한 동안 닿은 다른 사람의 늦은 행동은 거절만 하고 아무도 짚지 않는다", async () => {
+  const room = await waitingRoom(GUEST_ENDS, 3);
+  expect(room.promised).toMatchObject({ seat: 1 });
+  const { fair, match } = room.host;
+  const late = await fair?.prepare(match?.rawState() as never, 2, {
+    type: "draw",
+  } as never);
+  expect(late).toMatchObject({ ok: false });
+  expect(room.incidents).toEqual([]);
+});
+
 it("방장과의 연결만 끊긴 사이 게임이 끝난 참가자도, 다른 사람이 모두 연 것을 보고 제 열쇠를 내어 모두 통과한다", async () => {
   const room = await openNyrongppong(GUEST_ENDS, 3, 2);
   const { host, net, guests, audits, incidents } = room;

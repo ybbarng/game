@@ -2,6 +2,7 @@ import { GOSTOP_LESSONS } from "../src/gostop/tutorial";
 import { HWATU_CARD_IDS } from "../src/hwatu/learn/ids";
 import { useTestSpeed } from "./fast";
 import { expectEndBoxFitsPhone } from "./hwatu-end";
+import { bannerPassed } from "./round-banner";
 import {
   endHeld,
   expect,
@@ -182,8 +183,7 @@ test("고스톱: 게임 목록에서 들어가 입문 컴퓨터와 맞고 한 �
   // 결과 띠가 먼저 뜨고, 띠가 사라진 뒤에야 정산 상자가 뜬다(한꺼번에 뜨지 않는다)
   await expect(page.locator("[data-result-banner]")).toBeVisible();
   await expect(page.getByRole("region", { name: "판 정산" })).toHaveCount(0);
-  await page.clock.resume();
-  await expect(page.locator("[data-result-banner]")).toHaveCount(0);
+  await bannerPassed(page);
   await expect(page.getByRole("region", { name: "판 정산" })).toBeVisible();
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("gostop-end.png") });
@@ -270,15 +270,19 @@ test(
 );
 
 test(
-  "고스톱: 방장이 방을 만들고 친구가 링크로 들어와 맞고 한 판을 치고, 같은 방에서 한 판 더 친다(두 게임 모두 판 끝 검증)",
+  "고스톱: 방장이 방을 만들고 친구가 링크로 들어와 맞고 한 판을 치고, 같은 방에서 새 게임을 치다가 방장이 나간다(두 게임 모두 검증)",
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     // 데스크톱에서만 돌린다
     const host = await context.newPage();
     const guest = await context.newPage();
     const errors: string[] = [];
-    for (const p of [host, guest])
+    for (const p of [host, guest]) {
       p.on("pageerror", (e) => errors.push(e.message));
+      // 고른 카드가 떠오르는 움직임이 멎기를 차례마다 기다리지 않는다
+      await speedUpAnimations(p);
+      await p.clock.install();
+    }
 
     await host.goto("/gostop?net=local");
     await setOptions(host);
@@ -298,8 +302,11 @@ test(
     // 참가자 화면에는 상대 손패가 뒷면으로만 보인다.
     await expect(guest.getByRole("img", { name: /뒷면 10장/ })).toBeVisible();
 
-    /** 차례인 쪽이 친다. 두 화면 모두 판 끝이 될 때까지 */
-    const playToEnd = async () => {
+    /**
+     * 차례인 쪽이 친다. 두 화면 모두 판 끝이 되거나, `enough`이면서 누가 낼 차례면 멈춘다. 먹을 카드나 고·스톱을
+     * 고르는 중에 멈추면 그 상자가 화면을 덮어 방을 나갈 수 없다
+     */
+    const playUntil = async (enough = async () => false) => {
       for (let i = 0; i < 200; i++) {
         let who: Page | null = null;
         await expect
@@ -321,12 +328,14 @@ test(
           )
           .toBe(true);
         if (!who) break;
+        if ((await actionable(who)) === "play" && (await enough())) break;
         await actOnce(who);
       }
-      await expect(guest.locator("[data-outcome]")).toBeVisible();
     };
     const verified = guest.getByText(/\[검증\] 나 — 문제없음/);
-    await playToEnd();
+    await playUntil();
+    for (const p of [host, guest])
+      await fastForwardUntil(p, () => p.locator("[data-outcome]").isVisible());
     await guest.screenshot({ path: info.outputPath("gostop-online.png") });
 
     // 게임이 끝나면 기록이 공개되고, 참가자가 처음부터 다시 돌려 확인한다.
@@ -354,13 +363,35 @@ test(
     // 새로 나눈 손패(아직 아무도 내지 않았다). 총통으로 끝난 판도 손패는 그대로 보인다.
     for (const p of [host, guest]) await expect(hand(p)).toHaveCount(10);
     await expect(guest.getByRole("img", { name: /뒷면 10장/ })).toBeVisible();
-    await playToEnd();
-    // 새 게임도 처음부터 따로 검증한다.
+    // 새 게임에서도 둘 다 낸 것이 두 화면에 이어진다(총통이면 이미 끝났다). 끝까지 치는 것은 첫 게임이 보았다.
+    await playUntil(
+      async () =>
+        (await hand(host).count()) < 10 && (await hand(guest).count()) < 10,
+    );
+    // 총통이면 아무도 내지 않아 손패가 열 장 그대로다
+    if ((await hand(host).count()) < 10) {
+      // 한쪽의 손패 장수와 다른 쪽 화면의 뒷면 장수가 같고, 둘 다 열 장보다 적다
+      const backs = async (p: Page) =>
+        (await p
+          .getByRole("img", { name: /^뒷면 \d+장$/ })
+          .getAttribute("aria-label")) ?? "";
+      for (const [mine, other] of [
+        [host, guest],
+        [guest, host],
+      ] as const)
+        await expect
+          .poll(
+            async () =>
+              (await backs(other)) === `뒷면 ${await hand(mine).count()}장` &&
+              (await hand(mine).count()) < 10,
+            { timeout: 10_000, intervals: POLL },
+          )
+          .toBe(true);
+    }
+    // 방장이 나가면 참가자는 더 기다리지 않고, 새 게임도 처음부터 따로 검증한다.
+    await leaveOnline(host, "← 고스톱");
     await expect(verified).toHaveCount(2, { timeout: 10_000 });
     await guest.screenshot({ path: info.outputPath("gostop-rematch.png") });
-
-    // 방장이 나가면 참가자는 더 기다리지 않는다.
-    await leaveOnline(host, "← 고스톱");
     await expect(guest.locator("[data-rematch-wait]")).toHaveCount(0);
     expect(errors).toEqual([]);
   },

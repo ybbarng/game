@@ -17,6 +17,7 @@ import {
   useState,
 } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import type { RaceSnapshot } from "@/net/race/types";
 import type { StickerMarks } from "../bridge";
@@ -657,22 +658,23 @@ function CubeRaceView({
       data-cube-version={version}
     >
       {/* 아무도 못 맞춰도 판이 끝나면 결과(모두 DNF)를 보인다 */}
-      {(finishedFirst.length > 0 ||
-        snap.result ||
-        partyLive?.decided ||
-        (myHp !== undefined && partyOut(room.me))) && (
-        <ResultBox
-          room={room}
-          snap={snap}
-          round={round}
-          n={n}
-          local={local}
-          actions={resultActions}
-          splitsOf={(id) => stages.get(id)?.splits ?? []}
-          handicap={handicap}
-          party={hasHp(mode) ? partyLive : undefined}
-        />
-      )}
+      <ResultBox
+        shown={
+          finishedFirst.length > 0 ||
+          !!snap.result ||
+          !!partyLive?.decided ||
+          (myHp !== undefined && !!partyOut(room.me))
+        }
+        room={room}
+        snap={snap}
+        round={round}
+        n={n}
+        local={local}
+        actions={resultActions}
+        splitsOf={(id) => stages.get(id)?.splits ?? []}
+        handicap={handicap}
+        party={hasHp(mode) ? partyLive : undefined}
+      />
 
       {/* 둘러앉은 판(docs/47 9-9): 위 줄·왼쪽 칸·오른쪽 칸에 상대, 가운데에 내 큐브 */}
       <div
@@ -864,24 +866,28 @@ function CubeRaceView({
                     .join(" · ")}
                 </p>
               )}
-            {myLow && (
-              <p
-                role="status"
-                data-cube-hp-warning
-                className="mx-auto rounded-full border border-rose-300/40 bg-rose-400/10 px-3 py-1 text-center text-rose-100 text-xs"
-              >
-                체력이 얼마 안 남았어요 · {Math.ceil(myHp as number)}
-              </p>
-            )}
-            {notice && (phase === "inspect" || waiting) && (
-              <p
-                role="status"
-                data-cube-notice
-                className="text-center text-amber-300 text-xs"
-              >
-                {notice}
-              </p>
-            )}
+            <LiveBox partly className="mx-auto">
+              {myLow && (
+                <p
+                  data-cube-hp-warning
+                  className="rounded-full border border-rose-300/40 bg-rose-400/10 px-3 py-1 text-center text-rose-100 text-xs"
+                >
+                  체력이 얼마 안 남았어요
+                  {/* 줄어들 때마다 읽지 않게 수는 알리지 않는다(체력은 체력바에 있다) */}
+                  <span aria-hidden> · {Math.ceil(myHp as number)}</span>
+                </p>
+              )}
+            </LiveBox>
+            <LiveBox>
+              {notice && (phase === "inspect" || waiting) && (
+                <p
+                  data-cube-notice
+                  className="text-center text-amber-300 text-xs"
+                >
+                  {notice}
+                </p>
+              )}
+            </LiveBox>
             {/* 아이템 줄: 내 아이템·맞은 방해·흑백 화면 짝 표. 늘 같은 높이라 무엇이 떠도 큐브가 밀리지 않는다 */}
             {itemsOn && mine && (
               <div
@@ -907,15 +913,13 @@ function CubeRaceView({
                   onUse={() => room.spendItem()}
                   useKey="Space"
                 />
-                {screen && (
-                  <ItemNotices
-                    notices={screen.notices}
-                    nameOf={(id) => room.playerName(id)}
-                    reduced={reduced}
-                    // 휴대폰은 폭이 모자라 흑백 화면 동안 짝 표를 먼저 보인다
-                    className={screen.gray ? "max-md:hidden" : ""}
-                  />
-                )}
+                <ItemNotices
+                  notices={screen?.notices ?? []}
+                  nameOf={(id) => room.playerName(id)}
+                  reduced={reduced}
+                  // 휴대폰은 폭이 모자라 흑백 화면 동안 짝 표를 먼저 보인다. 화면 읽기 도구에는 그대로 알린다
+                  className={screen?.gray ? "max-md:sr-only" : ""}
+                />
                 {screen?.gray && <GrayLegend colors={settings.colors} />}
                 {hintMove && (
                   <span
@@ -981,6 +985,7 @@ function CubeRaceView({
 }
 
 function ResultBox({
+  shown,
   room,
   snap,
   round,
@@ -991,6 +996,8 @@ function ResultBox({
   handicap,
   party,
 }: {
+  /** 보일 결과가 있다. 없어도 화면 읽기 도구에 알리는 상자는 둔다 */
+  shown: boolean;
   room: CubeRoom;
   snap: RaceSnapshot;
   round: RoundRecord | undefined;
@@ -1086,15 +1093,31 @@ function ResultBox({
     };
   }, [round, room, n]);
 
+  // 결과 상자에는 순위 표와 뒤늦게 붙는 확인 글이 있어, 화면 읽기 도구에는 첫 줄만 알린다
+  const say = (line: string | null, box: ReactNode) => (
+    <>
+      <LiveBox className="sr-only">{line}</LiveBox>
+      {box}
+    </>
+  );
+  if (!shown) return say(null, null);
+
   if (!result && party) {
     const me = room.me;
     const d = party.decided;
     const knocked = party.knockedOut[me] !== undefined;
-    return (
+    const line = d
+      ? d.end === "noDecision"
+        ? "두 기기 기록이 달라 판정하지 않아요"
+        : `${d.winner === me ? "이겼어요" : d.winner ? `${room.playerName(d.winner)} 승` : "승자 없음"} · ${PARTY_END_LABELS[d.end]}`
+      : knocked
+        ? "체력이 0이 되어 탈락했어요"
+        : "";
+    return say(
+      line,
       <div
         data-cube-result="partial"
         data-cube-party-end={d?.end}
-        role="status"
         className={`rounded-xl border px-4 py-2 text-center ${
           d?.winner === me
             ? "border-emerald-400/40 bg-emerald-400/10"
@@ -1102,18 +1125,12 @@ function ResultBox({
         }`}
       >
         <b className={d?.winner === me ? "text-emerald-300" : "text-white/85"}>
-          {d
-            ? d.end === "noDecision"
-              ? "두 기기 기록이 달라 판정하지 않아요"
-              : `${d.winner === me ? "이겼어요" : d.winner ? `${room.playerName(d.winner)} 승` : "승자 없음"} · ${PARTY_END_LABELS[d.end]}`
-            : knocked
-              ? "체력이 0이 되어 탈락했어요"
-              : ""}
+          {line}
         </b>
         <p className="text-white/70 text-xs">
           {d ? "결과를 맞춰 보는 중" : "남은 사람을 보는 중"}
         </p>
-      </div>
+      </div>,
     );
   }
 
@@ -1121,24 +1138,24 @@ function ResultBox({
     const first = snap.peers
       .filter((p) => p.status === "done")
       .sort((a, b) => (a.reported ?? 0) - (b.reported ?? 0))[0];
-    return (
+    const line = `${
+      first?.id === room.me
+        ? "내가 먼저 맞췄어요"
+        : `먼저 맞췄어요: ${room.playerName(first?.id ?? "")}`
+    } · ${formatMs(first?.reported)}`;
+    return say(
+      line,
       <div
         data-cube-result="partial"
-        role="status"
         className="rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-center"
       >
-        <b className="text-emerald-300">
-          {first?.id === room.me
-            ? "내가 먼저 맞췄어요"
-            : `먼저 맞췄어요: ${room.playerName(first?.id ?? "")}`}{" "}
-          · {formatMs(first?.reported)}
-        </b>
+        <b className="text-emerald-300">{line}</b>
         <p className="text-white/70 text-xs">
           {snap.peers.find((p) => p.id === room.me)?.status === "playing"
             ? "맞추는 중"
             : "다른 사람을 기다리는 중"}
         </p>
-      </div>
+      </div>,
     );
   }
 
@@ -1165,13 +1182,13 @@ function ResultBox({
             : mine.status === "forfeit"
               ? "이번 판은 기권했어요"
               : "이번 판은 맞추지 못했어요(DNF)";
-  return (
+  return say(
+    headline,
     <div
       data-cube-result="final"
       data-cube-party-end={hp?.end}
       data-cube-no-decision={result.noDecision ? "" : undefined}
       data-cube-result-mine={mine?.status}
-      role="status"
       className={`flex flex-col gap-1 rounded-xl border px-3 py-2 ${
         solved || !mine
           ? "border-emerald-400/40 bg-emerald-400/10"
@@ -1351,7 +1368,7 @@ function ResultBox({
           {actions}
         </div>
       )}
-    </div>
+    </div>,
   );
 }
 
