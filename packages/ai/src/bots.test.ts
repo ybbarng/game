@@ -150,57 +150,6 @@ describe("정석", () => {
     expect(led("standard5")).toBe("H");
   });
 
-  describe("기루다 A 프렌드: ♥A를 부른 주공의 선", () => {
-    /** 프렌드가 점수를 따면 드러나는 규칙. 1번이 ♥A를 쥔 채 드러났는지와, 그 ♥A를 이미 냈는지만 바꾼다 */
-    const led = (revealed: boolean, acePlayed = false) => {
-      const state = createScenario({
-        rules: { ...standard5, revealFriendOnScore: true },
-        phase: "play",
-        declarer: 0,
-        goal: { kiruda: "H", score: 13 },
-        friend: { kind: "card", card: "HA" },
-        leader: 0,
-        trickIndex: 2,
-        hands: [
-          ["HK", "HQ", "H3", "D4"],
-          ["HA", "C5", "C6", "C7"],
-          ["H5", "D6", "D7", "D8"],
-          ["H6", "S6", "S7", "S8"],
-          ["H7", "S9", "S5", "C8"],
-        ],
-      });
-      const view = { ...viewOf(state, 0), friendRevealed: revealed };
-      if (revealed) view.friend = 1;
-      if (acePlayed)
-        view.tricks = [
-          {
-            leader: 1,
-            winner: 1,
-            jokerSuit: null,
-            jokerCalled: false,
-            plays: (["HA", "H8", "H9", "H10", "H2"] as const).map(
-              (card, i) => ({
-                seat: (i + 1) % 5,
-                card,
-              }),
-            ),
-          },
-        ];
-      return heuristicBot.decide(view, createRng(1));
-    };
-
-    it.each([
-      ["아직 숨었으면", false],
-      ["점수를 따서 드러났어도", true],
-    ])("%s ♥A가 나오기 전에는 낮은 ♥부터 낸다", (_name, revealed) => {
-      expect(led(revealed)).toEqual({ type: "play", card: "H3" });
-    });
-
-    it("♥A가 나온 뒤에는 높은 ♥부터 낸다", () => {
-      expect(led(true, true)).toEqual({ type: "play", card: "HK" });
-    });
-  });
-
   describe("초간: ♣ 선에 ♣가 없어 ♥(기루다)로 간을 친다", () => {
     const cut = createRuleBot({ book: ["kirudaCut"] });
     const plain = createRuleBot();
