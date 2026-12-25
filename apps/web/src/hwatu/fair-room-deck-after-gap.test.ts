@@ -7,6 +7,7 @@ import { expect, it } from "vitest";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
+import { slowWelcome } from "@/net/slow-welcome-fixture";
 
 import {
   type AnyGuest,
@@ -92,18 +93,7 @@ it("방장이 끊긴 줄 모르고 이어 둔 게임에서, 화면을 놓친 참
   expect(cut).toBe(true);
 
   // 참가자가 돌아와, 방장이 환영에 서명하는 동안 제 카드를 내고 더미를 연다
-  const { identity } = host as unknown as { identity: Promise<unknown> };
-  let sign = () => {};
-  const signing = new Promise<void>((resolve) => {
-    sign = resolve;
-  });
-  let asked = false;
-  Object.defineProperty(host, "identity", {
-    get: () => {
-      asked = true;
-      return signing.then(() => identity);
-    },
-  });
+  const { asked, sign } = slowWelcome(host);
   const requests = () =>
     (
       host.fair as unknown as {
@@ -112,7 +102,7 @@ it("방장이 끊긴 줄 모르고 이어 둔 게임에서, 화면을 놓친 참
     ).coordinator.ctxOf(1).requests.length;
   const before = requests();
   net.reconnect("g0");
-  await until(() => asked, "참가자가 돌아옴");
+  await until(asked, "참가자가 돌아옴");
   match.submit(
     minhwatuBeginnerBot.decide(mine() as never, { seed: 1 } as never),
   );
