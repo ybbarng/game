@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { minusOnly } from "@/lib/signed";
 
 /** 화투 셋이 함께 쓰는 합계 표. 게임을 중간에 끝냈을 때(판 도중이든 판이 끝난 화면이든) 판 점수표 대신 지금까지의 합계를 보인다 */
 export function HwatuTotals({
@@ -30,7 +31,7 @@ export function HwatuTotals({
               className={cn(seat === me && "font-bold text-amber-200")}
             >
               <td className="wrap-anywhere py-0.5">{name(seat)}</td>
-              <td className="text-right">{total}점</td>
+              <td className="text-right">{minusOnly(total, 0)}점</td>
             </tr>
           ))}
         </tbody>

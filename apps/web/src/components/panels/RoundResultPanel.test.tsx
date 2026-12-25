@@ -32,7 +32,7 @@ function changesWith(view: PlayerView, startMoney: StartMoney) {
 const changes = (view: PlayerView) =>
   view.order.map((seat) => {
     const change = ((view.money[seat] ?? 0) - 100) * 10;
-    return `${change > 0 ? "+" : ""}${change}`;
+    return change < 0 ? `−${-change}` : `${change > 0 ? "+" : ""}${change}`;
   });
 
 it("판 앞의 돈을 알면 자리마다 바뀐 돈을 적는다", () => {

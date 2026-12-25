@@ -29,6 +29,7 @@ import {
 import type { Commentary, GameKit, KitStats } from "@/game/kit";
 import { hwatuReviewDeals } from "@/hwatu/fair";
 import { obj } from "@/lib/josa";
+import { minusOnly } from "@/lib/signed";
 import { anyRound } from "@/stats/achievements";
 import type { GameRecord, RoundRecord } from "@/stats/records";
 
@@ -273,7 +274,7 @@ export const nyrongppongKit: NyrongppongKit = {
       tally: state.totals.map((total, seat) => ({
         seat,
         label: "",
-        value: `${total}점`,
+        value: `${minusOnly(total, 0)}점`,
       })),
     }),
     describe: (action) => describeAction(action as Action),

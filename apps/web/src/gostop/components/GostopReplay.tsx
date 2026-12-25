@@ -16,6 +16,7 @@ import {
   HwatuHand,
 } from "@/hwatu/components/HwatuLayout";
 import { cn } from "@/lib/cn";
+import { minusOnly } from "@/lib/signed";
 import type { GameArchive } from "@/review/archive";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
@@ -92,7 +93,7 @@ export function GostopReplay({
                   scoreCaptured(state.captured[seat] ?? [], state.rules.gukjin)
                     .total
                 }
-                점 · 합 {state.scores[seat] ?? 0}
+                점 · 합 {minusOnly(state.scores[seat] ?? 0, 0)}
               </span>
             </p>
             <HwatuHand ids={state.hands[seat] ?? []} width={26} />
