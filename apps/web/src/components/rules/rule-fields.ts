@@ -221,7 +221,7 @@ export const BOOL_GROUPS: RuleGroup[] = [
         hint: `${NO_KIRUDA_ALWAYS} 그래서 ♠15 다음에 노기루다 15를 부를 수 있어요.`,
         // 둘이면 가장 높은 공약이 13이다
         two: {
-          hint: `${NO_KIRUDA_ALWAYS} 그래서 ♠8 다음에 노기루다 8을 부를 수 있어요.`,
+          hint: `${NO_KIRUDA_ALWAYS} 그래서 ♠\u00a08 다음에 노기루다 8을 부를 수 있어요.`,
         },
       },
     ],

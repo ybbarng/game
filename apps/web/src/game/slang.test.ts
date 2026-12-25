@@ -60,6 +60,16 @@ describe("마이티 은어(원작 GetGoalString·GetString)", () => {
 });
 
 describe("무늬는 기호로 적고 화면이 표기 방식대로 바꾼다", () => {
+  it("둘이 하는 판의 공약은 카드 ♥8과 다르게, 줄이 갈리지 않는 빈칸으로 띄운다", () => {
+    const eight = { kiruda: "H", score: 8 } as const;
+    expect(goalLabel(eight, 2)).toBe("♥\u00a08");
+    expect(suitText(goalLabel(eight, 2), "name")).toBe("하트\u00a08");
+    expect(suitText(goalLabel(eight, 2), "initial")).toBe("하\u00a08");
+    expect(goalLabel({ kiruda: "NT", score: 7 }, 2)).toBe("노기루다 7");
+    setSlangTerms(true);
+    expect(goalLabel(eight, 2)).toBe("♥\u00a08 (덜트)");
+  });
+
   it("공약과 노기루다", () => {
     expect(goalLabel({ kiruda: "S", score: 13 }, 5)).toBe("♠13");
     expect(goalLabel({ kiruda: "NT", score: 12 }, 5)).toBe("노기루다 12");
