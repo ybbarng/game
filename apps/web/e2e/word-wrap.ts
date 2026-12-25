@@ -193,24 +193,40 @@ export function checkMarkSplits(
 }
 
 /**
- * 카드 무늬 그림과 바로 뒤에 붙은 글자(끗수·조사)가 다른 줄로 떨어진 자리를 찾는다(「◆ / A예요」, 2026-12-22).
+ * 카드 무늬 그림과 바로 뒤에 붙은 글자(끗수·조사)나 바로 앞의 여는 괄호·낫표가 다른 줄로 떨어진 자리를 찾는다(「◆ / A예요」,
+ * 2026-12-22. 「뒤의 「 / ♥A의 무게」」, 2026-12-26).
  * 무늬는 svg이고 무늬 글자는 폭 없이 숨어 있어(`SuitIcon`) 글자만 재는 다른 도우미로는 보이지 않는다.
- * 요소의 최대 폭을 `widths`로 바꿔 가며 잰다. `checked`는 잰 자리 수(0이면 아무것도 지키지 않은 것)
+ * 요소의 최대 폭을 `widths`로 바꿔 가며 잰다. `checked`는 뒤 글자를 잰 자리 수, `opened`는 앞의 여는 것을 잰 자리 수(0이면
+ * 아무것도 지키지 않은 것)
  */
 export function suitSplits(
   locator: Locator,
   widths: readonly number[],
-): Promise<{ checked: number; split: string[] }> {
+): Promise<{ checked: number; opened: number; split: string[] }> {
   return locator.evaluate((el, ws) => {
     const box = el as HTMLElement;
     const split: string[] = [];
     let checked = 0;
+    let opened = 0;
     for (const w of ws) {
       box.style.maxWidth = `${w}px`;
       for (const svg of el.querySelectorAll("svg")) {
         const hidden = svg.nextElementSibling?.firstChild;
         if (!hidden) continue;
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        walker.currentNode = hidden;
+        const before = walker.previousNode();
+        const open = before?.textContent?.at(-1) ?? "";
+        if (before && /[「『(]/.test(open)) {
+          const at = document.createRange();
+          at.setStart(before, (before.textContent ?? "").length - 1);
+          at.setEnd(before, (before.textContent ?? "").length);
+          opened++;
+          if (
+            at.getBoundingClientRect().bottom <= svg.getBoundingClientRect().top
+          )
+            split.push(`${w}px: ${open} / ${hidden.textContent}`);
+        }
         walker.currentNode = hidden;
         const next = walker.nextNode();
         const ch = next?.textContent?.[0] ?? "";
@@ -226,7 +242,7 @@ export function suitSplits(
       }
     }
     box.style.maxWidth = "";
-    return { checked, split };
+    return { checked, opened, split };
   }, widths);
 }
 

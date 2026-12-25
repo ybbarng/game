@@ -172,7 +172,7 @@ const SUIT_LINES: Record<string, string> = {
   "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
   "♠Q를 낼 수밖에 없을 때": "낼 수밖에 없게 만드는 것을",
   "♠Q가 버려지지 않을 카드 고르기": "이 판에서 못 본",
-  "문 슛을 노릴 패": "이 패는",
+  "문 슛을 노릴 패": "평소처럼 높은 카드를 넘겼거나",
   "내가 먹어서 막기": "앞에서 본 판이에요. 지호가",
 };
 
@@ -395,6 +395,8 @@ async function gluedAtAnyWidth(
   await reaches(line, 320, what);
   const suits = await suitSplits(line, everyPixel(120, 320));
   expect(suits.split).toEqual([]);
+  // 여는 낫표 바로 뒤에 무늬가 오는 문단(「뒤의 「♥A의 무게」에서」)을 실제로 쟀는지
+  if (title === "문 슛을 노릴 패") expect(suits.opened).toBeGreaterThan(0);
   return suits.checked;
 }
 
