@@ -66,28 +66,31 @@ function game<Rules, State, View, Action, Event, Extra>(
   rules: Rules,
   store: { setState(state: never): void },
   screen: ReactElement,
+  /** 첫 화면으로 볼 단계(없으면 게임을 시작한 때) */
+  from?: string,
 ) {
   let { state } = kit.createMatch(rules, 1);
-  const seat = kit.pendingSeats(state)[0] as number;
   const take = (who: number, action: Action) => {
     const outcome = kit.step(state, who, action);
     if (!outcome.ok) throw new Error(outcome.error);
     state = outcome.state;
   };
-  const names = Array.from({ length: kit.playerCount(rules) }, (_, i) =>
-    i === seat ? "철수" : `친구${i}`,
-  );
   /** 그 단계가 될 때까지 컴퓨터끼리 둔다 */
   const playTo = (phase: string) => {
     const bot = kit.botFor?.(0);
     for (let i = 0; ; i++) {
-      const view = kit.viewOf(state, seat) as { phase: string };
+      const view = kit.viewOf(state, 0) as { phase: string };
       if (view.phase === phase) return;
       const who = kit.pendingSeats(state)[0] as number;
       const seen = kit.viewOf(state, who);
       take(who, bot?.decide(seen, { seed: i }) as Action);
     }
   };
+  if (from) playTo(from);
+  const seat = kit.pendingSeats(state)[0] as number;
+  const names = Array.from({ length: kit.playerCount(rules) }, (_, i) =>
+    i === seat ? "철수" : `친구${i}`,
+  );
   return {
     screen,
     playTo,
@@ -147,6 +150,8 @@ const GAMES: Record<string, Open> = {
       { ...galaxy.STANDARD_RULES, ...time },
       useGalaxy,
       <GalaxyGame onExit={onExit} />,
+      // 그 앞은 주사위 비밀 값을 기기끼리 주고받는 단계다
+      "turn",
     ),
   민화투: () =>
     game(
@@ -195,8 +200,8 @@ const GAMES: Record<string, Open> = {
 /** 끝난 뒤에도 쓰는 단추. 은하의 반응과 칸 설명도 보기만 하는 것이다 */
 const STAYS =
   /^(← |처음으로|게임 목록|채팅|설정|점수판|나가기|보내기)|반응 보내기|✦|우주국|소행성대|관측지|혜성/;
-/** 차례를 알리거나 두라고 하는 글. 은하는 주사위 단추가 켜지기 전이라 「잠깐만요.」다 */
-const ASKS = /내 차례|(고르|누르|정하)세요|넘길 카드|잠깐만요|기다리는 중/;
+/** 차례를 알리거나 두라고 하는 글 */
+const ASKS = /내 차례|(고르|누르|정하)세요|넘길 카드|기다리는 중/;
 /** 화면 글과 판(그림)의 이름 */
 const text = () =>
   [
