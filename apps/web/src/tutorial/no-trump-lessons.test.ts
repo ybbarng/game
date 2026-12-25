@@ -39,6 +39,7 @@ import {
   type EndState,
   type Move,
   movesOf,
+  playMove,
 } from "./endgame-solver-suite";
 import { LESSONS } from "./lessons";
 import { ME, RECORD_RULES, replayGame } from "./mighty-record";
@@ -86,6 +87,9 @@ const MONEY = STEPS.flatMap((s) => {
   const data = NO_TRUMP_MONEY_DATA.get(s);
   return s.kind === "quiz" && data ? [[data.payer, s, data] as const] : [];
 });
+
+/** 수순 글의 카드를 낸 차례로 */
+const movesIn = (line: string) => line.split(" ").filter((c) => c !== "/");
 
 /** 모든 설명 쪽 글 */
 const TOLD = STEPS.flatMap((s) => (s.kind === "explain" ? s.body : [])).join(
@@ -140,11 +144,12 @@ describe("쪽이 말하는 자리와 판이 같다", () => {
         expect(aloneInSuit(s, answer)).toBe(true);
         expect(winners(scene)[0]).toBe(ME);
         break;
-      // 이길 수 있는데 지고, 그다음 턴에 선을 되찾아 마지막 턴도 이긴다
+      // 이길 수 있는데 지고, 그다음 턴에 내가 선을 되찾아 마지막 턴도 우리 편이 이긴다
       case "back":
         expect(sureWins(s).length).toBeGreaterThan(0);
         expect(ours(winners(scene)[0])).toBe(false);
-        expect(winners(scene).slice(1)).toEqual([ME, ME]);
+        expect(winners(scene)[1]).toBe(ME);
+        expect(ours(winners(scene)[2])).toBe(true);
         break;
       // 주공에게 없는 무늬로 같은 야당이 이기고, 나는 꼭 이길 카드가 없다
       case "away":
@@ -482,6 +487,55 @@ describe("풀이 글", () => {
           seen++;
         }
     expect(seen).toBeGreaterThan(0);
+  });
+
+  it("다르게 낸 뒤로는 아무도 공약(런)의 결과를 뒤집는 실수를 하지 않는다", () => {
+    let seen = 0;
+    for (const { problem } of QUIZZES)
+      for (const [move, all] of Object.entries(problem.detours ?? {}))
+        for (const { line } of all) {
+          const main = movesIn(problem.lines[move] as string);
+          const cards = movesIn(line);
+          const turned = cards.findIndex((c, i) => c !== main[i]);
+          const kept = (s: EndState) =>
+            new EndReader().value(s) >= goalOf(problem);
+          let s = sceneState(problem);
+          for (const [i, card] of cards.entries()) {
+            const played = movesOf(s).find((m) => moveKey(m) === card) as Move;
+            const next = playMove(s, played);
+            if (i > turned) expect(kept(next), `${line} ${card}`).toBe(kept(s));
+            s = next;
+          }
+          seen++;
+        }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  // 여당이 더 버틸 수 있는데 일찍 진 수순을 보이면 「그럼 이렇게 내면?」에 답하지 못한다
+  it("런을 막는 정답에 여당이 다르게 낸 수순은 마지막 턴까지 버틴 수순이다", () => {
+    let seen = 0;
+    for (const { problem, state } of QUIZZES) {
+      if (problem.concept !== "stop") continue;
+      for (const { line } of problem.detours?.[problem.answer] ?? []) {
+        const won = playedOut(problem.game, line)
+          .round.tricks.slice(state.trickIndex)
+          .map((t) => state.ruling[t.winner as number]);
+        expect(won, line).toEqual([true, true, false]);
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("공약을 이미 지켰다고 말하지 않는다: 보이는 판은 모두 아직 공약에 모자란다", () => {
+    for (const [name, , scene] of SCENES) {
+      const { round } = replayGame(scene.game);
+      expect(sceneState(scene).taken, name).toBeLessThan(
+        round.goal?.score as number,
+      );
+    }
+    for (const text of [TOLD, ...WHYS.map(([why]) => why)])
+      expect(text).not.toMatch(/공약은? 이미|이미 공약/);
   });
 
   it.each(PAGES)("%s 설명이 말하는 사람·카드·턴·장수도 그렇다", (page) => {
