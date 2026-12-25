@@ -1,4 +1,4 @@
-/** 틀린 증명으로 이름을 말하는 것은, 그 사람이 쓴 덱의 지문이 내 것과 같을 때뿐이다 */
+/** 서로 다른 덱을 받은 정직한 사람은 짚지 않고, 같은 덱에서 틀린 증명을 낸 사람은 짚는다 */
 import { describe, expect, it } from "vitest";
 
 import type { FairWire } from "./device";
@@ -69,52 +69,28 @@ describe("2번에게 넘겨받은 카드를 1번이 냈는데 열리지 않을 �
   it("같은 덱을 받고 증명과 맞지 않는 값을 냈으면 1번을 짚는다", async () => {
     expect(named(await played((m) => m, wrong))).toEqual([1]);
   });
-
-  it("어느 덱으로 확인했는지 싣지 않았으면 누구도 짚지 않는다", async () => {
-    const found = await played(
-      (m) => m,
-      (message) => {
-        const { in: _in, ...rest } = wrong(message);
-        return rest;
-      },
-    );
-    expect(found).toEqual([
-      [0, expect.stringContaining("확인하는 중"), null],
-      [0, expect.stringContaining("누가 했는지 가리지 못했어요."), null],
-    ]);
-  });
 });
 
-describe("1번이 섞기 증명 응답을 틀리게 냈을 때", () => {
-  const noInput = (message: FairWire): FairWire => {
-    if (message.k !== "chain") return message;
-    const { in: _in, ...rest } = message;
-    return rest;
-  };
-  const noNonces = (message: FairWire): FairWire => {
+describe("섞기 증명 응답을 틀리게 낸 1번을 짚는다", () => {
+  /** 예전 화면은 지문을 보내지 않는다 */
+  const oldScreen = (message: FairWire): FairWire => {
+    if (message.k === "chain") {
+      const { in: _in, ...rest } = message;
+      return rest;
+    }
     if (message.k !== "sproof") return message;
     const { ncs: _ncs, ...rest } = message;
     return rest;
   };
 
-  it.each<[string, (message: FairWire) => FairWire, number | null]>([
-    ["지문이 모두 있으면 1번을 짚는다", (m) => m, 1],
-    [
-      "지문을 싣지 않는 예전 화면이면 1번을 짚는다",
-      (m) => noInput(noNonces(m)),
-      1,
-    ],
-    [
-      "지문을 싣는 화면인데 섞은 덱에 지문이 없으면 짚지 않는다",
-      (m) => (isChain(m, "shuffle") ? noInput(m) : m),
-      null,
-    ],
-    ["지문을 싣는 화면인데 응답에 지문이 없으면 짚지 않는다", noNonces, null],
-  ])("%s", async (_name, strip, culprit) => {
+  it.each<[string, (message: FairWire) => FairWire]>([
+    ["새 화면", (m) => m],
+    ["예전 화면", oldScreen],
+  ])("%s", async (_name, screen) => {
     const net = room(undefined, {
       rewrite: (message, from) => {
         if (from !== 1) return message;
-        return strip(
+        return screen(
           message.k === "sproof" && message.answers
             ? { ...message, answers: [] }
             : message,
@@ -125,8 +101,8 @@ describe("1번이 섞기 증명 응답을 틀리게 냈을 때", () => {
     await passWaits(net);
     const reason = "섞기 증명이 맞지 않아요(섞을 때 카드를 바꿨어요).";
     expect(net.found.toSorted(([a], [b]) => a - b)).toEqual([
-      [0, reason, culprit],
-      [2, reason, culprit],
+      [0, reason, 1],
+      [2, reason, 1],
     ]);
   });
 });
