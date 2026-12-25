@@ -87,9 +87,11 @@ export function endOnlineSession(): void {
 
 const tokenKey = (room: string) => `mighty-room-${room}`;
 
-interface SavedSeat {
+export interface SavedSeat {
   token: string;
   secret: string;
+  /** 이 자리를 한 탭에서만 쓰려고 붙인 이름(`seat-hold.ts`). 탭을 복제하면 같다. 이것을 남기기 전 화면이면 없다 */
+  id?: string;
   /** 시작할 때 들은 값(`GuestRoom.keptStart`). 남기지 못했으면 없다 */
   startFacts?: StartFacts | null | undefined;
   /** 첫 판을 나누다 접은 게임들(`GuestRoom.folds`). 이것을 남기기 전 화면이면 없다 */
@@ -107,12 +109,21 @@ export function loadSeatToken(room: string, host?: string): SavedSeat | null {
     const raw = sessionStorage.getItem(tokenKey(room));
     const saved = raw ? (JSON.parse(raw) as SavedSeat) : null;
     if (!saved?.host || !host || saved.host === host) return saved;
-    sessionStorage.removeItem(tokenKey(room));
-    fairStoreFor(room).clear();
+    clearSeatToken(room);
     return null;
   } catch {
     return null;
   }
+}
+
+/** 이 탭에 남긴 자리와 보낸 행동을 지운다. 새 손님으로 들어간다 */
+export function clearSeatToken(room: string): void {
+  try {
+    sessionStorage.removeItem(tokenKey(room));
+  } catch {
+    // 저장소를 쓸 수 없으면 지울 것도 없다.
+  }
+  fairStoreFor(room).clear();
 }
 
 export function saveSeatToken(room: string, value: SavedSeat): void {
