@@ -80,7 +80,10 @@ export interface FairReplayGame {
   standing?(view: unknown): unknown;
   /** 판이 끝나는 걸음 전에 열쇠를 모두 여는 게임(나이롱뽕·원카드)만 둔다 */
   ending?: EndingRules;
-  /** 패 없이 만든 게임 첫 상태(첫 판도 열리지 않았을 때 견줄 쌓인 값. 시작할 때 점수는 패와 상관없다) */
+  /**
+   * 진짜 패를 모르고 만든 게임 첫 상태(첫 판도 열리지 않았을 때 견줄 쌓인 값). 나누자마자 판이 끝나는 패(고스톱 총통)면
+   * 점수가 이미 났으니, 판이 끝나지 않은 상태여야 한다
+   */
   initial?(rules: unknown, seed: number): unknown;
 }
 
