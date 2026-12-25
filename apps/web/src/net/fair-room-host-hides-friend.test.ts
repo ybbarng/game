@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { FRIEND_ANSWERED, FRIEND_HIDDEN } from "@game/fair-play";
+import { FRIEND_ANSWERED, FRIEND_UNSURE } from "@game/fair-play";
 import { type Card, presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,7 +21,7 @@ const HOST_HIDES_FRIEND_SEED = "c";
 // 한 판을 끝까지 두어야 드러나 오래 걸려, 다른 부정 시험과 파일을 나눠 동시에 돈다
 describe("멘탈 포커 온라인 대전", () => {
   describe("고친 프로그램으로 부정하는 방장(참가자는 정상)", () => {
-    it("프렌드 숨기기: 정직한 프렌드가 「맞다」고 답했는데 방장이 숨기면 그 프렌드 기기는 방장을, 다른 참가자 기기는 그 프렌드를 짚는다", async () => {
+    it("프렌드 숨기기: 정직한 프렌드가 「맞다」고 답했는데 방장이 숨기면 그 프렌드 기기는 방장을 짚고, 다른 참가자 기기는 누구도 짚지 않는다", async () => {
       const { host, guests, incidents } = await setup(
         presetRules("gyeonggi5"),
         2,
@@ -60,8 +60,8 @@ describe("멘탈 포커 온라인 대전", () => {
       };
       // 프렌드 본인 기기는 자기가 「맞다」고 답한 것을 안다: 방장 탓이다.
       expect(await verdicts(friendSeat)).toEqual([[0, FRIEND_ANSWERED]]);
-      // 다른 기기는 받은 화면만 보아 가리지 못한다(docs/13 8절 「남은 한계」): 지금처럼 그 프렌드를 짚는다.
-      expect(await verdicts(otherSeat)).toEqual([[friendSeat, FRIEND_HIDDEN]]);
+      // 다른 기기는 「맞다」고 한 것을 직접 들어 프렌드를 짚지 않는다. 방장 탓인지, 답이 방장에게 늦었는지는 모른다.
+      expect(await verdicts(otherSeat)).toEqual([[null, FRIEND_UNSURE]]);
     });
   });
 });

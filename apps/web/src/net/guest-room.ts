@@ -6,6 +6,7 @@ import type {
   LateView,
   PartySnapshot,
   SeededTestRandom,
+  ToldQuery,
 } from "@game/fair-play";
 import {
   type Clock,
@@ -35,6 +36,7 @@ import { serializeDeals } from "@/review/replay";
 import {
   HOST_LEFT_UNREAD,
   type HostLeft,
+  joinUnchecked,
   OWN_OFFLINE_UNREAD,
 } from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
@@ -84,7 +86,7 @@ import {
   tagFair,
   untagFair,
 } from "./protocol";
-import { type Rejection, refutes } from "./rejection";
+import { type Rejection, refutes, tellsRejectAt } from "./rejection";
 import {
   changedCommitment,
   holdStart,
@@ -412,11 +414,11 @@ export class RemoteMatch<
   /**
    * 보낸 행동이 거절됐다. 결과를 기다리는 행동의 거절이 아니면(같은 거절이 두 번 왔거나, 이미 기록에 들어간 행동의 거절)
    * 보낸 목록을 그대로 두고 false: 받아들이면 기록에 든 행동이 보낸 목록에서 빠진다. `mine`을 모르는 옛 방장이면 다른 사람의
-   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황(예전 판 방장이면 없다)
+   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황
    */
   rejected(
+    claim: Pick<Rejection, "at" | "why" | "refuted">,
     nth?: number,
-    claim?: Pick<Rejection, "at" | "why" | "refuted">,
     id?: string,
   ): boolean {
     if (this.mine !== null && !this.inFlight) return false;
@@ -424,14 +426,13 @@ export class RemoteMatch<
     if (id !== undefined && id !== this.outbox.at(-1)?.id) return false;
     const refused = this.outbox.pop();
     if (!refused) return false;
-    if (claim)
-      this.rejections.push({
-        action: refused.action,
-        before: this.outbox.length,
-        saw: refused.saw,
-        screen: refused.screen,
-        ...claim,
-      });
+    this.rejections.push({
+      action: refused.action,
+      before: this.outbox.length,
+      saw: refused.saw,
+      screen: refused.screen,
+      ...claim,
+    });
     this.settle();
     return true;
   }
@@ -577,6 +578,8 @@ export interface FairSaved {
   foundIncident?: Incident;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
+  /** 마이티: 방장에게 답해 준 물음(없었거나 예전 판이 남긴 것에는 없다) */
+  told?: readonly ToldQuery[];
 }
 
 /**
@@ -651,6 +654,7 @@ const IN_ORDER: ReadonlySet<string> = new Set([
   "reshuffle",
   "all",
   "log",
+  "query",
 ]);
 
 /** 자리를 모르는 연결 하나에서 맡아 두는 멘탈 포커 메시지 수. 여섯 게임에서 새로고침한 참가자가 처음 보낸 것은 열한 개까지였다 */
@@ -1472,11 +1476,13 @@ export class GuestRoom<
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
       ...(saved?.released ? { released: saved.released } : {}),
+      ...(saved?.told ? { told: saved.told } : {}),
       onRelease: () => {
         if (live()) this.persistFair();
       },
       sentByMe: (action: unknown) => this.sentByMe(action),
       hostPromises: () => !hostIsOutdated(this.lobby),
+      hostLink: () => this.lastHostId,
       // 방장은 앉아 있는 사람이 다시 들어오겠다고 해도 그 사람이 놓친 것을 모두 다시 보낸다.
       onKeysMissing: () => {
         if (live() && this.hostId !== null) void this.sendJoin(this.hostId);
@@ -1823,6 +1829,9 @@ export class GuestRoom<
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
+        : {}),
+      ...(this.fair?.toldQueries?.length
+        ? { told: this.fair.toldQueries }
         : {}),
     });
   }
@@ -2391,13 +2400,17 @@ export class GuestRoom<
           this.lobby &&
           !hostIsOutdated(this.lobby)
         ) {
+          const { fair } = this.lobby;
+          // 암호화방의 화면은 지난 사건(`fpHistory`)과 지금 화면으로 다시 온다.
+          const screen = (m: HostMessage<View, Event, ActionT>) =>
+            fair && m.t === "snapshot" && !m.resync;
           const again = (m: unknown) =>
             isFairMessage(m) &&
             IN_ORDER.has(m.k) &&
             fairGameOf(m) <= this.gameNo;
           this.heldFromHost.set(
             from,
-            held.filter((m, i) => i >= before || !again(m)),
+            held.filter((m, i) => i >= before || !(again(m) || screen(m))),
           );
         }
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
@@ -2524,7 +2537,6 @@ export class GuestRoom<
         const { match } = this;
         const last = match?.sent.at(-1) ?? null;
         const refused = match?.rejected(
-          message.nth,
           typeof message.at === "number"
             ? {
                 at: message.at,
@@ -2539,7 +2551,8 @@ export class GuestRoom<
                   hostStopped: this.hostStopped,
                 }),
               }
-            : undefined,
+            : { at: null, refuted: tellsRejectAt(this.startFacts) },
+          message.nth,
           message.id,
         );
         if (refused) this.fair?.sending?.(null);
@@ -2679,9 +2692,7 @@ export class GuestRoom<
       verdict.ok && this.startUnheard
         ? {
             ...verdict,
-            unchecked: [START_UNHEARD, verdict.unchecked ?? ""]
-              .join(" ")
-              .trim(),
+            unchecked: joinUnchecked(START_UNHEARD, verdict.unchecked) ?? "",
           }
         : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
@@ -2887,7 +2898,7 @@ export class GuestRoom<
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return this.passed(
       this.endOf(log, last),
-      verdict.unchecked ?? input.unchecked,
+      joinUnchecked(verdict.unchecked, input.unchecked),
     );
   }
 
@@ -3235,9 +3246,7 @@ export class GuestRoom<
         : null;
     return this.passed(
       this.endOf(log, this.kit.viewOf(state, this.seat)),
-      [doubt, forgotten ? MOVES_LOST : null, unchecked]
-        .filter(Boolean)
-        .join(" ") || undefined,
+      joinUnchecked(doubt, forgotten ? MOVES_LOST : null, unchecked),
     );
   }
 }

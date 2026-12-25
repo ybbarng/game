@@ -22,7 +22,7 @@ export interface LobbySeat {
 
 /**
  * 방장과 참가자가 주고받는 약속의 번호. 2부터 방장은 판을 끝내는 걸음을 약속하고(`EndPromise`), 앞 게임의 끝에 게임
- * 번호를 싣는다
+ * 번호를 싣고, 거절에 그때의 기록 길이를 싣는다(`tellsRejectAt`)
  */
 const ROOM_PLAN = 2;
 
