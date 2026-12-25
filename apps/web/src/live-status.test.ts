@@ -16,10 +16,6 @@ type Kept = Record<string, readonly [count: number, why: string]>;
 
 const BORN: Kept = {
   "./components/FairLine.tsx": [1, "방에 들어올 때부터 있고 글만 바뀐다"],
-  "./components/RoomScreen.tsx": [
-    3,
-    "대기실의 연결·옛 방장·바뀐 옵션 알림. 이 파일을 고치는 다른 PR 뒤에 상자를 먼저 두도록 고친다",
-  ],
   "./review/ReplayView.tsx": [1, "다시 보기를 여는 동안 있고 글만 바뀐다"],
   "./stardraw/components/StardrawApp.tsx": [
     1,

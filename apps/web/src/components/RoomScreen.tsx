@@ -14,6 +14,7 @@ import { FairLine, RoomKindPicker } from "@/components/FairLine";
 import { HIT_AREA } from "@/components/hit-area";
 import { InviteLink } from "@/components/InviteLink";
 import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { useLobbyChange } from "@/components/lobby-change";
 import {
   NameForm,
@@ -802,25 +803,21 @@ export function RoomScreen<
 
         {phase === "lobby" && lobby && (
           <>
-            {(reconnecting || hostLeft) && (
-              <p
-                role="status"
-                className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm"
-              >
-                {hostLeft
-                  ? HOST_LEFT_TEXTS[hostLeft].lobby
-                  : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
-              </p>
-            )}
-            {!isHost && hostIsOutdated(lobby) && (
-              <p
-                role="status"
-                className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm"
-              >
-                방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
-                방장이 새로고침해야 해요.
-              </p>
-            )}
+            <LiveBox partly className="flex flex-col gap-4">
+              {(reconnecting || hostLeft) && (
+                <p className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm">
+                  {hostLeft
+                    ? HOST_LEFT_TEXTS[hostLeft].lobby
+                    : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
+                </p>
+              )}
+              {!isHost && hostIsOutdated(lobby) && (
+                <p className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm">
+                  방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
+                  방장이 새로고침해야 해요.
+                </p>
+              )}
+            </LiveBox>
             {isHost && (
               <InviteLink
                 link={link}
@@ -828,29 +825,25 @@ export function RoomScreen<
                 shareTitle={game.shareTitle}
               />
             )}
-            {foldedLine && (
-              <p
-                role="status"
-                className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere"
-              >
-                <KeepJosa text={foldedLine} />
-              </p>
-            )}
-            {told && !starting && (
-              <p
-                role="status"
-                className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere"
-              >
-                <KeepJosa
-                  text={
-                    // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
-                    noFriend
-                      ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
-                      : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
-                  }
-                />
-              </p>
-            )}
+            <LiveBox partly className="flex flex-col gap-4">
+              {foldedLine && (
+                <p className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm">
+                  <KeepJosa text={foldedLine} />
+                </p>
+              )}
+              {told && !starting && (
+                <p className="rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm">
+                  <KeepJosa
+                    text={
+                      // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
+                      noFriend
+                        ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
+                        : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
+                    }
+                  />
+                </p>
+              )}
+            </LiveBox>
             {/* 시작을 알린 뒤에는 방이 규칙과 방 종류를 바꾸지 않는다(`HostRoom.told`) */}
             <fieldset
               disabled={told || starting}
