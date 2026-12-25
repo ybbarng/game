@@ -129,6 +129,8 @@ export interface HostRoomOptions<
   fair?: { group: GroupName };
   /** 방장 새로고침에 대비해 방과 진행을 남길 곳 */
   store?: HostStore;
+  /** 방을 닫고 남긴 것까지 지운 뒤에 한 번 부른다. 이때부터 다른 탭이 이 방을 열어도 된다 */
+  onClosed?: () => void;
   /** 새로고침 전에 남긴 방(`store.load()`). 있으면 그 방을 이어 간다 */
   restore?: HostRestore;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
@@ -258,6 +260,7 @@ export class HostRoom<
   /** 남길 서명 열쇠(내보내기가 비동기라 받아 둔다) */
   private identityJwk: JsonWebKey | null = null;
   private store: HostStore | null;
+  private readonly onClosed: (() => void) | undefined;
   /** 이 판 시드 */
   private seed: number | null = null;
   /** 한 판 더로 치운 앞 게임의 끝 기록 길이. 그 게임의 행동이 늦게 닿으면 이 상태에서 거절한다 */
@@ -332,6 +335,7 @@ export class HostRoom<
     this.botNames = options.botNames ?? [];
     this.fairOption = options.fair ?? null;
     this.store = options.store ?? null;
+    this.onClosed = options.onClosed;
     const restore = options.restore?.saved ?? null;
     this.testRandom = options.testRandom ?? null;
     this.hostSecret =
@@ -1935,6 +1939,7 @@ export class HostRoom<
     // 세던 컴퓨터 수는 버린다(워커 계산을 멈춘다).
     this.match?.dispose();
     this.forget();
+    this.onClosed?.();
   }
 
   private audited = false;
