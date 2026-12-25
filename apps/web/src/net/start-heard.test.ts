@@ -244,7 +244,7 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
     ]);
   });
 
-  it("새 게임에 함께하지 못한 사람은 방장이 새로고침한 뒤에 돌아와도 새 사람으로 앉히지 않는다", async () => {
+  it("새 게임에 함께하지 못한 사람은 방장이 새로고침한 뒤에 돌아와도 앞 게임을 확인한 결과부터 듣고 앉는다", async () => {
     const store = memoryHostStore();
     const tab = reloadTab(store);
     const room = await openRoom({ store: tab.store });
@@ -280,10 +280,12 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
       secret,
       ...(startFacts !== undefined ? { startFacts } : {}),
     });
-    let full = 0;
-    again.on("full", () => full++);
-    await until(() => full > 0);
-    expect(host.lobby().seats[1]?.kind).toBe("bot");
+    const heard: unknown[] = [];
+    again.on("audit", (result) => heard.push(result));
+    again.on("full", () => heard.push("자리 없음"));
+    await until(() => again.seat !== null && again.gameNo === 2);
+    expect(heard).toEqual([{ ok: true }]);
+    expect(host.lobby().seats[1]?.kind).toBe("guest");
     host.close();
   });
 

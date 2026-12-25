@@ -217,6 +217,49 @@ describe("방 화면: 게임을 마친 뒤 한 판 더를 준비하는 방장이
     expect(verdict()).toEqual(before);
   });
 
+  it("자리를 잃었다가 그다음 한 판 더에 다시 앉으면, 앞 게임 결과를 지우고 새 대국을 연다", async () => {
+    const network = net.current as MemoryNetwork;
+    const host = await finished();
+    network.disconnect("guest");
+    await until(() => host.lobby().seats[1]?.connected === false, "끊김");
+    const alone = resultOf(host.rematch());
+    await until(() => host.match === null, "준비");
+    host.kick(1);
+    await alone;
+    // 내보낸 것이 아니라 다른 친구가 그 자리에 앉아 한 게임을 한 방이다
+    (host as unknown as { kickedTokens: Set<string> }).kickedTokens.clear();
+    const other = new GuestRoom({
+      kit: omokKit,
+      transport: network.join("other"),
+      clock,
+      name: "다른 친구",
+      token: null,
+      testRandom: roomRandom("host-back").guest(1),
+    });
+    await until(() => other.seat !== null, "다른 친구");
+    expect(await resultOf(host.rematch())).toBe("시작");
+    network.reconnect("guest");
+    await until(() => useRematch.getState().role === "left", "자리를 잃음");
+    const last = omokSession.guest?.match;
+    host.abandon();
+    other.leave();
+    const again = resultOf(host.rematch());
+    await until(() => useRematch.getState().role === "guest", "다시 앉음");
+    expect(verdict()).toBeNull();
+    expect(await again).toBe("시작");
+    await until(() => {
+      const match = omokSession.guest?.match;
+      return match != null && match !== last;
+    }, "새 대국");
+    expect(useOmok.getState()).toMatchObject({
+      host: omokSession.guest?.match,
+      hostLeft: false,
+      reconnecting: false,
+      invalid: null,
+      notice: null,
+    });
+  });
+
   const ALARM = { seat: 0, reason: "섞기 증명이 맞지 않아요.", own: true };
 
   /** 새 게임의 시작을 듣고 알림을 본 화면. 방장은 이 참가자의 답을 기다린다 */

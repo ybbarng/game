@@ -168,6 +168,8 @@ type JoinRequest = [
   used: boolean,
   /** 접은 게임을 아는 화면이다 */
   folds: boolean,
+  /** 자리를 잃은 뒤 부르면 다시 청하는 화면이다 */
+  returns: boolean,
   /** 다시 보내지 않아도 되는 섞기 번호 */
   have: readonly unknown[],
 ];
@@ -890,6 +892,7 @@ export class HostRoom<
     this.store?.clear();
     this.send({ t: "rematch", gameNo: this.gameNo });
     this.broadcastLobby();
+    this.callBack();
     await this.waitForCommits();
     this.stopIfClosed();
     this.heard.clear();
@@ -1059,6 +1062,7 @@ export class HostRoom<
         this.leaveBehind(seat, guest);
     this.send({ t: "rematch", gameNo: this.gameNo, folded });
     this.broadcastLobby();
+    this.callBack();
     this.stopDealing?.(new FoldedStart(notice));
   }
 
@@ -1279,16 +1283,18 @@ export class HostRoom<
         const coming = (g: GuestSeat) =>
           g.peerId === null ? this.justDropped(g) : g.commit === "";
         // 약속을 내고 끊긴 사람은 다른 친구가 준비됐으면 더 기다리지 않는다
-        const all = !guests.some(
-          (g) => coming(g) && (g.commit === "" || !this.ready()),
-        );
+        const all =
+          this.called.size === 0 &&
+          !guests.some((g) => coming(g) && (g.commit === "" || !this.ready()));
         if (
           this.closed ||
           all ||
           this.clock.now() - started > this.recommitTimeoutMs
-        )
+        ) {
+          // 부른 사람은 한 번만 기다린다
+          this.called.clear();
           resolve();
-        else setTimeout(check, 20);
+        } else setTimeout(check, 20);
       };
       check();
     });
@@ -2166,6 +2172,7 @@ export class HostRoom<
           typeof message.nonce === "string" ? message.nonce : null,
           message.used === true,
           message.folds === true,
+          message.returns === true,
           Array.isArray(message.have) ? message.have : [],
         ]);
         if (queued) break;
@@ -2353,12 +2360,44 @@ export class HostRoom<
    * 처리해 그사이 자리가 늘지 않고, 한 판 더는 게임이 끝나야 다시 누를 수 있어 되풀이는 끝난다
    */
   private async onJoin(...request: JoinRequest): Promise<void> {
+    const [peerId, , proof, , , , , returns] = request;
     while (!(await this.answerJoin(...request)));
+    this.called.delete(peerId);
+    // 토큰이 있으면 앞서 앉은 적이 있다
+    const satBefore = proof !== null || this.seatOf(peerId) !== null;
+    if (returns && satBefore && !this.gone.has(peerId))
+      this.returners.add(peerId);
+  }
+
+  /** 이 방에 앉은 적이 있고 부르면 다시 청하는 연결 */
+  private readonly returners = new Set<string>();
+  /** 불렀지만 아직 다시 청하지 않은 연결 */
+  private readonly called = new Set<string>();
+
+  /** 자리를 잃은 채 이어져 있는 사람을 새 게임에 부른다 */
+  private callBack(): void {
+    this.called.clear();
+    for (const peerId of this.returners) {
+      if (this.seatOf(peerId) !== null || this.kickedPeers.has(peerId))
+        continue;
+      this.called.add(peerId);
+      this.send({ t: "comeBack" }, peerId);
+    }
   }
 
   /** 입장 요청에 답한다. 기다리는 사이 자리가 바뀌어 다시 봐야 하면 false */
   private async answerJoin(
-    ...[peerId, name, proof, commitHash, nonce, used, folds, have]: JoinRequest
+    ...[
+      peerId,
+      name,
+      proof,
+      commitHash,
+      nonce,
+      used,
+      folds,
+      ,
+      have,
+    ]: JoinRequest
   ): Promise<boolean> {
     const game = this.gameNo;
     const kicks = this.kickedTokens.size;
@@ -2373,6 +2412,7 @@ export class HostRoom<
     // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않고 답도 하지 않는다(gone 설명)
     if (this.gone.has(peerId)) return true;
     if (kickedToken !== null) {
+      this.kickedPeers.add(peerId);
       const left = this.leftBehind.get(kickedToken);
       // 앞 게임의 끝을 받지 못했다
       if (left?.ending.commit === commitHash) {
@@ -2429,9 +2469,10 @@ export class HostRoom<
     }
     for (const [token, left] of this.leftBehind)
       if (await matches(token)) {
-        // 접은 게임에 있던 사람은 같은 토큰으로 다시 앉힌다. 접었다는 것부터 듣고 새 약속을 낸다.
+        // 다음 게임을 시작하기 전이면 같은 토큰으로 다시 앉힌다. 앞 게임의 끝부터 듣고 새 약속을 낸다. 접은 게임은 그것을
+        // 아는 화면만 앉힌다.
         const comesBack = () =>
-          folds && left.ending.folded !== undefined && !this.told
+          (folds || !left.ending.folded) && !this.told
             ? this.freeSeat()
             : undefined;
         const seat = comesBack();
@@ -2638,6 +2679,8 @@ export class HostRoom<
 
   /** `quit`이면 스스로 나간 것이다(끊긴 것이 아니다) */
   private onPeerLeave(peerId: string, quit = false): void {
+    this.returners.delete(peerId);
+    this.called.delete(peerId);
     // 나간다는 말은 연결이 끊긴 것보다 늦게 닿을 수 있다.
     const left = [...this.guests].find(
       ([, g]) =>

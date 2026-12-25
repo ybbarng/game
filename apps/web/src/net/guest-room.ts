@@ -740,6 +740,8 @@ export class GuestRoom<
   private commitHash: Promise<string>;
   /** 방장이 내보냈으면 그 뒤 메시지는 받지 않는다 */
   private kicked = false;
+  /** 자리가 없다고 들었다(`full`). 다시 앉으면 푼다 */
+  private seatLost = false;
   /** 방장이 방을 닫는다고 알렸다 */
   private hostClosed = false;
   /** 방장이 나간 것으로 봤다(`hostLeft`). 그 뒤에 돌아와 환영하면 푼다 */
@@ -1448,6 +1450,7 @@ export class GuestRoom<
         ...(this.startFacts?.revealed ? { used: true } : {}),
         nonce,
         folds: true,
+        returns: true,
         ...(have.length > 0 ? { have } : {}),
       },
       peerId,
@@ -2572,8 +2575,11 @@ export class GuestRoom<
           message.gameNo > this.gameNo &&
           this.match === null &&
           this.rematching === null
-        )
+        ) {
           this.gameNo = message.gameNo;
+          // 내가 빠진 게임에서 다른 참가자가 보낸 것이다. 게임 번호를 떼고 두었으니 새 게임에 넣지 않는다.
+          this.fairEarly.length = 0;
+        }
         if (restarted || reconnected) {
           // 방장이 새로고침했거나 잠깐 끊겼다: 끊긴 동안 보낸 것은 방장에게 가지 못했다(새로고침이면 그 전 것도 없다).
           // 내가 보낸 멘탈 포커 메시지를 다시 보내고(방장은 같은 것을 한 번만 받는다),
@@ -2587,6 +2593,7 @@ export class GuestRoom<
           this.arrivals.breakSegment();
         }
         this.claims?.hostBack();
+        this.seatLost = false;
         this.seat = message.seat;
         if (message.token !== this.token) this.takeNewSeat();
         this.token = message.token;
@@ -2636,7 +2643,14 @@ export class GuestRoom<
         this.stopWaiting();
         // 앉아 있던 방이면 나를 두고 새 게임을 시작했다는 말이다. 앞서 받은 앞 게임 기록의 검증부터 마친다.
         await this.removedByHost(REMOVED.leftBehind);
+        this.seatLost = true;
         for (const l of this.listeners.full) l();
+        break;
+      case "comeBack":
+        // 앉은 적 없는 사람은 부르지 않는다. 다시 청하는 것은 처음 들어올 때처럼 누구에게 보내도 된다.
+        if (!this.seatLost || this.token === null) return;
+        if (this.hostId === null || from === this.hostId)
+          await this.sendJoin(from);
         break;
       case "kicked":
         if (

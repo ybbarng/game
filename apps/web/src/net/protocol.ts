@@ -254,6 +254,8 @@ export type GuestMessage<A = Action> =
       nonce?: string;
       /** 접은 게임(`rematch`의 `folded`)을 안다. 예전 화면은 싣지 않는다 */
       folds?: true;
+      /** 자리를 잃은 뒤 방장이 부르면(`comeBack`) 다시 청한다. 예전 화면은 싣지 않는다 */
+      returns?: true;
       /** 이 게임에서 내가 빠짐없이 가진 섞기 번호. 이어진 채 놓친 것만 청할 때 싣고, 없으면 모두 다시 받는다 */
       have?: number[];
     }
@@ -288,6 +290,8 @@ export type HostMessage<V = PlayerView, E = GameEvent, A = Action> =
   | { t: "full"; proof?: { key: string; sig: string } }
   /** 방장이 대기실에서 내보냈다. 같은 방에는 다시 들어올 수 없다. `proof`는 위와 같다 */
   | { t: "kicked"; proof?: { key: string; sig: string } }
+  /** 자리를 잃은 채 이어져 있는 사람을 다음 게임에 부른다. 그 사람은 `join`부터 다시 보낸다 */
+  | { t: "comeBack" }
   /** 방장이 방을 닫는다. 이 메시지 없이 연결이 끊기면 참가자는 잠시 다시 연결을 기다린다 */
   | { t: "closed" }
   | { t: "lobby"; lobby: LobbyState }

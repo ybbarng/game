@@ -630,6 +630,20 @@ export function RoomScreen<
             ? ruleListOf(game, decoded.rules, l.ruleName)
             : null;
         });
+        // 새 게임을 준비하며 지운 앞 게임의 검증 결과와 부정 알림
+        let cleared: (() => void) | null = null;
+        const clearLast = () => {
+          const { invalid, notice } = useStore.getState();
+          const back = useFairBar.getState().startNext(invalid);
+          cleared = () => {
+            // 새 게임의 확인 결과가 이미 나왔으면 덮지 않는다
+            const { unchecked } = useFairBar.getState();
+            if (useStore.getState().invalid || unchecked) return;
+            useStore.setState({ invalid, notice });
+            back();
+          };
+          useStore.setState({ invalid: null, notice: null });
+        };
         guest.on("lobby", (l) => {
           // 이 기기가 읽지 못하는 규칙(아직 열지 않은 하늘 등)이면 방에 들어가지 않는다.
           const decoded = kit.decodeRules(l.ruleCode);
@@ -642,9 +656,12 @@ export function RoomScreen<
           }
           syncLobby(l);
           setPhase("lobby");
+          // 자리를 잃었다가 다음 게임에 다시 앉았다
+          if (useRematch.getState().role === "left") {
+            useRematch.setState({ role: "guest" });
+            if (guest.match === null && !cleared) clearLast();
+          }
         });
-        // 새 게임을 준비하며 지운 앞 게임의 검증 결과와 부정 알림
-        let cleared: (() => void) | null = null;
         /** 자리가 없어졌다. 게임을 한 사람이면 앞 게임 화면에 까닭을 알리고, 지운 결과를 되살린다 */
         const loseSeat = (role: "left" | "kicked") => {
           // 60초 넘게 끊겨 방장이 나간 것으로 봤다가 돌아왔을 수도 있다
@@ -678,18 +695,10 @@ export function RoomScreen<
             return;
           }
           started.current = false;
-          const { invalid, notice } = useStore.getState();
-          const back = useFairBar.getState().startNext(invalid);
           // 새 게임을 하지 않은 채 또 왔으면 이미 지운 화면이다. 처음 지운 것을 남겨 둔다.
-          if (!cleared || problem)
-            cleared = () => {
-              // 새 게임의 확인 결과가 이미 나왔으면 덮지 않는다
-              const { unchecked } = useFairBar.getState();
-              if (useStore.getState().invalid || unchecked) return;
-              useStore.setState({ invalid, notice });
-              back();
-            };
-          useStore.setState({ invalid: null, notice: null });
+          const first = problem ? null : cleared;
+          clearLast();
+          if (first) cleared = first;
         });
         guest.on("connection", (state) => {
           // 나간 것으로 봤던 방장이 돌아올 수도 있다
