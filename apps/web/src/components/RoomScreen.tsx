@@ -1027,7 +1027,7 @@ export function RoomScreen<
         {phase === "full" && (
           <p className="text-center text-sm">
             자리가 다 찼거나 이미 시작한 방이에요.
-            {seatAgain && ` ${SEAT_AGAIN}`}
+            {seatAgain && <KeepJosa text={` ${SEAT_AGAIN}`} />}
           </p>
         )}
         {phase === "kicked" && (

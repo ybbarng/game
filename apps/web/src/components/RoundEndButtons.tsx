@@ -1,5 +1,6 @@
 "use client";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { RematchFriends } from "@/components/RematchFriends";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
@@ -31,7 +32,7 @@ const GUEST_TAG = {
 };
 
 /** 자리를 잃었지만 방장이 다음 게임에 부른다. 그때 빈자리가 없을 수도 있다 */
-export const SEAT_AGAIN = "방장이 한 판 더를 하면 다시 앉을 수 있어요.";
+export const SEAT_AGAIN = "방장이 「한 판 더」를 누르면 다시 앉을 수 있어요.";
 
 /**
  * 게임이 끝났을 때 단추. 모든 게임이 같은 이름·같은 차례로 둔다(2026-11-24 사용자 결정).
@@ -99,7 +100,7 @@ export function RoundEndButtons({
           )}
         >
           {GUEST_TAG[role]}
-          {seatAgain && ` ${SEAT_AGAIN}`}
+          {seatAgain && <KeepJosa text={` ${SEAT_AGAIN}`} />}
         </span>
       )}
       <button
