@@ -8,6 +8,7 @@
  * 남고 다섯 손이 보이는 판(joker-play-boards.ts)이다. 손이 보이지 않을 때 어느 쪽이 나은지는 고수끼리 둔 비교(joker-pairs-suite.ts)로
  * 말하고 채점하지 않는다.
  */
+import { answerSlots, shuffledOrder } from "./answer-slots";
 import { exampleRecord, openQuiz, resultLine } from "./endgame-lessons";
 import {
   JOKER_PLAY_EXAMPLES,
@@ -21,7 +22,7 @@ import type { Lesson, Step } from "./lessons";
 import { ME, type RecordGame, SEAT_NAMES, sceneOf } from "./mighty-record";
 import { type AsksStandard, asStandard } from "./standard-rules";
 
-/** 정답 화면 자리를 정하는 씨앗이기도 하다(answer-slots.ts). 바꾸면 다른 단원의 정답 자리도 함께 바뀐다 */
+/** 정답 화면 자리를 정하는 씨앗이기도 하다(`placer`) */
 export const JOKER_PLAY_LESSON_ID = "joker-play";
 
 /* ---------- 기록 문제 ---------- */
@@ -150,8 +151,45 @@ export const JOKER_PLAY_DATA = new Map<
 
 const OTHER_SEATS = SEAT_NAMES.map((_, seat) => seat).filter((s) => s !== ME);
 
-function readStep(problem: JokerReadProblem): Step {
+/** 보기를 화면 차례로 놓는다. 단원의 문제를 쪽 차례대로 하나씩 넘긴다 */
+type Place = <T>(options: readonly T[], answer: T) => T[];
+
+/**
+ * 보기 차례를 단원 글이 정한다(`placed`). 목록 전체 섞기(`lessonQuizOrders`)에 맡기면 이 단원을 더하는 것만으로 다른 단원의 정답
+ * 자리가 모두 다시 정해져, 문제를 고치지 않은 단원이 지름길 기준을 넘을 수 있다
+ */
+function placer(): Place {
+  const plays = [
+    ...Object.values(JOKER_PLAY_PROBLEMS).flat(),
+    ...JOKER_PLAY_MIXED,
+  ];
+  const slots = answerSlots(JOKER_PLAY_LESSON_ID, [
+    ...JOKER_READS.side.map(() => Object.keys(JOKER_SIDES).length),
+    ...JOKER_READS.caller.map(() => OTHER_SEATS.length),
+    ...plays.map((p) => Object.keys(p.lines).length),
+  ]);
+  let next = 0;
+  return (options, answer) => {
+    const i = next++;
+    return shuffledOrder(
+      `${JOKER_PLAY_LESSON_ID}#${i}`,
+      options.length,
+      options.indexOf(answer),
+      slots[i] as number,
+    ).map((k) => options[k] as (typeof options)[number]);
+  };
+}
+const PLACED = "조커 판단";
+
+function readStep(problem: JokerReadProblem, place: Place): Step {
   const side = problem.asked === "side";
+  const [options, right] = side
+    ? [Object.values(JOKER_SIDES), JOKER_SIDES[problem.right as JokerSide]]
+    : [
+        OTHER_SEATS.map((s) => SEAT_NAMES[s] as string),
+        SEAT_NAMES[problem.right as number] as string,
+      ];
+  const placed = place(options, right);
   const step: Step = {
     kind: "quiz",
     question: asStandard(
@@ -161,12 +199,9 @@ function readStep(problem: JokerReadProblem): Step {
         : "내가 조커를 쥐고 있어요. **조커콜 카드 ♣3을 쥐고 있을 수 있는 사람은 누구일까요?**",
     ),
     record: sceneOf(problem.game).record,
-    options: side
-      ? Object.values(JOKER_SIDES)
-      : OTHER_SEATS.map((s) => SEAT_NAMES[s] as string),
-    answer: side
-      ? Object.keys(JOKER_SIDES).indexOf(problem.right as JokerSide)
-      : OTHER_SEATS.indexOf(problem.right as number),
+    options: placed,
+    answer: placed.indexOf(right),
+    placed: PLACED,
     explain: problem.explain,
   };
   JOKER_READ_DATA.set(step, problem);
@@ -176,13 +211,21 @@ function readStep(problem: JokerReadProblem): Step {
 function openStep(
   problem: JokerPlayProblem,
   page: JokerPlayPage | "mixed",
+  place: Place,
 ): Step {
-  const step = openQuiz(problem, true);
+  // 보기와 고른 뒤의 판이 모두 `lines` 차례를 따른다
+  const lines = Object.fromEntries(
+    place(Object.keys(problem.lines), problem.answer).map((move) => [
+      move,
+      problem.lines[move] as string,
+    ]),
+  );
+  const step = Object.assign(openQuiz({ ...problem, lines }, true), {
+    placed: PLACED,
+  });
   JOKER_PLAY_DATA.set(step, { problem, page });
   return step;
 }
-const practice = (page: JokerPlayPage) =>
-  JOKER_PLAY_PROBLEMS[page].map((p) => openStep(p, page));
 
 const shown = (page: JokerPlayPage) =>
   exampleRecord(JOKER_PLAY_EXAMPLES[page], true);
@@ -210,6 +253,9 @@ export const JOKER_MEASURED = {
 };
 
 function buildSteps(): Step[] {
+  const place = placer();
+  const practice = (page: JokerPlayPage) =>
+    JOKER_PLAY_PROBLEMS[page].map((p) => openStep(p, page, place));
   return [
     {
       kind: "explain",
@@ -221,7 +267,7 @@ function buildSteps(): Step[] {
         "프렌드 카드가 다른 카드라면 조커를 쥔 사람은 따로 찾아야 해요.",
       ],
     },
-    ...JOKER_READS.side.map(readStep),
+    ...JOKER_READS.side.map((p) => readStep(p, place)),
     {
       kind: "explain",
       title: "주공이 마이티를 불렀을 때의 조커",
@@ -241,7 +287,7 @@ function buildSteps(): Step[] {
         "이렇게 빼고 남은 사람이 모두 같은 편이면 조커콜 걱정 없이 조커를 아낄 수 있어요. 주공이 조커콜 카드를 묻었을 수도 있어요.",
       ],
     },
-    ...JOKER_READS.caller.map(readStep),
+    ...JOKER_READS.caller.map((p) => readStep(p, place)),
     {
       kind: "explain",
       title: "조커콜을 외치려고 선 잡기",
@@ -321,7 +367,7 @@ function buildSteps(): Step[] {
         "표에서 조커를 쥔 사람과 조커콜 카드를 쥔 사람을 먼저 찾아요. 그다음에는 이 턴을 누가 이겨서 다음 턴의 선이 될지 따져요.",
       ],
     },
-    ...JOKER_PLAY_MIXED.map((p) => openStep(p, "mixed")),
+    ...JOKER_PLAY_MIXED.map((p) => openStep(p, "mixed", place)),
     {
       kind: "explain",
       title: "손이 보이지 않을 때",

@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { cardLabel } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
-import { lessonQuizOrders } from "./answer-slots";
+import { lessonQuizOrders, slotFaults } from "./answer-slots";
 import { asideGroups, asideShortcutFaults } from "./aside-shortcuts-suite";
 import {
   type AnsweredScene,
@@ -394,23 +394,22 @@ describe("기록으로 조커와 조커콜 카드의 자리를 찾는 문제", (
 });
 
 describe("지름길", () => {
-  const orders = lessonQuizOrders(LESSONS).get(JOKER_PLAY_LESSON_ID) ?? [];
-  const shown = STEPS.flatMap((s, i) => {
-    const order = orders[i];
-    return s.kind === "quiz" && order
-      ? [
-          {
-            options: order.map((o) => s.options[o] as string),
-            answer: order.indexOf(s.answer),
-          },
-        ]
-      : [];
-  });
+  const shown = STEPS.flatMap((s) => (s.kind === "quiz" ? [s] : []));
 
   it("보기 겉모습·화면 자리·앞 문제 정답 자리로 맞힐 수 없다", () => {
     expect(shown.length).toBeGreaterThan(QUIZZES.length);
     expect(optionShortcutFaults(shown)).toEqual([]);
     expect(answerSpreadFaults(shown)).toEqual([]);
+    const slots = shown.map((s) => s.answer);
+    const counts = shown.map((s) => s.options.length);
+    expect(slotFaults(JOKER_PLAY_LESSON_ID, slots, counts)).toEqual([]);
+  });
+
+  it("보기 차례를 단원이 정해, 다른 단원의 정답 자리를 바꾸지 않는다", () => {
+    const others = LESSONS.filter((l) => l.id !== JOKER_PLAY_LESSON_ID);
+    const orders = new Map(lessonQuizOrders(LESSONS));
+    orders.delete(JOKER_PLAY_LESSON_ID);
+    expect(orders).toEqual(lessonQuizOrders(others));
   });
 
   it("물음 앞 문장으로 답을 좁힐 수 없다", () => {
