@@ -7,7 +7,8 @@ import { shownMoney } from "@/game/shown-money";
 import { cardLabel, goalLabel } from "@/game/terms";
 import { MIGHTY_VERDICT_STEPS } from "@/game/verdict-steps";
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
-import { signed, VERDICT_LABEL } from "@/review/commentary";
+import { signed } from "@/lib/signed";
+import { VERDICT_LABEL } from "@/review/commentary";
 import { REVIEW_PAGE_LINK } from "@/review/lesson-links";
 
 import { lazyLesson } from "./lazy-lesson";
@@ -406,7 +407,7 @@ function buildSteps(): Step[] {
       body: [
         "해설은 판의 결과로 평가하지 않아요. 그때 내가 볼 수 있던 것만으로 평가해요. 그래서 **공약을 지켰어도 나쁜 수가 있고, 공약을 못 지켰어도 좋은 수만 둔 판이 있어요.**",
         `이 표는 한 판에서 내가 고른 것이에요. ${endLine(EXAMPLE_ROUND.end)} 하지만 가장 큰 차이가 ${whenOf(worst)}의 ${gapOf(worst)}뿐이에요. 다르게 골라도 평균 돈은 거의 같았으니, **실수보다 패와 운 때문에 잃은 판**으로 봐요.`,
-        "이런 판을 두고 다음부터 두는 법을 바꾸면 오히려 나빠질 수 있어요.",
+        "이런 판은 오래 들여다볼 것이 없어요.",
       ],
       table: roundTable(EXAMPLE_ROUND.moves),
     },

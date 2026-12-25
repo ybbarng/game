@@ -14,10 +14,26 @@ import {
 
 import { explainMighty } from "@/game/mighty-commentary";
 import { shownMoney } from "@/game/shown-money";
+import { MIGHTY_VERDICT_STEPS } from "@/game/verdict-steps";
 import { mean } from "@/review/commentary";
 
 import { goalOf, ME, playAction, RECORD_RULES } from "./mighty-record";
-import type { ReviewMove, ReviewRound } from "./review-scenes";
+import { whenOf } from "./review-lessons";
+import {
+  AGAIN_SCENE,
+  CLOSE_SCENES,
+  EXAMPLE_BID,
+  EXAMPLE_MOVE,
+  EXAMPLE_ROUND,
+  FIRST_SCENES,
+  GRADE_SCENES,
+  LUCK_SCENES,
+  MEANING_SCENE,
+  type ReviewMove,
+  type ReviewRound,
+  ROUND_SCENES,
+  type RoundScene,
+} from "./review-scenes";
 
 const cardsOf = (text: string) => text.split(" ") as Card[];
 
@@ -119,6 +135,78 @@ export const lossIn = (
   values: ReadonlyMap<string, number>,
   key: string,
 ): number => Math.max(...values.values()) - (values.get(key) as number);
+
+/** 해설이 돈을 셈한 내 걸음마다 가장 좋은 것과의 차이. 고를 것이 하나뿐이거나 돈을 셈하지 않는 걸음은 뺀다 */
+export const myLosses = (played: Played): number[] =>
+  played.steps.flatMap(({ state, seat, action }, i) => {
+    if (seat !== ME) return [];
+    const { decision } = viewOf(state, ME);
+    if (action.type !== "play" && action.type !== "bid") {
+      if (action.type !== "pass" || decision?.kind !== "election") return [];
+      const { hopeless } = analyzeElection(viewOf(state, ME), decision, 24, {
+        seed: i,
+      });
+      if (hopeless) return [];
+    }
+    const means = meansOf(played, i);
+    return means.size > 1
+      ? [lossIn(means, action.type === "play" ? textOf(action) : action.type)]
+      : [];
+  });
+
+/* ---------- 단원의 장면 ---------- */
+
+export const GRADE_ORDER = ["good", "fine", "slip", "bad"] as const;
+/** 반올림하지 않은 차이로 매긴 평가의 차례 */
+export const realGrade = (loss: number) =>
+  MIGHTY_VERDICT_STEPS.filter((edge) => loss >= shownMoney(edge)).length;
+
+type Named<T> = [string, T];
+type OneMove = { round: ReviewRound; move: ReviewMove };
+const numbered = <T>(name: string, list: readonly T[]): Named<T>[] =>
+  list.map((item, i) => [`${name} ${i + 1}`, item]);
+
+const singles: Named<OneMove>[] = [
+  ["설명 평균", EXAMPLE_MOVE],
+  ["설명 공약", EXAMPLE_BID],
+  ["뜻", MEANING_SCENE],
+  ...numbered<OneMove>("카드", GRADE_SCENES.gap),
+  ...numbered<OneMove>("공약", GRADE_SCENES.bid),
+  ...numbered<OneMove>("결과", LUCK_SCENES),
+  ["다시 추측", AGAIN_SCENE],
+  ...numbered<OneMove>("작은 차이", CLOSE_SCENES),
+];
+const rounds: Named<RoundScene>[] = [
+  ["설명 판", EXAMPLE_ROUND],
+  ...numbered("먼저", FIRST_SCENES),
+  ...numbered("고를 판", ROUND_SCENES),
+];
+/** 단원이 값을 적어 둔 걸음 모두 */
+export const MOVES: Named<OneMove>[] = [
+  ...singles,
+  ...rounds.flatMap(([name, { round, moves }]) =>
+    moves.map(
+      (move): Named<OneMove> => [`${name} ${whenOf(move)}`, { round, move }],
+    ),
+  ),
+];
+/** 단원의 판 모두 */
+export const ROUNDS: Named<ReviewRound>[] = [...singles, ...rounds].map(
+  ([name, { round }]) => [name, round],
+);
+/** 어떻게 끝났는지 적은 판 */
+export const MONEY_ROUNDS: Named<Pick<RoundScene, "round" | "end">>[] = [
+  ...numbered("결과", LUCK_SCENES),
+  ...rounds,
+];
+
+const known = new Map<ReviewRound, Played>();
+/** 같은 판은 한 번만 둔다 */
+export function playedOf(round: ReviewRound): Played {
+  const made = known.get(round) ?? playRound(round);
+  known.set(round, made);
+  return made;
+}
 
 /** 다시 보기가 그 걸음에 보이는 해설 */
 export function explained(played: Played, index: number) {

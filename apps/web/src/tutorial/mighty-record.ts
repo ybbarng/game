@@ -47,7 +47,8 @@ export interface RecordGame {
 
 const cards = (text: string) => text.split(" ") as Card[];
 
-function goalOf(text: string) {
+/** 「H14」, 「NT15」 */
+export function goalOf(text: string) {
   const [, kiruda, score] = /^(NT|[SDHC])(\d+)$/.exec(text) ?? [];
   return { kiruda: kiruda as Kiruda, score: Number(score) };
 }

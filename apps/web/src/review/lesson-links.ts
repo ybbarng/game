@@ -12,6 +12,7 @@ export const REVIEW_PAGE_LINK: ScreenLink = {
 
 /** 복기를 가르치는 단원이 있는 게임. 지난 게임 하나를 연 화면에서 그 단원으로 간다 */
 export const REVIEW_LESSON_LINKS: Partial<Record<string, ScreenLink>> = {
+  mighty: { label: "복기 배우기", href: "/mighty?lesson=mighty-review" },
   hearts: { label: "복기 배우기", href: "/hearts?lesson=hearts-review" },
   minhwatu: { label: "복기 배우기", href: "/minhwatu?lesson=review" },
 };
