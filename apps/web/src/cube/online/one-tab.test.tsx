@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 /** 큐브 대결: 방 하나는 한 탭에서만 연다. 방(`CubeRoom`)은 진짜고, 망·시계·방 잡기만 시험의 것이다 */
 import { levelText } from "@game/cube-ai";
+import { type CubeMove, invertMoves, parseMoves } from "@game/cube-engine";
 import { ManualClock, realClock } from "@game/fair-play";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSettings } from "@/game/settings";
+import { DelayNet, runUntil } from "@/net/race/race-fixture";
 import { HOLD_WAIT_MS, holdRoom, type RoomHold } from "@/net/room-hold";
 import { memoryLocks } from "@/net/room-hold-fixture";
 import { MemoryNetwork } from "@/net/transport";
 import { CubeOnlineApp } from "./CubeOnlineApp";
+import type { Scrambler } from "./race-game";
 import { CubeRoom } from "./room";
 import { hostSeatStore, isLatestHost } from "./seat";
 
@@ -153,17 +156,95 @@ describe("방장이 탭에 남기는 것", () => {
     expect(roomEntries()).toEqual(kept);
   });
 
+  /** 탭에 자리가 없어 이 이름의 것은 남기지 못한다 */
+  function fullFor(...names: string[]) {
+    const write = Storage.prototype.setItem;
+    return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key,
+      value,
+    ) {
+      if (names.some((name) => key.startsWith(`cube.online.${name}.`)))
+        throw new DOMException("가득 참", "QuotaExceededError");
+      write.call(this, key, value);
+    });
+  }
+
+  const SCRAMBLE = "R U F";
+  const solution = invertMoves(parseMoves(2, SCRAMBLE)) as CubeMove[];
+
+  /** 컴퓨터가 든 판을 시작했는데 방장의 내 몫과 컴퓨터 몫을 남기지 못했다 */
+  function racingUnsaved() {
+    const race = new DelayNet(clock);
+    const scrambler: Scrambler = (event) => ({
+      event,
+      text: SCRAMBLE,
+      official: false,
+    });
+    const init = {
+      clock,
+      wall: () => clock.now() + 1_700_000_000_000,
+      scrambler,
+      settings: { n: 2, inspection: false, timeLimitSec: 60 } as const,
+    };
+    const open = (id: string) =>
+      new CubeRoom({
+        ...init,
+        transport: race.join(id),
+        isHost: true,
+        name: "영희",
+        seat: hostSeatStore(ROOM, { lost: false }),
+      });
+    const host = open("h");
+    const guest = new CubeRoom({
+      ...init,
+      transport: race.join("g"),
+      isHost: false,
+      hostId: "h",
+      name: "철수",
+    });
+    host.addBot(levelText("novice"));
+    clock.advance(200);
+    const full = fullFor("race", "bots");
+    expect(host.startRound()).toBe(true);
+    runUntil(clock, () =>
+      [host, guest].every((r) => r.session()?.snapshot().phase === "race"),
+    );
+    expect(isLatestHost(ROOM)).toBe(false);
+    /** 방장이 새로고침한다 */
+    const reload = () => {
+      host.dispose();
+      race.disconnect("h");
+      return open("h2");
+    };
+    return { host, guest, full, reload };
+  }
+
+  it("판 도중 자리가 나면 내 몫이 바뀌지 않았어도 다시 남긴다", () => {
+    const { guest, full } = racingUnsaved();
+    full.mockRestore();
+    expect(guest.play(solution[0] as CubeMove).ok).toBe(true);
+    clock.advance(200);
+    expect(isLatestHost(ROOM)).toBe(true);
+  });
+
+  it("판 도중 내 몫과 컴퓨터 몫을 남기지 못했어도, 판이 끝나면 새로고침해 같은 방을 이어 간다", () => {
+    const { host, guest, reload } = racingUnsaved();
+    for (const room of [host, guest])
+      for (const move of solution) expect(room.play(move).ok).toBe(true);
+    runUntil(clock, () => host.rounds.length === 1);
+    expect(isLatestHost(ROOM)).toBe(true);
+    const back = reload();
+    expect(back.me).toBe("h");
+    expect(back.rounds.map((r) => r.result)).toEqual(
+      host.rounds.map((r) => r.result),
+    );
+  });
+
   it("하나라도 남기지 못했으면 다시 남길 때까지 그 방을 이어 가지 않는다", () => {
     const store = hostSeatStore(ROOM, { lost: false });
     store.set("match", "첫 판");
-    const write = Storage.prototype.setItem;
-    const full = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(function (this: Storage, key, value) {
-        if (key.includes("match"))
-          throw new DOMException("가득 참", "QuotaExceededError");
-        write.call(this, key, value);
-      });
+    const full = fullFor("match");
     store.set("match", "둘째 판");
     store.set("race", "둘째 판의 내 몫");
     expect(isLatestHost(ROOM)).toBe(false);

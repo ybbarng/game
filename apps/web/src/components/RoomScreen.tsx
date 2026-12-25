@@ -571,7 +571,7 @@ export function RoomScreen<
         return hold?.release();
       }
       hold?.leaveWhenLost(transport);
-      // 되살아나면 새로고침한다.
+      // 뒤로 가기로 되살아난 페이지는 `room-hold`가 새로고침한다.
       if (hold?.lost) return;
       if (isHost) {
         // 새로고침한 방은 다른 탭에서 단계를 바꿨어도 그 방의 단계로 이어 둔다(참가자가 컴퓨터 수를 다시 계산한다).

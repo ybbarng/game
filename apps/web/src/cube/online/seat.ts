@@ -88,6 +88,7 @@ export type SeatKey = "seat" | "match" | "race" | "bots";
 export interface SeatStore {
   get(key: SeatKey): string | null;
   set(key: SeatKey, value: string): void;
+  remove(key: SeatKey): void;
 }
 
 /** 방 하나의 자리 정보를 이 탭의 sessionStorage에. 탭을 닫으면 사라진다(닫은 탭 다시 열기는 브라우저가 되살린다) */
@@ -106,6 +107,13 @@ export function sessionSeatStore(room: string): SeatStore {
         sessionStorage.setItem(key(k), value);
       } catch {
         // 남기지 못하면 새로고침 때 새 손님으로 들어간다
+      }
+    },
+    remove(k) {
+      try {
+        sessionStorage.removeItem(key(k));
+      } catch {
+        // 저장소를 쓸 수 없으면 지울 것도 없다
       }
     },
   };
@@ -138,6 +146,16 @@ export function hostSeatStore(
   const nextNumber = numbering(room, () => tabNumber(room));
   /** 마지막에 남기지 못한 것. 있는 동안은 옛 번호로 두어, 지난 진행으로 되돌아가지 않고 새 방을 만든다 */
   const unsaved = new Set<SeatKey>();
+  const count = () => {
+    const number = nextNumber();
+    try {
+      if (unsaved.size === 0)
+        sessionStorage.setItem(numberKey(room), JSON.stringify(number));
+    } catch {
+      // 번호를 남기지 못해도 옛 번호로 남는다.
+    }
+    writeNumber(room, number.no);
+  };
   return {
     get: seats.get,
     set(k, value) {
@@ -145,14 +163,13 @@ export function hostSeatStore(
       seats.set(k, value);
       if (seats.get(k) === value) unsaved.delete(k);
       else unsaved.add(k);
-      const number = nextNumber();
-      try {
-        if (unsaved.size === 0)
-          sessionStorage.setItem(numberKey(room), JSON.stringify(number));
-      } catch {
-        // 번호를 남기지 못해도 옛 번호로 남는다.
-      }
-      writeNumber(room, number.no);
+      count();
+    },
+    remove(k) {
+      if (hold.lost) return;
+      seats.remove(k);
+      unsaved.delete(k);
+      count();
     },
   };
 }

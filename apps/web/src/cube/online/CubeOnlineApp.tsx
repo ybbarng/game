@@ -265,7 +265,7 @@ export function CubeOnlineApp() {
       if (left.current) return transport.leave();
       transportRef.current = transport;
       hold?.leaveWhenLost(transport);
-      // 되살아나면 새로고침한다.
+      // 뒤로 가기로 되살아난 페이지는 `room-hold`가 새로고침한다.
       if (hold?.lost) return;
       useChat.getState().reset();
       const r = new CubeRoom({

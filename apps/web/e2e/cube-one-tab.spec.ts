@@ -21,6 +21,10 @@ test("큐브 대결 방 하나는 한 탭에서만 열고, 방을 연 탭은 새
   });
   const copy = await opened;
   await copy.waitForLoadState();
+  // 복제한 탭에도 방을 연 표시가 있어야 아래에서 지워진 것을 볼 수 있다
+  expect(
+    await copy.evaluate(() => sessionStorage.getItem("cube.online.hosting")),
+  ).not.toBeNull();
   // 새로고침한 화면만 이 탭이 연 방을 이어 간다
   await copy.reload();
   // 방을 열지 못했을 때 지운다. 그 전에 잠깐 보이는 이름 화면과 가른다
