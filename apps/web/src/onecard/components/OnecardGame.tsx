@@ -10,7 +10,6 @@ import {
   type OnecardCard,
   type OnecardView,
   rankOf,
-  SUITS,
   type Suit,
   suitOf,
 } from "@game/onecard-engine";
@@ -75,6 +74,7 @@ import {
 import { endPanelPlace, onecardEnd } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
+import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useBrief } from "@/lib/use-brief";
@@ -86,9 +86,10 @@ import { fanFlipId, onecardDealPattern, planFx } from "../card-fx";
 import { isRedSuit, onecardChip, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
 import { onecardRoom } from "../online";
 import { ONECARD_LEVELS } from "../settings";
-import { ShoutPress, takeShoutKey } from "../shout-press";
+import { listenShoutKey, ShoutPress } from "../shout-press";
 import { useOnecard } from "../store";
 import { ONECARD_CARD, OnecardCardView } from "./OnecardCard";
+import { SuitPicker } from "./SuitPicker";
 import "@/onecard/components/onecard.css";
 
 /** 원카드 화면 배경(짙은 남색 펠트). 하트는 붉은 펠트, 마이티는 초록 펠트 */
@@ -305,6 +306,7 @@ function Pile({
   const overRef = useRef(disabled);
   overRef.current = disabled;
   const [slap, setSlap] = useState(0);
+  const [clickOnly] = useState(() => new ClickOnly());
   const press = useRef<ShoutPress | null>(null);
   if (press.current === null)
     press.current = new ShoutPress(realClock, (s, rt) => {
@@ -326,14 +328,13 @@ function Pile({
   );
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const stop = listenShoutKey(window, {
       // 판이 끝난 뒤와 다시 보기의 Space는 초점을 둔 단추(「다시 하기」·「자동 재생」 등)의 것이다
-      if (overRef.current || !takeShoutKey(e)) return;
-      press.current?.key(...seenAt(e.timeStamp));
-    };
-    window.addEventListener("keydown", onKey);
+      off: () => overRef.current,
+      shout: (e) => press.current?.key(...seenAt(e.timeStamp)),
+    });
     return () => {
-      window.removeEventListener("keydown", onKey);
+      stop();
       press.current?.dispose();
     };
   }, [seenAt]);
@@ -351,6 +352,8 @@ function Pile({
       data-turn-no={view.turnNo}
       data-shown-turn={shownTurn ?? undefined}
       disabled={disabled}
+      // 포인터 누름은 `clickOnly.handled`로 적지 않는다. 마우스·손가락의 click은 `detail`로 걸러지고, 화면 읽기 도구가 포인터를
+      // 짧게 흉내 낸 누름은 누르고 있기(HOLD_MS)를 채우지 못해, 뒤에 온 click으로 쳐야 외침이 된다
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         press.current?.press(e.pointerId, ...seenAt(e.timeStamp));
@@ -358,6 +361,12 @@ function Pile({
       onPointerUp={release}
       onPointerCancel={release}
       onPointerLeave={release}
+      // 키로 누른 것은 창이 맡는다: Space는 외침이고 Enter는 고른 카드의 것이다
+      onKeyDown={(e) => clickOnly.handledKey(e)}
+      onKeyUp={(e) => clickOnly.handledKey(e)}
+      onClick={(e) => {
+        if (clickOnly.is(e)) press.current?.key(...seenAt(e.timeStamp));
+      }}
       onContextMenu={(e) => e.preventDefault()}
       className="relative select-none rounded-xl p-2 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
       style={{ touchAction: "none" }}
@@ -1057,37 +1066,13 @@ export function OnecardGame({
               }}
             >
               {seven && myTurn && (
-                <fieldset className="pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl border border-white/15 bg-black/70 p-2 shadow-2xl backdrop-blur">
-                  <legend className="sr-only">바꿀 무늬</legend>
-                  <p className="text-sm">7을 내요. 바꿀 무늬를 고르세요.</p>
-                  <div className="flex gap-1.5">
-                    {SUITS.map((suit) => (
-                      <button
-                        key={suit}
-                        type="button"
-                        data-pick-suit={suit}
-                        onClick={() => {
-                          setSeven(null);
-                          send({ type: "play", card: seven, suit });
-                        }}
-                        className={cn(
-                          "rounded-xl bg-white px-3 py-2 font-black text-xl",
-                          isRedSuit(suit) ? "text-red-600" : "text-slate-900",
-                        )}
-                        aria-label={SUIT_NAMES[suit]}
-                      >
-                        {SUIT_SYMBOLS[suit]}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setSeven(null)}
-                      className="rounded-xl bg-white/10 px-3 py-2 text-sm"
-                    >
-                      취소
-                    </button>
-                  </div>
-                </fieldset>
+                <SuitPicker
+                  onPick={(suit) => {
+                    setSeven(null);
+                    send({ type: "play", card: seven, suit });
+                  }}
+                  onCancel={() => setSeven(null)}
+                />
               )}
               {confirmResign && canResign && (
                 <ResignConfirm

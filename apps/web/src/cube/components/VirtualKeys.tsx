@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  type DOMAttributes,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useRef,
   useState,
 } from "react";
+
+import { ClickOnly } from "@/lib/click-only";
 
 import type { KeyChord } from "../input/keymaps";
 
@@ -43,27 +46,32 @@ export function sendKey(
   );
 }
 
+type PressProps = Required<
+  Pick<
+    DOMAttributes<Element>,
+    | "onPointerDown"
+    | "onPointerUp"
+    | "onPointerCancel"
+    | "onPointerLeave"
+    | "onClick"
+  >
+>;
+
 export interface VirtualKeys {
   mods: VirtualMods;
-  toggle: (k: keyof VirtualMods) => void;
+  /** 화면 Shift·Alt에 붙일 누르기 처리 */
+  modProps: (
+    k: keyof VirtualMods,
+  ) => Pick<PressProps, "onPointerDown" | "onPointerUp" | "onClick">;
   /** 칸에 붙일 누르기 처리(`code` 키를 지금 켠 Shift·Alt와 함께) */
-  keyProps: (code: string) => {
-    onPointerDown: (e: ReactPointerEvent) => void;
-    onPointerUp: (e: ReactPointerEvent) => void;
-    onPointerCancel: (e: ReactPointerEvent) => void;
-    onPointerLeave: (e: ReactPointerEvent) => void;
-  };
+  keyProps: (code: string) => PressProps;
   /** 조합이 정해진 키 하나(되돌리기 단추 등). 켠 Shift·Alt는 쓰지 않는다 */
-  chordProps: (chord: KeyChord) => {
-    onPointerDown: (e: ReactPointerEvent) => void;
-    onPointerUp: (e: ReactPointerEvent) => void;
-    onPointerCancel: (e: ReactPointerEvent) => void;
-    onPointerLeave: (e: ReactPointerEvent) => void;
-  };
+  chordProps: (chord: KeyChord) => PressProps;
 }
 
 export function useVirtualKeys(): VirtualKeys {
   const [mods, setMods] = useState<VirtualMods>(NONE);
+  const [clickOnly] = useState(() => new ClickOnly());
   const live = useRef(mods);
   live.current = mods;
   /** 누르고 있는 손가락마다 보낸 키 */
@@ -83,30 +91,59 @@ export function useVirtualKeys(): VirtualKeys {
     sendKey("keyup", chord);
   }, []);
 
-  const handlers = useCallback(
-    (onDown: (e: ReactPointerEvent) => void) => ({
-      onPointerDown: onDown,
-      onPointerUp: up,
+  /**
+   * `take`는 누른 순간의 키 조합. 다른 단추와 달리 `clickOnly.handledKey`는 없다: 화면 키는 눌러도 Tab으로도 초점을 받지
+   * 않아(`preventDefault`, `tabIndex={-1}`) 진짜 Enter·Space가 화면 키를 누르지 않는다
+   */
+  const press = useCallback(
+    (take: () => KeyChord): PressProps => ({
+      onPointerDown: (e) => {
+        clickOnly.handled(e);
+        down(e, take());
+      },
+      onPointerUp: (e) => {
+        clickOnly.handled(e);
+        up(e);
+      },
       onPointerCancel: up,
       onPointerLeave: up,
+      onClick: (e) => {
+        if (!clickOnly.is(e)) return;
+        const chord = take();
+        sendKey("keydown", chord);
+        sendKey("keyup", chord);
+      },
     }),
-    [up],
+    [clickOnly, down, up],
   );
 
   return {
     mods,
-    toggle: (k) => setMods((m) => ({ ...m, [k]: !m[k] })),
+    modProps: (k) => {
+      const toggle = () => setMods((m) => ({ ...m, [k]: !m[k] }));
+      return {
+        onPointerDown: (e) => {
+          e.preventDefault();
+          clickOnly.handled(e);
+          toggle();
+        },
+        onPointerUp: (e) => clickOnly.handled(e),
+        onClick: (e) => {
+          if (clickOnly.is(e)) toggle();
+        },
+      };
+    },
     keyProps: (code) =>
-      handlers((e) => {
+      press(() => {
         const m = live.current;
-        down(e, {
+        if (m.shift || m.alt) setMods(NONE);
+        return {
           code,
           ...(m.shift ? { shift: true } : {}),
           ...(m.alt ? { alt: true } : {}),
-        });
-        if (m.shift || m.alt) setMods(NONE);
+        };
       }),
-    chordProps: (chord) => handlers((e) => down(e, chord)),
+    chordProps: (chord) => press(() => chord),
   };
 }
 

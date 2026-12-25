@@ -173,6 +173,18 @@ describe("손패 조작의 Enter", () => {
     expect(choose).toHaveBeenCalledTimes(1);
   });
 
+  it("숫자는 다른 단추에 초점이 있어도 선택지를 고른다", () => {
+    const { rerender } = render(<Table />);
+    rerender(<Table panel />);
+    screen.getByRole("button", { name: "확정" }).focus();
+    press("1");
+    expect(choose).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
+    press("1", { repeat: true });
+    press("1", { metaKey: true });
+    expect(choose).toHaveBeenCalledTimes(1);
+  });
+
   it("⌘·Ctrl과 함께 누른 키는 받지 않는다", () => {
     render(<Table />);
     press("ArrowRight", { metaKey: true });
