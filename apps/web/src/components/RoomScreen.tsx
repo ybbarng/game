@@ -968,7 +968,9 @@ export function RoomScreen<
                   onClick={() => void start()}
                 >
                   {starting
-                    ? "시작하는 중…"
+                    ? friends.some((s) => !s.connected)
+                      ? "끊긴 친구를 기다리는 중…"
+                      : "시작하는 중…"
                     : noFriend
                       ? FRIEND_NEEDED
                       : waitFriend

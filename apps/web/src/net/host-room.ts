@@ -988,14 +988,13 @@ export class HostRoom<
   }
 
   /**
-   * 방장이 친구를 내보내면 기다리지 않아도 되는 때. `dealing`은 시작을 알리고 첫 판을 함께 나누는 동안(한 명이라도 끊기면
-   * 멈춘다), `stopped`는 친구가 빠져 시작하지 못한 뒤다
+   * 방장이 친구를 내보내면 기다리지 않아도 되는 때. `dealing`은 시작을 알리고 비밀 값을 모으거나 첫 판을 함께 나누는
+   * 동안이고, `stopped`는 친구가 빠져 시작하지 못한 뒤다
    */
   get waitingOn(): "dealing" | "stopped" | null {
     if (this.match) return null;
     if (this.folded) return "stopped";
-    const together = this.fairGroup() && this.kit.fairTable?.seeded;
-    return this.told && together ? "dealing" : null;
+    return this.told && (this.preparing || this.dealing()) ? "dealing" : null;
   }
 
   /** 시드를 공개하고 첫 판을 나누는 중이다. 함께 섞는 사람이 정해져 한 명이라도 빠지면 끝나지 않는다 */
@@ -1168,16 +1167,13 @@ export class HostRoom<
   }
 
   /**
-   * 시작을 알린 뒤 첫 판을 나누기 전에 친구가 모두 빠졌으면 이미 알린 게임을 접는다. 끊긴 친구는 접은 게임을 아는, 첫 판을
-   * 함께 나누는 암호화방에서만 본다. 모두 내보냈으면 알릴 사람이 없어 어느 방이나 접는다
+   * 시작을 알린 뒤 첫 판을 나누기 전에 친구가 모두 나갔거나 방장이 모두 내보냈으면 이미 알린 게임을 접는다. 끊긴 친구는
+   * `waitForReveals`가 기다린다
    */
   private foldAlone(friends: readonly Friend[]): void {
-    if ([...this.guests.values()].some((g) => g.secret !== null || g.peerId))
-      return;
+    if (this.guests.size > 0) return;
     const missing = this.missingOf(friends);
     if (!missing) return;
-    const together = this.fairGroup() && this.kit.fairTable?.seeded;
-    if (!together && missing.friends.some((f) => f.why !== "kicked")) return;
     const notice = noticeOf(missing.friends);
     this.fold(notice, missing);
     throw new FoldedStart(notice);
@@ -1976,14 +1972,21 @@ export class HostRoom<
     return reveals;
   }
 
+  /**
+   * 참가자가 비밀 값을 낼 때까지 기다린다. 값을 낸 사람 없이 모두 끊겼으면 시간을 재지 않고, 돌아오거나 방장이 내보낼
+   * 때까지 기다린다. 접으면 보낸 값이 닿지 않은 참가자가 방장이 게임을 숨긴 것으로 보기 때문이다
+   */
   private waitForReveals(): Promise<void> {
     return new Promise((resolve) => {
       // 기다리는 시간은 시계로 잰다. 확인은 50ms마다 다시 본다.
-      const started = this.clock.now();
+      let since = this.clock.now();
       const check = () => {
+        const guests = [...this.guests.values()];
         // 그사이 끊긴 사람도 돌아오면 비밀 값을 낸다
-        const all = [...this.guests.values()].every((g) => g.secret !== null);
-        if (all || this.clock.now() - started > this.revealTimeoutMs) resolve();
+        const all = guests.every((g) => g.secret !== null);
+        if (!all && guests.every((g) => g.secret === null && !g.peerId))
+          since = this.clock.now();
+        if (all || this.clock.now() - since > this.revealTimeoutMs) resolve();
         else setTimeout(check, 50);
       };
       check();
