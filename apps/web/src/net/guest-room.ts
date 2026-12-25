@@ -872,13 +872,16 @@ export class GuestRoom<
   private startPeers: readonly string[] | null = null;
   /** 앞 게임을 접었다. 다음 게임의 시작을 들을 때 `startPeers`를 본다 */
   private foldedBefore = false;
-  /** 접은 게임에서 빠진 사람의 이름. 시작할 때 듣던 대기실 소식에서 찾고, 그때 없었으면 null */
-  private missingName: string | null = null;
+  /** 접은 게임에서 빠진 사람. 이름은 시작할 때 듣던 대기실 소식에서 찾는다. 그때 없었으면 null */
+  private missing: { seat: number; name: string } | null = null;
 
-  /** 대기실에 보일 접은 까닭 */
+  /** 대기실에 보일 접은 까닭. 그 뒤 다른 자리가 빠져 또 접었으면 내가 아는 이름은 그 사람의 것이 아니다 */
   get foldedNotice(): FoldedNotice | null {
     const folded = this.lobby?.folded;
-    return folded ? { ...folded, name: this.missingName } : null;
+    if (!folded) return null;
+    const { missing } = this;
+    const name = missing?.seat === folded.seat ? (missing?.name ?? null) : null;
+    return { ...folded, name };
   }
 
   /**
@@ -2891,10 +2894,15 @@ export class GuestRoom<
     told: Folded | null,
   ): Promise<void> {
     // 다음 대기실 소식에는 그 사람이 없을 수 있다.
-    this.missingName =
-      this.lobby?.seats.find((s) => s.kind === "guest" && s.seat === told?.seat)
-        ?.name ?? null;
-    const notice = told && { ...told, name: this.missingName };
+    const gone = this.lobby?.seats.find(
+      (s) => s.kind === "guest" && s.seat === told?.seat,
+    );
+    // 내가 없던 게임이 사이에 있었으면 그 자리에 누가 있었는지 모른다.
+    this.missing =
+      gone && gameNo === this.gameNo + 1
+        ? { seat: gone.seat, name: gone.name }
+        : null;
+    const notice = told && { ...told, name: this.missing?.name ?? null };
     await this.endChecked();
     const folded = this.maybeFolded() ? notice : null;
     if (folded) this.foldedBefore = true;

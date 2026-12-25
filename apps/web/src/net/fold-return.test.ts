@@ -9,7 +9,7 @@ import {
   type SeededRoom,
   type SeededTable,
 } from "./dealing-room-fixture";
-import { connected, dealing, playAgain } from "./fold-start-fixture";
+import { connected, dealing, playAgain, resultOf } from "./fold-start-fixture";
 import { slowWelcome } from "./slow-welcome-fixture";
 import { reloadTrickGuest } from "./trick-room-fixture";
 
@@ -35,6 +35,25 @@ it("나누다 끊긴 사람을 60초 기다려 접고, 그 뒤 돌아와도 새 
   await until(() => connected(room, 2) === true, "돌아옴");
   expect(await playAgain(room, 2)).toEqual([{ ok: true }, { ok: true }]);
   expect(room.incidents).toEqual([]);
+});
+
+it("두 번 접은 뒤 돌아온 사람은 나중에 빠진 사람의 이름을 다른 이름으로 알지 않는다", async () => {
+  const { room, result } = await dealing(minhwatu);
+  room.net.disconnect("g1");
+  await until(() => connected(room, 2) === false, "끊김");
+  room.clock.advance(60_000);
+  await result;
+
+  // 남은 한 명과 다시 시작해, 나누다 그 사람도 내보낸다
+  const again = resultOf(room.host.start());
+  await until(() => room.host.fair !== null, "다시 나누는 중");
+  room.host.kick(1);
+  expect(await again).toBe("손님0을 내보내 게임을 시작하지 못했어요.");
+
+  const back = room.guests[1];
+  room.net.reconnect("g1");
+  await until(() => back?.foldedNotice?.why === "kicked", "돌아옴");
+  expect(back?.foldedNotice).toEqual({ why: "kicked", seat: 1, name: null });
 });
 
 it("나누다 방장이 새로고침하면 접고, 아무도 돌아오기 전에 시작해도 모두 함께한다", async () => {
