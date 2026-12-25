@@ -49,6 +49,7 @@ import {
   HOST_LEFT_TEXTS,
   type HostLeft,
   isHostLeftFailure,
+  KICKED,
 } from "@/net/audit-text";
 import { useChat } from "@/net/chat";
 import type { ClaimHub } from "@/net/claim-hub";
@@ -60,7 +61,7 @@ import {
   useFairBar,
 } from "@/net/fair-bar";
 import { withFairTable } from "@/net/fair-table";
-import { FoldedStart, foldedText } from "@/net/folded-start";
+import { FoldedStart, foldedText, waitingText } from "@/net/folded-start";
 import { type AuditResult, GuestRoom, OTHER_GAME_ROOM } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import {
@@ -213,7 +214,7 @@ export interface RoomGame<
   needsFriend?: boolean;
   /** 대기실에서 컴퓨터가 앉은 자리 옆 글 */
   botSeatLabel: string;
-  /** 방장이 내보냈을 때 글. 없으면 「방장이 방에서 내보냈어요.」 */
+  /** 방장이 내보냈을 때 글. 없으면 `KICKED` */
   kickedText?: string;
   /** 맨 아래 연결 안내 글 */
   footnote: string;
@@ -434,6 +435,12 @@ export function RoomScreen<
     void takeBackOwnAudit(statsFor(gameNo).key);
   };
 
+  /** 방장: 시작을 알렸는데 답한 친구가 없으면 할 수 있는 일을 알리는 글 */
+  const silenceText = (host: typeof session.host): string | null => {
+    const silent = host?.silentFriends;
+    return silent ? waitingText(silent, game.needsFriend === true) : null;
+  };
+
   /** 방장: 결과 화면의 「한 판 더」를 막을지와, 시작하지 못한 까닭·내보낼 수 있는 친구 */
   const syncRematch = (
     host: NonNullable<typeof session.host>,
@@ -451,7 +458,7 @@ export function RoomScreen<
       blocked,
       waiting: why && {
         why,
-        text: folded ? foldedText(folded) : null,
+        text: folded ? foldedText(folded) : silenceText(host),
         friends,
         waitsFor: () => host.dealingWaitsFor,
       },
@@ -510,12 +517,12 @@ export function RoomScreen<
       }
     } catch (e) {
       // 친구가 빠져 시작하지 못한 까닭은 결과 화면의 단추 아래(`RematchFriends`)에 보인다
-      if (!(e instanceof FoldedStart))
+      if (session.host === host && !(e instanceof FoldedStart))
         useStore.setState({
           notice: e instanceof Error ? e.message : String(e),
         });
     } finally {
-      useRematch.setState({ busy: false });
+      if (session.host === host) useRematch.setState({ busy: false });
     }
   };
 
@@ -638,19 +645,22 @@ export function RoomScreen<
         });
         // 새 게임을 준비하며 지운 앞 게임의 검증 결과와 부정 알림
         let cleared: (() => void) | null = null;
-        guest.on("full", () => {
-          setPhase("full");
-          useStore.setState({ reconnecting: false });
+        /** 자리가 없어졌다. 게임을 한 사람이면 앞 게임 화면에 까닭을 알리고, 지운 결과를 되살린다 */
+        const loseSeat = (role: "left" | "kicked") => {
+          // 60초 넘게 끊겨 방장이 나간 것으로 봤다가 돌아왔을 수도 있다
+          useStore.setState({ reconnecting: false, hostLeft: false });
           if (guest.match === null && cleared === null) return;
-          // 게임을 한 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알리고, 지운 결과를 되살린다.
-          useRematch.setState({ role: "left" });
+          useRematch.setState({ role });
           cleared?.();
           cleared = null;
+        };
+        guest.on("full", () => {
+          setPhase("full");
+          loseSeat("left");
         });
         guest.on("kicked", () => {
           setPhase("kicked");
-          useStore.setState({ reconnecting: false });
-          useRematch.setState({ role: null });
+          loseSeat("kicked");
         });
         useRematch.setState({ role: "guest", busy: false, start: null });
         guest.on("hostLeft", (why) => {
@@ -673,6 +683,9 @@ export function RoomScreen<
           // 새 게임을 하지 않은 채 또 왔으면 이미 지운 화면이다. 처음 지운 것을 남겨 둔다.
           if (!cleared || problem)
             cleared = () => {
+              // 새 게임의 확인 결과가 이미 나왔으면 덮지 않는다
+              const { unchecked } = useFairBar.getState();
+              if (useStore.getState().invalid || unchecked) return;
               useStore.setState({ invalid, notice });
               back();
             };
@@ -686,7 +699,7 @@ export function RoomScreen<
           });
           if (state === "connected") takeBackHostLeftAudit(guest.gameNo);
           useRematch.setState((s) =>
-            s.role === "left" ? s : { role: "guest" },
+            s.role === "left" || s.role === "kicked" ? s : { role: "guest" },
           );
         });
         guest.on("rejected", (e) => {
@@ -765,11 +778,14 @@ export function RoomScreen<
     setStarting(true);
     setError(null);
     try {
-      attachHost(host, await host.start());
+      const match = await host.start();
+      // 시작하는 사이 방을 나갔으면 붙일 화면이 없다
+      if (session.host !== host) return;
+      attachHost(host, match);
       onPlaying();
     } catch (e) {
       // 접은 까닭은 대기실 소식(`folded`)으로 모두에게 보인다.
-      if (!(e instanceof FoldedStart))
+      if (session.host === host && !(e instanceof FoldedStart))
         setError(e instanceof Error ? e.message : String(e));
       setStarting(false);
     }
@@ -786,7 +802,9 @@ export function RoomScreen<
     game.needsFriend === true && !friends.some((s) => s.connected);
   const noFriend = game.needsFriend === true && friends.length === 0;
   const folded = (isHost ? session.host : session.guest)?.foldedNotice;
-  const foldedLine = folded ? foldedText(folded) : null;
+  const silence = isHost && starting ? silenceText(session.host) : null;
+  // 게임을 시작하지 못한 까닭, 또는 답한 친구가 없어 기다리는 동안 방장이 할 수 있는 일
+  const foldedLine = folded ? foldedText(folded) : silence;
   const told = isHost && (session.host?.told ?? false);
   const title = game.title ?? {
     host: `${game.name} 방 만들기`,
@@ -968,7 +986,11 @@ export function RoomScreen<
                   onClick={() => void start()}
                 >
                   {starting
-                    ? "시작하는 중…"
+                    ? friends.some((s) => !s.connected)
+                      ? "끊긴 친구를 기다리는 중…"
+                      : silence
+                        ? "친구를 기다리는 중…"
+                        : "시작하는 중…"
                     : noFriend
                       ? FRIEND_NEEDED
                       : waitFriend
@@ -996,9 +1018,7 @@ export function RoomScreen<
           </p>
         )}
         {phase === "kicked" && (
-          <p className="text-center text-sm">
-            {game.kickedText ?? "방장이 방에서 내보냈어요."}
-          </p>
+          <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
         )}
         {phase === "error" && (
           <RoomError error={error} onRetry={retry} onBack={onBack} />

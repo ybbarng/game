@@ -61,6 +61,7 @@ import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { useStimulusShown } from "@/game/stimulus-shown";
 import { prefersReducedMotion } from "@/game/timing";
+import { useViewAfterHost } from "@/game/view-after-host";
 import {
   computeLayout,
   FAN_PEEK,
@@ -85,6 +86,7 @@ import { CardChip } from "@/review/CardChip";
 
 import { fanFlipId, onecardDealPattern, planFx } from "../card-fx";
 import { isRedSuit, onecardChip, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
+import { onecardKit } from "../kit";
 import { onecardRoom } from "../online";
 import { ONECARD_LEVELS } from "../settings";
 import { listenShoutKey, ShoutPress } from "../shout-press";
@@ -480,7 +482,6 @@ export function OnecardGame({
   replay?: OnecardReplayProps;
 }) {
   const {
-    view,
     host,
     local,
     notice,
@@ -495,7 +496,8 @@ export function OnecardGame({
     shoutEvents,
     dealing,
   } = useOnecard();
-  const fairShuffling = useFairBar((s) => s.shuffling);
+  const view = useViewAfterHost(onecardKit, useOnecard);
+  const fairShuffling = useFairBar((s) => (hostLeft ? null : s.shuffling));
   const submit = useOnecard((s) => s.submit);
   const shout = useOnecard((s) => s.shout);
   const resign = useOnecard((s) => s.resign);
@@ -1155,7 +1157,8 @@ export function OnecardGame({
                   playable={canPlay}
                   selected={selected === card || seven === card}
                   dim={myTurn && !playable.has(card)}
-                  onClick={() => onCard(card)}
+                  // 끝난 뒤의 손패는 보기만 한다
+                  {...(over ? {} : { onClick: () => onCard(card) })}
                   className="absolute top-0 left-0"
                   style={{
                     zIndex: 10 + i,
@@ -1259,7 +1262,7 @@ export function OnecardGame({
               hostLeft={hostLeft}
               onExit={onExit}
             >
-              <FairBar me={me} over={over} />
+              <FairBar me={me} over={over || !!hostLeft} />
             </TableOnlineAlerts>
           )}
 

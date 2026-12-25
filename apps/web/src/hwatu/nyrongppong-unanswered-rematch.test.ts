@@ -12,6 +12,8 @@ import { SWALLOWED, waitingForAnswer } from "./nyrongppong-unanswered-fixture";
 async function pressRematch(host: AnyHost) {
   const send = vi.spyOn(host.transport, "send");
   const next = host.rematch();
+  // 준비하는 중에 시험이 끝나 방을 닫으면 시작을 그만둔다
+  next.catch(() => {});
   await until(
     () => send.mock.calls.some(([m]) => (m as { t?: string }).t === "rematch"),
     "한 판 더",

@@ -25,6 +25,9 @@ export const HOST_LEFT_TEXTS: Readonly<
   offline: { playing: OFFLINE, lobby: OFFLINE },
 };
 
+/** 방장이 내보낸 참가자에게 보일 글 */
+export const KICKED = "방장이 방에서 내보냈어요.";
+
 /** 방장이 돌아오면 거둘 실패인가(`나: 까닭` 꼴의 글도 본다). 다른 까닭의 실패는 거두지 않는다 */
 export const isHostLeftFailure = (failure: string | null | undefined) =>
   failure != null &&

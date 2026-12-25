@@ -19,6 +19,8 @@ export async function startRematch<T>(host: {
     });
     next = host.rematch();
   });
+  // 준비하는 중에 시험이 끝나 방을 닫으면 시작을 그만둔다
+  next.catch(() => {});
   // 약속 자체를 돌려주면 `await`가 새 게임까지 기다리므로 감싼다.
   return { next };
 }

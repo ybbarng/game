@@ -46,6 +46,7 @@ import { QUIT_TITLE } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
+import { useViewAfterHost } from "@/game/view-after-host";
 import {
   computeLayout,
   fanCardSize,
@@ -56,11 +57,13 @@ import { endPanelPlace, HEARTS_END } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
+import { minusOnly, signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
 
 import { HEARTS_LEVELS } from "../bots";
+import { heartsKit } from "../kit";
 import { HEARTS_RULE_TEXTS } from "../rule-diffs";
 import { useHeartsSettings } from "../settings";
 import { canActHearts, HEARTS_DEAL_PATTERN, useHearts } from "../store";
@@ -104,7 +107,8 @@ export function HeartsTable({
       : undefined;
   const stage = useStageSize();
   const fade = useRelayoutFade(stage.width, stage.height);
-  const view = useHearts((s) => s.view);
+  const hostLeft = useHearts((s) => s.hostLeft);
+  const view = useViewAfterHost(heartsKit, useHearts);
   const events = useHearts((s) => s.events);
   const seq = useHearts((s) => s.seq);
   const queue = useHearts((s) => s.queue);
@@ -117,12 +121,11 @@ export function HeartsTable({
   const notice = useHearts((s) => s.notice);
   const seatNames = useHearts((s) => s.seatNames);
   const network = useHearts((s) => s.network);
-  const hostLeft = useHearts((s) => s.hostLeft);
   const reconnecting = useHearts((s) => s.reconnecting);
   const offlineSeats = useHearts((s) => s.offlineSeats);
   const invalid = useHearts((s) => s.invalid);
   const incident = useFairBar((s) => s.incident);
-  const shuffling = useFairBar((s) => s.shuffling);
+  const shuffling = useFairBar((s) => (hostLeft ? null : s.shuffling));
   const fair = useFairBar((s) => s.fair);
   const endGame = useFairBar((s) => s.endGame);
   const endVote = useFairBar((s) => s.endVote);
@@ -327,7 +330,7 @@ export function HeartsTable({
     roundResult && over && over.type === "gameOver" && !over.retired
       ? {
           won: over.winners.includes(me),
-          detail: `${roundResult.view.scores[me] ?? 0}점`,
+          detail: `${minusOnly(roundResult.view.scores[me] ?? 0, 0)}점`,
         }
       : null;
   // 이긴 카드를 모으는 동안 점수는 그 트릭 전 값을 보인다.
@@ -422,9 +425,9 @@ export function HeartsTable({
                     (plateView.takenPoints[me] ?? 0) > 0 && "text-red-300",
                   )}
                 >
-                  {plateView.takenPoints[me] ?? 0}
+                  {minusOnly(plateView.takenPoints[me] ?? 0, 0)}
                 </span>
-                /{plateView.scores[me] ?? 0}
+                /{minusOnly(plateView.scores[me] ?? 0, 0)}
               </span>
             }
           >
@@ -525,7 +528,7 @@ export function HeartsTable({
                     </span>
                   )
                 }
-                total={`합 ${plateView.scores[seat] ?? 0}`}
+                total={`합 ${minusOnly(plateView.scores[seat] ?? 0, 0)}`}
                 extra={
                   <span
                     className={cn(
@@ -534,7 +537,7 @@ export function HeartsTable({
                         : "opacity-50",
                     )}
                   >
-                    이번 판 {plateView.takenPoints[seat] ?? 0}
+                    이번 판 {minusOnly(plateView.takenPoints[seat] ?? 0, 0)}
                   </span>
                 }
               />
@@ -561,7 +564,7 @@ export function HeartsTable({
           <FairOverlays
             incident={incident}
             shuffling={dealing ? null : shuffling}
-            fair={fair}
+            fair={fair && !hostLeft}
             offlineNames={
               view.phase === "gameOver"
                 ? []
@@ -727,6 +730,7 @@ export function HeartsTable({
                   !busy ? (
                   <RoundPanel
                     view={view}
+                    waiting={!hostLeft}
                     seatName={seatName}
                     onContinue={() => act({ type: "continue" })}
                     onExit={onExit}
@@ -856,12 +860,15 @@ export function HeartsTable({
 /** 판이 끝났을 때: 이번 판 점수와 합계, 다음 판 */
 function RoundPanel({
   view,
+  waiting,
   seatName,
   onContinue,
   onExit,
   onRestart,
 }: {
   view: PlayerView;
+  /** 내가 「다음 판」을 누른 뒤 다른 사람을 기다리는 글을 보일까(방장이 나갔으면 기다릴 것이 없다) */
+  waiting: boolean;
   seatName: (seat: number) => string;
   onContinue: () => void;
   onExit: () => void;
@@ -906,10 +913,10 @@ function RoundPanel({
               <td className="wrap-anywhere text-left">{seatName(seat)}</td>
               {!retired && (
                 <td className={cn((points[seat] ?? 0) > 0 && "text-red-300")}>
-                  +{points[seat] ?? 0}
+                  {signed(points[seat] ?? 0, 0)}
                 </td>
               )}
-              <td>{view.scores[seat]}</td>
+              <td>{minusOnly(view.scores[seat] ?? 0, 0)}</td>
             </tr>
           ))}
         </tbody>
@@ -929,9 +936,11 @@ function RoundPanel({
           </ActionButton>
         </PanelButtons>
       ) : (
-        <p className="text-center text-xs opacity-70">
-          다른 사람을 기다리는 중…
-        </p>
+        waiting && (
+          <p className="text-center text-xs opacity-70">
+            다른 사람을 기다리는 중…
+          </p>
+        )
       )}
     </Panel>
   );

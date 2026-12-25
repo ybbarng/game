@@ -38,6 +38,36 @@ test(
       fullPage: true,
     });
 
+    // 기댓값과의 차이는 이름을 붙여 적고, 회차가 많이 쌓인 긴 글도 가장 좁은 휴대폰에서 갈리거나 넘치지 않는다
+    const gaps = stats.getByText(/^\(기대 \d+\.\d, 차이 [+−]?\d+\.\d\)$/);
+    expect(await gaps.count()).toBeGreaterThan(5);
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 640 });
+    const spilled = await gaps.evaluateAll((els) =>
+      els.flatMap((el) => {
+        const value = el.parentElement as HTMLElement;
+        value.prepend("1234");
+        el.textContent = "(기대 1234.5, 차이 −123.4)";
+        const row = value.parentElement as HTMLElement;
+        const line = Number.parseFloat(getComputedStyle(row).lineHeight);
+        const [name, right] = [...row.children].map((c) =>
+          c.getBoundingClientRect(),
+        ) as [DOMRect, DOMRect];
+        const apart = right.top >= name.bottom || right.left - name.right > 8;
+        return right.height > line * 1.5 ||
+          row.scrollWidth > row.clientWidth ||
+          !apart
+          ? [row.innerText]
+          : [];
+      }),
+    );
+    await page.screenshot({
+      path: info.outputPath("stardraw-stats-320.png"),
+      fullPage: true,
+    });
+    expect(spilled).toEqual([]);
+    if (size) await page.setViewportSize(size);
+
     // 새로고침해도 관측 기록. 지난 회차 탭 아래 화면이라 그 탭이 켜져 있고, 누르면 지난 회차 목록
     await page.reload();
     await expect(page.getByRole("region", { name: "관측 기록" })).toBeVisible();

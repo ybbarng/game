@@ -4,12 +4,13 @@ import type { PlayerView, SeatRecord } from "@game/mighty-engine";
 
 import { shownMoney } from "@/game/shown-money";
 import { cn } from "@/lib/cn";
+import { minusOnly } from "@/lib/signed";
 
 import { Dialog } from "./Dialog";
 import { HIT_AREA } from "./hit-area";
 
 /** 수 칸: 오른쪽에 맞추고 앞 칸과 붙지 않게 띄운다 */
-const NUMBER = "pl-1 text-right";
+const NUMBER = "pl-1 text-right max-[359px]:pl-0.5";
 /** 가장 좁은 휴대폰(320px)에서도 큰 수가 넘치지 않게 글자를 한 단계 줄인다 */
 const SMALL = "text-xs max-[359px]:text-[11px]";
 
@@ -91,8 +92,8 @@ export function Scoreboard({
                 <td className="wrap-anywhere min-w-12 pl-1">
                   {seatName(seat)}
                 </td>
-                <td className={cn(NUMBER, "max-[359px]:text-xs")}>
-                  {shownMoney(view.money[seat] ?? 0)}
+                <td className={cn(NUMBER, "max-[359px]:text-[11px]")}>
+                  {minusOnly(shownMoney(view.money[seat] ?? 0), 0)}
                 </td>
                 <td className={cn(NUMBER, SMALL)}>
                   {rate(r.declarerWins, r.declarerLosses)}

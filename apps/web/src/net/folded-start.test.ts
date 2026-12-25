@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 
-import { foldedText, type Missing, noticeOf } from "./folded-start";
+import {
+  foldedText,
+  type Missing,
+  noticeOf,
+  waitingText,
+} from "./folded-start";
 
 it.each([
   ["left", "민준", "민준이 나가 게임을 시작하지 못했어요."],
@@ -46,6 +51,34 @@ it.each([
   [[lost, late, left], "함께할 친구가 없어 게임을 시작하지 못했어요."],
 ] as [Missing["friends"], string][])("빠진 친구 %j: %s", (friends, text) => {
   expect(foldedText(noticeOf(friends))).toBe(text);
+});
+
+const minjun = { name: "민준", connected: false };
+const jiwoo = { name: "지우", connected: false };
+
+it.each([
+  ["끊긴 한 명", [minjun], "민준이 돌아오지 않으면 내보내"],
+  [
+    "끊긴 것을 모르는 한 명",
+    [{ ...jiwoo, connected: true }],
+    "지우가 답하지 않으면 내보내",
+  ],
+  [
+    "이름이 「나」인 한 명",
+    [{ ...minjun, name: "나" }],
+    "친구가 돌아오지 않으면 내보내",
+  ],
+  ["끊긴 둘", [minjun, jiwoo], "친구들이 돌아오지 않으면 모두 내보내"],
+  [
+    "한 명만 끊긴 둘",
+    [minjun, { ...jiwoo, connected: true }],
+    "친구들이 답하지 않으면 모두 내보내",
+  ],
+])("기다리는 동안 방장에게 보일 글: %s", (_who, friends, start) => {
+  expect(waitingText(friends, false)).toBe(`${start}고 다시 시작할 수 있어요.`);
+  expect(waitingText(friends, true)).toBe(
+    `${start} 주세요. 친구가 다시 들어오면 시작할 수 있어요.`,
+  );
 });
 
 it("다른 화면이 보낸 모르는 까닭은 보이지 않는다", () => {

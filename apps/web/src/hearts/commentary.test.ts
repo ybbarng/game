@@ -14,7 +14,7 @@ import {
 } from "@game/hearts-engine";
 import { describe, expect, it } from "vitest";
 
-import { signed } from "@/review/commentary";
+import { signed } from "@/lib/signed";
 import { commentaryLines, commentaryProblems } from "@/review/tone";
 
 import { explainHearts } from "./commentary";

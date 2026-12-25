@@ -3,12 +3,8 @@
 import { heartsDeck, pointsOf, viewOf } from "@game/hearts-engine";
 import type { Card } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
-import {
-  BEST_WORDS,
-  signed,
-  VERDICT_LABEL,
-  verdictOf,
-} from "@/review/commentary";
+import { signed } from "@/lib/signed";
+import { BEST_WORDS, VERDICT_LABEL, verdictOf } from "@/review/commentary";
 import { REVIEW_LESSON_LINKS } from "@/review/lesson-links";
 import { lessonTexts, toneProblems } from "@/study/tone";
 import { lessonQuizOrders } from "@/tutorial/answer-slots";

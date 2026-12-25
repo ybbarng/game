@@ -48,6 +48,8 @@ export function onecardNet(
   options: {
     drop?: (message: FairWire, from: number) => boolean;
     rewrite?: (message: FairWire, from: number) => FairWire;
+    /** 참가자가 방장에게 놓친 열쇠를 다시 청한다 */
+    onKeysMissing?: () => void;
   } = {},
 ): OnecardNet {
   const net = network([0, 1], options);
@@ -61,6 +63,7 @@ export function onecardNet(
         onIncident: (x) => incidents[i]?.push(x),
         cards: SMALL_DECK,
         clock: net.clock,
+        ...(i === 1 ? { onKeysMissing: options.onKeysMissing } : {}),
       }),
   );
   const [host, guest] = decks as [OnecardDeck, OnecardDeck];

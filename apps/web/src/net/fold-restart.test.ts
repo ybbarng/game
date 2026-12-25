@@ -121,7 +121,7 @@ it("돌아오지 않는 친구를 모두 내보내면 컴퓨터하고만 시작�
   expect(kinds(room)).toEqual(["host", "bot", "bot"]);
 });
 
-it("다시 시작을 알리는 순간 친구가 모두 끊기면 접고, 돌아온 뒤에 함께 시작한다", async () => {
+it("다시 시작을 알리는 순간 친구가 모두 끊기면 같은 게임으로 기다려, 돌아온 친구와 함께 시작한다", async () => {
   const { room, result } = await dealing(minhwatu);
   finds(room.host, FOUND);
   await result;
@@ -140,16 +140,9 @@ it("다시 시작을 알리는 순간 친구가 모두 끊기면 접고, 돌아�
   };
   const again = resultOf(room.host.start());
   await until(() => cut && connected(room, 2) === false, "끊김");
-  room.clock.advance(9_000);
-  expect(await again).toBe(NOT_BACK);
-  expect(room.host.gameNo).toBe(3);
-
   for (const id of ["g0", "g1"]) room.net.reconnect(id);
-  await until(
-    () => [1, 2].every((seat) => connected(room, seat) === true),
-    "돌아옴",
-  );
-  expect(await resultOf(room.host.start())).toBe("시작");
+  expect(await again).toBe("시작");
+  expect(room.host.gameNo).toBe(2);
   expect(kinds(room)).toEqual(["host", "guest", "guest"]);
 });
 

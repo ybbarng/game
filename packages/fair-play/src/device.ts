@@ -933,6 +933,22 @@ export class FairDevice {
     );
   }
 
+  /** 섞은 덱, 모두의 열쇠, 다른 기기의 섞기 증명까지 빠짐없이 가진 판. `bits`는 모두의 nonce가 있어야 정해진다 */
+  wholeDeals(): number[] {
+    const proven = (ctx: DealCtx) =>
+      [...ctx.shuffles.values()].every(
+        (state) =>
+          state.bits !== null &&
+          ctx.devices.every(
+            (d) =>
+              d === this.id || (state.commits.has(d) && state.answers.has(d)),
+          ),
+      );
+    return [...this.deals.values()]
+      .filter((ctx) => this.missingFrom(ctx.id).length === 0 && proven(ctx))
+      .map((ctx) => ctx.id);
+  }
+
   /** 이 자리의 열쇠를 아직 내지 않은 기기 */
   missingKeys(deal: number, slot: number): number[] {
     const ctx = this.deals.get(deal);

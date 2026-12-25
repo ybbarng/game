@@ -19,6 +19,7 @@ import { gostopStats } from "@/gostop/kit";
 import { heartsStats, summarizeHearts } from "@/hearts/stats";
 import { janggiStats, summarizeJanggi } from "@/janggi/kit";
 import { cn } from "@/lib/cn";
+import { grouped, minusOnly, signedGrouped } from "@/lib/signed";
 import { MinhwatuStats } from "@/minhwatu/components/MinhwatuStats";
 import { minhwatuStats } from "@/minhwatu/stats";
 import { NyrongppongStats } from "@/nyrongppong/components/NyrongppongStats";
@@ -101,10 +102,6 @@ const ROUNDS_PER_LEVEL = 10;
 const RANKS = ["1등", "2등", "3등", "4등"];
 
 const ROLE_NAME = { declarer: "주공", friend: "프렌드", opposition: "야당" };
-
-function signed(n: number): string {
-  return `${n > 0 ? "+" : ""}${n.toLocaleString()}`;
-}
 
 /**
  * 내 기록: 이 기기에 쌓인 판·게임 기록으로 승률과 여러 지표를 보여 준다(오버워치 개인 프로필처럼).
@@ -418,8 +415,8 @@ function MightyStats({ book }: { book: StatsBook }) {
         />
         <StatTile
           label="번 돈"
-          value={signed(shownMoney(s.money))}
-          sub={`한 판 최고 ${signed(shownMoney(s.bestRound))}`}
+          value={signedGrouped(shownMoney(s.money))}
+          sub={`한 판 최고 ${signedGrouped(shownMoney(s.bestRound))}`}
         />
         <StatTile
           label="게임 1등"
@@ -505,8 +502,8 @@ function MightyStats({ book }: { book: StatsBook }) {
           label="쌓인 돈"
         />
         <p className="text-white/75 text-xs">
-          가장 크게 잃은 판 {signed(shownMoney(s.worstRound))} · 가장 긴 연승{" "}
-          {s.bestStreak}판 ·{" "}
+          가장 크게 잃은 판 {signedGrouped(shownMoney(s.worstRound))} · 가장 긴
+          연승 {s.bestStreak}판 ·{" "}
           {s.streak >= 0 ? `지금 ${s.streak}연승` : `지금 ${-s.streak}연패`}
         </p>
       </Card>
@@ -571,13 +568,16 @@ function HeartsStats({ book }: { book: StatsBook }) {
           value={pct(s.wins, s.games)}
           sub={`${s.wins}/${s.games}게임`}
         />
-        <StatTile label="판 평균 점수" value={s.average.toFixed(1)} />
+        <StatTile label="판 평균 점수" value={minusOnly(s.average)} />
         <StatTile
           label="0점 판"
           value={pct(s.clean, s.rounds)}
           sub={`${s.clean}/${s.rounds}판`}
         />
-        <StatTile label="가장 좋은 게임" value={s.bestGame ?? "—"} />
+        <StatTile
+          label="가장 좋은 게임"
+          value={s.bestGame === null ? "—" : grouped(s.bestGame)}
+        />
       </div>
       <Card title="숫자로 보기">
         <Counts

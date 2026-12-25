@@ -13,6 +13,7 @@ import {
   type SeededTable,
   shufflingAt,
 } from "./dealing-room-fixture";
+import { resultOf } from "./fold-start-fixture";
 import type { FoldedNotice, Missing } from "./folded-start";
 import type { HostMessage } from "./protocol";
 import { reloadTrickGuest, type TrickRoom } from "./trick-room-fixture";
@@ -58,7 +59,7 @@ async function leavesWhileDealing(
   await ready(room);
   neverFolds(room.host);
   const lost = losesFirstDeck(room);
-  void start(room.host);
+  void resultOf(start(room.host));
   await until(
     () => lost() && shufflingAt(room, table.deal) === 1,
     "첫째 참가자를 기다림",

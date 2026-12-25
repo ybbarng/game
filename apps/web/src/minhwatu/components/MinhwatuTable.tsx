@@ -28,6 +28,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
 import {
   HwatuDeal,
@@ -73,8 +74,10 @@ import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
+import { signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { minhwatuDealCounts, minhwatuMoves } from "../card-fx";
+import { minhwatuKit } from "../kit";
 import { minhwatuRoom } from "../online";
 import { MINHWATU_LEVELS, useMinhwatuSettings } from "../settings";
 import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../status-text";
@@ -120,7 +123,6 @@ export function ScoreTable({
   totals: readonly number[];
   name: (seat: number) => string;
 }) {
-  const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
   return (
     <table className="wrap-normal mt-2 w-full text-xs tabular-nums [&_td]:px-1 [&_td]:text-right [&_th]:px-1 [&_th]:text-right">
       <thead className="text-white/60">
@@ -154,10 +156,10 @@ export function ScoreTable({
             <td>{s.gwang}</td>
             <td>{s.animal}</td>
             <td>{s.ribbon}</td>
-            <td>{signed(s.yakNet)}</td>
+            <td>{signed(s.yakNet, 0)}</td>
             <td>−{s.base}</td>
-            <td className="font-bold">{signed(s.total)}</td>
-            <td>{signed(totals[seat] ?? 0)}</td>
+            <td className="font-bold">{signed(s.total, 0)}</td>
+            <td>{signed(totals[seat] ?? 0, 0)}</td>
           </tr>
         ))}
       </tbody>
@@ -303,7 +305,7 @@ export function MinhwatuTable({
   hints?: boolean;
 }) {
   const {
-    view,
+    view: received,
     host,
     local,
     notice,
@@ -313,6 +315,7 @@ export function MinhwatuTable({
     invalid,
     events,
   } = useMinhwatu();
+  const view = useViewAfterHost(minhwatuKit, useMinhwatu);
   const submit = useMinhwatu((s) => s.submit);
   const undo = useMinhwatu((s) => s.undo);
   const canUndo = useMinhwatu((s) => s.canUndo());
@@ -325,7 +328,7 @@ export function MinhwatuTable({
   const [needTarget, setNeedTarget] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
-  const sent = useSentLock(view, notice);
+  const sent = useSentLock(received, notice);
   /** 판 끝 결과 띠가 떠 있는 동안은 점수표 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
   const [bannerUp, setBannerUp] = useState(false);
   const controls = useHandControls<string>();
@@ -333,13 +336,13 @@ export function MinhwatuTable({
   const players = view?.handCounts.length ?? 3;
   const mySeat = view?.seat ?? 0;
   const dealing = useHwatuDealing(
-    view,
+    received,
     events.some((e) => e.type === "roundStarted"),
     hwatuDealMs(minhwatuDealCounts(players)),
   );
   const fx = useHwatuFlights({
     stage: stage.ref,
-    scene: view,
+    scene: received,
     skip: dealing,
     moves: (prev) =>
       minhwatuMoves(
@@ -499,8 +502,8 @@ export function MinhwatuTable({
   } else {
     const mine = result?.scores[me]?.total ?? 0;
     status = result?.winners.includes(me)
-      ? `판 1등! ${mine > 0 ? "+" : ""}${mine}점`
-      : `이번 판 ${mine > 0 ? "+" : ""}${mine}점`;
+      ? `판 1등! ${signed(mine, 0)}점`
+      : `이번 판 ${signed(mine, 0)}점`;
   }
 
   // 판이 막 끝난 장면이면 모든 게임처럼 가운데에 크게 띄운다(미션은 결과 창이 따로 있다).
@@ -512,7 +515,7 @@ export function MinhwatuTable({
     banner = {
       won: top.includes(me),
       ...(top.includes(me) && top.length > 1 ? { draw: true } : {}),
-      detail: `합계 ${view.totals[me] ?? 0}점`,
+      detail: `합계 ${signed(view.totals[me] ?? 0, 0)}점`,
     };
   } else if (!mission && roundEnded?.type === "roundEnded") {
     const top = roundEnded.result.winners;
@@ -520,7 +523,7 @@ export function MinhwatuTable({
     banner = {
       won: top.includes(me),
       ...(top.includes(me) && top.length > 1 ? { draw: true } : {}),
-      detail: `${mine > 0 ? "+" : ""}${mine}점`,
+      detail: `${signed(mine, 0)}점`,
     };
   }
   let outcome: Outcome | null = null;
@@ -571,7 +574,7 @@ export function MinhwatuTable({
           다음 판
         </button>
       )}
-      {view.phase === "roundEnd" && view.continued[me] && (
+      {view.phase === "roundEnd" && view.continued[me] && !hostLeft && (
         <span className="py-2 text-sm text-white/70">
           다른 사람을 기다리는 중…
         </span>
@@ -740,7 +743,7 @@ export function MinhwatuTable({
 
       {online && (
         <HwatuOnlineNotes rect={center}>
-          <FairBar me={me} over={gameOver} />
+          <FairBar me={me} over={gameOver || !!hostLeft} />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}

@@ -27,6 +27,7 @@ import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
 import { HwatuDeal, useHwatuDealing, useHwatuFlights } from "@/hwatu/card-fx";
 import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
@@ -62,6 +63,7 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
+import { minusOnly } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useBrief } from "@/lib/use-brief";
 import {
@@ -70,6 +72,7 @@ import {
   nyrongppongDealMs,
   nyrongppongMoves,
 } from "../card-fx";
+import { nyrongppongKit } from "../kit";
 import { nyrongppongRoom } from "../online";
 import { drawStatus, penaltyLabel, yakStatus } from "../penalty-text";
 import { NYRONGPPONG_LEVELS, useNyrongppongSettings } from "../settings";
@@ -102,7 +105,7 @@ export function endText(
   const end = result.end;
   switch (end.kind) {
     case "yak":
-      return `${name(end.seat)} ${YAK_NAMES[end.yak.kind]}(${end.yak.value}점)`;
+      return `${name(end.seat)} ${YAK_NAMES[end.yak.kind]}(${minusOnly(end.yak.value, 0)}점)`;
     case "out":
       return `${name(end.seat)} 박! ${name(end.from)} 바가지 +${bagaji}`;
     case "stop":
@@ -147,8 +150,10 @@ function RoundTable({
             <td className="wrap-anywhere py-0.5">
               {ranks[seat]}등 {name(seat)}
             </td>
-            <td className="text-right">{score}</td>
-            <td className="text-right">{result.totals[seat]}</td>
+            <td className="text-right">{minusOnly(score, 0)}</td>
+            <td className="text-right">
+              {minusOnly(result.totals[seat] ?? 0, 0)}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -216,7 +221,7 @@ function SeatPlate({
     dealer: view.dealer === seat,
     marks: [],
     count: mine ? undefined : (view.handCounts[seat] ?? 0),
-    score: `${view.totals[seat] ?? 0}점`,
+    score: `${minusOnly(view.totals[seat] ?? 0, 0)}점`,
   };
   const plan = platePlan(rect.w, text);
   // 뽕 묶음 카드: 이름·장수 글과 위아래 여백을 뺀 높이에 맞춘다
@@ -289,7 +294,7 @@ export function NyrongppongGame({
   mission?: MissionProps;
 }) {
   const {
-    view,
+    view: received,
     host,
     local,
     notice,
@@ -301,6 +306,7 @@ export function NyrongppongGame({
     events,
     viewAt,
   } = useNyrongppong();
+  const view = useViewAfterHost(nyrongppongKit, useNyrongppong);
   const submit = useNyrongppong((s) => s.submit);
   const undo = useNyrongppong((s) => s.undo);
   const canUndo = useNyrongppong((s) => s.canUndo());
@@ -320,7 +326,7 @@ export function NyrongppongGame({
     1600,
   );
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
-  const sent = useSentLock(view, notice);
+  const sent = useSentLock(received, notice);
   /** 판 끝 결과 띠가 떠 있는 동안은 점수표 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
   const [bannerUp, setBannerUp] = useState(false);
   const controls = useHandControls<string>();
@@ -328,13 +334,13 @@ export function NyrongppongGame({
   const players = view?.rules.players ?? 4;
   const mySeat = host?.seat ?? 0;
   const dealing = useHwatuDealing(
-    view,
+    received,
     events.some((e) => e.type === "roundStarted"),
     nyrongppongDealMs(players),
   );
   const fx = useHwatuFlights({
     stage: stage.ref,
-    scene: view,
+    scene: received,
     skip: dealing,
     stepMs: NYRONGPPONG_STEP_MS,
     moves: (prev, next) =>
@@ -433,12 +439,13 @@ export function NyrongppongGame({
   if (view.retired) status = QUIT_STATUS;
   else if (result) {
     const scores = result.scores;
+    const mine = minusOnly(scores[me] ?? 0, 0);
     status =
       view.phase === "gameOver"
-        ? `게임 끝 — ${ranksOf(view.totals)[me]}등 (합계 ${view.totals[me]}점)`
+        ? `게임 끝 — ${ranksOf(view.totals)[me]}등 (합계 ${minusOnly(view.totals[me] ?? 0, 0)}점)`
         : roundWinners(scores).includes(me)
-          ? `이번 판 1등! (${scores[me]}점)`
-          : `이번 판 ${scores[me]}점`;
+          ? `이번 판 1등! (${mine}점)`
+          : `이번 판 ${mine}점`;
   } else if (sent.waiting) status = "보내는 중…";
   else if (d?.kind === "call")
     status = `뽕할 수 있어요! ${Math.ceil(callLeft / 1000)}초`;
@@ -709,7 +716,7 @@ export function NyrongppongGame({
 
       {online && (
         <HwatuOnlineNotes rect={center}>
-          <FairBar me={me} over={view.phase === "gameOver"} />
+          <FairBar me={me} over={view.phase === "gameOver" || !!hostLeft} />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}
@@ -778,7 +785,7 @@ export function NyrongppongGame({
               primary
               onClick={() => send({ type: "declare" })}
             >
-              약 내기: {YAK_NAMES[d.yak.kind]}({d.yak.value}점)
+              약 내기: {YAK_NAMES[d.yak.kind]}({minusOnly(d.yak.value, 0)}점)
             </HwatuAct>
           )}
           {myDiscard && selected && (

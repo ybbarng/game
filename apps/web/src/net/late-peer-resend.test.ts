@@ -113,6 +113,36 @@ it("다른 참가자에게 보내던 것이 사라지면, 조금 뒤 그 사람�
   await room.expectGoesOn();
 });
 
+it.each([
+  ["아무도 모르게", "none"],
+  ["끊긴 사람만 알게", "self"],
+] as const)(
+  "참가자가 %s 끊겼다 이어지면, 그사이 다른 참가자가 보낸 것을 그 사람에게서 다시 받는다",
+  async (_how, noticed) => {
+    const room = await startPairRoom();
+    let sent: unknown = null;
+    room.host.transport.onMessage((message, from) => {
+      if (from === "g1" && opensPlayed(message)) sent ??= message;
+    });
+    const second = room.guests[1] as AnyGuest;
+    await room.playUntil(
+      () =>
+        (second.match?.current() as { decision?: unknown } | undefined)
+          ?.decision != null,
+    );
+    const got = heard(room, 0, "g1");
+    room.net.disconnect("g0", noticed);
+    await room.playUntil(() => sent !== null);
+    expect(got.filter(opensPlayed)).toEqual([]);
+
+    room.net.reconnect("g0");
+    await until(() => got.some(opensPlayed), "다시 보낸 것");
+
+    expect(got).toContainEqual(sent);
+    await room.expectGoesOn();
+  },
+);
+
 it("한 판 더에서 다시 이어진 참가자에게 앞 게임 것을 보내지 않는다", async () => {
   const room = await startPairRoom();
   let sent = false;

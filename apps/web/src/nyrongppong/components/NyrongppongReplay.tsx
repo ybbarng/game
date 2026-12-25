@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { cn } from "@/lib/cn";
+import { minusOnly } from "@/lib/signed";
 import type { GameArchive } from "@/review/archive";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
@@ -98,7 +99,8 @@ export function NyrongppongReplay({
               </span>
             ))}
             <span className="ml-auto text-white/70 text-xs tabular-nums">
-              손 {handValue(hand)} · 합계 {state.totals[seat] ?? 0}
+              손 {handValue(hand)} · 합계{" "}
+              {minusOnly(state.totals[seat] ?? 0, 0)}
             </span>
           </li>
         ))}

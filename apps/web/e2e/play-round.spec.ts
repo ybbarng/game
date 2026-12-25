@@ -129,7 +129,7 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
         const name = row.children[1] as Element;
         const role = name.textContent?.match(/ \((주공|프렌드)\)$/)?.[0] ?? "";
         name.textContent = `${long[i]}${role}`;
-        if (t === 0) (row.children[2] as Element).textContent = "-102400";
+        if (t === 0) (row.children[2] as Element).textContent = "−102400";
       });
     });
   });
@@ -456,36 +456,50 @@ test("선거·공약 바꾸기: 가장 좁은 휴대폰에서 단추가 패널 �
   expect((await brokenWords(texts)).broken).toEqual([]);
 });
 
-test("점수판: 가장 좁은 휴대폰에서 이름이 한 줄이고, 가장 긴 이름과 큰 돈도 칸 안에 다 보인다", {
-  tag: "@only-phone-portrait",
-}, async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 720 });
-  await prepareFast(page);
-  await page.goto("/mighty");
-  await startSolo(page);
-  await page.getByRole("button", { name: "점수판" }).click();
-  const table = page.getByRole("dialog", { name: /^점수판/ }).locator("table");
-  await expect(table).toBeVisible();
-  const names = await brokenWords(table.locator("th, td:nth-child(2)"));
-  expect(names.checked).toBe(7 + 5);
-  expect(names.broken).toEqual([]);
-  // 방 이름은 12자까지다. 첫 판에는 큰 값이 없어 칸 글만 바꿔 잰다
-  await table.evaluate((el) => {
-    const long = [
-      "가나다라마바사아자차카타",
-      "WWWWWWWWWWWW",
-      "하늘 보는 별지기 하나",
-      "서연이네고양이두마리째",
-      "민준",
-    ];
-    const money = ["123450", "-102400", "-21050", "880", "0"];
-    const row = (i: number) => el.querySelectorAll("tbody tr")[i] as Element;
-    for (let i = 0; i < 5; i++) {
-      (row(i).children[1] as Element).textContent = long[i] as string;
-      (row(i).children[2] as Element).textContent = money[i] as string;
-      for (let c = 3; c < 7; c++)
-        (row(i).children[c] as Element).textContent = "15/16 (48%)";
-    }
-  });
-  expect(await tableSpills(table)).toEqual([]);
-});
+test(
+  "점수판: 가장 좁은 휴대폰에서 이름이 한 줄이고, 가장 긴 이름과 큰 돈도 칸 안에 다 보인다",
+  {
+    tag: "@only-phone-portrait",
+  },
+  async ({ page }, info) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await prepareFast(page);
+    await page.goto("/mighty");
+    await startSolo(page);
+    await page.getByRole("button", { name: "점수판" }).click();
+    const table = page
+      .getByRole("dialog", { name: /^점수판/ })
+      .locator("table");
+    await expect(table).toBeVisible();
+    const names = await brokenWords(table.locator("th, td:nth-child(2)"));
+    expect(names.checked).toBe(7 + 5);
+    expect(names.broken).toEqual([]);
+    // 방 이름은 12자까지다. 첫 판에는 큰 값이 없어 칸 글만 바꿔 잰다
+    await table.evaluate((el) => {
+      const long = [
+        "가나다라마바사아자차카타",
+        "WWWWWWWWWWWW",
+        "하늘 보는 별지기 하나",
+        "서연이네고양이두마리째",
+        "민준",
+      ];
+      const money = ["123450", "−102400", "−21050", "880", "0"];
+      const row = (i: number) => el.querySelectorAll("tbody tr")[i] as Element;
+      for (let i = 0; i < 5; i++) {
+        (row(i).children[1] as Element).textContent = long[i] as string;
+        (row(i).children[2] as Element).textContent = money[i] as string;
+        for (let c = 3; c < 7; c++)
+          (row(i).children[c] as Element).textContent = "15/16 (48%)";
+      }
+    });
+    expect(await tableSpills(table)).toEqual([]);
+    // 글꼴이 15% 넓은 기기에서도 네 자리 돈까지는 들어간다
+    await table.evaluate((el) => {
+      for (const row of el.querySelectorAll("tbody tr"))
+        (row.children[2] as Element).textContent = "−6400";
+    });
+    await widenText(table);
+    await table.screenshot({ path: info.outputPath("scoreboard-wide.png") });
+    expect(await tableSpills(table)).toEqual([]);
+  },
+);

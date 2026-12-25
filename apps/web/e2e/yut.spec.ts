@@ -16,10 +16,15 @@ import legacy from "../../../packages/yut-engine/src/legacy-y1.fixture.json" wit
   type: "json",
 };
 import { FLAT_ROLL_MS } from "../src/yut/components/toss-timing";
+import { savedBeforeLoss } from "../src/yut/saved-fixture";
 import { YUT_LESSONS } from "../src/yut/tutorial";
 import { DISTANCE_QUIZZES } from "../src/yut/tutorial-odds";
 import { RISK_QUIZZES } from "../src/yut/tutorial-risk";
 import { useTestSpeed } from "./fast";
+import {
+  expectAlertInView,
+  expectNoTurnAfterHostGone,
+} from "./online-alert-in-view";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { stickAudit } from "./stuck-audit";
 import {
@@ -37,7 +42,13 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
-import { linesBreakAtSpaces } from "./word-wrap";
+import {
+  everyPixel,
+  linesBreakAtSpaces,
+  nameBreaks,
+  renderedLines,
+  widenText,
+} from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -271,6 +282,128 @@ test(
   },
 );
 
+/** 멍석에 2D로 놓인 윷가락 수와, 그 가운데 자리 이름표와 겹친 것의 수 */
+function sticksUnderNames(
+  page: Page,
+): Promise<{ sticks: number; covered: number }> {
+  return page.locator("[data-mat]").evaluate((mat) => {
+    const boxes = (selector: string) =>
+      [...mat.querySelectorAll(selector)].map((el) =>
+        el.getBoundingClientRect(),
+      );
+    const names = boxes("[data-mat-seat]");
+    const sticks = boxes("[data-stick]");
+    const covered = sticks.filter((s) =>
+      names.some(
+        (n) =>
+          n.left < s.right &&
+          s.left < n.right &&
+          n.top < s.bottom &&
+          s.top < n.bottom,
+      ),
+    );
+    return { sticks: sticks.length, covered: covered.length };
+  });
+}
+
+test(
+  "윷놀이: 줄이 가장 많은 4인 개인 시간 판도 결과와 단추가 굴리지 않고 보인다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.goto("/yut");
+    await ready(page);
+    await page.getByRole("button", { name: "옵션" }).click();
+    await page.getByRole("button", { name: "입문", exact: true }).click();
+    await page.getByRole("button", { name: "4인", exact: true }).click();
+    await page.getByRole("button", { name: LONG_GAME, exact: true }).click();
+    await page.getByRole("button", { name: "빠른 3분" }).click();
+    await page.getByRole("button", { name: "처음으로" }).click();
+    await page.getByRole("button", { name: /나홀로 윷놀이/ }).click();
+    await untilMyThrow(page);
+    // PC에서는 두는 동안에도 사람 줄·시간 줄 아래의 단추까지 보인다
+    const resign = page.getByRole("button", { name: "기권", exact: true });
+    await expect(resign).toBeInViewport({ ratio: 1 });
+    // 멍석이 가장 작을 때도 2D 윷가락이 이름표에 가리지 않는다
+    expect(await sticksUnderNames(page)).toEqual({ sticks: 4, covered: 0 });
+    await resign.click();
+    await page.getByRole("button", { name: "기권하기" }).click();
+    // 한 판을 끝낸 채 창 크기만 바꿔 본다: PC 둘, 눕힌 휴대폰, 휴대폰 둘
+    for (const [width, height] of [
+      [1280, 720],
+      [1366, 768],
+      [844, 390],
+      [390, 844],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("[data-outcome]")).toBeInViewport({ ratio: 1 });
+      await expect(over(page)).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath(`yut-end-${width}.png`) });
+    }
+  },
+);
+
+test(
+  "윷놀이: 컴퓨터가 말을 모두 내 끝난 4인 판은 휴대폰에서 결과와 단추가 굴리지 않고 보인다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    // 결과 제목이 가장 긴 끝(「컴퓨터 3이 먼저 말을 모두 냈어요.」). 컴퓨터의 마지막 한 수를 남긴 저장본을 잇는다
+    await page.addInitScript(
+      (saved) => localStorage.setItem("yut-save", saved),
+      savedBeforeLoss({ ...STANDARD_RULES, players: 4, pieces: 2 }),
+    );
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto("/yut");
+    await ready(page);
+    await page.getByRole("button", { name: /이어하기/ }).click();
+    const outcome = page.locator("[data-outcome]");
+    await expect(outcome).toContainText("컴퓨터 3이 먼저 말을 모두 냈어요.");
+    // 말을 옮길 차례를 알리는 윷판의 노란 테두리도 없다
+    await expect(page.locator(".yut-board-layer")).toHaveCSS(
+      "box-shadow",
+      "none",
+    );
+    for (const [width, height] of [
+      [844, 390],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      // 글꼴이 넓은 기기에서도 넘치지 않아야 한다
+      await widenText(outcome);
+      await expect(outcome).toBeInViewport({ ratio: 1 });
+      await expect(over(page)).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath(`yut-out-${width}.png`) });
+    }
+    // 가장 좁은 폭에서 요약은 사람마다 「컴퓨터 3 2/2」가 한 줄 안에 있다
+    const lines = await renderedLines(outcome.locator("p").last());
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines)
+      for (const one of line.split("·").filter((part) => part.trim()))
+        expect(one.trim()).toMatch(/^(난 말 )?(나|컴퓨터\s\d)\s\d\/2$/);
+    // 「·」는 줄 첫머리에 오지 않는다
+    expect(
+      await nameBreaks(outcome.locator("p").last(), everyPixel(120, 300)),
+    ).toEqual([]);
+  },
+);
+
+test("윷놀이: 눕힌 휴대폰에서 화면을 굴려 기권해도 결과와 단추가 바로 보인다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/yut");
+  await startSolo(page, LONG_GAME);
+  await untilMyThrow(page);
+  // 「기권」은 창 아래에 있어 누르기 전에 화면이 굴러간다
+  await page.evaluate(() => scrollTo(0, 0));
+  const resign = page.getByRole("button", { name: "기권", exact: true });
+  await expect(resign).not.toBeInViewport({ ratio: 1 });
+  await resign.click();
+  await page.getByRole("button", { name: "기권하기" }).click();
+  await expect(page.locator("[data-outcome]")).toBeInViewport({ ratio: 1 });
+  await expect(over(page)).toBeInViewport({ ratio: 1 });
+});
+
 test("윷놀이: 하던 게임은 새로고침해도 이어 한다", {
   tag: "@only-desktop",
 }, async ({ page }) => {
@@ -446,9 +579,9 @@ for (const [how, name] of [
         ["phone", 320, 640],
       ] as const) {
         await guest.setViewportSize({ width, height });
-        // 셋이 하는 판의 결과는 PC에서도 창 아래로 이어진다. 굴려서 볼 수 있으면 된다
+        // PC에서는 굴리지 않고 보인다. 좁은 휴대폰은 결과가 창 아래로 이어져 굴려서 본다
         for (const part of [left, over(guest)]) {
-          await part.scrollIntoViewIfNeeded();
+          if (size === "phone") await part.scrollIntoViewIfNeeded();
           await expect(part).toBeInViewport({ ratio: 1 });
         }
         expect(await buttonsUnder(left)).toEqual([]);
@@ -460,6 +593,62 @@ for (const [how, name] of [
       await expect(
         guest.getByRole("button", { name: /다함께 윷놀이/ }),
       ).toBeVisible();
+    },
+  );
+
+test(
+  "윷놀이: 온라인 알림이 떠도 알림과 단추가 굴리지 않고 보인다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    await expectAlertInView(context, info, "/yut", "윷놀이");
+  },
+);
+
+/** 둘이 두어 참가자가 판 위의 말을 옮길 수 있을 때까지 간다(첫 던지기에는 새 말밖에 없다) */
+async function untilGuestPicks(host: Page, guest: Page): Promise<void> {
+  const canStep = async (page: Page) =>
+    (await throwButton(page).isVisible()) ||
+    (await movableStacks(page).count()) + (await newPiece(page).count()) > 0;
+  for (let i = 0; i < 40; i++) {
+    let next: "pick" | "guest" | "host" | null = null;
+    await expect
+      .poll(
+        async () => {
+          if ((await movableStacks(guest).count()) > 0) next = "pick";
+          else if (await canStep(guest)) next = "guest";
+          else if (await canStep(host)) next = "host";
+          return next;
+        },
+        { intervals: [50], timeout: 20_000 },
+      )
+      .not.toBeNull();
+    if (next === "pick") return;
+    await playStep(next === "guest" ? guest : host, false);
+  }
+  throw new Error("참가자가 말을 고를 차례가 오지 않는다");
+}
+
+for (const [when, play] of [
+  ["던지기 전에", async () => {}],
+  ["말을 고를 차례에", untilGuestPicks],
+] as const)
+  test(
+    `윷놀이: ${when} 방장의 창이 닫혀 끝나면 차례 안내도 누를 말도 남지 않는다`,
+    { tag: "@only-desktop" },
+    async ({ context }, info) => {
+      const guest = await expectNoTurnAfterHostGone(
+        context,
+        info,
+        "/yut",
+        "윷놀이",
+        play,
+      );
+      await expect(movableStacks(guest)).toHaveCount(0);
+      await expect(newPiece(guest)).toHaveCount(0);
+      await expect(throwButton(guest)).toHaveCount(0);
+      // 던지거나 옮길 차례를 알리는 노란 테두리도 없다
+      for (const layer of [".yut-mat-layer", ".yut-board-layer"])
+        await expect(guest.locator(layer)).toHaveCSS("box-shadow", "none");
     },
   );
 

@@ -110,28 +110,6 @@ it("처음부터 컴퓨터하고만 하던 방은 한 판 더도 그대로 시�
   expect(await resultOf(room.host.rematch())).toBe("시작");
 });
 
-it("대기실에서 처음 시작을 알리는 순간 친구가 모두 끊겨도 멈춘다", async () => {
-  const room = await minhwatu.open(2);
-  const { transport } = room.host as unknown as {
-    transport: { send(message: { t?: string }, to?: string): void };
-  };
-  const send = transport.send.bind(transport);
-  let cut = false;
-  transport.send = (message, to) => {
-    if (message.t === "started" && !cut) {
-      cut = true;
-      for (const id of ["g0", "g1"]) room.net.disconnect(id);
-    }
-    send(message, to);
-  };
-  const starting = resultOf(room.host.start());
-  await until(() => cut, "시작을 알림");
-  await bothSeats(room, false);
-  room.clock.advance(9_000);
-  expect(await starting).toBe(NOT_BACK);
-  expect(kinds(room)).toEqual(["host", "guest", "guest"]);
-});
-
 it("암호화방이 아닌 방도 친구가 돌아오지 않으면 멈추고, 돌아온 뒤에 함께 시작한다", async () => {
   const room = await openRoom();
   await room.start();

@@ -24,7 +24,9 @@ import { useHearts } from "@/hearts/store";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
 import { minhwatuRoom } from "@/minhwatu/online";
 import { minhwatuSession } from "@/minhwatu/session";
+import { holdReveal } from "@/net/fold-start-fixture";
 import { GuestRoom } from "@/net/guest-room";
+import type { HostRoom } from "@/net/host-room";
 import { useRematch } from "@/net/rematch-store";
 import { roomRandom } from "@/net/room-random-fixture";
 import { endRoomSession } from "@/net/room-session";
@@ -220,6 +222,45 @@ it("친구가 돌아오지 않으면 까닭이 단추 아래에만 나오고, �
   );
   expect(kinds(host)).toEqual(["host", "bot", "bot", "bot"]);
   expect(result.queryByText(/시작하지 못했어요/)).toBeNull();
+});
+
+/** 한 판 더의 시작을 들은 바로 뒤 친구가 끊긴 결과 화면. 친구가 보낸 비밀 값은 닿지 않았다 */
+async function cutAtRematch() {
+  useSettings.setState({ fairPlay: false });
+  const room = await finished(heartsRoom as never, WINDOWS_RULES, heartsKit, [
+    roomRandom("rematch-waits").guest(0),
+  ]);
+  const reveal = holdReveal(friends[0] as never);
+  const rematch = vi.spyOn(room.host as unknown as HostRoom, "rematch");
+  fireEvent.click(room.result.getByRole("button", again));
+  await until(reveal.sent, "시작을 들음");
+  net.current?.disconnect("friend0");
+  reveal.send();
+  await until(() => room.result.queryByRole("list") !== null, "친구 줄");
+  return { ...room, ended: rematch.mock.results[0]?.value as Promise<unknown> };
+}
+
+it("한 판 더를 시작한 바로 뒤 친구가 끊기면 할 수 있는 일과 친구 줄을 바로 보이고, 돌아오면 함께 시작한다", async () => {
+  const { host, result } = await cutAtRematch();
+  result.getByText("지호가 돌아오지 않으면 내보내고 다시 시작할 수 있어요.");
+  expect(result.getByRole("listitem").textContent).toBe(
+    "지호연결 끊김내보내기",
+  );
+  act(() => clock.advance(SLOW_DEAL_MS));
+  expect(result.getAllByRole("listitem")).toHaveLength(1);
+  result.getByText("지호가 돌아오지 않으면 내보내고 다시 시작할 수 있어요.");
+
+  net.current?.reconnect("friend0");
+  await until(() => host.match !== null, "함께 새 게임");
+  expect(kinds(host)).toEqual(["host", "guest", "bot", "bot"]);
+  await until(() => result.queryByRole("list") === null, "친구 줄을 거둠");
+});
+
+it("한 판 더를 기다리다 나간 방의 시작 결과는 알리지 않는다", async () => {
+  const { ended } = await cutAtRematch();
+  act(() => endRoomSession(heartsSession));
+  await expect(ended).rejects.toThrow("방을 닫아 게임을 시작하지 않았어요.");
+  expect(useHearts.getState().notice).toBeNull();
 });
 
 it("첫 판을 나누다 한 친구가 끊기면, 내보내고 남은 친구와 다시 시작한다", async () => {

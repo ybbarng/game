@@ -254,6 +254,8 @@ export type GuestMessage<A = Action> =
       nonce?: string;
       /** 접은 게임(`rematch`의 `folded`)을 안다. 예전 화면은 싣지 않는다 */
       folds?: true;
+      /** 이 게임에서 내가 빠짐없이 가진 섞기 번호. 이어진 채 놓친 것만 청할 때 싣고, 없으면 모두 다시 받는다 */
+      have?: number[];
     }
   /**
    * `nth`: 기록에 들어가면 내 몇 번째 행동인가(1부터, 화면의 `mine`으로 센다). 다시 이어진 뒤 같은 행동을 한 번 더 보내도

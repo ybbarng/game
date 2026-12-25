@@ -54,7 +54,7 @@ describe("판 끝 승패 문구", () => {
     // 나는 야당인데 여당이 이겼다
     expect(
       mightyResultBanner(scene(2, 999), [scored({ rulingWon: true })], start),
-    ).toEqual({ won: false, detail: "-10" });
+    ).toEqual({ won: false, detail: "−10" });
   });
 
   it("런과 백런을 함께 적는다", () => {
