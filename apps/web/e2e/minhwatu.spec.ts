@@ -4,7 +4,15 @@ import { MINHWATU_LESSON_IDS } from "../src/minhwatu/tutorial";
 import { useTestSpeed } from "./fast";
 import { expectEndBoxFitsPhone } from "./hwatu-end";
 import { lookAway } from "./lobby-start";
-import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
+import {
+  endHeld,
+  expect,
+  fastForwardUntil,
+  leaveOnline,
+  type Page,
+  ready,
+  test,
+} from "./test";
 import { brokenWords } from "./word-wrap";
 
 /*
@@ -234,8 +242,10 @@ test(
     const host = await context.newPage();
     const guest = await context.newPage();
     const errors: string[] = [];
-    for (const p of [host, guest])
+    for (const p of [host, guest]) {
       p.on("pageerror", (e) => errors.push(e.message));
+      await p.clock.install();
+    }
 
     await host.goto("/minhwatu?net=local");
     await chooseOptions(host, "한 판");
@@ -253,27 +263,26 @@ test(
     await expect(handCards(guest)).toHaveCount(7);
     await expect(handCards(host)).toHaveCount(7);
 
-    // 차례인 쪽이 낸다. 둘 다 끝 상자가 뜰 때까지
+    // 차례인 쪽이 낸다. 둘 다 결과 띠나 끝 상자가 뜰 때까지
+    const ended = async (p: Page) =>
+      (await p.locator("[data-result-banner], [data-outcome]").count()) > 0;
+    const over = async () => (await ended(host)) && (await ended(guest));
     for (let guard = 0; guard < 60; guard++) {
-      const done =
-        (await host.locator("[data-outcome]").count()) > 0 &&
-        (await guest.locator("[data-outcome]").count()) > 0;
-      if (done) break;
       await expect
         .poll(
           async () =>
-            (await myTurn(host)) ||
-            (await myTurn(guest)) ||
-            (await host.locator("[data-outcome]").count()) > 0,
-          { timeout: 20_000 },
+            (await myTurn(host)) || (await myTurn(guest)) || (await over()),
+          { timeout: 20_000, intervals: [50] },
         )
         .toBe(true);
+      if (await over()) break;
       if (await myTurn(host)) await playTurn(host, false);
       else if (await myTurn(guest)) await playTurn(guest, false);
     }
-    await expect(guest.locator("[data-outcome]")).toBeVisible({
-      timeout: 20_000,
-    });
+    // 결과 띠가 떠 있는 동안을 실제 시간으로 기다리지 않는다
+    await fastForwardUntil(guest, () =>
+      guest.locator("[data-outcome]").isVisible(),
+    );
     await expect(guest.locator("[data-seat-score]")).toHaveCount(3);
     await guest.screenshot({ path: info.outputPath("minhwatu-online.png") });
 
