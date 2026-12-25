@@ -126,6 +126,7 @@
     - 방장이 연결을 끊었다 이은 직후, 화면을 받기 전에 누른 행동을 이어 가는 중이라며 거절하는 것. 정말 새로고침한 방장과 갈리지 않는다. 화면을 받은 뒤에 다시 누르면 이 까닭은 거짓이 된다.
     - 그만둬서 카드가 열리지 않은 판의 거절. 질 판을 끝내기로 피하는 것도 막지 못한다. 그 판은 점수가 없다.
     - 멘탈 포커가 아닌 방. 방장 시계로 잰 쓴 시간에 따라 엔진의 답이 달라져 이 방법으로 보지 않는다.
+    - 방장이 시작할 때 알리는 약속 번호. 정말 예전 판인지 가릴 수 없어, 번호가 낮은 방장의 `at` 없는 거절은 거짓이어도 「확인하지 못함」에 그친다.
   - 예전 판과 섞인 방: 예전 판 참가자는 새 칸을 무시한다. 예전 판 방장의 거절에는 `at`이 없어, 짚지 않고 「확인하지 못함」(`REJECTION_UNREAD`)으로 보인다(2026-12-24). 예전 판인지는 시작할 때 들은 방장의 약속 번호(`StartFacts.roomPlan`, 2부터 `at`을 싣는다)로 본다.
   - 함께 고친 것
     - 카드를 낸 순간 끊기거나 새로고침하면 정직한 방장이 「기록 속 내 행동이 달라요」로 짚였다.
@@ -178,7 +179,7 @@
     - 고스톱에는 낸 카드를 보지 않고 허락하는 때가 셋 있다: 폭탄 뒤 뒤집기만 하는 차례, 그 사람이 흔들어 보인 카드가 있을 때, 낸 카드로 먹을 것을 고르는 중(`gostop/fair.ts` `deckGuard`).
     - 나이롱뽕은 더미를 그 사람에게만 열어 이 확인이 없다.
     - 새로고침한 참가자는 손패를 다시 열기 전에 더미 요청을 받을 수 있다. 낸 카드를 보낸 행동과 함께 남겨 두고(`SentContext.cards`), 방장의 말을 듣기 전에 되살린다. 손패를 못 연 동안을 그냥 허락하면 고친 방장이 그때를 노릴 수 있다. 되살린 행동이 이미 기록에 들었으면 그 카드가 화면에 나와 있어 허락하는 까닭이 되지 않는다.
-  - 시험: 규칙 `net/rejection.test.ts`, 고친 방장 `hwatu/nyrongppong-false-rejection.test.ts`·`onecard/fair-room.test.ts`와 마이티(`net/`)·하트·고스톱·민화투의 `fair-room-false-rejection.test.ts`, 다시 공개하는 열쇠 마이티(`net/`)·민화투의 `fair-room-reveal-again.test.ts`, 거절된 카드가 남은 동안의 더미 미리 보기 `hwatu/fair-room-cheat.test.ts`, 카드를 내자마자 새로고침한 참가자와 다시 섞은 판의 손패 `hwatu/fair-room-reload-mid-play.test.ts`, 방장이 카드를 내거나 넘기는 사이 끊겼다 돌아온 참가자 `hwatu/fair-room-back-mid-play.test.ts`·`hearts/fair-room-back-mid-pass.test.ts`, 열쇠를 보낸 뒤에 카드가 열리는 차례 `packages/fair-play/src/device.test.ts`, 일반방에서 컴퓨터가 대신 둔 사이 `net/stand-in-lost-action.test.ts`, 정직한 거절 `hwatu/nyrongppong-late-rejection.test.ts`(시간 끝, 다른 사람이 먼저, 끊겼다 이어짐), 끊긴 순간의 행동과 새로고침 직후의 게임 끝 `hwatu/nyrongppong-lost-action.test.ts`, 한 판 더와 엇갈린 행동 `hwatu/nyrongppong-unanswered-rematch.test.ts`, 거짓 끝 화면 `net/fair-verify.test.ts`.
+  - 시험: 규칙 `net/rejection.test.ts`, 고친 방장 `hwatu/nyrongppong-false-rejection.test.ts`·`nyrongppong-untold-rejection.test.ts`(`at`을 뺌)·`onecard/fair-room.test.ts`와 마이티(`net/`)·하트·고스톱·민화투의 `fair-room-false-rejection.test.ts`, 다시 공개하는 열쇠 마이티(`net/`)·민화투의 `fair-room-reveal-again.test.ts`, 거절된 카드가 남은 동안의 더미 미리 보기 `hwatu/fair-room-cheat.test.ts`, 카드를 내자마자 새로고침한 참가자와 다시 섞은 판의 손패 `hwatu/fair-room-reload-mid-play.test.ts`, 방장이 카드를 내거나 넘기는 사이 끊겼다 돌아온 참가자 `hwatu/fair-room-back-mid-play.test.ts`·`hearts/fair-room-back-mid-pass.test.ts`, 열쇠를 보낸 뒤에 카드가 열리는 차례 `packages/fair-play/src/device.test.ts`, 일반방에서 컴퓨터가 대신 둔 사이 `net/stand-in-lost-action.test.ts`, 정직한 거절 `hwatu/nyrongppong-late-rejection.test.ts`(시간 끝, 다른 사람이 먼저, 끊겼다 이어짐), 끊긴 순간의 행동과 새로고침 직후의 게임 끝 `hwatu/nyrongppong-lost-action.test.ts`, 한 판 더와 엇갈린 행동 `hwatu/nyrongppong-unanswered-rematch.test.ts`, 거짓 끝 화면 `net/fair-verify.test.ts`.
 - 시험: 민화투 `hwatu/fair-room-retire.test.ts`(첫 판 도중 그만두기, 판 끝 직후 그만두기, 그만한 판에서 열린 카드가 다르면 잡힘), 마이티 `net/fair-room-retire.test.ts`(첫 판 도중, 판 끝 직후), 하트 `hearts/fair-room-reload.test.ts`(넘기는 중 끝내기 투표)·`hearts/fair-room-retire.test.ts`(판 끝 직후), 원카드 `onecard/fair-room-retire.test.ts`(도중, 끝난 게임에 끝내기를 붙인 기록)·`onecard/stats-retired.test.ts`(그만둔 판은 기록 없음), 규칙 `net/fair-verify.test.ts`(끝낸 판을 숨기고 그만두기, 판 끝 직후 그만두기, 끝까지 친 게임의 마지막 판, 새로고침한 기기, 지어낸 내 수, 게임마다 판 끝 신호, 끝 화면 쌓인 값). 끝 화면 점수는 화투·마이티·하트마다 정직한 그만두기(첫 판을 끝내고 둘째 판 도중)는 통과하고, 고친 방장 기기(`forgeHostViews`: 판 끝 화면을 버리고 끝 화면 점수를 바꿈)는 실패하는 방 시험을 둔다. 고친 방장 시험은 이 확인 전 코드에서 통과해 버리는 것(시험 실패)을 확인했다. 판 끝 직후 시험은 참가자 기기에서 그 판 패가 열리지 않게 막아(`net/unopened-round-fixture.ts`) 방장이 열쇠를 숨긴 것을 흉내 내고, 이 규칙 전 코드에서는 네 게임 모두 통과해 버리는 것(시험 실패)을 확인했다.
 
 ## 5. 계산 시간 (Node, 한 기기에서 다섯 명 몫을 모두 계산)
@@ -250,7 +251,7 @@
   - 참가자: 물은 카드와 행동이 맞고 지금 할 행동일 때만, 내 카드를 다 연 뒤에 답한다. 덜 온 열쇠는 방장에게 다시 청한다. 다시 이어지며 받은 물음은 지금 화면이 온 뒤에 답한다. 답해 준 물음은 탭에 남기고, 게임 끝 기록의 그 자리에 약속한 행동이 없으면 방장을 짚는다(`unusedQuery`). 그 자리에서 게임을 그만뒀으면 짚지 않는다.
   - 예전 화면의 방장(`by`를 싣지 않음): 답한 바로 다음 행동에서 그 카드를 썼는지 본다. 정직한 방장과 가릴 수 없을 때만 「확인하지 못함」으로 둔다.
   - 한계: 저장이 실패한 방은 새로고침하면 이어 가지 못한다(`net/host-store.ts`).
-  - 시험: `unused-query.test.ts`, `guest-seat-answers.test.ts`, `net/host-reload-asked.test.ts`, `net/unanswered-query.test.ts`.
+  - 시험: `unused-query.test.ts`, `guest-seat-answers.test.ts`, `net/host-reload-asked.test.ts`, `net/unanswered-query.test.ts`, 늦게 답하는 정직한 참가자 `net/late-query-answer.test.ts`, 다시 이어지기 전에 온 화면 `net/screens-before-welcome.test.ts`.
 
 ### 시작할 때 들은 값 (2026-12-24)
 
@@ -539,6 +540,8 @@
 ### 함께 고친 것
 - 참가자 기기는 걸음별 사건 없이 다시 계산해서, 6마 죽이기 거짓말을 "다음 죽이기가 규칙에 안 맞다"로 보고 방장을 탓했다. 바로 앞 죽이기가 진짜 카드로는 성공이었으면 거짓말한 자리를 짚는다(`audit.ts`).
 - 방장이 **같은 연결로** 잠깐 끊겼다 돌아와도 참가자가 자기 멘탈 포커 메시지와 받지 못한 행동을 다시 보낸다. 끊긴 동안 보낸 열쇠가 사라져 판이 멈출 수 있었다.
+- 카드를 섞고 나누는 일이 5초 안에 끝나지 않으면 참가자가 방장에게 놓친 것을 다시 청한다(2026-12-25, `net/ask-while-dealing.ts`). 청하는 사이는 5초, 10초, 20초처럼 두 배씩 는다. 느린 기기가 아직 섞는 중일 수 있어 누구를 기다리는지는 알리지 않는다. 같은 덱을 두 번 받아도 처음 받은 것을 쓴다. 시험 `net/lost-shuffle.test.ts`.
+- 시드를 만든 비밀 값과 그 값을 낸 자리는 게임이 끝날 때까지 바뀌지 않는다(2026-12-25). 첫 판을 나누는 동안 누가 나가도 방장은 처음 공개한 값을 그대로 다시 보내고, 참가자는 처음 확인한 시드를 끝까지 쓴다. 시험 `net/left-while-dealing.test.ts`.
 
 ## 11. 섞기 증명 (cut-and-choose, 2026-10-22)
 

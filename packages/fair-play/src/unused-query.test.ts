@@ -154,6 +154,20 @@ describe("답해 준 물음의 행동이 기록에 있는지(unusedQuery)", () =
       expect(unusedQuery([asked], done, states)).toEqual(blamed(kill, 2));
     });
 
+    it.each([
+      ["죽이기", kill, KILL],
+      ["프렌드", friend, PLAY],
+    ])(
+      "%s 물음의 카드를 바로 다음이 아니라 그 판의 뒤 행동에서 쓰면 확인하지 못한 것으로 둔다",
+      (_, query, step) => {
+        const done = [PASS, PASS, step];
+        const sameRound = [first, first, first, second];
+        expect(unusedQuery([{ ...asked, query }], done, sameRound)).toEqual(
+          unchecked,
+        );
+      },
+    );
+
     it("답한 뒤 방장이 새로고침했으면 확인하지 못한 것으로 둔다", () => {
       expect(
         unusedQuery([{ ...asked, hostReloaded: true }], log, states),

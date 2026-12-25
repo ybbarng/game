@@ -9,6 +9,7 @@ import {
 } from "@game/yut-engine";
 import { useRef, useState } from "react";
 
+import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
 import { pressWithKey } from "@/lib/space-for-focused";
 
@@ -29,7 +30,7 @@ const WRIST_DEG = 28;
 /**
  * 윷가락을 쥔 손. 아래로 당겼다가 위로 튕겨 놓으면 던진다(docs/37 13절, 게이지 없음).
  * 당긴 길이 = 높이, 튕긴 방향 = 방향, 튕긴 빠르기 = 세기. 당길수록 손과 윷이 따라 내려가고 손목이 젖혀진다.
- * 키보드(Enter·Space)는 가운데로 알맞게 던진다
+ * 키보드(Enter·Space)와 화면 읽기 도구의 누르기는 가운데로 알맞게 던진다
  */
 export function ThrowPad({
   onThrow,
@@ -38,6 +39,7 @@ export function ThrowPad({
   onThrow: (gesture: Gesture) => void;
   onTooLow: () => void;
 }) {
+  const [clickOnly] = useState(() => new ClickOnly());
   const points = useRef<DragPoint[]>([]);
   const reach = useRef(reachOf());
   const [pull, setPull] = useState(0);
@@ -89,11 +91,17 @@ export function ThrowPad({
             ) > 4,
         );
         reset();
+        if (moved) clickOnly.handled(e);
         if (gesture && !tooLow(gesture)) onThrow(gesture);
         else if (moved) onTooLow();
       }}
       onPointerCancel={reset}
+      onKeyUp={(e) => clickOnly.handledKey(e)}
+      onClick={(e) => {
+        if (clickOnly.is(e)) onThrow(STEADY_GESTURE);
+      }}
       onKeyDown={(e) => {
+        clickOnly.handledKey(e);
         // 판의 Enter·Space가 한 번 더 던지지 않게 여기서 멈춘다
         if (pressWithKey(e, () => onThrow(STEADY_GESTURE))) e.stopPropagation();
       }}
