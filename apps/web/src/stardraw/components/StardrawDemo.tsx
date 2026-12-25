@@ -266,7 +266,7 @@ export function StardrawDemo() {
                     status={status}
                     initialPicked={entering.picks}
                     onBack={() => setEntering({ key: Date.now(), picks: [] })}
-                    onDone={(ticket, receivedAt) => {
+                    onSubmitted={(ticket, receivedAt) => {
                       services.wallet.addTicket({ ticket, receivedAt });
                       setMine(services.wallet.loadTickets());
                       void refresh();

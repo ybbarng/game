@@ -1,8 +1,9 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
+import { HOST_LEFT_TEXTS, type HostLeft } from "@/net/audit-text";
 import { useFairBar } from "@/net/fair-bar";
 import { useLateNotice } from "@/net/late-notice";
 
@@ -10,19 +11,12 @@ import { KeepJosa } from "./KeepJosa";
 import { LateNotice } from "./LateNotice";
 import { RichText } from "./tutorial/RichText";
 
-/**
- * 온라인 알림을 모은 상자. 안의 단추가 사라지면 초점을 여기로 옮긴다. 이 상자의 단추를 누른 Enter와 스페이스는 판의 단축키
- * (고른 카드 내기, 원카드 외침)로 가지 않고, 누른 채 있어도 초점을 옮긴 뒤 카드를 내지 않는다
- */
+/** 온라인 알림을 모은 상자. 안의 단추가 사라지면 초점을 여기로 옮긴다 */
 const ALERT_BOX = {
   role: "group",
   "aria-label": "게임 알림",
   "data-alert-box": true,
   tabIndex: -1,
-  onKeyDown: (e: KeyboardEvent) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    if (e.repeat || e.target instanceof HTMLButtonElement) e.stopPropagation();
-  },
 } as const;
 
 /**
@@ -88,15 +82,21 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
   );
 }
 
-/** 방장이 나가 게임이 끝났을 때: 알림과 「처음으로」 단추 */
-function HostLeftNotice({ onExit }: { onExit: () => void }) {
+/** 방장과 더 이어지지 않을 때: 까닭과 「처음으로」 단추 */
+function HostLeftNotice({
+  why,
+  onExit,
+}: {
+  why: HostLeft;
+  onExit: () => void;
+}) {
   return (
     <div
       role="alert"
       data-host-left
       className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-3 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl"
     >
-      방장이 방을 나가 게임이 끝났어요.
+      {HOST_LEFT_TEXTS[why].playing}
       <button
         type="button"
         // 연결이 이미 끝났으니 나갈지 다시 묻지 않는다
@@ -135,7 +135,7 @@ export function BoardOnlineAlerts({
 }: {
   invalid: string | null;
   reconnecting: boolean;
-  hostLeft: boolean;
+  hostLeft: HostLeft | false;
   onExit: () => void;
 }) {
   const caveat = useFairBar((s) => s.unchecked ?? s.invalidBefore);
@@ -180,7 +180,7 @@ export function TableOnlineAlerts({
   notice?: string | null;
   invalid: string | null;
   reconnecting: boolean;
-  hostLeft: boolean;
+  hostLeft: HostLeft | false;
   onExit: () => void;
 }) {
   return (
@@ -221,12 +221,12 @@ export function ConnectionNotices({
   onExit,
 }: {
   reconnecting: boolean;
-  hostLeft: boolean;
+  hostLeft: HostLeft | false;
   onExit: () => void;
 }) {
   return (
     <>
-      {hostLeft && <HostLeftNotice onExit={onExit} />}
+      {hostLeft && <HostLeftNotice why={hostLeft} onExit={onExit} />}
       {/* 화면 읽기 도구는 미리 있던 상자에 글이 들어올 때만 어김없이 읽어, 알릴 것이 없어도 상자를 둔다 */}
       <div
         aria-live="polite"

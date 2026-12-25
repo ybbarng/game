@@ -3,6 +3,7 @@
 import { isRotation, parseMoves, solvedCube } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
@@ -410,6 +411,7 @@ function FingerQuiz({
           <button
             key={c}
             type="button"
+            aria-pressed={picked === c}
             data-choice={c}
             onClick={(e) => {
               e.currentTarget.blur();
@@ -431,27 +433,33 @@ function FingerQuiz({
           </button>
         ))}
       </div>
-      {picked && (
-        <p role="status" className="flex flex-wrap items-center gap-2 text-xs">
-          {right
-            ? "맞아요! 실물로도 한 번 돌려 보세요."
-            : "아쉬워요. 다시 골라 보세요."}
-          {right && (
-            <button
-              type="button"
-              data-fingers-quiz-next
-              onClick={(e) => {
-                setRound((r) => r + 1);
-                setPicked(null);
-                e.currentTarget.blur();
-              }}
-              className="rounded-md bg-sky-500 px-2 py-0.5 font-semibold text-black"
-            >
-              다음 수 →
-            </button>
-          )}
-        </p>
-      )}
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2 text-xs",
+          !picked && "absolute size-0",
+        )}
+      >
+        <AnswerBox turn={picked}>
+          {picked &&
+            (right
+              ? "맞아요! 실물로도 한 번 돌려 보세요."
+              : "아쉬워요. 다시 골라 보세요.")}
+        </AnswerBox>
+        {right && (
+          <button
+            type="button"
+            data-fingers-quiz-next
+            onClick={(e) => {
+              setRound((r) => r + 1);
+              setPicked(null);
+              e.currentTarget.blur();
+            }}
+            className="rounded-md bg-sky-500 px-2 py-0.5 font-semibold text-black"
+          >
+            다음 수 →
+          </button>
+        )}
+      </div>
     </div>
   );
 }

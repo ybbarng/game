@@ -13,6 +13,7 @@ export interface SendFailure {
   lane: string;
   /** 이 메시지를 보내 본 횟수(1부터) */
   tries: number;
+  data: string;
 }
 
 export interface SendQueueOptions {
@@ -101,7 +102,7 @@ export class SendQueue {
       if (
         !sent &&
         current &&
-        this.options.onFail?.({ peerId, lane, tries }) === "again"
+        this.options.onFail?.({ peerId, lane, tries, data: item }) === "again"
       )
         line.waiting.unshift(item);
       else tries = 0;

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { cn } from "@/lib/cn";
 
 /** 「큐브의 수학」 카드들이 함께 쓰는 작은 조각 */
@@ -41,6 +42,7 @@ export function Quiz({
             <button
               key={c}
               type="button"
+              aria-pressed={picked === i}
               data-choice={i}
               onClick={() => {
                 setPicked(i);
@@ -59,12 +61,14 @@ export function Quiz({
             </button>
           ))}
       </div>
-      {picked !== null && (
-        <p role="status" className="break-keep text-white/80 text-xs">
-          {picked === answer ? "맞아요! " : "아니에요. "}
-          {picked === answer && why}
-        </p>
-      )}
+      <AnswerBox turn={picked}>
+        {picked !== null && (
+          <p className="break-keep text-white/80 text-xs">
+            {picked === answer ? "맞아요! " : "아니에요. "}
+            {picked === answer && why}
+          </p>
+        )}
+      </AnswerBox>
     </div>
   );
 }

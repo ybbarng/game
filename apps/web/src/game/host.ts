@@ -21,6 +21,9 @@ export type SubmitResult =
   | { ok: true }
   | { ok: false; error: string; why?: RejectWhy };
 
+/** 읽을 수 없거나 참가자가 보낼 수 없는 행동의 거절 */
+export const UNREADABLE_ACTION = "할 수 없는 행동이에요.";
+
 /**
  * 화면이 아는 유일한 대국 창구. 누가 엔진을 돌리는지(브라우저, 방장 기기)는 모른다.
  * 혼자 할 때와 방장은 LocalMatch, 참가자는 RemoteMatch다.

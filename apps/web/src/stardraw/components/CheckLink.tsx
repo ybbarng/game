@@ -4,6 +4,8 @@ import { type Rank, roundTimes, toHex } from "@game/stardraw-core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
+import { useAlive } from "@/lib/use-alive";
+import { useLater } from "@/lib/use-later";
 import { HomeLink } from "@/stardraw/components/HomeLink";
 import type { CheckSession } from "../checks";
 import { USED_LINK } from "../confirm-relay";
@@ -70,6 +72,8 @@ export function CheckLink({
   const [, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
   const { checker, ledger } = services;
+  const later = useLater(services.clock);
+  const alive = useAlive();
 
   const ticketOf = useCallback(
     (r: number, idHex: string) => ledger.findTicket(r, idHex),
@@ -176,12 +180,13 @@ export function CheckLink({
     setFlash(null);
     if (next.length < 3) return;
     const result = await checker.enterStars(session, next);
+    if (!alive.current) return;
     bump();
     if (result.kind === "confirmed") play("starWin");
     else {
       play("invalid");
       if (result.kind === "wrong") setFlash(result);
-      services.clock.after(900, () => setEntered([]));
+      later(900, () => setEntered([]));
     }
   };
 

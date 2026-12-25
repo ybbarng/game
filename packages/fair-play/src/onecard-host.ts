@@ -1,6 +1,12 @@
 import type { Card } from "@game/mighty-engine";
 
-import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
+import {
+  type Clock,
+  KEY_WAIT_MS,
+  keysLate,
+  outOfTurn,
+  realClock,
+} from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
 import {
   FairDevice,
@@ -619,6 +625,8 @@ export class OnecardHostTable<
     const hand = this.spec.viewOf(state, seat).hand;
     const reveals = this.spec.revealsOf(action);
     if (reveals.length > 0) {
+      if (!this.spec.pendingSeats(state).includes(seat))
+        return outOfTurn(() => this.step(state, seat, action));
       let slots: number[];
       if (this.deviceOf(seat) === 0) {
         slots = [];

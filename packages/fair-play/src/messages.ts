@@ -1,7 +1,7 @@
 import type { Card } from "@game/mighty-engine";
 
 import type { FairLogged } from "./audit";
-import type { EndPromise } from "./key-release";
+import type { EndPromise, StepPromise } from "./key-release";
 
 /** 방장이 참가자에게 묻는 것 */
 export type FairQuery =
@@ -25,9 +25,18 @@ export type FairControl =
   | { t: "fp"; k: "log"; deal: number; log: FairLogged[] }
   /**
    * 화투: 더미 다음 자리를 연다(방장이 엔진을 한 걸음 미리 돌려 본 결과). `to`가 −1이면 모두에게(뒤집기),
-   * 기기 번호면 그 기기에게만(나이롱뽕 가져오기). 판 끝에 진짜 카드로 다시 계산해 맞았는지 본다
+   * 기기 번호면 그 기기에게만(나이롱뽕 가져오기). 판 끝에 진짜 카드로 다시 계산해 맞았는지 본다.
+   * `by`는 이 카드를 쓰는 걸음의 약속이다. 방장은 더미를 연 뒤 그 걸음으로만 이어 가고, 참가자는 판 끝 기록과 견준다.
+   * 예전 화면의 방장은 싣지 않는다. 원카드도 이 메시지를 쓰지만 `by`는 화투만 싣는다
    */
-  | { t: "fp"; k: "deck"; deal: number; slot: number; to: number }
+  | {
+      t: "fp";
+      k: "deck";
+      deal: number;
+      slot: number;
+      to: number;
+      by?: StepPromise;
+    }
   /**
    * 나이롱뽕·원카드: 판이 끝나는 걸음 전에 모든 열쇠를 공개한다(끝 화면에 모든 손패가 보인다). `end`는 다음 기록이
    * 무엇일지의 약속이다(`EndPromise`). 약속을 모르는 예전 화면의 방장은 싣지 않고, 참가자는 그런 요청을 따르지 않는다
