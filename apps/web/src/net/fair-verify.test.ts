@@ -509,5 +509,37 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
         forged,
       );
     });
+
+    describe("다 남기지 못한 채 새로고침했을 때", () => {
+      /** 숫자 하나가 내 행동 하나. `restored`개는 새로고침한 뒤 되살린 것이다 */
+      const verify = (log: number[], sent: number[], restored?: number) => {
+        const act = (card: number) => ({ type: "play", card });
+        return verifyFairLog({
+          ...opened(
+            log.map((card) => ({ ...play, action: act(card) })),
+            0,
+          ),
+          sent: sent.map((card) => JSON.stringify(act(card))),
+          ...(restored === undefined ? {} : { unsavedAfter: restored }),
+        } as FairVerifyInput);
+      };
+
+      it.each([
+        ["되살린 행동 뒤에서 하나가 빠졌다", [1, 2, 3, 4], [1, 2, 4], 2],
+        ["되살린 행동 뒤에서 둘이 빠졌다", [1, 2, 3, 4], [1, 4], 1],
+        ["하나도 되살리지 못했다", [1, 2, 3], [3], 0],
+        ["되살린 마지막 행동은 거절됐다", [1, 2, 3], [1, 3], 2],
+      ])("%s", async (_, log, sent, restored) => {
+        expect(await verify(log, sent, restored)).toEqual({ ok: true });
+        expect(await verify(log, sent)).toEqual(forged);
+      });
+
+      it.each([
+        ["되살린 행동", [9, 2, 3, 4], [1, 2, 4], 2],
+        ["새로고침한 뒤 보낸 행동", [1, 2, 3, 9], [1, 2, 4], 2],
+      ])("%s이 기록과 다르면 짚는다", async (_, log, sent, restored) => {
+        expect(await verify(log, sent, restored)).toEqual(forged);
+      });
+    });
   });
 });

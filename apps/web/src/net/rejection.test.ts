@@ -145,6 +145,10 @@ describe("refutes: 까닭이 내 기기가 아는 사실과 맞지 않는가", (
     expect(refutes("busy", { ...facts, hostPlaying: false })).toBe(true);
   });
 
+  it("새로고침하며 잊은 행동이 있을 수 있으면 앞 행동을 준비하는 중이라는 말을 믿는다", () => {
+    expect(refutes("busy", { ...facts, mayWaitForgotten: true })).toBe(false);
+  });
+
   it("멈췄다는 말은 방장이 부정을 알렸으면 믿는다", () => {
     expect(refutes("stopped", facts)).toBe(true);
     expect(refutes("stopped", { ...facts, hostStopped: true })).toBe(false);

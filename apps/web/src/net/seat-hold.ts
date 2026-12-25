@@ -17,7 +17,7 @@ export interface SeatHold {
   readonly saved: SavedSeat | null;
   save(seat: Omit<SavedSeat, "id">): void;
   /** 새 손님이면 새 자리를 남기기(`save`) 전까지 비어 있고 아무것도 남기지 않는다. 이 탭에 앞 자리의 것이 있을 수 있다 */
-  readonly fairStore: ReturnType<typeof fairStoreFor>;
+  readonly fairStore: Omit<ReturnType<typeof fairStoreFor>, "open">;
   /** 이 연결을 닫을 때(방을 나갈 때) 자리를 놓는다 */
   releaseWith(transport: Transport): void;
 }
@@ -60,6 +60,7 @@ export async function holdSeat(
   const nextNumber = numbering(seatName(id), () => tabNumber(room));
   /** 탭에 남은 것이 이 자리의 것이다 */
   let mine = saved !== null;
+  const noted = saved ? saved.noted : true;
   let released = false;
   /** 자리를 쥔 동안만 남긴다. 놓은 뒤에는 다른 탭이 쓸 수 있어 번호를 올리지 않는다 */
   const write = (put: () => void) => {
@@ -81,9 +82,12 @@ export async function holdSeat(
     save(seat) {
       if (!mine && !hold.lost) {
         clearSeatToken(room);
+        store.open();
         mine = true;
       }
-      write(() => saveSeatToken(room, { ...seat, id }));
+      write(() =>
+        saveSeatToken(room, { ...seat, id, ...(noted ? { noted } : {}) }),
+      );
     },
     fairStore: {
       load: () => (mine ? store.load() : null),

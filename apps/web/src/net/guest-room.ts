@@ -130,6 +130,10 @@ export const START_UNHEARD =
 const FOUND_BEFORE =
   "새로고침하기 전에 찾은 문제가 이 게임의 것인지 알 수 없어요.";
 
+/** 새로고침하기 전의 진행을 탭에 다 남기지 못했다(`FairSaved.unsaved`) */
+export const NOT_SAVED =
+  "이 기기에 게임 진행을 다 저장하지 못한 채 새로고침해서 모두 확인하지는 못했어요.";
+
 /** 새로고침하기 전에 보낸 행동이 탭에 남아 있지 않다(저장하지 못했거나, 행동을 남기지 않던 예전 화면에서 새로고침했다) */
 export const MOVES_LOST = "새로고침하기 전에 내가 한 행동은 확인하지 못했어요.";
 
@@ -616,6 +620,8 @@ export interface FairSaved {
   foundIncident?: Incident;
   /** 어느 게임에서 찾았는지 알 수 없게 된 부정이 있었다(`GuestRoom.doubtSavedIncident`) */
   foundBefore?: true;
+  /** 이 게임에서 다 남기지 못한 것이 있다. 남은 것은 옛 것이거나 일부다 */
+  unsaved?: true;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
   /** 마이티: 방장에게 답해 준 물음(없었거나 예전 판이 남긴 것에는 없다) */
@@ -853,6 +859,8 @@ export class GuestRoom<
   private startUnheard = false;
   /** 새로고침하기 전에 찾은 부정이 어느 게임의 것인지 모른다. 결과를 한 번 알릴 때까지 새로고침해도 남는다 */
   private foundBefore = false;
+  /** 다 남기지 못한 채 새로고침했다. 결과를 한 번 알릴 때까지 새로고침해도 남는다 */
+  private unsaved = false;
   /** 새 자리에 앉으며 버린 약속. 새 게임의 시작을 듣기 전에 방장이 이것으로 시작하면 새 약속을 모르는 예전 화면이다 */
   private droppedCommit: string | null = null;
 
@@ -1285,8 +1293,9 @@ export class GuestRoom<
     });
     this.hostFingerprint = options.hostFingerprint ?? null;
     this.fairStore = options.fairStore ?? null;
-    this.foundBefore =
-      this.startUnheard && this.fairStore?.load()?.foundBefore === true;
+    const saved = this.fairStore?.load();
+    this.foundBefore = this.startUnheard && saved?.foundBefore === true;
+    this.unsaved = saved?.unsaved === true;
     this.claims = this.kit.claims
       ? new ClaimHub<View>({
           transport: this.transport,
@@ -1767,6 +1776,7 @@ export class GuestRoom<
   private sentByMe(action: unknown): boolean {
     if (isUnsigned(this.kit, action as ActionT)) return true;
     const { match, restoredSent } = this;
+    if (this.mayWaitForgotten()) return true;
     const waiting = match
       ? match.awaiting()
       : restoredSent.length === (this.screenQueue.at(-1)?.mine ?? -1) + 1;
@@ -1780,6 +1790,16 @@ export class GuestRoom<
       return JSON.stringify(rest);
     };
     return bare(JSON.parse(last.action)) === bare(action);
+  }
+
+  /**
+   * 새로고침 직전에 보내고 남기지 못한 행동의 결과를 방장이 아직 내지 않았을 수 있나. 새로고침한 뒤 보낸 행동이 하나라도
+   * 기록에 들었으면 그 앞의 결과는 모두 나왔다
+   */
+  private mayWaitForgotten(): boolean {
+    const sent = this.match?.outbox.length ?? 0;
+    const answered = this.match?.awaiting() ? sent - 1 : sent;
+    return this.unsaved && answered <= this.restoredSent.length;
   }
 
   /** 나를 뺀 다른 참가자의 자리 */
@@ -2009,7 +2029,7 @@ export class GuestRoom<
     const saved = this.loadSaved();
     this.restoreMoves(saved);
     const whole = saved ? saved.lost === undefined : this.reloaded === "early";
-    if (whole) return;
+    if (whole && !this.unsaved) return;
     this.lostMoves = Math.max(
       saved?.lost ?? 0,
       mine - this.restoredSent.length,
@@ -2050,6 +2070,7 @@ export class GuestRoom<
       lastPeers: [...this.lastPeers],
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...(this.foundBefore ? { foundBefore: true as const } : {}),
+      ...(this.unsaved ? { unsaved: true as const } : {}),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
         : {}),
@@ -2071,15 +2092,16 @@ export class GuestRoom<
     this.fairStore?.save({ ...rest, foundBefore: true });
   }
 
-  /** 탭에 남긴 이 게임의 것을 지운다. 아직 알리지 않은 `foundBefore`는 어느 게임의 것도 아니게(0번) 남긴다 */
+  /** 탭에 남긴 이 게임의 것을 지운다. 아직 알리지 않은 `foundBefore`·`unsaved`는 어느 게임의 것도 아니게(0번) 남긴다 */
   private clearFairStore(): void {
     this.fairStore?.clear();
-    if (this.foundBefore)
+    if (this.foundBefore || this.unsaved)
       this.fairStore?.save({
         gameNo: 0,
         snapshots: {},
         sent: [],
-        foundBefore: true,
+        ...(this.foundBefore ? { foundBefore: true as const } : {}),
+        ...(this.unsaved ? { unsaved: true as const } : {}),
       });
   }
 
@@ -2303,6 +2325,7 @@ export class GuestRoom<
       bot: bot as never,
       unchecked,
       sent: this.match.sent,
+      ...(this.unsaved ? { unsavedAfter: this.restoredSent.length } : {}),
       rejections: this.match.rejections,
       seen: this.match.seenOpened(),
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
@@ -2860,6 +2883,7 @@ export class GuestRoom<
                   hostPlaying: this.hostPlaying,
                   sentHere: this.sentHere,
                   hostStopped: this.hostStopped,
+                  mayWaitForgotten: this.mayWaitForgotten(),
                 }),
               }
             : { at: null, refuted: tellsRejectAt(this.startFacts) },
@@ -3019,16 +3043,17 @@ export class GuestRoom<
     const verdict: AuditResult = found
       ? { ok: false, reason: found.reason }
       : checked;
+    const doubt = joinUnchecked(
+      this.startUnheard ? START_UNHEARD : null,
+      this.startUnheard && this.foundBefore ? FOUND_BEFORE : null,
+      // 일반방에서 빠진 것은 내 행동뿐이라 그 까닭(`MOVES_LOST`)으로 말한다
+      this.unsaved && this.lostMoves === null ? NOT_SAVED : null,
+    );
     const result: AuditResult =
-      verdict.ok && this.startUnheard
+      verdict.ok && doubt
         ? {
             ...verdict,
-            unchecked:
-              joinUnchecked(
-                START_UNHEARD,
-                this.foundBefore ? FOUND_BEFORE : null,
-                verdict.unchecked,
-              ) ?? "",
+            unchecked: joinUnchecked(doubt, verdict.unchecked) ?? doubt,
           }
         : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
@@ -3179,7 +3204,10 @@ export class GuestRoom<
           ? (this.startProblem ?? this.foundProblem)
           : null;
     if (problem) this.report({ ok: false, reason: problem });
-    if (problem || this.audited) this.foundBefore = false;
+    if (problem || this.audited) {
+      this.foundBefore = false;
+      this.unsaved = false;
+    }
     // 내가 없던 게임이면 앞서 센 것을 그대로 둔다.
     if (folded) this.folds = [...this.folds, {}];
     else if (this.startFacts || this.match) this.folds = [];

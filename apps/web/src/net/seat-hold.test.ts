@@ -112,6 +112,21 @@ it("다른 탭이 쓰는 자리는 새 자리를 받을 때까지 읽지도 고�
   expect({ ...sessionStorage }).toEqual(kept);
 });
 
+it("새 자리는 작은 칸을 만들고, 칸이 없던 예전 화면이 남긴 자리는 다시 남겨도 전과 같이 읽는다", async () => {
+  const first = await hold();
+  first.save(SEAT);
+  expect(loadSeatToken(ROOM)?.noted).toBe(true);
+  closeTab(first);
+
+  sessionStorage.clear();
+  saveSeatToken(ROOM, SEAT);
+  const old = await hold();
+  old.save(SEAT);
+  old.fairStore.save(MOVES);
+  expect(loadSeatToken(ROOM)?.noted).toBeUndefined();
+  expect(old.fairStore.load()).toEqual(MOVES);
+});
+
 it("새 자리를 받지 못했으면 다른 탭이 닫힌 뒤 새로고침해 제 자리로 돌아온다", async () => {
   const { other, seat } = await newcomerBesideOther();
   closeTab(other);

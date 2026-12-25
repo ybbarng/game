@@ -100,6 +100,8 @@ export interface SavedSeat {
   folds?: readonly FoldSeen[];
   /** 이 자리를 준 방장의 열쇠 지문(초대 링크). 지문이 없는 링크이거나 이것을 남기기 전 화면이면 없다 */
   host?: string | undefined;
+  /** 자리를 받을 때 작은 칸을 만들었다(`fairStoreFor`). 칸이 없던 예전 화면이 남긴 자리면 없다 */
+  noted?: true;
 }
 
 /**
@@ -154,42 +156,111 @@ const onlyLastMove = (saved: FairSaved): FairSaved => {
   };
 };
 
-/** 보낸 행동과 멘탈 포커 열쇠를 방별로 탭에 남긴다(새로고침해도 내 행동을 확인하고 내 카드를 다시 연다) */
+/** 저장소가 꽉 차도 남겨야 하는 것 */
+type FairNote = Pick<FairSaved, "unsaved" | "foundIncident" | "foundBefore">;
+
+/** `FairNote` 칸의 크기. 늘 이만큼 채운다 */
+const NOTE_LENGTH = 1500;
+/** 칸에 들어가는 까닭의 길이(한글 한 글자가 여섯 자) */
+const NOTE_REASON_LENGTH = 200;
+
+/**
+ * 크기가 늘 같은 글로 적는다. 꽉 찬 저장소도 있던 칸을 같은 크기로 바꾸는 것은 된다. 한글이 섞이면 글자 수가 같아도 크기가
+ * 달라지는 브라우저가 있어 ASCII만 쓴다
+ */
+function noteText({ foundIncident, ...note }: FairNote): string {
+  const reason = foundIncident?.reason.slice(0, NOTE_REASON_LENGTH);
+  return JSON.stringify({
+    ...note,
+    ...(foundIncident ? { foundIncident: { ...foundIncident, reason } } : {}),
+  })
+    .replace(
+      /[^ -~]/g,
+      (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    )
+    .padEnd(NOTE_LENGTH);
+}
+
+/**
+ * 보낸 행동과 멘탈 포커 열쇠를 방별로 탭에 남긴다(새로고침해도 내 행동을 확인하고 내 카드를 다시 연다). 다 남기지 못한 것과
+ * 찾은 부정은 자리를 받을 때 만들어 둔 작은 칸에 적는다(`SavedSeat.noted`)
+ */
 export function fairStoreFor(room: string): {
   load(): FairSaved | null;
   save(saved: FairSaved): void;
   clear(): void;
+  /** 새 자리의 작은 칸을 만든다 */
+  open(): void;
 } {
   const key = `mighty-fair-${room}`;
+  const noteKey = `mighty-note-${room}`;
+  const read = <T>(from: string): T | null => {
+    try {
+      return JSON.parse(sessionStorage.getItem(from) ?? "null") as T | null;
+    } catch {
+      return null;
+    }
+  };
+  const put = (to: string, text: string): boolean => {
+    try {
+      sessionStorage.setItem(to, text);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const remove = (from: string) => {
+    try {
+      sessionStorage.removeItem(from);
+    } catch {
+      // 저장소를 쓸 수 없으면 지울 것도 없다.
+    }
+  };
+  const noted = () => read<SavedSeat>(tokenKey(room))?.noted === true;
+  /** 남기지 못하면 칸을 지운다. 낡은 칸이 남으면 빠진 것이 없는 것처럼 보인다 */
+  const putNote = (note: FairNote): boolean => {
+    if (put(noteKey, noteText(note))) return true;
+    remove(noteKey);
+    return false;
+  };
+  /** 모두 남겼으면 true */
+  const putMoves = (saved: FairSaved): boolean => {
+    if (put(key, JSON.stringify(saved))) return true;
+    // 암호화방은 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다.
+    if (Object.keys(saved.snapshots).length > 0) return false;
+    // 일반방은 낡은 목록이 온전한 것처럼 남지 않게, 맨 끝 행동과 남기지 못한 행동의 수만 둔다.
+    if (!put(key, JSON.stringify(onlyLastMove(saved)))) remove(key);
+    return false;
+  };
   return {
     load() {
-      try {
-        const raw = sessionStorage.getItem(key);
-        return raw ? (JSON.parse(raw) as FairSaved) : null;
-      } catch {
-        return null;
-      }
+      const saved = read<FairSaved>(key);
+      if (!noted()) return saved;
+      const note = read<FairNote>(noteKey) ?? { unsaved: true };
+      if (!saved && Object.keys(note).length === 0) return null;
+      return { ...(saved ?? { snapshots: {}, sent: [] }), ...note };
     },
     save(saved) {
-      try {
-        sessionStorage.setItem(key, JSON.stringify(saved));
-      } catch {
-        // 암호화방은 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다.
-        if (Object.keys(saved.snapshots).length > 0) return;
-        // 일반방은 낡은 목록이 온전한 것처럼 남지 않게, 맨 끝 행동과 남기지 못한 행동의 수만 둔다.
-        try {
-          sessionStorage.setItem(key, JSON.stringify(onlyLastMove(saved)));
-        } catch {
-          this.clear();
-        }
+      if (!noted()) {
+        putMoves(saved);
+        return;
       }
+      const { unsaved, foundIncident, foundBefore, ...moves } = saved;
+      const whole = putMoves(moves) && !unsaved;
+      const kept = putNote({
+        ...(whole ? {} : { unsaved: true as const }),
+        ...(foundIncident ? { foundIncident } : {}),
+        ...(foundBefore ? { foundBefore } : {}),
+      });
+      if (!kept && (foundIncident || foundBefore)) putMoves(saved);
     },
     clear() {
-      try {
-        sessionStorage.removeItem(key);
-      } catch {
-        // 저장소를 쓸 수 없으면 지울 것도 없다.
-      }
+      remove(key);
+      if (noted()) putNote({});
+      else remove(noteKey);
+    },
+    open() {
+      putNote({});
     },
   };
 }

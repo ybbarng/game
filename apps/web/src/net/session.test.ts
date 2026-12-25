@@ -112,6 +112,100 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
     store().save({ ...fair, sent: [place(1), place(2)] });
     expect(store().load()).toEqual(fair);
   });
+
+  describe("자리를 받을 때 작은 칸을 만들었으면", () => {
+    const NOTE = "mighty-note-k3m9x2";
+    const reason = "섞기 증명이 맞지 않아요.";
+    const fair = (...at: number[]) =>
+      ({ ...plain(...at), snapshots: { 1: {} } }) as unknown as FairSaved;
+    /** 이제부터 새 칸을 만들거나 있던 칸을 늘릴 수 없다 */
+    const fill = () => {
+      const setItem = Storage.prototype.setItem;
+      return vi
+        .spyOn(Storage.prototype, "setItem")
+        .mockImplementation(function (this: Storage, key, value) {
+          if (value.length > (this.getItem(key)?.length ?? 0))
+            throw new DOMException("가득 참", "QuotaExceededError");
+          setItem.call(this, key, value);
+        });
+    };
+    beforeEach(() => {
+      saveSeatToken("k3m9x2", {
+        token: "test-seat-token",
+        secret: "test-seat-secret",
+        noted: true,
+      });
+      store().open();
+    });
+
+    it("다 남겼으면 남긴 그대로 읽는다", () => {
+      expect(store().load()).toBeNull();
+      const saved = { ...fair(1), foundIncident: { seat: 0, reason } };
+      store().save(saved);
+      expect(store().load()).toEqual(saved);
+    });
+
+    it("다 남기지 못했으면 앞서 남긴 것에 그 표시와 찾은 문제를 함께 남긴다", () => {
+      store().save(fair(1));
+      fill();
+      store().save({ ...fair(1, 2), foundIncident: { seat: 0, reason } });
+      expect(store().load()).toEqual({
+        ...fair(1),
+        unsaved: true,
+        foundIncident: { seat: 0, reason },
+      });
+    });
+
+    it("그 뒤에 모두 남기면 표시를 지운다", () => {
+      store().save(fair(1));
+      const full = fill();
+      store().save(fair(1, 2));
+      full.mockRestore();
+      store().save(fair(1, 2, 3));
+      expect(store().load()).toEqual(fair(1, 2, 3));
+    });
+
+    it("새로고침하기 전에 빠진 것이 있었으면 지금 것을 모두 남겨도 표시를 둔다", () => {
+      store().save({ ...fair(1), unsaved: true });
+      expect(store().load()).toEqual({ ...fair(1), unsaved: true });
+    });
+
+    it.each([
+      ["사라졌으면", () => sessionStorage.removeItem(NOTE)],
+      ["깨졌으면", () => sessionStorage.setItem(NOTE, "{")],
+    ])("칸이 %s 다 남기지 못한 것으로 본다", (_, breakNote) => {
+      store().save(fair(1));
+      breakNote();
+      expect(store().load()).toEqual({ ...fair(1), unsaved: true });
+    });
+
+    it("앉을 때 이미 칸을 만들 수 없었으면 다 남기지 못한 것으로 본다", () => {
+      sessionStorage.removeItem(NOTE);
+      fill();
+      store().open();
+      expect(store().load()).toEqual({
+        snapshots: {},
+        sent: [],
+        unsaved: true,
+      });
+    });
+
+    it("칸은 무엇을 적어도 크기가 같고 ASCII만 쓴다", () => {
+      const written = [
+        {},
+        { unsaved: true as const },
+        { foundIncident: { seat: 0, reason: "힣".repeat(1_000) } },
+        { foundBefore: true as const },
+      ].map((note) => {
+        store().save({ ...fair(1), ...note });
+        return sessionStorage.getItem(NOTE) ?? "";
+      });
+      expect(written.map((text) => text.length)).toEqual([
+        1500, 1500, 1500, 1500,
+      ]);
+      expect(written.join("")).toMatch(/^[ -~]*$/);
+    });
+  });
 });
 
 /**
