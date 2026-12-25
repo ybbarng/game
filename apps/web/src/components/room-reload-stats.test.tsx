@@ -152,6 +152,41 @@ async function loseHost() {
   }, "방장 나감");
 }
 
+/** 방장이 두지 않은 수로 다섯 판을 끝낸 화면을 보내, 참가자가 그 게임을 담아 둔다 */
+async function showEnd(host: Awaited<ReturnType<typeof play>>) {
+  const { transport } = host as unknown as {
+    transport: { send(message: unknown, to?: string): void };
+  };
+  const view = page.session.guest?.match?.current();
+  const result = { kind: "resign", seat: 1 };
+  for (const n of [1, 2, 3, 4, 5]) {
+    const wins = [0, n];
+    transport.send(
+      {
+        t: "snapshot",
+        view: {
+          ...view,
+          roundNumber: n,
+          phase: n === 5 ? "gameOver" : "roundEnd",
+          decision: null,
+          wins,
+          result,
+          moves: [1, 2, 3, 4, 5, 6, 7],
+        },
+        events: [
+          ...(n > 1
+            ? [{ type: "roundStarted", roundNumber: n, blackSeat: 0 }]
+            : []),
+          { type: "roundEnded", result, wins },
+          ...(n === 5 ? [{ type: "gameEnded", wins }] : []),
+        ],
+      },
+      page.id,
+    );
+  }
+  await until(() => phase() === "gameOver", "끝난 화면");
+}
+
 describe("방 화면: 게임 중에 새로고침한 참가자", () => {
   it("새로고침하기 전에 끝난 판까지 내 기록에 남는다", async () => {
     const host = await play();
@@ -176,5 +211,21 @@ describe("방 화면: 게임 중에 새로고침한 참가자", () => {
     await until(() => loadStats().games.length > 0, "내 기록");
     expect(loadAuditHistory()).toMatchObject([{ ok: true, failures: [] }]);
     expect(loadStats().rounds).toHaveLength(2);
+  });
+
+  it("새로고침하기 전에 받은 화면이 진행과 달라도, 내 기록에는 검증한 기록으로 다시 계산한 값이 남는다", async () => {
+    const host = await play();
+    await showEnd(host);
+    await reload();
+    await winRound(host, "roundEnd");
+    await nextRound(host);
+    await winRound(host, "gameOver");
+    await until(() => loadStats().games.length > 0, "내 기록");
+    const { rounds, games } = loadStats();
+    expect(rounds.map(({ data }) => data)).toMatchObject([
+      { moves: 0 },
+      { moves: 0 },
+    ]);
+    expect(games.map(({ data }) => data)).toMatchObject([{ rounds: 2 }]);
   });
 });
