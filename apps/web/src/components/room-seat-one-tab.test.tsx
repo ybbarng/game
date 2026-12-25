@@ -176,7 +176,7 @@ it("다른 탭이 쓰는 자리에는 앉지 않는다. 그 탭이 닫힌 뒤 �
   expect(other.saved).not.toBeNull();
   const screen = await pressAndGiveUp();
   await connect();
-  await screen.findByText(/이미 시작한 방이에요/);
+  await screen.findByText("이 자리는 다른 탭에서 쓰고 있어요.");
   expect(omokSession.guest?.seat).toBeNull();
 
   other.hold.release();
@@ -197,7 +197,7 @@ it("다른 탭에서 더 둔 자리에는 그 탭이 닫힌 뒤에도 앉지 않
     sessionStorage.setItem(key, value);
   const screen = press();
   await connect();
-  await screen.findByText(/이미 시작한 방이에요/);
+  await screen.findByText("자리가 다 찼거나 이미 시작한 방이에요.");
   expect(omokSession.guest?.seat).toBeNull();
 });
 

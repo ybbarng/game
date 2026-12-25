@@ -78,7 +78,7 @@ import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
 import { holdRoom, type RoomHold } from "@/net/room-hold";
 import { endRoomSession } from "@/net/room-session";
-import { holdSeat, type SeatHold } from "@/net/seat-hold";
+import { holdSeat, SEAT_IN_OTHER_TAB, type SeatHold } from "@/net/seat-hold";
 import {
   hostFingerprintFromUrl,
   inviteUrl,
@@ -370,6 +370,8 @@ export function RoomScreen<
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seatAgain = useRematch((s) => s.again);
+  /** 이 탭에 남긴 자리를 다른 탭이 쓰고 있어, 아직 앉지 못한 새 손님이다 */
+  const [seatTaken, setSeatTaken] = useState(false);
   /** 방장 공개 열쇠 지문. 초대 링크에 넣는다 */
   const [fingerprint, setFingerprint] = useState<string | null>(null);
   const isHost = roomFromUrl === null;
@@ -564,6 +566,7 @@ export function RoomScreen<
         seat = await holdSeat(roomCode, hostKey);
         hold = seat.hold;
         if (left.current) return hold.release();
+        setSeatTaken(seat.inOtherTab);
       }
       const transport = await openTransport(
         roomCode,
@@ -655,15 +658,16 @@ export function RoomScreen<
         useChat.getState().reset();
         useChat.setState({ send: (text) => guest.chat(text) });
         guest.on("chat", (m) => useChat.getState().receive(m));
-        guest.on("seat", (_seat, token) =>
+        guest.on("seat", (_seat, token) => {
+          setSeatTaken(false);
           save({
             token,
             secret: guest.secret,
             startFacts: guest.keptStart,
             folds: guest.folds,
             host: hostKey,
-          }),
-        );
+          });
+        });
         const lateChange = watchLateChange(guest, (l) => {
           const decoded = game.kit.decodeRules(l.ruleCode);
           return decoded.ok
@@ -1063,15 +1067,19 @@ export function RoomScreen<
           </>
         )}
 
-        {phase === "full" && (
-          <p className="text-center text-sm">
-            자리가 다 찼거나 이미 시작한 방이에요.
-            {seatAgain && <KeepJosa text={` ${SEAT_AGAIN}`} />}
-          </p>
-        )}
-        {phase === "kicked" && (
-          <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
-        )}
+        <LiveBox>
+          {phase === "full" && (
+            <p className="text-center text-sm">
+              {seatTaken
+                ? SEAT_IN_OTHER_TAB
+                : "자리가 다 찼거나 이미 시작한 방이에요."}
+              {seatAgain && !seatTaken && <KeepJosa text={` ${SEAT_AGAIN}`} />}
+            </p>
+          )}
+          {phase === "kicked" && (
+            <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
+          )}
+        </LiveBox>
         {phase === "error" && (
           <RoomError error={error} onRetry={retry} onBack={onBack} />
         )}

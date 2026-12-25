@@ -22,6 +22,7 @@ import {
 } from "@/net/identity";
 import { raceClock } from "@/net/race/race-session";
 import { holdNew, holdRoom, type RoomHold } from "@/net/room-hold";
+import { SEAT_IN_OTHER_TAB } from "@/net/seat-hold";
 import { inviteUrl, isLocalNet } from "@/net/session";
 import { joinBroadcast, randomId, type Transport } from "@/net/transport";
 import { KindPicker } from "../components/KindPicker";
@@ -239,6 +240,8 @@ export function CubeOnlineApp() {
   const holdRef = useRef<RoomHold | null>(null);
   /** 손님: 이 탭에 남긴 자리를 쓸 수 없어 새 손님으로 들어간다 */
   const newcomer = useRef(false);
+  /** 그 까닭이 다른 탭이 쓰고 있어서다 */
+  const [seatTaken, setSeatTaken] = useState(false);
   /** 화면을 떠났다. 여는 중이던 방은 열지 않는다 */
   const left = useRef(false);
   const close = useRef(() => {
@@ -277,6 +280,7 @@ export function CubeOnlineApp() {
         hold?.release();
         if (seat) {
           newcomer.current = true;
+          setSeatTaken(hold === null);
           // 쓰는 중일 뿐이면 남긴 것을 둔다. 그 탭이 닫힌 뒤 새로고침하면 제 자리로 돌아온다.
           if (hold) {
             forgetJoined();
@@ -391,6 +395,11 @@ export function CubeOnlineApp() {
             <p className="rounded-xl bg-amber-400/15 p-3 text-amber-100 text-sm">
               친구와 대결은 키보드가 있는 기기에서만 참가할 수 있어요. 컴퓨터나
               키보드를 연결한 태블릿으로 들어와 주세요.
+            </p>
+          )}
+          {phase === "name" && seatTaken && (
+            <p className="wrap-anywhere break-keep text-center text-sm">
+              {SEAT_IN_OTHER_TAB}
             </p>
           )}
         </LiveBox>

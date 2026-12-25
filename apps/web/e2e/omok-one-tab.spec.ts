@@ -72,13 +72,11 @@ const seatNumber = (page: Page, room: string | null) =>
     return (JSON.parse(saved).no ?? 0) as number;
   }, room);
 
-/** 복제한 참가자 탭에서 들어간다. 제 자리가 아니라 새 손님이라, 시작한 방에 앉지 못한다 */
-async function entersAsNewcomer(copy: Page) {
+/** 복제한 참가자 탭에서 들어간다. 제 자리가 아니라 새 손님이라 시작한 방에 앉지 못하고, 그 까닭 `why`를 본다 */
+async function entersAsNewcomer(copy: Page, why: string) {
   await copy.getByRole("button", { name: "들어가기" }).click();
   // 다른 탭이 자리를 쓰고 있으면 놓기를 5초 기다린 뒤에 들어간다
-  await expect(copy.getByText(/이미 시작한 방이에요/)).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(copy.getByText(why)).toBeVisible({ timeout: 20_000 });
 }
 
 test("방 하나는 한 탭에서만 열고, 방을 연 탭은 새로고침해도 이어 간다", {
@@ -127,7 +125,7 @@ test("참가자 자리 하나는 한 탭에서만 쓰고, 쓰던 탭은 새로�
 }, async ({ context }) => {
   const { host, guest } = await started(context);
   const copy = await copyTab(context, guest, guest.url());
-  await entersAsNewcomer(copy);
+  await entersAsNewcomer(copy, "이 자리는 다른 탭에서 쓰고 있어요.");
 
   await guest.reload();
   await guest.getByRole("button", { name: "들어가기" }).click();
@@ -156,5 +154,5 @@ test("복제한 탭은 원래 탭이 더 나아간 참가자 자리에 그 탭�
   await guest.close();
 
   await copy.goto(url);
-  await entersAsNewcomer(copy);
+  await entersAsNewcomer(copy, "자리가 다 찼거나 이미 시작한 방이에요.");
 });
