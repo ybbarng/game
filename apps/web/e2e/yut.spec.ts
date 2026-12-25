@@ -20,6 +20,7 @@ import { YUT_LESSONS } from "../src/yut/tutorial";
 import { DISTANCE_QUIZZES } from "../src/yut/tutorial-odds";
 import { RISK_QUIZZES } from "../src/yut/tutorial-risk";
 import { useTestSpeed } from "./fast";
+import { expectAlertInView } from "./online-alert-in-view";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import {
   animationsDone,
@@ -269,6 +270,41 @@ test(
   },
 );
 
+test(
+  "윷놀이: 줄이 가장 많은 4인 개인 시간 판도 결과와 단추가 굴리지 않고 보인다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.goto("/yut");
+    await ready(page);
+    await page.getByRole("button", { name: "옵션" }).click();
+    await page.getByRole("button", { name: "입문", exact: true }).click();
+    await page.getByRole("button", { name: "4인", exact: true }).click();
+    await page.getByRole("button", { name: LONG_GAME, exact: true }).click();
+    await page.getByRole("button", { name: "빠른 3분" }).click();
+    await page.getByRole("button", { name: "처음으로" }).click();
+    await page.getByRole("button", { name: /나홀로 윷놀이/ }).click();
+    await untilMyThrow(page);
+    // PC에서는 두는 동안에도 사람 줄·시간 줄 아래의 단추까지 보인다
+    const resign = page.getByRole("button", { name: "기권", exact: true });
+    await expect(resign).toBeInViewport({ ratio: 1 });
+    await resign.click();
+    await page.getByRole("button", { name: "기권하기" }).click();
+    // 한 판을 끝낸 채 창 크기만 바꿔 본다: PC 둘, 눕힌 휴대폰, 휴대폰 둘
+    for (const [width, height] of [
+      [1280, 720],
+      [1366, 768],
+      [844, 390],
+      [390, 844],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("[data-outcome]")).toBeInViewport({ ratio: 1 });
+      await expect(over(page)).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath(`yut-end-${width}.png`) });
+    }
+  },
+);
+
 test("윷놀이: 하던 게임은 새로고침해도 이어 한다", {
   tag: "@only-desktop",
 }, async ({ page }) => {
@@ -363,6 +399,14 @@ test(
       timeout: 15_000,
     });
     expect(errors).toEqual([]);
+  },
+);
+
+test(
+  "윷놀이: 온라인 알림이 떠도 알림과 단추가 굴리지 않고 보인다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    await expectAlertInView(context, info, "/yut", "윷놀이");
   },
 );
 

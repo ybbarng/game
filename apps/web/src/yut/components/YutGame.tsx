@@ -30,6 +30,7 @@ import {
 } from "@/components/tutorial/MissionOverlay";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { boardMayAct, boardMayTake } from "@/lib/space-for-focused";
@@ -238,6 +239,8 @@ export function YutGame({
   const levelName = YUT_LEVELS.find((l) => l.value === level)?.label ?? "";
   const result = view.result;
   const gameOver = view.phase === "gameOver";
+  /** 더 던지거나 옮길 일이 없다 */
+  const allDone = gameOver || hostLeft !== false;
   const myTurn = view.turn === me;
   const turnName = name(view.turn);
 
@@ -283,8 +286,12 @@ export function YutGame({
     const done = view.pieces.filter(
       (p) => p.side === side && p.point === -2,
     ).length;
-    return `${sideLabel(view, side, name)} ${done}/${view.rules.pieces}`;
-  }).join(" · ");
+    // 좁은 상자에서 「컴퓨터 3 0/4」가 갈리지 않고, 「·」가 줄 첫머리에 오지 않게 한다
+    return `${sideLabel(view, side, name)} ${done}/${view.rules.pieces}`.replaceAll(
+      " ",
+      "\u00a0",
+    );
+  }).join(NAME_DOT);
 
   return (
     <main
@@ -297,61 +304,59 @@ export function YutGame({
       )}
     >
       {mission && <MissionOverlay mission={mission} top={8} />}
-      <GameHeader
-        className="max-w-xl split:col-span-2 split:max-w-none"
-        exitLabel="← 윷놀이"
-        onExit={onExit}
-        info={`${view.rules.mode === "team" ? "2:2 편" : players === 2 ? "1:1" : `${players}인`} · 말 ${view.rules.pieces}개${online ? "" : ` · 컴퓨터 ${levelName}`}`}
-        settings={
-          <BoardSettingsButton
-            useStore={useYutSettings}
-            levels={YUT_LEVELS}
-            solo={!online && !mission}
-            rules={online ? ruleListOf(yutOnline, view.rules) : undefined}
-            onQuit={
-              !gameOver && !online && !mission
-                ? () => submit(yutKit.quitAction ?? yutKit.retireAction)
-                : undefined
-            }
-          />
-        }
-      />
+      {/* 머리줄과 알림을 한 칸에 모은다. 따로 두면 두 칸 배치에서 알림이 판 아래 줄에 놓이고 오른쪽 칸도 따라 내려간다 */}
+      <div className="flex w-full flex-col items-center gap-3 split:col-span-2">
+        <GameHeader
+          className="max-w-xl split:max-w-none"
+          exitLabel="← 윷놀이"
+          onExit={onExit}
+          info={`${view.rules.mode === "team" ? "2:2 편" : players === 2 ? "1:1" : `${players}인`} · 말 ${view.rules.pieces}개${online ? "" : ` · 컴퓨터 ${levelName}`}`}
+          settings={
+            <BoardSettingsButton
+              useStore={useYutSettings}
+              levels={YUT_LEVELS}
+              solo={!online && !mission}
+              rules={online ? ruleListOf(yutOnline, view.rules) : undefined}
+              onQuit={
+                !gameOver && !online && !mission
+                  ? () => submit(yutKit.quitAction ?? yutKit.retireAction)
+                  : undefined
+              }
+            />
+          }
+        />
 
-      {online && (
-        <div
-          className={cn(
-            ALERT_SLOT,
-            "w-full max-w-xl split:col-span-2 split:max-w-none",
-          )}
-        >
-          <BoardOnlineAlerts
-            invalid={invalid}
-            reconnecting={reconnecting}
-            hostLeft={hostLeft}
-            onExit={onExit}
-          />
-        </div>
-      )}
-      {waitingOffline && (
-        <div
-          role="alert"
-          className="wrap-anywhere flex w-full max-w-xl flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-rose-800/80 px-3 py-2 text-center text-sm split:col-span-2 split:max-w-none"
-        >
-          <span>
-            연결이 끊긴 사람이 있어요. 던지기 고리는 그 기기에만 있어 컴퓨터가
-            대신 공개할 수 없어요.
-          </span>
-          {hostRoom && (
-            <button
-              type="button"
-              onClick={() => hostRoom.abandon()}
-              className="min-h-11 rounded-lg bg-white px-3 py-1 font-semibold text-black"
-            >
-              기다리지 않고 끝내기
-            </button>
-          )}
-        </div>
-      )}
+        {online && (
+          <div className={cn(ALERT_SLOT, "w-full max-w-xl split:max-w-none")}>
+            <BoardOnlineAlerts
+              invalid={invalid}
+              reconnecting={reconnecting}
+              hostLeft={hostLeft}
+              onExit={onExit}
+            />
+          </div>
+        )}
+        {waitingOffline && (
+          <div
+            role="alert"
+            className="wrap-anywhere flex w-full max-w-xl flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-rose-800/80 px-3 py-2 text-center text-sm split:max-w-none"
+          >
+            <span>
+              연결이 끊긴 사람이 있어요. 던지기 고리는 그 기기에만 있어 컴퓨터가
+              대신 공개할 수 없어요.
+            </span>
+            {hostRoom && (
+              <button
+                type="button"
+                onClick={() => hostRoom.abandon()}
+                className="min-h-11 rounded-lg bg-white px-3 py-1 font-semibold text-black"
+              >
+                기다리지 않고 끝내기
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/*
         두 장면(docs/37 15절). 휴대폰 세로: 같은 자리에서 멍석(던지는 장면)과 윷판(말 옮기는 장면)이 바뀐다.
@@ -360,6 +365,12 @@ export function YutGame({
       <div
         className="yut-stage w-full max-w-[min(32rem,calc(100dvh-16rem))] min-w-64"
         data-scene={scene}
+        // 멍석 아래에 올 사람 줄과 시간 줄 수(시간은 한 줄에 둘, yut.css)
+        style={
+          {
+            "--yut-rows": sides + (view.clocks ? Math.ceil(players / 2) : 0),
+          } as React.CSSProperties
+        }
       >
         <div className="yut-layer yut-mat-layer" data-mat>
           <TossMat view={view} visible={!moving || split} />
@@ -387,8 +398,16 @@ export function YutGame({
         </div>
       </div>
 
-      {/* 아래(세로)·오른쪽(가로): 던지는 장면은 내 손의 윷, 말 옮기는 장면은 모은 결과와 새 말 */}
-      <div className="flex h-36 w-full max-w-xl flex-col items-center justify-center gap-2 split:col-start-2 short-landscape:h-28">
+      {/*
+        아래(세로)·오른쪽(가로): 던지는 장면은 내 손의 윷, 말 옮기는 장면은 모은 결과와 새 말.
+        끝나면 던질 것도 옮길 것도 없으니 이 자리를 비우고, 결과와 단추가 여기에 온다(사람 줄과 채팅은 그 아래로)
+      */}
+      <div
+        className={cn(
+          "flex h-36 w-full max-w-xl flex-col items-center justify-center gap-2 split:col-start-2 short-landscape:h-28",
+          allDone && "hidden",
+        )}
+      >
         {moving && (
           <PendingChips
             values={view.pending}
@@ -430,7 +449,12 @@ export function YutGame({
         )}
       </div>
 
-      <div className="flex w-full max-w-xl flex-col gap-2 split:col-start-2">
+      <div
+        className={cn(
+          "flex w-full max-w-xl flex-col gap-2 split:col-start-2",
+          allDone && "order-1",
+        )}
+      >
         <SideTray
           view={view}
           name={name}
@@ -481,7 +505,12 @@ export function YutGame({
       )}
 
       {online && (
-        <div className="w-full max-w-xl split:col-start-2">
+        <div
+          className={cn(
+            "w-full max-w-xl split:col-start-2",
+            allDone && "order-1",
+          )}
+        >
           <ChatBox mySeat={me} />
         </div>
       )}

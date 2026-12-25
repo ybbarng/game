@@ -147,11 +147,25 @@
     grid-column-start: 2;
     grid-row-start: 2;
     aspect-ratio: 1 / 1;
-    width: min(100%, 46dvh);
+    /*
+     * 멍석 아래에 올 것(던지는 자리·사람 줄·시간 줄·상태·단추)이 창 안에 들어오게 그만큼 줄인다. 사람 줄과 시간 줄 수는
+     * 화면이 `--yut-rows`로 알려 준다(다시 보기는 두지 않는다)
+     */
+    width: min(
+      100%,
+      46dvh,
+      max(12rem, 100dvh - 20rem - var(--yut-rows, 0) * 2.25rem)
+    );
     justify-self: center;
   }
   .yut-stage[data-scene="throw"] .yut-mat-layer,
   .yut-stage[data-scene="move"] .yut-board-layer {
     box-shadow: 0 0 0 3px rgba(252, 211, 77, 0.75);
+  }
+}
+/* 눕힌 휴대폰은 결과 상자가 두 줄이어도 단추까지 한 화면에 들어오게 멍석을 조금 더 줄인다 */
+@media (orientation: landscape) and (max-height: 600px) {
+  .yut-mat-layer {
+    width: min(100%, 43dvh);
   }
 }
