@@ -258,7 +258,10 @@ describe("서명 뒤: 도장 → 성명 → 주소", () => {
 });
 
 /** 등록 흐름 전체(useAstronautSetup + WelcomeFlyer). 시간은 ManualClock으로만 흐른다 */
-function setupFlow(createPasskey: () => Promise<KeyInfo>) {
+function setupFlow(
+  createPasskey: () => Promise<KeyInfo>,
+  onReady: Parameters<typeof useAstronautSetup>[1] = () => {},
+) {
   const clock = new ManualClock();
   const services = {
     ns: DEMO_NS,
@@ -267,7 +270,7 @@ function setupFlow(createPasskey: () => Promise<KeyInfo>) {
   } as unknown as Services;
   let setup!: ReturnType<typeof useAstronautSetup>;
   function Host() {
-    setup = useAstronautSetup(services, () => {});
+    setup = useAstronautSetup(services, onReady);
     return <WelcomeFlyer services={services} setup={setup} />;
   }
   const view = render(<Host />);
@@ -316,6 +319,43 @@ describe("등록 흐름", () => {
     expect(get().apply).toBeNull();
     expect(get().issued?.pub).toBe(PUB);
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  /** 등록증을 발급받아 넣는 중까지 간다(넣기가 끝나면 `onReady`로 별 고르기에 간다) */
+  async function pocketing() {
+    const onReady = vi.fn();
+    const flow = setupFlow(async () => key, onReady);
+    const { view, clock, get } = flow;
+    await act(async () => {
+      void get().create();
+    });
+    await act(async () => clock.advance(FX.read));
+    await act(async () => {
+      fireEvent.click(finger(view.container) as HTMLButtonElement);
+    });
+    await act(async () => clock.advance(fillPlan(astronautOf(PUB)).end));
+    await act(async () => {
+      fireEvent.keyDown(sheet(view.container), { key: "Enter" });
+    });
+    await act(async () => clock.advance(FX.paperAway + FX.pause));
+    await act(async () => get().pocket());
+    expect(get().pocketing).toBe(true);
+    return { ...flow, onReady };
+  }
+
+  it("발급한 등록증을 다 넣으면 별 고르기로 넘어간다", async () => {
+    const { clock, onReady } = await pocketing();
+    await act(async () => clock.advance(FX.issuePocket + FX.pause - 1));
+    expect(onReady).not.toHaveBeenCalled();
+    await act(async () => clock.advance(1));
+    expect(onReady).toHaveBeenCalledExactlyOnceWith(key, "created");
+  });
+
+  it("등록증을 넣는 사이 화면을 떠나면 별 고르기로 넘어가지 않는다", async () => {
+    const { view, clock, onReady } = await pocketing();
+    view.unmount();
+    clock.advance(FX.issuePocket + FX.pause);
+    expect(onReady).not.toHaveBeenCalled();
   });
 
   it("패스키를 취소하면 서명 전으로 돌아가 다시 지문 단추", async () => {

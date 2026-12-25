@@ -24,6 +24,7 @@ import {
   type Quality,
   solvedStickers,
 } from "@/cube/view";
+import { useLater } from "@/lib/use-later";
 
 /**
  * 큐브 그리기·조작 시험 화면(숨은 주소 /cube/lab, docs/47 12절 C2). 엔진 없이 그리기만 한다:
@@ -77,6 +78,7 @@ export function CubeLab() {
   const [last, setLast] = useState("");
   const [depth, setDepth] = useState<number | null>(null);
   const [lit, setLit] = useState<string | null>(null);
+  const later = useLater();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<CubeView | null>(null);
   /** 되돌리기에 쓰는 수 */
@@ -151,7 +153,7 @@ export function CubeLab() {
   useEffect(() => {
     const flash = (code: string) => {
       setLit(code);
-      window.setTimeout(() => setLit((c) => (c === code ? null : c)), 160);
+      later(160, () => setLit((c) => (c === code ? null : c)));
     };
     /** 회전을 세고 장면에 보낸다(장면이 아직 없거나 못 그리면 세기만) */
     const send = (ms: CubeMove[]) => {
@@ -200,7 +202,7 @@ export function CubeLab() {
     );
     setInputReady(true);
     return detach;
-  }, []);
+  }, [later]);
 
   const choosePreset = (preset: "twoHand" | "notation") => {
     const km = presetKeymap(preset);
