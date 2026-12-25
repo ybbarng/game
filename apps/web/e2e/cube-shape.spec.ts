@@ -3,6 +3,7 @@ import {
   inputReady,
   installClock,
   keysFor,
+  lowQuality,
   no3d,
   pickSize,
   shot,
@@ -204,6 +205,8 @@ test.describe("목표 그림: 거울 판을 단 3D 큐브", {
   tag: NO_PHONE_LANDSCAPE,
 }, () => {
   test.beforeEach(async ({ page }) => {
+    // 거울 판이 달렸는지만 보니, 사람이 볼 그림을 찍지 않을 때는 낮은 품질로 그린다
+    if (!SAVE_SCREENSHOTS) await lowQuality(page);
     await useNotationKeys(page);
   });
 
