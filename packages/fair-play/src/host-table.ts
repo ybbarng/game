@@ -21,7 +21,13 @@ import {
   tokenDeal,
   tokenOf,
 } from "./blind";
-import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
+import {
+  type Clock,
+  KEY_WAIT_MS,
+  keysLate,
+  outOfTurn,
+  realClock,
+} from "./clock";
 import {
   FairCoordinator,
   type Incident,
@@ -41,6 +47,10 @@ import type { SeededTestRandom } from "./test-random";
  * - viewFor: 방장 기기 자리(방장·컴퓨터)의 화면을 내 기기가 연 카드로 바꾼다
  * - after: 판 흐름에 맞춰 섞기·나눠 주기를 이어 가고, 마지막 턴에 판 전체를 진짜 카드로 다시 계산한다
  */
+
+/** 엔진에 넣기 전에 카드를 여는 행동과 그 행동을 하는 단계 */
+const OPENS_IN: Partial<Record<Action["type"], MatchState["round"]["phase"]>> =
+  { play: "play", dealMiss: "election", kill: "kill" };
 
 export interface HostTableHooks {
   /** 엔진 상태를 고친다(자리 표 → 진짜 카드, 프렌드 확인, 다시 계산한 상태로 바꾸기) */
@@ -300,6 +310,13 @@ export class FairHostTable {
     await this.gate;
     if (this.halted) return { ok: false, error: "판을 멈췄어요." };
     const state = this.hooks.state();
+    // 카드를 여는 행동은 그 사람 차례일 때만 준비한다.
+    const phase = OPENS_IN[action.type];
+    if (
+      phase !== undefined &&
+      (state.round.phase !== phase || state.round.turn !== seat)
+    )
+      return outOfTurn(() => this.step(state, seat, action));
     switch (action.type) {
       case "play":
         return this.preparePlay(state, seat, action);
@@ -443,6 +460,8 @@ export class FairHostTable {
     seat: number,
     action: Extract<Action, { type: "kill" }>,
   ): Promise<Prepared> {
+    const trial = this.step(state, seat, action);
+    if (!trial.ok) return trial;
     const deal = this.coordinator.deal;
     const candidates = state.round.players.filter((s) => s !== seat);
     // 방장 기기 자리부터 본다.

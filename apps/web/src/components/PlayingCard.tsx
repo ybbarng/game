@@ -6,6 +6,7 @@ import type { CSSProperties, PointerEvent } from "react";
 import { useCardTheme } from "@/game/settings";
 import { cardLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
+import { pressWithKey } from "@/lib/space-for-focused";
 
 import { CardArt } from "./card-art/CardArt";
 import { type CardPosition, spriteStyle, useArrival } from "./card-fx/sprite";
@@ -100,10 +101,8 @@ export function PlayingCard({
       }}
       onPointerLeave={() => onHover?.(false)}
       onKeyDown={(e) => {
-        if (interactive && onActivate && (e.key === "Enter" || e.key === " ")) {
-          e.preventDefault();
-          onActivate("keyboard");
-        }
+        if (interactive && onActivate)
+          pressWithKey(e, () => onActivate("keyboard"));
       }}
       className={cn(
         "absolute top-0 left-0 select-none rounded-[6.4%] bg-transparent p-0 shadow-md",

@@ -185,6 +185,8 @@ export interface GameKit<Rules, State, View, Action, Event, Extra = undefined> {
    * 기다리던 사람이 하나면 그 사람을 지게 하는 그만두기(윷·숫자야구·은하)는 아무도 지지 않는 꼴을 둔다(승패로 세지 않게)
    */
   readonly quitAction?: Action;
+  /** 기다리던 사람이 지는 게임에서 그 사람에게 결과를 알리는 문장. 없으면 내가 진 것으로 됐다고 한다(순위로 끝나는 은하만 둔다) */
+  readonly quitOutcome?: string;
   /** 내 기록에 남길 것 */
   readonly stats: KitStats<View, Event>;
   /** 복기할 때 기록에서 상태를 다시 만든다 */

@@ -31,6 +31,23 @@ export function keysLate(error = "카드가 열리지 않았어요."): {
   return { ok: false, error, why: "keys" };
 }
 
+const OUT_OF_TURN = "지금은 이 자리의 차례가 아니에요.";
+
+/**
+ * 카드를 여는 행동은 그 사람 차례일 때만 준비한다. 차례가 아니면 카드를 열지 않고 엔진의 거절 글을 돌려준다
+ * (`step`: 엔진을 한 걸음 돌려 본다). 엔진이 거절하지 않아도 거절한다
+ */
+export function outOfTurn(
+  step: () => { ok: true } | { ok: false; error: string },
+): { ok: false; error: string } {
+  try {
+    const dry = step();
+    return { ok: false, error: dry.ok ? OUT_OF_TURN : dry.error };
+  } catch {
+    return { ok: false, error: OUT_OF_TURN };
+  }
+}
+
 export const realClock: Clock = {
   now: () => Date.now(),
   after(ms, fn) {

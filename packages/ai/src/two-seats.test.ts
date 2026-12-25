@@ -5,6 +5,7 @@ import {
   createRng,
   createScenario,
   deckFor,
+  type Goal,
   type MatchState,
   presetRules,
   step,
@@ -290,5 +291,19 @@ describe("둘이 하는 판의 상대 손패 추측", () => {
     });
     // 마흔 번 안에 못 찾은 것은 드물다
     expect(fits.filter(Boolean).length).toBeGreaterThan(40);
+  });
+
+  it("부를 만한 패를 못 찾으면, 나눠 본 패 가운데 그 공약에 가장 가까운 것으로 추측한다", () => {
+    // 기준대로면 노기루다는 부르는 일이 드물어 늘 못 찾는다
+    const turns = (said: Goal | null) => {
+      const rng = createRng(1);
+      return mean(
+        Array.from({ length: 50 }, () => {
+          const { hand } = guessTwoSeatHand(two, deckFor(two), 13, said, rng);
+          return estimatePoints(two, hand, "NT");
+        }),
+      );
+    };
+    expect(turns({ kiruda: "NT", score: 10 })).toBeGreaterThan(turns(null) + 1);
   });
 });

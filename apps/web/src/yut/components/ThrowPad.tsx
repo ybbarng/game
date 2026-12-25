@@ -10,6 +10,7 @@ import {
 import { useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { pressWithKey } from "@/lib/space-for-focused";
 
 /** 너무 낮게 던졌을 때 알림 */
 export const TOO_LOW_NOTICE = "너무 낮게 던졌어요. 다시 던지세요.";
@@ -93,10 +94,8 @@ export function ThrowPad({
       }}
       onPointerCancel={reset}
       onKeyDown={(e) => {
-        if (e.key !== "Enter" && e.key !== " ") return;
-        e.preventDefault();
-        e.stopPropagation();
-        onThrow(STEADY_GESTURE);
+        // 판의 Enter·Space가 한 번 더 던지지 않게 여기서 멈춘다
+        if (pressWithKey(e, () => onThrow(STEADY_GESTURE))) e.stopPropagation();
       }}
       className={cn(
         "yut-throw-pad relative flex h-36 w-full max-w-xs touch-none select-none items-start justify-center rounded-2xl border border-amber-200/30 bg-black/25 pt-3 outline-none focus-visible:ring-2 focus-visible:ring-amber-300 short-landscape:h-28",

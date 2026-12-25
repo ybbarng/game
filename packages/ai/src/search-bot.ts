@@ -6,7 +6,6 @@ import {
   type Decision,
   deckFor,
   type FriendDeclaration,
-  fullDeck,
   type Goal,
   isJoker,
   jokerCallOf,
@@ -500,7 +499,7 @@ function likelyFriend(
   hand: readonly Card[],
 ): FriendDeclaration {
   if (!rules.friend) return { kind: "none" };
-  const options: FriendDeclaration[] = fullDeck()
+  const options: FriendDeclaration[] = deckFor(rules)
     .filter((c) => !hand.includes(c))
     .map((card) => ({ kind: "card", card }));
   return friendCandidates(rules, kiruda, options)[0] ?? { kind: "none" };
@@ -964,7 +963,7 @@ export function evaluatePlays(
     ...(view.trick?.plays.map((p) => p.card) ?? []),
     ...(view.discarded ?? []),
   ]);
-  const pool = fullDeck().filter((c) => !seen.has(c));
+  const pool = deckFor(view.rules).filter((c) => !seen.has(c));
   const needs = new Map<number, number>();
   for (const s of view.players) {
     if (s !== view.seat) needs.set(s, view.handCounts[s] ?? 0);

@@ -4,6 +4,7 @@ import {
   cubeDrawn,
   cubeDrawnPaused,
   installClock,
+  lowQuality,
   no3d,
   pauseClock,
   shot,
@@ -354,6 +355,7 @@ test(
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 320, height: 380 });
     await fakeApp(page);
+    await lowQuality(page);
     await page.goto("/cube/mini");
     const main = page.locator("main[data-mini]");
     const canvas = page.locator("[data-cube-canvas]");
@@ -722,6 +724,7 @@ test(
   async ({ page }, info) => {
     // 앱 창은 데스크톱에서
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await lowQuality(page);
     await page.addInitScript(() => {
       (window as { __cubeTestHooks?: boolean }).__cubeTestHooks = true;
       if (localStorage.getItem("cube.mini.v1")) return;
@@ -2304,6 +2307,7 @@ test(
     await page.setViewportSize({ width: 200, height: 200 });
     await installClock(page);
     await fakeApp(page);
+    await lowQuality(page);
     await page.goto("/cube/mini");
     const main = page.locator("main[data-mini]");
     // 시계를 멈추기 전에 보이는 첫 장까지(멈춘 뒤에는 첫 장 확인이 돌지 않는다)

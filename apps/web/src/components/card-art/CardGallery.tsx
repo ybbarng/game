@@ -22,6 +22,7 @@ export function CardGallery() {
           <button
             key={t.id}
             type="button"
+            aria-pressed={t.id === theme.id}
             onClick={() => setCardTheme(t.id)}
             className={cn(
               "rounded-full border px-3 py-1 text-sm",

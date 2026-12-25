@@ -35,9 +35,11 @@ import {
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
+import { boardMayTake } from "@/lib/space-for-focused";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChat } from "@/net/chat";
 import { IdleHint, useIdleHint } from "@/stardraw/components/IdleHint";
+import { actionForKey } from "../action-key";
 import { myRequestCard } from "../chain";
 import { eventLine, eventSeat } from "../events";
 import { money, seatLabel, squareName, subject } from "../format";
@@ -469,8 +471,7 @@ export function GalaxyGame({
   // 키보드: Space 굴리기, B 사기, N 넘기기, ←→ 칸 살피기, Esc 닫기
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea")) return;
+      if (!boardMayTake(e)) return;
       if (e.key === "Escape") {
         setSelected(null);
         return;
@@ -480,18 +481,10 @@ export function GalaxyGame({
         setSelected((s) => ((s ?? view?.positions[view.mySeat] ?? 0) + d) % 32);
         return;
       }
-      if (!ready || !decision) return;
-      if (e.key === " " && !target?.closest("button")) {
-        if (decision.kind === "roll") {
-          e.preventDefault();
-          act({ type: "roll" });
-        } else if (decision.kind === "end") {
-          e.preventDefault();
-          act({ type: "end" });
-        }
-      } else if (e.key === "b" && decision.kind === "buy" && decision.canAfford)
-        act({ type: "buy" });
-      else if (e.key === "n" && decision.kind === "buy") act({ type: "pass" });
+      const action = ready && decision ? actionForKey(e, decision) : null;
+      if (!action) return;
+      e.preventDefault();
+      act(action);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

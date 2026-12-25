@@ -88,7 +88,7 @@ export function AttackToy() {
             ? "고치기 전 장부는 모든 검사를 통과합니다."
             : honest.problems.join(" · ")}
       </Verdict>
-      <div className="flex flex-wrap gap-1.5" role="tablist">
+      <div className="flex flex-wrap gap-1.5">
         {ROLES.map((r) => (
           <Btn
             key={r.id}
@@ -109,6 +109,7 @@ export function AttackToy() {
           <button
             key={a.id}
             type="button"
+            aria-pressed={a.id === picked}
             data-attack={a.id}
             disabled={!world || busy}
             onClick={() => void run(a.id)}
