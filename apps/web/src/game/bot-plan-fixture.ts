@@ -10,9 +10,11 @@ import { type HeartsRules, WINDOWS_RULES } from "@game/hearts-engine";
 import { STANDARD_RULES as JANGGI_RULES } from "@game/janggi-engine";
 import {
   type Action,
+  type Card,
   createMatch,
   createRng,
   createScenario,
+  type Kiruda,
   type MatchState,
   presetRules,
   step,
@@ -64,12 +66,15 @@ export const PRINTS: Readonly<
   // 2: 조커콜 가리기(PR #321, 2026-11-17) · 3: 둘이 하는 판의 공약과 요령(2026-12-24). 다섯 명 판만 두면 2와 3이 같아
   // (b95fc6345c0bdcd9) 장면(`scenes`)을 더하고 1과 2도 그때의 컴퓨터로 새로 쟀다 ·
   // 4: 야당은 첫 턴에 조커를 버리지 않고, 3마·4마의 덱을 세고, 둘이 하는 판에서 부를 만한 패를 못 찾으면 가장
-  // 가까운 패로 추측(2026-12-25). 장면 셋을 더하고 1~3도 그때의 컴퓨터로 새로 쟀다
+  // 가까운 패로 추측(2026-12-25). 장면 셋을 더하고 1~3도 그때의 컴퓨터로 새로 쟀다 ·
+  // 5: 먼저 드러난 프렌드가 아직 쥔 프렌드 카드를 남의 손에 두지 않음(2026-12-26). 장면을 더하지 않으면 4와 같아
+  // (1e816349c99125dc) 경기 5마 장면 둘을 더하고 1~4도 그때의 컴퓨터로 새로 쟀다
   mighty: {
-    1: "efdc0b246629a39c",
-    2: "cb4ccb033cac1e42",
-    3: "d4af0429e62236f6",
-    4: "1e816349c99125dc",
+    1: "8832ff1382c5228a",
+    2: "a7f075ef35a97955",
+    3: "e183487994986fdc",
+    4: "8a3e057c9ab804eb",
+    5: "5f402e567f5d30b3",
   },
   // 2: 고수가 문 슛이 없는 규칙에서는 막지 않고, ◆J 옵션에서는 벌점 카드만 보고 막음(2026-12-23). 기본 규칙만 두면
   // 1과 2가 같아(ec73feddd42ca178) 장면(`scenes`)을 더하고 1도 새로 쟀다
@@ -115,6 +120,7 @@ export interface PlanCase {
  * - 둘이 하는 판: 조커콜 카드로 상대의 조커를 부를 수 있는 선
  * - 세 명이 하는 판: 기루다를 다 쥔 주공의 선
  * - 첫 턴에 조커를 낼 수 있는 방: 조커콜에 끌려 나올 수 있는 야당
+ * - 프렌드가 점수를 따면 드러나는 방: 드러난 프렌드가 프렌드 카드를 쥔 두 국면(`revealedFriendScenes`)
  */
 function mightyScenes(): unknown[] {
   const rules = presetRules("standard2");
@@ -180,7 +186,90 @@ function mightyScenes(): unknown[] {
     type: "bid",
     goal: { kiruda: "NT", score: 10 },
   });
-  return [election, exchange, jokerCall, allKiruda, foeJoker, highBid];
+  return [
+    election,
+    exchange,
+    jokerCall,
+    allKiruda,
+    foeJoker,
+    highBid,
+    ...revealedFriendScenes(),
+  ];
+}
+
+/**
+ * 프렌드가 점수를 따면 드러나는 경기 5마에서, 드러난 프렌드가 프렌드 카드를 아직 쥐고 있고 주공이 낼 차례인 두 국면
+ * - 마이티 ◆A 프렌드가 선으로 ♠9를 냈다. 프렌드에게 마이티가 있는 것을 알면 고수의 수가 달라진다
+ * - ♥A 프렌드(기루다 ♥)에게서 주공이 선을 받았다. ♥A가 아직 나오지 않은 것을 알면 중수의 수가 달라진다
+ */
+function revealedFriendScenes(): MatchState[] {
+  const rules = presetRules("gyeonggi5");
+  const scenes = [
+    {
+      declarer: 1,
+      kiruda: "S",
+      card: "DA",
+      hands: [
+        ["D6", "C3", "D4", "DJ", "S7", "DK", "D3", "H8", "CQ", "S6"],
+        ["SQ", "CA", "SA", "S2", "S5", "HA", "S4", "S10", "SJ", "C7"],
+        ["C10", "C6", "H3", "C2", "HK", "D5", "HQ", "D8", "H7", "H10"],
+        ["H9", "SK", "S8", "C9", "C4", "D7", "C8", "H5", "C5", "CJ"],
+        ["CK", "DA", "H2", "S9", "HJ", "S3", "JK", "H6", "D9", "H4"],
+      ],
+      discarded: ["D10", "D2", "DQ"],
+      plays: ["CA", "C2", "C4", "JK", "C3", "S9", "S6"],
+    },
+    {
+      declarer: 0,
+      kiruda: "H",
+      card: "HA",
+      hands: [
+        ["C3", "SK", "S2", "HK", "HQ", "H9", "H3", "H2", "D5", "D6"],
+        ["HA", "H4", "CK", "C8", "C9", "S5", "S3", "D8", "D9", "D2"],
+        ["S4", "S6", "SQ", "HJ", "H5", "DA", "D7", "C5", "C10", "JK"],
+        ["S7", "S8", "SJ", "SA", "H10", "H6", "DK", "DQ", "C6", "CJ"],
+        ["S9", "S10", "H8", "H7", "DJ", "D10", "C7", "CQ", "CA", "C4"],
+      ],
+      discarded: ["D3", "D4", "C2"],
+      plays: ["C3", "CK", "C5", "C6", "C7", "S5", "S4", "S7", "S9", "SK"],
+    },
+  ] satisfies {
+    declarer: number;
+    kiruda: Kiruda;
+    card: Card;
+    hands: Card[][];
+    discarded: Card[];
+    plays: Card[];
+  }[];
+  return scenes.map(({ declarer, kiruda, card, hands, discarded, plays }) => {
+    let state = createScenario({
+      rules,
+      phase: "play",
+      declarer,
+      goal: { kiruda, score: 13 },
+      friend: { kind: "card", card },
+      trickIndex: 0,
+      hands,
+      discarded,
+    });
+    for (const played of plays) {
+      const seat = state.round.turn as number;
+      const result = step(state, seat, { type: "play", card: played });
+      if (!result.ok) throw new Error(`마이티 장면 ${played}: ${result.error}`);
+      state = result.state;
+    }
+    const { friend, friendRevealed, turn } = state.round;
+    if (
+      !friendRevealed ||
+      friend === null ||
+      !state.round.hands[friend]?.includes(card) ||
+      turn !== declarer
+    )
+      throw new Error(
+        `마이티 장면: ${card}를 쥔 프렌드가 드러난 주공 차례가 아니다`,
+      );
+    return state;
+  });
 }
 
 /** 윷: 4번 칸 말과 뒷모 지름길로 와 방에 선 말, 모은 결과 걸. 방 말의 지나온 길로 남은 던지기를 재야 중수가 4번 칸 말을 민다 */
