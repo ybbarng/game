@@ -106,10 +106,18 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
         ...(STANDING_KEYS[kit.id]
           ? {
               standing: pickStanding(STANDING_KEYS[kit.id] ?? []),
-              // 시작할 때 점수는 패와 상관없다(엔진이 시드로 섞은 패로 만든다).
-              initial: (rules: unknown, seed: number) =>
-                spec.createMatch(rules as Rules, seed, undefined as never)
-                  .state,
+              // 이 판의 진짜 패를 몰라 엔진이 시드로 섞은 패로 만든다. 그 패가 총통이면(고스톱) 나누자마자 점수가 나,
+              // 시작할 때의 점수가 아니다. 총통이 아닌 패가 나올 때까지 시드를 옮긴다.
+              initial: (rules: unknown, seed: number) => {
+                for (let s = seed; ; s++) {
+                  const { state } = spec.createMatch(
+                    rules as Rules,
+                    s,
+                    undefined as never,
+                  );
+                  if (!spec.roundOver(state)) return state;
+                }
+              },
             }
           : {}),
         accepts: (state, s, action) => {
