@@ -204,7 +204,10 @@ export async function speedUpAnimations(page: Page, rate = 20): Promise<void> {
  * 조건이 맞을 때까지 연출 타이머를 조금씩(`step` ms) 앞당긴다. 연출 길이를 실제 시간으로 기다리지 않는다.
  * `runFor`가 아니라 `fastForward`로 건너뛴다(runFor는 사이의 rAF 프레임을 모두 돌려 하늘 그리기로 오히려 느렸다).
  * 한 걸음을 작게 두어 타이머가 (speedUpAnimations로 빨라진) CSS 연출을 크게 앞지르지 않게 한다.
- * 연출이 끝난 뒤의 자리를 보는 시험은 그 연출이 끝났는지를 조건으로 따로 기다린다. 상한은 멈춘 시험을 잡는 안전장치
+ * 연출이 끝난 뒤의 자리를 보는 시험은 그 연출이 끝났는지를 조건으로 따로 기다린다. 상한은 멈춘 시험을 잡는 안전장치.
+ *
+ * `ready`는 기다리지 않고 바로 답해야 한다. 아직 없는 요소에 `getAttribute`·`textContent`를 부르면 요소가 생길 때까지
+ * 실제 시간으로 기다려, 그동안 시계를 감지 못한다. 없을 수 있는 요소는 `count()`·`isVisible()`로 본다
  */
 export async function fastForwardUntil(
   page: Page,

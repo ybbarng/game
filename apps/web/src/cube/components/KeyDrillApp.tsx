@@ -13,6 +13,7 @@ import {
 import { AnswerBox } from "@/components/AnswerBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 import { actionLabel, type Command } from "../input/actions";
 import type { KeyChord, Keymap } from "../input/keymaps";
 import {
@@ -223,10 +224,14 @@ function runCommand(cube: PracticeCube, command: Command): void {
 
 function useFlash(): [string | null, (code: string) => void] {
   const [pressed, setPressed] = useState<string | null>(null);
-  const flash = useCallback((code: string) => {
-    setPressed(code);
-    window.setTimeout(() => setPressed((c) => (c === code ? null : c)), 200);
-  }, []);
+  const later = useLater();
+  const flash = useCallback(
+    (code: string) => {
+      setPressed(code);
+      later(200, () => setPressed((c) => (c === code ? null : c)));
+    },
+    [later],
+  );
   return [pressed, flash];
 }
 

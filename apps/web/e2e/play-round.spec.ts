@@ -1,6 +1,7 @@
 import { bestSaid } from "../src/review/commentary";
 import { lowContrast } from "./contrast";
 import { prepareFast } from "./fast";
+import { bannerPassed } from "./round-banner";
 import { startSolo } from "./start";
 import { endHeld, expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 import {
@@ -101,8 +102,7 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
   const banner = page.locator("[data-result-banner]");
   await expect(banner).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("4-banner.png") });
-  await page.clock.resume();
-  await expect(banner).toBeHidden({ timeout: 5_000 });
+  await bannerPassed(page);
 
   await expect(page.getByRole("button", { name: "다음 판" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /승리|패배/ })).toBeVisible();

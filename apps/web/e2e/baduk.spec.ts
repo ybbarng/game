@@ -25,7 +25,16 @@ import { BADUK_LESSONS } from "../src/baduk/tutorial";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { setSize } from "./set-size";
-import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
+import { replied } from "./study-reply";
+import {
+  endHeld,
+  expect,
+  holdClock,
+  leaveOnline,
+  type Page,
+  ready,
+  test,
+} from "./test";
 import {
   everyPixel,
   linesBreakAtSpaces,
@@ -1018,6 +1027,7 @@ test(
   async ({ page }, info) => {
     // 풀이 진행은 크기와 상관없다(공통 문제·단원 화면의 배치는 다른 시험이 세 크기로 본다)
     const touch = info.project.name.startsWith("phone");
+    await page.clock.install();
     await page.goto("/baduk");
     await page.getByRole("button", { name: /바둑 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
@@ -1064,12 +1074,15 @@ test(
     await expect(status).toHaveText(
       "× 자리는 지금 되따낼 수 없어요. 팻감을 쓰세요.",
     );
+    await holdClock(page);
     await placeAt(page, "E6", touch);
     await expect(page.locator('[data-point="E6"]')).toHaveCount(0);
     await placeAt(page, "J2", touch);
-    await expect(status).toHaveText("백이 받았어요. 이제 패를 되따내세요.", {
-      timeout: 10_000,
-    });
+    await replied(
+      page,
+      "백이 받는 중…",
+      "백이 받았어요. 이제 패를 되따내세요.",
+    );
     await expect(
       page.locator('[data-point="J5"][data-stone="white"]'),
     ).toHaveCount(1);
@@ -1102,9 +1115,7 @@ test(
     for (const [i, name] of line.entries()) {
       await placeAt(page, name, touch);
       if (i < line.length - 1)
-        await expect(status).toHaveText("계속 몰아 따내세요.", {
-          timeout: 10_000,
-        });
+        await replied(page, "백이 받는 중…", "계속 몰아 따내세요.");
     }
     await expect(status).toHaveText("따냈어요!");
     await page.screenshot({ path: info.outputPath("baduk-long-ladder.png") });
@@ -1121,7 +1132,8 @@ test(
     await page.screenshot({ path: info.outputPath("baduk-breaker.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
 
-    // 포석 따라 두기: 삼연성
+    // 포석 따라 두기: 삼연성. 여기는 두 번만 기다리니 시계를 다시 흐르게 한다
+    await page.clock.resume();
     await switchStudyUnit(page, "fuseki");
     await page
       .getByRole("region", { name: "포석 따라 두기" })

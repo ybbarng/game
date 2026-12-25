@@ -67,6 +67,17 @@ describe("판 끝 검증 채팅 글", () => {
   it("이름이 「나」인 다른 사람의 실패 알림도 그 사람의 주장으로 적는다", () => {
     expect(
       auditChatText("나", false, { ok: false, reason: "지어낸 사유예요." }),
-    ).toBe("나의 주장 — 실패 ⚠ 지어낸 사유예요. (내 검증과 따로 봐요)");
+    ).toBe("나의 주장 — 실패 ⚠ 「지어낸 사유예요.」 (내 검증과 따로 봐요)");
+  });
+
+  it("다른 사람이 알린 까닭은 그 사람의 말로 읽히게 낫표로 묶는다", () => {
+    const unchecked = "나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.";
+    expect([
+      auditChatText("철수", false, { ok: true, unchecked }),
+      auditChatText("철수", false, { ok: true, midway: true, unchecked }),
+    ]).toEqual([
+      "철수 — 확인하지 못함: 「나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.」",
+      "철수 — 게임이 도중에 끝났어요. 「나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.」",
+    ]);
   });
 });
