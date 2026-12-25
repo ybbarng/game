@@ -393,15 +393,16 @@ export class OnecardDeck {
     // (카드를 낸 열쇠와 다시 섞기 알림이 거의 함께 온다). 카드를 낸 사람의 열쇠는 방장을 거치지 않고 직접 와서
     // 알림보다 늦거나 빠질 수 있으니, 아직 안 열렸으면 방장에게 다시 청해 보고 짚는다(`ONECARD_SHOWN_ASKS`).
     if (options.trusted) return seg.dealId;
+    // 기다림은 바로 적어 둔다. 바로 뒤에 온 끝 기록을 확인할 때 다 본 것으로 알지 않게.
+    this.shownWaits.add({
+      ctx,
+      segment: seg.segment,
+      cards: ordered,
+      asks: 0,
+    });
     void this.device.settled().then(() => {
-      if (this.halted || this.allShown(ctx, seg.segment, ordered)) return;
-      this.shownWaits.add({
-        ctx,
-        segment: seg.segment,
-        cards: ordered,
-        asks: 0,
-      });
-      if (this.shownCheck !== "none") return;
+      this.dropShown();
+      if (this.halted || !this.unshown || this.shownCheck !== "none") return;
       // 처음에는 청하지 않고 기다려 본다. 늦은 열쇠는 대개 이 안에 온다.
       this.hostHeard = true;
       this.checkShownLater();
@@ -425,7 +426,9 @@ export class OnecardDeck {
 
   /** 다시 섞은 카드 가운데 아직 모두에게 열린 것을 보지 못한 것이 있다 */
   get unshown(): boolean {
-    return this.shownWaits.size > 0;
+    return [...this.shownWaits].some(
+      (wait) => !this.allShown(wait.ctx, wait.segment, wait.cards),
+    );
   }
 
   private checkShownLater(): void {

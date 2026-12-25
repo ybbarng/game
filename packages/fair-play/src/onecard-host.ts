@@ -860,6 +860,8 @@ export class OnecardGuestSeat<
     ms = KEY_ASK_MS * (ONECARD_SHOWN_ASKS + 2),
   ): Promise<boolean> {
     await this.settled();
+    // 마지막 일이 다시 섞기였으면 앞서 닿은 열쇠를 아직 푸는 중일 수 있다. 방장이 이미 나갔어도 받은 것까지는 본다.
+    await this.device.settled();
     if (!this.deck.unshown) return true;
     await Promise.race([gone, this.until(() => !this.deck.unshown, ms)]);
     return !this.deck.unshown;

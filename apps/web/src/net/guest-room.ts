@@ -149,6 +149,10 @@ export const END_UNKNOWN =
 const REFILL_UNSEEN =
   "버린 카드가 다 열리지 않아 다시 섞은 더미를 확인하지 못했어요.";
 
+/** 방장과 내내 이어져 있었는데 다시 청한 것이 제때 오지 않았다. 늦게 보냈을 수도 있어 내가 받지 못했다고만 말한다 */
+const REFILL_UNANSWERED =
+  "방장에게 놓친 카드 값을 다시 받지 못해 다시 섞은 더미를 확인하지 못했어요.";
+
 /** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
 export const LEFT_MIDWAY =
   "방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.";
@@ -3154,7 +3158,7 @@ export class GuestRoom<
     // 올 수 있다(첫 화면은 보일 카드를 다 연 뒤에 넘긴다). 대국이 없으면 검증할 수 없으니 첫 화면을 기다린다.
     if (this.fair && fairTable?.seeded) await this.whenMatch();
     // 마지막 판 카드가 다 열리기 전에 게임 끝 기록이 올 수 있다(판 끝에 열쇠를 공개한다). 다 열리길 기다린다.
-    let refillsShown = true;
+    let refillUnseen: string | null = null;
     if (this.fair && fairTable) {
       await Promise.all([
         fairTable.whenEndOpened(this.fair, {
@@ -3163,7 +3167,7 @@ export class GuestRoom<
         }),
         this.whenKeysCome(this.fair),
       ]);
-      refillsShown = await this.refillsShown(this.fair);
+      refillUnseen = await this.refillUnseen(this.fair);
     }
     this.endLog = log;
     const input = this.fairInput(log);
@@ -3180,25 +3184,37 @@ export class GuestRoom<
       this.endOf(log, last),
       joinUnchecked(
         // 판을 확인하지 못한 까닭이 이미 있으면 그것으로 충분하다.
-        verdict.unchecked ?? (refillsShown ? null : REFILL_UNSEEN),
+        verdict.unchecked ?? refillUnseen,
         input.unchecked,
       ),
     );
   }
 
-  /** 다시 섞은 카드가 모두에게 열린 카드였는지 다 봤나. 아직이면 방장에게 다시 청하며 기다린다. 방장이 나가면 그만 기다린다 */
-  private async refillsShown(
+  /**
+   * 다시 섞은 카드가 모두에게 열린 카드였는지 다 보지 못한 까닭. 다 봤으면 null이다. 아직이면 방장에게 다시 청하며
+   * 기다리고, 방장이 나가면 그만 기다린다
+   */
+  private async refillUnseen(
     fair: NonNullable<typeof this.fair>,
-  ): Promise<boolean> {
-    if (!fair.whenRefillsShown) return true;
-    let off = () => {};
+  ): Promise<string | null> {
+    if (!fair.whenRefillsShown) return null;
+    let linked = this.hostId !== null;
+    const offs = [
+      this.on("connection", () => {
+        linked = false;
+      }),
+    ];
     const gone = new Promise<void>((resolve) => {
       if (this.hostGone || this.removed) resolve();
-      off = this.on("hostLeft", () => resolve());
+      offs.push(this.on("hostLeft", () => resolve()));
     });
     const shown = await fair.whenRefillsShown(gone);
-    off();
-    return shown;
+    for (const off of offs) off();
+    if (shown) return null;
+    // 끊긴 사이에는 답을 받을 수 없었다
+    return linked && !this.hostGone && !this.removed
+      ? REFILL_UNANSWERED
+      : REFILL_UNSEEN;
   }
 
   /**

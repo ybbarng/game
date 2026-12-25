@@ -39,8 +39,36 @@ const valuesOf = (from: number, message: unknown): string[] => {
   return keys.map(([slot, value]) => [from, deal, slot, value].join());
 };
 
-/** 둘째 참가자가 처음 낸 카드를 여는 값이 첫째에게만 닿지 않은 채, 그 카드를 다시 섞은 때까지 */
-async function reshuffledWithoutKey() {
+/**
+ * 느린 기기: 다시 섞기를 받은 때부터 끝 기록을 확인하기 시작할 때까지, 앞서 받은 것을 다 처리하지 못했다. 그 뒤 받은
+ * 차례대로 이어 간다
+ */
+function slowUntilEnd(guest: AnyGuest) {
+  let ended = false;
+  let go = () => {};
+  let ready = Promise.resolve();
+  guest.transport.onMessage((message) => {
+    const { t, k } = message as { t?: string; k?: string };
+    if (t === "audit") ended = true;
+    if (k !== "reshuffle") return;
+    ready = new Promise((resolve) => {
+      go = resolve;
+    });
+    const device = guest.fair?.device;
+    if (!device) throw new Error("기기가 없다");
+    const settled = device.settled.bind(device);
+    device.settled = async () => {
+      const checking = ended;
+      const before = ready;
+      if (checking) go();
+      await before;
+      return settled();
+    };
+  });
+}
+
+/** 둘째 참가자가 처음 낸 카드를 여는 값이 첫째에게만 닿지 않은 채, 그 카드를 다시 섞은 때까지. `slow`면 첫째가 느리다 */
+async function reshuffledWithoutKey({ slow = false } = {}) {
   const room = await setupHwatu({
     kit: {
       ...onecardKit,
@@ -79,6 +107,18 @@ async function reshuffledWithoutKey() {
   };
   await host.start();
   await until(() => guests.every((g) => g.match !== null), "첫 화면");
+  if (slow) {
+    slowUntilEnd(first);
+    // 다시 섞기가 첫째가 처리할 마지막 일이 되게, 그 뒤의 뽑기는 알리지 않는다
+    const { transport } = host as unknown as { transport: Transport };
+    const send = transport.send.bind(transport);
+    let reshuffled = false;
+    transport.send = (message, to) => {
+      const { k } = message as { k?: string };
+      if (k === "reshuffle") reshuffled = true;
+      if (!reshuffled || k !== "deck") send(message, to);
+    };
+  }
 
   /** 다시 섞기 전에는 방장이 먹기만 하고 참가자가 낸다. 다시 섞은 뒤에는 모두 먹는다 */
   const step = async () => {
@@ -130,20 +170,39 @@ it("다시 청하면 방장은 이미 모두에게 보낸 여는 값만 다시 �
   expect(stateOf(host).hands[0]?.length).toBeGreaterThan(0);
 });
 
-/** 다시 섞은 바로 뒤에 방장이 게임을 그만뒀을 때 첫째가 본 결과. `prepare`는 그만둔 바로 뒤에 할 일 */
+const UNOPENED = "방장이 아직 모두에게 열리지 않은 카드를 다시 섞으려 했어요.";
+
+/** 방장이 다시 청한 답에서 여는 값을 뺀다 */
+const refuse = ({ host }: { host: unknown }) => {
+  const { transport } = host as { transport: Transport };
+  const send = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    if ((message as { t?: string }).t !== "fpRelay") send(message, to);
+  };
+};
+
+/** 다시 섞은 바로 뒤에 방장이 게임을 그만뒀을 때 첫째가 본 결과. `prepare`는 그만둔 바로 뒤에 할 일이다 */
 async function endedAfterReshuffle(
   prepare: (room: Awaited<ReturnType<typeof reshuffledWithoutKey>>) => void,
+  { slow = false } = {},
 ) {
-  const room = await reshuffledWithoutKey();
+  const room = await reshuffledWithoutKey({ slow });
   const { host, first, clock, incidents } = room;
   const audits: AuditResult[] = [];
   first.on("audit", (r) => audits.push(r));
-  await first.fair?.device.settled();
+  if (!slow) await first.fair?.device.settled();
   host.abandon();
   prepare(room);
+  // 기기가 받은 것을 처리하는 동안에는 시계를 넘기지 않는다
+  let busy = false;
   await until(() => {
     if (audits.length > 0) return true;
-    clock.advance(1_000);
+    if (busy) return false;
+    busy = true;
+    void first.fair?.device.settled().then(() => {
+      clock.advance(1_000);
+      busy = false;
+    });
     return false;
   }, "게임 끝 검증");
   return { audits, incidents };
@@ -157,19 +216,28 @@ describe("다시 섞은 카드를 여는 값을 놓친 채 게임이 도중에 �
   });
 
   it("다시 청해도 방장이 열어 주지 않으면 실패로 알린다", async () => {
-    const { audits } = await endedAfterReshuffle(({ host }) => {
-      const { transport } = host as unknown as { transport: Transport };
-      const send = transport.send.bind(transport);
-      transport.send = (message, to) => {
-        if ((message as { t?: string }).t !== "fpRelay") send(message, to);
-      };
+    const { audits } = await endedAfterReshuffle(refuse);
+    expect(audits).toEqual([{ ok: false, reason: UNOPENED }]);
+  });
+
+  it("기기가 느려 다시 섞기를 처리하기 전에 끝 기록이 와도, 다시 받아 본 뒤에 알린다", async () => {
+    const { audits } = await endedAfterReshuffle(refuse, { slow: true });
+    expect(audits).toEqual([{ ok: false, reason: UNOPENED }]);
+  });
+
+  it("방장이 이어진 채 답하지 않으면, 짚지 않고 받지 못한 까닭과 함께 확인하지 못했다고 알린다", async () => {
+    const { audits, incidents } = await endedAfterReshuffle(({ host }) => {
+      const room = host as unknown as { missedBy: () => unknown[] };
+      room.missedBy = () => [];
     });
     expect(audits).toEqual([
       {
-        ok: false,
-        reason: "방장이 아직 모두에게 열리지 않은 카드를 다시 섞으려 했어요.",
+        ok: true,
+        unchecked:
+          "방장에게 놓친 카드 값을 다시 받지 못해 다시 섞은 더미를 확인하지 못했어요.",
       },
     ]);
+    expect(incidents).toEqual([]);
   });
 
   it("방장이 나가 다시 받지 못하면, 방장을 짚지 않고 확인하지 못했다고 알린다", async () => {
