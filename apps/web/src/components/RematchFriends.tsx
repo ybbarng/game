@@ -49,15 +49,20 @@ export function RematchFriends() {
     };
   }, [dealing]);
   const stopped = waiting?.why === "stopped" && !busy ? waiting : null;
-  const late = dealing && waited > 0 ? waiting : null;
-  const silent = late && waited >= SILENT_FRIEND_MS ? late.waitsFor() : [];
+  // 답한 친구가 없어 기다리는 글이 있으면, 그 글이 말하는 친구 줄도 바로 보인다
+  const silence = dealing && waiting.text ? waiting : null;
+  const late = silence ?? (dealing && waited > 0 ? waiting : null);
+  const silent =
+    late && (silence || waited >= SILENT_FRIEND_MS) ? late.waitsFor() : [];
   const friends =
     stopped?.friends ??
     late?.friends.filter((f) => !f.connected || silent.includes(f.seat)) ??
     [];
   // 친구가 있어야 하는 게임인데 방에 친구가 한 명도 없어 「한 판 더」가 꺼져 있다
   const alone = blocked && !busy && (waiting?.friends.length ?? 0) === 0;
-  const notes = [stopped?.text, alone && FRIEND_NEEDED].filter((t) => !!t);
+  const notes = [(stopped ?? silence)?.text, alone && FRIEND_NEEDED].filter(
+    (t) => !!t,
+  );
   return (
     <LiveBox partly className="order-last flex basis-full flex-col gap-2">
       {(notes as string[]).map((text) => (

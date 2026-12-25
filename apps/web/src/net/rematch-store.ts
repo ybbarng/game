@@ -16,7 +16,10 @@ interface RematchState {
   busy: boolean;
   /** 방장: 한 판 더를 시작한다 */
   start: (() => void) | null;
-  /** 방장: 첫 판을 나누는 중(`dealing`)이거나 친구가 빠져 시작하지 못했다(`stopped`, 까닭은 `text`) */
+  /**
+   * 방장: 첫 판을 나누는 중(`dealing`)이거나 친구가 빠져 시작하지 못했다(`stopped`, 까닭은 `text`). 시작을 알렸는데 답한
+   * 친구가 없으면 `dealing`에도 `text`가 있다(`HostRoom.silentFriends`)
+   */
   waiting: {
     why: "dealing" | "stopped";
     text: string | null;

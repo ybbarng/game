@@ -82,12 +82,16 @@ it("고친 방장이 시작과 시드를 지난 게임의 것이라고 속이면
   const [guest] = guests;
   if (!guest) throw new Error("참가자가 없다");
   const audits = auditsOf(guest);
-  // 방장이 시작하고 비밀 값을 기다리는 시간이 지나, 참가자 값 없이 시드를 정한다
-  void host.start();
-  await until(() => {
-    room.clock.advance(1_000);
-    return guest.match !== null;
-  });
+  // 시작을 듣지 못한 참가자의 비밀 값을 기다리지 않고, 앉힌 채 그 값 없이 시드를 정한다
+  const inside = host as unknown as {
+    waitForReveals(): Promise<void>;
+    guests: Map<number, { secret: string | null }>;
+  };
+  inside.waitForReveals = async () => {
+    for (const g of inside.guests.values()) g.secret = "";
+  };
+  await host.start();
+  await until(() => guest.match !== null);
   host.abandon();
   expect((await verdictIn(room, audits)).map((a) => a.ok)).toEqual([false]);
 });

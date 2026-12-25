@@ -60,7 +60,7 @@ import {
   useFairBar,
 } from "@/net/fair-bar";
 import { withFairTable } from "@/net/fair-table";
-import { FoldedStart, foldedText } from "@/net/folded-start";
+import { FoldedStart, foldedText, waitingText } from "@/net/folded-start";
 import { type AuditResult, GuestRoom, OTHER_GAME_ROOM } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import {
@@ -434,6 +434,12 @@ export function RoomScreen<
     void takeBackOwnAudit(statsFor(gameNo).key);
   };
 
+  /** 방장: 시작을 알렸는데 답한 친구가 없으면 할 수 있는 일을 알리는 글 */
+  const silenceText = (host: typeof session.host): string | null => {
+    const silent = host?.silentFriends;
+    return silent ? waitingText(silent, game.needsFriend === true) : null;
+  };
+
   /** 방장: 결과 화면의 「한 판 더」를 막을지와, 시작하지 못한 까닭·내보낼 수 있는 친구 */
   const syncRematch = (
     host: NonNullable<typeof session.host>,
@@ -451,7 +457,7 @@ export function RoomScreen<
       blocked,
       waiting: why && {
         why,
-        text: folded ? foldedText(folded) : null,
+        text: folded ? foldedText(folded) : silenceText(host),
         friends,
         waitsFor: () => host.dealingWaitsFor,
       },
@@ -510,12 +516,12 @@ export function RoomScreen<
       }
     } catch (e) {
       // 친구가 빠져 시작하지 못한 까닭은 결과 화면의 단추 아래(`RematchFriends`)에 보인다
-      if (!(e instanceof FoldedStart))
+      if (session.host === host && !(e instanceof FoldedStart))
         useStore.setState({
           notice: e instanceof Error ? e.message : String(e),
         });
     } finally {
-      useRematch.setState({ busy: false });
+      if (session.host === host) useRematch.setState({ busy: false });
     }
   };
 
@@ -765,11 +771,14 @@ export function RoomScreen<
     setStarting(true);
     setError(null);
     try {
-      attachHost(host, await host.start());
+      const match = await host.start();
+      // 시작하는 사이 방을 나갔으면 붙일 화면이 없다
+      if (session.host !== host) return;
+      attachHost(host, match);
       onPlaying();
     } catch (e) {
       // 접은 까닭은 대기실 소식(`folded`)으로 모두에게 보인다.
-      if (!(e instanceof FoldedStart))
+      if (session.host === host && !(e instanceof FoldedStart))
         setError(e instanceof Error ? e.message : String(e));
       setStarting(false);
     }
@@ -786,7 +795,9 @@ export function RoomScreen<
     game.needsFriend === true && !friends.some((s) => s.connected);
   const noFriend = game.needsFriend === true && friends.length === 0;
   const folded = (isHost ? session.host : session.guest)?.foldedNotice;
-  const foldedLine = folded ? foldedText(folded) : null;
+  const silence = isHost && starting ? silenceText(session.host) : null;
+  // 게임을 시작하지 못한 까닭, 또는 답한 친구가 없어 기다리는 동안 방장이 할 수 있는 일
+  const foldedLine = folded ? foldedText(folded) : silence;
   const told = isHost && (session.host?.told ?? false);
   const title = game.title ?? {
     host: `${game.name} 방 만들기`,
@@ -968,7 +979,11 @@ export function RoomScreen<
                   onClick={() => void start()}
                 >
                   {starting
-                    ? "시작하는 중…"
+                    ? friends.some((s) => !s.connected)
+                      ? "끊긴 친구를 기다리는 중…"
+                      : silence
+                        ? "친구를 기다리는 중…"
+                        : "시작하는 중…"
                     : noFriend
                       ? FRIEND_NEEDED
                       : waitFriend
