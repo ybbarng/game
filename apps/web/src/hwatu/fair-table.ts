@@ -81,6 +81,11 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
     // 진짜 패로 돌리며 방장이 더미를 엔진대로만 열었는지도 본다.
     replay: ({ kit, seat }) => {
       const fair = seat as AnyHwatuSeat;
+      // 방장이 실은 쓴 시간(응답 창)도 떼고 견준다.
+      const realAction = (action: unknown) => {
+        const bare = realHwatuAction(action) as Action;
+        return kit.timing ? (kit.timing.strip(bare) ?? bare) : bare;
+      };
       return {
         check: (rules, seed, log, deals) =>
           checkHwatuReplay(
@@ -92,6 +97,8 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
             {
               of: (round) => fair.coordinator.requestsOf(round),
               deviceOf: (s) => fair.deviceOf(s),
+              self: fair.seat,
+              bare: realAction,
             },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
@@ -99,10 +106,18 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
         ...(STANDING_KEYS[kit.id]
           ? {
               standing: pickStanding(STANDING_KEYS[kit.id] ?? []),
-              // 시작할 때 점수는 패와 상관없다(엔진이 시드로 섞은 패로 만든다).
-              initial: (rules: unknown, seed: number) =>
-                spec.createMatch(rules as Rules, seed, undefined as never)
-                  .state,
+              // 이 판의 진짜 패를 몰라 엔진이 시드로 섞은 패로 만든다. 그 패가 총통이면(고스톱) 나누자마자 점수가 나,
+              // 시작할 때의 점수가 아니다. 총통이 아닌 패가 나올 때까지 시드를 옮긴다.
+              initial: (rules: unknown, seed: number) => {
+                for (let s = seed; ; s++) {
+                  const { state } = spec.createMatch(
+                    rules as Rules,
+                    s,
+                    undefined as never,
+                  );
+                  if (!spec.roundOver(state)) return state;
+                }
+              },
             }
           : {}),
         accepts: (state, s, action) => {
@@ -116,11 +131,7 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
             return true; // 받아들였고, 다음 판을 나누려는데 그 패를 모른다
           }
         },
-        // 방장이 실은 쓴 시간(응답 창)도 떼고 견준다.
-        realAction: (action) => {
-          const bare = realHwatuAction(action) as Action;
-          return kit.timing ? (kit.timing.strip(bare) ?? bare) : bare;
-        },
+        realAction,
         // 방장이 실은 쓴 시간(`spent`)만 뗀다(내가 보낸 연 자리는 그대로 둔다).
         sentForm: (action) => {
           if (!kit.timing || typeof action !== "object" || action === null)

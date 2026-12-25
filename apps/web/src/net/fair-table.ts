@@ -1,6 +1,5 @@
 import type {
   Clock,
-  EndPromise,
   FairControl,
   FairDevice,
   FairWire,
@@ -12,6 +11,8 @@ import type {
   OpenShuffle,
   PartySnapshot,
   SeededTestRandom,
+  StepPromise,
+  ToldQuery,
 } from "@game/fair-play";
 
 import type {
@@ -141,9 +142,10 @@ export interface KitHostTable<State, View, Action, Event> {
   viewFor(seat: number, view: View): View | null;
   after(state: State, events: readonly Event[]): void;
   /**
-   * 이 걸음으로 판이 끝난다고 약속하고 모두의 열쇠를 받는 중인 걸음(나이롱뽕·원카드). 새로고침한 방장은 이 걸음부터 한다
+   * 약속하고 열쇠를 받는 중인 걸음: 판이 끝나는 걸음(나이롱뽕·원카드), 더미를 연 걸음(화투 셋), 참가자에게 물은
+   * 걸음(마이티). 새로고침한 방장은 이 걸음부터 한다
    */
-  readonly promised?: EndPromise | null;
+  readonly promised?: StepPromise | null;
   snapshot(): unknown;
   resume(saved: unknown): void;
   receive(message: FairWire, from: number): void;
@@ -174,7 +176,9 @@ export interface FairGuestContext<Rules, View, Event> {
   onVerify(deal: number, log: readonly unknown[]): void;
   /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KitFairSeat.releases`) */
   released?: readonly KeyRelease[];
-  /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
+  /** 새로고침 전에 방장에게 답해 준 물음(`KitFairSeat.toldQueries`) */
+  told?: readonly ToldQuery[];
+  /** 방장 화면을 믿고 열쇠를 내거나 물음에 답하기 직전: 새로고침에 대비해 남긴다 */
   onRelease(): void;
   /**
    * 내가 이 행동을 보내고 결과를 기다리나. 방장 시계가 넣는 행동이면 참이다. 방장이 내 행동으로 판이 끝난다며 열쇠를 달라고
@@ -183,6 +187,8 @@ export interface FairGuestContext<Rules, View, Event> {
   sentByMe(action: unknown): boolean;
   /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다(`LobbyState.roomPlan`). 안내에만 쓴다 */
   hostPromises(): boolean;
+  /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+  hostLink(): string | null;
   /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
   onKeysMissing(): void;
 }
@@ -198,6 +204,8 @@ export interface KitFairSeat {
   readonly deals: ReadonlyMap<number, KitRoundDeal>;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면. 게임 끝에 정말 있던 화면인지 본다(`release-check.ts`) */
   readonly releases: KeyReleases;
+  /** 방장에게 답해 준 물음. 게임 끝에 그 걸음을 했는지 본다. 방장이 묻지 않는 게임은 두지 않는다 */
+  readonly toldQueries?: readonly ToldQuery[];
   /** 한 게임이 한 판이다(원카드). 그러면 `KeyRelease.round`는 그때까지의 덱 조각 수다 */
   readonly oneRound?: true;
   /** 아직 다 열리지 않은 이 판(`KeyRelease.round`)의 열쇠를 다 내지 않은 다른 기기. 섞은 덱이 빠진 판은 `shuffling`이 말한다 */
@@ -253,6 +261,8 @@ export async function whenEndRoundOpened(
   seat: {
     whenOpened(round: number): Promise<boolean>;
     settled(): Promise<void>;
+    /** 오지 않은 카드를 기다리던 더미 요청을 더 미루지 않는다. 방장이 도중에 나가면 그 카드가 끝내 오지 않는다 */
+    closeDeck?(): void;
   },
   end: { view: unknown; finished: ReadonlySet<number> },
   noRound: number | null,
@@ -266,6 +276,7 @@ export async function whenEndRoundOpened(
     if (!view?.retired || end.finished.has(round)) await seat.whenOpened(round);
     else if (round > 1) await seat.whenOpened(round - 1);
   }
+  seat.closeDeck?.();
   await seat.settled();
 }
 

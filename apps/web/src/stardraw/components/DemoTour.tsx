@@ -169,7 +169,7 @@ function Screen({
           services={services}
           status={status}
           onBack={onBack}
-          onDone={noop}
+          onSubmitted={noop}
         />
       );
     case "receipt":

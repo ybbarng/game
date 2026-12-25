@@ -65,7 +65,7 @@ export function roomTransport(
   const messageHandlers: ((message: unknown, from: string) => void)[] = [];
   const joinHandlers: ((peerId: string) => void)[] = [];
   const leaveHandlers: ((peerId: string) => void)[] = [];
-  const failHandlers: ((peerId: string) => void)[] = [];
+  const failHandlers: ((peerId: string, message: unknown) => void)[] = [];
   const peers = new Set<string>();
   /** 연결을 마지막으로 닫은 때(상대마다) */
   const cutAt = new Map<string, number>();
@@ -74,10 +74,11 @@ export function roomTransport(
   let left = false;
   const queue = new SendQueue({
     clock,
-    onFail: ({ peerId, lane, tries }) => {
+    onFail: ({ peerId, lane, tries, data }) => {
       if (left) return undefined;
       if (lane === "proof") return tries < PROOF_TRIES ? "again" : undefined;
-      for (const h of failHandlers) h(peerId);
+      const message: unknown = JSON.parse(data);
+      for (const h of failHandlers) h(peerId, message);
       return undefined;
     },
     deliver: (data, target, { signal, onProgress }) =>
