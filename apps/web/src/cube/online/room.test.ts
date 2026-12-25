@@ -246,6 +246,24 @@ function forged(state: RoomState, patch: Partial<RoomState>): RoomState {
   return { ...(JSON.parse(JSON.stringify(state)) as RoomState), ...patch };
 }
 
+it("손님은 정해 둔 크기가 넘는 방 상태를 받지 않고 앞의 것을 그대로 쓴다", () => {
+  const { clock, t, rooms } = attackSetup();
+  const before = rooms.b.state as RoomState;
+  const named = (name: string, v: number) => ({
+    type: "cube-room",
+    state: forged(before, {
+      v,
+      players: before.players.map((p) => (p.id === "a" ? { ...p, name } : p)),
+    }),
+  });
+  t.h.send(named("가".repeat(50_001), before.v + 1), "b");
+  clock.advance(30);
+  expect(rooms.b.state).toEqual(before);
+  t.h.send(named("영희", before.v + 2), "b");
+  clock.advance(30);
+  expect(rooms.b.state?.players.find((p) => p.id === "a")?.name).toBe("영희");
+});
+
 /** `who`가 0.1초 만에 맞춘 것처럼 수·맞춤 알림을 `from` 연결로 `to`에게만 보낸다 */
 function sendFakeSolve(
   from: Transport,
