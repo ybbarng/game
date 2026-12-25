@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
-import { HOST_LEFT_TEXTS, type HostLeft } from "@/net/audit-text";
+import { failedText, HOST_LEFT_TEXTS, type HostLeft } from "@/net/audit-text";
 import { useFairBar } from "@/net/fair-bar";
 import { useLateNotice } from "@/net/late-notice";
 
@@ -33,8 +33,6 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
   const place =
     "mx-auto w-fit max-w-[92%] rounded-xl px-3 py-1.5 text-center font-semibold text-sm shadow-xl";
   const neutral = cn(place, "bg-slate-800/95 text-white");
-  const failed = (which: string, why: string) =>
-    `⚠ 공정성 검증 실패 — ${which} 게임은 무효예요 (${why})`;
   return (
     <>
       {invalid && (
@@ -43,7 +41,7 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
           data-invalid-banner
           className={cn(place, "wrap-anywhere break-keep bg-rose-700/95")}
         >
-          <KeepJosa text={failed("이", invalid)} />
+          <KeepJosa text={failedText("이", invalid)} />
         </div>
       )}
       <LiveBox className="pointer-events-none flex w-full flex-col gap-1.5">
@@ -70,7 +68,7 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
           className={cn(place, "flex items-center gap-2 bg-rose-700/95 pr-1.5")}
         >
           <span role="alert" className="wrap-anywhere break-keep">
-            <KeepJosa text={failed("앞", before)} />
+            <KeepJosa text={failedText("앞", before)} />
           </span>
           <button
             type="button"

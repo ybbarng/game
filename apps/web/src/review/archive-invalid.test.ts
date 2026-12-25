@@ -6,7 +6,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { HOST_LEFT_UNREAD } from "@/net/audit-text";
-import { settleOwnAudit, takeBackOwnAudit } from "@/net/own-audit";
+import {
+  noteRefusedAudit,
+  settleOwnAudit,
+  takeBackOwnAudit,
+} from "@/net/own-audit";
 
 import { type GameArchive, loadArchive, saveArchive } from "./archive";
 
@@ -114,5 +118,24 @@ it("끝까지 확인하지 못한 게임은 무효가 아니라 확인하지 못
     updatedAt: 2,
     rounds: 2,
     unchecked: UNCHECKED,
+  });
+});
+
+describe("방에 들어가지 못해 알린 결과는", () => {
+  const LEFT = `나: ${HOST_LEFT_UNREAD}`;
+
+  it("방장이 나간 것으로 봐서 단 무효 표시를 거두지 않는다", async () => {
+    await saveArchive(archive);
+    await settleOwnAudit(KEY, LEFT);
+    await noteRefusedAudit(KEY, null, UNCHECKED);
+    expect((await loadArchive(KEY))?.invalid).toBe(LEFT);
+  });
+
+  it("다시 앉아 게임을 끝까지 확인하면 그 결과로 바뀐다", async () => {
+    await saveArchive(archive);
+    await noteRefusedAudit(KEY, null, UNCHECKED);
+    expect((await loadArchive(KEY))?.unchecked).toBe(UNCHECKED);
+    await settleOwnAudit(KEY, null);
+    expect(await loadArchive(KEY)).toEqual(archive);
   });
 });
