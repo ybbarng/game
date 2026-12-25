@@ -466,15 +466,10 @@ export function CubeOnlineApp() {
 function Lobby({ room, roomCode }: { room: CubeRoom; roomCode: string }) {
   const state = room.state;
   const [botLevel, setBotLevel] = useState(levelText("casual"));
-  const [link, setLink] = useState("");
   // 방장 연결 아이디를 실어 손님이 처음부터 방장을 알게 한다(먼저 방 상태를 보낸 다른 손님을 믿지 않게).
   // 방장이 새로 고쳤으면 새 연결 아이디(이미 들어온 손님은 방장 자리 증명으로 새 연결을 받는다, docs/47 9-11).
   // 방 열쇠 지문도 실어, 새로 고친 뒤 옛 링크로 처음 들어온 사람이 새 연결을 방장으로 확인하게 한다
-  useEffect(
-    () =>
-      setLink(cubeInviteUrl(roomCode, room.device, room.hostKeyFingerprint)),
-    [roomCode, room.device, room.hostKeyFingerprint],
-  );
+  const link = cubeInviteUrl(roomCode, room.device, room.hostKeyFingerprint);
   if (!state) return null;
   const s = state.settings;
   const host = room.isHost;

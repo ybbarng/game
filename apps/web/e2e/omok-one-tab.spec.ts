@@ -75,7 +75,10 @@ const seatNumber = (page: Page, room: string | null) =>
 /** 복제한 참가자 탭에서 들어간다. 제 자리가 아니라 새 손님이라, 시작한 방에 앉지 못한다 */
 async function entersAsNewcomer(copy: Page) {
   await copy.getByRole("button", { name: "들어가기" }).click();
-  await expect(copy.getByText(/이미 시작한 방이에요/)).toBeVisible();
+  // 다른 탭이 자리를 쓰고 있으면 놓기를 5초 기다린 뒤에 들어간다
+  await expect(copy.getByText(/이미 시작한 방이에요/)).toBeVisible({
+    timeout: 20_000,
+  });
 }
 
 test("방 하나는 한 탭에서만 열고, 방을 연 탭은 새로고침해도 이어 간다", {
