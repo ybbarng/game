@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { AstronautCard, BlankAstronautCard } from "../astronaut/AstronautCard";
 import { astronautOf } from "../astronaut/identity";
@@ -84,15 +85,13 @@ export function IdFlyer({
           className="sd-stage-in absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_0%,rgba(22,30,56,0.95),rgba(5,9,18,0.97))] backdrop-blur-md"
         />
       )}
-      {text && (
-        <p
-          key={String(typeof text === "string" ? text : "")}
-          aria-live="polite"
-          className="sd-text-in relative min-h-14 break-keep px-6 text-center font-bold text-amber-100 text-lg"
-        >
-          {text}
-        </p>
-      )}
+      <LiveBox turn={typeof text === "string" ? text : ""} className="relative">
+        {text && (
+          <p className="sd-text-in min-h-14 break-keep px-6 text-center font-bold text-amber-100 text-lg">
+            {text}
+          </p>
+        )}
+      </LiveBox>
       {/* 앱 안 안내가 뜨면 작은 글은 걷는다(작은 휴대폰에서 등록증·지문 단추 자리가 모자라지 않게, 할 일은 안내가 말한다) */}
       {note && !help && (
         <p

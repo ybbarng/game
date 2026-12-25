@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { AnswerBox } from "@/components/AnswerBox";
+import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { useLater } from "@/lib/use-later";
@@ -645,9 +645,9 @@ function QuizDrill({ keymap, record, save, clock }: DrillProps) {
             </span>
           </div>
           {/* 눈으로는 고른 보기의 색으로 안다 */}
-          <AnswerBox turn={picked.length} className="sr-only">
+          <LiveBox turn={picked.length} className="sr-only">
             {last && (last === q.answer ? "맞아요." : "아니에요.")}
-          </AnswerBox>
+          </LiveBox>
         </>
       ) : (
         <p className="text-amber-200 text-sm">
@@ -865,11 +865,11 @@ function FormulaDrill({
               </p>
             </>
           )}
-          {done && (
-            <p role="status" className="font-semibold text-emerald-300">
-              {reps}번 끝
-            </p>
-          )}
+          <LiveBox>
+            {done && (
+              <p className="font-semibold text-emerald-300">{reps}번 끝</p>
+            )}
+          </LiveBox>
         </div>
         <LiveCube
           cube={cube}

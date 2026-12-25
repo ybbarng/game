@@ -7,6 +7,7 @@ import {
 } from "@game/galaxy-engine";
 import { type ReactNode, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { useRecent } from "@/lib/use-recent";
 import {
@@ -137,7 +138,7 @@ export function SeatCard({
         <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
         <span
           data-cash={seat}
-          className="font-bold text-amber-100 tabular-nums"
+          className="whitespace-nowrap font-bold text-amber-100 tabular-nums"
         >
           {money(cash)}
         </span>
@@ -197,7 +198,7 @@ export function SeatCard({
       )}
       {slipOpen && slip !== null && (
         <p className="rounded-md bg-[#f6efe0] px-2 py-1 text-[11px] text-slate-900 leading-snug">
-          {requestById(slip).text}
+          <KeepJosa text={requestById(slip).text} />
         </p>
       )}
       {picking && onReact && (

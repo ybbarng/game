@@ -10,16 +10,22 @@ const sources: Record<string, string> = import.meta.glob(
 /** 화면 틀 안에 그려 틀의 줄바꿈을 이어받는 곳(방 오류 글은 `RoomScreen` 안에 그린다) */
 const INHERITS = ["./components/online-room.tsx"];
 
-/** 상태를 알리는 상자(`role="status"`) 가운데 판 위에 뜨는 것이 든 파일 */
-const STATUS_FILES = [
-  "./components/FairBar.tsx",
-  "./components/FairOverlays.tsx",
-  "./components/OnlineAlerts.tsx",
-];
+/** 온라인 연결·섞기 상태 상자가 든 파일과 상자 수 */
+const STATUS_FILES = {
+  "./components/FairBar.tsx": 2,
+  "./components/FairOverlays.tsx": 1,
+  "./components/LateKeys.tsx": 1,
+  "./components/OnlineAlerts.tsx": 2,
+};
+/** 그 상자를 알아보는 표시 */
+const STATUS_MARK = `(?:data-fair-notice="\\w+"|data-unchecked-banner|role="status")`;
 
-/** 그 역할을 단 여는 태그. 한 줄로 쓴 것과 여러 줄로 쓴 것 모두 찾고, 화살표 함수의 `>`는 태그 끝으로 보지 않는다 */
-function tags(src: string, roles: string): string[] {
-  const role = `role="(?:${roles})"`;
+/** 그 역할을 단 여는 태그 */
+const tags = (src: string, roles: string) =>
+  tagsWith(src, `role="(?:${roles})"`);
+
+/** 그 속성을 단 여는 태그. 한 줄로 쓴 것과 여러 줄로 쓴 것 모두 찾고, 화살표 함수의 `>`는 태그 끝으로 보지 않는다 */
+function tagsWith(src: string, role: string): string[] {
   const oneLine = `<\\w+ (?:=>|[^>\\n])*?${role}(?:=>|[^>\\n])*>`;
   const manyLines = `<\\w+\\n(?:(?!^\\s*>$)[^\\n]*\\n)*?\\s*${role}\\n(?:(?!^\\s*>$)[^\\n]*\\n)*?\\s*>$`;
   return [...src.matchAll(new RegExp(`${oneLine}|${manyLines}`, "gm"))].map(
@@ -76,14 +82,11 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
   });
 
   it("온라인 연결·섞기 상태 상자도 같다", () => {
-    const boxes = STATUS_FILES.flatMap((file) =>
-      tags(sources[file] ?? "", "status")
-        // 위 상태 막대의 한 낱말짜리 꼬리표
-        .filter((tag) => !tag.includes("data-shuffling"))
-        .map((tag) => ({ file, tag })),
-    );
-    expect(boxes).toHaveLength(5);
-    expect(boxes.filter((b) => !keeps(b.tag)).map((b) => b.file)).toEqual([]);
+    for (const [file, count] of Object.entries(STATUS_FILES)) {
+      const boxes = tagsWith(sources[file] ?? "", STATUS_MARK);
+      expect(boxes, file).toHaveLength(count);
+      expect(boxes.filter((tag) => !keeps(tag))).toEqual([]);
+    }
   });
 
   it.each([

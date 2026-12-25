@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { FingerMark } from "../astronaut/FingerMark";
 import { type Astronaut, astronautOf } from "../astronaut/identity";
@@ -113,13 +114,11 @@ export function RegisterForm({
         aria-label="우주인 등록 신청서"
         data-register-stage={stage}
       >
-        <p
-          key={text}
-          role="status"
-          className="sd-text-in sd-submit-status min-h-8 break-keep px-2 text-center font-bold text-amber-100 text-lg"
-        >
-          {text}
-        </p>
+        <LiveBox turn={text}>
+          <p className="sd-text-in sd-submit-status min-h-8 break-keep px-2 text-center font-bold text-amber-100 text-lg">
+            {text}
+          </p>
+        </LiveBox>
         {/* 앱 안 안내가 뜨면 안심 줄은 걷는다(할 일은 안내가 말한다). 서명한 뒤에도 걷는다 */}
         {!signed && !help && (
           <p

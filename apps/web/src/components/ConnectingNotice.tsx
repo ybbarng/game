@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { LiveBox } from "./LiveBox";
+
 /** 이만큼 지나도 방장과 이어지지 않으면 네트워크 안내를 띄운다(ms) */
 const HINT_AFTER_MS = 15_000;
 
@@ -29,27 +31,26 @@ export function ConnectingNotice({
       <p className="text-center text-sm opacity-80">
         {isHost ? "방을 여는 중…" : "방장을 찾는 중… 잠시만 기다려 주세요."}
       </p>
-      {slow && (
-        <div
-          role="status"
-          className="rounded-xl bg-white/5 px-3 py-2 text-xs leading-relaxed opacity-90"
-        >
-          <p className="mb-1 font-semibold">연결이 오래 걸리나요?</p>
-          <ul className="list-disc pl-4">
-            <li>
-              회사·학교 와이파이는 기기끼리 바로 잇는 것을 막을 때가 많아요.
-              한쪽이라도 휴대폰 데이터로 바꿔 보세요.
-            </li>
-            <li>방장 화면이 켜져 있는지, 링크가 맞는지 확인해 보세요.</li>
-            {mayRefuse && (
+      <LiveBox>
+        {slow && (
+          <div className="rounded-xl bg-white/5 px-3 py-2 text-xs leading-relaxed opacity-90">
+            <p className="mb-1 font-semibold">연결이 오래 걸리나요?</p>
+            <ul className="list-disc pl-4">
               <li>
-                이미 시작했거나 자리가 다 찬 방일 수도 있어요. 방장에게
-                물어보세요.
+                회사·학교 와이파이는 기기끼리 바로 잇는 것을 막을 때가 많아요.
+                한쪽이라도 휴대폰 데이터로 바꿔 보세요.
               </li>
-            )}
-          </ul>
-        </div>
-      )}
+              <li>방장 화면이 켜져 있는지, 링크가 맞는지 확인해 보세요.</li>
+              {mayRefuse && (
+                <li>
+                  이미 시작했거나 자리가 다 찬 방일 수도 있어요. 방장에게
+                  물어보세요.
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+      </LiveBox>
     </div>
   );
 }
