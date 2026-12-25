@@ -16,6 +16,7 @@ import {
 import { mightyRuleDiffs } from "@/components/rules/mighty-rule-diffs";
 import type { RuleList } from "@/components/rules/rule-list";
 import { cardLabel } from "@/game/terms";
+import { keepBids } from "@/lib/bracket-josa";
 
 import {
   CALL_OPTIONS,
@@ -430,7 +431,9 @@ function quiz(problem: RoomProblem): Step {
   const { ask, ...rest } = asked(problem);
   const step: Step = {
     kind: "quiz",
-    question: `${rest.cards ? "카드 아래" : "아래"} 목록은 이 방의 규칙이에요. ${problem.setting} ${ask}`,
+    question: keepBids(
+      `${rest.cards ? "카드 아래" : "아래"} 목록은 이 방의 규칙이에요. ${problem.setting} ${ask}`,
+    ),
     room: listOf(problem.room),
     ...rest,
     explain: problem.explain,
@@ -462,9 +465,9 @@ const build = (): Step[] => [
     kind: "explain",
     title: "방마다 규칙이 달라요",
     body: [
-      "배우기의 다른 단원은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
+      "지금까지는 표준 규칙(옵션의 표준 5마)으로 배웠어요.",
       "친구와 하는 방에서는 방장이 다른 규칙을 고를 수 있어요. 방에 들어가면 대기실에 아래와 같은 **규칙 목록**이 보여요. 게임 중에는 설정에서 다시 볼 수 있어요.",
-      "목록에는 표준 규칙과 다른 것만 나와요. **목록에 없는 규칙은 표준 규칙과 같아요**. 인원은 목록의 줄이 아니라 맨 위 이름 옆에 적혀 있고, 이 단원의 방은 모두 다섯 명이 해요.",
+      "목록에는 표준 규칙과 다른 것만 나와요. **목록에 없는 규칙은 표준 규칙과 같아요**. 인원은 목록의 줄이 아니라 맨 위 이름 옆에 적혀 있고, 이 단원의 방은 모두 다섯 명이 해요. 인원이 다른 판은 다음 단원에서 배워요.",
       "**켬**은 적힌 대로 한다는 뜻이고, **끔**은 적힌 대로 하지 않는다는 뜻이에요. 숫자가 적힌 줄은 그 숫자를 써요. 「최소 공약 14」인 방에서는 공약을 14장부터 불러요.",
     ],
     room: listOf({
@@ -523,7 +526,7 @@ const build = (): Step[] => [
     body: [
       "표준 규칙에서는 노기루다 공약도 최소 공약부터 불러요.",
       "아래 규칙이 켜진 방에서는 **아직 아무도 공약을 부르지 않았다면** 노기루다는 최소 공약보다 1 적게 부를 수 있어요. 최소 공약이 14인 방이라면 노기루다는 13장부터예요.",
-      "앞사람이 부른 뒤에는 이 방의 노기루다도 더 큰 수를 불러야 해요. 목록에 「노기루다는 늘 1 적게 쳐요」가 켜져 있으면 달라요. 그 방에서는 ♥ 15장 다음에 노기루다 15장을 부를 수 있어요.",
+      "앞사람이 부른 뒤에는 이 방의 노기루다도 더 큰 수를 불러야 해요. 목록에 「노기루다는 늘 1 적게 쳐요」가 켜져 있으면 달라요. 그 방에서는 ♥\u00a015장 다음에 노기루다 15장을 부를 수 있어요.",
     ],
     room: listOf({ minGoal: 14, noKirudaAdvantage: true }),
   },

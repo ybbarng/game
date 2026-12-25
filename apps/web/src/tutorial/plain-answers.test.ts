@@ -20,6 +20,8 @@ import { plainAnswer, type Quiz } from "./plain-answers-suite";
 import { ROOM_STEP_DATA } from "./room-rules-lessons";
 import { RUFF_STEP_DATA } from "./ruff-lessons";
 import { SCORE_STEP_DATA } from "./score-lessons";
+import { SEAT_STEP_DATA } from "./seat-lessons";
+import { TWO_STEP_DATA } from "./two-lessons";
 import { VOID_STEP_DATA } from "./void-lessons";
 
 /** 단원 시험이 답을 구해 보는 문제들. 조합과 딜미스 두 문제는 odds-lessons.test.ts가, 프렌드 고르기는 basics.test.ts가 본다 */
@@ -37,6 +39,8 @@ const CHECKED: readonly { has: (step: Quiz) => boolean }[] = [
   ROOM_STEP_DATA,
   RUFF_STEP_DATA,
   SCORE_STEP_DATA,
+  SEAT_STEP_DATA,
+  TWO_STEP_DATA,
   VOID_STEP_DATA,
   { has: (step) => FRIEND_QUIZZES.includes(step) },
   {

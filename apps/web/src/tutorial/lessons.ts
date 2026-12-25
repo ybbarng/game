@@ -31,6 +31,8 @@ import { oddsLesson } from "./odds-lessons";
 import { roomRulesLesson } from "./room-rules-lessons";
 import { ruffLesson } from "./ruff-lessons";
 import { scoreLesson } from "./score-lessons";
+import { seatLesson } from "./seat-lessons";
+import { twoLesson } from "./two-lessons";
 import type {
   MissionStatus,
   MissionContext as TutorialContext,
@@ -74,7 +76,7 @@ export const LESSONS: readonly Lesson[] = [
         kind: "explain",
         title: "다섯 명, 53장",
         body: [
-          "마이티는 보통 다섯 명이 카드 52장에 **조커 1장**을 더해서 하는 카드 게임이에요. 다른 인원으로도 하지만, 배우기는 다섯 명이 하는 판으로 해요.",
+          "마이티는 보통 다섯 명이 카드 52장에 **조커 1장**을 더해서 하는 카드 게임이에요. 여기서는 다섯 명이 하는 판으로 배우고, 다른 인원은 「인원이 다른 판」과 「둘이 하는 판」 단원에서 배워요.",
           "한 사람이 10장씩 받고, 남는 3장은 가운데에 엎어 두었다가 7단원에서 써요.",
           "모두가 한 장씩 내는 한 바퀴를 **턴**이라고 하고, 한 판은 10턴으로 끝나요.",
           "오프라인에서는 턴을 **구**라고도 해요(첫 턴은 초구, 마지막 턴은 막구). 다른 카드 게임에서는 **트릭**이라고 불러요.",
@@ -542,6 +544,8 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   roomRulesLesson(),
+  seatLesson(),
+  twoLesson(),
   // 초급 1, 초급 4, 초급 5(docs/60-curriculum-mighty.md)
   bidCountLesson(),
   leadLesson(),

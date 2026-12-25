@@ -415,7 +415,9 @@ describe("설명만 하고 묻지 않는 규칙", () => {
   });
 
   it("♥ 15장 다음의 노기루다 15장은 「늘 1 적게 쳐요」를 켠 방에서만 부를 수 있다", () => {
-    expect(said).toContain("♥ 15장 다음에 노기루다 15장을 부를 수 있어요.");
+    expect(said).toContain(
+      "♥\u00a015장 다음에 노기루다 15장을 부를 수 있어요.",
+    );
     const bid = (room: Partial<RuleSet>) =>
       isValidBid(
         roomRules(room),

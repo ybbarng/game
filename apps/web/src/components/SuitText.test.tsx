@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { SUIT_STYLES } from "@/game/suit-style";
-import { suitRanges } from "@/lib/bracket-josa";
+import { keepBids, suitRanges } from "@/lib/bracket-josa";
 
 import { SuitText } from "./SuitText";
 import { RichText } from "./tutorial/RichText";
@@ -42,6 +42,10 @@ describe("suitRanges: 무늬와 뒤에 붙은 글을 한 묶음으로 찾는다"
 
   it("뒤에 붙은 글이 없으면 묶지 않는다", () => {
     expect(glued("♣ 10장과 A♠")).toEqual([]);
+  });
+
+  it("줄바꿈 없는 빈칸으로 띄운 공약은 무늬와 수를 묶는다", () => {
+    expect(glued(keepBids("상대가 ♥ 9를 불렀어요."))).toEqual(["♥\u00a09를"]);
   });
 
   it("배우기 글은 무늬만 굵게 쓴 「**♣**예요」도 한 묶음으로 그린다", () => {
