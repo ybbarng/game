@@ -47,6 +47,22 @@ describe("나이롱뽕 암호화방: 고친 방장이 「뽕」을 거짓으로 
     expect(audits).toEqual([{ ok: false, reason: FALSE_REJECTION }]);
   });
 
+  it("기록 길이를 말하지 않고 거절해도 짚는다", async () => {
+    expect(await rejectedPpong(() => ({ at: undefined }))).toEqual([
+      { ok: false, reason: FALSE_REJECTION },
+    ]);
+  });
+
+  it("기록 길이 없이 거절된 뒤 새로고침해도 짚는다", async () => {
+    const room = await playLatePpong((guest, h) =>
+      hostRejects(h, guest, "call", () => ({ at: undefined })),
+    );
+    const { audits } = await reloadGuest(room, room.guest);
+    room.host.abandon();
+    await until(() => audits.length > 0, "게임 끝 검증");
+    expect(audits).toEqual([{ ok: false, reason: FALSE_REJECTION }]);
+  });
+
   it("다른 사람이 먼저 넘겨 아직 보내지 못한 화면이 있다고 하면 짚는다", async () => {
     const { host, guest, audits } = await playLatePpong((g, h) =>
       hostRejects(h, g, "call", (at) => {

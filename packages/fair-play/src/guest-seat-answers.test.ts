@@ -13,7 +13,7 @@ import type { Incident } from "./coordinator";
 import { prepareGroup } from "./group";
 import { FairGuestSeat, type ToldQuery } from "./guest-seat";
 import type { StepPromise } from "./key-release";
-import type { FairQuery } from "./messages";
+import type { FairControl, FairQuery } from "./messages";
 
 await prepareGroup("r255");
 
@@ -28,6 +28,8 @@ function guestSeat(
   const clock = new ManualClock();
   const incidents: Incident[] = [];
   const saved: ToldQuery[][] = [];
+  /** 보낸 답 */
+  const sent: FairControl[] = [];
   /** 방장에게 열쇠를 다시 청한 때 */
   const asks: number[] = [];
   const seat: FairGuestSeat = new FairGuestSeat({
@@ -41,7 +43,9 @@ function guestSeat(
     seat: 1,
     guestSeats,
     group: "r255",
-    broadcast: () => {},
+    broadcast: (m) => {
+      if (m.k === "answer") sent.push(m);
+    },
     onIncident: (i) => incidents.push(i),
     onSnapshot: () => {},
     onVerify: () => {},
@@ -56,8 +60,63 @@ function guestSeat(
   seat.snapshot(view, []);
   const query: FairQuery = { kind: "kill", deal: 0, card: "SA" };
   const ask = () => seat.receive({ t: "fp", k: "query", id: "1", query }, 0);
-  return { seat, view, clock, query, ask, incidents, saved, asks };
+  return { seat, view, clock, query, ask, incidents, saved, sent, asks };
 }
+
+describe("다시 이어지며 받은 죽이기 물음", () => {
+  /** 끊긴 사이의 물음을 방장이 다시 보낸다. 참가자가 마지막으로 본 것은 공약 화면이다 */
+  function askedWhileAway() {
+    const room = guestSeat();
+    const { seat, view, query } = room;
+    const bidding: PlayerView = { ...view, phase: "election" };
+    seat.snapshot(bidding, []);
+    seat.receive({ t: "fp", k: "query", id: "at1", query }, 0, true);
+    return { ...room, bidding };
+  }
+
+  it("지금 화면이 온 뒤에 답한다", async () => {
+    const { seat, view, query, sent } = askedWhileAway();
+    await seat.device.settled();
+    expect(sent).toEqual([]);
+    seat.snapshot(view, [], true);
+    await seat.device.settled();
+    expect(sent).toEqual([
+      { t: "fp", k: "answer", id: "at1", from: 1, have: false, query },
+    ]);
+  });
+
+  it.each<[string, Partial<PlayerView>]>([
+    ["죽이기 단계가 지났으면", { phase: "friend" }],
+    ["그 카드로 한 죽이기가 이미 실패했으면", { killFailed: ["SA"] }],
+  ])("%s 답하지 않는다", async (_, now) => {
+    const { seat, view, sent } = askedWhileAway();
+    seat.snapshot({ ...view, ...now }, [], true);
+    await seat.device.settled();
+    expect(sent).toEqual([]);
+  });
+});
+
+it("답한 뒤 끊겨 결과 화면을 놓쳤으면, 그 자리에서 방장을 짚지 않고 게임 끝에 볼 물음으로 남긴다", () => {
+  const { seat, view, query, ask, incidents } = guestSeat();
+  ask();
+  const next: PlayerView = { ...view, phase: "friend" };
+  seat.snapshot(next, [], true);
+  seat.snapshot(next, []);
+  expect(incidents).toEqual([]);
+  expect(seat.ownAnswers.queries).toEqual([
+    { query, at: 0, by: null, hostReloaded: false },
+  ]);
+});
+
+it("죽이기 차례가 아닌데 온 죽이기 물음에는 없다고만 하고, 게임 끝에 견줄 답으로 남기지 않는다", () => {
+  const { seat, view, ask, sent } = guestSeat();
+  seat.snapshot({ ...view, phase: "play" }, []);
+  ask();
+  expect(sent).toEqual([
+    { t: "fp", k: "answer", id: "1", from: 1, have: false },
+  ]);
+  expect(seat.ownAnswers.answers).toEqual([]);
+});
 
 describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
   /** 0번 주공이 죽일 차례인 화면(기록 하나 뒤) */
