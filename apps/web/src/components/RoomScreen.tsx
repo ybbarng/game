@@ -78,7 +78,7 @@ import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
 import { holdRoom, type RoomHold } from "@/net/room-hold";
 import { endRoomSession } from "@/net/room-session";
-import { holdSeat, type SeatHold } from "@/net/seat-hold";
+import { holdSeat, SEAT_IN_OTHER_TAB, type SeatHold } from "@/net/seat-hold";
 import {
   hostFingerprintFromUrl,
   inviteUrl,
@@ -370,6 +370,8 @@ export function RoomScreen<
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seatAgain = useRematch((s) => s.again);
+  /** 이 탭에 남긴 자리를 다른 탭이 쓰고 있어, 아직 앉지 못한 새 손님이다 */
+  const [seatTaken, setSeatTaken] = useState(false);
   /** 방장 공개 열쇠 지문. 초대 링크에 넣는다 */
   const [fingerprint, setFingerprint] = useState<string | null>(null);
   const isHost = roomFromUrl === null;
@@ -564,6 +566,7 @@ export function RoomScreen<
         seat = await holdSeat(roomCode, hostKey);
         hold = seat.hold;
         if (left.current) return hold.release();
+        setSeatTaken(seat.inOtherTab);
       }
       const transport = await openTransport(
         roomCode,
@@ -655,15 +658,16 @@ export function RoomScreen<
         useChat.getState().reset();
         useChat.setState({ send: (text) => guest.chat(text) });
         guest.on("chat", (m) => useChat.getState().receive(m));
-        guest.on("seat", (_seat, token) =>
+        guest.on("seat", (_seat, token) => {
+          setSeatTaken(false);
           save({
             token,
             secret: guest.secret,
             startFacts: guest.keptStart,
             folds: guest.folds,
             host: hostKey,
-          }),
-        );
+          });
+        });
         const lateChange = watchLateChange(guest, (l) => {
           const decoded = game.kit.decodeRules(l.ruleCode);
           return decoded.ok
@@ -816,7 +820,7 @@ export function RoomScreen<
     }
   };
 
-  /** 연결하지 못했을 때 같은 방 주소로 다시 잇는다 */
+  /** 연결하지 못했거나 다른 탭이 자리를 쓰고 있었을 때, 지금 연결을 놓고 같은 방 주소로 다시 잇는다 */
   const retry = () => {
     endRoomSession(session);
     setError(null);
@@ -912,7 +916,7 @@ export function RoomScreen<
           <ConnectingNotice isHost={isHost} mayRefuse />
         )}
 
-        {/* 대기실에 들어설 때 이미 알릴 것이 있기도 해서, 대기실의 알림 상자 둘은 방에 들어가기 전부터 빈 채로 둔다 */}
+        {/* 대기실에 들어설 때 이미 알릴 것이 있기도 해서, 알림 상자 둘은 방에 들어가기 전부터 빈 채로 둔다. 들어가지 못한 까닭도 여기서 알린다 */}
         <LiveBox partly className="flex flex-col gap-4">
           {inLobby && (reconnecting || hostLeft) && (
             <p className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm">
@@ -927,7 +931,23 @@ export function RoomScreen<
               방장이 새로고침해야 해요.
             </p>
           )}
+          {phase === "full" && (
+            <p className="text-center text-sm">
+              {seatTaken
+                ? SEAT_IN_OTHER_TAB
+                : "자리가 다 찼거나 이미 시작한 방이에요."}
+              {seatAgain && !seatTaken && <KeepJosa text={` ${SEAT_AGAIN}`} />}
+            </p>
+          )}
+          {phase === "kicked" && (
+            <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
+          )}
         </LiveBox>
+        {phase === "full" && seatTaken && (
+          <ActionButton className="py-3 text-base" onClick={retry}>
+            다시 시도
+          </ActionButton>
+        )}
         {inLobby && isHost && (
           <InviteLink
             link={link}
@@ -1063,15 +1083,6 @@ export function RoomScreen<
           </>
         )}
 
-        {phase === "full" && (
-          <p className="text-center text-sm">
-            자리가 다 찼거나 이미 시작한 방이에요.
-            {seatAgain && <KeepJosa text={` ${SEAT_AGAIN}`} />}
-          </p>
-        )}
-        {phase === "kicked" && (
-          <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
-        )}
         {phase === "error" && (
           <RoomError error={error} onRetry={retry} onBack={onBack} />
         )}

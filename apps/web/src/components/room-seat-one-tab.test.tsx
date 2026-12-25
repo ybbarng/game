@@ -24,12 +24,20 @@ import { RoomScreen } from "./RoomScreen";
 const tab = vi.hoisted(() => ({
   net: null as MemoryNetwork | null,
   opened: 0,
+  /** 열어 두고 아직 놓지 않은 연결 */
+  open: new Set<string>(),
 }));
 vi.mock("@/net/session", async (original) => ({
   ...(await original<typeof import("@/net/session")>()),
   openTransport: async () => {
     const id = `guest${++tab.opened}`;
-    const transport = tab.net?.join(id);
+    const transport = (tab.net as MemoryNetwork).join(id);
+    const leave = transport.leave.bind(transport);
+    transport.leave = () => {
+      tab.open.delete(id);
+      leave();
+    };
+    tab.open.add(id);
     // 실제 망처럼 방이 듣기 시작한 뒤에 이어진다(`enter`가 잇는다)
     tab.net?.disconnect(id, "none");
     return transport;
@@ -77,6 +85,7 @@ beforeEach(() => {
   );
   tab.net = new MemoryNetwork();
   tab.opened = 0;
+  tab.open.clear();
   host = openHost(tab.net);
 });
 
@@ -165,18 +174,26 @@ async function pressAndGiveUp() {
   return screen;
 }
 
-it("다른 탭이 쓰는 자리에는 앉지 않는다. 그 탭이 닫힌 뒤 새로고침하면 제 자리로 돌아온다", async () => {
-  await startGame();
+const IN_OTHER_TAB = "이 자리는 다른 탭에서 쓰고 있어요.";
+const FULL = "자리가 다 찼거나 이미 시작한 방이에요.";
+
+/** 앉은 탭을 복제한 탭에서 들어간다. 원래 탭은 자리를 쥐고 있다 */
+async function enterFromCopy() {
   const kept = { ...sessionStorage };
   closeTab();
   for (const [key, value] of Object.entries(kept))
     sessionStorage.setItem(key, value);
-  // 원래 탭이 자리를 쓰고 있다
   const other = await holdSeat(ROOM);
   expect(other.saved).not.toBeNull();
   const screen = await pressAndGiveUp();
   await connect();
-  await screen.findByText(/이미 시작한 방이에요/);
+  return { screen, other };
+}
+
+it("다른 탭이 쓰는 자리에는 앉지 않는다. 그 탭이 닫힌 뒤 새로고침하면 제 자리로 돌아온다", async () => {
+  await startGame();
+  const { screen, other } = await enterFromCopy();
+  await screen.findByText(IN_OTHER_TAB);
   expect(omokSession.guest?.seat).toBeNull();
 
   other.hold.release();
@@ -184,6 +201,31 @@ it("다른 탭이 쓰는 자리에는 앉지 않는다. 그 탭이 닫힌 뒤 �
   await sit();
   expect(omokSession.guest?.seat).toBe(1);
   await until(() => omokSession.guest?.match != null, "이어진 화면");
+});
+
+it("다른 탭이 닫힌 뒤 「다시 시도」를 거듭 눌러도 연결 하나로 제 자리에 돌아온다", async () => {
+  await startGame();
+  const { screen, other } = await enterFromCopy();
+  const retry = await screen.findByRole("button", { name: "다시 시도" });
+  other.hold.release();
+  fireEvent.click(retry);
+  fireEvent.click(retry);
+  await connect();
+  await until(() => omokSession.guest?.match != null, "이어진 화면");
+  expect(omokSession.guest?.seat).toBe(1);
+  expect([...tab.open]).toEqual(["guest3"]);
+});
+
+it("새 손님으로 앉았다가 시작에 늦어 자리를 잃으면 이미 시작한 방이라고 알린다", async () => {
+  await sit();
+  const { screen } = await enterFromCopy();
+  await until(() => omokSession.guest?.seat != null, "새 자리");
+  tab.net?.disconnect("guest2");
+  await until(() => host.lobby().seats[1]?.kind === "bot", "빈자리");
+  await host.start();
+  tab.net?.reconnect("guest2");
+  await screen.findByText(FULL);
+  expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
 });
 
 it("다른 탭에서 더 둔 자리에는 그 탭이 닫힌 뒤에도 앉지 않는다", async () => {
@@ -197,7 +239,8 @@ it("다른 탭에서 더 둔 자리에는 그 탭이 닫힌 뒤에도 앉지 않
     sessionStorage.setItem(key, value);
   const screen = press();
   await connect();
-  await screen.findByText(/이미 시작한 방이에요/);
+  await screen.findByText(FULL);
+  expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
   expect(omokSession.guest?.seat).toBeNull();
 });
 
