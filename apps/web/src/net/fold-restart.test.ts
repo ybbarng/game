@@ -91,7 +91,7 @@ it("다시 시작할 때 친구가 잠깐 끊겨 있으면 돌아오기를 기�
   expect(kinds(room)).toEqual(["host", "guest", "guest"]);
 });
 
-const NOT_BACK = "손님1이 돌아오지 않아 게임을 시작하지 못했어요.";
+const NOT_BACK = "친구가 모두 돌아오지 않아 게임을 시작하지 못했어요.";
 
 /** 두 친구가 30초가 지나도 돌아오지 않아 시작하지 않은 방 */
 async function stoppedWithoutFriends() {

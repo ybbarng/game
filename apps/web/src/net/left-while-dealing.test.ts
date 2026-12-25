@@ -13,6 +13,7 @@ import {
   type SeededTable,
   shufflingAt,
 } from "./dealing-room-fixture";
+import type { FoldedNotice, Missing } from "./folded-start";
 import type { HostMessage } from "./protocol";
 import { reloadTrickGuest, type TrickRoom } from "./trick-room-fixture";
 
@@ -36,12 +37,12 @@ const RETURNS = {
 /** 게임을 접지 않고 대기실만 알리는 예전 화면의 방장 */
 const neverFolds = (host: TrickRoom["host"]) => {
   const old = host as unknown as {
-    fold(why: string, who?: { seat: number }): void;
+    fold(notice: FoldedNotice, missing?: Missing): void;
     vacate(seat: number): void;
     broadcastLobby(): void;
   };
-  old.fold = (_, who) => {
-    if (who) old.vacate(who.seat);
+  old.fold = (_, missing) => {
+    for (const { seat } of missing?.friends ?? []) old.vacate(seat);
     old.broadcastLobby();
   };
 };
