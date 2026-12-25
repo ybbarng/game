@@ -24,7 +24,7 @@ async function virtualAuthenticator(page: Page) {
  * 연습 장부에서 같은 상황(응모 → 열지 않고 여러 번 건너뛰기)을 만들어 세 가지를 본다:
  * 봉투가 있어도 지금 회차 응모 단추가 있고, 봉투는 그 회차 추첨으로 가며, 열면 첫 화면이 다음 상태로 넘어간다
  */
-test("오래 열지 않은 결과 봉투: 응모 단추는 늘 있고, 봉투는 그 회차 추첨으로, 열면 봉투에서 빠진다", async ({
+test("오래 열지 않은 결과 봉투: 예측 단추는 늘 있고, 봉투는 그 회차 관측으로, 열면 봉투에서 빠진다", async ({
   page,
 }) => {
   await virtualAuthenticator(page);

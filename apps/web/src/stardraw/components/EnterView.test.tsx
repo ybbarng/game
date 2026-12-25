@@ -89,7 +89,7 @@ async function restoring() {
     <EnterView
       services={services}
       status={status}
-      onDone={() => {}}
+      onSubmitted={() => {}}
       onBack={() => {}}
     />,
   );
