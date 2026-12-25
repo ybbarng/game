@@ -78,6 +78,8 @@ const seededTable = (
       async reloadHost() {
         // 진행은 한 차례 뒤에 남는다
         await new Promise((resolve) => setTimeout(resolve, 0));
+        // 새로고침한 탭은 방을 닫는다고 말하지 못하고 끊긴다
+        room.net.disconnect(opened.host.transport.selfId);
         room.tab?.reload(opened.host);
         const tab = reloadTab(store);
         const host = new HostRoom({
