@@ -1011,10 +1011,11 @@ export class GuestRoom<
   private resumedClaims = false;
   /** 방장과 다시 이어진 뒤 아직 화면을 하나도 받지 못했다(끊긴 사이의 화면을 놓쳤을 수 있다) */
   private screenLost = false;
-  /** 들어가겠다고 청하고 아직 환영을 받지 못한 수(연결마다). 방장은 청할 때마다 놓친 메시지와 지금 화면을 한 묶음 보낸다 */
-  private readonly joins = new Map<string, number>();
-  /** 게임 중에 내가 청한 환영을 받고, 그 묶음의 지금 화면은 아직 받지 못했다 */
-  private catchingUp = false;
+  /**
+   * 화면을 놓쳤을 수 있어, 이만큼 더 받아야 마지막에 받은 화면이 방장의 지금 화면이다. 방장과 끊겼다가 환영을 받으면 그
+   * 환영 앞에 모아 둔 화면들과 뒤에 오는 첫 화면까지다. 끊긴 것을 안 뒤 환영까지는 방장의 말을 모두 모아 둔다(heldFromHost)
+   */
+  private screensBehind = 0;
   /** 받았지만 아직 확인을 시작하지 않은 끝 기록 */
   private earlyEnd: Extract<
     HostMessage<View, Event, ActionT>,
@@ -1306,7 +1307,6 @@ export class GuestRoom<
   private async sendJoin(peerId: string, again = false): Promise<void> {
     const nonce = (again && this.nonces.get(peerId)) || newSecret();
     this.nonces.set(peerId, nonce);
-    this.joins.set(peerId, (this.joins.get(peerId) ?? 0) + 1);
     this.send(
       {
         t: "join",
@@ -1436,17 +1436,17 @@ export class GuestRoom<
       this.fairEarly.push({ message, from, relayed });
       return;
     }
-    this.fair.receive(message, from, relayed, this.mayMissScreen());
+    this.fair.receive(message, from, relayed, this.screensBehind > 0);
   }
 
   /**
-   * 놓친 화면이 있거나, 지금 받는 것이 이미 받은 화면보다 앞선 때의 것일 수 있나. 내가 다시 청한 때부터 그 묶음의 화면을 받을
-   * 때까지다. 청하지 않았는데 방장이 지난 메시지라고 보낸 것은 넣지 않는다
+   * 이 화면이 방장의 지금 화면인가. 예전 화면의 방장은 끊긴 사이 보낸 화면이 환영 뒤에 섞여 올 수 있어, 다시 맞춘 화면만
+   * 그렇게 본다
    */
-  private mayMissScreen(): boolean {
-    const { hostId } = this;
+  private isCurrentScreen(message: HostMessage<View, Event, ActionT>): boolean {
     return (
-      this.catchingUp || hostId === null || (this.joins.get(hostId) ?? 0) > 0
+      message.t === "snapshot" &&
+      (message.resync === true || !hostIsOutdated(this.lobby))
     );
   }
 
@@ -2387,11 +2387,6 @@ export class GuestRoom<
         }
         // 확인하는 사이 그 연결이 끊겼거나 다시 이어졌다: 새로 청한 것의 환영을 기다린다.
         if (!this.peers.has(from) || this.nonces.get(from) !== asked) return;
-        const joins = this.joins.get(from) ?? 0;
-        if (joins > 0) {
-          this.joins.set(from, joins - 1);
-          this.catchingUp = this.fair !== null;
-        }
         const reconnected = this.reconnectTimer !== null || this.hostGone;
         if (this.auditMissing) {
           // 나간 것으로 봤던 방장이 돌아왔다: 판 끝 기록을 받아 확인한다.
@@ -2435,6 +2430,7 @@ export class GuestRoom<
         if (early) void this.onMessage({ t: "lobby", lobby: early }, from);
         // 환영보다 먼저 온 진행 메시지는 놓친 것이 빠져 있을 수 있다. 환영 뒤에 놓친 것까지 차례대로 다시 오니 버린다.
         // 예전 화면의 방장은 다시 보내지 않을 수 있어 그대로 처리하고, 아직 넘어가지 않은 다음 게임의 것도 남긴다.
+        let kept = held?.slice(0, before) ?? [];
         if (
           held &&
           this.heldFromHost.get(from) === held &&
@@ -2449,11 +2445,18 @@ export class GuestRoom<
             isFairMessage(m) &&
             IN_ORDER.has(m.k) &&
             fairGameOf(m) <= this.gameNo;
-          this.heldFromHost.set(
-            from,
-            held.filter((m, i) => i >= before || !(again(m) || screen(m))),
-          );
+          kept = kept.filter((m) => !(again(m) || screen(m)));
+          this.heldFromHost.set(from, [...kept, ...held.slice(before)]);
         }
+        // 이어진 채 청했고 버린 것도 없으면 놓친 화면이 없다.
+        if (this.fair && (restarted || reconnected || kept.length < before))
+          this.screensBehind =
+            kept.filter(
+              (m) =>
+                !isFairMessage(m) &&
+                this.isCurrentScreen(m) &&
+                (gameOf(m) ?? this.gameNo) >= this.gameNo,
+            ).length + 1;
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
         this.releaseHeld(from);
         if (reconnected)
@@ -2516,10 +2519,9 @@ export class GuestRoom<
         if (message.stopped && !this.hostStopped)
           this.noteIncident(message.stopped, 0);
         // 다시 맞춘 화면은 끊김 뒤에 온다: 그 앞뒤로 사이를 재지 않는다.
-        if (message.resync) {
-          this.arrivals.breakSegment();
-          this.catchingUp = false;
-        }
+        if (message.resync) this.arrivals.breakSegment();
+        if (this.screensBehind > 0 && this.isCurrentScreen(message))
+          this.screensBehind--;
         if (message.resync && this.checkLost) {
           this.checkLost = false;
           if (typeof message.mine === "number")
@@ -2917,7 +2919,7 @@ export class GuestRoom<
     this.direct.clear();
     this.checkLost = false;
     this.screenLost = false;
-    this.catchingUp = false;
+    this.screensBehind = 0;
     this.arrivals = new ArrivalBook(this.clock);
     this.claims?.reopen();
     this.fairStore?.clear();
