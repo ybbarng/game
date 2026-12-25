@@ -304,6 +304,41 @@ export function symbolSplits(
   return splitsAfter(locator, widths, "✓✕×▶←→↑↓↔★○●□△");
 }
 
+/**
+ * 별의 온도가 숫자와 K 사이에서 갈린 자리를 찾는다(「12,500 / K」, 2026-12-25). 빈칸에서 바뀐 줄이라 `brokenWords`에는 보이지
+ * 않는다. 맞는 요소마다 최대 폭을 `widths`로 바꿔 가며 잰다. `checked`는 잰 온도 수(0이면 아무것도 지키지 않은 것)
+ */
+export function kelvinSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[] }> {
+  return locator.evaluateAll((els, ws) => {
+    const split: string[] = [];
+    let checked = 0;
+    for (const el of els as HTMLElement[]) {
+      const topOf = (node: Node, at: number) => {
+        const r = document.createRange();
+        r.setStart(node, at);
+        r.setEnd(node, at + 1);
+        return r.getBoundingClientRect().top;
+      };
+      for (const w of ws) {
+        el.style.maxWidth = `${w}px`;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode())
+          for (const m of (n.textContent ?? "").matchAll(/[\d,]+만? K/g)) {
+            checked++;
+            const k = m.index + m[0].length - 1;
+            if (Math.abs(topOf(n, k) - topOf(n, k - 2)) > 2)
+              split.push(`${w}px: ${m[0]}`);
+          }
+      }
+      el.style.maxWidth = "";
+    }
+    return { checked, split };
+  }, widths);
+}
+
 /** `marks`의 글자마다 바로 뒤에 붙은 글자와 같은 줄인지 폭마다 잰다 */
 function splitsAfter(
   locator: Locator,

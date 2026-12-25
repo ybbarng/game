@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { keepJosaTree } from "@/components/KeepJosa";
 import { AgencyFooter } from "@/stardraw/components/AgencyFooter";
 import { HomeLink } from "@/stardraw/components/HomeLink";
 import { LottoBall } from "@/stardraw/components/parts";
@@ -27,7 +28,8 @@ function Section({
   return (
     <section id={id} className="flex scroll-mt-6 flex-col gap-3">
       <h2 className="font-bold text-xl">{title}</h2>
-      {children}
+      {/* 문단·목록 안의 글 마디를 묶는다. 이 칸의 자식은 늘 요소라 글 조각이 flex 칸으로 나뉘지 않는다 */}
+      {keepJosaTree(children)}
     </section>
   );
 }

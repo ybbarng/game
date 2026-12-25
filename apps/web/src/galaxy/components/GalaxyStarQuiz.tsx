@@ -16,8 +16,17 @@ import { GalaxySceneView } from "./galaxy-tutorial";
  * 별자리 퀴즈(docs/48 5-6): 사계절 하늘 8 별자리·24별로 끝없이 낸다. 기록은 이 기기에만 남고
  * 게임 안 이득은 없다. 처음 고른 답으로 맞힘을 센다
  */
-export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
-  const [question, setQuestion] = useState<StarQuestion>(() => starQuestion());
+export function GalaxyStarQuiz({
+  first,
+  onBack,
+}: {
+  /** 첫 문제(화면 시험이 정한다). 없으면 무작위 */
+  first?: StarQuestion | undefined;
+  onBack: () => void;
+}) {
+  const [question, setQuestion] = useState<StarQuestion>(
+    () => first ?? starQuestion(),
+  );
   const [chosen, setChosen] = useState<number | null>(null);
   const progress = useGalaxyStarQuiz();
   const right = chosen === question.answer;
@@ -35,7 +44,10 @@ export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
   return (
     <main
       data-star-quiz
-      className={cn("flex min-h-dvh justify-center p-4 text-white", GALAXY_BG)}
+      className={cn(
+        "wrap-anywhere flex min-h-dvh justify-center break-keep p-4 text-white",
+        GALAXY_BG,
+      )}
     >
       <div className="flex w-full max-w-lg flex-col gap-4 py-4">
         <div className="flex items-center justify-between">
