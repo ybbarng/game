@@ -26,23 +26,42 @@ const object =
       shape((v as Record<string, unknown>)[name]),
     );
 
+/*
+ * 탭에 남기는 값의 크기. 탭의 저장 공간은 작아서 정해 둔 크기만 받는다. 규칙 글은 어느 게임이든 100자가 안 되고,
+ * 이름은 12자, 약속은 64자, 방의 자리는 많아야 일곱이다
+ */
+const MAX_KEPT_CHARS = 200;
+const MAX_KEPT_SEATS = 20;
+const isKeptText: Shape = (v) =>
+  typeof v === "string" && v.length <= MAX_KEPT_CHARS;
+const isNumber: Shape = (v) => typeof v === "number";
+const seatsOf = (shape: Shape): Shape => {
+  const isList = listOf(shape);
+  return (v) => Array.isArray(v) && v.length <= MAX_KEPT_SEATS && isList(v);
+};
+
 const FOLDED = object({ why: isText, seat: maybe(isSeat) });
 
 const LOBBY = object({
   folded: maybe(FOLDED),
-  ruleCode: isText,
+  ruleCode: isKeptText,
   ruleName: maybe(isText),
-  seats: listOf(object({ seat: isSeat, name: isText, kind: isText })),
+  botLevel: maybe(isNumber),
+  botPlan: maybe(isNumber),
+  roomPlan: maybe(isNumber),
+  fair: maybe(object({ group: isKeptText })),
+  seats: seatsOf(object({ seat: isSeat, name: isKeptText, kind: isKeptText })),
   endVote: maybe(object({ votes: listOf(object({ seat: isSeat })) })),
 });
 
 const SHAPES: Record<string, Shape> = {
+  welcome: object({ seat: isSeat, token: isKeptText }),
   lobby: object({ lobby: LOBBY }),
   started: object({
-    commitments: listOf(object({ seat: isSeat, hash: isText })),
+    commitments: seatsOf(object({ seat: isSeat, hash: isKeptText })),
   }),
   snapshot: object({ view: isObject, events: listOf(isObject) }),
-  rejected: object({ error: isText }),
+  rejected: object({ error: isText, why: maybe(isKeptText) }),
   chat: object({
     message: object({ id: isText, seat: isSeat, name: isText, text: isText }),
   }),
