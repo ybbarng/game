@@ -8,6 +8,7 @@ import { clearGame, loadGame } from "@/game/persistence";
 import { useScreenHistory } from "@/game/screen-history";
 import { chosenRules, useSettings } from "@/game/settings";
 import { useGame } from "@/game/store";
+import { useLessonFromUrl } from "@/lib/url-lesson";
 import { seedFromUrl } from "@/lib/url-seed";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 
@@ -48,6 +49,7 @@ export function MightyApp() {
   const [saved, setSaved] = useState<SavedMatch | null>(null);
   const newGame = useGame((s) => s.newGame);
   const resume = useGame((s) => s.resume);
+  const lessonFromUrl = useLessonFromUrl();
 
   // 저장소와 주소는 브라우저에만 있으므로 그린 뒤에 읽는다.
   useEffect(() => {
@@ -64,6 +66,11 @@ export function MightyApp() {
       });
       return;
     }
+    const lessonId = lessonFromUrl(mightyTutorial.lessons);
+    if (lessonId) {
+      setScreen({ kind: "lesson", lessonId });
+      return;
+    }
     // 이 탭에서 연 방이 있으면(방장이 새로고침) 그 방을 이어 간다.
     const hosted = hostedRoom("mighty");
     if (hosted)
@@ -73,7 +80,7 @@ export function MightyApp() {
         room: null,
         resume: hosted,
       });
-  }, [setScreen]);
+  }, [setScreen, lessonFromUrl]);
 
   const backToStart = () => setScreen({ kind: "start" });
   /**

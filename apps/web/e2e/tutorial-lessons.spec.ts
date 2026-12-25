@@ -20,6 +20,10 @@ import {
 } from "../src/tutorial/joker-play-lessons";
 import { LEAD_LESSON_ID, leadLesson } from "../src/tutorial/lead-lessons";
 import { LESSONS, type Lesson } from "../src/tutorial/lessons";
+import {
+  NO_TRUMP_LESSON_ID,
+  noTrumpLesson,
+} from "../src/tutorial/no-trump-lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { POWER_LESSON_ID, powerLesson } from "../src/tutorial/power-lessons";
 import { ROOM_RULES_LESSON_ID } from "../src/tutorial/room-rules-lessons";
@@ -170,6 +174,7 @@ const SUIT_LINES: Record<string, string> = {
   "마지막까지 남길 낮은 카드": "이 판은 내가 선이고",
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
   "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
+  "먼저 지고 선 되찾기": "이 판은 노기루다이고, 나는 주공이에요.",
   "♠Q를 낼 수밖에 없을 때": "낼 수밖에 없게 만드는 것을",
   "♠Q가 버려지지 않을 카드 고르기": "이 판에서 못 본",
   "문 슛을 노릴 패": "평소처럼 높은 카드를 넘겼거나",
@@ -186,6 +191,8 @@ const FORMULA_LINES: Record<string, string> = {
 /** 표 없이 글로만 된 설명 쪽. 여기 없는 쪽에서 표가 빠지면 실패한다 */
 const NO_TABLE = [
   "한눈에 정리",
+  "정리: 무엇을 부를까",
+  "정리: 어떻게 둘까",
   "프렌드 카드가 있을 수 있는 사람",
   "확실한 것과 짐작",
   "실패해도 노리는 까닭",
@@ -228,6 +235,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: friendWhoLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: jokerPlayLesson() },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: noTrumpLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsLeadLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsShapeLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
@@ -244,6 +252,23 @@ for (const entry of RECORD_LESSONS)
   }) => {
     await finishRecordLesson(page, entry);
   });
+
+/** 수를 견주는 표가 있는 쪽이면 두 폭에서, 그리고 글꼴이 넓은 기기(CI)처럼 넓혀서도 표가 상자 안에 든다(2026-12-25) */
+async function numberTableFits(page: Page, has: boolean, what: string) {
+  const table = page.locator("[data-number-table] table");
+  await expect(table).toHaveCount(has ? 1 : 0);
+  if (!has) return;
+  await atBothWidths(page, async (size) => {
+    expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
+  });
+  await widenText(table);
+  expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
+  // 표가 있는 쪽이 이어지면 같은 요소를 다시 써서, 키운 글자가 다음 쪽에 남는다
+  await table.evaluate((el) => {
+    for (const e of [el, ...el.querySelectorAll<HTMLElement>("*")])
+      (e as HTMLElement).style.fontSize = "";
+  });
+}
 
 /** 지난 턴 기록 표로 푸는 단원을 쪽마다 보며 끝까지 푼다 */
 async function finishRecordLesson(
@@ -272,6 +297,7 @@ async function finishRecordLesson(
         LEAD_LESSON_ID,
         POWER_LESSON_ID,
         JOKER_PLAY_LESSON_ID,
+        NO_TRUMP_LESSON_ID,
       ].includes(lesson.id) &&
         !("record" in step))
     );
@@ -293,6 +319,8 @@ async function finishRecordLesson(
         fullPage: true,
       });
     });
+    if (step.kind !== "mission")
+      await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain")
       suitsChecked += await gluedAtAnyWidth(page, step.title, what);
     if (step.kind === "quiz") {
@@ -434,8 +462,6 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       ).toBeVisible();
       return;
     }
-    const table = page.locator("[data-number-table] table");
-    await expect(table).toHaveCount(step.table ? 1 : 0);
     // 「방마다 다른 규칙」은 방 화면과 같은 규칙 목록을 보인다
     const rules = page.locator("[data-rule-list] dl > div");
     await expect(rules).toHaveCount(step.room?.diffs.length ?? 0);
@@ -444,19 +470,13 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
     await atBothWidths(page, async (size) => {
-      if (step.table)
-        expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
       if (step.kind === "explain") await breaksAtWords(page, `${what} ${size}`);
       await page.screenshot({
         path: shotPath(lesson.id, i + 1, size),
         fullPage: true,
       });
     });
-    if (step.table) {
-      // 이 맥에서 들어맞던 표가 글꼴이 넓은 기기(CI)에서 상자를 넘었다(2026-12-25)
-      await widenText(table);
-      expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
-    }
+    await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain") {
       if (page.viewportSize()?.width !== WIDE.width)
         await page.setViewportSize(WIDE);

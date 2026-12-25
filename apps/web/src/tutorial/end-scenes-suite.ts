@@ -34,8 +34,9 @@ export const moveKey = (m: Move) =>
   `${m.card}${m.jokerSuit ? `>${m.jokerSuit}` : ""}${m.jokerCall ? "!" : ""}`;
 
 export const sceneState = ({ game }: EndScene) => endStateOf(replayGame(game));
-const goalOf = (scene: EndScene) =>
-  replayGame(scene.game).round.goal?.score as number;
+/** 여당이 이루려는 장수: 공약, 런을 다투는 판이면 20장 */
+export const goalOf = (scene: EndScene) =>
+  scene.run ? 20 : (replayGame(scene.game).round.goal?.score as number);
 
 /* ---------- 판 ---------- */
 
@@ -434,6 +435,11 @@ export const countTaken = (
         // 내 차례 전에 나온 점수 카드
         if (OUT.test(before) || /^\S+? ?장이나 나왔/.test(after))
           return pointsOf(start.trick.plays);
+        // 말한 턴이 끝난 뒤에 남은 점수 카드
+        if (/남은 점수 카드는 $/.test(before))
+          return pointsOf(
+            tricks.slice(Math.max(...turns) + 1).flatMap((t) => t.plays),
+          );
         return turns.reduce(
           (sum, t) => sum + pointsOf(tricks[t]?.plays ?? []),
           0,
@@ -471,7 +477,7 @@ export function followExample(body: readonly string[], scene: AnsweredScene) {
       counted++;
     }
     const same = Object.entries(scene.lines).filter(([, line]) =>
-      text.includes(resultLine(scene.game, line)),
+      text.includes(resultLine(scene.game, line, scene.run)),
     );
     if (same.length === 0) {
       // 견주지 못한 장수가 남지 않는다. 표를 읽는 법의 장수는 단원 시험이 따로 본다
@@ -491,7 +497,9 @@ export function followExample(body: readonly string[], scene: AnsweredScene) {
           );
     expect(lines, text).toHaveLength(1);
     const line = lines[0]?.[1] as string;
-    const said = withoutRule(text.replace(resultLine(scene.game, line), ""));
+    const said = withoutRule(
+      text.replace(resultLine(scene.game, line, scene.run), ""),
+    );
     followTurns(said, scene, line);
     expect(countTaken(said, scene, line), text).toBe(countsIn(said).length);
     followed++;

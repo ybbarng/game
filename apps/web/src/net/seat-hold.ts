@@ -15,12 +15,16 @@ export interface SeatHold {
   readonly hold: RoomHold;
   /** 이 탭에 남긴 자리. 새 손님이면 null */
   readonly saved: SavedSeat | null;
+  /** 이 탭에 남긴 자리를 다른 탭이 쓰고 있어 새 손님으로 들어간다 */
+  readonly inOtherTab: boolean;
   save(seat: Omit<SavedSeat, "id">): void;
   /** 새 손님이면 새 자리를 남기기(`save`) 전까지 비어 있고 아무것도 남기지 않는다. 이 탭에 앞 자리의 것이 있을 수 있다 */
   readonly fairStore: ReturnType<typeof fairStoreFor>;
   /** 이 연결을 닫을 때(방을 나갈 때) 자리를 놓는다 */
   releaseWith(transport: Transport): void;
 }
+
+export const SEAT_IN_OTHER_TAB = "이 자리는 다른 탭에서 쓰고 있어요.";
 
 const seatName = (id: string) => `seat-${id}`;
 
@@ -34,8 +38,8 @@ function tabNumber(room: string): TabNumber {
 
 /**
  * 탭에 남긴 자리를 잡는다. 탭을 복제해 다른 탭에서 더 나아간 자리면 이 탭에 남긴 것을 지우고 새 손님으로 들어간다. 다른 탭이
- * 쓰는 중이라 못 잡았으면 남긴 것을 둔 채 새 손님으로 들어간다. 새 자리를 받지 못했으면, 그 탭이 닫힌 뒤 새로고침해 제
- * 자리로 돌아온다. 한 브라우저의 두 탭이 따로 들어온 자리는 서로 다른 자리라 함께 쓴다
+ * 쓰는 중이라 못 잡았으면 남긴 것을 둔 채 새 손님으로 들어간다. 새 자리를 받지 못했으면, 그 탭이 닫힌 뒤 다시 불러
+ * 제 자리로 돌아온다. 한 브라우저의 두 탭이 따로 들어온 자리는 서로 다른 자리라 함께 쓴다
  */
 export async function holdSeat(
   room: string,
@@ -44,9 +48,11 @@ export async function holdSeat(
 ): Promise<SeatHold> {
   let saved = loadSeatToken(room, host);
   let kept: RoomHold | null = null;
+  let inOtherTab = false;
   // 이름이 없으면 이름을 붙이기 전 화면이 남긴 자리다. 남은 번호는 이 자리의 것이 아니다.
   if (saved?.id) {
     kept = await holdRoom(seatName(saved.id), options);
+    inOtherTab = kept === null;
     if (kept && behind(seatName(saved.id), tabNumber(room))) {
       kept.release();
       kept = null;
@@ -78,6 +84,7 @@ export async function holdSeat(
   return {
     hold,
     saved,
+    inOtherTab,
     save(seat) {
       if (!mine && !hold.lost) {
         clearSeatToken(room);

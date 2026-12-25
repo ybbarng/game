@@ -58,6 +58,10 @@ test("큐브 대결 방 하나는 한 탭에서만 열고, 방을 연 탭은 새
     window.open(location.href);
   });
   const guestCopy = await openedGuest;
+  // 원래 탭이 자리를 놓기를 5초 기다린 뒤에 나온다
+  await expect(
+    guestCopy.getByText("이 자리는 다른 탭에서 쓰고 있어요."),
+  ).toBeVisible({ timeout: 20_000 });
   await guestCopy.getByRole("button", { name: "들어가기" }).click();
   await expect(players(guestCopy)).toHaveCount(3);
   await expect(players(host)).toHaveCount(3);

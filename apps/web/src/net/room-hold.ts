@@ -42,9 +42,12 @@ export function holdRoom(
     locks?: Locks | undefined;
     clock?: Clock;
     reload?: () => void;
+    /** 기다리지 않는다. 지금 다른 탭이 잡고 있으면 바로 null */
+    now?: boolean;
   } = {},
 ): Promise<RoomHold | null> {
   const {
+    now = false,
     locks = navigator.locks,
     clock = realClock,
     reload = () => window.location.reload(),
@@ -70,10 +73,13 @@ export function holdRoom(
       reloadWhenBack(reload);
     };
     window.addEventListener("pagehide", onHide);
+    // 브라우저는 둘을 함께 받지 않는다
+    const how = now ? { ifAvailable: true } : { signal: giveUp.signal };
     locks
-      .request(`mighty-host-${room}`, { signal: giveUp.signal }, () => {
+      .request(`mighty-host-${room}`, how, (lock) => {
         if (!waiting) return;
         stopWaiting();
+        if (!lock) return resolve(null);
         return new Promise<void>((release) => resolve(held(release, reload)));
       })
       .catch(() => {

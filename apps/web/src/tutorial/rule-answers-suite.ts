@@ -38,7 +38,7 @@ import {
   type ElectionProblem,
   type Next,
 } from "./election-lessons";
-import { ENDGAME_STEP_DATA } from "./endgame-lessons";
+import { ENDGAME_STEP_DATA, type EndScene } from "./endgame-lessons";
 import {
   EndReader,
   type EndState,
@@ -69,6 +69,13 @@ import {
   RefusedAction,
   replayGame,
 } from "./mighty-record";
+import {
+  DEALS,
+  type Deal,
+  type MoneyProblem,
+  NO_TRUMP_DATA,
+  NO_TRUMP_MONEY_DATA,
+} from "./no-trump-lessons";
 import { countWorlds } from "./odds-exact-suite";
 import {
   COMBO_QUESTION,
@@ -403,6 +410,28 @@ export function scoreAnswer(
       return lowest[0] as number;
     }
   }
+}
+
+/** 그 판에서 그 사람이 내는 점수 */
+export function dealPays(
+  { payer, goal, points }: MoneyProblem,
+  deal: Deal,
+  rules: RuleSet = STANDARD,
+): number {
+  const scene: ScoreScene = {
+    goal: { kiruda: deal === "noTrump" ? "NT" : "H", score: goal },
+    points: points[deal],
+    declarer: 0,
+    friend: deal === "alone" ? null : 1,
+  };
+  return dueOf(scene, payer === "주공" ? 0 : 2, rules);
+}
+
+/** 돈을 가장 많이 내는 판들 */
+export function moneyAnswer(p: MoneyProblem, rules: RuleSet = STANDARD) {
+  const deals = Object.keys(DEALS) as Deal[];
+  const pays = deals.map((d) => dealPays(p, d, rules));
+  return deals.filter((_, i) => pays[i] === Math.max(...pays));
 }
 
 /** 물음이 이미 말한 점수와 돈. 그 방에서 이 값이 다르면 물음의 판은 그 방에서 나올 수 없다 */
@@ -742,11 +771,16 @@ export function friendShare(
 const moveKey = (m: Move) =>
   `${m.card}${m.jokerSuit ? `>${m.jokerSuit}` : ""}${m.jokerCall ? "!" : ""}`;
 
-/** 서로 최선으로 둘 때 내 편이 이기는 수. 몇 장을 더 얻어야 하는지는 물음이 말하니 묻은 점수를 누가 갖는 방이든 그대로 둔다 */
-function winningMoves(game: RecordGame, rules: RuleSet) {
+/**
+ * 서로 최선으로 둘 때 내 편이 이기는 수. 공약까지 몇 장이 남았는지는 물음이 말하니 묻은 점수를 누가 갖는 방이든 그대로 둔다.
+ * 런은 20장을 모두 가져와야 하니, 묻은 점수 카드를 야당이 갖는 방에서는 그만큼 모자란다
+ */
+function winningMoves({ game, run }: EndScene, rules: RuleSet) {
   const match = replayGame(game);
-  const need = (match.round.goal?.score as number) - endStateOf(match).taken;
   const state: EndState = endStateOf(replayGame(game, rules));
+  const need = run
+    ? 20 - state.taken
+    : (match.round.goal?.score as number) - endStateOf(match).taken;
   return new EndReader()
     .values(state)
     .filter((v) => v.value - state.taken >= need === state.ruling[ME])
@@ -770,6 +804,16 @@ const dealMissKinds = (rules: RuleSet) =>
 export const NO_RULE_ANSWER = new Map<string, string>([
   ["정석대로라면 프렌드를", "흔히 고르는 요령이고, 낼 수 있는지는 묻지 않는다"],
   [COMBO_QUESTION, "카드 두 장을 고르는 가짓수다"],
+  // 복기 단원(review-lessons.ts)
+  ["해설에 「이 수(", "해설이 쓰는 말의 뜻이다"],
+  ["평가는 무엇일까요?", "표에 적힌 두 평균의 차이로 정한다"],
+  ["어디부터 다시 볼까요?", "표에 적힌 평균의 차이를 견준다"],
+  ["어느 판부터 볼까요?", "표에 적힌 차이를 견준다"],
+  ["어느 두 카드의 순서가", "표에 적힌 평균의 차이를 견준다"],
+  [
+    "주공의 돈이 평균 더 많았던 쪽",
+    "표준 규칙으로 뒀다고 물음이 밝힌 판의 결과다(답은 no-trump-lessons.test.ts가 기록과 견준다)",
+  ],
 ]);
 
 /** 물음이 말한 값이 표준 규칙과 다른 방이면 NotPlayed */
@@ -819,6 +863,8 @@ export function answerUnder(
     );
   const power = POWER_RULE_DATA.get(quiz);
   if (power) return (rules) => powerRuleAnswer(power, rules);
+  const money = NO_TRUMP_MONEY_DATA.get(quiz);
+  if (money) return (rules) => moneyAnswer(money, rules);
   if (quiz.question === DEAL_MISS_QUESTION) return dealMissKinds;
   const record = recordAnswer(quiz);
   if (record) return record;
@@ -865,8 +911,9 @@ function recordAnswer(quiz: TutorialStep) {
     ENDGAME_STEP_DATA.get(quiz) ??
     LEAD_STEP_DATA.get(quiz) ??
     POWER_STEP_DATA.get(quiz)?.problem ??
-    JOKER_PLAY_DATA.get(quiz)?.problem;
-  if (end) return on(end.game, (r) => winningMoves(end.game, r));
+    JOKER_PLAY_DATA.get(quiz)?.problem ??
+    NO_TRUMP_DATA.get(quiz)?.problem;
+  if (end) return on(end.game, (r) => winningMoves(end, r));
   const odds = ODDS_STEP_DATA.get(quiz);
   if (!odds) return null;
   const { game, asked } = odds;
