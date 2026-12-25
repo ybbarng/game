@@ -740,8 +740,6 @@ export class GuestRoom<
   private commitHash: Promise<string>;
   /** 방장이 내보냈으면 그 뒤 메시지는 받지 않는다 */
   private kicked = false;
-  /** 자리가 없다고 들었다(`full`). 다시 앉으면 푼다 */
-  private seatLost = false;
   /** 방장이 방을 닫는다고 알렸다 */
   private hostClosed = false;
   /** 방장이 나간 것으로 봤다(`hostLeft`). 그 뒤에 돌아와 환영하면 푼다 */
@@ -2564,12 +2562,13 @@ export class GuestRoom<
         }
         this.reconnectTimer?.();
         this.reconnectTimer = null;
-        const restarted = this.lastHostId !== null && this.lastHostId !== from;
+        const entering = this.lastHostId === null;
+        const restarted = !entering && this.lastHostId !== from;
         this.hostId = from;
         this.wentOffline = false;
         this.hostGone = false;
         this.lastHostId = from;
-        // 새로고침해 다시 들어왔는데 방은 한 판 더로 뒤 게임을 하고 있다(기록 열쇠·멘탈 포커 꼬리표가 그 게임 것).
+        // 방은 한 판 더로 뒤 게임을 하고 있다(기록 열쇠·멘탈 포커 꼬리표가 그 게임 것).
         if (
           typeof message.gameNo === "number" &&
           message.gameNo > this.gameNo &&
@@ -2577,8 +2576,10 @@ export class GuestRoom<
           this.rematching === null
         ) {
           this.gameNo = message.gameNo;
-          // 내가 빠진 게임에서 다른 참가자가 보낸 것이다. 게임 번호를 떼고 두었으니 새 게임에 넣지 않는다.
-          this.fairEarly.length = 0;
+          // 새로고침해 처음 들어왔으면 탭에 남긴 것이 이 게임의 것일 수 있다. 그 앞에 다른 참가자에게 받은 것만 버린다.
+          if (entering) this.fairEarly.length = 0;
+          // 자리를 잃은 채 이어져 있었으면 내가 빠진 게임에서 들은 것이 남아 있다.
+          else this.clearGame();
         }
         if (restarted || reconnected) {
           // 방장이 새로고침했거나 잠깐 끊겼다: 끊긴 동안 보낸 것은 방장에게 가지 못했다(새로고침이면 그 전 것도 없다).
@@ -2593,7 +2594,6 @@ export class GuestRoom<
           this.arrivals.breakSegment();
         }
         this.claims?.hostBack();
-        this.seatLost = false;
         this.seat = message.seat;
         if (message.token !== this.token) this.takeNewSeat();
         this.token = message.token;
@@ -2634,21 +2634,25 @@ export class GuestRoom<
         if (from !== this.hostId) return;
         this.hostClosed = true;
         break;
-      case "full":
+      case "full": {
         if (
           !this.fromHost(from) &&
           !(await this.isGenuineRefusal(from, message))
         )
           return;
         this.stopWaiting();
+        const asked = this.nonces.get(from);
         // 앉아 있던 방이면 나를 두고 새 게임을 시작했다는 말이다. 앞서 받은 앞 게임 기록의 검증부터 마친다.
         await this.removedByHost(REMOVED.leftBehind);
-        this.seatLost = true;
+        // 그사이 방장이 불러 다시 청했으면(`comeBack`) 그 답을 따른다.
+        if (this.nonces.get(from) !== asked) return;
         for (const l of this.listeners.full) l();
         break;
+      }
       case "comeBack":
-        // 앉은 적 없는 사람은 부르지 않는다. 다시 청하는 것은 처음 들어올 때처럼 누구에게 보내도 된다.
-        if (!this.seatLost || this.token === null) return;
+        // 앉은 적 없는 사람은 부르지 않는다. 자리를 잃은 것을 아직 듣지 못했거나 앞 게임을 확인하는 중이어도 바로 다시
+        // 청한다. 다시 청하는 것은 처음 들어올 때처럼 누구에게 보내도 된다.
+        if (this.token === null) return;
         if (this.hostId === null || from === this.hostId)
           await this.sendJoin(from);
         break;
@@ -3096,6 +3100,22 @@ export class GuestRoom<
     this.startFacts = null;
     this.startAwaitsLobby = null;
     this.droppedCommit = null;
+    this.clearGame();
+    // 새로고침에 대비해 남긴 비밀 값도 새 것으로(자리 토큰은 그대로).
+    this.tellSeat();
+    for (const l of this.listeners.rematch) l(gameNo, problem, folded);
+    await this.sendRecommit(gameNo);
+    // 먼저 새 게임을 시작한 다른 참가자의 멘탈 포커 메시지
+    for (const { message, from, relayed } of this.futureFair.splice(0))
+      this.onFair(message, from, relayed);
+  }
+
+  /**
+   * 앞 게임에서 받고 보낸 것을 모두 잊는다: 멘탈 포커 열쇠(탭에 남긴 것까지)와 보낸 메시지, 받은 화면과 보낸 행동, 외침
+   * 발표, 부정 알림, 끝과 그 결과. 게임 하나 동안만 맞는 값을 새로 두면 여기에 더한다. 새 게임의 시작에 쓰는 것(비밀 값,
+   * 들은 약속, `startFacts`)은 부르는 쪽이 정한다
+   */
+  private clearGame(): void {
     this.everDisconnected = false;
     this.reloaded = false;
     this.lostMoves = null;
@@ -3140,13 +3160,6 @@ export class GuestRoom<
     this.arrivals = new ArrivalBook(this.clock);
     this.claims?.reopen();
     this.fairStore?.clear();
-    // 새로고침에 대비해 남긴 비밀 값도 새 것으로(자리 토큰은 그대로).
-    this.tellSeat();
-    for (const l of this.listeners.rematch) l(gameNo, problem, folded);
-    await this.sendRecommit(gameNo);
-    // 먼저 새 게임을 시작한 다른 참가자의 멘탈 포커 메시지
-    for (const { message, from, relayed } of this.futureFair.splice(0))
-      this.onFair(message, from, relayed);
   }
 
   /** 멘탈 포커 판 끝: 다 열린 판까지 기록 전체를 다시 계산한다 */
