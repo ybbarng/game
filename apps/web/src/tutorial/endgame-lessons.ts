@@ -155,8 +155,9 @@ const TURNS = ["", "마지막 한", "두", "세"];
 const isCall = (move: string) => move.includes(">");
 
 export const moveLabel = (move: string): string => {
-  const { card, jokerSuit } = playAction(move);
-  return jokerSuit ? `${SUIT_SYMBOL[jokerSuit]} 부르기` : cardLabel(card);
+  const { card, jokerSuit, jokerCall } = playAction(move);
+  if (jokerSuit) return `${SUIT_SYMBOL[jokerSuit]} 부르기`;
+  return jokerCall ? `${cardLabel(card)} 내며 조커콜` : cardLabel(card);
 };
 
 export function questionOf(scene: EndScene): string {
