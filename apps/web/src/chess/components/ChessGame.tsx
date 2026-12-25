@@ -37,6 +37,7 @@ import {
 import { adviseWith } from "@/game/bot-runner";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { hangingPieces } from "../danger";
@@ -189,7 +190,6 @@ export function ChessGame({
   mission?: MissionProps;
 }) {
   const {
-    view,
     host,
     local,
     notice,
@@ -200,6 +200,7 @@ export function ChessGame({
     invalid,
     events,
   } = useChess();
+  const view = useViewAfterHost(chessKit, useChess);
   const submit = useChess((s) => s.submit);
   const undo = useChess((s) => s.undo);
   const canUndo = useChess((s) => s.canUndo());
@@ -359,7 +360,7 @@ export function ChessGame({
             board={view.position.board}
             flipped={mySide === "b"}
             legal={promotion ? [] : view.legal}
-            selected={selected}
+            selected={myMove ? selected : null}
             onSelect={setSelected}
             onMove={onMove}
             lastMove={last}
@@ -368,7 +369,7 @@ export function ChessGame({
             hint={hint}
             danger={danger}
           />
-          {promotion && (
+          {promotion && myMove && (
             <PromotionChooser
               side={mySide}
               onChoose={(p) => {
