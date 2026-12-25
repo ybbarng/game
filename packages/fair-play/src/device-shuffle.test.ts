@@ -32,9 +32,9 @@ describe("메시지로 하는 멘탈 포커", () => {
       hideNonce = false,
       /** 정직한 기기가 할 일을 마치고 기다리는 시간이 지나기 전(속인 기기의 증명을 기다리는 중)에 부른다 */
       waiting?: (devices: FairDevice[]) => void,
+      ids = [0, 1, 2],
     ) {
-      // 고친 프로그램이 nonce를 숨기면(남의 nonce를 보고 도전값이 불리하다고 보고 멈춘다) 보내지 않는다.
-      const { devices, clock, settle } = network([0, 1, 2], {
+      const { devices, clock, settle } = network(ids, {
         drop: (m, from) =>
           hideNonce && from === cheater && m.k === "sproof" && !!m.nonce,
       });
@@ -58,8 +58,16 @@ describe("메시지로 하는 멘탈 포커", () => {
       };
       try {
         for (const d of devices) {
-          d.start(1, [0, 1, 2], TEST_DECK);
-          d.assign(1, TEST_OWNERS);
+          d.start(1, ids, TEST_DECK);
+          d.assign(
+            1,
+            new Map(
+              [...TEST_OWNERS].map(([slot, owner]) => [
+                slot,
+                owner % ids.length,
+              ]),
+            ),
+          );
         }
         // 정직한 기기는 할 수 있는 일(섞기 증명 계산·확인까지)을 모두 마친다.
         await settle();
@@ -81,19 +89,23 @@ describe("메시지로 하는 멘탈 포커", () => {
       }
     });
 
-    it("복제 카드를 넣고 nonce를 숨기면(도전값을 정하지 못하게) 조작이 드러날 때 nonce를 공개하지 않은 그 기기를 짚는다", async () => {
-      const { devices, problems } = await run(1, true);
-      // 늦거나 없는 것만으로는 바로 탓하지 않는다(느린 정직한 기기일 수 있다).
-      expect(problems.filter((p) => p.by !== 1 && p.device !== null)).toEqual(
-        [],
-      );
-      // 같은 카드가 드러났을 때처럼 범인을 찾는다.
-      for (const d of [devices[0], devices[2]]) {
-        const culprit = await d?.shuffleCulprit(1);
-        expect(culprit?.device).toBe(1);
-        expect(culprit?.reason).toMatch(/nonce를 공개하지/);
-      }
-    });
+    // 셋 이상이면 증명이 오지 않은 까닭이 그 기기에 있는지 다른 기기와의 연결에 있는지 가릴 수 없다.
+    it.each([
+      ["둘이 하는 판이면 끝내지 않은 상대를 짚는다", [0, 1], 1],
+      ["셋이 하는 판이면 누구도 짚지 않는다", [0, 1, 2], undefined],
+    ])(
+      "증명을 끝내지 않은 채 조작이 드러났을 때, %s",
+      async (_name, ids, culprit) => {
+        const { devices, problems } = await run(1, true, undefined, ids);
+        // 늦거나 없는 것만으로는 바로 탓하지 않는다(느린 정직한 기기일 수 있다).
+        expect(problems.filter((p) => p.by !== 1 && p.device !== null)).toEqual(
+          [],
+        );
+        // 같은 카드가 드러났을 때처럼 범인을 찾는다.
+        for (const d of devices.filter((d) => d.id !== 1))
+          expect((await d.shuffleCulprit(1))?.device).toBe(culprit);
+      },
+    );
 
     it("복제 카드를 넣고 섞으면(응답을 만들 수 없다) 조작이 드러날 때 다른 두 기기가 그 기기를 짚는다", async () => {
       const { devices } = await run(1);

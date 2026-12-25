@@ -2,6 +2,7 @@
 
 import { fromBase64Url } from "@game/stardraw-core";
 import { type ReactNode, useEffect, useState } from "react";
+import { useLater } from "@/lib/use-later";
 import { astronautOf, residentPhrase } from "../astronaut/identity";
 import {
   TOUR_ANDROMEDA_PUB,
@@ -274,6 +275,7 @@ function IssueFx({
   onDone: () => void;
 }) {
   const [pocketing, setPocketing] = useState(false);
+  const later = useLater();
   // 실제 등록과 같은 차례: 신청서 → 지문 단추 → 흉내 패스키 만들기 → 지문 도장·성명·주소 → 내기 → 위로 → 발급한 등록증
   const [apply, setApply] = useState<ApplyStage | null>("text");
   const [touch] = useState(touchScreen);
@@ -328,7 +330,7 @@ function IssueFx({
         pocketing,
         pocket: () => {
           setPocketing(true);
-          window.setTimeout(onDone, FX.issuePocket + FX.pause);
+          later(FX.issuePocket + FX.pause, onDone);
         },
       })}
     />

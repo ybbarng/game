@@ -1,4 +1,4 @@
-import { goToStep, shot } from "./cube";
+import { goToStep, lowQuality, shot } from "./cube";
 import {
   expect,
   type Locator,
@@ -41,8 +41,12 @@ const CELL = {
 /** 끌기·되돌리기가 멈출 때까지 기다린다 */
 async function settled(canvas: Locator) {
   await expect
-    .poll(() =>
-      canvas.evaluate((el) => (el as unknown as Hooked).__cubeView.viewMoving),
+    .poll(
+      () =>
+        canvas.evaluate(
+          (el) => (el as unknown as Hooked).__cubeView.viewMoving,
+        ),
+      { intervals: [50] },
     )
     .toBe(false);
 }
@@ -58,7 +62,8 @@ async function swipe(page: Page, canvas: Locator, dx: number, dy: number) {
     type: "touchStart",
     touchPoints: [{ x, y }],
   });
-  const steps = 12;
+  // 걸음마다 장면을 한 장 그린다. 남는 각은 끝 자리로 정해져 몇 걸음이면 된다
+  const steps = 4;
   for (let i = 1; i <= steps; i++)
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchMove",
@@ -117,6 +122,7 @@ test(
       sessionStorage.setItem("mighty-splash-seen", "1");
       (window as { __cubeTestHooks?: boolean }).__cubeTestHooks = true;
     });
+    await lowQuality(page);
     await page.goto("/cube/learn/333-start");
     await goToStep(page, "build");
     const build = page.locator('[data-act="build"]');
