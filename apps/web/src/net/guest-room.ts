@@ -130,6 +130,10 @@ export const START_UNHEARD =
 const FOUND_BEFORE =
   "새로고침하기 전에 찾은 문제가 이 게임의 것인지 알 수 없어요.";
 
+/** 새로고침하기 전의 진행을 탭에 다 남기지 못했다(`FairSaved.unsaved`) */
+export const NOT_SAVED =
+  "이 기기에 게임 진행을 다 저장하지 못한 채 새로고침해서 모두 확인하지는 못했어요.";
+
 /** 새로고침하기 전에 보낸 행동이 탭에 남아 있지 않다(저장하지 못했거나, 행동을 남기지 않던 예전 화면에서 새로고침했다) */
 export const MOVES_LOST = "새로고침하기 전에 내가 한 행동은 확인하지 못했어요.";
 
@@ -616,6 +620,10 @@ export interface FairSaved {
   foundIncident?: Incident;
   /** 어느 게임에서 찾았는지 알 수 없게 된 부정이 있었다(`GuestRoom.doubtSavedIncident`) */
   foundBefore?: true;
+  /** 이 게임에서 다 남기지 못한 것이 있다. 남은 것은 옛 것이거나 일부다 */
+  unsaved?: true;
+  /** 찾은 부정을 적는 칸까지 잃었다. 찾은 것이 있었는지 모른다(`fairStoreFor`) */
+  noteLost?: true;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
   /** 마이티: 방장에게 답해 준 물음(없었거나 예전 판이 남긴 것에는 없다) */
@@ -853,6 +861,10 @@ export class GuestRoom<
   private startUnheard = false;
   /** 새로고침하기 전에 찾은 부정이 어느 게임의 것인지 모른다. 결과를 한 번 알릴 때까지 새로고침해도 남는다 */
   private foundBefore = false;
+  /** 다 남기지 못한 채 새로고침했다. 결과를 한 번 알리거나, 알릴 결과가 없는 게임을 떠날 때까지 남는다 */
+  private unsaved = false;
+  /** 새로고침하기 전에 찾은 부정이 있었는지도 모른다. 결과를 한 번 알릴 때까지 남는다 */
+  private noteLost = false;
   /** 새 자리에 앉으며 버린 약속. 새 게임의 시작을 듣기 전에 방장이 이것으로 시작하면 새 약속을 모르는 예전 화면이다 */
   private droppedCommit: string | null = null;
 
@@ -1026,6 +1038,7 @@ export class GuestRoom<
     this.startProblem = null;
     this.forgetEnd();
     this.reloaded = false;
+    this.settleDoubts(facts.over === true, true);
     this.clearFairStore();
     // 아무에게도 보내지 않은 비밀 값은 그대로 쓴다.
     if (!facts.revealed) return;
@@ -1036,6 +1049,17 @@ export class GuestRoom<
     void old.then((hash) => {
       this.droppedCommit = hash;
     });
+  }
+
+  /**
+   * 앞 게임을 떠난다. 결과를 알렸으면(`told`) 확인하지 못한 표시를 다음 게임으로 넘기지 않는다. 알릴 결과가 없는
+   * 게임(`noResult`)이면 찾은 부정을 잊었을 수 있을 때만 넘긴다
+   */
+  private settleDoubts(told: boolean, noResult: boolean): void {
+    if (told) this.foundBefore = false;
+    if (!told && (!noResult || this.noteLost)) return;
+    this.unsaved = false;
+    this.noteLost = false;
   }
 
   /** 새 게임을 시작한다: 앞 게임의 끝을 잊는다 */
@@ -1285,8 +1309,10 @@ export class GuestRoom<
     });
     this.hostFingerprint = options.hostFingerprint ?? null;
     this.fairStore = options.fairStore ?? null;
-    this.foundBefore =
-      this.startUnheard && this.fairStore?.load()?.foundBefore === true;
+    const saved = this.fairStore?.load();
+    this.foundBefore = this.startUnheard && saved?.foundBefore === true;
+    this.unsaved = saved?.unsaved === true;
+    this.noteLost = saved?.noteLost === true;
     this.claims = this.kit.claims
       ? new ClaimHub<View>({
           transport: this.transport,
@@ -1654,7 +1680,8 @@ export class GuestRoom<
     // 판을 시드로 정하는 판(화투 셋·원카드)은 시드로 판마다의 선(나이롱뽕 손패 장수)을 계산하므로 시드를 확인한 뒤에 만든다.
     if (fairTable.seeded && this.fairSeed === null) return null;
     this.foundIncident ??= this.savedIncident();
-    const saved = this.loadSaved();
+    // 새로고침하지 않은 게임이면 이어받을 것이 없다. 작은 칸만 사라져도 남긴 것이 있는 것처럼 읽힌다.
+    const saved = this.reloaded === false ? null : this.loadSaved();
     this.resumedFair = saved !== null;
     // 만든 때의 게임 번호. 한 판 더 뒤 앞 게임 진행이 늦게 보내거나 알리는 것은 버린다.
     const gen = this.gameNo;
@@ -1767,6 +1794,7 @@ export class GuestRoom<
   private sentByMe(action: unknown): boolean {
     if (isUnsigned(this.kit, action as ActionT)) return true;
     const { match, restoredSent } = this;
+    if (this.mayWaitForgotten()) return true;
     const waiting = match
       ? match.awaiting()
       : restoredSent.length === (this.screenQueue.at(-1)?.mine ?? -1) + 1;
@@ -1780,6 +1808,21 @@ export class GuestRoom<
       return JSON.stringify(rest);
     };
     return bare(JSON.parse(last.action)) === bare(action);
+  }
+
+  /**
+   * 새로고침 직전에 보내고 남기지 못한 행동의 결과를 방장이 아직 내지 않았을 수 있나. 새로고침한 뒤 보낸 행동이 하나라도
+   * 기록에 들었으면 그 앞의 결과는 모두 나왔다
+   */
+  private mayWaitForgotten(): boolean {
+    const sent = this.match?.outbox.length ?? 0;
+    const answered = this.match?.awaiting() ? sent - 1 : sent;
+    return this.mayForget && answered <= this.restoredSent.length;
+  }
+
+  /** 이 게임에서 보낸 행동을 새로고침하며 잊었을 수 있나. 앞 게임에서 넘어온 표시만으로는 아니다 */
+  private get mayForget(): boolean {
+    return this.unsaved && this.reloaded !== false;
   }
 
   /** 나를 뺀 다른 참가자의 자리 */
@@ -2009,7 +2052,7 @@ export class GuestRoom<
     const saved = this.loadSaved();
     this.restoreMoves(saved);
     const whole = saved ? saved.lost === undefined : this.reloaded === "early";
-    if (whole) return;
+    if (whole && !this.unsaved) return;
     this.lostMoves = Math.max(
       saved?.lost ?? 0,
       mine - this.restoredSent.length,
@@ -2050,6 +2093,8 @@ export class GuestRoom<
       lastPeers: [...this.lastPeers],
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...(this.foundBefore ? { foundBefore: true as const } : {}),
+      ...(this.unsaved ? { unsaved: true as const } : {}),
+      ...(this.noteLost ? { noteLost: true as const } : {}),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
         : {}),
@@ -2071,15 +2116,17 @@ export class GuestRoom<
     this.fairStore?.save({ ...rest, foundBefore: true });
   }
 
-  /** 탭에 남긴 이 게임의 것을 지운다. 아직 알리지 않은 `foundBefore`는 어느 게임의 것도 아니게(0번) 남긴다 */
+  /** 탭에 남긴 이 게임의 것을 지운다. 아직 알리지 않은 `foundBefore`·`unsaved`는 어느 게임의 것도 아니게(0번) 남긴다 */
   private clearFairStore(): void {
     this.fairStore?.clear();
-    if (this.foundBefore)
+    if (this.foundBefore || this.unsaved || this.noteLost)
       this.fairStore?.save({
         gameNo: 0,
         snapshots: {},
         sent: [],
-        foundBefore: true,
+        ...(this.foundBefore ? { foundBefore: true as const } : {}),
+        ...(this.unsaved ? { unsaved: true as const } : {}),
+        ...(this.noteLost ? { noteLost: true as const } : {}),
       });
   }
 
@@ -2303,6 +2350,7 @@ export class GuestRoom<
       bot: bot as never,
       unchecked,
       sent: this.match.sent,
+      ...(this.mayForget ? { unsavedAfter: this.restoredSent.length } : {}),
       rejections: this.match.rejections,
       seen: this.match.seenOpened(),
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
@@ -2657,7 +2705,10 @@ export class GuestRoom<
           // 새로고침해 처음 들어왔으면 탭에 남긴 것이 이 게임의 것일 수 있다. 그 앞에 다른 참가자에게 받은 것만 버린다.
           if (entering) this.fairEarly.length = 0;
           // 자리를 잃은 채 이어져 있었으면 내가 빠진 게임에서 들은 것이 남아 있다.
-          else this.clearGame();
+          else {
+            this.settleDoubts(problem !== null || this.audited, false);
+            this.clearGame();
+          }
         }
         if (restarted || reconnected) {
           // 방장이 새로고침했거나 잠깐 끊겼다: 끊긴 동안 보낸 것은 방장에게 가지 못했다(새로고침이면 그 전 것도 없다).
@@ -2860,6 +2911,7 @@ export class GuestRoom<
                   hostPlaying: this.hostPlaying,
                   sentHere: this.sentHere,
                   hostStopped: this.hostStopped,
+                  mayWaitForgotten: this.mayWaitForgotten(),
                 }),
               }
             : { at: null, refuted: tellsRejectAt(this.startFacts) },
@@ -3019,16 +3071,17 @@ export class GuestRoom<
     const verdict: AuditResult = found
       ? { ok: false, reason: found.reason }
       : checked;
+    const doubt = joinUnchecked(
+      this.startUnheard ? START_UNHEARD : null,
+      this.startUnheard && this.foundBefore ? FOUND_BEFORE : null,
+      // 일반방에서 빠진 것은 내 행동뿐이라 그 까닭(`MOVES_LOST`)으로 말한다
+      this.unsaved && this.lostMoves === null ? NOT_SAVED : null,
+    );
     const result: AuditResult =
-      verdict.ok && this.startUnheard
+      verdict.ok && doubt
         ? {
             ...verdict,
-            unchecked:
-              joinUnchecked(
-                START_UNHEARD,
-                this.foundBefore ? FOUND_BEFORE : null,
-                verdict.unchecked,
-              ) ?? "",
+            unchecked: joinUnchecked(doubt, verdict.unchecked) ?? doubt,
           }
         : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
@@ -3168,7 +3221,9 @@ export class GuestRoom<
         (this.startFacts?.revealed && !this.startFacts.over) ||
         (this.match !== null && !this.audited));
     // 앞 게임의 끝을 보았고 그 결과를 알렸을 때만 지운다.
-    this.startUnheard = unfinished || (this.startUnheard && !this.audited);
+    // 결과를 알리고 새로고침했으면 `audited`는 모르지만 끝난 것은 남아 있다.
+    const reported = this.audited || this.startFacts?.over === true;
+    this.startUnheard = unfinished || (this.startUnheard && !reported);
     const problem = this.endedMidway
       ? this.midwayTold
         ? null
@@ -3179,7 +3234,7 @@ export class GuestRoom<
           ? (this.startProblem ?? this.foundProblem)
           : null;
     if (problem) this.report({ ok: false, reason: problem });
-    if (problem || this.audited) this.foundBefore = false;
+    this.settleDoubts(problem !== null || reported, folded !== null);
     // 내가 없던 게임이면 앞서 센 것을 그대로 둔다.
     if (folded) this.folds = [...this.folds, {}];
     else if (this.startFacts || this.match) this.folds = [];

@@ -49,7 +49,12 @@ export interface SeededTable extends DealingTable {
 const seededTable = (
   name: string,
   deal: number,
-  { kit, rules, bot }: Pick<Setup, "kit" | "rules" | "bot">,
+  {
+    kit,
+    rules,
+    bot,
+    botLevel = 0,
+  }: Pick<Setup, "kit" | "rules" | "bot"> & { botLevel?: number },
 ): SeededTable => ({
   name,
   kit,
@@ -60,7 +65,7 @@ const seededTable = (
       rules,
       bot,
       guests,
-      botLevel: 0,
+      botLevel,
       ...(seed ? { seed } : {}),
     };
     const room = await setupHwatu({
@@ -108,6 +113,7 @@ export const SEEDED_TABLES: SeededTable[] = [
     kit: onecardRoomKit as never,
     rules: { ...STANDARD_ONECARD_RULES, players: 3 },
     bot: toKitBot(onecardBotFor(1)),
+    botLevel: 1,
   }),
 ];
 
