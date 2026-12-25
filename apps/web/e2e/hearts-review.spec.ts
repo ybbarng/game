@@ -12,6 +12,7 @@ import { suitText } from "../src/game/suit-style";
 import { HEARTS_LESSONS } from "../src/hearts/tutorial";
 import { BID_VALUE_LESSON_ID } from "../src/tutorial/bid-value-lessons";
 import { LESSONS } from "../src/tutorial/lessons";
+import { REVIEW_LESSON_ID } from "../src/tutorial/review-lessons";
 import {
   expectEffectInside,
   expectHandsApart,
@@ -175,54 +176,68 @@ test(
   },
 );
 
-test(
-  "하트 지난 게임에서 「복기 배우기」로 가서 단원을 가장 좁은 휴대폰에서 마치고 지난 게임으로 돌아온다",
-  { tag: "@only-desktop" },
-  async ({ page }, info) => {
-    const lesson = HEARTS_LESSONS.find((l) => l.id === "hearts-review");
-    if (!lesson) throw new Error("없는 단원: hearts-review");
-    await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto("/review");
-    await page
-      .getByLabel("복기 기록 파일")
-      .setInputFiles(archive(175, 8, "S2"));
-    await page.getByRole("button", { name: /하트 · 혼자/ }).click();
-    await page.getByRole("link", { name: "복기 배우기" }).click();
+const HEARTS_REVIEW = HEARTS_LESSONS.find((l) => l.id === "hearts-review");
+const MIGHTY_REVIEW = LESSONS.find((l) => l.id === REVIEW_LESSON_ID);
 
-    const bar = page.getByRole("progressbar", { name: "단원 쪽" });
-    await expect(page).toHaveURL(/\/hearts\/?(#.*)?$/);
-    for (const [i, step] of lesson.steps.entries()) {
-      const what = `${i + 1}쪽`;
-      await expect(bar).toHaveAttribute("aria-valuenow", String(i + 1));
-      const text = await brokenWords(page.locator("main p"));
-      expect(text.checked, what).toBeGreaterThan(0);
-      expect(text.broken, what).toEqual([]);
-      for (const table of await page.locator("main table").all())
-        await expectRoomyTable(table, what);
-      if (step.kind === "quiz") {
-        await optionOf(page, step.options[step.answer] as string).click();
-        await expect(page.getByText("정답이에요!")).toBeVisible();
-      }
-      await page.screenshot({
-        path: info.outputPath(`lesson-${String(i + 1).padStart(2, "0")}.png`),
-        fullPage: true,
-      });
-      await page.getByRole("button", { name: "다음", exact: true }).click();
-    }
-    await expect(page.getByText("단원 완료!")).toBeVisible();
-    await page.screenshot({ path: info.outputPath("lesson-done.png") });
-    await page.getByRole("link", { name: "지난 게임 복기" }).click();
-    await expect(page).toHaveURL(/\/review\/?$/);
+for (const { game, lesson, file, home } of [
+  {
+    game: "하트",
+    lesson: HEARTS_REVIEW,
+    file: () => archive(175, 8, "S2"),
+    home: /\/hearts\/?(#.*)?$/,
   },
-);
+  {
+    game: "마이티",
+    lesson: MIGHTY_REVIEW,
+    file: () =>
+      new URL("./mighty-review-archive.json", import.meta.url).pathname,
+    home: /\/mighty\/?(#.*)?$/,
+  },
+])
+  test(
+    `${game} 지난 게임에서 「복기 배우기」로 가서 단원을 가장 좁은 휴대폰에서 마치고 지난 게임으로 돌아온다`,
+    { tag: "@only-desktop" },
+    async ({ page }, info) => {
+      if (!lesson) throw new Error(`없는 단원: ${game} 복기`);
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto("/review");
+      await page.getByLabel("복기 기록 파일").setInputFiles(file());
+      await page
+        .getByRole("button", { name: new RegExp(`${game} · 혼자`) })
+        .click();
+      await page.getByRole("link", { name: "복기 배우기" }).click();
+
+      const bar = page.getByRole("progressbar", { name: "단원 쪽" });
+      await expect(page).toHaveURL(home);
+      for (const [i, step] of lesson.steps.entries()) {
+        const what = `${i + 1}쪽`;
+        await expect(bar).toHaveAttribute("aria-valuenow", String(i + 1));
+        const text = await brokenWords(page.locator("main p"));
+        expect(text.checked, what).toBeGreaterThan(0);
+        expect(text.broken, what).toEqual([]);
+        for (const table of await page.locator("main table").all())
+          await expectRoomyTable(table, what);
+        if (step.kind === "quiz") {
+          await optionOf(page, step.options[step.answer] as string).click();
+          await expect(page.getByText("정답이에요!")).toBeVisible();
+        }
+        await page.screenshot({
+          path: info.outputPath(`lesson-${String(i + 1).padStart(2, "0")}.png`),
+          fullPage: true,
+        });
+        await page.getByRole("button", { name: "다음", exact: true }).click();
+      }
+      await expect(page.getByText("단원 완료!")).toBeVisible();
+      await page.screenshot({ path: info.outputPath("lesson-done.png") });
+      await page.getByRole("link", { name: "지난 게임 복기" }).click();
+      await expect(page).toHaveURL(/\/review\/?$/);
+    },
+  );
 
 /** 카드 이름이 든 표(`NumberTable`)로 가르치는 단원 */
 const TABLE_LESSONS = [
-  {
-    path: "/hearts",
-    learn: /하트 배우기/,
-    lesson: HEARTS_LESSONS.find((l) => l.id === "hearts-review"),
-  },
+  { path: "/hearts", learn: /하트 배우기/, lesson: HEARTS_REVIEW },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: MIGHTY_REVIEW },
   {
     path: "/mighty",
     learn: /마이티 배우기/,
@@ -232,7 +247,7 @@ const TABLE_LESSONS = [
 
 for (const { path, learn, lesson } of TABLE_LESSONS)
   test(
-    `「${lesson?.title}」: 무늬를 이름으로 적어도 표가 휴대폰 상자 안에 들고 칸이 붙지 않는다`,
+    `${path} 「${lesson?.title}」: 무늬를 이름으로 적어도 표가 휴대폰 상자 안에 들고 칸이 붙지 않는다`,
     { tag: "@only-desktop" },
     async ({ page }, info) => {
       if (!lesson) throw new Error(`없는 단원: ${path}`);

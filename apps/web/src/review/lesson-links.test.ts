@@ -2,13 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { HEARTS_LESSONS } from "@/hearts/tutorial";
 import { minhwatuLessons } from "@/minhwatu/tutorial";
+import { LESSONS as MIGHTY_LESSONS } from "@/tutorial/lessons";
 
 import { REVIEW_LESSON_LINKS, REVIEW_PAGE_LINK } from "./lesson-links";
 
-const LESSONS = { hearts: HEARTS_LESSONS, minhwatu: minhwatuLessons() };
+const LESSONS = {
+  mighty: MIGHTY_LESSONS,
+  hearts: HEARTS_LESSONS,
+  minhwatu: minhwatuLessons(),
+};
 
 describe("지난 게임 화면과 복기 단원을 잇는 단추", () => {
-  it("단추가 있는 게임은 하트와 민화투다", () => {
+  it("단추가 있는 게임은 마이티와 하트와 민화투다", () => {
     expect(Object.keys(REVIEW_LESSON_LINKS)).toEqual(Object.keys(LESSONS));
   });
 
