@@ -1,0 +1,358 @@
+/*
+ * 마이티 고급 2 「조커콜·조커 판단」 단원(docs/60-curriculum-mighty.md 고급 2). 조커가 누구 편에 있는지 → 조커콜 카드를 누가 쥐었는지 →
+ * 외치려고 선 잡기와 잡지 않기 → 같은 편이 외치게 선 넘기기 → 당하기 전에 조커 쓰기와 아끼기 → 상대편이 외치지 못하게 하기 → 어느
+ * 방법인지 알리지 않는 섞인 문제 → 손이 보이지 않을 때 → 정리 차례다. 조커콜이 하는 일과 외칠지 말지는 초급 6(power-lessons.ts)에서
+ * 배웠고, 여기서는 외칠 차례를 만들거나 막는다.
+ *
+ * 기록 문제의 답은 판 규칙만으로 정해지는 것이고, 시험이 될 수 있는 판을 모두 따져(void-worlds-suite.ts) 확인한다. 나머지 문제는 세 턴이
+ * 남고 다섯 손이 보이는 판(joker-play-boards.ts)이다. 손이 보이지 않을 때 어느 쪽이 나은지는 고수끼리 둔 비교(joker-pairs-suite.ts)로
+ * 말하고 채점하지 않는다.
+ */
+import { exampleRecord, openQuiz, resultLine } from "./endgame-lessons";
+import {
+  JOKER_PLAY_EXAMPLES,
+  JOKER_PLAY_MIXED,
+  JOKER_PLAY_PROBLEMS,
+  type JokerPlayPage,
+  type JokerPlayProblem,
+} from "./joker-play-boards";
+import { lazyLesson } from "./lazy-lesson";
+import type { Lesson, Step } from "./lessons";
+import { ME, type RecordGame, SEAT_NAMES, sceneOf } from "./mighty-record";
+import { type AsksStandard, asStandard } from "./standard-rules";
+
+/** 정답 화면 자리를 정하는 씨앗이기도 하다(answer-slots.ts). 바꾸면 다른 단원의 정답 자리도 함께 바뀐다 */
+export const JOKER_PLAY_LESSON_ID = "joker-play";
+
+/* ---------- 기록 문제 ---------- */
+
+export type JokerSide = "foe" | "ours" | "unknown";
+
+export const JOKER_SIDES: Record<JokerSide, string> = {
+  foe: "상대편에게 있어요",
+  ours: "우리 편에게 있어요",
+  unknown: "아직 알 수 없어요",
+};
+
+/** 조커가 어느 편에 있나, 내 조커에 조커콜을 외칠 수 있는 사람은 누구인가 */
+export type JokerReadProblem = { explain: string; game: RecordGame } & (
+  | { asked: "side"; right: JokerSide }
+  | { asked: "caller"; right: number }
+) &
+  AsksStandard;
+
+export const JOKER_READS: Record<
+  JokerReadProblem["asked"],
+  readonly JokerReadProblem[]
+> = {
+  side: [
+    {
+      asked: "side",
+      right: "foe",
+      game: {
+        hands: [
+          "D6 CK SQ C3 HJ H10 H8 D4 DQ H4",
+          "C9 S9 S10 DJ DK S7 HQ H5 D3 H7",
+          "S3 H6 SK CQ D2 D5 C4 C2 JK C7",
+          "H2 SA HK S5 D7 HA CJ CA C6 DA",
+          "C10 C8 C5 D10 S4 S6 H9 H3 SJ D9",
+        ],
+        kitty: "D8 S8 S2",
+        declarer: 3,
+        goal: "H13",
+        buried: "S2 S5 C6",
+        friend: "JK",
+        tricks: ["CA C5 CK C9 CQ", "DA D9 D4 D3 D2", "HA H3 H4 H5 H6"],
+      },
+      explain:
+        "프렌드 카드가 조커예요. 내 손에는 조커가 없으니 나는 야당이고, 조커를 쥔 프렌드는 상대편이에요. 민준·서연·하린 가운데 누구인지는 아직 몰라요.",
+    },
+    {
+      asked: "side",
+      right: "unknown",
+      game: {
+        hands: [
+          "H4 S3 C9 HJ SJ D7 C6 C3 HK S6",
+          "H7 S4 S9 D6 CQ S8 H6 C8 D3 C4",
+          "DK D10 DQ SA CK S2 D5 C5 CJ H2",
+          "C2 SK H3 D4 HQ D2 H10 D9 D8 DA",
+          "CA JK SQ H9 C7 C10 S10 H5 S5 S7",
+        ],
+        kitty: "DJ H8 HA",
+        declarer: 4,
+        goal: "S13",
+        buried: "H5 DJ C7",
+        friend: "DA",
+        tricks: ["CA C6 C4 C5 C2", "HA H4 H6 H2 H10", "S5 S6 S8 SA DA"],
+      },
+      explain:
+        "지호가 마이티 ◆A를 내서 프렌드로 드러났지만, 조커는 아직 나오지 않았어요. 상대편인 하린과 지호에게도, 같은 야당인 민준과 서연에게도 있을 수 있어요. 하린이 묻었을 수도 있어요.",
+    },
+  ],
+  caller: [
+    {
+      asked: "caller",
+      right: 1,
+      game: {
+        hands: [
+          "C10 D6 JK DA CK HA SQ C4 CJ SK",
+          "D3 HJ C2 C3 C5 C7 H3 SA CQ S6",
+          "C6 DQ D8 HK D9 D2 H6 DJ DK H5",
+          "S8 C8 D7 D4 S10 H10 D10 H8 H7 S3",
+          "H9 S4 C9 H2 D5 S2 S9 HQ H4 S7",
+        ],
+        kitty: "CA S5 SJ",
+        declarer: 2,
+        goal: "D15",
+        buried: "S5 SJ C6",
+        friend: "SA",
+        tricks: ["CA C8 C9 C4 CQ", "DK D4 D5 DA SA", "C2 H5 D10 HQ C10"],
+      },
+      explain:
+        "3턴의 선 무늬는 ♣인데 서연은 ♥5를, 지호는 ◆10을, 하린은 ♥Q를 냈어요. 세 사람에게는 ♣가 없으니 ♣3도 없어요. 남은 민준은 프렌드로 드러난 상대편이라, 선이 되면 외칠 수도 있어요.",
+    },
+    {
+      asked: "caller",
+      right: 2,
+      game: {
+        hands: [
+          "H2 S3 C8 D3 CQ SJ S10 C6 JK CK",
+          "SQ H7 H4 S4 D9 S9 S8 S5 HK H6",
+          "C3 DA DQ C5 C10 C2 SK CA D5 HJ",
+          "D6 C4 C7 H5 C9 D7 H10 H9 HA SA",
+          "DJ D2 CJ HQ D10 S6 D4 S2 H3 D8",
+        ],
+        kitty: "DK S7 H8",
+        declarer: 3,
+        goal: "H13",
+        buried: "C4 C7 C9",
+        friend: "JK",
+        tricks: [
+          "D6 D8 D3 D9 DQ",
+          "C2 H5 CJ C6 H6",
+          "S4 SK S7 S2 S3",
+          "C5 H8 HQ C8 HK",
+        ],
+      },
+      explain:
+        "2턴의 선 무늬는 ♣인데 지호는 ♥5를, 민준은 ♥6을 냈어요. 4턴의 선 무늬도 ♣인데 하린은 ♥Q를 냈어요. 세 사람에게는 ♣가 없으니 ♣3을 쥐고 있을 수 있는 사람은 서연뿐이에요.",
+    },
+  ],
+};
+
+/* ---------- 쪽 ---------- */
+
+export const JOKER_READ_DATA = new Map<Step, JokerReadProblem>();
+export const JOKER_PLAY_DATA = new Map<
+  Step,
+  { problem: JokerPlayProblem; page: JokerPlayPage | "mixed" }
+>();
+
+const OTHER_SEATS = SEAT_NAMES.map((_, seat) => seat).filter((s) => s !== ME);
+
+function readStep(problem: JokerReadProblem): Step {
+  const side = problem.asked === "side";
+  const step: Step = {
+    kind: "quiz",
+    question: asStandard(
+      problem,
+      side
+        ? "내 손에 조커콜 카드 ♣3이 있어요. **조커는 어느 편에 있을까요?**"
+        : "내가 조커를 쥐고 있어요. **조커콜 카드 ♣3을 쥐고 있을 수 있는 사람은 누구일까요?**",
+    ),
+    record: sceneOf(problem.game).record,
+    options: side
+      ? Object.values(JOKER_SIDES)
+      : OTHER_SEATS.map((s) => SEAT_NAMES[s] as string),
+    answer: side
+      ? Object.keys(JOKER_SIDES).indexOf(problem.right as JokerSide)
+      : OTHER_SEATS.indexOf(problem.right as number),
+    explain: problem.explain,
+  };
+  JOKER_READ_DATA.set(step, problem);
+  return step;
+}
+
+function openStep(
+  problem: JokerPlayProblem,
+  page: JokerPlayPage | "mixed",
+): Step {
+  const step = openQuiz(problem, true);
+  JOKER_PLAY_DATA.set(step, { problem, page });
+  return step;
+}
+const practice = (page: JokerPlayPage) =>
+  JOKER_PLAY_PROBLEMS[page].map((p) => openStep(p, page));
+
+const shown = (page: JokerPlayPage) =>
+  exampleRecord(JOKER_PLAY_EXAMPLES[page], true);
+
+/** 그 카드를 냈을 때 여당이 모두 몇 장이고 공약을 지키는지 */
+const endOf = (page: JokerPlayPage, move: string) => {
+  const { game, lines } = JOKER_PLAY_EXAMPLES[page];
+  return resultLine(game, lines[move] as string);
+};
+
+/** 손이 보이지 않는 판에서 잰 결과. 방향과 숫자는 시험이 기록(joker-pairs-a.json·joker-pairs-b.json)과 견준다 */
+export const JOKER_MEASURED = {
+  places: "재는 중이에요.",
+  callFriend: "재는 중이에요.",
+  leadCall: "재는 중이에요.",
+  jokerTrump: "재는 중이에요.",
+  jokerRich: "재는 중이에요.",
+  jokerPoor: "재는 중이에요.",
+};
+
+function buildSteps(): Step[] {
+  return [
+    {
+      kind: "explain",
+      title: "조커가 어느 편에 있는지부터",
+      body: [
+        "선이 조커콜 카드를 내며 「조커콜!」을 외치면 조커가 힘을 잃어요. 조커콜 카드는 ♣3이고, 기루다가 ♣이면 ♠3이에요. 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
+        "상대편의 조커에는 외치고 싶고, 우리 편의 조커는 지키고 싶어요. 그래서 **조커가 어느 편에 있는지**부터 봐요.",
+        "먼저 볼 것은 주공이 부른 프렌드 카드예요. 주공은 자기 손에도 묻은 카드에도 없는 카드만 프렌드로 부를 수 있어요. **프렌드 카드가 조커라면, 조커는 아직 드러나지 않은 프렌드가 쥐고 있어요.**",
+        "프렌드 카드가 다른 카드라면 조커를 쥔 사람은 따로 찾아야 해요.",
+      ],
+    },
+    ...JOKER_READS.side.map(readStep),
+    {
+      kind: "explain",
+      title: "주공이 마이티를 불렀을 때의 조커",
+      body: [
+        "프렌드 카드가 마이티면 조커가 어디 있는지는 확실하지 않아요. 대신 어디에 자주 있는지는 세어 볼 수 있어요.",
+        JOKER_MEASURED.places,
+        "이것은 많은 판을 센 비율이에요. 지금 이 판의 조커가 거기 있다는 뜻은 아니에요. 조커가 나오거나 조커콜이 나오면 그 기록을 먼저 믿어요.",
+      ],
+    },
+    {
+      kind: "explain",
+      title: "조커콜 카드를 쥘 수 있는 사람 찾기",
+      body: [
+        "내가 조커를 쥐었다면 반대로 **조커콜 카드가 누구에게 있는지** 봐요. 조커콜 카드가 이미 나왔거나 내 손에 있으면 조커콜을 당할 일이 없어요.",
+        "아직 나오지 않았다면 그 무늬로 시작한 턴을 봐요. 선 무늬가 있으면 따라 내야 하니, **♣로 시작한 턴에 다른 무늬를 낸 사람에게는 ♣3이 없어요.** 기루다가 ♣인 판에서는 ♠로 시작한 턴과 ♠3을 봐요.",
+        "마이티나 조커는 선 무늬가 있어도 낼 수 있어요. 그 두 장을 낸 사람은 빼지 않아요.",
+        "이렇게 빼고 남은 사람이 모두 같은 편이면 조커콜 걱정 없이 조커를 아낄 수 있어요. 주공이 조커콜 카드를 묻었을 수도 있어요.",
+      ],
+    },
+    ...JOKER_READS.caller.map(readStep),
+    {
+      kind: "explain",
+      title: "조커콜을 외치려고 선 잡기",
+      body: [
+        "조커콜은 선만 외칠 수 있어요. 조커콜 카드가 내 손에 있어도 선이 아니면 소용없어요. **이 턴을 이기면 다음 턴의 선이 되어 외칠 수 있어요.**",
+        "여기부터는 세 턴이 남고 다섯 사람의 손이 모두 보이는 판을 끝까지 따져 봐요. 모두가 자기 편에 가장 좋은 카드를 낸다고 봐요.",
+        `이 판의 기루다는 ♣이고, 나는 ♠3을 쥔 야당이에요. 같은 야당인 서연이 ♥Q로 이기고 있지만, ♣9로 간을 쳐서 내가 선이 돼요. 다음 턴에 ♠3을 내며 외치면 하린의 조커가 힘없이 나와요. ${endOf("take", "C9")}`,
+        `◆Q를 내면 이 턴은 서연이 이겨요. 다음 턴은 하린이 조커로 이겨요. ${endOf("take", "DQ")}`,
+      ],
+      record: shown("take"),
+    },
+    ...practice("take"),
+    {
+      kind: "explain",
+      title: "선을 잡지 않는 편이 나은 판",
+      body: [
+        "선을 잡느라 쓴 카드가 뒤에 더 큰 일을 할 카드라면 손해예요. **이 턴을 이기는 데 드는 카드와 외쳐서 얻는 것을 견줘 봐요.**",
+        `이 판의 기루다는 ♣이고, 나는 마이티와 ♠3을 쥔 프렌드예요. 여기서는 ♠3을 버려요. 이 턴은 지호가 ♣5로 간을 쳐서 이기고, 다음 턴에는 하린이 낸 조커를 내 마이티로 잡아요. ${endOf("yield", "S3")}`,
+        `마이티로 이 턴을 이기고 다음 턴에 ♠3을 내며 외쳐도 하린의 조커는 힘을 잃어요. 하지만 마이티를 이미 써서, 그 턴은 서연이 ♠Q로 이겨요. ${endOf("yield", "SA")}`,
+        "조커는 마이티에 져요. 우리 편의 마이티가 조커보다 뒤에 나올 수 있으면 조커콜 없이도 조커를 잡아요.",
+      ],
+      record: shown("yield"),
+    },
+    ...practice("yield"),
+    {
+      kind: "explain",
+      title: "같은 편이 외치게 선 넘기기",
+      body: [
+        "조커콜 카드가 같은 편에게 있으면 그 사람이 선이 되어야 해요. **같은 편이 이길 수 있는 카드를 내서 선을 넘겨요.**",
+        `이 판의 기루다는 ♥이고, 나는 주공이에요. 프렌드인 지호가 마이티와 ♣3을 쥐고 있어요. ◆9를 내면 지호가 마이티로 이겨서 선이 돼요. 다음 턴에 지호가 ♣3을 내며 외쳐서 하린의 조커가 힘없이 나오고, 내 ♥6이 이겨요. ${endOf("pass", "D9")}`,
+        `♥7을 내면 지호는 ♣3을 그냥 버려요. 이 턴은 하린이 조커로 이겨요. ${endOf("pass", "H7")}`,
+        "같은 편이 이 턴에 조커콜 카드를 써 버리지 않는지도 봐요. 외치지 않고 나온 조커콜 카드는 보통 카드예요.",
+      ],
+      record: shown("pass"),
+    },
+    ...practice("pass"),
+    {
+      kind: "explain",
+      title: "조커콜을 당하기 전에 조커 쓰기",
+      body: [
+        "이번에는 내가 조커를 쥐었고, 조커콜 카드는 상대편에게 있어요. **그 상대편이 선이 되면 조커콜을 당할 수 있어요.** 그러면 조커로 한 턴도 이기지 못해요.",
+        `이 판의 기루다는 ◆이고, 나는 프렌드예요. ♣3을 쥔 하린이 ◆J로 간을 쳐서 이기고 있어요. 조커로 이 턴을 이기면 하린은 선이 되지 못해요. 다음 턴은 내 ♠Q가 이겨서 네 장을 얻어요. ${endOf("escape", "JK")}`,
+        `♠Q를 내고 조커를 아끼면 이 턴은 하린이 이겨요. 다음 턴에 하린이 ♣3을 내며 외쳐서 내 조커가 힘을 잃어요. ${endOf("escape", "SQ")}`,
+      ],
+      record: shown("escape"),
+    },
+    ...practice("escape"),
+    {
+      kind: "explain",
+      title: "조커를 아껴도 되는 판",
+      body: [
+        "상대편에게 조커콜 카드가 있어도 늘 서두를 필요는 없어요. 조커콜은 선만 외칠 수 있으니, **다음 턴의 선이 나나 같은 편이면 다음 턴에는 당하지 않아요.**",
+        `이 판의 기루다는 ♠이고, 나는 주공이에요. ♣3을 쥔 지호가 ♣K로 이기고 있어요. 조커 대신 ♠9로 간을 쳐도 이 턴을 이길 수 있어요. 그러면 다음 턴의 선이 나라서, 조커를 먼저 내서 또 이겨요. ${endOf("wait", "S9")}`,
+        `조커로 이 턴을 이기면 다음 턴은 프렌드인 서연이 마이티로 이겨요. 하지만 마지막 턴은 하린이 ♣9로 이겨요. ${endOf("wait", "JK")}`,
+        "조커는 마지막 턴에 낼 수 없어요. 아낄 때는 그 전에 조커로 이길 턴이 남았는지 함께 봐요.",
+      ],
+      record: shown("wait"),
+    },
+    ...practice("wait"),
+    {
+      kind: "explain",
+      title: "상대편이 외치지 못하게 하기",
+      body: [
+        "조커가 같은 편에게 있고 조커콜 카드가 상대편에게 있으면, **그 상대편이 선이 되지 못하게 해요.** 내가 이기는 방법도 있고, 같은 편이 이기게 하는 방법도 있어요.",
+        `이 판의 기루다는 ◆이고, 나는 주공이에요. 프렌드인 지호가 조커를, 하린이 ♣3을 쥐고 있어요. 하린이 ♣K로 이기고 있는 이 턴에 ◆7로 간을 치면 내가 선이 돼요. 다음 턴에 ♥10을 내면 지호가 조커로 이겨요. ${endOf("deny", "D7")}`,
+        `♥Q를 내면 이 턴은 하린이 이겨요. 다음 턴에 하린이 ♣3을 내며 외쳐서 지호의 조커가 힘을 잃고, 서연이 ♣Q로 이겨요. ${endOf("deny", "HQ")}`,
+      ],
+      record: shown("deny"),
+    },
+    ...practice("deny"),
+    {
+      kind: "explain",
+      title: "어느 방법을 쓸지 고르기",
+      body: [
+        "지금까지는 문제를 풀기 전에 쓸 방법을 알려 줬어요. 이어지는 네 문제는 **어느 방법을 쓸 판인지부터** 골라요.",
+        "표에서 조커를 쥔 사람과 조커콜 카드를 쥔 사람을 먼저 찾아요. 그다음에는 이 턴을 누가 이겨서 다음 턴의 선이 될지 따져요.",
+      ],
+    },
+    ...JOKER_PLAY_MIXED.map((p) => openStep(p, "mixed")),
+    {
+      kind: "explain",
+      title: "손이 보이지 않을 때",
+      body: [
+        "실제 판에서는 다른 사람의 손이 보이지 않아요. 그래서 표준 규칙으로 판을 많이 두어 비교해 봤어요. 같은 판에서 한 번만 다르게 두고, 나머지는 모두 고수 컴퓨터 다섯이 뒀어요. 공약은 모두 13이고, 다르게 둔 턴은 둘째 턴부터 일곱째 턴 사이예요.",
+        JOKER_MEASURED.callFriend,
+        JOKER_MEASURED.leadCall,
+      ],
+    },
+    {
+      kind: "explain",
+      title: "손이 보이지 않을 때의 주공의 조커",
+      body: [
+        "이번에는 조커를 쥔 주공이 마이티를 프렌드로 부른 판을 같은 방법으로 비교했어요. 모두 프렌드가 아직 드러나지 않았을 때예요.",
+        JOKER_MEASURED.jokerTrump,
+        JOKER_MEASURED.jokerRich,
+        JOKER_MEASURED.jokerPoor,
+      ],
+    },
+    {
+      kind: "explain",
+      title: "한눈에 정리",
+      body: [
+        "**조커와 조커콜 카드가 각각 어느 편에 있는지** 먼저 봐요. 프렌드 카드와 따라 내지 않은 무늬가 실마리예요.",
+        "**상대편에게 조커가 있으면** 조커콜 카드를 쥔 우리 편이 선이 되게 해요. 다만 선을 잡느라 더 쓸모 있는 카드를 쓰지는 않는지 견줘 봐요.",
+        "**우리 편에게 조커가 있으면** 조커콜 카드를 쥔 상대편이 선이 되지 못하게 해요. 막을 수 없으면 당하기 전에 조커를 써요.",
+        "다음 턴의 선이 우리 편이면 조커를 아껴도 돼요. 마지막 턴에는 조커를 낼 수 없다는 것만 잊지 않아요.",
+      ],
+    },
+  ];
+}
+
+export const jokerPlayLesson = (): Lesson =>
+  lazyLesson<Lesson>(
+    {
+      id: JOKER_PLAY_LESSON_ID,
+      title: "조커콜·조커 판단",
+      summary: "조커콜을 외칠 차례 만들기, 상대편의 조커콜 막기",
+    },
+    buildSteps,
+  );

@@ -37,7 +37,6 @@ import {
   play,
   playPower,
   type Spot,
-  spendOrSave,
   spotOf,
 } from "./power-pairs-suite";
 
@@ -59,12 +58,24 @@ interface JokerSituation {
   pair: (spot: Spot) => readonly [Play, Play] | null;
 }
 
+/**
+ * 주공이 조커로만 이길 수 있는 턴: 조커 - 조커가 아닌 가장 낮은 카드. 프렌드가 드러나기 전이라, 지금 이기는 사람이 프렌드인지는
+ * 주공에게 보이지 않으니 가리지 않는다
+ */
+const jokerOrLow =
+  (rich: boolean): JokerSituation["pair"] =>
+  ({ role, leading, winner, winning, points, cards }) => {
+    if (role !== "주공" || leading || winner === "주공") return null;
+    if (winning.length !== 1 || winning[0] !== "JK") return null;
+    if (points >= POWER_PAIRS.richTrick !== rich) return null;
+    const low = lowest(cards.filter((c) => !isJoker(c)));
+    return low ? [play("JK"), play(low)] : null;
+  };
+
 /** 이름은 「앞 수 - 뒤 수」 */
 export const JOKER_SITUATIONS = {
   /** 마이티를 내서 드러난 프렌드가 선: 조커콜을 외치며 내기 - 외치지 않고 내기 */
   callFriend: { friend: "mighty", revealed: true, pair: callOrNot("프렌드") },
-  /** 프렌드가 마이티를 내서 드러난 뒤 야당이 선: 외치며 내기 - 외치지 않고 내기 */
-  callFoe: { friend: "mighty", revealed: true, pair: callOrNot("야당") },
   /** 프렌드 카드가 조커, 야당이 선: 조커콜을 외치며 내기 - 기루다가 아닌 다른 카드 가운데 가장 낮은 카드 */
   leadCall: {
     friend: "joker",
@@ -92,18 +103,10 @@ export const JOKER_SITUATIONS = {
         : null;
     },
   },
-  /** 조커를 쥔 주공, 야당이 이기고 있고 점수 카드 2장 이상인 턴: 조커 - 가장 낮은 카드 */
-  jokerRich: {
-    friend: "mighty",
-    revealed: false,
-    pair: spendOrSave("주공", () => "JK", true),
-  },
-  /** 조커를 쥔 주공, 야당이 이기고 있고 점수 카드 0~1장인 턴: 조커 - 가장 낮은 카드 */
-  jokerPoor: {
-    friend: "mighty",
-    revealed: false,
-    pair: spendOrSave("주공", () => "JK", false),
-  },
+  /** 조커를 쥔 주공, 조커로만 이길 수 있고 점수 카드 2장 이상인 턴: 조커 - 가장 낮은 카드 */
+  jokerRich: { friend: "mighty", revealed: false, pair: jokerOrLow(true) },
+  /** 조커를 쥔 주공, 조커로만 이길 수 있고 점수 카드 0~1장인 턴: 조커 - 가장 낮은 카드 */
+  jokerPoor: { friend: "mighty", revealed: false, pair: jokerOrLow(false) },
 } as const satisfies Record<string, JokerSituation>;
 
 export type JokerId = keyof typeof JOKER_SITUATIONS;
