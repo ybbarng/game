@@ -155,6 +155,9 @@ function memoryStore(): SeatStore {
     set: (k, v) => {
       data.set(k, v);
     },
+    remove: (k) => {
+      data.delete(k);
+    },
   };
 }
 

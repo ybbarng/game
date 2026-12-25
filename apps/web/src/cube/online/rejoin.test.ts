@@ -29,6 +29,9 @@ function memoryStore(): SeatStore & { data: Map<string, string> } {
     set: (k, v) => {
       data.set(k, v);
     },
+    remove: (k) => {
+      data.delete(k);
+    },
   };
 }
 
