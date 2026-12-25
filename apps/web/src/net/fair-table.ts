@@ -214,11 +214,15 @@ export interface KitFairSeat {
   shuffling(round: number): OpenShuffle | null;
   /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 못 여는 카드가 있으면 null */
   openView(view: unknown): unknown;
-  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  /**
+   * `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지. `mayMissScreen`이면 방장이 이것을 보낼 때의 화면이 내가 마지막에
+   * 받은 화면과 다를 수 있다
+   */
   receive(
     message: FairWire | FairControl,
     from: number,
-    relayed?: boolean,
+    relayed: boolean,
+    mayMissScreen: boolean,
   ): void;
   history(items: readonly unknown[]): void;
   snapshot(view: unknown, events: unknown[], resync?: boolean): void;
