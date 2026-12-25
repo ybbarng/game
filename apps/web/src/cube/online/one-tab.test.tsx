@@ -101,6 +101,8 @@ describe("큐브 대결 방 화면", () => {
     const kept = roomEntries();
     render(<CubeOnlineApp />);
     await until(() => phase() === "connecting", "기다리기");
+    // 잡을 수 있는 방이면 여기서 잡는다
+    await settle();
     clock.advance(HOLD_WAIT_MS);
     await until(() => phase() === "name", "이름 화면");
     expect(roomEntries()).toEqual(kept);
@@ -191,6 +193,8 @@ describe("큐브 대결 손님 화면", () => {
     const { name } = await seatedBefore();
     const screen = render(<CubeOnlineApp />);
     await until(() => phase() === "connecting", "기다리기");
+    // 잡을 수 있는 자리면 여기서 잡는다
+    await settle();
     clock.advance(HOLD_WAIT_MS);
     await until(() => phase() === "name", "이름 화면");
     expect(sessionStorage.getItem(`cube.online.match.${ROOM}`)).toBeNull();
