@@ -36,6 +36,25 @@ it("방장이 나가며 기록을 공개한 바로 뒤에 둔 수는 받지 않�
   expect(room.host.match?.actionLog()).toHaveLength(moves as number);
 });
 
+it("방장이 나가며 공개한 기록을 받자마자 끊겼다 돌아와도 결과는 한 번만 듣는다", async () => {
+  const room = await openRoom();
+  await room.start();
+  const states: string[] = [];
+  room.a.on("connection", (s) => states.push(s));
+  void room.host.finish();
+  room.net.disconnect("a");
+  await until(() => states.at(-1) === "reconnecting");
+  room.net.reconnect("a");
+  await until(() => states.at(-1) === "connected" && room.audits.length > 0);
+  let left = false;
+  room.a.on("hostLeft", () => {
+    left = true;
+  });
+  room.host.close();
+  await until(() => left);
+  expect(room.audits).toEqual([{ ok: true, midway: true }]);
+});
+
 it("방장이 나가기 직전에 보내 답을 듣지 못한 수가 있어도 기록에는 문제가 없다", async () => {
   const room = await openRoom();
   await room.start();

@@ -1,6 +1,7 @@
 import type { Card } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
+import { KEY_ASK_MS } from "./clock";
 import { type FairDevice, groupOf, PROOF_DEFER_MS } from "./device";
 import { network } from "./device-fixture";
 import {
@@ -13,7 +14,7 @@ import {
   checkOnecardReplay,
   isOnecardReshuffle,
   ONECARD_CARDS,
-  ONECARD_SHOWN_WAIT_MS,
+  ONECARD_SHOWN_ASKS,
   OnecardDeck,
   type OnecardDraw,
   type OnecardLogged,
@@ -322,8 +323,13 @@ describe("다시 섞기와 뽑기에서 방장 부정을 그 자리에서 막는
     await net.settle();
     // 카드를 낸 열쇠가 늦게 올 수 있어 바로 짚지 않는다.
     expect(net.incidents[1]).toEqual([]);
-    net.clock.advance(ONECARD_SHOWN_WAIT_MS);
-    await net.settle();
+    // 다시 청해도 방장은 열어 주지 않고 게임만 이어 간다.
+    for (let ask = 0; ask <= ONECARD_SHOWN_ASKS; ask++) {
+      expect(net.incidents[1]).toEqual([]);
+      net.clock.advance(KEY_ASK_MS);
+      await net.settle();
+      net.decks[1]?.heardHost();
+    }
     expect(net.incidents[1]).toEqual([
       {
         seat: 0,

@@ -247,6 +247,13 @@ export interface KitFairSeat {
   restoreSent?(cards: readonly string[]): void;
   /** 시드가 공개됐다: 첫 판 섞기에 낀다(시드로 판을 정하는 판). 없으면 할 일이 없다 */
   start?(): void;
+  /** 끝 기록 뒤에 방장의 화면이 왔다. 그 화면은 게임에 쓰지 않는다. 다시 섞는 게임(원카드)만 둔다 */
+  heardHost?(): void;
+  /**
+   * 도중에 다시 섞은 카드가 모두에게 열린 카드였는지 다 볼 때까지 기다린다. 다 보지 못했으면 false. `gone`은 방장이
+   * 나가면 끝난다. 다시 섞는 게임(원카드)만 둔다
+   */
+  whenRefillsShown?(gone: Promise<unknown>): Promise<boolean>;
   /**
    * 화면을 붙잡아 두고 방장 아닌 다른 기기의 열쇠를 마지막으로 기다린 시각(`Clock.now`). 외침 통로가 있는 게임만 둔다
    */

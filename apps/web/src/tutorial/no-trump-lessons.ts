@@ -6,9 +6,12 @@
  * 돈을 묻는 문제의 답은 엔진의 점수 셈으로 정해진다. 나머지 문제는 세 턴이 남고 다섯 손이 보이는 판(no-trump-boards.ts)이고, 정답이
  * 하나인지는 시험이 끝까지 읽어 확인한다.
  */
-import { subj } from "@/lib/josa";
+import { SUIT_SYMBOL } from "@/game/terms";
+import { ro, subj } from "@/lib/josa";
+import { signedGrouped } from "@/lib/signed";
 
 import { answerSlots, shuffledOrder } from "./answer-slots";
+import { sortedHand } from "./basics";
 import { exampleRecord, openQuiz, resultLine } from "./endgame-lessons";
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
@@ -19,6 +22,7 @@ import {
   type NoTrumpConcept,
   type NoTrumpProblem,
 } from "./no-trump-boards";
+import { BID_HANDS, type BidHandId } from "./no-trump-hands";
 import { type AsksStandard, asStandard } from "./standard-rules";
 
 /** 정답 화면 자리를 정하는 씨앗이기도 하다(`placer`) */
@@ -71,9 +75,97 @@ const dealOption = ({ points }: MoneyProblem, deal: Deal) =>
     ? DEALS[deal]
     : `${DEALS[deal]}, ${points[deal]}장`;
 
+/* ---------- 무엇을 부를까 ---------- */
+
+/**
+ * 고수 컴퓨터끼리 두 갈래로 둔 600판(묶음 둘)의 결과. 시험이 기록(no-trump-pairs-a·b.json)과 견준다. `money`는 주공이 한 판에
+ * 주고받은 돈의 평균을 화면의 돈으로 적은 것이다
+ */
+export const NO_TRUMP_MEASURED = {
+  flatHigh: {
+    front: { won: 488, runs: 45, money: 128 },
+    back: { won: 507, runs: 85, money: 81 },
+  },
+  longBack: {
+    front: { won: 519, runs: 84, money: 173 },
+    back: { won: 596, runs: 303, money: 211 },
+  },
+  longAlone: {
+    front: { won: 335, runs: 21, money: 38 },
+    back: { won: 537, runs: 91, money: 86 },
+  },
+  friendLong: {
+    front: { won: 510, runs: 46, money: 112 },
+    back: { won: 591, runs: 203, money: 143 },
+  },
+  friendShort: {
+    front: { won: 229, runs: 2, money: -71 },
+    back: { won: 509, runs: 48, money: 59 },
+  },
+} as const satisfies Record<string, { front: Arm; back: Arm }>;
+type Arm = { won: number; runs: number; money: number };
+
+/** 표의 한 줄: 이긴 판, 런, 주공의 돈. 좁은 칸에서 「6장 이상」이 갈리지 않게 줄바꿈 없는 빈칸으로 잇는다 */
+const armRow = (name: string, { won, runs, money }: Arm) => [
+  name.replace("장 ", "장\xa0"),
+  String(won),
+  String(runs),
+  signedGrouped(money),
+];
+const ARM_COLUMNS = ["이긴 판", "런", "돈"];
+const ARM_CAPTION =
+  "고수 컴퓨터끼리 표준 규칙의 공약 13으로 600판씩 둔 결과예요. 돈은 주공이 한 판에 주고받은 화면의 돈(점수의 10배) 평균이에요.";
+const LONG_NOTE =
+  "평균이라 패마다 다를 수 있어요. 세 판에 한 판쯤은 노기루다로 했을 때 돈이 더 많았어요.";
+
+/**
+ * 처음 받은 열 장으로 두 공약을 해 봤을 때 주공의 돈이 더 많았던 쪽과 그쪽이 이긴 판. 네 보기의 참과 거짓은 모두 바로 그 패로 잰
+ * 기록(no-trump-hands-a·b.json)에서 나온다. 재 보지 않은 부름은 보기로 두지 않는다.
+ * 노프렌드로 할지 묻는 문제는 없다: 재 본 패의 차이가 기준(두 묶음 모두 표준 오차의 세 배)에 못 미쳤다
+ */
+export interface BidProblem {
+  hand: BidHandId;
+  right: BidAnswer;
+  explain: string;
+}
+/** 돈이 더 많았던 쪽(앞은 노기루다, 뒤는 가장 많은 무늬를 기루다로)과, 이긴 판이 비슷했는지 그쪽이 훨씬 많았는지 */
+export type BidAnswer = `${"front" | "back"}${"Close" | "More"}`;
+
+/** 600판에서 이긴 판의 차이가 이만큼까지면 비슷하다고 말한다 */
+export const CLOSE_WINS = 30;
+
+export const bidOptions = ({
+  hand,
+}: Pick<BidProblem, "hand">): Record<BidAnswer, string> => {
+  const back = `기루다 ${SUIT_SYMBOL[BID_HANDS[hand].kiruda]}`;
+  return {
+    frontClose: "노기루다, 이긴 판은 비슷함",
+    frontMore: "노기루다, 이긴 판도 많음",
+    backClose: `${back}, 이긴 판은 비슷함`,
+    backMore: `${back}, 이긴 판도 많음`,
+  };
+};
+
+/** 하나를 풀고 다른 하나를 짐작하지 않게 떨어뜨려 놓는다: 앞의 것은 긴 무늬를 말하는 두 쪽 뒤, 뒤의 것은 「노프렌드가 드문 까닭」 뒤 */
+export const BID_PROBLEMS = [
+  {
+    hand: "flat",
+    right: "frontClose",
+    explain:
+      "가장 많은 무늬도 세 장이고, A·K·조커가 모두 다섯 장이에요. 기루다로 할 만큼 긴 무늬가 없어서, 이긴 판이 노기루다 528판, 기루다 535판으로 비슷했어요. 그래서 이겼을 때 2배를 받는 노기루다의 돈이 더 많았어요.",
+  },
+  {
+    hand: "long",
+    right: "backMore",
+    explain:
+      "◆가 A와 K까지 여섯 장이에요. ♥A와 마이티인 ♠A로 선을 되찾을 수 있어서, 정석대로면 노기루다를 걸 만해요. 하지만 이긴 판이 노기루다 455판, 기루다 593판이었어요. 런도 ◆를 기루다로 했을 때 더 많아서 돈도 더 많았어요.",
+  },
+] as const satisfies readonly BidProblem[];
+
 /* ---------- 쪽 ---------- */
 
 export const NO_TRUMP_MONEY_DATA = new Map<Step, MoneyProblem>();
+export const NO_TRUMP_BID_DATA = new Map<Step, BidProblem>();
 export const NO_TRUMP_DATA = new Map<
   Step,
   { problem: NoTrumpProblem; page: NoTrumpConcept | "mixed" }
@@ -88,6 +180,7 @@ function placer(): Place {
   const slots = answerSlots(NO_TRUMP_LESSON_ID, [
     ...MONEY_PROBLEMS.map(() => Object.keys(DEALS).length),
     ...plays.map((p) => Object.keys(p.lines).length),
+    ...BID_PROBLEMS.map((p) => Object.keys(bidOptions(p)).length),
   ]);
   let next = 0;
   return (options, answer) => {
@@ -122,6 +215,24 @@ function moneyStep(problem: MoneyProblem, place: Place): Step {
     explain,
   };
   NO_TRUMP_MONEY_DATA.set(step, problem);
+  return step;
+}
+
+function bidStep(problem: BidProblem, place: Place): Step {
+  const { hand, right, explain } = problem;
+  const { cards, kiruda } = BID_HANDS[hand];
+  const options = bidOptions(problem);
+  const placed = place(Object.values(options), options[right]);
+  const step: Step = {
+    kind: "quiz",
+    question: `처음 받은 열 장이에요. 고수 컴퓨터끼리 이 패로 표준 규칙의 공약 13을 노기루다와 기루다 ${ro(SUIT_SYMBOL[kiruda])} 600판씩 뒀어요. **주공의 돈이 평균 더 많았던 쪽과, 그쪽이 이긴 판 수로 맞는 것은 무엇일까요?** ${CLOSE_WINS}판 안의 차이는 비슷한 것으로 봐요.`,
+    cards: sortedHand(cards, kiruda),
+    options: placed,
+    answer: placed.indexOf(options[right]),
+    placed: PLACED,
+    explain,
+  };
+  NO_TRUMP_BID_DATA.set(step, problem);
   return step;
 }
 
@@ -215,6 +326,7 @@ function buildSteps(): Step[] {
         `이 판의 기루다는 ◆이고, 나는 주공이에요. 지금까지 나온 점수 카드는 모두 여당이 얻었어요. 프렌드인 지호가 ♣9로 이기고 있어요. ♠8을 버리면 내 손에는 이길 카드만 남아요. 다음 턴에 지호가 ♣10을 내면, 버릴 카드가 없으니 ◆8로 간을 쳐요. 마지막 턴은 마이티로 이겨요. ${endOf("run", "S8")}`,
         `◆8로 이 턴에 간을 치면 우리 편이 이기고 있던 턴에 기루다를 쓴 거예요. 마지막 턴에는 남긴 ♠8이 민준의 ♠K에 져요. 마이티를 먼저 써도 ♠8이 남는 것은 같아요. ${endOf("run", "D8")}`,
         "같은 편이 이기고 있으면 질 카드를 먼저 버리고, 이길 카드는 뒤에 남겨요. 내가 선이면 같은 편이 이길 수 있는 무늬를 내요. 그 턴에 상대의 높은 카드까지 나오면 뒤의 턴도 이기기 쉬워요.",
+        "런의 2배는 공약을 지켰을 때만 붙어요. 공약을 놓치면 돈을 받지 못하고 내야 해요. 그래서 런을 노리기 전에 공약을 놓칠 위험이 얼마나 되는지도 따져 봐요.",
       ],
       record: shown("run"),
     },
@@ -242,21 +354,109 @@ function buildSteps(): Step[] {
     ...NO_TRUMP_MIXED.map((p) => openStep(p, "mixed", place)),
     {
       kind: "explain",
+      title: "노기루다가 나았던 패",
+      body: [
+        "공약을 부를 때는 내 열 장만 보여요. 그래서 고수 컴퓨터끼리 같은 패로 한 번은 노기루다를, 한 번은 가장 많은 무늬를 기루다로 부르며 비교해 봤어요. 모두 공약 13이라, 더 높은 공약에서도 그런지는 몰라요.",
+        "**A와 K, 조커를 모두 더해 다섯 장 이상이고 가장 많은 무늬도 네 장 이하인 패는, 노기루다로 했을 때 주공의 돈이 평균 더 많았어요.** 이런 패는 150번에 한 번쯤 와요.",
+        "이긴 판은 조금 적었지만, 이겼을 때 받는 돈이 2배라서 평균이 높아졌어요.",
+        "가장 많은 무늬가 다섯 장이거나, 네 장 이하여도 A·K·조커가 서너 장뿐인 패도 비교해 봤어요. 노기루다가 낫다는 뚜렷한 결과는 없었어요. 그런 패는 「공약 어림하기」에서 배운 대로 가장 많은 무늬를 기루다로 봐요.",
+      ],
+      table: {
+        caption: ARM_CAPTION,
+        columns: ["부른 것", ...ARM_COLUMNS],
+        rows: [
+          armRow("노기루다", NO_TRUMP_MEASURED.flatHigh.front),
+          armRow("기루다", NO_TRUMP_MEASURED.flatHigh.back),
+        ],
+        note: "평균이라 패마다 다를 수 있어요. 600판 가운데 239판은 기루다로 했을 때 돈이 더 많았어요.",
+      },
+    },
+    {
+      kind: "explain",
+      title: "긴 무늬는 기루다로",
+      body: [
+        "「공약 어림하기」에서는 한 무늬가 길고 높으면서 선을 되찾아 올 카드가 여럿일 때 노기루다를 거는 것이 정석이라고 배웠어요. 되찾아 올 카드는 다른 무늬의 A나 마이티·조커예요.",
+        "한 무늬가 A와 K까지 여섯 장 이상인 패는 대부분 그런 카드가 한 장 이하예요. 이런 패로 비교해 보니, **긴 무늬를 기루다로 했을 때 주공의 돈이 평균 더 많았어요.** 노기루다로는 상대에게 넘어간 선을 되찾기 어려워서 진 판이 많았어요.",
+        "긴 무늬가 ♠인 패는 비교하지 않았어요. 기루다가 ♠이면 마이티가 ◆A로 바뀌기 때문이에요.",
+      ],
+      table: {
+        caption: ARM_CAPTION,
+        columns: ["부른 것", ...ARM_COLUMNS],
+        rows: [
+          armRow("노기루다", NO_TRUMP_MEASURED.longAlone.front),
+          armRow("기루다", NO_TRUMP_MEASURED.longAlone.back),
+        ],
+        note: LONG_NOTE,
+      },
+    },
+    {
+      kind: "explain",
+      title: "되찾아 올 카드가 여럿이어도",
+      body: [
+        "이번에는 정석대로, 긴 무늬에 선을 되찾아 올 카드도 두 장 이상인 드문 패예요. 노기루다로도 대부분 이겼어요. 하지만 기루다로 하면 절반이 런이었어요. 런도 2배라서, **주공의 돈은 기루다로 했을 때 평균 더 많았어요.**",
+        "긴 무늬가 있으면서 A·K·조커도 모두 다섯 장 이상이면 어느 쪽이 나은지 뚜렷하지 않았어요.",
+        "고수 컴퓨터가 노기루다로 두는 솜씨가 모자랐을 수도 있어요. 사람끼리 두면 결과가 다를 수 있어요.",
+      ],
+      table: {
+        caption: ARM_CAPTION,
+        columns: ["부른 것", ...ARM_COLUMNS],
+        rows: [
+          armRow("노기루다", NO_TRUMP_MEASURED.longBack.front),
+          armRow("기루다", NO_TRUMP_MEASURED.longBack.back),
+        ],
+        note: LONG_NOTE,
+      },
+    },
+    bidStep(BID_PROBLEMS[0], place),
+    {
+      kind: "explain",
+      title: "노프렌드가 드문 까닭",
+      body: [
+        "프렌드의 정석에서는 마이티·조커·기루다 A를 모두 쥐면 노프렌드도 고를 수 있다고 배웠어요. 이런 패로 비교해 보니, **프렌드를 불렀을 때 주공의 돈이 평균 더 많았어요.** 기루다가 여섯 장 이상이어도 그랬어요.",
+        "프렌드로는 기루다 K를 불렀어요. 기루다 K가 이미 나에게 있으면 다른 무늬의 A를 불렀어요.",
+        "프렌드가 없으면 프렌드가 이겨 줄 턴이 없어지고, 야당은 네 사람으로 늘어요. 그래서 이긴 판과 런이 모두 줄었어요. 졌을 때는 네 사람 몫을 혼자 내요.",
+        "고수 컴퓨터끼리 선거부터 둔 4,000판에서도 노프렌드는 13판뿐이었어요.",
+      ],
+      table: {
+        caption: `${ARM_CAPTION} 장수는 바닥 카드를 묻은 뒤의 기루다예요.`,
+        columns: ["프렌드", ...ARM_COLUMNS],
+        rows: [
+          armRow("6장 이상, 없음", NO_TRUMP_MEASURED.friendLong.front),
+          armRow("6장 이상, 있음", NO_TRUMP_MEASURED.friendLong.back),
+          armRow("5장 이하, 없음", NO_TRUMP_MEASURED.friendShort.front),
+          armRow("5장 이하, 있음", NO_TRUMP_MEASURED.friendShort.back),
+        ],
+        note: "평균이라 패마다 다를 수 있어요. 기루다가 여섯 장 이상일 때는 600판 가운데 222판이 혼자 했을 때 돈이 더 많았어요.",
+      },
+    },
+    bidStep(BID_PROBLEMS[1], place),
+    {
+      kind: "explain",
       title: "2배가 더 붙는 방",
       body: [
-        "방의 옵션에 따라 2배가 붙는 판이 더 있어요. 표준 규칙에서는 꺼져 있어요.",
+        "방의 옵션에 따라 2배가 붙는 판이 더 있어요. 표준 규칙에서는 꺼져 있어요. 앞의 비교는 표준 규칙으로 한 것이라, 이런 방에서는 결과가 다를 수 있어요.",
         "**노프렌드 2배**가 켜진 방에서는 주공이 프렌드를 부를 때 노프렌드로 정하고 이기면 야당 한 사람이 내는 돈도 2배예요. 네 사람 몫에 2배가 겹쳐서, 프렌드가 있을 때의 4배를 받아요.",
         "백런은 야당이 점수 카드를 공약 장수만큼, 또는 그보다 많이 가져간 판이에요. 몇 장부터 백런인지는 방마다 달라요. **백런 2배**가 켜진 방에서는 이때 여당이 내는 돈이 2배예요. 이런 방에서는 이미 진 판이어도 여당이 한 장이라도 더 가져와 백런을 피할 까닭이 있어요.",
       ],
     },
     {
       kind: "explain",
-      title: "한눈에 정리",
+      title: "정리: 무엇을 부를까",
       body: [
         "**돈은** 노기루다나 런으로 이기면 2배예요. 노프렌드는 이겨도 져도 주공이 네 사람 몫을 받거나 내요.",
+        "아래는 고수 컴퓨터끼리 표준 규칙의 공약 13으로 둔 판의 평균이에요.",
+        "**노기루다는** A·K·조커를 모두 더해 다섯 장 이상이고 가장 많은 무늬도 네 장 이하일 때 나았어요. ♠ 말고 다른 무늬가 A와 K까지 여섯 장 이상이면 그 무늬를 기루다로 하는 쪽이 나았어요.",
+        "**그 밖의 패는** 「공약 어림하기」에서 배운 대로 가장 많은 무늬를 기루다로 봐요.",
+        "**프렌드는** 마이티·조커·기루다 A를 모두 쥐었을 때도 부르는 쪽이 나았어요.",
+      ],
+    },
+    {
+      kind: "explain",
+      title: "정리: 어떻게 둘까",
+      body: [
         "**노기루다의 주공이면** 다른 사람에게 없는 무늬의 카드로 이겨요. 져야 할 턴은 먼저 지고, 선을 되찾을 카드를 남겨요.",
         "**노기루다의 야당이면** 나에게만 남은 무늬의 카드로 이겨요. 그런 카드가 없으면 주공에게 없고 같은 야당이 이길 수 있는 무늬를 내서 선을 넘겨요.",
-        "**런을 할 때는** 질 카드를 같은 편이 이기는 턴에 버려요. **런을 막을 때는** 이길 카드를 끝까지 남겨요. 같은 야당이 이기고 있고 내 뒤에 이길 여당이 없으면 점수 카드를 실어요.",
+        "**런을 할 때는** 질 카드를 같은 편이 이기는 턴에 버려요. 런을 노릴 때는 공약을 놓칠 위험도 함께 따져요. **런을 막을 때는** 이길 카드를 끝까지 남겨요. 같은 야당이 이기고 있고 내 뒤에 이길 여당이 없으면 점수 카드를 실어요.",
       ],
     },
   ];

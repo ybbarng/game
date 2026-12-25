@@ -23,5 +23,14 @@ const SOURCES: Record<string, string> = import.meta.glob(
 /** 소스 지문(주석·빈 줄을 뺀 코드만 센다, 공용 `sourceHash`) */
 export const noTrumpPairsSourceHash = () => sourceHash(SOURCES);
 
+/** 「무엇을 부를지」 문제의 기록(no-trump-hands-a.json·no-trump-hands-b.json)은 위의 것에 문제의 패와 그 재는 법을 더한다 */
+const HANDS: Record<string, string> = import.meta.glob(
+  ["./no-trump-hands.ts", "./no-trump-hands-suite.ts"],
+  { query: "?raw", import: "default", eager: true },
+);
+export const noTrumpHandsSourceHash = () =>
+  sourceHash({ ...SOURCES, ...HANDS });
+export const noTrumpHandsSourceCount = () => Object.keys(HANDS).length;
+
 /** 지문에 든 소스 파일 수(경로를 잘못 적으면 줄어든다) */
 export const noTrumpPairsSourceCount = () => Object.keys(SOURCES).length;

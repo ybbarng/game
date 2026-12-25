@@ -3,12 +3,12 @@
  * 전부 다시 재는 대신(묶음 하나에 한 시간이 넘는다) 자리마다 판을 뽑아 다시 두고 기록과 똑같은지 본다:
  * `ONLY=basics pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/tutorial/restamp.strength.ts`
  * `UPDATE=1`을 주면 뽑은 판이 모두 같을 때만 지문을 갈아 끼운다(잰 값은 그대로 둔다). 지문을 손으로 고치지 않는다.
- * 한 판이라도 다르면 컴퓨터의 수가 달라진 것이니 그 기록의 bench로 다시 잰다. `ONLY`는 basics·bid·lead·power·joker 가운데 하나이고 없으면 모두다.
+ * 한 판이라도 다르면 컴퓨터의 수가 달라진 것이니 그 기록의 bench로 다시 잰다. `ONLY`는 basics·bid·lead·power·joker·notrump 가운데 하나이고 없으면 모두다.
  *
  * 뽑는 자리는 결과를 보고 고르지 않게 씨앗(`SAMPLE.seed`)으로 정한다: 기록을 앞·가운데·뒤 셋으로 나눠 두 판씩.
  * - 초급 2·3 장면(basics-bench.json)은 몇 분이면 되어 뽑지 않고 모두 다시 고른다.
  * - 공약 표(bid-rounds·bid-cells)는 칸마다 뽑아 다시 두고, 칸을 채운 씨앗의 차례는 모두 다시 맞춰 본다.
- * - 두 갈래 비교(lead-pairs·power-pairs·joker-pairs)는 자리마다 뽑아 다시 두고, 바로 앞 판까지의 씨앗이 여전히 맞지 않는 패인지도 본다.
+ * - 두 갈래 비교(lead-pairs·power-pairs·joker-pairs·no-trump-pairs)는 자리마다 뽑아 다시 두고, 바로 앞 판까지의 씨앗이 여전히 맞지 않는 패인지도 본다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -40,6 +40,13 @@ import {
   playPair,
   SITUATION_IDS,
 } from "./lead-pairs-suite";
+import { noTrumpPairsSourceHash } from "./no-trump-pairs-hash-suite";
+import {
+  NO_TRUMP_IDS,
+  NO_TRUMP_PAIRS,
+  type NoTrumpPair,
+  playNoTrump,
+} from "./no-trump-pairs-suite";
 import { powerPairsSourceHash } from "./power-pairs-hash-suite";
 import {
   findSpots,
@@ -254,6 +261,40 @@ describe("마이티 단원 기록: 뽑은 판을 다시 두면 기록과 같다"
         `joker-pairs-${group}`,
         jokerPairsSourceHash(),
         `뽑은 ${played}판(두 갈래)과 조커가 있는 곳이`,
+      );
+    },
+    HOURS,
+  );
+
+  it.runIf(!ONLY || ONLY === "notrump").each(GROUPS)(
+    "노기루다·노프렌드·런 묶음 %s",
+    (group) => {
+      const { pairs }: { pairs: Record<string, NoTrumpPair[]> } = read(
+        `no-trump-pairs-${group}`,
+      );
+      expect(Object.keys(pairs)).toEqual(NO_TRUMP_IDS);
+      let played = 0;
+      const differs: string[] = [];
+      for (const id of NO_TRUMP_IDS) {
+        const list = pairs[id] as NoTrumpPair[];
+        for (const i of sampleIndexes(list.length, `${group}${id}`)) {
+          const want = list[i] as NoTrumpPair;
+          const from = list[i - 1]?.[0] ?? NO_TRUMP_PAIRS.firstSeed[group] - 1;
+          for (let seed = from + 1; seed < want[0]; seed++)
+            if (playNoTrump(id, seed))
+              differs.push(`${id} ${seed}: 기록에 없는 판`);
+          const now = playNoTrump(id, want[0]);
+          if (now?.join() !== want.join())
+            differs.push(`${id} 기록 ${want}, 지금 ${now ?? "맞지 않는 패"}`);
+          played += 2;
+        }
+      }
+      expect(differs).toEqual([]);
+      // 솜씨와 선거부터 둔 판은 센 수만 남아 있어 뽑을 수 없다. 같은 고수가 같은 엔진으로 두므로 위의 판이 같으면 그대로 둔다
+      restamp(
+        `no-trump-pairs-${group}`,
+        noTrumpPairsSourceHash(),
+        `뽑은 ${played}판(두 갈래)이`,
       );
     },
     HOURS,

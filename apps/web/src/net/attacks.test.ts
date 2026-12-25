@@ -6,6 +6,7 @@ import { type Action, presetRules } from "@game/mighty-engine";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { mightyRoomKit } from "@/game/mighty-fair-table";
+import { hostSeesAnswer, resultOf, waitLonger } from "./fold-start-fixture";
 import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import type { HostMessage } from "./protocol";
@@ -88,7 +89,8 @@ describe("방장이 고친 경우", () => {
       guests: Map<number, { secret: string | null }>;
     };
     internals.waitForReveals = async () => {
-      for (const g of internals.guests.values()) g.secret = null;
+      // null이면 값을 내지 않은 사람으로 보고 자리를 비운다
+      for (const g of internals.guests.values()) g.secret = "";
     };
   }
 
@@ -360,23 +362,43 @@ describe("참가자가 고친 경우", () => {
     host.close();
   });
 
-  it("B8: 약속과 다른 비밀 값을 내도 시작이 막히지 않는다", async () => {
-    const { host, a } = await room();
+  it("B8: 약속과 다른 비밀 값을 내면 내지 않은 것으로 치고, 다른 친구가 있으면 그 사람 없이 시작한다", async () => {
+    const { net, host, a, fingerprint } = await room();
+    const b = new GuestRoom({
+      kit: mightyRoomKit,
+      transport: net.join("b"),
+      clock,
+      name: "영희",
+      token: null,
+      hostFingerprint: fingerprint,
+      testRandom: random.guest(1),
+    });
+    await until(() => b.seat === 2 && b.lobby !== null);
     // 철수가 약속과 다른 값을 공개한다.
     (a as unknown as { secret: string }).secret = "약속과 다른 값";
-    let started = false;
-    void host.start().then(() => {
-      started = true;
-    });
-    // 틀린 값은 안 낸 것으로 친다. 시계를 옮기지 않으면 기다리기만 한다.
-    for (let i = 0; i < 50; i++) await flush();
-    expect(started).toBe(false);
-    // 기다리는 시간(300ms)이 지나면 그 값 없이 시작한다.
-    while (!started) {
-      clock.advance(100);
-      await flush();
-    }
-    expect(host.match).not.toBeNull();
+    const starting = host.start();
+    await hostSeesAnswer({ host, clock }, 2);
+    clock.advance(400);
+    await starting;
+    expect(host.lobby().seats.map((s) => s.kind)).toEqual([
+      "host",
+      "bot",
+      "guest",
+      "bot",
+      "bot",
+    ]);
+    host.close();
+  });
+
+  it("B8: 하나뿐인 친구가 약속과 다른 비밀 값을 내면 기다리고, 내보내면 시작을 멈춘다", async () => {
+    const { host, a } = await room();
+    (a as unknown as { secret: string }).secret = "약속과 다른 값";
+    const starting = resultOf(host.start());
+    await until(() => host.told);
+    await waitLonger(clock);
+    expect(host.match).toBeNull();
+    host.kick(1);
+    expect(await starting).toBe("철수를 내보내 게임을 시작하지 못했어요.");
     host.close();
   });
 });

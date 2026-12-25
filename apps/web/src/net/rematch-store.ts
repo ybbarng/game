@@ -7,16 +7,21 @@ import { create } from "zustand";
 interface RematchState {
   /**
    * 지금 들어가 있는 온라인 방에서 내 역할. 방 밖(혼자 하기·다시 보기)이면 null. `left`는 연결이 막힌 사이 나를 두고 새
-   * 게임이 시작된 참가자다
+   * 게임이 시작된 참가자, `kicked`는 결과 화면을 보는 사이 방장이 내보낸 참가자다
    */
-  role: "host" | "guest" | "left" | null;
+  role: "host" | "guest" | "left" | "kicked" | null;
+  /** 자리를 잃었지만 방장이 다음 게임에 부른다 */
+  again: boolean;
   /** 방장: 지금은 한 판 더를 시작할 수 없다(친구가 들어와야 하는 게임인데 이어진 친구가 없다) */
   blocked: boolean;
   /** 방장: 한 판 더를 시작하는 중(참가자 약속을 모으고 새로 섞는 동안) */
   busy: boolean;
   /** 방장: 한 판 더를 시작한다 */
   start: (() => void) | null;
-  /** 방장: 첫 판을 나누는 중(`dealing`)이거나 친구가 빠져 시작하지 못했다(`stopped`, 까닭은 `text`) */
+  /**
+   * 방장: 첫 판을 나누는 중(`dealing`)이거나 친구가 빠져 시작하지 못했다(`stopped`, 까닭은 `text`). 시작을 알렸는데 답한
+   * 친구가 없으면 `dealing`에도 `text`가 있다(`HostRoom.silentFriends`)
+   */
   waiting: {
     why: "dealing" | "stopped";
     text: string | null;
@@ -32,6 +37,7 @@ interface RematchState {
 
 const OUT = {
   role: null,
+  again: false,
   blocked: false,
   busy: false,
   start: null,

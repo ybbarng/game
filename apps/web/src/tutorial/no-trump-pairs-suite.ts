@@ -220,9 +220,15 @@ export function nextFriend(kiruda: Suit, known: readonly Card[]): Card | null {
 }
 
 /** 그 씨앗의 패가 자리에 맞으면 두 갈래를 끝까지 둔다. 맞지 않으면 null */
-export function playNoTrump(id: NoTrumpId, seed: number): NoTrumpPair | null {
-  const situation: NoTrumpSituation = NO_TRUMP_SITUATIONS[id];
-  const dealt = dealtHand(seed);
+export const playNoTrump = (id: NoTrumpId, seed: number) =>
+  playSituation(NO_TRUMP_SITUATIONS[id], seed, dealtHand(seed));
+
+/** 나눠 준 패가 자리에 맞으면 두 갈래를 끝까지 둔다. 내 손을 정해 두고 나머지만 다시 나눈 판도 넘길 수 있다 */
+export function playSituation(
+  situation: NoTrumpSituation,
+  seed: number,
+  dealt: Dealt,
+): NoTrumpPair | null {
   const { preset } = dealt;
   let arms: [MatchState, MatchState];
   if (situation.kind === "goal") {
@@ -281,6 +287,41 @@ export function measureNoTrump(
       return [id, pairs];
     }),
   );
+}
+
+/** 갈래마다 주공이 받은 돈의 평균·이긴 판·런·여당의 점수 카드 평균과, 돈의 차(앞 − 뒤)와 표준 오차 */
+export function moneyStats(pairs: readonly NoTrumpPair[]) {
+  const n = pairs.length;
+  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / n;
+  const diffs = pairs.map((p) => p[3] - p[4]);
+  const diff = mean(diffs);
+  const arm = (points: 1 | 2, money: 3 | 4) => ({
+    money: mean(pairs.map((p) => p[money])),
+    points: mean(pairs.map((p) => p[points])),
+    // 돈 0은 공약과 똑같이 가져온 판이다(진 판은 늘 낸다)
+    won: pairs.filter((p) => p[money] >= 0).length,
+    runs: pairs.filter((p) => p[points] === 20).length,
+  });
+  return {
+    n,
+    diff,
+    se: Math.sqrt(
+      diffs.reduce((sum, d) => sum + (d - diff) ** 2, 0) / (n - 1) / n,
+    ),
+    front: arm(1, 3),
+    back: arm(2, 4),
+  };
+}
+
+/** 가르칠 만큼 뚜렷한가: 두 묶음의 돈의 차가 모두 표준 오차의 세 배를 넘고 방향이 같다 */
+export function richerSide(
+  a: readonly NoTrumpPair[],
+  b: readonly NoTrumpPair[],
+): "front" | "back" | null {
+  const [x, y] = [moneyStats(a), moneyStats(b)];
+  if (![x, y].every((s) => Math.abs(s.diff) > 3 * s.se)) return null;
+  if (x.diff > 0 && y.diff > 0) return "front";
+  return x.diff < 0 && y.diff < 0 ? "back" : null;
 }
 
 /* ---------- 고수의 솜씨 ---------- */

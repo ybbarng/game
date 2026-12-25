@@ -191,6 +191,8 @@ const FORMULA_LINES: Record<string, string> = {
 /** 표 없이 글로만 된 설명 쪽. 여기 없는 쪽에서 표가 빠지면 실패한다 */
 const NO_TABLE = [
   "한눈에 정리",
+  "정리: 무엇을 부를까",
+  "정리: 어떻게 둘까",
   "프렌드 카드가 있을 수 있는 사람",
   "확실한 것과 짐작",
   "실패해도 노리는 까닭",
@@ -251,6 +253,23 @@ for (const entry of RECORD_LESSONS)
     await finishRecordLesson(page, entry);
   });
 
+/** 수를 견주는 표가 있는 쪽이면 두 폭에서, 그리고 글꼴이 넓은 기기(CI)처럼 넓혀서도 표가 상자 안에 든다(2026-12-25) */
+async function numberTableFits(page: Page, has: boolean, what: string) {
+  const table = page.locator("[data-number-table] table");
+  await expect(table).toHaveCount(has ? 1 : 0);
+  if (!has) return;
+  await atBothWidths(page, async (size) => {
+    expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
+  });
+  await widenText(table);
+  expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
+  // 표가 있는 쪽이 이어지면 같은 요소를 다시 써서, 키운 글자가 다음 쪽에 남는다
+  await table.evaluate((el) => {
+    for (const e of [el, ...el.querySelectorAll<HTMLElement>("*")])
+      (e as HTMLElement).style.fontSize = "";
+  });
+}
+
 /** 지난 턴 기록 표로 푸는 단원을 쪽마다 보며 끝까지 푼다 */
 async function finishRecordLesson(
   page: Page,
@@ -300,6 +319,8 @@ async function finishRecordLesson(
         fullPage: true,
       });
     });
+    if (step.kind !== "mission")
+      await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain")
       suitsChecked += await gluedAtAnyWidth(page, step.title, what);
     if (step.kind === "quiz") {
@@ -439,8 +460,6 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       ).toBeVisible();
       return;
     }
-    const table = page.locator("[data-number-table] table");
-    await expect(table).toHaveCount(step.table ? 1 : 0);
     // 「방마다 다른 규칙」은 방 화면과 같은 규칙 목록을 보인다
     const rules = page.locator("[data-rule-list] dl > div");
     await expect(rules).toHaveCount(step.room?.diffs.length ?? 0);
@@ -449,19 +468,13 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
     await atBothWidths(page, async (size) => {
-      if (step.table)
-        expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
       if (step.kind === "explain") await breaksAtWords(page, `${what} ${size}`);
       await page.screenshot({
         path: shotPath(lesson.id, i + 1, size),
         fullPage: true,
       });
     });
-    if (step.table) {
-      // 이 맥에서 들어맞던 표가 글꼴이 넓은 기기(CI)에서 상자를 넘었다(2026-12-25)
-      await widenText(table);
-      expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
-    }
+    await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain") {
       if (page.viewportSize()?.width !== WIDE.width)
         await page.setViewportSize(WIDE);

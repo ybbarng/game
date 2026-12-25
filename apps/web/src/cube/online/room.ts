@@ -1513,6 +1513,7 @@ export class CubeRoom {
     this.sentTo.clear();
     this.saveSeat();
     this.saveMatch();
+    this.forgetRace();
     this.hello();
     this.emit();
   }
@@ -1566,19 +1567,38 @@ export class CubeRoom {
     session: RaceSession<CubeAct, PuzzleState>,
   ): void {
     const store = this.init.seat;
-    if (!store || this.disposed) return;
+    if (!store || this.disposed || this.isRecorded(race)) return;
     const resume = session.resumeData();
     if (!resume) return;
     const key = resumeKey(race, resume);
     if (key === this.savedRaceKey) return;
-    this.savedRaceKey = key;
     const saved: SavedRace = {
       v: 1,
       race,
       at: (this.init.wall ?? pageWallClock)() - this.init.clock.now(),
       resume,
     };
-    store.set("race", JSON.stringify(saved));
+    const text = JSON.stringify(saved);
+    store.set("race", text);
+    // 남기지 못했으면 다음에 다시 남긴다
+    this.savedRaceKey = store.get("race") === text ? key : "";
+  }
+
+  /** 결과까지 기록한 판이다 */
+  private isRecorded(race: string): boolean {
+    return this.rounds.some((r) => r.race === race);
+  }
+
+  /** 이어 갈 판이 아닌 몫을 지운다. 남겨 두면 마지막에 남기지 못한 것이 다음 새로고침까지 막는다 */
+  private forgetRace({ mine = true, bots = true } = {}): void {
+    if (mine) {
+      this.init.seat?.remove("race");
+      this.savedRaceKey = "";
+    }
+    if (bots) {
+      this.init.seat?.remove("bots");
+      this.savedBotsKey = "";
+    }
   }
 
   /** 방장: 이 기기 컴퓨터의 지금 판 몫을 남긴다(바뀌었을 때만, 방장이 새로 고쳐도 같은 약속으로 이어 가게) */
@@ -1587,6 +1607,7 @@ export class CubeRoom {
     const c = this.current;
     if (!store || !this.isHost || this.disposed || !c || c.race !== race)
       return;
+    if (this.isRecorded(race)) return;
     const bots: Record<string, RaceResume> = {};
     for (const [id, session] of c.sessions) {
       if (!BOT_ID.test(id)) continue;
@@ -1597,14 +1618,15 @@ export class CubeRoom {
       Object.entries(bots).map(([id, r]) => [id, resumeKey(race, r)]),
     );
     if (key === this.savedBotsKey) return;
-    this.savedBotsKey = key;
     const saved: SavedBots = {
       v: 1,
       race,
       at: (this.init.wall ?? pageWallClock)() - this.init.clock.now(),
       bots,
     };
-    store.set("bots", JSON.stringify(saved));
+    const text = JSON.stringify(saved);
+    store.set("bots", text);
+    this.savedBotsKey = store.get("bots") === text ? key : "";
   }
 
   /**
@@ -1948,6 +1970,8 @@ export class CubeRoom {
     const savedBots =
       this.resumeBots?.race === race.id ? this.resumeBots.bots : undefined;
     delete this.resumeBots;
+    // 끝을 보지 못하고 지나간 판의 몫
+    this.forgetRace({ mine: !resume, bots: !savedBots });
     for (const p of local) {
       const mine = p.id === this.me && p.bot === undefined;
       const botResume = p.bot !== undefined ? savedBots?.get(p.id) : undefined;
@@ -2124,6 +2148,7 @@ export class CubeRoom {
     }
     this.rounds.push({ ...record, result: final, ...(score ? { score } : {}) });
     this.saveMatch();
+    this.forgetRace();
     const s = this.state;
     if (this.isHost && s && s.race?.id === race) {
       s.status = matchOver(matchRules(s.settings), this.rounds)
@@ -2496,8 +2521,11 @@ function newMatch(now: RoomState, next: RoomState, missed: boolean): boolean {
   );
 }
 
+/** 받는 방 상태의 크기(글자). 여덟이 하는 방도 수천 자다. 탭에 남기는 값이라 정해 둔 크기만 받는다 */
+const MAX_STATE_CHARS = 50_000;
+
 /**
- * 받은 방 상태의 모양과 참가자 표를 확인한다. 방장도 남의 기기를 바꿀 수 없게:
+ * 받은 방 상태의 크기와 모양, 참가자 표를 확인한다. 방장도 남의 기기를 바꿀 수 없게:
  * - 사람은 자기 기기에서만 자기 수를 낸다(`device === id`). 새로고침으로 기기가 바뀐 사람은 이 기기가 그 되찾기를 직접
  *   확인한 새 연결만(`deviceOk`, docs/47 9-11).
  * - 컴퓨터는 아이디가 `bot숫자`이고 방장 기기가 맡는다.
@@ -2507,6 +2535,7 @@ function isRoomState(
   deviceOk: (p: RoomPlayer) => boolean,
 ): v is RoomState {
   if (typeof v !== "object" || v === null) return false;
+  if (JSON.stringify(v).length > MAX_STATE_CHARS) return false;
   const s = v as RoomState;
   if (
     !(

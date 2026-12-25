@@ -22,6 +22,7 @@ import { commitAction as yutCommit } from "@/yut/chain";
 import { yutKit } from "@/yut/kit";
 
 import { closeWhenDone } from "./close-when-done";
+import { resultOf } from "./fold-start-fixture";
 import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import { roomRandom } from "./room-random-fixture";
@@ -219,7 +220,7 @@ describe.each(GAMES)("$name: 내가 낸 약속의 답을 듣지 못한 채 끝�
       const { host, audits, send } = await openRoom(game);
       send();
       host.abandon();
-      if (again) void host.rematch();
+      if (again) void resultOf(host.rematch());
       // 시계를 보내지 않는다: 30초를 기다리지 않고 풀린다
       await until(() => audits.length > 0);
       expect(audits).toEqual([{ ok: true, unchecked: UNANSWERED_END }]);
