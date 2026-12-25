@@ -24,6 +24,7 @@ import {
 } from "@/game/terms";
 import { cn } from "@/lib/cn";
 import { ro } from "@/lib/josa";
+import { signed } from "@/lib/signed";
 
 import { CardArt } from "../card-art/CardArt";
 import { PANEL_BUTTONS, RoundEndButtons } from "../RoundEndButtons";
@@ -390,7 +391,7 @@ export function RoundResultPanel({
                 >
                   {/* 판 앞의 돈을 모르면 0으로 적지 않고 비운다 */}
                   {startMoney[seat] !== undefined &&
-                    `${delta > 0 ? "+" : ""}${shownMoney(delta)}`}
+                    signed(shownMoney(delta), 0)}
                 </td>
               </tr>
             );

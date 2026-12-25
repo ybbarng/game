@@ -75,6 +75,7 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
+import { signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { gostopDealCounts, gostopMoves } from "../card-fx";
 import { gostopRoom } from "../online";
@@ -248,7 +249,7 @@ function SettlementBox({
                   delta < 0 && "text-white/70",
                 )}
               >
-                {delta > 0 ? `+${delta}` : delta}점
+                {signed(delta, 0)}점
               </span>
             </li>
           );
@@ -456,7 +457,7 @@ export function GostopTable({
           detail:
             endedNow.settlement.winner === null
               ? "다음 판 두 배"
-              : `${(endedNow.settlement.deltas[me] ?? 0) > 0 ? "+" : ""}${endedNow.settlement.deltas[me] ?? 0}점`,
+              : `${signed(endedNow.settlement.deltas[me] ?? 0, 0)}점`,
         }
       : null;
   const outcome: Outcome | null =
