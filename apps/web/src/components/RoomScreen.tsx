@@ -820,7 +820,7 @@ export function RoomScreen<
     }
   };
 
-  /** 연결하지 못했을 때 같은 방 주소로 다시 잇는다 */
+  /** 연결하지 못했거나 다른 탭이 자리를 쓰고 있었을 때, 지금 연결을 놓고 같은 방 주소로 다시 잇는다 */
   const retry = () => {
     endRoomSession(session);
     setError(null);
@@ -943,6 +943,11 @@ export function RoomScreen<
             <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
           )}
         </LiveBox>
+        {phase === "full" && seatTaken && (
+          <ActionButton className="py-3 text-base" onClick={retry}>
+            다시 시도
+          </ActionButton>
+        )}
         {inLobby && isHost && (
           <InviteLink
             link={link}

@@ -239,6 +239,29 @@ describe("큐브 대결 손님 화면", () => {
     expect(guestSeat(ROOM).name).toBe(name);
   });
 
+  it("이름 화면에 있는 사이 다른 탭이 닫혔으면 「들어가기」로 제 자리에 들어간다", async () => {
+    const { name, hold } = await seatedBefore();
+    const screen = await openAndGiveUp();
+    hold.release();
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).toBe(name);
+  });
+
+  it("이름 화면에 있는 사이 다른 탭이 더 나아가고 닫혔으면 「들어가기」로 새 손님이 된다", async () => {
+    const { name, hold, store } = await seatedBefore();
+    const mine = Object.entries({ ...sessionStorage });
+    const screen = await openAndGiveUp();
+    store.set("match", '{"rounds":[]}');
+    hold.release();
+    for (const [key, value] of mine) sessionStorage.setItem(key, value);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).not.toBe(name);
+  });
+
   it("다른 탭에서 더 나아간 자리에는 그 탭이 닫힌 뒤에도 들어가지 않는다", async () => {
     const { hold, store } = await seatedBefore();
     const mine = Object.entries({ ...sessionStorage });
