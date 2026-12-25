@@ -111,8 +111,12 @@ describe("화투 암호화방: 고친 프로그램(부정)", () => {
       return lying && this.id === cheater && why === "deal" ? key + 1n : key;
     };
     try {
-      void host.start();
+      const started = host.start().then(
+        () => "시작함",
+        (why: Error) => why.message,
+      );
       await until(() => incidents.some((i) => i.own && i.seat !== null));
+      expect(await started).toBe("첫 판을 나누다 멈췄어요.");
     } finally {
       lying = false;
       Party.prototype.revealKey = real;

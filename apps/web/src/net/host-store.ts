@@ -2,8 +2,9 @@ import type { GroupName, HostTableSaved } from "@game/fair-play";
 
 import type { ResumeState } from "@/game/local-match";
 
+import type { FoldedNotice } from "./folded-start";
 import { packHex, unpackHex } from "./pack-hex";
-import type { Commitment, FairMessage } from "./protocol";
+import type { Commitment, FairMessage, Folded } from "./protocol";
 
 /**
  * 방장 새로고침 이어 가기. 방장 기기는 방(참가자 토큰·비밀 값·서명 열쇠)과 진행(엔진 상태·기록·컴퓨터 난수),
@@ -34,6 +35,10 @@ export interface HostSaved {
   gameNo?: number;
   /** 이 게임의 시작을 알렸다(`HostRoom.told`). 아직이면 없다 */
   told?: true;
+  /** 시드를 공개하고 첫 판을 나누는 중이다(대국은 아직 없다). 이때 새로고침하면 이어 나눌 수 없어 접는다 */
+  dealing?: true;
+  /** 바로 앞 게임을 접은 까닭(`LobbyState.folded`) */
+  folded?: FoldedNotice;
   /** 컴퓨터의 실력 단계(이것을 남기기 전 화면이 남긴 것에는 없다) */
   botLevel?: number;
   /**
@@ -61,7 +66,7 @@ export interface HostSaved {
 interface SavedEndings {
   messages: unknown[];
   /** `order`는 차례대로 보낼 `messages` 자리 */
-  seats: { seat: number; gameNo: number; commit: string; order: number[] }[];
+  seats: (Omit<SeatEnding, "messages"> & { order: number[] })[];
 }
 
 /** 한 사람에게 보낼 앞 게임의 끝 */
@@ -70,6 +75,8 @@ interface SeatEnding {
   gameNo: number;
   commit: string;
   messages: unknown[];
+  /** 첫 판을 나누다 접은 게임이면 그 까닭(보낼 끝이 없다) */
+  folded?: Folded;
 }
 
 export function packEndings(
