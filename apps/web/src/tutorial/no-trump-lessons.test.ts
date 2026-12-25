@@ -344,14 +344,15 @@ describe("돈이 커지는 판을 고르는 문제", () => {
     expect(foe.explain).toContain("야당 한 사람이 내는 돈이 2배가 돼요");
     expect(declarer.explain).toContain(`똑같이 야당 ${usual} 사람 몫을 내요`);
     expect(declarer.explain).toContain(`${alone} 사람 몫을 혼자 내요`);
-    // 런은 공약이 20이 아니어도 2배다: 20장이면 (20 − 13)의 2배
-    const run = { ...foe, points: 20 };
-    const almost = { ...foe, points: 19 };
-    const base = (points: number, paid: number, times: number) =>
-      expect(paid / times).toBe(dealPays({ ...foe, points }, "usual") / times);
-    base(20, dealPays(run, "usual"), 2);
-    expect(dealPays(run, "usual")).toBeGreaterThan(
-      dealPays(almost, "usual") + 2,
+    // 런은 공약이 20이 아니어도 2배다: 한 장마다 똑같이 늘던 돈이 20장에서만 그 2배가 된다. 노기루다면 여기에 다시 2배다
+    const won = (points: number, deal: Deal = "usual") =>
+      dealPays({ ...foe, points }, deal);
+    const step = won(19) - won(18);
+    expect(won(18) - won(17)).toBe(step);
+    expect(won(20)).toBe(2 * (won(19) + step));
+    const both = won(20, "noTrump") / (won(19) + step);
+    expect(TOLD).toContain(
+      `노기루다로 런까지 하면 2배가 두 번 겹쳐서 ${both}배예요.`,
     );
   });
 
