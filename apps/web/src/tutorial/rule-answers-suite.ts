@@ -53,6 +53,11 @@ import {
   type TrickScene,
 } from "./joker-lessons";
 import {
+  JOKER_PLAY_DATA,
+  JOKER_READ_DATA,
+  type JokerReadProblem,
+} from "./joker-play-lessons";
+import {
   FIRST_STEP_DATA,
   type FirstProblem,
   LEAD_STEP_DATA,
@@ -105,7 +110,13 @@ import { twoAnswer } from "./two-answers-suite";
 import { TWO_STEP_DATA } from "./two-lessons";
 import { VOID_STEP_DATA } from "./void-lessons";
 import type { VoidAsked } from "./void-quiz";
-import { isSuit, isTheJoker, type Wanted, Worlds } from "./void-worlds-suite";
+import {
+  BURIED,
+  isSuit,
+  isTheJoker,
+  type Wanted,
+  Worlds,
+} from "./void-worlds-suite";
 
 const STANDARD = presetRules("standard5");
 
@@ -679,6 +690,36 @@ function voidAnswer(game: RecordGame, asked: VoidAsked, rules: RuleSet) {
     .map(({ seat, suit }) => suit ?? seat);
 }
 
+/**
+ * 조커와 조커콜 카드의 자리. 내게 똑같이 보이는 판을 모두 따진다. `caller`는 조커콜 카드(물음이 말하는 표준 규칙의 카드)를 쥐고
+ * 있을 수 있는 사람 모두, `side`는 조커가 있을 수 있는 편이 하나면 그 편, 둘이거나 묻혔을 수도 있으면 모른다
+ */
+export function jokerReadAnswer(
+  { game, asked }: JokerReadProblem,
+  rules: RuleSet = STANDARD,
+): unknown[] {
+  const worlds = new Worlds(game, rules);
+  /** 그 카드가 그 자리에 있는 판 */
+  const holding = (card: Card, seat: number) =>
+    worlds.find((c, s) => c === card && s !== seat);
+  if (asked === "caller") {
+    const call = jokerCallOf(STANDARD, worlds.state.round.goal?.kiruda ?? "NT");
+    return [1, 2, 3, 4].filter((seat) => holding(call, seat));
+  }
+  const sides = new Set<string>();
+  for (const seat of [1, 2, 3, 4, BURIED]) {
+    const world = holding("JK", seat);
+    if (!world) continue;
+    const { declarer, friend } = replayGame(world, rules).round;
+    const ruling = (s: number) => s === declarer || s === friend;
+    sides.add(
+      seat === BURIED ? "buried" : ruling(seat) === ruling(ME) ? "ours" : "foe",
+    );
+  }
+  const [only] = sides;
+  return [sides.size === 1 && only !== "buried" ? only : "unknown"];
+}
+
 /** 그 자리가 프렌드 카드를 쥔 판의 비율. 될 수 있는 판을 엔진 규칙으로 모두 세어 구한다 */
 export function friendShare(
   game: RecordGame,
@@ -812,6 +853,9 @@ function recordAnswer(quiz: TutorialStep) {
     return onWorlds(read.game, (r) => voidAnswer(read.game, read.asked, r));
   const friend = FRIEND_STEP_DATA.get(quiz);
   if (friend) return onWorlds(friend.game, (r) => friendAnswer(friend, r));
+  const jokerRead = JOKER_READ_DATA.get(quiz);
+  if (jokerRead)
+    return onWorlds(jokerRead.game, (r) => jokerReadAnswer(jokerRead, r));
   const count = COUNT_STEP_DATA.get(quiz);
   if (count)
     return on(count.game, (r) => countAnswer(count.game, count.asked, r));
@@ -820,7 +864,8 @@ function recordAnswer(quiz: TutorialStep) {
   const end =
     ENDGAME_STEP_DATA.get(quiz) ??
     LEAD_STEP_DATA.get(quiz) ??
-    POWER_STEP_DATA.get(quiz)?.problem;
+    POWER_STEP_DATA.get(quiz)?.problem ??
+    JOKER_PLAY_DATA.get(quiz)?.problem;
   if (end) return on(end.game, (r) => winningMoves(end.game, r));
   const odds = ODDS_STEP_DATA.get(quiz);
   if (!odds) return null;
