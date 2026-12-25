@@ -58,6 +58,7 @@ import {
   useFairBar,
 } from "@/net/fair-bar";
 import { withFairTable } from "@/net/fair-table";
+import { FoldedStart, foldedText } from "@/net/folded-start";
 import { type AuditResult, GuestRoom, OTHER_GAME_ROOM } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import {
@@ -619,7 +620,12 @@ export function RoomScreen<
           useRematch.setState({ role: null });
         });
         // 한 판 더: 앞 게임 검증을 마치고 새 게임을 기다린다. 다음 첫 화면을 새 대국으로 붙인다.
-        guest.on("rematch", (_gameNo, problem) => {
+        guest.on("rematch", (_gameNo, problem, folded) => {
+          if (folded && !problem) {
+            // 새 화면을 받은 적이 없다. 대기실이면 대기실이, 앞 게임 화면이면 알림이 말한다.
+            if (cleared) useStore.setState({ notice: foldedText({ folded }) });
+            return;
+          }
           started.current = false;
           const { invalid, notice } = useStore.getState();
           const back = useFairBar.getState().startNext(invalid);
@@ -720,7 +726,9 @@ export function RoomScreen<
       attachHost(host, await host.start());
       onPlaying();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // 접은 까닭은 대기실 소식(`folded`)으로 모두에게 보인다.
+      if (!(e instanceof FoldedStart))
+        setError(e instanceof Error ? e.message : String(e));
       setStarting(false);
     }
   };
@@ -814,6 +822,14 @@ export function RoomScreen<
                 roomCode={roomCode}
                 shareTitle={game.shareTitle}
               />
+            )}
+            {foldedText(lobby) && (
+              <p
+                role="status"
+                className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere"
+              >
+                {foldedText(lobby)}
+              </p>
             )}
             {told && !starting && (
               <p

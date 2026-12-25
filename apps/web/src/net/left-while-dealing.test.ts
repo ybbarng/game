@@ -1,5 +1,6 @@
 // @vitest-environment node
-// 첫 판을 섞고 나누는 동안 한 명이 나가거나 내보내져도, 남은 참가자는 방장을 짚지 않는다
+// 첫 판을 섞고 나누는 동안 한 명이 나가거나 내보내져도, 남은 참가자는 게임을 접을 줄 모르는 예전 화면의 방장을 짚지
+// 않는다(지금 방장은 접는다: fold-start.test.ts)
 import { KEY_ASK_MS } from "@game/fair-play";
 import { expect, it, vi } from "vitest";
 
@@ -9,12 +10,13 @@ import {
   type DealingTable,
   losesFirstDeck,
   SEEDED_TABLES,
+  type SeededTable,
   shufflingAt,
 } from "./dealing-room-fixture";
 import type { HostMessage } from "./protocol";
 import { reloadTrickGuest, type TrickRoom } from "./trick-room-fixture";
 
-const [minhwatu, onecard] = SEEDED_TABLES as [DealingTable, DealingTable];
+const [minhwatu, onecard] = SEEDED_TABLES as [SeededTable, SeededTable];
 
 const LEAVES = {
   나가도: ({ guests }: TrickRoom) => guests[1]?.leave(),
@@ -31,6 +33,19 @@ const RETURNS = {
   },
 };
 
+/** 게임을 접지 않고 대기실만 알리는 예전 화면의 방장 */
+const neverFolds = (host: TrickRoom["host"]) => {
+  const old = host as unknown as {
+    fold(why: string, gone?: number): void;
+    vacate(seat: number): void;
+    broadcastLobby(): void;
+  };
+  old.fold = (_, gone) => {
+    if (gone !== undefined) old.vacate(gone);
+    old.broadcastLobby();
+  };
+};
+
 /** 첫째 참가자가 둘째 참가자의 덱을 받지 못해 방장이 기다리는데, 둘째 참가자의 자리가 빈다 */
 async function leavesWhileDealing(
   table: DealingTable,
@@ -40,6 +55,7 @@ async function leavesWhileDealing(
 ): Promise<TrickRoom> {
   const room = await table.open(2);
   await ready(room);
+  neverFolds(room.host);
   const lost = losesFirstDeck(room);
   void start(room.host);
   await until(

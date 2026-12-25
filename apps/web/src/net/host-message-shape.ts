@@ -45,7 +45,7 @@ const SHAPES: Record<string, Shape> = {
   }),
   fpRelay: object({ items: listOf(isObject) }),
   fpHistory: object({ items: listOf(isObject) }),
-  rematch: object({ gameNo: isSeat }),
+  rematch: object({ gameNo: isSeat, folded: maybe(isText) }),
   auditReport: object({
     seat: isSeat,
     name: isText,
