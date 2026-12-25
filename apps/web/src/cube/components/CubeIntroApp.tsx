@@ -7,9 +7,8 @@ import {
   solvedCube,
 } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useState } from "react";
-
-import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa, KeepJosaTree } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { copula, topic } from "@/lib/josa";
 import { useLater } from "@/lib/use-later";
@@ -132,7 +131,7 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
             {c}
           </button>
         ))}
-      <AnswerBox turn={pick}>
+      <LiveBox turn={pick}>
         {pick !== null && (
           <p className="break-keep text-white/80 text-xs">
             <KeepJosa
@@ -140,7 +139,7 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
             />
           </p>
         )}
-      </AnswerBox>
+      </LiveBox>
     </div>
   );
 }
@@ -457,7 +456,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
           </span>
         ))}
       </div>
-      {t ? (
+      {t && (
         <TurnPanel
           key={t.n}
           n={t.n}
@@ -470,11 +469,12 @@ function WideStep({ onDone }: { onDone: () => void }) {
             later(600, () => setAt((i) => Math.min(i + 1, tries.length)));
           }}
         />
-      ) : (
-        <p className="text-emerald-300 text-sm" role="status">
-          세 크기 모두 해 봤어요.
-        </p>
       )}
+      <LiveBox>
+        {!t && (
+          <p className="text-emerald-300 text-sm">세 크기 모두 해 봤어요.</p>
+        )}
+      </LiveBox>
     </KeepJosaTree>
   );
 }

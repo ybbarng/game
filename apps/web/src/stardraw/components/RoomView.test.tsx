@@ -798,14 +798,14 @@ describe("관측이 끝난 뒤", () => {
       expect(box).not.toBeNull();
       expect(box.style.top).toBe("0px");
       expect(box.style.height).toBe("450px");
-      // 머리 줄·상태 줄은 숨기고, 하늘·얼굴·입력 칸은 남긴다
+      // 머리 줄·상태 줄은 눈에 보이지 않고(상태 줄은 화면 읽기 도구에 계속 알린다), 하늘·얼굴·입력 칸은 남긴다
       expect(
         view.container.querySelector("[data-room-title]")?.parentElement
           ?.classList,
       ).toContain("hidden");
       expect(
         view.container.querySelector("[data-room-phase]")?.classList,
-      ).toContain("hidden");
+      ).toContain("sr-only");
       expect(
         (view.container.querySelector("[data-room-sky]") as HTMLElement).style
           .width,
@@ -819,7 +819,7 @@ describe("관측이 끝난 뒤", () => {
       expect(typing()).toBeNull();
       expect(
         view.container.querySelector("[data-room-phase]")?.classList,
-      ).not.toContain("hidden");
+      ).not.toContain("sr-only");
     } finally {
       Object.defineProperty(window, "visualViewport", {
         value: undefined,

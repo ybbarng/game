@@ -60,7 +60,7 @@ const sheet = (c: HTMLElement) =>
 const finger = (c: HTMLElement) =>
   c.querySelector<HTMLButtonElement>("[data-id-finger]");
 const status = (c: HTMLElement) =>
-  c.querySelector("[role='status']")?.textContent;
+  c.querySelector("[data-live-box]")?.textContent;
 
 describe("신청서 칸", () => {
   it("신청 구분·작성일·성명·주소·신분 확인·서명. 등록번호는 등록증에만 있다", () => {

@@ -4,6 +4,7 @@ import type { Clock } from "@game/fair-play";
 import { toHex } from "@game/stardraw-core";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { ro } from "@/lib/josa";
 import { mainPress } from "@/lib/pressed-here";
@@ -583,18 +584,24 @@ export function AstronautCard({
 
             {copy && <CopyMark className="bottom-[11cqw] left-[4.4cqw]" />}
 
-            {owner === "ok" && (
-              <div
-                role="status"
-                data-owner-ok
-                className="absolute bottom-[9.6cqw] left-[5cqw] flex items-center gap-[1.4cqw] rounded-full bg-emerald-400/90 px-[2.6cqw] py-[0.8cqw] font-bold text-[2.8cqw] text-emerald-950 shadow-lg"
-              >
-                ✓ 이 기기에서 확인됨
-                <span className="font-mono tabular-nums" data-owner-time>
-                  {hms}
-                </span>
-              </div>
-            )}
+            <LiveBox partly>
+              {owner === "ok" && (
+                <div
+                  data-owner-ok
+                  className="absolute bottom-[9.6cqw] left-[5cqw] flex items-center gap-[1.4cqw] rounded-full bg-emerald-400/90 px-[2.6cqw] py-[0.8cqw] font-bold text-[2.8cqw] text-emerald-950 shadow-lg"
+                >
+                  ✓ 이 기기에서 확인됨
+                  {/* 멈춘 그림이 아니라는 눈 확인용 시계라, 1초마다 읽지 않게 알리지 않는다 */}
+                  <span
+                    aria-hidden
+                    className="font-mono tabular-nums"
+                    data-owner-time
+                  >
+                    {hms}
+                  </span>
+                </div>
+              )}
+            </LiveBox>
             <div aria-hidden="true" className="sd-idcard-shade" />
           </div>
           {canFlip && art && mark && (

@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/cn";
 import { type Term as GlossaryTerm, termOf } from "@/tutorial/glossary";
 
+import { LiveBox } from "./LiveBox";
 import { RichText } from "./tutorial/RichText";
 
 const TermContext = createContext<(id: string) => void>(() => {});
@@ -27,20 +28,23 @@ export function TermProvider({ children }: { children: ReactNode }) {
   return (
     <TermContext.Provider value={setId}>
       {children}
-      {term && (
-        <button
-          type="button"
-          aria-live="polite"
-          onClick={() => setId(null)}
-          className="pop-in fixed inset-x-0 top-14 z-[500] mx-auto flex w-[min(92%,26rem)] wrap-anywhere flex-col gap-0.5 break-keep rounded-2xl border border-amber-300/50 bg-black/90 px-4 py-2.5 text-left shadow-2xl"
-        >
-          <span className="font-bold text-amber-200 text-sm">{term.term}</span>
-          <span className="text-sm leading-snug">
-            <RichText text={term.meaning} />
-            <TermAside term={term} />
-          </span>
-        </button>
-      )}
+      <LiveBox className="absolute size-0">
+        {term && (
+          <button
+            type="button"
+            onClick={() => setId(null)}
+            className="pop-in fixed inset-x-0 top-14 z-[500] mx-auto flex w-[min(92%,26rem)] wrap-anywhere flex-col gap-0.5 break-keep rounded-2xl border border-amber-300/50 bg-black/90 px-4 py-2.5 text-left shadow-2xl"
+          >
+            <span className="font-bold text-amber-200 text-sm">
+              {term.term}
+            </span>
+            <span className="text-sm leading-snug">
+              <RichText text={term.meaning} />
+              <TermAside term={term} />
+            </span>
+          </button>
+        )}
+      </LiveBox>
     </TermContext.Provider>
   );
 }

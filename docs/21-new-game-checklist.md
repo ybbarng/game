@@ -99,7 +99,7 @@
   - 터치: 겨누고 다시 눌러 행동한다
   - 포인터 이벤트로 바로 움직이면 `lib/pressed-here.ts`의 `mainPress`(누를 때)·`pressedHere`(뗄 때)로 왼쪽 단추로 그 자리에서 누른 것만 받는다(점검 `main-press-only.test.ts`)
   - 키보드로 움직일 수 있다. 창에서 키를 받아 수를 두면 공용 `boardMayTake`·`boardMayAct`(`lib/space-for-focused.ts`)를 거친다
-  - 상태 글은 `role="status"`
+  - 상태 글은 `role="status"`. 나중에 나오는 알림은 처음부터 있는 상자 `components/LiveBox`에 넣는다
   - 휴대폰 가로(`short-landscape`)는 판을 화면 높이에 맞추고 나머지를 옆에 둔다
   - 둘이 마주 앉는 판 게임은 공통 `BoardTable`·`BoardSeat`(components/board-game, 2026-11-05)로 마주 앉은 대국처럼 둔다: 상대 자리는 판 너머, 내 자리는 내 쪽, 시계는 각 자리판 끝에 크게. 세로 화면은 상대 자리·판·내 자리를 같은 너비로 쌓아 화면 가운데에, 가로 화면(PC·휴대폰 가로)은 판이 높이를 꽉 채우고 오른쪽 기둥 위에 상대, 아래에 나(단추는 내 자리 바로 위). 지금은 오목·바둑·장기·체스가 쓰고, 숫자야구는 `BoardSeat`로 같은 배치를 따른다(맞은편에 상대 자리와 기록, 가운데 전광판, 내 쪽에 내 자리·기록·숫자 패드)
   - 가로로 넘치지 않는다

@@ -1,5 +1,7 @@
 "use client";
 
+import { LiveBox } from "@/components/LiveBox";
+import { cn } from "@/lib/cn";
 import {
   COLOR_PATTERNS,
   GRAY,
@@ -80,25 +82,26 @@ export function ItemNotices({
   reduced: boolean;
   className?: string;
 }) {
-  if (notices.length === 0) return null;
-  const n = notices[0] as (typeof notices)[number];
+  const n = notices[0];
   return (
-    <span
-      key={n.key}
-      role="status"
-      data-cube-item-notice={n.item}
-      data-cube-item-blocked={n.blocked ? "" : undefined}
-      className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 font-semibold text-sm shadow-lg ${
-        n.blocked
-          ? "border-sky-200/50 bg-sky-950/80 text-sky-100"
-          : "border-rose-200/50 bg-rose-950/80 text-rose-100"
-      } ${reduced ? "" : "cube-item-hit"} ${className}`}
-    >
-      {!reduced && <ItemIcon item={n.blocked ? "shield" : n.item} />}
-      {n.blocked
-        ? `방패로 막음 · ${ITEM_LABELS[n.item]}`
-        : `${ITEM_LABELS[n.item]} · ${nameOf(n.by)}`}
-    </span>
+    <LiveBox turn={n?.key} className={cn("shrink-0", className)}>
+      {n && (
+        <span
+          data-cube-item-notice={n.item}
+          data-cube-item-blocked={n.blocked ? "" : undefined}
+          className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 font-semibold text-sm shadow-lg ${
+            n.blocked
+              ? "border-sky-200/50 bg-sky-950/80 text-sky-100"
+              : "border-rose-200/50 bg-rose-950/80 text-rose-100"
+          } ${reduced ? "" : "cube-item-hit"}`}
+        >
+          {!reduced && <ItemIcon item={n.blocked ? "shield" : n.item} />}
+          {n.blocked
+            ? `방패로 막음 · ${ITEM_LABELS[n.item]}`
+            : `${ITEM_LABELS[n.item]} · ${nameOf(n.by)}`}
+        </span>
+      )}
+    </LiveBox>
   );
 }
 
