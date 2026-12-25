@@ -8,6 +8,7 @@ import {
   type RoundDeal,
   realAction,
   type SeenFriendView,
+  unusedQuery,
 } from "@game/fair-play";
 import {
   type Action,
@@ -58,7 +59,9 @@ export function mightyReplay(own?: OwnAnswers): FairReplayGame {
         log,
         own,
       );
-      return hidden ? { ok: false, ...hidden } : checked;
+      if (hidden) return { ok: false, ...hidden };
+      const asked = unusedQuery(own?.queries ?? [], log, checked.states);
+      return asked.ok ? { ...checked, ...asked } : asked;
     },
     viewOf: (state, seat) =>
       quitMidRoundView(viewOf(state as MatchState, seat)),

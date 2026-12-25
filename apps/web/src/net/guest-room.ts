@@ -6,6 +6,7 @@ import type {
   LateView,
   PartySnapshot,
   SeededTestRandom,
+  ToldQuery,
 } from "@game/fair-play";
 import {
   type Clock,
@@ -577,6 +578,8 @@ export interface FairSaved {
   foundIncident?: Incident;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
+  /** 마이티: 방장에게 답해 준 물음(없었거나 예전 판이 남긴 것에는 없다) */
+  told?: readonly ToldQuery[];
 }
 
 /**
@@ -651,6 +654,7 @@ const IN_ORDER: ReadonlySet<string> = new Set([
   "reshuffle",
   "all",
   "log",
+  "query",
 ]);
 
 /** 자리를 모르는 연결 하나에서 맡아 두는 멘탈 포커 메시지 수. 여섯 게임에서 새로고침한 참가자가 처음 보낸 것은 열한 개까지였다 */
@@ -1472,11 +1476,13 @@ export class GuestRoom<
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
       ...(saved?.released ? { released: saved.released } : {}),
+      ...(saved?.told ? { told: saved.told } : {}),
       onRelease: () => {
         if (live()) this.persistFair();
       },
       sentByMe: (action: unknown) => this.sentByMe(action),
       hostPromises: () => !hostIsOutdated(this.lobby),
+      hostLink: () => this.lastHostId,
       // 방장은 앉아 있는 사람이 다시 들어오겠다고 해도 그 사람이 놓친 것을 모두 다시 보낸다.
       onKeysMissing: () => {
         if (live() && this.hostId !== null) void this.sendJoin(this.hostId);
@@ -1823,6 +1829,9 @@ export class GuestRoom<
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
+        : {}),
+      ...(this.fair?.toldQueries?.length
+        ? { told: this.fair.toldQueries }
         : {}),
     });
   }
@@ -2391,13 +2400,17 @@ export class GuestRoom<
           this.lobby &&
           !hostIsOutdated(this.lobby)
         ) {
+          const { fair } = this.lobby;
+          // 암호화방의 화면은 지난 사건(`fpHistory`)과 지금 화면으로 다시 온다.
+          const screen = (m: HostMessage<View, Event, ActionT>) =>
+            fair && m.t === "snapshot" && !m.resync;
           const again = (m: unknown) =>
             isFairMessage(m) &&
             IN_ORDER.has(m.k) &&
             fairGameOf(m) <= this.gameNo;
           this.heldFromHost.set(
             from,
-            held.filter((m, i) => i >= before || !again(m)),
+            held.filter((m, i) => i >= before || !(again(m) || screen(m))),
           );
         }
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
