@@ -2381,10 +2381,10 @@ const REOPENS: ReadonlySet<string> = new Set(["chain", "keys", "cproof"]);
 /** 문제를 찾아 첫 판을 더 나누지 않는다 */
 const DEAL_STOPPED = "첫 판을 나누다 멈췄어요.";
 
-/** 참가자에게 보내는 접은 까닭.이름은 참가자 기기가 아는 것으로 보인다 */
+/** 참가자에게 보내는 접은 까닭. 이름은 참가자 기기가 아는 것으로 보인다 */
 const withoutName = ({ name: _, ...folded }: FoldedNotice): Folded => folded;
 
-/** 이 사람이 지금 게임을 따라오지 못한다:끊겼거나, 돌아왔지만 놓친 것을 아직 다 보내지 못했다 */
+/** 이 사람이 지금 게임을 따라오지 못한다: 끊겼거나, 돌아왔지만 놓친 것을 아직 다 보내지 못했다 */
 function isAway(guest: GuestSeat): boolean {
   return guest.peerId === null || guest.catchingUp === true;
 }
