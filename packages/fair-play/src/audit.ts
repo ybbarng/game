@@ -23,7 +23,7 @@ import { nothingOpened } from "./nothing-opened";
  * - 진짜로는 프렌드가 드러났어야 하면: 점수를 따고도 프렌드라고 밝히지 않은 자리
  * - 그 밖에 다르면: 진행을 맡은 방장
  * 받은 화면만 보는 참가자 기기는 「방장이 답을 받고도 숨긴 것」과 「그 자리가 거짓으로 답한 것」을 가리지 못한다.
- * 그 자리 본인 기기만 자기가 보낸 답(`OwnAnswers`)으로 가린다(`ownAnswer`).
+ * 그 자리 본인 기기는 자기가 보낸 답으로, 다른 참가자 기기는 그 사람에게 직접 들은 답으로 가린다(`OwnAnswers`, `ownAnswer`).
  */
 
 /** 참가자 기기가 방장 물음에 보낸 답 하나(그 기기만 안다) */
@@ -53,6 +53,15 @@ export interface OwnAnswers {
   answers: readonly SentAnswer[];
   /** 없으면 보지 않는다 */
   queries?: readonly AnsweredQuery[];
+  /** 다른 참가자 자리와 그 사람들에게 직접 들은 답. 없으면 받은 화면만으로 짚는다 */
+  others?: { seats: readonly number[]; heard: readonly HeardAnswer[] };
+}
+
+/** 다른 참가자가 방장 물음에 한 답. 참가자끼리는 직접 이어져 있어 방장이 바꾸지 못한다 */
+export interface HeardAnswer {
+  seat: number;
+  query: FairQuery;
+  have: boolean;
 }
 
 /** 방장이 묻기만 하고 그 걸음을 하지 않았다 */
@@ -67,10 +76,11 @@ export const QUERY_USE_UNKNOWN =
 
 /**
  * 내가 답해 준 물음의 걸음이 기록에 있는지 본다. 답만 듣고 그 걸음을 하지 않으면 남의 카드를 떠본 것이다.
- * - 묻는 동안 게임을 그만뒀으면 괜찮다(그 자리에 그만두기가 있다)
- * - 걸음을 약속하지 않는 예전 화면의 방장은 새로고침하면 다른 걸음을 할 수 있어, 새로고침했거나 그 판에서 그만뒀으면
- *   확인하지 못한 것으로 둔다
- * `states`는 걸음마다의 상태(`checkReplay`). 아직 하는 중인 판의 물음은 보지 않는다
+ * - 걸음을 약속한 방장: 기록의 그 자리에 약속한 행동이 있어야 한다. 묻는 동안 게임을 그만뒀으면 괜찮다(그 자리에
+ *   그만두기가 있다). 기록만 보면 되므로 카드를 다 열지 못해 다시 계산하지 못한 판도 본다
+ * - 약속하지 않는 예전 화면의 방장: 그 판에서 같은 카드를 쓴 걸음을 찾는다. 새로고침하면 다른 걸음을 할 수 있어,
+ *   새로고침했거나 그 판에서 그만뒀거나 어느 판인지 모르는 걸음이 있으면 확인하지 못한 것으로 둔다
+ * `states`는 걸음마다의 상태(`checkReplay`)로, 카드를 모르는 판 앞에서 끝난다. 아직 하는 중인 판의 물음은 보지 않는다
  */
 export function unusedQuery(
   queries: readonly AnsweredQuery[],
@@ -79,28 +89,37 @@ export function unusedQuery(
 ):
   | { ok: true; unchecked?: string }
   | { ok: false; index: number; seat: 0; reason: string } {
-  const roundAt = (index: number) =>
-    states[Math.min(index, states.length - 1)]?.roundNumber ?? 1;
   const last = log.length - 1;
   const quit = log[last]?.action.type === "retire";
   const over = quit || states.at(-1)?.round.phase === "gameOver";
+  const known = states.at(-1)?.roundNumber ?? 1;
+  /** `index`번째 걸음을 이 판에서 했을 수 있나. 다시 계산하지 못한 걸음은 아는 마지막 판이거나 그 뒤의 판이다 */
+  const mayBeIn = (deal: number, index: number) => {
+    const state = states[index];
+    return state ? state.roundNumber === deal : deal >= known;
+  };
   let unchecked: string | undefined;
   for (const { query, by, hostReloaded } of queries) {
     const { deal } = query;
-    if (!over && deal >= roundAt(log.length)) continue;
-    const used = log.some(
-      ({ action }, i) =>
-        roundAt(i) === deal &&
-        (query.kind === "kill"
-          ? action.type === "kill" && action.card === query.card
-          : action.type === "play" &&
-            (action as { deckSlot?: number }).deckSlot === query.slot),
-    );
-    if (used) continue;
-    if (by && log[by.at]?.action.type === "retire") continue;
-    if (!by && (hostReloaded || (quit && roundAt(last) === deal))) {
-      unchecked = QUERY_USE_UNKNOWN;
-      continue;
+    if (by) {
+      const done = log[by.at];
+      if (
+        done
+          ? done.action.type === "retire" || isPromised(done, by, query)
+          : !over
+      )
+        continue;
+    } else {
+      if (!over && deal >= known) continue;
+      const used = log.some(
+        ({ action }, i) => mayBeIn(deal, i) && usesQuery(query, action),
+      );
+      if (used) continue;
+      const cut = states.length <= last && deal >= known;
+      if (hostReloaded || cut || (quit && mayBeIn(deal, last))) {
+        unchecked = QUERY_USE_UNKNOWN;
+        continue;
+      }
     }
     return {
       ok: false,
@@ -112,19 +131,48 @@ export function unusedQuery(
   return unchecked ? { ok: true, unchecked } : { ok: true };
 }
 
+/** 물은 카드를 쓰는 행동인가(그 카드의 죽이기, 프렌드 물음에서 말한 자리의 카드 내기) */
+export const usesQuery = (query: FairQuery, action: unknown): boolean => {
+  const { type, card, deckSlot } = action as {
+    type?: unknown;
+    card?: unknown;
+    deckSlot?: unknown;
+  };
+  return query.kind === "kill"
+    ? type === "kill" && card === query.card
+    : type === "play" && deckSlot === query.slot;
+};
+
+const isPromised = (
+  done: FairLogged,
+  by: StepPromise,
+  query: FairQuery,
+): boolean =>
+  done.seat === by.seat &&
+  usesQuery(query, done.action) &&
+  JSON.stringify(done.action) === JSON.stringify(by.action);
+
 /**
  * 진짜 카드로는 `seat`가 드러났어야(죽었어야) 하는데 숨겨졌을 때, 본인 기기가 보낸 답으로 가린다.
  * - "answered": 「있다」고 답했고 방장이 받았다고 볼 수 있다(방장 탓)
  * - "lied": 「없다」고 답했다(그 자리 탓, 다른 기기와 같다)
  * - "unsure": 답하지 않았거나(물음이 오지 않음, 새로고침해 기록을 잃음) 닿았는지 모른다(자기를 탓하지 않는다)
- * 본인 기기가 아니면 null(받은 화면만으로 짚는다)
+ * 다른 참가자의 자리면 그 사람에게 직접 들은 답으로 본다. 「없다」만 들었으면 "lied", 듣지 못했거나 「있다」도 들었으면
+ * "unsure"(답이 방장에게 늦었을 수 있다). 컴퓨터 자리는 방장 기기라 null(받은 화면만으로 짚는다)
  */
 export function ownAnswer(
   own: OwnAnswers | undefined,
   seat: number,
   matches: (query: FairQuery) => boolean,
 ): "answered" | "lied" | "unsure" | null {
-  if (!own || own.seat !== seat) return null;
+  if (!own) return null;
+  if (own.seat !== seat) {
+    if (!own.others?.seats.includes(seat)) return null;
+    const heard = own.others.heard.filter(
+      (a) => a.seat === seat && matches(a.query),
+    );
+    return heard.length > 0 && heard.every((a) => !a.have) ? "lied" : "unsure";
+  }
   const sent = own.answers.filter((a) => matches(a.query)).at(-1);
   if (!sent) return "unsure";
   if (!sent.have) return "lied";
@@ -136,7 +184,7 @@ const killHidden = (card: Card) =>
 const killAnswered = (card: Card) =>
   `죽이기에 불린 ${obj(cardText(card))} 가졌다고 답했는데 방장이 죽이기를 실패로 했어요.`;
 const killUnsure = (card: Card) =>
-  `죽이기에 불린 ${obj(cardText(card))} 가졌는데 죽이기가 실패로 됐고, 누구 탓인지 가릴 수 없어요.`;
+  `죽이기에 불린 ${obj(cardText(card))} 가진 사람이 있었는데 죽이기가 실패로 됐고, 누구 탓인지 가릴 수 없어요.`;
 
 /** 한 판(나눠 주기 한 번)의 실제 패 */
 export interface RoundDeal {
@@ -288,7 +336,7 @@ export const FRIEND_HIDDEN = "프렌드인데 점수를 따고도 밝히지 않�
 export const FRIEND_ANSWERED = "프렌드라고 답했는데 방장이 밝히지 않았어요.";
 /** 프렌드 본인 기기: 답이 방장에게 닿았는지 모른다(`ownAnswer` "unsure") */
 export const FRIEND_UNSURE =
-  "프렌드인데 점수를 따고도 드러나지 않았고, 누구 탓인지 가릴 수 없어요.";
+  "프렌드가 점수를 땄는데 드러나지 않았고, 누구 탓인지 가릴 수 없어요.";
 
 /** 받은 화면에서 프렌드 공개를 보는 데 쓰는 칸 */
 export interface SeenFriendView {

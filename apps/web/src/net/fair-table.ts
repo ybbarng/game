@@ -12,6 +12,7 @@ import type {
   PartySnapshot,
   SeededTestRandom,
   StepPromise,
+  ToldQuery,
 } from "@game/fair-play";
 
 import type {
@@ -175,7 +176,9 @@ export interface FairGuestContext<Rules, View, Event> {
   onVerify(deal: number, log: readonly unknown[]): void;
   /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KitFairSeat.releases`) */
   released?: readonly KeyRelease[];
-  /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
+  /** 새로고침 전에 방장에게 답해 준 물음(`KitFairSeat.toldQueries`) */
+  told?: readonly ToldQuery[];
+  /** 방장 화면을 믿고 열쇠를 내거나 물음에 답하기 직전: 새로고침에 대비해 남긴다 */
   onRelease(): void;
   /**
    * 내가 이 행동을 보내고 결과를 기다리나. 방장 시계가 넣는 행동이면 참이다. 방장이 내 행동으로 판이 끝난다며 열쇠를 달라고
@@ -201,6 +204,8 @@ export interface KitFairSeat {
   readonly deals: ReadonlyMap<number, KitRoundDeal>;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면. 게임 끝에 정말 있던 화면인지 본다(`release-check.ts`) */
   readonly releases: KeyReleases;
+  /** 방장에게 답해 준 물음. 게임 끝에 그 걸음을 했는지 본다. 방장이 묻지 않는 게임은 두지 않는다 */
+  readonly toldQueries?: readonly ToldQuery[];
   /** 한 게임이 한 판이다(원카드). 그러면 `KeyRelease.round`는 그때까지의 덱 조각 수다 */
   readonly oneRound?: true;
   /** 아직 다 열리지 않은 이 판(`KeyRelease.round`)의 열쇠를 다 내지 않은 다른 기기. 섞은 덱이 빠진 판은 `shuffling`이 말한다 */

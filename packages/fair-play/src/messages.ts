@@ -14,7 +14,7 @@ export type FairQuery =
 export type FairControl =
   /**
    * 마이티: 죽이기와 프렌드 물음. `by`는 이 답을 쓰는 걸음의 약속이다. 방장은 물은 뒤 그 걸음으로만 이어 가고, 참가자는
-   * 판 끝 기록에서 그 걸음을 찾는다(`unusedQuery`). 예전 화면의 방장은 싣지 않는다
+   * 게임 끝 기록에서 그 걸음을 찾는다(`unusedQuery`). 예전 화면의 방장은 싣지 않는다
    */
   | { t: "fp"; k: "query"; id: string; query: FairQuery; by?: StepPromise }
   | {

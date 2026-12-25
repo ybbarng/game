@@ -147,8 +147,53 @@ describe("참가자 길 프렌드 숨기기 찾기(hiddenFriend)", () => {
       });
     });
 
-    it("다른 자리 기기의 답은 쓰지 않는다(받은 화면대로 프렌드를 짚는다)", () => {
-      const others: OwnAnswers = { ...own(true), seat: 3 };
+    describe("다른 참가자 기기는 프렌드에게 직접 들은 답으로 가린다", () => {
+      /** 3번 기기. 프렌드(2번)는 참가자다 */
+      const heardBy3 = (...answers: boolean[]): OwnAnswers => ({
+        seat: 3,
+        answers: [],
+        others: {
+          seats: [2],
+          heard: answers.map((have) => ({
+            seat: 2,
+            have,
+            query: {
+              kind: "friend",
+              deal: round,
+              seat: 2,
+              slot: ENDING_SLOT,
+            },
+          })),
+        },
+      });
+
+      it("「아니다」만 들었으면 프렌드를 짚는다", () => {
+        expect(hiddenFriend(scored, seen, log, heardBy3(false))).toEqual({
+          index: 4,
+          seat: 2,
+          reason: FRIEND_HIDDEN,
+        });
+      });
+
+      it.each([
+        ["답을 듣지 못했으면", []],
+        ["「맞다」고 들었으면", [true]],
+        ["두 답을 다 들었으면", [false, true]],
+      ])("%s 누구도 짚지 않는다", (_, answers) => {
+        expect(hiddenFriend(scored, seen, log, heardBy3(...answers))).toEqual({
+          index: 4,
+          seat: null,
+          reason: FRIEND_UNSURE,
+        });
+      });
+    });
+
+    it("방장 기기가 맡은 컴퓨터 자리는 받은 화면대로 짚는다", () => {
+      const others: OwnAnswers = {
+        seat: 3,
+        answers: [],
+        others: { seats: [], heard: [] },
+      };
       expect(hiddenFriend(scored, seen, log, others)).toEqual({
         index: 4,
         seat: 2,

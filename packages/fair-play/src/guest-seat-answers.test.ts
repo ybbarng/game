@@ -10,7 +10,8 @@ import { askedForNothing } from "./audit";
 import { ManualClock } from "./clock";
 import type { Incident } from "./coordinator";
 import { prepareGroup } from "./group";
-import { FairGuestSeat } from "./guest-seat";
+import { FairGuestSeat, type ToldQuery } from "./guest-seat";
+import type { StepPromise } from "./key-release";
 import type { FairQuery } from "./messages";
 
 await prepareGroup("r255");
@@ -18,10 +19,13 @@ await prepareGroup("r255");
 const rules = presetRules("standard6");
 
 /** 1번 참가자 자리와 그 자리가 받은 화면(공약 중이라 죽이기 물음에는 곧바로 「없다」고 답한다) */
-function guestSeat() {
+function guestSeat(told: readonly ToldQuery[] = []) {
   const clock = new ManualClock();
   const incidents: Incident[] = [];
-  const seat = new FairGuestSeat({
+  const saved: ToldQuery[][] = [];
+  const seat: FairGuestSeat = new FairGuestSeat({
+    told,
+    onRelease: () => saved.push([...seat.toldQueries]),
     rules,
     seat: 1,
     guestSeats: [1],
@@ -36,15 +40,68 @@ function guestSeat() {
   seat.snapshot(view, []);
   const query: FairQuery = { kind: "kill", deal: 0, card: "SA" };
   const ask = () => seat.receive({ t: "fp", k: "query", id: "1", query }, 0);
-  return { seat, view, clock, query, ask, incidents };
+  return { seat, view, clock, query, ask, incidents, saved };
 }
 
-it("죽이기 물음에 답한 다음 화면에 그 죽이기가 없으면 방장을 바로 짚는다", () => {
-  const { seat, view, query, ask, incidents } = guestSeat();
-  seat.snapshot({ ...view, phase: "kill", declarer: 0 }, []);
-  ask();
-  seat.snapshot(view, []);
-  expect(incidents).toEqual([{ seat: 0, reason: askedForNothing(query) }]);
+describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
+  /** 0번 주공이 죽일 차례인 화면(기록 하나 뒤) */
+  function killTurn() {
+    const room = guestSeat();
+    const view: PlayerView = {
+      ...room.view,
+      phase: "kill",
+      declarer: 0,
+      turn: 0,
+    };
+    room.seat.snapshot(view, []);
+    const askWith = (by: StepPromise) =>
+      room.seat.receive(
+        { t: "fp", k: "query", id: "at1", query: room.query, by },
+        0,
+      );
+    return { ...room, view, askWith };
+  }
+  const by: StepPromise = {
+    at: 1,
+    seat: 0,
+    action: { type: "kill", card: "SA" },
+  };
+
+  it("지금 할 행동이면 답하고, 새로고침에 대비해 남긴다", () => {
+    const { seat, query, askWith, saved } = killTurn();
+    askWith(by);
+    expect(seat.ownAnswers.answers).toEqual([
+      { query, have: false, delivered: false },
+    ]);
+    expect(saved).toEqual([[{ query, by, host: null }]]);
+  });
+
+  it.each([
+    ["다른 카드의 죽이기면", { ...by, action: { type: "kill", card: "HA" } }],
+    ["지금 할 행동이 아니면", { ...by, at: 2 }],
+    ["지금 차례가 아닌 사람의 행동이면", { ...by, seat: 3 }],
+  ])("%s 답하지 않고 방장을 짚는다", (_, wrong) => {
+    const { seat, query, askWith, incidents } = killTurn();
+    askWith(wrong);
+    expect(seat.ownAnswers.answers).toEqual([]);
+    expect(incidents).toEqual([{ seat: 0, reason: askedForNothing(query) }]);
+  });
+
+  it("답한 뒤 아직 답을 기다리는 화면을 다시 받아도 다음 화면에 그 죽이기가 없으면 방장을 바로 짚는다", () => {
+    const { seat, view, query, askWith, incidents } = killTurn();
+    askWith(by);
+    seat.snapshot(view, [], true);
+    seat.snapshot(view, []);
+    expect(incidents).toEqual([{ seat: 0, reason: askedForNothing(query) }]);
+  });
+
+  it("새로고침하기 전에 답한 물음도 게임 끝에 본다", () => {
+    const { query } = guestSeat();
+    const { seat } = guestSeat([{ query, by, host: null }]);
+    expect(seat.ownAnswers.queries).toEqual([
+      { query, by, hostReloaded: false },
+    ]);
+  });
 });
 
 describe("참가자 자리가 방장 물음에 보낸 답(ownAnswers)", () => {
@@ -56,6 +113,7 @@ describe("참가자 자리가 방장 물음에 보낸 답(ownAnswers)", () => {
       seat: 1,
       answers: [{ query, have: false, delivered: true }],
       queries: [],
+      others: { seats: [], heard: [] },
     });
   });
 
