@@ -269,6 +269,8 @@ export class HostRoom<
   /** 자리별 마지막 채팅 시각. 도배를 막는다 */
   private readonly lastChat = new Map<number, number>();
   private commitments: Commitment[] = [];
+  /** 이 게임의 시드를 만든 비밀 값. 뒤에 자리가 비어도 처음 공개한 그대로 다시 보낸다. 시드를 만들기 전이면 null */
+  private revealed: Reveal[] | null = null;
   /** 내보낸 사람. 같은 기기로 다시 들어오려 하면 막는다 */
   private readonly kickedPeers = new Set<string>();
   private readonly kickedTokens = new Set<string>();
@@ -857,6 +859,7 @@ export class HostRoom<
       guest.secret = null;
     }
     this.commitments = [];
+    this.revealed = null;
     this.hostSecret = this.newGameSecret(this.gameNo);
     this.hostCommit = await commit(this.hostSecret);
     // 앞 게임 진행과 멘탈 포커 메시지를 남긴 것도 지우고 방만 다시 남긴다.
@@ -1217,7 +1220,11 @@ export class HostRoom<
     this.commitments = this.commitments.filter(
       (c) => c.seat === 0 || this.guests.get(c.seat)?.secret,
     );
-    const derived = await deriveSeed(this.commitments, this.reveals());
+    // 첫 판을 나누다 실패해 다시 시작한 게임이면 앞서 만든 것이 남아 있다
+    this.revealed = null;
+    const reveals = this.reveals();
+    this.revealed = reveals;
+    const derived = await deriveSeed(this.commitments, reveals);
     if (!derived.ok) throw new Error(derived.reason);
 
     this.seed = derived.seed;
@@ -1605,6 +1612,7 @@ export class HostRoom<
   }
 
   private reveals(): Reveal[] {
+    if (this.revealed) return this.revealed;
     const reveals: Reveal[] = [{ seat: 0, secret: this.hostSecret }];
     for (const [seat, guest] of this.guests) {
       if (guest.secret) reveals.push({ seat, secret: guest.secret });
@@ -2019,11 +2027,12 @@ export class HostRoom<
     welcome: HostMessage<View, Event, ActionT>,
     ending: GuestSeat["ending"],
   ): void {
+    // 이어진 채로 다시 청한 사람은 끊긴 사람으로 보지 않는다. 그사이 낸 끝내기 표를 버리지 않게.
+    if (guest.peerId !== peerId) guest.catchingUp = true;
     guest.peerId = peerId;
     guest.standInTimer?.();
     guest.standInTimer = null;
     this.match?.setStandIn(seat, false);
-    guest.catchingUp = true;
     if (ending) {
       // 앞 게임의 끝을 받아 검증한 뒤 새 게임으로 넘어오게 한다. 새로고침했어도 앞 게임부터 이어 간다.
       this.sendEnding(peerId, welcome, ending);
