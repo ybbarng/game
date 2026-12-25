@@ -1867,7 +1867,8 @@ export class HostRoom<
 
   /**
    * 게임을 끝내며 검증용 기록을 공개한다. 발표한 청구 묶음이 아직 준비 줄에 있으면(암호화방) 기록에 들어간 뒤 공개하고,
-   * 내 열쇠까지 다 보낸 뒤에 풀린다(방을 닫기 전에 기다린다)
+   * 내 열쇠까지 다 보낸 뒤에 풀린다(방을 닫기 전에 기다린다). 끝나지 않은 게임의 기록을 공개했으면 그 게임을 하던 사람에게
+   * `kicked`·`full`·한 판 더를 보내지 않고 방을 닫기만 한다(`GuestRoom.removedByHost`)
    */
   async finish(): Promise<void> {
     this.endUnfinished();
