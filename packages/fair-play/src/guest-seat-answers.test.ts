@@ -68,10 +68,9 @@ describe("다시 이어지며 받은 죽이기 물음", () => {
   function askedWhileAway() {
     const room = guestSeat();
     const { seat, view, query } = room;
-    const bidding: PlayerView = { ...view, phase: "election" };
-    seat.snapshot(bidding, []);
+    seat.snapshot({ ...view, phase: "election" }, []);
     seat.receive({ t: "fp", k: "query", id: "at1", query }, 0, true);
-    return { ...room, bidding };
+    return room;
   }
 
   it("지금 화면이 온 뒤에 답한다", async () => {

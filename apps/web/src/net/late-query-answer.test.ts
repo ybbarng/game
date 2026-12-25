@@ -4,15 +4,9 @@ import { KEY_ASK_MS, KEY_WAIT_MS } from "@game/fair-play";
 import { type Card, presetRules } from "@game/mighty-engine";
 import { expect, it } from "vitest";
 
-import {
-  type Cheat,
-  hostBidsTop,
-  playRounds,
-  settleDevices,
-  setup,
-  until,
-} from "./fair-room-fixture";
+import { playUntil, settleDevices, setup, until } from "./fair-room-fixture";
 import type { GuestRoom } from "./guest-room";
+import type { HostRoom } from "./host-room";
 import { opensPlayed } from "./late-peer-link-fixture";
 import { losesToOne } from "./unopened-round-fixture";
 
@@ -20,40 +14,50 @@ import { losesToOne } from "./unopened-round-fixture";
 const SEED = "c";
 const FRIEND_WINS = 2;
 
+/** 주공인 방장이 이것을 정할 차례가 될 때까지 둔다 */
+const untilHost = (
+  host: HostRoom,
+  guests: GuestRoom[],
+  kind: "friend" | "kill",
+) =>
+  playUntil(host, guests, () => host.match?.current().decision?.kind === kind);
+
 it("프렌드가 턴의 마지막 카드를 여는 값을 받지 못했으면, 방장에게 다시 청해 받은 뒤 프렌드라고 답한다", async () => {
-  const room = await setup(
+  const { host, guests, incidents, clock } = await setup(
     presetRules("gyeonggi5"),
     2,
     undefined,
     undefined,
     SEED,
   );
-  const { host, guests, incidents, clock } = room;
   const [friend, last] = guests as [GuestRoom, GuestRoom];
   await host.start();
   await until(() => guests.every((g) => g.match !== null));
   const card = friend.match?.current().hand[0] as Card;
-  const turn = () => host.match?.current().trickIndex;
+  const now = () => {
+    const view = host.match?.current();
+    return {
+      turn: view?.trickIndex,
+      played: view?.trick?.plays.length,
+      revealed: view?.friendRevealed,
+    };
+  };
+  await untilHost(host, guests, "friend");
+  host.match?.submit({ type: "friend", friend: { kind: "card", card } });
   const lost = losesToOne(
     last as never,
     ["host", "g0"],
     "g0",
-    (m) => opensPlayed(m) && turn() === FRIEND_WINS,
+    (m) => opensPlayed(m) && now().turn === FRIEND_WINS,
   );
-  const callsFriend: Cheat = (view, key) =>
-    hostBidsTop(view, key) ??
-    (key === "host" && view.decision?.kind === "friend"
-      ? { type: "friend", friend: { kind: "card", card } }
-      : null);
 
-  const playing = playRounds(host, guests, 1, incidents, callsFriend);
-  await until(() => lost.count() === 1);
+  await playUntil(host, guests, () => lost.count() === 1);
   await settleDevices(host, guests);
-  const revealed = () => host.match?.current().friendRevealed;
-  expect(revealed()).toBe(false);
+  expect(now()).toEqual({ turn: FRIEND_WINS, played: 4, revealed: false });
   clock.advance(KEY_ASK_MS);
-  await until(() => revealed() === true || incidents.length > 0);
-  await playing;
+  await until(() => now().turn !== FRIEND_WINS || incidents.length > 0);
+  // 턴을 이긴 프렌드가 다음 카드를 내기 전이다
+  expect(now()).toEqual({ turn: FRIEND_WINS + 1, played: 0, revealed: true });
   expect(incidents).toEqual([]);
 });
 
@@ -78,13 +82,9 @@ it("죽이기 물음을 받을 참가자가 끊겨 20초 뒤에 돌아와도, �
     }
     send(message, to);
   };
-  const kills: Cheat = (view, key) =>
-    hostBidsTop(view, key) ??
-    (key === "host" && view.decision?.kind === "kill"
-      ? { type: "kill", card }
-      : null);
 
-  void playRounds(host, guests, 1, incidents, kills);
+  await untilHost(host, guests, "kill");
+  host.match?.submit({ type: "kill", card });
   await until(() => asked);
   await settleDevices(host, guests);
   clock.advance(KEY_WAIT_MS + KEY_ASK_MS);

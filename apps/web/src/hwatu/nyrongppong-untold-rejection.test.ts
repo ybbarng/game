@@ -14,14 +14,14 @@ const playUntoldRejection = () =>
     hostRejects(host, guest, "call", () => ({ at: undefined })),
   );
 
-it("기록 길이를 말하지 않고 거절해도 짚는다", async () => {
+it("방장이 기록 길이를 말하지 않고 거절해도 짚는다", async () => {
   const { host, audits } = await playUntoldRejection();
   host.abandon();
   await until(() => audits.length > 0, "게임 끝 검증");
   expect(audits).toEqual([{ ok: false, reason: FALSE_REJECTION }]);
 });
 
-it("기록 길이 없이 거절된 뒤 새로고침해도 짚는다", async () => {
+it("방장이 기록 길이 없이 거절한 뒤 참가자가 새로고침해도 짚는다", async () => {
   const room = await playUntoldRejection();
   const { audits } = await reloadGuest(room, room.guest);
   room.host.abandon();
