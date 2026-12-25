@@ -36,6 +36,7 @@ import {
   seatCards,
 } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
+import type { StepPromise } from "./key-release";
 import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
 import type { SeededTestRandom } from "./test-random";
@@ -86,7 +87,12 @@ export interface HostTableOptions {
 export interface HostTableSaved<Pub = PublicView> {
   history: { events: GameEvent[]; pub: Pub }[];
   device: Record<number, PartySnapshot>;
+  /** 물음에 답을 받아 하겠다고 한 걸음(마이티). 예전 화면이 남긴 것에는 없다 */
+  promise?: StepPromise;
 }
+
+/** 답을 들으면 할 걸음 */
+type AskedStep = { seat: number; action: Action };
 
 type Prepared =
   | { ok: true; action: Action }
@@ -109,7 +115,8 @@ export class FairHostTable {
     Map<number, { have: boolean; slot?: number }>
   >();
   private answerWaiters = new Set<() => void>();
-  private queryId = 0;
+  /** 참가자에게 물으며 하겠다고 한 걸음. 기록이 거기까지 왔으면 지난 약속이다 */
+  private promise: StepPromise | null = null;
   private readonly answerTimeoutMs: number;
   private readonly clock: Clock;
   /** 판 번호 → 실제 패 */
@@ -165,9 +172,19 @@ export class FairHostTable {
     return this.coordinator.halted;
   }
 
+  /** 묻고 아직 기록에 넣지 않은 걸음. 새로고침한 방장은 이 걸음부터 한다 */
+  get promised(): StepPromise | null {
+    const { promise } = this;
+    return promise?.at === this.hooks.log().length ? promise : null;
+  }
+
   /** 새로고침에 대비해 남길 것 */
   snapshot(): HostTableSaved {
-    return { history: [...this.history], device: this.device.snapshotAll() };
+    return {
+      history: [...this.history],
+      device: this.device.snapshotAll(),
+      ...(this.promise ? { promise: this.promise } : {}),
+    };
   }
 
   /**
@@ -175,6 +192,7 @@ export class FairHostTable {
    * 다른 기기 메시지(`receive`)를 먼저 넣고 부른다. 열쇠는 되살린 것을 쓰므로 섞기를 다시 하지 않는다
    */
   resume(saved: HostTableSaved): void {
+    this.promise = saved.promise ?? null;
     for (const [i, item] of saved.history.entries()) {
       this.history.push(item);
       if (i > 0) this.observed.push([...item.events]);
@@ -418,12 +436,17 @@ export class FairHostTable {
     if (won.seat === round.declarer) return;
     if (trial.events.some((e) => e.type === "friendRevealed")) return;
     const winner = won.seat;
-    const friendSlot = await this.holderSlot(winner, declaration.card, {
-      kind: "friend",
-      deal: this.coordinator.deal,
-      seat: winner,
-      slot,
-    });
+    const friendSlot = await this.holderSlot(
+      winner,
+      declaration.card,
+      {
+        kind: "friend",
+        deal: this.coordinator.deal,
+        seat: winner,
+        slot,
+      },
+      { seat, action },
+    );
     if (friendSlot === null) return;
     this.hooks.patch((s) => {
       const next: MatchState = JSON.parse(JSON.stringify(s));
@@ -478,7 +501,10 @@ export class FairHostTable {
     }
     const query: FairQuery = { kind: "kill", deal, card: action.card };
     const guestSeats = candidates.filter((s) => this.deviceOf(s) !== 0);
-    const found = await this.ask(query, guestSeats, action.card);
+    const found = await this.ask(query, guestSeats, action.card, {
+      seat,
+      action,
+    });
     if (found) {
       const { seat: holder, slot } = found;
       this.hooks.patch((st) =>
@@ -493,6 +519,7 @@ export class FairHostTable {
     seat: number,
     card: Card,
     query: FairQuery,
+    step: AskedStep,
   ): Promise<number | null> {
     if (this.deviceOf(seat) === 0) {
       const slot = this.mySlotOf(card, seat);
@@ -500,19 +527,25 @@ export class FairHostTable {
       this.device.reveal(this.coordinator.deal, [slot], "proof");
       return slot;
     }
-    const found = await this.ask(query, [seat], card);
+    const found = await this.ask(query, [seat], card, step);
     return found?.slot ?? null;
   }
 
-  /** 참가자들에게 묻고, "있다"는 답은 공개한 열쇠로 연 카드로 확인한다 */
+  /**
+   * 참가자들에게 묻고, "있다"는 답은 공개한 열쇠로 연 카드로 확인한다. 답을 들으면 `step`을 그대로 해야 하므로 약속으로
+   * 남긴 뒤에 묻는다. 물음은 한 걸음에 하나라 기록 자리로 부른다: 새로고침한 방장이 다시 물어도 앞선 걸음의 답과 섞이지 않는다
+   */
   private async ask(
     query: FairQuery,
     seats: readonly number[],
     card: Card,
+    step: AskedStep,
   ): Promise<{ seat: number; slot: number } | null> {
-    const id = `${++this.queryId}`;
+    const by: StepPromise = { at: this.hooks.log().length, ...step };
+    const id = `at${by.at}`;
+    this.promise = by;
     this.answers.set(id, new Map());
-    this.hooks.broadcast({ t: "fp", k: "query", id, query });
+    this.hooks.broadcast({ t: "fp", k: "query", id, query, by });
     const deal = this.coordinator.deal;
     const result = await this.waitFor(() => {
       const got = this.answers.get(id) as Map<

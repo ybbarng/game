@@ -641,6 +641,7 @@ const IN_ORDER: ReadonlySet<string> = new Set([
   "reshuffle",
   "all",
   "log",
+  "query",
 ]);
 
 /** 자리를 모르는 연결 하나에서 맡아 두는 멘탈 포커 메시지 수. 여섯 게임에서 새로고침한 참가자가 처음 보낸 것은 열한 개까지였다 */
@@ -1464,6 +1465,7 @@ export class GuestRoom<
       },
       sentByMe: (action: unknown) => this.sentByMe(action),
       hostPromises: () => !hostIsOutdated(this.lobby),
+      hostLink: () => this.lastHostId,
       // 방장은 앉아 있는 사람이 다시 들어오겠다고 해도 그 사람이 놓친 것을 모두 다시 보낸다.
       onKeysMissing: () => {
         if (live() && this.hostId !== null) void this.sendJoin(this.hostId);

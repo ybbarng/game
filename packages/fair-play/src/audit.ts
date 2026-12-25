@@ -11,6 +11,7 @@ import {
 import { obj } from "@game/mighty-engine/josa";
 
 import { cardText, slotOfToken } from "./blind";
+import type { StepPromise } from "./key-release";
 import type { FairQuery } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 
@@ -37,10 +38,78 @@ export interface SentAnswer {
   delivered: boolean;
 }
 
+/** 때에 맞아 사실대로 답해 준 물음 하나. 방장은 그 걸음을 해야 한다 */
+export interface AnsweredQuery {
+  query: FairQuery;
+  /** 방장이 하겠다고 한 걸음. 예전 화면의 방장은 싣지 않아 null */
+  by: StepPromise | null;
+  /** 답한 뒤 방장이 새로고침했나(이 기기가 본 방장 연결이 바뀌었다) */
+  hostReloaded: boolean;
+}
+
 /** 이 기기 자리와 그 자리가 보낸 답 */
 export interface OwnAnswers {
   seat: number;
   answers: readonly SentAnswer[];
+  /** 없으면 보지 않는다 */
+  queries?: readonly AnsweredQuery[];
+}
+
+/** 방장이 묻기만 하고 그 걸음을 하지 않았다 */
+export const askedForNothing = (query: FairQuery): string =>
+  query.kind === "kill"
+    ? `방장이 죽이기 없이 ${cardText(query.card)}의 주인을 물었어요(남의 카드 떠보기).`
+    : "방장이 프렌드인지 물을 때 말한 카드로 턴을 끝내지 않았어요(남의 카드 떠보기).";
+
+/** 물음에 답했는데 그 걸음이 기록에 없고, 방장이 무엇에 쓰는지 알리지 않았다 */
+export const QUERY_USE_UNKNOWN =
+  "방장이 물은 것을 어떤 행동에 썼는지 기록에서 찾지 못했어요.";
+
+/**
+ * 내가 답해 준 물음의 걸음이 기록에 있는지 본다. 답만 듣고 그 걸음을 하지 않으면 남의 카드를 떠본 것이다.
+ * - 묻는 동안 게임을 그만뒀으면 괜찮다(그 자리에 그만두기가 있다)
+ * - 걸음을 약속하지 않는 예전 화면의 방장은 새로고침하면 다른 걸음을 할 수 있어, 새로고침했거나 그 판에서 그만뒀으면
+ *   확인하지 못한 것으로 둔다
+ * `states`는 걸음마다의 상태(`checkReplay`). 아직 하는 중인 판의 물음은 보지 않는다
+ */
+export function unusedQuery(
+  queries: readonly AnsweredQuery[],
+  log: readonly FairLogged[],
+  states: readonly MatchState[],
+):
+  | { ok: true; unchecked?: string }
+  | { ok: false; index: number; seat: 0; reason: string } {
+  const roundAt = (index: number) =>
+    states[Math.min(index, states.length - 1)]?.roundNumber ?? 1;
+  const last = log.length - 1;
+  const quit = log[last]?.action.type === "retire";
+  const over = quit || states.at(-1)?.round.phase === "gameOver";
+  let unchecked: string | undefined;
+  for (const { query, by, hostReloaded } of queries) {
+    const { deal } = query;
+    if (!over && deal >= roundAt(log.length)) continue;
+    const used = log.some(
+      ({ action }, i) =>
+        roundAt(i) === deal &&
+        (query.kind === "kill"
+          ? action.type === "kill" && action.card === query.card
+          : action.type === "play" &&
+            (action as { deckSlot?: number }).deckSlot === query.slot),
+    );
+    if (used) continue;
+    if (by && log[by.at]?.action.type === "retire") continue;
+    if (!by && (hostReloaded || (quit && roundAt(last) === deal))) {
+      unchecked = QUERY_USE_UNKNOWN;
+      continue;
+    }
+    return {
+      ok: false,
+      index: Math.max(0, Math.min(by?.at ?? last, last)),
+      seat: 0,
+      reason: askedForNothing(query),
+    };
+  }
+  return unchecked ? { ok: true, unchecked } : { ok: true };
 }
 
 /**

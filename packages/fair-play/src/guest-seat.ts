@@ -8,8 +8,13 @@ import {
   trickWinnerIndex,
 } from "@game/mighty-engine";
 
-import type { FairLogged, OwnAnswers, RoundDeal } from "./audit";
-import { cardText, tokenOf } from "./blind";
+import {
+  askedForNothing,
+  type FairLogged,
+  type OwnAnswers,
+  type RoundDeal,
+} from "./audit";
+import { tokenOf } from "./blind";
 import { type Clock, realClock } from "./clock";
 import {
   FairCoordinator,
@@ -26,7 +31,12 @@ import {
   type OpenShuffle,
 } from "./device";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
-import { type KeyRelease, KeyReleases } from "./key-release";
+import {
+  isStepPromise,
+  type KeyRelease,
+  KeyReleases,
+  type StepPromise,
+} from "./key-release";
 import { KeyWait } from "./key-wait";
 import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
@@ -65,6 +75,8 @@ export interface GuestSeatOptions {
   onRelease?: () => void;
   /** 다른 기기의 열쇠가 덜 와 멈췄다: 방장에게 놓친 것을 다시 청한다 */
   onKeysMissing?: () => void;
+  /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+  hostLink?: () => string | null;
   /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
   testRandom?: SeededTestRandom;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
@@ -92,8 +104,14 @@ export class FairGuestSeat {
   /** 받은 물음(답할 때 무엇에 답했는지 남긴다)과 받은 시각 */
   private readonly queries = new Map<
     string,
-    { query: FairQuery; at: number }
+    { query: FairQuery; by: StepPromise | null; at: number }
   >();
+  /** 때에 맞아 사실대로 답해 준 물음과 그때의 방장 연결(게임 끝에 그 걸음을 했는지 본다) */
+  private readonly told: {
+    query: FairQuery;
+    by: StepPromise | null;
+    host: string | null;
+  }[] = [];
   /**
    * 방장 물음에 보낸 답(판 끝 검증에서 본인 자리를 가린다, `ownAnswers`). `delivered`가 null이면 아직 다음 화면을
    * 받지 못했다
@@ -112,8 +130,12 @@ export class FairGuestSeat {
   private readonly keyWait: KeyWait;
   /** 다시 연결해 받은 걸음별 사건. 뒤이어 오는 지금 화면과 맞춰 보고 처리한다 */
   private readonly past: { events: GameEvent[]; pub: PublicView }[] = [];
-  /** 지금 화면을 기다리는 동안 온 방장 물음 */
-  private readonly askedEarly: [id: string, query: FairQuery][] = [];
+  /** 지금 화면을 기다리는 동안 온 방장 물음과 다시 받은 물음 */
+  private readonly askedEarly: {
+    id: string;
+    query: FairQuery;
+    relayed: boolean;
+  }[] = [];
   private readonly quit = new QuitViews({
     revealed: (deal) => this.coordinator.revealedDeals.has(deal),
     whenOpened: () => this.whenRevealedOpened(),
@@ -205,8 +227,8 @@ export class FairGuestSeat {
       this.coordinator.handle(item.events, item.pub, view);
     this.show(view, events, resync);
     this.keyWait.check();
-    for (const [id, query] of this.askedEarly.splice(0))
-      this.onQuery(id, query);
+    for (const { id, query, relayed } of this.askedEarly.splice(0))
+      this.onQuery(id, query, relayed);
   }
 
   private show(view: PlayerView, events: GameEvent[], resync: boolean): void {
@@ -216,6 +238,8 @@ export class FairGuestSeat {
       if (s.delivered === null)
         s.delivered = !resync && this.clock.now() - s.at < SURE_ANSWER_MS;
     if (resync) {
+      // 죽이기 결과 화면을 놓쳤을 수 있다. 정말 했는지는 게임 끝에 기록으로 본다(`unusedQuery`).
+      this.expectKill = null;
       this.last = view;
       this.queue.push({ view, events: [] });
       if (view.phase === "gameOver") this.quit.end(view.roundNumber);
@@ -226,10 +250,18 @@ export class FairGuestSeat {
     if (this.expectKill !== null) {
       const card = this.expectKill;
       this.expectKill = null;
-      if (!events.some((e) => e.type === "killAttempt" && e.card === card))
+      // 묻는 동안 게임을 그만뒀으면 죽이기가 없다. 이것도 게임 끝에 기록으로 본다.
+      if (
+        view.phase !== "gameOver" &&
+        !events.some((e) => e.type === "killAttempt" && e.card === card)
+      )
         this.coordinator.incident({
           seat: 0,
-          reason: `방장이 죽이기 없이 ${cardText(card)}의 주인을 물었어요(남의 카드 떠보기).`,
+          reason: askedForNothing({
+            kind: "kill",
+            deal: view.roundNumber,
+            card,
+          }),
         });
     }
     this.last = view;
@@ -350,11 +382,16 @@ export class FairGuestSeat {
         break;
       case "query":
         if (from === 0) {
-          this.queries.set(message.id, {
-            query: message.query,
+          const { id, query, by } = message;
+          this.queries.set(id, {
+            query,
+            by: isStepPromise(by) ? by : null,
             at: this.clock.now(),
           });
-          this.onQuery(message.id, message.query);
+          // 다시 받은 물음이나 지난 사건을 처리하기 전에 온 물음은 지금 화면이 와야 지금 것인지 안다.
+          if (relayed || this.past.length > 0)
+            this.askedEarly.push({ id, query, relayed });
+          else this.onQuery(id, query, false);
         }
         break;
       case "log":
@@ -377,7 +414,24 @@ export class FairGuestSeat {
         have: s.have,
         delivered: s.delivered === true,
       })),
+      queries: this.told.map(({ query, by, host }) => ({
+        query,
+        by,
+        hostReloaded: host !== this.hostLink(),
+      })),
     };
+  }
+
+  private hostLink(): string | null {
+    return this.options.hostLink?.() ?? null;
+  }
+
+  /** 이 물음에 내 카드를 보고 답한다 */
+  private tell(id: string): void {
+    const asked = this.queries.get(id);
+    if (!asked) return;
+    const { query, by } = asked;
+    this.told.push({ query, by, host: this.hostLink() });
   }
 
   private answer(id: string, have: boolean, slot?: number): void {
@@ -401,14 +455,26 @@ export class FairGuestSeat {
     });
   }
 
-  private onQuery(id: string, query: FairQuery): void {
-    // 지난 사건을 처리하기 전에는 지금 판과 내 카드를 모른다.
-    if (this.past.length > 0) {
-      this.askedEarly.push([id, query]);
-      return;
-    }
+  /**
+   * 다시 받은 물음을 방장이 아직 기다리나. 지난 물음에 지금 화면으로 답하면 틀린 답이 남는다. 앞서 한 답은 방이 이미
+   * 다시 보냈다
+   */
+  private stillAsking(view: PlayerView, query: FairQuery): boolean {
+    if (query.kind === "kill")
+      return view.phase === "kill" && !view.killFailed.includes(query.card);
+    return (
+      view.phase === "play" &&
+      view.trick !== null &&
+      view.trick.plays.length + 1 === view.players.length &&
+      this.coordinator.seatOwners.get(query.slot) === view.turn &&
+      !this.coordinator.playedSlots.has(query.slot)
+    );
+  }
+
+  private onQuery(id: string, query: FairQuery, relayed: boolean): void {
     const view = this.last;
     if (!view || query.deal !== this.coordinator.deal) return;
+    if (relayed && !this.stillAsking(view, query)) return;
     if (query.kind === "kill") {
       // 죽이기 차례에만, 주공이 아닌 사람으로서 답한다.
       if (view.phase !== "kill" || view.declarer === this.seat) {
@@ -416,6 +482,7 @@ export class FairGuestSeat {
         return;
       }
       this.expectKill = query.card;
+      this.tell(id);
       const slot = this.mySlotOf(query.card);
       if (slot === null) {
         this.answer(id, false);
@@ -462,6 +529,7 @@ export class FairGuestSeat {
       this.answer(id, false);
       return;
     }
+    this.tell(id);
     const declaration = view.friendDeclaration;
     const slot =
       declaration?.kind === "card" ? this.mySlotOf(declaration.card) : null;

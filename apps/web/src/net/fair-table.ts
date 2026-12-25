@@ -141,8 +141,8 @@ export interface KitHostTable<State, View, Action, Event> {
   viewFor(seat: number, view: View): View | null;
   after(state: State, events: readonly Event[]): void;
   /**
-   * 약속하고 열쇠를 받는 중인 걸음: 판이 끝나는 걸음(나이롱뽕·원카드)이나 더미를 연 걸음(화투 셋). 새로고침한 방장은
-   * 이 걸음부터 한다
+   * 약속하고 열쇠를 받는 중인 걸음: 판이 끝나는 걸음(나이롱뽕·원카드), 더미를 연 걸음(화투 셋), 참가자에게 물은
+   * 걸음(마이티). 새로고침한 방장은 이 걸음부터 한다
    */
   readonly promised?: StepPromise | null;
   snapshot(): unknown;
@@ -184,6 +184,8 @@ export interface FairGuestContext<Rules, View, Event> {
   sentByMe(action: unknown): boolean;
   /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다(`LobbyState.roomPlan`). 안내에만 쓴다 */
   hostPromises(): boolean;
+  /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+  hostLink(): string | null;
   /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
   onKeysMissing(): void;
 }
