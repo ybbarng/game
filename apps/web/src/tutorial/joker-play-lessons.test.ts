@@ -34,6 +34,18 @@ import {
 } from "./end-scenes-suite";
 import { exampleRecord, playedOut } from "./endgame-lessons";
 import { type EndState, type Move, movesOf } from "./endgame-solver-suite";
+import RECORD_A from "./joker-pairs-a.json";
+import RECORD_B from "./joker-pairs-b.json";
+import {
+  jokerPairsSourceCount,
+  jokerPairsSourceHash,
+} from "./joker-pairs-hash-suite";
+import {
+  JOKER_IDS,
+  JOKER_PAIRS,
+  type JokerId,
+  type JokerPlace,
+} from "./joker-pairs-suite";
 import {
   JOKER_PLAY_EXAMPLES,
   JOKER_PLAY_MIXED,
@@ -46,15 +58,18 @@ import {
   jokerSpotOf,
 } from "./joker-play-ideas-suite";
 import {
+  JOKER_MEASURED,
   JOKER_PLAY_DATA,
   JOKER_PLAY_LESSON_ID,
   JOKER_READ_DATA,
   JOKER_SIDES,
 } from "./joker-play-lessons";
+import { clearLead, pairStats } from "./lead-pairs-suite";
 import { LESSONS } from "./lessons";
 import { ME, RECORD_RULES, replayGame, SEAT_NAMES } from "./mighty-record";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
 import { callCardIn, seatWith } from "./power-ideas-suite";
+import type { PowerPair } from "./power-pairs-suite";
 import { jokerReadAnswer } from "./rule-answers-suite";
 
 const LESSON = LESSONS.find((l) => l.id === JOKER_PLAY_LESSON_ID);
@@ -525,6 +540,78 @@ describe("풀이 글", () => {
     expect(all.join("\n")).toContain(
       `이어지는 ${counts[JOKER_PLAY_MIXED.length - 1]} 문제는`,
     );
+  });
+});
+
+describe("손이 보이지 않는 판의 비교 기록", () => {
+  type PairRecord = {
+    source: string;
+    rounds: number;
+    places: { counts: Record<JokerPlace, number> };
+    pairs: Record<JokerId, PowerPair[]>;
+  };
+  const [A, B] = [RECORD_A, RECORD_B] as unknown as [PairRecord, PairRecord];
+  const both = (id: JokerId) => [...A.pairs[id], ...B.pairs[id]];
+  const rate = (place: JokerPlace) =>
+    (100 * (A.places.counts[place] + B.places.counts[place])) /
+    (2 * JOKER_PAIRS.places);
+
+  it("기록은 지금 소스 지문으로 만든 것이다(다르면 joker-pairs.strength.ts를 GROUP=a·b와 UPDATE=1로 다시 돌린다. 수가 그대로면 restamp.strength.ts)", () => {
+    expect(jokerPairsSourceCount()).toBeGreaterThan(30);
+    for (const record of [A, B]) {
+      expect(record.source).toBe(jokerPairsSourceHash());
+      expect(record.rounds).toBe(JOKER_PAIRS.rounds);
+      expect(Object.keys(record.pairs)).toEqual(JOKER_IDS);
+      for (const pairs of Object.values(record.pairs))
+        expect(pairs).toHaveLength(JOKER_PAIRS.rounds);
+      const counts = Object.values(record.places.counts);
+      expect(counts.reduce((a, b) => a + b, 0)).toBe(JOKER_PAIRS.places);
+    }
+  });
+
+  it("조커가 어디에 있었는지 말한 비율은 기록을 센 것과 같다", () => {
+    const said = [
+      ...JOKER_MEASURED.places.matchAll(/(주공|프렌드|야당)[^%]*?(\d+)%/g),
+    ].map(([, place, percent]) => [place, Number(percent)]);
+    expect(said).toEqual(
+      (["주공", "야당", "프렌드"] as const).map((place) => [
+        place,
+        Math.round(rate(place)),
+      ]),
+    );
+    expect(rate("묻은 카드")).toBe(0);
+    expect(JOKER_MEASURED.places).toContain(
+      `마이티를 부른 ${(2 * JOKER_PAIRS.places).toLocaleString("ko-KR")}판을`,
+    );
+  });
+
+  it("야당의 조커콜: 외치는 쪽이 낫다는 말은 두 묶음에서 모두 뚜렷하고, 글의 숫자는 기록과 같다", () => {
+    // 여당의 점수 카드를 재므로 뒤 갈래(외치지 않기)가 많으면 야당은 외치는 쪽이 낫다
+    expect(clearLead(A.pairs.leadCall, B.pairs.leadCall)).toBe("back");
+    const said =
+      /야당은 외치는 쪽이 나았어요.*평균 ([\d.]+)장 적었어요\.$/.exec(
+        JOKER_MEASURED.leadCall,
+      )?.[1];
+    expect(said).toBe(Math.abs(pairStats(both("leadCall")).diff).toFixed(1));
+  });
+
+  it("나머지 자리는 뚜렷하지 않고, 글도 어느 쪽이 낫다고 하지 않는다. 차이가 작다는 말은 0.35장이 안 될 때만 쓴다", () => {
+    for (const id of JOKER_IDS.filter((i) => i !== "leadCall")) {
+      expect(clearLead(A.pairs[id], B.pairs[id]), id).toBeNull();
+      const isSmall = Math.abs(pairStats(both(id)).diff) < 0.35;
+      expect(JOKER_MEASURED[id], id).toMatch(
+        isSmall
+          ? /차이가 작았어요\.$/
+          : /어느 쪽이 나은지 뚜렷하지 않았어요\.$/,
+      );
+      expect(JOKER_MEASURED[id], id).not.toContain("쪽이 나았어요");
+    }
+  });
+
+  it("비교한 결과는 모두 단원에 한 번씩 나온다", () => {
+    const texts = STEPS.flatMap((s) => (s.kind === "explain" ? s.body : []));
+    for (const text of Object.values(JOKER_MEASURED))
+      expect(texts.filter((t) => t === text)).toHaveLength(1);
   });
 });
 

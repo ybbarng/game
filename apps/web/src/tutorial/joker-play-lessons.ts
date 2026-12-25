@@ -195,12 +195,18 @@ const endOf = (page: JokerPlayPage, move: string) => {
 
 /** 손이 보이지 않는 판에서 잰 결과. 방향과 숫자는 시험이 기록(joker-pairs-a.json·joker-pairs-b.json)과 견준다 */
 export const JOKER_MEASURED = {
-  places: "재는 중이에요.",
-  callFriend: "재는 중이에요.",
-  leadCall: "재는 중이에요.",
-  jokerTrump: "재는 중이에요.",
-  jokerRich: "재는 중이에요.",
-  jokerPoor: "재는 중이에요.",
+  places:
+    "고수 컴퓨터 다섯이 공약부터 둔 판에서 주공이 마이티를 부른 2,000판을 셌어요. 조커를 쥔 사람은 **주공이 약 49%**, 야당 셋 가운데 한 사람이 약 43%, 프렌드가 약 9%였어요.",
+  leadCall:
+    "**프렌드 카드가 조커인 판에서, 조커콜 카드를 쥐고 선이 된 야당은 외치는 쪽이 나았어요.** 기루다가 아닌 다른 카드 가운데 가장 낮은 카드를 냈을 때보다 여당의 점수 카드가 평균 1.4장 적었어요.",
+  callFriend:
+    "프렌드 카드가 마이티인 판에서, 마이티를 내서 드러난 프렌드가 선이 되어 조커콜 카드를 낼 때도 비교했어요. 조커콜을 외친 것과 외치지 않은 것은 차이가 작았어요.",
+  jokerTrump:
+    "주공이 선일 때, 조커로 기루다를 부른 것과 가장 높은 기루다를 낸 것은 차이가 작았어요.",
+  jokerRich:
+    "조커로만 이길 수 있는 턴에 점수 카드가 두 장 이상 나왔을 때, 조커를 쓴 것과 조커를 아끼고 가장 낮은 카드를 낸 것은 어느 쪽이 나은지 뚜렷하지 않았어요.",
+  jokerPoor:
+    "나온 점수 카드가 한 장 이하일 때는, 조커를 쓴 것과 아낀 것의 차이가 작았어요.",
 };
 
 function buildSteps(): Step[] {
@@ -321,8 +327,8 @@ function buildSteps(): Step[] {
       title: "손이 보이지 않을 때",
       body: [
         "실제 판에서는 다른 사람의 손이 보이지 않아요. 그래서 표준 규칙으로 판을 많이 두어 비교해 봤어요. 같은 판에서 한 번만 다르게 두고, 나머지는 모두 고수 컴퓨터 다섯이 뒀어요. 공약은 모두 13이고, 다르게 둔 턴은 둘째 턴부터 일곱째 턴 사이예요.",
-        JOKER_MEASURED.callFriend,
         JOKER_MEASURED.leadCall,
+        JOKER_MEASURED.callFriend,
       ],
     },
     {
