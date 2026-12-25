@@ -4,46 +4,10 @@
  * 짚는다
  */
 import { checkHwatuReplay, NOT_ROUND_END } from "@game/fair-play";
-import { gostopBeginnerBot } from "@game/gostop-ai";
-import { GOSTOP3_RULES } from "@game/gostop-engine";
-import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
-import { STANDARD_RULES as MINHWATU_RULES } from "@game/minhwatu-engine";
-import { nyrongppongBeginnerBot } from "@game/nyrongppong-ai";
-import { STANDARD_RULES as NYRONGPPONG_RULES } from "@game/nyrongppong-engine";
 import { describe, expect, it } from "vitest";
 
-import { gostopFair } from "@/gostop/fair";
-import { gostopKit } from "@/gostop/kit";
-import { minhwatuFair } from "@/minhwatu/fair";
-import { minhwatuKit } from "@/minhwatu/kit";
-import { nyrongppongFair } from "@/nyrongppong/fair";
-import { nyrongppongKit } from "@/nyrongppong/kit";
-
 import { simulateCardTable } from "./card-table-sim";
-
-const GAMES = [
-  {
-    name: "고스톱",
-    kit: gostopKit,
-    spec: gostopFair,
-    rules: { ...GOSTOP3_RULES, rounds: 2 },
-    bot: gostopBeginnerBot,
-  },
-  {
-    name: "민화투",
-    kit: minhwatuKit,
-    spec: minhwatuFair,
-    rules: { ...MINHWATU_RULES, rounds: 2 },
-    bot: minhwatuBeginnerBot,
-  },
-  {
-    name: "나이롱뽕",
-    kit: nyrongppongKit,
-    spec: nyrongppongFair,
-    rules: { ...NYRONGPPONG_RULES, rounds: 2 },
-    bot: nyrongppongBeginnerBot,
-  },
-];
+import { GAMES } from "./hwatu-games-fixture";
 
 describe.each(GAMES)("$name", ({ kit, spec, rules, bot }) => {
   const seed = 1;
