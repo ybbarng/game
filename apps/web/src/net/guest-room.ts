@@ -145,6 +145,14 @@ const UNREADABLE_SEED = "방장이 공개한 비밀 값을 읽을 수 없어요.
 export const END_UNKNOWN =
   "기록을 끝까지 다시 계산하지 못해 게임이 끝까지 진행됐는지 확인하지 못했어요.";
 
+/** 다시 섞은 카드가 모두에게 열린 카드였는지 게임이 끝날 때까지 다 보지 못했다 */
+const REFILL_UNSEEN =
+  "버린 카드가 다 열리지 않아 다시 섞은 더미를 확인하지 못했어요.";
+
+/** 방장과 내내 이어져 있었는데 다시 청한 것이 제때 오지 않았다. 늦게 보냈을 수도 있어 내가 받지 못했다고만 말한다 */
+const REFILL_UNANSWERED =
+  "방장에게 놓친 카드 값을 다시 받지 못해 다시 섞은 더미를 확인하지 못했어요.";
+
 /** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
 export const LEFT_MIDWAY =
   "방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.";
@@ -1286,9 +1294,12 @@ export class GuestRoom<
     this.claims?.onResolved((resolved) => this.resolvedClaims.push(resolved));
 
     this.transport.onPeerJoin((peerId) => {
+      const thoughtLinked = this.peers.has(peerId);
       this.peers.add(peerId);
       // 방장은 모르고 우리 둘 사이만 끊겼다 이어졌으면 대기실 정보가 바뀌지 않는다.
       const device = this.seatOfPeer(peerId);
+      // 이어져 있다고 알던 참가자가 다시 보인다: 그 사람만 끊김을 알아챘다. 그사이 보낸 것은 닿지 않았을 수 있다.
+      if (device && thoughtLinked) this.missed.unlinked(device);
       if (device !== null) this.resendDirect(device);
       if (device) this.sendMissed(device, peerId);
       // 이어져 있다고 알던 방장이 다시 보인다: 방장만 끊김을 알아챘다. 그사이 보낸 것은 방장이 버렸다.
@@ -2711,7 +2722,10 @@ export class GuestRoom<
             this.match?.resendLost(message.mine);
         }
         // 끝 기록이 게임의 끝이다. 그 뒤에 온 화면은 기록으로 확인할 수 없어 받지 않는다.
-        if (this.endHeard) return;
+        if (this.endHeard) {
+          this.fair?.heardHost?.();
+          return;
+        }
         if (!this.kit.isOver(message.view)) this.sawLive = true;
         else if (this.sawLive) {
           this.endedHere = true;
@@ -3173,7 +3187,8 @@ export class GuestRoom<
     // 올 수 있다(첫 화면은 보일 카드를 다 연 뒤에 넘긴다). 대국이 없으면 검증할 수 없으니 첫 화면을 기다린다.
     if (this.fair && fairTable?.seeded) await this.whenMatch();
     // 마지막 판 카드가 다 열리기 전에 게임 끝 기록이 올 수 있다(판 끝에 열쇠를 공개한다). 다 열리길 기다린다.
-    if (this.fair && fairTable)
+    let refillUnseen: string | null = null;
+    if (this.fair && fairTable) {
       await Promise.all([
         fairTable.whenEndOpened(this.fair, {
           view: this.match?.received(),
@@ -3181,6 +3196,8 @@ export class GuestRoom<
         }),
         this.whenKeysCome(this.fair),
       ]);
+      refillUnseen = await this.refillUnseen(this.fair);
+    }
     this.endLog = log;
     const input = this.fairInput(log);
     if (!input) return { ok: false, reason: "검증할 정보가 없어요." };
@@ -3194,8 +3211,39 @@ export class GuestRoom<
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return this.passed(
       this.endOf(log, last),
-      joinUnchecked(verdict.unchecked, input.unchecked),
+      joinUnchecked(
+        // 판을 확인하지 못한 까닭이 이미 있으면 그것으로 충분하다.
+        verdict.unchecked ?? refillUnseen,
+        input.unchecked,
+      ),
     );
+  }
+
+  /**
+   * 다시 섞은 카드가 모두에게 열린 카드였는지 다 보지 못한 까닭. 다 봤으면 null이다. 아직이면 방장에게 다시 청하며
+   * 기다리고, 방장이 나가면 그만 기다린다
+   */
+  private async refillUnseen(
+    fair: NonNullable<typeof this.fair>,
+  ): Promise<string | null> {
+    if (!fair.whenRefillsShown) return null;
+    let linked = this.hostId !== null;
+    const offs = [
+      this.on("connection", () => {
+        linked = false;
+      }),
+    ];
+    const gone = new Promise<void>((resolve) => {
+      if (this.hostGone || this.removed) resolve();
+      offs.push(this.on("hostLeft", () => resolve()));
+    });
+    const shown = await fair.whenRefillsShown(gone);
+    for (const off of offs) off();
+    if (shown) return null;
+    // 끊긴 사이에는 답을 받을 수 없었다
+    return linked && !this.hostGone && !this.removed
+      ? REFILL_UNANSWERED
+      : REFILL_UNSEEN;
   }
 
   /**
