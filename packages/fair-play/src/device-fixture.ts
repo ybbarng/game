@@ -61,6 +61,8 @@ export function network(
   options: {
     /** 보내지 않을 메시지(고친 프로그램이 일부러 빼먹는 것) */
     drop?: (message: FairWire, from: number) => boolean;
+    /** 보냈지만 `to`번 기기에게만 닿지 않은 메시지 */
+    miss?: (message: FairWire, from: number, to: number) => boolean;
     /** 보내기 전에 바꿀 메시지(고친 프로그램이 증명 값을 꾸미는 것). 받는 기기 모두가 바꾼 것을 받는다 */
     rewrite?: (message: FairWire, from: number) => FairWire;
     /** 카드를 넘기는 판(하트)이면 누가 누구에게 넘기는지 */
@@ -76,6 +78,7 @@ export function network(
     const m = options.rewrite ? options.rewrite(sent, from) : sent;
     for (const d of devices)
       if (to === undefined ? d.id !== from : d.id === to) {
+        if (options.miss?.(m, from, d.id)) continue;
         inFlight++;
         setTimeout(() => {
           inFlight--;

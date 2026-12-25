@@ -2505,6 +2505,7 @@ export class HostRoom<
     const whole = new Set(have);
     const lacks = ({ message }: { message: FairMessage }) =>
       !(HEAVY.has(message.k) && whole.has(fairDealOf(message)));
+    const proofCommits = [...this.proofCommits.values()].filter(lacks);
     return [
       // 끊긴 사이 자리가 바뀌었을 수 있고, 시작을 들은 때의 자리를 끝까지 기억하니 지금 자리부터 알린다.
       { t: "lobby", lobby: this.lobby() },
@@ -2525,13 +2526,8 @@ export class HostRoom<
             // 끊긴 동안 오간 멘탈 포커 메시지와 걸음별 사건
             { t: "fpRelay", items: this.fpLog.filter(lacks) },
             // 증명 약속은 커서 증명 줄로 따로 보낸다. 늦거나 없어도 게임은 이어진다.
-            ...(this.proofCommits.size > 0
-              ? [
-                  {
-                    t: "fpRelay" as const,
-                    items: [...this.proofCommits.values()],
-                  },
-                ]
+            ...(proofCommits.length > 0
+              ? [{ t: "fpRelay" as const, items: proofCommits }]
               : []),
             { t: "fpHistory", items: [...fair.history] as never },
             ...(guest.direct ?? []).filter(

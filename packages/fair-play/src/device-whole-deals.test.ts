@@ -11,12 +11,14 @@ import {
 
 const IDS = [0, 1, 2];
 
-/** 한 판을 나누고 `open`이면 모든 카드를 연 뒤, 0번 기기가 빠짐없이 가졌다고 말하는 판. `lost`는 닿지 않은 메시지 */
+/** 한 판을 나누고 `open`이면 모든 카드를 연 뒤, 0번 기기가 빠짐없이 가졌다고 말하는 판. `lost`는 0번에게만 닿지 않은 메시지 */
 async function wholeAfter(
   open: boolean,
   lost: (message: FairWire, from: number) => boolean = () => false,
 ) {
-  const net = network(IDS, { drop: lost });
+  const net = network(IDS, {
+    miss: (message, from, to) => to === 0 && lost(message, from),
+  });
   for (const d of net.devices) {
     d.start(1, IDS, DECK);
     d.assign(1, OWNERS);
@@ -42,6 +44,11 @@ it.each<[string, boolean, (message: FairWire, from: number) => boolean]>([
     "섞기 증명의 약속이 오지 않은 판",
     true,
     (m, from) => from === 2 && m.k === "sproof" && m.commit !== undefined,
+  ],
+  [
+    "섞기 증명의 nonce가 오지 않은 판",
+    true,
+    (m, from) => from === 2 && m.k === "sproof" && m.nonce !== undefined,
   ],
   [
     "섞기 증명의 답이 오지 않은 판",
