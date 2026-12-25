@@ -34,7 +34,7 @@ import {
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
 import { adviseWith } from "@/game/bot-runner";
-import { QUIT_STATUS } from "@/game/quit-end";
+import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
@@ -165,7 +165,7 @@ export function JanggiGame({
   mission?: MissionProps;
 }) {
   const {
-    view,
+    view: received,
     host,
     local,
     notice,
@@ -176,6 +176,7 @@ export function JanggiGame({
     invalid,
     events,
   } = useJanggi();
+  const view = viewAfterHost(received, hostLeft, "gameOver");
   const submit = useJanggi((s) => s.submit);
   const undo = useJanggi((s) => s.undo);
   const canUndo = useJanggi((s) => s.canUndo());
@@ -372,7 +373,7 @@ export function JanggiGame({
             board={view.board}
             flipped={mySide === "h"}
             legal={view.legal}
-            selected={selected}
+            selected={myMove ? selected : null}
             onSelect={setSelected}
             onMove={(m) => submit({ type: "move", from: m.from, to: m.to })}
             lastMove={lastMove}

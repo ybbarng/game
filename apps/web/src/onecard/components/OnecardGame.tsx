@@ -56,7 +56,7 @@ import {
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
-import { QUIT_STATUS } from "@/game/quit-end";
+import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { useStimulusShown } from "@/game/stimulus-shown";
@@ -480,7 +480,7 @@ export function OnecardGame({
   replay?: OnecardReplayProps;
 }) {
   const {
-    view,
+    view: received,
     host,
     local,
     notice,
@@ -495,6 +495,7 @@ export function OnecardGame({
     shoutEvents,
     dealing,
   } = useOnecard();
+  const view = viewAfterHost(received, hostLeft, "over");
   const fairShuffling = useFairBar((s) => s.shuffling);
   const submit = useOnecard((s) => s.submit);
   const shout = useOnecard((s) => s.shout);
@@ -1155,7 +1156,8 @@ export function OnecardGame({
                   playable={canPlay}
                   selected={selected === card || seven === card}
                   dim={myTurn && !playable.has(card)}
-                  onClick={() => onCard(card)}
+                  // 끝난 뒤의 손패는 보기만 한다
+                  {...(over ? {} : { onClick: () => onCard(card) })}
                   className="absolute top-0 left-0"
                   style={{
                     zIndex: 10 + i,

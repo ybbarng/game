@@ -24,7 +24,7 @@ import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
-import { QUIT_STATUS } from "@/game/quit-end";
+import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { useBarMission } from "@/hwatu/bar-mission";
@@ -289,7 +289,7 @@ export function NyrongppongGame({
   mission?: MissionProps;
 }) {
   const {
-    view,
+    view: received,
     host,
     local,
     notice,
@@ -301,6 +301,7 @@ export function NyrongppongGame({
     events,
     viewAt,
   } = useNyrongppong();
+  const view = viewAfterHost(received, hostLeft, "gameOver");
   const submit = useNyrongppong((s) => s.submit);
   const undo = useNyrongppong((s) => s.undo);
   const canUndo = useNyrongppong((s) => s.canUndo());

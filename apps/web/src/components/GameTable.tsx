@@ -15,6 +15,7 @@ import {
 } from "@game/mighty-engine";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { effectFor } from "@/game/effects";
+import { viewAfterHost } from "@/game/quit-end";
 import { mightyResultBanner } from "@/game/result-banner";
 import { botName, useCardTheme, useSettings } from "@/game/settings";
 import { canAct, useGame } from "@/game/store";
@@ -137,12 +138,16 @@ export function GameTable({
   const stage = useStageSize();
   const fade = useRelayoutFade(stage.width, stage.height);
   const theme = useCardTheme();
-  const view = useGame((s) => s.view);
+  const hostLeft = useGame((s) => s.hostLeft);
+  const view = viewAfterHost(
+    useGame((s) => s.view),
+    hostLeft,
+    "gameOver",
+  );
   const shownTrick = useGame((s) => s.shownTrick);
   const collecting = useGame((s) => s.collecting);
   const dealing = useGame((s) => s.dealing);
   const seatNames = useGame((s) => s.seatNames);
-  const hostLeft = useGame((s) => s.hostLeft);
   const reconnecting = useGame((s) => s.reconnecting);
   const offlineSeats = useGame((s) => s.offlineSeats);
   const queue = useGame((s) => s.queue);

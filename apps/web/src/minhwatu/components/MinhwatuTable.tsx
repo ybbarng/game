@@ -24,7 +24,7 @@ import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
-import { QUIT_STATUS } from "@/game/quit-end";
+import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
@@ -303,7 +303,7 @@ export function MinhwatuTable({
   hints?: boolean;
 }) {
   const {
-    view,
+    view: received,
     host,
     local,
     notice,
@@ -313,6 +313,7 @@ export function MinhwatuTable({
     invalid,
     events,
   } = useMinhwatu();
+  const view = viewAfterHost(received, hostLeft, "gameOver");
   const submit = useMinhwatu((s) => s.submit);
   const undo = useMinhwatu((s) => s.undo);
   const canUndo = useMinhwatu((s) => s.canUndo());
@@ -571,7 +572,7 @@ export function MinhwatuTable({
           다음 판
         </button>
       )}
-      {view.phase === "roundEnd" && view.continued[me] && (
+      {view.phase === "roundEnd" && view.continued[me] && !hostLeft && (
         <span className="py-2 text-sm text-white/70">
           다른 사람을 기다리는 중…
         </span>

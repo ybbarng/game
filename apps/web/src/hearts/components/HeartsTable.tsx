@@ -42,7 +42,7 @@ import {
 } from "@/components/tutorial/MissionOverlay";
 import { RichText } from "@/components/tutorial/RichText";
 import { botName } from "@/game/bot-names";
-import { QUIT_TITLE } from "@/game/quit-end";
+import { QUIT_TITLE, viewAfterHost } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
@@ -104,7 +104,12 @@ export function HeartsTable({
       : undefined;
   const stage = useStageSize();
   const fade = useRelayoutFade(stage.width, stage.height);
-  const view = useHearts((s) => s.view);
+  const hostLeft = useHearts((s) => s.hostLeft);
+  const view = viewAfterHost(
+    useHearts((s) => s.view),
+    hostLeft,
+    "gameOver",
+  );
   const events = useHearts((s) => s.events);
   const seq = useHearts((s) => s.seq);
   const queue = useHearts((s) => s.queue);
@@ -117,7 +122,6 @@ export function HeartsTable({
   const notice = useHearts((s) => s.notice);
   const seatNames = useHearts((s) => s.seatNames);
   const network = useHearts((s) => s.network);
-  const hostLeft = useHearts((s) => s.hostLeft);
   const reconnecting = useHearts((s) => s.reconnecting);
   const offlineSeats = useHearts((s) => s.offlineSeats);
   const invalid = useHearts((s) => s.invalid);
@@ -727,6 +731,7 @@ export function HeartsTable({
                   !busy ? (
                   <RoundPanel
                     view={view}
+                    waiting={!hostLeft}
                     seatName={seatName}
                     onContinue={() => act({ type: "continue" })}
                     onExit={onExit}
@@ -856,12 +861,15 @@ export function HeartsTable({
 /** 판이 끝났을 때: 이번 판 점수와 합계, 다음 판 */
 function RoundPanel({
   view,
+  waiting,
   seatName,
   onContinue,
   onExit,
   onRestart,
 }: {
   view: PlayerView;
+  /** 내가 「다음 판」을 누른 뒤 다른 사람을 기다리는 글을 보일까(방장이 나갔으면 기다릴 것이 없다) */
+  waiting: boolean;
   seatName: (seat: number) => string;
   onContinue: () => void;
   onExit: () => void;
@@ -929,9 +937,11 @@ function RoundPanel({
           </ActionButton>
         </PanelButtons>
       ) : (
-        <p className="text-center text-xs opacity-70">
-          다른 사람을 기다리는 중…
-        </p>
+        waiting && (
+          <p className="text-center text-xs opacity-70">
+            다른 사람을 기다리는 중…
+          </p>
+        )
       )}
     </Panel>
   );
