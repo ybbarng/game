@@ -132,22 +132,27 @@ export async function toBrink(
   );
 }
 
-/** 방장이 새로고침한다. 참가자가 다시 이어질 때까지 기다린다 */
+/** 방장이 새로고침한다(`room.host`를 바꾼다). 참가자가 다시 이어질 때까지 기다린다 */
 export async function reloadHost(room: OnecardRoom): Promise<AnyHost> {
-  const { net, clock, random, store, tab, incidents } = room;
-  if (!store || !tab) throw new Error("방장 저장소가 없다");
-  net.disconnect("host");
-  tab.reload(room.host);
+  const { net, clock, random, store, incidents } = room;
+  if (!store || !room.tab) throw new Error("방장 저장소가 없다");
+  // 여러 번 새로고침할 수 있게 연결 아이디와 난수가 부를 때마다 다르다
+  const { selfId } = room.host.transport;
+  const id = `${selfId}-reloaded`;
+  net.disconnect(selfId);
+  room.tab.reload(room.host);
+  room.tab = reloadTab(store);
   const fresh = new HostRoom({
-    transport: net.join("host-reloaded"),
+    transport: net.join(id),
     ...hwatuHostOptions({
       ...room.table,
       clock,
-      store: reloadTab(store).store,
-      random: random.child("reloaded"),
+      store: room.tab.store,
+      random: random.child(id),
     }),
     restore: store.load(),
   } as never) as AnyHost;
+  room.host = fresh;
   closeWhenDone(fresh);
   fresh.onIncident((n) => incidents.push(n));
   await until(

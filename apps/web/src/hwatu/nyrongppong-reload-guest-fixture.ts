@@ -53,7 +53,7 @@ export async function openNyrongppong(
     hostStore: true,
     seed,
   });
-  const now = { host: room.host };
+  const now = { host: room.host, tab: room.tab };
   /** 뽕을 부를 사람이 없는 창이면 시계를 끝까지 보낸다 */
   const closeCallWindow = () => {
     const devices = [now.host, ...room.guests];
@@ -117,17 +117,21 @@ export async function reloadGuest(
 export async function reloadHost(
   room: Awaited<ReturnType<typeof openNyrongppong>>,
 ): Promise<AnyHost> {
-  const { net, clock, random, store, tab, incidents, now } = room;
-  if (!store || !tab) throw new Error("방장 저장소가 없다");
-  net.disconnect("host");
-  tab.reload(now.host);
+  const { net, clock, random, store, incidents, now } = room;
+  if (!store || !now.tab) throw new Error("방장 저장소가 없다");
+  // 여러 번 새로고침할 수 있게 연결 아이디와 난수가 부를 때마다 다르다
+  const { selfId } = now.host.transport;
+  const id = `${selfId}-reloaded`;
+  net.disconnect(selfId);
+  now.tab.reload(now.host);
+  now.tab = reloadTab(store);
   const fresh = new HostRoom({
-    transport: net.join("host-reloaded"),
+    transport: net.join(id),
     ...hwatuHostOptions({
       ...room.table,
       clock,
-      store: reloadTab(store).store,
-      random: random.child("reloaded"),
+      store: now.tab.store,
+      random: random.child(id),
     }),
     restore: store.load(),
   } as never) as AnyHost;
