@@ -14,7 +14,7 @@ import { recommitted } from "./start-rematch-fixture";
 import { openRoom } from "./start-room-fixture";
 
 const [minhwatu] = SEEDED_TABLES as [SeededTable];
-const NOT_BACK = "손님1이 돌아오지 않아 게임을 시작하지 못했어요.";
+const NOT_BACK = "친구가 모두 돌아오지 않아 게임을 시작하지 못했어요.";
 
 const kinds = ({ host }: SeededRoom) => host.lobby().seats.map((s) => s.kind);
 
@@ -71,7 +71,7 @@ it("끊긴 지 오래된 친구만 있으면 바로 멈추고, 모두 내보내�
 it("멈춘 방장이 새로고침해도 친구가 돌아오면 함께 시작한다", async () => {
   const room = await stopped();
   const host = await room.reloadHost();
-  expect(host.foldedNotice).toEqual({ why: "lost", seat: 2, name: "손님1" });
+  expect(host.foldedNotice).toEqual({ why: "lost", all: true, name: null });
   for (const id of ["g0", "g1"]) room.net.reconnect(id);
   await bothSeats(room, true);
   expect(await resultOf(host.start())).toBe("시작");
@@ -83,7 +83,7 @@ it("친구가 모두 스스로 나갔으면 한 번 멈추고, 다시 누르면 
   for (const guest of room.guests) guest.leave();
   await bothSeats(room, false);
   expect(await resultOf(room.host.rematch())).toBe(
-    "손님1이 나가 게임을 시작하지 못했어요.",
+    "친구가 모두 나가 게임을 시작하지 못했어요.",
   );
   expect(await resultOf(room.host.rematch())).toBe("시작");
   expect(kinds(room)).toEqual(["host", "bot", "bot"]);

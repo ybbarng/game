@@ -10,7 +10,7 @@ interface RematchState {
    * 게임이 시작된 참가자다
    */
   role: "host" | "guest" | "left" | null;
-  /** 방장: 지금은 한 판 더를 시작할 수 없다(친구가 들어와야 하는 게임인데 친구가 나갔다) */
+  /** 방장: 지금은 한 판 더를 시작할 수 없다(친구가 들어와야 하는 게임인데 이어진 친구가 없다) */
   blocked: boolean;
   /** 방장: 한 판 더를 시작하는 중(참가자 약속을 모으고 새로 섞는 동안) */
   busy: boolean;
@@ -22,6 +22,8 @@ interface RematchState {
     text: string | null;
     /** 내보낼 수 있는 친구 */
     friends: { seat: number; name: string; connected: boolean }[];
+    /** 첫 판을 나누며 지금 기다리는 자리(`HostRoom.dealingWaitsFor`). 바뀌어도 알리지 않으니 볼 때마다 부른다 */
+    waitsFor: () => number[];
   } | null;
   /** 방장: 이 자리의 친구를 방에서 내보낸다 */
   kick: ((seat: number) => void) | null;

@@ -6,8 +6,10 @@ import { KickButton } from "@/components/KickButton";
 import { LiveBox } from "@/components/LiveBox";
 import { useRematch } from "@/net/rematch-store";
 
-/** 첫 판을 나누는 데 이보다 오래 걸리면 친구 줄을 보인다. 금방 나뉘는 판에서는 줄이 깜빡이지 않는다 */
+/** 첫 판을 나누는 데 이보다 오래 걸리면 끊긴 친구의 줄을 보인다. 금방 나뉘는 판에서는 줄이 깜빡이지 않는다 */
 export const SLOW_DEAL_MS = 5_000;
+/** 이보다 오래 걸리면 이어져 있지만 답이 없는 친구의 줄도 보인다. 줄이 나올지는 `SLOW_DEAL_MS`마다 본다 */
+export const SILENT_FRIEND_MS = 30_000;
 
 /** 낮은 화면에서는 결과 상자가 굴러가 새로 나온 줄이 상자 밖에 놓인다. 나올 때 한 번 보이는 곳으로 굴린다 */
 const intoView = (note: Element | null | undefined): void =>
@@ -26,36 +28,47 @@ const listIntoView = (list: Element | null): void => {
 export function RematchFriends() {
   const { busy, waiting, kick } = useRematch();
   const dealing = waiting?.why === "dealing";
-  const [slow, setSlow] = useState(false);
+  // 첫 판을 나누기 시작한 뒤 지난 시간
+  const [waited, setWaited] = useState(0);
   useEffect(() => {
     if (!dealing) return;
-    const cancel = realClock.after(SLOW_DEAL_MS, () => setSlow(true));
+    let cancel = () => {};
+    const next = () => {
+      cancel = realClock.after(SLOW_DEAL_MS, () => {
+        setWaited((ms) => ms + SLOW_DEAL_MS);
+        next();
+      });
+    };
+    next();
     return () => {
       cancel();
-      setSlow(false);
+      setWaited(0);
     };
   }, [dealing]);
   const stopped = waiting?.why === "stopped" && !busy ? waiting : null;
-  const friends = (stopped ?? (dealing && slow ? waiting : null))?.friends;
+  const late = dealing && waited > 0 ? waiting : null;
+  const silent = late && waited >= SILENT_FRIEND_MS ? late.waitsFor() : [];
+  const friends =
+    stopped?.friends ??
+    late?.friends.filter((f) => !f.connected || silent.includes(f.seat)) ??
+    [];
   return (
-    <>
-      <LiveBox className="order-last basis-full">
-        {stopped?.text && (
-          <p
-            ref={intoView}
-            data-rematch-note
-            className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm text-white wrap-anywhere"
-          >
-            <KeepJosa text={stopped.text} />
-          </p>
-        )}
-      </LiveBox>
-      {friends && friends.length > 0 && (
+    <LiveBox partly className="order-last flex basis-full flex-col gap-2">
+      {stopped?.text && (
+        <p
+          ref={intoView}
+          data-rematch-note
+          className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm text-white wrap-anywhere"
+        >
+          <KeepJosa text={stopped.text} />
+        </p>
+      )}
+      {friends.length > 0 && (
         <ul
           ref={listIntoView}
           data-rematch-note
           aria-label="함께하던 친구"
-          className="order-last flex basis-full flex-col gap-1"
+          className="flex flex-col gap-1"
         >
           {friends.map((f) => (
             <li
@@ -65,12 +78,12 @@ export function RematchFriends() {
               <span className="break-keep wrap-anywhere">{f.name}</span>
               <span className="flex shrink-0 items-center gap-2 text-white/70 text-xs">
                 {f.connected ? "들어옴" : "연결 끊김"}
-                <KickButton onClick={() => kick?.(f.seat)} />
+                <KickButton name={f.name} onClick={() => kick?.(f.seat)} />
               </span>
             </li>
           ))}
         </ul>
       )}
-    </>
+    </LiveBox>
   );
 }

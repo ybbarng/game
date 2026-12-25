@@ -369,6 +369,8 @@ export function RoomScreen<
   const [fingerprint, setFingerprint] = useState<string | null>(null);
   const isHost = roomFromUrl === null;
   const started = useRef(false);
+  /** 화면에 붙인 대국이 이 방의 몇 번째 게임인지. 아직 붙이지 않았으면 null */
+  const shownGame = useRef<number | null>(null);
 
   // 방장이 새로고침했으면 이름을 다시 묻지 않고 그 방을 다시 연다.
   const resumed = useRef(false);
@@ -437,17 +439,20 @@ export function RoomScreen<
     l: LobbyState,
   ) => {
     const friends = l.seats.filter((s) => s.kind === "guest");
-    const blocked =
-      game.needsFriend === true && !friends.some((s) => s.connected);
     const why = host.waitingOn;
+    // 막 끝난 게임은 이어진 친구가 없어도 누를 수 있게 둔다. 누르면 멈추고, 그때부터 친구를 내보내거나 새로 들일 수 있다
+    const blocked =
+      game.needsFriend === true &&
+      !friends.some((s) => s.connected) &&
+      (friends.length === 0 || why === "stopped");
     const folded = host.foldedNotice;
     useRematch.setState({
       blocked,
       waiting: why && {
         why,
         text: folded ? foldedText(folded) : null,
-        // 친구가 있어야 하는 게임에서 모두 끊겼으면 내보내도 시작할 수 없다
-        friends: blocked ? [] : friends,
+        friends,
+        waitsFor: () => host.dealingWaitsFor,
       },
     });
   };
@@ -455,7 +460,9 @@ export function RoomScreen<
   const syncLobby = (l: LobbyState) => {
     setLobby(l);
     if (session.host) syncRematch(session.host, l);
-    useStore.getState().setSeatNames(seatNamesOf(l));
+    // 다음 게임을 준비하며 자리가 바뀌어도, 결과 화면의 이름은 그 게임을 한 사람 그대로 둔다
+    if (shownGame.current === null || shownGame.current === (l.gameNo ?? 1))
+      useStore.getState().setSeatNames(seatNamesOf(l));
     useStore.setState({ offlineSeats: offlineSeatsOf(l) });
     if (game.fair)
       useFairBar.setState({
@@ -473,6 +480,7 @@ export function RoomScreen<
     // 앞 게임이나 나누다 멈춘 게임의 부정 알림·섞는 중 표시는 새 게임에 남기지 않는다. 들은 문제는 채팅에 남는다.
     useFairBar.getState().clearRound();
     useRematch.setState({ waiting: null });
+    shownGame.current = host.gameNo;
     game.attach(match, {
       seatNames: seatNamesOf(host.lobby()),
       stats: statsFor(host.gameNo),
@@ -514,6 +522,7 @@ export function RoomScreen<
     const trimmed = name.trim() || (isHost ? "방장" : "손님");
     setPlayerName(trimmed);
     setPhase("connecting");
+    shownGame.current = null;
     const pressedAt = performance.now();
     try {
       // 카드 게임의 멘탈 포커 판은 따로 불러온다. 연결을 열기 전에 불러 두어, 연결과 방 만들기 사이에
@@ -723,6 +732,7 @@ export function RoomScreen<
           if (started.current) return;
           started.current = true;
           cleared = null;
+          shownGame.current = guest.gameNo;
           game.attach(match, {
             seatNames: seatNamesOf(guest.lobby ?? EMPTY_LOBBY),
             // 참가자의 내 기록은 이 기기의 게임 끝 검증을 통과한 뒤에 넣는다.
@@ -927,7 +937,10 @@ export function RoomScreen<
                         ? "들어옴"
                         : "연결 끊김"}
                     {isHost && s.kind === "guest" && (
-                      <KickButton onClick={() => session.host?.kick(s.seat)} />
+                      <KickButton
+                        name={s.name}
+                        onClick={() => session.host?.kick(s.seat)}
+                      />
                     )}
                   </span>
                 </div>

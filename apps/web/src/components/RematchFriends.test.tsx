@@ -5,9 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { useRematch } from "@/net/rematch-store";
 
-import { SLOW_DEAL_MS } from "./RematchFriends";
+import { SILENT_FRIEND_MS, SLOW_DEAL_MS } from "./RematchFriends";
 import { RoundEndButtons } from "./RoundEndButtons";
 
+const waitsFor = () => [];
 const JIHO = { seat: 1, name: "지호", connected: false };
 const MISSING = "지호가 돌아오지 않아 게임을 시작하지 못했어요.";
 
@@ -29,34 +30,50 @@ it("멈췄으면 까닭과 친구를 바로 보이고, 「내보내기」는 그
   const friends = [{ seat: 2, name: "서연", connected: true }, JIHO];
   useRematch.setState({
     kick,
-    waiting: { why: "stopped", text: MISSING, friends },
+    waiting: { why: "stopped", text: MISSING, friends, waitsFor },
   });
-  const { getByText, getAllByRole } = show();
-  expect(getByText(MISSING).closest("[aria-live]")).not.toBeNull();
+  const { getByText, getByRole, getAllByRole } = show();
+  // 나중에 나오는 글과 줄을 화면 읽기 도구에 알린다
+  for (const part of [getByText(MISSING), getByRole("list")])
+    expect(part.closest("[aria-live]")).not.toBeNull();
   expect(getAllByRole("listitem").map((row) => row.textContent)).toEqual([
     "서연들어옴내보내기",
     "지호연결 끊김내보내기",
   ]);
-  fireEvent.click(
-    getAllByRole("button", { name: "내보내기" })[1] as HTMLElement,
-  );
+  fireEvent.click(getByRole("button", { name: "지호 내보내기" }));
   expect(kick).toHaveBeenCalledExactlyOnceWith(1);
 });
 
 it("다시 시작하는 동안에는 앞서 멈춘 까닭을 보이지 않는다", () => {
   useRematch.setState({
     busy: true,
-    waiting: { why: "stopped", text: MISSING, friends: [JIHO] },
+    waiting: { why: "stopped", text: MISSING, friends: [JIHO], waitsFor },
   });
   const { queryByText, queryByRole } = show();
   expect(queryByText(MISSING)).toBeNull();
   expect(queryByRole("list")).toBeNull();
 });
 
-it("첫 판을 나누는 동안에는 오래 걸릴 때만 친구를 보인다", () => {
+it("첫 판을 나누는 동안 이어져 있는 친구는 방장이 30초 넘게 기다릴 때만 보인다", () => {
+  const friends = [
+    { seat: 1, name: "지호", connected: true },
+    { seat: 2, name: "서연", connected: true },
+  ];
   useRematch.setState({
     busy: true,
-    waiting: { why: "dealing", text: null, friends: [JIHO] },
+    waiting: { why: "dealing", text: null, friends, waitsFor: () => [2] },
+  });
+  const { queryByRole } = show();
+  passes(SILENT_FRIEND_MS - 1);
+  expect(queryByRole("list")).toBeNull();
+  passes(1);
+  expect(queryByRole("list")?.textContent).toBe("서연들어옴내보내기");
+});
+
+it("첫 판을 나누는 동안 끊긴 친구는 오래 걸릴 때만 보인다", () => {
+  useRematch.setState({
+    busy: true,
+    waiting: { why: "dealing", text: null, friends: [JIHO], waitsFor },
   });
   const { queryByRole } = show();
   passes(SLOW_DEAL_MS - 1);

@@ -92,7 +92,9 @@ it("화면을 받은 게임은 방장이 접었다고 해도 끝을 숨긴 것�
 
 it("아무도 끊기지 않았는데 접었으면 다음 게임을 확인하지 못했다고 알린다", async () => {
   const { room, result } = await dealing(minhwatu);
-  (room.host as unknown as { fold(why: string): void }).fold("lost");
+  (room.host as unknown as { fold(notice: { why: string }): void }).fold({
+    why: "lost",
+  });
   await result;
   expect(await playAgain(room, 2)).toEqual([
     { ok: true, unchecked: START_UNHEARD },

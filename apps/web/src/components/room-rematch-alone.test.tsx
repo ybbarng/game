@@ -139,7 +139,49 @@ async function finished(
 const kinds = (host: { lobby(): { seats: { kind: string }[] } }) =>
   host.lobby().seats.map((s) => s.kind);
 const again = { name: "한 판 더" };
-const kick = { name: "내보내기" };
+const kick = { name: /내보내기$/ };
+
+/** 이 화면이 연 방에 친구가 새 탭으로 들어온다 */
+function opensNewTab(kit: object, testRandom: object): AnyGuest {
+  const friend: AnyGuest = new GuestRoom({
+    kit,
+    transport: (net.current as MemoryNetwork).join("new-tab"),
+    clock,
+    name: "지호",
+    token: null,
+    testRandom,
+  } as never);
+  friends.push(friend);
+  return friend;
+}
+
+it("친구가 있어야 하는 게임: 탭을 닫은 친구를 내보내면 새 탭으로 들어온 친구와 한 판 더 한다", async () => {
+  await prepareGroup("r255");
+  const { host, result } = await finished(
+    minhwatuRoom as never,
+    { ...STANDARD_RULES, players: 2, rounds: 1 },
+    minhwatuRoomKit,
+    [seededTestRandom("rematch-new-tab/guest0")],
+  );
+  net.current?.disconnect("friend0");
+  await until(() => host.lobby().seats[1]?.connected === false, "친구가 끊김");
+  clock.advance(31_000);
+  const button = () => result.getByRole("button", again) as HTMLButtonElement;
+  fireEvent.click(button());
+  await until(() => result.queryByRole("listitem") !== null, "친구 줄");
+  expect(button().disabled).toBe(true);
+
+  fireEvent.click(result.getByRole("button", { name: "지호 내보내기" }));
+  expect(result.queryByText(/시작하지 못했어요/)).toBeNull();
+  const friend = opensNewTab(
+    minhwatuRoomKit,
+    seededTestRandom("rematch-new-tab/again"),
+  );
+  await until(() => !button().disabled, "새 탭이 앉음");
+  fireEvent.click(button());
+  await until(() => friend.match !== null, "함께 새 게임");
+  expect(kinds(host)).toEqual(["host", "guest"]);
+});
 
 it("친구가 돌아오지 않으면 까닭이 단추 아래에만 나오고, 내보내면 컴퓨터와 시작한다", async () => {
   useSettings.setState({ fairPlay: false });
@@ -166,8 +208,14 @@ it("친구가 돌아오지 않으면 까닭이 단추 아래에만 나오고, �
 
   fireEvent.click(result.getByRole("button", kick));
   expect(result.queryByRole("listitem")).toBeNull();
+  // 끝난 게임의 점수표는 그 게임을 한 사람의 이름 그대로다
+  expect(useHearts.getState().seatNames?.[1]).toBe("지호");
   fireEvent.click(result.getByRole("button", again));
   await until(() => host.match !== null, "컴퓨터와 새 게임");
+  await until(
+    () => useHearts.getState().seatNames?.[1] !== "지호",
+    "새 게임의 이름",
+  );
   expect(kinds(host)).toEqual(["host", "bot", "bot", "bot"]);
   expect(result.queryByText(/시작하지 못했어요/)).toBeNull();
 });
@@ -198,11 +246,10 @@ it("첫 판을 나누다 한 친구가 끊기면, 내보내고 남은 친구와 
   expect(result.queryByRole("list")).toBeNull();
   act(() => clock.advance(SLOW_DEAL_MS));
   expect(result.getAllByRole("listitem").map((r) => r.textContent)).toEqual([
-    "지호들어옴내보내기",
     "서연연결 끊김내보내기",
   ]);
 
-  fireEvent.click(result.getAllByRole("button", kick)[1] as HTMLElement);
+  fireEvent.click(result.getByRole("button", kick));
   await until(() => !useRematch.getState().busy, "멈춤");
   result.getByText("서연을 내보내 게임을 시작하지 못했어요.");
   fireEvent.click(result.getByRole("button", again));
