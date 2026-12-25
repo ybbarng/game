@@ -54,15 +54,15 @@ export async function expectAlertInView(
   }
 }
 
-/** 방장의 창이 닫혀 게임이 끝나면, 누가 둘 차례라는 안내와 표시가 남지 않는지 본다 */
+/** 방장의 창이 닫혀 게임이 끝나면, 누가 둘 차례라는 안내와 표시가 남지 않는지 본다. 참가자 화면을 돌려준다 */
 export async function expectNoTurnAfterHostGone(
   context: BrowserContext,
   info: TestInfo,
   path: string,
   title: string,
-): Promise<void> {
+): Promise<Page> {
   const { host, guest } = await startTogether(context, path, title);
-  const turnNotes = guest.locator("main").getByText(/차례|정하세요|▶/);
+  const turnNotes = guest.locator("main").getByText(/차례|정하세요|던져|▶/);
   await expect(turnNotes).not.toHaveCount(0);
 
   await host.close();
@@ -73,4 +73,5 @@ export async function expectNoTurnAfterHostGone(
   });
   await guest.screenshot({ path: info.outputPath("host-gone.png") });
   await expect(turnNotes).toHaveCount(0);
+  return guest;
 }

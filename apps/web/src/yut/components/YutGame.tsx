@@ -377,7 +377,7 @@ export function YutGame({
         }
       >
         <div className="yut-layer yut-mat-layer" data-mat>
-          <TossMat view={view} visible={!moving || split} />
+          <TossMat view={view} visible={!moving || split} over={allDone} />
           <SeatRing
             view={view}
             name={name}

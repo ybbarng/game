@@ -156,10 +156,10 @@
       46dvh,
       max(12rem, 100dvh - var(--yut-below) - var(--yut-rows, 0) * 2.25rem)
     );
-    --yut-below: 20rem;
+    --yut-below: 21.5rem;
     justify-self: center;
   }
-  .yut-stage[data-scene="throw"] .yut-mat-layer,
+  .yut-stage[data-scene="throw"]:not([data-done]) .yut-mat-layer,
   .yut-stage[data-scene="move"] .yut-board-layer {
     box-shadow: 0 0 0 3px rgba(252, 211, 77, 0.75);
   }
@@ -170,7 +170,7 @@
     height: 7rem;
   }
   .yut-mat-layer {
-    --yut-below: 18rem;
+    --yut-below: 19.5rem;
   }
 }
 /*

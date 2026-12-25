@@ -342,7 +342,7 @@ test(
     expect(lines.length).toBeGreaterThan(1);
     for (const line of lines)
       for (const one of line.split("·").filter((part) => part.trim()))
-        expect(one.trim()).toMatch(/^(나|컴퓨터\s\d)\s\d\/2$/);
+        expect(one.trim()).toMatch(/^(난 말 )?(나|컴퓨터\s\d)\s\d\/2$/);
   },
 );
 
@@ -538,9 +538,9 @@ for (const [how, name] of [
         ["phone", 320, 640],
       ] as const) {
         await guest.setViewportSize({ width, height });
-        // 셋이 하는 판의 결과는 PC에서도 창 아래로 이어진다. 굴려서 볼 수 있으면 된다
+        // PC에서는 굴리지 않고 보인다. 좁은 휴대폰은 결과가 창 아래로 이어져 굴려서 본다
         for (const part of [left, over(guest)]) {
-          await part.scrollIntoViewIfNeeded();
+          if (size === "phone") await part.scrollIntoViewIfNeeded();
           await expect(part).toBeInViewport({ ratio: 1 });
         }
         expect(await buttonsUnder(left)).toEqual([]);
@@ -567,7 +567,17 @@ test(
   "윷놀이: 방장의 창이 닫혀 게임이 끝나면 차례 안내가 남지 않는다",
   { tag: "@only-desktop" },
   async ({ context }, info) => {
-    await expectNoTurnAfterHostGone(context, info, "/yut", "윷놀이");
+    const guest = await expectNoTurnAfterHostGone(
+      context,
+      info,
+      "/yut",
+      "윷놀이",
+    );
+    // 던질 차례를 알리는 멍석의 노란 테두리도 없다
+    await expect(guest.locator(".yut-mat-layer")).toHaveCSS(
+      "box-shadow",
+      "none",
+    );
   },
 );
 
