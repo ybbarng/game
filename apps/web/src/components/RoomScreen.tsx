@@ -450,6 +450,8 @@ export function RoomScreen<
     host: HostRoom<Rules, State, View, ActionT, Event, Extra>,
     match: RoomMatch<View, ActionT, Event>,
   ) => {
+    // 앞 게임이나 나누다 멈춘 게임의 부정 알림·섞는 중 표시는 새 게임에 남기지 않는다. 들은 문제는 채팅에 남는다.
+    useFairBar.getState().clearRound();
     game.attach(match, {
       seatNames: seatNamesOf(host.lobby()),
       stats: statsFor(host.gameNo),
@@ -473,9 +475,7 @@ export function RoomScreen<
     try {
       const match = await host.rematch();
       if (match && session.host === host) {
-        // 앞 게임의 무효 표시·알림·부정 알림·섞는 중 표시는 새 게임에 남기지 않는다.
         useStore.setState({ invalid: null, notice: null });
-        useFairBar.getState().clearRound();
         attachHost(host, match);
       }
     } catch (e) {
@@ -625,6 +625,8 @@ export function RoomScreen<
           if (folded && !problem) {
             // 새 화면을 받은 적이 없다. 대기실이면 대기실이, 앞 게임 화면이면 알림이 말한다.
             if (cleared) useStore.setState({ notice: foldedText(folded) });
+            // 접은 게임의 부정 알림은 새 게임에 남기지 않는다. 새 게임에서 첫 화면 전에 찾은 문제는 지우지 않게 여기서 지운다.
+            useFairBar.getState().clearRound();
             return;
           }
           started.current = false;
