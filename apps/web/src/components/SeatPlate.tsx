@@ -6,6 +6,7 @@ import { shownMoney } from "@/game/shown-money";
 import { cardLabel } from "@/game/terms";
 import { plateRows, type Rect } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
+import { minusOnly } from "@/lib/signed";
 import { SuitText } from "./SuitText";
 
 import { Term } from "./TermHint";
@@ -91,7 +92,7 @@ export function SeatPlate(props: SeatPlateProps) {
   const tagged = stacked && Boolean(props.declarer || props.friend);
   const shortName = [...props.name].length <= 3;
   const total =
-    props.total ?? (money !== null ? String(shownMoney(money)) : null);
+    props.total ?? (money !== null ? minusOnly(shownMoney(money), 0) : null);
   const tagClass = cn(
     "shrink-0 whitespace-nowrap rounded px-1 text-[10px] text-black no-underline",
     dense && "leading-3",
@@ -125,7 +126,7 @@ export function SeatPlate(props: SeatPlateProps) {
     );
   const lineClass = cn(
     "flex items-center justify-between gap-1 whitespace-nowrap text-[11px] tabular-nums",
-    dense && "leading-3",
+    dense && "gap-0.5 leading-3",
     inline && "text-[10px]",
     tight && "text-[10px] leading-none",
     fixed && "h-[11px] shrink-0 leading-none",

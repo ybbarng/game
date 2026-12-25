@@ -56,6 +56,7 @@ import { endPanelPlace, HEARTS_END } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
+import { minusOnly, signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
@@ -327,7 +328,7 @@ export function HeartsTable({
     roundResult && over && over.type === "gameOver" && !over.retired
       ? {
           won: over.winners.includes(me),
-          detail: `${roundResult.view.scores[me] ?? 0}점`,
+          detail: `${minusOnly(roundResult.view.scores[me] ?? 0, 0)}점`,
         }
       : null;
   // 이긴 카드를 모으는 동안 점수는 그 트릭 전 값을 보인다.
@@ -422,9 +423,9 @@ export function HeartsTable({
                     (plateView.takenPoints[me] ?? 0) > 0 && "text-red-300",
                   )}
                 >
-                  {plateView.takenPoints[me] ?? 0}
+                  {minusOnly(plateView.takenPoints[me] ?? 0, 0)}
                 </span>
-                /{plateView.scores[me] ?? 0}
+                /{minusOnly(plateView.scores[me] ?? 0, 0)}
               </span>
             }
           >
@@ -525,7 +526,7 @@ export function HeartsTable({
                     </span>
                   )
                 }
-                total={`합 ${plateView.scores[seat] ?? 0}`}
+                total={`합 ${minusOnly(plateView.scores[seat] ?? 0, 0)}`}
                 extra={
                   <span
                     className={cn(
@@ -534,7 +535,7 @@ export function HeartsTable({
                         : "opacity-50",
                     )}
                   >
-                    이번 판 {plateView.takenPoints[seat] ?? 0}
+                    이번 판 {minusOnly(plateView.takenPoints[seat] ?? 0, 0)}
                   </span>
                 }
               />
@@ -906,10 +907,10 @@ function RoundPanel({
               <td className="wrap-anywhere text-left">{seatName(seat)}</td>
               {!retired && (
                 <td className={cn((points[seat] ?? 0) > 0 && "text-red-300")}>
-                  +{points[seat] ?? 0}
+                  {signed(points[seat] ?? 0, 0)}
                 </td>
               )}
-              <td>{view.scores[seat]}</td>
+              <td>{minusOnly(view.scores[seat] ?? 0, 0)}</td>
             </tr>
           ))}
         </tbody>

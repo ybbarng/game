@@ -75,7 +75,7 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
-import { signed } from "@/lib/signed";
+import { minusOnly, signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { gostopDealCounts, gostopMoves } from "../card-fx";
 import { gostopRoom } from "../online";
@@ -124,7 +124,7 @@ function SeatPlate({
     ].filter((t) => t !== null),
     count: mine ? undefined : (view.handCounts[seat] ?? 0),
     lead,
-    score: `합 ${view.scores[seat] ?? 0}`,
+    score: `합 ${minusOnly(view.scores[seat] ?? 0, 0)}`,
     revealed: revealed.length,
   };
   const plan = platePlan(rect.w, text);
@@ -496,7 +496,9 @@ export function GostopTable({
       status={notice ?? status}
       summary={
         result && !view.retired
-          ? `나 ${view.scores[me] ?? 0}점 · ${others.map((s) => `${name(s)} ${view.scores[s] ?? 0}점`).join(" · ")}`
+          ? [me, ...others]
+              .map((s) => `${name(s)} ${minusOnly(view.scores[s] ?? 0, 0)}점`)
+              .join(" · ")
           : undefined
       }
       {...(ended ? { className: "max-w-md px-4 py-2" } : {})}
