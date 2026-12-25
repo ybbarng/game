@@ -1538,7 +1538,9 @@ export class GuestRoom<
       },
       onIncident: (incident: Incident) => {
         if (!live()) return;
-        this.foundIncident ??= incident;
+        // 누가 했는지 확인하는 중이던 것은 확인을 마친 것으로 바꾼다
+        if (!this.foundIncident || this.foundIncident.pending)
+          this.foundIncident = incident;
         this.persistFair();
         this.raiseIncident(incident);
       },

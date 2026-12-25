@@ -1021,8 +1021,8 @@ export class HostRoom<
     });
     try {
       const preset = await Promise.race([dealing, stopped]);
-      // 패가 없으면 문제를 찾은 것이다. 누군지 확인하는 중이면 마칠 때까지 기다린다.
-      if (this.gameNo !== game || !preset) await stopped;
+      // 접었거나 문제를 찾았다. 누군지 확인하는 중이면 마칠 때까지 기다린다. 알린 문제 없이 패가 없으면 멈춘 것으로 끝낸다.
+      if (this.gameNo !== game || (!preset && this.stopReport)) await stopped;
       // 이제 대국이 있다. 끊긴 사람은 끝내기 투표가 맡는다.
       for (const guest of this.guests.values()) {
         guest.standInTimer?.();
@@ -1331,6 +1331,9 @@ export class HostRoom<
           await new Promise<void>((done) => this.afterChecks.push(done));
         // 기다리는 사이 한 명이 빠져 이미 접었을 수 있다
         if (this.dealing()) this.fold("halted");
+        // 기다리는 사이 친구가 모두 빠졌으면 컴퓨터하고만 시작하지 않고 대기실에 까닭을 보인다
+        const here = [...this.guests.values()].some((g) => g.peerId !== null);
+        if (!here && this.folded) throw new FoldedStart(this.folded);
       }
       return await this.begin();
     } finally {
@@ -2392,11 +2395,11 @@ export class HostRoom<
     guest.standInTimer?.();
     if (quit) delete guest.dropped;
     else guest.dropped = { peerId, at: this.clock.now() };
+    // 이 사람의 확인만 기다리던 접기가 있으면 여기서 접힌다
+    if (quit) this.noteCheck(seat, false);
     if (this.dealing()) {
-      if (quit) {
-        this.noteCheck(seat, false);
-        this.foldWithout("left", this.personAt(seat));
-      } else this.foldLater(seat, guest);
+      if (quit) this.foldWithout("left", this.personAt(seat));
+      else this.foldLater(seat, guest);
     } else if (!this.match) {
       // 시작 전에 나가면 자리를 비운다. 시작하는 중에 끊긴 사람은 곧 돌아올 수 있어 자리를 둔다. 준비하다 새로고침한
       // 방에서 아직 앞 게임에 있는 사람도 같다.
