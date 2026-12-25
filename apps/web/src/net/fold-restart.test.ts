@@ -62,24 +62,95 @@ it("확인을 기다리는 사이 친구가 모두 나가면 컴퓨터하고만 
   expect([room.host.told, room.host.match]).toEqual([false, null]);
 });
 
-it("다시 시작할 때 친구가 잠깐 끊겨 있으면 돌아오기를 기다려 함께 시작한다", async () => {
-  const { room, result } = await dealing(minhwatu);
-  finds(room.host, FOUND);
-  await result;
+const kinds = ({ host }: SeededRoom) => host.lobby().seats.map((s) => s.kind);
+
+/** 두 친구가 말없이 끊긴다 */
+async function bothDrop(room: SeededRoom) {
   for (const id of ["g0", "g1"]) room.net.disconnect(id);
   await until(
     () => [1, 2].every((seat) => connected(room, seat) === false),
     "끊김",
   );
+}
+
+/** 문제를 찾아 멈춘 뒤 두 친구가 끊긴 채 다시 시작하는 방 */
+async function restartsWithoutFriends() {
+  const { room, result } = await dealing(minhwatu);
+  finds(room.host, FOUND);
+  await result;
+  await bothDrop(room);
   const again = resultOf(room.host.start());
   await until(() => room.host.gameNo === 2, "접음");
+  return { room, again };
+}
+
+it("다시 시작할 때 친구가 잠깐 끊겨 있으면 돌아오기를 기다려 함께 시작한다", async () => {
+  const { room, again } = await restartsWithoutFriends();
   for (const id of ["g0", "g1"]) room.net.reconnect(id);
   expect(await again).toBe("시작");
-  expect(room.host.lobby().seats.map((s) => s.kind)).toEqual([
-    "host",
-    "guest",
-    "guest",
-  ]);
+  expect(kinds(room)).toEqual(["host", "guest", "guest"]);
+});
+
+const NOT_BACK = "손님1이 돌아오지 않아 게임을 시작하지 못했어요.";
+
+/** 두 친구가 30초가 지나도 돌아오지 않아 시작하지 않은 방 */
+async function stoppedWithoutFriends() {
+  const { room, again } = await restartsWithoutFriends();
+  room.clock.advance(31_000);
+  expect(await again).toBe(NOT_BACK);
+  expect([room.host.gameNo, room.host.told]).toEqual([2, false]);
+  return room;
+}
+
+it("친구가 모두 돌아오지 않으면 컴퓨터하고만 시작하지 않고, 돌아온 뒤에 함께 시작한다", async () => {
+  const room = await stoppedWithoutFriends();
+  for (const id of ["g0", "g1"]) room.net.reconnect(id);
+  await until(
+    () => [1, 2].every((seat) => connected(room, seat) === true),
+    "돌아옴",
+  );
+  expect(await resultOf(room.host.start())).toBe("시작");
+  expect(kinds(room)).toEqual(["host", "guest", "guest"]);
+});
+
+it("돌아오지 않는 친구를 모두 내보내면 컴퓨터하고만 시작한다", async () => {
+  const room = await stoppedWithoutFriends();
+  room.host.kick(1);
+  room.host.kick(2);
+  expect(await resultOf(room.host.start())).toBe("시작");
+  expect(kinds(room)).toEqual(["host", "bot", "bot"]);
+});
+
+it("다시 시작을 알리는 순간 친구가 모두 끊기면 접고, 돌아온 뒤에 함께 시작한다", async () => {
+  const { room, result } = await dealing(minhwatu);
+  finds(room.host, FOUND);
+  await result;
+  // 시작을 듣기 직전에 끊긴다
+  const { transport } = room.host as unknown as {
+    transport: { send(message: { t?: string }, to?: string): void };
+  };
+  const send = transport.send.bind(transport);
+  let cut = false;
+  transport.send = (message, to) => {
+    if (message.t === "started" && !cut) {
+      cut = true;
+      for (const id of ["g0", "g1"]) room.net.disconnect(id);
+    }
+    send(message, to);
+  };
+  const again = resultOf(room.host.start());
+  await until(() => cut && connected(room, 2) === false, "끊김");
+  room.clock.advance(9_000);
+  expect(await again).toBe(NOT_BACK);
+  expect(room.host.gameNo).toBe(3);
+
+  for (const id of ["g0", "g1"]) room.net.reconnect(id);
+  await until(
+    () => [1, 2].every((seat) => connected(room, seat) === true),
+    "돌아옴",
+  );
+  expect(await resultOf(room.host.start())).toBe("시작");
+  expect(kinds(room)).toEqual(["host", "guest", "guest"]);
 });
 
 it("문제를 찾지 않았는데 첫 판을 나누지 못했으면 멈췄다고 알린다", async () => {

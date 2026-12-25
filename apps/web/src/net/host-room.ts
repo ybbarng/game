@@ -1371,12 +1371,25 @@ export class HostRoom<
   > {
     const hostCommit = this.hostCommit ?? (await commit(this.hostSecret));
     this.hostCommit = hostCommit;
+    // 접은 뒤 친구와 다시 시작하는 것이다. 친구가 모두 빠지면 컴퓨터하고만 시작하지 않는다
+    const friendSeat = this.folded && [...this.guests.keys()].at(-1);
+    const friend = friendSeat ? this.personAt(friendSeat) : null;
     await this.seatComers();
     // 한 판 더를 준비하다 새로고침한 방의 사람이나 앞 게임에 있다가 새로 앉은 사람은 아직 새 약속을 내지 않았을 수 있다.
     // 기다리는 것은 한 번이다. 그 뒤에도 환영이나 약속을 마치지 못한 사람은 앉히지 않고 시작한다.
     if ([...this.guests.values()].some((g) => g.commit === "")) {
       await this.waitForCommits();
       await this.seatComers();
+    }
+    if (friend && [...this.guests.values()].every((g) => g.commit === "")) {
+      // 끊긴 사람의 자리는 둔다. 돌아오면 다시 시작할 수 있고, 내보내면 컴퓨터하고만 시작할 수 있다
+      this.folded = {
+        why: this.guests.has(friend.seat) ? "lost" : "left",
+        ...friend,
+      };
+      this.persist();
+      this.broadcastLobby();
+      throw new FoldedStart(this.folded);
     }
     this.dropComers();
     this.dropUncommitted();
@@ -1397,6 +1410,10 @@ export class HostRoom<
     const gone = [...this.guests].filter(
       ([, g]) => g.secret === null && g.peerId === null,
     );
+    if (friend && gone.length === this.guests.size) {
+      this.fold(this.guests.has(friend.seat) ? "lost" : "left", friend);
+      throw new FoldedStart(this.folded ?? { why: "lost", ...friend });
+    }
     for (const [seat] of gone) this.vacate(seat);
     // 비운 자리는 시드보다 먼저 알린다. 남은 사람이 그 자리의 섞기를 기다리지 않게.
     if (gone.length > 0) this.broadcastLobby();

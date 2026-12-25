@@ -60,6 +60,9 @@ it.each<[string, number | null, FoldWitness, FoldSeen]>([
   ["나와 이름이 같은 사람은 이름 없이 센다", FRIEND, saw("지호"), {}],
   ["방장과 이름이 같은 사람은 이름 없이 센다", FRIEND, saw("서연"), {}],
   ["이름을 「방장」으로 지은 참가자는 이름 없이 센다", FRIEND, saw("방장"), {}],
+  ["이름이 「나」인 친구는 이름 없이 센다", FRIEND, saw("나"), {}],
+  ["이름이 「내」인 친구는 이름 없이 센다", FRIEND, saw("내"), {}],
+  ["이름을 비운 친구는 이름 없이 센다", FRIEND, saw("손님"), {}],
   ["컴퓨터와 이름이 같은 것은 상관없다", FRIEND, saw("하준"), left("하준")],
   [
     "모두와 끊긴 적이 있으면 이름 없이 센다",
@@ -74,10 +77,31 @@ it.each<[string, number | null, FoldWitness, FoldSeen]>([
     left("방장"),
   ],
   [
-    "내가 방장과 끊긴 것을 알면 나를 센다",
+    "내가 모두와 끊겼으면 나를 센다",
     ME,
     saw("민준", { dropped: new Set([HOST, FRIEND]), cutOff: true }),
     me,
+  ],
+  [
+    "내가 방장과만 끊겼으면 이름 없이 센다",
+    ME,
+    saw("민준", { dropped: new Set([HOST]) }),
+    {},
+  ],
+  [
+    "둘뿐인 방에서 끊긴 것은 누구 쪽인지 몰라 이름 없이 센다",
+    ME,
+    {
+      seats: [
+        { seat: HOST, name: "서연", kind: "host" },
+        { seat: ME, name: "지호", kind: "guest" },
+        { seat: FRIEND, name: "하준", kind: "bot" },
+      ],
+      mySeat: ME,
+      dropped: new Set([HOST]),
+      cutOff: true,
+    },
+    {},
   ],
   ["내가 끊긴 것을 모르면 이름 없이 센다", ME, saw("민준"), {}],
   ["누군지 듣지 못했으면 이름 없이 센다", null, saw("민준"), {}],
