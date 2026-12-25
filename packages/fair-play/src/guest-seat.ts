@@ -442,6 +442,7 @@ export class FairGuestSeat {
           if (relayed || this.past.length > 0)
             this.askedEarly.push({ id, query, relayed });
           else this.onQuery(id, query, false);
+          this.keyWait.check();
         }
         break;
       case "log":

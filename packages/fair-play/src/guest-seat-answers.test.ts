@@ -1,5 +1,6 @@
 import {
   createMatch,
+  type GameEvent,
   type PlayerView,
   presetRules,
   viewOf,
@@ -7,7 +8,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { askedForNothing } from "./audit";
-import { ManualClock } from "./clock";
+import { KEY_ASK_MS, ManualClock } from "./clock";
 import type { Incident } from "./coordinator";
 import { prepareGroup } from "./group";
 import { FairGuestSeat, type ToldQuery } from "./guest-seat";
@@ -23,9 +24,12 @@ function guestSeat(told: readonly ToldQuery[] = []) {
   const clock = new ManualClock();
   const incidents: Incident[] = [];
   const saved: ToldQuery[][] = [];
+  /** 방장에게 열쇠를 다시 청한 때 */
+  const asks: number[] = [];
   const seat: FairGuestSeat = new FairGuestSeat({
     told,
     onRelease: () => saved.push([...seat.toldQueries]),
+    onKeysMissing: () => asks.push(clock.now()),
     rules,
     seat: 1,
     guestSeats: [1],
@@ -40,7 +44,7 @@ function guestSeat(told: readonly ToldQuery[] = []) {
   seat.snapshot(view, []);
   const query: FairQuery = { kind: "kill", deal: 0, card: "SA" };
   const ask = () => seat.receive({ t: "fp", k: "query", id: "1", query }, 0);
-  return { seat, view, clock, query, ask, incidents, saved };
+  return { seat, view, clock, query, ask, incidents, saved, asks };
 }
 
 describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
@@ -102,6 +106,16 @@ describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
       { query, by, hostReloaded: false },
     ]);
   });
+});
+
+it("물음에 답할 카드를 여는 열쇠가 덜 왔으면 답하지 않고 방장에게 다시 청한다", () => {
+  const { seat, view, clock, asks } = guestSeat();
+  seat.snapshot(view, [{ type: "roundStarted", roundNumber: 1 } as GameEvent]);
+  const query: FairQuery = { kind: "friend", deal: 1, seat: 1, slot: 3 };
+  seat.receive({ t: "fp", k: "query", id: "1", query }, 0);
+  clock.advance(KEY_ASK_MS);
+  expect(asks).toHaveLength(1);
+  expect(seat.ownAnswers.answers).toEqual([]);
 });
 
 describe("참가자 자리가 방장 물음에 보낸 답(ownAnswers)", () => {
