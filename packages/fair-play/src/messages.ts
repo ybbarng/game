@@ -17,6 +17,7 @@ export type FairControl =
    * 게임 끝 기록에서 그 걸음을 찾는다(`unusedQuery`). 예전 화면의 방장은 싣지 않는다
    */
   | { t: "fp"; k: "query"; id: string; query: FairQuery; by?: StepPromise }
+  /** 물음에 한 답. `query`는 무엇에 답했는지다(다른 참가자도 듣는다). 예전 화면의 참가자는 싣지 않는다 */
   | {
       t: "fp";
       k: "answer";
@@ -24,6 +25,7 @@ export type FairControl =
       from: number;
       have: boolean;
       slot?: number;
+      query?: FairQuery;
     }
   /** 마지막 턴: 판 전체를 다시 계산하도록 행동 기록을 보낸다 */
   | { t: "fp"; k: "log"; deal: number; log: FairLogged[] }

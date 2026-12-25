@@ -41,6 +41,8 @@ export interface SentAnswer {
 /** 때에 맞아 사실대로 답해 준 물음 하나. 방장은 그 걸음을 해야 한다 */
 export interface AnsweredQuery {
   query: FairQuery;
+  /** 답할 때의 기록 길이. 다음 걸음이 기록의 이 자리(0부터)에 들어간다 */
+  at: number;
   /** 방장이 하겠다고 한 걸음. 예전 화면의 방장은 싣지 않아 null */
   by: StepPromise | null;
   /** 답한 뒤 방장이 새로고침했나(이 기기가 본 방장 연결이 바뀌었다) */
@@ -57,9 +59,10 @@ export interface OwnAnswers {
   others?: { seats: readonly number[]; heard: readonly HeardAnswer[] };
 }
 
-/** 다른 참가자가 방장 물음에 한 답. 참가자끼리는 직접 이어져 있어 방장이 바꾸지 못한다 */
+/** 다른 참가자가 방장 물음에 한 답. 그 사람에게 직접 듣는다 */
 export interface HeardAnswer {
   seat: number;
+  /** 그 사람이 답에 실은 물음. 내가 받은 물음과 다를 수 있다 */
   query: FairQuery;
   have: boolean;
 }
@@ -78,8 +81,9 @@ export const QUERY_USE_UNKNOWN =
  * 내가 답해 준 물음의 걸음이 기록에 있는지 본다. 답만 듣고 그 걸음을 하지 않으면 남의 카드를 떠본 것이다.
  * - 걸음을 약속한 방장: 기록의 그 자리에 약속한 행동이 있어야 한다. 묻는 동안 게임을 그만뒀으면 괜찮다(그 자리에
  *   그만두기가 있다). 기록만 보면 되므로 카드를 다 열지 못해 다시 계산하지 못한 판도 본다
- * - 약속하지 않는 예전 화면의 방장: 그 판에서 같은 카드를 쓴 걸음을 찾는다. 새로고침하면 다른 걸음을 할 수 있어,
- *   새로고침했거나 그 판에서 그만뒀거나 어느 판인지 모르는 걸음이 있으면 확인하지 못한 것으로 둔다
+ * - 약속하지 않는 예전 화면의 방장: 답한 뒤 첫 걸음에서 그 카드를 썼어야 한다. 새로고침하면 다른 걸음을 할 수 있어,
+ *   새로고침했거나 그 판의 다른 걸음에서 썼거나 그 판에서 그만뒀거나 어느 판인지 모르는 걸음이 있으면 확인하지 못한
+ *   것으로 둔다
  * `states`는 걸음마다의 상태(`checkReplay`)로, 카드를 모르는 판 앞에서 끝난다. 아직 하는 중인 판의 물음은 보지 않는다
  */
 export function unusedQuery(
@@ -99,7 +103,7 @@ export function unusedQuery(
     return state ? state.roundNumber === deal : deal >= known;
   };
   let unchecked: string | undefined;
-  for (const { query, by, hostReloaded } of queries) {
+  for (const { query, at, by, hostReloaded } of queries) {
     const { deal } = query;
     if (by) {
       const done = log[by.at];
@@ -111,12 +115,13 @@ export function unusedQuery(
         continue;
     } else {
       if (!over && deal >= known) continue;
-      const used = log.some(
+      const done = log[at];
+      if (done && usesQuery(query, done.action)) continue;
+      const elsewhere = log.some(
         ({ action }, i) => mayBeIn(deal, i) && usesQuery(query, action),
       );
-      if (used) continue;
       const cut = states.length <= last && deal >= known;
-      if (hostReloaded || cut || (quit && mayBeIn(deal, last))) {
+      if (elsewhere || hostReloaded || cut || (quit && mayBeIn(deal, last))) {
         unchecked = QUERY_USE_UNKNOWN;
         continue;
       }

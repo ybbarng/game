@@ -19,8 +19,12 @@ await prepareGroup("r255");
 
 const rules = presetRules("standard6");
 
-/** 1번 참가자 자리와 그 자리가 받은 화면(공약 중이라 죽이기 물음에는 곧바로 「없다」고 답한다) */
-function guestSeat(told: readonly ToldQuery[] = []) {
+/** 1번 참가자 자리와 그 자리가 받은 화면: 0번 주공이 죽일 차례이고, 불린 카드는 내게 없다 */
+function guestSeat(
+  told: readonly ToldQuery[] = [],
+  guestSeats = [1],
+  onAsk = () => {},
+) {
   const clock = new ManualClock();
   const incidents: Incident[] = [];
   const saved: ToldQuery[][] = [];
@@ -29,10 +33,13 @@ function guestSeat(told: readonly ToldQuery[] = []) {
   const seat: FairGuestSeat = new FairGuestSeat({
     told,
     onRelease: () => saved.push([...seat.toldQueries]),
-    onKeysMissing: () => asks.push(clock.now()),
+    onKeysMissing: () => {
+      asks.push(clock.now());
+      onAsk();
+    },
     rules,
     seat: 1,
-    guestSeats: [1],
+    guestSeats,
     group: "r255",
     broadcast: () => {},
     onIncident: (i) => incidents.push(i),
@@ -40,7 +47,12 @@ function guestSeat(told: readonly ToldQuery[] = []) {
     onVerify: () => {},
     clock,
   });
-  const view: PlayerView = viewOf(createMatch({ rules, seed: 1 }).state, 1);
+  const view: PlayerView = {
+    ...viewOf(createMatch({ rules, seed: 1 }).state, 1),
+    phase: "kill",
+    declarer: 0,
+    turn: 0,
+  };
   seat.snapshot(view, []);
   const query: FairQuery = { kind: "kill", deal: 0, card: "SA" };
   const ask = () => seat.receive({ t: "fp", k: "query", id: "1", query }, 0);
@@ -51,19 +63,13 @@ describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
   /** 0번 주공이 죽일 차례인 화면(기록 하나 뒤) */
   function killTurn() {
     const room = guestSeat();
-    const view: PlayerView = {
-      ...room.view,
-      phase: "kill",
-      declarer: 0,
-      turn: 0,
-    };
-    room.seat.snapshot(view, []);
+    room.seat.snapshot(room.view, []);
     const askWith = (by: StepPromise) =>
       room.seat.receive(
         { t: "fp", k: "query", id: "at1", query: room.query, by },
         0,
       );
-    return { ...room, view, askWith };
+    return { ...room, askWith };
   }
   const by: StepPromise = {
     at: 1,
@@ -77,7 +83,7 @@ describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
     expect(seat.ownAnswers.answers).toEqual([
       { query, have: false, delivered: false },
     ]);
-    expect(saved).toEqual([[{ query, by, host: null }]]);
+    expect(saved).toEqual([[{ query, at: 1, by, host: null }]]);
   });
 
   it.each([
@@ -101,11 +107,38 @@ describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
 
   it("새로고침하기 전에 답한 물음도 게임 끝에 본다", () => {
     const { query } = guestSeat();
-    const { seat } = guestSeat([{ query, by, host: null }]);
+    const { seat } = guestSeat([{ query, at: 1, by, host: null }]);
     expect(seat.ownAnswers.queries).toEqual([
-      { query, by, hostReloaded: false },
+      { query, at: 1, by, hostReloaded: false },
     ]);
   });
+});
+
+it("다시 청할 때마다 방장이 같은 화면과 물음을 다시 보내도, 세 번 청한 뒤에는 열쇠를 보내지 않은 사람을 보인다", async () => {
+  const query: FairQuery = { kind: "friend", deal: 1, seat: 1, slot: 3 };
+  const by: StepPromise = {
+    at: 1,
+    seat: 0,
+    action: { type: "play", card: "H5", deckSlot: 3 },
+  };
+  const message = { t: "fp", k: "query", id: "at1", query, by } as const;
+  let resend = () => {};
+  const { seat, view, clock, asks } = guestSeat([], [1], () => resend());
+  resend = () => {
+    seat.receive(message, 0, true);
+    seat.snapshot(view, [], true);
+  };
+  seat.snapshot(view, [{ type: "roundStarted", roundNumber: 1 } as GameEvent]);
+  const shown: number[][] = [];
+  seat.coordinator.keyWait?.onChange((devices) => shown.push(devices));
+  seat.receive(message, 0);
+  for (let i = 0; i < 4; i++) {
+    expect(shown).toEqual([]);
+    clock.advance(KEY_ASK_MS);
+    await seat.device.settled();
+  }
+  expect(asks).toHaveLength(3);
+  expect(shown).toEqual([[0]]);
 });
 
 it("물음에 답할 카드를 여는 열쇠가 덜 왔으면 답하지 않고 방장에게 다시 청한다", () => {
@@ -126,8 +159,20 @@ describe("참가자 자리가 방장 물음에 보낸 답(ownAnswers)", () => {
     expect(seat.ownAnswers).toEqual({
       seat: 1,
       answers: [{ query, have: false, delivered: true }],
-      queries: [],
+      queries: [{ query, at: 0, by: null, hostReloaded: false }],
       others: { seats: [], heard: [] },
+    });
+  });
+
+  it("다른 참가자의 답은 그 사람이 실은 물음과 함께 남긴다", () => {
+    const { seat, query, ask } = guestSeat([], [1, 2]);
+    ask();
+    const answer = { t: "fp", k: "answer", id: "1", have: false } as const;
+    const other: FairQuery = { ...query, card: "HA" };
+    seat.receive({ ...answer, from: 2, query: other }, 2);
+    expect(seat.ownAnswers.others).toEqual({
+      seats: [2],
+      heard: [{ seat: 2, have: false, query: other }],
     });
   });
 

@@ -39,6 +39,7 @@ const promised = (
   at = 1,
 ): AnsweredQuery => ({
   query,
+  at,
   by: { at, seat, action },
   hostReloaded: false,
 });
@@ -126,13 +127,22 @@ describe("답해 준 물음의 행동이 기록에 있는지(unusedQuery)", () =
   });
 
   describe("약속하지 않는 예전 화면의 방장", () => {
-    const asked: AnsweredQuery = { query: kill, by: null, hostReloaded: false };
+    const asked: AnsweredQuery = {
+      query: kill,
+      at: 1,
+      by: null,
+      hostReloaded: false,
+    };
     const log = [PASS, PASS, PASS];
     const states = [first, first, second, second];
     const unchecked = { ok: true, unchecked: QUERY_USE_UNKNOWN };
 
-    it("그 판에 같은 카드의 죽이기가 있으면 문제없다", () => {
-      expect(unusedQuery([asked], [PASS, KILL, PASS], states)).toEqual({
+    it.each([
+      ["죽이기 물음에 답한 바로 다음 행동이 그 죽이기면", kill, KILL],
+      ["프렌드 물음에 답한 바로 다음 행동이 그 카드 내기면", friend, PLAY],
+    ])("%s 문제없다", (_, query, step) => {
+      const log = [PASS, step, PASS];
+      expect(unusedQuery([{ ...asked, query }], log, states)).toEqual({
         ok: true,
       });
     });
