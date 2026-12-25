@@ -3,7 +3,7 @@
 import { levelText } from "@game/cube-ai";
 import { type CubeMove, invertMoves, parseMoves } from "@game/cube-engine";
 import { ManualClock, realClock } from "@game/fair-play";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSettings } from "@/game/settings";
@@ -14,7 +14,7 @@ import { MemoryNetwork } from "@/net/transport";
 import { CubeOnlineApp } from "./CubeOnlineApp";
 import type { Scrambler } from "./race-game";
 import { CubeRoom } from "./room";
-import { hostSeatStore, isLatestHost } from "./seat";
+import { guestSeat, hostSeatStore, isLatestHost } from "./seat";
 
 const ROOM = "one-tab-00000001";
 const net = vi.hoisted(() => ({ current: null as MemoryNetwork | null }));
@@ -94,15 +94,34 @@ const phase = () =>
     .querySelector("[data-cube-online]")
     ?.getAttribute("data-cube-online");
 const players = () => document.querySelectorAll("[data-cube-players] li");
+const waits = () =>
+  vi.mocked(realClock.after).mock.calls.filter(([ms]) => ms === HOLD_WAIT_MS)
+    .length;
+
+/** 화면을 열고, 방이나 자리를 기다리는 시간이 다 지나 이름 화면으로 간다 */
+async function openAndGiveUp() {
+  const before = waits();
+  const screen = render(<CubeOnlineApp />);
+  await until(() => waits() > before, "기다리기");
+  // 잡을 수 있는 것이면 여기서 잡는다
+  await settle();
+  clock.advance(HOLD_WAIT_MS);
+  await until(() => phase() === "name", "이름 화면");
+  return screen;
+}
+
+/** 이 화면에 어떻게 들어왔는가 */
+function arrivedBy(type: NavigationTimingType) {
+  vi.mocked(performance.getEntriesByType).mockReturnValue([
+    { type } as unknown as PerformanceEntry,
+  ]);
+}
 
 describe("큐브 대결 방 화면", () => {
   it("다른 탭이 연 방은 열지 않고 이름 화면으로 가며, 남긴 것을 고치지 않는다", async () => {
     await openedBefore();
     const kept = roomEntries();
-    render(<CubeOnlineApp />);
-    await until(() => phase() === "connecting", "기다리기");
-    clock.advance(HOLD_WAIT_MS);
-    await until(() => phase() === "name", "이름 화면");
+    await openAndGiveUp();
     expect(roomEntries()).toEqual(kept);
     expect(sessionStorage.getItem("cube.online.hosting")).toBeNull();
   });
@@ -143,7 +162,118 @@ describe("큐브 대결 방 화면", () => {
     expect(next.lost).toBe(false);
     expect(join).not.toHaveBeenCalled();
   });
+
+  it("나갔다가 뒤로 가기로 돌아오면 같은 방을 이어 연다", async () => {
+    const { hold } = await openedBefore();
+    hold.release();
+    arrivedBy("back_forward");
+    render(<CubeOnlineApp />);
+    await until(() => phase() === "lobby", "대기실");
+    expect(players()).toHaveLength(2);
+  });
+
+  it("나갔다가 새로 들어오면 나간 방을 새로고침해도 다시 열지 않는다", async () => {
+    const { hold } = await openedBefore();
+    hold.release();
+    arrivedBy("navigate");
+    const screen = render(<CubeOnlineApp />);
+    await until(() => phase() === "name", "이름 화면");
+    screen.unmount();
+    arrivedBy("reload");
+    render(<CubeOnlineApp />);
+    await settle();
+    expect(phase()).toBe("name");
+  });
 });
+
+describe("큐브 대결 손님 화면", () => {
+  beforeEach(() => {
+    history.replaceState(null, "", `/cube/online?room=${ROOM}`);
+  });
+  afterEach(() => {
+    history.replaceState(null, "", "/");
+  });
+
+  /** 새로고침 전 페이지가 자리를 쓰며 남겼다. 자리는 아직 잡고 있다 */
+  async function seatedBefore() {
+    const seat = guestSeat(ROOM);
+    const hold = (await holdRoom(seat.name)) as RoomHold;
+    const store = seat.store(hold);
+    store.set("match", "{}");
+    sessionStorage.setItem("cube.online.joined", ROOM);
+    return { name: seat.name, hold, store };
+  }
+
+  it("새로고침하면 같은 자리로 들어간다", async () => {
+    const { name, hold } = await seatedBefore();
+    render(<CubeOnlineApp />);
+    await until(() => phase() === "connecting", "기다리기");
+    hold.release();
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).toBe(name);
+  });
+
+  it("다른 탭이 쓰는 자리에는 들어가지 않고, 이름 화면에서 새 손님으로 들어간다", async () => {
+    const { name } = await seatedBefore();
+    const kept = roomEntries();
+    const screen = await openAndGiveUp();
+    expect(roomEntries()).toEqual(kept);
+    fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).not.toBe(name);
+    // 앞 자리의 것이 새 자리에 섞이지 않는다
+    expect(sessionStorage.getItem(`cube.online.match.${ROOM}`)).toBeNull();
+  });
+
+  it("자리를 쓰던 다른 탭이 닫힌 뒤 새로고침하면 제 자리로 들어간다", async () => {
+    const { name, hold } = await seatedBefore();
+    const screen = await openAndGiveUp();
+    screen.unmount();
+    hold.release();
+    render(<CubeOnlineApp />);
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).toBe(name);
+  });
+
+  it("다른 탭에서 더 나아간 자리에는 그 탭이 닫힌 뒤에도 들어가지 않는다", async () => {
+    const { hold, store } = await seatedBefore();
+    const mine = Object.entries({ ...sessionStorage });
+    store.set("match", '{"rounds":[]}');
+    hold.release();
+    for (const [key, value] of mine) sessionStorage.setItem(key, value);
+    render(<CubeOnlineApp />);
+    await until(
+      () => sessionStorage.getItem("cube.online.joined") === null,
+      "들어간 방 표시 지우기",
+    );
+    await until(() => phase() === "name", "이름 화면");
+  });
+
+  it("이 탭의 번호를 남기지 못해도 새로고침하면 제 자리로 들어간다", async () => {
+    const { name, hold, store } = await seatedBefore();
+    const full = fullFor("match", "no");
+    store.set("match", '{"rounds":[]}');
+    full.mockRestore();
+    hold.release();
+    render(<CubeOnlineApp />);
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).toBe(name);
+  });
+});
+
+/** 탭에 자리가 없어 이 이름의 것은 남기지 못한다 */
+function fullFor(...names: string[]) {
+  const write = Storage.prototype.setItem;
+  return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+    this: Storage,
+    key,
+    value,
+  ) {
+    if (names.some((name) => key.startsWith(`cube.online.${name}.`)))
+      throw new DOMException("가득 참", "QuotaExceededError");
+    write.call(this, key, value);
+  });
+}
 
 describe("방장이 탭에 남기는 것", () => {
   it("뒤로 가기 저장소에 들어가 방을 놓았으면 남긴 것을 고치지 않는다", () => {
@@ -155,20 +285,6 @@ describe("방장이 탭에 남기는 것", () => {
     store.set("match", "뒤의 것");
     expect(roomEntries()).toEqual(kept);
   });
-
-  /** 탭에 자리가 없어 이 이름의 것은 남기지 못한다 */
-  function fullFor(...names: string[]) {
-    const write = Storage.prototype.setItem;
-    return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
-      this: Storage,
-      key,
-      value,
-    ) {
-      if (names.some((name) => key.startsWith(`cube.online.${name}.`)))
-        throw new DOMException("가득 참", "QuotaExceededError");
-      write.call(this, key, value);
-    });
-  }
 
   const SCRAMBLE = "R U F";
   const solution = invertMoves(parseMoves(2, SCRAMBLE)) as CubeMove[];

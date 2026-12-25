@@ -78,13 +78,11 @@ import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
 import { holdRoom, type RoomHold } from "@/net/room-hold";
 import { endRoomSession } from "@/net/room-session";
+import { holdSeat, type SeatHold } from "@/net/seat-hold";
 import {
-  fairStoreFor,
   hostFingerprintFromUrl,
   inviteUrl,
-  loadSeatToken,
   openTransport,
-  saveSeatToken,
   testVoteDelayMs,
 } from "@/net/session";
 import { randomId } from "@/net/transport";
@@ -547,6 +545,8 @@ export function RoomScreen<
     shownGame.current = null;
     const pressedAt = performance.now();
     let hold: RoomHold | null = null;
+    let seat: SeatHold | null = null;
+    const hostKey = isHost ? undefined : hostFingerprintFromUrl();
     try {
       // 카드 게임의 멘탈 포커 판은 따로 불러온다. 연결을 열기 전에 불러 두어, 연결과 방 만들기 사이에
       // 기다림이 끼지 않게 한다(방은 판을 바로 꺼내 쓴다).
@@ -560,6 +560,10 @@ export function RoomScreen<
           leaveQuietly(onBack);
           return;
         }
+      } else {
+        seat = await holdSeat(roomCode, hostKey);
+        hold = seat.hold;
+        if (left.current) return hold.release();
       }
       const transport = await openTransport(
         roomCode,
@@ -570,10 +574,11 @@ export function RoomScreen<
         transport.leave();
         return hold?.release();
       }
+      seat?.releaseWith(transport);
       hold?.leaveWhenLost(transport);
       // 뒤로 가기로 되살아난 페이지는 `room-hold`가 새로고침한다.
       if (hold?.lost) return;
-      if (isHost) {
+      if (!seat) {
         // 새로고침한 방은 다른 탭에서 단계를 바꿨어도 그 방의 단계로 이어 둔다(참가자가 컴퓨터 수를 다시 계산한다).
         const level =
           resume?.restore.saved.botLevel ??
@@ -632,8 +637,7 @@ export function RoomScreen<
           onPlaying();
         }
       } else {
-        const hostKey = hostFingerprintFromUrl();
-        const saved = loadSeatToken(roomCode, hostKey);
+        const { saved, save, fairStore } = seat;
         const guest = new GuestRoom<Rules, State, View, ActionT, Event, Extra>({
           kit: roomKit,
           transport,
@@ -645,14 +649,14 @@ export function RoomScreen<
             : {}),
           ...(saved?.folds ? { folds: saved.folds } : {}),
           ...(hostKey ? { hostFingerprint: hostKey } : {}),
-          fairStore: fairStoreFor(roomCode),
+          fairStore,
         });
         session.guest = guest;
         useChat.getState().reset();
         useChat.setState({ send: (text) => guest.chat(text) });
         guest.on("chat", (m) => useChat.getState().receive(m));
         guest.on("seat", (_seat, token) =>
-          saveSeatToken(roomCode, {
+          save({
             token,
             secret: guest.secret,
             startFacts: guest.keptStart,
