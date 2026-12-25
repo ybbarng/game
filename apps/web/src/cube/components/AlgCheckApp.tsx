@@ -5,6 +5,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { loadAlgBook, usedAlg } from "../algs/store";
 import type { Command } from "../input";
@@ -331,10 +332,9 @@ export function AlgCheckApp() {
                 />
               </div>
               <div className="flex min-h-9 flex-wrap items-center justify-center gap-2 text-sm">
-                {phase === "done" && last ? (
-                  <>
-                    <span
-                      role="status"
+                <LiveBox>
+                  {phase === "done" && last && (
+                    <p
                       data-check-outcome={last.outcome}
                       className={cn(
                         "rounded-full px-4 py-1 font-bold",
@@ -345,19 +345,21 @@ export function AlgCheckApp() {
                     >
                       {OUTCOME_TEXT[last.outcome]}
                       {last.ms !== null && ` ${formatMs(last.ms)}`}
-                    </span>
-                    <button
-                      type="button"
-                      data-check-next
-                      onClick={(e) => {
-                        next();
-                        e.currentTarget.blur();
-                      }}
-                      className="rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-black"
-                    >
-                      다음(Enter)
-                    </button>
-                  </>
+                    </p>
+                  )}
+                </LiveBox>
+                {phase === "done" && last ? (
+                  <button
+                    type="button"
+                    data-check-next
+                    onClick={(e) => {
+                      next();
+                      e.currentTarget.blur();
+                    }}
+                    className="rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-black"
+                  >
+                    다음(Enter)
+                  </button>
                 ) : (
                   <button
                     type="button"

@@ -19,7 +19,7 @@ describe("멘탈 포커 온라인 대전", () => {
       );
       const cheater = (guests[0] as GuestRoom).seat as number;
       // 0번 참가자 프로그램: 섞은 덱에서 한 장을 다른 카드의 복제로 바꾼다(그 카드를 엿보려고).
-      // 속인 덱은 섞기 증명 응답을 만들 수 없어 보내지 않는다.
+      // 속인 덱으로는 섞기 증명 응답을 만들 수 없어 빈 응답을 낸다.
       const real = Party.prototype.lockAndShuffle;
       Party.prototype.lockAndShuffle = async function (
         this: Party,
@@ -40,8 +40,7 @@ describe("멘탈 포커 온라인 대전", () => {
           incidents.filter((i) => i.own && i.reporter !== cheater);
         // 같은 카드가 두 번 열리면 바로 판을 멈추고 "확인하는 중"을 알린다.
         await until(() => honest().some((i) => i.pending));
-        // 정직한 기기들이 서로의 증명을 다 확인한 뒤 응답을 기다리는 시간이 지나게 한다.
-        // 그러면 응답하지 않은 기기는 속인 기기 하나뿐이라 그 자리로 바꿔 알린다.
+        // 모두의 약속과 nonce가 모이면 속인 기기는 빈 응답을 내고, 정직한 기기들은 틀린 증명으로 보고 그 자리로 바꿔 알린다.
         // 시계는 두 번에 나눠 옮긴다. 내 카드가 안 열린 기기는 증명을 미루는데(PROOF_DEFER_MS),
         // 한 번에 다 옮기면 범인 찾기가 "시간이 다 됐다"고 보고 정직한 기기의 미룬 증명이 오기 전에 판단한다.
         // 먼저 미룬 증명이 시작되게 해 다 주고받은 뒤, 기다리는 시간을 지나게 한다.

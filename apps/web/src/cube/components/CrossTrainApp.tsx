@@ -9,6 +9,7 @@ import {
 import { realClock } from "@game/fair-play/clock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { addCrossRecord, crossStats, loadCrossRecords } from "../cross/records";
@@ -399,11 +400,9 @@ export function CrossTrainApp() {
                 )}
               </p>
             )}
-            {notice && (
-              <p className="text-amber-300 text-xs" role="status">
-                {notice}
-              </p>
-            )}
+            <LiveBox>
+              {notice && <p className="text-amber-300 text-xs">{notice}</p>}
+            </LiveBox>
 
             <div className="flex min-h-9 flex-wrap items-center justify-center gap-2 text-sm">
               {phase !== "inspect" && phase !== "solving" && (
@@ -464,15 +463,17 @@ export function CrossTrainApp() {
               )}
             </div>
 
-            {phase === "done" && result && round && (
-              <ResultPanel
-                round={round}
-                result={result}
-                colors={settings.colors}
-                demo={demo}
-                onDemo={setDemo}
-              />
-            )}
+            <LiveBox partly className="flex w-full justify-center">
+              {phase === "done" && result && round && (
+                <ResultPanel
+                  round={round}
+                  result={result}
+                  colors={settings.colors}
+                  demo={demo}
+                  onDemo={setDemo}
+                />
+              )}
+            </LiveBox>
             {demo && round && (
               <div className="w-full max-w-sm">
                 <DemoCube
@@ -626,7 +627,6 @@ function ResultPanel({
   return (
     <div
       data-cross-result={result.ok ? "ok" : "fail"}
-      role="status"
       className="flex w-full max-w-xl flex-col gap-2 rounded-xl bg-white/5 p-3 text-sm"
     >
       <p

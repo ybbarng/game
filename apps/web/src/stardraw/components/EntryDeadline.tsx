@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { LiveBox } from "@/components/LiveBox";
+import { useLater } from "@/lib/use-later";
 import { EASE, FX } from "../fx-timing";
 import { ReturnedPaper } from "./EnterSubmit";
 import { PlaceLabel } from "./PlaceIcons";
@@ -26,26 +28,34 @@ export function HurryNotice({
   left: number;
   floating?: boolean;
 }) {
-  if (left > HURRY_FROM || left <= 0) return null;
+  const hurry = left <= HURRY_FROM && left > 0;
   return (
-    <p
-      role="status"
-      data-hurry
-      className={`pointer-events-none rounded-full border border-amber-200/40 px-3 py-1 text-center text-amber-100 text-xs tabular-nums ${
-        floating
-          ? "fixed inset-x-0 z-[78] mx-auto w-fit bg-[#1a1408]/90"
-          : "absolute inset-x-2 top-2 z-10 break-keep bg-[#1a1408]/55 [text-shadow:0_1px_2px_#000]"
-      }`}
-      style={
-        floating
-          ? {
-              top: "max(10px, calc(max(env(safe-area-inset-top, 0px), var(--sd-band, 0px)) + 6px))",
-            }
-          : undefined
-      }
-    >
-      마감까지 {formatLeft(left)} · 예측 접수에 시간이 걸리니 서둘러 주세요.
-    </p>
+    <>
+      {/* 남은 시간은 1초마다 바뀌어, 화면 읽기 도구에는 뜰 때 한 번만 알린다 */}
+      <LiveBox className="sr-only">
+        {hurry &&
+          "곧 예측을 마감합니다. 예측 접수에 시간이 걸리니 서둘러 주세요."}
+      </LiveBox>
+      {hurry && (
+        <p
+          data-hurry
+          className={`pointer-events-none rounded-full border border-amber-200/40 px-3 py-1 text-center text-amber-100 text-xs tabular-nums ${
+            floating
+              ? "fixed inset-x-0 z-[78] mx-auto w-fit bg-[#1a1408]/90"
+              : "absolute inset-x-2 top-2 z-10 break-keep bg-[#1a1408]/55 [text-shadow:0_1px_2px_#000]"
+          }`}
+          style={
+            floating
+              ? {
+                  top: "max(10px, calc(max(env(safe-area-inset-top, 0px), var(--sd-band, 0px)) + 6px))",
+                }
+              : undefined
+          }
+        >
+          마감까지 {formatLeft(left)} · 예측 접수에 시간이 걸리니 서둘러 주세요.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -85,23 +95,22 @@ export function BounceSlip({
 }) {
   const feed = FX.printFeed / 2;
   const [phase, setPhase] = useState<"slip" | "keeping" | "kept">("slip");
+  const later = useLater();
   const keep = () => {
     if (phase !== "slip") return;
     onKeep();
     setPhase("keeping");
-    window.setTimeout(() => setPhase("kept"), FX.paperAway);
+    later(FX.paperAway, () => setPhase("kept"));
   };
   return (
     <StageOverlay label="접수 반송" appear={false}>
-      <p
-        key={phase === "kept" ? "kept" : "slip"}
-        role="status"
-        className="sd-text-in sd-submit-status min-h-14 break-keep text-center font-bold text-amber-100 text-lg"
-      >
-        {phase === "kept"
-          ? "이번 회차 관측지로 가 볼까요?"
-          : "예측이 마감되었습니다."}
-      </p>
+      <LiveBox turn={phase === "kept" ? "kept" : "slip"}>
+        <p className="sd-text-in sd-submit-status min-h-14 break-keep text-center font-bold text-amber-100 text-lg">
+          {phase === "kept"
+            ? "이번 회차 관측지로 가 볼까요?"
+            : "예측이 마감되었습니다."}
+        </p>
+      </LiveBox>
       {phase !== "kept" && (
         <div
           className="sd-printer w-full"

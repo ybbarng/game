@@ -295,19 +295,17 @@ export function SkyBoard({
         </div>
       )}
       {overlay}
-      {showing !== null && (
-        // 설명 칸은 누르기를 통과시킨다: 그 아래 별을 눌러도 바뀌고, 빈 곳을 누르면 닫힌다(✕ 단추만 누르기를 받는다).
-        // 배경은 비쳐 아래 별자리 선이 그대로 보이고 밝은 별만 조금 가려진다(흐림은 선을 뭉개 두지 않는다, 2026-11-01 사용자)
-        <StarInfo
-          n={showing}
-          compact={infoCompact}
-          onClose={() => setShown(null)}
-          className={cn(
-            "pointer-events-none absolute inset-x-2 z-10 border-white/15 bg-[#0b1322]/55 shadow-black/30 shadow-lg",
-            starOf(showing).y > 0.5 ? "top-2" : "bottom-2",
-          )}
-        />
-      )}
+      {/* 설명 칸은 누르기를 통과시킨다: 그 아래 별을 눌러도 바뀌고, 빈 곳을 누르면 닫힌다(✕ 단추만 누르기를 받는다).
+          배경은 비쳐 아래 별자리 선이 그대로 보이고 밝은 별만 조금 가려진다(흐림은 선을 뭉개 두지 않는다, 2026-11-01 사용자) */}
+      <StarInfo
+        n={showing}
+        compact={infoCompact}
+        onClose={() => setShown(null)}
+        className={cn(
+          "pointer-events-none absolute inset-x-2 z-10 border-white/15 bg-[#0b1322]/55 shadow-black/30 shadow-lg",
+          showing !== null && starOf(showing).y > 0.5 ? "top-2" : "bottom-2",
+        )}
+      />
     </div>
   );
 }

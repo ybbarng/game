@@ -10,7 +10,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { useMemo, useState } from "react";
 
-import { AnswerBox } from "@/components/AnswerBox";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { obj } from "@/lib/josa";
 import type { StickerMarks } from "../../bridge";
@@ -326,7 +326,7 @@ export function ReassembleCard({ settings }: { settings: CubeSettings }) {
             </button>
           ))}
         </div>
-        <AnswerBox turn={String(guess)}>
+        <LiveBox turn={String(guess)}>
           {guess !== null && (
             <p
               className="text-sm"
@@ -338,7 +338,7 @@ export function ReassembleCard({ settings }: { settings: CubeSettings }) {
                 : "규칙을 어긴 게 있어서 아무리 돌려도 못 맞춰요. 다시 뽑아서 고쳐 끼워야 해요."}
             </p>
           )}
-        </AnswerBox>
+        </LiveBox>
         {guess !== null && (
           <div className="grid grid-cols-3 gap-1.5">
             <Meter

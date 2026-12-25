@@ -5,6 +5,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 import { setOf } from "../algs/check";
@@ -456,15 +457,16 @@ function TrainAppMain() {
                   {NAME_DOT}목표: {GOALS[cur.t.goal]}
                 </p>
                 <div className="flex min-h-9 flex-wrap items-center justify-center gap-2 text-sm">
-                  {phase === "done" && result && (
-                    <span
-                      role="status"
-                      data-train-result
-                      className="rounded-full border border-emerald-400/50 bg-emerald-400/15 px-4 py-1 font-bold text-emerald-300"
-                    >
-                      맞춤! {formatMs(result.ms)} · {result.moves}수
-                    </span>
-                  )}
+                  <LiveBox>
+                    {phase === "done" && result && (
+                      <p
+                        data-train-result
+                        className="rounded-full border border-emerald-400/50 bg-emerald-400/15 px-4 py-1 font-bold text-emerald-300"
+                      >
+                        맞춤! {formatMs(result.ms)} · {result.moves}수
+                      </p>
+                    )}
+                  </LiveBox>
                   {phase === "done" && same && (
                     <span
                       data-train-same-message

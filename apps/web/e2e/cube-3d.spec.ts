@@ -1,4 +1,4 @@
-import { goStep, goToStep } from "./cube";
+import { goStep, goToStep, lowQuality } from "./cube";
 import { expect, type Page, test } from "./test";
 import { brokenWords } from "./word-wrap";
 
@@ -20,6 +20,9 @@ import { brokenWords } from "./word-wrap";
  * | CubeHero(첫 화면 연출) | /cube |
  * | 거울 판(뒷면 보기, StillCube) | 조각과 만나기 「센터 블럭 세기」 |
  * | 강 안 거울 판(DemoCube 시연·곁 그림) | 흰 십자 시연, 3×3에서 2×2로 첫 쪽 |
+ *
+ * 거울 판이 있고 없음과 그에 맞춘 글만 보는 시험은 `lowQuality`로 돌린다. 보통 품질의 거울 판은 「뒷면 거울 판이 생기고…」가
+ * 그린다
  */
 
 /** GPU 없는 CI는 첫 장면에 5초 넘게 걸린다(멈춘 시험을 잡는 상한) */
@@ -59,6 +62,7 @@ test("3D: 강 안의 시연 큐브도 해 보기 큐브와 같은 거울 판을 
   page,
 }) => {
   await skipSplash(page);
+  await lowQuality(page);
   // 시연(DemoCube): 강 밖 시연(핑거 트릭 등)은 거울이 없고, 강 안은 기본 설정이라 판 셋이 뜬다
   await page.goto("/cube/learn/333-white-cross");
   await goToStep(page, "demo");
@@ -73,6 +77,7 @@ test("3D: 강 안의 곁 그림(작은 3×3)과 단계 큐브도 같은 거울 �
   page,
 }) => {
   await skipSplash(page);
+  await lowQuality(page);
   // 곁 그림(220px 칸이던 작은 3×3)과 단계 큐브 모두
   await page.goto("/cube/learn/222-from333-corners");
   const still = page.locator("[data-cube-still] [data-cube-canvas]");
@@ -87,6 +92,7 @@ test("3D: 강 안의 잡는 법 문제 그림(MiniCube) 넷도 같은 거울 판
   page,
 }) => {
   await skipSplash(page);
+  await lowQuality(page);
   // 휴대폰 폭에서도 한 칸이 거울 최소 폭을 넘는다
   await page.goto("/cube/learn/333-tf-place");
   await goStep(page, 4);
@@ -233,6 +239,7 @@ test("3D: 거울 판이 있는 폭에서는 처음 연 찾기 쪽이 처음부�
   page,
 }) => {
   await skipSplash(page);
+  await lowQuality(page);
   await watchBody(page, "(뒤쪽은 끌어서 둘러보고)");
   await page.setViewportSize({ width: 390, height: 640 });
   await page.goto("/cube/learn/444-centers");
@@ -250,6 +257,7 @@ test("3D: 거울 판이 없는 가장 좁은 휴대폰에서는 글도 거울 �
   page,
 }) => {
   await skipSplash(page);
+  await lowQuality(page);
   // 찾기 쪽을 처음 열 때부터, 다른 쪽에 갔다 올 때까지 「거울에서」로 바뀌었다 돌아오지 않는다
   await watchBody(page, "거울에서");
   await page.setViewportSize({ width: 320, height: 640 });
@@ -278,6 +286,7 @@ test("3D: 가장 좁은 휴대폰에서 사이트 쓰는 법은 없는 거울 �
   page,
 }) => {
   await skipSplash(page);
+  await lowQuality(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/cube/intro");
   await page

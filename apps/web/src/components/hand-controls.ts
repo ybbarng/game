@@ -161,8 +161,10 @@ function handleKey<C extends string>(
   const mayAct =
     boardMayAct(e, { held: /^(?:Arrow\w+|[+=-])$/.test(e.key) }) ||
     (e.key === "Enter" && !e.repeat && onPile(e));
-  const panel = s.stage?.querySelector(".panel-area");
-  if (panel && mayAct) {
+  const panel = s.stage?.querySelector(".panel-area, [data-key-panel]");
+  // 숫자는 단추가 받는 키가 아니라, 초점이 단추에 있어도 선택지를 고른다
+  const digit = /^[1-9]$/.test(e.key) && !e.repeat;
+  if (panel && (mayAct || digit)) {
     const press = (selector: string, index = 0) => {
       const button = panel.querySelectorAll<HTMLButtonElement>(
         `${selector}:not([disabled])`,

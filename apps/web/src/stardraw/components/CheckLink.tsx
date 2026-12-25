@@ -2,8 +2,11 @@
 
 import { type Rank, roundTimes, toHex } from "@game/stardraw-core";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
+import { useAlive } from "@/lib/use-alive";
+import { useLater } from "@/lib/use-later";
 import { HomeLink } from "@/stardraw/components/HomeLink";
 import type { CheckSession } from "../checks";
 import { USED_LINK } from "../confirm-relay";
@@ -70,6 +73,8 @@ export function CheckLink({
   const [, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
   const { checker, ledger } = services;
+  const later = useLater(services.clock);
+  const alive = useAlive();
 
   const ticketOf = useCallback(
     (r: number, idHex: string) => ledger.findTicket(r, idHex),
@@ -176,12 +181,13 @@ export function CheckLink({
     setFlash(null);
     if (next.length < 3) return;
     const result = await checker.enterStars(session, next);
+    if (!alive.current) return;
     bump();
     if (result.kind === "confirmed") play("starWin");
     else {
       play("invalid");
       if (result.kind === "wrong") setFlash(result);
-      services.clock.after(900, () => setEntered([]));
+      later(900, () => setEntered([]));
     }
   };
 
@@ -253,21 +259,24 @@ export function CheckLink({
         </p>
       )}
 
-      {state.kind === "missing" && (
-        <Notice tone="warn">
-          없는 링크이거나 기한(7일)이 지났습니다. 입상자에게 새 링크를 받으세요.
-        </Notice>
-      )}
-      {state.kind === "used" && (
-        <Notice tone="warn" data="used">
-          {USED_LINK.replace(". ", ".\n")}
-        </Notice>
-      )}
-      {state.kind === "not-winner" && (
-        <Notice tone="warn">
-          장부에서 이 링크의 입상 예측서를 찾지 못했습니다.
-        </Notice>
-      )}
+      <LiveBox>
+        {state.kind === "missing" && (
+          <Notice tone="warn">
+            없는 링크이거나 기한(7일)이 지났습니다. 입상자에게 새 링크를
+            받으세요.
+          </Notice>
+        )}
+        {state.kind === "used" && (
+          <Notice tone="warn" data="used">
+            {USED_LINK.replace(". ", ".\n")}
+          </Notice>
+        )}
+        {state.kind === "not-winner" && (
+          <Notice tone="warn">
+            장부에서 이 링크의 입상 예측서를 찾지 못했습니다.
+          </Notice>
+        )}
+      </LiveBox>
 
       {state.kind === "ready" && hidden && (
         <div className="flex justify-center rounded-2xl border border-white/10 p-4">
@@ -322,30 +331,24 @@ export function CheckLink({
         </div>
       )}
 
+      <LiveBox>
+        {session?.status === "waiting" &&
+          (services.clock.now() > session.answerBy ? (
+            <Notice tone="info">
+              입상자가 {formatTime(session.answerBy / 1000)}까지 응답하지
+              않았습니다.
+            </Notice>
+          ) : (
+            <div className="sd-breathe rounded-2xl border border-sky-200/25 bg-sky-300/5 p-4 text-center">
+              <p className="font-semibold">입상자의 승인을 기다리고 있습니다</p>
+              <p className="mt-1 text-sm text-white/60">
+                {formatTime(session.answerBy / 1000)}까지
+              </p>
+            </div>
+          ))}
+      </LiveBox>
       {session && (
         <>
-          {session.status === "waiting" &&
-            services.clock.now() > session.answerBy && (
-              <Notice tone="info">
-                입상자가 {formatTime(session.answerBy / 1000)}까지 응답하지
-                않았습니다.
-              </Notice>
-            )}
-          {session.status === "waiting" &&
-            services.clock.now() <= session.answerBy && (
-              <div
-                role="status"
-                className="sd-breathe rounded-2xl border border-sky-200/25 bg-sky-300/5 p-4 text-center"
-              >
-                <p className="font-semibold">
-                  입상자의 승인을 기다리고 있습니다
-                </p>
-                <p className="mt-1 text-sm text-white/60">
-                  {formatTime(session.answerBy / 1000)}까지
-                </p>
-              </div>
-            )}
-
           {(session.status === "signed" || green) && (
             <div className="flex flex-col gap-3">
               <p className="break-keep font-semibold">
@@ -392,17 +395,18 @@ export function CheckLink({
             </div>
           )}
 
-          {green && (
-            <p
-              role="status"
-              data-verdict="ok"
-              className="sd-rise rounded-2xl border border-emerald-300/50 bg-emerald-400/15 p-4 text-center font-bold text-emerald-100 text-lg"
-            >
-              {mark?.kind === "yes"
-                ? `${title} 입상자 본인이 맞습니다`
-                : `${title} 예측서의 주인이 맞습니다`}
-            </p>
-          )}
+          <LiveBox>
+            {green && (
+              <p
+                data-verdict="ok"
+                className="sd-rise rounded-2xl border border-emerald-300/50 bg-emerald-400/15 p-4 text-center font-bold text-emerald-100 text-lg"
+              >
+                {mark?.kind === "yes"
+                  ? `${title} 입상자 본인이 맞습니다`
+                  : `${title} 예측서의 주인이 맞습니다`}
+              </p>
+            )}
+          </LiveBox>
           {green && mark && (
             <p
               data-qual-mark={mark.kind}
@@ -414,39 +418,39 @@ export function CheckLink({
               {qualMarkText(mark)}
             </p>
           )}
-          {flash && session.status === "signed" && (
-            <div
-              role="status"
-              data-verdict="wrong"
-              className="rounded-2xl border border-rose-300/40 bg-rose-500/10 p-4 text-center"
-            >
-              <p className="font-bold text-rose-200">
-                별 세 개가 맞지 않습니다
-              </p>
-              <p className="mt-1 text-rose-100/80 text-sm">
-                {flash.left}번 더 할 수 있습니다
-              </p>
-            </div>
-          )}
-          {session.status === "failed" && (
-            <div
-              role="status"
-              data-verdict="fail"
-              className="rounded-2xl border border-rose-300/40 bg-rose-500/10 p-4 text-center"
-            >
-              <p className="font-bold text-rose-200">
-                본인 확인에 실패했습니다
-              </p>
-              {session.reasons?.map((r) => (
-                <p key={r} className="mt-1 text-rose-100/80 text-sm">
-                  {r}
+          <LiveBox>
+            {flash && session.status === "signed" && (
+              <div
+                data-verdict="wrong"
+                className="rounded-2xl border border-rose-300/40 bg-rose-500/10 p-4 text-center"
+              >
+                <p className="font-bold text-rose-200">
+                  별 세 개가 맞지 않습니다
                 </p>
-              ))}
-              <p className="mt-2 text-white/60 text-xs">
-                다시 확인하려면 입상자에게 새 링크를 받으세요.
-              </p>
-            </div>
-          )}
+                <p className="mt-1 text-rose-100/80 text-sm">
+                  {flash.left}번 더 할 수 있습니다
+                </p>
+              </div>
+            )}
+            {session.status === "failed" && (
+              <div
+                data-verdict="fail"
+                className="rounded-2xl border border-rose-300/40 bg-rose-500/10 p-4 text-center"
+              >
+                <p className="font-bold text-rose-200">
+                  본인 확인에 실패했습니다
+                </p>
+                {session.reasons?.map((r) => (
+                  <p key={r} className="mt-1 text-rose-100/80 text-sm">
+                    {r}
+                  </p>
+                ))}
+                <p className="mt-2 text-white/60 text-xs">
+                  다시 확인하려면 입상자에게 새 링크를 받으세요.
+                </p>
+              </div>
+            )}
+          </LiveBox>
         </>
       )}
     </section>
@@ -464,7 +468,6 @@ function Notice({
 }) {
   return (
     <p
-      role="status"
       data-link-notice={data}
       className={cn(
         "whitespace-pre-line break-keep rounded-2xl border p-4 text-center",

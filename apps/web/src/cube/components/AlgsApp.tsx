@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { ro } from "@/lib/josa";
 import { type Candidate, candidatesOf, dataAlgTags } from "../algs/candidates";
@@ -331,11 +332,13 @@ function AlgsAppMain() {
               모르는 상황 {unknown}개
             </span>
           )}
-          {notice && (
-            <span role="status" data-algs-notice className="text-white/70">
-              {notice}
-            </span>
-          )}
+          <LiveBox>
+            {notice && (
+              <p data-algs-notice className="text-white/70">
+                {notice}
+              </p>
+            )}
+          </LiveBox>
         </div>
         {imported && imported.rejected.length > 0 && (
           <ul
@@ -690,29 +693,31 @@ function CaseDetail({
             className="rounded-lg bg-black/40 px-3 py-2 font-mono outline-none ring-1 ring-white/15 focus:ring-sky-400 max-sm:text-base"
           />
         </label>
-        {result && (
-          <p
-            role="status"
-            data-alg-check={result.ok ? "ok" : "bad"}
-            className={cn(
-              "flex flex-wrap items-center gap-x-3 gap-y-1 text-sm",
-              result.ok ? "text-emerald-300" : "text-red-300",
-            )}
-          >
-            <span data-alg-check-message>{result.message}</span>
-            {!result.ok && result.other && (
+        {/* 치는 동안 수가 늘 때마다 읽지 않게, 판정만 알리고 수는 상자 밖에 둔다. 판정이 없을 때 칸을 `hidden`으로 숨기면
+            안의 상자도 없는 것이 되어, 자리만 없앤다 */}
+        <div
+          data-alg-check={result && (result.ok ? "ok" : "bad")}
+          className={cn(
+            "flex flex-wrap items-center gap-x-3 gap-y-1 text-sm",
+            !result && "absolute size-0",
+            result?.ok ? "text-emerald-300" : "text-red-300",
+          )}
+        >
+          <LiveBox className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {result && <span data-alg-check-message>{result.message}</span>}
+            {result && !result.ok && result.other && (
               <span className="text-amber-200" data-alg-check-other>
                 이건 <KeepJosa text={result.other.name} />
                 {result.other.slot && `(${result.other.slot} 자리)`}
               </span>
             )}
-            {result.htm !== undefined && (
-              <span className="text-white/50 text-xs tabular-nums">
-                {result.htm} HTM · {result.stm} STM
-              </span>
-            )}
-          </p>
-        )}
+          </LiveBox>
+          {result?.htm !== undefined && (
+            <span className="text-white/50 text-xs tabular-nums">
+              {result.htm} HTM · {result.stm} STM
+            </span>
+          )}
+        </div>
         <div className="flex flex-wrap gap-1.5 text-sm">
           <button
             type="button"

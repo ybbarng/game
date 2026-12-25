@@ -165,6 +165,19 @@ export function markArchive(
   });
 }
 
+/** 그 대국의 무효 표시를 `isGone`인 까닭일 때만 지운다 */
+export function unmarkInvalid(
+  id: string,
+  isGone: (invalid: string) => boolean,
+): Promise<void> {
+  return inTurn(async () => {
+    const before = await loadArchive(id);
+    if (!before?.invalid || !isGone(before.invalid)) return;
+    const { invalid: _, ...rest } = before;
+    await run("readwrite", (s) => s.put(rest));
+  });
+}
+
 export async function deleteArchive(id: string): Promise<void> {
   await run("readwrite", (s) => s.delete(id));
 }

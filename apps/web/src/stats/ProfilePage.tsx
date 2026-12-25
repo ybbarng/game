@@ -6,6 +6,7 @@ import { BaseballStats } from "@/baseball/components/BaseballStats";
 import { baseballStats } from "@/baseball/kit";
 import { ChessStats } from "@/chess/components/ChessStats";
 import { chessStats } from "@/chess/kit";
+import { LiveBox } from "@/components/LiveBox";
 import { GalaxyStats } from "@/galaxy/components/GalaxyStats";
 import { galaxyStats } from "@/galaxy/kit";
 import type { KitStats } from "@/game/kit";
@@ -387,11 +388,7 @@ export function ProfilePage() {
               {confirmClear ? "정말 모두 지울까요?" : "기록 지우기"}
             </button>
           </div>
-          {notice && (
-            <p role="status" className="text-sm text-white/80">
-              {notice}
-            </p>
-          )}
+          <LiveBox className="text-sm text-white/80">{notice}</LiveBox>
         </Card>
       </div>
     </main>

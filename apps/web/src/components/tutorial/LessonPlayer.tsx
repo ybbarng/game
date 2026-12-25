@@ -9,9 +9,8 @@ import { termOf } from "@/tutorial/glossary";
 import { resumeStep } from "@/tutorial/progress";
 import type { MissionStatus } from "@/tutorial/types";
 import { warmLessons } from "@/tutorial/warm-lessons";
-
-import { AnswerBox } from "../AnswerBox";
 import { CardArt } from "../card-art/CardArt";
+import { LiveBox } from "../LiveBox";
 import { ActionButton } from "../panels/common";
 import { RuleDiffList } from "../rules/RuleDiffList";
 import { SAFE_P4 } from "../safe-area";
@@ -311,7 +310,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                 )}
               >
                 {/* 한 번만 고르지만, 상자는 고르기 전부터 있어야 읽힌다 */}
-                <AnswerBox turn={chosen}>
+                <LiveBox turn={chosen}>
                   {chosen !== null && (
                     <>
                       <p className="mb-1 font-bold">
@@ -322,7 +321,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                       />
                     </>
                   )}
-                </AnswerBox>
+                </LiveBox>
                 {chosen !== null && step.outcomes?.[chosen] && (
                   <div className="mt-3">
                     <TrickRecordTable record={step.outcomes[chosen].record} />

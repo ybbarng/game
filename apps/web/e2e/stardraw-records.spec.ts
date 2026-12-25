@@ -76,7 +76,7 @@ test("내 기록: 처음 받은 서류는 띠로 알리고 건네받은 뒤 내 
  * 견본(데모 둘러보기 #tour-records, 1회 1~5등을 모두 내 것으로 친 가짜 장부): 로컬에서
  * NEXT_PUBLIC_STARDRAW_SPECIMENS=1로 빌드했을 때만 있다(운영·CI 빌드에는 없다, stardraw-award-specimens.spec)
  */
-test("내 기록 견본: 훈장·당첨증·별 도장·기념 서류가 펼쳐지고 당첨증 QR 자리는 견본", async ({
+test("내 기록 견본: 훈장·입상 증서·별 도장·기념 서류가 펼쳐지고 입상 증서 QR 자리는 견본", async ({
   page,
 }) => {
   test.skip(

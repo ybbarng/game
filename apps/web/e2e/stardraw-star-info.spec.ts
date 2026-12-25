@@ -82,7 +82,7 @@ async function checkStarInfo(
 }
 
 test(
-  "별 설명: 영수증·추첨을 기다리는 하늘·추첨 결과·지난 회차에서도 별을 누르면 그 별 설명이 뜬다",
+  "별 설명: 접수증·관측을 기다리는 하늘·관측 결과·지난 회차에서도 별을 누르면 그 별 설명이 뜬다",
   { tag: "@no-phone-landscape" },
   async ({ page }, testInfo) => {
     // 휴대폰 세로와 PC 두 크기로

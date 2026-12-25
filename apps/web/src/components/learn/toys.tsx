@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnswerBox } from "@/components/AnswerBox";
+import { LiveBox } from "@/components/LiveBox";
 import { SuitText } from "@/components/SuitText";
 import { Box, Btn, Result } from "@/components/security/demos";
 import { cn } from "@/lib/cn";
@@ -273,7 +273,7 @@ export function QrLeakToy() {
             </Btn>
             <Btn onClick={() => setJudged(true)}>정답 보기</Btn>
           </div>
-          <AnswerBox turn={hits}>
+          <LiveBox turn={hits}>
             {judged && (
               <Result ok={squaresOnly}>
                 {hits}/8 맞혔습니다.{" "}
@@ -282,7 +282,7 @@ export function QrLeakToy() {
                   : "x¹¹이 1인지, 곧 제곱수인지는 잠가도 바뀌지 않습니다. 빨강을 제곱수가 아닌 수로 두면 잠근 뒤에도 빨강이 그대로 드러납니다."}
               </Result>
             )}
-          </AnswerBox>
+          </LiveBox>
         </>
       )}
     </Box>
@@ -911,7 +911,7 @@ export function OrProofToy() {
               </Btn>
             ))}
           </div>
-          <AnswerBox turn={guess}>
+          <LiveBox turn={guess}>
             {guess !== null && (
               <Result ok>
                 {guess === real ? "맞혔습니다" : "틀렸습니다"}. 진짜는{" "}
@@ -924,7 +924,7 @@ export function OrProofToy() {
                 Groth–Kohlweiss의 one-out-of-many 증명으로 보이는 것입니다.
               </Result>
             )}
-          </AnswerBox>
+          </LiveBox>
         </>
       )}
     </Box>

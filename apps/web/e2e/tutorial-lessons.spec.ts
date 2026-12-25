@@ -23,12 +23,18 @@ import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { SEAT_LESSON_ID } from "../src/tutorial/seat-lessons";
 import { TWO_LESSON_ID } from "../src/tutorial/two-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
-import { expect, type Locator, type Page, test } from "./test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  SAVE_SCREENSHOTS,
+  test,
+} from "./test";
 import {
   everyPixel,
-  linesBreakAtSpaces,
   overflowingGlue,
   renderedLines,
+  renderedLinesAll,
   suitSplits,
   tableSpills,
   widenText,
@@ -44,15 +50,28 @@ import {
 const NARROW = { width: 320, height: 640 };
 const WIDE = { width: 1280, height: 720 };
 
-/** 지금 쪽을 넓은 창과 가장 좁은 휴대폰에서 차례로 본다. 끝나면 좁은 창으로 남는다 */
+/** 지금 쪽을 넓은 창과 가장 좁은 휴대폰에서 본다. 창을 덜 바꾸려고 지금 창 크기부터 보고, 끝나면 다른 크기로 남는다 */
 async function atBothWidths(
   page: Page,
   check: (size: "desktop" | "phone-portrait") => Promise<void>,
 ) {
-  await page.setViewportSize(WIDE);
-  await check("desktop");
-  await page.setViewportSize(NARROW);
-  await check("phone-portrait");
+  const sizes = [
+    ["desktop", WIDE],
+    ["phone-portrait", NARROW],
+  ] as const;
+  const wide = page.viewportSize()?.width === WIDE.width;
+  for (const [size, viewport] of wide ? sizes : sizes.toReversed()) {
+    if (page.viewportSize()?.width !== viewport.width)
+      await page.setViewportSize(viewport);
+    await check(size);
+  }
+}
+
+/** 보기를 누른다. 앞서 잰 차례와 상관없이 늘 좁은 휴대폰 폭에서 누른다 */
+async function press(page: Page, option: string) {
+  if (page.viewportSize()?.width !== NARROW.width)
+    await page.setViewportSize(NARROW);
+  await optionButton(page, option).click();
 }
 
 /** 파일로 남기는 그림 이름. 화면마다 따로 남긴다 */
@@ -180,10 +199,9 @@ const pieces = (words: string[]) =>
 
 /** 설명 쪽의 모든 문단이 낱말 경계에서만 줄이 바뀐다 */
 async function breaksAtWords(page: Page, what: string) {
-  for (const p of await page.locator("main p").all()) {
-    const { words, lineWords } = await linesBreakAtSpaces(p);
-    expect(pieces(lineWords), what).toEqual(pieces(words));
-  }
+  const split = (text: string) => pieces(text.split(/\s+/));
+  for (const { lines, text } of await renderedLinesAll(page.locator("main p")))
+    expect(lines.flatMap(split), what).toEqual(split(text));
 }
 
 /** 보기 단추. 무늬 기호는 그림으로 그려져 읽는 이름에서 「·」 뒤에 빈칸이 붙는다 */
@@ -275,7 +293,7 @@ async function finishRecordLesson(
         // 틀린 카드를 고르면 그 카드 뒤로 판이 어떻게 무너지는지 표로 보이고, 다시 풀 수 있다
         wrongTried = true;
         const wrong = step.answer === 0 ? 1 : 0;
-        await optionButton(page, step.options[wrong] as string).click();
+        await press(page, step.options[wrong] as string);
         await expect(page.getByText("아쉬워요")).toBeVisible();
         await expect(tables).toHaveCount(2);
         await expect(tables.last()).toContainText(
@@ -291,7 +309,7 @@ async function finishRecordLesson(
         await page.getByRole("button", { name: "다시 풀기" }).click();
         await expect(tables).toHaveCount(1);
       }
-      await optionButton(page, step.options[step.answer] as string).click();
+      await press(page, step.options[step.answer] as string);
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await expect(tables).toHaveCount(!table ? 0 : step.outcomes ? 2 : 1);
       await atBothWidths(page, async (size) => {
@@ -341,7 +359,8 @@ async function gluedAtAnyWidth(
   title: string,
   what: string,
 ): Promise<number> {
-  await page.setViewportSize(WIDE);
+  if (page.viewportSize()?.width !== WIDE.width)
+    await page.setViewportSize(WIDE);
   // 셈식을 묶은 자리는 더 좁은 칸에서도 넘치지 않는다
   for (const p of await page.locator("main p").all())
     if (/\d [÷×+−=] \d/.test(await p.innerText()))
@@ -430,16 +449,20 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
     }
     if (step.kind === "explain") {
-      await page.setViewportSize(WIDE);
+      if (page.viewportSize()?.width !== WIDE.width)
+        await page.setViewportSize(WIDE);
       for (const p of await page.locator("main p").all())
         await glueFits(p, what);
     } else {
-      await optionButton(page, step.options[step.answer] as string).click();
+      await press(page, step.options[step.answer] as string);
       await expect(page.getByText("정답이에요!")).toBeVisible();
-      await page.screenshot({
-        path: shotPath(lesson.id, i + 1, "phone-portrait", "-solved"),
-        fullPage: true,
-      });
+      if (SAVE_SCREENSHOTS)
+        await atBothWidths(page, async (size) => {
+          await page.screenshot({
+            path: shotPath(lesson.id, i + 1, size, "-solved"),
+            fullPage: true,
+          });
+        });
     }
     await next(page);
   }
