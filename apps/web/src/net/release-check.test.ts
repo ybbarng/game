@@ -2,6 +2,7 @@ import type { KeyRelease } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
 import {
+  DECK_TOO_EARLY,
   type EndingRules,
   type ReleaseCheck,
   releaseProblem,
@@ -46,6 +47,7 @@ const check = (
 ) =>
   releaseProblem({
     releases: [{ round: 1, view: JSON.stringify(view), all: true, ...release }],
+    decks: [],
     openView: (v) => v,
     states: STATES,
     replayed: STATES.map((s) => JSON.stringify(s)),
@@ -126,6 +128,35 @@ describe("판이 끝나는 걸음 전에 연 판: 약속대로 끝냈나", () =>
       seat: null,
       reason: "판을 끝낸다고 한 행동이 진짜 카드로는 규칙에 맞지 않아요.",
     });
+  });
+});
+
+describe("더미를 연 때", () => {
+  /** 기록 1번째 걸음에 쓸 더미를 `view`를 보던 때 열었다 */
+  const opened = (view: object, more: Partial<ReleaseCheck> = {}) =>
+    check(
+      STATES[2] as object,
+      {},
+      {
+        decks: [{ round: 1, at: 1, view: JSON.stringify(view) }],
+        ...more,
+      },
+    );
+
+  it("그 카드를 쓰는 걸음 바로 앞의 화면이면 괜찮고, 다른 화면이면 방장을 짚는다", () => {
+    expect(opened(STATES[1] as object)).toEqual(PASS);
+    expect(opened(STATES[0] as object)).toEqual({
+      ok: false,
+      seat: 0,
+      reason: DECK_TOO_EARLY,
+    });
+  });
+
+  it("그 걸음까지 다시 계산하지 못했으면 짚지 않는다", () => {
+    const replayed = [JSON.stringify(STATES[0])];
+    expect(opened(STATES[0] as object, { replayed, complete: 0 })).toEqual(
+      PASS,
+    );
   });
 });
 

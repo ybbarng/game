@@ -34,6 +34,15 @@ export interface StepPromise {
   action: unknown;
 }
 
+/** 방장이 더미 카드를 열라고 한 일 하나 */
+export interface DeckOpening {
+  round: number;
+  /** 그 카드를 쓴다고 한 기록 자리(`StepPromise.at`) */
+  at: number;
+  /** 그 말을 받은 순간의 방장 화면(원본, JSON) */
+  view: string;
+}
+
 /** 받은 약속의 모양이 맞나 */
 export function isStepPromise(value: unknown): value is StepPromise {
   if (typeof value !== "object" || value === null) return false;
@@ -194,6 +203,10 @@ export class KeyReleases {
   private kept: KeyRelease[];
   /** 지금까지 받은 화면 가운데 마지막 것 */
   private latest: string | null = null;
+  /**
+   * 더미를 열라고 한 때들. 저장하지 않는다: 새로고침한 기기는 지난 요청을 어느 화면에서 받았는지 모르고, 모르는 것은 짚지 않는다
+   */
+  private decks: DeckOpening[] = [];
   /** 열쇠를 낸 화면 가운데 가장 나아간 판과 게임이 끝났는지. 뒤에 온 화면이 이보다 앞이면 그때 화면이 거짓이다 */
   private readonly reached = { round: 0, over: false };
 
@@ -207,6 +220,15 @@ export class KeyReleases {
 
   get items(): readonly KeyRelease[] {
     return this.kept;
+  }
+
+  get deckOpenings(): readonly DeckOpening[] {
+    return this.decks;
+  }
+
+  /** 방장이 기록 `at`번째에 쓴다며 더미를 열라고 했다. 받은 화면이 없으면 때를 모른다 */
+  deckAsked(round: number, at: number): void {
+    if (this.latest !== null) this.decks.push({ round, at, view: this.latest });
   }
 
   /** 이 판의 열쇠를 이미 모두 냈나(새로고침 전에 낸 것도) */
@@ -251,6 +273,7 @@ export class KeyReleases {
    * 남긴다
    */
   settle(upTo: number): void {
+    this.decks = this.decks.filter((d) => d.round > upTo);
     this.kept = this.kept.filter(
       (r) => r.all || roundOfHostView(JSON.parse(r.view)) > upTo,
     );
