@@ -23,6 +23,7 @@ const NAMED = {
   "중급 4": "friend-who",
   "중급 5": "goal-value",
   "고급 2": "joker-play",
+  "고급 3": "no-trump",
 };
 
 it.each([
