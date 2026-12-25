@@ -1,6 +1,13 @@
 // 마이티 고급 2 「조커콜·조커 판단」(joker-play-lessons.ts). 다섯 손을 보이는 문제의 정답과 풀이는 끝까지 읽어(end-scenes-suite.ts),
 // 기록 문제의 정답은 될 수 있는 판을 모두 따져 다시 구한다.
-import { type Card, isJoker, jokerCallOf } from "@game/mighty-engine";
+import {
+  type Card,
+  isJoker,
+  jokerCallOf,
+  SUITS,
+  type Suit,
+  suitOf,
+} from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { cardLabel } from "@/game/terms";
@@ -421,6 +428,43 @@ describe("풀이 글", () => {
     }
     expect(said.yes).toBeGreaterThan(0);
     expect(said.no).toBeGreaterThan(0);
+  });
+
+  it("선이 누구에게 가지 않는다는 풀이는 다른 카드를 냈으면 이 턴을 이겼을 사람을 말한다", () => {
+    let seen = 0;
+    for (const [why, scene] of WHYS)
+      for (const [, who] of why.matchAll(
+        new RegExp(`선이 (${PEOPLE_RE})에게 가지 않아요`, "g"),
+      )) {
+        const { trickIndex } = sceneState(scene);
+        const winners = Object.values(scene.lines).map(
+          (line) =>
+            playedOut(scene.game, line).round.tricks[trickIndex]?.winner,
+        );
+        expect(winners, why).toContain(seatOf(who as string));
+        seen++;
+      }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("규칙을 말하는 글은 표준 규칙과 같다: 조커콜 카드, 마지막 턴의 조커, 섞인 문제 수", () => {
+    const all = STEPS.flatMap((s) => (s.kind === "explain" ? s.body : []));
+    const [, usual, kiruda, other] =
+      /조커콜 카드는 (\S+)이고, 기루다가 (\S)이면 (\S+)이에요/.exec(
+        all.join("\n"),
+      ) ?? [];
+    const suit = suitOf(cardsIn(`${kiruda}3`)[0] as Card) as Suit;
+    for (const s of SUITS)
+      expect(cardLabel(jokerCallOf(RECORD_RULES, s)), s).toBe(
+        s === suit ? other : usual,
+      );
+    expect(RECORD_RULES.jokerInLastTrick).toBe(false);
+    expect(all.filter((t) => t.includes("조커는 마지막 턴에"))).toHaveLength(1);
+    expect(all.join("\n")).toContain("마지막 턴에는 조커를 낼 수 없다는");
+    const counts = ["한", "두", "세", "네", "다섯", "여섯"];
+    expect(all.join("\n")).toContain(
+      `이어지는 ${counts[JOKER_PLAY_MIXED.length - 1]} 문제는`,
+    );
   });
 });
 

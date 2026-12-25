@@ -204,6 +204,23 @@ export const checkCards = (text: string, scene: EndScene, lines: string[]) => {
     expect(start.hands[seat], text).toContain(card);
     count++;
   }
+  // 「주공인 지호」, 「같은 편인 서연」
+  const { declarer } = replayGame(scene.game).round;
+  for (const [, role, who] of text.matchAll(
+    new RegExp(`(주공|프렌드|같은 편|같은 야당|상대편)인 (${PEOPLE_RE})`, "g"),
+  )) {
+    const seat = seatOf(who as string);
+    const ours = start.ruling[seat] === start.ruling[ME];
+    const right = {
+      주공: seat === declarer,
+      프렌드: start.ruling[seat] && seat !== declarer,
+      "같은 편": ours,
+      "같은 야당": ours && !start.ruling[ME],
+      상대편: !ours,
+    }[role as string];
+    expect(right, `${text} (${role}인 ${who})`).toBe(true);
+    count++;
+  }
   // 「마이티 ◆A」, 「♠K를 냈을 때보다」
   for (const [, card] of text.matchAll(new RegExp(`마이티 (${CARD})`, "g")))
     expect(cardsIn(card as string), text).toEqual([mighty]);
@@ -246,6 +263,20 @@ export const followTurns = (text: string, scene: EndScene, line: string) => {
   );
   let turns = [0];
   let count = 0;
+  // 「남긴 ♣8로 다음 턴에」, 「다음 턴에 남긴 조커로」는 내가 다음 턴을 이긴 카드다
+  for (const [, a, b] of text.matchAll(
+    new RegExp(
+      `남긴 (${CARD}|조커)(?:으로|로) 다음 턴|다음 턴에 남긴 (${CARD}|조커)(?:으로|로)`,
+      "g",
+    ),
+  )) {
+    const said = (a ?? b) as string;
+    const card = said === "조커" ? "JK" : cardsIn(said)[0];
+    expect(tricks[1]?.winner, text).toBe(ME);
+    expect(tricks[1]?.plays, text).toContainEqual(
+      expect.objectContaining({ seat: ME, card }),
+    );
+  }
   // 「나온 점수 카드는 ◆Q와 ◆K」는 내 차례 전에 나온 점수 카드 모두다
   const [, out] =
     new RegExp(`나온 (?:점수 카드는 )?(${CARD}(?:[와과] ${CARD})*)`).exec(
