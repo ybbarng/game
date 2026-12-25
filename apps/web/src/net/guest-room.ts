@@ -2056,9 +2056,13 @@ export class GuestRoom<
    */
   private foundIncident: Incident | null = null;
 
-  /** 이 게임에서 내 기기가 찾은 부정의 까닭. 새로고침한 뒤 아직 이어 하지 않았으면 탭에 남긴 것을 본다 */
+  /**
+   * 이 게임에서 내 기기가 찾은 부정의 까닭. 새로고침한 뒤 아직 이어 하지 않았으면 탭에 남긴 것을 본다. 다른 번호의 게임에서
+   * 남긴 것은 이 게임의 결과로 알리지 않는다
+   */
   private get foundProblem(): string | null {
-    return (this.foundIncident ?? this.savedIncident())?.reason ?? null;
+    const found = this.foundIncident ?? this.loadSaved()?.foundIncident;
+    return found?.reason ?? null;
   }
 
   /** 끝 기록을 받고 아직 그 결과를 알리지 않았다 */
@@ -2603,7 +2607,9 @@ export class GuestRoom<
           message.gameNo > this.gameNo &&
           this.match === null &&
           this.rematching === null &&
-          // 받은 끝 기록을 확인하는 중이면 그 결과를 알린 뒤에 넘어간다.
+          // 받은 끝 기록을 확인하는 중이면 번호를 그대로 두어, 결과를 그 게임의 것으로 알린다. 방장은 아직 앞 게임에 있는
+          // 사람을 앞 게임의 번호로 맞이하므로(`HostRoom.sendEnding`) 보통은 이때 번호가 뛰지 않는다. 뛰었으면 새 약속을
+          // 내지 않아, 방장이 기다리다 자리를 비운다.
           !this.checkingEnd
         ) {
           // 지우기 전에, 떠나는 게임에서 찾은 문제부터 그 게임의 결과로 알린다. 시작을 들은 값(`startFacts`)은 지우지 않아,

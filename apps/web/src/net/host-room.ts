@@ -1223,6 +1223,7 @@ export class HostRoom<
   /** 새 약속을 받았다: 앞 게임의 끝을 받아 검증을 마쳤다는 뜻이라 챙겨 둔 것을 지운다 */
   private recommitted(guest: GuestSeat, hash: string): void {
     guest.commit = hash;
+    this.silent.delete(guest.token);
     delete guest.ending;
     this.persist();
     // 준비되지 않아 멈췄던 까닭을 내린다
@@ -1289,12 +1290,17 @@ export class HostRoom<
       const started = this.clock.now();
       const check = () => {
         const guests = [...this.guests.values()];
+        const brief = this.clock.now() - this.calledAt <= SILENT_WAIT_MS;
+        const waits = (token: string | undefined) =>
+          brief || token === undefined || !this.silent.has(token);
         const coming = (g: GuestSeat) =>
-          !(g.commit === "" && this.silent.has(g.token)) &&
+          (g.commit !== "" || waits(g.token)) &&
           (g.peerId === null ? this.justDropped(g) : g.commit === "");
         // 약속을 내고 끊긴 사람은 다른 친구가 준비됐으면 더 기다리지 않는다
         const all =
-          this.called.size === 0 &&
+          ![...this.called.keys()].some((id) =>
+            waits(this.returners.get(id)),
+          ) &&
           !guests.some((g) => coming(g) && (g.commit === "" || !this.ready()));
         if (
           this.closed ||
@@ -2396,8 +2402,9 @@ export class HostRoom<
     this.returners.set(peerId, guest.token);
     if (lost === null) return;
     guest.backAt = this.clock.now();
-    // 새 자리의 토큰은 새것이다.
-    if (this.silent.has(lost)) this.silent.add(guest.token);
+    // 새 자리의 토큰은 새것이다. 새 약속까지 실어 청했으면 제때 답한 것이다.
+    if (guest.commit === "" && this.silent.has(lost))
+      this.silent.add(guest.token);
   }
 
   /** 자리를 잃은 사람의 토큰으로 만든 증명이면 그 토큰 */
@@ -2413,7 +2420,12 @@ export class HostRoom<
   private readonly returners = new Map<string, string>();
   /** 불렀지만 아직 다시 청하지 않은 연결과 부른 때 */
   private readonly called = new Map<string, number>();
-  /** 불렀는데 제때 새 약속까지 내지 않은 사람의 자리 토큰. 다음부터는 부르기만 하고 기다리지 않는다 */
+  /** 마지막으로 부른 때 */
+  private calledAt = Number.NEGATIVE_INFINITY;
+  /**
+   * 불렀는데 제때 새 약속까지 내지 않은 사람의 자리 토큰. 다음에는 부른 때부터 `SILENT_WAIT_MS`까지만 기다린다. 제때 새
+   * 약속을 내면 뺀다
+   */
   private readonly silent = new Set<string>();
 
   private fellSilent(peerId: string): void {
@@ -2432,8 +2444,9 @@ export class HostRoom<
   /** 자리를 잃은 채 이어져 있는 사람을 새 게임에 부른다 */
   private callBack(): void {
     this.called.clear();
-    for (const [peerId, token] of this.seatless()) {
-      if (!this.silent.has(token)) this.called.set(peerId, this.clock.now());
+    this.calledAt = this.clock.now();
+    for (const [peerId] of this.seatless()) {
+      this.called.set(peerId, this.calledAt);
       this.send({ t: "comeBack" }, peerId);
     }
   }
@@ -2799,6 +2812,9 @@ export const CHECK_WAIT_MS = 70_000;
 
 /** 부른 사람이 이만큼 답하지 않다가 끊기면, 끝까지 기다린 것과 같이 본다. 이미 끊긴 줄 모르고 부른 사람은 이보다 먼저 끊긴다 */
 const CALL_ANSWER_MS = 10_000;
+
+/** 앞서 불렀을 때 제때 답하지 않은 사람을 기다리는 시간. 여럿이어도 부른 때부터 함께 잰다 */
+const SILENT_WAIT_MS = 3_000;
 
 /** 문제를 찾아 첫 판을 더 나누지 않는다 */
 const DEAL_STOPPED = "첫 판을 나누다 멈췄어요.";
