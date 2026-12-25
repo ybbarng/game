@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLater } from "@/lib/use-later";
 import { EASE, FX } from "../fx-timing";
 import { ReturnedPaper } from "./EnterSubmit";
 import { PlaceLabel } from "./PlaceIcons";
@@ -85,11 +86,12 @@ export function BounceSlip({
 }) {
   const feed = FX.printFeed / 2;
   const [phase, setPhase] = useState<"slip" | "keeping" | "kept">("slip");
+  const later = useLater();
   const keep = () => {
     if (phase !== "slip") return;
     onKeep();
     setPhase("keeping");
-    window.setTimeout(() => setPhase("kept"), FX.paperAway);
+    later(FX.paperAway, () => setPhase("kept"));
   };
   return (
     <StageOverlay label="접수 반송" appear={false}>
