@@ -670,13 +670,7 @@ describe("손이 보이지 않는 판의 비교 기록", () => {
     }
   });
 
-  it("조커가 어디에 있었는지 말한 판 수와 비율은 기록을 센 것과 같다", () => {
-    const said = [
-      ...JOKER_MEASURED.places.matchAll(/(\d+)판에서 (주공|프렌드|야당)/g),
-    ].map(([, count, place]) => [place, Number(count)]);
-    expect(said).toEqual(
-      (["주공", "프렌드", "야당"] as const).map((p) => [p, placed(p)]),
-    );
+  it("조커가 어디에 있었는지 말한 글은 기록을 센 것과 같다", () => {
     expect(placed("묻은 카드")).toBe(0);
     expect(JOKER_MEASURED.places).toContain(
       `마이티를 부른 ${(2 * JOKER_PAIRS.places).toLocaleString("ko-KR")}판을`,
@@ -687,20 +681,13 @@ describe("손이 보이지 않는 판의 비교 기록", () => {
       프렌드: 3 * placed("프렌드"),
       야당: 2 * placed("야당"),
     };
-    const all = seats.주공 + seats.프렌드 + seats.야당;
-    expect(
-      [
-        ...JOKER_MEASURED.foeView.matchAll(
-          /(주공|프렌드|야당)(?: 두 사람)?에게 약 (\d+)%/g,
-        ),
-      ].map(([, place, percent]) => [place, Number(percent)]),
-    ).toEqual(
-      Object.entries(seats).map(([place, n]) => [
-        place,
-        Math.round((100 * n) / all),
-      ]),
+    const foes = seats.주공 + seats.프렌드;
+    expect(JOKER_MEASURED.places).toContain("세 번에 두 번은 상대편에게");
+    expect(foes / (foes + seats.야당)).toBeCloseTo(2 / 3, 2);
+    expect(JOKER_MEASURED.places).toContain(
+      "대부분 주공이었고, 프렌드일 때는 드물었어요.",
     );
-    expect(seats.주공 + seats.프렌드).toBeGreaterThan(all / 2);
+    expect(seats.주공 / foes).toBeGreaterThan(0.8);
   });
 
   it("다르게 둔 턴은 둘째~일곱째이고, 자리마다 열에 아홉은 넷째 턴까지다", () => {
