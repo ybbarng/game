@@ -7,9 +7,10 @@ import { until } from "@/hwatu/fair-room-fixture";
 
 import { hears } from "./called-back-fixture";
 import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
-import { dealing } from "./fold-start-fixture";
-import type { FairSaved, GuestRoom } from "./guest-room";
+import { dealing, resultOf } from "./fold-start-fixture";
+import { type FairSaved, type GuestRoom, START_UNHEARD } from "./guest-room";
 import type { HostMessage } from "./protocol";
+import { inside, openRoom } from "./start-room-fixture";
 
 const FOUND: Incident = { seat: 0, reason: "섞기 증명이 맞지 않아요." };
 
@@ -86,4 +87,35 @@ describe("다음 게임으로 넘어갈 때", () => {
     (guest as unknown as { startUnheard: boolean }).startUnheard = true;
     expect(await toNextGame()).toEqual(expected);
   });
+});
+
+it("시작할 때 들은 값을 잃은 채 새 자리에 앉으면, 앞서 찾은 문제를 새 게임의 결과로 알리지 않는다", async () => {
+  const room = await openRoom({ fair: true });
+  const told: unknown[] = [];
+  room.host.onIncident(({ seat, reason }) => told.push({ seat, reason }));
+  await room.start();
+  room.a.fair?.coordinator.incident(FOUND);
+  await until(() => told.length > 0, "알림");
+  await room.end();
+  expect(room.audits).toEqual([{ ok: false, reason: FOUND.reason }]);
+
+  // 방장이 철수의 자리를 잊었다. 새로고침한 철수는 새 자리에 앉는다.
+  const { token, secret } = room.a;
+  room.a.transport.leave();
+  const [seat] = [...inside(room.host).guests.values()];
+  Object.assign(seat as object, { token: "0123456789abcdef01234567" });
+  void resultOf(room.host.rematch());
+  await until(() => room.host.gameNo === 2, "다음 게임 준비");
+  const back = room.sit("back", { token, secret });
+  const heard = hears(back);
+  await until(() => {
+    room.clock.advance(1_000);
+    return back.match !== null;
+  }, "다음 게임");
+  expect(back.token).not.toBe(token);
+  room.host.abandon();
+  await until(() => heard.length > 0, "결과");
+  expect(heard).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
+  // 그 게임에서 모두에게 알린 것은 그대로다.
+  expect(told).toEqual([FOUND]);
 });

@@ -1011,6 +1011,7 @@ export class GuestRoom<
     if (this.match) return;
     this.startAwaitsLobby = null;
     const facts = this.startFacts;
+    if (!facts) this.forgetSavedIncident();
     if (!facts || this.gameNo <= facts.gameNo) return;
     if (!facts.over && (facts.begun || facts.problem)) return;
     this.startFacts = null;
@@ -2045,6 +2046,17 @@ export class GuestRoom<
         ? { told: this.fair.toldQueries }
         : {}),
     });
+  }
+
+  /**
+   * 시작할 때 들은 값이 탭에 없는 채 새 자리를 받았다. 탭에 남긴 부정이 새 게임의 것인지 알 수 없어 버린다. 그때 모두에게
+   * 알린 것은 그대로고, 새 게임은 `startUnheard`라 통과하지 않고 확인하지 못한 게임이 된다
+   */
+  private forgetSavedIncident(): void {
+    const saved = this.startUnheard ? this.fairStore?.load() : null;
+    if (!saved?.foundIncident) return;
+    const { foundIncident: _, ...rest } = saved;
+    this.fairStore?.save(rest);
   }
 
   /** 이 게임에서 내가 알린 부정과 검증 결과. 끊기며 방장에게 가지 못했을 수 있어 다시 이어지면 또 보낸다 */
