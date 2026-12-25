@@ -635,8 +635,10 @@ describe("두 갈래 비교 기록", () => {
       expect(until(id, 2), id).toBeGreaterThan(0.5);
     expect(POWER_MEASURED.callOwnJoker).toContain("거의 모두 넷째 턴까지");
     expect(until("callOwnJoker", 4)).toBeGreaterThan(0.95);
-    expect(POWER_MEASURED.foeJokerPoor).toContain("대부분 넷째 턴까지");
-    expect(until("foeJokerPoor", 4)).toBeGreaterThan(0.75);
+    for (const id of ["foeJokerPoor", "pullMighty"] as const) {
+      expect(POWER_MEASURED[id], id).toContain("대부분 넷째 턴까지");
+      expect(until(id, 4), id).toBeGreaterThan(0.75);
+    }
   });
 
   it("조건을 말하는 글과 정리 쪽도 위에서 확인한 방향과 같다", () => {
