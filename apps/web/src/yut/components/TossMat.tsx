@@ -276,10 +276,13 @@ declare global {
 export function TossMat({
   view,
   visible,
+  over,
 }: {
   view: YutView;
   /** 던지는 장면이 보이는가(말 옮기는 장면이면 그리지 않는다) */
   visible: boolean;
+  /** 끝났거나 방장이 나가 더 던질 일이 없다 */
+  over: boolean;
 }) {
   const [threeD, lose] = useThreeD();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -395,13 +398,13 @@ export function TossMat({
     if (playing && !visible) finishToss();
   }, [playing, visible, finishToss]);
 
-  const waiting = view.phase === "reveal" || view.phase === "open";
+  const waiting = !over && (view.phase === "reveal" || view.phase === "open");
   const flat = (
     <FlatMat
       thrown={thrown}
       tossing={waiting}
       animateKey={thrown ? thrown.index + 1 : 0}
-      over={view.phase === "gameOver"}
+      over={over}
     />
   );
   if (threeD === false || threeD === null) return flat;

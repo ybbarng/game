@@ -265,7 +265,7 @@ test(
       .getByRole("table", { name: "합계" })
       .locator("tbody td:last-child")
       .allInnerTexts();
-    const totals = cells.map((t) => Number.parseInt(t, 10));
+    const totals = cells.map((t) => Number.parseInt(t.replace("−", "-"), 10));
     // 점수는 주고받아 더하면 0이다
     expect(totals[0]).not.toBe(0);
     expect(totals.reduce((a, b) => a + b, 0)).toBe(0);
