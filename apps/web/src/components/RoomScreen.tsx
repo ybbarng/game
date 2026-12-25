@@ -434,6 +434,8 @@ export function RoomScreen<
       if (failure) useStore.setState({ invalid: failure });
       else useFairBar.setState({ unchecked: auditCaveat(result) });
       useFairBar.setState({ folds: result.folds ?? null });
+      // 어느 게임인지 모르면 화면에만 보인다. 다른 게임의 기록에 적지 않는다
+      if (gameNo === null) return;
       const target = statsFor(gameNo);
       // 방장이 나간 것으로 봤던 결과는 이번 결과로 바꾼다(그 뒤 새로고침해 돌아왔어도 남은 표시를 지운다). 끝 기록을 보지
       // 못하고 알린 결과로는 바꾸지 않는다.
@@ -774,7 +776,7 @@ export function RoomScreen<
             reconnecting: state === "reconnecting",
             hostLeft: false,
           });
-          if (state === "connected") takeBackHostLeftAudit(guest.gameNo);
+          if (state === "connected") takeBackHostLeftAudit(guest.playing());
           useRematch.setState((s) =>
             s.role === "left" || s.role === "kicked" ? s : { role: "guest" },
           );
@@ -806,11 +808,11 @@ export function RoomScreen<
           guest.on("roundVerified", announceRoundVerified);
         }
         // 판 검증(암호화방)·게임 끝 검증을 통과할 때마다 복기용으로 남긴다.
-        guest.on("archive", (source) => {
+        guest.on("archive", (source, gameNo) => {
           const view = guest.match?.current();
           saveGuestArchive(
             {
-              ...statsFor(guest.gameNo),
+              ...statsFor(gameNo),
               seat: guest.seat ?? 0,
               seatNames: seatNamesOf(guest.lobby ?? EMPTY_LOBBY),
             },
@@ -827,7 +829,7 @@ export function RoomScreen<
           game.attach(match, {
             seatNames: seatNamesOf(guest.lobby ?? EMPTY_LOBBY),
             // 참가자의 내 기록은 이 기기의 게임 끝 검증을 통과한 뒤에 넣는다.
-            stats: { ...statsFor(guest.gameNo), hold: true },
+            stats: { ...statsFor(guest.playing()), hold: true },
             claims: guest.claims,
           });
           useLateNotice.setState({ text: lateChange() });

@@ -227,9 +227,19 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
       const longest: Required<
         Pick<
           FairSaved,
-          "unsaved" | "noteLost" | "foundIncident" | "foundBefore"
+          | "unsaved"
+          | "noteLost"
+          | "foundIncident"
+          | "foundBefore"
+          | "lastTold"
+          | "unplayed"
         >
       > = {
+        lastTold: {
+          gameNo: 100,
+          result: { ok: true, unchecked: "힣".repeat(1_000), midway: true },
+        },
+        unplayed: true,
         unsaved: true,
         noteLost: true,
         foundIncident: incident,
@@ -245,6 +255,40 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
         ...incident,
         reason: "힣".repeat(200),
       });
+    });
+
+    it.each([
+      [
+        "실패면 찾은 문제보다",
+        { ok: false as const, reason: "가".repeat(150) },
+        [150, 50],
+      ],
+      [
+        "확인하지 못했다는 것이면 찾은 문제를",
+        { ok: true as const, unchecked: "가".repeat(150) },
+        [50, 150],
+      ],
+    ])("알린 결과가 %s 먼저 남긴다", (_, result, lengths) => {
+      store().save({
+        ...fair(1),
+        foundIncident: { seat: 0, reason: "나".repeat(150) },
+        lastTold: { gameNo: 1, result },
+      });
+      const { lastTold, foundIncident } = store().load() ?? {};
+      const told = lastTold?.result;
+      const text = told?.ok ? told.unchecked : told?.reason;
+      expect([text?.length, foundIncident?.reason.length]).toEqual(lengths);
+    });
+
+    it("찾은 문제를 그대로 알렸으면 긴 글도 자르지 않고 둘 다 되살린다", () => {
+      const long = "섞기 증명이 맞지 않아요.".repeat(10);
+      const saved = {
+        ...fair(1),
+        foundIncident: { seat: 0, reason: long },
+        lastTold: { gameNo: 1, result: { ok: false as const, reason: long } },
+      };
+      store().save(saved);
+      expect(store().load()).toEqual(saved);
     });
   });
 });

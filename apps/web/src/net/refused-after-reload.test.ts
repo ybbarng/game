@@ -156,7 +156,7 @@ describe("새로고침할 때마다 처음 알린 결과를 다시 보인다", (
     await room.start();
     const unseen = { ok: true, unchecked: UNSEEN };
     expect(await refusedTwice(room)).toEqual([unseen, unseen]);
-    expect(saved.get(room.a)).not.toHaveProperty("told");
+    expect(room.a.lastTold).toBeNull();
   });
 
   it("방장이 끝을 공개하지 않고 내보낸 게임", async () => {
@@ -192,8 +192,31 @@ describe("새로고침할 때마다 처음 알린 결과를 다시 보인다", (
     await until(() => saved.get(room.a)?.over === true);
     const [result] = heard;
     expect(result).toEqual({ ok: true, unchecked: START_UNHEARD });
-    expect(await refusedTwice(room)).toEqual([result, result]);
+    // 끝난 화면을 다시 받아도 알린 결과는 그대로다
+    const { guest } = reload(room, room.a);
+    let onScreen: unknown;
+    guest.on("match", () => {
+      onScreen ??= guest.lastTold;
+    });
+    await until(() => guest.match !== null);
+    expect(onScreen).toEqual({ gameNo: 1, result });
+    expect(await refusedTwice(room, guest)).toEqual([result, result]);
   });
+});
+
+it("한 연결에서 거절을 거듭 들으면 결과는 한 번만 알린다", async () => {
+  const room = await openRoom();
+  await room.start();
+  forget(room.host);
+  const { heard } = await refused(room, room.a);
+  // 방장이 불러 다시 청했지만 그사이 빈자리가 없다
+  room.host.transport.send({ t: "comeBack" } as HostMessage);
+  await until(() => heard.length > 2);
+  expect(heard).toEqual([
+    { ok: true, unchecked: UNSEEN },
+    "자리 없음",
+    "자리 없음",
+  ]);
 });
 
 describe("알린 뒤 그 게임을 이어서 보면", () => {
@@ -203,7 +226,10 @@ describe("알린 뒤 그 게임을 이어서 보면", () => {
     await room.start();
     const remember = forget(room.host);
     const { guest } = await refused(room, room.a);
-    expect(saved.get(guest)?.told).toEqual({ ok: true, unchecked: UNSEEN });
+    expect(guest.lastTold).toEqual({
+      gameNo: 1,
+      result: { ok: true, unchecked: UNSEEN },
+    });
     remember();
     const back = reload(room, guest);
     await until(() => back.guest.match !== null);
@@ -212,7 +238,7 @@ describe("알린 뒤 그 게임을 이어서 보면", () => {
 
   it("알린 것을 잊고 게임 끝의 결과를 알린다", async () => {
     const { room, guest, heard, about } = await backInGame();
-    expect(saved.get(guest)).not.toHaveProperty("told");
+    expect(guest.lastTold).toBeNull();
     room.host.abandon();
     await until(() => heard.length > 0);
     expect(heard).toEqual([{ ok: true }]);
@@ -272,6 +298,20 @@ describe("확인할 게임이 없으면 까닭만 듣는다", () => {
     await room.start();
     await room.end();
     await until(() => saved.get(room.a)?.over === true);
+    forget(room.host);
+    const { heard } = await refused(room, room.a);
+    expect(heard).toEqual(["자리 없음"]);
+  });
+
+  it("끝까지 본 게임인데 알린 결과가 남아 있지 않다", async () => {
+    const room = await openRoom();
+    await room.start();
+    await room.end();
+    await until(() => saved.get(room.a)?.over === true);
+    const { fairStore } = room.a as unknown as {
+      fairStore: { clear(): void };
+    };
+    fairStore.clear();
     forget(room.host);
     const { heard } = await refused(room, room.a);
     expect(heard).toEqual(["자리 없음"]);

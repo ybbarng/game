@@ -93,7 +93,9 @@ describe("다음 게임으로 넘어갈 때", () => {
     const load = fairStore.load.bind(fairStore);
     fairStore.load = () => {
       const kept = load();
-      return kept && { ...kept, gameNo, foundIncident: FOUND };
+      // 그 게임을 떠나며 지운 뒤에는(0번) 남긴 문제도 없다
+      if (!kept?.gameNo) return kept;
+      return { ...kept, gameNo, foundIncident: FOUND };
     };
     (guest as unknown as { startUnheard: boolean }).startUnheard = true;
     expect(await toNextGame()).toEqual(expected);
@@ -240,12 +242,16 @@ it("확인하지 못했다고 알린 뒤 그 게임에서 찾은 문제는, 새 
   const room = await openRoom({ fair: true });
   await room.start();
   room.a.fair?.coordinator.incident(FOUND);
-  const facts = room.a.startFacts as StartFacts;
+  const startFacts = room.a.startFacts as StartFacts;
   await room.end();
-  const startFacts = { ...facts, told: { ok: true, unchecked: UNSEEN } };
-  const { heard } = await newSeat(room, { startFacts } as {
-    startFacts: StartFacts;
+  const { fairStore } = room.a as unknown as {
+    fairStore: { load(): FairSaved; save(saved: FairSaved): void };
+  };
+  fairStore.save({
+    ...fairStore.load(),
+    lastTold: { gameNo: 1, result: { ok: true, unchecked: UNSEEN } },
   });
+  const { heard } = await newSeat(room, { startFacts });
   expect(heard).toEqual([{ ok: false, reason: FOUND.reason }]);
 });
 
