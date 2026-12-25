@@ -56,13 +56,26 @@ async function playOne(host: Page, guest: Page) {
     await expect(page.locator("[data-stone]")).toHaveCount(1);
 }
 
-/** 방장 탭을 복제한다. `url`을 연다 */
-async function copyTab(context: BrowserContext, host: Page, url: string) {
+/** 탭을 복제한다. `url`을 연다 */
+async function copyTab(context: BrowserContext, page: Page, url: string) {
   const opened = context.waitForEvent("page");
-  await host.evaluate((url) => {
+  await page.evaluate((url) => {
     window.open(url);
   }, url);
   return opened;
+}
+
+/** 이 탭에 남은 참가자 자리의 번호 */
+const seatNumber = (page: Page, room: string | null) =>
+  page.evaluate((room) => {
+    const saved = sessionStorage.getItem(`mighty-seat-no-${room}`) ?? "{}";
+    return (JSON.parse(saved).no ?? 0) as number;
+  }, room);
+
+/** 복제한 참가자 탭에서 들어간다. 제 자리가 아니라 새 손님이라, 시작한 방에 앉지 못한다 */
+async function entersAsNewcomer(copy: Page) {
+  await copy.getByRole("button", { name: "들어가기" }).click();
+  await expect(copy.getByText(/이미 시작한 방이에요/)).toBeVisible();
 }
 
 test("방 하나는 한 탭에서만 열고, 방을 연 탭은 새로고침해도 이어 간다", {
@@ -104,4 +117,41 @@ test("복제한 탭은 원래 탭이 더 나아간 방을 그 탭이 닫힌 뒤�
     copy.getByRole("button", { name: "방 만들기", exact: true }),
   ).toBeVisible();
   await expect(guest.locator("[data-stone]")).toHaveCount(1);
+});
+
+test("참가자 자리 하나는 한 탭에서만 쓰고, 쓰던 탭은 새로고침해도 이어 간다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const { host, guest } = await started(context);
+  const copy = await copyTab(context, guest, guest.url());
+  await entersAsNewcomer(copy);
+
+  await guest.reload();
+  await guest.getByRole("button", { name: "들어가기" }).click();
+  await expect(board(guest)).toBeVisible();
+  await playOne(host, guest);
+});
+
+test("복제한 탭은 원래 탭이 더 나아간 참가자 자리에 그 탭이 닫힌 뒤에도 앉지 않는다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  const { host, guest } = await started(context);
+  const url = guest.url();
+  const room = new URL(url).searchParams.get("room");
+  const copy = await copyTab(context, guest, "about:blank");
+  const copied = await seatNumber(copy, room);
+  // 복제한 탭에도 자리가 남아 있어야 이 시험이 뜻이 있다
+  expect(copied).toBeGreaterThan(0);
+  await playOne(host, guest);
+  // 첫 돌을 방장이 놓았으면 참가자가 이어 둔다
+  if ((await myTurn(guest).count()) > 0) {
+    await guest.bringToFront();
+    await board(guest).click({ position: { x: 40, y: 40 } });
+    await expect(guest.locator("[data-stone]")).toHaveCount(2);
+  }
+  await expect.poll(() => seatNumber(guest, room)).toBeGreaterThan(copied);
+  await guest.close();
+
+  await copy.goto(url);
+  await entersAsNewcomer(copy);
 });

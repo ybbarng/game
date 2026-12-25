@@ -55,7 +55,7 @@ import {
   ROOM_SIZES,
   TIME_LIMIT_SEC,
 } from "./room";
-import { hostSeatStore, isLatestHost, sessionSeatStore } from "./seat";
+import { clearGuestSeat, guestSeat, hostSeatStore, isLatestHost } from "./seat";
 import {
   FORMAT_LABELS,
   type MatchFormat,
@@ -89,7 +89,7 @@ function touchOnly(): boolean {
 
 /**
  * 손님이 이 탭에서 들어간 방(sessionStorage, 탭을 닫으면 사라진다). 판 중에 새로 고쳐도 이름 화면에서 멈추지 않고
- * 기억한 이름으로 바로 다시 들어가고, 탭에 남긴 자리 정보(`sessionSeatStore`)로 예전 자리를 되찾는다(docs/47 9-11)
+ * 기억한 이름으로 바로 다시 들어가고, 탭에 남긴 자리 정보(`guestSeat`)로 예전 자리를 되찾는다(docs/47 9-11)
  */
 const REJOIN_KEY = "cube.online.joined";
 
@@ -106,6 +106,14 @@ function rememberJoined(room: string): void {
     sessionStorage.setItem(REJOIN_KEY, room);
   } catch {
     // 저장소가 막혀 있으면 새로 고칠 때 이름 화면부터
+  }
+}
+
+function forgetJoined(): void {
+  try {
+    sessionStorage.removeItem(REJOIN_KEY);
+  } catch {
+    // 저장소를 쓸 수 없으면 남은 것도 없다
   }
 }
 
@@ -218,7 +226,7 @@ export function CubeOnlineApp() {
     setRoomCode(code ?? hosted ?? randomId(16));
     setPhone(touchOnly());
   }, []);
-  /** 이 탭이 잡은 방(방장). 방 하나는 한 탭에서만 연다 */
+  /** 이 탭이 잡은 방(방장)이나 자리(손님). 하나는 한 탭에서만 쓴다 */
   const holdRef = useRef<RoomHold | null>(null);
   /** 화면을 떠났다. 여는 중이던 방은 열지 않는다 */
   const left = useRef(false);
@@ -245,28 +253,34 @@ export function CubeOnlineApp() {
     const trimmed = as.trim() || (isHost ? "방장" : "손님");
     setPlayerName(trimmed);
     setPhase("connecting");
-    if (!isHost) rememberJoined(roomCode);
     try {
-      const hold = isHost ? await holdRoom(roomCode) : null;
+      const seat = isHost ? null : guestSeat(roomCode);
+      const hold = await holdRoom(seat?.name ?? roomCode);
       if (left.current) return hold?.release();
-      if (isHost && !(hold && isLatestHost(roomCode))) {
-        // 다른 탭이 연 방이거나 다른 탭에서 더 나아간 방이다. 이 탭에서는 새 방을 만든다.
+      if (!hold || !(seat ? seat.isLatest() : isLatestHost(roomCode))) {
+        // 다른 탭이 쓰고 있거나 다른 탭에서 더 나아갔다. 이 탭에서는 새 방을 만들거나 새 손님으로 들어간다.
         hold?.release();
-        forgetHosting();
-        setHostResume(null);
-        setRoomCode(randomId(16));
+        if (seat) {
+          forgetJoined();
+          clearGuestSeat(roomCode);
+        } else {
+          forgetHosting();
+          setHostResume(null);
+          setRoomCode(randomId(16));
+        }
         setPhase("name");
         return;
       }
       holdRef.current = hold;
-      if (isHost) rememberHosting(roomCode);
+      if (seat) rememberJoined(roomCode);
+      else rememberHosting(roomCode);
       const hostKey = isHost ? await roomKey(roomCode) : undefined;
       const transport = await connect(roomCode, isHost);
       if (left.current) return transport.leave();
       transportRef.current = transport;
-      hold?.leaveWhenLost(transport);
+      hold.leaveWhenLost(transport);
       // 뒤로 가기로 되살아난 페이지는 `room-hold`가 새로고침한다.
-      if (hold?.lost) return;
+      if (hold.lost) return;
       useChat.getState().reset();
       const r = new CubeRoom({
         transport,
@@ -276,7 +290,7 @@ export function CubeOnlineApp() {
         ...(!isHost && keyFromUrl ? { hostFingerprint: keyFromUrl } : {}),
         ...(hostKey ? { hostKey } : {}),
         // 방장·손님 모두 자리를 남기고 되찾는다(방장은 손님마다 방장 자리 증명을 확인받는다, docs/47 9-11)
-        seat: hold ? hostSeatStore(roomCode, hold) : sessionSeatStore(roomCode),
+        seat: seat ? seat.store(hold) : hostSeatStore(roomCode, hold),
         name: trimmed,
         // 방장: 처음 방 크기는 내 지금 크기(손님은 방 크기를 따르고 지금 크기를 바꾸지 않는다, docs/47 16-28)
         ...(isHost ? { settings: initialRoomSettings(loadCurrentSize()) } : {}),
@@ -333,6 +347,11 @@ export function CubeOnlineApp() {
         <header className="flex flex-wrap items-center gap-3">
           <a
             href="/cube"
+            onClick={(e) => {
+              // 새 탭으로 열면 이 탭의 방은 그대로다
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
+                forgetHosting();
+            }}
             className="-ml-1 inline-flex min-h-8 items-center px-1 text-sm text-white/70 hover:text-white"
           >
             ← 큐브

@@ -3,7 +3,7 @@
 import { levelText } from "@game/cube-ai";
 import { type CubeMove, invertMoves, parseMoves } from "@game/cube-engine";
 import { ManualClock, realClock } from "@game/fair-play";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSettings } from "@/game/settings";
@@ -14,7 +14,7 @@ import { MemoryNetwork } from "@/net/transport";
 import { CubeOnlineApp } from "./CubeOnlineApp";
 import type { Scrambler } from "./race-game";
 import { CubeRoom } from "./room";
-import { hostSeatStore, isLatestHost } from "./seat";
+import { guestSeat, hostSeatStore, isLatestHost } from "./seat";
 
 const ROOM = "one-tab-00000001";
 const net = vi.hoisted(() => ({ current: null as MemoryNetwork | null }));
@@ -143,7 +143,101 @@ describe("큐브 대결 방 화면", () => {
     expect(next.lost).toBe(false);
     expect(join).not.toHaveBeenCalled();
   });
+
+  it("「← 큐브」로 나간 방은 새로고침해도 다시 열지 않는다", async () => {
+    const { hold } = await openedBefore();
+    hold.release();
+    const screen = render(<CubeOnlineApp />);
+    await until(() => phase() === "lobby", "대기실");
+    const link = screen.getByRole("link", { name: "← 큐브" });
+    // jsdom은 다른 주소로 가지 못한다
+    link.addEventListener("click", (e) => e.preventDefault());
+    // 새 탭으로 열면 이 탭은 방에 남는다
+    fireEvent.click(link, { metaKey: true });
+    expect(sessionStorage.getItem("cube.online.hosting")).toBe(ROOM);
+    fireEvent.click(link);
+    expect(sessionStorage.getItem("cube.online.hosting")).toBeNull();
+  });
 });
+
+describe("큐브 대결 손님 화면", () => {
+  beforeEach(() => {
+    history.replaceState(null, "", `/cube/online?room=${ROOM}`);
+  });
+  afterEach(() => {
+    history.replaceState(null, "", "/");
+  });
+
+  /** 새로고침 전 페이지가 자리를 쓰며 남겼다. 자리는 아직 잡고 있다 */
+  async function seatedBefore() {
+    const seat = guestSeat(ROOM);
+    const hold = (await holdRoom(seat.name)) as RoomHold;
+    const store = seat.store(hold);
+    store.set("match", "{}");
+    sessionStorage.setItem("cube.online.joined", ROOM);
+    return { name: seat.name, hold, store };
+  }
+
+  it("새로고침하면 같은 자리로 들어간다", async () => {
+    const { name, hold } = await seatedBefore();
+    render(<CubeOnlineApp />);
+    await until(() => phase() === "connecting", "기다리기");
+    hold.release();
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).toBe(name);
+  });
+
+  it("다른 탭이 쓰는 자리에는 들어가지 않고, 이름 화면에서 새 손님으로 들어간다", async () => {
+    const { name } = await seatedBefore();
+    const screen = render(<CubeOnlineApp />);
+    await until(() => phase() === "connecting", "기다리기");
+    clock.advance(HOLD_WAIT_MS);
+    await until(() => phase() === "name", "이름 화면");
+    expect(sessionStorage.getItem(`cube.online.match.${ROOM}`)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).not.toBe(name);
+  });
+
+  it("다른 탭에서 더 나아간 자리에는 그 탭이 닫힌 뒤에도 들어가지 않는다", async () => {
+    const { hold, store } = await seatedBefore();
+    const mine = Object.entries({ ...sessionStorage });
+    store.set("match", '{"rounds":[]}');
+    hold.release();
+    for (const [key, value] of mine) sessionStorage.setItem(key, value);
+    render(<CubeOnlineApp />);
+    await until(
+      () => sessionStorage.getItem("cube.online.joined") === null,
+      "들어간 방 표시 지우기",
+    );
+    await until(() => phase() === "name", "이름 화면");
+  });
+
+  it("이 탭의 번호를 남기지 못해도 새로고침하면 제 자리로 들어간다", async () => {
+    const { name, hold, store } = await seatedBefore();
+    const full = fullFor("match", "no");
+    store.set("match", '{"rounds":[]}');
+    full.mockRestore();
+    hold.release();
+    render(<CubeOnlineApp />);
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).toBe(name);
+  });
+});
+
+/** 탭에 자리가 없어 이 이름의 것은 남기지 못한다 */
+function fullFor(...names: string[]) {
+  const write = Storage.prototype.setItem;
+  return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+    this: Storage,
+    key,
+    value,
+  ) {
+    if (names.some((name) => key.startsWith(`cube.online.${name}.`)))
+      throw new DOMException("가득 참", "QuotaExceededError");
+    write.call(this, key, value);
+  });
+}
 
 describe("방장이 탭에 남기는 것", () => {
   it("뒤로 가기 저장소에 들어가 방을 놓았으면 남긴 것을 고치지 않는다", () => {
@@ -155,20 +249,6 @@ describe("방장이 탭에 남기는 것", () => {
     store.set("match", "뒤의 것");
     expect(roomEntries()).toEqual(kept);
   });
-
-  /** 탭에 자리가 없어 이 이름의 것은 남기지 못한다 */
-  function fullFor(...names: string[]) {
-    const write = Storage.prototype.setItem;
-    return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
-      this: Storage,
-      key,
-      value,
-    ) {
-      if (names.some((name) => key.startsWith(`cube.online.${name}.`)))
-        throw new DOMException("가득 참", "QuotaExceededError");
-      write.call(this, key, value);
-    });
-  }
 
   const SCRAMBLE = "R U F";
   const solution = invertMoves(parseMoves(2, SCRAMBLE)) as CubeMove[];

@@ -38,4 +38,16 @@ test("큐브 대결 방 하나는 한 탭에서만 열고, 방을 연 탭은 새
   // 방장이 고친 것이 참가자에게 간다
   await host.getByLabel("살펴보기").selectOption("0");
   await expect(guest.getByLabel("살펴보기")).toHaveValue("0");
+
+  // 손님 자리도 한 탭에서만 쓴다. 복제한 탭은 이름 화면을 거쳐 새 손님으로 들어간다
+  const openedGuest = context.waitForEvent("page");
+  await guest.evaluate(() => {
+    window.open(location.href);
+  });
+  const guestCopy = await openedGuest;
+  await guestCopy.getByRole("button", { name: "들어가기" }).click();
+  await expect(players(guestCopy)).toHaveCount(3);
+  await expect(players(host)).toHaveCount(3);
+  await guest.reload();
+  for (const page of [host, guest]) await expect(players(page)).toHaveCount(3);
 });
