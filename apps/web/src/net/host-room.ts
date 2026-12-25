@@ -1216,18 +1216,7 @@ export class HostRoom<
     for (const [seat] of gone) this.vacate(seat);
     // 비운 자리는 시드보다 먼저 알린다. 남은 사람이 그 자리의 섞기를 기다리지 않게.
     if (gone.length > 0) this.broadcastLobby();
-    // 값을 내지 않은 참가자는 시드에서 뺀다(그 사람의 약속도 함께 뺀다).
-    this.commitments = this.commitments.filter(
-      (c) => c.seat === 0 || this.guests.get(c.seat)?.secret,
-    );
-    // 첫 판을 나누다 실패해 다시 시작한 게임이면 앞서 만든 것이 남아 있다
-    this.revealed = null;
-    const reveals = this.reveals();
-    this.revealed = reveals;
-    const derived = await deriveSeed(this.commitments, reveals);
-    if (!derived.ok) throw new Error(derived.reason);
-
-    this.seed = derived.seed;
+    this.seed = await this.agreeSeed();
     const group = this.fairGroup();
     const sendSeed = () =>
       this.send({
@@ -1241,11 +1230,11 @@ export class HostRoom<
       // 판을 시드로 정하는 판(화투 셋·원카드)은 시드를 먼저 공개해 모두 첫 판 섞기에 끼게 하고, 첫 판을 함께 섞고
       // 나눈 뒤(바닥이 열리고 모두 준비되면) 그 패로 대국을 만든다.
       if (fairTable.seeded) sendSeed();
-      const fair = this.createFairHost(fairTable, derived.seed, group);
+      const fair = this.createFairHost(fairTable, this.seed, group);
       const dealt = fair.host.presetDeal();
       const preset = dealt instanceof Promise ? await dealt : dealt;
       if (!preset) throw new Error("첫 판을 나누다 멈췄어요.");
-      match = this.fairMatch(fair, derived.seed, { preset });
+      match = this.fairMatch(fair, this.seed, { preset });
       this.match = match;
       // 그 밖(마이티·하트)은 시드가 덱을 정하지 않으므로 대국을 만든 뒤 공개한다(참가자가 판마다 진행을 다시 계산한다).
       if (!fairTable.seeded) sendSeed();
@@ -1254,7 +1243,7 @@ export class HostRoom<
       match = new LocalMatch<Rules, State, View, ActionT, Event, Extra>({
         kit: this.kit,
         rules: this.rules,
-        seed: derived.seed,
+        seed: this.seed,
         humanSeat: 0,
         humanSeats: [0, ...this.guests.keys()],
         ...(this.bot ? { bot: this.bot } : {}),
@@ -1291,6 +1280,29 @@ export class HostRoom<
     this.broadcastLobby();
     this.persist();
     return match;
+  }
+
+  /**
+   * 받은 비밀 값으로 시드를 만든다. 값을 내지 않은 참가자의 약속은 뺀다. 계산하는 사이 값을 낸 사람이 나갔으면 아직 아무
+   * 값도 공개하지 않았으니 남은 사람끼리 다시 만든다. 그래야 함께 섞는 사람이 모두에게 같다
+   */
+  private async agreeSeed(): Promise<number> {
+    for (;;) {
+      this.commitments = this.commitments.filter(
+        (c) => c.seat === 0 || this.guests.get(c.seat)?.secret,
+      );
+      // 첫 판을 나누다 실패해 다시 시작한 게임이면 앞서 만든 것이 남아 있다
+      this.revealed = null;
+      const reveals = this.reveals();
+      const derived = await deriveSeed(this.commitments, reveals);
+      if (!derived.ok) throw new Error(derived.reason);
+      const all = reveals.every(
+        (r) => r.seat === 0 || this.guests.get(r.seat)?.secret === r.secret,
+      );
+      if (!all) continue;
+      this.revealed = reveals;
+      return derived.seed;
+    }
   }
 
   /** 킷의 멘탈 포커 판. 암호화방은 `withFairTable`로 불러 채운 킷이어야 한다 */

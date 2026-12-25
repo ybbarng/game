@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 첫 판을 섞고 나누는 동안 한 명이 나가거나 내보내져도, 남은 참가자는 방장을 짚지 않는다
 import { KEY_ASK_MS } from "@game/fair-play";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { until } from "@/hwatu/fair-room-fixture";
 
@@ -111,11 +111,10 @@ it("나간 사람의 값을 빼고 다시 보내는 예전 화면의 방장도 �
 
 it("나간 참가자는 놓친 것을 다시 청하지 않는다", async () => {
   const room = await leavesWhileDealing(minhwatu, "나가도");
-  const { transport } = room.guests[1] as unknown as {
-    transport: { send(message: unknown): void };
-  };
-  const sent: unknown[] = [];
-  transport.send = (message) => void sent.push(message);
+  const asks = vi.spyOn(
+    room.guests[1] as unknown as { sendJoin(): Promise<void> },
+    "sendJoin",
+  );
   room.clock.advance(KEY_ASK_MS * 3);
-  expect(sent).toEqual([]);
+  expect(asks).toHaveBeenCalledTimes(0);
 });

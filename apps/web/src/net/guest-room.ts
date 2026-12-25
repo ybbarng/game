@@ -1054,7 +1054,10 @@ export class GuestRoom<
   } = { snapshots: [], history: null };
   /** 멘탈 포커 판: 시작하자마자 공개된 시드 */
   private fairSeed: number | null = null;
-  /** 그 시드에 값을 낸 참가자 자리. 첫 판을 함께 섞는 사람이다. 섞는 동안 나가 대기실에서 빠진 자리도 들어 있다 */
+  /**
+   * 첫 판을 함께 섞는 참가자 자리: 시드를 받은 때의 사람 자리와 그 시드에 값을 낸 자리. 섞는 동안 나가 대기실에서 빠진
+   * 자리도 들어 있다
+   */
   private seedSeats: number[] = [];
   /**
    * 받은 시드를 확인하는 중(해시 계산이 비동기다). 메시지는 서로 기다리지 않고 처리되므로, 마이티·하트처럼 첫
@@ -2677,6 +2680,8 @@ export class GuestRoom<
   ): Promise<void> {
     // 바로 앞의 "started"가 먼저 처리되게 같은 값을 기다린다(메시지 처리가 비동기다).
     const game = this.gameNo;
+    // 확인하는 사이 나가는 사람도 함께 섞는 사람이다. 방장은 이 시드를 보낼 때의 사람으로 정했다.
+    const people = this.otherGuests();
     await before;
     await this.commitHash;
     if (game !== this.gameNo || this.fairSeed !== null) return;
@@ -2687,10 +2692,14 @@ export class GuestRoom<
       return;
     }
     this.fairSeed = checked.seed;
-    this.seedSeats = (message.commitments ?? this.heardCommitments() ?? [])
-      .map((c) => c.seat)
-      .filter((seat) => seat !== 0)
-      .sort((a, b) => a - b);
+    const counted = message.commitments ?? this.heardCommitments() ?? [];
+    const seats = new Set([
+      ...people,
+      ...this.otherGuests(),
+      ...counted.map((c) => c.seat),
+    ]);
+    seats.delete(0);
+    this.seedSeats = [...seats].sort((a, b) => a - b);
     // 판을 시드로 정하는 판(화투 셋·원카드): 시드가 정해지면 첫 판 섞기에 낀다(방장은 모두가 나눠 받은 뒤에 대국을 만든다).
     if (this.kit.fairTable?.seeded) this.ensureFair();
   }
