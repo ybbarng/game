@@ -38,7 +38,7 @@ import {
   type ElectionProblem,
   type Next,
 } from "./election-lessons";
-import { ENDGAME_STEP_DATA } from "./endgame-lessons";
+import { ENDGAME_STEP_DATA, type EndScene } from "./endgame-lessons";
 import {
   EndReader,
   type EndState,
@@ -69,6 +69,13 @@ import {
   RefusedAction,
   replayGame,
 } from "./mighty-record";
+import {
+  DEALS,
+  type Deal,
+  type MoneyProblem,
+  NO_TRUMP_DATA,
+  NO_TRUMP_MONEY_DATA,
+} from "./no-trump-lessons";
 import { countWorlds } from "./odds-exact-suite";
 import {
   COMBO_QUESTION,
@@ -405,7 +412,29 @@ export function scoreAnswer(
   }
 }
 
-/** 물음이 이미 말한 점수와 돈. 그 방에서 이 값이 다르면 물음의 판은 그 방에서 나올 수 없다 */
+/** 그 판에서 그 사람이 내는 점수 */
+export function dealPays(
+  { payer, goal, points }: MoneyProblem,
+  deal: Deal,
+  rules: RuleSet = STANDARD,
+): number {
+  const scene: ScoreScene = {
+    goal: { kiruda: deal === "noTrump" ? "NT" : "H", score: goal },
+    points,
+    declarer: 0,
+    friend: deal === "alone" ? null : 1,
+  };
+  return dueOf(scene, payer === "주공" ? 0 : 2, rules);
+}
+
+/** 돈을 가장 많이 내는 판들 */
+export function moneyAnswer(p: MoneyProblem, rules: RuleSet = STANDARD) {
+  const deals = Object.keys(DEALS) as Deal[];
+  const pays = deals.map((d) => dealPays(p, d, rules));
+  return deals.filter((_, i) => pays[i] === Math.max(...pays));
+}
+
+/** 물음이 이미 말한 점수와 돈.그 방에서 이 값이 다르면 물음의 판은 그 방에서 나올 수 없다 */
 function scoreGiven(scene: ScoreScene, asked: ScoreAsked, rules: RuleSet) {
   const { base, moved } = scoreOf(scene, rules);
   if (asked.kind === "each") return base;
@@ -743,9 +772,10 @@ const moveKey = (m: Move) =>
   `${m.card}${m.jokerSuit ? `>${m.jokerSuit}` : ""}${m.jokerCall ? "!" : ""}`;
 
 /** 서로 최선으로 둘 때 내 편이 이기는 수. 몇 장을 더 얻어야 하는지는 물음이 말하니 묻은 점수를 누가 갖는 방이든 그대로 둔다 */
-function winningMoves(game: RecordGame, rules: RuleSet) {
+function winningMoves({ game, run }: EndScene, rules: RuleSet) {
   const match = replayGame(game);
-  const need = (match.round.goal?.score as number) - endStateOf(match).taken;
+  const goal = run ? 20 : (match.round.goal?.score as number);
+  const need = goal - endStateOf(match).taken;
   const state: EndState = endStateOf(replayGame(game, rules));
   return new EndReader()
     .values(state)
@@ -819,6 +849,8 @@ export function answerUnder(
     );
   const power = POWER_RULE_DATA.get(quiz);
   if (power) return (rules) => powerRuleAnswer(power, rules);
+  const money = NO_TRUMP_MONEY_DATA.get(quiz);
+  if (money) return (rules) => moneyAnswer(money, rules);
   if (quiz.question === DEAL_MISS_QUESTION) return dealMissKinds;
   const record = recordAnswer(quiz);
   if (record) return record;
@@ -865,8 +897,9 @@ function recordAnswer(quiz: TutorialStep) {
     ENDGAME_STEP_DATA.get(quiz) ??
     LEAD_STEP_DATA.get(quiz) ??
     POWER_STEP_DATA.get(quiz)?.problem ??
-    JOKER_PLAY_DATA.get(quiz)?.problem;
-  if (end) return on(end.game, (r) => winningMoves(end.game, r));
+    JOKER_PLAY_DATA.get(quiz)?.problem ??
+    NO_TRUMP_DATA.get(quiz)?.problem;
+  if (end) return on(end.game, (r) => winningMoves(end, r));
   const odds = ODDS_STEP_DATA.get(quiz);
   if (!odds) return null;
   const { game, asked } = odds;

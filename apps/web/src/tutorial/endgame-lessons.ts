@@ -9,7 +9,7 @@
 import { countPoints, type MatchState, viewOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL, sortHand } from "@/game/terms";
-import { obj } from "@/lib/josa";
+import { obj, topic } from "@/lib/josa";
 
 import { lazyLesson, once } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
@@ -39,6 +39,8 @@ export interface EndScene extends AsksStandard {
   game: RecordGame;
   /** 내가 낼 수 있는 카드마다 그 카드부터 판 끝까지. 턴은 「/」로 나눈다. 조커로 무늬를 부르면 「JK>H」 */
   lines: Record<string, string>;
+  /** 공약이 아니라 런(점수 카드 20장 모두)을 노리거나 막는 판. 지금까지 나온 점수 카드는 모두 여당이 얻었다 */
+  run?: true;
 }
 
 export interface EndProblem extends EndScene {
@@ -172,6 +174,12 @@ export function questionOf(scene: EndScene): string {
     ? "조커를 내면서 어느 무늬를 불러야"
     : "무엇을 내야";
   const left = `${TURNS[10 - round.trickIndex]} 턴이 남았어요.${lead}`;
+  if (scene.run)
+    return [
+      asStandard(scene, left),
+      `나는 ${mine ? "여당" : "야당"}이고, 지금까지 나온 점수 카드는 모두 여당이 얻었어요.`,
+      `모두가 자기 편에 가장 좋은 카드를 낸다면, **${what} 런을 ${mine ? "할" : "막을"} 수 있을까요?**`,
+    ].join(" ");
   return [
     asStandard(scene, left),
     mine
@@ -181,12 +189,20 @@ export function questionOf(scene: EndScene): string {
   ].join(" ");
 }
 
-/** 까닭 뒤에 붙이는 셈: 여당이 모두 몇 장이고 공약을 지키는지 */
-export function resultLine(game: RecordGame, line: string): string {
+/** 까닭 뒤에 붙이는 셈: 여당이 모두 몇 장이고 공약을 지키는지(`run`이면 런을 하는지) */
+export function resultLine(
+  game: RecordGame,
+  line: string,
+  run = false,
+): string {
   const taken = rulingTaken(startOf(game));
   const end = playedOut(game, line);
   const total = rulingTaken(end);
   const goal = end.round.goal?.score as number;
+  if (run)
+    return total === 20
+      ? "여당은 20장을 모두 얻어서 런이에요."
+      : `여당은 모두 ${total}장이라, 공약 ${topic(String(goal))} 지키지만 런은 하지 못해요.`;
   if (total >= goal)
     return `여당은 ${total - taken}장을 더해 모두 ${total}장이고, 공약 ${obj(String(goal))} 지켜요.`;
   const more =
@@ -953,7 +969,7 @@ export function openQuiz(
   problem: Omit<EndProblem, "concept">,
   friendCard = false,
 ): Step {
-  const { game, lines, why, answer } = problem;
+  const { game, lines, why, answer, run } = problem;
   const moves = Object.keys(lines);
   const at = moves.indexOf(answer);
   // 어느 단원이든 첫 퀴즈를 그릴 때 모든 단원의 보기와 정답을 읽는다(lazy-lesson.ts). 그때 판을 두지 않게, 판이 있어야 하는
@@ -962,7 +978,7 @@ export function openQuiz(
   const record = once(() => openRecord(game, friendCard));
   const outcomes = once(() =>
     moves.map((m) => ({
-      text: `${why[m]} ${resultLine(game, lines[m] as string)}`,
+      text: `${why[m]} ${resultLine(game, lines[m] as string, run)}`,
       record: lineRecord(game, lines[m] as string),
     })),
   );

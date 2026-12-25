@@ -12,6 +12,7 @@ import { JOKER_STEP_DATA } from "./joker-lessons";
 import { JOKER_PLAY_DATA, JOKER_READ_DATA } from "./joker-play-lessons";
 import { FIRST_STEP_DATA, LEAD_STEP_DATA } from "./lead-lessons";
 import { LESSONS } from "./lessons";
+import { NO_TRUMP_DATA, NO_TRUMP_MONEY_DATA } from "./no-trump-lessons";
 import {
   COMBO_QUESTION,
   DEAL_MISS_QUESTION,
@@ -39,6 +40,8 @@ const CHECKED: readonly { has: (step: Quiz) => boolean }[] = [
   JOKER_READ_DATA,
   FIRST_STEP_DATA,
   LEAD_STEP_DATA,
+  NO_TRUMP_DATA,
+  NO_TRUMP_MONEY_DATA,
   ODDS_STEP_DATA,
   POWER_RULE_DATA,
   POWER_STEP_DATA,
