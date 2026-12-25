@@ -21,7 +21,7 @@ import {
   restoreHostIdentity,
 } from "@/net/identity";
 import { raceClock } from "@/net/race/race-session";
-import { holdRoom, type RoomHold } from "@/net/room-hold";
+import { holdNew, holdRoom, type RoomHold } from "@/net/room-hold";
 import { inviteUrl, isLocalNet } from "@/net/session";
 import { joinBroadcast, randomId, type Transport } from "@/net/transport";
 import { KindPicker } from "../components/KindPicker";
@@ -55,7 +55,13 @@ import {
   ROOM_SIZES,
   TIME_LIMIT_SEC,
 } from "./room";
-import { clearGuestSeat, guestSeat, hostSeatStore, isLatestHost } from "./seat";
+import {
+  clearGuestSeat,
+  guestSeat,
+  hostSeatStore,
+  isLatestHost,
+  newGuestSeat,
+} from "./seat";
 import {
   FORMAT_LABELS,
   type MatchFormat,
@@ -119,7 +125,8 @@ function forgetJoined(): void {
 
 /**
  * 방장이 이 탭에서 연 방(sessionStorage). 방장 주소에는 방 코드가 없어서, 새로 고치면 이것으로 같은 방을 다시 연다
- * (docs/47 9-11 「방장 되찾기」). 새로고침일 때만 쓴다: 다른 화면에 갔다 오면 새 방을 만든다
+ * (docs/47 9-11 「방장 되찾기」). 새로고침하거나 뒤로·앞으로 가기로 돌아왔을 때만 쓴다. 링크나 주소로 새로 들어오면 지우고
+ * 새 방을 만든다
  */
 const HOSTING_KEY = "cube.online.hosting";
 
@@ -128,11 +135,13 @@ function hostedRoom(): string | null {
     const nav = performance.getEntriesByType("navigation")[0] as
       | PerformanceNavigationTiming
       | undefined;
-    if (nav?.type !== "reload") return null;
-    return sessionStorage.getItem(HOSTING_KEY);
+    if (nav?.type === "reload" || nav?.type === "back_forward")
+      return sessionStorage.getItem(HOSTING_KEY);
   } catch {
     return null;
   }
+  forgetHosting();
+  return null;
 }
 
 function rememberHosting(room: string): void {
@@ -228,6 +237,8 @@ export function CubeOnlineApp() {
   }, []);
   /** 이 탭이 잡은 방(방장)이나 자리(손님). 하나는 한 탭에서만 쓴다 */
   const holdRef = useRef<RoomHold | null>(null);
+  /** 손님: 이 탭에 남긴 자리를 쓸 수 없어 새 손님으로 들어간다 */
+  const newcomer = useRef(false);
   /** 화면을 떠났다. 여는 중이던 방은 열지 않는다 */
   const left = useRef(false);
   const close = useRef(() => {
@@ -254,15 +265,23 @@ export function CubeOnlineApp() {
     setPlayerName(trimmed);
     setPhase("connecting");
     try {
-      const seat = isHost ? null : guestSeat(roomCode);
-      const hold = await holdRoom(seat?.name ?? roomCode);
+      const seat = isHost
+        ? null
+        : (newcomer.current ? newGuestSeat : guestSeat)(roomCode);
+      const hold = seat?.isNew
+        ? await holdNew(seat.name)
+        : await holdRoom(seat?.name ?? roomCode);
       if (left.current) return hold?.release();
       if (!hold || !(seat ? seat.isLatest() : isLatestHost(roomCode))) {
         // 다른 탭이 쓰고 있거나 다른 탭에서 더 나아갔다. 이 탭에서는 새 방을 만들거나 새 손님으로 들어간다.
         hold?.release();
         if (seat) {
-          forgetJoined();
-          clearGuestSeat(roomCode);
+          newcomer.current = true;
+          // 쓰는 중일 뿐이면 남긴 것을 둔다. 그 탭이 닫힌 뒤 새로고침하면 제 자리로 돌아온다.
+          if (hold) {
+            forgetJoined();
+            clearGuestSeat(roomCode);
+          }
         } else {
           forgetHosting();
           setHostResume(null);
@@ -347,11 +366,6 @@ export function CubeOnlineApp() {
         <header className="flex flex-wrap items-center gap-3">
           <a
             href="/cube"
-            onClick={(e) => {
-              // 새 탭으로 열면 이 탭의 방은 그대로다
-              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
-                forgetHosting();
-            }}
             className="-ml-1 inline-flex min-h-8 items-center px-1 text-sm text-white/70 hover:text-white"
           >
             ← 큐브

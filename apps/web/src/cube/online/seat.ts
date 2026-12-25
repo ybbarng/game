@@ -183,7 +183,20 @@ export interface GuestSeat {
   readonly name: string;
   /** 이 탭에 남긴 자리로 돌아가도 되는가. 자리를 잡은 뒤에 본다 */
   isLatest(): boolean;
+  /** 이름을 방금 새로 지었다. 다른 탭이 쓸 수 없다 */
+  readonly isNew: boolean;
   store(hold: { readonly lost: boolean }): SeatStore;
+}
+
+const guestSeatName = (id: string) => `seat-${id}`;
+
+/** 자리의 이름을 탭에 남긴다 */
+function rememberGuestId(room: string, id: string): void {
+  try {
+    sessionStorage.setItem(guestIdKey(room), id);
+  } catch {
+    // 이름을 남기지 못하면 자리도 남지 않는다
+  }
 }
 
 /**
@@ -192,18 +205,51 @@ export interface GuestSeat {
  */
 export function guestSeat(room: string): GuestSeat {
   let kept: string | null = null;
-  const id = randomId();
   try {
     kept = sessionStorage.getItem(guestIdKey(room));
-    if (kept === null) sessionStorage.setItem(guestIdKey(room), id);
   } catch {
-    // 이름을 남기지 못하면 자리도 남지 않는다
+    // 저장소를 쓸 수 없으면 남은 것도 없다
   }
-  const name = `seat-${kept ?? id}`;
+  const id = kept ?? randomId();
+  if (kept === null) rememberGuestId(room, id);
+  const name = guestSeatName(id);
   return {
     name,
     isLatest: () => kept === null || !behind(name, tabNumber(room)),
+    isNew: kept === null,
     store: (hold) => guestSeatStore(room, name, hold),
+  };
+}
+
+/**
+ * 새 손님의 자리. 이 탭에 다른 탭이 쓰는 자리의 것이 남아 있으면, 새 자리를 처음 남길 때 비우고 시작한다. 그 전에는 읽지도
+ * 고치지도 않는다
+ */
+export function newGuestSeat(room: string): GuestSeat {
+  const id = randomId();
+  const name = guestSeatName(id);
+  return {
+    name,
+    isLatest: () => true,
+    isNew: true,
+    store(hold) {
+      const seats = guestSeatStore(room, name, hold);
+      let mine = false;
+      return {
+        get: (k) => (mine ? seats.get(k) : null),
+        set(k, value) {
+          if (!mine && !hold.lost) {
+            clearGuestSeat(room);
+            rememberGuestId(room, id);
+            mine = true;
+          }
+          if (mine) seats.set(k, value);
+        },
+        remove(k) {
+          if (mine) seats.remove(k);
+        },
+      };
+    },
   };
 }
 
