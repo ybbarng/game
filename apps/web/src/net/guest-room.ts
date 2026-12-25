@@ -1408,8 +1408,15 @@ export class GuestRoom<
     for (const l of this.listeners.hostLeft) l(why);
   }
 
-  /** 들어가겠다고 청한다. `again`이면 앞서 보낸 값을 그대로 써서, 늦게 온 앞 환영도 받는다 */
-  private async sendJoin(peerId: string, again = false): Promise<void> {
+  /**
+   * 들어가겠다고 청한다. `again`이면 앞서 보낸 값을 그대로 써서, 늦게 온 앞 환영도 받는다. `have`는 다시 받지 않아도 되는
+   * 섞기 번호
+   */
+  private async sendJoin(
+    peerId: string,
+    again = false,
+    have: number[] = [],
+  ): Promise<void> {
     const nonce = (again && this.nonces.get(peerId)) || newSecret();
     this.nonces.set(peerId, nonce);
     this.send(
@@ -1422,6 +1429,7 @@ export class GuestRoom<
         ...(this.startFacts?.revealed ? { used: true } : {}),
         nonce,
         folds: true,
+        ...(have.length > 0 ? { have } : {}),
       },
       peerId,
     );
@@ -1657,10 +1665,13 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
-    // 다시 들어가겠다는 요청이다. 방장은 이어진 채 온 요청에도 다시 이어진 사람에게처럼 놓친 것을 처음부터 보낸다.
+    // 다시 들어가겠다는 요청이다. 방장은 이어진 채 온 요청에도 다시 이어진 사람에게처럼 놓친 것을 보낸다. 끝난 판의 덱까지
+    // 되풀이해 받지 않게 다 가진 섞기를 알린다. 새로고침한 적이 있으면 모두 다시 받는다.
     const asking = new AskWhileDealing(this.clock, () => {
-      if (this.hostId !== null && !this.foundIncident && !this.hostStopped)
-        void this.sendJoin(this.hostId, true);
+      if (this.hostId === null || this.foundIncident || this.hostStopped)
+        return;
+      const have = this.reloaded === false ? fair.device.wholeDeals() : [];
+      void this.sendJoin(this.hostId, true, have);
     });
     this.dealAsk = asking;
     fair.coordinator.onBusy((busy) => {
