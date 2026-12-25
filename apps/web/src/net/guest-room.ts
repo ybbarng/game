@@ -35,6 +35,7 @@ import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
 import { AskWhileDealing } from "./ask-while-dealing";
 import {
+  type AuditResult,
   HOST_LEFT_UNREAD,
   type HostLeft,
   isHostLeftFailure,
@@ -211,16 +212,7 @@ const endedOnMe = (
   outcome = "나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.",
 ) => `${outcome} 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.`;
 
-/**
- * 판 끝 검증 결과. `unchecked`는 통과했지만 맞춰 보지 못한 것(방장과 컴퓨터 계획 판 번호가 달라 컴퓨터 수를 다시
- * 계산하지 못함 등, net/bot-plan.ts). 부정이 아니라 「확인 못 함」으로 보인다. `midway`는 기록에 문제가 없지만 다시 계산한
- * 마지막 상태가 게임의 끝(`GameKit.isOver`)이 아닌 것이다(일반방 방장이 도중에 나갔다). `folds`는 이 게임 전에 접은
- * 횟수를 알리는 글이고(`foldTally`), 내 화면에만 보인다
- */
-export type AuditResult = { folds?: string } & (
-  | { ok: true; unchecked?: string; midway?: true }
-  | { ok: false; reason: string }
-);
+export type { AuditResult };
 
 /** 어느 게임의 어떤 결과인가 */
 export interface AuditAbout {

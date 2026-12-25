@@ -1,4 +1,4 @@
-import type { AuditResult } from "./guest-room";
+import type { AuditResult } from "./audit-text";
 import type { Commitment, LobbySeat, LobbyState } from "./protocol";
 
 /**
