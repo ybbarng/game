@@ -77,14 +77,26 @@ export interface LobbyState {
 
 /**
  * 첫 판을 나누다 게임을 접은 까닭: 한 명이 나갔다(`left`), 방장이 내보냈다(`kicked`), 끊긴 채 돌아오지 않는다(`lost`),
- * 방장이 새로고침했다(`reloaded`), 문제를 찾아 멈췄다(`halted`)
+ * 이어져 있지만 새 약속을 내지 못했다(`late`), 여럿이 서로 다른 까닭으로 빠졌다(`mixed`), 방장이 새로고침했다(`reloaded`),
+ * 문제를 찾아 멈췄다(`halted`)
  */
-export type FoldReason = "left" | "kicked" | "lost" | "reloaded" | "halted";
+export type FoldReason =
+  | "left"
+  | "kicked"
+  | "lost"
+  | "late"
+  | "mixed"
+  | "reloaded"
+  | "halted";
 
-/** `seat`은 빠진 사람의 자리. 이름은 받는 기기가 시작할 때 알던 대기실에서 찾는다 */
+/**
+ * `seat`은 빠진 사람의 자리. 이름은 받는 기기가 시작할 때 알던 대기실에서 찾는다. `all`은 친구 둘 이상이 모두 같은 까닭으로
+ * 빠졌다
+ */
 export interface Folded {
   why: FoldReason;
   seat?: number;
+  all?: true;
 }
 
 /**

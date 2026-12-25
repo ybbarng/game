@@ -1,11 +1,11 @@
 // @vitest-environment node
 // 방장이 환영에 서명하는 동안 그 자리가 바뀐다. 서명을 마친 뒤 옛 자리로 환영하면, 참가자는 이어진 줄 알지만 방장에게는 자리가 없다
 import { ManualClock } from "@game/fair-play";
-import { omokBotFor } from "@game/omok-ai";
-import { STANDARD_RULES } from "@game/omok-engine";
+import { yutBotFor } from "@game/yut-ai";
+import { STANDARD_RULES } from "@game/yut-engine";
 import { expect, it } from "vitest";
 
-import { omokKit } from "@/omok/kit";
+import { yutKit } from "@/yut/kit";
 
 import { closeWhenDone } from "./close-when-done";
 import { GuestRoom } from "./guest-room";
@@ -30,19 +30,19 @@ async function until(condition: () => boolean, what: string): Promise<void> {
   }
 }
 
-/** 오목 방. 참가자는 초대 링크의 방장 지문을 안다 */
+/** 셋이 하는 윷놀이 방. 참가자는 초대 링크의 방장 지문을 안다 */
 function openRoom() {
   const net = new MemoryNetwork();
   const clock = new ManualClock();
   const store = memoryHostStore();
   const tab = reloadTab(store);
   const options = {
-    kit: omokKit,
+    kit: yutKit,
     clock,
     hostName: "방장",
-    rules: STANDARD_RULES,
+    rules: { ...STANDARD_RULES, players: 3 as const },
     revealTimeoutMs: 500,
-    bot: omokBotFor(0),
+    bot: yutBotFor(0),
     testRandom: random.host,
   };
   const host = new HostRoom({
@@ -52,7 +52,7 @@ function openRoom() {
   });
   const enter = (hostFingerprint: string, peer = "g") => {
     const guest = new GuestRoom({
-      kit: omokKit,
+      kit: yutKit,
       transport: net.join(peer),
       clock,
       name: "손님",
@@ -116,9 +116,12 @@ async function rejoiningAfterEnd(away: number) {
   const { net, clock, host, enter } = room;
   const guest = enter(await host.fingerprint());
   await until(() => guest.seat !== null, "입장");
+  // 남아서 한 판 더를 함께하는 친구
+  const friend = enter(await host.fingerprint(), "g2");
+  await until(() => friend.seat !== null, "친구 입장");
   await host.start();
-  await until(() => guest.match !== null, "시작");
-  host.match?.submit({ type: "resign" });
+  await until(() => guest.match !== null && friend.match !== null, "시작");
+  host.abandon();
   await until(() => host.isOver(), "게임 끝");
 
   net.disconnect("g");
