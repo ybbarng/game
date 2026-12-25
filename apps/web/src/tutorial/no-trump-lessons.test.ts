@@ -1,8 +1,16 @@
 // 마이티 고급 3 「노기루다·노프렌드·런」(no-trump-lessons.ts). 다섯 손을 보이는 문제의 정답과 풀이는 끝까지 읽어(end-scenes-suite.ts),
 // 돈을 묻는 문제의 정답은 엔진의 점수 셈으로 다시 구한다.
-import { isJoker, presetRules, suitOf } from "@game/mighty-engine";
+import {
+  type Card,
+  isJoker,
+  mightyOf,
+  presetRules,
+  type Suit,
+  suitOf,
+} from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
+import { cardLabel } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders, slotFaults } from "./answer-slots";
@@ -33,7 +41,7 @@ import {
   movesOf,
 } from "./endgame-solver-suite";
 import { LESSONS } from "./lessons";
-import { ME, replayGame } from "./mighty-record";
+import { ME, RECORD_RULES, replayGame } from "./mighty-record";
 import {
   NO_TRUMP_EXAMPLES,
   NO_TRUMP_MIXED,
@@ -78,6 +86,11 @@ const MONEY = STEPS.flatMap((s) => {
   const data = NO_TRUMP_MONEY_DATA.get(s);
   return s.kind === "quiz" && data ? [[data.payer, s, data] as const] : [];
 });
+
+/** 모든 설명 쪽 글 */
+const TOLD = STEPS.flatMap((s) => (s.kind === "explain" ? s.body : [])).join(
+  "\n",
+);
 
 /** 그 주제의 설명 쪽 글 */
 function bodyOf(page: NoTrumpConcept): string[] {
@@ -313,6 +326,24 @@ describe("돈이 커지는 판을 고르는 문제", () => {
     expect(pays(foe, all)).toEqual([each, each, each * 2]);
     const [two] = pays(declarer, ["usual"]) as [number];
     expect(pays(declarer, all)).toEqual([two, two * 2, two]);
+    // 주공이 내는 돈은 야당 한 사람 몫의 몇 배인가
+    const share = (deal: Deal) =>
+      dealPays(declarer, deal) /
+      dealPays({ ...declarer, payer: "야당 한 사람" }, deal);
+    const people = ["", "한", "두", "세", "네"];
+    const usual = people[Math.abs(share("usual"))];
+    const alone = people[Math.abs(share("alone"))];
+    for (const text of [
+      `프렌드가 있으면 주공은 야당 ${usual} 사람 몫을 받거나 내요. 혼자 하면 ${alone} 사람 몫을 받거나 내요.`,
+      "노기루다와 런은 이겼을 때 2배예요.",
+      "야당 한 사람이 내는 돈이 2배가 돼요. 런은 공약이 20이 아니어도 돼요. 졌을 때는 노기루다도 2배가 아니에요.",
+      "점수 카드 20장을 모두 가져오는 **런**",
+      `노기루다나 런으로 이기면 2배예요. 노프렌드는 이겨도 져도 주공이 ${alone} 사람 몫을 받거나 내요.`,
+    ])
+      expect(TOLD).toContain(text);
+    expect(foe.explain).toContain("야당 한 사람이 내는 돈이 2배가 돼요");
+    expect(declarer.explain).toContain(`똑같이 야당 ${usual} 사람 몫을 내요`);
+    expect(declarer.explain).toContain(`${alone} 사람 몫을 혼자 내요`);
     // 런은 공약이 20이 아니어도 2배다: 20장이면 (20 − 13)의 2배
     const run = { ...foe, points: 20 };
     const almost = { ...foe, points: 19 };
@@ -333,6 +364,11 @@ describe("돈이 커지는 판을 고르는 문제", () => {
     if (!won || !lost) throw new Error("돈 문제가 없다");
     const alone = { ...standard, doubleForNoFriend: true };
     expect(dealPays(won, "alone", alone)).toBe(2 * dealPays(won, "alone"));
+    // 주공이 받는 돈은 네 사람 몫의 2배라, 프렌드가 있을 때(두 사람 몫)의 4배다
+    const times =
+      (4 * dealPays(won, "alone", alone)) / (2 * dealPays(won, "usual"));
+    expect(TOLD).toContain(`프렌드가 있을 때의 ${times}배를 받아요`);
+    expect(TOLD).toContain("표준 규칙에서는 꺼져 있어요");
     // 백런은 야당이 많이 가져간 판에만 붙는다
     const back = { ...standard, doubleForReverseRun: true };
     const few = { ...lost, points: 3 };
@@ -451,6 +487,101 @@ describe("풀이 글", () => {
     expect(
       followExample(bodyOf(page), NO_TRUMP_EXAMPLES[page]),
     ).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("무늬와 차례를 말하는 글", () => {
+  /** 글마다 [글, 판, 그 글이 말하는 수순] */
+  const TEXTS = SCENES.flatMap(
+    ([, concept, scene]): [string, AnsweredScene, string][] =>
+      "why" in scene
+        ? Object.entries(scene.why as Record<string, string>).map(([m, t]) => [
+            t,
+            scene,
+            scene.lines[m] as string,
+          ])
+        : bodyOf(concept).map((t) => [
+            t,
+            scene,
+            // 첫머리에 나온 보기가 그 문단이 따라가는 수순이다
+            (Object.entries(scene.lines).find(([m]) =>
+              t.includes(`${cardLabel(m as Card)}`),
+            )?.[1] ?? scene.lines[scene.answer]) as string,
+          ]),
+  );
+  const suitsOf = (hand: readonly Card[]) =>
+    new Set(hand.filter((c) => !isJoker(c)).map((c) => suitOf(c)));
+  const suitNamed = (mark: string) =>
+    suitOf(cardsIn(`${mark}3`)[0] as Card) as Suit;
+
+  it("「○는 나에게만 남았다」는 이 턴 앞이나 뒤에 그 무늬가 그 사람 손에만 있다", () => {
+    let seen = 0;
+    for (const [text, scene, line] of TEXTS)
+      for (const [, mark, who] of text.matchAll(
+        new RegExp(`([♠◆♥♣])는 (나|${PEOPLE_RE})에게만`, "g"),
+      )) {
+        const { trickIndex, hands } = sceneState(scene);
+        const { tricks } = playedOut(scene.game, line).round;
+        const seat = who === "나" ? ME : seatOf(who as string);
+        const only = [0, 1, 2].some((gone) => {
+          const out = tricks
+            .slice(trickIndex, trickIndex + gone)
+            .flatMap((t) => t.plays.map((p) => p.card));
+          const holders = hands.flatMap((hand, s) =>
+            suitsOf(
+              hand.filter(
+                (c) => !out.includes(c) && c !== mightyOf(RECORD_RULES, "NT"),
+              ),
+            ).has(suitNamed(mark as string))
+              ? [s]
+              : [],
+          );
+          return holders.length === 1 && holders[0] === seat;
+        });
+        expect(only, text).toBe(true);
+        seen++;
+      }
+    expect(seen).toBeGreaterThanOrEqual(6);
+  });
+
+  it("「주공에게 ○가 없다」는 주공의 손과 같다", () => {
+    let seen = 0;
+    for (const [text, scene] of TEXTS)
+      for (const [, a, b] of text.matchAll(
+        /([♠◆♥♣])는 주공에게 없어요|주공인 [가-힣]+에게는 ([♠◆♥♣])가 없어요/g,
+      )) {
+        const { hands } = sceneState(scene);
+        const { declarer } = replayGame(scene.game).round;
+        const held = suitsOf(hands[declarer as number] as Card[]);
+        expect(held.has(suitNamed((a ?? b) as string)), text).toBe(false);
+        seen++;
+      }
+    expect(seen).toBeGreaterThanOrEqual(4);
+  });
+
+  it("「내 뒤에 낼 사람이 없다」는 내가 턴의 마지막일 때만 말한다", () => {
+    const said = TEXTS.filter(([t]) => t.includes("내 뒤에 낼 사람이"));
+    expect(said).toHaveLength(1);
+    for (const [text, scene] of said) {
+      expect(text).toContain("내 뒤에 낼 사람이 없어요");
+      expect(sceneState(scene).trick.plays).toHaveLength(4);
+    }
+  });
+
+  it("런 문제의 물음은 런을, 나머지는 공약이나 여당을 말한다", () => {
+    for (const { problem, state } of QUIZZES) {
+      const step = STEPS.find((s) => NO_TRUMP_DATA.get(s)?.problem === problem);
+      const mine = state.ruling[ME];
+      expect(step?.kind === "quiz" && step.question).toMatch(
+        problem.run
+          ? mine
+            ? /무엇을 내야 런을 할 수 있을까요\?/
+            : /무엇을 내야 런을 막을 수 있을까요\?/
+          : mine
+            ? /무엇을 내야 공약을 지킬 수 있을까요\?/
+            : /무엇을 내야 여당을 막을 수 있을까요\?/,
+      );
+    }
   });
 });
 

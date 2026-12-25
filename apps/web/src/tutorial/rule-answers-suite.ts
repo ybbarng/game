@@ -434,7 +434,7 @@ export function moneyAnswer(p: MoneyProblem, rules: RuleSet = STANDARD) {
   return deals.filter((_, i) => pays[i] === Math.max(...pays));
 }
 
-/** 물음이 이미 말한 점수와 돈.그 방에서 이 값이 다르면 물음의 판은 그 방에서 나올 수 없다 */
+/** 물음이 이미 말한 점수와 돈. 그 방에서 이 값이 다르면 물음의 판은 그 방에서 나올 수 없다 */
 function scoreGiven(scene: ScoreScene, asked: ScoreAsked, rules: RuleSet) {
   const { base, moved } = scoreOf(scene, rules);
   if (asked.kind === "each") return base;
