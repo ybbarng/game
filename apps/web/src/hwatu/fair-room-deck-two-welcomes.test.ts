@@ -15,16 +15,16 @@ interface Verifying {
 /** 참가자가 카드를 열어 주는 메시지가 늦는다. `arrive`를 부르면 보낸 차례대로 닿는다 */
 function lateKeys(line: { send(message: DeckMessage, to?: string): void }) {
   const send = line.send.bind(line);
-  const waiting: [DeckMessage, string?][] = [];
-  line.send = (message, to) => {
-    if (message.k === "keys") waiting.push([message, to]);
-    else send(message, to);
+  const waiting: Parameters<typeof send>[] = [];
+  line.send = (...sent) => {
+    if (sent[0].k === "keys") waiting.push(sent);
+    else send(...sent);
   };
   return {
     waiting,
     arrive() {
       line.send = send;
-      for (const [message, to] of waiting) send(message, to);
+      for (const sent of waiting) send(...sent);
     },
   };
 }
