@@ -30,8 +30,8 @@ const ROOM_PLAN = 2;
 export const roomPlanField = { roomPlan: ROOM_PLAN };
 
 /**
- * 방장이 이 약속이 생기기 전에 연 화면인가. 새로고침해 달라고 안내하고, 예전 화면이 하지 않는 일(판을 끝내는 걸음의
- * 약속, 놓친 것을 다시 보내기)을 기다리지 않는 데 쓴다. 방장의 말일 뿐이라 이것으로 확인을 건너뛰지 않는다
+ * 방장이 이 약속이 생기기 전에 연 화면인가. 새로고침해 달라고 안내하고, 예전 화면이 하지 않을 수 있는 일(판을 끝내는
+ * 걸음의 약속, 놓친 것을 다시 보내기)을 기다리지 않는 데 쓴다. 방장의 말일 뿐이라 이것으로 확인을 건너뛰지 않는다
  */
 export const hostIsOutdated = (lobby: LobbyState | null): boolean =>
   lobby !== null && (lobby.roomPlan ?? 1) < ROOM_PLAN;

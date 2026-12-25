@@ -65,7 +65,7 @@ it("뒤집을 카드를 기다리다 새로고침해 새 화면이 된 방장", 
   expect(room.audits).toEqual([{ ok: true, unchecked: DECK_STEP_UNKNOWN }]);
 });
 
-it("다시 맞아 주기 전에 연 더미를 다시 알려 주지 않는 방장", async () => {
+it("다시 맞아 주기 전에 연 더미를 다시 알려 주지 않는 방장을 짚지 않고, 게임이 이어진다", async () => {
   const { kit, rules, bot } = MINHWATU;
   const room = await setupHwatu({
     kit,
@@ -102,9 +102,8 @@ it("다시 맞아 주기 전에 연 더미를 다시 알려 주지 않는 방장
   net.reconnect("g0");
   await until(welcome.asked, "입장 요청");
   const before = opened;
-  host.match?.submit(
-    bot.decide(host.match.current() as never, { seed: 1 } as never),
-  );
+  const card = bot.decide(host.match?.current() as never, { seed: 1 } as never);
+  expect(host.match?.submit(card)).toEqual({ ok: true });
   await until(() => opened > before, "방장이 더미를 엶");
   welcome.sign();
   await play(() => turn() === 1);

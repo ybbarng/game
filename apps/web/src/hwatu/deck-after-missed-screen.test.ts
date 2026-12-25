@@ -71,13 +71,17 @@ async function droppedAfterChoice(noticed: "both" | "none") {
   /** 방장이 제 카드를 내고 더미를 연다 */
   const hostPlays = async () => {
     const before = opened();
-    host.match?.submit(
-      gostopBeginnerBot.decide(host.match.current(), { seed: 1 }),
-    );
+    const card = gostopBeginnerBot.decide(host.match?.current(), { seed: 1 });
+    expect(host.match?.submit(card)).toEqual({ ok: true });
     await until(() => opened() > before, "방장이 더미를 엶");
   };
   await host.start();
-  await play(() => dropped && turn() === 0);
+  const steps = () => host.match?.actionLog().length ?? 0;
+  await play(() => (dropped ? turn() === 0 : steps() > 8));
+  if (!dropped)
+    throw new Error(
+      `씨앗 ${SEED}에서는 참가자가 뒤집은 카드로 고르는 차례가 여덟째 걸음까지 나오지 않는다`,
+    );
   return { ...room, guest, play, opened, heard, hostPlays };
 }
 
