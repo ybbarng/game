@@ -113,6 +113,8 @@ const GRADE_RANGE = [
   `${FINE} 이상 ${SLIP} 미만`,
   `${SLIP} 이상`,
 ] as const;
+/** 평가를 묻는 표 아래 적는 경계. 문제는 경계를 외웠는지가 아니라 무엇에서 무엇을 빼는지를 묻는다 */
+export const GRADE_NOTE = `차이가 ${GOOD} 미만이면 ${VERDICT_LABEL.good}, ${FINE} 미만이면 ${VERDICT_LABEL.fine}, ${SLIP} 미만이면 ${VERDICT_LABEL.slip}, 그 이상이면 ${copula(VERDICT_LABEL.bad)}.`;
 export const gradeIndex = (gap: number) =>
   [GOOD, FINE, SLIP].filter((edge) => gap >= edge).length;
 const gradeName = (gap: number) =>
@@ -138,6 +140,12 @@ function choiceTable(move: ReviewMove): StepTable {
     ],
   };
 }
+
+/** 평가를 묻는 문제의 표 */
+const gradeTable = (move: ReviewMove): StepTable => ({
+  ...choiceTable(move),
+  note: GRADE_NOTE,
+});
 
 export const whenOf = (move: ReviewMove) =>
   move.kind === "bid" ? "공약" : `${move.turn}턴`;
@@ -191,7 +199,7 @@ function gapStep(scene: ReviewScene<PlayMove>): Step {
     { concept: "gap", scene },
     {
       question: `${move.turn}턴에 나는 ${obj(chosenOf(move)[0])} 냈어요. **평가는 무엇일까요?**`,
-      table: choiceTable(move),
+      table: gradeTable(move),
       options: gradeOptions,
       ordered: true,
       answer: gradeIndex(gapOf(move)),
@@ -213,7 +221,7 @@ function bidStep(scene: ReviewScene<BidMove>): Step {
     { concept: "bid", scene },
     {
       question: `공약 단계에서 나는 ${chose}했어요. **평가는 무엇일까요?**`,
-      table: choiceTable(move),
+      table: gradeTable(move),
       options: gradeOptions,
       ordered: true,
       answer: gradeIndex(gapOf(move)),
@@ -256,7 +264,7 @@ function luckStep(scene: ReviewScene<PlayMove>): Step {
     { concept: "luck", scene },
     {
       question: `${endLine(end)} ${move.turn}턴에 나는 ${obj(chosenOf(move)[0])} 냈어요. **이 수의 평가는 무엇일까요?**`,
-      table: choiceTable(move),
+      table: gradeTable(move),
       options: gradeOptions,
       ordered: true,
       answer: gradeIndex(gapOf(move)),
@@ -267,7 +275,14 @@ function luckStep(scene: ReviewScene<PlayMove>): Step {
 
 function firstStep(round: RoundScene): Step {
   const { moves } = round;
-  const first = largest(moves, gapOf);
+  // 공약 단계는 차이가 충분히 커야 다시 본다
+  const [skipped] = moves.filter(
+    (m) => m.kind === "bid" && gapOf(m) < BID_AGAIN,
+  );
+  const first = largest(
+    moves.filter((m) => m !== skipped),
+    gapOf,
+  );
   const low = largest(moves, (m) => -chosenOf(m)[1]);
   return quiz(
     { concept: "first", round },
@@ -277,7 +292,9 @@ function firstStep(round: RoundScene): Step {
       options: moves.map(whenOf),
       ordered: true,
       answer: moves.indexOf(first),
-      explain: `${topic(whenOf(first))} 가장 좋은 것과 차이가 ${ro(`${gapOf(first)}`)} 가장 커요. ${topic(whenOf(low))} 평균 돈이 가장 낮지만 차이는 ${copula(`${gapOf(low)}`)}.`,
+      explain: skipped
+        ? `공약 단계는 차이가 ${ra(`${gapOf(skipped)}`)} 가장 크지만, ${BID_AGAIN}보다 작아서 다시 보지 않아요. 카드를 낸 수 가운데 ${whenOf(first)}의 차이가 ${ro(`${gapOf(first)}`)} 가장 커요.`
+        : `${topic(whenOf(first))} 가장 좋은 것과 차이가 ${ro(`${gapOf(first)}`)} 가장 커요. ${topic(whenOf(low))} 평균 돈이 가장 낮지만 차이는 ${copula(`${gapOf(low)}`)}.`,
     },
   );
 }
@@ -344,13 +361,20 @@ function buildSteps(): Step[] {
   return [
     {
       kind: "explain",
-      title: "끝난 판 다시 보기",
+      title: "왜 끝난 판을 다시 볼까",
       body: [
-        "마이티는 남의 패를 모른 채 골라요. 그래서 잘 골라도 지는 판이 있고, 잘못 골라도 이기는 판이 있어요. 끝난 판을 다시 보며 내가 고른 것이 좋았는지 하나씩 살피는 것을 **복기**라고 해요. 이 단원에 나오는 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
+        "마이티는 남의 패를 모른 채 골라요. 그래서 잘 골라도 지는 판이 있고, 잘못 골라도 이기는 판이 있어요. 이겼는지 졌는지만 봐서는 내가 잘 골랐는지 알기 어려워요.",
+        "끝난 판을 다시 보며 내가 고른 것이 좋았는지 하나씩 살피는 것을 **복기**라고 해요. 이 단원에 나오는 판은 모두 표준 규칙(옵션의 표준 5마)으로 둬요.",
+      ],
+    },
+    {
+      kind: "explain",
+      title: "다시 보기 화면 읽기",
+      body: [
         "첫 화면의 「내 기록」에서 「지난 게임 복기」를 열어요. 게임을 고르고 「이 판 다시 보기」를 누른 다음, ▶ 단추로 한 걸음씩 넘겨요.",
         "카드 한 장을 내거나, 선거에서 출마하거나 포기한 것을 **수**라고 불러요. 화면 위쪽의 「상황판」을 켜면 다음 사람이 둔 수가 「실제」 뒤에 나와요. 「다음 수 · 나」라고 적혀 있으면 내 차례예요. 「고수라면」 뒤에는 컴퓨터가 고른 수가 나와요.",
         `그 아래에 내 수의 **평가**가 나와요. ${GRADES.map((g) => VERDICT_LABEL[g]).join(", ")} 넷이에요. 그렇게 평가한 까닭을 적은 글이 **해설**이에요. 휴대폰에서는 평가가 적힌 줄을 누르면 해설이 펼쳐져요.`,
-        "바닥 카드를 묻을 때, 프렌드를 부를 때, 낼 수 있는 카드가 하나뿐일 때 같은 때는 평가가 없어요.",
+        "평가가 없는 걸음도 있어요. 예를 들어 바닥 카드를 묻거나 프렌드를 부른 걸음, 낼 수 있는 카드가 하나뿐이던 걸음이에요.",
       ],
     },
     {
@@ -360,6 +384,7 @@ function buildSteps(): Step[] {
         "컴퓨터는 남의 패를 64가지로 추측하고, 낼 수 있는 카드마다 그것을 냈을 때를 판 끝까지 둬 봐요. 그리고 **판이 끝날 때 내 돈이 얼마나 바뀌는지**를 평균해요. 이것이 해설의 「평균 돈」이에요.",
         "+20이면 평균 20을 따고, −20이면 평균 20을 잃는다는 뜻이에요. 여당이든 야당이든 내 돈으로 셈하니 **평균 돈은 클수록 좋아요.** −끼리는 0에 가까운 쪽이 더 커요.",
         `이 표에서는 ${best[0]}의 ${subj(amount(best[1]))} 가장 커요. 그래서 ${subj(best[0])} 가장 좋은 수예요.`,
+        `실제 해설은 표가 아니라 글이에요. 「이 수(${chosen[0]})는 평균 ${copula(money(chosen[1]))}. 가장 좋은 수는 ${copula(best[0])}(평균 ${money(best[1])}).」처럼 나와요.`,
       ],
       table: choiceTable(shown),
     },
@@ -369,7 +394,7 @@ function buildSteps(): Step[] {
       title: "평가는 가장 좋은 수와의 차이",
       body: [
         "**가장 좋은 수의 평균 돈에서 내가 고른 수의 평균 돈을 빼요.** 그 차이가 작을수록 좋은 수예요.",
-        `앞의 표에서 내가 낸 카드는 ${named(chosen)}, 가장 좋은 수는 ${named(best)}였어요. 차이가 ${ra(`${gapOf(shown)}`)} ${copula(gradeName(gapOf(shown)))}.`,
+        `「평균 돈 읽기」의 표에서 내가 낸 카드는 ${named(chosen)}, 가장 좋은 수는 ${named(best)}였어요. ${amount(best[1])}에서 ${obj(amount(chosen[1]))} 빼면 ${copula(`${gapOf(shown)}`)}. ${GRADE_RANGE[gradeIndex(gapOf(shown))]}이라 ${copula(gradeName(gapOf(shown)))}.`,
         "**내 평균이 +인지 −인지는 평가와 상관없어요.** 이미 불리한 판에서는 무엇을 내도 −예요. 그 가운데 가장 좋은 카드를 냈으면 좋은 수예요.",
         "해설에 나오는 돈은 소수를 반올림한 값이에요. 그래서 차이가 경계에 걸리면, 직접 뺀 값과 평가가 한 칸 다를 수 있어요.",
       ],
@@ -388,8 +413,9 @@ function buildSteps(): Step[] {
       title: "출마와 포기의 평가",
       body: [
         "해설은 선거를 「공약 단계」라고 불러요. 이때는 남의 패를 24가지로 추측하고, **출마했을 때와 포기했을 때의 평균 돈을 견줘요.** 포기하면 보통 다른 사람이 주공이 되고 나는 프렌드나 야당으로 둬요. 그래서 포기에도 평균 돈이 있어요.",
-        `이 표에서는 ${bidName(bid)}의 평균이 ${amount(bid.bid)}, 포기의 평균이 ${copula(amount(bid.pass))}. 나는 출마했으니 차이가 ${ra(`${gapOf(bid)}`)} ${copula(gradeName(gapOf(bid)))}. 이때 해설은 「포기 쪽이 평균 돈 ${gapOf(bid)}만큼 나아요」라고 차이를 바로 말해요.`,
-        `나는 ${obj(plainGoal(bid.called as string))} 불렀지만, 해설은 ${ro(plainGoal(bid.goal))} 셈했어요. 컴퓨터가 고른 기루다와 부를 수 있는 가장 낮은 숫자로 셈하기 때문이에요. 그래서 **공약 단계의 평가는 출마할 패였는지만 말하고, 내가 부른 기루다와 숫자가 좋았는지는 말하지 않아요.**`,
+        `이 표의 판에서 나는 ${obj(plainGoal(bid.called as string))} 불렀지만, 해설은 ${ro(plainGoal(bid.goal))} 셈했어요. 해설은 내가 부른 공약을 쓰지 않아요. 기루다는 컴퓨터가 고르고, 숫자는 그때 부를 수 있는 가장 낮은 것으로 해요.`,
+        `출마의 평균은 ${amount(bid.bid)}, 포기의 평균은 ${copula(amount(bid.pass))}. 나는 출마했으니 차이가 ${ra(`${gapOf(bid)}`)} ${copula(gradeName(gapOf(bid)))}. 이때 해설은 「포기 쪽이 평균 돈 ${gapOf(bid)}만큼 나아요」라고 차이를 바로 말해요.`,
+        `**공약 단계의 평가는 출마할 패였는지만 말하고, 내가 부른 기루다와 숫자가 좋았는지는 말하지 않아요.**`,
         "출마하기에 패가 많이 모자라면 돈을 셈하지 않아요. 그때는 출마가 나쁜 수, 포기가 좋은 수예요.",
       ],
       table: choiceTable(bid),
@@ -412,7 +438,7 @@ function buildSteps(): Step[] {
       body: [
         "**가장 좋은 수와 차이가 가장 큰 곳부터 다시 봐요.** 다르게 골랐다면 평균 돈이 가장 많이 늘었을 곳이에요.",
         "▶ 단추로 넘기며 내 차례마다 평가를 봐요. 카드를 낸 수가 나쁜 수이면 해설에 적힌 가장 좋은 수의 평균에서 내 수의 평균을 빼요. 여럿이면 뺀 값이 가장 큰 곳을 골라요. 나쁜 수가 없으면 아쉬운 수에서 같은 방법으로 찾아요.",
-        `**공약 단계는 차이가 ${BID_AGAIN} 이상일 때만 다시 봐요.** 패가 많이 모자라 돈을 셈하지 않은 출마도 다시 봐요.`,
+        `공약 단계는 남의 패를 다시 추측하면 평가가 잘 바뀌어요. 그래서 나쁜 수라도 **차이가 ${BID_AGAIN} 이상일 때만 다시 봐요.** 패가 많이 모자라 돈을 셈하지 않은 출마도 다시 봐요.`,
         "**평균 돈이 가장 낮은 곳을 고르지 않아요.** 무엇을 골라도 잃는 때였을 수 있어요.",
         "돈을 많이 잃은 판이라고 내가 크게 놓친 판은 아니에요. 지난 게임 목록에는 놓친 차이가 나오지 않으니, 판마다 넘겨 보며 나쁜 수가 있는지 찾아요.",
       ],
@@ -420,12 +446,21 @@ function buildSteps(): Step[] {
     ...FIRST_SCENES.map(firstStep),
     {
       kind: "explain",
+      title: "다시 볼 곳을 찾았으면",
+      body: [
+        "**가장 좋은 수와 내 수를 견주며, 왜 그 카드가 나았을지 생각해요.** 해설은 어느 카드가 나은지만 말하고 까닭은 말하지 않아요. 두 카드를 각각 냈을 때 이 턴을 누가 먹을지, 내 높은 카드와 점수 카드가 어떻게 될지 그려 봐요.",
+        "상황판에서 **그때까지 나온 카드**와 **무늬가 없다고 드러난 사람**을 봐요. 휴대폰을 세워 들면 「무늬가 없다고 드러난 사람」 줄이 있고, 넓은 화면에서는 그 사람의 패 끝에 없는 무늬가 나와요.",
+        "**남의 패는 마지막에 봐요.** 그때 나는 볼 수 없던 것이에요. 휴대폰을 세워 들고 상황판을 켜면 남의 패가 판 위에 펼쳐지니, 먼저 「패 보기」를 꺼요. 넓은 화면의 상황판에는 「모든 패」가 늘 보이니, 남의 카드는 건너뛰고 봐요. 남의 패를 보고 찾은 까닭은 다음 판에서 쓸 수 없어요.",
+      ],
+    },
+    {
+      kind: "explain",
       title: "해설은 컴퓨터의 의견",
       body: [
         "해설의 평균 돈은 추측으로 셈한 값이에요. 끝까지 둬 볼 때는 모두가 컴퓨터의 가운데 단계인 「중수」처럼 둔다고 봐요. 정답이라고 증명한 것은 아니에요.",
-        `**남의 패를 다시 추측하면 평균 돈도 달라져요.** 이 표는 같은 수를 두 번 셈한 것이에요. 처음에는 ${subj(bestOf(AGAIN_SCENE.move)[0])} 가장 좋았는데, 다시 추측하니 ${subj(bestOf({ ...AGAIN_SCENE.move, values: AGAIN_SCENE.again })[0])} 가장 좋아요. 두 번 모두 세 카드의 차이는 ${FINE}보다 작아요. 이렇게 **차이가 작은 수들은 어느 쪽을 골라도 비슷하다고 봐요.**`,
-        `**차이가 큰 평가는 잘 바뀌지 않아요.** 차이가 ${SLIP} 이상 ${BID_AGAIN} 미만인 카드 60번을 다섯 번씩 다시 추측해 봤어요. 300번 가운데 287번은 여전히 더 좋은 카드가 있었어요.`,
-        `공약 단계의 평가는 더 잘 바뀌어요. 차이가 ${SLIP} 이상 ${BID_AGAIN} 미만인 나쁜 수는 다시 추측했을 때 절반 넘게 다른 평가가 나왔어요. ${BID_AGAIN} 이상이면 열에 아홉은 여전히 다른 쪽이 나았어요.`,
+        `**남의 패를 다시 추측하면 평균 돈도 달라져요.** 이 표는 같은 수를 두 번 셈한 것이에요. 처음에는 ${subj(bestOf(AGAIN_SCENE.move)[0])} 가장 좋았는데, 다시 추측하니 ${subj(bestOf({ ...AGAIN_SCENE.move, values: AGAIN_SCENE.again })[0])} 가장 좋아요. 두 번 모두 세 카드의 차이는 ${FINE}보다 작아요. 이렇게 **평균 돈이 비슷한 카드끼리는 어느 쪽을 골라도 비슷하다고 봐요.**`,
+        `**차이가 큰 나쁜 수는 다시 추측해도 거의 늘 더 좋은 카드가 있어요.** 차이가 ${SLIP} 이상 ${BID_AGAIN} 미만인 수 60개를 다섯 번씩 다시 추측했더니, 300번 가운데 287번이 그랬어요. 다만 평가의 이름은 절반쯤 바뀌었어요.`,
+        `공약 단계는 덜 믿을 만해요. 같은 차이에서 여전히 다른 쪽이 나았던 것은 셋 가운데 둘쯤이었어요. 차이가 ${BID_AGAIN} 이상이면 열에 아홉이었어요.`,
       ],
       table: {
         caption: "추측을 새로 했을 때의 평균 돈",

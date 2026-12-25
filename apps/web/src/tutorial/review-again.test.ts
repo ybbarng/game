@@ -2,7 +2,13 @@
 // 바뀌는 문제는 내지 않는다. 작은 차이를 묻는 문제만 정답인 두 카드의 순서가 바뀐다.
 import { describe, expect, it } from "vitest";
 
-import { bestOf, gapOf, gradeIndex, pairGap } from "./review-lessons";
+import {
+  BID_AGAIN,
+  bestOf,
+  gapOf,
+  gradeIndex,
+  pairGap,
+} from "./review-lessons";
 import {
   choseOf,
   indexOf,
@@ -42,9 +48,14 @@ describe("추측을 새로 해도 답이 같다", () => {
   it.each(FIRST_SCENES.map((s, i) => [`먼저 볼 곳 ${i + 1}`, s] as const))(
     "%s",
     (_n, { round, moves }) => {
-      expect(largestAt(moves.map((m) => loss(round, m)))).toBe(
-        largestAt(moves.map(gapOf)),
-      );
+      // 공약은 차이가 충분히 커야 다시 볼 곳으로 센다
+      const firstOf = (gap: (m: ReviewMove) => number) =>
+        largestAt(
+          moves.map((m) =>
+            m.kind === "bid" && gap(m) < BID_AGAIN ? -1 : gap(m),
+          ),
+        );
+      expect(firstOf((m) => loss(round, m))).toBe(firstOf(gapOf));
     },
   );
 });

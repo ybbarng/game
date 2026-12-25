@@ -23,6 +23,8 @@ export interface StepTable {
   caption: string;
   columns: string[];
   rows: string[][];
+  /** 표 아래 적는, 표를 읽을 기준 */
+  note?: string;
 }
 
 export type Step<View, Event, Scenario, Action> =

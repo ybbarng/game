@@ -17,6 +17,7 @@ import {
   guessMissesEnough,
   optionShortcutFaults,
 } from "./option-shortcuts";
+import AGAIN_RECORD from "./review-again.json";
 import {
   BID_AGAIN,
   bestOf,
@@ -37,6 +38,22 @@ import {
   EXAMPLE_ROUND,
   type ReviewMove,
 } from "./review-scenes";
+
+const DOC = import.meta.glob<string>(
+  "../../../../docs/60-curriculum-mighty.md",
+  { query: "?raw", import: "default", eager: true },
+);
+const SCREEN = import.meta.glob<string>("../review/ReplayView.tsx", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+/** 다시 추측했을 때의 재기 기록(`review-again.strength.ts`) */
+const againOf = (band: string) => {
+  const row = AGAIN_RECORD.find((r) => r.band === band);
+  if (!row) throw new Error(`기록이 없다: ${band}`);
+  return row;
+};
 
 const LESSON = LESSONS.find((l) => l.id === REVIEW_LESSON_ID);
 const STEPS = LESSON?.steps ?? [];
@@ -59,7 +76,10 @@ type Graded = Extract<ReviewQuiz, { scene: unknown }>;
 /** 표의 값만으로 다시 구한 정답 */
 function rightOf(q: ReviewQuiz): number {
   if (q.concept === "sign") return 0;
-  if (q.concept === "first") return most(q.round.moves, gapOf);
+  if (q.concept === "first")
+    return most(q.round.moves, (m) =>
+      m.kind === "bid" && gapOf(m) < BID_AGAIN ? -1 : gapOf(m),
+    );
   if (q.concept === "close") return most(q.scenes, (s) => -pairGap(s.move));
   return gradeIndex(gapOf(q.scene.move));
 }
@@ -77,6 +97,12 @@ const WRONG: Record<string, (q: ReviewQuiz) => number | null> = {
     q.concept === "first" ? most(q.round.moves, (m) => -own(m)) : null,
   "평균 돈이 가장 높은 곳": (q) =>
     q.concept === "first" ? most(q.round.moves, own) : null,
+  "카드를 낸 곳 가운데 평균 돈이 가장 높은 곳": (q) =>
+    q.concept === "first"
+      ? most(q.round.moves, (m) =>
+          m.kind === "bid" ? Number.NEGATIVE_INFINITY : own(m),
+        )
+      : null,
   "차이가 클수록 바뀌기 쉽다고 본다": (q) =>
     q.concept === "close" ? most(q.scenes, (s) => pairGap(s.move)) : null,
   "0에 가까운 값이 바뀌기 쉽다고 본다": (q) =>
@@ -214,6 +240,24 @@ describe("지름길로 풀리지 않는다", () => {
     },
   );
 
+  // 공약은 다시 추측해도 답이 그대로인 것만 낼 수 있어, 차이가 없는 좋은 수와 차이가 큰 나쁜 수 둘뿐이다. 그래서 공약 둘만 보면
+  // 「가장 크면 좋은 수, 아니면 나쁜 수」로 풀린다. 카드 문제에서 경계를 이미 묻고, 여기서는 출마와 포기를 견주는 것만 묻는다
+  it("예외: 공약 문제 둘은 가장 큰지만 봐도 풀린다", () => {
+    const bids = graded.filter((q) => q.data.concept === "bid");
+    expect(bids).toHaveLength(2);
+    for (const { data, answer } of bids)
+      expect(answer).toBe(gapOf(data.scene.move) === 0 ? 0 : 3);
+  });
+
+  it("먼저 볼 곳 가운데 하나는 공약의 기준을 알아야 풀린다", () => {
+    const missed = QUIZZES.flatMap(({ data, step }) =>
+      data.concept === "first" && most(data.round.moves, gapOf) !== step.answer
+        ? [data.round.moves[most(data.round.moves, gapOf)]?.kind]
+        : [],
+    );
+    expect(missed).toEqual(["bid"]);
+  });
+
   it("먼저 볼 곳 셋은 정답 자리가 모두 다르고, 한 평균만 보고 3분의 2를 맞힐 수 없다", () => {
     const firsts = QUIZZES.flatMap(({ data, step }) =>
       data.concept === "first" ? [{ moves: data.round.moves, step }] : [],
@@ -296,6 +340,69 @@ describe("글", () => {
     expect(pageText("출마와 포기의 평가")).toContain(
       "나는 ♥13을 불렀지만, 해설은 ♠13으로 셈했어요.",
     );
+  });
+
+  it("평가를 묻는 표에는 평가가 갈리는 차이를 함께 적는다", () => {
+    const [good, fine, slip] = MIGHTY_VERDICT_STEPS.map(shownMoney);
+    const said = `차이가 ${good} 미만이면 좋은 수, ${fine} 미만이면 괜찮은 수, ${slip} 미만이면 아쉬운 수, 그 이상이면 나쁜 수예요.`;
+    for (const { data, step } of QUIZZES)
+      expect(step.table?.note).toBe(
+        GRADED.includes(data.concept) ? said : undefined,
+      );
+  });
+
+  it("다시 추측해 본 횟수는 재기 기록과 같다", () => {
+    const { moves, better, same } = againOf("카드, 나쁜 수(15 이상 30 미만)");
+    const text = pageText("해설은 컴퓨터의 의견");
+    expect(text).toContain(
+      `수 ${moves}개를 다섯 번씩 다시 추측했더니, ${moves * 5}번 가운데 ${better}번이`,
+    );
+    const share = (bands: string[], key: "same" | "better") => {
+      const rows = bands.map(againOf);
+      return (
+        rows.reduce((n, r) => n + r[key], 0) /
+        rows.reduce((n, r) => n + r.moves * 5, 0)
+      );
+    };
+    // 「절반쯤 바뀌었어요」
+    expect(same / (moves * 5)).toBeCloseTo(0.5, 1);
+    // 「셋 가운데 둘쯤」
+    expect(
+      share(
+        [
+          "공약, 나쁜 수(차이 15 이상 20 미만)",
+          "공약, 나쁜 수(20 이상 30 미만)",
+        ],
+        "better",
+      ),
+    ).toBeCloseTo(2 / 3, 1);
+    // 「열에 아홉」
+    expect(share(["공약, 나쁜 수(30 이상)"], "better")).toBeCloseTo(0.9, 1);
+  });
+
+  it("docs/60의 표는 재기 기록과 같다", () => {
+    const doc = Object.values(DOC).join("");
+    for (const { band, moves, same, better } of AGAIN_RECORD)
+      expect(doc).toContain(
+        `| ${band} | ${moves} | ${same}/${moves * 5} | ${better}/${moves * 5} |`,
+      );
+  });
+
+  it("상황판에서 찾으라고 한 이름은 다시 보기 화면에 있다", () => {
+    const screen = Object.values(SCREEN).join("");
+    const pages = `${pageText("다시 보기 화면 읽기")} ${pageText("다시 볼 곳을 찾았으면")}`;
+    for (const name of [
+      "상황판",
+      "다음 수 · ",
+      "실제",
+      "고수라면",
+      "무늬가 없다고 드러난 사람",
+      "패 보기",
+      "모든 패",
+    ]) {
+      expect(pages).toContain(`「${name}`);
+      expect(screen).toContain(name);
+    }
   });
 
   it("표의 줄마다 칸 수가 머리글과 같다", () => {

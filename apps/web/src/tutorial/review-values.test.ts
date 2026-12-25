@@ -29,7 +29,7 @@ import {
   SINGLES,
   valuesOf,
 } from "./review-rounds-suite";
-import { EXAMPLE_BID } from "./review-scenes";
+import { EXAMPLE_BID, EXAMPLE_MOVE } from "./review-scenes";
 
 describe("해설 값", () => {
   it.each(MOVES)(
@@ -63,17 +63,25 @@ describe("해설 값", () => {
     },
   );
 
-  it("공약의 해설은 단원이 옮긴 문장으로 차이를 말한다", () => {
-    const { round, move } = EXAMPLE_BID;
-    const played = playedOf(round);
-    const said = `포기 쪽이 평균 돈 ${gapOf(move)}만큼 나아요`;
-    const { reasons } = explained(played, indexOf(played, move));
-    expect(reasons.join(" ")).toContain(said);
-    const page = LESSONS.find((l) => l.id === REVIEW_LESSON_ID)?.steps.find(
-      (s) => s.kind === "explain" && s.title === "출마와 포기의 평가",
-    );
-    expect(page?.kind === "explain" && page.body.join(" ")).toContain(said);
-  });
+  it.each([
+    [
+      "평균 돈 읽기",
+      EXAMPLE_MOVE,
+      "이 수(◆10)는 평균 돈 −3이에요. 가장 좋은 수는 ♠9예요(평균 돈 +16).",
+    ],
+    ["출마와 포기의 평가", EXAMPLE_BID, "포기 쪽이 평균 돈 23만큼 나아요"],
+  ])(
+    "「%s」: 단원이 옮긴 해설 문장은 다시 보기에 나오는 그대로다",
+    (title, { round, move }, said) => {
+      const played = playedOf(round);
+      const { reasons } = explained(played, indexOf(played, move));
+      expect(reasons.join(" ")).toContain(said);
+      const page = LESSONS.find((l) => l.id === REVIEW_LESSON_ID)?.steps.find(
+        (s) => s.kind === "explain" && s.title === title,
+      );
+      expect(page?.kind === "explain" && page.body.join(" ")).toContain(said);
+    },
+  );
 
   it.each(MOVES)("%s: 내가 그때 고른 것을 적었다", (_n, { round, move }) => {
     const played = playedOf(round);

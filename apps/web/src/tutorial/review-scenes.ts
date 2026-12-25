@@ -175,44 +175,23 @@ export const LUCK_SCENES: readonly ReviewScene<PlayMove>[] = [
 /** 먼저 다시 볼 곳을 묻는 문제. 한 판에서 내가 고른 것 넷 */
 export const FIRST_SCENES: readonly RoundScene[] = [
   {
-    round: 2228,
+    // 공약의 차이가 가장 크지만 다시 볼 만큼은 아니다. 공약 단계의 기준을 알아야 풀린다
+    round: 1723,
     moves: [
+      { kind: "bid", chose: "pass", goal: "C14", bid: 54, pass: 27 },
       {
         kind: "play",
-        turn: 1,
-        values: {
-          HA: -20,
-          HK: -13,
-          D10: -21,
-          DA: -21,
-          S9: -25,
-          H10: -28,
-          H8: -34,
-        },
-      },
-      {
-        kind: "play",
-        turn: 2,
-        values: {
-          DA: -17,
-          HK: -11,
-          H8: -12,
-          CJ: -14,
-          CQ: -14,
-          H10: -14,
-          CK: -14,
-          D10: -24,
-          S9: -32,
-        },
+        turn: 3,
+        values: { C3: -2, C10: 0, CK: -1, CQ: -1, JK: -2 },
       },
       {
         kind: "play",
         turn: 6,
-        values: { H8: -40, HK: -20, CQ: -34, H10: -35, D10: -41 },
+        values: { CK: 10, D9: 18, HK: 16, C10: 10, CQ: 10 },
       },
-      { kind: "play", turn: 8, values: { CQ: -57, H10: -49, HK: -56 } },
+      { kind: "play", turn: 8, values: { D9: 17, HK: 20, C10: 8 } },
     ],
-    end: { won: false, side: "주공", money: -40 },
+    end: { won: true, side: "프렌드", money: 40 },
   },
   {
     round: 1008,
