@@ -28,6 +28,7 @@ import {
 } from "./joker-lessons";
 import { jokerPlayLesson } from "./joker-play-lessons";
 import { leadLesson } from "./lead-lessons";
+import { noTrumpLesson } from "./no-trump-lessons";
 import { oddsLesson } from "./odds-lessons";
 import { powerLesson } from "./power-lessons";
 import { roomRulesLesson } from "./room-rules-lessons";
@@ -562,6 +563,7 @@ export const LESSONS: readonly Lesson[] = [
   // 여기부터 고급
   endgameLesson(),
   jokerPlayLesson(),
+  noTrumpLesson(),
 ];
 
 export { rules as TUTORIAL_RULES };

@@ -18,6 +18,7 @@ import {
   movesOf,
 } from "./endgame-solver-suite";
 import { type RecordGame, replayGame } from "./mighty-record";
+import { NO_TRUMP_EXAMPLES } from "./no-trump-boards";
 
 const key = (m: Move) =>
   `${m.card}${m.jokerSuit ? `>${m.jokerSuit}` : ""}${m.jokerCall ? "!" : ""}`;
@@ -96,6 +97,13 @@ describe("엔진으로 모든 수를 둔 값과 같다", () => {
     );
     expect(game).toBeDefined();
     expectSame(replayGame(game as RecordGame));
+  });
+
+  it("세 턴 남은 판: 노기루다 판", () => {
+    const { game } = NO_TRUMP_EXAMPLES.long;
+    expect(replayGame(game).round.goal?.kiruda).toBe("NT");
+    expect(left(game)).toBe(3);
+    expectSame(replayGame(game));
   });
 
   // 조커를 쥔 사람은 아홉째 턴에 조커만 낼 수 있고, 선이면 부르는 무늬마다 다른 수가 된다
