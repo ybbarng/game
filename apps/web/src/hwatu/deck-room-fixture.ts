@@ -54,6 +54,7 @@ export async function deckRoom(players: 2 | 3 = 2) {
     transport,
     asked,
     noted,
+    heard: () => heard(guest),
     /** 기록이 이만큼 될 때까지 두고, 방장이 연 더미를 참가자가 모두 들을 때까지 기다린다 */
     async playTo(moves: number) {
       await playHwatu({
@@ -68,6 +69,26 @@ export async function deckRoom(players: 2 | 3 = 2) {
       (guest as unknown as { sendJoin(to: string): Promise<void> }).sendJoin(
         "host",
       ),
+  };
+}
+
+/** 이 연결로 보내는 것 가운데 `late`인 것이 늦는다. `arrive`를 부르면 보낸 차례대로 닿고, 그 뒤로는 늦지 않는다 */
+export function lateMessages(
+  line: { send(message: DeckMessage, to?: string): void },
+  late: (message: DeckMessage) => boolean,
+) {
+  const send = line.send.bind(line);
+  const waiting: Parameters<typeof send>[] = [];
+  line.send = (...sent) => {
+    if (late(sent[0])) waiting.push(sent);
+    else send(...sent);
+  };
+  return {
+    waiting,
+    arrive() {
+      line.send = send;
+      for (const sent of waiting) send(...sent);
+    },
   };
 }
 

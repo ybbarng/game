@@ -13,9 +13,10 @@ interface View {
   decision: unknown;
 }
 
-it("방장이 끊긴 줄 모르고 이어 둔 게임에서, 화면을 놓친 참가자가 정직한 방장을 짚지 않고 다음 화면부터 다시 적는다", async () => {
+/** 참가자가 화면 하나를 놓치고 돌아와, 방장이 환영에 서명하는 동안 방장이 제 카드를 내고 더미를 연 방 */
+async function missesScreen() {
   const room = await deckRoom();
-  const { net, host, guest, transport, asked, incidents, audits } = room;
+  const { net, host, guest, transport, asked } = room;
   await host.start();
   const { match } = host;
   if (!match) throw new Error("시작하지 않았다");
@@ -38,7 +39,6 @@ it("방장이 끊긴 줄 모르고 이어 둔 게임에서, 화면을 놓친 참
   await play(() => mine().turn === 0 && mine().decision !== null, true);
   expect([cut, room.noted()]).toEqual([true, [0]]);
 
-  // 참가자가 돌아와, 방장이 환영에 서명하는 동안 제 카드를 내고 더미를 연다
   const welcome = slowWelcome(host);
   net.reconnect("g0");
   await until(welcome.asked, "참가자가 돌아옴");
@@ -47,7 +47,13 @@ it("방장이 끊긴 줄 모르고 이어 둔 게임에서, 화면을 놓친 참
     minhwatuBeginnerBot.decide(mine() as never, { seed: 1 } as never),
   );
   await until(() => asked.length > before, "더미를 엶");
-  welcome.sign();
+  return { room, play, sign: welcome.sign };
+}
+
+it("방장이 끊긴 줄 모르고 이어 둔 게임에서, 화면을 놓친 참가자가 정직한 방장을 짚지 않고 다음 화면부터 다시 적는다", async () => {
+  const { room, play, sign } = await missesScreen();
+  const { asked, incidents, audits } = room;
+  sign();
 
   await room.playTo(4);
   expect(asked.map(({ by }) => by?.at)).toEqual([0, 1, 2, 3]);
@@ -55,4 +61,20 @@ it("방장이 끊긴 줄 모르고 이어 둔 게임에서, 화면을 놓친 참
   await play(() => audits.length > 0);
   expect(incidents).toEqual([]);
   expect(audits).toEqual([{ ok: true }]);
+});
+
+it("방장이 나간 것으로 본 뒤 온 환영을 확인하지 못했을 때도, 놓친 화면이 있으면 때를 적지 않는다", async () => {
+  const { room, sign } = await missesScreen();
+  const { guest, clock } = room;
+  let gone = false;
+  guest.on("hostLeft", () => {
+    gone = true;
+  });
+  // 연결 지문을 읽지 못하면 환영을 확인하지 못한다
+  Object.assign(guest, { isGenuineHost: async () => false });
+  for (let round = 0; round < 6; round++) clock.advance(10_000);
+  await until(() => gone, "방장이 나간 것으로 봄");
+  sign();
+  await until(() => room.heard() === 1, "모아 둔 요청을 들음");
+  expect(room.noted()).toEqual([0]);
 });

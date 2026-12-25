@@ -1012,8 +1012,9 @@ export class GuestRoom<
   /** 방장과 다시 이어진 뒤 아직 화면을 하나도 받지 못했다(끊긴 사이의 화면을 놓쳤을 수 있다) */
   private screenLost = false;
   /**
-   * 화면을 놓쳤을 수 있어, 이만큼 더 받아야 마지막에 받은 화면이 방장의 지금 화면이다. 방장과 끊겼다가 환영을 받으면 그
-   * 환영 앞에 모아 둔 화면들과 뒤에 오는 첫 화면까지다. 끊긴 것을 안 뒤 환영까지는 방장의 말을 모두 모아 둔다(heldFromHost)
+   * 화면을 놓쳤을 수 있어, 이만큼 더 받아야 마지막에 받은 화면이 방장의 지금 화면이다. 방장과 끊긴 것을 안 때부터 세고,
+   * 환영을 받으면 그 앞에 모아 둔 화면들과 뒤에 오는 첫 화면까지로 다시 센다. 끊긴 것을 안 뒤 환영까지는 방장의 말을 모두
+   * 모아 둔다(heldFromHost)
    */
   private screensBehind = 0;
   /** 받았지만 아직 확인을 시작하지 않은 끝 기록 */
@@ -1261,6 +1262,8 @@ export class GuestRoom<
     // 끊긴 것을 모르던 연결이면 여기부터 환영을 확인할 때까지 온 것을 모아 둔다(holdUntilWelcome).
     if (this.hostId !== null && !this.heldFromHost.has(this.hostId))
       this.heldFromHost.set(this.hostId, []);
+    // 환영을 확인하지 못한 채 모은 것을 처리할 수도 있어 여기서도 센다.
+    this.missScreens(this.heldFromHost.get(this.hostId ?? "") ?? []);
     this.reconnectTimer?.();
     this.askAgain(1);
   }
@@ -1437,6 +1440,20 @@ export class GuestRoom<
       return;
     }
     this.fair.receive(message, from, relayed, this.screensBehind > 0);
+  }
+
+  /** 화면을 놓쳤을 수 있다. `held`는 그 전에 받아 아직 처리하지 않은 방장 메시지다 */
+  private missScreens(
+    held: readonly HostMessage<View, Event, ActionT>[],
+  ): void {
+    if (!this.fair) return;
+    const screens = held.filter(
+      (m) =>
+        !isFairMessage(m) &&
+        this.isCurrentScreen(m) &&
+        (gameOf(m) ?? this.gameNo) >= this.gameNo,
+    );
+    this.screensBehind = screens.length + 1;
   }
 
   /**
@@ -2449,14 +2466,8 @@ export class GuestRoom<
           this.heldFromHost.set(from, [...kept, ...held.slice(before)]);
         }
         // 이어진 채 청했고 버린 것도 없으면 놓친 화면이 없다.
-        if (this.fair && (restarted || reconnected || kept.length < before))
-          this.screensBehind =
-            kept.filter(
-              (m) =>
-                !isFairMessage(m) &&
-                this.isCurrentScreen(m) &&
-                (gameOf(m) ?? this.gameNo) >= this.gameNo,
-            ).length + 1;
+        if (restarted || reconnected || kept.length < before)
+          this.missScreens(kept);
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
         this.releaseHeld(from);
         if (reconnected)
