@@ -173,13 +173,13 @@ export const NO_TRUMP_PROBLEMS: Record<
       },
       why: {
         CK: "♣K는 언제 내도 민준의 ♣A에 져요. 지금 내면 지호가 ♣7을 따라 내야 해서 점수 카드를 싣지 못해요. 다음 턴에 마이티로 선을 되찾고, 마지막 턴은 ♠K로 이겨서 세 장을 얻어요.",
-        SA: "이 턴과 다음 턴을 이겨도 마지막 턴에 ♣K가 져요. 그 턴에는 지호가 ◆A까지 실어서 세 장을 빼앗겨요. 다음 턴에 ♣K를 먼저 내면 민준이 ♣A로 이겨요. 선을 되찾을 카드가 없어서 남긴 ♠K는 이길 기회가 없어요.",
+        SA: "마지막 턴에 ♣K를 내면 지호가 ◆A까지 실어서 세 장을 빼앗겨요. 다음 턴에 ♣K를 내면 선을 되찾을 카드가 없어서, 남긴 ♠K는 이길 기회가 없어요.",
         SK: "이 턴은 이겨요. 다음 턴에는 ♣K가 져요. 이번에는 지호가 ◆K를 실을 수 있어서 세 장을 빼앗겨요. 마지막 턴을 마이티로 이겨도 한 장이 모자라요.",
       },
       detours: {
         SA: [
           {
-            text: "다음 턴에 ♣K를 먼저 내면 민준이 ♣A로 이겨요. 선을 되찾을 카드가 없어서 남긴 ♠K는 이길 기회가 없어요.",
+            text: "다음 턴에 ♣K를 내면 선을 되찾을 카드가 없어서, 남긴 ♠K는 이길 기회가 없어요.",
             line: "SA C10 H6 C7 D3 / CK CA C9 DK C5 / CJ D8 DA D7 SK",
           },
         ],
@@ -189,39 +189,47 @@ export const NO_TRUMP_PROBLEMS: Record<
   away: [
     {
       concept: "away",
-      answer: "S7",
+      answer: "DJ",
       game: {
         hands: [
-          "D9 S7 H3 C3 C7 HJ H4 H10 S4 SJ",
-          "C5 H2 S2 DQ D4 S10 D3 SQ H5 S5",
-          "C9 CA HA C10 S3 CK H9 JK HK C8",
-          "CQ C2 D7 DK D6 H7 S6 SK HQ D5",
-          "D2 C4 SA S9 H8 D8 H6 DA CJ D10",
+          "C9 SJ C8 DJ C2 D8 S4 D6 C4 SK",
+          "CQ H10 HJ D9 D5 HK DQ D10 S9 D3",
+          "C7 HQ H7 C6 C10 S3 H6 C3 D7 H3",
+          "S5 H8 S7 S6 CA CJ HA D4 H5 H4",
+          "D2 H9 DA DK CK SA S2 S10 SQ S8",
         ],
-        kitty: "C6 S8 DJ",
-        declarer: 2,
+        kitty: "H2 JK C5",
+        declarer: 4,
         goal: "NT13",
-        buried: "S3 C6 C8",
-        friend: "SA",
+        buried: "D2 S2 H2",
+        friend: "HA",
         tricks: [
-          "CA C2 C4 C3 C5",
-          "HA H7 H6 H3 H2",
-          "JK>C CQ CJ C7 S2",
-          "S8 SK SA S4 S5",
-          "DA D9 D3 DJ D5",
-          "D2 H4 D4 C9 D6",
-          "S6 S9 SJ S10 H9",
+          "DA D6 D3 D7 D4",
+          "JK>S S4 S9 S3 S5",
+          "C5 C8 CQ C3 CA",
+          "HA H9 C2 H10 H3",
+          "H4 S8 C4 HJ H6",
+          "D5 C10 H5 DK D8",
+          "S10 SJ D10 HQ S6",
         ],
       },
       lines: {
-        S7: "S7 SQ C10 HQ H8 / DQ CK DK D8 H10 / D7 D10 HJ H5 HK",
-        HJ: "HJ H5 HK HQ H8 / C10 D7 D8 S7 DQ / CK DK D10 H10 SQ",
-        H10: "H10 H5 HK HQ H8 / C10 D7 D8 S7 DQ / CK DK D10 HJ SQ",
+        C9: "C9 D9 C6 CJ CK / SA SK DQ C7 S7 / SQ DJ HK H7 H8",
+        DJ: "DJ DQ C6 S7 SQ / D9 C7 H8 SA C9 / CK SK HK H7 CJ",
+        SK: "SK D9 C6 S7 SA / SQ C9 DQ C7 H8 / CK DJ HK H7 CJ",
       },
       why: {
-        S7: "♠는 주공에게 없어요. 같은 야당인 민준이 ♠Q로 이겨요. 다음 턴에 민준이 ◆Q를 내면 지호가 ◆K로 이겨요. 주공인 서연은 선이 되지 못해서 ♣K를 그냥 버려야 해요.",
-        HJ: "주공인 서연이 ♥K로 이겨요. 뒤의 두 턴도 서연이 ♣10과 ♣K로 이겨요.",
-        H10: "주공인 서연이 ♥K로 이겨요. 뒤의 두 턴도 서연이 ♣10과 ♣K로 이겨요.",
+        DJ: "◆는 주공에게 없어요. 같은 야당인 민준이 ◆Q로 이겨서 세 장을 얻어요. 주공인 하린이 마이티로 이 턴을 이기면, 마지막 턴에 하린의 ♠Q를 내가 남긴 ♠K로 이겨요.",
+        C9: "주공인 하린이 ♣K로 이겨요. 뒤의 두 턴도 하린이 마이티와 ♠Q로 이겨요.",
+        SK: "주공인 하린이 마이티로 이겨요. ♠7까지 나와서 이제 ♠는 하린에게만 남아요. 뒤의 두 턴도 하린이 ♠Q와 ♣K로 이겨요.",
+      },
+      detours: {
+        DJ: [
+          {
+            text: "주공인 하린이 마이티로 이 턴을 이기면, 마지막 턴에 하린의 ♠Q를 내가 남긴 ♠K로 이겨요.",
+            line: "DJ DQ C6 S7 SA / CK C9 D9 C7 CJ / SQ SK HK H7 H8",
+          },
+        ],
       },
     },
     {
@@ -266,51 +274,51 @@ export const NO_TRUMP_PROBLEMS: Record<
     {
       concept: "run",
       run: true,
-      answer: "DJ",
+      answer: "H7",
       game: {
         hands: [
-          "CA C5 C7 HJ HQ JK HA DA D4 CQ",
-          "DK S6 CK SK S10 H2 D10 C3 S7 H9",
-          "H3 S3 DQ S4 SA D5 H4 D3 S9 D2",
-          "C9 C2 D8 H10 S5 SJ C6 C8 D6 S8",
-          "H6 HK C4 S2 D7 H7 CJ H5 C10 H8",
+          "S10 D8 H7 C2 S5 HK DJ D4 DA C3",
+          "H8 C7 C5 C9 H3 CQ H4 C6 C4 D3",
+          "S2 S6 CA SK D6 HJ CJ SJ H10 D7",
+          "HQ SQ C8 CK S4 C10 S7 H2 D9 S9",
+          "D2 S3 D5 S8 JK SA DK H5 DQ D10",
         ],
-        kitty: "DJ SQ D9",
-        declarer: 0,
-        goal: "C16",
-        buried: "D4 SQ D9",
-        friend: "SA",
+        kitty: "H6 HA H9",
+        declarer: 4,
+        goal: "D16",
+        buried: "S3 H5 H6",
+        friend: "DA",
         tricks: [
-          "HA H2 H3 H10 H5",
-          "DA D10 D2 D6 D7",
-          "JK>C C3 S3 C2 C4",
-          "CA CK D3 C6 C10",
-          "CQ S6 S4 C8 CJ",
-          "C7 S7 H4 C9 S2",
-          "S5 H6 C5 S10 S9",
+          "HA HK H3 H10 H2",
+          "JK>D DJ D3 D6 D9",
+          "D2 D4 H4 D7 S4",
+          "S2 S7 S8 S5 C4",
+          "D5 D8 C5 S6 C8",
+          "C2 C6 CJ CK D10",
+          "DQ DA C7 HJ S9",
         ],
       },
       lines: {
-        HJ: "HJ H9 D5 SJ HK / H7 HQ DK DQ D8 / DJ SK SA S8 H8",
-        HQ: "HQ H9 D5 SJ HK / H7 HJ DK DQ D8 / DJ SK SA S8 H8",
-        DJ: "DJ DK SA D8 H7 / D5 S8 H8 HJ H9 / DQ SJ HK HQ SK",
+        S10: "S10 H8 SJ SQ SA / H9 H7 CQ SK HQ / C10 DK C3 C9 CA",
+        H7: "H7 H8 SJ HQ SA / H9 C3 C9 SK C10 / DK S10 CQ CA SQ",
+        C3: "C3 C9 CA C10 H9 / SJ SQ SA S10 H8 / DK H7 CQ SK HQ",
       },
       why: {
-        DJ: "민준의 ◆K를 프렌드인 서연이 마이티로 이겨요. 이제 ◆는 서연에게만 남고 기루다 ♣를 쥔 사람도 없어서, 뒤의 두 턴도 서연이 ◆5와 ◆Q로 이겨요.",
-        HJ: "하린이 ♥K로 이겨서 세 장을 가져가요. 뒤의 두 턴을 모두 이겨도 이미 늦었어요. 이 턴을 서연이 마이티로 이겨도, 다음 턴은 서연의 ◆5를 민준이 ◆K로 이겨요.",
-        HQ: "하린이 ♥K로 이겨서 세 장을 가져가요. 뒤의 두 턴을 모두 이겨도 이미 늦었어요. 이 턴을 서연이 마이티로 이겨도, 다음 턴은 서연의 ◆5를 민준이 ◆K로 이겨요.",
+        H7: "지호의 ♥Q를 주공인 하린이 마이티로 이겨요. 이제 ♥는 하린에게만 남아서, 다음 턴은 하린이 ♥9로 이겨요. 마지막 턴은 하린이 기루다인 ◆K로 이겨요.",
+        S10: "하린이 마이티로 이겨요. 하지만 지호가 남긴 ♥Q가 있어서, 다음 턴은 하린의 ♥9를 지호가 ♥Q로 이겨요. 다음 턴에 하린이 ◆K를 먼저 내도, 마지막 턴에 ♥9가 져요.",
+        C3: "서연이 ♣A로 이겨서 두 장을 가져가요. 뒤의 두 턴을 모두 이겨도 이미 늦었어요. 하린이 ◆K로 이 턴에 간을 쳐도, 마지막 턴은 하린의 ♥9를 지호가 ♥Q로 이겨요.",
       },
       detours: {
-        HJ: [
+        S10: [
           {
-            text: "이 턴을 서연이 마이티로 이겨도, 다음 턴은 서연의 ◆5를 민준이 ◆K로 이겨요.",
-            line: "HJ H9 SA D8 H7 / D5 S8 H8 DJ DK / SK DQ SJ HK HQ",
+            text: "다음 턴에 하린이 ◆K를 먼저 내도, 마지막 턴에 ♥9가 져요.",
+            line: "S10 C9 SJ SQ SA / DK H7 H8 SK C10 / H9 C3 CQ CA HQ",
           },
         ],
-        HQ: [
+        C3: [
           {
-            text: "이 턴을 서연이 마이티로 이겨도, 다음 턴은 서연의 ◆5를 민준이 ◆K로 이겨요.",
-            line: "HQ H9 SA D8 H7 / D5 S8 H8 DJ DK / SK DQ SJ HK HJ",
+            text: "하린이 ◆K로 이 턴에 간을 쳐도, 마지막 턴은 하린의 ♥9를 지호가 ♥Q로 이겨요.",
+            line: "C3 C9 CA C10 DK / SA S10 H8 SJ SQ / H9 H7 CQ SK HQ",
           },
         ],
       },
@@ -318,6 +326,7 @@ export const NO_TRUMP_PROBLEMS: Record<
     {
       concept: "run",
       run: true,
+      standard: true,
       answer: "S6",
       game: {
         hands: [
@@ -348,7 +357,7 @@ export const NO_TRUMP_PROBLEMS: Record<
         S6: "S6 SJ SK D7 C6 / D6 D9 C8 SA DQ / D8 SQ DJ CA C9",
       },
       why: {
-        S6: "프렌드인 서연이 ♠K로 이겨요. 다음 턴은 서연의 ◆6에 내가 마이티를 내서 이겨요. 이때 민준의 ◆Q가 나와서, 마지막 턴에 ◆8을 내면 서연이 ◆J로 이겨요.",
+        S6: "프렌드인 서연이 ♠K로 이겨요. 다음 턴에 서연은 ◆6을 내요. 내가 마이티로 이기면 민준의 ◆Q도 나와서, 서연이 남긴 ◆J보다 높은 ◆가 없어져요. 마지막 턴에 ◆8을 내면 서연이 ◆J로 이겨요.",
         D8: "민준의 ◆Q에 져서 한 장을 빼앗겨요. 뒤의 두 턴을 모두 이겨도 런은 깨졌어요.",
         SA: "이 턴은 이기지만 서연의 ♠K가 나와 버려요. 다음 턴에 ♠6을 내면 민준이 ♠Q로 이겨요. 다음 턴에 ◆8을 내도 민준이 ◆Q로 이겨요.",
       },
@@ -366,6 +375,7 @@ export const NO_TRUMP_PROBLEMS: Record<
     {
       concept: "stop",
       run: true,
+      standard: true,
       answer: "C8",
       game: {
         hands: [
@@ -396,7 +406,7 @@ export const NO_TRUMP_PROBLEMS: Record<
         C8: "C8 CJ C9 H9 / HJ S6 D8 CQ SJ / SQ SA CK HQ S7",
       },
       why: {
-        C8: "이 턴은 같은 야당인 민준이 ♣J로 이길 수 있어요. 지호가 ◆8로 이 턴에 간을 치고 다음 턴을 하린이 마이티로 이겨도, 마지막 턴은 하린의 ♣Q를 내가 남긴 ♣K로 이겨요.",
+        C8: "이 턴은 같은 야당인 민준이 ♣J로 이길 수 있어요. 지호가 ◆8로 이 턴에 간을 치고 다음 턴을 하린이 마이티로 이겨도, 마지막 턴은 하린의 ♣Q를 내가 남긴 ♣K로 이겨요. 다음 턴에 지호가 ♠Q를 내면 하린은 같은 ♠인 마이티를 따라 내야 해요. 그래서 남긴 ♣Q가 마지막 턴에 져요.",
         CK: "지금은 이기고 있지만 지호가 ◆8로 간을 쳐서 ♣K까지 가져가요. 뒤의 두 턴도 하린이 마이티와 ♣Q로 이겨요.",
       },
       detours: {
@@ -404,6 +414,10 @@ export const NO_TRUMP_PROBLEMS: Record<
           {
             text: "지호가 ◆8로 이 턴에 간을 치고 다음 턴을 하린이 마이티로 이겨도, 마지막 턴은 하린의 ♣Q를 내가 남긴 ♣K로 이겨요.",
             line: "C8 CJ C9 D8 / H9 SA SJ HJ S6 / CQ CK HQ S7 SQ",
+          },
+          {
+            text: "다음 턴에 지호가 ♠Q를 내면 하린은 같은 ♠인 마이티를 따라 내야 해요. 그래서 남긴 ♣Q가 마지막 턴에 져요.",
+            line: "C8 CJ C9 D8 / SQ SA SJ HJ S6 / CQ CK HQ S7 H9",
           },
         ],
       },
@@ -492,6 +506,7 @@ export const NO_TRUMP_MIXED: readonly NoTrumpProblem[] = [
   {
     concept: "run",
     run: true,
+    standard: true,
     answer: "C6",
     game: {
       hands: [
@@ -544,39 +559,39 @@ export const NO_TRUMP_MIXED: readonly NoTrumpProblem[] = [
   },
   {
     concept: "long",
-    answer: "H8",
+    answer: "SK",
     game: {
       hands: [
-        "JK D3 S8 HJ CK H8 H5 S9 C9 DQ",
-        "H3 C4 HQ HK S5 SA D5 C2 S2 C6",
-        "CA H10 C8 HA CJ DK S6 CQ DA C3",
-        "D7 H6 DJ D4 SJ C7 D2 SQ C10 D9",
-        "D8 S10 S7 H7 C5 S3 D10 H9 D6 S4",
+        "SJ C7 SK S10 S3 DK C4 C10 S4 H9",
+        "D10 JK D6 D4 S5 SA D5 CA DA HK",
+        "D7 HQ S2 H8 H10 DJ D8 H5 H6 CQ",
+        "HA CK S7 C2 C3 H2 S6 D3 SQ C6",
+        "C9 D2 D9 DQ H3 HJ H7 S9 C8 C5",
       ],
-      kitty: "H4 SK H2",
-      declarer: 2,
+      kitty: "H4 S8 CJ",
+      declarer: 1,
       goal: "NT14",
-      buried: "H2 H4 S6",
-      friend: "SA",
+      buried: "D4 H4 S5",
+      friend: "HA",
       tricks: [
-        "C3! C7 C5 JK SA",
-        "C2 C8 C10 S10 C9",
-        "D2 D6 D3 D5 DK",
-        "CA D4 S3 CK C4",
-        "HA H6 H7 H5 HQ",
-        "DA D7 D8 DQ HK",
-        "H10 D9 H9 HJ H3",
+        "CA CQ CK C5 C4",
+        "DA D7 D3 D2 DK",
+        "JK>D D8 SQ D9 S3",
+        "D5 DJ C2 DQ S4",
+        "S9 S10 SA S2 S6",
+        "D6 H5 HA H3 C7",
+        "S8 H6 S7 H7 SJ",
       ],
     },
     lines: {
-      S8: "S8 S2 SK SJ S4 / CJ DJ S7 H8 C6 / CQ SQ D10 S9 S5",
-      H8: "H8 S2 CJ DJ D10 / S8 S5 SK SJ S4 / CQ SQ S7 S9 C6",
-      S9: "S9 S2 SK SJ S4 / CJ DJ S7 S8 C6 / CQ SQ D10 H8 S5",
+      SK: "SK D10 H10 H2 HJ / H9 HK H8 C3 C8 / CJ HQ C6 C9 C10",
+      C10: "C10 CJ H8 C3 C8 / D10 H10 H2 C9 H9 / HK HQ C6 HJ SK",
+      H9: "H9 HK H8 H2 HJ / D10 H10 C3 C8 C10 / CJ HQ C6 C9 SK",
     },
     why: {
-      H8: "♥는 나에게만 남았고 간을 칠 사람도 없어서 ♥8이 이겨요. 같은 야당인 지호와 하린이 점수 카드를 싣고, 주공인 서연도 점수 카드만 남아 ♣J를 내야 해서 세 장을 얻어요. 뒤의 두 턴은 서연이 이겨요.",
-      S8: "주공인 서연이 ♠K로 이겨요. 뒤의 두 턴도 서연이 ♣J와 ♣Q로 이겨서 ♥8은 이길 기회가 없어요.",
-      S9: "주공인 서연이 ♠K로 이겨요. 뒤의 두 턴도 서연이 ♣J와 ♣Q로 이겨서 ♥8은 이길 기회가 없어요.",
+      SK: "♠는 나에게만 남았고 간을 칠 사람도 없어서 ♠K가 이겨요. 이 턴에 네 장을 얻어서, 뒤의 두 턴은 져도 돼요.",
+      C10: "주공인 민준이 ♣J로 이겨요. 뒤의 두 턴도 민준이 ◆10과 ♥K로 이겨서, 남긴 ♠K는 이길 기회가 없어요.",
+      H9: "주공인 민준이 ♥K로 이겨요. 뒤의 두 턴도 민준이 ◆10과 ♣J로 이겨서, 남긴 ♠K는 이길 기회가 없어요.",
     },
   },
   {
@@ -612,59 +627,63 @@ export const NO_TRUMP_MIXED: readonly NoTrumpProblem[] = [
       D6: "D6 D10 DQ / SQ H7 SJ C9 S8 / CQ SK DK SA CK",
     },
     why: {
-      D6: "이 턴은 같은 야당인 서연이 ◆Q로 이길 수 있어요. 민준이 마이티로 이 턴을 이겨도, 다음 턴은 지호가 민준의 ◆10에 ♥7로 간을 쳐야 ◆K를 막아요. 그러면 마지막 턴은 지호의 ♣Q를 서연이 ♣K로 이겨요.",
+      D6: "이 턴은 같은 야당인 서연이 ◆Q로 이길 수 있어요. 민준이 마이티로 이 턴을 이기고 다음 턴에 ◆10을 내면, 지호는 내 ◆K를 막으려고 ♥7로 간을 쳐야 해요. 그러면 마지막 턴은 지호의 ♣Q를 서연이 ♣K로 이겨요. 다음 턴에 민준이 ♠8을 내도 서연이 ♠Q로 이겨요.",
       DK: "이기려고 낸 ◆K를 민준이 마이티로 이겨서 네 장을 가져가요. 다음 턴은 민준이 ◆10으로 이기고, 마지막 턴은 지호가 ♥7로 간을 쳐서 이겨요.",
     },
     detours: {
       D6: [
         {
-          text: "민준이 마이티로 이 턴을 이겨도, 다음 턴은 지호가 민준의 ◆10에 ♥7로 간을 쳐야 ◆K를 막아요. 그러면 마지막 턴은 지호의 ♣Q를 서연이 ♣K로 이겨요.",
+          text: "민준이 마이티로 이 턴을 이기고 다음 턴에 ◆10을 내면, 지호는 내 ◆K를 막으려고 ♥7로 간을 쳐야 해요. 그러면 마지막 턴은 지호의 ♣Q를 서연이 ♣K로 이겨요.",
           line: "D6 SA DQ / D10 SQ H7 SJ DK / CQ SK C9 S8 CK",
+        },
+        {
+          text: "다음 턴에 민준이 ♠8을 내도 서연이 ♠Q로 이겨요.",
+          line: "D6 SA DQ / S8 SQ CQ SJ DK / CK H7 SK C9 D10",
         },
       ],
     },
   },
   {
     concept: "back",
-    answer: "C7",
+    answer: "DK",
     game: {
       hands: [
-        "S10 H8 CA S3 SK SA SJ C7 HA C3",
-        "D7 H2 HQ DA H6 JK DJ D9 S5 D8",
-        "S4 S8 CK CJ C9 D10 HJ H9 D2 S7",
-        "C2 D5 CQ H4 C8 D6 S9 S6 C10 H7",
-        "H10 SQ S2 DK C6 D3 DQ C5 HK C4",
+        "HA S10 DK CK D4 H5 H4 SA H6 H8",
+        "C8 S5 C5 HJ S8 SJ SQ HQ H7 JK",
+        "CQ S9 SK S2 H10 C4 S7 C2 C6 D7",
+        "D9 DJ D8 HK H3 H2 D5 C7 CA D3",
+        "D6 D2 C9 D10 C3 S6 DQ DA S3 C10",
       ],
-      kitty: "H3 H5 D4",
+      kitty: "S4 H9 CJ",
       declarer: 0,
       goal: "NT16",
-      buried: "S3 H3 D4",
+      buried: "D4 H4 S4",
       friend: "JK",
       tricks: [
-        "CA DJ C9 C2 C4",
-        "HA H2 H9 H4 H10",
-        "C3 S5 CJ CQ C5",
-        "S6 SQ SK H6 S4",
-        "H5 JK HJ H7 HK",
-        "DA D2 D5 D3 S10",
-        "D7 D10 D6 DQ SA",
+        "HA HJ H10 H2 D2",
+        "H5 H7 CQ HK C3",
+        "CA C9 CJ JK C2",
+        "S5 S7 DJ S3 S10",
+        "H6 HQ S2 H3 D6",
+        "C5 C6 C7 C10 CK",
+        "H8 SJ C4 D3 S6",
       ],
     },
     lines: {
-      H8: "H8 HQ S7 C8 S2 / D8 S8 S9 DK C7 / C6 SJ D9 CK C10",
-      SJ: "SJ D8 S7 S9 S2 / H8 HQ S8 C8 C6 / D9 CK C10 DK C7",
-      C7: "C7 D8 CK C10 C6 / S7 S9 S2 SJ D9 / H8 HQ S8 C8 DK",
+      DK: "DK C8 D7 D5 DA / D10 SA S8 S9 D8 / H9 SQ SK D9 DQ",
+      SA: "SA S8 S9 D5 D10 / H9 SQ D7 D8 DQ / DK C8 SK D9 DA",
+      H9: "H9 C8 D7 D5 D10 / DK S8 SK D8 DA / DQ SA SQ S9 D9",
     },
     why: {
-      C7: "이 턴은 서연이 ♣K로 이겨요. 서연에게는 ♠만 남아서, 다음 턴은 ♠J로 이겨서 선을 되찾아요. 마지막 턴은 프렌드인 민준이 ♥Q로 이겨요.",
-      SJ: "이 턴은 이겨요. 다음 턴에 ♥8을 내면 민준이 ♥Q로 이기지만, 마지막 턴은 민준의 ◆9를 하린이 ◆K로 이겨요. 다음 턴에 ♣7을 내도 서연이 ♣K로 이기고, 마지막 턴도 서연이 ♠8로 이겨요.",
-      H8: "프렌드인 민준이 ♥Q로 이기지만, 선이 민준에게 넘어가서 남긴 ♠J는 이길 기회가 없어요. 다음 턴은 민준의 ◆8을 하린이 ◆K로 이기고, 마지막 턴은 서연이 ♣K로 이겨요.",
+      DK: "◆K는 언제 내도 하린의 ◆A에 져요. 지금 내면 서연이 ◆7을 따라 내야 해서 점수 카드를 싣지 못해요. 다음 턴에 마이티로 선을 되찾고, 마지막 턴은 나에게만 남은 ♥9로 이겨요.",
+      SA: "마지막 턴에 ◆K를 내면 서연이 ♠K까지 실어서 세 장을 빼앗겨요. 다음 턴에 ◆K를 내면 선을 되찾을 카드가 없어서, 남긴 ♥9는 이길 기회가 없어요.",
+      H9: "♥는 나에게만 남아서 이 턴은 이겨요. 하지만 서연이 ◆7을 버려서, 다음 턴에 ◆K를 내면 ♠K를 실을 수 있어요. 세 장을 빼앗겨서, 마지막 턴을 마이티로 이겨도 한 장이 모자라요.",
     },
     detours: {
-      SJ: [
+      SA: [
         {
-          text: "다음 턴에 ♣7을 내도 서연이 ♣K로 이기고, 마지막 턴도 서연이 ♠8로 이겨요.",
-          line: "SJ D8 S7 S9 S2 / C7 HQ CK C8 C6 / S8 C10 DK H8 D9",
+          text: "다음 턴에 ◆K를 내면 선을 되찾을 카드가 없어서, 남긴 ♥9는 이길 기회가 없어요.",
+          line: "SA S8 S9 D5 D10 / DK C8 D7 D8 DA / DQ H9 SQ SK D9",
         },
       ],
     },

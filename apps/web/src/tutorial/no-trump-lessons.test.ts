@@ -5,6 +5,7 @@ import {
   isJoker,
   mightyOf,
   presetRules,
+  rankPower,
   type Suit,
   suitOf,
 } from "@game/mighty-engine";
@@ -90,6 +91,15 @@ const MONEY = STEPS.flatMap((s) => {
 
 /** 수순 글의 카드를 낸 차례로 */
 const movesIn = (line: string) => line.split(" ").filter((c) => c !== "/");
+
+/** 기루다가 아닌 카드 가운데 숫자가 가장 낮은 것들. 기루다뿐이면 그 가운데서 고른다 */
+function lowest(s: EndState): Move[] {
+  const all = movesOf(s);
+  const plain = all.filter((m) => suitOf(m.card) !== s.kiruda);
+  const moves = plain.length > 0 ? plain : all;
+  const low = Math.min(...moves.map((m) => rankPower(m.card)));
+  return moves.filter((m) => rankPower(m.card) === low);
+}
 
 /** 모든 설명 쪽 글 */
 const TOLD = STEPS.flatMap((s) => (s.kind === "explain" ? s.body : [])).join(
@@ -274,14 +284,33 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       ...NO_TRUMP_WRONG_IDEAS,
       "점수 카드가 아닌 카드를 낸다": (s) =>
         movesOf(s).filter((m) => !/[AKQJ]|10/.test(m.card)),
+      "기루다를 빼고 가장 낮은 카드를 낸다": lowest,
+      "낮은 카드를 내고, 같으면 보기에 혼자인 무늬를 낸다": (s) => {
+        const low = lowest(s);
+        const lone = low.filter(
+          (m) =>
+            movesOf(s).filter((x) => suitOf(x.card) === suitOf(m.card))
+              .length === 1,
+        );
+        return lone.length > 0 ? lone : low;
+      },
     };
-    for (const [name, idea] of Object.entries(ideas)) {
-      const hits = QUIZZES.reduce((sum, q) => {
-        const picks = idea(q.state).map(moveKey);
-        return sum + (picks.includes(q.problem.answer) ? 1 / picks.length : 0);
-      }, 0);
-      expect(hits, name).toBeLessThanOrEqual(QUIZZES.length * (2 / 3));
-    }
+    const mixed = QUIZZES.filter((q) => q.page === "mixed");
+    for (const [name, idea] of Object.entries(ideas))
+      for (const [part, quizzes] of [
+        ["전체", QUIZZES],
+        ["섞인 문제", mixed],
+      ] as const) {
+        const hits = quizzes.reduce((sum, q) => {
+          const picks = idea(q.state).map(moveKey);
+          return (
+            sum + (picks.includes(q.problem.answer) ? 1 / picks.length : 0)
+          );
+        }, 0);
+        expect(hits, `${part}: ${name}`).toBeLessThanOrEqual(
+          quizzes.length * (2 / 3),
+        );
+      }
   });
 
   it("섞인 문제는 설명 한 쪽 뒤에 이어 나오고, 쓰는 개념이 서로 다르며, 그 쪽은 어느 방법인지 말하지 않는다", () => {
@@ -307,6 +336,13 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 });
 
 describe("돈이 커지는 판을 고르는 문제", () => {
+  /** 세 판이 모두 같은 장수를 얻은 경우 */
+  const same = (n: number): Record<Deal, number> => ({
+    usual: n,
+    alone: n,
+    noTrump: n,
+  });
+
   it("야당이 내는 돈과 주공이 내는 돈을 모두 묻고 답이 서로 다르다", () => {
     expect(MONEY.map(([payer]) => payer)).toEqual(["야당 한 사람", "주공"]);
     expect(new Set(MONEY.map(([, , p]) => p.right)).size).toBe(MONEY.length);
@@ -316,13 +352,44 @@ describe("돈이 커지는 판을 고르는 문제", () => {
     "%s이 돈을 가장 많이 내는 판은 엔진이 셈한 것과 같다",
     (_n, quiz, data) => {
       expect(moneyAnswer(data)).toEqual([data.right]);
-      expect(quiz.options[quiz.answer]).toBe(DEALS[data.right]);
+      expect(quiz.options[quiz.answer]).toContain(DEALS[data.right]);
+      // 장수가 판마다 다르면 보기에 그 판의 장수가 적혀 있다
+      if (new Set(Object.values(data.points)).size > 1)
+        for (const [deal, name] of Object.entries(DEALS))
+          expect(quiz.options).toContain(
+            `${name}, ${data.points[deal as Deal]}장`,
+          );
     },
   );
 
+  it("주공이 내는 돈 문제의 오답은 모자란 장수만 보거나, 져도 노기루다가 2배인 줄 알 때 나온다", () => {
+    const data = MONEY[1]?.[2];
+    if (!data) throw new Error("돈 문제가 없다");
+    const most = (value: (d: Deal) => number) => {
+      const all = Object.keys(DEALS) as Deal[];
+      const top = Math.max(...all.map(value));
+      return all.filter((d) => value(d) === top);
+    };
+    const paid = (d: Deal) => -dealPays(data, d);
+    const times = (d: Deal) => (d === "noTrump" ? 2 : 1);
+    expect(most((d) => data.goal - data.points[d])).toEqual(["usual"]);
+    expect(most((d) => Math.abs(paid(d)) * times(d))).toEqual(["noTrump"]);
+    const [usual, alone, noTrump] = (["usual", "alone", "noTrump"] as const)
+      .map(paid)
+      .map(Math.abs);
+    const short = (d: Deal) => data.goal - data.points[d];
+    for (const text of [
+      `${short("alone")} × 4 = ${alone}점`,
+      `${short("usual")} × 2 = ${usual}점`,
+      `${short("noTrump")} × 2 = ${noTrump}점`,
+    ])
+      expect(data.explain).toContain(text);
+  });
+
   it("설명과 풀이가 말하는 배수는 엔진의 점수 셈과 같다", () => {
-    const [foe, declarer] = MONEY.map(([, , p]) => p);
-    if (!foe || !declarer) throw new Error("돈 문제가 없다");
+    const [foe, asked] = MONEY.map(([, , p]) => p);
+    if (!foe || !asked) throw new Error("돈 문제가 없다");
+    const declarer = { ...asked, points: same(13) };
     const pays = (p: typeof foe, deals: Deal[]) =>
       deals.map((d) => dealPays(p, d));
     const all: Deal[] = ["usual", "alone", "noTrump"];
@@ -347,11 +414,13 @@ describe("돈이 커지는 판을 고르는 문제", () => {
     ])
       expect(TOLD).toContain(text);
     expect(foe.explain).toContain("야당 한 사람이 내는 돈이 2배가 돼요");
-    expect(declarer.explain).toContain(`똑같이 야당 ${usual} 사람 몫을 내요`);
+    expect(declarer.explain).toContain(
+      `두 판의 주공은 ${usual} 사람 몫을 내요`,
+    );
     expect(declarer.explain).toContain(`${alone} 사람 몫을 혼자 내요`);
     // 런은 공약이 20이 아니어도 2배다: 한 장마다 똑같이 늘던 돈이 20장에서만 그 2배가 된다. 노기루다면 여기에 다시 2배다
     const won = (points: number, deal: Deal = "usual") =>
-      dealPays({ ...foe, points }, deal);
+      dealPays({ ...foe, points: same(points) }, deal);
     const step = won(19) - won(18);
     expect(won(18) - won(17)).toBe(step);
     expect(won(20)).toBe(2 * (won(19) + step));
@@ -377,7 +446,7 @@ describe("돈이 커지는 판을 고르는 문제", () => {
     expect(TOLD).toContain("표준 규칙에서는 꺼져 있어요");
     // 백런은 야당이 많이 가져간 판에만 붙는다
     const back = { ...standard, doubleForReverseRun: true };
-    const few = { ...lost, points: 3 };
+    const few = { ...lost, points: same(3) };
     expect(dealPays(few, "usual", back)).toBe(2 * dealPays(few, "usual"));
     expect(dealPays(lost, "usual", back)).toBe(dealPays(lost, "usual"));
   });
@@ -512,17 +581,17 @@ describe("풀이 글", () => {
   });
 
   // 여당이 더 버틸 수 있는데 일찍 진 수순을 보이면 「그럼 이렇게 내면?」에 답하지 못한다
-  it("런을 막는 정답에 여당이 다르게 낸 수순은 마지막 턴까지 버틴 수순이다", () => {
+  it("런을 막는 정답에 여당이 다르게 낸 수순 가운데 먼저 말하는 것은 마지막 턴까지 버틴 수순이다", () => {
     let seen = 0;
     for (const { problem, state } of QUIZZES) {
       if (problem.concept !== "stop") continue;
-      for (const { line } of problem.detours?.[problem.answer] ?? []) {
-        const won = playedOut(problem.game, line)
-          .round.tricks.slice(state.trickIndex)
-          .map((t) => state.ruling[t.winner as number]);
-        expect(won, line).toEqual([true, true, false]);
-        seen++;
-      }
+      const line = problem.detours?.[problem.answer]?.[0]?.line;
+      if (!line) continue;
+      const won = playedOut(problem.game, line)
+        .round.tricks.slice(state.trickIndex)
+        .map((t) => state.ruling[t.winner as number]);
+      expect(won, line).toEqual([true, true, false]);
+      seen++;
     }
     expect(seen).toBeGreaterThan(0);
   });

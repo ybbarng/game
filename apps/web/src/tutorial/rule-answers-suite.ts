@@ -420,7 +420,7 @@ export function dealPays(
 ): number {
   const scene: ScoreScene = {
     goal: { kiruda: deal === "noTrump" ? "NT" : "H", score: goal },
-    points,
+    points: points[deal],
     declarer: 0,
     friend: deal === "alone" ? null : 1,
   };
@@ -771,12 +771,16 @@ export function friendShare(
 const moveKey = (m: Move) =>
   `${m.card}${m.jokerSuit ? `>${m.jokerSuit}` : ""}${m.jokerCall ? "!" : ""}`;
 
-/** 서로 최선으로 둘 때 내 편이 이기는 수. 몇 장을 더 얻어야 하는지는 물음이 말하니 묻은 점수를 누가 갖는 방이든 그대로 둔다 */
+/**
+ * 서로 최선으로 둘 때 내 편이 이기는 수. 공약까지 몇 장이 남았는지는 물음이 말하니 묻은 점수를 누가 갖는 방이든 그대로 둔다.
+ * 런은 20장을 모두 가져와야 하니, 묻은 점수 카드를 야당이 갖는 방에서는 그만큼 모자란다
+ */
 function winningMoves({ game, run }: EndScene, rules: RuleSet) {
   const match = replayGame(game);
-  const goal = run ? 20 : (match.round.goal?.score as number);
-  const need = goal - endStateOf(match).taken;
   const state: EndState = endStateOf(replayGame(game, rules));
+  const need = run
+    ? 20 - state.taken
+    : (match.round.goal?.score as number) - endStateOf(match).taken;
   return new EndReader()
     .values(state)
     .filter((v) => v.value - state.taken >= need === state.ruling[ME])
