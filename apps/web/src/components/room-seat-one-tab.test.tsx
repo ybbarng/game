@@ -150,7 +150,22 @@ it("새로고침하면 제 자리로 돌아온다", async () => {
   await until(() => omokSession.guest?.match != null, "이어진 화면");
 });
 
-it("다른 탭이 쓰는 자리에는 앉지 않고 새 손님으로 들어간다", async () => {
+const waits = () =>
+  vi.mocked(realClock.after).mock.calls.filter(([ms]) => ms === HOLD_WAIT_MS)
+    .length;
+
+/** 들어가기를 누르고, 자리를 기다리는 시간이 다 지난다 */
+async function pressAndGiveUp() {
+  const before = waits();
+  const screen = press();
+  await until(() => waits() > before, "자리를 기다리기");
+  // 잡을 수 있는 자리면 여기서 잡는다
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  clock.advance(HOLD_WAIT_MS);
+  return screen;
+}
+
+it("다른 탭이 쓰는 자리에는 앉지 않는다. 그 탭이 닫힌 뒤 새로고침하면 제 자리로 돌아온다", async () => {
   await startGame();
   const kept = { ...sessionStorage };
   closeTab();
@@ -159,13 +174,16 @@ it("다른 탭이 쓰는 자리에는 앉지 않고 새 손님으로 들어간�
   // 원래 탭이 자리를 쓰고 있다
   const other = await holdSeat(ROOM);
   expect(other.saved).not.toBeNull();
-  const screen = press();
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(omokSession.guest).toBeNull();
-  clock.advance(HOLD_WAIT_MS);
+  const screen = await pressAndGiveUp();
   await connect();
   await screen.findByText(/이미 시작한 방이에요/);
   expect(omokSession.guest?.seat).toBeNull();
+
+  other.hold.release();
+  closeTab();
+  await sit();
+  expect(omokSession.guest?.seat).toBe(1);
+  await until(() => omokSession.guest?.match != null, "이어진 화면");
 });
 
 it("다른 탭에서 더 둔 자리에는 그 탭이 닫힌 뒤에도 앉지 않는다", async () => {

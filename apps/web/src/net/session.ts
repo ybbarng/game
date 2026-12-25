@@ -86,6 +86,8 @@ export function endOnlineSession(): void {
 }
 
 const tokenKey = (room: string) => `mighty-room-${room}`;
+/** 이 탭에 남긴 자리의 번호(`seat-hold.ts`) */
+export const seatNumberKey = (room: string) => `mighty-seat-no-${room}`;
 
 export interface SavedSeat {
   token: string;
@@ -116,10 +118,11 @@ export function loadSeatToken(room: string, host?: string): SavedSeat | null {
   }
 }
 
-/** 이 탭에 남긴 자리와 보낸 행동을 지운다. 새 손님으로 들어간다 */
+/** 이 탭에 남긴 자리와 그 번호, 보낸 행동을 지운다. 새 손님으로 들어간다 */
 export function clearSeatToken(room: string): void {
   try {
     sessionStorage.removeItem(tokenKey(room));
+    sessionStorage.removeItem(seatNumberKey(room));
   } catch {
     // 저장소를 쓸 수 없으면 지울 것도 없다.
   }
