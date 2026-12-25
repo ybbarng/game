@@ -2738,7 +2738,12 @@ export class GuestRoom<
       }
       case "rematch": {
         if (from !== this.hostId || typeof message.gameNo !== "number") return;
-        if (message.gameNo <= this.gameNo) return;
+        if (message.gameNo <= this.gameNo) {
+          // 다시 청한 사이 새 게임으로 넘어왔다. 방장은 앞 게임의 약속으로 들었으니 새 약속을 다시 낸다.
+          if (message.gameNo === this.gameNo && !this.startFacts && !this.match)
+            await this.sendRecommit(this.gameNo);
+          return;
+        }
         this.rematchingTo = message.gameNo;
         const task = this.beginRematch(message.gameNo, message.folded ?? null);
         this.rematching = task;

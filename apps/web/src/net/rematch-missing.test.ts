@@ -81,6 +81,38 @@ it("멈춘 뒤 돌아왔다 다시 끊긴 친구의 자리를 비우지 않고 �
   expect(await resultOf(room.host.rematch())).toBe(NOT_BACK);
 });
 
+it("다시 이어지는 사이 앞 게임 확인을 마친 친구도 새 게임을 함께 시작한다", async () => {
+  const room = await finished();
+  const { a, net, host } = room;
+  // 앞 게임을 확인하던 중에 끊겼다 이어져, 앞 게임의 약속으로 다시 청한다. 그 말은 확인을 마친 뒤에 닿는다
+  const inner = a as unknown as {
+    auditTask: Promise<void> | null;
+    rematching: Promise<void> | null;
+  };
+  let checked = () => {};
+  inner.auditTask = new Promise((resolve) => {
+    checked = resolve;
+  });
+  const again = resultOf(host.rematch());
+  await until(() => inner.rematching !== null, "새 게임을 들음");
+  const { transport } = a;
+  const send = transport.send.bind(transport);
+  let ask: (() => void) | null = null;
+  transport.send = (message, to) => {
+    const { t } = message as { t?: string };
+    if (t === "join" && !ask) ask = () => send(message, to);
+    else send(message, to);
+  };
+  await drops(room);
+  net.reconnect("a");
+  await until(() => ask !== null, "다시 청함");
+  checked();
+  await until(() => a.gameNo === 2, "철수가 새 게임을 준비함");
+  (ask as unknown as () => void)();
+  await until(() => recommitted(host, 1), "새 약속");
+  expect(await again).toBe("시작");
+});
+
 it("새 약속만 내고 끊긴 친구를 준비된 것으로 세지 않는다", async () => {
   const room = await openRoom();
   holdsCommit({ a: await room.join("영희", "영희") });
