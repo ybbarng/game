@@ -63,6 +63,7 @@ import {
   NO_TRUMP_MONEY_DATA,
 } from "./no-trump-lessons";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
+import { mightyIn } from "./power-ideas-suite";
 import { dealPays, moneyAnswer } from "./rule-answers-suite";
 
 const LESSON = LESSONS.find((l) => l.id === NO_TRUMP_LESSON_ID);
@@ -284,6 +285,8 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       ...NO_TRUMP_WRONG_IDEAS,
       "점수 카드가 아닌 카드를 낸다": (s) =>
         movesOf(s).filter((m) => !/[AKQJ]|10/.test(m.card)),
+      "마이티는 늘 아낀다": (s) =>
+        movesOf(s).filter((m) => m.card !== mightyIn(s)),
       "기루다를 빼고 가장 낮은 카드를 낸다": lowest,
       "낮은 카드를 내고, 같으면 보기에 혼자인 무늬를 낸다": (s) => {
         const low = lowest(s);
@@ -311,6 +314,16 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
           quizzes.length * (2 / 3),
         );
       }
+  });
+
+  it("마이티가 보기에 있는 문제에는 마이티를 아낄 판과 지금 낼 판이 모두 있다", () => {
+    const answers = QUIZZES.flatMap(({ problem, state }) => {
+      const mighty = mightyIn(state);
+      return mighty && mighty in problem.lines
+        ? [problem.answer === mighty]
+        : [];
+    });
+    expect(new Set(answers)).toEqual(new Set([true, false]));
   });
 
   it("섞인 문제는 설명 한 쪽 뒤에 이어 나오고, 쓰는 개념이 서로 다르며, 그 쪽은 어느 방법인지 말하지 않는다", () => {
