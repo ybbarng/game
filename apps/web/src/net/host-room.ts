@@ -922,9 +922,20 @@ export class HostRoom<
   /** 첫 판을 기다리는 `begin`을 멈춘다 */
   private stopDealing: ((why: Error) => void) | null = null;
 
-  /** 대기실에 보일 접은 까닭 */
+  /** 대기실과 결과 화면에 보일 접은 까닭 */
   get foldedNotice(): FoldedNotice | null {
     return this.folded;
+  }
+
+  /**
+   * 방장이 친구를 내보내면 기다리지 않아도 되는 때. `dealing`은 시작을 알리고 첫 판을 함께 나누는 동안(한 명이라도 끊기면
+   * 멈춘다), `stopped`는 친구가 빠져 시작하지 못한 뒤다
+   */
+  get waitingOn(): "dealing" | "stopped" | null {
+    if (this.match) return null;
+    if (this.folded) return "stopped";
+    const together = this.fairGroup() && this.kit.fairTable?.seeded;
+    return this.told && together ? "dealing" : null;
   }
 
   /** 시드를 공개하고 첫 판을 나누는 중이다. 함께 섞는 사람이 정해져 한 명이라도 빠지면 끝나지 않는다 */

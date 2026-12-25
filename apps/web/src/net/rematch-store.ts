@@ -16,15 +16,30 @@ interface RematchState {
   busy: boolean;
   /** 방장: 한 판 더를 시작한다 */
   start: (() => void) | null;
+  /** 방장: 첫 판을 나누는 중(`dealing`)이거나 친구가 빠져 시작하지 못했다(`stopped`, 까닭은 `text`) */
+  waiting: {
+    why: "dealing" | "stopped";
+    text: string | null;
+    /** 내보낼 수 있는 친구 */
+    friends: { seat: number; name: string; connected: boolean }[];
+  } | null;
+  /** 방장: 이 자리의 친구를 방에서 내보낸다 */
+  kick: ((seat: number) => void) | null;
   reset(): void;
 }
 
-export const useRematch = create<RematchState>()((set) => ({
+const OUT = {
   role: null,
   blocked: false,
   busy: false,
   start: null,
-  reset: () => set({ role: null, blocked: false, busy: false, start: null }),
+  waiting: null,
+  kick: null,
+};
+
+export const useRematch = create<RematchState>()((set) => ({
+  ...OUT,
+  reset: () => set(OUT),
 }));
 
 /**

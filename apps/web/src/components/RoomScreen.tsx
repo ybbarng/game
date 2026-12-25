@@ -11,9 +11,9 @@ import {
 import { ChatBox } from "@/components/ChatBox";
 import { ConnectingNotice } from "@/components/ConnectingNotice";
 import { FairLine, RoomKindPicker } from "@/components/FairLine";
-import { HIT_AREA } from "@/components/hit-area";
 import { InviteLink } from "@/components/InviteLink";
 import { KeepJosa } from "@/components/KeepJosa";
+import { KickButton } from "@/components/KickButton";
 import { LiveBox } from "@/components/LiveBox";
 import { useLobbyChange } from "@/components/lobby-change";
 import {
@@ -431,14 +431,30 @@ export function RoomScreen<
     void takeBackOwnAudit(statsFor(gameNo).key);
   };
 
+  /** 방장: 결과 화면의 「한 판 더」를 막을지와, 시작하지 못한 까닭·내보낼 수 있는 친구 */
+  const syncRematch = (
+    host: NonNullable<typeof session.host>,
+    l: LobbyState,
+  ) => {
+    const friends = l.seats.filter((s) => s.kind === "guest");
+    const blocked =
+      game.needsFriend === true && !friends.some((s) => s.connected);
+    const why = host.waitingOn;
+    const folded = host.foldedNotice;
+    useRematch.setState({
+      blocked,
+      waiting: why && {
+        why,
+        text: folded ? foldedText(folded) : null,
+        // 친구가 있어야 하는 게임에서 모두 끊겼으면 내보내도 시작할 수 없다
+        friends: blocked ? [] : friends,
+      },
+    });
+  };
+
   const syncLobby = (l: LobbyState) => {
     setLobby(l);
-    if (isHost)
-      useRematch.setState({
-        blocked:
-          game.needsFriend === true &&
-          !l.seats.some((s) => s.kind === "guest" && s.connected),
-      });
+    if (session.host) syncRematch(session.host, l);
     useStore.getState().setSeatNames(seatNamesOf(l));
     useStore.setState({ offlineSeats: offlineSeatsOf(l) });
     if (game.fair)
@@ -456,6 +472,7 @@ export function RoomScreen<
   ) => {
     // 앞 게임이나 나누다 멈춘 게임의 부정 알림·섞는 중 표시는 새 게임에 남기지 않는다. 들은 문제는 채팅에 남는다.
     useFairBar.getState().clearRound();
+    useRematch.setState({ waiting: null });
     game.attach(match, {
       seatNames: seatNamesOf(host.lobby()),
       stats: statsFor(host.gameNo),
@@ -483,7 +500,11 @@ export function RoomScreen<
         attachHost(host, match);
       }
     } catch (e) {
-      useStore.setState({ notice: e instanceof Error ? e.message : String(e) });
+      // 친구가 빠져 시작하지 못한 까닭은 결과 화면의 단추 아래(`RematchFriends`)에 보인다
+      if (!(e instanceof FoldedStart))
+        useStore.setState({
+          notice: e instanceof Error ? e.message : String(e),
+        });
     } finally {
       useRematch.setState({ busy: false });
     }
@@ -546,6 +567,7 @@ export function RoomScreen<
           role: "host",
           busy: false,
           start: () => void rematch(host),
+          kick: (seat) => host.kick(seat),
         });
         host.onLobby(syncLobby);
         setHostingRoom(gameId, roomCode);
@@ -905,16 +927,7 @@ export function RoomScreen<
                         ? "들어옴"
                         : "연결 끊김"}
                     {isHost && s.kind === "guest" && (
-                      <button
-                        type="button"
-                        onClick={() => session.host?.kick(s.seat)}
-                        className={cn(
-                          HIT_AREA,
-                          "rounded bg-white/10 px-1.5 py-0.5 hover:bg-red-500/60",
-                        )}
-                      >
-                        내보내기
-                      </button>
+                      <KickButton onClick={() => session.host?.kick(s.seat)} />
                     )}
                   </span>
                 </div>
