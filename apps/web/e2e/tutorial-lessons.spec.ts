@@ -17,6 +17,7 @@ import { friendWhoLesson } from "../src/tutorial/friend-lessons";
 import { LEAD_LESSON_ID, leadLesson } from "../src/tutorial/lead-lessons";
 import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
+import { POWER_LESSON_ID, powerLesson } from "../src/tutorial/power-lessons";
 import { ROOM_RULES_LESSON_ID } from "../src/tutorial/room-rules-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { SEAT_LESSON_ID } from "../src/tutorial/seat-lessons";
@@ -158,6 +159,7 @@ const SUIT_LINES: Record<string, string> = {
   "야당의 기루다부터 빼기": "앞에서 본 판의",
   "같은 편이 이기면 점수 싣기": "앞에서 본 판이에요.",
   "지는 턴에 버릴 카드": "이 판의 기루다는",
+  "조커콜이 하는 일 두 가지": "선이 조커콜 카드를 내며",
   "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
   "남에게 없는 무늬": "지호만 더 가지고",
   "마지막까지 남길 낮은 카드": "이 판은 내가 선이고",
@@ -214,6 +216,7 @@ const optionButton = (page: Page, option: string) =>
 const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: leadLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: ruffLesson() },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: powerLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: countLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: voidLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: oddsLesson() },
@@ -252,14 +255,17 @@ async function finishRecordLesson(
     // 점수로 따지는 설명과 문제는 턴 기록 대신 점수판을 보인다
     const board = step.kind !== "mission" && step.scene !== undefined;
     if (board) await expect(page.locator("[data-scene]")).toBeVisible();
-    // 글로만 된 설명 쪽(NO_TABLE), 점수판을 보이는 쪽, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)과 마이티 첫 턴을
-    // 다루는 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
+    // 글로만 된 설명 쪽(NO_TABLE), 점수판을 보이는 쪽, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)과 마이티 첫
+    // 턴이나 센 카드의 규칙을 다루는 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
     const table = !(
       board ||
       (step.kind === "explain" && NO_TABLE.includes(step.title)) ||
-      ([ODDS_LESSON_ID, HEARTS_ODDS_LESSON_ID, LEAD_LESSON_ID].includes(
-        lesson.id,
-      ) &&
+      ([
+        ODDS_LESSON_ID,
+        HEARTS_ODDS_LESSON_ID,
+        LEAD_LESSON_ID,
+        POWER_LESSON_ID,
+      ].includes(lesson.id) &&
         !("record" in step))
     );
     if (!table) await expect(tables).toHaveCount(0);

@@ -13,7 +13,7 @@ import {
   type Suit,
   unplayableReason,
 } from "@game/mighty-engine";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { effectFor } from "@/game/effects";
 import { mightyResultBanner } from "@/game/result-banner";
 import { botName, useCardTheme, useSettings } from "@/game/settings";
@@ -21,8 +21,6 @@ import { canAct, useGame } from "@/game/store";
 import {
   cardTipText,
   friendLabel,
-  goalLabel,
-  goalName,
   goalSlang,
   jokerCallLabel,
   jokerSuitLabel,
@@ -57,6 +55,7 @@ import {
 } from "./card-fx";
 import { FairOverlays, FairStatus, IncidentAlert } from "./FairOverlays";
 import { BAR_BUTTON } from "./GameSettingsMenu";
+import { GoalText } from "./GoalText";
 import { useHandControls } from "./hand-controls";
 import { TableOnlineAlerts } from "./OnlineAlerts";
 import { OPEN_CHIP, OpenHand } from "./OpenHand";
@@ -75,7 +74,7 @@ import { useRelayoutFade } from "./relayout";
 import { Scoreboard } from "./Scoreboard";
 import { SeatPlate } from "./SeatPlate";
 import { SettingsMenu } from "./SettingsMenu";
-import { ShortSuitText, SuitText } from "./SuitText";
+import { SuitText } from "./SuitText";
 import { SAFE_STAGE } from "./safe-area";
 import { TableBar } from "./TableBar";
 import { Term, TermProvider } from "./TermHint";
@@ -435,12 +434,12 @@ export function GameTable({
   };
 
   /** 마지막에 부른 공약. `short`면 은어를 빼 좁은 자리에 들게 한다 */
-  const lastBid = (seat: number, short = false): string | null => {
+  const lastBid = (seat: number, short = false): ReactNode => {
     if (view.phase !== "election") return null;
     const entry = [...view.election.log].reverse().find((e) => e.seat === seat);
     if (!entry) return null;
     if (!entry.bid) return "포기";
-    return short ? goalName(entry.bid) : goalLabel(entry.bid, n);
+    return <GoalText goal={entry.bid} playerCount={n} short={short} />;
   };
 
   // 세로 화면은 패널이 양옆 자리 판을 가리지 않게 자리 판 아래부터 손패 위까지 쓴다.
@@ -599,12 +598,10 @@ export function GameTable({
                     )}
                   >
                     {/* 두 줄 막대는 은어를 둘째 줄로 보낸다. 「다이아몬드 14 (넷다리)」는 단추 옆에 들지 않는다 */}
-                    <SuitText
-                      text={
-                        compactHud
-                          ? goalName(view.goal)
-                          : goalLabel(view.goal, n)
-                      }
+                    <GoalText
+                      goal={view.goal}
+                      playerCount={n}
+                      slang={!compactHud}
                     />
                   </Term>
                 ) : (
@@ -797,7 +794,7 @@ export function GameTable({
                                 : "bg-white/60",
                             )}
                           >
-                            <ShortSuitText text={openBid} />
+                            {openBid}
                           </span>
                         ),
                       }

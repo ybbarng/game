@@ -17,6 +17,7 @@ import {
   ODDS_STEP_DATA,
 } from "./odds-lessons";
 import { plainAnswer, type Quiz } from "./plain-answers-suite";
+import { POWER_RULE_DATA, POWER_STEP_DATA } from "./power-lessons";
 import { ROOM_STEP_DATA } from "./room-rules-lessons";
 import { RUFF_STEP_DATA } from "./ruff-lessons";
 import { SCORE_STEP_DATA } from "./score-lessons";
@@ -36,6 +37,8 @@ const CHECKED: readonly { has: (step: Quiz) => boolean }[] = [
   FIRST_STEP_DATA,
   LEAD_STEP_DATA,
   ODDS_STEP_DATA,
+  POWER_RULE_DATA,
+  POWER_STEP_DATA,
   ROOM_STEP_DATA,
   RUFF_STEP_DATA,
   SCORE_STEP_DATA,

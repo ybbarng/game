@@ -39,7 +39,7 @@ interface SeatPlateProps {
   ended?: boolean;
   /** 내 기기가 이 자리의 부정을 찾았다 */
   accused?: boolean;
-  bubble?: string | null;
+  bubble?: ReactNode;
   /** 포기했거나 다른 사람에게 밀린 공약 */
   bubbleDim?: boolean;
   /** 점수 카드를 글자 대신 장수로만 보인다 */
@@ -290,7 +290,7 @@ interface SeatPlateFrameProps {
   offline?: boolean;
   waiting?: boolean;
   ended?: boolean;
-  bubble?: string | null;
+  bubble?: ReactNode;
   bubbleDim?: boolean;
   children: ReactNode;
   /** 화면 읽기·시험용 이름표(예: 「민준 자리」) */
@@ -379,7 +379,11 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
               : "bg-white text-black",
           )}
         >
-          <SuitText text={props.bubble} />
+          {typeof props.bubble === "string" ? (
+            <SuitText text={props.bubble} />
+          ) : (
+            props.bubble
+          )}
         </PlateTag>
       )}
     </div>

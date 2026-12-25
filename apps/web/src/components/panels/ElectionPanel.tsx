@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { goalLabel } from "@/game/terms";
 
-import { SuitText } from "../SuitText";
+import { GoalText } from "../GoalText";
 import { TermQuestion } from "../TermHint";
 import { RichText } from "../tutorial/RichText";
 
@@ -46,13 +46,14 @@ export function ElectionPanel({
   return (
     <Panel title="공약을 정하세요" term="goal">
       <p className="text-center text-sm opacity-80">
-        <RichText
-          text={
-            current && view.election.bidder !== null
-              ? `지금 최고: ${seatName(view.election.bidder)} ${goalLabel(current, view.rules.playerCount)}`
-              : "아직 아무도 출마하지 않았어요."
-          }
-        />
+        {current && view.election.bidder !== null ? (
+          <>
+            지금 최고: {seatName(view.election.bidder)}{" "}
+            <GoalText goal={current} playerCount={view.rules.playerCount} />
+          </>
+        ) : (
+          "아직 아무도 출마하지 않았어요."
+        )}
       </p>
       {/* 낮은 화면에서 나란히 놓일 때, 폭이 모자라면(320px) 무늬와 수를 두 줄로 나눈다 */}
       <div className="panel-pair flex flex-col flex-wrap gap-3">
@@ -87,7 +88,8 @@ export function ElectionPanel({
           />
         </p>
       )}
-      <div className="flex justify-center gap-2">
+      {/* 좁은 휴대폰에서 셋이 한 줄에 안 들어가면 출마만 윗줄에 남는다 */}
+      <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
         <ActionButton
           disabled={scores.length === 0}
           onClick={() =>
@@ -95,32 +97,33 @@ export function ElectionPanel({
           }
         >
           출마{" "}
-          <SuitText
-            text={goalLabel(
-              { kiruda, score: validScore },
-              view.rules.playerCount,
-            )}
+          <GoalText
+            goal={{ kiruda, score: validScore }}
+            playerCount={view.rules.playerCount}
           />
         </ActionButton>
-        {decision.canPass && (
-          <ActionButton
-            variant="secondary"
-            className="ml-4"
-            onClick={() => onSubmit({ type: "pass" })}
-          >
-            포기
-          </ActionButton>
-        )}
-        {decision.canDealMiss && (
-          <span className="inline-flex items-center">
-            <ActionButton
-              variant="danger"
-              onClick={() => onSubmit({ type: "dealMiss" })}
-            >
-              딜미스
-            </ActionButton>
-            <TermQuestion id="dealMiss" />
-          </span>
+        {(decision.canPass || decision.canDealMiss) && (
+          <div className="flex gap-2">
+            {decision.canPass && (
+              <ActionButton
+                variant="secondary"
+                onClick={() => onSubmit({ type: "pass" })}
+              >
+                포기
+              </ActionButton>
+            )}
+            {decision.canDealMiss && (
+              <span className="inline-flex items-center">
+                <ActionButton
+                  variant="danger"
+                  onClick={() => onSubmit({ type: "dealMiss" })}
+                >
+                  딜미스
+                </ActionButton>
+                <TermQuestion id="dealMiss" />
+              </span>
+            )}
+          </div>
         )}
       </div>
     </Panel>

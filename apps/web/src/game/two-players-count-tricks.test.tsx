@@ -146,10 +146,13 @@ it("은어를 켜면 공약 13을 교환 상자와 다시 보기에서 모두 �
     screen
       .getAllByRole("button", { name: /공약|확정/ })
       .map((b) => b.textContent),
-  ).toEqual(["공약 바꾸기 (지금 ♠13 (풀삽))", "♠13 (풀삽)으로 확정"]);
+  ).toEqual([
+    "공약 바꾸기 (지금 ♠\u00a013턴 (풀삽))",
+    "♠\u00a013 (풀삽)으로 확정",
+  ]);
   expect(
     mightyKit.review.describe({ type: "bid", goal }, states[0] as MatchState),
-  ).toBe("공약 ♠13 (풀삽)");
+  ).toBe("공약 ♠\u00a013 (풀삽)");
 });
 
 // 주공이 딴 것은 원래 이름표에 쌓지 않아, 「n턴 이김」은 야당의 이름표에만 뜬다
