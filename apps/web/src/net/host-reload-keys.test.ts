@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 끝까지 둔 게임에서, 방장이 판 끝에 카드를 여는 값이 참가자에게 닿기 전에 방장이 새로고침한다
+// 끝까지 둔 게임에서, 판 끝에 카드를 여는 방장의 값이 참가자에게 닿기 전에 방장이 새로고침한다
 import { expect, it } from "vitest";
 
 import { until } from "@/hwatu/fair-room-fixture";
@@ -60,7 +60,7 @@ async function openMinhwatu(): Promise<PlayableRoom> {
 
 it.each([
   ["민화투", openMinhwatu, neverComputes],
-  ["하트", () => openHearts(), neverArrives],
+  ["하트", openHearts, neverArrives],
 ] as const)(
   "%s: 다시 연 방이 카드를 여는 값을 보낸 뒤 기록을 공개하고, 문제없음이 나온다",
   async (_name, open, blocks) => {

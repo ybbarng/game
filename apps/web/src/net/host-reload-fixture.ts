@@ -43,11 +43,10 @@ export interface PlayableRoom extends ReloadRoom {
   play(done: () => boolean): Promise<void>;
 }
 
-/** `seed`를 주면 그 씨앗으로 섞는다 */
-export async function openHearts(seed?: string): Promise<PlayableRoom> {
+export async function openHearts(): Promise<PlayableRoom> {
   const store = memoryHostStore();
   const tab = reloadTab(store);
-  const room = await hearts.setup(1, tab.store, undefined, undefined, seed);
+  const room = await hearts.setup(1, tab.store);
   const { host, guests, incidents, clock } = room;
   return {
     host: host as never,
