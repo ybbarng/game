@@ -203,7 +203,7 @@ test("대기실: 참가자도 표준과 다른 규칙을 보고, 방장이 바�
   expect(await startSticks(start)).toBe(true);
   await expect(start).toBeInViewport({ ratio: 1 });
   const tabbed = await hiddenBehindStart(host, start);
-  expect(tabbed.visited).toContain("내보내기");
+  expect(tabbed.visited).toContain("철수 내보내기");
   expect(tabbed.visited).toContain("시작하기");
   expect(tabbed.hidden).toEqual([]);
   // 낮은 창(휴대폰 가로)에서는 QR·채팅을 가리지 않게 붙지 않는다

@@ -251,10 +251,9 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
     await room.end();
     const { token, secret } = room.a;
     const startFacts = room.a.keptStart;
-    // 철수가 끊긴 지 오래라 새 게임에 자리가 없고, 방장은 영희의 새 약속을 기다리다 새로고침한다.
-    room.net.disconnect("a");
+    // 철수가 스스로 나가 새 게임에 자리가 없고, 방장은 영희의 새 약속을 기다리다 새로고침한다.
+    room.a.leave();
     await until(() => room.host.lobby().seats[1]?.connected === false);
-    room.clock.advance(31_000);
     room.net.disconnect("b");
     await until(() => room.host.lobby().seats[2]?.connected === false);
     void room.host.rematch();
