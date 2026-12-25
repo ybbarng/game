@@ -475,6 +475,7 @@ export class HostRoom<
           }
         : {}),
       ...(leftEndings ? { leftEndings } : {}),
+      ...(this.lostTokens.size > 0 ? { lostTokens: [...this.lostTokens] } : {}),
       botPlan: this.botPlanMixed ? null : botPlanOf(this.kit),
       match:
         this.match && this.seed !== null
@@ -552,7 +553,7 @@ export class HostRoom<
     const leftEndings = unpackEndings(saved.leftEndings);
     for (const [i, { token, seat }] of (saved.left ?? []).entries()) {
       const { seat: _, ...ending } = leftEndings[i] ?? {
-        // 앞 게임의 끝을 남기지 못했다. 새 게임이 먼저 시작됐다고만 알린다.
+        // 앞 게임의 끝을 남기지 못했다. 그 게임을 한 사람에게는 새 게임이 먼저 시작됐다고만 알린다.
         seat,
         gameNo: this.gameNo - 1,
         commit: "",
@@ -563,6 +564,7 @@ export class HostRoom<
         ending: ending as NonNullable<GuestSeat["ending"]>,
       });
     }
+    for (const token of saved.lostTokens ?? []) this.lostTokens.add(token);
     this.commitments = saved.commitments;
     const resumed = saved.match;
     // 시작만 알리고 새로고침했어도 참가자는 앞 화면의 판 번호를 들었다.
@@ -1239,10 +1241,14 @@ export class HostRoom<
     }
   >();
 
+  /** 확인할 앞 게임 없이 자리를 잃은 사람의 자리 토큰. 돌아오면 다음 게임에 부를 사람인지 이것으로 안다 */
+  private readonly lostTokens = new Set<string>();
+
   private leaveBehind(seat: number, guest: GuestSeat): void {
     this.vacate(seat);
     if (!guest.ending) {
-      if (guest.peerId) this.send({ t: "full" }, guest.peerId);
+      this.lostTokens.add(guest.token);
+      if (guest.peerId) this.sayFull(guest.peerId);
       return;
     }
     this.leftBehind.set(guest.token, { seat, ending: guest.ending });
@@ -1254,7 +1260,7 @@ export class HostRoom<
     const left = this.leftBehind.get(token);
     if (!left) return;
     left.peerId = peerId;
-    this.send({ t: "full" }, peerId);
+    this.sayFull(peerId);
   }
 
   /** 이 연결에 지금까지 부른 것을 다 보내면 부른다. 도중에 끊기면 부르지 않는다 */
@@ -1291,7 +1297,8 @@ export class HostRoom<
           all ||
           this.clock.now() - started > this.recommitTimeoutMs
         ) {
-          // 부른 사람은 한 번만 기다린다
+          // 불러도 답하지 않은 연결은 다시 청할 때까지 부르지 않는다. 한 판 더마다 끝까지 기다리게 된다.
+          for (const peerId of this.called) this.returners.delete(peerId);
           this.called.clear();
           resolve();
         } else setTimeout(check, 20);
@@ -2345,15 +2352,26 @@ export class HostRoom<
     peerId: string,
     nonce: string | null,
   ): Promise<true> {
-    if (nonce === null) {
-      this.send({ t: kind }, peerId);
-      return true;
-    }
-    const proof = await this.prove(peerId, (dtls) =>
-      refusalStatement({ game: this.kit.id, nonce, peerId, kind, dtls }),
-    );
-    if (!this.gone.has(peerId)) this.send({ t: kind, proof }, peerId);
+    const proof =
+      nonce === null
+        ? undefined
+        : await this.prove(peerId, (dtls) =>
+            refusalStatement({ game: this.kit.id, nonce, peerId, kind, dtls }),
+          );
+    if (this.gone.has(peerId)) return true;
+    const signed = proof ? { proof } : {};
+    if (kind === "full") this.sayFull(peerId, signed);
+    else this.send({ t: kind, ...signed }, peerId);
     return true;
+  }
+
+  /** 자리가 없다고 알린다. 다음 게임에 부를 사람이면 그것도 알린다 */
+  private sayFull(
+    peerId: string,
+    signed: { proof?: { key: string; sig: string } } = {},
+  ): void {
+    const again = this.returners.has(peerId) ? { again: true as const } : {};
+    this.send({ t: "full", ...signed, ...again }, peerId);
   }
 
   /**
@@ -2362,12 +2380,21 @@ export class HostRoom<
    */
   private async onJoin(...request: JoinRequest): Promise<void> {
     const [peerId, , proof, , , , , returns] = request;
+    // 자리가 없다고 답할 때 다음 게임에 부를지 함께 알린다.
+    if (returns && (await this.lostSeat(proof)) && !this.gone.has(peerId))
+      this.returners.add(peerId);
     while (!(await this.answerJoin(...request)));
     this.called.delete(peerId);
-    // 토큰이 있으면 앞서 앉은 적이 있다
-    const satBefore = proof !== null || this.seatOf(peerId) !== null;
-    if (returns && satBefore && !this.gone.has(peerId))
-      this.returners.add(peerId);
+    if (returns && this.seatOf(peerId) !== null) this.returners.add(peerId);
+  }
+
+  /** 자리를 잃은 사람의 토큰으로 만든 증명인가 */
+  private async lostSeat(proof: string | null): Promise<boolean> {
+    if (proof === null) return false;
+    const me = this.transport.selfId;
+    for (const token of [...this.lostTokens, ...this.leftBehind.keys()])
+      if ((await tokenProof(token, me)) === proof) return true;
+    return false;
   }
 
   /** 이 방에 앉은 적이 있고 부르면 다시 청하는 연결 */
@@ -2471,11 +2498,13 @@ export class HostRoom<
     for (const [token, left] of this.leftBehind)
       if (await matches(token)) {
         // 다음 게임을 시작하기 전이면 같은 토큰으로 다시 앉힌다. 앞 게임의 끝부터 듣고 새 약속을 낸다. 접은 게임은 그것을
-        // 아는 화면만 앉힌다.
+        // 아는 화면만 앉힌다. 앞 게임의 끝을 남기지 못했으면 앉혀도 새 약속을 내지 못해 앉히지 않는다.
+        const missed = left.ending.commit === commitHash;
+        const maySit = (folds || !left.ending.folded) && (missed || !used);
+        // 불러도 앉지 못한다.
+        if (!maySit) this.returners.delete(peerId);
         const comesBack = () =>
-          (folds || !left.ending.folded) && !this.told
-            ? this.freeSeat()
-            : undefined;
+          maySit && !this.told ? this.freeSeat() : undefined;
         const seat = comesBack();
         const welcome = await this.welcome(
           peerId,
@@ -2499,8 +2528,7 @@ export class HostRoom<
           this.leftBehind.delete(token);
           this.names.set(seat, name.trim().slice(0, 12) || "손님");
           this.guests.set(seat, guest);
-          const missed = left.ending.commit === commitHash;
-          if (!missed && !used) this.recommitted(guest, commitHash);
+          if (!missed) this.recommitted(guest, commitHash);
           this.seatAgain(
             peerId,
             seat,
@@ -2511,9 +2539,8 @@ export class HostRoom<
           return true;
         }
         // 약속이 앞 게임 것이 아니면 그 게임의 끝은 이미 받아 검증했다.
-        const missed =
-          left.ending.commit === commitHash ? left.ending.messages : [];
-        this.sendEnding(peerId, welcome, { ...left.ending, messages: missed });
+        const messages = missed ? left.ending.messages : [];
+        this.sendEnding(peerId, welcome, { ...left.ending, messages });
         this.sayStartedWithout(peerId, token);
         return true;
       }

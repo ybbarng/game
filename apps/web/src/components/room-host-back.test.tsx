@@ -164,6 +164,19 @@ describe("방 화면: 대기실에서 방장과 끊기면", () => {
     expect(useRematch.getState().role).toBe("guest");
   });
 
+  it.each([
+    { what: "부르는 방장이면 다시 앉을 수 있다고 알린다", again: true },
+    { what: "부르지 않는 예전 방장이면 알리지 않는다", again: false },
+  ])("첫 게임에 함께하지 못했을 때, 다음 게임에 $what", async ({ again }) => {
+    const { host, screen } = await sit();
+    const { transport } = host as unknown as {
+      transport: { send(message: object, to: string): void };
+    };
+    transport.send({ t: "full", ...(again ? { again } : {}) }, "guest");
+    await until(() => screen.queryByText(/자리가 다 찼거나/) !== null, "거절");
+    expect(screen.queryByText(/다시 앉을 수 있어요/) !== null).toBe(again);
+  });
+
   it("내 인터넷이 끊긴 것이면 방장이 나갔다고 하지 않는다", async () => {
     const { screen } = await sit();
     window.dispatchEvent(new Event("offline"));

@@ -26,6 +26,7 @@ import {
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
 import { FRIEND_NEEDED } from "@/components/RematchFriends";
+import { SEAT_AGAIN } from "@/components/RoundEndButtons";
 import { watchLateChange } from "@/components/rules/late-change";
 import { RuleDiffList } from "@/components/rules/RuleDiffList";
 import { ruleChange } from "@/components/rules/rule-change";
@@ -367,6 +368,7 @@ export function RoomScreen<
   });
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const seatAgain = useRematch((s) => s.again);
   /** 방장 공개 열쇠 지문. 초대 링크에 넣는다 */
   const [fingerprint, setFingerprint] = useState<string | null>(null);
   const isHost = roomFromUrl === null;
@@ -671,8 +673,9 @@ export function RoomScreen<
           cleared?.();
           cleared = null;
         };
-        guest.on("full", () => {
+        guest.on("full", (again) => {
           setPhase("full");
+          useRematch.setState({ again });
           loseSeat("left");
         });
         guest.on("kicked", () => {
@@ -683,7 +686,7 @@ export function RoomScreen<
         guest.on("hostLeft", (why) => {
           useStore.setState({ hostLeft: why, reconnecting: false });
           // 방장이 나갔으니 한 판 더를 기다리지 않는다.
-          useRematch.setState({ role: null });
+          useRematch.setState({ role: null, again: false });
         });
         // 한 판 더: 앞 게임 검증을 마치고 새 게임을 기다린다. 다음 첫 화면을 새 대국으로 붙인다.
         guest.on("rematch", (_gameNo, problem, folded) => {
@@ -1024,6 +1027,7 @@ export function RoomScreen<
         {phase === "full" && (
           <p className="text-center text-sm">
             자리가 다 찼거나 이미 시작한 방이에요.
+            {seatAgain && ` ${SEAT_AGAIN}`}
           </p>
         )}
         {phase === "kicked" && (

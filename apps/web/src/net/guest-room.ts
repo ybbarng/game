@@ -635,7 +635,8 @@ export interface GuestEvents<
   seat: (seat: number, token: string) => void;
   match: (match: RemoteMatch<View, ActionT, Event>) => void;
   rejected: (error: string) => void;
-  full: () => void;
+  /** `again`이면 이어져 있는 동안 방장이 다음 게임에 부른다 */
+  full: (again: boolean) => void;
   kicked: () => void;
   chat: (message: ChatMessage) => void;
   report: (report: AuditReport) => void;
@@ -972,7 +973,7 @@ export class GuestRoom<
       !this.match
     ) {
       this.leave();
-      for (const l of this.listeners.full) l();
+      for (const l of this.listeners.full) l(false);
       return;
     }
     this.keepStart(told);
@@ -2646,7 +2647,8 @@ export class GuestRoom<
         await this.removedByHost(REMOVED.leftBehind);
         // 그사이 방장이 불러 다시 청했으면(`comeBack`) 그 답을 따른다.
         if (this.nonces.get(from) !== asked) return;
-        for (const l of this.listeners.full) l();
+        for (const l of this.listeners.full)
+          l(message.again === true && this.token !== null);
         break;
       }
       case "comeBack":
