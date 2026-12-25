@@ -804,6 +804,10 @@ const dealMissKinds = (rules: RuleSet) =>
 export const NO_RULE_ANSWER = new Map<string, string>([
   ["정석대로라면 프렌드를", "흔히 고르는 요령이고, 낼 수 있는지는 묻지 않는다"],
   [COMBO_QUESTION, "카드 두 장을 고르는 가짓수다"],
+  [
+    "평균해서 주공의 돈이 더 많았던 쪽",
+    "물음이 말한 판의 결과이고, 바로 앞 설명이 표준 규칙으로 뒀다고 밝힌다(답은 no-trump-lessons.test.ts가 기록과 견준다)",
+  ],
 ]);
 
 /** 물음이 말한 값이 표준 규칙과 다른 방이면 NotPlayed */

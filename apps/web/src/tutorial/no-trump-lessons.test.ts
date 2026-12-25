@@ -11,10 +11,12 @@ import {
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
+import { shownMoney } from "@/game/shown-money";
 import { cardLabel } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders, slotFaults } from "./answer-slots";
+import { dealtHand } from "./bid-cells-suite";
 import {
   type AnsweredScene,
   CARD,
@@ -49,6 +51,10 @@ import {
   NO_TRUMP_MIXED,
   type NoTrumpConcept,
 } from "./no-trump-boards";
+import { BID_HANDS, type BidHandId } from "./no-trump-hands";
+import HANDS_RECORD_A from "./no-trump-hands-a.json";
+import HANDS_RECORD_B from "./no-trump-hands-b.json";
+import { NEARBY, type NearbyId, NO_TRUMP_HANDS } from "./no-trump-hands-suite";
 import {
   aloneInSuit,
   canRun,
@@ -56,12 +62,35 @@ import {
   noTrumpBlindMoves,
 } from "./no-trump-ideas-suite";
 import {
+  bidOptions,
+  CLOSE_WINS,
   DEALS,
   type Deal,
+  NO_TRUMP_BID_DATA,
   NO_TRUMP_DATA,
   NO_TRUMP_LESSON_ID,
+  NO_TRUMP_MEASURED,
   NO_TRUMP_MONEY_DATA,
 } from "./no-trump-lessons";
+import PAIRS_A from "./no-trump-pairs-a.json";
+import PAIRS_B from "./no-trump-pairs-b.json";
+import {
+  noTrumpHandsSourceCount,
+  noTrumpHandsSourceHash,
+  noTrumpPairsSourceCount,
+  noTrumpPairsSourceHash,
+} from "./no-trump-pairs-hash-suite";
+import {
+  type FreeCount,
+  type FreeKind,
+  moneyStats,
+  NO_TRUMP_IDS,
+  NO_TRUMP_PAIRS,
+  type NoTrumpId,
+  type NoTrumpPair,
+  richerSide,
+  shapeOf,
+} from "./no-trump-pairs-suite";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
 import { mightyIn } from "./power-ideas-suite";
 import { dealPays, moneyAnswer } from "./rule-answers-suite";
@@ -89,6 +118,17 @@ const MONEY = STEPS.flatMap((s) => {
   const data = NO_TRUMP_MONEY_DATA.get(s);
   return s.kind === "quiz" && data ? [[data.payer, s, data] as const] : [];
 });
+
+interface PairsRecord {
+  source: string;
+  free: { counts: Record<FreeKind, FreeCount> };
+  pairs: Record<NoTrumpId, NoTrumpPair[]>;
+}
+interface HandsRecord {
+  source: string;
+  hands: Record<BidHandId, NoTrumpPair[]>;
+  nearby: Record<NearbyId, NoTrumpPair[]>;
+}
 
 /** 수순 글의 카드를 낸 차례로 */
 const movesIn = (line: string) => line.split(" ").filter((c) => c !== "/");
@@ -462,6 +502,308 @@ describe("돈이 커지는 판을 고르는 문제", () => {
     const few = { ...lost, points: same(3) };
     expect(dealPays(few, "usual", back)).toBe(2 * dealPays(few, "usual"));
     expect(dealPays(lost, "usual", back)).toBe(dealPays(lost, "usual"));
+  });
+});
+
+describe("무엇을 부를까", () => {
+  const [A, B] = [PAIRS_A, PAIRS_B] as unknown as [PairsRecord, PairsRecord];
+  const [HANDS_A, HANDS_B] = [HANDS_RECORD_A, HANDS_RECORD_B] as unknown as [
+    HandsRecord,
+    HandsRecord,
+  ];
+  const both = (id: NoTrumpId) => [...A.pairs[id], ...B.pairs[id]];
+  const BIDS = STEPS.flatMap((s) => {
+    const problem = NO_TRUMP_BID_DATA.get(s);
+    return s.kind === "quiz" && problem
+      ? [[problem.hand, problem, s] as const]
+      : [];
+  });
+  const page = (title: string) => {
+    const step = STEPS.find((s) => s.kind === "explain" && s.title === title);
+    if (step?.kind !== "explain") throw new Error(`설명 쪽이 없다: ${title}`);
+    return { text: step.body.join("\n"), table: step.table };
+  };
+  const FLAT = page("노기루다가 나았던 패");
+  const LONG = page("긴 무늬는 기루다로");
+  const ALONE = page("노프렌드가 드문 까닭");
+  /** 뒤 갈래의 돈이 더 많았던 판 */
+  const backRicher = (pairs: readonly NoTrumpPair[]) =>
+    pairs.filter((p) => p[4] > p[3]).length;
+  const frontRicher = (pairs: readonly NoTrumpPair[]) =>
+    pairs.filter((p) => p[3] > p[4]).length;
+
+  it("기록은 지금 소스 지문으로 만든 것이다(다르면 no-trump-pairs·no-trump-hands.strength.ts를 GROUP=a·b와 UPDATE=1로 다시 돌린다. 본 재기의 수가 그대로면 restamp.strength.ts)", () => {
+    expect(noTrumpPairsSourceCount()).toBeGreaterThan(30);
+    expect(noTrumpHandsSourceCount()).toBe(2);
+    for (const record of [A, B]) {
+      expect(record.source).toBe(noTrumpPairsSourceHash());
+      expect(Object.keys(record.pairs)).toEqual(NO_TRUMP_IDS);
+      for (const pairs of Object.values(record.pairs))
+        expect(pairs).toHaveLength(NO_TRUMP_PAIRS.rounds);
+    }
+    for (const record of [HANDS_A, HANDS_B]) {
+      expect(record.source).toBe(noTrumpHandsSourceHash());
+      expect(Object.keys(record.hands)).toEqual(Object.keys(BID_HANDS));
+      expect(Object.keys(record.nearby)).toEqual(Object.keys(NEARBY));
+      for (const pairs of [
+        ...Object.values(record.hands),
+        ...Object.values(record.nearby),
+      ])
+        expect(pairs).toHaveLength(NO_TRUMP_HANDS.rounds);
+    }
+  });
+
+  it("표에 쓴 이긴 판·런·돈은 기록을 센 것과 같다", () => {
+    for (const [id, said] of Object.entries(NO_TRUMP_MEASURED)) {
+      const { front, back } = moneyStats(both(id as NoTrumpId));
+      for (const [arm, { won, runs, money }] of [
+        [said.front, front],
+        [said.back, back],
+      ] as const)
+        expect(arm, id).toEqual({
+          won,
+          runs,
+          money: Math.round(shownMoney(money)),
+        });
+    }
+    const row = (
+      name: string,
+      { won, runs, money }: { won: number; runs: number; money: number },
+    ) => [
+      name.replace("장 ", "장\xa0"),
+      `${won}`,
+      `${runs}`,
+      money > 0 ? `+${money}` : `−${-money}`,
+    ];
+    const m = NO_TRUMP_MEASURED;
+    expect(FLAT.table?.rows).toEqual([
+      row("노기루다", m.flatHigh.front),
+      row("기루다", m.flatHigh.back),
+    ]);
+    expect(LONG.table?.rows).toEqual([
+      row("1장 이하, 노기루다", m.longAlone.front),
+      row("1장 이하, 기루다", m.longAlone.back),
+      row("2장 이상, 노기루다", m.longBack.front),
+      row("2장 이상, 기루다", m.longBack.back),
+    ]);
+    expect(ALONE.table?.rows).toEqual([
+      row("6장 이상, 없음", m.friendLong.front),
+      row("6장 이상, 있음", m.friendLong.back),
+      row("5장 이하, 없음", m.friendShort.front),
+      row("5장 이하, 있음", m.friendShort.back),
+    ]);
+    for (const { table } of [FLAT, LONG, ALONE])
+      expect(table?.caption).toContain(
+        `공약 13으로 ${2 * NO_TRUMP_PAIRS.rounds}판씩`,
+      );
+  });
+
+  it("어느 쪽 돈이 더 많았다는 말은 두 묶음이 모두 뚜렷한 자리에만 쓴다. 공약 15는 뚜렷하지 않아 말하지 않는다", () => {
+    const side = (id: NoTrumpId) => richerSide(A.pairs[id], B.pairs[id]);
+    expect(side("flatHigh")).toBe("front");
+    for (const id of [
+      "longBack",
+      "longAlone",
+      "friendLong",
+      "friendShort",
+    ] as const)
+      expect(side(id), id).toBe("back");
+    expect(side("longBack15")).toBeNull();
+    // 글이 말하는 쪽도 그렇다
+    expect(FLAT.text).toContain(
+      "네 장 이하인 패는 노기루다로 했을 때 주공의 돈이 더 많았어요.",
+    );
+    expect(LONG.text).toContain(
+      "그 무늬를 기루다로 했을 때 주공의 돈이 더 많았어요.",
+    );
+    expect(ALONE.text).toContain("프렌드를 불렀을 때 주공의 돈이 더 많았어요.");
+    expect(page("한눈에 정리").text).toContain(
+      "**공약 13에서** 긴 무늬 없이 A·K·조커가 다섯 장 이상이면 평균은 노기루다가 나았어요. A와 K가 있는 여섯 장 이상의 무늬는 기루다로 하는 쪽이, 프렌드는 부르는 쪽이 나았어요.",
+    );
+    for (const { text, table } of [FLAT, LONG, ALONE])
+      expect(`${text} ${table?.caption} ${table?.note}`).not.toContain(
+        "공약 15",
+      );
+  });
+
+  it("설명이 말하는 까닭과 드문 정도는 기록과 같다", () => {
+    const m = NO_TRUMP_MEASURED;
+    const n = 2 * NO_TRUMP_PAIRS.rounds;
+    for (const [text, said] of [
+      [FLAT.text, "이긴 판은 조금 적었지만"],
+      [LONG.text, "노기루다로도 대부분 이겼어요"],
+      [LONG.text, "절반이 런이었어요"],
+      [LONG.text, "되찾기 어려워서 진 판이 많았어요"],
+      [ALONE.text, "이긴 판과 런이 모두 줄었어요"],
+    ] as const)
+      expect(text).toContain(said);
+    // 「이긴 판은 조금 적었지만」
+    expect(m.flatHigh.front.won).toBeLessThan(m.flatHigh.back.won);
+    expect(m.flatHigh.back.won - m.flatHigh.front.won).toBeLessThan(n * 0.05);
+    // 「노기루다로도 대부분 이겼어요」, 「절반이 런이었어요」, 되찾을 카드가 한 장 이하면 「진 판이 많았어요」
+    expect(m.longBack.front.won / n).toBeGreaterThan(0.8);
+    expect(m.longBack.back.runs / n).toBeCloseTo(0.5, 1);
+    expect(m.longAlone.front.won / n).toBeLessThan(0.6);
+    for (const id of ["friendLong", "friendShort"] as const) {
+      expect(m[id].front.won).toBeLessThan(m[id].back.won);
+      expect(m[id].front.runs).toBeLessThan(m[id].back.runs);
+    }
+    // 맞는 패 하나가 나올 때까지 본 패의 수
+    const every = (id: NoTrumpId) =>
+      (["a", "b"] as const)
+        .map(
+          (g, i) =>
+            ([A, B][i]?.pairs[id].at(-1)?.[0] as number) -
+            NO_TRUMP_PAIRS.firstSeed[g] +
+            1,
+        )
+        .reduce((a, b) => a + b, 0) / n;
+    expect(FLAT.text).toContain("150번에 한 번쯤");
+    expect(every("flatHigh")).toBeGreaterThan(140);
+    expect(every("flatHigh")).toBeLessThan(165);
+    // 긴 무늬는 「대부분 선을 되찾을 카드가 한 장 이하」
+    expect(every("longBack")).toBeGreaterThan(20 * every("longAlone"));
+    // 고수끼리 선거부터 둔 판
+    const free = [A, B].map((r) => r.free.counts);
+    const total = (kinds: FreeKind[]) =>
+      free.flatMap((c) => kinds.map((k) => c[k][0])).reduce((a, b) => a + b, 0);
+    expect(ALONE.text).toContain(
+      `선거부터 둔 ${(2 * NO_TRUMP_PAIRS.free).toLocaleString("ko-KR")}판에서도 노프렌드는 ${total(["노프렌드", "둘 다"])}판뿐`,
+    );
+  });
+
+  it("표 아래 줄은 반대로 나온 판의 수를 말하고, 해요체 마침표 문장이다", () => {
+    const notes = [FLAT, LONG, ALONE].map((p) => p.table?.note ?? "");
+    expect(notes[0]).toContain(
+      `${2 * NO_TRUMP_PAIRS.rounds}판 가운데 ${backRicher(both("flatHigh"))}판은 기루다로`,
+    );
+    expect(notes[1]).toContain("세 판에 한 판쯤은 노기루다로");
+    for (const id of ["longBack", "longAlone"] as const)
+      expect(frontRicher(both(id)) / both(id).length).toBeCloseTo(1 / 3, 1);
+    expect(notes[2]).toContain(
+      `${2 * NO_TRUMP_PAIRS.rounds}판 가운데 ${frontRicher(both("friendLong"))}판이 혼자`,
+    );
+    for (const note of notes) expect(note).toContain("패마다 다를 수 있어요.");
+    const captions = [FLAT, LONG, ALONE].map((p) => p.table?.caption ?? "");
+    expect(toneProblems([...notes, ...captions])).toEqual([]);
+  });
+
+  it("긴 무늬에 A·K·조커가 다섯 장 이상인 판만 보면 어느 쪽도 뚜렷하지 않다", () => {
+    const high = ({ pairs }: PairsRecord) =>
+      [...pairs.longBack, ...pairs.longAlone].filter(
+        ([seed]) => shapeOf(dealtHand(seed).hand).high >= 5,
+      );
+    const { n, diff, se } = moneyStats([...high(A), ...high(B)]);
+    expect(n).toBeGreaterThan(100);
+    expect(Math.abs(diff)).toBeLessThan(se);
+    expect(LONG.text).toContain(
+      "A·K·조커도 다섯 장 이상이면 어느 쪽이 나은지 뚜렷하지 않았어요.",
+    );
+  });
+
+  it.each(BIDS)(
+    "%s: 네 보기 가운데 두 묶음에서 모두 뚜렷한 기록과 맞는 것은 답 하나뿐이고, 풀이의 말은 기록과 같다",
+    (id, problem, step) => {
+      const [a, b] = [HANDS_A.hands[id], HANDS_B.hands[id]];
+      const side = richerSide(a, b);
+      if (!side) throw new Error("두 묶음에서 뚜렷하지 않은 패다");
+      const stats = moneyStats([...a, ...b]);
+      const other = side === "front" ? "back" : "front";
+      const more = stats[side].won - stats[other].won;
+      // 비슷하지도, 훨씬 많지도 않은 어중간한 차이면 문제로 내지 않는다
+      const how =
+        Math.abs(more) <= CLOSE_WINS
+          ? "Close"
+          : more >= 3 * CLOSE_WINS
+            ? "More"
+            : null;
+      expect(`${side}${how}`).toBe(problem.right);
+      const options = bidOptions(problem);
+      expect(step.options[step.answer]).toBe(options[problem.right]);
+      expect([...step.options].sort()).toEqual(Object.values(options).sort());
+      expect([...(step.cards ?? [])].sort()).toEqual(
+        [...BID_HANDS[id].cards].sort(),
+      );
+      expect(step.question).toContain(`${2 * NO_TRUMP_HANDS.rounds}판씩`);
+      expect(step.question).toContain(`${CLOSE_WINS}판 안`);
+      // 풀이의 까닭도 같은 기록이다
+      if (how === "Close")
+        expect(step.explain).toContain("이긴 판 수가 비슷했어요");
+      else {
+        expect(step.explain).toContain("이긴 판과 런이 더 많아서");
+        expect(stats[side].runs).toBeGreaterThan(stats[other].runs);
+      }
+    },
+  );
+
+  it("뚜렷하지 않은 패와, 비슷한 패의 평균이 뚜렷하지 않은 패는 문제로 내지 않는다", () => {
+    expect(BIDS.map(([id]) => id)).toEqual(["flat", "long"]);
+    // 노프렌드로 할지 묻는 문제가 없는 까닭. 설명 쪽도 그렇게 말한다
+    expect(richerSide(HANDS_A.hands.alone, HANDS_B.hands.alone)).toBeNull();
+    const { cards, kiruda } = BID_HANDS.alone;
+    expect(cards).toEqual(
+      expect.arrayContaining([
+        mightyOf(RECORD_RULES, kiruda),
+        "JK",
+        `${kiruda}A`,
+      ]),
+    );
+    expect(ALONE.text).toContain(
+      "그런 패 하나만 골라 따로 재 봤을 때는 어느 쪽이 나은지 뚜렷하지 않았어요.",
+    );
+    // A·K·조커가 네 장인 패(flatFour)를 내지 않는 까닭: 서너 장인 패의 평균이 뚜렷하지 않다
+    expect(
+      richerSide(HANDS_A.nearby.flatSome, HANDS_B.nearby.flatSome),
+    ).toBeNull();
+  });
+
+  it("두 문제는 붙어 있지 않고, 바로 앞 설명이 답을 말하지 않는다", () => {
+    const before = BIDS.map(([, , step]) => STEPS[STEPS.indexOf(step) - 1]);
+    expect(before.map((s) => s?.kind === "explain" && s.title)).toEqual([
+      "긴 무늬는 기루다로",
+      "노프렌드가 드문 까닭",
+    ]);
+  });
+
+  it("문제의 패는 설명이 말한 조건에 든다", () => {
+    const shape = (id: BidHandId) => shapeOf(BID_HANDS[id].cards);
+    expect(shape("flat").length).toBe(3);
+    expect(shape("flat").high).toBe(5);
+    expect(shape("long")).toMatchObject({
+      suit: "D",
+      length: 6,
+      topped: true,
+      back: 2,
+    });
+    // 두 조건이 겹쳐 뚜렷하지 않다고 말한 자리가 아니다
+    expect(shape("long").high).toBeLessThan(5);
+    expect(shape("alone")).toMatchObject({
+      suit: BID_HANDS.alone.kiruda,
+      length: 6,
+    });
+  });
+
+  it("늘 노기루다, 늘 기루다, 센 카드가 많으면 노기루다, 정석대로 긴 무늬면 노기루다, 늘 비슷하거나 훨씬 많다고 찍으면 3분의 2 넘게 맞히지 못한다", () => {
+    const rules: Record<string, (id: BidHandId) => "front" | "back"> = {
+      "늘 노기루다": () => "front",
+      "늘 기루다": () => "back",
+      "센 카드가 셋 이상이면 노기루다": (id) =>
+        shapeOf(BID_HANDS[id].cards).high >= 3 ? "front" : "back",
+      "정석대로 긴 무늬면 노기루다": (id) =>
+        shapeOf(BID_HANDS[id].cards).length >= 6 ? "front" : "back",
+    };
+    const limit = BIDS.length * (2 / 3);
+    // 쪽만 맞혀도 맞힌 것으로 넉넉히 센다
+    for (const [name, pick] of Object.entries(rules))
+      expect(
+        BIDS.filter(([id, p]) => p.right.startsWith(pick(id))).length,
+        name,
+      ).toBeLessThanOrEqual(limit);
+    for (const how of ["Close", "More"])
+      expect(
+        BIDS.filter(([, p]) => p.right.endsWith(how)).length,
+        how,
+      ).toBeLessThanOrEqual(limit);
   });
 });
 
