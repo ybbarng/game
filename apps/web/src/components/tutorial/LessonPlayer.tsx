@@ -266,7 +266,8 @@ export function LessonPlayer<View, Event, Scenario, Action>({
               {step.record && <TrickRecordTable record={step.record} />}
               {step.room && <RuleDiffList {...step.room} />}
               {step.table && <NumberTable table={step.table} />}
-              <div className="flex flex-col gap-2">
+              {/* 쪽마다 새로 그린다. 보기 글이 같은 문제가 이어지면 단추가 그대로 쓰여 앞 문제의 정답 색이 서서히 사라지는 것이 보인다 */}
+              <div key={index} className="flex flex-col gap-2">
                 {shownOrder(step.options.length).map((i) => {
                   const option = step.options[i] as string;
                   const picked = chosen === i;

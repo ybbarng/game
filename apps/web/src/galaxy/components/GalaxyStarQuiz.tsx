@@ -27,6 +27,8 @@ export function GalaxyStarQuiz({
   const [question, setQuestion] = useState<StarQuestion>(
     () => first ?? starQuestion(),
   );
+  /** 몇째 문제인지. 보기 단추를 문제마다 새로 그린다(같은 보기가 이어지면 앞 문제의 정답 색이 사라지는 것이 보인다) */
+  const [turn, setTurn] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
   const progress = useGalaxyStarQuiz();
   const right = chosen === question.answer;
@@ -39,6 +41,7 @@ export function GalaxyStarQuiz({
   const next = () => {
     setChosen(null);
     setQuestion(starQuestion());
+    setTurn((t) => t + 1);
   };
 
   return (
@@ -69,7 +72,7 @@ export function GalaxyStarQuiz({
             <RichText text={question.question} />
           </h2>
           <GalaxySceneView scenario={question.scene} />
-          <div className="flex flex-col gap-2">
+          <div key={turn} className="flex flex-col gap-2">
             {question.options.map((option, i) => {
               const correct = i === question.answer;
               return (
