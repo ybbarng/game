@@ -203,6 +203,22 @@ describe("글", () => {
     expect(LESSON && toneProblems(lessonTexts([LESSON]).slice(1))).toEqual([]);
   });
 
+  it("평가를 묻는 표는 내가 고른 줄에만 표시가 있다(가장 큰 줄의 표시가 있고 없음으로 답이 드러나지 않는다)", () => {
+    for (const { data, step } of QUIZZES)
+      if (GRADED.includes(data.concept))
+        expect(step.table?.rows.map((row) => row[2])).toEqual(
+          step.table?.rows.map((_, i) => (i ? "" : "내가 고름")),
+        );
+  });
+
+  it("다시 추측한 설명의 표는 세 카드의 값이 모두 내려갔다", () => {
+    const { move, again } = AGAIN_SCENE;
+    const before = Object.entries(move.values);
+    expect(before).toHaveLength(3);
+    for (const [card, value] of before)
+      expect(again[card], card).toBeLessThan(value);
+  });
+
   it("표의 줄마다 칸 수가 머리글과 같다", () => {
     const tables = STEPS.flatMap((s) =>
       s.kind !== "mission" && s.table ? [s.table] : [],
