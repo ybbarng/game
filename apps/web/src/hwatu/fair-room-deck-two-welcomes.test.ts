@@ -3,30 +3,13 @@
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
 import { expect, it } from "vitest";
 
-import { type DeckMessage, deckRoom } from "./deck-room-fixture";
+import { type DeckMessage, deckRoom, lateMessages } from "./deck-room-fixture";
 import { playHwatu, until } from "./fair-room-fixture";
 
 interface Verifying {
   greeting: Map<string, number>;
   heldFromHost: Map<string, DeckMessage[]>;
   isGenuineHost(...args: unknown[]): Promise<boolean>;
-}
-
-/** 참가자가 카드를 열어 주는 메시지가 늦는다. `arrive`를 부르면 보낸 차례대로 닿는다 */
-function lateKeys(line: { send(message: DeckMessage, to?: string): void }) {
-  const send = line.send.bind(line);
-  const waiting: Parameters<typeof send>[] = [];
-  line.send = (...sent) => {
-    if (sent[0].k === "keys") waiting.push(sent);
-    else send(...sent);
-  };
-  return {
-    waiting,
-    arrive() {
-      line.send = send;
-      for (const sent of waiting) send(...sent);
-    },
-  };
 }
 
 it("환영을 확인하는 사이 다시 청해 다시 받은 더미 요청으로는 정직한 방장을 짚지 않는다", async () => {
@@ -40,7 +23,10 @@ it("환영을 확인하는 사이 다시 청해 다시 받은 더미 요청으�
     bot: minhwatuBeginnerBot,
     done: () => view().decision !== null,
   });
-  const keys = lateKeys(guest.transport as never);
+  const keys = lateMessages(
+    guest.transport as never,
+    (message) => message.k === "keys",
+  );
   guest.match?.submit(
     minhwatuBeginnerBot.decide(view() as never, { seed: 1 } as never),
   );

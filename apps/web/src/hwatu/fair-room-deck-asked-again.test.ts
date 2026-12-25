@@ -5,16 +5,29 @@ import { expect, it, vi } from "vitest";
 
 import { slowWelcome } from "@/net/slow-welcome-fixture";
 
-import { deckRoom } from "./deck-room-fixture";
+import { type DeckMessage, deckRoom, lateMessages } from "./deck-room-fixture";
 import { until } from "./fair-room-fixture";
 
 it("첫 판을 나누는 동안 다시 청해도, 첫 화면부터 더미를 연 때를 적는다", async () => {
   const room = await deckRoom();
   const join = vi.spyOn(room.guest as never, "sendJoin" as never);
+  // 참가자가 섞은 것이 늦어, 방장은 첫 판을 다 나누기 전에 환영한다
+  const shuffle = lateMessages(
+    room.guest.transport as never,
+    (message) => message.k !== undefined,
+  );
   const started = room.host.start();
   await until(() => room.guest.fair !== null, "섞기 시작");
   room.clock.advance(KEY_ASK_MS);
   expect(join).toHaveBeenCalledTimes(1);
+  const welcomed = new Promise<boolean>((resolve) => {
+    room.guest.transport.onMessage((message) => {
+      if ((message as DeckMessage).t === "welcome")
+        resolve(room.host.match === null);
+    });
+  });
+  expect(await welcomed).toBe(true);
+  shuffle.arrive();
   await started;
 
   await room.playTo(3);
