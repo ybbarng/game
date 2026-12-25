@@ -5,6 +5,13 @@ import type { ResumeState } from "@/game/local-match";
 import type { FoldedNotice, Missing } from "./folded-start";
 import { packHex, unpackHex } from "./pack-hex";
 import type { Commitment, FairMessage, Folded } from "./protocol";
+import {
+  behind,
+  dropNumber,
+  numbering,
+  type TabNumber,
+  writeNumber,
+} from "./room-number";
 
 /**
  * 방장 새로고침 이어 가기. 방장 기기는 방(참가자 토큰·비밀 값·서명 열쇠)과 진행(엔진 상태·기록·컴퓨터 난수),
@@ -58,7 +65,12 @@ export interface HostSaved {
   } | null;
   /** 한 판 더를 준비하는 동안: 아직 새 약속을 내지 않은 사람에게 보낼 앞 게임의 끝. 여럿에게 같은 것은 한 번만 남긴다 */
   endings?: SavedEndings;
-  /** 새 게임에 함께하지 못한 사람(`HostRoom.leftBehind`). 돌아와도 새 사람으로 앉히지 않는다. 없으면 없다 */
+  /** 확인할 앞 게임 없이 자리를 잃은 사람(`HostRoom.lostTokens`). 없으면 없다 */
+  lostTokens?: string[];
+  /**
+   * 새 게임에 함께하지 못한 사람(`HostRoom.leftBehind`). 그다음 게임을 시작하기 전에 돌아오면 앞 게임의 끝부터 듣고 같은
+   * 토큰으로 다시 앉는다. 없으면 없다
+   */
   left?: { token: string; seat: number }[];
   /**
    * 그 사람들에게 보낼 앞 게임의 끝. `seat`는 `left`의 자리다. 저장소가 모자라 못 남겼거나 예전 화면이 남긴 것이면 없다.
@@ -135,9 +147,32 @@ export interface HostStore {
   clear(): void;
 }
 
-/** 탭에 남긴다(sessionStorage). 같은 탭에서 새로고침할 때만 이어진다 */
-export function sessionHostStore(room: string): HostStore {
-  const key = `mighty-host-${room}`;
+const hostKey = (room: string) => `mighty-host-${room}`;
+
+function tabNumber(room: string): TabNumber {
+  try {
+    const raw = sessionStorage.getItem(hostKey(room));
+    return raw ? (JSON.parse(unpackHex(raw)) as TabNumber) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** 이 탭에 남긴 진행으로 방을 이어 가도 되는가. 방을 잡은 뒤에 다시 본다(기다리는 사이 다른 탭이 나아갔을 수 있다) */
+export function isLatestHere(room: string): boolean {
+  return !behind(room, tabNumber(room));
+}
+
+/**
+ * 탭에 남긴다(sessionStorage). 같은 탭에서 새로고침할 때만 이어진다. 진행에 번호를 매겨, 탭을 복제해도 마지막 진행을
+ * 남긴 탭만 되살린다. `hold`를 잃었으면(`RoomHold.lost`) 남긴 것을 고치지 않는다
+ */
+export function sessionHostStore(
+  room: string,
+  hold?: { readonly lost: boolean },
+): HostStore {
+  const key = hostKey(room);
+  const nextNumber = numbering(room, () => tabNumber(room));
   const fairKey = (deal: number) => `${key}-fp-${deal}`;
   /** 앞 게임의 끝(`HostSaved.leftEndings`)은 게임 하나만큼 커서 따로 두고, 자리가 모자라면 이것부터 비운다 */
   const leftKey = `${key}-left`;
@@ -173,8 +208,10 @@ export function sessionHostStore(room: string): HostStore {
       try {
         const raw = sessionStorage.getItem(key);
         if (!raw) return null;
-        const saved = JSON.parse(unpackHex(raw)) as HostSaved;
-        if (saved.v !== 1) return null;
+        const { no, shared, ...saved } = JSON.parse(
+          unpackHex(raw),
+        ) as HostSaved & TabNumber;
+        if (saved.v !== 1 || behind(room, { no, shared })) return null;
         const rawLeft = sessionStorage.getItem(leftKey);
         if (rawLeft) saved.leftEndings = JSON.parse(unpackHex(rawLeft));
         const fair = fairKeys()
@@ -192,7 +229,10 @@ export function sessionHostStore(room: string): HostStore {
         return null;
       }
     },
-    save({ leftEndings, ...saved }) {
+    save({ leftEndings, ...progress }) {
+      if (hold?.lost) return;
+      const number = nextNumber();
+      const saved = { ...progress, ...number };
       try {
         if (left !== leftEndings) {
           left = leftEndings;
@@ -201,22 +241,30 @@ export function sessionHostStore(room: string): HostStore {
           if (leftEndings) write(leftKey, leftEndings);
         }
         if (unsaved.size === 0) {
-          if (writeFirst(key, saved)) return;
+          if (writeFirst(key, saved)) {
+            writeNumber(room, number.no);
+            return;
+          }
           // 준비하는 동안 두는 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다.
           const light = saved.endings && {
             messages: [],
             seats: saved.endings.seats.map((seat) => ({ ...seat, order: [] })),
           };
-          if (light && write(key, { ...saved, endings: light })) return;
+          if (light && write(key, { ...saved, endings: light })) {
+            writeNumber(room, number.no);
+            return;
+          }
         }
         // 그래도 못 남기면 앞서 남긴 것도 지운다. 새로고침 뒤 지난 진행으로 되돌아가면 참가자가 이미 본 것과 어긋나 정직한
-        // 방장이 부정으로 보인다. 이 방은 이어 가지 못한다.
+        // 방장이 부정으로 보인다. 이 방은 이어 가지 못한다. 번호는 올려, 지난 진행이 남은 다른 탭도 이어 가지 않게 한다.
         sessionStorage.removeItem(key);
+        writeNumber(room, number.no);
       } catch {
         // 저장소를 쓸 수 없으면 남은 것도 없다.
       }
     },
     saveFair(deal, items) {
+      if (hold?.lost) return;
       try {
         if (writeFirst(fairKey(deal), items)) unsaved.delete(deal);
         else unsaved.add(deal);
@@ -225,8 +273,10 @@ export function sessionHostStore(room: string): HostStore {
       }
     },
     clear() {
+      if (hold?.lost) return;
       unsaved.clear();
       left = null;
+      dropNumber(room);
       try {
         for (const k of fairKeys()) sessionStorage.removeItem(k);
         sessionStorage.removeItem(leftKey);

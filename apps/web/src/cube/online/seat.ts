@@ -1,6 +1,13 @@
 import { sha256Hex } from "@game/baseball-engine";
 
 import type { RaceResume } from "@/net/race/types";
+import {
+  behind,
+  numbering,
+  type TabNumber,
+  writeNumber,
+} from "@/net/room-number";
+import { randomId } from "@/net/transport";
 
 /**
  * 새로고침 뒤 대결 자리 되찾기(docs/47 9-11).
@@ -82,6 +89,7 @@ export type SeatKey = "seat" | "match" | "race" | "bots";
 export interface SeatStore {
   get(key: SeatKey): string | null;
   set(key: SeatKey, value: string): void;
+  remove(key: SeatKey): void;
 }
 
 /** 방 하나의 자리 정보를 이 탭의 sessionStorage에. 탭을 닫으면 사라진다(닫은 탭 다시 열기는 브라우저가 되살린다) */
@@ -102,6 +110,184 @@ export function sessionSeatStore(room: string): SeatStore {
         // 남기지 못하면 새로고침 때 새 손님으로 들어간다
       }
     },
+    remove(k) {
+      try {
+        sessionStorage.removeItem(key(k));
+      } catch {
+        // 저장소를 쓸 수 없으면 지울 것도 없다
+      }
+    },
+  };
+}
+
+const numberKey = (room: string) => `cube.online.no.${room}`;
+
+function tabNumber(room: string): TabNumber {
+  try {
+    return JSON.parse(sessionStorage.getItem(numberKey(room)) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+/** 이 탭에 남긴 것으로 방장 자리를 이어 가도 되는가(탭을 복제했으면 마지막으로 남긴 탭만). 방을 잡은 뒤에 본다 */
+export function isLatestHost(room: string): boolean {
+  return !behind(room, tabNumber(room));
+}
+
+/**
+ * 방장이 남기는 곳. 남길 때마다 번호를 매겨 마지막으로 남긴 탭만 방을 이어 간다. `hold`를 잃었으면(`RoomHold.lost`)
+ * 남긴 것을 고치지 않는다
+ */
+export function hostSeatStore(
+  room: string,
+  hold: { readonly lost: boolean },
+): SeatStore {
+  const seats = sessionSeatStore(room);
+  const nextNumber = numbering(room, () => tabNumber(room));
+  /** 마지막에 남기지 못한 것. 있는 동안은 옛 번호로 두어, 지난 진행으로 되돌아가지 않고 새 방을 만든다 */
+  const unsaved = new Set<SeatKey>();
+  const count = () => {
+    const number = nextNumber();
+    try {
+      if (unsaved.size === 0)
+        sessionStorage.setItem(numberKey(room), JSON.stringify(number));
+    } catch {
+      // 번호를 남기지 못해도 옛 번호로 남는다.
+    }
+    writeNumber(room, number.no);
+  };
+  return {
+    get: seats.get,
+    set(k, value) {
+      if (hold.lost) return;
+      seats.set(k, value);
+      if (seats.get(k) === value) unsaved.delete(k);
+      else unsaved.add(k);
+      count();
+    },
+    remove(k) {
+      if (hold.lost) return;
+      seats.remove(k);
+      unsaved.delete(k);
+      count();
+    },
+  };
+}
+
+const guestIdKey = (room: string) => `cube.online.id.${room}`;
+
+/** 손님 탭이 쓸 자리 */
+export interface GuestSeat {
+  /** 자리마다 다른 이름. 이 이름으로 자리를 잡는다(`holdRoom`) */
+  readonly name: string;
+  /** 이 탭에 남긴 자리로 돌아가도 되는가. 자리를 잡은 뒤에 본다 */
+  isLatest(): boolean;
+  /** 이름을 방금 새로 지었다. 다른 탭이 쓸 수 없다 */
+  readonly isNew: boolean;
+  store(hold: { readonly lost: boolean }): SeatStore;
+}
+
+const guestSeatName = (id: string) => `seat-${id}`;
+
+/** 자리의 이름을 탭에 남긴다 */
+function rememberGuestId(room: string, id: string): void {
+  try {
+    sessionStorage.setItem(guestIdKey(room), id);
+  } catch {
+    // 이름을 남기지 못하면 자리도 남지 않는다
+  }
+}
+
+/**
+ * 이 탭의 손님 자리. 이름은 탭에 남아, 탭을 복제하면 같고 따로 들어온 탭이면 다르다. 이름을 남기기 전 화면이 남긴 자리면
+ * 새로 짓고 그 자리를 이어 간다
+ */
+export function guestSeat(room: string): GuestSeat {
+  let kept: string | null = null;
+  try {
+    kept = sessionStorage.getItem(guestIdKey(room));
+  } catch {
+    // 저장소를 쓸 수 없으면 남은 것도 없다
+  }
+  const id = kept ?? randomId();
+  if (kept === null) rememberGuestId(room, id);
+  const name = guestSeatName(id);
+  return {
+    name,
+    isLatest: () => kept === null || !behind(name, tabNumber(room)),
+    isNew: kept === null,
+    store: (hold) => guestSeatStore(room, name, hold),
+  };
+}
+
+/**
+ * 새 손님의 자리. 이 탭에 다른 탭이 쓰는 자리의 것이 남아 있으면, 새 자리를 처음 남길 때 비우고 시작한다. 그 전에는 읽지도
+ * 고치지도 않는다
+ */
+export function newGuestSeat(room: string): GuestSeat {
+  const id = randomId();
+  const name = guestSeatName(id);
+  return {
+    name,
+    isLatest: () => true,
+    isNew: true,
+    store(hold) {
+      const seats = guestSeatStore(room, name, hold);
+      let mine = false;
+      return {
+        get: (k) => (mine ? seats.get(k) : null),
+        set(k, value) {
+          if (!mine && !hold.lost) {
+            clearGuestSeat(room);
+            rememberGuestId(room, id);
+            mine = true;
+          }
+          if (mine) seats.set(k, value);
+        },
+        remove(k) {
+          if (mine) seats.remove(k);
+        },
+      };
+    },
+  };
+}
+
+/** 이 탭에 남긴 손님 자리를 지운다. 다음에는 새 손님으로 들어간다 */
+export function clearGuestSeat(room: string): void {
+  const seats = sessionSeatStore(room);
+  for (const k of ["seat", "match", "race", "bots"] as const) seats.remove(k);
+  try {
+    sessionStorage.removeItem(guestIdKey(room));
+    sessionStorage.removeItem(numberKey(room));
+  } catch {
+    // 저장소를 쓸 수 없으면 지울 것도 없다
+  }
+}
+
+/** 손님이 남기는 곳. 이 탭의 번호를 못 올렸으면 모든 탭이 보는 번호도 그대로 두어, 새로고침한 제 자리를 잃지 않게 한다 */
+function guestSeatStore(
+  room: string,
+  name: string,
+  hold: { readonly lost: boolean },
+): SeatStore {
+  const seats = sessionSeatStore(room);
+  const nextNumber = numbering(name, () => tabNumber(room));
+  const write = (put: () => void) => {
+    if (hold.lost) return;
+    put();
+    const number = nextNumber();
+    try {
+      sessionStorage.setItem(numberKey(room), JSON.stringify(number));
+    } catch {
+      return;
+    }
+    writeNumber(name, number.no);
+  };
+  return {
+    get: seats.get,
+    set: (k, value) => write(() => seats.set(k, value)),
+    remove: (k) => write(() => seats.remove(k)),
   };
 }
 

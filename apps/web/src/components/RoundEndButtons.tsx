@@ -1,5 +1,6 @@
 "use client";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { RematchFriends } from "@/components/RematchFriends";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
@@ -30,6 +31,9 @@ const GUEST_TAG = {
   kicked: KICKED,
 };
 
+/** 자리를 잃었지만 방장이 다음 게임에 부른다. 그때 빈자리가 없을 수도 있다 */
+export const SEAT_AGAIN = "방장이 「한 판 더」를 누르면 다시 앉을 수 있어요.";
+
 /**
  * 게임이 끝났을 때 단추. 모든 게임이 같은 이름·같은 차례로 둔다(2026-11-24 사용자 결정).
  * - 혼자 하기: 「다시 하기」(같은 규칙·단계·자리로 새 판을 바로 시작, 씨앗은 새로) · 「처음으로」(게임 첫 화면) · 「게임 목록」
@@ -59,6 +63,7 @@ export function RoundEndButtons({
   // 혼자 하기(`onRestart`가 있음)는 방 상태를 보지 않는다.
   const role = onRestart ? null : room.role;
   const again = role === "host" && room.start !== null;
+  const seatAgain = role === "left" && room.again;
   const homePrimary = !onRestart && !again;
   return (
     <>
@@ -88,9 +93,14 @@ export function RoundEndButtons({
       {role !== null && role !== "host" && (
         <span
           {...(role === "guest" ? { "data-rematch-wait": "" } : {})}
-          className="self-center break-keep text-white/70 text-xs"
+          className={cn(
+            "self-center break-keep text-center text-white/70 text-xs",
+            // 글이 길어 단추와 한 줄에 두면 단추 하나만 다음 줄로 밀린다
+            seatAgain && "w-full",
+          )}
         >
           {GUEST_TAG[role]}
+          {seatAgain && <KeepJosa text={` ${SEAT_AGAIN}`} />}
         </span>
       )}
       <button

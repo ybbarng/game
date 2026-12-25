@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   type HostSaved,
+  isLatestHere,
   packEndings,
   sessionHostStore,
   unpackEndings,
@@ -12,8 +13,11 @@ import {
 afterEach(() => {
   vi.restoreAllMocks();
   sessionStorage.clear();
+  localStorage.clear();
 });
 
+const message = { t: "fp", k: "keys", deal: 1 };
+const keys = [{ from: 1, message }] as never;
 const relay = { t: "fpRelay", items: [{ from: 1, message: { k: "keys" } }] };
 const audit = { t: "audit", reveals: [], log: [] };
 const endings = [1, 2].map((seat) => ({
@@ -56,8 +60,6 @@ function fullFor(full: (key: string, value: string) => boolean) {
 
 describe("더 남기지 못한 방", () => {
   const { endings: _, ...room } = saved();
-  const message = { t: "fp", k: "keys", deal: 1 };
-  const keys = [{ from: 1, message }] as never;
 
   it("새 진행을 남기지 못하면 지난 진행으로 되살아나지 않는다", () => {
     const store = sessionHostStore("ABCD");
@@ -96,6 +98,120 @@ describe("더 남기지 못한 방", () => {
     store.clear();
     store.save(room);
     expect(store.load()).toEqual({ saved: room, fair: [] });
+  });
+});
+
+describe("마지막 진행을 남긴 탭에서만 방을 이어 간다", () => {
+  const { endings: _, ...room } = saved();
+  const at = (gameNo: number): HostSaved => ({ ...room, gameNo });
+  const resumed = () => sessionHostStore("ABCD").load()?.saved.gameNo ?? null;
+  /** 탭 저장소를 지금 모습으로 돌려놓는 함수 */
+  function tabNow(): () => void {
+    const kept = { ...sessionStorage };
+    return () => {
+      sessionStorage.clear();
+      for (const [k, v] of Object.entries(kept)) sessionStorage.setItem(k, v);
+    };
+  }
+
+  it("새로고침한 뒤 이어 남겨도 마지막 진행이 되살아난다", () => {
+    sessionHostStore("ABCD").save(at(1));
+    sessionHostStore("ABCD").save(at(2));
+    expect(resumed()).toBe(2);
+  });
+
+  it("다른 탭이 더 나아간 방은 이어 가지 않는다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(at(1));
+    const other = tabNow();
+    store.save(at(2));
+    other();
+    expect(resumed()).toBeNull();
+    expect(isLatestHere("ABCD")).toBe(false);
+  });
+
+  it("다른 탭에서 끝낸 방은 이어 가지 않는다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(at(1));
+    const other = tabNow();
+    store.clear();
+    other();
+    expect(resumed()).toBeNull();
+  });
+
+  it("다른 탭이 진행을 남기지 못했어도 그 앞 진행으로 이어 가지 않는다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(at(1));
+    const other = tabNow();
+    fullFor((key) => key.startsWith("mighty-host-"));
+    store.save(at(2));
+    vi.restoreAllMocks();
+    other();
+    expect(resumed()).toBeNull();
+  });
+
+  it("한 번 남기지 못했어도 다시 남긴 진행은 되살아난다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(at(1));
+    let full = true;
+    fullFor((key) => full && key.startsWith("mighty-host-"));
+    store.save(at(2));
+    full = false;
+    store.save(at(3));
+    expect(resumed()).toBe(3);
+  });
+
+  it("진행은 남기고 번호를 올리기 전에 꺼졌어도 제 방을 이어 간다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(at(1));
+    fullFor((key) => key.startsWith("mighty-hosted-"));
+    store.save(at(2));
+    expect(resumed()).toBe(2);
+  });
+
+  it("앞 게임을 지우고 다시 남긴 방도 이어 간다", () => {
+    const store = sessionHostStore("ABCD");
+    store.save(at(1));
+    store.clear();
+    store.save(at(2));
+    expect(resumed()).toBe(2);
+  });
+
+  it("모든 탭이 보는 저장소에 적을 수 없으면 탭에 남긴 대로 이어 간다", () => {
+    fullFor((key) => key.startsWith("mighty-hosted-"));
+    sessionHostStore("ABCD").save(at(1));
+    expect(resumed()).toBe(1);
+  });
+
+  it("번호 없이 남긴 예전 화면의 진행도 이어 간다", () => {
+    sessionStorage.setItem("mighty-host-ABCD", JSON.stringify(at(1)));
+    expect(resumed()).toBe(1);
+  });
+
+  it("방을 놓은 페이지는 남긴 것을 고치지도 지우지도 않는다", () => {
+    const hold = { lost: false };
+    const store = sessionHostStore("ABCD", hold);
+    store.save(at(1));
+    hold.lost = true;
+    store.save(at(2));
+    store.saveFair(1, keys);
+    store.clear();
+    expect(sessionHostStore("ABCD").load()).toEqual({ saved: at(1), fair: [] });
+  });
+
+  it("새 방을 열 때 30일 넘게 지난 방의 번호만 지운다", () => {
+    const now = vi.spyOn(Date, "now");
+    const days = (n: number) => now.mockReturnValue(n * 24 * 60 * 60 * 1000);
+    days(1);
+    sessionHostStore("OLD").save(at(1));
+    days(2);
+    sessionHostStore("NEW").save(at(1));
+    days(31.5);
+    sessionHostStore("ABCD").save(at(1));
+    expect(Object.keys(localStorage).sort()).toEqual([
+      "mighty-hosted-ABCD",
+      "mighty-hosted-NEW",
+    ]);
   });
 });
 
