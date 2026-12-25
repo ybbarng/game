@@ -4,8 +4,15 @@ import { expect, it } from "vitest";
 
 import { until } from "@/hwatu/fair-room-fixture";
 
-import { SEEDED_TABLES } from "./dealing-room-fixture";
-import { playAgain, resultOf } from "./fold-start-fixture";
+import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
+import {
+  hideHostTab,
+  holdReveal,
+  hostLooks,
+  playAgain,
+  resultOf,
+  waitLonger,
+} from "./fold-start-fixture";
 import type { AuditResult } from "./guest-room";
 import { openMighty } from "./host-reload-fixture";
 import type { HostRoom } from "./host-room";
@@ -41,9 +48,11 @@ it.each(SEEDED_TABLES)(
   async ({ open }) => {
     const room = await open(2);
     const { result } = await cutAtStart(room.host, room.net, ["g0", "g1"]);
-    room.clock.advance(20_000);
+    await waitLonger(room.clock);
     room.net.reconnect("g1");
     await until(() => answered(room.host, 2), "돌아온 친구의 비밀 값");
+    await hostLooks(room.clock);
+    expect(room.host.match).toBeNull();
     room.clock.advance(9_000);
     expect(await result).toBe("시작");
     expect(room.host.lobby().seats.map((s) => s.kind)).toEqual([
@@ -55,6 +64,29 @@ it.each(SEEDED_TABLES)(
     expect(room.incidents).toEqual([]);
   },
 );
+
+it("방장 탭이 숨어 있던 사이 둘 다 돌아오면, 비밀 값이 늦은 친구도 기다린다", async () => {
+  const [table] = SEEDED_TABLES as [SeededTable];
+  const room = await table.open(2);
+  const { result } = await cutAtStart(room.host, room.net, ["g0", "g1"]);
+  await waitLonger(room.clock);
+  const showTab = await hideHostTab();
+  const late = holdReveal(room.guests[0] as never);
+  for (const id of ["g0", "g1"]) room.net.reconnect(id);
+  await until(
+    () => answered(room.host, 2) && late.sent(),
+    "둘 다 돌아와 한 명만 답함",
+  );
+  room.clock.advance(9_000);
+  showTab();
+  late.send();
+  expect(await result).toBe("시작");
+  expect(room.host.lobby().seats.map((s) => s.kind)).toEqual([
+    "host",
+    "guest",
+    "guest",
+  ]);
+});
 
 it.each([
   { name: "일반방", fair: false },

@@ -55,11 +55,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("끊긴 친구를 기다린다고 보이고, 친구가 돌아오면 함께 시작한다", async () => {
+/** 시작을 누른 바로 뒤 친구가 끊긴 대기실. `noticed`가 아니면 방장은 끊긴 것을 아직 모른다 */
+async function cutAtStart(noticed: boolean) {
   const network = new MemoryNetwork();
   net.current = network;
   const onPlaying = vi.fn();
-  const { getByRole, queryByRole, container } = render(
+  const screen = render(
     <RoomScreen
       game={heartsRoom}
       rules={WINDOWS_RULES}
@@ -68,6 +69,7 @@ it("끊긴 친구를 기다린다고 보이고, 친구가 돌아오면 함께 �
       onPlaying={onPlaying}
     />,
   );
+  const { getByRole, queryByText, container } = screen;
   fireEvent.click(getByRole("button", { name: "방 만들기" }));
   await until(() => heartsSession.host !== null, "방 만들기");
   const guest = new GuestRoom({
@@ -85,17 +87,55 @@ it("끊긴 친구를 기다린다고 보이고, 친구가 돌아오면 함께 �
     () => seat()?.textContent?.includes("들어옴") === true,
     "친구가 앉음",
   );
-
   fireEvent.click(getByRole("button", { name: "시작하기" }));
-  network.disconnect("friend");
-  await until(
-    () => queryByRole("button", { name: "끊긴 친구를 기다리는 중…" }) !== null,
-    "기다린다고 보임",
-  );
+  network.disconnect("friend", noticed ? "both" : "none");
   await until(() => heartsSession.host?.told === true, "시작을 알림");
-  expect(seat()?.textContent).toBe("지호연결 끊김내보내기");
+  const note = () => queryByText(/내보내고 다시 시작할 수 있어요\.$/);
+  return { ...screen, network, guest, seat, note, onPlaying };
+}
 
-  network.reconnect("friend");
-  await until(() => onPlaying.mock.calls.length > 0, "시작");
-  await until(() => guest.match !== null, "친구의 첫 화면");
+it("끊긴 친구를 기다린다고 보이고, 친구가 돌아오면 함께 시작한다", async () => {
+  const room = await cutAtStart(true);
+  await until(() => room.note() !== null, "할 수 있는 일");
+  room.getByRole("button", { name: "끊긴 친구를 기다리는 중…" });
+  expect(room.note()?.textContent).toBe(
+    "지호가 돌아오지 않으면 내보내고 다시 시작할 수 있어요.",
+  );
+  expect(room.note()?.closest("[data-live-box]")).not.toBeNull();
+  expect(room.seat()?.textContent).toBe("지호연결 끊김내보내기");
+
+  room.network.reconnect("friend");
+  await until(() => room.onPlaying.mock.calls.length > 0, "시작");
+  await until(() => room.guest.match !== null, "친구의 첫 화면");
+});
+
+it("끊긴 것을 아직 몰라도 답이 없으면 알리고, 내보내면 다시 시작할 수 있다", async () => {
+  const room = await cutAtStart(false);
+  expect(room.note()).toBeNull();
+  room.getByRole("button", { name: "시작하는 중…" });
+  clock.advance(9_000);
+  await until(() => room.note() !== null, "할 수 있는 일");
+  room.getByRole("button", { name: "친구를 기다리는 중…" });
+  expect(room.note()?.textContent).toBe(
+    "지호가 답하지 않으면 내보내고 다시 시작할 수 있어요.",
+  );
+
+  fireEvent.click(room.getByRole("button", { name: "지호 내보내기" }));
+  await until(
+    () => room.queryByRole("button", { name: "시작하기" }) !== null,
+    "다시 시작할 수 있음",
+  );
+  expect(room.note()).toBeNull();
+  room.getByText("지호를 내보내 게임을 시작하지 못했어요.");
+});
+
+it("친구를 기다리다 나간 방의 시작 결과는 화면에 보이지 않는다", async () => {
+  const room = await cutAtStart(true);
+  await until(() => room.note() !== null, "기다림");
+  act(() => endRoomSession(heartsSession));
+  await until(
+    () => room.queryByRole("button", { name: "시작하기" }) !== null,
+    "시작을 그만둠",
+  );
+  expect(room.queryByRole("alert")).toBeNull();
 });

@@ -451,7 +451,7 @@ export function RoomScreen<
       blocked,
       waiting: why && {
         why,
-        text: folded ? foldedText(folded) : null,
+        text: folded ? foldedText(folded) : host.silenceText,
         friends,
         waitsFor: () => host.dealingWaitsFor,
       },
@@ -789,7 +789,9 @@ export function RoomScreen<
     game.needsFriend === true && !friends.some((s) => s.connected);
   const noFriend = game.needsFriend === true && friends.length === 0;
   const folded = (isHost ? session.host : session.guest)?.foldedNotice;
-  const foldedLine = folded ? foldedText(folded) : null;
+  const silence = isHost && starting ? session.host?.silenceText : null;
+  // 게임을 시작하지 못한 까닭, 또는 답한 친구가 없어 기다리는 동안 방장이 할 수 있는 일
+  const foldedLine = folded ? foldedText(folded) : silence;
   const told = isHost && (session.host?.told ?? false);
   const title = game.title ?? {
     host: `${game.name} 방 만들기`,
@@ -973,7 +975,9 @@ export function RoomScreen<
                   {starting
                     ? friends.some((s) => !s.connected)
                       ? "끊긴 친구를 기다리는 중…"
-                      : "시작하는 중…"
+                      : silence
+                        ? "친구를 기다리는 중…"
+                        : "시작하는 중…"
                     : noFriend
                       ? FRIEND_NEEDED
                       : waitFriend

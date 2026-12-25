@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { waitLonger } from "./fold-start-fixture";
 import { type AuditResult, START_UNHEARD } from "./guest-room";
 import type { GuestMessage, HostMessage } from "./protocol";
 import {
@@ -139,18 +140,20 @@ describe("비밀 값을 낸 게임은 끝 기록을 받아야 끝난다", () => 
     const audits = auditsOf(again);
     await until(() => again.seat !== null);
     let early: boolean | null = null;
-    beforeFirstScreen(room, async () => {
+    const host = inside(room.host);
+    const wait = host.waitForReveals.bind(room.host);
+    host.waitForReveals = async () => {
+      host.waitForReveals = wait;
+      const answered = wait();
+      await waitLonger(room.clock);
       early = said.includes("reveal");
       quiet = false;
       await sayRematch(room);
       await tellStart(room);
-    });
-    const starting = room.host.start();
-    await until(() => {
-      if (early === null) room.clock.advance(100);
-      return again.match !== null;
-    });
-    await starting;
+      await answered;
+    };
+    await room.host.start();
+    await until(() => again.match !== null);
     room.host.abandon();
     await until(() => audits.length > 0);
     expect([early, audits]).toEqual([false, [{ ok: true }]]);

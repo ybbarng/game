@@ -30,9 +30,22 @@ export function foldedText({ why, name, all }: FoldedNotice): string | null {
   if (!Object.hasOwn(TEXTS, why)) return null;
   const everyone = all ? ALL_TEXTS[why] : undefined;
   if (everyone) return everyone;
-  // 이름이 「나」·「내」인 친구는 「내가 나가」로 읽힌다
-  const who = name === "나" || name === "내" ? null : name;
-  return TEXTS[why](who ?? "한 명");
+  return TEXTS[why](calledBy(name) ?? "한 명");
+}
+
+/** 글에서 부를 이름. 이름이 「나」·「내」인 친구는 「내가 나가」로 읽혀 부르지 않는다 */
+const calledBy = (name: string | null): string | null =>
+  name === "나" || name === "내" ? null : name;
+
+/** 시작을 알렸는데 아무도 답하지 않아 기다리는 동안 방장에게 보일 글 */
+export function waitingText(
+  friends: readonly { name: string; connected: boolean }[],
+): string {
+  const [first, ...others] = friends;
+  const name = others.length === 0 && first ? calledBy(first.name) : null;
+  // 끊긴 것을 아직 모르는 친구는 자리에 「들어옴」으로 보인다
+  const until = friends.some((f) => f.connected) ? "답하지" : "돌아오지";
+  return `${subj(name ?? "친구")} ${until} 않으면 내보내고 다시 시작할 수 있어요.`;
 }
 
 /** 함께 시작하려다 빠진 친구와 그 까닭 */
