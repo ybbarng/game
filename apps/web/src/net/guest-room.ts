@@ -2381,13 +2381,17 @@ export class GuestRoom<
           this.lobby &&
           !hostIsOutdated(this.lobby)
         ) {
+          const { fair } = this.lobby;
+          // 암호화방의 화면은 지난 사건(`fpHistory`)과 지금 화면으로 다시 온다.
+          const screen = (m: HostMessage<View, Event, ActionT>) =>
+            fair && m.t === "snapshot" && !m.resync;
           const again = (m: unknown) =>
             isFairMessage(m) &&
             IN_ORDER.has(m.k) &&
             fairGameOf(m) <= this.gameNo;
           this.heldFromHost.set(
             from,
-            held.filter((m, i) => i >= before || !again(m)),
+            held.filter((m, i) => i >= before || !(again(m) || screen(m))),
           );
         }
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
