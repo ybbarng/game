@@ -330,6 +330,63 @@ test(
 );
 
 test(
+  "하트: 친구가 돌아오지 않아 한 판 더가 멈추면, 가장 좁은 휴대폰에서도 까닭이 보이고 「한 판 더」가 점수를 덮지 않는다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    const host = await context.newPage();
+    const guest = await context.newPage();
+    for (const p of [host, guest]) await prepare(p);
+    await host.clock.install();
+    await host.setViewportSize({ width: 320, height: 568 });
+    // 친구가 끊기면 끝내기를 바로 고를 수 있다
+    await host.goto("/hearts?net=local&voteDelay=1");
+    await host.getByRole("button", { name: /다함께 하트/ }).click();
+    await host.getByPlaceholder("친구들에게 보일 이름").fill("방장");
+    await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+    await guest.goto(await host.locator("input[readonly]").inputValue());
+    await guest.getByPlaceholder("친구들에게 보일 이름").fill("철수");
+    await guest.getByRole("button", { name: "들어가기" }).click();
+    await expect(host.getByText("철수")).toBeVisible();
+    await host.getByRole("button", { name: "시작하기" }).click();
+    await expect(
+      host.getByRole("button", { name: "넘기기", exact: true }),
+    ).toBeVisible({ timeout: 60_000 });
+    await guest.close();
+    await host
+      .getByRole("button", { name: "그만하기", exact: true })
+      .first()
+      .click();
+
+    const again = host.getByRole("button", { name: "한 판 더" });
+    await again.click();
+    const why = host.getByText(
+      "철수가 돌아오지 않아 게임을 시작하지 못했어요.",
+    );
+    await fastForwardUntil(host, () => why.isVisible(), { step: 5_000 });
+    // 친구 줄과 까닭이 나올 때 보이는 곳으로 굴러온다
+    await expect(why).toBeInViewport({ ratio: 1 });
+    await host.screenshot({ path: info.outputPath("hearts-alone.png") });
+    // 점수표를 볼 때 단추 줄이 그 위에 떠 있지 않다
+    const scores = host.locator(".panel table").last();
+    await scores.scrollIntoViewIfNeeded();
+    const boxOf = async (part: Locator) => {
+      const { y = 0, height = 0 } = (await part.boundingBox()) ?? {};
+      return { top: y, bottom: y + height };
+    };
+    expect((await boxOf(again)).top).toBeGreaterThanOrEqual(
+      (await boxOf(scores)).bottom,
+    );
+    await again.scrollIntoViewIfNeeded();
+    await expect(again).toBeInViewport({ ratio: 1 });
+
+    await host.getByRole("button", { name: "철수 내보내기" }).click();
+    await expect(why).toHaveCount(0);
+    await again.click();
+    await fastForwardUntil(host, async () => (await again.count()) === 0);
+  },
+);
+
+test(
   "하트 배우기: 설명·퀴즈·미션으로 단원을 끝낸다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
