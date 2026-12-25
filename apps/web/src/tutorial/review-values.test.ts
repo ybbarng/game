@@ -5,9 +5,16 @@ import { fullDeck, STARTING_MONEY } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { shownMoney } from "@/game/shown-money";
-
-import { ME } from "./mighty-record";
-import { bestOf, chosenOf, gapOf, gradeIndex } from "./review-lessons";
+import { LESSONS } from "./lessons";
+import { goalOf, ME } from "./mighty-record";
+import {
+  bestOf,
+  chosenOf,
+  gapOf,
+  gradeIndex,
+  REVIEW_LESSON_ID,
+} from "./review-lessons";
+import { REVIEW_ROUNDS } from "./review-record-suite";
 import {
   choseOf,
   explained,
@@ -18,11 +25,11 @@ import {
   MOVES,
   meansOf,
   playedOf,
-  ROUNDS,
   realGrade,
   SINGLES,
   valuesOf,
 } from "./review-rounds-suite";
+import { EXAMPLE_BID } from "./review-scenes";
 
 describe("해설 값", () => {
   it.each(MOVES)(
@@ -56,23 +63,47 @@ describe("해설 값", () => {
     },
   );
 
+  it("공약의 해설은 단원이 옮긴 문장으로 차이를 말한다", () => {
+    const { round, move } = EXAMPLE_BID;
+    const played = playedOf(round);
+    const said = `포기 쪽이 평균 돈 ${gapOf(move)}만큼 나아요`;
+    const { reasons } = explained(played, indexOf(played, move));
+    expect(reasons.join(" ")).toContain(said);
+    const page = LESSONS.find((l) => l.id === REVIEW_LESSON_ID)?.steps.find(
+      (s) => s.kind === "explain" && s.title === "출마와 포기의 평가",
+    );
+    expect(page?.kind === "explain" && page.body.join(" ")).toContain(said);
+  });
+
   it.each(MOVES)("%s: 내가 그때 고른 것을 적었다", (_n, { round, move }) => {
     const played = playedOf(round);
     const { action } = played.steps[indexOf(played, move)] as {
       action: { type: string; card?: string };
     };
-    if (move.kind === "bid") expect(action.type).toBe(move.chose);
+    if (move.kind === "bid")
+      expect(action).toEqual(
+        move.called
+          ? { type: "bid", goal: goalOf(move.called) }
+          : { type: "pass" },
+      );
     else expect(choseOf(move).startsWith(action.card as string)).toBe(true);
   });
 });
 
 describe("판", () => {
-  it.each(ROUNDS)("%s: 53장을 나눠 끝까지 둔 판이다", (_n, round) => {
-    expect([...round.hands, round.kitty].join(" ").split(" ").sort()).toEqual(
-      [...fullDeck()].sort(),
-    );
-    expect(playedOf(round).end.round.result).toBeTruthy();
+  it("판 기록에는 단원이 쓰는 판만 있다", () => {
+    const used = MONEY_ROUNDS.map(([, { round }]) => `${round}`);
+    expect(Object.keys(REVIEW_ROUNDS).sort()).toEqual(used.sort());
   });
+
+  it.each(Object.entries(REVIEW_ROUNDS))(
+    "%s: 53장을 나눠 끝까지 둔 판이다",
+    (seed, round) => {
+      const cards = [...round.hands, round.kitty].join(" ").split(" ");
+      expect(cards.sort()).toEqual([...fullDeck()].sort());
+      expect(playedOf(Number(seed)).end.round.result).toBeTruthy();
+    },
+  );
 
   it.each(MONEY_ROUNDS)(
     "%s: 적어 둔 승패와 내 편과 돈은 그 판의 결과다",

@@ -87,7 +87,7 @@ const TERMS: OrderedTerm[] = [
     define: /\*\*수\*\*라고 불러요/,
   },
   { term: "복기", use: /복기/, define: /\*\*복기\*\*라고/ },
-  { term: "평가", use: /평가/, define: /그 \*\*평가\*\*가 보여요/ },
+  { term: "평가", use: /평가/, define: /내 수의 \*\*평가\*\*가 나와요/ },
   { term: "해설", use: /해설/, define: /적은 글이 \*\*해설\*\*이에요/ },
   {
     term: "평균 돈",

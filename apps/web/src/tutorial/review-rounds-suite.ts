@@ -19,6 +19,7 @@ import { mean } from "@/review/commentary";
 
 import { goalOf, ME, playAction, RECORD_RULES } from "./mighty-record";
 import { whenOf } from "./review-lessons";
+import { REVIEW_ROUNDS, type ReviewRound } from "./review-record-suite";
 import {
   AGAIN_SCENE,
   CLOSE_SCENES,
@@ -30,9 +31,7 @@ import {
   LUCK_SCENES,
   MEANING_SCENE,
   type ReviewMove,
-  type ReviewRound,
   type ReviewScene,
-  ROUND_SCENES,
   type RoundScene,
 } from "./review-scenes";
 
@@ -163,7 +162,7 @@ export const realGrade = (loss: number) =>
   MIGHTY_VERDICT_STEPS.filter((edge) => loss >= shownMoney(edge)).length;
 
 type Named<T> = [string, T];
-type OneMove = { round: ReviewRound; move: ReviewMove };
+type OneMove = { round: number; move: ReviewMove };
 const numbered = <T>(name: string, list: readonly T[]): Named<T>[] =>
   list.map((item, i) => [`${name} ${i + 1}`, item]);
 
@@ -181,7 +180,6 @@ export const SINGLES: Named<ReviewScene<ReviewMove>>[] = [
 const rounds: Named<RoundScene>[] = [
   ["설명 판", EXAMPLE_ROUND],
   ...numbered("먼저", FIRST_SCENES),
-  ...numbered("고를 판", ROUND_SCENES),
 ];
 /** 단원이 값을 적어 둔 걸음 모두 */
 export const MOVES: Named<OneMove>[] = [
@@ -192,21 +190,19 @@ export const MOVES: Named<OneMove>[] = [
     ),
   ),
 ];
-/** 단원의 판 모두 */
-export const ROUNDS: Named<ReviewRound>[] = [...SINGLES, ...rounds].map(
-  ([name, { round }]) => [name, round],
-);
-/** 판마다 적어 둔 결과 */
+/** 판마다 적어 둔 결과. 단원의 판 모두 */
 export const MONEY_ROUNDS: Named<Pick<RoundScene, "round" | "end">>[] = [
   ...SINGLES,
   ...rounds,
 ];
 
-const known = new Map<ReviewRound, Played>();
-/** 같은 판은 한 번만 둔다 */
-export function playedOf(round: ReviewRound): Played {
-  const made = known.get(round) ?? playRound(round);
-  known.set(round, made);
+const known = new Map<number, Played>();
+/** 씨앗이 가리키는 판. 같은 판은 한 번만 둔다 */
+export function playedOf(seed: number): Played {
+  const round = REVIEW_ROUNDS[seed];
+  if (!round) throw new Error(`판 기록이 없다: ${seed}`);
+  const made = known.get(seed) ?? playRound(round);
+  known.set(seed, made);
   return made;
 }
 

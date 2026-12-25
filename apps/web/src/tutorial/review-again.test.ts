@@ -18,16 +18,15 @@ import {
   GRADE_SCENES,
   LUCK_SCENES,
   type ReviewMove,
-  type ReviewRound,
 } from "./review-scenes";
 
 // 판을 고를 때는 1~5로 보았다. 시험은 파일 하나를 2초 안쪽으로 두려고 하나만 본다
 const AGAIN = 1;
-const means = (round: ReviewRound, move: ReviewMove) => {
+const means = (round: number, move: ReviewMove) => {
   const played = playedOf(round);
   return meansOf(played, indexOf(played, move), AGAIN);
 };
-const loss = (round: ReviewRound, move: ReviewMove) =>
+const loss = (round: number, move: ReviewMove) =>
   lossIn(means(round, move), choseOf(move));
 const largestAt = (ns: readonly number[]) => ns.indexOf(Math.max(...ns));
 
