@@ -1,5 +1,6 @@
 import { type GameId, track } from "@/stats/track";
 import type { DiagContext } from "./diag";
+import type { FoldSeen } from "./fold-tally";
 import type { FairSaved, GuestRoom } from "./guest-room";
 import type { HostRoom } from "./host-room";
 import { endRoomSession } from "./room-session";
@@ -91,6 +92,8 @@ interface SavedSeat {
   secret: string;
   /** 시작할 때 들은 값(`GuestRoom.keptStart`). 남기지 못했으면 없다 */
   startFacts?: StartFacts | null | undefined;
+  /** 첫 판을 나누다 접은 게임들(`GuestRoom.folds`). 이것을 남기기 전 화면이면 없다 */
+  folds?: readonly FoldSeen[];
   /** 이 자리를 준 방장의 열쇠 지문(초대 링크). 지문이 없는 링크이거나 이것을 남기기 전 화면이면 없다 */
   host?: string | undefined;
 }
