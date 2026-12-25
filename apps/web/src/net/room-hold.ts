@@ -84,6 +84,14 @@ export function holdRoom(
   });
 }
 
+/** 방금 새로 지은 이름을 잡는다. 다른 탭이 쓸 수 없는 이름이라, 브라우저가 늦게 답해도 잡지 않은 채 연다 */
+export async function holdNew(
+  name: string,
+  options?: Parameters<typeof holdRoom>[1],
+): Promise<RoomHold> {
+  return (await holdRoom(name, options)) ?? NOT_HELD;
+}
+
 /** 뒤로 가기로 되살아나면 새로고침해 처음부터 다시 잡는다. 돌려주는 함수를 부르면 그만둔다 */
 function reloadWhenBack(reload: () => void): () => void {
   const onShow = (event: PageTransitionEvent) => {
