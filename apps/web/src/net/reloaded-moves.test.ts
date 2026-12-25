@@ -156,6 +156,15 @@ async function openRoom(
       guest = enter(`guest${guests.length + 1}`, guest);
       await until(() => guest.match !== null);
     },
+    /** 새로고침하지 않고 연결만 끊긴다 */
+    goOffline: async () => {
+      net.disconnect(`guest${guests.length}`);
+      await until(() => host.lobby().seats[1]?.connected === false);
+    },
+    comeOnline: async () => {
+      net.reconnect(`guest${guests.length}`);
+      await until(() => host.lobby().seats[1]?.connected === true);
+    },
     reloadHost: async () => {
       net.disconnect("host");
       tab.reload(host);
@@ -316,6 +325,28 @@ describe("새로고침한 참가자의 행동", () => {
       ]);
     },
   );
+
+  it.each([
+    ["새로고침하는", "closeTab", "comeBack"],
+    ["끊긴", "goOffline", "comeOnline"],
+  ] as const)(
+    "%s 사이 내가 두지 않은 수가 내 것으로 기록되면 짚는다",
+    async (_when, leave, back) => {
+      const room = await openRoom(OMOK_ROOM);
+      await firstScreen(room);
+      await room.guestsTurn();
+      await room[leave]();
+      const match = room.host().match as NonNullable<AnyHost["match"]>;
+      const view = match.viewFor(1);
+      const move = OMOK_ROOM.bot.decide(view as never, { seed: 1 } as never);
+      expect(match.submitAs(1, move as never).ok).toBe(true);
+      await room[back]();
+      await room.playTo(3);
+      expect(await room.verdict()).toEqual([
+        { ok: false, reason: "기록 속 내 행동이 내가 보낸 것과 달라요." },
+      ]);
+    },
+  );
 });
 
 describe("새로고침하기 전에 한 행동이 탭에 남아 있지 않다", () => {
@@ -327,6 +358,31 @@ describe("새로고침하기 전에 한 행동이 탭에 남아 있지 않다", 
     room.closeTab();
     await room.comeBack();
     await room.playTo(2);
+    expect(await room.verdict()).toEqual([{ ok: true, unchecked: UNKNOWN }]);
+  });
+
+  it("그사이 컴퓨터가 대신 둔 수가 있어도 확인하지 못했다고 한다", async () => {
+    const room = await openRoom(OMOK_ROOM);
+    await firstScreen(room);
+    await room.playTo(1);
+    await room.guestsTurn();
+    room.store.clear();
+    room.closeTab();
+    await until(() => room.host().lobby().seats[1]?.connected === false);
+    room.clock.advance(30_000);
+    await until(() => room.log().some((e) => e.bot === true));
+    await room.comeBack();
+    expect(await room.verdict()).toEqual([{ ok: true, unchecked: UNKNOWN }]);
+  });
+
+  it("기록에 내 수가 더 적어도 확인하지 못했다고 한다", async () => {
+    const room = await openRoom(OMOK_ROOM);
+    await firstScreen(room);
+    room.closeTab();
+    const saved = room.store.load();
+    if (!saved) throw new Error("남은 것이 없다");
+    room.store.save({ ...saved, sent: [], lost: 2 });
+    await room.comeBack();
     expect(await room.verdict()).toEqual([{ ok: true, unchecked: UNKNOWN }]);
   });
 

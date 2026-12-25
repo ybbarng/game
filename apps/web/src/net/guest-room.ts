@@ -155,6 +155,14 @@ type Answer = "answered" | "silent" | "gone";
 export const UNANSWERED_END =
   "마지막에 보낸 행동이 게임이 끝나기 전에 방장에게 닿았는지 알 수 없어요.";
 
+/**
+ * 나를 기다리던 중에 끝내 내가 졌는데, 내 기기는 끊긴 줄 몰랐다. 기다리지 않고 끝내기는 방장 화면에 그 사람이 끊긴 것으로
+ * 보일 때만 나오지만, 정말 그렇게 보였는지 참가자는 알 수 없다. `outcome`은 그 게임의 결과(`GameKit.quitOutcome`)
+ */
+const endedOnMe = (
+  outcome = "나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.",
+) => `${outcome} 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.`;
+
 /** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
 export const LEFT_MIDWAY =
   "방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.";
@@ -558,6 +566,8 @@ export interface FairSaved {
   lost?: number;
   /** 게임이 끝난 뒤에 거절된 내 행동(`RemoteMatch.refusedAfterEnd`) */
   refusedAfterEnd?: string;
+  /** 끊긴 줄 모르는 채로 끝 화면을 받았다(`GuestRoom.endedHere`) */
+  endedHere?: true;
   /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
@@ -901,6 +911,8 @@ export class GuestRoom<
     this.audited = false;
     this.endedMidway = false;
     this.removed = false;
+    this.sawLive = false;
+    this.endedHere = false;
   }
 
   /**
@@ -1229,6 +1241,7 @@ export class GuestRoom<
   /** 방장과 끊겼다. 잠깐 끊겼을 수 있으니 바로 끝내지 않고, 방장이 다시 맞아 주기(`welcome`)를 기다린다 */
   private waitForHost(): void {
     this.everDisconnected = true;
+    this.sawLive = false;
     this.markClaimGap();
     this.claims?.hostLost();
     this.arrivals.breakSegment();
@@ -1717,6 +1730,10 @@ export class GuestRoom<
   private restoredRefusal: string | null = null;
   /** 마지막으로 이어진 뒤에 방장이 화면을 보냈다(방장이 대국을 가지고 있다) */
   private hostPlaying = false;
+  /** 마지막으로 이어진 뒤에 끝나지 않은 화면을 받았다 */
+  private sawLive = false;
+  /** 그렇게 이어진 채로 끝 화면을 받았다: 끝나는 동안 끊긴 줄 몰랐다 */
+  private endedHere = false;
   /** 마지막으로 이어진 뒤에 내가 행동을 보냈다 */
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
@@ -1779,6 +1796,7 @@ export class GuestRoom<
 
   private restoreMoves(saved: FairSaved | null): void {
     this.restoredRefusal = saved?.refusedAfterEnd ?? null;
+    if (saved?.endedHere) this.endedHere = true;
     this.restoredSent = (saved?.sent ?? []).map((s) =>
       typeof s === "string"
         ? { action: s, id: randomId(), screen: null, saw: null }
@@ -1802,6 +1820,7 @@ export class GuestRoom<
       ...(this.match?.refusedAfterEnd
         ? { refusedAfterEnd: this.match.refusedAfterEnd }
         : {}),
+      ...(this.endedHere ? { endedHere: true as const } : {}),
       rejections: this.match
         ? [...this.match.rejections]
         : this.restoredRejections,
@@ -2464,6 +2483,11 @@ export class GuestRoom<
         }
         // 끝 기록이 게임의 끝이다. 그 뒤에 온 화면은 기록으로 확인할 수 없어 받지 않는다.
         if (this.endHeard) return;
+        if (!this.kit.isOver(message.view)) this.sawLive = true;
+        else if (this.sawLive) {
+          this.endedHere = true;
+          this.persistFair();
+        }
         const snapshot = { view: message.view, events: message.events };
         this.noteHostRound(message.view);
         // 화면마다 온 기록 속 내 행동 수. 수가 아니면 빼고 보낸 것과 같다
@@ -3172,7 +3196,8 @@ export class GuestRoom<
       unheard !== null && this.cutOffByEnd(retired ? before : state, unheard);
     // 끝내기가 결과까지 정했으면 버려진 내 행동에 결과가 달려 있다. 방장의 답을 기다려 보고, 이어진 방장이 답하지 않으면
     // 다르다고 한다. 답을 들었어도 끝나기 전에 닿았는지는 방장만 아니 문제없다고 하지 않는다.
-    const decided = cutOff && retired && this.endDecided(before, state);
+    const forfeited = retired && this.endDecided(before, state);
+    const decided = cutOff && forfeited;
     if (!allLogged && (!cutOff || (decided && answer !== "gone")))
       return {
         ok: false,
@@ -3211,13 +3236,21 @@ export class GuestRoom<
       });
       if (problem) return { ok: false, reason: problem };
     }
+    // 진 사람은 기다리던 한 사람이다.
+    const onMe =
+      forfeited &&
+      this.endedHere &&
+      this.kit.pendingSeats(before).includes(this.seat);
+    const doubt = decided
+      ? UNANSWERED_END
+      : onMe
+        ? endedOnMe(this.kit.quitOutcome)
+        : null;
     return this.passed(
       this.endOf(log, this.kit.viewOf(state, this.seat)),
-      [
-        ...(decided ? [UNANSWERED_END] : []),
-        ...(forgotten ? [MOVES_LOST] : []),
-        ...(unchecked ? [unchecked] : []),
-      ].join(" ") || undefined,
+      [doubt, forgotten ? MOVES_LOST : null, unchecked]
+        .filter(Boolean)
+        .join(" ") || undefined,
     );
   }
 }
