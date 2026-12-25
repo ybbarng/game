@@ -48,42 +48,54 @@ const GAMES: [string, unknown, unknown][] = [
   ["마이티", mightyKit, presetRules("standard5")],
   ["원카드", onecardKit, ONECARD],
 ];
-/** 엔진이 끝내며 바꾸지만 참가자 화면은 그대로 두는 칸. 원카드 순위는 남의 손패를 알아야 센다 */
+/**
+ * 엔진이 끝내며 바꾸지만 참가자 화면은 그대로 두는 칸. 원카드 순위와 마이티 프렌드·버린 카드는 남의 손패를 알아야
+ * 안다
+ */
 const ENGINE_ONLY: Record<string, string[]> = {
   하트: ["turn"],
-  마이티: ["turn", "discarded", "history"],
+  마이티: ["turn", "discarded", "history", "friend"],
   원카드: ["result", "turnNo", "version"],
 };
 
-/** 컴퓨터가 몇 번 둔 뒤의 상태 */
-function afterSteps(kit: AnyKit, rules: unknown, steps: number): unknown {
+/** 늘 있지는 않은, 끝나면 비는 칸이 찬 장면. 두는 동안 꼭 한 번은 만나야 한다 */
+const MEETS: Record<string, (view: AnyView) => boolean> = {
+  오목: (view) => (view.forbidden as unknown[]).length > 0,
+  체스: (view) => view.check !== null,
+  민화투: (view) => view.pending !== null,
+  나이롱뽕: (view) => view.call !== null,
+};
+
+/** 컴퓨터끼리 두며 지나는 상태. 꼭 만나야 하는 장면이 있으면 그 장면까지, 없으면 스무 걸음 */
+function* scenes(kit: AnyKit, rules: unknown, met?: (v: AnyView) => boolean) {
   const bot = kit.botFor?.(0);
   const rng = createRng(3);
   let { state } = kit.createMatch(rules, 3);
-  for (let i = 0; i < steps; i++) {
+  for (let i = 0; met || i < 20; i++) {
+    yield state;
+    if (met?.(kit.viewOf(state, 0) as AnyView)) return;
     const seat = [0, 1, 2, 3, 4].find((s) => {
       const view = kit.viewOf(state, s) as AnyView | undefined;
       return view?.decision != null;
     });
-    if (seat === undefined || !bot) return state;
+    if (seat === undefined || !bot) return;
     const next = kit.step(
       state,
       seat,
       bot.decide(kit.viewOf(state, seat), rng),
     );
     if (!next.ok) throw new Error(next.error);
-    if (kit.isOver(kit.viewOf(next.state, seat))) return state;
+    if (kit.isOver(kit.viewOf(next.state, seat))) {
+      if (met) throw new Error("보려던 장면을 만나지 못했다");
+      return;
+    }
     state = next.state;
   }
-  return state;
 }
 
 describe("도중에 끝난 게임의 화면", () => {
   it.each(GAMES)("%s: 엔진이 중간에 끝낸 화면과 같다", (name, k, rules) => {
     const kit = k as AnyKit;
-    const state = afterSteps(kit, rules, 6);
-    const ended = kit.step(state, 0, kit.quitAction ?? kit.retireAction);
-    if (!ended.ok) throw new Error(ended.error);
     const engineOnly = Object.fromEntries(
       (ENGINE_ONLY[name] ?? []).map((key) => [key, "엔진만 안다"]),
     );
@@ -92,9 +104,13 @@ describe("도중에 끝난 게임의 화면", () => {
       ...(view as AnyView),
       ...engineOnly,
     });
-    for (const seat of [0, 1])
-      expect(seen(stoppedView(kit, kit.viewOf(state, seat) as never))).toEqual(
-        seen(kit.viewOf(ended.state, seat)),
-      );
+    for (const state of scenes(kit, rules, MEETS[name])) {
+      const ended = kit.step(state, 0, kit.quitAction ?? kit.retireAction);
+      if (!ended.ok) throw new Error(ended.error);
+      for (const seat of [0, 1])
+        expect(
+          seen(stoppedView(kit, kit.viewOf(state, seat) as never)),
+        ).toEqual(seen(kit.viewOf(ended.state, seat)));
+    }
   });
 });

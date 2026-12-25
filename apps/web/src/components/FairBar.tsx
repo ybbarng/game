@@ -16,7 +16,7 @@ export function FairBar({
   over,
 }: {
   me: number;
-  /** 게임이 끝났다(끊긴 사람을 기다리지 않는다) */
+  /** 게임이 끝났거나 방장이 나갔다. 섞기와 끊긴 사람을 기다리지 않는다 */
   over: boolean;
 }) {
   const {
@@ -66,7 +66,7 @@ export function FairBar({
         // 알림이 둘이면 놓인 자리의 틈을 그대로 쓴다
         className="flex w-full max-w-3xl flex-col gap-[inherit] short-landscape:col-span-2"
       >
-        {fair && shuffling && shuffling !== "wait" && !incident && (
+        {fair && !over && shuffling && shuffling !== "wait" && !incident && (
           <p
             data-fair-notice="shuffling"
             className="wrap-anywhere break-keep rounded-xl bg-black/50 px-3 py-1.5 text-center text-sm"
