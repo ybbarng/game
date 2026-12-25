@@ -11,6 +11,7 @@ import { HostRoom } from "@/net/host-room";
 import { HOLD_WAIT_MS } from "@/net/room-hold";
 import { memoryLocks } from "@/net/room-hold-fixture";
 import { holdSeat } from "@/net/seat-hold";
+import { loadSeatToken } from "@/net/session";
 
 import {
   type AnyGuest,
@@ -85,7 +86,7 @@ it("쓰던 탭은 새로고침해도 카드를 이어서 열고, 복제한 탭�
   const play = (guest: AnyGuest, done: () => boolean) =>
     playHwatu({ host, guests: [guest], bot, incidents, done });
   await play(first.guest, () => cards() >= 2);
-  const kept = { ...sessionStorage };
+  const seat = loadSeatToken(ROOM);
 
   // 복제한 탭에는 쓰던 탭과 같은 것이 남아 있다
   const copy = await enter(table, locks, "copy");
@@ -95,7 +96,9 @@ it("쓰던 탭은 새로고침해도 카드를 이어서 열고, 복제한 탭�
   });
   await until(() => full, "꽉 찬 방");
   expect(copy.guest.seat).toBeNull();
-  expect({ ...sessionStorage }).toEqual(kept);
+  // 두 탭이 저장소 하나를 함께 쓴다. 카드를 여는 값은 쓰던 탭이 계속 남기므로 자리만 견준다
+  expect(seat).not.toBeNull();
+  expect(loadSeatToken(ROOM)).toEqual(seat);
   copy.closeTab();
 
   first.closeTab();
