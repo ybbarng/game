@@ -2261,6 +2261,8 @@ export class GuestRoom<
         // 이미 방장을 정했으면 다른 연결의 "어서 와"는 무시한다(방장 사칭).
         if (this.hostId !== null && from !== this.hostId) return;
         this.greeting.set(from, (this.greeting.get(from) ?? 0) + 1);
+        const held = this.heldFromHost.get(from);
+        const before = held?.length ?? 0;
         const asked = this.nonces.get(from);
         const genuine = await this.isGenuineHost(from, message).catch(
           () => false,
@@ -2318,6 +2320,16 @@ export class GuestRoom<
         const early = this.unverifiedLobby.get(from);
         this.unverifiedLobby.clear();
         if (early) void this.onMessage({ t: "lobby", lobby: early }, from);
+        // 환영보다 먼저 온 더미 요청은 환영 뒤에 놓친 것과 함께 차례대로 다시 오니 버린다. 아직 넘어가지 않은 다음 게임의
+        // 것은 남긴다.
+        if (held && this.heldFromHost.get(from) === held) {
+          const again = (m: unknown) =>
+            isFairMessage(m) && m.k === "deck" && fairGameOf(m) <= this.gameNo;
+          this.heldFromHost.set(
+            from,
+            held.filter((m, i) => i >= before || !again(m)),
+          );
+        }
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
         this.releaseHeld(from);
         if (reconnected)
