@@ -14,6 +14,10 @@ import { BID_VALUE_LESSON_ID } from "../src/tutorial/bid-value-lessons";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { endgameLesson } from "../src/tutorial/endgame-lessons";
 import { friendWhoLesson } from "../src/tutorial/friend-lessons";
+import {
+  JOKER_PLAY_LESSON_ID,
+  jokerPlayLesson,
+} from "../src/tutorial/joker-play-lessons";
 import { LEAD_LESSON_ID, leadLesson } from "../src/tutorial/lead-lessons";
 import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
@@ -141,6 +145,7 @@ const SUIT_LINES: Record<string, string> = {
   "같은 편이 이기면 점수 싣기": "앞에서 본 판이에요.",
   "지는 턴에 버릴 카드": "이 판의 기루다는",
   "조커콜이 하는 일 두 가지": "선이 조커콜 카드를 내며",
+  "조커콜 카드를 쥘 수 있는 사람 찾기": "아직 나오지 않았다면",
   "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
   "남에게 없는 무늬": "지호만 더 가지고",
   "마지막까지 남길 낮은 카드": "이 판은 내가 선이고",
@@ -204,6 +209,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: oddsLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: friendWhoLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: jokerPlayLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsLeadLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsShapeLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
@@ -247,6 +253,7 @@ async function finishRecordLesson(
         HEARTS_ODDS_LESSON_ID,
         LEAD_LESSON_ID,
         POWER_LESSON_ID,
+        JOKER_PLAY_LESSON_ID,
       ].includes(lesson.id) &&
         !("record" in step))
     );
