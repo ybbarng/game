@@ -66,11 +66,13 @@ export async function no3d(
 /**
  * 큐브 그림 품질을 「낮음」으로 둔다(설정 화면에서 고를 수 있는 값, 그림자·매끈한 가장자리 없음). 페이지를 열기 전에 부른다.
  * 3D 장면이 있어야 하지만 생김새는 보지 않는 시험(끌기, 보는 각 등)이 쓴다. GPU 없는 CI에서 첫 장과 장마다 그리는
- * 시간이 크게 준다. 이미 저장된 설정은 덮어쓰지 않아, 새로 고친 뒤 설정이 남는지도 볼 수 있다
+ * 시간이 크게 준다. 이미 저장된 설정은 덮어쓰지 않아, 새로 고친 뒤 설정이 남는지도 볼 수 있다. 사람이 볼 그림을 찍을 때는
+ * 보통 품질로 둔다
  */
 export async function lowQuality(
   target: Pick<Page | BrowserContext, "addInitScript">,
 ): Promise<void> {
+  if (SAVE_SCREENSHOTS) return;
   await target.addInitScript(() => {
     if (localStorage.getItem("cube.settings.v1") !== null) return;
     localStorage.setItem(
