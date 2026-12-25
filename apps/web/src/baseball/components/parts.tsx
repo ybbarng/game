@@ -6,6 +6,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { playUiCue } from "@/game/ui-sound";
 import { cn } from "@/lib/cn";
+import { boardMayAct, boardMayTake } from "@/lib/space-for-focused";
 
 import { scoreText } from "../kit";
 import "@/baseball/components/baseball.css";
@@ -423,6 +424,9 @@ const LogRow = memo(function LogRow({
 /** 숫자 메모: 없다고 지운 숫자, 있다고 표시한 숫자. 화면에만 있고 대국·기록에 들어가지 않는다 */
 export type DigitMemo = Partial<Record<string, "no" | "yes">>;
 
+/** 화면 읽기 도구에 들리는 표시 이름(화면에는 빨간 줄과 초록 점) */
+const MARK_NAMES = { no: "없는 숫자", yes: "있는 숫자" };
+
 /** 메모 차례: 없음 → 있음 → 표시 없음 */
 export function nextMemo(memo: DigitMemo, d: string): DigitMemo {
   const now = memo[d];
@@ -493,9 +497,7 @@ export function NumberPad({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
-      if (e.target instanceof HTMLTextAreaElement) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!boardMayTake(e)) return;
       if (/^[0-9]$/.test(e.key)) {
         if (!blocked(e.key)) {
           playUiCue("click");
@@ -503,7 +505,13 @@ export function NumberPad({
         }
       } else if (e.key === "Backspace") erase();
       else if (e.key === "Escape") clear();
-      else if (e.key === "Enter" && full && !disabled && !submitDisabled) {
+      else if (
+        e.key === "Enter" &&
+        full &&
+        !disabled &&
+        !submitDisabled &&
+        boardMayAct(e, { afterPointer: true })
+      ) {
         e.preventDefault();
         onSubmit();
       }
@@ -520,6 +528,7 @@ export function NumberPad({
       <button
         key={d}
         type="button"
+        aria-label={mark ? `${d}, ${MARK_NAMES[mark]}` : undefined}
         disabled={off}
         onClick={() => press(d)}
         className={cn(

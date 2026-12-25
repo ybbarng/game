@@ -20,6 +20,7 @@ import {
 import { hydrateAfterFirstPaint } from "@/lib/persist-hydration";
 
 import type { BotLevel } from "./bots";
+import { migrateSettings, SETTINGS_VERSION } from "./settings-migrate";
 import type { SuitStyle } from "./suit-style";
 import { setSlangTerms as applySlangTerms } from "./terms";
 // 소리 파일은 부르지 않는다. 소리(`sound.ts`)가 이 크기를 따라간다
@@ -147,12 +148,9 @@ export const useSettings = hydrateAfterFirstPaint(
         storage: createJSONStorage(() => localStorage),
         // 미리 그려 둔 HTML과 첫 화면이 같아야 하므로 저장값은 첫 그리기 뒤에 읽는다(StoreHydration).
         skipHydration: true,
-        // 1: 은어 기본값을 켜기로 바꿨다. 예전 기본값(끄기)이 저장된 사람도 한 번 켜 준다.
-        version: 1,
-        migrate: (persisted, version) => {
-          const state = persisted as Partial<Settings>;
-          return version < 1 ? { ...state, slangTerms: true } : state;
-        },
+        version: SETTINGS_VERSION,
+        migrate: (persisted, version) =>
+          migrateSettings(persisted as Partial<Settings>, version),
         // 저장해 둔 음량을 소리 출력에도 알려 준다.
         onRehydrateStorage: () => (state) => {
           if (state) setSoundVolume(state.volume);

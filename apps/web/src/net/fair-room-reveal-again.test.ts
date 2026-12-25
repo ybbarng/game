@@ -133,16 +133,18 @@ describe("마이티 암호화방: 새로고침한 참가자가 다시 공개하�
       (view) => view.roundNumber === 2 && view.hand.length === 10,
     );
     expect(before).toHaveLength(10);
-    expect(after).toEqual([]);
+    // 앞 판에서 이미 공개한 자리만 다시 보낸다
+    expect(after).toEqual(before);
   });
 
   it("다음 판의 행동을 거절해 보낸 목록의 끝을 딜미스로 되돌려도 새 손패를 열지 않는다", async () => {
-    const { after } = await reloadsBeforeLiar(
+    const { before, after } = await reloadsBeforeLiar(
       "dealMiss",
       (view) => view.roundNumber === 2 && view.hand.length === 10,
       true,
     );
-    expect(after).toEqual([]);
+    expect(before).toHaveLength(10);
+    expect(after).toEqual(before);
   });
 
   it("같은 판에서 낸 카드를 못 받았다고 하면 이미 낸 그 카드의 열쇠만 다시 보낸다", async () => {

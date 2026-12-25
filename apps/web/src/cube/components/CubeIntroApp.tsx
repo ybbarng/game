@@ -8,9 +8,11 @@ import {
 } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa, KeepJosaTree } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { copula, topic } from "@/lib/josa";
+import { useLater } from "@/lib/use-later";
 import type { StickerMarks } from "../bridge";
 import {
   type Command,
@@ -112,6 +114,7 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
           <button
             key={c}
             type="button"
+            aria-pressed={pick === i}
             data-choice={i}
             onClick={() => {
               setPick(i);
@@ -129,13 +132,15 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
             {c}
           </button>
         ))}
-      {pick !== null && (
-        <p role="status" className="break-keep text-white/80 text-xs">
-          <KeepJosa
-            text={pick === answer ? `맞아요! ${why}` : "다시 골라 보세요."}
-          />
-        </p>
-      )}
+      <AnswerBox turn={pick}>
+        {pick !== null && (
+          <p className="break-keep text-white/80 text-xs">
+            <KeepJosa
+              text={pick === answer ? `맞아요! ${why}` : "다시 골라 보세요."}
+            />
+          </p>
+        )}
+      </AnswerBox>
     </div>
   );
 }
@@ -424,6 +429,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
   const settings = useCubeSettings();
   const tries = [INTRO_TRIES.wide3, INTRO_TRIES.wide4, INTRO_TRIES.wide5];
   const [at, setAt] = useState(0);
+  const later = useLater();
   const t = tries[at];
   return (
     <KeepJosaTree>
@@ -461,10 +467,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
           settings={settings}
           onPassed={() => {
             if (at + 1 >= tries.length) onDone();
-            window.setTimeout(
-              () => setAt((i) => Math.min(i + 1, tries.length)),
-              600,
-            );
+            later(600, () => setAt((i) => Math.min(i + 1, tries.length)));
           }}
         />
       ) : (

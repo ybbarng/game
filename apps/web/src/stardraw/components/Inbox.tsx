@@ -10,6 +10,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
+import { useLater } from "@/lib/use-later";
 import { AstronautCard } from "../astronaut/AstronautCard";
 import { astronautOf } from "../astronaut/identity";
 import { myTicketFor, prepareAnswer } from "../confirm";
@@ -81,6 +82,7 @@ export function Inbox({
     phase: "checking" | "ok";
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const later = useLater(services.clock);
   const ids = tickets.map(ticketId);
   const idKey = ids.length;
 
@@ -178,7 +180,7 @@ export function Inbox({
       saveAnswered(services.ns, list);
       setAnswered(list);
       setApproving({ id: req.id, key, phase: "ok" });
-      services.clock.after(1600, () => setApproving(null));
+      later(1600, () => setApproving(null));
       await refresh();
     } catch (err) {
       setApproving(null);

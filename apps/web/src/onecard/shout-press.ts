@@ -5,12 +5,37 @@
  *   확정이 늦어도 `seen`은 누르기 시작한 순간 것이라 판정 순서는 바뀌지 않는다.
  * - 손가락 둘 이상이 함께 닿으면(손바닥) 무시하고, 모두 뗄 때까지 새 누름을 받지 않는다.
  * - 키보드(스페이스)도 같은 `HOLD_MS` 뒤에 확정한다(떼어도 취소하지 않는다). 누름에서 청구를 보내기까지가 늘 같아야
- *   방장이 반응 시간 경계에서 그만큼 뺄 수 있다(docs/42 17-3). 되풀이(`repeat`)는 부르는 쪽이 거른다.
+ *   방장이 반응 시간 경계에서 그만큼 뺄 수 있다(docs/42 17-3). 되풀이(`repeat`)는 `takeShoutKey`가 거른다.
  * - 확정하면 누른 순간의 판 번호와 반응 시간(누른 시각 − 그 판을 그린 시각)을 넘긴다.
  */
 import type { Clock } from "@game/fair-play";
 
+import { boardMayAct, boardMayTake } from "@/lib/space-for-focused";
+
 export const HOLD_MS = 150;
+
+/**
+ * 이 Space가 「원카드!」인가. 채팅 칸이나 Tab으로 간 단추에서 누른 것은 아니다. 급한 외침이라, 마우스로 눌러 초점만 남은
+ * 단추와 더미·손패 카드(Enter로 낸다)에서 누른 것은 외침으로 받는다
+ */
+function isShoutKey(e: KeyboardEvent): boolean {
+  if (e.code !== "Space" || !boardMayTake(e)) return false;
+  return (
+    boardMayAct(e, { afterPointer: true, held: true }) ||
+    (e.target instanceof Element &&
+      e.target.closest("[data-pile], [data-card]") !== null)
+  );
+}
+
+/**
+ * 외침 Space를 맡는다. 이제 막 눌러 외쳐야 하면 true. 누른 채 있는 Space는 다시 외치지 않지만, 마우스로 눌러 초점이 남은
+ * 단추가 Space를 뗄 때 눌리지 않게 막는다
+ */
+export function takeShoutKey(e: KeyboardEvent): boolean {
+  if (!isShoutKey(e)) return false;
+  e.preventDefault();
+  return !e.repeat;
+}
 
 export class ShoutPress {
   /** 확정을 기다리는 누름 */

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { boardMayAct } from "@/lib/space-for-focused";
 import { useFairBar } from "@/net/fair-bar";
 import { BoardOnlineAlerts } from "./OnlineAlerts";
 
@@ -112,8 +113,10 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
         onExit={() => {}}
       />,
     );
-    const shortcut = vi.fn();
-    window.addEventListener("keydown", shortcut);
+    // 모든 판이 이 판정을 거쳐 단축키를 받는다(`space-for-focused.test.ts`)
+    const taken: boolean[] = [];
+    const board = (e: KeyboardEvent) => taken.push(boardMayAct(e));
+    window.addEventListener("keydown", board);
     const close = screen.getByRole("button", { name: "앞 게임 알림 닫기" });
     fireEvent.keyDown(close, { key: "Enter" });
     fireEvent.keyDown(close, { key: " " });
@@ -121,11 +124,9 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
     const box = screen.getByRole("group", { name: "게임 알림" });
     // 닫을 때 누른 Enter를 떼지 않았다
     fireEvent.keyDown(box, { key: "Enter", repeat: true });
-    expect(shortcut).not.toHaveBeenCalled();
-
     fireEvent.keyDown(box, { key: " " });
-    expect(shortcut).toHaveBeenCalledTimes(1);
-    window.removeEventListener("keydown", shortcut);
+    window.removeEventListener("keydown", board);
+    expect(taken).toEqual([false, false, false, true]);
   });
 
   it("새 게임도 무효면 두 게임을 따로 알리고, 앞 게임 것만 닫는다", () => {

@@ -86,7 +86,7 @@ import { fanFlipId, onecardDealPattern, planFx } from "../card-fx";
 import { isRedSuit, onecardChip, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
 import { onecardRoom } from "../online";
 import { ONECARD_LEVELS } from "../settings";
-import { ShoutPress } from "../shout-press";
+import { ShoutPress, takeShoutKey } from "../shout-press";
 import { useOnecard } from "../store";
 import { ONECARD_CARD, OnecardCardView } from "./OnecardCard";
 import "@/onecard/components/onecard.css";
@@ -328,8 +328,7 @@ function Pile({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // 판이 끝난 뒤와 다시 보기의 Space는 초점을 둔 단추(「다시 하기」·「자동 재생」 등)의 것이다
-      if (e.code !== "Space" || e.repeat || overRef.current) return;
-      e.preventDefault();
+      if (overRef.current || !takeShoutKey(e)) return;
       press.current?.key(...seenAt(e.timeStamp));
     };
     window.addEventListener("keydown", onKey);

@@ -22,9 +22,9 @@ export interface Transport {
   /**
    * 그 상대에게 보내던 방 메시지 하나가 닿지 못하고 사라졌다(연결이 살아 있는데 보내지 못했을 때도). 그대로 두면 다음
    * 것부터 이어 보낸다. 빠진 것이 있으면 안 되는 상대면 여기서 `cut`을 부른다. 섞기 증명과 줄을 서지 않는 메시지는
-   * 알리지 않는다
+   * 알리지 않는다. `message`는 사라진 것이다
    */
-  onSendFailed?(handler: (peerId: string) => void): void;
+  onSendFailed?(handler: (peerId: string, message: unknown) => void): void;
   /**
    * 그 상대와의 연결을 닫는다. 끊긴 것을 양쪽이 알고(`onPeerLeave`) 곧 다시 이어진다. 그때까지 그 상대에게 부르는 것은
    * 모두 버린다
@@ -112,7 +112,7 @@ export class MemoryNetwork {
     if (!self || this.down.has(id)) return;
     this.down.add(id);
     for (const [otherId, other] of this.peers) {
-      if (otherId === id) continue;
+      if (otherId === id || this.isUnlinked(otherId, id)) continue;
       queueMicrotask(() => {
         if (noticed === "both" || noticed === "others")
           for (const h of other.leave) h(id);
@@ -135,10 +135,54 @@ export class MemoryNetwork {
     }
   }
 
+  /** 아직 서로 이어지지 않은 두 사람. WebRTC 연결은 짝마다 따로 이어져 한 짝만 늦을 수 있다 */
+  private readonly unlinked = new Set<string>();
+
+  private isUnlinked(a: string, b: string): boolean {
+    return this.unlinked.has(`${a}>${b}`) || this.unlinked.has(`${b}>${a}`);
+  }
+
+  /**
+   * 시험: 이 둘은 `link`를 부를 때까지 서로 이어지지 않는다. 이미 이어져 있었으면 둘 사이만 끊기고, 끊긴 것은
+   * `noticeUnlinked`를 부를 때 알아챈다(한쪽이 방을 나가도 그때까지 모른다)
+   */
+  keepUnlinked(a: string, b: string): void {
+    this.unlinked.add(`${a}>${b}`);
+  }
+
+  /** 두 사람이 서로 끊긴 것을 알아챈다 */
+  noticeUnlinked(a: string, b: string): void {
+    queueMicrotask(() => {
+      for (const h of this.peers.get(a)?.leave ?? []) h(b);
+      for (const h of this.peers.get(b)?.leave ?? []) h(a);
+    });
+  }
+
+  private readonly failListeners = new Map<
+    string,
+    (peerId: string, message: unknown) => void
+  >();
+
+  /** 시험: `from`이 `to`에게 보내던 것이 사라졌다고 알린다(연결은 살아 있다) */
+  failSend(from: string, to: string, message: unknown): void {
+    this.failListeners.get(from)?.(to, message);
+  }
+
+  /** 늦던 두 사람이 이어진다 */
+  link(a: string, b: string): void {
+    this.unlinked.delete(`${a}>${b}`);
+    this.unlinked.delete(`${b}>${a}`);
+    queueMicrotask(() => {
+      for (const h of this.peers.get(a)?.join ?? []) h(b);
+      for (const h of this.peers.get(b)?.join ?? []) h(a);
+    });
+  }
+
   join(selfId = randomId()): Transport {
     const handlers = emptyHandlers();
     const deliver = (fn: () => void) => queueMicrotask(fn);
     for (const [id, other] of this.peers) {
+      if (this.isUnlinked(id, selfId)) continue;
       deliver(() => {
         for (const h of other.join) h(selfId);
         for (const h of handlers.join) h(id);
@@ -155,7 +199,7 @@ export class MemoryNetwork {
           return;
         for (const [id, other] of this.peers) {
           if (id === selfId || (to !== undefined && id !== to)) continue;
-          if (this.down.has(id)) continue;
+          if (this.down.has(id) || this.isUnlinked(id, selfId)) continue;
           deliver(() => {
             for (const h of other.message) h(copy, selfId);
           });
@@ -164,6 +208,7 @@ export class MemoryNetwork {
       onMessage: (h) => handlers.message.push(h),
       onPeerJoin: (h) => handlers.join.push(h),
       onPeerLeave: (h) => handlers.leave.push(h),
+      onSendFailed: (h) => this.failListeners.set(selfId, h),
       ...(this.dtls
         ? {
             fingerprints: async (peerId: string) =>
@@ -179,7 +224,8 @@ export class MemoryNetwork {
         : {}),
       leave: () => {
         this.peers.delete(selfId);
-        for (const other of this.peers.values()) {
+        for (const [id, other] of this.peers) {
+          if (this.isUnlinked(id, selfId)) continue;
           deliver(() => {
             for (const h of other.leave) h(selfId);
           });

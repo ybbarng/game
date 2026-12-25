@@ -928,6 +928,7 @@ function SolveDetail({
       <input
         className="rounded-md border border-white/20 bg-neutral-900 px-2 py-1 max-sm:text-base"
         placeholder="메모"
+        aria-label="메모"
         value={note}
         onChange={(e) => setNoteText(e.target.value)}
         onBlur={() => onNote(note)}
