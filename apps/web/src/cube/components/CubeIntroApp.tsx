@@ -11,6 +11,7 @@ import { KeepJosa, KeepJosaTree } from "@/components/KeepJosa";
 import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { copula, topic } from "@/lib/josa";
+import { useLater } from "@/lib/use-later";
 import type { StickerMarks } from "../bridge";
 import {
   type Command,
@@ -427,6 +428,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
   const settings = useCubeSettings();
   const tries = [INTRO_TRIES.wide3, INTRO_TRIES.wide4, INTRO_TRIES.wide5];
   const [at, setAt] = useState(0);
+  const later = useLater();
   const t = tries[at];
   return (
     <KeepJosaTree>
@@ -464,10 +466,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
           settings={settings}
           onPassed={() => {
             if (at + 1 >= tries.length) onDone();
-            window.setTimeout(
-              () => setAt((i) => Math.min(i + 1, tries.length)),
-              600,
-            );
+            later(600, () => setAt((i) => Math.min(i + 1, tries.length)));
           }}
         />
       )}

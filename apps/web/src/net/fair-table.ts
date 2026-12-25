@@ -1,6 +1,5 @@
 import type {
   Clock,
-  EndPromise,
   FairControl,
   FairDevice,
   FairWire,
@@ -12,6 +11,7 @@ import type {
   OpenShuffle,
   PartySnapshot,
   SeededTestRandom,
+  StepPromise,
 } from "@game/fair-play";
 
 import type {
@@ -141,9 +141,10 @@ export interface KitHostTable<State, View, Action, Event> {
   viewFor(seat: number, view: View): View | null;
   after(state: State, events: readonly Event[]): void;
   /**
-   * 이 걸음으로 판이 끝난다고 약속하고 모두의 열쇠를 받는 중인 걸음(나이롱뽕·원카드). 새로고침한 방장은 이 걸음부터 한다
+   * 약속하고 열쇠를 받는 중인 걸음: 판이 끝나는 걸음(나이롱뽕·원카드)이나 더미를 연 걸음(화투 셋). 새로고침한 방장은
+   * 이 걸음부터 한다
    */
-  readonly promised?: EndPromise | null;
+  readonly promised?: StepPromise | null;
   snapshot(): unknown;
   resume(saved: unknown): void;
   receive(message: FairWire, from: number): void;
@@ -253,6 +254,8 @@ export async function whenEndRoundOpened(
   seat: {
     whenOpened(round: number): Promise<boolean>;
     settled(): Promise<void>;
+    /** 오지 않은 카드를 기다리던 더미 요청을 더 미루지 않는다. 방장이 도중에 나가면 그 카드가 끝내 오지 않는다 */
+    closeDeck?(): void;
   },
   end: { view: unknown; finished: ReadonlySet<number> },
   noRound: number | null,
@@ -266,6 +269,7 @@ export async function whenEndRoundOpened(
     if (!view?.retired || end.finished.has(round)) await seat.whenOpened(round);
     else if (round > 1) await seat.whenOpened(round - 1);
   }
+  seat.closeDeck?.();
   await seat.settled();
 }
 

@@ -21,7 +21,13 @@ import {
   tokenDeal,
   tokenOf,
 } from "./blind";
-import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
+import {
+  type Clock,
+  KEY_WAIT_MS,
+  keysLate,
+  outOfTurn,
+  realClock,
+} from "./clock";
 import {
   FairCoordinator,
   type Incident,
@@ -310,7 +316,7 @@ export class FairHostTable {
       phase !== undefined &&
       (state.round.phase !== phase || state.round.turn !== seat)
     )
-      return { ok: false, error: "지금은 이 자리의 차례가 아니에요." };
+      return outOfTurn(() => this.step(state, seat, action));
     switch (action.type) {
       case "play":
         return this.preparePlay(state, seat, action);

@@ -108,11 +108,13 @@ describe("메시지로 하는 멘탈 포커", () => {
 
   it("넘겨받은 열쇠를 남긴 순간 새로고침해도, 그 카드를 다시 연다", async () => {
     const said: [FairWire, number][] = [];
+    const passedTo = () => ({ from: 1, to: 2 });
     const { devices, clock, settle } = network([0, 1, 2], {
       rewrite: (message, from) => {
         said.push([message, from]);
         return message;
       },
+      passedTo,
     });
     for (const d of devices) {
       d.start(1, [0, 1, 2], DECK);
@@ -137,6 +139,7 @@ describe("메시지로 하는 멘탈 포커", () => {
       clock,
       send: () => {},
       restore: saved,
+      passedTo,
     });
     fresh.start(1, [0, 1, 2], DECK);
     fresh.assign(1, OWNERS);
