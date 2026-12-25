@@ -1,3 +1,4 @@
+import { realOnecardAction } from "@game/fair-play";
 import {
   type Action,
   createFairMatch,
@@ -20,6 +21,7 @@ import {
   sortOnecards,
   step,
   viewOf,
+  withRefill,
 } from "@game/onecard-engine";
 
 import type { Commentary, GameKit, KitStats } from "@/game/kit";
@@ -36,6 +38,12 @@ import { onecardClaims } from "./claims";
  * (`OnecardFairPreset`, 자리 표가 섞인 손패·펼친 카드·더미. 암호화방 방장이 섞기 사슬로 만든다)
  */
 export type OnecardExtra = OnecardSetup | OnecardFairPreset;
+
+/** 남긴 기록 속 멘탈 포커 판의 패 */
+interface FairDeal {
+  preset: OnecardFairPreset;
+  refills: readonly (readonly string[])[];
+}
 
 /** 원카드 키트 */
 export type OnecardKit = GameKit<
@@ -322,10 +330,17 @@ export const onecardKit: OnecardKit = {
   stats: onecardStats,
   botCanAct: (view) => view.phase === "play",
   review: {
-    firstExtra: () => undefined,
-    prepare: (state) => state,
-    cleanup: (state) => state,
-    realAction: (action) => action,
+    // 멘탈 포커 판의 판 패: 처음 덱(`preset`)과 다시 섞은 더미들(`refills`, fair-play OnecardRoundDeal과 같다)
+    firstExtra: (deals) => (deals.get(1) as FairDeal | undefined)?.preset,
+    prepare: (state, deals) =>
+      withRefill(
+        state,
+        (deals.get(1) as FairDeal | undefined)?.refills[
+          state.reshuffles ?? 0
+        ] ?? null,
+      ),
+    cleanup: (state) => withRefill(state, null),
+    realAction: (action) => realOnecardAction(action),
     situation: (state) => ({
       voids: state.hands.map(() => []),
       tally: state.hands.map((hand, seat) => ({

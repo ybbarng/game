@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useAlive } from "@/lib/use-alive";
 import { FX } from "../fx-timing";
 import { buzz } from "../haptics";
 import { inAppFailed, passkeyProblem } from "../passkey-env";
@@ -58,6 +59,8 @@ export function useIdPresent(services: Services) {
   const [present, setPresent] = useState<IdPresent | null>(null);
   /** 「신분증 제시/제출」(true)·「취소」(false)를 기다리는 곳 */
   const answer = useRef<((ok: boolean) => void) | null>(null);
+  /** 화면을 떠났으면 진동하지 않는다(차례는 끝까지 간다: 기다리는 쪽이 결과를 받아 저장한다) */
+  const alive = useAlive();
   const wait = (ms: number) =>
     new Promise<void>((r) => services.clock.after(ms, r));
   const run = async <T,>(
@@ -179,7 +182,7 @@ export function useIdPresent(services: Services) {
     go({ card: "up" });
     await wait(FX.idIn + FX.pause);
     go({ checked: true });
-    buzz("confirm");
+    if (alive.current) buzz("confirm");
     await wait(FX.idCheck + FX.pause);
     if (opts.done)
       go({

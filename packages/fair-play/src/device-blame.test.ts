@@ -134,23 +134,36 @@ const proofOf = (
 });
 
 describe("그 판에서 하지 않은 섞기의 증명은 누구를 짚을지에 쓰지 않는다", () => {
-  /** 2번이 `extra`를 받은 판에서 조작이 드러났을 때 짚는 기기. `silent`번은 섞기 증명을 내지 않는다 */
+  /**
+   * 0번이 `extra`를 받은 판의 증명을 모두 주고받은 뒤 조작이 드러났을 때 짚는 기기. 더 기다려야 답이 나오면 undefined.
+   * `silent`번은 섞기 증명을 내지 않는다
+   */
   async function culpritWith(
+    ids: number[],
     extra: FairWire,
     from: number,
     relayed: boolean,
     silent?: number,
-  ): Promise<number | null> {
-    const net = network(IDS, {
+  ): Promise<number | null | undefined> {
+    const net = network(ids, {
       drop: (message, sender) => sender === silent && message.k === "sproof",
     });
-    for (const d of net.devices) begin(d, []);
-    const device = net.devices[2] as FairDevice;
+    for (const d of net.devices) {
+      d.start(1, ids, DECK);
+      d.assign(
+        1,
+        new Map([...OWNERS].map(([slot, owner]) => [slot, owner % ids.length])),
+      );
+    }
+    const device = net.devices[0] as FairDevice;
     device.receive(extra, from, relayed);
     await passWaits(net);
-    const culprit = device.shuffleCulprit(1);
-    await passWaits(net);
-    return (await culprit)?.device ?? null;
+    let culprit: number | null | undefined;
+    void device.shuffleCulprit(1).then((found) => {
+      culprit = found?.device ?? null;
+    });
+    await net.settle();
+    return culprit;
   }
 
   it.each([
@@ -159,16 +172,57 @@ describe("그 판에서 하지 않은 섞기의 증명은 누구를 짚을지에
     ["없는 섞기의 증명", proofOf(1, -1, "poolShuffle"), 1],
     ["이 판에 없는 사람의 증명", proofOf(7, 0, "shuffle"), 7],
   ])(
-    "%s을 전해 받았어도, 증명을 끝내지 않은 기기를 짚는다",
+    "둘이 하는 판에서 %s을 전해 받았어도, 증명을 끝내지 않은 상대를 짚는다",
     async (_name, extra, from) => {
-      expect(await culpritWith(extra, from, true, 0)).toBe(0);
+      expect(await culpritWith([0, 1], extra, from, true, 1)).toBe(1);
     },
   );
 
-  it("다시 섞지 않은 판의 다시 섞기 증명을 한 사람만 냈어도, 다른 사람을 짚지 않는다", async () => {
-    const extra = proofOf(1, 1, "poolShuffle");
-    expect(await culpritWith(extra, 1, false)).toBeNull();
+  it("그 섞기에 없는 단계의 증명을 한 사람만 냈어도, 나머지 사람의 것을 기다리지 않고 바로 답한다", async () => {
+    const extra = proofOf(1, 0, "poolShuffle");
+    expect(await culpritWith(IDS, extra, 1, false)).toBeNull();
   });
+});
+
+it("셋이 하는 판에서는 두 사람 사이에 섞기 증명만 닿지 않아도 카드가 모두 열리고, 조작이 드러나도 서로를 짚지 않는다", async () => {
+  const net = network(IDS);
+  for (const [id, other] of [
+    [1, 2],
+    [2, 1],
+  ] as const) {
+    const device = net.devices[id] as FairDevice;
+    const receive = device.receive.bind(device);
+    device.receive = (message, from, relayed) => {
+      if (from !== other || message.k !== "sproof")
+        receive(message, from, relayed);
+    };
+  }
+  const found: Found[] = [];
+  for (const d of net.devices) begin(d, found);
+  await passWaits(net);
+  expect(net.devices.map((d) => d.myCards(1).size)).toEqual([4, 2, 2]);
+  expect(found).toEqual([]);
+  const culprits = net.devices.map((d) => d.shuffleCulprit(1));
+  await passWaits(net);
+  expect(await Promise.all(culprits)).toEqual([null, null, null]);
+});
+
+it("둘이 하는 판에서 섞기 증명이 서로 닿지 않아도, 카드가 모두 열리고 상대를 짚지 않는다", async () => {
+  const net = network([0, 1], { drop: (message) => message.k === "sproof" });
+  const found: Found[] = [];
+  for (const d of net.devices) {
+    d.on("problem", (_deal, reason, culprit) =>
+      found.push([d.id, reason, culprit]),
+    );
+    d.start(1, [0, 1], DECK);
+    d.assign(
+      1,
+      new Map([...OWNERS].map(([slot, owner]) => [slot, owner === 0 ? 0 : 1])),
+    );
+  }
+  await passWaits(net);
+  expect(net.devices.map((d) => d.myCards(1).size)).toEqual([4, 4]);
+  expect(found).toEqual([]);
 });
 
 it("다른 기기가 다시 섞기를 먼저 시작했어도, 그 덱으로 이어 섞어 끝낸다", async () => {

@@ -345,11 +345,16 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
   });
 
   describe("둘째 판 도중에 그만둬 첫 판까지만 다시 계산했을 때", () => {
-    const at = (roundNumber: number, step: number) => ({ roundNumber, step });
+    /** 그 판의 한 걸음에서 받은 화면. 첫 판의 점수 `totals`는 둘째 판이 끝날 때까지 그대로다 */
+    const at = (roundNumber: unknown, step: number, totals = [12, -12]) => ({
+      roundNumber,
+      step,
+      totals,
+    });
     const FIRST = [at(1, 0), at(1, 1), at(1, 2)];
     const audit = (
       seen: ReturnType<typeof at>[],
-      options: { inFlight?: boolean } = {},
+      options: { inFlight?: boolean; watchedFrom?: number } = {},
     ) =>
       verifyFairLog({
         ...input(
@@ -357,14 +362,69 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
           seen.map((v) => JSON.stringify(v)),
           { sent: Array(3).fill(JSON.stringify(play.action)), ...options },
         ),
+        ...(options.watchedFrom ? { watchedFrom: options.watchedFrom } : {}),
         deals: opened(1),
         hostRounds: rounds(2, 1),
         game: {
           ...stoppedAtStart,
-          check: () => ({ ok: true as const, states: FIRST, upTo: 2 }),
+          check: () => ({
+            ok: true as const,
+            states: FIRST as unknown as { roundNumber: number }[],
+            upTo: 2,
+          }),
           viewOf: (state: unknown) => state,
+          standing: pickStanding(["totals"]),
         },
       });
+    const forged = (nth: number) => ({
+      ok: false,
+      seat: 0,
+      reason: `게임 중 받은 ${nth}번째 화면이 진짜 카드로 다시 계산한 것과 달라요.`,
+    });
+
+    it.each([
+      ["첫 화면이", [at(1, 9), ...FIRST], 1],
+      ["가운데 화면이", [at(1, 0), at(1, 9), at(1, 2)], 2],
+      ["마지막 화면이", [...FIRST, at(1, 9)], 4],
+      ["화면이 둘째 판 뒤에 또 오고", [...FIRST, at(2, 0), at(1, 9)], 5],
+    ])("첫 판의 %s 다르면 짚는다", async (_name, seen, nth) => {
+      expect(await audit(seen)).toEqual(forged(nth));
+    });
+
+    it.each([
+      ["없으면", undefined],
+      ["글자면", "2"],
+      ["소수면", 1.5],
+      ["0이면", 0],
+      ["음수면", -1],
+    ])(
+      "화면의 판 번호가 %s 게임 끝에도 게임 중에도 짚는다",
+      async (_name, round) => {
+        const seen = [...FIRST, at(round, 9)];
+        expect(await audit(seen)).toEqual(forged(4));
+        expect(await audit(seen, { inFlight: true })).toEqual(forged(4));
+      },
+    );
+
+    it("게임 중 확인도 마친 판의 화면이 다르면 짚는다", async () => {
+      const seen = [...FIRST, at(2, 0), at(1, 9)];
+      expect(await audit(seen, { inFlight: true })).toEqual(forged(5));
+    });
+
+    it("둘째 판 화면의 누적 점수가 첫 판까지와 다르면 짚는다", async () => {
+      const seen = [...FIRST, at(2, 0, [62, -62]), at(2, 1)];
+      expect(await audit(seen)).toEqual({
+        ok: false,
+        seat: 0,
+        reason:
+          "게임 중 받은 4번째 화면의 점수가 확인한 판까지의 점수와 달라요.",
+      });
+    });
+
+    it("새로고침해 처음부터 보지 못한 판의 누적 점수는 견주지 않는다", async () => {
+      const seen = [at(2, 9, [20, -20])];
+      expect(await audit(seen, { watchedFrom: 3 })).toEqual({ ok: true });
+    });
 
     it("둘째 판 화면은 다시 계산하지 못해도 짚지 않는다", async () => {
       expect(await audit([...FIRST, at(2, 0), at(2, 1)])).toEqual({ ok: true });

@@ -168,7 +168,7 @@ test("소속으로 낸 예측서가 반송되면 옮겨 쓴 다음 회차 예측
   // 마감 전에 신분증까지 왔는지 보고, 마감 10초 뒤까지 들고 있다가 낸다
   const held = await page.evaluate(() => Date.now());
   expect(held).toBeLessThan(deadline);
-  await page.clock.runFor(deadline + 10_000 - held);
+  await page.clock.fastForward(deadline + 10_000 - held);
   await card.press("Enter");
   // 마감을 넘겼으니 여기부터는 연출 타이머를 빨리 감는다
   const unlock = page.locator("[data-demo-unlock='sign']");
