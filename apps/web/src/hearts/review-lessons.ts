@@ -6,7 +6,8 @@ import type { Card } from "@game/mighty-engine";
 
 import { cardLabel } from "@/game/terms";
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
-import { signed, VERDICT_LABEL, verdictOf } from "@/review/commentary";
+import { signed } from "@/lib/signed";
+import { VERDICT_LABEL, verdictOf } from "@/review/commentary";
 import { REVIEW_PAGE_LINK } from "@/review/lesson-links";
 import { lazyLesson } from "@/tutorial/lazy-lesson";
 import type { StepTable } from "@/tutorial/types";

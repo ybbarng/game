@@ -155,9 +155,10 @@ it("내 기록의 번 돈·최고·최저·흐름은 게임 화면에서 본 돈
     addRound({ id: `solo:41:${i}`, game: "mighty", at: 0, mode: "solo", data });
   });
   render(<ProfilePage />);
-  const mine = shownInGame.map((r) => Number(r[0]));
+  const mine = shownInGame.map((r) => Number(r[0]?.replace("−", "-")));
   const sum = mine.reduce((a, b) => a + b, 0);
-  const signed = (n: number) => `${n > 0 ? "+" : ""}${n.toLocaleString()}`;
+  const text = (n: number) => n.toLocaleString().replace("-", "−");
+  const signed = (n: number) => `${n > 0 ? "+" : ""}${text(n)}`;
   // 이 판들은 번 판과 잃은 판이 모두 있다
   expect(Math.max(...mine)).toBeGreaterThan(0);
   expect(Math.min(...mine)).toBeLessThan(0);
@@ -168,6 +169,6 @@ it("내 기록의 번 돈·최고·최저·흐름은 게임 화면에서 본 돈
     `가장 크게 잃은 판 ${signed(Math.min(...mine))} ·`,
   );
   expect(screen.getByRole("img", { name: /^쌓인 돈/ }).ariaLabel).toBe(
-    `쌓인 돈: 처음 ${mine[0]}, 지금 ${sum}`,
+    `쌓인 돈: 처음 ${text(mine[0] as number)}, 지금 ${text(sum)}`,
   );
 });

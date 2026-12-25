@@ -18,6 +18,7 @@ import {
 import type { Card } from "@game/mighty-engine";
 import type { GameKit } from "@/game/kit";
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
+import { minusOnly } from "@/lib/signed";
 
 import { heartsBotFor } from "./bots";
 import { explainHearts } from "./commentary";
@@ -100,7 +101,7 @@ export const heartsKit: HeartsKit = {
         tally: state.players.map((seat) => ({
           seat,
           label: "이번 판",
-          value: `${pointsOf(round.taken[seat] ?? [], state.rules)}점`,
+          value: `${minusOnly(pointsOf(round.taken[seat] ?? [], state.rules), 0)}점`,
         })),
       };
     },

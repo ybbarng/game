@@ -7,6 +7,7 @@ import { SuitText } from "@/components/SuitText";
 import { shownMoney } from "@/game/shown-money";
 import { friendLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
+import { signed } from "@/lib/signed";
 
 import { CardChip } from "./CardChip";
 import { JOKER_CALL_MARK, jokerCallVerdicts } from "./joker-call-mark";
@@ -130,8 +131,7 @@ export function MightyRound({
                       key={s}
                       className={cn(s === seat && "font-bold text-amber-200")}
                     >
-                      {name(s)} {delta > 0 ? "+" : ""}
-                      {delta}
+                      {name(s)} {signed(delta, 0)}
                     </span>
                   );
                 })}
