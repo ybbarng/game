@@ -7,7 +7,7 @@ import type { FairSaved } from "./guest-room";
 import { HOLD_WAIT_MS } from "./room-hold";
 import { memoryLocks } from "./room-hold-fixture";
 import { holdSeat, type SeatHold } from "./seat-hold";
-import { saveSeatToken } from "./session";
+import { loadSeatToken, saveSeatToken } from "./session";
 import { MemoryNetwork } from "./transport";
 
 const ROOM = "seated0000000001";
@@ -89,9 +89,10 @@ it("뒤로 가기 저장소에 들어가 자리를 놓았으면 남긴 것을 �
   expect({ ...sessionStorage }).toEqual(kept);
 });
 
-it("브라우저가 늦게 답해도 새 손님으로 들어간다", async () => {
+it("브라우저가 늦게 답해도 새 손님으로 들어가 자리를 남긴다", async () => {
   options.locks = { request: () => new Promise(() => {}) };
-  expect((await holdLate()).saved).toBeNull();
+  (await holdLate()).save(NEXT);
+  expect(loadSeatToken(ROOM)).toMatchObject(NEXT);
 });
 
 /** 다른 탭이 쓰는 자리가 이 탭에도 남아 있다. 이 탭은 새 손님이다 */
