@@ -2,6 +2,7 @@
 
 import { type Action, type GalaxyState, viewOf } from "@game/galaxy-engine";
 import { useEffect, useMemo, useState } from "react";
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import type { GameArchive } from "@/review/archive";
 import { replayArchive } from "@/review/replay";
@@ -27,7 +28,10 @@ export function GalaxyReplay(props: {
   // 판 번호가 다른(옛 규칙) 판은 지금 숫자로 다시 두면 다른 판이 되므로 다시 두지 않는다
   if (!isCurrentEdition(props.archive.rules))
     return (
-      <p className="py-6 text-center text-sm text-white/60" role="status">
+      <p
+        className="wrap-anywhere break-keep py-6 text-center text-sm text-white/60"
+        role="status"
+      >
         옛 규칙으로 둔 판이라 다시 볼 수 없어요.
       </p>
     );
@@ -105,7 +109,7 @@ function ReplayBody({
 
   const view = viewOf(state, archive.seat);
   return (
-    <section className="flex flex-col items-center gap-3">
+    <section className="wrap-anywhere flex flex-col items-center gap-3 break-keep">
       <div className="grid w-full max-w-3xl gap-3 sm:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <GalaxyBoard
           view={view}
@@ -181,7 +185,9 @@ function ReplayBody({
           <ul className="mt-1 list-inside list-disc text-white/80">
             {commentary.lines.map((r, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: 사건 차례
-              <li key={`${i}-${r}`}>{r}</li>
+              <li key={`${i}-${r}`}>
+                <KeepJosa text={r} />
+              </li>
             ))}
           </ul>
         </div>

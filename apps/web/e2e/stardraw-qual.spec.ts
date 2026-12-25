@@ -32,7 +32,7 @@ async function noSideScroll(page: Page) {
 }
 
 test(
-  "데모 소속: 데모 기관 계정으로 받아 복구 코드를 보고, 다음 회차 응모권에 소속이 표시된다",
+  "데모 소속: 데모 기관 계정으로 받아 복구 코드를 보고, 다음 회차 예측서에 소속이 표시된다",
   { tag: "@no-phone-landscape" },
   async ({ page }, info) => {
     // 데스크톱과 휴대폰 세로로 본다
@@ -111,7 +111,7 @@ test(
  * 소속으로 낸 응모가 마감 뒤에 도착해 반송되면, 옮겨 쓰기로 다음 회차에 다시 낼 때도 소속이 붙는다
  * (소속 서명은 회차에 묶여 새 회차로 새로 한다)
  */
-test("소속 응모가 반송되면 옮겨 쓴 다음 회차 응모권에도 소속이 붙는다", {
+test("소속으로 낸 예측서가 반송되면 옮겨 쓴 다음 회차 예측서에도 소속이 붙는다", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   // 휴대폰 세로 한 크기로
@@ -168,7 +168,7 @@ test("소속 응모가 반송되면 옮겨 쓴 다음 회차 응모권에도 소
   // 마감 전에 신분증까지 왔는지 보고, 마감 10초 뒤까지 들고 있다가 낸다
   const held = await page.evaluate(() => Date.now());
   expect(held).toBeLessThan(deadline);
-  await page.clock.runFor(deadline + 10_000 - held);
+  await page.clock.fastForward(deadline + 10_000 - held);
   await card.press("Enter");
   // 마감을 넘겼으니 여기부터는 연출 타이머를 빨리 감는다
   const unlock = page.locator("[data-demo-unlock='sign']");

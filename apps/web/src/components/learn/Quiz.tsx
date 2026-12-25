@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-
-import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 
 export interface QuizItem {
@@ -85,7 +84,7 @@ export function Quiz({
                 </button>
               ))}
             </div>
-            <AnswerBox turn={chosen ?? null}>
+            <LiveBox turn={chosen ?? null}>
               {chosen !== null && (
                 <p
                   className={cn(
@@ -99,7 +98,7 @@ export function Quiz({
                   {chosen === item.answer ? <KeepJosa text={item.why} /> : ""}
                 </p>
               )}
-            </AnswerBox>
+            </LiveBox>
           </div>
         );
       })}

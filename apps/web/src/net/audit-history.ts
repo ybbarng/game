@@ -1,3 +1,5 @@
+import { isHostLeftFailure } from "./audit-text";
+
 /** 온라인 게임의 판 끝 검증 결과를 이 기기에 남긴다 */
 export interface AuditRecord {
   at: number;
@@ -47,6 +49,20 @@ export function recordAudit(
       0,
       KEEP,
     );
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // 저장하지 못해도 게임에는 지장이 없다.
+  }
+}
+
+/** 나간 것으로 봤던 방장이 돌아왔다: 그 까닭의 실패만 거둔다. 다른 실패가 없으면 아직 결과가 없는 게임이다 */
+export function takeBackHostLeft(room: string): void {
+  try {
+    const next = loadAuditHistory().flatMap((r) => {
+      if (r.room !== room || !r.failures.some(isHostLeftFailure)) return [r];
+      const failures = r.failures.filter((f) => !isHostLeftFailure(f));
+      return failures.length > 0 ? [{ ...r, failures }] : [];
+    });
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // 저장하지 못해도 게임에는 지장이 없다.

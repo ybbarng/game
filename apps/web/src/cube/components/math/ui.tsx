@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { AnswerBox } from "@/components/AnswerBox";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 
 /** 「큐브의 수학」 카드들이 함께 쓰는 작은 조각 */
@@ -61,14 +61,14 @@ export function Quiz({
             </button>
           ))}
       </div>
-      <AnswerBox turn={picked}>
+      <LiveBox turn={picked}>
         {picked !== null && (
           <p className="break-keep text-white/80 text-xs">
             {picked === answer ? "맞아요! " : "아니에요. "}
             {picked === answer && why}
           </p>
         )}
-      </AnswerBox>
+      </LiveBox>
     </div>
   );
 }

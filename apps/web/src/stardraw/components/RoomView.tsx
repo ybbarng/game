@@ -20,7 +20,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
+import { type Later, useLater } from "@/lib/use-later";
 import {
   bestRank,
   hillFaces,
@@ -104,21 +106,29 @@ const LANTERN_EDGE = 6;
 /** 풍등을 길게 누르는 시간(ms) */
 const HOLD_MS = 500;
 
-/** 말을 길게 누름(신고·국장 조치). 풍등과 당첨 소감이 같이 쓴다. onHold가 없으면 누를 수 없다 */
-function useHold(lantern: Lantern, onHold: ((l: Lantern) => void) | undefined) {
-  const hold = useRef(0);
+/**
+ * 말을 길게 누름(신고·국장 조치). 풍등과 당첨 소감이 같이 쓴다. onHold가 없으면 누를 수 없다.
+ * 타이머는 관측지의 `later`로 건다: 누르고 있는 풍등이 사라져도(같은 사람이 새 말을 함) 누른 말의 창이 열리고,
+ * 관측지를 떠날 때만 꺼진다
+ */
+function useHold(
+  lantern: Lantern,
+  onHold: ((l: Lantern) => void) | undefined,
+  later: Later,
+) {
+  const stop = useRef(() => {});
   if (!onHold) return {};
   return {
     onPointerDown: () => {
-      window.clearTimeout(hold.current);
-      hold.current = window.setTimeout(() => onHold(lantern), HOLD_MS);
+      stop.current();
+      stop.current = later(HOLD_MS, () => onHold(lantern));
     },
-    onPointerUp: () => window.clearTimeout(hold.current),
-    onPointerLeave: () => window.clearTimeout(hold.current),
-    onPointerCancel: () => window.clearTimeout(hold.current),
+    onPointerUp: () => stop.current(),
+    onPointerLeave: () => stop.current(),
+    onPointerCancel: () => stop.current(),
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
-      window.clearTimeout(hold.current);
+      stop.current();
       onHold(lantern);
     },
   };
@@ -140,11 +150,13 @@ interface Speech {
 function SpeechBubble({
   speech,
   onHold,
+  later,
 }: {
   speech: Speech;
   onHold?: ((l: Lantern) => void) | undefined;
+  later: Later;
 }) {
-  const press = useHold(speech.lantern, onHold);
+  const press = useHold(speech.lantern, onHold, later);
   const a = speech.pub ? astronautOf(fromBase64Url(speech.pub)) : null;
   return (
     <div className="absolute inset-0 grid place-items-center px-5">
@@ -185,13 +197,15 @@ function SpeechBubble({
 function LanternBubble({
   lantern,
   onHold,
+  later,
 }: {
   lantern: Lantern;
   /** 길게 누름(신고·국장 조치). 없으면 누를 수 없다 */
   onHold?: ((l: Lantern) => void) | undefined;
+  later: Later;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const press = useHold(lantern, onHold);
+  const press = useHold(lantern, onHold, later);
   const [place, setPlace] = useState<{ left: number; tail: number } | null>(
     null,
   );
@@ -312,6 +326,8 @@ export function RoomView({
 }) {
   const client = useMemo(() => new RoomClient(api, round), [api, round]);
   const clock = useMemo(() => roomClock(client, device), [client, device]);
+  /** 풍등·별똥별·반짝임·말 길게 누르기 타이머. 관측지를 떠나면 모두 끈다 */
+  const later = useLater(device);
   const schedule = services.ledger.schedule;
   const times = roundTimes(schedule, round);
   const drawAt = drandTime(drandRoundForClose(times.closesAt));
@@ -593,14 +609,14 @@ export function RoomView({
       ...slots.current.filter((s) => s.at > now - LANTERN_CLEAR_MS),
       { x, at },
     ];
-    device.after(at - now, () => {
+    later(at - now, () => {
       const next = [
         ...lanternsRef.current.filter((l) => l.from !== from),
         { key, id, from, text, x, lane: 0, at, ...(hill ? { hill } : {}) },
       ].slice(-LANTERNS);
       lanternsRef.current = next;
       setLanterns(next);
-      device.after(LANTERN_MS, () => {
+      later(LANTERN_MS, () => {
         lanternsRef.current = lanternsRef.current.filter((l) => l.key !== key);
         setLanterns(lanternsRef.current);
       });
@@ -622,7 +638,7 @@ export function RoomView({
         },
       ].slice(-12),
     );
-    device.after(kind === "meteor" ? METEOR_MS : 2200, () =>
+    later(kind === "meteor" ? METEOR_MS : 2200, () =>
       setSparks((s) => s.filter((x) => x.key !== key)),
     );
   };
@@ -640,8 +656,7 @@ export function RoomView({
     }
     all.forEach(([kind, to], i) => {
       if (i === 0) spark(kind, to);
-      else
-        device.after((i * CHEER_SPREAD_MS) / all.length, () => spark(kind, to));
+      else later((i * CHEER_SPREAD_MS) / all.length, () => spark(kind, to));
     });
   };
 
@@ -812,7 +827,7 @@ export function RoomView({
     setPass(got.pass);
     setMe(got.id);
     // 쓰던 말 그대로 입력 칸으로
-    window.setTimeout(() => inputRef.current?.focus(), 0);
+    later(0, () => inputRef.current?.focus());
     return got.pass;
   };
 
@@ -929,9 +944,9 @@ export function RoomView({
   const statusLine =
     phase === "open"
       ? // 마감 전에 일찍 온 사람도 언제 관측하는지 알게(2026-11-03 클로즈 베타 점검)
-        `지금 ${title} 예측을 받고 있습니다. 관측까지 ${formatLeft(toShow / 1000)}`
+        `지금 ${title} 예측을 받고 있습니다.`
       : phase === "closed"
-        ? `${title} 예측을 마감했습니다. 관측까지 ${formatLeft(toShow / 1000)}`
+        ? `${title} 예측을 마감했습니다.`
         : phase === "announce" || phase === "count"
           ? `이제 ${title} 관측을 시작하겠습니다.`
           : phase === "live"
@@ -1051,18 +1066,21 @@ export function RoomView({
           </h1>
           <span />
         </div>
-        <p
-          role="status"
+        <div
           data-room-phase={phase}
           // 회차 이름은 따로 한 줄 두지 않고 상태 줄이 말한다(2026-11-03 사용자: 위쪽에 회차가 두 번 나와 자리를 차지했다)
           data-room-round={round}
           className={cn(
             "text-center break-keep font-semibold text-amber-100",
-            fit && "hidden",
+            // 말을 쓰는 동안 자리만 비운다. `hidden`이면 그사이 바뀐 진행 상황을 화면 읽기 도구가 놓친다
+            fit && "sr-only",
           )}
         >
-          {statusLine}
-        </p>
+          {/* 남은 시간은 1초마다 바뀌어 알리지 않는다 */}
+          <LiveBox className="inline">{statusLine}</LiveBox>
+          {(phase === "open" || phase === "closed") &&
+            ` 관측까지 ${formatLeft(toShow / 1000)}`}
+        </div>
 
         {/* 하늘. 말하는 동안은 남은 높이를 다 차지하는 칸 안에서 min(가로, 남은 높이) 정사각형으로 가운데에 줄인다
           (하늘·풍등·별똥별·내 별 고리가 통째로 보이게). 관측 중이면 하늘 아래 공 줄·결과 칸은 정사각형 밖이라 잘린다.
@@ -1112,20 +1130,21 @@ export function RoomView({
                 info={phase === "open" || phase === "closed"}
               />
             )}
-            {phase === "count" && (
-              <div
-                aria-live="assertive"
-                data-room-countdown
-                className="pointer-events-none absolute inset-0 grid place-items-center"
-              >
+            {/* 마지막 초읽기는 화면 읽기 도구에도 바로 읽어 준다. 첫 숫자부터 읽게 상자는 늘 둔다 */}
+            <div
+              aria-live="assertive"
+              className="pointer-events-none absolute inset-0 grid place-items-center"
+            >
+              {phase === "count" && (
                 <span
                   key={Math.ceil(toShow / 1000)}
+                  data-room-countdown
                   className="sd-room-count font-black text-8xl text-amber-50 tabular-nums"
                 >
                   {Math.ceil(toShow / 1000)}
                 </span>
-              </div>
-            )}
+              )}
+            </div>
             {phase === "live" && !record && (
               <p className="absolute inset-x-0 bottom-3 text-center text-sm text-white/75">
                 곧 별이 빛납니다.
@@ -1144,6 +1163,7 @@ export function RoomView({
                   <LanternBubble
                     key={l.key}
                     lantern={l}
+                    later={later}
                     onHold={pass && l.from !== me ? openMenu : undefined}
                   />
                 ))}
@@ -1151,6 +1171,7 @@ export function RoomView({
                 <SpeechBubble
                   key={speech.lantern.key}
                   speech={speech}
+                  later={later}
                   onHold={
                     pass && speech.lantern.from !== me ? openMenu : undefined
                   }

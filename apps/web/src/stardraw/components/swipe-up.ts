@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { mainPress } from "@/lib/pressed-here";
 import { FX } from "../fx-timing";
 
 /**
@@ -34,7 +35,7 @@ export function useSwipeUp(enabled: boolean, onSwiped: () => void) {
     trail: Sample[];
   }>(null);
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!enabled) return;
+    if (!enabled || !mainPress(e)) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const at = { y: e.clientY, t: e.timeStamp };
     start.current = {

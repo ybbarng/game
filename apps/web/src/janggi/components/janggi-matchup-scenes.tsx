@@ -11,7 +11,7 @@ import {
 } from "@game/janggi-engine";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
-import { AnswerBox } from "@/components/AnswerBox";
+import { LiveBox } from "@/components/LiveBox";
 import { RichText } from "@/components/tutorial/RichText";
 import { paced } from "@/game/settings";
 import { cn } from "@/lib/cn";
@@ -462,7 +462,7 @@ export function SetupDrill({ count }: { count: number }) {
           }
         />
       )}
-      <AnswerBox turn={picked} className="w-full">
+      <LiveBox turn={picked} className="w-full">
         {result && picked && (
           <div
             className={cn(
@@ -493,7 +493,7 @@ export function SetupDrill({ count }: { count: number }) {
             </p>
           </div>
         )}
-      </AnswerBox>
+      </LiveBox>
       {first && picked && (
         <div className="flex flex-wrap justify-center gap-2">
           <button

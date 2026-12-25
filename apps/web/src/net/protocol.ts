@@ -22,7 +22,7 @@ export interface LobbySeat {
 
 /**
  * 방장과 참가자가 주고받는 약속의 번호. 2부터 방장은 판을 끝내는 걸음을 약속하고(`EndPromise`), 앞 게임의 끝에 게임
- * 번호를 싣는다
+ * 번호를 싣고, 거절에 그때의 기록 길이를 싣는다(`tellsRejectAt`)
  */
 const ROOM_PLAN = 2;
 
@@ -30,8 +30,8 @@ const ROOM_PLAN = 2;
 export const roomPlanField = { roomPlan: ROOM_PLAN };
 
 /**
- * 방장이 이 약속이 생기기 전에 연 화면인가. 방장의 말일 뿐이라 새로고침해 달라는 안내에만 쓰고, 이것으로 확인을 건너뛰지
- * 않는다
+ * 방장이 이 약속이 생기기 전에 연 화면인가. 새로고침해 달라고 안내하고, 예전 화면이 하지 않을 수 있는 일(판을 끝내는
+ * 걸음의 약속, 놓친 것을 다시 보내기)을 기다리지 않는 데 쓴다. 방장의 말일 뿐이라 이것으로 확인을 건너뛰지 않는다
  */
 export const hostIsOutdated = (lobby: LobbyState | null): boolean =>
   lobby !== null && (lobby.roomPlan ?? 1) < ROOM_PLAN;

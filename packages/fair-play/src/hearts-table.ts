@@ -36,6 +36,7 @@ import {
   type FairWire,
   type GroupName,
   type OpenShuffle,
+  type PassRoute,
 } from "./device";
 import {
   checkHeartsReplay,
@@ -81,6 +82,23 @@ export interface HeartsScreen extends ScreenAt<Phase> {
 }
 
 const WRONG_DIRECTION = "방장이 카드를 넘기는 방향을 규칙과 다르게 알렸어요.";
+
+/** 자리마다 카드를 넘기는 기기와 받는 기기. 처음 나눈 자리와 그 판의 넘기는 방향으로 정해져 모두가 같게 안다 */
+export function heartsPassRoute(
+  rules: HeartsRules,
+  deviceOf: (seat: number) => number,
+): PassRoute {
+  const { owners } = heartsTokenDeal();
+  return (deal, slot) => {
+    const seat = owners[slot];
+    const direction = directionFor(rules, deal);
+    if (seat === undefined || direction === "none") return null;
+    return {
+      from: deviceOf(seat),
+      to: deviceOf(passTarget(seat, direction)),
+    };
+  };
+}
 
 export class HeartsCoordinator {
   readonly rules: HeartsRules;
@@ -481,6 +499,7 @@ export class HeartsHostTable {
       group: options.group,
       send: (m) => this.hooks.broadcast(m),
       sendTo: (m, device) => this.hooks.sendTo(m, device),
+      passedTo: heartsPassRoute(this.rules, (seat) => this.deviceOf(seat)),
       clock: this.clock,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
@@ -730,6 +749,9 @@ export class HeartsHostTable {
       ? action.card === TWO_OF_CLUBS
       : state.round.phase === "play" && state.round.turn === seat;
     if (!due) return outOfTurn(() => this.step(state, seat, action));
+    // 넘기기와 달리 낼 때는 화면이 카드 이름으로 낸다. 자리 표를 그대로 넣으면 어떤 카드인지 모르는 채로 판이 나아간다.
+    if (isToken(action.card))
+      return { ok: false, error: "손에 없는 카드예요." };
     if (this.deviceOf(seat) === 0) {
       if (hand.includes(action.card)) return { ok: true, action };
       const slot = slotInHand(hand, cards, action.card);
@@ -851,6 +873,7 @@ export class HeartsGuestSeat {
       group: options.group,
       send: (m) => options.broadcast(m),
       sendTo: (m, device) => options.sendTo(m, device),
+      passedTo: heartsPassRoute(this.rules, (seat) => this.deviceOf(seat)),
       clock: options.clock ?? realClock,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),

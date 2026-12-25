@@ -360,6 +360,8 @@ export function DrawView({
             ref={rowRef}
             className="flex items-center justify-center gap-1.5 sm:gap-2"
             role="status"
+            // 별이 하나 빛날 때마다 앞의 별까지 다시 읽지 않는다
+            aria-atomic={false}
             aria-label={`빛난 별 ${main.join(", ")}${bonus ? `, 보너스 ${bonus}` : ""}`}
             data-roulette-stop={frame.fixed.length}
           >

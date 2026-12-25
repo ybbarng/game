@@ -4,7 +4,12 @@ declare function setTimeout(callback: () => void, ms: number): unknown;
 import { deckFor, presetRules } from "@game/mighty-engine";
 
 import { ManualClock } from "./clock";
-import { FairDevice, type FairWire, prepareGroup } from "./device";
+import {
+  FairDevice,
+  type FairWire,
+  type PassRoute,
+  prepareGroup,
+} from "./device";
 
 // 실제 방과 같은 타원곡선 군(r255)으로 시험한다.
 await prepareGroup("r255");
@@ -58,29 +63,35 @@ export function network(
     drop?: (message: FairWire, from: number) => boolean;
     /** 보내기 전에 바꿀 메시지(고친 프로그램이 증명 값을 꾸미는 것). 받는 기기 모두가 바꾼 것을 받는다 */
     rewrite?: (message: FairWire, from: number) => FairWire;
+    /** 카드를 넘기는 판(하트)이면 누가 누구에게 넘기는지 */
+    passedTo?: PassRoute;
   } = {},
 ): TestNetwork {
   const clock = new ManualClock();
   const devices: FairDevice[] = [];
   let inFlight = 0;
+  /** `to`가 없으면 모두에게 보낸다 */
+  const deliver = (sent: FairWire, from: number, to?: number) => {
+    if (options.drop?.(sent, from)) return;
+    const m = options.rewrite ? options.rewrite(sent, from) : sent;
+    for (const d of devices)
+      if (to === undefined ? d.id !== from : d.id === to) {
+        inFlight++;
+        setTimeout(() => {
+          inFlight--;
+          d.receive(m, from);
+        }, 0);
+      }
+  };
   for (const id of ids)
     devices.push(
       new FairDevice({
         id,
         group: "r255",
         clock,
-        send: (sent: FairWire) => {
-          if (options.drop?.(sent, id)) return;
-          const m = options.rewrite ? options.rewrite(sent, id) : sent;
-          for (const d of devices)
-            if (d.id !== id) {
-              inFlight++;
-              setTimeout(() => {
-                inFlight--;
-                d.receive(m, id);
-              }, 0);
-            }
-        },
+        ...(options.passedTo ? { passedTo: options.passedTo } : {}),
+        send: (sent) => deliver(sent, id),
+        sendTo: (sent, to) => deliver(sent, id, to),
       }),
     );
   const settle = async () => {
