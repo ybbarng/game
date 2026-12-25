@@ -24,6 +24,8 @@ export interface StartFacts {
   revealed?: true;
   /** 이 게임의 시드나 화면을 받았다 */
   begun?: true;
+  /** 이 게임의 화면을 받았다 */
+  shown?: true;
   /** 이 게임의 끝 기록을 받았다 */
   over?: true;
 }

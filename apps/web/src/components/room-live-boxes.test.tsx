@@ -10,6 +10,7 @@ import { STANDARD_RULES } from "@game/omok-engine";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { type HostRestore, memoryHostStore } from "@/net/host-store";
 import { roomRandom } from "@/net/room-random-fixture";
@@ -123,12 +124,13 @@ it("참가자: 방장의 예전 화면과 끊긴 연결을 이름 화면부터 �
   ]);
 });
 
-/** 시작을 알리고 참가자가 나간 방에서 새로고침한 방장이 이 탭에 남긴 것 */
-async function toldRoom(): Promise<HostRestore> {
+/** 시작을 알린 방에서 새로고침한 방장이 이 탭에 남긴 것. 참가자는 나갔거나(`friend` 없음) 자리에 있다 */
+async function toldRoom(friend = false): Promise<HostRestore> {
   const store = memoryHostStore();
+  const old = new MemoryNetwork();
   const before = new HostRoom({
     kit: omokKit,
-    transport: new MemoryNetwork().join("before"),
+    transport: old.join("before"),
     clock,
     hostName: "방장",
     rules: STANDARD_RULES,
@@ -137,7 +139,21 @@ async function toldRoom(): Promise<HostRestore> {
     store,
     testRandom: roomRandom("room-live-boxes").host,
   });
-  await until(() => store.load() !== null, "방을 남기기");
+  if (friend) {
+    const guest = new GuestRoom({
+      kit: omokKit,
+      transport: old.join("friend"),
+      clock,
+      name: "지호",
+      token: null,
+      testRandom: roomRandom("room-live-boxes").guest(0),
+    });
+    await until(() => guest.seat !== null, "친구가 앉음");
+  }
+  await until(
+    () => store.load()?.saved.guests.length === (friend ? 1 : 0),
+    "방을 남기기",
+  );
   const { saved, fair } = store.load() as HostRestore;
   before.close();
   return { saved: { ...saved, told: true }, fair };
@@ -157,4 +173,19 @@ it("방장: 시작을 알린 방에서 새로고침하면 이름 화면을 거�
     "",
     "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요.",
   ]);
+});
+
+it("방장: 시작을 알린 방의 친구가 아직 돌아오지 않았으면, 돌아오기를 기다린다고 알림과 시작 단추가 함께 말한다", async () => {
+  const restore = await toldRoom(true);
+  const { texts, getByRole } = open({
+    roomFromUrl: null,
+    resume: { room: "liveboxes0000003", restore },
+  });
+  await until(() => texts().join("").includes("시작을 알린"), "알림");
+  expect(texts().at(-1)).toBe(
+    "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 끊긴 친구가 돌아오면 이어 갈 수 있어요.",
+  );
+  expect(
+    getByRole("button", { name: "친구가 돌아오면 시작할 수 있어요." }),
+  ).toHaveProperty("disabled", true);
 });
