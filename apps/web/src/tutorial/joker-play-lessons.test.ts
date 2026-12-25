@@ -32,8 +32,14 @@ import {
   seatOf,
   winningSeat,
 } from "./end-scenes-suite";
+import { sureWins, winsNow } from "./endgame-ideas-suite";
 import { exampleRecord, playedOut } from "./endgame-lessons";
-import { type EndState, type Move, movesOf } from "./endgame-solver-suite";
+import {
+  type EndState,
+  type Move,
+  movesOf,
+  playMove,
+} from "./endgame-solver-suite";
 import RECORD_A from "./joker-pairs-a.json";
 import RECORD_B from "./joker-pairs-b.json";
 import {
@@ -147,10 +153,15 @@ describe("쪽이 말하는 자리와 판이 같다", () => {
         expect(next).toBe(ME);
         expect(line).toContain(called);
         break;
-      // 외칠 카드가 있는데 선이 되지 않는다
+      // 이 턴을 꼭 이기고 다음 턴에 외칠 수 있는데 참는다(애초에 못 이기는 판이 아니다)
       case "yield":
         expect(jokerSpotOf(s)).toBe("take");
         expect(next).not.toBe(ME);
+        expect(
+          sureWins(s)
+            .map(moveKey)
+            .filter((m) => m !== scene.answer && scene.lines[m]?.includes("!")),
+        ).not.toEqual([]);
         break;
       // 같은 편이 선이 되어 다음 턴에 외친다
       case "pass":
@@ -163,11 +174,12 @@ describe("쪽이 말하는 자리와 판이 같다", () => {
         expect(jokerSpotOf(s)).toBe("escape");
         expect(joker).toBe(true);
         break;
-      // 조커를 아끼고, 다음 턴의 선은 우리 편이다
+      // 조커를 아끼고, 다음 턴의 선은 우리 편이다. 이 턴에 조커콜 카드가 나와 버려서 안전해진 판이 아니다
       case "wait":
         expect(jokerSpotOf(s)).toBe("escape");
         expect(joker).toBe(false);
         expect(ours(next)).toBe(true);
+        expect(line?.split(" / ")[0]).not.toContain(callCardIn(s));
         break;
       // 외칠 수 있는 상대편이 선이 되지 못한다
       case "deny":
@@ -238,7 +250,11 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
   /** 바로 앞 설명의 제목이 시키는 대로만 고르는 카드 */
   const TITLE_SAYS: Record<JokerPlayPage, (s: EndState) => Move[]> = {
     take: idea("이길 수 있으면 이긴다"),
-    yield: idea("쓸모없어 보이는 조커콜 카드를 버린다"),
+    // 이 턴을 이기지 않는 카드를 낸다
+    yield: (s) => {
+      const wins = winsNow(s).map(moveKey);
+      return movesOf(s).filter((m) => !wins.includes(moveKey(m)));
+    },
     // 이기지 못할 만한 카드를 낸다
     pass: (s) => movesOf(s).filter((m) => !/[AKQJ]|10/.test(m.card)),
     escape: (s) => movesOf(s).filter((m) => isJoker(m.card)),
@@ -360,6 +376,9 @@ describe("기록으로 조커와 조커콜 카드의 자리를 찾는 문제", (
       const { declarer, friend } = replayGame(data.game).round;
       const ruling = (seat: number) => seat === declarer || seat === friend;
       const { explain } = quiz;
+      const [, left] =
+        new RegExp(`남은 (${PEOPLE_RE})[은는]`).exec(explain) ?? [];
+      if (left) expect(seatOf(left), explain).toBe(data.right);
       const [, mine] = /나는 (프렌드|야당)이/.exec(explain) ?? [];
       if (mine) {
         expect(mine === "프렌드", explain).toBe(friend === ME);
@@ -405,6 +424,51 @@ describe("지름길", () => {
     expect(slotFaults(JOKER_PLAY_LESSON_ID, slots, counts)).toEqual([]);
   });
 
+  it("같은 무늬 두 장을 뺀 나머지 한 장을 고르면 3분의 2 넘게 맞히지 못한다", () => {
+    const hits = QUIZZES.map(({ problem }) => {
+      const moves = Object.keys(problem.lines);
+      const odd = moves.filter(
+        (m) => moves.filter((x) => x.charAt(0) === m.charAt(0)).length === 1,
+      );
+      // 무늬가 모두 다르면 좁히지 못한다
+      const picks = odd.length === 1 ? odd : moves;
+      return picks.includes(problem.answer) ? 1 / picks.length : 0;
+    }).reduce((a, b) => a + b, 0);
+    expect(hits).toBeLessThanOrEqual(QUIZZES.length * (2 / 3));
+  });
+
+  it("내 손에 조커가 있을 때 늘 조커를 내면 3분의 2 넘게 맞히지 못한다", () => {
+    const mine = QUIZZES.filter((q) =>
+      movesOf(q.state).some((m) => isJoker(m.card)),
+    );
+    expect(mine.length).toBeGreaterThan(2);
+    const hits = mine.filter((q) => q.problem.answer.startsWith("JK")).length;
+    expect(hits).toBeLessThanOrEqual(mine.length * (2 / 3));
+  });
+
+  it("조커콜 카드의 무늬로 턴을 시작한 다른 사람을 고르면 3분의 2 넘게 맞히지 못한다", () => {
+    const callers = READS.flatMap(([, , d]) =>
+      d.asked === "caller" ? [d] : [],
+    );
+    const hits = callers.map((d) => {
+      const { round } = replayGame(d.game);
+      const suit = suitOf(
+        jokerCallOf(RECORD_RULES, round.goal?.kiruda ?? "NT"),
+      );
+      const leads = new Set(
+        round.tricks.flatMap(({ plays: [first] }) =>
+          first && first.seat !== ME && suitOf(first.card) === suit
+            ? [first.seat]
+            : [],
+        ),
+      );
+      return leads.has(d.right) ? 1 / leads.size : 0;
+    });
+    expect(hits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(
+      callers.length * (2 / 3),
+    );
+  });
+
   it("보기 차례를 단원이 정해, 다른 단원의 정답 자리를 바꾸지 않는다", () => {
     const others = LESSONS.filter((l) => l.id !== JOKER_PLAY_LESSON_ID);
     const orders = new Map(lessonQuizOrders(LESSONS));
@@ -437,13 +501,20 @@ describe("풀이 글", () => {
   const WHYS = QUIZZES.flatMap(({ problem }) =>
     Object.entries(problem.why).flatMap(
       ([move, why]): [string, AnsweredScene, string][] => {
-        const detour = problem.detours?.[move];
+        const detours = problem.detours?.[move] ?? [];
         const line = problem.lines[move] as string;
-        if (!detour) return [[why, problem, line]];
-        expect(why).toContain(detour.text);
+        for (const { text } of detours) expect(why).toContain(text);
         return [
-          [why.replace(detour.text, ""), problem, line],
-          [detour.text, problem, detour.line],
+          [
+            detours.reduce((rest, { text }) => rest.replace(text, ""), why),
+            problem,
+            line,
+          ],
+          ...detours.map((d): [string, AnsweredScene, string] => [
+            d.text,
+            problem,
+            d.line,
+          ]),
         ];
       },
     ),
@@ -465,10 +536,12 @@ describe("풀이 글", () => {
     expect(sum(countTaken)).toBeGreaterThan(0);
   });
 
-  it("다르게 냈다는 수순은 같은 카드로 시작하고, 공약을 지키는지는 원래 수순과 같다", () => {
+  it("다르게 냈다는 수순은 같은 카드로 시작하고, 손해라서 내지 않는다는 것만 빼면 공약을 지키는지가 원래 수순과 같다", () => {
     let seen = 0;
     for (const { problem } of QUIZZES)
-      for (const [move, { line }] of Object.entries(problem.detours ?? {})) {
+      for (const [move, { line, worse }] of Object.entries(
+        problem.detours ?? {},
+      ).flatMap(([m, all]) => all.map((d) => [m, d] as const))) {
         const kept = [line, problem.lines[move] as string].map((l) => {
           const { round } = playedOut(problem.game, l);
           const points = round.result?.rulingPoints as number;
@@ -476,7 +549,7 @@ describe("풀이 글", () => {
         });
         expect(line.split(" ")[0]).toBe(move);
         expect(line).not.toBe(problem.lines[move]);
-        expect(kept[0], line).toBe(kept[1]);
+        expect(kept[0] === kept[1], line).toBe(!worse);
         seen++;
       }
     expect(seen).toBeGreaterThan(0);
@@ -502,6 +575,36 @@ describe("풀이 글", () => {
     }
     expect(said.yes).toBeGreaterThan(0);
     expect(said.no).toBeGreaterThan(0);
+  });
+
+  it("그 카드를 내야 한다는 사람은 그때 낼 수 있는 카드가 그것뿐이다", () => {
+    let seen = 0;
+    for (const [why, scene, line] of WHYS)
+      for (const [, who, label] of why.matchAll(
+        new RegExp(
+          `(${PEOPLE_RE})[은이] [^.]*(${CARD})[을를] (?:따라 )?내야 해요`,
+          "g",
+        ),
+      )) {
+        const seat = seatOf(who as string);
+        const [card] = cardsIn(label as string);
+        let state = sceneState(scene);
+        for (const key of line.split(" ").filter((k) => k !== "/")) {
+          const moves = movesOf(state);
+          if (state.turn === seat && key === card) {
+            expect(
+              moves.filter((m) => !isJoker(m.card)).map(moveKey),
+              why,
+            ).toEqual([card]);
+            seen++;
+          }
+          state = playMove(
+            state,
+            moves.find((m) => moveKey(m) === key) as Move,
+          );
+        }
+      }
+    expect(seen).toBeGreaterThanOrEqual(3);
   });
 
   it("선이 누구에게 가지 않는다는 풀이는 다른 카드를 냈으면 이 턴을 이겼을 사람을 말한다", () => {
@@ -551,9 +654,8 @@ describe("손이 보이지 않는 판의 비교 기록", () => {
   };
   const [A, B] = [RECORD_A, RECORD_B] as unknown as [PairRecord, PairRecord];
   const both = (id: JokerId) => [...A.pairs[id], ...B.pairs[id]];
-  const rate = (place: JokerPlace) =>
-    (100 * (A.places.counts[place] + B.places.counts[place])) /
-    (2 * JOKER_PAIRS.places);
+  const placed = (place: JokerPlace) =>
+    A.places.counts[place] + B.places.counts[place];
 
   it("기록은 지금 소스 지문으로 만든 것이다(다르면 joker-pairs.strength.ts를 GROUP=a·b와 UPDATE=1로 다시 돌린다. 수가 그대로면 restamp.strength.ts)", () => {
     expect(jokerPairsSourceCount()).toBeGreaterThan(30);
@@ -568,20 +670,50 @@ describe("손이 보이지 않는 판의 비교 기록", () => {
     }
   });
 
-  it("조커가 어디에 있었는지 말한 비율은 기록을 센 것과 같다", () => {
+  it("조커가 어디에 있었는지 말한 판 수와 비율은 기록을 센 것과 같다", () => {
     const said = [
-      ...JOKER_MEASURED.places.matchAll(/(주공|프렌드|야당)[^%]*?(\d+)%/g),
-    ].map(([, place, percent]) => [place, Number(percent)]);
+      ...JOKER_MEASURED.places.matchAll(/(\d+)판에서 (주공|프렌드|야당)/g),
+    ].map(([, count, place]) => [place, Number(count)]);
     expect(said).toEqual(
-      (["주공", "야당", "프렌드"] as const).map((place) => [
-        place,
-        Math.round(rate(place)),
-      ]),
+      (["주공", "프렌드", "야당"] as const).map((p) => [p, placed(p)]),
     );
-    expect(rate("묻은 카드")).toBe(0);
+    expect(placed("묻은 카드")).toBe(0);
     expect(JOKER_MEASURED.places).toContain(
       `마이티를 부른 ${(2 * JOKER_PAIRS.places).toLocaleString("ko-KR")}판을`,
     );
+    // 야당 세 사람의 자리에서 하나씩 보면, 다른 야당이 조커를 쥔 판은 두 사람의 자리에서만 「내 손에 없다」
+    const seats = {
+      주공: 3 * placed("주공"),
+      프렌드: 3 * placed("프렌드"),
+      야당: 2 * placed("야당"),
+    };
+    const all = seats.주공 + seats.프렌드 + seats.야당;
+    expect(
+      [
+        ...JOKER_MEASURED.foeView.matchAll(
+          /(주공|프렌드|야당)(?: 두 사람)?에게 약 (\d+)%/g,
+        ),
+      ].map(([, place, percent]) => [place, Number(percent)]),
+    ).toEqual(
+      Object.entries(seats).map(([place, n]) => [
+        place,
+        Math.round((100 * n) / all),
+      ]),
+    );
+    expect(seats.주공 + seats.프렌드).toBeGreaterThan(all / 2);
+  });
+
+  it("다르게 둔 턴은 둘째~일곱째이고, 자리마다 열에 아홉은 넷째 턴까지다", () => {
+    expect(JOKER_MEASURED.early).toContain(
+      "둘째 턴부터 일곱째 턴 사이인데, 열에 아홉은 넷째 턴까지",
+    );
+    for (const id of JOKER_IDS) {
+      const turns = both(id).map((p) => p[1]);
+      expect(Math.min(...turns), id).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...turns), id).toBeLessThanOrEqual(7);
+      const early = turns.filter((t) => t <= 4).length / turns.length;
+      expect(early, id).toBeGreaterThanOrEqual(0.9);
+    }
   });
 
   it("야당의 조커콜: 외치는 쪽이 낫다는 말은 두 묶음에서 모두 뚜렷하고, 글의 숫자는 기록과 같다", () => {
@@ -597,20 +729,31 @@ describe("손이 보이지 않는 판의 비교 기록", () => {
   it("나머지 자리는 뚜렷하지 않고, 글도 어느 쪽이 낫다고 하지 않는다. 차이가 작다는 말은 0.35장이 안 될 때만 쓴다", () => {
     for (const id of JOKER_IDS.filter((i) => i !== "leadCall")) {
       expect(clearLead(A.pairs[id], B.pairs[id]), id).toBeNull();
-      const isSmall = Math.abs(pairStats(both(id)).diff) < 0.35;
+      const { diff } = pairStats(both(id));
       expect(JOKER_MEASURED[id], id).toMatch(
-        isSmall
+        Math.abs(diff) < 0.35
           ? /차이가 작았어요\.$/
-          : /어느 쪽이 나은지 뚜렷하지 않았어요\.$/,
+          : /낫다고 할 만큼 뚜렷하지는 않았어요\.$/,
       );
       expect(JOKER_MEASURED[id], id).not.toContain("쪽이 나았어요");
+      // 어느 쪽이 많았는지 말하면 기록의 방향과 같다(앞 갈래가 조커를 쓴 쪽이다)
+      if (/조금 [많적]/.test(JOKER_MEASURED[id])) {
+        expect(JOKER_MEASURED[id]).toContain(
+          "조커를 썼을 때 여당의 점수 카드가 조금 많았어요",
+        );
+        for (const { pairs } of [A, B])
+          expect(pairStats(pairs[id]).diff, id).toBeGreaterThan(0);
+      }
     }
   });
 
   it("비교한 결과는 모두 단원에 한 번씩 나온다", () => {
     const texts = STEPS.flatMap((s) => (s.kind === "explain" ? s.body : []));
     for (const text of Object.values(JOKER_MEASURED))
-      expect(texts.filter((t) => t === text)).toHaveLength(1);
+      expect(
+        texts.filter((t) => t.includes(text)),
+        text,
+      ).toHaveLength(1);
   });
 });
 
