@@ -52,11 +52,16 @@ function stepScript(bidder: boolean): string {
   const text = document.body.innerText;
   const click = (el: HTMLElement | undefined, what: string) => {
     if (!el) return "";
-    // 손패 카드는 손을 뗄 때(pointerup) 낸다. 단추는 click으로 누른다.
+    // 손패 카드는 그 카드에서 누르기 시작해 손을 뗄 때(pointerup) 낸다. 단추는 click으로 누른다.
     if (el.hasAttribute("data-card"))
-      el.dispatchEvent(
-        new PointerEvent("pointerup", { bubbles: true, pointerType: "mouse" }),
-      );
+      for (const type of ["pointerdown", "pointerup"])
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            pointerId: 1,
+            pointerType: "mouse",
+          }),
+        );
     else el.click();
     return what;
   };

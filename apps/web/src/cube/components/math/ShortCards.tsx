@@ -12,6 +12,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { topic } from "@/lib/josa";
 
 import type { Command } from "../../input";
@@ -161,15 +162,16 @@ export function GodCard({ settings }: { settings: CubeSettings }) {
               </span>
             ))}
           </p>
-          {done && (
-            <p
-              role="status"
-              data-god-done
-              className="text-center font-bold text-emerald-300"
-            >
-              슈퍼플립 완성! 이 모양은 20수보다 짧게는 못 풀어요.
-            </p>
-          )}
+          <LiveBox>
+            {done && (
+              <p
+                data-god-done
+                className="text-center font-bold text-emerald-300"
+              >
+                슈퍼플립 완성! 이 모양은 20수보다 짧게는 못 풀어요.
+              </p>
+            )}
+          </LiveBox>
           <CubePlay
             n={N}
             state={state}

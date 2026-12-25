@@ -9,6 +9,7 @@ import { useLateNotice } from "@/net/late-notice";
 
 import { KeepJosa } from "./KeepJosa";
 import { LateNotice } from "./LateNotice";
+import { LiveBox } from "./LiveBox";
 import { RichText } from "./tutorial/RichText";
 
 /** 온라인 알림을 모은 상자. 안의 단추가 사라지면 초점을 여기로 옮긴다 */
@@ -33,7 +34,7 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
     `⚠ 공정성 검증 실패 — ${which} 게임은 무효예요 (${why})`;
   return (
     <>
-      {invalid ? (
+      {invalid && (
         <div
           role="alert"
           data-invalid-banner
@@ -41,10 +42,10 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
         >
           <KeepJosa text={failed("이", invalid)} />
         </div>
-      ) : (
-        unchecked && (
+      )}
+      <LiveBox className="pointer-events-none w-full">
+        {!invalid && unchecked && (
           <div
-            role="status"
             data-unchecked-banner
             className={cn(
               place,
@@ -53,8 +54,8 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
           >
             <KeepJosa text={unchecked} />
           </div>
-        )
-      )}
+        )}
+      </LiveBox>
       {before && (
         <div
           data-invalid-before

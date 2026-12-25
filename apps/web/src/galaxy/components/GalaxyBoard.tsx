@@ -10,6 +10,7 @@ import {
   starAt,
 } from "@game/galaxy-engine";
 import { type CSSProperties, type ReactNode, useMemo } from "react";
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { HDR_GLOWS_ON, useHdrScreen } from "@/stardraw/hdr-glow";
 import { cardNoMatch } from "../events";
@@ -672,7 +673,9 @@ function FxOverlay({
             title={card.title}
             dur={step.dur}
           >
-            <p>{card.text}</p>
+            <p>
+              <KeepJosa text={card.text} />
+            </p>
             {none && (
               <p data-card-none className="mt-1 font-bold text-slate-700">
                 {none}
@@ -709,7 +712,9 @@ function FxOverlay({
             title={`${name(step.seat)} · ${card.title}`}
             dur={step.dur}
           >
-            <p>{card.text}</p>
+            <p>
+              <KeepJosa text={card.text} />
+            </p>
             <p
               data-request-done={step.done || undefined}
               className={cn(

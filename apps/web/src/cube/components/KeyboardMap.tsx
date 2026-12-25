@@ -306,10 +306,7 @@ function Key({
           role: "button",
           "aria-pressed": modOn,
           "data-key-mod": mod,
-          onPointerDown: (e: { preventDefault: () => void }) => {
-            e.preventDefault();
-            press.toggle(mod);
-          },
+          ...press.modProps(mod),
         }
       : cell.modifier
         ? {}

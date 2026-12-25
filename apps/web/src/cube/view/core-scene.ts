@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { afterShownFrames, whenGpuDone } from "@/lib/first-draw";
+import { mainPress } from "@/lib/pressed-here";
 
 import {
   buildSizedCoreModel,
@@ -205,7 +206,7 @@ export class CoreScene {
     c.style.touchAction = "pan-y";
     c.style.cursor = "grab";
     const down = (e: PointerEvent) => {
-      if (e.button !== 0) return;
+      if (!mainPress(e)) return;
       this.spin.dragging = true;
       this.dragX = e.clientX;
       this.dragYaw = this.spin.yaw;

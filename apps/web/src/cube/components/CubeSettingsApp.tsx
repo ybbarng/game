@@ -3,6 +3,7 @@
 import { solvedCube } from "@game/cube-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { ALL_SIZES, sizeFor, useCurrentSize } from "../current-size";
@@ -547,15 +548,16 @@ function KeymapSection({
               </button>
             </div>
           )}
-          {message && (
-            <p
-              className="break-keep text-amber-200 text-xs"
-              role="status"
-              data-keymap-message
-            >
-              {message}
-            </p>
-          )}
+          <LiveBox>
+            {message && (
+              <p
+                className="break-keep text-amber-200 text-xs"
+                data-keymap-message
+              >
+                {message}
+              </p>
+            )}
+          </LiveBox>
           {keyless.length > 0 && (
             <p
               className="break-keep text-rose-200 text-xs"

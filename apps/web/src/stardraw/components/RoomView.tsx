@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { type Later, useLater } from "@/lib/use-later";
 import {
@@ -943,9 +944,9 @@ export function RoomView({
   const statusLine =
     phase === "open"
       ? // 마감 전에 일찍 온 사람도 언제 관측하는지 알게(2026-11-03 클로즈 베타 점검)
-        `지금 ${title} 예측을 받고 있습니다. 관측까지 ${formatLeft(toShow / 1000)}`
+        `지금 ${title} 예측을 받고 있습니다.`
       : phase === "closed"
-        ? `${title} 예측을 마감했습니다. 관측까지 ${formatLeft(toShow / 1000)}`
+        ? `${title} 예측을 마감했습니다.`
         : phase === "announce" || phase === "count"
           ? `이제 ${title} 관측을 시작하겠습니다.`
           : phase === "live"
@@ -1065,18 +1066,21 @@ export function RoomView({
           </h1>
           <span />
         </div>
-        <p
-          role="status"
+        <div
           data-room-phase={phase}
           // 회차 이름은 따로 한 줄 두지 않고 상태 줄이 말한다(2026-11-03 사용자: 위쪽에 회차가 두 번 나와 자리를 차지했다)
           data-room-round={round}
           className={cn(
             "text-center break-keep font-semibold text-amber-100",
-            fit && "hidden",
+            // 말을 쓰는 동안 자리만 비운다. `hidden`이면 그사이 바뀐 진행 상황을 화면 읽기 도구가 놓친다
+            fit && "sr-only",
           )}
         >
-          {statusLine}
-        </p>
+          {/* 남은 시간은 1초마다 바뀌어 알리지 않는다 */}
+          <LiveBox className="inline">{statusLine}</LiveBox>
+          {(phase === "open" || phase === "closed") &&
+            ` 관측까지 ${formatLeft(toShow / 1000)}`}
+        </div>
 
         {/* 하늘. 말하는 동안은 남은 높이를 다 차지하는 칸 안에서 min(가로, 남은 높이) 정사각형으로 가운데에 줄인다
           (하늘·풍등·별똥별·내 별 고리가 통째로 보이게). 관측 중이면 하늘 아래 공 줄·결과 칸은 정사각형 밖이라 잘린다.
@@ -1126,20 +1130,21 @@ export function RoomView({
                 info={phase === "open" || phase === "closed"}
               />
             )}
-            {phase === "count" && (
-              <div
-                aria-live="assertive"
-                data-room-countdown
-                className="pointer-events-none absolute inset-0 grid place-items-center"
-              >
+            {/* 마지막 초읽기는 화면 읽기 도구에도 바로 읽어 준다. 첫 숫자부터 읽게 상자는 늘 둔다 */}
+            <div
+              aria-live="assertive"
+              className="pointer-events-none absolute inset-0 grid place-items-center"
+            >
+              {phase === "count" && (
                 <span
                   key={Math.ceil(toShow / 1000)}
+                  data-room-countdown
                   className="sd-room-count font-black text-8xl text-amber-50 tabular-nums"
                 >
                   {Math.ceil(toShow / 1000)}
                 </span>
-              </div>
-            )}
+              )}
+            </div>
             {phase === "live" && !record && (
               <p className="absolute inset-x-0 bottom-3 text-center text-sm text-white/75">
                 곧 별이 빛납니다.
