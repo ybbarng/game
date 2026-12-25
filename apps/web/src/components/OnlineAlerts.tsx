@@ -31,10 +31,7 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
   const before = useFairBar((s) => s.invalidBefore);
   const place =
     "mx-auto w-fit max-w-[92%] rounded-xl px-3 py-1.5 text-center font-semibold text-sm shadow-xl";
-  const neutral = cn(
-    place,
-    "wrap-anywhere break-keep bg-slate-800/95 text-white",
-  );
+  const neutral = cn(place, "bg-slate-800/95 text-white");
   const failed = (which: string, why: string) =>
     `⚠ 공정성 검증 실패 — ${which} 게임은 무효예요 (${why})`;
   return (
@@ -50,12 +47,18 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
       )}
       <LiveBox className="pointer-events-none flex w-full flex-col gap-1.5">
         {!invalid && unchecked && (
-          <div data-unchecked-banner className={neutral}>
+          <div
+            data-unchecked-banner
+            className={cn(neutral, "wrap-anywhere break-keep")}
+          >
             <KeepJosa text={unchecked} />
           </div>
         )}
         {folds && (
-          <div data-folds-banner className={neutral}>
+          <div
+            data-folds-banner
+            className={cn(neutral, "wrap-anywhere break-keep")}
+          >
             <KeepJosa text={folds} />
           </div>
         )}
