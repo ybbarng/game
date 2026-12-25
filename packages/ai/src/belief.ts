@@ -93,6 +93,28 @@ export function friendCardExcluded(
 }
 
 /**
+ * 프렌드 카드가 아직 나오지 않았는데 드러난 남의 프렌드. 그 카드는 이 자리의 손에 있다. 없으면 null
+ * 프렌드가 점수를 따면 정체를 밝히는 규칙(`revealFriendOnScore`)에서만 생긴다.
+ */
+export function friendCardHolder(
+  view: PlayerView,
+): { seat: number; card: Card } | null {
+  const { friend, friendDeclaration: declaration } = view;
+  if (
+    !view.friendRevealed ||
+    friend === null ||
+    friend === view.seat ||
+    declaration?.kind !== "card"
+  )
+    return null;
+  const { card } = declaration;
+  const tricks = view.trick ? [...view.tricks, view.trick] : view.tricks;
+  return tricks.some((t) => t.plays.some((p) => p.card === card))
+    ? null
+    : { seat: friend, card };
+}
+
+/**
  * 사람이 잘 세는 카드: 마이티·조커·조커콜, 기루다, A·K, 점수 카드.
  * 이것이 아닌 낮은 잡카드는 성향에 따라 잊을 수 있다.
  */

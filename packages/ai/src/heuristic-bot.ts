@@ -302,13 +302,14 @@ function lead(view: PlayerView, decision: PlayDecision, style: Style): Action {
       const byPower = [...kirudaCards].sort(
         (a, b) => rankPower(b) - rankPower(a),
       );
-      // 기루다 A 프렌드가 숨어 있으면 낮은 기루다부터 내 A가 나올 자리를 만든다.
+      // 프렌드로 부른 기루다 A가 아직 나오지 않았으면 낮은 기루다부터 내 A가 나올 자리를 만든다.
+      const declared = view.friendDeclaration;
       const aceFriend =
         style.book.has("kirudaAceFriend") &&
         view.seat === view.declarer &&
-        !view.friendRevealed &&
-        view.friendDeclaration?.kind === "card" &&
-        view.friendDeclaration.card === `${kiruda}A`;
+        declared?.kind === "card" &&
+        declared.card === `${kiruda}A` &&
+        !seen.has(declared.card);
       return playCard(
         view,
         (aceFriend ? byPower[byPower.length - 1] : byPower[0]) as Card,
