@@ -43,10 +43,6 @@ import {
  * 단원 상자는 폭이 512px을 넘지 않아 PC와 휴대폰 가로의 배치가 같다. 그래서 크기마다 처음부터 다시 풀지 않고,
  * 한 번 풀면서 쪽마다 창 폭을 바꿔 두 배치를 모두 잰다(2026-12-24, docs/38 24절).
  */
-// 휴대폰 배율(2.625)로는 넓은 창 한 장이 3360×1890이라 GPU 없는 CI에서 그리기가 느리다. 글자 자리는 CSS px로 재니 배율이
-// 필요한 것은 사람이 보는 그림뿐이다
-if (!SAVE_SCREENSHOTS) test.use({ deviceScaleFactor: 1 });
-
 const NARROW = { width: 320, height: 640 };
 const WIDE = { width: 1280, height: 720 };
 
