@@ -39,6 +39,7 @@ import { SAFE_P4 } from "@/components/safe-area";
 import { workerBotOption } from "@/game/bot-runner";
 import type { MatchHost, Snapshot } from "@/game/host";
 import type { GameKit, KitBot } from "@/game/kit";
+import { leaveQuietly } from "@/game/screen-history";
 import { useSettings } from "@/game/settings";
 import { cn } from "@/lib/cn";
 import { recordAudit, takeBackHostLeft } from "@/net/audit-history";
@@ -67,6 +68,7 @@ import { type AuditResult, GuestRoom, OTHER_GAME_ROOM } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import {
   type HostRestore,
+  isLatestHere,
   sessionHostStore,
   setHostingRoom,
 } from "@/net/host-store";
@@ -74,6 +76,7 @@ import { useLateNotice } from "@/net/late-notice";
 import { settleOwnAudit, takeBackOwnAudit } from "@/net/own-audit";
 import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
+import { holdRoom, type RoomHold, releaseOnLeave } from "@/net/room-hold";
 import { endRoomSession } from "@/net/room-session";
 import {
   fairStoreFor,
@@ -376,6 +379,15 @@ export function RoomScreen<
   /** 화면에 붙인 대국이 이 방의 몇 번째 게임인지. 아직 붙이지 않았으면 null */
   const shownGame = useRef<number | null>(null);
 
+  /** 이 화면을 떠났다. 들어가는 중이었으면 방을 열지 않는다 */
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+
   // 방장이 새로고침했으면 이름을 다시 묻지 않고 그 방을 다시 연다.
   const resumed = useRef(false);
   useEffect(() => {
@@ -534,15 +546,28 @@ export function RoomScreen<
     setPhase("connecting");
     shownGame.current = null;
     const pressedAt = performance.now();
+    let hold: RoomHold | null = null;
     try {
       // 카드 게임의 멘탈 포커 판은 따로 불러온다. 연결을 열기 전에 불러 두어, 연결과 방 만들기 사이에
       // 기다림이 끼지 않게 한다(방은 판을 바로 꺼내 쓴다).
       const roomKit = await withFairTable(kit);
+      if (isHost) {
+        hold = await holdRoom(roomCode);
+        if (left.current) return hold?.release();
+        // 다른 탭이 연 방이거나, 기다리는 사이 다른 탭에서 더 나아간 방이다. 이 탭에서는 열지 않는다.
+        if (!hold || (resume && !isLatestHere(roomCode))) {
+          hold?.release();
+          leaveQuietly(onBack);
+          return;
+        }
+      }
       const transport = await openTransport(
         roomCode,
         { role: isHost ? "host" : "guest", game: gameId },
         { mentalPoker: roomKit.fairTable !== undefined, pressedAt },
       );
+      if (hold) releaseOnLeave(transport, hold);
+      if (left.current) return transport.leave();
       if (isHost) {
         // 새로고침한 방은 다른 탭에서 단계를 바꿨어도 그 방의 단계로 이어 둔다(참가자가 컴퓨터 수를 다시 계산한다).
         const level =
@@ -556,7 +581,7 @@ export function RoomScreen<
           hostName: resume?.restore.saved.hostName ?? trimmed,
           rules,
           ...(ruleName ? { ruleName } : {}),
-          store: sessionHostStore(roomCode),
+          store: sessionHostStore(roomCode, hold ?? undefined),
           ...(resume ? { restore: resume.restore } : {}),
           bot: game.botFor(level),
           botLevel: level,
@@ -772,6 +797,7 @@ export function RoomScreen<
         });
       }
     } catch (e) {
+      if (!session.host) hold?.release();
       setError(e instanceof Error ? e.message : String(e));
       setPhase("error");
     }
