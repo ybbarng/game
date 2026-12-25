@@ -36,12 +36,19 @@ describe("한 판 더를 준비할 때 앞 게임의 문제", () => {
   });
 
   it("앞 게임으로 되돌리면 넘긴 것을 거두고 지운 표시를 되살린다", () => {
-    useFairBar.setState({ unchecked: "게임이 도중에 끝났어요." });
+    const shown = {
+      unchecked: "게임이 도중에 끝났어요.",
+      folds: "이 게임 전에 2번 시작하지 못했어요.",
+    };
+    useFairBar.setState(shown);
     const back = startNext(problem);
-    expect(useFairBar.getState().unchecked).toBeNull();
+    expect(useFairBar.getState()).toMatchObject({
+      unchecked: null,
+      folds: null,
+    });
     back();
     expect(useFairBar.getState()).toMatchObject({
-      unchecked: "게임이 도중에 끝났어요.",
+      ...shown,
       invalidBefore: null,
     });
   });

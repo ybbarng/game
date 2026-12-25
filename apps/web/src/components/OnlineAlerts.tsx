@@ -22,14 +22,17 @@ const ALERT_BOX = {
 
 /**
  * 게임 끝 검증 결과 띠(모든 게임이 같은 글). 실패하면 빨간 띠, 도중에 끝났거나 끝까지 확인하지 못했으면(`useFairBar`의
- * `unchecked`) 까닭을 적은 중립 띠다. 방을 나가거나 새 게임을 할 때까지 남는다. 앞 게임의 문제(`invalidBefore`)는 새
- * 게임의 결과가 나와도 따로 보인다. 언제 내리는지는 `FairBarState.invalidBefore`에 있다
+ * `unchecked`) 까닭을 적은 중립 띠다. 이 게임 전에 여러 번 접었으면(`folds`) 결과와 상관없이 따로 알린다. 방을 나가거나
+ * 새 게임을 할 때까지 남는다. 앞 게임의 문제(`invalidBefore`)는 새 게임의 결과가 나와도 따로 보인다. 언제 내리는지는
+ * `FairBarState.invalidBefore`에 있다
  */
 function InvalidBanner({ invalid }: { invalid: string | null }) {
   const unchecked = useFairBar((s) => s.unchecked);
+  const folds = useFairBar((s) => s.folds);
   const before = useFairBar((s) => s.invalidBefore);
   const place =
     "mx-auto w-fit max-w-[92%] rounded-xl px-3 py-1.5 text-center font-semibold text-sm shadow-xl";
+  const neutral = cn(place, "bg-slate-800/95 text-white");
   const failed = (which: string, why: string) =>
     `⚠ 공정성 검증 실패 — ${which} 게임은 무효예요 (${why})`;
   return (
@@ -43,16 +46,21 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
           <KeepJosa text={failed("이", invalid)} />
         </div>
       )}
-      <LiveBox className="pointer-events-none w-full">
+      <LiveBox className="pointer-events-none flex w-full flex-col gap-1.5">
         {!invalid && unchecked && (
           <div
             data-unchecked-banner
-            className={cn(
-              place,
-              "wrap-anywhere break-keep bg-slate-800/95 text-white",
-            )}
+            className={cn(neutral, "wrap-anywhere break-keep")}
           >
             <KeepJosa text={unchecked} />
+          </div>
+        )}
+        {folds && (
+          <div
+            data-folds-banner
+            className={cn(neutral, "wrap-anywhere break-keep")}
+          >
+            <KeepJosa text={folds} />
           </div>
         )}
       </LiveBox>
@@ -139,7 +147,7 @@ export function BoardOnlineAlerts({
   hostLeft: HostLeft | false;
   onExit: () => void;
 }) {
-  const caveat = useFairBar((s) => s.unchecked ?? s.invalidBefore);
+  const caveat = useFairBar((s) => s.unchecked ?? s.folds ?? s.invalidBefore);
   const late = useLateNotice((s) => s.text);
   const quiet = !(invalid || caveat || reconnecting || hostLeft || late);
   return (

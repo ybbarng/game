@@ -61,6 +61,18 @@ it("끊긴 사람을 기다리다 방장이 방을 닫으면, 60초 뒤에도 �
   expect(room.store.load()).toBeNull();
 });
 
+it("방을 닫은 뒤에 방장 기기의 섞기 계산이 끝나도 방이 다시 남지 않는다", async () => {
+  const { room } = await dealing(minhwatu);
+  const { device } = room.host.fair as unknown as {
+    device: { emit(event: "persist"): void };
+  };
+  room.host.close();
+  device.emit("persist");
+  // 방은 한 차례 뒤에 남는다
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(room.store.load()).toBeNull();
+});
+
 it("화면을 받은 게임은 방장이 접었다고 해도 끝을 숨긴 것으로 본다", async () => {
   const room = await minhwatu.open(1);
   await room.host.start();

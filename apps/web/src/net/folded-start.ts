@@ -16,8 +16,12 @@ export interface FoldedNotice extends Folded {
 }
 
 /** 첫 판을 나누다 게임을 접었을 때 보일 글. 다른 화면이 모르는 까닭을 보냈으면 null */
-export const foldedText = ({ why, name }: FoldedNotice): string | null =>
-  Object.hasOwn(TEXTS, why) ? TEXTS[why](name ?? "한 명") : null;
+export function foldedText({ why, name }: FoldedNotice): string | null {
+  if (!Object.hasOwn(TEXTS, why)) return null;
+  // 이름이 「나」·「내」인 친구는 「내가 나가」로 읽힌다
+  const who = name === "나" || name === "내" ? null : name;
+  return TEXTS[why](who ?? "한 명");
+}
 
 /** `HostRoom.start`·`rematch`가 첫 판을 나누다 게임을 접었다. 방은 그대로라 다시 시작할 수 있다 */
 export class FoldedStart extends Error {
