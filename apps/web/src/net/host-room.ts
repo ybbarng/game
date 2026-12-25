@@ -166,7 +166,12 @@ type JoinRequest = [
   used: boolean,
   /** 접은 게임을 아는 화면이다 */
   folds: boolean,
+  /** 다시 보내지 않아도 되는 섞기 번호 */
+  have: readonly unknown[],
 ];
+
+/** 참가자가 빠짐없이 가졌다고 한 섞기에서 빼는 것. 앞 판의 것 가운데 크기가 큰 것들이다 */
+const HEAVY: ReadonlySet<string> = new Set(["chain", "keys", "sproof"]);
 
 interface GuestSeat {
   peerId: string | null;
@@ -2093,6 +2098,7 @@ export class HostRoom<
           typeof message.nonce === "string" ? message.nonce : null,
           message.used === true,
           message.folds === true,
+          Array.isArray(message.have) ? message.have : [],
         ]);
         if (queued) break;
         this.joinQueue = this.joinQueue.then(() => {
@@ -2284,7 +2290,7 @@ export class HostRoom<
 
   /** 입장 요청에 답한다. 기다리는 사이 자리가 바뀌어 다시 봐야 하면 false */
   private async answerJoin(
-    ...[peerId, name, proof, commitHash, nonce, used, folds]: JoinRequest
+    ...[peerId, name, proof, commitHash, nonce, used, folds, have]: JoinRequest
   ): Promise<boolean> {
     const game = this.gameNo;
     const kicks = this.kickedTokens.size;
@@ -2332,7 +2338,9 @@ export class HostRoom<
       }
       if (!ending && !used && (guest.ending || guest.commit === ""))
         this.recommitted(guest, commitHash);
-      this.seatAgain(peerId, back, guest, welcome, ending);
+      // 끊긴 적 없는 같은 연결이 이 게임의 약속으로 청한 것만 줄여 보낸다. 섞기 번호는 게임마다 다시 1부터 센다.
+      const same = guest.peerId === peerId && guest.commit === commitHash;
+      this.seatAgain(peerId, back, guest, welcome, ending, same ? have : []);
       return true;
     }
     for (const [token, left] of this.leftBehind)
@@ -2436,6 +2444,7 @@ export class HostRoom<
     guest: GuestSeat,
     welcome: HostMessage<View, Event, ActionT>,
     ending: GuestSeat["ending"],
+    have: readonly unknown[] = [],
   ): void {
     // 이어진 채로 다시 청한 사람은 끊긴 사람으로 보지 않는다. 그사이 낸 끝내기 표를 버리지 않게.
     if (guest.peerId !== peerId) guest.catchingUp = true;
@@ -2457,7 +2466,7 @@ export class HostRoom<
       );
     } else {
       this.send(welcome, peerId);
-      for (const message of this.missedBy(seat, guest))
+      for (const message of this.missedBy(seat, guest, have))
         this.send(message, peerId);
     }
     const caughtUp = () => {
@@ -2482,13 +2491,21 @@ export class HostRoom<
       this.send(tagGame(message, ending.gameNo), peerId);
   }
 
-  /** 이 자리 사람이 끊긴 사이 놓쳤을 수 있는 것을 처음부터 지금 화면까지. 이미 받은 것은 참가자가 건너뛴다 */
+  /**
+   * 이 자리 사람이 끊긴 사이 놓쳤을 수 있는 것을 처음부터 지금 화면까지. 이미 받은 것은 참가자가 건너뛴다. `have`의 섞기에서
+   * 오간 큰 것은 뺀다
+   */
   private missedBy(
     seat: number,
     guest: GuestSeat,
+    have: readonly unknown[] = [],
   ): (HostMessage<View, Event, ActionT> | FairMessage)[] {
     const { match, fair } = this;
     if (!match && !(this.preparing && this.commitments.length > 0)) return [];
+    const whole = new Set(have);
+    const lacks = ({ message }: { message: FairMessage }) =>
+      !(HEAVY.has(message.k) && whole.has(fairDealOf(message)));
+    const proofCommits = [...this.proofCommits.values()].filter(lacks);
     return [
       // 끊긴 사이 자리가 바뀌었을 수 있고, 시작을 들은 때의 자리를 끝까지 기억하니 지금 자리부터 알린다.
       { t: "lobby", lobby: this.lobby() },
@@ -2507,15 +2524,10 @@ export class HostRoom<
               commitments: this.commitments,
             },
             // 끊긴 동안 오간 멘탈 포커 메시지와 걸음별 사건
-            { t: "fpRelay", items: [...this.fpLog] },
+            { t: "fpRelay", items: this.fpLog.filter(lacks) },
             // 증명 약속은 커서 증명 줄로 따로 보낸다. 늦거나 없어도 게임은 이어진다.
-            ...(this.proofCommits.size > 0
-              ? [
-                  {
-                    t: "fpRelay" as const,
-                    items: [...this.proofCommits.values()],
-                  },
-                ]
+            ...(proofCommits.length > 0
+              ? [{ t: "fpRelay" as const, items: proofCommits }]
               : []),
             { t: "fpHistory", items: [...fair.history] as never },
             ...(guest.direct ?? []).filter(
