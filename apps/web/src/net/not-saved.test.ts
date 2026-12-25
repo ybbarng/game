@@ -2,7 +2,7 @@
 // 게임 진행을 탭에 다 남기지 못한 채 새로고침한 참가자가 게임 끝에 듣는 결과
 import type { Incident } from "@game/fair-play";
 import { heuristicBot } from "@game/mighty-ai";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { until } from "@/hwatu/fair-room-fixture";
 
@@ -158,6 +158,48 @@ it("탭 저장소가 도중에 꽉 찼으면 모두 확인하지는 못했다고
   expect(store.load()).toMatchObject({ unsaved: true, sent: { length: 1 } });
   await room.reload("facts");
   expect(await room.finish()).toEqual([{ ok: true, unchecked: NOT_SAVED }]);
+});
+
+describe("첫 게임을 마친 뒤 탭 저장소가 꽉 찼으면", () => {
+  /** 둘째 게임의 첫 저장부터 실패한다 */
+  async function secondGame() {
+    const room = await openRoom({ fair: true });
+    const { fill } = realStore(room);
+    await room.start();
+    await room.end();
+    expect(room.audits).toEqual([{ ok: true }]);
+    room.a.on("rematch", fill);
+    await room.host.rematch();
+    await until(
+      () => room.a.gameNo === 2 && room.a.match !== null,
+      "둘째 게임",
+    );
+    return room;
+  }
+  const secondResult = async (room: StartRoom) => {
+    room.host.abandon();
+    await until(() => room.audits.length > 1, "둘째 게임의 결과");
+    return room.audits.slice(1);
+  };
+
+  it("둘째 게임에서 찾은 문제를 새로고침한 뒤에도 알린다", async () => {
+    const room = await secondGame();
+    room.a.fair?.coordinator.incident(FOUND);
+    await room.reload("facts");
+    expect(await secondResult(room)).toEqual([
+      { ok: false, reason: FOUND.reason },
+    ]);
+  });
+
+  it("문제가 없던 둘째 게임은 새로고침한 뒤 모두 확인하지는 못했다고 알린다", async () => {
+    const room = await secondGame();
+    await play(room, 1);
+    await room.reload("facts");
+    await play(room, 2);
+    expect(await secondResult(room)).toEqual([
+      { ok: true, unchecked: NOT_SAVED },
+    ]);
+  });
 });
 
 it("거절당한 것과 다음 행동을 모두 남기지 못했어도 방장을 짚지 않는다", async () => {

@@ -890,7 +890,7 @@ export class GuestRoom<
    * 못하면 같은 결과를 다시 보인다
    */
   lastTold: ToldResult | null = null;
-  /** `startUnheard`인 까닭이 시작만 듣고 빠진 게임뿐이다. 받은 화면이 없어 알릴 결과도 없다 */
+  /** `startUnheard`인 까닭이 시작만 듣고 빠진 게임, 곧 따로 알릴 결과가 없는 게임뿐이다 */
   private unplayed = false;
   /** 새 자리에 앉으며 버린 약속. 새 게임의 시작을 듣기 전에 방장이 이것으로 시작하면 새 약속을 모르는 예전 화면이다 */
   private droppedCommit: string | null = null;
@@ -2580,7 +2580,8 @@ export class GuestRoom<
 
   /**
    * 들어가지 못한 화면에 보일 결과. 없으면 null. 고르는 차례는 이렇다. 마지막으로 결과를 알린 게임 뒤로 받은 화면이 있으면
-   * 그 결과는 이미 잊었다(`forgetTold`)
+   * 그 결과는 이미 잊었다(`forgetTold`). 시작할 때 들은 값이 사라졌고 다른 게임에서 찾은 문제가 남아 있으면 그것이
+   * 먼저다(`foundAfterTold`)
    *
    * 1. 하던 게임에서 알린 실패
    * 2. 그 게임에서 찾은 문제
@@ -2593,6 +2594,8 @@ export class GuestRoom<
     midway: string,
   ): { gameNo: number | null; result: AuditResult } | null {
     const { startFacts: facts, lastTold } = this;
+    const later = facts ? null : this.foundAfterTold();
+    if (later) return later;
     const gameNo = facts?.gameNo ?? lastTold?.gameNo ?? null;
     const told = gameNo === null ? null : this.toldOf(gameNo);
     if (told && !told.ok) return { gameNo, result: told };
@@ -2604,7 +2607,7 @@ export class GuestRoom<
       (told ? this.foundProblem : (this.foundIncident ?? saved)?.reason);
     if (problem)
       return {
-        gameNo: gameNo ?? this.fairStore?.load()?.gameNo ?? null,
+        gameNo: gameNo ?? this.savedGameNo(),
         result: { ok: false, reason: problem },
       };
     if (told)
@@ -2618,6 +2621,28 @@ export class GuestRoom<
     if (lastTold) return lastTold;
     if (!doubt || this.unplayed) return null;
     return { gameNo: null, result: { ok: true, unchecked: doubt } };
+  }
+
+  /**
+   * 마지막으로 결과를 알린 게임이 아닌 게임에서 찾아 남긴 문제. 어느 게임의 것인지 모르면, 알린 실패가 있을 때는 그 실패를
+   * 그대로 둔다
+   */
+  private foundAfterTold(): {
+    gameNo: number | null;
+    result: AuditResult;
+  } | null {
+    const { lastTold } = this;
+    const found = this.savedIncident();
+    if (!lastTold || !found) return null;
+    const gameNo = this.savedGameNo();
+    if (gameNo === lastTold.gameNo) return null;
+    if (gameNo === null && !lastTold.result.ok) return null;
+    return { gameNo, result: { ok: false, reason: found.reason } };
+  }
+
+  /** 탭에 남긴 것이 몇 번째 게임의 것인가. 0번(`clearFairStore`)이거나 적혀 있지 않으면 모른다 */
+  private savedGameNo(): number | null {
+    return this.fairStore?.load()?.gameNo || null;
   }
 
   /** 시작할 때 들은 값이 없어 확인하지 못한 까닭. 들었으면 null */

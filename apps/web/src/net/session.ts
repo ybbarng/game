@@ -268,8 +268,12 @@ export function fairStoreFor(room: string): {
   /** 모두 남겼으면 true */
   const putMoves = (saved: FairSaved): boolean => {
     if (put(key, JSON.stringify(saved))) return true;
-    // 암호화방은 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다.
-    if (Object.keys(saved.snapshots).length > 0) return false;
+    // 암호화방은 이 게임에서 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다. 다른 게임의 것이
+    // 남으면 작은 칸에 적은 것까지 그 게임의 것으로 읽힌다.
+    if (Object.keys(saved.snapshots).length > 0) {
+      if (read<FairSaved>(key)?.gameNo !== saved.gameNo) remove(key);
+      return false;
+    }
     // 일반방은 낡은 목록이 온전한 것처럼 남지 않게, 맨 끝 행동과 남기지 못한 행동의 수만 둔다.
     if (!put(key, JSON.stringify(onlyLastMove(saved)))) remove(key);
     return false;

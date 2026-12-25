@@ -6,6 +6,7 @@ import { HOST_LEFT_UNREAD } from "./audit-text";
 import { resultOf } from "./fold-start-fixture";
 import {
   type AuditAbout,
+  type FairSaved,
   type GuestRoom,
   OTHER_GAME_ROOM,
   START_UNHEARD,
@@ -140,6 +141,56 @@ it("새로고침하기 전에 찾은 문제가 있으면 그 문제를 알린다
   forget(room.host);
   const { heard } = await refused(room, room.a);
   expect(heard).toEqual([{ ok: false, reason }, "자리 없음"]);
+});
+
+describe("앞 게임의 결과를 알린 뒤 다른 게임에서 찾은 문제가 남아 있으면, 시작을 들은 것이 사라져도 그 문제를 알린다", () => {
+  const reason = "섞기 증명이 맞지 않아요.";
+  const passed = { ok: true } as const;
+  const failed = { ok: false, reason: HOST_LEFT_UNREAD } as const;
+  it.each([
+    { told: passed, savedNo: 2, gameNo: 2 },
+    { told: failed, savedNo: 2, gameNo: 2 },
+    // 몇 번째 게임의 것인지 모른다
+    { told: passed, savedNo: 0, gameNo: null },
+    { told: passed, savedNo: undefined, gameNo: null },
+  ])("$told, 남긴 번호 $savedNo", async ({ told, savedNo, gameNo }) => {
+    const room = await openRoom();
+    await room.start();
+    const { fairStore } = room.a as unknown as {
+      fairStore: { save(saved: FairSaved): void };
+    };
+    fairStore.save({
+      ...(savedNo === undefined ? {} : { gameNo: savedNo }),
+      snapshots: {},
+      sent: [],
+      foundIncident: { seat: 0, reason },
+      lastTold: { gameNo: 1, result: told },
+    });
+    forget(room.host);
+    const { heard, about } = reload(room, room.a, "lost");
+    await until(() => heard.includes("자리 없음"));
+    expect(heard).toEqual([{ ok: false, reason }, "자리 없음"]);
+    expect(about).toEqual([{ gameNo, refused: true }]);
+  });
+});
+
+it("알린 실패가 있고 남긴 문제가 어느 게임의 것인지 모르면, 알린 실패를 그대로 보인다", async () => {
+  const room = await openRoom();
+  await room.start();
+  const failed = { ok: false, reason: HOST_LEFT_UNREAD } as const;
+  const { fairStore } = room.a as unknown as {
+    fairStore: { save(saved: FairSaved): void };
+  };
+  fairStore.save({
+    snapshots: {},
+    sent: [],
+    foundIncident: { seat: 0, reason: "섞기 증명이 맞지 않아요." },
+    lastTold: { gameNo: 1, result: failed },
+  });
+  forget(room.host);
+  const { heard } = reload(room, room.a, "lost");
+  await until(() => heard.includes("자리 없음"));
+  expect(heard).toEqual([failed, "자리 없음"]);
 });
 
 describe("새로고침할 때마다 처음 알린 결과를 다시 보인다", () => {
