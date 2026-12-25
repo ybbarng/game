@@ -10,6 +10,7 @@ import { mightyRoomKit } from "@/game/mighty-fair-table";
 import { GuestRoom, NOT_FAIR, OTHER_RULES, START_UNHEARD } from "./guest-room";
 import type { HostRoom } from "./host-room";
 import type { HostMessage } from "./protocol";
+import { startFactsOf } from "./start-facts";
 import {
   openRoom,
   playRound,
@@ -48,6 +49,32 @@ const botsAsPeople: Tell = ({ botLevel: _, ...lobby }) => ({
   seats: lobby.seats.map((s) =>
     s.kind === "bot" ? { ...s, kind: "guest" as const } : s,
   ),
+});
+
+it("시작할 때 들은 값에는 정해 둔 칸만 남긴다", () => {
+  const more = { note: "모르는 칸" };
+  const facts = startFactsOf(
+    {
+      ruleCode: code,
+      started: false,
+      fair: { group: "r255", ...more },
+      seats: [{ seat: 0, name: "방장", kind: "host", connected: true }],
+      ...more,
+    },
+    {
+      gameNo: 1,
+      commitments: [{ seat: 0, hash: "ab", ...more }],
+      unheard: false,
+      problem: null,
+    },
+  );
+  expect(facts).toEqual({
+    gameNo: 1,
+    ruleCode: code,
+    fair: { group: "r255" },
+    seats: [{ seat: 0, name: "방장", kind: "host" }],
+    commitments: [{ seat: 0, hash: "ab" }],
+  });
 });
 
 describe("시작할 때 들은 값으로 끝까지 확인한다", () => {

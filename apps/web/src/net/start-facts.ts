@@ -40,12 +40,12 @@ export function startFactsOf(
   return {
     gameNo: heard.gameNo,
     ruleCode: lobby.ruleCode,
-    ...(lobby.fair ? { fair: lobby.fair } : {}),
+    ...(lobby.fair ? { fair: { group: lobby.fair.group } } : {}),
     ...(lobby.botLevel !== undefined ? { botLevel: lobby.botLevel } : {}),
     ...(lobby.botPlan !== undefined ? { botPlan: lobby.botPlan } : {}),
     ...(lobby.roomPlan !== undefined ? { roomPlan: lobby.roomPlan } : {}),
     seats: lobby.seats.map(({ seat, name, kind }) => ({ seat, name, kind })),
-    commitments: heard.commitments,
+    commitments: heard.commitments.map(({ seat, hash }) => ({ seat, hash })),
     ...(heard.unheard ? { unheard: true as const } : {}),
     ...(heard.problem ? { problem: heard.problem } : {}),
   };
