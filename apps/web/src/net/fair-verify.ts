@@ -505,7 +505,10 @@ export async function verifyFairLog(
       (input.inFlight && !(endsWithRetire(log) && !input.restored)) ||
       sent.length === mine.length ||
       cutOffByRetire(input, states, sent.slice(mine.length)));
-  if (!asSent(mine) && !withoutUnsaved(mine, input.unsavedAfter).some(asSent))
+  // 보낸 행동의 결과가 오기 전에는 다음 행동을 보내지 않으므로, 끝난 기록에 없는 행동은 많아야 하나다
+  const forgot = (kept: readonly string[]) =>
+    (input.inFlight || sent.length - kept.length <= 1) && asSent(kept);
+  if (!asSent(mine) && !withoutUnsaved(mine, input.unsavedAfter).some(forgot))
     return {
       ok: false,
       seat: 0,

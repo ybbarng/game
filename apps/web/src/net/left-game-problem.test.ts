@@ -99,19 +99,25 @@ async function foundThenNewSeat() {
   await until(() => told.length > 0, "알림");
   await room.end();
   expect(room.audits).toEqual([{ ok: false, reason: FOUND.reason }]);
+  return { room, told, ...(await newSeat(room)) };
+}
 
-  // 방장이 철수의 자리를 잊었다. 새로고침한 철수는 새 자리에 앉는다.
+/** 방장이 철수의 자리를 잊었다. 새로고침한 철수(`back`)는 새 자리에 앉아 다음 게임을 한다 */
+async function newSeat(
+  room: StartRoom,
+  kept: { startFacts?: GuestRoom["startFacts"] } = {},
+) {
   const { token, secret } = room.a;
   room.a.transport.leave();
   const [seat] = [...inside(room.host).guests.values()];
   Object.assign(seat as object, { token: "0123456789abcdef01234567" });
   void resultOf(room.host.rematch());
   await until(() => room.host.gameNo === 2, "다음 게임 준비");
-  const back = room.sit("back", { token, secret });
+  const back = room.sit("back", { token, secret, ...kept });
   const heard = hears(back);
   await started(room, back);
   expect(back.token).not.toBe(token);
-  return { room, back, heard, told };
+  return { back, heard };
 }
 
 async function started(room: StartRoom, guest: GuestRoom) {
@@ -165,6 +171,39 @@ describe("시작할 때 들은 값을 잃은 채 새 자리에 앉으면", () =>
     Object.assign(guest, { startUnheard: true, foundBefore: true });
     expect(await toNextGame()).toEqual([]);
     expect(fairStore.load()?.foundBefore).toBe(true);
+  });
+});
+
+describe("다 남기지 못했다는 표시는", () => {
+  it.each([
+    ["찾은 문제가 없으면 넘기지 않는다", false, null],
+    [
+      "찾은 문제가 있었는지 모르면 넘긴다",
+      true,
+      expect.objectContaining({ gameNo: 0, unsaved: true, noteLost: true }),
+    ],
+  ])("접은 게임에서 %s", async (_, noteLost, kept) => {
+    const { guest, fairStore, toNextGame } = await dealingGuest();
+    Object.assign(guest, { unsaved: true, noteLost });
+    expect(await toNextGame()).toEqual([]);
+    expect(fairStore.load()).toEqual(kept);
+  });
+
+  it("앞 게임의 결과를 들었으면 새 자리로 넘기지 않는다", async () => {
+    const room = await openRoom({ fair: true });
+    await room.start();
+    const { fairStore } = room.a as unknown as {
+      fairStore: { load(): FairSaved; save(saved: FairSaved): void };
+    };
+    fairStore.save({ ...fairStore.load(), unsaved: true, noteLost: true });
+    await room.reload("facts");
+    await room.end();
+    await until(() => room.a.keptStart?.over === true, "끝난 것을 남김");
+    const { startFacts } = room.a;
+    const { heard } = await newSeat(room, { startFacts });
+    room.host.abandon();
+    await until(() => heard.length > 0, "결과");
+    expect(heard).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
   });
 });
 

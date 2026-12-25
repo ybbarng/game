@@ -177,7 +177,32 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
     ])("칸이 %s 다 남기지 못한 것으로 본다", (_, breakNote) => {
       store().save(fair(1));
       breakNote();
-      expect(store().load()).toEqual({ ...fair(1), unsaved: true });
+      expect(store().load()).toEqual({
+        ...fair(1),
+        unsaved: true,
+        noteLost: true,
+      });
+    });
+
+    it("칸에 적지 못하면 찾은 문제를 행동과 함께 남긴다", () => {
+      store().save(fair(1));
+      const setItem = Storage.prototype.setItem;
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+        this: Storage,
+        key,
+        value,
+      ) {
+        if (key === NOTE)
+          throw new DOMException("가득 참", "QuotaExceededError");
+        setItem.call(this, key, value);
+      });
+      store().save({ ...fair(1, 2), foundIncident: { seat: 0, reason } });
+      expect(store().load()).toEqual({
+        ...fair(1, 2),
+        unsaved: true,
+        noteLost: true,
+        foundIncident: { seat: 0, reason },
+      });
     });
 
     it("앉을 때 이미 칸을 만들 수 없었으면 다 남기지 못한 것으로 본다", () => {
@@ -188,6 +213,7 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
         snapshots: {},
         sent: [],
         unsaved: true,
+        noteLost: true,
       });
     });
 
@@ -199,8 +225,16 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
         pending: true,
       };
       const longest: Required<
-        Pick<FairSaved, "unsaved" | "foundIncident" | "foundBefore">
-      > = { unsaved: true, foundIncident: incident, foundBefore: true };
+        Pick<
+          FairSaved,
+          "unsaved" | "noteLost" | "foundIncident" | "foundBefore"
+        >
+      > = {
+        unsaved: true,
+        noteLost: true,
+        foundIncident: incident,
+        foundBefore: true,
+      };
       const written = [{}, { unsaved: true as const }, longest].map((note) => {
         store().save({ ...fair(1), ...note });
         return sessionStorage.getItem(NOTE) ?? "";

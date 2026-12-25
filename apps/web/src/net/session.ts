@@ -157,7 +157,10 @@ const onlyLastMove = (saved: FairSaved): FairSaved => {
 };
 
 /** 저장소가 꽉 차도 남겨야 하는 것 */
-type FairNote = Pick<FairSaved, "unsaved" | "foundIncident" | "foundBefore">;
+type FairNote = Pick<
+  FairSaved,
+  "unsaved" | "noteLost" | "foundIncident" | "foundBefore"
+>;
 
 /** `FairNote` 칸의 크기. 늘 이만큼 채운다 */
 const NOTE_LENGTH = 1500;
@@ -236,7 +239,7 @@ export function fairStoreFor(room: string): {
     load() {
       const saved = read<FairSaved>(key);
       if (!noted()) return saved;
-      const note = read<FairNote>(noteKey) ?? { unsaved: true };
+      const note = read<FairNote>(noteKey) ?? { unsaved: true, noteLost: true };
       if (!saved && Object.keys(note).length === 0) return null;
       return { ...(saved ?? { snapshots: {}, sent: [] }), ...note };
     },
@@ -245,10 +248,11 @@ export function fairStoreFor(room: string): {
         putMoves(saved);
         return;
       }
-      const { unsaved, foundIncident, foundBefore, ...moves } = saved;
+      const { unsaved, noteLost, foundIncident, foundBefore, ...moves } = saved;
       const whole = putMoves(moves) && !unsaved;
       const kept = putNote({
         ...(whole ? {} : { unsaved: true as const }),
+        ...(noteLost ? { noteLost } : {}),
         ...(foundIncident ? { foundIncident } : {}),
         ...(foundBefore ? { foundBefore } : {}),
       });

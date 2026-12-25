@@ -511,14 +511,20 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
     });
 
     describe("다 남기지 못한 채 새로고침했을 때", () => {
-      /** 숫자 하나가 내 행동 하나. `restored`개는 새로고침한 뒤 되살린 것이다 */
-      const verify = (log: number[], sent: number[], restored?: number) => {
+      /**
+       * 숫자 하나가 내 행동 하나. `restored`개는 새로고침한 뒤 되살린 것이다. `quit`으로 끝나면 첫 판의 카드가 열리지 않아
+       * 다시 계산하지 못한다
+       */
+      const verify = (
+        log: number[],
+        sent: number[],
+        restored?: number,
+        quit?: typeof retire,
+      ) => {
         const act = (card: number) => ({ type: "play", card });
+        const mine = log.map((card) => ({ ...play, action: act(card) }));
         return verifyFairLog({
-          ...opened(
-            log.map((card) => ({ ...play, action: act(card) })),
-            0,
-          ),
+          ...(quit ? input([...mine, quit], views(1)) : opened(mine, 0)),
           sent: sent.map((card) => JSON.stringify(act(card))),
           ...(restored === undefined ? {} : { unsavedAfter: restored }),
         } as FairVerifyInput);
@@ -540,6 +546,18 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
       ])("%s이 기록과 다르면 짚는다", async (_, log, sent, restored) => {
         expect(await verify(log, sent, restored)).toEqual(forged);
       });
+
+      it.each([
+        ["결과를 기다리던 하나까지는 짚지 않는다", [1, 2, 3], [1, 2, 4], true],
+        ["둘이면 짚는다", [1, 2, 8, 9], [1, 2, 3, 4], false],
+      ])(
+        "도중에 그만둔 게임의 기록에 없는 내 행동이 %s",
+        async (_, log, sent, ok) => {
+          expect(await verify(log, sent, 2, retire)).toEqual(
+            ok ? { ok } : forged,
+          );
+        },
+      );
     });
   });
 });
