@@ -145,12 +145,29 @@ const UNREADABLE_SEED = "방장이 공개한 비밀 값을 읽을 수 없어요.
 export const END_UNKNOWN =
   "기록을 끝까지 다시 계산하지 못해 게임이 끝까지 진행됐는지 확인하지 못했어요.";
 
-/** 게임 중에 방장이 나를 뺐다(`removedByHost`) */
-const LEFT_BEHIND =
-  "방장이 판 끝 기록을 공개하지 않고 나를 뺀 채 새 게임을 시작했어요.";
-const KICKED_MIDWAY = "방장이 판 끝 기록을 공개하지 않고 나를 내보냈어요.";
-const OTHER_GAME_MIDWAY =
-  "방장이 판 끝 기록을 공개하지 않고 다른 게임을 시작했어요.";
+/** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
+export const LEFT_MIDWAY =
+  "방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.";
+
+/**
+ * 게임 중에 방장이 나를 뺀 까닭(`removedByHost`). `hidden`은 끝 기록을 받지 못했을 때, `midway`는 받은 기록에서 게임이
+ * 끝나지 않았을 때의 글이다
+ */
+const REMOVED = {
+  leftBehind: {
+    hidden:
+      "방장이 판 끝 기록을 공개하지 않고 나를 뺀 채 새 게임을 시작했어요.",
+    midway: LEFT_MIDWAY,
+  },
+  kicked: {
+    hidden: "방장이 판 끝 기록을 공개하지 않고 나를 내보냈어요.",
+    midway: "방장이 끝나지 않은 게임을 두고 나를 내보냈어요.",
+  },
+  otherGame: {
+    hidden: "방장이 판 끝 기록을 공개하지 않고 다른 게임을 시작했어요.",
+    midway: "방장이 끝나지 않은 게임을 두고 다른 게임을 시작했어요.",
+  },
+};
 
 /** 다시 이어진 방장이 놓친 화면을 다시 보내기를 기다리는 시간. 화면은 환영 바로 뒤에 오므로 느린 기기에도 넉넉하다 */
 const LOST_SCREEN_WAIT_MS = 30_000;
@@ -172,10 +189,6 @@ export const UNANSWERED_END =
 const endedOnMe = (
   outcome = "나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.",
 ) => `${outcome} 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.`;
-
-/** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
-export const LEFT_MIDWAY =
-  "방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.";
 
 /**
  * 판 끝 검증 결과. `unchecked`는 통과했지만 맞춰 보지 못한 것(방장과 컴퓨터 계획 판 번호가 달라 컴퓨터 수를 다시
@@ -1009,6 +1022,7 @@ export class GuestRoom<
     this.endHeard = false;
     this.audited = false;
     this.endedMidway = false;
+    this.midwayTold = false;
     this.removed = false;
     this.sawLive = false;
     this.endedHere = false;
@@ -1126,6 +1140,8 @@ export class GuestRoom<
   private audited = false;
   /** 받은 끝 기록에서 게임이 끝나지 않았다(`AuditResult.midway`) */
   private endedMidway = false;
+  /** 방장이 그 끝나지 않은 게임을 두고 넘어갔다고 알렸다. 한 번만 알린다 */
+  private midwayTold = false;
   /** 방장이 나간 것으로 봐서 기록 없이 끝냈다(`emitHostLeft`). 돌아오면 푼다 */
   private auditMissing = false;
   private readonly listeners: {
@@ -2315,19 +2331,28 @@ export class GuestRoom<
 
   /**
    * 방장이 나를 게임에서 뺐다. 하던 게임이 있으면 떠나기 전에 결과를 알린다: 끝 기록을 받았으면 그것으로 판정하고, 받지
-   * 못했으면 까닭(`reason`)과 함께 실패다. 정직한 방장은 앞 게임의 끝을 먼저 보낸 뒤에 뺀다
+   * 못했거나 그 기록에서 게임이 끝나지 않았으면 까닭과 함께 실패다. 정직한 방장은 앞 게임의 끝을 먼저 보낸 뒤에 빼고, 끝나지
+   * 않은 기록은 방을 닫을 때만 보낸다
    */
-  private async removedByHost(reason: string): Promise<void> {
+  private async removedByHost(
+    why: (typeof REMOVED)[keyof typeof REMOVED],
+  ): Promise<void> {
     const { match } = this;
-    if (!match) return this.endChecked();
-    this.removed = true;
-    for (const wait of [...this.answerWaits]) wait.removed();
+    if (match) {
+      this.removed = true;
+      for (const wait of [...this.answerWaits]) wait.removed();
+    }
     await this.endChecked();
     // 확인하는 사이 한 판 더가 앞 게임을 치웠으면 그쪽이 결과를 알렸다.
-    if (this.left || this.match !== match || this.audited || this.endHeard)
+    if (this.left || this.match !== match) return;
+    if (this.endedMidway) {
+      if (!this.midwayTold) this.report({ ok: false, reason: why.midway });
+      this.midwayTold = true;
       return;
+    }
+    if (!match || this.audited || this.endHeard) return;
     this.audited = true;
-    this.report({ ok: false, reason });
+    this.report({ ok: false, reason: why.hidden });
     match.stop(stoppedView(this.kit, match.received()));
   }
 
@@ -2610,7 +2635,7 @@ export class GuestRoom<
           return;
         this.stopWaiting();
         // 앉아 있던 방이면 나를 두고 새 게임을 시작했다는 말이다. 앞서 받은 앞 게임 기록의 검증부터 마친다.
-        await this.removedByHost(LEFT_BEHIND);
+        await this.removedByHost(REMOVED.leftBehind);
         for (const l of this.listeners.full) l();
         break;
       case "kicked":
@@ -2620,7 +2645,7 @@ export class GuestRoom<
         )
           return;
         this.stopWaiting();
-        await this.removedByHost(KICKED_MIDWAY);
+        await this.removedByHost(REMOVED.kicked);
         if (this.kicked) return;
         this.kicked = true;
         this.leaveTransport();
@@ -2635,7 +2660,7 @@ export class GuestRoom<
         // 다른 게임(마이티 방에 하트로 들어오는 등)의 방이면 나간다.
         if (message.lobby.game && message.lobby.game !== this.kit.id) {
           // 하던 게임이 없으면 바로 나간다. 기다리면 함께 온 화면을 이 게임의 것으로 받는다.
-          if (this.match) await this.removedByHost(OTHER_GAME_MIDWAY);
+          if (this.match) await this.removedByHost(REMOVED.otherGame);
           if (this.kicked) return;
           this.kicked = true;
           this.leaveTransport();
@@ -3038,7 +3063,9 @@ export class GuestRoom<
     // 앞 게임의 끝을 보았고 그 결과를 알렸을 때만 지운다.
     this.startUnheard = unfinished || (this.startUnheard && !this.audited);
     const problem = this.endedMidway
-      ? LEFT_MIDWAY
+      ? this.midwayTold
+        ? null
+        : LEFT_MIDWAY
       : unfinished && !this.audited
         ? "방장이 판 끝 기록을 공개하지 않고 새 게임을 시작했어요."
         : folded
