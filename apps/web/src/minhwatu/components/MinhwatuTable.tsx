@@ -512,7 +512,7 @@ export function MinhwatuTable({
     banner = {
       won: top.includes(me),
       ...(top.includes(me) && top.length > 1 ? { draw: true } : {}),
-      detail: `합계 ${view.totals[me] ?? 0}점`,
+      detail: `합계 ${signed(view.totals[me] ?? 0, 0)}점`,
     };
   } else if (!mission && roundEnded?.type === "roundEnded") {
     const top = roundEnded.result.winners;

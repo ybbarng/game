@@ -2,6 +2,7 @@
 
 import { Dialog } from "@/components/Dialog";
 import { cn } from "@/lib/cn";
+import { minusOnly } from "@/lib/signed";
 
 /**
  * 종이 점수판. 대학 때 손으로 적던 것처럼 판마다 한 줄씩 적고 맨 아래에 합계를 둔다.
@@ -71,7 +72,7 @@ export function ScoreSheet({
                       key={seat}
                       className={cn(p === 0 && "opacity-40")}
                     >
-                      {p}
+                      {minusOnly(p, 0)}
                     </td>
                   ))}
                 </tr>
@@ -98,7 +99,7 @@ export function ScoreSheet({
                     score >= endScore && "text-red-700",
                   )}
                 >
-                  {score}
+                  {minusOnly(score, 0)}
                 </td>
               ))}
             </tr>

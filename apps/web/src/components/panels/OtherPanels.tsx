@@ -24,7 +24,7 @@ import {
 } from "@/game/terms";
 import { cn } from "@/lib/cn";
 import { ro } from "@/lib/josa";
-import { signed } from "@/lib/signed";
+import { minusOnly, signed } from "@/lib/signed";
 
 import { CardArt } from "../card-art/CardArt";
 import { PANEL_BUTTONS, RoundEndButtons } from "../RoundEndButtons";
@@ -378,7 +378,9 @@ export function RoundResultPanel({
                   {seat === view.friend && " (프렌드)"}
                   {after <= 0 && " (파산)"}
                 </td>
-                <td className="pr-3 text-right">{shownMoney(after)}</td>
+                <td className="pr-3 text-right">
+                  {minusOnly(shownMoney(after), 0)}
+                </td>
                 <td
                   className={cn(
                     "text-right",

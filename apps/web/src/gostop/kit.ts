@@ -27,6 +27,7 @@ import { createRng } from "@game/mighty-engine";
 import type { Commentary, GameKit, KitStats, Verdict } from "@/game/kit";
 import { hwatuReviewDeals } from "@/hwatu/fair";
 import { obj } from "@/lib/josa";
+import { minusOnly } from "@/lib/signed";
 import { anyRound } from "@/stats/achievements";
 import type { RoundRecord } from "@/stats/records";
 
@@ -196,7 +197,7 @@ export const gostopKit: GostopKit = {
       tally: state.scores.map((score, seat) => ({
         seat,
         label: "점수",
-        value: `${score}점`,
+        value: `${minusOnly(score, 0)}점`,
       })),
     }),
     // 엔진은 「그만두기」라고 적는다. 엔진 소스를 고치면 컴퓨터 세기 기록을 다시 재야 해서, 여기서 화면 단추·다른 게임과

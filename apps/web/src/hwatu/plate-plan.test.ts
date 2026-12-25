@@ -69,7 +69,7 @@ describe("자리 판 글을 몇 줄로 나누나", () => {
     marks: ["3고", "흔들 1", "뻑 1"],
     count: 10,
     lead: "30점",
-    score: "합 -99",
+    score: "합 −99",
     revealed: 3,
     ...over,
   });
@@ -113,7 +113,7 @@ describe("자리 판 글을 몇 줄로 나누나", () => {
   it.each([
     [97, { name: "하늘빛", dealer: true, count: 10, score: "240점" }],
     [97, { name: "하늘빛", dealer: true, count: 6, score: "900점" }],
-    [126, { ...gostop({ marks: [] }), score: "합 -999" }],
+    [126, { ...gostop({ marks: [] }), score: "합 −999" }],
   ])(
     "%ipx 판에도 세 글자 이름과 「선」, 가장 긴 점수가 두 줄에 든다",
     (width, text) => {
