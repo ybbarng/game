@@ -1,4 +1,12 @@
-import { cubeDrawn, goStep, goToStep, no3d, PAGES, shot } from "./cube";
+import {
+  cubeDrawn,
+  goStep,
+  goToStep,
+  lowQuality,
+  no3d,
+  PAGES,
+  shot,
+} from "./cube";
 import { expect, type Page, test } from "./test";
 
 /**
@@ -66,11 +74,13 @@ test("6×6·7×7로 넓히기: 5×5 축소법 끝 「다음에 할 것」이 권
   await expect(page.locator('[data-cube-poster="6"]').first()).toBeVisible();
 });
 
-// 3D 장면을 강마다 따로 띄워 시험을 셋으로 나눈다(한 시험에 이으면 GPU 없는 CI에서 1분 가까이 걸렸다)
+// 3D 장면을 강마다 따로 띄워 시험을 셋으로 나눈다(한 시험에 이으면 GPU 없는 CI에서 1분 가까이 걸렸다).
+// 7×7 둘은 그려지는지만 보므로 `lowQuality`로 돌리고, 6×6은 기본 품질로 큰 큐브를 그려 본다
 test(
   "6×6·7×7로 넓히기: 3D로 7×7 막대 넣기 시연이 그려진다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
+    await lowQuality(page);
     await page.goto("/cube/learn/big67-centers");
     await goToStep(page, "demo");
     // 보이는 첫 장까지(그 전에 끝내면 남은 GPU 일이 같은 작업자의 다음 시험을 멈춘다)
@@ -85,6 +95,7 @@ test(
   "6×6·7×7로 넓히기: 3D로 7×7 엣지 해 보기가 그려진다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
+    await lowQuality(page);
     await page.goto("/cube/learn/big67-edges");
     await goToStep(page, "try");
     await cubeDrawn(
