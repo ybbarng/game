@@ -241,6 +241,23 @@ it("알린 실패는 그 게임을 이어서 봐도 바뀌지 않는다", async 
   expect(heard).toEqual([room.heard[0]]);
 });
 
+it("도중에 끝났다고 알린 게임을 두고 방장이 받지 않으면, 새로고침했어도 실패로 알린다", async () => {
+  const room = await openRoom();
+  await room.start();
+  await room.host.finish();
+  await until(() => room.heard.length > 0);
+  expect(room.heard).toEqual([{ ok: true, midway: true }]);
+  forget(room.host);
+  const { heard } = await refused(room, room.a);
+  expect(heard).toEqual([
+    {
+      ok: false,
+      reason: "방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.",
+    },
+    "자리 없음",
+  ]);
+});
+
 describe("확인할 게임이 없으면 까닭만 듣는다", () => {
   it("대기실에서 새로고침했다", async () => {
     const room = await openRoom();
