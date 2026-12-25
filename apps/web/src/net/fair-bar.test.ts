@@ -1,6 +1,22 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { lateKeysText, useFairBar } from "./fair-bar";
+import { useChat } from "./chat";
+import { lateKeysText, reportIncident, useFairBar } from "./fair-bar";
+
+it("다른 참가자가 알린 부정의 까닭은 그 사람의 말로 읽히게 낫표로 묶는다", () => {
+  reportIncident(
+    {
+      reporter: 1,
+      seat: 0,
+      reason: "방장이 내가 하지 않은 행동으로 판이 끝난다고 했어요.",
+      own: false,
+    },
+    ["민준", "지호"],
+  );
+  expect(useChat.getState().messages.at(-1)?.text).toBe(
+    "지호의 알림 — 민준: 「방장이 내가 하지 않은 행동으로 판이 끝난다고 했어요.」 (내 기기 확인과 따로 봐요)",
+  );
+});
 
 describe("한 판 더를 준비할 때 앞 게임의 문제", () => {
   const problem = "나: 방장이 공개한 기록이 내가 본 화면과 달라요.";

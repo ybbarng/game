@@ -4,6 +4,7 @@ import { presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { mightyRoomKit } from "@/game/mighty-fair-table";
+import { HOST_LEFT_UNREAD, OWN_OFFLINE_UNREAD } from "./audit-text";
 import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import { roomRandom } from "./room-random-fixture";
@@ -43,6 +44,8 @@ async function setup() {
     /** 받지 못하고 사라질 환영 수 */
     loseWelcomes: 0,
     joins: 0,
+    /** 내 기기의 인터넷이 끊긴다 */
+    offline: () => {},
   };
   const host = new HostRoom({
     kit: mightyRoomKit,
@@ -87,6 +90,10 @@ async function setup() {
     token: null,
     hostFingerprint,
     testRandom: random.guest(0),
+    watchOffline: (onOffline) => {
+      wire.offline = onOffline;
+      return () => {};
+    },
   });
   await until(() => a.seat !== null, "입장");
   await host.start();
@@ -213,5 +220,23 @@ describe("방장의 환영을 확인하지 못했을 때", () => {
     t.host.finish();
     await until(() => t.audits.length === 2, "판 끝 확인");
     expect(t.audits.map((r) => r.ok)).toEqual([false, true]);
+  });
+
+  it("내 기기의 인터넷이 끊긴 뒤 방장과 이어지지 못했으면 그렇게 말한다", async () => {
+    const t = await setup();
+    t.wire.offline();
+    t.net.disconnect("a");
+    await flush();
+    t.clock.advance(60_000);
+    expect(t.audits).toEqual([{ ok: false, reason: OWN_OFFLINE_UNREAD }]);
+  });
+
+  it("내 인터넷이 돌아와 방장의 말을 들은 뒤 방장이 나갔으면 방장이 나간 것으로 말한다", async () => {
+    const t = await setup();
+    t.wire.offline();
+    t.host.chat("다시 해 볼까요?");
+    t.host.close();
+    await until(() => t.audits.length === 1, "방장이 나감");
+    expect(t.audits).toEqual([{ ok: false, reason: HOST_LEFT_UNREAD }]);
   });
 });
