@@ -77,6 +77,21 @@ describe("온라인 판 알림 묶음(BoardOnlineAlerts)", () => {
     expect(box?.textContent).toBe(unchecked);
   });
 
+  it("검증이 실패한 게임에서도 여러 번 시작하지 못한 것을 따로 알린다", () => {
+    const folds = "이 게임 전에 2번 시작하지 못했어요.";
+    const { container } = render(
+      <BoardOnlineAlerts
+        invalid="나: 방장이 공개한 기록이 내가 본 화면과 달라요."
+        reconnecting={false}
+        hostLeft={false}
+        onExit={() => {}}
+      />,
+    );
+    act(() => useFairBar.setState({ folds }));
+    expect(container.querySelector("[data-live-box]")?.textContent).toBe(folds);
+    expect(screen.getByRole("alert").textContent).toContain("무효");
+  });
+
   it("앞 게임을 끝내지 않고 시작한 새 게임에서는 앞 게임이 무효라고 알리고, 닫으면 내린다", () => {
     useFairBar.setState({
       invalidBefore: "나: 방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.",

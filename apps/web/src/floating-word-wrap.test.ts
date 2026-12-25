@@ -15,10 +15,10 @@ const STATUS_FILES = {
   "./components/FairBar.tsx": 2,
   "./components/FairOverlays.tsx": 1,
   "./components/LateKeys.tsx": 1,
-  "./components/OnlineAlerts.tsx": 2,
+  "./components/OnlineAlerts.tsx": 3,
 };
 /** 그 상자를 알아보는 표시 */
-const STATUS_MARK = `(?:data-fair-notice="\\w+"|data-unchecked-banner|role="status")`;
+const STATUS_MARK = `(?:data-fair-notice="\\w+"|data-(?:unchecked|folds)-banner|role="status")`;
 
 /** 그 역할을 단 여는 태그 */
 const tags = (src: string, roles: string) =>

@@ -64,6 +64,17 @@ describe("판 끝 검증 채팅 글", () => {
     );
   });
 
+  it("시작하지 못한 횟수는 내 결과에만 덧붙인다", () => {
+    const result = { ok: true, folds: "이 게임 전에 2번 시작하지 못했어요." };
+    expect([
+      auditChatText("나", true, result),
+      auditChatText("민준", false, result),
+    ]).toEqual([
+      "나 — 문제없음\u00a0✓ 이 게임 전에 2번 시작하지 못했어요.",
+      "민준 — 문제없음\u00a0✓",
+    ]);
+  });
+
   it("이름이 「나」인 다른 사람의 실패 알림도 그 사람의 주장으로 적는다", () => {
     expect(
       auditChatText("나", false, { ok: false, reason: "지어낸 사유예요." }),

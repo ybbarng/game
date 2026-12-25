@@ -60,6 +60,12 @@ import {
   type SeedResult,
   tokenProof,
 } from "./fairness";
+import {
+  type FoldSeen,
+  type FoldWitness,
+  foldSeen,
+  foldTally,
+} from "./fold-tally";
 import type { FoldedNotice } from "./folded-start";
 import { isWellFormed } from "./host-message-shape";
 import {
@@ -174,11 +180,13 @@ export const LEFT_MIDWAY =
 /**
  * 판 끝 검증 결과. `unchecked`는 통과했지만 맞춰 보지 못한 것(방장과 컴퓨터 계획 판 번호가 달라 컴퓨터 수를 다시
  * 계산하지 못함 등, net/bot-plan.ts). 부정이 아니라 「확인 못 함」으로 보인다. `midway`는 기록에 문제가 없지만 다시 계산한
- * 마지막 상태가 게임의 끝(`GameKit.isOver`)이 아닌 것이다(일반방 방장이 도중에 나갔다)
+ * 마지막 상태가 게임의 끝(`GameKit.isOver`)이 아닌 것이다(일반방 방장이 도중에 나갔다). `folds`는 이 게임 전에 접은
+ * 횟수를 알리는 글이고(`foldTally`), 내 화면에만 보인다
  */
-export type AuditResult =
+export type AuditResult = { folds?: string } & (
   | { ok: true; unchecked?: string; midway?: true }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string }
+);
 
 /** 행동을 처음 보낼 때 방이 적어 두는 것 */
 interface SentContext {
@@ -523,6 +531,8 @@ export interface GuestRoomOptions<
    * 전 화면) 뺀다
    */
   startFacts?: StartFacts | null;
+  /** 재접속할 때 새로고침 전에 남긴 `GuestRoom.folds` */
+  folds?: readonly FoldSeen[];
   /** 방장과 연결이 끊긴 뒤 다시 연결되기를 기다리는 시간. 지나면 방장이 나간 것으로 본다 */
   reconnectTimeoutMs?: number;
   /** 내 기기의 인터넷이 끊기는 것을 듣는다(끄는 함수를 돌려준다). 없으면 브라우저의 `offline` 신호 */
@@ -828,17 +838,25 @@ export class GuestRoom<
     this.startAwaitsLobby ??= told;
     if (!this.lobby) return;
     this.checkFolded();
-    const peers = [0, ...this.otherGuests()].flatMap((device) => {
-      const peer = this.peerOfDevice(device);
-      return peer !== null && this.peers.has(peer) ? [peer] : [];
-    });
-    this.startPeers = peers.length > this.otherGuests().length ? peers : null;
+    this.startPeers = new Map(
+      [0, ...this.otherGuests()].flatMap((device) => {
+        const peer = this.peerOfDevice(device);
+        return peer !== null && this.peers.has(peer) ? [[peer, device]] : [];
+      }),
+    );
+    this.startWhole = this.startPeers.size > this.otherGuests().length;
+    this.startDropped.clear();
+    this.startCutOff = false;
     this.startFacts = startFactsOf(this.lobby, {
       gameNo: this.gameNo,
       commitments: this.startAwaitsLobby,
       unheard: this.startUnheard,
       problem: this.startProblem,
     });
+    this.startSeated = {
+      seats: this.startFacts.seats,
+      mySeat: this.seat ?? -1,
+    };
     this.startAwaitsLobby = null;
     const stray = strayCommitment(this.startFacts);
     if (stray !== null) this.failStart(commitChanged(stray));
@@ -865,15 +883,27 @@ export class GuestRoom<
     this.tellSeat();
   }
 
-  /**
-   * 시작을 들은 때 이어져 있던 방장과 다른 참가자의 연결. 그 뒤 하나라도 끊겼거나, 다 이어지지 않았거나, 새로고침해
-   * 그때를 모르면 null
-   */
-  private startPeers: readonly string[] | null = null;
-  /** 앞 게임을 접었다. 다음 게임의 시작을 들을 때 `startPeers`를 본다 */
+  /** 시작을 들은 때 이어져 있던 방장과 다른 참가자의 연결과 그 자리. 새로고침해 그때를 모르면 비어 있다 */
+  private startPeers: ReadonlyMap<string, number> = new Map();
+  /** 시작을 들은 때 방장과 다른 참가자가 모두 나와 이어져 있었다 */
+  private startWhole = false;
+  /** 그 뒤 나와 끊긴 자리 */
+  private readonly startDropped = new Set<number>();
+  /** 그 뒤 모두와 끊긴 적이 있다 */
+  private startCutOff = false;
+  /** 시작을 들은 때의 자리와 내 자리 */
+  private startSeated: Pick<FoldWitness, "seats" | "mySeat"> = {
+    seats: [],
+    mySeat: -1,
+  };
+  /** 앞 게임을 접었다. 다음 게임의 시작을 들을 때 `startDropped`를 본다 */
   private foldedBefore = false;
   /** 접은 게임에서 빠진 사람. 이름은 시작할 때 듣던 대기실 소식에서 찾는다. 그때 없었으면 null */
   private missing: { seat: number; name: string } | null = null;
+  /** 접은 게임에서 스스로 빠졌다고 방장이 알린 자리. 방장이 새로고침했으면 0이고, 누군지 모르면 null */
+  private foldedBy: number | null = null;
+  /** 마지막으로 끝난 게임 뒤로 접은 게임들. 새로고침해도 이어 세게 탭에 남긴다 */
+  folds: readonly FoldSeen[] = [];
 
   /** 대기실에 보일 접은 까닭. 그 뒤 다른 자리가 빠져 또 접었으면 내가 아는 이름은 그 사람의 것이 아니다 */
   get foldedNotice(): FoldedNotice | null {
@@ -899,12 +929,20 @@ export class GuestRoom<
   }
 
   /**
-   * 접은 게임이 있었는데 내가 보기에는 그때 있던 사람이 한 번도 끊기지 않았다. 나와만 이어져 있을 수도 있어 짚지는 않고,
-   * 확인하지 못한 게임으로 남긴다
+   * 접은 게임이 있었으면 그때 있던 사람이 정말 끊겼는지 본다. 한 명도 끊기지 않았으면, 나와만 이어져 있을 수도 있어 짚지는
+   * 않고 확인하지 못한 게임으로 남긴다. 방장이 알린 사람이 나와도 끊겼을 때만 그 이름을 센다
    */
   private checkFolded(): void {
-    if (this.foldedBefore && this.startPeers) this.startUnheard = true;
+    if (!this.foldedBefore) return;
     this.foldedBefore = false;
+    if (this.startWhole && this.startDropped.size === 0)
+      this.startUnheard = true;
+    const seen = foldSeen(this.foldedBy, {
+      ...this.startSeated,
+      dropped: this.startDropped,
+      cutOff: this.startCutOff,
+    });
+    this.folds = [...this.folds.slice(0, -1), seen];
   }
 
   /**
@@ -1186,6 +1224,7 @@ export class GuestRoom<
     this.testRandom = options.testRandom ?? null;
     this.secret = options.secret ?? this.newGameSecret(1);
     this.startFacts = options.startFacts ?? null;
+    this.folds = options.folds ?? [];
     this.reloaded = this.startFacts
       ? this.startFacts.begun === true || "early"
       : options.token !== null && options.startFacts === undefined;
@@ -1244,7 +1283,9 @@ export class GuestRoom<
     });
     this.transport.onPeerLeave((peerId) => {
       this.peers.delete(peerId);
-      if (this.startPeers?.includes(peerId)) this.startPeers = null;
+      const dropped = this.startPeers.get(peerId);
+      if (dropped !== undefined) this.startDropped.add(dropped);
+      if (this.peers.size === 0) this.startCutOff = true;
       this.strangerFair.delete(peerId);
       // 끊긴 것을 알아채기 전에 보낸 것도 닿지 않았을 수 있다.
       const seat = this.seatOfPeer(peerId);
@@ -1571,7 +1612,9 @@ export class GuestRoom<
       },
       onIncident: (incident: Incident) => {
         if (!live()) return;
-        this.foundIncident ??= incident;
+        // 누가 했는지 확인하는 중이던 것은 확인을 마친 것으로 바꾼다
+        if (!this.foundIncident || this.foundIncident.pending)
+          this.foundIncident = incident;
         this.persistFair();
         this.raiseIncident(incident);
       },
@@ -2887,7 +2930,9 @@ export class GuestRoom<
     result: AuditResult,
     checked: ArchiveSource | null = null,
   ): void {
-    for (const l of this.listeners.audit) l(result, checked);
+    const folds = foldTally(this.folds);
+    const told = folds ? { ...result, folds } : result;
+    for (const l of this.listeners.audit) l(told, checked);
   }
 
   /** 이 게임의 검증 결과를 화면에 알리고, 방장을 거치지 않고 모두에게도 알린다 */
@@ -2942,9 +2987,19 @@ export class GuestRoom<
         ? { seat: gone.seat, name: gone.name }
         : null;
     const notice = told && { ...told, name: this.missing?.name ?? null };
+    const next = gameNo === this.gameNo + 1;
     await this.endChecked();
     const folded = this.maybeFolded() ? notice : null;
-    if (folded) this.foldedBefore = true;
+    if (folded) {
+      this.foldedBefore = true;
+      // 방장이 내보낸 사람은 스스로 빠진 것이 아니라 세지 않는다.
+      this.foldedBy =
+        !next || folded.why === "kicked"
+          ? null
+          : folded.why === "reloaded"
+            ? 0
+            : (folded.seat ?? null);
+    }
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 다음 게임으로 넘어가려 한다(나간 것과 같다, 모의 침투 A2).
     // 화면을 받지 못했어도 비밀 값을 보낸 게임이면 같다. 정직한 방장은 끝난 게임과 첫 판을 나누다 접은 게임에서만 넘어간다.
     // 끝나지 않은 기록을 공개한 것도 마찬가지다.
@@ -2963,6 +3018,9 @@ export class GuestRoom<
           ? (this.startProblem ?? this.foundIncident?.reason ?? null)
           : null;
     if (problem) this.report({ ok: false, reason: problem });
+    // 내가 없던 게임이면 앞서 센 것을 그대로 둔다.
+    if (folded) this.folds = [...this.folds, {}];
+    else if (this.startFacts || this.match) this.folds = [];
     this.gameNo = gameNo;
     this.nextLobby = null;
     this.newSecretFor(gameNo);

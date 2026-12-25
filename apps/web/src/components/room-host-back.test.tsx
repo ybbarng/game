@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadAuditHistory } from "@/net/audit-history";
 import { isHostLeftFailure } from "@/net/audit-text";
+import { useFairBar } from "@/net/fair-bar";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { useRematch } from "@/net/rematch-store";
@@ -188,6 +189,22 @@ describe("방 화면: 끊겼던 방장이 돌아오면", () => {
     expect(loadAuditHistory()).toMatchObject([{ ok: true, failures: [] }]);
     expect(invalid()).toBeNull();
     expect(loadStats().games).toHaveLength(1);
+  });
+
+  it("시작하지 못한 횟수도 거두고, 게임이 끝나면 다시 보인다", async () => {
+    const host = await play();
+    // 첫 판을 나누다 두 번 접은 방이다(접는 것은 카드 게임뿐이고, 알리는 길은 모든 게임이 같다)
+    if (omokSession.guest) omokSession.guest.folds = [{}, {}];
+    const folds = () => useFairBar.getState().folds;
+    await loseHost();
+    expect(folds()).toBe("이 게임 전에 2번 시작하지 못했어요.");
+
+    await hostReturns();
+    expect(folds()).toBeNull();
+
+    await finish(host);
+    await until(() => folds() !== null, "게임 끝 검증");
+    expect(folds()).toBe("이 게임 전에 2번 시작하지 못했어요.");
   });
 
   it("다른 까닭의 무효는 그대로 두고, 마친 게임도 내 기록에 넣지 않는다", async () => {
