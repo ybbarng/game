@@ -213,13 +213,17 @@ describe("큐브 대결 손님 화면", () => {
     expect(guestSeat(ROOM).name).toBe(name);
   });
 
-  it("다른 탭이 쓰는 자리에는 들어가지 않고, 이름 화면에서 새 손님으로 들어간다", async () => {
+  const IN_OTHER_TAB = "이 자리는 다른 탭에서 쓰고 있어요.";
+
+  it("다른 탭이 쓰는 자리에는 들어가지 않고, 까닭을 알린 이름 화면에서 새 손님으로 들어간다", async () => {
     const { name } = await seatedBefore();
     const kept = roomEntries();
     const screen = await openAndGiveUp();
     expect(roomEntries()).toEqual(kept);
+    screen.getByText(IN_OTHER_TAB);
     fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
     await until(() => phase() === "room", "방");
+    expect(screen.queryByText(IN_OTHER_TAB)).toBeNull();
     expect(guestSeat(ROOM).name).not.toBe(name);
     // 앞 자리의 것이 새 자리에 섞이지 않는다
     expect(sessionStorage.getItem(`cube.online.match.${ROOM}`)).toBeNull();
@@ -235,18 +239,42 @@ describe("큐브 대결 손님 화면", () => {
     expect(guestSeat(ROOM).name).toBe(name);
   });
 
+  it("이름 화면에 있는 사이 다른 탭이 닫혔으면 「들어가기」로 제 자리에 들어간다", async () => {
+    const { name, hold } = await seatedBefore();
+    const screen = await openAndGiveUp();
+    hold.release();
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).toBe(name);
+  });
+
+  it("이름 화면에 있는 사이 다른 탭이 더 나아가고 닫혔으면 「들어가기」로 새 손님이 된다", async () => {
+    const { name, hold, store } = await seatedBefore();
+    const mine = Object.entries({ ...sessionStorage });
+    const screen = await openAndGiveUp();
+    store.set("match", '{"rounds":[]}');
+    hold.release();
+    for (const [key, value] of mine) sessionStorage.setItem(key, value);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
+    await until(() => phase() === "room", "방");
+    expect(guestSeat(ROOM).name).not.toBe(name);
+  });
+
   it("다른 탭에서 더 나아간 자리에는 그 탭이 닫힌 뒤에도 들어가지 않는다", async () => {
     const { hold, store } = await seatedBefore();
     const mine = Object.entries({ ...sessionStorage });
     store.set("match", '{"rounds":[]}');
     hold.release();
     for (const [key, value] of mine) sessionStorage.setItem(key, value);
-    render(<CubeOnlineApp />);
+    const screen = render(<CubeOnlineApp />);
     await until(
       () => sessionStorage.getItem("cube.online.joined") === null,
       "들어간 방 표시 지우기",
     );
     await until(() => phase() === "name", "이름 화면");
+    expect(screen.queryByText(IN_OTHER_TAB)).toBeNull();
   });
 
   it("이 탭의 번호를 남기지 못해도 새로고침하면 제 자리로 들어간다", async () => {

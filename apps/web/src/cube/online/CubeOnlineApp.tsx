@@ -22,6 +22,7 @@ import {
 } from "@/net/identity";
 import { raceClock } from "@/net/race/race-session";
 import { holdNew, holdRoom, type RoomHold } from "@/net/room-hold";
+import { SEAT_IN_OTHER_TAB } from "@/net/seat-hold";
 import { inviteUrl, isLocalNet } from "@/net/session";
 import { joinBroadcast, randomId, type Transport } from "@/net/transport";
 import { KindPicker } from "../components/KindPicker";
@@ -237,8 +238,8 @@ export function CubeOnlineApp() {
   }, []);
   /** 이 탭이 잡은 방(방장)이나 자리(손님). 하나는 한 탭에서만 쓴다 */
   const holdRef = useRef<RoomHold | null>(null);
-  /** 손님: 이 탭에 남긴 자리를 쓸 수 없어 새 손님으로 들어간다 */
-  const newcomer = useRef(false);
+  /** 손님: 이 탭에 남긴 자리를 다른 탭이 쓰고 있었다 */
+  const [seatTaken, setSeatTaken] = useState(false);
   /** 화면을 떠났다. 여는 중이던 방은 열지 않는다 */
   const left = useRef(false);
   const close = useRef(() => {
@@ -265,19 +266,23 @@ export function CubeOnlineApp() {
     setPlayerName(trimmed);
     setPhase("connecting");
     try {
-      const seat = isHost
-        ? null
-        : (newcomer.current ? newGuestSeat : guestSeat)(roomCode);
-      const hold = seat?.isNew
+      let seat = isHost ? null : guestSeat(roomCode);
+      let hold = seat?.isNew
         ? await holdNew(seat.name)
-        : await holdRoom(seat?.name ?? roomCode);
+        : await holdRoom(seat?.name ?? roomCode, { now: seatTaken });
+      if (seatTaken && !(hold && seat?.isLatest())) {
+        // 다른 탭이 아직 쓰고 있거나 그사이 더 나아갔다
+        hold?.release();
+        seat = newGuestSeat(roomCode);
+        hold = await holdNew(seat.name);
+      }
       if (left.current) return hold?.release();
       if (!hold || !(seat ? seat.isLatest() : isLatestHost(roomCode))) {
         // 다른 탭이 쓰고 있거나 다른 탭에서 더 나아갔다. 이 탭에서는 새 방을 만들거나 새 손님으로 들어간다.
         hold?.release();
         if (seat) {
-          newcomer.current = true;
-          // 쓰는 중일 뿐이면 남긴 것을 둔다. 그 탭이 닫힌 뒤 새로고침하면 제 자리로 돌아온다.
+          setSeatTaken(hold === null);
+          // 쓰는 중일 뿐이면 남긴 것을 둔다. 그 탭이 닫힌 뒤 다시 들어가면 제 자리로 돌아온다.
           if (hold) {
             forgetJoined();
             clearGuestSeat(roomCode);
@@ -291,6 +296,7 @@ export function CubeOnlineApp() {
         return;
       }
       holdRef.current = hold;
+      setSeatTaken(false);
       if (seat) rememberJoined(roomCode);
       else rememberHosting(roomCode);
       const hostKey = isHost ? await roomKey(roomCode) : undefined;
@@ -391,6 +397,11 @@ export function CubeOnlineApp() {
             <p className="rounded-xl bg-amber-400/15 p-3 text-amber-100 text-sm">
               친구와 대결은 키보드가 있는 기기에서만 참가할 수 있어요. 컴퓨터나
               키보드를 연결한 태블릿으로 들어와 주세요.
+            </p>
+          )}
+          {phase === "name" && seatTaken && (
+            <p className="wrap-anywhere break-keep text-center text-sm">
+              {SEAT_IN_OTHER_TAB}
             </p>
           )}
         </LiveBox>
