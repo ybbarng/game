@@ -16,6 +16,7 @@ import legacy from "../../../packages/yut-engine/src/legacy-y1.fixture.json" wit
   type: "json",
 };
 import { FLAT_ROLL_MS } from "../src/yut/components/toss-timing";
+import { savedBeforeLoss } from "../src/yut/saved-fixture";
 import { YUT_LESSONS } from "../src/yut/tutorial";
 import { DISTANCE_QUIZZES } from "../src/yut/tutorial-odds";
 import { RISK_QUIZZES } from "../src/yut/tutorial-risk";
@@ -42,7 +43,6 @@ import {
   test,
 } from "./test";
 import { linesBreakAtSpaces, renderedLines, widenText } from "./word-wrap";
-import { savedBeforeLoss } from "./yut-saved";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
