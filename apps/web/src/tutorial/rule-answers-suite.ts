@@ -93,6 +93,8 @@ import {
   type ScoreValue,
   SEATS,
 } from "./score-quiz";
+import { seatAnswer } from "./seat-answers-suite";
+import { SEAT_STEP_DATA, seatRules } from "./seat-lessons";
 import { VOID_STEP_DATA } from "./void-lessons";
 import type { VoidAsked } from "./void-quiz";
 import { isSuit, isTheJoker, type Wanted, Worlds } from "./void-worlds-suite";
@@ -685,6 +687,9 @@ export function answerUnder(
   // 물음이 방의 규칙을 보이니, 푸는 사람이 어느 방에 있든 답이 같다
   const room = ROOM_STEP_DATA.get(quiz);
   if (room) return () => roomAnswer(room, roomRules(room.room));
+  // 물음이 인원을 말하고, 단원이 그 인원의 표준 규칙으로 한다고 밝힌다
+  const seat = SEAT_STEP_DATA.get(quiz);
+  if (seat) return () => seatAnswer(seat, seatRules(seat.players));
   const bid = ELECTION_STEP_DATA.get(quiz);
   if (bid) return (rules) => electionAnswer(bid, rules);
   const score = SCORE_STEP_DATA.get(quiz);
