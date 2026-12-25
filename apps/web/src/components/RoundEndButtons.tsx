@@ -3,6 +3,7 @@
 import { RematchFriends } from "@/components/RematchFriends";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
+import { KICKED } from "@/net/audit-text";
 import { useRematch } from "@/net/rematch-store";
 
 /** 판 끝 주 단추 모양(게임이 따로 주지 않으면) */
@@ -21,9 +22,6 @@ export const PANEL_BUTTONS = {
   secondaryClass:
     "rounded-xl bg-white/15 px-4 py-2 font-semibold text-sm hover:bg-white/25 max-[359px]:px-2 max-[359px]:text-[13px] [@container_panel_(max-height:300px)]:py-[0.3rem]",
 };
-
-/** 방장이 내보낸 참가자에게 보일 글 */
-export const KICKED = "방장이 방에서 내보냈어요.";
 
 /** 온라인 참가자의 꼬리표 */
 const GUEST_TAG = {

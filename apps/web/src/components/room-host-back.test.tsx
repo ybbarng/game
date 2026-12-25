@@ -216,6 +216,82 @@ describe("방 화면: 게임을 마친 뒤 한 판 더를 준비하는 방장이
     await until(() => useRematch.getState().role === "kicked", "내보냄");
     expect(verdict()).toEqual(before);
   });
+
+  const ALARM = { seat: 0, reason: "섞기 증명이 맞지 않아요.", own: true };
+
+  /** 새 게임의 시작을 듣고 알림을 본 화면. 방장은 이 참가자의 답을 기다린다 */
+  async function alarmed() {
+    const host = await finished();
+    const before = verdict();
+    const reveal = holdReveal(omokSession.guest as never);
+    const again = resultOf(host.rematch());
+    await until(reveal.sent, "새 게임의 시작");
+    useFairBar.setState({ incident: ALARM });
+    return { host, before, again };
+  }
+
+  /** 단추 옆 까닭은 하나고, 앞 게임 결과와 새 게임에서 본 알림이 함께 남았다 */
+  const expectSeatLost = (role: string, before: string | null) => {
+    expect(useRematch.getState().role).toBe(role);
+    expect(useOmok.getState()).toMatchObject({
+      hostLeft: false,
+      reconnecting: false,
+      notice: before,
+    });
+    expect(useFairBar.getState().incident).toEqual(ALARM);
+  };
+
+  it.each([
+    { how: "내보낸", kind: "kicked", role: "kicked" },
+    { how: "두고 시작한", kind: "full", role: "left" },
+  ])(
+    "이어진 채 $how 친구의 화면에는 새 게임에서 본 알림이 남는다",
+    async ({ kind, role }) => {
+      const { host, before, again } = await alarmed();
+      const { transport } = host as unknown as {
+        transport: { send(message: object, to: string): void };
+      };
+      transport.send({ t: kind }, "guest");
+      await until(() => useRematch.getState().role === role, "자리를 잃음");
+      expectSeatLost(role, before);
+      host.close();
+      await again;
+    },
+  );
+
+  it.each([
+    { how: "내보낸", role: "kicked" },
+    { how: "두고 시작한", role: "left" },
+  ])("60초가 지나 돌아와도 $how 까닭만 보인다", async ({ role }) => {
+    const network = net.current as MemoryNetwork;
+    const { host, before, again } = await alarmed();
+    network.disconnect("guest");
+    await until(() => host.lobby().seats[1]?.connected === false, "끊김");
+    host.kick(1);
+    await again;
+    if (role === "left") {
+      // 내보낸 것이 아니라 다른 친구가 그 자리에 앉은 방이다
+      (host as unknown as { kickedTokens: Set<string> }).kickedTokens.clear();
+      const other = new GuestRoom({
+        kit: omokKit,
+        transport: network.join("other"),
+        clock,
+        name: "다른 친구",
+        token: null,
+        testRandom: roomRandom("host-back").guest(1),
+      });
+      await until(() => other.seat !== null, "다른 친구");
+    }
+    await until(() => {
+      if (useOmok.getState().hostLeft) return true;
+      clock.advance(1_000);
+      return false;
+    }, "방장이 나간 것으로 봄");
+    network.reconnect("guest");
+    await until(() => useRematch.getState().role === role, "자리를 잃음");
+    clock.advance(60_000);
+    expectSeatLost(role, before);
+  });
 });
 
 describe("방 화면: 끊겼던 방장이 돌아오면", () => {

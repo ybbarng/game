@@ -1282,6 +1282,8 @@ export class GuestRoom<
         void this.sendJoin(peerId);
     });
     this.transport.onPeerLeave((peerId) => {
+      // 내가 방을 나가며 닫은 연결이다. 방장을 기다리지 않는다.
+      if (this.left) return;
       this.peers.delete(peerId);
       const dropped = this.startPeers.get(peerId);
       if (dropped !== undefined) this.startDropped.add(dropped);
@@ -2617,7 +2619,7 @@ export class GuestRoom<
         )
           return;
         this.stopWaiting();
-        if (this.match) await this.removedByHost(KICKED_MIDWAY);
+        await this.removedByHost(KICKED_MIDWAY);
         if (this.kicked) return;
         this.kicked = true;
         this.leaveTransport();
@@ -2631,7 +2633,7 @@ export class GuestRoom<
         }
         // 다른 게임(마이티 방에 하트로 들어오는 등)의 방이면 나간다.
         if (message.lobby.game && message.lobby.game !== this.kit.id) {
-          if (this.match) await this.removedByHost(OTHER_GAME_MIDWAY);
+          await this.removedByHost(OTHER_GAME_MIDWAY);
           if (this.kicked) return;
           this.kicked = true;
           this.leaveTransport();

@@ -26,7 +26,6 @@ import {
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
 import { FRIEND_NEEDED } from "@/components/RematchFriends";
-import { KICKED } from "@/components/RoundEndButtons";
 import { watchLateChange } from "@/components/rules/late-change";
 import { RuleDiffList } from "@/components/rules/RuleDiffList";
 import { ruleChange } from "@/components/rules/rule-change";
@@ -50,6 +49,7 @@ import {
   HOST_LEFT_TEXTS,
   type HostLeft,
   isHostLeftFailure,
+  KICKED,
 } from "@/net/audit-text";
 import { useChat } from "@/net/chat";
 import type { ClaimHub } from "@/net/claim-hub";
@@ -647,7 +647,8 @@ export function RoomScreen<
         let cleared: (() => void) | null = null;
         /** 자리가 없어졌다. 게임을 한 사람이면 앞 게임 화면에 까닭을 알리고, 지운 결과를 되살린다 */
         const loseSeat = (role: "left" | "kicked") => {
-          useStore.setState({ reconnecting: false });
+          // 60초 넘게 끊겨 방장이 나간 것으로 봤다가 돌아왔을 수도 있다
+          useStore.setState({ reconnecting: false, hostLeft: false });
           if (guest.match === null && cleared === null) return;
           useRematch.setState({ role });
           cleared?.();
@@ -682,6 +683,9 @@ export function RoomScreen<
           // 새 게임을 하지 않은 채 또 왔으면 이미 지운 화면이다. 처음 지운 것을 남겨 둔다.
           if (!cleared || problem)
             cleared = () => {
+              // 새 게임의 확인 결과가 이미 나왔으면 덮지 않는다
+              const { unchecked } = useFairBar.getState();
+              if (useStore.getState().invalid || unchecked) return;
               useStore.setState({ invalid, notice });
               back();
             };
@@ -695,7 +699,7 @@ export function RoomScreen<
           });
           if (state === "connected") takeBackHostLeftAudit(guest.gameNo);
           useRematch.setState((s) =>
-            s.role === "left" ? s : { role: "guest" },
+            s.role === "left" || s.role === "kicked" ? s : { role: "guest" },
           );
         });
         guest.on("rejected", (e) => {

@@ -39,6 +39,18 @@ async function returns(room: StartRoom, heard: unknown[], last: string) {
   return heard;
 }
 
+/** 이 기기가 느려 첫 화면의 카드를 아직 다 열지 못했다. 돌려주는 함수를 부르면 다 연다 */
+function opensSlowly(guest: GuestRoom): () => void {
+  const slow = guest as unknown as { deliver(...args: unknown[]): void };
+  const deliver = slow.deliver.bind(guest);
+  const held: unknown[][] = [];
+  slow.deliver = (...args) => held.push(args);
+  return () => {
+    slow.deliver = deliver;
+    for (const args of held) deliver(...args);
+  };
+}
+
 it.each(ROOMS)(
   "$name: 시작을 들은 뒤 끊긴 친구를 내보냈다",
   async ({ fair }) => {
@@ -99,6 +111,55 @@ it.each(ROOMS)(
     ]);
   },
 );
+
+it("첫 판을 함께 섞는 게임의 첫 화면을 받지 못한 친구도, 앞 게임을 확인한 결과부터 듣는다", async () => {
+  const room = await (SEEDED_TABLES[0] as SeededTable).open(2);
+  const heard = hear(room.guests[0] as GuestRoom);
+  const { transport } = room.host as unknown as {
+    transport: { send(message: { t?: string }, to?: string): void };
+  };
+  const send = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    if (message.t === "snapshot" && to === "g0") room.net.disconnect("g0");
+    send(message, to);
+  };
+  await room.host.start();
+  await untilNamed(() => connected(room, 1) === false, "끊김");
+  transport.send = send;
+  room.host.abandon();
+  const again = resultOf(room.host.rematch());
+  await untilNamed(() => room.host.match === null, "준비");
+  room.host.kick(1);
+  await again;
+  const opened = opensSlowly(room.guests[0] as GuestRoom);
+  let told = false;
+  transport.send = (message, to) => {
+    if (message.t === "kicked") told = true;
+    send(message, to);
+  };
+  room.net.reconnect("g0");
+  await untilNamed(() => told, "내보냈다는 말");
+  opened();
+  await untilNamed(() => heard.includes("내보냄"), "까닭");
+  room.clock.advance(60_000);
+  expect(heard).toEqual([{ ok: true }, "내보냄"]);
+});
+
+it("내보낸 뒤 연결이 닫힌 것을 알아도 방장을 기다리지 않는다", async () => {
+  const room = await openRoom();
+  const heard = hear(room.a);
+  room.a.on("connection", (state) => heard.push(state));
+  const { leave } = (
+    room.net as unknown as {
+      peers: Map<string, { leave: ((peerId: string) => void)[] }>;
+    }
+  ).peers.get("a") as { leave: ((peerId: string) => void)[] };
+  room.host.kick(1);
+  await until(() => heard.length > 0);
+  for (const tell of leave) tell("host");
+  room.clock.advance(60_000);
+  expect(heard).toEqual(["내보냄"]);
+});
 
 it("첫 판을 나누다 끊긴 친구를 내보냈다", async () => {
   const { room, result } = await dealing(SEEDED_TABLES[0] as SeededTable);

@@ -81,7 +81,7 @@ interface FairBarState {
   clearRound(): void;
   /**
    * 참가자: 한 판 더. 앞 게임의 검증 실패(`invalid`)를 새 게임으로 넘긴다. 새 게임을 하지 않은 채 한 판 더가 또 와도 앞서
-   * 넘긴 것이 남는다. 돌려주는 함수는 앞 게임으로 되돌린다(나를 두고 새 게임이 시작됐을 때)
+   * 넘긴 것이 남는다. 돌려주는 함수는 앞 게임으로 되돌린다(새 게임에서 자리를 잃었을 때). 그사이 뜬 알림은 둔다
    */
   startNext(invalid: string | null): () => void;
   /** 혼자 하기·다시 보기·방을 떠날 때: 암호화방 표시를 모두 지운다 */
@@ -128,7 +128,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
     set({ invalidBefore: invalid ?? invalidBefore });
     return () =>
       set({
-        incident,
+        incident: get().incident ?? incident,
         unchecked,
         folds,
         // 그사이 참가자가 띠를 닫았으면 다시 띄우지 않는다.

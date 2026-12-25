@@ -53,6 +53,14 @@ describe("한 판 더를 준비할 때 앞 게임의 문제", () => {
     });
   });
 
+  it("앞 게임으로 되돌려도 새 게임에서 본 알림은 남는다", () => {
+    const incident = { seat: 1, reason: "섞기 증명이 맞지 않아요.", own: true };
+    const back = startNext(null);
+    useFairBar.setState({ incident });
+    back();
+    expect(useFairBar.getState().incident).toEqual(incident);
+  });
+
   it("참가자가 닫은 뒤에는 앞 게임으로 되돌려도 다시 띄우지 않는다", () => {
     startNext(problem);
     const back = startNext(null);
