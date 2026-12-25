@@ -916,7 +916,7 @@ export function RoomScreen<
           <ConnectingNotice isHost={isHost} mayRefuse />
         )}
 
-        {/* 대기실에 들어설 때 이미 알릴 것이 있기도 해서, 대기실의 알림 상자 둘은 방에 들어가기 전부터 빈 채로 둔다 */}
+        {/* 대기실에 들어설 때 이미 알릴 것이 있기도 해서, 알림 상자 둘은 방에 들어가기 전부터 빈 채로 둔다. 들어가지 못한 까닭도 여기서 알린다 */}
         <LiveBox partly className="flex flex-col gap-4">
           {inLobby && (reconnecting || hostLeft) && (
             <p className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm">
@@ -930,6 +930,17 @@ export function RoomScreen<
               방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에
               방장이 새로고침해야 해요.
             </p>
+          )}
+          {phase === "full" && (
+            <p className="text-center text-sm">
+              {seatTaken
+                ? SEAT_IN_OTHER_TAB
+                : "자리가 다 찼거나 이미 시작한 방이에요."}
+              {seatAgain && !seatTaken && <KeepJosa text={` ${SEAT_AGAIN}`} />}
+            </p>
+          )}
+          {phase === "kicked" && (
+            <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
           )}
         </LiveBox>
         {inLobby && isHost && (
@@ -1067,19 +1078,6 @@ export function RoomScreen<
           </>
         )}
 
-        <LiveBox>
-          {phase === "full" && (
-            <p className="text-center text-sm">
-              {seatTaken
-                ? SEAT_IN_OTHER_TAB
-                : "자리가 다 찼거나 이미 시작한 방이에요."}
-              {seatAgain && !seatTaken && <KeepJosa text={` ${SEAT_AGAIN}`} />}
-            </p>
-          )}
-          {phase === "kicked" && (
-            <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
-          )}
-        </LiveBox>
         {phase === "error" && (
           <RoomError error={error} onRetry={retry} onBack={onBack} />
         )}
