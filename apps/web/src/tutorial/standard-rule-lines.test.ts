@@ -8,6 +8,7 @@ import {
   OTHER_RULES,
   SLOW_LESSON,
 } from "./standard-rule-lines-suite";
+import { TWO_LESSON_ID } from "./two-lessons";
 
 describe("표준 규칙이라고 말하는 물음", () => {
   it("견줄 규칙이 있다", () => {
@@ -36,9 +37,12 @@ describe("단원 첫 설명", () => {
     "%s: 표준 규칙으로 배운다고 문단 끝에서 한 번 말한다(빼는 단원은 말하지 않는다)",
     (id, first) => {
       if (first?.kind !== "explain") throw new Error("첫 쪽이 설명이 아니다");
-      const said = first.body.filter((p) =>
-        /표준 규칙\(옵션의 표준 5마\)[^.]*\.$/.test(p),
-      );
+      // 둘이 하는 판만 두 명의 표준 규칙으로 배운다
+      const line =
+        id === TWO_LESSON_ID
+          ? /표준 규칙\(옵션의 표준 2마\)[^.]*\.$/
+          : /표준 규칙\(옵션의 표준 5마\)[^.]*\.$/;
+      const said = first.body.filter((p) => line.test(p));
       expect(said).toHaveLength(id in SILENT ? 0 : 1);
     },
   );

@@ -13,7 +13,14 @@ import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
 import { STANDARD_SETTING } from "./standard-rules";
 
 type Quiz = Extract<Step, { kind: "quiz" }>;
-const IDS = ["mighty", "jokerCall", "election", "room-rules", "seats"] as const;
+const IDS = [
+  "mighty",
+  "jokerCall",
+  "election",
+  "room-rules",
+  "seats",
+  "two-players",
+] as const;
 const lessonOf = (id: string) => LESSONS.filter((l) => l.id === id);
 const quizzesOf = (id: string) =>
   lessonOf(id).flatMap((l) =>
