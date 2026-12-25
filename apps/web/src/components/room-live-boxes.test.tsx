@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * 대기실 알림을 화면 읽기 도구가 빠뜨리지 않게, 방에 들어가기 전 이름 화면부터 빈 상자가 있고 알림은 그 상자에 들어간다.
- * 방(`HostRoom`·`GuestRoom`)은 진짜고, 망과 시계만 시험의 것이다
+ * 방(`HostRoom`·`GuestRoom`)은 진짜고, 망과 시계는 시험의 것이다. 새로고침하지 않은 예전 방장 화면만 흉내 낸다: 대기실 소식에서
+ * 예전 화면이 모르는 약속 번호(`roomPlan`)를 뺀다
  */
 import { ManualClock, realClock } from "@game/fair-play";
 import { omokBotFor } from "@game/omok-ai";
@@ -10,6 +11,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { HostRoom } from "@/net/host-room";
+import { type HostRestore, memoryHostStore } from "@/net/host-store";
 import { roomRandom } from "@/net/room-random-fixture";
 import { endRoomSession } from "@/net/room-session";
 import { MemoryNetwork } from "@/net/transport";
@@ -62,27 +64,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 이름 화면에서 상자를 찾아 둔 뒤 방에 들어간다. 상자마다 지금 든 글을 돌려주는 함수를 준다 */
-function enter(roomFromUrl: string | null) {
+/** 방 화면을 처음 그릴 때 상자를 찾아 둔다. 상자마다 지금 든 글을 돌려주는 함수를 준다 */
+function open(props: {
+  roomFromUrl: string | null;
+  resume?: { room: string; restore: HostRestore };
+}) {
   const { container, getByRole } = render(
     <RoomScreen
       game={omokOnline}
       rules={STANDARD_RULES}
-      roomFromUrl={roomFromUrl}
       onBack={() => {}}
       onPlaying={() => {}}
+      {...props}
     />,
   );
   const boxes = [...container.querySelectorAll("[data-live-box]")];
   const texts = () =>
     boxes.map((box) =>
-      // 이름 화면의 상자가 그대로 남아 있어야 한다. 새 상자로 바뀌었으면 읽히지 않는다
+      // 처음 상자가 그대로 남아 있어야 한다. 새 상자로 바뀌었으면 읽히지 않는다
       box.isConnected ? box.textContent : "사라진 상자",
     );
-  expect(texts()).toEqual(["", ""]);
-  const button = roomFromUrl ? "들어가기" : "방 만들기";
-  fireEvent.click(getByRole("button", { name: button }));
-  return texts;
+  expect(texts().join("")).toBe("");
+  return { texts, getByRole };
 }
 
 it("참가자: 방장의 예전 화면과 끊긴 연결을 이름 화면부터 있던 상자에 알린다", async () => {
@@ -105,7 +108,8 @@ it("참가자: 방장의 예전 화면과 끊긴 연결을 이름 화면부터 �
   const old =
     "방장 화면이 새로고침하지 않은 예전 화면이에요. 시작하기 전에 방장이 새로고침해야 해요.";
 
-  const texts = enter("liveboxes0000001");
+  const { texts, getByRole } = open({ roomFromUrl: "liveboxes0000001" });
+  fireEvent.click(getByRole("button", { name: "들어가기" }));
   await until(() => omokSession.guest != null, "방에 들어가기");
   net.current?.reconnect("me");
   await until(() => omokSession.guest?.seat != null, "자리");
@@ -119,12 +123,37 @@ it("참가자: 방장의 예전 화면과 끊긴 연결을 이름 화면부터 �
   ]);
 });
 
-it("방장: 시작을 알린 방으로 돌아왔다는 것을 이름 화면부터 있던 상자에 알린다", async () => {
-  vi.spyOn(HostRoom.prototype, "told", "get").mockReturnValue(true);
-  const texts = enter(null);
-  await until(() => omokSession.host != null, "방 만들기");
-  await until(() => texts()[1] !== "", "알림");
+/** 시작을 알리고 참가자가 나간 방에서 새로고침한 방장이 이 탭에 남긴 것 */
+async function toldRoom(): Promise<HostRestore> {
+  const store = memoryHostStore();
+  const before = new HostRoom({
+    kit: omokKit,
+    transport: new MemoryNetwork().join("before"),
+    clock,
+    hostName: "방장",
+    rules: STANDARD_RULES,
+    bot: omokBotFor(1),
+    botLevel: 1,
+    store,
+    testRandom: roomRandom("room-live-boxes").host,
+  });
+  await until(() => store.load() !== null, "방을 남기기");
+  const { saved, fair } = store.load() as HostRestore;
+  before.close();
+  return { saved: { ...saved, told: true }, fair };
+}
+
+it("방장: 시작을 알린 방에서 새로고침하면 이름 화면을 거치지 않고, 먼저 비어 있던 상자에 알린다", async () => {
+  const restore = await toldRoom();
+  const { texts } = open({
+    roomFromUrl: null,
+    resume: { room: "liveboxes0000002", restore },
+  });
+  await until(() => texts().join("").includes("시작을 알린"), "알림");
+  expect(omokSession.host?.told).toBe(true);
   expect(texts()).toEqual([
+    // 연결하는 동안만 있는 안내(`ConnectingNotice`)의 상자
+    "사라진 상자",
     "",
     "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요.",
   ]);
