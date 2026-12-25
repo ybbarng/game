@@ -2,6 +2,7 @@ import type { Card } from "@game/mighty-engine";
 
 import {
   type Clock,
+  KEY_ASK_MS,
   KEY_WAIT_MS,
   keysLate,
   outOfTurn,
@@ -29,6 +30,7 @@ import { nothingOpened } from "./nothing-opened";
 import {
   checkOnecardReplay,
   isOnecardReshuffle,
+  ONECARD_SHOWN_ASKS,
   OnecardDeck,
   type OnecardDeckSnapshot,
   type OnecardFairSpec,
@@ -842,6 +844,25 @@ export class OnecardGuestSeat<
   whenOpened(round: number, ms = 30_000): Promise<boolean> {
     if (this.deals.has(round)) return Promise.resolve(true);
     return this.until(() => this.deals.has(round), ms);
+  }
+
+  /** 끝 기록 뒤에 온 방장의 화면. 게임에는 쓰지 않고, 다시 섞은 카드를 청한 것의 답으로만 센다 */
+  heardHost(): void {
+    this.deck.heardHost();
+  }
+
+  /**
+   * 다시 섞은 카드가 모두에게 열린 것을 다 볼 때까지 기다린다. `ms`가 지나거나 `gone`이 끝나거나 판이 멈추면 false.
+   * 기본값은 `ONECARD_SHOWN_ASKS`만큼 청해 답을 받고도 한 번 더 기다릴 수 있는 시간이다
+   */
+  async whenRefillsShown(
+    gone: Promise<unknown>,
+    ms = KEY_ASK_MS * (ONECARD_SHOWN_ASKS + 2),
+  ): Promise<boolean> {
+    await this.settled();
+    if (!this.deck.unshown) return true;
+    await Promise.race([gone, this.until(() => !this.deck.unshown, ms)]);
+    return !this.deck.unshown;
   }
 
   /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 다른 기기(한 게임이 한 판이라 판 번호는 보지 않는다) */

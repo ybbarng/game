@@ -145,6 +145,10 @@ const UNREADABLE_SEED = "방장이 공개한 비밀 값을 읽을 수 없어요.
 export const END_UNKNOWN =
   "기록을 끝까지 다시 계산하지 못해 게임이 끝까지 진행됐는지 확인하지 못했어요.";
 
+/** 다시 섞은 카드가 모두에게 열린 카드였는지 게임이 끝날 때까지 다 보지 못했다 */
+const REFILL_UNSEEN =
+  "버린 카드가 다 열리지 않아 다시 섞은 더미를 확인하지 못했어요.";
+
 /** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
 export const LEFT_MIDWAY =
   "방장이 끝나지 않은 게임을 두고 새 게임을 시작했어요.";
@@ -2694,7 +2698,10 @@ export class GuestRoom<
             this.match?.resendLost(message.mine);
         }
         // 끝 기록이 게임의 끝이다. 그 뒤에 온 화면은 기록으로 확인할 수 없어 받지 않는다.
-        if (this.endHeard) return;
+        if (this.endHeard) {
+          this.fair?.heardHost?.();
+          return;
+        }
         if (!this.kit.isOver(message.view)) this.sawLive = true;
         else if (this.sawLive) {
           this.endedHere = true;
@@ -3147,7 +3154,8 @@ export class GuestRoom<
     // 올 수 있다(첫 화면은 보일 카드를 다 연 뒤에 넘긴다). 대국이 없으면 검증할 수 없으니 첫 화면을 기다린다.
     if (this.fair && fairTable?.seeded) await this.whenMatch();
     // 마지막 판 카드가 다 열리기 전에 게임 끝 기록이 올 수 있다(판 끝에 열쇠를 공개한다). 다 열리길 기다린다.
-    if (this.fair && fairTable)
+    let refillsShown = true;
+    if (this.fair && fairTable) {
       await Promise.all([
         fairTable.whenEndOpened(this.fair, {
           view: this.match?.received(),
@@ -3155,6 +3163,8 @@ export class GuestRoom<
         }),
         this.whenKeysCome(this.fair),
       ]);
+      refillsShown = await this.refillsShown(this.fair);
+    }
     this.endLog = log;
     const input = this.fairInput(log);
     if (!input) return { ok: false, reason: "검증할 정보가 없어요." };
@@ -3168,8 +3178,27 @@ export class GuestRoom<
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return this.passed(
       this.endOf(log, last),
-      joinUnchecked(verdict.unchecked, input.unchecked),
+      joinUnchecked(
+        // 판을 확인하지 못한 까닭이 이미 있으면 그것으로 충분하다.
+        verdict.unchecked ?? (refillsShown ? null : REFILL_UNSEEN),
+        input.unchecked,
+      ),
     );
+  }
+
+  /** 다시 섞은 카드가 모두에게 열린 카드였는지 다 봤나. 아직이면 방장에게 다시 청하며 기다린다. 방장이 나가면 그만 기다린다 */
+  private async refillsShown(
+    fair: NonNullable<typeof this.fair>,
+  ): Promise<boolean> {
+    if (!fair.whenRefillsShown) return true;
+    let off = () => {};
+    const gone = new Promise<void>((resolve) => {
+      if (this.hostGone || this.removed) resolve();
+      off = this.on("hostLeft", () => resolve());
+    });
+    const shown = await fair.whenRefillsShown(gone);
+    off();
+    return shown;
   }
 
   /**

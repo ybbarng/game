@@ -40,8 +40,8 @@ export const ONECARD_MAX_SEGMENTS = 1024;
 /**
  * 다시 섞기 알림의 카드가 아직 모두에게 열리지 않았을 때, 방장에게 놓친 열쇠를 다시 청하는 횟수. 카드를 낸 사람의 열쇠는
  * 방장을 거치지 않고 직접 오므로 다시 섞기 알림보다 늦게 닿거나, 연결이 끊긴 사이에 빠질 수 있다. 정직한 방장은 그 열쇠를
- * 모두 가지고 있으니 `KEY_ASK_MS`마다 청하고, 청한 뒤에 온 방장의 화면을 이만큼 보고도 열리지 않으면 방장을 짚는다.
- * 방장과 끊겼거나 내 탭이 멈춘 동안은 화면이 오지 않아 세지 않는다
+ * 모두 가지고 있다. 이만큼 청하고 그때마다 뒤에 온 방장의 화면까지 받고도 열리지 않으면 방장을 짚는다. 청하는 사이는
+ * 적어도 `KEY_ASK_MS`이고, 방장과 끊긴 동안은 세지 않는다
  */
 export const ONECARD_SHOWN_ASKS = 2;
 
@@ -239,9 +239,8 @@ export class OnecardDeck {
     ctx: RoundCtx;
     segment: number;
     cards: readonly Card[];
-    cancel: () => void;
-    /** 다시 청했지만 방장의 소식이 없어 쉬는 중이면, 화면이 왔을 때 이어 세는 것 */
-    resume: (() => void) | null;
+    /** 방장에게 다시 청한 횟수 */
+    asks: number;
   }>();
 
   constructor(options: {
@@ -396,65 +395,76 @@ export class OnecardDeck {
     if (options.trusted) return seg.dealId;
     void this.device.settled().then(() => {
       if (this.halted || this.allShown(ctx, seg.segment, ordered)) return;
-      const wait = {
+      this.shownWaits.add({
         ctx,
         segment: seg.segment,
         cards: ordered,
-        cancel: () => {},
-        resume: null as (() => void) | null,
-      };
-      this.shownWaits.add(wait);
-      const settle = (open: boolean) => {
-        this.shownWaits.delete(wait);
-        if (open) return;
-        this.incident({
-          seat: 0,
-          reason: "방장이 아직 모두에게 열리지 않은 카드를 다시 섞으려 했어요.",
-        });
-      };
-      // `askedAt`은 마지막으로 청할 때까지 받은 방장 화면 수, `answers`는 청한 뒤에 온 화면을 본 횟수
-      const look = (askedAt: number | null, answers: number) => {
-        wait.cancel = this.clock.after(KEY_ASK_MS, () => {
-          const heard = askedAt !== null && this.hostViews > askedAt;
-          // 방금 받은 열쇠는 풀고 나서 본다.
-          void this.device.settled().then(() => {
-            if (!this.shownWaits.has(wait)) return;
-            const open =
-              this.halted || this.allShown(ctx, seg.segment, ordered);
-            const seen = answers + (heard ? 1 : 0);
-            const again = () => {
-              wait.resume = null;
-              this.askMissing();
-              look(this.hostViews, seen);
-            };
-            if (open || seen >= ONECARD_SHOWN_ASKS) settle(open);
-            else if (askedAt === null || heard) again();
-            else wait.resume = again;
-          });
-        });
-      };
-      look(null, 0);
+        asks: 0,
+      });
+      if (this.shownCheck !== "none") return;
+      // 처음에는 청하지 않고 기다려 본다. 늦은 열쇠는 대개 이 안에 온다.
+      this.hostHeard = true;
+      this.checkShownLater();
     });
     return seg.dealId;
   }
 
-  /** 받은 방장 화면 수 */
-  private hostViews = 0;
-  /** 마지막으로 놓친 열쇠를 청한 시각 */
-  private askedMissing = Number.NEGATIVE_INFINITY;
+  /**
+   * 다시 섞은 카드를 기다리는 일(`shownWaits`)이 어디까지 왔나. 기다리는 다시 섞기가 여럿이어도 함께 청하고 함께 본다.
+   * `timing`은 `KEY_ASK_MS`를 재는 중이거나 보는 중, `quiet`는 다 쟀는데 방장의 화면이 아직 오지 않은 것이다
+   */
+  private shownCheck: "none" | "timing" | "quiet" = "none";
+  /** 마지막으로 청한 뒤 방장의 화면을 받았다 */
+  private hostHeard = false;
 
   /** 방장의 화면을 받았다 */
   heardHost(): void {
-    this.hostViews++;
-    for (const wait of [...this.shownWaits]) wait.resume?.();
+    this.hostHeard = true;
+    if (this.shownCheck === "quiet") this.checkShown();
   }
 
-  /** 놓친 열쇠를 다시 청한다. 기다리는 다시 섞기가 여럿이어도 한 번에 모두 받으니 `KEY_ASK_MS`에 한 번만 */
-  private askMissing(): void {
-    const now = this.clock.now();
-    if (now - this.askedMissing < KEY_ASK_MS) return;
-    this.askedMissing = now;
-    this.onKeysMissing?.();
+  /** 다시 섞은 카드 가운데 아직 모두에게 열린 것을 보지 못한 것이 있다 */
+  get unshown(): boolean {
+    return this.shownWaits.size > 0;
+  }
+
+  private checkShownLater(): void {
+    this.shownCheck = "timing";
+    this.clock.after(KEY_ASK_MS, () => {
+      if (this.hostHeard) this.checkShown();
+      else this.shownCheck = "quiet";
+    });
+  }
+
+  /** 방장의 화면이 왔다: 함께 온 열쇠를 다 풀고 나서 보고, 아직 열리지 않은 카드가 있으면 다시 청한다 */
+  private checkShown(): void {
+    this.shownCheck = "timing";
+    void this.device.settled().then(() => {
+      this.dropShown();
+      if (this.halted || !this.unshown) {
+        this.shownCheck = "none";
+        return;
+      }
+      if ([...this.shownWaits].some((w) => w.asks >= ONECARD_SHOWN_ASKS)) {
+        this.incident({
+          seat: 0,
+          reason: "방장이 아직 모두에게 열리지 않은 카드를 다시 섞으려 했어요.",
+        });
+        this.notify();
+        return;
+      }
+      for (const wait of this.shownWaits) wait.asks++;
+      this.hostHeard = false;
+      this.onKeysMissing?.();
+      this.checkShownLater();
+    });
+  }
+
+  /** 모두 열린 다시 섞기는 더 기다리지 않는다 */
+  private dropShown(): void {
+    for (const wait of [...this.shownWaits])
+      if (this.allShown(wait.ctx, wait.segment, wait.cards))
+        this.shownWaits.delete(wait);
   }
 
   private allShown(
@@ -661,11 +671,7 @@ export class OnecardDeck {
 
   private check(): void {
     // 늦게 온 열쇠로 다시 섞은 카드가 모두 열렸으면 기다림을 끝낸다.
-    for (const wait of [...this.shownWaits])
-      if (this.allShown(wait.ctx, wait.segment, wait.cards)) {
-        wait.cancel();
-        this.shownWaits.delete(wait);
-      }
+    this.dropShown();
     for (const ctx of this.rounds.values()) this.checkRound(ctx);
     this.notify();
   }

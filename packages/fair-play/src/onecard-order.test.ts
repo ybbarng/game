@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { KEY_ASK_MS } from "./clock";
 import type { FairWire } from "./device";
 import { onecardNet } from "./onecard-fixture";
+import { ONECARD_SHOWN_ASKS } from "./onecard-table";
 
 /** 방장이 다시 섞기를 알렸는데, 그 앞에 방장이 낸 카드의 열쇠가 참가자에게 아직 닿지 않은 판 */
 async function reshuffledBeforeKeys() {
@@ -92,6 +93,51 @@ describe("원카드 다시 섞기: 메시지 순서", () => {
     await net.arrive();
     await net.pass(600_000);
     expect(net.incidents).toEqual([[], []]);
+  });
+
+  it("방장의 화면이 한꺼번에 밀려와도 한 번 들은 것으로 보고, 다시 청해 답을 기다린다", async () => {
+    const net = await reshuffledBeforeKeys();
+    net.decks[1]?.heardHost();
+    await net.pass(KEY_ASK_MS);
+    await net.pass(600_000);
+    expect(net.asks()).toBe(1);
+
+    for (let i = 0; i < 5; i++) net.decks[1]?.heardHost();
+    await net.settle();
+    expect(net.asks()).toBe(ONECARD_SHOWN_ASKS);
+    await net.pass(KEY_ASK_MS - 1);
+    expect(net.incidents).toEqual([[], []]);
+  });
+
+  it("쉬는 동안 놓친 열쇠와 화면이 함께 오면, 다시 청하지 않고 마친다", async () => {
+    const net = await reshuffledBeforeKeys();
+    await net.pass(KEY_ASK_MS);
+    await net.pass(600_000);
+    expect(net.asks()).toBe(1);
+
+    const arriving = net.arrive();
+    net.decks[1]?.heardHost();
+    await arriving;
+    expect(net.asks()).toBe(1);
+    expect(net.decks[1]?.unshown).toBe(false);
+  });
+
+  it("방장의 화면이 청할 때마다 뒤늦게 하나씩 와도, 정한 횟수를 청하면 방장을 짚는다", async () => {
+    const net = await reshuffledBeforeKeys();
+    await net.pass(KEY_ASK_MS);
+    for (let ask = 1; ask <= ONECARD_SHOWN_ASKS; ask++) {
+      expect(net.asks()).toBe(ask);
+      expect(net.incidents).toEqual([[], []]);
+      await net.pass(KEY_ASK_MS + 1_000);
+      net.decks[1]?.heardHost();
+      await net.settle();
+    }
+    expect(net.incidents[1]).toEqual([
+      {
+        seat: 0,
+        reason: "방장이 아직 모두에게 열리지 않은 카드를 다시 섞으려 했어요.",
+      },
+    ]);
   });
 
   it("탭이 멈췄다 깨어나 기다림을 한꺼번에 지나도, 먼저 청하고 나서 본다", async () => {
