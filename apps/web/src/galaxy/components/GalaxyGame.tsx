@@ -33,8 +33,9 @@ import {
   MissionOverlay,
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
-import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { cn } from "@/lib/cn";
 import { boardMayTake } from "@/lib/space-for-focused";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -423,7 +424,6 @@ export function GalaxyGame({
   mission?: MissionProps;
 }) {
   const {
-    view: received,
     host,
     notice,
     level,
@@ -440,7 +440,7 @@ export function GalaxyGame({
     invalid,
     offlineSeats,
   } = useGalaxy();
-  const view = viewAfterHost(received, hostLeft, "gameOver");
+  const view = useViewAfterHost(galaxyKit, useGalaxy);
   const submit = useGalaxy((s) => s.submit);
   const placeBid = useGalaxy((s) => s.placeBid);
   const clearNotice = useGalaxy((s) => s.clearNotice);

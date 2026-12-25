@@ -56,11 +56,12 @@ import {
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
-import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { useStimulusShown } from "@/game/stimulus-shown";
 import { prefersReducedMotion } from "@/game/timing";
+import { useViewAfterHost } from "@/game/view-after-host";
 import {
   computeLayout,
   FAN_PEEK,
@@ -85,6 +86,7 @@ import { CardChip } from "@/review/CardChip";
 
 import { fanFlipId, onecardDealPattern, planFx } from "../card-fx";
 import { isRedSuit, onecardChip, SUIT_NAMES, SUIT_SYMBOLS } from "../cards";
+import { onecardKit } from "../kit";
 import { onecardRoom } from "../online";
 import { ONECARD_LEVELS } from "../settings";
 import { listenShoutKey, ShoutPress } from "../shout-press";
@@ -480,7 +482,6 @@ export function OnecardGame({
   replay?: OnecardReplayProps;
 }) {
   const {
-    view: received,
     host,
     local,
     notice,
@@ -495,8 +496,8 @@ export function OnecardGame({
     shoutEvents,
     dealing,
   } = useOnecard();
-  const view = viewAfterHost(received, hostLeft, "over");
-  const fairShuffling = useFairBar((s) => s.shuffling);
+  const view = useViewAfterHost(onecardKit, useOnecard);
+  const fairShuffling = useFairBar((s) => (hostLeft ? null : s.shuffling));
   const submit = useOnecard((s) => s.submit);
   const shout = useOnecard((s) => s.shout);
   const resign = useOnecard((s) => s.resign);
@@ -1261,7 +1262,7 @@ export function OnecardGame({
               hostLeft={hostLeft}
               onExit={onExit}
             >
-              <FairBar me={me} over={over} />
+              <FairBar me={me} over={over || !!hostLeft} />
             </TableOnlineAlerts>
           )}
 

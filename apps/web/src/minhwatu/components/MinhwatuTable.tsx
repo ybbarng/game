@@ -24,10 +24,11 @@ import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
-import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
 import {
   HwatuDeal,
@@ -75,6 +76,7 @@ import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { minhwatuDealCounts, minhwatuMoves } from "../card-fx";
+import { minhwatuKit } from "../kit";
 import { minhwatuRoom } from "../online";
 import { MINHWATU_LEVELS, useMinhwatuSettings } from "../settings";
 import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../status-text";
@@ -313,7 +315,7 @@ export function MinhwatuTable({
     invalid,
     events,
   } = useMinhwatu();
-  const view = viewAfterHost(received, hostLeft, "gameOver");
+  const view = useViewAfterHost(minhwatuKit, useMinhwatu);
   const submit = useMinhwatu((s) => s.submit);
   const undo = useMinhwatu((s) => s.undo);
   const canUndo = useMinhwatu((s) => s.canUndo());
@@ -326,7 +328,7 @@ export function MinhwatuTable({
   const [needTarget, setNeedTarget] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
-  const sent = useSentLock(view, notice);
+  const sent = useSentLock(received, notice);
   /** 판 끝 결과 띠가 떠 있는 동안은 점수표 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
   const [bannerUp, setBannerUp] = useState(false);
   const controls = useHandControls<string>();
@@ -334,13 +336,13 @@ export function MinhwatuTable({
   const players = view?.handCounts.length ?? 3;
   const mySeat = view?.seat ?? 0;
   const dealing = useHwatuDealing(
-    view,
+    received,
     events.some((e) => e.type === "roundStarted"),
     hwatuDealMs(minhwatuDealCounts(players)),
   );
   const fx = useHwatuFlights({
     stage: stage.ref,
-    scene: view,
+    scene: received,
     skip: dealing,
     moves: (prev) =>
       minhwatuMoves(
@@ -741,7 +743,7 @@ export function MinhwatuTable({
 
       {online && (
         <HwatuOnlineNotes rect={center}>
-          <FairBar me={me} over={gameOver} />
+          <FairBar me={me} over={gameOver || !!hostLeft} />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}

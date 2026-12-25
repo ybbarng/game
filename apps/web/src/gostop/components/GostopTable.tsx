@@ -24,10 +24,11 @@ import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
-import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
 import {
   HwatuDeal,
@@ -77,6 +78,7 @@ import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { gostopDealCounts, gostopMoves } from "../card-fx";
+import { gostopKit } from "../kit";
 import { gostopRoom } from "../online";
 import { ppukText } from "../ppuk";
 import { GOSTOP_LEVELS, useGostopSettings } from "../settings";
@@ -299,7 +301,6 @@ export function GostopTable({
   mission?: MissionProps;
 }) {
   const {
-    view: received,
     host,
     local,
     notice,
@@ -310,7 +311,7 @@ export function GostopTable({
     events,
     seq,
   } = useGostop();
-  const view = viewAfterHost(received, hostLeft, "gameOver");
+  const view = useViewAfterHost(gostopKit, useGostop);
   const submit = useGostop((s) => s.submit);
   const undo = useGostop((s) => s.undo);
   const canUndo = useGostop((s) => s.canUndo());
@@ -707,7 +708,7 @@ export function GostopTable({
 
       {online && (
         <HwatuOnlineNotes rect={center}>
-          <FairBar me={me} over={view.phase === "gameOver"} />
+          <FairBar me={me} over={view.phase === "gameOver" || !!hostLeft} />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}

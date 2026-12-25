@@ -27,8 +27,9 @@ import {
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
 import { adviseWith } from "@/game/bot-runner";
-import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { omokKit } from "../kit";
 import { omokOnline } from "../online";
@@ -96,7 +97,6 @@ export function OmokGame({
   mission?: MissionProps;
 }) {
   const {
-    view: received,
     host,
     local,
     notice,
@@ -107,7 +107,7 @@ export function OmokGame({
     invalid,
     events,
   } = useOmok();
-  const view = viewAfterHost(received, hostLeft, "gameOver");
+  const view = useViewAfterHost(omokKit, useOmok);
   const submit = useOmok((s) => s.submit);
   const undo = useOmok((s) => s.undo);
   const canUndo = useOmok((s) => s.canUndo());

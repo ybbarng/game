@@ -15,7 +15,7 @@ import {
 } from "@game/mighty-engine";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { effectFor } from "@/game/effects";
-import { viewAfterHost } from "@/game/quit-end";
+import { mightyKit } from "@/game/mighty-kit";
 import { mightyResultBanner } from "@/game/result-banner";
 import { botName, useCardTheme, useSettings } from "@/game/settings";
 import { canAct, useGame } from "@/game/store";
@@ -30,6 +30,7 @@ import {
   unplayableText,
 } from "@/game/terms";
 import { playUiCue } from "@/game/ui-sound";
+import { useViewAfterHost } from "@/game/view-after-host";
 import {
   computeLayout,
   fanCardSize,
@@ -139,11 +140,7 @@ export function GameTable({
   const fade = useRelayoutFade(stage.width, stage.height);
   const theme = useCardTheme();
   const hostLeft = useGame((s) => s.hostLeft);
-  const view = viewAfterHost(
-    useGame((s) => s.view),
-    hostLeft,
-    "gameOver",
-  );
+  const view = useViewAfterHost(mightyKit, useGame);
   const shownTrick = useGame((s) => s.shownTrick);
   const collecting = useGame((s) => s.collecting);
   const dealing = useGame((s) => s.dealing);
@@ -174,7 +171,7 @@ export function GameTable({
   const network = useGame((s) => s.network);
   const invalid = useGame((s) => s.invalid);
   const incident = useFairBar((s) => s.incident);
-  const shuffling = useFairBar((s) => s.shuffling);
+  const shuffling = useFairBar((s) => (hostLeft ? null : s.shuffling));
   const fair = useFairBar((s) => s.fair);
   const endGame = useFairBar((s) => s.endGame);
   const endVote = useFairBar((s) => s.endVote);
@@ -1246,7 +1243,7 @@ export function GameTable({
             <FairOverlays
               incident={incident}
               shuffling={dealing ? null : shuffling}
-              fair={fair}
+              fair={fair && !hostLeft}
               offlineNames={
                 view.phase === "gameOver"
                   ? []

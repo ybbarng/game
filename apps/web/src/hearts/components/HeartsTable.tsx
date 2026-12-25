@@ -42,10 +42,11 @@ import {
 } from "@/components/tutorial/MissionOverlay";
 import { RichText } from "@/components/tutorial/RichText";
 import { botName } from "@/game/bot-names";
-import { QUIT_TITLE, viewAfterHost } from "@/game/quit-end";
+import { QUIT_TITLE } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
+import { useViewAfterHost } from "@/game/view-after-host";
 import {
   computeLayout,
   fanCardSize,
@@ -61,6 +62,7 @@ import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
 
 import { HEARTS_LEVELS } from "../bots";
+import { heartsKit } from "../kit";
 import { HEARTS_RULE_TEXTS } from "../rule-diffs";
 import { useHeartsSettings } from "../settings";
 import { canActHearts, HEARTS_DEAL_PATTERN, useHearts } from "../store";
@@ -105,11 +107,7 @@ export function HeartsTable({
   const stage = useStageSize();
   const fade = useRelayoutFade(stage.width, stage.height);
   const hostLeft = useHearts((s) => s.hostLeft);
-  const view = viewAfterHost(
-    useHearts((s) => s.view),
-    hostLeft,
-    "gameOver",
-  );
+  const view = useViewAfterHost(heartsKit, useHearts);
   const events = useHearts((s) => s.events);
   const seq = useHearts((s) => s.seq);
   const queue = useHearts((s) => s.queue);
@@ -126,7 +124,7 @@ export function HeartsTable({
   const offlineSeats = useHearts((s) => s.offlineSeats);
   const invalid = useHearts((s) => s.invalid);
   const incident = useFairBar((s) => s.incident);
-  const shuffling = useFairBar((s) => s.shuffling);
+  const shuffling = useFairBar((s) => (hostLeft ? null : s.shuffling));
   const fair = useFairBar((s) => s.fair);
   const endGame = useFairBar((s) => s.endGame);
   const endVote = useFairBar((s) => s.endVote);
@@ -565,7 +563,7 @@ export function HeartsTable({
           <FairOverlays
             incident={incident}
             shuffling={dealing ? null : shuffling}
-            fair={fair}
+            fair={fair && !hostLeft}
             offlineNames={
               view.phase === "gameOver"
                 ? []

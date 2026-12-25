@@ -35,8 +35,9 @@ import {
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
 import { adviseWith } from "@/game/bot-runner";
-import { QUIT_STATUS, viewAfterHost } from "@/game/quit-end";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { hangingPieces } from "../danger";
@@ -189,7 +190,6 @@ export function ChessGame({
   mission?: MissionProps;
 }) {
   const {
-    view: received,
     host,
     local,
     notice,
@@ -200,7 +200,7 @@ export function ChessGame({
     invalid,
     events,
   } = useChess();
-  const view = viewAfterHost(received, hostLeft, "gameOver");
+  const view = useViewAfterHost(chessKit, useChess);
   const submit = useChess((s) => s.submit);
   const undo = useChess((s) => s.undo);
   const canUndo = useChess((s) => s.canUndo());

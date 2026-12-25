@@ -11,9 +11,9 @@ import * as minhwatu from "@game/minhwatu-engine";
 import * as nyrongppong from "@game/nyrongppong-engine";
 import * as omok from "@game/omok-engine";
 import * as onecard from "@game/onecard-engine";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BadukGame } from "@/baduk/components/BadukGame";
 import { badukKit } from "@/baduk/kit";
@@ -25,6 +25,7 @@ import { GameTable } from "@/components/GameTable";
 import { GalaxyGame } from "@/galaxy/components/GalaxyGame";
 import { galaxyKit } from "@/galaxy/kit";
 import { useGalaxy } from "@/galaxy/store";
+import { GAMES as REGISTRY } from "@/games/registry";
 import { GostopTable } from "@/gostop/components/GostopTable";
 import { gostopKit } from "@/gostop/kit";
 import { useGostop } from "@/gostop/store";
@@ -37,6 +38,7 @@ import { useJanggi } from "@/janggi/store";
 import { MinhwatuTable } from "@/minhwatu/components/MinhwatuTable";
 import { minhwatuKit } from "@/minhwatu/kit";
 import { useMinhwatu } from "@/minhwatu/store";
+import { useFairBar } from "@/net/fair-bar";
 import { NyrongppongGame } from "@/nyrongppong/components/NyrongppongGame";
 import { nyrongppongKit } from "@/nyrongppong/kit";
 import { useNyrongppong } from "@/nyrongppong/store";
@@ -69,18 +71,22 @@ function game<Rules, State, View, Action, Event, Extra>(
   /** 첫 화면으로 볼 단계(없으면 게임을 시작한 때) */
   from?: string,
 ) {
-  let { state } = kit.createMatch(rules, 1);
+  const start = kit.createMatch(rules, 1);
+  let { state } = start;
+  /** 지금 장면의 사건(첫 장면은 판 시작) */
+  let events: readonly Event[] = start.events;
   const take = (who: number, action: Action) => {
     const outcome = kit.step(state, who, action);
     if (!outcome.ok) throw new Error(outcome.error);
-    state = outcome.state;
+    ({ state, events } = outcome);
   };
-  /** 그 단계가 될 때까지 컴퓨터끼리 둔다 */
-  const playTo = (phase: string) => {
+  /** 그 단계가 될 때까지 컴퓨터끼리 둔다. `turn`이 있으면 그 자리 차례까지 */
+  const playTo = (phase: string, turn?: number) => {
     const bot = kit.botFor?.(0);
     for (let i = 0; ; i++) {
       const view = kit.viewOf(state, 0) as { phase: string };
-      if (view.phase === phase) return;
+      const waiting = turn !== undefined && kit.pendingSeats(state)[0] !== turn;
+      if (view.phase === phase && !waiting) return;
       const who = kit.pendingSeats(state)[0] as number;
       const seen = kit.viewOf(state, who);
       take(who, bot?.decide(seen, { seed: i }) as Action);
@@ -93,23 +99,36 @@ function game<Rules, State, View, Action, Event, Extra>(
   );
   return {
     screen,
+    seat,
     playTo,
     /** 첫 판이 끝난 뒤 나만 「다음 판」을 누른다 */
     endRound() {
       playTo("roundEnd");
       take(seat, { type: "continue" } as Action);
     },
-    show: (hostLeft: "left" | false) =>
+    /** 지금 상태를 고친다(그 장면까지 두지 않고 열 때) */
+    arrange(change: (state: State) => State) {
+      state = change(state);
+    },
+    /** 지금 장면을 방장에게 받아 보인다 */
+    show: () =>
       store.setState({
         view: kit.viewOf(state, seat),
         host: { seat, submit: () => ({ ok: true }) },
         local: null,
         network: true,
         seatNames: names,
-        events: [],
+        events,
         queue: [],
-        hostLeft,
+        hostLeft: false,
       } as never),
+    /** 방장의 창이 닫혔다. `queue`는 받았지만 아직 보이지 않은 장면이다 */
+    hostGone: (queue: unknown[] = []) =>
+      store.setState({ hostLeft: "left", queue } as never),
+    /** 방장과 다시 이어졌다 */
+    hostBack: () => store.setState({ hostLeft: false } as never),
+    /** 지금 장면(아직 보이지 않은 것으로 줄에 세울 때) */
+    scene: () => ({ view: kit.viewOf(state, seat), events }),
   };
 }
 
@@ -144,7 +163,7 @@ const GAMES: Record<string, Open> = {
       useBaduk,
       <BadukGame onExit={onExit} />,
     ),
-  은하: (time) =>
+  "은하 한 바퀴": (time) =>
     game(
       galaxyKit,
       { ...galaxy.STANDARD_RULES, ...time },
@@ -216,51 +235,81 @@ const playable = () =>
     .map((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").trim())
     .filter((name) => !STAYS.test(name));
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 afterEach(() => {
   cleanup();
+  useFairBar.getState().reset();
   vi.useRealTimers();
 });
 
 const open = (name: string, ...time: Parameters<Open>) =>
   (GAMES[name] as Open)(...time);
+const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+/** 화면을 띄우고 나눠 주는 연출이 끝나기를 기다린다 */
+const draw = (screen: ReactElement) => {
+  render(screen);
+  wait(10_000);
+};
+const press = (key: string) =>
+  fireEvent.keyDown(document.querySelector("svg[tabindex]") as Element, {
+    key,
+  });
+
+/** 방 화면을 여는 게임(`RoomScreen`을 쓰는 앱) */
+const APPS = import.meta.glob<string>("../**/components/*App.tsx", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+it("온라인으로 하는 게임은 모두 이 시험에 있다", () => {
+  const online = Object.entries(APPS)
+    .filter(([, source]) => source.includes("<RoomScreen"))
+    .map(([path]) => (path.split("/")[1] ?? "").replace("components", "mighty"))
+    .map((id) => REGISTRY.find((entry) => entry.id === id)?.name ?? id);
+  // 윷놀이와 숫자야구는 화면마다 따로 없앤다(화면 시험 `yut-online`·`baseball-online`)
+  expect([...Object.keys(GAMES), "윷놀이", "숫자야구"].toSorted()).toEqual(
+    online.toSorted(),
+  );
+});
 
 describe("방장의 창이 닫힌 뒤", () => {
   it.each(Object.keys(GAMES))(
     "%s: 내 차례 안내와 둘 것이 사라지고 게임이 끝났다고 보인다",
     (name) => {
-      const { screen, show } = open(name);
-      show(false);
-      render(screen);
+      const { screen, show, hostGone } = open(name);
+      show();
+      draw(screen);
       expect(text()).toMatch(ASKS);
       expect(playable()).not.toEqual([]);
 
-      act(() => show("left"));
+      act(() => hostGone());
       expect(text()).not.toMatch(ASKS);
       expect(playable()).toEqual([]);
       expect(text()).toContain("게임을 중간에 끝냈어요");
     },
   );
 
-  it.each(["오목", "장기", "체스", "바둑", "은하"])(
+  it.each(["오목", "장기", "체스", "바둑", "은하 한 바퀴"])(
     "%s: 가던 시계가 멈춘다",
     (name) => {
-      vi.useFakeTimers();
-      const { screen, show, playTo } = open(name, { time: "fast" });
+      const { screen, show, hostGone, playTo } = open(name, { time: "fast" });
       // 장기는 상차림을 고르는 동안 시계가 가지 않는다
       if (name === "장기") playTo("play");
-      show(false);
+      show();
       render(screen);
       const clocks = () =>
         [...document.querySelectorAll("[data-clock]")].map(
           (e) => e.textContent,
         );
-      const wait = () => act(() => vi.advanceTimersByTime(5_000));
-      wait();
+      wait(5_000);
       expect(clocks()).toContain("2:55");
 
-      act(() => show("left"));
+      act(() => hostGone());
       const stopped = clocks();
-      wait();
+      wait(5_000);
       expect(clocks()).toEqual(stopped);
     },
   );
@@ -268,27 +317,107 @@ describe("방장의 창이 닫힌 뒤", () => {
   it.each(["민화투", "하트"])(
     "%s: 판이 끝나 다른 사람을 기다리던 화면은 기다린다는 말만 사라진다",
     (name) => {
-      const { screen, show, endRound } = open(name);
+      const { screen, show, hostGone, endRound } = open(name);
       endRound();
-      show(false);
-      render(screen);
+      show();
+      draw(screen);
       const waiting = "다른 사람을 기다리는 중…";
       const before = text();
       expect(before).toContain(waiting);
 
-      act(() => show("left"));
+      act(() => hostGone());
       const notice = "방장이 방을 나가 게임이 끝났어요.처음으로";
       expect(text().replace(notice, "")).toBe(before.replace(waiting, ""));
     },
   );
 
-  it("다시 이어지면 두던 화면으로 돌아온다", () => {
-    const { screen, show } = open("오목");
-    show(false);
-    render(screen);
+  it.each(["민화투", "고스톱", "나이롱뽕"])(
+    "%s: 끊겼다 이어져도 나눠 주는 연출이 다시 돌지 않는다",
+    (name) => {
+      const { screen, show, hostGone, hostBack } = open(name);
+      /** 나눠 주는 동안 숨는 손패 */
+      const hidden = () => document.querySelectorAll(".invisible").length;
+      show();
+      render(screen);
+      expect(hidden()).toBeGreaterThan(0);
+      wait(10_000);
+      expect(hidden()).toBe(0);
+
+      act(() => hostGone());
+      expect(hidden()).toBe(0);
+      act(() => hostBack());
+      expect(hidden()).toBe(0);
+    },
+  );
+
+  it.each(["마이티", "하트", "민화투", "고스톱", "나이롱뽕", "원카드"])(
+    "%s: 섞던 중이었으면 섞는 표시가 사라지고 결과가 보인다",
+    (name) => {
+      const { screen, show, hostGone, endRound } = open(name);
+      // 원카드는 판이 하나라 두던 중에 다시 섞는다
+      if (name !== "원카드") endRound();
+      useFairBar.setState({ fair: true });
+      show();
+      draw(screen);
+      act(() => hostGone());
+      const settled = document.body.innerHTML;
+
+      act(() => useFairBar.setState({ shuffling: "deal" }));
+      expect(document.body.innerHTML).toBe(settled);
+      act(() => show());
+      expect(text()).toContain("섞고 나누는 중");
+    },
+  );
+
+  it("마지막 수가 아직 보이지 않았으면 기다렸다가 그 결과를 보인다", () => {
+    const { screen, show, hostGone, playTo, scene } = open("오목");
+    show();
+    draw(screen);
+    playTo("gameOver");
+    const last = scene();
+    act(() => hostGone([last]));
+    expect(text()).not.toContain("게임을 중간에 끝냈어요");
+
+    act(() => useOmok.setState({ ...last, queue: [] } as never));
+    expect(text()).toMatch(/이겼어요|졌어요/);
+    expect(text()).not.toContain("게임을 중간에 끝냈어요");
+  });
+
+  it.each(["장기", "체스"])(
+    "%s: 기물을 고른 채였어도 둘 것이 없고, 다시 이어지면 고른 채로 돌아온다",
+    (name) => {
+      const { screen, seat, show, hostGone, hostBack, playTo } = open(name);
+      playTo("play", seat);
+      show();
+      draw(screen);
+      press("ArrowUp");
+      press("Enter");
+      const before = text();
+      expect(before).toContain("누르세요");
+
+      act(() => hostGone());
+      expect(text()).not.toMatch(ASKS);
+      expect(playable()).toEqual([]);
+      act(() => hostBack());
+      expect(text()).toBe(before);
+    },
+  );
+
+  it("체스: 승급할 기물을 고르던 상자도 닫히고, 다시 이어지면 돌아온다", () => {
+    const { screen, show, hostGone, hostBack, arrange } = open("체스");
+    const position = chess.parseFen("8/P6k/8/8/8/8/8/K7 w - - 0 1");
+    arrange((state) => ({ ...(state as object), position }));
+    show();
+    draw(screen);
+    // 폰을 골라 한 칸 앞으로
+    for (const key of ["ArrowUp", "Enter", "ArrowUp", "Enter"]) press(key);
     const before = text();
-    act(() => show("left"));
-    act(() => show(false));
+    expect(before).toContain("폰을 무엇으로 바꿀까요?");
+
+    act(() => hostGone());
+    expect(text()).not.toContain("폰을 무엇으로 바꿀까요?");
+    expect(playable()).toEqual([]);
+    act(() => hostBack());
     expect(text()).toBe(before);
   });
 });
