@@ -67,6 +67,13 @@ async function atBothWidths(
   }
 }
 
+/** 보기를 누른다. 앞서 잰 차례와 상관없이 늘 좁은 휴대폰 폭에서 누른다 */
+async function press(page: Page, option: string) {
+  if (page.viewportSize()?.width !== NARROW.width)
+    await page.setViewportSize(NARROW);
+  await optionButton(page, option).click();
+}
+
 /** 파일로 남기는 그림 이름. 화면마다 따로 남긴다 */
 const shotPath = (lessonId: string, pageNo: number, size: string, tail = "") =>
   `test-results/${lessonId}-${String(pageNo).padStart(2, "0")}${tail}-${size}.png`;
@@ -281,7 +288,7 @@ async function finishRecordLesson(
         // 틀린 카드를 고르면 그 카드 뒤로 판이 어떻게 무너지는지 표로 보이고, 다시 풀 수 있다
         wrongTried = true;
         const wrong = step.answer === 0 ? 1 : 0;
-        await optionButton(page, step.options[wrong] as string).click();
+        await press(page, step.options[wrong] as string);
         await expect(page.getByText("아쉬워요")).toBeVisible();
         await expect(tables).toHaveCount(2);
         await expect(tables.last()).toContainText(
@@ -297,7 +304,7 @@ async function finishRecordLesson(
         await page.getByRole("button", { name: "다시 풀기" }).click();
         await expect(tables).toHaveCount(1);
       }
-      await optionButton(page, step.options[step.answer] as string).click();
+      await press(page, step.options[step.answer] as string);
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await expect(tables).toHaveCount(!table ? 0 : step.outcomes ? 2 : 1);
       await atBothWidths(page, async (size) => {
@@ -435,7 +442,7 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       for (const p of await page.locator("main p").all())
         await glueFits(p, what);
     } else {
-      await optionButton(page, step.options[step.answer] as string).click();
+      await press(page, step.options[step.answer] as string);
       await expect(page.getByText("정답이에요!")).toBeVisible();
       if (SAVE_SCREENSHOTS)
         await atBothWidths(page, async (size) => {
