@@ -31,6 +31,7 @@ import { leadLesson } from "./lead-lessons";
 import { noTrumpLesson } from "./no-trump-lessons";
 import { oddsLesson } from "./odds-lessons";
 import { powerLesson } from "./power-lessons";
+import { mightyReviewLesson } from "./review-lessons";
 import { roomRulesLesson } from "./room-rules-lessons";
 import { ruffLesson } from "./ruff-lessons";
 import { scoreLesson } from "./score-lessons";
@@ -564,6 +565,7 @@ export const LESSONS: readonly Lesson[] = [
   endgameLesson(),
   jokerPlayLesson(),
   noTrumpLesson(),
+  mightyReviewLesson(),
 ];
 
 export { rules as TUTORIAL_RULES };
