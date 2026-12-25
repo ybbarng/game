@@ -2494,7 +2494,7 @@ nice -n 15 node apps/stardraw-server/dist/bench/rush.js --n 1000 --mode returnin
 - 등록증 열쇠 그림(`keyArt`)이나 등록증 씨앗을 그대로 쓰기: 꼴이 이름·얼굴과 함께 움직이고, 열쇠 그림은 해시 없이 x·y 바이트를 쓰는 방식이라 값을 더하기 어렵다. 도메인을 따로 둔 씨앗이 낫다.
 - 마스크로 가운데 별 둘레를 비우기: Chrome 스크린샷에서 마스크 속 원이 별과 어긋나 그려졌다(까닭은 다 밝히지 못함, 필터를 건 자식과 함께 쓸 때). 골 점을 계산에서 빼는 쪽이 어디서나 같다.
 
-**시험**: 단위 `finger-pattern.test.tsx`(같은 열쇠 → 같은 정의, 정해 둔 열쇠 열두 개에서 네 꼴이 모두 나오고 가운데·기울기가 갈림, 값 범위, 가운데 별 둘레에 골 없음, 부품이 가운데 별 하나·별 점·별 사슬·갈라진 골을 그리고 여럿 그려도 id가 겹치지 않음, 등록증 뒷면에만 들어감). 만들 때 무작위 열쇠 3,000개로 범위가 늘 지켜지는지 따로 훑었다(시험에는 두지 않음). 화면 시험 `stardraw.spec.ts` 「게임 목록에서 들어가 응모하고…」가 뒷면 지문 도장을 확인하고, 휴대폰 세로 스크린샷으로 뒷면 배치를 봤다.
+**시험**: 단위 `finger-pattern.test.tsx`(같은 열쇠 → 같은 정의, 정해 둔 열쇠 열두 개에서 네 꼴이 모두 나오고 가운데·기울기가 갈림, 값 범위, 가운데 별 둘레에 골 없음, 부품이 가운데 별 하나·별 점·별 사슬·갈라진 골을 그리고 여럿 그려도 id가 겹치지 않음, 등록증 뒷면에만 들어감). 만들 때 무작위 열쇠 3,000개로 범위가 늘 지켜지는지 따로 훑었다(시험에는 두지 않음). 화면 시험 `stardraw.spec.ts` 「게임 목록에서 들어가 예측서를 내고…」가 뒷면 지문 도장을 확인하고, 휴대폰 세로 스크린샷으로 뒷면 배치를 봤다.
 
 같은 날 이어서(11-64, 사용자: 「뒷면의 '카노푸스 우주국'은 과한가? 주민등록증 뒷면은 발행처 대신 진위 확인·습득 안내·주소 변경·지문이 있다」): 앞면에 우주국장·직인이 있어 뒷면의 발행처는 겹쳤다. 그 자리(왼쪽 위)에 주민등록증 뒷면처럼 두 줄 — 「이 등록증의 진위는 아래 공개 열쇠로 확인할 수 있습니다.」(공개 열쇠 칸이 실제로 하는 일), 「이 등록증을 습득하신 분은 가까운 관측지에 맡겨 주십시오.」(「가까운 우체통」을 우주국 말로). 주소는 열쇠에서 정해져 바뀌지 않으므로 주소 변경 칸은 없다. 지문은 「본인 서명」 도장이 맡는다. `[data-back-notes]`.
 
@@ -2548,7 +2548,7 @@ nice -n 15 node apps/stardraw-server/dist/bench/rush.js --n 1000 --mode returnin
 
 **찾아 쓰기**: 부호화 `stardraw/astronaut/card-code.ts`(`cardCodeOf(pub, {issuedAt, round})`, `decodeCard`, `cardUrl`), 장부 대조 `card-ledger.ts`(`checkCard`, `serverRegistrations`), 고른 값 `identity.ts`(`picksFromHash`·`astronautFromPicks`·`serialOf`·`serialOfNumber`), 연습 장부 `LocalLedger.closedRegistrations`. 화면 `components/CardCopyView.tsx`, 페이지 `app/stardraw/card`. 화면 시험 표시: `[data-card-copy=등록번호]`, `[data-card-check=found|missing|unsealed|unknown|error]`, `[data-copy-mark]`, `[data-key-locked]`, `[data-card-unreadable]`.
 
-**시험**: 단위 `card-code.test.ts`(정해 둔 열쇠 40개 왕복이 `astronautOf`와 같음, 다른 은하·지구 대륙, 주소에 열쇠·열쇠 바이트 없음, 판·길이 오류, 범위 밖 값 맞추기, 목록 표 겹침 없음), `card-ledger.test.ts`(흉내 낸 장부로 있음·값을 바꾼 가짜·봉인 전·회차 없음·오류, 발급일 하루 안쪽, 서버 회차 파일 하나만 받기), `card-copy.test.tsx`(공유본 뒷면 별 무늬가 내 등록증과 같고 공개 열쇠 칸에 단추 없음, 공유본 도장, 내 등록증은 그대로), `key-art.test.ts`. 화면 `stardraw-card-share.spec.ts`(복사 길로 얻은 주소를 열면 같은 이름·등록번호, 「아직 장부에 오르지 않은」, 뒤집어 가린 줄을 눌러도 열쇠가 나오지 않고 패스키를 부르지 않음, 망가진 주소)와 `stardraw.spec.ts` 「게임 목록에서 들어가 응모하고…」(관측이 지난 뒤 공유본이 장부에서 찾힘).
+**시험**: 단위 `card-code.test.ts`(정해 둔 열쇠 40개 왕복이 `astronautOf`와 같음, 다른 은하·지구 대륙, 주소에 열쇠·열쇠 바이트 없음, 판·길이 오류, 범위 밖 값 맞추기, 목록 표 겹침 없음), `card-ledger.test.ts`(흉내 낸 장부로 있음·값을 바꾼 가짜·봉인 전·회차 없음·오류, 발급일 하루 안쪽, 서버 회차 파일 하나만 받기), `card-copy.test.tsx`(공유본 뒷면 별 무늬가 내 등록증과 같고 공개 열쇠 칸에 단추 없음, 공유본 도장, 내 등록증은 그대로), `key-art.test.ts`. 화면 `stardraw-card-share.spec.ts`(복사 길로 얻은 주소를 열면 같은 이름·등록번호, 「아직 장부에 오르지 않은」, 뒤집어 가린 줄을 눌러도 열쇠가 나오지 않고 패스키를 부르지 않음, 망가진 주소)와 `stardraw.spec.ts` 「게임 목록에서 들어가 예측서를 내고…」(관측이 지난 뒤 공유본이 장부에서 찾힘).
 
 ### 11-67. 홈 회차 카드가 관측 시각 뒤 「관측까지 0:00」에 멈추던 흠(2026-11-03)
 

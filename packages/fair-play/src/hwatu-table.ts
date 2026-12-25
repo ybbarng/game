@@ -1611,6 +1611,7 @@ export class HwatuGuestSeat<
     const back = this.releases.receive(view);
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
+    this.screens++;
     // 방장은 내가 보인 총통이 열린 뒤에 판을 시작하므로, 그 판의 화면은 처음부터 끝난 판이다.
     if (
       this.coordinator.ctxOf(view.roundNumber)?.ready.get(this.seat)?.length &&
@@ -1628,8 +1629,8 @@ export class HwatuGuestSeat<
     if (this.spec.viewGameOver(view)) {
       this.coordinator.gameOver(isRetired(view));
       this.quit.end(view.roundNumber);
-      this.wakeDeck?.();
     }
+    this.wakeDeck?.();
     this.flush();
   }
 
@@ -1750,7 +1751,7 @@ export class HwatuGuestSeat<
         this.device.receive(message, from, relayed);
         break;
       case "deck":
-        if (from === 0) this.guardDeck(message);
+        if (from === 0) this.guardDeck(message, relayed);
         break;
       case "all":
         if (from !== 0) break;
@@ -1781,18 +1782,26 @@ export class HwatuGuestSeat<
   /** 더미 요청은 받은 차례대로, 앞서 온 열쇠를 다 처리한 뒤에 본다 */
   private deckQueue: Promise<void> = Promise.resolve();
 
-  private guardDeck({
-    deal,
-    slot,
-    to,
-    by,
-  }: { deal: number } & DeckRequest): void {
-    const { last: view, sent } = this;
+  private guardDeck(
+    { deal, slot, to, by }: { deal: number } & DeckRequest,
+    relayed: boolean,
+  ): void {
+    const { screens } = this;
+    let { last: view, sent } = this;
     this.deckQueue = this.deckQueue
       .then(() => this.device.settled())
-      .then(() =>
-        to === -1 && view ? this.othersCard(view, deal, slot) : undefined,
-      )
+      .then(async () => {
+        if (to !== -1 || !view) return;
+        if (relayed && !this.mayOpenDeck(view, sent, deal, slot)) {
+          // 끊긴 사이 화면을 놓쳐 그렇게 보였을 수 있다. 바로 뒤에 오는 지금 화면으로 다시 본다.
+          await this.nextScreen(screens);
+          await this.device.settled();
+          const { last } = this;
+          view = last && !this.isFlipped(last, deal, slot) ? last : null;
+          sent = this.sent;
+        }
+        if (view) await this.othersCard(view, deal, slot);
+      })
       .then(() => {
         // 기다리는 사이 게임이 끝났으면 언제 연 것인지 따지지 않는다. 판 끝에 기록과 맞춰 본다.
         if (
@@ -1814,6 +1823,35 @@ export class HwatuGuestSeat<
           ...(isStepPromise(by) ? { by } : {}),
         });
       });
+  }
+
+  /** 지금까지 받은 화면 수 */
+  private screens = 0;
+
+  /**
+   * 화면을 `seen`장 받은 뒤 다음 화면이 올 때까지 기다린다. 방장은 지난 메시지를 다시 보낸 바로 뒤에 지금 화면을 보낸다.
+   * 기다리는 동안 내 열쇠를 내주지 않으니 방장이 화면을 보내지 않아도 카드는 열리지 않는다
+   */
+  private nextScreen(seen: number): Promise<void> {
+    return new Promise((resolve) => {
+      const probe = () => {
+        if (this.screens === seen && !this.isDeckOver()) return;
+        this.wakeDeck = null;
+        resolve();
+      };
+      this.wakeDeck = probe;
+      probe();
+    });
+  }
+
+  /** 이 화면에서 벌써 뒤집혀 더미를 떠난 자리인가 */
+  private isFlipped(view: View, deal: number, slot: number): boolean {
+    const ctx = this.coordinator.ctxOf(view.roundNumber);
+    const { deckCount } = view as { deckCount?: unknown };
+    if (!ctx || ctx.dealId !== deal || typeof deckCount !== "number")
+      return false;
+    const { deck } = ctx.layout;
+    return deck.slice(0, deck.length - deckCount).includes(slot);
   }
 
   /** 기다리는 더미 요청을 다시 보게 한다 */

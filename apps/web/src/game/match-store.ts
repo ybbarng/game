@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { HostLeft } from "@/net/audit-text";
 import { ArchiveRecorder, type ArchiveTarget } from "@/review/recorder";
 import { StatsRecorder, type StatsTarget } from "@/stats/recorder";
 import { type GameId, track } from "@/stats/track";
@@ -125,7 +126,7 @@ export interface MatchStoreState<
   /** 온라인 대국이면 자리 이름 */
   seatNames: string[] | null;
   reconnecting: boolean;
-  hostLeft: boolean;
+  hostLeft: HostLeft | false;
   /** 내 기기의 판 끝 검증이 실패했으면 그 사유(이 게임은 무효, 마이티·하트와 같다) */
   invalid: string | null;
   offlineSeats: number[];

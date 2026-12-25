@@ -196,12 +196,15 @@ async function watchCredentials(page: Page) {
   });
 }
 
-test("게임 목록에서 들어가 응모하고, 추첨을 보고, 내 응모에 남는다", async ({
+test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 예측에 남는다", async ({
   page,
 }, info) => {
-  // 데스크톱은 연출을 켜 추첨 연출을 끝까지 지난다(시계를 앞당긴다). 나머지는 결과가 바로 나오는 길
+  // 데스크톱은 연출을 켜 관측 연출을 끝까지 지난다(시계를 앞당긴다). 나머지는 결과가 바로 나오는 길
   const motion = info.project.name === "desktop";
-  if (motion) await page.emulateMedia({ reducedMotion: "no-preference" });
+  if (motion) {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await speedUpAnimations(page);
+  }
   await virtualAuthenticator(page);
   await countPasskeyCalls(page);
   // 공유 시트 대신 보낸 내용을 남긴다
@@ -441,6 +444,8 @@ test("게임 목록에서 들어가 응모하고, 추첨을 보고, 내 응모�
     path: info.outputPath("stardraw-draw.png"),
     fullPage: true,
   });
+  // 여기부터는 어느 크기든 연출 없이 본다. 등록증의 신분증 제시 연출은 「등록증 끌기」 시험이 본다
+  if (motion) await page.emulateMedia({ reducedMotion: "reduce" });
   // 휴대폰은 추첨 머리 줄 「홈」, PC는 위쪽 메뉴 줄 「홈」
   await page.locator("[data-tab='home']").click();
   // 결과를 본 뒤에는 지난 회차 한 줄에 내 등수와 「다시 보기」
@@ -469,16 +474,6 @@ test("게임 목록에서 들어가 응모하고, 추첨을 보고, 내 응모�
   );
   // 누르면 주인 확인: 패스키로 새 문제 값에 서명하고 이 기기에서 확인한다. 시각이 초 단위로 흐른다
   await myCard.click({ position: CARD_TAP });
-  // 연출이 있으면 본인 확인도 신분증 제시 틀: 아래에서 올라온 등록증을 내밀면 패스키
-  if (motion) {
-    await pressWhenShown(
-      page,
-      page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
-    );
-    await fastForwardUntil(page, () =>
-      myCard.locator("[data-owner-ok]").isVisible(),
-    );
-  }
   await expect(myCard.locator("[data-owner-ok]")).toBeVisible({
     timeout: 30_000,
   });
@@ -506,16 +501,6 @@ test("게임 목록에서 들어가 응모하고, 추첨을 보고, 내 응모�
   );
   await page.screenshot({ path: info.outputPath("stardraw-id-back.png") });
   await back.locator("[data-key-mask]").click();
-  // 연출이 있으면 열쇠 꺼내기도 신분증 제시 틀(등록증을 내밀면 확인)
-  if (motion) {
-    await pressWhenShown(
-      page,
-      page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
-    );
-    await fastForwardUntil(page, () =>
-      back.locator("[data-public-key]").isVisible(),
-    );
-  }
   await expect(back.locator("[data-public-key]")).toHaveText(
     /^04[0-9a-f]{128}$/,
     { timeout: 30_000 },
@@ -697,7 +682,7 @@ test("화면마다 주소가 있어 뒤로가기는 바로 전 화면, 새로고
   );
 });
 
-test("설명 페이지: 당첨자 확인과 패스키, 별 이야기로 가는 길", async ({
+test("설명 페이지: 입상자 확인과 패스키, 별 이야기로 가는 길", async ({
   page,
 }) => {
   await page.goto("/stardraw/about");
@@ -735,7 +720,7 @@ test("설명 페이지: 당첨자 확인과 패스키, 별 이야기로 가는 �
   await noSideScroll(page);
 });
 
-test("데모: 1등으로 응모해 당첨자 확인 초록불까지(틀린 별, 가짜 당첨자 포함)", async ({
+test("데모: 1등으로 예측해 입상자 확인 초록불까지(틀린 별, 가짜 입상자 포함)", async ({
   page,
 }, info) => {
   // 데모는 실제 패스키를 만들지 않는다: 가상 인증기 없이 흉내 시트로만 끝까지 간다
@@ -1104,7 +1089,7 @@ test(
   },
 );
 
-test("데모 둘러보기 연출: 영수증 출력이 오버레이로 나왔다 걷히고, 「다시 보기」로 다시 나온다", {
+test("데모 둘러보기 연출: 접수증 출력이 오버레이로 나왔다 걷히고, 「다시 보기」로 다시 나온다", {
   tag: "@only-desktop",
 }, async ({ page }) => {
   // 한 크기로
@@ -1123,7 +1108,7 @@ test("데모 둘러보기 연출: 영수증 출력이 오버레이로 나왔다 
  * 「관측지로 가기」로 결과 전에 들어가면 남은 시간을 보이며 기다리고, 결과가 들어오는 순간 추첨으로 바뀐다.
  * 결과 전에 나가면 "열어 봄"이 남지 않아 정답 가리기가 그대로다(연습 장부의 건너뛰기로 결과를 결정적으로 들인다)
  */
-test("관측지로 가기: 결과 전에는 기다리고, 결과가 오면 바로 추첨", {
+test("관측지로 가기: 결과 전에는 기다리고, 결과가 오면 바로 관측", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   // 휴대폰 세로 한 크기로
@@ -1156,7 +1141,7 @@ test("관측지로 가기: 결과 전에는 기다리고, 결과가 오면 바�
  * 건너뛰면 바로 결과이고 열어 봄으로 친다. 실시간(기다리던 화면에서 결과가 들어와 시작한 추첨)에는 없다.
  * 응모는 움직임 줄이기로 빨리 지나고, 추첨만 연출을 켜서 본다
  */
-test("추첨 건너뛰기: 첫 추첨은 끝까지, 그 뒤 나중에 연 회차만", {
+test("관측 건너뛰기: 첫 관측은 끝까지, 그 뒤 나중에 연 회차만", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   // 휴대폰 세로 한 크기로
@@ -1403,7 +1388,7 @@ test(
 );
 
 /** 마감 직전: 위에 "마감까지 …" 안내가 뜨고, 연출을 줄여 마감 전에 접수된다 */
-test("마감 직전 응모: 줄인 연출로 마감 전에 접수", {
+test("마감 직전 예측: 줄인 연출로 마감 전에 접수", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   // 휴대폰 세로 한 크기로
@@ -1723,7 +1708,7 @@ async function bounceAndKeep(page: Page) {
  * 응모」, 회차 카드의 「별 6개 고르기」)로 들어와도 응모 페이지 하늘 위에 보관한 답안지 칸이 있고, 「이 답안지로 응모」면
  * 새 회차로 다시 서명해 접수된다. 반송은 내 응모에 남지 않고, 낸 뒤에는 보관한 답안지가 사라진다
  */
-test("반송된 용지 보관: 추첨 화면에서 다음 회차 응모로 들어와 이 답안지로 응모", {
+test("반송된 예측서 보관: 관측 화면에서 다음 회차 예측으로 들어와 이 예측서로 내기", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   // 휴대폰 세로 한 크기로
@@ -1762,7 +1747,7 @@ test("반송된 용지 보관: 추첨 화면에서 다음 회차 응모로 들�
  * 회차 카드는 「별 6개 고르기」 하나에 "보관한 답안지가 있어요."만 알린다. 응모 페이지에서 보관한 답안지를 두고 하늘에서
  * 새로 골라 내면, 응모가 접수된 뒤 보관한 답안지는 저절로 버려진다
  */
-test("반송된 용지 보관: 회차 카드로 들어와 새로 고르면 보관한 답안지가 사라진다", {
+test("반송된 예측서 보관: 회차 카드로 들어와 새로 고르면 보관한 예측서가 사라진다", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   // 휴대폰 세로 한 크기로
@@ -1789,101 +1774,126 @@ test("반송된 용지 보관: 회차 카드로 들어와 새로 고르면 보�
   await expect(page.locator("[data-kept-note]")).toHaveCount(0);
 });
 
-test("등록증 끌기: 가로는 민 방향으로 뒤집고 못 넘기면 제자리, 세로는 기울기만, 단추는 그대로", {
-  tag: "@no-phone-landscape",
-}, async ({ page }) => {
-  // PC와 휴대폰 세로로
-  // 끄는 동안 따라 도는 모습까지 보려고 움직임을 켠다. 판정은 각도 변수와 뒤집힘 표시로만(시간을 기다리지 않는다)
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/stardraw/demo#tour-id-card");
-  const screen = page.locator("[data-tour-screen][data-tour-ready]");
-  const stage = screen.locator("[data-idcard-stage]");
-  await expect(stage.locator("[data-idcard]")).toBeVisible({ timeout: 30_000 });
-  const turn = stage.locator(".sd-idcard-flip");
-  const angle = (name: "--ang" | "--rx") =>
-    turn.evaluate(
-      (el, n) => Number.parseFloat(el.style.getPropertyValue(n) || "0"),
-      name,
-    );
-  const box = (await stage.boundingBox()) as {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  /** 가운데에서 (fx, fy)만큼(카드 너비·높이 비율) 끈다. 떼기 전 할 일은 `during` */
-  const drag = async (fx: number, fy: number, during?: () => Promise<void>) => {
-    await page.mouse.move(cx, cy);
-    await page.mouse.down();
-    await page.mouse.move(cx + box.width * fx, cy + box.height * fy, {
-      steps: 5,
+test(
+  "등록증 끌기: 가로는 민 방향으로 뒤집고 못 넘기면 제자리, 세로는 기울기만, 단추는 그대로. 등록증을 내밀면 본인 확인과 열쇠 꺼내기",
+  {
+    tag: "@no-phone-landscape",
+  },
+  async ({ page }, info) => {
+    // PC와 휴대폰 세로로
+    // 끄는 동안 따라 도는 모습까지 보려고 움직임을 켠다. 판정은 각도 변수와 뒤집힘 표시로만(시간을 기다리지 않는다)
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/stardraw/demo#tour-id-card");
+    const screen = page.locator("[data-tour-screen][data-tour-ready]");
+    const stage = screen.locator("[data-idcard-stage]");
+    await expect(stage.locator("[data-idcard]")).toBeVisible({
+      timeout: 30_000,
     });
-    await during?.();
-    await page.mouse.up();
-  };
+    const turn = stage.locator(".sd-idcard-flip");
+    const angle = (name: "--ang" | "--rx") =>
+      turn.evaluate(
+        (el, n) => Number.parseFloat(el.style.getPropertyValue(n) || "0"),
+        name,
+      );
+    const box = (await stage.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    /** 가운데에서 (fx, fy)만큼(카드 너비·높이 비율) 끈다. 떼기 전 할 일은 `during` */
+    const drag = async (
+      fx: number,
+      fy: number,
+      during?: () => Promise<void>,
+    ) => {
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx + box.width * fx, cy + box.height * fy, {
+        steps: 5,
+      });
+      await during?.();
+      await page.mouse.up();
+    };
 
-  // 조금 밀면 민 만큼 돌고(너비 20% = 26도) 떼면 제자리
-  await drag(0.2, 0, async () => {
-    await expect.poll(() => angle("--ang")).toBeGreaterThan(20);
-    expect(await angle("--ang")).toBeLessThan(32);
-  });
-  await expect(turn).not.toHaveAttribute("data-flipped");
-  expect(await angle("--ang")).toBe(0);
-
-  // 문턱을 넘겨 오른쪽으로 밀면 오른쪽으로(+180) 뒤집힌다
-  await drag(0.5, 0);
-  await expect(turn).toHaveAttribute("data-flipped", "");
-  expect(await angle("--ang")).toBe(180);
-  await expect(screen.locator("[data-key-mask]")).toBeVisible();
-  // 뒷면에서 왼쪽으로 밀면 왼쪽으로 돌아 앞면, 한 번 더 왼쪽이면 -180(각이 쌓인다)
-  await drag(-0.5, 0);
-  await expect(turn).not.toHaveAttribute("data-flipped");
-  expect(await angle("--ang")).toBe(0);
-  await drag(-0.5, 0);
-  await expect(turn).toHaveAttribute("data-flipped", "");
-  expect(await angle("--ang")).toBe(-180);
-  // 「앞면 보기」 단추는 그대로
-  await page.locator("[data-flip-card]").click();
-  await expect(turn).not.toHaveAttribute("data-flipped");
-  expect(await angle("--ang")).toBe(0);
-
-  // 세로로 크게 끌어도 위아래로 기울 뿐(최대 22도) 뒤집히지 않는다
-  await drag(0, 0.45, async () => {
-    await expect.poll(() => angle("--rx")).toBeLessThan(-10);
-    expect(await angle("--rx")).toBeGreaterThanOrEqual(-22);
+    // 조금 밀면 민 만큼 돌고(너비 20% = 26도) 떼면 제자리
+    await drag(0.2, 0, async () => {
+      await expect.poll(() => angle("--ang")).toBeGreaterThan(20);
+      expect(await angle("--ang")).toBeLessThan(32);
+    });
+    await expect(turn).not.toHaveAttribute("data-flipped");
     expect(await angle("--ang")).toBe(0);
-  });
-  await expect(turn).not.toHaveAttribute("data-flipped");
-  expect(await angle("--rx")).toBe(0);
 
-  // 주소 단추 위에서 시작해 끌면 단추가 눌리지 않고, 짧게 누르면 눌린다
-  const address = stage.getByRole("button", { name: /^주소:/ });
-  const at = (await address.boundingBox()) as { x: number; y: number };
-  await page.mouse.move(at.x + 4, at.y + 4);
-  await page.mouse.down();
-  await page.mouse.move(at.x + 40, at.y + 4, { steps: 4 });
-  await page.mouse.up();
-  await expect(screen.locator("[data-full-address]")).toHaveCount(0);
-  await address.click();
-  await expect(screen.locator("[data-full-address]")).toBeVisible();
-  // 카드를 짧게 누르면 본인 확인(둘러보기는 확인을 바로 통과시킨다)
-  await stage.locator("[data-idcard]").click({ position: CARD_TAP });
-  // 본인 확인은 신분증 제시 틀: 아래에서 올라온 등록증을 내밀면(Enter도 같다) 확인, 연출이 끝나면 카드에 확인됨.
-  // 끌기 판정이 끝났으니 여기부터 연출은 실제 시간으로 기다리지 않는다(CSS 20배, 타이머는 시계로 빨리 감기)
-  await pressWhenShown(
-    page,
-    page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
-  );
-  await fastForwardUntil(page, () =>
-    stage.locator("[data-owner-ok]").isVisible(),
-  );
-  await expect(stage.locator("[data-owner-ok]")).toBeVisible();
-});
+    // 문턱을 넘겨 오른쪽으로 밀면 오른쪽으로(+180) 뒤집힌다
+    await drag(0.5, 0);
+    await expect(turn).toHaveAttribute("data-flipped", "");
+    expect(await angle("--ang")).toBe(180);
+    await expect(screen.locator("[data-key-mask]")).toBeVisible();
+    // 뒷면에서 왼쪽으로 밀면 왼쪽으로 돌아 앞면, 한 번 더 왼쪽이면 -180(각이 쌓인다)
+    await drag(-0.5, 0);
+    await expect(turn).not.toHaveAttribute("data-flipped");
+    expect(await angle("--ang")).toBe(0);
+    await drag(-0.5, 0);
+    await expect(turn).toHaveAttribute("data-flipped", "");
+    expect(await angle("--ang")).toBe(-180);
+    // 「앞면 보기」 단추는 그대로
+    await page.locator("[data-flip-card]").click();
+    await expect(turn).not.toHaveAttribute("data-flipped");
+    expect(await angle("--ang")).toBe(0);
+
+    // 세로로 크게 끌어도 위아래로 기울 뿐(최대 22도) 뒤집히지 않는다
+    await drag(0, 0.45, async () => {
+      await expect.poll(() => angle("--rx")).toBeLessThan(-10);
+      expect(await angle("--rx")).toBeGreaterThanOrEqual(-22);
+      expect(await angle("--ang")).toBe(0);
+    });
+    await expect(turn).not.toHaveAttribute("data-flipped");
+    expect(await angle("--rx")).toBe(0);
+
+    // 주소 단추 위에서 시작해 끌면 단추가 눌리지 않고, 짧게 누르면 눌린다
+    const address = stage.getByRole("button", { name: /^주소:/ });
+    const at = (await address.boundingBox()) as { x: number; y: number };
+    await page.mouse.move(at.x + 4, at.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 40, at.y + 4, { steps: 4 });
+    await page.mouse.up();
+    await expect(screen.locator("[data-full-address]")).toHaveCount(0);
+    await address.click();
+    await expect(screen.locator("[data-full-address]")).toBeVisible();
+    // 카드를 짧게 누르면 본인 확인(둘러보기는 확인을 바로 통과시킨다)
+    await stage.locator("[data-idcard]").click({ position: CARD_TAP });
+    // 본인 확인은 신분증 제시 틀: 아래에서 올라온 등록증을 내밀면(Enter도 같다) 확인, 연출이 끝나면 카드에 확인됨.
+    // 끌기 판정이 끝났으니 여기부터 연출은 실제 시간으로 기다리지 않는다(CSS 20배, 타이머는 시계로 빨리 감기)
+    await pressWhenShown(
+      page,
+      page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
+    );
+    await fastForwardUntil(page, () =>
+      stage.locator("[data-owner-ok]").isVisible(),
+    );
+    await expect(stage.locator("[data-owner-ok]")).toBeVisible();
+    // 뒷면 열쇠 꺼내기도 같은 틀: 가린 줄을 누르고 등록증을 내밀면 열쇠가 보인다. 틀은 위에서 두 크기로 보았으니 PC에서만
+    if (info.project.name !== "desktop") return;
+    await page.locator("[data-flip-card]").click();
+    await expect(screen.locator("[data-public-key]")).toHaveCount(0);
+    await screen.locator("[data-key-mask]").click();
+    await pressWhenShown(
+      page,
+      page.locator("[aria-label='신분증 확인'][aria-disabled='false']"),
+    );
+    await fastForwardUntil(page, () =>
+      screen.locator("[data-public-key]").isVisible(),
+    );
+    await expect(screen.locator("[data-public-key]")).toHaveText(
+      /^04[0-9a-f]{128}$/,
+    );
+  },
+);
 
 test(
-  "당첨 축하: 맞은 내 별로 나만의 별자리, 1~3등은 당첨 직인, 5등은 가볍게",
+  "입상 축하: 맞은 내 별로 나만의 별자리, 1~3등은 입상 직인, 5등은 가볍게",
   { tag: "@no-phone-landscape" },
   async ({ page }, info) => {
     // 데스크톱·휴대폰 세로로
@@ -1931,7 +1941,7 @@ test(
 );
 
 test(
-  "당첨 축하 연출: 1등은 별똥별 비, 직인이 찍히는 순간 짧게 떨린다",
+  "입상 축하 연출: 1등은 별똥별 비, 직인이 찍히는 순간 짧게 떨린다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 데스크톱 한 크기로
@@ -2022,7 +2032,7 @@ test("관측 진동: 공마다 톡, 내 별은 톡톡, 한꺼번에 보이면 �
 });
 
 test(
-  "HDR 별빛: HDR 화면에서만 맞은 내 별 위에 HDR 그림을 겹치고, 응모 하늘에는 늘 켜진 HDR이 없다",
+  "HDR 별빛: HDR 화면에서만 맞은 내 별 위에 HDR 그림을 겹치고, 예측 하늘에는 늘 켜진 HDR이 없다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 데스크톱 한 크기로
