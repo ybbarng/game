@@ -1,4 +1,5 @@
 import type { GameEvent, PlayerView } from "@game/mighty-engine";
+import { signed } from "@/lib/signed";
 import type { StartMoney } from "./round-start-money";
 import { shownMoney } from "./shown-money";
 
@@ -27,7 +28,7 @@ export function mightyResultBanner(
   const parts = [
     multipliers.includes("run") ? "런!" : null,
     multipliers.includes("reverseRun") ? "백런!" : null,
-    delta !== 0 ? `${delta > 0 ? "+" : ""}${delta}` : null,
+    delta !== 0 ? signed(delta, 0) : null,
   ].filter((p) => p !== null);
   return { won, detail: parts.length > 0 ? parts.join(" · ") : null };
 }

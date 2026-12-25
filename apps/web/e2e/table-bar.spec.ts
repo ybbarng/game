@@ -115,7 +115,7 @@ function plateSpills(plate: Locator, tags: string[]): Promise<string[]> {
     }
     const [points, won] = [...money.children] as [HTMLElement, HTMLElement];
     points.innerText = "점수 20장";
-    won.innerText = "-6400";
+    won.innerText = "−6400";
     const box = el.getBoundingClientRect();
     const out: string[] = [];
     let last = -1;
@@ -319,7 +319,7 @@ function seatSpills(plate: Locator, name: string, tag: string) {
         );
       const longest: [RegExp, string][] = [
         [/^\d+장$/, "13장"],
-        [/^-?\d{3,}$/, "-6400"],
+        [/^−?\d{3,}$/, "−6400"],
         [/^합 /, "합 125"],
         [/^이번 판 /, "이번 판 26"],
         [/^주공$/, "프렌드"],
@@ -329,7 +329,7 @@ function seatSpills(plate: Locator, name: string, tag: string) {
           if (from.test(leaf.innerText)) leaf.innerText = to;
       // 마이티만 돈이 있다. 마지막 줄이 점수 카드 자리다
       const last = el.lastElementChild;
-      if (last && leaves().some((e) => e.innerText === "-6400")) {
+      if (last && leaves().some((e) => e.innerText === "−6400")) {
         const points = document.createElement("span");
         points.innerText = "점수 12장";
         last.replaceChildren(points);
@@ -479,6 +479,8 @@ for (const [game, start, tag, names, sizes] of [
         for (const name of names) {
           const plate = plateOf(page, name);
           await expect(plate).toContainText(/\d+장|탈락/);
+          // 글꼴이 15% 넓은 기기에서도 들어간다
+          await widenText(plate);
           expect(
             await seatSpills(plate, name, tag),
             `${width}×${height} ${name}`,

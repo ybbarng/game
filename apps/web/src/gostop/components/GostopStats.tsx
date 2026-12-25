@@ -2,12 +2,11 @@
 
 import { BAK_NAMES, type Bak } from "@game/gostop-engine";
 
+import { signed } from "@/lib/signed";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, RateBar, ResultStrip, StatTile } from "@/stats/widgets";
 
 import { summarizeGostop } from "../kit";
-
-const signed = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
 
 /** 내 기록의 고스톱 탭(`stats/ProfilePage.tsx`가 탭을 더해 그린다) */
 export function GostopStats({ book }: { book: StatsBook }) {

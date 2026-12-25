@@ -63,6 +63,7 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
+import { minusOnly } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useBrief } from "@/lib/use-brief";
 import {
@@ -104,7 +105,7 @@ export function endText(
   const end = result.end;
   switch (end.kind) {
     case "yak":
-      return `${name(end.seat)} ${YAK_NAMES[end.yak.kind]}(${end.yak.value}점)`;
+      return `${name(end.seat)} ${YAK_NAMES[end.yak.kind]}(${minusOnly(end.yak.value, 0)}점)`;
     case "out":
       return `${name(end.seat)} 박! ${name(end.from)} 바가지 +${bagaji}`;
     case "stop":
@@ -149,8 +150,10 @@ function RoundTable({
             <td className="wrap-anywhere py-0.5">
               {ranks[seat]}등 {name(seat)}
             </td>
-            <td className="text-right">{score}</td>
-            <td className="text-right">{result.totals[seat]}</td>
+            <td className="text-right">{minusOnly(score, 0)}</td>
+            <td className="text-right">
+              {minusOnly(result.totals[seat] ?? 0, 0)}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -218,7 +221,7 @@ function SeatPlate({
     dealer: view.dealer === seat,
     marks: [],
     count: mine ? undefined : (view.handCounts[seat] ?? 0),
-    score: `${view.totals[seat] ?? 0}점`,
+    score: `${minusOnly(view.totals[seat] ?? 0, 0)}점`,
   };
   const plan = platePlan(rect.w, text);
   // 뽕 묶음 카드: 이름·장수 글과 위아래 여백을 뺀 높이에 맞춘다
@@ -436,12 +439,13 @@ export function NyrongppongGame({
   if (view.retired) status = QUIT_STATUS;
   else if (result) {
     const scores = result.scores;
+    const mine = minusOnly(scores[me] ?? 0, 0);
     status =
       view.phase === "gameOver"
-        ? `게임 끝 — ${ranksOf(view.totals)[me]}등 (합계 ${view.totals[me]}점)`
+        ? `게임 끝 — ${ranksOf(view.totals)[me]}등 (합계 ${minusOnly(view.totals[me] ?? 0, 0)}점)`
         : roundWinners(scores).includes(me)
-          ? `이번 판 1등! (${scores[me]}점)`
-          : `이번 판 ${scores[me]}점`;
+          ? `이번 판 1등! (${mine}점)`
+          : `이번 판 ${mine}점`;
   } else if (sent.waiting) status = "보내는 중…";
   else if (d?.kind === "call")
     status = `뽕할 수 있어요! ${Math.ceil(callLeft / 1000)}초`;
@@ -781,7 +785,7 @@ export function NyrongppongGame({
               primary
               onClick={() => send({ type: "declare" })}
             >
-              약 내기: {YAK_NAMES[d.yak.kind]}({d.yak.value}점)
+              약 내기: {YAK_NAMES[d.yak.kind]}({minusOnly(d.yak.value, 0)}점)
             </HwatuAct>
           )}
           {myDiscard && selected && (

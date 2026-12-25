@@ -2,12 +2,11 @@
 
 import { YAK_NAMES, type YakId } from "@game/minhwatu-engine";
 
+import { minusOnly, signed } from "@/lib/signed";
 import type { StatsBook } from "@/stats/records";
 import { Card, Counts, pct, StatTile, TrendLine } from "@/stats/widgets";
 
 import { summarizeMinhwatu } from "../stats";
-
-const signed = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
 
 /** 내 기록의 민화투 탭: 판 평균 점수·1등·약 */
 export function MinhwatuStats({ book }: { book: StatsBook }) {
@@ -34,7 +33,7 @@ export function MinhwatuStats({ book }: { book: StatsBook }) {
         <StatTile
           label="평균 카드 점수"
           value={s.averageCards.toFixed(0)}
-          sub={`가장 높은 판 ${s.best ?? 0}점`}
+          sub={`가장 높은 판 ${minusOnly(s.best ?? 0, 0)}점`}
         />
       </div>
       <Card title="이룬 약">

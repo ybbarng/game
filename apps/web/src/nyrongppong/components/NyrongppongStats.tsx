@@ -1,5 +1,6 @@
 "use client";
 
+import { minusOnly } from "@/lib/signed";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -22,7 +23,7 @@ export function NyrongppongStats({ book }: { book: StatsBook }) {
           value={pct(s.gameWins, s.games)}
           sub={`${s.games}게임 가운데 ${s.gameWins}번`}
         />
-        <StatTile label="판 평균 점수" value={s.averageScore.toFixed(1)} />
+        <StatTile label="판 평균 점수" value={minusOnly(s.averageScore)} />
         <StatTile
           label="판 평균 뽕"
           value={s.averagePpongs.toFixed(1)}

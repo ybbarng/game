@@ -251,7 +251,7 @@ export async function expectLongestFits(page: Page) {
       const last = rows.at(-1);
       if (!count || !money || !last) throw new Error("석 줄이 아니다");
       count.textContent = "13장";
-      money.textContent = "-6400";
+      money.textContent = "−6400";
       last.innerHTML = "<span>점수 20장</span>";
       twin.dataset.longest = "";
       el.after(twin);

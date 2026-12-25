@@ -3,6 +3,7 @@
 import type { MatchState } from "@game/hearts-engine";
 
 import { cn } from "@/lib/cn";
+import { minusOnly, signed } from "@/lib/signed";
 
 import { CardChip } from "./CardChip";
 import type { RoundSpan } from "./rounds";
@@ -60,7 +61,8 @@ export function HeartsRound({
               key={s}
               className={cn(s === seat && "font-bold text-amber-200")}
             >
-              {name(s)} +{round.roundPoints?.[s] ?? 0} (합 {end?.scores[s]})
+              {name(s)} {signed(round.roundPoints?.[s] ?? 0, 0)} (합{" "}
+              {minusOnly(end?.scores[s] ?? 0, 0)})
             </span>
           ))}
         </div>

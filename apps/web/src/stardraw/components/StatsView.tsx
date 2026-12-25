@@ -4,6 +4,7 @@ import { RANKS, roundTimes } from "@game/stardraw-core";
 import { type ReactNode, useMemo, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { signed } from "@/lib/signed";
 
 import { roundShort } from "../round-label";
 import type { Services } from "../services";
@@ -351,16 +352,16 @@ function GroupBars({
         const diff = g.drawn - g.expected;
         return (
           <li key={g.label} className="flex flex-col gap-1">
-            <span className="flex items-baseline justify-between text-sm">
-              <span>
+            {/* 회차가 쌓여 수가 길어지면 오른쪽 글이 통째로 다음 줄로 간다 */}
+            <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
+              <span className="whitespace-nowrap">
                 {g.label}{" "}
                 <span className="text-white/45 text-xs">{g.stars}개</span>
               </span>
-              <span className="tabular-nums">
+              <span className="ml-auto whitespace-nowrap tabular-nums">
                 {g.drawn}번{" "}
                 <span className="text-white/45 text-xs">
-                  (기대 {g.expected.toFixed(1)}, {diff >= 0 ? "+" : ""}
-                  {diff.toFixed(1)})
+                  (기대 {g.expected.toFixed(1)}, 차이 {signed(diff)})
                 </span>
               </span>
             </span>

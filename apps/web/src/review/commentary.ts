@@ -49,9 +49,3 @@ export function bestSaid(text: string): "played" | "other" | null {
     return "other";
   return null;
 }
-
-/** 부호를 붙인 수: +1.2, −0.4 */
-export function signed(value: number, digits = 1): string {
-  const text = Math.abs(value).toFixed(digits);
-  return value > 0 ? `+${text}` : value < 0 ? `−${text}` : text;
-}

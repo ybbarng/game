@@ -76,6 +76,7 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
+import { minusOnly, signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { gostopDealCounts, gostopMoves } from "../card-fx";
 import { gostopKit } from "../kit";
@@ -125,7 +126,7 @@ function SeatPlate({
     ].filter((t) => t !== null),
     count: mine ? undefined : (view.handCounts[seat] ?? 0),
     lead,
-    score: `합 ${view.scores[seat] ?? 0}`,
+    score: `합 ${minusOnly(view.scores[seat] ?? 0, 0)}`,
     revealed: revealed.length,
   };
   const plan = platePlan(rect.w, text);
@@ -250,7 +251,7 @@ function SettlementBox({
                   delta < 0 && "text-white/70",
                 )}
               >
-                {delta > 0 ? `+${delta}` : delta}점
+                {signed(delta, 0)}점
               </span>
             </li>
           );
@@ -458,7 +459,7 @@ export function GostopTable({
           detail:
             endedNow.settlement.winner === null
               ? "다음 판 두 배"
-              : `${(endedNow.settlement.deltas[me] ?? 0) > 0 ? "+" : ""}${endedNow.settlement.deltas[me] ?? 0}점`,
+              : `${signed(endedNow.settlement.deltas[me] ?? 0, 0)}점`,
         }
       : null;
   const outcome: Outcome | null =
@@ -497,7 +498,9 @@ export function GostopTable({
       status={notice ?? status}
       summary={
         result && !view.retired
-          ? `나 ${view.scores[me] ?? 0}점 · ${others.map((s) => `${name(s)} ${view.scores[s] ?? 0}점`).join(" · ")}`
+          ? [me, ...others]
+              .map((s) => `${name(s)} ${minusOnly(view.scores[s] ?? 0, 0)}점`)
+              .join(" · ")
           : undefined
       }
       {...(ended ? { className: "max-w-md px-4 py-2" } : {})}
