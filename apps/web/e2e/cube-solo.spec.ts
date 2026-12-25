@@ -2,6 +2,7 @@ import {
   cubeDrawn,
   cubeDrawnPaused,
   installClock,
+  lowQuality,
   no3d,
   pauseClock,
   pickSize,
@@ -21,9 +22,11 @@ import { expect, fastForwardUntil, type Page, test } from "./test";
 const SCRAMBLE_TIMEOUT = 60_000;
 
 test.beforeEach(async ({ page }, info) => {
-  // 「거울」 스위치는 3D 장면(거울 판)이 있을 때만 보여 그 시험만 3D를 켠다. 섞기 연출도 장면에서 보인다
-  if (!info.title.includes("거울 끄기") && !info.title.includes("섞기 연출"))
-    await no3d(page);
+  // 「거울」 스위치는 3D 장면(거울 판)이 있을 때만 보여 그 시험만 3D를 켠다. 섞기 연출도 장면에서 보인다.
+  // 둘 다 장면의 생김새는 보지 않아 품질은 낮춘다
+  if (info.title.includes("거울 끄기") || info.title.includes("섞기 연출"))
+    await lowQuality(page);
+  else await no3d(page);
   await useNotationKeys(page);
 });
 

@@ -13,6 +13,8 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { play } from "@/game/sound";
+import { useAlive } from "@/lib/use-alive";
+import { useLater } from "@/lib/use-later";
 import { astronautOf, residentPhrase } from "../astronaut/identity";
 import {
   clearDraft,
@@ -109,6 +111,7 @@ interface Bounced {
 export function EnterView({
   services,
   status,
+  onSubmitted,
   onDone,
   onBack,
   initialPicked = [],
@@ -117,7 +120,10 @@ export function EnterView({
 }: {
   services: Services;
   status: LedgerStatus;
-  onDone: (ticket: Ticket, receivedAt: number) => void;
+  /** 접수됐다: 예측서를 남긴다. 접수를 기다리다 화면을 떠났어도 불린다 */
+  onSubmitted: (ticket: Ticket, receivedAt: number) => void;
+  /** 이어서 다른 화면으로 넘어간다(`onSubmitted` 뒤에, 화면을 떠나지 않았을 때만) */
+  onDone?: (ticket: Ticket) => void;
   onBack: () => void;
   /** 데모: 미리 골라 둘 번호 */
   initialPicked?: readonly number[];
@@ -186,6 +192,7 @@ export function EnterView({
   }, [open, status.round]);
   /** 쓰다 만 예측서(다른 때 고르다 만 별). 첫 그리기 뒤에 읽는다 */
   const [draft, setDraft] = useState<DraftPaper | null>(null);
+  const later = useLater(services.clock);
   useEffect(() => {
     if (initialPicked.length === 0)
       setDraft(loadDraft(services.ns, services.ledger.id()));
@@ -213,14 +220,11 @@ export function EnterView({
     }
     setPicked([]);
     nums.forEach((n, i) => {
-      window.setTimeout(
-        () => {
-          setPicked((p) => (p.includes(n) || p.length >= 6 ? p : [...p, n]));
-          setFocus(n);
-          play("beep");
-        },
-        400 + i * 380,
-      );
+      later(400 + i * 380, () => {
+        setPicked((p) => (p.includes(n) || p.length >= 6 ? p : [...p, n]));
+        setFocus(n);
+        play("beep");
+      });
     });
   };
   // 데모는 실제 패스키 대신 화면 안 흉내 시트를 쓴다: 패스키를 못 쓰는 환경 안내로 막지 않는다
@@ -255,13 +259,7 @@ export function EnterView({
     };
   }, [services, status.round]);
 
-  const alive = useRef(true);
-  useEffect(
-    () => () => {
-      alive.current = false;
-    },
-    [],
-  );
+  const alive = useAlive();
   /** `round` 다음 회차 응모가 열릴 때까지 기다린다(앞 회차 추첨이 끝나야 열린다). 화면을 떠나면 더 잇지 않는다 */
   const nextRoundOpen = async (round: number) => {
     for (;;) {
@@ -407,7 +405,6 @@ export function EnterView({
         const p = await prep;
         const ticket = await signTicket(p.signer, p.unsigned, p.nonce);
         const { receivedAt } = await ledger.submit(ticket, p.registration);
-        play("starBall");
         finish(ticket, receivedAt);
         return;
       }
@@ -446,7 +443,6 @@ export function EnterView({
       }
       setStage("print");
       const { receivedAt } = await (sent as ReturnType<typeof ledger.submit>);
-      play("starBall");
       finish(ticket, receivedAt);
     } catch (err) {
       // 마감 뒤에 도착했으면 영수증 대신 출력구에서 냈던 용지가 반송 도장과 함께 돌아온다(내 응모에는 남기지 않는다)
@@ -483,7 +479,10 @@ export function EnterView({
     clearDraft(services.ns);
     clearKept(services.ns);
     setKept(null);
-    onDone(ticket, receivedAt);
+    onSubmitted(ticket, receivedAt);
+    if (!alive.current) return;
+    play("starBall");
+    onDone?.(ticket);
   };
 
   // 발급한 등록증: 움직임 줄이기면 이 화면 대신, 아니면 화면 전체 오버레이로 위에 뜬다

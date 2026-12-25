@@ -10,9 +10,9 @@ export interface Replayed<State, Event> {
   error: string | null;
 }
 
-/** 그 걸음이 몇째 판인가 */
+/** 그 걸음이 몇째 판인가. 한 판이 한 게임이라 판 번호를 두지 않는 게임(원카드)은 늘 1 */
 export function roundOf(state: unknown): number {
-  return (state as { roundNumber: number }).roundNumber;
+  return (state as { roundNumber?: number }).roundNumber ?? 1;
 }
 
 /** 판별 실제 패를 저장할 수 있게(카드 지도 `cards`는 [자리, 카드] 목록으로) */
@@ -31,7 +31,7 @@ export function serializeDeals(
  */
 export function replayArchive<Rules, State, View, Action, Event, Extra>(
   kit: GameKit<Rules, State, View, Action, Event, Extra>,
-  archive: GameArchive,
+  archive: Partial<GameArchive> & Pick<GameArchive, "rules" | "seed" | "log">,
 ): Replayed<State, Event> {
   const deals = archive.deals
     ? new Map(Object.entries(archive.deals).map(([k, v]) => [Number(k), v]))
@@ -51,7 +51,14 @@ export function replayArchive<Rules, State, View, Action, Event, Extra>(
     const action = deals
       ? kit.review.realAction(entry.action, deal)
       : entry.action;
-    const result = kit.step(before, entry.seat, action as Action);
+    let result: ReturnType<typeof kit.step>;
+    try {
+      result = kit.step(before, entry.seat, action as Action);
+    } catch (error) {
+      // 화투·원카드 엔진은 다음 판 패나 다시 섞은 더미가 있어야 나아간다. 열리기 전에 끝난 게임은 그 앞까지만 돌린다.
+      if (deals) break;
+      throw error;
+    }
     if (!result.ok)
       return {
         states,

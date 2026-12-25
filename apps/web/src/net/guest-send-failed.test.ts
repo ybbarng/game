@@ -41,15 +41,17 @@ it("방장과의 연결만 닫고 다시 들어가, 사라진 행동을 다시 �
   });
   const wire = net.join("g");
   const cuts: string[] = [];
-  let failed: (peerId: string) => void = () => {};
+  let failed: (peerId: string, message: unknown) => void = () => {};
+  const lost: unknown[] = [];
   let losing = false;
   const guest = new GuestRoom({
     kit: omokKit,
     transport: {
       ...wire,
       send: (message, to) => {
-        if (losing && (message as { t?: string }).t === "action") return;
-        wire.send(message, to);
+        if (losing && (message as { t?: string }).t === "action")
+          lost.push(message);
+        else wire.send(message, to);
       },
       onSendFailed: (handler) => {
         failed = handler;
@@ -78,10 +80,10 @@ it("방장과의 연결만 닫고 다시 들어가, 사라진 행동을 다시 �
   losing = true;
   guest.match?.submit(bot.decide(view(), { seed: 2 }));
   losing = false;
-  failed("다른 참가자");
+  failed("다른 참가자", lost[0]);
   expect(cuts).toEqual([]);
 
-  failed("host");
+  failed("host", lost[0]);
   expect(cuts).toEqual(["host"]);
   await until(() => host.lobby().seats[1]?.connected === false, "끊김");
   expect(guestMoves()).toBe(0);

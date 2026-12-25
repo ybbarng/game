@@ -8,6 +8,7 @@ import type {
 } from "@game/mighty-engine";
 import { isJoker, mightyOf } from "@game/mighty-engine";
 import { create } from "zustand";
+import type { HostLeft } from "@/net/audit-text";
 import { useFairBar } from "@/net/fair-bar";
 import {
   ArchiveRecorder,
@@ -103,8 +104,8 @@ interface GameStore {
   notice: string | null;
   /** 온라인 대전이 끝난 뒤 공정성 확인 결과(참가자) */
   audit: { ok: true } | { ok: false; reason: string } | null;
-  /** 온라인 대전에서 방장이 나가 더 진행할 수 없음 */
-  hostLeft: boolean;
+  /** 온라인 대전에서 방장과 더 이어지지 않아 진행할 수 없는 까닭 */
+  hostLeft: HostLeft | false;
   /** 온라인 대전에서 방장과 잠깐 끊겨 다시 연결을 기다리는 중(참가자) */
   reconnecting: boolean;
   /** 온라인 대전에서 연결이 끊긴 사람 자리. 그동안 컴퓨터가 대신 둔다 */
