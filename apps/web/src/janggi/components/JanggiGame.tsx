@@ -36,6 +36,7 @@ import {
 import { adviseWith } from "@/game/bot-runner";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useViewAfterHost } from "@/game/view-after-host";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -165,7 +166,6 @@ export function JanggiGame({
   mission?: MissionProps;
 }) {
   const {
-    view,
     host,
     local,
     notice,
@@ -176,6 +176,7 @@ export function JanggiGame({
     invalid,
     events,
   } = useJanggi();
+  const view = useViewAfterHost(janggiKit, useJanggi);
   const submit = useJanggi((s) => s.submit);
   const undo = useJanggi((s) => s.undo);
   const canUndo = useJanggi((s) => s.canUndo());
@@ -372,7 +373,7 @@ export function JanggiGame({
             board={view.board}
             flipped={mySide === "h"}
             legal={view.legal}
-            selected={selected}
+            selected={myMove ? selected : null}
             onSelect={setSelected}
             onMove={(m) => submit({ type: "move", from: m.from, to: m.to })}
             lastMove={lastMove}
