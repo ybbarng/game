@@ -15,6 +15,7 @@ import {
 } from "@game/mighty-engine";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { effectFor } from "@/game/effects";
+import { mightyKit } from "@/game/mighty-kit";
 import { mightyResultBanner } from "@/game/result-banner";
 import { botName, useCardTheme, useSettings } from "@/game/settings";
 import { canAct, useGame } from "@/game/store";
@@ -29,6 +30,7 @@ import {
   unplayableText,
 } from "@/game/terms";
 import { playUiCue } from "@/game/ui-sound";
+import { useViewAfterHost } from "@/game/view-after-host";
 import {
   computeLayout,
   fanCardSize,
@@ -137,12 +139,12 @@ export function GameTable({
   const stage = useStageSize();
   const fade = useRelayoutFade(stage.width, stage.height);
   const theme = useCardTheme();
-  const view = useGame((s) => s.view);
+  const hostLeft = useGame((s) => s.hostLeft);
+  const view = useViewAfterHost(mightyKit, useGame);
   const shownTrick = useGame((s) => s.shownTrick);
   const collecting = useGame((s) => s.collecting);
   const dealing = useGame((s) => s.dealing);
   const seatNames = useGame((s) => s.seatNames);
-  const hostLeft = useGame((s) => s.hostLeft);
   const reconnecting = useGame((s) => s.reconnecting);
   const offlineSeats = useGame((s) => s.offlineSeats);
   const queue = useGame((s) => s.queue);
@@ -169,7 +171,7 @@ export function GameTable({
   const network = useGame((s) => s.network);
   const invalid = useGame((s) => s.invalid);
   const incident = useFairBar((s) => s.incident);
-  const shuffling = useFairBar((s) => s.shuffling);
+  const shuffling = useFairBar((s) => (hostLeft ? null : s.shuffling));
   const fair = useFairBar((s) => s.fair);
   const endGame = useFairBar((s) => s.endGame);
   const endVote = useFairBar((s) => s.endVote);
@@ -1241,7 +1243,7 @@ export function GameTable({
             <FairOverlays
               incident={incident}
               shuffling={dealing ? null : shuffling}
-              fair={fair}
+              fair={fair && !hostLeft}
               offlineNames={
                 view.phase === "gameOver"
                   ? []
