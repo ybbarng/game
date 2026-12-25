@@ -10,7 +10,7 @@ import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
 import { dealing, resultOf } from "./fold-start-fixture";
 import { type FairSaved, type GuestRoom, START_UNHEARD } from "./guest-room";
 import type { HostMessage } from "./protocol";
-import { inside, openRoom } from "./start-room-fixture";
+import { inside, openRoom, type StartRoom } from "./start-room-fixture";
 
 const FOUND: Incident = { seat: 0, reason: "섞기 증명이 맞지 않아요." };
 
@@ -77,7 +77,7 @@ describe("다음 게임으로 넘어갈 때", () => {
       [{ ok: false, reason: FOUND.reason }],
     ],
     ["다른 게임에서 남긴 문제는 알리지 않는다", 7, []],
-  ])("새로고침한 탭: %s", async (_, gameNo, expected) => {
+  ])("탭에 남긴 것만 있을 때: %s", async (_, gameNo, expected) => {
     const { guest, fairStore, toNextGame } = await dealingGuest();
     const load = fairStore.load.bind(fairStore);
     fairStore.load = () => {
@@ -89,7 +89,8 @@ describe("다음 게임으로 넘어갈 때", () => {
   });
 });
 
-it("시작할 때 들은 값을 잃은 채 새 자리에 앉으면, 앞서 찾은 문제를 새 게임의 결과로 알리지 않는다", async () => {
+/** 철수의 기기가 문제를 찾은 게임이 끝난 뒤, 새로고침한 철수(`back`)가 새 자리에서 다음 게임을 한다 */
+async function foundThenNewSeat() {
   const room = await openRoom({ fair: true });
   const told: unknown[] = [];
   room.host.onIncident(({ seat, reason }) => told.push({ seat, reason }));
@@ -108,14 +109,77 @@ it("시작할 때 들은 값을 잃은 채 새 자리에 앉으면, 앞서 찾�
   await until(() => room.host.gameNo === 2, "다음 게임 준비");
   const back = room.sit("back", { token, secret });
   const heard = hears(back);
+  await started(room, back);
+  expect(back.token).not.toBe(token);
+  return { room, back, heard, told };
+}
+
+async function started(room: StartRoom, guest: GuestRoom) {
   await until(() => {
     room.clock.advance(1_000);
-    return back.match !== null;
+    return guest.match !== null;
   }, "다음 게임");
-  expect(back.token).not.toBe(token);
-  room.host.abandon();
-  await until(() => heard.length > 0, "결과");
-  expect(heard).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
-  // 그 게임에서 모두에게 알린 것은 그대로다.
-  expect(told).toEqual([FOUND]);
+}
+
+const UNSURE = `${START_UNHEARD} 새로고침하기 전에 찾은 문제가 이 게임의 것인지 알 수 없어요.`;
+
+describe("시작할 때 들은 값을 잃은 채 새 자리에 앉으면", () => {
+  it("앞서 찾은 문제를 새 게임의 결과로 알리지 않고, 어느 게임의 것인지 모른다고 알린다", async () => {
+    const { room, heard, told } = await foundThenNewSeat();
+    room.host.abandon();
+    await until(() => heard.length > 0, "결과");
+    expect(heard).toEqual([{ ok: true, unchecked: UNSURE }]);
+    // 그 게임에서 모두에게 알린 것은 그대로다.
+    expect(told).toEqual([FOUND]);
+  });
+
+  it("다시 새로고침해도 그렇게 알리고, 한 번 알린 뒤 다음 게임에서는 알리지 않는다", async () => {
+    const { room, back } = await foundThenNewSeat();
+    const reload = async (tab: GuestRoom, id: string, keepStart: boolean) => {
+      tab.transport.leave();
+      const { token, secret, startFacts } = tab;
+      const next = room.sit(id, {
+        token,
+        secret,
+        ...(keepStart ? { startFacts } : {}),
+      });
+      await until(() => next.match !== null, "다시 이어짐");
+      return { next, heard: hears(next) };
+    };
+    const again = await reload(back, "again", true);
+    room.host.abandon();
+    await until(() => again.heard.length > 0, "결과");
+    expect(again.heard).toEqual([{ ok: true, unchecked: UNSURE }]);
+
+    void resultOf(room.host.rematch());
+    await until(() => again.next.gameNo === 3, "한 판 더");
+    await started(room, again.next);
+    const last = await reload(again.next, "last", false);
+    room.host.abandon();
+    await until(() => last.heard.length > 0, "다음 게임의 결과");
+    expect(last.heard).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
+  });
+
+  it("결과를 알리기 전에 접은 다음 게임으로 넘어가도 어느 게임의 것인지 모르는 문제가 있었다고 남는다", async () => {
+    const { guest, fairStore, toNextGame } = await dealingGuest();
+    Object.assign(guest, { startUnheard: true, foundBefore: true });
+    expect(await toNextGame()).toEqual([]);
+    expect(fairStore.load()?.foundBefore).toBe(true);
+  });
+});
+
+it("새 자리를 받아도 하던 게임에서 찾은 문제는 남는다", async () => {
+  const room = await openRoom({ fair: true });
+  await room.start();
+  // 다시 들은 시작이 탭에 남는다.
+  await room.reload("nothing");
+  const { token } = room.a;
+  room.a.fair?.coordinator.incident(FOUND);
+  const host = inside(room.host);
+  const welcome = host.welcome.bind(room.host);
+  host.welcome = (peerId, seat, _, nonce) =>
+    welcome(peerId, seat, "0123456789abcdef01234567", nonce);
+  await room.reload("facts");
+  expect(room.a.token).not.toBe(token);
+  expect(await room.finish()).toEqual([{ ok: false, reason: FOUND.reason }]);
 });
