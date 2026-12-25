@@ -1,18 +1,13 @@
 // 마이티 고급 5 「내 판 복기하기」(review-lessons.ts)가 적어 둔 평균 돈과 판의 결과를 믿지 않고, 판을 엔진으로 나눠 준 패부터 다시 두고
-// 해설 셈을 돌려 다시 구한다. 글과 지름길은 `review-lessons.test.ts`, 추측을 새로 한 답은 `review-again.test.ts`가 본다.
+// 해설 셈을 돌려 다시 구한다. 판 전체에서 가장 크게 놓친 차이는 오래 걸려 `review-worst.test.ts`에 나눴다. 글과 지름길은
+// `review-lessons.test.ts`, 추측을 새로 한 답은 `review-again.test.ts`가 본다.
 import { fullDeck, STARTING_MONEY } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { shownMoney } from "@/game/shown-money";
 
 import { ME } from "./mighty-record";
-import {
-  bestOf,
-  chosenOf,
-  gapOf,
-  gradeIndex,
-  worstGap,
-} from "./review-lessons";
+import { bestOf, chosenOf, gapOf, gradeIndex } from "./review-lessons";
 import {
   choseOf,
   explained,
@@ -22,13 +17,12 @@ import {
   MONEY_ROUNDS,
   MOVES,
   meansOf,
-  myLosses,
   playedOf,
   ROUNDS,
   realGrade,
+  SINGLES,
   valuesOf,
 } from "./review-rounds-suite";
-import { EXAMPLE_ROUND, ROUND_SCENES } from "./review-scenes";
 
 describe("해설 값", () => {
   it.each(MOVES)(
@@ -45,7 +39,16 @@ describe("해설 값", () => {
       // 정수로 뺀 차이로 매긴 평가가 반올림 전 평가와 같다
       const grade = gradeIndex(gapOf(move));
       expect(grade).toBe(realGrade(lossIn(real, choseOf(move))));
-      const text = explained(played, index);
+    },
+  );
+
+  // 글이 평가를 말하는 걸음만 본다(한 판의 표는 평균만 적는다)
+  it.each(SINGLES)(
+    "%s: 다시 보기가 보이는 평가와 카드 이름이 단원과 같다",
+    (_n, { round, move }) => {
+      const played = playedOf(round);
+      const grade = gradeIndex(gapOf(move));
+      const text = explained(played, indexOf(played, move));
       expect(text.verdict).toBe(GRADE_ORDER[grade]);
       const reasons = text.reasons.join(" ");
       for (const [name] of [chosenOf(move), bestOf(move)])
@@ -85,11 +88,4 @@ describe("판", () => {
       });
     },
   );
-
-  it("설명 판과 고를 판 셋의 가장 큰 차이는 그 판에서 내가 고른 것을 모두 셈해 구한 것이다", () => {
-    for (const scene of [EXAMPLE_ROUND, ...ROUND_SCENES])
-      expect(Math.round(Math.max(...myLosses(playedOf(scene.round))))).toBe(
-        worstGap(scene),
-      );
-  });
 });

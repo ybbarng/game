@@ -122,7 +122,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
         .map((q) => q.step.answer)
         .sort();
     expect(answers("gap")).toEqual([0, 1, 2, 3]);
-    expect(new Set(answers("bid")).size).toBe(3);
+    expect(answers("bid")).toEqual([0, 3]);
     expect(answers("luck")).toEqual([0, 3]);
   });
 
@@ -150,9 +150,9 @@ describe("지름길로 풀리지 않는다", () => {
     ];
   });
 
-  it("평가 문제 아홉은 보기만 보고 3분의 2를 맞힐 수 없다", () => {
+  it("평가 문제 여덟은 보기만 보고 3분의 2를 맞힐 수 없다", () => {
     const verdicts = shown.filter((q) => GRADED.includes(q.concept as string));
-    expect(verdicts).toHaveLength(9);
+    expect(verdicts).toHaveLength(8);
     expect(optionShortcutFaults(verdicts)).toEqual([]);
     expect(answerSpreadFaults(verdicts)).toEqual([]);
   });

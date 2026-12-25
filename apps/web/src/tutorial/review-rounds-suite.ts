@@ -31,6 +31,7 @@ import {
   MEANING_SCENE,
   type ReviewMove,
   type ReviewRound,
+  type ReviewScene,
   ROUND_SCENES,
   type RoundScene,
 } from "./review-scenes";
@@ -166,15 +167,16 @@ type OneMove = { round: ReviewRound; move: ReviewMove };
 const numbered = <T>(name: string, list: readonly T[]): Named<T>[] =>
   list.map((item, i) => [`${name} ${i + 1}`, item]);
 
-const singles: Named<OneMove>[] = [
+/** 걸음 하나만 보이는 장면 */
+export const SINGLES: Named<ReviewScene<ReviewMove>>[] = [
   ["설명 평균", EXAMPLE_MOVE],
   ["설명 공약", EXAMPLE_BID],
   ["뜻", MEANING_SCENE],
-  ...numbered<OneMove>("카드", GRADE_SCENES.gap),
-  ...numbered<OneMove>("공약", GRADE_SCENES.bid),
-  ...numbered<OneMove>("결과", LUCK_SCENES),
+  ...numbered("카드", GRADE_SCENES.gap),
+  ...numbered("공약", GRADE_SCENES.bid),
+  ...numbered("결과", LUCK_SCENES),
   ["다시 추측", AGAIN_SCENE],
-  ...numbered<OneMove>("작은 차이", CLOSE_SCENES),
+  ...numbered("작은 차이", CLOSE_SCENES),
 ];
 const rounds: Named<RoundScene>[] = [
   ["설명 판", EXAMPLE_ROUND],
@@ -183,7 +185,7 @@ const rounds: Named<RoundScene>[] = [
 ];
 /** 단원이 값을 적어 둔 걸음 모두 */
 export const MOVES: Named<OneMove>[] = [
-  ...singles,
+  ...SINGLES,
   ...rounds.flatMap(([name, { round, moves }]) =>
     moves.map(
       (move): Named<OneMove> => [`${name} ${whenOf(move)}`, { round, move }],
@@ -191,12 +193,12 @@ export const MOVES: Named<OneMove>[] = [
   ),
 ];
 /** 단원의 판 모두 */
-export const ROUNDS: Named<ReviewRound>[] = [...singles, ...rounds].map(
+export const ROUNDS: Named<ReviewRound>[] = [...SINGLES, ...rounds].map(
   ([name, { round }]) => [name, round],
 );
-/** 어떻게 끝났는지 적은 판 */
+/** 판마다 적어 둔 결과 */
 export const MONEY_ROUNDS: Named<Pick<RoundScene, "round" | "end">>[] = [
-  ...numbered("결과", LUCK_SCENES),
+  ...SINGLES,
   ...rounds,
 ];
 
