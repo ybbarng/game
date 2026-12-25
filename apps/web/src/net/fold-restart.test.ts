@@ -62,6 +62,26 @@ it("확인을 기다리는 사이 친구가 모두 나가면 컴퓨터하고만 
   expect([room.host.told, room.host.match]).toEqual([false, null]);
 });
 
+it("다시 시작할 때 친구가 잠깐 끊겨 있으면 돌아오기를 기다려 함께 시작한다", async () => {
+  const { room, result } = await dealing(minhwatu);
+  finds(room.host, FOUND);
+  await result;
+  for (const id of ["g0", "g1"]) room.net.disconnect(id);
+  await until(
+    () => [1, 2].every((seat) => connected(room, seat) === false),
+    "끊김",
+  );
+  const again = resultOf(room.host.start());
+  await until(() => room.host.gameNo === 2, "접음");
+  for (const id of ["g0", "g1"]) room.net.reconnect(id);
+  expect(await again).toBe("시작");
+  expect(room.host.lobby().seats.map((s) => s.kind)).toEqual([
+    "host",
+    "guest",
+    "guest",
+  ]);
+});
+
 it("문제를 찾지 않았는데 첫 판을 나누지 못했으면 멈췄다고 알린다", async () => {
   const room = await onecard.open(1);
   const host = room.host as unknown as {

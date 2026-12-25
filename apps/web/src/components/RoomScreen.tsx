@@ -422,8 +422,11 @@ export function RoomScreen<
 
   /** 나간 것으로 봤던 방장이 돌아왔다: 그 까닭으로 단 무효 표시를 띠·검증 기록·복기에서 거둔다. 다른 까닭의 실패는 남는다 */
   const takeBackHostLeftAudit = (gameNo: number) => {
-    if (isHostLeftFailure(useStore.getState().invalid))
+    if (isHostLeftFailure(useStore.getState().invalid)) {
       useStore.setState({ invalid: null });
+      // 결과와 함께 보인 것이라 게임이 끝나면 다시 알린다
+      useFairBar.setState({ folds: null });
+    }
     takeBackHostLeft(roomGameKey(roomCode, gameNo));
     void takeBackOwnAudit(statsFor(gameNo).key);
   };

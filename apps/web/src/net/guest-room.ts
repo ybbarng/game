@@ -60,7 +60,12 @@ import {
   type SeedResult,
   tokenProof,
 } from "./fairness";
-import { type FoldSeen, foldTally } from "./fold-tally";
+import {
+  type FoldSeen,
+  type FoldWitness,
+  foldSeen,
+  foldTally,
+} from "./fold-tally";
 import type { FoldedNotice } from "./folded-start";
 import { isWellFormed } from "./host-message-shape";
 import {
@@ -841,12 +846,17 @@ export class GuestRoom<
     );
     this.startWhole = this.startPeers.size > this.otherGuests().length;
     this.startDropped.clear();
+    this.startCutOff = false;
     this.startFacts = startFactsOf(this.lobby, {
       gameNo: this.gameNo,
       commitments: this.startAwaitsLobby,
       unheard: this.startUnheard,
       problem: this.startProblem,
     });
+    this.startSeated = {
+      seats: this.startFacts.seats,
+      mySeat: this.seat ?? -1,
+    };
     this.startAwaitsLobby = null;
     const stray = strayCommitment(this.startFacts);
     if (stray !== null) this.failStart(commitChanged(stray));
@@ -879,12 +889,19 @@ export class GuestRoom<
   private startWhole = false;
   /** 그 뒤 나와 끊긴 자리 */
   private readonly startDropped = new Set<number>();
+  /** 그 뒤 모두와 끊긴 적이 있다 */
+  private startCutOff = false;
+  /** 시작을 들은 때의 자리와 내 자리 */
+  private startSeated: Pick<FoldWitness, "seats" | "mySeat"> = {
+    seats: [],
+    mySeat: -1,
+  };
   /** 앞 게임을 접었다. 다음 게임의 시작을 들을 때 `startDropped`를 본다 */
   private foldedBefore = false;
   /** 접은 게임에서 빠진 사람. 이름은 시작할 때 듣던 대기실 소식에서 찾는다. 그때 없었으면 null */
   private missing: { seat: number; name: string } | null = null;
-  /** 접은 게임에서 스스로 빠졌다고 방장이 알린 사람. 방장이 새로고침했으면 방장이다 */
-  private foldedBy: { seat: number; name: string } | null = null;
+  /** 접은 게임에서 스스로 빠졌다고 방장이 알린 자리. 방장이 새로고침했으면 0이고, 누군지 모르면 null */
+  private foldedBy: number | null = null;
   /** 마지막으로 끝난 게임 뒤로 접은 게임들. 새로고침해도 이어 세게 탭에 남긴다 */
   folds: readonly FoldSeen[] = [];
 
@@ -920,9 +937,12 @@ export class GuestRoom<
     this.foldedBefore = false;
     if (this.startWhole && this.startDropped.size === 0)
       this.startUnheard = true;
-    const gone = this.foldedBy;
-    if (gone && this.startDropped.has(gone.seat))
-      this.folds = [...this.folds.slice(0, -1), { gone }];
+    const seen = foldSeen(this.foldedBy, {
+      ...this.startSeated,
+      dropped: this.startDropped,
+      cutOff: this.startCutOff,
+    });
+    this.folds = [...this.folds.slice(0, -1), seen];
   }
 
   /**
@@ -1265,6 +1285,7 @@ export class GuestRoom<
       this.peers.delete(peerId);
       const dropped = this.startPeers.get(peerId);
       if (dropped !== undefined) this.startDropped.add(dropped);
+      if (this.peers.size === 0) this.startCutOff = true;
       this.strangerFair.delete(peerId);
       // 끊긴 것을 알아채기 전에 보낸 것도 닿지 않았을 수 있다.
       const seat = this.seatOfPeer(peerId);
@@ -2967,18 +2988,17 @@ export class GuestRoom<
         : null;
     const notice = told && { ...told, name: this.missing?.name ?? null };
     const next = gameNo === this.gameNo + 1;
-    const { missing } = this;
     await this.endChecked();
     const folded = this.maybeFolded() ? notice : null;
     if (folded) {
       this.foldedBefore = true;
       // 방장이 내보낸 사람은 스스로 빠진 것이 아니라 세지 않는다.
       this.foldedBy =
-        folded.why === "reloaded" && next
-          ? { seat: 0, name: "방장" }
-          : folded.why === "kicked"
-            ? null
-            : missing;
+        !next || folded.why === "kicked"
+          ? null
+          : folded.why === "reloaded"
+            ? 0
+            : (folded.seat ?? null);
     }
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 다음 게임으로 넘어가려 한다(나간 것과 같다, 모의 침투 A2).
     // 화면을 받지 못했어도 비밀 값을 보낸 게임이면 같다. 정직한 방장은 끝난 게임과 첫 판을 나누다 접은 게임에서만 넘어간다.

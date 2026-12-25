@@ -1332,9 +1332,10 @@ export class HostRoom<
           await new Promise<void>((done) => this.afterChecks.push(done));
         // 기다리는 사이 한 명이 빠져 이미 접었을 수 있다
         if (this.dealing()) this.fold("halted");
-        // 기다리는 사이 친구가 모두 빠졌으면 컴퓨터하고만 시작하지 않고 대기실에 까닭을 보인다
-        const here = [...this.guests.values()].some((g) => g.peerId !== null);
-        if (!here && this.folded) throw new FoldedStart(this.folded);
+        // 기다리는 사이 친구가 모두 나갔으면 컴퓨터하고만 시작하지 않고 대기실에 까닭을 보인다. 잠깐 끊긴 친구는 새 약속을
+        // 기다리는 동안 돌아올 수 있다
+        if (this.guests.size === 0 && this.folded)
+          throw new FoldedStart(this.folded);
       }
       return await this.begin();
     } finally {
