@@ -43,7 +43,7 @@ export interface AuditOutcome {
   folds?: string;
 }
 
-/** 검증에 실패한 게임을 알리는 띠의 글. `which`는 어느 게임인가(「이」·「앞」) */
+/** 검증에 실패한 게임을 알리는 띠의 글. `which`는 어느 게임인가(「이」·「앞」·「하던」) */
 export const failedText = (which: string, why: string) =>
   `⚠ 공정성 검증 실패 — ${which} 게임은 무효예요 (${why})`;
 
