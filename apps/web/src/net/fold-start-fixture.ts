@@ -25,6 +25,20 @@ export async function hostLooks(clock: object): Promise<void> {
   now.mockRestore();
 }
 
+/** 이 자리의 비밀 값이 방장에게 닿았다 */
+export const answered = (host: object, seat: number): boolean =>
+  (host as { guests: Map<number, { secret: string | null }> }).guests.get(seat)
+    ?.secret != null;
+
+/** 이 자리의 비밀 값이 방장에게 닿고, 방장이 그것을 봤다 */
+export async function hostSeesAnswer(
+  { host, clock }: { host: object; clock: object },
+  seat: number,
+): Promise<void> {
+  await until(() => answered(host, seat), "비밀 값이 닿음");
+  await hostLooks(clock);
+}
+
 /** 비밀 값을 기다리는 시간이 지나고도 방장이 더 본다 */
 export async function waitLonger(clock: {
   advance(ms: number): void;

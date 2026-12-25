@@ -57,14 +57,27 @@ const minjun = { name: "민준", connected: false };
 const jiwoo = { name: "지우", connected: false };
 
 it.each([
-  ["끊긴 한 명", [minjun], "민준이 돌아오지"],
-  ["끊긴 것을 모르는 한 명", [{ ...jiwoo, connected: true }], "지우가 답하지"],
-  ["이름이 「나」인 한 명", [{ ...minjun, name: "나" }], "친구가 돌아오지"],
-  ["끊긴 둘", [minjun, jiwoo], "친구가 돌아오지"],
-  ["한 명만 끊긴 둘", [minjun, { ...jiwoo, connected: true }], "친구가 답하지"],
+  ["끊긴 한 명", [minjun], "민준이 돌아오지 않으면 내보내"],
+  [
+    "끊긴 것을 모르는 한 명",
+    [{ ...jiwoo, connected: true }],
+    "지우가 답하지 않으면 내보내",
+  ],
+  [
+    "이름이 「나」인 한 명",
+    [{ ...minjun, name: "나" }],
+    "친구가 돌아오지 않으면 내보내",
+  ],
+  ["끊긴 둘", [minjun, jiwoo], "친구들이 돌아오지 않으면 모두 내보내"],
+  [
+    "한 명만 끊긴 둘",
+    [minjun, { ...jiwoo, connected: true }],
+    "친구들이 답하지 않으면 모두 내보내",
+  ],
 ])("기다리는 동안 방장에게 보일 글: %s", (_who, friends, start) => {
-  expect(waitingText(friends)).toBe(
-    `${start} 않으면 내보내고 다시 시작할 수 있어요.`,
+  expect(waitingText(friends, false)).toBe(`${start}고 다시 시작할 수 있어요.`);
+  expect(waitingText(friends, true)).toBe(
+    `${start} 주세요. 친구가 다시 들어오면 시작할 수 있어요.`,
   );
 });
 

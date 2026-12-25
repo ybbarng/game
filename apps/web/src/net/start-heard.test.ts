@@ -104,7 +104,7 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
     // 방장은 끊긴 영희의 새 약속을 기다린다.
     room.net.disconnect("b");
     await until(() => room.host.lobby().seats[2]?.connected === false);
-    void room.host.rematch();
+    void resultOf(room.host.rematch());
     await until(() => room.host.gameNo === 2);
     room.a.leave();
     await until(() => room.host.lobby().seats[1]?.kind === "bot");
@@ -207,7 +207,7 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
     room.audits.length = 0;
     room.net.disconnect("b");
     await until(() => room.host.lobby().seats[2]?.connected === false);
-    void room.host.rematch();
+    void resultOf(room.host.rematch());
     await until(() => room.a.gameNo === 2);
     await committed(room, 1);
     room.net.disconnect("a");
@@ -301,7 +301,7 @@ describe("시작할 때 들은 값은 자리를 다시 알려도 남는다", () 
       send(rest, to);
     };
     await until(() => again.seat !== null && again.lobby !== null);
-    void room.host.start();
+    void resultOf(room.host.start());
     await until(() => again.match !== null);
     room.host.abandon();
     await until(() => audits.length > 0);
@@ -447,7 +447,7 @@ describe("정직한 방장", () => {
     const tab = reloadTab(store);
     const room = await openRoom({ store: tab.store });
     inside(room.host).waitForReveals = () => new Promise(() => {});
-    void room.host.start();
+    void resultOf(room.host.start());
     await until(() => store.data.saved?.told === true);
     tab.reload(room.host);
     const restore = store.load() as NonNullable<ReturnType<typeof store.load>>;

@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 
 import { settleDevices, until } from "./fair-room-fixture";
+import { resultOf } from "./fold-start-fixture";
 import { TRICK_TABLES, type TrickTable } from "./trick-room-fixture";
 
 interface Sent {
@@ -29,7 +30,7 @@ async function dealSplitDecks(sender: number) {
     for (const peer of to ? [to] : PEERS)
       if (peer !== PEERS[sender]) send(peer === "g1" ? other : message, peer);
   };
-  void room.host.start();
+  void resultOf(room.host.start());
   await until(() => room.incidents.length > 0);
   await settleDevices(room.host, room.guests);
   return room.incidents.map(({ reason, seat }) => ({ reason, seat }));

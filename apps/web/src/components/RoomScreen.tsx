@@ -60,7 +60,7 @@ import {
   useFairBar,
 } from "@/net/fair-bar";
 import { withFairTable } from "@/net/fair-table";
-import { FoldedStart, foldedText } from "@/net/folded-start";
+import { FoldedStart, foldedText, waitingText } from "@/net/folded-start";
 import { type AuditResult, GuestRoom, OTHER_GAME_ROOM } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import {
@@ -434,6 +434,12 @@ export function RoomScreen<
     void takeBackOwnAudit(statsFor(gameNo).key);
   };
 
+  /** 방장: 시작을 알렸는데 답한 친구가 없으면 할 수 있는 일을 알리는 글 */
+  const silenceText = (host: typeof session.host): string | null => {
+    const silent = host?.silentFriends;
+    return silent ? waitingText(silent, game.needsFriend === true) : null;
+  };
+
   /** 방장: 결과 화면의 「한 판 더」를 막을지와, 시작하지 못한 까닭·내보낼 수 있는 친구 */
   const syncRematch = (
     host: NonNullable<typeof session.host>,
@@ -451,7 +457,7 @@ export function RoomScreen<
       blocked,
       waiting: why && {
         why,
-        text: folded ? foldedText(folded) : host.silenceText,
+        text: folded ? foldedText(folded) : silenceText(host),
         friends,
         waitsFor: () => host.dealingWaitsFor,
       },
@@ -789,7 +795,7 @@ export function RoomScreen<
     game.needsFriend === true && !friends.some((s) => s.connected);
   const noFriend = game.needsFriend === true && friends.length === 0;
   const folded = (isHost ? session.host : session.guest)?.foldedNotice;
-  const silence = isHost && starting ? session.host?.silenceText : null;
+  const silence = isHost && starting ? silenceText(session.host) : null;
   // 게임을 시작하지 못한 까닭, 또는 답한 친구가 없어 기다리는 동안 방장이 할 수 있는 일
   const foldedLine = folded ? foldedText(folded) : silence;
   const told = isHost && (session.host?.told ?? false);

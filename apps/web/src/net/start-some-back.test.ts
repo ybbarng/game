@@ -6,9 +6,11 @@ import { until } from "@/hwatu/fair-room-fixture";
 
 import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
 import {
+  answered,
   hideHostTab,
   holdReveal,
   hostLooks,
+  hostSeesAnswer,
   playAgain,
   resultOf,
   waitLonger,
@@ -38,11 +40,6 @@ async function cutAtStart(host: HostRoom, net: MemoryNetwork, ids: string[]) {
   return { result };
 }
 
-const answered = (host: HostRoom, seat: number) =>
-  (
-    host as unknown as { guests: Map<number, { secret: string | null }> }
-  ).guests.get(seat)?.secret != null;
-
 it.each(SEEDED_TABLES)(
   "$name: 한 명만 돌아오면 그 친구와 시작한다",
   async ({ open }) => {
@@ -50,8 +47,7 @@ it.each(SEEDED_TABLES)(
     const { result } = await cutAtStart(room.host, room.net, ["g0", "g1"]);
     await waitLonger(room.clock);
     room.net.reconnect("g1");
-    await until(() => answered(room.host, 2), "돌아온 친구의 비밀 값");
-    await hostLooks(room.clock);
+    await hostSeesAnswer(room, 2);
     expect(room.host.match).toBeNull();
     room.clock.advance(9_000);
     expect(await result).toBe("시작");
@@ -64,6 +60,41 @@ it.each(SEEDED_TABLES)(
     expect(room.incidents).toEqual([]);
   },
 );
+
+/** 이어진 두 친구의 비밀 값이 모두 늦다가 한 명의 것만 닿은 방. `late`는 나머지 한 명이다 */
+async function oneAnswersLate() {
+  const [table] = SEEDED_TABLES as [SeededTable];
+  const room = await table.open(2);
+  const [late, first] = room.guests.map((g) => holdReveal(g as never)) as [
+    ReturnType<typeof holdReveal>,
+    ReturnType<typeof holdReveal>,
+  ];
+  const result = resultOf(room.host.start());
+  await until(() => late.sent() && first.sent(), "둘 다 늦음");
+  await waitLonger(room.clock);
+  first.send();
+  await hostSeesAnswer(room, 2);
+  const kinds = () => room.host.lobby().seats.map((s) => s.kind);
+  return { room, late, result, kinds };
+}
+
+it("둘 다 답이 없다가 한 명이 답하면, 조금 더 늦은 친구도 기다려 함께 시작한다", async () => {
+  const { late, result, kinds } = await oneAnswersLate();
+  late.send();
+  expect(await result).toBe("시작");
+  expect(kinds()).toEqual(["host", "guest", "guest"]);
+});
+
+it("둘 다 답이 없다가 한 명만 답하면, 그때부터 정한 시간이 지난 뒤 그 친구와 시작한다", async () => {
+  const { room, result, kinds } = await oneAnswersLate();
+  // 이 방이 기다리는 시간은 0.5초다
+  room.clock.advance(500);
+  await hostLooks(room.clock);
+  expect(kinds()).toEqual(["host", "guest", "guest"]);
+  room.clock.advance(1);
+  expect(await result).toBe("시작");
+  expect(kinds()).toEqual(["host", "bot", "guest"]);
+});
 
 it("방장 탭이 숨어 있던 사이 둘 다 돌아오면, 비밀 값이 늦은 친구도 기다린다", async () => {
   const [table] = SEEDED_TABLES as [SeededTable];

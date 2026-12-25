@@ -37,15 +37,31 @@ export function foldedText({ why, name, all }: FoldedNotice): string | null {
 const calledBy = (name: string | null): string | null =>
   name === "나" || name === "내" ? null : name;
 
-/** 시작을 알렸는데 아무도 답하지 않아 기다리는 동안 방장에게 보일 글 */
+/** 시작을 알린 뒤 답을 기다리는 친구 */
+export interface WaitedFriend {
+  name: string;
+  connected: boolean;
+}
+
+/**
+ * 시작을 알렸는데 아무도 답하지 않아 기다리는 동안 방장에게 보일 글. `needsFriend`는 친구가 있어야 하는 게임이라, 내보낸 뒤
+ * 친구가 다시 들어와야 시작할 수 있다
+ */
 export function waitingText(
-  friends: readonly { name: string; connected: boolean }[],
+  friends: readonly WaitedFriend[],
+  needsFriend: boolean,
 ): string {
   const [first, ...others] = friends;
-  const name = others.length === 0 && first ? calledBy(first.name) : null;
+  const many = others.length > 0;
+  const who = many
+    ? "친구들이"
+    : subj((first && calledBy(first.name)) ?? "친구");
   // 끊긴 것을 아직 모르는 친구는 자리에 「들어옴」으로 보인다
   const until = friends.some((f) => f.connected) ? "답하지" : "돌아오지";
-  return `${subj(name ?? "친구")} ${until} 않으면 내보내고 다시 시작할 수 있어요.`;
+  const kick = many ? "모두 내보내" : "내보내";
+  return needsFriend
+    ? `${who} ${until} 않으면 ${kick} 주세요. 친구가 다시 들어오면 시작할 수 있어요.`
+    : `${who} ${until} 않으면 ${kick}고 다시 시작할 수 있어요.`;
 }
 
 /** 함께 시작하려다 빠진 친구와 그 까닭 */

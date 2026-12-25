@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { settleDevices, until } from "./fair-room-fixture";
+import { resultOf } from "./fold-start-fixture";
 import {
   atLastTurn,
   auditsOf,
@@ -66,7 +67,8 @@ describe("마이티 암호화방: 느린 방장", () => {
     const audits = auditsOf(room.first);
     const finish = busyHost(room, sendKeys);
     const sent = sentAudit(room);
-    void leave(room);
+    // 새 게임을 준비하는 채로 시험이 끝난다
+    void resultOf(leave(room));
     await until(() => {
       if (sent()) return true;
       room.clock.advance(100);

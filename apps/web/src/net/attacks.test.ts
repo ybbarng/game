@@ -6,7 +6,7 @@ import { type Action, presetRules } from "@game/mighty-engine";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { mightyRoomKit } from "@/game/mighty-fair-table";
-import { resultOf, waitLonger } from "./fold-start-fixture";
+import { hostSeesAnswer, resultOf, waitLonger } from "./fold-start-fixture";
 import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import type { HostMessage } from "./protocol";
@@ -377,7 +377,7 @@ describe("참가자가 고친 경우", () => {
     // 철수가 약속과 다른 값을 공개한다.
     (a as unknown as { secret: string }).secret = "약속과 다른 값";
     const starting = host.start();
-    await until(() => host.told);
+    await hostSeesAnswer({ host, clock }, 2);
     clock.advance(400);
     await starting;
     expect(host.lobby().seats.map((s) => s.kind)).toEqual([

@@ -62,9 +62,7 @@ it.each(
 )("$name: $when 끊긴 친구가 돌아오면 함께 시작한다", async (table) => {
   const { room, starting } = await cutAtStart(table.fair, table);
   expect(room.host.match).toBeNull();
-  expect(room.host.silenceText).toBe(
-    "철수가 돌아오지 않으면 내보내고 다시 시작할 수 있어요.",
-  );
+  expect(room.host.silentFriends).toEqual([{ name: "철수", connected: false }]);
   room.net.reconnect("a");
   expect(await starting).toBe("시작");
   expect(seat(room)?.kind).toBe("guest");
@@ -83,12 +81,10 @@ it.each(
     noticed,
   });
   expect(room.host.match).toBeNull();
-  expect(room.host.silenceText).toBe(
-    "철수가 답하지 않으면 내보내고 다시 시작할 수 있어요.",
-  );
+  expect(room.host.silentFriends).toEqual([{ name: "철수", connected: true }]);
   room.net.reconnect("a");
   expect(await starting).toBe("시작");
-  expect(room.host.silenceText).toBeNull();
+  expect(room.host.silentFriends).toBeNull();
   await until(() => room.a.match !== null);
   expect(await room.finish()).toEqual([{ ok: true }]);
 });

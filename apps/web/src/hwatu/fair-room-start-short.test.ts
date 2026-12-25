@@ -4,6 +4,7 @@ import { STANDARD_RULES } from "@game/minhwatu-engine";
 import { describe, expect, it } from "vitest";
 
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
+import { resultOf } from "@/net/fold-start-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import type { HostMessage } from "@/net/protocol";
@@ -31,7 +32,7 @@ describe("화투 암호화방: 시작하는 중에 자리가 비면 남은 사�
       if ((message as HostMessage).t === "started") net.disconnect("g1");
       send(message, to);
     };
-    void host.start();
+    void resultOf(host.start());
     await until(() => {
       clock.advance(100);
       return guests[0]?.match != null;
@@ -76,7 +77,7 @@ describe("화투 암호화방: 시작하는 중에 자리가 비면 남은 사�
     await until(() => audits.length === 2, "첫 게임 검증");
     net.disconnect("g1");
     await until(() => host.lobby().seats[2]?.connected === false, "끊김");
-    void host.rematch();
+    void resultOf(host.rematch());
     await until(() => host.gameNo === 2, "새 게임");
     await until(() => {
       clock.advance(1_000);

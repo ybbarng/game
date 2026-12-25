@@ -2,7 +2,13 @@
 // 시작을 알린 뒤 한 친구만 비밀 값을 냈다. 나머지 친구를 정한 시간까지만 기다리고 시작한다
 import { expect, it } from "vitest";
 
-import { holdReveal, resultOf } from "./fold-start-fixture";
+import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
+import {
+  holdReveal,
+  hostSeesAnswer,
+  playAgain,
+  resultOf,
+} from "./fold-start-fixture";
 import { openRoom, until } from "./start-room-fixture";
 
 const NO_SEAT = "자리 없음";
@@ -41,6 +47,7 @@ it.each(
     const reveal = holdReveal(late);
     const starting = resultOf(room.host.start());
     await until(reveal.sent);
+    await hostSeesAnswer(room, 1);
     if (noticed) room.net.disconnect("b", noticed);
     room.clock.advance(9_000);
 
@@ -60,5 +67,32 @@ it.each(
     if (ends === HOST_GONE) room.clock.advance(60_000);
     await until(() => heard.length > 0);
     expect(heard).toEqual([ends]);
+  },
+);
+
+it.each([
+  { how: "이어진 채 늦는", cut: false },
+  { how: "끊긴 것을 아무도 모르는", cut: true },
+])(
+  "첫 판을 함께 섞는 게임: $how 친구를 두고 남은 친구와 섞어 시작한다",
+  async ({ cut }) => {
+    const [table] = SEEDED_TABLES as [SeededTable];
+    const room = await table.open(2);
+    const reveal = holdReveal(room.guests[0] as never);
+    const audits = await playAgain(room, 1, async () => {
+      const starting = resultOf(room.host.start());
+      await until(reveal.sent);
+      await hostSeesAnswer(room, 2);
+      if (cut) room.net.disconnect("g0", "none");
+      room.clock.advance(9_000);
+      expect(await starting).toBe("시작");
+    });
+    expect(room.host.lobby().seats.map((s) => s.kind)).toEqual([
+      "host",
+      "bot",
+      "guest",
+    ]);
+    expect(audits).toEqual([{ ok: true }]);
+    expect(room.incidents).toEqual([]);
   },
 );

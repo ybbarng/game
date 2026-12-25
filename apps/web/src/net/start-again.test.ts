@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { waitLonger } from "./fold-start-fixture";
+import { resultOf, waitLonger } from "./fold-start-fixture";
 import { type AuditResult, START_UNHEARD } from "./guest-room";
 import type { GuestMessage, HostMessage } from "./protocol";
 import {
@@ -245,7 +245,7 @@ describe("정직한 방", () => {
       await seatComers();
     };
     const began = room.clock.now();
-    void room.host.rematch();
+    void resultOf(room.host.rematch());
     await until(() => room.host.gameNo === 2);
     await until(() => {
       room.clock.advance(1_000);

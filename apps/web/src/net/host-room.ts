@@ -44,7 +44,7 @@ import {
   type Missing,
   type MissingFriend,
   noticeOf,
-  waitingText,
+  type WaitedFriend,
 } from "./folded-start";
 import { isWellFormed } from "./host-message-shape";
 import {
@@ -1001,15 +1001,13 @@ export class HostRoom<
     return [...this.guests.keys()].filter((seat) => !ready.has(seat));
   }
 
-  /** 시작을 알렸는데 답한 친구가 없으면 대기실과 결과 화면에 보일 글. 아니면 null */
-  get silenceText(): string | null {
+  /** 시작을 알렸는데 답한 친구가 없으면, 기다리는 친구들(`waitingText`). 아니면 null */
+  get silentFriends(): WaitedFriend[] | null {
     if (!this.silence || this.guests.size === 0) return null;
-    return waitingText(
-      [...this.guests].map(([seat, guest]) => ({
-        name: this.names.get(seat) ?? "손님",
-        connected: guest.peerId !== null,
-      })),
-    );
+    return [...this.guests].map(([seat, guest]) => ({
+      name: this.names.get(seat) ?? "손님",
+      connected: guest.peerId !== null,
+    }));
   }
 
   /**
@@ -2008,25 +2006,35 @@ export class HostRoom<
   }
 
   /**
-   * 참가자가 비밀 값을 낼 때까지 기다린다. 값을 낸 사람이 있으면 나머지는 `revealTimeoutMs`까지만 기다린다. 한 명도 내지
+   * 참가자가 비밀 값을 낼 때까지 기다린다. 첫 값이 오면 나머지는 그때부터 `revealTimeoutMs`까지만 기다린다. 한 명도 내지
    * 않았으면 이어진 것으로 보여도 끊긴 것을 아직 모르는 것일 수 있어, 값을 내거나 방장이 내보낼 때까지 기다린다. 접으면
    * 보낸 값이 닿지 않은 참가자가 방장이 게임을 숨긴 것으로 보기 때문이다
    */
   private waitForReveals(): Promise<void> {
     return new Promise((resolve) => {
-      // 이어진 친구를 처음 본 때. 확인은 50ms마다 하지만 숨은 탭에서는 1분에 한 번으로 늦어지니, 모두 끊긴 동안은 비워 둔다.
-      let since: number | null = null;
+      type Stage = "gone" | "silent" | "answered";
+      // 모두 끊겼는지, 이어졌지만 답이 없는지, 첫 답이 왔는지. 바뀐 것을 본 때부터 시간을 새로 센다. 방장의 인터넷이 잠깐
+      // 끊기거나 탭이 숨으면 첫 답을 늦게 보는데, 그 앞의 시간까지 세면 조금 늦은 나머지 친구를 기다리지 않게 된다.
+      let stage: Stage | null = null;
+      let since = 0;
       const check = () => {
         const guests = [...this.guests.values()];
         const answered = guests.some((g) => g.secret !== null);
         // 그사이 끊긴 사람도 돌아오면 비밀 값을 낸다
         const all = guests.every((g) => g.secret !== null);
         const now = this.clock.now();
-        if (answered || guests.some((g) => g.peerId)) since ??= now;
-        else since = null;
-        const late = since !== null && now - since > this.revealTimeoutMs;
+        const seen: Stage = answered
+          ? "answered"
+          : guests.some((g) => g.peerId)
+            ? "silent"
+            : "gone";
+        if (seen !== stage) {
+          stage = seen;
+          since = now;
+        }
+        const late = now - since > this.revealTimeoutMs;
         const done = this.closed || all || (answered && late);
-        this.noteSilence(!done && !answered && (late || since === null));
+        this.noteSilence(!done && !answered && (late || seen === "gone"));
         if (done) resolve();
         else setTimeout(check, 50);
       };

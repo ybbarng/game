@@ -3,17 +3,22 @@
 import { ManualClock, prepareGroup, realClock } from "@game/fair-play";
 import { seededTestRandom } from "@game/fair-play/test-random";
 import { WINDOWS_RULES } from "@game/hearts-engine";
+import { STANDARD_RULES } from "@game/minhwatu-engine";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { heartsRoomKit } from "@/hearts/fair-table";
 import { heartsRoom } from "@/hearts/online";
 import { heartsSession } from "@/hearts/session";
+import { minhwatuRoomKit } from "@/minhwatu/fair-table";
+import { minhwatuRoom } from "@/minhwatu/online";
+import { minhwatuSession } from "@/minhwatu/session";
 import { GuestRoom } from "@/net/guest-room";
 import { endRoomSession } from "@/net/room-session";
 import { MemoryNetwork } from "@/net/transport";
 
-import { RoomScreen } from "./RoomScreen";
+import { FRIEND_NEEDED } from "./RematchFriends";
+import { type RoomGame, RoomScreen } from "./RoomScreen";
 
 const net = vi.hoisted(() => ({ current: null as MemoryNetwork | null }));
 vi.mock("@/net/session", async (original) => ({
@@ -51,19 +56,34 @@ beforeEach(async () => {
 afterEach(() => {
   friend?.leave();
   endRoomSession(heartsSession);
+  endRoomSession(minhwatuSession);
   cleanup();
   vi.restoreAllMocks();
 });
 
+type AnyGame = RoomGame<never, never, never, never, never, never>;
+
+const HEARTS = {
+  game: heartsRoom as unknown as AnyGame,
+  rules: WINDOWS_RULES as never,
+  kit: heartsRoomKit as object,
+};
+/** 친구가 있어야 하는 게임 */
+const MINHWATU = {
+  game: minhwatuRoom as unknown as AnyGame,
+  rules: { ...STANDARD_RULES, players: 2 } as never,
+  kit: minhwatuRoomKit as object,
+};
+
 /** 시작을 누른 바로 뒤 친구가 끊긴 대기실. `noticed`가 아니면 방장은 끊긴 것을 아직 모른다 */
-async function cutAtStart(noticed: boolean) {
+async function cutAtStart(noticed: boolean, { game, rules, kit } = HEARTS) {
   const network = new MemoryNetwork();
   net.current = network;
   const onPlaying = vi.fn();
   const screen = render(
     <RoomScreen
-      game={heartsRoom}
-      rules={WINDOWS_RULES}
+      game={game}
+      rules={rules}
       roomFromUrl={null}
       onBack={() => {}}
       onPlaying={onPlaying}
@@ -71,9 +91,9 @@ async function cutAtStart(noticed: boolean) {
   );
   const { getByRole, queryByText, container } = screen;
   fireEvent.click(getByRole("button", { name: "방 만들기" }));
-  await until(() => heartsSession.host !== null, "방 만들기");
+  await until(() => game.session.host !== null, "방 만들기");
   const guest = new GuestRoom({
-    kit: heartsRoomKit,
+    kit,
     transport: network.join("friend"),
     clock,
     name: "지호",
@@ -89,8 +109,8 @@ async function cutAtStart(noticed: boolean) {
   );
   fireEvent.click(getByRole("button", { name: "시작하기" }));
   network.disconnect("friend", noticed ? "both" : "none");
-  await until(() => heartsSession.host?.told === true, "시작을 알림");
-  const note = () => queryByText(/내보내고 다시 시작할 수 있어요\.$/);
+  await until(() => game.session.host?.told === true, "시작을 알림");
+  const note = () => queryByText(/않으면 내보내/);
   return { ...screen, network, guest, seat, note, onPlaying };
 }
 
@@ -127,6 +147,21 @@ it("끊긴 것을 아직 몰라도 답이 없으면 알리고, 내보내면 다�
   );
   expect(room.note()).toBeNull();
   room.getByText("지호를 내보내 게임을 시작하지 못했어요.");
+});
+
+it("친구가 있어야 하는 게임은 내보낸 뒤 친구가 다시 들어와야 한다고 알린다", async () => {
+  const room = await cutAtStart(true, MINHWATU);
+  await until(() => room.note() !== null, "할 수 있는 일");
+  expect(room.note()?.textContent).toBe(
+    "지호가 돌아오지 않으면 내보내 주세요. 친구가 다시 들어오면 시작할 수 있어요.",
+  );
+
+  fireEvent.click(room.getByRole("button", { name: "지호 내보내기" }));
+  await until(
+    () => room.queryByRole("button", { name: FRIEND_NEEDED }) !== null,
+    "친구가 있어야 시작함",
+  );
+  expect(room.note()).toBeNull();
 });
 
 it("친구를 기다리다 나간 방의 시작 결과는 화면에 보이지 않는다", async () => {
