@@ -12,6 +12,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa } from "@/components/KeepJosa";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
@@ -376,6 +377,7 @@ export function QuizPanel({
             <button
               key={c}
               type="button"
+              aria-pressed={choice === i}
               data-choice={i}
               onClick={(e) => {
                 setChoice(i);
@@ -397,21 +399,22 @@ export function QuizPanel({
               <KeepJosa text={c} />
             </button>
           ))}
-        {choice !== null && (
-          <p
-            role="status"
-            data-act-pass={right ? "" : undefined}
-            className="break-keep text-white/80 text-xs"
-          >
-            <KeepJosa
-              text={
-                right
-                  ? `맞아요! ${shown.why}`
-                  : (shown.retry ?? "아쉬워요. 그림을 다시 보고 골라 보세요.")
-              }
-            />
-          </p>
-        )}
+        <AnswerBox turn={choice}>
+          {choice !== null && (
+            <p
+              data-act-pass={right ? "" : undefined}
+              className="break-keep text-white/80 text-xs"
+            >
+              <KeepJosa
+                text={
+                  right
+                    ? `맞아요! ${shown.why}`
+                    : (shown.retry ?? "아쉬워요. 그림을 다시 보고 골라 보세요.")
+                }
+              />
+            </p>
+          )}
+        </AnswerBox>
       </div>
     </div>
   );

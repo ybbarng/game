@@ -85,7 +85,7 @@ async function openRoom(
     };
   };
   const sits = (seat: number) => host.lobby().seats[seat]?.kind === "guest";
-  return { net, host, join, connect, sits };
+  return { net, clock, host, join, connect, sits };
 }
 
 /** 친구 하나로 꽉 찬 오목 방 */
@@ -157,6 +157,31 @@ describe("앉지 못한 사람은 까닭을 듣는다", () => {
     expect(again.told).toEqual([]);
   });
 
+  it.each([
+    ["자리가 찼으면", false],
+    ["다른 사람과 게임을 시작했으면", true],
+  ])(
+    "대기실에서 끊긴 사이 %s 돌아온 사람은 자리가 없다는 말을 듣고 방장이 나갔다고 보지 않는다",
+    async (_name, starts) => {
+      const { net, clock, host, join, first, sits } = await fullRoom();
+      let hostLeft = 0;
+      first.guest.on("hostLeft", () => hostLeft++);
+      net.disconnect("first");
+      await until(() => !sits(1), "빈자리");
+      const other = join("other", 1);
+      await until(() => other.guest.seat !== null, "다른 사람");
+      if (starts) {
+        await host.start();
+        await until(() => other.guest.match !== null, "시작");
+      }
+      net.reconnect("first");
+      await until(() => first.told.length > 0, "답");
+      clock.advance(60_000);
+      expect(first.told).toEqual(["full"]);
+      expect(hostLeft).toBe(0);
+    },
+  );
+
   it("환영하기 전에 내보내면 그 사람은 내보냈다는 말을 듣는다", async () => {
     const { host, join, sits } = await openRoom();
     const sign = holdSigning(host);
@@ -221,13 +246,14 @@ describe("듣지 않는 거절", () => {
     expect(late.told).toEqual([]);
   });
 
-  it("이 방에 앉았던 화면은 방장이 서명했어도 듣지 않는다", async () => {
-    const { net, connect, first, sits } = await fullRoom();
+  it("이 방에서 게임을 시작한 화면은 방장이 서명했어도 듣지 않는다", async () => {
+    const { net, host, first } = await fullRoom();
+    await host.start();
+    await until(() => first.guest.match !== null, "시작");
     const checks = watchChecks(first.guest);
     net.disconnect("first");
-    await until(() => !sits(1), "빈자리");
-    connect("other").ask();
-    await until(() => sits(1), "다른 사람");
+    await until(() => host.lobby().seats[1]?.connected === false, "끊김");
+    (host as unknown as { guests: Map<number, unknown> }).guests.clear();
     net.reconnect("first");
     await until(() => checks.length > 0, "거절을 확인함");
     expect(checks).toEqual([false]);

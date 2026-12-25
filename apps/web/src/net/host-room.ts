@@ -15,7 +15,7 @@ import type {
 } from "@game/mighty-engine";
 import { botName } from "@/game/bot-names";
 import type { BotRunner } from "@/game/bot-runner";
-import type { RejectWhy } from "@/game/host";
+import { type RejectWhy, UNREADABLE_ACTION } from "@/game/host";
 import {
   botPlanOf,
   type GameKit,
@@ -37,6 +37,7 @@ import {
   type KitHostTable,
 } from "./fair-table";
 import { commit, deriveSeed, newSecret, tokenProof } from "./fairness";
+import { isWellFormed } from "./host-message-shape";
 import {
   type FairItem,
   type HostRestore,
@@ -75,6 +76,10 @@ import {
   untagFair,
 } from "./protocol";
 import { connectionFingerprints, randomId, type Transport } from "./transport";
+
+/** 행동의 모양인가(`type`이 글자인 객체). 나머지 칸은 엔진이 본다 */
+const isAction = (value: unknown): boolean =>
+  typeof (value as { type?: unknown } | null)?.type === "string";
 
 export interface HostRoomOptions<
   Rules = RuleSet,
@@ -588,10 +593,10 @@ export class HostRoom<
     this.subscribeGuests(match);
     this.watchEnd(match);
     this.watchClaims(match);
-    // 이 걸음으로 판이 끝난다고 약속하고 열쇠를 받던 중이면 그 걸음부터 한다.
-    const end = this.fair?.promised;
+    // 더미를 열거나 판을 끝내는 데 쓴다고 약속하고 열쇠를 받던 걸음이 있으면 그 걸음부터 한다.
+    const step = this.fair?.promised;
     const claimsFirst =
-      !!end && !match.resumePrepared(end.seat, end.action as ActionT);
+      !!step && !match.resumePrepared(step.seat, step.action as ActionT);
     if (!claimsFirst) match.refresh();
     // 발표했지만 기록에 들어가기 전에 새로고침한 청구 묶음을 다시 세운다
     for (const action of resumed.resume.waiting ?? [])
@@ -1790,8 +1795,11 @@ export class HostRoom<
           this.reject(guest, "끊긴 사이 컴퓨터가 대신 뒀어요.", tag);
           return;
         }
-        if (this.kit.guestMayAct && !this.kit.guestMayAct(message.action)) {
-          this.reject(guest, "할 수 없는 행동", tag);
+        if (
+          !isAction(message.action) ||
+          this.kit.guestMayAct?.(message.action) === false
+        ) {
+          this.reject(guest, UNREADABLE_ACTION, tag);
           return;
         }
         const result = this.match.submitAs(seat, message.action);
@@ -1807,7 +1815,7 @@ export class HostRoom<
       case "auditReport": {
         // 보낸 사람의 자리로 고쳐 적는다(남의 자리를 사칭하지 못하게).
         const seat = this.seatOf(from);
-        if (seat === null) return;
+        if (seat === null || !isWellFormed(message)) return;
         const report: AuditReport = {
           ...message,
           seat,

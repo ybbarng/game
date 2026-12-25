@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { presetRules, scoreRound } from "@game/mighty-engine";
+import { presetRules, type RuleSet, scoreRound } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { mightyRuleDiffs } from "./mighty-rule-diffs";
@@ -7,6 +7,7 @@ import {
   BOOL_GROUPS,
   DEAL_MISS_FIELDS,
   fieldText,
+  isShownInEditor,
   reverseRunOptions,
   scoringTerms,
 } from "./rule-fields";
@@ -46,6 +47,44 @@ describe("규칙 설정 화면", () => {
       "묻은 점수 카드는 야당 몫",
       "켜면 백런인지 따질 때, 주공이 바닥에 묻은 점수 카드의 장수를 야당이 이긴 턴 수에 더해요.",
     ]);
+  });
+
+  it("둘이 할 때 보이는 옵션은 없는 프렌드나 부를 수 없는 공약을 말하지 않는다", () => {
+    const wrong = (rules: RuleSet) =>
+      BOOL_GROUPS.flatMap((g) => g.fields)
+        .filter((f) => isShownInEditor(f.key, rules, rules))
+        .filter((f) => {
+          const { label, hint } = fieldText(f, rules.playerCount);
+          // 둘이 하는 판의 공약은 13까지다
+          return /프렌드|(?:[♠♥◆♣]|노기루다 |공약으로 )(?:1[4-9]|20)/.test(
+            `${label} ${hint ?? ""}`,
+          );
+        })
+        .map((f) => f.key);
+    expect(wrong(presetRules("standard5"))).toEqual(
+      expect.arrayContaining(["friend", "noKirudaAlways", "staticRun"]),
+    );
+    expect(wrong(presetRules("standard2"))).toEqual([]);
+  });
+
+  it("둘이 할 때 상대가 프렌드면 이긴 턴이 몇이든 오가는 돈이 없다", () => {
+    const money = (friend: number | null) =>
+      [3, 7, 13].map(
+        (tricks) =>
+          scoreRound({
+            rules: { ...presetRules("standard2"), friend: true },
+            goal: { kiruda: "S", score: 8 },
+            players: [0, 1],
+            declarer: 0,
+            friend,
+            noFriendDeclared: friend === null,
+            scoredBySeat: [tricks, 13 - tricks],
+            discardedPoints: 0,
+            money: [100, 100],
+          }).money[0],
+      );
+    expect(money(1)).toEqual([100, 100, 100]);
+    expect(new Set(money(null)).size).toBe(3);
   });
 
   it("둘이 하는 규칙에서 묻은 점수 카드는 켰을 때 백런에만 쓰인다", () => {

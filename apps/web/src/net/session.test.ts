@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { FairSaved } from "./guest-room";
+
 const prepareGroup = vi.fn(async () => ({}));
 vi.mock("@game/fair-play/group", () => ({ prepareGroup }));
 vi.mock("@/stats/track", () => ({ track: vi.fn() }));
 vi.mock("./transport", () => ({ joinBroadcast: vi.fn(() => ({})) }));
 
-const { loadSeatToken, openTransport, saveSeatToken } = await import(
-  "./session"
-);
+const { fairStoreFor, loadSeatToken, openTransport, saveSeatToken } =
+  await import("./session");
 
 const context = { role: "host", game: "omok" } as const;
 
@@ -52,6 +53,64 @@ describe("새로고침한 참가자가 탭에 남긴 자리", () => {
   it("방 코드가 같아도 방장이 다르면 지우고 새 손님으로 들어간다", () => {
     expect(loadSeatToken("k3m9x2", "ef56ab78")).toBeNull();
     expect(loadSeatToken("k3m9x2", "ab12cd34")).toBeNull();
+  });
+});
+
+describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
+  const place = (at: number) => ({
+    action: JSON.stringify({ type: "place", at }),
+    id: `3f9c1a7be2d04c58-${at}`,
+    screen: null,
+    saw: null,
+  });
+  const plain = (...at: number[]): FairSaved => ({
+    gameNo: 1,
+    snapshots: {},
+    sent: at.map(place),
+    rejections: [],
+  });
+  const store = () => fairStoreFor("k3m9x2");
+  /** 이제부터 `length` 글자까지만 저장된다 */
+  const limitTo = (length: number) => {
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key,
+      value,
+    ) {
+      if (value.length > length)
+        throw new DOMException("가득 참", "QuotaExceededError");
+      setItem.call(this, key, value);
+    });
+  };
+  beforeEach(() => {
+    sessionStorage.clear();
+    return () => vi.restoreAllMocks();
+  });
+
+  it("일반방은 맨 끝 행동과 남기지 못한 수만 남긴다", () => {
+    store().save(plain(112));
+    limitTo(JSON.stringify(plain(112, 97)).length);
+    store().save(plain(112, 97, 113));
+    expect(store().load()).toEqual({ ...plain(113), lost: 2 });
+  });
+
+  it("일반방은 그것도 남길 수 없으면 앞서 남긴 것을 지운다", () => {
+    store().save(plain(112));
+    limitTo(10);
+    store().save(plain(112, 97));
+    expect(store().load()).toBeNull();
+  });
+
+  it("암호화방은 앞서 남긴 열쇠를 그대로 둔다", () => {
+    const fair = {
+      ...plain(1),
+      snapshots: { 1: {} },
+    } as unknown as FairSaved;
+    store().save(fair);
+    limitTo(10);
+    store().save({ ...fair, sent: [place(1), place(2)] });
+    expect(store().load()).toEqual(fair);
   });
 });
 

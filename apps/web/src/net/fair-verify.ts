@@ -41,7 +41,13 @@ export interface FairReplayGame {
     /** 게임 중 받은 화면(JSON). 받은 화면으로만 누구 탓인지 가려지는 부정(마이티 프렌드 숨기기)에 쓴다 */
     seen?: readonly string[],
   ):
-    | { ok: true; states: { roundNumber: number }[]; upTo: number }
+    | {
+        ok: true;
+        states: { roundNumber: number }[];
+        upTo: number;
+        /** 다시 계산한 데까지에서 확인하지 못한 것 */
+        unchecked?: string;
+      }
     | { ok: false; index: number; seat: number | null; reason: string };
   viewOf(state: unknown, seat: number): unknown;
   realAction(action: unknown, cards: ReadonlyMap<number, unknown>): unknown;
@@ -564,6 +570,7 @@ export async function verifyFairLog(
     if (!verdict.ok) return verdict;
     unchecked = joinUnchecked(unchecked, verdict.unchecked);
   }
+  unchecked = joinUnchecked(unchecked, checked.unchecked);
 
   if (!input.inFlight) {
     const { rejections = [] } = input;

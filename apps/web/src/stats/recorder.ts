@@ -19,7 +19,7 @@ export interface StatsTarget {
   people?: () => readonly string[];
   /**
    * 온라인 참가자: 이 기기의 게임 끝 검증 결과가 나올 때까지 내 기록에 넣지 않고 기다린다(stats/pending.ts).
-   * 통과하면 넣고, 실패하면(무효 게임) 버린다. 방장·혼자 하기는 이 기기가 엔진이라 바로 넣는다
+   * 통과하면 다시 계산한 값으로 넣고, 실패하면(무효 게임) 버린다. 방장·혼자 하기는 이 기기가 엔진이라 바로 넣는다
    */
   hold?: boolean;
 }
@@ -36,6 +36,11 @@ export class StatsRecorder<View, Event> {
   constructor(
     private readonly spec: KitStats<View, Event>,
     private readonly target: StatsTarget,
+    /** 기록을 내 기록 대신 여기에 준다(검증한 기록을 다시 돌릴 때, `checkedStats`) */
+    private readonly sink?: {
+      round(record: RoundRecord): void;
+      game(record: GameRecord): void;
+    },
   ) {}
 
   /** 같이 한 사람이 있으면 `with` 칸 */
@@ -45,12 +50,14 @@ export class StatsRecorder<View, Event> {
   }
 
   private putRound(record: RoundRecord): void {
-    if (this.target.hold) holdRound(this.target.key, record);
+    if (this.sink) this.sink.round(record);
+    else if (this.target.hold) holdRound(this.target.key, record);
     else addRound(record);
   }
 
   private putGame(record: GameRecord): void {
-    if (this.target.hold) holdGame(this.target.key, record);
+    if (this.sink) this.sink.game(record);
+    else if (this.target.hold) holdGame(this.target.key, record);
     else addGame(record);
   }
 

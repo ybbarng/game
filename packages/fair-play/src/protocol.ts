@@ -2,6 +2,7 @@ import { HWATU_DECK } from "@game/hwatu";
 import { type Card, fullDeck } from "@game/mighty-engine";
 import { obj, subj } from "@game/mighty-engine/josa";
 
+import type { ChainWire } from "./device";
 import type { KeyProof } from "./proof";
 import {
   combine,
@@ -72,6 +73,13 @@ export interface PartySnapshot {
   handed?: [number, number, string, KeyProof?][];
   /** 계산해 보낸 섞기 사슬 차례(`round:stage:index`). 새로고침 뒤 이것만 다시 계산하지 않는다 */
   sent?: string[];
+  /**
+   * 마지막으로 보낸 내 사슬 결과(모두에게 보낸 메시지 그대로). 나가기 전에 탭이 닫혔을 수 있어 새로고침 뒤 다시 보낸다.
+   * 가장 늦게 섞은 판에만 있다
+   */
+  chain?: ChainWire;
+  /** 판 도중에 내가 열쇠를 모두에게 공개한 자리(낸 카드 등, 예전 판이 남긴 것에는 없다). 새로고침 뒤 다시 공개한다 */
+  revealed?: number[];
   id: number;
   passes: [string, string][];
   slotKeys: [number, string][];

@@ -17,6 +17,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { AnswerBox } from "@/components/AnswerBox";
 import { KeepJosa } from "@/components/KeepJosa";
 import { RichText } from "@/components/tutorial/RichText";
 import { paced } from "@/game/settings";
@@ -288,7 +289,8 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
   const boards = useMemo(() => replayBoards(start, moves), [start, moves]);
   const [frame, setFrame] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
-  const [miss, setMiss] = useState(false);
+  // 잇달아 틀린 횟수
+  const [miss, setMiss] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const board = boards[frame] ?? start;
   const asking = !!guess && frame === guess.at && picked === null;
@@ -312,17 +314,17 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
   const play = (m: Move) => {
     if (!expected || !myTurn) return;
     if (m.from !== expected.from || m.to !== expected.to) {
-      setMiss(true);
+      setMiss((n) => n + 1);
       return;
     }
-    setMiss(false);
+    setMiss(0);
     setSelected(null);
     setFrame((f) => f + 1);
   };
   const restart = () => {
     setFrame(0);
     setSelected(null);
-    setMiss(false);
+    setMiss(0);
     setPicked(null);
   };
 
@@ -385,27 +387,31 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
           <RichText text={guess.ask} />
         </p>
       )}
-      {guess && result && (
-        <div
-          className={cn(
-            "w-full rounded-xl p-2 text-sm leading-relaxed",
-            right ? "bg-emerald-500/15" : "bg-rose-500/15",
-          )}
-          data-guess-result={right ? "right" : "wrong"}
-        >
-          <p className="font-semibold">
-            {right ? "맞아요!" : `정답은 ${copula(guess.answer)}.`}
+      <AnswerBox turn={picked} className="w-full">
+        {guess && result && (
+          <div
+            className={cn(
+              "rounded-xl p-2 text-sm leading-relaxed",
+              right ? "bg-emerald-500/15" : "bg-rose-500/15",
+            )}
+            data-guess-result={right ? "right" : "wrong"}
+          >
+            <p className="font-semibold">
+              {right ? "맞아요!" : `정답은 ${copula(guess.answer)}.`}
+            </p>
+            <p className="opacity-85">
+              <RichText text={guess.why} />
+            </p>
+          </div>
+        )}
+      </AnswerBox>
+      <AnswerBox turn={miss}>
+        {miss > 0 && (
+          <p className="text-rose-200 text-sm" data-follow-miss>
+            이 예시에서 두는 수가 아니에요. 초록 고리를 보세요.
           </p>
-          <p className="opacity-85">
-            <RichText text={guess.why} />
-          </p>
-        </div>
-      )}
-      {miss && (
-        <p className="text-rose-200 text-sm" data-follow-miss>
-          이 예시에서 두는 수가 아니에요. 초록 고리를 보세요.
-        </p>
-      )}
+        )}
+      </AnswerBox>
       <div className="flex w-full flex-col gap-1.5 text-sm">
         {notes.map((i) => (
           <p
@@ -456,7 +462,8 @@ export function FollowScene({ scenario }: { scenario: JanggiScene }) {
   const boards = useMemo(() => replayBoards(start, moves), [start, moves]);
   const [frame, setFrame] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
-  const [miss, setMiss] = useState(false);
+  // 잇달아 틀린 횟수
+  const [miss, setMiss] = useState(0);
   const [help, setHelp] = useState<"none" | "piece" | "move">("none");
   const board = boards[frame] ?? start;
   const done = frame >= moves.length;
@@ -471,10 +478,10 @@ export function FollowScene({ scenario }: { scenario: JanggiScene }) {
   const play = (m: Move) => {
     if (!expected) return;
     if (m.from !== expected.from || m.to !== expected.to) {
-      setMiss(true);
+      setMiss((n) => n + 1);
       return;
     }
-    setMiss(false);
+    setMiss(0);
     setHelp("none");
     // 내 수 다음 한 수는 저절로 둔다.
     setFrame((f) => Math.min(moves.length, f + (f + 1 < moves.length ? 2 : 1)));
@@ -507,11 +514,13 @@ export function FollowScene({ scenario }: { scenario: JanggiScene }) {
           ? `끝까지 따라 두었어요! 내 수 ${myCount}개`
           : `내 수 ${myDone + 1}/${myCount} · 초 차례예요`}
       </p>
-      {miss && (
-        <p className="text-rose-200 text-sm" data-follow-miss>
-          이 수순에서 두는 수가 아니에요. 「힌트」를 눌러 보세요.
-        </p>
-      )}
+      <AnswerBox turn={miss}>
+        {miss > 0 && (
+          <p className="text-rose-200 text-sm" data-follow-miss>
+            이 수순에서 두는 수가 아니에요. 「힌트」를 눌러 보세요.
+          </p>
+        )}
+      </AnswerBox>
       <div className="flex w-full flex-col gap-1.5 text-sm">
         {shownNotes.map(({ i, text }) => (
           <p key={i} className="leading-relaxed opacity-85">
@@ -545,7 +554,7 @@ export function FollowScene({ scenario }: { scenario: JanggiScene }) {
           disabled={frame === 0}
           onClick={() => {
             setFrame(0);
-            setMiss(false);
+            setMiss(0);
             setHelp("none");
           }}
           className={buttonClass}
