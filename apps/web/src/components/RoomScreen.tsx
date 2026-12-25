@@ -402,6 +402,7 @@ export function RoomScreen<
         : `${who}: ${result.reason ?? "알 수 없는 문제"}`;
       if (failure) useStore.setState({ invalid: failure });
       else useFairBar.setState({ unchecked: auditCaveat(result) });
+      useFairBar.setState({ folds: result.folds ?? null });
       const gameNo = session.guest?.gameNo ?? 1;
       // 방장이 나간 것으로 봤던 결과는 이번 결과로 바꾼다(그 뒤 새로고침해 돌아왔어도 남은 표시를 지운다).
       takeBackHostLeft(roomGameKey(roomCode, gameNo));
@@ -564,6 +565,7 @@ export function RoomScreen<
           ...(saved?.startFacts !== undefined
             ? { startFacts: saved.startFacts }
             : {}),
+          ...(saved?.folds ? { folds: saved.folds } : {}),
           ...(hostKey ? { hostFingerprint: hostKey } : {}),
           fairStore: fairStoreFor(roomCode),
         });
@@ -576,6 +578,7 @@ export function RoomScreen<
             token,
             secret: guest.secret,
             startFacts: guest.keptStart,
+            folds: guest.folds,
             host: hostKey,
           }),
         );

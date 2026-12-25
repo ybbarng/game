@@ -36,6 +36,8 @@ export interface AuditOutcome {
   reason?: string;
   unchecked?: string;
   midway?: true;
+  /** 이 게임 전에 접은 횟수(`foldTally`). 내 결과에만 있다 */
+  folds?: string;
 }
 
 /** 확인하지 못한 까닭들을 한 글로 잇는다. 하나도 없으면 undefined */
@@ -68,8 +70,9 @@ export const saidBy = (reason: string): string => `「${reason}」`;
 export function auditChatText(
   who: string,
   own: boolean,
-  result: AuditOutcome,
+  { folds, ...result }: AuditOutcome,
 ): string {
+  if (own && folds) return `${auditChatText(who, own, result)} ${folds}`;
   const { ok, midway } = result;
   const told = own ? (text: string) => text : saidBy;
   const reason = told(result.reason ?? "");
