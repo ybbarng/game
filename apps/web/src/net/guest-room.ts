@@ -751,6 +751,11 @@ export class GuestRoom<
   private kicked = false;
   /** 방장이 방을 닫는다고 알렸다 */
   private hostClosed = false;
+  /**
+   * 자리는 없지만 다음 게임에 부르겠다고 한 방장 연결. 환영을 받지 못해 `hostId`가 없어도, 방장이 나가면 나간 것을 알린다.
+   * 없으면 null
+   */
+  private callerId: string | null = null;
   /** 방장이 나간 것으로 봤다(`hostLeft`). 그 뒤에 돌아와 환영하면 푼다 */
   private hostGone = false;
   /** 내가 방을 나갔다(내보내진 것도) */
@@ -1320,7 +1325,8 @@ export class GuestRoom<
       // 끊긴 것을 알아채기 전에 보낸 것도 닿지 않았을 수 있다.
       const seat = this.seatOfPeer(peerId);
       if (seat) this.missed.unlinked(seat);
-      if (peerId !== this.hostId) return;
+      if (peerId !== this.hostId && peerId !== this.callerId) return;
+      this.callerId = null;
       this.hostId = null;
       this.hostPlaying = false;
       this.sentHere = false;
@@ -2050,6 +2056,16 @@ export class GuestRoom<
    */
   private foundIncident: Incident | null = null;
 
+  /** 이 게임에서 내 기기가 찾은 부정의 까닭. 새로고침한 뒤 아직 이어 하지 않았으면 탭에 남긴 것을 본다 */
+  private get foundProblem(): string | null {
+    return (this.foundIncident ?? this.savedIncident())?.reason ?? null;
+  }
+
+  /** 끝 기록을 받고 아직 그 결과를 알리지 않았다 */
+  private get checkingEnd(): boolean {
+    return !this.audited && (this.endHeard || this.earlyEnd !== null);
+  }
+
   /** 내 기기가 부정을 찾았다: 모두에게 알리고 화면에 표시한다 */
   private raiseIncident(incident: Incident): void {
     if (this.seat === null) return;
@@ -2580,13 +2596,21 @@ export class GuestRoom<
         this.wentOffline = false;
         this.hostGone = false;
         this.lastHostId = from;
+        this.callerId = null;
         // 방은 한 판 더로 뒤 게임을 하고 있다(기록 열쇠·멘탈 포커 꼬리표가 그 게임 것).
         if (
           typeof message.gameNo === "number" &&
           message.gameNo > this.gameNo &&
           this.match === null &&
-          this.rematching === null
+          this.rematching === null &&
+          // 받은 끝 기록을 확인하는 중이면 그 결과를 알린 뒤에 넘어간다.
+          !this.checkingEnd
         ) {
+          // 지우기 전에, 떠나는 게임에서 찾은 문제부터 그 게임의 결과로 알린다. 시작을 들은 값(`startFacts`)은 지우지 않아,
+          // 끝을 보지 못한 게임은 전처럼 다음 시작이나 한 판 더에서 본다.
+          const problem = entering ? null : this.foundProblem;
+          if (problem && !this.audited)
+            this.report({ ok: false, reason: problem });
           this.gameNo = message.gameNo;
           // 새로고침해 처음 들어왔으면 탭에 남긴 것이 이 게임의 것일 수 있다. 그 앞에 다른 참가자에게 받은 것만 버린다.
           if (entering) this.fairEarly.length = 0;
@@ -2643,7 +2667,7 @@ export class GuestRoom<
         break;
       }
       case "closed":
-        if (from !== this.hostId) return;
+        if (from !== this.hostId && from !== this.callerId) return;
         this.hostClosed = true;
         break;
       case "full": {
@@ -2658,8 +2682,10 @@ export class GuestRoom<
         await this.removedByHost(REMOVED.leftBehind);
         // 그사이 방장이 불러 다시 청했으면(`comeBack`) 그 답을 따른다.
         if (this.nonces.get(from) !== asked) return;
-        for (const l of this.listeners.full)
-          l(message.again === true && this.token !== null);
+        const again = message.again === true && this.token !== null;
+        // 확인하는 사이 이미 끊겼으면 부를 방장이 없다. 다시 이어지면 새로 청해 또 듣는다.
+        this.callerId = again && this.peers.has(from) ? from : null;
+        for (const l of this.listeners.full) l(this.callerId !== null);
         break;
       }
       case "comeBack":
@@ -3103,7 +3129,7 @@ export class GuestRoom<
       : unfinished && !this.audited
         ? "방장이 판 끝 기록을 공개하지 않고 새 게임을 시작했어요."
         : folded
-          ? (this.startProblem ?? this.foundIncident?.reason ?? null)
+          ? (this.startProblem ?? this.foundProblem)
           : null;
     if (problem) this.report({ ok: false, reason: problem });
     // 내가 없던 게임이면 앞서 센 것을 그대로 둔다.
@@ -3156,8 +3182,8 @@ export class GuestRoom<
     this.screenQueue.length = 0;
     this.firstRound = null;
     this.resumedFair = false;
-    // 판 번호·판 끝·끝 화면도 게임 단위다. 앞 게임 검증(`auditTask`)은 위에서 끝났고, 바꿔 넣으므로 그 검증이
-    // 받은 값은 앞 게임 것 그대로다.
+    // 판 번호·판 끝·끝 화면도 게임 단위다. 바꿔 넣으므로 앞 게임 검증이 받은 값은 앞 게임 것 그대로다. 부르는 쪽은 그
+    // 검증(`auditTask`)이 끝난 뒤에 지운다.
     this.hostRounds = GuestRoom.freshHostRounds();
     this.lastHostView = undefined;
     this.restoredSent = [];

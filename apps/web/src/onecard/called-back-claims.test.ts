@@ -14,7 +14,7 @@ import { holdReveal, hostSeesAnswer, resultOf } from "@/net/fold-start-fixture";
 import { type AuditResult, GuestRoom, START_UNHEARD } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { roomRandom } from "@/net/room-random-fixture";
-import { MemoryNetwork } from "@/net/transport";
+import { MemoryNetwork, type Transport } from "@/net/transport";
 
 import { onecardBotFor, toKitBot } from "./bots";
 import { onecardKit } from "./kit";
@@ -93,6 +93,22 @@ async function openTable() {
   return { net, clock, host, stays, late, audits, troubles, play };
 }
 
+/** 이 참가자가 내는 새 약속이 방장에게 닿지 않는다. `stop`을 부르면 그 뒤에 내는 것은 닿는다 */
+function holdRecommit({ transport }: { transport: Transport }) {
+  const send = transport.send.bind(transport);
+  let sent = false;
+  transport.send = (message, to) => {
+    if ((message as { t?: string }).t === "recommit") sent = true;
+    else send(message, to);
+  };
+  return {
+    sent: () => sent,
+    stop: () => {
+      transport.send = send;
+    },
+  };
+}
+
 it("첫 게임에 늦어 자리를 잃은 친구", async () => {
   const table = await openTable();
   const { host, clock, late, troubles, play } = table;
@@ -117,19 +133,20 @@ it("첫 게임에 늦어 자리를 잃은 친구", async () => {
 });
 
 it("한 판 더에 늦어 자리를 잃은 친구", async () => {
-  const { net, clock, host, stays, late, troubles, play } = await openTable();
+  const { clock, host, stays, late, troubles, play } = await openTable();
   expect(await resultOf(host.start())).toBe("시작");
   await until(() => late.guest.match !== null, "첫 화면");
   await play();
   await until(() => late.audits.length === 1, "첫 게임 검증");
-  net.disconnect("b", "both");
-  const again = resultOf(host.rematch());
-  await until(() => stays.gameNo === 2, "한 판 더");
-  clock.advance(31_000);
-  expect(await again).toBe("시작");
+  // 이어진 채 앞 게임을 확인했지만 새 약속이 제때 닿지 않는다
   let full = 0;
   late.guest.on("full", () => full++);
-  net.reconnect("b");
+  const recommit = holdRecommit(late.guest);
+  const again = resultOf(host.rematch());
+  await until(() => stays.gameNo === 2 && recommit.sent(), "한 판 더");
+  clock.advance(31_000);
+  expect(await again).toBe("시작");
+  recommit.stop();
   await until(() => full === 1, "자리 없음");
   await play();
 

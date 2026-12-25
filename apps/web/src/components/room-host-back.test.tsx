@@ -175,6 +175,11 @@ describe("방 화면: 대기실에서 방장과 끊기면", () => {
     transport.send({ t: "full", ...(again ? { again } : {}) }, "guest");
     await until(() => screen.queryByText(/자리가 다 찼거나/) !== null, "거절");
     expect(screen.queryByText(/다시 앉을 수 있어요/) !== null).toBe(again);
+    host.close();
+    await until(
+      () => screen.queryByText(/다시 앉을 수 있어요/) === null,
+      "안내를 내림",
+    );
   });
 
   it("내 인터넷이 끊긴 것이면 방장이 나갔다고 하지 않는다", async () => {

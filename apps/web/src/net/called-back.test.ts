@@ -1,5 +1,6 @@
 // @vitest-environment node
 // 새 게임에 함께하지 못해 자리를 잃은 친구가, 방장이 한 판 더를 누르면 다시 앉는다
+import { presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -51,6 +52,49 @@ describe("시작에 늦어 자리를 잃은 친구", () => {
     late.leave();
     expect(await resultOf(room.host.rematch())).toBe("시작");
     expect(seatKinds(room)[2]).toBe("bot");
+  });
+
+  describe("끊겼다 돌아와 자리가 없다는 말만 들었을 때", () => {
+    /** 이 방의 자리도 방장도 모르고, 다음 게임에 부른다는 말만 들었다 */
+    async function onlyRefused() {
+      const { room, late, reveal } = await startedWithout(false);
+      reveal.send();
+      const left: string[] = [];
+      late.on("hostLeft", (why) => left.push(why));
+      const full: boolean[] = [];
+      late.on("full", (again) => full.push(again));
+      room.net.disconnect("b", "both");
+      room.net.reconnect("b");
+      await until(() => full.length === 1);
+      expect(full).toEqual([true]);
+      return { room, late, left, full };
+    }
+
+    it("방장이 방을 닫으면 나갔다고 알린다", async () => {
+      const { room, left } = await onlyRefused();
+      room.host.close();
+      await until(() => left.length > 0);
+      expect(left).toEqual(["left"]);
+    });
+
+    it("방장과 끊긴 채 다시 이어지지 않으면 나갔다고 알린다", async () => {
+      const { room, late, left } = await onlyRefused();
+      const states: string[] = [];
+      late.on("connection", (state) => states.push(state));
+      room.net.disconnect("b", "both");
+      await until(() => states.includes("reconnecting"));
+      for (let i = 0; i < 60; i++) room.clock.advance(1_000);
+      expect(left).toEqual(["left"]);
+    });
+
+    it("다시 이어지면 나갔다고 하지 않고 또 듣는다", async () => {
+      const { room, left, full } = await onlyRefused();
+      room.net.disconnect("b", "both");
+      room.net.reconnect("b");
+      await until(() => full.length === 2);
+      for (let i = 0; i < 60; i++) room.clock.advance(1_000);
+      expect({ full, left }).toEqual({ full: [true, true], left: [] });
+    });
   });
 
   it("내보낸 사람은 연결이 남아 있어도 부르지 않는다", async () => {
@@ -127,6 +171,21 @@ describe("한 판 더에 늦어 자리를 잃은 친구", () => {
     await until(() => heard.length > 0);
     expect(heard).toEqual([{ ok: true }]);
   });
+});
+
+it("방장이 인원을 줄여 자리를 잃은 친구도 다음 게임에 부른다고 듣고, 부르면 청한다", async () => {
+  const room = await openRoom();
+  const late = await room.join("b", "영희");
+  const full: boolean[] = [];
+  late.on("full", (again) => full.push(again));
+  room.host.setRules(presetRules("standard2"));
+  await until(() => full.length === 1);
+  expect(full).toEqual([true]);
+  await room.start();
+  await room.end();
+  expect(await resultOf(room.host.rematch())).toBe("시작");
+  await until(() => full.length === 2);
+  expect(full).toEqual([true, true]);
 });
 
 describe("첫 판을 함께 섞는 게임", () => {

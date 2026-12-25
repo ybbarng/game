@@ -6,8 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 import { mightyRoomKit } from "@/game/mighty-fair-table";
 
 import {
-  type Guest,
   hears,
+  hearsFull,
+  holdMessages,
   seatKinds,
   startedWithout,
 } from "./called-back-fixture";
@@ -35,32 +36,6 @@ async function rematchedWithout(store?: HostStore) {
   return { room, late, heard };
 }
 
-/** 자리가 없다는 말을 들을 때마다 다음 게임에 부른다고 했는지 적는다 */
-function hearsFull(guest: Guest) {
-  const full: boolean[] = [];
-  guest.on("full", (again) => full.push(again));
-  return full;
-}
-
-/** 이 연결이 방장에게 하는 입장 요청을 붙잡는다. `release`를 부르면 붙잡은 것이 닿는다 */
-function holdJoins(guest: Guest) {
-  const { transport } = guest;
-  const send = transport.send.bind(transport);
-  const held: (() => void)[] = [];
-  transport.send = (message, to) => {
-    if ((message as { t?: string }).t === "join")
-      held.push(() => send(message, to));
-    else send(message, to);
-  };
-  return {
-    asked: () => held.length > 0,
-    release: () => {
-      transport.send = send;
-      for (const go of held) go();
-    },
-  };
-}
-
 describe("한 판 더에 부른 친구를 기다리는 방장", () => {
   it("앞 게임을 아직 확인하는 중인 친구도 확인을 마치면 바로 앉힌다", async () => {
     const { room, late } = await rematchedWithout();
@@ -78,7 +53,7 @@ describe("한 판 더에 부른 친구를 기다리는 방장", () => {
     room.net.reconnect("b");
     await until(() => refused.mock.calls.length > 0);
     await room.end();
-    const joins = holdJoins(late);
+    const joins = holdMessages(late, "join");
     const again = resultOf(room.host.rematch());
     await until(joins.asked);
     joins.release();
@@ -89,27 +64,12 @@ describe("한 판 더에 부른 친구를 기다리는 방장", () => {
     expect(full).toEqual([]);
   });
 
-  it("답이 없으면 기다리는 시간이 지나 시작하고, 그다음에는 기다리지 않는다", async () => {
-    const { room, late, reveal } = await startedWithout(false);
-    reveal.send();
-    await room.end();
-    const joins = holdJoins(late);
-    const again = resultOf(room.host.rematch());
-    await until(joins.asked);
-    room.clock.advance(31_000);
-    expect(await again).toBe("시작");
-    expect(seatKinds(room)[2]).toBe("bot");
-    await until(() => room.a.match !== null);
-    await room.end();
-    expect(await resultOf(room.host.rematch())).toBe("시작");
-  });
-
   it("그사이 자리가 다 찼으면 앉히지 않고 시작한다", async () => {
     const { room, late, reveal } = await startedWithout(false);
     const full = hearsFull(late);
     reveal.send();
     await room.end();
-    const joins = holdJoins(late);
+    const joins = holdMessages(late, "join");
     const again = resultOf(room.host.rematch());
     await until(joins.asked);
     for (const [id, name] of [

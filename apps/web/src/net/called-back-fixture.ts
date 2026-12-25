@@ -17,6 +17,31 @@ export function hears(guest: Guest) {
   return heard;
 }
 
+/** 자리가 없다는 말을 들을 때마다 다음 게임에 부른다고 했는지 적는다 */
+export function hearsFull(guest: Guest) {
+  const full: boolean[] = [];
+  guest.on("full", (again) => full.push(again));
+  return full;
+}
+
+/** 이 연결이 방장에게 하는 입장 요청(또는 새 약속)을 붙잡는다. `release`를 부르면 붙잡은 것이 닿는다 */
+export function holdMessages({ transport }: Guest, kind: "join" | "recommit") {
+  const send = transport.send.bind(transport);
+  const held: (() => void)[] = [];
+  transport.send = (message, to) => {
+    if ((message as { t?: string }).t === kind)
+      held.push(() => send(message, to));
+    else send(message, to);
+  };
+  return {
+    asked: () => held.length > 0,
+    release: () => {
+      transport.send = send;
+      for (const go of held) go();
+    },
+  };
+}
+
 /** 영희의 비밀 값이 늦어, 철수와만 시작한 방 */
 export async function startedWithout(fair: boolean) {
   const room = await openRoom({ fair });
