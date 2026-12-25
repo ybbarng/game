@@ -21,6 +21,7 @@ import {
   restoreHostIdentity,
 } from "@/net/identity";
 import { raceClock } from "@/net/race/race-session";
+import { holdRoom, type RoomHold } from "@/net/room-hold";
 import { inviteUrl, isLocalNet } from "@/net/session";
 import { joinBroadcast, randomId, type Transport } from "@/net/transport";
 import { KindPicker } from "../components/KindPicker";
@@ -54,7 +55,7 @@ import {
   ROOM_SIZES,
   TIME_LIMIT_SEC,
 } from "./room";
-import { sessionSeatStore } from "./seat";
+import { hostSeatStore, isLatestHost, sessionSeatStore } from "./seat";
 import {
   FORMAT_LABELS,
   type MatchFormat,
@@ -134,6 +135,14 @@ function rememberHosting(room: string): void {
   }
 }
 
+function forgetHosting(): void {
+  try {
+    sessionStorage.removeItem(HOSTING_KEY);
+  } catch {
+    // 저장소를 쓸 수 없으면 남은 것도 없다
+  }
+}
+
 /**
  * 방장 방 열쇠(ECDSA P-256, `net/identity.ts`). 방을 열 때 만들어 개인 열쇠를 이 탭(sessionStorage)에 남기고, 새로 고치면
  * 같은 열쇠로 되살린다. 지문은 초대 링크(`f`)에 실려, 방장이 새로 고친 뒤 옛 링크로 처음 들어온 사람이 새 연결을 방장으로
@@ -209,14 +218,26 @@ export function CubeOnlineApp() {
     setRoomCode(code ?? hosted ?? randomId(16));
     setPhone(touchOnly());
   }, []);
-  useEffect(
-    () => () => {
-      roomRef.current?.dispose();
-      transportRef.current?.leave();
+  /** 이 탭이 잡은 방(방장). 방 하나는 한 탭에서만 연다 */
+  const holdRef = useRef<RoomHold | null>(null);
+  /** 화면을 떠났다. 여는 중이던 방은 열지 않는다 */
+  const left = useRef(false);
+  const close = useRef(() => {
+    roomRef.current?.dispose();
+    roomRef.current = null;
+    transportRef.current?.leave();
+    transportRef.current = null;
+    holdRef.current?.release();
+    holdRef.current = null;
+  }).current;
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      close();
       useChat.getState().reset();
-    },
-    [],
-  );
+    };
+  }, [close]);
 
   const isHost = roomFromUrl === null;
 
@@ -225,11 +246,27 @@ export function CubeOnlineApp() {
     setPlayerName(trimmed);
     setPhase("connecting");
     if (!isHost) rememberJoined(roomCode);
-    else rememberHosting(roomCode);
     try {
+      const hold = isHost ? await holdRoom(roomCode) : null;
+      if (left.current) return hold?.release();
+      if (isHost && !(hold && isLatestHost(roomCode))) {
+        // 다른 탭이 연 방이거나 다른 탭에서 더 나아간 방이다. 이 탭에서는 새 방을 만든다.
+        hold?.release();
+        forgetHosting();
+        setHostResume(null);
+        setRoomCode(randomId(16));
+        setPhase("name");
+        return;
+      }
+      holdRef.current = hold;
+      if (isHost) rememberHosting(roomCode);
       const hostKey = isHost ? await roomKey(roomCode) : undefined;
       const transport = await connect(roomCode, isHost);
+      if (left.current) return transport.leave();
       transportRef.current = transport;
+      hold?.leaveWhenLost(transport);
+      // 되살아나면 새로고침한다.
+      if (hold?.lost) return;
       useChat.getState().reset();
       const r = new CubeRoom({
         transport,
@@ -239,7 +276,7 @@ export function CubeOnlineApp() {
         ...(!isHost && keyFromUrl ? { hostFingerprint: keyFromUrl } : {}),
         ...(hostKey ? { hostKey } : {}),
         // 방장·손님 모두 자리를 남기고 되찾는다(방장은 손님마다 방장 자리 증명을 확인받는다, docs/47 9-11)
-        seat: sessionSeatStore(roomCode),
+        seat: hold ? hostSeatStore(roomCode, hold) : sessionSeatStore(roomCode),
         name: trimmed,
         // 방장: 처음 방 크기는 내 지금 크기(손님은 방 크기를 따르고 지금 크기를 바꾸지 않는다, docs/47 16-28)
         ...(isHost ? { settings: initialRoomSettings(loadCurrentSize()) } : {}),
@@ -360,10 +397,7 @@ export function CubeOnlineApp() {
           <RoomError
             error={null}
             onRetry={() => {
-              roomRef.current?.dispose();
-              roomRef.current = null;
-              transportRef.current?.leave();
-              transportRef.current = null;
+              close();
               setRoom(null);
               void enter();
             }}

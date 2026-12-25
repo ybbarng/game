@@ -1,6 +1,12 @@
 import { sha256Hex } from "@game/baseball-engine";
 
 import type { RaceResume } from "@/net/race/types";
+import {
+  behind,
+  numbering,
+  type TabNumber,
+  writeNumber,
+} from "@/net/room-number";
 
 /**
  * 새로고침 뒤 대결 자리 되찾기(docs/47 9-11).
@@ -101,6 +107,52 @@ export function sessionSeatStore(room: string): SeatStore {
       } catch {
         // 남기지 못하면 새로고침 때 새 손님으로 들어간다
       }
+    },
+  };
+}
+
+const numberKey = (room: string) => `cube.online.no.${room}`;
+
+function tabNumber(room: string): TabNumber {
+  try {
+    return JSON.parse(sessionStorage.getItem(numberKey(room)) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+/** 이 탭에 남긴 것으로 방장 자리를 이어 가도 되는가(탭을 복제했으면 마지막으로 남긴 탭만). 방을 잡은 뒤에 본다 */
+export function isLatestHost(room: string): boolean {
+  return !behind(room, tabNumber(room));
+}
+
+/**
+ * 방장이 남기는 곳. 남길 때마다 번호를 매겨 마지막으로 남긴 탭만 방을 이어 간다. `hold`를 잃었으면(`RoomHold.lost`)
+ * 남긴 것을 고치지 않는다
+ */
+export function hostSeatStore(
+  room: string,
+  hold: { readonly lost: boolean },
+): SeatStore {
+  const seats = sessionSeatStore(room);
+  const nextNumber = numbering(room, () => tabNumber(room));
+  /** 마지막에 남기지 못한 것. 있는 동안은 옛 번호로 두어, 지난 진행으로 되돌아가지 않고 새 방을 만든다 */
+  const unsaved = new Set<SeatKey>();
+  return {
+    get: seats.get,
+    set(k, value) {
+      if (hold.lost) return;
+      seats.set(k, value);
+      if (seats.get(k) === value) unsaved.delete(k);
+      else unsaved.add(k);
+      const number = nextNumber();
+      try {
+        if (unsaved.size === 0)
+          sessionStorage.setItem(numberKey(room), JSON.stringify(number));
+      } catch {
+        // 번호를 남기지 못해도 옛 번호로 남는다.
+      }
+      writeNumber(room, number.no);
     },
   };
 }
