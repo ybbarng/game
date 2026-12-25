@@ -97,14 +97,17 @@ const hpOf = async (page: Page, id: string) =>
       .getAttribute("data-cube-hp-value"),
   );
 
+/**
+ * 판이 끝나 순위표가 나올 때까지 감는다. 상자가 아직 없을 수 있어 속성을 읽지 않고 있는지를 센다. 느린 기기에서 감을
+ * 때마다 컴퓨터가 한 수만 두어도 제한 시간 전에 끝난다
+ */
 async function finalResult(page: Page) {
-  const result = page.locator("[data-cube-result]");
-  await fastForwardUntil(
-    page,
-    async () => (await result.getAttribute("data-cube-result")) === "final",
-    { step: 1_000, timeout: 90_000 },
-  );
-  return result;
+  const final = page.locator('[data-cube-result="final"]');
+  await fastForwardUntil(page, async () => (await final.count()) > 0, {
+    step: 1_000,
+    timeout: 90_000,
+  });
+  return final;
 }
 
 /** 큐브 칸이 화면 안에 다 들어온다(1280×720, 휴대폰 가로) */

@@ -6,6 +6,7 @@ import type {
   LateView,
   PartySnapshot,
   SeededTestRandom,
+  ToldQuery,
 } from "@game/fair-play";
 import {
   type Clock,
@@ -32,6 +33,12 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import { stoppedView } from "@/game/stopped-view";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
+import {
+  HOST_LEFT_UNREAD,
+  type HostLeft,
+  joinUnchecked,
+  OWN_OFFLINE_UNREAD,
+} from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
 import type { ClaimsResolved } from "./claim";
 import { ClaimHub, type ScreenArrival } from "./claim-hub";
@@ -79,7 +86,7 @@ import {
   tagFair,
   untagFair,
 } from "./protocol";
-import { type Rejection, refutes } from "./rejection";
+import { type Rejection, refutes, tellsRejectAt } from "./rejection";
 import {
   changedCommitment,
   holdStart,
@@ -148,6 +155,14 @@ type Answer = "answered" | "silent" | "gone";
  */
 export const UNANSWERED_END =
   "마지막에 보낸 행동이 게임이 끝나기 전에 방장에게 닿았는지 알 수 없어요.";
+
+/**
+ * 나를 기다리던 중에 끝내 내가 졌는데, 내 기기는 끊긴 줄 몰랐다. 기다리지 않고 끝내기는 방장 화면에 그 사람이 끊긴 것으로
+ * 보일 때만 나오지만, 정말 그렇게 보였는지 참가자는 알 수 없다. `outcome`은 그 게임의 결과(`GameKit.quitOutcome`)
+ */
+const endedOnMe = (
+  outcome = "나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.",
+) => `${outcome} 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.`;
 
 /** 끝나지 않은 기록을 공개한 방장이 다음 게임을 시작했다 */
 export const LEFT_MIDWAY =
@@ -399,11 +414,11 @@ export class RemoteMatch<
   /**
    * 보낸 행동이 거절됐다. 결과를 기다리는 행동의 거절이 아니면(같은 거절이 두 번 왔거나, 이미 기록에 들어간 행동의 거절)
    * 보낸 목록을 그대로 두고 false: 받아들이면 기록에 든 행동이 보낸 목록에서 빠진다. `mine`을 모르는 옛 방장이면 다른 사람의
-   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황(예전 판 방장이면 없다)
+   * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황
    */
   rejected(
+    claim: Pick<Rejection, "at" | "why" | "refuted">,
     nth?: number,
-    claim?: Pick<Rejection, "at" | "why" | "refuted">,
     id?: string,
   ): boolean {
     if (this.mine !== null && !this.inFlight) return false;
@@ -411,14 +426,13 @@ export class RemoteMatch<
     if (id !== undefined && id !== this.outbox.at(-1)?.id) return false;
     const refused = this.outbox.pop();
     if (!refused) return false;
-    if (claim)
-      this.rejections.push({
-        action: refused.action,
-        before: this.outbox.length,
-        saw: refused.saw,
-        screen: refused.screen,
-        ...claim,
-      });
+    this.rejections.push({
+      action: refused.action,
+      before: this.outbox.length,
+      saw: refused.saw,
+      screen: refused.screen,
+      ...claim,
+    });
     this.settle();
     return true;
   }
@@ -508,6 +522,8 @@ export interface GuestRoomOptions<
   startFacts?: StartFacts | null;
   /** 방장과 연결이 끊긴 뒤 다시 연결되기를 기다리는 시간. 지나면 방장이 나간 것으로 본다 */
   reconnectTimeoutMs?: number;
+  /** 내 기기의 인터넷이 끊기는 것을 듣는다(끄는 함수를 돌려준다). 없으면 브라우저의 `offline` 신호 */
+  watchOffline?: (onOffline: () => void) => () => void;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
   clock?: Clock;
   /**
@@ -550,6 +566,8 @@ export interface FairSaved {
   lost?: number;
   /** 게임이 끝난 뒤에 거절된 내 행동(`RemoteMatch.refusedAfterEnd`) */
   refusedAfterEnd?: string;
+  /** 끊긴 줄 모르는 채로 끝 화면을 받았다(`GuestRoom.endedHere`) */
+  endedHere?: true;
   /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
@@ -560,6 +578,8 @@ export interface FairSaved {
   foundIncident?: Incident;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
+  /** 마이티: 방장에게 답해 준 물음(없었거나 예전 판이 남긴 것에는 없다) */
+  told?: readonly ToldQuery[];
 }
 
 /**
@@ -593,9 +613,10 @@ export interface GuestEvents<
   kicked: () => void;
   chat: (message: ChatMessage) => void;
   report: (report: AuditReport) => void;
-  hostLeft: () => void;
+  hostLeft: (why: HostLeft) => void;
   connection: (state: ConnectionState) => void;
-  audit: (result: AuditResult) => void;
+  /** 이 게임의 검증 결과. `checked`는 다시 계산해 문제가 없던 기록(실패했으면 null) */
+  audit: (result: AuditResult, checked: ArchiveSource | null) => void;
   /** 부정 알림. `own`이면 내 기기가 찾은 것이다 */
   incident: (notice: {
     reporter: number;
@@ -625,6 +646,15 @@ const HELD_UNTIL_WELCOME: ReadonlySet<string> = new Set([
   "rejected",
   "audit",
   "rematch",
+]);
+
+/** 방장이 정한 차례대로 처리해야 하는 멘탈 포커 메시지. 앞의 것이 빠진 채 처리하면 정직한 방장이 짚인다 */
+const IN_ORDER: ReadonlySet<string> = new Set([
+  "deck",
+  "reshuffle",
+  "all",
+  "log",
+  "query",
 ]);
 
 /** 자리를 모르는 연결 하나에서 맡아 두는 멘탈 포커 메시지 수. 여섯 게임에서 새로고침한 참가자가 처음 보낸 것은 열한 개까지였다 */
@@ -706,6 +736,9 @@ export class GuestRoom<
   private arrivals: ArrivalBook;
   /** 화면 가려짐 듣기를 끈다 */
   private readonly unwatchVisibility: () => void;
+  /** 내 기기의 인터넷이 끊긴 뒤로 아직 방장의 말을 듣지 못했다 */
+  private wentOffline = false;
+  private readonly unwatchOffline: () => void;
   /** 지금 보이는 상대들. 방장이 끊긴 사이 새로 보인 상대도 기억해 끊김을 안 뒤 들어가 본다 */
   private readonly peers = new Set<string>();
   /** 마지막으로 확인한 방장 연결. 다른 연결로 돌아오면 방장이 새로고침한 것이다 */
@@ -878,6 +911,8 @@ export class GuestRoom<
     this.audited = false;
     this.endedMidway = false;
     this.removed = false;
+    this.sawLive = false;
+    this.endedHere = false;
   }
 
   /**
@@ -1032,8 +1067,9 @@ export class GuestRoom<
   private ownCommits: Extract<FairMessage, { k: "sproof" }>[] = [];
   /** 일반 판: 게임 끝 검증 중인 복기용 기록 */
   private pendingArchive: ArchiveSource | null = null;
+  /** 멘탈 포커 판: 게임 끝 검증에서 다시 계산한 기록(`finishAudit`이 결과와 함께 알린다) */
+  private fairChecked: ArchiveSource | null = null;
 
-  /** 멘탈 포커 판: 검증을 통과한 기록과 판별 실제 패를 복기용으로 알린다 */
   /** 복기용 기록에 남길 방장 컴퓨터의 계획 판 번호(컴퓨터가 있는 방만) */
   private archiveBotPlan(): { botPlan?: number } {
     const lobby = this.lobby;
@@ -1042,12 +1078,13 @@ export class GuestRoom<
       : {};
   }
 
+  /** 멘탈 포커 판: 검증을 통과한 기록과 판별 실제 패를 복기용으로 알린다 */
   private emitArchive(
     rules: unknown,
     seed: number,
     log: readonly FairLogged[],
-  ): void {
-    if (!this.fair) return;
+  ): ArchiveSource | null {
+    if (!this.fair) return null;
     const source: ArchiveSource = {
       rules,
       seed,
@@ -1061,6 +1098,7 @@ export class GuestRoom<
       ),
     };
     for (const l of this.listeners.archive) l(source);
+    return source;
   }
   /** 진행을 만들기 전에 온 멘탈 포커 메시지 */
   private readonly fairEarly: HeldFair[] = [];
@@ -1096,6 +1134,9 @@ export class GuestRoom<
     this.unwatchVisibility = watchVisibility((hidden) =>
       this.arrivals.setHidden(hidden),
     );
+    this.unwatchOffline = (options.watchOffline ?? watchOffline)(() => {
+      this.wentOffline = true;
+    });
     this.hostFingerprint = options.hostFingerprint ?? null;
     this.fairStore = options.fairStore ?? null;
     this.claims = this.kit.claims
@@ -1189,6 +1230,7 @@ export class GuestRoom<
     if (this.hostId) this.send({ t: "leave" }, this.hostId);
     this.claims?.close();
     this.unwatchVisibility();
+    this.unwatchOffline();
     this.leaveTransport();
   }
 
@@ -1203,6 +1245,7 @@ export class GuestRoom<
   /** 방장과 끊겼다. 잠깐 끊겼을 수 있으니 바로 끝내지 않고, 방장이 다시 맞아 주기(`welcome`)를 기다린다 */
   private waitForHost(): void {
     this.everDisconnected = true;
+    this.sawLive = false;
     this.markClaimGap();
     this.claims?.hostLost();
     this.arrivals.breakSegment();
@@ -1238,6 +1281,7 @@ export class GuestRoom<
     this.reconnectTimer?.();
     this.reconnectTimer = null;
     this.hearEnd();
+    const why = this.wentOffline ? "offline" : "left";
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 나갔다(모의 침투 A2). 받은 기록을 확인하는 중이면 그 결과를 기다린다.
     if (this.match && !this.audited && !this.endHeard) {
       this.audited = true;
@@ -1245,10 +1289,10 @@ export class GuestRoom<
       // 잠깐 끊긴 방장이 돌아오면 다시 확인한다. 그래서 내 화면에만 알린다.
       this.tellAudit({
         ok: false,
-        reason: "방장이 판 끝 기록을 공개하지 않고 나가 검증하지 못했어요.",
+        reason: why === "offline" ? OWN_OFFLINE_UNREAD : HOST_LEFT_UNREAD,
       });
     }
-    for (const l of this.listeners.hostLeft) l();
+    for (const l of this.listeners.hostLeft) l(why);
   }
 
   /** 들어가겠다고 청한다. `again`이면 앞서 보낸 값을 그대로 써서, 늦게 온 앞 환영도 받는다 */
@@ -1287,8 +1331,9 @@ export class GuestRoom<
   }
 
   /**
-   * 처음 온 내게 초대 링크의 방장이 한 거절인가. 한 번이라도 앉았던 사람은 듣지 않는다(그때는 `fromHost`가 가른다).
-   * 서명이 없으면(예전 화면의 방장, 다른 참가자) 듣지 않는다
+   * 초대 링크의 방장이 한 거절인가. 아직 앉지 않았거나, 대기실에 앉아 있다 끊긴 사람만 듣는다(이어져 있으면 `fromHost`가
+   * 가른다). 게임을 시작한 화면은 확인할 기록이 있어 거절로 끝내지 않는다. 서명이 없으면(예전 화면의 방장, 다른 참가자)
+   * 듣지 않는다
    */
   private async isGenuineRefusal(
     from: string,
@@ -1298,7 +1343,21 @@ export class GuestRoom<
       refusalStatement({ ...request, kind: message.t }),
     );
     // 확인하는 사이 앉았을 수 있어 확인한 뒤에 본다
-    return signed && this.lastHostId === null;
+    if (!signed || this.hostId !== null) return false;
+    if (this.lastHostId !== null && !this.onlyWaited) return false;
+    // 앉지 못한 것이 정해졌다: 방장을 더 기다리지 않는다.
+    this.reconnectTimer?.();
+    this.reconnectTimer = null;
+    return true;
+  }
+
+  /** 대기실에만 있었다: 대국도, 들은 시작도, 확인하지 못한 앞 게임도 없다 */
+  private get onlyWaited(): boolean {
+    return (
+      this.match === null &&
+      this.startAwaitsLobby === null &&
+      this.keptStart === null
+    );
   }
 
   /** 초대 링크의 방장이 이 연결에서 보낸 내 입장 요청에 대고 서명한 문장인가 */
@@ -1433,11 +1492,13 @@ export class GuestRoom<
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
       ...(saved?.released ? { released: saved.released } : {}),
+      ...(saved?.told ? { told: saved.told } : {}),
       onRelease: () => {
         if (live()) this.persistFair();
       },
       sentByMe: (action: unknown) => this.sentByMe(action),
       hostPromises: () => !hostIsOutdated(this.lobby),
+      hostLink: () => this.lastHostId,
       // 방장은 앉아 있는 사람이 다시 들어오겠다고 해도 그 사람이 놓친 것을 모두 다시 보낸다.
       onKeysMissing: () => {
         if (live() && this.hostId !== null) void this.sendJoin(this.hostId);
@@ -1467,6 +1528,7 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
+    if (this.reloaded === false) fair.device.neverReloaded();
     this.restoreMoves(saved);
     // 새로고침하기 전에 보낸 것이 닿았는지 모르니 지금 보이는 사람에게 다시 보낸다.
     this.direct = new Map(saved?.direct ?? []);
@@ -1685,6 +1747,10 @@ export class GuestRoom<
   private restoredRefusal: string | null = null;
   /** 마지막으로 이어진 뒤에 방장이 화면을 보냈다(방장이 대국을 가지고 있다) */
   private hostPlaying = false;
+  /** 마지막으로 이어진 뒤에 끝나지 않은 화면을 받았다 */
+  private sawLive = false;
+  /** 그렇게 이어진 채로 끝 화면을 받았다: 끝나는 동안 끊긴 줄 몰랐다 */
+  private endedHere = false;
   /** 마지막으로 이어진 뒤에 내가 행동을 보냈다 */
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
@@ -1747,6 +1813,7 @@ export class GuestRoom<
 
   private restoreMoves(saved: FairSaved | null): void {
     this.restoredRefusal = saved?.refusedAfterEnd ?? null;
+    if (saved?.endedHere) this.endedHere = true;
     this.restoredSent = (saved?.sent ?? []).map((s) =>
       typeof s === "string"
         ? { action: s, id: randomId(), screen: null, saw: null }
@@ -1770,6 +1837,7 @@ export class GuestRoom<
       ...(this.match?.refusedAfterEnd
         ? { refusedAfterEnd: this.match.refusedAfterEnd }
         : {}),
+      ...(this.endedHere ? { endedHere: true as const } : {}),
       rejections: this.match
         ? [...this.match.rejections]
         : this.restoredRejections,
@@ -1778,6 +1846,9 @@ export class GuestRoom<
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
+        : {}),
+      ...(this.fair?.toldQueries?.length
+        ? { told: this.fair.toldQueries }
         : {}),
     });
   }
@@ -2199,6 +2270,7 @@ export class GuestRoom<
     from: string,
   ): Promise<void> {
     if (this.kicked) return;
+    if (from === this.hostId) this.wentOffline = false;
     if (this.holdUntilWelcome(message, from)) return;
     // 다시 보낸 것이 어느 게임의 것인지는 여기서만 정한다. 한 판 더로 이미 떠난 게임의 것은 버린다.
     const game = gameOf(message);
@@ -2278,6 +2350,8 @@ export class GuestRoom<
         // 이미 방장을 정했으면 다른 연결의 "어서 와"는 무시한다(방장 사칭).
         if (this.hostId !== null && from !== this.hostId) return;
         this.greeting.set(from, (this.greeting.get(from) ?? 0) + 1);
+        const held = this.heldFromHost.get(from);
+        const before = held?.length ?? 0;
         const asked = this.nonces.get(from);
         const genuine = await this.isGenuineHost(from, message).catch(
           () => false,
@@ -2310,6 +2384,7 @@ export class GuestRoom<
         this.reconnectTimer = null;
         const restarted = this.lastHostId !== null && this.lastHostId !== from;
         this.hostId = from;
+        this.wentOffline = false;
         this.hostGone = false;
         this.lastHostId = from;
         // 새로고침해 다시 들어왔는데 방은 한 판 더로 뒤 게임을 하고 있다(기록 열쇠·멘탈 포커 꼬리표가 그 게임 것).
@@ -2340,6 +2415,27 @@ export class GuestRoom<
         const early = this.unverifiedLobby.get(from);
         this.unverifiedLobby.clear();
         if (early) void this.onMessage({ t: "lobby", lobby: early }, from);
+        // 환영보다 먼저 온 진행 메시지는 놓친 것이 빠져 있을 수 있다. 환영 뒤에 놓친 것까지 차례대로 다시 오니 버린다.
+        // 예전 화면의 방장은 다시 보내지 않을 수 있어 그대로 처리하고, 아직 넘어가지 않은 다음 게임의 것도 남긴다.
+        if (
+          held &&
+          this.heldFromHost.get(from) === held &&
+          this.lobby &&
+          !hostIsOutdated(this.lobby)
+        ) {
+          const { fair } = this.lobby;
+          // 암호화방의 화면은 지난 사건(`fpHistory`)과 지금 화면으로 다시 온다.
+          const screen = (m: HostMessage<View, Event, ActionT>) =>
+            fair && m.t === "snapshot" && !m.resync;
+          const again = (m: unknown) =>
+            isFairMessage(m) &&
+            IN_ORDER.has(m.k) &&
+            fairGameOf(m) <= this.gameNo;
+          this.heldFromHost.set(
+            from,
+            held.filter((m, i) => i >= before || !(again(m) || screen(m))),
+          );
+        }
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
         this.releaseHeld(from);
         if (reconnected)
@@ -2413,6 +2509,11 @@ export class GuestRoom<
         }
         // 끝 기록이 게임의 끝이다. 그 뒤에 온 화면은 기록으로 확인할 수 없어 받지 않는다.
         if (this.endHeard) return;
+        if (!this.kit.isOver(message.view)) this.sawLive = true;
+        else if (this.sawLive) {
+          this.endedHere = true;
+          this.persistFair();
+        }
         const snapshot = { view: message.view, events: message.events };
         this.noteHostRound(message.view);
         // 화면마다 온 기록 속 내 행동 수. 수가 아니면 빼고 보낸 것과 같다
@@ -2462,7 +2563,6 @@ export class GuestRoom<
         const { match } = this;
         const last = match?.sent.at(-1) ?? null;
         const refused = match?.rejected(
-          message.nth,
           typeof message.at === "number"
             ? {
                 at: message.at,
@@ -2477,7 +2577,8 @@ export class GuestRoom<
                   hostStopped: this.hostStopped,
                 }),
               }
-            : undefined,
+            : { at: null, refuted: tellsRejectAt(this.startFacts) },
+          message.nth,
           message.id,
         );
         if (refused) this.fair?.sending?.(null);
@@ -2617,19 +2718,18 @@ export class GuestRoom<
       verdict.ok && this.startUnheard
         ? {
             ...verdict,
-            unchecked: [START_UNHEARD, verdict.unchecked ?? ""]
-              .join(" ")
-              .trim(),
+            unchecked: joinUnchecked(START_UNHEARD, verdict.unchecked) ?? "",
           }
         : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
     if (result.ok && this.pendingArchive)
       for (const l of this.listeners.archive) l(this.pendingArchive);
+    const source = result.ok ? (this.pendingArchive ?? this.fairChecked) : null;
     // 확인하는 사이 새 자리에 앉았으면(`takeNewSeat`) 결과만 알리고, 새 게임의 끝으로 적지 않는다.
-    if (!this.endHeard) return this.report(result);
+    if (!this.endHeard) return this.report(result, source);
     this.audited = true;
     this.endedMidway = result.ok && result.midway === true;
-    this.report(result);
+    this.report(result, source);
     // 결과를 알린 뒤에 남긴다: 확인하는 동안 새로고침하면 끝 기록을 다시 받아 처음부터 확인한다. 도중에 끝난 게임은 끝난
     // 것으로 남기지 않는다(`beginRematch`).
     if (this.startFacts && !this.startFacts.over && !this.endedMidway) {
@@ -2675,13 +2775,19 @@ export class GuestRoom<
   }
 
   /** 이 게임의 검증 결과를 내 화면에 알린다 */
-  private tellAudit(result: AuditResult): void {
-    for (const l of this.listeners.audit) l(result);
+  private tellAudit(
+    result: AuditResult,
+    checked: ArchiveSource | null = null,
+  ): void {
+    for (const l of this.listeners.audit) l(result, checked);
   }
 
   /** 이 게임의 검증 결과를 화면에 알리고, 방장을 거치지 않고 모두에게도 알린다 */
-  private report(result: AuditResult): void {
-    this.tellAudit(result);
+  private report(
+    result: AuditResult,
+    checked: ArchiveSource | null = null,
+  ): void {
+    this.tellAudit(result, checked);
     if (this.seat === null) return;
     const report: AuditReport = {
       t: "auditReport",
@@ -2754,6 +2860,7 @@ export class GuestRoom<
     this.seedCheck = null;
     this.ownCommits = [];
     this.pendingArchive = null;
+    this.fairChecked = null;
     this.fairEarly.length = 0;
     this.match = null;
     this.screenQueue.length = 0;
@@ -2813,11 +2920,12 @@ export class GuestRoom<
     const verdict = await this.verdictOf(input, (p) => {
       last = p.last as View | undefined;
     });
-    if (verdict.ok) this.emitArchive(input.rules, input.seed, log);
+    if (verdict.ok)
+      this.fairChecked = this.emitArchive(input.rules, input.seed, log);
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return this.passed(
       this.endOf(log, last),
-      verdict.unchecked ?? input.unchecked,
+      joinUnchecked(verdict.unchecked, input.unchecked),
     );
   }
 
@@ -3113,7 +3221,8 @@ export class GuestRoom<
       unheard !== null && this.cutOffByEnd(retired ? before : state, unheard);
     // 끝내기가 결과까지 정했으면 버려진 내 행동에 결과가 달려 있다. 방장의 답을 기다려 보고, 이어진 방장이 답하지 않으면
     // 다르다고 한다. 답을 들었어도 끝나기 전에 닿았는지는 방장만 아니 문제없다고 하지 않는다.
-    const decided = cutOff && retired && this.endDecided(before, state);
+    const forfeited = retired && this.endDecided(before, state);
+    const decided = cutOff && forfeited;
     if (!allLogged && (!cutOff || (decided && answer !== "gone")))
       return {
         ok: false,
@@ -3152,15 +3261,28 @@ export class GuestRoom<
       });
       if (problem) return { ok: false, reason: problem };
     }
+    // 진 사람은 기다리던 한 사람이다.
+    const onMe =
+      forfeited &&
+      this.endedHere &&
+      this.kit.pendingSeats(before).includes(this.seat);
+    const doubt = decided
+      ? UNANSWERED_END
+      : onMe
+        ? endedOnMe(this.kit.quitOutcome)
+        : null;
     return this.passed(
       this.endOf(log, this.kit.viewOf(state, this.seat)),
-      [
-        ...(decided ? [UNANSWERED_END] : []),
-        ...(forgotten ? [MOVES_LOST] : []),
-        ...(unchecked ? [unchecked] : []),
-      ].join(" ") || undefined,
+      joinUnchecked(doubt, forgotten ? MOVES_LOST : null, unchecked),
     );
   }
+}
+
+/** 이 기기의 인터넷이 끊기는 것을 듣는다. 브라우저가 아니면 듣지 않는다. 끄는 함수를 돌려준다 */
+function watchOffline(onOffline: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("offline", onOffline);
+  return () => window.removeEventListener("offline", onOffline);
 }
 
 /**

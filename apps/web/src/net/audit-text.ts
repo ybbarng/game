@@ -1,3 +1,35 @@
+/** 방장이 나간 것으로 봐서 기록 없이 끝낸 결과(`GuestRoom`). 방장이 돌아오면 거두고 다시 확인한다 */
+export const HOST_LEFT_UNREAD =
+  "방장이 판 끝 기록을 공개하지 않고 나가 검증하지 못했어요.";
+
+/**
+ * 같은 결과지만 내 기기의 인터넷이 끊긴 뒤로 방장의 말을 듣지 못했다. 방장이 언제 나갔는지는 모르니 내가 아는 것만
+ * 말한다
+ */
+export const OWN_OFFLINE_UNREAD =
+  "내 연결이 끊긴 뒤 방장과 다시 이어지지 않아 기록을 받지 못했어요.";
+
+/** 방장과 더 이어지지 않는 까닭. 내 기기의 인터넷이 끊긴 뒤로 방장의 말을 듣지 못했으면 `offline` */
+export type HostLeft = "left" | "offline";
+
+const OFFLINE = "내 연결이 끊긴 뒤 방장과 다시 이어지지 않았어요.";
+
+/** 그 까닭을 알리는 글. 내 연결이 끊긴 때는 방장이 나갔는지 모르고, 다시 이어지면 이어서 할 수 있다 */
+export const HOST_LEFT_TEXTS: Readonly<
+  Record<HostLeft, { playing: string; lobby: string }>
+> = {
+  left: {
+    playing: "방장이 방을 나가 게임이 끝났어요.",
+    lobby: "방장이 방을 나갔어요.",
+  },
+  offline: { playing: OFFLINE, lobby: OFFLINE },
+};
+
+/** 방장이 돌아오면 거둘 실패인가(`나: 까닭` 꼴의 글도 본다). 다른 까닭의 실패는 거두지 않는다 */
+export const isHostLeftFailure = (failure: string | null | undefined) =>
+  failure != null &&
+  [HOST_LEFT_UNREAD, OWN_OFFLINE_UNREAD].some((r) => failure.endsWith(r));
+
 /** 한 사람의 판 끝 검증 결과. 내 결과(`AuditResult`)와 남이 알린 결과(`AuditReport`)를 함께 읽는다 */
 export interface AuditOutcome {
   ok: boolean;
@@ -5,6 +37,11 @@ export interface AuditOutcome {
   unchecked?: string;
   midway?: true;
 }
+
+/** 확인하지 못한 까닭들을 한 글로 잇는다. 하나도 없으면 undefined */
+export const joinUnchecked = (
+  ...reasons: (string | null | undefined)[]
+): string | undefined => reasons.filter(Boolean).join(" ") || undefined;
 
 /**
  * 검증이 실패하지는 않았지만 「문제없음」도 아닌 결과의 글. 도중에 끝난 게임(`midway`)이거나 확인하지 못한 것이
@@ -18,6 +55,12 @@ export function auditCaveat(result: AuditOutcome): string | null {
 }
 
 /**
+ * 다른 사람 기기가 알린 까닭. 그 사람 처지에서 쓴 글이라 「내가 진 것으로 됐어요」의 「내」는 알린 사람이다.
+ * 읽는 사람으로 보이지 않게 낫표로 묶는다
+ */
+export const saidBy = (reason: string): string => `「${reason}」`;
+
+/**
  * 판 끝 검증 결과를 채팅에 남길 한 줄(모든 게임 온라인 화면 공통). `own`이면 내 기기의 검증이고(`who`는 「나」),
  * 다른 사람이 알린 실패는 그 사람의 주장으로만 보인다(모의 침투 B3). 내 검증인지는 이름으로 가리지 않는다:
  * 참가자가 이름을 「나」로 지으면 그 사람의 주장이 내 검증처럼 보인다
@@ -27,9 +70,13 @@ export function auditChatText(
   own: boolean,
   result: AuditOutcome,
 ): string {
-  const { ok, reason = "", unchecked, midway } = result;
+  const { ok, midway } = result;
+  const told = own ? (text: string) => text : saidBy;
+  const reason = told(result.reason ?? "");
+  const unchecked = result.unchecked && told(result.unchecked);
   if (ok) {
-    if (midway) return `${who} — ${auditCaveat(result)}`;
+    if (midway)
+      return `${who} — ${auditCaveat(unchecked ? { ...result, unchecked } : result)}`;
     return unchecked
       ? `${who} — 확인하지 못함: ${unchecked}`
       : `${who} — 문제없음\u00a0✓`;
