@@ -28,12 +28,15 @@ const object =
 
 /*
  * 탭에 남기는 값의 크기. 탭의 저장 공간은 작아서 정해 둔 크기만 받는다. 규칙 글은 어느 게임이든 100자가 안 되고,
- * 이름은 12자, 약속은 64자, 방의 자리는 많아야 일곱이다
+ * 이름은 12자, 약속은 64자, 방의 자리는 많아야 일곱이다. 규칙 글이 길어지는 게임을 만들려면 크기를 늘린 것부터
+ * 배포한다(`docs/13-mental-poker.md` 「받는 크기」)
  */
 const MAX_KEPT_CHARS = 200;
 const MAX_KEPT_SEATS = 20;
 const isKeptText: Shape = (v) =>
   typeof v === "string" && v.length <= MAX_KEPT_CHARS;
+const isKeptSeat: Shape = (v) =>
+  Number.isInteger(v) && (v as number) >= 0 && (v as number) < MAX_KEPT_SEATS;
 const isNumber: Shape = (v) => typeof v === "number";
 const seatsOf = (shape: Shape): Shape => {
   const isList = listOf(shape);
@@ -50,7 +53,14 @@ const LOBBY = object({
   botPlan: maybe(isNumber),
   roomPlan: maybe(isNumber),
   fair: maybe(object({ group: isKeptText })),
-  seats: seatsOf(object({ seat: isSeat, name: isKeptText, kind: isKeptText })),
+  seats: seatsOf(
+    object({
+      seat: isKeptSeat,
+      name: isKeptText,
+      kind: isKeptText,
+      peerId: maybe(isKeptText),
+    }),
+  ),
   endVote: maybe(object({ votes: listOf(object({ seat: isSeat })) })),
 });
 
@@ -58,7 +68,7 @@ const SHAPES: Record<string, Shape> = {
   welcome: object({ seat: isSeat, token: isKeptText }),
   lobby: object({ lobby: LOBBY }),
   started: object({
-    commitments: seatsOf(object({ seat: isSeat, hash: isKeptText })),
+    commitments: seatsOf(object({ seat: isKeptSeat, hash: isKeptText })),
   }),
   snapshot: object({ view: isObject, events: listOf(isObject) }),
   rejected: object({ error: isText, why: maybe(isKeptText) }),
