@@ -445,7 +445,10 @@ export class OnecardHostTable<
     this.deck.watch(() => this.hooks.refresh());
   }
 
-  /** 처음 덱을 섞고 나눈다. 처음 카드가 특수 카드면 다시 펼 자리를 모두에게 연다. 엔진에 넣을 처음 패를 돌려준다 */
+  /**
+   * 처음 덱을 섞고 나눈다. 처음 카드가 특수 카드면 다시 펼 자리를 모두에게 연다. 엔진에 넣을 처음 패를 돌려준다.
+   * 모두가 열어 줄 때까지 시간을 재지 않고 기다린다. 끊긴 사람을 얼마나 기다릴지는 방이 정한다
+   */
   async firstDeal(): Promise<OnecardPreset | null> {
     this.deck.beginRound(ROUND, this.spec.handSizes(this.rules));
     if (!(await this.until(() => this.deck.dealtHere(ROUND), null)))
@@ -468,7 +471,7 @@ export class OnecardHostTable<
         slot: drawn.slot,
         to: PUBLIC,
       });
-      if (!(await this.until(() => this.isOpen(drawn.global), KEY_WAIT_MS)))
+      if (!(await this.until(() => this.isOpen(drawn.global), null)))
         return null;
     }
     return null;

@@ -59,6 +59,7 @@ import {
   useFairBar,
 } from "@/net/fair-bar";
 import { withFairTable } from "@/net/fair-table";
+import { FoldedStart, foldedText } from "@/net/folded-start";
 import { type AuditResult, GuestRoom, OTHER_GAME_ROOM } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import {
@@ -449,6 +450,8 @@ export function RoomScreen<
     host: HostRoom<Rules, State, View, ActionT, Event, Extra>,
     match: RoomMatch<View, ActionT, Event>,
   ) => {
+    // 앞 게임이나 나누다 멈춘 게임의 부정 알림·섞는 중 표시는 새 게임에 남기지 않는다. 들은 문제는 채팅에 남는다.
+    useFairBar.getState().clearRound();
     game.attach(match, {
       seatNames: seatNamesOf(host.lobby()),
       stats: statsFor(host.gameNo),
@@ -472,9 +475,7 @@ export function RoomScreen<
     try {
       const match = await host.rematch();
       if (match && session.host === host) {
-        // 앞 게임의 무효 표시·알림·부정 알림·섞는 중 표시는 새 게임에 남기지 않는다.
         useStore.setState({ invalid: null, notice: null });
-        useFairBar.getState().clearRound();
         attachHost(host, match);
       }
     } catch (e) {
@@ -620,7 +621,14 @@ export function RoomScreen<
           useRematch.setState({ role: null });
         });
         // 한 판 더: 앞 게임 검증을 마치고 새 게임을 기다린다. 다음 첫 화면을 새 대국으로 붙인다.
-        guest.on("rematch", (_gameNo, problem) => {
+        guest.on("rematch", (_gameNo, problem, folded) => {
+          if (folded && !problem) {
+            // 새 화면을 받은 적이 없다. 대기실이면 대기실이, 앞 게임 화면이면 알림이 말한다.
+            if (cleared) useStore.setState({ notice: foldedText(folded) });
+            // 접은 게임의 부정 알림은 새 게임에 남기지 않는다. 새 게임에서 첫 화면 전에 찾은 문제는 지우지 않게 여기서 지운다.
+            useFairBar.getState().clearRound();
+            return;
+          }
           started.current = false;
           const { invalid, notice } = useStore.getState();
           const back = useFairBar.getState().startNext(invalid);
@@ -721,7 +729,9 @@ export function RoomScreen<
       attachHost(host, await host.start());
       onPlaying();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // 접은 까닭은 대기실 소식(`folded`)으로 모두에게 보인다.
+      if (!(e instanceof FoldedStart))
+        setError(e instanceof Error ? e.message : String(e));
       setStarting(false);
     }
   };
@@ -731,8 +741,13 @@ export function RoomScreen<
       ? ""
       : inviteUrl(roomCode, fingerprint);
   const inLobby = phase === "lobby" && lobby !== null;
-  const friendIn = lobby?.seats.some((s) => s.kind === "guest") ?? false;
-  const waitFriend = game.needsFriend === true && !friendIn;
+  const friends = lobby?.seats.filter((s) => s.kind === "guest") ?? [];
+  // 끊긴 친구는 자리에 있어도 함께 시작할 수 없다. 돌아올 때까지 기다린다.
+  const waitFriend =
+    game.needsFriend === true && !friends.some((s) => s.connected);
+  const noFriend = game.needsFriend === true && friends.length === 0;
+  const folded = (isHost ? session.host : session.guest)?.foldedNotice;
+  const foldedLine = folded ? foldedText(folded) : null;
   const told = isHost && (session.host?.told ?? false);
   const title = game.title ?? {
     host: `${game.name} 방 만들기`,
@@ -812,15 +827,22 @@ export function RoomScreen<
             shareTitle={game.shareTitle}
           />
         )}
-        <LiveBox>
+        <LiveBox partly className="flex flex-col gap-4">
+          {inLobby && foldedLine && (
+            <p className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere">
+              <KeepJosa text={foldedLine} />
+            </p>
+          )}
           {inLobby && told && !starting && (
             <p className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere">
               <KeepJosa
                 text={
                   // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
-                  waitFriend
+                  noFriend
                     ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
-                    : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
+                    : waitFriend
+                      ? "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 끊긴 친구가 돌아오면 이어 갈 수 있어요."
+                      : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
                 }
               />
             </p>
@@ -914,9 +936,11 @@ export function RoomScreen<
                 >
                   {starting
                     ? "시작하는 중…"
-                    : waitFriend
+                    : noFriend
                       ? "친구가 들어오면 시작할 수 있어요."
-                      : "시작하기"}
+                      : waitFriend
+                        ? "친구가 돌아오면 시작할 수 있어요."
+                        : "시작하기"}
                 </ActionButton>
                 {!waitFriend && (
                   <div
