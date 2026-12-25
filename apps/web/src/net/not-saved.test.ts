@@ -160,6 +160,33 @@ it("탭 저장소가 도중에 꽉 찼으면 모두 확인하지는 못했다고
   expect(await room.finish()).toEqual([{ ok: true, unchecked: NOT_SAVED }]);
 });
 
+it("거절당한 것과 다음 행동을 모두 남기지 못했어도 방장을 짚지 않는다", async () => {
+  const room = await openRoom({ fair: true });
+  const { store, fill } = realStore(room);
+  await room.start();
+  await play(room, 1);
+  await until(() => {
+    const mine = room.host.match?.current();
+    if (mine?.decision)
+      room.host.match?.submit(heuristicBot.decide(mine, { seed: 1 }));
+    return room.a.match?.current().decision != null;
+  }, "철수의 차례");
+  let rejected = false;
+  room.a.on("rejected", () => {
+    rejected = true;
+  });
+  // 카드를 낼 차례에 공약을 포기해 엔진이 거절한다
+  room.a.match?.submit({ type: "pass" });
+  await until(() => store.load()?.sent.length === 2, "남긴 행동");
+  expect(rejected).toBe(false);
+  fill();
+  await until(() => rejected, "거절");
+  await play(room, 2);
+  await room.reload("facts");
+  await play(room, 3);
+  expect(await room.finish()).toEqual([{ ok: true, unchecked: NOT_SAVED }]);
+});
+
 it("일반방에서는 내가 한 행동을 확인하지 못했다고만 알린다", async () => {
   const room = await openRoom();
   await room.start();

@@ -30,9 +30,13 @@ async function dealingGuest() {
   });
   const say = (message: HostMessage) =>
     room.host.transport.send(message, guest.transport.selfId);
-  async function toNextGame(token = guest.token as string) {
+  /** 둘째 게임을 하고 있는 방장이 다시 맞이한다 */
+  const welcome = (token = guest.token as string) => {
     const seat = guest.seat as number;
     say({ t: "welcome", seat, token, gameNo: 2 } as HostMessage);
+  };
+  async function toNextGame(token?: string) {
+    welcome(token);
     say({ t: "rematch", gameNo: 3, folded: { why: "halted" } } as HostMessage);
     await until(() => moved, "다음 게임");
     return heard.filter((said) => "ok" in (said as object));
@@ -41,6 +45,7 @@ async function dealingGuest() {
     guest,
     fairStore,
     finds: (incident: Incident) => fair.coordinator.incident(incident),
+    welcome,
     toNextGame,
   };
 }
@@ -188,6 +193,24 @@ describe("다 남기지 못했다는 표시는", () => {
     expect(await toNextGame()).toEqual([]);
     expect(fairStore.load()).toEqual(kept);
   });
+
+  it.each([
+    [
+      "결과를 알리지 않았으면 남는다",
+      false,
+      expect.objectContaining({ gameNo: 0, unsaved: true }),
+    ],
+    ["결과를 알렸으면 지운다", true, null],
+  ])(
+    "내가 빠진 사이 다음 게임을 하는 방장이 다시 맞이할 때 %s",
+    async (_, audited, kept) => {
+      const { guest, fairStore, welcome } = await dealingGuest();
+      Object.assign(guest, { unsaved: true, audited });
+      welcome();
+      await until(() => guest.gameNo === 2, "둘째 게임");
+      expect(fairStore.load()).toEqual(kept);
+    },
+  );
 
   it("앞 게임의 결과를 들었으면 새 자리로 넘기지 않는다", async () => {
     const room = await openRoom({ fair: true });
