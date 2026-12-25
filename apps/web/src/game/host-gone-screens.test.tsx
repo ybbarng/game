@@ -13,7 +13,7 @@ import * as omok from "@game/omok-engine";
 import * as onecard from "@game/onecard-engine";
 import { act, cleanup, render } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BadukGame } from "@/baduk/components/BadukGame";
 import { badukKit } from "@/baduk/kit";
@@ -77,18 +77,23 @@ function game<Rules, State, View, Action, Event, Extra>(
   const names = Array.from({ length: kit.playerCount(rules) }, (_, i) =>
     i === seat ? "철수" : `친구${i}`,
   );
+  /** 그 단계가 될 때까지 컴퓨터끼리 둔다 */
+  const playTo = (phase: string) => {
+    const bot = kit.botFor?.(0);
+    for (let i = 0; ; i++) {
+      const view = kit.viewOf(state, seat) as { phase: string };
+      if (view.phase === phase) return;
+      const who = kit.pendingSeats(state)[0] as number;
+      const seen = kit.viewOf(state, who);
+      take(who, bot?.decide(seen, { seed: i }) as Action);
+    }
+  };
   return {
     screen,
-    /** 컴퓨터끼리 첫 판을 끝까지 두고, 나만 「다음 판」을 누른다 */
+    playTo,
+    /** 첫 판이 끝난 뒤 나만 「다음 판」을 누른다 */
     endRound() {
-      const bot = kit.botFor?.(0);
-      for (let i = 0; ; i++) {
-        const view = kit.viewOf(state, seat) as { phase: string };
-        if (view.phase === "roundEnd") break;
-        const who = kit.pendingSeats(state)[0] as number;
-        const seen = kit.viewOf(state, who);
-        take(who, bot?.decide(seen, { seed: i }) as Action);
-      }
+      playTo("roundEnd");
       take(seat, { type: "continue" } as Action);
     },
     show: (hostLeft: "left" | false) =>
@@ -105,34 +110,41 @@ function game<Rules, State, View, Action, Event, Extra>(
   };
 }
 
-const GAMES: Record<string, () => ReturnType<typeof game>> = {
-  오목: () =>
-    game(omokKit, omok.STANDARD_RULES, useOmok, <OmokGame onExit={onExit} />),
-  장기: () =>
+/** 개인 시간이 있는 게임은 `time`으로 시간을 재는 판을 연다 */
+type Open = (time?: { time: "fast" }) => ReturnType<typeof game>;
+const GAMES: Record<string, Open> = {
+  오목: (time) =>
+    game(
+      omokKit,
+      { ...omok.STANDARD_RULES, ...time },
+      useOmok,
+      <OmokGame onExit={onExit} />,
+    ),
+  장기: (time) =>
     game(
       janggiKit,
-      janggi.STANDARD_RULES,
+      { ...janggi.STANDARD_RULES, ...time },
       useJanggi,
       <JanggiGame onExit={onExit} />,
     ),
-  체스: () =>
+  체스: (time) =>
     game(
       chessKit,
-      chess.STANDARD_RULES,
+      { ...chess.STANDARD_RULES, ...time },
       useChess,
       <ChessGame onExit={onExit} />,
     ),
-  바둑: () =>
+  바둑: (time) =>
     game(
       badukKit,
-      baduk.STANDARD_RULES,
+      { ...baduk.STANDARD_RULES, ...time },
       useBaduk,
       <BadukGame onExit={onExit} />,
     ),
-  은하: () =>
+  은하: (time) =>
     game(
       galaxyKit,
-      galaxy.STANDARD_RULES,
+      { ...galaxy.STANDARD_RULES, ...time },
       useGalaxy,
       <GalaxyGame onExit={onExit} />,
     ),
@@ -199,9 +211,13 @@ const playable = () =>
     .map((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").trim())
     .filter((name) => !STAYS.test(name));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-const open = (name: string) => (GAMES[name] as () => ReturnType<typeof game>)();
+const open = (name: string, ...time: Parameters<Open>) =>
+  (GAMES[name] as Open)(...time);
 
 describe("방장의 창이 닫힌 뒤", () => {
   it.each(Object.keys(GAMES))(
@@ -217,6 +233,30 @@ describe("방장의 창이 닫힌 뒤", () => {
       expect(text()).not.toMatch(ASKS);
       expect(playable()).toEqual([]);
       expect(text()).toContain("게임을 중간에 끝냈어요");
+    },
+  );
+
+  it.each(["오목", "장기", "체스", "바둑", "은하"])(
+    "%s: 가던 시계가 멈춘다",
+    (name) => {
+      vi.useFakeTimers();
+      const { screen, show, playTo } = open(name, { time: "fast" });
+      // 장기는 상차림을 고르는 동안 시계가 가지 않는다
+      if (name === "장기") playTo("play");
+      show(false);
+      render(screen);
+      const clocks = () =>
+        [...document.querySelectorAll("[data-clock]")].map(
+          (e) => e.textContent,
+        );
+      const wait = () => act(() => vi.advanceTimersByTime(5_000));
+      wait();
+      expect(clocks()).toContain("2:55");
+
+      act(() => show("left"));
+      const stopped = clocks();
+      wait();
+      expect(clocks()).toEqual(stopped);
     },
   );
 
