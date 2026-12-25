@@ -215,7 +215,8 @@ export function BaseballGame({
   const opponent = online
     ? (seatNames?.[opp] ?? "상대")
     : `컴퓨터(${levelName})`;
-  const decision = view.decision;
+  // 방장이 나갔으면 정할 것도 물을 것도 없다(받은 화면은 하던 차례 그대로다)
+  const decision = hostLeft ? null : view.decision;
   const secret = mySecret(view, secrets);
   const keptOwn =
     secret !== null &&
@@ -242,6 +243,8 @@ export function BaseballGame({
   let status: string;
   if (quit) status = QUIT_STATUS;
   else if (result) status = resultText(result, me, view);
+  // 방장이 나가 끝난 것은 위 알림이 말한다. 차례 안내를 남기지 않는다
+  else if (hostLeft) status = "";
   else if (view.phase === "setup")
     status =
       decision?.kind === "commit"
@@ -288,6 +291,7 @@ export function BaseballGame({
   // 온라인: 상대 연결이 끊겼는데 상대 답·공개·비밀 정하기를 기다리면 끝낼 수 있게 한다.
   const waitingOffline =
     online &&
+    !hostLeft &&
     offlineSeats.includes(opp) &&
     decision === null &&
     (view.phase === "setup" ||
@@ -296,7 +300,7 @@ export function BaseballGame({
   const hostRoom = baseballSession.host;
   const wrongMine = view.reveals[me]?.wrongAt ?? null;
   const wrongTheirs = view.reveals[opp]?.wrongAt ?? null;
-  const batting = playing ? view.turn : null;
+  const batting = playing && !hostLeft ? view.turn : null;
   const myTurn = decision?.kind === "guess";
 
   const names = [] as string[];
@@ -313,7 +317,7 @@ export function BaseballGame({
       <GameClock
         clock={view.clocks[seat]}
         control={control}
-        running={view.phase === "play" && view.turn === seat}
+        running={view.phase === "play" && batting === seat}
         className="px-2.5 py-1 text-lg"
       />
     ) : null;
@@ -440,62 +444,62 @@ export function BaseballGame({
     >
       <Infield className="absolute bottom-0 left-1/2 -z-10 w-[min(46rem,150vw)] max-w-none -translate-x-1/2 opacity-30 split:w-[min(60rem,100vw)] split:opacity-25" />
       {mission && <MissionOverlay mission={mission} top={8} />}
-      <GameHeader
-        className="max-w-xl split:col-span-2 split:max-w-none"
-        exitLabel="← 숫자야구"
-        onExit={onExit}
-        info={`${digits}자리${view.rules.zero ? "·0 씀" : ""}${puzzle ? " · 퍼즐" : ` · ${view.roundNumber}판째`}${!puzzle && view.rules.winsToFinish > 1 ? ` · ${view.rules.winsToFinish}승 먼저` : ""}`}
-        settings={
-          <BoardSettingsButton
-            useStore={useBaseballSettings}
-            levels={BASEBALL_LEVELS}
-            solo={!online && !mission && !puzzle}
-            rules={online ? ruleListOf(baseballOnline, view.rules) : undefined}
-            onQuit={
-              !gameOver && !online && !mission
-                ? () =>
-                    submit(baseballKit.quitAction ?? baseballKit.retireAction)
-                : undefined
-            }
-          />
-        }
-      />
+      {/* 머리줄과 알림을 한 칸에 모은다. 따로 두면 두 칸 배치에서 알림이 판 아래 줄에 놓여 창 밖으로 밀린다 */}
+      <div className="flex w-full flex-col items-center gap-2 sm:gap-3 split:col-span-2 short-landscape:gap-y-1.5">
+        <GameHeader
+          className="max-w-xl split:max-w-none"
+          exitLabel="← 숫자야구"
+          onExit={onExit}
+          info={`${digits}자리${view.rules.zero ? "·0 씀" : ""}${puzzle ? " · 퍼즐" : ` · ${view.roundNumber}판째`}${!puzzle && view.rules.winsToFinish > 1 ? ` · ${view.rules.winsToFinish}승 먼저` : ""}`}
+          settings={
+            <BoardSettingsButton
+              useStore={useBaseballSettings}
+              levels={BASEBALL_LEVELS}
+              solo={!online && !mission && !puzzle}
+              rules={
+                online ? ruleListOf(baseballOnline, view.rules) : undefined
+              }
+              onQuit={
+                !gameOver && !online && !mission
+                  ? () =>
+                      submit(baseballKit.quitAction ?? baseballKit.retireAction)
+                  : undefined
+              }
+            />
+          }
+        />
 
-      {online && (
-        <div
-          className={cn(
-            ALERT_SLOT,
-            "w-full max-w-xl split:col-span-2 split:max-w-none",
-          )}
-        >
-          <BoardOnlineAlerts
-            invalid={invalid}
-            reconnecting={reconnecting}
-            hostLeft={hostLeft}
-            onExit={onExit}
-          />
-        </div>
-      )}
-      {waitingOffline && (
-        <div
-          role="alert"
-          className="wrap-anywhere flex w-full max-w-xl flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-rose-800/80 px-3 py-2 text-center text-sm split:col-span-2 split:max-w-none"
-        >
-          <span>
-            {opponent}님 연결이 끊겼어요. 비밀 수는 그 기기에만 있어 컴퓨터가
-            대신 답할 수 없어요.
-          </span>
-          {hostRoom && (
-            <button
-              type="button"
-              onClick={() => hostRoom.abandon()}
-              className="min-h-11 rounded-lg bg-white px-3 py-1 font-semibold text-black"
-            >
-              기다리지 않고 끝내기
-            </button>
-          )}
-        </div>
-      )}
+        {online && (
+          <div className={cn(ALERT_SLOT, "w-full max-w-xl split:max-w-none")}>
+            <BoardOnlineAlerts
+              invalid={invalid}
+              reconnecting={reconnecting}
+              hostLeft={hostLeft}
+              onExit={onExit}
+            />
+          </div>
+        )}
+        {waitingOffline && (
+          <div
+            role="alert"
+            className="wrap-anywhere flex w-full max-w-xl flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-rose-800/80 px-3 py-2 text-center text-sm split:max-w-none"
+          >
+            <span>
+              {opponent}님 연결이 끊겼어요. 비밀 수는 그 기기에만 있어 컴퓨터가
+              대신 답할 수 없어요.
+            </span>
+            {hostRoom && (
+              <button
+                type="button"
+                onClick={() => hostRoom.abandon()}
+                className="min-h-11 rounded-lg bg-white px-3 py-1 font-semibold text-black"
+              >
+                기다리지 않고 끝내기
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* 마주 앉은 경기: 위(맞은편)에 상대 자리, 가운데 전광판, 아래(내 쪽)에 내 자리.
           가로 화면은 이 기둥이 왼쪽 높이를 채우고 타석과 숫자 패드는 오른쪽에 */}
