@@ -7,6 +7,7 @@ import {
   type Rejection,
   refutes,
   rejectionProblem,
+  tellsRejectAt,
 } from "./rejection";
 
 /** 기록에서 「방장이 그만뒀다」를 나타내는 자리 */
@@ -75,6 +76,21 @@ describe("엔진이 거절했다는 말", () => {
     const why = "held" as Rejection["why"] & string;
     expect(problem({ why, at: 2 })).toBe(FALSE_REJECTION);
     expect(problem({ why, at: 3 })).toBeNull();
+  });
+});
+
+describe("기록 길이가 없는 거절", () => {
+  it("예전 화면의 방장이면 짚지 않는다", () => {
+    expect(
+      problem({ at: null, refuted: tellsRejectAt({ roomPlan: 1 }) }),
+    ).toBeNull();
+    expect(problem({ at: null, refuted: tellsRejectAt({}) })).toBeNull();
+  });
+
+  it("기록 길이를 싣는 화면의 방장이면 거짓이다", () => {
+    expect(problem({ at: null, refuted: tellsRejectAt({ roomPlan: 2 }) })).toBe(
+      FALSE_REJECTION,
+    );
   });
 });
 

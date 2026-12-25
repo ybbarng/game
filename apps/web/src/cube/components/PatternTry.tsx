@@ -10,6 +10,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import type { Command } from "../input";
 import { algTokens } from "../learn/notation";
@@ -131,15 +132,17 @@ export function PatternTry({
       </div>
 
       <div className="flex min-h-9 flex-wrap items-center justify-center gap-2">
-        {passed ? (
-          <span
-            role="status"
-            data-pattern-pass
-            className="rounded-full border border-emerald-400/50 bg-emerald-400/15 px-4 py-1 font-bold text-emerald-300"
-          >
-            완성! 같은 모양이에요 ({turns}수)
-          </span>
-        ) : (
+        <LiveBox>
+          {passed && (
+            <p
+              data-pattern-pass
+              className="rounded-full border border-emerald-400/50 bg-emerald-400/15 px-4 py-1 font-bold text-emerald-300"
+            >
+              완성! 같은 모양이에요 ({turns}수)
+            </p>
+          )}
+        </LiveBox>
+        {!passed && (
           <span className="text-white/60 text-xs">
             친 수 {turns} / 공식 {tokens.length}수
           </span>

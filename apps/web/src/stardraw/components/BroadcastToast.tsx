@@ -4,6 +4,7 @@ import { acceptFrom, DRAND_DELAY, roundTimes } from "@game/stardraw-core";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { mainPress } from "@/lib/pressed-here";
 import { swipeResult } from "../broadcast-swipe";
 import { gateClock } from "../gate-status";
 import { buzzOnce } from "../haptics";
@@ -154,6 +155,7 @@ export function BroadcastToast({
         data-broadcast={round}
         aria-label={`카노푸스 우주국 방송: ${text} 누르면 관측지로 이동합니다`}
         onPointerDown={(e) => {
+          if (!mainPress(e)) return;
           start.current = { x: e.clientX, y: e.clientY };
           setDrag({ x: 0, y: 0 });
           e.currentTarget.setPointerCapture(e.pointerId);

@@ -107,11 +107,15 @@ test("컴퓨터와 대결: 2×2 입문 컴퓨터가 먼저 맞추면 결과 상�
   // 결과 상자는 누가 맞추거나 판이 끝나면 뜬다. 2×2 제한 시간 3분은 입문 컴퓨터 계획의 최대 길이(약 82초)보다
   // 넉넉해 씨앗과 상관없이 컴퓨터가 먼저 맞춘다(room.ts TIME_LIMIT_SEC)
   const result = page.locator("[data-cube-result]");
+  // 화면 읽기 도구에 알리는 글은 결과 상자보다 먼저 빈 채로 있고, 결과의 첫 줄만 들어온다
+  const spoken = page.locator("[data-live-box].sr-only");
+  await expect(spoken).toHaveText("");
   await fastForwardUntil(page, () => result.isVisible(), {
     step: 1_000,
     timeout: 60_000,
   });
   await expect(result).toContainText("컴퓨터 1");
+  await expect(spoken).toHaveText(/^먼저 맞췄어요: 컴퓨터 1 · [\d.:]+$/);
   await expect(page.locator('[data-cube-peer="bot1"]')).toHaveAttribute(
     "data-cube-peer-status",
     "done",
@@ -127,6 +131,8 @@ test("컴퓨터와 대결: 2×2 입문 컴퓨터가 먼저 맞추면 결과 상�
   await expect(page.locator('[data-cube-rank="bot1"]')).toContainText(
     "컴퓨터 계획 확인",
   );
+  await expect(spoken).not.toContainText("컴퓨터 계획 확인");
+  await expect(spoken).not.toHaveText("");
   await expect(page.locator("[data-cube-again]")).toBeVisible();
   // 판이 끝나면 사람마다 구간 기록을 나란히(맞춘 컴퓨터의 칸은 이 기기가 수 기록에서 계산한 시각)
   await expect(botStages).toHaveAttribute("data-cube-peer-stages", /(^| )ll$/);

@@ -23,7 +23,7 @@ async function virtualAuthenticator(page: Page) {
  * 영수증·내 응모·지난 회차·회차 결과·관측 기록 어디에도 당첨 번호와 등수가 없고 「추첨 보기」만 있다.
  * 추첨을 보고 나면 모든 곳에 보인다
  */
-test("응모한 회차는 추첨을 본 뒤에야 어디서든 정답이 보인다", async ({
+test("예측한 회차는 관측을 본 뒤에야 어디서든 정답이 보인다", async ({
   page,
 }, info) => {
   await virtualAuthenticator(page);

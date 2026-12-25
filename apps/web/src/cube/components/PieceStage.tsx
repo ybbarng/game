@@ -8,6 +8,7 @@ import {
 } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { stickersFromState } from "../bridge";
 import {
@@ -551,26 +552,27 @@ export function BuildPanel({
           </>
         )}
       </div>
-      {say && (
-        <p
-          role="status"
-          data-build-say={say.ok ? "ok" : "no"}
-          className={cn(
-            "max-w-md break-keep rounded-lg px-3 py-1.5 text-center text-sm",
-            say.ok ? "text-emerald-300" : "bg-red-500/15 text-red-200",
-          )}
-        >
-          {say.text}
-          {mirror && (
-            <>
-              {" "}
-              <a href="/cube/math" className="underline">
-                큐브의 수학에서 더 보기
-              </a>
-            </>
-          )}
-        </p>
-      )}
+      <LiveBox>
+        {say && (
+          <p
+            data-build-say={say.ok ? "ok" : "no"}
+            className={cn(
+              "max-w-md break-keep rounded-lg px-3 py-1.5 text-center text-sm",
+              say.ok ? "text-emerald-300" : "bg-red-500/15 text-red-200",
+            )}
+          >
+            {say.text}
+            {mirror && (
+              <>
+                {" "}
+                <a href="/cube/math" className="underline">
+                  큐브의 수학에서 더 보기
+                </a>
+              </>
+            )}
+          </p>
+        )}
+      </LiveBox>
       {b.phase === "done" && (
         <p className="max-w-md break-keep text-center text-emerald-300 text-sm">
           다 끼웠어요! 조각을 뒤집거나 돌려 끼우면 맞출 수 없는 큐브가 돼요.

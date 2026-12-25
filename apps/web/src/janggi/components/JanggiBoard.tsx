@@ -13,6 +13,7 @@ import {
 } from "@game/janggi-engine";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { pressedHere } from "@/lib/pressed-here";
 import { fitGlyph, PIECE_GLYPHS } from "../piece-glyphs";
 import type { PieceLabels } from "../settings";
 import "@/components/board-game/piece-slide.css";
@@ -183,6 +184,7 @@ export function JanggiBoard({
   };
 
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!pressedHere(e)) return;
     const rect = svg.current?.getBoundingClientRect();
     if (!rect) return;
     const unit = rect.width / VIEW_W;

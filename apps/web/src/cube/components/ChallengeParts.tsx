@@ -115,7 +115,6 @@ export function ChallengeResult({
     <div
       data-cube-result={ok ? "solved" : "dnf"}
       data-cube-challenge-result={ok ? "ok" : (entry.reason ?? "")}
-      role="status"
       className={`flex flex-wrap items-baseline justify-center gap-x-5 gap-y-1 rounded-xl border px-4 py-2 ${
         ok
           ? "border-emerald-400/40 bg-emerald-400/10"

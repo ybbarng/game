@@ -21,7 +21,7 @@ import { keyLayers } from "../keys/layout";
 import type { HandLayers } from "../keys/reach";
 import { useCubeSettings } from "../settings";
 import { KeyMark, labelTone, paintAttr, useKeyLook } from "./KeyPaint";
-import { PRESS_CLASS, useVirtualKeys } from "./VirtualKeys";
+import { PRESS_CLASS, useVirtualKeys, type VirtualKeys } from "./VirtualKeys";
 
 /**
  * 키 그림(지금 배치). 칸의 굵은 글은 그냥 칠 때, 아래 작은 글은 Shift와 함께 칠 때. Shift를 누르고 있는 동안은
@@ -235,14 +235,14 @@ export function KeyGuide({
           <ModKey
             label="⇧ Shift"
             on={vk.mods.shift}
-            onToggle={() => vk.toggle("shift")}
+            press={vk.modProps("shift")}
             name="shift"
           />
           {usesAlt && (
             <ModKey
               label="Alt"
               on={vk.mods.alt}
-              onToggle={() => vk.toggle("alt")}
+              press={vk.modProps("alt")}
               name="alt"
             />
           )}
@@ -318,12 +318,12 @@ export function useHeldShift(): boolean {
 function ModKey({
   label,
   on,
-  onToggle,
+  press,
   name,
 }: {
   label: string;
   on: boolean;
-  onToggle: () => void;
+  press: ReturnType<VirtualKeys["modProps"]>;
   name: string;
 }) {
   return (
@@ -332,10 +332,7 @@ function ModKey({
       tabIndex={-1}
       aria-pressed={on}
       data-key-mod={name}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        onToggle();
-      }}
+      {...press}
       className={`h-11 flex-1 rounded border text-xs ${PRESS_CLASS} ${
         on
           ? "border-sky-300 bg-sky-400/30 font-semibold text-sky-100"
