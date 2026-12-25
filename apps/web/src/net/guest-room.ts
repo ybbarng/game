@@ -643,7 +643,8 @@ export interface GuestEvents<
   seat: (seat: number, token: string) => void;
   match: (match: RemoteMatch<View, ActionT, Event>) => void;
   rejected: (error: string) => void;
-  full: () => void;
+  /** `again`이면 이어져 있는 동안 방장이 다음 게임에 부른다 */
+  full: (again: boolean) => void;
   kicked: () => void;
   chat: (message: ChatMessage) => void;
   report: (report: AuditReport) => void;
@@ -750,6 +751,11 @@ export class GuestRoom<
   private kicked = false;
   /** 방장이 방을 닫는다고 알렸다 */
   private hostClosed = false;
+  /**
+   * 자리는 없지만 다음 게임에 부르겠다고 한 방장 연결. 환영을 받지 못해 `hostId`가 없어도, 방장이 나가면 나간 것을 알린다.
+   * 없으면 null
+   */
+  private callerId: string | null = null;
   /** 방장이 나간 것으로 봤다(`hostLeft`). 그 뒤에 돌아와 환영하면 푼다 */
   private hostGone = false;
   /** 내가 방을 나갔다(내보내진 것도) */
@@ -980,7 +986,7 @@ export class GuestRoom<
       !this.match
     ) {
       this.leave();
-      for (const l of this.listeners.full) l();
+      for (const l of this.listeners.full) l(false);
       return;
     }
     this.keepStart(told);
@@ -1319,7 +1325,8 @@ export class GuestRoom<
       // 끊긴 것을 알아채기 전에 보낸 것도 닿지 않았을 수 있다.
       const seat = this.seatOfPeer(peerId);
       if (seat) this.missed.unlinked(seat);
-      if (peerId !== this.hostId) return;
+      if (peerId !== this.hostId && peerId !== this.callerId) return;
+      this.callerId = null;
       this.hostId = null;
       this.hostPlaying = false;
       this.sentHere = false;
@@ -1459,6 +1466,7 @@ export class GuestRoom<
         ...(this.startFacts?.revealed ? { used: true } : {}),
         nonce,
         folds: true,
+        returns: true,
         ...(have.length > 0 ? { have } : {}),
       },
       peerId,
@@ -2048,6 +2056,20 @@ export class GuestRoom<
    */
   private foundIncident: Incident | null = null;
 
+  /**
+   * 이 게임에서 내 기기가 찾은 부정의 까닭. 새로고침한 뒤 아직 이어 하지 않았으면 탭에 남긴 것을 본다. 다른 번호의 게임에서
+   * 남긴 것은 이 게임의 결과로 알리지 않는다
+   */
+  private get foundProblem(): string | null {
+    const found = this.foundIncident ?? this.loadSaved()?.foundIncident;
+    return found?.reason ?? null;
+  }
+
+  /** 끝 기록을 받고 아직 그 결과를 알리지 않았다 */
+  private get checkingEnd(): boolean {
+    return !this.audited && (this.endHeard || this.earlyEnd !== null);
+  }
+
   /** 내 기기가 부정을 찾았다: 모두에게 알리고 화면에 표시한다 */
   private raiseIncident(incident: Incident): void {
     if (this.seat === null) return;
@@ -2572,19 +2594,35 @@ export class GuestRoom<
         }
         this.reconnectTimer?.();
         this.reconnectTimer = null;
-        const restarted = this.lastHostId !== null && this.lastHostId !== from;
+        const entering = this.lastHostId === null;
+        const restarted = !entering && this.lastHostId !== from;
         this.hostId = from;
         this.wentOffline = false;
         this.hostGone = false;
         this.lastHostId = from;
-        // 새로고침해 다시 들어왔는데 방은 한 판 더로 뒤 게임을 하고 있다(기록 열쇠·멘탈 포커 꼬리표가 그 게임 것).
+        this.callerId = null;
+        // 방은 한 판 더로 뒤 게임을 하고 있다(기록 열쇠·멘탈 포커 꼬리표가 그 게임 것).
         if (
           typeof message.gameNo === "number" &&
           message.gameNo > this.gameNo &&
           this.match === null &&
-          this.rematching === null
-        )
+          this.rematching === null &&
+          // 받은 끝 기록을 확인하는 중이면 번호를 그대로 두어, 결과를 그 게임의 것으로 알린다. 방장은 아직 앞 게임에 있는
+          // 사람을 앞 게임의 번호로 맞이하므로(`HostRoom.sendEnding`) 보통은 이때 번호가 뛰지 않는다. 뛰었으면 새 약속을
+          // 내지 않아, 방장이 기다리다 자리를 비운다.
+          !this.checkingEnd
+        ) {
+          // 지우기 전에, 떠나는 게임에서 찾은 문제부터 그 게임의 결과로 알린다. 시작을 들은 값(`startFacts`)은 지우지 않아,
+          // 끝을 보지 못한 게임은 전처럼 다음 시작이나 한 판 더에서 본다.
+          const problem = entering ? null : this.foundProblem;
+          if (problem && !this.audited)
+            this.report({ ok: false, reason: problem });
           this.gameNo = message.gameNo;
+          // 새로고침해 처음 들어왔으면 탭에 남긴 것이 이 게임의 것일 수 있다. 그 앞에 다른 참가자에게 받은 것만 버린다.
+          if (entering) this.fairEarly.length = 0;
+          // 자리를 잃은 채 이어져 있었으면 내가 빠진 게임에서 들은 것이 남아 있다.
+          else this.clearGame();
+        }
         if (restarted || reconnected) {
           // 방장이 새로고침했거나 잠깐 끊겼다: 끊긴 동안 보낸 것은 방장에게 가지 못했다(새로고침이면 그 전 것도 없다).
           // 내가 보낸 멘탈 포커 메시지를 다시 보내고(방장은 같은 것을 한 번만 받는다),
@@ -2635,19 +2673,33 @@ export class GuestRoom<
         break;
       }
       case "closed":
-        if (from !== this.hostId) return;
+        if (from !== this.hostId && from !== this.callerId) return;
         this.hostClosed = true;
         break;
-      case "full":
+      case "full": {
         if (
           !this.fromHost(from) &&
           !(await this.isGenuineRefusal(from, message))
         )
           return;
         this.stopWaiting();
+        const asked = this.nonces.get(from);
         // 앉아 있던 방이면 나를 두고 새 게임을 시작했다는 말이다. 앞서 받은 앞 게임 기록의 검증부터 마친다.
         await this.removedByHost(REMOVED.leftBehind);
-        for (const l of this.listeners.full) l();
+        // 그사이 방장이 불러 다시 청했으면(`comeBack`) 그 답을 따른다.
+        if (this.nonces.get(from) !== asked) return;
+        const again = message.again === true && this.token !== null;
+        // 확인하는 사이 이미 끊겼으면 부를 방장이 없다. 다시 이어지면 새로 청해 또 듣는다.
+        this.callerId = again && this.peers.has(from) ? from : null;
+        for (const l of this.listeners.full) l(this.callerId !== null);
+        break;
+      }
+      case "comeBack":
+        // 앉은 적 없는 사람은 부르지 않는다. 자리를 잃은 것을 아직 듣지 못했거나 앞 게임을 확인하는 중이어도 바로 다시
+        // 청한다. 다시 청하는 것은 처음 들어올 때처럼 누구에게 보내도 된다.
+        if (this.token === null) return;
+        if (this.hostId === null || from === this.hostId)
+          await this.sendJoin(from);
         break;
       case "kicked":
         if (
@@ -3083,7 +3135,7 @@ export class GuestRoom<
       : unfinished && !this.audited
         ? "방장이 판 끝 기록을 공개하지 않고 새 게임을 시작했어요."
         : folded
-          ? (this.startProblem ?? this.foundIncident?.reason ?? null)
+          ? (this.startProblem ?? this.foundProblem)
           : null;
     if (problem) this.report({ ok: false, reason: problem });
     // 내가 없던 게임이면 앞서 센 것을 그대로 둔다.
@@ -3096,6 +3148,22 @@ export class GuestRoom<
     this.startFacts = null;
     this.startAwaitsLobby = null;
     this.droppedCommit = null;
+    this.clearGame();
+    // 새로고침에 대비해 남긴 비밀 값도 새 것으로(자리 토큰은 그대로).
+    this.tellSeat();
+    for (const l of this.listeners.rematch) l(gameNo, problem, folded);
+    await this.sendRecommit(gameNo);
+    // 먼저 새 게임을 시작한 다른 참가자의 멘탈 포커 메시지
+    for (const { message, from, relayed } of this.futureFair.splice(0))
+      this.onFair(message, from, relayed);
+  }
+
+  /**
+   * 앞 게임에서 받고 보낸 것을 모두 잊는다: 멘탈 포커 열쇠(탭에 남긴 것까지)와 보낸 메시지, 받은 화면과 보낸 행동, 외침
+   * 발표, 부정 알림, 끝과 그 결과. 게임 하나 동안만 맞는 값을 새로 두면 여기에 더한다. 새 게임의 시작에 쓰는 것(비밀 값,
+   * 들은 약속, `startFacts`)은 부르는 쪽이 정한다
+   */
+  private clearGame(): void {
     this.everDisconnected = false;
     this.reloaded = false;
     this.lostMoves = null;
@@ -3120,8 +3188,8 @@ export class GuestRoom<
     this.screenQueue.length = 0;
     this.firstRound = null;
     this.resumedFair = false;
-    // 판 번호·판 끝·끝 화면도 게임 단위다. 앞 게임 검증(`auditTask`)은 위에서 끝났고, 바꿔 넣으므로 그 검증이
-    // 받은 값은 앞 게임 것 그대로다.
+    // 판 번호·판 끝·끝 화면도 게임 단위다. 바꿔 넣으므로 앞 게임 검증이 받은 값은 앞 게임 것 그대로다. 부르는 쪽은 그
+    // 검증(`auditTask`)이 끝난 뒤에 지운다.
     this.hostRounds = GuestRoom.freshHostRounds();
     this.lastHostView = undefined;
     this.restoredSent = [];
@@ -3140,13 +3208,6 @@ export class GuestRoom<
     this.arrivals = new ArrivalBook(this.clock);
     this.claims?.reopen();
     this.fairStore?.clear();
-    // 새로고침에 대비해 남긴 비밀 값도 새 것으로(자리 토큰은 그대로).
-    this.tellSeat();
-    for (const l of this.listeners.rematch) l(gameNo, problem, folded);
-    await this.sendRecommit(gameNo);
-    // 먼저 새 게임을 시작한 다른 참가자의 멘탈 포커 메시지
-    for (const { message, from, relayed } of this.futureFair.splice(0))
-      this.onFair(message, from, relayed);
   }
 
   /** 멘탈 포커 판 끝: 다 열린 판까지 기록 전체를 다시 계산한다 */

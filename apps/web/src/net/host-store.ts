@@ -58,7 +58,12 @@ export interface HostSaved {
   } | null;
   /** 한 판 더를 준비하는 동안: 아직 새 약속을 내지 않은 사람에게 보낼 앞 게임의 끝. 여럿에게 같은 것은 한 번만 남긴다 */
   endings?: SavedEndings;
-  /** 새 게임에 함께하지 못한 사람(`HostRoom.leftBehind`). 돌아와도 새 사람으로 앉히지 않는다. 없으면 없다 */
+  /** 확인할 앞 게임 없이 자리를 잃은 사람(`HostRoom.lostTokens`). 없으면 없다 */
+  lostTokens?: string[];
+  /**
+   * 새 게임에 함께하지 못한 사람(`HostRoom.leftBehind`). 그다음 게임을 시작하기 전에 돌아오면 앞 게임의 끝부터 듣고 같은
+   * 토큰으로 다시 앉는다. 없으면 없다
+   */
   left?: { token: string; seat: number }[];
   /**
    * 그 사람들에게 보낼 앞 게임의 끝. `seat`는 `left`의 자리다. 저장소가 모자라 못 남겼거나 예전 화면이 남긴 것이면 없다.
