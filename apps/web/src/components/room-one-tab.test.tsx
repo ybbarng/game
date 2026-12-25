@@ -24,7 +24,9 @@ vi.mock("@/net/session", async (original) => ({
   openTransport: async () => net.current?.join("host"),
 }));
 
-const ROOM = "one-tab-000000001";
+/** 시험마다 다른 방. 앞 시험의 방은 조금 뒤에 닫히며 제 방에 남긴 것을 지운다(`endRoomSession`) */
+let ROOM = "";
+let rooms = 0;
 let clock: ManualClock;
 
 const settle = () => act(() => new Promise((next) => setTimeout(next, 0)));
@@ -38,6 +40,7 @@ async function until(condition: () => boolean, what: string): Promise<void> {
 }
 
 beforeEach(() => {
+  ROOM = `one-tab-00000000${++rooms}`;
   sessionStorage.clear();
   localStorage.clear();
   // jsdom에 없다(대기실 채팅이 부른다)
@@ -76,7 +79,7 @@ function open() {
 }
 
 /** 새로고침 전 페이지가 방을 열어 남긴다. 방은 아직 잡고 있다 */
-async function openedBefore(): Promise<RoomHold> {
+async function openedBefore(onClosed = () => {}) {
   const room = new HostRoom({
     kit: omokKit,
     transport: new MemoryNetwork().join("before"),
@@ -86,11 +89,13 @@ async function openedBefore(): Promise<RoomHold> {
     bot: omokBotFor(1),
     botLevel: 1,
     store: sessionHostStore(ROOM),
+    onClosed,
   });
   await room.fingerprint();
   setHostingRoom("omok", ROOM);
   await until(() => hostedRoom("omok") !== null, "방을 남기기");
-  return (await holdRoom(ROOM)) as RoomHold;
+  const hold = (await holdRoom(ROOM)) as RoomHold;
+  return { room, release: () => hold.release() };
 }
 
 /** 이 브라우저에 남은 그 방의 것 */
@@ -138,4 +143,37 @@ it("기다리다 화면을 떠나면 방을 열지 않고 놓는다", async () =
   const next = (await holdRoom(ROOM)) as RoomHold;
   expect(next.lost).toBe(false);
   expect(omokSession.host).toBeNull();
+});
+
+it("방을 만드는 사이 나가면 이 탭이 연 방으로 남기지 않는다", async () => {
+  (await openedBefore()).release();
+  const making = vi
+    .spyOn(HostRoom.prototype, "fingerprint")
+    .mockImplementation(async () => {
+      endRoomSession(omokSession);
+      return "0".repeat(64);
+    });
+  open();
+  await until(() => making.mock.results.length > 0, "방 만들기");
+  await settle();
+  expect(sessionStorage.getItem("mighty-hosting")).toBeNull();
+});
+
+it("방을 닫으면 방을 놓는다", async () => {
+  (await openedBefore()).release();
+  open();
+  await until(() => omokSession.host !== null, "방 열기");
+  const next = holdRoom(ROOM);
+  omokSession.host?.close();
+  expect(await next).toMatchObject({ lost: false });
+});
+
+it("방을 닫았다고 할 때는 남긴 것을 이미 지웠다", async () => {
+  let left: unknown;
+  const before = await openedBefore(() => {
+    left = roomEntries();
+  });
+  expect(roomEntries()).not.toEqual([]);
+  before.room.close();
+  expect(left).toEqual([]);
 });

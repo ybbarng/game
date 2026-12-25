@@ -3,12 +3,7 @@
 import { ManualClock } from "@game/fair-play";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  HOLD_WAIT_MS,
-  holdRoom,
-  type RoomHold,
-  releaseOnLeave,
-} from "./room-hold";
+import { HOLD_WAIT_MS, holdRoom, type RoomHold } from "./room-hold";
 import { memoryLocks } from "./room-hold-fixture";
 import { MemoryNetwork } from "./transport";
 
@@ -25,7 +20,7 @@ const page = (type: "pagehide" | "pageshow", persisted: boolean) =>
   window.dispatchEvent(new PageTransitionEvent(type, { persisted }));
 
 describe("holdRoom", () => {
-  it("다른 탭이 잡은 방은 2초를 기다려도 놓지 않으면 잡지 못한다", async () => {
+  it("다른 탭이 잡은 방은 정한 시간을 기다려도 놓지 않으면 잡지 못한다", async () => {
     const { clock, hold, must } = setup();
     await must();
     const second = hold();
@@ -74,11 +69,48 @@ describe("holdRoom", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("방 연결을 닫으면 방도 놓는다", async () => {
-    const { must } = setup();
-    const transport = new MemoryNetwork().join("host");
-    releaseOnLeave(transport, await must());
-    transport.leave();
+  it("기다리다 페이지를 떠나면 그만두고, 돌아오면 새로고침한다", async () => {
+    const { clock, hold, must, reload } = setup();
+    const first = await must();
+    const answered = vi.fn();
+    void hold().then(answered);
+    page("pagehide", true);
+    first.release();
+    // 떠난 페이지가 줄에서 빠져, 다음 페이지가 바로 잡는다
     expect((await must()).lost).toBe(false);
+    clock.advance(HOLD_WAIT_MS);
+    page("pageshow", true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(answered).not.toHaveBeenCalled();
+  });
+});
+
+describe("방을 놓친 페이지의 연결", () => {
+  /** 방장과 이어진 참가자가 듣는 것 */
+  async function connected() {
+    const net = new MemoryNetwork();
+    const host = net.join("host");
+    const guest = net.join("guest");
+    const heard: unknown[] = [];
+    guest.onMessage((message) => heard.push(message));
+    const left = new Promise<string>((resolve) => guest.onPeerLeave(resolve));
+    return { hold: await setup().must(), host, heard, left };
+  }
+
+  it("그 자리에서 끊고, 그 뒤에 보낸 것은 참가자에게 가지 않는다", async () => {
+    const { hold, host, heard, left } = await connected();
+    hold.leaveWhenLost(host);
+    host.send("먼저 둔 수");
+    page("pagehide", true);
+    host.send("되살아나 둔 수");
+    expect(await left).toBe("host");
+    expect(heard).toEqual(["먼저 둔 수"]);
+  });
+
+  it("놓친 뒤에 열린 연결도 바로 끊는다", async () => {
+    const { hold, host, left } = await connected();
+    page("pagehide", true);
+    hold.leaveWhenLost(host);
+    expect(await left).toBe("host");
   });
 });

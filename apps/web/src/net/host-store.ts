@@ -142,7 +142,10 @@ export interface HostStore {
 
 const hostKey = (room: string) => `mighty-host-${room}`;
 
-/** 방마다 마지막으로 남긴 진행의 번호. 이 브라우저의 모든 탭이 함께 본다(localStorage) */
+/**
+ * 방마다 마지막으로 남긴 진행의 번호. 이 브라우저의 모든 탭이 함께 본다(localStorage). 이 기능을 되돌렸다가 다시 올릴
+ * 때는 앞머리를 바꾼다. 되돌린 동안 올리지 않은 옛 번호가 남아 있으면 방을 연 탭과 견줄 수 없다
+ */
 const NUMBER_PREFIX = "mighty-hosted-";
 /** 나가지 않고 닫은 방의 번호를 두는 시간 */
 const NUMBER_KEEP_MS = 30 * 24 * 60 * 60 * 1000;

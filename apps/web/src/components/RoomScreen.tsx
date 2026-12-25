@@ -76,7 +76,7 @@ import { useLateNotice } from "@/net/late-notice";
 import { settleOwnAudit, takeBackOwnAudit } from "@/net/own-audit";
 import { hostIsOutdated, type LobbyState } from "@/net/protocol";
 import { roomGameKey, useRematch } from "@/net/rematch-store";
-import { holdRoom, type RoomHold, releaseOnLeave } from "@/net/room-hold";
+import { holdRoom, type RoomHold } from "@/net/room-hold";
 import { endRoomSession } from "@/net/room-session";
 import {
   fairStoreFor,
@@ -566,8 +566,13 @@ export function RoomScreen<
         { role: isHost ? "host" : "guest", game: gameId },
         { mentalPoker: roomKit.fairTable !== undefined, pressedAt },
       );
-      if (hold) releaseOnLeave(transport, hold);
-      if (left.current) return transport.leave();
+      if (left.current) {
+        transport.leave();
+        return hold?.release();
+      }
+      hold?.leaveWhenLost(transport);
+      // 되살아나면 새로고침한다.
+      if (hold?.lost) return;
       if (isHost) {
         // 새로고침한 방은 다른 탭에서 단계를 바꿨어도 그 방의 단계로 이어 둔다(참가자가 컴퓨터 수를 다시 계산한다).
         const level =
@@ -582,6 +587,7 @@ export function RoomScreen<
           rules,
           ...(ruleName ? { ruleName } : {}),
           store: sessionHostStore(roomCode, hold ?? undefined),
+          onClosed: () => hold?.release(),
           ...(resume ? { restore: resume.restore } : {}),
           bot: game.botFor(level),
           botLevel: level,
@@ -599,7 +605,10 @@ export function RoomScreen<
             : {}),
         });
         session.host = host;
-        setFingerprint(await host.fingerprint());
+        const fingerprint = await host.fingerprint();
+        // 그사이 방을 나갔다.
+        if (session.host !== host) return;
+        setFingerprint(fingerprint);
         useChat.getState().reset();
         useChat.setState({ send: (text) => host.chat(text) });
         host.onChat((m) => useChat.getState().receive(m));

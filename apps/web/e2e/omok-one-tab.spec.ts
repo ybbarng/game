@@ -17,6 +17,19 @@ test("방 하나는 한 탭에서만 열고, 방을 연 탭은 새로고침해�
   await expect(host.getByText("철수")).toBeVisible();
   await host.getByRole("button", { name: "시작하기" }).click();
   await expect(board(guest)).toBeVisible();
+  await expect(board(host)).toBeVisible();
+  // 시작한 게임이 탭에 남고 번호까지 맞을 때까지 기다린다. 그 뒤로는 돌을 놓기 전까지 남길 것이 없다
+  await host.waitForFunction(() => {
+    const { room } = JSON.parse(
+      sessionStorage.getItem("mighty-hosting") ?? "{}",
+    );
+    const kept = sessionStorage.getItem(`mighty-host-${room}`) ?? "";
+    const shared = localStorage.getItem(`mighty-hosted-${room}`) ?? "{}";
+    return (
+      kept.includes('"match":{') &&
+      kept.includes(`"no":${JSON.parse(shared).no},`)
+    );
+  });
 
   const opened = context.waitForEvent("page");
   await host.evaluate(() => {
