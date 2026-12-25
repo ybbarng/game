@@ -241,7 +241,7 @@ export class HostRoom<
   private readonly identity: Promise<HostIdentity>;
   /** 남길 서명 열쇠(내보내기가 비동기라 받아 둔다) */
   private identityJwk: JsonWebKey | null = null;
-  private readonly store: HostStore | null;
+  private store: HostStore | null;
   /** 이 판 시드 */
   private seed: number | null = null;
   /** 한 판 더로 치운 앞 게임의 끝 기록 길이. 그 게임의 행동이 늦게 닿으면 이 상태에서 거절한다 */
@@ -720,9 +720,10 @@ export class HostRoom<
     return this.match !== null;
   }
 
-  /** 방을 끝내며 남긴 것을 지운다 */
+  /** 방을 끝내며 남긴 것을 지운다. 하던 섞기 계산이 뒤늦게 끝나도 다시 남기지 않는다 */
   forget(): void {
     this.store?.clear();
+    this.store = null;
   }
 
   /** 초대 링크에 넣을 방장 공개 열쇠 지문 */
