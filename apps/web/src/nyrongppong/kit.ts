@@ -263,7 +263,6 @@ export const nyrongppongKit: NyrongppongKit = {
   guestMayAct: (action) =>
     action.type !== "retire" && action.type !== "timeout",
   retireAction: { type: "retire" },
-  quitBlank: { call: null },
   stats: nyrongppongStats,
   botCanAct: (view) => view.decision !== null,
   // 멘탈 포커 판은 판마다 진짜 패를 넣어 가며 돌린다(일반방은 시드로 섞어 넣을 패가 없다).

@@ -8,7 +8,7 @@ interface View {
   totals: number[];
   retired?: boolean;
 }
-const kit = { isOver: (view: View) => view.phase === "gameOver" };
+const kit = { id: "hearts", isOver: (view: View) => view.phase === "gameOver" };
 const playing: View = {
   phase: "play",
   decision: { kind: "move" },

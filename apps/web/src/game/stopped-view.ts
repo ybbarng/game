@@ -3,11 +3,18 @@ const OVERS: { phase: string; empty: Record<string, unknown> }[] = [
   { phase: "gameOver", empty: { legal: [], canOfferDraw: false } },
   { phase: "over", empty: { moves: [] } },
 ];
+/** 중간에 끝내면 엔진이 비우는 그 게임만의 칸(`GameKit.id`마다). 고스톱과 윷놀이의 `pending`은 끝나도 남는다 */
+const ONLY: Record<string, Record<string, unknown>> = {
+  omok: { forbidden: [] },
+  chess: { check: null },
+  minhwatu: { pending: null },
+  nyrongppong: { call: null },
+};
 
 /** 끝난 화면을 만드는 데 쓰는 `GameKit`의 부분 */
 export interface StopKit<View> {
+  readonly id: string;
   isOver(view: View): boolean;
-  readonly quitBlank?: Partial<View>;
 }
 
 /**
@@ -20,7 +27,7 @@ export function stoppedView<View>(kit: StopKit<View>, view: View): View {
     ({ phase, empty }): View => ({
       ...view,
       ...Object.fromEntries(Object.entries(empty).filter(([key]) => has(key))),
-      ...kit.quitBlank,
+      ...ONLY[kit.id],
       phase,
       decision: null,
       retired: true,

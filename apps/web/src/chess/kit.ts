@@ -225,7 +225,6 @@ export const chessKit: ChessKit = {
   // 무승부 제안은 내가 둔 뒤 상대 차례에 한다.
   offTurn: (view, action) => action.type === "offerDraw" && view.canOfferDraw,
   retireAction: { type: "retire" },
-  quitBlank: { check: null },
   stats: chessStats,
   // 완전 공개 게임이라 판마다 넣을 패가 없다.
   review: {

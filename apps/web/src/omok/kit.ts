@@ -167,7 +167,6 @@ export const omokKit: OmokKit = {
   guestMayAct: (action) =>
     action.type !== "retire" && action.type !== "timeout",
   retireAction: { type: "retire" },
-  quitBlank: { forbidden: [] },
   stats: omokStats,
   // 완전 공개 게임이라 판마다 넣을 패가 없다.
   review: {

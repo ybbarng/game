@@ -116,7 +116,6 @@ export const minhwatuKit: MinhwatuKit = {
   // 끝내기는 게임 전체를 끝내므로 참가자에게는 허락하지 않는다.
   guestMayAct: (action) => action.type !== "retire",
   retireAction: { type: "retire" },
-  quitBlank: { pending: null },
   stats: minhwatuStats,
   // 멘탈 포커 판은 판마다 진짜 패를 넣어 가며 돌린다(일반방은 시드로 섞어 넣을 패가 없다).
   review: {
