@@ -435,6 +435,11 @@ export const countTaken = (
         // 내 차례 전에 나온 점수 카드
         if (OUT.test(before) || /^\S+? ?장이나 나왔/.test(after))
           return pointsOf(start.trick.plays);
+        // 말한 턴이 끝난 뒤에 남은 점수 카드
+        if (/남은 점수 카드는 $/.test(before))
+          return pointsOf(
+            tricks.slice(Math.max(...turns) + 1).flatMap((t) => t.plays),
+          );
         return turns.reduce(
           (sum, t) => sum + pointsOf(tricks[t]?.plays ?? []),
           0,
