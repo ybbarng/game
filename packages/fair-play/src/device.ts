@@ -945,6 +945,18 @@ export class FairDevice {
     return this.missingFrom(deal).filter((device) => device !== this.id);
   }
 
+  /** 나눠 준 카드 가운데 제 것이 아닌 카드의 열쇠를 아직 다 내지 않은 다른 기기 */
+  owingDealt(deal: number): number[] {
+    const ctx = this.deals.get(deal);
+    if (!ctx) return [];
+    const dealt = [...ctx.owners];
+    return ctx.devices.filter(
+      (d) =>
+        d !== this.id &&
+        dealt.some(([slot, owner]) => owner !== d && !ctx.ledger.has(slot, d)),
+    );
+  }
+
   /**
    * 다른 기기의 열쇠를 모두 받았다. 직접 받은 것만 센다(방장이 전해 준 말로는 참이 되지 않는다). 넘겨받은 사람이 대신 낸 것도
    * 직접 받은 것이다

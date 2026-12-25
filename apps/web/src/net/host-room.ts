@@ -966,16 +966,25 @@ export class HostRoom<
   }
 
   /**
-   * 첫 판을 나누는 동안 방장이 기다리는 자리. 섞는 중이면 섞을 차례인 사람, 다 섞었으면 카드를 아직 다 열어 주지 않은
-   * 사람이다
+   * 첫 판을 나누는 동안 방장이 기다리는 자리. 섞는 중이면 섞을 차례인 사람, 다 섞었으면 나눠 준 카드를 아직 다 열어 주지
+   * 않은 사람이다. 모두 열어 줬으면, 판을 나눠 받았다고 알리는 게임(화투 셋)에서 아직 알리지 않은 사람이다
    */
   get dealingWaitsFor(): number[] {
     if (!this.dealing() || !this.fair) return [];
     const deal = Math.max(...this.fpLog.map((e) => fairDealOf(e.message)), 0);
     const { device } = this.fair;
     const shuffling = device.shufflingAt(deal);
-    const seats = shuffling === null ? this.guests.keys() : [shuffling];
-    return [...seats].filter((seat) => this.guests.has(seat));
+    if (shuffling !== null)
+      return this.guests.has(shuffling) ? [shuffling] : [];
+    const owing = device.owingDealt(deal);
+    if (owing.length > 0) return owing.filter((seat) => this.guests.has(seat));
+    if (!this.fairHost?.ready) return [];
+    const ready = new Set(
+      this.fpLog
+        .filter(({ message: m }) => m.k === "ready" && m.deal === deal)
+        .map(({ from }) => from),
+    );
+    return [...this.guests.keys()].filter((seat) => !ready.has(seat));
   }
 
   /**

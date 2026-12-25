@@ -5,7 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { useRematch } from "@/net/rematch-store";
 
-import { SILENT_FRIEND_MS, SLOW_DEAL_MS } from "./RematchFriends";
+import {
+  FRIEND_NEEDED,
+  SILENT_FRIEND_MS,
+  SLOW_DEAL_MS,
+} from "./RematchFriends";
 import { RoundEndButtons } from "./RoundEndButtons";
 
 const waitsFor = () => [];
@@ -42,6 +46,18 @@ it("멈췄으면 까닭과 친구를 바로 보이고, 「내보내기」는 그
   ]);
   fireEvent.click(getByRole("button", { name: "지호 내보내기" }));
   expect(kick).toHaveBeenCalledExactlyOnceWith(1);
+});
+
+it("친구가 있어야 하는 게임에서 친구를 모두 내보내면 까닭을 알리고, 새 친구가 들어오면 거둔다", () => {
+  const alone = { why: "stopped" as const, text: null, waitsFor };
+  useRematch.setState({ blocked: true, waiting: { ...alone, friends: [] } });
+  const { getByText, queryByText } = show();
+  expect(getByText(FRIEND_NEEDED).closest("[aria-live]")).not.toBeNull();
+  const friends = [{ ...JIHO, connected: true }];
+  act(() =>
+    useRematch.setState({ blocked: false, waiting: { ...alone, friends } }),
+  );
+  expect(queryByText(FRIEND_NEEDED)).toBeNull();
 });
 
 it("다시 시작하는 동안에는 앞서 멈춘 까닭을 보이지 않는다", () => {

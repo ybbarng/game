@@ -30,7 +30,7 @@ import { roomRandom } from "@/net/room-random-fixture";
 import { endRoomSession } from "@/net/room-session";
 import { MemoryNetwork } from "@/net/transport";
 
-import { SLOW_DEAL_MS } from "./RematchFriends";
+import { FRIEND_NEEDED, SLOW_DEAL_MS } from "./RematchFriends";
 import { type RoomGame, RoomScreen } from "./RoomScreen";
 import { RoundEndButtons } from "./RoundEndButtons";
 
@@ -173,11 +173,13 @@ it("친구가 있어야 하는 게임: 탭을 닫은 친구를 내보내면 새 
 
   fireEvent.click(result.getByRole("button", { name: "지호 내보내기" }));
   expect(result.queryByText(/시작하지 못했어요/)).toBeNull();
+  result.getByText(FRIEND_NEEDED);
   const friend = opensNewTab(
     minhwatuRoomKit,
     seededTestRandom("rematch-new-tab/again"),
   );
   await until(() => !button().disabled, "새 탭이 앉음");
+  expect(result.queryByText(FRIEND_NEEDED)).toBeNull();
   fireEvent.click(button());
   await until(() => friend.match !== null, "함께 새 게임");
   expect(kinds(host)).toEqual(["host", "guest"]);

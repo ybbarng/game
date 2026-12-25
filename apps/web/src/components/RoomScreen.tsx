@@ -25,6 +25,7 @@ import {
   usePlayerNameField,
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
+import { FRIEND_NEEDED } from "@/components/RematchFriends";
 import { watchLateChange } from "@/components/rules/late-change";
 import { RuleDiffList } from "@/components/rules/RuleDiffList";
 import { ruleChange } from "@/components/rules/rule-change";
@@ -969,7 +970,7 @@ export function RoomScreen<
                   {starting
                     ? "시작하는 중…"
                     : noFriend
-                      ? "친구가 들어오면 시작할 수 있어요."
+                      ? FRIEND_NEEDED
                       : waitFriend
                         ? "친구가 돌아오면 시작할 수 있어요."
                         : "시작하기"}
