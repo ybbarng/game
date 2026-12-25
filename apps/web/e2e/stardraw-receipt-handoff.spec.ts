@@ -32,7 +32,7 @@ async function virtualAuthenticator(page: Page) {
  * 연출은 실제 시간으로 기다리지 않는다(약 30초 → 몇 초): CSS 연출은 20배로 돌리고, 타이머는 시계로 빨리 감는다.
  * 다만 넘김은 출력 연출이 다 끝난 뒤의 자리를 보므로, 출력 중에는 시계를 멈춘 채 연출이 끝나기를 기다린다
  */
-test("영수증 넘김: 출력된 영수증이 뒤 화면의 같은 자리로 이어지고 가리지 않는다", async ({
+test("접수증 넘김: 출력된 접수증이 뒤 화면의 같은 자리로 이어지고 가리지 않는다", async ({
   page,
 }) => {
   await virtualAuthenticator(page);
