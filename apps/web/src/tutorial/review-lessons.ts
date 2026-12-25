@@ -6,7 +6,7 @@
 import { shownMoney } from "@/game/shown-money";
 import { cardLabel, goalLabel } from "@/game/terms";
 import { MIGHTY_VERDICT_STEPS } from "@/game/verdict-steps";
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { signed } from "@/lib/signed";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { REVIEW_PAGE_LINK } from "@/review/lesson-links";
@@ -375,7 +375,7 @@ function buildSteps(): Step[] {
       title: "평가는 가장 좋은 수와의 차이",
       body: [
         "**가장 좋은 수의 평균 돈에서 내가 고른 수의 평균 돈을 빼요.** 그 차이가 작을수록 좋은 수예요.",
-        `앞의 표에서 내가 낸 카드는 ${named(chosen)}, 가장 좋은 수는 ${named(best)}였어요. 차이가 ${gapOf(shown)}이라 ${copula(gradeName(gapOf(shown)))}.`,
+        `앞의 표에서 내가 낸 카드는 ${named(chosen)}, 가장 좋은 수는 ${named(best)}였어요. 차이가 ${ra(`${gapOf(shown)}`)} ${copula(gradeName(gapOf(shown)))}.`,
         "**내 평균이 +인지 −인지는 평가와 상관없어요.** 이미 불리한 판에서는 무엇을 내도 −예요. 그 가운데 가장 좋은 카드를 냈으면 좋은 수예요.",
         "해설에 나오는 돈은 소수를 반올림한 값이에요. 그래서 차이가 경계에 걸리면, 직접 뺀 값과 평가가 한 칸 다를 수 있어요.",
       ],
@@ -394,7 +394,7 @@ function buildSteps(): Step[] {
       title: "출마와 포기의 평가",
       body: [
         "공약 단계에서는 남의 패를 24가지로 추측하고, **출마했을 때와 포기했을 때의 평균 돈을 견줘요.** 포기해도 판은 이어져요. 다른 사람이 주공이 되고 나는 프렌드나 야당으로 두게 되니, 포기에도 평균 돈이 있어요.",
-        `이 표에서는 ${bidName(bid)}의 평균이 ${amount(bid.bid)}, 포기의 평균이 ${copula(amount(bid.pass))}. 나는 ${bid.chose === "bid" ? "출마" : "포기"}했으니 차이는 ${gapOf(bid)}이고, ${copula(gradeName(gapOf(bid)))}. 평가를 나누는 차이는 카드를 낼 때와 같아요.`,
+        `이 표에서는 ${bidName(bid)}의 평균이 ${amount(bid.bid)}, 포기의 평균이 ${copula(amount(bid.pass))}. 나는 ${bid.chose === "bid" ? "출마" : "포기"}했으니 차이가 ${ra(`${gapOf(bid)}`)} ${copula(gradeName(gapOf(bid)))}. 평가를 나누는 차이는 카드를 낼 때와 같아요.`,
         "출마의 평균은 컴퓨터가 고른 기루다와 부를 수 있는 가장 낮은 숫자로 셈해요. 내가 다른 공약으로 출마했어도 이 값과 견줘요. 그래서 **공약 단계의 평가는 출마할 패였는지만 말하고, 내가 부른 기루다와 숫자가 좋았는지는 말하지 않아요.**",
         "출마하기에 패가 많이 모자라면 돈을 셈하지 않아요. 그때는 출마가 나쁜 수, 포기가 좋은 수예요.",
       ],
