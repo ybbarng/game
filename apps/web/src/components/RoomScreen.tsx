@@ -510,12 +510,12 @@ export function RoomScreen<
       }
     } catch (e) {
       // 친구가 빠져 시작하지 못한 까닭은 결과 화면의 단추 아래(`RematchFriends`)에 보인다
-      if (!(e instanceof FoldedStart))
+      if (session.host === host && !(e instanceof FoldedStart))
         useStore.setState({
           notice: e instanceof Error ? e.message : String(e),
         });
     } finally {
-      useRematch.setState({ busy: false });
+      if (session.host === host) useRematch.setState({ busy: false });
     }
   };
 
@@ -765,11 +765,14 @@ export function RoomScreen<
     setStarting(true);
     setError(null);
     try {
-      attachHost(host, await host.start());
+      const match = await host.start();
+      // 시작하는 사이 방을 나갔으면 붙일 화면이 없다
+      if (session.host !== host) return;
+      attachHost(host, match);
       onPlaying();
     } catch (e) {
       // 접은 까닭은 대기실 소식(`folded`)으로 모두에게 보인다.
-      if (!(e instanceof FoldedStart))
+      if (session.host === host && !(e instanceof FoldedStart))
         setError(e instanceof Error ? e.message : String(e));
       setStarting(false);
     }

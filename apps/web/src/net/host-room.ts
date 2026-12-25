@@ -38,6 +38,7 @@ import {
 } from "./fair-table";
 import { commit, deriveSeed, newSecret, tokenProof } from "./fairness";
 import {
+  ClosedStart,
   type FoldedNotice,
   FoldedStart,
   type Missing,
@@ -726,6 +727,9 @@ export class HostRoom<
   get resumed(): boolean {
     return this.match !== null;
   }
+
+  /** 방을 닫았다(`close`). 친구를 기다리던 시작을 그만둔다 */
+  private closed = false;
 
   /** 방을 끝내며 남긴 것을 지운다. 하던 섞기 계산이 뒤늦게 끝나도 다시 남기지 않는다 */
   forget(): void {
@@ -1861,6 +1865,7 @@ export class HostRoom<
   }
 
   close(): void {
+    this.closed = true;
     // 연결이 잠깐 끊긴 것과 구별하도록 닫는다고 먼저 알린다.
     this.send({ t: "closed" });
     for (const { peerId } of this.leftBehind.values())
@@ -1977,15 +1982,18 @@ export class HostRoom<
    * 때까지 기다린다. 접으면 보낸 값이 닿지 않은 참가자가 방장이 게임을 숨긴 것으로 보기 때문이다
    */
   private waitForReveals(): Promise<void> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       // 기다리는 시간은 시계로 잰다. 확인은 50ms마다 다시 본다.
       let since = this.clock.now();
       const check = () => {
         const guests = [...this.guests.values()];
         // 그사이 끊긴 사람도 돌아오면 비밀 값을 낸다
         const all = guests.every((g) => g.secret !== null);
-        if (!all && guests.every((g) => g.secret === null && !g.peerId))
+        if (!all && guests.every((g) => g.secret === null && !g.peerId)) {
+          // 방을 닫았으면 아무도 돌아오지 못한다
+          if (this.closed) return reject(new ClosedStart());
           since = this.clock.now();
+        }
         if (all || this.clock.now() - since > this.revealTimeoutMs) resolve();
         else setTimeout(check, 50);
       };

@@ -58,6 +58,14 @@ export function noticeOf(friends: Missing["friends"]): FoldedNotice {
     : { why: "mixed", name: null };
 }
 
+/** 친구를 기다리는 사이 방장이 방을 닫아 `HostRoom.start`·`rematch`를 그만뒀다. 알릴 방이 없어 화면에 보이지 않는다 */
+export class ClosedStart extends Error {
+  constructor() {
+    super("방을 닫아 게임을 시작하지 않았어요.");
+    this.name = "ClosedStart";
+  }
+}
+
 /** `HostRoom.start`·`rematch`가 첫 판을 나누다 게임을 접었다. 방은 그대로라 다시 시작할 수 있다 */
 export class FoldedStart extends Error {
   constructor(folded: FoldedNotice) {

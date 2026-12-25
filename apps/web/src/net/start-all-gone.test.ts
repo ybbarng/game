@@ -75,6 +75,13 @@ it.each(ROOMS)(
   },
 );
 
+it("친구를 기다리다 방장이 방을 닫으면 시작을 그만둔다", async () => {
+  const { room, starting } = await cutAtStart(false);
+  room.host.close();
+  expect(await starting).toBe("방을 닫아 게임을 시작하지 않았어요.");
+  expect(room.host.match).toBeNull();
+});
+
 it("비밀 값을 내기 전에 친구가 스스로 나가면 멈춘다", async () => {
   const room: StartRoom = await openRoom({
     say: (message) => {
