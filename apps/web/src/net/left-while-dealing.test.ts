@@ -36,12 +36,12 @@ const RETURNS = {
 /** 게임을 접지 않고 대기실만 알리는 예전 화면의 방장 */
 const neverFolds = (host: TrickRoom["host"]) => {
   const old = host as unknown as {
-    fold(why: string, gone?: number): void;
+    fold(why: string, who?: { seat: number }): void;
     vacate(seat: number): void;
     broadcastLobby(): void;
   };
-  old.fold = (_, gone) => {
-    if (gone !== undefined) old.vacate(gone);
+  old.fold = (_, who) => {
+    if (who) old.vacate(who.seat);
     old.broadcastLobby();
   };
 };

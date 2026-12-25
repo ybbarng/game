@@ -623,7 +623,7 @@ export function RoomScreen<
         guest.on("rematch", (_gameNo, problem, folded) => {
           if (folded && !problem) {
             // 새 화면을 받은 적이 없다. 대기실이면 대기실이, 앞 게임 화면이면 알림이 말한다.
-            if (cleared) useStore.setState({ notice: foldedText({ folded }) });
+            if (cleared) useStore.setState({ notice: foldedText(folded) });
             return;
           }
           started.current = false;
@@ -737,8 +737,13 @@ export function RoomScreen<
     typeof window === "undefined" || !fingerprint
       ? ""
       : inviteUrl(roomCode, fingerprint);
-  const friendIn = lobby?.seats.some((s) => s.kind === "guest") ?? false;
-  const waitFriend = game.needsFriend === true && !friendIn;
+  const friends = lobby?.seats.filter((s) => s.kind === "guest") ?? [];
+  // 끊긴 친구는 자리에 있어도 함께 시작할 수 없다. 돌아올 때까지 기다린다.
+  const waitFriend =
+    game.needsFriend === true && !friends.some((s) => s.connected);
+  const noFriend = game.needsFriend === true && friends.length === 0;
+  const folded = (isHost ? session.host : session.guest)?.foldedNotice;
+  const foldedLine = folded ? foldedText(folded) : null;
   const told = isHost && (session.host?.told ?? false);
   const title = game.title ?? {
     host: `${game.name} 방 만들기`,
@@ -823,12 +828,12 @@ export function RoomScreen<
                 shareTitle={game.shareTitle}
               />
             )}
-            {foldedText(lobby) && (
+            {foldedLine && (
               <p
                 role="status"
                 className="break-keep rounded-xl bg-amber-700/80 px-3 py-2 text-center text-sm wrap-anywhere"
               >
-                {foldedText(lobby)}
+                <KeepJosa text={foldedLine} />
               </p>
             )}
             {told && !starting && (
@@ -839,7 +844,7 @@ export function RoomScreen<
                 <KeepJosa
                   text={
                     // 시작을 알린 게임에는 새 친구가 들어올 수 없다.
-                    waitFriend
+                    noFriend
                       ? "이미 시작을 알린 게임인데 함께할 친구가 없어요. 방을 새로 만들어 주세요."
                       : "이미 시작을 알린 게임이라 규칙과 방 종류를 바꿀 수 없어요. 「시작하기」를 눌러 이어 가 주세요."
                   }

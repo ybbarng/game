@@ -60,6 +60,7 @@ import {
   type SeedResult,
   tokenProof,
 } from "./fairness";
+import type { FoldedNotice } from "./folded-start";
 import { isWellFormed } from "./host-message-shape";
 import {
   type Refusal,
@@ -73,7 +74,7 @@ import {
   type ChatMessage,
   type Commitment,
   type FairMessage,
-  type FoldReason,
+  type Folded,
   fairGameOf,
   type GuestMessage,
   gameOf,
@@ -638,7 +639,7 @@ export interface GuestEvents<
     gameNo: number,
     problem: string | null,
     /** 앞 게임은 첫 판을 나누다 접었다. 나는 화면을 받지 못했다 */
-    folded: FoldReason | null,
+    folded: FoldedNotice | null,
   ) => void;
 }
 
@@ -871,6 +872,14 @@ export class GuestRoom<
   private startPeers: readonly string[] | null = null;
   /** 앞 게임을 접었다. 다음 게임의 시작을 들을 때 `startPeers`를 본다 */
   private foldedBefore = false;
+  /** 접은 게임에서 빠진 사람의 이름. 시작할 때 듣던 대기실 소식에서 찾고, 그때 없었으면 null */
+  private missingName: string | null = null;
+
+  /** 대기실에 보일 접은 까닭 */
+  get foldedNotice(): FoldedNotice | null {
+    const folded = this.lobby?.folded;
+    return folded ? { ...folded, name: this.missingName } : null;
+  }
 
   /**
    * 정직한 방장이 접었을 수 있는 게임인가. 첫 판을 함께 나누는 암호화방에서 첫 화면이 나오기 전뿐이다. 화면을 받은 게임과
@@ -2879,10 +2888,15 @@ export class GuestRoom<
    */
   private async beginRematch(
     gameNo: number,
-    why: FoldReason | null,
+    told: Folded | null,
   ): Promise<void> {
+    // 다음 대기실 소식에는 그 사람이 없을 수 있다.
+    this.missingName =
+      this.lobby?.seats.find((s) => s.kind === "guest" && s.seat === told?.seat)
+        ?.name ?? null;
+    const notice = told && { ...told, name: this.missingName };
     await this.endChecked();
-    const folded = this.maybeFolded() ? why : null;
+    const folded = this.maybeFolded() ? notice : null;
     if (folded) this.foldedBefore = true;
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 다음 게임으로 넘어가려 한다(나간 것과 같다, 모의 침투 A2).
     // 화면을 받지 못했어도 비밀 값을 보낸 게임이면 같다. 정직한 방장은 끝난 게임과 첫 판을 나누다 접은 게임에서만 넘어간다.

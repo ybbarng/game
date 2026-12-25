@@ -72,14 +72,20 @@ export interface LobbyState {
   /** 이 방에서 몇 번째 게임인가(한 판 더). 첫 게임이면 없다 */
   gameNo?: number;
   /** 바로 앞 게임을 첫 판을 나누다 접은 까닭. 다시 시작하면 뺀다 */
-  folded?: FoldReason;
+  folded?: Folded;
 }
 
 /**
  * 첫 판을 나누다 게임을 접은 까닭: 한 명이 나갔다(`left`), 방장이 내보냈다(`kicked`), 끊긴 채 돌아오지 않는다(`lost`),
- * 방장이 새로고침했다(`reloaded`)
+ * 방장이 새로고침했다(`reloaded`), 문제를 찾아 멈췄다(`halted`)
  */
-export type FoldReason = "left" | "kicked" | "lost" | "reloaded";
+export type FoldReason = "left" | "kicked" | "lost" | "reloaded" | "halted";
+
+/** `seat`은 빠진 사람의 자리. 이름은 받는 기기가 시작할 때 알던 대기실에서 찾는다 */
+export interface Folded {
+  why: FoldReason;
+  seat?: number;
+}
 
 /**
  * 멘탈 포커 메시지가 속한 게임(한 판 더). 첫 게임 메시지는 꼬리표가 없다. 앞 게임에서 늦게 닿은 메시지
@@ -322,7 +328,7 @@ export type HostMessage<V = PlayerView, E = GameEvent, A = Action> =
    * 참가자는 그 검증을 마친 뒤 앞 게임 상태를 지우고 새 비밀 값의 약속을 낸다(`recommit`). `folded`: 앞 게임은 첫 판을
    * 나누다 접어 기록이 없다
    */
-  | { t: "rematch"; gameNo: number; folded?: FoldReason }
+  | { t: "rematch"; gameNo: number; folded?: Folded }
   | AuditReport
   | IncidentReport;
 

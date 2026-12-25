@@ -26,7 +26,10 @@ const object =
       shape((v as Record<string, unknown>)[name]),
     );
 
+const FOLDED = object({ why: isText, seat: maybe(isSeat) });
+
 const LOBBY = object({
+  folded: maybe(FOLDED),
   ruleCode: isText,
   ruleName: maybe(isText),
   seats: listOf(object({ seat: isSeat, name: isText, kind: isText })),
@@ -45,7 +48,7 @@ const SHAPES: Record<string, Shape> = {
   }),
   fpRelay: object({ items: listOf(isObject) }),
   fpHistory: object({ items: listOf(isObject) }),
-  rematch: object({ gameNo: isSeat, folded: maybe(isText) }),
+  rematch: object({ gameNo: isSeat, folded: maybe(FOLDED) }),
   auditReport: object({
     seat: isSeat,
     name: isText,

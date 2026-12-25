@@ -1,15 +1,21 @@
 /** 시험 도우미: 첫 판을 섞고 나누는 동안을 보는 암호화방 */
 import { type FairDevice, hwatuDealId, onecardDealId } from "@game/fair-play";
+import { gostopBeginnerBot } from "@game/gostop-ai";
+import { GOSTOP3_RULES } from "@game/gostop-engine";
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
 import { STANDARD_RULES } from "@game/minhwatu-engine";
+import { nyrongppongBeginnerBot } from "@game/nyrongppong-ai";
+import { STANDARD_RULES as NYRONGPPONG_RULES } from "@game/nyrongppong-engine";
 import { STANDARD_ONECARD_RULES } from "@game/onecard-engine";
 
+import { gostopRoomKit } from "@/gostop/fair-table";
 import {
   hwatuHostOptions,
   playHwatu,
   setupHwatu,
 } from "@/hwatu/fair-room-fixture";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
+import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
 import { onecardBotFor, toKitBot } from "@/onecard/bots";
 import { onecardRoomKit } from "@/onecard/fair-table";
 
@@ -37,7 +43,8 @@ export interface SeededRoom extends TrickRoom {
 }
 
 export interface SeededTable extends DealingTable {
-  open(guests: number): Promise<SeededRoom>;
+  /** `seed`를 주면 그 씨앗으로 섞는다 */
+  open(guests: number, seed?: string): Promise<SeededRoom>;
 }
 
 const seededTable = (
@@ -48,8 +55,15 @@ const seededTable = (
   name,
   kit,
   deal,
-  async open(guests) {
-    const options = { kit, rules, bot, guests, botLevel: 0 };
+  async open(guests, seed) {
+    const options = {
+      kit,
+      rules,
+      bot,
+      guests,
+      botLevel: 0,
+      ...(seed ? { seed } : {}),
+    };
     const room = await setupHwatu({
       ...options,
       hostStore: true,
@@ -97,6 +111,20 @@ export const SEEDED_TABLES: SeededTable[] = [
     kit: onecardRoomKit as never,
     rules: { ...STANDARD_ONECARD_RULES, players: 3 },
     bot: toKitBot(onecardBotFor(1)),
+  }),
+];
+
+/** 같은 화투 판을 쓰는 나머지 둘. 진행은 민화투가 보고, 여기서는 같은 길에 드는지만 본다 */
+export const MORE_SEEDED_TABLES: SeededTable[] = [
+  seededTable("고스톱", hwatuDealId(1, 0), {
+    kit: gostopRoomKit as never,
+    rules: GOSTOP3_RULES,
+    bot: gostopBeginnerBot,
+  }),
+  seededTable("나이롱뽕", hwatuDealId(1, 0), {
+    kit: nyrongppongRoomKit as never,
+    rules: { ...NYRONGPPONG_RULES, players: 3 },
+    bot: nyrongppongBeginnerBot,
   }),
 ];
 
