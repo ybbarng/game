@@ -7,7 +7,8 @@ import {
 } from "@game/mighty-engine";
 
 import { copula, ro, subj } from "@/lib/josa";
-import { BEST_WORDS, mean, signed, verdictOf } from "@/review/commentary";
+import { signed } from "@/lib/signed";
+import { BEST_WORDS, mean, verdictOf } from "@/review/commentary";
 
 import type { Commentary, Verdict } from "./kit";
 import { shownMoney } from "./shown-money";

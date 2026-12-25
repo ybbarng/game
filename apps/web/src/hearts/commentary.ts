@@ -11,7 +11,8 @@ import type { Card } from "@game/mighty-engine";
 import type { Commentary, Verdict } from "@/game/kit";
 import { cardLabel } from "@/game/terms";
 import { copula, ro, subj, topic } from "@/lib/josa";
-import { BEST_WORDS, signed, verdictOf } from "@/review/commentary";
+import { signed } from "@/lib/signed";
+import { BEST_WORDS, verdictOf } from "@/review/commentary";
 
 import { directionLabel } from "./terms";
 import { HEARTS_VERDICT_STEPS } from "./verdict-steps";

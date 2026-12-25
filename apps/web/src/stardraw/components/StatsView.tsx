@@ -4,6 +4,7 @@ import { RANKS, roundTimes } from "@game/stardraw-core";
 import { type ReactNode, useMemo, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { signed } from "@/lib/signed";
 
 import { roundShort } from "../round-label";
 import type { Services } from "../services";
@@ -359,8 +360,7 @@ function GroupBars({
               <span className="tabular-nums">
                 {g.drawn}번{" "}
                 <span className="text-white/45 text-xs">
-                  (기대 {g.expected.toFixed(1)}, {diff >= 0 ? "+" : ""}
-                  {diff.toFixed(1)})
+                  (기대 {g.expected.toFixed(1)}, {signed(diff)})
                 </span>
               </span>
             </span>

@@ -2,12 +2,11 @@
 
 import { YAK_NAMES, type YakId } from "@game/minhwatu-engine";
 
+import { signed } from "@/lib/signed";
 import type { StatsBook } from "@/stats/records";
 import { Card, Counts, pct, StatTile, TrendLine } from "@/stats/widgets";
 
 import { summarizeMinhwatu } from "../stats";
-
-const signed = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
 
 /** 내 기록의 민화투 탭: 판 평균 점수·1등·약 */
 export function MinhwatuStats({ book }: { book: StatsBook }) {
