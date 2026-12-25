@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { everyPixel, kelvinSplits } from "./word-wrap";
 
 test(
   "별 이야기: 실제 하늘에서 예측판으로 펴 보기",
@@ -43,6 +44,15 @@ test(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(overflow).toBe(false);
+    // 「별의 색」 본문과 목록의 온도는 숫자와 K가 같은 줄이다(글이 같아 휴대폰에서만 잰다)
+    if (info.project.name === "phone-portrait") {
+      const { checked, split } = await kelvinSplits(
+        page.locator("#colors").locator("p, li"),
+        everyPixel(240, 300),
+      );
+      expect(checked).toBeGreaterThan(0);
+      expect(split).toEqual([]);
+    }
     await page.screenshot({
       path: info.outputPath("stars-page.png"),
       fullPage: true,

@@ -1,3 +1,4 @@
+import { longestHotterQuestion } from "../src/galaxy/star-quiz";
 import { GALAXY_LESSONS } from "../src/galaxy/tutorial";
 import { useTestSpeed } from "./fast";
 import { bannerPassed } from "./round-banner";
@@ -12,7 +13,12 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
-import { renderedLinesAll } from "./word-wrap";
+import {
+  brokenWords,
+  everyPixel,
+  kelvinSplits,
+  renderedLinesAll,
+} from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -735,13 +741,37 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await expect(page.getByRole("button", { name: "미션 시작" })).toBeVisible();
   await page.getByRole("button", { name: "단원 나가기" }).click();
 
-  // 별자리 퀴즈: 하나 풀면 이 기기 기록이 쌓인다
+  // 별자리 퀴즈: 하나 풀면 이 기기 기록이 쌓인다. 첫 문제는 온도가 나오고 풀이가 가장 긴 것으로 정한다
+  const longest = longestHotterQuestion();
+  await page.evaluate((question) => {
+    (window as { __galaxyStarQuiz?: unknown }).__galaxyStarQuiz = question;
+  }, longest);
   await page.locator("[data-tutorial-extra]").click();
+  await expect(page.locator("[data-star-quiz] h2")).toHaveText(
+    longest.question.replaceAll("**", ""),
+  );
   await expect(page.locator("[data-star-quiz-score]")).toContainText("0/0");
   await page.locator("[data-star-option]").first().click();
   await expect(page.locator("[data-star-quiz-score]")).toContainText("/1");
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-star-quiz.png") });
+  // 좁은 휴대폰에서도 낱말 중간이나 온도의 숫자와 K 사이에서 갈리지 않는다
+  if (info.project.name === "phone-portrait") {
+    // 최대 폭을 줄여 가며 재므로 창이 넓을 때 먼저 잰다
+    const kelvin = await kelvinSplits(
+      page.locator("[data-star-quiz] div:has(> p.font-bold)"),
+      everyPixel(200, 330),
+    );
+    expect(kelvin.checked).toBeGreaterThan(0);
+    expect(kelvin.split).toEqual([]);
+    await page.setViewportSize({ width: 320, height: 640 });
+    const texts = page.locator(
+      "[data-star-quiz] :is(h2, p, [data-star-option], div:has(> p.font-bold))",
+    );
+    const { checked, broken } = await brokenWords(texts);
+    expect(checked).toBeGreaterThan(5);
+    expect(broken).toEqual([]);
+  }
 });
 
 // 배우기 상자는 512px까지라 PC와 휴대폰 가로의 배치가 같다. 크기마다 처음부터 풀지 않고 한 번 풀며 쪽마다 폭 둘을 잰다(docs/38 24절)
