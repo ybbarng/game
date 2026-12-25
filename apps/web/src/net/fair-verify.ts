@@ -2,8 +2,13 @@ import { createRng } from "@game/core";
 import type { FairLogged } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
+import { joinUnchecked } from "./audit-text";
 import { judgeUnopened, type UnopenedRound } from "./end-verdict";
-import { type Rejection, rejectionProblem } from "./rejection";
+import {
+  REJECTION_UNREAD,
+  type Rejection,
+  rejectionProblem,
+} from "./rejection";
 import {
   type EndingRules,
   type ReleaseCheck,
@@ -563,12 +568,13 @@ export async function verifyFairLog(
       complete,
     });
     if (!verdict.ok) return verdict;
-    unchecked ??= verdict.unchecked;
+    unchecked = joinUnchecked(unchecked, verdict.unchecked);
   }
-  unchecked ??= checked.unchecked;
+  unchecked = joinUnchecked(unchecked, checked.unchecked);
 
-  if (!input.inFlight)
-    for (const rejection of input.rejections ?? []) {
+  if (!input.inFlight) {
+    const { rejections = [] } = input;
+    for (const rejection of rejections) {
       const problem = rejectionProblem(rejection, {
         log,
         mineBefore: (at) =>
@@ -585,6 +591,9 @@ export async function verifyFairLog(
       });
       if (problem) return { ok: false, seat: 0, reason: problem };
     }
+    if (rejections.some((r) => r.at === null))
+      unchecked = joinUnchecked(unchecked, REJECTION_UNREAD);
+  }
   const last = partial ? undefined : states[log.length];
   onProgress?.({
     opened: stopped - 1,
