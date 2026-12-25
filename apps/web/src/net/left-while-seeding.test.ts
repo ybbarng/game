@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { until } from "@/hwatu/fair-room-fixture";
 
-import { type DealingTable, SEEDED_TABLES } from "./dealing-room-fixture";
+import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -45,7 +45,7 @@ it.each(SEEDED_TABLES)(
 );
 
 it("시드를 확인하는 사이 나간 참가자는 놓친 것을 청하지 않는다", async () => {
-  const [table] = SEEDED_TABLES as [DealingTable];
+  const [table] = SEEDED_TABLES as [SeededTable];
   const { host, guests, clock } = await table.open(2);
   const leaver = guests[1] as unknown as {
     seedCheck: Promise<void> | null;
@@ -56,7 +56,8 @@ it("시드를 확인하는 사이 나간 참가자는 놓친 것을 청하지 �
     () => leaver.seedCheck !== null,
     () => leaver.leave(),
   );
-  void host.start();
+  // 나누는 중에 나간 것이면 방장이 게임을 접는다
+  void host.start().catch(() => {});
   await until(left, "둘째 참가자가 나감");
   await leaver.seedCheck;
   const asks = vi.spyOn(leaver, "sendJoin");

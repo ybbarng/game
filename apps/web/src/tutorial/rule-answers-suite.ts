@@ -95,6 +95,8 @@ import {
 } from "./score-quiz";
 import { seatAnswer } from "./seat-answers-suite";
 import { SEAT_STEP_DATA, seatRules } from "./seat-lessons";
+import { twoAnswer } from "./two-answers-suite";
+import { TWO_STEP_DATA } from "./two-lessons";
 import { VOID_STEP_DATA } from "./void-lessons";
 import type { VoidAsked } from "./void-quiz";
 import { isSuit, isTheJoker, type Wanted, Worlds } from "./void-worlds-suite";
@@ -690,6 +692,8 @@ export function answerUnder(
   // 물음이 인원을 말하고, 단원이 그 인원의 표준 규칙으로 한다고 밝힌다
   const seat = SEAT_STEP_DATA.get(quiz);
   if (seat) return () => seatAnswer(seat, seatRules(seat.players));
+  const two = TWO_STEP_DATA.get(quiz);
+  if (two) return () => twoAnswer(two, presetRules("standard2"));
   const bid = ELECTION_STEP_DATA.get(quiz);
   if (bid) return (rules) => electionAnswer(bid, rules);
   const score = SCORE_STEP_DATA.get(quiz);

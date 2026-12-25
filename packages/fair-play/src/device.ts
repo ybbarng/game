@@ -1549,6 +1549,14 @@ export class FairDevice {
       });
     }
     this.openMine(ctx);
+    // 내 것이 마지막이면 이때 카드가 열린다.
+    if (mine.length > 0)
+      this.emit(
+        "keys",
+        ctx.id,
+        this.id,
+        mine.map(([slot]) => slot),
+      );
   }
 
   /** `told`면 방장이 전해 준 것이라, 틀려도 `from`이 정말 그렇게 냈는지 모른다 */

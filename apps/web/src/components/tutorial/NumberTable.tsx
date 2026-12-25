@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import type { StepTable } from "@/tutorial/types";
 
 /**
- * 수를 견주는 작은 표. 칸은 줄을 바꾸지 않는다. 무늬를 이름으로 적는 설정이면 「다이아몬드 K −23.2」처럼 길어져
+ * 수를 견주는 작은 표. 칸은 줄을 바꾸지 않고, 표가 상자보다 넓어질 때만 줄 이름이 낱말 사이에서 줄을 바꾼다. 무늬를 이름으로 적는 설정이면 「다이아몬드 K −23.2」처럼 길어져
  * 좁은 휴대폰에서 표가 상자를 넘치므로, 카드 이름과 수 사이에서 줄을 바꾸고 글씨를 줄인다. 수는 갈리지 않는다.
  * 칸이 넷 이상이면 좁은 휴대폰에서 글씨를 조금 줄여 칸 사이를 벌린다
  */
@@ -48,7 +48,7 @@ export function NumberTable({ table }: { table: StepTable }) {
         <tbody>
           {table.rows.map(([name, ...cells]) => (
             <tr key={name} className="border-white/10 border-t">
-              <th scope="row" className={cell}>
+              <th scope="row" className="px-1.5 py-1.5 font-normal">
                 <SuitText text={name ?? ""} />
               </th>
               {cells.map((text, i) => (

@@ -20,6 +20,7 @@ import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { ROOM_RULES_LESSON_ID } from "../src/tutorial/room-rules-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { SEAT_LESSON_ID } from "../src/tutorial/seat-lessons";
+import { TWO_LESSON_ID } from "../src/tutorial/two-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import {
   expect,
@@ -35,6 +36,7 @@ import {
   renderedLinesAll,
   suitSplits,
   tableSpills,
+  widenText,
 } from "./word-wrap";
 
 /*
@@ -393,6 +395,7 @@ const TEXT_LESSONS = LESSONS.filter((l) =>
     "score",
     ROOM_RULES_LESSON_ID,
     SEAT_LESSON_ID,
+    TWO_LESSON_ID,
     BID_COUNT_LESSON_ID,
     BID_VALUE_LESSON_ID,
   ].includes(l.id),
@@ -434,6 +437,11 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
         fullPage: true,
       });
     });
+    if (step.table) {
+      // 이 맥에서 들어맞던 표가 글꼴이 넓은 기기(CI)에서 상자를 넘었다(2026-12-25)
+      await widenText(table);
+      expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
+    }
     if (step.kind === "explain") {
       if (page.viewportSize()?.width !== WIDE.width)
         await page.setViewportSize(WIDE);

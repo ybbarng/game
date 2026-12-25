@@ -12,6 +12,7 @@ import {
 } from "@game/mighty-engine";
 
 import { cardLabel } from "@/game/terms";
+import { keepBids } from "@/lib/bracket-josa";
 
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
@@ -404,9 +405,11 @@ function quiz(problem: SeatProblem): Step {
   const { ask, ...rest } = asked(problem);
   const step: Step = {
     kind: "quiz",
-    question: [`${COUNT[problem.players]} 해요.`, problem.setting, ask]
-      .filter(Boolean)
-      .join(" "),
+    question: keepBids(
+      [`${COUNT[problem.players]} 해요.`, problem.setting, ask]
+        .filter(Boolean)
+        .join(" "),
+    ),
     ...rest,
     explain: problem.explain,
   };
@@ -433,7 +436,7 @@ const build = (): Step[] => [
       "지금까지는 다섯 명이 하는 판을 표준 규칙(옵션의 표준 5마)으로 배웠어요.",
       "마이티는 두 명부터 일곱 명까지 할 수 있고, 옵션에 「표준 4마」처럼 인원마다 규칙이 따로 있어요. 이 단원의 판은 모두 그 인원의 표준으로 해요.",
       "**카드를 내고 이기는 법은 똑같아요.** 쓰는 카드, 최소 공약, 여당과 야당의 수가 달라져요.",
-      "네 명, 세 명, 여섯 명과 일곱 명 차례로 볼게요. 두 명이 하는 판은 많이 달라서 여기서는 다루지 않아요.",
+      "네 명, 세 명, 여섯 명과 일곱 명 차례로 볼게요. 두 명이 하는 판은 많이 달라서 다음 단원에서 배워요.",
     ],
   },
   {
