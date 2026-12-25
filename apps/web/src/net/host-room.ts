@@ -851,6 +851,7 @@ export class HostRoom<
     // 앞 게임 판 끝 기록을 다 공개한 뒤에만 지운다(참가자에게 닿기 전에 상태를 지우지 않는다).
     await this.sendAudit();
     await this.keysSent();
+    const friends = this.friends();
     // 준비하는 사이 끊긴 사람은 앞 게임의 끝을 받지 못했을 수 있다. 지우기 전에 자리마다 챙겨 둔다.
     for (const [seat, guest] of this.guests)
       guest.ending = {
@@ -861,17 +862,24 @@ export class HostRoom<
     this.preparing = true;
     this.endedAt = this.match?.actionLog().length ?? null;
     this.clearGame();
-    // 나간 사람 자리는 비운다(대기실에서 나간 것과 같다). 방금 끊긴 사람은 곧 돌아올 수 있어 새 약속을 함께 기다린다.
+    // 스스로 나간 사람 자리는 비운다(대기실에서 나간 것과 같다). 끊긴 사람 자리는 새 약속을 모을 때까지 둔다.
     for (const [seat, guest] of [...this.guests])
-      if (guest.peerId === null && !this.justDropped(guest))
+      if (guest.peerId === null && !guest.dropped)
         this.leaveBehind(seat, guest);
     this.hostCommit = await commit(this.hostSecret);
     // 앞 게임 진행과 멘탈 포커 메시지를 남긴 것도 지우고 방만 다시 남긴다.
     this.store?.clear();
     this.send({ t: "rematch", gameNo: this.gameNo });
     this.broadcastLobby();
-    await this.gatherCommits();
+    await this.waitForCommits();
     this.heard.clear();
+    try {
+      this.stopWithout(friends);
+    } catch (stopped) {
+      this.preparing = false;
+      throw stopped;
+    }
+    this.dropUncommitted();
     return this.start();
   }
 
@@ -1035,15 +1043,43 @@ export class HostRoom<
     }
   }
 
-  /**
-   * 새 약속을 모은다. 시간 안에 내지 못한 사람은 이어져 있어도 자리를 비운다. 아직 앞 게임에 있는 사람을 앉힌 채
-   * 시작하면 그 사람은 제 약속이 빠진 것을 보고 정직한 방장을 의심하고, 암호화방은 그 기기 없이 카드를 열 수 없다
-   */
-  private async gatherCommits(): Promise<void> {
-    await this.waitForCommits();
-    this.dropUncommitted();
+  /** 앉아 있는 친구. 아직 환영을 마치지 못한 사람은 빼고, 그 뒤 방장이 내보냈는지는 토큰으로 안다 */
+  private friends(): Friend[] {
+    return [...this.guests]
+      .filter(([seat]) => !this.comers.has(seat))
+      .map(([seat, { token }]) => ({ ...this.personAt(seat), token }));
   }
 
+  /** 함께 시작하려던 친구 가운데 빠진 사람과 까닭. 방장이 모두 내보냈거나 처음부터 없었으면 null */
+  private missingOf(friends: readonly Friend[]): MissingFriend | null {
+    const friend = friends
+      .filter((f) => !this.kickedTokens.has(f.token))
+      .at(-1);
+    if (!friend) return null;
+    const { seat, name } = friend;
+    return { why: this.guests.has(seat) ? "lost" : "left", seat, name };
+  }
+
+  /**
+   * 함께 시작하려던 친구가 모두 빠졌으면 컴퓨터하고만 시작하지 않고 까닭을 보이고 멈춘다. 끊긴 사람의 자리는 둔다. 돌아오면
+   * 다시 시작할 수 있고, 내보내면 컴퓨터하고만 시작할 수 있다
+   */
+  private stopWithout(friends: readonly Friend[]): void {
+    const ready = [...this.guests].some(
+      ([seat, g]) => g.commit !== "" && !this.comers.has(seat),
+    );
+    const missing = ready ? null : this.missingOf(friends);
+    if (!missing) return;
+    this.folded = missing;
+    this.persist();
+    this.broadcastLobby();
+    throw new FoldedStart(missing);
+  }
+
+  /**
+   * 새 약속을 시간 안에 내지 못한 사람은 이어져 있어도 자리를 비운다. 아직 앞 게임에 있는 사람을 앉힌 채 시작하면 그
+   * 사람은 제 약속이 빠진 것을 보고 정직한 방장을 의심하고, 암호화방은 그 기기 없이 카드를 열 수 없다
+   */
   private dropUncommitted(): void {
     for (const [seat, guest] of [...this.guests])
       if (guest.commit === "") this.leaveBehind(seat, guest);
@@ -1371,9 +1407,7 @@ export class HostRoom<
   > {
     const hostCommit = this.hostCommit ?? (await commit(this.hostSecret));
     this.hostCommit = hostCommit;
-    // 접은 뒤 친구와 다시 시작하는 것이다. 친구가 모두 빠지면 컴퓨터하고만 시작하지 않는다
-    const friendSeat = this.folded && [...this.guests.keys()].at(-1);
-    const friend = friendSeat ? this.personAt(friendSeat) : null;
+    const friends = this.friends();
     await this.seatComers();
     // 한 판 더를 준비하다 새로고침한 방의 사람이나 앞 게임에 있다가 새로 앉은 사람은 아직 새 약속을 내지 않았을 수 있다.
     // 기다리는 것은 한 번이다. 그 뒤에도 환영이나 약속을 마치지 못한 사람은 앉히지 않고 시작한다.
@@ -1381,16 +1415,7 @@ export class HostRoom<
       await this.waitForCommits();
       await this.seatComers();
     }
-    if (friend && [...this.guests.values()].every((g) => g.commit === "")) {
-      // 끊긴 사람의 자리는 둔다. 돌아오면 다시 시작할 수 있고, 내보내면 컴퓨터하고만 시작할 수 있다
-      this.folded = {
-        why: this.guests.has(friend.seat) ? "lost" : "left",
-        ...friend,
-      };
-      this.persist();
-      this.broadcastLobby();
-      throw new FoldedStart(this.folded);
-    }
+    this.stopWithout(friends);
     this.dropComers();
     this.dropUncommitted();
     this.commitments = [
@@ -1410,9 +1435,16 @@ export class HostRoom<
     const gone = [...this.guests].filter(
       ([, g]) => g.secret === null && g.peerId === null,
     );
-    if (friend && gone.length === this.guests.size) {
-      this.fold(this.guests.has(friend.seat) ? "lost" : "left", friend);
-      throw new FoldedStart(this.folded ?? { why: "lost", ...friend });
+    // 이미 알린 게임이라 접는다. 참가자가 접은 게임을 아는, 첫 판을 함께 나누는 암호화방만이다.
+    const missing =
+      this.fairGroup() !== null &&
+      this.kit.fairTable?.seeded === true &&
+      gone.length === this.guests.size
+        ? this.missingOf(friends)
+        : null;
+    if (missing) {
+      this.fold(missing.why, missing);
+      throw new FoldedStart(missing);
     }
     for (const [seat] of gone) this.vacate(seat);
     // 비운 자리는 시드보다 먼저 알린다. 남은 사람이 그 자리의 섞기를 기다리지 않게.
@@ -2458,6 +2490,17 @@ const DEAL_STOPPED = "첫 판을 나누다 멈췄어요.";
 
 /** 참가자에게 보내는 접은 까닭. 이름은 참가자 기기가 아는 것으로 보인다 */
 const withoutName = ({ name: _, ...folded }: FoldedNotice): Folded => folded;
+
+interface Friend {
+  seat: number;
+  name: string;
+  token: string;
+}
+
+interface MissingFriend extends FoldedNotice {
+  seat: number;
+  name: string;
+}
 
 /** 이 사람이 지금 게임을 따라오지 못한다: 끊겼거나, 돌아왔지만 놓친 것을 아직 다 보내지 못했다 */
 function isAway(guest: GuestSeat): boolean {
