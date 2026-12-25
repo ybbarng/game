@@ -5,15 +5,30 @@ import { expect, it } from "vitest";
 
 import { closeWhenDone } from "@/net/close-when-done";
 import { GuestRoom } from "@/net/guest-room";
+import { HostRoom } from "@/net/host-room";
 import type { HostRestore } from "@/net/host-store";
+import { slowWelcome } from "@/net/slow-welcome-fixture";
 
-import { type AnyGuest, guestRandom, until } from "./fair-room-fixture";
+import {
+  type AnyGuest,
+  guestRandom,
+  playHwatu,
+  setupHwatu,
+  until,
+} from "./fair-room-fixture";
 import {
   MINHWATU,
   reloaded,
   untilFlip,
   waitTooLong,
 } from "./late-flip-fixture";
+
+interface OldWire {
+  k?: string;
+  by?: unknown;
+  lobby?: { roomPlan?: number };
+  items?: { message?: { k?: string } }[];
+}
 
 /** 예전 화면은 더미를 어떤 행동에 쓰는지 남기지도 않았다 */
 const savedByOldScreen = (restore: HostRestore | null): HostRestore | null =>
@@ -48,6 +63,52 @@ it("뒤집을 카드를 기다리다 새로고침해 새 화면이 된 방장", 
   await room.play(room.host, () => room.audits.length > 0);
   expect(room.incidents).toEqual([]);
   expect(room.audits).toEqual([{ ok: true, unchecked: DECK_STEP_UNKNOWN }]);
+});
+
+it("다시 맞아 주기 전에 연 더미를 다시 알려 주지 않는 방장", async () => {
+  const { kit, rules, bot } = MINHWATU;
+  const room = await setupHwatu({
+    kit,
+    rules,
+    guests: 1,
+    bot,
+    botLevel: 0,
+    HostRoom: HostRoom as never,
+    GuestRoom: GuestRoom as never,
+  });
+  const { host, net } = room;
+  const { transport } = host as unknown as {
+    transport: { send(message: OldWire, to?: string): void };
+  };
+  const send = transport.send.bind(transport);
+  let opened = 0;
+  transport.send = (message, to) => {
+    const { by: _by, ...rest } = message;
+    if (rest.k === "deck") opened++;
+    if (rest.lobby) delete rest.lobby.roomPlan;
+    if (rest.items)
+      rest.items = rest.items.filter((item) => item.message?.k !== "deck");
+    send(rest, to);
+  };
+  await host.start();
+  const turn = () =>
+    (host.match?.current() as { turn: number } | undefined)?.turn;
+  const play = (done: () => boolean) => playHwatu({ ...room, bot, done });
+  await play(() => turn() === 1);
+  await play(() => turn() === 0);
+
+  const welcome = slowWelcome(host);
+  net.disconnect("g0", "none");
+  net.reconnect("g0");
+  await until(welcome.asked, "입장 요청");
+  const before = opened;
+  host.match?.submit(
+    bot.decide(host.match.current() as never, { seed: 1 } as never),
+  );
+  await until(() => opened > before, "방장이 더미를 엶");
+  welcome.sign();
+  await play(() => turn() === 1);
+  expect(room.incidents).toEqual([]);
 });
 
 it("낸 카드가 물린 뒤 새로고침한 참가자에게 지난 더미 요청을 다시 보낸 방장", async () => {

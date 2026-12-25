@@ -4,11 +4,12 @@
  * 다시 맞아 주기 전에 닿은 것을 어떻게 처리하든 정직한 방장을 짚지 않아야 한다
  */
 import type { OnecardDeck } from "@game/fair-play";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { type AnyGuest, setupHwatu, until } from "@/hwatu/fair-room-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
+import { slowWelcome } from "@/net/slow-welcome-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
 import { stateOf, turnShown, viewOf } from "./brink-fixture";
@@ -70,30 +71,33 @@ async function attackedOnLastCard() {
   return { ...room, guest };
 }
 
-it("방장이 다시 맞아 주기 전에 더미를 열고 다시 섞어도, 참가자는 방장을 짚지 않고 게임이 이어진다", async () => {
+/** 방장이 보내는 첫 더미 요청이 사라진다(새 연결이 이어지기 전에 보냈다) */
+function losesFirstDraw(host: object) {
+  const { transport } = host as {
+    transport: { send(message: { k?: string }, to?: string): void };
+  };
+  const send = transport.send.bind(transport);
+  let lost = false;
+  transport.send = (message, to) => {
+    if (message.k === "deck" && !lost) lost = true;
+    else send(message, to);
+  };
+}
+
+/** 방장이 다시 맞아 주기 전에 더미를 열고 다시 섞은 뒤, 게임이 다음 차례로 이어진다 */
+async function reshuffledBeforeWelcome(before: (host: object) => void) {
   const { host, guest, guests, net, incidents } = await attackedOnLastCard();
   const reshuffles = (room: { fair: unknown }) =>
     (room.fair as { deck: OnecardDeck }).deck.reshuffles(1);
-  // 방장이 환영에 서명하는 데 오래 걸린다
-  const { identity } = host as unknown as { identity: Promise<unknown> };
-  let asked = false;
-  let sign = () => {};
-  const signing = new Promise<void>((resolve) => {
-    sign = resolve;
-  });
-  Object.defineProperty(host, "identity", {
-    get: () => {
-      asked = true;
-      return signing.then(() => identity);
-    },
-  });
+  const welcome = slowWelcome(host);
+  before(host);
 
   net.disconnect("g0", "none");
   net.reconnect("g0");
-  await until(() => asked, "입장 요청");
+  await until(welcome.asked, "입장 요청");
   expect(host.match?.submit({ type: "draw" })).toEqual({ ok: true });
   await until(() => reshuffles(host) === 1, "방장이 다시 섞음");
-  sign();
+  welcome.sign();
 
   await until(
     () => incidents.length > 0 || reshuffles(guest) === 1,
@@ -103,4 +107,10 @@ it("방장이 다시 맞아 주기 전에 더미를 열고 다시 섞어도, 참
   await turnShown(host, guests);
   expect(stateOf(host).turn).toBe(1);
   expect(incidents).toEqual([]);
+}
+
+describe("방장이 다시 맞아 주기 전에 더미를 열고 다시 섞어도, 참가자는 방장을 짚지 않고 게임이 이어진다", () => {
+  it("보낸 것이 모두 닿을 때", () => reshuffledBeforeWelcome(() => {}));
+  it("첫 더미 요청이 사라졌을 때", () =>
+    reshuffledBeforeWelcome(losesFirstDraw));
 });
