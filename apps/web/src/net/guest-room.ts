@@ -33,6 +33,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import { stoppedView } from "@/game/stopped-view";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
+import { AskWhileDealing } from "./ask-while-dealing";
 import {
   HOST_LEFT_UNREAD,
   type HostLeft,
@@ -1232,6 +1233,7 @@ export class GuestRoom<
 
   private leaveTransport(): void {
     this.left = true;
+    this.dealing?.stop();
     this.stopScreenWait?.();
     for (const { stop } of [...this.answerWaits]) stop();
     for (const cancel of this.resends.values()) cancel();
@@ -1512,6 +1514,14 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
+    const asking = new AskWhileDealing(this.clock, () => {
+      if (this.hostId !== null && !this.foundIncident && !this.hostStopped)
+        void this.sendJoin(this.hostId, true);
+    });
+    this.dealing = asking;
+    fair.coordinator.onBusy((busy) => {
+      if (live()) asking.dealing(busy !== null);
+    });
     if (this.reloaded === false) fair.device.neverReloaded();
     this.restoreMoves(saved);
     // 새로고침하기 전에 보낸 것이 닿았는지 모르니 지금 보이는 사람에게 다시 보낸다.
@@ -1738,6 +1748,8 @@ export class GuestRoom<
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   private hostStopped = false;
+  /** 섞고 나누는 일이 끝나지 않으면 놓친 것을 방장에게 다시 청한다 */
+  private dealing: AskWhileDealing | null = null;
 
   /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다) */
   private noteIncident(message: IncidentReport, seat: number): void {
@@ -2831,6 +2843,8 @@ export class GuestRoom<
     this.auditTask = null;
     this.endLog = null;
     this.fair = null;
+    this.dealing?.stop();
+    this.dealing = null;
     this.seedEarly = { snapshots: [], history: null };
     this.fairSeed = null;
     this.seedCheck = null;
