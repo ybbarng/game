@@ -2,7 +2,7 @@
 /** 방을 떠나거나 방장을 더 기다리지 않게 될 때 게임의 결과를 알린다 */
 import { describe, expect, it } from "vitest";
 
-import type { GuestRoom } from "./guest-room";
+import { type GuestRoom, LEFT_MIDWAY, START_UNHEARD } from "./guest-room";
 import type { HostMessage, LobbyState } from "./protocol";
 import { openRoom, type StartRoom, until } from "./start-room-fixture";
 
@@ -19,18 +19,30 @@ function hear(guest: GuestRoom): unknown[] {
 const say = (room: StartRoom, message: HostMessage) =>
   room.host.transport.send(message, "a");
 
-const REMOVALS: [string, (room: StartRoom) => void, string, RegExp][] = [
+/** 게임이 이어지는 채로 지금까지의 기록을 공개한다 */
+function sendRecordNow({ host }: StartRoom): void {
+  const inner = host as unknown as {
+    auditMessage(match: unknown): HostMessage;
+  };
+  host.transport.send(inner.auditMessage(host.match) as never, "a");
+}
+
+/** 이름, 빼는 말, 철수가 마지막에 듣는 것, 기록을 받지 못했을 때의 까닭, 끝나지 않은 기록을 받았을 때의 까닭 */
+type Removal = [string, (room: StartRoom) => void, string, RegExp, string];
+const REMOVALS: Removal[] = [
   [
     "내보냈다",
     (room) => say(room, { t: "kicked" }),
     "kicked",
     /공개하지 않고 나를 내보냈어요/,
+    "방장이 끝나지 않은 게임을 두고 나를 내보냈어요.",
   ],
   [
     "나를 빼고 새 게임을 시작했다",
     (room) => say(room, { t: "full" }),
     "full",
     /공개하지 않고 나를 뺀 채 새 게임을 시작했어요/,
+    LEFT_MIDWAY,
   ],
   [
     "다른 게임을 시작했다",
@@ -41,10 +53,13 @@ const REMOVALS: [string, (room: StartRoom) => void, string, RegExp][] = [
       }),
     "rejected",
     /공개하지 않고 다른 게임을 시작했어요/,
+    "방장이 끝나지 않은 게임을 두고 다른 게임을 시작했어요.",
   ],
 ];
 
-describe.each(REMOVALS)("게임 중에 방장이 %s", (_name, remove, last, why) => {
+describe.each(REMOVALS)("게임 중에 방장이 %s", (...removal) => {
+  const [, remove, last, why, midway] = removal;
+
   it("기록을 받지 못했으면 검증 실패를 알리고 판을 끝낸다", async () => {
     const room = await openRoom();
     await room.start();
@@ -66,6 +81,63 @@ describe.each(REMOVALS)("게임 중에 방장이 %s", (_name, remove, last, why)
     remove(room);
     await until(() => seen.includes(last));
     expect(seen).toEqual([{ ok: true }, last]);
+  });
+
+  describe.each([
+    ["보기 전이면", false],
+    ["본 뒤면", true],
+  ])("끝나지 않은 기록의 결과를 %s", (_when, after) => {
+    it("도중에 끝났다고 알린 뒤 검증 실패를 알린다", async () => {
+      const room = await openRoom();
+      await room.start();
+      const seen = hear(room.a);
+      sendRecordNow(room);
+      if (after) await until(() => seen.length > 0);
+      remove(room);
+      await until(() => seen.includes(last));
+      expect(seen).toEqual([
+        { ok: true, midway: true },
+        { ok: false, reason: midway },
+        last,
+      ]);
+    });
+  });
+});
+
+describe("끝나지 않은 기록을 받고 방에서 빠진 뒤", () => {
+  /** 철수가 빠졌다는 말까지 들었다 */
+  async function leftOut() {
+    const room = await openRoom();
+    await room.start();
+    const seen = hear(room.a);
+    sendRecordNow(room);
+    say(room, { t: "full" });
+    await until(() => seen.includes("full"));
+    return { room, seen };
+  }
+  const failures = (seen: unknown[]) =>
+    seen.filter((s) => (s as { ok?: boolean }).ok === false);
+
+  it("자리가 없다는 말을 또 들어도 검증 실패는 한 번만 알린다", async () => {
+    const { room, seen } = await leftOut();
+    say(room, { t: "full" });
+    await until(() => seen.filter((s) => s === "full").length === 2);
+    expect(failures(seen)).toEqual([{ ok: false, reason: LEFT_MIDWAY }]);
+  });
+
+  it("한 판 더에 함께하면 검증 실패를 다시 알리지 않고, 새 게임은 확인하지 못했다고 한다", async () => {
+    const { room, seen } = await leftOut();
+    room.host.abandon();
+    await room.host.rematch();
+    await until(() => room.a.match !== null && room.a.gameNo === 2);
+    room.host.abandon();
+    await until(() => (seen.at(-1) as { ok?: boolean }).ok === true);
+    expect(seen).toEqual([
+      { ok: true, midway: true },
+      { ok: false, reason: LEFT_MIDWAY },
+      "full",
+      { ok: true, unchecked: START_UNHEARD },
+    ]);
   });
 });
 
