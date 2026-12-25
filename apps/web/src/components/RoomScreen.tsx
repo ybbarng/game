@@ -26,6 +26,7 @@ import {
 } from "@/components/online-room";
 import { ActionButton } from "@/components/panels/common";
 import { FRIEND_NEEDED } from "@/components/RematchFriends";
+import { KICKED } from "@/components/RoundEndButtons";
 import { watchLateChange } from "@/components/rules/late-change";
 import { RuleDiffList } from "@/components/rules/RuleDiffList";
 import { ruleChange } from "@/components/rules/rule-change";
@@ -213,7 +214,7 @@ export interface RoomGame<
   needsFriend?: boolean;
   /** 대기실에서 컴퓨터가 앉은 자리 옆 글 */
   botSeatLabel: string;
-  /** 방장이 내보냈을 때 글. 없으면 「방장이 방에서 내보냈어요.」 */
+  /** 방장이 내보냈을 때 글. 없으면 `KICKED` */
   kickedText?: string;
   /** 맨 아래 연결 안내 글 */
   footnote: string;
@@ -644,19 +645,21 @@ export function RoomScreen<
         });
         // 새 게임을 준비하며 지운 앞 게임의 검증 결과와 부정 알림
         let cleared: (() => void) | null = null;
-        guest.on("full", () => {
-          setPhase("full");
+        /** 자리가 없어졌다. 게임을 한 사람이면 앞 게임 화면에 까닭을 알리고, 지운 결과를 되살린다 */
+        const loseSeat = (role: "left" | "kicked") => {
           useStore.setState({ reconnecting: false });
           if (guest.match === null && cleared === null) return;
-          // 게임을 한 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알리고, 지운 결과를 되살린다.
-          useRematch.setState({ role: "left" });
+          useRematch.setState({ role });
           cleared?.();
           cleared = null;
+        };
+        guest.on("full", () => {
+          setPhase("full");
+          loseSeat("left");
         });
         guest.on("kicked", () => {
           setPhase("kicked");
-          useStore.setState({ reconnecting: false });
-          useRematch.setState({ role: null });
+          loseSeat("kicked");
         });
         useRematch.setState({ role: "guest", busy: false, start: null });
         guest.on("hostLeft", (why) => {
@@ -1011,9 +1014,7 @@ export function RoomScreen<
           </p>
         )}
         {phase === "kicked" && (
-          <p className="text-center text-sm">
-            {game.kickedText ?? "방장이 방에서 내보냈어요."}
-          </p>
+          <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
         )}
         {phase === "error" && (
           <RoomError error={error} onRetry={retry} onBack={onBack} />

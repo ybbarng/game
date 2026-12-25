@@ -1222,7 +1222,8 @@ export class HostRoom<
 
   /**
    * 새 게임에 함께하지 못한 사람(자리 토큰마다). 앞 게임의 끝을 아직 받지 못했을 수 있어 챙겨 두었다가, 약속이 앞 게임
-   * 것인 채 돌아오면 보내고 새 게임이 먼저 시작됐다고 알린다. 다 보냈어도 닿았는지는 몰라 비우지 않는다
+   * 것인 채 돌아오면 보내고 새 게임이 먼저 시작됐다고 알린다. 다 보냈어도 닿았는지는 몰라 비우지 않는다. 한 판 더를
+   * 준비하다 내보낸 사람도 넣는다. 끝을 받은 뒤에 내보냈다는 말을 듣는다
    */
   private readonly leftBehind = new Map<
     string,
@@ -1478,6 +1479,9 @@ export class HostRoom<
       this.kickedPeers.add(guest.peerId);
       this.turnOut("kicked", seat);
     }
+    // 접은 게임은 받을 끝이 없다
+    if (guest.ending && !guest.ending.folded)
+      this.leftBehind.set(guest.token, { seat, ending: guest.ending });
     const friend = this.friendAt(seat, guest);
     this.vacate(seat);
     this.noteCheck(seat, false);
@@ -2363,12 +2367,28 @@ export class HostRoom<
     const me = this.transport.selfId;
     const matches = async (token: string) =>
       proof !== null && (await tokenProof(token, me)) === proof;
-    let kickedToken = false;
+    let kickedToken: string | null = null;
     for (const token of this.kickedTokens)
-      if (await matches(token)) kickedToken = true;
+      if (await matches(token)) kickedToken = token;
     // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않고 답도 하지 않는다(gone 설명)
     if (this.gone.has(peerId)) return true;
-    if (this.kickedPeers.has(peerId) || kickedToken)
+    if (kickedToken !== null) {
+      const left = this.leftBehind.get(kickedToken);
+      // 앞 게임의 끝을 받지 못했다
+      if (left?.ending.commit === commitHash) {
+        const welcome = await this.welcome(
+          peerId,
+          left.seat,
+          kickedToken,
+          nonce,
+        );
+        if (this.gone.has(peerId)) return true;
+        this.sendEnding(peerId, welcome, left.ending);
+        this.send({ t: "kicked" }, peerId);
+        return true;
+      }
+    }
+    if (this.kickedPeers.has(peerId) || kickedToken !== null)
       return this.refuse("kicked", peerId, nonce);
     // 이미 앉은 연결이면 새 자리를 주지 않는다(한 연결로 여러 자리). 방장이 끊김을 몰랐을 뿐 그사이 보낸 것은 닿지
     // 않았을 수 있으니, 토큰으로 돌아온 사람과 똑같이 놓친 것을 보낸다.

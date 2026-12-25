@@ -22,12 +22,22 @@ export const PANEL_BUTTONS = {
     "rounded-xl bg-white/15 px-4 py-2 font-semibold text-sm hover:bg-white/25 max-[359px]:px-2 max-[359px]:text-[13px] [@container_panel_(max-height:300px)]:py-[0.3rem]",
 };
 
+/** 방장이 내보낸 참가자에게 보일 글 */
+export const KICKED = "방장이 방에서 내보냈어요.";
+
+/** 온라인 참가자의 꼬리표 */
+const GUEST_TAG = {
+  guest: "방장이 고르는 중",
+  left: "연결이 늦어 새 게임이 먼저 시작됐어요.",
+  kicked: KICKED,
+};
+
 /**
  * 게임이 끝났을 때 단추. 모든 게임이 같은 이름·같은 차례로 둔다(2026-11-24 사용자 결정).
  * - 혼자 하기: 「다시 하기」(같은 규칙·단계·자리로 새 판을 바로 시작, 씨앗은 새로) · 「처음으로」(게임 첫 화면) · 「게임 목록」
  * - 온라인 방장: 「한 판 더」(같은 방·같은 규칙으로 새 게임, `HostRoom.rematch`) · 「처음으로」 · 「게임 목록」. 시작하지
  *   못하면 그 아래에 까닭과 친구들(`RematchFriends`)
- * - 온라인 참가자: 방장이 고를 때까지 기다리는 꼬리표(나를 두고 새 게임이 시작됐으면 그렇다는 말) · 「처음으로」 · 「게임 목록」
+ * - 온라인 참가자: 방장이 고를 때까지 기다리는 꼬리표(자리가 없어졌으면 그 까닭) · 「처음으로」 · 「게임 목록」
  * - 다시 보기: 「처음으로」 · 「게임 목록」
  *
  * 온라인인지는 방 상태(`useRematch`)로 안다. 게임 화면은 온라인이면 `onRestart`를 넘기지 않기만 하면 된다.
@@ -77,21 +87,21 @@ export function RoundEndButtons({
         </button>
       )}
       {/* 상태 줄(role="status")은 게임 화면마다 하나라 꼬리표는 역할 없이 둔다 */}
-      {(role === "guest" || role === "left") && (
+      {role !== null && role !== "host" && (
         <span
           {...(role === "guest" ? { "data-rematch-wait": "" } : {})}
           className="self-center break-keep text-white/70 text-xs"
         >
-          {role === "guest"
-            ? "방장이 고르는 중"
-            : "연결이 늦어 새 게임이 먼저 시작됐어요."}
+          {GUEST_TAG[role]}
         </span>
       )}
       <button
         type="button"
         {...(homePrimary ? { "data-primary": "" } : {})}
-        // 두고 시작된 사람은 이미 자리가 없으니 나갈지 묻지 않는다
-        onClick={() => (role === "left" ? leaveQuietly(onHome) : onHome())}
+        // 두고 시작했거나 내보낸 사람은 이미 자리가 없으니 나갈지 묻지 않는다
+        onClick={() =>
+          role === "left" || role === "kicked" ? leaveQuietly(onHome) : onHome()
+        }
         className={homePrimary ? primaryClass : secondaryClass}
       >
         처음으로
