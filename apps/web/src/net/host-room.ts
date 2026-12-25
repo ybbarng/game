@@ -630,6 +630,9 @@ export class HostRoom<
     for (const action of resumed.resume.waiting ?? [])
       this.landClaims(action as ActionT);
     if (claimsFirst) match.refresh();
+    // 끝난 게임의 기록을 공개하기 전에 새로고침했으면 더 둘 걸음이 없어 여기서 공개한다(기기에 일이 남았으면 `sendAudit`이
+    // 기다린다). 공개한 뒤에 돌아온 사람은 놓친 것과 함께 받고, 그 전에 돌아온 사람은 공개할 때 받는다
+    this.auditIfOver(match);
     // 멘탈 포커 판에서 돌아오지 않는 사람이 있으면 전처럼 투표로 끝낼 수 있게 한다.
     this.updateVote();
   }

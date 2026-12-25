@@ -19,11 +19,10 @@ import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
 import { onecardBotFor, toKitBot } from "@/onecard/bots";
 import { onecardRoomKit } from "@/onecard/fair-table";
 
-import { closeWhenDone } from "./close-when-done";
 import { type AuditResult, GuestRoom } from "./guest-room";
+import { hostReloader } from "./host-reloader-fixture";
 import { HostRoom } from "./host-room";
 import type { HostStore } from "./host-store";
-import { reloadTab } from "./reload-tab";
 import type { TrickRoom, TrickTable } from "./trick-room-fixture";
 
 type Setup = Parameters<typeof setupHwatu>[0];
@@ -76,26 +75,24 @@ const seededTable = (
       play: (done: () => boolean) =>
         playHwatu({ ...room, host: opened.host, bot, done }),
       async reloadHost() {
-        // 진행은 한 차례 뒤에 남는다
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        room.tab?.reload(opened.host);
-        const tab = reloadTab(store);
-        const host = new HostRoom({
-          transport: room.net.join("host-2"),
-          ...hwatuHostOptions({
-            ...options,
-            clock: room.clock,
-            random: room.random.child("reloaded"),
-            store: tab.store,
-          }),
-          restore: store.load(),
-        } as never);
+        const host = await reload();
         host.onIncident((notice) => room.incidents.push(notice));
-        closeWhenDone(host);
         opened.host = host as never;
         return host as never;
       },
     };
+    const reload = hostReloader({
+      ...room,
+      store,
+      tab: room.tab as NonNullable<typeof room.tab>,
+      options: (kept, random) =>
+        hwatuHostOptions({
+          ...options,
+          clock: room.clock,
+          random,
+          store: kept,
+        }),
+    });
     return opened as never;
   },
 });
@@ -127,6 +124,13 @@ export const MORE_SEEDED_TABLES: SeededTable[] = [
     bot: nyrongppongBeginnerBot,
   }),
 ];
+
+/** 둘이 한 판만 하는 민화투. 끝까지 두는 시험에 쓴다 */
+export const ONE_ROUND_MINHWATU = seededTable("민화투", hwatuDealId(1, 0), {
+  kit: minhwatuRoomKit as never,
+  rules: { ...STANDARD_RULES, players: 2, rounds: 1 },
+  bot: minhwatuBeginnerBot,
+});
 
 /** 방장이 다음 섞은 덱을 기다리는 기기 */
 export const shufflingAt = ({ host }: TrickRoom, deal: number) =>
