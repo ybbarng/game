@@ -21,12 +21,14 @@ import { DISTANCE_QUIZZES } from "../src/yut/tutorial-odds";
 import { RISK_QUIZZES } from "../src/yut/tutorial-risk";
 import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
+import { stickAudit } from "./stuck-audit";
 import {
   animationsDone,
   endHeld,
   expect,
   fastForwardUntil,
   holdClock,
+  type Locator,
   leaveOnline,
   type Page,
   ready,
@@ -365,6 +367,101 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+/** 글과 자리가 겹치는 단추·링크의 이름 */
+const buttonsUnder = (text: Locator) =>
+  text.evaluate((element) => {
+    const a = element.getBoundingClientRect();
+    return [...document.querySelectorAll("button, a")]
+      .filter((button) => {
+        const b = button.getBoundingClientRect();
+        return (
+          a.left < b.right &&
+          b.left < a.right &&
+          a.top < b.bottom &&
+          b.top < a.bottom
+        );
+      })
+      .map((button) => button.textContent);
+  });
+
+for (const [how, name] of [
+  ["rejoin", "사라져 다시 이어지면"],
+  ["release", "늦게 닿으면"],
+] as const)
+  test(
+    `윷놀이: 판 끝 기록이 막힌 사람을 두고 새 게임이 시작된 뒤, 기록이 ${name} 앞 게임의 검증 결과와 새 게임이 시작된 것을 보고 묻지 않고 나간다`,
+    { tag: "@only-desktop" },
+    async ({ context }, info) => {
+      // 크기는 안에서 바꿔 본다. 다른 친구가 있어야 막힌 사람을 두고 시작한다
+      const host = await context.newPage();
+      const guest = await context.newPage();
+      const friend = await context.newPage();
+      const audit = await stickAudit(host, guest);
+      await host.goto("/yut?net=local");
+      await ready(host);
+      await host.getByRole("button", { name: "옵션" }).click();
+      await host.getByRole("button", { name: "3인", exact: true }).click();
+      await host.getByRole("button", { name: "처음으로" }).click();
+      await host.getByRole("button", { name: /다함께 윷놀이/ }).click();
+      await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
+      await host
+        .getByRole("button", { name: "방 만들기", exact: true })
+        .click();
+      const link = await host.locator("input[readonly]").inputValue();
+      for (const [page, who] of [
+        [guest, "철수"],
+        [friend, "영희"],
+      ] as const) {
+        await page.goto(link);
+        await page.getByPlaceholder("친구에게 보일 이름").fill(who);
+        await page.getByRole("button", { name: "들어가기" }).click();
+        await expect(host.getByText(who)).toBeVisible();
+      }
+      await host.getByRole("button", { name: "시작하기" }).click();
+      const resign = host.getByRole("button", { name: "기권" });
+      await expect(resign).toBeEnabled({ timeout: 20_000 });
+      await resign.click();
+      await host.getByRole("button", { name: "기권하기" }).click();
+      await expect(over(guest)).toBeVisible();
+      await audit.stuck();
+      await audit.rematch();
+      if (how === "rejoin") await audit.cut();
+      await audit.startWithout();
+
+      // 검증 결과 알림은 2.2초만 뜨니 시계를 멈추고 본다
+      await holdClock(guest);
+      if (how === "rejoin") await audit.rejoin();
+      else await audit.release();
+      const left = guest.getByText("연결이 늦어 새 게임이 먼저 시작됐어요.");
+      await expect(left).toBeVisible();
+      await expect(guest.locator("[data-rematch-wait]")).toHaveCount(0);
+      await expect(status(guest)).toHaveText(
+        /기록 확인: 진행에 문제가 없어요\./,
+      );
+      await expect(guest.getByText(/나.*검증.*문제없음/)).toHaveCount(1);
+
+      for (const [size, width, height] of [
+        ["pc", 1280, 720],
+        ["phone", 320, 640],
+      ] as const) {
+        await guest.setViewportSize({ width, height });
+        // 셋이 하는 판의 결과는 PC에서도 창 아래로 이어진다. 굴려서 볼 수 있으면 된다
+        for (const part of [left, over(guest)]) {
+          await part.scrollIntoViewIfNeeded();
+          await expect(part).toBeInViewport({ ratio: 1 });
+        }
+        expect(await buttonsUnder(left)).toEqual([]);
+        await guest.screenshot({
+          path: info.outputPath(`yut-left-${how}-${size}.png`),
+        });
+      }
+      await over(guest).click();
+      await expect(
+        guest.getByRole("button", { name: /다함께 윷놀이/ }),
+      ).toBeVisible();
+    },
+  );
 
 test(
   "윷놀이: 끝낸 판은 내 기록에 쌓이고 복기에서 한 걸음씩 다시 본다",

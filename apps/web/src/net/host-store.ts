@@ -2,7 +2,7 @@ import type { GroupName, HostTableSaved } from "@game/fair-play";
 
 import type { ResumeState } from "@/game/local-match";
 
-import type { FoldedNotice } from "./folded-start";
+import type { FoldedNotice, Missing } from "./folded-start";
 import { packHex, unpackHex } from "./pack-hex";
 import type { Commitment, FairMessage, Folded } from "./protocol";
 
@@ -28,6 +28,8 @@ export interface HostSaved {
     commit: string;
     secret: string | null;
     name: string;
+    /** 끊긴 것이 아니라 스스로 나갔다 */
+    quit?: true;
   }[];
   kickedTokens: string[];
   commitments: Commitment[];
@@ -39,6 +41,8 @@ export interface HostSaved {
   dealing?: true;
   /** 바로 앞 게임을 접은 까닭(`LobbyState.folded`) */
   folded?: FoldedNotice;
+  /** 그 게임에서 빠진 친구(`HostRoom.missing`) */
+  missing?: Missing;
   /** 컴퓨터의 실력 단계(이것을 남기기 전 화면이 남긴 것에는 없다) */
   botLevel?: number;
   /**

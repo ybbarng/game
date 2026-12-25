@@ -1,5 +1,6 @@
 "use client";
 
+import { RematchFriends } from "@/components/RematchFriends";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
 import { useRematch } from "@/net/rematch-store";
@@ -24,7 +25,8 @@ export const PANEL_BUTTONS = {
 /**
  * 게임이 끝났을 때 단추. 모든 게임이 같은 이름·같은 차례로 둔다(2026-11-24 사용자 결정).
  * - 혼자 하기: 「다시 하기」(같은 규칙·단계·자리로 새 판을 바로 시작, 씨앗은 새로) · 「처음으로」(게임 첫 화면) · 「게임 목록」
- * - 온라인 방장: 「한 판 더」(같은 방·같은 규칙으로 새 게임, `HostRoom.rematch`) · 「처음으로」 · 「게임 목록」
+ * - 온라인 방장: 「한 판 더」(같은 방·같은 규칙으로 새 게임, `HostRoom.rematch`) · 「처음으로」 · 「게임 목록」. 시작하지
+ *   못하면 그 아래에 까닭과 친구들(`RematchFriends`)
  * - 온라인 참가자: 방장이 고를 때까지 기다리는 꼬리표(나를 두고 새 게임이 시작됐으면 그렇다는 말) · 「처음으로」 · 「게임 목록」
  * - 다시 보기: 「처음으로」 · 「게임 목록」
  *
@@ -97,6 +99,7 @@ export function RoundEndButtons({
       <a href="/" className={secondaryClass}>
         게임 목록
       </a>
+      {again && <RematchFriends />}
     </>
   );
 }

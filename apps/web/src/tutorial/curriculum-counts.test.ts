@@ -8,6 +8,47 @@ const DOCS = import.meta.glob<string>(
   "../../../../docs/60-curriculum-mighty.md",
   { query: "?raw", import: "default", eager: true },
 );
+const MAP = import.meta.glob<string>("../../../../docs/map.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+/** 만든 차례 표(docs/60)와 지도 할 일에서 단원을 부르는 이름 */
+const NAMED = {
+  "입문 10": "room-rules",
+  "초급 1": "bid-count",
+  "초급 4": "lead-trumps",
+  "초급 6": "save-or-spend",
+  "중급 4": "friend-who",
+  "중급 5": "goal-value",
+  "고급 2": "joker-play",
+};
+
+it.each([
+  ["docs/60의 만든 차례 표", DOCS, /^\| \d+ \|/],
+  ["docs/map.json의 할 일", MAP, /docs\/60-curriculum-mighty\.md 3절/],
+])("%s에 적은 단원의 설명·퀴즈 수는 실제와 같다", (_n, files, line) => {
+  const text = Object.values(files)
+    .join("\n")
+    .split("\n")
+    .filter((l) => line.test(l))
+    .join("\n");
+  const said = Object.keys(NAMED).map((name) => {
+    const [, explain, quiz] =
+      new RegExp(`${name}(?!\\d)[^(,.]{0,60}\\(설명 (\\d+)·퀴즈 (\\d+)`).exec(
+        text,
+      ) ?? [];
+    return [name, Number(explain), Number(quiz)];
+  });
+  expect(said).toEqual(
+    Object.entries(NAMED).map(([name, id]) => {
+      const steps = LESSONS.find((l) => l.id === id)?.steps ?? [];
+      const of = (kind: string) => steps.filter((s) => s.kind === kind).length;
+      return [name, of("explain"), of("quiz")];
+    }),
+  );
+});
 
 it("docs/60의 단원 수와 단원마다의 설명·퀴즈·미션 수는 실제와 같다", () => {
   const counts = LESSONS.map(({ id, steps }) => {
