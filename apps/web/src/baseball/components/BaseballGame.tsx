@@ -242,6 +242,8 @@ export function BaseballGame({
   let status: string;
   if (quit) status = QUIT_STATUS;
   else if (result) status = resultText(result, me, view);
+  // 방장이 나가 끝난 것은 위 알림이 말한다. 차례 안내를 남기지 않는다
+  else if (hostLeft) status = "";
   else if (view.phase === "setup")
     status =
       decision?.kind === "commit"
@@ -288,6 +290,7 @@ export function BaseballGame({
   // 온라인: 상대 연결이 끊겼는데 상대 답·공개·비밀 정하기를 기다리면 끝낼 수 있게 한다.
   const waitingOffline =
     online &&
+    !hostLeft &&
     offlineSeats.includes(opp) &&
     decision === null &&
     (view.phase === "setup" ||
@@ -296,7 +299,7 @@ export function BaseballGame({
   const hostRoom = baseballSession.host;
   const wrongMine = view.reveals[me]?.wrongAt ?? null;
   const wrongTheirs = view.reveals[opp]?.wrongAt ?? null;
-  const batting = playing ? view.turn : null;
+  const batting = playing && !hostLeft ? view.turn : null;
   const myTurn = decision?.kind === "guess";
 
   const names = [] as string[];
@@ -313,7 +316,7 @@ export function BaseballGame({
       <GameClock
         clock={view.clocks[seat]}
         control={control}
-        running={view.phase === "play" && view.turn === seat}
+        running={view.phase === "play" && batting === seat}
         className="px-2.5 py-1 text-lg"
       />
     ) : null;

@@ -44,6 +44,7 @@ import { useYutSettings, YUT_LEVELS } from "../settings";
 import { useYut } from "../store";
 import { resultLabel } from "../toss/plan";
 import {
+  clockRows,
   PendingChips,
   PieceToken,
   SeatClocks,
@@ -246,6 +247,8 @@ export function YutGame({
 
   let status: string;
   if (gameOver) status = resultText(result, view, name);
+  // 방장이 나가 끝난 것은 위 알림이 말한다. 차례 안내를 남기지 않는다
+  else if (allDone) status = "";
   // 던진 윷이 구르거나 결과를 보이는 동안은 다음 단계(윷·모 뒤 다시 던지기, 차례 넘김 등)보다 먼저 그 윷을 알린다
   else if (tossing)
     status =
@@ -276,7 +279,7 @@ export function YutGame({
   const waitingOn = pendingSeats({ ...view, keys: [] });
   const waitingOffline =
     online &&
-    !gameOver &&
+    !allDone &&
     (view.phase === "commit" || view.phase === "reveal") &&
     waitingOn.some((s) => offlineSeats.includes(s));
   const hostRoom = yutSession.host;
@@ -365,16 +368,22 @@ export function YutGame({
       <div
         className="yut-stage w-full max-w-[min(32rem,calc(100dvh-16rem))] min-w-64"
         data-scene={scene}
-        // 멍석 아래에 올 사람 줄과 시간 줄 수(시간은 한 줄에 둘, yut.css)
+        data-done={allDone || undefined}
+        // 멍석 아래에 올 사람 줄과 시간 줄 수(yut.css)
         style={
           {
-            "--yut-rows": sides + (view.clocks ? Math.ceil(players / 2) : 0),
+            "--yut-rows": sides + clockRows(view.clocks),
           } as React.CSSProperties
         }
       >
         <div className="yut-layer yut-mat-layer" data-mat>
           <TossMat view={view} visible={!moving || split} />
-          <SeatRing view={view} name={name} bubble={chatBubble} />
+          <SeatRing
+            view={view}
+            name={name}
+            bubble={chatBubble}
+            done={allDone}
+          />
           {/* 모아 둔 결과(윷·모 뒤). 윷이 구르는 동안에는 결과를 미리 알리지 않게 숨긴다 */}
           {!moving && !tossing && view.pending.length > 0 && (
             <div className="pointer-events-none absolute top-2 left-2 z-[6]">
@@ -404,7 +413,7 @@ export function YutGame({
       */}
       <div
         className={cn(
-          "flex h-36 w-full max-w-xl flex-col items-center justify-center gap-2 split:col-start-2 short-landscape:h-28",
+          "yut-hand flex h-36 w-full max-w-xl flex-col items-center justify-center gap-2 split:col-start-2 short-landscape:h-28",
           allDone && "hidden",
         )}
       >
@@ -459,9 +468,9 @@ export function YutGame({
           view={view}
           name={name}
           // 끝난 게임에는 차례가 없다(차례 표시를 남기지 않는다).
-          turnSide={gameOver ? -1 : sideOf(view.rules, view.turn)}
+          turnSide={allDone ? -1 : sideOf(view.rules, view.turn)}
         />
-        <SeatClocks view={view} name={name} />
+        <SeatClocks view={view} name={name} done={allDone} />
       </div>
 
       <div className="relative w-full max-w-xl split:col-start-2">

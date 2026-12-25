@@ -1,6 +1,9 @@
 import { BASEBALL_LESSONS } from "../src/baseball/tutorial";
 import { useTestSpeed } from "./fast";
-import { expectAlertInView } from "./online-alert-in-view";
+import {
+  expectAlertInView,
+  expectNoTurnAfterHostGone,
+} from "./online-alert-in-view";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
 
@@ -549,6 +552,14 @@ test(
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     await expectAlertInView(context, info, "/baseball", "숫자야구");
+  },
+);
+
+test(
+  "숫자야구: 방장의 창이 닫혀 게임이 끝나면 차례 안내가 남지 않는다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    await expectNoTurnAfterHostGone(context, info, "/baseball", "숫자야구");
   },
 );
 

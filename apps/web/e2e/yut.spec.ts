@@ -20,7 +20,10 @@ import { YUT_LESSONS } from "../src/yut/tutorial";
 import { DISTANCE_QUIZZES } from "../src/yut/tutorial-odds";
 import { RISK_QUIZZES } from "../src/yut/tutorial-risk";
 import { useTestSpeed } from "./fast";
-import { expectAlertInView } from "./online-alert-in-view";
+import {
+  expectAlertInView,
+  expectNoTurnAfterHostGone,
+} from "./online-alert-in-view";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import {
   animationsDone,
@@ -36,7 +39,8 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
-import { linesBreakAtSpaces } from "./word-wrap";
+import { linesBreakAtSpaces, renderedLines, widenText } from "./word-wrap";
+import { savedBeforeLoss } from "./yut-saved";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -305,6 +309,58 @@ test(
   },
 );
 
+test(
+  "윷놀이: 컴퓨터가 말을 모두 내 끝난 4인 판은 휴대폰에서 결과와 단추가 굴리지 않고 보인다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    // 결과 제목이 가장 긴 끝(「컴퓨터 3이 먼저 말을 모두 냈어요.」). 컴퓨터의 마지막 한 수를 남긴 저장본을 잇는다
+    await page.addInitScript(
+      (saved) => localStorage.setItem("yut-save", saved),
+      savedBeforeLoss({ ...STANDARD_RULES, players: 4, pieces: 2 }),
+    );
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto("/yut");
+    await ready(page);
+    await page.getByRole("button", { name: /이어하기/ }).click();
+    const outcome = page.locator("[data-outcome]");
+    await expect(outcome).toContainText("컴퓨터 3이 먼저 말을 모두 냈어요.");
+    for (const [width, height] of [
+      [844, 390],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      // 글꼴이 넓은 기기에서도 넘치지 않아야 한다
+      await widenText(outcome);
+      await expect(outcome).toBeInViewport({ ratio: 1 });
+      await expect(over(page)).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath(`yut-out-${width}.png`) });
+    }
+    // 가장 좁은 폭에서 요약은 사람마다 「컴퓨터 3 2/2」가 한 줄 안에 있다
+    const lines = await renderedLines(outcome.locator("p").last());
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines)
+      for (const one of line.split("·").filter((part) => part.trim()))
+        expect(one.trim()).toMatch(/^(나|컴퓨터\s\d)\s\d\/2$/);
+  },
+);
+
+test("윷놀이: 눕힌 휴대폰에서 화면을 굴려 기권해도 결과와 단추가 바로 보인다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/yut");
+  await startSolo(page, LONG_GAME);
+  await untilMyThrow(page);
+  // 「기권」은 창 아래에 있어 누르기 전에 화면이 굴러간다
+  await page.evaluate(() => scrollTo(0, 0));
+  const resign = page.getByRole("button", { name: "기권", exact: true });
+  await expect(resign).not.toBeInViewport({ ratio: 1 });
+  await resign.click();
+  await page.getByRole("button", { name: "기권하기" }).click();
+  await expect(page.locator("[data-outcome]")).toBeInViewport({ ratio: 1 });
+  await expect(over(page)).toBeInViewport({ ratio: 1 });
+});
+
 test("윷놀이: 하던 게임은 새로고침해도 이어 한다", {
   tag: "@only-desktop",
 }, async ({ page }) => {
@@ -407,6 +463,14 @@ test(
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     await expectAlertInView(context, info, "/yut", "윷놀이");
+  },
+);
+
+test(
+  "윷놀이: 방장의 창이 닫혀 게임이 끝나면 차례 안내가 남지 않는다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    await expectNoTurnAfterHostGone(context, info, "/yut", "윷놀이");
   },
 );
 

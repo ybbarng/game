@@ -329,17 +329,34 @@ export function SideTray({
   );
 }
 
+/** `SeatClocks`가 차지할 줄 수. 한 줄에 둘이 들어가지만 초읽기는 글이 길어 홀로 한 줄을 쓴다 */
+export function clockRows(clocks: YutView["clocks"]): number {
+  let rows = 0;
+  let room = false;
+  for (const { main } of clocks ?? []) {
+    const wide = main === 0;
+    if (wide || !room) rows++;
+    room = !wide && !room;
+  }
+  return rows;
+}
+
 /** 자리마다 개인 시간(docs/37 4절). 던지기·말 움직이기 때만 차례인 사람 시계가 간다 */
 export function SeatClocks({
   view,
   name,
+  done,
 }: {
   view: YutView;
   name: (seat: number) => string;
+  /** 끝났거나 방장이 나가 아무 시계도 가지 않는다 */
+  done: boolean;
 }) {
   const control = timeControlOf(view.rules);
   if (!control || !view.clocks) return null;
-  const running = clockTurn({ ...view, keys: [] })?.seat ?? null;
+  const running = done
+    ? null
+    : (clockTurn({ ...view, keys: [] })?.seat ?? null);
   return (
     <div className="flex w-full flex-wrap justify-center gap-1.5">
       {view.clocks.map((clock, seat) => (
@@ -387,10 +404,13 @@ export function SeatRing({
   view,
   name,
   bubble = () => null,
+  done = view.phase === "gameOver",
 }: {
   view: YutView;
   name: (seat: number) => string;
   bubble?: (seat: number) => string | null;
+  /** 더 둘 차례가 없다(차례 고리를 두르지 않는다) */
+  done?: boolean;
 }) {
   const players = view.rules.players;
   return (
@@ -420,9 +440,7 @@ export function SeatRing({
               <span
                 className={cn(
                   "flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-xs",
-                  view.phase !== "gameOver" &&
-                    view.turn === seat &&
-                    "ring-2 ring-amber-300",
+                  !done && view.turn === seat && "ring-2 ring-amber-300",
                 )}
               >
                 <PieceToken side={sideOf(view.rules, seat)} size={12} />
