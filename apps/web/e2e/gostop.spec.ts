@@ -302,9 +302,12 @@ test(
     // 참가자 화면에는 상대 손패가 뒷면으로만 보인다.
     await expect(guest.getByRole("img", { name: /뒷면 10장/ })).toBeVisible();
 
-    /** 차례인 쪽이 친다. 두 화면 모두 판 끝이 되거나 `enough`면 멈춘다 */
+    /**
+     * 차례인 쪽이 친다. 두 화면 모두 판 끝이 되거나, `enough`이면서 누가 낼 차례면 멈춘다. 먹을 카드나 고·스톱을
+     * 고르는 중에 멈추면 그 상자가 화면을 덮어 방을 나갈 수 없다
+     */
     const playUntil = async (enough = async () => false) => {
-      for (let i = 0; i < 200 && !(await enough()); i++) {
+      for (let i = 0; i < 200; i++) {
         let who: Page | null = null;
         await expect
           .poll(
@@ -325,6 +328,7 @@ test(
           )
           .toBe(true);
         if (!who) break;
+        if ((await actionable(who)) === "play" && (await enough())) break;
         await actOnce(who);
       }
     };
