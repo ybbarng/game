@@ -49,8 +49,9 @@ it("방장이 끊긴 줄 모르고 이어 둔 게임에서, 화면을 놓친 참
   await until(() => asked.length > before, "더미를 엶");
   welcome.sign();
 
-  await room.playTo(5);
-  expect(room.noted()).toEqual([0, 2, 3, 4]);
+  await room.playTo(4);
+  expect(asked.map(({ by }) => by?.at)).toEqual([0, 1, 2, 3]);
+  expect(room.noted()).toEqual([0, 2, 3]);
   await play(() => audits.length > 0);
   expect(incidents).toEqual([]);
   expect(audits).toEqual([{ ok: true }]);

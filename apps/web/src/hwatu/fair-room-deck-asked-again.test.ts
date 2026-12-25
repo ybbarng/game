@@ -50,8 +50,10 @@ it("방장이 지난 메시지라고 보낸 더미 요청은, 처음 듣는 것�
   await host.start();
   const send = transport.send.bind(transport);
   transport.send = (message, to) => {
+    if (message.k !== "deck") return send(message, to);
+    room.asked.push(message);
     const relay = { t: "fpRelay", items: [{ from: 0, message }] };
-    send(message.k === "deck" ? relay : message, to);
+    send(relay, to);
   };
   await room.playTo(3);
   expect(room.noted()).toEqual([0, 1, 2]);
