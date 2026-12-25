@@ -86,6 +86,12 @@ describe("기록 길이가 없는 거절", () => {
     ).toBeNull();
     expect(problem({ at: null, refuted: tellsRejectAt({}) })).toBeNull();
   });
+
+  it("기록 길이를 싣는 화면의 방장이면 거짓이다", () => {
+    expect(problem({ at: null, refuted: tellsRejectAt({ roomPlan: 2 }) })).toBe(
+      FALSE_REJECTION,
+    );
+  });
 });
 
 describe("엔진이 아닌 까닭", () => {
