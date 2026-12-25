@@ -1,4 +1,4 @@
-/** 시험 도우미: 방장이 더미를 연 때를 참가자가 적는지 보는 두 명 민화투 방 */
+/** 시험 도우미: 방장이 더미를 연 때를 참가자가 적는지 보는 민화투 방. 방장과 참가자 하나, 셋이면 나머지는 컴퓨터 */
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
 import { STANDARD_RULES } from "@game/minhwatu-engine";
 
@@ -19,10 +19,10 @@ export interface DeckMessage {
   by?: { at: number };
 }
 
-export async function deckRoom() {
+export async function deckRoom(players: 2 | 3 = 2) {
   const room = await setupHwatu({
     kit: minhwatuRoomKit,
-    rules: { ...STANDARD_RULES, players: 2, rounds: 1 },
+    rules: { ...STANDARD_RULES, players, rounds: 1 },
     guests: 1,
     bot: minhwatuBeginnerBot,
     botLevel: 0,
