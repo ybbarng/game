@@ -28,6 +28,16 @@ describe("holdRoom", () => {
     expect(await second).toBeNull();
   });
 
+  it("기다리지 않겠다고 하면 다른 탭이 잡은 방은 바로 못 잡고, 비었으면 잡는다", async () => {
+    const options = { locks: memoryLocks(), clock: new ManualClock() };
+    const first = (await holdRoom("ABCD", options)) as RoomHold;
+    const now = () => holdRoom("ABCD", { ...options, now: true });
+    expect(await now()).toBeNull();
+    first.release();
+    await Promise.resolve();
+    expect(await now()).toMatchObject({ lost: false });
+  });
+
   it("기다리는 사이 앞 페이지가 놓으면 잡는다", async () => {
     const { hold, must } = setup();
     const first = await must();
