@@ -38,6 +38,11 @@ export interface AuditOutcome {
   midway?: true;
 }
 
+/** 확인하지 못한 까닭들을 한 글로 잇는다. 하나도 없으면 undefined */
+export const joinUnchecked = (
+  ...reasons: (string | null | undefined)[]
+): string | undefined => reasons.filter(Boolean).join(" ") || undefined;
+
 /**
  * 검증이 실패하지는 않았지만 「문제없음」도 아닌 결과의 글. 도중에 끝난 게임(`midway`)이거나 확인하지 못한 것이
  * 있다(`unchecked`). 확인하지 못한 것이 있으면 기록에 문제가 없다고 하지 않는다. 문제가 없으면 null
