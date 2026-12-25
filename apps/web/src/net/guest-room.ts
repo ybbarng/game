@@ -185,6 +185,10 @@ const REMOVED = {
   },
 };
 
+/** 게임을 하다 새로고침했는데 방장이 다시 받지 않았다(`tellUnseen`) */
+export const UNSEEN =
+  "게임을 하다 새로고침한 뒤 방에 다시 들어가지 못해, 게임의 끝을 확인하지 못했어요.";
+
 /** 다시 이어진 방장이 놓친 화면을 다시 보내기를 기다리는 시간. 화면은 환영 바로 뒤에 오므로 느린 기기에도 넉넉하다 */
 const LOST_SCREEN_WAIT_MS = 30_000;
 
@@ -1033,12 +1037,14 @@ export class GuestRoom<
     const facts = this.startFacts;
     if (!facts) this.doubtSavedIncident();
     if (!facts || this.gameNo <= facts.gameNo) return;
-    if (!facts.over && (facts.begun || facts.problem)) return;
+    // 결과를 알렸으면(끝을 보지 못했다고 알린 것도) 떠난다. 아니면 다음 시작이나 한 판 더에서 본다.
+    const told = facts.over === true || facts.told === true;
+    if (!told && (facts.begun || facts.problem)) return;
     this.startFacts = null;
     this.startProblem = null;
     this.forgetEnd();
     this.reloaded = false;
-    this.settleDoubts(facts.over === true, true);
+    this.settleDoubts(told, true);
     this.clearFairStore();
     // 아무에게도 보내지 않은 비밀 값은 그대로 쓴다.
     if (!facts.revealed) return;
@@ -2467,10 +2473,47 @@ export class GuestRoom<
       this.midwayTold = true;
       return;
     }
-    if (!match || this.audited || this.endHeard) return;
+    if (!match) return this.tellUnseen();
+    if (this.audited || this.endHeard) return;
     this.audited = true;
     this.report({ ok: false, reason: why.hidden });
     match.stop(stoppedView(this.kit, match.received()));
+  }
+
+  /** `tellUnseen`으로 이미 알렸다(시작할 때 들은 값이 없으면 탭에 남길 곳이 없다) */
+  private unseenTold = false;
+
+  /**
+   * 새로고침한 뒤 대국을 받기 전에 방에 들어가지 못하게 됐다. 끝을 보지 못한 게임이 있으면 한 번 알린다. 다시 앉으면 그
+   * 게임을 이어 보므로 확인을 마친 것으로 두지 않는다
+   */
+  private tellUnseen(): void {
+    const facts = this.startFacts;
+    if (this.audited || this.endHeard) return;
+    if (facts ? facts.told : this.unseenTold) return;
+    if (facts?.over && !this.startUnheard) return;
+    const problem =
+      this.startProblem ?? (this.foundIncident ?? this.savedIncident())?.reason;
+    if (!problem && !this.startUnheard && !facts?.shown) return;
+    this.unseenTold = true;
+    // 새로고침한 탭은 첫 게임으로 안다. 결과는 끝을 보지 못한 그 게임의 것이다.
+    if (facts && facts.gameNo > this.gameNo) this.gameNo = facts.gameNo;
+    if (facts) {
+      this.startFacts = { ...facts, told: true };
+      this.tellSeat();
+    }
+    this.report(
+      problem
+        ? { ok: false, reason: problem }
+        : { ok: true, unchecked: this.startDoubt() ?? UNSEEN },
+    );
+  }
+
+  /** 시작할 때 들은 값이 없어 확인하지 못한 까닭. 들었으면 null */
+  private startDoubt(): string | null {
+    if (!this.startUnheard) return null;
+    const found = this.foundBefore ? FOUND_BEFORE : null;
+    return joinUnchecked(START_UNHEARD, found) ?? START_UNHEARD;
   }
 
   /** 마지막 턴에 판 전체를 진짜 카드로 다시 계산한다 */
@@ -2811,6 +2854,7 @@ export class GuestRoom<
         if (message.lobby.game && message.lobby.game !== this.kit.id) {
           // 하던 게임이 없으면 바로 나간다. 기다리면 함께 온 화면을 이 게임의 것으로 받는다.
           if (this.match) await this.removedByHost(REMOVED.otherGame);
+          else this.tellUnseen();
           if (this.kicked) return;
           this.kicked = true;
           this.leaveTransport();
@@ -3072,8 +3116,7 @@ export class GuestRoom<
       ? { ok: false, reason: found.reason }
       : checked;
     const doubt = joinUnchecked(
-      this.startUnheard ? START_UNHEARD : null,
-      this.startUnheard && this.foundBefore ? FOUND_BEFORE : null,
+      this.startDoubt(),
       // 일반방에서 빠진 것은 내 행동뿐이라 그 까닭(`MOVES_LOST`)으로 말한다
       this.unsaved && this.lostMoves === null ? NOT_SAVED : null,
     );

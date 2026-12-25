@@ -48,6 +48,7 @@ import {
   auditCaveat,
   auditChatText,
   auditNotice,
+  failedText,
   HOST_LEFT_TEXTS,
   type HostLeft,
   isHostLeftFailure,
@@ -344,6 +345,8 @@ export function RoomScreen<
   const setPlayerName = useSettings((s) => s.setPlayerName);
   const reconnecting = useStore((s) => s.reconnecting);
   const hostLeft = useStore((s) => s.hostLeft);
+  const invalid = useStore((s) => s.invalid);
+  const unchecked = useFairBar((s) => s.unchecked);
   const [name, setName] = usePlayerNameField();
   const [phase, setPhase] = useState<Phase>("name");
   const [lobby, setLobby] = useState<LobbyState | null>(null);
@@ -688,6 +691,8 @@ export function RoomScreen<
           };
           useStore.setState({ invalid: null, notice: null });
         };
+        /** 자리를 잃었고 아직 다시 앉지 않았다 */
+        let seatLost = false;
         guest.on("lobby", (l) => {
           // 이 기기가 읽지 못하는 규칙(아직 열지 않은 하늘 등)이면 방에 들어가지 않는다.
           const decoded = kit.decodeRules(l.ruleCode);
@@ -701,13 +706,15 @@ export function RoomScreen<
           syncLobby(l);
           setPhase("lobby");
           // 자리를 잃었다가 다음 게임에 다시 앉았다
-          if (useRematch.getState().role === "left") {
+          if (seatLost || useRematch.getState().role === "left") {
+            seatLost = false;
             useRematch.setState({ role: "guest" });
             if (guest.match === null && !cleared) clearLast();
           }
         });
         /** 자리가 없어졌다. 게임을 한 사람이면 앞 게임 화면에 까닭을 알리고, 지운 결과를 되살린다 */
         const loseSeat = (role: "left" | "kicked") => {
+          seatLost = true;
           // 60초 넘게 끊겨 방장이 나간 것으로 봤다가 돌아왔을 수도 있다
           useStore.setState({ reconnecting: false, hostLeft: false });
           if (guest.match === null && cleared === null) return;
@@ -823,6 +830,7 @@ export function RoomScreen<
   /** 연결하지 못했거나 다른 탭이 자리를 쓰고 있었을 때, 지금 연결을 놓고 같은 방 주소로 다시 잇는다 */
   const retry = () => {
     endRoomSession(session);
+    useStore.setState({ invalid: null });
     setError(null);
     void enter();
   };
@@ -851,6 +859,7 @@ export function RoomScreen<
       ? ""
       : inviteUrl(roomCode, fingerprint);
   const inLobby = phase === "lobby" && lobby !== null;
+  const shutOut = phase === "full" || phase === "kicked" || phase === "error";
   const friends = lobby?.seats.filter((s) => s.kind === "guest") ?? [];
   // 끊긴 친구는 자리에 있어도 함께 시작할 수 없다. 돌아올 때까지 기다린다.
   const waitFriend =
@@ -941,6 +950,19 @@ export function RoomScreen<
           )}
           {phase === "kicked" && (
             <p className="text-center text-sm">{game.kickedText ?? KICKED}</p>
+          )}
+          {/* 게임을 하다 새로고침했으면 그 게임의 결과를 보일 판이 없다 */}
+          {shutOut && (invalid || unchecked) && (
+            <p
+              className={cn(
+                "break-keep rounded-xl px-3 py-2 text-center text-sm wrap-anywhere",
+                invalid ? "bg-rose-700/80" : "bg-slate-800/95",
+              )}
+            >
+              <KeepJosa
+                text={invalid ? failedText("하던", invalid) : (unchecked ?? "")}
+              />
+            </p>
           )}
         </LiveBox>
         {phase === "full" && seatTaken && (

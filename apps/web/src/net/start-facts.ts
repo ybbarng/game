@@ -28,6 +28,8 @@ export interface StartFacts {
   shown?: true;
   /** 이 게임의 끝 기록을 받았다 */
   over?: true;
+  /** 새로고침한 뒤 방에 들어가지 못해 끝을 보지 못했다고 알렸다 */
+  told?: true;
 }
 
 export function startFactsOf(
