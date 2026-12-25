@@ -73,6 +73,7 @@ import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
+import { signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { minhwatuDealCounts, minhwatuMoves } from "../card-fx";
 import { minhwatuRoom } from "../online";
@@ -120,7 +121,6 @@ export function ScoreTable({
   totals: readonly number[];
   name: (seat: number) => string;
 }) {
-  const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
   return (
     <table className="wrap-normal mt-2 w-full text-xs tabular-nums [&_td]:px-1 [&_td]:text-right [&_th]:px-1 [&_th]:text-right">
       <thead className="text-white/60">
@@ -154,10 +154,10 @@ export function ScoreTable({
             <td>{s.gwang}</td>
             <td>{s.animal}</td>
             <td>{s.ribbon}</td>
-            <td>{signed(s.yakNet)}</td>
+            <td>{signed(s.yakNet, 0)}</td>
             <td>−{s.base}</td>
-            <td className="font-bold">{signed(s.total)}</td>
-            <td>{signed(totals[seat] ?? 0)}</td>
+            <td className="font-bold">{signed(s.total, 0)}</td>
+            <td>{signed(totals[seat] ?? 0, 0)}</td>
           </tr>
         ))}
       </tbody>
@@ -499,8 +499,8 @@ export function MinhwatuTable({
   } else {
     const mine = result?.scores[me]?.total ?? 0;
     status = result?.winners.includes(me)
-      ? `판 1등! ${mine > 0 ? "+" : ""}${mine}점`
-      : `이번 판 ${mine > 0 ? "+" : ""}${mine}점`;
+      ? `판 1등! ${signed(mine, 0)}점`
+      : `이번 판 ${signed(mine, 0)}점`;
   }
 
   // 판이 막 끝난 장면이면 모든 게임처럼 가운데에 크게 띄운다(미션은 결과 창이 따로 있다).
@@ -520,7 +520,7 @@ export function MinhwatuTable({
     banner = {
       won: top.includes(me),
       ...(top.includes(me) && top.length > 1 ? { draw: true } : {}),
-      detail: `${mine > 0 ? "+" : ""}${mine}점`,
+      detail: `${signed(mine, 0)}점`,
     };
   }
   let outcome: Outcome | null = null;

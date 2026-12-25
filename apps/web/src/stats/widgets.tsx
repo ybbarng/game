@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { grouped, signedGrouped } from "@/lib/signed";
 
 /*
  * 내 기록 화면의 조각. 어두운 화면 하나만 쓴다(앱 전체가 어둡다).
@@ -202,8 +203,7 @@ export function TrendLine({
       <div className="text-sm text-white/70">
         {hover === null ? "지금" : `${hover + 1}번째 판`}{" "}
         <b className="text-white tabular-nums">
-          {value > 0 ? "+" : ""}
-          {value.toLocaleString()}
+          {signedGrouped(value)}
           {unit}
         </b>
       </div>
@@ -211,7 +211,7 @@ export function TrendLine({
         viewBox={`0 0 ${W} ${H}`}
         className="w-full touch-none"
         role="img"
-        aria-label={`${label}: 처음 ${values[0]}${unit}, 지금 ${values[last]}${unit}`}
+        aria-label={`${label}: 처음 ${grouped(values[0] ?? 0)}${unit}, 지금 ${grouped(values[last] ?? 0)}${unit}`}
         onPointerMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const ratio = (e.clientX - rect.left) / rect.width;
@@ -331,7 +331,7 @@ export function Counts({
           <dt className="max-w-full shrink-0 text-white/70">{item.label}</dt>
           <dd className="min-w-min flex-1 basis-0 text-right tabular-nums">
             <b className="whitespace-nowrap text-white">
-              {item.value.toLocaleString()}
+              {grouped(item.value)}
             </b>
             {item.sub && (
               <span className="ml-1 inline-block whitespace-nowrap text-white/75 text-xs">
