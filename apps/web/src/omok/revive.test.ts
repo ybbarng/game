@@ -114,7 +114,7 @@ function expectReleased(
   if (release.kind === "closed") {
     expect(was.openThrees).toHaveLength(2);
     expect(was.openThrees).toContain(dir);
-    expect(now.openThrees).toHaveLength(1);
+    expect(now.openThrees).toEqual([dirOf(before, release.left, target)]);
     expect(now.openThrees).not.toContain(dir);
   } else {
     expect(fourCount(was)).toBe(2);
@@ -214,6 +214,20 @@ describe("풀리는 자리 고르기", () => {
         for (const s of p.release.line.stones)
           expect(six).toContain(pointAt(s));
         expect(six?.filter((q) => q === null || placed[q] === 2)).toEqual([]);
+        // 3·3이면 그 줄의 다른 쪽도 막혔는지까지 말한다. 4·4는 다섯 자리가 하나라 여섯만으로 풀린다
+        expect(c.shut === undefined).toBe(p.reason === "4·4");
+        if (c.shut) {
+          const { next, end, banned } = c.shut;
+          const taken = withStone(placed, p.target, BLACK);
+          const at = pointAt(p.target);
+          expect(openFourSpots(taken, at, line)).toEqual([banned]);
+          expect(reasonAt(taken, banned)).toBe("4·4");
+          expect(
+            openFourSpots(withStone(board, p.target, BLACK), at, line),
+          ).toContain(next);
+          const joined = withStone(taken, next, BLACK);
+          expect(shapeAt(joined, end).longest).toBe(6);
+        }
         continue;
       }
       if (c.fate === "still") {
@@ -230,6 +244,13 @@ describe("풀리는 자리 고르기", () => {
       }
       // 백이 어디로 막아도 정답은 풀리고, 「그대로 금지」는 풀리지 않는다. 금지 자리를 차지해서는 막지 못한다
       if (c.at === p.answer) expect(replies).not.toContain(p.target);
+      expect(c.three !== undefined).toBe(c.at === p.answer && c.made === "셋");
+      if (c.three) {
+        // 해설: 백이 금지 자리를 차지하면 흑이 이 셋을 열린 넷으로 만든다
+        const taken = withStone(placed, p.target, 2);
+        expect(makesOpenFour(taken, c.three, c.reply)).toBe(true);
+        expect(reasonAt(taken, c.reply)).toBeNull();
+      }
       for (const r of replies) {
         const after = withStone(placed, r, 2);
         expect([c.at, r, reasonAt(after, p.target) === null]).toEqual([
@@ -249,6 +270,12 @@ describe("백이 막은 뒤", () => {
     const before = withStone(board, p.made, 0);
     expect(reasonAt(before, p.made)).toBeNull();
     expect(madeBy(before, p.made)).toBe("셋");
+    // 물음이 말하는 셋이 방금 생긴 열린 셋이다
+    const others = p.three.stones.filter((s) => s !== p.made);
+    expect(others).toHaveLength(2);
+    expect(shapeAt(before, p.made).openThrees).toEqual([
+      dirOf(before, { ...p.three, stones: others }, p.made),
+    ]);
     expect([...p.choices].sort()).toEqual(blocksOf(board, p.made).sort());
     for (const name of p.choices) {
       if (name === p.target) continue;
@@ -301,6 +328,7 @@ describe("따라 두는 장면", () => {
       release: {
         kind: "closed",
         line: { name: "세로", stones: ["G6", "G7"] },
+        left: { name: "대각선", stones: ["H6", "I7"] },
       },
     });
     const opened = withStone(blocked, target, BLACK);
@@ -314,6 +342,7 @@ describe("따라 두는 장면", () => {
     expect(notes[0]).toContain("대각선 H7·I6·J5와");
     expect(notes[0]).toContain("G8 하나뿐");
     expect(notes[1]).toMatch(/^세로 G6·G7 줄은 G5에 .* 막은 G8이 /);
+    expect(notes[1]).toContain("열린 셋은 대각선 H6·I7 줄 하나뿐");
     expect(notes[2]).toContain("D8과 I3 가운데");
     for (const path of allPaths(REVIVE_LINE)) {
       let board = start;
@@ -428,7 +457,7 @@ describe("화면 글", () => {
         "하지만 J5에 두면 가로 I5·K5·L5 줄도 함께 사가 되어 4·4 금지예요. 그래서 이 셋은 막힌 셋이에요.",
         "G7은 지금도 둘 수 있는 자리이고, 두어도 열린 넷은 되지 않아요. 넷이 되어도 다섯이 될 자리가 H6 하나뿐이에요.",
         "M8은 지금도 둘 수 있는 자리이고, 두어도 열린 넷은 되지 않아요. 넷이 되어도 다섯이 될 자리가 J5 하나뿐이에요.",
-        "N5는 금지가 없어도 열린 넷이 되지 않는 자리예요.",
+        "N5는 금지가 없어도 열린 넷이 되지 않는 자리예요. 여기에 두면 넷이 하나도 생기지 않아요.",
       ],
     ],
     [
@@ -442,9 +471,9 @@ describe("화면 글", () => {
       [
         "L8에 두면 사가 되고, 백이 막을 곳은 L7 하나뿐이에요.",
         "대각선 I4·J5 줄은 K6에 두면 열린 셋이 될 줄인데, 백이 막은 L7이 이 줄의 끝도 막았어요.",
-        "이제 K6에 두면 열린 셋이 하나만 생겨 3·3이 아니에요.",
+        "이제 K6에 두면 열린 셋은 가로 J6·L6 줄 하나뿐이라 3·3이 아니에요.",
         "그래서 대각선 J7·L5·M4의 셋을 K6에서 열린 넷으로 이을 수 있어요.",
-        "F1에 두면 K6의 금지는 풀리지만, 셋도 사도 생기지 않아 백이 먼저 K6을 차지해요. 금지가 풀리는 까닭은 대각선 I4·J5 줄을 이으면 F1까지 여섯이 되기 때문이에요.",
+        "F1에 두면 K6의 금지는 풀리지만, 셋도 사도 생기지 않아 백이 먼저 K6을 차지해요. K6에 둔 뒤 대각선 I4·J5 줄을 H3으로 이으면, G2에 둘 때 F1까지 여섯이 되어 열린 넷이 아니에요. L7은 4·4 금지라 둘 수 없어요. 그래서 이 줄은 더는 열린 셋이 아니에요.",
         "I8에 두면 사가 되지만, 백이 막을 자리가 바로 K6이에요.",
         "M7에 두면 사가 되지만, 백이 막은 뒤에도 K6은 금지예요. 백이 막는 곳이 K6의 금지를 만드는 줄 밖이에요.",
       ],
@@ -452,7 +481,7 @@ describe("화면 글", () => {
     [
       "revive-4",
       [
-        "D12에 두면 열린 셋이 되어 백이 막아야 해요. 백이 어디로 막아도 금지가 풀리고, H8을 차지하면 이 셋을 막지 못해요.",
+        "D12에 두면 대각선 D12·E11·F10이 열린 셋이 되어 백이 막아야 해요. 백이 H8을 차지하면 흑이 C13에 두어 열린 넷을 만들고, 백이 이 셋을 막으면 어디로 막아도 H8의 금지가 풀려요.",
         "대각선 E11·F10·I7 줄은 H8에 이어 G9까지 두면, 새로 둔 D12 때문에 여섯이 돼요. 여섯은 다섯이 아니라서 이 줄은 사가 아니에요.",
         "H8에 두면 사가 하나만 생겨 4·4가 아니에요.",
       ],

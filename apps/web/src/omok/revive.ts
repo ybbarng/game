@@ -13,7 +13,7 @@ import {
   type Stone,
 } from "@game/omok-engine";
 
-import { copula, obj, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import type { NamedLine, RevivePuzzle } from "./revive-puzzles";
 
@@ -89,8 +89,8 @@ export function revivePrompt(puzzle: RevivePuzzle): string {
     return "금지 때문에 열린 넷이 되지 못하는 셋이 있어요. 금지가 없다면 그 셋이 열린 넷이 될 자리를 고르세요.";
   const blocked = `${puzzle.open.name} 셋 ${topic(puzzle.open.stones.join("·"))} ${subj(x)} 금지라 막혀 있어요.`;
   if (puzzle.ask === "release")
-    return `${blocked} 백이 막아야 하는 수 가운데, 백이 막은 뒤 ${x}에 둘 수 있게 되는 자리를 고르세요.`;
-  return `${blocked} 흑이 방금 ${puzzle.made}에 다른 셋을 만들었어요. 백이 어디에 막으면 ${x}의 금지가 풀릴까요?`;
+    return `${blocked} 흑이 둘 자리를 고르세요. 백이 꼭 막아야 하고, 막은 뒤에는 흑이 ${x}에 둘 수 있어야 해요.`;
+  return `${blocked} 흑이 방금 ${puzzle.made}에 두어 ${lineText(puzzle.three)}의 셋도 만들었어요. 백이 어디에 막으면 ${x}의 금지가 풀릴까요?`;
 }
 
 /** 틀렸을 때 다시 볼 곳 */
@@ -141,7 +141,8 @@ function wrongDetail(puzzle: RevivePuzzle, name: string): string | null {
     const { board } = reviveStart(puzzle);
     board[pointAt(name)] = 1;
     const [spot, ...rest] = fivePoints(board, 1, "renju").map(pointName);
-    return spot && rest.length === 0
+    if (!spot) return "여기에 두면 넷이 하나도 생기지 않아요.";
+    return rest.length === 0
       ? `넷이 되어도 다섯이 될 자리가 ${spot} 하나뿐이에요.`
       : null;
   }
@@ -153,7 +154,9 @@ function wrongDetail(puzzle: RevivePuzzle, name: string): string | null {
       ? `${line} 줄이 그대로라, ${x}에 두면 열린 셋이 두 개 생겨요.`
       : `${subj(release.spot)} 비어 있어, ${x}에 두면 ${line} 줄도 사가 돼요.`;
   }
-  const fate = puzzle.choices.find((c) => c.at === name)?.fate;
+  const { fate, shut } = puzzle.choices.find((c) => c.at === name) ?? {};
+  if (shut)
+    return `${x}에 둔 뒤 ${line} 줄을 ${ro(shut.next)} 이으면, ${shut.end}에 둘 때 ${name}까지 여섯이 되어 열린 넷이 아니에요. ${topic(shut.banned)} 4·4 금지라 둘 수 없어요. 그래서 이 줄은 더는 열린 셋이 아니에요.`;
   if (fate === "quiet")
     return `금지가 풀리는 까닭은 ${line} 줄을 이으면 ${name}까지 여섯이 되기 때문이에요.`;
   return fate === "still"
@@ -171,7 +174,7 @@ function releaseText(
   if (release.kind === "closed")
     return [
       `${line} 줄은 ${x}에 두면 열린 셋이 될 줄인데, 백이 막은 ${subj(block)} 이 줄의 끝도 막았어요.`,
-      `이제 ${x}에 두면 열린 셋이 하나만 생겨 3·3이 아니에요.`,
+      `이제 ${x}에 두면 열린 셋은 ${lineText(release.left)} 줄 하나뿐이라 3·3이 아니에요.`,
     ];
   return [
     release.kind === "six"
@@ -202,16 +205,11 @@ export function reviveExplain(puzzle: RevivePuzzle): string[] {
   const opened = `그래서 ${lineText(puzzle.open)}의 셋을 ${x}에서 열린 넷으로 이을 수 있어요.`;
   if (puzzle.ask === "release") {
     const choice = puzzle.choices.find((c) => c.at === answer);
-    const first =
-      choice?.made === "사"
-        ? `${answer}에 두면 사가 되고, 백이 막을 곳은 ${choice.reply} 하나뿐이에요.`
-        : `${answer}에 두면 열린 셋이 되어 백이 막아야 해요. 백이 어디로 막아도 금지가 풀리고, ${obj(x)} 차지하면 이 셋을 막지 못해요.`;
-    return [
-      first,
-      ...releaseText(puzzle, choice?.reply ?? ""),
-      opened,
-      ...wrongs,
-    ];
+    const reply = choice?.reply ?? "";
+    const first = choice?.three
+      ? `${answer}에 두면 ${subj(lineText(choice.three))} 열린 셋이 되어 백이 막아야 해요. 백이 ${obj(x)} 차지하면 흑이 ${reply}에 두어 열린 넷을 만들고, 백이 이 셋을 막으면 어디로 막아도 ${x}의 금지가 풀려요.`
+      : `${answer}에 두면 사가 되고, 백이 막을 곳은 ${reply} 하나뿐이에요.`;
+    return [first, ...releaseText(puzzle, reply), opened, ...wrongs];
   }
   return [
     ...releaseText(puzzle, answer),

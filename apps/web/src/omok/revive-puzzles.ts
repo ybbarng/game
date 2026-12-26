@@ -36,8 +36,8 @@ export type Fate = "quiet" | "taken" | "still";
 
 /** 금지가 풀리는 까닭 */
 export type Release =
-  /** 백이 막은 돌이 `line`의 셋까지 닫아 열린 셋이 하나만 남는다 */
-  | { kind: "closed"; line: NamedLine }
+  /** 백이 막은 돌이 `line`의 셋까지 닫아 열린 셋이 `left` 줄 하나만 남는다 */
+  | { kind: "closed"; line: NamedLine; left: NamedLine }
   /** 백이 막은 돌이 `line`이 다섯이 될 `spot`을 차지해 사가 하나만 남는다 */
   | { kind: "filled"; line: NamedLine; spot: string }
   /** 흑이 둔 돌 때문에 `spot`에 이으면 여섯이 되어 `line`은 사가 아니다 */
@@ -50,8 +50,15 @@ export interface ReleaseChoice {
   made: "셋" | "사" | null;
   /** 백이 받는 자리 */
   reply: string;
+  /** 정답이 만든 열린 셋. 백이 `target`을 차지하면 흑이 `reply`에 두어 열린 넷이 된다 */
+  three?: NamedLine;
   /** 금지가 풀리지 않는 까닭. 정답에는 없다 */
   fate?: Fate;
+  /**
+   * quiet에서 금지를 만들던 줄(3·3)이 더는 열린 셋이 아닌 까닭: `next`로 이으면 `end` 쪽이 여섯이 되고, `banned`는
+   * 4·4 금지다
+   */
+  shut?: { next: string; end: string; banned: string };
 }
 
 export type RevivePuzzle =
@@ -72,6 +79,8 @@ export type RevivePuzzle =
   | (Base & {
       ask: "block";
       made: string;
+      /** `made`로 생긴 셋 */
+      three: NamedLine;
       release: Release;
       /** 백이 그 셋을 막는 자리 모두 */
       choices: readonly string[];
@@ -120,9 +129,19 @@ export const REVIVE_PUZZLES: readonly RevivePuzzle[] = [
     target: "K6",
     reason: "3·3",
     open: { name: "대각선", stones: ["J7", "L5", "M4"] },
-    release: { kind: "closed", line: { name: "대각선", stones: ["I4", "J5"] } },
+    release: {
+      kind: "closed",
+      line: { name: "대각선", stones: ["I4", "J5"] },
+      left: { name: "가로", stones: ["J6", "L6"] },
+    },
     choices: [
-      { at: "F1", made: null, reply: "K6", fate: "quiet" },
+      {
+        at: "F1",
+        made: null,
+        reply: "K6",
+        fate: "quiet",
+        shut: { next: "H3", end: "G2", banned: "L7" },
+      },
       { at: "I8", made: "사", reply: "K6", fate: "taken" },
       { at: "L8", made: "사", reply: "L7" },
       { at: "M7", made: "사", reply: "N8", fate: "still" },
@@ -144,7 +163,12 @@ export const REVIVE_PUZZLES: readonly RevivePuzzle[] = [
       spot: "G9",
     },
     choices: [
-      { at: "D12", made: "셋", reply: "C13" },
+      {
+        at: "D12",
+        made: "셋",
+        reply: "C13",
+        three: { name: "대각선", stones: ["D12", "E11", "F10"] },
+      },
       { at: "G12", made: "셋", reply: "F13", fate: "still" },
       { at: "H7", made: "사", reply: "H8", fate: "taken" },
       { at: "J6", made: null, reply: "H8", fate: "quiet" },
@@ -161,6 +185,7 @@ export const REVIVE_PUZZLES: readonly RevivePuzzle[] = [
     reason: "4·4",
     open: { name: "가로", stones: ["G9", "H9", "I9"] },
     made: "F5",
+    three: { name: "대각선", stones: ["F5", "G6", "I8"] },
     release: {
       kind: "filled",
       line: { name: "대각선", stones: ["F5", "G6", "I8"] },
@@ -183,7 +208,12 @@ export const REVIVE_PUZZLES: readonly RevivePuzzle[] = [
     reason: "3·3",
     open: { name: "가로", stones: ["G6", "H6", "J6"] },
     made: "E9",
-    release: { kind: "closed", line: { name: "세로", stones: ["I7", "I8"] } },
+    three: { name: "대각선", stones: ["E9", "G7", "H6"] },
+    release: {
+      kind: "closed",
+      line: { name: "세로", stones: ["I7", "I8"] },
+      left: { name: "대각선", stones: ["G8", "H7"] },
+    },
     choices: ["D10", "F8", "I5"],
     answer: "I5",
   },
@@ -209,7 +239,7 @@ export const REVIVE_LINE: StudyLine = {
     },
     {
       move: "G8",
-      note: "세로 G6·G7 줄은 G5에 두면 열린 셋이 될 줄인데, 백이 막은 G8이 이 줄의 끝도 막았어요. G5에 두면 열린 셋이 하나만 생겨 이제 금지가 아니에요.",
+      note: "세로 G6·G7 줄은 G5에 두면 열린 셋이 될 줄인데, 백이 막은 G8이 이 줄의 끝도 막았어요. 이제 G5에 두면 열린 셋은 대각선 H6·I7 줄 하나뿐이라 금지가 아니에요.",
     },
     {
       move: "G5",
@@ -231,7 +261,7 @@ export const REVIVE_SET = {
   id: "revive",
   title: "되살아나는 셋(흑)",
   summary:
-    "내가 흑이에요. 한 수 더 두면 양쪽 끝이 다 빈 넷(열린 넷)이 되는 셋을 열린 셋이라고 하고, 한 수 더 두면 다섯이 되는 넷을 사라고 해요. 흑은 두면 열린 셋이 두 개 생기는 자리(3·3)나 사가 두 개 생기는 자리(4·4)에 둘 수 없고, 이런 금지 자리는 판에 ×로 보여요. 사 하나와 열린 셋 하나가 함께 생기는 자리는 둘 수 있고, 백에게는 금지가 없어요. 내 셋이 열린 넷이 될 자리가 금지면, 그 셋은 백돌이 아니라 금지에 막힌 셋이에요. 이때 다른 곳에 사나 셋을 만들어 백이 막는 사이에 금지가 풀리면 막힌 셋을 다시 쓸 수 있어요. 이것을 되살아나는 셋이라고 해요. 금지가 풀리는 길은 둘이에요. 백이 막은 돌이 금지를 만들던 줄까지 막거나, 내가 둔 돌 때문에 그 줄이 여섯이 돼요. 흑은 정확히 다섯을 만들어야 이겨서, 이으면 여섯이 되는 줄은 사나 열린 셋으로 세지 않아요. 「금지에서 빠져나오기」는 백이 노리는 금지 자리를 푸는 묶음이고, 여기서는 금지에 막힌 내 셋을 다시 써요. 3·3과 4·4 금지만 다뤄요. 마지막은 처음부터 끝까지 따라 두는 장면이에요.",
+    "내가 흑이에요. 한 수 더 두면 양쪽 끝이 다 빈 넷(열린 넷)이 되는 셋을 열린 셋이라고 하고, 한 수 더 두면 다섯이 되는 넷을 사라고 해요. 열린 넷도 사이고, 돌 사이가 한 칸 비어도 똑같이 세요. 흑은 두면 열린 셋이 두 개 생기는 자리(3·3)나 사가 두 개 생기는 자리(4·4)에 둘 수 없고, 이런 금지 자리는 판에 ×로 보여요. 두면 다섯이 되는 자리나 사 하나와 열린 셋 하나가 함께 생기는 자리는 둘 수 있고, 백에게는 금지가 없어요. 내 셋이 열린 넷이 될 자리가 금지면, 그 셋은 백돌이 아니라 금지에 막힌 셋이에요. 이때 다른 곳에 사나 셋을 만들어 백이 막는 사이에 금지가 풀리면 막힌 셋을 다시 쓸 수 있어요. 이것을 되살아나는 셋이라고 해요. 금지가 풀리는 길은 둘이에요. 백이 막은 돌이 금지를 만들던 줄까지 막거나, 내가 둔 돌 때문에 그 줄이 여섯이 돼요. 흑은 정확히 다섯을 만들어야 이겨서, 이으면 여섯이 되는 줄은 사나 열린 셋으로 세지 않아요. 「금지에서 빠져나오기」는 백이 노리는 금지 자리를 푸는 묶음이고, 여기서는 금지에 막힌 내 셋을 다시 써요. 3·3과 4·4 금지만 다뤄요. 마지막은 처음부터 끝까지 따라 두는 장면이에요.",
 };
 
 /** 수 배우기 목록에 보일 차례: 문제들, 끝에 따라 두는 장면 */
