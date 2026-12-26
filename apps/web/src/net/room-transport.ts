@@ -12,7 +12,12 @@ import type { Room } from "@trystero-p2p/core";
 import { isClaimWire } from "./claim";
 import { isLatencyMessage } from "./latency";
 import { SendQueue } from "./send-queue";
-import { sdpFingerprint, type Transport } from "./transport";
+import {
+  type ConnectionFingerprints,
+  sdpFingerprint,
+  type Transport,
+  UNREADABLE,
+} from "./transport";
 
 /** 방이 쓰는 trystero 방의 몫 */
 export type WireRoom = Pick<
@@ -113,9 +118,34 @@ export function roomTransport(
     closing.get(peerId)?.();
     closing.delete(peerId);
   };
+  /** 연결마다 이어졌을 때 읽은 지문. 그 연결은 끝까지 이 값으로 본다 */
+  const prints = new WeakMap<
+    RTCPeerConnection,
+    ConnectionFingerprints | typeof UNREADABLE
+  >();
+  // 이어진 연결의 정보(SDP, `current…`)에 적힌 인증서 지문. 브라우저는 상대 SDP의 지문과 실제 DTLS 인증서가 같은지
+  // 확인한 뒤에야 데이터를 주고받는다.
+  const readPrints = (peerId: string) => {
+    const pc = room.getPeers()[peerId];
+    const mine = pc?.currentLocalDescription?.sdp;
+    const theirs = pc?.currentRemoteDescription?.sdp;
+    if (!pc || !mine || !theirs) return null;
+    const local = sdpFingerprint(mine);
+    const remote = sdpFingerprint(theirs);
+    const now = local && remote ? { local, remote } : UNREADABLE;
+    const first = prints.get(pc);
+    if (first === undefined) prints.set(pc, now);
+    else if (JSON.stringify(first) !== JSON.stringify(now)) {
+      prints.set(pc, UNREADABLE);
+      cut(peerId);
+      return UNREADABLE;
+    }
+    return now;
+  };
   room.onPeerJoin = (peerId) => {
     reopen(peerId);
     peers.add(peerId);
+    readPrints(peerId);
     for (const h of joinHandlers) h(peerId);
   };
   room.onPeerLeave = (peerId) => {
@@ -153,13 +183,6 @@ export function roomTransport(
       queue.flush();
       void room.leave();
     },
-    // 이어진 연결의 정보(SDP, `current…`)에 적힌 인증서 지문. 브라우저는 상대 SDP의 지문과 실제 DTLS 인증서가 같은지
-    // 확인한 뒤에야 데이터를 주고받으므로, 메시지가 오가는 연결이면 이 값이 그 연결의 실제 인증서다.
-    fingerprints: async (peerId) => {
-      const pc = room.getPeers()[peerId];
-      const local = sdpFingerprint(pc?.currentLocalDescription?.sdp);
-      const remote = sdpFingerprint(pc?.currentRemoteDescription?.sdp);
-      return local && remote ? { local, remote } : null;
-    },
+    fingerprints: async (peerId) => readPrints(peerId),
   };
 }

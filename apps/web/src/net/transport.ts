@@ -35,7 +35,11 @@ export interface Transport {
    * 신호 릴레이가 연결 정보를 바꿔치기해 가운데 끼면 상대 지문이 진짜 상대의 것과 달라진다(identity.ts).
    * WebRTC가 아닌 연결(같은 브라우저 탭)은 없다. 연결이 아직이면 null
    */
-  fingerprints?(peerId: string): Promise<ConnectionFingerprints | null>;
+  fingerprints?(
+    peerId: string,
+  ): Promise<ConnectionFingerprints | typeof UNREADABLE | null>;
+  /** 이 기기는 모든 연결에 인증서 하나를 쓴다. 끊겼다 다시 이어져도 지문이 같다 */
+  oneCertificate?: boolean;
 }
 
 export interface ConnectionFingerprints {
@@ -43,9 +47,12 @@ export interface ConnectionFingerprints {
   remote: string;
 }
 
+/** 이어진 연결의 지문을 하나로 읽을 수 없다. 더 기다려도 달라지지 않는다 */
+export const UNREADABLE = "unreadable";
+
 /**
- * SDP의 인증서 지문(`a=fingerprint:sha-256 AB:CD:…`). 한 연결은 인증서 하나라 여러 번 적혀 있어도 값이 같다.
- * 지문을 적은 줄이 모두 온전하고 값이 하나일 때만 그 값이고, 아니면 읽지 못한 것(null)이다
+ * SDP의 인증서 지문(`a=fingerprint:sha-256 AB:CD:…`). 우리가 받는 꼴은 한 연결에 인증서 하나라, 여러 번 적혀 있어도
+ * 값이 같다. 지문을 적은 줄이 모두 온전하고 값이 하나일 때만 그 값이고, 아니면 읽지 못한 것(null)이다
  */
 export function sdpFingerprint(sdp: string | undefined): string | null {
   const found = new Set<string | null>();
@@ -76,6 +83,7 @@ export async function connectionFingerprints(
   if (!transport.fingerprints) return null;
   for (let i = 0; i < 30 && !gone(); i++) {
     const found = await transport.fingerprints(peerId);
+    if (found === UNREADABLE) return null;
     if (found) return found;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -103,12 +111,21 @@ function emptyHandlers(): Handlers {
 export class MemoryNetwork {
   private readonly peers = new Map<string, Handlers>();
   /** 시험: WebRTC처럼 연결마다 인증서 지문을 준다(`fingerprints`) */
-  dtls = false;
+  dtls = true;
   /** 시험: `a`가 보는 `b`의 인증서를 바꾼다(신호 릴레이가 가운데 낀 것) */
   private readonly forged = new Map<string, string>();
 
   intercept(a: string, b: string): void {
     this.forged.set(`${a}>${b}`, `sha-256 CERT-OF-RELAY-${b}`);
+  }
+
+  /** 시험: 이 아이디로 앞으로 쓰는 인증서. 정하지 않으면 아이디마다 하나다(기기는 페이지마다 하나를 쓴다) */
+  readonly certificates = new Map<string, string>();
+  /** 시험: 인증서 하나만 쓴다고 말하지 않는 아이디(예전 화면) */
+  readonly manyCertificates = new Set<string>();
+
+  private printOf(id: string): string {
+    return `sha-256 CERT-OF-${this.certificates.get(id) ?? id}`;
   }
   /** 연결이 잠시 끊긴 참가자. 메시지가 오가지 않는다 */
   private readonly down = new Set<string>();
@@ -224,13 +241,14 @@ export class MemoryNetwork {
       onSendFailed: (h) => this.failListeners.set(selfId, h),
       ...(this.dtls
         ? {
+            oneCertificate: !this.manyCertificates.has(selfId),
             fingerprints: async (peerId: string) =>
               this.peers.has(peerId)
                 ? {
-                    local: `sha-256 CERT-OF-${selfId}`,
+                    local: this.printOf(selfId),
                     remote:
                       this.forged.get(`${selfId}>${peerId}`) ??
-                      `sha-256 CERT-OF-${peerId}`,
+                      this.printOf(peerId),
                   }
                 : null,
           }

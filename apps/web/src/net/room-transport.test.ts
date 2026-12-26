@@ -133,6 +133,7 @@ it("줄을 서지 않는 외침을 보내지 못하면, 누구에게 못 보냈�
           ? Promise.reject(new Error("버퍼가 10초 동안 빠지지 않음"))
           : Promise.resolve(),
     }),
+    getPeers: () => ({}),
   } as unknown as WireRoom;
   const guest = roomTransport(room, "me", new ManualClock());
   for (const id of ["g0", "g1"]) room.onPeerJoin?.(id);
