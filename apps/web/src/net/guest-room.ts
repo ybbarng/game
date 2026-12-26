@@ -1172,6 +1172,18 @@ export class GuestRoom<
   }
 
   /**
+   * 하던 게임에 돌아왔으면 시작할 때 앉은 자리. 게임이 끝날 때까지 바뀌지 않으므로 들은 약속 가운데 내 것으로 안다.
+   * 시드를 받기 전이거나 다음 게임(`gameNo`)이면 null이고, 그때는 환영이 알려 준 자리에 앉는다
+   */
+  private async seatInGame(gameNo?: number): Promise<number | null> {
+    const facts = this.startFacts;
+    if (!facts?.begun || facts.over || (gameNo ?? 0) > facts.gameNo)
+      return null;
+    const mine = await this.commitHash;
+    return facts.commitments.find((c) => c.hash === mine)?.seat ?? null;
+  }
+
+  /**
    * 방장이 시드에 썼다고 적은 약속이 맞으면 그것을, 아니면 까닭을 준다. 처음 들은 것 가운데 것만 받고, 내 것과 방장 것은
    * 반드시 있어야 한다. 적지 않았으면 처음 들은 것으로 센다
    */
@@ -1986,9 +1998,22 @@ export class GuestRoom<
     return now?.kind === "guest" && now.connected;
   }
 
-  private onLobby(told: LobbyState): void {
+  /**
+   * 게임이 시작된 뒤에는 내 자리가 컴퓨터 자리로 바뀌지 않는다. 시드를 받기 전에 비는 자리만 컴퓨터가 맡는다. 뺀 자리는
+   * `holdStart`가 시작할 때 들은 것으로 채운다
+   */
+  private keepMySeat(lobby: LobbyState): LobbyState {
+    if (!this.startFacts?.begun || this.startFacts.over) return lobby;
+    const seats = lobby.seats.filter(
+      (s) => s.seat !== this.seat || s.kind !== "bot",
+    );
+    return seats.length === lobby.seats.length ? lobby : { ...lobby, seats };
+  }
+
+  private onLobby(heard: LobbyState): void {
     // 새 게임으로 넘어왔으니 넘어오는 사이에 미리 본 소식은 쓰지 않는다.
     this.nextLobby = null;
+    const told = this.keepMySeat(heard);
     // 시작한 뒤에는 규칙·방 종류·자리를 바꿔 알려도 시작할 때 들은 값으로 본다.
     if (this.startFacts) this.startFacts = vacatedIn(this.startFacts, told);
     const lobby = this.startFacts ? holdStart(told, this.startFacts) : told;
@@ -2851,6 +2876,7 @@ export class GuestRoom<
         const genuine = await this.isGenuineHost(from, message).catch(
           () => false,
         );
+        const seat = await this.seatInGame(message.gameNo);
         const greetings = (this.greeting.get(from) ?? 1) - 1;
         if (greetings > 0) this.greeting.set(from, greetings);
         else this.greeting.delete(from);
@@ -2917,7 +2943,7 @@ export class GuestRoom<
           this.arrivals.breakSegment();
         }
         this.claims?.hostBack();
-        this.seat = message.seat;
+        this.seat = seat ?? message.seat;
         if (message.token !== this.token) this.takeNewSeat();
         this.token = message.token;
         this.tellSeat();
