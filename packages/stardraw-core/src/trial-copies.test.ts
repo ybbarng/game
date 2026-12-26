@@ -619,6 +619,8 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
   const treeUrl = `${api}/git/trees/${encodeURIComponent(`trial:ledgers/${id}/early-seals`)}`;
   const historyUrl = (branch: string, round: number) =>
     `${api}/commits?sha=${branch}&path=${encodeURIComponent(earlySealPath(id, round))}&per_page=${HISTORY_PAGE}`;
+  const anchorsUrl = (branch: string) =>
+    `${api}/git/trees/${encodeURIComponent(`${branch}:ledgers/${id}`)}`;
   const server = (pages: Record<string, unknown>) => {
     const asked: string[] = [];
     const fetchFn = (async (input: string | URL | Request) => {
@@ -720,7 +722,7 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     };
   };
 
-  it("강제 push·브랜치 삭제 기록, 정식 회차, 시험 목록 차례로 묻고, 무효 회차는 많아도 그 뒤에 최근부터 묻는다", async () => {
+  it("강제 push·브랜치 삭제 기록, 앵커 폴더 목록, 정식 회차, 시험 목록 차례로 묻고, 무효 회차는 많아도 그 뒤에 최근부터 묻는다", async () => {
     const records = [
       ...Array.from({ length: 4 }, (_, i) => record(i + 1, true)),
       record(5),
@@ -730,6 +732,8 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
       "/activity?activity_type=force_push&per_page=100",
       "/activity?activity_type=branch_deletion&per_page=100",
       ...[
+        anchorsUrl("trial"),
+        anchorsUrl("main"),
         historyUrl("main", 5),
         treeUrl,
         ...[4, 3, 2, 1].map((r) => historyUrl("trial", r)),
@@ -775,7 +779,13 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     expect(asked.slice(0, 6).every((u) => u.includes("activity_type="))).toBe(
       true,
     );
-    expect(asked[18]).toBe(treeUrl.slice(api.length));
+    // 앵커 폴더 목록은 뒤에 꼭 물을 13번의 몫을 남기고 하나만 묻는다. main 앵커는 파일로 견준다
+    expect(asked[6]).toBe(anchorsUrl("trial").slice(api.length));
+    expect(asked).not.toContain(anchorsUrl("main").slice(api.length));
+    expect(asked.slice(7, 19).every((u) => u.startsWith("/commits?"))).toBe(
+      true,
+    );
+    expect(asked[19]).toBe(treeUrl.slice(api.length));
     expect(item("trial-copies")).toMatchObject({
       status: "pass",
       detail: "지금 사본 1회차가 봉인 파일과 같음",
