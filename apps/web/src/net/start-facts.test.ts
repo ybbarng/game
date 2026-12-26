@@ -66,6 +66,7 @@ it("시작할 때 들은 값에는 정해 둔 칸만 남긴다", () => {
       commitments: [{ seat: 0, hash: "ab", ...more }],
       unheard: false,
       problem: null,
+      mySeat: 1,
     },
   );
   expect(facts).toEqual({
@@ -73,6 +74,7 @@ it("시작할 때 들은 값에는 정해 둔 칸만 남긴다", () => {
     ruleCode: code,
     fair: { group: "r255" },
     seats: [{ seat: 0, name: "방장", kind: "host" }],
+    mySeat: 1,
     commitments: [{ seat: 0, hash: "ab" }],
   });
 });

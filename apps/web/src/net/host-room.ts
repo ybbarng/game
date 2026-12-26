@@ -65,6 +65,7 @@ import {
 } from "./identity";
 import {
   type AuditReport,
+  accusedSeat,
   CHAT_MAX_LENGTH,
   type ChatMessage,
   type Commitment,
@@ -79,6 +80,7 @@ import {
   keepDirect,
   type LobbySeat,
   type LobbyState,
+  ofOtherGame,
   type Reveal,
   roomPlanField,
   tagFair,
@@ -1438,6 +1440,7 @@ export class HostRoom<
     this.match?.halt(incident.reason);
     const report: IncidentReport = {
       t: "incident",
+      gameNo: this.gameNo,
       reporter: 0,
       seat: incident.seat,
       reason: incident.reason,
@@ -2190,14 +2193,15 @@ export class HostRoom<
         if (seat === null || typeof message.reason !== "string") return;
         const notice: IncidentNotice = {
           reporter: seat,
-          seat: typeof message.seat === "number" ? message.seat : null,
+          seat: accusedSeat(message, this.gameNo),
           reason: message.reason.slice(0, 200),
           ...(message.pending === true ? { pending: true } : {}),
           own: false,
         };
         if (this.isNews(notice))
           for (const l of this.incidentListeners) l(notice);
-        this.noteCheck(seat, notice.pending === true);
+        if (!ofOtherGame(message, this.gameNo))
+          this.noteCheck(seat, notice.pending === true);
         break;
       }
       case "join": {
