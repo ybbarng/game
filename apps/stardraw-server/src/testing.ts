@@ -115,8 +115,14 @@ export class FakeDrand implements DrandSource {
 export class SwitchLog implements RootLog {
   failing = false;
   constructor(private readonly inner: RootLog) {}
-  async log(digest: Uint8Array): Promise<LogResult | null> {
-    return this.failing ? null : this.inner.log(digest);
+  async log(
+    digest: Uint8Array,
+    options?: { lastChance?: boolean },
+  ): Promise<LogResult | null> {
+    return this.failing ? null : this.inner.log(digest, options);
+  }
+  held(digest: Uint8Array): LogResult | null {
+    return this.inner.held(digest);
   }
   verify(digest: Uint8Array, result: LogResult): Promise<boolean> {
     return this.inner.verify(digest, result);

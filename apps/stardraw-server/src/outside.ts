@@ -77,6 +77,8 @@ export interface RootLog {
     digest: Uint8Array,
     options?: { lastChance?: boolean },
   ): Promise<LogResult | null>;
+  /** 바깥에 묻지 않고, 모자라서 들고만 있던 것으로 봉인한다. 들고 있는 것이 없으면 null */
+  held(digest: Uint8Array): LogResult | null;
   /** 전에 받아 둔 증명이 이 봉인 값의 것이고, 적힌 시각까지 검사기의 유효 회차 기준을 지키는지 */
   verify(digest: Uint8Array, result: LogResult): Promise<boolean>;
 }
@@ -89,6 +91,9 @@ export class LocalRootLog implements RootLog {
       loggedAt: this.nowSeconds(),
       proof: { kind: "local", digest: toHex(digest) },
     };
+  }
+  held(): null {
+    return null;
   }
   async verify(digest: Uint8Array, { proof }: LogResult): Promise<boolean> {
     const local = proof as { kind?: string; digest?: string } | null;
@@ -119,6 +124,10 @@ export class RekorRootLog implements RootLog {
     if (!log)
       throw new Error(`공개 열쇠를 고정해 두지 않은 Rekor 주소: ${urlOrLog}`);
     this.rekor = log;
+  }
+
+  held(): null {
+    return null;
   }
 
   async log(digest: Uint8Array): Promise<LogResult | null> {
@@ -247,6 +256,20 @@ export class TsaRootLog implements RootLog {
         );
       return null;
     }
+    return this.seal(key, got);
+  }
+
+  held(digest: Uint8Array): LogResult | null {
+    const key = toHex(digest);
+    const got = [...(this.pending.get(key)?.got.values() ?? [])];
+    return got.length > 0 ? this.seal(key, got) : null;
+  }
+
+  /** 받은 토큰으로 증명을 만들고, 들고 있던 것은 잊는다 */
+  private seal(
+    key: string,
+    got: readonly { tsa: string; genTime: number; token: Uint8Array }[],
+  ): LogResult {
     if (got.length < this.minValid)
       this.warn(
         `기한이 다 돼 시각 인증 ${got.length}곳으로 봉인한다(최소 ${this.minValid}곳, 검사에서 「주의」)`,

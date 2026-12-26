@@ -1138,12 +1138,15 @@ export class StardrawServer {
         return;
       }
       let token = this.aheadToken(round, digest);
-      // 결과가 정해진 뒤에 받는 토큰은 무효를 되돌리지 못하므로 묻지 않는다(docs/36 11-83)
-      if (!token && this.trialVoid !== round && now < this.drawAt(round))
-        // 기한 30초 전부터는 시각 인증을 최소 수만큼 못 채워도 받은 만큼으로 봉인한다(D8)
-        token = await this.o.rootLog.log(digest, {
-          lastChance: now >= closesAt + this.o.sealDeadline - 30,
-        });
+      if (!token)
+        // 결과가 정해진 뒤에 받는 토큰은 무효를 되돌리지 못하므로, 새로 묻지 않고 그 전에 받아 둔 것만 쓴다(docs/36 11-83)
+        token =
+          this.trialVoid === round || now >= this.drawAt(round)
+            ? this.o.rootLog.held(digest)
+            : // 기한 30초 전부터는 시각 인증을 최소 수만큼 못 채워도 받은 만큼으로 봉인한다(D8)
+              await this.o.rootLog.log(digest, {
+                lastChance: now >= closesAt + this.o.sealDeadline - 30,
+              });
       if (!token && now < closesAt + this.o.sealDeadline) return; // 다음 번에 다시
       // 무효 회차는 언제 닫아도 같은 봉인 파일이 되게, 쓸 수 없는 토큰은 싣지 않는다
       const logged =
@@ -1165,7 +1168,9 @@ export class StardrawServer {
       }
       if (!logged)
         this.o.log?.(
-          `${round}회차 봉인 값을 기한 안에 로그에 올리지 못해 무효로 닫는다`,
+          token
+            ? `${round}회차 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않고 무효로 닫는다`
+            : `${round}회차 봉인 값을 기한 안에 로그에 올리지 못해 무효로 닫는다`,
         );
       const loggedAt = logged?.loggedAt ?? 0;
       store.addSeal({ round, digest, loggedAt, log: logged?.proof ?? null });

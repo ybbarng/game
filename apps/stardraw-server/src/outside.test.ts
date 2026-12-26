@@ -8,6 +8,7 @@ import {
   type RoundRecord,
   recordHash,
   rekorRootLogVerifier,
+  roundTimes,
   type TsaProof,
   toHex,
   tsaRootLogVerifier,
@@ -25,6 +26,7 @@ import {
   TsaRootLog,
 } from "./outside";
 import {
+  drawTimeOf,
   FakeGitHub,
   FakeRekor,
   makeRig,
@@ -299,9 +301,38 @@ describe("공개 시각 인증(가짜 기관)", () => {
     await rig.finish(2);
     const r2 = readLedger(rig.dir).records[1] as RoundRecord;
     expect(r2.void).toBe(true);
-    // 쓸 수 없는 토큰은 싣지 않는다
+    // 쓸 수 없는 토큰은 싣지 않고, 까닭을 가려 적는다
     expect(r2.rootLoggedAt).toBe(0);
     expect(rig.store.seal(2)?.log).toBeNull();
+    expect(rig.logs.filter((l) => l.includes("무효로 닫는다"))).toEqual([
+      "1회차 봉인 값을 기한 안에 로그에 올리지 못해 무효로 닫는다",
+      "2회차 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않고 무효로 닫는다",
+    ]);
+  });
+
+  it("결과가 정해진 뒤에야 진행이 돌아도, 그 전에 한 곳에서 받아 둔 토큰으로 봉인하고 새로 묻지 않는다", async () => {
+    let asked = 0;
+    rig = await makeRig({
+      rootLog: (_key, clock) => {
+        const now = () => Math.floor(clock.now() / 1000);
+        const a = new FakeTsa("tsa-a", now);
+        const b = new FakeTsa("tsa-b", now);
+        b.status = 503;
+        const inner = fetchBy(a, b);
+        return new TsaRootLog(authorities(a, b), 2, (input, init) => {
+          asked++;
+          return inner(input, init);
+        });
+      },
+    });
+    const { closesAt } = roundTimes(SCHEDULE, 1);
+    await rig.at(closesAt);
+    expect(rig.store.lastSealed()).toBe(0);
+    expect(asked).toBe(2);
+    await rig.at(drawTimeOf(1) + 30);
+    expect(asked).toBe(2);
+    expect(rig.store.seal(1)?.loggedAt).toBe(closesAt);
+    expect(rig.store.record(1)?.void).toBe(false);
   });
 });
 
@@ -320,6 +351,7 @@ describe("Rekor 투명성 로그(꺼 둔 선택지, 가짜 Rekor)", () => {
               digest,
             );
           },
+          held: () => null,
           verify: async () => false,
         };
       },
@@ -431,6 +463,21 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     expect(err).toBeInstanceOf(Error);
     expect(err).not.toBeInstanceOf(AnchorExists);
   });
+
+  it.each([401, 403, 429])(
+    "GitHub가 HTTP %i로 막으면 다른 내용이 있다는 오류가 아니라 다시 보낼 오류다",
+    async (status) => {
+      const blocked: typeof fetch = async () => new Response("{}", { status });
+      const anchor = new GitHubAnchor("a/b", "test-token", blocked);
+      for (const files of [[], mirror(3)]) {
+        const err = await anchor
+          .anchor(entry, "main", files)
+          .catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(Error);
+        expect(err).not.toBeInstanceOf(AnchorExists);
+      }
+    },
+  );
 
   it("장부 사본을 주면 앵커 파일과 함께 커밋 하나에 담고(API 5번), 없는 브랜치는 main에서 만든다", async () => {
     const gh = await started();
