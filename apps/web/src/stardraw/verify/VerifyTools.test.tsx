@@ -142,6 +142,18 @@ it("검사하는 동안 몇 회차까지 봤는지 보이고, 그 숫자는 알�
   await screen.leave();
 });
 
+it("단추를 잇달아 두 번 눌러도 검사는 한 번만 돈다", async () => {
+  const held = heldCheck();
+  const screen = await open();
+  await act(async () => {
+    screen.button.click();
+    screen.button.click();
+  });
+  expect(held.started()).toBe(1);
+  await held.finish(resultOf(false));
+  await screen.leave();
+});
+
 it("다른 화면에 다녀와도 하던 검사가 이어지고, 떠난 사이에 끝난 결과도 보인다", async () => {
   const held = heldCheck();
   const before = await open();
@@ -172,6 +184,7 @@ it("도중에 실패하면 까닭을 알리고, 앞에 했던 검사의 결과�
   const held = heldCheck();
   await screen.press();
   await held.step(2, 3);
+  expect(screen.host.querySelector("[data-check-result]")).toBeNull();
   await held.fail("회차 파일을 받지 못했습니다");
   expect(screen.live.textContent).toBe("회차 파일을 받지 못했습니다");
   expect(screen.progress()).toBeNull();
