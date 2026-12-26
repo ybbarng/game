@@ -3,11 +3,12 @@
 import { cn } from "@/lib/cn";
 import { useFairBar } from "@/net/fair-bar";
 
-import { endVoteLabel, offlineText } from "./fair-texts";
+import { EndVote } from "./EndVote";
+import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
 import { LateKeys } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
-import { NOTICE_BOX, NOTICE_BUTTON, NOTICE_BUTTONS } from "./notice-size";
+import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 
 /**
  * 암호화방 띠: 함께 섞는 중, 부정 감지(누가·무엇을), 끊긴 사람을 기다리는 동안 끝내기·투표.
@@ -92,32 +93,12 @@ export function FairBar({
           >
             <span>{offlineText(waiting)}</span>
             {endVote && voteEnd ? (
-              <span className={NOTICE_BUTTONS}>
-                {endVote.voters.includes(me) &&
-                !endVote.votes.some((v) => v.seat === me) ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => voteEnd(true)}
-                      className={cn(NOTICE_BUTTON, "bg-rose-500")}
-                    >
-                      {endVoteLabel(endGame !== null)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => voteEnd(false)}
-                      className={cn(NOTICE_BUTTON, "bg-white/15")}
-                    >
-                      더 기다리기
-                    </button>
-                  </>
-                ) : (
-                  <span className="text-xs opacity-70">
-                    {/* 글 하나로 두어야 수가 바뀔 때 숫자만 읽지 않는다 */}
-                    {`투표 ${endVote.votes.filter((v) => v.end).length}/${endVote.voters.length}`}
-                  </span>
-                )}
-              </span>
+              <EndVote
+                vote={endVote}
+                mySeat={me}
+                onVote={voteEnd}
+                host={endGame !== null}
+              />
             ) : endGame ? (
               <button
                 type="button"

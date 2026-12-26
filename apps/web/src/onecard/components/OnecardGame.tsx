@@ -21,7 +21,6 @@ import {
   useState,
 } from "react";
 
-import { ChatBox } from "@/components/ChatBox";
 import {
   cardHeight,
   cardWidth,
@@ -51,6 +50,7 @@ import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlate } from "@/components/SeatPlate";
 import { SAFE_STAGE } from "@/components/safe-area";
 import { TableBar } from "@/components/TableBar";
+import { TableChat } from "@/components/TableChat";
 import {
   MissionOverlay,
   type MissionProps,
@@ -76,6 +76,7 @@ import {
 import { endPanelPlace, onecardEnd } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
+import { statusTags, type TagPlace } from "@/layout/status-tags";
 import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
 import { mainPress } from "@/lib/pressed-here";
@@ -168,6 +169,7 @@ function OnecardSeatPlate({
   bubble,
   rect,
   offline = false,
+  tagPlace,
   gathered = false,
 }: {
   view: OnecardView;
@@ -177,6 +179,8 @@ function OnecardSeatPlate({
   rect: Rect;
   /** 온라인: 연결이 끊긴 사람 */
   offline?: boolean;
+  /** 끊김 표를 다는 자리 */
+  tagPlace: TagPlace;
   /** 자리 판이 위아래로 붙어 있어 말풍선을 판 안에 둔다 */
   gathered?: boolean;
 }) {
@@ -192,6 +196,7 @@ function OnecardSeatPlate({
       active={turn}
       offline={offline}
       offlineLabel="연결 끊김"
+      tagPlace={tagPlace}
       {...(broke ? { className: "opacity-50" } : {})}
       extra={
         <div className="flex items-center gap-1">
@@ -788,6 +793,7 @@ export function OnecardGame({
         return { x: c.x + c.w / 2 - w / 2, y: top, w, h, pileW, side };
       })()
     : null;
+  const tags = layout && middle ? statusTags(layout, [middle]) : null;
 
   return (
     <main
@@ -951,6 +957,7 @@ export function OnecardGame({
                 rect={plate}
                 gathered={open?.gathered ?? false}
                 offline={offlineSeats.includes(seat)}
+                tagPlace={tags?.places[offset] ?? "above"}
               />
             ) : null;
           })}
@@ -1248,21 +1255,7 @@ export function OnecardGame({
             onShowChange={setBannerUp}
           />
 
-          {online && chatOpen && (
-            <div className="absolute top-14 right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-[#0b1533]/95 p-3 shadow-2xl backdrop-blur">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="font-semibold text-sm">채팅</span>
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(false)}
-                  className="rounded bg-white/10 px-2 text-xs"
-                >
-                  닫기
-                </button>
-              </div>
-              <ChatBox mySeat={me} />
-            </div>
-          )}
+          {online && <TableChat mySeat={me} top={56} tone="bg-[#0b1533]/95" />}
 
           {online && (
             <TableOnlineAlerts

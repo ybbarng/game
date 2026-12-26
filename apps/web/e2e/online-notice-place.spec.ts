@@ -83,6 +83,31 @@ const coveredCards = (page: Page) =>
     };
   });
 
+/** 위쪽 막대나 다른 표에 걸친 자리 판의 표(「연결 끊김」 등). 화투는 자리 판에 표가 없다 */
+const crowdedTags = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector("[data-table-bar]");
+    const bottom = bar?.getBoundingClientRect().bottom ?? 0;
+    const tags = [...document.querySelectorAll("[data-plate-tag]")];
+    const boxes = tags.map((tag) => tag.getBoundingClientRect());
+    return tags
+      .filter((_, i) => {
+        const a = boxes[i] as DOMRect;
+        return (
+          a.top < bottom - 0.5 ||
+          boxes.some(
+            (b, j) =>
+              i !== j &&
+              a.left < b.right &&
+              b.left < a.right &&
+              a.top < b.bottom &&
+              b.top < a.bottom,
+          )
+        );
+      })
+      .map((tag) => tag.textContent);
+  });
+
 /**
  * 마이티·하트: 맞은편 사람이 낸 카드가 놓이고 내가 낼 차례가 될 때까지 둔다. 내가 내지 않으면 그 카드들이 그대로 남는다.
  * 맞은편부터 내 앞자리까지 냈으면 낸 카드가 `players - 2`장 이상이다
@@ -161,9 +186,29 @@ for (const { path, title, hand, floor, players } of [
           hand: covered.hand.map(() => 0),
           floor: covered.floor.map(() => 0),
         });
+        expect(await crowdedTags(host)).toEqual([]);
       }).toPass({ timeout: 10_000 });
       await host.screenshot({
         path: test.info().outputPath(`notice-${width}x${height}.png`),
       });
+    }
+
+    // 채팅 창은 알림을 덮는다. 끊긴 사람을 창 안에 보이고, 대화와 입력 칸도 화면에 남긴다
+    await host.getByRole("button", { name: /^채팅/ }).click();
+    const away = host.locator("[data-chat-away]");
+    await expect(away).toHaveText(`${names.join(", ")}님 연결이 끊겼어요.`);
+    for (const [width, height] of SIZES) {
+      await host.setViewportSize({ width, height });
+      await widenText(away);
+      await expect(away).toBeInViewport({ ratio: 1 });
+      await expect(host.locator("[data-chat-list]")).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(host.getByPlaceholder("한마디")).toBeInViewport({
+        ratio: 1,
+      });
+      expect(
+        (await host.locator("[data-chat-list]").boundingBox())?.height,
+      ).toBeGreaterThanOrEqual(75);
     }
   });
