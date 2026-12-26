@@ -354,7 +354,7 @@ interface EarlyWire {
   from: number;
   told: boolean;
 }
-/** 받는 섞은 덱의 가장 큰 장수. 가장 큰 덱(원카드 54장)보다 넉넉하다. 장수가 조금 다른 덱은 섞기 증명이 가린다 */
+/** 받는 섞은 덱의 가장 큰 장수. 가장 큰 덱(원카드 54장)보다 넉넉하다 */
 const MAX_DECK = 128;
 
 const LONG_DECK = "섞은 덱의 카드가 너무 많아요.";
