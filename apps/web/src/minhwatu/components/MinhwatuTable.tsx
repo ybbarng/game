@@ -26,6 +26,7 @@ import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
@@ -62,7 +63,6 @@ import {
   plateInset,
   platePlan,
 } from "@/hwatu/plate-plan";
-import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
   type HwatuLayout,
@@ -328,7 +328,7 @@ export function MinhwatuTable({
   const [needTarget, setNeedTarget] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
-  const sent = useSentLock(received, notice);
+  const sent = useSentLock(host, received, notice, clearNotice);
   /** 판 끝 결과 띠가 떠 있는 동안은 점수표 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
   const [bannerUp, setBannerUp] = useState(false);
   const controls = useHandControls<string>();
