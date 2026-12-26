@@ -23,6 +23,20 @@ const [, hearts] = TRICK_TABLES;
 const playedIn = ({ tricks, trick }: Round) =>
   [...tricks, ...(trick ? [trick] : [])].flatMap((t) => t.plays).length;
 
+/** 이제부터 이 참가자가 방장의 다시 맞춘 화면을 받았나 */
+function seesResync(guest: unknown): () => boolean {
+  const { fair } = guest as {
+    fair: { snapshot(view: unknown, events: unknown, resync: boolean): void };
+  };
+  const take = fair.snapshot.bind(fair);
+  let seen = false;
+  fair.snapshot = (view, events, resync) => {
+    take(view, events, resync);
+    if (resync) seen = true;
+  };
+  return () => seen;
+}
+
 it("넘길 카드를 고르는 도중과 넘긴 뒤에 참가자와 방장이 새로고침해도, 낸 카드만 열리고 판이 이어진다", async () => {
   const store = memoryHostStore();
   const tab = reloadTab(store);
@@ -77,10 +91,9 @@ it("넘길 카드를 고르는 도중과 넘긴 뒤에 참가자와 방장이 �
   await reloadGuest(0);
   const afterGuest = await counts();
   expect(afterGuest.opened, "넘긴 뒤 참가자").toBe(afterGuest.played);
+  const caughtUp = guests.map(seesResync);
   room.host = (await reloadHost()) as never;
-  await until(() =>
-    room.host.lobby().seats.every((s) => s.connected !== false),
-  );
+  await until(() => caughtUp.every((seen) => seen()));
   const afterHost = await counts();
   expect(afterHost.opened, "넘긴 뒤 방장").toBe(afterHost.played);
 
