@@ -4,8 +4,9 @@ import { obj } from "@game/mighty-engine/josa";
 import { type Clock, KEY_ASK_MS, realClock } from "./clock";
 import type { Incident } from "./coordinator";
 import type { FairDevice } from "./device";
-import { DECK_STEP_CHANGED, DECK_STEP_UNKNOWN } from "./hwatu-table";
 import {
+  DECK_STEP_CHANGED,
+  DECK_STEP_UNKNOWN,
   type EndPromise,
   isRetired,
   NOT_ENDED,
@@ -221,8 +222,8 @@ export interface OnecardDeckSnapshot {
  * 방장·참가자가 똑같이 돌리는 원카드 덱 진행: 판마다 섞고 나누기, 처음 카드 펼치기, 더미 뽑기,
  * 판 도중 다시 섞기, 판 끝 열기와 조각별 확인. 엔진과 메시지 통로는 부르는 쪽(온라인 방)이 맡는다.
  *
- * 방장: `beginRound` → (엔진 걸음마다) `draw`로 연 자리를 `{k:"deck", deal, slot, to}`로 알리고,
- * 더미가 모자라면 먼저 `reshuffle`(알릴 것: 판, 조각, 카드) → 판 끝 `revealAll`.
+ * 방장: `beginRound` → (엔진 걸음마다) `draw`로 연 자리를 그 카드를 쓰는 걸음의 약속과 함께
+ * `{k:"deck", deal, slot, to, by}`로 알리고, 더미가 모자라면 먼저 `reshuffle`(알릴 것: 판, 조각, 카드) → 판 끝 `revealAll`.
  * 참가자: 같은 `beginRound`, 받은 알림대로 `reshuffle`·`request`·`revealAll`.
  */
 export class OnecardDeck {
@@ -597,7 +598,7 @@ export class OnecardDeck {
     return n > 1 && !this.segmentReady(round, n - 1);
   }
 
-  /** 내 손패를 다 열었고 처음 펼칠 카드가 모두에게 열렸다(그 판 엔진을 만들 수 있다) */
+  /** 내 손패를 다 열었고, 처음 펼칠 카드와 지금까지 다시 편 카드가 모두에게 열렸다(그 판 엔진을 만들 수 있다) */
   dealtHere(round: number): boolean {
     const ctx = this.rounds.get(round);
     const seg = ctx?.segments[0];
@@ -607,7 +608,8 @@ export class OnecardDeck {
     for (const [seat, slots] of ctx.layout.hands.entries())
       if (this.deviceOf(seat) === me && slots.some((s) => !mine.has(s)))
         return false;
-    return ctx.layout.open.every(
+    const flipped = ctx.requests.filter((r) => r.to === PUBLIC);
+    return [...ctx.layout.open, ...flipped.map((r) => r.slot)].every(
       (s) => this.device.open(seg.dealId, s) !== null,
     );
   }

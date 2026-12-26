@@ -20,6 +20,7 @@ import {
   EndRequests,
   isOver,
   isRetired,
+  isStepPromise,
   type KeyRelease,
   KeyReleases,
   promiseBroken,
@@ -1084,7 +1085,12 @@ export class OnecardGuestSeat<
               });
               return;
             }
-            this.deck.request(deal, slot, to, by);
+            this.deck.request(
+              deal,
+              slot,
+              to,
+              isStepPromise(by) ? by : undefined,
+            );
           });
         }
         break;
@@ -1150,7 +1156,8 @@ export class OnecardGuestSeat<
   /**
    * 앞서 모두에게 열기로 한 카드가 열릴 때까지 기다린다. 그 카드를 여는 값은 다른 참가자에게서 곧장 와서 방장의 다음 요청보다
    * 늦을 수 있고, 바로 보면 정직한 방장을 짚는다. 기다리는 동안 다음 카드의 내 열쇠는 내주지 않는다. 시간 제한은 두지
-   * 않는다. 카드를 먹기 시작했으면 더 펼 수 없어 기다리지 않는다
+   * 않는다. 그동안 `dealtHere`가 거짓이라 섞고 나누는 중(`onBusy`)이고, 온라인 방의 참가자 쪽(`AskWhileDealing`)이 이를 듣고
+   * 방장에게 놓친 값을 다시 청한다. 카드를 먹기 시작했으면 더 펼 수 없어 기다리지 않는다
    */
   private lastFlipped(): Promise<void> {
     const waits = () => {

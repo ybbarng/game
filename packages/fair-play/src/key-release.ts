@@ -55,6 +55,14 @@ export function isStepPromise(value: unknown): value is StepPromise {
   );
 }
 
+/** 방장이 더미를 열며 한 약속과 기록이 다르다(화투·원카드) */
+export const DECK_STEP_CHANGED =
+  "방장이 더미 카드를 연 뒤에 다른 행동으로 바꿨어요.";
+
+/** 방장이 약속 없이 더미를 열었다(예전 화면) */
+export const DECK_STEP_UNKNOWN =
+  "방장이 더미를 열 때 어떤 행동에 쓰는지 알리지 않아, 그대로 했는지 확인하지 못했어요.";
+
 /** 방장이 끝날 수 없는 판의 열쇠를 모두 달라고 했다 */
 export const ASKED_TOO_EARLY =
   "방장이 판이 끝나기 전에 모든 카드를 열어 달라고 했어요.";

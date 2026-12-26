@@ -1,8 +1,11 @@
 /** 원카드 게임 끝 검증: 방장이 더미를 열며 말한 걸음과 기록의 걸음을 견준다 */
 import { expect, it } from "vitest";
 
-import { DECK_STEP_CHANGED, DECK_STEP_UNKNOWN } from "./hwatu-table";
-import type { StepPromise } from "./key-release";
+import {
+  DECK_STEP_CHANGED,
+  DECK_STEP_UNKNOWN,
+  type StepPromise,
+} from "./key-release";
 import { TOY_SPEC, type ToyAction } from "./onecard-fixture";
 import {
   checkOnecardReplay,
