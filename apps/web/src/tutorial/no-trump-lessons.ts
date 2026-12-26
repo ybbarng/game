@@ -83,24 +83,24 @@ const dealOption = ({ points }: MoneyProblem, deal: Deal) =>
  */
 export const NO_TRUMP_MEASURED = {
   flatHigh: {
-    front: { won: 488, runs: 45, money: 128 },
-    back: { won: 507, runs: 85, money: 81 },
+    front: { won: 507, runs: 50, money: 132 },
+    back: { won: 520, runs: 87, money: 83 },
   },
   longBack: {
-    front: { won: 519, runs: 84, money: 173 },
-    back: { won: 596, runs: 303, money: 211 },
+    front: { won: 519, runs: 87, money: 177 },
+    back: { won: 593, runs: 299, money: 210 },
   },
   longAlone: {
-    front: { won: 335, runs: 21, money: 38 },
-    back: { won: 537, runs: 91, money: 86 },
+    front: { won: 326, runs: 13, money: 29 },
+    back: { won: 547, runs: 76, money: 83 },
   },
   friendLong: {
     front: { won: 510, runs: 46, money: 112 },
-    back: { won: 591, runs: 203, money: 143 },
+    back: { won: 595, runs: 223, money: 151 },
   },
   friendShort: {
     front: { won: 229, runs: 2, money: -71 },
-    back: { won: 509, runs: 48, money: 59 },
+    back: { won: 504, runs: 47, money: 56 },
   },
 } as const satisfies Record<string, { front: Arm; back: Arm }>;
 type Arm = { won: number; runs: number; money: number };
@@ -152,7 +152,7 @@ export const BID_PROBLEMS = [
     hand: "flat",
     right: "frontClose",
     explain:
-      "가장 많은 무늬도 세 장이고, A·K·조커가 모두 다섯 장이에요. 기루다로 할 만큼 긴 무늬가 없어서, 이긴 판이 노기루다 528판, 기루다 535판으로 비슷했어요. 그래서 이겼을 때 2배를 받는 노기루다의 돈이 더 많았어요.",
+      "가장 많은 무늬도 세 장이고, A·K·조커가 모두 다섯 장이에요. 기루다로 할 만큼 긴 무늬가 없어서, 이긴 판이 노기루다 534판, 기루다 537판으로 비슷했어요. 그래서 이겼을 때 2배를 받는 노기루다의 돈이 더 많았어요.",
   },
   {
     hand: "long",
@@ -368,7 +368,7 @@ function buildSteps(): Step[] {
           armRow("노기루다", NO_TRUMP_MEASURED.flatHigh.front),
           armRow("기루다", NO_TRUMP_MEASURED.flatHigh.back),
         ],
-        note: "평균이라 패마다 다를 수 있어요. 600판 가운데 239판은 기루다로 했을 때 돈이 더 많았어요.",
+        note: "평균이라 패마다 다를 수 있어요. 600판 가운데 207판은 기루다로 했을 때 돈이 더 많았어요.",
       },
     },
     {
@@ -393,8 +393,8 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "되찾아 올 카드가 여럿이어도",
       body: [
-        "이번에는 정석대로, 긴 무늬에 선을 되찾아 올 카드도 두 장 이상인 드문 패예요. 노기루다로도 대부분 이겼어요. 하지만 기루다로 하면 절반이 런이었어요. 런도 2배라서, **주공의 돈은 기루다로 했을 때 평균 더 많았어요.**",
-        "긴 무늬가 있으면서 A·K·조커도 모두 다섯 장 이상이면 어느 쪽이 나은지 뚜렷하지 않았어요.",
+        "이번에는 정석대로, 긴 무늬에 선을 되찾아 올 카드도 두 장 이상인 드문 패예요. 노기루다로도 대부분 이겼어요. 그런데 기루다로 하면 절반이 런이었고, 런도 2배예요.",
+        "**그래서 어느 쪽이 나은지 뚜렷하지 않았어요.** 주공의 돈은 기루다로 했을 때 평균 더 많았지만, 300판씩 두 번 비교했을 때 한 번은 차이가 작았어요. 이런 패로 노기루다를 걸 때는, 긴 무늬를 기루다로 해서 런을 노리는 길도 함께 견줘 봐요.",
         "고수 컴퓨터가 노기루다로 두는 솜씨가 모자랐을 수도 있어요. 사람끼리 두면 결과가 다를 수 있어요.",
       ],
       table: {
@@ -426,7 +426,7 @@ function buildSteps(): Step[] {
           armRow("5장 이하, 없음", NO_TRUMP_MEASURED.friendShort.front),
           armRow("5장 이하, 있음", NO_TRUMP_MEASURED.friendShort.back),
         ],
-        note: "평균이라 패마다 다를 수 있어요. 기루다가 여섯 장 이상일 때는 600판 가운데 222판이 혼자 했을 때 돈이 더 많았어요.",
+        note: "평균이라 패마다 다를 수 있어요. 기루다가 여섯 장 이상일 때는 600판 가운데 212판이 혼자 했을 때 돈이 더 많았어요.",
       },
     },
     bidStep(BID_PROBLEMS[1], place),
@@ -445,7 +445,7 @@ function buildSteps(): Step[] {
       body: [
         "**돈은** 노기루다나 런으로 이기면 2배예요. 노프렌드는 이겨도 져도 주공이 네 사람 몫을 받거나 내요.",
         "아래는 고수 컴퓨터끼리 표준 규칙의 공약 13으로 둔 판의 평균이에요.",
-        "**노기루다는** A·K·조커를 모두 더해 다섯 장 이상이고 가장 많은 무늬도 네 장 이하일 때 나았어요. ♠ 말고 다른 무늬가 A와 K까지 여섯 장 이상이면 그 무늬를 기루다로 하는 쪽이 나았어요.",
+        "**노기루다는** A·K·조커를 모두 더해 다섯 장 이상이고 가장 많은 무늬도 네 장 이하일 때 나았어요. ♠ 말고 다른 무늬가 A와 K까지 여섯 장 이상이고 선을 되찾아 올 카드가 한 장 이하면, 그 무늬를 기루다로 하는 쪽이 나았어요.",
         "**그 밖의 패는** 「공약 어림하기」에서 배운 대로 가장 많은 무늬를 기루다로 봐요.",
         "**프렌드는** 마이티·조커·기루다 A를 모두 쥐었을 때도 부르는 쪽이 나았어요.",
       ],
