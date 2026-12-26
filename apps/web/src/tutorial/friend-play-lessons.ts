@@ -1,6 +1,7 @@
 /*
  * 마이티 고급 4 「프렌드의 운영」 단원(docs/60-curriculum-mighty.md 고급 4). 정체가 드러나는 때 → 다른 카드로 이기기 → 주공이 이기는
- * 턴에 싣기 → 프렌드 카드를 지금 쓰기와 아끼기 → 주공에게 선 넘기기 → 더 이기고 넘기기 → 어느 방법인지 알리지 않는 섞인 문제 → 정리 차례다.
+ * 턴에 싣기 → 프렌드 카드를 지금 쓰기와 아끼기 → 주공에게 선 넘기기 → 더 이기고 넘기기 → 어느 방법인지 알리지 않는 섞인 문제 →
+ * 정체를 알린 판과 숨긴 판의 비교 → 정리 차례다.
  *
  * 문제는 세 턴이 남고 다섯 손이 보이는 판(friend-play-boards.ts)이고, 정답이 하나인지는 시험이 끝까지 읽어 확인한다.
  */
@@ -76,6 +77,20 @@ const endOf = (page: FriendConcept, move: string) => {
   const { game, lines } = FRIEND_PLAY_EXAMPLES[page];
   return resultLine(game, lines[move] as string);
 };
+
+/**
+ * 프렌드로 부른 카드마다, 둘째 턴을 시작할 때 프렌드의 정체를 알린 판과 숨긴 판에서 여당이 얻은 점수 카드의 평균(두 묶음을 합친
+ * 600판씩). 기록은 reveal-pairs-a·b.json이고 시험이 견준다. 묶음마다의 값은 docs/60-curriculum-mighty.md 고급 4에 있다
+ */
+export const FRIEND_PLAY_MEASURED = {
+  mighty: { shown: 15.2, hidden: 15.3 },
+  joker: { shown: 14.4, hidden: 14.4 },
+};
+
+const revealRow = (
+  name: string,
+  { shown, hidden }: { shown: number; hidden: number },
+) => [name, `${shown.toFixed(1)}장`, `${hidden.toFixed(1)}장`];
 
 function buildSteps(): Step[] {
   const place = placer();
@@ -171,6 +186,26 @@ function buildSteps(): Step[] {
       ],
     },
     ...FRIEND_PLAY_MIXED.map((p) => openStep(p, "mixed", place)),
+    {
+      kind: "explain",
+      title: "정체가 알려진 판과 비교하기",
+      body: [
+        "내가 프렌드인 것을 모두가 알게 되면 손해일까요? 고수 컴퓨터끼리 같은 판을 두 번씩 두어 비교해 봤어요. 한 번은 둘째 턴을 시작할 때 프렌드가 누구인지 모두에게 알렸고, 한 번은 알리지 않았어요.",
+        "프렌드 카드는 두 번 모두 프렌드의 손에 그대로 두었어요. **여당이 얻은 점수 카드 수에는 뚜렷한 차이가 없었어요.**",
+        "숨겨도 이로울 것이 없다는 뜻은 아니에요. 고수 컴퓨터가 정체가 알려진 프렌드를 막는 데 서툴렀을 수도 있어요. 사람끼리 두면 결과가 다를 수 있어요.",
+        "그래도 정체를 숨기는 것 자체를 목표로 삼지는 않아요. 앞의 문제처럼 **이 턴에 빼앗길 장수와, 프렌드 카드를 아끼면 뒤에 더 얻을 장수를 견줘서** 언제 쓸지 정해요.",
+      ],
+      table: {
+        caption:
+          "고수 컴퓨터끼리 표준 규칙의 공약 13으로 600판씩 둔 결과예요. 수는 여당이 한 판에 얻은 점수 카드의 평균이에요. 프렌드 카드가 첫 턴에 나온 판은 뺐어요.",
+        columns: ["프렌드 카드", "알린 판", "숨긴 판"],
+        rows: [
+          revealRow("마이티", FRIEND_PLAY_MEASURED.mighty),
+          revealRow("조커", FRIEND_PLAY_MEASURED.joker),
+        ],
+        note: "평균이라 판마다 다를 수 있어요.",
+      },
+    },
     {
       kind: "explain",
       title: "한눈에 정리",

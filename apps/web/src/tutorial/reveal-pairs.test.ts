@@ -8,7 +8,21 @@ import {
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
-import { revealed } from "./reveal-pairs-suite";
+import { FRIEND_PLAY_LESSON_ID } from "./friend-play-lessons";
+import { LESSONS } from "./lessons";
+import RECORD_A from "./reveal-pairs-a.json";
+import RECORD_B from "./reveal-pairs-b.json";
+import {
+  revealPairsSourceCount,
+  revealPairsSourceHash,
+} from "./reveal-pairs-hash-suite";
+import {
+  REVEAL_IDS,
+  REVEAL_PAIRS,
+  type RevealId,
+  type RevealPair,
+  revealed,
+} from "./reveal-pairs-suite";
 
 /**
  * 프렌드(1번)가 첫 턴에 ♥Q로 이겨 점수 카드를 앞에 쌓았고, 둘째 턴의 선이다. 프렌드 카드는 마이티 ♠A이고 아직 손에 있다.
@@ -82,5 +96,80 @@ describe("프렌드의 정체만 알린 상태", () => {
 
   it("이미 드러났으면 멈춘다", () => {
     expect(() => revealed(secondTurn(true))).toThrow("숨은 프렌드가 없다");
+  });
+});
+
+describe("알린 판과 숨긴 판의 비교를 말하는 쪽", () => {
+  type Record = {
+    source: string;
+    rounds: number;
+    pairs: { [id in RevealId]: RevealPair[] };
+  };
+  const A = RECORD_A as unknown as Record;
+  const B = RECORD_B as unknown as Record;
+  /** 알린 판과 숨긴 판의 평균, 그 차와 표준 오차 */
+  const statsOf = (pairs: readonly RevealPair[]) => {
+    const mean = (of: (p: RevealPair) => number) =>
+      pairs.reduce((sum, p) => sum + of(p), 0) / pairs.length;
+    const diff = mean(([, shown, hidden]) => shown - hidden);
+    const variance = mean(([, s, h]) => (s - h - diff) ** 2);
+    return {
+      shown: mean((p) => p[1]),
+      hidden: mean((p) => p[2]),
+      diff,
+      se: Math.sqrt(variance / (pairs.length - 1)),
+    };
+  };
+  const steps = LESSONS.find((l) => l.id === FRIEND_PLAY_LESSON_ID)?.steps;
+  const [page] = (steps ?? []).flatMap((s) =>
+    s.kind === "explain" && s.title === "정체가 알려진 판과 비교하기"
+      ? [s]
+      : [],
+  );
+  if (!page) throw new Error("비교하는 쪽이 없다");
+  const text = page.body.join(" ");
+
+  it("기록은 지금 소스 지문으로 만든 것이다(다르면 reveal-pairs.strength.ts를 GROUP=a·b와 UPDATE=1로 다시 돌린다. 수가 그대로면 restamp.strength.ts)", () => {
+    expect(revealPairsSourceCount()).toBeGreaterThan(30);
+    for (const record of [A, B]) {
+      expect(record.source).toBe(revealPairsSourceHash());
+      expect(record.rounds).toBe(REVEAL_PAIRS.rounds);
+      expect(Object.keys(record.pairs)).toEqual(REVEAL_IDS);
+      for (const pairs of Object.values(record.pairs))
+        expect(pairs).toHaveLength(REVEAL_PAIRS.rounds);
+    }
+  });
+
+  it("표의 평균은 두 묶음을 합친 기록과 같고, 판 수와 조건도 재는 법과 같다", () => {
+    const row = (name: string, id: RevealId) => {
+      const { shown, hidden } = statsOf([...A.pairs[id], ...B.pairs[id]]);
+      return [name, `${shown.toFixed(1)}장`, `${hidden.toFixed(1)}장`];
+    };
+    expect(page.table?.rows).toEqual([
+      row("마이티", "mighty"),
+      row("조커", "joker"),
+    ]);
+    expect(page.table?.columns).toEqual(["프렌드 카드", "알린 판", "숨긴 판"]);
+    expect(page.table?.caption).toContain(
+      `공약 13으로 ${2 * REVEAL_PAIRS.rounds}판씩`,
+    );
+  });
+
+  it("뚜렷한 차이가 없다는 말은, 어느 카드도 두 묶음이 함께 표준 오차의 세 배를 넘지 않아 할 수 있다", () => {
+    expect(text).toContain("뚜렷한 차이가 없었어요");
+    for (const id of REVEAL_IDS) {
+      const [a, b] = [statsOf(A.pairs[id]), statsOf(B.pairs[id])];
+      const clear =
+        [a, b].every((s) => Math.abs(s.diff) > 3 * s.se) &&
+        Math.sign(a.diff) === Math.sign(b.diff);
+      expect(clear, id).toBe(false);
+    }
+  });
+
+  it("숨겨도 소용없다거나 드러내도 괜찮다고 하지 않고, 컴퓨터의 한계와 사람끼리는 다를 수 있음을 함께 말한다", () => {
+    expect(text).toContain("숨겨도 이로울 것이 없다는 뜻은 아니에요");
+    expect(text).toContain("서툴렀을 수도 있어요");
+    expect(text).toContain("사람끼리 두면 결과가 다를 수 있어요");
+    expect(text).not.toMatch(/소용없|괜찮|상관없/);
   });
 });
