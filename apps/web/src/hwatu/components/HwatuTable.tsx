@@ -343,21 +343,21 @@ export function HwatuVerifyLines() {
 }
 
 /**
- * 온라인 판 위쪽 알림: 암호화방 띠와 `BoardOnlineAlerts`. 판 끝 결과 상자가 떠 있으면 `BoardOnlineAlerts`는 상자
- * 안(`HwatuEndBox` `alerts`)에 둔다
+ * 온라인 판 위쪽 알림: 암호화방 띠와 `BoardOnlineAlerts`. 바닥 패와 손패를 가리지 않게 위쪽 막대(`hud`) 바로 아래에
+ * 둔다. 판 끝 결과 상자가 떠 있으면 `BoardOnlineAlerts`는 상자 안(`HwatuEndBox` `alerts`)에 둔다
  */
 export function HwatuOnlineNotes({
-  rect,
+  hud,
   children,
 }: {
-  rect: Rect;
+  hud: Rect;
   children: ReactNode;
 }) {
   return (
     <div
-      // 바닥 패 위에 떠 있어, 단추(「처음으로」·「그만하기」)만 눌리고 나머지는 아래 패가 눌린다
+      // 여럿이 쌓여 바닥까지 내려와도 단추(「처음으로」·「그만하기」)만 눌리고 나머지는 아래 패가 눌린다
       className="pointer-events-none absolute z-[230] flex flex-col items-center gap-1 [&_button]:pointer-events-auto"
-      style={{ left: rect.x, width: rect.w, top: rect.y + 6 }}
+      style={{ left: hud.x, width: hud.w, top: hud.y + hud.h + 4 }}
     >
       {children}
     </div>

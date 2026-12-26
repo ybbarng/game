@@ -352,10 +352,7 @@ test(
       host.getByRole("button", { name: "넘기기", exact: true }),
     ).toBeVisible({ timeout: 60_000 });
     await guest.close();
-    await host
-      .getByRole("button", { name: "그만하기", exact: true })
-      .first()
-      .click();
+    await host.getByRole("button", { name: "바로 끝내기" }).click();
 
     const again = host.getByRole("button", { name: "한 판 더" });
     await again.click();

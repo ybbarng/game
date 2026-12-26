@@ -1,0 +1,169 @@
+import { step } from "./fair-step";
+import { prepareFast } from "./fast";
+import { expect, type Page, test } from "./test";
+import { widenText } from "./word-wrap";
+
+/*
+ * 온라인 카드 판에서 끊긴 사람을 기다리는 알림이 손패와 바닥, 낸 카드를 가리지 않는지 자리로 잰다(docs/05 3.1절). 가장 긴
+ * 이름 여럿이 함께 끊기고 끝내기 투표까지 떠, 알림이 가장 클 때를 본다.
+ */
+test.use({ serviceWorkers: "block" });
+
+const SIZES = [
+  [390, 844],
+  // 주소 막대가 보이는 휴대폰
+  [390, 664],
+  [360, 640],
+  [320, 568],
+  [844, 390],
+  [667, 375],
+  [568, 320],
+] as const;
+
+/** 알림이 다 나타났는지와, 손패·바닥 카드마다 알림이 덮은 몫(%). 알림이 없을 때 보이는 점만 센다 */
+const coveredCards = (page: Page) =>
+  page.evaluate(() => {
+    const notices = [...document.querySelectorAll("[data-fair-notice]")];
+    const inNotice = (el: Element) => notices.some((n) => n.contains(el));
+    const share = (card: Element) => {
+      const r = card.getBoundingClientRect();
+      let seen = 0;
+      let hidden = 0;
+      for (let i = 0; i < 10; i++)
+        for (let j = 0; j < 10; j++) {
+          const x = r.left + ((i + 0.5) * r.width) / 10;
+          const y = r.top + ((j + 0.5) * r.height) / 10;
+          const under = document
+            .elementsFromPoint(x, y)
+            .find((el) => !inNotice(el));
+          if (!under || !card.contains(under)) continue;
+          seen++;
+          // 알림의 글자리는 눌리지 않고 지나가므로 자리로 본다
+          if (
+            notices.some((n) => {
+              const b = n.getBoundingClientRect();
+              return b.left < x && x < b.right && b.top < y && y < b.bottom;
+            })
+          )
+            hidden++;
+        }
+      return seen === 0 ? null : Math.round((100 * hidden) / seen);
+    };
+    const cards = (region: string) => [
+      ...document.querySelectorAll(`[aria-label="${region}"] [data-card]`),
+    ];
+    // 마이티·하트는 손패와 낸 카드를 한 무대에 그리고, 낸 카드를 손패 위(z 100부터)에 둔다
+    const stage = [
+      ...document.querySelectorAll<HTMLButtonElement>("button[data-card]"),
+    ];
+    const isPlayed = (card: HTMLElement) => Number(card.style.zIndex) >= 100;
+    const hand = cards("내 손패");
+    // 판은 창 크기가 크게 바뀌면 잠깐 투명해졌다가 나타난다(`useRelayoutFade`)
+    let shown = notices.length > 0;
+    for (let el = notices[0] ?? null; el; el = el.parentElement)
+      if (getComputedStyle(el).opacity !== "1") shown = false;
+    return {
+      shown,
+      /** 마이티·하트에서 내가 낼 차례다 */
+      myPlay: stage.some(
+        (c) =>
+          !isPlayed(c) && !c.disabled && !c.className.includes("brightness"),
+      ),
+      hand: (hand.length > 0 ? hand : stage.filter((c) => !isPlayed(c))).map(
+        share,
+      ),
+      // 원카드는 버린 더미의 맨 위 카드, 나이롱뽕은 버린 패 자리
+      floor: [
+        ...cards("바닥"),
+        ...document.querySelectorAll(
+          "[data-pile] [data-card][aria-label='맨 위 카드'], [data-discard]",
+        ),
+        ...(hand.length > 0 ? [] : stage.filter(isPlayed)),
+      ].map(share),
+    };
+  });
+
+/**
+ * 마이티·하트: 맞은편 사람이 낸 카드가 놓이고 내가 낼 차례가 될 때까지 둔다. 내가 내지 않으면 그 카드들이 그대로 남는다.
+ * 맞은편부터 내 앞자리까지 냈으면 낸 카드가 `players - 2`장 이상이다
+ */
+async function playUntilAcross(host: Page, friends: Page[], players: number) {
+  await expect(async () => {
+    const { myPlay, floor } = await coveredCards(host);
+    if (myPlay && floor.length >= players - 2 && floor.length < players) return;
+    for (const page of friends) await step(page, false);
+    await step(host, true);
+    throw new Error(`낸 카드 ${floor.length}장`);
+  }).toPass({ timeout: 60_000, intervals: [50] });
+}
+
+// 고스톱은 총통이면 나누자마자 판이 끝나 두지 않는다. 알림과 바닥 자리는 민화투와 같은 부품이 정한다.
+// 첫 판을 나눈 뒤 바로 잰다. 나이롱뽕은 먼저 두는 사람이 한 장 더 든다. 하트·마이티는 맞은편 사람이 카드를 낸 뒤에 잰다
+for (const { path, title, hand, floor, players } of [
+  { path: "/hearts", title: "하트", hand: 1, floor: 2, players: 4 },
+  { path: "/mighty", title: "마이티", hand: 1, floor: 3, players: 5 },
+  { path: "/minhwatu", title: "민화투", hand: 7, floor: 6 },
+  { path: "/nyrongppong", title: "나이롱뽕", hand: 5, floor: 1 },
+  { path: "/onecard", title: "원카드", hand: 7, floor: 1 },
+])
+  test(`${title}: 끊긴 사람을 기다리는 알림이 떠도 손패와 바닥이 가려지지 않는다`, {
+    tag: "@only-desktop",
+  }, async ({ context }) => {
+    const host = await context.newPage();
+    await prepareFast(host);
+    await host.goto(`${path}?net=local&voteDelay=1`);
+    await host
+      .getByRole("button", { name: new RegExp(`다함께 ${title}`) })
+      .click();
+    await host.getByPlaceholder(/에게 보일 이름/).fill("방장");
+    await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+    const link = await host.locator("input[readonly]").inputValue();
+    const names = ["1가나다라마바사아자차카", "2가나다라마바사아자차카"];
+    const friends: Page[] = [];
+    for (const name of names) {
+      const page = await context.newPage();
+      await prepareFast(page);
+      await page.goto(link);
+      await page.getByPlaceholder(/에게 보일 이름/).fill(name);
+      await page.getByRole("button", { name: "들어가기" }).click();
+      await expect(host.getByText(name).first()).toBeVisible();
+      friends.push(page);
+    }
+    await host.getByRole("button", { name: "시작하기" }).click();
+    if (players) await playUntilAcross(host, friends, players);
+    await expect(async () => {
+      const dealt = await coveredCards(host);
+      expect(dealt.hand.length).toBeGreaterThanOrEqual(hand);
+      expect(dealt.floor.length).toBeGreaterThanOrEqual(floor);
+    }).toPass({ timeout: 60_000 });
+
+    for (const page of friends) await page.close();
+    const notice = host.locator("[data-fair-notice='offline']");
+    await expect(notice).toContainText(`${names.join(", ")}님 연결이`, {
+      timeout: 30_000,
+    });
+    await expect(
+      notice.getByRole("button", { name: "바로 끝내기" }),
+    ).toBeVisible();
+
+    for (const [width, height] of SIZES) {
+      await host.setViewportSize({ width, height });
+      // 글꼴이 넓은 기기에서도 같은지 본다
+      await widenText(notice);
+      await expect(notice).toBeInViewport({ ratio: 1 });
+      // 창 크기를 바꾼 뒤 카드가 새 자리로 옮겨 갈 때까지 되풀이해 잰다
+      await expect(async () => {
+        const covered = await coveredCards(host);
+        expect(covered.hand.length).toBeGreaterThanOrEqual(hand);
+        expect(covered.floor.length).toBeGreaterThanOrEqual(floor);
+        expect(covered).toMatchObject({
+          shown: true,
+          hand: covered.hand.map(() => 0),
+          floor: covered.floor.map(() => 0),
+        });
+      }).toPass({ timeout: 10_000 });
+      await host.screenshot({
+        path: test.info().outputPath(`notice-${width}x${height}.png`),
+      });
+    }
+  });

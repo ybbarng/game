@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useFairBar } from "@/net/fair-bar";
 
 import { FairBar } from "./FairBar";
-import { FairOverlays } from "./FairOverlays";
+import { FairNotices } from "./FairOverlays";
 
 beforeEach(() => {
   useFairBar.setState({ fair: true, names: ["나", "지호", "민준"] });
@@ -19,8 +19,8 @@ afterEach(() => {
 
 const box = () => document.querySelector("[data-live-box]");
 
-const overlays = (props: Partial<Parameters<typeof FairOverlays>[0]>) => (
-  <FairOverlays
+const notices = (props: Partial<Parameters<typeof FairNotices>[0]>) => (
+  <FairNotices
     incident={null}
     shuffling={null}
     fair
@@ -30,12 +30,52 @@ const overlays = (props: Partial<Parameters<typeof FairOverlays>[0]>) => (
     voteEnd={null}
     mySeat={0}
     whoName={(seat) => `${seat}번`}
-    center={{ x: 0, y: 0 }}
-    card={{ w: 60, h: 84 }}
-    deckCount={53}
     {...props}
   />
 );
+
+const buttons = () =>
+  [...document.querySelectorAll("button")].map((b) => b.textContent);
+const noVotes = { votes: [], voters: [0, 2] };
+
+describe("끝내기 투표의 단추", () => {
+  // 방장이 끝내기를 고르면 과반을 기다리지 않고 끝난다
+  it.each([
+    { who: "방장", me: 0, end: "바로 끝내기" },
+    { who: "참가자", me: 2, end: "그만하기" },
+  ])("$who에게는 끝내는 단추를 「$end」로 보인다", ({ me, end }) => {
+    const endGame = me === 0 ? () => {} : null;
+    const { unmount } = render(
+      notices({
+        offlineNames: ["지호"],
+        endGame,
+        endVote: noVotes,
+        voteEnd: () => {},
+        mySeat: me,
+      }),
+    );
+    expect(buttons()).toEqual(["더 기다리기", end]);
+    unmount();
+    useFairBar.setState({
+      offline: [1],
+      endGame,
+      endVote: noVotes,
+      voteEnd: () => {},
+    });
+    render(<FairBar me={me} over={false} />);
+    expect(buttons()).toEqual([end, "더 기다리기"]);
+  });
+
+  it("투표가 뜨기 전 방장의 단추는 「그만하기」다", () => {
+    const endGame = () => {};
+    const { unmount } = render(notices({ offlineNames: ["지호"], endGame }));
+    expect(buttons()).toEqual(["그만하기"]);
+    unmount();
+    useFairBar.setState({ offline: [1], endGame });
+    render(<FairBar me={0} over={false} />);
+    expect(buttons()).toEqual(["그만하기"]);
+  });
+});
 
 describe("화투 셋·원카드(FairBar)", () => {
   it("섞기 시작하면 앞서 있던 빈 상자에 글이 들어온다", () => {
@@ -78,29 +118,29 @@ describe("화투 셋·원카드(FairBar)", () => {
   });
 });
 
-describe("마이티·하트(FairOverlays)", () => {
+describe("마이티·하트(FairNotices)", () => {
   it("섞기와 끊김을 앞서 있던 상자 하나로 알린다", () => {
-    const { rerender } = render(overlays({}));
+    const { rerender } = render(notices({}));
     const before = box();
     expect(before?.childNodes).toHaveLength(0);
-    rerender(overlays({ shuffling: "deal" }));
+    rerender(notices({ shuffling: "deal" }));
     expect(before?.textContent).toBe("모두 함께 섞고 나누는 중…");
-    rerender(overlays({ shuffling: "wait" }));
+    rerender(notices({ shuffling: "wait" }));
     expect(before?.textContent).toBe("");
-    rerender(overlays({ offlineNames: ["지호", "민준"] }));
+    rerender(notices({ offlineNames: ["지호", "민준"] }));
     expect(box()).toBe(before);
     expect(before?.textContent).toContain("지호, 민준님 연결이 끊겼어요.");
   });
 
   it("넘길 카드를 건네지 못하면 까닭을 한 번 알리고, 다시 그려도 그대로 둔다", () => {
-    const { rerender } = render(overlays({}));
+    const { rerender } = render(notices({}));
     const before = box();
     act(() => useFairBar.setState({ passUnkept: true }));
     const said = before?.firstChild;
     expect(before?.textContent).toBe(
       "이 탭에 저장하지 못해서 카드를 넘길 수 없어요.",
     );
-    rerender(overlays({ shuffling: "wait" }));
+    rerender(notices({ shuffling: "wait" }));
     act(() => useFairBar.setState({ passUnkept: true, lateKeys: [1] }));
     expect(before?.childNodes).toHaveLength(1);
     expect(before?.firstChild).toBe(said);

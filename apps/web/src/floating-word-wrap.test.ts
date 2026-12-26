@@ -3,6 +3,8 @@
 // 표·flex 칸을 낱말보다 좁게 줄이지 못한다.
 import { describe, expect, it } from "vitest";
 
+import { NOTICE_BOX } from "./components/notice-size";
+
 const sources: Record<string, string> = import.meta.glob(
   ["./**/*.tsx", "!./**/*.test.tsx", "!./cube/**", "!./stardraw/**"],
   { query: "?raw", import: "default", eager: true },
@@ -34,7 +36,9 @@ function tagsWith(src: string, role: string): string[] {
   );
 }
 
-const wraps = (tag: string) => tag.includes("wrap-anywhere");
+/** 끊김·늦은 카드 알림은 클래스를 상수(`NOTICE_BOX`)로 함께 쓴다 */
+const wraps = (tag: string) =>
+  tag.replace("NOTICE_BOX", NOTICE_BOX).includes("wrap-anywhere");
 
 const boxesOf = (files: string[]) =>
   files.flatMap((file) =>
