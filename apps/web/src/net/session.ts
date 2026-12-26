@@ -159,24 +159,63 @@ const onlyLastMove = (saved: FairSaved): FairSaved => {
 /** 저장소가 꽉 차도 남겨야 하는 것 */
 type FairNote = Pick<
   FairSaved,
-  "unsaved" | "noteLost" | "foundIncident" | "foundBefore"
+  | "unsaved"
+  | "noteLost"
+  | "foundIncident"
+  | "foundBefore"
+  | "lastTold"
+  | "unplayed"
 >;
 
 /** `FairNote` 칸의 크기. 늘 이만큼 채운다 */
 const NOTE_LENGTH = 1500;
-/** 칸에 들어가는 까닭의 길이(한글 한 글자가 여섯 자) */
+/** 칸에 들어가는 까닭을 모두 더한 길이(한글 한 글자가 여섯 자) */
 const NOTE_REASON_LENGTH = 200;
+
+/**
+ * 칸에 다 들어가게 까닭을 자른다. 다시 보일 때 먼저 고르는 것(알린 실패, 찾은 문제, 알린 다른 결과)부터 남긴다. 찾은 문제를
+ * 그대로 알렸으면 글은 알린 쪽에만 둔다(`fullReasons`가 되살린다)
+ */
+function fitReasons({ foundIncident, lastTold, ...note }: FairNote): FairNote {
+  let left = NOTE_REASON_LENGTH;
+  const fit = (reason: string) => {
+    const kept = reason.slice(0, left);
+    left -= kept.length;
+    return kept;
+  };
+  const told = lastTold?.result;
+  const failure = told && !told.ok ? fit(told.reason) : null;
+  const same = told && !told.ok && told.reason === foundIncident?.reason;
+  const found = foundIncident && (same ? "" : fit(foundIncident.reason));
+  const result =
+    failure !== null
+      ? { ok: false as const, reason: failure }
+      : told?.ok && told.unchecked
+        ? { ...told, unchecked: fit(told.unchecked) }
+        : told;
+  return {
+    ...note,
+    ...(foundIncident && found !== undefined
+      ? { foundIncident: { ...foundIncident, reason: found } }
+      : {}),
+    ...(lastTold && result ? { lastTold: { ...lastTold, result } } : {}),
+  };
+}
+
+function fullReasons(note: FairNote): FairNote {
+  const { foundIncident, lastTold } = note;
+  if (foundIncident?.reason !== "" || !lastTold || lastTold.result.ok)
+    return note;
+  const { reason } = lastTold.result;
+  return { ...note, foundIncident: { ...foundIncident, reason } };
+}
 
 /**
  * 크기가 늘 같은 글로 적는다. 꽉 찬 저장소도 있던 칸을 같은 크기로 바꾸는 것은 된다. 한글이 섞이면 글자 수가 같아도 크기가
  * 달라지는 브라우저가 있어 ASCII만 쓴다
  */
-function noteText({ foundIncident, ...note }: FairNote): string {
-  const reason = foundIncident?.reason.slice(0, NOTE_REASON_LENGTH);
-  return JSON.stringify({
-    ...note,
-    ...(foundIncident ? { foundIncident: { ...foundIncident, reason } } : {}),
-  })
+function noteText(note: FairNote): string {
+  return JSON.stringify(fitReasons(note))
     .replace(
       /[^ -~]/g,
       (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
@@ -229,8 +268,12 @@ export function fairStoreFor(room: string): {
   /** 모두 남겼으면 true */
   const putMoves = (saved: FairSaved): boolean => {
     if (put(key, JSON.stringify(saved))) return true;
-    // 암호화방은 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다.
-    if (Object.keys(saved.snapshots).length > 0) return false;
+    // 암호화방은 이 게임에서 앞서 남긴 것을 둔다. 지우면 열쇠까지 사라져 내 카드를 다시 열지 못한다. 다른 게임의 것이
+    // 남으면 작은 칸에 적은 것까지 그 게임의 것으로 읽힌다.
+    if (Object.keys(saved.snapshots).length > 0) {
+      if (read<FairSaved>(key)?.gameNo !== saved.gameNo) remove(key);
+      return false;
+    }
     // 일반방은 낡은 목록이 온전한 것처럼 남지 않게, 맨 끝 행동과 남기지 못한 행동의 수만 둔다.
     if (!put(key, JSON.stringify(onlyLastMove(saved)))) remove(key);
     return false;
@@ -241,22 +284,35 @@ export function fairStoreFor(room: string): {
       if (!noted()) return saved;
       const note = read<FairNote>(noteKey) ?? { unsaved: true, noteLost: true };
       if (!saved && Object.keys(note).length === 0) return null;
-      return { ...(saved ?? { snapshots: {}, sent: [] }), ...note };
+      return {
+        ...(saved ?? { snapshots: {}, sent: [] }),
+        ...fullReasons(note),
+      };
     },
     save(saved) {
       if (!noted()) {
         putMoves(saved);
         return;
       }
-      const { unsaved, noteLost, foundIncident, foundBefore, ...moves } = saved;
+      const {
+        unsaved,
+        noteLost,
+        foundIncident,
+        foundBefore,
+        lastTold,
+        unplayed,
+        ...moves
+      } = saved;
       const whole = putMoves(moves) && !unsaved;
       const kept = putNote({
         ...(whole ? {} : { unsaved: true as const }),
         ...(noteLost ? { noteLost } : {}),
         ...(foundIncident ? { foundIncident } : {}),
         ...(foundBefore ? { foundBefore } : {}),
+        ...(lastTold ? { lastTold } : {}),
+        ...(unplayed ? { unplayed } : {}),
       });
-      if (!kept && (foundIncident || foundBefore)) putMoves(saved);
+      if (!kept && (foundIncident || foundBefore || lastTold)) putMoves(saved);
     },
     clear() {
       remove(key);

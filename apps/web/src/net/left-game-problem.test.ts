@@ -8,8 +8,14 @@ import { until } from "@/hwatu/fair-room-fixture";
 import { hears } from "./called-back-fixture";
 import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
 import { dealing, resultOf } from "./fold-start-fixture";
-import { type FairSaved, type GuestRoom, START_UNHEARD } from "./guest-room";
+import {
+  type FairSaved,
+  type GuestRoom,
+  START_UNHEARD,
+  UNSEEN,
+} from "./guest-room";
 import type { HostMessage } from "./protocol";
+import type { StartFacts } from "./start-facts";
 import { inside, openRoom, type StartRoom } from "./start-room-fixture";
 
 const FOUND: Incident = { seat: 0, reason: "섞기 증명이 맞지 않아요." };
@@ -30,9 +36,13 @@ async function dealingGuest() {
   });
   const say = (message: HostMessage) =>
     room.host.transport.send(message, guest.transport.selfId);
-  async function toNextGame(token = guest.token as string) {
+  /** 둘째 게임을 하고 있는 방장이 다시 맞이한다 */
+  const welcome = (token = guest.token as string) => {
     const seat = guest.seat as number;
     say({ t: "welcome", seat, token, gameNo: 2 } as HostMessage);
+  };
+  async function toNextGame(token?: string) {
+    welcome(token);
     say({ t: "rematch", gameNo: 3, folded: { why: "halted" } } as HostMessage);
     await until(() => moved, "다음 게임");
     return heard.filter((said) => "ok" in (said as object));
@@ -41,6 +51,7 @@ async function dealingGuest() {
     guest,
     fairStore,
     finds: (incident: Incident) => fair.coordinator.incident(incident),
+    welcome,
     toNextGame,
   };
 }
@@ -82,7 +93,9 @@ describe("다음 게임으로 넘어갈 때", () => {
     const load = fairStore.load.bind(fairStore);
     fairStore.load = () => {
       const kept = load();
-      return kept && { ...kept, gameNo, foundIncident: FOUND };
+      // 그 게임을 떠나며 지운 뒤에는(0번) 남긴 문제도 없다
+      if (!kept?.gameNo) return kept;
+      return { ...kept, gameNo, foundIncident: FOUND };
     };
     (guest as unknown as { startUnheard: boolean }).startUnheard = true;
     expect(await toNextGame()).toEqual(expected);
@@ -189,6 +202,24 @@ describe("다 남기지 못했다는 표시는", () => {
     expect(fairStore.load()).toEqual(kept);
   });
 
+  it.each([
+    [
+      "결과를 알리지 않았으면 남는다",
+      false,
+      expect.objectContaining({ gameNo: 0, unsaved: true }),
+    ],
+    ["결과를 알렸으면 지운다", true, null],
+  ])(
+    "내가 빠진 사이 다음 게임을 하는 방장이 다시 맞이할 때 %s",
+    async (_, audited, kept) => {
+      const { guest, fairStore, welcome } = await dealingGuest();
+      Object.assign(guest, { unsaved: true, audited });
+      welcome();
+      await until(() => guest.gameNo === 2, "둘째 게임");
+      expect(fairStore.load()).toEqual(kept);
+    },
+  );
+
   it("앞 게임의 결과를 들었으면 새 자리로 넘기지 않는다", async () => {
     const room = await openRoom({ fair: true });
     await room.start();
@@ -205,6 +236,23 @@ describe("다 남기지 못했다는 표시는", () => {
     await until(() => heard.length > 0, "결과");
     expect(heard).toEqual([{ ok: true, unchecked: START_UNHEARD }]);
   });
+});
+
+it("확인하지 못했다고 알린 뒤 그 게임에서 찾은 문제는, 새 자리로 떠나기 전에 그 게임의 결과로 알린다", async () => {
+  const room = await openRoom({ fair: true });
+  await room.start();
+  room.a.fair?.coordinator.incident(FOUND);
+  const startFacts = room.a.startFacts as StartFacts;
+  await room.end();
+  const { fairStore } = room.a as unknown as {
+    fairStore: { load(): FairSaved; save(saved: FairSaved): void };
+  };
+  fairStore.save({
+    ...fairStore.load(),
+    lastTold: { gameNo: 1, result: { ok: true, unchecked: UNSEEN } },
+  });
+  const { heard } = await newSeat(room, { startFacts });
+  expect(heard).toEqual([{ ok: false, reason: FOUND.reason }]);
 });
 
 it("새 자리를 받아도 하던 게임에서 찾은 문제는 남는다", async () => {

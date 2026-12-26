@@ -535,6 +535,8 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
         ["되살린 행동 뒤에서 둘이 빠졌다", [1, 2, 3, 4], [1, 4], 1],
         ["하나도 되살리지 못했다", [1, 2, 3], [3], 0],
         ["되살린 마지막 행동은 거절됐다", [1, 2, 3], [1, 3], 2],
+        ["거절을 남기지 못했고 다음 행동도 빠졌다", [1, 5, 4], [1, 2, 4], 2],
+        ["그 뒤로 보낸 행동이 없다", [1, 5], [1, 2], 2],
       ])("%s", async (_, log, sent, restored) => {
         expect(await verify(log, sent, restored)).toEqual({ ok: true });
         expect(await verify(log, sent)).toEqual(forged);
