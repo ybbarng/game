@@ -13,6 +13,7 @@ import {
   encodedDeck,
   Party,
   type PartySnapshot,
+  type PassKept,
   PublicLedger,
   type RevealReason,
 } from "./protocol";
@@ -268,6 +269,8 @@ interface DealCtx {
   given: number[] | null;
   /** 건넨 기기. 건네지 않았거나 적지 않던 화면에서 이어받았으면 null */
   givenTo: number | null;
+  /** 이어받은 판이면 위 세 칸을 얼마나 믿을 수 있나 */
+  passKept: PassKept | null;
 }
 
 /** 섞기 사슬에서 한 기기가 계산해 보낸 결과 */
@@ -426,9 +429,10 @@ export class FairDevice {
   /** 하트에서 고른 자리와 건넨 자리. 고른 것이 없어도 적는다(칸이 없으면 이것을 적지 않던 화면이 남긴 것이다) */
   private keptPass(
     ctx: DealCtx,
-  ): Pick<PartySnapshot, "picked" | "given" | "givenTo"> {
-    const { picked, given, givenTo } = this.passNotes(ctx.id);
+  ): Pick<PartySnapshot, "picked" | "given" | "givenTo" | "passKept"> {
+    const { picked, given, givenTo, passKept } = ctx;
     return {
+      ...(passKept ? { passKept } : {}),
       ...(this.passes && picked ? { picked: picked.map((p) => [...p]) } : {}),
       ...(given ? { given: [...given] } : {}),
       ...(givenTo !== null ? { givenTo } : {}),
@@ -582,6 +586,7 @@ export class FairDevice {
         : [],
       given: this.restored.get(deal)?.given ?? null,
       givenTo: this.restored.get(deal)?.givenTo ?? null,
+      passKept: this.restored.get(deal)?.passKept ?? null,
     };
     // 새로고침 전에 넘겨받은 열쇠를 되살린다(장부에 자리가 생기면 들어간다).
     for (const [slot, of, hex, proof] of this.restored.get(deal)?.handed ??
@@ -819,15 +824,17 @@ export class FairDevice {
       given: ctx?.given ?? null,
       givenTo: ctx?.givenTo ?? null,
       restored: this.restored.has(deal),
+      kept: ctx?.passKept ?? null,
       opened: (ctx?.mine.size ?? 0) > 0,
     };
   }
 
-  /** 넘기려고 고른 자리를 적는다. 방장에게 보내기 전에 부른다 */
+  /** 넘기려고 고른 자리를 적는다. 방장에게 보내기 전에 부른다. 맨 끝이 마지막에 고른 것이다 */
   notePicked(deal: number, slots: readonly number[]): void {
     const ctx = this.deals.get(deal);
-    if (!ctx?.picked || ctx.picked.some((one) => samePass(one, slots))) return;
-    ctx.picked = [...ctx.picked, [...slots]];
+    if (!ctx?.picked) return;
+    const others = ctx.picked.filter((one) => !samePass(one, slots));
+    ctx.picked = [...others, [...slots]];
     this.emit("persist");
   }
 

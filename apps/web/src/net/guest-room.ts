@@ -2033,7 +2033,7 @@ export class GuestRoom<
    */
   private keepPeople(lobby: LobbyState): LobbyState {
     const { startFacts } = this;
-    if (!startFacts?.begun || startFacts.over) return lobby;
+    if (!startFacts?.begun) return lobby;
     const people = new Set(
       startFacts.seats.filter((s) => s.kind === "guest").map((s) => s.seat),
     );

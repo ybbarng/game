@@ -165,6 +165,39 @@ describe("시작할 때 들은 값으로 끝까지 확인한다", () => {
   });
 });
 
+it("시작한 뒤에는 자리 구성이 그대로다. 새로고침한 뒤와 게임이 끝난 뒤에도 같다", async () => {
+  const room = await openRoom({
+    after: (lobby) => ({
+      ...lobby,
+      seats: lobby.seats.map((s) =>
+        s.kind === "guest" ? { ...s, kind: "bot" as const } : s,
+      ),
+    }),
+  });
+  await room.join("b", "영희");
+  await room.start();
+  /** 대기실 소식을 다시 들은 뒤의 자리 */
+  const kinds = async () => {
+    let heard = false;
+    const off = room.a.on("lobby", () => {
+      heard = true;
+    });
+    room.tellAgain();
+    await until(() => heard);
+    off();
+    return room.a.lobby?.seats.map((s) => s.kind);
+  };
+  const seated = ["host", "guest", "guest", "bot", "bot"];
+  expect(await kinds()).toEqual(seated);
+  await room.reload("facts");
+  expect(await kinds()).toEqual(seated);
+  await room.end();
+  await until(() => room.a.keptStart?.over === true);
+  expect(await kinds()).toEqual(seated);
+  await room.reload("facts");
+  expect(await kinds()).toEqual(seated);
+});
+
 describe("정직한 방장", () => {
   it("새로고침한 참가자는 남긴 값으로 이어 가고 문제없이 끝난다", async () => {
     const room = await openRoom();

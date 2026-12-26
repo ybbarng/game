@@ -21,6 +21,7 @@ const told = ({ notes, ...options }: Options) =>
       given: null,
       givenTo: null,
       restored: false,
+      kept: null,
       opened: true,
       ...notes,
     },
@@ -48,8 +49,12 @@ it.each<[string, Options]>([
     { notes: { picked: null, restored: true } },
   ],
   [
-    "다시 고른 것을 남기지 못한 채 새로고침했다",
+    "고른 칸을 적지 않던 자리에서 이어받았다",
     { told: SECOND, notes: { restored: true }, saveLost: true },
+  ],
+  [
+    "먼저 고른 것을 줄여 적었지만 남은 것에 있다",
+    { notes: { restored: true, kept: "cut" } },
   ],
 ])("%s: 건넨다", (_name, options) => {
   expect(told(options)).toBe("give");
@@ -57,6 +62,10 @@ it.each<[string, Options]>([
 
 it.each<[string, Options]>([
   ["판이 끝나 모두 열린 화면이라 자리가 없다", { told: [null, null, null] }],
+  [
+    "받는 기기가 건넨 기기와 다르다",
+    { to: 3, notes: { given: FIRST, givenTo: 2 } },
+  ],
   [
     "건넨 것을 다 남기지 못한 채 새로고침했는데 자리가 다르다",
     {
@@ -69,6 +78,34 @@ it.each<[string, Options]>([
     "남긴 것이 사라진 채 새로고침해 받은 카드를 열 수 없다",
     { notes: { picked: [], opened: false } },
   ],
+  [
+    "먼저 고른 것을 줄여 적은 채 새로고침했는데 남은 것과 다르다",
+    { told: SECOND, notes: { restored: true, kept: "cut" } },
+  ],
+  [
+    "남긴 기록을 되살리지 못했다",
+    { notes: { restored: true, kept: "lost" }, saveLost: true },
+  ],
 ])("%s: 건네지도 짚지도 않는다", (_name, options) => {
   expect(told(options)).toBe("keep");
+});
+
+it.each<[string, Options]>([
+  ["장수가 많다", { told: [0, 5, 7, 8] }],
+  ["장수가 적다", { told: [0, 5] }],
+  ["같은 자리가 겹친다", { told: [0, 5, 5] }],
+  ["내가 받은 자리가 아니다", { told: [0, 5, 20] }],
+  ["자리와 진짜 카드가 섞였다", { told: [0, 5, null] }],
+  ["고른 것과 다르다", { told: SECOND }],
+  ["고른 적이 없다", { notes: { picked: [] } }],
+  [
+    "새로고침한 판에서 고른 적이 없다",
+    { notes: { picked: [], restored: true } },
+  ],
+  [
+    "건넨 것과 다르다",
+    { told: SECOND, notes: { picked: [FIRST, SECOND], given: FIRST } },
+  ],
+])("%s: 방장을 짚는다", (_name, options) => {
+  expect(told(options)).toBe("blame");
 });
