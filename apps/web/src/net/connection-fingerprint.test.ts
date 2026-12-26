@@ -1,10 +1,15 @@
 // @vitest-environment node
 /** 이어진 연결의 인증서 지문을 읽는다(`mighty-welcome-v2`의 방장 확인이 견주는 값) */
 import { ManualClock } from "@game/fair-play";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { roomTransport, type WireRoom } from "./room-transport";
-import { connectionFingerprints, sdpFingerprint } from "./transport";
+import { trackedPeerConnections } from "./rtc-diag";
+import {
+  connectionFingerprints,
+  sdpFingerprint,
+  UNREADABLE,
+} from "./transport";
 
 const HOST =
   "77:B1:B0:59:85:EA:C4:BB:B3:2A:90:8C:0D:7C:F5:B6:71:ED:1C:AE:45:A5:11:8B:DB:FD:D6:6D:BB:65:93:22";
@@ -53,6 +58,7 @@ const inValue = (mark: string) =>
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 it.each([
@@ -102,6 +108,60 @@ it("협상 중인 값이 아니라 이어진 값을 준다", async () => {
   expect(await linked(chromium(HOST)).fingerprints?.("host")).toEqual({
     local: `sha-256 ${GUEST}`,
     remote: `sha-256 ${HOST}`,
+  });
+});
+
+it("이어진 뒤 값이 달라지면 연결을 닫고, 되돌아와도 읽지 못한 것으로 한다", async () => {
+  const pc = {
+    currentLocalDescription: { sdp: chromium(GUEST) },
+    currentRemoteDescription: { sdp: chromium(HOST) },
+    close: vi.fn(),
+  };
+  const room = {
+    makeAction: () => ({}),
+    getPeers: () => ({ host: pc }),
+  } as unknown as WireRoom;
+  const transport = roomTransport(room, "guest", new ManualClock());
+  room.onPeerJoin?.("host");
+
+  pc.currentRemoteDescription = { sdp: chromium(GUEST) };
+  expect(await transport.fingerprints?.("host")).toBe(UNREADABLE);
+  expect(pc.close).toHaveBeenCalledTimes(1);
+  pc.currentRemoteDescription = { sdp: chromium(HOST) };
+  expect(await transport.fingerprints?.("host")).toBe(UNREADABLE);
+});
+
+describe("이어진 연결이 연결 정보를 다시 받을 때", () => {
+  /** 방장의 지문으로 이어진 연결 */
+  async function connected() {
+    class Connection extends EventTarget {
+      currentRemoteDescription: { sdp?: string } | null = null;
+      async setRemoteDescription(next: { sdp?: string }) {
+        this.currentRemoteDescription = next;
+      }
+    }
+    vi.stubGlobal("RTCPeerConnection", Connection);
+    const pc = new (trackedPeerConnections().Tracked)();
+    await pc.setRemoteDescription({ type: "answer", sdp: chromium(HOST) });
+    return pc;
+  }
+
+  it("지문이 같으면 받는다", async () => {
+    const pc = await connected();
+    await pc.setRemoteDescription({ type: "offer", sdp: firefox(HOST) });
+    expect(pc.currentRemoteDescription?.sdp).toBe(firefox(HOST));
+  });
+
+  it.each([
+    ["지문이 다르면", chromium(GUEST)],
+    ["지문이 없으면", chromium()],
+    ["서로 다른 지문이 둘이면", chromium(HOST, GUEST)],
+  ])("%s 받지 않는다", async (_name, text) => {
+    const pc = await connected();
+    await expect(
+      pc.setRemoteDescription({ type: "offer", sdp: text }),
+    ).rejects.toThrow("이어진 연결의 인증서 지문이 달라졌어요.");
+    expect(pc.currentRemoteDescription?.sdp).toBe(chromium(HOST));
   });
 });
 
