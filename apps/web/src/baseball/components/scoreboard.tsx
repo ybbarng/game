@@ -23,6 +23,9 @@ import "@/baseball/components/baseball.css";
 /** 전광판에 비워 두는 회 수(실제 야구처럼 9회까지 칸을 둔다) */
 const INNINGS = 9;
 
+/** 이름 칸은 회가 늘어 표를 오른쪽으로 굴려도 왼쪽에 남는다. 밑으로 지나가는 칸은 전광판 바탕색으로 가린다 */
+const NAME_CELL = "sticky left-0 z-10 bg-[#050806]";
+
 /** 마지막으로 답이 나온 물음(볼카운트·주자에 보인다) */
 export function lastAnswered(
   guesses: readonly GuessEntry[],
@@ -175,14 +178,20 @@ export function Scoreboard({
         <table className="w-full border-separate border-spacing-x-0.5 font-mono text-xs">
           <thead>
             <tr className="text-[10px] text-white/75">
-              <th className="w-full min-w-16 text-left font-normal">
+              <th
+                className={cn(
+                  "w-full min-w-16 text-left font-normal",
+                  NAME_CELL,
+                )}
+              >
                 {puzzle ? "" : "팀"}
               </th>
               {Array.from({ length: columns }, (_, i) => (
                 <th
                   // biome-ignore lint/suspicious/noArrayIndexKey: 회 번호가 곧 칸이다
                   key={i}
-                  className="w-5 min-w-5 text-center font-normal"
+                  // 가장 좁은 휴대폰(320px)에서도 9회까지 굴리지 않고 보인다
+                  className="w-4 min-w-4 text-center font-normal min-[360px]:w-5 min-[360px]:min-w-5"
                 >
                   {i + 1}
                 </th>
@@ -198,7 +207,7 @@ export function Scoreboard({
               const isBatting = batting === seat;
               return (
                 <tr key={seat} data-team={seat === me ? "me" : "opponent"}>
-                  <td className="max-w-0 py-0.5 pr-1">
+                  <td className={cn("max-w-0 py-0.5 pr-1", NAME_CELL)}>
                     <span className="flex items-center gap-1">
                       <span
                         className={cn(

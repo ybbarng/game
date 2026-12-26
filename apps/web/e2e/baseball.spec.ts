@@ -321,6 +321,41 @@ test(
   },
 );
 
+test("숫자야구 전광판: 좁은 휴대폰에서도 두 팀 이름이 가려지지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/baseball?seed=${SEED}`);
+  await startSolo(page);
+  const board = page.getByRole("region", { name: "전광판" });
+  const table = board.locator("div:has(> table)");
+  await expect(board.locator("[data-team]")).toHaveCount(2);
+  // 9회까지는 굴리지 않고 다 보인다
+  expect(
+    await table.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  // 표가 상자보다 넓어져(회가 늘거나 더 좁은 화면) 오른쪽 끝까지 굴려도 이름은 왼쪽에 남는다
+  await page.setViewportSize({ width: 260, height: 640 });
+  const hidden = await table.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    const left = el.getBoundingClientRect().left;
+    return {
+      scrolled: el.scrollLeft > 0,
+      names: [...el.querySelectorAll("[data-team] > td:first-child")].map(
+        (td) => {
+          const r = td.getBoundingClientRect();
+          const top = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return r.left >= left && td.contains(top);
+        },
+      ),
+    };
+  });
+  expect(hidden).toEqual({ scrolled: true, names: [true, true] });
+});
+
 test(
   "숫자야구 퍼즐: 컴퓨터 수만 맞히기",
   { tag: "@only-desktop" },
