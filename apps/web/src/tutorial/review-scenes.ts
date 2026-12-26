@@ -134,9 +134,14 @@ export const GRADE_SCENES: {
       end: { won: true, side: "주공", money: 40 },
     },
     {
-      round: 1040,
-      move: { kind: "play", turn: 6, values: { C2: 5, CA: 9, CQ: 6, C5: 5 } },
-      end: { won: true, side: "야당", money: -30 },
+      // 내 평균이 −인데 좋은 수가 아니다. 「−면 좋은 수」로는 풀리지 않게 한다
+      round: 1101,
+      move: {
+        kind: "play",
+        turn: 7,
+        values: { SJ: -17, S5: -14, DJ: -15, D7: -17 },
+      },
+      end: { won: false, side: "야당", money: 20 },
     },
   ],
   bid: [
@@ -257,13 +262,10 @@ export const FIRST_SCENES: readonly RoundScene[] = [
 /** 순서가 바뀌기 쉬운 두 카드를 묻는 문제 */
 export const CLOSE_SCENES: readonly ReviewScene<PlayMove>[] = [
   {
-    round: 1048,
-    move: {
-      kind: "play",
-      turn: 1,
-      values: { DA: 52, HQ: 18, D10: 13, DJ: 13 },
-    },
-    end: { won: true, side: "주공", money: 100 },
+    // 정답처럼 낮은 카드끼리의 짝이다. 카드의 높낮이만 봐서는 풀리지 않게 한다
+    round: 1808,
+    move: { kind: "play", turn: 8, values: { H3: 49, D8: 20, SQ: 14 } },
+    end: { won: true, side: "프렌드", money: 60 },
   },
   {
     round: 1057,
