@@ -82,6 +82,11 @@ it("다시 나누기에서 1번의 덱이 앞사람 덱보다 먼저 와도 장�
   for (const d of devices) d.reshuffle(1, [0, 4, 6]);
   await settle();
   expect(named(found)).toEqual([1]);
+  // 앞 덱을 늦게 받은 2번도 이름 없이 멈추지 않고 1번을 짚는다
+  const fromLate = found.filter(([device]) => device === 2);
+  expect(new Set(fromLate.map(([, , culprit]) => culprit))).toEqual(
+    new Set([1]),
+  );
 });
 
 it("판을 시작하기 전에 맡는 섞은 덱은 가장 큰 덱보다 넉넉한 장수까지이고, 쓰는 사슬 번호만이다", () => {

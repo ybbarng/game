@@ -1305,7 +1305,21 @@ export class FairDevice {
       if (!ctx.chains.has(key) || !ctx.chains.has(before)) continue;
       if ((await this.chainPrint(ctx, before, round)) !== print)
         this.reportSplit(ctx);
+      // 앞 덱보다 먼저 온 덱은 장수를 여기서 본다. 지문은 본인에게 직접 받은 덱에만 적어 둔다.
+      else if (before === added && this.oddSized(ctx, key))
+        this.emit(
+          "problem",
+          ctx.id,
+          ODD_SIZE,
+          ctx.devices[Number(key.split(":")[2])] ?? null,
+        );
     }
+  }
+
+  /** 적어 둔 덱의 장수가 정해진 것과 다르다 */
+  private oddSized(ctx: DealCtx, key: string): boolean {
+    const size = key.startsWith("0:") ? ctx.initial.length : ctx.pool?.length;
+    return ctx.chains.get(key)?.length !== size;
   }
 
   private reportSplit(ctx: DealCtx): void {
