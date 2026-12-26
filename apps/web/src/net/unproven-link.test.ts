@@ -67,8 +67,9 @@ describe("토큰을 증명하지 않은 연결", () => {
     await until(() => host.dealing(), "섞는 중");
     await dropSecond(room as never);
     const link = await unproven(room as never);
+    expect(host.dealing()).toBe(true);
     await link.say({ t: "leave" });
-    expect(inside(host).folded).toBeFalsy();
+    expect(inside(host).folded).toBeNull();
     expect(second(host)).toMatchObject(DROPPED);
   });
 });

@@ -61,7 +61,7 @@ it("대기실 소식에는 증명한 연결의 지문만 싣는다", async () =>
 });
 
 describe("증명하지 못해 자리를 잃은 연결", () => {
-  it("이어져 있으면 다음 게임에 부르고, 끊기면 부르지 않는다", async () => {
+  it("이어져 있으면 다음 게임에 부를 사람으로 기억하고, 끊기면 잊는다", async () => {
     const room = await startPairRoom();
     const { returners } = inside(room.host);
     const link = await unproven(room);
@@ -83,20 +83,14 @@ describe("증명하지 못해 자리를 잃은 연결", () => {
   it("뒤늦게 닿은 「나간다」는 그 자리의 사람이 나간 것이 아니다", async () => {
     const room = await startPairRoom();
     const link = await unproven(room);
-    const host = (
-      room.net as unknown as {
-        peers: Map<
-          string,
-          {
-            message: ((m: unknown, from: string) => void)[];
-            leave: ((id: string) => void)[];
-          }
-        >;
-      }
-    ).peers.get("host");
+    const { peers } = room.net as unknown as {
+      peers: Map<string, { message: ((m: unknown, from: string) => void)[] }>;
+    };
+    const hears = peers.get("host")?.message;
+    expect(hears?.length).toBeGreaterThan(0);
     link.leave();
     await until(() => second(room.host).peerId === null, "끊김");
-    for (const hear of host?.message ?? []) hear({ t: "leave" }, "g1");
+    for (const hear of hears ?? []) hear({ t: "leave" }, "g1");
     expect(second(room.host)).toMatchObject(DROPPED);
   });
 });

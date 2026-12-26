@@ -1,4 +1,4 @@
-/** 자리 토큰을 아직 증명하지 않은 연결이 둘째 참가자(`g1`)의 아이디로 이어지는 방의 시험 틀 */
+/** 둘째 참가자(`g1`)가 다시 이어졌지만 자리 토큰을 아직 증명하지 않은 방의 시험 틀 */
 import { expect } from "vitest";
 
 import { until } from "@/hwatu/fair-room-fixture";
