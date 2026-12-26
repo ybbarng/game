@@ -70,6 +70,7 @@ import {
 } from "./fold-tally";
 import type { FoldedNotice } from "./folded-start";
 import { isWellFormed } from "./host-message-shape";
+import { maxViewChars } from "./host-view-size";
 import {
   type Refusal,
   refusalStatement,
@@ -99,7 +100,12 @@ import {
   tagFair,
   untagFair,
 } from "./protocol";
-import { type Rejection, refutes, tellsRejectAt } from "./rejection";
+import {
+  type Rejection,
+  refutes,
+  screenPrint,
+  tellsRejectAt,
+} from "./rejection";
 import {
   changedCommitment,
   holdStart,
@@ -1499,9 +1505,20 @@ export class GuestRoom<
       else this.resendLater(peerId, message);
     });
     this.transport.onMessage((message, from) => {
-      if (isHostMessage<View, Event, ActionT>(message) && isWellFormed(message))
+      if (
+        isHostMessage<View, Event, ActionT>(message) &&
+        isWellFormed(message) &&
+        (message.t !== "snapshot" || this.fitsView(message.view))
+      )
         void this.onMessage(message, from);
     });
+  }
+
+  private fitsView(view: View): boolean {
+    const told =
+      this.startFacts && this.kit.decodeRules(this.startFacts.ruleCode);
+    const most = maxViewChars(this.kit.id, told?.ok ? told.rules : null);
+    return JSON.stringify(view).length <= most;
   }
 
   on<K extends keyof GuestEvents<View, ActionT, Event>>(
@@ -2210,6 +2227,16 @@ export class GuestRoom<
       ...r,
       saw: null,
     }));
+  }
+
+  /** 거절된 행동은 게임 끝까지 쌓인다. 그때 본 화면은 지문으로 바꿔 짧게 남긴다 */
+  private shortenScreen(rejection: Rejection | undefined): void {
+    const screen = rejection?.screen;
+    if (!screen) return;
+    void screenPrint(screen).then((print) => {
+      rejection.screen = print;
+      if (this.match?.rejections.includes(rejection)) this.persistFair();
+    });
   }
 
   /** 새로고침에 대비해 남긴다. 일반방은 대국이 생긴 뒤 보낸 행동만 남긴다 */
@@ -3177,6 +3204,7 @@ export class GuestRoom<
           message.id,
         );
         if (refused) this.fair?.sending?.(null);
+        if (refused) this.shortenScreen(match?.rejections.at(-1));
         const over =
           this.endHeard ||
           this.earlyEnd !== null ||

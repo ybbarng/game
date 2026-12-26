@@ -4,6 +4,7 @@ import {
   ASKED_TOO_EARLY,
   type EndPromise,
   EndRequests,
+  isStepPromise,
   KeyReleases,
   PROMISE_CHANGED,
   PROMISE_NOT_MINE,
@@ -186,6 +187,12 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     expect(s.count()).toBe(1);
   });
 
+  it("약속한 행동은 정해 둔 크기까지만 약속으로 읽는다", () => {
+    const promise = (chars: number) =>
+      isStepPromise({ ...STOP, action: { type: "x".repeat(chars) } });
+    expect([promise(3_000), promise(15_000)]).toEqual([true, false]);
+  });
+
   it("믿을 화면이 아직 없으면 열쇠를 내지 않는다", () => {
     const kept = new KeyReleases(undefined, () => {});
     expect(kept.add(1, true, STOP)).toBe(false);
@@ -201,6 +208,17 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     expect(kept.items).toEqual([
       { round: 1, view: JSON.stringify(NEAR), all: false },
     ]);
+  });
+
+  it("몇 장을 내며 믿은 화면은 쉰 개까지만 남기고, 넘으면 열쇠를 내지 않는다", () => {
+    const kept = new KeyReleases(undefined, () => {});
+    const given = Array.from({ length: 51 }, (_, turn) =>
+      kept.addSome(1, { ...NEAR, turn }),
+    );
+    expect(given.indexOf(false)).toBe(50);
+    expect(kept.items).toHaveLength(50);
+    // 이미 남긴 화면이면 상한에 닿아도 낸다
+    expect(kept.addSome(1, { ...NEAR, turn: 0 })).toBe(true);
   });
 
   it("모두 낼 때 받은 약속은 그 뒤에 몇 장을 더 내도 남는다", () => {

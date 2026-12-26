@@ -120,6 +120,11 @@ export interface ToldQuery {
   host: string | null;
 }
 
+/** 기록 한 자리에서 답하는 물음 수. 정직한 방장은 한 번 묻고, 끊겼다 이어질 때만 다시 묻는다 */
+const TOLD_AT_ONCE = 20;
+/** 물음의 크기(JSON 글자 수). 정직한 물음은 60자쯤이다 */
+const MAX_QUERY_CHARS = 200;
+
 export class FairGuestSeat {
   readonly seat: number;
   readonly rules: RuleSet;
@@ -541,13 +546,21 @@ export class FairGuestSeat {
     return this.options.hostLink?.() ?? null;
   }
 
-  /** 이 물음에 내 카드를 보고 답한다 */
-  private tell(id: string, at: number): void {
+  /** 이 물음에 내 카드를 보고 답한다. 답한 것은 게임 끝까지 남기므로, 한 자리에서 너무 많이 물으면 답하지 않고 false */
+  private tell(id: string, at: number): boolean {
     const asked = this.queries.get(id);
-    if (!asked) return;
+    if (!asked) return true;
     const { query, by } = asked;
+    // 같은 자리에서 같은 물음이면 앞서 남긴 것으로 다시 답한다
+    const same = JSON.stringify(query);
+    if (this.told.some((t) => t.at === at && JSON.stringify(t.query) === same))
+      return true;
+    const here = this.told.filter((t) => t.at === at).length;
+    if (here >= TOLD_AT_ONCE || JSON.stringify(query).length > MAX_QUERY_CHARS)
+      return false;
     this.told.push({ query, at, by, host: this.hostLink() });
     this.options.onRelease?.();
+    return true;
   }
 
   /** 새로고침에 대비해 남길 것: 사실대로 답해 준 물음 */
@@ -707,8 +720,8 @@ export class FairGuestSeat {
     query: Extract<FairQuery, { kind: "kill" }>,
     at: number,
   ): void {
+    if (!this.tell(id, at)) return;
     this.expectKill = query.card;
-    this.tell(id, at);
     const slot = this.mySlotOf(query.card);
     if (slot === null) {
       this.answer(id, false);
@@ -729,7 +742,7 @@ export class FairGuestSeat {
       this.decline(id);
       return;
     }
-    this.tell(id, at);
+    if (!this.tell(id, at)) return;
     const declaration = view.friendDeclaration;
     const slot =
       declaration?.kind === "card" ? this.mySlotOf(declaration.card) : null;

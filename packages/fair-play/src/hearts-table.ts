@@ -224,6 +224,9 @@ export class HeartsCoordinator {
           break;
       }
     }
+    // 첫 턴이 끝났으면 모두 카드를 냈다: 넘긴 카드도 받는 사람이 열었다
+    const playing = screen?.roundNumber === this.deal && screen.trickIndex > 0;
+    if (this.trickIndex > 0 || playing) this.keyWait?.stuckOnPass(false);
   }
 
   /** 열쇠를 내게 하는 사건이 방장 화면에도 나타났나. 화면이 다음 판이면 이 판은 끝났다 */
@@ -382,6 +385,7 @@ export class HeartsCoordinator {
     if (this.revealedDeals.has(deal)) return;
     if (!this.onRelease(deal, true)) return;
     this.revealedDeals.add(deal);
+    this.keyWait?.stuckOnPass(false);
     this.device.revealAll(deal);
   }
 
@@ -420,6 +424,7 @@ export class HeartsCoordinator {
   /** 게임이 끝났다(그만두기 포함): 더 열 카드를 기다리지 않는다. 섞는 중에 끝나면 섞는 중 표시가 결과를 가린다 */
   private gameOver(): void {
     this.over = true;
+    this.keyWait?.stuckOnPass(false);
     this.updateBusy();
   }
 
@@ -971,14 +976,18 @@ export class HeartsGuestSeat {
     to: number,
   ): PassVerdict {
     const { owners } = heartsTokenDeal();
+    const notes = this.device.passNotes(deal);
     const verdict = judgePass({
       told,
       count: this.rules.passCount,
       dealtToMe: (slot) => owners[slot] === this.seat,
       to,
-      notes: this.device.passNotes(deal),
+      notes,
       saveLost: this.options.saveLost ?? false,
     });
+    // 판이 끝나 모두 열린 화면이면 건넬 것이 없을 뿐이다
+    const unopened = told.some((slot) => slot !== null);
+    this.keyWait.stuckOnPass(verdict === "keep" && unopened && !notes.given);
     if (verdict === "give")
       this.device.noteGiven(
         deal,

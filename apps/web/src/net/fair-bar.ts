@@ -77,6 +77,8 @@ interface FairBarState {
   lateKeys: number[];
   /** 방장이 예전 화면이라 판을 끝낼 수 없다. 방장이 새로고침하면 이어진다 */
   oldHost: boolean;
+  /** 하트: 고른 카드를 탭에 남기지 못한 채 새로고침해, 넘길 카드를 건네지 못한다 */
+  passUnkept: boolean;
   /** 새 판을 붙일 때: 지난 판의 부정 알림과 섞는 중 표시를 지운다 */
   clearRound(): void;
   /**
@@ -112,6 +114,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
   offline: [],
   lateKeys: [],
   oldHost: false,
+  passUnkept: false,
   clearRound: () =>
     set({
       incident: null,
@@ -121,6 +124,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       shuffleStartedAt: null,
       lateKeys: [],
       oldHost: false,
+      passUnkept: false,
     }),
   startNext(invalid) {
     const { incident, unchecked, folds, invalidBefore } = get();
@@ -151,6 +155,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       offline: [],
       lateKeys: [],
       oldHost: false,
+      passUnkept: false,
     }),
 }));
 
@@ -205,8 +210,8 @@ export function bindFair(
   coordinator.onBusy((busy) => useFairBar.getState().setShuffling(busy));
   stopLateKeys();
   stopLateKeys =
-    coordinator.keyWait?.onChange((lateKeys, oldHost) =>
-      useFairBar.setState({ lateKeys, oldHost }),
+    coordinator.keyWait?.onChange((lateKeys, oldHost, passUnkept) =>
+      useFairBar.setState({ lateKeys, oldHost, passUnkept }),
     ) ?? (() => {});
 }
 
@@ -216,6 +221,9 @@ let stopLateKeys: () => void = () => {};
 /** 게임 도중: 방장이 예전 화면이라 판을 끝낼 수 없다 */
 export const OLD_HOST_WAIT =
   "방장 화면이 새로고침하지 않은 예전 화면이에요. 방장이 새로고침하면 이어져요.";
+
+/** 하트: 고른 카드를 탭에 남기지 못한 채 새로고침해, 넘길 카드를 건네지 못한다 */
+export const PASS_UNKEPT = "이 탭에 저장하지 못해서 카드를 넘길 수 없어요.";
 
 /** 「지호님 기기가 카드를 열어 주기를 기다리고 있어요.」 끊긴 사람은 따로 알리므로 뺀다. 기다리는 사람이 없으면 null */
 export function lateKeysText(

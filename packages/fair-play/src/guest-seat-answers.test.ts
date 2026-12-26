@@ -1,4 +1,5 @@
 import {
+  type Card,
   createMatch,
   type GameEvent,
   type PlayerView,
@@ -105,6 +106,36 @@ it("답한 뒤 끊겨 결과 화면을 놓쳤으면, 그 자리에서 방장을 
   expect(seat.ownAnswers.queries).toEqual([
     { query, at: 0, by: null, hostReloaded: false },
   ]);
+});
+
+it("같은 자리에서 서로 다른 물음은 스무 번까지만 답하고 남긴다", () => {
+  const { seat, query, sent } = guestSeat();
+  const cards = ["S", "D", "H", "C"].flatMap((suit) =>
+    ["A", "K", "Q", "J", "10", "9"].map((rank) => `${suit}${rank}` as Card),
+  );
+  for (const [n, card] of cards.slice(0, 21).entries())
+    seat.receive(
+      { t: "fp", k: "query", id: `card${n}`, query: { ...query, card } },
+      0,
+    );
+  expect(sent).toHaveLength(20);
+  expect(seat.toldQueries).toHaveLength(20);
+});
+
+it("같은 자리에서 같은 물음을 되풀이하면 매번 답하되 한 번만 남긴다", () => {
+  const { seat, query, sent } = guestSeat();
+  for (let n = 0; n < 21; n++)
+    seat.receive({ t: "fp", k: "query", id: `again${n}`, query }, 0);
+  expect(sent).toHaveLength(21);
+  expect(seat.toldQueries).toHaveLength(1);
+});
+
+it("정해 둔 크기를 넘는 물음에는 답하지 않는다", () => {
+  const { seat, query, sent } = guestSeat();
+  const long = { ...query, note: "x".repeat(200) };
+  seat.receive({ t: "fp", k: "query", id: "long", query: long }, 0);
+  expect(sent).toEqual([]);
+  expect(seat.toldQueries).toEqual([]);
 });
 
 it("죽이기 차례가 아닌데 온 죽이기 물음에는 없다고만 하고, 게임 끝에 견줄 답으로 남기지 않는다", () => {

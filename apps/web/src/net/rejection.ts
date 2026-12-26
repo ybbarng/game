@@ -9,6 +9,7 @@ import { KEY_WAIT_MS } from "@game/fair-play/clock";
 
 import type { RejectWhy } from "@/game/host";
 
+import { sha256Hex } from "./fairness";
 import type { StartFacts } from "./start-facts";
 
 /** 「열쇠가 오지 않았다」는 거절이 이보다 일찍 오면 거짓이다(시계가 조금 어긋나도 되게 넉넉히 뺀다) */
@@ -25,10 +26,26 @@ export interface Rejection {
   why?: RejectWhy;
   /** 보낼 때까지 받은 화면 수. 새로고침 전 것이면 null(받은 화면 목록은 새로고침하면 사라진다) */
   saw: number | null;
-  /** 보낼 때 보고 있던 화면(JSON). 새로고침한 뒤에는 이것으로 자리를 찾는다 */
+  /** 보낼 때 보고 있던 화면의 지문(`screenPrint`)이나, 예전 화면이 남긴 JSON. 새로고침한 뒤에는 이것으로 자리를 찾는다 */
   screen: string | null;
   /** 까닭이 내 기기가 아는 사실과 맞지 않는다(`refutes`). 기록 길이가 없으면, 있어야 하는 방장인가(`tellsRejectAt`) */
   refuted: boolean;
+}
+
+const PRINT = "sha256:";
+
+/** 화면(JSON)의 지문. 화면은 크고, 자리를 찾을 때는 같은지만 본다 */
+export const screenPrint = async (screen: string): Promise<string> =>
+  PRINT + (await sha256Hex(screen));
+
+/** 남긴 화면(`Rejection.screen`)을 다시 계산한 화면(기록 길이마다 하나)에서 처음 찾은 자리. 없으면 -1 */
+export function screenFinder(replayed: readonly string[]) {
+  let prints: Promise<string[]> | null = null;
+  return async (screen: string): Promise<number> => {
+    if (!screen.startsWith(PRINT)) return replayed.indexOf(screen);
+    prints ??= Promise.all(replayed.map(screenPrint));
+    return (await prints).indexOf(screen);
+  };
 }
 
 /** 거절에 늘 기록 길이를 싣는 화면의 가장 낮은 약속 번호(`LobbyState.roomPlan`) */
@@ -99,13 +116,13 @@ export function rejectionProblem(
     /** 다 남기지 못한 채 새로고침했다. 내가 센 행동 수(`before`)가 실제보다 적을 수 있다 */
     unsaved?: boolean;
     where: readonly number[];
-    /** 다시 계산한 화면(기록 길이마다 하나) */
-    replayed: readonly string[];
+    /** 새로고침 전 것이면, 보낼 때 본 화면을 다시 계산한 화면에서 찾은 자리(`screenFinder`) */
+    place: number;
     /** 기록 `at`개 뒤의 상태에서 엔진이 이 행동을 받아들이나. 그 상태를 모르면 null */
     acceptsAt(at: number, action: unknown): boolean | null;
   },
 ): string | null {
-  const { at, before, why, saw, screen } = rejection;
+  const { at, before, why, saw } = rejection;
   // 기록 길이가 없으면 볼 수 없고, 판을 이어 가지 못한 방장은 기록 길이를 모른다.
   if (at === null || why === "resuming")
     return rejection.refuted ? FALSE_REJECTION : null;
@@ -115,12 +132,7 @@ export function rejectionProblem(
     return FALSE_REJECTION;
   const mine = game.mineBefore(at);
   if (game.unsaved ? mine < before : mine !== before) return FALSE_REJECTION;
-  const seen =
-    saw !== null
-      ? (game.where[saw - 1] ?? 0)
-      : screen !== null
-        ? game.replayed.indexOf(screen)
-        : 0;
+  const seen = saw !== null ? (game.where[saw - 1] ?? 0) : game.place;
   if (at < seen) return FALSE_REJECTION;
   switch (why) {
     case "stopped": {

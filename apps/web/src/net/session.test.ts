@@ -183,6 +183,23 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
       });
     });
 
+    it("뒤 판은 작은 칸에만 남았으면, 새로고침해 앞 판을 다시 남겨도 뒤 판의 카드를 지우지 않는다", () => {
+      const second = { deal: 2, picked: [[3, 16, 29]] };
+      const both = passing([1, 14, 27]);
+      Object.assign(both.snapshots, { 2: { picked: second.picked } });
+      store().save(passing([1, 14, 27]));
+      fill();
+      store().save(both);
+      for (const _ of ["첫 새로고침", "둘째 새로고침"]) {
+        const loaded = store().load() as FairSaved;
+        expect(Object.keys(loaded.snapshots)).toEqual(["1"]);
+        store().save(loaded);
+        expect(JSON.parse(sessionStorage.getItem(NOTE) ?? "").pass).toEqual(
+          second,
+        );
+      }
+    });
+
     it("까닭을 200자까지 적은 예전 칸도 그대로 읽는다", () => {
       store().save(fair(1));
       const foundIncident = { seat: 0, reason: "가".repeat(200) };

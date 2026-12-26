@@ -91,4 +91,20 @@ describe("마이티·하트(FairOverlays)", () => {
     expect(box()).toBe(before);
     expect(before?.textContent).toContain("지호, 민준님 연결이 끊겼어요.");
   });
+
+  it("넘길 카드를 건네지 못하면 까닭을 한 번 알리고, 다시 그려도 그대로 둔다", () => {
+    const { rerender } = render(overlays({}));
+    const before = box();
+    act(() => useFairBar.setState({ passUnkept: true }));
+    const said = before?.firstChild;
+    expect(before?.textContent).toBe(
+      "이 탭에 저장하지 못해서 카드를 넘길 수 없어요.",
+    );
+    rerender(overlays({ shuffling: "wait" }));
+    act(() => useFairBar.setState({ passUnkept: true, lateKeys: [1] }));
+    expect(before?.childNodes).toHaveLength(1);
+    expect(before?.firstChild).toBe(said);
+    act(() => useFairBar.getState().clearRound());
+    expect(before?.textContent).toBe("");
+  });
 });

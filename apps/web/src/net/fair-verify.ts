@@ -8,6 +8,7 @@ import {
   REJECTION_UNREAD,
   type Rejection,
   rejectionProblem,
+  screenFinder,
 } from "./rejection";
 import {
   type EndingRules,
@@ -607,7 +608,10 @@ export async function verifyFairLog(
 
   if (!input.inFlight) {
     const { rejections = [] } = input;
+    const placeOf = screenFinder(replayed);
     for (const rejection of rejections) {
+      const { saw, screen } = rejection;
+      const place = saw === null && screen !== null ? await placeOf(screen) : 0;
       const problem = rejectionProblem(rejection, {
         log,
         mineBefore: (at) =>
@@ -616,7 +620,7 @@ export async function verifyFairLog(
             .filter((e) => e.seat === seat && !game.byClock?.(e.action)).length,
         unsaved: input.unsavedAfter !== undefined,
         where,
-        replayed,
+        place,
         acceptsAt: (at, action) => {
           const state = states[at];
           if (!state) return null;
