@@ -8,7 +8,7 @@
  */
 import { NUMBERS, permille, salaryOf } from "@game/galaxy-engine";
 
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic } from "@/lib/josa";
 import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money } from "./format";
@@ -277,7 +277,7 @@ function work(f: Facts, cash: number): string {
     );
   else if (raw % SALARY_UNIT === 0)
     lines.push(
-      `${f.add("raw", "", NUMBERS.salary, cut, raw)}이라 ${copula(f.add("salary", "", salary))}.`,
+      `${ra(f.add("raw", "", NUMBERS.salary, cut, raw))} ${copula(f.add("salary", "", salary))}.`,
     );
   else
     lines.push(

@@ -5,7 +5,7 @@
 import type { Card } from "@game/mighty-engine";
 
 import { cardLabel } from "@/game/terms";
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, pastCopula, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { signed } from "@/lib/signed";
 import { VERDICT_LABEL, verdictOf } from "@/review/commentary";
 import { REVIEW_PAGE_LINK } from "@/review/lesson-links";
@@ -112,7 +112,7 @@ function meaningStep({ move }: ReviewScene): Step {
   return quiz(
     { concept: "sign", move },
     {
-      question: `해설에 「${topic(label(move.card))} 평균 ${points(meanOf(move))}」이라고 나왔어요. **무슨 뜻일까요?**`,
+      question: `해설에 ${ra(`「${topic(label(move.card))} 평균 ${points(meanOf(move))}」`)}고 나왔어요. **무슨 뜻일까요?**`,
       options: [
         `다른 사람 평균보다 ${amount}점 더 받는다는 뜻`,
         `다른 사람 평균보다 ${amount}점 덜 받는다는 뜻`,
@@ -154,7 +154,7 @@ function verdictStep(concept: VerdictConcept, { move }: ReviewScene): Step {
   const reason =
     best[0] === move.card
       ? `낸 카드 ${mine}보다 평균이 큰 카드가 없어요. 차이가 0점이라`
-      : `가장 좋은 카드 ${wa(cardPoints(best[0], best[1]))} 낸 카드 ${mine}의 차이는 ${copula(gapText(move))}. ${GRADE_RANGE[at]}이라`;
+      : `가장 좋은 카드 ${wa(cardPoints(best[0], best[1]))} 낸 카드 ${mine}의 차이는 ${copula(gapText(move))}. ${ra(`${GRADE_RANGE[at]}`)}`;
   const wrong =
     concept === "result"
       ? move.ate > 0
@@ -281,7 +281,7 @@ function buildSteps(): Step[] {
       title: "평가는 가장 좋은 카드와의 차이",
       body: [
         "**평가는 가장 좋은 카드의 평균에서 낸 카드의 평균을 뺀 차이로 정해요.** 차이가 작을수록 좋은 수예요.",
-        `앞의 표에서 낸 카드는 ${cardPoints(seventh.card, meanOf(seventh))}, 가장 좋은 카드는 ${cardPoints(best, mean)}였어요. 차이가 ${gapText(seventh)}이라 나쁜 수예요.`,
+        `앞의 표에서 낸 카드는 ${cardPoints(seventh.card, meanOf(seventh))}, 가장 좋은 카드는 ${pastCopula(cardPoints(best, mean))}. 차이가 ${ra(gapText(seventh))} 나쁜 수예요.`,
         "**낸 카드의 평균이 +인지 −인지는 평가와 상관없어요.** 받은 카드가 나쁘면 무엇을 내도 −예요. 그 가운데 가장 좋은 카드를 냈으면 좋은 수예요. 반대로 평균이 +여도 훨씬 좋은 카드가 있었으면 나쁜 수예요.",
       ],
       table: {
@@ -299,7 +299,7 @@ function buildSteps(): Step[] {
       title: "먹은 점수와 평가는 달라요",
       body: [
         "**이 턴에 점수를 먹었는지로 평가하지 않아요.** 평균은 판 끝까지 둬 본 값이에요. 지금 점수를 피해도 뒤에 더 많이 먹을 수 있고, 지금 조금 먹는 것이 판 전체로는 덜 먹는 길일 수도 있어요.",
-        `이 표는 한 판에서 내가 낸 두 수예요. ${third.turn}턴에는 ${ro(label(third.card))} ${third.ate}점을 먹었지만, 가장 좋은 카드를 냈으니 좋은 수예요. ${seventh.turn}턴에는 점수를 먹지 않았지만 차이가 ${gapText(seventh)}이라 나쁜 수예요.`,
+        `이 표는 한 판에서 내가 낸 두 수예요. ${third.turn}턴에는 ${ro(label(third.card))} ${third.ate}점을 먹었지만, 가장 좋은 카드를 냈으니 좋은 수예요. ${seventh.turn}턴에는 점수를 먹지 않았지만 차이가 ${ra(gapText(seventh))} 나쁜 수예요.`,
       ],
       table: turnsTable([third, seventh]),
     },

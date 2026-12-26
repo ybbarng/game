@@ -16,7 +16,7 @@ import type {
   PictureRow,
   Quiz,
 } from "@/hwatu/learn/card-lessons";
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic } from "@/lib/josa";
 
 import {
   engineScores,
@@ -120,7 +120,7 @@ function yakRules(say: Say): string[] {
     "약을 이루면 나머지 사람 **한 사람마다** 약 점수만큼 받아요. 나머지 사람은 약을 이룬 사람을 뺀 모두라서, 같이 하는 사람이 많을수록 많이 받아요.",
     "그래서 남이 약을 이루면 나는 그 약 점수를 내요. 내가 내는 것은 그 약 점수 하나뿐이고, 나머지 사람도 저마다 같은 만큼 내요.",
     "약을 이룬 카드도 카드 점수는 그대로 세요. 한 사람이 약을 여럿 이루면 모두 받아요.",
-    `민화투 옵션 화면에서 약 규칙을 바꿀 수 있어요. 따로 바꾸지 않은 규칙을 **${BASIC_RULES}**이라고 하고, 이 단원 문제는 모두 기본 규칙으로 세요. 기본 규칙에서 약은 아래 것뿐이에요. 다른 달 카드를 모두 먹어도 약이 아니에요.`,
+    `민화투 옵션 화면에서 약 규칙을 바꿀 수 있어요. 따로 바꾸지 않은 규칙을 ${ra(`**${BASIC_RULES}**`)}고 하고, 이 단원 문제는 모두 기본 규칙으로 세요. 기본 규칙에서 약은 아래 것뿐이에요. 다른 달 카드를 모두 먹어도 약이 아니에요.`,
     `기본 규칙에서 ${name("choyak")}·${name("pungyak")}·${topic(name("biyak"))} ${copula(say(ruleFact.yakValue("choyak", "pungyak", "biyak")))}.`,
     `${name("hongdan")}·${topic(name("cheongdan"))} ${copula(say(ruleFact.yakValue("hongdan", "cheongdan")))}.`,
     `기본 규칙에서 ${topic(name("chodan"))} 약이고 ${copula(say(ruleFact.yakValue("chodan")))}. ${topic(name("saodong"))} 기본 규칙에서 약이 아니에요.`,
