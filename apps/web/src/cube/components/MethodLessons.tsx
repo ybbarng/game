@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { cn } from "@/lib/cn";
 import { courseLabel } from "../learn/course-method";
 import { beforeCourses, findLesson } from "../learn/courses";
@@ -70,7 +71,7 @@ export function LessonRow({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm" data-lesson-title>
-            <KeepJosa text={l.title} />
+            <KeepName text={l.title} />
           </span>
           <span className="break-keep text-[11px] text-white/50">
             <KeepJosa text={l.summary} />

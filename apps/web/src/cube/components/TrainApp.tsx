@@ -4,7 +4,7 @@ import { applyMove, type CubeMove, invertMove } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { LiveBox } from "@/components/LiveBox";
 import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
@@ -452,7 +452,7 @@ function TrainAppMain() {
                 </div>
                 <p className="text-sm text-white/70">
                   <b className="text-white">
-                    <KeepJosa text={cur.c.name} />
+                    <KeepName text={cur.c.name} />
                   </b>
                   {NAME_DOT}목표: {GOALS[cur.t.goal]}
                 </p>
@@ -621,7 +621,7 @@ function TrainAppMain() {
                           />
                         )}
                         <span className="min-w-0 flex-1 break-keep text-xs wrap-anywhere">
-                          <KeepJosa text={c.name} />
+                          <KeepName text={c.name} />
                         </span>
                         <span className="w-12 text-right font-mono text-xs tabular-nums">
                           {formatMs(s?.best ?? undefined)}
@@ -771,7 +771,7 @@ function MineList({
                 )}
               />
               <span className="min-w-0 flex-1 break-keep text-xs wrap-anywhere">
-                <KeepJosa text={c.name} />
+                <KeepName text={c.name} />
               </span>
               <span className="w-8 text-right font-mono text-xs tabular-nums">
                 {s?.streak ?? 0}

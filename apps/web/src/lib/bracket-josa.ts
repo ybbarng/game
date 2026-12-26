@@ -124,6 +124,15 @@ export function openBracketRanges(text: string): [number, number][] {
 }
 
 /**
+ * 이름 끝에 붙은, 빈칸이 든 괄호 풀이의 첫 자리(「뒤 살짝 보기(누르는 동안)」의 「(」, 없으면 -1). 이름만 놓이는 칸
+ * (`KeepName`)은 문장과 달리 이 앞에서 줄을 바꿀 수 있다(2026-12-26 HQ 정함). 앱 `TextWrap.noteStart`와 같다
+ */
+export function nameNoteAt(name: string): number {
+  const m = /\S(\([^()]*\s[^()]*\))$/.exec(name);
+  return m ? m.index + 1 : -1;
+}
+
+/**
  * 가운뎃점 「·」를 앞 조각과 묶을 자리 [시작, 끝)들(2026-12-09 「제철 하늘 / ·달의 길」).
  * `break-keep`도 한글·닫는 괄호·칩 같은 한 덩이 요소와 「·」 사이는 앞뒤 모두 끊을 수 있는 자리로 본다(Chrome으로 잼,
  * 「더블 / ·소행성대」, 「더블· / 소행성대」. 숫자·영문끼리 「1·2」, 「ABC·DEF」는 끊지 않는다). 줄 첫머리에 「·」가
