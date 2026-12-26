@@ -86,4 +86,36 @@ describe("별 따기 기술 쪽 낱말", () => {
       messages.filter((m) => !/(니다|\))\.$/.test(m) && !joined.test(m)),
     ).toEqual([]);
   });
+
+  it("장부 검사 문구는 저마다 그 문구가 가리키는 항목에 실린다", () => {
+    // 위에서부터 처음 맞는 것. `${label}`로 시작하는 문장은 별명이다
+    const itemOf: [RegExp, string][] = [
+      [/^등록 /, "registration"],
+      [/^(별명 |\$\{label\})/, "nickname"],
+      [/^소속 증서/, "qualification"],
+      [/앵커/, "anchor"],
+      [/기록 해시|회차 번호가|기록 형식/, "chain"],
+      [/작업 증명/, "pow"],
+      [/머클 루트|예측 수가/, "merkle"],
+      [/^예측서 /, "ticket"],
+      [/^봉인 시각 증거/, "seal-time"],
+      [/^무효|무효여야|무효로/, "void"],
+      [/drand/, "drand"],
+      [/빛난 별|입상자 목록/, "draw"],
+    ];
+    const src =
+      Object.entries(CORE_CHECKS).find(([path]) =>
+        path.endsWith("/verify.ts"),
+      )?.[1] ?? "";
+    const problems = [
+      ...src.matchAll(/fail\(\s*"([a-z-]+)",\s*(["`])([\s\S]*?)\2/g),
+    ].map((m) => ({ item: m[1], message: m[3] ?? "" }));
+    expect(problems.length).toBeGreaterThan(30);
+    expect(
+      problems.map((p) => ({
+        ...p,
+        item: itemOf.find(([re]) => re.test(p.message))?.[1],
+      })),
+    ).toEqual(problems);
+  });
 });
