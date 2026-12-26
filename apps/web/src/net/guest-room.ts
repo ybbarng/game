@@ -782,6 +782,8 @@ export class GuestRoom<
   /** 내가 아직 시작하지 않은 다음 게임의 멘탈 포커 메시지(다른 참가자가 먼저 시작했다). 시작하면 넣는다 */
   private readonly futureFair: HeldFair[] = [];
   seat: number | null = null;
+  /** 마지막 환영이 알려 준 자리. 하던 게임의 자리(`seatInGame`)와 다르면 다음 게임부터 여기에 앉는다 */
+  private nextSeat: number | null = null;
   token: string | null;
   lobby: LobbyState | null = null;
   match: RemoteMatch<View, ActionT, Event> | null = null;
@@ -2944,6 +2946,7 @@ export class GuestRoom<
         }
         this.claims?.hostBack();
         this.seat = seat ?? message.seat;
+        this.nextSeat = message.seat;
         if (message.token !== this.token) this.takeNewSeat();
         this.token = message.token;
         this.tellSeat();
@@ -3509,6 +3512,7 @@ export class GuestRoom<
    * 들은 약속, `startFacts`)은 부르는 쪽이 정한다
    */
   private clearGame(): void {
+    this.seat = this.nextSeat;
     this.everDisconnected = false;
     this.reloaded = false;
     this.lostMoves = null;
