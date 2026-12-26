@@ -231,6 +231,8 @@ export class KeyReleases {
   constructor(
     saved: readonly KeyRelease[] | undefined,
     private readonly onAdd: () => void,
+    /** 판 하나에서 몇 장만 낸 화면을 남기는 수(`add`). 게임마다 정직한 방에서 잰 수에 여유를 둔다 */
+    private readonly somePerRound = Number.POSITIVE_INFINITY,
   ) {
     this.kept = [...(saved ?? [])];
     for (const item of this.kept) this.reach(item.view);
@@ -299,7 +301,13 @@ export class KeyReleases {
    * 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
    */
   add(round: number, all: boolean, end: EndPromise | null = null): boolean {
-    return this.latest !== null && this.keep(this.latest, round, all, end);
+    const view = this.latest;
+    if (view === null) return false;
+    if (!all && !this.knows(view, round, false)) {
+      const here = this.kept.filter((r) => !r.all && r.round === round);
+      if (here.length >= this.somePerRound) return false;
+    }
+    return this.keep(view, round, all, end);
   }
 
   /**

@@ -221,6 +221,18 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     expect(kept.addSome(1, { ...NEAR, turn: 0 })).toBe(true);
   });
 
+  it("화면을 믿고 몇 장을 내는 것은 판마다 정한 수까지만 남기고, 같은 화면이나 다른 판은 낸다", () => {
+    const kept = new KeyReleases(undefined, () => {}, 2);
+    const at = (turn: number, round = 1) => {
+      kept.receive({ ...NEAR, roundNumber: round, turn });
+      return kept.add(round, false);
+    };
+    expect([at(0), at(1), at(2)]).toEqual([true, true, false]);
+    expect(at(1)).toBe(true);
+    expect(at(3, 2)).toBe(true);
+    expect(kept.items).toHaveLength(3);
+  });
+
   it("모두 낼 때 받은 약속은 그 뒤에 몇 장을 더 내도 남는다", () => {
     const kept = new KeyReleases(undefined, () => {});
     expect(kept.lastPromise).toBeNull();

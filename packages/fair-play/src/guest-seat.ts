@@ -122,8 +122,13 @@ export interface ToldQuery {
 
 /** 기록 한 자리에서 답하는 물음 수. 정직한 방장은 한 번 묻고, 끊겼다 이어질 때만 다시 묻는다 */
 const TOLD_AT_ONCE = 20;
-/** 물음의 크기(JSON 글자 수). 정직한 물음은 60자쯤이다 */
-const MAX_QUERY_CHARS = 200;
+/** 물음과 거기 딸린 방장의 약속을 합친 크기(JSON 글자 수). 정직한 것은 합쳐 150자가 안 된다 */
+const MAX_QUERY_CHARS = 300;
+
+/** 판 하나에서 카드 몇 장만 연 화면을 남기는 수. 정직한 방에서 2마는 고르기마다 하나씩 25개까지, 나머지는 하나였다 */
+function someLimit(players: number): number {
+  return players === 2 ? 40 : 8;
+}
 
 export class FairGuestSeat {
   readonly seat: number;
@@ -204,8 +209,10 @@ export class FairGuestSeat {
     this.rules = options.rules;
     this.guests = new Set(options.guestSeats);
     this.clock = options.clock ?? realClock;
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      someLimit(options.rules.playerCount),
     );
     this.device = new FairDevice({
       id: options.seat,
@@ -550,15 +557,31 @@ export class FairGuestSeat {
   private tell(id: string, at: number): boolean {
     const asked = this.queries.get(id);
     if (!asked) return true;
-    const { query, by } = asked;
-    // 같은 자리에서 같은 물음이면 앞서 남긴 것으로 다시 답한다
-    const same = JSON.stringify(query);
-    if (this.told.some((t) => t.at === at && JSON.stringify(t.query) === same))
+    // 받은 물음과 약속은 쓰는 칸만 옮긴다
+    const query = readQuery(asked.query);
+    if (!query) return false;
+    const by = asked.by && {
+      at: asked.by.at,
+      seat: asked.by.seat,
+      action: asked.by.action,
+    };
+    const host = this.hostLink();
+    const told = { query, at, by, host };
+    // 같은 자리에서 물음·약속·방장까지 같으면 앞서 남긴 것으로 다시 답한다
+    const same = JSON.stringify([query, by, host]);
+    if (
+      this.told.some(
+        (t) => t.at === at && JSON.stringify([t.query, t.by, t.host]) === same,
+      )
+    )
       return true;
     const here = this.told.filter((t) => t.at === at).length;
-    if (here >= TOLD_AT_ONCE || JSON.stringify(query).length > MAX_QUERY_CHARS)
+    if (
+      here >= TOLD_AT_ONCE ||
+      JSON.stringify([query, by]).length > MAX_QUERY_CHARS
+    )
       return false;
-    this.told.push({ query, at, by, host: this.hostLink() });
+    this.told.push(told);
     this.options.onRelease?.();
     return true;
   }

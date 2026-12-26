@@ -82,6 +82,9 @@ export interface HeartsScreen extends ScreenAt<Phase> {
   direction: PassDirection;
 }
 
+/** 판 하나에서 카드 몇 장만 연 화면을 남기는 수 */
+const PASS_RELEASES = 8;
+
 const WRONG_DIRECTION = "방장이 카드를 넘기는 방향을 규칙과 다르게 알렸어요.";
 const PASSED_OTHERS = "방장이 내가 넘긴 카드를 다르게 알렸어요.";
 
@@ -893,8 +896,11 @@ export class HeartsGuestSeat {
     this.seat = options.seat;
     this.rules = options.rules;
     this.guests = new Set(options.guestSeats);
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    // 판마다 넘길 때 한 번 몇 장만 연다(정직한 방에서 한 판에 하나였다)
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      PASS_RELEASES,
     );
     this.device = new FairDevice({
       id: options.seat,
