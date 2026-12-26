@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 내가 끊긴 동안 컴퓨터만 둔 판(`stoodIn`)이 내 기록 화면에서 승패로만 세어지는지 본다
+// 내가 끊긴 동안 컴퓨터만 둔 판(`stoodIn`)이 내 기록 화면에서 결과로만 세어지는지 본다
 import { GALAXY_EDITION } from "@game/galaxy-engine";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
@@ -258,19 +258,41 @@ it.each([
 );
 
 it.each([
-  ["mighty", "♠ 마이티", mighty, "게임 1등", "게임 1등0%0/1게임"],
-  ["hearts", "♥ 하트", hearts, "게임 승률", "게임 승률0%0/1게임"],
-  ["minhwatu", "🎴 민화투", minhwatu, "게임 1등", "게임 1등0%0승 / 1게임"],
+  [
+    "mighty",
+    "♠ 마이티",
+    mighty,
+    "게임 1등",
+    [
+      "게임 1등0%0/1게임",
+      "번 돈—한 판 최고 —",
+      "가장 크게 잃은 판 — · 가장 긴 연승 0판 · 지금 0연승",
+    ],
+  ],
+  [
+    "hearts",
+    "♥ 하트",
+    hearts,
+    "게임 승률",
+    ["게임 승률0%0/1게임", "판 평균 점수—"],
+  ],
+  [
+    "minhwatu",
+    "🎴 민화투",
+    minhwatu,
+    "게임 1등",
+    ["게임 1등0%0승 / 1게임", "판 평균 점수—0판", "판 1등—0판"],
+  ],
   [
     "nyrongppong",
     "🎴 나이롱뽕",
     nyrongppong,
     "게임 1등",
-    "게임 1등0%1게임 가운데 0번",
+    ["게임 1등0%1게임 가운데 0번", "판 평균 점수—"],
   ],
 ] as const)(
-  "%s: 고른 기간에 판 기록 없이 끝낸 게임만 있어도 게임 성적이 보인다",
-  async (game, tab, old, label, text) => {
+  "%s: 고른 기간에 판 기록 없이 끝낸 게임만 있으면 게임 성적이 보이고 판에서 잰 값은 「—」다",
+  async (game, tab, old, label, shown) => {
     addRound({ id: "online:old:1", game, at: 0, mode: "online", data: old });
     addGame({
       id: "online:a",
@@ -284,7 +306,10 @@ it.each([
     fireEvent.click(await screen.findByRole("tab", { name: tab }));
     fireEvent.click(screen.getByRole("button", { name: "최근 7일" }));
     await screen.findByText(label);
-    expect(tile(label)).toBe(text);
+    const texts = [...document.querySelectorAll("div, p")].map(
+      (box) => box.textContent,
+    );
+    for (const text of shown) expect(texts).toContain(text);
     expect(screen.queryByText("아직 기록이 없어요")).toBeNull();
   },
 );

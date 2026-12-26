@@ -452,8 +452,8 @@ function MightyStats({ book }: { book: StatsBook }) {
         />
         <StatTile
           label="번 돈"
-          value={signedGrouped(shownMoney(s.money))}
-          sub={`한 판 최고 ${signedGrouped(shownMoney(s.bestRound))}`}
+          value={measured(s, signedGrouped(shownMoney(s.money)))}
+          sub={`한 판 최고 ${measured(s, signedGrouped(shownMoney(s.bestRound)))}`}
         />
         <StatTile
           label="게임 1등"
@@ -535,8 +535,9 @@ function MightyStats({ book }: { book: StatsBook }) {
           label="쌓인 돈"
         />
         <p className="text-white/75 text-xs">
-          가장 크게 잃은 판 {signedGrouped(shownMoney(s.worstRound))} · 가장 긴
-          연승 {s.bestStreak}판 ·{" "}
+          가장 크게 잃은 판{" "}
+          {measured(s, signedGrouped(shownMoney(s.worstRound)))} · 가장 긴 연승{" "}
+          {s.bestStreak}판 ·{" "}
           {s.streak >= 0 ? `지금 ${s.streak}연승` : `지금 ${-s.streak}연패`}
         </p>
       </Card>
