@@ -17,7 +17,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import LIVE from "./fixtures/live-ledger-2026-10-30.json";
-import { main, timedFetch } from "./main";
+import { type Io, main, timedFetch } from "./main";
 
 /**
  * 2026-10-30 시험 서버(https://game.byb.kr/stardraw-api)에서 받아 둔 공개 장부와 앵커 저장소 파일.
@@ -53,14 +53,18 @@ function fakeFetch(
   }) as typeof fetch;
 }
 
-async function run(argv: string[], fetch: typeof globalThis.fetch) {
+async function run(
+  argv: string[],
+  fetch: typeof globalThis.fetch,
+  progress: Io["progress"] = null,
+) {
   const out: string[] = [];
   const err: string[] = [];
   const code = await main(argv, {
     fetch,
     print: (t) => out.push(t),
     error: (t) => err.push(t),
-    progress: null,
+    progress,
     env: {},
   });
   return { code, out: out.join("\n"), err: err.join("\n") };
@@ -89,6 +93,22 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     expect(out).toContain("[관인 내력]");
     expect(out).toContain("결과: 모든 확인을 통과했습니다");
     expect(code).toBe(0);
+  });
+
+  it("받는 중과 검사하는 중을 차례로 알리고, 결과 글은 알리지 않을 때와 같다", async () => {
+    const seen: string[] = [];
+    const watched = (argv: string[]) => {
+      seen.length = 0;
+      return run(argv, fakeFetch(), (label) => (done, total) => {
+        seen.push(`${label} ${done}/${total}`);
+      });
+    };
+    expect(await watched([BASE])).toEqual(await run([BASE], fakeFetch()));
+    expect(seen).toEqual(["장부 받는 중 1/1", "검사하는 중 1/1"]);
+    expect(await watched([BASE, "--json"])).toEqual(
+      await run([BASE, "--json"], fakeFetch()),
+    );
+    expect(seen).toEqual([]);
   });
 
   it("받아 둔 장부에는 응모권·열쇠 등록이 없어, 원시 열쇠를 받지 않는 규칙으로 바꿔도 걸리는 기록이 없다(docs/36 11-11)", () => {

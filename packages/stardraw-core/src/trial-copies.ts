@@ -1,4 +1,5 @@
 import { ledgerId } from "./anchor";
+import { breather } from "./breathe";
 import {
   EARLY_SEAL_MARGIN,
   earlySealDeadline,
@@ -36,9 +37,6 @@ export const TRIAL_COPIES_LABEL =
 const FIRST_COPIED_ROUND: Readonly<Record<string, number>> = {
   "28feeb25161a295d": 91,
 };
-
-/** 이만큼 해시를 셀 때마다 화면에 차례를 넘긴다(회차가 수천이면 느린 휴대폰 화면이 멈춘다) */
-const HASHES_AT_ONCE = 100;
 
 export interface TrialCopiesOptions {
   archive: CopyArchive;
@@ -92,9 +90,9 @@ export async function trialCopiesItem(
   const absent: RoundRecord[] = [];
   const changed: { record: RoundRecord; seal: PublicSealFile; blob: string }[] =
     [];
-  for (const [i, { record, seal }] of rounds.entries()) {
-    if (i % HASHES_AT_ONCE === HASHES_AT_ONCE - 1)
-      await new Promise((resolve) => setTimeout(resolve, 0));
+  const breathe = breather();
+  for (const { record, seal } of rounds) {
+    await breathe();
     const blob = listed.get(record.round);
     if (blob === undefined) {
       const due = earlySealDeadline(schedule, record.round) + EARLY_SEAL_MARGIN;
