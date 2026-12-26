@@ -1558,6 +1558,8 @@ export class FairDevice {
       if (device === this.id || ctx.published.has(slot)) continue;
       // 나눠 줄 때 내가 받은 자리다. 하트에서 남에게 넘겨도 내 열쇠는 받는 사람에게만 준다(`handover`).
       if (ctx.dealtToMe.has(slot)) continue;
+      // 내가 연 카드의 값은 카드를 내거나 판이 끝날 때 낸다.
+      if (ctx.mine.has(slot)) continue;
       // 하트에서 넘겨받은 자리는 이제 내 자리다. 새로고침 뒤 처음 나눈 주인으로 다시 처리해도 내 열쇠는 이미 냈다.
       if (ctx.party.mySlots.has(slot)) continue;
       mine.push([slot, ctx.party.revealKey(slot, "deal")]);
