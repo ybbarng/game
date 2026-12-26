@@ -12,8 +12,10 @@ import {
   anchorBranch,
   anchorPath,
   type BeaconVerifier,
+  decodeRecord,
   entrantId,
   findGitHubLedger,
+  fromBase64Url,
   GENESIS_ANCHOR_PATH,
   genesisHash,
   loadPublicLedger,
@@ -178,9 +180,19 @@ export async function restoreFromAnchor(
 
   // 원본보다 앞선 장부가 있으면 그것을 써야 한다(같은 회차를 다른 내용으로 다시 닫지 않게)
   const served = readHead(o.ledgerDir);
+  // 앵커와 어긋난 채 이어 간 서버의 폴더는 원본이 아니다. 겹치는 마지막 회차의 기록으로 가른다
+  if (served && served.rounds > 0) {
+    const last = Math.min(served.rounds, n);
+    const record = ledger.records[last - 1];
+    const hash = servedRecordHash(o.ledgerDir, last);
+    if (record && hash && hash !== toHex(recordHash(record)))
+      throw new Error(
+        `공개 장부 폴더(${o.ledgerDir})의 ${last}회차 기록이 원본과 다르다. 앵커가 어긋나 멈춘 서버의 폴더면 원본으로 쓰지 않는다. deploy/stardraw/README.md 「백업과 되살리기」의 되살리기 4번대로 DB와 함께 옆으로 옮기고 다시 한다`,
+      );
+  }
   if (served && served.rounds > n)
     throw new Error(
-      `공개 장부 폴더(${o.ledgerDir})가 ${served.rounds}회차까지로 원본(${n}회차)보다 앞선다. 그 폴더를 원본으로 쓴다`,
+      `공개 장부 폴더(${o.ledgerDir})가 ${served.rounds}회차까지로 원본(${n}회차)보다 앞선다. 그 폴더를 원본으로 쓴다(앵커가 어긋나 멈춘 서버의 폴더면 쓰지 않고 deploy/stardraw/README.md의 되살리기 4번을 따른다)`,
     );
 
   const report = await verifyLedger(
@@ -251,6 +263,18 @@ function checkShape(ledger: PublicLedger): void {
 function readHead(dir: string): HeadFile | null {
   try {
     return JSON.parse(readFileSync(join(dir, "head.json"), "utf8")) as HeadFile;
+  } catch {
+    return null;
+  }
+}
+
+/** 공개 장부 폴더에 있는 그 회차 기록의 해시. 파일이 없거나 읽을 수 없으면 null */
+function servedRecordHash(dir: string, round: number): string | null {
+  try {
+    const file = JSON.parse(
+      readFileSync(join(dir, "rounds", `${pad(round)}.json`), "utf8"),
+    ) as { record: string };
+    return toHex(recordHash(decodeRecord(fromBase64Url(file.record))));
   } catch {
     return null;
   }

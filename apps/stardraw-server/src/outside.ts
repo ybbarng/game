@@ -77,6 +77,8 @@ export interface RootLog {
     digest: Uint8Array,
     options?: { lastChance?: boolean },
   ): Promise<LogResult | null>;
+  /** 바깥에 묻지 않고, 모자라서 들고만 있던 것으로 봉인한다. 들고 있는 것이 없으면 null */
+  held(digest: Uint8Array): LogResult | null;
   /** 전에 받아 둔 증명이 이 봉인 값의 것이고, 적힌 시각까지 검사기의 유효 회차 기준을 지키는지 */
   verify(digest: Uint8Array, result: LogResult): Promise<boolean>;
 }
@@ -89,6 +91,9 @@ export class LocalRootLog implements RootLog {
       loggedAt: this.nowSeconds(),
       proof: { kind: "local", digest: toHex(digest) },
     };
+  }
+  held(): null {
+    return null;
   }
   async verify(digest: Uint8Array, { proof }: LogResult): Promise<boolean> {
     const local = proof as { kind?: string; digest?: string } | null;
@@ -119,6 +124,10 @@ export class RekorRootLog implements RootLog {
     if (!log)
       throw new Error(`공개 열쇠를 고정해 두지 않은 Rekor 주소: ${urlOrLog}`);
     this.rekor = log;
+  }
+
+  held(): null {
+    return null;
   }
 
   async log(digest: Uint8Array): Promise<LogResult | null> {
@@ -247,6 +256,20 @@ export class TsaRootLog implements RootLog {
         );
       return null;
     }
+    return this.seal(key, got);
+  }
+
+  held(digest: Uint8Array): LogResult | null {
+    const key = toHex(digest);
+    const got = [...(this.pending.get(key)?.got.values() ?? [])];
+    return got.length > 0 ? this.seal(key, got) : null;
+  }
+
+  /** 받은 토큰으로 증명을 만들고, 들고 있던 것은 잊는다 */
+  private seal(
+    key: string,
+    got: readonly { tsa: string; genTime: number; token: Uint8Array }[],
+  ): LogResult {
     if (got.length < this.minValid)
       this.warn(
         `기한이 다 돼 시각 인증 ${got.length}곳으로 봉인한다(최소 ${this.minValid}곳, 검사에서 「주의」)`,
@@ -334,18 +357,25 @@ export class EarlySealExists extends Error {
   }
 }
 
+/** 남기려는 앵커와 다른 내용의 앵커가 이미 있다. 다시 보내도 같다(장부와 앵커가 어긋난 것이라 사람이 봐야 한다) */
+export class AnchorExists extends Error {
+  constructor(branch: string, path: string) {
+    super(`앵커 파일이 이미 다른 내용으로 있다: ${branch}/${path}`);
+  }
+}
+
 export interface Anchor {
   /**
    * 회차 기록 해시를 바깥에 남긴다(브랜치는 회차의 단계로: 시험 trial, 정식 main).
    * files를 주면 그 회차의 장부 JSON 사본을 같은 커밋에 함께 올린다(docs/36 11-16).
-   * 실패하면 던진다(엔진이 나중에 다시 시도하고, 회차 진행은 멈추지 않는다)
+   * 다른 내용의 앵커가 이미 있으면 `AnchorExists`, 그 밖에 실패하면 다른 오류를 던진다(회차 진행은 멈추지 않는다)
    */
   anchor(
     entry: AnchorEntry,
     branch: string,
     files?: readonly RepoFile[],
   ): Promise<void>;
-  /** 장부를 처음 만들 때 처음 일정표를 main의 genesis.txt로 남긴다. 다른 장부가 이미 있으면 던진다 */
+  /** 장부를 처음 만들 때 처음 일정표를 main의 genesis.txt로 남긴다. 다른 장부가 이미 있으면 `AnchorExists` */
   anchorGenesis(genesis: Schedule): Promise<void>;
   /** 지난 회차의 장부 JSON 사본을 커밋 하나로 올린다(이미 같은 내용이면 커밋하지 않는다). 실패하면 던진다 */
   mirror(
@@ -420,7 +450,7 @@ export class GitHubAnchor implements Anchor {
     const existing = await this.getText(path, branch);
     if (existing !== null) {
       if (existing === text) return;
-      throw new Error(`앵커 파일이 이미 다른 내용으로 있다: ${branch}/${path}`);
+      throw new AnchorExists(branch, path);
     }
     await this.commit(branch, [{ path, text }, ...files], message);
   }
@@ -587,10 +617,7 @@ export class GitHubAnchor implements Anchor {
     if (res.status === 422 || res.status === 409) {
       const existing = await this.getText(path, branch);
       if (existing === text) return;
-      if (existing !== null)
-        throw new Error(
-          `앵커 파일이 이미 다른 내용으로 있다: ${branch}/${path}`,
-        );
+      if (existing !== null) throw new AnchorExists(branch, path);
     }
     throw new Error(`앵커 실패: HTTP ${res.status}`);
   }
