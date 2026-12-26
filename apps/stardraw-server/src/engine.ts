@@ -1145,6 +1145,7 @@ export class StardrawServer {
             ? this.o.rootLog.held(digest)
             : // 기한 30초 전부터는 시각 인증을 최소 수만큼 못 채워도 받은 만큼으로 봉인한다(D8)
               await this.o.rootLog.log(digest, {
+                closesAt,
                 lastChance: now >= closesAt + this.o.sealDeadline - 30,
               });
       if (!token && now < closesAt + this.o.sealDeadline) return; // 다음 번에 다시
@@ -1218,6 +1219,7 @@ export class StardrawServer {
     this.sealingFrom = Math.max(this.sealingFrom, ahead);
     const digest = sealDigest(this.sealParts(ahead));
     const logged = await this.o.rootLog.log(digest, {
+      closesAt,
       lastChance: now >= closesAt + this.o.sealDeadline - 30,
     });
     if (logged) this.aheadTokens.set(ahead, { digest: toHex(digest), logged });
@@ -1355,6 +1357,7 @@ export class StardrawServer {
       const tokenDeadline = closesAt + this.o.sealDeadline;
       if (now < tokenDeadline && now < deadline) {
         const logged = await this.o.rootLog.log(digest, {
+          closesAt,
           lastChance: now >= tokenDeadline - 30,
         });
         if (!logged) return false;

@@ -30,6 +30,7 @@ import {
   player,
   type Rig,
   readLedger,
+  SCHEDULE,
   TEST_POW,
 } from "./testing";
 
@@ -57,9 +58,10 @@ const tempDir = () => {
 };
 
 /** 3회차를 닫은 장부(두 사람이 1·2회차에 응모)와 그 앵커 저장소 */
-async function closedLedger() {
+async function closedLedger(schedule = SCHEDULE) {
   const gh = new FakeGitHub();
   const rig = await makeRig({
+    schedule,
     anchor: new GitHubAnchor(REPO, "test-token", gh.fetch),
   });
   rigs.push(rig);
@@ -86,8 +88,31 @@ function cloneOf(gh: FakeGitHub): string {
   return root;
 }
 
-const restoreInto = (from: string, dir: string) =>
+const offline = (async () => {
+  throw new Error("연결 없음");
+}) as unknown as typeof fetch;
+
+/** 앵커 저장소의 raw 주소(main 브랜치) */
+const rawOf = (gh: FakeGitHub): typeof fetch =>
+  (async (input: string | URL | Request) => {
+    const prefix = `https://raw.githubusercontent.com/${REPO}/main/`;
+    const url = String(input);
+    const text = url.startsWith(prefix)
+      ? gh.text("main", url.slice(prefix.length))
+      : undefined;
+    return text === undefined
+      ? new Response("없음", { status: 404 })
+      : new Response(text);
+  }) as typeof fetch;
+
+const restoreInto = (
+  from: string,
+  dir: string,
+  options: { fetch?: typeof fetch; log?: (message: string) => void } = {},
+) =>
   restoreFromAnchor({
+    fetch: offline,
+    ...options,
     from,
     out: join(dir, "stardraw.sqlite"),
     ledgerDir: join(dir, "ledger"),
@@ -154,10 +179,51 @@ describe("앵커 저장소 폴더에서 다시 세우기", () => {
 
 describe("서버의 공개 장부 폴더에서 다시 세우기(DB만 잃음)", () => {
   it("공개 장부 폴더를 원본으로 같은 끝 해시가 된다", async () => {
-    const { rig } = await closedLedger();
+    const { gh, rig } = await closedLedger();
     const dir = tempDir();
-    const result = await restoreInto(join(rig.dir, "ledger"), dir);
+    const logs: string[] = [];
+    const result = await restoreInto(join(rig.dir, "ledger"), dir, {
+      fetch: rawOf(gh),
+      log: (message) => logs.push(message),
+    });
     expect(result.head).toBe(readLedger(rig.dir).head.head);
+    expect(logs.filter((l) => l.includes("확인하지 못했다"))).toEqual([]);
+  });
+
+  it("앵커를 읽지 못하면 막지 않고, 견주지 못했다고 알린다", async () => {
+    const { rig } = await closedLedger();
+    const logs: string[] = [];
+    const result = await restoreInto(join(rig.dir, "ledger"), tempDir(), {
+      log: (message) => logs.push(message),
+    });
+    expect(result.rounds).toBe(3);
+    expect(logs).toContain(
+      `앵커를 읽지 못해 이 폴더가 앵커와 맞는지 확인하지 못했다: 앵커 저장소(${REPO})의 genesis.txt를 받지 못했습니다`,
+    );
+  });
+
+  it("앵커가 더 앞서 있으면 거절한다", async () => {
+    const { gh, rig } = await closedLedger();
+    const older = tempDir();
+    cpSync(join(rig.dir, "ledger"), older, { recursive: true });
+    await rig.finish(4);
+    await rig.engine.anchorIdle();
+    await expect(
+      restoreInto(older, tempDir(), { fetch: rawOf(gh) }),
+    ).rejects.toThrow("앵커 저장소가 4회차까지로 이 폴더(3회차)보다 앞선다");
+  });
+
+  it("다른 장부의 앵커 저장소면 거절한다", async () => {
+    const { rig } = await closedLedger();
+    const other = await closedLedger({
+      ...SCHEDULE,
+      entries: SCHEDULE.entries.map((e) => ({ ...e, phase: "live" })),
+    });
+    await expect(
+      restoreInto(join(rig.dir, "ledger"), tempDir(), {
+        fetch: rawOf(other.gh),
+      }),
+    ).rejects.toThrow("새 장부를 만든 서버의 폴더면");
   });
 });
 
@@ -167,6 +233,21 @@ it("DB만 잃어 같은 장부의 공개 장부 폴더가 남아 있어도 앵�
   cpSync(join(rig.dir, "ledger"), join(dir, "ledger"), { recursive: true });
   const result = await restoreInto(cloneOf(gh), dir);
   expect(result.head).toBe(readLedger(rig.dir).head.head);
+});
+
+it("남은 공개 장부 폴더의 회차 파일이 깨졌으면 견주지 못했다고 알리고 이어 간다", async () => {
+  const { gh, rig } = await closedLedger();
+  const dir = tempDir();
+  cpSync(join(rig.dir, "ledger"), join(dir, "ledger"), { recursive: true });
+  writeFileSync(join(dir, "ledger", "rounds", `${pad(3)}.json`), "{");
+  const logs: string[] = [];
+  const result = await restoreInto(cloneOf(gh), dir, {
+    log: (message) => logs.push(message),
+  });
+  expect(result.rounds).toBe(3);
+  expect(logs).toContain(
+    `공개 장부 폴더(${join(dir, "ledger")})의 3회차 기록을 읽지 못해 원본과 같은지 확인하지 못했다`,
+  );
 });
 
 describe("거절", () => {
