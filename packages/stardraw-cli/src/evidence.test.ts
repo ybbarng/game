@@ -7,7 +7,19 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { earlySealPath, ledgerId, type Schedule } from "@game/stardraw-core";
+import {
+  closeRound,
+  earlySealPath,
+  genesisHash,
+  ledgerId,
+  roundTimes,
+  type Schedule,
+  sealDigest,
+  sealImprint,
+  toHex,
+  voidRoundsItem,
+} from "@game/stardraw-core";
+import { FakeTsa } from "@game/stardraw-core/testing";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { folderEarlySealSource, SEEN_FILE, watchOnce } from "./evidence";
@@ -88,6 +100,58 @@ describe("추첨 전 봉인 증거 모으기(watch)", () => {
     // 읽을 수 없게 된 파일은 없는 것으로 넘기지 않는다
     writeFileSync(join(out, "000008.json"), "{");
     expect(await folderEarlySealSource(out)(8)).toEqual(["malformed"]);
+  });
+
+  it("받아 둔 파일이 적은 회차나 봉인 값이 틀려도 무효 회차의 증거로 토큰을 본다", async () => {
+    const schedule: Schedule = {
+      epoch: 1793321700,
+      entries: [
+        {
+          fromRound: 1,
+          length: 3600,
+          closeMargin: 5,
+          powTarget: 2 ** 31,
+          registerPowTarget: 2 ** 31,
+          phase: "trial",
+        },
+      ],
+    };
+    const voided = closeRound({
+      schedule,
+      round: 1,
+      prev: genesisHash(schedule),
+      tickets: [],
+      rootLoggedAt: 0,
+      beacon: null,
+    });
+    const genTime = roundTimes(schedule, 1).closesAt + 10;
+    const tsa = new FakeTsa("tsa-a", () => genTime);
+    const token = Buffer.from(
+      tsa.stamp(sealImprint(sealDigest(voided)), genTime),
+    ).toString("base64");
+    const file = {
+      v: 1,
+      round: 1,
+      digest: toHex(sealDigest(voided)),
+      loggedAt: genTime,
+      log: { kind: "tsa", tokens: [{ tsa: "tsa-a", genTime, token }] },
+    };
+    const out = mkdtempSync(join(tmpdir(), "stardraw-ev-"));
+    dirs.push(out);
+    for (const changed of [{}, { round: 9 }, { digest: "모름" }]) {
+      writeFileSync(
+        join(out, "000001.json"),
+        `${JSON.stringify({ ...file, ...changed })}\n`,
+      );
+      const item = await voidRoundsItem([voided], [[]], schedule, {
+        earlySeals: folderEarlySealSource(out),
+        tsaAuthorities: [tsa.authority],
+      });
+      expect([item.status, item.detail], JSON.stringify(changed)).toEqual([
+        "fail",
+        "1회: 결과 결정 전에 찍힌 맞는 시각 인증이 있는데 무효로 닫혔습니다. / 무효 1회: 1",
+      ]);
+    }
   });
 });
 
