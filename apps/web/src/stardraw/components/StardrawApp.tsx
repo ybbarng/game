@@ -1611,17 +1611,12 @@ function ShareTicket({
   );
 }
 
-export function DrawFor({
-  services,
-  status,
-  round,
-  mine,
-  seen,
-  onEnter,
-  onSkip,
-  onHome,
-  guide,
-}: {
+/** 회차마다 새로 시작한다: 앞 회차를 다 본 것이 다음 회차로 넘어가지 않게(docs/36 11-82) */
+export function DrawFor(props: DrawForProps) {
+  return <DrawRound key={props.round} {...props} />;
+}
+
+interface DrawForProps {
   services: Services;
   status: LedgerStatus;
   round: number;
@@ -1638,7 +1633,19 @@ export function DrawFor({
   onSkip: (() => Promise<void>) | null;
   /** 메뉴 줄이 없는 휴대폰: 머리 줄 왼쪽 「홈」(이 화면의 하나뿐인 출구). PC는 위쪽 메뉴 줄이 있어 넘기지 않는다 */
   onHome?: (() => void) | undefined;
-}) {
+}
+
+function DrawRound({
+  services,
+  status,
+  round,
+  mine,
+  seen,
+  onEnter,
+  onSkip,
+  onHome,
+  guide,
+}: DrawForProps) {
   const record = services.ledger.record(round);
   const [replays, setReplays] = useState(0);
   /** 이 화면에서 결과를 기다리다 들어온 추첨(실시간)이면 건너뛰기를 두지 않는다 */
@@ -1654,13 +1661,10 @@ export function DrawFor({
   /** 화면을 열 때 이미 본 회차였는지. 아니면 `watched`는 방금 이 화면에서 끝까지 봤다는 뜻이다 */
   const [seenBefore] = useState(seen);
   /** 관측지에서 늦게 온 기록의 연출을 보는 중이면 다 보는 때(서버 ms, docs/36 11-81) */
-  const lateShow = useRef({ round, until: 0 });
+  const lateShow = useRef(0);
   const nowMs = status.now * 1000;
   /** 관측지에 있던 사람에게 닫혔다고 알리는 때: 닫히는 때, 늦은 연출을 보는 중이면 다 본 때 */
-  const leaveAt = Math.max(
-    roomClosesAt(services, round),
-    lateShow.current.round === round ? lateShow.current.until : 0,
-  );
+  const leaveAt = Math.max(roomClosesAt(services, round), lateShow.current);
   const showRoom = roomOpen(services, round, status.now)
     ? wasInRoom.current ||
       watched ||
@@ -1676,7 +1680,6 @@ export function DrawFor({
     // 방 머리 줄(「홈」)과 언덕 머리의 사람 수는 방 화면이 그린다
     return (
       <RoomView
-        key={round}
         guide={guide}
         services={services}
         round={round}
@@ -1685,7 +1688,7 @@ export function DrawFor({
         onEnter={onEnter}
         onHome={onHome}
         onLateShow={(until) => {
-          lateShow.current = { round, until };
+          lateShow.current = until;
         }}
         justWatched={watched && !seenBefore}
       />
