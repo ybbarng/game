@@ -263,7 +263,9 @@ describe("관측지가 닫힐 때(docs/36 11-81)", () => {
   it("연결이 끊겨 닫혔다는 소식을 못 들어도 관측지에 오래 남지 않는다", async () => {
     const room = watch(drawAt(1) + 5, { tells: false });
     expect(await room.to(closes - 1)).toBe("관측지");
-    expect(await room.to(closes + 10)).toBe("관측 다시 보기");
+    // 초읽기 5초에 여유 4초
+    expect(await room.to(closes + 8)).toBe("관측지");
+    expect(await room.to(closes + 9)).toBe("관측 다시 보기");
   });
 
   it("닫힌 뒤에 들어온 사람에게는 관측지를 보이지 않는다", () => {

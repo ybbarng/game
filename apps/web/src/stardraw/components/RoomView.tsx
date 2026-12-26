@@ -50,6 +50,7 @@ import {
   nonceExpired,
   ROOM_TEXT_MAX,
   RoomClient,
+  RoomError,
   type RoomEvent,
   type RoomPerson,
   type RoomPicks,
@@ -364,6 +365,12 @@ export function RoomView({
   const [lanterns, setLanterns] = useState<Lantern[]>([]);
   const [sparks, setSparks] = useState<Spark[]>([]);
   const [closed, setClosed] = useState(false);
+  /** 관측지가 닫힌 것을 알았는지. 그 뒤에는 연결을 다시 열지 않는다 */
+  const shut = useRef(false);
+  const shutRoom = () => {
+    shut.current = true;
+    setClosed(true);
+  };
   /** 서버에서 언덕 소식(hello)을 받았는지(받기 전에는 언덕이 비었는지 모른다) */
   const [heard, setHeard] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -577,22 +584,21 @@ export function RoomView({
         );
       } else if (e.type === "cheer") spark(e.kind, e.to);
       else if (e.type === "cheers") cheerBatch(e.meteor, e.twinkle);
-      else if (e.type === "closed") setClosed(true);
+      else if (e.type === "closed") shutRoom();
     };
     const open = () => {
-      if (!alive) return;
+      // 서버는 닫혔다고 알린 뒤 연결을 끝낸다. 끊긴 것이 아니니 다시 연결하지 않는다
+      if (!alive || shut.current) return;
       void client.listen(pass, onEvent, (err) => {
         if (!alive) return;
         if (err && err.status === 401 && pass) {
           setPass(null);
           return;
         }
-        if (
-          err &&
-          (err.status === 409 || err.status === 410 || err.status === 404)
-        ) {
+        // 닫혔다는 소식을 듣기 전에 끊긴 화면이다. 닫혔다는 말은 닫힘 알림이 한다
+        if (err && err.status === 410) return shutRoom();
+        if (err && (err.status === 409 || err.status === 404)) {
           setProblem(err.message);
-          if (err.status === 410) setClosed(true);
           return;
         }
         retry = device.after(2000, open);
@@ -703,6 +709,11 @@ export function RoomView({
   const [sendNote, setSendNote] = useState<string | null>(null);
   /** 앱 안 브라우저에서 패스키 서명이 실패했으면 그 앱 이름(움직임 줄이기: 신분증 제시 틀 없이 바로 실패한다) */
   const [failApp, setFailApp] = useState<string | null>(null);
+  /** 관측지에 낸 요청이 거절된 까닭을 알린다. 관측지가 닫혀서면 닫힘 알림만 띄운다 */
+  const refused = (err: unknown, ...what: [string, string?]) => {
+    if (err instanceof RoomError && err.status === 410) shutRoom();
+    else setSendNote(errorText(err, ...what));
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   /**
    * 말하는 동안 키보드 위에 담기(docs/36 11-61): 입력 칸에 초점이 있고 키보드가 올라온 동안만 관측지를 키보드 위 칸에
@@ -848,7 +859,7 @@ export function RoomView({
         return present((await client.challenge()).nonce);
       })
       .catch((err) => {
-        setSendNote(errorText(err, "언덕에 오르지", "언덕에 오르지 않았어요"));
+        refused(err, "언덕에 오르지", "언덕에 오르지 않았어요");
         setFailApp(inAppFailed(err, navigator.userAgent));
         return null;
       });
@@ -876,7 +887,7 @@ export function RoomView({
       setDraft("");
       setSendNote(null);
     } catch (err) {
-      setSendNote(errorText(err, "말을 보내지"));
+      refused(err, "말을 보내지");
     }
   };
 
@@ -887,12 +898,7 @@ export function RoomView({
       .cheer(pass, kind, to)
       .then(() => setSendNote(null))
       .catch((err) =>
-        setSendNote(
-          errorText(
-            err,
-            kind === "meteor" ? "별똥별을 보내지" : "반짝임을 보내지",
-          ),
-        ),
+        refused(err, kind === "meteor" ? "별똥별을 보내지" : "반짝임을 보내지"),
       );
   };
 
@@ -924,7 +930,7 @@ export function RoomView({
       await client.report(pass, l.id);
       setSendNote("신고했어요.");
     } catch (err) {
-      setSendNote(errorText(err, "신고"));
+      refused(err, "신고");
     }
   };
   const moderate = async (action: "hide" | "kick") => {
@@ -945,12 +951,10 @@ export function RoomView({
         openMenu(m.lantern);
         return;
       }
-      setSendNote(
-        errorText(
-          err,
-          action === "hide" ? "가리지" : "내보내지",
-          "조치하지 않았어요",
-        ),
+      refused(
+        err,
+        action === "hide" ? "가리지" : "내보내지",
+        "조치하지 않았어요",
       );
     }
   };
@@ -1772,9 +1776,9 @@ const ROOM_CLOSED_GO_SECONDS = 5;
 
 /**
  * 닫힌 뒤에도 관측지 화면을 걷지 않고 두는 시간(ms): 닫힘 알림의 초읽기가 다 돌아 접수처로 옮길 때까지. 서버가 1초마다
- * 닫고 알리는 데 걸리는 시간을 더 둔다
+ * 닫고 알리는 데 걸리는 시간과, 장부 시계가 관측지 시계보다 앞서는 만큼을 더 둔다
  */
-export const ROOM_HOLD_MS = (ROOM_CLOSED_GO_SECONDS + 2) * 1000;
+export const ROOM_HOLD_MS = (ROOM_CLOSED_GO_SECONDS + 4) * 1000;
 
 /**
  * 관측지가 닫히면(추첨 7분 뒤) 몇 초 세다가 접수처(다음 회차 예측)로 옮긴다(2026-11-02 사용자).

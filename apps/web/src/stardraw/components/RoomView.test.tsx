@@ -1202,11 +1202,23 @@ describe("늦게 온 기록의 연출", () => {
       },
     } as unknown as Services;
     let tell: (e: object) => void = () => {};
+    let hangUp = () => {};
+    /** 서버가 이 관측지를 닫았는지. 닫힌 뒤의 요청은 모두 410으로 거절한다 */
+    let shut = false;
+    const refused = vi.fn();
+    const clock = new ManualClock();
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (shut) refused();
+      if (shut)
+        return new Response(
+          JSON.stringify({ error: "이 회차 관측지는 닫혔습니다" }),
+          { status: 410 },
+        );
       if (!String(input).endsWith("/events"))
         return new Response("{}", { status: 404 });
       const body = new ReadableStream<Uint8Array>({
         start(c) {
+          hangUp = () => c.close();
           tell = (e) =>
             c.enqueue(
               new TextEncoder().encode(`data: ${JSON.stringify(e)}\n\n`),
@@ -1234,6 +1246,7 @@ describe("늦게 온 기록의 연출", () => {
         ticket={undefined}
         onEnter={() => {}}
         onLateShow={onLateShow}
+        clock={clock}
       />
     );
     const view = render(room());
@@ -1245,9 +1258,15 @@ describe("늦게 온 기록의 연출", () => {
         tell(e);
         await new Promise((r) => setTimeout(r, 0));
       });
+    const settle = () => new Promise((r) => setTimeout(r, 0));
     return {
       find,
       onLateShow,
+      /** 닫힌 뒤에 보내 거절된 요청 */
+      refused,
+      /** 화면에 닫혔다는 말이 몇 번 나오는지 */
+      saysClosed: () =>
+        view.container.textContent?.match(/닫혔습니다/g)?.length ?? 0,
       phase: () =>
         find("[data-room-phase]")?.getAttribute("data-room-phase") ?? null,
       status: () => find("[data-room-phase]")?.textContent,
@@ -1262,7 +1281,32 @@ describe("늦게 온 기록의 연출", () => {
         got = true;
         view.rerender(room());
       },
-      close: () => hear({ type: "closed" }),
+      /**
+       * 서버가 관측지를 닫는다(`room.ts` `tick`): 닫혔다고 알리고 연결을 끝낸 뒤, 다시 온 요청은 거절한다. 화면이 끊긴 연결을
+       * 다시 여는 2초 뒤까지 간다. `told`가 거짓이면 알림을 받기 전에 끊긴 화면이다
+       */
+      close: async ({ told = true } = {}) => {
+        shut = true;
+        await act(async () => {
+          if (told) tell({ type: "closed" });
+          hangUp();
+          await settle();
+        });
+        await act(async () => {
+          clock.advance(2_000);
+          await settle();
+        });
+      },
+      /** 서버가 알리지 않은 채 관측지를 닫았고, 나는 아직 모른 채 말을 보낸다 */
+      sayTooLate: async () => {
+        shut = true;
+        const input = find("[data-room-input]") as HTMLInputElement;
+        fireEvent.change(input, { target: { value: "잘 봤어요" } });
+        await act(async () => {
+          fireEvent.submit(input);
+          await settle();
+        });
+      },
       /** 1등이 지금 말한다 */
       say: (id: string, text: string) =>
         hear({ type: "say", id, from: winner.id, text, at: Date.now() }),
@@ -1385,9 +1429,35 @@ describe("늦게 온 기록의 연출", () => {
     expect(r.onLateShow.mock.calls).toEqual([[drawAt + until]]);
     await r.close();
     r.to(until - 1_000);
-    expect(r.find("[data-room-closed]")).toBeNull();
+    expect(r.saysClosed()).toBe(0);
     r.to(until);
     expect(r.find("[data-room-closed]")).not.toBeNull();
+    expect(r.saysClosed()).toBe(1);
+  });
+
+  it.each([
+    ["닫혔다는 소식을 듣고 연결이 끝난", true],
+    ["소식을 못 듣고 끊겨 다시 연결하다 거절된", false],
+  ])("평소 회차에서 %s 화면은 닫혔다고 한 번만 말한다", async (_, told) => {
+    const r = await open(0);
+    r.to(20_000);
+    r.arrive();
+    r.to(7 * 60_000);
+    expect(r.saysClosed()).toBe(0);
+    await r.close({ told });
+    expect(r.refused).toHaveBeenCalledTimes(told ? 0 : 1);
+    expect(r.find("[data-room-closed]")).not.toBeNull();
+    expect(r.saysClosed()).toBe(1);
+  });
+
+  it("닫힌 줄 모르고 보낸 말이 거절되면 닫혔다고 한 번만 말한다", async () => {
+    const r = await open(0, false, {}, "a");
+    r.to(20_000);
+    r.arrive();
+    r.to(7 * 60_000);
+    await r.sayTooLate();
+    expect(r.find("[data-room-closed]")).not.toBeNull();
+    expect(r.saysClosed()).toBe(1);
   });
 
   it("연출이 끝나고 접수가 열리기 전에는 받기 시작하는 시각을 말하고, 별 고르기를 누를 수 없다", async () => {
