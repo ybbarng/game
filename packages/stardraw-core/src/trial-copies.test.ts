@@ -134,12 +134,18 @@ class FakeArchive implements CopyArchive {
     branch: CopyBranch,
     round: number,
     texts: (string | null)[],
-    date = closesOf(round) + 20,
+    /** 첫 커밋 시각(그 뒤는 1초씩) 또는 커밋마다의 시각 */
+    date: number | number[] = closesOf(round) + 20,
   ) {
+    const dates = Array.isArray(date) ? date : texts.map((_, i) => date + i);
     this.past.set(
       `${branch}/${round}`,
       texts
-        .map((text, i) => ({ sha: `${round}-${i}`, date: date + i, text }))
+        .map((text, i) => ({
+          sha: `${round}-${i}`,
+          date: dates[i] as number,
+          text,
+        }))
         .reverse(),
     );
   }
@@ -428,7 +434,7 @@ describe("무효 회차의 고치거나 지운 사본", () => {
   const checkVoid = async (
     round: number,
     texts: (string | null)[],
-    options: { date?: number; block?: string } = {},
+    options: { date?: number | number[]; block?: string } = {},
   ) => {
     const archive = new FakeArchive();
     const branch = round >= 5 ? "main" : "trial";
@@ -505,8 +511,10 @@ describe("무효 회차의 고치거나 지운 사본", () => {
 
   it("정식 회차는 옛 글이 기한 안에 올랐을 때만 실패다", async () => {
     const texts = [textOf(sealOf(record(6))), null];
-    const at = (date: number) => checkVoid(6, texts, { date });
+    const at = (date: number | number[]) => checkVoid(6, texts, { date });
     expect((await at(deadlineOf(6))).status).toBe("fail");
+    // 옛 커밋의 시각이 늦어도 뒤의 커밋이 기한 안이면 기한 안에 있던 글이다
+    expect((await at([deadlineOf(6) + 9, deadlineOf(6)])).status).toBe("fail");
     expect(await at(deadlineOf(6) + 1)).toEqual({
       status: "warn",
       detail: `${tail(6)} / 관측 전 사본이 기한보다 늦게 올라 규칙대로 무효: 6 / 관측 전 사본을 지운 무효 회차: 6`,
@@ -518,7 +526,7 @@ describe("정식 유효 회차의 고친 사본", () => {
   const checkLive = async (
     texts: string[],
     blocked: string[] = [],
-    date?: number,
+    date?: number | number[],
   ) => {
     const archive = new FakeArchive();
     archive.put("main", 5, texts, date);
@@ -565,6 +573,24 @@ describe("정식 유효 회차의 고친 사본", () => {
       detail:
         "5회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 5-0/early-seals/5.json). / 고치거나 지운 기록이 있는 사본: 5",
     });
+  });
+
+  it("뒤의 커밋이 기한 안이면, 옛 커밋의 시각이 기한 뒤여도 기한 안에 있던 글로 본다", async () => {
+    const other =
+      "5회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 5-0/early-seals/5.json).";
+    const by = deadlineOf(5);
+    const changed = [otherList(5), kept];
+    expect(await checkLive(changed, [], [by + 9, by])).toEqual({
+      status: "fail",
+      detail: `${other} / 고치거나 지운 기록이 있는 사본: 5`,
+    });
+    // 마지막 커밋이 늦어도 가운데 커밋이 기한 안이면 같다
+    const { detail } = await checkLive(
+      [...changed, kept],
+      [],
+      [by + 9, by, by + 1],
+    );
+    expect(detail).toContain(`${other} / `);
   });
 
   it("기한 뒤에 고친 사본은 늦은 커밋과 함께 고친 회차도 적고, 기한 뒤의 옛 글로는 봉인 값을 따지지 않는다", async () => {

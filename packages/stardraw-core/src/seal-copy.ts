@@ -135,7 +135,10 @@ export interface CopyPast {
   removed: boolean;
   /** 받지 못한 옛 글이 있다 */
   partial: boolean;
-  /** 커밋마다 있던 글(최근 것부터). 커밋이 하나뿐이면 지금 글과 같으므로 받지 않는다 */
+  /**
+   * 커밋마다 있던 글(최근 것부터). 커밋이 하나뿐이면 지금 글과 같으므로 받지 않는다.
+   * `date`는 늦어도 이때는 있던 시각: 그 커밋과 그 뒤 커밋들의 시각 가운데 가장 이른 것
+   */
   versions: { where: string; date: number; text: string }[];
 }
 
@@ -155,7 +158,9 @@ export async function copyPast(
   };
   if (commits.length < 2) return past;
   let written = 0;
+  let by = Number.POSITIVE_INFINITY;
   for (const [i, commit] of commits.entries()) {
+    by = Math.min(by, commit.date);
     const copy = await archive.read(commit.sha, round);
     if (copy === null) {
       if (i === 0) past.removed = true;
@@ -166,7 +171,7 @@ export async function copyPast(
     else
       past.versions.push({
         where: archive.at(commit.sha, round),
-        date: commit.date,
+        date: by,
         text: copy.text,
       });
   }
