@@ -40,13 +40,13 @@ import {
 import { endPanelBox, mightyEndFull } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
+import { playedCardRects, statusTags } from "@/layout/status-tags";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
 import { useChatBubbles } from "@/net/use-chat-bubbles";
-import { ChatBox } from "./ChatBox";
 import { CardArt } from "./card-art/CardArt";
 import {
   collectTo,
@@ -79,6 +79,7 @@ import { SettingsMenu } from "./SettingsMenu";
 import { SuitText } from "./SuitText";
 import { SAFE_STAGE } from "./safe-area";
 import { TableBar } from "./TableBar";
+import { TableChat } from "./TableChat";
 import { Term, TermProvider } from "./TermHint";
 import { MissionOverlay, type MissionProps } from "./tutorial/MissionOverlay";
 import { RichText } from "./tutorial/RichText";
@@ -406,6 +407,9 @@ export function GameTable({
 
   // 다른 사람 손패는 자리 판 뒤에 뒷면으로 펼쳐 둔다. 마주 앉아 보므로 그 사람의 왼쪽 끝이 내 쪽에서는 오른쪽 끝이다.
   const fanCard = layout ? fanCardSize(layout) : { w: 0, h: 0 };
+  const tags = layout
+    ? statusTags(layout, playedCardRects(layout))
+    : { full: true, places: [] };
   const fanSlot = (seat: number, index: number, count: number) =>
     layout
       ? fanSlotOf(layout, offsetOf(seat), index, count, fanCard)
@@ -821,6 +825,8 @@ export function GameTable({
                   leader={view.phase === "play" && trick?.leader === seat}
                   dead={view.dead.includes(seat)}
                   offline={offlineSeats.includes(seat)}
+                  tagPlace={tags.places[seatLayout.offset] ?? "above"}
+                  shortTag={!tags.full}
                   waiting={fair}
                   ended={view.phase === "gameOver"}
                   accused={incident?.seat === seat}
@@ -1180,20 +1186,8 @@ export function GameTable({
               </div>
             )}
 
-            {network && chatOpen && (
-              <div className="absolute top-14 right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-felt-dark/95 p-3 shadow-2xl backdrop-blur">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-semibold text-sm">채팅</span>
-                  <button
-                    type="button"
-                    onClick={() => setChatOpen(false)}
-                    className="rounded bg-white/10 px-2 text-xs"
-                  >
-                    닫기
-                  </button>
-                </div>
-                <ChatBox mySeat={view.seat} />
-              </div>
+            {network && (
+              <TableChat mySeat={view.seat} top={56} tone="bg-felt-dark/95" />
             )}
             {showSettings && (
               <SettingsMenu
