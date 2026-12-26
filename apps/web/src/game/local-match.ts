@@ -135,6 +135,8 @@ export interface ResumeState<State = MatchState, ActionT = Action> {
   preparing?: Preparing;
   /** 이 기기 사람이 했지만 아직 넣지 않고 기다리던 행동(`LocalMatchOptions.waits`). 없으면 두지 않는다 */
   parked?: Parked<ActionT>;
+  /** 이 기기에 아직 보이지 못한 걸음이 있으면, 그때 보이던 화면과 거기서 한 행동(고른 그대로). 없으면 두지 않는다 */
+  behind?: { view: unknown; picked?: ActionT };
 }
 
 interface Parked<ActionT> {
@@ -233,6 +235,8 @@ export class LocalMatch<
   private readonly held = new Map<number, Snapshot<View, Event>[]>();
   /** 자리별로 마지막에 보낸 화면 */
   private readonly shown = new Map<number, View>();
+  /** 기록에 들었지만 새 화면을 아직 보이지 못한 이 기기 사람의 행동(고른 그대로) */
+  private unseen: ActionT | null = null;
   /** 부정이 드러나 멈췄다 */
   private haltedReason: string | null = null;
   /** `end()`로 끝냈다. 준비 중이던 행동은 버리고, 못 연 카드는 가린 채 끝난 화면을 보낸다 */
@@ -290,6 +294,11 @@ export class LocalMatch<
       if (options.resume.ended) {
         this.ended = true;
         this.haltedReason = QUIT_STATUS;
+      }
+      const { behind } = options.resume;
+      if (behind) {
+        this.shown.set(this.seat, behind.view as View);
+        this.unseen = behind.picked ?? null;
       }
       this.hold(this.seat, {
         view: this.kit.viewOf(this.state, this.seat),
@@ -377,6 +386,16 @@ export class LocalMatch<
 
   current(): View {
     return this.viewFor(this.seat);
+  }
+
+  showing(): View {
+    return this.behind()?.view ?? this.current();
+  }
+
+  private behind(): { view: View; picked?: ActionT } | null {
+    const view = this.shown.get(this.seat);
+    if (!view || !this.held.has(this.seat)) return null;
+    return { view, ...(this.unseen ? { picked: this.unseen } : {}) };
   }
 
   /** 그 자리 화면. 아직 보여 줄 수 없으면 마지막으로 보낸 화면 */
@@ -645,6 +664,7 @@ export class LocalMatch<
       else if (seat === this.seat) this.pending.push(snapshot);
     }
     this.held.delete(seat);
+    if (seat === this.seat) this.unseen = null;
   }
 
   /** 지금까지 쌓인 진행을 넘겨 준다. 구독을 시작할 때 처음 한 번 부른다 */
@@ -725,10 +745,9 @@ export class LocalMatch<
     return this.preparing.get(seat) === JSON.stringify(action);
   }
 
-  /** 이 기기 사람이 했지만 아직 기록에 들어가지 않은 행동. 없으면 null */
   sending(): ActionT | null {
     const action = this.preparing.get(this.seat);
-    return action === undefined ? null : (JSON.parse(action) as ActionT);
+    return action === undefined ? this.unseen : (JSON.parse(action) as ActionT);
   }
 
   /** 기다리던 까닭이 바뀌었다: 넣지 않고 둔 행동을 넣어도 되는지 다시 본다 */
@@ -865,11 +884,15 @@ export class LocalMatch<
     beforeApply?.();
     const { chosenFrom } = this;
     if (bot) this.chosenFrom = null;
+    const mine = who === false && seat === this.seat;
+    // 새 화면을 보이면 `deliver`가 지운다.
+    if (mine) this.unseen = this.sending();
     const result = prepared.ok
       ? this.apply(seat, prepared.action, bot || react, sent)
       : prepared;
     // 거절된 수는 기록에 없으니, 다시 고를 때도 그 수를 고르기 전의 난수에서 시작한다.
     if (bot && !result.ok && chosenFrom !== null) this.rng.seed = chosenFrom;
+    if (mine && !result.ok) this.unseen = null;
     debug("적용", seat, JSON.stringify(result).slice(0, 200));
     if (!bot && !byClock) this.preparing.delete(seat);
     if (bot) this.botBusy = false;
@@ -926,6 +949,7 @@ export class LocalMatch<
   /** 방장 새로고침에 대비해 남길 진행 */
   resumeState(): ResumeState<State, ActionT> {
     const picked = this.sending();
+    const behind = this.behind();
     return {
       state: this.state,
       log: [...this.log],
@@ -939,6 +963,7 @@ export class LocalMatch<
       ...(this.parked?.seat === this.seat && !this.ended && picked
         ? { parked: { action: this.parked.action, picked } }
         : {}),
+      ...(behind ? { behind } : {}),
     };
   }
 

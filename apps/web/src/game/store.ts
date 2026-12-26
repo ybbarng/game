@@ -320,7 +320,7 @@ export const useGame = create<GameStore>((set, get) => {
     // 혼자 하던 대국을 바꾸면(새 판·이어하기·온라인) 그 대국이 세던 컴퓨터 수는 버린다.
     if (solo && solo !== host) solo.dispose();
     solo = options.save && host instanceof LocalMatch ? host : null;
-    const current = host.current();
+    const current = host.showing?.() ?? host.current();
     const pending = host.drain();
     set({
       host,

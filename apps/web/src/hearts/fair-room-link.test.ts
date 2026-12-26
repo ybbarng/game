@@ -76,7 +76,7 @@ it.each([
     cut(net);
     pass(seats[0] as Seat);
     pass(g0);
-    // 방장에게 끊긴 사람이 있으면 마지막 넘기기는 줄에서 기다린다.
+    // 참가자 둘 사이만 끊겼으면 끊긴 채 기록에 든다. 방장이 끊김을 알면 다시 이어질 때까지 줄에서 기다린다.
     const last = JSON.parse(guests[0]?.match?.sent.at(-1) ?? "null") as never;
     await until(() => passed(1) || host.match?.isPreparing(1, last) === true);
     back(net);
