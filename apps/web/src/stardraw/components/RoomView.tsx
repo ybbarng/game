@@ -934,18 +934,18 @@ export function RoomView({
   const toShow = showStart - now;
   const timed = roomPhase(now, times.entryDeadline, showStart, showLength);
   /** 이 회차나 앞 회차의 관측이 늦어지고 있다: 기록이 올 때까지 시각대로 초읽기나 「끝났습니다」를 말하지 않는다 */
-  const behind = record
-    ? null
-    : overdueDraw(schedule, services.ledger.status());
+  const ledger = services.ledger.status();
+  const behind = record ? null : overdueDraw(schedule, ledger);
   // 아직 열리지 않은 회차의 관측지를 주소로 바로 열어도 앞 회차가 밀려 있으면 예측을 받는다고 하지 않는다
   const overdue = behind && behind.round <= round ? behind : null;
   const phase = overdue
     ? "closed"
-    : // 연출 길이는 지났지만 관측 1분 안이다: 기록이 오기 전에는 끝났다고 하지 않는다. 1분이 지나면 서버에 기록이 있는데
-      // 파일만 아직 받지 못한 것이라(없으면 위 `overdue`) 끝났다고 한다
+    : // 연출 길이는 지났지만 기록이 없다. 서버에도 없으면 끝났다고 하지 않는다: 장부 시각은 초로 내림해 `now`보다 조금 늦어,
+      // 1분이 되는 순간에는 아직 `overdue`가 아닐 수 있다. 서버에는 있고 파일만 받지 못했으면 관측 1분까지만 관측 중이다
       timed === "after" &&
         !record &&
-        now < acceptFrom(schedule, round + 1) * 1000
+        (ledger.nextDrawRound <= round ||
+          now < acceptFrom(schedule, round + 1) * 1000)
       ? "live"
       : timed;
   // 관측 안내부터 관측이 끝날 때까지 화면이 어두워지지 않게(2026-11-03 사용자)

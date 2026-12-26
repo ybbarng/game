@@ -1061,11 +1061,12 @@ describe("관측이 늦어질 때의 관측지", () => {
   );
   /**
    * 1회 관측 시각에서 `seconds`초 뒤, 1회 기록을 아직 받지 못한 관측지.
-   * `room` 연 관측지의 회차, `records` 서버가 아는 기록 수, `asked` 서버에 마지막으로 물은 때
+   * `room` 연 관측지의 회차, `records` 서버가 아는 기록 수, `asked` 서버에 마지막으로 물은 때,
+   * `slow` 장부 시각이 관측지 시각보다 늦은 초
    */
   async function roomAfter(
     seconds: number,
-    { room = 1, records = 0, asked = seconds } = {},
+    { room = 1, records = 0, asked = seconds, slow = 0 } = {},
   ) {
     const now = drawAt + seconds;
     vi.spyOn(Date, "now").mockReturnValue(now * 1000);
@@ -1079,7 +1080,7 @@ describe("관측이 늦어질 때의 관측지", () => {
             phase: records > 0 ? "open" : "waiting",
             round: 2,
             times: roundTimes(SCHEDULE, 2),
-            now,
+            now: now - slow,
             nextDrawRound: records + 1,
             checkedAt: drawAt + asked,
           }),
@@ -1109,6 +1110,12 @@ describe("관측이 늦어질 때의 관측지", () => {
     );
     expect(view.container.querySelector("[data-room-next]")).toBeNull();
     expect(view.container.querySelector("[data-room-closing]")).toBeNull();
+  });
+
+  it("장부 시각이 관측지 시각보다 1초 늦어도, 1분이 되는 순간 끝났다고 하지 않는다", async () => {
+    const { view, status } = await roomAfter(60, { slow: 1 });
+    expect(status.textContent).toBe("시험 1회 관측 중입니다.");
+    expect(view.container.querySelector("[data-room-next]")).toBeNull();
   });
 
   it("서버에 묻지 못했으면 기록을 기다린다는 말만 한다", async () => {
