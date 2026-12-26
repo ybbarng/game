@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { FairWire } from "./device";
-import { isChain, named, room } from "./device-split-fixture";
+import { passWaits, TEST_DECK, TEST_OWNERS } from "./device-fixture";
+import { IDS, isChain, named, room, SPLIT } from "./device-split-fixture";
 
 const SIZE = "섞은 덱의 장수가 정해진 것과 달라요.";
 type Chain = Extract<FairWire, { k: "chain" }>;
@@ -41,34 +42,96 @@ describe("1번이 직접 보낸 섞은 덱의 장수가 다르면 받은 사람�
   });
 });
 
-describe("판을 시작하기 전에 먼저 온 섞은 덱을 맡아 두는 양", () => {
-  const chain = (deal: number, length = 3, round = 0): Chain => ({
+it("다시 섞을 자리의 수를 서로 다르게 들었으면 아무도 짚지 않고 덱이 다르다고 알린다", async () => {
+  const { devices, found, begin, settle } = room();
+  begin();
+  await settle();
+  for (const d of devices) d.reshuffle(1, d.id === 2 ? [0, 4] : [0, 4, 6]);
+  await settle();
+  expect(found.map(([, reason]) => reason)).toContain(SPLIT);
+  expect(named(found)).toEqual([]);
+});
+
+it("다시 나누기에서 1번의 덱이 앞사람 덱보다 먼저 와도 장수가 다르면 1번이 짚인다", async () => {
+  const { devices, found, begin, settle } = room((m, from) =>
+    from === 1 && m.k === "chain" && isChain(m, "poolShuffle")
+      ? resized(m, 1)
+      : m,
+  );
+  const late = devices[2];
+  const receive = late.receive.bind(late);
+  let held: Chain | null = null;
+  late.receive = (message, from, relayed) => {
+    if (
+      from === 0 &&
+      message.k === "chain" &&
+      isChain(message, "poolShuffle")
+    ) {
+      held = message;
+      return;
+    }
+    receive(message, from, relayed);
+    if (held && from === 1 && message.k === "chain") {
+      const first = held;
+      held = null;
+      receive(first, 0, relayed);
+    }
+  };
+  begin();
+  await settle();
+  for (const d of devices) d.reshuffle(1, [0, 4, 6]);
+  await settle();
+  expect(named(found)).toEqual([1]);
+});
+
+it("판을 시작하기 전에 맡는 섞은 덱은 가장 큰 덱보다 넉넉한 장수까지이고, 쓰는 사슬 번호만이다", () => {
+  const { devices } = room();
+  const chain = (length: number, round: number): Chain => ({
     t: "fp",
     k: "chain",
-    deal,
+    deal: 1,
     round,
     stage: "shuffle",
     index: 0,
     deck: Array(length).fill("ab"),
   });
-  /** 아직 아무 판도 시작하지 않은 2번 기기에 보내고, 맡아 둔 수를 센다 */
-  function held(messages: Chain[]): number {
-    const { devices } = room();
-    for (const m of messages) devices[2].receive(m, 0);
-    return (devices[2] as unknown as { early: unknown[] }).early.length;
+  for (const m of [chain(128, 0), chain(129, 0), chain(3, 7)])
+    devices[2].receive(m, 0);
+  const early = (devices[2] as unknown as { early: { message: Chain }[] })
+    .early;
+  expect(early.map((e) => e.message.deck.length)).toEqual([128]);
+});
+
+it("지난 판 다섯의 메시지를 먼저 다시 받은 기기도 여섯째 판을 이어 간다", async () => {
+  const net = room();
+  const { devices, found } = net;
+  const [first, second, late] = devices;
+  for (let deal = 1; deal <= 5; deal++)
+    for (const from of [0, 1])
+      late.receive(
+        {
+          t: "fp",
+          k: "chain",
+          deal,
+          round: 0,
+          stage: "shuffle",
+          index: from,
+          deck: TEST_DECK.map(() => "ab"),
+        },
+        from,
+        true,
+      );
+  for (const d of [first, second]) {
+    d.start(6, IDS, TEST_DECK);
+    d.assign(6, TEST_OWNERS);
   }
-
-  it("같은 사람이 같은 단계에 보낸 것은 하나만 맡는다", () => {
-    expect(held([chain(1), chain(1), chain(1)])).toBe(1);
-  });
-
-  it("맡는 판은 넷까지다", () => {
-    expect(held([1, 2, 3, 4, 5, 6].map((deal) => chain(deal)))).toBe(4);
-  });
-
-  it("가장 큰 덱보다 훨씬 긴 덱과 쓰지 않는 사슬 번호는 맡지 않는다", () => {
-    expect(held([chain(1, 200), chain(1, 3, 7)])).toBe(0);
-  });
+  await net.settle();
+  late.start(6, IDS, TEST_DECK);
+  late.assign(6, TEST_OWNERS);
+  await passWaits(net);
+  expect(found).toEqual([]);
+  expect(late.ledger(6)?.deck).toHaveLength(TEST_DECK.length);
+  expect(late.ledger(6)?.deck).toEqual(first.ledger(6)?.deck);
 });
 
 it("방장이 전해 준 덱의 장수가 다르면 짚지 않고 쓰지 않으며, 본인에게 받은 덱으로 이어 간다", async () => {
