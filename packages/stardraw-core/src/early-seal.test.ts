@@ -752,6 +752,118 @@ describe("GitHub 증인(githubWitness)", () => {
     expect(rawAuth.every((a) => a === null)).toBe(true);
   });
 
+  describe("main·trial의 강제 push·브랜치 삭제 기록", () => {
+    const MAIN = "refs/heads/main";
+    const TRIAL = "refs/heads/trial";
+    const row = (ref: string, type: string, after: string) => ({
+      ref,
+      activity_type: type,
+      after,
+      timestamp: "2026-11-02T00:00:00Z",
+    });
+    const others = (type: string) =>
+      Array.from({ length: 100 }, (_, i) =>
+        row(`refs/heads/work-${i}`, type, `w${i}`),
+      );
+    const all = (type: string) =>
+      `/activity?activity_type=${type}&per_page=100`;
+    const branch = (ref: string, type: string) =>
+      `/activity?ref=${ref}&activity_type=${type}&per_page=100`;
+    /** 물음마다 줄 목록. `more`면 다음 쪽이 있다. 적지 않은 물음은 빈 목록 */
+    const ask = async (
+      replies: Record<string, { rows: unknown; more?: true } | "error">,
+      maxApiCalls?: number,
+    ) => {
+      const asked: string[] = [];
+      const w = githubWitness({
+        repo: REPO,
+        ledger: LEDGER,
+        rawFetch: (async (input: string | URL | Request) => {
+          const key = String(input).replace(
+            `https://api.github.com/repos/${REPO}`,
+            "",
+          );
+          asked.push(key);
+          const reply = replies[key] ?? { rows: [] };
+          if (reply === "error") return new Response("", { status: 502 });
+          return new Response(JSON.stringify(reply.rows), {
+            headers: reply.more
+              ? { link: `<https://api.github.com/next>; rel="next"` }
+              : {},
+          });
+        }) as typeof fetch,
+        ...(maxApiCalls === undefined ? {} : { maxApiCalls }),
+      });
+      const got = await w.rewrites();
+      return {
+        asked,
+        got: got === UNKNOWN ? got : got.map((a) => `${a.type} ${a.ref}`),
+      };
+    };
+
+    it("한 쪽에 다 담기면 종류마다 한 번만 묻는다", async () => {
+      expect(
+        await ask({
+          [all("branch_deletion")]: {
+            rows: [
+              ...others("branch_deletion"),
+              row(TRIAL, "branch_deletion", ""),
+            ],
+          },
+        }),
+      ).toEqual({
+        asked: [all("force_push"), all("branch_deletion")],
+        got: [`branch_deletion ${TRIAL}`],
+      });
+    });
+
+    it.each(["force_push", "branch_deletion"])(
+      "%s 기록이 한 쪽을 넘으면 브랜치마다 따로 받는다",
+      async (type) => {
+        const first = { rows: others(type), more: true } as const;
+        const { asked, got } = await ask({
+          [all(type)]: first,
+          [branch(TRIAL, type)]: { rows: [row(TRIAL, type, "t")] },
+        });
+        expect(got).toEqual([`${type} ${TRIAL}`]);
+        expect(asked).toHaveLength(4);
+        expect(asked).toContain(branch(MAIN, type));
+        expect((await ask({ [all(type)]: first })).got).toEqual([]);
+      },
+    );
+
+    it("다 받지 못했거나 읽지 못한 줄이 있으면 확인 못 함이고, 찾은 기록이 있으면 그것을 알린다", async () => {
+      const type = "force_push";
+      const more = { rows: others(type), more: true } as const;
+      const unread = [
+        { [all(type)]: "error" as const },
+        { [all("branch_deletion")]: "error" as const },
+        { [all(type)]: more, [branch(MAIN, type)]: "error" as const },
+        { [all(type)]: more, [branch(TRIAL, type)]: { rows: [], more: true } },
+        { [all(type)]: { rows: { message: "?" } } },
+        {
+          [all(type)]: { rows: [{ ...row(MAIN, type, "m"), timestamp: "?" }] },
+        },
+      ] as const;
+      for (const replies of unread)
+        expect((await ask(replies)).got).toBe(UNKNOWN);
+      const seen = [row(MAIN, type, "m"), ...others(type)];
+      // 첫 쪽에 이미 있던 기록은 거듭 적지 않는다
+      expect(
+        (
+          await ask({
+            [all(type)]: { rows: seen, more: true },
+            [branch(MAIN, type)]: { rows: seen.slice(0, 1) },
+            [all("branch_deletion")]: "error",
+          })
+        ).got,
+      ).toEqual([`${type} ${MAIN}`]);
+      expect(
+        (await ask({ [all(type)]: { rows: seen, more: true } }, 1)).got,
+      ).toEqual([`${type} ${MAIN}`]);
+    });
+  });
+
   it("요청 상한이나 한도(403)에 걸리면 확인 못 함", async () => {
     const capped = githubWitness({
       repo: REPO,

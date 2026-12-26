@@ -274,21 +274,47 @@ export function githubWitness(
       }
     },
     async rewrites() {
-      const found: RepoActivity[] = [];
-      for (const type of REWRITE_TYPES) {
-        const res = await call(`/activity?activity_type=${type}&per_page=100`);
+      /** 한 쪽을 받는다. `more`면 이 쪽에 다 담기지 않았다 */
+      const page = async (type: string, ref?: string) => {
+        const res = await call(
+          `/activity?${ref ? `ref=${ref}&` : ""}activity_type=${type}&per_page=100`,
+        );
         if (res === UNKNOWN) return UNKNOWN;
         try {
-          found.push(...parse(await res.json()));
+          const rows: unknown = await res.json();
+          const read = parse(rows);
+          // 읽지 못한 줄이 있으면 없다고 말할 수 없다
+          if (!Array.isArray(rows) || read.length < rows.length) return UNKNOWN;
+          return {
+            rows: read.filter(
+              (a) => WATCHED_REFS.includes(a.ref) && a.type === type,
+            ),
+            more: nextLink(res) !== null,
+          };
         } catch {
           return UNKNOWN;
         }
+      };
+      const found = new Map<string, RepoActivity>();
+      let partial = false;
+      const take = (got: Awaited<ReturnType<typeof page>>) => {
+        if (got === UNKNOWN || got.more) partial = true;
+        if (got !== UNKNOWN)
+          for (const a of got.rows)
+            found.set(`${a.type} ${a.ref} ${a.after} ${a.at}`, a);
+      };
+      for (const type of REWRITE_TYPES) {
+        const all = await page(type);
+        if (all === UNKNOWN || !all.more) {
+          take(all);
+          continue;
+        }
+        // 한 쪽에 다 담기지 않았을 때만 브랜치마다 따로 묻는다
+        take({ ...all, more: false });
+        for (const ref of WATCHED_REFS) take(await page(type, ref));
       }
-      return found.filter(
-        (a) =>
-          WATCHED_REFS.includes(a.ref) &&
-          (REWRITE_TYPES as readonly string[]).includes(a.type),
-      );
+      // 찾은 기록은 나머지를 받지 못했어도 알린다
+      return partial && found.size === 0 ? UNKNOWN : [...found.values()];
     },
   };
 }
@@ -307,7 +333,7 @@ export const FOCUS_RECENT_COPIES = 24;
 /** 검증 페이지가 커밋 시각·활동 기록을 보는 회차 수 상한과, 늘 넣는 최근 회차 수 */
 export const FOCUS_API_ROUNDS = 12;
 export const FOCUS_RECENT_API = 3;
-/** 검증 페이지의 api.github.com 요청 상한(회차마다 커밋 1번 + 활동 기록 몇 쪽 + 강제 push·삭제 2번) */
+/** 검증 페이지의 api.github.com 요청 상한(회차마다 커밋 1번 + 활동 기록 몇 쪽 + 강제 push·삭제 2번, 한 쪽을 넘으면 6번까지) */
 export const FOCUS_API_CALLS = 20;
 /** raw 주소 캐시(약 5분) 때문에 drand가 이만큼 안에 지난 회차의 사본이 안 보이면 확인 못 함으로 둔다 */
 export const RAW_GRACE = 600;
