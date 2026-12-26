@@ -66,7 +66,14 @@ import {
 } from "./parts";
 import { Receipt } from "./Receipt";
 import { ReceiptPrint } from "./ReceiptPrint";
-import { liveDrawRound, liveOver, RoomView, roomOpen } from "./RoomView";
+import {
+  liveDrawRound,
+  liveOver,
+  ROOM_HOLD_MS,
+  RoomView,
+  roomClosesAt,
+  roomOpen,
+} from "./RoomView";
 import { SkyBoard } from "./SkyBoard";
 import { useReducedMotion } from "./StageOverlay";
 import { MenuItem, type NavTarget, TabBar, useWideScreen } from "./StardrawNav";
@@ -1604,7 +1611,7 @@ function ShareTicket({
   );
 }
 
-function DrawFor({
+export function DrawFor({
   services,
   status,
   round,
@@ -1644,12 +1651,21 @@ function DrawFor({
   // 관측지로 들어가 언덕에 오를 수 있다(2026-11-02 사용자). 그때 방에 있던 사람·대화 표가 있는 사람은 그대로 방에 남는다
   const wasInRoom = useRef(false);
   const [watched, setWatched] = useState(seen);
-  const showRoom =
-    roomOpen(services, round, status.now) &&
-    (wasInRoom.current ||
+  /** 관측지에서 늦게 온 기록의 연출을 보는 중이면 다 보는 때(서버 ms, docs/36 11-81) */
+  const lateShow = useRef({ round, until: 0 });
+  const nowMs = status.now * 1000;
+  /** 관측지에 있던 사람에게 닫혔다고 알리는 때: 닫히는 때, 늦은 연출을 보는 중이면 다 본 때 */
+  const leaveAt = Math.max(
+    roomClosesAt(services, round),
+    lateShow.current.round === round ? lateShow.current.until : 0,
+  );
+  const showRoom = roomOpen(services, round, status.now)
+    ? wasInRoom.current ||
       watched ||
-      !liveOver(services, round, record, status.now * 1000) ||
-      savedPass(round) !== null);
+      !liveOver(services, round, record, nowMs) ||
+      savedPass(round) !== null
+    : // 알림의 초읽기가 접수처로 옮길 때까지 둔다. 기록이 아직이면 옮기지 않고 관측을 기다리는 화면으로 잇는다
+      wasInRoom.current && Boolean(record) && nowMs < leaveAt + ROOM_HOLD_MS;
   wasInRoom.current = showRoom;
   // 추첨 연출을 보다 당겨져 새로고침되지 않게. 회차 방은 오래 머무는 곳이라 당겨서 새로고침이 된다
   // (새로 고쳐도 서버 시각에 맞춰 그 자리로 돌아온다)
@@ -1666,6 +1682,9 @@ function DrawFor({
         ticket={mine.find((m) => m.ticket.round === round)?.ticket}
         onEnter={onEnter}
         onHome={onHome}
+        onLateShow={(until) => {
+          lateShow.current = { round, until };
+        }}
       />
     );
   }

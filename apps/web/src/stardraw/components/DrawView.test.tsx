@@ -1,29 +1,19 @@
 // @vitest-environment jsdom
 import { ManualClock } from "@game/fair-play";
-import type { RoundRecord } from "@game/stardraw-core";
+import type { Ticket } from "@game/stardraw-core";
 import { act, cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FX } from "../fx-timing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const play = vi.hoisted(() => vi.fn());
+vi.mock("@/game/sound", async (original) => ({
+  ...(await original<typeof import("@/game/sound")>()),
+  play,
+}));
+
+import { FX, finaleMs } from "../fx-timing";
+import { observed } from "../observed-fixture";
 import { drawOrder } from "../results";
 import { DrawView } from "./DrawView";
-
-/** 관측 기록 하나(RoomView.test와 같은 방법: drand 서명에서 뽑힌 순서를 그대로 쓴다) */
-function observed(): RoundRecord {
-  const base = {
-    v: 1,
-    round: 1,
-    void: false,
-    drandRound: 1,
-    drandSignature: new Uint8Array(48).fill(7),
-    winners: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-  } as unknown as RoundRecord;
-  const order = drawOrder(base);
-  return {
-    ...base,
-    numbers: order.slice(0, 6).sort((a, b) => a - b),
-    bonus: order[6] as number,
-  };
-}
 
 let reduce = false;
 beforeEach(() => {
@@ -89,6 +79,38 @@ describe("관측 마무리: 작은 순으로 다시 놓고 하나씩 다시 빛�
     expect(balls()).toEqual(ascending);
     wait(FX.sortWait + FX.sortMove + FX.sortShine * 8);
     expect(shining()).toBe(0);
+  });
+});
+
+describe("입상 소리", () => {
+  const ticket = { round: 1, numbers: [...record.numbers] } as Ticket;
+  /** 바깥처럼 화면을 연 뒤 이 회차를 「본 회차」로 바꾸고 마무리까지 본다 */
+  function watch(instant: boolean) {
+    play.mockClear();
+    const clock = new ManualClock();
+    clock.advance(1_000_000);
+    const show = (seen: boolean) => (
+      <DrawView
+        record={record}
+        ticket={ticket}
+        label="시험 1회"
+        clock={clock}
+        startedAt={0}
+        instant={seen}
+      />
+    );
+    const view = render(show(instant));
+    view.rerender(show(true));
+    act(() => clock.advance(finaleMs(7)));
+    return play.mock.calls.filter(([name]) => name === "starWin");
+  }
+
+  it("연출을 본 사람에게는 마무리 뒤에 한 번 난다", () => {
+    expect(watch(false)).toEqual([["starWin", { star: { rank: 1 } }]]);
+  });
+
+  it("이미 본 회차를 결과부터 열면 나지 않는다", () => {
+    expect(watch(true)).toEqual([]);
   });
 });
 
