@@ -1,4 +1,4 @@
-import { earlySealPath } from "./anchor";
+import { anchorPath, earlySealPath } from "./anchor";
 import { drandRoundForClose, drandTime } from "./drand";
 import type { CheckItem, CheckStatus, PublicSealFile } from "./public-ledger";
 import type { RoundRecord } from "./record";
@@ -77,6 +77,15 @@ export interface GitHubWitness {
   rewrites(): Promise<RewriteLog>;
 }
 
+/** 앵커 파일이 든 폴더 */
+export interface AnchorFolder {
+  /**
+   * 그 브랜치의 앵커 폴더에 지금 있는 것: 이름 → git 해시. 목록이 잘렸으면 받지 못한 것이다.
+   * 목록 없이도 파일을 하나씩 받아 견줄 수 있어, 뒤에 꼭 물을 것(`CALLS_AFTER_ANCHORS`)의 몫이 남을 때만 묻는다
+   */
+  anchors(branch: string): Promise<ReadonlyMap<string, string> | Unknown>;
+}
+
 export interface GitHubWitnessOptions {
   repo: string;
   ledger: string;
@@ -93,6 +102,11 @@ export interface GitHubWitnessOptions {
 /** 활동 기록에서 그 커밋을 찾으며 거슬러 볼 범위: 커밋 시각보다 하루 앞까지 */
 const ACTIVITY_LOOKBACK = 86400;
 const REWRITE_TYPES = ["force_push", "branch_deletion"] as const;
+/**
+ * 목록에서 파일로 보는 것. 실행 표시(100755)는 글과 상관없어 함께 받는다.
+ * 서브모듈(160000)의 해시는 저장소에 없는 것도 적을 수 있고, 심볼릭 링크(120000)의 해시는 가리키는 경로의 것이다
+ */
+const FILE_MODES = new Set(["100644", "100755"]);
 const WATCHED_REFS = ["refs/heads/main", "refs/heads/trial"];
 
 const seconds = (iso: unknown) =>
@@ -123,7 +137,7 @@ function remembered<T>(
 /** GitHub 앵커 저장소를 증인으로. 사본의 폴더 목록과 커밋 기록(docs/36 11-84)도 같은 요청 수 상한 안에서 받는다 */
 export function githubWitness(
   opts: GitHubWitnessOptions,
-): GitHubWitness & CopyArchive {
+): GitHubWitness & CopyArchive & AnchorFolder {
   const api = `https://api.github.com/repos/${opts.repo}`;
   const apiFetch = opts.apiFetch ?? opts.rawFetch;
   const max = opts.maxApiCalls ?? Number.POSITIVE_INFINITY;
@@ -199,10 +213,17 @@ export function githubWitness(
     history(
       `sha=${branch}&path=${encodeURIComponent(earlySealPath(opts.ledger, round))}`,
     );
-  const list = remembered<ReadonlyMap<number, string>>(async (branch) => {
-    const folder = earlySealPath(opts.ledger, 1).replace(/\/[^/]*$/, "");
+  /**
+   * `path`가 든 폴더에 지금 있는 파일의 이름 → git 해시.
+   * 브랜치는 전체 이름으로 묻는다. 짧은 이름이면 같은 이름의 태그가 있을 때 그것을 볼 수 있다
+   */
+  const folderOf = async (
+    branch: string,
+    path: string,
+  ): Promise<Map<string, string> | Unknown> => {
+    const folder = path.replace(/\/[^/]*$/, "");
     const res = await call(
-      `/git/trees/${encodeURIComponent(`${branch}:${folder}`)}`,
+      `/git/trees/${encodeURIComponent(`refs/heads/${branch}:${folder}`)}`,
       true,
     );
     if (res === UNKNOWN) return UNKNOWN;
@@ -210,19 +231,30 @@ export function githubWitness(
     try {
       const { truncated, tree } = (await res.json()) as {
         truncated?: boolean;
-        tree?: { path?: string; sha?: string }[];
+        tree?: { path?: string; mode?: string; type?: string; sha?: string }[];
       };
       // 잘린 목록으로는 없는 회차를 가릴 수 없다
       if (truncated !== false || !Array.isArray(tree)) return UNKNOWN;
       return new Map(
-        tree.flatMap(({ path, sha }) => {
-          const round = /^(\d+)\.json$/.exec(path ?? "")?.[1];
-          return round && sha ? [[Number(round), sha] as const] : [];
-        }),
+        tree.flatMap(({ path, mode, type, sha }) =>
+          path && sha && type === "blob" && FILE_MODES.has(mode ?? "")
+            ? [[path, sha] as const]
+            : [],
+        ),
       );
     } catch {
       return UNKNOWN;
     }
+  };
+  const list = remembered<ReadonlyMap<number, string>>(async (branch) => {
+    const files = await folderOf(branch, earlySealPath(opts.ledger, 1));
+    if (files === UNKNOWN) return UNKNOWN;
+    return new Map(
+      [...files].flatMap(([path, sha]) => {
+        const round = /^(\d+)\.json$/.exec(path)?.[1];
+        return round ? [[Number(round), sha] as const] : [];
+      }),
+    );
   });
 
   // main 활동 기록(최근부터 쪽마다 100줄). 여러 회차가 같은 목록을 나눠 쓴다
@@ -307,6 +339,10 @@ export function githubWitness(
       return commits === UNKNOWN ? UNKNOWN : (commits[0] ?? null);
     },
     list,
+    async anchors(branch) {
+      if (calls + 1 + CALLS_AFTER_ANCHORS > max) return UNKNOWN;
+      return folderOf(branch, anchorPath(opts.ledger, 1));
+    },
     history: historyOf,
     read: (ref, round) => read(at(ref, round)),
     at,
@@ -357,6 +393,8 @@ export const FOCUS_API_ROUNDS = 12;
 export const FOCUS_RECENT_API = 3;
 /** 검증 페이지의 api.github.com 요청 상한(강제 push·삭제 2번, 한 쪽을 넘으면 6번까지 + 회차마다 커밋 1번 + 시험 회차 목록 1번 + 남는 만큼 활동 기록) */
 export const FOCUS_API_CALLS = 20;
+/** 앵커 폴더 목록 뒤에 꼭 물을 것: 정식 회차의 커밋 시각(회차마다 1번), 시험 회차 폴더 목록 1번, push 시각을 찾을 활동 기록 1번 */
+const CALLS_AFTER_ANCHORS = FOCUS_API_ROUNDS + 2;
 /** raw 주소 캐시(약 5분) 때문에 drand가 이만큼 안에 지난 회차의 사본이 안 보이면 확인 못 함으로 둔다 */
 export const RAW_GRACE = 600;
 
@@ -590,12 +628,17 @@ export async function earlySealItems(
     activityItem = item(
       "github-activity",
       ACTIVITY_LABEL,
-      // 강제 push·브랜치 삭제 기록을 다 받지 못했으면 이 항목을 확인한 것이 아니다
-      rewrites.complete ? "pass" : "skip",
+      // 강제 push·브랜치 삭제 기록을 다 받지 못했거나, 유효한 정식 회차가 있는데 push 시각을 하나도 보지 못했으면
+      // 이 항목을 확인한 것이 아니다
+      rewrites.complete && (pushed > 0 || live.every((r) => r.void))
+        ? "pass"
+        : "skip",
       [
         live.length === 0
           ? "정식 회차가 아직 없습니다"
-          : `push 시각 ${pushed}회차 확인`,
+          : live.every((r) => r.void)
+            ? "정식 회차가 모두 무효라 볼 push 시각이 없습니다"
+            : `push 시각 ${pushed}회차 확인`,
         rewrites.complete
           ? "강제 push·브랜치 삭제 없음"
           : "강제 push·브랜치 삭제 확인 못 함",

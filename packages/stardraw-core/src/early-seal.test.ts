@@ -330,8 +330,13 @@ describe("정식 유효 회차", () => {
     });
   });
 
-  it("정식 회차가 모두 무효면 볼 사본이 없어 건너뛴다", async () => {
-    const [copy] = await check([record(3, true)], new FakeWitness());
+  it("정식 회차가 모두 무효면 볼 사본은 없어 건너뛰고, 활동 기록은 강제 push·브랜치 삭제만 본다", async () => {
+    const [copy, activity] = await check([record(3, true)], new FakeWitness());
+    expect(activity).toMatchObject({
+      status: "pass",
+      detail:
+        "정식 회차가 모두 무효라 볼 push 시각이 없습니다 / 강제 push·브랜치 삭제 없음",
+    });
     expect(copy).toMatchObject({
       status: "skip",
       detail: "정식 회차가 모두 무효라 볼 사본이 없습니다",

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -100,15 +101,47 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     const watched = (argv: string[]) => {
       seen.length = 0;
       return run(argv, fakeFetch(), (label) => (done, total) => {
-        seen.push(`${label} ${done}/${total}`);
+        seen.push(done === undefined ? label : `${label} ${done}/${total}`);
       });
     };
     expect(await watched([BASE])).toEqual(await run([BASE], fakeFetch()));
-    expect(seen).toEqual(["장부 받는 중 1/1", "검사하는 중 1/1"]);
+    expect(seen).toEqual([
+      "장부 받는 중 1/1",
+      "검사하는 중 1/1",
+      "무효 회차",
+      "시각 인증 1/1",
+      "가벼운 기록",
+      "관측 전 사본",
+    ]);
     expect(await watched([BASE, "--json"])).toEqual(
       await run([BASE, "--json"], fakeFetch()),
     );
     expect(seen).toEqual([]);
+  });
+
+  it("앵커 폴더 목록의 해시가 다시 만든 파일과 같으면 앵커 파일을 받지 않고 통과한다", async () => {
+    const file = `${ANCHOR}/trial/${anchorPath(ID, 1)}`;
+    // 받아 둔 실제 앵커 파일의 git 해시. 확인하는 코드(gitBlobHash)를 거치지 않고 따로 계산한다
+    const sha = createHash("sha1")
+      .update(`blob ${Buffer.byteLength(String((LIVE as Files)[file]))}\0`)
+      .update(String((LIVE as Files)[file]))
+      .digest("hex");
+    const list = `https://api.github.com/repos/ybbarng/stardraw-ledger/git/trees/${encodeURIComponent(`refs/heads/trial:ledgers/${ID}`)}`;
+    const listed = (path: string) =>
+      run(
+        [BASE],
+        fakeFetch(undefined, (f) => {
+          const row = { path, mode: "100644", type: "blob", sha };
+          f[list] = { truncated: false, tree: [row] };
+          delete f[file];
+        }),
+      );
+    expect((await listed("000001.txt")).out).toMatch(
+      /통과 {4}앵커의 기록 해시/,
+    );
+    expect((await listed("000002.txt")).out).toMatch(
+      /건너뜀 +앵커의 기록 해시/,
+    );
   });
 
   it("받아 둔 장부에는 응모권·열쇠 등록이 없어, 원시 열쇠를 받지 않는 규칙으로 바꿔도 걸리는 기록이 없다(docs/36 11-11)", () => {

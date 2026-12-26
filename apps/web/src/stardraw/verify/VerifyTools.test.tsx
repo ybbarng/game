@@ -4,19 +4,18 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
-import type { LedgerCheckResult } from "./check";
+import type { CheckOptions, LedgerCheckResult } from "./check";
 import { LedgerCheck } from "./VerifyTools";
 
-type OnRound = (done: number, total: number) => void;
 const check = vi.hoisted(() => ({
   result: null as unknown,
   /** 있으면 바로 끝내지 않고 이것이 끝날 때까지 기다린다 */
-  run: null as ((onRound: OnRound) => Promise<unknown>) | null,
+  run: null as ((options: CheckOptions) => Promise<unknown>) | null,
 }));
 vi.mock("./check", () => ({
   SERVER_API: "/stardraw-api",
-  checkServerLedger: async ({ onRound }: { onRound: OnRound }) =>
-    check.run ? check.run(onRound) : check.result,
+  checkServerLedger: async (options: CheckOptions) =>
+    check.run ? check.run(options) : check.result,
 }));
 
 afterEach(() => {
@@ -104,32 +103,39 @@ async function screenOf(
 
 /** 손으로 진행시키고 끝내는 검사 */
 function heldCheck() {
-  let step: OnRound = () => {};
+  let options: CheckOptions = {};
   let resolve: (result: LedgerCheckResult) => void = () => {};
   let reject: (error: Error) => void = () => {};
   const promise = new Promise<LedgerCheckResult>((done, failed) => {
     resolve = done;
     reject = failed;
   });
-  check.run = (onRound) => {
-    step = onRound;
+  check.run = (given) => {
+    options = given;
     return promise;
   };
   return {
-    step: (done: number, total: number) => act(async () => step(done, total)),
+    tell: (report: (to: CheckOptions) => void) =>
+      act(async () => report(options)),
     finish: (result: LedgerCheckResult) => act(async () => resolve(result)),
     fail: (message: string) => act(async () => reject(new Error(message))),
   };
 }
 
-it("검사하는 동안 몇 회차까지 봤는지 보이고, 그 숫자는 알리는 상자에 넣지 않는다", async () => {
+it("검사하는 동안 무엇을 몇 회차까지 봤는지 보이고, 그 글은 알리는 상자에 넣지 않는다", async () => {
   const held = heldCheck();
   const screen = await open();
   await screen.press();
   expect(screen.button.disabled).toBe(true);
   expect(screen.progress()).toBeNull();
-  await held.step(1234, 4135);
+  await held.tell((to) => to.onProgress?.(1200, 4135));
+  expect(screen.progress()?.textContent).toBe("받는 중 1,200 / 4,135");
+  await held.tell((to) => to.onRound?.(1234, 4135));
   expect(screen.progress()?.textContent).toBe("1,234 / 4,135회차");
+  await held.tell((to) => to.onItem?.("무효 회차"));
+  expect(screen.progress()?.textContent).toBe("무효 회차");
+  await held.tell((to) => to.onItem?.("시각 인증", 1234, 4135));
+  expect(screen.progress()?.textContent).toBe("시각 인증 1,234 / 4,135");
   expect(screen.progress()?.closest("[aria-live]")).toBeNull();
   expect(screen.live.textContent).toBe("");
   await held.finish(resultOf(false));
@@ -147,7 +153,7 @@ it("도중에 실패하면 까닭을 알리고, 앞에 했던 검사의 결과�
 
   const held = heldCheck();
   await screen.press();
-  await held.step(2, 3);
+  await held.tell((to) => to.onRound?.(2, 3));
   expect(screen.host.querySelector("[data-check-result]")).toBeNull();
   await held.fail("회차 파일을 받지 못했습니다");
   expect(screen.live.textContent).toBe("회차 파일을 받지 못했습니다");

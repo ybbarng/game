@@ -161,10 +161,20 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
     try {
       const shown = await checkServerLedger({
         ...options,
+        onProgress: (done, total) => seen.push(`받음 ${done}/${total}`),
         onRound: (done, total) => seen.push(`${done}/${total}`),
+        onItem: (name, done, total) =>
+          seen.push(done === undefined ? name : `${name} ${done}/${total}`),
       });
       expect(shown).toEqual(plain);
-      expect(seen).toEqual(["1/1"]);
+      expect(seen).toEqual([
+        "받음 1/1",
+        "1/1",
+        "무효 회차",
+        "시각 인증 1/1",
+        "가벼운 기록",
+        "관측 전 사본",
+      ]);
       // 장부 따라가기, 봉인 파일, 시각 인증, 가벼운 기록, 시험 회차 사본이 회차마다 한 번씩
       expect(turns()).toBe(5);
     } finally {

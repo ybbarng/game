@@ -3,13 +3,13 @@ import {
   earlySealPath,
   GENESIS_ANCHOR_BRANCH,
   GENESIS_ANCHOR_PATH,
-  githubAnchorVerifier,
   githubGenesisVerifier,
   githubLedgerBase,
   ledgerId,
   parseGenesisAnchorFile,
   rawFile,
 } from "./anchor";
+import { listedAnchorVerifier } from "./anchor-list";
 import { breather } from "./breathe";
 import {
   equalBytes,
@@ -265,6 +265,11 @@ export interface PublicCheckOptions {
   onProgress?: (done: number, total: number) => void;
   /** 장부를 1회차부터 따라가며 한 회차를 다 볼 때마다 부른다(진행 표시) */
   onRound?: (done: number, total: number) => void;
+  /**
+   * 회차를 다 따라간 뒤 다음 항목을 보기 시작할 때 그 짧은 이름으로 부른다(진행 표시).
+   * 회차마다 서명을 확인해 오래 걸리는 시각 인증은 한 회차를 볼 때마다 몇 회차까지 봤는지도 준다
+   */
+  onItem?: (name: string, done?: number, total?: number) => void;
   /** 이미 받아 둔 장부(`loadPublicLedger`). 주면 다시 받지 않는다 */
   ledger?: PublicLedger;
   /** 무효 회차의 추첨 전 봉인 증거를 더 찾는 곳(터미널 검사기의 `--evidence` 폴더, docs/36 11-20) */
@@ -733,6 +738,19 @@ export async function checkPublicLedger(
     return liveCheck;
   };
 
+  /**
+   * 회차마다 커밋을 묻다 요청 상한이나 GitHub 한도에 걸릴 수 있어, 회차 수와 상관없이 몇 번이면 되는 것부터 받는다:
+   * 상한을 두지 않는 검사(터미널)는 시험 회차 목록, 그다음 강제 push·브랜치 삭제 기록, 그다음 앵커 폴더 목록
+   */
+  let fewCalls: Promise<unknown> | null = null;
+  const askFewCalls = (from: NonNullable<typeof witness>) => {
+    fewCalls ??= (async () => {
+      if (scope === "all") await from.list("trial");
+      await from.rewrites();
+    })();
+    return fewCalls;
+  };
+
   const report = await verifyLedger(genesis, records, tickets, registrations, {
     powSample: options.powSample ?? 8,
     webauthnPolicy: DEFAULT_WEBAUTHN_POLICY,
@@ -744,9 +762,16 @@ export async function checkPublicLedger(
             repo: anchorRepo,
             fetchFn: f,
           }),
-          anchorVerifier: githubAnchorVerifier({
+          anchorVerifier: listedAnchorVerifier({
             repo: anchorRepo,
             genesis,
+            records,
+            seals,
+            list: async (branch) => {
+              if (!witness) return UNKNOWN;
+              await askFewCalls(witness);
+              return witness.anchors(branch);
+            },
             fetchFn: f,
           }),
         }
@@ -756,13 +781,6 @@ export async function checkPublicLedger(
       : {}),
     ...(options.onRound ? { onRound: options.onRound } : {}),
   });
-
-  // 회차마다 커밋을 묻다 요청 상한이나 GitHub 한도에 걸릴 수 있어, 회차 수와 상관없이 몇 번이면 되는 것부터 받는다:
-  // 상한을 두지 않는 검사(터미널)는 시험 회차 목록, 그다음 강제 push·브랜치 삭제 기록
-  if (witness && !report.stopped) {
-    if (scope === "all") await witness.list("trial");
-    await witness.rewrites();
-  }
 
   // 봉인 파일: 마감 직후 공개한 봉인 값이 닫힌 회차 기록과 같은지
   const sealProblems: string[] = [];
@@ -784,6 +802,11 @@ export async function checkPublicLedger(
     report.stopped
       ? labels.map(([id, label]) => ({ id, label, status: "skip" }))
       : check();
+  /** 이름을 알린 뒤에 본다 */
+  const named = <T>(name: string, check: () => T): T => {
+    options.onItem?.(name);
+    return check();
+  };
   const extra: CheckItem[] = [
     sealProblems.length > 0
       ? {
@@ -810,36 +833,41 @@ export async function checkPublicLedger(
               detail: `계산 ${toHex(report.head)}, 파일 ${head.head}`,
             },
         sealKeyItem(report, head, records.length),
-        await voidRoundsItem(records, tickets, report.schedule, {
-          anchorCopies: voidCopies(report.schedule),
-          ...(options.earlySeals ? { earlySeals: options.earlySeals } : {}),
-          ...(witness
-            ? {
-                witness,
-                archive: witness,
-                // 무효 회차가 많아도 정식 회차의 지금 확인과 시험 회차의 사본 목록이 요청 수를 먼저 쓴다
-                beforePast: async () => {
-                  await liveItems(report.schedule);
-                  await witness.list("trial");
-                },
-              }
-            : {}),
-          beacon:
-            options.voidBeacon ??
-            ((round) => fetchQuicknetBeacon(round, { fetchFn: f })),
-          ...(options.tsaAuthorities
-            ? { tsaAuthorities: options.tsaAuthorities }
-            : {}),
-        }),
+        await named("무효 회차", () =>
+          voidRoundsItem(records, tickets, report.schedule, {
+            anchorCopies: voidCopies(report.schedule),
+            ...(options.earlySeals ? { earlySeals: options.earlySeals } : {}),
+            ...(witness
+              ? {
+                  witness,
+                  archive: witness,
+                  // 무효 회차가 많아도 정식 회차의 지금 확인과 시험 회차의 사본 목록이 요청 수를 먼저 쓴다
+                  beforePast: async () => {
+                    await liveItems(report.schedule);
+                    await witness.list("trial");
+                  },
+                }
+              : {}),
+            beacon:
+              options.voidBeacon ??
+              ((round) => fetchQuicknetBeacon(round, { fetchFn: f })),
+            ...(options.tsaAuthorities
+              ? { tsaAuthorities: options.tsaAuthorities }
+              : {}),
+          }),
+        ),
         await timestampItem(
           records,
           seals,
           report.schedule,
           options.tsaAuthorities,
+          (done) => options.onItem?.("시각 인증", done, records.length),
         ),
       ],
     )),
-    await lightItem(options.base, f, records, tickets),
+    await named("가벼운 기록", () =>
+      lightItem(options.base, f, records, tickets),
+    ),
     ...(github
       ? await unlessStopped(
           [
@@ -849,7 +877,7 @@ export async function checkPublicLedger(
           ],
           async () =>
             witness
-              ? [
+              ? named("관측 전 사본", async () => [
                   ...(await liveItems(report.schedule)),
                   await trialCopiesItem(
                     records,
@@ -858,7 +886,7 @@ export async function checkPublicLedger(
                     report.schedule,
                     { archive: witness, ...copyOptions },
                   ),
-                ]
+                ])
               : [],
         )
       : []),
@@ -1342,7 +1370,8 @@ async function timestampItem(
   records: readonly RoundRecord[],
   seals: readonly PublicSealFile[],
   schedule: Schedule,
-  authorities?: readonly TsaAuthority[],
+  authorities: readonly TsaAuthority[] | undefined,
+  onRound: (done: number) => void,
 ): Promise<CheckItem> {
   const failed: string[] = [];
   const missing: number[] = [];
@@ -1354,6 +1383,8 @@ async function timestampItem(
   let voided = 0;
   const breathe = breather();
   for (const [i, record] of records.entries()) {
+    // 지금 보는 회차를 센다. 화면에 차례를 넘기기 전에 알려야 그 숫자가 그려진다
+    onRound(i + 1);
     await breathe();
     if (record.rootLoggedAt === 0) {
       voided++;
