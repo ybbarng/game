@@ -19,7 +19,6 @@ it("마지막 판에서 고른 자리와 건넨 자리, 받은 기기를 적는�
   const snapshots = {
     1: snap({ picked: [A], given: A, givenTo: 1 }),
     2: snap({ picked: [B, C], given: C, givenTo: 3 }),
-    3: snap({ picked: [] }),
   };
   expect(passNoteOf(snapshots)).toEqual({
     deal: 2,
@@ -27,6 +26,18 @@ it("마지막 판에서 고른 자리와 건넨 자리, 받은 기기를 적는�
     given: C,
     to: 3,
   });
+});
+
+it("앞 판에서 작은 칸을 잃었어도, 새로 시작한 판은 고르기 전부터 적어 온전히 되돌린다", () => {
+  const snapshots = {
+    1: snap({ picked: [A], passKept: "lost" }),
+    2: snap({ picked: [] }),
+  };
+  const note = passNoteOf(snapshots);
+  expect(note).toEqual({ deal: 2, picked: [] });
+  const back = withPassNote(snapshots, note, noNote);
+  expect(back[1]?.passKept).toBe("lost");
+  expect(back[2]).toEqual({ picked: [], passKept: "whole" });
 });
 
 it("고른 것이 셋을 넘으면 마지막 셋과 줄였다는 표시를 적고, 다시 되돌려 적어도 표시가 남는다", () => {

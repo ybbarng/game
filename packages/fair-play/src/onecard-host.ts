@@ -1019,7 +1019,7 @@ export class OnecardGuestSeat<
       this.deck.sawPile(ROUND, bankruptHand.pile(view));
       const held = this.deck.heldSlots(ROUND);
       if (held.length < atLeast) return;
-      this.releases.addSome(this.piece, view);
+      if (!this.releases.addSome(this.piece, view)) return;
       void this.openHand(held);
     });
   }

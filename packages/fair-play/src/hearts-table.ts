@@ -382,6 +382,7 @@ export class HeartsCoordinator {
     if (this.revealedDeals.has(deal)) return;
     if (!this.onRelease(deal, true)) return;
     this.revealedDeals.add(deal);
+    this.keyWait?.stuckOnPass(false);
     this.device.revealAll(deal);
   }
 
@@ -420,6 +421,7 @@ export class HeartsCoordinator {
   /** 게임이 끝났다(그만두기 포함): 더 열 카드를 기다리지 않는다. 섞는 중에 끝나면 섞는 중 표시가 결과를 가린다 */
   private gameOver(): void {
     this.over = true;
+    this.keyWait?.stuckOnPass(false);
     this.updateBusy();
   }
 
@@ -971,14 +973,18 @@ export class HeartsGuestSeat {
     to: number,
   ): PassVerdict {
     const { owners } = heartsTokenDeal();
+    const notes = this.device.passNotes(deal);
     const verdict = judgePass({
       told,
       count: this.rules.passCount,
       dealtToMe: (slot) => owners[slot] === this.seat,
       to,
-      notes: this.device.passNotes(deal),
+      notes,
       saveLost: this.options.saveLost ?? false,
     });
+    // 판이 끝나 모두 열린 화면이면 건넬 것이 없을 뿐이다
+    const unopened = told.some((slot) => slot !== null);
+    this.keyWait.stuckOnPass(verdict === "keep" && unopened && !notes.given);
     if (verdict === "give")
       this.device.noteGiven(
         deal,

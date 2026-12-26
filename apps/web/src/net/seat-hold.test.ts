@@ -135,6 +135,14 @@ it("새 자리는 작은 칸을 만들고, 칸이 없던 예전 화면이 남긴
   expect(old.fairStore.load()).toEqual(MOVES);
 });
 
+it("넘긴 카드를 적지 않던 자리도 게임이 바뀌며 작은 칸을 비우면 그때부터 적는다", async () => {
+  saveSeatToken(ROOM, { ...SEAT, noted: true });
+  const earlier = await hold();
+  earlier.fairStore.clear();
+  earlier.save(SEAT);
+  expect(loadSeatToken(ROOM)).toMatchObject({ noted: true, passNoted: true });
+});
+
 it("새 자리를 받지 못했으면 다른 탭이 닫힌 뒤 새로고침해 제 자리로 돌아온다", async () => {
   const { other, seat } = await newcomerBesideOther();
   closeTab(other);

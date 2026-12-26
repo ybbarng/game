@@ -47,10 +47,11 @@ function fillingStore() {
   };
 }
 
-it("탭의 저장소가 찬 채 새로고침해도 고른 카드를 넘겨 받는 사람이 연다", async () => {
+/** 첫 참가자가 탭의 저장소가 찬 채 넘길 카드를 고르고 새로고침한다. 카드는 둘째 참가자가 받는다 */
+async function reloadWithFullTab(lose?: "note") {
   const table = TRICK_TABLES[1] as TrickTable;
   const room = await table.open(2);
-  const { fill } = realStore(room.guests[0] as GuestRoom);
+  const { fill, loseNote } = realStore(room.guests[0] as GuestRoom);
   const viewOf = (index: number) =>
     (room.guests[index] as unknown as Partial<Picker>).match?.current();
   await room.host.start();
@@ -61,12 +62,34 @@ it("탭의 저장소가 찬 채 새로고침해도 고른 카드를 넘겨 받�
   const giver = room.guests[0] as unknown as Picker;
   expect(giver.match.submit({ type: "pass", cards }).ok).toBe(true);
   await settleDevices(room.host, room.guests);
+  if (lose) loseNote();
   reloadTrickGuest(table, room, 0);
+  await until(() => viewOf(0) !== undefined);
+  expect(viewOf(0)?.direction).toBe("left");
+  return { ...room, cards, viewOf };
+}
 
-  await room.play(() => viewOf(1)?.phase === "play");
-  expect(viewOf(1)?.direction).toBe("left");
+it("탭의 저장소가 찬 채 새로고침해도 고른 카드를 넘겨 받는 사람이 연다", async () => {
+  const { cards, viewOf, play, incidents } = await reloadWithFullTab();
+  await play(() => viewOf(1)?.phase === "play");
   expect(viewOf(1)?.hand).toEqual(expect.arrayContaining(cards));
-  expect(room.incidents).toEqual([]);
+  expect(incidents).toEqual([]);
+});
+
+it("고른 카드를 남기지 못한 채 새로고침해 넘기지 못하면 내 화면에만 까닭을 알리고, 게임이 끝나면 지운다", async () => {
+  const { host, guests, play, incidents } = await reloadWithFullTab("note");
+  const told = guests.map((guest) => {
+    const unkept: boolean[] = [];
+    guest.fair?.coordinator.keyWait?.onChange((_, _oldHost, passUnkept) =>
+      unkept.push(passUnkept),
+    );
+    return unkept;
+  });
+  await play(() => told[0]?.length === 1);
+  await host.finish();
+  await until(() => told[0]?.length === 2);
+  expect(told).toEqual([[true, false], []]);
+  expect(incidents).toEqual([]);
 });
 
 it("다시 고른 카드를 남기지 못한 채 새로고침해도, 방장을 의심하지 않고 다시 고른 카드를 넘겨 판이 이어진다", async () => {

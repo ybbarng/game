@@ -43,6 +43,12 @@ export interface DeckOpening {
   view: string;
 }
 
+/**
+ * 약속한 행동의 크기(JSON 글자 수). 가장 긴 것은 원카드의 외침 묶음으로, 다섯 명이 네 번씩 외쳐도 3,000자가 안 된다. 받은
+ * 약속은 게임 끝까지 탭에 남긴다
+ */
+const MAX_ACTION_CHARS = 15_000;
+
 /** 받은 약속의 모양이 맞나 */
 export function isStepPromise(value: unknown): value is StepPromise {
   if (typeof value !== "object" || value === null) return false;
@@ -51,7 +57,8 @@ export function isStepPromise(value: unknown): value is StepPromise {
     Number.isInteger(at) &&
     Number.isInteger(seat) &&
     typeof action === "object" &&
-    action !== null
+    action !== null &&
+    JSON.stringify(action).length <= MAX_ACTION_CHARS
   );
 }
 
@@ -207,6 +214,9 @@ export const isOver = (view: unknown): boolean => {
   return phase === "gameOver" || phase === "over";
 };
 
+/** 몇 장만 낸 화면을 남기는 수. 파산해 손패를 여는 때라 한 게임에 한두 번이고, 끊겼다 이어지면 조금 는다 */
+const MAX_SOME = 50;
+
 export class KeyReleases {
   private kept: KeyRelease[];
   /** 지금까지 받은 화면 가운데 마지막 것 */
@@ -292,9 +302,15 @@ export class KeyReleases {
     return this.latest !== null && this.keep(this.latest, round, all, end);
   }
 
-  /** `screen`을 믿고 이 판의 열쇠 몇 장을 낸다. 화면을 받은 뒤 기다렸다 낼 때 쓴다. 열쇠를 보내기 전에 부른다 */
-  addSome(round: number, screen: unknown): void {
-    this.keep(JSON.stringify(screen), round, false, null);
+  /**
+   * `screen`을 믿고 이 판의 열쇠 몇 장을 낸다. 화면을 받은 뒤 기다렸다 낼 때 쓴다. 열쇠를 보내기 전에 부른다. 화면을 더 남길
+   * 수 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
+   */
+  addSome(round: number, screen: unknown): boolean {
+    const some = this.kept.filter((r) => !r.all).length;
+    return (
+      some < MAX_SOME && this.keep(JSON.stringify(screen), round, false, null)
+    );
   }
 
   private keep(

@@ -21,11 +21,14 @@ const lastFirst = (snapshots: Snapshots) =>
     .map(([deal, snap]) => [Number(deal), snap] as const)
     .sort(([a], [b]) => b - a);
 
-/** 작은 칸에 적을 것. 고른 것이 없거나, 앞서 잃어 남은 것이 맞는지 모르면 없다 */
+/**
+ * 작은 칸에 적을 것. 아직 고르지 않은 판도 적어, 새로고침한 뒤 그 판부터는 온전히 남겼다는 것을 안다. 하트가 아니거나, 앞서
+ * 잃어 남은 것이 맞는지 모르면 없다
+ */
 export function passNoteOf(snapshots: Snapshots): PassNote | undefined {
   for (const [deal, snap] of lastFirst(snapshots)) {
-    const { picked = [], given, givenTo, passKept } = snap;
-    if (picked.length === 0 && !given) continue;
+    const { picked, given, givenTo, passKept } = snap;
+    if (picked === undefined) continue;
     if (passKept === "lost") return;
     return {
       deal,
