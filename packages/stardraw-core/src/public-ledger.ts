@@ -782,8 +782,6 @@ export async function checkPublicLedger(
     ...(options.onRound ? { onRound: options.onRound } : {}),
   });
 
-  if (witness && !report.stopped) await askFewCalls(witness);
-
   // 봉인 파일: 마감 직후 공개한 봉인 값이 닫힌 회차 기록과 같은지
   const sealProblems: string[] = [];
   const breathe = breather();
