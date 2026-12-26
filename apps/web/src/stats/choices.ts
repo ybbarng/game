@@ -46,7 +46,7 @@ export function chooser(
     shouts?: readonly { seat: number }[];
   };
   if (type === "claims")
-    return shouts?.some((shout) => shout.seat === seat) ? "me" : null;
+    return shouts?.some((shout) => shout?.seat === seat) ? "me" : null;
   if (entry.seat !== seat || !isChoice(game, entry.action)) return null;
   return entry.bot || late ? "bot" : "me";
 }

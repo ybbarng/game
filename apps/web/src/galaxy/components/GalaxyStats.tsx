@@ -2,7 +2,7 @@
 
 import { boardOfSky, DEFAULT_SKY } from "@game/galaxy-engine";
 import { useEffect, useState } from "react";
-import { summarizeOwn } from "@/stats/own-play";
+import { measured, summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, StatTile } from "@/stats/widgets";
 
@@ -43,12 +43,12 @@ export function GalaxyStats({ book }: { book: StatsBook }) {
         <StatTile
           label="평균 순위"
           value={s.averageRank > 0 ? `${s.averageRank.toFixed(1)}등` : "—"}
-          sub={`평균 자산 ${money(Math.round(s.averageAssets))}`}
+          sub={`평균 자산 ${measured(s.own, money(Math.round(s.averageAssets)))}`}
         />
         <StatTile
           label="완성한 별자리"
           value={`${s.completed}`}
-          sub={`가장 큰 자산 ${money(s.bestAssets)}`}
+          sub={`가장 큰 자산 ${measured(s.own, money(s.bestAssets))}`}
         />
         <StatTile
           label="만난 별"

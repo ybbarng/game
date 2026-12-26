@@ -32,7 +32,7 @@ import { YutStats } from "@/yut/components/YutStats";
 import { yutStats } from "@/yut/kit";
 
 import { AchievementsCard, PeopleCard, recordsOf } from "./game-extras";
-import { ownRounds, summarizeOwn } from "./own-play";
+import { measured, ownRounds, summarizeOwn } from "./own-play";
 import { peopleFromArchives } from "./people";
 import { filterBook, PERIOD_LABEL, PERIODS, type Period } from "./period";
 
@@ -96,6 +96,25 @@ const KIT_STATS: Record<GameTab, KitStats<never, never>> = {
   galaxy: galaxyStats,
   onecard: onecardStats,
 };
+
+/** 게임 성적(게임 승률, 게임 1등)도 보이는 탭. 판 기록이 없어도 끝낸 게임이 있으면 그린다 */
+const SHOWS_GAMES: ReadonlySet<GameTab> = new Set([
+  "mighty",
+  "hearts",
+  "minhwatu",
+  "nyrongppong",
+]);
+
+/** 이 탭에 보일 기록이 있나. 그만둔 게임은 성적에 들지 않아 세지 않는다 */
+function hasRecords({ rounds, games }: StatsBook, tab: GameTab): boolean {
+  if (rounds.some((r) => r.game === tab)) return true;
+  return (
+    SHOWS_GAMES.has(tab) &&
+    games.some(
+      (g) => g.game === tab && !(g.data as { retired: boolean }).retired,
+    )
+  );
+}
 
 /** 열 판마다 한 단계 오른다 */
 const ROUNDS_PER_LEVEL = 10;
@@ -164,8 +183,8 @@ export function ProfilePage() {
 
   const shown = filterBook(book, period, now);
   const spec = KIT_STATS[tab];
-  const hasAny = book.rounds.some((r) => r.game === tab);
-  const hasShown = shown.rounds.some((r) => r.game === tab);
+  const hasAny = hasRecords(book, tab);
+  const hasShown = hasRecords(shown, tab);
 
   const total = ownRounds(book.rounds).length;
   const level = Math.floor(total / ROUNDS_PER_LEVEL) + 1;
@@ -409,9 +428,15 @@ function MightyStats({ book }: { book: StatsBook }) {
     "bestStreak",
     "streak",
     "recent",
+    "money",
+    "bestRound",
+    "worstRound",
+    "moneyLine",
   ]);
-  if (s.rounds === 0) return <Empty />;
+  if (s.rounds === 0 && s.games === 0) return <Empty />;
   const c = s.counts;
+  const { declarer, friend, opposition } = s.byRole;
+  const out = s.rounds - s.overall.n;
   return (
     <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -427,8 +452,8 @@ function MightyStats({ book }: { book: StatsBook }) {
         />
         <StatTile
           label="번 돈"
-          value={signedGrouped(shownMoney(s.money))}
-          sub={`한 판 최고 ${signedGrouped(shownMoney(s.bestRound))}`}
+          value={measured(s, signedGrouped(shownMoney(s.money)))}
+          sub={`한 판 최고 ${measured(s, signedGrouped(shownMoney(s.bestRound)))}`}
         />
         <StatTile
           label="게임 1등"
@@ -440,17 +465,13 @@ function MightyStats({ book }: { book: StatsBook }) {
       <Card title="숫자로 보기">
         <Counts
           items={[
-            { label: "총 판", value: c.rounds },
-            { label: "이긴 판", value: c.won },
-            { label: "진 판", value: c.lost },
-            ...(c.out > 0 ? [{ label: "죽어서 빠진 판", value: c.out }] : []),
-            { label: "주공", value: c.declarer, sub: `성공 ${c.declarerWon}` },
-            { label: "프렌드", value: c.friend, sub: `승 ${c.friendWon}` },
-            {
-              label: "야당",
-              value: c.opposition,
-              sub: `승 ${c.oppositionWon}`,
-            },
+            { label: "총 판", value: s.rounds },
+            { label: "이긴 판", value: s.overall.won },
+            { label: "진 판", value: s.overall.n - s.overall.won },
+            ...(out > 0 ? [{ label: "죽어서 빠진 판", value: out }] : []),
+            { label: "주공", value: declarer.n, sub: `성공 ${declarer.won}` },
+            { label: "프렌드", value: friend.n, sub: `승 ${friend.won}` },
+            { label: "야당", value: opposition.n, sub: `승 ${opposition.won}` },
             { label: "출마한 판", value: c.bids },
             { label: "먹은 턴", value: c.tricks },
             { label: "딴 점수 카드", value: c.points },
@@ -514,8 +535,9 @@ function MightyStats({ book }: { book: StatsBook }) {
           label="쌓인 돈"
         />
         <p className="text-white/75 text-xs">
-          가장 크게 잃은 판 {signedGrouped(shownMoney(s.worstRound))} · 가장 긴
-          연승 {s.bestStreak}판 ·{" "}
+          가장 크게 잃은 판{" "}
+          {measured(s, signedGrouped(shownMoney(s.worstRound)))} · 가장 긴 연승{" "}
+          {s.bestStreak}판 ·{" "}
           {s.streak >= 0 ? `지금 ${s.streak}연승` : `지금 ${-s.streak}연패`}
         </p>
       </Card>
@@ -581,7 +603,10 @@ function HeartsStats({ book }: { book: StatsBook }) {
           value={pct(s.wins, s.games)}
           sub={`${s.wins}/${s.games}게임`}
         />
-        <StatTile label="판 평균 점수" value={minusOnly(s.average)} />
+        <StatTile
+          label="판 평균 점수"
+          value={measured(s, minusOnly(s.average))}
+        />
         <StatTile
           label="0점 판"
           value={pct(s.clean, s.rounds)}
@@ -648,7 +673,10 @@ function OmokStats({ book }: { book: StatsBook }) {
           value={pct(s.wins, s.rounds)}
           sub={`${s.wins}승 ${s.losses}패 ${s.draws}무`}
         />
-        <StatTile label="평균 수" value={s.averageMoves.toFixed(0)} />
+        <StatTile
+          label="평균 수"
+          value={measured(s.own, s.averageMoves.toFixed(0))}
+        />
         <StatTile label="가장 빠른 승리" value={s.fastestWin ?? "—"} />
         <StatTile
           label="다섯으로 이김"
@@ -688,11 +716,14 @@ function BadukStats({ book }: { book: StatsBook }) {
           value={pct(s.wins, s.rounds)}
           sub={`${s.wins}승 ${s.losses}패`}
         />
-        <StatTile label="평균 수" value={s.averageMoves.toFixed(0)} />
+        <StatTile
+          label="평균 수"
+          value={measured(s.own, s.averageMoves.toFixed(0))}
+        />
         <StatTile
           label="세어서 이김"
           value={s.byScore}
-          sub={`평균 ${s.averageMargin.toFixed(1)}점 차`}
+          sub={s.byScore > 0 && `평균 ${s.averageMargin.toFixed(1)}점 차`}
         />
         <StatTile label="기권승" value={s.byResign} />
       </div>
@@ -728,7 +759,10 @@ function JanggiStats({ book }: { book: StatsBook }) {
           value={pct(s.wins, s.rounds)}
           sub={`${s.wins}승 ${s.losses}패`}
         />
-        <StatTile label="평균 수" value={s.averageMoves.toFixed(0)} />
+        <StatTile
+          label="평균 수"
+          value={measured(s.own, s.averageMoves.toFixed(0))}
+        />
         <StatTile
           label="외통으로 이김"
           value={s.byCheckmate}
