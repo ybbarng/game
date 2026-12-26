@@ -62,7 +62,19 @@ function effectiveRounds(records: readonly RoundRecord[]) {
 }
 
 /**
+ * 발급 수·다시 발급 수만 실린 회차는 최근 이만큼만 본다. 회차마다 실릴 수 있어 모두 보면 요청이 끝없이 는다.
+ * 검증 페이지가 늘 고르는 최근 정식 회차와 같은 수라, push 시각은 그 회차들과 같은 활동 기록 쪽에 있다
+ */
+export const RECENT_ISSUED = 3;
+const issuedOnly = (r: RoundRecord) =>
+  r.scheduleChanges.length === 0 &&
+  (r.operations ?? []).every(
+    (op) => op.kind === "qual-issued" || op.kind === "qual-reissued",
+  );
+
+/**
  * 커밋 수(회차마다 1번)는 먼저 세고, 활동 기록을 여러 쪽 읽어야 할 수 있는 push 시각은 `item`에서 묻는다.
+ * 발급 수만 실린 회차는 커밋 수까지 `item`의 맨 끝에 물어 다른 확인의 요청 몫을 쓰지 않는다.
  * 고치거나 지운 회차는 실패, 효력 전의 push를 찾지 못한 회차는 주의다(활동 기록에는 서명이 없다).
  * 끝까지 본 회차가 하나도 없으면 통과가 아니라 건너뜀이다
  */
@@ -72,18 +84,23 @@ export function anchorNotices(
   source: AnchorCommits,
 ): { count: () => Promise<void>; item: () => Promise<CheckItem> } {
   // 최근 회차부터: 요청 수를 아끼는 검사(검증 페이지)는 다 보지 못할 수 있다
-  const rounds = records
+  const carrying = records
     .filter(
       (r) => r.scheduleChanges.length > 0 || (r.operations ?? []).length > 0,
     )
     .reverse();
+  const first = carrying.filter((r) => !issuedOnly(r));
+  const issued = carrying.filter(issuedOnly);
+  const rounds = [...first, ...issued.slice(0, RECENT_ISSUED)];
+  const unseen = issued.length - (rounds.length - first.length);
   const branchOf = (r: RoundRecord) =>
     anchorBranch(schedule, r.round) as CopyBranch;
   const effectiveRound = effectiveRounds(records);
+  const commitsOf = (r: RoundRecord) =>
+    source.anchorHistory(branchOf(r), r.round);
   const read = async () => {
     const found = new Map<number, readonly EarlySealCommit[] | Unknown>();
-    for (const r of rounds)
-      found.set(r.round, await source.anchorHistory(branchOf(r), r.round));
+    for (const r of first) found.set(r.round, await commitsOf(r));
     return found;
   };
   let histories: ReturnType<typeof read> | null = null;
@@ -117,7 +134,7 @@ export function anchorNotices(
     const good: number[] = [];
     for (const record of rounds) {
       const { round } = record;
-      const commits = found.get(round) ?? UNKNOWN;
+      const commits = found.get(round) ?? (await commitsOf(record));
       if (commits === UNKNOWN || commits.length === 0) {
         unread.push(round);
         continue;
@@ -138,7 +155,9 @@ export function anchorNotices(
       else good.push(round);
     }
     const list = (label: string, found: number[]) =>
-      found.length > 0 ? [`${label}: ${roundList(found.reverse())}`] : [];
+      found.length > 0
+        ? [`${label}: ${roundList(found.sort((a, b) => a - b))}`]
+        : [];
     return say(
       edited.length > 0
         ? "fail"
@@ -153,6 +172,11 @@ export function anchorNotices(
         ...list("효력 전에 한 번만 올린 회차", good),
         ...list("커밋 기록 확인 못 함", unread),
         ...list("한 번만 올렸으나 push 시각 확인 못 함", unsure),
+        ...(unseen > 0
+          ? [
+              `발급 수만 실린 회차는 최근 ${RECENT_ISSUED}개만 봄(보지 않은 회차 ${unseen}개)`,
+            ]
+          : []),
       ].join(" / "),
     );
   };

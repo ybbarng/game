@@ -126,7 +126,7 @@ describe("지난 시점의 앵커 목록", () => {
     );
   });
 
-  it("정식 단계에서는 main과 trial을 모두 보고, 검증 페이지는 지금 쓰는 main만 본다", async () => {
+  it("정식 단계에서는 main과 trial을 모두 본다", async () => {
     const built = ledgerWith(ROUNDS, { 90: live(100) });
     const repo = repoOf(built);
     const all = await check(repo, built.ledger);
@@ -141,10 +141,47 @@ describe("지난 시점의 앵커 목록", () => {
     expect(all.item("anchor-past").detail).toContain(
       "목록에는 기록이 없음 / trial",
     );
+  });
+
+  it("검증 페이지는 main의 지난 목록이 비어 있으면(정식 단계의 첫 한 달) trial도 본다", async () => {
+    const built = ledgerWith(ROUNDS, { 144: live(148) });
+    const { item } = await check(repoOf(built), built.ledger, "focus");
+    expect(item("anchor-past")).toEqual({
+      status: "pass",
+      detail: `main ${new Date((GENESIS.epoch - 100) * 1000).toISOString().slice(0, 19)}Z 목록에는 기록이 없음 / ${MONTH_LIST}의 1회차가 지금과 같음`,
+    });
+  });
+
+  it("검증 페이지는 정식 회차를 볼 몫이 모자라면 trial을 묻지 않고 확인하지 못했다고 적는다", async () => {
+    // 정식 회차를 열둘 고르는 장부
+    const built = ledgerWith(ROUNDS, { 90: live(100) });
+    const repo = repoOf(built);
     const { item } = await check(repo, built.ledger, "focus");
-    // 한 달 전 목록에 회차가 하나도 없으면 견준 것이 없다
     expect(item("anchor-past").status).toBe("skip");
-    expect(item("anchor-past").detail).not.toContain("trial");
+    expect(item("anchor-past").detail).toMatch(
+      /^main .* 목록에는 기록이 없음 \/ 지난 목록 확인 못 함: trial 브랜치의 한 달 전$/,
+    );
+    expect(
+      repo.asked.some((u) => u.includes("heads/trial&direction=asc&time")),
+    ).toBe(false);
+  });
+
+  it("검증 페이지는 main에서 견준 회차가 있으면 trial을 묻지 않는다", async () => {
+    const { ledger, schedule } = ledgerWith(12, { 1: live(5) });
+    const files = new Map([["000005.txt", "a5"]]);
+    const asked: string[] = [];
+    const item = await anchorPastItem(ledger.records, schedule, {
+      scope: "focus",
+      history: {
+        anchors: async () => files,
+        anchorsSince: async (branch) => {
+          asked.push(branch);
+          return { sha: "ab".repeat(20), at: NOW, files };
+        },
+      },
+    });
+    expect(item.status).toBe("pass");
+    expect(asked).toEqual(["main"]);
   });
 
   it("그 기간에 push가 없으면 바뀌지 않았다고 적고, 모두 그러면 건너뜀이다", async () => {
@@ -182,6 +219,21 @@ describe("지난 시점의 앵커 목록", () => {
     [
       "커밋이 없는 줄(브랜치 삭제)",
       (p) => (p.includes("time_period=day") ? row("0".repeat(40)) : undefined),
+    ],
+    [
+      "다른 브랜치의 줄",
+      (p) =>
+        p.includes("time_period=day")
+          ? Response.json([
+              {
+                ref: "refs/heads/main",
+                activity_type: "push",
+                // 79회차를 올린 커밋이라 목록까지 받으면 통과한다
+                after: "000000000080".padEnd(40, "c"),
+                timestamp: "2026-11-01T00:00:00Z",
+              },
+            ])
+          : undefined,
     ],
     [
       "sha가 아닌 글",

@@ -11,6 +11,7 @@ import {
   githubWitness,
   RAW_GRACE,
 } from "./early-seal";
+import { OP_VERSION, type Operation } from "./operations";
 import {
   checkPublicLedger,
   type PublicLedger,
@@ -773,13 +774,84 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
       ...[
         anchorsUrl("trial"),
         anchorsUrl("main"),
+        // main에서 견준 회차가 없으면 trial의 지난 목록도 묻는다
         `${api}/activity?ref=refs/heads/main&direction=asc&time_period=month&per_page=1`,
+        `${api}/activity?ref=refs/heads/trial&direction=asc&time_period=month&per_page=1`,
         historyUrl("main", 5),
         treeUrl,
         `${api}/commits?sha=refs/heads/trial&path=${encodeURIComponent(anchorPath(id, 1))}&per_page=${HISTORY_PAGE}`,
         ...[4, 3, 2, 1].map((r) => historyUrl("trial", r)),
       ].map((u) => u.slice(api.length)),
     ]);
+  });
+
+  /** 1회차 기록에 5회차부터 정식 단계인 일정 줄을 싣고 그 뒤는 모두 정식 회차 */
+  const liveAfterFour = (rounds: number) =>
+    Array.from({ length: rounds }, (_, i) =>
+      i === 0
+        ? {
+            ...record(1, true),
+            scheduleChanges: [
+              { ...ENTRY, fromRound: 5, phase: "live" } as const,
+            ],
+          }
+        : record(i + 1, i < 4),
+    );
+
+  it("터미널 검사기는 정식 회차가 많아 GitHub 한도에 걸려도 일정 변경이 실린 회차의 커밋 수를 센다", async () => {
+    let calls = 0;
+    const { item, asked } = await wholeCheck(
+      liveAfterFour(84),
+      (url) => {
+        if (!url.startsWith(api)) return undefined;
+        if (++calls > 60) return new Response("", { status: 403 });
+        return url.includes("/commits?")
+          ? Response.json([
+              {
+                sha: "ab".repeat(20),
+                commit: { committer: { date: "2026-10-30T05:00:00Z" } },
+              },
+            ])
+          : undefined;
+      },
+      "all",
+    );
+    expect(asked.length).toBeGreaterThan(60);
+    expect(item("anchor-notice")).toMatchObject({
+      status: "skip",
+      detail: "한 번만 올렸으나 push 시각 확인 못 함: 1",
+    });
+  });
+
+  it("발급 수만 실린 회차가 많아도 다른 확인이 묻는 것은 그대로이고, 그 뒤에 최근 셋만 묻는다", async () => {
+    const issued: Operation = {
+      v: OP_VERSION,
+      kind: "qual-issued",
+      after: new Uint8Array(32),
+      effectiveRound: 0,
+      period: new Uint8Array(32),
+      issued: 1,
+      signer: {
+        role: "seal",
+        pub: new Uint8Array(65),
+        signature: new Uint8Array(64),
+      },
+    };
+    const plain = liveAfterFour(30);
+    const many = plain.map((r) =>
+      r.round > 4 ? { ...r, v: 2, operations: [issued] } : r,
+    );
+    const asked = async (records: RoundRecord[]) =>
+      (await wholeCheck(records, () => undefined)).asked;
+    const before = await asked(plain);
+    const after = await asked(many);
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(after.slice(before.length)).toEqual(
+      [30, 29, 28].map(
+        (round) =>
+          `/commits?sha=refs/heads/main&path=${encodeURIComponent(anchorPath(id, round))}&per_page=${HISTORY_PAGE}`,
+      ),
+    );
   });
 
   it("검증 페이지에서 고른 회차가 모두 오래돼 push 시각을 다 묻지 못해도, 시험 회차와 강제 push 기록은 확인한다", async () => {

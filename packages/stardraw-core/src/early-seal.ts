@@ -106,11 +106,12 @@ export interface AnchorFolder {
   anchors(branch: string): Promise<ReadonlyMap<string, string> | Unknown>;
   /**
    * 그 기간의 첫 push 바로 뒤에 그 폴더에 있던 것. 그 기간에 push가 없었으면 null.
-   * 요청은 두 번이고, 폴더 목록처럼 뒤에 꼭 물을 것의 몫이 남을 때만 묻는다
+   * 요청은 두 번이고, 뒤에 꼭 물을 것의 몫(`reserve`, 없으면 가장 많을 때의 `CALLS_AFTER_ANCHORS`)이 남을 때만 묻는다
    */
   anchorsSince(
     branch: string,
     period: AnchorPeriod,
+    reserve?: number,
   ): Promise<PastAnchors | null | Unknown>;
   /** 그 회차의 앵커 파일을 바꾼 커밋. 최근 것부터. push 시각을 물을 한 번은 남긴다 */
   anchorHistory(
@@ -287,7 +288,8 @@ export function githubWitness(
     }
   };
   /** 이만큼 더 물어도 뒤에 꼭 물을 것의 몫이 남나 */
-  const roomFor = (more: number) => calls + more + CALLS_AFTER_ANCHORS <= max;
+  const roomFor = (more: number, reserve = CALLS_AFTER_ANCHORS) =>
+    calls + more + reserve <= max;
   const anchorsNow = remembered<ReadonlyMap<string, string>>(async (branch) =>
     roomFor(1)
       ? folderOf(branchRef(branch), anchorPath(opts.ledger, 1))
@@ -400,8 +402,8 @@ export function githubWitness(
     },
     list,
     anchors: anchorsNow,
-    async anchorsSince(branch, period) {
-      if (!roomFor(2)) return UNKNOWN;
+    async anchorsSince(branch, period, reserve) {
+      if (!roomFor(2, reserve)) return UNKNOWN;
       const res = await call(
         `/activity?ref=${branchRef(branch)}&direction=asc&time_period=${period}&per_page=1`,
       );
@@ -415,6 +417,7 @@ export function githubWitness(
         return UNKNOWN;
       }
       if (!first) return null;
+      if (first.ref !== branchRef(branch)) return UNKNOWN;
       // 브랜치를 지운 기록에는 그때의 커밋이 없다
       if (!/^(?!0+$)[0-9a-f]{40}$/.test(first.after)) return UNKNOWN;
       const files = await folderOf(first.after, anchorPath(opts.ledger, 1));
@@ -481,7 +484,18 @@ export const FOCUS_RECENT_API = 3;
 /** 검증 페이지의 api.github.com 요청 상한(강제 push·삭제 2번, 한 쪽을 넘으면 6번까지 + 회차마다 커밋 1번 + 시험 회차 목록 1번 + 몫이 남으면 앵커 목록·지난 목록·예고가 실린 회차 + 남는 만큼 활동 기록) */
 export const FOCUS_API_CALLS = 20;
 /** 앵커 폴더 목록 뒤에 꼭 물을 것: 정식 회차의 커밋 시각(회차마다 1번), 시험 회차 폴더 목록 1번, push 시각을 찾을 활동 기록 1번 */
-const CALLS_AFTER_ANCHORS = FOCUS_API_ROUNDS + 2;
+const callsAfterAnchors = (rounds: number) => rounds + 2;
+/** 고른 회차가 가장 많을 때 */
+const CALLS_AFTER_ANCHORS = callsAfterAnchors(FOCUS_API_ROUNDS);
+/** 이 장부에서 검증 페이지가 고르는 회차로 셈한, 앵커 폴더 목록 뒤에 꼭 물을 것 */
+export const focusReserve = (
+  records: readonly RoundRecord[],
+  schedule: Schedule,
+) =>
+  callsAfterAnchors(
+    focusRounds(records.filter((r) => requiresEarlySeal(schedule, r.round)))
+      .size,
+  );
 /** raw 주소 캐시(약 5분) 때문에 drand가 이만큼 안에 지난 회차의 사본이 안 보이면 확인 못 함으로 둔다 */
 export const RAW_GRACE = 600;
 

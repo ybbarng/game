@@ -1,5 +1,10 @@
 import { anchorBranch } from "./anchor";
-import type { AnchorPeriod, EarlySealScope, PastAnchors } from "./early-seal";
+import {
+  type AnchorPeriod,
+  type EarlySealScope,
+  focusReserve,
+  type PastAnchors,
+} from "./early-seal";
 import type { CheckItem, CheckStatus } from "./public-ledger";
 import type { RoundRecord } from "./record";
 import { roundList } from "./round-list";
@@ -24,10 +29,11 @@ const SPAN: Readonly<Record<AnchorPeriod, string>> = {
 /** 앵커 폴더의 지금 목록과 지난 목록 */
 export interface AnchorHistory {
   anchors(branch: string): Promise<ReadonlyMap<string, string> | Unknown>;
-  /** 그 기간의 첫 push 바로 뒤의 목록. 그 기간에 push가 없었으면 null */
+  /** 그 기간의 첫 push 바로 뒤의 목록. 그 기간에 push가 없었으면 null. `reserve`는 뒤에 꼭 물을 것의 몫 */
   anchorsSince(
     branch: string,
     period: AnchorPeriod,
+    reserve?: number,
   ): Promise<PastAnchors | null | Unknown>;
 }
 
@@ -53,21 +59,26 @@ export async function anchorPastItem(
     detail,
   });
   if (records.length === 0) return item("skip", "닫힌 회차가 없습니다");
-  // 지금 쓰는 브랜치부터. 검증 페이지는 그 하나만 본다
+  // 지금 쓰는 브랜치부터
   const branches = [
     ...new Set(records.map((r) => anchorBranch(schedule, r.round)).reverse()),
-  ].slice(0, scope === "focus" ? 1 : undefined);
+  ];
+  const reserve = focusReserve(records, schedule);
 
   const fails: string[] = [];
   const unknown: string[] = [];
   const notes: string[] = [];
   let compared = 0;
   for (const branch of branches) {
+    // 검증 페이지는 한 브랜치에서 견준 회차가 있으면 그만 본다. 정식 단계의 첫 한 달은 main의 지난 목록이 비어 trial까지 본다
+    if (scope === "focus" && compared > 0) break;
     const now = await history.anchors(branch);
     for (const period of PERIODS[scope]) {
       const place = `${branch} 브랜치의 ${SPAN[period]} 전`;
       const past =
-        now === UNKNOWN ? UNKNOWN : await history.anchorsSince(branch, period);
+        now === UNKNOWN
+          ? UNKNOWN
+          : await history.anchorsSince(branch, period, reserve);
       if (now === UNKNOWN || past === UNKNOWN) {
         unknown.push(place);
         continue;

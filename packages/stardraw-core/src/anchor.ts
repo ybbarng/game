@@ -78,7 +78,7 @@ export function earlySealCommitMessage(ledger: string, round: number): string {
   return `하늘의 별 따기 ${round}회 봉인(관측 전) (장부 ${ledger})`;
 }
 
-/** 브랜치의 전체 이름. 짧은 이름이면 같은 이름의 태그가 있을 때 그것을 볼 수 있다 */
+/** 브랜치의 전체 이름 */
 export function branchRef(branch: string): string {
   return `refs/heads/${branch}`;
 }

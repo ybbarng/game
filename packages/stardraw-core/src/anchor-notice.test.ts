@@ -272,7 +272,7 @@ describe("효력 회차와 묻는 차례", () => {
     expect(untils).toEqual([["trial", undefined]]);
   });
 
-  it("활동 기록은 가까운 쪽 끝에서부터,효력이 생긴 때까지만 읽는다", async () => {
+  it("활동 기록은 가까운 쪽 끝에서부터, 효력이 생긴 때까지만 읽는다", async () => {
     // 한 쪽이 100줄이라 250회차면 세 쪽이다
     const built = ledgerWith(250, { 8: easier(12), 245: easier(249) });
     const repo = new FakeAnchorRepo();
@@ -330,6 +330,47 @@ describe("효력 회차와 묻는 차례", () => {
       detail: "효력 전에 한 번만 올린 회차: 5, 8 / 커밋 기록 확인 못 함: 2",
     });
     expect(asked.slice(3)).toEqual(["trial c8", "trial c5"]);
+  });
+
+  it("발급 수만 실린 회차는 다른 회차를 다 본 뒤 최근 셋만 보고, 보지 않은 회차 수를 적는다", async () => {
+    const asked: string[] = [];
+    const op = (kind: Operation["kind"], effectiveRound = 0) =>
+      ({ kind, effectiveRound }) as Operation;
+    const operations = new Map([
+      [3, [op("qual-issued")]],
+      [4, [op("qual-reissued")]],
+      [5, [op("qual-issued"), op("qual-reissued")]],
+      [6, [op("qual-issued")]],
+      [7, [op("qual-issued"), op("affiliation-add", 11)]],
+      [8, [op("qual-issued")]],
+    ]);
+    const records = PLAIN.ledger.records.map((r) => ({
+      ...r,
+      operations: operations.get(r.round) ?? [],
+      // 일정 변경이 함께 실렸으면 발급 수만 실린 것이 아니다
+      scheduleChanges: r.round === 3 ? [easier(7)] : [],
+    }));
+    const notices = anchorNotices(records, GENESIS, {
+      anchorHistory: async (_, round) => {
+        asked.push(`커밋 ${round}`);
+        return [{ sha: `${round}`, date: 0 }];
+      },
+      pushedAt: async ({ sha }) => {
+        asked.push(`push ${sha}`);
+        return 0;
+      },
+    });
+    await notices.count();
+    expect(asked).toEqual(["커밋 7", "커밋 3"]);
+    expect(await notices.item()).toMatchObject({
+      status: "pass",
+      detail:
+        "효력 전에 한 번만 올린 회차: 3, 5, 6, 7, 8 / 발급 수만 실린 회차는 최근 3개만 봄(보지 않은 회차 1개)",
+    });
+    expect(asked.slice(2)).toEqual([
+      ...["push 7", "push 3"],
+      ...["커밋 8", "push 8", "커밋 6", "push 6", "커밋 5", "push 5"],
+    ]);
   });
 
   it("커밋 수를 세느라 push 시각을 물을 마지막 한 번까지 쓰지 않는다", async () => {

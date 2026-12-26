@@ -734,15 +734,19 @@ export async function checkPublicLedger(
     return notices;
   };
   const liveItems = (schedule: Schedule): Promise<CheckItem[]> => {
-    liveCheck ??= witness
-      ? earlySealItems(records, seals, schedule, {
-          witness,
-          archive: witness,
-          beforePushes: noticesOf(witness, schedule).count,
-          scope,
-          ...copyOptions,
-        })
-      : Promise.resolve([]);
+    liveCheck ??= (async () => {
+      if (!witness) return [];
+      const { count } = noticesOf(witness, schedule);
+      // 터미널 검사기는 정식 회차마다 커밋을 물어 GitHub 한도에 걸릴 수 있어, 몇 번이면 되는 이 커밋 수를 먼저 센다
+      if (scope === "all") await count();
+      return earlySealItems(records, seals, schedule, {
+        witness,
+        archive: witness,
+        beforePushes: count,
+        scope,
+        ...copyOptions,
+      });
+    })();
     return liveCheck;
   };
 
