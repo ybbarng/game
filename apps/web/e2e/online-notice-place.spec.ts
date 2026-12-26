@@ -5,7 +5,8 @@ import { widenText } from "./word-wrap";
 
 /*
  * 온라인 카드 판에서 끊긴 사람을 기다리는 알림이 손패와 바닥, 낸 카드를 가리지 않는지 자리로 잰다(docs/05 3.1절). 가장 긴
- * 이름 여럿이 함께 끊기고 끝내기 투표까지 떠, 알림이 가장 클 때를 본다.
+ * 이름 여럿이 함께 끊기고 끝내기 투표까지 떠, 알림이 가장 클 때를 본다. 자리 판에 단 표가 막대나 다른 표에 걸치지 않는지와,
+ * 채팅 창을 열었을 때 끊긴 사람 줄과 대화, 입력 칸이 화면에 남는지도 본다.
  */
 test.use({ serviceWorkers: "block" });
 
@@ -131,7 +132,7 @@ for (const { path, title, hand, floor, players } of [
   { path: "/nyrongppong", title: "나이롱뽕", hand: 5, floor: 1 },
   { path: "/onecard", title: "원카드", hand: 7, floor: 1 },
 ])
-  test(`${title}: 끊긴 사람을 기다리는 알림이 떠도 손패와 바닥이 가려지지 않는다`, {
+  test(`${title}: 끊긴 사람의 알림은 손패와 바닥을, 자리 표는 막대와 다른 표를 가리지 않고, 채팅 창에서도 끊긴 사람이 보인다`, {
     tag: "@only-desktop",
   }, async ({ context }) => {
     const host = await context.newPage();

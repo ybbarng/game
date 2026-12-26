@@ -61,8 +61,6 @@ interface SeatPlateProps {
   label?: string;
   /** 자리 번호. 주면 판에 `data-seat`·`data-turn`, 장수에 `data-count`를 단다(화면 시험이 찾는다) */
   seat?: number;
-  /** 연결이 끊겼을 때 보일 글(기본은 컴퓨터가 대신하는지·기다리는지) */
-  offlineLabel?: string;
   /** 끊김·부정 감지 표를 다는 자리(`statusTags`) */
   tagPlace?: TagPlace;
   /** 끊김 표를 짧은 글로 쓴다 */
@@ -149,7 +147,6 @@ export function SeatPlate(props: SeatPlateProps) {
       bubble={props.bubble ?? null}
       bubbleDim={props.bubbleDim ?? false}
       {...(props.label ? { label: props.label } : {})}
-      {...(props.offlineLabel ? { offlineLabel: props.offlineLabel } : {})}
       {...(props.tagPlace ? { tagPlace: props.tagPlace } : {})}
       shortTag={props.shortTag ?? false}
       className={cn(
@@ -305,6 +302,17 @@ const TAG_PLACES: Record<TagPlace, string> = {
   inside: "bottom-0",
 };
 
+/** 끊긴 자리의 표. 짧은 글도 컴퓨터가 두는 자리는 누가 두는지 알린다 */
+function offlineLabel({
+  ended,
+  waiting,
+  shortTag,
+}: Pick<SeatPlateFrameProps, "ended" | "waiting" | "shortTag">): string {
+  if (ended) return "연결 끊김";
+  if (waiting) return shortTag ? "연결 끊김" : "연결 끊김 · 기다리는 중";
+  return shortTag ? "컴퓨터가 대신" : "연결 끊김 · 컴퓨터가 대신";
+}
+
 interface SeatPlateFrameProps {
   rect: Rect;
   /** 이번 판을 이끄는 사람(마이티 주공 쪽) */
@@ -323,8 +331,6 @@ interface SeatPlateFrameProps {
   label?: string;
   /** 판 안 내용 배치(기본: 위아래로 벌려 놓기) */
   className?: string;
-  /** 연결이 끊겼을 때 보일 글 */
-  offlineLabel?: string;
   /** 끊김·부정 감지 표를 다는 자리(기본은 판 위) */
   tagPlace?: TagPlace;
   /** 끊김 표를 짧은 글로 쓴다 */
@@ -402,12 +408,7 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
                   : "연결이 끊겨 컴퓨터가 대신 둬요."
             }
           >
-            {props.offlineLabel ??
-              (props.ended || props.shortTag
-                ? "연결 끊김"
-                : props.waiting
-                  ? "연결 끊김 · 기다리는 중"
-                  : "연결 끊김 · 컴퓨터가 대신")}
+            {offlineLabel(props)}
           </PlateTag>
         )
       )}

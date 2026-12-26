@@ -34,7 +34,8 @@ it("채팅 창에 끊긴 사람을 보이고, 다시 이어지면 없앤다. 채
   expect(screen.getByText("아직 아무 말도 없어요.")).toBeTruthy();
 });
 
-it("알림 상자가 읽은 것을 화면 읽기 도구가 또 읽지 않는다", () => {
+// 암호화방에서는 끊긴 사람을 기다리는 알림 상자가 같은 글을 읽는다
+it("끊긴 사람 줄을 화면 읽기 도구가 저절로 읽지 않는다", () => {
   useFairBar.setState({ offline: [1] });
   render(<TableChat mySeat={0} top={56} tone="bg-black" />);
   expect(

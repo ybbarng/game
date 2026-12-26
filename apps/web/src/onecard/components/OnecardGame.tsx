@@ -170,6 +170,7 @@ function OnecardSeatPlate({
   rect,
   offline = false,
   tagPlace,
+  shortTag,
   gathered = false,
 }: {
   view: OnecardView;
@@ -181,9 +182,12 @@ function OnecardSeatPlate({
   offline?: boolean;
   /** 끊김 표를 다는 자리 */
   tagPlace: TagPlace;
+  /** 끊김 표를 짧은 글로 쓴다 */
+  shortTag: boolean;
   /** 자리 판이 위아래로 붙어 있어 말풍선을 판 안에 둔다 */
   gathered?: boolean;
 }) {
+  const fair = useFairBar((s) => s.fair);
   const turn = view.phase === "play" && view.turn === seat;
   const place = view.finished.indexOf(seat);
   const broke = view.bankrupt.includes(seat);
@@ -195,8 +199,11 @@ function OnecardSeatPlate({
       handCount={view.handCounts[seat] ?? 0}
       active={turn}
       offline={offline}
-      offlineLabel="연결 끊김"
+      waiting={fair}
+      // 일반방에서 먼저 끝난 사람은 더 낼 것이 없어 컴퓨터가 대신하지도 않는다
+      ended={view.phase === "over" || (!fair && (place >= 0 || broke))}
       tagPlace={tagPlace}
+      shortTag={shortTag}
       {...(broke ? { className: "opacity-50" } : {})}
       extra={
         <div className="flex items-center gap-1">
@@ -958,6 +965,7 @@ export function OnecardGame({
                 gathered={open?.gathered ?? false}
                 offline={offlineSeats.includes(seat)}
                 tagPlace={tags?.places[offset] ?? "above"}
+                shortTag={!tags?.full}
               />
             ) : null;
           })}

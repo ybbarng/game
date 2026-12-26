@@ -7,19 +7,25 @@ import { type Layout, type Rect, rectsOverlap } from "./compute-layout";
 export type TagPlace = "above" | "below" | "right" | "left" | "inside";
 
 export interface StatusTags {
-  /** 긴 글(「연결 끊김 · 컴퓨터가 대신」)이 모든 자리에 들어간다. 아니면 모두 짧은 글(「연결 끊김」)로 쓴다 */
+  /**
+   * 긴 글(「연결 끊김 · 컴퓨터가 대신」)이 모든 자리에 들어간다. 아니면 모두 짧은 글로 쓴다: 컴퓨터가 대신 두는 일반방은
+   * 「컴퓨터가 대신」, 그 밖은 「연결 끊김」
+   */
   full: boolean;
   /** `Layout.seats`와 같은 순서(0번은 나라서 쓰지 않는다) */
   places: TagPlace[];
 }
 
 /** 10px 글 한 줄의 표 높이(px) */
-const TAG_H = 18;
+const TAG_H = 19;
 /** 표와 자리 판 사이(px) */
 export const TAG_GAP = 3;
-/** 표의 폭(px). 이 맥에서 잰 117·54보다 15% 넓게 잡는다(글꼴이 더 넓은 기기) */
+/**
+ * 표의 폭(px). 글꼴이 더 넓은 기기가 있어 이 맥에서 잰 것보다 15% 넓게 잡는다. 긴 글은 117, 짧은 글은 가장 넓은 「컴퓨터가
+ * 대신」이 71이다(「⚠ 부정 감지」 66, 「연결 끊김」 54)
+ */
 const FULL_W = 135;
-const SHORT_W = 64;
+const SHORT_W = 82;
 /** 화면 끝에서 띄우는 폭(px). `PlateTag`가 옮기는 폭과 같다 */
 const EDGE = 4;
 
