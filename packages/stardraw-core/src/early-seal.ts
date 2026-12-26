@@ -403,21 +403,15 @@ export async function earlySealItems(
       timeUnknown.push(round);
       continue;
     }
-    if (commit.date > deadline) {
-      fails.push(
-        `${round}회: 관측 전 사본 커밋 시각(${iso(commit.date)}Z)이 기한(${iso(deadline)}Z)보다 늦습니다.`,
-      );
-      continue;
-    }
-    timed++;
+    // 기한 뒤에 고치거나 지운 사본도 커밋 시각만 적고 넘기지 않게, 고친 기록부터 본다
     const past = options.archive
       ? await copyPast(options.archive, "main", round)
       : null;
     if (past === UNKNOWN || past?.partial) pastUnknown.push(round);
     if (past && past !== UNKNOWN) {
       if (past.edited || past.removed) edited.push(round);
-      // 마지막 커밋이 기한 안이므로 그 앞의 글도 모두 기한 안에 있던 것이다
-      for (const { where, text } of past.versions) {
+      for (const { where, date, text } of past.versions) {
+        if (date > deadline) continue;
         const file = readSealEvidence(text);
         if (!file) continue;
         const reading = await readSealCopy(
@@ -433,6 +427,13 @@ export async function earlySealItems(
         break;
       }
     }
+    if (commit.date > deadline) {
+      fails.push(
+        `${round}회: 관측 전 사본 커밋 시각(${iso(commit.date)}Z)이 기한(${iso(deadline)}Z)보다 늦습니다.`,
+      );
+      continue;
+    }
+    timed++;
     const at = await witness.pushedAt(commit);
     if (at === UNKNOWN) pushUnknown.push(round);
     else if (at === null)
@@ -454,6 +455,11 @@ export async function earlySealItems(
     detail: string,
   ): CheckItem => ({ id, label, status, detail });
 
+  const editedText =
+    edited.length > 0
+      ? [`고치거나 지운 기록이 있는 사본: ${roundList(edited)}`]
+      : [];
+
   let copyItem: CheckItem;
   if (live.length === 0)
     copyItem = item(
@@ -463,7 +469,12 @@ export async function earlySealItems(
       "정식 회차가 아직 없습니다",
     );
   else if (fails.length > 0)
-    copyItem = item("early-seal", EARLY_SEAL_LABEL, "fail", fails.join(" / "));
+    copyItem = item(
+      "early-seal",
+      EARLY_SEAL_LABEL,
+      "fail",
+      [...fails, ...editedText].join(" / "),
+    );
   else if (live.every((r) => r.void))
     copyItem = item(
       "early-seal",
@@ -482,9 +493,7 @@ export async function earlySealItems(
           ? "skip"
           : "pass",
       [
-        ...(edited.length > 0
-          ? [`고치거나 지운 기록이 있는 사본: ${roundList(edited)}`]
-          : []),
+        ...editedText,
         `사본 ${copies}회차 · 커밋 시각 ${timed}회차 확인${scope === "focus" ? "(검증 페이지는 고른 회차만, 전체는 터미널 검사기)" : ""}`,
         ...unknownText("사본", copyUnknown),
         ...unknownText("커밋 시각", timeUnknown),

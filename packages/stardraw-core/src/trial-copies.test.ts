@@ -199,14 +199,14 @@ describe("시험 유효 회차의 사본", () => {
     const archive = honest(SEALS);
     expect(await checkTrial(archive)).toMatchObject({
       status: "pass",
-      detail: "사본 4회차가 봉인 파일과 같음",
+      detail: "지금 사본 4회차가 봉인 파일과 같음",
     });
     expect(archive.asked).toEqual(["list trial"]);
   });
 
   const where = (ref: string) => `앵커 저장소 ${ref}/early-seals/2.json`;
   const failed = (ref: string) =>
-    `2회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(${where(ref)}). / 사본 3회차가 봉인 파일과 같음`;
+    `2회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(${where(ref)}). / 지금 사본 3회차가 봉인 파일과 같음`;
   const LATE = 3600;
   it.each<[string, (string | null)[], string, string]>([
     [
@@ -219,31 +219,31 @@ describe("시험 유효 회차의 사본", () => {
       "봉인 값이 다르고 토큰이 늦음",
       [otherList(2, LATE)],
       "warn",
-      "봉인 값이 기록과 다른 사본: 2 / 사본 3회차가 봉인 파일과 같음",
+      "봉인 값이 기록과 다른 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음",
     ],
     [
       "봉인 값이 다르고 토큰이 없음",
       [otherList(2, null)],
       "warn",
-      "봉인 값이 기록과 다른 사본: 2 / 사본 3회차가 봉인 파일과 같음",
+      "봉인 값이 기록과 다른 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음",
     ],
     [
       "봉인 값은 같고 봉인 시각만 다름",
       [textOf(sealOf(record(2), 12))],
       "warn",
-      "봉인 시각이나 시각 인증이 봉인 파일과 다른 사본: 2 / 사본 3회차가 봉인 파일과 같음",
+      "봉인 시각이나 시각 인증이 봉인 파일과 다른 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음",
     ],
     [
       "읽을 수 없는 글",
       ["{"],
       "warn",
-      "모양이 맞지 않는 사본: 2 / 사본 3회차가 봉인 파일과 같음",
+      "모양이 맞지 않는 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음",
     ],
     [
       "바꿔 넣은 다른 봉인 값: 지금 글",
       [own(2), otherList(2)],
       "fail",
-      "2회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 trial/early-seals/2.json). / 사본 3회차가 봉인 파일과 같음",
+      "2회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 trial/early-seals/2.json). / 지금 사본 3회차가 봉인 파일과 같음",
     ],
     [
       "제때 토큰이 있던 다른 글을 토큰 없는 글로 고침",
@@ -261,13 +261,13 @@ describe("시험 유효 회차의 사본", () => {
       "같은 글을 지움",
       [own(2), null],
       "warn",
-      "지운 사본: 2 / 사본 3회차가 봉인 파일과 같음",
+      "지운 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음",
     ],
     [
       "사본이 처음부터 없음",
       [],
       "pass",
-      "사본 3회차가 봉인 파일과 같음 / 사본 없음: 2",
+      "지금 사본 3회차가 봉인 파일과 같음 / 사본 없음: 2",
     ],
   ])("%s", async (_name, texts, status, detail) => {
     const archive = honest(SEALS);
@@ -279,7 +279,7 @@ describe("시험 유효 회차의 사본", () => {
     const archive = honest(SEALS);
     archive.put("trial", 2, [own(2), otherList(2, null)]);
     expect((await checkTrial(archive)).detail).toBe(
-      "봉인 값이 기록과 다른 사본: 2 / 고친 기록이 있는 사본: 2 / 사본 3회차가 봉인 파일과 같음",
+      "봉인 값이 기록과 다른 사본: 2 / 고친 기록이 있는 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음",
     );
   });
 
@@ -292,7 +292,7 @@ describe("시험 유효 회차의 사본", () => {
     });
     expect(await checkTrial(new FakeArchive())).toMatchObject({
       status: "skip",
-      detail: "사본 0회차가 봉인 파일과 같음 / 사본 없음: 1, 2, 3, 4",
+      detail: "지금 사본 0회차가 봉인 파일과 같음 / 사본 없음: 1, 2, 3, 4",
     });
   });
 
@@ -304,7 +304,37 @@ describe("시험 유효 회차의 사본", () => {
     expect(await checkTrial(archive)).toMatchObject({
       status: "warn",
       detail:
-        "봉인 파일과 다르지만 글을 받지 못한 사본: 2 / 사본 3회차가 봉인 파일과 같음 / 고치거나 지웠는지 확인 못 함: 2",
+        "봉인 파일과 다르지만 글을 받지 못한 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음 / 고치거나 지웠는지 확인 못 함: 2",
+    });
+  });
+
+  it("사본이 없는데 커밋 기록도 받지 못한 회차가 있으면 건너뜀이고, 주의나 실패가 있으면 그것이 먼저다", async () => {
+    const archive = honest(SEALS);
+    archive.put("trial", 2, []);
+    archive.blocked.add("history 2");
+    expect(await checkTrial(archive)).toMatchObject({
+      status: "skip",
+      detail:
+        "지금 사본 3회차가 봉인 파일과 같음 / 사본 없음: 2 / 고치거나 지웠는지 확인 못 함: 2",
+    });
+    archive.put("trial", 3, [otherList(3, null)]);
+    expect((await checkTrial(archive)).status).toBe("warn");
+    archive.put("trial", 3, [otherList(3)]);
+    expect((await checkTrial(archive)).status).toBe("fail");
+  });
+
+  it("글은 같고 바이트만 다른 사본은 커밋 기록에 남은 옛 글까지 본다", async () => {
+    const spaced = `${JSON.stringify(SEALS[1], null, 2)}\n`;
+    const archive = honest(SEALS);
+    archive.put("trial", 2, [spaced]);
+    expect(await checkTrial(archive)).toMatchObject({
+      status: "pass",
+      detail: "지금 사본 4회차가 봉인 파일과 같음",
+    });
+    archive.put("trial", 2, [otherList(2), spaced]);
+    expect(await checkTrial(archive)).toMatchObject({
+      status: "fail",
+      detail: `2회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(${where("2-0")}). / 지금 사본 4회차가 봉인 파일과 같음`,
     });
   });
 
@@ -313,11 +343,11 @@ describe("시험 유효 회차의 사본", () => {
     archive.put("trial", 4, []);
     const due = deadlineOf(4) + 60 + RAW_GRACE;
     expect((await checkTrial(archive, { now: due - 1 })).detail).toBe(
-      "사본 3회차가 봉인 파일과 같음 / 아직 오르지 않았을 수 있음: 4",
+      "지금 사본 3회차가 봉인 파일과 같음 / 아직 오르지 않았을 수 있음: 4",
     );
     expect(archive.asked).toEqual(["list trial"]);
     expect((await checkTrial(archive, { now: due })).detail).toBe(
-      "사본 3회차가 봉인 파일과 같음 / 사본 없음: 4",
+      "지금 사본 3회차가 봉인 파일과 같음 / 사본 없음: 4",
     );
   });
 
@@ -325,7 +355,7 @@ describe("시험 유효 회차의 사본", () => {
     const archive = honest(SEALS);
     for (const round of [1, 3]) archive.put("trial", round, []);
     expect((await checkTrial(archive)).detail).toBe(
-      "사본 2회차가 봉인 파일과 같음 / 사본 없음: 1, 3",
+      "지금 사본 2회차가 봉인 파일과 같음 / 사본 없음: 1, 3",
     );
     expect(archive.asked.slice(1)).toEqual([
       "history trial/3",
@@ -353,7 +383,7 @@ describe("시험 유효 회차의 사본", () => {
     archive.put("trial", 2, [own(2), null]);
     archive.blocked.add("read 2-0");
     expect((await checkTrial(archive)).detail).toBe(
-      "지운 사본: 2 / 사본 3회차가 봉인 파일과 같음 / 고치거나 지웠는지 확인 못 함: 2",
+      "지운 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음 / 고치거나 지웠는지 확인 못 함: 2",
     );
   });
 
@@ -361,7 +391,7 @@ describe("시험 유효 회차의 사본", () => {
     const archive = honest(SEALS);
     archive.put("trial", 2, [own(2), null, otherList(2, null)]);
     expect((await checkTrial(archive)).detail).toBe(
-      "봉인 값이 기록과 다른 사본: 2 / 고친 기록이 있는 사본: 2 / 사본 3회차가 봉인 파일과 같음",
+      "봉인 값이 기록과 다른 사본: 2 / 고친 기록이 있는 사본: 2 / 지금 사본 3회차가 봉인 파일과 같음",
     );
   });
 
@@ -375,7 +405,9 @@ describe("시험 유효 회차의 사본", () => {
       OPERATING,
       { archive: new FakeArchive(), now: closesOf(200) },
     );
-    expect(item.detail).toBe("사본 0회차가 봉인 파일과 같음 / 사본 없음: 91");
+    expect(item.detail).toBe(
+      "지금 사본 0회차가 봉인 파일과 같음 / 사본 없음: 91",
+    );
   });
 
   it("무효 회차와 정식 회차는 다른 항목이 본다", async () => {
@@ -387,7 +419,7 @@ describe("시험 유효 회차의 사본", () => {
     });
     expect(item).toMatchObject({
       status: "pass",
-      detail: "사본 1회차가 봉인 파일과 같음",
+      detail: "지금 사본 1회차가 봉인 파일과 같음",
     });
   });
 });
@@ -483,9 +515,13 @@ describe("무효 회차의 고치거나 지운 사본", () => {
 });
 
 describe("정식 유효 회차의 고친 사본", () => {
-  const checkLive = async (texts: string[], blocked: string[] = []) => {
+  const checkLive = async (
+    texts: string[],
+    blocked: string[] = [],
+    date?: number,
+  ) => {
     const archive = new FakeArchive();
-    archive.put("main", 5, texts);
+    archive.put("main", 5, texts, date);
     for (const place of blocked) archive.blocked.add(place);
     const newest = archive.past.get("main/5")?.[0] as Version;
     const witness: GitHubWitness = {
@@ -527,7 +563,25 @@ describe("정식 유효 회차의 고친 사본", () => {
     expect(await checkLive([otherList(5), kept])).toEqual({
       status: "fail",
       detail:
-        "5회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 5-0/early-seals/5.json).",
+        "5회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 5-0/early-seals/5.json). / 고치거나 지운 기록이 있는 사본: 5",
+    });
+  });
+
+  it("기한 뒤에 고친 사본은 늦은 커밋과 함께 고친 회차도 적고, 기한 뒤의 옛 글로는 봉인 값을 따지지 않는다", async () => {
+    const late = (at: number) =>
+      `5회: 관측 전 사본 커밋 시각(${new Date(at * 1000).toISOString().slice(0, 19)}Z)이 기한(${new Date(deadlineOf(5) * 1000).toISOString().slice(0, 19)}Z)보다 늦습니다.`;
+    const past = "고치거나 지운 기록이 있는 사본: 5";
+    // 첫 커밋이 기한 뒤
+    expect(
+      await checkLive([otherList(5), kept], [], deadlineOf(5) + 1),
+    ).toEqual({
+      status: "fail",
+      detail: `${late(deadlineOf(5) + 2)} / ${past}`,
+    });
+    // 첫 커밋은 기한에 딱 맞고 고친 커밋이 기한 뒤
+    expect(await checkLive([otherList(5), kept], [], deadlineOf(5))).toEqual({
+      status: "fail",
+      detail: `5회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 5-0/early-seals/5.json). / ${late(deadlineOf(5) + 1)} / ${past}`,
     });
   });
 });
@@ -608,9 +662,10 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
   const wholeCheck = async (
     records: RoundRecord[],
     answer: (url: string) => Response | undefined,
+    scope: "all" | "focus" = "focus",
+    seals = records.map((r) => sealOf(r, r.void ? null : 10)),
   ) => {
     const asked: string[] = [];
-    const seals = records.map((r) => sealOf(r, r.void ? null : 10));
     const ledger = {
       genesis: SCHEDULE,
       head: { v: 1, rounds: records.length, head: "", sealed: 0 },
@@ -631,7 +686,7 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
       beaconVerifier: () => true,
       voidBeacon: async () => null,
       tsaAuthorities: [tsa.authority],
-      github: { now: NOW },
+      github: { now: NOW, scope },
     });
     return {
       asked,
@@ -653,6 +708,27 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     expect(live).toBe(0);
     expect(rewrites).toBeLessThan(tree);
     expect(asked.slice(tree + 1).map(roundOf)).toEqual([4, 3, 2, 1]);
+  });
+
+  it("요청 상한이 없는 검사는 정식 회차의 커밋을 묻다 한도에 걸려도, 먼저 받은 시험 목록으로 시험 회차를 확인한다", async () => {
+    const records = [record(1), record(5), record(6, true), record(7)];
+    const seals = records.map((r) => sealOf(r, r.void ? null : 10));
+    const blob = await gitBlobHash(textOf(seals[0] as PublicSealFile));
+    const tree = treeUrl.slice(api.length);
+    const answer = (url: string) => {
+      if (url === treeUrl)
+        return Response.json({ truncated: false, tree: [file(1, blob)] });
+      return url.startsWith(api)
+        ? new Response("", { status: 403 })
+        : undefined;
+    };
+    const { asked, item } = await wholeCheck(records, answer, "all", seals);
+    expect(asked[0]).toBe(tree);
+    expect(asked.filter((u) => u === tree)).toHaveLength(1);
+    expect(item("trial-copies")).toMatchObject({
+      status: "pass",
+      detail: "지금 사본 1회차가 봉인 파일과 같음",
+    });
   });
 
   it("요청 한도에 걸리면 확인 못 함으로 두고 실패로 적지 않는다", async () => {

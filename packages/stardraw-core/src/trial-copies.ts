@@ -22,12 +22,12 @@ import type { TsaAuthority } from "./tsa";
 /**
  * 시험 단계 유효 회차의 관측 전 봉인 사본(docs/36 11-84).
  * 폴더 목록 하나(요청 1번)로 모든 회차의 사본이 봉인 파일과 같은 바이트인지 보고,
- * 다르거나 없는 회차만 커밋 기록으로 고치거나 지운 적이 있는지 본다.
+ * 다르거나 없는 회차만 커밋 기록으로 고치거나 지운 적이 있는지 본다. 지금 같은 회차는 고친 적이 있는지 보지 않는다.
  * 무효 회차는 「무효 회차」 항목이, 정식 회차는 「관측 전 봉인 사본」 항목이 본다
  */
 
 export const TRIAL_COPIES_LABEL =
-  "시험 회차의 관측 전 봉인 사본(앵커 저장소의 사본이 봉인 파일과 같다)";
+  "시험 회차의 관측 전 봉인 사본(앵커 저장소에 지금 있는 사본이 봉인 파일과 같다)";
 
 /**
  * 사본을 올리기 시작한 회차. 장부마다 정해 둔다: 「목록에 있는 첫 회차부터」로 계산하면 앞쪽을 지웠을 때 시작이 따라 밀린다.
@@ -137,10 +137,8 @@ export async function trialCopiesItem(
     // raw 주소는 캐시라 목록과 다른 때의 글일 수 있다
     if (copy === UNKNOWN || copy === null || copy.blob !== blob)
       unread.push(round);
-    else if (sameSealText(copy.text, seal)) {
-      same++;
-      continue;
-    } else {
+    else if (sameSealText(copy.text, seal)) same++;
+    else {
       const reading = await judge(
         record,
         copy.text,
@@ -181,13 +179,14 @@ export async function trialCopiesItem(
       ? "fail"
       : warns.length > 0
         ? "warn"
-        : same === 0
+        : // 다르거나 없는 회차의 커밋 기록을 받지 못했으면 이 항목을 확인한 것이 아니다
+          same === 0 || unsure.length > 0
           ? "skip"
           : "pass",
     [
       ...fails,
       ...warns,
-      `사본 ${same}회차가 봉인 파일과 같음`,
+      `지금 사본 ${same}회차가 봉인 파일과 같음`,
       ...list("사본 없음", missing),
       ...list("고치거나 지웠는지 확인 못 함", unsure),
       ...list("아직 오르지 않았을 수 있음", pending),

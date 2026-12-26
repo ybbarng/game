@@ -753,6 +753,10 @@ export async function checkPublicLedger(
       : {}),
   });
 
+  // 요청 상한을 두지 않는 검사(터미널)는 정식 회차의 커밋을 묻다 GitHub 한도에 걸릴 수 있어, 요청 하나인 시험 회차 목록부터 받는다
+  if (witness && scope === "all" && !report.stopped)
+    await witness.list("trial");
+
   // 봉인 파일: 마감 직후 공개한 봉인 값이 닫힌 회차 기록과 같은지
   const sealProblems: string[] = [];
   for (const [i, record] of records.entries()) {
