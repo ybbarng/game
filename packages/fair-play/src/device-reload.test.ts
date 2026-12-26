@@ -195,6 +195,43 @@ it("새로고침한 뒤 돌려받은 덱이 섞을 때의 덱과 달라 증명�
   expect(proved).toEqual(["약속", "nonce"]);
 });
 
+it("하트에서 고르기 전에 남긴 판에는 빈 고른 칸이 있고, 그 칸이 없는 판을 되살리면 모른다로 남는다", async () => {
+  const { devices, clock, settle } = network(IDS, { passedTo: () => null });
+  for (const d of devices) {
+    d.start(1, IDS, DECK);
+    d.assign(1, OWNERS);
+  }
+  await settle();
+  const saved = (devices[1] as FairDevice).snapshotAll();
+  expect(saved[1]?.picked).toEqual([]);
+  const reopen = (restore: typeof saved) => {
+    const fresh = new FairDevice({
+      id: 1,
+      group: "r255",
+      clock,
+      send: () => {},
+      passedTo: () => null,
+      restore: JSON.parse(JSON.stringify(restore)),
+    });
+    fresh.start(1, IDS, DECK);
+    return fresh;
+  };
+  const kept = reopen(saved);
+  expect(kept.passNotes(1).picked).toEqual([]);
+  expect(kept.snapshotAll()[1]?.picked).toEqual([]);
+  // 아직 시작하지 않은 판도 고른 것이 없다
+  expect(kept.passNotes(2).picked).toEqual([]);
+  // 고른 칸을 적지 않던 화면이 남긴 것
+  const { picked: _, ...old } = saved[1] as NonNullable<(typeof saved)[1]>;
+  const before = reopen({ 1: old });
+  expect(before.passNotes(1).picked).toBeNull();
+  expect(before.snapshotAll()[1]).not.toHaveProperty("picked");
+  // 건넨 자리와 받는 기기도 다시 남겨도 그대로다
+  before.noteGiven(1, [4, 5], 2);
+  const given = reopen(before.snapshotAll()).passNotes(1);
+  expect([given.given, given.givenTo]).toEqual([[4, 5], 2]);
+});
+
 it("내가 연 카드의 값은 나눠 주는 값에 없다", async () => {
   const said: [FairWire, number][] = [];
   const { devices, clock, settle } = network(IDS, {

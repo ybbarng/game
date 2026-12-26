@@ -815,7 +815,7 @@ export class FairDevice {
   passNotes(deal: number): PassNotes {
     const ctx = this.deals.get(deal);
     return {
-      picked: ctx?.picked ?? null,
+      picked: ctx ? ctx.picked : [],
       given: ctx?.given ?? null,
       givenTo: ctx?.givenTo ?? null,
       restored: this.restored.has(deal),
