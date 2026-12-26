@@ -478,6 +478,16 @@ describe("화면 글", () => {
     for (const sentence of sentences) expect(explain).toContain(sentence);
   });
 
+  it("틀렸을 때 다시 볼 곳은 물음마다 다르다: 넷이 생기는 줄, 백이 막은 뒤의 판, 막는 자리마다의 판", () => {
+    const hintOf = (id: string) =>
+      reviveHint(REVIVE_PUZZLES.find((p) => p.id === id) as RevivePuzzle);
+    expect(["revive-2", "revive-3", "revive-5"].map(hintOf)).toEqual([
+      "고를 자리마다 거기에 두면 어느 줄에 넷이 생기는지 하나씩 세어 봐요.",
+      "고를 자리마다 백이 막는 돌까지 놓았다고 보고, K6에 두면 생기는 셋과 사를 다시 세어 봐요.",
+      "막는 자리마다 백돌을 놓았다고 보고, J9에 두면 생기는 셋과 사를 다시 세어 봐요.",
+    ]);
+  });
+
   it("정답이 아닌 보기마다 까닭이 있고, 물음은 정답 자리를 말하지 않는다", () => {
     for (const p of REVIVE_PUZZLES) {
       expect(reviveWrong(p, p.answer)).toBeNull();
