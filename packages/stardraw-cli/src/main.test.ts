@@ -161,6 +161,8 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     expect(out).toContain("건너뜀  시험 1회(사슬 1)");
     expect(out).toMatch(/실패 {4}처음 일정표/);
     expect(out).toMatch(/건너뜀 {2}기록 사슬/);
+    // 따라가지 않은 장부의 내력을 「없다」고 하거나 끝 해시를 0으로 적지 않는다
+    expect(out).not.toMatch(/내력\]|기록이 (아직 )?없습니다|장부 끝 해시 0/);
     expect(code).toBe(1);
   });
 

@@ -251,78 +251,91 @@ export function LedgerCheck() {
               </li>
             ))}
           </ul>
-          <div className="flex flex-col gap-1" data-director-history>
-            <p className="font-semibold text-sm text-white/80">
-              국장 패스키 내력
-            </p>
-            {result.directors.length === 0 ? (
-              <p className="text-white/55 text-xs">
-                국장 패스키 지정 기록이 없습니다(운영 기록을 낼 수 있는 국장이
-                없음)
+          {/* 장부를 따라가지 않았으면 내력도 끝 해시도 구하지 못한 것이라 보이지 않는다 */}
+          {!result.stopped && (
+            <>
+              <div className="flex flex-col gap-1" data-director-history>
+                <p className="font-semibold text-sm text-white/80">
+                  국장 패스키 내력
+                </p>
+                {result.directors.length === 0 ? (
+                  <p className="text-white/55 text-xs">
+                    국장 패스키 지정 기록이 없습니다(운영 기록을 낼 수 있는
+                    국장이 없음)
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-0.5 text-white/65 text-xs">
+                    {result.directors.map((d) => (
+                      <li key={`${d.round}-${d.fingerprint}-${d.action}`}>
+                        사슬 {d.round} 기록 · {d.action}{" "}
+                        <code className="text-amber-100/90">
+                          {d.fingerprint}
+                        </code>{" "}
+                        · 서명 {d.signedBy} · {d.effectiveRound}회차부터 ·{" "}
+                        {d.status === "pending"
+                          ? "예고 중"
+                          : d.status === "applied"
+                            ? "효력"
+                            : `취소됨(사슬 ${d.cancelledIn})`}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="flex flex-col gap-1" data-seal-history>
+                <p className="font-semibold text-sm text-white/80">관인 내력</p>
+                {result.operations.seals.length === 0 ? (
+                  <p className="text-white/55 text-xs">
+                    관인 기록이 아직 없습니다
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-0.5 text-white/65 text-xs">
+                    {result.operations.seals.map((s) => (
+                      <li key={`${s.pub}-${s.round}`}>
+                        {s.round === null
+                          ? "처음 관인 "
+                          : `사슬 ${s.round} 기록 · 관인 교체 `}
+                        <code className="text-amber-100/90">
+                          {s.fingerprint}
+                        </code>{" "}
+                        · {s.signedBy ? `서명 ${s.signedBy} · ` : ""}
+                        {s.from}회차부터
+                        {s.round === null
+                          ? ""
+                          : s.status === "pending"
+                            ? " · 예고 중"
+                            : s.status === "applied"
+                              ? " · 효력"
+                              : ` · 취소됨(사슬 ${s.cancelledIn})`}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {result.qualification.length > 0 && (
+                <div className="flex flex-col gap-1" data-qualification-summary>
+                  <p className="font-semibold text-sm text-white/80">소속</p>
+                  <ul className="flex flex-col gap-0.5 text-white/65 text-xs">
+                    {result.qualification.map((p) => (
+                      <li key={p.id}>
+                        {p.affiliationName} {p.number}기 · {p.from}회차부터 ·
+                        도장 열쇠{" "}
+                        <code className="text-amber-100/90">
+                          {p.fingerprint}
+                        </code>{" "}
+                        · 발급 {p.issued}
+                        {p.reissued ? ` · 다시 발급 ${p.reissued}` : ""} · 쓰인
+                        증서 {p.used}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <p className="break-all font-mono text-[11px] text-white/45">
+                장부 끝 해시 {result.head}
               </p>
-            ) : (
-              <ul className="flex flex-col gap-0.5 text-white/65 text-xs">
-                {result.directors.map((d) => (
-                  <li key={`${d.round}-${d.fingerprint}-${d.action}`}>
-                    사슬 {d.round} 기록 · {d.action}{" "}
-                    <code className="text-amber-100/90">{d.fingerprint}</code> ·
-                    서명 {d.signedBy} · {d.effectiveRound}회차부터 ·{" "}
-                    {d.status === "pending"
-                      ? "예고 중"
-                      : d.status === "applied"
-                        ? "효력"
-                        : `취소됨(사슬 ${d.cancelledIn})`}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="flex flex-col gap-1" data-seal-history>
-            <p className="font-semibold text-sm text-white/80">관인 내력</p>
-            {result.operations.seals.length === 0 ? (
-              <p className="text-white/55 text-xs">관인 기록이 아직 없습니다</p>
-            ) : (
-              <ul className="flex flex-col gap-0.5 text-white/65 text-xs">
-                {result.operations.seals.map((s) => (
-                  <li key={`${s.pub}-${s.round}`}>
-                    {s.round === null
-                      ? "처음 관인 "
-                      : `사슬 ${s.round} 기록 · 관인 교체 `}
-                    <code className="text-amber-100/90">{s.fingerprint}</code> ·{" "}
-                    {s.signedBy ? `서명 ${s.signedBy} · ` : ""}
-                    {s.from}회차부터
-                    {s.round === null
-                      ? ""
-                      : s.status === "pending"
-                        ? " · 예고 중"
-                        : s.status === "applied"
-                          ? " · 효력"
-                          : ` · 취소됨(사슬 ${s.cancelledIn})`}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {result.qualification.length > 0 && (
-            <div className="flex flex-col gap-1" data-qualification-summary>
-              <p className="font-semibold text-sm text-white/80">소속</p>
-              <ul className="flex flex-col gap-0.5 text-white/65 text-xs">
-                {result.qualification.map((p) => (
-                  <li key={p.id}>
-                    {p.affiliationName} {p.number}기 · {p.from}회차부터 · 도장
-                    열쇠{" "}
-                    <code className="text-amber-100/90">{p.fingerprint}</code> ·
-                    발급 {p.issued}
-                    {p.reissued ? ` · 다시 발급 ${p.reissued}` : ""} · 쓰인 증서{" "}
-                    {p.used}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            </>
           )}
-          <p className="break-all font-mono text-[11px] text-white/45">
-            장부 끝 해시 {result.head}
-          </p>
         </div>
       )}
     </div>

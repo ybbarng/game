@@ -756,7 +756,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
       new Set(
         result.items.filter((i) => i.status === "skip").map((i) => i.detail),
       ),
-    ).toEqual(new Set(["처음 일정표가 규칙에 맞지 않아 확인하지 않았습니다"]));
+    ).toEqual(new Set(["처음 일정표가 규칙에 맞지 않습니다"]));
   });
 
   it("지운 회차는 남긴 것만 봤다고 그 항목에 적는다", async () => {

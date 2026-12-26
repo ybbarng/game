@@ -107,10 +107,13 @@ export function ledgerReport(
   // 회차에 묶이지 않은 건너뜀(회차에 묶인 것은 [회차별]에 보인다)
   for (const s of result.skipped)
     if (!/^\d+회차:/.test(s)) out.push(`        건너뜀: ${s}`);
-  out.push("");
-  out.push(...directorLines(result));
-  out.push(...sealLines(result));
-  out.push(...qualificationLines(result));
+  // 장부를 따라가지 않았으면 내력도 끝 해시도 구하지 못한 것이라 보이지 않는다
+  if (!result.stopped) {
+    out.push("");
+    out.push(...directorLines(result));
+    out.push(...sealLines(result));
+    out.push(...qualificationLines(result));
+  }
   if (findings.length > 0) {
     out.push("");
     out.push("[내 예측서]");
@@ -118,7 +121,7 @@ export function ledgerReport(
       out.push(...ticketLines(query, finding, result.ledger));
   }
   out.push("");
-  out.push(`장부 끝 해시 ${result.head}`);
+  if (!result.stopped) out.push(`장부 끝 해시 ${result.head}`);
   out.push(
     failed
       ? "결과: 규칙에 어긋나는 곳이 있습니다"

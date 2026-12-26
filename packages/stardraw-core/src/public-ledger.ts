@@ -478,7 +478,7 @@ const LEDGER_ITEMS: Record<LedgerItem, string> = {
 };
 
 /** 처음 일정표가 틀려 검사가 거기서 끝났을 때, 보지 않은 항목에 적는 까닭 */
-const STOPPED = "처음 일정표가 규칙에 맞지 않아 확인하지 않았습니다";
+const STOPPED = "처음 일정표가 규칙에 맞지 않습니다";
 
 /** 앵커와 견주지 못한 것의 이름을 이만큼까지만 적는다 */
 const ANCHOR_NAMES = 5;
