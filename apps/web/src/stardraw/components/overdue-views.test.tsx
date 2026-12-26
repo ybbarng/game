@@ -9,7 +9,7 @@ import {
   ticketId,
   toHex,
 } from "@game/stardraw-core";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ledgerOf = vi.hoisted(() => ({ current: null as unknown }));
@@ -21,9 +21,10 @@ vi.mock("../services", async (original) => ({
 }));
 
 import type { LedgerStatus } from "../local-ledger";
+import { observed } from "../observed-fixture";
 import { clockOf } from "../round-card";
 import { DEMO_NS, type Services } from "../services";
-import { DrawWait, RoundCard } from "./StardrawApp";
+import { DrawFor, DrawWait, RoundCard } from "./StardrawApp";
 import { TicketView } from "./TicketView";
 import { TimetableView } from "./TimetableView";
 
@@ -120,6 +121,81 @@ describe("홈 회차 카드", () => {
       "시험 1회 관측 기록을 기다리고 있어요.관측지로 가기",
     );
     expect(screen.querySelector("[data-round-note]")).toBeNull();
+  });
+});
+
+describe("관측지가 닫힐 무렵에 온 기록(docs/36 11-81)", () => {
+  /** 관측지가 닫히는 때(관측 7분 뒤) */
+  const closes = drawAt(1) + 7 * 60;
+  const screen = () =>
+    document.querySelector("[data-room-phase]") ? "관측지" : "관측 다시 보기";
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  /** 관측 때부터 관측지에 있던 사람에게 `arrives`초에 기록이 온 화면. 돌려주는 함수로 시각을 옮긴다 */
+  function watch(arrives: number) {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response("{}", { status: 404 }),
+    );
+    const record = observed();
+    const at = (now: number) => {
+      const got = now >= arrives;
+      const status = statusAt(now, got ? 1 : 0);
+      return (
+        <DrawFor
+          services={
+            {
+              ...services,
+              wallet: {
+                loadKey: () => null,
+                loadProof: () => null,
+                watchedDraw: () => false,
+              },
+              ledger: {
+                ...services.ledger,
+                status: () => status,
+                record: () => (got ? record : undefined),
+              },
+            } as unknown as Services
+          }
+          status={status}
+          round={1}
+          mine={[]}
+          seen={got}
+          onEnter={() => {}}
+          onSkip={null}
+        />
+      );
+    };
+    vi.setSystemTime(drawAt(1) * 1000);
+    const view = render(at(drawAt(1)));
+    return (now: number) => {
+      // 화면 안의 시계가 먼저 그때까지 온 뒤 장부 소식이 온다
+      act(() => {
+        vi.setSystemTime(now * 1000);
+        vi.advanceTimersByTime(250);
+      });
+      view.rerender(at(now));
+      return screen();
+    };
+  }
+
+  it("늦게 시작한 연출을 보는 동안은 닫힐 때가 지나도 관측지에 남고, 다 보면 걷는다", () => {
+    const to = watch(closes - 10);
+    expect(to(closes - 10)).toBe("관측지");
+    expect(to(closes + 30)).toBe("관측지");
+    expect(to(closes + 60)).toBe("관측 다시 보기");
+  });
+
+  it("연출을 다 본 뒤면 닫힐 때 걷는다", () => {
+    const to = watch(closes - 190);
+    expect(to(closes - 190)).toBe("관측지");
+    expect(to(closes - 1)).toBe("관측지");
+    expect(to(closes)).toBe("관측 다시 보기");
   });
 });
 

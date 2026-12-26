@@ -1604,7 +1604,7 @@ function ShareTicket({
   );
 }
 
-function DrawFor({
+export function DrawFor({
   services,
   status,
   round,
@@ -1644,12 +1644,17 @@ function DrawFor({
   // 관측지로 들어가 언덕에 오를 수 있다(2026-11-02 사용자). 그때 방에 있던 사람·대화 표가 있는 사람은 그대로 방에 남는다
   const wasInRoom = useRef(false);
   const [watched, setWatched] = useState(seen);
-  const showRoom =
-    roomOpen(services, round, status.now) &&
-    (wasInRoom.current ||
+  /** 관측지에서 늦게 온 기록의 연출을 보는 중이면 다 볼 때까지(서버 ms) 관측지를 걷지 않는다(docs/36 11-81) */
+  const lateShow = useRef({ round, until: 0 });
+  const nowMs = status.now * 1000;
+  const showRoom = roomOpen(services, round, status.now)
+    ? wasInRoom.current ||
       watched ||
-      !liveOver(services, round, record, status.now * 1000) ||
-      savedPass(round) !== null);
+      !liveOver(services, round, record, nowMs) ||
+      savedPass(round) !== null
+    : wasInRoom.current &&
+      lateShow.current.round === round &&
+      nowMs < lateShow.current.until;
   wasInRoom.current = showRoom;
   // 추첨 연출을 보다 당겨져 새로고침되지 않게. 회차 방은 오래 머무는 곳이라 당겨서 새로고침이 된다
   // (새로 고쳐도 서버 시각에 맞춰 그 자리로 돌아온다)
@@ -1666,6 +1671,9 @@ function DrawFor({
         ticket={mine.find((m) => m.ticket.round === round)?.ticket}
         onEnter={onEnter}
         onHome={onHome}
+        onLateShow={(until) => {
+          lateShow.current = { round, until };
+        }}
       />
     );
   }
