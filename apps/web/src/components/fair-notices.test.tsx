@@ -34,6 +34,49 @@ const notices = (props: Partial<Parameters<typeof FairNotices>[0]>) => (
   />
 );
 
+const buttons = () =>
+  [...document.querySelectorAll("button")].map((b) => b.textContent);
+const noVotes = { votes: [], voters: [0, 2] };
+
+describe("끝내기 투표의 단추", () => {
+  // 방장이 끝내기를 고르면 과반을 기다리지 않고 끝난다
+  it.each([
+    { who: "방장", me: 0, end: "바로 끝내기" },
+    { who: "참가자", me: 2, end: "그만하기" },
+  ])("$who에게는 끝내는 단추를 「$end」로 보인다", ({ me, end }) => {
+    const endGame = me === 0 ? () => {} : null;
+    const { unmount } = render(
+      notices({
+        offlineNames: ["지호"],
+        endGame,
+        endVote: noVotes,
+        voteEnd: () => {},
+        mySeat: me,
+      }),
+    );
+    expect(buttons()).toEqual(["더 기다리기", end]);
+    unmount();
+    useFairBar.setState({
+      offline: [1],
+      endGame,
+      endVote: noVotes,
+      voteEnd: () => {},
+    });
+    render(<FairBar me={me} over={false} />);
+    expect(buttons()).toEqual([end, "더 기다리기"]);
+  });
+
+  it("투표가 뜨기 전 방장의 단추는 「그만하기」다", () => {
+    const endGame = () => {};
+    const { unmount } = render(notices({ offlineNames: ["지호"], endGame }));
+    expect(buttons()).toEqual(["그만하기"]);
+    unmount();
+    useFairBar.setState({ offline: [1], endGame });
+    render(<FairBar me={0} over={false} />);
+    expect(buttons()).toEqual(["그만하기"]);
+  });
+});
+
 describe("화투 셋·원카드(FairBar)", () => {
   it("섞기 시작하면 앞서 있던 빈 상자에 글이 들어온다", () => {
     render(<FairBar me={0} over={false} />);

@@ -3,11 +3,11 @@
 import { cn } from "@/lib/cn";
 import { useFairBar } from "@/net/fair-bar";
 
-import { offlineText } from "./fair-texts";
+import { endVoteLabel, offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
 import { LateKeys } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
-import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
+import { NOTICE_BOX, NOTICE_BUTTON, NOTICE_BUTTONS } from "./notice-size";
 
 /**
  * 암호화방 띠: 함께 섞는 중, 부정 감지(누가·무엇을), 끊긴 사람을 기다리는 동안 끝내기·투표.
@@ -92,7 +92,7 @@ export function FairBar({
           >
             <span>{offlineText(waiting)}</span>
             {endVote && voteEnd ? (
-              <span className="flex shrink-0 items-center gap-1">
+              <span className={NOTICE_BUTTONS}>
                 {endVote.voters.includes(me) &&
                 !endVote.votes.some((v) => v.seat === me) ? (
                   <>
@@ -101,7 +101,7 @@ export function FairBar({
                       onClick={() => voteEnd(true)}
                       className={cn(NOTICE_BUTTON, "bg-rose-500")}
                     >
-                      그만하기
+                      {endVoteLabel(endGame !== null)}
                     </button>
                     <button
                       type="button"

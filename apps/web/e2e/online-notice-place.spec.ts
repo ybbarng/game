@@ -11,6 +11,8 @@ test.use({ serviceWorkers: "block" });
 
 const SIZES = [
   [390, 844],
+  // 주소 막대가 보이는 휴대폰
+  [390, 664],
   [360, 640],
   [320, 568],
   [844, 390],
@@ -141,7 +143,7 @@ for (const { path, title, hand, floor, players } of [
       timeout: 30_000,
     });
     await expect(
-      notice.getByRole("button", { name: "더 기다리기" }),
+      notice.getByRole("button", { name: "바로 끝내기" }),
     ).toBeVisible();
 
     for (const [width, height] of SIZES) {
@@ -161,7 +163,7 @@ for (const { path, title, hand, floor, players } of [
         });
       }).toPass({ timeout: 10_000 });
       await host.screenshot({
-        path: test.info().outputPath(`notice-${width}.png`),
+        path: test.info().outputPath(`notice-${width}x${height}.png`),
       });
     }
   });
