@@ -174,20 +174,38 @@ describe("컴퓨터 계획 판 번호가 같으면", () => {
 });
 
 describe("컴퓨터 계획 판 번호가 다르면", () => {
-  it("내 화면이 옛 판이면 정직한 방장의 컴퓨터 수를 부정으로 짚지 않고 확인 못 함으로 알린다", async () => {
-    const { host, a, audits, reports } = await botRoom({
-      hostKit: kitWithPlan(MIGHTY_BOT_PLAN + 1),
-      hostBot: beginnerBot,
-    });
-    await host.start();
-    await until(() => a.match !== null);
-    await playRound(host, a);
-    const unchecked = `방장 화면의 컴퓨터가 내 화면보다 새 판(${MIGHTY_BOT_PLAN + 1}, 내 화면 ${MIGHTY_BOT_PLAN})이라 컴퓨터 수는 확인하지 못했어요. 새로고침하면 다음 게임부터 확인해요.`;
-    expect(await finish(host, audits)).toEqual({ ok: true, unchecked });
-    // 다른 사람에게 알리는 결과에도 「확인 못 함」이 실린다(숨기지 않는다).
-    await until(() => reports.length === 1);
-    expect(reports[0]).toMatchObject({ ok: true, unchecked });
-  });
+  const last = MIGHTY_BOT_PLAN - 1;
+  it.each([
+    {
+      name: "내 화면만 바로 앞 판",
+      hostPlan: MIGHTY_BOT_PLAN,
+      guestPlan: last,
+      why: `새 판(${MIGHTY_BOT_PLAN}, 내 화면 ${last})이라 컴퓨터 수는 확인하지 못했어요. 새로고침하면`,
+    },
+    {
+      name: "방장 화면만 바로 앞 판",
+      hostPlan: last,
+      guestPlan: MIGHTY_BOT_PLAN,
+      why: `옛 판(${last}, 내 화면 ${MIGHTY_BOT_PLAN})이라 컴퓨터 수는 확인하지 못했어요. 방장이 새로고침하면`,
+    },
+  ])(
+    "$name이면 정직한 방장의 컴퓨터 수를 부정으로 짚지 않고 확인 못 함으로 알린다",
+    async ({ hostPlan, guestPlan, why }) => {
+      const { host, a, audits, reports } = await botRoom({
+        hostKit: kitWithPlan(hostPlan),
+        guestKit: kitWithPlan(guestPlan),
+        hostBot: beginnerBot,
+      });
+      await host.start();
+      await until(() => a.match !== null);
+      await playRound(host, a);
+      const unchecked = `방장 화면의 컴퓨터가 내 화면보다 ${why} 다음 게임부터 확인해요.`;
+      expect(await finish(host, audits)).toEqual({ ok: true, unchecked });
+      // 다른 사람에게 알리는 결과에도 「확인 못 함」이 실린다(숨기지 않는다).
+      await until(() => reports.length === 1);
+      expect(reports[0]).toMatchObject({ ok: true, unchecked });
+    },
+  );
 
   it("번호 없는 옛 방장이면 새 번호 손님은 확인 못 함, 번호 1 손님은 지금처럼 맞춰 본다", async () => {
     // 지금 마이티는 번호가 1보다 커서 번호 없는 방장(1)의 컴퓨터 수는 확인하지 못한다.

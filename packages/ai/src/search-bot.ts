@@ -29,7 +29,13 @@ import {
   trickWinnerIndex,
 } from "@game/mighty-engine";
 
-import { type Bias, bidBias, friendCardExcluded, isMemorable } from "./belief";
+import {
+  type Bias,
+  bidBias,
+  friendCardExcluded,
+  friendCardHolder,
+  isMemorable,
+} from "./belief";
 import type { Bot } from "./bot";
 import { bestKiruda, cardKeepValue, estimatePoints, KIRUDAS } from "./hand";
 import { heuristicBot } from "./heuristic-bot";
@@ -937,18 +943,13 @@ function planElection(
 }
 
 /**
- * 낼 수 있는 수마다 남의 손패를 추측해 끝까지 둬 본 평균 돈(복기 해설에도 쓴다).
- * 카드 내기 차례가 아니면 null
+ * 카드를 낼 때 남의 손패를 추측하는 함수를 만든다. 부를 때마다 한 번 추측해 자리마다의 손을 돌려준다(`-1`은 버린 카드).
+ * 드러난 프렌드가 아직 내지 않은 프렌드 카드는 나누지 않고 그 프렌드의 손에 둔다.
  */
-export function evaluatePlays(
+export function handGuesser(
   view: PlayerView,
-  rng: RngState,
-  worlds = 64,
-  persona: Persona = personaForSeat(view.seat),
-): { action: PlayAction; mean: number }[] | null {
-  const decision = view.decision;
-  if (decision?.kind !== "play" || view.goal === null) return null;
-  const actions = candidates(decision);
+  persona: Persona,
+): (rng: RngState) => Map<number, Card[]> {
   // 끝난 턴의 낮은 잡카드는 성향에 따라 잊는다(사람은 기루다와 큰 카드 위주로 센다).
   const remembered = view.tricks
     .flatMap((t) => t.plays.map((p) => p.card))
@@ -963,26 +964,46 @@ export function evaluatePlays(
     ...(view.trick?.plays.map((p) => p.card) ?? []),
     ...(view.discarded ?? []),
   ]);
+  const known = friendCardHolder(view);
+  if (known) seen.add(known.card);
   const pool = deckFor(view.rules).filter((c) => !seen.has(c));
   const needs = new Map<number, number>();
   for (const s of view.players) {
-    if (s !== view.seat) needs.set(s, view.handCounts[s] ?? 0);
+    if (s !== view.seat)
+      needs.set(s, (view.handCounts[s] ?? 0) - (s === known?.seat ? 1 : 0));
   }
   const held = [...needs.values()].reduce((a, b) => a + b, 0);
   needs.set(-1, pool.length - held);
   const inference = inferFromPlays(view);
   const bias = bidBias(view);
+  return (rng) => {
+    const hands = sampleHands(pool, needs, inference, rng, bias, (s, c) =>
+      friendCardExcluded(view, s, c),
+    );
+    if (known) hands.get(known.seat)?.push(known.card);
+    return hands;
+  };
+}
+
+/**
+ * 낼 수 있는 수마다 남의 손패를 추측해 끝까지 둬 본 평균 돈(복기 해설에도 쓴다).
+ * 카드 내기 차례가 아니면 null
+ */
+export function evaluatePlays(
+  view: PlayerView,
+  rng: RngState,
+  worlds = 64,
+  persona: Persona = personaForSeat(view.seat),
+): { action: PlayAction; mean: number }[] | null {
+  const decision = view.decision;
+  if (decision?.kind !== "play" || view.goal === null) return null;
+  const actions = candidates(decision);
+  const guess = handGuesser(view, persona);
   const base = baseSim(view);
 
   const totals = actions.map(() => 0);
   for (let w = 0; w < worlds; w++) {
-    const world = fillWorld(
-      base,
-      view,
-      sampleHands(pool, needs, inference, rng, bias, (s, c) =>
-        friendCardExcluded(view, s, c),
-      ),
-    );
+    const world = fillWorld(base, view, guess(rng));
     actions.forEach((action, i) => {
       const sim = cloneSim(world);
       apply(sim, view.seat, action);
