@@ -99,7 +99,7 @@ export async function checkRound(
       return { problems, skipped, powChecked: 0 };
     }
     if (r.round !== i + 1)
-      fail(`회차 번호가 ${i + 1}여야 하는데 ${r.round}입니다.`, i + 1);
+      fail(`회차 번호가 ${i + 1}번이어야 하는데 ${r.round}번입니다.`, i + 1);
     if (!equalBytes(r.prev, head))
       fail("앞 기록 해시와 이어지지 않습니다(장부가 바뀌었습니다).", i + 1);
     if (i + 1 < round) head = recordHash(r);

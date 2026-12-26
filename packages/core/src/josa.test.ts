@@ -11,6 +11,7 @@ import {
   subj,
   topic,
   wa,
+  was,
 } from "./josa";
 
 describe("조사 고르기", () => {
@@ -35,6 +36,10 @@ describe("조사 고르기", () => {
     expect([pastCopula("하준"), pastCopula("지우")]).toEqual([
       "하준이었어요",
       "지우였어요",
+    ]);
+    expect([`${was("3번")}고`, `${was("3개")}고`]).toEqual([
+      "3번이었고",
+      "3개였고",
     ]);
   });
 

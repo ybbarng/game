@@ -204,7 +204,7 @@ export async function verifyLedger(
         `모르는 기록 형식 ${record.v}입니다(운영 기록이 있으면 2, 없으면 1).`,
       );
     if (record.round !== round)
-      fail(`회차 번호가 ${round}여야 하는데 ${record.round}입니다.`);
+      fail(`회차 번호가 ${round}번이어야 하는데 ${record.round}번입니다.`);
     if (!equalBytes(record.prev, head))
       fail("앞 기록 해시와 이어지지 않습니다(장부가 바뀌었습니다).");
 

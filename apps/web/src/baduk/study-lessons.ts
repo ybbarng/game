@@ -7,7 +7,7 @@ import {
   tryPlace,
 } from "@game/baduk-engine";
 
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 import {
   FOUR_NOTE,
   FOUR_NOTE_BOARD,
@@ -684,7 +684,7 @@ function eyeQuizStep(q: EyeCountQuiz): BadukLesson["steps"][number] {
     question: `${eyeSide}에만 눈이 있어요. 흑 무리에는 ${sideWords(q.black)}, 백 무리에는 ${subj(sideWords(q.white))} 있어요.${shared} ${turn} 차례예요. 누가 먼저 따낼까요?`,
     options: QUIZ_OPTIONS,
     answer: winner === 1 ? 0 : 1,
-    explain: `${why} 흑은 ${movesWord(c.black)}, 백은 ${movesWord(c.white)}라 ${lead} ${subj(winner === 1 ? "흑" : "백")} 먼저 따내요.`,
+    explain: `${why} 흑은 ${movesWord(c.black)}, 백은 ${ra(movesWord(c.white))} ${lead} ${subj(winner === 1 ? "흑" : "백")} 먼저 따내요.`,
   };
 }
 
@@ -1434,7 +1434,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           "네모 모양 네 칸은 흑이 안에 한 점을 두어도 빈 칸이 둘로 갈라지지 않아, 두 눈이 될 수 없는 눈 하나예요. 이 눈은 칸 수보다 많은 다섯 수로 세요. 이 단원 문제는 모두 끝까지 두어 보면 다섯 수로 센 결과와 같아요.",
           "이 단원에서는 이 네모 모양 네 칸 눈을 **큰 눈**이라고 불러요. 한 칸 눈은 한 수예요.",
           `흑은 ${tallyWords(EYES_BIG, 1)}, 백은 ${copula(tallyWords(EYES_BIG, 2))}. 흑이 먼저 두면 흑 수가 백 수보다 적지 않아 흑이 먼저 따내요.`,
-          `큰 눈을 모르고 네 칸 눈을 칸 수대로 세면 흑 ${movesWord(EYES_BIG_NAIVE.black)} 대 백 ${movesWord(EYES_BIG_NAIVE.white)}라, 흑이 먼저 두어도 진다고 잘못 보게 돼요.`,
+          `큰 눈을 모르고 네 칸 눈을 칸 수대로 세면 흑 ${movesWord(EYES_BIG_NAIVE.black)} 대 백 ${ra(movesWord(EYES_BIG_NAIVE.white))}, 흑이 먼저 두어도 진다고 잘못 보게 돼요.`,
         ],
         scene: sceneOf(EYES_BIG_PUZZLE, {
           [EYES_BIG_PUZZLE.target]: "△",
