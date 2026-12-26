@@ -169,6 +169,7 @@ const LONGEST: Record<string, [string, (text: string) => Decoded]> = {
       shoutReward: BOTH,
       shoutBoth: BOTH,
       race: BOTH,
+      bankruptBack: [undefined, true],
     }),
     decodeOnecardRules,
   ],

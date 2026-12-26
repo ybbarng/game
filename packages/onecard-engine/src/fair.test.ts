@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createFairMatch,
+  reshufflePool,
   reshuffleRequest,
   type StepResult,
   step,
@@ -77,6 +78,70 @@ describe("멘탈 포커 판(createFairMatch)", () => {
     expect(
       step(withRefill(waiting, ["H6"]), 0, { type: "reshuffle", order: [] }).ok,
     ).toBe(true);
+  });
+
+  describe("파산한 사람의 패를 돌려 넣는 규칙(bankruptBack)", () => {
+    const back = {
+      ...rules,
+      players: 3 as const,
+      bankruptAt: 15 as const,
+      bankruptBack: true as const,
+    };
+    /** 자리 0이 마지막 더미 카드를 먹고 파산한 뒤, 자리 1이 먹으려 한다 */
+    const drawAfterBankrupt = (bankruptBack: boolean) => {
+      const { bankruptBack: _, ...old } = back;
+      const base = createFairMatch(bankruptBack ? back : old, {
+        hands: [hidden(0, 14), hidden(14, 5), hidden(19, 5)],
+        open: ["C5"],
+        deck: hidden(25, 1),
+      }).state;
+      const bankrupt = ok(step(base, 0, { type: "draw" }));
+      expect(bankrupt.bankrupt).toEqual([0]);
+      return { bankrupt, after: ok(step(bankrupt, 1, { type: "draw" })) };
+    };
+
+    it("버린 더미에 한 장뿐이어도 그 패를 다시 섞어 먹는다", () => {
+      const { after } = drawAfterBankrupt(true);
+      expect(after.phase).toBe("reshuffle");
+      expect([...(reshuffleRequest(after) ?? [])].sort()).toEqual(
+        [...hidden(0, 14), "?_25"].sort(),
+      );
+      const next = ok(
+        step(withRefill(after, hidden(26, 15)), 0, {
+          type: "reshuffle",
+          order: [],
+        }),
+      );
+      expect(next.hands[1]).toContain("?_26");
+      expect(next.deck).toEqual(hidden(27, 14));
+      expect(reshufflePool(next)).toEqual([]);
+    });
+
+    it("다시 섞기 전까지 그 패를 화면에 싣지 않는다", () => {
+      const { bankrupt } = drawAfterBankrupt(true);
+      const view = viewOf(bankrupt, 1);
+      expect(view.pile).toEqual(["C5"]);
+      expect(JSON.stringify(view)).not.toContain("?_25");
+    });
+
+    it("규칙에 없으면 그 패를 빼고, 섞을 카드가 없어 먹지 못한 채 차례가 넘어간다", () => {
+      const { after } = drawAfterBankrupt(false);
+      expect(after.phase).toBe("play");
+      expect(after.hands[1]).toHaveLength(5);
+      expect(after.turn).toBe(2);
+    });
+
+    it("더미도 버린 더미도 파산한 패도 없으면 먹지 못한 채 차례가 넘어간다", () => {
+      const base = createFairMatch(back, {
+        hands: [hidden(0, 5), hidden(5, 5), hidden(10, 5)],
+        open: ["C5"],
+        deck: [],
+      }).state;
+      const after = ok(step(base, 0, { type: "draw" }));
+      expect(after.phase).toBe("play");
+      expect(after.hands[0]).toHaveLength(5);
+      expect(after.turn).toBe(1);
+    });
   });
 
   it("파산한 사람의 패는 판에서 빠진다(다시 섞기에 들어가지 않는다)", () => {

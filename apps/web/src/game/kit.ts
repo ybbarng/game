@@ -171,6 +171,11 @@ export interface GameKit<Rules, State, View, Action, Event, Extra = undefined> {
   decodeRules(
     code: string,
   ): { ok: true; rules: Rules } | { ok: false; reason: string };
+  /**
+   * 방이 게임마다 정하는 규칙 칸을 채운다. 옵션으로 고르는 규칙이 아니라 화면에 보이지 않는다. `bankruptBack`은 암호화방이고
+   * 모두 파산하면 제 패를 여는 화면인가. 시작하기 전의 대기실 소식에는 모두 거짓으로 부른다(예전 화면도 읽는다)
+   */
+  startRules?(rules: Rules, room: { bankruptBack: boolean }): Rules;
   /** 방장이 시작할 때 참가자 첫 화면과 함께 보내는 이벤트(나눠 주기 연출 등) */
   startEvents(view: View): Event[];
   /** 게임이 끝났는가(온라인 판 끝 검증을 시작한다) */

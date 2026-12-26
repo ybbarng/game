@@ -1,5 +1,6 @@
 "use client";
 
+import { summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, RateBar, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -7,7 +8,16 @@ import { summarizeBaseball } from "../kit";
 
 /** 내 기록(/profile)의 숫자야구 탭. ProfilePage가 `tab === "baseball"`일 때 그린다 */
 export function BaseballStats({ book }: { book: StatsBook }) {
-  const s = summarizeBaseball(book.rounds);
+  const s = summarizeOwn(summarizeBaseball, book, [
+    "rounds",
+    "wins",
+    "losses",
+    "draws",
+    "duel",
+    "first",
+    "second",
+    "recent",
+  ]);
   if (s.rounds === 0)
     return (
       <p className="rounded-2xl bg-white/5 p-6 text-center text-sm text-white/60">

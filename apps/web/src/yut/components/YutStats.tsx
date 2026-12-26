@@ -1,5 +1,6 @@
 "use client";
 
+import { measured, summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -7,7 +8,13 @@ import { summarizeYut } from "../kit";
 
 /** 내 기록(/profile)의 윷놀이 탭. ProfilePage가 `tab === "yut"`일 때 그린다 */
 export function YutStats({ book }: { book: StatsBook }) {
-  const s = summarizeYut(book.rounds);
+  const s = summarizeOwn(summarizeYut, book, [
+    "rounds",
+    "wins",
+    "losses",
+    "draws",
+    "recent",
+  ]);
   if (s.rounds === 0)
     return (
       <p className="rounded-2xl bg-white/5 p-6 text-center text-sm text-white/60">
@@ -24,8 +31,8 @@ export function YutStats({ book }: { book: StatsBook }) {
         />
         <StatTile
           label="한 판에 잡은 말"
-          value={s.averageCaptures.toFixed(1)}
-          sub={`잡힌 말 ${s.averageCaptured.toFixed(1)}`}
+          value={measured(s.own, s.averageCaptures.toFixed(1))}
+          sub={`잡힌 말 ${measured(s.own, s.averageCaptured.toFixed(1))}`}
         />
         <StatTile
           label="윷 비율"

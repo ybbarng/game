@@ -270,6 +270,11 @@ export class KeyReleases {
     return this.kept.find((r) => r.all && r.round === round)?.end ?? null;
   }
 
+  /** 마지막으로 모두 낼 때 받은 약속. 그 뒤에 몇 장을 더 냈어도 남는다 */
+  get lastPromise(): EndPromise | null {
+    return this.kept.findLast((r) => r.all)?.end ?? null;
+  }
+
   /** 방장 화면을 받았다. 열쇠를 내게 한 화면보다 앞으로 되돌아갔으면 그 까닭 */
   receive(view: unknown): string | null {
     this.latest = JSON.stringify(view);
@@ -284,8 +289,20 @@ export class KeyReleases {
    * 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
    */
   add(round: number, all: boolean, end: EndPromise | null = null): boolean {
-    const view = this.latest;
-    if (view === null) return false;
+    return this.latest !== null && this.keep(this.latest, round, all, end);
+  }
+
+  /** `screen`을 믿고 이 판의 열쇠 몇 장을 낸다. 화면을 받은 뒤 기다렸다 낼 때 쓴다. 열쇠를 보내기 전에 부른다 */
+  addSome(round: number, screen: unknown): void {
+    this.keep(JSON.stringify(screen), round, false, null);
+  }
+
+  private keep(
+    view: string,
+    round: number,
+    all: boolean,
+    end: EndPromise | null,
+  ): true {
     // 모두 낸 판은 처음 낸 때만 남긴다. 그 뒤로는 더 낼 열쇠가 없다(새로고침하면 지난 걸음을 다시 처리한다).
     const known = this.kept.some(
       (r) => r.round === round && (r.all || (!all && r.view === view)),

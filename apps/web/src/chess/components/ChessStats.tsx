@@ -1,5 +1,6 @@
 "use client";
 
+import { measured, summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, RateBar, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -7,7 +8,15 @@ import { summarizeChess } from "../kit";
 
 /** 내 기록(/profile)의 체스 탭. ProfilePage가 `tab === "chess"`일 때 그린다 */
 export function ChessStats({ book }: { book: StatsBook }) {
-  const s = summarizeChess(book.rounds);
+  const s = summarizeOwn(summarizeChess, book, [
+    "rounds",
+    "wins",
+    "losses",
+    "draws",
+    "white",
+    "black",
+    "recent",
+  ]);
   if (s.rounds === 0)
     return (
       <p className="rounded-2xl bg-white/5 p-6 text-center text-sm text-white/60">
@@ -22,7 +31,10 @@ export function ChessStats({ book }: { book: StatsBook }) {
           value={pct(s.wins, s.rounds)}
           sub={`${s.wins}승 ${s.draws}무 ${s.losses}패`}
         />
-        <StatTile label="평균 수" value={(s.averageMoves / 2).toFixed(0)} />
+        <StatTile
+          label="평균 수"
+          value={measured(s.own, (s.averageMoves / 2).toFixed(0))}
+        />
         <StatTile
           label="체크메이트로 이김"
           value={s.byCheckmate}
