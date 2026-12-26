@@ -649,6 +649,54 @@ export class OnecardDeck {
     return null;
   }
 
+  /** 이 기기가 받은 카드의 판 자리(처음 손패와 더미에서 먹은 카드) */
+  private dealtToMe(ctx: RoundCtx): number[] {
+    const me = this.device.id;
+    return [
+      ...ctx.layout.hands.flatMap((slots, seat) =>
+        this.deviceOf(seat) === me ? slots : [],
+      ),
+      ...ctx.requests.flatMap((r) => (r.to === me ? [r.global] : [])),
+    ];
+  }
+
+  /** 버린 더미에 놓인 것을 본 내 카드의 판 자리. 한 번 낸 자리는 손으로 돌아오지 않는다 */
+  private readonly discarded = new Set<number>();
+
+  /** 버린 더미를 봤다 */
+  sawPile(round: number, pile: readonly string[]): void {
+    const ctx = this.rounds.get(round);
+    if (!ctx) return;
+    const known = this.knownCards(round);
+    for (const slot of this.dealtToMe(ctx)) {
+      const card = known.get(slot);
+      if (card && pile.includes(card) && !this.reshuffledSince(ctx, slot, card))
+        this.discarded.add(slot);
+    }
+  }
+
+  /** 그 자리의 카드가 뒤 조각에 다시 섞여 들어갔나 */
+  private reshuffledSince(ctx: RoundCtx, global: number, card: Card): boolean {
+    return ctx.segments.some(
+      (seg) => seg.base > global && seg.cards.includes(card),
+    );
+  }
+
+  /**
+   * 지금 이 기기의 손에 있는 카드의 판 자리. 방장이 말하는 장 수가 아니라 이 기기가 받은 카드에서 버린 더미에 놓인 것을 본
+   * 카드와 다시 섞인 카드를 뺀다. 낸다고 열었지만 받아들여지지 않은 카드와 아직 못 연 카드는 손에 있다
+   */
+  heldSlots(round: number): number[] {
+    const ctx = this.rounds.get(round);
+    if (!ctx) return [];
+    const known = this.knownCards(round);
+    return this.dealtToMe(ctx).filter((slot) => {
+      if (this.discarded.has(slot)) return false;
+      const card = known.get(slot);
+      return !card || !this.reshuffledSince(ctx, slot, card);
+    });
+  }
+
   /** 엔진에 넣는 처음 패: 모두에게 열린 카드는 진짜 카드, 나머지는 판 자리 표 */
   presetFor(round: number): OnecardPreset | null {
     const ctx = this.rounds.get(round);
@@ -822,7 +870,7 @@ export interface OnecardFairSpec<Rules, State, Action, Event> {
   withRefill(state: State, deck: readonly string[] | null): State;
   /** 이 판에서 다시 섞은 횟수 */
   reshufflesOf(state: State): number;
-  /** 지금 다시 섞으면 새 더미가 될 카드(버린 더미에서 맨 위를 뺀 것) */
+  /** 지금 다시 섞으면 새 더미가 될 카드(버린 더미에서 맨 위를 뺀 것, 다시 섞기에 넣기로 한 파산한 사람의 패) */
   reshufflePool(state: State): readonly string[];
   /**
    * 이 걸음에 더미에서 뽑은 카드마다 받은 자리(null이면 모두에게 펼침), 뽑은 순서. 판이 바뀌는 걸음(먹다가

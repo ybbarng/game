@@ -192,6 +192,26 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     expect(kept.items).toEqual([]);
   });
 
+  it("기다렸다 몇 장을 내면, 그사이 받은 화면이 아니라 믿은 화면을 적는다", () => {
+    const kept = new KeyReleases(undefined, () => {});
+    kept.receive(NEAR);
+    kept.receive(FAR);
+    kept.addSome(1, NEAR);
+    kept.addSome(1, NEAR);
+    expect(kept.items).toEqual([
+      { round: 1, view: JSON.stringify(NEAR), all: false },
+    ]);
+  });
+
+  it("모두 낼 때 받은 약속은 그 뒤에 몇 장을 더 내도 남는다", () => {
+    const kept = new KeyReleases(undefined, () => {});
+    expect(kept.lastPromise).toBeNull();
+    kept.receive(NEAR);
+    kept.add(1, true, STOP);
+    kept.addSome(2, NEAR);
+    expect(kept.lastPromise).toEqual(STOP);
+  });
+
   it.each([
     ["앞 판", { roundNumber: 2, phase: "play" }, FAR],
     ["끝난 게임", { roundNumber: 1, phase: "gameOver" }, FAR],

@@ -299,6 +299,73 @@ describe("판 도중 다시 섞기(기기 둘, 메시지)", () => {
     expect(again[1]?.reshuffles(1)).toBe(2);
     expect(again[1]?.roundDeal(1)?.declared).toEqual(deal.declared);
   });
+
+  it("새로고침해도 더미를 어느 걸음에 열었는지 남는다", () => {
+    const by = { at: 3, seat: 1, action: { type: "draw" } };
+    const deck = () =>
+      new OnecardDeck({
+        device: network([0, 1]).devices[0] as FairDevice,
+        devices: [0, 1],
+        deviceOf: (seat) => seat,
+        onIncident: () => {},
+        cards: SMALL_DECK,
+      });
+    const before = deck();
+    before.beginRound(1, [2, 2]);
+    before.draw(1, 1, 2, by);
+    const after = deck();
+    after.resume(before.snapshot());
+    expect(after.requestsOf(1).map((r) => [r.global, r.by])).toEqual([
+      [5, by],
+      [6, by],
+    ]);
+  });
+});
+
+describe("이 기기가 스스로 세는 손패", () => {
+  // 1번 기기: 처음 손패 자리 2·3, 더미에서 먹은 자리 5. 처음 펼친 카드는 자리 4
+  const dealt = async () => {
+    const net = onecardNet();
+    await net.settle();
+    net.draw(1, 1);
+    await net.settle();
+    const mine = net.decks[1] as OnecardDeck;
+    const cardAt = (slot: number) => mine.knownCards(1).get(slot) as Card;
+    return { net, mine, cardAt };
+  };
+
+  it("받은 카드에서 버린 더미에 놓인 것을 본 카드만 뺀다", async () => {
+    const { mine, cardAt } = await dealt();
+    expect(mine.heldSlots(1)).toEqual([2, 3, 5]);
+    mine.sawPile(1, [cardAt(4), cardAt(2)]);
+    // 버린 더미에서 빠진 뒤에도 낸 카드다
+    mine.sawPile(1, [cardAt(4)]);
+    expect(mine.heldSlots(1)).toEqual([3, 5]);
+  });
+
+  it("낸다고 열었어도 버린 더미에 놓이지 않은 카드는 손에 있다", async () => {
+    const { net, mine, cardAt } = await dealt();
+    net.play(1, [3]);
+    await net.settle();
+    mine.sawPile(1, [cardAt(4)]);
+    expect(mine.heldSlots(1)).toEqual([2, 3, 5]);
+  });
+
+  it("다시 섞인 내 카드는 빼고, 그 카드를 다시 먹으면 새 자리로 센다", async () => {
+    const { net, mine, cardAt } = await dealt();
+    net.play(1, [2, 3]);
+    net.draw(0, 2);
+    await net.settle();
+    net.reshuffle(1, [cardAt(2), cardAt(3)]);
+    await net.settle();
+    expect(mine.heldSlots(1)).toEqual([5]);
+    net.draw(1, 1);
+    await net.settle();
+    expect(mine.heldSlots(1)).toEqual([5, 8]);
+    // 앞 자리와 같은 카드라도 새로 먹은 자리는 버린 더미를 보기 전까지 손에 있다
+    mine.sawPile(1, [cardAt(8)]);
+    expect(mine.heldSlots(1)).toEqual([5]);
+  });
 });
 
 describe("다시 섞기와 뽑기에서 방장 부정을 그 자리에서 막는다", () => {
