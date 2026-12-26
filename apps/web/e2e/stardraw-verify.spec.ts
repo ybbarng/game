@@ -1,4 +1,5 @@
 import { expect, fixStardrawClock, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 test.beforeEach(({ page }) => fixStardrawClock(page));
 
@@ -39,6 +40,13 @@ test(
     await expect(
       result.locator("[data-check-item='timestamp'][data-status='skip']"),
     ).toBeVisible();
+    // 항목 이름과 설명은 가장 좁은 휴대폰에서도 낱말 중간에서 갈리지 않는다
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 700 });
+    const words = await brokenWords(result.locator("[data-check-text]"));
+    expect(words.checked).toBeGreaterThan(10);
+    expect(words.broken).toEqual([]);
+    if (size) await page.setViewportSize(size);
     // 국장 열쇠 내력(운영 기록, docs/36 11-12)
     await expect(result.locator("[data-director-history]")).toContainText(
       "국장 패스키 지정 기록이 없습니다",
