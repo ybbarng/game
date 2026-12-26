@@ -84,6 +84,31 @@ struct TextWrapTests {
     }
   }
 
+  @Test func nameNoteMovesDownAsOnePiece() {
+    // 이름 칸: 빈칸이 든 괄호 풀이는 앞에서 줄을 바꾸고, 한 줄에 들어가면 안에서 갈리지 않는다. 폭을 1pt씩 바꿔 잰다
+    let font = NSFont.systemFont(ofSize: 12)
+    func width(_ s: String) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
+    for (head, note) in [
+      ("뒤 살짝 보기", "(누르는 동안)"), ("코너: 헤드라이트 하나", "(이웃 바꾸기, T퍼뮤)"), ("OLL 24 T", "(크로스 T)"),
+    ] {
+      for w in stride(from: ceil(max(width(note), 60)) + 1, to: width(head + note), by: 1) {
+        let shown = TextWrap.keepName(head + note) { width($0) <= w }
+        let last = laidOutLines(shown, width: w).last?.map { $0 == "\u{00A0}" ? " " : String($0) }.joined()
+          .replacingOccurrences(of: "\u{200B}", with: "")
+        #expect(last == note, "\(w)")
+      }
+    }
+  }
+
+  @Test func namesWithoutASpacedNoteAreDrawnLikeSentences() {
+    // 빈칸 없는 괄호, 괄호 뒤에 글이 이어지는 이름, 괄호 앞에 빈칸이 있는 이름(사이트 `nameNoteAt`과 같은 예)
+    for s in ["OLL 22 파이(Pi)", "축소법(처음 맞추기) 해법", "모서리 (흰색 앞)"] {
+      #expect(TextWrap.keepName(s) { _ in true } == TextWrap.keepNumberUnits(s))
+    }
+    // 칸보다 긴 풀이는 안에서 줄을 바꿀 수 있게 빈칸을 남긴다
+    #expect(TextWrap.keepName("뒤 보기(누르는 동안)") { _ in false }.hasSuffix("(누르는 동안)"))
+  }
+
   /// AppKit이 실제로 나눈 줄(고르기 카드 이름과 같은 글꼴·줄바꿈 설정)
   private func laidOutLines(_ s: String, width: CGFloat) -> [String] {
     let p = NSMutableParagraphStyle()

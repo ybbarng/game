@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 
-import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { cn } from "@/lib/cn";
 import type { RaceSnapshot } from "@/net/race/types";
 import { loadAlgBook } from "../algs/store";
@@ -331,7 +331,7 @@ export function PracticeRaceView({
                 className="min-w-0 break-keep text-center font-semibold wrap-anywhere"
                 data-practice-name
               >
-                <KeepJosa text={dc.name} />
+                <KeepName text={dc.name} />
               </span>
               <span
                 className={cn(

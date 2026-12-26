@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { NAME_DOT } from "@/lib/bracket-josa";
 import { ll1OllInfo, ll1Parse } from "../learn/algs-1lll";
 import { LL_LESSONS } from "../learn/full-ll-picks";
@@ -214,7 +215,7 @@ function Ll1Overview({
           className="flex flex-col gap-1.5"
         >
           <h3 className="break-keep font-semibold">
-            <KeepJosa text={b.title} />
+            <KeepName text={b.title} />
           </h3>
           {b.groups.map((g) => (
             <Ll1OverviewGroup key={g.key} group={g} colors={colors} />

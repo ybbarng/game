@@ -98,6 +98,10 @@ enum NativeWindowShot {
     customWindow.page.editor.shotOpenAllGroups()
     shrink(customWindow)
     ok = shoot(customWindow.window, name: "native-settings-custom-names", dir: dir, fullHeight: true) && ok
+    // 긴 키(「Ctrl+Shift+Enter」)와 키를 기다리는 줄
+    customWindow.page.editor.shotPress(action: "scramble", code: "Enter", mods: 5)
+    customWindow.page.editor.shotWaiting(action: "reset")
+    ok = shoot(customWindow.window, name: "native-settings-custom-waiting", dir: dir, fullHeight: true) && ok
     // 가장 작은 크기(docs/52 5-8 「창 최소 크기」): 창을 `contentMinSize`까지 줄여 글이 잘리지 않는지 본다
     let recordsMin = NativeRecordsWindow(book: book) { settings }
     shrink(recordsMin)

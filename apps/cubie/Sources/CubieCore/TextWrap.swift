@@ -27,7 +27,7 @@ public enum TextWrap {
   /// 숫자와 그 뒤에 붙은 한글 단위·숫자 사이 기호, 한글 사이 붙임표, 괄호 묶음에 줄바꿈 막는 글자를 넣는다. 띄어 쓴 자리는 그대로 끊을 수 있다.
   /// 이미 거친 글이 다시 와도 같은 글을 낸다
   public static func keepNumberUnits(_ s: String) -> String {
-    let chars = s.filter { $0 != joiner }.map { $0 }
+    let chars = s.filter { $0 != joiner && $0 != breakable }.map { $0 }
     let glued = gluedHyphens(chars)
     let brackets = bracketJoints(chars)
     var out = ""
@@ -39,6 +39,32 @@ public enum TextWrap {
       out.append(c)
     }
     return out
+  }
+
+  /// 줄을 바꿀 수 있는 자리(폭 없음)
+  static let breakable: Character = "\u{200B}"
+
+  /// 이름만 놓이는 칸(동작·공식 이름)의 글. 끝에 빈칸이 든 괄호 풀이가 붙은 이름은 풀이 앞에서 줄을 바꿀 수 있고, 풀이가
+  /// 한 줄에 들어가면(`fits`) 풀이 안에서는 바꾸지 않는다(「뒤 살짝 보기 / (누르는 동안)」). 사이트 `KeepName`과 같은 자리다.
+  /// 그 밖의 이름은 문장과 같다(`keepNumberUnits`)
+  public static func keepName(_ s: String, fits: (String) -> Bool) -> String {
+    let plain = String(s.filter { $0 != joiner && $0 != breakable })
+    guard let open = noteStart(plain) else { return keepNumberUnits(plain) }
+    let note = String(plain[open...])
+    let shown =
+      fits(note)
+      ? note.map { $0 == " " ? "\u{00A0}" : String($0) }.joined(separator: String(joiner)) : keepNumberUnits(note)
+    return keepNumberUnits(String(plain[..<open])) + String(breakable) + shown
+  }
+
+  /// 이름 끝에 붙은, 빈칸이 든 괄호 풀이의 첫 자리(사이트 `nameNoteAt`)
+  static func noteStart(_ s: String) -> String.Index? {
+    guard s.hasSuffix(")"), let open = s.lastIndex(of: "("), open > s.startIndex else { return nil }
+    let inside = s[s.index(after: open)...].dropLast()
+    guard inside.contains(where: \.isWhitespace), !inside.contains(")"), !s[s.index(before: open)].isWhitespace else {
+      return nil
+    }
+    return open
   }
 
   /// 괄호 묶음 안에서 줄바꿈을 막을 자리들(그 글자 바로 앞). 낱말(빈칸 사이)마다 본다.

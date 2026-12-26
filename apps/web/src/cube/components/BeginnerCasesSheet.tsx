@@ -5,6 +5,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { cn } from "@/lib/cn";
 import {
   BEGINNER_CASE_SHEETS,
@@ -42,7 +43,7 @@ export function BeginnerCasesSheet({
       className="flex flex-col gap-2 rounded-xl bg-black/25 p-3 text-sm"
     >
       <h3 className="font-semibold">
-        <KeepJosa text={sheet.title} />
+        <KeepName text={sheet.title} />
       </h3>
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {sheet.cases.map((c, i) => (
@@ -166,7 +167,7 @@ function FlowNode({
         ▲ 앞
       </span>
       <span className="break-keep text-center font-semibold text-[0.6875rem] leading-tight wrap-anywhere">
-        <KeepJosa text={node.title} />
+        <KeepName text={node.title} />
       </span>
     </>
   );
