@@ -20,8 +20,11 @@ vi.mock("../services", async (original) => ({
   useLedger: () => ledgerOf.current,
 }));
 
+import { FINALE_LEAD_MS, FX } from "../fx-timing";
 import type { LedgerStatus } from "../local-ledger";
 import { observed } from "../observed-fixture";
+import { drawOrder } from "../results";
+import { planRoulette } from "../roulette";
 import { clockOf } from "../round-card";
 import { DEMO_NS, type Services } from "../services";
 import { DrawFor, DrawWait, RoundCard } from "./StardrawApp";
@@ -278,6 +281,84 @@ describe("관측지가 닫힐 때(docs/36 11-81)", () => {
     expect(await room.to(closes - 1)).toBe("관측지");
     expect(await room.to(closes)).toBe("관측을 기다리는 화면");
     expect(room.onEnter).not.toHaveBeenCalled();
+  });
+});
+
+describe("끝난 관측지를 여는 사람(docs/36 11-82)", () => {
+  const record = observed();
+  const drawn = drawOrder(record).slice(0, 6);
+  const ascending = [...drawn].sort((a, b) => a - b);
+  const balls = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-sort-ball]")].map((el) =>
+      Number(el.dataset.sortBall),
+    );
+  const inRoom = () => document.querySelector("[data-room-phase]") !== null;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response("{}", { status: 404 }),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  /** 관측 3분 뒤 결과가 나온 1회를 연다. `seen`이면 이 기기에서 이미 본 회차다 */
+  function open(seen: boolean) {
+    const now = drawAt(1) + 180;
+    vi.setSystemTime(now * 1000);
+    render(
+      <DrawFor
+        services={
+          {
+            ...services,
+            wallet: {
+              loadKey: () => null,
+              loadProof: () => null,
+              watchedDraw: () => false,
+              markWatchedDraw: () => {},
+            },
+            ledger: {
+              ...services.ledger,
+              status: () => statusAt(now, 1),
+              record: () => record,
+            },
+          } as unknown as Services
+        }
+        status={statusAt(now, 1)}
+        round={1}
+        mine={[]}
+        seen={seen}
+        onEnter={() => {}}
+        onSkip={null}
+      />,
+    );
+  }
+
+  it("처음 여는 사람은 관측을 다 보고 관측지로 옮겨, 마무리를 이어 본다", () => {
+    open(false);
+    expect(inRoom()).toBe(false);
+    act(() => {
+      vi.setSystemTime(Date.now() + planRoulette(drawOrder(record)).totalMs);
+      vi.advanceTimersByTime(20);
+    });
+    expect(inRoom()).toBe(true);
+    expect(balls()).toEqual(drawn);
+    act(() => {
+      vi.advanceTimersByTime(FINALE_LEAD_MS + FX.sortShine / 2);
+    });
+    expect(balls()).toEqual(ascending);
+    expect(document.querySelectorAll(".sd-ball-shine")).toHaveLength(1);
+  });
+
+  it("이미 본 사람은 관측지에서 다 놓인 모습부터 본다", () => {
+    open(true);
+    expect(inRoom()).toBe(true);
+    expect(balls()).toEqual(ascending);
+    act(() => {
+      vi.advanceTimersByTime(FINALE_LEAD_MS + FX.sortShine / 2);
+    });
+    expect(document.querySelectorAll(".sd-ball-shine")).toHaveLength(0);
   });
 });
 

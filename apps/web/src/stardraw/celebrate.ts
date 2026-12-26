@@ -131,3 +131,22 @@ export function celebrationPlan(
     sealAt: rank <= 3 ? formed + SEAL_AFTER : null,
   };
 }
+
+/**
+ * `ms` 전에 이미 시작한 축하 연출. 지난 만큼 모든 시각을 당긴다. 음수 시각은 CSS 지연으로 쓰면 이미 지난 움직임이라, 다
+ * 지났으면 별자리와 직인이 놓인 모습부터 보이고 별똥별은 없다
+ */
+export function celebrationAgo(
+  plan: CelebrationPlan,
+  ms: number,
+): CelebrationPlan {
+  if (ms === 0) return plan;
+  return {
+    ...plan,
+    starAt: plan.starAt.map((at) => at - ms),
+    lineAt: plan.lineAt.map((at) => at - ms),
+    sparkleAt: plan.sparkleAt - ms,
+    meteors: plan.meteors.map((m) => ({ ...m, at: m.at - ms })),
+    sealAt: plan.sealAt === null ? null : plan.sealAt - ms,
+  };
+}

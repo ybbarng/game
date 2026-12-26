@@ -1651,6 +1651,8 @@ export function DrawFor({
   // 관측지로 들어가 언덕에 오를 수 있다(2026-11-02 사용자). 그때 방에 있던 사람·대화 표가 있는 사람은 그대로 방에 남는다
   const wasInRoom = useRef(false);
   const [watched, setWatched] = useState(seen);
+  /** 화면을 열 때 이미 본 회차였는지. 아니면 `watched`는 방금 이 화면에서 끝까지 봤다는 뜻이다 */
+  const [seenBefore] = useState(seen);
   /** 관측지에서 늦게 온 기록의 연출을 보는 중이면 다 보는 때(서버 ms, docs/36 11-81) */
   const lateShow = useRef({ round, until: 0 });
   const nowMs = status.now * 1000;
@@ -1685,6 +1687,7 @@ export function DrawFor({
         onLateShow={(until) => {
           lateShow.current = { round, until };
         }}
+        justWatched={watched && !seenBefore}
       />
     );
   }

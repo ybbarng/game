@@ -308,6 +308,7 @@ export function RoomView({
   onEnter,
   onHome,
   onLateShow,
+  justWatched = false,
   guide,
   api = serverApi() as string,
   clock: device = realClock,
@@ -331,6 +332,8 @@ export function RoomView({
   onHome?: (() => void) | undefined;
   /** 늦게 온 기록의 연출을 새로 시작했다. 결과까지 다 보이는 때(서버 ms)를 알린다: 그 전에 관측지가 닫혀도 연출을 끊지 않게 */
   onLateShow?: ((until: number) => void) | undefined;
+  /** 끝난 회차의 관측을 방금 처음 다 보고 이 화면으로 왔다. 내 하늘은 마무리부터 이어 본다 */
+  justWatched?: boolean | undefined;
 }) {
   const client = useMemo(() => new RoomClient(api, round), [api, round]);
   const clock = useMemo(() => roomClock(client, device), [client, device]);
@@ -1174,6 +1177,7 @@ export function RoomView({
                 ticket={ticket}
                 clock={clock}
                 startedAt={showStart}
+                fromDrawn={justWatched}
                 timing={LIVE_ROULETTE_TIMING}
                 label={title}
                 embedded
