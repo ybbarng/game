@@ -50,6 +50,8 @@ import {
   unsignedTicket,
 } from "./ticket";
 import {
+  type LedgerItem,
+  type LedgerProblem,
   proveMembership,
   type VerifyOptions,
   verifyLedger,
@@ -142,9 +144,31 @@ function sortedLike(_record: RoundRecord, list: Ticket[]): Ticket[] {
   );
 }
 
-function messages(report: {
-  problems: { round: number; message: string }[];
-}): string[] {
+/** 이 파일이 만드는 문제 문장이 가리키는 항목(위에서부터 처음 맞는 것) */
+const ITEM_OF: [RegExp, LedgerItem][] = [
+  [/^처음 일정표/, "genesis"],
+  [/앵커/, "anchor"],
+  [/기록 해시와 이어지지|회차 번호가|기록 형식/, "chain"],
+  [/^등록 /, "registration"],
+  [/^별명 /, "nickname"],
+  [/작업 증명/, "pow"],
+  [/머클 루트|예측 수가/, "merkle"],
+  [/^예측서 /, "ticket"],
+  [/drand (순번|서명)/, "drand"],
+  [/무효/, "void"],
+  [/빛난 별|입상자 목록/, "draw"],
+  [/^일정 변경/, "schedule"],
+  [/^운영 기록/, "operations"],
+];
+
+/** 문제 문장들. 문제마다 문장이 가리키는 항목에 실렸는지도 함께 본다 */
+function messages(report: { problems: LedgerProblem[] }): string[] {
+  expect(report.problems.map((p) => [p.message, p.item])).toEqual(
+    report.problems.map((p) => [
+      p.message,
+      ITEM_OF.find(([re]) => re.test(p.message))?.[1],
+    ]),
+  );
   return report.problems.map((p) => `${p.round}: ${p.message}`);
 }
 

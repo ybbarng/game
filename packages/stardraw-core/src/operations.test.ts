@@ -306,6 +306,31 @@ describe("국장이 일하는 길", () => {
     ).toBe(3600);
   });
 
+  it("「일정 바꾸기」에 작업 증명 목표값 0이 실리면 운영 기록의 문제다", async () => {
+    const c = await withDirector();
+    const fromRound = c.next + 30;
+    const entry: ScheduleEntry = {
+      ...(HOURLY.entries[0] as ScheduleEntry),
+      fromRound,
+      powTarget: 0,
+    };
+    await c.close([
+      await signAsDirector(
+        c.body({ kind: "schedule", effectiveRound: fromRound, entry }),
+        director,
+      ),
+    ]);
+    expect((await c.report()).problems).toEqual([
+      {
+        round: 26,
+        item: "operations",
+        message: expect.stringMatching(
+          /^운영 기록 .*일정 바꾸기: 작업 증명 목표값은/,
+        ),
+      },
+    ]);
+  });
+
   it("옛 칸(운영자 명령 schedule-change)으로 예고 중인 일정 바꾸기가 있으면 국장 일정 바꾸기도 받지 않는다(docs/36 11-32)", async () => {
     const c = await withDirector();
     const from = c.next + 10;

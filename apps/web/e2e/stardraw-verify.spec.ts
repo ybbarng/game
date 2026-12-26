@@ -1,4 +1,5 @@
 import { expect, fixStardrawClock, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 test.beforeEach(({ page }) => fixStardrawClock(page));
 
@@ -39,6 +40,31 @@ test(
     await expect(
       result.locator("[data-check-item='timestamp'][data-status='skip']"),
     ).toBeVisible();
+    // 항목 이름과 설명은 가장 좁은 휴대폰에서도 낱말 중간에서 갈리지 않는다
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 700 });
+    const words = await brokenWords(result.locator("[data-check-text]"));
+    expect(words.checked).toBeGreaterThan(10);
+    expect(words.broken).toEqual([]);
+    // 서버 장부의 실패 설명에는 빈칸 없는 64자 해시가 든다. 이 빌드에는 서버 장부가 없어 설명 글만 그 꼴로 바꿔 잰다
+    const long = `계산 ${"0f".repeat(32)}, 파일 ${"1e".repeat(32)}`;
+    const detail = result.locator("[data-check-text]").last();
+    const before = await detail.evaluate((el) => el.innerHTML);
+    await detail.evaluate((el, text) => {
+      el.textContent = text;
+    }, long);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    expect(
+      await result.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(0);
+    await detail.evaluate((el, html) => {
+      el.innerHTML = html;
+    }, before);
+    if (size) await page.setViewportSize(size);
     // 국장 열쇠 내력(운영 기록, docs/36 11-12)
     await expect(result.locator("[data-director-history]")).toContainText(
       "국장 패스키 지정 기록이 없습니다",

@@ -68,6 +68,7 @@ import {
   roundTimes,
   type Schedule,
   type ScheduleEntry,
+  SIGNER_NOT_DIRECTOR,
   type SignatureData,
   STAMP_LENGTH,
   scheduleFromRecords,
@@ -517,7 +518,7 @@ export class StardrawServer {
     for (const record of this.records()) {
       const problems = await applyRecordOps(state, record, this.opsContext());
       for (const p of problems)
-        this.o.log?.(`${record.round}회차 기록의 운영 기록 문제: ${p}`);
+        this.o.log?.(`${record.round}회차 기록의 운영 기록 문제: ${p.message}`);
     }
     this.ops = state;
     for (const key of this.o.directorKeys ?? []) {
@@ -1380,7 +1381,7 @@ export class StardrawServer {
         this.opsContext(),
       );
       for (const p of problems)
-        this.o.log?.(`${round}회차 기록의 운영 기록 문제: ${p}`);
+        this.o.log?.(`${round}회차 기록의 운영 기록 문제: ${p.message}`);
       for (const op of operations)
         this.o.log?.(
           `${round}회차 기록에 운영 기록을 실었다: ${describeOp(op)}`,
@@ -1635,7 +1636,7 @@ export class StardrawServer {
     );
     const mine = rejected.find((r) => toHex(opId(r.op)) === id);
     if (mine) {
-      if (/국장 패스키가 아닙니다/.test(mine.problem))
+      if (mine.problem === SIGNER_NOT_DIRECTOR)
         throw new EntryError(
           "국장 패스키가 아닙니다. 우주국이 지정한 국장 패스키로 서명해 주세요",
           403,
