@@ -239,8 +239,11 @@ export interface RoomPlayer {
    * 추천에 쓴다. 각 기기의 기록이라 확인할 수 없다(친구끼리 믿는 모드)
    */
   avgs?: Record<string, number>;
-  /** 방장이 확정한 그 기기의 인증서 지문(`net/same-device.ts`). 옛 판 방장은 보내지 않는다 */
-  print?: string;
+  /**
+   * 방장이 확정한 기기의 인증서 지문(`net/same-device.ts`)과 그 기기의 연결 아이디. 지금 `device`와 같은 연결일 때만 쓴다.
+   * 옛 판 방장은 보내지 않는다
+   */
+  cert?: { device: string; print: string };
 }
 
 export type RoomStatus = "lobby" | "racing" | "between" | "over";
@@ -602,7 +605,7 @@ export class CubeRoom {
    */
   private readonly unproven = new Map<string, RoomState>();
   /** 손님: 연결마다 방장 증명을 확인한다. 링크가 그렇게 알린 방에만 있다 */
-  private readonly proofs?: HostProofs<RoomState>;
+  private readonly proofs?: HostProofs;
   /** 방장: 연결마다 손님의 값에 증명으로 답한다. 방 열쇠가 있을 때만 있다 */
   private readonly answers?: HostAnswers;
   /** 손님: 새로 이어진 방장의 증명을 기다리는 예약을 거둔다 */
@@ -1396,23 +1399,27 @@ export class CubeRoom {
         .map((p) => ({
           kind: "guest" as const,
           peerId: p.device,
-          ...(p.print ? { print: p.print } : {}),
+          ...(p.cert?.device === p.device ? { print: p.cert.print } : {}),
         })),
     );
+  }
+
+  /** 방장: 참가자마다 지금 연결의 지문을 싣는다. 이 기기가 확정한 것만 남긴다 */
+  private markCerts(state: RoomState): void {
+    for (const p of state.players) {
+      const print = this.prints.get(p.device);
+      if (p.bot === undefined && isPrint(print))
+        p.cert = { device: p.device, print };
+      else delete p.cert;
+    }
   }
 
   /** 기기를 확정했다. 방장이면 그 지문을 방 상태에 실어 모두에게 알린다 */
   private onKnownDevice(device: string): void {
     if (this.disposed) return;
     this.saveSeat();
-    const player = this.state?.players.find(
-      (p) => p.device === device && p.bot === undefined,
-    );
-    const print = this.prints.get(device);
-    if (!this.isHost || !player || !isPrint(print) || player.print === print)
-      return;
-    player.print = print;
-    this.publish();
+    if (this.isHost && this.state?.players.some((p) => p.device === device))
+      this.publish();
   }
 
   /** 손님: 방장으로 확인한 연결이거나, 앞에서 확인한 방장과 같은 기기인가 */
@@ -1435,7 +1442,7 @@ export class CubeRoom {
         from === this.hostId &&
         !this.fromHostDevice(from)
       )
-        this.proofs?.holdMessage(from, JSON.stringify(raw).length, give);
+        this.proofs?.hold(from, JSON.stringify(raw).length, give);
       else give();
     });
     return { ...inner, onMessage: (h) => handlers.push(h) };
@@ -1591,10 +1598,7 @@ export class CubeRoom {
     if (from !== this.hostId) return;
     this.provedDevice = this.devices?.deviceOf(from);
     this.hostIsBack();
-    const held = this.proofs?.take(from);
-    if (held?.refused) this.abandonSeat();
-    if (held?.state) this.takeState(held.state, from);
-    for (const give of held?.messages ?? []) give();
+    for (const give of this.proofs?.take(from) ?? []) give();
     this.emit();
   }
 
@@ -1837,6 +1841,7 @@ export class CubeRoom {
       fixed.status = matchOver(matchRules(fixed.settings), this.rounds)
         ? "over"
         : "between";
+    this.markCerts(fixed);
     this.state = fixed;
     const now = (this.init.wall ?? pageWallClock)() - this.init.clock.now();
     const race = readJson<SavedRace>(store?.get("race") ?? null);
@@ -1896,6 +1901,7 @@ export class CubeRoom {
   private publish(): void {
     const s = this.state;
     if (!s) return;
+    this.markCerts(s);
     s.v += 1;
     this.transport?.send({
       type: "cube-room",
@@ -1934,7 +1940,8 @@ export class CubeRoom {
     }
     if (msg.type === "cube-seat-no") {
       if (msg.id !== this.me) return;
-      if (!this.trustsHost(from)) this.proofs?.holdRefusal(from);
+      if (!this.trustsHost(from))
+        this.proofs?.hold(from, 0, () => this.onMessage(msg, from));
       else if (from === this.hostId) this.abandonSeat();
       return;
     }
@@ -1964,7 +1971,6 @@ export class CubeRoom {
       const avgs = cleanAverages(msg.avgs);
       const known = s.players.find((p) => p.id === id);
       if (known) {
-        if (known.device !== from) delete known.print;
         known.device = from;
         known.name = name;
         if (avgs) known.avgs = avgs;
@@ -2026,7 +2032,10 @@ export class CubeRoom {
   /** 방장이 알린 방 상태. 이 기기가 확인하지 못한 기기 칸이 있으면 맡아 두고, 그 되찾기를 확인하면 다시 본다 */
   private takeState(next: RoomState, from: string): void {
     if (!this.trustsHost(from)) {
-      if (isRoomState(next, () => true)) this.proofs?.holdState(from, next);
+      if (isRoomState(next, () => true))
+        this.proofs?.hold(from, JSON.stringify(next).length, () =>
+          this.takeState(next, from),
+        );
       return;
     }
     // 방 상태(참가자 표·판 번호·진행)는 고정한 방장에게서 온 것만. 그물이라 손님끼리도 직접 보낼 수 있다
@@ -2744,7 +2753,7 @@ function isRoomState(
       kindSettingsOk(s.settings) &&
       handicapOk(s.settings.handicap, s.settings.n) &&
       s.players.every((p) => p.avgs === undefined || averagesOk(p.avgs)) &&
-      s.players.every((p) => p.print === undefined || isPrint(p.print))
+      s.players.every((p) => p.cert === undefined || isPrint(p.cert?.print))
     )
   )
     return false;
