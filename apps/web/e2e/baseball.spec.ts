@@ -335,25 +335,30 @@ test("숫자야구 전광판: 좁은 휴대폰에서도 두 팀 이름이 가려
     await table.evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(0);
   // 표가 상자보다 넓어져(회가 늘거나 더 좁은 화면) 오른쪽 끝까지 굴려도 이름은 왼쪽에 남는다
-  await page.setViewportSize({ width: 260, height: 640 });
-  const hidden = await table.evaluate((el) => {
+  // (폭 200px: 회 칸이 이름 칸 왼쪽 끝을 지나갈 만큼 굴러간다)
+  await page.setViewportSize({ width: 200, height: 640 });
+  const rows = await table.evaluate((el) => {
     el.scrollLeft = el.scrollWidth;
     const left = el.getBoundingClientRect().left;
-    return {
-      scrolled: el.scrollLeft > 0,
-      names: [...el.querySelectorAll("[data-team] > td:first-child")].map(
-        (td) => {
-          const r = td.getBoundingClientRect();
-          const top = document.elementFromPoint(
-            r.left + r.width / 2,
-            r.top + r.height / 2,
-          );
-          return r.left >= left && td.contains(top);
-        },
-      ),
-    };
+    return [...el.querySelectorAll("[data-team]")].map((row) => {
+      const [name, first] = row.querySelectorAll("td");
+      if (!name || !first) throw new Error("전광판 칸이 없다");
+      const r = name.getBoundingClientRect();
+      // 상자 왼쪽 끝부터 이름 칸 끝까지 1px마다 맨 위에 보이는 것이 이름 칸이다(틈으로 회 칸이 비치지 않는다)
+      let seen = 0;
+      for (let x = left + 0.5; x < r.right; x++)
+        if (!name.contains(document.elementFromPoint(x, r.top + r.height / 2)))
+          seen++;
+      return {
+        passed: first.getBoundingClientRect().left < left,
+        seen,
+      };
+    });
   });
-  expect(hidden).toEqual({ scrolled: true, names: [true, true] });
+  expect(rows).toEqual([
+    { passed: true, seen: 0 },
+    { passed: true, seen: 0 },
+  ]);
 });
 
 test(

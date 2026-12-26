@@ -23,8 +23,13 @@ import "@/baseball/components/baseball.css";
 /** 전광판에 비워 두는 회 수(실제 야구처럼 9회까지 칸을 둔다) */
 const INNINGS = 9;
 
-/** 이름 칸은 회가 늘어 표를 오른쪽으로 굴려도 왼쪽에 남는다. 밑으로 지나가는 칸은 전광판 바탕색으로 가린다 */
-const NAME_CELL = "sticky left-0 z-10 bg-[#050806]";
+/**
+ * 이름 칸은 회가 늘어 표를 오른쪽으로 굴려도 왼쪽에 남는다. 밑으로 지나가는 칸은 전광판 바탕색으로 가린다.
+ * 왼쪽 여백은 굴리는 상자가 아니라 이 칸에 둔다(상자에 두면 그 틈으로 회 칸이 비친다). 그림자는 화면 배율이 정수가
+ * 아닐 때 왼쪽 끝에 남는 1px 아래 틈을 덮는다
+ */
+const NAME_CELL =
+  "sticky left-0 z-10 bg-[#050806] pl-2 shadow-[-2px_0_0_#050806]";
 
 /** 마지막으로 답이 나온 물음(볼카운트·주자에 보인다) */
 export function lastAnswered(
@@ -174,13 +179,13 @@ export function Scoreboard({
         </div>
       </div>
 
-      <div ref={table} className="overflow-x-auto px-2 py-1.5">
+      <div ref={table} className="overflow-x-auto py-1.5 pr-2">
         <table className="w-full border-separate border-spacing-x-0.5 font-mono text-xs">
           <thead>
             <tr className="text-[10px] text-white/75">
               <th
                 className={cn(
-                  "w-full min-w-16 text-left font-normal",
+                  "w-full min-w-18 text-left font-normal",
                   NAME_CELL,
                 )}
               >
