@@ -806,10 +806,13 @@ export class LocalMatch<
       return;
     }
     beforeApply?.();
+    const { chosenFrom } = this;
     if (bot) this.chosenFrom = null;
     const result = prepared.ok
       ? this.apply(seat, prepared.action, bot || react, sent)
       : prepared;
+    // 거절된 수는 기록에 없으니, 다시 고를 때도 그 수를 고르기 전의 난수에서 시작한다.
+    if (bot && !result.ok && chosenFrom !== null) this.rng.seed = chosenFrom;
     debug("적용", seat, JSON.stringify(result).slice(0, 200));
     if (!bot && !byClock) this.preparing.delete(seat);
     if (bot) this.botBusy = false;
