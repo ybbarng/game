@@ -1,5 +1,5 @@
 // 규칙 배우기 「이 기물로 외통할 수 있나」가 말하는 외통 여부를 승패표 기록(기본 규칙, 한에 궁만)과 견준다.
-import { createJanggiScenario } from "@game/janggi-engine";
+import { createJanggiScenario, materialScore } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
 import { choLead } from "./bikjang";
@@ -72,6 +72,39 @@ describe("「이 기물로 외통할 수 있나」 글", () => {
   );
 });
 
+describe("글이 늘어놓은 기물", () => {
+  const text = MATERIAL_LESSON.steps
+    .flatMap((s) => (s.kind === "explain" ? s.body : []))
+    .join("\n");
+  /** 글에서 「포·마·상」처럼 늘어놓은 기물을 뽑아 이름 차례로 */
+  const listed = (pattern: RegExp) => {
+    const found = pattern.exec(text)?.[1];
+    if (!found) throw new Error(`글에 없는 꼴: ${pattern}`);
+    return found.split("·").sort();
+  };
+  const FIGHTERS = ["차", "포", "마", "상", "졸"];
+  const rate = (...names: string[]) =>
+    record(names.map((n) => KIND[n]).join("")).rate;
+
+  it("차 말고 하나로 외통할 수 없는 기물을 빠짐없이 적는다", () => {
+    expect(listed(/((?:[가-힣]·)+[가-힣]) 하나로도 외통할 수 없어요/)).toEqual(
+      FIGHTERS.filter((n) => n !== "차" && rate(n) === 0).sort(),
+    );
+  });
+
+  it("차가 없을 때 졸과 짝이 되는 기물만 적는다", () => {
+    expect(listed(/졸이 ((?:[가-힣]·)+[가-힣])과 짝/)).toEqual(
+      FIGHTERS.filter((n) => n !== "차" && rate(n, "졸") > 0.3).sort(),
+    );
+  });
+
+  it("어떤 배치에서도 안 되는 같은 기물 둘을 적는다", () => {
+    expect(listed(/([가-힣]) 둘은\s*어떤 배치에서도 안 돼요/)).toEqual(
+      FIGHTERS.filter((n) => rate(n, n) === 0).sort(),
+    );
+  });
+});
+
 describe("「이 기물로 외통할 수 있나」 문제", () => {
   it.each(quizzes.slice(0, 2).map((q) => [q.question, q] as const))(
     "%s: 정답을 내줄 때만 외통할 수 있는 짝이 남는다",
@@ -99,5 +132,8 @@ describe("「이 기물로 외통할 수 있나」 문제", () => {
     });
     expect(record("N").rate).toBe(0);
     expect(choLead(board)).toBe(3.5);
+    expect(quiz?.explain).toContain(
+      `점수는 초 ${materialScore(board, "c")}점, 한은 덤 ${materialScore(board, "h")}점뿐`,
+    );
   });
 });

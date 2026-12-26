@@ -205,4 +205,17 @@ describe("빅장을 막은 까닭", () => {
     expect(barsBikjang(board, parseMove("52-54"))).toBeNull();
     expect(explainBarred(board, parseMove("52-54"))).toEqual([]);
   });
+
+  it("둔 뒤에도 한이 빅장을 부를 수 있으면 어떤 수에도 까닭이 없다", () => {
+    let still = 0;
+    for (const { board } of [...facing, ...behind])
+      for (const m of legalMoves(board, "c", false)) {
+        const after = applyMove(board, m);
+        if (kingsFacing(after) || facingMoves(after, "h").length === 0)
+          continue;
+        still++;
+        expect(barsBikjang(board, m), name(m)).toBeNull();
+      }
+    expect(still).toBeGreaterThan(0);
+  });
 });
