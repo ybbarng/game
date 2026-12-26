@@ -1,4 +1,5 @@
 /** 하트 참가자: 방장 화면이 말하는 내가 넘긴 카드가 내가 고른 것인지 본다 */
+import type { PassKept } from "./protocol";
 
 /** 한 판에서 내가 고르고 건넨 자리들 */
 export interface PassNotes {
@@ -9,6 +10,8 @@ export interface PassNotes {
   givenTo: number | null;
   /** 새로고침하기 전에 시작해 탭에서 이어받은 판이다 */
   restored: boolean;
+  /** 이어받은 기록을 얼마나 믿을 수 있나. 이어받지 않았거나 예전 자리면 null */
+  kept: PassKept | null;
   /** 이 판에서 받은 카드를 열어 봤다. 이어받은 것 없이 돌아온 판에서는 열쇠가 달라 열리지 않는다 */
   opened: boolean;
 }
@@ -24,7 +27,7 @@ export function judgePass({
   count,
   dealtToMe,
   to,
-  notes: { picked, given, givenTo, restored, opened },
+  notes: { picked, given, givenTo, restored, kept, opened },
   saveLost,
 }: {
   /** 방장 화면이 말하는 내가 넘긴 자리. 판이 끝날 때 모두 열려 자리 대신 진짜 카드가 적힌 것은 null */
@@ -47,13 +50,16 @@ export function judgePass({
     !slots.every(dealtToMe)
   )
     return "blame";
-  const partial = saveLost && restored;
+  const lost = kept === "lost";
+  const partial = kept === null && saveLost && restored;
   if (given) {
     if (samePass(given, slots))
       return givenTo === null || givenTo === to ? "give" : "keep";
-    return partial ? "keep" : "blame";
+    return lost || partial ? "keep" : "blame";
   }
+  if (lost) return "keep";
   if (picked === null || partial) return "give";
   if (!opened) return "keep";
-  return picked.some((one) => samePass(one, slots)) ? "give" : "blame";
+  if (picked.some((one) => samePass(one, slots))) return "give";
+  return kept === "cut" ? "keep" : "blame";
 }

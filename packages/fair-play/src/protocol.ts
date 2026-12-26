@@ -68,6 +68,9 @@ const OWN_SLOT_REASONS: readonly RevealReason[] = [
   "audit",
 ];
 
+/** 탭에 남긴 넘기기 기록. `whole` 빠짐없다, `cut` 먼저 고른 것을 줄여 적었다, `lost` 남기지 못한 것이 있을 수 있다 */
+export type PassKept = "whole" | "cut" | "lost";
+
 export interface PartySnapshot {
   /** 하트: 넘겨받은 열쇠(자리, 넘겨준 기기, 열쇠, 그 열쇠 증명) */
   handed?: [number, number, string, KeyProof?][];
@@ -77,6 +80,8 @@ export interface PartySnapshot {
   given?: number[];
   /** 하트: 그 값을 건넨 기기. 예전 화면이 남긴 것에는 없다 */
   givenTo?: number;
+  /** 하트: 새로고침한 뒤 위 세 칸을 얼마나 믿을 수 있나. 작은 칸에 넘긴 카드를 적지 않던 자리면 없다 */
+  passKept?: PassKept;
   /** 계산해 보낸 섞기 사슬 차례(`round:stage:index`). 새로고침 뒤 이것만 다시 계산하지 않는다 */
   sent?: string[];
   /**
