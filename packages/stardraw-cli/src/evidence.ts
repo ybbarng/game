@@ -16,6 +16,7 @@ import {
   MALFORMED,
   parseSealFile,
   rawFile,
+  readSealEvidence,
   type Schedule,
   sealFilePath,
 } from "@game/stardraw-core";
@@ -43,7 +44,7 @@ export function folderEarlySealSource(dir: string): EarlySealSource {
     if (!m) continue;
     const round = Number(m[1]);
     const file =
-      parseSealFile(readFileSync(join(dir, name), "utf8"), round) ?? MALFORMED;
+      readSealEvidence(readFileSync(join(dir, name), "utf8")) ?? MALFORMED;
     byRound.set(round, [...(byRound.get(round) ?? []), file]);
   }
   return async (round) => byRound.get(round) ?? [];
