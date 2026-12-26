@@ -58,6 +58,8 @@ export interface RestoreOptions {
   fetch?: typeof fetch;
   /** 시험만 바꿔 끼운다(기본은 quicknet BLS 확인) */
   beaconVerifier?: BeaconVerifier;
+  /** 시험만 바꿔 끼운다(기본은 `AbortSignal.timeout`) */
+  timeout?: (ms: number) => AbortSignal;
   log?: (message: string) => void;
 }
 
@@ -242,11 +244,17 @@ export async function restoreFromAnchor(
   }
 }
 
+/** 앵커의 마지막 회차를 읽는 시간 상한(ms). 요청마다 따로 잰다 */
+const ANCHOR_TIMEOUT_MS = 15_000;
+
 /** 앵커 저장소에 남은 마지막 회차와 그 기록 해시 */
 async function lastAnchor(
   o: RestoreOptions,
 ): Promise<{ ledger: string; round: number; record: string }> {
-  const fetchFn = o.fetch ?? ((...args) => fetch(...args));
+  const inner = o.fetch ?? ((...args) => fetch(...args));
+  const timeout = o.timeout ?? ((ms) => AbortSignal.timeout(ms));
+  const fetchFn: typeof fetch = (input, init) =>
+    inner(input, { ...init, signal: timeout(ANCHOR_TIMEOUT_MS) });
   const repo = o.repo ?? STARDRAW_ANCHOR_REPO;
   const { ledger, branch, head } = await findGitHubLedger({
     repo,

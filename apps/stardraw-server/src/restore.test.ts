@@ -108,7 +108,11 @@ const rawOf = (gh: FakeGitHub): typeof fetch =>
 const restoreInto = (
   from: string,
   dir: string,
-  options: { fetch?: typeof fetch; log?: (message: string) => void } = {},
+  options: {
+    fetch?: typeof fetch;
+    timeout?: (ms: number) => AbortSignal;
+    log?: (message: string) => void;
+  } = {},
 ) =>
   restoreFromAnchor({
     fetch: offline,
@@ -201,6 +205,49 @@ describe("서버의 공개 장부 폴더에서 다시 세우기(DB만 잃음)", 
       `앵커를 읽지 못해 이 폴더가 앵커와 맞는지 확인하지 못했다: 앵커 저장소(${REPO})의 genesis.txt를 받지 못했습니다`,
     );
   });
+
+  it.each([
+    ["처음 일정표", 0],
+    ["장부 머리", 1],
+    ["마지막 앵커", 2],
+  ])(
+    "앵커 저장소가 %s 요청에 답하지 않으면 15초 뒤 견주지 못했다고 알리고 이어 간다",
+    async (_, silentAt) => {
+      const { gh, rig } = await closedLedger();
+      const answer = rawOf(gh);
+      const limits: number[] = [];
+      const logs: string[] = [];
+      let asked = 0;
+      let stop = () => {};
+      const result = await restoreInto(join(rig.dir, "ledger"), tempDir(), {
+        timeout: (ms) => {
+          limits.push(ms);
+          const limit = new AbortController();
+          stop = () => limit.abort(new Error("시간 초과"));
+          return limit.signal;
+        },
+        fetch: ((input, init) => {
+          if (asked++ !== silentAt) return answer(input, init);
+          return new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () =>
+              reject(init.signal?.reason),
+            );
+            stop();
+          });
+        }) as typeof fetch,
+        log: (message) => logs.push(message),
+      });
+      expect(result.rounds).toBe(3);
+      expect(limits).toEqual(Array(silentAt + 1).fill(15_000));
+      expect(
+        logs.filter((l) =>
+          l.startsWith(
+            "앵커를 읽지 못해 이 폴더가 앵커와 맞는지 확인하지 못했다",
+          ),
+        ),
+      ).toHaveLength(1);
+    },
+  );
 
   it("앵커가 더 앞서 있으면 거절한다", async () => {
     const { gh, rig } = await closedLedger();

@@ -1011,6 +1011,25 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
     expect(rig.store.seal(2)?.loggedAt).toBe(closes2);
   });
 
+  it("앞 회차가 끝내 닫히지 않는 동안 새 회차의 토큰은 결과가 정해질 때까지 기관마다 많아야 20번 묻는다", async () => {
+    const { restore } = await crashed({ tsa: true });
+    const closes2 = roundTimes(SCHEDULE, 2).closesAt;
+    const rig = await restore(closes2);
+    // 앞 회차를 DB에 적지 못해 진행이 매번 멈춘다
+    rig.store.addSeal = () => {
+      throw new Error("디스크가 가득 찼다");
+    };
+    const before = TSAS.map((t) => t.requests);
+    for (const t of TSAS) t.shift = -1000;
+    try {
+      for (let t = closes2; t <= drawTimeOf(2) + 60; t++)
+        await expect(rig.at(t)).rejects.toThrow("디스크가 가득 찼다");
+    } finally {
+      for (const t of TSAS) t.shift = 0;
+    }
+    expect(TSAS.map((t, i) => t.requests - (before[i] ?? 0))).toEqual([20, 20]);
+  });
+
   describe("밀린 회차를 몰아 닫을 때", () => {
     const BACKLOG = 9;
     const NEXT = BACKLOG + 1;
