@@ -14,7 +14,7 @@ import {
   ready,
   test,
 } from "./test";
-import { brokenWords } from "./word-wrap";
+import { brokenWords, renderedLinesAll } from "./word-wrap";
 
 /*
  * 민화투 화면 시험. 시드(`?seed=`)로 같은 판을 다시 쳐 결과가 기기 속도와 상관없게 한다.
@@ -316,6 +316,39 @@ const floorUnderNotice = (page: Page) =>
     }
     return null;
   });
+
+test("민화투 대기실: 가장 좁은 화면에서 긴 빈자리 글 옆의 컴퓨터 이름이 갈리지 않는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  // 옵션에서 바꾼 컴퓨터 이름은 8자까지다
+  const bots = ["가나다라마바사아", "하늘땅별구름바람", "WWWWWWWW"];
+  await page.addInitScript(
+    (botNames) =>
+      localStorage.setItem(
+        "mighty-settings",
+        JSON.stringify({ state: { botNames }, version: 0 }),
+      ),
+    bots,
+  );
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/minhwatu?net=local");
+  await chooseOptions(page, "4명");
+  await page.getByRole("button", { name: /다함께 민화투/ }).click();
+  await page.getByPlaceholder("친구에게 보일 이름").fill("방장");
+  await page.getByRole("button", { name: "방 만들기", exact: true }).click();
+  const seats = page.locator("[data-lobby-seat]");
+  await expect(seats).toHaveCount(4);
+  const lines = await renderedLinesAll(seats.locator("> span:first-child"));
+  expect(lines.slice(1).map((seat) => seat.lines)).toEqual(
+    bots.map((name) => [name]),
+  );
+  // 빈자리 글은 낱말 경계에서만 줄을 바꾸고 화면을 넘지 않는다
+  const notes = await brokenWords(seats.locator("> span:last-child"));
+  expect(notes).toEqual({ checked: 4, broken: [] });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});
 
 /*
  * 화투 셋이 같은 알림 상자(`HwatuOnlineNotes`)를 쓴다. 온라인 방은 패를 고를 수 없어 민화투로 본다: 고스톱은 총통

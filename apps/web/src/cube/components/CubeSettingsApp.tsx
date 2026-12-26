@@ -3,6 +3,7 @@
 import { solvedCube } from "@game/cube-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
@@ -523,12 +524,14 @@ function KeymapSection({
               className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/40 bg-amber-200/10 py-2 pr-2 pl-4"
             >
               <span className="min-w-0 flex-1 break-keep font-semibold text-amber-50 text-sm">
-                {conflictQuestion(
-                  chordLabel(pending.chord),
-                  actionLabel(pending.current),
-                  actionLabel(pending.action),
-                  pending.orphan,
-                )}
+                <KeepJosa
+                  text={conflictQuestion(
+                    chordLabel(pending.chord),
+                    actionLabel(pending.current),
+                    actionLabel(pending.action),
+                    pending.orphan,
+                  )}
+                />
               </span>
               <button
                 type="button"
@@ -554,7 +557,7 @@ function KeymapSection({
                 className="break-keep text-amber-200 text-xs"
                 data-keymap-message
               >
-                {message}
+                <KeepJosa text={message} />
               </p>
             )}
           </LiveBox>

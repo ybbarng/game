@@ -695,8 +695,10 @@ function KeysStep({ onDone }: { onDone: () => void }) {
                 got.includes(t) ? "bg-emerald-500/30" : "bg-white/5",
               )}
             >
-              {got.includes(t) ? "✓ " : ""}
-              {TASK_LABEL[t]}
+              <span>
+                {got.includes(t) ? "✓ " : ""}
+                <KeepJosa text={TASK_LABEL[t]} />
+              </span>
               {c && keysOf && <KeyCaps keys={[c]} />}
             </li>
           );
