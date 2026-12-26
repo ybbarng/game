@@ -6,7 +6,7 @@
 const MAX_CHARS: Readonly<Record<string, number>> = {
   mighty: 40_000,
   hearts: 20_000,
-  gostop: 40_000,
+  gostop: 60_000,
   minhwatu: 40_000,
   nyrongppong: 10_000,
   onecard: 10_000,

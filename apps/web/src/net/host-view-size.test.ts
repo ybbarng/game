@@ -13,7 +13,7 @@ import { maxViewChars, SIZED_GAMES } from "./host-view-size";
 const LARGEST: Record<string, [rules: object, measured: number]> = {
   mighty: [{}, 4_788],
   hearts: [{ passCount: 4 }, 2_735],
-  gostop: [{ players: 3, rounds: 12 }, 5_412],
+  gostop: [{ players: 3, rounds: 20 }, 8_167],
   minhwatu: [{ players: 4, rounds: 9 }, 5_183],
   nyrongppong: [{ players: 5, rounds: 10, stopLimit: 10 }, 819],
   onecard: [{ players: 5, handSize: 7, bankruptAt: 24 }, 1_428],
