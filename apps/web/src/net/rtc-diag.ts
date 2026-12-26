@@ -78,8 +78,10 @@ export function trackedPeerConnections(): {
       const now = this.currentRemoteDescription?.sdp;
       if (now) {
         const print = sdpFingerprint(now);
-        if (print === null || print !== sdpFingerprint(next.sdp))
+        if (print === null || print !== sdpFingerprint(next.sdp)) {
+          diag("otherDevice", { why: "renegotiated" });
           throw new Error("이어진 연결의 인증서 지문이 달라졌어요.");
+        }
       }
       await super.setRemoteDescription(next);
     }

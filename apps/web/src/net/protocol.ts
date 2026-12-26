@@ -18,11 +18,11 @@ export interface LobbySeat {
   connected: boolean;
   /** 사람 자리의 연결 아이디. 참가자끼리 직접 보낸 알림이 그 자리에서 왔는지 맞춰 본다 */
   peerId?: string;
-  /** 참가자 연결의 인증서 지문. 인증서 하나만 쓴다고 말한(`ONE_CERTIFICATE`) 참가자의 것만 싣는다(same-device.ts) */
+  /** 참가자 연결의 인증서 지문(same-device.ts) */
   print?: string;
 }
 
-/** 이 페이지는 모든 연결에 인증서 하나를 쓴다고 이어진 상대마다 알리는 말. 모르는 화면은 버린다 */
+/** 이 페이지는 모든 연결에 인증서 하나를 쓴다고 이어진 상대에게 알리는 말 */
 export const ONE_CERTIFICATE = { t: "oneCertificate" } as const;
 
 /**

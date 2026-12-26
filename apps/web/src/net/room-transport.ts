@@ -10,6 +10,7 @@ import type { Clock } from "@game/fair-play";
 import type { Room } from "@trystero-p2p/core";
 
 import { isClaimWire } from "./claim";
+import { diag } from "./diag";
 import { isLatencyMessage } from "./latency";
 import { SendQueue } from "./send-queue";
 import {
@@ -136,6 +137,7 @@ export function roomTransport(
     const first = prints.get(pc);
     if (first === undefined) prints.set(pc, now);
     else if (JSON.stringify(first) !== JSON.stringify(now)) {
+      diag("otherDevice", { why: "changed" });
       prints.set(pc, UNREADABLE);
       cut(peerId);
       return UNREADABLE;

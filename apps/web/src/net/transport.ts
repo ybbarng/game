@@ -38,8 +38,11 @@ export interface Transport {
   fingerprints?(
     peerId: string,
   ): Promise<ConnectionFingerprints | typeof UNREADABLE | null>;
-  /** 이 기기는 모든 연결에 인증서 하나를 쓴다. 끊겼다 다시 이어져도 지문이 같다 */
-  oneCertificate?: boolean;
+  /**
+   * 모든 연결에 쓰라고 브라우저에 준 인증서의 지문. 주지 않았으면 없고, 지문을 물을 수 없는 브라우저면 null이다. 정말
+   * 썼는지는 연결마다 `fingerprints`의 `local`로 본다
+   */
+  ownPrint?: string | null;
 }
 
 export interface ConnectionFingerprints {
@@ -49,6 +52,11 @@ export interface ConnectionFingerprints {
 
 /** 이어진 연결의 지문을 하나로 읽을 수 없다. 더 기다려도 달라지지 않는다 */
 export const UNREADABLE = "unreadable";
+
+/** 브라우저가 쓰는 꼴(sha-256)의 지문인가 */
+export const isPrint = (value: unknown): value is string =>
+  typeof value === "string" &&
+  /^sha-256 [0-9A-F]{2}(:[0-9A-F]{2}){31}$/.test(value);
 
 /**
  * SDP의 인증서 지문(`a=fingerprint:sha-256 AB:CD:…`). 우리가 받는 꼴은 한 연결에 인증서 하나라, 여러 번 적혀 있어도
@@ -107,6 +115,17 @@ function emptyHandlers(): Handlers {
   return { message: [], join: [], leave: [] };
 }
 
+/** 시험: 인증서 이름마다 다른, 브라우저가 쓰는 꼴의 지문 */
+export function testPrint(name: string): string {
+  let hash = 2166136261;
+  const bytes = Array.from({ length: 32 }, (_, i) => {
+    for (const c of `${i}/${name}`)
+      hash = Math.imul(hash ^ c.charCodeAt(0), 16777619) >>> 0;
+    return (hash >>> 24).toString(16).padStart(2, "0").toUpperCase();
+  });
+  return `sha-256 ${bytes.join(":")}`;
+}
+
 /** 테스트용: 같은 프로세스 안의 여러 참가자를 메모리로 잇는다. 메시지는 비동기로 전달한다(실제 네트워크처럼) */
 export class MemoryNetwork {
   private readonly peers = new Map<string, Handlers>();
@@ -116,16 +135,16 @@ export class MemoryNetwork {
   private readonly forged = new Map<string, string>();
 
   intercept(a: string, b: string): void {
-    this.forged.set(`${a}>${b}`, `sha-256 CERT-OF-RELAY-${b}`);
+    this.forged.set(`${a}>${b}`, testPrint(`relay-${b}`));
   }
 
   /** 시험: 이 아이디로 앞으로 쓰는 인증서. 정하지 않으면 아이디마다 하나다(기기는 페이지마다 하나를 쓴다) */
   readonly certificates = new Map<string, string>();
-  /** 시험: 인증서 하나만 쓴다고 말하지 않는 아이디(예전 화면) */
+  /** 시험: 페이지 인증서를 만들지 않는 아이디(예전 화면) */
   readonly manyCertificates = new Set<string>();
 
   private printOf(id: string): string {
-    return `sha-256 CERT-OF-${this.certificates.get(id) ?? id}`;
+    return testPrint(this.certificates.get(id) ?? id);
   }
   /** 연결이 잠시 끊긴 참가자. 메시지가 오가지 않는다 */
   private readonly down = new Set<string>();
@@ -241,7 +260,9 @@ export class MemoryNetwork {
       onSendFailed: (h) => this.failListeners.set(selfId, h),
       ...(this.dtls
         ? {
-            oneCertificate: !this.manyCertificates.has(selfId),
+            ...(this.manyCertificates.has(selfId)
+              ? {}
+              : { ownPrint: this.printOf(selfId) }),
             fingerprints: async (peerId: string) =>
               this.peers.has(peerId)
                 ? {

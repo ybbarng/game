@@ -854,6 +854,8 @@ export class GuestRoom<
     string,
     HostMessage<View, Event, ActionT>[]
   >();
+  /** `heldFromHost`에 모은 말을 한 기기(`SameDevice.deviceOf`) */
+  private readonly heldBy = new Map<string, unknown>();
   /**
    * 환영의 서명을 확인하는 중인 연결(확인하는 환영 수). 방장은 환영 바로 뒤에 놓친 메시지와 지금 화면을 보내므로,
    * 처음 들어가거나 새로고침한 참가자도 확인이 끝날 때까지 모아 둔다
@@ -1472,6 +1474,9 @@ export class GuestRoom<
     this.transport.onPeerJoin((peerId) => {
       const thoughtLinked = this.peers.has(peerId);
       this.peers.add(peerId);
+      // 같은 아이디로 다른 기기가 이어졌으면 앞 기기의 말은 이 연결의 것이 아니다.
+      if (this.heldBy.get(peerId) !== this.sameDevice.deviceOf(peerId))
+        this.heldFromHost.delete(peerId);
       // 방장은 모르고 우리 둘 사이만 끊겼다 이어졌으면 대기실 정보가 바뀌지 않는다.
       const device = this.seatOfPeer(peerId);
       // 이어져 있다고 알던 참가자가 다시 보인다: 그 사람만 끊김을 알아챘다. 그사이 보낸 것은 닿지 않았을 수 있다.
@@ -1493,6 +1498,8 @@ export class GuestRoom<
       if (dropped !== undefined) this.startDropped.add(dropped);
       if (this.peers.size === 0) this.startCutOff = true;
       this.strangerFair.delete(peerId);
+      // 참가자가 보낸 것은 다시 이어지면 그 참가자와 방장이 다시 보낸다.
+      if (peerId !== this.lastHostId) this.heldFromHost.delete(peerId);
       // 끊긴 것을 알아채기 전에 보낸 것도 닿지 않았을 수 있다.
       const seat = this.seatOfPeer(peerId);
       if (seat) this.missed.unlinked(seat);
@@ -2845,6 +2852,7 @@ export class GuestRoom<
     // 방장이 아닌 연결이 쏟아 내도 끝없이 쌓이지 않게 한 연결에 일정 수까지만
     if (held.length < 500) held.push(message);
     this.heldFromHost.set(from, held);
+    this.heldBy.set(from, this.sameDevice.deviceOf(from));
     return true;
   }
 
@@ -2889,7 +2897,13 @@ export class GuestRoom<
         )
           this.seeNextLobby(message.lobby);
         // 나머지는 앞 게임 상태를 다 지운 뒤에 받은 차례대로 처리한다.
+        const said = this.sameDevice.deviceOf(from);
+        const stranger = this.seatOfPeer(from) === null;
         await this.rematching;
+        // 기다리는 사이 같은 아이디로 다른 기기가 이어졌으면 그 연결의 말이 아니다. 끊겼으면 받을 때 자리를 알던 것만 쓴다.
+        const now = this.sameDevice.deviceOf(from);
+        if (now === undefined ? said !== undefined && stranger : now !== said)
+          return;
       }
     }
     if (isFairMessage(message)) {

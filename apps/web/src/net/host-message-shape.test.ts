@@ -91,6 +91,8 @@ describe("받은 메시지의 모양", () => {
     ["이름이 긴", { seats: [{ ...seat, name: LONG }] }],
     ["자리 종류가 긴", { seats: [{ ...seat, kind: LONG }] }],
     ["연결 이름이 긴", { seats: [{ ...seat, peerId: LONG }] }],
+    ["지문이 긴", { seats: [{ ...seat, print: LONG }] }],
+    ["지문이 다른 꼴인", { seats: [{ ...seat, print: "sha-256 AB:CD" }] }],
     ["자리가 스물이 넘는", { seats: Array(21).fill(seat) }],
     ["자리 번호가 스물이 넘는", { seats: [{ ...seat, seat: 20 }] }],
   ])("%s 대기실 메시지는 받지 않는다", (_name, part) => {

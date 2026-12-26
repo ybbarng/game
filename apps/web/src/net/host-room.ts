@@ -88,7 +88,12 @@ import {
   tagGame,
   untagFair,
 } from "./protocol";
-import { connectionFingerprints, randomId, type Transport } from "./transport";
+import {
+  connectionFingerprints,
+  isPrint,
+  randomId,
+  type Transport,
+} from "./transport";
 
 /** 행동의 모양인가(`type`이 글자인 객체). 나머지 칸은 엔진이 본다 */
 const isAction = (value: unknown): boolean =>
@@ -319,8 +324,8 @@ export class HostRoom<
    * 이 연결을 앉히면 떠난 연결이 자리를 영영 "연결됨"으로 차지한다(끊김 투표가 열리지 않는다)
    */
   private readonly gone = new Set<string>();
-  /** 인증서 하나만 쓴다고 말한 연결의 지문. 대기실 소식에 실어 참가자끼리 같은 기기인지 견주게 한다 */
-  private readonly prints = new Map<string, string>();
+  /** 지금 이어진 연결의 인증서 지문. 대기실 소식에 실어 참가자끼리 같은 기기인지 견주게 한다 */
+  private readonly prints = new Map<string, { print?: string }>();
   /** 실시간 청구 통로(`kit.claims`가 있는 게임). 방장은 묶음을 판정해 발표하고 엔진에 넣는다 */
   readonly claims: ClaimHub<View> | null;
 
@@ -384,6 +389,7 @@ export class HostRoom<
 
     this.transport.onPeerJoin((peerId) => {
       this.gone.delete(peerId);
+      this.prints.delete(peerId);
       this.broadcastLobby();
     });
     this.transport.onPeerLeave((peerId) => {
@@ -786,7 +792,7 @@ export class HostRoom<
             peerId: this.transport.selfId,
           };
         const guest = this.guests.get(seat);
-        const print = guest?.peerId && this.prints.get(guest.peerId);
+        const print = guest?.peerId && this.prints.get(guest.peerId)?.print;
         if (guest)
           return {
             seat,
@@ -2355,13 +2361,15 @@ export class HostRoom<
     }
   }
 
+  /** 연결마다 한 번만 읽는다. 읽지 못했으면 싣지 않는다 */
   private async notePrint(peerId: string): Promise<void> {
     if (this.prints.has(peerId)) return;
-    const found = await connectionFingerprints(this.transport, peerId, () =>
-      this.gone.has(peerId),
-    );
-    if (!found || this.gone.has(peerId)) return;
-    this.prints.set(peerId, found.remote);
+    const note: { print?: string } = {};
+    this.prints.set(peerId, note);
+    const gone = () => this.prints.get(peerId) !== note;
+    const found = await connectionFingerprints(this.transport, peerId, gone);
+    if (gone() || !isPrint(found?.remote)) return;
+    note.print = found.remote;
     if (this.seatOf(peerId) !== null) this.broadcastLobby();
   }
 

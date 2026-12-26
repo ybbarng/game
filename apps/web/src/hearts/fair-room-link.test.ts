@@ -10,6 +10,7 @@ import { playUntil, setup, until } from "./fair-room-fixture";
 interface Seat {
   match: { current(): unknown; submit(action: never): unknown } | null;
 }
+type Link = (net: MemoryNetwork) => void;
 const viewOf = (room: Seat) => room.match?.current() as PlayerView | undefined;
 
 /** 넘길 석 장을 고른 참가자(`g1`)의 연결이 카드를 넘기는 사이 끊겼다가 다시 이어진다 */
@@ -35,10 +36,20 @@ it.each([
     (net: MemoryNetwork) => net.disconnect("g1"),
     (net: MemoryNetwork) => net.reconnect("g1"),
   ],
-])(
+  [
+    "예전 화면의 참가자가 모두와",
+    (net: MemoryNetwork) => net.disconnect("g1"),
+    (net: MemoryNetwork) => {
+      net.certificates.set("g1", "g1-next");
+      net.reconnect("g1");
+    },
+    ["g1"],
+  ],
+] as [string, Link, Link, string[]?][])(
   "카드를 넘기는 사이 %s 끊겼다 이어져도 첫 턴이 끝나고, 아무도 의심받지 않는다",
-  async (_name, cut, back) => {
+  async (_name, cut, back, old = []) => {
     const net = new MemoryNetwork();
+    for (const id of old) net.manyCertificates.add(id);
     const room = await setup(
       2,
       undefined,
