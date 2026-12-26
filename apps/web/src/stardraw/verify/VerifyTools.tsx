@@ -9,9 +9,26 @@ import { LiveBox } from "@/components/LiveBox";
 import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 
-import type { CheckStatus } from "./check";
-import { runCheck, startLedgerRun, useLedgerRun } from "./ledger-run";
+import { GAME_NS, getServices } from "../services";
+import {
+  type CheckOptions,
+  type CheckStatus,
+  checkPracticeLedger,
+  checkServerLedger,
+  type LedgerCheckResult,
+  SERVER_API,
+} from "./check";
 import { WARN_BOX } from "./warn-box";
+
+/** 서버 주소가 있으면 서버 장부, 없으면 이 기기의 연습 장부를 검사한다 */
+async function runCheck(
+  options: Pick<CheckOptions, "powSample" | "onRound"> = {},
+) {
+  if (SERVER_API) return checkServerLedger(options);
+  const practice = getServices(GAME_NS).practice;
+  if (!practice) throw new Error("연습 장부가 없습니다");
+  return checkPracticeLedger(practice);
+}
 
 type VectorState = { value?: string; error?: string; running?: boolean };
 
@@ -114,7 +131,13 @@ const STATUS_TEXT: Record<CheckStatus, string> = {
 
 /** 「장부 전체 검사」와 콘솔 함수 `stardraw.verify()`·`stardraw.vectors()` */
 export function LedgerCheck() {
-  const { running, progress, result, error } = useLedgerRun();
+  const [result, setResult] = useState<LedgerCheckResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
 
   useEffect(() => {
     const api = {
@@ -141,6 +164,25 @@ export function LedgerCheck() {
     };
   }, []);
 
+  const start = async () => {
+    setRunning(true);
+    setError(null);
+    // 앞 결과를 남겨 두면 도중에 실패했을 때 이번 결과처럼 보인다
+    setResult(null);
+    try {
+      setResult(
+        await runCheck({
+          onRound: (done, total) => setProgress({ done, total }),
+        }),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setProgress(null);
+      setRunning(false);
+    }
+  };
+
   const count = (status: CheckStatus) =>
     result?.items.filter((i) => i.status === status).length ?? 0;
   const failed = count("fail") > 0;
@@ -161,7 +203,7 @@ export function LedgerCheck() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="button"
-          onClick={() => void startLedgerRun()}
+          onClick={() => void start()}
           disabled={running}
           className="rounded-xl bg-amber-200 px-4 py-2 font-semibold text-slate-900 disabled:opacity-60"
         >

@@ -111,14 +111,11 @@ function heldCheck() {
     resolve = done;
     reject = failed;
   });
-  let started = 0;
   check.run = (onRound) => {
-    started++;
     step = onRound;
     return promise;
   };
   return {
-    started: () => started,
     step: (done: number, total: number) => act(async () => step(done, total)),
     finish: (result: LedgerCheckResult) => act(async () => resolve(result)),
     fail: (message: string) => act(async () => reject(new Error(message))),
@@ -140,39 +137,6 @@ it("검사하는 동안 몇 회차까지 봤는지 보이고, 그 숫자는 알�
   expect(screen.button.disabled).toBe(false);
   expect(screen.live.textContent).toBe("모든 확인을 통과했습니다");
   await screen.leave();
-});
-
-it("단추를 잇달아 두 번 눌러도 검사는 한 번만 돈다", async () => {
-  const held = heldCheck();
-  const screen = await open();
-  await act(async () => {
-    screen.button.click();
-    screen.button.click();
-  });
-  expect(held.started()).toBe(1);
-  await held.finish(resultOf(false));
-  await screen.leave();
-});
-
-it("다른 화면에 다녀와도 하던 검사가 이어지고, 떠난 사이에 끝난 결과도 보인다", async () => {
-  const held = heldCheck();
-  const before = await open();
-  await before.press();
-  await held.step(1, 3);
-  await before.leave();
-  await held.step(2, 3);
-
-  const back = await open();
-  expect(back.progress()?.textContent).toBe("2 / 3회차");
-  expect(back.button.disabled).toBe(true);
-  await back.leave();
-  await held.finish(resultOf(false));
-
-  const last = await open();
-  expect(last.host.querySelector("[data-check-result]")).not.toBeNull();
-  expect(last.button.disabled).toBe(false);
-  expect(held.started()).toBe(1);
-  await last.leave();
 });
 
 it("도중에 실패하면 까닭을 알리고, 앞에 했던 검사의 결과를 남겨 두지 않는다", async () => {
