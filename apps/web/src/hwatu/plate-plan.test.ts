@@ -128,4 +128,24 @@ describe("자리 판 글을 몇 줄로 나누나", () => {
       hang: true,
     });
   });
+
+  it("끊긴 자리의 표시가 셋째 줄을 넘치면 「연결 끊김」을 「끊김」으로 줄인다", () => {
+    const marks = ["연결 끊김", "3고", "흔들 1", "뻑 1"];
+    expect(platePlan(126, gostop({ marks })).third).toEqual([
+      "끊김",
+      "3고",
+      "흔들 1",
+      "뻑 1",
+    ]);
+  });
+
+  it("줄여도 넘치면 「끊김」을 장수 옆에 둔다", () => {
+    const text = { name: "하늘빛", dealer: true, count: 3, score: "65점" };
+    const marks = ["연결 끊김", "초약", "풍약", "비약"];
+    expect(platePlan(97, { ...text, marks })).toMatchObject({
+      rows: 3,
+      second: ["끊김"],
+      third: ["초약", "풍약", "비약"],
+    });
+  });
 });

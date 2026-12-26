@@ -27,6 +27,7 @@ it("한 자리에 반응이 이어 와도 먼저 온 반응은 1.8초 뒤 사라
       cash={1500}
       rank={1}
       name="나"
+      offline={false}
       turn={false}
       mine
       compact={false}

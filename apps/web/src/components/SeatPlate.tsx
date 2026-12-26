@@ -8,6 +8,7 @@ import { plateRows, type Rect } from "@/layout/compute-layout";
 import type { TagPlace } from "@/layout/status-tags";
 import { cn } from "@/lib/cn";
 import { minusOnly } from "@/lib/signed";
+import { AWAY_LABEL, AWAY_TAG } from "./away-tag";
 import { SuitText } from "./SuitText";
 
 import { Term } from "./TermHint";
@@ -308,9 +309,9 @@ function offlineLabel({
   waiting,
   shortTag,
 }: Pick<SeatPlateFrameProps, "ended" | "waiting" | "shortTag">): string {
-  if (ended) return "연결 끊김";
-  if (waiting) return shortTag ? "연결 끊김" : "연결 끊김 · 기다리는 중";
-  return shortTag ? "컴퓨터가 대신" : "연결 끊김 · 컴퓨터가 대신";
+  if (ended) return AWAY_LABEL;
+  if (waiting) return shortTag ? AWAY_LABEL : `${AWAY_LABEL} · 기다리는 중`;
+  return shortTag ? "컴퓨터가 대신" : `${AWAY_LABEL} · 컴퓨터가 대신`;
 }
 
 interface SeatPlateFrameProps {
@@ -396,10 +397,7 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
           <PlateTag
             rect={rect}
             beside={beside}
-            className={cn(
-              TAG_PLACES[place],
-              "rounded-full bg-rose-600 px-2 py-0.5 font-semibold text-[10px]",
-            )}
+            className={cn(TAG_PLACES[place], AWAY_TAG)}
             title={
               props.ended
                 ? "연결이 끊겼어요."

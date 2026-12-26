@@ -5,26 +5,22 @@ import { useEffect, useRef, useState } from "react";
 import { QUICK_CHATS, useChat } from "@/net/chat";
 import { CHAT_MAX_LENGTH } from "@/net/protocol";
 
-import { awayText } from "./fair-texts";
-
 /** 채팅 기록과 입력. 대기실에 그대로 두거나 게임 화면에서 띄워 쓴다 */
 export function ChatBox({
   mySeat,
   emptyText = "아직 아무 말도 없어요.",
-  away = [],
+  gone = null,
 }: {
   mySeat: number | null;
   /** 말이 없을 때 글(게임마다 말투가 달라 바꿀 수 있다. 큐브는 해요체) */
   emptyText?: string;
-  /** 연결이 끊긴 사람 이름. 알림을 덮는 채팅 창(`TableChat`)에서만 준다 */
-  away?: readonly string[];
+  /** 연결이 끊긴 사람을 알리는 글. 알림을 덮는 채팅 창(`TableChat`)에서만 준다 */
+  gone?: string | null;
 }) {
   const messages = useChat((s) => s.messages);
   const send = useChat((s) => s.send);
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
-
-  const gone = away.length > 0 ? awayText(away) : null;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 새 말이 오거나 끊긴 사람 줄로 칸이 줄면 맨 아래로 내린다
   useEffect(() => {

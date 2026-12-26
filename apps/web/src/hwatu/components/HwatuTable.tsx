@@ -19,6 +19,7 @@ import {
 } from "@/components/tutorial/MissionOverlay";
 import type { Rect } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
+import type { HostLeft } from "@/net/audit-text";
 import { useChat } from "@/net/chat";
 import { type BoardNotes, endBoxWide } from "../table-layout";
 
@@ -100,6 +101,8 @@ export function HwatuHud({
   mission,
   online,
   mySeat,
+  reconnecting,
+  hostLeft,
   settings,
 }: {
   rect: Rect;
@@ -112,6 +115,9 @@ export function HwatuHud({
   mission?: MissionProps | undefined;
   online: boolean;
   mySeat: number;
+  /** 채팅 창에 보일 방장 연결(`TableChat`) */
+  reconnecting: boolean;
+  hostLeft: HostLeft | false;
   /** 오른쪽 끝 「설정」 단추(공통 `BoardSettingsButton`) */
   settings?: ReactNode;
 }) {
@@ -181,6 +187,8 @@ export function HwatuHud({
           mySeat={mySeat}
           top={rect.y + rect.h + 6}
           tone="bg-[#0a3622]/95"
+          reconnecting={reconnecting}
+          hostLeft={hostLeft}
         />
       )}
     </>

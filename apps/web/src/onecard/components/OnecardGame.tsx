@@ -781,7 +781,7 @@ export function OnecardGame({
         const c = layout.center;
         const top = c.y;
         const bottom = Math.max(
-          top + 80,
+          top + 70,
           Math.min(c.y + c.h, layout.hand.top - 32),
         );
         const h = bottom - top;
@@ -801,6 +801,20 @@ export function OnecardGame({
       })()
     : null;
   const tags = layout && middle ? statusTags(layout, [middle]) : null;
+  /** 가운데 칸의 무늬 줄·공격 줄. 낮은 화면은 줄마다 나누고, 그 밖은 모두 한 줄에 잇는다 */
+  const middleRow = middle?.side ? "flex items-center gap-1.5" : "contents";
+  const drawButton = myTurn && canDraw && (
+    <button
+      type="button"
+      onClick={() => send({ type: "draw" })}
+      className={cn(
+        "whitespace-nowrap rounded-xl bg-white/15 px-3 font-semibold text-sm hover:bg-white/25",
+        middle?.side ? "py-1" : "py-1.5",
+      )}
+    >
+      {view.attack > 0 ? `${view.attack}장 먹기` : "한 장 먹기"}
+    </button>
+  );
 
   return (
     <main
@@ -975,7 +989,7 @@ export function OnecardGame({
             aria-label="가운데"
             className={cn(
               "absolute z-[40] flex items-center justify-center",
-              middle?.side ? "flex-row gap-3" : "flex-col gap-1.5",
+              middle?.side ? "flex-row gap-2" : "flex-col gap-1.5",
             )}
             style={{
               left: (middle?.x ?? 0) - layout.gutter,
@@ -984,7 +998,12 @@ export function OnecardGame({
               height: middle?.h ?? 0,
             }}
           >
-            <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                "flex items-center",
+                middle?.side ? "gap-2" : "gap-3",
+              )}
+            >
               <div className="flex flex-col items-center gap-1" data-deck>
                 <OnecardCardView
                   card={null}
@@ -994,18 +1013,14 @@ export function OnecardGame({
                   label={`가져올 더미 ${view.deckCount}장`}
                 />
                 {/* 배우기·규칙과 같은 이름. 「더미」만 쓰면 「버린 더미를 치세요」에서 이쪽을 치기 쉽다 */}
-                <span className="whitespace-nowrap text-white/70 text-xs tabular-nums">
-                  가져올 더미 {view.deckCount}장
+                <span className="whitespace-nowrap text-center text-white/70 text-xs tabular-nums">
+                  가져올 더미{" "}
+                  {/* 옆으로 늘어놓는 좁은 화면은 장수를 아랫줄로 내려 폭을 아낀다 */}
+                  <span className={middle?.side ? "block" : undefined}>
+                    {view.deckCount}장
+                  </span>
                 </span>
-                {myTurn && canDraw && (
-                  <button
-                    type="button"
-                    onClick={() => send({ type: "draw" })}
-                    className="whitespace-nowrap rounded-xl bg-white/15 px-3 py-1.5 font-semibold text-sm hover:bg-white/25"
-                  >
-                    {view.attack > 0 ? `${view.attack}장 먹기` : "한 장 먹기"}
-                  </button>
-                )}
+                {!middle?.side && drawButton}
               </div>
               <Pile
                 view={view}
@@ -1018,27 +1033,33 @@ export function OnecardGame({
               className={cn(
                 "flex gap-1.5 text-xs",
                 middle?.side
-                  ? "shrink-0 flex-col items-start whitespace-nowrap"
+                  ? // 공격 표시와 단추가 들고 나도 더미가 옆으로 움직이지 않게 가장 넓을 때의 폭을 비워 둔다
+                    "w-36 shrink-0 flex-col items-start gap-[3px] whitespace-nowrap"
                   : "flex-wrap items-center justify-center",
               )}
             >
-              <SuitChip suit={view.suit} />
-              {changedSuit && (
-                <span className="text-white/70" data-changed-suit>
-                  7로 바뀜
+              <div className={middleRow}>
+                <SuitChip suit={view.suit} />
+                {changedSuit && (
+                  <span className="text-white/70" data-changed-suit>
+                    7로 바뀜
+                  </span>
+                )}
+              </div>
+              <div className={middleRow}>
+                {view.attack > 0 && (
+                  <span
+                    data-attack={view.attack}
+                    className="rounded-full bg-rose-600 px-2 py-0.5 font-black"
+                  >
+                    공격 +{view.attack}
+                  </span>
+                )}
+                <span className="text-white/70" data-direction={view.direction}>
+                  {view.direction === 1 ? "↻ 순서대로" : "↺ 거꾸로"}
                 </span>
-              )}
-              {view.attack > 0 && (
-                <span
-                  data-attack={view.attack}
-                  className="rounded-full bg-rose-600 px-2 py-0.5 font-black"
-                >
-                  공격 +{view.attack}
-                </span>
-              )}
-              <span className="text-white/70" data-direction={view.direction}>
-                {view.direction === 1 ? "↻ 순서대로" : "↺ 거꾸로"}
-              </span>
+              </div>
+              {middle?.side && drawButton}
             </div>
           </section>
 
@@ -1263,7 +1284,15 @@ export function OnecardGame({
             onShowChange={setBannerUp}
           />
 
-          {online && <TableChat mySeat={me} top={56} tone="bg-[#0b1533]/95" />}
+          {online && (
+            <TableChat
+              mySeat={me}
+              top={56}
+              tone="bg-[#0b1533]/95"
+              reconnecting={reconnecting}
+              hostLeft={hostLeft}
+            />
+          )}
 
           {online && (
             <TableOnlineAlerts

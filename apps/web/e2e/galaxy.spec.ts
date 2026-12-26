@@ -18,6 +18,7 @@ import {
   everyPixel,
   kelvinSplits,
   renderedLinesAll,
+  widenText,
 } from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
@@ -471,17 +472,54 @@ test(
       });
 
     await guest.goto(link);
-    await guest.getByPlaceholder("친구에게 보일 이름").fill("철수");
+    // 가장 긴 이름(12자)
+    const friend = "1가나다라마바사아자차카";
+    await guest.getByPlaceholder("친구에게 보일 이름").fill(friend);
     await guest.getByRole("button", { name: "들어가기" }).click();
     await expect(
       guest.getByText("방장이 시작하기를 기다리는 중"),
     ).toBeVisible();
-    await expect(host.getByText("철수")).toBeVisible();
+    await expect(host.getByText(friend)).toBeVisible();
     await host.getByRole("button", { name: "시작하기" }).click();
     await expect(board(guest)).toBeVisible();
     await expect(guest.locator("[data-player]").first()).toContainText(
       /방장|나/,
     );
+
+    // 눕힌 좁은 휴대폰: 두 자리 카드가 화면 안에 다 들고, 긴 이름도 별빛에 밀려 사라지지 않는다
+    const size = host.viewportSize();
+    await host.setViewportSize({ width: 568, height: 320 });
+    await expect(host.locator("[data-table-mode='short']")).toBeVisible();
+    const cardsFit = async (what: string) => {
+      const cards = await host.locator("[data-player]").all();
+      for (const card of cards) {
+        const box = await card.boundingBox();
+        expect(box?.x, what).toBeGreaterThanOrEqual(0);
+        expect((box?.x ?? 0) + (box?.width ?? 0), what).toBeLessThanOrEqual(
+          568,
+        );
+        // 글이 카드 밖으로 넘치지 않는다
+        expect(
+          await card.evaluate((el) => el.scrollWidth - el.clientWidth),
+          what,
+        ).toBeLessThanOrEqual(0);
+      }
+      const name = await host
+        .locator("[data-player]")
+        .getByText(friend)
+        .boundingBox();
+      // 넓은 글꼴도 한 글자가 14px을 넘지 않으니 네 글자 넘게 보인다
+      expect(name?.width, what).toBeGreaterThan(56);
+    };
+    await cardsFit("이 기기 글꼴");
+    if (SAVE_SCREENSHOTS)
+      await host.screenshot({ path: info.outputPath("galaxy-low.png") });
+    for (const card of await host.locator("[data-player]").all())
+      await widenText(card);
+    await cardsFit("넓은 글꼴");
+    if (SAVE_SCREENSHOTS)
+      await host.screenshot({ path: info.outputPath("galaxy-low-wide.png") });
+    if (size) await host.setViewportSize(size);
 
     // 둘이 몇 번씩 굴리고 정한 뒤 방장이 기권한다. 판 끝 검증은 그때까지의 주사위·공문·입찰·별빛을
     // 모두 다시 계산한다. 끝까지 두는 진행은 엔진·방 단위 시험이 본다.

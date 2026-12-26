@@ -716,6 +716,7 @@ export function GalaxyGame({
       cash: cash[seat] ?? 0,
       rank: standingsNow.find((r) => r.seat === seat)?.rank ?? null,
       name: name(seat),
+      offline: offlineSeats.includes(seat),
       turn: view.turn.seat === seat && !gameOver,
       mine: seat === me,
       compact,

@@ -13,6 +13,7 @@ import {
   yaksOf,
 } from "@game/minhwatu-engine";
 import { useEffect, useState } from "react";
+import { AWAY_LABEL } from "@/components/away-tag";
 import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
@@ -186,6 +187,7 @@ function SeatPlate({
   layout: HwatuLayout;
   mine?: boolean;
 }) {
+  const offline = useMinhwatu((s) => s.offlineSeats.includes(seat));
   const turn =
     (view.phase === "play" || view.phase === "pick") && view.turn === seat;
   const ids = view.captured[seat] ?? [];
@@ -193,7 +195,10 @@ function SeatPlate({
   const text: PlateText = {
     name,
     dealer: view.dealer === seat,
-    marks: yaksOf(ids, view.rules).map((y) => YAK_NAMES[y.id]),
+    marks: [
+      ...(offline && !mine ? [AWAY_LABEL] : []),
+      ...yaksOf(ids, view.rules).map((y) => YAK_NAMES[y.id]),
+    ],
     count: mine ? undefined : (view.handCounts[seat] ?? 0),
     score: `${points}점`,
   };
@@ -600,6 +605,8 @@ export function MinhwatuTable({
         mission={barMission.bar}
         online={online}
         mySeat={me}
+        reconnecting={reconnecting}
+        hostLeft={hostLeft}
         settings={
           <BoardSettingsButton
             useStore={useMinhwatuSettings}

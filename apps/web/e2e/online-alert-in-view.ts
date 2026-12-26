@@ -2,16 +2,27 @@ import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 
 import { expect, fastForwardUntil, leaveOnline, ready } from "./test";
 
-/** 방장이 방을 만들고 철수가 링크로 들어와 게임을 시작한다. `timed`면 개인 시간을 재는 판이다 */
-async function startTogether(
+/**
+ * 방장이 방을 만들고 참가자가 링크로 들어와 게임을 시작한다. `timed`면 개인 시간을 재는 판이고, `clockOn` 쪽의 시계를
+ * 시험이 감는다
+ */
+export async function startTogether(
   context: BrowserContext,
   path: string,
   title: string,
-  timed = false,
+  {
+    timed = false,
+    guestName = "철수",
+    clockOn = "guest",
+  }: {
+    timed?: boolean;
+    guestName?: string;
+    clockOn?: "host" | "guest";
+  } = {},
 ): Promise<{ host: Page; guest: Page }> {
   const host = await context.newPage();
   const guest = await context.newPage();
-  await guest.clock.install();
+  await (clockOn === "host" ? host : guest).clock.install();
   if (timed)
     await host.addInitScript(
       (key) =>
@@ -29,11 +40,14 @@ async function startTogether(
   await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
   await host.getByRole("button", { name: "방 만들기", exact: true }).click();
   await guest.goto(await host.locator("input[readonly]").inputValue());
-  await guest.getByPlaceholder("친구에게 보일 이름").fill("철수");
+  await guest.getByPlaceholder("친구에게 보일 이름").fill(guestName);
   await guest.getByRole("button", { name: "들어가기" }).click();
-  await expect(host.getByText("철수")).toBeVisible();
+  await expect(host.getByText(guestName)).toBeVisible();
   await host.getByRole("button", { name: "시작하기" }).click();
-  await expect(guest.getByRole("button", { name: "기권" })).toBeVisible();
+  // 「기권」은 내 차례에만 나오는 게임이 있어 게임 화면으로 본다(대기실은 `center`)
+  await expect(
+    guest.locator(`main[data-game="${path.slice(1)}"]`),
+  ).toBeVisible();
   return { host, guest };
 }
 
@@ -75,7 +89,9 @@ export async function expectNoTurnAfterHostGone(
   title: string,
   play: (host: Page, guest: Page) => Promise<void>,
 ): Promise<Page> {
-  const { host, guest } = await startTogether(context, path, title, true);
+  const { host, guest } = await startTogether(context, path, title, {
+    timed: true,
+  });
   await play(host, guest);
   const turnNotes = guest
     .locator("main")

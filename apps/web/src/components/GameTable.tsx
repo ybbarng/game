@@ -1187,7 +1187,13 @@ export function GameTable({
             )}
 
             {network && (
-              <TableChat mySeat={view.seat} top={56} tone="bg-felt-dark/95" />
+              <TableChat
+                mySeat={view.seat}
+                top={56}
+                tone="bg-felt-dark/95"
+                reconnecting={reconnecting}
+                hostLeft={hostLeft}
+              />
             )}
             {showSettings && (
               <SettingsMenu

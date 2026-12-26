@@ -2,6 +2,9 @@
 export const endVoteLabel = (host: boolean) =>
   host ? "바로 끝내기" : "그만하기";
 
+/** 방장과 연결이 끊겨 다시 잇는 중 */
+export const HOST_AWAY_TEXT = "방장과 연결이 끊겼어요. 다시 연결하는 중…";
+
 /** 연결이 끊긴 사람 */
 export const awayText = (names: readonly string[]) =>
   `${names.join(", ")}님 연결이 끊겼어요.`;
