@@ -112,6 +112,18 @@ describe("앵커 확인(githubAnchorVerifier)", () => {
     expect(await verifierWith({})(record)).toBeNull();
   });
 
+  it.each<[string, () => Promise<Response>]>([
+    ["서버 오류(503)", async () => new Response("", { status: 503 })],
+    ["요청 제한(429)", async () => new Response("", { status: 429 })],
+    ["연결 실패", () => Promise.reject(new TypeError("fetch failed"))],
+  ])("%s는 없는 것과 가른다", async (_name, answer) => {
+    const opts = { repo: "ybbarng/stardraw-ledger", fetchFn: answer };
+    expect(
+      await githubAnchorVerifier({ ...opts, genesis: TRIAL })(record),
+    ).toBe("unreachable");
+    expect(await githubGenesisVerifier(opts)(TRIAL)).toBe("unreachable");
+  });
+
   it("장부 검사에 넣으면 어긋남은 문제로, 없음은 건너뜀으로 남는다", async () => {
     const run = (files: Record<string, string>) =>
       verifyLedger(TRIAL, [record], [[]], [[]], {

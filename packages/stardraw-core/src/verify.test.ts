@@ -146,6 +146,7 @@ function sortedLike(_record: RoundRecord, list: Ticket[]): Ticket[] {
 
 /** 이 파일이 만드는 문제 문장이 가리키는 항목(위에서부터 처음 맞는 것) */
 const ITEM_OF: [RegExp, LedgerItem][] = [
+  [/^처음 일정표: 앵커/, "anchor-genesis"],
   [/^처음 일정표/, "genesis"],
   [/앵커/, "anchor"],
   [/기록 해시와 이어지지|회차 번호가|기록 형식/, "chain"],

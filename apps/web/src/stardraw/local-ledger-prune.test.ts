@@ -20,6 +20,7 @@ import {
   type LocalLedgerOptions,
   PRACTICE_POW,
 } from "./local-ledger";
+import { checkPracticeLedger } from "./verify/check";
 
 /**
  * 오래된 회차 지우기(2026-11-01 메모리 점검: 지우지 않아 회차마다 저장이 약 14KB씩 늘어 약 15일이면 한도에 닿았다).
@@ -199,6 +200,12 @@ describe("연습 장부: 오래된 회차 지우기", () => {
     expect(report.skipped.some((s) => s.startsWith("1회차: 지운 회차"))).toBe(
       true,
     );
+    // 검증 화면도 남긴 내 응모권 두 장만 봤다고 적는다
+    const items = await checkPracticeLedger(ledger);
+    expect(items.items.find((i) => i.id === "ticket")).toMatchObject({
+      status: "pass",
+      detail: `예측서를 지운 지난 회차 ${ROUNDS - KEEP}개는 남긴 예측서 2장만 확인`,
+    });
     expect((await ledger.verifyRound(1, [ticketId(first)])).problems).toEqual(
       [],
     );

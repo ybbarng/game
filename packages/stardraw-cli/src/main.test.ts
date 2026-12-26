@@ -1,6 +1,19 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import {
+  anchorFile,
+  anchorPath,
+  closeRound,
+  decodeRecord,
+  encodeRecord,
+  fromBase64Url,
+  recordHash,
+  type Schedule,
+  sealDigest,
+  toBase64Url,
+  toHex,
+} from "@game/stardraw-core";
 import { describe, expect, it } from "vitest";
 
 import LIVE from "./fixtures/live-ledger-2026-10-30.json";
@@ -69,7 +82,8 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     expect(out).toContain("통과  시험 1회(사슬 1)");
     expect(out).toContain("빛난 별 9 21 29 38 39 45 + 23");
     expect(out).toContain("1회차 확인(digicert, sectigo)");
-    expect(out).toMatch(/통과 {4}앵커 저장소/);
+    expect(out).toMatch(/통과 {4}앵커의 처음 일정표/);
+    expect(out).toMatch(/통과 {4}앵커의 기록 해시/);
     expect(out).toContain("[국장 패스키 내력]");
     expect(out).toContain("국장 패스키 지정 기록이 없습니다");
     expect(out).toContain("[관인 내력]");
@@ -120,8 +134,262 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
 
   it("앵커를 끄면 앵커 항목은 건너뜀이다", async () => {
     const { code, out } = await run([BASE, "--no-anchor"], fakeFetch());
-    expect(out).toMatch(/건너뜀 {2}앵커 저장소/);
+    expect(out).toMatch(/건너뜀 {2}앵커의 처음 일정표/);
+    expect(out).toMatch(/건너뜀 {2}앵커의 기록 해시/);
     expect(code).toBe(0);
+  });
+
+  it("앵커의 처음 일정표가 없거나 받지 못하면 건너뜀으로 보이고, 끝 상태는 통과(0)다", async () => {
+    const missing = await run(
+      [BASE, "--source", "server"],
+      fakeFetch(undefined, (f) => {
+        delete f[`${ANCHOR}/main/genesis.txt`];
+      }),
+    );
+    expect(missing.out).toContain("건너뜀: 앵커의 처음 일정표(기록 없음)");
+    expect(missing.out).toContain("앵커 저장소에 처음 일정표가 아직 없습니다");
+    expect(missing.code).toBe(0);
+
+    const served = fakeFetch();
+    const down = await run([BASE, "--source", "server"], (async (url) =>
+      String(url).startsWith(ANCHOR)
+        ? Promise.reject(new TypeError("fetch failed"))
+        : served(url)) as typeof fetch);
+    expect(down.out).toContain("앵커 저장소에서 기록을 받지 못했습니다");
+    expect(down.out).toContain("건너뜀: 앵커의 처음 일정표(받지 못함)");
+    expect(down.out).toContain("건너뜀: 앵커(받지 못함)");
+    expect(down.code).toBe(0);
+  });
+
+  it("가벼운 기록에 닿지 못한 것만으로는 실패로 끝나지 않는다(끝 상태 0)", async () => {
+    const served = fakeFetch();
+    const { code, out } = await run([BASE, "--source", "server"], (async (
+      url,
+    ) =>
+      String(url).includes("/ledger/light/")
+        ? new Response("", { status: 400 })
+        : served(url)) as typeof fetch);
+    expect(out).toContain("가벼운 기록 파일을 받지 못했습니다");
+    expect(code).toBe(0);
+  });
+
+  type Genesis = { schedule: { entries: { powTarget: number }[] } };
+  /** 처음 일정표가 규칙에 맞지 않는 장부 */
+  const brokenSchedule = (
+    change = (g: Genesis) => {
+      for (const e of g.schedule.entries) e.powTarget = 0;
+    },
+  ) => fakeFetch((f) => change(f[`${BASE}/ledger/genesis.json`] as Genesis));
+
+  it.each<[string, (g: Genesis) => void]>([
+    [
+      "비었으면",
+      (g) => {
+        g.schedule.entries = [];
+      },
+    ],
+    [
+      "목표값이 음수면",
+      (g) => {
+        for (const e of g.schedule.entries) e.powTarget = -1;
+      },
+    ],
+    [
+      "목표값이 소수면",
+      (g) => {
+        for (const e of g.schedule.entries) e.powTarget = 0.5;
+      },
+    ],
+  ])(
+    "처음 일정표가 %s 오류(2)가 아니라 실패(1)로 끝난다",
+    async (_name, change) => {
+      const { code, out } = await run(
+        [BASE, "--source", "server"],
+        brokenSchedule(change),
+      );
+      expect(out).toMatch(/실패 {4}처음 일정표/);
+      expect(code).toBe(1);
+    },
+  );
+
+  type Seal = { log: { tokens: unknown } };
+  const sealUrl = `${BASE}/ledger/seals/000001.json`;
+  const roundUrl = `${BASE}/ledger/rounds/000001.json`;
+
+  it.each<[string, (f: Files) => void]>([
+    [
+      "토큰이 base64가 아니면",
+      (f) => {
+        (f[sealUrl] as Seal).log.tokens = [
+          { tsa: "digicert", genTime: 1793328901, token: "%" },
+        ];
+      },
+    ],
+    [
+      "토큰 목록이 목록이 아니면",
+      (f) => {
+        (f[sealUrl] as Seal).log.tokens = 3;
+      },
+    ],
+    [
+      "증거에 이름이 없으면",
+      (f) => {
+        (f[sealUrl] as Seal).log = { tokens: [] };
+      },
+    ],
+  ])(
+    "봉인 파일의 %s 오류(2)가 아니라 바깥 증명의 실패(1)다",
+    async (_name, change) => {
+      const { code, out } = await run(
+        [BASE, "--source", "server"],
+        fakeFetch(change),
+      );
+      expect(out).toContain("1회차: 시각 인증 토큰의 모양이 맞지 않습니다.");
+      expect(code).toBe(1);
+    },
+  );
+
+  it.each<[string, (f: Files) => void, string]>([
+    [
+      "회차 기록을 풀 수 없으면",
+      (f) => {
+        (f[roundUrl] as { record: string }).record = "CQ";
+      },
+      "실패: 1회차 기록을 읽을 수 없습니다(모르는 기록 형식입니다(9))",
+    ],
+    [
+      "예측서 목록이 없으면",
+      (f) => {
+        (f[roundUrl] as { tickets: unknown }).tickets = undefined;
+      },
+      "실패: 1회차 예측서 목록을 읽을 수 없습니다",
+    ],
+    [
+      "봉인 파일이 비었으면",
+      (f) => {
+        f[sealUrl] = "null";
+      },
+      "실패: /ledger/seals/000001.json의 모양이 맞지 않습니다",
+    ],
+    [
+      "장부 끝 파일이 JSON이 아니면",
+      (f) => {
+        f[`${BASE}/ledger/head.json`] = "<html>";
+      },
+      "실패: /ledger/head.json의 모양이 맞지 않습니다",
+    ],
+    [
+      "닫힌 회차 수가 수가 아니면",
+      (f) => {
+        (f[`${BASE}/ledger/head.json`] as { rounds: unknown }).rounds = "x";
+      },
+      "실패: /ledger/head.json의 모양이 맞지 않습니다",
+    ],
+  ])(
+    "받은 파일을 읽을 수 없는 것은 검사를 못 한 것(2)이 아니라 실패(1)다: %s",
+    async (_name, change, message) => {
+      const { code, err } = await run(
+        [BASE, "--source", "server"],
+        fakeFetch(change),
+      );
+      expect(err).toContain(message);
+      expect(code).toBe(1);
+    },
+  );
+
+  it("앵커의 중간 회차가 비면 주의로 알리고, 끝 상태는 통과(0)다", async () => {
+    const { code, out } = await run(
+      [BASE, "--source", "server"],
+      fakeFetch((f) => {
+        const { schedule } = f[`${BASE}/ledger/genesis.json`] as {
+          schedule: Schedule;
+        };
+        const first = f[roundUrl] as { record: string };
+        let prev = recordHash(decodeRecord(fromBase64Url(first.record)));
+        // 2·3회차는 봉인 증명 없이 무효로 닫혔다(drand 값이 없어도 되는 회차)
+        for (const round of [2, 3]) {
+          const record = closeRound({
+            schedule,
+            round,
+            prev,
+            tickets: [],
+            rootLoggedAt: 0,
+            beacon: null,
+          });
+          prev = recordHash(record);
+          f[`${BASE}/ledger/rounds/00000${round}.json`] = {
+            v: 1,
+            record: toBase64Url(encodeRecord(record)),
+            tickets: [],
+            registrations: [],
+          };
+          f[`${BASE}/ledger/seals/00000${round}.json`] = {
+            v: 1,
+            round,
+            digest: toHex(sealDigest(record)),
+            loggedAt: 0,
+            log: null,
+          };
+          // 앵커에는 2회차만 없다
+          if (round === 3)
+            f[`${ANCHOR}/trial/${anchorPath(ID, round)}`] = anchorFile({
+              ledger: ID,
+              round,
+              record: toHex(prev),
+              seal: "-",
+            });
+        }
+        Object.assign(f[`${BASE}/ledger/head.json`] as object, {
+          rounds: 3,
+          sealed: 3,
+          head: toHex(prev),
+        });
+      }),
+    );
+    expect(out).toMatch(/주의 {4}앵커의 기록 해시/);
+    expect(out).toContain("중간에 빠진 기록: 2회차");
+    expect(code).toBe(0);
+  });
+
+  it("처음 일정표가 틀려도 두 원천은 대조한다", async () => {
+    const { code, out } = await run(
+      [BASE, "--source", "server", "--compare"],
+      brokenSchedule(),
+    );
+    expect(out).toContain("겹치는 1회차가 같습니다");
+    expect(code).toBe(1);
+  });
+
+  it("처음 일정표가 틀리면 JSON의 구하지 못한 값은 null이다", async () => {
+    const { code, out } = await run(
+      [BASE, "--source", "server", "--json"],
+      brokenSchedule(),
+    );
+    expect(JSON.parse(out)).toMatchObject({
+      ok: false,
+      stopped: true,
+      mode: null,
+      head: null,
+      directors: null,
+      operations: null,
+      qualification: null,
+    });
+    expect(code).toBe(1);
+  });
+
+  it("처음 일정표가 틀리면 회차를 통과로 적지 않는다(끝 상태 1)", async () => {
+    const { code, out } = await run(
+      [BASE, "--source", "server"],
+      brokenSchedule(),
+    );
+    expect(out).toContain("건너뜀  1회(사슬 1) · 예측서");
+    // 일정표를 읽어야 아는 시험·정식 구분은 적지 않는다
+    expect(out).not.toMatch(/(시험|정식) 장부 ·/);
+    expect(out).toMatch(/실패 {4}처음 일정표/);
+    expect(out).toMatch(/건너뜀 {2}기록 사슬/);
+    // 따라가지 않은 장부의 내력을 「없다」고 하거나 끝 해시를 0으로 적지 않는다
+    expect(out).not.toMatch(/내력\]|기록이 (아직 )?없습니다|장부 끝 해시 0/);
+    expect(code).toBe(1);
   });
 
   it("장부에 없는 응모권은 못 찾음으로 실패한다", async () => {

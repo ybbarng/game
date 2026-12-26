@@ -6,8 +6,10 @@ import {
   problemText,
   RANKS,
   roundTimes,
+  type Schedule,
   scheduleFromRecords,
   type TicketFinding,
+  type WalkedLedger,
 } from "@game/stardraw-core";
 
 /** 검사 결과를 터미널 글로 옮긴다(시험하기 쉽게 문자열만 만든다) */
@@ -36,18 +38,33 @@ export function kst(seconds: number): string {
   return `${p.month}/${p.day} ${p.hour}:${p.minute}`;
 }
 
+/**
+ * 회차의 시각과 번호를 정하는 일정표. 취소된 일정 바꾸기를 뺀 지금 일정표로 모든 회차를 센다(바뀐 줄 앞 회차의 시각은 그대로다).
+ * 처음 일정표가 틀려 장부를 따라가지 않았으면 null
+ */
+const followedSchedule = (
+  result: CheckResult,
+  ledger: PublicLedger,
+): Schedule | null =>
+  result.stopped ? null : scheduleFromRecords(ledger.genesis, ledger.records);
+
+const roundLabel = (schedule: Schedule | null, round: number) =>
+  schedule ? displayRound(schedule, round).label : `${round}회`;
+
 /** 회차마다 한 줄: 보이는 회차, 마감, 응모 수, 당첨 번호(또는 무효), 그 회차의 실패·건너뜀 */
 export function roundLines(
   result: CheckResult,
   ledger: PublicLedger,
 ): string[] {
   const lines: string[] = [];
-  // 취소된 일정 바꾸기를 뺀 지금 일정표로 모든 회차를 센다(바뀐 줄 앞 회차의 시각은 그대로다)
-  const schedule = scheduleFromRecords(ledger.genesis, ledger.records);
+  const schedule = followedSchedule(result, ledger);
   for (const [i, record] of ledger.records.entries()) {
     const round = i + 1;
-    const { closesAt } = roundTimes(schedule, round);
-    const label = displayRound(schedule, round).label;
+    // 일정표가 틀리면 마감 시각도 정해지지 않는다
+    const closes = schedule
+      ? ` 마감 ${kst(roundTimes(schedule, round).closesAt)}`
+      : "";
+    const label = roundLabel(schedule, round);
     const count = ledger.tickets[i]?.length ?? 0;
     const winners = RANKS.map((r) => record.winners[r].length);
     const draw = record.void
@@ -60,8 +77,13 @@ export function roundLines(
         }`;
     const problems = result.problems.filter((p) => p.round === round);
     const skipped = result.skipped.filter((s) => s.startsWith(`${round}회차:`));
+    const state = result.stopped
+      ? "건너뜀"
+      : problems.length > 0
+        ? "실패"
+        : "통과";
     lines.push(
-      `${problems.length > 0 ? "실패" : "통과"}  ${label}(사슬 ${round}) 마감 ${kst(closesAt)} · 예측서 ${count}장 · ${draw}`,
+      `${state}  ${label}(사슬 ${round})${closes} · 예측서 ${count}장 · ${draw}`,
     );
     for (const p of problems) lines.push(`        문제: ${p.message}`);
     for (const s of skipped)
@@ -84,7 +106,7 @@ export function ledgerReport(
   const out: string[] = [];
   out.push(`하늘의 별 따기 공개 장부 검사 · ${base}`);
   out.push(
-    `${result.mode === "trial" ? "시험" : "정식"} 장부 · 닫힌 회차 ${result.rounds}개 · 예측서 ${result.tickets}장 · 열쇠 등록 ${result.registrations}개 · 작업 증명 계산 ${result.powChecked}장`,
+    `${result.stopped ? "" : result.mode === "trial" ? "시험 " : "정식 "}장부 · 닫힌 회차 ${result.rounds}개 · 예측서 ${result.tickets}장 · 열쇠 등록 ${result.registrations}개 · 작업 증명 계산 ${result.powChecked}장`,
   );
   out.push(...notes);
   out.push("");
@@ -99,24 +121,30 @@ export function ledgerReport(
   }
   const whole = result.problems.filter((p) => p.round === 0);
   for (const p of whole) out.push(`        문제: ${problemText(p)}`);
-  out.push("");
-  out.push(...directorLines(result));
-  out.push(...sealLines(result));
-  out.push(...qualificationLines(result));
+  // 회차에 묶이지 않은 건너뜀(회차에 묶인 것은 [회차별]에 보인다)
+  for (const s of result.skipped)
+    if (!/^\d+회차:/.test(s)) out.push(`        건너뜀: ${s}`);
+  // 장부를 따라가지 않았으면 내력도 끝 해시도 구하지 못한 것이라 보이지 않는다
+  if (!result.stopped) {
+    out.push("");
+    out.push(...directorLines(result));
+    out.push(...sealLines(result));
+    out.push(...qualificationLines(result));
+  }
   if (findings.length > 0) {
     out.push("");
     out.push("[내 예측서]");
     for (const { query, finding } of findings)
-      out.push(...ticketLines(query, finding, result.ledger));
+      out.push(...ticketLines(query, finding, result));
   }
   out.push("");
-  out.push(`장부 끝 해시 ${result.head}`);
+  if (!result.stopped) out.push(`장부 끝 해시 ${result.head}`);
   out.push(
     failed
       ? "결과: 규칙에 어긋나는 곳이 있습니다"
       : ticketFailed
         ? "결과: 장부는 모든 확인을 통과했지만, 확인하려던 예측서를 장부에서 찾지 못했습니다"
-        : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나 표본 밖인 것)",
+        : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)",
   );
   // 주의(예: 무효 회차)는 통과를 바꾸지 않지만 결과 줄에 묻히지 않게 한 번 더 적는다
   const warns = result.items.filter((i) => i.status === "warn");
@@ -128,10 +156,14 @@ export function ledgerReport(
 export function ticketLines(
   query: string,
   finding: TicketFinding,
-  ledger: PublicLedger,
+  checked: CheckResult & { ledger: PublicLedger },
 ): string[] {
   if (!finding.found) return [`못 찾음  ${query}: ${finding.reason}`];
-  const label = displayRound(ledger.genesis, finding.round).label;
+  const { ledger } = checked;
+  const label = roundLabel(followedSchedule(checked, ledger), finding.round);
+  const pow = checked.stopped
+    ? "작업 증명은 계산하지 않았습니다"
+    : "작업 증명도 전부 계산했습니다";
   const record = ledger.records[finding.round - 1];
   const drawAt = record ? kst(drandTime(record.drandRound)) : "";
   const result = finding.void
@@ -143,7 +175,7 @@ export function ticketLines(
     `${finding.included ? "찾음  " : "실패  "}  ${label}(사슬 ${finding.round}) 예측서 ${finding.id}`,
     `        고른 번호 ${finding.ticket.numbers.join(" ")} · 관측 ${drawAt} · ${result}`,
     finding.included
-      ? "        머클 증명: 그 회차 기록의 예측서 루트에 들어 있습니다(작업 증명도 전부 계산했습니다)"
+      ? `        머클 증명: 그 회차 기록의 예측서 루트에 들어 있습니다(${pow})`
       : "        머클 증명: 기록의 예측서 루트와 맞지 않습니다",
   ];
 }
@@ -152,7 +184,7 @@ export function ticketLines(
  * 국장 열쇠 내력(docs/36 11-12): 언제 어느 열쇠(지문)가 누구 서명으로 지정·빼기됐는지.
  * 서버 설정으로 국장 열쇠를 몰래 바꿔도 장부의 지정 기록으로 여기 드러난다
  */
-export function directorLines(result: CheckResult): string[] {
+export function directorLines(result: WalkedLedger): string[] {
   const out = ["[국장 패스키 내력]"];
   if (result.directors.length === 0) {
     out.push(
@@ -186,7 +218,7 @@ export function directorLines(result: CheckResult): string[] {
  * 관인 내력(docs/36 11-25): 처음 관인과 관인 교체(누가, 언제, 어느 열쇠로). 서버가 몰래 열쇠를 바꾸면
  * 영수증·관인 기록이 이 내력과 맞지 않아 드러난다
  */
-export function sealLines(result: CheckResult): string[] {
+export function sealLines(result: WalkedLedger): string[] {
   const out = ["[관인 내력]"];
   const seals = result.operations.seals;
   if (seals.length === 0) {
@@ -208,7 +240,7 @@ export function sealLines(result: CheckResult): string[] {
 }
 
 /** 소속과 상품 자격(docs/36 11-13): 자격 기간마다 발급 수와 응모권에 쓰인 서로 다른 자격 수 */
-export function qualificationLines(result: CheckResult): string[] {
+export function qualificationLines(result: WalkedLedger): string[] {
   if (result.qualification.length === 0) return [];
   const day = (s: number) => new Date(s * 1000).toISOString().slice(0, 10);
   return [

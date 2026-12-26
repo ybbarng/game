@@ -208,10 +208,42 @@ describe("정식 유효 회차", () => {
       // 4회차 drand 직후: raw 캐시 때문에 사본이 아직 안 보일 수 있다
       { witness: w, scope: "all", now: deadlineOf(4) + 120 },
     );
-    expect(copy.status).toBe("pass");
+    // 하나도 보지 못했으면 통과가 아니다
+    expect(copy.status).toBe("skip");
     expect(copy.detail).toContain("사본 확인 못 함: 3, 4");
     expect(copy.detail).toContain("커밋 시각 확인 못 함: 3, 4");
     expect(activity.status).toBe("skip");
+  });
+
+  it("일부만 봤으면 통과에 본 수를 적고, 사본이나 커밋 시각 한쪽을 하나도 못 봤으면 건너뜀이다", async () => {
+    const some = new FakeWitness();
+    some.timely(rounds[2] as RoundRecord);
+    some.copies.set(4, UNKNOWN);
+    some.commits.set(4, UNKNOWN);
+    const [partly] = await check(rounds, some);
+    expect(partly).toMatchObject({
+      status: "pass",
+      detail:
+        "사본 1회차 · 커밋 시각 1회차 확인 / 사본 확인 못 함: 4 / 커밋 시각 확인 못 함: 4",
+    });
+    const noTime = new FakeWitness();
+    noTime.timely(rounds[2] as RoundRecord);
+    noTime.timely(rounds[3] as RoundRecord);
+    noTime.commits.set(3, UNKNOWN);
+    noTime.commits.set(4, UNKNOWN);
+    const [copyOnly] = await check(rounds, noTime);
+    expect(copyOnly).toMatchObject({
+      status: "skip",
+      detail: "사본 2회차 · 커밋 시각 0회차 확인 / 커밋 시각 확인 못 함: 3, 4",
+    });
+  });
+
+  it("정식 회차가 모두 무효면 볼 사본이 없어 건너뛴다", async () => {
+    const [copy] = await check([record(3, true)], new FakeWitness());
+    expect(copy).toMatchObject({
+      status: "skip",
+      detail: "정식 회차가 모두 무효라 볼 사본이 없습니다",
+    });
   });
 
   it("정식 회차가 없으면 건너뛴다", async () => {

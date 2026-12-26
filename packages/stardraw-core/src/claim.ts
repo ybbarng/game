@@ -180,7 +180,7 @@ export function decodeClaim(text: string): Claim {
     body.end();
     return claim;
   }
-  throw new Error(`모르는 증명 종류: ${kind}`);
+  throw new Error(`모르는 증명 종류입니다(${kind}).`);
 }
 
 export interface ClaimExpectation {
@@ -282,7 +282,8 @@ export function decodeConfirmRequest(textOrUrl: string): ConfirmRequest {
     fromBase64Url(hash >= 0 ? trimmed.slice(hash + 1) : trimmed),
   );
   const v = r.u8();
-  if (v !== CONFIRM_VERSION) throw new Error(`모르는 확인 요청 판: ${v}`);
+  if (v !== CONFIRM_VERSION)
+    throw new Error(`모르는 확인 요청 형식입니다(${v}).`);
   const req = {
     round: r.u32(),
     ticketId: r.fixed(32),
