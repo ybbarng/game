@@ -77,6 +77,19 @@ export interface GitHubWitness {
   rewrites(): Promise<RewriteLog>;
 }
 
+/** 활동 기록에서 거슬러 볼 기간: 지난 24시간, 지난 30일 */
+export type AnchorPeriod = "day" | "month";
+
+/** 지난 시점의 앵커 폴더 목록 */
+export interface PastAnchors {
+  /** 그 시점의 커밋 */
+  sha: string;
+  /** 그 커밋을 올린 시각(초, 활동 기록) */
+  at: number;
+  /** 이름 → git 해시 */
+  files: ReadonlyMap<string, string>;
+}
+
 /** 앵커 파일이 든 폴더 */
 export interface AnchorFolder {
   /**
@@ -84,6 +97,14 @@ export interface AnchorFolder {
    * 목록 없이도 파일을 하나씩 받아 견줄 수 있어, 뒤에 꼭 물을 것(`CALLS_AFTER_ANCHORS`)의 몫이 남을 때만 묻는다
    */
   anchors(branch: string): Promise<ReadonlyMap<string, string> | Unknown>;
+  /**
+   * 그 기간의 첫 push 바로 뒤에 그 폴더에 있던 것. 그 기간에 push가 없었으면 null.
+   * 요청은 두 번이고, 폴더 목록처럼 뒤에 꼭 물을 것의 몫이 남을 때만 묻는다
+   */
+  anchorsSince(
+    branch: string,
+    period: AnchorPeriod,
+  ): Promise<PastAnchors | null | Unknown>;
 }
 
 export interface GitHubWitnessOptions {
@@ -223,14 +244,14 @@ export function githubWitness(
     history(
       `sha=${branchRef(branch)}&path=${encodeURIComponent(earlySealPath(opts.ledger, round))}`,
     );
-  /** `path`가 든 폴더에 지금 있는 파일의 이름 → git 해시 */
+  /** `path`가 든 폴더에 있는 파일의 이름 → git 해시. `ref`는 브랜치의 전체 이름이나 커밋 sha */
   const folderOf = async (
-    branch: string,
+    ref: string,
     path: string,
   ): Promise<Map<string, string> | Unknown> => {
     const folder = path.replace(/\/[^/]*$/, "");
     const res = await call(
-      `/git/trees/${encodeURIComponent(`${branchRef(branch)}:${folder}`)}`,
+      `/git/trees/${encodeURIComponent(`${ref}:${folder}`)}`,
       true,
     );
     if (res === UNKNOWN) return UNKNOWN;
@@ -253,8 +274,18 @@ export function githubWitness(
       return UNKNOWN;
     }
   };
+  /** 이만큼 더 물어도 뒤에 꼭 물을 것의 몫이 남나 */
+  const roomFor = (more: number) => calls + more + CALLS_AFTER_ANCHORS <= max;
+  const anchorsNow = remembered<ReadonlyMap<string, string>>(async (branch) =>
+    roomFor(1)
+      ? folderOf(branchRef(branch), anchorPath(opts.ledger, 1))
+      : UNKNOWN,
+  );
   const list = remembered<ReadonlyMap<number, string>>(async (branch) => {
-    const files = await folderOf(branch, earlySealPath(opts.ledger, 1));
+    const files = await folderOf(
+      branchRef(branch),
+      earlySealPath(opts.ledger, 1),
+    );
     if (files === UNKNOWN) return UNKNOWN;
     return new Map(
       [...files].flatMap(([path, sha]) => {
@@ -347,9 +378,28 @@ export function githubWitness(
       return commits === UNKNOWN ? UNKNOWN : (commits[0] ?? null);
     },
     list,
-    async anchors(branch) {
-      if (calls + 1 + CALLS_AFTER_ANCHORS > max) return UNKNOWN;
-      return folderOf(branch, anchorPath(opts.ledger, 1));
+    anchors: anchorsNow,
+    async anchorsSince(branch, period) {
+      if (!roomFor(2)) return UNKNOWN;
+      const res = await call(
+        `/activity?ref=${branchRef(branch)}&direction=asc&time_period=${period}&per_page=1`,
+      );
+      if (res === UNKNOWN) return UNKNOWN;
+      let first: RepoActivity | undefined;
+      try {
+        const { rows, whole } = parse(await res.json());
+        if (!whole) return UNKNOWN;
+        first = rows[0];
+      } catch {
+        return UNKNOWN;
+      }
+      if (!first) return null;
+      // 브랜치를 지운 기록에는 그때의 커밋이 없다
+      if (!/^(?!0+$)[0-9a-f]{40}$/.test(first.after)) return UNKNOWN;
+      const files = await folderOf(first.after, anchorPath(opts.ledger, 1));
+      return files === UNKNOWN
+        ? UNKNOWN
+        : { sha: first.after, at: first.at, files };
     },
     history: historyOf,
     read,

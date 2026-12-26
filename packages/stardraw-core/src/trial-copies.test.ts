@@ -752,7 +752,7 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     };
   };
 
-  it("강제 push·브랜치 삭제 기록, 앵커 폴더 목록, 정식 회차, 시험 목록 차례로 묻고, 무효 회차는 많아도 그 뒤에 최근부터 묻는다", async () => {
+  it("강제 push·브랜치 삭제 기록, 지금과 지난 앵커 폴더 목록, 정식 회차, 시험 목록 차례로 묻고, 무효 회차는 많아도 그 뒤에 최근부터 묻는다", async () => {
     const records = [
       ...Array.from({ length: 4 }, (_, i) => record(i + 1, true)),
       record(5),
@@ -764,6 +764,7 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
       ...[
         anchorsUrl("trial"),
         anchorsUrl("main"),
+        `${api}/activity?ref=refs/heads/main&direction=asc&time_period=month&per_page=1`,
         historyUrl("main", 5),
         treeUrl,
         ...[4, 3, 2, 1].map((r) => historyUrl("trial", r)),

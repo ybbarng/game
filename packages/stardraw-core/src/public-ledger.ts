@@ -10,6 +10,7 @@ import {
   rawFile,
 } from "./anchor";
 import { listedAnchorVerifier } from "./anchor-list";
+import { ANCHOR_PAST_LABEL, anchorPastItem } from "./anchor-past";
 import { breather } from "./breathe";
 import {
   equalBytes,
@@ -807,6 +808,16 @@ export async function checkPublicLedger(
     options.onItem?.(name);
     return check();
   };
+  // 정식 회차의 커밋 시각보다 먼저 묻는다. 뒤에 꼭 물을 것의 몫은 남긴다(`anchorsSince`)
+  const pastItems =
+    witness && !report.stopped
+      ? await named("지난 앵커 목록", async () => [
+          await anchorPastItem(records, report.schedule, {
+            history: witness,
+            scope,
+          }),
+        ])
+      : [];
   const extra: CheckItem[] = [
     sealProblems.length > 0
       ? {
@@ -871,6 +882,7 @@ export async function checkPublicLedger(
     ...(github
       ? await unlessStopped(
           [
+            ["anchor-past", ANCHOR_PAST_LABEL],
             ["early-seal", EARLY_SEAL_LABEL],
             ["github-activity", ACTIVITY_LABEL],
             ["trial-copies", TRIAL_COPIES_LABEL],
@@ -878,6 +890,7 @@ export async function checkPublicLedger(
           async () =>
             witness
               ? named("관측 전 사본", async () => [
+                  ...pastItems,
                   ...(await liveItems(report.schedule)),
                   await trialCopiesItem(
                     records,

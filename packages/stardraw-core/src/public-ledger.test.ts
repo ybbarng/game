@@ -140,6 +140,7 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
           "anchor-genesis",
           "anchor",
           "seal-key",
+          "anchor-past",
           "early-seal",
           "github-activity",
           "trial-copies",
@@ -170,6 +171,7 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
       expect(seen).toEqual([
         "받음 1/1",
         "1/1",
+        "지난 앵커 목록",
         "무효 회차",
         "시각 인증 1/1",
         "가벼운 기록",
