@@ -9,7 +9,14 @@ import {
   startRacePaused,
   useNotationKeys,
 } from "./cube";
-import { expect, fastForwardUntil, type Page, test } from "./test";
+import {
+  expect,
+  fastForwardUntil,
+  type Locator,
+  type Page,
+  test,
+} from "./test";
+import { tableSpills } from "./word-wrap";
 
 /**
  * 파티 모드 체력바 대결(docs/51 3-2, docs/47 9-6): 컴퓨터와 대결에서 「파티: 체력바」로 한 판 한다.
@@ -110,6 +117,25 @@ async function finalResult(page: Page) {
   return final;
 }
 
+/**
+ * 가장 좁은 휴대폰에서 방 이름의 가장 긴 길이(12자, 빈칸 없음)도 체력 칸까지 있는 순위표 안에 든다. 컴퓨터와 대결에는
+ * 긴 이름이 없어 이름 칸 글만 바꿔 잰다
+ */
+async function longNamesFit(page: Page, result: Locator) {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const table = result.locator("table", {
+    has: page.locator("[data-cube-rank]"),
+  });
+  await table.evaluate((el) => {
+    for (const row of el.querySelectorAll("[data-cube-rank]")) {
+      const name = row.querySelectorAll("td")[1]?.firstChild;
+      if (!name) throw new Error("이름 칸이 없다");
+      name.textContent = "가나다라마바사아자차카타";
+    }
+  });
+  expect(await tableSpills(table)).toEqual([]);
+}
+
 /** 큐브 칸이 화면 안에 다 들어온다(1280×720, 휴대폰 가로) */
 async function stageFits(page: Page) {
   const stage = await page.locator("[data-cube-stage]").boundingBox();
@@ -159,6 +185,7 @@ test("2×2 체력바: 컴퓨터가 첫 층을 먼저 지나면 내 체력이 깎
     "컴퓨터 계획 확인 ✓",
   );
   await shot(page, "party-result", info.project.name);
+  if (info.project.name === "phone-portrait") await longNamesFit(page, result);
 });
 
 test(
@@ -222,6 +249,22 @@ test(
     await shot(page, "party-ko", info.project.name);
   },
 );
+
+test("온라인 대기실: 좁은 창에서 이름이 가장 길어도 화면이 옆으로 넘치지 않는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  const name = "가나다라마바사아자차카타";
+  await page.goto("/cube/online?net=local");
+  await page.getByRole("textbox", { name: "이름" }).fill(name);
+  await page.locator("[data-cube-enter]").click();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(page.locator("[data-cube-players] li")).toContainText(name);
+  const [content, view] = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    document.documentElement.clientWidth,
+  ]);
+  expect(content).toBeLessThanOrEqual(view as number);
+});
 
 test(
   "온라인 대기실: 「파티: 체력바」를 고르면 5판 평균과 「평균 대비」가 빠진다",

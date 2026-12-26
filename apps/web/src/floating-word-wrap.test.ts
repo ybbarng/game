@@ -1,5 +1,6 @@
-// 판 위에 뜨는 상자(대화 상자·알림·채팅·행동 패널)의 글은 낱말 단위로 줄이 바뀐다(고정 규칙 3절). 화면 틀(`RoomScreen` 등)
-// 밖에 떠서 틀의 `break-keep`을 이어받지 못하므로 상자마다 `break-keep`과 `wrap-anywhere`를 함께 둔다.
+// 판 위에 뜨는 상자(대화 상자·알림·채팅·행동 패널)에는 긴 이름이 들어도 넘치지 않게 `wrap-anywhere`를 둔다(고정 규칙 3절).
+// 낱말 단위 줄바꿈은 `globals.css`의 `body`가 기본으로 주지만, 그 기본값(`break-word`)은 표·flex 칸을 낱말보다 좁게 줄이지
+// 못한다. `break-keep`은 기본값과 같아 없어도 되지만, 이미 짝으로 둔 상자에서 하나만 빠지지 않게 함께 본다.
 import { describe, expect, it } from "vitest";
 
 const sources: Record<string, string> = import.meta.glob(

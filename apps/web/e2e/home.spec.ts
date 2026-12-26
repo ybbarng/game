@@ -23,6 +23,12 @@ test("가장 좁은 휴대폰에서도 화면 글이 낱말 중간에서 갈리�
     );
     expect(checked, path).toBeGreaterThan(0);
     expect(broken, path).toEqual([]);
+    // 낱말 단위로 바꾸면 긴 낱말이 상자를 밀 수 있다
+    const [content, view] = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.clientWidth,
+    ]);
+    expect(content, `${path} 가로 넘침`).toBeLessThanOrEqual(view as number);
   }
 });
 
