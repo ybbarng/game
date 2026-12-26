@@ -441,11 +441,15 @@ describe("상품 대상 판정", () => {
         ),
       ],
     );
-    expect(
-      (await c.problems()).some((p) =>
-        p.includes("발급 수 1개와 다시 발급 수 0개를 더한 것보다 많습니다"),
-      ),
-    ).toBe(true);
+    expect((await c.report()).problems).toEqual([
+      {
+        round: expect.any(Number),
+        item: "qualification",
+        message: expect.stringContaining(
+          "발급 수 1개와 다시 발급 수 0개를 더한 것보다 많습니다",
+        ),
+      },
+    ]);
   });
 
   it("다시 발급 수(kind 11)만큼은 쓰인 증서가 발급 수보다 많아도 통과한다(docs/36 11-27)", async () => {
@@ -479,11 +483,15 @@ describe("상품 대상 판정", () => {
       [await issued(c, periodId, 1)],
       [await ticket(c, a, [1, 2, 3, 4, 5, 6], forged)],
     );
-    expect(
-      (await c.problems()).some((p) =>
-        p.includes("도장이 기간 열쇠로 확인되지 않습니다"),
-      ),
-    ).toBe(true);
+    expect((await c.report()).problems).toEqual([
+      {
+        round: expect.any(Number),
+        item: "qualification",
+        message: expect.stringContaining(
+          "도장이 기간 열쇠로 확인되지 않습니다",
+        ),
+      },
+    ]);
   });
 
   it("기간이 효력을 얻기 전 회차에 붙인 증서는 거절한다", async () => {

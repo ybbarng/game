@@ -361,6 +361,21 @@ describe("데모 국장 모드(운영 기록, docs/36 11-12)", () => {
         ),
       ),
     ).rejects.toThrow(/국장 패스키가 아닙니다/);
+    // 국장이 서명했지만 뺄 패스키가 국장이 아니다: 서명한 패스키를 탓하지 않는다
+    await expect(
+      ledger.submitOperation(
+        await signAsDirector(
+          {
+            v: OP_VERSION,
+            kind: "director-remove",
+            after: fromHex(state.view.next.after),
+            effectiveRound: state.view.next.earliestEffectiveRound,
+            pub: stranger.publicKey,
+          },
+          director,
+        ),
+      ),
+    ).rejects.toThrow("쓰는 중인 국장 패스키가 아닙니다.");
     await ledger.submitOperation(
       await signAsDirector(
         body(state, state.view.next.earliestEffectiveRound),

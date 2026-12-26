@@ -69,8 +69,11 @@ import {
   verifyTsaProof,
 } from "./tsa";
 import {
+  type LedgerItem,
+  type LedgerProblem,
   type Problem,
   proveMembership,
+  ROOT_LOG_SKIPPED,
   type VerifyReport,
   verifyLedger,
   verifyMembership,
@@ -111,7 +114,7 @@ export interface CheckResult {
   powChecked: number;
   head: string;
   items: CheckItem[];
-  problems: Problem[];
+  problems: LedgerProblem[];
   skipped: string[];
   /** 국장 열쇠 내력(지정·빼기·취소, docs/36 11-12). 서버 설정으로 몰래 바꿔도 여기 드러난다 */
   directors: DirectorHistoryLine[];
@@ -441,83 +444,51 @@ export async function loadPublicLedger(
   };
 }
 
-/** 문제 문장을 항목으로 나누는 규칙(verify.ts의 문장 기준, 위에서부터 처음 맞는 것) */
-const RULES: { id: string; label: string; test: RegExp }[] = [
-  {
-    id: "anchor",
-    label: "앵커 저장소(다시 시작하지 않음·기록 해시)",
-    test: /앵커/,
-  },
-  { id: "genesis", label: "처음 일정표", test: /^처음 일정표/ },
-  {
-    id: "chain",
-    label: "기록 사슬",
-    test: /이어지지 않는다|회차 번호가|기록 판/,
-  },
-  {
-    id: "registration",
-    label: "열쇠 등록",
-    test: /^등록 |등록 수가|등록 목록/,
-  },
-  { id: "pow", label: "작업 증명", test: /작업 증명/ },
-  { id: "nickname", label: "별명", test: /^별명/ },
-  {
-    id: "qualification",
-    label: "소속(증서·도장·발급 수)",
-    test: /^소속 증서/,
-  },
-  {
-    id: "ticket",
-    label: "예측서 서명·한 사람 한 장",
-    test: /^예측서|예측서 목록/,
-  },
-  { id: "merkle", label: "예측 수·머클 루트", test: /예측 수가|머클 루트/ },
-  { id: "drand", label: "drand 순번·서명", test: /drand/ },
-  { id: "void", label: "무효 회차 규칙", test: /무효/ },
-  { id: "draw", label: "빛난 별·등수", test: /빛난 별|입상자/ },
-  { id: "schedule", label: "일정 변경", test: /^일정 변경/ },
-  {
-    id: "operations",
-    label: "운영 기록(국장·관인 서명, 3회차 예고)",
-    test: /^운영 기록/,
-  },
-];
+/** 장부 검사 항목의 이름(보이는 차례). 문제가 어느 항목인지는 문제를 내는 자리(verify.ts)가 정한다 */
+const LEDGER_ITEMS: Record<LedgerItem, string> = {
+  anchor: "앵커 저장소(다시 시작하지 않음·기록 해시)",
+  genesis: "처음 일정표",
+  chain: "기록 사슬",
+  registration: "열쇠 등록",
+  pow: "작업 증명",
+  nickname: "별명",
+  qualification: "소속(증서·도장·발급 수)",
+  ticket: "예측서 서명·한 사람 한 장",
+  merkle: "예측 수·머클 루트",
+  drand: "drand 순번·서명",
+  void: "무효 회차 규칙",
+  draw: "빛난 별·등수",
+  schedule: "일정 변경",
+  operations: "운영 기록(국장·관인 서명, 3회차 예고)",
+  "seal-time": "봉인 시각 증거",
+};
 
 /** 장부 검사의 문제 목록을 항목별 통과·실패·건너뜀으로 묶는다 */
 export function checkItemsFrom(
-  problems: Problem[],
+  problems: readonly LedgerProblem[],
   extra: CheckItem[],
-  skips: Record<string, string>,
+  skips: Partial<Record<LedgerItem, string>>,
 ): CheckItem[] {
-  const byId = new Map<string, Problem[]>();
-  const other: Problem[] = [];
-  for (const p of problems) {
-    const rule = RULES.find((r) => r.test.test(p.message));
-    if (!rule) other.push(p);
-    else byId.set(rule.id, [...(byId.get(rule.id) ?? []), p]);
-  }
-  const items: CheckItem[] = RULES.map((r) => {
-    const found = byId.get(r.id);
-    if (found)
-      return {
-        id: r.id,
-        label: r.label,
+  const items: CheckItem[] = [];
+  for (const [id, label] of Object.entries(LEDGER_ITEMS) as [
+    LedgerItem,
+    string,
+  ][]) {
+    const found = problems.filter((p) => p.item === id);
+    const skip = skips[id];
+    if (found.length > 0)
+      items.push({
+        id,
+        label,
         status: "fail",
         detail: found.map(problemText).join(" / "),
-      };
-    const skip = skips[r.id];
-    if (skip) return { id: r.id, label: r.label, status: "skip", detail: skip };
-    return { id: r.id, label: r.label, status: "pass" };
-  });
-  items.push(...extra);
-  if (other.length > 0)
-    items.push({
-      id: "other",
-      label: "그 밖의 규칙",
-      status: "fail",
-      detail: other.map(problemText).join(" / "),
-    });
-  return items;
+      });
+    // 봉인 시각은 extra의 토큰 항목이 보므로 여기서 통과로 적지 않는다
+    else if (id === "seal-time") continue;
+    else if (skip) items.push({ id, label, status: "skip", detail: skip });
+    else items.push({ id, label, status: "pass" });
+  }
+  return [...items, ...extra];
 }
 
 /** "3회차: 서명이 맞지 않습니다."처럼 회차를 붙인 문장 */
@@ -652,10 +623,9 @@ export async function checkPublicLedger(
         })
       : []),
   ];
-  const anchorSkips = report.skipped.filter((s) => s.includes("앵커")).length;
-  const skips: Record<string, string> = {};
+  const skips: Partial<Record<LedgerItem, string>> = {};
   if (!anchorRepo) skips.anchor = "앵커 저장소를 정하지 않았습니다";
-  else if (anchorSkips === records.length + 1)
+  else if (report.anchorsMissing === records.length + 1)
     skips.anchor = "앵커 저장소에 이 장부의 기록이 아직 없습니다";
   const nowRound = Math.max(1, records.length);
   return {
@@ -672,7 +642,7 @@ export async function checkPublicLedger(
     ),
     problems: report.problems,
     // 봉인 시각은 아래 「바깥 증명」 항목(timestampItem)이 seals의 토큰으로 따로 본다
-    skipped: report.skipped.filter((s) => !s.includes("머클 루트 로그 시각")),
+    skipped: report.skipped.filter((s) => !s.endsWith(ROOT_LOG_SKIPPED)),
     directors: directorHistory(report.operations),
     operations: operationsView(report.operations, records.length, report.head),
     qualification: qualificationSummary(report, records.length),
@@ -1061,9 +1031,7 @@ export function withPowDetail(
   items: CheckItem[],
   report: VerifyReport,
 ): CheckItem[] {
-  const outside = report.skipped
-    .filter((s) => s.includes("작업 증명"))
-    .reduce((n, s) => n + Number(/(\d+)장/.exec(s)?.[1] ?? 0), 0);
+  const outside = report.powUnchecked;
   return items.map((item) =>
     item.id === "pow" && item.status === "pass"
       ? {

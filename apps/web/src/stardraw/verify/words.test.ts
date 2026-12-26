@@ -72,7 +72,12 @@ describe("별 따기 기술 쪽 낱말", () => {
 
   it("장부 검사 문구는 합니다체 문장이고 마침표로 끝난다", () => {
     const messages = Object.values(CORE_CHECKS).flatMap((src) =>
-      [...src.matchAll(/fail\(\s*(["`])([\s\S]*?)\1/g)].map((m) => m[2] ?? ""),
+      // verify.ts는 항목 이름을 먼저 받는다: fail("chain", "문장"). 문장을 변수로 넘기는 곳(fail("ticket", p))은 뺀다
+      [
+        ...src.matchAll(
+          /fail\(\s*(?:"[a-z-]+",\s*)?(["`])((?![a-z-]+")[\s\S]*?)\1/g,
+        ),
+      ].map((m) => m[2] ?? ""),
     );
     expect(messages.length).toBeGreaterThan(40);
     // 「등록 …: ${problem}」처럼 다른 규칙의 문장을 이어 붙이는 것은 그 문장이 마침표를 갖는다

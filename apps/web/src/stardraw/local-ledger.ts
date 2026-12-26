@@ -67,6 +67,7 @@ import {
   roundSummary,
   roundTimes,
   type Schedule,
+  SIGNER_NOT_DIRECTOR,
   type SignatureData,
   type Signer,
   STAMP_SCHEME_BLS,
@@ -1169,7 +1170,7 @@ export class LocalLedger implements Ledger {
     const mine = rejected.find((r) => toHex(opId(r.op)) === id);
     if (mine)
       throw new Error(
-        /국장 패스키가 아닙니다/.test(mine.problem)
+        mine.problem === SIGNER_NOT_DIRECTOR
           ? "국장 패스키가 아닙니다. 우주국이 지정한 국장 패스키로 서명해 주세요"
           : mine.problem,
       );

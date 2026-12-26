@@ -12,10 +12,12 @@ import { drandRandomness, drandRoundForClose, drandTime } from "./drand";
 import { drawNumbers, drawSeed } from "./draw";
 import { generateSigner } from "./keys";
 import { type LightFile, makeLightFile } from "./light";
+import { makeNickname } from "./nickname";
 import { directorFingerprint, OP_VERSION, signAsSeal } from "./operations";
 import {
   BUNDLE_SIZES,
   bundleFilePath,
+  checkItemsFrom,
   checkPublicLedger,
   findGitHubLedger,
   findTicket,
@@ -30,12 +32,19 @@ import {
   voidRoundsItem,
 } from "./public-ledger";
 import type { RoundRecord } from "./record";
-import { encodeRecord, genesisHash, recordHash } from "./record";
+import {
+  encodeRecord,
+  genesisHash,
+  recordHash,
+  recordVersionFor,
+} from "./record";
 import { closeRound, sealDigest, sortTickets } from "./round";
-import { roundTimes, type Schedule } from "./schedule";
-import { FakeTsa, registerKeys, signers, ticketFor } from "./testing";
+import { roundTimes, type Schedule, type ScheduleEntry } from "./schedule";
+import type { SoftPasskey } from "./signature";
+import { FakeTsa, registerKeys, signers, TEST_POW, ticketFor } from "./testing";
 import { type Ticket, ticketId } from "./ticket";
 import { sealImprint, type TsaProof } from "./tsa";
+import { type VerifyOptions, verifyLedger } from "./verify";
 
 const checkServerLedger = checkPublicLedger;
 
@@ -224,6 +233,187 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
     const status = statusOf(result.items);
     expect(status.seal).toBe("fail");
     expect(status.head).toBe("fail");
+  });
+});
+
+describe("문제는 그 문제를 가리키는 항목에만 나온다", () => {
+  const failedItems = async (
+    record: RoundRecord,
+    tickets: Ticket[] = [],
+    options: VerifyOptions = {},
+    schedule = SCHEDULE,
+  ) => {
+    const report = await verifyLedger(schedule, [record], [tickets], [[]], {
+      beaconVerifier: () => true,
+      powParams: TEST_POW,
+      ...options,
+    });
+    return checkItemsFrom(report.problems, [], {})
+      .filter((i) => i.status === "fail")
+      .map((i) => i.id);
+  };
+  const id = new Uint8Array(32).fill(9);
+  /** 등록하지 않은 열쇠의 1회차 예측서 */
+  const strangerTicket = async () => {
+    const [who] = await signers(1);
+    return ticketFor(who as SoftPasskey, 1, [1, 2, 3, 4, 5, 6], RECORD.prev);
+  };
+
+  it("앞 기록 해시만 끊긴 공개 장부는 「기록 사슬」이 실패한다", async () => {
+    const broken = { ...RECORD, prev: id };
+    const result = await checkServerLedger({
+      base: "",
+      beaconVerifier: () => true,
+      fetch: files((f) => {
+        const record = toBase64Url(encodeRecord(broken));
+        f["/ledger/head.json"] = {
+          v: 1,
+          rounds: 1,
+          head: toHex(recordHash(broken)),
+          sealed: 1,
+        };
+        f["/ledger/seals/000001.json"] = {
+          v: 1,
+          round: 1,
+          digest: toHex(sealDigest(broken)),
+          loggedAt: broken.rootLoggedAt,
+        };
+        f["/ledger/rounds/000001.json"] = {
+          v: 1,
+          record,
+          tickets: [],
+          registrations: [],
+        };
+        f["/ledger/light/000001.json"] = makeLightFile(record, []);
+      }),
+    });
+    expect(result.items.filter((i) => i.status === "fail")).toEqual([
+      {
+        id: "chain",
+        label: "기록 사슬",
+        status: "fail",
+        detail: "1회차: 앞 기록 해시와 이어지지 않습니다(장부가 바뀌었습니다).",
+      },
+    ]);
+  });
+
+  it.each<[string, Partial<RoundRecord>, string]>([
+    ["모르는 기록 형식", { v: 9 }, "chain"],
+    ["회차 번호", { round: 2 }, "chain"],
+    ["앞 기록 해시", { prev: id }, "chain"],
+    ["예측 수", { count: 1 }, "merkle"],
+    ["예측서 머클 루트", { merkleRoot: id }, "merkle"],
+    ["등록 수", { registrationCount: 1 }, "registration"],
+    ["등록 머클 루트", { registrationRoot: id }, "registration"],
+    ["drand 순번", { drandRound: RECORD.drandRound + 1 }, "drand"],
+    ["무효가 아닌데 무효", { void: true }, "void"],
+    [
+      "입상자 목록",
+      { winners: { ...RECORD.winners, 1: [id] } as RoundRecord["winners"] },
+      "draw",
+    ],
+    ["빛난 별", { bonus: RECORD.bonus === 45 ? 44 : RECORD.bonus + 1 }, "draw"],
+    [
+      "일정 변경",
+      {
+        scheduleChanges: [
+          { ...(SCHEDULE.entries[0] as ScheduleEntry), fromRound: 1 },
+        ],
+      },
+      "schedule",
+    ],
+  ])("%s", async (_name, change, item) => {
+    expect(await failedItems({ ...RECORD, ...change })).toEqual([item]);
+  });
+
+  it("예측서 목록의 문제는 서명·한 사람 한 장, 작업 증명, 머클 루트로 갈린다", async () => {
+    const t = await strangerTicket();
+    const closed = (tickets: Ticket[], schedule = SCHEDULE) =>
+      closeRound({
+        schedule,
+        round: 1,
+        prev: genesisHash(schedule),
+        tickets,
+        rootLoggedAt: closesAt + 10,
+        beacon: {
+          round: RECORD.drandRound,
+          signature: RECORD.drandSignature,
+        },
+      });
+    // 등록하지 않은 열쇠
+    expect(await failedItems(closed([t]), [t])).toEqual(["ticket"]);
+    // 목록에 없는 예측서로 만든 루트
+    expect(await failedItems({ ...closed([t]), merkleRoot: id }, [t])).toEqual([
+      "ticket",
+      "merkle",
+    ]);
+    // 풀기가 사실상 불가능한 목표값이라 작업 증명이 늘 틀린다
+    const hard: Schedule = {
+      ...SCHEDULE,
+      entries: SCHEDULE.entries.map((e) => ({ ...e, powTarget: 1 })),
+    };
+    expect(await failedItems(closed([t], hard), [t], {}, hard)).toEqual([
+      "pow",
+      "ticket",
+    ]);
+  });
+
+  it("남긴 예측서가 기록의 머클 루트에 들어 있다는 증명이 없으면 머클 루트 항목", async () => {
+    expect(
+      await failedItems(RECORD, [await strangerTicket()], {
+        partialRounds: new Map([[1, { tickets: [], registrations: [] }]]),
+      }),
+    ).toEqual(["ticket", "merkle"]);
+  });
+
+  it("입상하지 않은 예측서로 남긴 별명은 별명", async () => {
+    const t = await strangerTicket();
+    const [who] = await signers(1);
+    const n = await makeNickname(who as SoftPasskey, t, "별");
+    expect(await failedItems({ ...RECORD, nicknames: [n] })).toEqual([
+      "nickname",
+    ]);
+  });
+
+  it("앵커와 다르면 앵커, 봉인 시각 증거가 틀리면 봉인 시각 증거", async () => {
+    expect(
+      await failedItems(RECORD, [], {
+        anchorVerifier: async () => false,
+        genesisAnchorVerifier: async () => false,
+      }),
+    ).toEqual(["anchor"]);
+    expect(
+      await failedItems(RECORD, [], { rootLogVerifier: async () => false }),
+    ).toEqual(["seal-time"]);
+  });
+
+  it("처음 일정표가 규칙에 맞지 않으면 처음 일정표", async () => {
+    expect(
+      await failedItems(RECORD, [], {}, { ...SCHEDULE, entries: [] }),
+    ).toEqual(["genesis"]);
+  });
+
+  it("다른 자리에서 서명한 운영 기록은 운영 기록", async () => {
+    const [d] = await signers(1);
+    const director = d as SoftPasskey;
+    const op = await signAsSeal(
+      {
+        v: OP_VERSION,
+        kind: "director-add",
+        after: id,
+        effectiveRound: 26,
+        credentialId: director.credentialId,
+        pub: director.publicKey,
+      },
+      await generateSigner(),
+    );
+    expect(
+      await failedItems({
+        ...RECORD,
+        v: recordVersionFor([op]),
+        operations: [op],
+      }),
+    ).toEqual(["operations"]);
   });
 });
 
