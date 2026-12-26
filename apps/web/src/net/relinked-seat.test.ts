@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { until } from "@/hwatu/fair-room-fixture";
 
+import { resultOf } from "./fold-start-fixture";
 import { PROVE_WAIT_MS } from "./host-room";
 import { startPairRoom } from "./late-peer-link-fixture";
 import { slowWelcome } from "./slow-welcome-fixture";
@@ -61,7 +62,17 @@ it("대기실 소식에는 증명한 연결의 지문만 싣는다", async () =>
 });
 
 describe("증명하지 못해 자리를 잃은 연결", () => {
-  it("이어져 있으면 다음 게임에 부를 사람으로 기억하고, 끊기면 잊는다", async () => {
+  it("이어져 있으면 방장이 다음 게임에 부른다", async () => {
+    const room = await startPairRoom();
+    const { got } = await unproven(room);
+    room.clock.advance(PROVE_WAIT_MS);
+    room.host.abandon();
+    await until(() => room.audits.length > 0, "게임 끝");
+    void resultOf(room.host.rematch());
+    await until(() => got.some((m) => m.t === "comeBack"), "부름");
+  });
+
+  it("끊기면 다음 게임에 부를 사람에서 뺀다", async () => {
     const room = await startPairRoom();
     const { returners } = inside(room.host);
     const link = await unproven(room);
