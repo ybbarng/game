@@ -1,22 +1,27 @@
 // 마이티 고급 4 「프렌드의 운영」의 판(friend-play-boards.ts). 정답과 풀이는 끝까지 읽어(end-scenes-suite.ts) 다시 구한다.
 import { describe, expect, it } from "vitest";
 
-import { toneProblems } from "@/study/tone";
+import { lessonTexts, toneProblems } from "@/study/tone";
 
+import { lessonQuizOrders, slotFaults } from "./answer-slots";
 import {
   type AnsweredScene,
+  CARD,
   checkCards,
   countTaken,
   expectBestLines,
   expectDealt,
   expectOneAnswer,
+  followExample,
   followTurns,
   goalOf,
   moveKey,
+  PEOPLE_RE,
   sceneState,
+  seatOf,
   winningSeat,
 } from "./end-scenes-suite";
-import { playedOut } from "./endgame-lessons";
+import { exampleRecord, playedOut } from "./endgame-lessons";
 import { type EndState, type Move, movesOf } from "./endgame-solver-suite";
 import {
   FRIEND_PLAY_EXAMPLES,
@@ -29,10 +34,27 @@ import {
   friendBlindMoves,
   handsOver,
 } from "./friend-play-ideas-suite";
+import { FRIEND_PLAY_DATA, FRIEND_PLAY_LESSON_ID } from "./friend-play-lessons";
+import { LESSONS } from "./lessons";
 import { ME, replayGame } from "./mighty-record";
+import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
 import { mightyIn } from "./power-ideas-suite";
 
+const LESSON = LESSONS.find((l) => l.id === FRIEND_PLAY_LESSON_ID);
+const STEPS = LESSON?.steps ?? [];
 const PAGES = Object.keys(FRIEND_PLAY_EXAMPLES) as FriendConcept[];
+
+/** 그 주제의 설명 쪽 글 */
+function bodyOf(page: FriendConcept): string[] {
+  const record = JSON.stringify(
+    exampleRecord(FRIEND_PLAY_EXAMPLES[page], true),
+  );
+  const at = STEPS.find(
+    (s) => s.kind === "explain" && JSON.stringify(s.record) === record,
+  );
+  if (at?.kind !== "explain") throw new Error(`설명 쪽이 없다: ${page}`);
+  return at.body;
+}
 const QUIZZES = [
   ...PAGES.flatMap((page) =>
     FRIEND_PLAY_PROBLEMS[page].map((problem) => ({ page, problem })),
@@ -244,9 +266,85 @@ describe("풀이 글", () => {
     expect(seen).toBeGreaterThan(0);
   });
 
-  it("해요체 마침표 문장이다", () => {
+  it.each(PAGES)("%s 설명이 말하는 사람·카드·턴·장수도 그렇다", (page) => {
     expect(
-      toneProblems(QUIZZES.flatMap((q) => Object.values(q.problem.why))),
-    ).toEqual([]);
+      followExample(bodyOf(page), FRIEND_PLAY_EXAMPLES[page]),
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("설명이 지금 이기고 있다고 말하는 사람이 이기고 있다", () => {
+    let seen = 0;
+    const says = new RegExp(`(${PEOPLE_RE})[이가] ${CARD}로 이기고 있`, "g");
+    for (const page of PAGES)
+      for (const [text, who] of bodyOf(page).join(" ").matchAll(says)) {
+        const s = sceneState(FRIEND_PLAY_EXAMPLES[page]);
+        expect(winningSeat(s), text).toBe(seatOf(who as string));
+        seen++;
+      }
+    expect(seen).toBe(3);
+  });
+
+  it("설명은 한 쪽에 다섯 문단을 넘지 않고, 모든 글은 해요체 마침표 문장이다", () => {
+    for (const s of STEPS)
+      if (s.kind === "explain")
+        expect(s.body.length, s.title).toBeLessThanOrEqual(5);
+    // 단원 요약은 목록의 이름표라 문장이 아니다
+    expect(toneProblems(lessonTexts(LESSON ? [LESSON] : []).slice(1))).toEqual(
+      [],
+    );
+  });
+});
+
+describe("지름길", () => {
+  const shown = STEPS.flatMap((s) => (s.kind === "quiz" ? [s] : []));
+
+  it("단원의 문제는 고른 판 차례 그대로다", () => {
+    expect(
+      STEPS.flatMap((s) => FRIEND_PLAY_DATA.get(s)?.problem ?? []),
+    ).toEqual(QUIZZES.map((q) => q.problem));
+    expect(shown).toHaveLength(QUIZZES.length);
+  });
+
+  it("보기 겉모습·화면 자리·앞 문제 정답 자리로 맞힐 수 없다", () => {
+    expect(optionShortcutFaults(shown)).toEqual([]);
+    expect(answerSpreadFaults(shown)).toEqual([]);
+    const slots = shown.map((s) => s.answer);
+    const counts = shown.map((s) => s.options.length);
+    expect(slotFaults(FRIEND_PLAY_LESSON_ID, slots, counts)).toEqual([]);
+  });
+
+  it("같은 무늬 두 장을 뺀 나머지 한 장을 고르면 3분의 2 넘게 맞히지 못한다", () => {
+    const hits = QUIZZES.map(({ problem }) => {
+      const moves = Object.keys(problem.lines);
+      const odd = moves.filter(
+        (m) => moves.filter((x) => x.charAt(0) === m.charAt(0)).length === 1,
+      );
+      const picks = odd.length === 1 ? odd : moves;
+      return picks.includes(problem.answer) ? 1 / picks.length : 0;
+    }).reduce((a, b) => a + b, 0);
+    expect(hits).toBeLessThanOrEqual(QUIZZES.length * (2 / 3));
+  });
+
+  it("보기 차례를 단원이 정해, 다른 단원의 정답 자리를 바꾸지 않는다", () => {
+    const others = LESSONS.filter((l) => l.id !== FRIEND_PLAY_LESSON_ID);
+    const orders = new Map(lessonQuizOrders(LESSONS));
+    orders.delete(FRIEND_PLAY_LESSON_ID);
+    expect(orders).toEqual(lessonQuizOrders(others));
+  });
+
+  it("섞인 문제는 설명 한 쪽 뒤에 이어 나오고, 쓰는 개념이 서로 다르며, 그 쪽은 어느 방법인지 말하지 않는다", () => {
+    const at = STEPS.flatMap((s, i) =>
+      FRIEND_PLAY_DATA.get(s)?.page === "mixed" ? i : [],
+    );
+    const first = at[0] as number;
+    expect(at).toEqual(at.map((_, i) => first + i));
+    expect(FRIEND_PLAY_MIXED.map((p) => p.concept).sort()).toEqual(
+      [...PAGES].sort(),
+    );
+    const intro = STEPS[first - 1];
+    if (intro?.kind !== "explain") throw new Error("섞인 문제 앞 설명이 없다");
+    expect(intro.body.join(" ")).toContain("이어지는 다섯 문제는");
+    expect(at).toHaveLength(5);
+    expect(intro.body.join(" ")).not.toMatch(/아끼|싣|넘기|♠|♥|◆|♣/);
   });
 });
