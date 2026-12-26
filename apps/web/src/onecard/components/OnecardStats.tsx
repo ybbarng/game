@@ -1,5 +1,6 @@
 "use client";
 
+import { summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -7,7 +8,7 @@ import { summarizeOnecard } from "../kit";
 
 /** 내 기록의 원카드 탭(ProfilePage가 탭으로 붙인다) */
 export function OnecardStats({ book }: { book: StatsBook }) {
-  const s = summarizeOnecard(book.rounds, book.games);
+  const s = summarizeOwn(summarizeOnecard, book, ["games", "wins", "recent"]);
   if (s.games === 0) return <Card title="아직 기록이 없어요" />;
   return (
     <>
@@ -19,7 +20,7 @@ export function OnecardStats({ book }: { book: StatsBook }) {
         />
         <StatTile
           label="평균 등수"
-          value={s.averageRank.toFixed(1)}
+          value={s.averageRank > 0 ? s.averageRank.toFixed(1) : "—"}
           sub={`다 냄 ${s.outs}번 · 파산 ${s.bankrupts}번`}
         />
         <StatTile label="잡은 횟수" value={s.catches} />

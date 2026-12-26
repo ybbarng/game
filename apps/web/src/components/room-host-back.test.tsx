@@ -26,6 +26,7 @@ import { omokSession } from "@/omok/session";
 import { useOmok } from "@/omok/store";
 import { loadStats } from "@/stats/records";
 
+import { guestPlaces } from "./omok-place-fixture";
 import { RoomScreen } from "./RoomScreen";
 
 const net = vi.hoisted(() => ({ current: null as MemoryNetwork | null }));
@@ -390,6 +391,9 @@ describe("방 화면: 끊겼던 방장이 돌아오면", () => {
     expect(loadAuditHistory()).toEqual([]);
     expect(loadStats().games).toEqual([]);
 
+    const mine = omokSession.guest?.match;
+    if (!host.match || !mine) throw new Error("대국이 없다");
+    await guestPlaces(host.match, mine, until);
     await finish(host);
     await until(() => loadAuditHistory().length > 0, "게임 끝 검증");
     expect(loadAuditHistory()).toMatchObject([{ ok: true, failures: [] }]);

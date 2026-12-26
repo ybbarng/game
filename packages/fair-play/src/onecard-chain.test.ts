@@ -71,7 +71,7 @@ describe("판 끝 검증은 다시 섞은 덱 조각을 처음 덱부터 끝까�
       ok: false,
       index: THIRD_RESHUFFLE_STEP,
       seat: 0,
-      reason: "방장이 다시 섞을 카드를 버린 더미와 다르게 알렸어요.",
+      reason: "방장이 다시 섞을 카드를 실제와 다르게 알렸어요.",
     });
   });
 

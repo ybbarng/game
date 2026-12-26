@@ -114,6 +114,14 @@ describe("규칙 문자열", () => {
     ).toEqual({ ok: true, rules: STANDARD_ONECARD_RULES });
   });
 
+  it("파산한 사람의 패를 다시 섞는 암호화방 규칙만 문자열 끝이 다르다", () => {
+    const rules = { ...STANDARD_ONECARD_RULES, bankruptBack: true as const };
+    const plain = encodeOnecardRules(STANDARD_ONECARD_RULES);
+    expect(plain).toBe("o2-p4h7a2.3.5.5.7fab20e0c1x1t3000r0j0");
+    expect(encodeOnecardRules(rules)).toBe(`${plain}b`);
+    expect(decodeOnecardRules(`${plain}b`)).toEqual({ ok: true, rules });
+  });
+
   it.each([
     "",
     "o1-p6h7a2.3.5.5.7fab20e0c1x1w1000t3000r0j0",

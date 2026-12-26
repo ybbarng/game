@@ -171,13 +171,25 @@ describe("검증을 기다리는 참가자 기록", () => {
     expect(counts()).toEqual({ rounds: 0, games: 0 });
   });
 
-  it("검증 전에 창을 닫으면 확인하지 못한 기록은 다음에 열어도 남지 않는다", async () => {
+  it("끊긴 사이에 끝나 보지 못한 판도 넣고, 끝난 때는 그 뒤에 본 판의 때로 둔다", async () => {
     playToEnd(openMatch(guest));
-    // 창을 닫으면 탭 저장소(sessionStorage)가 사라진다. 다음에 연 창에서 늦게 온 결과도 넣을 것이 없다.
-    sessionStorage.clear();
-    expect(counts()).toEqual({ rounds: 0, games: 0 });
-    await passes();
-    expect(counts()).toEqual({ rounds: 0, games: 0 });
+    const { rounds, games } = heldStats(KEY) as HeldStats;
+    const seen = rounds.slice(1).map((r) => ({ ...r, at: 1_000 }));
+    sessionStorage.setItem(
+      "mighty-stats-pending",
+      JSON.stringify({ [KEY]: { rounds: seen, games: [] } }),
+    );
+    const at = 9_000;
+    await passes({
+      rounds: rounds.map((r) => ({ ...r, at })),
+      games: games.map((g) => ({ ...g, at, with: ["민수"] })),
+    });
+    expect(loadStats().rounds).toMatchObject([
+      { id: `${KEY}:1`, at: 1_000 },
+      { id: `${KEY}:2`, at: 1_000 },
+    ]);
+    // 뒤에 본 것도 없으면 확인한 때와 그때 앉아 있던 사람이다
+    expect(loadStats().games).toMatchObject([{ at, with: ["민수"] }]);
   });
 
   it("같은 탭에서 새로고침하면 기다리던 기록을 이어 받아 같은 판을 두 번 넣지 않는다", async () => {

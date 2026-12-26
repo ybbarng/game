@@ -16,6 +16,8 @@ import { MemoryNetwork } from "@/net/transport";
 import { omokKit } from "@/omok/kit";
 import { loadStats } from "@/stats/records";
 
+import { guestPlaces } from "./omok-place-fixture";
+
 const net = vi.hoisted(() => ({
   current: null as MemoryNetwork | null,
   id: "",
@@ -69,7 +71,15 @@ async function openPage() {
       onPlaying={() => {}}
     />,
   );
-  return { screen, session: omokSession, store: useOmok, id: net.id };
+  const { endRoomSession } = await import("@/net/room-session");
+  return {
+    screen,
+    session: omokSession,
+    store: useOmok,
+    id: net.id,
+    /** 「나가기」를 눌렀다 */
+    leave: () => endRoomSession(omokSession),
+  };
 }
 
 /** 「들어가기」를 누르고 방장과 이어질 때까지 간다 */
@@ -80,10 +90,11 @@ async function enter() {
   await until(() => page.session.guest?.seat != null, "자리");
 }
 
-async function reload() {
+async function reload(meanwhile = () => {}) {
   network().disconnect(page.id);
   page.session.guest?.leave();
   cleanup();
+  meanwhile();
   page = await openPage();
   await enter();
   await until(() => page.session.guest?.match != null, "새로고침한 뒤 첫 화면");
@@ -187,6 +198,35 @@ async function showEnd(host: Awaited<ReturnType<typeof play>>) {
   await until(() => phase() === "gameOver", "끝난 화면");
 }
 
+it("확인하는 동안 방을 나가도 진 게임은 내 자리의 진 기록으로 남는다", async () => {
+  const host = await play();
+  /** 내 차례가 오면 기권한다 */
+  const resign = async () => {
+    const match = page.session.guest?.match;
+    if (!host.match || !match) throw new Error("대국이 없다");
+    if (host.match.current().decision?.kind === "place")
+      host.match.submit({ type: "place", at: 0 });
+    await until(() => match.current().decision?.kind === "place", "내 차례");
+    expect(match.submit({ type: "resign" })).toMatchObject({ ok: true });
+  };
+  await resign();
+  await until(() => phase() === "roundEnd", "첫 판 끝");
+  await nextRound(host);
+  // 끝 기록이 닿은 바로 뒤, 확인이 끝나기 전에 나간다
+  page.session.guest?.transport.onMessage((message) => {
+    if ((message as { t?: string }).t === "audit") page.leave();
+  });
+  await resign();
+  await until(() => loadStats().games.length > 0, "내 기록");
+  expect(page.session.guest).toBeNull();
+  const { rounds, games } = loadStats();
+  expect(rounds.map((r) => r.data)).toMatchObject([
+    { outcome: "loss" },
+    { outcome: "loss" },
+  ]);
+  expect(games).toMatchObject([{ with: ["방장"], data: { won: false } }]);
+});
+
 describe("방 화면: 게임 중에 새로고침한 참가자", () => {
   it("새로고침하기 전에 끝난 판까지 내 기록에 남는다", async () => {
     const host = await play();
@@ -200,11 +240,28 @@ describe("방 화면: 게임 중에 새로고침한 참가자", () => {
     expect(loadStats().games).toHaveLength(1);
   });
 
+  it("새로고침하는 사이에 판과 게임이 끝나도 내 기록에 남는다", async () => {
+    const host = await play();
+    await winRound(host, "roundEnd");
+    await nextRound(host);
+    await reload(() => {
+      expect(host.match?.submit({ type: "resign" }).ok).toBe(true);
+    });
+    await until(() => loadAuditHistory().length > 0, "게임 끝 검증");
+    expect(loadAuditHistory()).toMatchObject([{ ok: true, failures: [] }]);
+    const { rounds, games } = loadStats();
+    expect(rounds.map((r) => r.id.slice(-2))).toEqual([":1", ":2"]);
+    expect(games).toMatchObject([{ with: ["방장"], data: { won: true } }]);
+  });
+
   it("방장이 나간 것으로 본 뒤 새로고침해 돌아와도, 마친 게임에 남은 실패 표시가 없다", async () => {
     const host = await play();
     await loseHost();
     expect(loadAuditHistory()).toMatchObject([{ ok: false }]);
     await reload();
+    const mine = page.session.guest?.match;
+    if (!host.match || !mine) throw new Error("대국이 없다");
+    await guestPlaces(host.match, mine, until);
     await winRound(host, "roundEnd");
     await nextRound(host);
     await winRound(host, "gameOver");

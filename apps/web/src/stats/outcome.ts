@@ -20,6 +20,18 @@ export interface GameRecords {
   games: readonly GameRecord[];
 }
 
+/**
+ * 끝까지 친 게임에서 이겼나(게임 기록의 `data`). 그만둔 게임은 이긴 것이 아니다. 마이티 기록에는 `won`이 없어 순위로 본다
+ */
+export function gameWon(data: unknown): boolean {
+  const { won, rank, retired } = data as {
+    won?: boolean;
+    rank?: number;
+    retired: boolean;
+  };
+  return !retired && (won ?? rank === 1);
+}
+
 /** 업적 하나. 따로 저장하지 않고 기록에서 다시 계산한다(기록과 어긋나지 않게) */
 export interface AchievementSpec {
   /** 게임 안에서 겹치지 않는 이름표(화면 시험·key) */

@@ -172,6 +172,8 @@ type JoinRequest = [
   folds: boolean,
   /** 자리를 잃은 뒤 부르면 다시 청하는 화면이다 */
   returns: boolean,
+  /** 파산하면 다시 섞기 전에 제 패를 여는 화면이다 */
+  bankruptBack: boolean,
   /** 다시 보내지 않아도 되는 섞기 번호 */
   have: readonly unknown[],
 ];
@@ -206,6 +208,8 @@ interface GuestSeat {
   };
   /** 접은 게임(`rematch`의 `folded`)을 아는 화면이다 */
   folds?: boolean;
+  /** 파산하면 다시 섞기 전에 제 패를 여는 화면이다 */
+  bankruptBack?: boolean;
   /** 자리를 잃었다가 다시 앉은 때 */
   backAt?: number;
 }
@@ -758,6 +762,11 @@ export class HostRoom<
     return (await this.identity).fingerprint;
   }
 
+  /** 게임마다 방이 정하는 칸을 채운 규칙(`GameKit.startRules`) */
+  private startRules(bankruptBack: boolean): Rules {
+    return this.kit.startRules?.(this.rules, { bankruptBack }) ?? this.rules;
+  }
+
   lobby(): LobbyState {
     const seats: LobbySeat[] = Array.from(
       { length: this.kit.playerCount(this.rules) },
@@ -791,7 +800,10 @@ export class HostRoom<
     return {
       ...roomPlanField,
       game: this.kit.id,
-      ruleCode: this.kit.encodeRules(this.rules),
+      // 앞 게임에서 정한 칸을 남기면 예전 화면이 대기실에 들어오지 못한다.
+      ruleCode: this.kit.encodeRules(
+        this.told ? this.rules : this.startRules(false),
+      ),
       ...(this.ruleName ? { ruleName: this.ruleName } : {}),
       ...lobbyBotFields(this.kit, this.botLevel, this.botPlanMixed),
       seats,
@@ -1594,6 +1606,11 @@ export class HostRoom<
         hash: g.commit,
       })),
     ];
+    // 시작을 들은 규칙으로 끝까지 가므로 앉을 사람이 정해진 지금 정한다. 뒤에는 줄어들 뿐이다.
+    this.rules = this.startRules(
+      this.fairGroup() !== null &&
+        [...this.guests.values()].every((guest) => guest.bankruptBack),
+    );
     this.toldGame = this.gameNo;
     this.folded = null;
     this.missing = null;
@@ -2196,6 +2213,7 @@ export class HostRoom<
           message.used === true,
           message.folds === true,
           message.returns === true,
+          message.bankruptBack === true,
           Array.isArray(message.have) ? message.have : [],
         ]);
         if (queued) break;
@@ -2467,6 +2485,7 @@ export class HostRoom<
       used,
       folds,
       ,
+      bankruptBack,
       have,
     ]: JoinRequest
   ): Promise<boolean> {
@@ -2522,6 +2541,7 @@ export class HostRoom<
       const ending =
         guest.ending?.commit === commitHash ? guest.ending : undefined;
       guest.folds = folds;
+      guest.bankruptBack = bankruptBack;
       // 접은 게임을 모르는 예전 화면은 자리를 비우고, 새로고침해 오면 아래에서 다시 앉힌다.
       if (ending?.folded && !folds) {
         // 환영부터 보내야 다시 이어진 것을 알고, 뒤따르는 알림을 바로 듣는다.
@@ -2567,6 +2587,7 @@ export class HostRoom<
             standInTimer: null,
             ending: left.ending,
             folds,
+            bankruptBack,
           };
           this.leftBehind.delete(token);
           this.names.set(seat, name.trim().slice(0, 12) || "손님");
@@ -2602,6 +2623,7 @@ export class HostRoom<
       secret: null,
       standInTimer: null,
       folds,
+      bankruptBack,
     };
     this.guests.set(free, guest);
     this.names.set(free, name.trim().slice(0, 12) || "손님");

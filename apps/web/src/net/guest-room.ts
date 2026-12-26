@@ -222,6 +222,12 @@ export interface AuditAbout {
   refused: boolean;
 }
 
+/** 기록을 확인하기 시작한 때의 내 자리와 함께 앉은 사람. 확인하는 동안 방을 나가거나 새 자리에 앉아도 그대로다 */
+export interface AuditPlace {
+  seat: number | null;
+  lobby: LobbyState | null;
+}
+
 /** 게임 하나의 결과로 알린 것 */
 export interface ToldResult {
   gameNo: number;
@@ -685,6 +691,7 @@ export interface GuestEvents<
     result: AuditResult,
     checked: ArchiveSource | null,
     about: AuditAbout,
+    place: AuditPlace,
   ) => void;
   /** 부정 알림. `own`이면 내 기기가 찾은 것이다 */
   incident: (notice: {
@@ -696,7 +703,7 @@ export interface GuestEvents<
   /** 멘탈 포커: 한 판을 진짜 카드로 다시 계산해 문제가 없었다 */
   roundVerified: (deal: number) => void;
   /** 복기용 기록이 늘었다(판 검증·게임 끝 검증을 통과했을 때). `gameNo`는 몇 번째 게임의 것인가 */
-  archive: (source: ArchiveSource, gameNo: number) => void;
+  archive: (source: ArchiveSource, gameNo: number, place: AuditPlace) => void;
   /**
    * 한 판 더: 앞 게임 검증을 마치고 상태를 지웠다. 다음 첫 화면이 `gameNo`번째 게임이다. `problem`은 앞 게임을 끝내지
    * 않고 넘어온 문제다(`audit`으로도 방금 알렸다)
@@ -1313,6 +1320,7 @@ export class GuestRoom<
     rules: unknown,
     seed: number,
     log: readonly FairLogged[],
+    place: AuditPlace,
   ): ArchiveSource | null {
     if (!this.fair) return null;
     const source: ArchiveSource = {
@@ -1327,8 +1335,13 @@ export class GuestRoom<
         >,
       ),
     };
-    for (const l of this.listeners.archive) l(source, this.playing());
+    for (const l of this.listeners.archive) l(source, this.playing(), place);
     return source;
+  }
+
+  /** 지금 내 자리와 함께 앉은 사람 */
+  private place(): AuditPlace {
+    return { seat: this.seat, lobby: this.lobby };
   }
   /** 진행을 만들기 전에 온 멘탈 포커 메시지 */
   private readonly fairEarly: HeldFair[] = [];
@@ -1567,6 +1580,7 @@ export class GuestRoom<
         nonce,
         folds: true,
         returns: true,
+        bankruptBack: true,
         ...(have.length > 0 ? { have } : {}),
       },
       peerId,
@@ -2659,6 +2673,7 @@ export class GuestRoom<
     // 이 기기에서 지금 검증할 수 없으니 건너뛴다(시드가 없다거나 화면·더미가 다르다고 거짓으로 알리지 않는다).
     // 게임 끝 검증이 그때까지 받은 것으로 기록 전체를 다시 본다
     const gen = this.gameNo;
+    const place = this.place();
     await this.seedCheck;
     if (gen !== this.gameNo || !this.match) return;
     if (
@@ -2690,7 +2705,7 @@ export class GuestRoom<
       this.fair?.releases.settle(progress.complete);
       if (!verdict.unchecked)
         for (const l of this.listeners.roundVerified) l(deal);
-      this.emitArchive(input.rules, input.seed, log);
+      this.emitArchive(input.rules, input.seed, log, place);
       return;
     }
     this.fair?.coordinator.incident({
@@ -3239,7 +3254,8 @@ export class GuestRoom<
     message: Extract<HostMessage<View, Event, ActionT>, { t: "audit" }>,
   ): Promise<void> {
     const gameNo = this.playing();
-    const checked = await this.checkEnd(message).catch(
+    const place = this.place();
+    const checked = await this.checkEnd(message, place).catch(
       // 모양이 틀린 기록으로 다시 계산이 멈춰도 결과 없이 끝나지 않는다.
       (error: unknown): AuditResult => {
         console.error("끝 기록을 다시 계산하지 못했다", error);
@@ -3266,13 +3282,14 @@ export class GuestRoom<
         : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
     if (result.ok && this.pendingArchive)
-      for (const l of this.listeners.archive) l(this.pendingArchive, gameNo);
+      for (const l of this.listeners.archive)
+        l(this.pendingArchive, gameNo, place);
     const source = result.ok ? (this.pendingArchive ?? this.fairChecked) : null;
     // 확인하는 사이 새 자리에 앉았으면(`takeNewSeat`) 결과만 알리고, 새 게임의 끝으로 적지 않는다.
-    if (!this.endHeard) return this.report(result, source, { gameNo });
+    if (!this.endHeard) return this.report(result, source, { gameNo }, place);
     this.audited = true;
     this.endedMidway = result.ok && result.midway === true;
-    this.report(result, source, { gameNo });
+    this.report(result, source, { gameNo }, place);
     // 결과를 알린 뒤에 남긴다: 확인하는 동안 새로고침하면 끝 기록을 다시 받아 처음부터 확인한다. 도중에 끝난 게임은 끝난
     // 것으로 남기지 않는다(`beginRematch`).
     if (this.startFacts && !this.startFacts.over && !this.endedMidway) {
@@ -3284,11 +3301,12 @@ export class GuestRoom<
   /** 끝 기록을 다시 계산한다 */
   private async checkEnd(
     message: Extract<HostMessage<View, Event, ActionT>, { t: "audit" }>,
+    place: AuditPlace,
   ): Promise<AuditResult> {
     // 새로고침하자마자 게임이 끝나면 시드를 확인하기 전이라 암호화방 진행이 아직 없다. 일반방처럼 검증하지 않게 기다린다.
     if (this.lobby?.fair) await this.seedCheck;
     return this.fair
-      ? this.verifyFairEnd(message.log as unknown as FairLogged[])
+      ? this.verifyFairEnd(message.log as unknown as FairLogged[], place)
       : this.verifyOpen(message);
   }
 
@@ -3326,6 +3344,7 @@ export class GuestRoom<
     found: AuditResult,
     checked: ArchiveSource | null = null,
     about: Partial<AuditAbout> = {},
+    place: AuditPlace = this.place(),
   ): AuditResult {
     const { gameNo = this.playing(), refused = false } = about;
     const facts = this.startFacts;
@@ -3342,7 +3361,7 @@ export class GuestRoom<
     const folds = foldTally(this.folds);
     const shown = folds ? { ...result, folds } : result;
     for (const l of this.listeners.audit)
-      l(shown, result.ok ? checked : null, { gameNo, refused });
+      l(shown, result.ok ? checked : null, { gameNo, refused }, place);
     return result;
   }
 
@@ -3351,8 +3370,9 @@ export class GuestRoom<
     found: AuditResult,
     checked: ArchiveSource | null = null,
     about: Partial<AuditAbout> = {},
+    place?: AuditPlace,
   ): void {
-    const result = this.tellAudit(found, checked, about);
+    const result = this.tellAudit(found, checked, about, place);
     if (this.seat === null) return;
     const report: AuditReport = {
       t: "auditReport",
@@ -3510,7 +3530,10 @@ export class GuestRoom<
   }
 
   /** 멘탈 포커 판 끝: 다 열린 판까지 기록 전체를 다시 계산한다 */
-  private async verifyFairEnd(log: FairLogged[]): Promise<AuditResult> {
+  private async verifyFairEnd(
+    log: FairLogged[],
+    place: AuditPlace,
+  ): Promise<AuditResult> {
     if (this.startProblem) return { ok: false, reason: this.startProblem };
     await this.seedCheck;
     const fairTable = this.kit.fairTable;
@@ -3538,7 +3561,7 @@ export class GuestRoom<
       last = p.last as View | undefined;
     });
     if (verdict.ok)
-      this.fairChecked = this.emitArchive(input.rules, input.seed, log);
+      this.fairChecked = this.emitArchive(input.rules, input.seed, log, place);
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     return this.passed(
       this.endOf(log, last),

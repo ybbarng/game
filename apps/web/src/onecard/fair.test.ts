@@ -126,7 +126,7 @@ describe("원카드 멘탈 포커 연결 코드", () => {
     expect(result).toMatchObject({
       ok: false,
       seat: 0,
-      reason: "방장이 다시 섞을 카드를 버린 더미와 다르게 알렸어요.",
+      reason: "방장이 다시 섞을 카드를 실제와 다르게 알렸어요.",
     });
   });
 

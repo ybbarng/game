@@ -256,6 +256,8 @@ export type GuestMessage<A = Action> =
       folds?: true;
       /** 자리를 잃은 뒤 방장이 부르면(`comeBack`) 다시 청한다. 예전 화면은 싣지 않는다 */
       returns?: true;
+      /** 암호화방 원카드에서 파산하면 다시 섞기 전에 내 패를 연다. 예전 화면은 싣지 않는다 */
+      bankruptBack?: true;
       /** 이 게임에서 내가 빠짐없이 가진 섞기 번호. 이어진 채 놓친 것만 청할 때 싣고, 없으면 모두 다시 받는다 */
       have?: number[];
     }

@@ -67,6 +67,7 @@ import { withFairTable } from "@/net/fair-table";
 import { FoldedStart, foldedText, waitingText } from "@/net/folded-start";
 import {
   type AuditAbout,
+  type AuditPlace,
   type AuditResult,
   GuestRoom,
   OTHER_GAME_ROOM,
@@ -102,7 +103,7 @@ import {
   saveGuestArchive,
 } from "@/review/recorder";
 import { checkedStats } from "@/stats/checked";
-import { sessionPeople } from "@/stats/people";
+import { otherPeople, sessionPeople } from "@/stats/people";
 import type { StatsTarget } from "@/stats/recorder";
 
 type Phase = "name" | "connecting" | "lobby" | "full" | "kicked" | "error";
@@ -420,6 +421,7 @@ export function RoomScreen<
     result: AuditOutcome,
     source: ArchiveSource | null = null,
     { gameNo, refused }: AuditAbout = { gameNo: 1, refused: false },
+    place: AuditPlace | null = null,
   ) => {
     useChat.getState().receive({
       id: randomId(8),
@@ -446,8 +448,14 @@ export function RoomScreen<
         return;
       }
       // 기다리던 내 기록을 확정하거나(통과, 다시 계산한 값으로) 버린다(실패, 복기에는 무효 표시).
+      // 자리와 함께 앉은 사람은 확인을 시작한 때의 것이다. 그사이 방을 나갔을 수 있다
       const checked =
-        source && checkedStats(kit, source, session.guest?.seat ?? 0, target);
+        source && place && place.seat !== null
+          ? checkedStats(kit, source, place.seat, {
+              ...target,
+              people: () => otherPeople(place.lobby, place.seat),
+            })
+          : null;
       void settleOwnAudit(
         target.key,
         failure,
@@ -789,7 +797,7 @@ export function RoomScreen<
             useRematch.setState({ role: null });
           }
         });
-        guest.on("audit", (result, checked, about) => {
+        guest.on("audit", (result, checked, about, place) => {
           const texts = game.auditNotice ?? {
             title: "기록 확인",
             ok: "진행에 문제가 없어요.",
@@ -798,7 +806,7 @@ export function RoomScreen<
           useStore.setState({
             notice: auditNotice(result, texts.title, texts.ok),
           });
-          onAuditReport("나", true, result, checked, about);
+          onAuditReport("나", true, result, checked, about, place);
         });
         guest.on("report", (r) => onAuditReport(r.name, false, r));
         if (game.fair) {
@@ -808,13 +816,14 @@ export function RoomScreen<
           guest.on("roundVerified", announceRoundVerified);
         }
         // 판 검증(암호화방)·게임 끝 검증을 통과할 때마다 복기용으로 남긴다.
-        guest.on("archive", (source, gameNo) => {
+        guest.on("archive", (source, gameNo, { seat, lobby }) => {
+          if (seat === null) return;
           const view = guest.match?.current();
           saveGuestArchive(
             {
               ...statsFor(gameNo),
-              seat: guest.seat ?? 0,
-              seatNames: seatNamesOf(guest.lobby ?? EMPTY_LOBBY),
+              seat,
+              seatNames: seatNamesOf(lobby ?? EMPTY_LOBBY),
             },
             source,
             view ? (game.roundOf ?? roundNumberOf)(view) : 0,

@@ -62,6 +62,11 @@ export interface OnecardRules {
    * 없거나 false면 옛 규칙(o1, B안: 본인 시간 P → 잡기 창 T, 미리 외침). 옛 기록은 옛 판정으로 그대로 돈다
    */
   race?: boolean;
+  /**
+   * 멘탈 포커 판(암호화방)에서도 파산한 사람의 패를 다시 섞기에 넣는다(다른 판은 늘 그렇다). 다시 섞기 전에 그 사람 기기가
+   * 패를 열어 주어야 해서, 모두 그렇게 하는 화면일 때만 방이 시작할 때 켠다. 없으면 그 패를 판에서 뺀다(예전 화면)
+   */
+  bankruptBack?: true;
 }
 
 export const STANDARD_ATTACK: AttackValues = {
@@ -200,6 +205,7 @@ export function attackValue(card: OnecardCard, rules: OnecardRules): number {
  *
  * 반응 속도 겨루기(`race`)는 판 번호 o2: `o2-p<인원>h<장 수>a…f…b…e…c…x…t<T>r…j…`(본인 시간 P·`s0`이 없다).
  * 예: 기본 `o2-p4h7a2.3.5.5.7fab20e0c1x1t3000r0j0`. 옛 화면은 o2를 읽지 못해 그 방에 들어오지 못한다
+ * 파산한 사람의 패를 다시 섞기에 넣는 암호화방(`bankruptBack`)만 끝에 `b`가 붙는다. 방이 게임을 시작할 때 정한다
  */
 export function encodeOnecardRules(rules: OnecardRules): string {
   const a = rules.attack;
@@ -211,7 +217,8 @@ export function encodeOnecardRules(rules: OnecardRules): string {
       `f${finish}b${rules.bankruptAt}e${rules.endOnFirst ? 1 : 0}` +
       `c${rules.catchPenalty}x${rules.falseShoutPenalty}` +
       `t${rules.catchWindowMs}` +
-      `r${rules.shoutReward ? 1 : 0}j${rules.jokerColor ? 1 : 0}`
+      `r${rules.shoutReward ? 1 : 0}j${rules.jokerColor ? 1 : 0}` +
+      (rules.bankruptBack ? "b" : "")
     );
   return (
     `o1-p${rules.players}h${rules.handSize}` +
@@ -234,7 +241,7 @@ export function decodeOnecardRules(
   const match = new RegExp(
     race
       ? `^o2-p([2-5])h([57])a${ATTACK}\\.${ATTACK}\\.${ATTACK}\\.${ATTACK}\\.${ATTACK}` +
-          "f([asn])b(0|15|20|24)e([01])c([12])x([012])()t(2000|3000|5000)r([01])j([01])()$"
+          "f([asn])b(0|15|20|24)e([01])c([12])x([012])()t(2000|3000|5000)r([01])j([01])(b)?$"
       : `^o1-p([2-5])h([57])a${ATTACK}\\.${ATTACK}\\.${ATTACK}\\.${ATTACK}\\.${ATTACK}` +
           "f([asn])b(0|15|20|24)e([01])c([12])x([012])w(0|1000|2000)t(2000|3000|5000)r([01])j([01])(s0)?$",
   ).exec(trimmed);
@@ -258,7 +265,7 @@ export function decodeOnecardRules(
     catchMs,
     reward,
     jokerColor,
-    noBoth,
+    last,
   ] = match;
   const finishRule: Record<string, FinishRule> = {
     a: "attack",
@@ -291,8 +298,9 @@ export function decodeOnecardRules(
       catchWindowMs: Number(catchMs) as OnecardRules["catchWindowMs"],
       shoutReward: reward === "1",
       jokerColor: jokerColor === "1",
-      shoutBoth: race || noBoth === undefined,
+      shoutBoth: race || last === undefined,
       ...(race ? { race: true } : {}),
+      ...(race && last ? { bankruptBack: true as const } : {}),
     },
   };
 }
