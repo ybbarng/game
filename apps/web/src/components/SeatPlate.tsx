@@ -5,6 +5,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { shownMoney } from "@/game/shown-money";
 import { cardLabel } from "@/game/terms";
 import { plateRows, type Rect } from "@/layout/compute-layout";
+import type { TagPlace } from "@/layout/status-tags";
 import { cn } from "@/lib/cn";
 import { minusOnly } from "@/lib/signed";
 import { SuitText } from "./SuitText";
@@ -60,8 +61,10 @@ interface SeatPlateProps {
   label?: string;
   /** 자리 번호. 주면 판에 `data-seat`·`data-turn`, 장수에 `data-count`를 단다(화면 시험이 찾는다) */
   seat?: number;
-  /** 연결이 끊겼을 때 보일 글(기본은 컴퓨터가 대신하는지·기다리는지) */
-  offlineLabel?: string;
+  /** 끊김·부정 감지 표를 다는 자리(`statusTags`) */
+  tagPlace?: TagPlace;
+  /** 끊김 표를 짧은 글로 쓴다 */
+  shortTag?: boolean;
   /** 판 틀에 더할 class(예: 파산한 자리를 흐리게) */
   className?: string;
 }
@@ -144,7 +147,8 @@ export function SeatPlate(props: SeatPlateProps) {
       bubble={props.bubble ?? null}
       bubbleDim={props.bubbleDim ?? false}
       {...(props.label ? { label: props.label } : {})}
-      {...(props.offlineLabel ? { offlineLabel: props.offlineLabel } : {})}
+      {...(props.tagPlace ? { tagPlace: props.tagPlace } : {})}
+      shortTag={props.shortTag ?? false}
       className={cn(
         // 줄이 늘어도 이름·장수 줄이 움직이지 않게 위부터 쌓는다. 두 줄뿐인 낮은 내 판만 위아래로 벌린다
         !inline && "justify-start",
@@ -242,16 +246,19 @@ function PointCards({ cards, label }: { cards: Card[]; label: string }) {
 }
 
 /**
- * 자리 판 위아래에 뜨는 표(연결 끊김·부정 감지·말풍선). 판 가운데에 두되, 화면 끝 자리에서 화면 밖으로 나가면
- * 나간 만큼 안쪽으로 옮긴다. 긴 채팅은 화면 폭 안에서 줄을 바꾼다
+ * 자리 판 둘레에 뜨는 표(연결 끊김·부정 감지·말풍선). 위아래에 두면 판 가운데에 맞추되, 화면 끝 자리에서 화면 밖으로
+ * 나가면 나간 만큼 안쪽으로 옮긴다. 긴 채팅은 화면 폭 안에서 줄을 바꾼다
  */
 function PlateTag({
   rect,
+  beside = false,
   className,
   title,
   children,
 }: {
   rect: Rect;
+  /** 판 옆에 둔다(가운데로 맞추지 않는다) */
+  beside?: boolean;
   className: string;
   title?: string;
   children: ReactNode;
@@ -261,6 +268,10 @@ function PlateTag({
     const el = tag.current;
     const stage = el?.parentElement?.offsetParent;
     if (!el || !stage) return;
+    if (beside) {
+      el.style.marginLeft = "";
+      return;
+    }
     const half = el.offsetWidth / 2 + 4;
     const middle = rect.x + rect.w / 2;
     const inside = Math.max(half, Math.min(stage.clientWidth - half, middle));
@@ -269,15 +280,37 @@ function PlateTag({
   return (
     <div
       ref={tag}
+      data-plate-tag
       title={title}
       className={cn(
-        "absolute left-1/2 w-max max-w-[min(14rem,calc(100vw-1rem))] -translate-x-1/2 wrap-anywhere break-keep text-center shadow",
+        "absolute w-max max-w-[min(14rem,calc(100vw-1rem))] wrap-anywhere break-keep text-center shadow",
+        !beside && "left-1/2 -translate-x-1/2",
         className,
       )}
     >
       {children}
     </div>
   );
+}
+
+/** 끊김·부정 감지 표의 자리. 판과의 틈 3px은 `layout/status-tags.ts`의 `TAG_GAP`이다 */
+const TAG_PLACES: Record<TagPlace, string> = {
+  above: "bottom-[calc(100%+3px)]",
+  below: "top-[calc(100%+3px)]",
+  right: "top-0 left-[calc(100%+3px)]",
+  left: "top-0 right-[calc(100%+3px)]",
+  inside: "bottom-0",
+};
+
+/** 끊긴 자리의 표. 짧은 글도 컴퓨터가 두는 자리는 누가 두는지 알린다 */
+function offlineLabel({
+  ended,
+  waiting,
+  shortTag,
+}: Pick<SeatPlateFrameProps, "ended" | "waiting" | "shortTag">): string {
+  if (ended) return "연결 끊김";
+  if (waiting) return shortTag ? "연결 끊김" : "연결 끊김 · 기다리는 중";
+  return shortTag ? "컴퓨터가 대신" : "연결 끊김 · 컴퓨터가 대신";
 }
 
 interface SeatPlateFrameProps {
@@ -298,8 +331,10 @@ interface SeatPlateFrameProps {
   label?: string;
   /** 판 안 내용 배치(기본: 위아래로 벌려 놓기) */
   className?: string;
-  /** 연결이 끊겼을 때 보일 글 */
-  offlineLabel?: string;
+  /** 끊김·부정 감지 표를 다는 자리(기본은 판 위) */
+  tagPlace?: TagPlace;
+  /** 끊김 표를 짧은 글로 쓴다 */
+  shortTag?: boolean;
   /** 자리 번호(`data-seat`)와 차례(`data-turn`) 표시 */
   seat?: number;
   turn?: boolean;
@@ -311,6 +346,11 @@ interface SeatPlateFrameProps {
  */
 export function SeatPlateFrame(props: SeatPlateFrameProps) {
   const { rect } = props;
+  const place = props.tagPlace ?? "above";
+  const beside = place === "right" || place === "left";
+  // 표가 판 아래에 있으면 말풍선을 표 아래로 내린다
+  const bubbleUnderTag =
+    place === "below" && Boolean(props.accused || props.offline);
   return (
     <div
       {...(props.label ? { role: "region", "aria-label": props.label } : {})}
@@ -342,7 +382,11 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
       {props.accused ? (
         <PlateTag
           rect={rect}
-          className="-top-2 -translate-y-full rounded-full bg-rose-600 px-2 py-0.5 font-bold text-[10px]"
+          beside={beside}
+          className={cn(
+            TAG_PLACES[place],
+            "rounded-full bg-rose-600 px-2 py-0.5 font-bold text-[10px]",
+          )}
           title="이 자리에서 규칙 위반이나 조작을 찾았어요"
         >
           ⚠ 부정 감지
@@ -351,7 +395,11 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
         props.offline && (
           <PlateTag
             rect={rect}
-            className="-top-2 -translate-y-full rounded-full bg-rose-600 px-2 py-0.5 font-semibold text-[10px]"
+            beside={beside}
+            className={cn(
+              TAG_PLACES[place],
+              "rounded-full bg-rose-600 px-2 py-0.5 font-semibold text-[10px]",
+            )}
             title={
               props.ended
                 ? "연결이 끊겼어요."
@@ -360,12 +408,7 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
                   : "연결이 끊겨 컴퓨터가 대신 둬요."
             }
           >
-            {props.offlineLabel ??
-              (props.ended
-                ? "연결 끊김"
-                : props.waiting
-                  ? "연결 끊김 · 기다리는 중"
-                  : "연결 끊김 · 컴퓨터가 대신")}
+            {offlineLabel(props)}
           </PlateTag>
         )
       )}
@@ -374,7 +417,8 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
           rect={rect}
           className={cn(
             // 말풍선은 읽기만 하는 글이라 그 아래 카드를 누를 수 있게 둔다
-            "pointer-events-none -bottom-3 translate-y-full rounded-xl px-2 py-0.5 font-bold text-xs transition-opacity",
+            "pointer-events-none translate-y-full rounded-xl px-2 py-0.5 font-bold text-xs transition-opacity",
+            bubbleUnderTag ? "-bottom-7" : "-bottom-3",
             props.bubbleDim
               ? "bg-white/60 text-black/60"
               : "bg-white text-black",

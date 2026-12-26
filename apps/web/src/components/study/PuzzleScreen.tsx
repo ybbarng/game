@@ -2,6 +2,8 @@
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BACK_BUTTON } from "@/components/hit-area";
+import { KeepJosa } from "@/components/KeepJosa";
+import { LiveBox } from "@/components/LiveBox";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
 import { RichText } from "@/components/tutorial/RichText";
@@ -229,6 +231,7 @@ export function PuzzleScreen({
   explain,
   canHint,
   onHint,
+  hintText = null,
   onReveal,
   onRestart,
   onNext,
@@ -259,6 +262,8 @@ export function PuzzleScreen({
   /** 힌트 단추를 보일까(첫 수에서만) */
   canHint: boolean;
   onHint: () => void;
+  /** 「힌트」가 판의 자리 대신 글로 알려 주면 그 글(누르기 전에는 null). 상태 줄 밑에 보인다 */
+  hintText?: string | null;
   onReveal: () => void;
   onRestart: () => void;
   /** 다음 문제. 묶음 끝이면 null */
@@ -326,6 +331,9 @@ export function PuzzleScreen({
                 : undefined
           }
         />
+        <LiveBox className="text-center text-sm text-white/80">
+          {status === "play" && hintText && <KeepJosa text={hintText} />}
+        </LiveBox>
         {stage}
         {status === "solved" && explain.length > 0 && (
           <ul className="w-full list-inside list-disc rounded-xl bg-white/5 p-3 text-sm text-white/85">
