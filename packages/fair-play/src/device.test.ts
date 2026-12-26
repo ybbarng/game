@@ -6,6 +6,7 @@ import {
   network,
   TEST_OWNERS as OWNERS,
 } from "./device-fixture";
+import type { KeyProof } from "./proof";
 import type { Party, RevealReason } from "./protocol";
 
 describe("메시지로 하는 멘탈 포커", () => {
@@ -187,6 +188,86 @@ describe("메시지로 하는 멘탈 포커", () => {
       handed.map(([slot, , , proof]) => [slot, Object.keys(proof ?? {})]),
     ).toEqual(count ? [[4, ["a", "b", "z"]]] : []);
     expect(JSON.stringify(handed).length).toBeLessThan(1_000);
+  });
+
+  /** 1번이 2번에게 자리 4를 넘기며 보낸 것을 `spoil`로 바꿔 2번이 받는다. 2번이 알린 것을 돌려준다 */
+  async function handedOver(spoil: (m: Handover) => Handover) {
+    const passedTo = () => ({ from: 1, to: 2 });
+    const { devices, settle } = network([0, 1, 2], { passedTo });
+    for (const d of devices) {
+      d.start(1, [0, 1, 2], DECK);
+      d.assign(1, OWNERS);
+    }
+    await settle();
+    const [, giver, taker] = devices as [FairDevice, FairDevice, FairDevice];
+    const problems: (number | null)[] = [];
+    taker.on("problem", (_deal, _reason, device) => problems.push(device));
+    (giver as unknown as { sendTo: (m: FairWire) => void }).sendTo = (m) =>
+      taker.receive(m.k === "handover" ? spoil(m) : m, 1);
+    giver.handover(1, [4], 2);
+    await settle();
+    return { taker, problems };
+  }
+  const plusOne = (m: Handover): Handover => ({
+    ...m,
+    keys: m.keys.map(([slot, hex]) => [
+      slot,
+      (BigInt(`0x${hex}`) + 1n).toString(16),
+    ]),
+  });
+
+  it.each([
+    ["배열", [4]],
+    ["글자", "4"],
+  ])("넘겨받은 값의 자리가 %s이면 남기지 않는다", async (_, wrong) => {
+    // 고친 프로그램은 자리 칸에 아무 값이나 실을 수 있다
+    const slot = wrong as unknown as number;
+    const { taker } = await handedOver((m) => ({
+      ...m,
+      keys: m.keys.map(([, hex]) => [slot, hex]),
+      ...(m.proofs ? { proofs: m.proofs.map(([, p]) => [slot, p]) } : {}),
+    }));
+    expect(taker.snapshotAll()[1]?.handed ?? []).toEqual([]);
+  });
+
+  it("읽지 못한 증명과 함께 넘겨받은 값으로 카드가 열리지 않으면, 틀린 증명을 받은 것처럼 넘겨준 1번을 짚는다", async () => {
+    const { problems } = await handedOver((m) => ({
+      ...plusOne(m),
+      ...(m.proofs
+        ? {
+            proofs: m.proofs.map(([slot]): [number, KeyProof] => [
+              slot,
+              { a: 1 } as never,
+            ]),
+          }
+        : {}),
+    }));
+    expect(problems).toEqual([1]);
+  });
+
+  it("맞다고 본 증명이 있으면 뒤에 온 읽지 못한 증명으로 덮지 않는다", async () => {
+    let proven: Handover | null = null;
+    const { taker } = await handedOver((m) => {
+      if (m.proofs) proven = m;
+      return m;
+    });
+    if (!proven) throw new Error("증명이 오지 않았다");
+    const sent: Handover = proven;
+    taker.receive(
+      {
+        ...sent,
+        proofs: (sent.proofs ?? []).map(([slot]): [number, KeyProof] => [
+          slot,
+          { a: 1 } as never,
+        ]),
+      },
+      1,
+    );
+    await taker.idle();
+    const handed = taker.snapshotAll()[1]?.handed ?? [];
+    expect(handed.map(([slot, , , proof]) => [slot, proof])).toEqual(
+      (sent.proofs ?? []).map(([slot, proof]) => [slot, proof]),
+    );
   });
 
   describe("열쇠 증명: 카드가 열리지 않으면 누가 틀린 열쇠를 냈는지 짚는다", () => {
