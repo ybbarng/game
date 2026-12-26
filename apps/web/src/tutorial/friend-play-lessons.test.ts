@@ -21,6 +21,7 @@ import {
   seatOf,
   winningSeat,
 } from "./end-scenes-suite";
+import { winsNow } from "./endgame-ideas-suite";
 import { exampleRecord, playedOut } from "./endgame-lessons";
 import { type EndState, type Move, movesOf } from "./endgame-solver-suite";
 import {
@@ -116,6 +117,12 @@ describe("쪽이 말하는 자리와 판이 같다", () => {
         expect(scene.answer).toMatch(/[AKQJ]$|10$/);
         expect(scene.answer).not.toBe(mighty);
         expect(first?.winner).toBe(round.declarer);
+        break;
+      // 야당이 이기고 있고 마이티로만 이길 수 있는데 아낀다
+      case "save":
+        expect(s.ruling[winningSeat(s)]).toBe(false);
+        expect(winsNow(s).map(moveKey)).toEqual([mighty]);
+        expect(scene.answer).not.toBe(mighty);
         break;
       // 야당이 이기고 있고 마이티로 이긴다
       case "spend":
@@ -281,7 +288,7 @@ describe("풀이 글", () => {
         expect(winningSeat(s), text).toBe(seatOf(who as string));
         seen++;
       }
-    expect(seen).toBe(3);
+    expect(seen).toBe(4);
   });
 
   it("설명은 한 쪽에 다섯 문단을 넘지 않고, 모든 글은 해요체 마침표 문장이다", () => {
@@ -343,8 +350,8 @@ describe("지름길", () => {
     );
     const intro = STEPS[first - 1];
     if (intro?.kind !== "explain") throw new Error("섞인 문제 앞 설명이 없다");
-    expect(intro.body.join(" ")).toContain("이어지는 다섯 문제는");
-    expect(at).toHaveLength(5);
+    expect(intro.body.join(" ")).toContain("이어지는 여섯 문제는");
+    expect(at).toHaveLength(6);
     expect(intro.body.join(" ")).not.toMatch(/아끼|싣|넘기|♠|♥|◆|♣/);
   });
 });

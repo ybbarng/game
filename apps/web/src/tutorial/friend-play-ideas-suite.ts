@@ -68,6 +68,14 @@ const BLIND: Record<FriendConcept, (s: EndState) => Move[] | null> = {
     const mighty = friendCard(s);
     return mighty.length > 0 ? mighty : null;
   },
+  // 프렌드 카드로만 이길 수 있으면 늘 지금 이긴다
+  save: (s) => {
+    if (leading(s) || s.ruling[holderOf(s)]) return null;
+    const wins = winsNow(s);
+    return wins.length > 0 && wins.every((m) => m.card === mightyIn(s))
+      ? wins
+      : null;
+  },
   // 프렌드 카드를 늘 아낀다
   spend: (s) => {
     if (leading(s) || s.ruling[holderOf(s)] || friendCard(s).length === 0)
