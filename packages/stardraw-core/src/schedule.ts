@@ -72,6 +72,9 @@ export function checkScheduleEntry(entry: ScheduleEntry): string | null {
   ) {
     return "마감 여유는 0 이상, 회차 길이보다 작은 정수여야 합니다.";
   }
+  // 기록 바이트(`writeScheduleEntry`)에 4바이트로 들어간다
+  if (fromRound > 0xffffffff || length > 0xffffffff)
+    return "fromRound와 회차 길이는 2^32보다 작아야 합니다.";
   if (!Number.isInteger(powTarget) || powTarget < 1 || powTarget > 0xffffffff) {
     return "작업 증명 목표값은 1~2^32-1 정수여야 합니다.";
   }
@@ -104,8 +107,11 @@ function checkPhaseAfter(
   return null;
 }
 
+/** 처음 일정표가 규칙에 맞는지. 받은 파일을 그대로 넘기므로 모양이 틀려도 던지지 않고 까닭을 돌려준다 */
 export function checkSchedule(schedule: Schedule): string | null {
-  if (!Number.isInteger(schedule.epoch) || schedule.epoch < 0)
+  if (!Array.isArray(schedule?.entries) || schedule.entries.some((e) => !e))
+    return "일정표의 모양이 맞지 않습니다.";
+  if (!Number.isSafeInteger(schedule.epoch) || schedule.epoch < 0)
     return "epoch는 0 이상 정수여야 합니다.";
   const first = schedule.entries[0];
   if (first?.fromRound !== 1) return "첫 줄은 1회차부터여야 합니다.";

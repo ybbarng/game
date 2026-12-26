@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  checkSchedule,
   encodeRegistration,
   encodeTicket,
   findGitHubLedger,
@@ -10,6 +11,7 @@ import {
   type PublicLedger,
   parseGenesisAnchorFile,
   recordHash,
+  type Schedule,
   STARDRAW_ANCHOR_REPO,
   toHex,
 } from "@game/stardraw-core";
@@ -106,7 +108,12 @@ export async function resolveSource(
  */
 export function compareLedgers(a: PublicLedger, b: PublicLedger): string[] {
   const out: string[] = [];
-  if (toHex(genesisHash(a.genesis)) !== toHex(genesisHash(b.genesis))) {
+  // 규칙에 맞지 않는 일정표는 해시를 만들 수 없어 글로 견준다
+  const start = (genesis: Schedule) =>
+    checkSchedule(genesis) === null
+      ? toHex(genesisHash(genesis))
+      : JSON.stringify(genesis);
+  if (start(a.genesis) !== start(b.genesis)) {
     out.push("처음 일정표가 다릅니다");
     return out;
   }

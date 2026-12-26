@@ -95,12 +95,24 @@ describe("별 따기 기술 쪽 낱말", () => {
   });
 
   it("규칙 확인이 돌려주거나 던지는 글은 합니다체 문장이고 마침표로 끝난다", () => {
+    const direct =
+      /(?:return|throw new \w+\()\s*(["`])((?:(?!\1)[\s\S])*[가-힣](?:(?!\1)[\s\S])*)\1/g;
+    // `return 조건 ? "…" : "…";`의 두 갈래. 문장 안에 끼우는 낱말(「관인」, 「정식」)은 뺀다
+    const branch =
+      /\s[?:]\s+(["`])((?:(?!\1)[\s\S])*[가-힣](?:(?!\1)[\s\S])*)\1/g;
+    const returned = (src: string) => [
+      ...[...src.matchAll(direct)].map((m) => m[2] ?? ""),
+      ...[...src.matchAll(/\breturn\s([^;]*);/g)]
+        .flatMap((m) => [...(m[1] ?? "").matchAll(branch)])
+        .map((m) => m[2] ?? "")
+        .filter((text) => text.includes(" ")),
+    ];
+    expect(returned('return a > b ? "너무 큽니다" : `못 씁니다`;')).toEqual([
+      "너무 큽니다",
+      "못 씁니다",
+    ]);
     const texts = Object.entries(CORE_RULES).flatMap(([path, src]) =>
-      [
-        ...src.matchAll(
-          /(?:return|throw new \w+\()\s*(["`])((?:(?!\1)[\s\S])*[가-힣](?:(?!\1)[\s\S])*)\1/g,
-        ),
-      ].map((m) => ({ file: path.split("/").at(-1), text: m[2] ?? "" })),
+      returned(src).map((text) => ({ file: path.split("/").at(-1), text })),
     );
     expect(texts.length).toBeGreaterThan(80);
     // 문장이 아닌 글: 운영 기록 요약(`describe`)과 서버가 화면에 바로 보이는 마감 알림(해요체)
@@ -121,6 +133,7 @@ describe("별 따기 기술 쪽 낱말", () => {
       [/^등록 /, "registration"],
       [/^(별명 |\$\{label\})/, "nickname"],
       [/^소속 증서/, "qualification"],
+      [/^처음 일정표: 앵커/, "anchor-genesis"],
       [/앵커/, "anchor"],
       [/기록 해시|회차 번호가|기록 형식/, "chain"],
       [/작업 증명/, "pow"],

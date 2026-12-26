@@ -196,13 +196,20 @@ export function LedgerCheck() {
                 data-check-warn={w.id}
                 className="rounded-lg border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-amber-100"
               >
-                주의: {w.label}
-                {w.detail ? ` — ${w.detail}` : ""}
+                <span data-check-text>
+                  주의: <KeepName text={w.label} />
+                </span>
+                {w.detail && (
+                  <span data-check-text>
+                    {" — "}
+                    <KeepJosa text={w.detail} />
+                  </span>
+                )}
               </p>
             ))}
           <p className="text-white/65">
             {result.source === "server"
-              ? `서버 ${result.mode === "trial" ? "시험" : "정식"} 장부`
+              ? `서버 ${result.stopped ? "" : result.mode === "trial" ? "시험 " : "정식 "}장부`
               : "이 기기의 연습 장부"}{" "}
             · 닫힌 회차 {result.rounds}개 · 예측서 {result.tickets}장 · 열쇠
             등록 {result.registrations}개
@@ -242,7 +249,8 @@ export function LedgerCheck() {
                   <span data-check-text>
                     <KeepName text={item.label} />
                   </span>
-                  {item.detail && (
+                  {/* 주의의 덧말은 위 상자에 이미 있다 */}
+                  {item.detail && item.status !== "warn" && (
                     <span className="text-white/55 text-xs" data-check-text>
                       <KeepJosa text={item.detail} />
                     </span>

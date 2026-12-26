@@ -13,7 +13,7 @@ import {
   earlySealPath,
   fetchFailure,
   ledgerId,
-  type PublicSealFile,
+  MALFORMED,
   parseSealFile,
   rawFile,
   type Schedule,
@@ -37,13 +37,14 @@ const FILE = /^(\d{6})(?:\.\d+)?\.json$/;
 
 /** `--evidence` 폴더를 증거 원천으로 */
 export function folderEarlySealSource(dir: string): EarlySealSource {
-  const byRound = new Map<number, PublicSealFile[]>();
+  const byRound = new Map<number, Awaited<ReturnType<EarlySealSource>>>();
   for (const name of readdirSync(dir)) {
     const m = FILE.exec(name);
     if (!m) continue;
     const round = Number(m[1]);
-    const file = parseSealFile(readFileSync(join(dir, name), "utf8"), round);
-    if (file) byRound.set(round, [...(byRound.get(round) ?? []), file]);
+    const file =
+      parseSealFile(readFileSync(join(dir, name), "utf8"), round) ?? MALFORMED;
+    byRound.set(round, [...(byRound.get(round) ?? []), file]);
   }
   return async (round) => byRound.get(round) ?? [];
 }

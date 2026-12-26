@@ -12,6 +12,7 @@ import {
   makeLightFile,
   roundSummary,
   sameSummary,
+  surveyLightFiles,
   twinCount,
 } from "./light";
 import { emptyWinners, encodeRecord, type RoundRecord } from "./record";
@@ -208,6 +209,22 @@ describe("가벼운 기록 파일", () => {
     await expect(
       loadLightFiles("https://x", server(new Map()), 1, 3),
     ).rejects.toBeInstanceOf(LightMissing);
+  });
+
+  it("전체 검사용(surveyLightFiles): 한 회차를 못 써도 끝까지 받고 회차마다 까닭을 돌려준다", async () => {
+    const files = new Map<string, unknown>([
+      [lightFilePath(1), lightOf(1)],
+      [lightFilePath(3), lightOf(4)],
+    ]);
+    const base = server(files);
+    const f = (async (input: string | URL | Request) =>
+      String(input).endsWith(lightFilePath(4))
+        ? new Response("", { status: 400 })
+        : base(input)) as typeof fetch;
+    const got = await surveyLightFiles("https://x", f, 4);
+    expect(got.map((g) => ("why" in g ? g.why : g.light.record.round))).toEqual(
+      [1, "missing", "malformed", "unreachable"],
+    );
   });
 
   it("다른 회차를 담은 파일은 거절", async () => {

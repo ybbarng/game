@@ -1,4 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { earlySealPath, ledgerId, type Schedule } from "@game/stardraw-core";
@@ -74,10 +80,14 @@ describe("추첨 전 봉인 증거 모으기(watch)", () => {
     // 증거 폴더로 읽으면 회차마다 받아 둔 파일이 나온다
     const source = folderEarlySealSource(out);
     const times = (await source(4)).map((f) =>
-      f === "unknown" ? f : f.loggedAt,
+      typeof f === "string" ? f : f.loggedAt,
     );
     expect(times.sort()).toEqual([0, 1793327710]);
     expect(await source(9)).toEqual([]);
+
+    // 읽을 수 없게 된 파일은 없는 것으로 넘기지 않는다
+    writeFileSync(join(out, "000008.json"), "{");
+    expect(await folderEarlySealSource(out)(8)).toEqual(["malformed"]);
   });
 });
 

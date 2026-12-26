@@ -47,6 +47,25 @@ test(
     expect(words.checked).toBeGreaterThan(10);
     expect(words.broken).toEqual([]);
     // 서버 장부의 실패 설명에는 빈칸 없는 64자 해시가 든다. 이 빌드에는 서버 장부가 없어 설명 글만 그 꼴로 바꿔 잰다
+    // 앵커 저장소를 보는 서버 장부에서만 나오는 덧말도 같다(가장 긴 꼴)
+    for (const anchorText of [
+      "앵커 저장소에서 처음 일정표를 받지 못했습니다",
+      "10개 가운데 2개 확인 / 중간에 빠진 기록: 2회차, 3회차 / 기록 없음: 5회차, 6회차, 7회차, 8회차, 9회차 외 1개",
+    ]) {
+      await result
+        .locator("[data-check-item='anchor'] [data-check-text]")
+        .last()
+        .evaluate((el, text) => {
+          el.textContent = text;
+        }, anchorText);
+      expect(
+        (
+          await brokenWords(
+            result.locator("[data-check-item='anchor'] [data-check-text]"),
+          )
+        ).broken,
+      ).toEqual([]);
+    }
     const long = `계산 ${"0f".repeat(32)}, 파일 ${"1e".repeat(32)}`;
     const detail = result.locator("[data-check-text]").last();
     const before = await detail.evaluate((el) => el.innerHTML);

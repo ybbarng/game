@@ -3,17 +3,15 @@ import {
   type CheckResult,
   checkItemsFrom,
   checkPublicLedger,
-  directorHistory,
-  operationsView,
-  qualificationSummary,
   type RoundRecord,
   STARDRAW_ANCHOR_REPO,
   TIMESTAMP_LABEL,
   type Ticket,
   type TsaAuthority,
-  toHex,
   type VerifyReport,
+  VOID_ROUNDS_LABEL,
   voidRoundsItem,
+  walkedLedger,
   withQualDetail,
 } from "@game/stardraw-core";
 
@@ -23,9 +21,9 @@ export type { CheckItem, CheckStatus } from "@game/stardraw-core";
 
 /** 검사 결과 + 마지막 drand 회차(관측 기록 화면에서 옮겨 왔다, docs/36 11-47) */
 export type LedgerCheckResult = CheckResult & {
-  /** 무효가 아닌 마지막 회차가 쓴 drand 회차. 그런 회차가 없으면 null */
+  /** 무효가 아닌 마지막 회차가 쓴 drand 회차. 그런 회차가 없거나 장부를 따라가지 않았으면 null */
   latestDrand: number | null;
-  /** 별 45개가 고르게 빛나는지의 카이제곱 값(자유도 44, 무효가 아닌 회차 전체). 그런 회차가 없으면 null. 관측 기록 화면에서 옮겨 왔다 */
+  /** 별 45개가 고르게 빛나는지의 카이제곱 값(자유도 44, 무효가 아닌 회차 전체). 그런 회차가 없거나 장부를 따라가지 않았으면 null. 관측 기록 화면에서 옮겨 왔다 */
   chi2: number | null;
 };
 
@@ -82,12 +80,17 @@ export async function checkServerLedger(
     anchorRepo:
       options.anchorRepo === undefined ? ANCHOR_REPO : options.anchorRepo,
   });
-  return {
-    ...result,
-    latestDrand: latestDrandRound(ledger.records),
-    chi2: ledgerChiSquare(ledger.records),
-  };
+  return { ...result, ...drawFigures(result, ledger.records) };
 }
+
+/** 장부를 따라가지 않았으면 기록의 drand 순번·번호도 확인한 값이 아니라 비운다 */
+const drawFigures = (
+  { stopped }: { stopped: boolean },
+  records: readonly RoundRecord[],
+) => ({
+  latestDrand: stopped ? null : latestDrandRound(records),
+  chi2: stopped ? null : ledgerChiSquare(records),
+});
 
 /** 이 기기의 연습 장부를 검사한다(서버 주소가 없는 빌드) */
 export async function checkPracticeLedger(ledger: {
@@ -102,17 +105,21 @@ export async function checkPracticeLedger(ledger: {
     record,
     tickets: ledger.ticketsOf(record.round),
   }));
-  const qualification = qualificationSummary(report, closed.length);
+  const records = closed.map((c) => c.record);
+  const walked = walkedLedger(report, closed.length, () => "practice");
+  const noAnchor = "연습 장부는 이 기기 안에서만 돌아 앵커를 남기지 않습니다";
   const items = withQualDetail(
     checkItemsFrom(
       report,
       [
         // 연습 장부는 drand가 가짜이고 앵커가 없어 있었을 결과·추첨 전 증거는 보지 않는다
-        await voidRoundsItem(
-          closed.map((c) => c.record),
-          closed.map((c) => c.tickets),
-          report.schedule,
-        ),
+        report.stopped
+          ? { id: "void-rounds", label: VOID_ROUNDS_LABEL, status: "skip" }
+          : await voidRoundsItem(
+              records,
+              closed.map((c) => c.tickets),
+              report.schedule,
+            ),
         {
           id: "timestamp",
           label: TIMESTAMP_LABEL,
@@ -122,28 +129,23 @@ export async function checkPracticeLedger(ledger: {
       ],
       {
         drand: "연습 장부는 기기 안에서 만든 가짜 난수라 drand 서명이 없습니다",
-        anchor: "연습 장부는 이 기기 안에서만 돌아 앵커를 남기지 않습니다",
+        "anchor-genesis": noAnchor,
+        anchor: noAnchor,
       },
     ),
-    qualification,
+    walked.qualification,
   );
   return {
     source: "practice",
-    mode: "practice",
     rounds: closed.length,
     // 기록의 수로 센다(연습 장부는 오래된 회차의 연습 참가자 응모권·등록을 지운다)
     tickets: closed.reduce((n, c) => n + c.record.count, 0),
     registrations: closed.reduce((n, c) => n + c.record.registrationCount, 0),
     powChecked: report.powChecked,
-    head: toHex(report.head),
     items,
-    stopped: report.stopped,
     problems: report.problems,
     skipped: report.skipped,
-    directors: directorHistory(report.operations),
-    operations: operationsView(report.operations, closed.length, report.head),
-    qualification,
-    latestDrand: latestDrandRound(closed.map((c) => c.record)),
-    chi2: ledgerChiSquare(closed.map((c) => c.record)),
+    ...walked,
+    ...drawFigures(report, records),
   };
 }

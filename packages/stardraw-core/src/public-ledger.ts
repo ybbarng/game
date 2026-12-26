@@ -35,15 +35,17 @@ import {
   FOCUS_API_CALLS,
   type GitHubWitness,
   githubWitness,
+  MALFORMED,
+  type Malformed,
   requiresEarlySeal,
   UNKNOWN,
   type Unknown,
 } from "./early-seal";
 import {
-  LightMissing,
-  loadLightFiles,
+  type LightOutcome,
   roundSummary,
   sameSummary,
+  surveyLightFiles,
 } from "./light";
 import {
   type DirectorHistoryLine,
@@ -61,7 +63,8 @@ import {
 import { decodeRecord, type RoundRecord, recordHash } from "./record";
 import { decodeRegistration, type KeyRegistration } from "./registration";
 import { isVoidRound, sealDigest } from "./round";
-import { phaseOf, roundTimes, type Schedule } from "./schedule";
+import { roundList } from "./round-list";
+import { checkSchedule, phaseOf, roundTimes, type Schedule } from "./schedule";
 import { DEFAULT_WEBAUTHN_POLICY } from "./signature";
 import { decodeTicket, type Ticket, ticketId } from "./ticket";
 import {
@@ -72,7 +75,7 @@ import {
   verifyTsaProof,
 } from "./tsa";
 import {
-  type AnchorCounts,
+  type AnchorRounds,
   type LedgerItem,
   type LedgerProblem,
   type Problem,
@@ -108,26 +111,62 @@ export interface CheckItem {
   detail?: string;
 }
 
-export interface CheckResult {
-  source: "server" | "practice";
+/** 처음 일정표부터 장부를 따라가며 구한 값 */
+export interface WalkedLedger {
+  stopped: false;
   /** 서버 장부의 종류(시험/정식). 연습 장부는 practice */
   mode: "trial" | "live" | "practice";
-  rounds: number;
-  tickets: number;
-  registrations: number;
-  powChecked: number;
   head: string;
-  items: CheckItem[];
-  /** 처음 일정표가 규칙에 맞지 않아 회차를 하나도 확인하지 않았다 */
-  stopped: boolean;
-  problems: LedgerProblem[];
-  skipped: string[];
   /** 국장 열쇠 내력(지정·빼기·취소, docs/36 11-12). 서버 설정으로 몰래 바꿔도 여기 드러난다 */
   directors: DirectorHistoryLine[];
   /** 운영 기록·소속·국장 열쇠 */
   operations: OperationsView;
   /** 자격 기간마다 발급 수와 응모권에 쓰인 서로 다른 자격 수(docs/36 11-13) */
   qualification: QualificationSummary[];
+}
+
+/**
+ * 처음 일정표가 규칙에 맞지 않아 장부를 따라가지 않았다. 따라가야 나오는 값은 구하지 못했으므로 모두 null이다.
+ * 회차 파일끼리만 견주는 항목(봉인 파일·가벼운 기록)은 이때도 본다
+ */
+export type StoppedLedger = { stopped: true } & {
+  [K in Exclude<keyof WalkedLedger, "stopped">]: null;
+};
+
+export type CheckResult = {
+  source: "server" | "practice";
+  rounds: number;
+  tickets: number;
+  registrations: number;
+  powChecked: number;
+  items: CheckItem[];
+  problems: LedgerProblem[];
+  skipped: string[];
+} & (WalkedLedger | StoppedLedger);
+
+/** 검사 보고에서 장부를 따라가며 구한 값을 뽑는다 */
+export function walkedLedger(
+  report: VerifyReport,
+  records: number,
+  mode: (schedule: Schedule) => WalkedLedger["mode"],
+): WalkedLedger | StoppedLedger {
+  return report.stopped
+    ? {
+        stopped: true,
+        mode: null,
+        head: null,
+        directors: null,
+        operations: null,
+        qualification: null,
+      }
+    : {
+        stopped: false,
+        mode: mode(report.schedule),
+        head: toHex(report.head),
+        directors: directorHistory(report.operations),
+        operations: operationsView(report.operations, records, report.head),
+        qualification: qualificationSummary(report, records),
+      };
 }
 
 export interface QualificationSummary extends QualPeriodView {
@@ -460,7 +499,8 @@ export async function loadPublicLedger(
 
 /** 장부 검사 항목의 이름(보이는 차례). 문제가 어느 항목인지는 문제를 내는 자리(verify.ts)가 정한다 */
 const LEDGER_ITEMS: Record<LedgerItem, string> = {
-  anchor: "앵커 저장소(다시 시작하지 않음·기록 해시)",
+  "anchor-genesis": "앵커의 처음 일정표",
+  anchor: "앵커의 기록 해시",
   genesis: "처음 일정표",
   chain: "기록 사슬",
   registration: "열쇠 등록",
@@ -477,69 +517,78 @@ const LEDGER_ITEMS: Record<LedgerItem, string> = {
   "seal-time": "봉인 시각 증거",
 };
 
-/** 처음 일정표가 틀려 검사가 거기서 끝났을 때, 보지 않은 항목에 적는 까닭 */
-const STOPPED = "처음 일정표가 규칙에 맞지 않습니다";
+type ItemState = Pick<CheckItem, "status" | "detail">;
+const skipped = (detail: string): ItemState => ({ status: "skip", detail });
 
-/** 앵커와 견주지 못한 것의 이름을 이만큼까지만 적는다 */
-const ANCHOR_NAMES = 5;
-const anchorNames = (rounds: readonly number[]) => {
-  const names = rounds
-    .slice(0, ANCHOR_NAMES)
-    .map((r) => (r === 0 ? "처음 일정표" : `${r}회차`));
-  const more = rounds.length - names.length;
-  return `${names.join(", ")}${more > 0 ? ` 외 ${more}개` : ""}`;
-};
+const NO_ANCHOR = "앵커 저장소를 정하지 않았습니다";
 
-/** 앵커 항목에서 어긋난 것이 없을 때: 하나도 견주지 못했으면 건너뜀, 일부만 견줬으면 통과에 나머지를 적는다 */
-function anchorState({
-  compared,
-  missing,
-  unreachable,
-}: AnchorCounts): Pick<CheckItem, "status" | "detail"> {
-  if (compared === 0 && unreachable.length === 0)
-    return {
-      status: "skip",
-      detail:
-        missing.length > 0
-          ? "앵커 저장소에 이 장부의 기록이 아직 없습니다"
-          : "앵커 저장소를 정하지 않았습니다",
-    };
-  if (compared === 0 && missing.length === 0)
-    return {
-      status: "skip",
-      detail: "앵커 저장소에서 기록을 받지 못했습니다",
-    };
+/** 앵커의 처음 일정표가 어긋나지 않았을 때의 상태. 견주지 못했으면 건너뜀 */
+function anchorGenesisState(
+  anchor: VerifyReport["anchors"]["genesis"],
+): ItemState {
+  if (!anchor) return skipped(NO_ANCHOR);
+  if (anchor.match === null)
+    return skipped("앵커 저장소에 처음 일정표가 아직 없습니다");
+  if (anchor.match === "unreachable")
+    return skipped("앵커 저장소에서 처음 일정표를 받지 못했습니다");
+  return { status: "pass" };
+}
+
+/**
+ * 앵커의 기록 해시가 어긋나지 않았을 때의 상태: 하나도 견주지 못했으면 건너뜀, 일부만 견줬으면 통과에 나머지를 적는다.
+ * 뒤 회차는 올라와 있는데 앞 회차가 없으면 빠진 것이라 주의로 올린다(끝의 몇 회차는 아직 오르지 않았을 수 있다)
+ */
+function anchorState(anchor: AnchorRounds | null): ItemState {
+  if (!anchor) return skipped(NO_ANCHOR);
+  const { compared, missing, unreachable } = anchor;
+  const total = compared.length + missing.length + unreachable.length;
+  if (total === 0) return skipped("닫힌 회차가 없습니다");
+  if (missing.length === total)
+    return skipped("앵커 저장소에 이 장부의 기록이 아직 없습니다");
+  if (unreachable.length === total)
+    return skipped("앵커 저장소에서 기록을 받지 못했습니다");
+  const last = compared.at(-1) ?? 0;
+  const gaps = missing.filter((r) => r < last);
+  const tail = missing.filter((r) => r > last);
+  const list = (label: string, rounds: number[]) =>
+    rounds.length > 0 ? [`${label}: ${roundList(rounds, "회차")}`] : [];
   const rest = [
-    ...(missing.length > 0 ? [`기록 없음: ${anchorNames(missing)}`] : []),
-    ...(unreachable.length > 0
-      ? [`받지 못함: ${anchorNames(unreachable)}`]
-      : []),
+    ...list("중간에 빠진 기록", gaps),
+    ...list("기록 없음", tail),
+    ...list("받지 못함", unreachable),
   ];
-  if (compared === 0) return { status: "skip", detail: rest.join(" / ") };
+  if (compared.length === 0) return skipped(rest.join(" / "));
   if (rest.length === 0) return { status: "pass" };
-  const total = compared + missing.length + unreachable.length;
   return {
-    status: "pass",
-    detail: [`${total}개 가운데 ${compared}개 확인`, ...rest].join(" / "),
+    status: gaps.length > 0 ? "warn" : "pass",
+    detail: [`${total}개 가운데 ${compared.length}개 확인`, ...rest].join(
+      " / ",
+    ),
   };
 }
 
 /** 통과한 항목에 적는 덧말: 실제로 계산한 작업 증명 수, 지운 회차에서 남긴 것만 본 수 */
 function passDetail(id: LedgerItem, report: VerifyReport): string | null {
   const { rounds, tickets, registrations } = report.pruned;
+  const keptTickets =
+    rounds > 0
+      ? `예측서를 지운 지난 회차 ${rounds}개는 남긴 예측서 ${tickets}장만 확인`
+      : null;
   switch (id) {
     case "pow":
-      return `${report.powChecked}장 계산${report.powUnchecked > 0 ? `, ${report.powUnchecked}장은 표본 밖` : ""}`;
+      return [
+        `${report.powChecked}장 계산${report.powUnchecked > 0 ? `, ${report.powUnchecked}장은 표본 밖` : ""}`,
+        ...(keptTickets ? [keptTickets] : []),
+      ].join(" / ");
     case "registration":
       return rounds > 0
         ? `등록을 지운 지난 회차 ${rounds}개는 남긴 등록 ${registrations}개만 확인`
         : null;
+    case "qualification":
     case "ticket":
     case "merkle":
     case "draw":
-      return rounds > 0
-        ? `예측서를 지운 지난 회차 ${rounds}개는 남긴 예측서 ${tickets}장만 확인`
-        : null;
+      return keptTickets;
     default:
       return null;
   }
@@ -558,7 +607,7 @@ export function checkItemsFrom(
     string,
   ][]) {
     const found = problems.filter((p) => p.item === id);
-    const skip = report.stopped ? STOPPED : skips[id];
+    const skip = skips[id];
     if (found.length > 0)
       items.push({
         id,
@@ -568,9 +617,13 @@ export function checkItemsFrom(
       });
     // 봉인 시각은 extra의 토큰 항목이 보므로 여기서 통과로 적지 않는다
     else if (id === "seal-time") continue;
-    else if (skip) items.push({ id, label, status: "skip", detail: skip });
+    // 처음 일정표가 틀려 보지 않은 항목. 까닭은 실패한 「처음 일정표」에 한 번만 적는다
+    else if (report.stopped) items.push({ id, label, status: "skip" });
+    else if (skip) items.push({ id, label, ...skipped(skip) });
+    else if (id === "anchor-genesis")
+      items.push({ id, label, ...anchorGenesisState(report.anchors.genesis) });
     else if (id === "anchor")
-      items.push({ id, label, ...anchorState(report.anchors) });
+      items.push({ id, label, ...anchorState(report.anchors.rounds) });
     else {
       const detail = passDetail(id, report);
       items.push({ id, label, status: "pass", ...(detail ? { detail } : {}) });
@@ -605,8 +658,10 @@ export async function checkPublicLedger(
   const github =
     options.github === null || !anchorRepo ? null : (options.github ?? {});
   const scope = github?.scope ?? "focus";
+  // 처음 일정표가 틀리면 장부 id를 정하지 못해 앵커 저장소에서 볼 것도 없다
+  const followable = checkSchedule(genesis) === null;
   const witness =
-    github && anchorRepo
+    github && anchorRepo && followable
       ? githubWitness({
           repo: anchorRepo,
           ledger: ledgerId(genesis),
@@ -643,7 +698,7 @@ export async function checkPublicLedger(
     webauthnPolicy: DEFAULT_WEBAUTHN_POLICY,
     ...(options.mine ? { mine: options.mine } : {}),
     // 바깥 앵커(GitHub): 장부를 다시 시작하지 않았는지(main의 genesis.txt), 회차 기록 해시가 같은지
-    ...(anchorRepo
+    ...(anchorRepo && followable
       ? {
           genesisAnchorVerifier: githubGenesisVerifier({
             repo: anchorRepo,
@@ -677,12 +732,7 @@ export async function checkPublicLedger(
     check: () => Promise<CheckItem[]>,
   ): Promise<CheckItem[]> =>
     report.stopped
-      ? labels.map(([id, label]) => ({
-          id,
-          label,
-          status: "skip",
-          detail: STOPPED,
-        }))
+      ? labels.map(([id, label]) => ({ id, label, status: "skip" }))
       : check();
   const extra: CheckItem[] = [
     sealProblems.length > 0
@@ -729,41 +779,41 @@ export async function checkPublicLedger(
       ],
     )),
     await lightItem(options.base, f, records, tickets),
-    ...(witness
+    ...(github
       ? await unlessStopped(
           [
             ["early-seal", EARLY_SEAL_LABEL],
             ["github-activity", ACTIVITY_LABEL],
           ],
-          () =>
-            earlySealItems(records, seals, report.schedule, {
-              witness,
-              scope,
-              ...(github?.now !== undefined ? { now: github.now } : {}),
-            }),
+          async () =>
+            witness
+              ? earlySealItems(records, seals, report.schedule, {
+                  witness,
+                  scope,
+                  ...(github.now !== undefined ? { now: github.now } : {}),
+                })
+              : [],
         )
       : []),
   ];
   const nowRound = Math.max(1, records.length);
+  const walked = walkedLedger(report, records.length, (schedule) =>
+    phaseOf(schedule, nowRound) === "trial" ? "trial" : "live",
+  );
   return {
     source: "server",
-    mode: phaseOf(report.schedule, nowRound) === "trial" ? "trial" : "live",
     rounds: records.length,
     tickets: tickets.reduce((n, t) => n + t.length, 0),
     registrations: registrations.reduce((n, r) => n + r.length, 0),
     powChecked: report.powChecked,
-    head: toHex(report.head),
     items: withQualDetail(
       checkItemsFrom(report, extra, {}),
-      qualificationSummary(report, records.length),
+      walked.qualification,
     ),
-    stopped: report.stopped,
     problems: report.problems,
     // 봉인 시각은 아래 「바깥 증명」 항목(timestampItem)이 seals의 토큰으로 따로 본다
     skipped: report.skipped.filter((s) => !s.endsWith(ROOT_LOG_SKIPPED)),
-    directors: directorHistory(report.operations),
-    operations: operationsView(report.operations, records.length, report.head),
-    qualification: qualificationSummary(report, records.length),
+    ...walked,
     ledger,
   };
 }
@@ -802,11 +852,12 @@ export const VOID_ROUNDS_LABEL =
 
 /**
  * 추첨 전에 공개된 봉인 파일을 찾는 곳(docs/36 11-20). 그 회차에서 찾은 파일을 모두 돌려준다(없으면 빈 목록).
- * 앵커 저장소의 추첨 전 봉인 사본, 터미널 검사기가 받아 둔 증거 폴더 등. 받지 못한 자리가 있으면 `UNKNOWN`을 함께 돌려준다
+ * 앵커 저장소의 추첨 전 봉인 사본, 터미널 검사기가 받아 둔 증거 폴더 등.
+ * 받지 못한 자리가 있으면 `UNKNOWN`을, 받았지만 읽을 수 없는 파일이 있으면 `MALFORMED`를 함께 돌려준다
  */
 export type EarlySealSource = (
   round: number,
-) => Promise<(PublicSealFile | Unknown)[]>;
+) => Promise<(PublicSealFile | Unknown | Malformed)[]>;
 
 /** 앵커 저장소의 추첨 전 봉인 사본(`early-seals/`). 브랜치는 main, trial 순으로 본다 */
 export function githubEarlySealSource(opts: {
@@ -817,7 +868,7 @@ export function githubEarlySealSource(opts: {
   const ledger = ledgerId(opts.genesis);
   const f = opts.fetchFn ?? ((...args) => fetch(...args));
   return async (round) => {
-    const found: (PublicSealFile | Unknown)[] = [];
+    const found: Awaited<ReturnType<EarlySealSource>> = [];
     for (const branch of [GENESIS_ANCHOR_BRANCH, "trial"]) {
       const raw = await rawFile(
         f,
@@ -826,9 +877,11 @@ export function githubEarlySealSource(opts: {
         earlySealPath(ledger, round),
       );
       if (raw === "missing") continue;
-      const file =
-        raw === "unreachable" ? UNKNOWN : parseSealFile(raw.text, round);
-      if (file) found.push(file);
+      found.push(
+        raw === "unreachable"
+          ? UNKNOWN
+          : (parseSealFile(raw.text, round) ?? MALFORMED),
+      );
     }
     return found;
   };
@@ -907,32 +960,41 @@ export async function voidRoundsItem(
   const unsure: number[] = [];
   /** 관측 전 사본을 받지 못해, 봉인 증거가 있었는지 보지 못한 회차 */
   const uncopied: number[] = [];
+  /** 관측 전 사본은 받았지만 읽을 수 없는 모양인 회차 */
+  const misshapen: number[] = [];
   for (const { record, tickets: list } of voids) {
     const { closesAt } = roundTimes(schedule, record.round);
     const drandRound = drandRoundForClose(closesAt);
-    /** 그 봉인 값의 맞는 토큰이 drand 전에 있었다는 파일인지 */
+    let missed = false;
+    let malformed = false;
+    /** 그 봉인 값의 맞는 토큰이 drand 전에 있었다는 파일인지. 토큰 칸을 읽을 수 없으면 모양이 틀린 것이다 */
     const provesEarly = async (file: PublicSealFile) => {
       const digest = sealDigest(record);
       const log = file.log as TsaProof | null | undefined;
       if (file.digest !== toHex(digest) || log?.kind !== "tsa") return false;
-      const check = await verifyTsaProof(log, {
-        digest,
-        minValid: 1,
-        ...(options.tsaAuthorities
-          ? { authorities: options.tsaAuthorities }
-          : {}),
-      });
-      return check.ok && !isVoidRound(closesAt, check.loggedAt);
+      try {
+        const check = await verifyTsaProof(log, {
+          digest,
+          minValid: 1,
+          ...(options.tsaAuthorities
+            ? { authorities: options.tsaAuthorities }
+            : {}),
+        });
+        return check.ok && !isVoidRound(closesAt, check.loggedAt);
+      } catch {
+        malformed = true;
+        return false;
+      }
     };
     const hide = () =>
       hidden.push(
         `${record.round}회: 결과 결정 전에 봉인 증거(시각 인증)가 있었는데 무효로 닫혔습니다.`,
       );
     let caught = false;
-    let missed = false;
     if (options.earlySeals)
       for (const file of await options.earlySeals(record.round)) {
         if (file === UNKNOWN) missed = true;
+        else if (file === MALFORMED) malformed = true;
         else if (await provesEarly(file)) {
           hide();
           caught = true;
@@ -951,6 +1013,7 @@ export async function voidRoundsItem(
         typeof text === "string" && text !== UNKNOWN
           ? parseSealFile(text, record.round)
           : null;
+      if (text !== UNKNOWN && text !== null && !file) malformed = true;
       if (file && (await provesEarly(file))) {
         const commit = await options.witness.commit(record.round);
         if (commit === UNKNOWN || commit === null) unsure.push(record.round);
@@ -960,6 +1023,7 @@ export async function voidRoundsItem(
       }
     }
     if (missed) uncopied.push(record.round);
+    if (malformed) misshapen.push(record.round);
     if (options.beacon) {
       const beacon = await options.beacon(drandRound);
       if (!beacon) {
@@ -985,29 +1049,22 @@ export async function voidRoundsItem(
   if (hidden.length > 0) return item("fail", hidden.join(" / "));
   const rounds = voids.map((v) => v.record.round);
   const live = rounds.filter((n) => phaseOf(schedule, n) !== "trial");
+  const list = (label: string, found: number[]) =>
+    found.length > 0 ? [`${label}: ${roundList(found)}`] : [];
   return item(
     "warn",
     [
       ...prized,
+      // 무효 회차는 이 항목이 알리는 것이라 줄이지 않고 모두 적는다
       `${rounds.length}회: ${rounds.join(", ")}${live.length > 0 ? ` · 정식 단계 ${live.length}회: ${live.join(", ")}` : ""}`,
-      ...(unknown.length > 0
-        ? [
-            `있었을 결과를 계산하지 못한 회차(drand를 받지 못함): ${unknown.join(", ")}`,
-          ]
-        : []),
-      ...(lateCopies.length > 0
-        ? [
-            `관측 전 사본이 기한보다 늦게 올라 규칙대로 무효: ${lateCopies.join(", ")}`,
-          ]
-        : []),
-      ...(unsure.length > 0
-        ? [
-            `관측 전 사본이 있으나 올린 시각을 확인하지 못한 무효 회차: ${unsure.join(", ")}`,
-          ]
-        : []),
-      ...(uncopied.length > 0
-        ? [`관측 전 사본을 받지 못한 무효 회차: ${uncopied.join(", ")}`]
-        : []),
+      ...list("있었을 결과를 계산하지 못한 회차(drand를 받지 못함)", unknown),
+      ...list("관측 전 사본이 기한보다 늦게 올라 규칙대로 무효", lateCopies),
+      ...list(
+        "관측 전 사본이 있으나 올린 시각을 확인하지 못한 무효 회차",
+        unsure,
+      ),
+      ...list("관측 전 사본을 받지 못한 무효 회차", uncopied),
+      ...list("관측 전 사본의 모양이 맞지 않는 무효 회차", misshapen),
     ].join(" / "),
   );
 }
@@ -1018,7 +1075,8 @@ export const LIGHT_LABEL =
 /**
  * 가벼운 기록(docs/36 11-30): 보통 기기는 회차 파일 대신 가벼운 기록(기록 + 요약)만 받아 쓴다.
  * 그래서 전체 검사가 가벼운 기록의 기록이 회차 파일의 기록과 같은지, 요약이 회차 파일의 응모권으로 다시 계산한 값과 같은지 본다.
- * 하나도 없으면(가벼운 기록을 내기 전 서버·사본) 건너뜀, 일부만 없거나 다르면 실패
+ * 하나도 없으면(가벼운 기록을 내기 전 서버·사본) 건너뜀, 일부만 없거나 다르면 실패.
+ * 받지 못한 것(연결 실패·서버 오류)은 규칙을 어긴 것이 아니라서 통과나 건너뜀에 그 회차를 적는다
  */
 export async function lightItem(
   base: string,
@@ -1033,24 +1091,21 @@ export async function lightItem(
     detail,
   });
   if (records.length === 0) return item("skip", "닫힌 회차가 없습니다");
-  let lights: Awaited<ReturnType<typeof loadLightFiles>>;
-  try {
-    lights = await loadLightFiles(base, fetchFn, 1, records.length);
-  } catch (err) {
-    if (!(err instanceof LightMissing))
-      return item("fail", err instanceof Error ? err.message : String(err));
-    // 여러 조각을 함께 받아 먼저 실패한 회차가 오므로 1회차를 따로 물어 「아예 없음」과 「일부 빠짐」을 가른다
-    const first = await loadLightFiles(base, fetchFn, 1, 1).then(
-      () => true,
-      () => false,
-    );
-    if (!first) return item("skip", "가벼운 기록 파일을 아직 내지 않습니다");
-    return item("fail", `${err.round}회차 가벼운 기록 파일이 없습니다.`);
-  }
+  const files = await surveyLightFiles(base, fetchFn, records.length);
   const problems: string[] = [];
+  const missing: number[] = [];
+  const unreachable: number[] = [];
   for (const [i, record] of records.entries()) {
-    const light = lights[i];
-    if (!light) continue;
+    const file = files[i] as LightOutcome;
+    if ("why" in file) {
+      if (file.why === "missing") missing.push(i + 1);
+      else if (file.why === "unreachable") unreachable.push(i + 1);
+      // 묶음 하나의 모양이 틀리면 든 회차마다 같은 글이라 한 번만
+      else if (!problems.includes(`${file.message}.`))
+        problems.push(`${file.message}.`);
+      continue;
+    }
+    const { light } = file;
     if (!equalBytes(recordHash(light.record), recordHash(record)))
       problems.push(
         `${record.round}회차: 가벼운 기록의 기록이 회차 파일과 다릅니다.`,
@@ -1060,9 +1115,27 @@ export async function lightItem(
         `${record.round}회차: 요약이 회차 파일로 다시 계산한 값과 다릅니다.`,
       );
   }
-  return problems.length > 0
-    ? item("fail", problems.join(" / "))
-    : item("pass", `${records.length}회차 대조`);
+  const unseen = missing.length + unreachable.length;
+  // 하나라도 냈다면 없는 회차는 빠진 것이다
+  if (missing.length > 0 && unseen < records.length)
+    problems.push(`${roundList(missing, "회차")} 가벼운 기록 파일이 없습니다.`);
+  if (problems.length > 0) return item("fail", problems.join(" / "));
+  const notReceived = `받지 못함: ${roundList(unreachable, "회차")}`;
+  if (unreachable.length === 0)
+    return missing.length > 0
+      ? item("skip", "가벼운 기록 파일을 아직 내지 않습니다")
+      : item("pass", `${records.length}회차 대조`);
+  if (unseen < records.length)
+    return item(
+      "pass",
+      `${records.length}회차 가운데 ${records.length - unseen}회차 대조 / ${notReceived}`,
+    );
+  return item(
+    "skip",
+    missing.length > 0
+      ? `파일 없음: ${roundList(missing, "회차")} / ${notReceived}`
+      : "가벼운 기록 파일을 받지 못했습니다",
+  );
 }
 
 export const TIMESTAMP_LABEL =
@@ -1124,9 +1197,11 @@ async function timestampItem(
     detail,
   });
   if (failed.length > 0) return item("fail", failed.join(" / "));
-  const noProof = `시각 인증 없이 서버 시계로 봉인한 회차: ${missing.join(", ")}`;
+  const noProof = "시각 인증 없이 서버 시계로 봉인한 회차";
   if (missing.length > 0)
-    return missingLive ? item("fail", noProof) : item("skip", noProof);
+    return missingLive
+      ? item("fail", `${noProof}: ${missing.join(", ")}`)
+      : item("skip", `${noProof}: ${roundList(missing)}`);
   if (proved === 0)
     return item(
       "skip",
@@ -1138,7 +1213,7 @@ async function timestampItem(
   if (single.length > 0)
     return item(
       "warn",
-      `${done} / 시각 인증 기관이 한 곳뿐인 회차: ${single.join(", ")}`,
+      `${done} / 시각 인증 기관이 한 곳뿐인 회차: ${roundList(single)}`,
     );
   return item(
     "pass",
@@ -1146,14 +1221,21 @@ async function timestampItem(
   );
 }
 
-/** 「소속과 상품 자격」 항목이 통과면 기간마다 발급 수와 쓰인 자격 수를 적는다 */
+/** 「소속과 상품 자격」 항목이 통과면 기간마다 발급 수와 쓰인 자격 수를 적는다. 쓰인 수를 남긴 예측서로만 셌으면 그 덧말도 잇는다 */
 export function withQualDetail(
   items: CheckItem[],
-  summary: readonly QualificationSummary[],
+  summary: readonly QualificationSummary[] | null,
 ): CheckItem[] {
+  if (!summary) return items;
   return items.map((item) =>
     item.id === "qualification" && item.status === "pass"
-      ? { ...item, detail: qualificationDetail(summary) }
+      ? {
+          ...item,
+          detail: [
+            qualificationDetail(summary),
+            ...(summary.length > 0 && item.detail ? [item.detail] : []),
+          ].join(" / "),
+        }
       : item,
   );
 }
