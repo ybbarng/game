@@ -433,7 +433,7 @@ const EX = BID_EXAMPLES;
  * 같은 칸 안에서 나눠 본 장수. 좋은 패(기루다 A가 있고 점수 카드 5장 이상)와 나쁜 패(기루다 A가 없고 3장 이하)가 칸의 평균보다
  * 많은·적은 장수다. 판마다 남긴 기록(`bid-rounds-<묶음>.json`)이 커서 화면은 읽지 않고, 시험이 다시 센다.
  */
-export const WITHIN = { good: 1.2, bad: 0.9 } as const;
+export const WITHIN = { good: 1.2, bad: 0.8 } as const;
 /** 끝까지 어림하는 패의 칸 */
 const EXAMPLE = cellAt("5", 1);
 const percent = (share: number) => Math.round(share * 100);
