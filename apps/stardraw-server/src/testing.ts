@@ -602,10 +602,9 @@ export class FakeGitHub {
     return createHash("sha1").update(JSON.stringify(sorted)).digest("hex");
   }
 
-  private filesOf(branch: string): Map<string, string> | undefined {
-    const sha = this.refs.get(branch);
-    if (!sha) return undefined;
-    const c = this.commitsBySha.get(sha);
+  /** 브랜치 이름이나 커밋 sha로 그때의 파일들 */
+  private filesOf(ref: string): Map<string, string> | undefined {
+    const c = this.commitsBySha.get(this.refs.get(ref) ?? ref);
     return c ? this.trees.get(c.tree) : undefined;
   }
 
@@ -754,6 +753,23 @@ export class FakeGitHub {
       return c
         ? json({ commit: { sha, commit: { tree: { sha: c.tree } } } })
         : json({ message: "Branch not found" }, 404);
+    }
+    // 폴더 하나의 목록: git/trees/<브랜치>:<폴더>
+    const folder = /^git\/trees\/([^:]+):(.+)$/.exec(decodeURIComponent(rest));
+    if (folder && method === "GET") {
+      const prefix = `${folder[2]}/`;
+      const tree = [...(this.filesOf(folder[1] as string) ?? [])]
+        .filter(([path]) => path.startsWith(prefix))
+        .map(([path, text]) => ({
+          path: path.slice(prefix.length),
+          type: "blob",
+          sha: createHash("sha1")
+            .update(`blob ${Buffer.byteLength(text)}\0${text}`)
+            .digest("hex"),
+        }));
+      return tree.length > 0
+        ? json({ truncated: false, tree })
+        : json({ message: "Not Found" }, 404);
     }
     if (rest === "git/trees" && method === "POST") {
       if (this.treeFailures > 0) {

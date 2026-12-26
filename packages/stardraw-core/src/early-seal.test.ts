@@ -687,7 +687,7 @@ describe("GitHub 증인(githubWitness)", () => {
     },
     "/activity?activity_type=branch_deletion&per_page=100": { body: [] },
   };
-  const commitPath = `/commits?sha=main&path=${encodeURIComponent(earlySealPath(LEDGER, 7))}&per_page=1`;
+  const commitPath = `/commits?sha=main&path=${encodeURIComponent(earlySealPath(LEDGER, 7))}&per_page=100`;
   pages[commitPath] = {
     body: [
       { sha: "a1", commit: { committer: { date: "2026-11-03T09:00:03Z" } } },
