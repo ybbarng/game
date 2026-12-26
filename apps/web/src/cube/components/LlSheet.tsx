@@ -241,7 +241,7 @@ function Ll1OverviewGroup({
       className="rounded-lg bg-white/5 px-2 py-1"
     >
       <summary className="cursor-pointer break-keep py-1">
-        <KeepJosa text={group.label} /> · {group.caseIds.length}가지
+        <KeepName text={group.label} /> · {group.caseIds.length}가지
       </summary>
       {open && <OverviewGroup group={group} colors={colors} bare />}
     </details>
@@ -265,7 +265,7 @@ function OverviewGroup({
     >
       {!bare && (
         <h3 className="break-keep font-semibold">
-          <KeepJosa text={group.label} />
+          <KeepName text={group.label} />
         </h3>
       )}
       <ul className="flex flex-wrap gap-2">
@@ -327,7 +327,7 @@ function Ll1FormList({
   return (
     <div data-sheet-group={group.key} className="flex flex-col gap-1.5">
       <h3 className="break-keep font-semibold">
-        <KeepJosa text={group.label} />
+        <KeepName text={group.label} />
       </h3>
       <HeadNote text={block.head} />
       {(block.forms ?? []).map((f) => (
@@ -385,7 +385,7 @@ function CaseList({
         className={`flex flex-col gap-1 ${block.head === "" ? "" : STICKY_HEAD}`}
       >
         <h3 className="break-keep font-semibold">
-          <KeepJosa text={group.label} />
+          <KeepName text={group.label} />
         </h3>
         <HeadNote text={block.head} />
       </div>

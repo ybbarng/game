@@ -4,7 +4,6 @@ import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { KeepJosa } from "@/components/KeepJosa";
 import { KeepName } from "@/components/KeepName";
 import { cn } from "@/lib/cn";
 import {
@@ -89,7 +88,7 @@ export function BeginnerCasesSheet({
               </span>
             )}
             <span className="break-keep text-center font-semibold text-xs">
-              <KeepJosa text={c.caption} />
+              <KeepName text={c.caption} />
             </span>
             {c.action && (
               <span className="break-keep text-center text-white/75 text-xs wrap-anywhere">

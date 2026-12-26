@@ -51,7 +51,7 @@ export function TwoLookCasesSheet({ colors }: { colors: readonly number[] }) {
                   className="h-16 w-16"
                 />
                 <span className="break-keep text-center text-[11px] text-white/70">
-                  <KeepJosa text={c.caption} />
+                  <KeepName text={c.caption} />
                 </span>
               </li>
             ))}
