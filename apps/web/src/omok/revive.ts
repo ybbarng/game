@@ -106,7 +106,7 @@ export function reviveHint(puzzle: RevivePuzzle): string {
     return "고를 자리마다 거기에 두면 어느 줄에 넷이 생기는지, 그 넷의 양쪽 끝이 다 비었는지 하나씩 세어 봐요.";
   const recount = `${puzzle.target}에 두면 생기는 셋과 사를 다시 세어 봐요.`;
   return puzzle.ask === "release"
-    ? `고를 자리마다 백이 막는 돌까지 놓았다고 보고, ${recount}`
+    ? `먼저 백이 꼭 막아야 하는 수인지 봐요. 그다음 백이 막는 돌까지 놓았다고 보고, ${recount}`
     : `막는 자리마다 백돌을 놓았다고 보고, ${recount}`;
 }
 
@@ -163,7 +163,7 @@ function wrongDetail(puzzle: RevivePuzzle, name: string): string | null {
   }
   const { fate, shut } = puzzle.choices.find((c) => c.at === name) ?? {};
   if (shut)
-    return `${x}에 두면 ${line}·${x} 셋이 생겨요. 이 셋에 바로 이어 둘 자리는 ${wa(shut.next)} ${copula(shut.banned)}. ${shut.next}에 두면 한쪽 끝 ${subj(shut.end)} ${name}까지 여섯이 되는 자리라 열린 넷이 아니고, ${topic(shut.banned)} 4·4 금지라 둘 수 없어요. 그래서 이 셋은 열린 셋이 아니에요.`;
+    return `금지가 풀리는 까닭은 이래요. 흑이 ${x}에 둔다고 하면 ${line}·${x} 셋이 생겨요. 이 셋에 바로 이어 둘 자리는 ${wa(shut.next)} ${copula(shut.banned)}. ${shut.next}에 두면 한쪽 끝 ${subj(shut.end)} ${name}까지 여섯이 되는 자리라 열린 넷이 아니고, ${topic(shut.banned)} 4·4 금지라 둘 수 없어요. 그래서 이 셋은 열린 셋이 아니에요.`;
   if (fate === "quiet")
     return `금지가 풀리는 까닭은 ${line} 줄을 이으면 ${name}까지 여섯이 되기 때문이에요.`;
   return fate === "still"
@@ -195,7 +195,7 @@ function releaseText(
       "renju",
     )
       ? [
-          `${puzzle.answer}에 두기 전에는 이 줄도 사로 셌어요. ${topic(release.spot)} ×로 보이지만, 다섯이 되는 수는 금지여도 둘 수 있기 때문이에요.`,
+          `${puzzle.answer}에 두기 전에는 이 줄도 사로 셌어요. ${topic(release.spot)} ×로 보이지만, ${x}에 둔 뒤에는 다섯이 되는 자리라 둘 수 있기 때문이에요.`,
         ]
       : []),
     `${x}에 두면 사가 하나만 생겨 4·4가 아니에요.`,
