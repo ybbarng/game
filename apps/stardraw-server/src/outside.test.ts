@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { outsideConfig } from "./config";
 import {
+  AnchorExists,
   GitHubAnchor,
   type LogResult,
   RekorRootLog,
@@ -297,8 +298,10 @@ describe("공개 시각 인증(가짜 기관)", () => {
     f.shift = 3600;
     await rig.finish(2);
     const r2 = readLedger(rig.dir).records[1] as RoundRecord;
-    expect(r2.rootLoggedAt).toBeGreaterThan(0);
     expect(r2.void).toBe(true);
+    // 쓸 수 없는 토큰은 싣지 않는다
+    expect(r2.rootLoggedAt).toBe(0);
+    expect(rig.store.seal(2)?.log).toBeNull();
   });
 });
 
@@ -416,7 +419,17 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     await anchor.anchor(entry, "main"); // 응답을 잃고 다시 보낸 경우
     await expect(
       anchor.anchor({ ...entry, record: "cd".repeat(32) }, "main"),
-    ).rejects.toThrow(/다른 내용/);
+    ).rejects.toThrow(AnchorExists);
+  });
+
+  it("앵커 파일이 없는데 GitHub가 거절하면(브랜치가 옮겨지는 사이 등) 다른 내용이 있다는 오류가 아니라 다시 보낼 오류다", async () => {
+    const refusing: typeof fetch = async (_, init) =>
+      new Response("{}", { status: init?.method === "PUT" ? 409 : 404 });
+    const err = await new GitHubAnchor("a/b", "test-token", refusing)
+      .anchor(entry, "main")
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(AnchorExists);
   });
 
   it("장부 사본을 주면 앵커 파일과 함께 커밋 하나에 담고(API 5번), 없는 브랜치는 main에서 만든다", async () => {
@@ -452,7 +465,7 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     expect(gh.commits.length).toBe(commits);
     await expect(
       anchor.anchor({ ...entry, record: "cd".repeat(32) }, "main", mirror(3)),
-    ).rejects.toThrow(/다른 내용/);
+    ).rejects.toThrow(AnchorExists);
   });
 
   it("지난 회차 사본은 바뀐 것이 없으면 커밋하지 않고, 트리를 못 만들면 던진다", async () => {
@@ -480,7 +493,24 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     await anchor.anchorGenesis(genesis);
     await expect(
       anchor.anchorGenesis({ ...genesis, epoch: genesis.epoch + 3600 }),
-    ).rejects.toThrow(/다른 내용/);
+    ).rejects.toThrow(AnchorExists);
+  });
+
+  it("앵커 저장소에 다른 장부의 처음 일정표가 있으면 서버는 앵커를 멈추고 한 번만 알린다(회차 진행은 막지 않는다)", async () => {
+    const gh = new FakeGitHub();
+    await anchorOf(gh).anchorGenesis({
+      ...SCHEDULE,
+      epoch: SCHEDULE.epoch + 3600,
+    });
+    const first = gh.text("main", "genesis.txt");
+    rig = await makeRig({ anchor: anchorOf(gh) });
+    await rig.finish(1);
+    await rig.engine.anchorIdle();
+    await rig.finish(2);
+    await rig.engine.anchorIdle();
+    expect(rig.logs.filter((l) => l.includes("다른 내용"))).toHaveLength(1);
+    expect(gh.text("main", "genesis.txt")).toBe(first);
+    expect(rig.engine.state()).toMatchObject({ records: 2, anchorLag: 2 });
   });
 
   it("서버는 처음 일정표와 닫힌 회차를 차례로 남기고, 실패하면 1분 뒤 그 회차부터 다시 보낸다(회차 진행은 막지 않는다)", async () => {
@@ -494,8 +524,12 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     await rig.finish(2); // 앵커 실패와 상관없이 다음 회차도 닫힌다
     await rig.engine.anchorIdle();
     expect(rig.engine.state().records).toBe(2);
+    const calls = gh.calls;
+    await rig.at(rig.engine.now() + 30);
+    await rig.engine.anchorIdle();
+    expect(gh.calls).toBe(calls); // 1분이 지나기 전에는 다시 보내지 않는다
     gh.failures = 0; // 되살아났다
-    await rig.at(rig.engine.now() + 61);
+    await rig.at(rig.engine.now() + 31);
     await rig.engine.anchorIdle();
     expect(rig.store.genesisAnchored()).toBe(true);
     expect(rig.store.anchored()).toBe(2);

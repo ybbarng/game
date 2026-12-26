@@ -142,7 +142,7 @@ ${EDITOR:-vi} /home/ybbarng/secrets/stardraw-anchor.env   # STARDRAW_ANCHOR_TOKE
   1. 집 서버에서 `gpg -d stardraw-<시각>.sqlite.gz.gpg | gunzip > stardraw.sqlite`
   2. VPS에 옮겨 `~/data/stardraw/ledger/stardraw.sqlite` 자리에 둔다(서버가 멈춘 상태에서, 원래 파일은 옆에 남겨 둔다). 관인은 `~/data/stardraw/server-key.pkcs8`에.
   3. `ssh byb-ops up stardraw`. 서버는 DB의 처음 일정표와 기록으로 이어 가고, 공개 장부 파일을 DB에서 다시 쓴다.
-  4. 백업 뒤에 닫힌 회차가 있었다면 서버가 그 회차를 다시 닫으려다 앵커와 어긋난다. 그때는 백업 대신 6절 "앵커로 다시 세우기"를 쓴다(백업에만 있는 도장 비밀 열쇠·확인 요청은 잃는다). 백업을 매시 추첨 직후에 뜨는 까닭이다.
+  4. 백업 뒤에 닫힌 회차에 예측서·등록·운영 기록이 있었다면 서버가 다시 닫은 기록이 앵커와 어긋난다. 서버는 앵커를 멈추고 로그에 「앵커를 멈춘다」를 한 번 남기며, `/api/state`의 `anchorLag`가 회차마다 는다(감시는 2부터 알린다). 그때는 백업 대신 6절 "앵커로 다시 세우기"를 쓴다(백업에만 있는 도장 비밀 열쇠·확인 요청은 잃는다). 백업을 매시 추첨 직후에 뜨는 까닭이다.
 - 손으로 뜨기: `docker compose exec -T stardraw node server.mjs backup /data/backup/stardraw-$(date +%F-%H%M).sqlite`
 
 ## 4. 상품 자격(docs/36 11-13)

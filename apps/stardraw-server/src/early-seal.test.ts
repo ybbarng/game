@@ -601,19 +601,88 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
     await step(rig, drawTimeOf(2) + 30);
     expect(rig.store.record(1)?.void).toBe(true);
     expect(rig.store.record(2)?.void).toBe(false);
-    expect(rig.engine.state().earlySealMissed).toEqual([1]);
+    expect(rig.engine.state().earlySealMissed).toEqual([]);
+    expect(rig.engine.state().voidRecent).toEqual([1]);
+  });
+
+  it("앞선 백업으로 되살아나도, 원래 서버가 무효로 닫은 회차는 같은 기록으로 다시 닫혀 앵커가 그대로 맞는다", async () => {
+    const { gh, rig: first } = await liveRig({ phase: "trial" });
+    await enter(first, await player(), [1, 2, 3, 4, 5, 6]);
+    const { backup, rig: before } = await backUp(first, { gh, phase: "trial" });
+    before.log.failing = true;
+    await before.finish(1);
+    await before.engine.anchorIdle();
+    const head = Buffer.from(before.engine.head()).toString("hex");
+    const seal = servedSeal(before);
+    const anchor = gh.text("trial", anchorPath(trialId, 1));
+    detach(before);
+    rmSync(before.dir, { recursive: true, force: true });
+
+    // 되살아난 서버에서는 시각 인증 기관이 답한다
+    const { rig } = await liveRig({
+      gh,
+      dir: backup,
+      at: LATE,
+      phase: "trial",
+    });
+    await step(rig, LATE);
+    await rig.engine.anchorIdle();
+    expect(Buffer.from(rig.engine.head()).toString("hex")).toBe(head);
+    expect(servedSeal(rig)).toBe(seal);
+    expect(anchor).toBeDefined();
+    expect(gh.text("trial", anchorPath(trialId, 1))).toBe(anchor);
+    expect(rig.engine.state().anchorLag).toBe(0);
+  });
+
+  it("앞선 백업에 없는 예측서 때문에 기록이 앵커와 다르면, 앵커는 고치지 않고 멈추며 다음 회차는 사본까지 제때 올린다", async () => {
+    const { gh, rig: first } = await liveRig({ phase: "trial" });
+    const { backup, rig: before } = await backUp(first, { gh, phase: "trial" });
+    await enter(before, await player(), [1, 2, 3, 4, 5, 6]);
+    await before.finish(1);
+    await before.engine.anchorIdle();
+    const anchor = gh.text("trial", anchorPath(trialId, 1));
+    detach(before);
+    rmSync(before.dir, { recursive: true, force: true });
+
+    const { rig } = await liveRig({
+      gh,
+      dir: backup,
+      at: LATE,
+      phase: "trial",
+    });
+    await step(rig, LATE);
+    await rig.engine.anchorIdle();
+    const calls = gh.calls;
+    for (let t = 1; t <= 180; t++) await step(rig, LATE + t);
+    await rig.engine.anchorIdle();
+    // 1분마다 다시 보내지 않는다
+    expect(gh.calls).toBe(calls);
+    expect(gh.text("trial", anchorPath(trialId, 1))).toBe(anchor);
+    expect(rig.logs.filter((l) => l.includes("앵커를 멈춘다"))).toHaveLength(1);
+    expect(rig.logs.filter((l) => l.includes("다시 시도한다"))).toEqual([]);
+
+    const closes2 = roundTimes(SCHEDULE, 2).closesAt;
+    await step(rig, closes2);
+    await step(rig, drawTimeOf(2));
+    expect(rig.store.record(2)?.void).toBe(false);
+    expect(gh.text("trial", copyPath(2))).toBe(servedSeal(rig, 2));
+    expect(gh.text("trial", anchorPath(trialId, 2))).toBeUndefined();
+    // 감시가 보는 숫자
+    expect(rig.engine.state()).toMatchObject({ anchorLag: 2, earlySealLag: 0 });
   });
 
   describe("결과가 정해지기 전에 토큰도 사본도 받지 못하면", () => {
     const VOID_AT = CLOSES + 180;
 
     it("세 번만 읽고 결과가 정해지기 전에 무효로 닫는다. 10분이 지난 다음 회차는 다시 읽는다", async () => {
-      const { gh, reads, restore } = await crashed({ rounds: 2 });
+      const { gh, reads, asked, restore } = await crashed({ rounds: 2 });
       const rig = await restore(VOID_AT);
       rig.log.failing = true;
       gh.readFailures = Number.POSITIVE_INFINITY;
       for (const t of [0, 5, 10]) await step(rig, VOID_AT + t);
       expect(reads).toEqual([1, 1, 1]);
+      // 사본을 다시 읽는 동안 시각 인증 기관에는 다시 묻지 않는다
+      expect(asked.count).toBe(1);
       expect(rig.store.seal(1)?.loggedAt).toBe(0);
       gh.readFailures = 0;
       const closes2 = roundTimes(SCHEDULE, 2).closesAt;
@@ -643,13 +712,23 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
     });
   });
 
-  it("사본이 없으면 늦은 토큰으로 무효로 닫는다(요청 한 번)", async () => {
-    const { reads, restore } = await crashed({ copies: false });
+  it("사본이 없으면 시각 인증 기관에 묻지 않고 봉인 시각 0으로 무효로 닫는다(요청 한 번)", async () => {
+    const { reads, asked, restore } = await crashed({ copies: false });
     const rig = await restore(LATE);
     await step(rig, LATE);
-    expect(rig.store.seal(1)?.loggedAt).toBe(LATE);
+    expect(rig.store.seal(1)).toMatchObject({ loggedAt: 0, log: null });
     expect(rig.store.record(1)?.void).toBe(true);
     expect(reads).toEqual([1]);
+    expect(asked.count).toBe(0);
+  });
+
+  it("결과가 정해지기 전에 물은 토큰이 결과 뒤의 시각으로 오면 싣지 않고 봉인 시각 0으로 닫는다", async () => {
+    const { slow, asked, restore } = await crashed({ copies: false });
+    const rig = await restore(drawTimeOf(1) - 5);
+    slow.tokens = 10;
+    await step(rig, drawTimeOf(1) - 5);
+    expect(asked.count).toBe(1);
+    expect(rig.store.seal(1)).toMatchObject({ loggedAt: 0, log: null });
   });
 
   it("되살린 목록이 사본과 다르면 사본을 쓰지도 고치지도 않고 무효로 닫는다", async () => {
@@ -683,7 +762,7 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
       );
       const rig = await restore(LATE);
       await step(rig, LATE);
-      expect(rig.store.seal(1)?.loggedAt).toBe(LATE);
+      expect(rig.store.seal(1)?.loggedAt).toBe(0);
       expect(rig.store.record(1)?.void).toBe(true);
     },
   );
@@ -697,7 +776,7 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
     expect(rig.store.record(1)?.void).toBe(false);
   });
 
-  it("다음 회차 마감 60초 전까지 읽지 못하면 무효로 닫고, 다음 회차는 제때 받은 토큰으로 봉인한다(기관에는 다시 묻지 않는다)", async () => {
+  it("다음 회차 마감 60초 전까지 읽지 못하면 무효로 닫고, 다음 회차는 제때 받은 토큰으로 봉인한다", async () => {
     const { gh, restore } = await crashed();
     const closes2 = roundTimes(SCHEDULE, 2).closesAt;
     const rig = await restore(closes2 - 200);
@@ -705,7 +784,7 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
     for (let t = closes2 - 200; t < closes2 - 60; t++) await rig.at(t);
     expect(rig.store.lastSealed()).toBe(0);
     await rig.at(closes2 - 60);
-    expect(rig.store.seal(1)?.loggedAt).toBe(closes2 - 200);
+    expect(rig.store.seal(1)?.loggedAt).toBe(0);
     expect(rig.store.record(1)?.void).toBe(true);
     await rig.at(closes2);
     expect(rig.store.seal(2)?.loggedAt).toBe(closes2);
@@ -804,8 +883,8 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
       gh.readFailures = Number.POSITIVE_INFINITY;
       for (let t = 0; t < 300; t++) await rig.at(back + t);
       expect(rig.store.lastSealed()).toBe(0);
-      // 기다리는 회차만 한 번 묻는다. 결과가 정해진 뒤의 회차는 먼저 받을 까닭이 없다
-      expect(asked.count).toBe(1);
+      // 모두 결과가 정해진 회차라 시각 인증 기관에 묻지 않는다
+      expect(asked.count).toBe(0);
       gh.readFailures = 0;
       for (let t = 300; t <= 330; t++) await rig.at(back + t);
       expect(rig.store.lastSealed()).toBe(BACKLOG);
