@@ -71,6 +71,10 @@ const OWN_SLOT_REASONS: readonly RevealReason[] = [
 export interface PartySnapshot {
   /** 하트: 넘겨받은 열쇠(자리, 넘겨준 기기, 열쇠, 그 열쇠 증명) */
   handed?: [number, number, string, KeyProof?][];
+  /** 하트: 넘기려고 고른 자리들(다시 고르면 하나 더 적는다). 예전 판이 남긴 것에는 없다 */
+  picked?: number[][];
+  /** 하트: 넘겨서 받는 사람에게 여는 값을 건넨 자리들 */
+  given?: number[];
   /** 계산해 보낸 섞기 사슬 차례(`round:stage:index`). 새로고침 뒤 이것만 다시 계산하지 않는다 */
   sent?: string[];
   /**

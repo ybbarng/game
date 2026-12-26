@@ -1,6 +1,7 @@
 import type { Card } from "@game/mighty-engine";
 import { obj, subj } from "@game/mighty-engine/josa";
 import { type Clock, KEY_WAIT_MS, realClock } from "./clock";
+import { type PassNotes, samePass } from "./pass-check";
 import {
   hash,
   type KeyProof,
@@ -240,7 +241,7 @@ interface DealCtx {
   told: Set<string>;
   /** 본인이 아니라 카드를 넘겨받을 수 있는 사람이 직접 대신 낸 열쇠(`${slot}:${기기}`) */
   standIns: Set<string>;
-  /** 남이 대신 냈지만 아직 맞는지 모르는 열쇠(자리마다 하나). 카드가 열리면 장부에 올린다 */
+  /** 남이 대신 냈지만 아직 맞는지 모르는 열쇠. 자리마다 앞에 둔 것과 다른 데서 들은 것(`other`) 둘까지 맡는다. 카드가 열리면 장부에 올린다 */
   held: Map<number, HeldKey>;
   /** 본인에게 직접 받지 못하고 방장이 전해 준 사슬 결과(`chains`의 열쇠) */
   toldChains: Set<string>;
@@ -262,6 +263,9 @@ interface DealCtx {
   lastChain: ChainWire | null;
   /** 판 도중에 내 열쇠를 모두에게 공개한 자리(나눠 줄 때와 판 끝에 공개한 것은 다시 만들어 보내므로 뺀다) */
   revealed: Set<number>;
+  /** 넘기려고 고른 자리들과 건넨 자리들(하트) */
+  picked: number[][];
+  given: number[] | null;
 }
 
 /** 섞기 사슬에서 한 기기가 계산해 보낸 결과 */
@@ -409,6 +413,8 @@ export class FairDevice {
         sent: [...(ctx.sent ?? [])],
         ...(ctx.lastChain ? { chain: ctx.lastChain } : {}),
         ...(ctx.revealed.size > 0 ? { revealed: [...ctx.revealed] } : {}),
+        ...(ctx.picked.length > 0 ? { picked: ctx.picked } : {}),
+        ...(ctx.given ? { given: ctx.given } : {}),
       };
     return out;
   }
@@ -555,6 +561,8 @@ export class FairDevice {
         : new Set(),
       lastChain: this.restored.get(deal)?.chain ?? null,
       revealed: new Set(this.restored.get(deal)?.revealed),
+      picked: this.restored.get(deal)?.picked ?? [],
+      given: this.restored.get(deal)?.given ?? null,
     };
     // 새로고침 전에 넘겨받은 열쇠를 되살린다(장부에 자리가 생기면 들어간다).
     for (const [slot, of, hex, proof] of this.restored.get(deal)?.handed ??
@@ -782,6 +790,28 @@ export class FairDevice {
   /** 넘겨받은 자리(하트). 낼 때 넘겨준 사람 열쇠도 함께 공개한다 */
   handedSlots(deal: number): ReadonlySet<number> {
     return new Set(this.deals.get(deal)?.handed.keys() ?? []);
+  }
+
+  /** 이 판에서 넘기려고 고른 자리와 건넨 자리(하트). 새로고침하기 전 것도 남아 있다 */
+  passNotes(deal: number): PassNotes {
+    const ctx = this.deals.get(deal);
+    return { picked: ctx?.picked ?? [], given: ctx?.given ?? null };
+  }
+
+  /** 넘기려고 고른 자리를 적는다. 방장에게 보내기 전에 부른다 */
+  notePicked(deal: number, slots: readonly number[]): void {
+    const ctx = this.deals.get(deal);
+    if (!ctx || ctx.picked.some((one) => samePass(one, slots))) return;
+    ctx.picked = [...ctx.picked, [...slots]];
+    this.emit("persist");
+  }
+
+  /** 건넬 자리를 적는다. 받는 사람에게 보내기 전에 부른다 */
+  noteGiven(deal: number, slots: readonly number[]): void {
+    const ctx = this.deals.get(deal);
+    if (!ctx || ctx.given) return;
+    ctx.given = [...slots];
+    this.emit("persist");
   }
 
   /** 내 자리 열쇠를 공개한다(낼 때·증명·딜미스·판 끝) */
@@ -1728,8 +1758,10 @@ export class FairDevice {
       return;
     }
     if (before) {
+      // 같은 데서 다른 값이 또 와도 다른 데서 들은 값은 남긴다.
+      const other = before.source === value.source ? before.other : undefined;
       delete before.other;
-      value.other = before;
+      value.other = other ?? before;
     }
     ctx.held.set(slot, value);
   }
