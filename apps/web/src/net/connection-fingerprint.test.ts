@@ -47,6 +47,10 @@ const chromium = (...values: string[]) =>
 const firefox = (value: string) =>
   sdp(...START, line(value), "a=group:BUNDLE 0", ...MEDIA, ...END);
 
+/** 지문이 아닌 줄의 값 안에 줄 가르기 글자와 다른 지문이 든 연결 정보 */
+const inValue = (mark: string) =>
+  chromium(HOST).replace("trickle", `trickle${mark}${line(GUEST)}`);
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -64,8 +68,48 @@ it.each([
   ["연결 정보가 없으면", undefined],
   ["지문이 없으면", chromium()],
   ["서로 다른 지문이 둘이면", chromium(HOST, GUEST)],
+  [
+    "맨 앞 묶음과 미디어 줄의 지문이 다르면",
+    sdp(...START, line(HOST), ...MEDIA, line(GUEST), ...END),
+  ],
+  [
+    "온전한 줄과 깨진 줄이 섞였으면",
+    sdp(...START, ...MEDIA, line(HOST), "a=fingerprint:sha-256", ...END),
+  ],
+  // 연결 정보의 줄은 CRLF로 가른다. 다른 줄의 값에 든 줄 가르기 글자는 줄을 가르지 않는다.
+  ["다른 줄의 값 안에 CR과 지문이 들었으면", inValue("\r")],
+  ["다른 줄의 값 안에 U+2028과 지문이 들었으면", inValue("\u2028")],
+  ["다른 줄의 값 안에 U+2029와 지문이 들었으면", inValue("\u2029")],
 ])("%s 읽지 못한 것으로 한다", (_name, text) => {
   expect(sdpFingerprint(text)).toBeNull();
+});
+
+/** 방장과 이어진 참가자의 연결. `remote`는 이어진 방장의 연결 정보다 */
+function linked(remote: string) {
+  const pc = {
+    currentLocalDescription: { sdp: chromium(GUEST) },
+    currentRemoteDescription: { sdp: remote },
+    remoteDescription: { sdp: chromium(GUEST) },
+  };
+  const room = {
+    makeAction: () => ({}),
+    getPeers: () => ({ host: pc }),
+  } as unknown as WireRoom;
+  return roomTransport(room, "guest", new ManualClock());
+}
+
+it("협상 중인 값이 아니라 이어진 값을 준다", async () => {
+  expect(await linked(chromium(HOST)).fingerprints?.("host")).toEqual({
+    local: `sha-256 ${GUEST}`,
+    remote: `sha-256 ${HOST}`,
+  });
+});
+
+it("이어진 값을 하나로 읽을 수 없으면 다시 읽지 않고 끝낸다", async () => {
+  vi.useFakeTimers();
+  const found = connectionFingerprints(linked(chromium(HOST, GUEST)), "host");
+  // 시계를 옮기지 않는다. 다시 읽으려고 기다리면 끝나지 않는다.
+  expect(await found).toBeNull();
 });
 
 it("이어진 연결의 값이 아직 없으면 잠시 뒤 다시 읽어 내 것과 상대 것을 준다", async () => {
