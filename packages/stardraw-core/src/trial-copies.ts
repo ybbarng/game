@@ -34,7 +34,7 @@ export const TRIAL_COPIES_LABEL =
  * 여기 없는 장부는 1회차부터 본다
  */
 const FIRST_COPIED_ROUND: Readonly<Record<string, number>> = {
-  __LEDGER__: 91,
+  "28feeb25161a295d": 91,
 };
 
 export interface TrialCopiesOptions {

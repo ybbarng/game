@@ -141,6 +141,7 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
           "seal-key",
           "early-seal",
           "github-activity",
+          "trial-copies",
         ].includes(i.id),
     );
     expect(inside.map((i) => i.status)).toEqual(inside.map(() => "pass"));
@@ -1361,7 +1362,7 @@ describe("무효 회차를 결과보다 먼저 정하기(docs/36 11-20, 보안 �
       };
       const raw = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger";
       // 정식 회차만 묻는 커밋 시각
-      const commits = `https://api.github.com/repos/ybbarng/stardraw-ledger/commits?sha=main&path=${encodeURIComponent(path)}&per_page=1`;
+      const commits = `https://api.github.com/repos/ybbarng/stardraw-ledger/commits?sha=main&path=${encodeURIComponent(path)}&per_page=100`;
       const publish = (copy: unknown, committedAt: number) => {
         const date = new Date(committedAt * 1000).toISOString();
         return voidItem({

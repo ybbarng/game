@@ -63,14 +63,20 @@ import {
 } from "./polite-fetch";
 import { decodeRecord, type RoundRecord, recordHash } from "./record";
 import { decodeRegistration, type KeyRegistration } from "./registration";
-import { isVoidRound, sealDigest } from "./round";
+import { sealDigest } from "./round";
 import { roundList } from "./round-list";
 import { checkSchedule, phaseOf, roundTimes, type Schedule } from "./schedule";
+import {
+  type CopyArchive,
+  copyPast,
+  readSealCopy,
+  readSealEvidence,
+} from "./seal-copy";
 import { DEFAULT_WEBAUTHN_POLICY } from "./signature";
 import { decodeTicket, type Ticket, ticketId } from "./ticket";
+import { TRIAL_COPIES_LABEL, trialCopiesItem } from "./trial-copies";
 import {
   DEFAULT_TSA_MIN,
-  readTsaTokens,
   SERVER_TSA_MIN,
   type TsaAuthority,
   type TsaProof,
@@ -704,6 +710,26 @@ export async function checkPublicLedger(
       witness && requiresEarlySeal(schedule, round) ? [] : copies(round);
   };
 
+  const copyOptions = {
+    ...(github?.now !== undefined ? { now: github.now } : {}),
+    ...(options.tsaAuthorities
+      ? { tsaAuthorities: options.tsaAuthorities }
+      : {}),
+  };
+  /** 정식 회차의 지금 확인. 무효 회차의 커밋 기록보다 먼저 묻고, 결과는 제 차례에 적는다 */
+  let liveCheck: Promise<CheckItem[]> | null = null;
+  const liveItems = (schedule: Schedule): Promise<CheckItem[]> => {
+    liveCheck ??= witness
+      ? earlySealItems(records, seals, schedule, {
+          witness,
+          archive: witness,
+          scope,
+          ...copyOptions,
+        })
+      : Promise.resolve([]);
+    return liveCheck;
+  };
+
   const report = await verifyLedger(genesis, records, tickets, registrations, {
     powSample: options.powSample ?? 8,
     webauthnPolicy: DEFAULT_WEBAUTHN_POLICY,
@@ -774,7 +800,17 @@ export async function checkPublicLedger(
         await voidRoundsItem(records, tickets, report.schedule, {
           anchorCopies: voidCopies(report.schedule),
           ...(options.earlySeals ? { earlySeals: options.earlySeals } : {}),
-          ...(witness ? { witness } : {}),
+          ...(witness
+            ? {
+                witness,
+                archive: witness,
+                // 무효 회차가 많아도 정식 회차의 지금 확인과 시험 회차의 사본 목록이 요청 수를 먼저 쓴다
+                beforePast: async () => {
+                  await liveItems(report.schedule);
+                  await witness.list("trial");
+                },
+              }
+            : {}),
           beacon:
             options.voidBeacon ??
             ((round) => fetchQuicknetBeacon(round, { fetchFn: f })),
@@ -796,14 +832,20 @@ export async function checkPublicLedger(
           [
             ["early-seal", EARLY_SEAL_LABEL],
             ["github-activity", ACTIVITY_LABEL],
+            ["trial-copies", TRIAL_COPIES_LABEL],
           ],
           async () =>
             witness
-              ? earlySealItems(records, seals, report.schedule, {
-                  witness,
-                  scope,
-                  ...(github.now !== undefined ? { now: github.now } : {}),
-                })
+              ? [
+                  ...(await liveItems(report.schedule)),
+                  await trialCopiesItem(
+                    records,
+                    seals,
+                    genesis,
+                    report.schedule,
+                    { archive: witness, ...copyOptions },
+                  ),
+                ]
               : [],
         )
       : []),
@@ -902,18 +944,6 @@ export function githubEarlySealSource(opts: {
   };
 }
 
-/** 증거로 볼 봉인 파일 글을 읽는다. 칸이 틀린 것도 토큰은 볼 수 있게 그대로 돌려주고, JSON 객체가 아니면 null */
-export function readSealEvidence(text: string): PublicSealFile | null {
-  try {
-    const file: unknown = JSON.parse(text);
-    return typeof file === "object" && file !== null
-      ? (file as PublicSealFile)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 /** 봉인 파일 글을 읽는다. 모양이 아니거나 다른 회차면 null */
 export function parseSealFile(
   text: string,
@@ -946,6 +976,10 @@ export interface VoidRoundsOptions {
    * drand 전 토큰이 들어 있으면 실패, 커밋 시각이 늦으면 규칙대로 무효로 본다
    */
   witness?: GitHubWitness;
+  /** 사본을 고치거나 지운 적이 있는지 보는 커밋 기록(docs/36 11-84). 없으면 보지 않는다 */
+  archive?: CopyArchive;
+  /** 커밋 기록을 보기 바로 앞에 부른다. 요청 수 상한이 있으면 먼저 물어야 할 것을 여기서 묻는다 */
+  beforePast?: () => Promise<void>;
 }
 
 /**
@@ -992,11 +1026,18 @@ export async function voidRoundsItem(
   /** 봉인 값이 기록과 다른 앵커 저장소 사본이 있는 회차, 받아 둔 파일이 그런 회차 */
   const differing: number[] = [];
   const keptDiffering: number[] = [];
+  /** 앵커 저장소의 사본을 고치거나 지운 기록이 있는 회차, 그런 기록이 있는지 다 보지 못한 회차 */
+  const edited: number[] = [];
+  const removed: number[] = [];
+  const pastUnknown: number[] = [];
+  const pasts: {
+    round: number;
+    judge: (text: string, where: string, date: number) => Promise<boolean>;
+  }[] = [];
   for (const { record, tickets: list } of voids) {
     const { closesAt } = roundTimes(schedule, record.round);
     const drandRound = drandRoundForClose(closesAt);
     const live = requiresEarlySeal(schedule, record.round);
-    const digest = toHex(sealDigest(record));
     let missed = false;
     let malformed = false;
     let keptMalformed = false;
@@ -1007,47 +1048,18 @@ export async function voidRoundsItem(
     let excused = false;
     /** 기록에 마감 전 봉인 시각이 있다. 가장 이른 토큰이 봉인 시각이라, 제때 토큰이 더 있어도 규칙대로 무효다 */
     const premature = record.rootLoggedAt > 0 && record.rootLoggedAt < closesAt;
-    /** 마감부터 drand 전까지 찍힌 시각이 하나라도 있는지 */
-    const timely = (times: number[]) =>
-      times.some((t) => !isVoidRound(closesAt, t));
-    /**
-     * 봉인 파일 하나를 읽는다. 파일이 적은 이름·시각·회차는 믿지 않고 토큰을 하나씩 직접 확인한다.
-     * - same: 적힌 봉인 값이 기록과 같은지(읽을 수 없는 값이면 null)
-     * - proof: 제때 찍힌 맞는 토큰이 기록의 봉인 값("record")이나 파일이 적은 값("file")에 있는지
-     * - wrong: 어느 값에도 맞지 않는 토큰이 있는지
-     * - none: 토큰이 하나도 없는지
-     * - garbled: 회차·봉인 값·토큰 칸 가운데 읽을 수 없거나 틀린 것이 있는지
-     */
+    /** 봉인 파일 하나를 읽고, 제때 찍힌 맞는 토큰이 기록의 봉인 값("record")이나 파일이 적은 값("file")에 있는지 가린다 */
     const readSeal = async (file: PublicSealFile) => {
-      const own =
-        typeof file.digest === "string" && /^[0-9a-f]{64}$/i.test(file.digest)
-          ? file.digest.toLowerCase()
-          : null;
-      const same = own === null ? null : own === digest;
-      const {
-        times: [byRecord = [], byFile = []],
-        wrong,
-        unreadable,
-      } = await readTsaTokens(
-        file.log,
-        own === null || same ? [digest] : [digest, own],
+      const reading = await readSealCopy(
+        record,
+        schedule,
+        file,
         options.tsaAuthorities,
       );
-      const had = timely(byRecord);
-      if (had && premature) excused = true;
-      const proof =
-        had && !premature
-          ? ("record" as const)
-          : timely(byFile)
-            ? ("file" as const)
-            : null;
-      return {
-        same,
-        proof,
-        wrong,
-        none: !wrong && !unreadable && byRecord.length + byFile.length === 0,
-        garbled: own === null || file.round !== record.round || unreadable,
-      };
+      if (reading.record && premature) excused = true;
+      const proof: "record" | "file" | null =
+        reading.record && !premature ? "record" : reading.other ? "file" : null;
+      return { ...reading, proof };
     };
     /** 앵커 저장소 사본 하나를 읽고, 주의에 적을 것을 표시한다 */
     const readAnchored = async (file: PublicSealFile) => {
@@ -1125,6 +1137,24 @@ export async function voidRoundsItem(
         }
       }
     }
+    // 지금 사본으로 이미 실패한 회차는 옛 글을 더 보지 않는다
+    if (!caught)
+      pasts.push({
+        round: record.round,
+        // 있던 글을 모두 지금 사본과 같은 기준으로 본다
+        judge: async (text, where, date) => {
+          const file = readSealEvidence(text);
+          const proof = file && (await readSeal(file)).proof;
+          if (!proof) return false;
+          if (live && date > earlySealDeadline(schedule, record.round)) {
+            if (!lateCopies.includes(record.round))
+              lateCopies.push(record.round);
+            return false;
+          }
+          hide(proof, where);
+          return true;
+        },
+      });
     // 실패로 적은 회차는 같은 파일을 주의에 거듭 적지 않는다
     if (!caught) {
       if (missed) uncopied.push(record.round);
@@ -1158,10 +1188,28 @@ export async function voidRoundsItem(
         );
     }
   }
+  if (options.archive) {
+    await options.beforePast?.();
+    // 최근 회차부터: 요청 수를 아끼는 검사(검증 페이지)는 다 보지 못할 수 있다
+    for (const { round, judge } of pasts.reverse()) {
+      const past = await copyPast(
+        options.archive,
+        requiresEarlySeal(schedule, round) ? "main" : "trial",
+        round,
+      );
+      if (past === UNKNOWN || past.partial) pastUnknown.push(round);
+      if (past === UNKNOWN) continue;
+      if (past.edited) edited.push(round);
+      if (past.removed) removed.push(round);
+      for (const { text, where, date } of past.versions)
+        if (await judge(text, where, date)) break;
+    }
+  }
+  const ascending = (found: number[]) => [...found].sort((a, b) => a - b);
   const rounds = voids.map((v) => v.record.round);
   const live = rounds.filter((n) => phaseOf(schedule, n) !== "trial");
   const list = (label: string, found: number[]) =>
-    found.length > 0 ? [`${label}: ${roundList(found)}`] : [];
+    found.length > 0 ? [`${label}: ${roundList(ascending(found))}`] : [];
   return item(
     hidden.length > 0 ? "fail" : "warn",
     [
@@ -1181,6 +1229,12 @@ export async function voidRoundsItem(
       ...list("관측 전 사본의 시각 인증이 맞지 않는 무효 회차", misstamped),
       ...list("관측 전 사본에 시각 인증이 없는 무효 회차", unstamped),
       ...list("관측 전 사본이 기록과 다른 무효 회차", differing),
+      ...list("관측 전 사본을 고친 기록이 있는 무효 회차", edited),
+      ...list("관측 전 사본을 지운 무효 회차", removed),
+      ...list(
+        "관측 전 사본을 고치거나 지웠는지 확인하지 못한 무효 회차",
+        pastUnknown,
+      ),
       ...list("받아 둔 봉인 파일의 모양이 맞지 않는 무효 회차", keptMisshapen),
       ...list("받아 둔 봉인 파일이 기록과 다른 무효 회차", keptDiffering),
     ].join(" / "),

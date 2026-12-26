@@ -27,6 +27,7 @@ export * from "./round";
 export * from "./round-check";
 export * from "./sas";
 export * from "./schedule";
+export { readSealEvidence } from "./seal-copy";
 export * from "./signature";
 export * from "./ticket";
 export * from "./tsa";
