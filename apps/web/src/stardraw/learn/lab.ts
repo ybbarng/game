@@ -367,7 +367,7 @@ export function writeRoundAnchors(
 export function repoFetch(repo: AnchorRepo): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const key = String(input).replace(
-      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\//,
+      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/refs\/heads\//,
       "",
     );
     const text = repo.get(key);

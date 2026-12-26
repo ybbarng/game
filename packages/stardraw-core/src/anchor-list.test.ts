@@ -36,7 +36,7 @@ const CHANGED: Schedule = {
 };
 const ID = ledgerId(GENESIS);
 const REPO = "ybbarng/stardraw-ledger";
-const RAW = `https://raw.githubusercontent.com/${REPO}/`;
+const RAW = `https://raw.githubusercontent.com/${REPO}/refs/heads/`;
 const API = `https://api.github.com/repos/${REPO}`;
 
 const RECORDS: RoundRecord[] = [];

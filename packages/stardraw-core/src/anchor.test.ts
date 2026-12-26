@@ -39,7 +39,8 @@ function fakeRaw(files: Record<string, string>): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const url = String(input);
     // 키: "브랜치/경로"
-    const prefix = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/";
+    const prefix =
+      "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/refs/heads/";
     const path = url.startsWith(prefix) ? url.slice(prefix.length) : "";
     const body = files[path];
     return body === undefined

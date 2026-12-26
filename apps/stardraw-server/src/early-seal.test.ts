@@ -151,16 +151,8 @@ const checkLedger = async (rig: Rig, gh: FakeGitHub) => {
     init?: RequestInit,
   ) => {
     const url = String(input);
-    const raw =
-      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(
-        url,
-      );
-    if (raw) {
-      const text = gh.text(raw[1] as string, raw[2] as string);
-      return text === undefined
-        ? new Response("404", { status: 404 })
-        : new Response(text);
-    }
+    const raw = gh.raw(url);
+    if (raw) return raw;
     if (url.startsWith("https://api.github.com/")) return gh.fetch(input, init);
     const text = url.startsWith("/ledger/")
       ? served(url.slice("/ledger/".length))
@@ -753,7 +745,7 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
       renameSync(join(backup, name), join(aside, name));
     const raw = (async (input: string | URL | Request) => {
       const [, branch, path] =
-        /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(
+        /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/refs\/heads\/([^/]+)\/(.+)$/.exec(
           String(input),
         ) ?? [];
       const text = gh.text(branch as string, path as string);
@@ -1173,6 +1165,19 @@ describe("검사기로 정식 장부 검사(서버 → 앵커 저장소 → chec
     expect(byId["github-activity"]).toMatchObject({ status: "pass" });
     expect(byId["void-rounds"]?.status).toBe("warn");
     expect(id).toHaveLength(16);
+
+    // 쓰기가 막혔던 1회차 앵커는 3회차 마감 때 가장 먼저 올랐다. 그때에서 하루 뒤에 보면 하루 앞의 첫 push가 그것이다
+    const unblocked = gh.activity.find(
+      (a) =>
+        a.ref === "refs/heads/main" &&
+        a.at >= roundTimes(rig.engine.schedule(), 3).closesAt,
+    );
+    outsideNow = () => (unblocked?.at ?? 0) + 86400;
+    const past = (await checkLedger(rig, gh))["anchor-past"];
+    expect(past?.status).toBe("pass");
+    expect(past?.detail).toMatch(
+      /^main \S+ 목록의 1회차가 지금과 같음 \/ main \S+ 목록에는 기록이 없음$/,
+    );
   });
 
   it("백업에서 되살아나 사본으로 봉인한 정식 회차는 모든 항목을 통과한다", async () => {

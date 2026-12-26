@@ -53,6 +53,6 @@
     "tickets": [],
     "registrations": []
   },
-  "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/main/genesis.txt": "stardraw-genesis v1\nledger 28feeb25161a295d\ngenesis 28feeb25161a295d3e219b7d92e0763c0ac5def7d3feaedee9b995dd87a76a70\nepoch 1793327700\n",
-  "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/trial/ledgers/28feeb25161a295d/000001.txt": "stardraw-anchor v1\nledger 28feeb25161a295d\nround 1\nrecord 6dc1e319ccf1715a096b37eec5ca1eeacfe87334a79f773745fabce409a6bd86\nseal tsa:digicert@1793328901,sectigo@1793328904\n"
+  "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/refs/heads/main/genesis.txt": "stardraw-genesis v1\nledger 28feeb25161a295d\ngenesis 28feeb25161a295d3e219b7d92e0763c0ac5def7d3feaedee9b995dd87a76a70\nepoch 1793327700\n",
+  "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/refs/heads/trial/ledgers/28feeb25161a295d/000001.txt": "stardraw-anchor v1\nledger 28feeb25161a295d\nround 1\nrecord 6dc1e319ccf1715a096b37eec5ca1eeacfe87334a79f773745fabce409a6bd86\nseal tsa:digicert@1793328901,sectigo@1793328904\n"
 }

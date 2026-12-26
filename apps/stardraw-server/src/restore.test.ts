@@ -95,7 +95,7 @@ const offline = (async () => {
 /** 앵커 저장소의 raw 주소(main 브랜치) */
 const rawOf = (gh: FakeGitHub): typeof fetch =>
   (async (input: string | URL | Request) => {
-    const prefix = `https://raw.githubusercontent.com/${REPO}/main/`;
+    const prefix = `https://raw.githubusercontent.com/${REPO}/refs/heads/main/`;
     const url = String(input);
     const text = url.startsWith(prefix)
       ? gh.text("main", url.slice(prefix.length))

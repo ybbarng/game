@@ -25,7 +25,8 @@ import { type Io, main, timedFetch } from "./main";
  * drand BLS 서명과 DigiCert·Sectigo 시각 인증 토큰이 진짜라, 네트워크 없이 실제 검사 경로를 그대로 돈다.
  */
 const BASE = "https://game.byb.kr/stardraw-api";
-const ANCHOR = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger";
+const ANCHOR =
+  "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/refs/heads";
 
 type Files = Record<string, unknown>;
 
@@ -108,6 +109,7 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     expect(seen).toEqual([
       "장부 받는 중 1/1",
       "검사하는 중 1/1",
+      "지난 앵커 목록",
       "무효 회차",
       "시각 인증 1/1",
       "가벼운 기록",

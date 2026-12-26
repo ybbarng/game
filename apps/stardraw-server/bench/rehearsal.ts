@@ -33,6 +33,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ManualClock } from "@game/fair-play";
 import {
+  acceptFrom,
   anchorBranch,
   checkPublicLedger,
   checkRegistrationProof,
@@ -146,7 +147,6 @@ const localFetch = ((input: string | URL | Request, init?: RequestInit) =>
   })) as typeof fetch;
 
 const REPO = "ybbarng/stardraw-ledger";
-const RAW = `https://raw.githubusercontent.com/${REPO}/`;
 
 // ── 설정 ──
 const base = arg("base", "https://game.byb.kr/stardraw-api");
@@ -678,17 +678,8 @@ async function main() {
   /** 장부 전체 검사(터미널 검사기와 같은 함수, 가짜 drand·기관·앵커만 바꿔 끼움) */
   const rawFetch: typeof fetch = async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url.startsWith(RAW)) {
-      const rest = url.slice(RAW.length);
-      const slash = rest.indexOf("/");
-      const text = github.text(
-        rest.slice(0, slash),
-        decodeURIComponent(rest.slice(slash + 1)),
-      );
-      return text === undefined
-        ? new Response("404", { status: 404 })
-        : new Response(text);
-    }
+    const raw = github.raw(url);
+    if (raw) return raw;
     if (url.startsWith("https://"))
       return new Response("리허설은 바깥에 묻지 않는다", { status: 404 });
     return fetch(input, init);
@@ -773,15 +764,9 @@ async function main() {
   // ── 자동 리허설 ──
   const closeOf = (r: number) => roundTimes(engine.schedule(), r).closesAt;
   const drawOfRound = (r: number) => drandTime(drandRoundForClose(closeOf(r)));
-  /** 회차 r의 응모가 열린 직후(앞 회차 추첨 + 10초)로 */
-  const toOpen = async (r: number) => {
-    const t =
-      Math.max(
-        roundTimes(engine.schedule(), r).opensAt,
-        r > 1 ? drawOfRound(r - 1) : 0,
-      ) + 10;
-    await advanceTo(t);
-  };
+  /** 회차 r의 응모가 열린 직후(앞 회차 관측 1분이 끝나고 10초)로 */
+  const toOpen = (r: number) =>
+    advanceTo(acceptFrom(engine.schedule(), r) + 10);
 
   const roundsSeen: {
     round: number;
@@ -919,7 +904,7 @@ async function main() {
       `[${name}] 마감~추첨 사이 응모는 「앞 회차 추첨 뒤」로 409`,
       lastEnterError,
     );
-    await advanceTo(drawOfRound(B - 1) + 10);
+    await toOpen(B);
     const sNew = await state();
     expect(
       sNew.head !== sBefore.head && sNew.records === B - 1,
@@ -953,7 +938,7 @@ async function main() {
       `[${name}] 회차 시각: 빈틈 없이 이어지고 추첨은 마감 5분 뒤, ${lengthName(length)}의 배수 시각`,
       `${B - 1}: ~${kst(t0.closesAt)} / ${B}: ${kst(t1.opensAt)}~${kst(t1.closesAt)} 추첨 ${kst(draw1)} / ${B + 1}: ~${kst(t2.closesAt)}`,
     );
-    // 회차 방: 응모 창 내내 들어오고, 추첨 뒤 새로 못 들어오고, 추첨 7분 뒤 닫힌다
+    // 회차 방: 응모 창 내내, 추첨 뒤에도 닫히기 전까지 들어오고, 추첨 7분 뒤 닫힌다
     await roomPass(bots[0] as Bot, B).then((s) =>
       expect(s === 200, `[${name}] 첫 회차 방 입장(열린 직후)`, `HTTP ${s}`),
     );
@@ -964,8 +949,8 @@ async function main() {
     await advanceTo(drawOfRound(B) + 60);
     await roomPass(bots[3] as Bot, B).then((s) =>
       expect(
-        s === 409,
-        `[${name}] 첫 회차 방: 추첨 뒤 새로 못 들어옴`,
+        s === 200,
+        `[${name}] 첫 회차 방: 추첨 뒤에도 닫히기 전에는 입장`,
         `HTTP ${s}`,
       ),
     );
@@ -1240,6 +1225,13 @@ async function main() {
     check.compare.length === 0,
     "서버 장부와 앵커 사본이 같다",
     check.compare.join(" / ") || undefined,
+  );
+  // 정식 회차가 하루 넘게 이어져, main의 하루 전 목록에 견줄 회차가 있다
+  const past = check.server.items.find((i) => i.id === "anchor-past");
+  expect(
+    past?.status === "pass",
+    "검사 항목 「지난 시점의 앵커 목록」",
+    past?.detail ?? past?.status,
   );
   const light = check.server.items.find((i) => i.id === "light");
   expect(
