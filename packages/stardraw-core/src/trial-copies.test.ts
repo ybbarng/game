@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { earlySealPath, ledgerId } from "./anchor";
+import { anchorPath, earlySealPath, ledgerId } from "./anchor";
 import { toHex } from "./bytes";
 import { drandRoundForClose } from "./drand";
 import {
@@ -752,11 +752,20 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     };
   };
 
-  it("강제 push·브랜치 삭제 기록, 지금과 지난 앵커 폴더 목록, 정식 회차, 시험 목록 차례로 묻고, 무효 회차는 많아도 그 뒤에 최근부터 묻는다", async () => {
+  it("강제 push·브랜치 삭제 기록, 지금과 지난 앵커 폴더 목록, 정식 회차, 시험 목록, 일정 변경이 실린 회차 차례로 묻고, 무효 회차는 많아도 그 뒤에 최근부터 묻는다", async () => {
     const records = [
       ...Array.from({ length: 4 }, (_, i) => record(i + 1, true)),
       record(5),
-    ];
+    ].map((r) =>
+      r.round === 1
+        ? {
+            ...r,
+            scheduleChanges: [
+              { ...ENTRY, fromRound: 5, phase: "live" } as const,
+            ],
+          }
+        : r,
+    );
     const { asked } = await wholeCheck(records, () => undefined);
     expect(asked).toEqual([
       "/activity?activity_type=force_push&per_page=100",
@@ -767,6 +776,7 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
         `${api}/activity?ref=refs/heads/main&direction=asc&time_period=month&per_page=1`,
         historyUrl("main", 5),
         treeUrl,
+        `${api}/commits?sha=refs/heads/trial&path=${encodeURIComponent(anchorPath(id, 1))}&per_page=${HISTORY_PAGE}`,
         ...[4, 3, 2, 1].map((r) => historyUrl("trial", r)),
       ].map((u) => u.slice(api.length)),
     ]);

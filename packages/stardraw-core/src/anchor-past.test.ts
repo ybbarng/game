@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { genesisAnchorFile } from "./anchor";
+import { type AnchorHistory, anchorPastItem } from "./anchor-past";
 import {
   anchorsOf,
   easier,
@@ -12,6 +13,7 @@ import {
 } from "./anchor-repo-fixture";
 import { type EarlySealScope, githubWitness } from "./early-seal";
 import { checkPublicLedger, type PublicLedger } from "./public-ledger";
+import type { RoundRecord } from "./record";
 import { roundTimes } from "./schedule";
 import { UNKNOWN } from "./seal-copy";
 
@@ -102,8 +104,10 @@ describe("지난 시점의 앵커 목록", () => {
     const { item, items, problems } = await check(repo, other.ledger);
     expect(problems).toEqual([]);
     expect(item("anchor")).toEqual({ status: "pass", detail: undefined });
+    // 61회차는 일정 변경이 실린 회차라 그 앵커를 고친 것도 따로 실패다
     expect(items.filter((i) => i.status === "fail").map((i) => i.id)).toEqual([
       "anchor-past",
+      "anchor-notice",
     ]);
     expect(item("anchor-past").detail).toMatch(
       new RegExp(
@@ -218,6 +222,27 @@ describe("지난 시점의 앵커 목록", () => {
         "지난 목록 확인 못 함: trial 브랜치의 하루 전, trial 브랜치의 한 달 전",
     });
     expect(repo.asked.some((u) => u.includes("time_period"))).toBe(false);
+  });
+
+  it("회차 파일이 아닌 것은 견주지 않고, 닫힌 회차가 없으면 건너뜀이다", async () => {
+    const files = new Map([
+      ["000001.txt", "a1"],
+      ["README.md", "b1"],
+    ]);
+    const history: AnchorHistory = {
+      anchors: async () => new Map([["000001.txt", "a1"]]),
+      anchorsSince: async () => ({ sha: "ab".repeat(20), at: NOW, files }),
+    };
+    const [first] = HONEST.ledger.records;
+    const itemOf = (records: readonly RoundRecord[]) =>
+      anchorPastItem(records, GENESIS, { history, scope: "focus" });
+    expect(await itemOf([first as RoundRecord])).toMatchObject({
+      status: "pass",
+    });
+    expect(await itemOf([])).toMatchObject({
+      status: "skip",
+      detail: "닫힌 회차가 없습니다",
+    });
   });
 
   it("뒤에 꼭 물을 14번의 몫이 모자라면 묻지 않는다", async () => {

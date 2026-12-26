@@ -144,6 +144,7 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
           "early-seal",
           "github-activity",
           "trial-copies",
+          "anchor-notice",
         ].includes(i.id),
     );
     expect(inside.map((i) => i.status)).toEqual(inside.map(() => "pass"));

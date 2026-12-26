@@ -10,6 +10,7 @@ import {
   rawFile,
 } from "./anchor";
 import { listedAnchorVerifier } from "./anchor-list";
+import { ANCHOR_NOTICE_LABEL, anchorNotices } from "./anchor-notice";
 import { ANCHOR_PAST_LABEL, anchorPastItem } from "./anchor-past";
 import { breather } from "./breathe";
 import {
@@ -727,11 +728,17 @@ export async function checkPublicLedger(
   };
   /** 정식 회차의 지금 확인. 무효 회차의 커밋 기록보다 먼저 묻고, 결과는 제 차례에 적는다 */
   let liveCheck: Promise<CheckItem[]> | null = null;
+  let notices: ReturnType<typeof anchorNotices> | null = null;
+  const noticesOf = (from: NonNullable<typeof witness>, schedule: Schedule) => {
+    notices ??= anchorNotices(records, schedule, from);
+    return notices;
+  };
   const liveItems = (schedule: Schedule): Promise<CheckItem[]> => {
     liveCheck ??= witness
       ? earlySealItems(records, seals, schedule, {
           witness,
           archive: witness,
+          beforePushes: noticesOf(witness, schedule).count,
           scope,
           ...copyOptions,
         })
@@ -886,6 +893,7 @@ export async function checkPublicLedger(
             ["early-seal", EARLY_SEAL_LABEL],
             ["github-activity", ACTIVITY_LABEL],
             ["trial-copies", TRIAL_COPIES_LABEL],
+            ["anchor-notice", ANCHOR_NOTICE_LABEL],
           ],
           async () =>
             witness
@@ -899,6 +907,8 @@ export async function checkPublicLedger(
                     report.schedule,
                     { archive: witness, ...copyOptions },
                   ),
+                  // 시험 단계의 활동 기록은 여러 쪽일 수 있어 다른 항목이 다 물은 뒤에 묻는다
+                  await noticesOf(witness, report.schedule).item(),
                 ])
               : [],
         )

@@ -71,8 +71,15 @@ export interface GitHubWitness {
   where(round: number): string;
   /** 그 사본 경로를 마지막으로 바꾼 main 커밋. 없으면 null */
   commit(round: number): Promise<EarlySealCommit | null | Unknown>;
-  /** 그 커밋으로 main을 옮긴 push의 시각(활동 기록). 기록에서 찾지 못하면 null */
-  pushedAt(commit: EarlySealCommit): Promise<number | null | Unknown>;
+  /**
+   * 그 커밋으로 브랜치(없으면 main)를 옮긴 push의 시각(활동 기록). 기록에서 찾지 못하면 null.
+   * `until`을 주면 활동 기록을 처음부터 읽고 그 시각을 지나면 그만 읽는다(오래된 push는 이쪽이 가깝다)
+   */
+  pushedAt(
+    commit: EarlySealCommit,
+    branch?: CopyBranch,
+    until?: number,
+  ): Promise<number | null | Unknown>;
   /** main·trial의 강제 push·브랜치 삭제 기록 */
   rewrites(): Promise<RewriteLog>;
 }
@@ -105,6 +112,11 @@ export interface AnchorFolder {
     branch: string,
     period: AnchorPeriod,
   ): Promise<PastAnchors | null | Unknown>;
+  /** 그 회차의 앵커 파일을 바꾼 커밋. 최근 것부터. push 시각을 물을 한 번은 남긴다 */
+  anchorHistory(
+    branch: CopyBranch,
+    round: number,
+  ): Promise<readonly EarlySealCommit[] | Unknown>;
 }
 
 export interface GitHubWitnessOptions {
@@ -240,10 +252,10 @@ export function githubWitness(
       return UNKNOWN;
     }
   });
+  const changesOf = (branch: CopyBranch, path: string) =>
+    history(`sha=${branchRef(branch)}&path=${encodeURIComponent(path)}`);
   const historyOf = (branch: CopyBranch, round: number) =>
-    history(
-      `sha=${branchRef(branch)}&path=${encodeURIComponent(earlySealPath(opts.ledger, round))}`,
-    );
+    changesOf(branch, earlySealPath(opts.ledger, round));
   /** `path`가 든 폴더에 있는 파일의 이름 → git 해시. `ref`는 브랜치의 전체 이름이나 커밋 sha */
   const folderOf = async (
     ref: string,
@@ -295,11 +307,20 @@ export function githubWitness(
     );
   });
 
-  // main 활동 기록(최근부터 쪽마다 100줄). 여러 회차가 같은 목록을 나눠 쓴다
-  const activity: RepoActivity[] = [];
-  let nextPage: string | null =
-    `/activity?ref=${branchRef("main")}&per_page=100`;
-  let activityWhole = true;
+  // 브랜치와 읽는 방향마다 활동 기록(쪽마다 100줄). 여러 회차가 같은 목록을 나눠 쓴다
+  const activityFrom = (branch: CopyBranch, order: string) => ({
+    rows: [] as RepoActivity[],
+    next: `/activity?ref=${branchRef(branch)}${order}&per_page=100` as
+      | string
+      | null,
+    whole: true,
+  });
+  const activitiesFrom = (order: string) => ({
+    main: activityFrom("main", order),
+    trial: activityFrom("trial", order),
+  });
+  const latestFirst = activitiesFrom("");
+  const oldestFirst = activitiesFrom("&direction=asc");
   /** 읽은 줄과, 받은 줄을 모두 읽었는지(`whole`). 읽지 못한 줄이 있으면 찾는 기록이 없다고 말할 수 없다 */
   const parse = (rows: unknown): { rows: RepoActivity[]; whole: boolean } => {
     if (!Array.isArray(rows)) return { rows: [], whole: false };
@@ -404,28 +425,36 @@ export function githubWitness(
     history: historyOf,
     read,
     at,
-    async pushedAt(commit) {
+    async anchorHistory(branch, round) {
+      return calls + 1 < max
+        ? changesOf(branch, anchorPath(opts.ledger, round))
+        : UNKNOWN;
+    },
+    async pushedAt(commit, branch = "main", until) {
+      const activity = (until === undefined ? latestFirst : oldestFirst)[
+        branch
+      ];
+      /** 여기까지 읽었으면 더 읽을 쪽에는 찾는 것이 없다 */
+      const enough = (at: number) =>
+        until === undefined ? at < commit.date - ACTIVITY_LOOKBACK : at > until;
       for (;;) {
-        const hit = activity.find(
+        const hit = activity.rows.find(
           (a) => a.after === commit.sha && a.type !== "branch_deletion",
         );
         if (hit) return hit.at;
-        const oldest = activity.at(-1)?.at;
-        if (
-          nextPage === null ||
-          (oldest !== undefined && oldest < commit.date - ACTIVITY_LOOKBACK)
-        )
-          return activityWhole ? null : UNKNOWN;
-        const res = await call(nextPage);
+        const last = activity.rows.at(-1)?.at;
+        if (activity.next === null || (last !== undefined && enough(last)))
+          return activity.whole ? null : UNKNOWN;
+        const res = await call(activity.next);
         if (res === UNKNOWN) return UNKNOWN;
         try {
           const { rows, whole } = parse(await res.json());
-          activity.push(...rows);
-          activityWhole &&= whole;
+          activity.rows.push(...rows);
+          activity.whole &&= whole;
         } catch {
           return UNKNOWN;
         }
-        nextPage = nextLink(res);
+        activity.next = nextLink(res);
       }
     },
     rewrites() {
@@ -449,7 +478,7 @@ export const FOCUS_RECENT_COPIES = 24;
 /** 검증 페이지가 커밋 시각·활동 기록을 보는 회차 수 상한과, 늘 넣는 최근 회차 수 */
 export const FOCUS_API_ROUNDS = 12;
 export const FOCUS_RECENT_API = 3;
-/** 검증 페이지의 api.github.com 요청 상한(강제 push·삭제 2번, 한 쪽을 넘으면 6번까지 + 회차마다 커밋 1번 + 시험 회차 목록 1번 + 남는 만큼 활동 기록) */
+/** 검증 페이지의 api.github.com 요청 상한(강제 push·삭제 2번, 한 쪽을 넘으면 6번까지 + 회차마다 커밋 1번 + 시험 회차 목록 1번 + 몫이 남으면 앵커 목록·지난 목록·예고가 실린 회차 + 남는 만큼 활동 기록) */
 export const FOCUS_API_CALLS = 20;
 /** 앵커 폴더 목록 뒤에 꼭 물을 것: 정식 회차의 커밋 시각(회차마다 1번), 시험 회차 폴더 목록 1번, push 시각을 찾을 활동 기록 1번 */
 const CALLS_AFTER_ANCHORS = FOCUS_API_ROUNDS + 2;
@@ -490,6 +519,8 @@ export interface EarlySealCheckOptions {
   now?: number;
   /** 커밋 시각을 보는 회차마다 사본을 고친 적이 있는지도 본다(docs/36 11-84). 없으면 보지 않는다 */
   archive?: CopyArchive;
+  /** push 시각을 묻기 바로 앞에 부른다. 활동 기록이 요청 수를 다 쓰기 전에 물을 것을 여기서 묻는다 */
+  beforePushes?: () => Promise<void>;
   tsaAuthorities?: readonly TsaAuthority[];
 }
 
@@ -588,6 +619,7 @@ export async function earlySealItems(
   // push 시각은 옛 회차일수록 활동 기록을 여러 쪽 거슬러 받아야 한다. 요청 상한이 있어도 시험 회차를 볼 수 있게,
   // 시험 회차 폴더 목록(docs/36 11-84)을 먼저 받고 push 시각은 마지막에 묻는다
   await options.archive?.list("trial");
+  await options.beforePushes?.();
   for (const { round, commit, deadline } of timely) {
     const at = await witness.pushedAt(commit);
     if (at === UNKNOWN) pushUnknown.push(round);

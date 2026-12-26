@@ -246,11 +246,18 @@ export class FakeAnchorRepo {
           (span === undefined || a.at >= this.now - span),
       );
       if (query.get("direction") !== "asc") rows.reverse();
+      // 실제 주소의 다음 쪽은 `after` 표지로 잇는다. 여기서는 그 자리에 건너뛸 줄 수를 적는다
+      const from = Number(query.get("after") ?? 0);
+      const next = new URL(`${API}${path}`);
+      next.searchParams.set("after", String(from + size));
       return Response.json(
-        rows.slice(0, size).map(({ at, ...row }) => ({
+        rows.slice(from, from + size).map(({ at, ...row }) => ({
           ...row,
           timestamp: new Date(at * 1000).toISOString(),
         })),
+        from + size < rows.length
+          ? { headers: { link: `<${next}>; rel="next"` } }
+          : {},
       );
     }
     return new Response("", { status: 404 });
