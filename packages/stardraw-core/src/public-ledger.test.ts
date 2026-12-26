@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   anchorFile,
   anchorPath,
+  earlySealPath,
   genesisAnchorFile,
   githubLedgerBase,
   ledgerId,
@@ -27,6 +28,7 @@ import {
   loadPublicLedger,
   loadRoundFiles,
   type PublicLedger,
+  type PublicSealFile,
   parseTicketQuery,
   roundFilePath,
   sealFilePath,
@@ -911,7 +913,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
     const voided = { ...RECORD, void: true, rootLoggedAt: 0 } as RoundRecord;
     const item = (fetchFn: typeof fetch) =>
       voidRoundsItem([voided], [[]], SCHEDULE, {
-        earlySeals: githubEarlySealSource({
+        anchorCopies: githubEarlySealSource({
           repo: "ybbarng/stardraw-ledger",
           genesis: SCHEDULE,
           fetchFn,
@@ -919,13 +921,13 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
       });
     expect(await item(down)).toMatchObject({
       status: "warn",
-      detail: "1회: 1 / 관측 전 사본을 받지 못한 무효 회차: 1",
+      detail: "무효 1회: 1 / 관측 전 사본을 받지 못한 무효 회차: 1",
     });
-    expect((await item(files())).detail).toBe("1회: 1");
+    expect((await item(files())).detail).toBe("무효 1회: 1");
     // 받았지만 읽을 수 없는 사본
     const garbled = async () => new Response("<html>");
     expect((await item(garbled as unknown as typeof fetch)).detail).toBe(
-      "1회: 1 / 관측 전 사본의 모양이 맞지 않는 무효 회차: 1",
+      "무효 1회: 1 / 관측 전 사본의 모양이 맞지 않는 무효 회차: 1",
     );
   });
 
@@ -945,7 +947,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
       ],
     });
     expect(item.detail).toBe(
-      "1회: 1 / 관측 전 사본의 모양이 맞지 않는 무효 회차: 1",
+      "무효 1회: 1 / 받아 둔 봉인 파일의 모양이 맞지 않는 무효 회차: 1",
     );
   });
 
@@ -963,7 +965,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
       { earlySeals: async () => ["unknown"] },
     );
     expect(item.detail).toBe(
-      "7회: 1, 2, 3, 4, 5, 6, 7 / 관측 전 사본을 받지 못한 무효 회차: 1, 2, 3, 4, 5 외 2개",
+      "무효 7회: 1, 2, 3, 4, 5, 6, 7 / 관측 전 사본을 받지 못한 무효 회차: 1, 2, 3, 4, 5 외 2개",
     );
   });
 });
@@ -1236,7 +1238,7 @@ describe("장부 받기 — 묶음 파일과 낱개", () => {
 
 describe("무효 회차를 따로 보인다(통과에 묻히지 않게)", () => {
   const rec = (round: number, isVoid: boolean) =>
-    ({ round, void: isVoid }) as unknown as RoundRecord;
+    ({ ...RECORD, round, void: isVoid }) as RoundRecord;
   const withLive: Schedule = {
     ...SCHEDULE,
     entries: [
@@ -1263,7 +1265,7 @@ describe("무효 회차를 따로 보인다(통과에 묻히지 않게)", () => 
       ),
     ).toMatchObject({
       status: "warn",
-      detail: "2회: 1, 3 · 정식 단계 1회: 3",
+      detail: "무효 2회: 1, 3 · 정식 단계 1회: 3",
     });
   });
 });
@@ -1273,9 +1275,9 @@ describe("무효 회차를 결과보다 먼저 정하기(docs/36 11-20, 보안 �
   const voided = { ...RECORD, void: true, rootLoggedAt: 0 } as RoundRecord;
   const drandRound = drandRoundForClose(closesAt);
   const tsa = new FakeTsa("tsa-a", () => RECORD.rootLoggedAt);
-  const earlyFile = (genTime: number) => ({
+  const earlyFile = (genTime: number, digest = sealDigest(RECORD)) => ({
     round: 1,
-    digest: toHex(sealDigest(RECORD)),
+    digest: toHex(digest),
     loggedAt: genTime,
     log: {
       kind: "tsa",
@@ -1284,9 +1286,7 @@ describe("무효 회차를 결과보다 먼저 정하기(docs/36 11-20, 보안 �
           tsa: "tsa-a",
           genTime,
           token: btoa(
-            String.fromCharCode(
-              ...tsa.stamp(sealImprint(sealDigest(RECORD)), genTime),
-            ),
+            String.fromCharCode(...tsa.stamp(sealImprint(digest), genTime)),
           ),
         },
       ],
@@ -1302,18 +1302,94 @@ describe("무효 회차를 결과보다 먼저 정하기(docs/36 11-20, 보안 �
     expect(await check([earlyFile(closesAt + 10)])).toMatchObject({
       status: "fail",
       detail:
-        "1회: 결과 결정 전에 봉인 증거(시각 인증)가 있었는데 무효로 닫혔습니다.",
+        "1회: 결과 결정 전에 찍힌 맞는 시각 인증이 있는데 무효로 닫혔습니다. / 무효 1회: 1",
     });
   });
 
   it("drand 뒤에 찍힌 토큰이나 다른 봉인 값의 증거는 무효를 뒤집지 않는다(주의)", async () => {
     const late = drandTime(drandRound) + 1;
     expect((await check([earlyFile(late)])).status).toBe("warn");
-    expect(
-      (await check([{ ...earlyFile(closesAt + 10), digest: "00".repeat(32) }]))
-        .status,
-    ).toBe("warn");
+    const other = sealDigest({ ...RECORD, count: 1 });
+    expect((await check([earlyFile(closesAt + 10, other)])).status).toBe(
+      "warn",
+    );
   });
+
+  it.each([
+    { phase: "trial", branch: "trial", name: "시험" },
+    { phase: "live", branch: "main", name: "정식" },
+  ] as const)(
+    "전체 검사는 $name 회차에서 앵커 저장소의 다른 사본을 실패로, 받아 둔 다른 파일을 주의로 가른다",
+    async ({ phase, branch }) => {
+      const schedule: Schedule = {
+        ...SCHEDULE,
+        entries: SCHEDULE.entries.map((e) => ({ ...e, phase })),
+      };
+      // 1회차가 무효로 닫힌 장부와, 예측서 목록이 다른 1회차의 봉인 파일
+      const empty = closeRound({
+        schedule,
+        round: 1,
+        prev: genesisHash(schedule),
+        tickets: [],
+        rootLoggedAt: 0,
+        beacon: null,
+      });
+      const genTime = closesAt + 10;
+      const other = earlyFile(genTime, sealDigest({ ...empty, count: 1 }));
+      const path = earlySealPath(ledgerId(schedule), 1);
+      const voidItem = async (
+        published: Record<string, unknown>,
+        kept?: PublicSealFile,
+      ) => {
+        const { items } = await checkPublicLedger({
+          base: "",
+          fetch: files((f) => {
+            Object.assign(f, published);
+            f["/ledger/genesis.json"] = { v: 1, schedule };
+            f["/ledger/rounds/000001.json"] = {
+              v: 1,
+              record: toBase64Url(encodeRecord(empty)),
+              tickets: [],
+              registrations: [],
+            };
+          }),
+          voidBeacon: async () => null,
+          tsaAuthorities: [tsa.authority],
+          ...(kept ? { earlySeals: async () => [kept] } : {}),
+        });
+        return items.find((i) => i.id === "void-rounds");
+      };
+      const raw = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger";
+      // 정식 회차만 묻는 커밋 시각
+      const commits = `https://api.github.com/repos/ybbarng/stardraw-ledger/commits?sha=main&path=${encodeURIComponent(path)}&per_page=1`;
+      const publish = (copy: unknown, committedAt: number) => {
+        const date = new Date(committedAt * 1000).toISOString();
+        return voidItem({
+          [`${raw}/${branch}/${path}`]: copy,
+          [commits]: [{ sha: "c1", commit: { committer: { date } } }],
+        });
+      };
+      // 회차 칸을 바꿔 적은 사본도 토큰은 본다
+      for (const copy of [other, { ...other, round: 9 }]) {
+        const found = await publish(copy, genTime);
+        expect(found?.status).toBe("fail");
+        expect(found?.detail).toContain(
+          `1회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 ${branch}/${path}).`,
+        );
+      }
+      // 늦게 올린 사본은 정식 회차에서 규칙대로 무효다
+      const late = await publish(
+        earlyFile(genTime, sealDigest(empty)),
+        drandTime(drandRound),
+      );
+      expect(late?.status).toBe(phase === "live" ? "warn" : "fail");
+      const kept = await voidItem({}, other);
+      expect(kept?.status).toBe("warn");
+      expect(kept?.detail).toContain(
+        "받아 둔 봉인 파일이 기록과 다른 무효 회차: 1",
+      );
+    },
+  );
 
   it("무효가 아니었다면 나왔을 결과를 계산해, 1~3등이 있었으면 맨 앞에 적는다", async () => {
     const beacon = { round: drandRound, signature: new Uint8Array(48).fill(7) };
@@ -1324,7 +1400,7 @@ describe("무효 회차를 결과보다 먼저 정하기(docs/36 11-20, 보안 �
     });
     expect(item).toMatchObject({
       status: "warn",
-      detail: "1회: 무효가 아니었다면 1등 1장 / 1회: 1",
+      detail: "1회: 무효가 아니었다면 1등 1장 / 무효 1회: 1",
     });
     const unknown = await voidRoundsItem([voided], [[winner]], SCHEDULE, {
       beacon: async () => null,

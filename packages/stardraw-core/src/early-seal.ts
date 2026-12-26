@@ -56,6 +56,8 @@ export type Malformed = typeof MALFORMED;
 export interface GitHubWitness {
   /** main의 관측 전 사본 글. 없으면 null */
   copy(round: number): Promise<string | null | Unknown>;
+  /** 그 사본을 직접 열어 볼 수 있는 자리(브랜치와 경로) */
+  where(round: number): string;
   /** 그 사본 경로를 마지막으로 바꾼 main 커밋. 없으면 null */
   commit(round: number): Promise<EarlySealCommit | null | Unknown>;
   /** 그 커밋으로 main을 옮긴 push의 시각(활동 기록). 기록에서 찾지 못하면 null */
@@ -145,11 +147,13 @@ export function githubWitness(opts: GitHubWitnessOptions): GitHubWitness {
         })
       : [];
 
+  const where = (round: number) => `main/${earlySealPath(opts.ledger, round)}`;
   return {
+    where,
     async copy(round) {
       try {
         const res = await opts.rawFetch(
-          `https://raw.githubusercontent.com/${opts.repo}/main/${earlySealPath(opts.ledger, round)}`,
+          `https://raw.githubusercontent.com/${opts.repo}/${where(round)}`,
           { cache: "no-store" },
         );
         if (res.status === 404) return null;
