@@ -4,6 +4,7 @@
  * `ONLY=basics pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/tutorial/restamp.strength.ts`
  * `UPDATE=1`을 주면 뽑은 판이 모두 같을 때만 지문을 갈아 끼운다(잰 값은 그대로 둔다). 지문을 손으로 고치지 않는다.
  * 한 판이라도 다르면 컴퓨터의 수가 달라진 것이니 그 기록의 bench로 다시 잰다. `ONLY`는 basics·bid·lead·power·joker·notrump·nthands 가운데 하나이고 없으면 모두다.
+ * `FROM=<폴더>`를 주면 그 폴더의 기록을 읽는다. 이 소스를 따로 풀어 재어 온 기록을 들일 때 쓴다. 이때도 뽑은 판이 모두 같을 때만 여기에 쓴다.
  *
  * 뽑는 자리는 결과를 보고 고르지 않게 씨앗(`SAMPLE.seed`)으로 정한다: 기록을 앞·가운데·뒤 셋으로 나눠 두 판씩.
  * - 초급 2·3 장면(basics-bench.json)은 몇 분이면 되어 뽑지 않고 모두 다시 고른다.
@@ -94,20 +95,22 @@ function sampleIndexes(n: number, key: string): number[] {
   return [...picked].sort((a, b) => a - b);
 }
 
-const fileOf = (name: string) => new URL(`./${name}.json`, import.meta.url);
-const read = (name: string) => JSON.parse(readFileSync(fileOf(name), "utf8"));
+const HERE = new URL("./", import.meta.url).pathname;
+const FROM = process.env.FROM ?? HERE;
+const textOf = (name: string) => readFileSync(`${FROM}/${name}.json`, "utf8");
+const read = (name: string) => JSON.parse(textOf(name));
 
 /** 확인이 끝난 기록의 지문만 갈아 끼운다. 지문 밖의 글자는 그대로다 */
 function restamp(name: string, hash: string, checked: string) {
-  const text = readFileSync(fileOf(name), "utf8");
+  const text = textOf(name);
   const old = JSON.parse(text).source as string;
-  const mark = `"source": "${old}"`;
+  const mark = `"${old}"`;
   expect(text.split(mark)).toHaveLength(2);
   console.log(
     `${name}: ${checked} 기록과 같음, 지문 ${old} → ${hash}${UPDATE ? "" : " (UPDATE=1이면 갱신)"}`,
   );
   if (UPDATE)
-    writeFileSync(fileOf(name), text.replace(mark, `"source": "${hash}"`));
+    writeFileSync(`${HERE}/${name}.json`, text.replace(mark, `"${hash}"`));
 }
 
 describe("마이티 단원 기록: 뽑은 판을 다시 두면 기록과 같다", () => {
