@@ -1248,7 +1248,7 @@ export function GameTable({
               deckCount={deckFor(rules).length}
             />
             <TableOnlineAlerts
-              top={layout.hud.y + layout.hud.h + 6}
+              top={layout.hud.y + layout.hud.h + 4}
               // 게임이 끝나면 손패 자리까지 온 결과 상자의 단추를 가리지 않게 여기에 둔다
               notice={view.phase === "gameOver" ? notice : null}
               invalid={invalid}

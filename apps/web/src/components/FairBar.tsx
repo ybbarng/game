@@ -1,11 +1,13 @@
 "use client";
 
+import { cn } from "@/lib/cn";
 import { useFairBar } from "@/net/fair-bar";
 
 import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
 import { LateKeys } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
+import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 
 /**
  * 암호화방 띠: 함께 섞는 중, 부정 감지(누가·무엇을), 끊긴 사람을 기다리는 동안 끝내기·투표.
@@ -80,14 +82,13 @@ export function FairBar({
         {fair && !over && (
           <LateKeys
             nameOf={(seat) => names[seat] ?? `${seat + 1}번 자리`}
-            className="rounded-xl bg-black px-3 py-2"
+            className="rounded-xl"
           />
         )}
         {fair && waiting.length > 0 && !incident && (
           <div
             data-fair-notice="offline"
-            // 좁은 휴대폰에서는 긴 이름 여럿이 줄을 늘려 바닥 패까지 내려오지 않게 작게 쓴다
-            className="wrap-anywhere flex flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-black px-3 py-2 text-center text-sm short-landscape:flex-nowrap max-[359px]:gap-1 max-[359px]:py-1.5 max-[359px]:text-xs"
+            className={cn(NOTICE_BOX, "rounded-xl")}
           >
             <span>{offlineText(waiting)}</span>
             {endVote && voteEnd ? (
@@ -98,14 +99,14 @@ export function FairBar({
                     <button
                       type="button"
                       onClick={() => voteEnd(true)}
-                      className="rounded-lg bg-rose-500 px-2 py-0.5 font-semibold"
+                      className={cn(NOTICE_BUTTON, "bg-rose-500")}
                     >
                       그만하기
                     </button>
                     <button
                       type="button"
                       onClick={() => voteEnd(false)}
-                      className="rounded-lg bg-white/15 px-2 py-0.5"
+                      className={cn(NOTICE_BUTTON, "bg-white/15")}
                     >
                       더 기다리기
                     </button>
@@ -121,7 +122,7 @@ export function FairBar({
               <button
                 type="button"
                 onClick={endGame}
-                className="shrink-0 rounded-lg bg-rose-500 px-3 py-1 font-semibold"
+                className={cn(NOTICE_BUTTON, "bg-rose-500")}
               >
                 그만하기
               </button>

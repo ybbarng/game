@@ -296,26 +296,24 @@ test(
   },
 );
 
-/** 알림에 덮인 바닥 패 하나의, 알림과 겹친 자리 한가운데. 겹친 패가 없으면 null */
-const floorUnderNotice = (page: Page) =>
-  page.evaluate(() => {
+/** `selector`가 가리키는 것마다, 늦음 알림에 덮인 자리의 한가운데. 덮인 것이 없으면 빈 목록 */
+const underNotice = (page: Page, selector: string) =>
+  page.evaluate((selector) => {
     const a = document
       .querySelector("[data-late-notice]")
       ?.getBoundingClientRect();
-    if (!a) return null;
-    for (const card of document.querySelectorAll(
-      'section[aria-label="바닥"] [data-card]',
-    )) {
-      const b = card.getBoundingClientRect();
+    if (!a) throw new Error("늦음 알림이 없음");
+    return [...document.querySelectorAll(selector)].flatMap((el) => {
+      const b = el.getBoundingClientRect();
       const left = Math.max(a.left, b.left);
       const right = Math.min(a.right, b.right);
       const top = Math.max(a.top, b.top);
       const bottom = Math.min(a.bottom, b.bottom);
-      if (right - left > 4 && bottom - top > 4)
-        return { x: (left + right) / 2, y: (top + bottom) / 2 };
-    }
-    return null;
-  });
+      return right - left > 4 && bottom - top > 4
+        ? [{ x: (left + right) / 2, y: (top + bottom) / 2 }]
+        : [];
+    });
+  }, selector);
 
 test("민화투 대기실: 가장 좁은 화면에서 긴 빈자리 글 옆의 컴퓨터 이름이 갈리지 않는다", {
   tag: "@only-desktop",
@@ -355,7 +353,7 @@ test("민화투 대기실: 가장 좁은 화면에서 긴 빈자리 글 옆의 �
  * (같은 달 넉 장)을 나눠 받으면 판이 바로 끝나 결과 상자가 바닥을 덮는다(2026-12-24 CI)
  */
 test(
-  "민화투: 방장이 시작 직전에 바꾼 것을 알리는 동안에도, 알림에 덮인 바닥 패가 눌린다",
+  "민화투: 방장이 시작 직전에 바꾼 것을 알리는 동안에도 바닥 패가 가려지지 않고, 알림 아래의 자리 판이 눌린다",
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     const host = await context.newPage();
@@ -381,8 +379,8 @@ test(
       document.addEventListener(
         "pointerdown",
         (e) => {
-          const on = (e.target as Element).closest("section[aria-label]");
-          document.body.dataset.pressed = on?.getAttribute("aria-label") ?? "";
+          const on = (e.target as Element).closest("[data-seat]");
+          document.body.dataset.pressed = on ? "자리 판" : "다른 곳";
         },
         true,
       );
@@ -399,12 +397,17 @@ test(
       // 창 크기를 바꾼 뒤 판이 자리를 잡는 동안은 잰 자리와 누른 자리가 다를 수 있어, 자리부터 다시 재어 누른다
       await expect
         .poll(async () => {
-          const at = await floorUnderNotice(guest);
-          if (!at) return "알림에 덮인 바닥 패가 없음";
+          const cards = '[aria-label="바닥"] [data-card]';
+          const covered = (await underNotice(guest, cards)).length;
+          const [at] = await underNotice(guest, "[data-seat]");
+          if (!at) return { covered, pressed: "알림에 덮인 자리 판이 없음" };
           await guest.mouse.click(at.x, at.y);
-          return guest.evaluate(() => document.body.dataset.pressed);
+          const pressed = await guest.evaluate(
+            () => document.body.dataset.pressed,
+          );
+          return { covered, pressed };
         })
-        .toBe("바닥");
+        .toEqual({ covered: 0, pressed: "자리 판" });
       await guest.screenshot({
         path: info.outputPath(`minhwatu-late-${width}.png`),
       });

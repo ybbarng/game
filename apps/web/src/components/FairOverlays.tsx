@@ -6,6 +6,7 @@ import { useId } from "react";
 
 import { prefersReducedMotion } from "@/game/timing";
 import type { Point, Size } from "@/layout/compute-layout";
+import { cn } from "@/lib/cn";
 import type { EndVoteState, IncidentState } from "@/net/fair-bar";
 
 import { PLAYING_CARD, ShuffleLoop } from "./card-fx";
@@ -13,6 +14,7 @@ import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
 import { LateKeys } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
+import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 
 /** 부정 감지: 누가, 무엇을. 내 기기가 찾은 것과 방장이 알린 것을 구분한다 */
 function IncidentAlert({
@@ -129,13 +131,16 @@ export function FairNotices({
         {fair && offlineNames.length === 0 && (
           <LateKeys
             nameOf={whoName}
-            className="w-fit max-w-full rounded-2xl bg-black px-4 py-2 shadow-2xl"
+            className="w-fit max-w-full rounded-2xl shadow-2xl"
           />
         )}
         {fair && offlineNames.length > 0 && !incident && (
           <div
             data-fair-notice="offline"
-            className="wrap-anywhere flex w-fit max-w-full flex-wrap items-center justify-center gap-2 break-keep rounded-2xl bg-black px-4 py-2 text-center text-sm shadow-2xl short-landscape:flex-nowrap"
+            className={cn(
+              NOTICE_BOX,
+              "w-fit max-w-full rounded-2xl shadow-2xl",
+            )}
           >
             <span>{offlineText(offlineNames)}</span>
             {endVote && voteEnd ? (
@@ -149,7 +154,7 @@ export function FairNotices({
               <button
                 type="button"
                 onClick={endGame}
-                className="shrink-0 rounded-lg bg-rose-500 px-3 py-1 font-semibold"
+                className={cn(NOTICE_BUTTON, "bg-rose-500")}
               >
                 그만하기
               </button>
@@ -289,17 +294,29 @@ function EndVote({
   ).length;
   const need = Math.floor(vote.voters.length / 2) + 1;
   return (
-    <span className="flex w-full flex-wrap items-center justify-center gap-2">
-      <span className="text-xs opacity-80" data-testid="end-vote-count">
+    <span className="flex w-full flex-wrap items-center justify-center gap-[inherit] short-landscape:w-auto short-landscape:shrink-0 short-landscape:flex-nowrap">
+      <span
+        className="text-[12px] opacity-80 max-[359px]:text-[11px] short-landscape:max-[639px]:text-[11px]"
+        data-testid="end-vote-count"
+      >
         {/* 글 하나로 두어야 수가 바뀔 때 숫자만 읽지 않는다 */}
-        {`끝내기 ${ends}/${need}표${host ? " · 방장은 바로 끝낼 수 있어요." : ""}`}
+        {`끝내기 ${ends}/${need}표`}
+        {host && (
+          // 눕힌 휴대폰에서는 이 글까지 두면 낸 카드를 가린다
+          <span className="short-landscape:max-[799px]:hidden">
+            {" · 방장은 바로 끝낼 수 있어요."}
+          </span>
+        )}
       </span>
-      <span className="flex shrink-0 gap-2">
+      <span className="flex shrink-0 gap-[inherit]">
         <button
           type="button"
           aria-pressed={mine === false}
           onClick={() => onVote(false)}
-          className={`rounded-lg px-3 py-1 font-semibold ${mine === false ? "bg-emerald-500" : "bg-white/15"}`}
+          className={cn(
+            NOTICE_BUTTON,
+            mine === false ? "bg-emerald-500" : "bg-white/15",
+          )}
         >
           더 기다리기
         </button>
@@ -307,7 +324,10 @@ function EndVote({
           type="button"
           aria-pressed={mine === true}
           onClick={() => onVote(true)}
-          className={`rounded-lg px-3 py-1 font-semibold ${mine === true ? "bg-rose-500 ring-2 ring-white" : "bg-rose-500/70"}`}
+          className={cn(
+            NOTICE_BUTTON,
+            mine === true ? "bg-rose-500 ring-2 ring-white" : "bg-rose-500/70",
+          )}
         >
           그만하기
         </button>

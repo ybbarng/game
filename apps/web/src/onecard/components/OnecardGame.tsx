@@ -1266,7 +1266,7 @@ export function OnecardGame({
 
           {online && (
             <TableOnlineAlerts
-              top={layout.hud.y + layout.hud.h + 6}
+              top={layout.hud.y + layout.hud.h + 4}
               invalid={invalid}
               reconnecting={reconnecting}
               hostLeft={hostLeft}
