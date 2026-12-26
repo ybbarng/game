@@ -201,6 +201,22 @@ describe("서버 장부: 앵커 저장소 대비책", () => {
     expect(ledger.closed().map((c) => c.record.round)).toEqual([1, 2, 3]);
   });
 
+  it("서버가 마지막으로 답한 때를 알린다(서버에 닿지 못하는 동안에는 그대로)", async () => {
+    const clock = new ManualClock();
+    const w = world(clock);
+    const ledger = ledgerIn(w, clock);
+    await ledger.settle();
+    const answered = clock.now() / 1000;
+    expect(ledger.status().checkedAt).toBe(answered);
+    w.server = "down";
+    clock.advance(60_000);
+    await ledger.settle().catch(() => {});
+    expect(ledger.status()).toMatchObject({
+      now: answered + 60,
+      checkedAt: answered,
+    });
+  });
+
   it("앞단이 5xx를 내도(서버 멈춤) 사본으로, 상태는 되는데 장부 파일만 5xx여도 사본에 있는 회차까지", async () => {
     const clock = new ManualClock();
     const w = world(clock);

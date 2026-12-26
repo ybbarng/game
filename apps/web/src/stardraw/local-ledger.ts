@@ -258,6 +258,8 @@ export interface LedgerStatus {
   /** 다음 추첨(마감한 회차의 drand 시각) */
   nextDrawAt: number;
   nextDrawRound: number;
+  /** 서버가 마지막으로 답한 때(초, 서버 시각). 「기록이 아직 없다」를 확인한 때다(overdue.ts). 물을 서버가 없으면 0 */
+  checkedAt: number;
   /** 이번 회차에 들어온 응모 수 */
   entries: number;
 }
@@ -598,6 +600,7 @@ export class LocalLedger implements Ledger {
       phase,
       now,
       nextDrawRound: drawRound,
+      checkedAt: 0,
       nextDrawAt: drandTime(drandRoundForClose(drawTimes.closesAt)),
       entries: this.pending.round === round ? this.pending.tickets.length : 0,
     };

@@ -81,7 +81,7 @@ const services = {
   ns: "stardraw",
   ledger: {
     schedule: SCHEDULE,
-    status: () => ({ phase: "open" }),
+    status: () => ({ phase: "open", round: 1, nextDrawRound: 1 }),
     isRegistered: async () => false,
   },
   wallet: { loadKey: () => null, loadProof: () => null },
@@ -428,6 +428,7 @@ function renderRoom(
   watchers: number,
   svc: Services = services,
   extra: object = {},
+  round = 1,
 ) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
     String(input).endsWith("/events")
@@ -438,7 +439,7 @@ function renderRoom(
     <RoomView
       api="http://room.test/stardraw-api"
       services={svc}
-      round={1}
+      round={round}
       record={undefined}
       ticket={undefined}
       onEnter={() => {}}
@@ -1048,5 +1049,98 @@ describe("관측 카운트다운 진동", () => {
       ).not.toBeNull();
     });
     expect(calls).toEqual([]);
+  });
+});
+
+/*
+ * 관측 연출이 끝날 때까지 기록이 오지 않은 관측지(docs/36 11-80): 끝났다거나 다음 회차 예측을 받는다고 하지 않는다
+ */
+describe("관측이 늦어질 때의 관측지", () => {
+  const drawAt = drandTime(
+    drandRoundForClose(roundTimes(SCHEDULE, 1).closesAt),
+  );
+  /**
+   * 1회 관측 시각에서 `seconds`초 뒤, 1회 기록을 아직 받지 못한 관측지.
+   * `room` 연 관측지의 회차, `records` 서버가 아는 기록 수, `asked` 서버에 마지막으로 물은 때,
+   * `slow` 장부 시각이 관측지 시각보다 늦은 초
+   */
+  async function roomAfter(
+    seconds: number,
+    { room = 1, records = 0, asked = seconds, slow = 0 } = {},
+  ) {
+    const now = drawAt + seconds;
+    vi.spyOn(Date, "now").mockReturnValue(now * 1000);
+    const view = renderRoom(
+      1,
+      {
+        ...services,
+        ledger: {
+          ...services.ledger,
+          status: () => ({
+            phase: records > 0 ? "open" : "waiting",
+            round: 2,
+            times: roundTimes(SCHEDULE, 2),
+            now: now - slow,
+            nextDrawRound: records + 1,
+            checkedAt: drawAt + asked,
+          }),
+        },
+      } as unknown as Services,
+      {},
+      room,
+    );
+    const status = await waitFor(() => {
+      const el = view.container.querySelector("[data-room-phase]");
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    return { view, status };
+  }
+
+  it("관측 1분 안이면 관측 중이라고 한다", async () => {
+    const { view, status } = await roomAfter(58);
+    expect(status.textContent).toBe("시험 1회 관측 중입니다.");
+    expect(view.container.querySelector("[data-room-next]")).toBeNull();
+  });
+
+  it("1분이 지나면 늦어진다고 하고, 초읽기와 다음 회차 예측 칸은 없다", async () => {
+    const { view, status } = await roomAfter(60);
+    expect(status.textContent).toBe(
+      "시험 1회 관측이 늦어지고 있습니다. 관측이 끝나야 시험 2회를 예측할 수 있습니다.",
+    );
+    expect(view.container.querySelector("[data-room-next]")).toBeNull();
+    expect(view.container.querySelector("[data-room-closing]")).toBeNull();
+  });
+
+  it("장부 시각이 관측지 시각보다 1초 늦어도, 1분이 되는 순간 끝났다고 하지 않는다", async () => {
+    const { view, status } = await roomAfter(60, { slow: 1 });
+    expect(status.textContent).toBe("시험 1회 관측 중입니다.");
+    expect(view.container.querySelector("[data-room-next]")).toBeNull();
+  });
+
+  it("서버에 묻지 못했으면 기록을 기다린다는 말만 한다", async () => {
+    const { status } = await roomAfter(600, { asked: 0 });
+    expect(status.textContent).toBe("시험 1회 관측 기록을 기다리고 있습니다.");
+  });
+
+  it("서버에는 기록이 있는데 파일을 받지 못했으면, 1분이 지난 뒤에는 관측 중이라고 하지 않는다", async () => {
+    const early = await roomAfter(59, { records: 1 });
+    expect(early.status.textContent).toBe("시험 1회 관측 중입니다.");
+    cleanup();
+    const { view, status } = await roomAfter(60, { records: 1 });
+    expect(status.textContent).toBe("시험 1회 관측이 끝났습니다.");
+    expect(view.container.textContent).not.toContain("곧 별이 빛납니다.");
+  });
+
+  it("앞 회차가 밀려 있으면 아직 열리지 않은 회차의 관측지도 예측을 받는다고 하지 않는다", async () => {
+    const { status } = await roomAfter(60, { room: 2 });
+    expect(status.textContent).toBe(
+      "시험 1회 관측이 늦어지고 있습니다. 관측이 끝나야 시험 2회를 예측할 수 있습니다.",
+    );
+    cleanup();
+    const open = await roomAfter(60, { room: 2, records: 1 });
+    expect(open.status.textContent).toContain(
+      "지금 시험 2회 예측을 받고 있습니다.",
+    );
   });
 });
