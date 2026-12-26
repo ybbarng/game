@@ -39,7 +39,8 @@ export interface RoundCardText {
   /** 다음 회차 예측을 받기 시작하는 때(초) */
   nextOpens: number;
   headline: string;
-  note: string;
+  /** 머리 글 아래 한 줄. 서버에 묻지 못했으면 null(overdue.ts) */
+  note: string | null;
   /** 시험·화면 시험이 찾는 표시 */
   noteKey: string;
   /** 크게 세는 시계. 관측이 시작된 뒤에는 셀 것이 없어 null */

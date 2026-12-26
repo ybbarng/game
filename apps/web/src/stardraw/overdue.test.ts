@@ -7,7 +7,7 @@ import {
 } from "@game/stardraw-core";
 import { describe, expect, it } from "vitest";
 
-import { gateStatusLine } from "./gate-status";
+import { gateClock, gateStatusLine } from "./gate-status";
 import type { LedgerStatus } from "./local-ledger";
 import { overdueDraw, overdueHeadline, overdueNext } from "./overdue";
 import { roundCardText } from "./round-card";
@@ -66,7 +66,7 @@ describe("관측이 늦어질 때", () => {
     const before = statusAt(at("23T22:01") - 1, 1);
     expect(card(before)).toMatchObject({ round: 2, state: "observing" });
     expect(line(before)).toBe(
-      "지금 시험 2회 관측 중이에요 · 시험 3회 예측은 22:01부터",
+      `지금 시험 2회 관측 중이에요 · 시험 3회 예측은 ${gateClock(at("23T22:01"))}부터`,
     );
 
     const late = statusAt(at("23T22:01"), 1);
@@ -97,7 +97,7 @@ describe("관측이 늦어질 때", () => {
       note: "관측이 모두 끝나야 시험 8회를 예측할 수 있어요.",
     });
     expect(line(s)).toBe(
-      "시험 2회 관측이 늦어지고 있어요 · 시험 8회 예측은 관측이 끝난 뒤부터",
+      "시험 2회 관측이 늦어지고 있어요 · 시험 8회 예측은 관측이 모두 끝난 뒤부터",
     );
     expect(rows(s)).toEqual([
       ...[2, 3, 4, 5, 6, 7].map((r) => [r, "late"]),
@@ -125,9 +125,14 @@ describe("관측이 늦어질 때", () => {
     expect(rows(s)[1]).toEqual([3, "closed"]);
   });
 
-  it("관측 시각 뒤로 서버에 다시 묻지 못했으면 늦어진다고 하지 않는다", () => {
+  it("관측 시각 뒤로 서버에 다시 묻지 못했으면 기록을 기다린다고만 한다(이미 끝났을 수 있다)", () => {
     const s = statusAt(at("23T22:30"), 1, at("23T21:50"));
-    expect(card(s).headline).toBe("시험 2회 관측 기록을 기다리고 있어요.");
+    expect(card(s)).toMatchObject({
+      headline: "시험 2회 관측 기록을 기다리고 있어요.",
+      note: null,
+      foot: null,
+    });
+    expect(line(s)).toBe("시험 2회 관측 기록을 기다리고 있어요.");
     expect(rows(s)[0]).toEqual([2, "closed"]);
   });
 

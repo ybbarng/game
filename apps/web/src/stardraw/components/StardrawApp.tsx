@@ -1305,12 +1305,14 @@ export function RoundCard({
         창구 말 한 줄(상태 × 내 예측 여부, 2026-10-31 사용자). 예측함·마감 카드는 모두 「관측지로 가기」로 이끈다.
         관측 시각이 지나면 셀 것이 없어 큰 시계 대신 관측 중이라고 말한다(docs/36 11-67)
       */}
-      <p
-        className="-mt-2 break-keep text-sm text-white/70"
-        data-round-note={text.noteKey}
-      >
-        {text.note}
-      </p>
+      {text.note && (
+        <p
+          className="-mt-2 break-keep text-sm text-white/70"
+          data-round-note={text.noteKey}
+        >
+          {text.note}
+        </p>
+      )}
       {countdown && (
         <div className="flex flex-col items-center gap-0.5">
           <span className="text-sm text-white/60">{countdown.label}</span>
@@ -1715,7 +1717,7 @@ function DrawFor({
  * 표시)과 추첨까지 남은 시간. 장부를 매초 다시 읽으므로 결과가 들어오는 순간 DrawFor가 추첨 연출로 바꾼다.
  * 추첨 시각이 지났는데 아직 결과가 없으면(드랜드 값을 받는 중) 그렇게 알린다
  */
-function DrawWait({
+export function DrawWait({
   services,
   status,
   round,
@@ -1735,7 +1737,8 @@ function DrawWait({
     drandRoundForClose(roundTimes(schedule, round).closesAt),
   );
   const left = drawAt - status.now;
-  const overdue = overdueDraw(schedule, status);
+  const behind = overdueDraw(schedule, status);
+  const overdue = behind && behind.round <= round ? behind : null;
   return (
     <section
       aria-label={`${roundTitle(schedule, round)} 관측`}
@@ -1781,9 +1784,11 @@ function DrawWait({
               <p className="font-semibold text-amber-100">
                 {overdueHeadline(schedule, overdue, true)}.
               </p>
-              <p className="text-sm text-white/75">
-                {overdueNext(schedule, overdue, true)}
-              </p>
+              {overdue.late && (
+                <p className="text-sm text-white/75">
+                  {overdueNext(schedule, overdue, true)}
+                </p>
+              )}
             </div>
           ) : (
             left <= 0 && (

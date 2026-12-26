@@ -2,6 +2,7 @@
 
 import { type Clock, realClock } from "@game/fair-play";
 import {
+  acceptFrom,
   drandRoundForClose,
   drandTime,
   type EntrantSigner,
@@ -936,12 +937,15 @@ export function RoomView({
   const behind = record
     ? null
     : overdueDraw(schedule, services.ledger.status());
-  const overdue =
-    behind && behind.round <= round && timed !== "open" ? behind : null;
+  // 아직 열리지 않은 회차의 관측지를 주소로 바로 열어도 앞 회차가 밀려 있으면 예측을 받는다고 하지 않는다
+  const overdue = behind && behind.round <= round ? behind : null;
   const phase = overdue
     ? "closed"
-    : // 연출 길이는 지났지만 관측 1분 안이다: 기록이 오기 전에는 끝났다고 하지 않는다
-      timed === "after" && !record
+    : // 연출 길이는 지났지만 관측 1분 안이다: 기록이 오기 전에는 끝났다고 하지 않는다. 1분이 지나면 서버에 기록이 있는데
+      // 파일만 아직 받지 못한 것이라(없으면 위 `overdue`) 끝났다고 한다
+      timed === "after" &&
+        !record &&
+        now < acceptFrom(schedule, round + 1) * 1000
       ? "live"
       : timed;
   // 관측 안내부터 관측이 끝날 때까지 화면이 어두워지지 않게(2026-11-03 사용자)
@@ -960,7 +964,12 @@ export function RoomView({
       ? // 마감 전에 일찍 온 사람도 언제 관측하는지 알게(2026-11-03 클로즈 베타 점검)
         `지금 ${title} 예측을 받고 있습니다.`
       : overdue
-        ? `${overdueHeadline(schedule, overdue, true)}. ${overdueNext(schedule, overdue, true)}`
+        ? [
+            `${overdueHeadline(schedule, overdue, true)}.`,
+            overdueNext(schedule, overdue, true),
+          ]
+            .filter(Boolean)
+            .join(" ")
         : phase === "closed"
           ? `${title} 예측을 마감했습니다.`
           : phase === "announce" || phase === "count"
@@ -1142,7 +1151,11 @@ export function RoomView({
                   lit: [],
                   bonus: null,
                 }}
-                label={`${title} 관측을 기다리는 하늘`}
+                label={
+                  phase === "after"
+                    ? `${title} 하늘`
+                    : `${title} 관측을 기다리는 하늘`
+                }
                 // 추첨 알림·카운트다운부터는 연출을 가리지 않게 누르기를 막는다
                 info={phase === "open" || phase === "closed"}
               />

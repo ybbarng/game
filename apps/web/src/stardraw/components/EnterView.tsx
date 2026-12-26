@@ -710,7 +710,7 @@ export function EnterView({
       </div>
 
       {closedView && overdue ? (
-        // 관측지에도 볼 것이 없어 저절로 옮기지 않는다. 관측이 끝나면 이 자리에서 예측이 열린다
+        // 관측지에도 볼 것이 없어 저절로 옮기지 않는다. 이 회차 마감 전에 관측이 끝나면 이 자리에서 예측이 열린다
         <div
           className="sd-text-in flex flex-col items-center gap-3 rounded-3xl border border-amber-200/20 bg-white/5 px-5 py-6 text-center"
           data-enter-overdue={overdue.round}
@@ -718,9 +718,11 @@ export function EnterView({
           <p className="break-keep font-bold text-amber-100 text-lg">
             {overdueHeadline(services.ledger.schedule, overdue, true)}.
           </p>
-          <p className="break-keep text-sm text-white/75">
-            {overdueNext(services.ledger.schedule, overdue, true)}
-          </p>
+          {overdue.late && (
+            <p className="break-keep text-sm text-white/75">
+              {overdueNext(services.ledger.schedule, overdue, true)}
+            </p>
+          )}
         </div>
       ) : closedView ? (
         <ClosedNotice

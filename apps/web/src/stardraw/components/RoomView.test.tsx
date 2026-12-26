@@ -428,6 +428,7 @@ function renderRoom(
   watchers: number,
   svc: Services = services,
   extra: object = {},
+  round = 1,
 ) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
     String(input).endsWith("/events")
@@ -438,7 +439,7 @@ function renderRoom(
     <RoomView
       api="http://room.test/stardraw-api"
       services={svc}
-      round={1}
+      round={round}
       record={undefined}
       ticket={undefined}
       onEnter={() => {}}
@@ -1058,24 +1059,35 @@ describe("관측이 늦어질 때의 관측지", () => {
   const drawAt = drandTime(
     drandRoundForClose(roundTimes(SCHEDULE, 1).closesAt),
   );
-  /** 1회 관측 시각에서 `seconds`초 뒤, 1회 기록이 아직 없는 관측지 */
-  async function roomAfter(seconds: number) {
+  /**
+   * 1회 관측 시각에서 `seconds`초 뒤, 1회 기록을 아직 받지 못한 관측지.
+   * `room` 연 관측지의 회차, `records` 서버가 아는 기록 수, `asked` 서버에 마지막으로 물은 때
+   */
+  async function roomAfter(
+    seconds: number,
+    { room = 1, records = 0, asked = seconds } = {},
+  ) {
     const now = drawAt + seconds;
     vi.spyOn(Date, "now").mockReturnValue(now * 1000);
-    const view = renderRoom(1, {
-      ...services,
-      ledger: {
-        ...services.ledger,
-        status: () => ({
-          phase: "waiting",
-          round: 2,
-          times: roundTimes(SCHEDULE, 2),
-          now,
-          nextDrawRound: 1,
-          checkedAt: now,
-        }),
-      },
-    } as unknown as Services);
+    const view = renderRoom(
+      1,
+      {
+        ...services,
+        ledger: {
+          ...services.ledger,
+          status: () => ({
+            phase: records > 0 ? "open" : "waiting",
+            round: 2,
+            times: roundTimes(SCHEDULE, 2),
+            now,
+            nextDrawRound: records + 1,
+            checkedAt: drawAt + asked,
+          }),
+        },
+      } as unknown as Services,
+      {},
+      room,
+    );
     const status = await waitFor(() => {
       const el = view.container.querySelector("[data-room-phase]");
       expect(el).not.toBeNull();
@@ -1097,5 +1109,31 @@ describe("관측이 늦어질 때의 관측지", () => {
     );
     expect(view.container.querySelector("[data-room-next]")).toBeNull();
     expect(view.container.querySelector("[data-room-closing]")).toBeNull();
+  });
+
+  it("서버에 묻지 못했으면 기록을 기다린다는 말만 한다", async () => {
+    const { status } = await roomAfter(600, { asked: 0 });
+    expect(status.textContent).toBe("시험 1회 관측 기록을 기다리고 있습니다.");
+  });
+
+  it("서버에는 기록이 있는데 파일을 받지 못했으면, 1분이 지난 뒤에는 관측 중이라고 하지 않는다", async () => {
+    const early = await roomAfter(59, { records: 1 });
+    expect(early.status.textContent).toBe("시험 1회 관측 중입니다.");
+    cleanup();
+    const { view, status } = await roomAfter(60, { records: 1 });
+    expect(status.textContent).toBe("시험 1회 관측이 끝났습니다.");
+    expect(view.container.textContent).not.toContain("곧 별이 빛납니다.");
+  });
+
+  it("앞 회차가 밀려 있으면 아직 열리지 않은 회차의 관측지도 예측을 받는다고 하지 않는다", async () => {
+    const { status } = await roomAfter(60, { room: 2 });
+    expect(status.textContent).toBe(
+      "시험 1회 관측이 늦어지고 있습니다. 관측이 끝나야 시험 2회를 예측할 수 있습니다.",
+    );
+    cleanup();
+    const open = await roomAfter(60, { room: 2, records: 1 });
+    expect(open.status.textContent).toContain(
+      "지금 시험 2회 예측을 받고 있습니다.",
+    );
   });
 });

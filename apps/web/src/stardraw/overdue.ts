@@ -56,12 +56,27 @@ export function overdueHeadline(
     : `${name} 관측 기록을 기다리고 ${end}`;
 }
 
-/** 「관측이 끝나야 2회를 예측할 수 있어요.」 여럿 밀렸으면 「모두 끝나야」. 언제 열릴지는 말하지 않는다 */
+/** 밀린 관측이 여럿인지 */
+const several = (o: Overdue) => o.next - o.round > 1;
+
+/**
+ * 「관측이 끝나야 2회를 예측할 수 있어요.」 여럿 밀렸으면 「모두 끝나야」. 언제 열릴지는 말하지 않는다.
+ * 서버에 묻지 못했으면 null: 연결이 끊긴 사이 이미 끝났을 수 있다
+ */
 export function overdueNext(
   schedule: Schedule,
   o: Overdue,
   bureau = false,
-): string {
-  const done = o.next - o.round > 1 ? "관측이 모두 끝나야" : "관측이 끝나야";
+): string | null {
+  if (!o.late) return null;
+  const done = several(o) ? "관측이 모두 끝나야" : "관측이 끝나야";
   return `${done} ${obj(roundShort(schedule, o.next))} 예측할 수 ${bureau ? "있습니다" : "있어요"}.`;
+}
+
+/** 등록 전 상태 줄. 서버에 묻지 못했으면 앞 말만 */
+export function overdueLine(schedule: Schedule, o: Overdue): string {
+  const head = overdueHeadline(schedule, o);
+  if (!o.late) return `${head}.`;
+  const done = several(o) ? "관측이 모두 끝난 뒤부터" : "관측이 끝난 뒤부터";
+  return `${head} · ${roundShort(schedule, o.next)} 예측은 ${done}`;
 }

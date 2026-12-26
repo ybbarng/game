@@ -101,19 +101,21 @@ async function restoring() {
 }
 
 describe("앞 회차 관측을 기다리는 예측 화면", () => {
-  /** 2회 접수 시각에서 `seconds`초 뒤, 1회 기록이 아직 없다 */
-  function waiting(seconds: number) {
-    const now = acceptFrom(SCHEDULE, 2) + seconds;
-    const status: LedgerStatus = {
+  /** 2회 접수 시각에서 `seconds`초 뒤, 1회 기록이 아직 없다. 서버에는 `asked`초에 마지막으로 물었다 */
+  function waiting(seconds: number, asked = seconds) {
+    const opens = acceptFrom(SCHEDULE, 2);
+    const statusAt = (s: number): LedgerStatus => ({
       round: 2,
       times: roundTimes(SCHEDULE, 2),
       phase: "waiting",
-      now,
+      now: opens + s,
       nextDrawAt: roundTimes(SCHEDULE, 1).closesAt,
       nextDrawRound: 1,
-      checkedAt: now,
+      checkedAt: opens + (s === seconds ? asked : s),
       entries: 0,
-    };
+    });
+    let status = statusAt(seconds);
+    const onWatchDraw = vi.fn();
     const services = {
       ns: DEMO_NS,
       clock: new ManualClock(),
@@ -126,30 +128,51 @@ describe("앞 회차 관측을 기다리는 예측 화면", () => {
       },
       wallet: { loadKey: () => key },
     } as unknown as Services;
-    const view = render(
+    const enter = () => (
       <EnterView
         services={services}
         status={status}
         onSubmitted={() => {}}
         onBack={() => {}}
-        onWatchDraw={() => {}}
-      />,
+        onWatchDraw={onWatchDraw}
+      />
     );
-    return view.container;
+    const view = render(enter());
+    /** 2회 접수 시각에서 `to`초 뒤까지 1초씩 흐른다 */
+    const pass = (to: number) => {
+      for (let s = seconds + 1; s <= to; s++) {
+        status = statusAt(s);
+        view.rerender(enter());
+      }
+    };
+    return { screen: view.container, onWatchDraw, pass };
   }
 
-  it("관측 1분 안이면 마감 안내로 관측지에 이끈다", () => {
-    const screen = waiting(-1);
+  it("관측 1분 안이면 마감 안내를 보이고 5초 뒤 그 회차 관측지로 한 번 옮긴다", () => {
+    const { screen, onWatchDraw, pass } = waiting(-30);
     expect(screen.textContent).toContain("예측이 마감되었습니다.");
     expect(screen.querySelector("[data-enter-overdue]")).toBeNull();
+    pass(-26);
+    expect(onWatchDraw).not.toHaveBeenCalled();
+    pass(-20);
+    expect(onWatchDraw.mock.calls).toEqual([[1]]);
   });
 
   it("1분이 지나면 옮기지 않고, 늦어지는 것과 언제 예측할 수 있는지만 말한다", () => {
-    const screen = waiting(0);
+    const { screen, onWatchDraw, pass } = waiting(0);
     expect(screen.querySelector("[data-enter-overdue]")?.textContent).toBe(
       "시험 1회 관측이 늦어지고 있습니다.관측이 끝나야 시험 2회를 예측할 수 있습니다.",
     );
     expect(screen.textContent).not.toContain("마감되었습니다");
+    pass(10);
+    expect(onWatchDraw).not.toHaveBeenCalled();
+  });
+
+  it("서버에 묻지 못했으면 기록을 기다린다는 말만 한다", () => {
+    const { screen } = waiting(600, -600);
+    expect(screen.querySelector("[data-enter-overdue]")?.textContent).toBe(
+      "시험 1회 관측 기록을 기다리고 있습니다.",
+    );
   });
 });
 

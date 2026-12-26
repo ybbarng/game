@@ -82,7 +82,7 @@ export function timetable(
   const last = Math.max(
     fixed + PLANNED_ROWS,
     first + MIN_ROWS - 1,
-    // 여럿 밀렸어도 지금 회차는 보인다
+    // 여럿 밀렸어도 전체 시간표에는 지금 회차가 보인다(홈의 짧은 시간표는 앞의 몇 줄만 보인다)
     current,
   );
   const rows: TimetableRow[] = [];
