@@ -797,6 +797,9 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
       if (url === treeUrl)
         return Response.json({ truncated: false, tree: [file(1, blob)] });
       if (url.includes("activity_type=")) return Response.json([]);
+      // 제때 토큰이 든 사본이 있는 무효 회차는 커밋 시각을 맨 먼저 묻는다
+      if (url.includes(`/main/${earlySealPath(id, 6)}`))
+        return new Response(textOf(sealOf(record(6))));
       return url.startsWith(api)
         ? new Response("", { status: 403 })
         : undefined;
