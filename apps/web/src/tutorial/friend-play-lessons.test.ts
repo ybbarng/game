@@ -18,6 +18,7 @@ import {
   goalOf,
   moveKey,
   PEOPLE_RE,
+  pointCards,
   sceneState,
   seatOf,
   winningSeat,
@@ -41,6 +42,9 @@ import { LESSONS } from "./lessons";
 import { ME, replayGame } from "./mighty-record";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
 import { mightyIn } from "./power-ideas-suite";
+import { POWER_MEASURED } from "./power-lessons";
+import POWER_A from "./power-pairs-a.json";
+import POWER_B from "./power-pairs-b.json";
 
 const LESSON = LESSONS.find((l) => l.id === FRIEND_PLAY_LESSON_ID);
 const STEPS = LESSON?.steps ?? [];
@@ -208,6 +212,32 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       );
   });
 
+  it("초급에서 배운 「점수 카드가 두 장 이상 나왔으면 쓴다」만으로는 쓰기·아끼기 문제의 3분의 2 넘게 맞히지 못한다", () => {
+    const right = QUIZZES.filter(({ problem }) =>
+      ["save", "spend"].includes(problem.concept),
+    ).map(({ problem, state }) => {
+      const out = pointCards(state.trick.plays.map((p) => p.card)).length;
+      return out >= 2 === (problem.concept === "spend");
+    });
+    expect(right.filter(Boolean).length).toBeLessThanOrEqual(
+      right.length * (2 / 3),
+    );
+  });
+
+  it("선 넘기기 문제에는 주공이 높은 카드로 이기는 판과 간을 쳐서 이기는 판이 모두 있다", () => {
+    const ruffs = QUIZZES.filter(
+      ({ problem }) => problem.concept === "pass",
+    ).map(({ problem, state }) => {
+      const trick = playedOut(
+        problem.game,
+        problem.lines[problem.answer] as string,
+      ).round.tricks[state.trickIndex];
+      const won = trick?.plays.find((p) => p.seat === trick.winner)?.card;
+      return won?.charAt(0) !== problem.answer.charAt(0);
+    });
+    expect(new Set(ruffs)).toEqual(new Set([true, false]));
+  });
+
   it("문제의 정답은 바로 앞 설명이 권한 카드와 다르고, 이웃한 두 문제의 정답도 다르다", () => {
     for (const { page, problem } of QUIZZES)
       if (page !== "mixed")
@@ -275,9 +305,30 @@ describe("풀이 글", () => {
   });
 
   it.each(PAGES)("%s 설명이 말하는 사람·카드·턴·장수도 그렇다", (page) => {
+    // 초급에서 배운 것을 짚는 문단의 장수는 이 판의 장수가 아니다. 바로 아래 시험이 초급의 글과 견준다
+    const body = bodyOf(page).filter((text) => !text.startsWith("초급에서는"));
     expect(
-      followExample(bodyOf(page), FRIEND_PLAY_EXAMPLES[page]),
+      followExample(body, FRIEND_PLAY_EXAMPLES[page]),
     ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("초급에서 배운 두 장 기준은 초급의 글과 기록대로 말한다", () => {
+    const said =
+      /야당이 이기고 있는 턴에 점수 카드가 두 장 이상 나왔으면 (?:마이티를 )?쓰는 쪽이 나았어요/;
+    expect(POWER_MEASURED.friendMighty).toMatch(said);
+    expect(bodyOf("spend")[0]).toMatch(said);
+    const last = Math.max(
+      ...[POWER_A, POWER_B].flatMap(({ pairs }) =>
+        [...pairs.friendMightyRich, ...pairs.friendMightyPoor].map(
+          (p) => p[1] as number,
+        ),
+      ),
+    );
+    expect(last).toBe(7);
+    const summary = STEPS.at(-1);
+    expect(summary?.kind === "explain" && summary.body.join(" ")).toContain(
+      "그 기준은 일곱째 턴까지만 비교한 평균이에요.",
+    );
   });
 
   it("「다음 턴에 누가 이 카드를 낼 때 내가 저 카드를 내면」은 다음 턴에 두 사람이 낸 카드다", () => {
@@ -301,6 +352,45 @@ describe("풀이 글", () => {
         seen++;
       }
     expect(seen).toBeGreaterThan(0);
+  });
+
+  it("따라 내야 하는 카드는 그 사람에게 하나뿐인 그 무늬이고, 더 높은 카드를 쥐었다는 사람은 정말 쥐고 있다", () => {
+    const RANKS = "23456789TJQKA";
+    const rank = (card: string) =>
+      RANKS.indexOf(card.slice(1).replace("10", "T"));
+    const forced = new RegExp(
+      `(${PEOPLE_RE})[은는] (${CARD})[을를] 따라 내야 해서 더 높은 기루다`,
+      "g",
+    );
+    const higher = new RegExp(
+      `(${PEOPLE_RE})[이가] 더 높은 [♠♥♣◆]를 쥐고 있어서, (${CARD})`,
+      "g",
+    );
+    const seen = { forced: 0, higher: 0 };
+    for (const { problem, state } of QUIZZES)
+      for (const why of Object.values(problem.why)) {
+        const read = (says: RegExp) =>
+          [...why.matchAll(says)].map(([text, who, said]) => {
+            const [card] = cardsIn(said as string);
+            const hand = state.hands[seatOf(who as string)] ?? [];
+            if (!card) throw new Error(text);
+            const suited = hand.filter((c) => c.charAt(0) === card.charAt(0));
+            return { text, card, hand, suited };
+          });
+        for (const { text, card, hand, suited } of read(forced)) {
+          expect(suited, text).toEqual([card]);
+          const kiruda = problem.game.goal.charAt(0);
+          expect(hand.map((c) => c.charAt(0))).toContain(kiruda);
+          seen.forced++;
+        }
+        for (const { text, card, suited } of read(higher)) {
+          expect(Math.max(...suited.map(rank)), text).toBeGreaterThan(
+            rank(card),
+          );
+          seen.higher++;
+        }
+      }
+    expect(seen).toEqual({ forced: 1, higher: 1 });
   });
 
   it("「뒤의 몇 턴」은 지금 턴 뒤에 남은 턴 수다", () => {
@@ -368,15 +458,23 @@ describe("지름길", () => {
   });
 
   it("같은 무늬 두 장을 뺀 나머지 한 장을 고르면 3분의 2 넘게 맞히지 못한다", () => {
-    const hits = QUIZZES.map(({ problem }) => {
-      const moves = Object.keys(problem.lines);
-      const odd = moves.filter(
-        (m) => moves.filter((x) => x.charAt(0) === m.charAt(0)).length === 1,
-      );
-      const picks = odd.length === 1 ? odd : moves;
-      return picks.includes(problem.answer) ? 1 / picks.length : 0;
-    }).reduce((a, b) => a + b, 0);
-    expect(hits).toBeLessThanOrEqual(QUIZZES.length * (2 / 3));
+    for (const quizzes of [
+      QUIZZES,
+      QUIZZES.filter((q) => q.problem.concept === "pass"),
+    ]) {
+      const hits = quizzes
+        .map(({ problem }) => {
+          const moves = Object.keys(problem.lines);
+          const odd = moves.filter(
+            (m) =>
+              moves.filter((x) => x.charAt(0) === m.charAt(0)).length === 1,
+          );
+          const picks = odd.length === 1 ? odd : moves;
+          return picks.includes(problem.answer) ? 1 / picks.length : 0;
+        })
+        .reduce((a, b) => a + b, 0);
+      expect(hits).toBeLessThanOrEqual(quizzes.length * (2 / 3));
+    }
   });
 
   it("보기 차례를 단원이 정해, 다른 단원의 정답 자리를 바꾸지 않는다", () => {

@@ -123,7 +123,7 @@ describe("알린 판과 숨긴 판의 비교를 말하는 쪽", () => {
   };
   const steps = LESSONS.find((l) => l.id === FRIEND_PLAY_LESSON_ID)?.steps;
   const [page] = (steps ?? []).flatMap((s) =>
-    s.kind === "explain" && s.title === "정체가 알려진 판과 비교하기"
+    s.kind === "explain" && s.title === "프렌드가 누구인지 알린 판과 숨긴 판"
       ? [s]
       : [],
   );
@@ -164,7 +164,9 @@ describe("알린 판과 숨긴 판의 비교를 말하는 쪽", () => {
     expect(text).toContain("둘째 턴을 시작할 때 프렌드가 누구인지 모두에게");
     expect(text).toContain("프렌드 카드는 두 번 모두 프렌드의 손에 그대로");
     expect(page.table?.caption).toContain("여당이 한 판에 얻은");
-    expect(page.table?.caption).toContain("첫 턴에 나온 판은 뺐어요");
+    expect(page.table?.caption).toContain(
+      "첫 턴에 나온 판은 이미 프렌드가 드러나서 뺐어요",
+    );
   });
 
   it("뚜렷한 차이가 없다는 말은, 어느 카드도 두 묶음이 함께 표준 오차의 세 배를 넘지 않아 할 수 있다", () => {
@@ -179,9 +181,10 @@ describe("알린 판과 숨긴 판의 비교를 말하는 쪽", () => {
   });
 
   it("숨겨도 소용없다거나 드러내도 괜찮다고 하지 않고, 컴퓨터의 한계와 사람끼리는 다를 수 있음을 함께 말한다", () => {
-    expect(text).toContain("숨기는 것이 이로운지 알 수 없어요");
-    expect(text).toContain("서툴렀을 수도 있어요");
-    expect(text).toContain("사람끼리 두면 결과가 다를 수 있으니");
+    expect(text).toContain("서툴렀을 수도 있어서");
+    expect(text).toContain(
+      "사람끼리 둘 때 숨기는 것이 이로운지는 알 수 없어요",
+    );
     expect(text).not.toMatch(/소용없|괜찮|상관없/);
   });
 });
