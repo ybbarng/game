@@ -68,6 +68,8 @@ export interface CheckOptions {
   anchorRepo?: string | null;
   /** 시험만 바꿔 끼운다(기본은 core에 열쇠를 고정한 기관 `TSA_AUTHORITIES`) */
   tsaAuthorities?: readonly TsaAuthority[];
+  /** 장부를 따라가며 한 회차를 다 볼 때마다 부른다 */
+  onRound?: (done: number, total: number) => void;
 }
 
 /** 서버의 공개 장부 파일을 처음부터 받아 검사한다 */

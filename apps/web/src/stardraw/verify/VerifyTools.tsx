@@ -5,26 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
 import { KeepName } from "@/components/KeepName";
+import { LiveBox } from "@/components/LiveBox";
 import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 
-import { GAME_NS, getServices } from "../services";
-import {
-  type CheckStatus,
-  checkPracticeLedger,
-  checkServerLedger,
-  type LedgerCheckResult,
-  SERVER_API,
-} from "./check";
+import type { CheckStatus } from "./check";
+import { runCheck, startLedgerRun, useLedgerRun } from "./ledger-run";
 import { WARN_BOX } from "./warn-box";
-
-/** 서버 주소가 있으면 서버 장부, 없으면 이 기기의 연습 장부를 검사한다 */
-async function runCheck(options: { powSample?: number } = {}) {
-  if (SERVER_API) return checkServerLedger(options);
-  const practice = getServices(GAME_NS).practice;
-  if (!practice) throw new Error("연습 장부가 없습니다");
-  return checkPracticeLedger(practice);
-}
 
 type VectorState = { value?: string; error?: string; running?: boolean };
 
@@ -127,9 +114,7 @@ const STATUS_TEXT: Record<CheckStatus, string> = {
 
 /** 「장부 전체 검사」와 콘솔 함수 `stardraw.verify()`·`stardraw.vectors()` */
 export function LedgerCheck() {
-  const [result, setResult] = useState<LedgerCheckResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
+  const { running, progress, result, error } = useLedgerRun();
 
   useEffect(() => {
     const api = {
@@ -156,34 +141,47 @@ export function LedgerCheck() {
     };
   }, []);
 
-  const start = async () => {
-    setRunning(true);
-    setError(null);
-    try {
-      setResult(await runCheck());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setRunning(false);
-    }
-  };
-
   const count = (status: CheckStatus) =>
     result?.items.filter((i) => i.status === status).length ?? 0;
   const failed = count("fail") > 0;
   const warned = count("warn") > 0;
   const skipped = count("skip");
+  const headline = failed ? (
+    "규칙에 어긋나는 곳이 있습니다"
+  ) : skipped > 0 && !warned ? (
+    <>
+      확인한 항목은 모두 통과했습니다{NAME_DOT}
+      <span className="whitespace-nowrap">건너뜀 {skipped}</span>
+    </>
+  ) : (
+    "모든 확인을 통과했습니다"
+  );
   return (
     <div className="flex flex-col gap-3">
-      <button
-        type="button"
-        onClick={() => void start()}
-        disabled={running}
-        className="self-start rounded-xl bg-amber-200 px-4 py-2 font-semibold text-slate-900 disabled:opacity-60"
-      >
-        {running ? "검사하는 중…" : "장부 전체 검사"}
-      </button>
-      {error && <p className="text-rose-300 text-sm">{error}</p>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <button
+          type="button"
+          onClick={() => void startLedgerRun()}
+          disabled={running}
+          className="rounded-xl bg-amber-200 px-4 py-2 font-semibold text-slate-900 disabled:opacity-60"
+        >
+          {running ? "검사하는 중…" : "장부 전체 검사"}
+        </button>
+        {/* 숫자가 바뀔 때마다 읽히지 않게 알리는 상자(LiveBox) 밖에 둔다 */}
+        {progress && (
+          <span
+            data-check-progress
+            className="whitespace-nowrap text-sm text-white/80 tabular-nums"
+          >
+            {progress.done.toLocaleString("ko-KR")} /{" "}
+            {progress.total.toLocaleString("ko-KR")}회차
+          </span>
+        )}
+      </div>
+      {/* 결과 상자는 길어, 끝났을 때는 큰 글만 귀로 알린다 */}
+      <LiveBox className={error ? "text-rose-300 text-sm" : "sr-only"}>
+        {error ?? (result && headline)}
+      </LiveBox>
       {result && (
         <div
           data-check-result={failed ? "fail" : "pass"}
@@ -193,16 +191,7 @@ export function LedgerCheck() {
             data-check-headline
             className={failed ? "text-rose-300" : "text-emerald-300"}
           >
-            {failed ? (
-              "규칙에 어긋나는 곳이 있습니다"
-            ) : skipped > 0 && !warned ? (
-              <>
-                확인한 항목은 모두 통과했습니다{NAME_DOT}
-                <span className="whitespace-nowrap">건너뜀 {skipped}</span>
-              </>
-            ) : (
-              "모든 확인을 통과했습니다"
-            )}
+            {headline}
           </p>
           {result.items
             .filter((i) => i.status === "warn")

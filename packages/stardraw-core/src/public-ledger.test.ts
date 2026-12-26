@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   anchorFile,
@@ -8,6 +8,7 @@ import {
   githubLedgerBase,
   ledgerId,
 } from "./anchor";
+import { countTurns, slowClock } from "./breathe-fixture";
 import { toBase64Url, toHex } from "./bytes";
 import { drandRandomness, drandRoundForClose, drandTime } from "./drand";
 import { drawNumbers, drawSeed } from "./draw";
@@ -145,6 +146,31 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
         ].includes(i.id),
     );
     expect(inside.map((i) => i.status)).toEqual(inside.map(() => "pass"));
+  });
+
+  it("진행을 알리거나 화면에 차례를 넘겨도 결과는 같다", async () => {
+    const options = {
+      base: "",
+      fetch: files(),
+      beaconVerifier: () => true,
+    };
+    const plain = await checkServerLedger(options);
+    const turns = countTurns();
+    slowClock();
+    const seen: string[] = [];
+    try {
+      const shown = await checkServerLedger({
+        ...options,
+        onRound: (done, total) => seen.push(`${done}/${total}`),
+      });
+      expect(shown).toEqual(plain);
+      expect(seen).toEqual(["1/1"]);
+      // 장부 따라가기, 봉인 파일, 시각 인증, 가벼운 기록, 시험 회차 사본이 회차마다 한 번씩
+      expect(turns()).toBe(5);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("가벼운 기록: 없으면 건너뜀, 요약이나 기록이 회차 파일과 다르면 실패(docs/36 11-30)", async () => {
