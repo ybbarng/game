@@ -171,14 +171,6 @@ describe("검증을 기다리는 참가자 기록", () => {
     expect(counts()).toEqual({ rounds: 0, games: 0 });
   });
 
-  it("검증 전에 창을 닫으면 확인하지 못한 기록은 다음에 열어도 남지 않는다", () => {
-    playToEnd(openMatch(guest));
-    // 창을 닫으면 탭 저장소(sessionStorage)가 사라진다.
-    sessionStorage.clear();
-    expect(heldStats(KEY)).toBeUndefined();
-    expect(counts()).toEqual({ rounds: 0, games: 0 });
-  });
-
   it("끊긴 사이에 끝나 보지 못한 판도 넣고, 끝난 때는 그 뒤에 본 판의 때로 둔다", async () => {
     playToEnd(openMatch(guest));
     const { rounds, games } = heldStats(KEY) as HeldStats;

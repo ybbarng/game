@@ -1,6 +1,7 @@
 "use client";
 
 import { minusOnly } from "@/lib/signed";
+import { summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -8,7 +9,11 @@ import { summarizeNyrongppong } from "../kit";
 
 /** 내 기록의 나이롱뽕 탭(ProfilePage가 탭으로 붙인다) */
 export function NyrongppongStats({ book }: { book: StatsBook }) {
-  const s = summarizeNyrongppong(book.rounds, book.games);
+  const s = summarizeOwn(summarizeNyrongppong, book, [
+    "rounds",
+    "wins",
+    "recent",
+  ]);
   if (s.rounds === 0) return <Card title="아직 기록이 없어요" />;
   return (
     <>

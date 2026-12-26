@@ -1,5 +1,6 @@
 "use client";
 
+import { summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, RateBar, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -7,7 +8,15 @@ import { summarizeChess } from "../kit";
 
 /** 내 기록(/profile)의 체스 탭. ProfilePage가 `tab === "chess"`일 때 그린다 */
 export function ChessStats({ book }: { book: StatsBook }) {
-  const s = summarizeChess(book.rounds);
+  const s = summarizeOwn(summarizeChess, book, [
+    "rounds",
+    "wins",
+    "losses",
+    "draws",
+    "white",
+    "black",
+    "recent",
+  ]);
   if (s.rounds === 0)
     return (
       <p className="rounded-2xl bg-white/5 p-6 text-center text-sm text-white/60">

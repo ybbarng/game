@@ -32,6 +32,7 @@ import { YutStats } from "@/yut/components/YutStats";
 import { yutStats } from "@/yut/kit";
 
 import { AchievementsCard, PeopleCard, recordsOf } from "./game-extras";
+import { ownRounds, summarizeOwn } from "./own-play";
 import { peopleFromArchives } from "./people";
 import { filterBook, PERIOD_LABEL, PERIODS, type Period } from "./period";
 
@@ -166,7 +167,7 @@ export function ProfilePage() {
   const hasAny = book.rounds.some((r) => r.game === tab);
   const hasShown = shown.rounds.some((r) => r.game === tab);
 
-  const total = book.rounds.length;
+  const total = ownRounds(book.rounds).length;
   const level = Math.floor(total / ROUNDS_PER_LEVEL) + 1;
   const progress = (total % ROUNDS_PER_LEVEL) / ROUNDS_PER_LEVEL;
 
@@ -180,13 +181,14 @@ export function ProfilePage() {
     URL.revokeObjectURL(url);
   };
   const importBook = async (f: File) => {
-    const count = importStats(await f.text());
+    const known = importStats(await f.text()) !== null;
+    const next = loadStats();
     setNotice(
-      count === null
-        ? "기록 파일이 아니에요."
-        : `가져왔어요. 이제 ${count}판이 있어요.`,
+      known
+        ? `가져왔어요. 이제 ${ownRounds(next.rounds).length}판이 있어요.`
+        : "기록 파일이 아니에요.",
     );
-    setBook(loadStats());
+    setBook(next);
   };
 
   return (
@@ -207,7 +209,7 @@ export function ProfilePage() {
               지난 게임 복기 →
             </a>
             <span className="hidden text-white/75 text-xs sm:inline">
-              {total > 0
+              {book.rounds.length > 0
                 ? `${new Date(book.since).toLocaleDateString("ko-KR")}부터`
                 : ""}
             </span>
@@ -397,7 +399,17 @@ function Empty() {
 }
 
 function MightyStats({ book }: { book: StatsBook }) {
-  const s = summarizeMighty(book.rounds, book.games);
+  const s = summarizeOwn(summarizeMighty, book, [
+    "rounds",
+    "overall",
+    "byRole",
+    "byGoal",
+    "byKiruda",
+    "byPlayers",
+    "bestStreak",
+    "streak",
+    "recent",
+  ]);
   if (s.rounds === 0) return <Empty />;
   const c = s.counts;
   return (
@@ -558,8 +570,9 @@ function MightyStats({ book }: { book: StatsBook }) {
 }
 
 function HeartsStats({ book }: { book: StatsBook }) {
-  const s = summarizeHearts(book.rounds, book.games);
-  if (s.rounds === 0) return <Empty />;
+  // 하트는 게임으로 승패를 세어 판에는 승패 칸이 없다
+  const s = summarizeHearts(ownRounds(book.rounds), book.games);
+  if (s.rounds === 0 && s.games === 0) return <Empty />;
   return (
     <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -617,7 +630,15 @@ function HeartsStats({ book }: { book: StatsBook }) {
 }
 
 function OmokStats({ book }: { book: StatsBook }) {
-  const s = summarizeOmok(book.rounds);
+  const s = summarizeOwn(summarizeOmok, book, [
+    "rounds",
+    "wins",
+    "losses",
+    "draws",
+    "black",
+    "white",
+    "recent",
+  ]);
   if (s.rounds === 0) return <Empty />;
   return (
     <>
@@ -650,7 +671,14 @@ function OmokStats({ book }: { book: StatsBook }) {
 }
 
 function BadukStats({ book }: { book: StatsBook }) {
-  const s = summarizeBaduk(book.rounds);
+  const s = summarizeOwn(summarizeBaduk, book, [
+    "rounds",
+    "wins",
+    "losses",
+    "black",
+    "white",
+    "recent",
+  ]);
   if (s.rounds === 0) return <Empty />;
   return (
     <>
@@ -683,7 +711,14 @@ function BadukStats({ book }: { book: StatsBook }) {
 }
 
 function JanggiStats({ book }: { book: StatsBook }) {
-  const s = summarizeJanggi(book.rounds);
+  const s = summarizeOwn(summarizeJanggi, book, [
+    "rounds",
+    "wins",
+    "losses",
+    "cho",
+    "han",
+    "recent",
+  ]);
   if (s.rounds === 0) return <Empty />;
   return (
     <>
