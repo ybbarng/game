@@ -728,6 +728,10 @@ function pendingOn(
   );
 }
 
+/** 서명한 패스키가 국장 패스키가 아니다. 운영 기록을 받는 쪽(서버·연습 장부)이 이 문제만 따로 안내한다 */
+export const SIGNER_NOT_DIRECTOR =
+  "국장 패스키가 아닙니다(장부에 지정돼 쓰는 중인 패스키만 서명할 수 있습니다).";
+
 /**
  * 회차 round 기록(prev = 그 기록의 앞 기록 해시)에 이 운영 기록을 실어도 되는지. 문제가 없으면 null.
  * 상태는 바꾸지 않는다. 먼저 matureOps(state, round)를 불러 둔다
@@ -761,7 +765,7 @@ export async function checkOperation(
     if (state.sealKey && !equalBytes(state.sealKey, op.signer.pub))
       return "관인 열쇠가 이 회차에 쓰는 관인과 다릅니다.";
   } else if (!activeDirector(state, op.signer.pub, round)) {
-    return "국장 패스키가 아닙니다(장부에 지정돼 쓰는 중인 패스키만 서명할 수 있습니다).";
+    return SIGNER_NOT_DIRECTOR;
   }
   if (!(await verifyOperationSignature(op, ctx.policy)))
     return "서명이 맞지 않습니다.";
@@ -1042,27 +1046,36 @@ export function acceptOperation(
   }
 }
 
+/** 회차 기록의 일정 변경·운영 기록 문제. item은 장부 검사의 항목(verify.ts `LedgerItem`) */
+export interface RecordOpsProblem {
+  item: "schedule" | "operations";
+  message: string;
+}
+
 /**
- * 회차 기록 하나의 일정 변경(옛 칸)과 운영 기록을 반영하고 문제 문장을 돌려준다(검사기).
+ * 회차 기록 하나의 일정 변경(옛 칸)과 운영 기록을 반영하고 문제를 돌려준다(검사기).
  * 문제가 있는 운영 기록은 넣지 않는다. 일정 변경 문장은 "일정 변경:", 운영 기록 문장은 "운영 기록 <id>:"로 시작한다
  */
 export async function applyRecordOps(
   state: OpsState,
   record: RoundRecord,
   ctx: OpsContext,
-): Promise<string[]> {
-  const problems: string[] = [];
+): Promise<RecordOpsProblem[]> {
+  const problems: RecordOpsProblem[] = [];
+  const fail = (item: RecordOpsProblem["item"], message: string) =>
+    problems.push({ item, message });
   const round = record.round;
   matureOps(state, round);
   for (const change of record.scheduleChanges) {
     if (state.pendingSchedule || schedulePending(state.schedule, round)) {
-      problems.push(
+      fail(
+        "schedule",
         "일정 변경: 일정 바꾸기 예고 중에는 다른 일정 변경을 받지 않습니다.",
       );
       continue;
     }
     const problem = checkScheduleChange(state.schedule, change, round);
-    if (problem) problems.push(`일정 변경: ${problem}`);
+    if (problem) fail("schedule", `일정 변경: ${problem}`);
     else state.schedule = withChange(state.schedule, change);
   }
   const ops = record.operations ?? [];
@@ -1072,16 +1085,17 @@ export async function applyRecordOps(
     const id = ids[i] as Uint8Array;
     const label = `운영 기록 ${hex(id).slice(0, 12)}`;
     if (i > 0 && compareBytes(ids[i - 1] as Uint8Array, id) >= 0)
-      problems.push(
+      fail(
+        "operations",
         `${label}: 목록이 id 순서가 아니거나 같은 기록이 두 번 있습니다.`,
       );
     if (find(state, id)) {
-      problems.push(`${label}: 이미 실린 운영 기록입니다.`);
+      fail("operations", `${label}: 이미 실린 운영 기록입니다.`);
       continue;
     }
     const problem = await checkOperation(state, op, round, record.prev, ctx);
     if (problem) {
-      problems.push(`${label}: ${problem}`);
+      fail("operations", `${label}: ${problem}`);
       continue;
     }
     acceptOperation(state, op, round);

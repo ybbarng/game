@@ -3,6 +3,8 @@
 import { TEST_VECTORS, type TestVector } from "@game/stardraw-core";
 import { useCallback, useEffect, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { cn } from "@/lib/cn";
 
 import { GAME_NS, getServices } from "../services";
@@ -223,27 +225,29 @@ export function LedgerCheck() {
                 key={item.id}
                 data-check-item={item.id}
                 data-status={item.status}
-                className="flex min-w-0 flex-col"
+                className="flex min-w-0 gap-2"
               >
-                <span>
-                  <span
-                    className={cn(
-                      "mr-2 inline-block min-w-12 font-semibold",
-                      item.status === "pass" && "text-emerald-300",
-                      item.status === "fail" && "text-rose-300",
-                      item.status === "skip" && "text-white/50",
-                      item.status === "warn" && "text-amber-300",
-                    )}
-                  >
-                    {STATUS_TEXT[item.status]}
-                  </span>
-                  {item.label}
+                <span
+                  className={cn(
+                    "min-w-12 shrink-0 font-semibold",
+                    item.status === "pass" && "text-emerald-300",
+                    item.status === "fail" && "text-rose-300",
+                    item.status === "skip" && "text-white/50",
+                    item.status === "warn" && "text-amber-300",
+                  )}
+                >
+                  {STATUS_TEXT[item.status]}
                 </span>
-                {item.detail && (
-                  <span className="break-all pl-14 text-white/55 text-xs">
-                    {item.detail}
+                <span className="wrap-anywhere flex flex-1 flex-col">
+                  <span data-check-text>
+                    <KeepName text={item.label} />
                   </span>
-                )}
+                  {item.detail && (
+                    <span className="text-white/55 text-xs" data-check-text>
+                      <KeepJosa text={item.detail} />
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
