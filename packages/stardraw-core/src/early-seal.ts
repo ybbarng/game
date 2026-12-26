@@ -53,6 +53,14 @@ export interface RepoActivity {
   at: number;
 }
 
+/** main·trial의 강제 push·브랜치 삭제 기록 */
+export interface RewriteLog {
+  /** 찾은 기록. 나머지를 받지 못했어도 찾은 것은 남긴다 */
+  found: RepoActivity[];
+  /** 다 받아 모두 읽었나. 아니면 `found`가 비어 있어도 없다고 말할 수 없다 */
+  complete: boolean;
+}
+
 /**
  * 공개 증인(앵커 저장소 main). 다른 증인(다른 저장소, 기기 사본)을 더할 때도 이 모양을 따른다
  */
@@ -66,7 +74,7 @@ export interface GitHubWitness {
   /** 그 커밋으로 main을 옮긴 push의 시각(활동 기록). 기록에서 찾지 못하면 null */
   pushedAt(commit: EarlySealCommit): Promise<number | null | Unknown>;
   /** main·trial의 강제 push·브랜치 삭제 기록 */
-  rewrites(): Promise<RepoActivity[] | Unknown>;
+  rewrites(): Promise<RewriteLog>;
 }
 
 export interface GitHubWitnessOptions {
@@ -220,22 +228,73 @@ export function githubWitness(
   // main 활동 기록(최근부터 쪽마다 100줄). 여러 회차가 같은 목록을 나눠 쓴다
   const activity: RepoActivity[] = [];
   let nextPage: string | null = "/activity?ref=refs/heads/main&per_page=100";
-  const parse = (rows: unknown): RepoActivity[] =>
-    Array.isArray(rows)
-      ? rows.flatMap((r) => {
-          const at = seconds(r?.timestamp);
-          return at === null
-            ? []
-            : [
-                {
-                  ref: String(r.ref ?? ""),
-                  type: String(r.activity_type ?? ""),
-                  after: String(r.after ?? ""),
-                  at,
-                },
-              ];
-        })
-      : [];
+  let activityWhole = true;
+  /** 읽은 줄과, 받은 줄을 모두 읽었는지(`whole`). 읽지 못한 줄이 있으면 찾는 기록이 없다고 말할 수 없다 */
+  const parse = (rows: unknown): { rows: RepoActivity[]; whole: boolean } => {
+    if (!Array.isArray(rows)) return { rows: [], whole: false };
+    const read = rows.flatMap((r) => {
+      const at = seconds(r?.timestamp);
+      return at === null ||
+        typeof r.ref !== "string" ||
+        typeof r.activity_type !== "string"
+        ? []
+        : [
+            {
+              ref: r.ref,
+              type: r.activity_type,
+              after: String(r.after ?? ""),
+              at,
+            },
+          ];
+    });
+    return { rows: read, whole: read.length === rows.length };
+  };
+
+  /** 강제 push·브랜치 삭제 기록 한 쪽. `more`면 이 쪽에 다 담기지 않았다 */
+  const rewritePage = async (type: string, ref?: string) => {
+    const res = await call(
+      `/activity?${ref ? `ref=${ref}&` : ""}activity_type=${type}&per_page=100`,
+    );
+    const none = { rows: [], whole: false, more: false };
+    if (res === UNKNOWN) return none;
+    try {
+      const { rows, whole } = parse(await res.json());
+      return {
+        rows: rows.filter(
+          (a) => WATCHED_REFS.includes(a.ref) && a.type === type,
+        ),
+        whole,
+        more: nextLink(res) !== null,
+      };
+    } catch {
+      return none;
+    }
+  };
+  const readRewrites = async (): Promise<RewriteLog> => {
+    const found = new Map<string, RepoActivity>();
+    let complete = true;
+    const take = (rows: readonly RepoActivity[]) => {
+      for (const a of rows)
+        found.set(`${a.type} ${a.ref} ${a.after} ${a.at}`, a);
+    };
+    for (const type of REWRITE_TYPES) {
+      const all = await rewritePage(type);
+      take(all.rows);
+      if (!all.more) {
+        complete &&= all.whole;
+        continue;
+      }
+      // 한 쪽에 다 담기지 않았을 때만 브랜치마다 따로 묻는다
+      for (const ref of WATCHED_REFS) {
+        const own = await rewritePage(type, ref);
+        take(own.rows);
+        complete &&= own.whole && !own.more;
+      }
+    }
+    return { found: [...found.values()], complete };
+  };
+  /** 여러 항목이 불러도 한 번만 묻는다 */
+  let rewriteLog: Promise<RewriteLog> | null = null;
 
   return {
     where: (round) => at("main", round),
@@ -262,59 +321,22 @@ export function githubWitness(
           nextPage === null ||
           (oldest !== undefined && oldest < commit.date - ACTIVITY_LOOKBACK)
         )
-          return null;
+          return activityWhole ? null : UNKNOWN;
         const res = await call(nextPage);
         if (res === UNKNOWN) return UNKNOWN;
         try {
-          activity.push(...parse(await res.json()));
+          const { rows, whole } = parse(await res.json());
+          activity.push(...rows);
+          activityWhole &&= whole;
         } catch {
           return UNKNOWN;
         }
         nextPage = nextLink(res);
       }
     },
-    async rewrites() {
-      /** 한 쪽을 받는다. `more`면 이 쪽에 다 담기지 않았다 */
-      const page = async (type: string, ref?: string) => {
-        const res = await call(
-          `/activity?${ref ? `ref=${ref}&` : ""}activity_type=${type}&per_page=100`,
-        );
-        if (res === UNKNOWN) return UNKNOWN;
-        try {
-          const rows: unknown = await res.json();
-          const read = parse(rows);
-          // 읽지 못한 줄이 있으면 없다고 말할 수 없다
-          if (!Array.isArray(rows) || read.length < rows.length) return UNKNOWN;
-          return {
-            rows: read.filter(
-              (a) => WATCHED_REFS.includes(a.ref) && a.type === type,
-            ),
-            more: nextLink(res) !== null,
-          };
-        } catch {
-          return UNKNOWN;
-        }
-      };
-      const found = new Map<string, RepoActivity>();
-      let partial = false;
-      const take = (got: Awaited<ReturnType<typeof page>>) => {
-        if (got === UNKNOWN || got.more) partial = true;
-        if (got !== UNKNOWN)
-          for (const a of got.rows)
-            found.set(`${a.type} ${a.ref} ${a.after} ${a.at}`, a);
-      };
-      for (const type of REWRITE_TYPES) {
-        const all = await page(type);
-        if (all === UNKNOWN || !all.more) {
-          take(all);
-          continue;
-        }
-        // 한 쪽에 다 담기지 않았을 때만 브랜치마다 따로 묻는다
-        take({ ...all, more: false });
-        for (const ref of WATCHED_REFS) take(await page(type, ref));
-      }
-      // 찾은 기록은 나머지를 받지 못했어도 알린다
-      return partial && found.size === 0 ? UNKNOWN : [...found.values()];
+    rewrites() {
+      rewriteLog ??= readRewrites();
+      return rewriteLog;
     },
   };
 }
@@ -333,7 +355,7 @@ export const FOCUS_RECENT_COPIES = 24;
 /** 검증 페이지가 커밋 시각·활동 기록을 보는 회차 수 상한과, 늘 넣는 최근 회차 수 */
 export const FOCUS_API_ROUNDS = 12;
 export const FOCUS_RECENT_API = 3;
-/** 검증 페이지의 api.github.com 요청 상한(회차마다 커밋 1번 + 활동 기록 몇 쪽 + 강제 push·삭제 2번, 한 쪽을 넘으면 6번까지) */
+/** 검증 페이지의 api.github.com 요청 상한(강제 push·삭제 2번, 한 쪽을 넘으면 6번까지 + 회차마다 커밋 1번 + 시험 회차 목록 1번 + 남는 만큼 활동 기록) */
 export const FOCUS_API_CALLS = 20;
 /** raw 주소 캐시(약 5분) 때문에 drand가 이만큼 안에 지난 회차의 사본이 안 보이면 확인 못 함으로 둔다 */
 export const RAW_GRACE = 600;
@@ -410,6 +432,8 @@ export async function earlySealItems(
   let copies = 0;
   let timed = 0;
   let pushed = 0;
+  // 요청 상한이나 GitHub 한도에 걸려도 볼 수 있게, 회차 수와 상관없이 많아야 6번인 이 기록부터 묻는다
+  const rewrites = await witness.rewrites();
   for (const record of live) {
     if (record.void) continue;
     const round = record.round;
@@ -465,9 +489,9 @@ export async function earlySealItems(
     timed++;
     timely.push({ round, commit, deadline });
   }
-  // 활동 기록은 옛 회차일수록 여러 쪽을 거슬러 받아야 한다. 요청 상한이 있어도 모든 회차의 커밋 시각과
-  // 강제 push·브랜치 삭제 기록을 다 볼 수 있게, push 시각은 마지막에 묻는다
-  const rewrites = await witness.rewrites();
+  // push 시각은 옛 회차일수록 활동 기록을 여러 쪽 거슬러 받아야 한다. 요청 상한이 있어도 시험 회차를 볼 수 있게,
+  // 시험 회차 폴더 목록(docs/36 11-84)을 먼저 받고 push 시각은 마지막에 묻는다
+  await options.archive?.list("trial");
   for (const { round, commit, deadline } of timely) {
     const at = await witness.pushedAt(commit);
     if (at === UNKNOWN) pushUnknown.push(round);
@@ -536,17 +560,20 @@ export async function earlySealItems(
     );
 
   let activityItem: CheckItem;
-  if (rewrites !== UNKNOWN && rewrites.length > 0)
+  if (rewrites.found.length > 0)
     activityItem = item(
       "github-activity",
       ACTIVITY_LABEL,
       "fail",
-      rewrites
-        .map(
+      [
+        ...rewrites.found.map(
           (r) =>
             `${r.ref.replace("refs/heads/", "")}: ${r.type === "force_push" ? "강제 push" : "브랜치 삭제"} ${iso(r.at)}Z`,
-        )
-        .join(" / "),
+        ),
+        ...(rewrites.complete
+          ? []
+          : ["나머지 강제 push·브랜치 삭제 확인 못 함"]),
+      ].join(" / "),
     );
   else if (warns.length > 0)
     activityItem = item(
@@ -556,7 +583,7 @@ export async function earlySealItems(
       [
         ...warns,
         "활동 기록에는 서명이 없고 늦게 기록된 사례가 있어 실패로 보지 않습니다.",
-        ...(rewrites === UNKNOWN ? ["강제 push·브랜치 삭제 확인 못 함"] : []),
+        ...(rewrites.complete ? [] : ["강제 push·브랜치 삭제 확인 못 함"]),
       ].join(" / "),
     );
   else
@@ -564,14 +591,14 @@ export async function earlySealItems(
       "github-activity",
       ACTIVITY_LABEL,
       // 강제 push·브랜치 삭제 기록을 다 받지 못했으면 이 항목을 확인한 것이 아니다
-      rewrites === UNKNOWN ? "skip" : "pass",
+      rewrites.complete ? "pass" : "skip",
       [
         live.length === 0
           ? "정식 회차가 아직 없습니다"
           : `push 시각 ${pushed}회차 확인`,
-        rewrites === UNKNOWN
-          ? "강제 push·브랜치 삭제 확인 못 함"
-          : "강제 push·브랜치 삭제 없음",
+        rewrites.complete
+          ? "강제 push·브랜치 삭제 없음"
+          : "강제 push·브랜치 삭제 확인 못 함",
         ...unknownText("push 시각", pushUnknown),
       ].join(" / "),
     );
