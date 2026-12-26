@@ -116,15 +116,165 @@ describe("1번이 2번에게 카드를 넘기는 판", () => {
     host.receive(wrongKeyOfFirst(2), 2);
     await settle();
     expect(host.open(1, SLOT)).toBeNull();
+    // 이미 대신 낸 값이 있어, 1번이 안 냈다고 말하지 않는다
+    expect(host.lackingShown(1)).toEqual([]);
 
     owner.reveal(1, [SLOT], "play");
     await settle();
     expect(host.open(1, SLOT)).toBe(card);
-    // 2번이 낸 값에는 증명이 없어, 열리지 않은 까닭을 누구라고 말하지 않는다
-    expect(problems).toEqual([
-      [0, expect.stringContaining("확인하는 중"), null],
-      [0, expect.stringContaining("누가 했는지 가리지 못했어요."), null],
-    ]);
+    expect(problems).toEqual([]);
+  });
+
+  it("방장이 전해 준 1번의 값으로 열리지 않으면, 2번이 대신 낸 값으로 연다", async () => {
+    const { host, card, problems, passAndPlay, settle } = await dealt(true);
+    host.receive(wrongKeyOfFirst(1), 1, true);
+    await passAndPlay();
+    await settle();
+    expect(host.open(1, SLOT)).toBe(card);
+    expect(problems.filter(([, , culprit]) => culprit !== null)).toEqual([]);
+  });
+
+  it("넘겨받은 카드의 값이 2번의 제 값보다 먼저 왔으면, 1번이 아니라 2번을 기다린다", async () => {
+    let own: FairWire | undefined;
+    const { host, other, passAndPlay, settle } = await dealt(
+      true,
+      (message, from) => {
+        if (from !== 2 || message.k !== "keys" || message.of !== undefined)
+          return message;
+        if (message.reason === "play") own = message;
+        const keys = message.keys.filter(([slot]) => slot !== SLOT);
+        return { ...message, keys, proofs: [] };
+      },
+    );
+    await passAndPlay();
+    expect(host.open(1, SLOT)).toBeNull();
+    expect(host.lackingShown(1)).toEqual([2]);
+
+    host.receive(own as FairWire, 2);
+    await settle();
+    const card = other.myCards(1).get(SLOT);
+    expect(card).toBeDefined();
+    expect(host.open(1, SLOT)).toBe(card);
+    expect(host.lackingShown(1)).toEqual([]);
+  });
+
+  /**
+   * 0번이 나눠 준 카드의 값을 가장 늦게 내는 판. 그 전에 2번이 카드를 내고(`proven`이 아니면 증명 없이), `receive`가 0번이 받는
+   * 것을 그 바로 앞이나 뒤(`when`)에 더한다. `lost`면 2번이 대신 낸 값은 0번에게 닿지 않는다
+   */
+  async function hostGrantsLast(
+    receive: (host: FairDevice, right: Keys) => void,
+    {
+      when,
+      lost = false,
+      proven = false,
+    }: { when: "before" | "after"; lost?: boolean; proven?: boolean },
+  ) {
+    let right: Keys | undefined;
+    const problems: [reason: string, culprit: number | null][] = [];
+    const net = network(IDS, {
+      passedTo: (_deal, slot) => (slot === SLOT ? { from: 1, to: 2 } : null),
+      rewrite: (message) => {
+        if (message.k !== "keys" || message.of !== 1) return message;
+        const { proofs: _, ...bare } = message;
+        right = bare;
+        return proven ? message : bare;
+      },
+      miss: (message, _from, to) =>
+        lost && to === 0 && message.k === "keys" && message.of === 1,
+    });
+    const [host, owner, other] = net.devices as [
+      FairDevice,
+      FairDevice,
+      FairDevice,
+    ];
+    host.on("problem", (_deal, reason, culprit) =>
+      problems.push([reason, culprit]),
+    );
+    for (const d of net.devices) d.start(1, IDS, DECK);
+    for (const d of [owner, other]) d.assign(1, OWNERS);
+    await net.settle();
+    owner.handover(1, [SLOT], 2);
+    await net.settle();
+    if (when === "before") receive(host, wrongKeyOfFirst(1));
+    other.reveal(1, [SLOT], "play");
+    await net.settle();
+    if (when === "after") receive(host, right as Keys);
+    await net.settle();
+    host.assign(1, OWNERS);
+    await net.settle();
+    const card = other.myCards(1).get(SLOT);
+    expect(card).toBeDefined();
+    return {
+      host,
+      opened: host.open(1, SLOT),
+      card,
+      problems,
+      settle: net.settle,
+    };
+  }
+
+  it("나눠 준 카드의 값을 가장 늦게 내는 기기도, 먼저 맡아 둔 대신 낸 값으로 카드를 연다", async () => {
+    const { opened, card } = await hostGrantsLast(() => {}, { when: "before" });
+    expect(opened).toBe(card);
+  });
+
+  it("방장이 전해 준 1번의 값이 틀리면, 카드를 열 때 맡아 둔 대신 낸 값으로 연다", async () => {
+    const { opened, card } = await hostGrantsLast(
+      (host, wrong) => host.receive(wrong, 1, true),
+      { when: "before" },
+    );
+    expect(opened).toBe(card);
+  });
+
+  it("방장이 전해 준 1번의 값이 맞으면, 2번이 대신 낸 틀린 값으로 바꾸지 않는다", async () => {
+    const { opened, card } = await hostGrantsLast(
+      (host, { of: _, ...right }) => {
+        host.receive({ ...right, from: 1 }, 1, true);
+        host.receive(wrongKeyOfFirst(2), 2);
+      },
+      { when: "after", lost: true },
+    );
+    expect(opened).toBe(card);
+  });
+
+  it("2번에게 직접 받은 값은 방장이 전해 준 「2번이 대신 낸 값」으로 바꾸지 않는다", async () => {
+    const { opened, card } = await hostGrantsLast(
+      (host) => host.receive(wrongKeyOfFirst(2), 2, true),
+      { when: "after" },
+    );
+    expect(opened).toBe(card);
+  });
+
+  it("2번이 증명과 함께 낸 값을 맡아 둔 동안 1번이 다른 값을 내면, 2번의 값으로 열고 1번을 짚는다", async () => {
+    const { opened, card, problems } = await hostGrantsLast(
+      (host) => host.receive(wrongKeyOfFirst(1), 1),
+      { when: "after", proven: true },
+    );
+    expect(opened).toBe(card);
+    expect(problems).toEqual([[DIFFERENT, 1]]);
+  });
+
+  it("1번이 증명 없이 같은 값을 내도 2번이 함께 보낸 증명을 남겨, 1번이 나중에 다른 값을 내면 짚는다", async () => {
+    const { host, opened, card, problems, settle } = await hostGrantsLast(
+      (host, { of: _, ...right }) =>
+        host.receive({ ...right, from: 1 }, 1, true),
+      { when: "after", proven: true },
+    );
+    expect(opened).toBe(card);
+    host.receive(wrongKeyOfFirst(1), 1);
+    await settle();
+    expect(host.open(1, SLOT)).toBe(card);
+    expect(problems).toEqual([[DIFFERENT, 1]]);
+  });
+
+  it("역원이 없는 값을 대신 내도, 1번이 낸 값으로 연다", async () => {
+    const { host, owner, card, problems, settle } = await dealt(true);
+    host.receive({ ...wrongKeyOfFirst(2), keys: [[SLOT, "0"]] }, 2);
+    owner.reveal(1, [SLOT], "play");
+    await settle();
+    expect(host.open(1, SLOT)).toBe(card);
+    expect(problems).toEqual([]);
   });
 
   it("1번이 증명과 함께 먼저 냈으면, 2번이 다른 값을 내도 그대로 두고 아무도 짚지 않는다", async () => {
