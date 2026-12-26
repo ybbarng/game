@@ -75,8 +75,10 @@ export function bidBias(view: PlayerView): Bias {
 }
 
 /**
- * 주공은 자기가 부른 프렌드 카드를 갖고 있지 않다(갖고 있으면 부르지 않는다).
- * 프렌드가 아직 드러나지 않았을 때만 쓴다.
+ * 아직 드러나지 않은 프렌드의 카드를 쥐고 있을 수 없는 자리.
+ * - 주공: 손에 있는 카드는 부르지 못한다
+ * - 프렌드가 점수를 따면 정체를 밝히는 규칙(`revealFriendOnScore`)에서, 점수를 땄는데 드러나지 않은 사람. 엔진은 턴이 끝날 때
+ *   정체부터 밝히고, 여당으로 드러나지 않은 승자 앞에만 점수 카드를 쌓는다(`match.ts` `finishTrick`). 그 쌓인 장수를 본다
  */
 export function friendCardExcluded(
   view: PlayerView,
@@ -84,11 +86,15 @@ export function friendCardExcluded(
   card: Card,
 ): boolean {
   const declaration = view.friendDeclaration;
+  if (
+    view.friendRevealed ||
+    declaration?.kind !== "card" ||
+    declaration.card !== card
+  )
+    return false;
   return (
-    !view.friendRevealed &&
-    declaration?.kind === "card" &&
-    declaration.card === card &&
-    seat === view.declarer
+    seat === view.declarer ||
+    (view.rules.revealFriendOnScore && (view.pointCounts[seat] ?? 0) > 0)
   );
 }
 
