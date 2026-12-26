@@ -240,3 +240,38 @@ it("새로고침한 뒤 돌려받은 덱이 섞을 때의 덱과 달라 증명�
   );
   expect(proved).toEqual(["약속", "nonce"]);
 });
+
+it("내가 연 카드의 값은 나눠 주는 값에 없다", async () => {
+  const said: [FairWire, number][] = [];
+  const { devices, clock, settle } = network(IDS, {
+    rewrite: (message, from) => {
+      said.push([message, from]);
+      return message;
+    },
+  });
+  for (const d of devices) {
+    d.start(1, IDS, DECK);
+    d.assign(1, OWNERS);
+  }
+  await settle();
+  const mine = devices[1] as FairDevice;
+  mine.handover(1, [4], 2);
+  await settle();
+  expect([...mine.myCards(1).keys()].sort()).toEqual([4, 5]);
+
+  const sent: number[] = [];
+  const fresh = new FairDevice({
+    id: 1,
+    group: "r255",
+    clock,
+    send: (message) => {
+      if (message.k === "keys") sent.push(...message.keys.map(([s]) => s));
+    },
+    restore: JSON.parse(JSON.stringify(mine.snapshotAll())),
+  });
+  for (const [message, from] of said) fresh.receive(message, from, true);
+  fresh.start(1, IDS, DECK);
+  fresh.assign(1, new Map(OWNERS).set(4, 2));
+  await fresh.idle();
+  expect(sent.sort()).toEqual([0, 1, 2, 3, 6, 7]);
+});

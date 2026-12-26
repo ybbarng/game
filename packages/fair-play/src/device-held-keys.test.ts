@@ -117,9 +117,7 @@ it.each([
   ["2번이 확인한 덱의 지문이 있으면 바로 2번을 짚는다", true, 2],
   ["지문이 없으면 아무도 짚지 않고 기다린다", false, undefined],
 ])("2번이 낸 값의 증명이 틀렸고 %s", async (_name, print, culprit) => {
-  const room = await passed(undefined, (message, from) => {
-    if (from === 1 && message.k === "keys" && message.reason === "play")
-      return null;
+  const room = await passed(undefined, (message) => {
     if (!isStandIn(message)) return message;
     if (print) return wrong(message);
     const { in: _, ...old } = wrong(message);
@@ -230,8 +228,9 @@ it.each([
     const wrongOne = () => room.receive(WRONG, 2);
     if (!first) wrongOne();
     room.receive(room.right, 2, true);
-    // 틀린 값은 다시 오기도 한다
+    // 틀린 값은 다시 오기도 하고, 또 다른 틀린 값이 오기도 한다
     wrongOne();
+    room.receive({ ...WRONG, keys: [[SLOT, "2"]] }, 2);
     room.receive(last as FairWire, 3);
     await room.settle();
     expect(room.host.open(1, SLOT)).toBe(room.card);

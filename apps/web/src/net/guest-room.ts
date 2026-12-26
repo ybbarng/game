@@ -1826,6 +1826,7 @@ export class GuestRoom<
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
+      saveLost: this.unsaved || this.noteLost,
       ...(saved?.released ? { released: saved.released } : {}),
       ...(saved?.told ? { told: saved.told } : {}),
       onRelease: () => {
