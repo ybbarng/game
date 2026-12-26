@@ -139,6 +139,20 @@ describe("모든 게임에 같은 업적", () => {
     expect(nine).not.toContain("played-10");
   });
 
+  it("끊긴 동안 컴퓨터만 두고 진 판은 판 수로 세지 않고, 연승은 끊는다", () => {
+    const rounds = omok(Array(10).fill("win"));
+    const [lost] = omok(["loss"]);
+    rounds[4] = {
+      ...(rounds[4] as RoundRecord),
+      data: lost?.data,
+      stoodIn: true,
+    };
+    const ids = earned(omokStats, rounds);
+    expect(ids).toContain("streak-5");
+    expect(ids).not.toContain("streak-10");
+    expect(ids).not.toContain("played-10");
+  });
+
   it("친구와 첫 승은 친구와 하기에서 이긴 판만 센다", () => {
     expect(earned(omokStats, omok(["win"]))).not.toContain("online-win");
     expect(earned(omokStats, omok(["win"], {}, "online"))).toContain(
@@ -187,6 +201,20 @@ describe("게임만의 업적", () => {
     });
     expect(earned(heartsStats, [round("other")])).not.toContain("moon");
     expect(earned(heartsStats, [round("me")])).toContain("moon");
+  });
+
+  it("끊긴 동안 컴퓨터만 두고 진 판에서는 받지 않는다", () => {
+    const moon: RoundRecord = {
+      ...rec("hearts", 1),
+      data: { points: 0, moon: "me", total: 0, tricks: 13, queen: true },
+      stoodIn: true,
+    };
+    expect(earned(heartsStats, [moon])).not.toContain("moon");
+    const clean = Array.from({ length: 10 }, (_, i) => ({
+      ...moon,
+      id: `${i}`,
+    }));
+    expect(earned(heartsStats, clean)).not.toContain("clean-10");
   });
 });
 

@@ -2,6 +2,7 @@
 
 import { boardOfSky, DEFAULT_SKY } from "@game/galaxy-engine";
 import { useEffect, useState } from "react";
+import { summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, StatTile } from "@/stats/widgets";
 
@@ -11,7 +12,7 @@ import { loadMet } from "../met-stars";
 
 /** 내 기록(/profile)의 은하 한 바퀴 탭: 순위·자산·완성 별자리·만난 별 */
 export function GalaxyStats({ book }: { book: StatsBook }) {
-  const s = summarizeGalaxy(book.rounds);
+  const s = summarizeOwn(summarizeGalaxy, book, ["rounds", "firsts", "recent"]);
   // 별 도감은 이 기기 기록(galaxy-met-stars)과 판 기록을 합친다
   const [local, setLocal] = useState<string[]>([]);
   useEffect(() => setLocal(loadMet()), []);

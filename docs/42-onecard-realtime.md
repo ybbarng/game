@@ -567,6 +567,8 @@ IP 제한은 여기서 쓸 곳이 없다. 부정의 주체가 이미 방에 들�
     | 특수 카드로 끝낼 수 없음 | 32 | 0 | 0 |
     | 끝내는 카드 제한 없음 | 2 | 0 | 0 |
 
+    표의 「걸음」은 차례 수다. 외침과 다시 섞기는 세지 않았다. 기본 규칙(4명, 중수)에서 사람 세 자리가 저마다 여덟 차례에 한 번 헛외침해도 지금 암호화방 1,000판이 모두 끝났다.
+
   - 시험: `onecard/bankrupt-hand.test.ts`·`bankrupt-hand-away.test.ts`(끊김)·`bankrupt-hand-quit.test.ts`(기다리는 사이 게임을 끝냄)·`bankrupt-hand-reload.test.ts`(새로고침)·`bankrupt-while-reshuffling.test.ts`(섞는 중 파산)·`bankrupt-rule.test.ts`(규칙 정하기, 예전 화면), 엔진 `fair.test.ts`, 기기 `onecard-table.test.ts` 「이 기기가 스스로 세는 손패」.
 - 게임이 끝나는 걸음 전에 모든 열쇠를 공개한다(끝 화면에 모든 손패, 남은 장 수가 점수). 다 열리면 방장·참가자가 진짜 카드로 기록을 다시 돌린다. 이때 덱 사슬을 처음 덱부터 마지막 다시 섞기 조각까지 기록 끝까지 잇는다(`complete`, 4-2 「판 끝에 사슬 잇기」, 2026-11-17).
 - 화면을 미루는 방이라 청구 통로는 `strictAt`을 끈다(docs/43 7-1 남은 것 그대로).

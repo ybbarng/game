@@ -3,6 +3,7 @@
 import { BAK_NAMES, type Bak } from "@game/gostop-engine";
 
 import { signed } from "@/lib/signed";
+import { summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, RateBar, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -10,7 +11,13 @@ import { summarizeGostop } from "../kit";
 
 /** 내 기록의 고스톱 탭(`stats/ProfilePage.tsx`가 탭을 더해 그린다) */
 export function GostopStats({ book }: { book: StatsBook }) {
-  const s = summarizeGostop(book.rounds);
+  const s = summarizeOwn(summarizeGostop, book, [
+    "rounds",
+    "wins",
+    "losses",
+    "nagari",
+    "recent",
+  ]);
   if (s.rounds === 0) return <Card title="아직 기록이 없어요" />;
   return (
     <>

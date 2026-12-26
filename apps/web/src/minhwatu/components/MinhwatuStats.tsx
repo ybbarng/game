@@ -3,6 +3,7 @@
 import { YAK_NAMES, type YakId } from "@game/minhwatu-engine";
 
 import { minusOnly, signed } from "@/lib/signed";
+import { summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, Counts, pct, StatTile, TrendLine } from "@/stats/widgets";
 
@@ -10,7 +11,7 @@ import { summarizeMinhwatu } from "../stats";
 
 /** 내 기록의 민화투 탭: 판 평균 점수·1등·약 */
 export function MinhwatuStats({ book }: { book: StatsBook }) {
-  const s = summarizeMinhwatu(book.rounds, book.games);
+  const s = summarizeOwn(summarizeMinhwatu, book, ["rounds", "firsts"]);
   if (s.rounds === 0) return <Card title="아직 기록이 없어요" />;
   return (
     <>
@@ -18,7 +19,7 @@ export function MinhwatuStats({ book }: { book: StatsBook }) {
         <StatTile
           label="판 평균 점수"
           value={signed(s.average)}
-          sub={`${s.rounds}판`}
+          sub={`${s.own.rounds}판`}
         />
         <StatTile
           label="판 1등"

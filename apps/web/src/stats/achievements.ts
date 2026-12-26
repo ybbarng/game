@@ -5,12 +5,16 @@ import {
   longestStreak,
   resultsOf,
 } from "./outcome";
+import { ownRounds } from "./own-play";
 import type { RoundRecord } from "./records";
 
 /*
  * 업적: 모든 게임에 같은 것(첫 승·연승·판 수·친구와 첫 승)과 게임 키트가 정한 그 게임만의 것.
  * 받았는지는 저장하지 않고 늘 기록에서 다시 계산한다. 기록을 지우면 업적도 사라지고, 가져오면 함께 온다.
  */
+
+/** 업적으로 세는 판. 내가 끊긴 동안 컴퓨터만 둔 판은 뺀다(이긴 것이 아니라 첫 승과 연승에는 그대로 넣어도 된다) */
+const playedRounds = ({ rounds }: GameRecords) => ownRounds(rounds);
 
 /** 모든 게임에 같은 업적. 하트처럼 게임으로 승패를 세면 「판」 대신 「게임」이라 쓴다 */
 export function commonAchievements(result: KitResult): AchievementSpec[] {
@@ -37,13 +41,13 @@ export function commonAchievements(result: KitResult): AchievementSpec[] {
       id: "played-10",
       name: "열 판",
       text: "열 판을 끝까지 해요.",
-      earned: (records) => records.rounds.length >= 10,
+      earned: (records) => playedRounds(records).length >= 10,
     },
     {
       id: "played-100",
       name: "백 판",
       text: "백 판을 끝까지 해요.",
-      earned: (records) => records.rounds.length >= 100,
+      earned: (records) => playedRounds(records).length >= 100,
     },
     {
       id: "online-win",
@@ -87,7 +91,8 @@ export function anyRound<D>(
     id,
     name,
     text,
-    earned: (records) => records.rounds.some((r) => test(r.data as D, r)),
+    earned: (records) =>
+      playedRounds(records).some((r) => test(r.data as D, r)),
   };
 }
 
@@ -104,6 +109,6 @@ export function countRounds<D>(
     name,
     text,
     earned: (records) =>
-      records.rounds.filter((r) => test(r.data as D)).length >= n,
+      playedRounds(records).filter((r) => test(r.data as D)).length >= n,
   };
 }
