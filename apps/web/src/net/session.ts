@@ -3,6 +3,7 @@ import type { DiagContext } from "./diag";
 import type { FoldSeen } from "./fold-tally";
 import type { FairSaved, GuestRoom } from "./guest-room";
 import type { HostRoom } from "./host-room";
+import { type PassNote, passNoteOf, withPassNote } from "./pass-note";
 import { endRoomSession } from "./room-session";
 import type { StartFacts } from "./start-facts";
 import { joinBroadcast, type Transport } from "./transport";
@@ -102,6 +103,8 @@ export interface SavedSeat {
   host?: string | undefined;
   /** 자리를 받을 때 작은 칸을 만들었다(`fairStoreFor`). 칸이 없던 예전 화면이 남긴 자리면 없다 */
   noted?: true;
+  /** 자리를 받을 때부터 그 칸에 넘긴 카드도 적는다(`pass-note.ts`). 적지 않던 예전 화면이 남긴 자리면 없다 */
+  passNoted?: true;
 }
 
 /**
@@ -165,12 +168,12 @@ type FairNote = Pick<
   | "foundBefore"
   | "lastTold"
   | "unplayed"
->;
+> & { pass?: PassNote };
 
 /** `FairNote` 칸의 크기. 늘 이만큼 채운다 */
 const NOTE_LENGTH = 1500;
 /** 칸에 들어가는 까닭을 모두 더한 길이(한글 한 글자가 여섯 자) */
-const NOTE_REASON_LENGTH = 200;
+const NOTE_REASON_LENGTH = 195;
 
 /**
  * 칸에 다 들어가게 까닭을 자른다. 다시 보일 때 먼저 고르는 것(알린 실패, 찾은 문제, 알린 다른 결과)부터 남긴다. 찾은 문제를
@@ -258,7 +261,9 @@ export function fairStoreFor(room: string): {
       // 저장소를 쓸 수 없으면 지울 것도 없다.
     }
   };
-  const noted = () => read<SavedSeat>(tokenKey(room))?.noted === true;
+  const seat = () => read<SavedSeat>(tokenKey(room));
+  const noted = () => seat()?.noted === true;
+  const passNoted = () => seat()?.passNoted === true;
   /** 남기지 못하면 칸을 지운다. 낡은 칸이 남으면 빠진 것이 없는 것처럼 보인다 */
   const putNote = (note: FairNote): boolean => {
     if (put(noteKey, noteText(note))) return true;
@@ -284,10 +289,14 @@ export function fairStoreFor(room: string): {
       if (!noted()) return saved;
       const note = read<FairNote>(noteKey) ?? { unsaved: true, noteLost: true };
       if (!saved && Object.keys(note).length === 0) return null;
-      return {
-        ...(saved ?? { snapshots: {}, sent: [] }),
-        ...fullReasons(note),
-      };
+      const { pass, ...rest } = fullReasons(note);
+      const all = { ...(saved ?? { snapshots: {}, sent: [] }), ...rest };
+      if (!passNoted()) return all;
+      const snapshots = withPassNote(all.snapshots, pass, {
+        unsaved: rest.unsaved === true,
+        noteLost: rest.noteLost === true,
+      });
+      return { ...all, snapshots };
     },
     save(saved) {
       if (!noted()) {
@@ -303,15 +312,21 @@ export function fairStoreFor(room: string): {
         unplayed,
         ...moves
       } = saved;
-      const whole = putMoves(moves) && !unsaved;
-      const kept = putNote({
-        ...(whole ? {} : { unsaved: true as const }),
+      const pass = passNoted() ? passNoteOf(moves.snapshots) : undefined;
+      const note = {
         ...(noteLost ? { noteLost } : {}),
         ...(foundIncident ? { foundIncident } : {}),
         ...(foundBefore ? { foundBefore } : {}),
         ...(lastTold ? { lastTold } : {}),
         ...(unplayed ? { unplayed } : {}),
-      });
+        ...(pass ? { pass } : {}),
+      };
+      const partly = { ...note, unsaved: true as const };
+      // 넘긴 카드가 바뀌었으면 큰 칸을 고치기 전에 먼저 적는다
+      const before = pass && read<FairNote>(noteKey)?.pass;
+      if (JSON.stringify(before) !== JSON.stringify(pass)) putNote(partly);
+      const whole = putMoves(moves) && !unsaved;
+      const kept = putNote(whole ? note : partly);
       if (!kept && (foundIncident || foundBefore || lastTold)) putMoves(saved);
     },
     clear() {
