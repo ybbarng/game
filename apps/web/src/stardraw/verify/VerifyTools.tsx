@@ -238,7 +238,7 @@ export function LedgerCheck() {
                 >
                   {STATUS_TEXT[item.status]}
                 </span>
-                <span className="wrap-anywhere flex min-w-0 flex-1 flex-col">
+                <span className="wrap-anywhere flex flex-1 flex-col">
                   <span data-check-text>
                     <KeepName text={item.label} />
                   </span>

@@ -322,6 +322,19 @@ describe("문제는 그 문제를 가리키는 항목에만 나온다", () => {
       },
       "schedule",
     ],
+    [
+      "작업 증명 목표값이 0인 일정 변경",
+      {
+        scheduleChanges: [
+          {
+            ...(SCHEDULE.entries[0] as ScheduleEntry),
+            fromRound: 26,
+            powTarget: 0,
+          },
+        ],
+      },
+      "schedule",
+    ],
   ])("%s", async (_name, change, item) => {
     expect(await failedItems({ ...RECORD, ...change })).toEqual([item]);
   });

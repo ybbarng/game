@@ -346,7 +346,9 @@ describe("데모 국장 모드(운영 기록, docs/36 11-12)", () => {
           director,
         ),
       ),
-    ).rejects.toThrow(/국장 패스키가 아닙니다/);
+    ).rejects.toThrow(
+      "국장 패스키가 아닙니다. 우주국이 지정한 국장 패스키로 서명해 주세요",
+    );
     await ledger.skipRounds(5);
     // 1회차를 닫고 2~6회차를 건너뛰었다. 「예고 건너뛰기」는 최근 세 회차에 연습 참가자를 채운다
     expect(filledRounds(ledger)).toEqual([1, 4, 5, 6]);
@@ -360,7 +362,9 @@ describe("데모 국장 모드(운영 기록, docs/36 11-12)", () => {
           stranger,
         ),
       ),
-    ).rejects.toThrow(/국장 패스키가 아닙니다/);
+    ).rejects.toThrow(
+      "국장 패스키가 아닙니다. 우주국이 지정한 국장 패스키로 서명해 주세요",
+    );
     // 국장이 서명했지만 뺄 패스키가 국장이 아니다: 서명한 패스키를 탓하지 않는다
     await expect(
       ledger.submitOperation(
