@@ -636,7 +636,9 @@ export async function earlySealItems(
       [
         live.length === 0
           ? "정식 회차가 아직 없습니다"
-          : `push 시각 ${pushed}회차 확인`,
+          : live.every((r) => r.void)
+            ? "정식 회차가 모두 무효라 볼 push 시각이 없습니다"
+            : `push 시각 ${pushed}회차 확인`,
         rewrites.complete
           ? "강제 push·브랜치 삭제 없음"
           : "강제 push·브랜치 삭제 확인 못 함",

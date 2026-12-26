@@ -248,6 +248,7 @@ describe("앵커 폴더 목록으로 견주기", () => {
     // 서브모듈은 저장소에 없는 해시도 적을 수 있다. 파일 주소에는 아무것도 없다
     ["서브모듈", { mode: "160000", type: "commit" }, null],
     ["종류만 파일이라는 서브모듈", { mode: "160000", type: "blob" }, null],
+    ["모드만 파일이라는 서브모듈", { mode: "100644", type: "commit" }, null],
     ["심볼릭 링크", { mode: "120000", type: "blob" }, null],
     ["폴더", { mode: "040000", type: "tree" }, null],
     ["실행 표시가 붙은 파일", { mode: "100755", type: "blob" }, true],
