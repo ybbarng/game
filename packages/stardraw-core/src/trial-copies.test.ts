@@ -537,7 +537,7 @@ describe("정식 유효 회차의 고친 사본", () => {
       copy: async () => newest.text,
       commit: async () => newest,
       pushedAt: async () => newest.date,
-      rewrites: async () => [],
+      rewrites: async () => ({ found: [], complete: true }),
     };
     const [item] = await earlySealItems([record(5)], [seal], SCHEDULE, {
       witness,
@@ -719,24 +719,76 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
       item: (name: string) => items.find((i) => i.id === name),
     };
   };
-  const roundOf = (url: string) =>
-    Number(/early-seals%2F(\d+)\.json/.exec(url)?.[1] ?? 0);
 
-  it("무효 회차가 많아도 정식 회차와 시험 목록을 먼저 묻고, 무효 회차는 최근부터 묻는다", async () => {
+  it("강제 push·브랜치 삭제 기록, 정식 회차, 시험 목록 차례로 묻고, 무효 회차는 많아도 그 뒤에 최근부터 묻는다", async () => {
     const records = [
       ...Array.from({ length: 4 }, (_, i) => record(i + 1, true)),
       record(5),
     ];
     const { asked } = await wholeCheck(records, () => undefined);
-    const tree = asked.findIndex((u) => u.startsWith("/git/trees/"));
-    const live = asked.findIndex((u) => roundOf(u) === 5);
-    const rewrites = asked.findIndex((u) => u.includes("branch_deletion"));
-    expect(live).toBe(0);
-    expect(rewrites).toBeLessThan(tree);
-    expect(asked.slice(tree + 1).map(roundOf)).toEqual([4, 3, 2, 1]);
+    expect(asked).toEqual([
+      "/activity?activity_type=force_push&per_page=100",
+      "/activity?activity_type=branch_deletion&per_page=100",
+      ...[
+        historyUrl("main", 5),
+        treeUrl,
+        ...[4, 3, 2, 1].map((r) => historyUrl("trial", r)),
+      ].map((u) => u.slice(api.length)),
+    ]);
   });
 
-  it("요청 상한이 없는 검사는 정식 회차의 커밋을 묻다 한도에 걸려도, 먼저 받은 시험 목록으로 시험 회차를 확인한다", async () => {
+  it("검증 페이지에서 고른 회차가 모두 오래돼 push 시각을 다 묻지 못해도, 시험 회차와 강제 push 기록은 확인한다", async () => {
+    const won = (round: number) =>
+      ({
+        ...record(round),
+        winners: { 1: [new Uint8Array(32)], 2: [], 3: [], 4: [], 5: [] },
+      }) as RoundRecord;
+    const records = [
+      record(1),
+      ...Array.from({ length: 12 }, (_, i) => won(i + 5)),
+    ];
+    const seals = records.map((r) => sealOf(r, 10));
+    const sealed = new Map(records.map((r, i) => [r.round, seals[i]]));
+    const blob = await gitBlobHash(textOf(seals[0] as PublicSealFile));
+    const answer = (url: string) => {
+      const round = Number(/(\d+)\.json/.exec(url)?.[1] ?? 0);
+      if (url === treeUrl)
+        return Response.json({ truncated: false, tree: [file(1, blob)] });
+      if (url.startsWith("https://raw.") && sealed.has(round))
+        return new Response(textOf(sealed.get(round) as PublicSealFile));
+      if (url.startsWith(`${api}/commits?`)) {
+        const date = new Date((closesOf(round) + 3) * 1000).toISOString();
+        return Response.json([
+          { sha: `c${round}`, commit: { committer: { date } } },
+        ]);
+      }
+      if (!url.startsWith("https://api.github.com/")) return undefined;
+      // 활동 기록은 끝없이 이어지고 찾는 push가 없다. 강제 push·삭제 기록은 브랜치마다 물어야 다 받는다
+      const more = !/ref=.*activity_type=/.test(url);
+      return new Response("[]", {
+        headers: more
+          ? { link: `<https://api.github.com/next>; rel="next"` }
+          : {},
+      });
+    };
+    const { asked, item } = await wholeCheck(records, answer, "focus", seals);
+    expect(asked.slice(0, 6).every((u) => u.includes("activity_type="))).toBe(
+      true,
+    );
+    expect(asked[18]).toBe(treeUrl.slice(api.length));
+    expect(item("trial-copies")).toMatchObject({
+      status: "pass",
+      detail: "지금 사본 1회차가 봉인 파일과 같음",
+    });
+    expect(item("early-seal")?.status).toBe("pass");
+    expect(item("github-activity")).toMatchObject({
+      status: "pass",
+      detail:
+        "push 시각 0회차 확인 / 강제 push·브랜치 삭제 없음 / push 시각 확인 못 함: 5, 6, 7, 8, 9 외 7개",
+    });
+  });
+
+  it("요청 상한이 없는 검사는 정식 회차의 커밋을 묻다 한도에 걸려도, 먼저 받은 시험 목록과 강제 push 기록은 확인한다", async () => {
     const records = [record(1), record(5), record(6, true), record(7)];
     const seals = records.map((r) => sealOf(r, r.void ? null : 10));
     const blob = await gitBlobHash(textOf(seals[0] as PublicSealFile));
@@ -744,12 +796,17 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     const answer = (url: string) => {
       if (url === treeUrl)
         return Response.json({ truncated: false, tree: [file(1, blob)] });
+      if (url.includes("activity_type=")) return Response.json([]);
+      // 제때 토큰이 든 사본이 있는 무효 회차는 커밋 시각을 맨 먼저 묻는다
+      if (url.includes(`/main/${earlySealPath(id, 6)}`))
+        return new Response(textOf(sealOf(record(6))));
       return url.startsWith(api)
         ? new Response("", { status: 403 })
         : undefined;
     };
     const { asked, item } = await wholeCheck(records, answer, "all", seals);
     expect(asked[0]).toBe(tree);
+    expect(item("github-activity")?.status).toBe("pass");
     expect(asked.filter((u) => u === tree)).toHaveLength(1);
     expect(item("trial-copies")).toMatchObject({
       status: "pass",
