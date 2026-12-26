@@ -146,7 +146,6 @@ const localFetch = ((input: string | URL | Request, init?: RequestInit) =>
   })) as typeof fetch;
 
 const REPO = "ybbarng/stardraw-ledger";
-const RAW = `https://raw.githubusercontent.com/${REPO}/`;
 
 // ── 설정 ──
 const base = arg("base", "https://game.byb.kr/stardraw-api");
@@ -678,17 +677,8 @@ async function main() {
   /** 장부 전체 검사(터미널 검사기와 같은 함수, 가짜 drand·기관·앵커만 바꿔 끼움) */
   const rawFetch: typeof fetch = async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url.startsWith(RAW)) {
-      const rest = url.slice(RAW.length);
-      const slash = rest.indexOf("/");
-      const text = github.text(
-        rest.slice(0, slash),
-        decodeURIComponent(rest.slice(slash + 1)),
-      );
-      return text === undefined
-        ? new Response("404", { status: 404 })
-        : new Response(text);
-    }
+    const raw = github.raw(url);
+    if (raw) return raw;
     if (url.startsWith("https://"))
       return new Response("리허설은 바깥에 묻지 않는다", { status: 404 });
     return fetch(input, init);

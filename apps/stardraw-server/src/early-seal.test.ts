@@ -151,16 +151,8 @@ const checkLedger = async (rig: Rig, gh: FakeGitHub) => {
     init?: RequestInit,
   ) => {
     const url = String(input);
-    const raw =
-      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/refs\/heads\/([^/]+)\/(.+)$/.exec(
-        url,
-      );
-    if (raw) {
-      const text = gh.text(raw[1] as string, raw[2] as string);
-      return text === undefined
-        ? new Response("404", { status: 404 })
-        : new Response(text);
-    }
+    const raw = gh.raw(url);
+    if (raw) return raw;
     if (url.startsWith("https://api.github.com/")) return gh.fetch(input, init);
     const text = url.startsWith("/ledger/")
       ? served(url.slice("/ledger/".length))
@@ -1172,6 +1164,10 @@ describe("검사기로 정식 장부 검사(서버 → 앵커 저장소 → chec
     );
     expect(byId["github-activity"]).toMatchObject({ status: "pass" });
     expect(byId["void-rounds"]?.status).toBe("warn");
+    // 지난 커밋의 목록까지 받아 견준다. 하루·한 달 앞의 첫 push는 회차가 없던 때다
+    expect(byId["anchor-past"]?.detail).toMatch(
+      /^main \S+ 목록에는 기록이 없음 \/ main \S+ 목록에는 기록이 없음$/,
+    );
     expect(id).toHaveLength(16);
   });
 

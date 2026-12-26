@@ -734,12 +734,15 @@ export class FakeGitHub {
     if (rest === "activity" && method === "GET") {
       const ref = url.searchParams.get("ref");
       const type = url.searchParams.get("activity_type");
-      const rows = [...this.activity]
-        .reverse()
+      const days = { day: 1, month: 30 }[
+        url.searchParams.get("time_period") ?? ""
+      ];
+      const rows = this.activity
         .filter(
           (a) =>
             (!ref || a.ref === ref || a.ref === `refs/heads/${ref}`) &&
-            (!type || a.type === type),
+            (!type || a.type === type) &&
+            (days === undefined || a.at >= this.now() - days * 86400),
         )
         .map((a) => ({
           ref: a.ref,
@@ -748,9 +751,16 @@ export class FakeGitHub {
           activity_type: a.type,
           timestamp: new Date(a.at * 1000).toISOString(),
         }));
-      return json(
-        rows.slice(0, Number(url.searchParams.get("per_page") ?? 30)),
-      );
+      if (url.searchParams.get("direction") !== "asc") rows.reverse();
+      // 실제 주소의 다음 쪽은 `after` 표지로 잇는다. 여기서는 그 자리에 건너뛸 줄 수를 적는다
+      const size = Number(url.searchParams.get("per_page") ?? 30);
+      const from = Number(url.searchParams.get("after") ?? 0);
+      const next = new URL(url);
+      next.searchParams.set("after", String(from + size));
+      return new Response(JSON.stringify(rows.slice(from, from + size)), {
+        headers:
+          from + size < rows.length ? { link: `<${next}>; rel="next"` } : {},
+      });
     }
     const branch = /^branches\/(.+)$/.exec(rest);
     if (branch && method === "GET") {
@@ -760,14 +770,18 @@ export class FakeGitHub {
         ? json({ commit: { sha, commit: { tree: { sha: c.tree } } } })
         : json({ message: "Branch not found" }, 404);
     }
-    // 폴더 하나의 목록: git/trees/refs/heads/<브랜치>:<폴더>
-    const folder = /^git\/trees\/refs\/heads\/([^:]+):(.+)$/.exec(
-      decodeURIComponent(rest),
-    );
+    // 폴더 하나의 목록: git/trees/<refs/heads/브랜치 또는 커밋 sha>:<폴더>
+    const folder =
+      /^git\/trees\/(?:refs\/heads\/([^:]+)|([0-9a-f]{40})):(.+)$/.exec(
+        decodeURIComponent(rest),
+      );
     if (folder && method === "GET") {
-      const prefix = `${folder[2]}/`;
-      const tree = [...(this.filesOf(folder[1] as string) ?? [])]
-        .filter(([path]) => path.startsWith(prefix))
+      const prefix = `${folder[3]}/`;
+      const tree = [...(this.filesOf((folder[1] ?? folder[2]) as string) ?? [])]
+        .filter(
+          ([path]) =>
+            path.startsWith(prefix) && !path.slice(prefix.length).includes("/"),
+        )
         .map(([path, text]) => ({
           path: path.slice(prefix.length),
           mode: "100644",
@@ -825,6 +839,22 @@ export class FakeGitHub {
     }
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
+
+  /** raw.githubusercontent.com 주소의 답. 그 주소가 아니면 null. 시험과 리허설(bench/rehearsal.ts)이 함께 쓴다 */
+  raw(url: string): Response | null {
+    const m =
+      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/(?:refs\/heads\/([^/]+)|([0-9a-f]{40}))\/(.+)$/.exec(
+        url,
+      );
+    if (!m) return null;
+    const text = this.text(
+      (m[1] ?? m[2]) as string,
+      decodeURIComponent(m[3] as string),
+    );
+    return text === undefined
+      ? new Response("404", { status: 404 })
+      : new Response(text);
+  }
 
   text(branch: string, path: string): string | undefined {
     return this.filesOf(branch)?.get(path);
