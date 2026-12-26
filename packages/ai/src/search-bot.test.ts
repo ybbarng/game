@@ -244,6 +244,32 @@ describe("낸 카드로 알아내기", () => {
     ).toEqual([]);
   });
 
+  it("선이 첫 턴에 기루다를 못 내는 규칙에서, 그런데도 기루다를 낸 선은 다른 무늬가 하나도 없다", () => {
+    const voidsOfLeader = (leaderKirudaInFirstTrick: boolean) => {
+      const state = createScenario({
+        rules: { ...standard5, leaderKirudaInFirstTrick },
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "H", score: 13 },
+        trickIndex: 0,
+        hands: [
+          ["H3", "H4"],
+          ["C4", "C5"],
+          ["D4", "D5"],
+          ["D6", "D7"],
+          ["D8", "D9"],
+        ],
+      });
+      const result = step(state, 0, { type: "play", card: "H3" });
+      if (!result.ok) throw new Error(result.error);
+      return [
+        ...(inferFromPlays(viewOf(result.state, 2)).voids.get(0) ?? []),
+      ].sort();
+    };
+    expect(voidsOfLeader(false)).toEqual(["C", "D", "S"]);
+    expect(voidsOfLeader(true)).toEqual([]);
+  });
+
   it("첫 턴에 마이티도 기루다도 못 내는 규칙에서, 마이티로만 따라갈 수 있던 사람이 기루다를 냈으면 다른 무늬도 쥐고 있을 수 있다", () => {
     const rules = {
       mightyInFirstTrick: false,
