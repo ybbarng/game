@@ -353,7 +353,20 @@ interface EarlyWire {
   message: Exclude<FairWire, { k: "keys" }>;
   from: number;
   told: boolean;
+  /** 본인 연결로 지금 받았으면 글자 수. 방장이 다시 보냈거나 저장해 둔 것이면 null */
+  chars: number | null;
 }
+
+/**
+ * 한 사람에게서 직접 받아 맡아 두는 판의 수. 섞기는 모두가 함께 해 지금 판과 다음 판뿐이지만, 섞기 증명은 10초까지
+ * (`PROOF_DEFER_MS`) 미뤄 보내니 그사이 여러 번 다시 섞으면 앞 판 것과 겹친다
+ */
+export const EARLY_DEALS = 8;
+/** 그 판마다 맡는 메시지의 수. 가장 많은 일곱 명 마이티에서 한 사람이 12개를 보낸다 */
+export const EARLY_PER_DEAL = 32;
+/** 그 판마다 맡는 글자 수 */
+export const EARLY_CHARS_PER_DEAL = 300_000;
+
 /** 받는 섞은 덱의 가장 큰 장수. 가장 큰 덱(원카드 54장)보다 넉넉하다 */
 const MAX_DECK = 128;
 
@@ -1126,20 +1139,33 @@ export class FairDevice {
 
   /**
    * 다른 기기의 메시지. `from`은 부르는 쪽이 연결 아이디로 확인한 기기 번호. `relayed`면 다시 연결하며 방장이 전해 준
-   * 지난 메시지라 `from`은 방장의 말이다
+   * 지난 메시지라 `from`은 방장의 말이다. `stored`면 새로고침한 방장이 저장해 둔 것을 다시 넣는 것이다
    */
-  receive(message: FairWire, from: number, relayed = false): void {
+  receive(
+    message: FairWire,
+    from: number,
+    relayed = false,
+    stored = false,
+  ): void {
+    // 방장이 제 것을 다시 보낸 것은 방장이 직접 낸 것과 같다.
+    this.take(message, from, relayed && from !== 0, !relayed && !stored);
+  }
+
+  private take(
+    message: FairWire,
+    from: number,
+    told: boolean,
+    direct: boolean,
+  ): void {
     const ctx = this.deals.get(message.deal);
     if (message.k === "handover") {
       // 넘기는 열쇠는 주는 사람이 직접 보낸다. 방장은 적어 두지도 다시 전하지도 않는다.
-      if (relayed && from !== 0) return;
+      if (told) return;
       // 새로고침한 받는 사람이 그 판을 되살리기 전에 왔다. 준 사람은 내 연결이 바뀌면 다시 보내지 않으니 맡아 둔다.
-      if (!ctx) this.holdEarly({ message, from, told: false });
+      if (!ctx) this.holdEarly(message, from, told, direct);
       else this.receiveHandover(message, from);
       return;
     }
-    // 방장이 제 것을 다시 보낸 것은 방장이 직접 낸 것과 같다.
-    const told = relayed && from !== 0;
     if (message.k === "keys") {
       if (message.from !== from) return;
       void this.queue(() => this.onKeys(message, from, told));
@@ -1150,7 +1176,8 @@ export class FairDevice {
       message.k === "cproof" ? CONVERT_PROOF_STAGE : message;
     if (!ctx || round > ctx.round) {
       // 시작 명령이나 다시 나누기 명령보다 먼저 온 사슬 결과와 증명은 잠시 맡아 둔다. 그 단계를 하지 않는 판이면 쓰지 않는다.
-      if (round === 0 || round === 1) this.holdEarly({ message, from, told });
+      if (round === 0 || round === 1)
+        this.holdEarly(message, from, told, direct);
       return;
     }
     // 하지 않는 단계나 이 판에 없는 사람의 것을 적어 두면, 나중에 증명을 끝내지 않은 기기를 잘못 가린다.
@@ -1171,18 +1198,53 @@ export class FairDevice {
   private early: EarlyWire[] = [];
 
   /** 먼저 온 것을 맡아 둔다. 섞은 덱은 받는 가장 큰 장수까지만 맡는다 */
-  private holdEarly(item: EarlyWire): void {
-    const { message } = item;
+  private holdEarly(
+    message: EarlyWire["message"],
+    from: number,
+    told: boolean,
+    direct: boolean,
+  ): void {
     if (message.k === "chain" && !fitsDeck(message.deck)) return;
-    this.early.push(item);
+    const chars = direct ? JSON.stringify(message).length : null;
+    if (chars !== null && !this.roomForEarly(message.deal, from, chars)) return;
+    this.early.push({ message, from, told, chars });
   }
 
-  /** 이 판이 시작되거나 다시 나누기를 시작하면 맡아 둔 것을 다시 넣는다 */
+  /**
+   * 직접 받은 것을 더 맡을 수 있나. 보낸 사람마다 센다. 새로고침한 기기는 지금이 몇째 판인지 아직 모르니, 내가 시작한 판이
+   * 아니라 그 사람이 보낸 판끼리 견준다
+   */
+  private roomForEarly(deal: number, from: number, chars: number): boolean {
+    if (!Number.isInteger(deal)) return false;
+    const same = this.early.filter((e) => e.chars !== null && e.from === from);
+    // 한 판이 넘치면 새로 온 것을 받지 않는다. 먼저 맡은 것은 밀어내지 않는다.
+    const sameDeal = same.filter((e) => e.message.deal === deal);
+    const total = sameDeal.reduce((sum, e) => sum + (e.chars ?? 0), chars);
+    if (sameDeal.length >= EARLY_PER_DEAL || total > EARLY_CHARS_PER_DEAL)
+      return false;
+    // 판의 수가 넘치면 가장 앞 판을 버린다. 뒤의 판이 지금 하는 판에 가깝다.
+    const deals = new Set(same.map((e) => e.message.deal)).add(deal);
+    if (deals.size <= EARLY_DEALS) return true;
+    const oldest = Math.min(...deals);
+    if (oldest === deal) return false;
+    this.early = this.early.filter(
+      (e) => e.chars === null || e.from !== from || e.message.deal !== oldest,
+    );
+    return true;
+  }
+
+  /**
+   * 이 판이 시작되거나 다시 나누기를 시작하면 맡아 둔 것을 다시 넣는다. 판은 차례대로 시작하니, 직접 받은 것 가운데 앞 판의
+   * 것은 더 쓸 일이 없어 버린다
+   */
   private replayEarly(deal: number): void {
     const early = this.early.filter((e) => e.message.deal === deal);
-    this.early = this.early.filter((e) => e.message.deal !== deal);
-    for (const { message, from, told } of early)
-      this.receive(message, from, told);
+    this.early = this.early.filter(
+      (e) =>
+        e.message.deal > deal || (e.chars === null && e.message.deal < deal),
+    );
+    for (const { message, from, told, chars } of early)
+      this.take(message, from, told, chars !== null);
   }
 
   /**

@@ -800,14 +800,14 @@ export class OnecardHostTable<
     return opened;
   }
 
-  receive(message: FairWire | FairControl, from: number): void {
+  receive(message: FairWire | FairControl, from: number, stored = false): void {
     switch (message.k) {
       case "chain":
       case "keys":
       case "sproof":
       case "cproof":
       case "handover":
-        this.device.receive(message, from);
+        this.device.receive(message, from, false, stored);
         break;
     }
   }
