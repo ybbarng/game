@@ -507,6 +507,13 @@ describe("화면 글", () => {
     for (const sentence of sentences) expect(explain).toContain(sentence);
   });
 
+  it("「백이 막은 뒤」의 물음은 막힌 셋과 방금 만든 셋을 따로 짚는다", () => {
+    expect(of("block").map(([, p]) => revivePrompt(p))).toEqual([
+      "가로 셋 G9·H9·I9는 J9가 금지라 막혀 있어요. 흑이 방금 F5에 두어 대각선 F5·G6·I8의 셋도 만들었어요. 백이 어디에 막으면 J9의 금지가 풀릴까요?",
+      "가로 셋 G6·H6·J6은 I6이 금지라 막혀 있어요. 흑이 방금 E9에 두어 대각선 E9·G7·H6의 셋도 만들었어요. 백이 어디에 막으면 I6의 금지가 풀릴까요?",
+    ]);
+  });
+
   it("틀렸을 때 다시 볼 곳은 물음마다 다르다: 넷이 생기는 줄, 백이 막은 뒤의 판, 막는 자리마다의 판", () => {
     const hintOf = (id: string) =>
       reviveHint(REVIVE_PUZZLES.find((p) => p.id === id) as RevivePuzzle);
