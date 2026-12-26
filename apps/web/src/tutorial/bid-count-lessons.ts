@@ -17,7 +17,7 @@ import {
 } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic } from "@/lib/josa";
 
 import { plainGoal, sortedHand } from "./basics";
 import { kirudaCount, strongCount } from "./bid-cells";
@@ -308,7 +308,7 @@ export function countLine(h: readonly Card[], kiruda: Kiruda, card: Card) {
   if (all === 0) return "이길 수 있는 카드가 남아 있지 않아요.";
   return parts.length === 1
     ? `이길 수 있는 카드는 ${copula(parts[0] as string)}.`
-    : `${parts.join(", ")}이라 모두 ${copula(sheets(all))}.`;
+    : `${ra(parts.join(", "))} 모두 ${copula(sheets(all))}.`;
 }
 
 function explainOf(asked: BidAsked): string {
@@ -317,7 +317,7 @@ function explainOf(asked: BidAsked): string {
       const spare = 20 - asked.goal;
       const base = `점수 카드는 모두 20장이에요. 여당은 공약과 같은 ${sheets(asked.goal)}만 가져와도 이기니, 야당이 20 − ${asked.goal} = ${sheets(spare)}까지 가져가도 여당이 이겨요.`;
       return asked.side === "max"
-        ? `${base} 야당이 ${obj(sheets(spare + 1))} 가져가면 여당은 ${sheets(asked.goal - 1)}이라 져요.`
+        ? `${base} 야당이 ${obj(sheets(spare + 1))} 가져가면 여당은 ${ra(sheets(asked.goal - 1))} 져요.`
         : `${base} 야당이 이기려면 한 장 더 많은 ${obj(sheets(spare + 1))} 가져가야 해요.`;
     }
     case "strong":
@@ -365,7 +365,7 @@ function explainOf(asked: BidAsked): string {
     case "when": {
       const s = symbol(asked.suit);
       const n = ofSuit(asked.hand, asked.suit).length;
-      return `내 ${topic(s)} ${sheets(n)}이라 두 번은 ${obj(s)} 따라 내야 해요. ${obj(s)} 다 내고 난 세 번째부터 기루다를 낼 수 있어요.`;
+      return `내 ${topic(s)} ${ra(sheets(n))} 두 번은 ${obj(s)} 따라 내야 해요. ${obj(s)} 다 내고 난 세 번째부터 기루다를 낼 수 있어요.`;
     }
     case "opponents": {
       const { kiruda, friend } = asked;
@@ -610,7 +610,7 @@ const pages: Record<string, () => Explain[]> = {
         `**이길 수 있는 카드 세기**: ♥A를 이길 수 있는 카드는 마이티 1장이고, 이어진 ♥K도 같아요. 마이티 프렌드를 부르면 야당은 이 둘을 이길 수 없어요. ◆A는 내 패에 없는 기루다 ${sheets(beatersOf(EX.whole, "H", "DA").ruffs.length)}에도 져요.`,
         "**간 칠 자리**: ♣가 없어서 ♣가 나오면 바로 간을 칠 수 있어요.",
         `**표의 칸**: 기루다 5장, 마이티·조커 1장이에요. 평균은 ${copula(averageText(EXAMPLE))}.`,
-        `**부를 만한 범위**: 표에서 ${copula(rangeText(EXAMPLE))}. 이 패는 기루다 A가 있고 점수 카드도 ${sheets(countPoints(EX.whole))}이라 큰 수인 ${EXAMPLE.top}까지 따라 올라갈 만해요. 처음부터 ${obj(`${EXAMPLE.top}`)} 부르지는 않아요.`,
+        `**부를 만한 범위**: 표에서 ${copula(rangeText(EXAMPLE))}. 이 패는 기루다 A가 있고 점수 카드도 ${ra(sheets(countPoints(EX.whole)))} 큰 수인 ${EXAMPLE.top}까지 따라 올라갈 만해요. 처음부터 ${obj(`${EXAMPLE.top}`)} 부르지는 않아요.`,
       ],
       cards: [...EX.whole],
     },

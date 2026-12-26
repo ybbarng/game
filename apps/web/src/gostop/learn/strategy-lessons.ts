@@ -17,7 +17,7 @@ import type {
   Quiz,
 } from "@/hwatu/learn/card-lessons";
 import { TAGS, type Tag } from "@/hwatu/learn/card-quiz";
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, pastCopula, ra, ro, subj, topic } from "@/lib/josa";
 
 import type { CountScene } from "./count-quiz";
 import { EAT, FLOOR_RISK, kindsTextOf, PLACES } from "./rule-texts";
@@ -287,7 +287,7 @@ function bothFed(
   const head = `${a}도 상대가 모으는 ${SET_LABEL[answerSet]} 카드예요.`;
   switch (lessRiskyBy(scene, answerSet, fed)) {
     case "points":
-      return `${head} 하지만 ${SET_LABEL[answerSet]} 점수는 ${say(ruleFact.setPoints(answerSet))}, ${SET_LABEL[fed]} 점수는 ${say(ruleFact.setPoints(fed))}이라 ${obj(a)} 내주는 편이 덜 위험해요.`;
+      return `${head} 하지만 ${SET_LABEL[answerSet]} 점수는 ${say(ruleFact.setPoints(answerSet))}, ${SET_LABEL[fed]} 점수는 ${ra(say(ruleFact.setPoints(fed)))} ${obj(a)} 내주는 편이 덜 위험해요.`;
     case "have":
       return `${head} 하지만 상대는 ${SET_LABEL[answerSet]} 카드를 ${say(quizFact.have(scene, 1, answerSet))}만 먹어, ${obj(a)} 내주는 편이 덜 위험해요.`;
     case null:
@@ -401,7 +401,7 @@ function rolloutLine(
       (_, i) => `${obj(name(i))} 내면 ${say(quizFact.bak(p, index, i))}`,
     );
     lines.push(
-      `쳐 본 판 가운데 내가 피박이나 광박을 쓴 판은 ${shares.join(", ")}였어요.`,
+      `쳐 본 판 가운데 내가 피박이나 광박을 쓴 판은 ${pastCopula(shares.join(", "))}.`,
     );
   }
   return lines.join(" ");

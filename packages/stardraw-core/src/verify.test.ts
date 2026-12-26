@@ -480,7 +480,7 @@ describe("장부 검사", () => {
     );
     expect(messages(report)).toEqual(
       expect.arrayContaining([
-        "2: 회차 번호가 2여야 하는데 3입니다.",
+        "2: 회차 번호가 2번이어야 하는데 3번입니다.",
         "2: 앞 기록 해시와 이어지지 않습니다(장부가 바뀌었습니다).",
       ]),
     );

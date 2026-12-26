@@ -33,7 +33,7 @@ import { SuitText } from "@/components/SuitText";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cardLabel, goalLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
-import { obj, subj } from "@/lib/josa";
+import { obj, ra, subj } from "@/lib/josa";
 import { commit, deriveSeed } from "@/net/fairness";
 import {
   createHostIdentity,
@@ -698,7 +698,7 @@ export function ChatRoutingDemo() {
           ? "방장은 모든 말을 거치므로 남의 이름으로 말을 지어낼 수 있습니다. 지금 구조의 한계입니다."
           : people[sender] === people[claim]
             ? "자기 이름으로 말했습니다."
-            : `${subj(people[sender] as string)} ${people[claim]}인 척했지만 방장이 연결 기준으로 ${people[sender]}라고 붙였습니다.`}
+            : `${subj(people[sender] as string)} ${people[claim]}인 척했지만 방장이 연결 기준으로 ${ra(people[sender] as string)}고 붙였습니다.`}
       </Result>
     </Box>
   );

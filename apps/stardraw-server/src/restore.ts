@@ -233,7 +233,9 @@ function checkShape(ledger: PublicLedger): void {
     const round = i + 1;
     const seal = ledger.seals[i];
     if (record.round !== round)
-      throw new Error(`${round}번째 회차 파일의 회차 번호가 ${record.round}다`);
+      throw new Error(
+        `${round}번째 회차 파일의 회차 번호가 ${record.round}번이다`,
+      );
     if (!seal || seal.round !== round)
       throw new Error(`${round}회차 봉인 파일이 없다`);
     if (seal.digest !== toHex(sealDigest(record)))
