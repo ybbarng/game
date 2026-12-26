@@ -56,8 +56,8 @@ import type { SeededTestRandom } from "./test-random";
  * - 처음 펼친 카드가 특수 카드면 엔진이 버린 더미 밑으로 보내고 더미 맨 위를 다시 편다. 방장은 판을 만들기 전에
  *   그 자리를 모두에게 연다(`deck`, to −1). 참가자는 앞서 열린 카드가 특수 카드일 때만 받아들인다.
  * - 더미에서 먹는 카드는 먹는 사람만 연다. 방장이 엔진을 한 걸음 미리 돌려 보고 몇 장을 누구에게 열지 알린다.
- * - 더미가 바닥나면 방장이 버린 더미(공개 정보)를 알리고(`reshuffle`) 모두 새 섞기 사슬을 시작한다. 엔진 행동
- *   `reshuffle`의 새 더미는 그 조각의 자리 표다(`withRefill`).
+ * - 더미가 바닥나면 방장이 다시 섞을 카드(버린 더미와 파산한 사람이 연 패)를 알리고(`reshuffle`) 모두 새 섞기 사슬을
+ *   시작한다. 엔진 행동 `reshuffle`의 새 더미는 그 조각의 자리 표다(`withRefill`).
  * - 게임이 끝나는 걸음 전에 모든 열쇠를 공개한다(남은 손패가 점수이고 끝 화면에 모두 보인다). 다 열리면
  *   진짜 카드로 기록을 다시 돌린다(`checkOnecardTable`).
  */
@@ -193,6 +193,8 @@ abstract class OnecardSide<
   /** 게임이 끝났다(그만두기 포함) */
   protected over = false;
   private quitEarly = false;
+  /** 기다리는 조건들(`until`). 게임이 끝나면 다시 본다 */
+  private readonly probes = new Set<() => void>();
   /** 방장이 열쇠를 모두 달라고 했다. 내가 아직 내지 않았으면 내 열쇠도 기다리는 것으로 보인다 */
   protected asked = false;
   /** 판 끝에 덜 온 열쇠를 기다리면 화면에 알린다 */
@@ -323,6 +325,7 @@ abstract class OnecardSide<
     this.quitEarly = quit;
     this.updateBusy();
     this.keyWait.check();
+    for (const probe of [...this.probes]) probe();
   }
 
   private updateBusy(): void {
@@ -372,7 +375,9 @@ abstract class OnecardSide<
       const offCards = this.device.on("cards", probe);
       const offKeys = this.device.on("keys", probe);
       const prevStop = stop;
+      this.probes.add(probe);
       stop = () => {
+        this.probes.delete(probe);
         prevStop();
         offCards?.();
         offKeys?.();
@@ -422,9 +427,14 @@ abstract class OnecardSide<
     return at !== null && (deck?.length ?? 0) > at.slot;
   }
 
+  /** 조건이 맞을 때까지 기다린다. 그 전에 게임이 끝나거나 판을 멈추면 false */
+  protected async untilOver(cond: () => boolean): Promise<boolean> {
+    return (await this.until(() => this.over || cond(), null)) && !this.over;
+  }
+
   /** 파산한 손패를 연다. 방금 다시 섞은 더미에서 먹고 파산했으면 그 카드는 아직 섞는 중이라 기다렸다 연다 */
   protected async openHand(globals: readonly number[]): Promise<void> {
-    if (await this.until(() => globals.every((g) => this.isShuffled(g)), null))
+    if (await this.untilOver(() => globals.every((g) => this.isShuffled(g))))
       this.revealSlots(globals);
   }
 
@@ -634,7 +644,7 @@ export class OnecardHostTable<
     if (this.halted) return { ok: false, error: "판을 멈췄어요." };
     const state = this.hooks.state();
     let out = action;
-    // 다시 섞기: 버린 더미(맨 위 빼고, 모두 열린 카드)를 알리고 새 섞기 사슬을 시작한다.
+    // 다시 섞기: 파산한 사람의 패가 열리면 버린 더미(맨 위 빼고)와 함께 알리고 새 섞기 사슬을 시작한다.
     if (this.spec.isReshuffle(action)) {
       if (!this.spec.reshuffling(state))
         return { ok: false, error: "다시 섞을 때가 아니에요." };
@@ -770,8 +780,8 @@ export class OnecardHostTable<
 
   /**
    * 다시 섞을 카드가 모두 열릴 때까지 기다린다. 버린 더미는 이미 열렸고, 파산한 사람의 패는 본인 기기가 다시 섞기를 기다리는
-   * 화면을 보고 연다. 열지 않은 패를 빼고 섞지는 않는다. 정말 못 열었는지 다른 기기가 알 수 없어, 넣을 카드를 고르는 길이
-   * 된다. 판을 멈추면 false
+   * 화면을 보고 연다. 열지 않은 패를 빼고 섞지 않는다. 모두 같은 카드로 섞어야 한다. 그 전에 게임이 끝나거나 판을 멈추면
+   * false
    */
   private async foldedOpened(state: State): Promise<boolean> {
     const hidden = this.spec
@@ -782,9 +792,8 @@ export class OnecardHostTable<
     void this.openHand(hidden.filter((slot) => mine.has(slot)));
     this.folding = hidden;
     this.keyWait.check();
-    const opened = await this.until(
-      () => hidden.every((slot) => this.isOpen(slot)),
-      null,
+    const opened = await this.untilOver(() =>
+      hidden.every((slot) => this.isOpen(slot)),
     );
     this.folding = [];
     this.keyWait.check();

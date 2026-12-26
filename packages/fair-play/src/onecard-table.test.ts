@@ -260,7 +260,7 @@ describe("판 도중 다시 섞기(기기 둘, 메시지)", () => {
       ok: false,
       index: 4,
       seat: 0,
-      reason: /버린 더미와 다르게/,
+      reason: /실제와 다르게/,
     });
     // 손에 없는 카드를 냈다(진짜 카드로 보면 규칙에 맞지 않는다).
     const wrong = log.map((e, i) =>
