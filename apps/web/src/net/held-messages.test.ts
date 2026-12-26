@@ -11,6 +11,8 @@ interface Inside {
   hostId: string | null;
   rematching: Promise<void> | null;
   heldFromHost: Map<string, unknown[]>;
+  peers: Set<string>;
+  seatOfPeer(peerId: string): number | null;
   onFair(message: unknown, seat: number, relayed?: boolean): void;
 }
 
@@ -21,15 +23,17 @@ const isOwn = (message: unknown) =>
 
 type Room = Awaited<ReturnType<typeof startPairRoom>>;
 
-/** 지금부터 첫째 참가자가 `LATER`를 둘째 자리의 말로 썼는지 본다 */
-function usesLater(inside: Inside): () => boolean {
+/** 첫째 참가자가 돌아온 둘째 참가자를 알아보면 둘째가 `LATER`를 한 번 보내고, 첫째가 그것을 둘째 자리의 말로 쓴다 */
+async function saysLater(room: Room, inside: Inside): Promise<void> {
   let used = false;
   const onFair = inside.onFair.bind(inside);
   inside.onFair = (message, seat, relayed = false) => {
     used ||= seat === 2 && JSON.stringify(message) === JSON.stringify(LATER);
     onFair(message, seat, relayed);
   };
-  return () => used;
+  await until(() => inside.seatOfPeer("g1-again") === 2, "새 연결의 자리");
+  room.guests[1]?.transport.send(LATER, "g0");
+  await until(() => used, "참가자의 말을 씀");
 }
 
 /** 방을 열고, 첫째 참가자가 `OWN`을 어느 자리의 말로 썼는지 모은다 */
@@ -51,16 +55,14 @@ it("방장과 끊긴 사이 온 참가자의 말은 방장과 다시 이어진 �
   net.noticeUnlinked("host", "g0");
   await until(() => inside.hostId === null, "방장과 끊김");
   room.reloadSecond();
-  const again = room.guests[1]?.transport;
-  await until(() => {
-    again?.send(OWN, "g0");
-    return inside.heldFromHost.has("g1-again");
-  }, "맡아 둠");
+  await until(() => inside.peers.has("g1-again"), "새 연결");
+  room.guests[1]?.transport.send(OWN, "g0");
+  await until(() => inside.heldFromHost.has("g1-again"), "맡아 둠");
   expect(used).toEqual([]);
 
   net.link("host", "g0");
   await until(() => used.length > 0, "맡아 둔 말을 씀");
-  expect(used.every((seat) => seat === 2)).toBe(true);
+  expect(used).toEqual([2]);
   await room.expectGoesOn();
 });
 
@@ -90,8 +92,13 @@ it("앞 게임을 확인하는 사이 참가자의 연결이 끊겼다 이어져
   await room.expectGoesOn();
 });
 
-/** 다른 기기가 `id`로 이어져 첫째 참가자에게 `message`를 보내고 떠난다 */
-async function visits(room: Room, id: string, message: unknown) {
+/** 앞서 이어졌던 연결이 말을 남기고 떠난다. `kept`가 참이 된 뒤에 떠난다 */
+async function visits(
+  room: Room,
+  id: string,
+  message: unknown,
+  kept = () => true,
+) {
   const { net } = room;
   const seen: string[] = [];
   const { transport } = room.guests[0] as NonNullable<Room["guests"][0]>;
@@ -107,7 +114,7 @@ async function visits(room: Room, id: string, message: unknown) {
   other.onPeerJoin((to) => {
     if (to === "g0") other.send(message, to);
   });
-  await until(() => seen.includes("받음"), "다른 기기의 말");
+  await until(() => seen.includes("받음") && kept(), "남긴 말");
   other.leave();
   await until(() => seen.includes("떠남"), "다른 기기가 떠남");
   net.certificates.delete(id);
@@ -121,15 +128,13 @@ it("방장과 끊긴 사이 다른 기기가 남긴 말은 뒤에 온 참가자�
   net.keepUnlinked("host", "g0");
   net.noticeUnlinked("host", "g0");
   await until(() => inside.hostId === null, "방장과 끊김");
-  await visits(room, "g1-again", OWN);
+  const held = () => inside.heldFromHost.has("g1-again");
+  await visits(room, "g1-again", OWN, held);
+  expect(held()).toBe(false);
   room.reloadSecond();
 
-  const later = usesLater(inside);
   net.link("host", "g0");
-  await until(() => {
-    room.guests[1]?.transport.send(LATER, "g0");
-    return later();
-  }, "참가자의 말을 씀");
+  await saysLater(room, inside);
   expect(used).toEqual([]);
   await room.expectGoesOn();
 });
@@ -147,13 +152,29 @@ it("앞 게임을 확인하는 사이 다른 기기가 남긴 말은 뒤에 온 
     "새 연결의 자리",
   );
 
-  const later = usesLater(inside);
   inside.rematching = null;
   checked();
-  await until(() => {
-    room.guests[1]?.transport.send(LATER, "g0");
-    return later();
-  }, "참가자의 말을 씀");
+  await saysLater(room, inside);
+  expect(used).toEqual([]);
+  await room.expectGoesOn();
+});
+
+it("앞 게임을 확인하는 사이 다른 기기가 남긴 말은 확인이 끝난 뒤에 온 참가자의 것으로도 쓰지 않는다", async () => {
+  const { room, inside, used } = await openRoom();
+  let checked = () => {};
+  const rematching = new Promise<void>((resolve) => {
+    checked = resolve;
+  });
+  inside.rematching = rematching;
+  await visits(room, "g1-again", OWN);
+  inside.rematching = null;
+  checked();
+  // 확인이 끝나기를 기다리던 말을 모두 처리하고 나서 참가자가 온다.
+  await rematching;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  room.reloadSecond();
+
+  await saysLater(room, inside);
   expect(used).toEqual([]);
   await room.expectGoesOn();
 });
@@ -162,7 +183,7 @@ it("방장이 끊긴 사이 다른 기기가 남긴 말은 돌아온 방장의 �
   const { room, net, inside } = await openRoom();
   const texts: string[] = [];
   room.guests[0]?.on("chat", ({ text }: { text: string }) => texts.push(text));
-  // 다른 기기가 다녀간 뒤 방장이 앞서 쓰던 연결로 돌아오게 한다.
+  // 방장이 다시 이어지게 한다.
   const { peers, down } = net as unknown as {
     peers: Map<string, unknown>;
     down: Set<string>;
