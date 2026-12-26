@@ -20,7 +20,7 @@ import {
   useState,
 } from "react";
 
-import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { closeAudioWhenIdle } from "@/game/sound";
 import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
@@ -2796,7 +2796,7 @@ function HintCard({
             {hint.name && (
               <span className="font-normal text-white/70">
                 {NAME_DOT}
-                <KeepJosa text={hint.name} />
+                <KeepName text={hint.name} />
               </span>
             )}
           </p>
@@ -2923,9 +2923,9 @@ function PlaceMenu({
                   <span className="w-3 shrink-0">
                     {placed?.set === s.id && placed.id === c.id ? "✓" : ""}
                   </span>
-                  {/* 한 겹 감싼다: KeepJosa는 글 조각과 묶음 span을 나란히 내놓아, flex 단추에 바로 두면 조각마다 따로 flex 칸이 된다 */}
+                  {/* 한 겹 감싼다: KeepName은 글 조각과 묶음 span을 나란히 내놓아, flex 단추에 바로 두면 조각마다 따로 flex 칸이 된다 */}
                   <span>
-                    <KeepJosa text={c.name} />
+                    <KeepName text={c.name} />
                   </span>
                 </button>
               ))}
@@ -2964,7 +2964,7 @@ function PlaceCard({
       )}
     >
       <span className="font-semibold" data-mini-place-name>
-        <KeepJosa text={placeTitle(placed.placed)} />
+        <KeepName text={placeTitle(placed.placed)} />
       </span>
       {placed.revealed && (
         <ol
@@ -3019,7 +3019,7 @@ function DrillCard({
       )}
     >
       <span className="font-semibold" data-mini-practice-name>
-        <KeepJosa text={drillTitle(p)} />
+        <KeepName text={drillTitle(p)} />
       </span>
       {states.length > 0 && (
         <ol
@@ -3089,7 +3089,7 @@ function AlgsList({
           함께 굴려 본다(docs/47 16-88). min-h-0: 세로 flex 안에서 칸이 줄어들어 넘친 줄을 스크롤로 보이게 */}
       <div data-mini-algs-scroll className="min-h-0 overflow-y-auto pb-1">
         <h2 className="mx-3 my-2 break-keep font-semibold wrap-anywhere [@media(max-height:240px)]:my-1">
-          <KeepJosa text={drillTitle(p)} />
+          <KeepName text={drillTitle(p)} />
         </h2>
         <ol className="flex flex-col">
           {p.algs().map((a, i) => (
