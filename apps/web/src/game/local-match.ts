@@ -31,6 +31,13 @@ const NO_BOT: KitBot<unknown, unknown> = {
   },
 };
 
+/** `__FAIR_DEBUG`를 켰을 때만 준비 줄의 진행을 콘솔에 남긴다 */
+function fairDebug(): (...a: unknown[]) => void {
+  return (globalThis as { __FAIR_DEBUG?: boolean }).__FAIR_DEBUG
+    ? (...a) => console.info("[fair]", ...a)
+    : () => {};
+}
+
 export interface LocalMatchOptions<
   Rules = RuleSet,
   State = MatchState,
@@ -197,6 +204,8 @@ export class LocalMatch<
   private work: Promise<void> = Promise.resolve();
   /** 컴퓨터 행동을 준비하는 중 */
   private botBusy = false;
+  /** 준비 줄에 선 컴퓨터 행동을 고르기 전의 난수. 기록에 넣을 때 지운다 */
+  private chosenFrom: number | null = null;
   /** 사람 자리마다 준비 중인 행동(JSON) */
   private readonly preparing = new Map<number, string>();
   /** 지금 준비하는 행동을 넣은 쪽. 기록에 넣기 바로 전에 지운다 */
@@ -492,12 +501,9 @@ export class LocalMatch<
 
   /** 대국을 돌리는 기기가 바로 넣는 행동(`kit.autoAction`, 원카드 다시 섞기) */
   private runAuto(): void {
-    const auto = this.kit.autoAction;
-    if (!auto || this.frozen) return;
+    if (this.frozen) return;
     for (let guard = 0; guard < 100; guard++) {
-      const seed =
-        (this.seed ^ Math.imul(this.log.length + 1, 0x9e3779b1)) >>> 0;
-      const next = auto(this.state, seed);
+      const next = this.dueAuto();
       if (!next) return;
       if (this.options.prepare) {
         // 줄을 타면 넣은 뒤 `apply`가 다시 부른다. 같은 행동을 두 번 줄 세우지 않는다
@@ -650,10 +656,48 @@ export class LocalMatch<
       this.enqueue(seat, action, false);
       return { ok: true };
     }
+    const first = this.firstFor(seat, action);
+    if (first) this.apply(first.seat, first.action);
     const result = this.apply(seat, action, false, seat !== this.seat);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      if (first) this.runBots();
+      return result;
+    }
     this.runBots();
     return { ok: true };
+  }
+
+  /** 이 차례 행동보다 먼저 넣을 행동(`kit.settleFirst`). 차례 밖 행동에는 없다 */
+  private firstFor(
+    seat: number,
+    action: ActionT,
+  ): { seat: number; action: ActionT } | null {
+    const first = this.kit.settleFirst?.(this.state, seat);
+    if (!first) return null;
+    const view = this.kit.viewOf(this.state, seat);
+    return this.kit.offTurn?.(view, action) ? null : first;
+  }
+
+  /** 지금 다시 섞어야 하면 그 행동(`kit.autoAction`) */
+  private dueAuto(): { seat: number; action: ActionT } | null {
+    const seed = (this.seed ^ Math.imul(this.log.length + 1, 0x9e3779b1)) >>> 0;
+    return this.kit.autoAction?.(this.state, seed) ?? null;
+  }
+
+  /**
+   * 준비 줄에서 이 행동의 차례가 왔을 때 먼저 끝나야 하는 것을 넣는다: 모으던 외침과 다시 섞기. 다시 섞기가 줄 뒤에 서
+   * 있으면 이 행동은 「다시 섞기를 기다리는 중」으로 거절된다
+   */
+  private async settle(seat: number, action: ActionT): Promise<void> {
+    for (;;) {
+      if (this.frozen) return;
+      const first = this.firstFor(seat, action);
+      const next = first ?? this.dueAuto();
+      if (!next) return;
+      const length = this.log.length;
+      await this.process(next.seat, next.action, first ? "clock" : "auto");
+      if (this.log.length === length) return;
+    }
   }
 
   /** 이 자리의 바로 이 행동을 이미 준비하는 중인가(끊겼다 이어진 참가자가 한 번 더 보냈다) */
@@ -673,6 +717,7 @@ export class LocalMatch<
     if (who === "host") return false;
     if (who === "auto") return true;
     if (who === true) {
+      this.chosenFrom = this.rng.seed;
       this.rng.seed = rng;
       this.botBusy = true;
     }
@@ -687,6 +732,35 @@ export class LocalMatch<
     who: Who,
     beforeApply?: () => void,
   ): Promise<void> {
+    const debug = fairDebug();
+    debug("줄 섬", seat, JSON.stringify(action));
+    const rng = this.rng.seed;
+    const turnAction = who === true || who === false;
+    if (who === false) this.preparing.set(seat, JSON.stringify(action));
+    const chosenAt = this.log.length;
+    this.work = this.work.then(async () => {
+      if (turnAction) await this.settle(seat, action);
+      if (who === true && this.log.length !== chosenAt && !this.haltedReason) {
+        // 줄을 기다리는 사이 판이 바뀌었으면 다시 고른다. 참가자는 기록에 들어간 때의 판으로 컴퓨터 수를 다시 계산한다.
+        if (this.chosenFrom !== null) this.rng.seed = this.chosenFrom;
+        this.chosenFrom = null;
+        this.botBusy = false;
+        this.runBots();
+        return;
+      }
+      await this.process(seat, action, who, rng, beforeApply);
+    });
+    return this.work;
+  }
+
+  /** 준비 줄의 행동 하나를 준비해 넣는다 */
+  private async process(
+    seat: number,
+    queued: ActionT,
+    who: Who,
+    rng = this.rng.seed,
+    beforeApply?: () => void,
+  ): Promise<void> {
     // 시간패·창 시간 끝(`clock`)과 다시 섞기(`auto`)는 사람 자리 행동도 컴퓨터 수도 아니다(기록에 bot 표시 없이 남긴다).
     // 컴퓨터 차례 밖 반응(`react`)은 bot 표시로 남기지만 차례 수 진행(`botBusy`)과는 상관없다.
     const bot = who === true;
@@ -698,61 +772,61 @@ export class LocalMatch<
     const prepare = this.options.prepare as NonNullable<
       LocalMatchOptions<Rules, State, View, ActionT, Event, Extra>["prepare"]
     >;
-    const debug = (globalThis as { __FAIR_DEBUG?: boolean }).__FAIR_DEBUG
-      ? (...a: unknown[]) => console.info("[fair]", ...a)
-      : () => {};
-    debug("줄 섬", seat, JSON.stringify(action));
-    const rng = this.rng.seed;
-    if (!bot && !byClock) this.preparing.set(seat, JSON.stringify(action));
-    this.work = this.work.then(async () => {
-      if (this.haltedReason) {
-        if (!byClock) this.preparing.delete(seat);
-        if (auto) this.autoQueued = false;
-        return;
-      }
-      // 차례 밖 반응·창 시간 끝은 줄을 기다리는 사이 대국이 멈추거나 끝났으면 넣지 않는다.
-      if (byClock && who !== "host" && this.frozen) {
-        if (auto) this.autoQueued = false;
-        return;
-      }
-      debug("준비 시작", seat);
-      this.readying = { who, rng };
-      const prepared = await prepare(this.state, seat, action).catch(
-        (e): Awaited<ReturnType<typeof prepare>> => {
-          if (!sent) throw e;
-          return { ok: false, error: UNREADABLE_ACTION };
-        },
-      );
-      this.readying = null;
-      debug("준비 끝", seat, JSON.stringify(prepared).slice(0, 200));
+    const debug = fairDebug();
+    if (this.haltedReason) {
+      if (!byClock) this.preparing.delete(seat);
       if (auto) this.autoQueued = false;
-      if (this.ended) {
-        if (!byClock) this.preparing.delete(seat);
-        return;
-      }
-      beforeApply?.();
-      const result = prepared.ok
-        ? this.apply(seat, prepared.action, bot || react, sent)
-        : prepared;
-      debug("적용", seat, JSON.stringify(result).slice(0, 200));
-      if (!bot && !byClock) this.preparing.delete(seat);
-      if (bot) this.botBusy = false;
-      if (!result.ok) {
-        // 시간패가 늦게 처리돼 창이 이미 닫혔으면 그냥 버린다(그 자리 사람에게 거절을 보내지 않는다).
-        // 창 시간 끝이 거절됐으면 창 시계를 다시 맞춘다(남은 창이 다음 걸음까지 안 재지지 않게).
-        if (who === "clock") this.syncTimers();
-        if (byClock) return;
-        this.options.onLateError?.(
-          seat,
-          result.error,
-          "why" in result ? result.why : undefined,
-        );
-        // 컴퓨터 행동이 거절되면 같은 생각을 되풀이하지 않게 멈춘다(다음 `refresh`에 다시 생각한다).
-        if (bot) return;
-      }
-      this.runBots();
-    });
-    return this.work;
+      return;
+    }
+    // 차례 밖 반응·창 시간 끝은 줄을 기다리는 사이 대국이 멈추거나 끝났으면 넣지 않는다.
+    if (byClock && who !== "host" && this.frozen) {
+      if (auto) this.autoQueued = false;
+      return;
+    }
+    // 줄에 선 다시 섞기는 앞 행동이 먼저 했을 수 있다(`settle`).
+    const due = auto ? this.dueAuto() : null;
+    if (auto && !due) {
+      this.autoQueued = false;
+      return;
+    }
+    const action = due?.action ?? queued;
+    debug("준비 시작", seat);
+    this.readying = { who, rng };
+    const prepared = await prepare(this.state, seat, action).catch(
+      (e): Awaited<ReturnType<typeof prepare>> => {
+        if (!sent) throw e;
+        return { ok: false, error: UNREADABLE_ACTION };
+      },
+    );
+    this.readying = null;
+    debug("준비 끝", seat, JSON.stringify(prepared).slice(0, 200));
+    if (auto) this.autoQueued = false;
+    if (this.ended) {
+      if (!byClock) this.preparing.delete(seat);
+      return;
+    }
+    beforeApply?.();
+    if (bot) this.chosenFrom = null;
+    const result = prepared.ok
+      ? this.apply(seat, prepared.action, bot || react, sent)
+      : prepared;
+    debug("적용", seat, JSON.stringify(result).slice(0, 200));
+    if (!bot && !byClock) this.preparing.delete(seat);
+    if (bot) this.botBusy = false;
+    if (!result.ok) {
+      // 시간패가 늦게 처리돼 창이 이미 닫혔으면 그냥 버린다(그 자리 사람에게 거절을 보내지 않는다).
+      // 창 시간 끝이 거절됐으면 창 시계를 다시 맞춘다(남은 창이 다음 걸음까지 안 재지지 않게).
+      if (who === "clock") this.syncTimers();
+      if (byClock) return;
+      this.options.onLateError?.(
+        seat,
+        result.error,
+        "why" in result ? result.why : undefined,
+      );
+      // 컴퓨터 행동이 거절되면 같은 생각을 되풀이하지 않게 멈춘다(다음 `refresh`에 다시 생각한다).
+      if (bot) return;
+    }
+    this.runBots();
   }
 
   subscribe(listener: (snapshot: Snapshot<View, Event>) => void): () => void {
@@ -851,7 +925,7 @@ export class LocalMatch<
     // 컴퓨터가 지난 판을 보고 세던 수는 버린다(사람이 기권·무승부 제안을 했거나 시간패). 부른 쪽이 다시 깨운다.
     this.stopThinking();
     this.log.push(bot ? { seat, action, bot: true } : { seat, action });
-    this.appliedRng = this.rng.seed;
+    this.appliedRng = this.chosenFrom ?? this.rng.seed;
     if (timing) {
       // 같은 사람의 시계가 계속 가고 그 차례를 끝내지 않는 행동이면 이어 잰다.
       const after = timing.turn(this.state);
@@ -945,7 +1019,8 @@ export class LocalMatch<
       this.thinkOffThread(this.options.runBot, seat, view);
       return false;
     }
-    return this.playBot(seat, view, this.bot.decide(view, this.rng));
+    const before = this.rng.seed;
+    return this.playBot(seat, view, this.bot.decide(view, this.rng), before);
   }
 
   /**
@@ -970,8 +1045,9 @@ export class LocalMatch<
           this.runBots();
           return;
         }
+        const before = this.rng.seed;
         this.rng.seed = rng.seed;
-        if (this.playBot(seat, view, action)) this.runBots();
+        if (this.playBot(seat, view, action, before)) this.runBots();
       },
       (err: unknown) => {
         if (this.thinking?.ticket !== ticket) return;
@@ -984,21 +1060,34 @@ export class LocalMatch<
           this.runBots();
           return;
         }
-        if (this.playBot(seat, view, this.bot.decide(view, this.rng)))
-          this.runBots();
+        const before = this.rng.seed;
+        const action = this.bot.decide(view, this.rng);
+        if (this.playBot(seat, view, action, before)) this.runBots();
       },
     );
   }
 
-  /** 고른 컴퓨터 수를 둔다. 이어서 다음 봇을 돌릴 수 있으면 `true` */
-  private playBot(seat: number, view: View, decided: ActionT): boolean {
+  /** 고른 컴퓨터 수를 둔다. 이어서 다음 봇을 돌릴 수 있으면 `true`. `before`는 고르기 전의 난수 */
+  private playBot(
+    seat: number,
+    view: View,
+    decided: ActionT,
+    before: number,
+  ): boolean {
     const action = this.kit.annotateBotAction
       ? this.kit.annotateBotAction(view, decided)
       : decided;
     if (this.options.prepare) {
       this.botBusy = true;
+      this.chosenFrom = before;
       this.enqueue(seat, action, true);
       return false;
+    }
+    const first = this.firstFor(seat, action);
+    if (first) {
+      // 먼저 넣은 뒤의 판을 보고 다시 고른다.
+      this.rng.seed = before;
+      return this.apply(first.seat, first.action).ok;
     }
     const result = this.apply(seat, action, true);
     if (!result.ok)

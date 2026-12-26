@@ -236,6 +236,14 @@ export interface GameKit<Rules, State, View, Action, Event, Extra = undefined> {
     seed: number,
   ): { seat: number; action: Action } | null;
   /**
+   * 이 자리의 차례 행동보다 먼저 넣어야 하는 행동(원카드: 모으던 외침의 벌칙으로 더미가 바닥나면, 다시 섞은 뒤에야
+   * 다음 사람이 둘 수 있다). 대국을 돌리는 기기가 넣는다. 없으면 null
+   */
+  settleFirst?(
+    state: State,
+    seat: number,
+  ): { seat: number; action: Action } | null;
+  /**
    * 사람이 보낸 수가 아니라 대국을 돌리는 기기(방장)가 넣은 행동인가(원카드 창 시간 끝·다시 섞기·청구 묶음·컴퓨터의
    * 차례 밖 외침). 판 끝 검증이 "내가 보낸 행동"과 "컴퓨터가 둘 수"를 맞춰 볼 때 뺀다. 엔진이 받아들일지는 그대로 본다.
    * 없으면 개인 시간의 시간패(`timing.strip`이 null)만 뺀다

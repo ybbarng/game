@@ -385,6 +385,16 @@ export const onecardKit: OnecardKit = {
     const action = seededReshuffle(state, seed);
     return action ? { seat: state.turn, action } : null;
   },
+  // 엔진은 다음 행동 앞에서 모으던 외침을 먼저 처리한다. 그 벌칙으로 더미가 바닥나면 그 행동을 거절하므로 따로 넣는다
+  settleFirst: (state, seat) => {
+    const gather = raceGather(state);
+    if (!gather || state.phase !== "play" || state.turn !== seat) return null;
+    const action: Action = { type: "raceEnd" };
+    const settled = step(state, gather.seat, action);
+    return settled.ok && settled.state.phase === "reshuffle"
+      ? { seat: gather.seat, action }
+      : null;
+  },
 };
 
 /* ---------- 지표(내 기록) ---------- */
