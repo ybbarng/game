@@ -4,9 +4,11 @@ import { type Clock, KEY_WAIT_MS, realClock } from "./clock";
 import { type PassNotes, samePass } from "./pass-check";
 import {
   hash,
+  isGroupHex,
   type KeyProof,
   type KeyStatement,
   proveKeys,
+  readKeyProof,
   verifyKeys,
 } from "./proof";
 import {
@@ -706,15 +708,16 @@ export class FairDevice {
     void this.queue(async () => {
       const ctx = this.deals.get(message.deal);
       if (!ctx) return;
-      const proofs = new Map(pairs<KeyProof>(message.proofs));
+      // 증명은 탭에 남기므로 쓰는 세 칸만 옮긴다
+      const proofs = new Map<number, KeyProof>();
+      for (const [slot, proof] of pairs<unknown>(message.proofs)) {
+        const read = readKeyProof(proof);
+        if (read) proofs.set(slot, read);
+      }
       const slots: number[] = [];
       for (const [slot, hex] of keys) {
-        let key: bigint;
-        try {
-          key = BigInt(`0x${hex}`);
-        } catch {
-          continue;
-        }
+        if (!isGroupHex(hex)) continue;
+        const key = BigInt(`0x${hex}`);
         const id = `${slot}:${from}`;
         const before = ctx.handed.get(slot);
         // 앞서 내게 준 값이나 본인이 모두에게 낸 값과 다르다. 둘 다 본인에게 직접 받았다.

@@ -148,6 +148,47 @@ describe("메시지로 하는 멘탈 포커", () => {
     expect(fresh.myCards(1).get(4)).toBe(giver.myCards(1).get(4));
   });
 
+  type Handover = Extract<FairWire, { k: "handover" }>;
+  it.each([
+    [
+      "증명에 덧붙인 칸이 있으면 쓰는 세 칸만",
+      (m: Handover): Handover => ({
+        ...m,
+        proofs: (m.proofs ?? []).map(([slot, p]) => [
+          slot,
+          { ...p, extra: "x".repeat(10_000) },
+        ]),
+      }),
+      1,
+    ],
+    [
+      "여는 값이 군보다 길면 아무것도",
+      (m: Handover): Handover => ({
+        ...m,
+        keys: m.keys.map(([slot, hex]) => [slot, hex.padStart(10_000, "0")]),
+      }),
+      0,
+    ],
+  ])("넘겨받은 것은 %s 남긴다", async (_, spoil, count) => {
+    const passedTo = () => ({ from: 1, to: 2 });
+    const { devices, settle } = network([0, 1, 2], { passedTo });
+    for (const d of devices) {
+      d.start(1, [0, 1, 2], DECK);
+      d.assign(1, OWNERS);
+    }
+    await settle();
+    const [, giver, taker] = devices as [FairDevice, FairDevice, FairDevice];
+    (giver as unknown as { sendTo: (m: FairWire) => void }).sendTo = (m) =>
+      taker.receive(m.k === "handover" ? spoil(m) : m, 1);
+    giver.handover(1, [4], 2);
+    await settle();
+    const handed = taker.snapshotAll()[1]?.handed ?? [];
+    expect(
+      handed.map(([slot, , , proof]) => [slot, Object.keys(proof ?? {})]),
+    ).toEqual(count ? [[4, ["a", "b", "z"]]] : []);
+    expect(JSON.stringify(handed).length).toBeLessThan(1_000);
+  });
+
   describe("열쇠 증명: 카드가 열리지 않으면 누가 틀린 열쇠를 냈는지 짚는다", () => {
     async function dealt(cheater: number, reason: RevealReason) {
       const { devices, settle } = network([0, 1, 2]);
