@@ -9,6 +9,8 @@ import {
   suitOf,
 } from "@game/mighty-engine";
 
+import { isTwoSeats } from "./two-seats";
+
 /**
  * 손패를 추측할 때 카드가 어느 자리에 있을 법한지의 무게. 1이 보통, 클수록 그 자리에 있을 법하다.
  * 많이 해 본 사람은 누가 무슨 공약을 했는지로 패를 짐작한다.
@@ -77,7 +79,8 @@ export function bidBias(view: PlayerView): Bias {
 /**
  * 아직 드러나지 않은 프렌드의 카드를 쥐고 있을 수 없는 자리.
  * - 주공: 손에 있는 카드는 부르지 못한다
- * - 아무도 갖지 않은 카드(`-1`): 주공은 묻은 카드도 부르지 못하고, 나온 카드도 아니다
+ * - 아무도 갖지 않은 카드(`-1`): 주공은 묻은 카드도 부르지 못하고, 나온 카드도 아니다. 둘이 하는 판은 다르다. 아무도 고르지 않은
+ *   카드가 스물여섯 장이고, 주공은 그것이 누구 손에 있는지 모른 채 부를 수 있다
  * - 프렌드가 점수를 따면 정체를 밝히는 규칙(`revealFriendOnScore`)에서, 점수를 땄는데 드러나지 않은 사람. 엔진은 턴이 끝날 때
  *   정체부터 밝히고, 여당으로 드러나지 않은 승자 앞에만 점수 카드를 쌓는다(`match.ts` `finishTrick`). 그 쌓인 장수를 본다
  */
@@ -93,8 +96,8 @@ export function friendCardExcluded(
     declaration.card !== card
   )
     return false;
+  if (seat === -1) return !isTwoSeats(view.rules);
   return (
-    seat === -1 ||
     seat === view.declarer ||
     (view.rules.revealFriendOnScore && (view.pointCounts[seat] ?? 0) > 0)
   );

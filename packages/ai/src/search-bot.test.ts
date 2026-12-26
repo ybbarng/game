@@ -1,4 +1,5 @@
 import {
+  type Action,
   type Card,
   createMatch,
   createRng,
@@ -9,6 +10,7 @@ import {
   type MatchState,
   presetRules,
   RULE_PRESETS,
+  type RuleSet,
   step,
   suitOf,
   viewOf,
@@ -18,10 +20,13 @@ import { describe, expect, it } from "vitest";
 import { friendCardExcluded, friendCardHolder } from "./belief";
 import { heuristicBot } from "./heuristic-bot";
 import { CAREFUL } from "./persona";
+import { randomBot } from "./random-bot";
 import {
+  canHold,
   createSearchBot,
   evaluatePlays,
   handGuesser,
+  type Inference,
   inferFromPlays,
   sampleHands,
   searchBot,
@@ -97,6 +102,29 @@ describe("수마다의 셈", () => {
     expect(means[0]).toBeTypeOf("number");
     expect(new Set(means).size).toBe(1);
   });
+
+  it("둘이 할 때 야당은, 아무도 고르지 않은 카드의 점수까지 주공이 버린 것으로 세지 않는다", () => {
+    // 버린 점수를 야당이 받고 야당이 공약만큼 따면 두 배인 규칙. 이 턴 하나와 버린 한 장으로는 8에 못 미친다
+    const meanWith = (discardedPointsToOpposition: boolean) => {
+      const state = createScenario({
+        rules: {
+          ...presetRules("standard2"),
+          discardedPointsToOpposition,
+          doubleForReverseRun: true,
+          reverseRunCondition: "goal",
+        },
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "H", score: 8 },
+        leader: 1,
+        trickIndex: 12,
+        hands: [["C4"], ["C5"]],
+      });
+      return evaluatePlays(viewOf(state, 1), createRng(1), 8)?.[0]?.mean;
+    };
+    expect(meanWith(true)).toBeTypeOf("number");
+    expect(meanWith(true)).toBe(meanWith(false));
+  });
 });
 
 describe("낸 카드로 알아내기", () => {
@@ -119,6 +147,210 @@ describe("낸 카드로 알아내기", () => {
     ]);
     expect(inferFromPlays(viewOf(state, 0)).voids.has(2)).toBe(false);
   });
+
+  /** 기루다 ♥에 마이티 ♠A. 0번이 선으로 `lead`를 내고 1번이 `card`를 낸 뒤, 1번에 대해 알게 된 것 */
+  function knownOf(
+    over: Partial<RuleSet>,
+    trickIndex: number,
+    lead: Extract<Action, { type: "play" }>,
+    hand: Card[],
+  ) {
+    const state = createScenario({
+      rules: { ...standard5, ...over },
+      phase: "play",
+      declarer: 0,
+      goal: { kiruda: "H", score: 13 },
+      trickIndex,
+      hands: [
+        [lead.card, "D2"],
+        hand,
+        ["D4", "D5"],
+        ["D6", "D7"],
+        ["D8", "D9"],
+      ],
+    });
+    let current = state;
+    const plays: [number, Extract<Action, { type: "play" }>][] = [
+      [0, lead],
+      [1, { type: "play", card: hand[0] as Card }],
+    ];
+    for (const [seat, action] of plays) {
+      const result = step(current, seat, action);
+      if (!result.ok) throw new Error(result.error);
+      current = result.state;
+    }
+    const known = inferFromPlays(viewOf(current, 2));
+    return {
+      voids: [...(known.voids.get(1) ?? [])],
+      noJoker: known.noJoker.has(1),
+      noMighty: known.noMighty.has(1),
+      notBoth: known.notBoth.has(1),
+    };
+  }
+  const leadOf = (card: Card, jokerCall = false) =>
+    ({ type: "play", card, jokerCall }) as const;
+
+  it("첫 턴에 마이티를 못 내는 규칙에서는, 선 무늬를 못 따라 낸 사람이 그 무늬의 마이티는 쥐고 있을 수 있다", () => {
+    const hand: Card[] = ["D3", "SA"];
+    expect(
+      knownOf({ mightyInFirstTrick: false }, 0, leadOf("S5"), hand),
+    ).toMatchObject({ voids: ["S"], noMighty: false });
+    // 마이티를 낼 수 있는 턴이면 따라 냈어야 한다
+    expect(
+      knownOf({ mightyInFirstTrick: false }, 1, leadOf("S5"), ["D3", "C3"]),
+    ).toMatchObject({ voids: ["S"], noMighty: true });
+  });
+
+  it("막 턴에 조커를 못 내면 그 앞 턴에 내야 한다. 다른 카드를 낸 사람은 조커가 없다", () => {
+    const hand: Card[] = ["C3", "C4"];
+    const at = (jokerInLastTrick: boolean, trickIndex: number) =>
+      knownOf({ jokerInLastTrick }, trickIndex, leadOf("C5"), hand).noJoker;
+    expect(at(false, 8)).toBe(true);
+    expect(at(false, 7)).toBe(false);
+    expect(at(true, 8)).toBe(false);
+  });
+
+  it("막 턴에 마이티도 조커도 못 내면, 그 앞 턴에는 마이티를 먼저 낸다. 마이티를 낸 사람은 조커를 쥐고 있을 수 있다", () => {
+    const rules = { mightyInLastTrick: false, jokerInLastTrick: false };
+    expect(knownOf(rules, 8, leadOf("C5"), ["SA", "C4"]).noJoker).toBe(false);
+    expect(knownOf(rules, 8, leadOf("C5"), ["C3", "C4"])).toMatchObject({
+      noJoker: true,
+      noMighty: true,
+    });
+    // 두 턴 앞에는 둘을 함께 쥔 사람만 둘 가운데 하나를 내야 한다
+    expect(knownOf(rules, 7, leadOf("C5"), ["C3", "C4"])).toMatchObject({
+      noJoker: false,
+      noMighty: false,
+      notBoth: true,
+    });
+  });
+
+  it("조커콜에 마이티를 낸 사람은, 마이티로 대신 낼 수 없는 규칙이면 조커가 없다", () => {
+    const at = (mightyOverridesJokerCall: boolean) =>
+      knownOf({ mightyOverridesJokerCall }, 3, leadOf("C3", true), ["SA", "D3"])
+        .noJoker;
+    expect(at(false)).toBe(true);
+    expect(at(true)).toBe(false);
+  });
+
+  it("조커를 쥔 채 조커콜을 당해 첫 턴에 마이티를 냈으면, 다른 무늬가 떨어졌다고 보지 않는다", () => {
+    const rules = {
+      mightyInFirstTrick: false,
+      mightyOverridesJokerCall: true,
+      jokerCallEffectInFirstTrick: true,
+    };
+    expect(
+      knownOf(rules, 0, leadOf("C3", true), ["SA", "JK", "C4"]).voids,
+    ).toEqual([]);
+  });
+
+  it("첫 턴에 마이티도 기루다도 못 내는 규칙에서, 마이티로만 따라갈 수 있던 사람이 기루다를 냈으면 다른 무늬도 쥐고 있을 수 있다", () => {
+    const rules = {
+      mightyInFirstTrick: false,
+      kirudaInFirstTrick: false,
+      jokerInFirstTrick: true,
+    };
+    expect(knownOf(rules, 0, leadOf("S5"), ["H3", "SA", "D3"]).voids).toEqual([
+      "S",
+    ]);
+  });
+
+  it("조커콜을 한 선은 제가 조커를 쥐고 있을 수 있다", () => {
+    const state = playedScene([]);
+    state.round.hands[1] = ["C3", "JK"];
+    const called = step(state, 1, {
+      type: "play",
+      card: "C3",
+      jokerCall: true,
+    });
+    if (!called.ok) throw new Error(called.error);
+    expect(called.state.round.trick?.jokerCalled).toBe(true);
+    expect(inferFromPlays(viewOf(called.state, 0)).noJoker.size).toBe(0);
+  });
+
+  it("도중의 턴부터 시작한 장면에서 끝난 턴을 첫 턴으로 여기지 않는다", () => {
+    // 표준 규칙은 첫 턴 선이 기루다를 내지 못한다. 첫 턴이었다면 선의 손이 모두 기루다라는 뜻이 된다
+    const state = playAll(
+      createScenario({
+        rules: standard5,
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "H", score: 13 },
+        hands: [
+          ["H5", "D2"],
+          ["H2", "D3"],
+          ["H3", "D4"],
+          ["H4", "D5"],
+          ["H6", "D6"],
+        ],
+      }),
+      ["H5", "H2", "H3", "H4", "H6"],
+    );
+    expect(state.round.tricks).toHaveLength(1);
+    expect(inferFromPlays(viewOf(state, 1)).voids.size).toBe(0);
+  });
+
+  it.each([
+    ["표준 5마", standard5],
+    ["경기 5마", presetRules("gyeonggi5")],
+    ["관악 6마", presetRules("gwanak6")],
+    ["부산 4마", presetRules("busan4")],
+    [
+      "프렌드가 있는 2마",
+      { ...presetRules("standard2"), friend: true, jokerFriend: true },
+    ],
+    [
+      "첫 턴에 마이티를, 막 턴에 마이티와 조커를 못 내는 규칙",
+      {
+        ...standard5,
+        mightyInFirstTrick: false,
+        mightyInLastTrick: false,
+        kirudaInFirstTrick: false,
+        jokerInFirstTrick: true,
+        jokerCallEffectInFirstTrick: true,
+        mightyOverridesJokerCall: true,
+      },
+    ],
+  ])(
+    "%s: 아무렇게나 둔 판에서도 진짜 손패를 불가능하다고 하지 않는다",
+    (_name, rules) => {
+      const rng = createRng(11);
+      const wrong: string[] = [];
+      let looked = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        let { state } = createMatch({ rules, seed });
+        while (state.round.turn !== null) {
+          const seat = state.round.turn;
+          const view = viewOf(state, seat);
+          if (state.round.phase === "play") {
+            const known = inferFromPlays(view);
+            for (const s of view.players) {
+              const hand = state.round.hands[s] as Card[];
+              looked += hand.length;
+              for (const card of hand)
+                if (
+                  !canHold(known, s, card) ||
+                  friendCardExcluded(view, s, card)
+                )
+                  wrong.push(`${seed}판 ${s}번 ${card}`);
+              if (
+                known.notBoth.has(s) &&
+                hand.includes("JK") &&
+                hand.includes(known.mighty)
+              )
+                wrong.push(`${seed}판 ${s}번 마이티와 조커`);
+            }
+          }
+          const bot = state.round.phase === "play" ? randomBot : heuristicBot;
+          const result = step(state, seat, bot.decide(view, rng));
+          if (!result.ok) throw new Error(result.error);
+          state = result.state;
+        }
+      }
+      expect(looked).toBeGreaterThan(1000);
+      expect(wrong).toEqual([]);
+    },
+  );
 });
 
 describe("남의 손패 추측", () => {
@@ -129,9 +361,12 @@ describe("남의 손패 추측", () => {
       [2, 3],
       [-1, 2],
     ]);
-    const inference = {
+    const inference: Inference = {
+      mighty: "SA",
       voids: new Map([[1, new Set(["C" as const])]]),
-      noJoker: new Set<number>(),
+      noJoker: new Set(),
+      noMighty: new Set(),
+      notBoth: new Set(),
     };
     const rng = createRng(7);
     for (let i = 0; i < 50; i++) {
@@ -144,6 +379,61 @@ describe("남의 손패 추측", () => {
         [...hands.values()].flat().sort((a, b) => a.localeCompare(b)),
       ).toEqual([...pool].sort((a, b) => a.localeCompare(b)));
     }
+  });
+
+  it("마이티가 없는 사람과, 마이티와 조커를 함께 쥘 수 없는 사람에게 그렇게 나눠 주지 않는다", () => {
+    const pool: Card[] = ["SA", "JK", "S3", "D2", "D3", "D4"];
+    const inference: Inference = {
+      mighty: "SA",
+      voids: new Map([[3, new Set(["S" as const])]]),
+      noJoker: new Set(),
+      noMighty: new Set([1]),
+      notBoth: new Set([2]),
+    };
+    const needs = new Map([
+      [1, 2],
+      [2, 2],
+      [3, 2],
+    ]);
+    const rng = createRng(3);
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const hands = sampleHands(pool, needs, inference, rng);
+      for (const [seat, cards] of hands) {
+        for (const card of cards) seen.add(`${seat} ${card}`);
+        if (cards.includes("SA") && cards.includes("JK"))
+          seen.add(`${seat} 둘 다`);
+      }
+    }
+    expect(seen).not.toContain("1 SA");
+    expect(seen).not.toContain("2 둘 다");
+    // ♠가 떨어졌어도 마이티 ♠A는 따로 본다
+    expect(seen).not.toContain("3 S3");
+    for (const one of ["2 SA", "2 JK", "3 SA", "3 둘 다"])
+      expect(seen).toContain(one);
+  });
+
+  it("함께 쥘 수 없는 마이티와 조커는, 어느 것을 먼저 나눠 줘도 한 사람에게 가지 않는다", () => {
+    const inference: Inference = {
+      mighty: "SA",
+      voids: new Map(),
+      noJoker: new Set(),
+      noMighty: new Set(),
+      notBoth: new Set([1, 2]),
+    };
+    const needs = new Map([
+      [1, 2],
+      [2, 2],
+    ]);
+    const rng = createRng(5);
+    for (let i = 0; i < 100; i++)
+      for (const cards of sampleHands(
+        ["SA", "JK", "D2", "D3"],
+        needs,
+        inference,
+        rng,
+      ).values())
+        expect(cards.filter((c) => c === "SA" || c === "JK")).toHaveLength(1);
   });
 });
 
@@ -324,6 +614,71 @@ describe("점수를 땄는데 드러나지 않은 사람", () => {
       expect(buried).toContain("HA");
     },
   );
+});
+
+describe("인원마다 드러나지 않은 프렌드의 카드를 둘 수 있는 곳", () => {
+  /** 기루다 ♥. 주공 0번이 ◆A를 프렌드로 부르고 ♣4를 냈다. 1번이 ◆A를 쥐었다 */
+  function calledScene(rules: RuleSet) {
+    const hands: Card[][] = [
+      ["C4", "H2"],
+      ["C5", "DA"],
+      ["C6", "D7"],
+      ["C7", "D8"],
+      ["C8", "D9"],
+      ["C9", "D10"],
+    ];
+    return playAll(
+      createScenario({
+        rules,
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "H", score: rules.minGoal },
+        friend: { kind: "card", card: "DA" },
+        hands: hands.slice(0, rules.playerCount),
+      }),
+      ["C4"],
+    );
+  }
+  const holdersOf = (state: MatchState, seat: number) => {
+    const guess = handGuesser(viewOf(state, seat), CAREFUL);
+    const rng = createRng(1);
+    const holders = new Set<number>();
+    for (let i = 0; i < 300; i++)
+      for (const [s, cards] of guess(rng))
+        if (cards.includes("DA")) holders.add(s);
+    return [...holders].sort((a, b) => a - b);
+  };
+
+  it.each([
+    ["standard4", [1, 3]],
+    ["standard6", [1, 3, 4, 5]],
+  ] as const)("%s: 주공이 아닌 다른 사람의 손에만 둔다", (preset, seats) => {
+    const state = calledScene(presetRules(preset));
+    expect(holdersOf(state, 2)).toEqual(seats);
+  });
+
+  it("둘이 하면 아무도 고르지 않은 카드일 수도 있다", () => {
+    const rules = { ...presetRules("standard2"), friend: true };
+    const state = calledScene(rules);
+    expect(friendCardExcluded(viewOf(state, 0), -1, "DA")).toBe(false);
+    expect(holdersOf(state, 0)).toEqual([-1, 1]);
+  });
+
+  it("그 카드가 나와 드러난 뒤에는 아무것도 막지 않는다", () => {
+    const state = playAll(calledScene(standard5), [
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "D9",
+      "H2",
+      "DA",
+    ]);
+    const view = viewOf(state, 2);
+    expect(view.friendRevealed).toBe(true);
+    for (const seat of [-1, ...view.players])
+      expect(friendCardExcluded(view, seat, "DA")).toBe(false);
+  });
 });
 
 describe("2단계 봇", () => {
