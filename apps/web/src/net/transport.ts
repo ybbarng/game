@@ -302,19 +302,23 @@ export function joinBroadcast(roomId: string): Transport {
     | { kind: "msg"; from: string; to?: string; message: unknown };
 
   const post = (wire: Wire) => channel.postMessage(wire);
+  const meet = (id: string) => {
+    if (known.has(id)) return;
+    known.add(id);
+    for (const h of handlers.join) h(id);
+  };
   channel.onmessage = (event: MessageEvent<Wire>) => {
     const wire = event.data;
     if (wire.from === selfId) return;
     if (wire.kind === "hello") {
-      if (!known.has(wire.from)) {
-        known.add(wire.from);
-        for (const h of handlers.join) h(wire.from);
-      }
+      meet(wire.from);
       if (!wire.reply) post({ kind: "hello", from: selfId, reply: true });
     } else if (wire.kind === "bye") {
       known.delete(wire.from);
       for (const h of handlers.leave) h(wire.from);
     } else if (wire.to === undefined || wire.to === selfId) {
+      // 실제 연결(WebRTC)처럼 이어졌다고 먼저 알리고 메시지를 전한다. 저쪽 인사보다 메시지가 먼저 올 수 있다
+      meet(wire.from);
       for (const h of handlers.message) h(wire.message, wire.from);
     }
   };
