@@ -37,10 +37,11 @@ import { Avatar } from "../astronaut/Avatar";
 import { astronautOf, residentPhrase } from "../astronaut/identity";
 import { celebrationPlan } from "../celebrate";
 import { errorText } from "../errors";
-import { EASE, FX } from "../fx-timing";
+import { EASE, FX, finaleMs } from "../fx-timing";
+import { gateClock } from "../gate-status";
 import { buzz, buzzOnce, countdownBuzz } from "../haptics";
 import type { LedgerStatus } from "../local-ledger";
-import { overdueDraw, overdueHeadline, overdueNext } from "../overdue";
+import { ASK_GAP, overdueDraw, overdueHeadline, overdueNext } from "../overdue";
 import { inAppFailed } from "../passkey-env";
 import { ensureRegistered, registering } from "../registrar";
 import { drawOrder, myRank } from "../results";
@@ -49,13 +50,14 @@ import {
   nonceExpired,
   ROOM_TEXT_MAX,
   RoomClient,
+  RoomError,
   type RoomEvent,
   type RoomPerson,
   type RoomPicks,
   roomCharCount,
   savedPass,
 } from "../room-client";
-import { roomPhase } from "../room-phase";
+import { roomPhase, waitedShowStart } from "../room-phase";
 import { roomSeat } from "../room-seat";
 import { LIVE_LEAD_MS, LIVE_ROULETTE_TIMING, planRoulette } from "../roulette";
 import { roundTitle } from "../round-label";
@@ -305,6 +307,7 @@ export function RoomView({
   ticket,
   onEnter,
   onHome,
+  onLateShow,
   guide,
   api = serverApi() as string,
   clock: device = realClock,
@@ -326,6 +329,8 @@ export function RoomView({
   onEnter: () => void;
   /** 메뉴 줄이 없는 휴대폰: 머리 줄 왼쪽 「홈」(추첨 화면 DrawView와 같은 모양) */
   onHome?: (() => void) | undefined;
+  /** 늦게 온 기록의 연출을 새로 시작했다. 결과까지 다 보이는 때(서버 ms)를 알린다: 그 전에 관측지가 닫혀도 연출을 끊지 않게 */
+  onLateShow?: ((until: number) => void) | undefined;
 }) {
   const client = useMemo(() => new RoomClient(api, round), [api, round]);
   const clock = useMemo(() => roomClock(client, device), [client, device]);
@@ -334,7 +339,6 @@ export function RoomView({
   const schedule = services.ledger.schedule;
   const times = roundTimes(schedule, round);
   const drawAt = drandTime(drandRoundForClose(times.closesAt));
-  const showStart = drawAt * 1000 + LIVE_LEAD_MS;
   const showLength = useMemo(
     () =>
       record
@@ -342,6 +346,7 @@ export function RoomView({
         : 46_000,
     [record],
   );
+  const ledger = services.ledger.status();
 
   const [people, setPeople] = useState<Map<string, RoomPerson>>(new Map());
   const [watchers, setWatchers] = useState(0);
@@ -360,6 +365,12 @@ export function RoomView({
   const [lanterns, setLanterns] = useState<Lantern[]>([]);
   const [sparks, setSparks] = useState<Spark[]>([]);
   const [closed, setClosed] = useState(false);
+  /** 관측지가 닫힌 것을 알았는지. 그 뒤에는 연결을 다시 열지 않는다 */
+  const shut = useRef(false);
+  const shutRoom = () => {
+    shut.current = true;
+    setClosed(true);
+  };
   /** 서버에서 언덕 소식(hello)을 받았는지(받기 전에는 언덕이 비었는지 모른다) */
   const [heard, setHeard] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -373,6 +384,20 @@ export function RoomView({
 
   // ---------------------------------------------------------------- 관측이 끝난 뒤(docs/36 11-44)
 
+  /**
+   * 제때 온 기록의 연출이 끝날 무렵이나 그 뒤에 서버가 「아직 기록이 없다」고 답한 것을 이 관측지에서 봤는지. 기록이 제때
+   * 나왔는데 화면을 꺼 두었다 돌아왔거나, 기록이 나온 뒤에 들어온 사람은 아니다
+   */
+  const waited = useRef(false);
+  /** 기다리던 사람에게 기록이 온 순간 한 번 정한 연출 시작(서버 ms) */
+  const waitedStart = useRef<number | null>(null);
+  const timely = drawAt * 1000 + LIVE_LEAD_MS;
+  if (!record) {
+    const asked = ledger.checkedAt >= (timely + showLength) / 1000 - ASK_GAP;
+    if (asked && ledger.nextDrawRound <= round) waited.current = true;
+  } else if (waited.current && waitedStart.current === null)
+    waitedStart.current = waitedShowStart(now, timely, showLength);
+  const showStart = waitedStart.current ?? timely;
   /** 관측 연출이 끝나는 때(서버 ms) */
   const showEnd = showStart + showLength;
   /** 내 하늘의 당첨 축하 연출(언덕의 표지는 그 뒤에 붙는다) */
@@ -387,8 +412,15 @@ export function RoomView({
       ),
     );
   }, [record, ticket]);
+  /** 별을 다시 놓고 빛내는 마무리까지 끝나는 때(서버 ms). 내 축하 연출은 이때 시작한다 */
+  const settledAt = showEnd + finaleMs(record ? drawOrder(record).length : 0);
   /** 언덕 위 얼굴에 등수 표지가 붙는 때(서버 ms) */
-  const marksAt = showEnd + marksDelay(myPlan);
+  const marksAt = settledAt + marksDelay(myPlan);
+  const lateShow = showStart !== timely;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 때가 정해지거나 바뀔 때만 알린다
+  useEffect(() => {
+    if (lateShow) onLateShow?.(marksAt);
+  }, [lateShow, marksAt]);
   const ranks = useMemo(
     () => hillRanks(record, picks?.byPerson),
     [record, picks],
@@ -436,7 +468,8 @@ export function RoomView({
     if (e.picks) h.byPerson[from] = e.picks;
     const elsewhere = e.hill !== undefined && e.hill !== h.hill && !h.director;
     const hill = h.director && h.hills > 1 ? e.hill : undefined;
-    const after = at >= v.showEnd;
+    // 기록을 기다리는 동안의 말은 관측 뒤의 말이 아니다(그때 `showEnd`는 제때 왔다면 끝났을 때다)
+    const after = Boolean(v.record) && at >= v.showEnd;
     const chosen = h.byPerson[from];
     const rank = speechRank({
       after,
@@ -551,22 +584,21 @@ export function RoomView({
         );
       } else if (e.type === "cheer") spark(e.kind, e.to);
       else if (e.type === "cheers") cheerBatch(e.meteor, e.twinkle);
-      else if (e.type === "closed") setClosed(true);
+      else if (e.type === "closed") shutRoom();
     };
     const open = () => {
-      if (!alive) return;
+      // 서버는 닫혔다고 알린 뒤 연결을 끝낸다. 끊긴 것이 아니니 다시 연결하지 않는다
+      if (!alive || shut.current) return;
       void client.listen(pass, onEvent, (err) => {
         if (!alive) return;
         if (err && err.status === 401 && pass) {
           setPass(null);
           return;
         }
-        if (
-          err &&
-          (err.status === 409 || err.status === 410 || err.status === 404)
-        ) {
+        // 닫혔다는 소식을 듣기 전에 끊긴 화면이다. 닫혔다는 말은 닫힘 알림이 한다
+        if (err && err.status === 410) return shutRoom();
+        if (err && (err.status === 409 || err.status === 404)) {
           setProblem(err.message);
-          if (err.status === 410) setClosed(true);
           return;
         }
         retry = device.after(2000, open);
@@ -677,6 +709,11 @@ export function RoomView({
   const [sendNote, setSendNote] = useState<string | null>(null);
   /** 앱 안 브라우저에서 패스키 서명이 실패했으면 그 앱 이름(움직임 줄이기: 신분증 제시 틀 없이 바로 실패한다) */
   const [failApp, setFailApp] = useState<string | null>(null);
+  /** 관측지에 낸 요청이 거절된 까닭을 알린다. 관측지가 닫혀서면 닫힘 알림만 띄운다 */
+  const refused = (err: unknown, ...what: [string, string?]) => {
+    if (err instanceof RoomError && err.status === 410) shutRoom();
+    else setSendNote(errorText(err, ...what));
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   /**
    * 말하는 동안 키보드 위에 담기(docs/36 11-61): 입력 칸에 초점이 있고 키보드가 올라온 동안만 관측지를 키보드 위 칸에
@@ -822,7 +859,7 @@ export function RoomView({
         return present((await client.challenge()).nonce);
       })
       .catch((err) => {
-        setSendNote(errorText(err, "언덕에 오르지", "언덕에 오르지 않았어요"));
+        refused(err, "언덕에 오르지", "언덕에 오르지 않았어요");
         setFailApp(inAppFailed(err, navigator.userAgent));
         return null;
       });
@@ -850,7 +887,7 @@ export function RoomView({
       setDraft("");
       setSendNote(null);
     } catch (err) {
-      setSendNote(errorText(err, "말을 보내지"));
+      refused(err, "말을 보내지");
     }
   };
 
@@ -861,12 +898,7 @@ export function RoomView({
       .cheer(pass, kind, to)
       .then(() => setSendNote(null))
       .catch((err) =>
-        setSendNote(
-          errorText(
-            err,
-            kind === "meteor" ? "별똥별을 보내지" : "반짝임을 보내지",
-          ),
-        ),
+        refused(err, kind === "meteor" ? "별똥별을 보내지" : "반짝임을 보내지"),
       );
   };
 
@@ -898,7 +930,7 @@ export function RoomView({
       await client.report(pass, l.id);
       setSendNote("신고했어요.");
     } catch (err) {
-      setSendNote(errorText(err, "신고"));
+      refused(err, "신고");
     }
   };
   const moderate = async (action: "hide" | "kick") => {
@@ -919,12 +951,10 @@ export function RoomView({
         openMenu(m.lantern);
         return;
       }
-      setSendNote(
-        errorText(
-          err,
-          action === "hide" ? "가리지" : "내보내지",
-          "조치하지 않았어요",
-        ),
+      refused(
+        err,
+        action === "hide" ? "가리지" : "내보내지",
+        "조치하지 않았어요",
       );
     }
   };
@@ -934,7 +964,6 @@ export function RoomView({
   const toShow = showStart - now;
   const timed = roomPhase(now, times.entryDeadline, showStart, showLength);
   /** 이 회차나 앞 회차의 관측이 늦어지고 있다: 기록이 올 때까지 시각대로 초읽기나 「끝났습니다」를 말하지 않는다 */
-  const ledger = services.ledger.status();
   const behind = record ? null : overdueDraw(schedule, ledger);
   // 아직 열리지 않은 회차의 관측지를 주소로 바로 열어도 앞 회차가 밀려 있으면 예측을 받는다고 하지 않는다
   const overdue = behind && behind.round <= round ? behind : null;
@@ -959,10 +988,17 @@ export function RoomView({
     if (b) buzzOnce(b.kind, b.key);
   }, [countSec, round]);
   const title = roundTitle(schedule, round);
+  /** 이 회차 접수가 아직 열리지 않았다(앞 회차 관측 중이거나 그 전). 앞 회차 기록이 없으면 때가 되어도 열리지 않는다 */
+  const early =
+    now < acceptFrom(schedule, round) * 1000 || ledger.nextDrawRound < round;
+  /** 다음 회차 접수가 열리는 때(초). 연출은 그보다 조금 먼저 끝난다 */
+  const nextOpens = acceptFrom(schedule, round + 1);
   const statusLine =
     phase === "open"
-      ? // 마감 전에 일찍 온 사람도 언제 관측하는지 알게(2026-11-03 클로즈 베타 점검)
-        `지금 ${title} 예측을 받고 있습니다.`
+      ? early
+        ? `${title} 예측은 ${gateClock(acceptFrom(schedule, round))}부터 받습니다.`
+        : // 마감 전에 일찍 온 사람도 언제 관측하는지 알게(2026-11-03 클로즈 베타 점검)
+          `지금 ${title} 예측을 받고 있습니다.`
       : overdue
         ? [
             `${overdueHeadline(schedule, overdue, true)}.`,
@@ -1474,7 +1510,10 @@ export function RoomView({
           ))}
 
         {/* 아래: 내가 하는 일(말하기·별똥별). 참여 전에는 위 참여 칸이 이 자리를 맡는다 */}
-        {closed && <RoomClosedNotice now={now} onGo={onEnter} />}
+        {/* 늦게 시작한 연출을 보는 동안 닫혔으면 다 본 뒤에 알린다 */}
+        {closed && !(lateShow && now < marksAt) && (
+          <RoomClosedNotice now={now} onGo={onEnter} />
+        )}
         {closed || !seat.joined ? null : (
           <form
             className={cn("flex items-center gap-2", fit && "shrink-0")}
@@ -1552,12 +1591,15 @@ export function RoomView({
             )}
           >
             <span className="font-semibold">
-              지금 {roundTitle(schedule, round + 1)} 예측을 받고 있어요.
+              {now < nextOpens * 1000
+                ? `${roundTitle(schedule, round + 1)} 예측은 ${gateClock(nextOpens)}부터 받아요.`
+                : `지금 ${roundTitle(schedule, round + 1)} 예측을 받고 있어요.`}
             </span>
             <button
               type="button"
+              disabled={now < nextOpens * 1000}
               onClick={onEnter}
-              className="sd-cta w-full max-w-xs rounded-2xl py-3 font-bold text-slate-950"
+              className="sd-cta w-full max-w-xs rounded-2xl py-3 font-bold text-slate-950 disabled:opacity-40"
             >
               <PlaceLabel place="desk">별 6개 고르기</PlaceLabel>
             </button>
@@ -1647,6 +1689,12 @@ const NO_RANKS: ReadonlyMap<string, Rank> = new Map();
 /** 관측지가 닫히는 때(추첨 시각 뒤 ms, 서버 room.ts closeAfterMs와 같다) */
 const ROOM_CLOSE_AFTER_MS = 7 * 60_000;
 
+/** 이 회차 관측지가 닫히는 때(서버 ms) */
+export function roomClosesAt(services: Services, round: number): number {
+  const { closesAt } = roundTimes(services.ledger.schedule, round);
+  return drandTime(drandRoundForClose(closesAt)) * 1000 + ROOM_CLOSE_AFTER_MS;
+}
+
 /** 이 회차를 방으로 보여 줄지: 서버가 있고, 방이 아직 열려 있는 동안(추첨 7분 뒤까지) */
 export function roomOpen(
   services: Services,
@@ -1654,11 +1702,8 @@ export function roomOpen(
   nowSec: number,
 ): boolean {
   if (!serverApi()) return false;
-  const times = roundTimes(services.ledger.schedule, round);
-  const drawAt = drandTime(drandRoundForClose(times.closesAt));
-  return (
-    nowSec >= times.opensAt && nowSec < drawAt + ROOM_CLOSE_AFTER_MS / 1000
-  );
+  const { opensAt } = roundTimes(services.ledger.schedule, round);
+  return nowSec >= opensAt && nowSec * 1000 < roomClosesAt(services, round);
 }
 
 /** 실시간 추첨이 끝났는지(시작 + 연출 길이). 끝났으면 방에서도 다시 보기 규칙을 따른다 */
@@ -1728,6 +1773,12 @@ export function nextRoomRound(
 
 /** 관측지가 닫힌 뒤 접수처로 옮기기까지(초) */
 const ROOM_CLOSED_GO_SECONDS = 5;
+
+/**
+ * 닫힌 뒤에도 관측지 화면을 걷지 않고 두는 시간(ms): 닫힘 알림의 초읽기가 다 돌아 접수처로 옮길 때까지. 서버가 1초마다
+ * 닫고 알리는 데 걸리는 시간과, 장부 시계가 관측지 시계보다 앞서는 만큼을 더 둔다
+ */
+export const ROOM_HOLD_MS = (ROOM_CLOSED_GO_SECONDS + 4) * 1000;
 
 /**
  * 관측지가 닫히면(추첨 7분 뒤) 몇 초 세다가 접수처(다음 회차 예측)로 옮긴다(2026-11-02 사용자).

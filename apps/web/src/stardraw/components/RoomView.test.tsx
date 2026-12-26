@@ -3,8 +3,6 @@ import { ManualClock } from "@game/fair-play";
 import {
   drandRoundForClose,
   drandTime,
-  emptyWinners,
-  type RoundRecord,
   roundTimes,
   type Schedule,
   toBase64Url,
@@ -27,6 +25,9 @@ import {
 } from "vitest";
 
 import { MARKS_DELAY_MS } from "../after-observe";
+import { finaleMs } from "../fx-timing";
+import { gateClock } from "../gate-status";
+import { observed } from "../observed-fixture";
 import { drawOrder } from "../results";
 import { LIVE_LEAD_MS, LIVE_ROULETTE_TIMING, planRoulette } from "../roulette";
 import type { Services } from "../services";
@@ -463,6 +464,7 @@ describe("관측지 사람 수", () => {
   });
 
   it("마감 전에 온 사람에게도 관측까지 남은 시간을 알린다", async () => {
+    vi.spyOn(Date, "now").mockReturnValue((SCHEDULE.epoch + 60) * 1000);
     const view = renderRoom(1);
     await waitFor(() => {
       expect(
@@ -523,23 +525,6 @@ describe("관측지 언덕 나누기", () => {
  * 하늘 가운데 소감으로. 서버 시각(인사의 serverTime)을 관측 연출이 끝난 뒤로 두고 흉내 스트림으로 본다
  */
 describe("관측이 끝난 뒤", () => {
-  /** 회차 1의 관측 기록: drand 값으로 정해지는 당첨 번호를 그대로 싣는다 */
-  function observed(): RoundRecord {
-    const base = {
-      v: 1,
-      round: 1,
-      void: false,
-      drandRound: 1,
-      drandSignature: new Uint8Array(48).fill(7),
-      winners: emptyWinners(),
-    } as unknown as RoundRecord;
-    const order = drawOrder(base);
-    return {
-      ...base,
-      numbers: order.slice(0, 6).sort((a, b) => a - b),
-      bonus: order[6] as number,
-    };
-  }
   const record = observed();
   const times = roundTimes(SCHEDULE, 1);
   const showEnd =
@@ -547,7 +532,7 @@ describe("관측이 끝난 뒤", () => {
     LIVE_LEAD_MS +
     planRoulette(drawOrder(record), LIVE_ROULETTE_TIMING).totalMs;
   /** 등수 표지가 붙은 뒤의 서버 시각 */
-  const later = showEnd + MARKS_DELAY_MS + 1000;
+  const later = showEnd + finaleMs(7) + MARKS_DELAY_MS + 1000;
   const others = Array.from({ length: 45 }, (_, i) => i + 1).filter(
     (n) => !record.numbers.includes(n) && n !== record.bonus,
   );
@@ -1142,5 +1127,354 @@ describe("관측이 늦어질 때의 관측지", () => {
     expect(open.status.textContent).toContain(
       "지금 시험 2회 예측을 받고 있습니다.",
     );
+  });
+
+  it("평소에도 접수가 열리기 전인 다음 회차의 관측지는 받기 시작하는 시각을 말한다", async () => {
+    const said = `시험 2회 예측은 ${gateClock(drawAt + 60)}부터 받습니다.`;
+    const before = await roomAfter(-30, { room: 2 });
+    expect(before.status.textContent).toContain(said);
+    cleanup();
+    const { status } = await roomAfter(59, { room: 2, records: 1 });
+    expect(status.textContent).toContain(said);
+  });
+});
+
+/*
+ * 관측지에서 기다리던 사람에게 늦게 온 기록(docs/36 11-81): 연출이 이미 끝났을 때 왔으면 온 때부터 처음부터 보인다
+ */
+describe("늦게 온 기록의 연출", () => {
+  const record = observed();
+  const drawAt =
+    drandTime(drandRoundForClose(roundTimes(SCHEDULE, 1).closesAt)) * 1000;
+  const length = planRoulette(drawOrder(record), LIVE_ROULETTE_TIMING).totalMs;
+  /** 제때 온 기록의 연출이 끝나는 때(관측 시각부터 ms) */
+  const usualEnd = LIVE_LEAD_MS + length;
+  const winner = { id: "a", pub: toBase64Url(new Uint8Array(33).fill(1)) };
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: [
+        "Date",
+        "setInterval",
+        "clearInterval",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+      ],
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** 관측 시각에서 `at`ms 뒤에 연 1회 관측지. `has`면 그때 이미 기록이 있다 */
+  async function open(
+    at: number,
+    has = false,
+    /** 기록 파일을 받기 전의 장부 상태. 기본은 서버에도 기록이 없다 */
+    before: { nextDrawRound?: number; checkedAt?: number } = {},
+    /** 언덕에 오른 내 얼굴. 없으면 언덕 아래에서 본다 */
+    me: string | null = null,
+  ) {
+    sessionStorage.clear();
+    if (me)
+      sessionStorage.setItem(
+        "stardraw-room-pass-1",
+        JSON.stringify({ pass: "p", id: me }),
+      );
+    vi.setSystemTime(drawAt + at);
+    let got = has;
+    const svc = {
+      ...services,
+      ledger: {
+        ...services.ledger,
+        status: () => {
+          const now = Math.floor(Date.now() / 1000);
+          return {
+            phase: got ? "open" : "waiting",
+            round: 2,
+            times: roundTimes(SCHEDULE, 2),
+            now,
+            nextDrawRound: got ? 2 : 1,
+            checkedAt: now,
+            ...(got ? {} : before),
+          };
+        },
+      },
+    } as unknown as Services;
+    let tell: (e: object) => void = () => {};
+    let hangUp = () => {};
+    /** 서버가 이 관측지를 닫았는지. 닫힌 뒤의 요청은 모두 410으로 거절한다 */
+    let shut = false;
+    const refused = vi.fn();
+    const clock = new ManualClock();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (shut) refused();
+      if (shut)
+        return new Response(
+          JSON.stringify({ error: "이 회차 관측지는 닫혔습니다" }),
+          { status: 410 },
+        );
+      if (!String(input).endsWith("/events"))
+        return new Response("{}", { status: 404 });
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          hangUp = () => c.close();
+          tell = (e) =>
+            c.enqueue(
+              new TextEncoder().encode(`data: ${JSON.stringify(e)}\n\n`),
+            );
+          tell({
+            type: "hello",
+            serverTime: Date.now(),
+            round: 1,
+            me,
+            people: [{ ...winner, entered: true }],
+            watchers: 1,
+            picks: { counts: {}, byPerson: { a: [...record.numbers] } },
+          });
+        },
+      });
+      return new Response(body, { status: 200 });
+    });
+    const onLateShow = vi.fn();
+    const room = () => (
+      <RoomView
+        api="http://room.test/stardraw-api"
+        services={svc}
+        round={1}
+        record={got ? record : undefined}
+        ticket={undefined}
+        onEnter={() => {}}
+        onLateShow={onLateShow}
+        clock={clock}
+      />
+    );
+    const view = render(room());
+    const find = (q: string) => view.container.querySelector(q);
+    await waitFor(() => expect(find("[data-face]")).not.toBeNull());
+    /** 관측지 스트림으로 온 소식 */
+    const hear = (e: object) =>
+      act(async () => {
+        tell(e);
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    return {
+      find,
+      onLateShow,
+      /** 닫힌 뒤에 보내 거절된 요청 */
+      refused,
+      /** 화면에 닫혔다는 말이 몇 번 나오는지 */
+      saysClosed: () =>
+        view.container.textContent?.match(/닫혔습니다/g)?.length ?? 0,
+      phase: () =>
+        find("[data-room-phase]")?.getAttribute("data-room-phase") ?? null,
+      status: () => find("[data-room-phase]")?.textContent,
+      balls: () => view.container.querySelectorAll("[data-sort-ball]").length,
+      /** 관측 시각에서 `ms` 뒤로 */
+      to: (ms: number) =>
+        act(() => {
+          vi.setSystemTime(drawAt + ms);
+          vi.advanceTimersByTime(250);
+        }),
+      arrive: () => {
+        got = true;
+        view.rerender(room());
+      },
+      /**
+       * 서버가 관측지를 닫는다(`room.ts` `tick`): 닫혔다고 알리고 연결을 끝낸 뒤, 다시 온 요청은 거절한다. 화면이 끊긴 연결을
+       * 다시 여는 2초 뒤까지 간다. `told`가 거짓이면 알림을 받기 전에 끊긴 화면이다
+       */
+      close: async ({ told = true } = {}) => {
+        shut = true;
+        await act(async () => {
+          if (told) tell({ type: "closed" });
+          hangUp();
+          await settle();
+        });
+        await act(async () => {
+          clock.advance(2_000);
+          await settle();
+        });
+      },
+      /** 서버가 알리지 않은 채 관측지를 닫았고, 나는 아직 모른 채 말을 보낸다 */
+      sayTooLate: async () => {
+        shut = true;
+        const input = find("[data-room-input]") as HTMLInputElement;
+        fireEvent.change(input, { target: { value: "잘 봤어요" } });
+        await act(async () => {
+          fireEvent.submit(input);
+          await settle();
+        });
+      },
+      /** 1등이 지금 말한다 */
+      say: (id: string, text: string) =>
+        hear({ type: "say", id, from: winner.id, text, at: Date.now() }),
+    };
+  }
+  const LATE = 5 * 60_000;
+
+  it("연출이 끝났을 시각 뒤에 오면, 온 때부터 처음부터 보인다", async () => {
+    const r = await open(LATE - 10_000);
+    r.to(LATE);
+    expect(r.phase()).toBe("closed");
+    r.arrive();
+    expect(r.status()).toBe("시험 1회 관측 중입니다.");
+    expect(r.balls()).toBe(0);
+    // 첫 별이 켜진 뒤 둘째 별이 켜지기 전
+    r.to(LATE + 7_000);
+    expect(r.balls()).toBe(1);
+  });
+
+  it("연출이 끝나기 전에는 결과·등수 표지·다음 회차 칸이 없고, 표지는 마무리까지 끝난 뒤에 붙는다", async () => {
+    const r = await open(LATE - 10_000);
+    r.to(LATE);
+    r.arrive();
+    r.to(LATE + length - 1_000);
+    expect(r.phase()).toBe("live");
+    expect(r.find("[data-draw-result]")).toBeNull();
+    expect(r.find("[data-face-rank]")).toBeNull();
+    expect(r.find("[data-room-next]")).toBeNull();
+    r.to(LATE + length + 1_000);
+    expect(r.phase()).toBe("after");
+    r.to(LATE + length + finaleMs(7));
+    expect(r.find("[data-face-rank]")).toBeNull();
+    r.to(LATE + length + finaleMs(7) + MARKS_DELAY_MS + 500);
+    expect(r.find("[data-face-rank]")?.textContent).toBe("1등");
+  });
+
+  it("연출이 끝나기 전에 오면 정해진 시각에 맞춘다", async () => {
+    const r = await open(0);
+    r.to(usualEnd - 2_000);
+    r.arrive();
+    expect(r.phase()).toBe("live");
+    r.to(usualEnd);
+    expect(r.phase()).toBe("after");
+    expect(r.onLateShow).not.toHaveBeenCalled();
+  });
+
+  it("기록이 나온 뒤에 들어오거나 새로 고친 사람은 끝난 모습부터 본다", async () => {
+    const r = await open(LATE, true);
+    expect(r.phase()).toBe("after");
+    expect(r.balls()).toBe(6);
+    expect(r.onLateShow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["서버에는 기록이 있고 파일만 늦게 받은", { nextDrawRound: 2 }],
+    ["서버에 아직 묻지 못한 채 열린", { checkedAt: 0 }],
+  ])("%s 화면은 기다리던 사람으로 세지 않는다", async (_, before) => {
+    const r = await open(LATE, false, before);
+    r.arrive();
+    expect(r.phase()).toBe("after");
+    expect(r.onLateShow).not.toHaveBeenCalled();
+  });
+
+  it("관측 전부터 있었어도, 화면을 껐다가 3분 뒤 돌아와 기록을 받으면 끝난 모습부터 본다", async () => {
+    // 관측 전에 마지막으로 물었고, 돌아와 다시 물었을 때는 기록이 있다
+    const r = await open(-30_000, false, { checkedAt: drawAt / 1000 - 30 });
+    r.to(3 * 60_000);
+    r.arrive();
+    expect(r.phase()).toBe("after");
+    expect(r.balls()).toBe(6);
+    expect(r.onLateShow).not.toHaveBeenCalled();
+  });
+
+  it("제때 연출이 끝나기 10초 전부터 들은 「아직 없다」만 기다린 것으로 센다", async () => {
+    // 기록이 없는 동안에는 연출 길이를 46초로 어림한다
+    const from = (drawAt + LIVE_LEAD_MS + 46_000) / 1000 - 10;
+    const before = await open(LATE, false, { checkedAt: from - 1 });
+    before.arrive();
+    expect(before.phase()).toBe("after");
+    cleanup();
+    const after = await open(LATE, false, { checkedAt: from });
+    after.arrive();
+    expect(after.phase()).toBe("live");
+  });
+
+  it.each([
+    ["나", "a"],
+    ["남", null],
+  ])(
+    "기다리는 동안 말한 1등(%s)이 연출 뒤에 말하면 소감이다",
+    async (_, me) => {
+      const r = await open(LATE - 10_000, false, {}, me);
+      await r.say("1-1", "언제 시작하나요");
+      r.to(LATE);
+      r.arrive();
+      r.to(LATE + 10_000);
+      await r.say("1-2", "이제 시작하네요");
+      r.to(LATE + length + finaleMs(7) + MARKS_DELAY_MS + 500);
+      if (me)
+        expect(r.find("[data-room-input]")?.getAttribute("placeholder")).toBe(
+          "입상 소감을 남겨 보세요",
+        );
+      await r.say("1-3", "드디어 별을 맞혔어요");
+      r.to(LATE + length + finaleMs(7) + MARKS_DELAY_MS + 1_000);
+      expect(r.find("[data-speech]")?.textContent).toContain(
+        "드디어 별을 맞혔어요",
+      );
+      if (me)
+        expect(r.find("[data-room-input]")?.getAttribute("placeholder")).toBe(
+          "말하기",
+        );
+    },
+  );
+
+  it("보는 동안 관측지가 닫혀도 다 본 뒤에 알리고, 언제까지 볼지 바깥에 알린다", async () => {
+    const r = await open(LATE - 10_000);
+    r.to(LATE);
+    r.arrive();
+    const until = LATE + 250 + length + finaleMs(7) + MARKS_DELAY_MS;
+    expect(r.onLateShow.mock.calls).toEqual([[drawAt + until]]);
+    await r.close();
+    r.to(until - 1_000);
+    expect(r.saysClosed()).toBe(0);
+    r.to(until);
+    expect(r.find("[data-room-closed]")).not.toBeNull();
+    expect(r.saysClosed()).toBe(1);
+  });
+
+  it.each([
+    ["닫혔다는 소식을 듣고 연결이 끝난", true],
+    ["소식을 못 듣고 끊겨 다시 연결하다 거절된", false],
+  ])("평소 회차에서 %s 화면은 닫혔다고 한 번만 말한다", async (_, told) => {
+    const r = await open(0);
+    r.to(20_000);
+    r.arrive();
+    r.to(7 * 60_000);
+    expect(r.saysClosed()).toBe(0);
+    await r.close({ told });
+    expect(r.refused).toHaveBeenCalledTimes(told ? 0 : 1);
+    expect(r.find("[data-room-closed]")).not.toBeNull();
+    expect(r.saysClosed()).toBe(1);
+  });
+
+  it("닫힌 줄 모르고 보낸 말이 거절되면 닫혔다고 한 번만 말한다", async () => {
+    const r = await open(0, false, {}, "a");
+    r.to(20_000);
+    r.arrive();
+    r.to(7 * 60_000);
+    await r.sayTooLate();
+    expect(r.find("[data-room-closed]")).not.toBeNull();
+    expect(r.saysClosed()).toBe(1);
+  });
+
+  it("연출이 끝나고 접수가 열리기 전에는 받기 시작하는 시각을 말하고, 별 고르기를 누를 수 없다", async () => {
+    const pick = () =>
+      r.find("[data-room-next] button") as HTMLButtonElement | null;
+    const r = await open(0);
+    r.to(10_000);
+    r.arrive();
+    r.to(usualEnd);
+    expect(r.find("[data-room-next]")?.textContent).toContain(
+      `시험 2회 예측은 ${gateClock(drawAt / 1000 + 60)}부터 받아요.`,
+    );
+    expect(pick()?.disabled).toBe(true);
+    r.to(60_000);
+    expect(r.find("[data-room-next]")?.textContent).toContain(
+      "지금 시험 2회 예측을 받고 있어요.",
+    );
+    expect(pick()?.disabled).toBe(false);
   });
 });

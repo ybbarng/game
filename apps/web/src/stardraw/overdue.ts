@@ -9,7 +9,7 @@ import { roundShort } from "./round-label";
  * 관측 1분이 끝나기 이만큼 전(초)부터 들은 답이면 「늦어진다」고 한다. 화면은 서버에 몇 초마다 묻기 때문에, 1분이
  * 끝난 뒤의 답만 치면 글이 몇 초 만에 두 번 바뀐다
  */
-const ASK_GAP = 10;
+export const ASK_GAP = 10;
 
 /** 관측 1분이 지났는데 기록이 없는 회차 */
 export interface Overdue {

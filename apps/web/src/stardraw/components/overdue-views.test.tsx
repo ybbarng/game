@@ -9,7 +9,7 @@ import {
   ticketId,
   toHex,
 } from "@game/stardraw-core";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ledgerOf = vi.hoisted(() => ({ current: null as unknown }));
@@ -21,9 +21,10 @@ vi.mock("../services", async (original) => ({
 }));
 
 import type { LedgerStatus } from "../local-ledger";
+import { observed } from "../observed-fixture";
 import { clockOf } from "../round-card";
 import { DEMO_NS, type Services } from "../services";
-import { DrawWait, RoundCard } from "./StardrawApp";
+import { DrawFor, DrawWait, RoundCard } from "./StardrawApp";
 import { TicketView } from "./TicketView";
 import { TimetableView } from "./TimetableView";
 
@@ -120,6 +121,163 @@ describe("홈 회차 카드", () => {
       "시험 1회 관측 기록을 기다리고 있어요.관측지로 가기",
     );
     expect(screen.querySelector("[data-round-note]")).toBeNull();
+  });
+});
+
+describe("관측지가 닫힐 때(docs/36 11-81)", () => {
+  /** 관측지가 닫히는 때(관측 7분 뒤) */
+  const closes = drawAt(1) + 7 * 60;
+  const screen = () =>
+    document.querySelector("[data-room-phase]")
+      ? "관측지"
+      : document.querySelector("[data-draw-wait]")
+        ? "관측을 기다리는 화면"
+        : "관측 다시 보기";
+  const notice = () =>
+    document.querySelector("[data-room-closed]")?.textContent ?? null;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  /**
+   * `from`초(기본은 관측 때)에 연 화면에 `arrives`초에 기록이 온다. 서버는 닫을 때가 되면 닫혔다고 알린다
+   * (`tells`가 거짓이면 연결이 끊겨 알림이 오지 않는다)
+   */
+  function watch(arrives: number, { from = drawAt(1), tells = true } = {}) {
+    let tell: (e: object) => void = () => {};
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (!String(input).endsWith("/events"))
+        return new Response("{}", { status: 404 });
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          tell = (e) =>
+            c.enqueue(
+              new TextEncoder().encode(`data: ${JSON.stringify(e)}\n\n`),
+            );
+        },
+      });
+      return new Response(body, { status: 200 });
+    });
+    const onEnter = vi.fn();
+    const record = observed();
+    const at = (now: number) => {
+      const got = now >= arrives;
+      const status = statusAt(now, got ? 1 : 0);
+      return (
+        <DrawFor
+          services={
+            {
+              ...services,
+              wallet: {
+                loadKey: () => null,
+                loadProof: () => null,
+                watchedDraw: () => false,
+              },
+              ledger: {
+                ...services.ledger,
+                status: () => status,
+                record: () => (got ? record : undefined),
+              },
+            } as unknown as Services
+          }
+          status={status}
+          round={1}
+          mine={[]}
+          seen={got}
+          onEnter={onEnter}
+          onSkip={null}
+        />
+      );
+    };
+    vi.setSystemTime(from * 1000);
+    const view = render(at(from));
+    let told = !tells;
+    const to = async (now: number) => {
+      // 화면 안의 시계가 먼저 그때까지 온 뒤 장부 소식이 온다
+      act(() => {
+        vi.setSystemTime(now * 1000);
+        vi.advanceTimersByTime(250);
+      });
+      view.rerender(at(now));
+      if (now < closes || told) return screen();
+      told = true;
+      await act(async () => {
+        tell({ type: "closed" });
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      return screen();
+    };
+    return { to, onEnter };
+  }
+  /** 알림이 뜬 때부터 접수처로 옮길 때까지 1초마다 보인 초읽기 */
+  async function countdown(
+    { to, onEnter }: ReturnType<typeof watch>,
+    from: number,
+  ) {
+    const said: string[] = [];
+    for (let now = from; now < from + 60 && !onEnter.mock.calls.length; now++) {
+      expect(await to(now)).toBe("관측지");
+      const left = notice()?.match(/(\d+)초 뒤 접수처로/)?.[1];
+      if (left) said.push(left);
+    }
+    return said;
+  }
+
+  it("늦게 시작한 연출을 보는 동안 닫히면, 다 본 뒤에 알리고 초읽기가 끝나면 접수처로 옮긴다", async () => {
+    const room = watch(closes - 10);
+    await room.to(closes - 11);
+    expect(await room.to(closes - 10)).toBe("관측지");
+    expect(await room.to(closes + 30)).toBe("관측지");
+    expect(notice()).toBeNull();
+    expect(await countdown(room, closes + 31)).toEqual([
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "0",
+    ]);
+    expect(room.onEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it("연출을 다 본 뒤에 닫혀도 초읽기가 끝날 때까지 알림이 보인다", async () => {
+    const room = watch(closes - 190);
+    await room.to(closes - 191);
+    expect(await room.to(closes - 190)).toBe("관측지");
+    expect(await room.to(closes - 1)).toBe("관측지");
+    expect(notice()).toBeNull();
+    expect(await countdown(room, closes)).toEqual([
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "0",
+    ]);
+    expect(room.onEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it("연결이 끊겨 닫혔다는 소식을 못 들어도 관측지에 오래 남지 않는다", async () => {
+    const room = watch(drawAt(1) + 5, { tells: false });
+    expect(await room.to(closes - 1)).toBe("관측지");
+    // 초읽기 5초에 여유 4초
+    expect(await room.to(closes + 8)).toBe("관측지");
+    expect(await room.to(closes + 9)).toBe("관측 다시 보기");
+  });
+
+  it("닫힌 뒤에 들어온 사람에게는 관측지를 보이지 않는다", () => {
+    watch(drawAt(1) + 5, { from: closes + 1 });
+    expect(screen()).toBe("관측 다시 보기");
+  });
+
+  it("닫힐 때까지 기록이 오지 않았으면 관측을 기다리는 화면으로 잇는다", async () => {
+    const room = watch(closes + 600);
+    expect(await room.to(closes - 1)).toBe("관측지");
+    expect(await room.to(closes)).toBe("관측을 기다리는 화면");
+    expect(room.onEnter).not.toHaveBeenCalled();
   });
 });
 

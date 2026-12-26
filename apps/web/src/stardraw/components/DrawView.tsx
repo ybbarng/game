@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 
 import { winnersLine } from "../after-observe";
 import { celebrationPlan } from "../celebrate";
-import { EASE, FX } from "../fx-timing";
+import { EASE, FINALE_LEAD_MS, FX, finaleMs } from "../fx-timing";
 import { ballBuzz, buzz } from "../haptics";
 import { drawGlows } from "../hdr-glow";
 import { drawOrder, myRank } from "../results";
@@ -103,6 +103,8 @@ export function DrawView({
   const [animated, setAnimated] = useState(false);
   /** 건너뛰었는지(연출을 멈추고 바로 결과, 끝까지 본 것으로 치지 않는다) */
   const skipped = useRef(false);
+  /** 결과부터 열었는지. 바깥은 화면을 열자마자 「본 회차」로 적어 `instant`가 연출 도중에 켜지므로, 연 때의 값을 쓴다 */
+  const resultFirst = useRef(instant);
   /** 내 예측 별(연출 도중 예측서가 늦게 와도 공 진동이 따른다) */
   const myStars = useRef<readonly number[]>([]);
   myStars.current = ticket?.numbers ?? [];
@@ -112,6 +114,7 @@ export function DrawView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 회차가 바뀔 때만 다시 돈다
   useEffect(() => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultFirst.current = instant;
     if (instant || reduce || order.length === 0) {
       setAnimated(false);
       setFrame(finished);
@@ -205,15 +208,14 @@ export function DrawView({
     const seq = [...order.slice(0, 6)]
       .sort((a, b) => a - b)
       .concat(order.slice(6, 7));
-    const first = FX.sortWait + FX.sortMove + FX.pause;
     seq.forEach((n, i) => {
-      at(first + i * FX.sortShine, () => {
+      at(FINALE_LEAD_MS + i * FX.sortShine, () => {
         setShine(i);
         setShineAt(clock.now());
         play("starTick", { star: { n } });
       });
     });
-    at(first + seq.length * FX.sortShine + FX.pause, () => {
+    at(finaleMs(seq.length), () => {
       setShine(null);
       setSettled(true);
     });
@@ -241,9 +243,9 @@ export function DrawView({
   }, [sorted]);
 
   useEffect(() => {
-    if (settled && rank && order.length > 0 && !instant)
+    if (settled && rank && order.length > 0 && !resultFirst.current)
       play("starWin", { star: { rank } });
-  }, [settled, rank, order.length, instant]);
+  }, [settled, rank, order.length]);
 
   const drawn = frame.fixed.slice(0, 6);
   const main = sorted ? [...drawn].sort((a, b) => a - b) : drawn;

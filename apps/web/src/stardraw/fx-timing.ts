@@ -96,3 +96,10 @@ export const FX = {
   /** 영수증: 다 나온 뒤 오버레이가 걷히기 전 머묾 */
   printHold: 700,
 } as const;
+
+/** 관측 마무리: 별이 다 뜬 뒤 첫 공을 다시 빛내기까지 */
+export const FINALE_LEAD_MS = FX.sortWait + FX.sortMove + FX.pause;
+
+/** 관측 마무리(작은 순으로 다시 놓고 공 `balls`개를 하나씩 다시 빛내기)가 끝나기까지. 축하 연출은 그 뒤에 시작한다 */
+export const finaleMs = (balls: number) =>
+  balls > 0 ? FINALE_LEAD_MS + balls * FX.sortShine + FX.pause : 0;
