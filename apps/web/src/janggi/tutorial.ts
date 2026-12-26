@@ -11,6 +11,7 @@ import {
 
 import type { Lesson, MissionStatus } from "@/tutorial/types";
 import type { Guess } from "./example-play";
+import { MATERIAL_LESSON } from "./material-lesson";
 import {
   COORDS_LESSON,
   FIRST_MOVES_LESSON,
@@ -491,6 +492,7 @@ export const JANGGI_LESSONS: readonly JanggiLesson[] = [
   FIRST_MOVES_LESSON,
   MATCHUPS_LESSON,
   OPENING_LINE_LESSON,
+  MATERIAL_LESSON,
   {
     id: "real",
     title: "실전",

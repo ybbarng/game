@@ -110,6 +110,14 @@ const TEXT: Record<
     wrongHint:
       "내 차 앞을 막고 있는 내 기물을 찾아요. 그 기물이 비키며 한의 기물을 잡거나 노리면, 열린 길로 차가 장군을 불러요.",
   },
+  facing: {
+    prompt:
+      "점수를 견줘, 바로 이길 수 있으면 이기고 아니면 한이 바로 이기지 못하게 하세요.",
+    solved: "잘 골랐어요!",
+    wrong: "이 판에 맞는 수가 아니에요.",
+    wrongHint:
+      "기물 점수를 더하고 한에는 덤 1.5점을 더 얹어 견줘요. 내가 앞서면 두 궁이 마주 보게 하고, 뒤지면 한의 궁이 다음 수에 마주 보러 올 수 없게 해요.",
+  },
   rooks: {
     prompt: "차 둘로 외통을 만드세요.",
     solved: "외통!",
@@ -130,6 +138,13 @@ const TEXT: Record<
     wrong: "그 수로는 기물을 잃어요.",
     wrongHint: "상대 마·상이 곧게 처음 가는 칸(멱)으로 기물을 옮기면 못 와요.",
   },
+};
+
+/** 초가 점수로 뒤지는 외통 문제에서 틀렸을 때의 글 */
+const BEHIND_WRONG = {
+  wrong: "그 수로는 두 수 만에 외통할 수 없어요.",
+  wrongHint:
+    "한의 궁이 내 궁과 같은 세로줄로 옮겨 빅장을 부를 수 있는지 봐요. 두 궁 사이에 기물을 세우거나, 한의 궁이 옮겨 갈 자리를 지키면서 몰아야 해요.",
 };
 
 /** 끝내기 연습에서 외통하는 길은 지켰지만 같은 판 세 번·200수로 판이 점수로 끝나는 수의 글 */
@@ -229,7 +244,10 @@ function JanggiPuzzleRun({
     miss: () => miss(puzzle.id),
   });
   const { state, status, shown } = run;
-  const text = TEXT[puzzle.kind];
+  const text =
+    puzzle.kind === "mate" && puzzle.behind && run.step === 0
+      ? { ...TEXT.mate, ...BEHIND_WRONG }
+      : TEXT[puzzle.kind];
   const nextId = set.puzzles[index + 1]?.id ?? null;
   const answer = parseMove(puzzle.solution);
 
