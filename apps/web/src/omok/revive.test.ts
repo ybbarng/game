@@ -1,0 +1,371 @@
+// 「되살아나는 셋」의 정답과 해설이 말하는 사실을 판에서 다시 센다. 금지는 엔진 판정으로, 셋·사는 따로 센 꼴
+// (`forbidden-shape-suite.ts`)로 본다. 문제가 개념 하나로 풀리는지와 지름길도 여기서 본다.
+import {
+  fivePoints,
+  pointAt,
+  pointName,
+  winningFirstMoves,
+} from "@game/omok-engine";
+import { describe, expect, it } from "vitest";
+
+import { allPaths } from "@/study/line";
+import { toneProblems } from "@/study/tone";
+
+import {
+  BLACK,
+  DIRS,
+  type Dir,
+  fourCount,
+  openFourSpots,
+  reasonAt,
+  shapeAt,
+  step,
+  withStone,
+} from "./forbidden-shape-suite";
+import { blackBans, pointFacts } from "./point-shortcut-suite";
+import { OMOK_PUZZLE_SETS } from "./puzzles";
+import {
+  choicesOf,
+  reviveApply,
+  reviveBoard,
+  reviveExplain,
+  revivePrompt,
+  reviveSolved,
+  reviveStart,
+  reviveWrong,
+} from "./revive";
+import {
+  type NamedLine,
+  REVIVE_IDS,
+  REVIVE_LINE,
+  REVIVE_LINE_SCENE,
+  REVIVE_PUZZLES,
+  REVIVE_SET,
+  type Release,
+  type RevivePuzzle,
+} from "./revive-puzzles";
+
+type Board = ReturnType<typeof reviveBoard>;
+type Ask<K extends RevivePuzzle["ask"]> = Extract<RevivePuzzle, { ask: K }>;
+const of = <K extends RevivePuzzle["ask"]>(ask: K) =>
+  REVIVE_PUZZLES.filter((p): p is Ask<K> => p.ask === ask).map(
+    (p) => [p.id, p] as const,
+  );
+
+/** 줄의 흑 돌과 `target`이 함께 놓인 방향. 방향 이름이 글과 다르거나 흑 돌이 아니면 실패 */
+function dirOf(board: Board, line: NamedLine, target: string): Dir {
+  const at = pointAt(target);
+  const dir = (Object.keys(DIRS) as Dir[]).find((d) => {
+    const names = [-4, -3, -2, -1, 1, 2, 3, 4].map((k) => {
+      const q = step(at, d, k);
+      return q === null ? "" : pointName(q);
+    });
+    return line.stones.every((s) => names.includes(s));
+  });
+  if (!dir) throw new Error(`${target}과 한 줄이 아니다: ${line.stones}`);
+  expect(dir.startsWith(line.name)).toBe(true);
+  for (const s of line.stones) expect(board[pointAt(s)]).toBe(BLACK);
+  return dir;
+}
+
+/** `at`에 흑을 두면 `line`의 셋이 열린 넷이 되는가 */
+function makesOpenFour(board: Board, line: NamedLine, at: string): boolean {
+  const first = pointAt(line.stones[0] as string);
+  return openFourSpots(board, first, dirOf(board, line, at)).includes(at);
+}
+
+/** 흑이 둔 `at`이 만든 것: 사, 셋(열린 셋), 없음 */
+function madeBy(board: Board, at: string): "셋" | "사" | null {
+  const shape = shapeAt(board, at);
+  if (fourCount(shape) > 0) return "사";
+  return shape.openThrees.length > 0 ? "셋" : null;
+}
+
+/** 흑 `made`의 열린 셋을 백이 막는 자리: 그 줄에서, 두면 흑이 둘 수 있는 열린 넷 자리가 없어지는 빈칸 */
+function blocksOf(placed: Board, made: string): string[] {
+  const at = pointAt(made);
+  const dirs = shapeAt(withStone(placed, made, 0), made).openThrees;
+  expect(dirs).toHaveLength(1);
+  const dir = dirs[0] as Dir;
+  return [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5].flatMap((k) => {
+    const q = step(at, dir, k);
+    if (q === null || placed[q] !== 0) return [];
+    const next = withStone(placed, pointName(q), 2);
+    const left = openFourSpots(next, at, dir).filter(
+      (e) => reasonAt(next, e) === null,
+    );
+    return left.length === 0 ? [pointName(q)] : [];
+  });
+}
+
+/** 해설이 말한 까닭대로 금지가 풀렸는지. `before`는 풀리기 전, `after`는 풀린 뒤 판 */
+function expectReleased(
+  before: Board,
+  after: Board,
+  puzzle: { target: string; reason: string; open: NamedLine; release: Release },
+) {
+  const { target, release } = puzzle;
+  const dir = dirOf(before, release.line, target);
+  const was = shapeAt(before, target);
+  const now = shapeAt(after, target);
+  expect(reasonAt(before, target)).toBe(puzzle.reason);
+  expect(reasonAt(after, target)).toBeNull();
+  if (release.kind === "closed") {
+    expect(was.openThrees).toHaveLength(2);
+    expect(was.openThrees).toContain(dir);
+    expect(now.openThrees).toHaveLength(1);
+    expect(now.openThrees).not.toContain(dir);
+  } else {
+    expect(fourCount(was)).toBe(2);
+    expect(was.fours[dir]).toEqual([release.spot]);
+    expect(fourCount(now)).toBe(1);
+    expect(now.fours[dir]).toBeUndefined();
+    const placed = withStone(after, target, BLACK);
+    expect(shapeAt(placed, release.spot).longest).toBe(6);
+  }
+  expect(makesOpenFour(after, puzzle.open, target)).toBe(true);
+}
+
+describe("막힌 셋 알아보기", () => {
+  it.each(of("blocked"))("%s", (_id, p) => {
+    const { board } = reviveStart(p);
+    expect(reasonAt(board, p.target)).toBe(p.reason);
+    expect(p.answer).toBe(p.target);
+    expect(makesOpenFour(board, p.open, p.target)).toBe(true);
+    const shape = shapeAt(board, p.target);
+    expect(Object.keys(shape.fours).sort()).toEqual(
+      [dirOf(board, p.open, p.target), dirOf(board, p.also, p.target)].sort(),
+    );
+    // 오답: 금지를 보지 않아도 열린 넷이 되지 않는다
+    for (const name of p.choices.filter((c) => c !== p.answer)) {
+      expect(board[pointAt(name)]).toBe(0);
+      const wrong = shapeAt(board, name);
+      expect(wrong.five).toEqual([]);
+      expect(
+        Object.values(wrong.fours).filter((spots) => spots.length > 1),
+      ).toEqual([]);
+    }
+  });
+});
+
+describe("풀리는 자리 고르기", () => {
+  it.each(of("release"))("%s", (_id, p) => {
+    const { board } = reviveStart(p);
+    expect(reasonAt(board, p.target)).toBe(p.reason);
+    for (const c of p.choices) {
+      expect(reasonAt(board, c.at)).toBeNull();
+      expect([c.at, madeBy(board, c.at)]).toEqual([c.at, c.made]);
+      const placed = withStone(board, c.at, BLACK);
+      const replies =
+        c.made === null
+          ? [p.target]
+          : c.made === "사"
+            ? fivePoints(placed, 1, "renju").map(pointName)
+            : blocksOf(placed, c.at);
+      expect(replies).toContain(c.reply);
+      if (c.made === "사") expect(replies).toHaveLength(1);
+      if (c.fate === "taken") expect(c.reply).toBe(p.target);
+      if (c.fate === "quiet" || c.fate === "taken") continue;
+      // 백이 어디로 막아도 정답은 풀리고, 「그대로 금지」는 풀리지 않는다
+      for (const r of replies) {
+        const after = withStone(placed, r, 2);
+        expect([c.at, r, reasonAt(after, p.target) === null]).toEqual([
+          c.at,
+          r,
+          c.at === p.answer,
+        ]);
+        if (c.at === p.answer) expectReleased(board, after, p);
+      }
+    }
+  });
+});
+
+describe("백이 막은 뒤", () => {
+  it.each(of("block"))("%s", (_id, p) => {
+    const { board } = reviveStart(p);
+    const before = withStone(board, p.made, 0);
+    expect(reasonAt(before, p.made)).toBeNull();
+    expect(madeBy(before, p.made)).toBe("셋");
+    expect([...p.choices].sort()).toEqual(blocksOf(board, p.made).sort());
+    for (const name of p.choices) {
+      if (name === p.target) continue;
+      const after = withStone(board, name, 2);
+      expect([name, reasonAt(after, p.target) === null]).toEqual([
+        name,
+        name === p.answer,
+      ]);
+      if (name === p.answer) expectReleased(board, after, p);
+    }
+    // 백이 막지 않고 넷으로 몰아 이기는 길이 있으면 해설이 그 첫 수를 말한다
+    const wins = winningFirstMoves(board, 2, 5, "renju").map(pointName);
+    if (p.whiteWins === undefined) expect(wins).toEqual([]);
+    else expect(wins).toContain(p.whiteWins);
+  });
+});
+
+describe("따라 두는 장면", () => {
+  it("사를 만들고 백이 막은 뒤 막힌 셋이 열린 넷이 되고, 어느 갈래도 다섯으로 끝난다", () => {
+    const start = reviveBoard(REVIVE_LINE_SCENE.black, REVIVE_LINE_SCENE.white);
+    const { target } = REVIVE_LINE_SCENE;
+    const four: NamedLine = { name: "대각선", stones: ["H7", "I6", "J5"] };
+    expect(shapeAt(start, "F9").fours).toEqual({
+      [dirOf(start, four, "F9")]: ["G8"],
+    });
+    const blocked = withStone(withStone(start, "F9", BLACK), "G8", 2);
+    expectReleased(start, blocked, {
+      target,
+      reason: "3·3",
+      open: { name: "대각선", stones: ["E7", "F6", "H4"] },
+      release: {
+        kind: "closed",
+        line: { name: "세로", stones: ["G6", "G7"] },
+      },
+    });
+    const opened = withStone(blocked, target, BLACK);
+    expect(fivePoints(opened, 1, "renju").map(pointName).sort()).toEqual([
+      "D8",
+      "I3",
+    ]);
+    expect(fivePoints(opened, 2, "renju")).toEqual([]);
+    for (const path of allPaths(REVIVE_LINE)) {
+      let board = start;
+      expect(path).toHaveLength(5);
+      path.forEach((node, i) => {
+        expect(board[pointAt(node.move)]).toBe(0);
+        if (i % 2 === 0) expect(reasonAt(board, node.move)).toBeNull();
+        if (i === path.length - 1)
+          expect(shapeAt(board, node.move).five).toHaveLength(1);
+        board = withStone(board, node.move, i % 2 === 0 ? 1 : 2);
+      });
+    }
+  });
+});
+
+describe("문제는 가르치는 개념으로 풀린다", () => {
+  /** 풀이가 고른 보기들에서 정답을 맞힐 확률 */
+  const chance = (p: RevivePuzzle, picked: readonly string[]) =>
+    picked.includes(p.answer) ? 1 / picked.length : 0;
+
+  it("금지 자리를 빼고 찾는 풀이는 막힌 셋을 찾지 못한다", () => {
+    for (const [, p] of of("blocked")) {
+      const { board } = reviveStart(p);
+      const legal = p.choices.filter((c) => reasonAt(board, c) === null);
+      expect(chance(p, legal)).toBe(0);
+    }
+  });
+
+  it("셋이나 사가 되는 자리면 아무 데나 고르는 풀이는 셋에 하나만 맞힌다", () => {
+    for (const [, p] of of("release")) {
+      const threats = p.choices.filter((c) => c.made !== null);
+      expect(
+        chance(
+          p,
+          threats.map((c) => c.at),
+        ),
+      ).toBeCloseTo(1 / 3);
+    }
+  });
+
+  it("백이 받는 돌을 놓아 보지 않으면 백 돌로 풀리는 문제에서 풀리는 자리가 보이지 않는다", () => {
+    const closed = of("release").filter(([, p]) => p.release.kind === "closed");
+    expect(closed.length).toBeGreaterThan(0);
+    for (const [, p] of closed) {
+      const { board } = reviveStart(p);
+      expect(
+        p.choices.filter(
+          (c) => reasonAt(withStone(board, c.at, BLACK), p.target) === null,
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it("금지 자리를 백이 차지하면 된다고 보는 풀이는 「백이 막은 뒤」를 맞히지 못한다", () => {
+    for (const [, p] of of("block")) expect(p.answer).not.toBe(p.target);
+  });
+
+  it("자리 겉모습만 보는 지름길은 문제의 3분의 2를 넘게 맞히지 못한다", () => {
+    const scenes = REVIVE_PUZZLES.map((p) => {
+      const { board } = reviveStart(p);
+      const names = choicesOf(p);
+      const bans = blackBans(board);
+      return {
+        answer: names.indexOf(p.answer),
+        facts: names.map((n) => pointFacts(board, pointAt(n), bans)),
+      };
+    });
+    type Facts = ReturnType<typeof pointFacts>;
+    const keys = Object.keys(scenes[0]?.facts[0] ?? {}) as (keyof Facts)[];
+    const hits: Record<string, number> = {};
+    for (const key of keys)
+      for (const want of ["min", "max"] as const)
+        hits[`${key} ${want}`] = scenes.reduce((sum, s) => {
+          const values = s.facts.map((f) => Number(f[key] ?? 0));
+          const best = Math[want](...values);
+          const picked = values.flatMap((v, i) => (v === best ? [i] : []));
+          return sum + (picked.includes(s.answer) ? 1 / picked.length : 0);
+        }, 0);
+    // 늘 같은 차례의 보기(자리 이름 차례)
+    for (let i = 0; i < 4; i++)
+      hits[`${i + 1}번째 보기`] = scenes.filter((s) => s.answer === i).length;
+    const limit = (scenes.length * 2) / 3;
+    expect(Object.entries(hits).filter(([, n]) => n > limit)).toEqual([]);
+  });
+});
+
+describe("화면 글", () => {
+  it("묶음 소개·물음·해설·따라 두기 설명은 해요체 마침표로 끝난다", () => {
+    const texts = [
+      REVIVE_SET.summary,
+      REVIVE_SET.hint,
+      REVIVE_LINE.summary,
+      ...allPaths(REVIVE_LINE).flatMap((p) => p.map((n) => n.note)),
+      ...REVIVE_PUZZLES.flatMap((p) => [
+        revivePrompt(p),
+        reviveSolved(p),
+        ...reviveExplain(p),
+      ]),
+    ];
+    expect(toneProblems(texts)).toEqual([]);
+  });
+
+  it("정답이 아닌 보기마다 까닭이 있고, 물음은 정답 자리를 말하지 않는다", () => {
+    for (const p of REVIVE_PUZZLES) {
+      expect(reviveWrong(p, p.answer)).toBeNull();
+      for (const c of choicesOf(p).filter((name) => name !== p.answer))
+        expect(reviveWrong(p, c)).toContain(c);
+      expect(revivePrompt(p)).not.toContain(p.answer);
+    }
+  });
+
+  it("고른 자리에 둔 판: 알아보기는 그대로, 고르기는 흑과 백이 받은 돌, 막은 뒤는 백 돌", () => {
+    for (const p of REVIVE_PUZZLES) {
+      const start = reviveStart(p);
+      const done = reviveApply(p, start, pointAt(p.answer));
+      const added = (done?.board ?? []).flatMap((c, i) =>
+        c === start.board[i] ? [] : [`${c}${pointName(i)}`],
+      );
+      const reply =
+        p.ask === "release"
+          ? p.choices.find((c) => c.at === p.answer)?.reply
+          : undefined;
+      const expected = {
+        blocked: [],
+        block: [`2${p.answer}`],
+        release: [`1${p.answer}`, `2${reply}`],
+      }[p.ask];
+      expect(added.sort()).toEqual(expected.sort());
+      expect(reviveApply(p, start, pointAt("A1"))).toBeNull();
+    }
+  });
+
+  it("문제 번호는 다른 묶음과 겹치지 않고, 장면은 서로 다른 판에서 나왔다", () => {
+    const others = OMOK_PUZZLE_SETS.flatMap((s) => s.puzzles.map((p) => p.id));
+    expect(new Set([...others, ...REVIVE_IDS]).size).toBe(
+      others.length + REVIVE_IDS.length,
+    );
+    const games = REVIVE_PUZZLES.map((p) =>
+      p.from.split("/").slice(0, 3).join("/"),
+    );
+    expect(new Set([...games, "2-2/6/195"]).size).toBe(games.length + 1);
+  });
+});
