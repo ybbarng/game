@@ -305,6 +305,25 @@ describe("점수를 땄는데 드러나지 않은 사람", () => {
     expect(holders).not.toContain(3);
     expect(holders).toContain(4);
   });
+
+  it.each([
+    ["야당", 2],
+    ["주공", 0],
+  ])(
+    "%s이 추측하면 드러나지 않은 프렌드의 카드는 늘 누군가의 손에 있다. 묻은 카드로 두지 않는다",
+    (_name, seat) => {
+      const view = viewOf(scoredScene(false), seat);
+      expect(friendCardExcluded(view, -1, "DA")).toBe(true);
+      expect(friendCardExcluded(view, -1, "HA")).toBe(false);
+      const guess = handGuesser(view, CAREFUL);
+      const rng = createRng(1);
+      const buried = new Set<Card>();
+      for (let i = 0; i < 300; i++)
+        for (const card of guess(rng).get(-1) ?? []) buried.add(card);
+      expect(buried).not.toContain("DA");
+      expect(buried).toContain("HA");
+    },
+  );
 });
 
 describe("2단계 봇", () => {

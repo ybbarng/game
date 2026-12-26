@@ -301,9 +301,8 @@ export function sampleHands(
     const eligible = (card: Card) =>
       seats.filter(
         (s) =>
-          s === -1 ||
           !strict ||
-          (allowed(inference, s, card) && !excluded?.(s, card)),
+          ((s === -1 || allowed(inference, s, card)) && !excluded?.(s, card)),
       );
     const weight = (s: number, card: Card) =>
       (left.get(s) ?? 0) * (bias ? bias(s, card) : 1);
