@@ -107,6 +107,7 @@ import {
 } from "./limits";
 import {
   type Anchor,
+  AnchorExists,
   type DrandSource,
   EarlySealExists,
   type LogResult,
@@ -1136,21 +1137,25 @@ export class StardrawServer {
         if (await this.sealLive(round, closesAt, parts, digest)) continue;
         return;
       }
-      const held = this.trialVoid?.round === round ? this.trialVoid : null;
-      // 기한 30초 전부터는 시각 인증을 최소 수만큼 못 채워도 받은 만큼으로 봉인한다(D8)
-      const logged = held
-        ? held.logged
-        : (this.aheadToken(round, digest) ??
-          (await this.o.rootLog.log(digest, {
-            lastChance: now >= closesAt + this.o.sealDeadline - 30,
-          })));
-      if (!logged && now < closesAt + this.o.sealDeadline) return; // 다음 번에 다시
-      const loggedAt = logged?.loggedAt ?? 0;
-      if (isVoidRound(closesAt, loggedAt)) {
+      let token = this.aheadToken(round, digest);
+      if (!token)
+        // 결과가 정해진 뒤에 받는 토큰은 무효를 되돌리지 못하므로, 새로 묻지 않고 그 전에 받아 둔 것만 쓴다(docs/36 11-83)
+        token =
+          this.trialVoid === round || now >= this.drawAt(round)
+            ? this.o.rootLog.held(digest)
+            : // 기한 30초 전부터는 시각 인증을 최소 수만큼 못 채워도 받은 만큼으로 봉인한다(D8)
+              await this.o.rootLog.log(digest, {
+                lastChance: now >= closesAt + this.o.sealDeadline - 30,
+              });
+      if (!token && now < closesAt + this.o.sealDeadline) return; // 다음 번에 다시
+      // 무효 회차는 언제 닫아도 같은 봉인 파일이 되게, 쓸 수 없는 토큰은 싣지 않는다
+      const logged =
+        token && !isVoidRound(closesAt, token.loggedAt) ? token : null;
+      if (!logged) {
         // 무효로 닫기 전에, 되살리기 전에 올려 둔 제때 사본이 있는지 본다(docs/36 11-79)
         const copy = await this.trialCopy(round, parts);
         if (copy === "retry") {
-          this.trialVoid = { round, logged };
+          this.trialVoid = round;
           return;
         }
         this.trialVoid = null;
@@ -1163,8 +1168,11 @@ export class StardrawServer {
       }
       if (!logged)
         this.o.log?.(
-          `${round}회차 봉인 값을 기한 안에 로그에 올리지 못해 무효로 닫는다`,
+          token
+            ? `${round}회차 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않고 무효로 닫는다`
+            : `${round}회차 봉인 값을 기한 안에 로그에 올리지 못해 무효로 닫는다`,
         );
+      const loggedAt = logged?.loggedAt ?? 0;
       store.addSeal({ round, digest, loggedAt, log: logged?.proof ?? null });
       this.o.publisher.sealRaw(
         round,
@@ -1215,8 +1223,8 @@ export class StardrawServer {
     if (logged) this.aheadTokens.set(ahead, { digest: toHex(digest), logged });
   }
 
-  /** 사본을 다시 읽으려고 기다리는 무효 시험 회차와 이미 받은 로그 결과(기관에 다시 묻지 않게) */
-  private trialVoid: { round: number; logged: LogResult | null } | null = null;
+  /** 사본을 다시 읽으려고 기다리는 무효 시험 회차(기관에 다시 묻지 않게) */
+  private trialVoid: number | null = null;
   /** 관측 전 사본으로 봉인한 시험 회차. 사본이 이미 있으니 「놓침」으로 세지 않는다 */
   private readonly copiedSeals = new Set<number>();
   /** 지금 창(`TRIAL_READ_WINDOW`)에서 시험 회차 사본 읽기에 쓴 몫 */
@@ -2231,9 +2239,30 @@ export class StardrawServer {
   private anchoring: Promise<void> | null = null;
   private nextAnchorTry = 0;
   private nextMirrorTry = 0;
+  /**
+   * 앵커 파일이 이미 다른 내용으로 있어 앵커를 멈췄다(docs/36 11-83). 다시 보내도 같으므로 다시 띄울 때까지 보내지 않는다.
+   * 회차 진행과 관측 전 사본은 따로 돌아 이어지고, `anchorLag`가 늘어 감시가 알린다
+   */
+  private anchorStopped = false;
+
+  /** 앵커를 남기지 못했다: 다른 내용이 있으면 멈추고, 그 밖에는 1분 뒤 다시 */
+  private anchorFailed(what: string, err: unknown): void {
+    if (err instanceof AnchorExists) {
+      this.anchorStopped = true;
+      this.o.log?.(
+        `${what} 앵커를 멈춘다. 장부와 앵커가 어긋나 사람이 봐야 한다: ${String(err)}`,
+      );
+      return;
+    }
+    this.nextAnchorTry = this.now() + 60;
+    this.o.log?.(
+      `${what} 앵커를 남기지 못해 1분 뒤 다시 시도한다: ${String(err)}`,
+    );
+  }
 
   private startAnchoring(): void {
-    if (this.anchoring || this.now() < this.nextAnchorTry) return;
+    if (this.anchoring || this.anchorStopped || this.now() < this.nextAnchorTry)
+      return;
     const { store } = this.o;
     const anchored = store.anchored();
     const branchNow =
@@ -2266,10 +2295,7 @@ export class StardrawServer {
         await this.o.anchor.anchorGenesis(this.genesis);
         store.setGenesisAnchored();
       } catch (err) {
-        this.nextAnchorTry = this.now() + 60;
-        this.o.log?.(
-          `처음 일정표 앵커를 남기지 못해 1분 뒤 다시 시도한다: ${String(err)}`,
-        );
+        this.anchorFailed("처음 일정표", err);
         return;
       }
     }
@@ -2312,6 +2338,7 @@ export class StardrawServer {
             await this.o.anchor.anchor(entry, branch, files);
             this.setMirrored(branch, round, round);
           } catch (err) {
+            if (err instanceof AnchorExists) throw err;
             // 사본 때문에 앵커가 밀리지 않게 앵커 파일만 따로 남긴다
             this.mirrorFailed(`${round}회차 장부 사본을 올리지`, err);
             await this.o.anchor.anchor(entry, branch);
@@ -2319,10 +2346,7 @@ export class StardrawServer {
         else await this.o.anchor.anchor(entry, branch);
         store.setAnchored(round);
       } catch (err) {
-        this.nextAnchorTry = this.now() + 60;
-        this.o.log?.(
-          `${round}회차 앵커를 남기지 못해 1분 뒤 다시 시도한다: ${String(err)}`,
-        );
+        this.anchorFailed(`${round}회차`, err);
         return;
       }
     }

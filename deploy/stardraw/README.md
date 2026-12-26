@@ -39,7 +39,7 @@ docker compose up -d
 curl -s https://game.byb.kr/stardraw-api/api/state   # "mode":"trial", "liveFrom":null
 ```
 
-- 장부(데이터 폴더 `data/`)는 다시 시작하지 않는다. 처음 띄울 때 앵커 저장소 main에 남긴 `genesis.txt`와 다른 장부로 띄우면 앵커가 거절하고(서버 기록에 `처음 일정표 앵커를 남기지 못해…`), 장부 검사도 "장부를 다시 시작했다"로 실패한다.
+- 장부(데이터 폴더 `data/`)는 다시 시작하지 않는다. 처음 띄울 때 앵커 저장소 main에 남긴 `genesis.txt`와 다른 장부로 띄우면 앵커가 거절하고(서버 기록에 `처음 일정표 앵커를 멈춘다…`), 장부 검사도 "장부를 다시 시작했다"로 실패한다.
 
 시험 중 확인할 것: 응모(패스키 만들기), 마감·봉인·시각 인증, drand 추첨, 결과 봉투, 내 응모, 다른 기기에서 내 응모권 찾기, 당첨자 확인(별 세 개), 장부 검사(검증하기 페이지), 앵커 커밋, 백업.
 
@@ -129,7 +129,7 @@ install -m 600 /dev/null /home/ybbarng/secrets/stardraw-anchor.env
 ${EDITOR:-vi} /home/ybbarng/secrets/stardraw-anchor.env   # STARDRAW_ANCHOR_TOKEN=github_pat_...
 ```
 
-- compose의 `env_file`이 이 파일을 `required: false`로 읽는다. 파일이 없으면 앵커만 꺼지고(`앵커 저장소 설정이 없어 …`) 서버는 뜬다. 앵커가 실패하면 1분 뒤 그 회차부터 다시 보내고, 회차 진행은 멈추지 않는다.
+- compose의 `env_file`이 이 파일을 `required: false`로 읽는다. 파일이 없으면 앵커만 꺼지고(`앵커 저장소 설정이 없어 …`) 서버는 뜬다. 앵커가 실패하면 1분 뒤 그 회차부터 다시 보내고, 회차 진행은 멈추지 않는다. 앵커 저장소에 이미 다른 내용이 있으면 다시 보내지 않고 멈춘다(로그 「앵커를 멈춘다」, 아래 되살리기 4번).
 - Rekor는 꺼 둔 선택지다(`STARDRAW_TSA=off` + `STARDRAW_REKOR_URL`일 때만).
 
 ## 백업과 되살리기(docs/36 보안 표 I4)
@@ -142,7 +142,11 @@ ${EDITOR:-vi} /home/ybbarng/secrets/stardraw-anchor.env   # STARDRAW_ANCHOR_TOKE
   1. 집 서버에서 `gpg -d stardraw-<시각>.sqlite.gz.gpg | gunzip > stardraw.sqlite`
   2. VPS에 옮겨 `~/data/stardraw/ledger/stardraw.sqlite` 자리에 둔다(서버가 멈춘 상태에서, 원래 파일은 옆에 남겨 둔다). 관인은 `~/data/stardraw/server-key.pkcs8`에.
   3. `ssh byb-ops up stardraw`. 서버는 DB의 처음 일정표와 기록으로 이어 가고, 공개 장부 파일을 DB에서 다시 쓴다.
-  4. 백업 뒤에 닫힌 회차가 있었다면 서버가 그 회차를 다시 닫으려다 앵커와 어긋난다. 그때는 백업 대신 6절 "앵커로 다시 세우기"를 쓴다(백업에만 있는 도장 비밀 열쇠·확인 요청은 잃는다). 백업을 매시 추첨 직후에 뜨는 까닭이다.
+  4. **앵커와 어긋났는지 본다.** 띄운 뒤 서버 로그에 「앵커를 멈춘다」가 있으면, 다시 닫은 회차의 기록이 이미 남긴 앵커와 다르다. 백업 뒤에 닫힌 회차에 예측서·등록·운영 기록이 있었거나, 그 회차의 유효·무효나 봉인 시각이 처음과 달라졌을 때 생긴다(docs/36 11-83). `/api/state`의 `anchorLag`도 회차마다 늘지만 감시는 2부터 알려 늦다. 이 서버의 DB와 공개 장부 폴더는 원본이 아니다. 앵커 사본만 원본으로 쓴다(백업에만 있는 도장 비밀 열쇠·확인 요청은 잃는다):
+     1. 알아챈 즉시 서버를 멈춘다: `cd ~/servers/byb.kr/apps/stardraw && docker compose stop stardraw`. 켜 두면 사라질 회차에 예측을 계속 받는다.
+     2. `~/data/stardraw/ledger/`의 `stardraw.sqlite*`와 공개 장부 폴더 `ledger`를 함께 다른 폴더로 옮긴다. 지우지 않는다.
+     3. 6절 3번의 앵커 저장소를 받아 6절 4번부터 그대로 한다.
+     4. 어긋난 뒤에 닫힌 회차는 되돌려지고 그 회차의 예측은 사라진다. 서버를 띄우면 그 회차들을 다시 닫는다. 예측서·등록·운영 기록이 없던 회차는 올라 있는 관측 전 사본으로 똑같이 닫히고, 있던 회차는 무효가 된다. 무효가 된 회차는 올라 있는 사본과 봉인 값이 달라 장부 검사의 「무효 회차」가 계속 실패한다. 운영 사고로 알리고, 되돌린 회차와 사라진 예측을 공지한다.
 - 손으로 뜨기: `docker compose exec -T stardraw node server.mjs backup /data/backup/stardraw-$(date +%F-%H%M).sqlite`
 
 ## 4. 상품 자격(docs/36 11-13)
@@ -189,6 +193,7 @@ DB(`~/data/stardraw/ledger/stardraw.sqlite`)와 백업을 모두 잃었을 때�
 1. **서버 멈추기**: `cd ~/servers/byb.kr/apps/stardraw && docker compose stop stardraw`. DB가 없는 채로 서버가 떴다면 새 장부를 만들려 했을 것이다(앵커 `genesis.txt`가 달라 앵커는 거절된다). 그때 생긴 `~/data/stardraw/ledger/stardraw.sqlite*`는 옆으로 옮긴다(이 명령은 DB 파일이 있으면 덮어쓰지 않는다).
 2. **관인 제자리에**: 보안 노트의 관인을 `~/data/stardraw/server-key.pkcs8`로(권한 600). 관인 교체를 예고 중이었으면 다음 관인도 `server-key.next.pkcs8`로. 관인이 없으면 새 관인으로 띄운 뒤 국장이 관인 교체를 싣는다(그 사이 3회차는 영수증 확인이 틀린다).
 3. **원본 고르기**(가장 앞선 것):
+   - **앵커가 어긋나 멈춘 서버였으면** 공개 장부 폴더를 쓰지 않는다. 위 되살리기 4번대로 폴더를 옮기고 앵커 저장소만 쓴다.
    - 공개 장부 폴더가 남아 있으면(DB만 잃음): `--from /data/ledger/ledger`
    - 아니면 앵커 저장소: `git clone --branch main https://github.com/ybbarng/stardraw-ledger ~/data/stardraw/anchor-copy`(정식 시작 전이면 `--branch trial`) 뒤 `--from /data/anchor-copy`. 받지 않고 바로 `--from github`도 된다(raw 주소라 몇 분 늦을 수 있다).
 4. **다시 세우기**:
@@ -197,6 +202,7 @@ DB(`~/data/stardraw/ledger/stardraw.sqlite`)와 백업을 모두 잃었을 때�
    ```
    `[stardraw] N회차까지 되살렸다. 장부 끝 해시 …`가 나오면 성공이다. 거절되면 DB를 만들지 않고 멈춘다. 자주 나오는 거절:
    - `앵커 저장소 …에 N+1회차 앵커가 있는데`: 사본이 앵커보다 늦다. 몇 분 뒤 다시 받거나 다른 브랜치·공개 장부 폴더를 쓴다.
+   - `공개 장부 폴더(…)의 N회차 기록이 원본과 다르다`: 앵커가 어긋나 멈춘 서버나 새 장부를 만든 서버의 폴더가 남아 있다. 위 되살리기 4번대로 옮긴다.
    - `원본 장부 검사가 통과하지 않는다`: 원본이 깨졌다. 다른 원본을 쓴다.
 5. **띄우기**(:13~:17, :33~:37, :53~:57은 피한다): `ssh byb-ops up stardraw`. 시작 기록에서 `관인 지문`이 장부의 관인과 같고 `오류:` 줄이 없는지 본다. 서버는 1회차부터 앵커를 다시 확인하며 넘어간다(같은 내용이면 그대로).
 6. **확인과 뒷일**: 터미널 검사기 `--source server --compare`가 통과하는지 본다. 그다음 잃은 것을 되돌린다: 국장 화면에서 소속 기간 새로 열기, 예고하려던 운영 기록 다시 서명, 정식 시작 예약을 다시(`schedule-live`), 당첨자에게 확인 링크 다시 보내기. 봉인했지만 추첨 전이던 회차는 무효로 닫히므로 공지한다.

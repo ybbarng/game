@@ -1,4 +1,5 @@
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -158,6 +159,14 @@ describe("서버의 공개 장부 폴더에서 다시 세우기(DB만 잃음)", 
     const result = await restoreInto(join(rig.dir, "ledger"), dir);
     expect(result.head).toBe(readLedger(rig.dir).head.head);
   });
+});
+
+it("DB만 잃어 같은 장부의 공개 장부 폴더가 남아 있어도 앵커 사본으로 되살린다", async () => {
+  const { gh, rig } = await closedLedger();
+  const dir = tempDir();
+  cpSync(join(rig.dir, "ledger"), join(dir, "ledger"), { recursive: true });
+  const result = await restoreInto(cloneOf(gh), dir);
+  expect(result.head).toBe(readLedger(rig.dir).head.head);
 });
 
 describe("거절", () => {
