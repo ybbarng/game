@@ -48,6 +48,8 @@ export interface SavedSeat {
   claims?: Record<string, { device: string; n: number }>;
   /** 이 탭이 확정한 기기의 인증서 지문: 연결 아이디 → 지문(`net/same-device.ts`) */
   prints?: Record<string, string>;
+  /** 준 토큰으로 다시 이어진 연결을 확인해 줄 수 있다고 알린 참가자(`link-proof.ts`) */
+  proves?: string[];
   /** 마지막으로 쓴 되찾기 번호(처음 들어올 때 0) */
   n: number;
   /** 내가 남에게 준 토큰: 받은 참가자 → 토큰 */
@@ -312,7 +314,9 @@ export function readSeat(raw: string | null): SavedSeat | null {
       (s.hostAt !== undefined && typeof s.hostAt !== "string") ||
       (s.hostPeer !== undefined && typeof s.hostPeer !== "string") ||
       !claimsOk(s.claims) ||
-      (s.prints !== undefined && !records(s.prints))
+      (s.prints !== undefined && !records(s.prints)) ||
+      (s.proves !== undefined &&
+        !(Array.isArray(s.proves) && records(s.proves)))
     )
       return null;
     return s;

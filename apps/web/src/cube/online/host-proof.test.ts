@@ -1,8 +1,7 @@
-import { type CubeMove, invertMoves, parseMoves } from "@game/cube-engine";
 import { ManualClock } from "@game/fair-play";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { cryptoIdle, untilWithCrypto } from "@/net/crypto-idle-fixture";
+import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { createHostIdentity, type HostIdentity } from "@/net/identity";
 import { MAX_HELD, MAX_HELD_CHARS } from "@/net/same-device";
 import {
@@ -18,10 +17,18 @@ import {
   PROOF_RETRY_MS,
   PROOF_TRIES,
 } from "./host-proof";
-import type { Scrambler } from "./race-game";
 import {
-  CubeRoom,
-  type CubeRoomInit,
+  gate,
+  memoryStore,
+  oldGuest,
+  openProofRoom,
+  printsOf,
+  racing,
+  SETTINGS,
+  solve,
+} from "./proof-room-fixture";
+import {
+  type CubeRoom,
   DEFAULT_SETTINGS,
   HOST_PROOF_WAIT_MS,
   HOST_REJOIN_GRACE_MS,
@@ -35,110 +42,14 @@ import type { SeatStore } from "./seat";
  * 않는지 본다. 새로고침은 「방을 버리고 연결이 끊긴 뒤, 같은 탭 저장소로 새 연결의 방을 만든다」로 흉내 낸다.
  */
 
-const SCRAMBLE = "R U F";
-const fake: Scrambler = (event) => ({ event, text: SCRAMBLE, official: false });
-const SETTINGS = { n: 2, inspection: false, timeLimitSec: 60 };
-
 let key: HostIdentity;
 beforeAll(async () => {
   key = await createHostIdentity();
 });
-
-function memoryStore(): SeatStore & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-  return {
-    data,
-    get: (k) => data.get(k) ?? null,
-    set: (k, v) => {
-      data.set(k, v);
-    },
-    remove: (k) => {
-      data.delete(k);
-    },
-  };
-}
-
-/** 받은 메시지 가운데 `pass`가 고른 것만 방에 전한다. 막은 것은 `release`로 나중에 전한다 */
-function gate(inner: Transport, pass: (type: string) => boolean) {
-  const held: (() => void)[] = [];
-  let open = false;
-  const transport: Transport = {
-    ...inner,
-    onMessage: (h) =>
-      inner.onMessage((m, from) => {
-        if (open || pass((m as { type: string }).type)) h(m, from);
-        else held.push(() => h(m, from));
-      }),
-  };
-  const release = () => {
-    open = true;
-    for (const give of held.splice(0)) give();
-  };
-  return { transport, held, release };
-}
-
-function openRoom({ dtls = true } = {}) {
-  const clock = new ManualClock();
-  const net = new MemoryNetwork();
-  net.dtls = dtls;
-  const wall = () => clock.now() + 1_700_000_000_000;
-  const hostStore = memoryStore();
-  const host = (id: string, transport = net.join(id)) =>
-    new CubeRoom({
-      transport,
-      clock,
-      wall,
-      isHost: true,
-      hostKey: key,
-      name: "방장",
-      scrambler: fake,
-      settings: SETTINGS,
-      seat: hostStore,
-    });
-  /** `proves`가 거짓이면 연결마다 확인하지 않는 손님(예전 화면이나 예전 링크) */
-  const guest = (
-    id: string,
-    {
-      seat = memoryStore(),
-      transport = net.join(id),
-      proves = true,
-      onChat = () => {},
-    }: {
-      seat?: SeatStore;
-      transport?: Transport;
-      proves?: boolean;
-      onChat?: CubeRoomInit["onChat"];
-    } = {},
-  ) =>
-    new CubeRoom({
-      transport,
-      clock,
-      wall,
-      isHost: false,
-      hostId: "h",
-      hostFingerprint: key.fingerprint,
-      ...(proves ? { hostProves: true } : {}),
-      name: `손님 ${id}`,
-      scrambler: fake,
-      seat,
-      onChat,
-    });
-  const until = (done: () => boolean, ms = 3_000) =>
-    untilWithCrypto(clock, done, ms);
-  const leave = (room: CubeRoom) => {
-    room.dispose();
-    net.disconnect(room.device);
-  };
-  return { clock, net, host, hostStore, guest, until, leave };
-}
+const openRoom = (options?: { dtls?: boolean }) => openProofRoom(key, options);
 
 const devices = (room: CubeRoom) =>
   room.state?.players.map((p) => [p.id, p.device]);
-const racing = (room: CubeRoom) => room.session()?.snapshot().phase === "race";
-const solve = (room: CubeRoom) => {
-  for (const m of invertMoves(parseMoves(2, SCRAMBLE)) as CubeMove[])
-    expect(room.play(m).ok).toBe(true);
-};
 
 describe("큐브 대결 방: 연결마다 방장 확인", () => {
   it.each([
@@ -725,6 +636,34 @@ describe("방장을 확인하기 전에 오가는 것", () => {
     expect(said).toEqual(["다 맞췄어요", "한 판 더 해요"]);
   });
 
+  it("맡은 것을 전하는 사이 방을 닫으면 나머지는 받지 않는다", async () => {
+    const { net, host, guest, until } = openRoom();
+    const h = host("h");
+    let hold = false;
+    const line = gate(net.join("g"), (type) => !hold || !isProof(type));
+    const said: string[] = [];
+    const g = guest("g", {
+      transport: line.transport,
+      onChat: ({ text }) => {
+        said.push(text);
+        g.dispose();
+      },
+    });
+    await until(() => g.state?.players.length === 2);
+    hold = true;
+    net.disconnect("h");
+    await until(() => g.hostAway);
+    net.reconnect("h");
+    await until(() => line.held.length > 0);
+    h.chat("잠깐만요");
+    h.setSettings({ timeLimitSec: 90 });
+    await cryptoIdle();
+    line.release();
+    await cryptoIdle();
+    expect(said).toEqual(["잠깐만요"]);
+    expect(g.state?.settings.timeLimitSec).toBe(SETTINGS.timeLimitSec);
+  });
+
   it("확인하는 사이 다음 판이 시작해도 앞 판의 결과를 남기고 다음 판에 든다", async () => {
     const { back, g, line, until } = await hostBackUnproved(true);
     solve(g);
@@ -769,13 +708,7 @@ describe("방장을 확인하기 전에 오가는 것", () => {
 });
 
 describe("참가자 기기의 지문", () => {
-  const prints = (room: CubeRoom) =>
-    Object.fromEntries(
-      room.state?.players.map(({ device, cert }) => [
-        device,
-        cert?.device === device ? cert.print : undefined,
-      ]) ?? [],
-    );
+  const prints = printsOf;
 
   it("방장이 확정한 지문을 모두에게 알리고, 손님이 새로 고치면 새 기기의 지문으로 바꾼다", async () => {
     const { host, guest, until, leave } = openRoom();
@@ -872,7 +805,7 @@ describe("참가자 기기의 지문", () => {
     const { net, host, guest, until } = openRoom();
     net.manyCertificates.add("g");
     const h = host("h");
-    const g = guest("g");
+    const g = guest("g", { transport: oldGuest(net.join("g")) });
     const n = guest("n");
     const all = [h, g, n];
     await until(() => all.every((r) => r.state?.players.length === 3));
