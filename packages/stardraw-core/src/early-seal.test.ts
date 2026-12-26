@@ -7,6 +7,7 @@ import {
   type EarlySealCommit,
   earlySealDeadline,
   earlySealItems,
+  FOCUS_API_CALLS,
   focusRounds,
   type GitHubWitness,
   githubWitness,
@@ -18,6 +19,7 @@ import {
 import { type PublicSealFile, voidRoundsItem } from "./public-ledger";
 import type { RoundRecord } from "./record";
 import { sealDigest } from "./round";
+import { roundList } from "./round-list";
 import { roundTimes, type Schedule } from "./schedule";
 import { FakeTsa } from "./testing";
 import { sealImprint, type TsaProof } from "./tsa";
@@ -196,6 +198,85 @@ describe("정식 유효 회차", () => {
     const [, activity] = await check(rounds, w);
     expect(activity.status).toBe("fail");
     expect(activity.detail).toMatch(/^trial: 강제 push /);
+  });
+
+  it("강제 push·브랜치 삭제 기록을 다 받지 못했으면 건너뜀이고, 늦은 push가 있으면 주의가 먼저다", async () => {
+    const w = new FakeWitness();
+    w.timely(rounds[2] as RoundRecord);
+    w.timely(rounds[3] as RoundRecord);
+    w.rewritten = UNKNOWN;
+    expect((await check(rounds, w))[1]).toMatchObject({
+      status: "skip",
+      detail: "push 시각 2회차 확인 / 강제 push·브랜치 삭제 확인 못 함",
+    });
+    w.pushes.set("c4", deadlineOf(4) + 1);
+    const [, late] = await check(rounds, w);
+    expect(late.status).toBe("warn");
+    expect(late.detail).toMatch(
+      /^4회: 활동 기록의 push 시각.* \/ 강제 push·브랜치 삭제 확인 못 함$/,
+    );
+  });
+
+  it("검증 페이지의 요청 상한 안에서, 활동 기록이 아무리 길어도 고른 회차의 커밋 시각과 강제 push 기록을 모두 확인한다", async () => {
+    // 모두 입상 회차라 최근 12회차를 고른다. 최근 7회차의 push만 첫 쪽에 있고, 다음 쪽은 찾는 것 없이 이어진다
+    const live = Array.from({ length: 20 }, (_, i) =>
+      record(i + 3, false, true),
+    );
+    const picked = [...focusRounds(live)];
+    const recent = picked.slice(-7).reverse();
+    const seconds = (at: number) => new Date(at * 1000).toISOString();
+    const asked: string[] = [];
+    const api = "https://api.github.com/repos/ybbarng/stardraw-ledger";
+    const witness = githubWitness({
+      repo: "ybbarng/stardraw-ledger",
+      ledger: "0123456789abcdef",
+      maxApiCalls: FOCUS_API_CALLS,
+      rawFetch: (async (input: string | URL | Request) => {
+        const url = decodeURIComponent(String(input));
+        const round = Number(/early-seals\/(\d+)\.json/.exec(url)?.[1] ?? 0);
+        if (url.startsWith("https://raw."))
+          return new Response(text(sealOf(record(round, false, true))));
+        asked.push(url.replace(api, ""));
+        if (url.includes("/commits?"))
+          return Response.json([
+            {
+              sha: `c${round}`,
+              commit: { committer: { date: seconds(closesOf(round) + 3) } },
+            },
+          ]);
+        if (url.includes("activity_type=")) return Response.json([]);
+        const rows = url.startsWith(api) ? recent : [];
+        return new Response(
+          JSON.stringify(
+            rows.map((r) => ({
+              ref: "refs/heads/main",
+              activity_type: "push",
+              after: `c${r}`,
+              timestamp: seconds(closesOf(r) + 4),
+            })),
+          ),
+          {
+            headers: {
+              link: `<https://api.github.com/repositories/1/activity?after=CUR>; rel="next"`,
+            },
+          },
+        );
+      }) as typeof fetch,
+    });
+    const [copy, activity] = await earlySealItems(
+      live,
+      live.map((r) => sealOf(r)),
+      SCHEDULE,
+      { witness, archive: witness, scope: "focus", now: closesOf(22) + 7200 },
+    );
+    expect(asked).toHaveLength(FOCUS_API_CALLS);
+    expect(asked.filter((u) => u.startsWith("/commits?"))).toHaveLength(12);
+    expect(copy.status).toBe("pass");
+    expect(copy.detail).toContain("커밋 시각 12회차 확인");
+    expect(activity).toMatchObject({
+      status: "pass",
+      detail: `push 시각 7회차 확인 / 강제 push·브랜치 삭제 없음 / push 시각 확인 못 함: ${roundList(picked.slice(0, 5))}`,
+    });
   });
 
   it("받지 못한 것은 확인 못 함으로 적고 실패로 보지 않는다(방금 닫힌 회차의 사본도)", async () => {

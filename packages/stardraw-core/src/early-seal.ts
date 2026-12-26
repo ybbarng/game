@@ -379,7 +379,7 @@ export interface EarlySealCheckOptions {
  * 정식 유효 회차의 관측 전 사본(docs/36 11-51): 사본이 없거나·봉인 파일과 다르거나·커밋 시각이 기한보다 늦으면 실패.
  * 그 커밋의 활동 기록 push 시각이 늦거나 기록에 없으면 주의, main·trial의 강제 push·브랜치 삭제는 실패.
  * 무효 회차는 「무효 회차」 항목(voidRoundsItem)이 본다. 받지 못한 회차는 「확인 못 함」으로 적고 실패로 보지 않는다.
- * 사본이나 커밋 시각을 한 회차도 보지 못했으면 통과가 아니라 건너뜀이다
+ * 사본이나 커밋 시각을 한 회차도 보지 못했거나, 강제 push·브랜치 삭제 기록을 다 받지 못했으면 통과가 아니라 건너뜀이다
  */
 export async function earlySealItems(
   records: readonly RoundRecord[],
@@ -404,6 +404,9 @@ export async function earlySealItems(
   const pastUnknown: number[] = [];
   /** 올린 뒤에 고치거나 지운 기록이 있는 사본 */
   const edited: number[] = [];
+  /** 커밋 시각이 기한 안인 회차. push 시각을 물을 것 */
+  const timely: { round: number; commit: EarlySealCommit; deadline: number }[] =
+    [];
   let copies = 0;
   let timed = 0;
   let pushed = 0;
@@ -460,6 +463,12 @@ export async function earlySealItems(
       continue;
     }
     timed++;
+    timely.push({ round, commit, deadline });
+  }
+  // 활동 기록은 옛 회차일수록 여러 쪽을 거슬러 받아야 한다. 요청 상한이 있어도 모든 회차의 커밋 시각과
+  // 강제 push·브랜치 삭제 기록을 다 볼 수 있게, push 시각은 마지막에 묻는다
+  const rewrites = await witness.rewrites();
+  for (const { round, commit, deadline } of timely) {
     const at = await witness.pushedAt(commit);
     if (at === UNKNOWN) pushUnknown.push(round);
     else if (at === null)
@@ -470,7 +479,6 @@ export async function earlySealItems(
       );
     else pushed++;
   }
-  const rewrites = await witness.rewrites();
 
   const unknownText = (label: string, rounds: number[]) =>
     rounds.length > 0 ? [`${label} 확인 못 함: ${roundList(rounds)}`] : [];
@@ -548,20 +556,15 @@ export async function earlySealItems(
       [
         ...warns,
         "활동 기록에는 서명이 없고 늦게 기록된 사례가 있어 실패로 보지 않습니다.",
+        ...(rewrites === UNKNOWN ? ["강제 push·브랜치 삭제 확인 못 함"] : []),
       ].join(" / "),
-    );
-  else if (rewrites === UNKNOWN && pushed === 0)
-    activityItem = item(
-      "github-activity",
-      ACTIVITY_LABEL,
-      "skip",
-      "활동 기록을 받지 못했습니다(확인 못 함)",
     );
   else
     activityItem = item(
       "github-activity",
       ACTIVITY_LABEL,
-      "pass",
+      // 강제 push·브랜치 삭제 기록을 다 받지 못했으면 이 항목을 확인한 것이 아니다
+      rewrites === UNKNOWN ? "skip" : "pass",
       [
         live.length === 0
           ? "정식 회차가 아직 없습니다"
