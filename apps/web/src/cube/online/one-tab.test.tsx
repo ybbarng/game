@@ -135,6 +135,27 @@ describe("큐브 대결 방 화면", () => {
     expect(players()).toHaveLength(2);
   });
 
+  it.each([
+    ["남기면 연 방으로 적어", false, ROOM],
+    ["남기지 못하면 적지 않아, 새로 고칠 때 새 방을 만들게", true, null],
+  ])("방 열쇠를 %s 둔다", async (_, full, hosting) => {
+    const { hold } = await openedBefore();
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      name,
+      value,
+    ) {
+      if (full && name.startsWith("cube.online.key."))
+        throw new DOMException("가득 참", "QuotaExceededError");
+      setItem.call(this, name, value);
+    });
+    hold.release();
+    render(<CubeOnlineApp />);
+    await until(() => phase() === "lobby", "대기실");
+    expect(sessionStorage.getItem("cube.online.hosting")).toBe(hosting);
+  });
+
   it("다른 탭에서 더 나아간 방은 그 탭이 닫힌 뒤에도 열지 않는다", async () => {
     const { room, hold } = await openedBefore();
     const mine = Object.entries({ ...sessionStorage });

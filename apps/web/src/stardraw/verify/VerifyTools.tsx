@@ -22,7 +22,10 @@ import { WARN_BOX } from "./warn-box";
 
 /** 서버 주소가 있으면 서버 장부, 없으면 이 기기의 연습 장부를 검사한다 */
 async function runCheck(
-  options: Pick<CheckOptions, "powSample" | "onRound"> = {},
+  options: Pick<
+    CheckOptions,
+    "powSample" | "onProgress" | "onRound" | "onItem"
+  > = {},
 ) {
   if (SERVER_API) return checkServerLedger(options);
   const practice = getServices(GAME_NS).practice;
@@ -129,15 +132,16 @@ const STATUS_TEXT: Record<CheckStatus, string> = {
   warn: "주의",
 };
 
+/** 「1,234 / 4,135」 */
+const countOf = (done: number, total: number) =>
+  `${done.toLocaleString("ko-KR")} / ${total.toLocaleString("ko-KR")}`;
+
 /** 「장부 전체 검사」와 콘솔 함수 `stardraw.verify()`·`stardraw.vectors()` */
 export function LedgerCheck() {
   const [result, setResult] = useState<LedgerCheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<{
-    done: number;
-    total: number;
-  } | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
 
   useEffect(() => {
     const api = {
@@ -172,7 +176,15 @@ export function LedgerCheck() {
     try {
       setResult(
         await runCheck({
-          onRound: (done, total) => setProgress({ done, total }),
+          onProgress: (done, total) =>
+            setProgress(`받는 중 ${countOf(done, total)}`),
+          onRound: (done, total) => setProgress(`${countOf(done, total)}회차`),
+          onItem: (name, done, total) =>
+            setProgress(
+              done === undefined || total === undefined
+                ? name
+                : `${name} ${countOf(done, total)}`,
+            ),
         }),
       );
     } catch (err) {
@@ -215,8 +227,7 @@ export function LedgerCheck() {
             data-check-progress
             className="whitespace-nowrap text-sm text-white/80 tabular-nums"
           >
-            {progress.done.toLocaleString("ko-KR")} /{" "}
-            {progress.total.toLocaleString("ko-KR")}회차
+            {progress}
           </span>
         )}
       </div>

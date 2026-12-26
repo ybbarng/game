@@ -255,9 +255,13 @@ export function CubeOnlineApp() {
       }
       holdRef.current = hold;
       setSeatTaken(false);
+      const { kept, ...hostKey } = isHost
+        ? await roomKey(roomCode)
+        : { kept: true };
+      if (left.current) return;
       if (seat) rememberJoined(roomCode);
-      else rememberHosting(roomCode);
-      const hostKey = isHost ? await roomKey(roomCode) : {};
+      else if (kept) rememberHosting(roomCode);
+      else forgetHosting();
       const transport = await connect(roomCode, isHost);
       if (left.current) return transport.leave();
       transportRef.current = transport;
