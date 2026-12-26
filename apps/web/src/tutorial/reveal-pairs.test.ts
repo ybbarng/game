@@ -22,6 +22,7 @@ import {
   type RevealId,
   type RevealPair,
   revealed,
+  secondTurn as startOfSecondTurn,
 } from "./reveal-pairs-suite";
 
 /**
@@ -153,6 +154,17 @@ describe("알린 판과 숨긴 판의 비교를 말하는 쪽", () => {
     expect(page.table?.caption).toContain(
       `공약 13으로 ${2 * REVEAL_PAIRS.rounds}판씩`,
     );
+  });
+
+  it("알린 때와 뺀 판을 재는 법대로 말한다", () => {
+    const [seed] = A.pairs.mighty[0] as RevealPair;
+    const { round } = startOfSecondTurn("mighty", seed) as MatchState;
+    expect(round.trickIndex).toBe(1);
+    expect(round.hands[round.friend as number]).toContain("SA");
+    expect(text).toContain("둘째 턴을 시작할 때 프렌드가 누구인지 모두에게");
+    expect(text).toContain("프렌드 카드는 두 번 모두 프렌드의 손에 그대로");
+    expect(page.table?.caption).toContain("여당이 한 판에 얻은");
+    expect(page.table?.caption).toContain("첫 턴에 나온 판은 뺐어요");
   });
 
   it("뚜렷한 차이가 없다는 말은, 어느 카드도 두 묶음이 함께 표준 오차의 세 배를 넘지 않아 할 수 있다", () => {
