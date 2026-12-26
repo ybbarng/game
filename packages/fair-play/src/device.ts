@@ -210,6 +210,8 @@ interface DealCtx {
   /** 진행 중인 사슬 */
   round: number;
   pool: number[] | null;
+  /** 처음 나눌 때 내가 받은 자리. 카드를 넘겨도 남는다 */
+  dealtToMe: Set<number>;
   /** 내가 이미 공개한 자리 */
   published: Set<number>;
   /** 내가 연 카드 */
@@ -524,6 +526,7 @@ export class FairDevice {
       split: false,
       round: 0,
       pool: null,
+      dealtToMe: new Set(),
       published: new Set(),
       mine: new Map(),
       initial: [...cards],
@@ -583,6 +586,7 @@ export class FairDevice {
     const ctx = this.deals.get(deal);
     if (!ctx) return;
     for (const [slot, first] of owners) {
+      if (first === this.id) ctx.dealtToMe.add(slot);
       // 새로고침하기 전에 넘겨받은 자리(하트)는 처음 나눈 사람이 아니라 내 것이다. 되돌리면 그 카드를 다시 열지 않는다.
       const device = ctx.handed.has(slot) ? this.id : first;
       const before = ctx.owners.get(slot);
@@ -1564,6 +1568,8 @@ export class FairDevice {
     for (const [slot, device] of ctx.owners) {
       if (slot >= ctx.ledger.deck.length) continue;
       if (device === this.id || ctx.published.has(slot)) continue;
+      // 나눠 줄 때 내가 받은 자리다. 하트에서 남에게 넘겨도 내 열쇠는 받는 사람에게만 준다(`handover`).
+      if (ctx.dealtToMe.has(slot)) continue;
       // 하트에서 넘겨받은 자리는 이제 내 자리다. 새로고침 뒤 처음 나눈 주인으로 다시 처리해도 내 열쇠는 이미 냈다.
       if (ctx.party.mySlots.has(slot)) continue;
       mine.push([slot, ctx.party.revealKey(slot, "deal")]);

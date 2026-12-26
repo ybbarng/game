@@ -1,6 +1,6 @@
 "use client";
 
-import { summarizeOwn } from "@/stats/own-play";
+import { measured, summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -31,8 +31,8 @@ export function YutStats({ book }: { book: StatsBook }) {
         />
         <StatTile
           label="한 판에 잡은 말"
-          value={s.averageCaptures.toFixed(1)}
-          sub={`잡힌 말 ${s.averageCaptured.toFixed(1)}`}
+          value={measured(s.own, s.averageCaptures.toFixed(1))}
+          sub={`잡힌 말 ${measured(s.own, s.averageCaptured.toFixed(1))}`}
         />
         <StatTile
           label="윷 비율"

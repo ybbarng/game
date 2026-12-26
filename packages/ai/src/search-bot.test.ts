@@ -4,7 +4,9 @@ import {
   createRng,
   createScenario,
   deckFor,
+  type FriendDeclaration,
   fullDeck,
+  type MatchState,
   presetRules,
   RULE_PRESETS,
   step,
@@ -13,11 +15,13 @@ import {
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
+import { friendCardExcluded, friendCardHolder } from "./belief";
 import { heuristicBot } from "./heuristic-bot";
 import { CAREFUL } from "./persona";
 import {
   createSearchBot,
   evaluatePlays,
+  handGuesser,
   inferFromPlays,
   sampleHands,
   searchBot,
@@ -140,6 +144,166 @@ describe("남의 손패 추측", () => {
         [...hands.values()].flat().sort((a, b) => a.localeCompare(b)),
       ).toEqual([...pool].sort((a, b) => a.localeCompare(b)));
     }
+  });
+});
+
+/** 차례대로 카드를 낸다 */
+function playAll(state: MatchState, cards: readonly Card[]) {
+  let current = state;
+  for (const card of cards) {
+    const seat = current.round.turn as number;
+    const result = step(current, seat, { type: "play", card });
+    if (!result.ok) throw new Error(`${card}: ${result.error}`);
+    current = result.state;
+  }
+  return current;
+}
+
+describe("프렌드 카드보다 먼저 드러난 프렌드", () => {
+  const FRIEND = 1;
+  /**
+   * 첫 턴에 마이티를 못 내고, 프렌드가 점수를 따면 드러나는 규칙. 기루다 ♠에 마이티 ◆A가 프렌드 카드다.
+   * ◆ 선에 1번이 ♠10으로 간을 쳐 드러났다. ◆로는 ◆A만 쥐어 따라 내지 않았으니, 낸 카드만 보면 ◆가 떨어진 것 같다
+   */
+  function revealedScene(
+    preset: "standard5" | "standard6",
+    friend: FriendDeclaration = { kind: "card", card: "DA" },
+  ) {
+    const rules = {
+      ...presetRules(preset),
+      revealFriendOnScore: true,
+      mightyInFirstTrick: false,
+    };
+    const hands: Card[][] = [
+      ["D2", "C4", "H2"],
+      ["S10", "DA", "C9"],
+      ["D3", "C6", "H3"],
+      ["DK", "C7", "H4"],
+      ["D5", "C8", "H5"],
+      ["D6", "C10", "H6"],
+    ];
+    return playAll(
+      createScenario({
+        rules,
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "S", score: 13 },
+        friend,
+        trickIndex: 0,
+        hands: hands.slice(0, rules.playerCount),
+      }),
+      (["D2", "S10", "D3", "DK", "D5", "D6"] as const).slice(
+        0,
+        rules.playerCount,
+      ),
+    );
+  }
+
+  it.each(["standard5", "standard6"] as const)(
+    "%s: 주공과 야당은 추측할 때마다 그 카드를 프렌드 손에 두고, 손의 장수를 맞춘다",
+    (preset) => {
+      const state = revealedScene(preset);
+      expect(state.round.friendRevealed).toBe(true);
+      for (const seat of [0, 2]) {
+        const view = viewOf(state, seat);
+        const guess = handGuesser(view, CAREFUL);
+        const rng = createRng(seat);
+        for (let i = 0; i < 20; i++) {
+          const hands = guess(rng);
+          expect(hands.get(FRIEND)).toContain("DA");
+          expect([...hands.values()].flat().sort()).toEqual(
+            [...new Set([...hands.values()].flat())].sort(),
+          );
+          for (const s of view.players)
+            if (s !== seat) expect(hands.get(s)).toHaveLength(2);
+        }
+      }
+    },
+  );
+
+  it("프렌드 자신은 제 손에 있으니 따로 두지 않는다", () => {
+    expect(friendCardHolder(viewOf(revealedScene("standard5"), FRIEND))).toBe(
+      null,
+    );
+  });
+
+  it("지금 턴이든 끝난 턴이든 그 카드가 나왔으면 아무 손에도 두지 않는다", () => {
+    const led = playAll(revealedScene("standard5"), ["DA"]);
+    expect(friendCardHolder(viewOf(led, 0))).toBe(null);
+    const done = playAll(led, ["H3", "H4", "H5", "H2"]);
+    expect(done.round.tricks).toHaveLength(2);
+    expect(friendCardHolder(viewOf(done, 0))).toBe(null);
+  });
+
+  it.each([
+    ["첫 턴 프렌드", { kind: "firstTrick" }],
+    ["사람으로 부른 프렌드", { kind: "player", seat: FRIEND }],
+  ] as const)("%s는 어떤 카드를 쥐었는지 모른다", (_name, friend) => {
+    const view = viewOf(revealedScene("standard5", friend), 0);
+    expect([view.friend, view.friendRevealed]).toEqual([FRIEND, true]);
+    expect(friendCardHolder(view)).toBe(null);
+  });
+});
+
+describe("점수를 땄는데 드러나지 않은 사람", () => {
+  /**
+   * 기루다 ♠에 마이티 ◆A가 프렌드 카드이고 1번이 쥐었다. 3번은 ♣K로 점수가 든 턴을, 4번은 ♥8로 점수가 없는 턴을 이겼다.
+   * 주공은 0번이다
+   */
+  function scoredScene(
+    revealFriendOnScore: boolean,
+    friend: FriendDeclaration = { kind: "card", card: "DA" },
+  ) {
+    return playAll(
+      createScenario({
+        rules: { ...presetRules("standard5"), revealFriendOnScore },
+        phase: "play",
+        declarer: 0,
+        goal: { kiruda: "S", score: 13 },
+        friend,
+        trickIndex: 0,
+        hands: [
+          ["C4", "H2", "D2"],
+          ["C2", "H3", "DA"],
+          ["C3", "H6", "D3"],
+          ["CK", "H4", "D4"],
+          ["C5", "H8", "DK"],
+        ],
+      }),
+      ["C4", "C2", "C3", "CK", "C5", "H4", "H8", "H2", "H3", "H6"],
+    );
+  }
+  const barred = (state: MatchState, card: Card = "DA") => {
+    const view = viewOf(state, 2);
+    return view.players.filter((s) => friendCardExcluded(view, s, card));
+  };
+
+  it("프렌드가 점수를 따면 드러나는 규칙에서는 프렌드 카드가 없다. 점수 없는 턴을 이긴 사람에게는 있을 수 있다", () => {
+    const state = scoredScene(true);
+    expect(state.round.tricks.map((t) => t.winner)).toEqual([3, 4]);
+    expect(state.round.friendRevealed).toBe(false);
+    expect(barred(state)).toEqual([0, 3]);
+  });
+
+  it("아직 끝나지 않은 턴은 세지 않는다", () => {
+    expect(barred(playAll(scoredScene(true), ["DK", "D2"]))).toEqual([0, 3]);
+  });
+
+  it("드러나지 않는 규칙이거나, 다른 카드이거나, 카드로 부르지 않았으면 그렇게 볼 수 없다", () => {
+    expect(barred(scoredScene(false))).toEqual([0]);
+    expect(barred(scoredScene(true), "HA")).toEqual([]);
+    expect(barred(scoredScene(true, { kind: "player", seat: 1 }))).toEqual([]);
+  });
+
+  it("고수가 추측한 손패에서도 그 사람에게는 가지 않고, 점수 없는 턴을 이긴 사람에게는 간다", () => {
+    const guess = handGuesser(viewOf(scoredScene(true), 2), CAREFUL);
+    const rng = createRng(1);
+    const holders = new Set<number>();
+    for (let i = 0; i < 300; i++)
+      for (const [seat, cards] of guess(rng))
+        if (cards.includes("DA")) holders.add(seat);
+    expect(holders).not.toContain(3);
+    expect(holders).toContain(4);
   });
 });
 

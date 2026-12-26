@@ -1,7 +1,7 @@
 "use client";
 
 import { minusOnly } from "@/lib/signed";
-import { summarizeOwn } from "@/stats/own-play";
+import { measured, summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -14,7 +14,8 @@ export function NyrongppongStats({ book }: { book: StatsBook }) {
     "wins",
     "recent",
   ]);
-  if (s.rounds === 0) return <Card title="아직 기록이 없어요" />;
+  if (s.rounds === 0 && s.games === 0)
+    return <Card title="아직 기록이 없어요" />;
   return (
     <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -28,10 +29,13 @@ export function NyrongppongStats({ book }: { book: StatsBook }) {
           value={pct(s.gameWins, s.games)}
           sub={`${s.games}게임 가운데 ${s.gameWins}번`}
         />
-        <StatTile label="판 평균 점수" value={minusOnly(s.averageScore)} />
+        <StatTile
+          label="판 평균 점수"
+          value={measured(s.own, minusOnly(s.averageScore))}
+        />
         <StatTile
           label="판 평균 뽕"
-          value={s.averagePpongs.toFixed(1)}
+          value={measured(s.own, s.averagePpongs.toFixed(1))}
           sub={`바가지 ${s.bagaji}번`}
         />
       </div>
