@@ -24,12 +24,12 @@ const LOG: OnecardLogged<ToyAction>[] = [
 const DRAWN: StepPromise = { at: 1, seat: 1, action: { type: "draw", n: 1 } };
 
 /** 1번이 먹은 카드를 `by`에 쓴다며 열었다 */
-const checked = (by?: StepPromise) =>
+const checked = (by?: StepPromise, log = LOG) =>
   checkOnecardReplay(
     TOY_SPEC,
     null,
     0,
-    LOG,
+    log,
     new Map([[1, DEAL]]),
     {
       of: () => [{ deal: 0, slot: 0, global: 0, to: 1, ...(by ? { by } : {}) }],
@@ -46,6 +46,17 @@ it("말한 걸음 그대로 뒀으면 문제없다", () => {
 
 it("어떤 걸음에 쓰는지 말하지 않은 예전 화면의 방장은 짚지 않고, 확인하지 못했다고 한다", () => {
   expect(checked()).toMatchObject({ ok: true, unchecked: DECK_STEP_UNKNOWN });
+});
+
+it("기록의 자리는 기록 순서로 센다", () => {
+  const numbered = LOG.map((entry) => ({ ...entry, at: 0 }));
+  expect(checked({ ...DRAWN, at: 0 }, numbered)).toMatchObject({
+    ok: false,
+    index: 1,
+    seat: 0,
+    reason: DECK_STEP_CHANGED,
+  });
+  expect(checked(DRAWN, numbered)).toMatchObject({ ok: true, upTo: 2 });
 });
 
 it.each([

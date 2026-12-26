@@ -981,7 +981,7 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
         return "방장이 다시 섞을 카드를 버린 더미와 다르게 알렸어요.";
       return drawProblem(events, step);
     };
-    const made = { at: index, ...entry };
+    const made = { at: index, seat: entry.seat, action: entry.action };
     const { promised } = options;
     if (promised?.at === index && isRetired(after)) {
       // 약속한 걸음에 쓸 더미를 연 뒤 열쇠를 기다리다 그만뒀다. 그 걸음이 쓰는 만큼만 연 것인지 본다.
