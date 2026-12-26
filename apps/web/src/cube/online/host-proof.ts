@@ -1,6 +1,7 @@
 import type { Clock } from "@game/fair-play";
 
 import { type HostIdentity, verifyHostProof } from "@/net/identity";
+import { MAX_HELD, MAX_HELD_CHARS } from "@/net/same-device";
 import {
   connectionFingerprints,
   randomId,
@@ -122,21 +123,21 @@ export class HostAnswers {
   }
 }
 
-interface Link<State> {
+interface Link {
   /** 이 연결에 보냈고 아직 답을 확인하지 않은 값. 늦게 온 앞 값의 증명도 같은 연결의 것이라 받는다 */
   nonces: Set<string>;
   tries: number;
   proved: boolean;
   /** 다시 보낼 예약을 거둔다 */
   stop?: () => void;
-  /** 확인하기 전에 온 것. 방 상태는 가장 새것 하나, 자리 거절은 따로 맡는다 */
-  state?: State;
-  refused?: boolean;
+  /** 확인하기 전에 온 방 상태, 자리 거절, 대결 메시지, 채팅을 전하는 일. 온 차례대로 둔다 */
+  held: (() => void)[];
+  chars: number;
 }
 
 /** 손님: 지금 이어진 연결마다 방장 증명을 확인하고, 확인하기 전에 온 것을 맡아 둔다 */
-export class HostProofs<State extends { v: number }> {
-  private readonly links = new Map<string, Link<State>>();
+export class HostProofs {
+  private readonly links = new Map<string, Link>();
 
   constructor(
     private readonly init: {
@@ -153,7 +154,13 @@ export class HostProofs<State extends { v: number }> {
   /** 새 연결이다. 앞 연결에서 확인한 것과 맡은 것은 버린다. 이 연결에 보낼 값을 준다 */
   open(peer: string): string {
     this.close(peer);
-    const link: Link<State> = { nonces: new Set(), tries: 0, proved: false };
+    const link: Link = {
+      nonces: new Set(),
+      tries: 0,
+      proved: false,
+      held: [],
+      chars: 0,
+    };
     this.links.set(peer, link);
     return this.issue(peer, link);
   }
@@ -168,7 +175,7 @@ export class HostProofs<State extends { v: number }> {
   }
 
   /** 새 값을 정하고, 확인하지 못한 채 시간이 지나면 다시 보낼 예약을 한다 */
-  private issue(peer: string, link: Link<State>): string {
+  private issue(peer: string, link: Link): string {
     const nonce = randomId(NONCE_LENGTH);
     link.nonces.add(nonce);
     link.tries += 1;
@@ -183,24 +190,23 @@ export class HostProofs<State extends { v: number }> {
     return peer !== undefined && this.links.get(peer)?.proved === true;
   }
 
-  holdState(from: string, state: State): void {
+  /** 확인하기 전에 온 것을 맡는다. 넘치면 빠진 채 잇지 않고 연결을 닫는다 */
+  hold(from: string, chars: number, give: () => void): void {
     const link = this.links.get(from);
-    if (link && (!link.state || link.state.v < state.v)) link.state = state;
+    if (!link) return;
+    link.held.push(give);
+    link.chars += chars;
+    if (link.held.length <= MAX_HELD && link.chars <= MAX_HELD_CHARS) return;
+    this.close(from);
+    this.init.transport.cut?.(from);
   }
 
-  holdRefusal(from: string): void {
+  /** 맡아 둔 것을 온 차례대로 꺼낸다 */
+  take(from: string): (() => void)[] {
     const link = this.links.get(from);
-    if (link) link.refused = true;
-  }
-
-  /** 맡아 둔 것을 꺼낸다 */
-  take(from: string): { state?: State; refused?: boolean } {
-    const link = this.links.get(from);
-    if (!link) return {};
-    const { state, refused } = link;
-    delete link.state;
-    delete link.refused;
-    return { ...(state ? { state } : {}), ...(refused ? { refused } : {}) };
+    if (!link) return [];
+    link.chars = 0;
+    return link.held.splice(0);
   }
 
   receive(
