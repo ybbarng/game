@@ -37,6 +37,8 @@ export interface MatchHost<
   readonly seat: number;
   current(): View;
   submit(action: ActionT): SubmitResult;
+  /** 이 화면에서 했지만 아직 기록에 들어가지 않은 행동(고른 카드 그대로). 새로고침해도 남는다. 없으면 null */
+  sending?(): ActionT | null;
   /** 진행될 때마다 순서대로 받는다. 돌려준 함수로 그만 받는다 */
   subscribe(listener: (snapshot: Snapshot<View, Event>) => void): () => void;
 }

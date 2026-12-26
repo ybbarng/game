@@ -91,6 +91,13 @@ export interface LocalMatchOptions<
   ) => Promise<
     { ok: true; action: ActionT } | { ok: false; error: string; why?: "keys" }
   >;
+  /**
+   * 준비한 행동을 아직 넣지 않고 기다리나. 참이면 그대로 두었다가 `recheck`를 부를 때 다시 묻는다. 끝내거나 멈추면 더
+   * 기다리지 않는다
+   */
+  waits?: (state: State, seat: number, action: ActionT) => boolean;
+  /** 이 기기 사람의 행동을 넣지 않고 기다리기 시작했다: 새로고침에 대비해 남긴다 */
+  onWait?: () => void;
   /** 그 자리에 보낼 화면을 바꾼다. null이면 아직 보여 줄 수 없어 미룬다(`flushViews`) */
   revealView?: (seat: number, view: View) => View | null;
   /** 아직 보여 줄 수 없는 화면 대신 쓸 것(결정을 숨긴 화면). 없으면 마지막으로 보낸 화면 */
@@ -126,6 +133,15 @@ export interface ResumeState<State = MatchState, ActionT = Action> {
   waiting?: ActionT[];
   /** 준비하던 행동을 누가 넣었나(`LocalMatch.resumePrepared`). 준비하던 것이 없으면 두지 않는다 */
   preparing?: Preparing;
+  /** 이 기기 사람이 했지만 아직 넣지 않고 기다리던 행동(`LocalMatchOptions.waits`). 없으면 두지 않는다 */
+  parked?: Parked<ActionT>;
+}
+
+interface Parked<ActionT> {
+  /** 준비를 마친 행동 */
+  action: ActionT;
+  /** 화면에서 고른 그대로(카드 이름) */
+  picked: ActionT;
 }
 
 /** 준비 줄에 행동을 세운 쪽: 사람(false), 컴퓨터(true), 창 시간 끝, 컴퓨터 차례 밖 반응, 다시 섞기, 방장 기기 */
@@ -210,6 +226,9 @@ export class LocalMatch<
   private readonly preparing = new Map<number, string>();
   /** 지금 준비하는 행동을 넣은 쪽. 기록에 넣기 바로 전에 지운다 */
   private readying: Preparing | null = null;
+  /** 준비를 마쳤지만 넣지 않고 기다리는 행동(`LocalMatchOptions.waits`)과, 다시 볼 때 부를 것 */
+  private parked: { seat: number; action: ActionT; again: () => void } | null =
+    null;
   /** 아직 보여 줄 수 없어 미룬 화면(자리별) */
   private readonly held = new Map<number, Snapshot<View, Event>[]>();
   /** 자리별로 마지막에 보낸 화면 */
@@ -390,6 +409,7 @@ export class LocalMatch<
   /** 부정이 드러나 더 진행하지 않는다 */
   halt(reason: string): void {
     this.haltedReason = reason;
+    this.recheck();
     this.stopThinking();
     this.clearTimers();
   }
@@ -705,6 +725,37 @@ export class LocalMatch<
     return this.preparing.get(seat) === JSON.stringify(action);
   }
 
+  /** 이 기기 사람이 했지만 아직 기록에 들어가지 않은 행동. 없으면 null */
+  sending(): ActionT | null {
+    const action = this.preparing.get(this.seat);
+    return action === undefined ? null : (JSON.parse(action) as ActionT);
+  }
+
+  /** 기다리던 까닭이 바뀌었다: 넣지 않고 둔 행동을 넣어도 되는지 다시 본다 */
+  recheck(): void {
+    this.parked?.again();
+  }
+
+  /** 새로고침 전에 넣지 않고 기다리던 이 기기 사람의 행동을 다시 넣는다. `refresh`보다 먼저 부른다 */
+  resumeParked(): void {
+    const { parked } = this.options.resume ?? {};
+    if (!parked || this.haltedReason) return;
+    void this.enqueue(this.seat, parked.action, false);
+    this.preparing.set(this.seat, JSON.stringify(parked.picked));
+  }
+
+  /** 넣어도 될 때까지, 또는 대국을 끝내거나 멈출 때까지 기다린다 */
+  private async untilReady(seat: number, action: ActionT): Promise<void> {
+    const waits = () =>
+      this.haltedReason === null &&
+      this.options.waits?.(this.state, seat, action) === true;
+    while (waits())
+      await new Promise<void>((again) => {
+        this.parked = { seat, action, again };
+        if (seat === this.seat) this.options.onWait?.();
+      });
+  }
+
   /**
    * 새로고침 전에 준비하던 행동을 맨 먼저 다시 준비한다. 멘탈 포커 판에서 이 걸음으로 더미를 열거나 판을 끝낸다고 약속하고
    * 남의 열쇠를 받았으면 다른 걸음을 먼저 넣을 수 없다(`KitHostTable.promised`). `refresh`보다 먼저 부른다. 다시 섞기는
@@ -792,13 +843,19 @@ export class LocalMatch<
     const action = due?.action ?? queued;
     debug("준비 시작", seat);
     this.readying = { who, rng };
-    const prepared = await prepare(this.state, seat, action).catch(
+    let prepared = await prepare(this.state, seat, action).catch(
       (e): Awaited<ReturnType<typeof prepare>> => {
         if (!sent) throw e;
         return { ok: false, error: UNREADABLE_ACTION };
       },
     );
     this.readying = null;
+    if (prepared.ok) await this.untilReady(seat, prepared.action);
+    // 넣기 바로 전에 지운다. 기록에 든 뒤 남기는 것에는 없다.
+    if (this.parked) {
+      this.parked = null;
+      if (this.haltedReason) prepared = { ok: false, error: this.haltedReason };
+    }
     debug("준비 끝", seat, JSON.stringify(prepared).slice(0, 200));
     if (auto) this.autoQueued = false;
     if (this.ended) {
@@ -868,6 +925,7 @@ export class LocalMatch<
 
   /** 방장 새로고침에 대비해 남길 진행 */
   resumeState(): ResumeState<State, ActionT> {
+    const picked = this.sending();
     return {
       state: this.state,
       log: [...this.log],
@@ -878,6 +936,9 @@ export class LocalMatch<
         ? { waiting: [...this.hostWaiting].map((w) => w.action) }
         : {}),
       ...(this.readying && !this.ended ? { preparing: this.readying } : {}),
+      ...(this.parked?.seat === this.seat && !this.ended && picked
+        ? { parked: { action: this.parked.action, picked } }
+        : {}),
     };
   }
 
