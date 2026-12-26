@@ -67,17 +67,19 @@ describe("받는 행동의 크기", () => {
     },
   );
 
-  it("마이티: 받는 가장 큰 행동을 실은 물음도 물음 크기 안에 든다", () => {
+  it("마이티: 받는 가장 큰 행동을 실은 물음도 물음 크기보다 20자 넘게 작다", () => {
     const most = maxActionChars("mighty");
-    const by = { at: 99_999, seat: 6, action: actionOf(most) };
+    // 방장은 낸 카드에 덱 자리(`deckSlot`)를 붙여 약속에 싣는다(host-table.ts)
+    const action = { ...actionOf(most), deckSlot: 9_999 };
+    const by = { at: 99_999, seat: 6, action };
     const queries = [
       { kind: "friend", deal: 9_999, seat: 6, slot: 9_999 },
       { kind: "kill", deal: 9_999, card: "S10" },
     ];
-    for (const query of queries)
-      expect(JSON.stringify([query, by]).length).toBeLessThanOrEqual(
-        MAX_QUERY_CHARS,
-      );
+    const longest = Math.max(
+      ...queries.map((query) => JSON.stringify([query, by]).length),
+    );
+    expect(MAX_QUERY_CHARS - longest).toBeGreaterThanOrEqual(20);
   });
 
   it("정해 둔 크기까지 받고, 한 자라도 넘으면 받지 않는다", () => {
