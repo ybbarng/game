@@ -30,6 +30,7 @@ it("환영을 듣지 못한 사람은 새 자리에서 시작하고, 앞자리�
   const starting = resultOf(room.host.start());
   await until(() => b.seat !== null);
   // 앞자리의 비밀 값은 올 수 없다. 기다리는 시간이 지나면 시작한다.
+  await hostSeesAnswer(room, 1);
   await hostSeesAnswer(room, b.seat as number);
   room.clock.advance(1_000);
   expect(await starting).toBe("시작");
