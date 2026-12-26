@@ -140,7 +140,7 @@ export class MemoryNetwork {
 
   /** 시험: 이 아이디로 앞으로 쓰는 인증서. 정하지 않으면 아이디마다 하나다(기기는 페이지마다 하나를 쓴다) */
   readonly certificates = new Map<string, string>();
-  /** 시험: 페이지 인증서를 만들지 않는 아이디(예전 화면) */
+  /** 시험: 여러 인증서를 쓰는 화면의 아이디 */
   readonly manyCertificates = new Set<string>();
 
   private printOf(id: string): string {

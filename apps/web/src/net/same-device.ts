@@ -86,7 +86,7 @@ export function sameDevice(
     link.received.length = 0;
     dropSends(link);
     hide(peerId);
-    // 같은 아이디의 연결은 하나뿐이라, 닫아야 원래 기기가 이어질 수 있다.
+    // 다른 기기의 연결은 닫는다.
     inner.cut?.(peerId);
   };
 
@@ -102,10 +102,7 @@ export function sameDevice(
     }
   };
 
-  /**
-   * 이 연결에 정말 이 페이지의 인증서를 썼으면 그렇다고 말한다. 내 인증서의 지문을 물을 수 없는 브라우저는 두 연결에 쓴
-   * 지문이 같은 것을 본 뒤에 말한다
-   */
+  /** 이 연결에 쓴 인증서가 이 페이지의 것인지 확인한 뒤에 말한다 */
   const tellOne = () => {
     if (inner.ownPrint === undefined) return;
     for (const [peerId, link] of links) {

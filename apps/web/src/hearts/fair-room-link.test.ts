@@ -37,7 +37,7 @@ it.each([
     (net: MemoryNetwork) => net.reconnect("g1"),
   ],
   [
-    "예전 화면의 참가자가 모두와",
+    "여러 인증서를 쓰는 화면이 모두와",
     (net: MemoryNetwork) => net.disconnect("g1"),
     (net: MemoryNetwork) => {
       net.certificates.set("g1", "g1-next");
@@ -47,9 +47,9 @@ it.each([
   ],
 ] as [string, Link, Link, string[]?][])(
   "카드를 넘기는 사이 %s 끊겼다 이어져도 첫 턴이 끝나고, 아무도 의심받지 않는다",
-  async (_name, cut, back, old = []) => {
+  async (_name, cut, back, many = []) => {
     const net = new MemoryNetwork();
-    for (const id of old) net.manyCertificates.add(id);
+    for (const id of many) net.manyCertificates.add(id);
     const room = await setup(
       2,
       undefined,

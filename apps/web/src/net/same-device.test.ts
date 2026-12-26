@@ -220,7 +220,7 @@ it.each([
   },
 );
 
-it("제 인증서의 지문을 물을 수 없는 브라우저는 두 연결의 제 지문이 같은 것을 보고 말한다", async () => {
+it("제 인증서의 지문을 물을 수 없는 브라우저도 연결에 쓴 인증서를 확인한 뒤에 말한다", async () => {
   const { joinPeer } = pair({ ownPrint: null });
   const first = joinPeer("g1");
   await flush();

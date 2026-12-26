@@ -1474,7 +1474,7 @@ export class GuestRoom<
     this.transport.onPeerJoin((peerId) => {
       const thoughtLinked = this.peers.has(peerId);
       this.peers.add(peerId);
-      // 같은 아이디로 다른 기기가 이어졌으면 앞 기기의 말은 이 연결의 것이 아니다.
+      // 맡아 둔 말은 그 말을 한 연결의 것으로만 쓴다.
       if (this.heldBy.get(peerId) !== this.sameDevice.deviceOf(peerId))
         this.heldFromHost.delete(peerId);
       // 방장은 모르고 우리 둘 사이만 끊겼다 이어졌으면 대기실 정보가 바뀌지 않는다.
@@ -2900,7 +2900,7 @@ export class GuestRoom<
         const said = this.sameDevice.deviceOf(from);
         const stranger = this.seatOfPeer(from) === null;
         await this.rematching;
-        // 기다리는 사이 같은 아이디로 다른 기기가 이어졌으면 그 연결의 말이 아니다. 끊겼으면 받을 때 자리를 알던 것만 쓴다.
+        // 맡아 둔 말은 그 말을 한 연결의 것으로만 쓴다.
         const now = this.sameDevice.deviceOf(from);
         if (now === undefined ? said !== undefined && stranger : now !== said)
           return;
