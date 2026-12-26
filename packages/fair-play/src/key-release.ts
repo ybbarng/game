@@ -307,9 +307,16 @@ export class KeyReleases {
    * 수 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
    */
   addSome(round: number, screen: unknown): boolean {
+    const view = JSON.stringify(screen);
+    if (this.knows(view, round, false)) return true;
     const some = this.kept.filter((r) => !r.all).length;
-    return (
-      some < MAX_SOME && this.keep(JSON.stringify(screen), round, false, null)
+    return some < MAX_SOME && this.keep(view, round, false, null);
+  }
+
+  /** 이미 남긴 화면이다. 모두 낸 판은 처음 낸 때만 남긴다 */
+  private knows(view: string, round: number, all: boolean): boolean {
+    return this.kept.some(
+      (r) => r.round === round && (r.all || (!all && r.view === view)),
     );
   }
 
@@ -320,10 +327,7 @@ export class KeyReleases {
     end: EndPromise | null,
   ): true {
     // 모두 낸 판은 처음 낸 때만 남긴다. 그 뒤로는 더 낼 열쇠가 없다(새로고침하면 지난 걸음을 다시 처리한다).
-    const known = this.kept.some(
-      (r) => r.round === round && (r.all || (!all && r.view === view)),
-    );
-    if (known) return true;
+    if (this.knows(view, round, all)) return true;
     this.kept.push({ round, view, all, ...(end ? { end } : {}) });
     this.reach(view);
     this.onAdd();

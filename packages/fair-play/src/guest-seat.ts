@@ -551,6 +551,10 @@ export class FairGuestSeat {
     const asked = this.queries.get(id);
     if (!asked) return true;
     const { query, by } = asked;
+    // 같은 자리에서 같은 물음이면 앞서 남긴 것으로 다시 답한다
+    const same = JSON.stringify(query);
+    if (this.told.some((t) => t.at === at && JSON.stringify(t.query) === same))
+      return true;
     const here = this.told.filter((t) => t.at === at).length;
     if (here >= TOLD_AT_ONCE || JSON.stringify(query).length > MAX_QUERY_CHARS)
       return false;

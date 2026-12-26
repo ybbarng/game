@@ -217,6 +217,8 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     );
     expect(given.indexOf(false)).toBe(50);
     expect(kept.items).toHaveLength(50);
+    // 이미 남긴 화면이면 상한에 닿아도 낸다
+    expect(kept.addSome(1, { ...NEAR, turn: 0 })).toBe(true);
   });
 
   it("모두 낼 때 받은 약속은 그 뒤에 몇 장을 더 내도 남는다", () => {
