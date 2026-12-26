@@ -447,7 +447,7 @@ describe("풀이 글", () => {
     const rank = (card: string) =>
       RANKS.indexOf(card.slice(1).replace("10", "T"));
     const forced = new RegExp(
-      `(${PEOPLE_RE})[은는] (${CARD})[을를] 따라 내야 해서 더 높은 기루다`,
+      `(${PEOPLE_RE})[은는] (${CARD})[을를] 따라 내야 해서 (?:더 높은 기루다로 )?간을 치지 못`,
       "g",
     );
     const higher = new RegExp(
@@ -478,7 +478,7 @@ describe("풀이 글", () => {
           seen.higher++;
         }
       }
-    expect(seen).toEqual({ forced: 1, higher: 2 });
+    expect(seen).toEqual({ forced: 2, higher: 2 });
   });
 
   it("「뒤의 몇 턴」은 지금 턴 뒤에 남은 턴 수다", () => {
