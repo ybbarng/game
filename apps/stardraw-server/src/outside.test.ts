@@ -282,11 +282,14 @@ describe("공개 시각 인증(가짜 기관)", () => {
 
   it("기한(마감 3분 뒤)까지 못 받으면 무효로 닫고, drand보다 늦은 시각이면 무효다", async () => {
     let fake: FakeTsa | undefined;
+    const warnings: string[] = [];
     rig = await makeRig({
       rootLog: (_key, clock) => {
         fake = new FakeTsa("tsa-a", () => Math.floor(clock.now() / 1000));
         fake.status = 503;
-        return new TsaRootLog([fake.authority], 1, fake.fetch);
+        return new TsaRootLog([fake.authority], 1, fake.fetch, (message) =>
+          warnings.push(message),
+        );
       },
     });
     await rig.finish(1);
@@ -301,13 +304,12 @@ describe("공개 시각 인증(가짜 기관)", () => {
     await rig.finish(2);
     const r2 = readLedger(rig.dir).records[1] as RoundRecord;
     expect(r2.void).toBe(true);
-    // 쓸 수 없는 토큰은 싣지 않고, 까닭을 가려 적는다
+    // 쓸 수 없는 토큰은 싣지 않고, 까닭을 적는다
     expect(r2.rootLoggedAt).toBe(0);
     expect(rig.store.seal(2)?.log).toBeNull();
-    expect(rig.logs.filter((l) => l.includes("무효로 닫는다"))).toEqual([
-      "1회차 봉인 값을 기한 안에 로그에 올리지 못해 무효로 닫는다",
-      "2회차 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않고 무효로 닫는다",
-    ]);
+    expect(warnings.filter((w) => w.includes("쓰지 않는다"))).toContain(
+      "tsa-a 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않는다(마감 3600초 뒤)",
+    );
   });
 
   it("결과가 정해진 뒤에야 진행이 돌아도, 그 전에 한 곳에서 받아 둔 토큰으로 봉인하고 새로 묻지 않는다", async () => {
@@ -333,6 +335,66 @@ describe("공개 시각 인증(가짜 기관)", () => {
     expect(asked).toBe(2);
     expect(rig.store.seal(1)?.loggedAt).toBe(closesAt);
     expect(rig.store.record(1)?.void).toBe(false);
+  });
+
+  describe("기관의 시계가 서버보다 늦어 마감 전 시각이 찍히면", () => {
+    const { closesAt } = roundTimes(SCHEDULE, 1);
+    /** 두 기관의 시계를 옮기고(초) 마감부터 결과가 정해진 뒤까지 1초마다 진행한다. 물은 때(마감에서 몇 초 뒤)를 돌려준다 */
+    const close = async (shiftA: number, shiftB: number) => {
+      const asked: Record<string, number[]> = { "tsa-a": [], "tsa-b": [] };
+      const warnings: string[] = [];
+      const made = await makeRig({
+        rootLog: (_key, clock) => {
+          const now = () => Math.floor(clock.now() / 1000);
+          const a = new FakeTsa("tsa-a", now);
+          const b = new FakeTsa("tsa-b", now);
+          a.shift = shiftA;
+          b.shift = shiftB;
+          const inner = fetchBy(a, b);
+          return new TsaRootLog(
+            authorities(a, b),
+            2,
+            (input, init) => {
+              const name = new URL(String(input)).host.split(".")[0] as string;
+              asked[name]?.push(now() - closesAt);
+              return inner(input, init);
+            },
+            (message) => warnings.push(message),
+            () => clock.now(),
+          );
+        },
+      });
+      rig = made;
+      for (let t = closesAt; t <= drawTimeOf(1) + 30; t++) await made.at(t);
+      return { asked, warnings, made };
+    };
+
+    it("그 토큰은 버리고 그 기관에만 15초 뒤 다시 물어, 마감 뒤 시각으로 봉인한다", async () => {
+      const { asked, warnings, made } = await close(-20, 0);
+      expect(asked).toEqual({ "tsa-a": [0, 15, 30], "tsa-b": [0] });
+      expect(made.store.seal(1)?.loggedAt).toBe(closesAt);
+      expect(made.store.record(1)?.void).toBe(false);
+      expect(warnings[0]).toBe(
+        "tsa-a 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않는다(마감 20초 전)",
+      );
+    });
+
+    it("한 기관이 끝까지 마감 전 시각만 주면 기한 직전에 다른 기관의 토큰만으로 봉인한다", async () => {
+      const { made } = await close(-3600, 0);
+      expect(made.store.seal(1)).toMatchObject({
+        loggedAt: closesAt,
+        log: { tokens: [{ tsa: "tsa-b" }] },
+      });
+      expect(made.store.record(1)?.void).toBe(false);
+    });
+
+    it("두 기관 모두 끝까지 마감 전 시각만 주면 기한까지 15초마다 한 번씩만 묻고 봉인 시각 0으로 무효로 닫는다", async () => {
+      const { asked, made } = await close(-3600, -3600);
+      const every15 = Array.from({ length: 13 }, (_, i) => i * 15);
+      expect(asked).toEqual({ "tsa-a": every15, "tsa-b": every15 });
+      expect(made.store.seal(1)).toMatchObject({ loggedAt: 0, log: null });
+      expect(made.store.record(1)?.void).toBe(true);
+    });
   });
 });
 

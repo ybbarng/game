@@ -11,6 +11,7 @@ import {
   genesisAnchorCommitMessage,
   genesisAnchorFile,
   hashedRekordRequest,
+  isVoidRound,
   type RekorEntryProof,
   type RekorLog,
   rekorLogFor,
@@ -68,15 +69,16 @@ export interface LogResult {
   proof: unknown;
 }
 
+export interface LogOptions {
+  /** 기한이 거의 다 됐다(엔진이 알려 준다). 그때는 최소 수를 못 채워도 받은 만큼으로 봉인할 수 있다(D8) */
+  lastChance?: boolean;
+  /** 그 회차의 마감. 시각 인증은 마감과 결과 결정 사이의 토큰만 받는다(Rekor는 보지 않는다) */
+  closesAt?: number;
+}
+
 export interface RootLog {
-  /**
-   * 봉인 값을 올린다. 실패하면 null(기한 안이면 다시 시도).
-   * `lastChance`: 기한이 거의 다 됐다(엔진이 알려 준다). 그때는 최소 수를 못 채워도 받은 만큼으로 봉인할 수 있다(D8)
-   */
-  log(
-    digest: Uint8Array,
-    options?: { lastChance?: boolean },
-  ): Promise<LogResult | null>;
+  /** 봉인 값을 올린다. 실패하면 null(기한 안이면 다시 시도) */
+  log(digest: Uint8Array, options?: LogOptions): Promise<LogResult | null>;
   /** 바깥에 묻지 않고, 모자라서 들고만 있던 것으로 봉인한다. 들고 있는 것이 없으면 null */
   held(digest: Uint8Array): LogResult | null;
   /** 전에 받아 둔 증명이 이 봉인 값의 것이고, 적힌 시각까지 검사기의 유효 회차 기준을 지키는지 */
@@ -221,7 +223,7 @@ export class TsaRootLog implements RootLog {
 
   async log(
     digest: Uint8Array,
-    options: { lastChance?: boolean } = {},
+    { lastChance, closesAt }: LogOptions = {},
   ): Promise<LogResult | null> {
     const key = toHex(digest);
     const now = this.nowMs();
@@ -244,11 +246,22 @@ export class TsaRootLog implements RootLog {
     for (const a of due) state.asked.set(a.name, now);
     for (const t of await Promise.all(
       due.map((a) => this.ask(a, request, imprint)),
-    ))
-      if (t) state.got.set(t.tsa, t);
+    )) {
+      if (!t) continue;
+      // 마감과 결과 결정 사이의 시각만 쓴다. 아니면 못 받은 것으로 보고 다시 묻는다(docs/36 11-85)
+      if (closesAt !== undefined && isVoidRound(closesAt, t.genTime))
+        this.warn(
+          `${t.tsa} 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않는다(마감 ${
+            t.genTime < closesAt
+              ? `${closesAt - t.genTime}초 전`
+              : `${t.genTime - closesAt}초 뒤`
+          })`,
+        );
+      else state.got.set(t.tsa, t);
+    }
     const got = [...state.got.values()];
     const enough =
-      got.length >= this.minValid || (options.lastChance && got.length >= 1);
+      got.length >= this.minValid || (lastChance && got.length >= 1);
     if (!enough) {
       if (due.length > 0)
         this.warn(
