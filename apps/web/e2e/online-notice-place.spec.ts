@@ -111,14 +111,17 @@ const crowdedTags = (page: Page) =>
 
 /**
  * 마이티·하트: 맞은편 사람이 낸 카드가 놓이고 내가 낼 차례가 될 때까지 둔다. 내가 내지 않으면 그 카드들이 그대로 남는다.
- * 맞은편부터 내 앞자리까지 냈으면 낸 카드가 `players - 2`장 이상이다
+ * 맞은편부터 내 앞자리까지 냈으면 낸 카드가 `players - 2`장 이상이다. 친구들이 방장 바로 다음 두 자리라, 둘 가운데 하나가
+ * 턴을 먼저 내면 그렇게 된다. 마이티는 첫째 친구가 주공이 되어 첫 턴을 먼저 내고, 하트는 친구들이 턴을 가져가고 방장이 피한다
  */
 async function playUntilAcross(host: Page, friends: Page[], players: number) {
   await expect(async () => {
     const { myPlay, floor } = await coveredCards(host);
     if (myPlay && floor.length >= players - 2 && floor.length < players) return;
-    for (const page of friends) await step(page, false);
-    await step(host, true);
+    // 방장은 방금 본 바닥에서만 카드를 낸다. 그사이 친구 카드가 닿아 기다리던 때가 되면 지나치지 않는다
+    await step(host, false, { tricks: "avoid", play: myPlay });
+    for (const [i, page] of friends.entries())
+      await step(page, i === 0, { tricks: "take" });
     throw new Error(`낸 카드 ${floor.length}장`);
   }).toPass({ timeout: 60_000, intervals: [50] });
 }
