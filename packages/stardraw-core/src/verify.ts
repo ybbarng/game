@@ -1,3 +1,4 @@
+import type { AnchorMatch } from "./anchor";
 import {
   ByteWriter,
   compareBytes,
@@ -79,17 +80,17 @@ export interface VerifyOptions {
   rootLogVerifier?: (record: RoundRecord) => Promise<boolean>;
   /**
    * 회차 기록 해시가 바깥 앵커와 같은지(선택). anchor.ts `githubAnchorVerifier`.
-   * true 같음, false 다름(문제), null 앵커가 없음(skipped)
+   * 다르면 문제, 없거나 받지 못하면 skipped
    */
   anchorVerifier?: (
     record: RoundRecord,
     schedule: Schedule,
-  ) => Promise<boolean | null>;
+  ) => Promise<AnchorMatch>;
   /**
    * 처음 일정표가 바깥 앵커(main 브랜치의 genesis 파일)와 같은지(선택). anchor.ts `githubGenesisVerifier`.
-   * 장부는 다시 시작하지 않는다는 규칙의 확인이다. true 같음, false 다름(문제), null 없음(skipped)
+   * 장부는 다시 시작하지 않는다는 규칙의 확인이다. 다르면 문제, 없거나 받지 못하면 skipped
    */
-  genesisAnchorVerifier?: (genesis: Schedule) => Promise<boolean | null>;
+  genesisAnchorVerifier?: (genesis: Schedule) => Promise<AnchorMatch>;
   /** 패스키 서명을 받을 사이트·주소. 기본은 game.byb.kr */
   webauthnPolicy?: WebAuthnPolicy;
   /**
@@ -140,12 +141,25 @@ export interface LedgerProblem extends Problem {
 /** 봉인 시각 증거를 확인할 수단(`rootLogVerifier`)이 없어 건너뛴 줄의 글 */
 export const ROOT_LOG_SKIPPED = "머클 루트 로그 시각(확인 수단 없음)";
 
+export interface AnchorCounts {
+  /** 견준 수(같거나 다르거나) */
+  compared: number;
+  /** 앵커 저장소에 기록이 없는 것 */
+  missing: number[];
+  /** 앵커 저장소에서 받지 못한 것 */
+  unreachable: number[];
+}
+
 export interface VerifyReport {
   problems: LedgerProblem[];
   /** 확인하지 않은 항목(확인 수단이 없거나 표본 밖) */
   skipped: string[];
-  /** 앵커 저장소에 기록이 없던 수(처음 일정표와 회차 기록) */
-  anchorsMissing: number;
+  /** 처음 일정표가 규칙에 맞지 않아 거기서 끝났다. 나머지 항목은 하나도 보지 않았다 */
+  stopped: boolean;
+  /** 앵커 저장소와 견준 것(회차 번호, 처음 일정표는 0) */
+  anchors: AnchorCounts;
+  /** 응모권·등록을 지워 남긴 것만 본 회차(`partialRounds`) */
+  pruned: { rounds: number; tickets: number; registrations: number };
   /** 작업 증명을 검사하지 않은(표본 밖) 응모권 수 */
   powUnchecked: number;
   /** 마지막 기록 해시(다음 회차의 문제 값) */
@@ -176,6 +190,8 @@ export async function verifyLedger(
 ): Promise<VerifyReport> {
   const problems: LedgerProblem[] = [];
   const skipped: string[] = [];
+  const anchors: AnchorCounts = { compared: 0, missing: [], unreachable: [] };
+  const pruned = { rounds: 0, tickets: 0, registrations: 0 };
   const scheduleProblem = checkSchedule(genesis);
   if (scheduleProblem) {
     return {
@@ -187,7 +203,9 @@ export async function verifyLedger(
         },
       ],
       skipped,
-      anchorsMissing: 0,
+      stopped: true,
+      anchors,
+      pruned,
       powUnchecked: 0,
       head: new Uint8Array(32),
       schedule: genesis,
@@ -205,7 +223,6 @@ export async function verifyLedger(
   let head = genesisHash(genesis);
   let powChecked = 0;
   let powUnchecked = 0;
-  let anchorsMissing = 0;
   const keys: KeyRegistration[] = [];
   const keyByEntrant = new Set<string>();
   const keyByCredential = new Set<string>();
@@ -217,20 +234,28 @@ export async function verifyLedger(
   const used = new Map<string, Set<string>>();
   const overIssued = new Set<string>();
 
+  /** 앵커와 견준 결과를 세고, 견주지 못했으면 skipped에 까닭을 남긴다. 다르면 true */
+  const anchorDiffers = (round: number, what: string, match: AnchorMatch) => {
+    if (match === null) {
+      anchors.missing.push(round);
+      skipped.push(`${what}(기록 없음)`);
+    } else if (match === "unreachable") {
+      anchors.unreachable.push(round);
+      skipped.push(`${what}(받지 못함)`);
+    } else anchors.compared++;
+    return match === false;
+  };
+
   // 바깥 앵커의 처음 일정표(선택): 장부를 다시 시작하지 않았는지
   if (options.genesisAnchorVerifier) {
-    const same = await options.genesisAnchorVerifier(genesis);
-    if (same === false)
+    const match = await options.genesisAnchorVerifier(genesis);
+    if (anchorDiffers(0, "앵커의 처음 일정표", match))
       problems.push({
         round: 0,
         item: "anchor",
         message:
           "처음 일정표: 앵커 저장소의 장부와 다릅니다(장부를 다시 시작했습니다).",
       });
-    else if (same === null) {
-      anchorsMissing++;
-      skipped.push("앵커의 처음 일정표(기록 없음)");
-    }
   }
 
   for (let i = 0; i < records.length; i++) {
@@ -242,10 +267,14 @@ export async function verifyLedger(
       problems.push({ round, item, message });
     const { closesAt, entry } = roundTimes(schedule, round);
     const partial = options.partialRounds?.get(round);
-    if (partial)
+    if (partial) {
+      pruned.rounds++;
+      pruned.tickets += tickets.length;
+      pruned.registrations += registrations.length;
       skipped.push(
         `${round}회차: 지운 회차라 남긴 예측서 ${tickets.length}장·등록 ${registrations.length}개만 포함 증명으로 확인`,
       );
+    }
 
     if (record.v !== recordVersionFor(record.operations))
       fail(
@@ -576,20 +605,18 @@ export async function verifyLedger(
 
     // 7. 바깥 앵커(선택)
     if (options.anchorVerifier) {
-      const anchored = await options.anchorVerifier(record, roundSchedule);
-      if (anchored === false)
+      const match = await options.anchorVerifier(record, roundSchedule);
+      if (anchorDiffers(round, `${round}회차: 앵커`, match))
         fail("anchor", "기록 해시가 앵커 저장소의 기록과 다릅니다.");
-      else if (anchored === null) {
-        anchorsMissing++;
-        skipped.push(`${round}회차: 앵커(기록 없음)`);
-      }
     }
   }
 
   return {
     problems,
     skipped,
-    anchorsMissing,
+    stopped: false,
+    anchors,
+    pruned,
     powUnchecked,
     head,
     schedule,

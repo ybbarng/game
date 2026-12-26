@@ -73,9 +73,10 @@ describe("추첨 전 봉인 증거 모으기(watch)", () => {
 
     // 증거 폴더로 읽으면 회차마다 받아 둔 파일이 나온다
     const source = folderEarlySealSource(out);
-    expect((await source(4)).map((f) => f.loggedAt).sort()).toEqual([
-      0, 1793327710,
-    ]);
+    const times = (await source(4)).map((f) =>
+      f === "unknown" ? f : f.loggedAt,
+    );
+    expect(times.sort()).toEqual([0, 1793327710]);
     expect(await source(9)).toEqual([]);
   });
 });
@@ -147,5 +148,27 @@ describe("관측 전 사본도 받아 두기(docs/36 11-51)", () => {
     ).toEqual([]);
     // 증거 폴더로 읽을 때 사본 폴더는 섞이지 않는다
     expect(await folderEarlySealSource(out)(3)).toEqual([]);
+  });
+
+  it("앵커 저장소에서 받지 못한 사본은 아직 없는 것과 달리 알린다", async () => {
+    const out = mkdtempSync(join(tmpdir(), "stardraw-ev-"));
+    dirs.push(out);
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/ledger/genesis.json"))
+        return Response.json({ v: 1, schedule });
+      if (url.endsWith("/ledger/head.json"))
+        return Response.json({ sealed: 2 });
+      if (url.endsWith("/ledger/seals/000002.json"))
+        return new Response(seal(2, "bb"));
+      // main은 2회 사본을 내주지 못하고, 나머지는 아직 없다
+      return new Response("", {
+        status: url.endsWith(`/main/${earlySealPath(id, 2)}`) ? 503 : 404,
+      });
+    }) as typeof fetch;
+    expect(await watchOnce("", out, fetchFn, { anchorRepo: REPO })).toEqual([
+      "2회 봉인 받음(시각 인증 digicert)",
+      "2회 관측 전 사본을 받지 못했습니다(main)",
+    ]);
   });
 });

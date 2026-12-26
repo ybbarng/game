@@ -124,6 +124,46 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     expect(code).toBe(0);
   });
 
+  it("앵커의 처음 일정표가 없거나 받지 못하면 건너뜀으로 보이고, 끝 상태는 통과(0)다", async () => {
+    const missing = await run(
+      [BASE, "--source", "server"],
+      fakeFetch(undefined, (f) => {
+        delete f[`${ANCHOR}/main/genesis.txt`];
+      }),
+    );
+    expect(missing.out).toContain("건너뜀: 앵커의 처음 일정표(기록 없음)");
+    expect(missing.out).toContain(
+      "2개 가운데 1개 확인 / 기록 없음: 처음 일정표",
+    );
+    expect(missing.code).toBe(0);
+
+    const served = fakeFetch();
+    const down = await run([BASE, "--source", "server"], (async (url) =>
+      String(url).startsWith(ANCHOR)
+        ? Promise.reject(new TypeError("fetch failed"))
+        : served(url)) as typeof fetch);
+    expect(down.out).toContain("앵커 저장소에서 기록을 받지 못했습니다");
+    expect(down.out).toContain("건너뜀: 앵커의 처음 일정표(받지 못함)");
+    expect(down.out).toContain("건너뜀: 앵커(받지 못함)");
+    expect(down.code).toBe(0);
+  });
+
+  it("처음 일정표가 틀리면 회차를 통과로 적지 않는다(끝 상태 1)", async () => {
+    const { code, out } = await run(
+      [BASE, "--source", "server"],
+      fakeFetch((f) => {
+        const genesis = f[`${BASE}/ledger/genesis.json`] as {
+          schedule: { entries: { powTarget: number }[] };
+        };
+        for (const e of genesis.schedule.entries) e.powTarget = 0;
+      }),
+    );
+    expect(out).toContain("건너뜀  시험 1회(사슬 1)");
+    expect(out).toMatch(/실패 {4}처음 일정표/);
+    expect(out).toMatch(/건너뜀 {2}기록 사슬/);
+    expect(code).toBe(1);
+  });
+
   it("장부에 없는 응모권은 못 찾음으로 실패한다", async () => {
     const { code, out } = await run(
       [BASE, "--ticket", "1-abcd ef01 2345"],

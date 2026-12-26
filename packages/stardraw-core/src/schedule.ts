@@ -87,7 +87,7 @@ export function checkScheduleEntry(entry: ScheduleEntry): string | null {
     entry.phase !== "trial" &&
     entry.phase !== "live"
   )
-    return "단계는 trial이거나 live";
+    return "단계는 trial이나 live여야 합니다.";
   return null;
 }
 
@@ -123,7 +123,7 @@ export function checkSchedule(schedule: Schedule): string | null {
 /** 회차 k의 시각 */
 export function roundTimes(schedule: Schedule, round: number): RoundTimes {
   if (!Number.isInteger(round) || round < 1)
-    throw new Error(`회차 번호가 아니다: ${round}`);
+    throw new Error(`회차 번호가 아닙니다(${round}).`);
   let opensAt = schedule.epoch;
   const entries = schedule.entries;
   for (let i = 0; i < entries.length; i++) {
@@ -142,7 +142,7 @@ export function roundTimes(schedule: Schedule, round: number): RoundTimes {
       };
     }
   }
-  throw new Error("일정표가 비어 있다");
+  throw new Error("일정표가 비어 있습니다.");
 }
 
 /**
@@ -325,6 +325,6 @@ export function readScheduleEntry(r: ByteReader): ScheduleEntry {
   const phase = r.u8();
   if (phase === 1) entry.phase = "trial";
   else if (phase === 2) entry.phase = "live";
-  else if (phase !== 0) throw new Error(`모르는 단계: ${phase}`);
+  else if (phase !== 0) throw new Error(`모르는 단계입니다(${phase}).`);
   return entry;
 }

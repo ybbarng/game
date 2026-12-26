@@ -15,7 +15,7 @@ import {
   ledgerId,
   type PublicSealFile,
   parseSealFile,
-  rawText,
+  rawFile,
   type Schedule,
   sealFilePath,
 } from "@game/stardraw-core";
@@ -168,13 +168,18 @@ async function watchCopies(
   for (let round = from; round <= to; round++) {
     if (seen.some((s) => s.round === round)) continue;
     for (const branch of ["main", "trial"]) {
-      const text = await rawText(
+      const file = await rawFile(
         fetchFn,
         repo,
         branch,
         earlySealPath(ledger, round),
       );
-      if (text === null) continue;
+      if (file === "missing") continue;
+      if (file === "unreachable") {
+        lines.push(`${round}회 관측 전 사본을 받지 못했습니다(${branch})`);
+        continue;
+      }
+      const { text } = file;
       const line: SeenCopy = {
         round,
         branch,

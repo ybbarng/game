@@ -60,8 +60,13 @@ export function roundLines(
         }`;
     const problems = result.problems.filter((p) => p.round === round);
     const skipped = result.skipped.filter((s) => s.startsWith(`${round}회차:`));
+    const state = result.stopped
+      ? "건너뜀"
+      : problems.length > 0
+        ? "실패"
+        : "통과";
     lines.push(
-      `${problems.length > 0 ? "실패" : "통과"}  ${label}(사슬 ${round}) 마감 ${kst(closesAt)} · 예측서 ${count}장 · ${draw}`,
+      `${state}  ${label}(사슬 ${round}) 마감 ${kst(closesAt)} · 예측서 ${count}장 · ${draw}`,
     );
     for (const p of problems) lines.push(`        문제: ${p.message}`);
     for (const s of skipped)
@@ -99,6 +104,9 @@ export function ledgerReport(
   }
   const whole = result.problems.filter((p) => p.round === 0);
   for (const p of whole) out.push(`        문제: ${problemText(p)}`);
+  // 회차에 묶이지 않은 건너뜀(회차에 묶인 것은 [회차별]에 보인다)
+  for (const s of result.skipped)
+    if (!/^\d+회차:/.test(s)) out.push(`        건너뜀: ${s}`);
   out.push("");
   out.push(...directorLines(result));
   out.push(...sealLines(result));
@@ -116,7 +124,7 @@ export function ledgerReport(
       ? "결과: 규칙에 어긋나는 곳이 있습니다"
       : ticketFailed
         ? "결과: 장부는 모든 확인을 통과했지만, 확인하려던 예측서를 장부에서 찾지 못했습니다"
-        : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나 표본 밖인 것)",
+        : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)",
   );
   // 주의(예: 무효 회차)는 통과를 바꾸지 않지만 결과 줄에 묻히지 않게 한 번 더 적는다
   const warns = result.items.filter((i) => i.status === "warn");

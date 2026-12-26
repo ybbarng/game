@@ -14,7 +14,6 @@ import {
   toHex,
   type VerifyReport,
   voidRoundsItem,
-  withPowDetail,
   withQualDetail,
 } from "@game/stardraw-core";
 
@@ -105,30 +104,26 @@ export async function checkPracticeLedger(ledger: {
   }));
   const qualification = qualificationSummary(report, closed.length);
   const items = withQualDetail(
-    withPowDetail(
-      checkItemsFrom(
-        report.problems,
-        [
-          // 연습 장부는 drand가 가짜이고 앵커가 없어 있었을 결과·추첨 전 증거는 보지 않는다
-          await voidRoundsItem(
-            closed.map((c) => c.record),
-            closed.map((c) => c.tickets),
-            report.schedule,
-          ),
-          {
-            id: "timestamp",
-            label: TIMESTAMP_LABEL,
-            status: "skip",
-            detail: "연습 장부는 이 기기 안에서만 돕니다",
-          },
-        ],
-        {
-          drand:
-            "연습 장부는 기기 안에서 만든 가짜 난수라 drand 서명이 없습니다",
-          anchor: "연습 장부는 이 기기 안에서만 돌아 앵커를 남기지 않습니다",
-        },
-      ),
+    checkItemsFrom(
       report,
+      [
+        // 연습 장부는 drand가 가짜이고 앵커가 없어 있었을 결과·추첨 전 증거는 보지 않는다
+        await voidRoundsItem(
+          closed.map((c) => c.record),
+          closed.map((c) => c.tickets),
+          report.schedule,
+        ),
+        {
+          id: "timestamp",
+          label: TIMESTAMP_LABEL,
+          status: "skip",
+          detail: "연습 장부는 이 기기 안에서만 돕니다",
+        },
+      ],
+      {
+        drand: "연습 장부는 기기 안에서 만든 가짜 난수라 drand 서명이 없습니다",
+        anchor: "연습 장부는 이 기기 안에서만 돌아 앵커를 남기지 않습니다",
+      },
     ),
     qualification,
   );
@@ -142,6 +137,7 @@ export async function checkPracticeLedger(ledger: {
     powChecked: report.powChecked,
     head: toHex(report.head),
     items,
+    stopped: report.stopped,
     problems: report.problems,
     skipped: report.skipped,
     directors: directorHistory(report.operations),

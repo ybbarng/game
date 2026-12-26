@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
  * 1. 화면 글·검사 문구에 「drand 회차」(→ drand 순번)와 「국장 열쇠」(→ 국장 패스키)가 없다.
  *    보는 곳: 별 따기 화면 코드, 규칙 패키지(core), 터미널 검사기. 주석과 식별자는 옛 말을 그대로 둔다.
  * 2. 장부 검사 문구(core `verify.ts`·`round-check.ts`의 `fail(…)`)는 합니다체 문장이고 마침표로 끝난다.
- *    검증 페이지와 터미널 검사기가 이 문구를 그대로 보인다.
+ *    검증 페이지와 터미널 검사기가 이 문구를 그대로 보인다. 규칙 파일이 `return`·`throw`로 내는 글도 같다.
  *
  * 파일은 `import.meta.glob`(?raw)으로 읽어 모듈 그래프에 잡히므로 `vitest --changed`도 이 시험을 돌린다.
  */
@@ -42,6 +42,12 @@ const CORE_CHECKS = import.meta.glob<string>(
   { query: "?raw", import: "default", eager: true },
 );
 
+/** 규칙을 확인해 까닭을 돌려주거나 던지는 파일. 검사 문구 뒤에 그대로 이어 붙거나 서버 오류로 나간다 */
+const CORE_RULES = import.meta.glob<string>(
+  "../../../../../packages/stardraw-core/src/{claim,invite,operations,prize,qualification,record,registration,round,round-check,sas,schedule,signature,ticket,verify}.ts",
+  { query: "?raw", import: "default", eager: true },
+);
+
 /** 주석 줄을 뺀 줄(파일 경로·줄 번호와 함께). 줄 끝 주석은 ` // ` 뒤를 자른다 */
 function codeLines(files: Record<string, string>) {
   return Object.entries(files).flatMap(([path, src]) =>
@@ -58,6 +64,7 @@ describe("별 따기 기술 쪽 낱말", () => {
   it("읽어 들인 파일이 있다", () => {
     expect(Object.keys(SOURCES).length).toBeGreaterThan(50);
     expect(Object.keys(CORE_CHECKS)).toHaveLength(2);
+    expect(Object.keys(CORE_RULES)).toHaveLength(14);
   });
 
   it.each([
@@ -84,6 +91,27 @@ describe("별 따기 기술 쪽 낱말", () => {
     const joined = /^[^:]+: \$\{[^}]+\}$/;
     expect(
       messages.filter((m) => !/(니다|\))\.$/.test(m) && !joined.test(m)),
+    ).toEqual([]);
+  });
+
+  it("규칙 확인이 돌려주거나 던지는 글은 합니다체 문장이고 마침표로 끝난다", () => {
+    const texts = Object.entries(CORE_RULES).flatMap(([path, src]) =>
+      [
+        ...src.matchAll(
+          /(?:return|throw new \w+\()\s*(["`])((?:(?!\1)[\s\S])*[가-힣](?:(?!\1)[\s\S])*)\1/g,
+        ),
+      ].map((m) => ({ file: path.split("/").at(-1), text: m[2] ?? "" })),
+    );
+    expect(texts.length).toBeGreaterThan(80);
+    // 문장이 아닌 글: 운영 기록 요약(`describe`)과 서버가 화면에 바로 보이는 마감 알림(해요체)
+    const notRule = (t: { file: string | undefined; text: string }) =>
+      (t.file === "operations.ts" &&
+        /^(국장 패스키 (지정|빼기) |소속 (추가|바꾸기|끝내기): |예고 취소: |일정 바꾸기: |자격 기간 열기: |관인 교체 |(다시 )?발급 수: )/.test(
+          t.text,
+        )) ||
+      (t.file === "schedule.ts" && t.text.startsWith("마감됐어요("));
+    expect(
+      texts.filter((t) => !/니다(\(.*\))?\.$/.test(t.text) && !notRule(t)),
     ).toEqual([]);
   });
 
