@@ -306,9 +306,13 @@ describe("지난 시점의 앵커 목록", () => {
         rawFetch: repo.fetch,
         maxApiCalls,
       });
-    expect(await witnessWith(15).anchorsSince("trial", "month")).toBe(UNKNOWN);
+    expect(await witnessWith(15).anchorsSince("trial", "month", 14)).toBe(
+      UNKNOWN,
+    );
     expect(repo.asked).toEqual([]);
-    expect(await witnessWith(16).anchorsSince("trial", "month")).toMatchObject({
+    expect(
+      await witnessWith(16).anchorsSince("trial", "month", 14),
+    ).toMatchObject({
       at: closesOf(1) + 310,
     });
     expect(repo.asked).toHaveLength(2);

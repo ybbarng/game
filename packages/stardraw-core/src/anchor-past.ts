@@ -33,7 +33,7 @@ export interface AnchorHistory {
   anchorsSince(
     branch: string,
     period: AnchorPeriod,
-    reserve?: number,
+    reserve: number,
   ): Promise<PastAnchors | null | Unknown>;
 }
 

@@ -75,13 +75,14 @@ const issuedOnly = (r: RoundRecord) =>
 /**
  * 커밋 수(회차마다 1번)는 먼저 세고, 활동 기록을 여러 쪽 읽어야 할 수 있는 push 시각은 `item`에서 묻는다.
  * 발급 수만 실린 회차는 커밋 수까지 `item`의 맨 끝에 물어 다른 확인의 요청 몫을 쓰지 않는다.
- * 고치거나 지운 회차는 실패, 효력 전의 push를 찾지 못한 회차는 주의다(활동 기록에는 서명이 없다).
+ * 고치거나 지운 회차는 실패, 효력이 생겼는데 그 전의 push를 찾지 못한 회차는 주의다(활동 기록에는 서명이 없다).
  * 끝까지 본 회차가 하나도 없으면 통과가 아니라 건너뜀이다
  */
 export function anchorNotices(
   records: readonly RoundRecord[],
   schedule: Schedule,
   source: AnchorCommits,
+  now = Math.floor(Date.now() / 1000),
 ): { count: () => Promise<void>; item: () => Promise<CheckItem> } {
   // 최근 회차부터: 요청 수를 아끼는 검사(검증 페이지)는 다 보지 못할 수 있다
   const carrying = records
@@ -150,7 +151,8 @@ export function anchorNotices(
         branchOf(record),
         nearerFromStart(record, effective) ? starts : undefined,
       );
-      if (at === UNKNOWN) unsure.push(round);
+      // 효력 전이면 활동 기록에 아직 나오지 않은 것일 수 있다
+      if (at === UNKNOWN || (at === null && now < starts)) unsure.push(round);
       else if (at === null || at > starts) late.push(round);
       else good.push(round);
     }

@@ -106,12 +106,12 @@ export interface AnchorFolder {
   anchors(branch: string): Promise<ReadonlyMap<string, string> | Unknown>;
   /**
    * 그 기간의 첫 push 바로 뒤에 그 폴더에 있던 것. 그 기간에 push가 없었으면 null.
-   * 요청은 두 번이고, 뒤에 꼭 물을 것의 몫(`reserve`, 없으면 가장 많을 때의 `CALLS_AFTER_ANCHORS`)이 남을 때만 묻는다
+   * 요청은 두 번이고, 뒤에 꼭 물을 것의 몫(`reserve`)이 남을 때만 묻는다
    */
   anchorsSince(
     branch: string,
     period: AnchorPeriod,
-    reserve?: number,
+    reserve: number,
   ): Promise<PastAnchors | null | Unknown>;
   /** 그 회차의 앵커 파일을 바꾼 커밋. 최근 것부터. push 시각을 물을 한 번은 남긴다 */
   anchorHistory(

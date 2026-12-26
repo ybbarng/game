@@ -258,6 +258,41 @@ describe("효력 회차와 묻는 차례", () => {
     expect(await statusAt(timesOf(11).opensAt + 1)).toBe("warn");
   });
 
+  it("활동 기록에 없는 회차는 효력이 생기기 전이면 확인하지 못했다고 적고, 생긴 때부터 주의다", async () => {
+    const at = async (now: number) => {
+      const { status, detail } = await anchorNotices(
+        withOperations(10),
+        GENESIS,
+        { ...source(0), pushedAt: async () => null },
+        now,
+      ).item();
+      return { status, detail };
+    };
+    const starts = timesOf(10).opensAt;
+    expect(await at(starts - 1)).toEqual({
+      status: "skip",
+      detail: "한 번만 올렸으나 push 시각 확인 못 함: 5",
+    });
+    expect(await at(starts)).toEqual({
+      status: "warn",
+      detail: "활동 기록에 효력 전 push가 없는 회차: 5",
+    });
+  });
+
+  it("장부 전체 검사도 검사하는 시각으로 효력이 생겼는지 가른다", async () => {
+    // 11회차 기록에 15회차부터의 일정 줄을 실어, 검사하는 때(12회차 뒤)는 아직 효력 전이다
+    const built = ledgerWith(ROUNDS, { 11: easier(15) });
+    const repo = repoOf(built);
+    repo.answer = (path) =>
+      path.startsWith("/activity?ref=refs/heads/trial&per_page")
+        ? Response.json([])
+        : undefined;
+    expect((await check(repo, built.ledger)).notice).toEqual({
+      status: "skip",
+      detail: "한 번만 올렸으나 push 시각 확인 못 함: 11",
+    });
+  });
+
   it("가까운 쪽은 그 브랜치에 오른 회차로만 견준다", async () => {
     // 120회차는 trial의 끝에 있고, 그 뒤의 회차는 main에 오른다
     const { ledger, schedule } = ledgerWith(250, { 120: live(124) });

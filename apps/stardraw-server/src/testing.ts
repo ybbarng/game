@@ -558,6 +558,67 @@ export class FakeRekor {
   }) as typeof fetch;
 }
 
+/** 이만큼 겹칠 때마다 모든 파일을 한 번 편다 */
+const TREE_LAYERS = 64;
+
+/**
+ * 가짜 GitHub의 파일 묶음 하나: 앞 묶음에서 바뀐 파일만 든다. 커밋마다 모두 베끼면 회차가 수천인 장부의 리허설에서
+ * 메모리를 몇 GB씩 쓴다. sha는 실제 git과 달리 앞 묶음과 바뀐 것으로 정한다
+ */
+class FileTree {
+  readonly sha: string;
+  private readonly depth: number;
+  private readonly all: ReadonlyMap<string, string> | null;
+
+  constructor(
+    private readonly base: FileTree | null,
+    private readonly changes: ReadonlyMap<string, string>,
+  ) {
+    this.depth = base ? base.depth + 1 : 0;
+    this.sha = createHash("sha1")
+      .update(JSON.stringify([base?.sha ?? "", ...changes]))
+      .digest("hex");
+    this.all = this.depth % TREE_LAYERS === 0 ? this.merged() : null;
+  }
+
+  private merged(): Map<string, string> {
+    const layers: ReadonlyMap<string, string>[] = [this.changes];
+    for (let t = this.base; t; t = t.all ? null : t.base)
+      layers.push(t.all ?? t.changes);
+    return new Map(layers.reverse().flatMap((l) => [...l]));
+  }
+
+  files(): ReadonlyMap<string, string> {
+    return this.all ?? this.merged();
+  }
+
+  get(path: string): string | undefined {
+    let t: FileTree = this;
+    while (!t.all) {
+      const text = t.changes.get(path);
+      if (text !== undefined || !t.base) return text;
+      t = t.base;
+    }
+    return t.all.get(path);
+  }
+
+  has(path: string): boolean {
+    return this.get(path) !== undefined;
+  }
+
+  /** `before`와 그 파일이 다른지 */
+  differs(before: FileTree | undefined, path: string): boolean {
+    if (before === this.base && !this.changes.has(path)) return false;
+    return before?.get(path) !== this.get(path);
+  }
+
+  /** `before`와 다른 파일의 경로 */
+  changedFrom(before: FileTree | undefined): string[] {
+    const paths = before === this.base ? this.changes : this.files();
+    return [...paths.keys()].filter((path) => this.differs(before, path));
+  }
+}
+
 /**
  * 가짜 GitHub(앵커): Contents API(파일 하나 읽기·쓰기)와 git tree/commit API(여러 파일을 커밋 하나로).
  * 브랜치마다 끝 커밋과 그 파일들(경로 → 글)을 둔다. 쓰기(PUT·POST·PATCH)는 `failures`번 500으로,
@@ -580,7 +641,7 @@ export class FakeGitHub {
   }[] = [];
   /** 커밋 시각을 지금보다 이만큼(초) 옮겨 적는다(커밋하는 쪽이 시각을 정할 수 있다는 것을 흉내) */
   commitDateShift = 0;
-  private trees = new Map<string, Map<string, string>>();
+  private trees = new Map<string, FileTree>();
   failures = 0;
   treeFailures = 0;
   /** 읽기(GET)를 이만큼 500으로 */
@@ -594,12 +655,21 @@ export class FakeGitHub {
 
   /** 커밋 시각·활동 기록 시각(초). 기본은 0(시각을 보지 않는 시험) */
   constructor(private readonly now: () => number = () => 0) {
-    this.trees.set(this.treeSha(new Map()), new Map());
+    this.addTree(null, new Map());
   }
 
-  private treeSha(files: Map<string, string>): string {
-    const sorted = [...files.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
-    return createHash("sha1").update(JSON.stringify(sorted)).digest("hex");
+  /** 실제 git처럼 바뀐 것이 없으면 같은 묶음(같은 sha)이다 */
+  private addTree(
+    base: FileTree | null,
+    files: ReadonlyMap<string, string>,
+  ): FileTree {
+    const changes = new Map(
+      [...files].filter(([path, text]) => base?.get(path) !== text),
+    );
+    if (base && changes.size === 0) return base;
+    const tree = new FileTree(base, changes);
+    this.trees.set(tree.sha, tree);
+    return tree;
   }
 
   /** 물음에 적힌 브랜치. 전체 이름으로 묻지 않으면 실패한다 */
@@ -611,7 +681,7 @@ export class FakeGitHub {
   }
 
   /** 브랜치 이름이나 커밋 sha로 그때의 파일들 */
-  private filesOf(ref: string): Map<string, string> | undefined {
+  private filesOf(ref: string): FileTree | undefined {
     const c = this.commitsBySha.get(this.refs.get(ref) ?? ref);
     return c ? this.trees.get(c.tree) : undefined;
   }
@@ -644,12 +714,13 @@ export class FakeGitHub {
     this.refs.set(branch, sha);
     const c = this.commitsBySha.get(sha);
     const parent = c?.parents[0] ? this.commitsBySha.get(c.parents[0]) : null;
-    const before = (parent && this.trees.get(parent.tree)) || new Map();
-    const after = (c && this.trees.get(c.tree)) || new Map<string, string>();
-    const paths = [...after.keys()].filter(
-      (k) => before.get(k) !== after.get(k),
-    );
-    this.commits.push({ branch, message: c?.message ?? "", paths });
+    const before = parent ? this.trees.get(parent.tree) : undefined;
+    const after = c ? this.trees.get(c.tree) : undefined;
+    this.commits.push({
+      branch,
+      message: c?.message ?? "",
+      paths: after?.changedFrom(before) ?? [],
+    });
   }
 
   fetch: typeof fetch = (async (
@@ -688,10 +759,10 @@ export class FakeGitHub {
         if (!files && branch !== "main")
           return json({ message: "Branch not found" }, 404);
         if (files?.has(path)) return json({ message: "sha" }, 422);
-        const next = new Map(files ?? []);
-        next.set(path, Buffer.from(content, "base64").toString());
-        const tree = this.treeSha(next);
-        this.trees.set(tree, next);
+        const tree = this.addTree(
+          files ?? null,
+          new Map([[path, Buffer.from(content, "base64").toString()]]),
+        ).sha;
         const parent = this.refs.get(branch);
         this.moveRef(
           branch,
@@ -715,11 +786,8 @@ export class FakeGitHub {
         const parent = c.parents[0]
           ? this.commitsBySha.get(c.parents[0])
           : null;
-        const now = this.trees.get(c.tree)?.get(path);
-        const before = parent
-          ? this.trees.get(parent.tree)?.get(path)
-          : undefined;
-        if (now !== before)
+        const before = parent ? this.trees.get(parent.tree) : undefined;
+        if (this.trees.get(c.tree)?.differs(before, path))
           out.push({
             sha,
             commit: {
@@ -777,7 +845,9 @@ export class FakeGitHub {
       );
     if (folder && method === "GET") {
       const prefix = `${folder[3]}/`;
-      const tree = [...(this.filesOf((folder[1] ?? folder[2]) as string) ?? [])]
+      const tree = [
+        ...(this.filesOf((folder[1] ?? folder[2]) as string)?.files() ?? []),
+      ]
         .filter(
           ([path]) =>
             path.startsWith(prefix) && !path.slice(prefix.length).includes("/"),
@@ -805,10 +875,10 @@ export class FakeGitHub {
       };
       const base = this.trees.get(base_tree);
       if (!base) return json({ message: "base_tree" }, 422);
-      const next = new Map(base);
-      for (const t of tree) next.set(t.path, t.content);
-      const sha = this.treeSha(next);
-      this.trees.set(sha, next);
+      const { sha } = this.addTree(
+        base,
+        new Map(tree.map((t) => [t.path, t.content])),
+      );
       return json({ sha }, 201);
     }
     if (rest === "git/commits" && method === "POST") {
@@ -862,6 +932,6 @@ export class FakeGitHub {
 
   /** 브랜치의 모든 파일(git clone 한 폴더를 흉내 낼 때) */
   files(branch: string): [path: string, text: string][] {
-    return [...(this.filesOf(branch) ?? new Map<string, string>()).entries()];
+    return [...(this.filesOf(branch)?.files() ?? [])];
   }
 }

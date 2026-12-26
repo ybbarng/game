@@ -730,7 +730,7 @@ export async function checkPublicLedger(
   let liveCheck: Promise<CheckItem[]> | null = null;
   let notices: ReturnType<typeof anchorNotices> | null = null;
   const noticesOf = (from: NonNullable<typeof witness>, schedule: Schedule) => {
-    notices ??= anchorNotices(records, schedule, from);
+    notices ??= anchorNotices(records, schedule, from, github?.now);
     return notices;
   };
   const liveItems = (schedule: Schedule): Promise<CheckItem[]> => {
