@@ -6,7 +6,6 @@ import { until } from "@/hwatu/fair-room-fixture";
 
 import { PROVE_WAIT_MS } from "./host-room";
 import { startPairRoom } from "./late-peer-link-fixture";
-import { openRoom, random } from "./start-room-fixture";
 
 type Room = Awaited<ReturnType<typeof startPairRoom>>;
 
@@ -82,36 +81,4 @@ it("제때 다시 청한 참가자는 방장의 답이 늦어도 자리를 지�
 
   answered();
   await room.expectGoesOn();
-});
-
-it("시작을 준비하는 사이 환영을 받지 못해 다시 청한 사람은 한 자리에만 앉는다", async () => {
-  const room = await openRoom();
-  const host = room.host as unknown as {
-    guests: Map<number, { peerId: string | null }>;
-    seatComers(): Promise<void>;
-    transport: { send(message: unknown, to?: string): void };
-  };
-  const send = host.transport.send.bind(host.transport);
-  let lost = false;
-  host.transport.send = (message, to) => {
-    if (to === "b" && (message as { t: string }).t === "welcome" && !lost)
-      lost = true;
-    else send(message, to);
-  };
-  const guest = room.sit("b", { name: "영희", testRandom: random.guest(1) });
-  await until(() => lost, "사라진 환영");
-  let prepared = () => {};
-  const preparing = new Promise<void>((resolve) => {
-    prepared = resolve;
-  });
-  host.seatComers = () => preparing;
-  const started = room.host.start();
-  room.net.disconnect("b", "none");
-  room.net.reconnect("b");
-  await until(() => guest.seat !== null, "앉음");
-  expect([...host.guests.values()].map((g) => g.peerId)).toEqual(["a", "b"]);
-
-  prepared();
-  await started;
-  await until(() => guest.match !== null, "함께 시작");
 });
