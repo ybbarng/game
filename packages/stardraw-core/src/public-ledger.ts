@@ -47,6 +47,7 @@ import {
   sameSummary,
   surveyLightFiles,
 } from "./light";
+import { decodeOr, MalformedLedgerFile, readJsonFile } from "./malformed-file";
 import {
   type DirectorHistoryLine,
   directorHistory,
@@ -72,6 +73,7 @@ import {
   SERVER_TSA_MIN,
   type TsaAuthority,
   type TsaProof,
+  type TsaProofCheck,
   verifyTsaProof,
 } from "./tsa";
 import {
@@ -354,7 +356,7 @@ export async function loadRoundFiles(
     const res = await f(`${base}${path}`);
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(fetchFailure(what, res.status));
-    return (await res.json()) as T;
+    return readJsonFile<T>(res, path);
   };
   const need = async <T>(path: string): Promise<T> => {
     const body = await json<T>(path);
@@ -384,9 +386,10 @@ export async function loadRoundFiles(
       body.size !== size ||
       body.rounds?.length !== size ||
       body.seals?.length !== size ||
-      body.seals.some((s, i) => s.round !== first + i)
+      !Array.isArray(body.seals) ||
+      body.seals.some((s, i) => s?.round !== first + i)
     )
-      throw new Error(`${path}의 모양이 맞지 않습니다`);
+      throw new MalformedLedgerFile(`${path}의 모양이 맞지 않습니다`);
     for (let i = 0; i < size; i++) {
       const round = body.rounds[i] as PublicRoundFile;
       const seal = body.seals[i] as PublicSealFile;
@@ -441,7 +444,7 @@ export async function findGitHubLedger(
       );
     const hash = parseGenesisAnchorFile(file.text);
     if (!hash)
-      throw new Error(
+      throw new MalformedLedgerFile(
         `앵커 저장소(${repo})의 ${GENESIS_ANCHOR_PATH} 모양이 맞지 않습니다`,
       );
     ledger = hash.slice(0, 16);
@@ -454,7 +457,10 @@ export async function findGitHubLedger(
     if (res.status === 404) continue;
     if (!res.ok)
       throw new Error(fetchFailure(`${branch}의 head.json`, res.status));
-    const head = (await res.json()) as PublicHeadFile;
+    const head = await readJsonFile<PublicHeadFile>(
+      res,
+      `${branch}의 head.json`,
+    );
     return { repo, branch, ledger, base, head };
   }
   throw new Error(
@@ -473,12 +479,14 @@ export async function loadPublicLedger(
   const get = async <T>(path: string, init?: RequestInit): Promise<T> => {
     const res = await f(`${base}${path}`, init);
     if (!res.ok) throw new Error(fetchFailure(path, res.status));
-    return (await res.json()) as T;
+    return readJsonFile<T>(res, path);
   };
   const genesis = await get<PublicGenesisFile>("/ledger/genesis.json");
   const head = await get<PublicHeadFile>("/ledger/head.json", {
     cache: "no-store",
   });
+  if (!Number.isSafeInteger(head.rounds) || head.rounds < 0)
+    throw new MalformedLedgerFile("/ledger/head.json의 모양이 맞지 않습니다");
   const files = await loadRoundFiles(base, f, 1, head.rounds, {
     seals: true,
     onProgress,
@@ -486,12 +494,20 @@ export async function loadPublicLedger(
   return {
     genesis: genesis.schedule,
     head,
-    records: files.map((x) => decodeRecord(fromBase64Url(x.round.record))),
-    tickets: files.map((x) =>
-      x.round.tickets.map((t) => decodeTicket(fromBase64Url(t))),
+    records: files.map((x, i) =>
+      decodeOr(`${i + 1}회차 기록을`, () =>
+        decodeRecord(fromBase64Url(x.round.record)),
+      ),
     ),
-    registrations: files.map((x) =>
-      x.round.registrations.map((r) => decodeRegistration(fromBase64Url(r))),
+    tickets: files.map((x, i) =>
+      decodeOr(`${i + 1}회차 예측서 목록을`, () =>
+        x.round.tickets.map((t) => decodeTicket(fromBase64Url(t))),
+      ),
+    ),
+    registrations: files.map((x, i) =>
+      decodeOr(`${i + 1}회차 열쇠 등록 목록을`, () =>
+        x.round.registrations.map((r) => decodeRegistration(fromBase64Url(r))),
+      ),
     ),
     seals: files.map((x) => x.seal as PublicSealFile),
   };
@@ -1141,6 +1157,10 @@ export async function lightItem(
 export const TIMESTAMP_LABEL =
   "봉인이 drand보다 먼저였다는 바깥 증명(공개 시각 인증)";
 
+/** 시각 인증이 아닌 다른 이름의 증거(서버 시계 등). 이름이 없으면 증거가 아니라 모양이 틀린 것이다 */
+const isOtherProof = (log: { kind?: unknown }) =>
+  typeof log.kind === "string" && log.kind !== "tsa";
+
 /**
  * 봉인 시각 증명(docs/36 11-1, tsa.ts): 회차마다 seals/N의 시각 인증 토큰을 확인한다.
  * 통과 규칙: 실린 토큰이 모두 맞고 서로 다른 기관 DEFAULT_TSA_MIN곳 이상이며, 가장 이른 시각이 기록의 rootLoggedAt과 같다.
@@ -1167,16 +1187,25 @@ async function timestampItem(
       continue;
     }
     const log = seals[i]?.log as TsaProof | null | undefined;
-    if (log?.kind !== "tsa") {
+    if (log === null || log === undefined || isOtherProof(log)) {
       missing.push(record.round);
       if (phaseOf(schedule, record.round) !== "trial") missingLive = true;
       continue;
     }
-    const check = await verifyTsaProof(log, {
-      digest: sealDigest(record),
-      minValid: DEFAULT_TSA_MIN,
-      ...(authorities ? { authorities } : {}),
-    });
+    let check: TsaProofCheck;
+    try {
+      if (log.kind !== "tsa") throw new Error("모르는 모양");
+      check = await verifyTsaProof(log, {
+        digest: sealDigest(record),
+        minValid: DEFAULT_TSA_MIN,
+        ...(authorities ? { authorities } : {}),
+      });
+    } catch {
+      failed.push(
+        `${record.round}회차: 시각 인증 토큰의 모양이 맞지 않습니다.`,
+      );
+      continue;
+    }
     if (!check.ok)
       failed.push(`${record.round}회차: ${check.problems.join(", ")}`);
     else if (check.loggedAt !== record.rootLoggedAt)

@@ -227,6 +227,35 @@ describe("가벼운 기록 파일", () => {
     );
   });
 
+  it("기록을 풀 수 없으면 어느 파일의 몇 회차인지 적는다", async () => {
+    // 첫 바이트 9는 없는 기록 판이다
+    const broken = (round: number) => ({ ...lightOf(round), record: "CQ" });
+    const files = new Map<string, unknown>([
+      [
+        lightBundlePath(10, 1),
+        {
+          v: 1,
+          first: 1,
+          size: 10,
+          items: Array.from({ length: 10 }, (_, i) =>
+            i === 2 ? broken(3) : lightOf(i + 1),
+          ),
+        },
+      ],
+      [lightFilePath(11), broken(11)],
+    ]);
+    const got = await surveyLightFiles("https://x", server(files), 11);
+    const why = "기록을 읽을 수 없습니다(모르는 기록 형식입니다(9))";
+    expect(got[0]).toEqual({
+      why: "malformed",
+      message: `${lightBundlePath(10, 1)} 3회차의 ${why}`,
+    });
+    expect(got[10]).toEqual({
+      why: "malformed",
+      message: `${lightFilePath(11)}의 ${why}`,
+    });
+  });
+
   it("다른 회차를 담은 파일은 거절", async () => {
     const files = new Map<string, unknown>([[lightFilePath(1), lightOf(2)]]);
     await expect(

@@ -108,7 +108,7 @@ export async function resolveSource(
  */
 export function compareLedgers(a: PublicLedger, b: PublicLedger): string[] {
   const out: string[] = [];
-  // 규칙에 맞지 않는 일정표는 해시를 만들 수 없어 글로 견준다
+  // 규칙에 맞지 않는 일정표는 해시를 만들다 던질 수 있어(음수·소수 목표값 등) 글로 견준다
   const start = (genesis: Schedule) =>
     checkSchedule(genesis) === null
       ? toHex(genesisHash(genesis))

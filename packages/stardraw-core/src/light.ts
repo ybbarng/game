@@ -1,4 +1,5 @@
 import { fromBase64Url, toHex } from "./bytes";
+import { decodeOr } from "./malformed-file";
 import {
   fetchFailure,
   type PoliteFetchOptions,
@@ -171,7 +172,10 @@ function checkLight(file: LightFile, round: number, what: string): LightRound {
     !Array.isArray(file.summary.twins)
   )
     throw new Error(`${what}의 모양이 맞지 않습니다`);
-  const record = decodeRecord(fromBase64Url(file.record));
+  const text = file.record;
+  const record = decodeOr(`${what}의 기록을`, () =>
+    decodeRecord(fromBase64Url(text)),
+  );
   if (record.round !== round)
     throw new Error(`${what}의 기록 회차가 ${record.round}입니다`);
   return {
@@ -259,10 +263,13 @@ async function walkLight(
         if (
           file?.first !== first ||
           file.size !== size ||
-          file.items?.length !== size
+          !Array.isArray(file.items) ||
+          file.items.length !== size
         )
           throw new Error(`${path}의 모양이 맞지 않습니다`);
-        return file.items.map((item, i) => checkLight(item, first + i, path));
+        return file.items.map((item, i) =>
+          checkLight(item, first + i, `${path} ${first + i}회차`),
+        );
       },
       async () => {
         // 묶음이 아직 없으면(띄울 때 채우는 중) 한 단계 작은 조각으로

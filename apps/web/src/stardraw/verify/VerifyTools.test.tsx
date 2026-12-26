@@ -85,6 +85,24 @@ it("장부를 따라가지 않은 검사는 내력이 없다고도, 끝 해시�
   expect(stopped).not.toMatch(/내력|없습니다|장부 끝 해시/);
 });
 
+it("큰 글은 건너뛴 항목이 있을 때만 그 수를 적고, 실패나 주의가 있으면 그대로다", async () => {
+  const headline = async (...states: CheckItem["status"][]) => {
+    const text = await screenOf(
+      false,
+      states.map((status, i) => ({ id: `${i}`, label: "항목", status })),
+    );
+    return /규칙에 어긋나는 곳이 있습니다|모든 확인을 통과했습니다|확인한 항목은.*건너뜀 \d+/
+      .exec(text)?.[0]
+      .replaceAll("\u00a0", " ");
+  };
+  expect(await headline("pass", "pass")).toBe("모든 확인을 통과했습니다");
+  expect(await headline("pass", "skip", "skip")).toBe(
+    "확인한 항목은 모두 통과했습니다 · 건너뜀 2",
+  );
+  expect(await headline("warn", "skip")).toBe("모든 확인을 통과했습니다");
+  expect(await headline("fail", "skip")).toBe("규칙에 어긋나는 곳이 있습니다");
+});
+
 it("주의의 덧말은 위 상자에만 적고 항목 목록에서 되풀이하지 않는다", async () => {
   const text = await screenOf(false, [
     { id: "anchor", label: "앵커의 기록 해시", status: "warn", detail: "덧말" },

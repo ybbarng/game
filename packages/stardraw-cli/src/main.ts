@@ -5,6 +5,7 @@ import {
   fetchFailure,
   findTicket,
   loadPublicLedger,
+  MalformedLedgerFile,
   type PublicLedger,
   parseTicketQuery,
   STARDRAW_ANCHOR_REPO,
@@ -423,6 +424,11 @@ export async function main(
       ? await runLedger(cmd, io)
       : await runSite(cmd, io);
   } catch (err) {
+    // 받은 파일을 읽을 수 없는 것은 검사를 못 한 것이 아니라 장부가 틀린 것이다
+    if (err instanceof MalformedLedgerFile) {
+      io.error(`실패: ${err.message}`);
+      return 1;
+    }
     io.error(
       `검사하지 못했습니다: ${err instanceof Error ? err.message : String(err)}`,
     );

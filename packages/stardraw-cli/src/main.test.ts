@@ -1,6 +1,19 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import {
+  anchorFile,
+  anchorPath,
+  closeRound,
+  decodeRecord,
+  encodeRecord,
+  fromBase64Url,
+  recordHash,
+  type Schedule,
+  sealDigest,
+  toBase64Url,
+  toHex,
+} from "@game/stardraw-core";
 import { describe, expect, it } from "vitest";
 
 import LIVE from "./fixtures/live-ledger-2026-10-30.json";
@@ -198,6 +211,145 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
       expect(code).toBe(1);
     },
   );
+
+  type Seal = { log: { tokens: unknown } };
+  const sealUrl = `${BASE}/ledger/seals/000001.json`;
+  const roundUrl = `${BASE}/ledger/rounds/000001.json`;
+
+  it.each<[string, (f: Files) => void]>([
+    [
+      "토큰이 base64가 아니면",
+      (f) => {
+        (f[sealUrl] as Seal).log.tokens = [
+          { tsa: "digicert", genTime: 1793328901, token: "%" },
+        ];
+      },
+    ],
+    [
+      "토큰 목록이 목록이 아니면",
+      (f) => {
+        (f[sealUrl] as Seal).log.tokens = 3;
+      },
+    ],
+    [
+      "증거에 이름이 없으면",
+      (f) => {
+        (f[sealUrl] as Seal).log = { tokens: [] };
+      },
+    ],
+  ])(
+    "봉인 파일의 %s 오류(2)가 아니라 바깥 증명의 실패(1)다",
+    async (_name, change) => {
+      const { code, out } = await run(
+        [BASE, "--source", "server"],
+        fakeFetch(change),
+      );
+      expect(out).toContain("1회차: 시각 인증 토큰의 모양이 맞지 않습니다.");
+      expect(code).toBe(1);
+    },
+  );
+
+  it.each<[string, (f: Files) => void, string]>([
+    [
+      "회차 기록을 풀 수 없으면",
+      (f) => {
+        (f[roundUrl] as { record: string }).record = "CQ";
+      },
+      "실패: 1회차 기록을 읽을 수 없습니다(모르는 기록 형식입니다(9))",
+    ],
+    [
+      "예측서 목록이 없으면",
+      (f) => {
+        (f[roundUrl] as { tickets: unknown }).tickets = undefined;
+      },
+      "실패: 1회차 예측서 목록을 읽을 수 없습니다",
+    ],
+    [
+      "봉인 파일이 비었으면",
+      (f) => {
+        f[sealUrl] = "null";
+      },
+      "실패: /ledger/seals/000001.json의 모양이 맞지 않습니다",
+    ],
+    [
+      "장부 끝 파일이 JSON이 아니면",
+      (f) => {
+        f[`${BASE}/ledger/head.json`] = "<html>";
+      },
+      "실패: /ledger/head.json의 모양이 맞지 않습니다",
+    ],
+    [
+      "닫힌 회차 수가 수가 아니면",
+      (f) => {
+        (f[`${BASE}/ledger/head.json`] as { rounds: unknown }).rounds = "x";
+      },
+      "실패: /ledger/head.json의 모양이 맞지 않습니다",
+    ],
+  ])(
+    "받은 파일을 읽을 수 없는 것은 검사를 못 한 것(2)이 아니라 실패(1)다: %s",
+    async (_name, change, message) => {
+      const { code, err } = await run(
+        [BASE, "--source", "server"],
+        fakeFetch(change),
+      );
+      expect(err).toContain(message);
+      expect(code).toBe(1);
+    },
+  );
+
+  it("앵커의 중간 회차가 비면 주의로 알리고, 끝 상태는 통과(0)다", async () => {
+    const { code, out } = await run(
+      [BASE, "--source", "server"],
+      fakeFetch((f) => {
+        const { schedule } = f[`${BASE}/ledger/genesis.json`] as {
+          schedule: Schedule;
+        };
+        const first = f[roundUrl] as { record: string };
+        let prev = recordHash(decodeRecord(fromBase64Url(first.record)));
+        // 2·3회차는 봉인 증명 없이 무효로 닫혔다(drand 값이 없어도 되는 회차)
+        for (const round of [2, 3]) {
+          const record = closeRound({
+            schedule,
+            round,
+            prev,
+            tickets: [],
+            rootLoggedAt: 0,
+            beacon: null,
+          });
+          prev = recordHash(record);
+          f[`${BASE}/ledger/rounds/00000${round}.json`] = {
+            v: 1,
+            record: toBase64Url(encodeRecord(record)),
+            tickets: [],
+            registrations: [],
+          };
+          f[`${BASE}/ledger/seals/00000${round}.json`] = {
+            v: 1,
+            round,
+            digest: toHex(sealDigest(record)),
+            loggedAt: 0,
+            log: null,
+          };
+          // 앵커에는 2회차만 없다
+          if (round === 3)
+            f[`${ANCHOR}/trial/${anchorPath(ID, round)}`] = anchorFile({
+              ledger: ID,
+              round,
+              record: toHex(prev),
+              seal: "-",
+            });
+        }
+        Object.assign(f[`${BASE}/ledger/head.json`] as object, {
+          rounds: 3,
+          sealed: 3,
+          head: toHex(prev),
+        });
+      }),
+    );
+    expect(out).toMatch(/주의 {4}앵커의 기록 해시/);
+    expect(out).toContain("중간에 빠진 기록: 2회차");
+    expect(code).toBe(0);
+  });
 
   it("처음 일정표가 틀려도 두 원천은 대조한다", async () => {
     const { code, out } = await run(

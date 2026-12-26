@@ -99,10 +99,10 @@ export async function watchOnce(
       lines.push(saved);
       continue;
     }
-    const tokens = (file.log as { tokens?: { tsa: string }[] } | null)?.tokens;
+    const tokens = (file.log as { tokens?: unknown } | null)?.tokens;
     lines.push(
-      tokens && tokens.length > 0
-        ? `${round}회 봉인 받음(시각 인증 ${tokens.map((t) => t.tsa).join(", ")})`
+      Array.isArray(tokens) && tokens.length > 0
+        ? `${round}회 봉인 받음(시각 인증 ${tokens.map((t) => t?.tsa ?? "이름 없음").join(", ")})`
         : `${round}회 봉인 받음(시각 인증 없음 — 이 회차는 무효로 닫힙니다)`,
     );
   }
@@ -128,6 +128,8 @@ export interface SeenCopy {
   /** 이 기기가 처음 본 시각(ISO) */
   seenAt: string;
   sha256: string;
+  /** trial에서 봤을 때 main은 받지 못했다. 다음에 main만 다시 묻는다 */
+  mainUnreachable?: boolean;
 }
 
 export const SEEN_FILE = "seen.jsonl";
@@ -167,8 +169,13 @@ async function watchCopies(
     : [];
   const lines: string[] = [];
   for (let round = from; round <= to; round++) {
-    if (seen.some((s) => s.round === round)) continue;
-    for (const branch of ["main", "trial"]) {
+    const known = seen.filter((s) => s.round === round);
+    // trial에서만 봤고 그때 main을 받지 못했으면 main은 아직 모른다
+    const mainUnknown =
+      known.length > 0 && known.every((s) => s.mainUnreachable);
+    if (known.length > 0 && !mainUnknown) continue;
+    let mainUnreachable = false;
+    for (const branch of mainUnknown ? ["main"] : ["main", "trial"]) {
       const file = await rawFile(
         fetchFn,
         repo,
@@ -178,6 +185,7 @@ async function watchCopies(
       if (file === "missing") continue;
       if (file === "unreachable") {
         lines.push(`${round}회 관측 전 사본을 받지 못했습니다(${branch})`);
+        if (branch === "main") mainUnreachable = true;
         continue;
       }
       const { text } = file;
@@ -186,6 +194,7 @@ async function watchCopies(
         branch,
         seenAt: now().toISOString(),
         sha256: createHash("sha256").update(text).digest("hex"),
+        ...(mainUnreachable ? { mainUnreachable } : {}),
       };
       appendFileSync(seenPath, `${JSON.stringify(line)}\n`);
       const saved = save(dir, round, text);

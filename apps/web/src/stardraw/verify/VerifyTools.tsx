@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
 import { KeepName } from "@/components/KeepName";
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 
 import { GAME_NS, getServices } from "../services";
@@ -15,6 +16,7 @@ import {
   type LedgerCheckResult,
   SERVER_API,
 } from "./check";
+import { WARN_BOX } from "./warn-box";
 
 /** 서버 주소가 있으면 서버 장부, 없으면 이 기기의 연습 장부를 검사한다 */
 async function runCheck(options: { powSample?: number } = {}) {
@@ -166,7 +168,11 @@ export function LedgerCheck() {
     }
   };
 
-  const failed = result?.items.some((i) => i.status === "fail");
+  const count = (status: CheckStatus) =>
+    result?.items.filter((i) => i.status === status).length ?? 0;
+  const failed = count("fail") > 0;
+  const warned = count("warn") > 0;
+  const skipped = count("skip");
   return (
     <div className="flex flex-col gap-3">
       <button
@@ -183,19 +189,25 @@ export function LedgerCheck() {
           data-check-result={failed ? "fail" : "pass"}
           className="flex flex-col gap-3 rounded-xl border border-white/15 bg-white/[0.03] p-4 text-sm"
         >
-          <p className={failed ? "text-rose-300" : "text-emerald-300"}>
-            {failed
-              ? "규칙에 어긋나는 곳이 있습니다"
-              : "모든 확인을 통과했습니다"}
+          <p
+            data-check-headline
+            className={failed ? "text-rose-300" : "text-emerald-300"}
+          >
+            {failed ? (
+              "규칙에 어긋나는 곳이 있습니다"
+            ) : skipped > 0 && !warned ? (
+              <>
+                확인한 항목은 모두 통과했습니다{NAME_DOT}
+                <span className="whitespace-nowrap">건너뜀 {skipped}</span>
+              </>
+            ) : (
+              "모든 확인을 통과했습니다"
+            )}
           </p>
           {result.items
             .filter((i) => i.status === "warn")
             .map((w) => (
-              <p
-                key={w.id}
-                data-check-warn={w.id}
-                className="rounded-lg border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-amber-100"
-              >
+              <p key={w.id} data-check-warn={w.id} className={WARN_BOX}>
                 <span data-check-text>
                   주의: <KeepName text={w.label} />
                 </span>
