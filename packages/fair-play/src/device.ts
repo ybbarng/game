@@ -348,6 +348,20 @@ export interface OpenShuffle {
 /** 바꾸기 증명(`cproof`)이 증명하는 단계 */
 const CONVERT_PROOF_STAGE = { round: 1, stage: "convert" } as const;
 
+/** 판이 시작되기 전에 먼저 온 메시지 */
+interface EarlyWire {
+  message: Exclude<FairWire, { k: "keys" }>;
+  from: number;
+  told: boolean;
+}
+/** 받는 섞은 덱의 가장 큰 장수. 가장 큰 덱(원카드 54장)보다 넉넉하다 */
+const MAX_DECK = 128;
+
+const LONG_DECK = "섞은 덱의 카드가 너무 많아요.";
+
+const fitsDeck = (deck: unknown): boolean =>
+  Array.isArray(deck) && deck.length <= MAX_DECK;
+
 /** 다시 잠그는 단계에서 푸는 섞기 열쇠(그 단계의 V를 낸다) */
 const RELOCK_PASSES: Partial<Record<Stage, readonly string[]>> = {
   relock: ["shuffle"],
@@ -1120,7 +1134,7 @@ export class FairDevice {
       // 넘기는 열쇠는 주는 사람이 직접 보낸다. 방장은 적어 두지도 다시 전하지도 않는다.
       if (relayed && from !== 0) return;
       // 새로고침한 받는 사람이 그 판을 되살리기 전에 왔다. 준 사람은 내 연결이 바뀌면 다시 보내지 않으니 맡아 둔다.
-      if (!ctx) this.early.push({ message, from, told: false });
+      if (!ctx) this.holdEarly({ message, from, told: false });
       else this.receiveHandover(message, from);
       return;
     }
@@ -1136,7 +1150,7 @@ export class FairDevice {
       message.k === "cproof" ? CONVERT_PROOF_STAGE : message;
     if (!ctx || round > ctx.round) {
       // 시작 명령이나 다시 나누기 명령보다 먼저 온 사슬 결과와 증명은 잠시 맡아 둔다. 그 단계를 하지 않는 판이면 쓰지 않는다.
-      this.early.push({ message, from, told });
+      if (round === 0 || round === 1) this.holdEarly({ message, from, told });
       return;
     }
     // 하지 않는 단계나 이 판에 없는 사람의 것을 적어 두면, 나중에 증명을 끝내지 않은 기기를 잘못 가린다.
@@ -1154,11 +1168,14 @@ export class FairDevice {
     );
   }
 
-  private early: {
-    message: Exclude<FairWire, { k: "keys" }>;
-    from: number;
-    told: boolean;
-  }[] = [];
+  private early: EarlyWire[] = [];
+
+  /** 먼저 온 것을 맡아 둔다. 섞은 덱은 받는 가장 큰 장수까지만 맡는다 */
+  private holdEarly(item: EarlyWire): void {
+    const { message } = item;
+    if (message.k === "chain" && !fitsDeck(message.deck)) return;
+    this.early.push(item);
+  }
 
   /** 이 판이 시작되거나 다시 나누기를 시작하면 맡아 둔 것을 다시 넣는다 */
   private replayEarly(deal: number): void {
@@ -1386,6 +1403,11 @@ export class FairDevice {
         "섞기 차례가 아닌 사람이 섞은 덱을 보냈어요.",
         told ? null : from,
       );
+      return;
+    }
+    // 정직한 기기는 가장 큰 덱보다 훨씬 긴 덱을 보내지 않는다. 방장이 전한 것이면 누가 바꿨는지 몰라 쓰지 않기만 한다.
+    if (!fitsDeck(message.deck)) {
+      if (!told) this.emit("problem", ctx.id, LONG_DECK, from);
       return;
     }
     const key = `${message.round}:${message.stage}:${message.index}`;
