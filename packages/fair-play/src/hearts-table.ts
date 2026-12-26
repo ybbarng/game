@@ -224,6 +224,9 @@ export class HeartsCoordinator {
           break;
       }
     }
+    // 첫 턴이 끝났으면 모두 카드를 냈다: 넘긴 카드도 받는 사람이 열었다
+    const playing = screen?.roundNumber === this.deal && screen.trickIndex > 0;
+    if (this.trickIndex > 0 || playing) this.keyWait?.stuckOnPass(false);
   }
 
   /** 열쇠를 내게 하는 사건이 방장 화면에도 나타났나. 화면이 다음 판이면 이 판은 끝났다 */

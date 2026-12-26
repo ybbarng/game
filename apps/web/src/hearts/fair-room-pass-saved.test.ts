@@ -92,6 +92,49 @@ it("고른 카드를 남기지 못한 채 새로고침해 넘기지 못하면 �
   expect(incidents).toEqual([]);
 });
 
+it("이미 건넨 뒤 남긴 것을 잃고 새로고침해도, 카드를 내기 시작하면 넘기지 못했다는 알림을 두지 않는다", async () => {
+  const table = TRICK_TABLES[1] as TrickTable;
+  const room = await table.open(2);
+  const { fill, loseNote } = realStore(room.guests[0] as GuestRoom);
+  const picker = (index: number) => room.guests[index] as unknown as Picker;
+  const round = () =>
+    (
+      room.host as unknown as { match: { rawState(): MatchState } }
+    ).match.rawState().round;
+  await room.host.start();
+  await until(() => picker(1).match?.current().decision?.kind === "pass");
+  await settleDevices(room.host, room.guests);
+  // 첫 참가자만 남기고 모두 넘긴 뒤, 첫 참가자가 저장소가 찬 채 넘겨 건넨다
+  const passOf = (index: number) => ({
+    type: "pass" as const,
+    cards: picker(index).match.current().hand.slice(0, 3),
+  });
+  expect(picker(1).match.submit(passOf(1)).ok).toBe(true);
+  const host = room.host.match as unknown as Picker["match"];
+  const hostPass = {
+    type: "pass" as const,
+    cards: host.current().hand.slice(0, 3),
+  };
+  expect(host.submit(hostPass).ok).toBe(true);
+  await until(() => round().passes.filter((p) => p !== null).length === 3);
+  await until(() => picker(0).match?.current().decision?.kind === "pass");
+  fill();
+  expect(picker(0).match.submit(passOf(0)).ok).toBe(true);
+  await until(() => round().phase === "play");
+  await settleDevices(room.host, room.guests);
+  loseNote();
+  const fresh = reloadTrickGuest(table, room, 0);
+  const unkept: boolean[] = [];
+  await until(() => fresh.fair?.coordinator.keyWait !== undefined);
+  fresh.fair?.coordinator.keyWait?.onChange((_, _oldHost, passUnkept) =>
+    unkept.push(passUnkept),
+  );
+  await room.play(() => round().trickIndex >= 1);
+  await settleDevices(room.host, room.guests);
+  expect(unkept.at(-1) ?? false).toBe(false);
+  expect(room.incidents).toEqual([]);
+});
+
 it("다시 고른 카드를 남기지 못한 채 새로고침해도, 방장을 의심하지 않고 다시 고른 카드를 넘겨 판이 이어진다", async () => {
   const table = TRICK_TABLES[1] as TrickTable;
   const room = await table.open(2);
