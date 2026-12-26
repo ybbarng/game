@@ -8,7 +8,6 @@ import type {
   KeyRelease,
   KeyReleases,
   LateView,
-  Memory,
   OpenShuffle,
   PartySnapshot,
   SeededTestRandom,
@@ -165,8 +164,8 @@ export interface FairGuestContext<Rules, View, Event> {
   clock: Clock;
   /** 새로고침 전에 남긴 열쇠 */
   restore?: Record<number, PartySnapshot>;
-  /** 이 게임에서 내가 한 일을 기기가 얼마나 기억하나 */
-  memory: Memory;
+  /** 새로고침 전에 탭에 다 남기지 못했다 */
+  saveLost: boolean;
   /** 시험 전용 난수원(방의 `testRandom`에서 이 게임 몫). 제품은 넘기지 않는다 */
   testRandom?: SeededTestRandom;
   broadcast(message: FairWire | FairControl): void;

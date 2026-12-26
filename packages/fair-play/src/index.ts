@@ -15,7 +15,6 @@ export * from "./messages";
 export * from "./nothing-opened";
 export * from "./onecard-host";
 export * from "./onecard-table";
-export type { Memory } from "./pass-check";
 export * from "./proof";
 export * from "./protocol";
 export * from "./quit-views";

@@ -4,7 +4,6 @@ import type {
   Incident,
   KeyRelease,
   LateView,
-  Memory,
   PartySnapshot,
   SeededTestRandom,
   ToldQuery,
@@ -1786,12 +1785,6 @@ export class GuestRoom<
     );
   }
 
-  /** 이 게임에서 내가 한 일을 기기가 얼마나 기억하나. 탭에 다 남기지 못한 채 새로고침했으면 빠진 것이 있을 수 있다 */
-  private memory(): Memory {
-    if (this.reloaded === false) return "all";
-    return this.unsaved || this.noteLost ? "partial" : "saved";
-  }
-
   private ensureFair(): typeof this.fair {
     if (this.fair) return this.fair;
     const lobby = this.lobby;
@@ -1833,7 +1826,7 @@ export class GuestRoom<
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
-      memory: this.memory(),
+      saveLost: this.unsaved || this.noteLost,
       ...(saved?.released ? { released: saved.released } : {}),
       ...(saved?.told ? { told: saved.told } : {}),
       onRelease: () => {

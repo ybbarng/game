@@ -197,7 +197,7 @@ it("새로고침한 뒤 돌려받은 덱이 섞을 때의 덱과 달라 증명�
 
 it("내가 연 카드의 값은 나눠 주는 값에 없다", async () => {
   const said: [FairWire, number][] = [];
-  const { devices, settle } = network(IDS, {
+  const { devices, clock, settle } = network(IDS, {
     rewrite: (message, from) => {
       said.push([message, from]);
       return message;
@@ -217,6 +217,7 @@ it("내가 연 카드의 값은 나눠 주는 값에 없다", async () => {
   const fresh = new FairDevice({
     id: 1,
     group: "r255",
+    clock,
     send: (message) => {
       if (message.k === "keys") sent.push(...message.keys.map(([s]) => s));
     },
@@ -224,7 +225,6 @@ it("내가 연 카드의 값은 나눠 주는 값에 없다", async () => {
   });
   for (const [message, from] of said) fresh.receive(message, from, true);
   fresh.start(1, IDS, DECK);
-  // 4번 자리를 처음부터 2번 것으로 적은 자리표
   fresh.assign(1, new Map(OWNERS).set(4, 2));
   await fresh.idle();
   expect(sent.sort()).toEqual([0, 1, 2, 3, 6, 7]);

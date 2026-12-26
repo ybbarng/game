@@ -263,8 +263,8 @@ interface DealCtx {
   lastChain: ChainWire | null;
   /** 판 도중에 내 열쇠를 모두에게 공개한 자리(나눠 줄 때와 판 끝에 공개한 것은 다시 만들어 보내므로 뺀다) */
   revealed: Set<number>;
-  /** 넘기려고 고른 자리들과 건넨 자리들(하트) */
-  picked: number[][];
+  /** 넘기려고 고른 자리들과 건넨 자리들(하트). 고른 것을 적지 않던 화면에서 이어받았으면 `picked`가 null */
+  picked: number[][] | null;
   given: number[] | null;
 }
 
@@ -353,6 +353,8 @@ export class FairDevice {
   private readonly send: (message: FairWire) => void;
   private readonly sendTo: ((message: FairWire, device: number) => void) | null;
   private readonly passedTo: PassRoute;
+  /** 카드를 넘기는 게임이다(하트) */
+  private readonly passes: boolean;
   private readonly proofTimeoutMs: number;
   private readonly clock: Clock;
   private readonly testRandom: SeededTestRandom | null;
@@ -377,6 +379,7 @@ export class FairDevice {
     this.send = options.send;
     this.sendTo = options.sendTo ?? null;
     this.passedTo = options.passedTo ?? (() => null);
+    this.passes = options.passedTo !== undefined;
     this.proofTimeoutMs = options.proofTimeoutMs ?? 30_000;
     this.clock = options.clock ?? realClock;
     this.testRandom = options.testRandom ?? null;
@@ -413,10 +416,18 @@ export class FairDevice {
         sent: [...(ctx.sent ?? [])],
         ...(ctx.lastChain ? { chain: ctx.lastChain } : {}),
         ...(ctx.revealed.size > 0 ? { revealed: [...ctx.revealed] } : {}),
-        ...(ctx.picked.length > 0 ? { picked: ctx.picked } : {}),
-        ...(ctx.given ? { given: ctx.given } : {}),
+        ...this.keptPass(ctx),
       };
     return out;
+  }
+
+  /** 하트에서 고른 자리와 건넨 자리. 고른 것이 없어도 적는다(칸이 없으면 이것을 적지 않던 화면이 남긴 것이다) */
+  private keptPass(ctx: DealCtx): Pick<PartySnapshot, "picked" | "given"> {
+    const { picked, given } = this.passNotes(ctx.id);
+    return {
+      ...(this.passes && picked ? { picked: picked.map((p) => [...p]) } : {}),
+      ...(given ? { given: [...given] } : {}),
+    };
   }
 
   on<K extends keyof DeviceEvents>(
@@ -561,7 +572,9 @@ export class FairDevice {
         : new Set(),
       lastChain: this.restored.get(deal)?.chain ?? null,
       revealed: new Set(this.restored.get(deal)?.revealed),
-      picked: this.restored.get(deal)?.picked ?? [],
+      picked: this.restored.has(deal)
+        ? (this.restored.get(deal)?.picked ?? null)
+        : [],
       given: this.restored.get(deal)?.given ?? null,
     };
     // 새로고침 전에 넘겨받은 열쇠를 되살린다(장부에 자리가 생기면 들어간다).
@@ -795,13 +808,22 @@ export class FairDevice {
   /** 이 판에서 넘기려고 고른 자리와 건넨 자리(하트). 새로고침하기 전 것도 남아 있다 */
   passNotes(deal: number): PassNotes {
     const ctx = this.deals.get(deal);
-    return { picked: ctx?.picked ?? [], given: ctx?.given ?? null };
+    if (!ctx) return { picked: null, given: null, sinceStart: false };
+    const { given } = ctx;
+    if (this.restored.has(deal))
+      return { picked: ctx.picked, given, sinceStart: false };
+    // 이어받은 것이 없는데 내가 섞은 덱을 방장이 전해 주었으면, 새로고침하기 전에 하던 판이다.
+    const me = ctx.devices.indexOf(this.id);
+    const sinceStart = ![...ctx.toldChains].some((key) =>
+      key.endsWith(`:${me}`),
+    );
+    return { picked: sinceStart ? ctx.picked : null, given, sinceStart };
   }
 
   /** 넘기려고 고른 자리를 적는다. 방장에게 보내기 전에 부른다 */
   notePicked(deal: number, slots: readonly number[]): void {
     const ctx = this.deals.get(deal);
-    if (!ctx || ctx.picked.some((one) => samePass(one, slots))) return;
+    if (!ctx?.picked || ctx.picked.some((one) => samePass(one, slots))) return;
     ctx.picked = [...ctx.picked, [...slots]];
     this.emit("persist");
   }

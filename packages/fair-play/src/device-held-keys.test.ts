@@ -228,8 +228,9 @@ it.each([
     const wrongOne = () => room.receive(WRONG, 2);
     if (!first) wrongOne();
     room.receive(room.right, 2, true);
-    // 틀린 값은 다시 오기도 한다
+    // 틀린 값은 다시 오기도 하고, 또 다른 틀린 값이 오기도 한다
     wrongOne();
+    room.receive({ ...WRONG, keys: [[SLOT, "2"]] }, 2);
     room.receive(last as FairWire, 3);
     await room.settle();
     expect(room.host.open(1, SLOT)).toBe(room.card);

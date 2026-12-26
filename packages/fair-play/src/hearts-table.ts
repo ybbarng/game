@@ -59,7 +59,7 @@ import {
 import { type KeyRelease, KeyReleases } from "./key-release";
 import { KeyWait, lackingPlays } from "./key-wait";
 import type { FairControl } from "./messages";
-import { judgePass, type Memory, type PassVerdict } from "./pass-check";
+import { judgePass, type PassVerdict } from "./pass-check";
 import type { PartySnapshot } from "./protocol";
 import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
@@ -866,8 +866,8 @@ export class HeartsGuestSeat {
       ) => void;
       onVerify: (deal: number, log: HeartsLogged[]) => void;
       restore?: Record<number, PartySnapshot>;
-      /** 이 게임에서 고르고 건넨 것을 얼마나 기억하나. 모르면 새로고침한 것으로 본다 */
-      memory?: Memory;
+      /** 새로고침 전에 탭에 다 남기지 못했다 */
+      saveLost?: boolean;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
       released?: readonly KeyRelease[];
       /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
@@ -970,7 +970,7 @@ export class HeartsGuestSeat {
       count: this.rules.passCount,
       dealtToMe: (slot) => owners[slot] === this.seat,
       notes: this.device.passNotes(deal),
-      memory: this.options.memory ?? "saved",
+      saveLost: this.options.saveLost ?? false,
     });
     if (verdict === "give")
       this.device.noteGiven(
