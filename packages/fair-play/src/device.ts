@@ -266,6 +266,8 @@ interface DealCtx {
   /** 넘기려고 고른 자리들과 건넨 자리들(하트). 고른 것을 적지 않던 화면에서 이어받았으면 `picked`가 null */
   picked: number[][] | null;
   given: number[] | null;
+  /** 건넨 기기. 건네지 않았거나 적지 않던 화면에서 이어받았으면 null */
+  givenTo: number | null;
 }
 
 /** 섞기 사슬에서 한 기기가 계산해 보낸 결과 */
@@ -422,11 +424,14 @@ export class FairDevice {
   }
 
   /** 하트에서 고른 자리와 건넨 자리. 고른 것이 없어도 적는다(칸이 없으면 이것을 적지 않던 화면이 남긴 것이다) */
-  private keptPass(ctx: DealCtx): Pick<PartySnapshot, "picked" | "given"> {
-    const { picked, given } = this.passNotes(ctx.id);
+  private keptPass(
+    ctx: DealCtx,
+  ): Pick<PartySnapshot, "picked" | "given" | "givenTo"> {
+    const { picked, given, givenTo } = this.passNotes(ctx.id);
     return {
       ...(this.passes && picked ? { picked: picked.map((p) => [...p]) } : {}),
       ...(given ? { given: [...given] } : {}),
+      ...(givenTo !== null ? { givenTo } : {}),
     };
   }
 
@@ -576,6 +581,7 @@ export class FairDevice {
         ? (this.restored.get(deal)?.picked ?? null)
         : [],
       given: this.restored.get(deal)?.given ?? null,
+      givenTo: this.restored.get(deal)?.givenTo ?? null,
     };
     // 새로고침 전에 넘겨받은 열쇠를 되살린다(장부에 자리가 생기면 들어간다).
     for (const [slot, of, hex, proof] of this.restored.get(deal)?.handed ??
@@ -811,6 +817,7 @@ export class FairDevice {
     return {
       picked: ctx?.picked ?? null,
       given: ctx?.given ?? null,
+      givenTo: ctx?.givenTo ?? null,
       restored: this.restored.has(deal),
       opened: (ctx?.mine.size ?? 0) > 0,
     };
@@ -824,11 +831,12 @@ export class FairDevice {
     this.emit("persist");
   }
 
-  /** 건넬 자리를 적는다. 받는 사람에게 보내기 전에 부른다 */
-  noteGiven(deal: number, slots: readonly number[]): void {
+  /** 건넬 자리와 받는 기기를 적는다. 보내기 전에 부른다 */
+  noteGiven(deal: number, slots: readonly number[], to: number): void {
     const ctx = this.deals.get(deal);
     if (!ctx || ctx.given) return;
     ctx.given = [...slots];
+    ctx.givenTo = to;
     this.emit("persist");
   }
 

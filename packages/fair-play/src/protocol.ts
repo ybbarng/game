@@ -75,6 +75,8 @@ export interface PartySnapshot {
   picked?: number[][];
   /** 하트: 넘겨서 받는 사람에게 여는 값을 건넨 자리들 */
   given?: number[];
+  /** 하트: 그 값을 건넨 기기. 예전 화면이 남긴 것에는 없다 */
+  givenTo?: number;
   /** 계산해 보낸 섞기 사슬 차례(`round:stage:index`). 새로고침 뒤 이것만 다시 계산하지 않는다 */
   sent?: string[];
   /**

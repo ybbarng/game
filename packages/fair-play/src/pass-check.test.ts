@@ -15,9 +15,11 @@ const told = ({ notes, ...options }: Options) =>
     told: FIRST,
     count: 3,
     dealtToMe: (slot) => slot < 13,
+    to: 2,
     notes: {
       picked: [FIRST],
       given: null,
+      givenTo: null,
       restored: false,
       opened: true,
       ...notes,
@@ -35,6 +37,10 @@ it.each<[string, Options]>([
   ],
   [
     "이미 건넨 것을 새로고침 뒤 다시 건넨다",
+    { notes: { given: FIRST, givenTo: 2, restored: true } },
+  ],
+  [
+    "건넨 기기를 적지 않던 화면에서 새로고침했다",
     { notes: { given: FIRST, restored: true } },
   ],
   [
