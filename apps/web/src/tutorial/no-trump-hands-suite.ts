@@ -88,27 +88,29 @@ function redealt(cards: readonly Card[], seed: number) {
   return { hands: [[...cards], ...others], kitty: rest.slice(40) };
 }
 
+/** 문제의 패로 두 갈래를 한 판씩 */
+export function playHand(id: BidHandId, seed: number) {
+  const { cards, kiruda } = BID_HANDS[id];
+  return playSituation(HAND_SITUATION[id], seed, {
+    preset: redealt(cards, seed),
+    hand: [...cards],
+    kiruda,
+    key: id,
+  });
+}
+
+/** 씨앗으로 나눈 내 패가 옆의 패이면 두 갈래를 한 판씩, 아니면 null */
+export const playNearby = (id: NearbyId, seed: number) =>
+  playSituation(NEARBY[id], seed, dealtHand(seed));
+
 export const measureHand = (
   id: BidHandId,
   group: NoTrumpGroup,
   rounds: number = NO_TRUMP_HANDS.rounds,
-) => {
-  const { cards, kiruda } = BID_HANDS[id];
-  return collect(group, rounds, (seed) =>
-    playSituation(HAND_SITUATION[id], seed, {
-      preset: redealt(cards, seed),
-      hand: [...cards],
-      kiruda,
-      key: id,
-    }),
-  );
-};
+) => collect(group, rounds, (seed) => playHand(id, seed));
 
 export const measureNearby = (
   id: NearbyId,
   group: NoTrumpGroup,
   rounds: number = NO_TRUMP_HANDS.rounds,
-) =>
-  collect(group, rounds, (seed) =>
-    playSituation(NEARBY[id], seed, dealtHand(seed)),
-  );
+) => collect(group, rounds, (seed) => playNearby(id, seed));
