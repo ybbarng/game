@@ -4,7 +4,7 @@
  */
 import { expect, it } from "vitest";
 
-import { NOT_ENDED } from "./key-release";
+import { type EndPromise, NOT_ENDED } from "./key-release";
 import { TOY_SPEC, type ToyAction } from "./onecard-fixture";
 import {
   checkOnecardReplay,
@@ -35,11 +35,7 @@ const drawn = (...to: number[]): OnecardDraw[] =>
   to.map((device, i) => ({ deal: 0, slot: i, global: i, to: device }));
 
 /** 한 장 낸 뒤 그만둔 게임을 다시 계산한다. `opened`는 방장이 더미를 연 기기 */
-const checked = (
-  opened: number[],
-  promised: typeof PROMISED | null,
-  deal = DEAL,
-) =>
+const checked = (opened: number[], promised: EndPromise | null, deal = DEAL) =>
   checkOnecardReplay(
     TOY_SPEC,
     null,
@@ -58,6 +54,13 @@ it("게임이 끝나지 않는 행동을 약속하고 그 행동이 쓸 더미�
   const drawsOne = { ...PROMISED, action: { type: "draw", n: 1 } };
   expect(
     checked([1], drawsOne, { ...DEAL, refills: [], declared: [] }),
+  ).toMatchObject({ ok: false, seat: 0, reason: NOT_ENDED });
+});
+
+it("엔진이 다시 계산하지 못하는 행동을 약속했으면 방장을 짚는다", () => {
+  const unplayable = { ...PROMISED, action: { type: "end" } };
+  expect(
+    checked([], unplayable, { ...DEAL, refills: [], declared: [] }),
   ).toMatchObject({ ok: false, seat: 0, reason: NOT_ENDED });
 });
 

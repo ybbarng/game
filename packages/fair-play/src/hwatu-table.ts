@@ -17,6 +17,8 @@ import {
 } from "./device";
 import {
   ASKED_TOO_EARLY,
+  DECK_STEP_CHANGED,
+  DECK_STEP_UNKNOWN,
   type EndPromise,
   EndRequests,
   isRetired,
@@ -724,17 +726,9 @@ function chongtongPlayedOn(
     : { seat: null, reason: CHONGTONG_UNCLEAR };
 }
 
-/** 방장이 더미를 열며 한 약속과 기록이 다르다 */
-export const DECK_STEP_CHANGED =
-  "방장이 더미 카드를 연 뒤에 다른 행동으로 바꿨어요.";
-
 /** 더미를 연 행동이 진짜 카드로는 규칙에 맞지 않는다. 그 행동을 보낸 기기 탓이다(방장이 본다) */
 const DECK_STEP_BROKEN =
   "더미 카드를 열게 한 행동이 진짜 카드로는 규칙에 맞지 않아요.";
-
-/** 방장이 약속 없이 더미를 열었다(예전 화면) */
-export const DECK_STEP_UNKNOWN =
-  "방장이 더미를 열 때 어떤 행동에 쓰는지 알리지 않아, 그대로 했는지 확인하지 못했어요.";
 
 /** 기록에 엔진이 읽지 못하는 행동이 있다 */
 const UNREADABLE_ACTION = "방장 기록에 규칙에 없는 행동이 있어요.";
@@ -1735,9 +1729,6 @@ export class HwatuGuestSeat<
     this.sent = cards;
   }
 
-  /** 받은 더미 요청. 다시 온 것은 처음 들었을 때만 때를 적는다 */
-  private readonly heardDecks = new Set<string>();
-
   /**
    * `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지. `mayMissScreen`이면 방장이 이것을 보낼 때의 화면이 내가 마지막에
    * 받은 화면과 다를 수 있다. 이것은 방장의 말이 아니라 내가 끊긴 것을 알았는지로 정한다
@@ -1759,7 +1750,12 @@ export class HwatuGuestSeat<
         break;
       case "deck":
         if (from !== 0) break;
-        this.noteDeck(message, relayed, mayMissScreen);
+        this.releases.deckHeard(
+          roundOfDeal(message.deal),
+          message,
+          relayed,
+          mayMissScreen,
+        );
         this.guardDeck(message, relayed);
         break;
       case "all":
@@ -1786,19 +1782,6 @@ export class HwatuGuestSeat<
         }
         break;
     }
-  }
-
-  /** 더미를 열라는 말을 들은 때를 적는다. 놓친 화면이 있으면 어느 화면에서 연 것인지 모른다 */
-  private noteDeck(
-    { deal, slot, to, by }: { deal: number } & DeckRequest,
-    relayed: boolean,
-    mayMissScreen: boolean,
-  ): void {
-    const key = JSON.stringify([deal, slot, to, by]);
-    const again = relayed && this.heardDecks.has(key);
-    this.heardDecks.add(key);
-    if (!again && !mayMissScreen && isStepPromise(by))
-      this.releases.deckAsked(roundOfDeal(deal), by.at);
   }
 
   /** 더미 요청은 받은 차례대로, 앞서 온 열쇠를 다 처리한 뒤에 본다 */

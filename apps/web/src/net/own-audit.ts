@@ -24,8 +24,25 @@ export async function settleOwnAudit(
   // 방장이 돌아올 수 있으니 기다리던 기록은 버리지 않고 둔다(돌아오지 않으면 탭과 함께 사라진다).
   if (!isHostLeftFailure(failure))
     settleStats(key, failure === null ? checked : null);
-  if (failure !== null) await markArchive(key, { invalid: failure });
-  else if (unchecked) await markArchive(key, { unchecked });
+  await markArchive(
+    key,
+    failure !== null ? { invalid: failure } : { unchecked: unchecked ?? null },
+  );
+}
+
+/**
+ * 참가자: 방에 들어가지 못해 알린 결과를 복기에 표시한다. 끝 기록을 본 결과가 아니라서 앞서 단 표시를 거두지 않고, 다시
+ * 앉아 이어 볼 수 있어 기다리던 내 기록은 실패일 때만 버린다
+ */
+export async function noteRefusedAudit(
+  key: string,
+  failure: string | null,
+  unchecked?: string,
+): Promise<void> {
+  if (failure !== null) {
+    if (!isHostLeftFailure(failure)) settleStats(key, null);
+    await markArchive(key, { invalid: failure });
+  } else if (unchecked) await markArchive(key, { unchecked });
 }
 
 /** 나간 것으로 봤던 방장이 돌아왔다: 그 까닭으로 단 무효 표시만 지운다. 결과는 다시 확인한 뒤에 정한다 */

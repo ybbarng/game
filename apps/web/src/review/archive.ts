@@ -151,16 +151,21 @@ export async function importArchives(text: string): Promise<number | null> {
 }
 
 /**
- * 그 대국의 복기 기록에 게임 끝 검증 결과(무효, 확인하지 못함)를 표시한다. 저장하는 중이면 기다린다(기록이 없으면 아무것도
- * 하지 않는다)
+ * 그 대국의 복기 기록에 게임 끝 검증 결과(무효, 확인하지 못함)를 표시한다. 끝까지 확인했으면(`unchecked: null`) 앞서 단
+ * 확인하지 못했다는 표시를 지운다. 저장하는 중이면 기다린다(기록이 없으면 아무것도 하지 않는다)
  */
 export function markArchive(
   id: string,
-  mark: { invalid: string } | { unchecked: string },
+  mark: { invalid: string } | { unchecked: string | null },
 ): Promise<void> {
   return inTurn(async () => {
     const before = await loadArchive(id);
     if (!before || before.invalid) return;
+    if ("unchecked" in mark && mark.unchecked === null) {
+      const { unchecked, ...rest } = before;
+      if (unchecked) await run("readwrite", (s) => s.put(rest));
+      return;
+    }
     await run("readwrite", (s) => s.put({ ...before, ...mark }));
   });
 }

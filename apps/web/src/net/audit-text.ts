@@ -33,6 +33,17 @@ export const isHostLeftFailure = (failure: string | null | undefined) =>
   failure != null &&
   [HOST_LEFT_UNREAD, OWN_OFFLINE_UNREAD].some((r) => failure.endsWith(r));
 
+/**
+ * 판 끝 검증 결과. `unchecked`는 통과했지만 맞춰 보지 못한 것(방장과 컴퓨터 계획 판 번호가 달라 컴퓨터 수를 다시
+ * 계산하지 못함 등, net/bot-plan.ts). 부정이 아니라 「확인 못 함」으로 보인다. `midway`는 기록에 문제가 없지만 다시 계산한
+ * 마지막 상태가 게임의 끝(`GameKit.isOver`)이 아닌 것이다(일반방 방장이 도중에 나갔다). `folds`는 이 게임 전에 접은
+ * 횟수를 알리는 글이고(`foldTally`), 내 화면에만 보인다
+ */
+export type AuditResult = { folds?: string } & (
+  | { ok: true; unchecked?: string; midway?: true }
+  | { ok: false; reason: string }
+);
+
 /** 한 사람의 판 끝 검증 결과. 내 결과(`AuditResult`)와 남이 알린 결과(`AuditReport`)를 함께 읽는다 */
 export interface AuditOutcome {
   ok: boolean;
@@ -42,6 +53,10 @@ export interface AuditOutcome {
   /** 이 게임 전에 접은 횟수(`foldTally`). 내 결과에만 있다 */
   folds?: string;
 }
+
+/** 검증에 실패한 게임을 알리는 띠의 글. `which`는 어느 게임인가(「이」·「앞」·「하던」) */
+export const failedText = (which: string, why: string) =>
+  `⚠ 공정성 검증 실패 — ${which} 게임은 무효예요 (${why})`;
 
 /** 확인하지 못한 까닭들을 한 글로 잇는다. 하나도 없으면 undefined */
 export const joinUnchecked = (

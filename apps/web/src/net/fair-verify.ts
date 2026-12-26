@@ -498,17 +498,24 @@ export async function verifyFairLog(
     .map((e) =>
       JSON.stringify(game.sentForm ? game.sentForm(e.action) : e.action),
     );
-  const sent = input.sent;
-  const asSent = (mine: readonly string[]) =>
+  const { sent, unsavedAfter } = input;
+  const asSent = (mine: readonly string[], sent: readonly string[]) =>
     JSON.stringify(sent.slice(0, mine.length)) === JSON.stringify(mine) &&
     (partial ||
       (input.inFlight && !(endsWithRetire(log) && !input.restored)) ||
       sent.length === mine.length ||
       cutOffByRetire(input, states, sent.slice(mine.length)));
   // 보낸 행동의 결과가 오기 전에는 다음 행동을 보내지 않으므로, 끝난 기록에 없는 행동은 많아야 하나다
-  const forgot = (kept: readonly string[]) =>
-    (input.inFlight || sent.length - kept.length <= 1) && asSent(kept);
-  if (!asSent(mine) && !withoutUnsaved(mine, input.unsavedAfter).some(forgot))
+  const forgot = (kept: readonly string[], sent: readonly string[]) =>
+    (input.inFlight || sent.length - kept.length <= 1) && asSent(kept, sent);
+  // 되살린 마지막 행동이 거절된 것을 남기지 못했을 수 있어, 그 행동을 뺀 것과도 견준다
+  const unrefused = sent.filter((_, i) => i + 1 !== unsavedAfter);
+  if (
+    !asSent(mine, sent) &&
+    !withoutUnsaved(mine, unsavedAfter).some(
+      (kept) => forgot(kept, sent) || forgot(kept, unrefused),
+    )
+  )
     return {
       ok: false,
       seat: 0,

@@ -35,8 +35,10 @@ import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
 import { AskWhileDealing } from "./ask-while-dealing";
 import {
+  type AuditResult,
   HOST_LEFT_UNREAD,
   type HostLeft,
+  isHostLeftFailure,
   joinUnchecked,
   OWN_OFFLINE_UNREAD,
 } from "./audit-text";
@@ -185,6 +187,10 @@ const REMOVED = {
   },
 };
 
+/** 게임을 하다 새로고침했는데 방장이 다시 받지 않았다(`tellRefused`) */
+export const UNSEEN =
+  "게임을 하다 새로고침한 뒤 방에 다시 들어가지 못해, 게임의 끝을 확인하지 못했어요.";
+
 /** 다시 이어진 방장이 놓친 화면을 다시 보내기를 기다리는 시간. 화면은 환영 바로 뒤에 오므로 느린 기기에도 넉넉하다 */
 const LOST_SCREEN_WAIT_MS = 30_000;
 
@@ -206,16 +212,21 @@ const endedOnMe = (
   outcome = "나를 기다리던 중에 게임이 끝나 내가 진 것으로 됐어요.",
 ) => `${outcome} 방장 쪽에서 내 연결이 끊긴 것으로 보였을 수도 있어요.`;
 
-/**
- * 판 끝 검증 결과. `unchecked`는 통과했지만 맞춰 보지 못한 것(방장과 컴퓨터 계획 판 번호가 달라 컴퓨터 수를 다시
- * 계산하지 못함 등, net/bot-plan.ts). 부정이 아니라 「확인 못 함」으로 보인다. `midway`는 기록에 문제가 없지만 다시 계산한
- * 마지막 상태가 게임의 끝(`GameKit.isOver`)이 아닌 것이다(일반방 방장이 도중에 나갔다). `folds`는 이 게임 전에 접은
- * 횟수를 알리는 글이고(`foldTally`), 내 화면에만 보인다
- */
-export type AuditResult = { folds?: string } & (
-  | { ok: true; unchecked?: string; midway?: true }
-  | { ok: false; reason: string }
-);
+export type { AuditResult };
+
+/** 어느 게임의 어떤 결과인가 */
+export interface AuditAbout {
+  /** 이 방에서 몇 번째 게임의 결과인가. 어느 게임의 것인지 모르면 null */
+  gameNo: number | null;
+  /** 게임에서 빠지거나 방에 들어가지 못해 알리는 것이다. 끝 기록을 본 결과가 아니고, 앞서 알린 것을 다시 보이기도 한다 */
+  refused: boolean;
+}
+
+/** 게임 하나의 결과로 알린 것 */
+export interface ToldResult {
+  gameNo: number;
+  result: AuditResult;
+}
 
 /** 행동을 처음 보낼 때 방이 적어 두는 것 */
 interface SentContext {
@@ -624,6 +635,10 @@ export interface FairSaved {
   unsaved?: true;
   /** 찾은 부정을 적는 칸까지 잃었다. 찾은 것이 있었는지 모른다(`fairStoreFor`) */
   noteLost?: true;
+  /** 이 방에서 마지막으로 알린 결과(`GuestRoom.lastTold`) */
+  lastTold?: ToldResult;
+  /** 끝을 보지 못한 게임은 첫 화면도 받지 않은 것뿐이다(`GuestRoom.unplayed`) */
+  unplayed?: true;
   /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
   released?: readonly KeyRelease[];
   /** 마이티: 방장에게 답해 준 물음(없었거나 예전 판이 남긴 것에는 없다) */
@@ -654,7 +669,8 @@ export interface GuestEvents<
   Event,
 > {
   lobby: (lobby: LobbyState) => void;
-  seat: (seat: number, token: string) => void;
+  /** 탭에 남길 것이 바뀌었다. 새로고침한 뒤 아직 앉지 못했으면 자리는 null이다 */
+  seat: (seat: number | null, token: string) => void;
   match: (match: RemoteMatch<View, ActionT, Event>) => void;
   rejected: (error: string) => void;
   /** `again`이면 이어져 있는 동안 방장이 다음 게임에 부른다 */
@@ -664,8 +680,12 @@ export interface GuestEvents<
   report: (report: AuditReport) => void;
   hostLeft: (why: HostLeft) => void;
   connection: (state: ConnectionState) => void;
-  /** 이 게임의 검증 결과. `checked`는 다시 계산해 문제가 없던 기록(실패했으면 null) */
-  audit: (result: AuditResult, checked: ArchiveSource | null) => void;
+  /** 게임의 검증 결과. `checked`는 다시 계산해 문제가 없던 기록(실패했으면 null) */
+  audit: (
+    result: AuditResult,
+    checked: ArchiveSource | null,
+    about: AuditAbout,
+  ) => void;
   /** 부정 알림. `own`이면 내 기기가 찾은 것이다 */
   incident: (notice: {
     reporter: number;
@@ -675,8 +695,8 @@ export interface GuestEvents<
   }) => void;
   /** 멘탈 포커: 한 판을 진짜 카드로 다시 계산해 문제가 없었다 */
   roundVerified: (deal: number) => void;
-  /** 복기용 기록이 늘었다(판 검증·게임 끝 검증을 통과했을 때) */
-  archive: (source: ArchiveSource) => void;
+  /** 복기용 기록이 늘었다(판 검증·게임 끝 검증을 통과했을 때). `gameNo`는 몇 번째 게임의 것인가 */
+  archive: (source: ArchiveSource, gameNo: number) => void;
   /**
    * 한 판 더: 앞 게임 검증을 마치고 상태를 지웠다. 다음 첫 화면이 `gameNo`번째 게임이다. `problem`은 앞 게임을 끝내지
    * 않고 넘어온 문제다(`audit`으로도 방금 알렸다)
@@ -865,6 +885,13 @@ export class GuestRoom<
   private unsaved = false;
   /** 새로고침하기 전에 찾은 부정이 있었는지도 모른다. 결과를 한 번 알릴 때까지 남는다 */
   private noteLost = false;
+  /**
+   * 이 방에서 마지막으로 결과를 알린 게임과 그 결과. 새로고침해도 남고, 다음 게임의 첫 화면을 받으면 잊는다. 방에 들어가지
+   * 못하면 같은 결과를 다시 보인다
+   */
+  lastTold: ToldResult | null = null;
+  /** `startUnheard`인 까닭이 시작만 듣고 빠진 게임, 곧 따로 알릴 결과가 없는 게임뿐이다 */
+  private unplayed = false;
   /** 새 자리에 앉으며 버린 약속. 새 게임의 시작을 듣기 전에 방장이 이것으로 시작하면 새 약속을 모르는 예전 화면이다 */
   private droppedCommit: string | null = null;
 
@@ -921,13 +948,35 @@ export class GuestRoom<
   /** 시작을 들은 게임의 시드나 화면이 왔다 */
   private noteBegun(shown = false): void {
     const facts = this.startFacts;
-    if (!facts || (facts.begun && (facts.shown || !shown))) return;
+    if (!facts) return;
+    if (shown) this.forgetTold(facts);
+    if (facts.begun && (facts.shown || !shown)) return;
     this.startFacts = {
       ...facts,
       begun: true,
       ...(shown ? { shown: true as const } : {}),
     };
     this.tellSeat();
+  }
+
+  /**
+   * 게임의 화면을 받았다. 앞 게임에서 알린 결과를 잊는다. 이 게임의 끝을 보지 못했다고 알렸던 것도, 다시 이어 보니 결과를
+   * 이제부터 본 것으로 정한다
+   */
+  private forgetTold({ gameNo, over }: StartFacts): void {
+    const told = this.toldOf(gameNo);
+    const stays =
+      told &&
+      (over || (told.ok ? told.midway : !isHostLeftFailure(told.reason)));
+    if (stays || (!this.lastTold && !this.unplayed)) return;
+    this.lastTold = null;
+    this.unplayed = false;
+    this.keepTold();
+  }
+
+  /** 이 게임의 결과로 알린 것. 없으면 null */
+  private toldOf(gameNo: number): AuditResult | null {
+    return this.lastTold?.gameNo === gameNo ? this.lastTold.result : null;
   }
 
   /** 시작을 들은 때 이어져 있던 방장과 다른 참가자의 연결과 그 자리. 새로고침해 그때를 모르면 비어 있다 */
@@ -1033,12 +1082,24 @@ export class GuestRoom<
     const facts = this.startFacts;
     if (!facts) this.doubtSavedIncident();
     if (!facts || this.gameNo <= facts.gameNo) return;
-    if (!facts.over && (facts.begun || facts.problem)) return;
+    // 결과를 알렸으면(끝을 보지 못했다고 알린 것도) 떠난다. 아니면 다음 시작이나 한 판 더에서 본다.
+    const last = this.toldOf(facts.gameNo);
+    const told = facts.over === true || last !== null;
+    if (!told && (facts.begun || facts.problem)) return;
+    // 알린 뒤에 찾은 문제가 있거나 게임이 도중에 끝났으면 실패로 알리고 떠난다
+    const problem = last?.ok
+      ? (this.startProblem ??
+        this.foundProblem ??
+        (last.midway ? LEFT_MIDWAY : null))
+      : null;
+    if (problem)
+      this.tellAudit({ ok: false, reason: problem }, null, { refused: true });
     this.startFacts = null;
     this.startProblem = null;
     this.forgetEnd();
     this.reloaded = false;
-    this.settleDoubts(facts.over === true, true);
+    this.settleDoubts(told, true);
+    if (facts.revealed && !this.startUnheard) this.unplayed = true;
     this.clearFairStore();
     // 아무에게도 보내지 않은 비밀 값은 그대로 쓴다.
     if (!facts.revealed) return;
@@ -1124,9 +1185,9 @@ export class GuestRoom<
     return { ok: true, commitments };
   }
 
-  /** 새로고침에 대비해 남길 것(토큰, 비밀 값, 시작할 때 들은 값)이 정해졌거나 바뀌었다 */
+  /** 새로고침에 대비해 남길 것(토큰, 비밀 값, 시작할 때 들은 값, 알린 결과)이 정해졌거나 바뀌었다 */
   private tellSeat(): void {
-    if (this.seat === null || this.token === null) return;
+    if (this.token === null) return;
     for (const l of this.listeners.seat) l(this.seat, this.token);
   }
   /** 방장과 한 번이라도 끊겼다(그동안 컴퓨터가 대신 둘 수 있다) */
@@ -1266,7 +1327,7 @@ export class GuestRoom<
         >,
       ),
     };
-    for (const l of this.listeners.archive) l(source);
+    for (const l of this.listeners.archive) l(source, this.playing());
     return source;
   }
   /** 진행을 만들기 전에 온 멘탈 포커 메시지 */
@@ -1313,6 +1374,8 @@ export class GuestRoom<
     this.foundBefore = this.startUnheard && saved?.foundBefore === true;
     this.unsaved = saved?.unsaved === true;
     this.noteLost = saved?.noteLost === true;
+    this.lastTold = saved?.lastTold ?? null;
+    this.unplayed = this.startUnheard && saved?.unplayed === true;
     this.claims = this.kit.claims
       ? new ClaimHub<View>({
           transport: this.transport,
@@ -2023,8 +2086,11 @@ export class GuestRoom<
     return this.testRandom?.secret(`guest/g${gameNo}`) ?? newSecret();
   }
 
-  /** 지금 하는 게임의 번호. 시작할 때 들은 값이 있으면 그 게임이다(돌아온 나에게 방장이 다른 번호를 말해도 바뀌지 않는다) */
-  private playing(): number {
+  /**
+   * 지금 하는 게임의 번호. 시작할 때 들은 값이 있으면 그 게임이다(돌아온 나에게 방장이 다른 번호를 말해도 바뀌지 않는다).
+   * 화면은 복기·내 기록·검증 기록을 모두 이 번호로 남긴다
+   */
+  playing(): number {
     return this.startFacts?.gameNo ?? this.gameNo;
   }
 
@@ -2076,7 +2142,7 @@ export class GuestRoom<
   /** 새로고침에 대비해 남긴다. 일반방은 대국이 생긴 뒤 보낸 행동만 남긴다 */
   private persistFair(): void {
     if (!this.fairStore) return;
-    if (!this.fair && (!this.match || this.lobby?.fair)) return;
+    if (!this.playable) return;
     this.fairStore.save({
       gameNo: this.playing(),
       snapshots: this.fair?.device.snapshotAll() ?? {},
@@ -2092,9 +2158,7 @@ export class GuestRoom<
       ...(this.direct.size > 0 ? { direct: [...this.direct] } : {}),
       lastPeers: [...this.lastPeers],
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
-      ...(this.foundBefore ? { foundBefore: true as const } : {}),
-      ...(this.unsaved ? { unsaved: true as const } : {}),
-      ...(this.noteLost ? { noteLost: true as const } : {}),
+      ...this.acrossGames(),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
         : {}),
@@ -2116,18 +2180,42 @@ export class GuestRoom<
     this.fairStore?.save({ ...rest, foundBefore: true });
   }
 
-  /** 탭에 남긴 이 게임의 것을 지운다. 아직 알리지 않은 `foundBefore`·`unsaved`는 어느 게임의 것도 아니게(0번) 남긴다 */
+  /** 대국이나 멘탈 포커 진행이 있어 지금 게임의 것을 남길 수 있다 */
+  private get playable(): boolean {
+    return this.fair !== null || (this.match !== null && !this.lobby?.fair);
+  }
+
+  /** 게임 하나의 것이 아니라 다음 게임으로 넘어가도 남는 것 */
+  private acrossGames() {
+    return {
+      ...(this.foundBefore ? { foundBefore: true as const } : {}),
+      ...(this.unsaved ? { unsaved: true as const } : {}),
+      ...(this.noteLost ? { noteLost: true as const } : {}),
+      ...(this.lastTold ? { lastTold: this.lastTold } : {}),
+      ...(this.unplayed ? { unplayed: true as const } : {}),
+    };
+  }
+
+  /** 탭에 남긴 이 게임의 것을 지운다. 다음 게임으로 넘어가도 남는 것은 어느 게임의 것도 아니게(0번) 남긴다 */
   private clearFairStore(): void {
     this.fairStore?.clear();
-    if (this.foundBefore || this.unsaved || this.noteLost)
-      this.fairStore?.save({
-        gameNo: 0,
-        snapshots: {},
-        sent: [],
-        ...(this.foundBefore ? { foundBefore: true as const } : {}),
-        ...(this.unsaved ? { unsaved: true as const } : {}),
-        ...(this.noteLost ? { noteLost: true as const } : {}),
-      });
+    const kept = this.acrossGames();
+    if (Object.keys(kept).length > 0)
+      this.fairStore?.save({ gameNo: 0, snapshots: {}, sent: [], ...kept });
+  }
+
+  /** 알린 결과가 바뀌었다. 게임의 것은 남긴 그대로 두고 고쳐 남긴다 */
+  private keepTold(): void {
+    if (this.playable) {
+      this.persistFair();
+      return;
+    }
+    const {
+      lastTold: _told,
+      unplayed: _unplayed,
+      ...saved
+    } = this.fairStore?.load() ?? { gameNo: 0, snapshots: {}, sent: [] };
+    this.fairStore?.save({ ...saved, ...this.acrossGames() });
   }
 
   /** 이 게임에서 내가 알린 부정과 검증 결과. 끊기며 방장에게 가지 못했을 수 있어 다시 이어지면 또 보낸다 */
@@ -2463,14 +2551,105 @@ export class GuestRoom<
     // 확인하는 사이 한 판 더가 앞 게임을 치웠으면 그쪽이 결과를 알렸다.
     if (this.left || this.match !== match) return;
     if (this.endedMidway) {
-      if (!this.midwayTold) this.report({ ok: false, reason: why.midway });
+      if (!this.midwayTold)
+        this.report({ ok: false, reason: why.midway }, null, { refused: true });
       this.midwayTold = true;
       return;
     }
-    if (!match || this.audited || this.endHeard) return;
+    if (!match || this.startFacts?.over) return this.tellRefused(why.midway);
+    if (this.audited || this.endHeard) return;
     this.audited = true;
-    this.report({ ok: false, reason: why.hidden });
+    this.report({ ok: false, reason: why.hidden }, null, { refused: true });
     match.stop(stoppedView(this.kit, match.received()));
+  }
+
+  /** 이 연결에서 마지막으로 알린 결과. 거절을 거듭 들어도 같은 말을 되풀이하지 않는다 */
+  private toldHere: string | null = null;
+
+  /**
+   * 새로고침한 뒤 방에 들어가지 못하게 됐다. 하던 게임의 결과를 보인다. 새로고침하거나 다시 시도할 때마다 보인다. 다시
+   * 앉으면 그 게임을 이어 보므로 확인을 마친 것으로 두지 않는다
+   */
+  private tellRefused(midway: string): void {
+    if (this.audited || this.endHeard) return;
+    const told = this.refusedResult(midway);
+    if (!told || (told.result.ok && !told.result.unchecked)) return;
+    if (JSON.stringify(told) === this.toldHere) return;
+    this.report(told.result, null, { gameNo: told.gameNo, refused: true });
+  }
+
+  /**
+   * 들어가지 못한 화면에 보일 결과. 없으면 null. 고르는 차례는 이렇다. 마지막으로 결과를 알린 게임 뒤로 받은 화면이 있으면
+   * 그 결과는 이미 잊었다(`forgetTold`). 시작할 때 들은 값이 사라졌고 다른 게임에서 찾은 문제가 남아 있으면 그것이
+   * 먼저다(`foundAfterTold`)
+   *
+   * 1. 하던 게임에서 알린 실패
+   * 2. 그 게임에서 찾은 문제
+   * 3. 그 게임에서 알린 다른 결과. 도중에 끝났다고 알렸으면 두고 떠났으니 실패다
+   * 4. 결과를 알리지 못한 채 화면을 본 게임이면 확인하지 못했다
+   * 5. 그 앞 게임에서 알린 결과
+   * 6. 시작할 때 들은 값이 사라져 어느 게임을 했는지 모른다
+   */
+  private refusedResult(
+    midway: string,
+  ): { gameNo: number | null; result: AuditResult } | null {
+    const { startFacts: facts, lastTold } = this;
+    const later = facts ? null : this.foundAfterTold();
+    if (later) return later;
+    const gameNo = facts?.gameNo ?? lastTold?.gameNo ?? null;
+    const told = gameNo === null ? null : this.toldOf(gameNo);
+    if (told && !told.ok) return { gameNo, result: told };
+    // 결과를 남기기 전 화면에서 끝까지 본 게임이다. 그때 이미 알렸다
+    if (facts?.over && !told) return null;
+    const saved = told ? null : this.savedIncident();
+    const problem =
+      this.startProblem ??
+      (told ? this.foundProblem : (this.foundIncident ?? saved)?.reason);
+    if (problem)
+      return {
+        gameNo: gameNo ?? this.savedGameNo(),
+        result: { ok: false, reason: problem },
+      };
+    if (told)
+      return {
+        gameNo,
+        result: told.midway ? { ok: false, reason: midway } : told,
+      };
+    const doubt = this.startDoubt();
+    if (facts?.shown)
+      return { gameNo, result: { ok: true, unchecked: doubt ?? UNSEEN } };
+    if (lastTold) return lastTold;
+    if (!doubt || this.unplayed) return null;
+    return { gameNo: null, result: { ok: true, unchecked: doubt } };
+  }
+
+  /**
+   * 마지막으로 결과를 알린 게임이 아닌 게임에서 찾아 남긴 문제. 어느 게임의 것인지 모르면, 알린 실패가 있을 때는 그 실패를
+   * 그대로 둔다
+   */
+  private foundAfterTold(): {
+    gameNo: number | null;
+    result: AuditResult;
+  } | null {
+    const { lastTold } = this;
+    const found = this.savedIncident();
+    if (!lastTold || !found) return null;
+    const gameNo = this.savedGameNo();
+    if (gameNo === lastTold.gameNo) return null;
+    if (gameNo === null && !lastTold.result.ok) return null;
+    return { gameNo, result: { ok: false, reason: found.reason } };
+  }
+
+  /** 탭에 남긴 것이 몇 번째 게임의 것인가. 0번(`clearFairStore`)이거나 적혀 있지 않으면 모른다 */
+  private savedGameNo(): number | null {
+    return this.fairStore?.load()?.gameNo || null;
+  }
+
+  /** 시작할 때 들은 값이 없어 확인하지 못한 까닭. 들었으면 null */
+  private startDoubt(): string | null {
+    if (!this.startUnheard) return null;
+    const found = this.foundBefore ? FOUND_BEFORE : null;
+    return joinUnchecked(START_UNHEARD, found) ?? START_UNHEARD;
   }
 
   /** 마지막 턴에 판 전체를 진짜 카드로 다시 계산한다 */
@@ -2811,6 +2990,7 @@ export class GuestRoom<
         if (message.lobby.game && message.lobby.game !== this.kit.id) {
           // 하던 게임이 없으면 바로 나간다. 기다리면 함께 온 화면을 이 게임의 것으로 받는다.
           if (this.match) await this.removedByHost(REMOVED.otherGame);
+          else this.tellRefused(REMOVED.otherGame.midway);
           if (this.kicked) return;
           this.kicked = true;
           this.leaveTransport();
@@ -3058,6 +3238,7 @@ export class GuestRoom<
   private async finishAudit(
     message: Extract<HostMessage<View, Event, ActionT>, { t: "audit" }>,
   ): Promise<void> {
+    const gameNo = this.playing();
     const checked = await this.checkEnd(message).catch(
       // 모양이 틀린 기록으로 다시 계산이 멈춰도 결과 없이 끝나지 않는다.
       (error: unknown): AuditResult => {
@@ -3072,8 +3253,7 @@ export class GuestRoom<
       ? { ok: false, reason: found.reason }
       : checked;
     const doubt = joinUnchecked(
-      this.startUnheard ? START_UNHEARD : null,
-      this.startUnheard && this.foundBefore ? FOUND_BEFORE : null,
+      this.startDoubt(),
       // 일반방에서 빠진 것은 내 행동뿐이라 그 까닭(`MOVES_LOST`)으로 말한다
       this.unsaved && this.lostMoves === null ? NOT_SAVED : null,
     );
@@ -3086,13 +3266,13 @@ export class GuestRoom<
         : verdict;
     // 복기 기록부터 알린다. 검증 결과를 들은 화면이 그 기록에 확인하지 못한 게임이라고 표시한다.
     if (result.ok && this.pendingArchive)
-      for (const l of this.listeners.archive) l(this.pendingArchive);
+      for (const l of this.listeners.archive) l(this.pendingArchive, gameNo);
     const source = result.ok ? (this.pendingArchive ?? this.fairChecked) : null;
     // 확인하는 사이 새 자리에 앉았으면(`takeNewSeat`) 결과만 알리고, 새 게임의 끝으로 적지 않는다.
-    if (!this.endHeard) return this.report(result, source);
+    if (!this.endHeard) return this.report(result, source, { gameNo });
     this.audited = true;
     this.endedMidway = result.ok && result.midway === true;
-    this.report(result, source);
+    this.report(result, source, { gameNo });
     // 결과를 알린 뒤에 남긴다: 확인하는 동안 새로고침하면 끝 기록을 다시 받아 처음부터 확인한다. 도중에 끝난 게임은 끝난
     // 것으로 남기지 않는다(`beginRematch`).
     if (this.startFacts && !this.startFacts.over && !this.endedMidway) {
@@ -3137,22 +3317,42 @@ export class GuestRoom<
     };
   }
 
-  /** 이 게임의 검증 결과를 내 화면에 알린다 */
+  /**
+   * 게임의 검증 결과를 내 화면에 알리고, 새로고침해도 같은 말을 하게 남긴다. 이미 알린 실패는 뒤에 나온 결과로 바꾸지
+   * 않는다(방장이 나간 것으로 본 것만 돌아오면 다시 정한다). 끝까지 확인한 게임을 새로고침해 다시 확인했으면 문제가 새로
+   * 나올 때만 바꾼다. 알린 결과를 준다
+   */
   private tellAudit(
-    result: AuditResult,
+    found: AuditResult,
     checked: ArchiveSource | null = null,
-  ): void {
+    about: Partial<AuditAbout> = {},
+  ): AuditResult {
+    const { gameNo = this.playing(), refused = false } = about;
+    const facts = this.startFacts;
+    const told = gameNo === null ? null : this.toldOf(gameNo);
+    const over = facts?.gameNo === gameNo && facts?.over === true;
+    const settled =
+      told && (told.ok ? over && found.ok : !isHostLeftFailure(told.reason));
+    const result = settled ? told : found;
+    this.toldHere = JSON.stringify({ gameNo, result });
+    if (gameNo !== null) {
+      this.lastTold = { gameNo, result };
+      this.keepTold();
+    }
     const folds = foldTally(this.folds);
-    const told = folds ? { ...result, folds } : result;
-    for (const l of this.listeners.audit) l(told, checked);
+    const shown = folds ? { ...result, folds } : result;
+    for (const l of this.listeners.audit)
+      l(shown, result.ok ? checked : null, { gameNo, refused });
+    return result;
   }
 
-  /** 이 게임의 검증 결과를 화면에 알리고, 방장을 거치지 않고 모두에게도 알린다 */
+  /** 게임의 검증 결과를 화면에 알리고, 방장을 거치지 않고 모두에게도 알린다 */
   private report(
-    result: AuditResult,
+    found: AuditResult,
     checked: ArchiveSource | null = null,
+    about: Partial<AuditAbout> = {},
   ): void {
-    this.tellAudit(result, checked);
+    const result = this.tellAudit(found, checked, about);
     if (this.seat === null) return;
     const report: AuditReport = {
       t: "auditReport",
@@ -3214,7 +3414,9 @@ export class GuestRoom<
     }
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 다음 게임으로 넘어가려 한다(나간 것과 같다, 모의 침투 A2).
     // 화면을 받지 못했어도 비밀 값을 보낸 게임이면 같다. 정직한 방장은 끝난 게임과 첫 판을 나누다 접은 게임에서만 넘어간다.
-    // 끝나지 않은 기록을 공개한 것도 마찬가지다.
+    // 끝나지 않은 기록을 공개한 것도 마찬가지다(새로고침하기 전에 받았어도).
+    const last = this.toldOf(this.playing());
+    if (last?.ok && last.midway) this.endedMidway = true;
     const unfinished =
       !folded &&
       (this.endedMidway ||

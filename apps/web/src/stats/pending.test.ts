@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { LocalMatch } from "@/game/local-match";
 import { HOST_LEFT_UNREAD } from "@/net/audit-text";
-import { settleOwnAudit } from "@/net/own-audit";
+import { noteRefusedAudit, settleOwnAudit } from "@/net/own-audit";
 import { omokKit } from "@/omok/kit";
 
 import { type CheckedStats, type HeldStats, heldStats } from "./pending";
@@ -144,6 +144,15 @@ describe("검증을 기다리는 참가자 기록", () => {
     await settleOwnAudit(KEY, `나: ${HOST_LEFT_UNREAD}`);
     loseRound(match);
     expect(counts()).toEqual({ rounds: 0, games: 0 });
+    await passes();
+    expect(counts()).toEqual({ rounds: 2, games: 1 });
+  });
+
+  it("방에 들어가지 못했다가 다시 앉아 검증을 통과하면 내 기록에 넣는다", async () => {
+    const match = openMatch(guest);
+    loseRound(match);
+    await noteRefusedAudit(KEY, null, "게임의 끝을 확인하지 못했어요.");
+    loseRound(match);
     await passes();
     expect(counts()).toEqual({ rounds: 2, games: 1 });
   });

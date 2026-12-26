@@ -26,29 +26,35 @@ export function loadAuditHistory(): AuditRecord[] {
   }
 }
 
-/** 같은 방의 기록은 하나로 합친다(여러 사람의 알림이 차례로 온다) */
+/**
+ * 한 게임(`room`)의 기록은 하나다. 실패는 남기고, 확인하지 못했던 게임을 끝까지 확인했으면 그 결과로 바꾼다. `refused`는
+ * 방에 들어가지 못해 알린 결과다. 새로고침할 때마다 다시 보이므로, 이미 기록이 있으면 새 실패만 더한다
+ */
 export function recordAudit(
   room: string,
   failure: string | null,
   { unchecked, midway }: { unchecked?: string; midway?: true } = {},
+  refused = false,
 ): void {
   try {
     const history = loadAuditHistory();
-    const recent = history[0];
-    const record: AuditRecord =
-      recent && recent.room === room && Date.now() - recent.at < 10 * 60_000
-        ? recent
-        : { at: Date.now(), room, ok: true, failures: [] };
+    const before = history.find((r) => r.room === room);
+    const record: AuditRecord = before ?? {
+      at: Date.now(),
+      room,
+      ok: true,
+      failures: [],
+    };
     if (failure) {
       record.ok = false;
       if (!record.failures.includes(failure)) record.failures.push(failure);
+    } else if (!before || !refused) {
+      delete record.unchecked;
+      delete record.midway;
+      if (unchecked) record.unchecked = unchecked;
+      if (midway) record.midway = true;
     }
-    if (unchecked) record.unchecked = unchecked;
-    if (midway) record.midway = true;
-    const next = [record, ...history.filter((r) => r !== record)].slice(
-      0,
-      KEEP,
-    );
+    const next = before ? history : [record, ...history].slice(0, KEEP);
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // 저장하지 못해도 게임에는 지장이 없다.
