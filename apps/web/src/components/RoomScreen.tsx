@@ -1068,7 +1068,7 @@ export function RoomScreen<
                       </span>
                     )}
                   </span>
-                  <span className="flex items-center gap-2 text-xs opacity-70">
+                  <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs opacity-70">
                     {s.kind === "bot"
                       ? game.botSeatLabel
                       : s.connected
