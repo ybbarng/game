@@ -1,10 +1,10 @@
 /**
  * 방장이 참가자에게서 받는 행동 하나의 크기(JSON 글자 수). 방장은 받은 행동을 기록에 넣고, 마이티는 물음의 약속에도 싣는다.
- * 게임마다 가장 긴 정직한 행동보다 넉넉히 두고, 마이티는 물음과 약속을 합친 크기(`MAX_QUERY_CHARS`) 안에 들게 둔다
- * (`host-action-size.test.ts`)
+ * 게임마다 가장 긴 정직한 행동보다 넉넉히 두고, 마이티는 방장이 덧붙이는 덱 자리까지 실은 물음이 물음 크기(`MAX_QUERY_CHARS`)보다
+ * 20자 넘게 작게 둔다(`host-action-size.test.ts`). 마이티의 가장 긴 정직한 행동은 버리기 80자다
  */
 const MAX_CHARS: Readonly<Record<string, number>> = {
-  mighty: 200,
+  mighty: 180,
 };
 
 /** 정해 두지 않은 게임 */
