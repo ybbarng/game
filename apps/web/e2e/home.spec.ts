@@ -19,13 +19,15 @@ test("가장 좁은 휴대폰에서도 화면 글이 낱말 중간에서 갈리�
   ]) {
     await page.goto(path);
     await expect(page.locator("main h1, main p").first()).toBeVisible();
-    const { checked, broken } = await brokenWords(
-      page.locator("main :is(h1, h2, p, a, button, span):not(:has(*))"),
-    );
+    const texts = "main :is(h1, h2, p, a, button, span):not(:has(*))";
+    const { checked, broken } = await brokenWords(page.locator(texts));
     expect(checked, path).toBeGreaterThan(0);
     expect(broken, path).toEqual([]);
-    // 낱말 단위로 바꾸면 긴 낱말이 상자를 밀 수 있다. 글꼴이 더 넓은 기기에서도 넘치지 않게 넓혀서 잰다
+    // 글꼴이 더 넓은 기기에서도 같은지 넓혀서 다시 잰다. 키보드 그림의 칸은 글자 크기에 하한이 있어 더 넓으면 접히므로 뺀다
     await widenText(page.locator("main"));
+    const wide = await brokenWords(page.locator(`${texts}:not([data-key] *)`));
+    expect(wide.broken, `${path} 넓은 글꼴`).toEqual([]);
+    // 낱말 단위로 바꾸면 긴 낱말이 상자를 밀 수 있다
     const [content, view] = await page.evaluate(() => [
       document.documentElement.scrollWidth,
       document.documentElement.clientWidth,

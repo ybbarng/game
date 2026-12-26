@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { setCurrentSize, sizeFor, useCurrentSize } from "../current-size";
 import { MAX_N, MIN_N } from "../input/actions";
@@ -213,7 +214,9 @@ export function KeysApp() {
                           dotOf(r),
                         )}
                       />
-                      <span className="font-mono">{r.label}</span>
+                      <span className="font-mono">
+                        <KeepJosa text={r.label} />
+                      </span>
                     </span>
                   </td>
                   <td
