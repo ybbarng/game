@@ -1185,7 +1185,7 @@ node apps/cubie/scripts/menu-icon-compare.mjs /tmp/menu-shot <시안 img4 폴더
 - **괄호와 영문**: AppKit은 여는 괄호·낫표 앞(「하나 / (이웃」), 닫는 괄호·낫표와 뒤 조사 사이(「지정」 / 으로」), 붙여 쓴 영문과 한글 사이(「T / 퍼뮤」)도 끊는다. `TextWrap.keepNumberUnits`가 사이트 `openBracketRanges`·`bracketJosaRanges`와 같은 자리를 묶는다(12자까지).
 - **이름만 놓이는 칸**: 이름 끝에 빈칸이 든 괄호 풀이가 붙으면 풀이 앞에서 줄을 바꾸고 풀이는 한 덩이로 둔다(「코너: 헤드라이트 하나 / (이웃 바꾸기, T퍼뮤)」). 풀이가 칸보다 길 때만 안에서 바꾼다. 앱 `TextWrap.keepName`(고르기 창 목록·카드, 동작 이름, 말풍선 제목), 사이트 `KeepName`. 이름 글에 빈칸을 넣지 않은 까닭: 해법·강의 이름은 사용자가 정한 값이고, 같은 이름이 문장 안에도 들어가며, Rust 코어와 공통 자료까지 바뀐다.
 - **긴 키와 키를 기다리는 줄**: 「Ctrl+Shift+Enter」나 「키 기다리는 중」이면 키가 이름과 단추 사이에 들지 않는다. 앱과 사이트 모두 그 줄의 키를 둘째 줄로 내린다(앱은 폭을 재고, 사이트는 글자 수로 가른다).
-- 비교판 `docs/cubie-native/compare-key-names.webp`(앱, 위가 전), `compare-picker-brackets.webp`(앱 고르기 창, 왼쪽이 전), `compare-key-names-web.webp`(사이트 320px, 왼쪽이 전). 화면 밖 스크린샷 `native-settings-custom-names`·`native-picker-min-2look`. 시험 `TextWrapTests`, 화면 시험 `cube-solo.spec.ts` 「설정: 키 배치 「사용자」…」.
+- 비교판 `docs/cubie-native/compare-key-names.webp`(앱, 위가 전), `compare-key-names-web.webp`(사이트 320px, 왼쪽이 전), `compare-key-names-web-wide.webp`(사이트 1280px, 위가 전). 셋 모두 같은 키 배치에서 「맞춘 상태로」가 키를 기다리는 모습이다. 화면 밖 스크린샷 `native-settings-custom-names`·`native-settings-custom-waiting`·`native-picker-min-2look`. 시험 `TextWrapTests`, 화면 시험 `cube-solo.spec.ts` 「설정: 키 배치 「사용자」…」.
 - **Cubie 새 판이 필요하다.**
 
 ## 6. 윈도우판을 언제 어떻게 낼지
