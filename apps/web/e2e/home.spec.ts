@@ -1,4 +1,30 @@
+import { ONLY_PHONE_PORTRAIT } from "./projects";
 import { expect, test } from "./test";
+import { brokenWords } from "./word-wrap";
+
+test("가장 좁은 휴대폰에서도 화면 글이 낱말 중간에서 갈리지 않는다", {
+  tag: ONLY_PHONE_PORTRAIT,
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  // 따로 줄바꿈을 두지 않은 화면들: 게임 첫 화면(공용 틀), 큐브, 카드 그림 모음
+  for (const path of [
+    "/yut",
+    "/baseball",
+    "/omok",
+    "/onecard",
+    "/nyrongppong",
+    "/cube/patterns",
+    "/cards",
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("main h1, main p").first()).toBeVisible();
+    const { checked, broken } = await brokenWords(
+      page.locator("main :is(h1, h2, p, a, button, span):not(:has(*))"),
+    );
+    expect(checked, path).toBeGreaterThan(0);
+    expect(broken, path).toEqual([]);
+  }
+});
 
 test("첫 화면: 게임 목록과 보안·기록으로 가는 길이 보이고 가로로 넘치지 않는다", async ({
   page,
