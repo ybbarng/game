@@ -49,6 +49,13 @@ it("긴 글이 들지 않는 자리가 있으면 모두 짧은 글로 쓴다", (
   });
 });
 
+it("「컴퓨터가 대신」이 들 폭이 없는 틈에는 두지 않는다", () => {
+  expect(tagsAt([390, 664], 7, 10)).toEqual({
+    full: false,
+    places: ["right", "right", "inside", "inside", "left", "inside"],
+  });
+});
+
 it("둘레에 빈 곳이 없으면 제 판에 얹는다", () => {
   expect(tagsAt([320, 568], 5, 10)).toEqual({
     full: false,
