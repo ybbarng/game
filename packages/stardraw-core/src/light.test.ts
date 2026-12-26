@@ -12,6 +12,7 @@ import {
   makeLightFile,
   roundSummary,
   sameSummary,
+  surveyLightFiles,
   twinCount,
 } from "./light";
 import { emptyWinners, encodeRecord, type RoundRecord } from "./record";
@@ -208,6 +209,51 @@ describe("가벼운 기록 파일", () => {
     await expect(
       loadLightFiles("https://x", server(new Map()), 1, 3),
     ).rejects.toBeInstanceOf(LightMissing);
+  });
+
+  it("전체 검사용(surveyLightFiles): 한 회차를 못 써도 끝까지 받고 회차마다 까닭을 돌려준다", async () => {
+    const files = new Map<string, unknown>([
+      [lightFilePath(1), lightOf(1)],
+      [lightFilePath(3), lightOf(4)],
+    ]);
+    const base = server(files);
+    const f = (async (input: string | URL | Request) =>
+      String(input).endsWith(lightFilePath(4))
+        ? new Response("", { status: 400 })
+        : base(input)) as typeof fetch;
+    const got = await surveyLightFiles("https://x", f, 4);
+    expect(got.map((g) => ("why" in g ? g.why : g.light.record.round))).toEqual(
+      [1, "missing", "malformed", "unreachable"],
+    );
+  });
+
+  it("기록을 풀 수 없으면 어느 파일의 몇 회차인지 적는다", async () => {
+    // 첫 바이트 9는 없는 기록 판이다
+    const broken = (round: number) => ({ ...lightOf(round), record: "CQ" });
+    const files = new Map<string, unknown>([
+      [
+        lightBundlePath(10, 1),
+        {
+          v: 1,
+          first: 1,
+          size: 10,
+          items: Array.from({ length: 10 }, (_, i) =>
+            i === 2 ? broken(3) : lightOf(i + 1),
+          ),
+        },
+      ],
+      [lightFilePath(11), broken(11)],
+    ]);
+    const got = await surveyLightFiles("https://x", server(files), 11);
+    const why = "기록을 읽을 수 없습니다(모르는 기록 형식입니다(9))";
+    expect(got[0]).toEqual({
+      why: "malformed",
+      message: `${lightBundlePath(10, 1)} 3회차의 ${why}`,
+    });
+    expect(got[10]).toEqual({
+      why: "malformed",
+      message: `${lightFilePath(11)}의 ${why}`,
+    });
   });
 
   it("다른 회차를 담은 파일은 거절", async () => {

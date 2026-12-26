@@ -1,5 +1,6 @@
+import { WARN_BOX } from "../src/stardraw/verify/warn-box";
 import { expect, fixStardrawClock, test } from "./test";
-import { brokenWords } from "./word-wrap";
+import { brokenWords, renderedLines, widenText } from "./word-wrap";
 
 test.beforeEach(({ page }) => fixStardrawClock(page));
 
@@ -46,24 +47,61 @@ test(
     const words = await brokenWords(result.locator("[data-check-text]"));
     expect(words.checked).toBeGreaterThan(10);
     expect(words.broken).toEqual([]);
-    // 서버 장부의 실패 설명에는 빈칸 없는 64자 해시가 든다. 이 빌드에는 서버 장부가 없어 설명 글만 그 꼴로 바꿔 잰다
-    const long = `계산 ${"0f".repeat(32)}, 파일 ${"1e".repeat(32)}`;
-    const detail = result.locator("[data-check-text]").last();
+    // 이 빌드에는 서버 장부가 없어, 서버 장부에서만 나오는 글은 같은 칸에 넣어 잰다.
+    // 앵커에서 받지 못한 회차가 여섯이면 다섯까지 적고 나머지는 수로 적는다
+    const detail = result
+      .locator("[data-check-item='anchor'] [data-check-text]")
+      .last();
     const before = await detail.evaluate((el) => el.innerHTML);
-    await detail.evaluate((el, text) => {
+    const write = (text: string) =>
+      detail.evaluate((el, t) => {
+        el.textContent = t;
+      }, text);
+    for (const text of [
+      "앵커 저장소에서 처음 일정표를 받지 못했습니다",
+      "10개 가운데 4개 확인 / 받지 못함: 5회차, 6회차, 7회차, 8회차, 9회차 외 1개",
+    ]) {
+      await write(text);
+      expect((await brokenWords(detail)).broken).toEqual([]);
+    }
+    // 주의는 항목 목록이 아니라 위 상자에 적는다
+    await result.evaluate((el, className) => {
+      const box = document.createElement("p");
+      box.className = className;
+      box.dataset.testWarn = "";
+      box.textContent =
+        "주의: 앵커의 기록 해시 — 10개 가운데 2개 확인 / 중간에 빠진 기록: 2회차, 3회차 / 기록 없음: 5회차, 6회차, 7회차, 8회차, 9회차 외 1개";
+      el.firstElementChild?.after(box);
+    }, WARN_BOX);
+    const box = result.locator("[data-test-warn]");
+    expect((await brokenWords(box)).broken).toEqual([]);
+    // 실패 설명에는 빈칸 없는 64자 해시가 든다. 항목 칸도 주의 상자도 이런 글에 넘치지 않는다
+    const hash = `계산 ${"0f".repeat(32)}, 파일 ${"1e".repeat(32)}`;
+    await write(hash);
+    await box.evaluate((el, text) => {
       el.textContent = text;
-    }, long);
+    }, hash);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       ),
     ).toBeLessThanOrEqual(0);
-    expect(
-      await result.evaluate((el) => el.scrollWidth - el.clientWidth),
-    ).toBeLessThanOrEqual(0);
+    for (const el of [result, box])
+      expect(
+        await el.evaluate((e) => e.scrollWidth - e.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    await box.evaluate((el) => el.remove());
     await detail.evaluate((el, html) => {
       el.innerHTML = html;
     }, before);
+    // 큰 글이 두 줄이 되면 「건너뜀 n」이 통째로 아랫줄로 간다(글꼴이 넓은 기기에서도)
+    const headline = result.locator("[data-check-headline]");
+    await widenText(headline);
+    const lines = await renderedLines(headline);
+    expect(lines.at(-1)).toMatch(/(^|· )건너뜀 \d+$/);
+    expect(lines.join(" ").replaceAll("\u00a0", " ")).toMatch(
+      /^확인한 항목은 모두 통과했습니다 · 건너뜀 \d+$/,
+    );
     if (size) await page.setViewportSize(size);
     // 국장 열쇠 내력(운영 기록, docs/36 11-12)
     await expect(result.locator("[data-director-history]")).toContainText(

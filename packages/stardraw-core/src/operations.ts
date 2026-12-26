@@ -168,7 +168,7 @@ function writeFields(w: ByteWriter, f: AffiliationFields): void {
 function readFields(r: ByteReader): AffiliationFields {
   const name = r.text();
   const badge = r.u8();
-  if (!(badge in BADGES)) throw new Error(`모르는 배지: ${badge}`);
+  if (!(badge in BADGES)) throw new Error(`모르는 배지입니다(${badge}).`);
   return {
     name,
     badge: badge as Badge,
@@ -226,10 +226,10 @@ function writeBody(w: ByteWriter, b: OpBody): void {
 
 function readBody(r: ByteReader): OpBody {
   const v = r.u8();
-  if (v !== OP_VERSION) throw new Error(`모르는 운영 기록 형식입니다.: ${v}`);
+  if (v !== OP_VERSION) throw new Error(`모르는 운영 기록 형식입니다(${v}).`);
   const code = r.u8();
   const kind = OP_KINDS[code - 1];
-  if (!kind) throw new Error(`모르는 운영 기록 종류: ${code}`);
+  if (!kind) throw new Error(`모르는 운영 기록 종류입니다(${code}).`);
   const head = { v, after: r.fixed(32), effectiveRound: r.u32() };
   switch (kind) {
     case "director-add":
@@ -317,7 +317,7 @@ export function decodeOperation(bytes: Uint8Array): Operation {
     signer = { role: "seal", pub, signature: r.fixed(SIGNATURE_LENGTH) };
   else if (role === 2)
     signer = { role: "director", pub, signature: readSignature(r) };
-  else throw new Error(`모르는 서명자: ${role}`);
+  else throw new Error(`모르는 서명자입니다(${role}).`);
   r.end();
   return { ...body, signer } as Operation;
 }
@@ -658,7 +658,7 @@ export function checkAffiliationFields(f: AffiliationFields): string | null {
   // 자격 열쇠·발급 수는 기간마다 kind 8·9에 둔다(docs/36 11-13). 소속 칸은 비워 둔다
   if (f.issuerKey.length !== 0)
     return "소속의 자격 열쇠 칸은 비워 두어야 합니다.";
-  if (f.issued !== 0) return "소속의 발급 수 칸은 0";
+  if (f.issued !== 0) return "소속의 발급 수 칸은 0이어야 합니다.";
   return null;
 }
 
@@ -816,7 +816,6 @@ export async function checkOperation(
     case "affiliation-add": {
       const problem = checkAffiliationFields(op.fields);
       if (problem) return problem;
-      if (op.fields.issued !== 0) return "소속 추가의 발급 수는 0";
       if (affiliationNameTaken(state, op.fields.name, round, null))
         return "같은 이름의 소속이 이미 있습니다.";
       return null;
@@ -858,7 +857,7 @@ export async function checkOperation(
     }
     case "schedule": {
       if (op.effectiveRound !== op.entry.fromRound)
-        return "일정 바꾸기의 효력 회차는 새 줄의 fromRound";
+        return "일정 바꾸기의 효력 회차는 새 줄의 fromRound와 같아야 합니다.";
       if (state.pendingSchedule || schedulePending(state.schedule, round))
         return "이미 예고 중인 일정 바꾸기가 있습니다.";
       const problem = checkScheduleChange(state.schedule, op.entry, round);
@@ -1576,7 +1575,7 @@ export function parseDirectorKeys(
       const [cred, pub, extra] = item.split(".");
       if (!cred || !pub || extra !== undefined)
         throw new Error(
-          `국장 패스키 설정 모양이 아닙니다: ${item.slice(0, 16)}…`,
+          `국장 패스키 설정 모양이 아닙니다(${item.slice(0, 16)}…).`,
         );
       const credentialId = fromBase64Url(cred);
       const key = fromBase64Url(pub);

@@ -106,7 +106,7 @@ export function judgeRound(
     let valid = list;
     const items = list.map(({ index }) => {
       const cert = (tickets[index] as Ticket).qual?.cert;
-      if (!cert) throw new Error("자격 증서가 없다");
+      if (!cert) throw new Error("자격 증서가 없습니다.");
       return cert;
     });
     if (!verifyStamps(period.issuerKey, items)) {

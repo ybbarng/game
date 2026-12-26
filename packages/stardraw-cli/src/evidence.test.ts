@@ -1,4 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { earlySealPath, ledgerId, type Schedule } from "@game/stardraw-core";
@@ -73,10 +79,15 @@ describe("추첨 전 봉인 증거 모으기(watch)", () => {
 
     // 증거 폴더로 읽으면 회차마다 받아 둔 파일이 나온다
     const source = folderEarlySealSource(out);
-    expect((await source(4)).map((f) => f.loggedAt).sort()).toEqual([
-      0, 1793327710,
-    ]);
+    const times = (await source(4)).map((f) =>
+      typeof f === "string" ? f : f.loggedAt,
+    );
+    expect(times.sort()).toEqual([0, 1793327710]);
     expect(await source(9)).toEqual([]);
+
+    // 읽을 수 없게 된 파일은 없는 것으로 넘기지 않는다
+    writeFileSync(join(out, "000008.json"), "{");
+    expect(await folderEarlySealSource(out)(8)).toEqual(["malformed"]);
   });
 });
 
@@ -147,5 +158,66 @@ describe("관측 전 사본도 받아 두기(docs/36 11-51)", () => {
     ).toEqual([]);
     // 증거 폴더로 읽을 때 사본 폴더는 섞이지 않는다
     expect(await folderEarlySealSource(out)(3)).toEqual([]);
+  });
+
+  it("앵커 저장소에서 받지 못한 사본은 아직 없는 것과 달리 알린다", async () => {
+    const out = mkdtempSync(join(tmpdir(), "stardraw-ev-"));
+    dirs.push(out);
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/ledger/genesis.json"))
+        return Response.json({ v: 1, schedule });
+      if (url.endsWith("/ledger/head.json"))
+        return Response.json({ sealed: 2 });
+      if (url.endsWith("/ledger/seals/000002.json"))
+        return new Response(seal(2, "bb"));
+      // main은 2회 사본을 내주지 못하고, 나머지는 아직 없다
+      return new Response("", {
+        status: url.endsWith(`/main/${earlySealPath(id, 2)}`) ? 503 : 404,
+      });
+    }) as typeof fetch;
+    expect(await watchOnce("", out, fetchFn, { anchorRepo: REPO })).toEqual([
+      "2회 봉인 받음(시각 인증 digicert)",
+      "2회 관측 전 사본을 받지 못했습니다(main)",
+    ]);
+  });
+
+  it("main을 받지 못하고 trial에서만 본 사본은 main을 다시 물어, 다르면 따로 둔다", async () => {
+    const out = mkdtempSync(join(tmpdir(), "stardraw-ev-"));
+    dirs.push(out);
+    const path = earlySealPath(id, 2);
+    let main = new Response("", { status: 503 });
+    const asked: string[] = [];
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/ledger/genesis.json"))
+        return Response.json({ v: 1, schedule });
+      if (url.endsWith("/ledger/head.json"))
+        return Response.json({ sealed: 2 });
+      if (url.endsWith("/ledger/seals/000002.json"))
+        return new Response(seal(2, "bb"));
+      asked.push(url);
+      if (url.endsWith(`/main/${path}`)) return main.clone();
+      if (url.endsWith(`/trial/${path}`)) return new Response(seal(2, "bb"));
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    const now = () => new Date("2026-11-03T09:55:04Z");
+    const watch = () => watchOnce("", out, fetchFn, { anchorRepo: REPO, now });
+    expect((await watch()).slice(1)).toEqual([
+      "2회 관측 전 사본을 받지 못했습니다(main)",
+      "2회 관측 전 사본 봄(trial, 2026-11-03T09:55:04.000Z)",
+    ]);
+    // main에 아직 없으면 알릴 것이 없고, 이미 본 trial은 다시 묻지 않는다
+    main = new Response("", { status: 404 });
+    asked.length = 0;
+    expect(await watch()).toEqual([]);
+    expect(asked.some((u) => u.endsWith(`/main/${path}`))).toBe(true);
+    expect(asked.some((u) => u.endsWith(`/trial/${path}`))).toBe(false);
+    main = new Response(seal(2, "ee"));
+    expect(await watch()).toEqual([
+      expect.stringContaining("주의: 2회 봉인 파일이 전에 받은 것과 다릅니다"),
+    ]);
+    // main까지 봤으면 더 묻지 않는다
+    expect(await watch()).toEqual([]);
   });
 });

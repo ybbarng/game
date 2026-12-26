@@ -8,6 +8,7 @@ export * from "./gate";
 export * from "./invite";
 export * from "./keys";
 export * from "./light";
+export { MalformedLedgerFile } from "./malformed-file";
 export * from "./merkle";
 export * from "./nickname";
 export * from "./operations";

@@ -1,4 +1,5 @@
 import {
+  type AnchorMatch,
   anchorBranch,
   anchorFile,
   anchorPath,
@@ -397,10 +398,10 @@ export function relink(
 }
 
 export interface ChainCheck {
-  /** 회차마다: 앞 기록 해시와 이어지는지, 앵커와 같은지(null 앵커 없음) */
-  rounds: { round: number; linked: boolean; anchored: boolean | null }[];
+  /** 회차마다: 앞 기록 해시와 이어지는지, 앵커와 같은지(흉내 저장소라 받지 못하는 일은 없다) */
+  rounds: { round: number; linked: boolean; anchored: AnchorMatch }[];
   /** 처음 일정표가 앵커의 genesis.txt와 같은지 */
-  genesisAnchored: boolean | null;
+  genesisAnchored: AnchorMatch;
   head: Uint8Array;
 }
 

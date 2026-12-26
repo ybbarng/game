@@ -181,11 +181,11 @@ export function readSignature(r: ByteReader): SignatureData {
       clientDataJSON.length > MAX_CLIENT_DATA ||
       signature.length > MAX_DER
     ) {
-      throw new Error("패스키 서명이 너무 크다");
+      throw new Error("패스키 서명이 너무 큽니다.");
     }
     return { kind: "webauthn", authenticatorData, clientDataJSON, signature };
   }
-  throw new Error(`모르는 서명 종류: ${kind}`);
+  throw new Error(`모르는 서명 종류입니다(${kind}).`);
 }
 
 /** 응모자 서명 확인. 패스키 서명은 정책(사이트·주소)도 맞아야 한다 */
@@ -274,7 +274,7 @@ export function derToP1363(der: Uint8Array): Uint8Array | null {
 
 /** r‖s 64바이트 → DER. 시험의 가짜 인증기와 배우기 흉내 인증기가 쓴다 */
 export function p1363ToDer(raw: Uint8Array): Uint8Array {
-  if (raw.length !== 64) throw new Error("서명은 64바이트");
+  if (raw.length !== 64) throw new Error("서명은 64바이트여야 합니다.");
   const int = (b: Uint8Array) => {
     let start = 0;
     while (start < b.length - 1 && b[start] === 0) start++;
@@ -298,7 +298,7 @@ export function rawPublicKeyFromSpki(spki: Uint8Array): Uint8Array {
     0x42, 0x00,
   ]);
   if (spki.length !== 91 || !equalBytes(spki.slice(0, 26), prefix)) {
-    throw new Error("P-256 공개 열쇠(SPKI)가 아니다");
+    throw new Error("P-256 공개 열쇠(SPKI)가 아닙니다.");
   }
   return spki.slice(26);
 }

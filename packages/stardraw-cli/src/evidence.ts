@@ -13,9 +13,9 @@ import {
   earlySealPath,
   fetchFailure,
   ledgerId,
-  type PublicSealFile,
+  MALFORMED,
   parseSealFile,
-  rawText,
+  rawFile,
   type Schedule,
   sealFilePath,
 } from "@game/stardraw-core";
@@ -37,13 +37,14 @@ const FILE = /^(\d{6})(?:\.\d+)?\.json$/;
 
 /** `--evidence` 폴더를 증거 원천으로 */
 export function folderEarlySealSource(dir: string): EarlySealSource {
-  const byRound = new Map<number, PublicSealFile[]>();
+  const byRound = new Map<number, Awaited<ReturnType<EarlySealSource>>>();
   for (const name of readdirSync(dir)) {
     const m = FILE.exec(name);
     if (!m) continue;
     const round = Number(m[1]);
-    const file = parseSealFile(readFileSync(join(dir, name), "utf8"), round);
-    if (file) byRound.set(round, [...(byRound.get(round) ?? []), file]);
+    const file =
+      parseSealFile(readFileSync(join(dir, name), "utf8"), round) ?? MALFORMED;
+    byRound.set(round, [...(byRound.get(round) ?? []), file]);
   }
   return async (round) => byRound.get(round) ?? [];
 }
@@ -98,10 +99,10 @@ export async function watchOnce(
       lines.push(saved);
       continue;
     }
-    const tokens = (file.log as { tokens?: { tsa: string }[] } | null)?.tokens;
+    const tokens = (file.log as { tokens?: unknown } | null)?.tokens;
     lines.push(
-      tokens && tokens.length > 0
-        ? `${round}회 봉인 받음(시각 인증 ${tokens.map((t) => t.tsa).join(", ")})`
+      Array.isArray(tokens) && tokens.length > 0
+        ? `${round}회 봉인 받음(시각 인증 ${tokens.map((t) => t?.tsa ?? "이름 없음").join(", ")})`
         : `${round}회 봉인 받음(시각 인증 없음 — 이 회차는 무효로 닫힙니다)`,
     );
   }
@@ -127,6 +128,8 @@ export interface SeenCopy {
   /** 이 기기가 처음 본 시각(ISO) */
   seenAt: string;
   sha256: string;
+  /** trial에서 봤을 때 main은 받지 못했다. 다음에 main만 다시 묻는다 */
+  mainUnreachable?: boolean;
 }
 
 export const SEEN_FILE = "seen.jsonl";
@@ -166,20 +169,32 @@ async function watchCopies(
     : [];
   const lines: string[] = [];
   for (let round = from; round <= to; round++) {
-    if (seen.some((s) => s.round === round)) continue;
-    for (const branch of ["main", "trial"]) {
-      const text = await rawText(
+    const known = seen.filter((s) => s.round === round);
+    // trial에서만 봤고 그때 main을 받지 못했으면 main은 아직 모른다
+    const mainUnknown =
+      known.length > 0 && known.every((s) => s.mainUnreachable);
+    if (known.length > 0 && !mainUnknown) continue;
+    let mainUnreachable = false;
+    for (const branch of mainUnknown ? ["main"] : ["main", "trial"]) {
+      const file = await rawFile(
         fetchFn,
         repo,
         branch,
         earlySealPath(ledger, round),
       );
-      if (text === null) continue;
+      if (file === "missing") continue;
+      if (file === "unreachable") {
+        lines.push(`${round}회 관측 전 사본을 받지 못했습니다(${branch})`);
+        if (branch === "main") mainUnreachable = true;
+        continue;
+      }
+      const { text } = file;
       const line: SeenCopy = {
         round,
         branch,
         seenAt: now().toISOString(),
         sha256: createHash("sha256").update(text).digest("hex"),
+        ...(mainUnreachable ? { mainUnreachable } : {}),
       };
       appendFileSync(seenPath, `${JSON.stringify(line)}\n`);
       const saved = save(dir, round, text);

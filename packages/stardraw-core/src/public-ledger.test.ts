@@ -21,6 +21,7 @@ import {
   checkPublicLedger,
   findGitHubLedger,
   findTicket,
+  githubEarlySealSource,
   ledgerPieces,
   lightItem,
   loadPublicLedger,
@@ -123,6 +124,7 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
     expect(result.mode).toBe("trial");
     const status = statusOf(result.items);
     expect(status.timestamp).toBe("skip");
+    expect(status["anchor-genesis"]).toBe("skip");
     expect(status.anchor).toBe("skip");
     // 운영 기록이 없는 장부라 관인 열쇠는 볼 것이 없다
     expect(status["seal-key"]).toBe("skip");
@@ -132,6 +134,7 @@ describe("장부 전체 검사(서버 공개 파일)", () => {
       (i) =>
         ![
           "timestamp",
+          "anchor-genesis",
           "anchor",
           "seal-key",
           "early-seal",
@@ -248,7 +251,7 @@ describe("문제는 그 문제를 가리키는 항목에만 나온다", () => {
       powParams: TEST_POW,
       ...options,
     });
-    return checkItemsFrom(report.problems, [], {})
+    return checkItemsFrom(report, [], {})
       .filter((i) => i.status === "fail")
       .map((i) => i.id);
   };
@@ -392,9 +395,15 @@ describe("문제는 그 문제를 가리키는 항목에만 나온다", () => {
     expect(
       await failedItems(RECORD, [], {
         anchorVerifier: async () => false,
-        genesisAnchorVerifier: async () => false,
+        genesisAnchorVerifier: async () => true,
       }),
     ).toEqual(["anchor"]);
+    expect(
+      await failedItems(RECORD, [], {
+        anchorVerifier: async () => true,
+        genesisAnchorVerifier: async () => false,
+      }),
+    ).toEqual(["anchor-genesis"]);
     expect(
       await failedItems(RECORD, [], { rootLogVerifier: async () => false }),
     ).toEqual(["seal-time"]);
@@ -536,14 +545,17 @@ describe("앵커 저장소(GitHub raw)", () => {
 
   it("처음 일정표와 회차 기록 해시가 앵커와 같으면 통과한다(시험 회차는 trial 브랜치)", async () => {
     const result = await run(withAnchor(SCHEDULE, good));
-    expect(statusOf(result.items).anchor).toBe("pass");
+    expect(statusOf(result.items)).toMatchObject({
+      "anchor-genesis": "pass",
+      anchor: "pass",
+    });
     expect(result.problems).toEqual([]);
   });
 
   it("앵커의 처음 일정표와 다르면(장부를 다시 시작했다) 실패한다", async () => {
     const other: Schedule = { ...SCHEDULE, epoch: SCHEDULE.epoch + 3600 };
     const result = await run(withAnchor(other, good));
-    expect(result.items.find((i) => i.id === "anchor")).toMatchObject({
+    expect(result.items.find((i) => i.id === "anchor-genesis")).toMatchObject({
       status: "fail",
       detail:
         "처음 일정표: 앵커 저장소의 장부와 다릅니다(장부를 다시 시작했습니다).",
@@ -590,11 +602,369 @@ describe("앵커 저장소(GitHub raw)", () => {
     it("genesis.txt나 사본이 없으면 알린다", async () => {
       await expect(
         findGitHubLedger({ fetch: mirrored(["trial"], false) }),
-      ).rejects.toThrow("genesis.txt를 받지 못했습니다");
+      ).rejects.toThrow("에 genesis.txt가 없습니다");
       await expect(findGitHubLedger({ fetch: mirrored([]) })).rejects.toThrow(
         `장부 ${id}의 JSON 사본이 아직 없습니다`,
       );
     });
+
+    it("genesis.txt를 받지 못했거나 모양이 틀린 것은 없는 것과 가른다", async () => {
+      const answers = (body: string, status: number) =>
+        findGitHubLedger({
+          fetch: async () => new Response(body, { status }),
+        });
+      await expect(answers("", 503)).rejects.toThrow(
+        "genesis.txt를 받지 못했습니다",
+      );
+      await expect(answers("다른 파일", 200)).rejects.toThrow(
+        "genesis.txt 모양이 맞지 않습니다",
+      );
+    });
+  });
+});
+
+describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
+  const RAW = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger";
+  const GENESIS_URL = `${RAW}/main/genesis.txt`;
+  const ROUND_URL = `${RAW}/trial/${anchorPath(ledgerId(SCHEDULE), 1)}`;
+  const down = () => Promise.reject(new TypeError("fetch failed"));
+  /** 앵커 저장소의 두 파일이 있을 때, 없을 때(404), 받지 못할 때 두 앵커 항목의 상태와 덧말 */
+  const anchorItems = async (
+    genesis: "ok" | "missing" | "down",
+    round: "ok" | "missing" | "down",
+  ) => {
+    const served = files((f) => {
+      if (genesis === "ok") f[GENESIS_URL] = genesisAnchorFile(SCHEDULE);
+      if (round === "ok")
+        f[ROUND_URL] = anchorFile({
+          ledger: ledgerId(SCHEDULE),
+          round: 1,
+          record: toHex(recordHash(RECORD)),
+          seal: "-",
+        });
+    });
+    const result = await checkServerLedger({
+      base: "",
+      beaconVerifier: () => true,
+      fetch: (async (url: string) =>
+        (url === GENESIS_URL && genesis === "down") ||
+        (url === ROUND_URL && round === "down")
+          ? down()
+          : served(url)) as unknown as typeof fetch,
+    });
+    expect(result.items.filter((i) => i.status === "fail")).toEqual([]);
+    const states = result.items.flatMap(({ id, status, detail }) =>
+      id === "anchor-genesis" || id === "anchor" ? [[status, detail]] : [],
+    );
+    return { states, skipped: result.skipped };
+  };
+
+  it.each([
+    [
+      "없으면",
+      "missing",
+      ["skip", "앵커 저장소에 처음 일정표가 아직 없습니다"],
+      ["skip", "앵커 저장소에 이 장부의 기록이 아직 없습니다"],
+    ],
+    [
+      "받지 못하면",
+      "down",
+      ["skip", "앵커 저장소에서 처음 일정표를 받지 못했습니다"],
+      ["skip", "앵커 저장소에서 기록을 받지 못했습니다"],
+    ],
+    ["같으면", "ok", ["pass", undefined], ["pass", undefined]],
+  ] as const)(
+    "앵커 파일이 %s 두 항목이 저마다 그렇게 적는다",
+    async (_name, state, genesis, round) => {
+      expect((await anchorItems(state, "ok")).states).toEqual([
+        genesis,
+        ["pass", undefined],
+      ]);
+      expect((await anchorItems("ok", state)).states).toEqual([
+        ["pass", undefined],
+        round,
+      ]);
+    },
+  );
+
+  it("앵커에서 받지 못한 것은 건너뜀 줄에도 남는다", async () => {
+    expect((await anchorItems("down", "down")).skipped).toEqual([
+      "앵커의 처음 일정표(받지 못함)",
+      "1회차: 앵커(받지 못함)",
+    ]);
+  });
+
+  /** 회차마다 앵커와 견준 결과를 바꿔 끼운 「앵커의 기록 해시」 항목 */
+  const anchorRounds = async (
+    compared: number[],
+    missing: number[],
+    unreachable: number[],
+  ) => {
+    const report = await verifyLedger(SCHEDULE, [RECORD], [[]], [[]], {
+      beaconVerifier: () => true,
+    });
+    const rounds = { compared, missing, unreachable };
+    const item = checkItemsFrom(
+      { ...report, anchors: { genesis: null, rounds } },
+      [],
+      {},
+    ).find((i) => i.id === "anchor");
+    return [item?.status, item?.detail];
+  };
+
+  it.each<[string, number[], number[], number[], string, string]>([
+    ["닫힌 회차가 없으면", [], [], [], "skip", "닫힌 회차가 없습니다"],
+    [
+      "끝의 몇 회차가 없으면(다섯까지만 적고 나머지는 수로)",
+      [1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10],
+      [],
+      "pass",
+      "10개 가운데 3개 확인 / 기록 없음: 4회차, 5회차, 6회차, 7회차, 8회차 외 2개",
+    ],
+    [
+      "일부를 받지 못하면(중간이어도)",
+      [1, 3],
+      [],
+      [2],
+      "pass",
+      "3개 가운데 2개 확인 / 받지 못함: 2회차",
+    ],
+    [
+      "없거나 받지 못해 견준 것이 없으면",
+      [],
+      [2],
+      [1],
+      "skip",
+      "기록 없음: 2회차 / 받지 못함: 1회차",
+    ],
+    [
+      "뒤 회차는 있는데 앞 회차가 없으면",
+      [1, 4],
+      [2, 3, 5],
+      [],
+      "warn",
+      "5개 가운데 2개 확인 / 중간에 빠진 기록: 2회차, 3회차 / 기록 없음: 5회차",
+    ],
+  ])(
+    "앵커의 기록 해시는 %s 그렇게 적는다",
+    async (_name, compared, missing, unreachable, status, detail) => {
+      expect(await anchorRounds(compared, missing, unreachable)).toEqual([
+        status,
+        detail,
+      ]);
+    },
+  );
+
+  /** 처음 일정표만 바꿔 끼운 서버 장부 검사 */
+  const checkWithSchedule = (schedule: unknown) =>
+    checkServerLedger({
+      base: "",
+      beaconVerifier: () => true,
+      fetch: files((f) => {
+        f["/ledger/genesis.json"] = { v: 1, schedule };
+      }),
+    });
+  const withEntry = (change: Partial<ScheduleEntry>) => ({
+    ...SCHEDULE,
+    entries: SCHEDULE.entries.map((e) => ({ ...e, ...change })),
+  });
+
+  it.each([
+    ["빈 일정표", { ...SCHEDULE, entries: [] }],
+    ["목록이 아닌 일정표", { ...SCHEDULE, entries: null }],
+    ["음수 목표값", withEntry({ powTarget: -1 })],
+    ["소수 목표값", withEntry({ powTarget: 1.5 })],
+    ["4바이트를 넘는 회차 길이", withEntry({ length: 2 ** 32 })],
+  ])(
+    "%s도 오류로 멈추지 않고 처음 일정표가 실패한다",
+    async (_name, schedule) => {
+      const result = await checkWithSchedule(schedule);
+      expect(result.stopped).toBe(true);
+      expect(
+        result.items.filter((i) => i.status === "fail").map((i) => i.id),
+      ).toEqual(["genesis"]);
+    },
+  );
+
+  it("처음 일정표가 틀리면 일정표를 따라가야 하는 항목은 모두 건너뜀이다", async () => {
+    const result = await checkWithSchedule(withEntry({ powTarget: 0 }));
+    expect(result).toMatchObject({
+      stopped: true,
+      mode: null,
+      head: null,
+      directors: null,
+      operations: null,
+      qualification: null,
+    });
+    expect(result.items.filter((i) => i.status !== "skip")).toEqual([
+      {
+        id: "genesis",
+        label: "처음 일정표",
+        status: "fail",
+        detail: "처음 일정표: 작업 증명 목표값은 1~2^32-1 정수여야 합니다.",
+      },
+      // 회차 파일끼리만 견주는 항목은 일정표가 틀려도 볼 수 있다
+      { id: "seal", label: "봉인 파일(seals)", status: "pass" },
+      {
+        id: "light",
+        label: "가벼운 기록(요약이 회차 파일로 다시 계산한 값과 같다)",
+        status: "pass",
+        detail: "1회차 대조",
+      },
+    ]);
+    // 까닭은 실패한 「처음 일정표」에 한 번만 적는다
+    expect(result.items.filter((i) => i.status === "skip" && i.detail)).toEqual(
+      [],
+    );
+    // 정상일 때와 같은 항목이 빠짐없이 보인다
+    const usual = await checkWithSchedule(SCHEDULE);
+    expect(result.items.map((i) => i.id)).toEqual(usual.items.map((i) => i.id));
+  });
+
+  it("가벼운 기록을 받지 못한 것은 빠지거나 다른 것과 가른다", async () => {
+    const three = [1, 2, 3].map((round) => ({ ...RECORD, round }));
+    const url = (r: number) => `/ledger/light/00000${r}.json`;
+    /** 회차마다: 있음, 없음(404), 받지 못함, 다른 요약 */
+    const light = async (
+      ...states: ("ok" | "missing" | "down" | "lied" | "garbled")[]
+    ) => {
+      const served = files((f) => {
+        for (const [i, record] of three.entries()) {
+          const file = makeLightFile(toBase64Url(encodeRecord(record)), []);
+          delete f[url(i + 1)];
+          if (states[i] === "ok") f[url(i + 1)] = file;
+          if (states[i] === "garbled") f[url(i + 1)] = "<html>";
+          if (states[i] === "lied")
+            f[url(i + 1)] = {
+              ...file,
+              summary: { ...file.summary, qualified: 3 },
+            };
+        }
+      });
+      const { status, detail } = await lightItem(
+        "",
+        (async (path: string) =>
+          states.some((s, i) => s === "down" && path === url(i + 1))
+            ? new Response("", { status: 400 })
+            : served(path)) as unknown as typeof fetch,
+        three,
+        [],
+      );
+      return [status, detail];
+    };
+    expect(await light("ok", "ok", "ok")).toEqual(["pass", "3회차 대조"]);
+    expect(await light("down", "down", "down")).toEqual([
+      "skip",
+      "가벼운 기록 파일을 받지 못했습니다",
+    ]);
+    expect(await light("ok", "down", "ok")).toEqual([
+      "pass",
+      "3회차 가운데 2회차 대조 / 받지 못함: 2회차",
+    ]);
+    expect(await light("down", "missing", "missing")).toEqual([
+      "skip",
+      "파일 없음: 2회차, 3회차 / 받지 못함: 1회차",
+    ]);
+    // 1회차를 받지 못해도 일부만 빠진 것은 실패다
+    expect(await light("down", "missing", "ok")).toEqual([
+      "fail",
+      "2회차 가벼운 기록 파일이 없습니다.",
+    ]);
+    expect(await light("down", "lied", "ok")).toEqual([
+      "fail",
+      "2회차: 요약이 회차 파일로 다시 계산한 값과 다릅니다.",
+    ]);
+    expect(await light("ok", "garbled", "ok")).toEqual([
+      "fail",
+      "/ledger/light/000002.json의 모양이 맞지 않습니다.",
+    ]);
+  });
+
+  it("지운 회차는 남긴 것만 봤다고 그 항목에 적는다", async () => {
+    const report = await verifyLedger(SCHEDULE, [RECORD], [[]], [[]], {
+      beaconVerifier: () => true,
+      partialRounds: new Map([[1, { tickets: [], registrations: [] }]]),
+    });
+    expect(report.pruned).toEqual({ rounds: 1, tickets: 0, registrations: 0 });
+    const noted = checkItemsFrom(
+      { ...report, pruned: { rounds: 3, tickets: 2, registrations: 1 } },
+      [],
+      {},
+    ).filter((i) => i.detail?.includes("지운"));
+    const tickets = "예측서를 지운 지난 회차 3개는 남긴 예측서 2장만 확인";
+    expect(noted.map((i) => [i.id, i.status, i.detail])).toEqual([
+      [
+        "registration",
+        "pass",
+        "등록을 지운 지난 회차 3개는 남긴 등록 1개만 확인",
+      ],
+      ["pow", "pass", `0장 계산 / ${tickets}`],
+      ["qualification", "pass", tickets],
+      ["ticket", "pass", tickets],
+      ["merkle", "pass", tickets],
+      ["draw", "pass", tickets],
+    ]);
+  });
+
+  it("무효 회차의 관측 전 사본을 받지 못했으면 증거가 없는 것으로 넘기지 않는다", async () => {
+    const voided = { ...RECORD, void: true, rootLoggedAt: 0 } as RoundRecord;
+    const item = (fetchFn: typeof fetch) =>
+      voidRoundsItem([voided], [[]], SCHEDULE, {
+        earlySeals: githubEarlySealSource({
+          repo: "ybbarng/stardraw-ledger",
+          genesis: SCHEDULE,
+          fetchFn,
+        }),
+      });
+    expect(await item(down)).toMatchObject({
+      status: "warn",
+      detail: "1회: 1 / 관측 전 사본을 받지 못한 무효 회차: 1",
+    });
+    expect((await item(files())).detail).toBe("1회: 1");
+    // 받았지만 읽을 수 없는 사본
+    const garbled = async () => new Response("<html>");
+    expect((await item(garbled as unknown as typeof fetch)).detail).toBe(
+      "1회: 1 / 관측 전 사본의 모양이 맞지 않는 무효 회차: 1",
+    );
+  });
+
+  it("무효 회차 사본의 토큰 칸을 읽을 수 없으면 검사가 멈추지 않고 모양이 맞지 않다고 적는다", async () => {
+    const voided = { ...RECORD, void: true, rootLoggedAt: 0 } as RoundRecord;
+    const item = await voidRoundsItem([voided], [[]], SCHEDULE, {
+      earlySeals: async () => [
+        {
+          round: 1,
+          digest: toHex(sealDigest(voided)),
+          loggedAt: closesAt + 10,
+          log: {
+            kind: "tsa",
+            tokens: [{ tsa: "digicert", genTime: closesAt + 10, token: "%" }],
+          },
+        },
+      ],
+    });
+    expect(item.detail).toBe(
+      "1회: 1 / 관측 전 사본의 모양이 맞지 않는 무효 회차: 1",
+    );
+  });
+
+  it("무효 회차에 붙는 까닭 목록은 다섯까지만 적고 무효 회차 자체는 모두 적는다", async () => {
+    const voided = Array.from({ length: 7 }, (_, i) => ({
+      ...RECORD,
+      round: i + 1,
+      void: true,
+      rootLoggedAt: 0,
+    })) as RoundRecord[];
+    const item = await voidRoundsItem(
+      voided,
+      voided.map(() => []),
+      SCHEDULE,
+      { earlySeals: async () => ["unknown"] },
+    );
+    expect(item.detail).toBe(
+      "7회: 1, 2, 3, 4, 5, 6, 7 / 관측 전 사본을 받지 못한 무효 회차: 1, 2, 3, 4, 5 외 2개",
+    );
   });
 });
 

@@ -1,4 +1,5 @@
 import { fromBase64Url, toHex } from "./bytes";
+import { decodeOr } from "./malformed-file";
 import {
   fetchFailure,
   type PoliteFetchOptions,
@@ -171,7 +172,10 @@ function checkLight(file: LightFile, round: number, what: string): LightRound {
     !Array.isArray(file.summary.twins)
   )
     throw new Error(`${what}의 모양이 맞지 않습니다`);
-  const record = decodeRecord(fromBase64Url(file.record));
+  const text = file.record;
+  const record = decodeOr(`${what}의 기록을`, () =>
+    decodeRecord(fromBase64Url(text)),
+  );
   if (record.round !== round)
     throw new Error(`${what}의 기록 회차가 ${record.round}입니다`);
   return {
@@ -181,74 +185,165 @@ function checkLight(file: LightFile, round: number, what: string): LightRound {
   };
 }
 
+interface LightOptions {
+  polite?: PoliteFetchOptions;
+  onProgress?: (done: number, total: number) => void;
+}
+
+/** 가벼운 기록을 쓰지 못한 까닭: 파일이 없음(404), 받지 못함(연결 실패·요청 제한·서버 오류), 모양이 틀림 */
+export type LightFailure = "missing" | "unreachable" | "malformed";
+
+/** 조각마다 받아 맞으면 `got`, 아니면 `failed`에 넘긴다. `failed`가 던지면 거기서 멈춘다 */
+async function walkLight(
+  base: string,
+  fetchFn: typeof fetch,
+  from: number,
+  to: number,
+  options: LightOptions,
+  got: (first: number, rounds: LightRound[]) => void,
+  failed: (
+    piece: { first: number; size: number },
+    why: LightFailure,
+    error: unknown,
+  ) => void,
+): Promise<void> {
+  const f = politeFetch(fetchFn, options.polite);
+  const total = Math.max(0, to - from + 1);
+  let done = 0;
+  const piece = async (
+    first: number,
+    size: number,
+    path: string,
+    read: (body: unknown) => LightRound[],
+    onMissing: () => Promise<void> | void,
+  ) => {
+    let text: string | null;
+    try {
+      const res = await f(`${base}${path}`);
+      if (res.status !== 404 && !res.ok)
+        throw new Error(fetchFailure(path, res.status));
+      text = res.status === 404 ? null : await res.text();
+    } catch (err) {
+      return failed({ first, size }, "unreachable", err);
+    }
+    if (text === null) return onMissing();
+    let rounds: LightRound[];
+    try {
+      rounds = read(JSON.parse(text));
+    } catch (err) {
+      const error =
+        err instanceof SyntaxError
+          ? new Error(`${path}의 모양이 맞지 않습니다`)
+          : err;
+      return failed({ first, size }, "malformed", error);
+    }
+    got(first, rounds);
+    done += size;
+    options.onProgress?.(done, total);
+  };
+  const single = (round: number) => {
+    const path = lightFilePath(round);
+    return piece(
+      round,
+      1,
+      path,
+      (body) => [checkLight(body as LightFile, round, path)],
+      () =>
+        failed({ first: round, size: 1 }, "missing", new LightMissing(round)),
+    );
+  };
+  const bundle = (first: number, size: number): Promise<void> => {
+    const path = lightBundlePath(size, first);
+    return piece(
+      first,
+      size,
+      path,
+      (body) => {
+        const file = body as LightBundleFile;
+        if (
+          file?.first !== first ||
+          file.size !== size ||
+          !Array.isArray(file.items) ||
+          file.items.length !== size
+        )
+          throw new Error(`${path}의 모양이 맞지 않습니다`);
+        return file.items.map((item, i) =>
+          checkLight(item, first + i, `${path} ${first + i}회차`),
+        );
+      },
+      async () => {
+        // 묶음이 아직 없으면(띄울 때 채우는 중) 한 단계 작은 조각으로
+        const smaller = LIGHT_BUNDLE_SIZES.find((s) => s < size);
+        await Promise.all(
+          smaller
+            ? Array.from({ length: size / smaller }, (_, i) =>
+                bundle(first + i * smaller, smaller),
+              )
+            : Array.from({ length: size }, (_, i) => single(first + i)),
+        );
+      },
+    );
+  };
+  await Promise.all(
+    lightPieces(from, to).map((p) =>
+      p.size === 1 ? single(p.first) : bundle(p.first, p.size),
+    ),
+  );
+}
+
 /**
  * from~to 회차의 가벼운 기록을 받는다(맞는 묶음이 있으면 묶음으로). 닫힌 회차 파일은 바뀌지 않아 브라우저 캐시를 쓴다.
- * 낱개 파일이 없으면(가벼운 기록을 아직 내지 않는 서버) LightMissing을 던진다
+ * 하나라도 쓰지 못하면 던진다. 낱개 파일이 없으면(가벼운 기록을 아직 내지 않는 서버) LightMissing
  */
 export async function loadLightFiles(
   base: string,
   fetchFn: typeof fetch,
   from: number,
   to: number,
-  options: {
-    polite?: PoliteFetchOptions;
-    onProgress?: (done: number, total: number) => void;
-  } = {},
+  options: LightOptions = {},
 ): Promise<LightRound[]> {
-  const f = politeFetch(fetchFn, options.polite);
-  const total = Math.max(0, to - from + 1);
-  const out: LightRound[] = new Array(total);
-  let done = 0;
-  const finished = (n: number) => {
-    done += n;
-    options.onProgress?.(done, total);
-  };
-  const json = async <T>(path: string): Promise<T | null> => {
-    const res = await f(`${base}${path}`);
-    if (res.status === 404) return null;
-    if (!res.ok) throw new Error(fetchFailure(path, res.status));
-    return (await res.json()) as T;
-  };
-  const single = async (round: number) => {
-    const path = lightFilePath(round);
-    const body = await json<LightFile>(path);
-    if (body === null) throw new LightMissing(round);
-    out[round - from] = checkLight(body, round, path);
-    finished(1);
-  };
-  const bundle = async (first: number, size: number) => {
-    const path = lightBundlePath(size, first);
-    const body = await json<LightBundleFile>(path);
-    if (body === null) {
-      // 묶음이 아직 없으면(띄울 때 채우는 중) 한 단계 작은 조각으로
-      const smaller = LIGHT_BUNDLE_SIZES.find((s) => s < size);
-      await Promise.all(
-        smaller
-          ? Array.from({ length: size / smaller }, (_, i) =>
-              bundle(first + i * smaller, smaller),
-            )
-          : Array.from({ length: size }, (_, i) => single(first + i)),
-      );
-      return;
-    }
-    if (
-      body.first !== first ||
-      body.size !== size ||
-      body.items?.length !== size
-    )
-      throw new Error(`${path}의 모양이 맞지 않습니다`);
-    for (let i = 0; i < size; i++)
-      out[first + i - from] = checkLight(
-        body.items[i] as LightFile,
-        first + i,
-        path,
-      );
-    finished(size);
-  };
-  await Promise.all(
-    lightPieces(from, to).map((p) =>
-      p.size === 1 ? single(p.first) : bundle(p.first, p.size),
-    ),
+  const out: LightRound[] = new Array(Math.max(0, to - from + 1));
+  await walkLight(
+    base,
+    fetchFn,
+    from,
+    to,
+    options,
+    (first, rounds) => {
+      for (const [i, r] of rounds.entries()) out[first + i - from] = r;
+    },
+    (_piece, _why, error) => {
+      throw error;
+    },
+  );
+  return out;
+}
+
+/** 회차마다 받은 가벼운 기록, 또는 쓰지 못한 까닭 */
+export type LightOutcome =
+  | { light: LightRound }
+  | { why: LightFailure; message: string };
+
+/** 1~count 회차를 끝까지 받아 회차마다 받았는지, 없는지, 받지 못했는지를 돌려준다(전체 검사) */
+export async function surveyLightFiles(
+  base: string,
+  fetchFn: typeof fetch,
+  count: number,
+): Promise<LightOutcome[]> {
+  const out: LightOutcome[] = new Array(count);
+  await walkLight(
+    base,
+    fetchFn,
+    1,
+    count,
+    {},
+    (first, rounds) => {
+      for (const [i, light] of rounds.entries()) out[first + i - 1] = { light };
+    },
+    ({ first, size }, why, error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      for (let i = 0; i < size; i++) out[first + i - 1] = { why, message };
+    },
   );
   return out;
 }

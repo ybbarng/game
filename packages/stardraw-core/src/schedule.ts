@@ -72,6 +72,9 @@ export function checkScheduleEntry(entry: ScheduleEntry): string | null {
   ) {
     return "마감 여유는 0 이상, 회차 길이보다 작은 정수여야 합니다.";
   }
+  // 기록 바이트(`writeScheduleEntry`)에 4바이트로 들어간다
+  if (fromRound > 0xffffffff || length > 0xffffffff)
+    return "fromRound와 회차 길이는 2^32보다 작아야 합니다.";
   if (!Number.isInteger(powTarget) || powTarget < 1 || powTarget > 0xffffffff) {
     return "작업 증명 목표값은 1~2^32-1 정수여야 합니다.";
   }
@@ -87,7 +90,7 @@ export function checkScheduleEntry(entry: ScheduleEntry): string | null {
     entry.phase !== "trial" &&
     entry.phase !== "live"
   )
-    return "단계는 trial이거나 live";
+    return "단계는 trial이나 live여야 합니다.";
   return null;
 }
 
@@ -104,8 +107,11 @@ function checkPhaseAfter(
   return null;
 }
 
+/** 처음 일정표가 규칙에 맞는지. 받은 파일을 그대로 넘기므로 모양이 틀려도 던지지 않고 까닭을 돌려준다 */
 export function checkSchedule(schedule: Schedule): string | null {
-  if (!Number.isInteger(schedule.epoch) || schedule.epoch < 0)
+  if (!Array.isArray(schedule?.entries) || schedule.entries.some((e) => !e))
+    return "일정표의 모양이 맞지 않습니다.";
+  if (!Number.isSafeInteger(schedule.epoch) || schedule.epoch < 0)
     return "epoch는 0 이상 정수여야 합니다.";
   const first = schedule.entries[0];
   if (first?.fromRound !== 1) return "첫 줄은 1회차부터여야 합니다.";
@@ -123,7 +129,7 @@ export function checkSchedule(schedule: Schedule): string | null {
 /** 회차 k의 시각 */
 export function roundTimes(schedule: Schedule, round: number): RoundTimes {
   if (!Number.isInteger(round) || round < 1)
-    throw new Error(`회차 번호가 아니다: ${round}`);
+    throw new Error(`회차 번호가 아닙니다(${round}).`);
   let opensAt = schedule.epoch;
   const entries = schedule.entries;
   for (let i = 0; i < entries.length; i++) {
@@ -142,7 +148,7 @@ export function roundTimes(schedule: Schedule, round: number): RoundTimes {
       };
     }
   }
-  throw new Error("일정표가 비어 있다");
+  throw new Error("일정표가 비어 있습니다.");
 }
 
 /**
@@ -325,6 +331,6 @@ export function readScheduleEntry(r: ByteReader): ScheduleEntry {
   const phase = r.u8();
   if (phase === 1) entry.phase = "trial";
   else if (phase === 2) entry.phase = "live";
-  else if (phase !== 0) throw new Error(`모르는 단계: ${phase}`);
+  else if (phase !== 0) throw new Error(`모르는 단계입니다(${phase}).`);
   return entry;
 }

@@ -2,6 +2,7 @@ import { earlySealPath } from "./anchor";
 import { drandRoundForClose, drandTime } from "./drand";
 import type { CheckItem, CheckStatus, PublicSealFile } from "./public-ledger";
 import type { RoundRecord } from "./record";
+import { roundList } from "./round-list";
 import { phaseOf, roundTimes, type Schedule } from "./schedule";
 
 /**
@@ -45,6 +46,9 @@ export interface RepoActivity {
 /** 받지 못했거나(네트워크·한도) 요청 수를 아끼느라 보지 않았다 */
 export const UNKNOWN = "unknown" as const;
 export type Unknown = typeof UNKNOWN;
+/** 받았지만 읽을 수 없는 모양이거나 다른 회차의 것이다 */
+export const MALFORMED = "malformed" as const;
+export type Malformed = typeof MALFORMED;
 
 /**
  * 공개 증인(앵커 저장소 main). 다른 증인(다른 저장소, 기기 사본)을 더할 때도 이 모양을 따른다
@@ -269,7 +273,8 @@ export interface EarlySealCheckOptions {
 /**
  * 정식 유효 회차의 관측 전 사본(docs/36 11-51): 사본이 없거나·봉인 파일과 다르거나·커밋 시각이 기한보다 늦으면 실패.
  * 그 커밋의 활동 기록 push 시각이 늦거나 기록에 없으면 주의, main·trial의 강제 push·브랜치 삭제는 실패.
- * 무효 회차는 「무효 회차」 항목(voidRoundsItem)이 본다. 받지 못한 회차는 「확인 못 함」으로 적고 실패로 보지 않는다
+ * 무효 회차는 「무효 회차」 항목(voidRoundsItem)이 본다. 받지 못한 회차는 「확인 못 함」으로 적고 실패로 보지 않는다.
+ * 사본이나 커밋 시각을 한 회차도 보지 못했으면 통과가 아니라 건너뜀이다
  */
 export async function earlySealItems(
   records: readonly RoundRecord[],
@@ -336,7 +341,7 @@ export async function earlySealItems(
   const rewrites = await witness.rewrites();
 
   const unknownText = (label: string, rounds: number[]) =>
-    rounds.length > 0 ? [`${label} 확인 못 함: ${rounds.join(", ")}`] : [];
+    rounds.length > 0 ? [`${label} 확인 못 함: ${roundList(rounds)}`] : [];
   const item = (
     id: string,
     label: string,
@@ -354,11 +359,19 @@ export async function earlySealItems(
     );
   else if (fails.length > 0)
     copyItem = item("early-seal", EARLY_SEAL_LABEL, "fail", fails.join(" / "));
+  else if (live.every((r) => r.void))
+    copyItem = item(
+      "early-seal",
+      EARLY_SEAL_LABEL,
+      "skip",
+      "정식 회차가 모두 무효라 볼 사본이 없습니다",
+    );
   else
     copyItem = item(
       "early-seal",
       EARLY_SEAL_LABEL,
-      "pass",
+      // 사본이 봉인 파일과 같은지와 제때 올랐는지 가운데 하나라도 본 회차가 없으면 이 항목을 확인한 것이 아니다
+      copies === 0 || timed === 0 ? "skip" : "pass",
       [
         `사본 ${copies}회차 · 커밋 시각 ${timed}회차 확인${scope === "focus" ? "(검증 페이지는 고른 회차만, 전체는 터미널 검사기)" : ""}`,
         ...unknownText("사본", copyUnknown),

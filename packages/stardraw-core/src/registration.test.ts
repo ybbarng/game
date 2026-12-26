@@ -44,7 +44,7 @@ describe("열쇠 등록 형식", () => {
     // 모르는 종류는 원시 열쇠와 다른 오류
     expect(() =>
       decodeRegistration(fromHex(`01030000${toHex(PUB)}00000102`)),
-    ).toThrow("모르는 열쇠 종류: 3");
+    ).toThrow("모르는 열쇠 종류입니다(3).");
   });
 
   it("바꿨다 되돌리면 같고, nonce가 다르면 id가 다르다", () => {
