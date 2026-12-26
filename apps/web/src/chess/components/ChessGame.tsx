@@ -94,6 +94,7 @@ function PlayerPlate({
       who={who}
       turn={turn}
       name={name}
+      offline={useChess((s) => s.offlineSeats.includes(seat))}
       score={`${view.wins[seat] ?? 0}승`}
       token={<PieceIcon piece={`${side}K`} className="block size-7" />}
       detail={

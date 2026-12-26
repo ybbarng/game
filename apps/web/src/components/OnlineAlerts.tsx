@@ -7,6 +7,7 @@ import { failedText, HOST_LEFT_TEXTS, type HostLeft } from "@/net/audit-text";
 import { useFairBar } from "@/net/fair-bar";
 import { useLateNotice } from "@/net/late-notice";
 
+import { HOST_AWAY_TEXT } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
 import { LateNotice } from "./LateNotice";
 import { LiveBox } from "./LiveBox";
@@ -121,7 +122,7 @@ function ReconnectingNotice() {
   return (
     <div className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-2 break-keep rounded-2xl bg-black px-4 py-3 text-sm shadow-2xl short-landscape:py-1.5">
       <span className="inline-block size-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-      방장과 연결이 끊겼어요. 다시 연결하는 중…
+      {HOST_AWAY_TEXT}
     </div>
   );
 }

@@ -86,6 +86,7 @@ function PlayerPlate({
       who={who}
       turn={turn}
       name={name}
+      offline={useJanggi((s) => s.offlineSeats.includes(seat))}
       score={`${view.wins[seat] ?? 0}승`}
       token={
         <span

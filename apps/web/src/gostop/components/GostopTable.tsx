@@ -12,6 +12,7 @@ import {
 } from "@game/gostop-engine";
 import { cardOf, MONTH_NAMES, monthOf } from "@game/hwatu";
 import { useEffect, useState } from "react";
+import { AWAY_LABEL } from "@/components/away-tag";
 import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
@@ -112,6 +113,7 @@ function SeatPlate({
   layout: HwatuLayout;
   mine?: boolean;
 }) {
+  const offline = useGostop((s) => s.offlineSeats.includes(seat));
   const turn = view.phase === "play" && view.turn === seat;
   const go = view.goCount[seat] ?? 0;
   const revealed = mine ? [] : (view.revealed[seat] ?? []);
@@ -120,6 +122,7 @@ function SeatPlate({
     name,
     dealer: view.dealer === seat,
     marks: [
+      offline && !mine ? AWAY_LABEL : null,
       go > 0 ? `${go}고` : null,
       view.shakes[seat] ? `흔들 ${view.shakes[seat]}` : null,
       view.ppeok[seat] ? `뻑 ${view.ppeok[seat]}` : null,
@@ -538,6 +541,8 @@ export function GostopTable({
         mission={barMission.bar}
         online={online}
         mySeat={me}
+        reconnecting={reconnecting}
+        hostLeft={hostLeft}
         settings={
           <BoardSettingsButton
             useStore={useGostopSettings}

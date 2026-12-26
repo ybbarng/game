@@ -253,6 +253,48 @@ test("원카드 키보드: 카드를 고른 뒤 Tab으로 간 단추에서 Enter
   await expect(bubble).toBeVisible();
 });
 
+/** 먹기 단추 아래 끝에서 차례 안내 띠 위 끝까지(px). 겹치면 음수 */
+async function drawToStatus(page: Page, status: string | RegExp) {
+  await expect(drawButton(page)).toBeVisible();
+  // 글 바로 바깥이 띠다
+  const line = await page.getByText(status).locator("..").boundingBox();
+  const button = await drawButton(page).boundingBox();
+  if (!button || !line) throw new Error("단추나 차례 안내가 없다");
+  return line.y - (button.y + button.height);
+}
+
+test.describe("원카드: 눕힌 좁은 휴대폰", { tag: "@only-desktop" }, () => {
+  test.use({ viewport: { width: 568, height: 320 } });
+
+  test("먹기 단추가 차례 안내에 가리지 않는다", async ({ page }, info) => {
+    // 씨앗 27: 한 장 먹고 나면 다음 차례에 공격을 받는다(공격 표시까지 있을 때 칸이 가장 높다)
+    await page.goto("/onecard?seed=27");
+    await page.getByRole("button", { name: /나홀로 원카드/ }).click();
+    await expect(hand(page)).toBeVisible();
+    await waitTurn(page);
+    expect(
+      await drawToStatus(page, /낼 카드를 누르세요/),
+    ).toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath("onecard-low.png") });
+
+    await drawButton(page).click();
+    const attacked = page.getByText(/받아치거나/);
+    await fastForwardUntil(page, async () => (await attacked.count()) === 1);
+    expect(await drawToStatus(page, /받아치거나/)).toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath("onecard-low-attack.png") });
+
+    // 세운 가장 좁은 휴대폰에서도 더미 이름과 공격 줄이 화면 옆으로 잘리지 않는다
+    await page.setViewportSize({ width: 320, height: 568 });
+    const label = page.locator("[data-deck]").getByText(/^가져올 더미/);
+    await expect
+      .poll(async () => (await label.boundingBox())?.x)
+      .toBeGreaterThanOrEqual(4);
+    const way = await page.locator("[data-direction]").boundingBox();
+    expect((way?.x ?? 0) + (way?.width ?? 0)).toBeLessThanOrEqual(316);
+    await page.screenshot({ path: info.outputPath("onecard-low-tall.png") });
+  });
+});
+
 /** 글이 낱말(띄어쓰기) 경계에서만 줄이 바뀌었는지 본다 */
 async function breaksAtSpaces(locator: Locator, what: string) {
   const { lines, words, lineWords } = await linesBreakAtSpaces(locator);

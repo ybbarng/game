@@ -12,6 +12,7 @@ import {
   YAK_NAMES,
 } from "@game/nyrongppong-engine";
 import { useEffect, useRef, useState } from "react";
+import { AWAY_LABEL } from "@/components/away-tag";
 import { cardHeight, cardWidth, HWATU_SHAPE } from "@/components/card-fx";
 import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
@@ -213,13 +214,14 @@ function SeatPlate({
   shout: boolean;
   mine?: boolean;
 }) {
+  const offline = useNyrongppong((s) => s.offlineSeats.includes(seat));
   const turn =
     (view.phase === "draw" || view.phase === "discard") && view.turn === seat;
   const revealed = mine ? undefined : view.result?.hands[seat];
   const text: PlateText = {
     name,
     dealer: view.dealer === seat,
-    marks: [],
+    marks: offline && !mine ? [AWAY_LABEL] : [],
     count: mine ? undefined : (view.handCounts[seat] ?? 0),
     score: `${minusOnly(view.totals[seat] ?? 0, 0)}점`,
   };
@@ -522,6 +524,8 @@ export function NyrongppongGame({
         mission={barMission.bar}
         online={online}
         mySeat={me}
+        reconnecting={reconnecting}
+        hostLeft={hostLeft}
         settings={
           <BoardSettingsButton
             useStore={useNyrongppongSettings}

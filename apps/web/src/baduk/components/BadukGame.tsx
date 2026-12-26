@@ -86,6 +86,7 @@ function PlayerPlate({
       who={who}
       turn={turn}
       name={name}
+      offline={useBaduk((s) => s.offlineSeats.includes(seat))}
       token={<StoneDot black={stone === 1} className="block size-6" />}
       // 한 판짜리면 이긴 판 수는 뜻이 없어 감춘다
       score={

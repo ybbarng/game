@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { AWAY_LABEL, AWAY_TAG } from "@/components/away-tag";
 import { ALERT_SLOT } from "@/components/OnlineAlerts";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
 import {
@@ -138,6 +139,7 @@ export function BoardSeat({
   who,
   token,
   name,
+  offline,
   detail,
   turn,
   clock,
@@ -151,6 +153,8 @@ export function BoardSeat({
   /** 돌·말 그림 */
   token: ReactNode;
   name: string;
+  /** 온라인: 상대의 연결이 끊겼다 */
+  offline: boolean;
   /** 이름 아래 작은 줄(잡은 말, 따낸 돌 등) */
   detail?: ReactNode;
   /** 이 자리가 둘 차례인가 */
@@ -183,6 +187,12 @@ export function BoardSeat({
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span className="truncate font-semibold text-sm">{name}</span>
+            {offline && who === "opponent" && (
+              // 위아래 여백만큼 되돌려 이름 줄이 높아지지 않게 한다
+              <span className={cn(AWAY_TAG, "-my-0.5 shrink-0")}>
+                {AWAY_LABEL}
+              </span>
+            )}
             {score !== undefined && (
               <span className="shrink-0 text-white/70 text-xs">{score}</span>
             )}

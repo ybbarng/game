@@ -57,6 +57,7 @@ function PlayerPlate({
       who={who}
       turn={turn}
       name={name}
+      offline={useOmok((s) => s.offlineSeats.includes(seat))}
       score={`${view.wins[seat] ?? 0}승`}
       token={
         // 판 위 돌과 같은 빛(왼쪽 위)과 그림자

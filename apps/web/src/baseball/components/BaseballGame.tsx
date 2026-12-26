@@ -341,6 +341,7 @@ export function BaseballGame({
       who="me"
       turn={batting === me}
       name="나"
+      offline={false}
       score={puzzle ? undefined : `${view.wins[me] ?? 0}승`}
       token={badgeTokenOf(me)}
       detail={
@@ -400,6 +401,7 @@ export function BaseballGame({
       who="opponent"
       turn={batting === opp}
       name={opponent}
+      offline={offlineSeats.includes(opp)}
       score={`${view.wins[opp] ?? 0}승`}
       token={badgeTokenOf(opp)}
       // 이름 줄 끝에 둬 자리판 머리가 한 줄로 끝난다
