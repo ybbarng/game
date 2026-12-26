@@ -12,7 +12,7 @@ import {
   type Stone,
 } from "@game/omok-engine";
 
-import { obj, subj, topic } from "@/lib/josa";
+import { copula, obj, subj, topic } from "@/lib/josa";
 
 import type { NamedLine, RevivePuzzle } from "./revive-puzzles";
 
@@ -109,7 +109,7 @@ export function reviveWrong(puzzle: RevivePuzzle, name: string): string | null {
   }
   if (puzzle.ask === "block")
     return name === x
-      ? `백이 ${obj(x)} 차지하면 흑은 그 셋을 이을 수 없어요.`
+      ? `백이 ${obj(x)} 차지하면 흑은 ${x}에 둘 수 없어요.`
       : `백이 ${name}에 막으면 ${topic(x)} 그대로 금지예요.`;
   const choice = puzzle.choices.find((c) => c.at === name);
   if (!choice?.fate) return null;
@@ -121,7 +121,7 @@ export function reviveWrong(puzzle: RevivePuzzle, name: string): string | null {
       : `${name}에 두면 셋도 사도 생기지 않아, 백이 먼저 ${obj(x)} 차지해요.`;
   }
   if (choice.fate === "taken")
-    return `${name}에 두면 사가 되지만, 백이 막을 자리가 바로 ${x}예요.`;
+    return `${name}에 두면 사가 되지만, 백이 막을 자리가 바로 ${copula(x)}.`;
   return `${name}에 두면 ${subj(choice.made ?? "")} 되지만, 백이 막은 뒤에도 ${topic(x)} 금지예요.`;
 }
 
@@ -141,8 +141,8 @@ function releaseText(
     ];
   return [
     release.kind === "six"
-      ? `${line} 줄은 ${release.spot}에 이으면 이제 여섯이 돼요. 여섯은 다섯이 아니라서 이 줄은 사가 아니에요.`
-      : `${blocker} ${line} 줄이 다섯이 될 자리를 차지해요. 이제 이 줄은 사가 되지 않아요.`,
+      ? `${line} 줄은 ${x}에 이어 ${release.spot}까지 두면, 새로 둔 ${puzzle.answer} 때문에 여섯이 돼요. 여섯은 다섯이 아니라서 이 줄은 사가 아니에요.`
+      : `${line} 줄이 다섯이 될 자리 ${obj(release.spot)} 백이 차지했어요. ${x}에 두어도 이 줄은 사가 되지 않아요.`,
     `${x}에 두면 사가 하나만 생겨 4·4가 아니에요.`,
   ];
 }

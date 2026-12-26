@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { pointAt, SIZE } from "@game/omok-engine";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useOmokStudyProgress } from "../progress";
+import { choicesOf, revivePrompt, reviveSolved, reviveWrong } from "../revive";
+import { REVIVE_LINE, REVIVE_PUZZLES } from "../revive-puzzles";
+import { OmokReviveScreen } from "./OmokReviveScreen";
+
+vi.mock("@/game/ui-sound", () => ({ playUiCue: () => {} }));
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const open = (id: string) =>
+  render(<OmokReviveScreen id={id} onExit={() => {}} onOpen={() => {}} />);
+const board = () => screen.getByRole("img", { name: /^오목 판/ });
+const key = (name: string) => fireEvent.keyDown(board(), { key: name });
+/** 화살표로 겨누고 Enter로 둔다(첫 화살표는 한가운데를 겨눈다) */
+const play = (name: string) => {
+  const at = pointAt(name);
+  const [dx, dy] = [(at % SIZE) - 7, Math.floor(at / SIZE) - 7];
+  if (!board().dataset.aim) key("ArrowLeft");
+  for (let i = 0; i < Math.abs(dx); i++)
+    key(dx < 0 ? "ArrowLeft" : "ArrowRight");
+  for (let i = 0; i < Math.abs(dy); i++) key(dy < 0 ? "ArrowUp" : "ArrowDown");
+  key("Enter");
+};
+const status = () => screen.getByRole("status").textContent;
+const marks = (kind: "main" | "other") =>
+  [...document.querySelectorAll(`[data-mark="${kind}"]`)].map((e) =>
+    e.getAttribute("data-mark-at"),
+  );
+const bans = () =>
+  [...document.querySelectorAll("title")].map((t) => t.textContent);
+
+describe("되살아나는 셋 문제 화면", () => {
+  it.each(REVIVE_PUZZLES.map((p) => [p.id, p] as const))(
+    "%s: 고를 자리에 고리를 두르고, 오답은 까닭을 말하고, 정답이면 풀린다",
+    (_id, p) => {
+      open(p.id);
+      expect(status()).toBe(revivePrompt(p));
+      const other = choicesOf(p).filter(
+        (c) => p.ask === "blocked" || c !== p.target,
+      );
+      expect(marks("other").sort()).toEqual([...other].sort());
+      expect(marks("main")).toEqual(p.ask === "blocked" ? [] : [p.target]);
+
+      const wrong = choicesOf(p).find((c) => c !== p.answer) as string;
+      play(wrong);
+      expect(status()).toContain(reviveWrong(p, wrong));
+      fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
+
+      const ban = `${p.target} ${p.reason} 금지`;
+      expect(bans()).toContain(ban);
+      play(p.answer);
+      expect(status()).toContain(reviveSolved(p));
+      expect(marks("main")).toEqual([p.target]);
+      // 풀고 난 판: 막힌 셋은 그대로 금지, 나머지는 ×가 사라진다
+      expect(bans().includes(ban)).toBe(p.ask === "blocked");
+    },
+  );
+
+  it("고리 밖을 누르면 고르라고만 알리고 틀린 것으로 치지 않는다", () => {
+    const miss = vi.spyOn(useOmokStudyProgress.getState(), "miss");
+    open("revive-3");
+    play("H8");
+    expect(status()).toBe("고리를 두른 자리 가운데서 고르세요.");
+    expect(screen.queryByRole("button", { name: "다시 하기" })).toBeNull();
+    expect(miss).not.toHaveBeenCalled();
+  });
+
+  it("정답을 본 뒤에는 그 자리만 둘 수 있다", () => {
+    open("revive-3");
+    fireEvent.click(screen.getByRole("button", { name: "정답 보기" }));
+    key("ArrowLeft");
+    expect(board().dataset.aim).toBe(String(pointAt("L8")));
+    fireEvent.click(screen.getByRole("button", { name: "여기 두기" }));
+    expect(status()).toContain("이제 흑이 K6에 둘 수 있어요!");
+  });
+
+  it("따라 두는 장면: 백이 저절로 막고, 막혀 있던 자리에 둔 뒤 다섯으로 끝난다", () => {
+    open(REVIVE_LINE.id);
+    expect(bans()).toContain("G5 3·3 금지");
+    const wait = () => act(() => vi.advanceTimersByTime(600));
+    play("F9");
+    wait();
+    expect(bans().some((b) => b?.startsWith("G5"))).toBe(false);
+    play("G5");
+    wait();
+    // 백은 두 끝 가운데 하나만 막는다. 힌트가 남은 끝을 겨눈다
+    fireEvent.click(screen.getByRole("button", { name: "힌트" }));
+    key("Enter");
+    expect(status()).toBe("수순을 끝까지 두었어요!");
+  });
+});

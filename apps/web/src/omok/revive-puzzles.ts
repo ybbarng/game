@@ -245,7 +245,7 @@ export const REVIVE_LINE: StudyLine = {
     { move: "I3", note: "다섯이 되어 흑이 이겨요." },
   ],
   source:
-    "컴퓨터끼리 둔 판(2-2/6/195/34). 방법은 『Renju for Beginners』 2.3절 그림 8",
+    "컴퓨터끼리 둔 판 2-2/6/195/34 · 『Renju for Beginners』 2.3절 그림 8",
 };
 
 export const REVIVE_SET = {
