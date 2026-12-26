@@ -242,6 +242,8 @@ export class Party {
     othersKeys: readonly bigint[],
   ): Card | null {
     this.mySlots.add(slot);
+    // 0은 역원이 없어 어떤 카드도 열지 못한다.
+    if (othersKeys.some((k) => k % this.g.q === 0n)) return null;
     const exponent = combine(this.g, [
       ...othersKeys.map((k) => unlockExponent(this.g, k)),
       unlockExponent(this.g, this.slotKey(slot)),

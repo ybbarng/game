@@ -214,12 +214,12 @@ describe("1번이 2번에게 카드를 넘기는 판", () => {
     };
   }
 
-  it("나눠 준 카드의 값을 가장 늦게 내는 기기도, 먼저 받아 둔 대신 낸 값으로 카드를 연다", async () => {
+  it("나눠 준 카드의 값을 가장 늦게 내는 기기도, 먼저 맡아 둔 대신 낸 값으로 카드를 연다", async () => {
     const { opened, card } = await hostGrantsLast(() => {}, { when: "before" });
     expect(opened).toBe(card);
   });
 
-  it("방장이 전해 준 1번의 값이 틀리면, 카드를 열 때 받아 둔 대신 낸 값으로 연다", async () => {
+  it("방장이 전해 준 1번의 값이 틀리면, 카드를 열 때 맡아 둔 대신 낸 값으로 연다", async () => {
     const { opened, card } = await hostGrantsLast(
       (host, wrong) => host.receive(wrong, 1, true),
       { when: "before" },
@@ -246,7 +246,7 @@ describe("1번이 2번에게 카드를 넘기는 판", () => {
     expect(opened).toBe(card);
   });
 
-  it("2번이 증명과 함께 낸 값을 받아 둔 동안 1번이 다른 값을 내면, 2번의 값으로 열고 1번을 짚는다", async () => {
+  it("2번이 증명과 함께 낸 값을 맡아 둔 동안 1번이 다른 값을 내면, 2번의 값으로 열고 1번을 짚는다", async () => {
     const { opened, card, problems } = await hostGrantsLast(
       (host) => host.receive(wrongKeyOfFirst(1), 1),
       { when: "after", proven: true },
