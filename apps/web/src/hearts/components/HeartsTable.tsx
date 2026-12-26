@@ -9,7 +9,6 @@ import {
 } from "@game/hearts-engine";
 import type { Card } from "@game/mighty-engine";
 import { useEffect, useState } from "react";
-import { ChatBox } from "@/components/ChatBox";
 import {
   collectTo,
   DEALT_SCALE,
@@ -36,6 +35,7 @@ import { SeatPlate } from "@/components/SeatPlate";
 import { SuitText } from "@/components/SuitText";
 import { SAFE_STAGE } from "@/components/safe-area";
 import { TableBar } from "@/components/TableBar";
+import { TableChat } from "@/components/TableChat";
 import {
   MissionOverlay,
   type MissionProps,
@@ -56,6 +56,7 @@ import {
 import { endPanelPlace, HEARTS_END } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
+import { playedCardRects, statusTags } from "@/layout/status-tags";
 import { cn } from "@/lib/cn";
 import { minusOnly, signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -229,6 +230,9 @@ export function HeartsTable({
       : { x: s.plate.x + s.plate.w / 2, y: s.plate.y + s.plate.h / 2 };
   };
   const fanCard = layout ? fanCardSize(layout) : { w: 0, h: 0 };
+  const tags = layout
+    ? statusTags(layout, playedCardRects(layout))
+    : { full: true, places: [] };
   const fanSlot = (seat: number, index: number, count: number) =>
     layout
       ? fanSlotOf(layout, offsetOf(seat), index, count, fanCard)
@@ -526,6 +530,8 @@ export function HeartsTable({
                 handCount={view.handCounts[seat] ?? 0}
                 active={active}
                 offline={offlineSeats.includes(seat)}
+                tagPlace={tags.places[offset] ?? "above"}
+                shortTag={!tags.full}
                 waiting={fair}
                 ended={view.phase === "gameOver"}
                 accused={incident?.seat === seat}
@@ -789,21 +795,7 @@ export function HeartsTable({
             )}
           </div>
 
-          {network && chatOpen && (
-            <div className="absolute top-14 right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-felt-dark/95 p-3 shadow-2xl backdrop-blur">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="font-semibold text-sm">채팅</span>
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(false)}
-                  className="rounded bg-white/10 px-2 text-xs"
-                >
-                  닫기
-                </button>
-              </div>
-              <ChatBox mySeat={me} />
-            </div>
-          )}
+          {network && <TableChat mySeat={me} top={56} tone="bg-felt-dark/95" />}
 
           <TableOnlineAlerts
             top={layout.hud.y + layout.hud.h + 4}

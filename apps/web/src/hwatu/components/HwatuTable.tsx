@@ -2,7 +2,6 @@
 
 import type { CSSProperties, ReactNode, Ref } from "react";
 
-import { ChatBox } from "@/components/ChatBox";
 import {
   type CardFlights,
   FlightLayer,
@@ -12,6 +11,7 @@ import {
 import { BAR_BUTTON } from "@/components/GameSettingsMenu";
 import { BACK_BUTTON } from "@/components/hit-area";
 import { SAFE_STAGE } from "@/components/safe-area";
+import { TableChat } from "@/components/TableChat";
 import {
   MISSION_PAD_VALUE,
   MissionOverlay,
@@ -176,23 +176,12 @@ export function HwatuHud({
         )}
         {settings}
       </header>
-      {online && chatOpen && (
-        <div
-          className="absolute right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-[#0a3622]/95 p-3 shadow-2xl backdrop-blur"
-          style={{ top: rect.y + rect.h + 6 }}
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <span className="font-semibold text-sm">채팅</span>
-            <button
-              type="button"
-              onClick={() => setChatOpen(false)}
-              className="rounded bg-white/10 px-2 text-xs"
-            >
-              닫기
-            </button>
-          </div>
-          <ChatBox mySeat={mySeat} />
-        </div>
+      {online && (
+        <TableChat
+          mySeat={mySeat}
+          top={rect.y + rect.h + 6}
+          tone="bg-[#0a3622]/95"
+        />
       )}
     </>
   );

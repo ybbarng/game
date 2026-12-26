@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 // 암호화방의 섞기·끊김 알림을 화면 읽기 도구가 읽는지. 알림이 뜨기 전부터 있던 상자에 글이 들어오고, 표가 바뀌면 바뀐 조각만
 // 새로 들어와야 한다
-import { act, cleanup, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { useFairBar } from "@/net/fair-bar";
+import { type EndVoteState, useFairBar } from "@/net/fair-bar";
 
 import { FairBar } from "./FairBar";
 import { FairNotices } from "./FairOverlays";
@@ -63,7 +69,36 @@ describe("끝내기 투표의 단추", () => {
       voteEnd: () => {},
     });
     render(<FairBar me={me} over={false} />);
-    expect(buttons()).toEqual([end, "더 기다리기"]);
+    expect(buttons()).toEqual(["더 기다리기", end]);
+  });
+
+  it.each([
+    {
+      game: "마이티·하트",
+      show: (endVote: EndVoteState, voteEnd: (end: boolean) => void) =>
+        notices({ offlineNames: ["지호"], endVote, voteEnd, mySeat: 2 }),
+    },
+    {
+      game: "화투 셋·원카드",
+      show: (endVote: EndVoteState, voteEnd: (end: boolean) => void) => {
+        useFairBar.setState({ offline: [1], endVote, voteEnd });
+        return <FairBar me={2} over={false} />;
+      },
+    },
+  ])("$game: 고른 뒤에도 두 단추가 남아 표를 바꿀 수 있다", ({ show }) => {
+    const chosen: boolean[] = [];
+    const vote = { votes: [{ seat: 2, end: false }], voters: [0, 2] };
+    render(show(vote, (end) => chosen.push(end)));
+    const pressed = [...document.querySelectorAll("button")].map((b) => [
+      b.textContent,
+      b.getAttribute("aria-pressed"),
+    ]);
+    expect(pressed).toEqual([
+      ["더 기다리기", "true"],
+      ["그만하기", "false"],
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
+    expect(chosen).toEqual([true]);
   });
 
   it("투표가 뜨기 전 방장의 단추는 「그만하기」다", () => {
@@ -109,12 +144,13 @@ describe("화투 셋·원카드(FairBar)", () => {
     const notice = box()?.querySelector("[data-fair-notice='offline']");
     const said = notice?.firstChild;
     expect(notice?.textContent).toMatch(
-      /^지호님 연결이 끊겼어요\..*투표 0\/2$/,
+      /^지호님 연결이 끊겼어요\..*끝내기 0\/2표/,
     );
     act(() => useFairBar.setState({ endVote: vote([2]) }));
     expect(notice?.firstChild).toBe(said);
-    expect(notice?.lastChild?.childNodes[0]?.childNodes).toHaveLength(1);
-    expect(notice?.textContent).toMatch(/투표 1\/2$/);
+    const count = screen.getByTestId("end-vote-count");
+    expect(count.childNodes).toHaveLength(1);
+    expect(count.textContent).toBe("끝내기 1/2표");
   });
 });
 
