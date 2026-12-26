@@ -4,9 +4,11 @@ import { type Clock, KEY_WAIT_MS, realClock } from "./clock";
 import { type PassNotes, samePass } from "./pass-check";
 import {
   hash,
+  isGroupHex,
   type KeyProof,
   type KeyStatement,
   proveKeys,
+  readKeyProof,
   verifyKeys,
 } from "./proof";
 import {
@@ -697,8 +699,10 @@ export class FairDevice {
     from: number,
   ): void {
     if (message.to !== this.id || message.from !== from) return;
+    // 자리는 정수만 받는다. 배열이나 글자로 된 자리는 쌓지 않는다
     const pairs = <T>(list: unknown) =>
-      Array.isArray(list) && list.every((pair) => Array.isArray(pair))
+      Array.isArray(list) &&
+      list.every((pair) => Array.isArray(pair) && Number.isInteger(pair[0]))
         ? (list as [number, T][])
         : [];
     const keys = pairs<string>(message.keys);
@@ -706,15 +710,18 @@ export class FairDevice {
     void this.queue(async () => {
       const ctx = this.deals.get(message.deal);
       if (!ctx) return;
-      const proofs = new Map(pairs<KeyProof>(message.proofs));
+      // 증명은 탭에 남기므로 쓰는 세 칸만 옮긴다. 읽지 못한 증명은 틀린 증명으로 본다
+      const proofs = new Map<number, KeyProof>();
+      const unreadable = new Set<number>();
+      for (const [slot, proof] of pairs<unknown>(message.proofs)) {
+        const read = readKeyProof(proof);
+        if (read) proofs.set(slot, read);
+        else unreadable.add(slot);
+      }
       const slots: number[] = [];
       for (const [slot, hex] of keys) {
-        let key: bigint;
-        try {
-          key = BigInt(`0x${hex}`);
-        } catch {
-          continue;
-        }
+        if (!isGroupHex(hex)) continue;
+        const key = BigInt(`0x${hex}`);
         const id = `${slot}:${from}`;
         const before = ctx.handed.get(slot);
         // 앞서 내게 준 값이나 본인이 모두에게 낸 값과 다르다. 둘 다 본인에게 직접 받았다.
@@ -734,17 +741,19 @@ export class FairDevice {
         }
         // 맞다고 본 증명이 있으면 새로 온 것으로 바꾸지 않는다.
         const proof = before?.proven ? undefined : proofs.get(slot);
-        ctx.handed.set(slot, {
-          ...before,
-          of: from,
-          key,
-          ...(proof ? { proof } : {}),
-        });
+        const refused = !before?.proven && !proof && unreadable.has(slot);
+        ctx.handed.set(
+          slot,
+          refused
+            ? { of: from, key, refused: true }
+            : { ...before, of: from, key, ...(proof ? { proof } : {}) },
+        );
         ctx.owners.set(slot, this.id);
         ctx.party.mySlots.add(slot);
         slots.push(slot);
         if (ctx.ledger.keys.has(slot)) this.publish(ctx, slot, from, key, OWN);
         else this.pendingKeys.push({ deal: ctx.id, slot, from, key });
+        if (refused) this.recordRefused(ctx, slot, from, key);
       }
       await this.checkHanded(ctx, slots);
       this.emit("persist");
@@ -782,6 +791,26 @@ export class FairDevice {
       // 앞서 틀렸던 증명이 남아 있으면 맞는 것으로 바꾼다.
       ctx.proofs.set(`${slot}:${of}`, rec);
     }
+  }
+
+  /** 넘겨받은 열쇠에 읽지 못한 증명이 왔다: 틀린 증명을 받은 것과 같게, 카드가 열리지 않으면 준 사람을 짚을 수 있게 적는다 */
+  private recordRefused(
+    ctx: DealCtx,
+    slot: number,
+    of: number,
+    key: bigint,
+  ): void {
+    const round = this.roundOf(ctx, slot);
+    if (round === null) return;
+    this.record(ctx, {
+      device: of,
+      sender: of,
+      round,
+      keys: [[slot, key]],
+      proof: { a: "", b: "", z: "" },
+      told: false,
+      checked: Promise.resolve(false),
+    });
   }
 
   /** 장부에 있는 이 열쇠(`${slot}:${기기}`)를 누구에게 들었나. 숫자가 클수록 믿는다 */

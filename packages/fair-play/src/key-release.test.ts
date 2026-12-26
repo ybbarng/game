@@ -20,6 +20,8 @@ const FAR: Shown = { roundNumber: 1, phase: "play" };
 const NEAR: Shown = { roundNumber: 1, phase: "play", near: true };
 
 const STOP: EndPromise = { at: 7, seat: 0, action: { type: "stop" } };
+/** 판 하나에서 몇 장만 연 화면을 남기는 수 */
+const SOME = 8;
 /** 참가자(1번 자리)가 한다는 약속 */
 const MY_STOP: EndPromise = { ...STOP, seat: 1 };
 
@@ -33,6 +35,7 @@ function requests(
   } = {},
 ) {
   const did: string[] = [];
+  const ends: EndPromise[] = [];
   let stuck = false;
   const ask = new EndRequests<Shown>({
     judge: (view) => {
@@ -40,7 +43,10 @@ function requests(
       if (options.given) return "again";
       return view.near ? "open" : "wait";
     },
-    open: (round, end) => did.push(`${round}판 엶${end ? "(약속)" : ""}`),
+    open: (round, end) => {
+      ends.push(end);
+      did.push(`${round}판 엶${end ? "(약속)" : ""}`);
+    },
     refuse: (reason) => did.push(reason),
     hostPromises: () => !options.oldHost,
     stuckOnOldHost: (now) => {
@@ -51,7 +57,7 @@ function requests(
     sentByMe: () => options.sent === true,
     seat: () => 1,
   });
-  return { ask, did };
+  return { ask, did, ends };
 }
 
 describe("판이 끝나는 걸음 전에 열쇠를 모두 달라는 요청", () => {
@@ -59,6 +65,13 @@ describe("판이 끝나는 걸음 전에 열쇠를 모두 달라는 요청", () 
     const { ask, did } = requests();
     ask.ask(1, STOP, false, NEAR);
     expect(did).toEqual(["1판 엶(약속)"]);
+  });
+
+  it("약속에 덧붙인 칸은 남기지 않고 쓰는 세 칸만 넘긴다", () => {
+    const { ask, ends } = requests();
+    ask.ask(1, { ...STOP, extra: "x".repeat(10_000) }, false, NEAR);
+    expect(ends).toEqual([STOP]);
+    expect(Object.keys(ends[0] ?? {})).toEqual(["at", "seat", "action"]);
   });
 
   it("끝날 수 없으면 따르지 않고, 다음 화면에서도 끝날 수 없으면 알린다", () => {
@@ -175,7 +188,7 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
 
   it("마지막에 받은 화면과 약속을 남기고, 모두 낸 판은 처음 낸 때만 남긴다", () => {
     const s = saves();
-    const kept = new KeyReleases(undefined, s.save);
+    const kept = new KeyReleases(undefined, s.save, SOME);
     kept.receive(NEAR);
     kept.add(1, true, STOP);
     kept.receive({ roundNumber: 1, phase: "roundEnd" });
@@ -194,13 +207,13 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
   });
 
   it("믿을 화면이 아직 없으면 열쇠를 내지 않는다", () => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     expect(kept.add(1, true, STOP)).toBe(false);
     expect(kept.items).toEqual([]);
   });
 
   it("기다렸다 몇 장을 내면, 그사이 받은 화면이 아니라 믿은 화면을 적는다", () => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     kept.receive(NEAR);
     kept.receive(FAR);
     kept.addSome(1, NEAR);
@@ -211,7 +224,7 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
   });
 
   it("몇 장을 내며 믿은 화면은 쉰 개까지만 남기고, 넘으면 열쇠를 내지 않는다", () => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     const given = Array.from({ length: 51 }, (_, turn) =>
       kept.addSome(1, { ...NEAR, turn }),
     );
@@ -221,8 +234,20 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     expect(kept.addSome(1, { ...NEAR, turn: 0 })).toBe(true);
   });
 
+  it("화면을 믿고 몇 장을 내는 것은 판마다 정한 수까지만 남기고, 같은 화면이나 다른 판은 낸다", () => {
+    const kept = new KeyReleases(undefined, () => {}, 2);
+    const at = (turn: number, round = 1) => {
+      kept.receive({ ...NEAR, roundNumber: round, turn });
+      return kept.add(round, false);
+    };
+    expect([at(0), at(1), at(2)]).toEqual([true, true, false]);
+    expect(at(1)).toBe(true);
+    expect(at(3, 2)).toBe(true);
+    expect(kept.items).toHaveLength(3);
+  });
+
   it("모두 낼 때 받은 약속은 그 뒤에 몇 장을 더 내도 남는다", () => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     expect(kept.lastPromise).toBeNull();
     kept.receive(NEAR);
     kept.add(1, true, STOP);
@@ -234,23 +259,23 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     ["앞 판", { roundNumber: 2, phase: "play" }, FAR],
     ["끝난 게임", { roundNumber: 1, phase: "gameOver" }, FAR],
   ])("열쇠를 내게 한 화면보다 뒤로 가면 짚는다: %s", (_name, first, back) => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     expect(kept.receive(first)).toBeNull();
     kept.add(1, true);
     expect(kept.receive(back)).toBe("방장이 끝났다고 했던 판을 다시 보냈어요.");
   });
 
   it("새로고침해도 남긴 기록으로 뒤로 간 화면을 짚고, 이미 낸 판을 안다", () => {
-    const before = new KeyReleases(undefined, () => {});
+    const before = new KeyReleases(undefined, () => {}, SOME);
     before.receive({ roundNumber: 2, phase: "play" });
     before.add(1, true);
-    const after = new KeyReleases(before.items, () => {});
+    const after = new KeyReleases(before.items, () => {}, SOME);
     expect(after.gaveAll(1)).toBe(true);
     expect(after.receive(FAR)).not.toBeNull();
   });
 
   it("끝까지 다시 계산한 판에서 몇 장만 낸 기록은 지우고, 모두 낸 기록은 남긴다", () => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     kept.receive(FAR);
     kept.add(1, false);
     kept.receive({ roundNumber: 2, phase: "play" });
@@ -266,7 +291,7 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
 
 describe("방장이 더미를 열라고 한 때의 기록", () => {
   it("그때 마지막으로 받은 화면을 적고, 받은 화면이 없으면 적지 않는다", () => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     kept.deckAsked(1, 0);
     expect(kept.deckOpenings).toEqual([]);
     kept.receive(FAR);
@@ -278,7 +303,7 @@ describe("방장이 더미를 열라고 한 때의 기록", () => {
   });
 
   it("다시 이어지며 또 들은 말, 화면을 놓쳤을 때 들은 말, 어떤 걸음에 쓰는지 없는 말은 때를 적지 않는다", () => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     kept.receive(FAR);
     const asked = (at: number) => ({
       deal: 1,
@@ -298,7 +323,7 @@ describe("방장이 더미를 열라고 한 때의 기록", () => {
   });
 
   it("끝까지 다시 계산한 판의 것은 지우고, 그 뒤 판의 것은 남긴다", () => {
-    const kept = new KeyReleases(undefined, () => {});
+    const kept = new KeyReleases(undefined, () => {}, SOME);
     kept.receive(FAR);
     kept.deckAsked(1, 3);
     kept.deckAsked(2, 8);

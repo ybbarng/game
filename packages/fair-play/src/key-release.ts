@@ -62,6 +62,13 @@ export function isStepPromise(value: unknown): value is StepPromise {
   );
 }
 
+/** 받은 약속에서 쓰는 세 칸만 새로 옮긴다. 모양이 틀리면 null */
+export function readStepPromise(value: unknown): StepPromise | null {
+  if (!isStepPromise(value)) return null;
+  const { at, seat, action } = value;
+  return { at, seat, action };
+}
+
 /** 방장이 더미를 열며 한 약속과 기록이 다르다(화투·원카드) */
 export const DECK_STEP_CHANGED =
   "방장이 더미 카드를 연 뒤에 다른 행동으로 바꿨어요.";
@@ -137,13 +144,14 @@ export class EndRequests<View> {
       if (!relayed && last !== null) this.checkBare(last);
       return;
     }
-    if (!isStepPromise(end)) {
+    const promise = readStepPromise(end);
+    if (promise === null) {
       this.options.refuse(ASKED_TOO_EARLY);
       return;
     }
     this.bare = null;
     this.options.stuckOnOldHost(false);
-    this.asked.push({ round, end });
+    this.asked.push({ round, end: promise });
     if (!relayed && last !== null) this.check(last, false);
   }
 
@@ -231,6 +239,8 @@ export class KeyReleases {
   constructor(
     saved: readonly KeyRelease[] | undefined,
     private readonly onAdd: () => void,
+    /** 판 하나에서 몇 장만 낸 화면을 남기는 수(`add`). 게임마다 정직한 방에서 잰 수에 여유를 둔다 */
+    private readonly somePerRound: number,
   ) {
     this.kept = [...(saved ?? [])];
     for (const item of this.kept) this.reach(item.view);
@@ -257,12 +267,12 @@ export class KeyReleases {
     relayed: boolean,
     mayMissScreen: boolean,
   ): void {
-    const { deal, slot, to, by } = request;
+    const { deal, slot, to } = request;
+    const by = readStepPromise(request.by);
     const key = JSON.stringify([deal, slot, to, by]);
     const again = relayed && this.heardDecks.has(key);
     this.heardDecks.add(key);
-    if (!again && !mayMissScreen && isStepPromise(by))
-      this.deckAsked(round, by.at);
+    if (!again && !mayMissScreen && by !== null) this.deckAsked(round, by.at);
   }
 
   /** 방장이 기록 `at`번째에 쓴다며 더미를 열라고 했다. 받은 화면이 없으면 때를 모른다 */
@@ -299,7 +309,13 @@ export class KeyReleases {
    * 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
    */
   add(round: number, all: boolean, end: EndPromise | null = null): boolean {
-    return this.latest !== null && this.keep(this.latest, round, all, end);
+    const view = this.latest;
+    if (view === null) return false;
+    if (!all && !this.knows(view, round, false)) {
+      const here = this.kept.filter((r) => !r.all && r.round === round);
+      if (here.length >= this.somePerRound) return false;
+    }
+    return this.keep(view, round, all, end);
   }
 
   /**

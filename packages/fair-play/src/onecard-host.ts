@@ -20,10 +20,10 @@ import {
   EndRequests,
   isOver,
   isRetired,
-  isStepPromise,
   type KeyRelease,
   KeyReleases,
   promiseBroken,
+  readStepPromise,
 } from "./key-release";
 import { KeyWait } from "./key-wait";
 import type { FairControl } from "./messages";
@@ -903,8 +903,11 @@ export class OnecardGuestSeat<
       send: (m) => options.broadcast(m),
     });
     this.seat = options.seat;
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    // 원카드는 몇 장만 여는 화면을 남기지 않는다(파산 손패는 `addSome`)
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      0,
     );
     this.deck.watch(() => this.flush());
     this.device.on("cards", () => this.flush());
@@ -1177,12 +1180,7 @@ export class OnecardGuestSeat<
               });
               return;
             }
-            this.deck.request(
-              deal,
-              slot,
-              to,
-              isStepPromise(by) ? by : undefined,
-            );
+            this.deck.request(deal, slot, to, readStepPromise(by) ?? undefined);
           });
         }
         break;

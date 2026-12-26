@@ -2,6 +2,7 @@
 // 게임마다 정직하게 만들 수 있는 큰 화면을 재서, 받는 크기에 넉넉한 여유가 있는지 본다. 표의 수는 컴퓨터끼리 오래 둔
 // 여러 대국에서 잰 가장 큰 화면(JSON 글자 수)이다(2026-12-26). 화면에 칸을 더해 이 수를 넘으면 다시 재서 고친다
 import { createRng } from "@game/core";
+import { presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { BOARD_CASES, CARD_CASES } from "@/game/bot-plan-fixture";
@@ -9,9 +10,12 @@ import type { GameKit } from "@/game/kit";
 
 import { maxViewChars, SIZED_GAMES } from "./host-view-size";
 
-/** 사람 수와 판 수가 가장 많고 화면이 가장 길어지는 규칙, 잰 크기 */
+/**
+ * 사람 수와 판 수가 가장 많고 화면이 가장 길어지는 규칙, 잰 크기. 하트의 판 수(끝 점수)는 아래 시험이 따로 본다. 마이티는
+ * 2~7명을 모두 재서 가장 큰 7명을 적었다(2명 4,027 · 5명 4,788 · 7명 5,085)
+ */
 const LARGEST: Record<string, [rules: object, measured: number]> = {
-  mighty: [{}, 4_788],
+  mighty: [presetRules("standard7"), 5_085],
   hearts: [{ passCount: 4 }, 2_735],
   gostop: [{ players: 3, rounds: 20 }, 8_167],
   minhwatu: [{ players: 4, rounds: 9 }, 5_183],
@@ -100,4 +104,20 @@ describe("받는 화면의 크기", () => {
       expect(maxViewChars("hearts", { endScore })).toBeGreaterThan(longest * 5);
     }
   });
+
+  // 판 게임 화면은 둔 수가 쌓여 수마다 길어진다. 2026-12-26에 잰 한 수의 글자 수는 체스 153, 장기 194, 바둑 46, 오목 4였다
+  it.each(["chess", "janggi", "baduk", "omok"])(
+    "%s: 한 수에 느는 글자 수로 받는 크기까지 천 수 넘게 둘 수 있다",
+    (id) => {
+      const one = CASES.find((c) => c.kit.id === id);
+      if (!one) throw new Error(id);
+      const first = largestView(one, 1);
+      const moves = 40;
+      const perMove = (largestView(one, moves) - first) / moves;
+      expect(perMove).toBeGreaterThan(0);
+      expect((maxViewChars(id, one.rules) - first) / perMove).toBeGreaterThan(
+        1_000,
+      );
+    },
+  );
 });

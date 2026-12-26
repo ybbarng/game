@@ -20,6 +20,26 @@ export interface KeyProof {
   z: string;
 }
 
+/** 군 원소와 지수를 16진수로 적은 가장 긴 길이. 가장 큰 군이 2048비트다 */
+export const MAX_GROUP_HEX = 512;
+
+/** 16진수 값 하나로 읽을 수 있고 군 크기를 넘지 않는 글인가 */
+export function isGroupHex(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_GROUP_HEX &&
+    /^[0-9a-f]+$/i.test(value)
+  );
+}
+
+/** 받은 증명에서 쓰는 세 칸만 새로 옮긴다. 모양이 다르거나 너무 길면 null */
+export function readKeyProof(value: unknown): KeyProof | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { a, b, z } = value as Partial<Record<keyof KeyProof, unknown>>;
+  return isGroupHex(a) && isGroupHex(b) && isGroupHex(z) ? { a, b, z } : null;
+}
+
 /** 브라우저와 Node(전역 Web Crypto) 모두에 있는 해시 */
 declare const crypto: {
   subtle: {

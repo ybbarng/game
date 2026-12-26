@@ -132,10 +132,47 @@ it("같은 자리에서 같은 물음을 되풀이하면 매번 답하되 한 �
 
 it("정해 둔 크기를 넘는 물음에는 답하지 않는다", () => {
   const { seat, query, sent } = guestSeat();
-  const long = { ...query, note: "x".repeat(200) };
+  const long = { ...query, card: `SA${"x".repeat(300)}` as Card };
   seat.receive({ t: "fp", k: "query", id: "long", query: long }, 0);
   expect(sent).toEqual([]);
   expect(seat.toldQueries).toEqual([]);
+});
+
+it("약속 때문에 정해 둔 크기를 넘으면 약속 없이 물은 것으로 보고 답한다", () => {
+  const { seat, query, sent } = guestSeat();
+  const action = { type: "kill", card: "SA", note: "x".repeat(300) };
+  const by = { at: 0, seat: 0, action };
+  seat.receive({ t: "fp", k: "query", id: "long-by", query, by }, 0);
+  expect(sent.map((m) => m.k === "answer" && m.have)).toEqual([false]);
+  expect(seat.toldQueries.map((t) => ({ query: t.query, by: t.by }))).toEqual([
+    { query, by: null },
+  ]);
+});
+
+it("물음과 약속은 쓰는 칸만 남긴다", () => {
+  const { seat, query } = guestSeat();
+  const by = { at: 0, seat: 0, action: { type: "kill", card: "SA" }, x: 1 };
+  seat.receive(
+    {
+      t: "fp",
+      k: "query",
+      id: "extra",
+      query: { ...query, y: 2 } as never,
+      by,
+    },
+    0,
+  );
+  expect(seat.toldQueries.map(({ query, by }) => ({ query, by }))).toEqual([
+    { query, by: { at: 0, seat: 0, action: { type: "kill", card: "SA" } } },
+  ]);
+});
+
+it("앞서 약속 없이 답한 물음에 약속을 실어 다시 물으면 새로 남긴다", () => {
+  const { seat, query } = guestSeat();
+  seat.receive({ t: "fp", k: "query", id: "plain", query }, 0);
+  const by = { at: 0, seat: 0, action: { type: "kill", card: "SA" } };
+  seat.receive({ t: "fp", k: "query", id: "with-by", query, by }, 0);
+  expect(seat.toldQueries.map((t) => t.by)).toEqual([null, by]);
 });
 
 it("죽이기 차례가 아닌데 온 죽이기 물음에는 없다고만 하고, 게임 끝에 견줄 답으로 남기지 않는다", () => {

@@ -129,9 +129,12 @@ it("이미 건넨 뒤 남긴 것을 잃고 새로고침해도, 카드를 내기 
   fresh.fair?.coordinator.keyWait?.onChange((_, _oldHost, passUnkept) =>
     unkept.push(passUnkept),
   );
+  // 새로고침 직후 첫 턴 전에는 넘기지 못했다고 알린다
+  await settleDevices(room.host, room.guests);
+  expect(unkept).toContain(true);
   await room.play(() => round().trickIndex >= 1);
   await settleDevices(room.host, room.guests);
-  expect(unkept.at(-1) ?? false).toBe(false);
+  expect(unkept.at(-1)).toBe(false);
   expect(room.incidents).toEqual([]);
 });
 
