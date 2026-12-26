@@ -151,7 +151,7 @@ describe("메시지로 하는 멘탈 포커", () => {
   type Handover = Extract<FairWire, { k: "handover" }>;
   it.each([
     [
-      "증명에 덧붙인 칸이 있으면 쓰는 세 칸만",
+      "증명에 덧붙인 칸이 있으면 쓰는 세 칸만 남긴다",
       (m: Handover): Handover => ({
         ...m,
         proofs: (m.proofs ?? []).map(([slot, p]) => [
@@ -162,14 +162,14 @@ describe("메시지로 하는 멘탈 포커", () => {
       1,
     ],
     [
-      "여는 값이 군보다 길면 아무것도",
+      "여는 값이 군보다 길면 남기지 않는다",
       (m: Handover): Handover => ({
         ...m,
         keys: m.keys.map(([slot, hex]) => [slot, hex.padStart(10_000, "0")]),
       }),
       0,
     ],
-  ])("넘겨받은 것은 %s 남긴다", async (_, spoil, count) => {
+  ])("넘겨받은 값과 증명은 %s", async (_, spoil, count) => {
     const passedTo = () => ({ from: 1, to: 2 });
     const { devices, settle } = network([0, 1, 2], { passedTo });
     for (const d of devices) {
