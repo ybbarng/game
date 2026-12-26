@@ -5,7 +5,7 @@
  * 연결은 방에 없는 것으로 보인다: 이어졌다고 알리지 않고, 그 연결의 메시지를 넘기지도 그 연결에 보내지도 않는다.
  *
  * 지문은 방장이 자리로 알린 참가자의 것을 이어져 있을 때 확정하고, 방장이 함께 알린 지문(`LobbySeat.print`)과 같아야
- * 한다. 방장은 이어질 때마다 서명으로 확인한다.
+ * 한다. 방장은 이어질 때마다 서명으로 확인한다. 큐브 대결 방(`cube/online/room.ts`)도 같은 것을 쓴다.
  */
 import { diag } from "./diag";
 import { type LobbySeat, ONE_CERTIFICATE } from "./protocol";
@@ -16,7 +16,7 @@ import { connectionFingerprints, type Transport } from "./transport";
  * 방장이 한 사람에게 보내는 것이 115개, 40만 7천 자이고, 끊겼다 돌아온 사람에게 한꺼번에 보내는 것이 63만 5천 자다
  */
 export const MAX_HELD = 2_000;
-const MAX_HELD_CHARS = 8_000_000;
+export const MAX_HELD_CHARS = 8_000_000;
 
 export interface SameDeviceOptions {
   /** 연결 아이디 → 확정한 지문. 새로고침 전에 확정한 것을 채워 두면 이어서 견준다 */
@@ -28,7 +28,7 @@ export interface SameDeviceOptions {
 export interface SameDevice {
   transport: Transport;
   /** 방장이 알린 자리 */
-  seated(seats: readonly LobbySeat[]): void;
+  seated(seats: readonly Pick<LobbySeat, "kind" | "peerId" | "print">[]): void;
   /** 지금 이어진 기기를 가리키는 값. 같은 아이디로 다른 기기가 이어지면 달라진다. 이어져 있지 않으면 undefined */
   deviceOf(peerId: string): unknown;
 }
