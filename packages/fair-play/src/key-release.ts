@@ -55,6 +55,14 @@ export function isStepPromise(value: unknown): value is StepPromise {
   );
 }
 
+/** 방장이 더미를 열며 한 약속과 기록이 다르다(화투·원카드) */
+export const DECK_STEP_CHANGED =
+  "방장이 더미 카드를 연 뒤에 다른 행동으로 바꿨어요.";
+
+/** 방장이 약속 없이 더미를 열었다(예전 화면) */
+export const DECK_STEP_UNKNOWN =
+  "방장이 더미를 열 때 어떤 행동에 쓰는지 알리지 않아, 그대로 했는지 확인하지 못했어요.";
+
 /** 방장이 끝날 수 없는 판의 열쇠를 모두 달라고 했다 */
 export const ASKED_TOO_EARLY =
   "방장이 판이 끝나기 전에 모든 카드를 열어 달라고 했어요.";
@@ -224,6 +232,27 @@ export class KeyReleases {
 
   get deckOpenings(): readonly DeckOpening[] {
     return this.decks;
+  }
+
+  /** 받은 더미 요청. 다시 온 것은 처음 들었을 때만 때를 적는다 */
+  private readonly heardDecks = new Set<string>();
+
+  /**
+   * 더미를 열라는 말을 들은 때를 적는다. 놓친 화면이 있으면(`mayMissScreen`) 어느 화면에서 연 것인지 모른다. `relayed`는
+   * 다시 연결하며 방장이 다시 보낸 지난 메시지
+   */
+  deckHeard(
+    round: number,
+    request: { deal: number; slot: number; to: number; by?: unknown },
+    relayed: boolean,
+    mayMissScreen: boolean,
+  ): void {
+    const { deal, slot, to, by } = request;
+    const key = JSON.stringify([deal, slot, to, by]);
+    const again = relayed && this.heardDecks.has(key);
+    this.heardDecks.add(key);
+    if (!again && !mayMissScreen && isStepPromise(by))
+      this.deckAsked(round, by.at);
   }
 
   /** 방장이 기록 `at`번째에 쓴다며 더미를 열라고 했다. 받은 화면이 없으면 때를 모른다 */

@@ -20,6 +20,7 @@ import {
   EndRequests,
   isOver,
   isRetired,
+  isStepPromise,
   type KeyRelease,
   KeyReleases,
   promiseBroken,
@@ -698,7 +699,8 @@ export class OnecardHostTable<
       const asked = this.deck.requestsOf(ROUND).length - before;
       for (const use of uses.slice(asked)) {
         const to = use === null ? PUBLIC : this.deviceOf(use);
-        const drawn = this.deck.draw(ROUND, to, 1)[0];
+        const by = { at: this.hooks.log().length, seat, action: out };
+        const drawn = this.deck.draw(ROUND, to, 1, by)[0];
         if (!drawn)
           return { ok: false, error: "더미 자리가 엔진과 맞지 않아요." };
         this.hooks.broadcast({
@@ -707,6 +709,7 @@ export class OnecardHostTable<
           deal: drawn.deal,
           slot: drawn.slot,
           to,
+          by,
         });
       }
       const over = this.spec.gameOver(dry.state) && !isRetired(dry.state);
@@ -1026,6 +1029,12 @@ export class OnecardGuestSeat<
     return { ...(action as object), fairSlots: slots } as Action;
   }
 
+  /** 게임 끝 검증을 시작한다: 오지 않은 카드를 기다리던 더미 요청을 더 미루지 않는다 */
+  closeDeck(): void {
+    this.deckClosed = true;
+    this.wakeFlip?.();
+  }
+
   /** 지금까지 온 더미 요청과 다시 섞기를 모두 처리했다 */
   settled(): Promise<void> {
     return this.control;
@@ -1042,11 +1051,12 @@ export class OnecardGuestSeat<
     if (slots.length > 0) this.revealSlots(slots);
   }
 
-  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  /** `relayed`와 `mayMissScreen`은 화투와 같다(`HwatuGuestSeat.receive`) */
   receive(
     message: FairWire | FairControl,
     from: number,
     relayed = false,
+    mayMissScreen = relayed,
   ): void {
     if (this.halted && message.k === "log") return;
     switch (message.k) {
@@ -1059,9 +1069,15 @@ export class OnecardGuestSeat<
         break;
       case "deck":
         if (from === 0) {
-          const { deal, slot, to } = message;
+          const { deal, slot, to, by } = message;
+          this.releases.deckHeard(ROUND, message, relayed, mayMissScreen);
+          if (to === PUBLIC) this.later(() => this.lastFlipped());
           this.later(() => {
-            if (to === PUBLIC && !this.mayFlip(deal, slot)) {
+            if (
+              to === PUBLIC &&
+              !this.deckClosed &&
+              !this.mayFlip(deal, slot)
+            ) {
               this.deck.incident({
                 seat: 0,
                 reason:
@@ -1069,7 +1085,12 @@ export class OnecardGuestSeat<
               });
               return;
             }
-            this.deck.request(deal, slot, to);
+            this.deck.request(
+              deal,
+              slot,
+              to,
+              isStepPromise(by) ? by : undefined,
+            );
           });
         }
         break;
@@ -1115,12 +1136,55 @@ export class OnecardGuestSeat<
   }
 
   /** 앞서 온 열쇠를 다 처리한 뒤 받은 차례대로 */
-  private later(fn: () => void): void {
+  private later(fn: () => void | Promise<void>): void {
     this.control = this.control
       .then(() => this.device.settled())
-      .then(() => {
-        if (!this.halted) fn();
-      });
+      .then(() => (this.halted ? undefined : fn()));
+  }
+
+  /** 기다리는 처음 카드 다시 펴기를 다시 보게 한다 */
+  private wakeFlip: (() => void) | null = null;
+  /** 게임 끝 검증을 시작했다(`closeDeck`). 더미를 언제 열었는지는 게임 끝에 기록과 맞춰 본다 */
+  private deckClosed = false;
+
+  /** 판 시작 때 마지막으로 모두에게 열기로 한 카드(처음 펼친 카드 또는 다시 편 카드)의 자리 */
+  private lastOpenSlot(): number | undefined {
+    const ctx = this.deck.rounds.get(ROUND);
+    return ctx?.requests.at(-1)?.slot ?? ctx?.layout.open[0];
+  }
+
+  /**
+   * 앞서 모두에게 열기로 한 카드가 열릴 때까지 기다린다. 그 카드를 여는 값은 다른 참가자에게서 곧장 와서 방장의 다음 요청보다
+   * 늦을 수 있고, 바로 보면 정직한 방장을 짚는다. 기다리는 동안 다음 카드의 내 열쇠는 내주지 않는다. 시간 제한은 두지
+   * 않는다. 그동안 `dealtHere`가 거짓이라 섞고 나누는 중(`onBusy`)이고, 온라인 방의 참가자 쪽(`AskWhileDealing`)이 이를 듣고
+   * 방장에게 놓친 값을 다시 청한다. 카드를 먹기 시작했으면 더 펼 수 없어 기다리지 않는다
+   */
+  private lastFlipped(): Promise<void> {
+    const waits = () => {
+      const slot = this.lastOpenSlot();
+      const drawn = this.deck
+        .requestsOf(ROUND)
+        .some((request) => request.to !== PUBLIC);
+      return (
+        !drawn &&
+        slot !== undefined &&
+        this.device.open(onecardDealId(ROUND, 0), slot) === null
+      );
+    };
+    return new Promise((resolve) => {
+      const probe = () => {
+        if (!this.deckClosed && waits()) return;
+        for (const off of offs) off();
+        this.wakeFlip = null;
+        resolve();
+      };
+      const offs = [
+        this.device.on("cards", probe),
+        this.device.on("keys", probe),
+      ];
+      this.wakeFlip = probe;
+      probe();
+    });
   }
 
   /**
@@ -1135,8 +1199,7 @@ export class OnecardGuestSeat<
     if (ctx.requests.some((r) => r.deal === deal && r.slot === slot))
       return true;
     if (ctx.requests.some((r) => r.to !== PUBLIC)) return false;
-    const prev = ctx.requests.at(-1);
-    const prevSlot = prev ? prev.slot : ctx.layout.open[0];
+    const prevSlot = this.lastOpenSlot();
     if (prevSlot === undefined) return false;
     const card = this.device.open(deal, prevSlot);
     return card !== null && isSpecial(card);

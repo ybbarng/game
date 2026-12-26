@@ -239,6 +239,26 @@ describe("방장이 더미를 열라고 한 때의 기록", () => {
     ]);
   });
 
+  it("다시 이어지며 또 들은 말, 화면을 놓쳤을 때 들은 말, 어떤 걸음에 쓰는지 없는 말은 때를 적지 않는다", () => {
+    const kept = new KeyReleases(undefined, () => {});
+    kept.receive(FAR);
+    const asked = (at: number) => ({
+      deal: 1,
+      slot: at,
+      to: -1,
+      by: { at, seat: 0, action: { type: "draw" } },
+    });
+    const noted = () => kept.deckOpenings.map(({ at }) => at);
+    kept.deckHeard(1, asked(3), false, false);
+    kept.deckHeard(1, asked(3), true, false);
+    expect(noted()).toEqual([3]);
+    kept.deckHeard(1, asked(4), false, true);
+    kept.deckHeard(1, { deal: 1, slot: 5, to: -1 }, false, false);
+    expect(noted()).toEqual([3]);
+    kept.deckHeard(1, asked(6), true, false);
+    expect(noted()).toEqual([3, 6]);
+  });
+
   it("끝까지 다시 계산한 판의 것은 지우고, 그 뒤 판의 것은 남긴다", () => {
     const kept = new KeyReleases(undefined, () => {});
     kept.receive(FAR);
