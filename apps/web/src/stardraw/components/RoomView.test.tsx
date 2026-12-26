@@ -81,7 +81,7 @@ const services = {
   ns: "stardraw",
   ledger: {
     schedule: SCHEDULE,
-    status: () => ({ phase: "open" }),
+    status: () => ({ phase: "open", round: 1, nextDrawRound: 1 }),
     isRegistered: async () => false,
   },
   wallet: { loadKey: () => null, loadProof: () => null },
@@ -1048,5 +1048,54 @@ describe("관측 카운트다운 진동", () => {
       ).not.toBeNull();
     });
     expect(calls).toEqual([]);
+  });
+});
+
+/*
+ * 관측 연출이 끝날 때까지 기록이 오지 않은 관측지(docs/36 11-80): 끝났다거나 다음 회차 예측을 받는다고 하지 않는다
+ */
+describe("관측이 늦어질 때의 관측지", () => {
+  const drawAt = drandTime(
+    drandRoundForClose(roundTimes(SCHEDULE, 1).closesAt),
+  );
+  /** 1회 관측 시각에서 `seconds`초 뒤, 1회 기록이 아직 없는 관측지 */
+  async function roomAfter(seconds: number) {
+    const now = drawAt + seconds;
+    vi.spyOn(Date, "now").mockReturnValue(now * 1000);
+    const view = renderRoom(1, {
+      ...services,
+      ledger: {
+        ...services.ledger,
+        status: () => ({
+          phase: "waiting",
+          round: 2,
+          times: roundTimes(SCHEDULE, 2),
+          now,
+          nextDrawRound: 1,
+          checkedAt: now,
+        }),
+      },
+    } as unknown as Services);
+    const status = await waitFor(() => {
+      const el = view.container.querySelector("[data-room-phase]");
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    return { view, status };
+  }
+
+  it("관측 1분 안이면 관측 중이라고 한다", async () => {
+    const { view, status } = await roomAfter(58);
+    expect(status.textContent).toBe("시험 1회 관측 중입니다.");
+    expect(view.container.querySelector("[data-room-next]")).toBeNull();
+  });
+
+  it("1분이 지나면 늦어진다고 하고, 초읽기와 다음 회차 예측 칸은 없다", async () => {
+    const { view, status } = await roomAfter(60);
+    expect(status.textContent).toBe(
+      "시험 1회 관측이 늦어지고 있습니다. 관측이 끝나야 시험 2회를 예측할 수 있습니다.",
+    );
+    expect(view.container.querySelector("[data-room-next]")).toBeNull();
+    expect(view.container.querySelector("[data-room-closing]")).toBeNull();
   });
 });

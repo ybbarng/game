@@ -38,6 +38,8 @@ import { celebrationPlan } from "../celebrate";
 import { errorText } from "../errors";
 import { EASE, FX } from "../fx-timing";
 import { buzz, buzzOnce, countdownBuzz } from "../haptics";
+import type { LedgerStatus } from "../local-ledger";
+import { overdueDraw, overdueHeadline, overdueNext } from "../overdue";
 import { inAppFailed } from "../passkey-env";
 import { ensureRegistered, registering } from "../registrar";
 import { drawOrder, myRank } from "../results";
@@ -929,7 +931,19 @@ export function RoomView({
   // ---------------------------------------------------------------- 진행 상태
 
   const toShow = showStart - now;
-  const phase = roomPhase(now, times.entryDeadline, showStart, showLength);
+  const timed = roomPhase(now, times.entryDeadline, showStart, showLength);
+  /** 이 회차나 앞 회차의 관측이 늦어지고 있다: 기록이 올 때까지 시각대로 초읽기나 「끝났습니다」를 말하지 않는다 */
+  const behind = record
+    ? null
+    : overdueDraw(schedule, services.ledger.status());
+  const overdue =
+    behind && behind.round <= round && timed !== "open" ? behind : null;
+  const phase = overdue
+    ? "closed"
+    : // 연출 길이는 지났지만 관측 1분 안이다: 기록이 오기 전에는 끝났다고 하지 않는다
+      timed === "after" && !record
+      ? "live"
+      : timed;
   // 관측 안내부터 관측이 끝날 때까지 화면이 어두워지지 않게(2026-11-03 사용자)
   useWakeLock(phase === "announce" || phase === "count" || phase === "live");
   // 10초 카운트다운이 시작되는 순간 한 번 톡(회차마다 한 번), 마지막 3·2·1초에 아주 짧은 톡(docs/36 11-73)
@@ -945,15 +959,17 @@ export function RoomView({
     phase === "open"
       ? // 마감 전에 일찍 온 사람도 언제 관측하는지 알게(2026-11-03 클로즈 베타 점검)
         `지금 ${title} 예측을 받고 있습니다.`
-      : phase === "closed"
-        ? `${title} 예측을 마감했습니다.`
-        : phase === "announce" || phase === "count"
-          ? `이제 ${title} 관측을 시작하겠습니다.`
-          : phase === "live"
-            ? `${title} 관측 중입니다.`
-            : closed
-              ? `${title} 관측을 마쳤습니다.`
-              : `${title} 관측이 끝났습니다.`;
+      : overdue
+        ? `${overdueHeadline(schedule, overdue, true)}. ${overdueNext(schedule, overdue, true)}`
+        : phase === "closed"
+          ? `${title} 예측을 마감했습니다.`
+          : phase === "announce" || phase === "count"
+            ? `이제 ${title} 관측을 시작하겠습니다.`
+            : phase === "live"
+              ? `${title} 관측 중입니다.`
+              : closed
+                ? `${title} 관측을 마쳤습니다.`
+                : `${title} 관측이 끝났습니다.`;
 
   // 로컬 데모 바로가기로 왔으면: 이 방의 추첨이 끝난 뒤 잠깐 머물다(결과 이야기) 다음 추첨 회차 방으로
   // biome-ignore lint/correctness/useExhaustiveDependencies: 단계가 바뀔 때만
@@ -1079,6 +1095,7 @@ export function RoomView({
           {/* 남은 시간은 1초마다 바뀌어 알리지 않는다 */}
           <LiveBox className="inline">{statusLine}</LiveBox>
           {(phase === "open" || phase === "closed") &&
+            !overdue &&
             ` 관측까지 ${formatLeft(toShow / 1000)}`}
         </div>
 
@@ -1652,12 +1669,13 @@ export function liveOver(
  */
 export function liveDrawRound(
   services: Services,
-  status: { round: number; now: number },
+  status: Pick<LedgerStatus, "round" | "now" | "nextDrawRound">,
 ): number | null {
   if (!serverApi()) return null;
   const nowMs = status.now * 1000;
   for (const r of [status.round - 1, status.round]) {
-    if (r < 1) continue;
+    // 앞 회차 기록이 밀려 있으면 이 회차는 제시각에 관측할 수 없다(docs/36 11-80)
+    if (r < 1 || r > status.nextDrawRound) continue;
     const times = roundTimes(services.ledger.schedule, r);
     const drawAt = drandTime(drandRoundForClose(times.closesAt));
     const start = drawAt * 1000 + LIVE_LEAD_MS;

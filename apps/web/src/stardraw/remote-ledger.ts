@@ -419,6 +419,7 @@ export class RemoteLedger implements Ledger {
       phase,
       now,
       nextDrawRound: drawRound,
+      checkedAt: this.state?.now ?? 0,
       nextDrawAt: drandTime(drandRoundForClose(drawTimes.closesAt)),
       entries: this.state?.round === round ? this.state.entries : 0,
     };

@@ -6,6 +6,7 @@ import {
 } from "@game/stardraw-core";
 
 import type { LedgerStatus } from "./local-ledger";
+import { overdueDraw, overdueHeadline, overdueNext } from "./overdue";
 import { roundShort } from "./round-label";
 
 const CLOCK = new Intl.DateTimeFormat("ko-KR", {
@@ -20,9 +21,14 @@ export function clockOf(seconds: number): string {
 /**
  * 홈 회차 카드의 단계.
  * open 예측 받는 중(예측 안 함) · entered 예측서를 냄(마감 전) · drawing 마감 뒤 관측 전 · observing 관측 시각이 지나
- * 다음 회차 접수 전(관측 1분, 또는 기록이 늦게 오는 동안)
+ * 다음 회차 접수 전(관측 1분) · overdue 관측 1분이 지났는데 기록이 없음(overdue.ts)
  */
-export type RoundCardState = "open" | "entered" | "drawing" | "observing";
+export type RoundCardState =
+  | "open"
+  | "entered"
+  | "drawing"
+  | "observing"
+  | "overdue";
 
 export interface RoundCardText {
   /** 지금 회차(waiting이면 앞 회차) */
@@ -38,7 +44,7 @@ export interface RoundCardText {
   noteKey: string;
   /** 크게 세는 시계. 관측이 시작된 뒤에는 셀 것이 없어 null */
   countdown: { label: string; kind: "close" | "draw"; left: number } | null;
-  foot: string;
+  foot: string | null;
 }
 
 /**
@@ -62,6 +68,17 @@ export function roundCardText(
   const nextLine = `다음 회차는 ${clockOf(nextOpens)}부터 예측할 수 있어요.`;
   const base = { round, drawAt, nextOpens };
 
+  const overdue = overdueDraw(schedule, s);
+  if (overdue)
+    return {
+      ...base,
+      state: "overdue",
+      headline: `${overdueHeadline(schedule, overdue)}.`,
+      noteKey: "overdue",
+      note: overdueNext(schedule, overdue),
+      countdown: null,
+      foot: null,
+    };
   if (closed && s.now >= drawAt)
     return {
       ...base,

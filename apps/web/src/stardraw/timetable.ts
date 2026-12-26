@@ -7,6 +7,8 @@ import {
   type Schedule,
 } from "@game/stardraw-core";
 
+import type { Overdue } from "./overdue";
+
 /**
  * 관측 시간표(/stardraw/timetable, 2026-11-02 사용자): 지금 회차부터 앞으로의 예측 접수·관측 시각.
  * 시각은 장부의 일정표만으로 계산하고, 장부 규칙상 바뀔 수 없는 회차(`fixedThrough`)는 「확정」,
@@ -22,7 +24,9 @@ export type TimetableState =
   /** 예측을 마감하고 관측을 기다린다 */
   | "closed"
   /** 관측 중(관측지 연출) */
-  | "observing";
+  | "observing"
+  /** 관측 1분이 지났는데 기록이 없다(overdue.ts) */
+  | "late";
 
 export interface TimetableRow {
   round: number;
@@ -62,6 +66,7 @@ const MIN_ROWS = 6;
  * @param current 지금 응모받는(또는 곧 받을) 회차
  * @param observing 지금 관측(연출) 중이거나 관측을 기다리는 회차(`watchRound`). 있으면 그 줄부터 보인다
  * @param live 그 회차가 지금 관측 연출 중인지
+ * @param overdue 관측이 늦어지고 있는 회차(`overdueDraw`)
  */
 export function timetable(
   schedule: Schedule,
@@ -70,17 +75,32 @@ export function timetable(
   current: number,
   observing: number | null,
   live: boolean,
+  overdue: Overdue | null = null,
 ): Timetable {
   const fixed = fixedThrough(schedule, lastRecordRound);
   const first = observing ?? current;
-  const last = Math.max(fixed + PLANNED_ROWS, first + MIN_ROWS - 1);
+  const last = Math.max(
+    fixed + PLANNED_ROWS,
+    first + MIN_ROWS - 1,
+    // 여럿 밀렸어도 지금 회차는 보인다
+    current,
+  );
   const rows: TimetableRow[] = [];
   for (let round = first; round <= last; round++) {
     const t = roundTimes(schedule, round);
     const observeAt = t.closesAt + DRAND_DELAY;
     const opensAt = acceptFrom(schedule, round);
-    const state: TimetableState =
-      round === observing
+    const observeEnd = observeAt + OBSERVE_SECONDS;
+    // 밀린 관측이 끝나기 전에는 접수 시각이 지나도 예측을 받지 않는다
+    const state: TimetableState = overdue
+      ? now >= observeEnd
+        ? overdue.late
+          ? "late"
+          : "closed"
+        : now >= t.entryDeadline
+          ? "closed"
+          : "upcoming"
+      : round === observing
         ? live || now >= observeAt
           ? "observing"
           : "closed"
@@ -95,7 +115,7 @@ export function timetable(
       deadline: t.entryDeadline,
       closesAt: t.closesAt,
       observeAt,
-      observeEnd: observeAt + OBSERVE_SECONDS,
+      observeEnd,
       fixed: round <= fixed,
       state,
     });

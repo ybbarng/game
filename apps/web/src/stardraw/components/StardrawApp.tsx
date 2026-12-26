@@ -29,6 +29,7 @@ import { type KeptPaper, loadKept } from "../kept-paper";
 import type { RoundCheck } from "../ledger";
 import type { LedgerStatus } from "../local-ledger";
 import { myRecords, newestRecord, recordKeys } from "../my-records";
+import { overdueDraw, overdueHeadline, overdueNext } from "../overdue";
 import { passkeyProblem } from "../passkey-env";
 import { qualMarks } from "../qual-judge";
 import { ensureRegistered } from "../registrar";
@@ -1290,7 +1291,13 @@ export function RoundCard({
         <span
           aria-hidden="true"
           className="sd-live-dot"
-          data-live={state === "observing" ? "entered" : state}
+          data-live={
+            state === "observing"
+              ? "entered"
+              : state === "overdue"
+                ? "drawing"
+                : state
+          }
         />
         {text.headline}
       </span>
@@ -1370,7 +1377,9 @@ export function RoundCard({
           <PlaceLabel place="room">관측지로 가기</PlaceLabel>
         </button>
       )}
-      <span className="text-white/50 text-xs tabular-nums">{text.foot}</span>
+      {text.foot && (
+        <span className="text-white/50 text-xs tabular-nums">{text.foot}</span>
+      )}
     </section>
   );
 }
@@ -1726,6 +1735,7 @@ function DrawWait({
     drandRoundForClose(roundTimes(schedule, round).closesAt),
   );
   const left = drawAt - status.now;
+  const overdue = overdueDraw(schedule, status);
   return (
     <section
       aria-label={`${roundTitle(schedule, round)} 관측`}
@@ -1753,7 +1763,8 @@ function DrawWait({
       />
       {/* 남은 시간은 1초마다 바뀌어 알리지 않고, 관측이 다가온 것만 알린다 */}
       <div className="flex flex-col items-center gap-0.5">
-        {left > 0 && (
+        {/* 앞 회차 관측이 늦어지면 이 회차도 제시각에 관측하지 못한다 */}
+        {left > 0 && !overdue && (
           <>
             <span className="text-sm text-white/60">관측까지</span>
             <span className="font-bold font-mono text-5xl text-amber-100 tabular-nums tracking-tight">
@@ -1765,8 +1776,21 @@ function DrawWait({
           </>
         )}
         <LiveBox>
-          {left <= 0 && (
-            <span className="break-keep text-white/75">곧 별이 빛납니다.</span>
+          {overdue ? (
+            <div className="flex flex-col gap-1 text-center">
+              <p className="font-semibold text-amber-100">
+                {overdueHeadline(schedule, overdue, true)}.
+              </p>
+              <p className="text-sm text-white/75">
+                {overdueNext(schedule, overdue, true)}
+              </p>
+            </div>
+          ) : (
+            left <= 0 && (
+              <span className="break-keep text-white/75">
+                곧 별이 빛납니다.
+              </span>
+            )
           )}
         </LiveBox>
       </div>

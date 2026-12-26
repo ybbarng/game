@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { ManualClock } from "@game/fair-play";
-import { roundTimes, type Schedule } from "@game/stardraw-core";
+import { acceptFrom, roundTimes, type Schedule } from "@game/stardraw-core";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,6 +70,7 @@ async function restoring() {
     now: SCHEDULE.epoch + 60,
     nextDrawAt: times.closesAt,
     nextDrawRound: 1,
+    checkedAt: 0,
     entries: 0,
   };
   const services = {
@@ -98,6 +99,59 @@ async function restoring() {
   });
   return { view, clock };
 }
+
+describe("앞 회차 관측을 기다리는 예측 화면", () => {
+  /** 2회 접수 시각에서 `seconds`초 뒤, 1회 기록이 아직 없다 */
+  function waiting(seconds: number) {
+    const now = acceptFrom(SCHEDULE, 2) + seconds;
+    const status: LedgerStatus = {
+      round: 2,
+      times: roundTimes(SCHEDULE, 2),
+      phase: "waiting",
+      now,
+      nextDrawAt: roundTimes(SCHEDULE, 1).closesAt,
+      nextDrawRound: 1,
+      checkedAt: now,
+      entries: 0,
+    };
+    const services = {
+      ns: DEMO_NS,
+      clock: new ManualClock(),
+      ledger: {
+        schedule: SCHEDULE,
+        id: () => LEDGER,
+        status: () => status,
+        record: () => undefined,
+        qualInfo: async () => null,
+      },
+      wallet: { loadKey: () => key },
+    } as unknown as Services;
+    const view = render(
+      <EnterView
+        services={services}
+        status={status}
+        onSubmitted={() => {}}
+        onBack={() => {}}
+        onWatchDraw={() => {}}
+      />,
+    );
+    return view.container;
+  }
+
+  it("관측 1분 안이면 마감 안내로 관측지에 이끈다", () => {
+    const screen = waiting(-1);
+    expect(screen.textContent).toContain("예측이 마감되었습니다.");
+    expect(screen.querySelector("[data-enter-overdue]")).toBeNull();
+  });
+
+  it("1분이 지나면 옮기지 않고, 늦어지는 것과 언제 예측할 수 있는지만 말한다", () => {
+    const screen = waiting(0);
+    expect(screen.querySelector("[data-enter-overdue]")?.textContent).toBe(
+      "시험 1회 관측이 늦어지고 있습니다.관측이 끝나야 시험 2회를 예측할 수 있습니다.",
+    );
+    expect(screen.textContent).not.toContain("마감되었습니다");
+  });
+});
 
 describe("담아 둔 별 불러오기", () => {
   it("별을 하나씩 소리와 함께 다시 놓는다", async () => {
