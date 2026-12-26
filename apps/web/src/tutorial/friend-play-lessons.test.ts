@@ -7,6 +7,7 @@ import { lessonQuizOrders, slotFaults } from "./answer-slots";
 import {
   type AnsweredScene,
   CARD,
+  cardsIn,
   checkCards,
   countTaken,
   expectBestLines,
@@ -277,6 +278,52 @@ describe("풀이 글", () => {
     expect(
       followExample(bodyOf(page), FRIEND_PLAY_EXAMPLES[page]),
     ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("「다음 턴에 누가 이 카드를 낼 때 내가 저 카드를 내면」은 다음 턴에 두 사람이 낸 카드다", () => {
+    const says = new RegExp(
+      `다음 턴에 (${PEOPLE_RE})[이가] (${CARD})[을를] 낼 때 (${CARD})[을를] 내면`,
+      "g",
+    );
+    let seen = 0;
+    for (const [why, scene, line] of WHYS)
+      for (const [text, who, theirs, mine] of why.matchAll(says)) {
+        const next = playedOut(scene.game, line).round.tricks[
+          sceneState(scene).trickIndex + 1
+        ];
+        for (const [seat, card] of [
+          [seatOf(who as string), theirs],
+          [ME, mine],
+        ] as const)
+          expect(next?.plays, text).toContainEqual(
+            expect.objectContaining({ seat, card: cardsIn(card as string)[0] }),
+          );
+        seen++;
+      }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("「뒤의 몇 턴」은 지금 턴 뒤에 남은 턴 수다", () => {
+    const texts = [
+      ...QUIZZES.flatMap(({ problem, state }) =>
+        Object.values(problem.why).map((why) => [why, state] as const),
+      ),
+      ...PAGES.map(
+        (page) =>
+          [
+            bodyOf(page).join(" "),
+            sceneState(FRIEND_PLAY_EXAMPLES[page]),
+          ] as const,
+      ),
+    ];
+    let seen = 0;
+    for (const [text, state] of texts)
+      for (const [said, count] of text.matchAll(/뒤의 (\S+) 턴/g)) {
+        const left = (state.hands[ME]?.length ?? 0) - 1;
+        expect(count, said).toBe(["한", "두", "세"][left - 1]);
+        seen++;
+      }
+    expect(seen).toBeGreaterThan(PAGES.length);
   });
 
   it("설명이 지금 이기고 있다고 말하는 사람이 이기고 있다", () => {

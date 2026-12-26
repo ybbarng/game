@@ -179,9 +179,9 @@ describe("알린 판과 숨긴 판의 비교를 말하는 쪽", () => {
   });
 
   it("숨겨도 소용없다거나 드러내도 괜찮다고 하지 않고, 컴퓨터의 한계와 사람끼리는 다를 수 있음을 함께 말한다", () => {
-    expect(text).toContain("숨겨도 이로울 것이 없다는 뜻은 아니에요");
+    expect(text).toContain("숨기는 것이 이로운지 알 수 없어요");
     expect(text).toContain("서툴렀을 수도 있어요");
-    expect(text).toContain("사람끼리 두면 결과가 다를 수 있어요");
+    expect(text).toContain("사람끼리 두면 결과가 다를 수 있으니");
     expect(text).not.toMatch(/소용없|괜찮|상관없/);
   });
 });
