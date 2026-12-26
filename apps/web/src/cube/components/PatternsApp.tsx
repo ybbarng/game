@@ -218,7 +218,9 @@ function PatternCard({
         captions={false}
         className="w-full"
       />
-      <span className="font-semibold leading-tight">{p.name}</span>
+      <span className="wrap-anywhere font-semibold leading-tight">
+        {p.name}
+      </span>
       <span className="mt-auto flex items-center gap-1.5 text-white/70 text-xs">
         <span>{count}수</span>
         <LevelBadge level={level} />
@@ -404,7 +406,7 @@ function PatternView({
           ← 패턴 모음
         </button>
         <h1
-          className="font-bold text-lg"
+          className="wrap-anywhere font-bold text-lg"
           title={p.en ? `영어 이름 ${p.en}` : undefined}
         >
           {p.name}

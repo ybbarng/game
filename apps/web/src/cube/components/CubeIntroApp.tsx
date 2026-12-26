@@ -8,6 +8,7 @@ import {
 } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeepJosa, KeepJosaTree } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { LiveBox } from "@/components/LiveBox";
 import { cn } from "@/lib/cn";
 import { copula, topic } from "@/lib/josa";
@@ -695,8 +696,10 @@ function KeysStep({ onDone }: { onDone: () => void }) {
                 got.includes(t) ? "bg-emerald-500/30" : "bg-white/5",
               )}
             >
-              {got.includes(t) ? "✓ " : ""}
-              {TASK_LABEL[t]}
+              <span>
+                {got.includes(t) ? "✓ " : ""}
+                <KeepName text={TASK_LABEL[t]} />
+              </span>
               {c && keysOf && <KeyCaps keys={[c]} />}
             </li>
           );

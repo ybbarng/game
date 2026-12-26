@@ -94,6 +94,14 @@ enum NativeWindowShot {
     // 같은 장면을 막대가 내용 폭을 차지하는 꼴로(내보내기·가져오기 글 상자 안 막대 포함)
     legacyScrollers(customWindow.window)
     ok = shoot(customWindow.window, name: "native-settings-custom-scroll", dir: dir, fullHeight: true) && ok
+    // 긴 동작 이름(「뒤 살짝 보기(누르는 동안)」)이 잘리지 않고 줄을 바꾸는지: 묶음을 모두 펼치고 가장 작은 크기로
+    customWindow.page.editor.shotOpenAllGroups()
+    shrink(customWindow)
+    ok = shoot(customWindow.window, name: "native-settings-custom-names", dir: dir, fullHeight: true) && ok
+    // 긴 키(「Ctrl+Shift+Enter」)와 키를 기다리는 줄
+    customWindow.page.editor.shotPress(action: "scramble", code: "Enter", mods: 5)
+    customWindow.page.editor.shotWaiting(action: "reset")
+    ok = shoot(customWindow.window, name: "native-settings-custom-waiting", dir: dir, fullHeight: true) && ok
     // 가장 작은 크기(docs/52 5-8 「창 최소 크기」): 창을 `contentMinSize`까지 줄여 글이 잘리지 않는지 본다
     let recordsMin = NativeRecordsWindow(book: book) { settings }
     shrink(recordsMin)
@@ -209,6 +217,11 @@ enum NativeWindowShot {
     shrink(small)
     small.window.makeFirstResponder(small.page.grid)
     ok = shoot(small.window, name: "native-picker-min", dir: dir) && ok
+    // 괄호가 든 긴 이름(「코너: 헤드라이트 하나(이웃 바꾸기, T퍼뮤)」)
+    let twoLook = PracticePickerWindow(
+      n: 3, stages: stages3, practice: "2look-pll", practiceCase: "", settings: settings, pick: { _, _ in })
+    shrink(twoLook)
+    ok = shoot(twoLook.window, name: "native-picker-min-2look", dir: dir) && ok
     let two = PracticePickerWindow(
       n: 2, stages: NativeCubeWindow.practiceMenu(n: 2), practice: nil, practiceCase: "", settings: settings,
       pick: { _, _ in })

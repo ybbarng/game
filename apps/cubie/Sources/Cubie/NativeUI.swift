@@ -64,6 +64,11 @@ enum NUI {
     return l
   }
 
+  /// 이름만 놓이는 칸의 글(`TextWrap.keepName`). 폭 `width`에 글꼴 `font`로 그린다
+  static func name(_ s: String, font: NSFont, width: CGFloat) -> String {
+    TextWrap.keepName(s) { ($0 as NSString).size(withAttributes: [.font: font]).width <= width }
+  }
+
   static func attributed(_ text: String, size: CGFloat, color: NSColor, lineHeight: CGFloat? = nil, weight: NSFont.Weight = .regular)
     -> NSAttributedString
   {

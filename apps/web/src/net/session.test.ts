@@ -3,6 +3,7 @@ import type { Incident } from "@game/fair-play";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FairSaved } from "./guest-room";
+import type { PassNote } from "./pass-note";
 
 const prepareGroup = vi.fn(async () => ({}));
 vi.mock("@game/fair-play/group", () => ({ prepareGroup }));
@@ -135,8 +136,73 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
         token: "test-seat-token",
         secret: "test-seat-secret",
         noted: true,
+        passNoted: true,
       });
       store().open();
+    });
+
+    /** 하트에서 넘길 카드를 `picked`까지 고른 판 */
+    const passing = (...picked: number[][]) =>
+      ({ ...plain(1), snapshots: { 1: { picked } } }) as unknown as FairSaved;
+
+    it("다 남기지 못해도 마지막에 고른 카드까지 남는다", () => {
+      store().save(passing([1, 14, 27]));
+      fill();
+      store().save(passing([1, 14, 27], [2, 15, 28]));
+      expect(store().load()?.snapshots).toEqual({
+        1: {
+          picked: [
+            [1, 14, 27],
+            [2, 15, 28],
+          ],
+          passKept: "whole",
+        },
+      });
+    });
+
+    it("고른 카드는 판을 고쳐 남기기 전에 작은 칸에 먼저 적는다", () => {
+      store().save(passing());
+      const setItem = vi.spyOn(Storage.prototype, "setItem");
+      store().save(passing([1, 14, 27]));
+      const [key, text] = setItem.mock.calls[0] ?? [];
+      expect(key).toBe(NOTE);
+      expect(JSON.parse(text ?? "")).toEqual({
+        unsaved: true,
+        pass: { deal: 1, picked: [[1, 14, 27]] },
+      });
+      expect(store().load()?.unsaved).toBeUndefined();
+    });
+
+    it("작은 칸만 고쳐 적고 탭이 닫혔어도 마지막에 고른 카드를 읽는다", () => {
+      store().save(passing());
+      const before = sessionStorage.getItem("mighty-fair-k3m9x2") ?? "";
+      store().save(passing([1, 14, 27]));
+      sessionStorage.setItem("mighty-fair-k3m9x2", before);
+      expect(store().load()?.snapshots).toEqual({
+        1: { picked: [[1, 14, 27]], passKept: "whole" },
+      });
+    });
+
+    it("까닭을 200자까지 적은 예전 칸도 그대로 읽는다", () => {
+      store().save(fair(1));
+      const foundIncident = { seat: 0, reason: "가".repeat(200) };
+      sessionStorage.setItem(NOTE, JSON.stringify({ foundIncident }));
+      expect(store().load()).toEqual({ ...fair(1), foundIncident });
+    });
+
+    it("넘긴 카드를 적지 않던 화면에서 받은 자리는 전과 같이 읽는다", () => {
+      saveSeatToken("k3m9x2", {
+        token: "test-seat-token",
+        secret: "test-seat-secret",
+        noted: true,
+      });
+      store().save(passing([1, 14, 27]));
+      fill();
+      store().save(passing([1, 14, 27], [2, 15, 28]));
+      expect(store().load()).toEqual({
+        ...passing([1, 14, 27]),
+        unsaved: true,
+      });
     });
 
     it("다 남겼으면 남긴 그대로 읽는다", () => {
@@ -245,15 +311,38 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
         foundIncident: incident,
         foundBefore: true,
       };
-      const written = [{}, { unsaved: true as const }, longest].map((note) => {
+      // 넘기는 카드는 넉 장까지다. 카드 자리와 판 번호는 두 자리, 기기 번호는 한 자리
+      const cards = [48, 49, 50, 51];
+      const pass: Required<PassNote> = {
+        deal: 99,
+        picked: [cards, cards, cards],
+        cut: true,
+        given: cards,
+        to: 3,
+      };
+      const passed = {
+        snapshots: {
+          [pass.deal]: {
+            picked: [cards, ...pass.picked],
+            given: pass.given,
+            givenTo: pass.to,
+          },
+        },
+      } as unknown as Pick<FairSaved, "snapshots">;
+      const written = [
+        {},
+        { unsaved: true as const },
+        { ...longest, ...passed },
+      ].map((note) => {
         store().save({ ...fair(1), ...note });
         return sessionStorage.getItem(NOTE) ?? "";
       });
+      expect(JSON.parse(written[2] ?? "").pass).toEqual(pass);
       expect(written.map((text) => text.length)).toEqual([1500, 1500, 1500]);
       expect(written.join("")).toMatch(/^[ -~]*$/);
       expect(store().load()?.foundIncident).toEqual({
         ...incident,
-        reason: "힣".repeat(200),
+        reason: "힣".repeat(195),
       });
     });
 
@@ -261,12 +350,12 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
       [
         "실패면 찾은 문제보다",
         { ok: false as const, reason: "가".repeat(150) },
-        [150, 50],
+        [150, 45],
       ],
       [
         "확인하지 못했다는 것이면 찾은 문제를",
         { ok: true as const, unchecked: "가".repeat(150) },
-        [50, 150],
+        [45, 150],
       ],
     ])("알린 결과가 %s 먼저 남긴다", (_, result, lengths) => {
       store().save({

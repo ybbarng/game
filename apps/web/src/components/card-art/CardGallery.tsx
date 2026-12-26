@@ -16,7 +16,7 @@ export function CardGallery() {
   const cards: (Card | null)[] = [...fullDeck(), null];
   return (
     <main className="min-h-dvh bg-[#0a3622] p-4">
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <h1 className="font-bold text-lg">카드 디자인</h1>
         {CARD_THEMES.map((t) => (
           <button

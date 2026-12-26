@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { KeepName } from "@/components/KeepName";
 import { cn } from "@/lib/cn";
 import { setCurrentSize, sizeFor, useCurrentSize } from "../current-size";
 import { MAX_N, MIN_N } from "../input/actions";
@@ -128,7 +129,7 @@ export function KeysApp() {
             value={n}
             onPick={setCurrentSize}
           />
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <span className="text-white/60">층</span>
             {LAYER_VIEWS.map((l) => (
               <button
@@ -213,7 +214,9 @@ export function KeysApp() {
                           dotOf(r),
                         )}
                       />
-                      <span className="font-mono">{r.label}</span>
+                      <span className="font-mono">
+                        <KeepName text={r.label} />
+                      </span>
                     </span>
                   </td>
                   <td

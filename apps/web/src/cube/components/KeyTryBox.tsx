@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { actionLabel, PRESET_LABEL, resolveAction } from "../input";
 import { KeyGuide } from "./KeyGuide";
 import { KeyCaps, useMoveKeys } from "./MoveChip";
@@ -73,11 +74,13 @@ export function KeyTryBox() {
           className="text-white/70 text-xs"
           data-intro-try-status
         >
-          {target === undefined
-            ? "다 쳤어요"
-            : miss
-              ? `그 키는 ${miss}`
-              : "노란 수의 키를 쳐 보세요"}
+          {target === undefined ? (
+            "다 쳤어요"
+          ) : miss ? (
+            <KeepJosa text={`그 키는 ${miss}`} />
+          ) : (
+            "노란 수의 키를 쳐 보세요"
+          )}
         </span>
       </p>
       <KeyGuide

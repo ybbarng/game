@@ -115,8 +115,16 @@ it("다른 탭이 쓰는 자리는 새 자리를 받을 때까지 읽지도 고�
 it("새 자리는 작은 칸을 만들고, 칸이 없던 예전 화면이 남긴 자리는 다시 남겨도 전과 같이 읽는다", async () => {
   const first = await hold();
   first.save(SEAT);
-  expect(loadSeatToken(ROOM)?.noted).toBe(true);
+  expect(loadSeatToken(ROOM)).toMatchObject({ noted: true, passNoted: true });
   closeTab(first);
+
+  sessionStorage.clear();
+  saveSeatToken(ROOM, { ...SEAT, noted: true });
+  const earlier = await hold();
+  earlier.save(SEAT);
+  expect(loadSeatToken(ROOM)?.noted).toBe(true);
+  expect(loadSeatToken(ROOM)).not.toHaveProperty("passNoted");
+  closeTab(earlier);
 
   sessionStorage.clear();
   saveSeatToken(ROOM, SEAT);

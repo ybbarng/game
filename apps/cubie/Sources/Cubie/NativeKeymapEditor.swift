@@ -171,6 +171,18 @@ final class KeymapEditorView: FlippedView {
     if let p = pending { apply(p.action, code: p.code, mods: p.mods) }
   }
 
+  /// 스크린샷: 동작 묶음을 모두 펼친 모습
+  func shotOpenAllGroups() {
+    openGroups.formUnion(model.groups.map(\.id))
+    rebuild()
+  }
+
+  /// 스크린샷: 키를 기다리는 줄(키 감시는 걸지 않는다)
+  func shotWaiting(action: String) {
+    capturing = action
+    rebuild()
+  }
+
   /// 스크린샷: 키 지정을 누르고 그 키를 친 것처럼
   func shotPress(action: String, code: String, mods: UInt8) {
     let s = stored
@@ -387,8 +399,20 @@ final class KeymapEditorView: FlippedView {
     let row = FlippedView()
     row.fill = NSColor(white: 0, alpha: 0.2)
     row.radius = 4
-    let name = NUI.label(a.label, size: 12)
-    name.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+    let nameW: CGFloat = 112
+    // 긴 이름(「뒤 살짝 보기(누르는 동안)」)은 자르지 않고 줄을 바꾼다
+    // 수 표기(「R'」)는 고정폭 글자 그대로
+    let name: NSTextField
+    if a.label.allSatisfy(\.isASCII) {
+      name = NUI.label(a.label, size: 12)
+      name.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+    } else {
+      // 글 칸 양옆 여백 2씩
+      name = NUI.paragraph(a.label, size: 12, color: .white)
+      let shown = NSMutableAttributedString(attributedString: name.attributedStringValue)
+      shown.mutableString.setString(NUI.name(a.label, font: NUI.font(12, mono: true), width: nameW - 4))
+      name.attributedStringValue = shown
+    }
     let waiting = capturing == a.id
     let assignFocus = "assign:\(a.id)"
     let assign = chip(
@@ -421,11 +445,13 @@ final class KeymapEditorView: FlippedView {
       focusFallback["unbind:\(k.id)"] = assignFocus
       keys.append(c)
     }
-    // 이름 112 · 키들(줄 바꿈) · 뒤 단추들
-    let nameW: CGFloat = 112
+    // 이름 `nameW` · 키들(줄 바꿈) · 뒤 단추들
     let tailW = tail.reduce(CGFloat(0)) { $0 + $1.fit.width + 8 }
-    let keysX = 8 + nameW + 8
-    let keysW = max(40, width - keysX - tailW - 4)
+    let room = width - 8 - nameW - 8 - tailW - 4
+    // 가장 긴 키가 이름과 단추 사이에 못 들면(「키 기다리는 중」·「Ctrl+Shift+Enter」) 키를 둘째 줄로 내린다
+    let stacked = keys.contains { $0.fit.width > room }
+    let keysX: CGFloat = stacked ? 8 : 8 + nameW + 8
+    let keysW = stacked ? width - 16 : room
     var kx: CGFloat = 0
     var ky: CGFloat = 0
     let lineH: CGFloat = 22
@@ -439,14 +465,19 @@ final class KeymapEditorView: FlippedView {
       row.addSubview(c)
       kx += f.width + 4
     }
-    let h = max(Self.rowH, ky + lineH + 6)
-    name.frame = NSRect(x: 8, y: (h - 16) / 2, width: nameW, height: 16)
+    let nameH = NUI.height(name, width: nameW)
+    let keysH = ky + lineH + 6
+    // 이름·단추 줄의 높이와 줄 전체 높이
+    let head = stacked ? max(Self.rowH, nameH + 8) : max(Self.rowH, keysH, nameH + 8)
+    let h = stacked ? head + keysH - 4 : head
+    name.frame = NSRect(x: 8, y: (head - nameH) / 2, width: nameW, height: nameH)
+    for c in keys { c.frame.origin.y += stacked ? head - 4 : (head - keysH) / 2 }
     row.addSubview(name)
     var tx = width - 4
     for c in tail.reversed() {
       let f = c.fit
       tx -= f.width
-      c.frame = NSRect(x: tx, y: (h - 20) / 2, width: f.width, height: 20)
+      c.frame = NSRect(x: tx, y: (head - 20) / 2, width: f.width, height: 20)
       row.addSubview(c)
       tx -= 8
     }

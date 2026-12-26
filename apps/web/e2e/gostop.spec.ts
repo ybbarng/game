@@ -13,6 +13,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /*
  * 고스톱 화면 시험. 혼자 하기는 `?seed=`로 패를 정해 늘 같은 판이 나온다.
@@ -140,6 +141,35 @@ async function noOverflow(page: Page) {
   expect(overflow).toBe(false);
 }
 
+/**
+ * 가장 좁은 휴대폰에서 정산 줄에 12자 이름과 박이 모두 붙어도 상자를 넘지 않고, 「−20점」의 숫자와 단위가 갈리지 않는다.
+ * 이런 판은 저절로 나오지 않아 이름 칸 글만 바꿔 잰다
+ */
+async function longSettlementFits(page: Page) {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  const box = page.getByRole("region", { name: "판 정산" });
+  const names = box.locator("li > span:first-child");
+  const undo = await names.evaluateAll((spans) =>
+    spans.map((span) => {
+      const was = span.firstChild?.textContent ?? "";
+      (span.firstChild as Text).data =
+        "가나다라마바사아자차카타 피박·광박·멍박·고박 (독박)";
+      return was;
+    }),
+  );
+  const points = await brokenWords(box.locator("li > span:last-child"));
+  expect(points).toEqual({ checked: 2, broken: [] });
+  expect(
+    await box.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  await names.evaluateAll((spans, was) => {
+    for (const [i, span] of spans.entries())
+      (span.firstChild as Text).data = was[i] ?? "";
+  }, undo);
+  if (before) await page.setViewportSize(before);
+}
+
 test.beforeEach(async ({ page, context }) => {
   await useTestSpeed(context);
   await page.addInitScript(() => {
@@ -187,6 +217,7 @@ test("고스톱: 게임 목록에서 들어가 입문 컴퓨터와 맞고 한 �
   await expect(page.getByRole("region", { name: "판 정산" })).toBeVisible();
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("gostop-end.png") });
+  if (info.project.name === "phone-portrait") await longSettlementFits(page);
 
   // 「다시 하기」는 첫 화면으로 가지 않고 같은 규칙(맞고 2명, 손패 10장)으로 새 판을 바로 시작한다.
   // 씨앗을 새로 뽑으므로 판이 어떻게 흐를지(총통으로 바로 끝나기도 한다)는 보지 않고, 새로 나눈 손패와 규칙 줄만 본다.

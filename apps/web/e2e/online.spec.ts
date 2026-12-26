@@ -1,7 +1,7 @@
 import { prepareFast } from "./fast";
 import { hiddenBehindStart, lookAway, startSticks } from "./lobby-start";
 import { expect, leaveOnline, type Page, test } from "./test";
-import { brokenWords } from "./word-wrap";
+import { brokenWords, renderedLinesAll } from "./word-wrap";
 
 /**
  * 친구와 하기: 같은 브라우저의 두 탭(방장, 참가자)을 BroadcastChannel로 이어(?net=local)
@@ -445,9 +445,16 @@ test("시작하지 못하면 까닭이 대기실에 보이고, 친구까지 없�
   await host.getByRole("button", { name: "방 만들기", exact: true }).click();
   const link = await host.locator("input[readonly]").inputValue();
   await guest.goto(link);
-  await guest.getByPlaceholder("친구에게 보일 이름").fill("철수");
+  // 가장 긴 이름(12자)이어도 옆의 「들어옴」·「내보내기」가 낱말 중간에서 갈리지 않는다
+  const long = "가나다라마바사아자차카타";
+  await guest.getByPlaceholder("친구에게 보일 이름").fill(long);
   await guest.getByRole("button", { name: "들어가기" }).click();
-  await expect(host.getByText("철수")).toBeVisible();
+  await expect(host.getByText(long)).toBeVisible();
+  const states = host.locator("[data-lobby-seat] > span:last-child");
+  expect((await renderedLinesAll(states)).map(({ lines }) => lines)).toEqual([
+    ["들어옴"],
+    ["들어옴내보내기"],
+  ]);
 
   // 모두의 값을 모아 시드를 만드는 계산만 실패하게 한다. 시작은 이미 알린 뒤다.
   await host.evaluate(() => {

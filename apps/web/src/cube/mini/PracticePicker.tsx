@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 
@@ -167,7 +167,7 @@ export function PracticePicker({
             {groups.map((g) => (
               <div key={g} className="flex flex-col">
                 <h2 className="break-keep px-1.5 pt-1.5 pb-0.5 text-white/50 wrap-anywhere">
-                  {g}
+                  <KeepName text={g} />
                 </h2>
                 {stages
                   .filter((s) => s.group === g)
@@ -185,7 +185,7 @@ export function PracticePicker({
                           : "text-white/80 hover:bg-white/10",
                       )}
                     >
-                      {s.title}
+                      <KeepName text={s.title} />
                     </button>
                   ))}
               </div>
@@ -292,7 +292,7 @@ function PickCard({
           {children}
         </span>
         <span className="w-full break-keep text-center leading-tight wrap-anywhere">
-          <KeepJosa text={name} />
+          <KeepName text={name} />
         </span>
       </button>
     </li>

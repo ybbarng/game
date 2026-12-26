@@ -330,7 +330,7 @@ describe("글", () => {
       if (data.concept === "bid" && step.answer === 3)
         expect(gapOf(data.scene.move)).toBeGreaterThanOrEqual(BID_AGAIN);
     expect(pageText("진 판에도 좋은 수가 있어요")).toContain(
-      "3턴의 +5가 4턴에 −27로 떨어진",
+      "3턴의 −8이 4턴에 −27로 떨어진",
     );
   });
 

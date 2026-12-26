@@ -4,7 +4,7 @@ import type { CubeMove } from "@game/cube-engine";
 import { realClock } from "@game/fair-play/clock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { cn } from "@/lib/cn";
 import { type AlgBook, loadAlgBook, watchAlgBook } from "../algs/store";
 import type { Command } from "../input";
@@ -364,7 +364,7 @@ export function PracticeApp() {
                   className="min-w-0 break-keep text-center font-semibold wrap-anywhere"
                   data-practice-name
                 >
-                  <KeepJosa text={dc.name} />
+                  <KeepName text={dc.name} />
                 </span>
                 <span
                   className={cn(
@@ -553,7 +553,7 @@ function Summary({
             {summary.slow.map((s) => (
               <li key={s.caseId} className="flex justify-between gap-3">
                 <span className="min-w-0 break-keep wrap-anywhere">
-                  <KeepJosa text={nameOf(s.caseId)} />
+                  <KeepName text={nameOf(s.caseId)} />
                 </span>
                 <span className="font-mono tabular-nums">{formatMs(s.ms)}</span>
               </li>

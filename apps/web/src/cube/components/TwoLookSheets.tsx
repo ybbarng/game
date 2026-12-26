@@ -3,6 +3,7 @@
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { LL_COMPARE_TABLE, TWO_LOOK_GROUPS } from "../learn/two-look-sheets";
 import { solvedBySetup } from "../practice/turn-back";
 import { AlgPicture } from "./AlgPicture";
@@ -26,7 +27,7 @@ export function TwoLookCasesSheet({ colors }: { colors: readonly number[] }) {
           className="flex flex-col gap-1.5"
         >
           <h3 className="font-semibold">
-            <KeepJosa text={g.title} />
+            <KeepName text={g.title} />
           </h3>
           <p className="break-keep text-white/70 text-xs">
             <KeepJosa text={g.look} />
@@ -50,7 +51,7 @@ export function TwoLookCasesSheet({ colors }: { colors: readonly number[] }) {
                   className="h-16 w-16"
                 />
                 <span className="break-keep text-center text-[11px] text-white/70">
-                  <KeepJosa text={c.caption} />
+                  <KeepName text={c.caption} />
                 </span>
               </li>
             ))}

@@ -134,7 +134,13 @@ final class HintBubble {
         }
       } else {
         // 수 표기·키 줄은 그대로, 안내 글은 숫자와 단위를 갈라 끊지 않는다(`TextWrap`)
-        let shown = style == "alg" || style == "keys" ? text : TextWrap.keepNumberUnits(text)
+        // 제목은 이름(「2단계 PLL · 엣지: Ua퍼뮤(셋 돌리기)」)
+        let shown =
+          switch style {
+          case "alg", "keys": text
+          case "title": NUI.name(text, font: font, width: Self.maxWidth - Self.padding * 2 - 4)
+          default: TextWrap.keepNumberUnits(text)
+          }
         out.append(NSAttributedString(string: shown, attributes: attrs))
       }
     }

@@ -66,7 +66,13 @@ export async function holdSeat(
   const nextNumber = numbering(seatName(id), () => tabNumber(room));
   /** 탭에 남은 것이 이 자리의 것이다 */
   let mine = saved !== null;
-  const noted = saved ? saved.noted : true;
+  /** 이 자리를 받을 때 정해져 바뀌지 않는 표시 */
+  const marks: Pick<SavedSeat, "noted" | "passNoted"> = saved
+    ? {
+        ...(saved.noted ? { noted: true } : {}),
+        ...(saved.passNoted ? { passNoted: true } : {}),
+      }
+    : { noted: true, passNoted: true };
   let released = false;
   /** 자리를 쥔 동안만 남긴다. 놓은 뒤에는 다른 탭이 쓸 수 있어 번호를 올리지 않는다 */
   const write = (put: () => void) => {
@@ -92,9 +98,7 @@ export async function holdSeat(
         store.open();
         mine = true;
       }
-      write(() =>
-        saveSeatToken(room, { ...seat, id, ...(noted ? { noted } : {}) }),
-      );
+      write(() => saveSeatToken(room, { ...seat, id, ...marks }));
     },
     fairStore: {
       load: () => (mine ? store.load() : null),

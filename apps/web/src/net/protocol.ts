@@ -179,6 +179,8 @@ export function keepDirect(
  */
 export interface IncidentReport {
   t: "incident";
+  /** 몇 번째 게임에서 찾았나. 예전 화면은 알리지 않는다 */
+  gameNo?: number;
   /** 알린 사람 자리 */
   reporter: number;
   /** 탓한 자리. 누군지 가릴 수 없으면 null */
@@ -186,6 +188,23 @@ export interface IncidentReport {
   reason: string;
   /** 부정은 확실하지만 누가 했는지 확인하는 중(확정 알림이 뒤따른다) */
   pending?: boolean;
+}
+
+/** 내가 하는 게임(`mine`)이 아닌 다른 게임에서 찾은 부정인가 */
+export function ofOtherGame(report: IncidentReport, mine: number): boolean {
+  return typeof report.gameNo === "number" && report.gameNo !== mine;
+}
+
+/**
+ * 부정 알림이 탓한 자리. 다른 게임에서 찾은 것이면 그 자리에 지금은 다른 사람이 앉아 있을 수 있어 방장만 가리킨다. 누군지
+ * 모르면 null
+ */
+export function accusedSeat(
+  report: IncidentReport,
+  mine: number,
+): number | null {
+  if (typeof report.seat !== "number") return null;
+  return report.seat > 0 && ofOtherGame(report, mine) ? null : report.seat;
 }
 
 /** 멘탈 포커 메시지(섞은 덱, 공개한 열쇠, 물음과 답, 판 기록). 기기끼리 모두에게 직접 보낸다 */

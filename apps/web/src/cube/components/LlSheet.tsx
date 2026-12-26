@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { NAME_DOT } from "@/lib/bracket-josa";
 import { ll1OllInfo, ll1Parse } from "../learn/algs-1lll";
 import { LL_LESSONS } from "../learn/full-ll-picks";
@@ -214,7 +215,7 @@ function Ll1Overview({
           className="flex flex-col gap-1.5"
         >
           <h3 className="break-keep font-semibold">
-            <KeepJosa text={b.title} />
+            <KeepName text={b.title} />
           </h3>
           {b.groups.map((g) => (
             <Ll1OverviewGroup key={g.key} group={g} colors={colors} />
@@ -240,7 +241,7 @@ function Ll1OverviewGroup({
       className="rounded-lg bg-white/5 px-2 py-1"
     >
       <summary className="cursor-pointer break-keep py-1">
-        <KeepJosa text={group.label} /> · {group.caseIds.length}가지
+        <KeepName text={group.label} /> · {group.caseIds.length}가지
       </summary>
       {open && <OverviewGroup group={group} colors={colors} bare />}
     </details>
@@ -264,7 +265,7 @@ function OverviewGroup({
     >
       {!bare && (
         <h3 className="break-keep font-semibold">
-          <KeepJosa text={group.label} />
+          <KeepName text={group.label} />
         </h3>
       )}
       <ul className="flex flex-wrap gap-2">
@@ -326,7 +327,7 @@ function Ll1FormList({
   return (
     <div data-sheet-group={group.key} className="flex flex-col gap-1.5">
       <h3 className="break-keep font-semibold">
-        <KeepJosa text={group.label} />
+        <KeepName text={group.label} />
       </h3>
       <HeadNote text={block.head} />
       {(block.forms ?? []).map((f) => (
@@ -384,7 +385,7 @@ function CaseList({
         className={`flex flex-col gap-1 ${block.head === "" ? "" : STICKY_HEAD}`}
       >
         <h3 className="break-keep font-semibold">
-          <KeepJosa text={group.label} />
+          <KeepName text={group.label} />
         </h3>
         <HeadNote text={block.head} />
       </div>

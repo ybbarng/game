@@ -66,6 +66,7 @@ it("시작할 때 들은 값에는 정해 둔 칸만 남긴다", () => {
       commitments: [{ seat: 0, hash: "ab", ...more }],
       unheard: false,
       problem: null,
+      mySeat: 1,
     },
   );
   expect(facts).toEqual({
@@ -73,6 +74,7 @@ it("시작할 때 들은 값에는 정해 둔 칸만 남긴다", () => {
     ruleCode: code,
     fair: { group: "r255" },
     seats: [{ seat: 0, name: "방장", kind: "host" }],
+    mySeat: 1,
     commitments: [{ seat: 0, hash: "ab" }],
   });
 });
@@ -161,6 +163,39 @@ describe("시작할 때 들은 값으로 끝까지 확인한다", () => {
       },
     ]);
   });
+});
+
+it("시작한 뒤에는 자리 구성이 그대로다. 새로고침한 뒤와 게임이 끝난 뒤에도 같다", async () => {
+  const room = await openRoom({
+    after: (lobby) => ({
+      ...lobby,
+      seats: lobby.seats.map((s) =>
+        s.kind === "guest" ? { ...s, kind: "bot" as const } : s,
+      ),
+    }),
+  });
+  await room.join("b", "영희");
+  await room.start();
+  /** 대기실 소식을 다시 들은 뒤의 자리 */
+  const kinds = async () => {
+    let heard = false;
+    const off = room.a.on("lobby", () => {
+      heard = true;
+    });
+    room.tellAgain();
+    await until(() => heard);
+    off();
+    return room.a.lobby?.seats.map((s) => s.kind);
+  };
+  const seated = ["host", "guest", "guest", "bot", "bot"];
+  expect(await kinds()).toEqual(seated);
+  await room.reload("facts");
+  expect(await kinds()).toEqual(seated);
+  await room.end();
+  await until(() => room.a.keptStart?.over === true);
+  expect(await kinds()).toEqual(seated);
+  await room.reload("facts");
+  expect(await kinds()).toEqual(seated);
 });
 
 describe("정직한 방장", () => {

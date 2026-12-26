@@ -501,7 +501,7 @@ function Lobby({ room, roomCode }: { room: CubeRoom; roomCode: string }) {
   const bots = botSupports(s.n);
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <section className="flex flex-col gap-3">
+      <section className="flex min-w-0 flex-col gap-3">
         {host && (
           <InviteLink
             link={link}
@@ -517,7 +517,12 @@ function Lobby({ room, roomCode }: { room: CubeRoom; roomCode: string }) {
             {state.players.map((p) => (
               <li key={p.id} className="flex items-center gap-2 text-sm">
                 <span>{p.bot ? "🤖" : "🧑"}</span>
-                <span className={p.id === room.me ? "text-amber-200" : ""}>
+                <span
+                  className={cn(
+                    "wrap-anywhere",
+                    p.id === room.me && "text-amber-200",
+                  )}
+                >
                   {p.name}
                   {p.bot ? ` (${botSkillLabel(p.bot, s.n)})` : ""}
                   {!p.bot && p.device === state.host ? " · 방장" : ""}

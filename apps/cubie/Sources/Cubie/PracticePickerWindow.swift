@@ -191,10 +191,11 @@ final class StageListView: NSView {
   private static func inset(head: Bool) -> CGFloat { head ? 6 : 10 }
 
   private func text(_ s: String, head: Bool, selected: Bool) -> NSAttributedString {
-    NSAttributedString(
-      string: TextWrap.keepNumberUnits(s),
+    let font = NUI.font(head ? 11 : 13, head ? .semibold : .regular)
+    return NSAttributedString(
+      string: NUI.name(s, font: font, width: textWidth(head: head)),
       attributes: [
-        .font: NUI.font(head ? 11 : 13, head ? .semibold : .regular),
+        .font: font,
         .foregroundColor: head ? NUI.white(0.5) : (selected ? NSColor.white : NUI.white(0.8)),
         .paragraphStyle: Self.wrapping,
       ])
@@ -326,9 +327,9 @@ final class CardGridView: NSView {
     return out
   }
 
-  private func nameText(_ s: String) -> NSAttributedString {
+  private func nameText(_ s: String, width: Double) -> NSAttributedString {
     NSAttributedString(
-      string: TextWrap.keepNumberUnits(s),
+      string: NUI.name(s, font: NUI.font(12), width: width),
       attributes: [.font: NUI.font(12), .foregroundColor: NSColor.white, .paragraphStyle: Self.nameStyle])
   }
 
@@ -338,7 +339,7 @@ final class CardGridView: NSView {
     let need = cards.map {
       Double(
         ceil(
-          nameText($0.title).boundingRect(
+          nameText($0.title, width: probe.nameWidth).boundingRect(
             with: NSSize(width: probe.nameWidth, height: 1000), options: [.usesLineFragmentOrigin]
           ).height))
     }.max() ?? 0
@@ -390,7 +391,7 @@ final class CardGridView: NSView {
       } else if i - 1 < pictures.count {
         drawPicture(pictures[i - 1], in: pic)
       }
-      nameText(cards[i].title).draw(
+      nameText(cards[i].title, width: layoutGrid.nameWidth).draw(
         with: NSRect(
           x: r.minX + 4, y: pic.maxY + 4, width: CGFloat(layoutGrid.nameWidth), height: CGFloat(layoutGrid.nameRoom)),
         options: [.usesLineFragmentOrigin])

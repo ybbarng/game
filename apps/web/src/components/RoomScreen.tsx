@@ -1056,19 +1056,27 @@ export function RoomScreen<
                   key={s.seat}
                   data-lobby-seat={s.seat}
                   className={cn(
-                    "flex min-h-11 items-center justify-between rounded-lg px-3 py-2 text-sm",
+                    "flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm",
                     s.kind === "bot" ? "bg-white/5 opacity-60" : "bg-white/10",
                   )}
                 >
-                  <span>
+                  {/* 사람 이름(12자까지)은 줄을 바꾸고, 짧은 컴퓨터 이름은 옆의 긴 빈자리 글이 대신 줄을 바꾼다 */}
+                  <span className={cn(s.kind === "bot" && "shrink-0")}>
                     {s.name}
                     {s.kind === "host" && (
-                      <span className="ml-2 rounded bg-amber-400 px-1 text-[10px] text-black">
+                      <span className="ml-2 inline-block whitespace-nowrap rounded bg-amber-400 px-1 text-[10px] text-black">
                         방장
                       </span>
                     )}
                   </span>
-                  <span className="flex items-center gap-2 text-xs opacity-70">
+                  <span
+                    className={cn(
+                      "flex items-center gap-2 text-xs opacity-70",
+                      s.kind === "bot"
+                        ? "text-right"
+                        : "shrink-0 whitespace-nowrap",
+                    )}
+                  >
                     {s.kind === "bot"
                       ? game.botSeatLabel
                       : s.connected

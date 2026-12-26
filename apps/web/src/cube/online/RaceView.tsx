@@ -1290,7 +1290,7 @@ function ResultBox({
                       ? i + 1
                       : "-"}
                 </td>
-                <td>
+                <td className="wrap-anywhere">
                   {room.playerName(id)}
                   {id === room.me && room.playerName(id) !== "나"
                     ? " (나)"
