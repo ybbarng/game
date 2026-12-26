@@ -157,7 +157,8 @@ export async function openRoom(
     },
     /** 다른 참가자를 앉힌다(첫 참가자가 그 소식을 들을 때까지) */
     async join(id: string, name: string) {
-      const guest = sit(id, { name, testRandom: random.guest(1) });
+      // 저마다 다른 비밀 값을 낸다
+      const guest = sit(id, { name, testRandom: random.guest(guests.length) });
       await until(() => guest.seat !== null);
       await until(() => a.lobby?.seats[guest.seat as number]?.kind === "guest");
       return guest;
