@@ -8,7 +8,7 @@ import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
 
 import { winnersLine } from "../after-observe";
-import { celebrationPlan } from "../celebrate";
+import { celebrationAgo, celebrationPlan } from "../celebrate";
 import { EASE, FINALE_LEAD_MS, FX, finaleMs } from "../fx-timing";
 import { ballBuzz, buzz } from "../haptics";
 import { drawGlows } from "../hdr-glow";
@@ -49,6 +49,7 @@ export function DrawView({
   canSkip = false,
   onWatched,
   startedAt,
+  fromDrawn = false,
   timing,
   embedded = false,
   onHome,
@@ -65,6 +66,11 @@ export function DrawView({
    * 늦게 들어오면 이미 나온 별은 켜진 채 나머지부터. 없으면 지금부터 처음부터
    */
   startedAt?: number | undefined;
+  /**
+   * 별이 다 뜬 모습에서 시작해 마무리부터 본다. 끝난 회차를 처음 열어 관측을 다 본 사람이 그 순간 관측지로 옮길 때 이어 보게
+   * 한다. `startedAt`보다 먼저다
+   */
+  fromDrawn?: boolean | undefined;
   /** 룰렛 빠르기(실시간은 LIVE_ROULETTE_TIMING) */
   timing?: RouletteTiming | undefined;
   /** 회차 방 안에 넣을 때: 위쪽 제목·돌아가기를 숨긴다(방이 따로 둔다) */
@@ -96,8 +102,19 @@ export function DrawView({
     step: 0,
     done: true,
   };
+  /**
+   * 실시간 추첨에서 별이 다 뜬 때부터 지난 ms(그 전이면 0). 늦게 그리거나 나중에 들어온 화면은 마무리와 축하도 이만큼 지난
+   * 장면을 보인다. 실시간이 아니면 늘 처음부터라 0이다
+   */
+  const sinceDrawn = () =>
+    startedAt === undefined || fromDrawn
+      ? 0
+      : Math.max(0, clock.now() - startedAt - plan.totalMs);
+  const finale = finaleMs(order.length);
+  /** 결과부터 여는지: 바깥이 그러라고 했거나, 마무리까지 끝난 실시간 추첨에 들어왔다 */
+  const fromResult = () => instant || sinceDrawn() > finale;
   const [frame, setFrame] = useState<RouletteFrame>(() =>
-    instant || order.length === 0 ? finished : rouletteAt(plan, 0),
+    fromResult() || order.length === 0 ? finished : rouletteAt(plan, 0),
   );
   /** 룰렛 연출을 실제로 보는 중인지(켜지는 별이 HDR로 번쩍인다). 움직임 줄이기면 false */
   const [animated, setAnimated] = useState(false);
@@ -114,14 +131,16 @@ export function DrawView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 회차가 바뀔 때만 다시 돈다
   useEffect(() => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    resultFirst.current = instant;
-    if (instant || reduce || order.length === 0) {
+    resultFirst.current = fromResult();
+    if (resultFirst.current || reduce || order.length === 0) {
       setAnimated(false);
       setFrame(finished);
       return;
     }
     setAnimated(true);
-    const started = startedAt ?? clock.now();
+    const started = fromDrawn
+      ? clock.now() - plan.totalMs
+      : (startedAt ?? clock.now());
     let raf = 0;
     let alive = true;
     let last = rouletteAt(plan, Math.max(0, clock.now() - started));
@@ -168,7 +187,8 @@ export function DrawView({
    * 마무리(2026-11-03 사용자·지인 의견): 별이 다 뜨면 아래 공 줄을 작은 번호 순으로 다시 놓고(로또 발표처럼, 내 예측서와
    * 맞춰 보기 쉽게), 그 순서로 별을 하나씩 다시 빛낸다(보너스는 마지막). 관측하는 동안은 뜬 순서 그대로 채운다(긴장감).
    * 연출 없이 결과부터·움직임 줄이기·건너뛰기면 처음부터 작은 순으로 놓고 빛내기는 없다.
-   * 당첨 축하(별자리·직인·소리)는 마무리가 끝난 뒤에 시작한다(동시에 움직이지 않기)
+   * 당첨 축하(별자리·직인·소리)는 마무리가 끝난 뒤에 시작한다(동시에 움직이지 않기).
+   * 실시간 추첨에 별이 다 뜬 뒤 들어오면 마무리도 그만큼 지난 장면부터, 다 끝난 뒤면 놓인 모습부터 보인다(docs/36 11-82)
    */
   const [sorted, setSorted] = useState(false);
   /** 지금 다시 빛나는 공의 차례(작은 순 0~5, 보너스 6) */
@@ -176,6 +196,12 @@ export function DrawView({
   /** 그 공이 빛나기 시작한 시각(clock 기준). 하늘의 같은 별이 이 시각부터 같은 박자로 빛난다(docs/36 11-72) */
   const [shineAt, setShineAt] = useState(0);
   const [settled, setSettled] = useState(false);
+  /** 마무리가 끝났어야 할 때부터 화면이 그것을 안 때까지 지난 ms. 축하 연출을 이만큼 지난 장면부터 보인다 */
+  const [settledAgo, setSettledAgo] = useState(0);
+  const settle = () => {
+    setSettledAgo(Math.max(0, sinceDrawn() - finale));
+    setSettled(true);
+  };
   // 연출을 보는 동안 화면이 어두워지지 않게(2026-11-03 사용자). 마무리(정렬·다시 빛내기)까지
   useWakeLock(animated && !settled);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -189,13 +215,18 @@ export function DrawView({
       setSettled(false);
       return;
     }
-    if (!animated || skipped.current) {
+    const gone = sinceDrawn();
+    if (!animated || skipped.current || gone > finale) {
       setSorted(true);
-      setSettled(true);
+      settle();
       return;
     }
     const offs: (() => void)[] = [];
-    const at = (ms: number, fn: () => void) => offs.push(clock.after(ms, fn));
+    /** 별이 다 뜬 때부터 `ms`에 할 일. 이미 지났으면 하지 않는다 */
+    const at = (ms: number, fn: () => void) => {
+      if (ms >= gone) offs.push(clock.after(ms - gone, fn));
+    };
+    if (gone > FX.sortWait) setSorted(true);
     at(FX.sortWait, () => {
       const m = new Map<number, number>();
       for (const el of rowRef.current?.querySelectorAll<HTMLElement>(
@@ -215,9 +246,9 @@ export function DrawView({
         play("starTick", { star: { n } });
       });
     });
-    at(finaleMs(seq.length), () => {
+    at(finale, () => {
       setShine(null);
-      setSettled(true);
+      settle();
     });
     return () => {
       for (const off of offs) off();
@@ -261,15 +292,19 @@ export function DrawView({
   const party = useMemo(
     () =>
       settled && rank && ticket
-        ? celebrationPlan(
-            rank,
-            ticket.numbers.filter(
-              (n) =>
-                order.slice(0, 6).includes(n) || (rank === 2 && order[6] === n),
+        ? celebrationAgo(
+            celebrationPlan(
+              rank,
+              ticket.numbers.filter(
+                (n) =>
+                  order.slice(0, 6).includes(n) ||
+                  (rank === 2 && order[6] === n),
+              ),
             ),
+            settledAgo,
           )
         : null,
-    [settled, rank, ticket, record.round],
+    [settled, settledAgo, rank, ticket, record.round],
   );
   /** 움직임 줄이기면 별자리·직인이 바로 보인다(HDR 번쩍임도 없다) */
   const [reduce, setReduce] = useState<boolean | null>(null);
@@ -280,7 +315,9 @@ export function DrawView({
   // 직인이 바로 보이는 때 떤다. 「진동」을 껐거나 지원하지 않는 기기는 haptics가 넘어간다
   useEffect(() => {
     if (!party || party.sealAt === null || reduce === null) return;
-    return clock.after(reduce ? 0 : party.sealAt + 350, () => {
+    const stamped = party.sealAt + 350;
+    if (stamped < 0) return;
+    return clock.after(reduce ? 0 : stamped, () => {
       buzz(party.rank === 1 ? "seal1" : "seal");
     });
   }, [party, reduce, clock]);

@@ -10,9 +10,11 @@ vi.mock("@/game/sound", async (original) => ({
   play,
 }));
 
-import { FX, finaleMs } from "../fx-timing";
+import { celebrationPlan, METEOR_MS } from "../celebrate";
+import { FINALE_LEAD_MS, FX, finaleMs } from "../fx-timing";
 import { observed } from "../observed-fixture";
 import { drawOrder } from "../results";
+import { planRoulette } from "../roulette";
 import { DrawView } from "./DrawView";
 
 let reduce = false;
@@ -31,12 +33,21 @@ const record = observed();
 const drawn = drawOrder(record).slice(0, 6);
 const ascending = [...drawn].sort((a, b) => a - b);
 
-/** 연출이 이미 끝난 시각에 들어온 관측 화면(첫 장면부터 별이 다 떠 있다) */
-function finishedShow() {
+/** 0에 시작한 관측에서 별 일곱이 다 뜬 때 */
+const DRAWN_AT = planRoulette(drawOrder(record)).totalMs;
+
+/** 별이 다 뜬 지 `ago`ms 뒤에 들어온 관측 화면(첫 장면부터 별이 다 떠 있다) */
+function finishedShow(ago = 0, ticket?: Ticket) {
   const clock = new ManualClock();
-  clock.advance(1_000_000);
+  clock.advance(DRAWN_AT + ago);
   const view = render(
-    <DrawView record={record} label="시험 1회" clock={clock} startedAt={0} />,
+    <DrawView
+      record={record}
+      ticket={ticket}
+      label="시험 1회"
+      clock={clock}
+      startedAt={0}
+    />,
   );
   const balls = () =>
     [...view.container.querySelectorAll<HTMLElement>("[data-sort-ball]")].map(
@@ -82,13 +93,113 @@ describe("관측 마무리: 작은 순으로 다시 놓고 하나씩 다시 빛�
   });
 });
 
+describe("별이 다 뜬 뒤 실시간 관측에 들어오면 그때의 장면부터 보인다", () => {
+  const ticket = { round: 1, numbers: [...record.numbers] } as Ticket;
+  const END = finaleMs(7);
+  const plan = celebrationPlan(1, record.numbers);
+  const vibrate = vi.fn();
+  beforeEach(() => {
+    play.mockClear();
+    vibrate.mockClear();
+    Object.defineProperty(navigator, "vibrate", {
+      configurable: true,
+      value: vibrate,
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "vibrate");
+  });
+  /** 축하 연출의 별·선·별똥별·직인이 움직이기 시작하는 때(화면을 연 때부터 ms) */
+  const delays = () =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        ".sd-cel-star, .sd-cel-line, .sd-cel-ring, .sd-cel-meteor, .sd-cel-stamp",
+      ),
+    ].map((el) => Number.parseFloat(el.style.animationDelay));
+
+  it.each([
+    ["움직임을 켠", false],
+    ["움직임 줄이기를 켠", true],
+  ])(
+    "마무리와 축하까지 끝난 뒤면 %s 화면도 다 놓인 모습이고, 소리와 진동이 없다",
+    (_, still) => {
+      reduce = still;
+      const { balls, shining, wait } = finishedShow(60_000, ticket);
+      expect(balls()).toEqual(ascending);
+      expect(document.querySelector("[data-win-seal]")).not.toBeNull();
+      expect(Math.max(...delays())).toBeLessThan(-METEOR_MS);
+      for (let i = 0; i < 10; i++) {
+        wait(1_000);
+        expect(shining()).toBe(0);
+      }
+      expect(play).not.toHaveBeenCalled();
+      expect(vibrate).not.toHaveBeenCalled();
+    },
+  );
+
+  it("마무리하는 중이면 남은 공부터 빛나고, 입상 소리는 마무리가 끝날 때 한 번 난다", () => {
+    const { balls, shining, wait } = finishedShow(
+      FINALE_LEAD_MS + 2 * FX.sortShine + 1,
+      ticket,
+    );
+    expect(balls()).toEqual(ascending);
+    expect(shining()).toBe(0);
+    wait(FX.sortShine - 1);
+    expect(
+      document.querySelector<HTMLElement>(".sd-ball-shine")?.dataset.ball,
+    ).toBe(String(ascending[3]));
+    const wins = () => play.mock.calls.filter(([name]) => name === "starWin");
+    wait(END - FINALE_LEAD_MS - 3 * FX.sortShine - 1);
+    expect(wins()).toHaveLength(0);
+    wait(1);
+    expect(wins()).toHaveLength(1);
+    // 이미 지난 공 셋은 소리도 나지 않고, 남은 넷만 한 번씩 난다
+    expect(
+      play.mock.calls.filter(([name]) => name === "starTick"),
+    ).toHaveLength(4);
+  });
+
+  it("관측 도중에 화면을 꺼 두었다가 다 끝난 뒤 돌아오면 놓인 모습이고, 입상 소리만 한 번 난다", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) =>
+      frames.push(f),
+    );
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    try {
+      const { balls, shining, wait } = finishedShow(-1_000, ticket);
+      play.mockClear();
+      wait(60_000);
+      act(() => frames.at(-1)?.(0));
+      expect(balls()).toEqual(ascending);
+      expect(Math.max(...delays())).toBeLessThan(-METEOR_MS);
+      wait(10_000);
+      expect(shining()).toBe(0);
+      expect(play.mock.calls.filter(([name]) => name === "starWin")).toEqual([
+        ["starWin", { star: { rank: 1 } }],
+      ]);
+      expect(play.mock.calls.map(([name]) => name)).not.toContain("starTick");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("축하 연출 중이면 그만큼 지난 장면부터고, 직인은 제때 찍히며 떨린다", () => {
+    const { wait } = finishedShow(END + 500, ticket);
+    expect(Math.min(...delays())).toBe((plan.starAt[0] as number) - 500);
+    wait((plan.sealAt as number) + 350 - 500 - 1);
+    expect(vibrate).not.toHaveBeenCalled();
+    wait(1);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("입상 소리", () => {
   const ticket = { round: 1, numbers: [...record.numbers] } as Ticket;
   /** 바깥처럼 화면을 연 뒤 이 회차를 「본 회차」로 바꾸고 마무리까지 본다 */
   function watch(instant: boolean) {
     play.mockClear();
     const clock = new ManualClock();
-    clock.advance(1_000_000);
+    clock.advance(DRAWN_AT);
     const show = (seen: boolean) => (
       <DrawView
         record={record}

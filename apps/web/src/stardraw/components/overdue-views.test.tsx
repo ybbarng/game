@@ -12,6 +12,11 @@ import {
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const play = vi.hoisted(() => vi.fn());
+vi.mock("@/game/sound", async (original) => ({
+  ...(await original<typeof import("@/game/sound")>()),
+  play,
+}));
 const ledgerOf = vi.hoisted(() => ({ current: null as unknown }));
 // 서버가 있는 운영 빌드처럼 돈다
 vi.mock("../services", async (original) => ({
@@ -20,10 +25,14 @@ vi.mock("../services", async (original) => ({
   useLedger: () => ledgerOf.current,
 }));
 
+import { FINALE_LEAD_MS, FX, finaleMs } from "../fx-timing";
 import type { LedgerStatus } from "../local-ledger";
 import { observed } from "../observed-fixture";
+import { drawOrder } from "../results";
+import { LIVE_LEAD_MS, planRoulette } from "../roulette";
 import { clockOf } from "../round-card";
 import { DEMO_NS, type Services } from "../services";
+import type { MyTicket } from "../wallet";
 import { DrawFor, DrawWait, RoundCard } from "./StardrawApp";
 import { TicketView } from "./TicketView";
 import { TimetableView } from "./TimetableView";
@@ -278,6 +287,113 @@ describe("관측지가 닫힐 때(docs/36 11-81)", () => {
     expect(await room.to(closes - 1)).toBe("관측지");
     expect(await room.to(closes)).toBe("관측을 기다리는 화면");
     expect(room.onEnter).not.toHaveBeenCalled();
+  });
+});
+
+describe("끝난 관측지를 여는 사람(docs/36 11-82)", () => {
+  const record = observed();
+  const drawn = drawOrder(record).slice(0, 6);
+  const ascending = [...drawn].sort((a, b) => a - b);
+  const balls = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-sort-ball]")].map((el) =>
+      Number(el.dataset.sortBall),
+    );
+  const inRoom = () => document.querySelector("[data-room-phase]") !== null;
+  beforeEach(() => {
+    play.mockClear();
+    vi.useFakeTimers();
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response("{}", { status: 404 }),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  /** 1등으로 맞힌 1회 예측서 */
+  const mine = [
+    { ticket: { round: 1, numbers: [...record.numbers] } as Ticket },
+  ] as MyTicket[];
+  const wins = () => play.mock.calls.filter(([name]) => name === "starWin");
+  /** 관측을 처음부터 다 볼 때까지 */
+  const watchAll = () =>
+    act(() => {
+      vi.setSystemTime(Date.now() + planRoulette(drawOrder(record)).totalMs);
+      vi.advanceTimersByTime(20);
+    });
+  /** `now`초에 연 `round`회 화면. 그 회차까지 기록이 나왔다 */
+  function screenAt(now: number, round: number, seen: boolean) {
+    vi.setSystemTime(now * 1000);
+    const status = statusAt(now, round);
+    return (
+      <DrawFor
+        services={
+          {
+            ...services,
+            wallet: {
+              loadKey: () => null,
+              loadProof: () => null,
+              watchedDraw: () => false,
+              markWatchedDraw: () => {},
+            },
+            ledger: {
+              ...services.ledger,
+              status: () => status,
+              record: (n: number) => ({ ...record, round: n }),
+            },
+          } as unknown as Services
+        }
+        status={status}
+        round={round}
+        mine={mine}
+        seen={seen}
+        onEnter={() => {}}
+        onSkip={null}
+      />
+    );
+  }
+  /** 관측 3분 뒤 결과가 나온 1회를 연다. `seen`이면 이 기기에서 이미 본 회차다 */
+  const open = (seen: boolean) => render(screenAt(drawAt(1) + 180, 1, seen));
+
+  it("처음 여는 사람은 관측을 다 보고 관측지로 옮겨, 마무리를 이어 보고 입상 소리를 한 번 듣는다", () => {
+    open(false);
+    expect(inRoom()).toBe(false);
+    watchAll();
+    expect(inRoom()).toBe(true);
+    expect(balls()).toEqual(drawn);
+    act(() => {
+      vi.advanceTimersByTime(FINALE_LEAD_MS + FX.sortShine / 2);
+    });
+    expect(balls()).toEqual(ascending);
+    expect(document.querySelectorAll(".sd-ball-shine")).toHaveLength(1);
+    expect(wins()).toEqual([]);
+    act(() => {
+      vi.advanceTimersByTime(finaleMs(7));
+    });
+    expect(wins()).toEqual([["starWin", { star: { rank: 1 } }]]);
+  });
+
+  it("한 회차를 다 본 뒤 다음 회차로 바꾸면 그 회차의 관측을 처음부터 본다", () => {
+    const view = open(false);
+    watchAll();
+    expect(balls()).toEqual(drawn);
+    // 2회 연출이 막 시작한 때
+    view.rerender(screenAt(drawAt(2) + LIVE_LEAD_MS / 1000, 2, false));
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(inRoom()).toBe(true);
+    expect(balls()).toEqual([]);
+  });
+
+  it("이미 본 사람은 관측지에서 다 놓인 모습부터 본다", () => {
+    open(true);
+    expect(inRoom()).toBe(true);
+    expect(balls()).toEqual(ascending);
+    act(() => {
+      vi.advanceTimersByTime(FINALE_LEAD_MS + FX.sortShine / 2);
+    });
+    expect(document.querySelectorAll(".sd-ball-shine")).toHaveLength(0);
   });
 });
 
