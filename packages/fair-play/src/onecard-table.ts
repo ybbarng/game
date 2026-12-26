@@ -4,7 +4,13 @@ import { obj } from "@game/mighty-engine/josa";
 import { type Clock, KEY_ASK_MS, realClock } from "./clock";
 import type { Incident } from "./coordinator";
 import type { FairDevice } from "./device";
-import { type EndPromise, isRetired, NOT_ENDED } from "./key-release";
+import { DECK_STEP_CHANGED, DECK_STEP_UNKNOWN } from "./hwatu-table";
+import {
+  type EndPromise,
+  isRetired,
+  NOT_ENDED,
+  type StepPromise,
+} from "./key-release";
 import type { FairControl } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 import { CARD_CODES, COLOR_JOKER, DECK } from "./protocol";
@@ -149,6 +155,8 @@ export interface OnecardDraw {
   global: number;
   /** 받는 기기(−1이면 모두) */
   to: number;
+  /** 이 카드를 쓰는 걸음의 약속. 처음 카드를 다시 펼 때와 예전 화면의 방장은 싣지 않는다 */
+  by?: StepPromise;
 }
 
 /** 엔진에 넣는 판 패(진짜 카드 또는 자리 표) */
@@ -204,7 +212,7 @@ export interface OnecardDeckSnapshot {
     open: number;
     /** k번째 다시 섞기에 알린 카드 */
     reshuffles: Card[][];
-    requests: { deal: number; slot: number; to: number }[];
+    requests: Omit<OnecardDraw, "global">[];
     all: boolean;
   }[];
 }
@@ -231,7 +239,7 @@ export class OnecardDeck {
     { round: RoundCtx; segment: SegmentCtx }
   >();
   /** 그 조각을 시작하기 전에 온 뽑기(다시 들어온 기기가 기록을 다시 받을 때) */
-  private early: { deal: number; slot: number; to: number }[] = [];
+  private early: Omit<OnecardDraw, "global">[] = [];
   private readonly clock: Clock;
   private readonly onKeysMissing: (() => void) | undefined;
   /** 다시 섞기 알림의 카드가 모두에게 열리기를 기다리는 것(열쇠가 알림보다 늦게 오는 망) */
@@ -328,7 +336,7 @@ export class OnecardDeck {
     if (owners.size > 0) this.device.assign(seg.dealId, owners);
     const early = this.early.filter((e) => e.deal === seg.dealId);
     this.early = this.early.filter((e) => e.deal !== seg.dealId);
-    for (const e of early) this.request(e.deal, e.slot, e.to);
+    for (const e of early) this.request(e.deal, e.slot, e.to, e.by);
     this.notify();
     return seg;
   }
@@ -497,7 +505,7 @@ export class OnecardDeck {
    * 방장: 더미에서 `n`장을 `to` 기기에게(−1이면 모두에게) 연다. 알릴 뽑기들을 돌려준다.
    * 지금 조각 더미가 모자라면 있는 만큼만 돌려주니, 모자란 만큼은 `reshuffle` 뒤에 다시 부른다
    */
-  draw(round: number, to: number, n: number): OnecardDraw[] {
+  draw(round: number, to: number, n: number, by?: StepPromise): OnecardDraw[] {
     const ctx = this.rounds.get(round);
     if (!ctx) return [];
     const out: OnecardDraw[] = [];
@@ -505,7 +513,7 @@ export class OnecardDeck {
       const seg = ctx.segments.at(-1);
       if (!seg || seg.next >= seg.pile.length) break;
       const slot = seg.pile[seg.next] as number;
-      if (!this.request(seg.dealId, slot, to)) break;
+      if (!this.request(seg.dealId, slot, to, by)) break;
       out.push({ deal: seg.dealId, slot, global: seg.base + slot, to });
     }
     return out;
@@ -515,10 +523,11 @@ export class OnecardDeck {
    * 방장이 더미 자리를 열라고 했다(참가자는 받은 알림마다 부른다). 더미는 순서대로만 연다. 맞았는지는 판 끝에
    * 진짜 카드로 다시 돌려 본다(`checkOnecardReplay`). 받아들였으면 true
    */
-  request(deal: number, slot: number, to: number): boolean {
+  request(deal: number, slot: number, to: number, by?: StepPromise): boolean {
     const found = this.byDeal.get(deal);
+    const promise = by ? { by } : {};
     if (!found) {
-      this.early.push({ deal, slot, to });
+      this.early.push({ deal, slot, to, ...promise });
       return false;
     }
     const { round: ctx, segment: seg } = found;
@@ -546,7 +555,7 @@ export class OnecardDeck {
       return false;
     }
     seg.next += 1;
-    ctx.requests.push({ deal, slot, global: seg.base + slot, to });
+    ctx.requests.push({ deal, slot, global: seg.base + slot, to, ...promise });
     this.device.assign(deal, new Map([[slot, to]]));
     this.notify();
     return true;
@@ -754,11 +763,7 @@ export class OnecardDeck {
         hands: [...ctx.handSizes],
         open: ctx.open,
         reshuffles: ctx.segments.slice(1).map((s) => [...s.cards]),
-        requests: ctx.requests.map(({ deal, slot, to }) => ({
-          deal,
-          slot,
-          to,
-        })),
+        requests: ctx.requests.map(({ global: _, ...request }) => request),
         all: ctx.allRevealed,
       })),
     };
@@ -781,7 +786,7 @@ export class OnecardDeck {
       };
       for (const q of r.requests) {
         reshuffleUpTo(q.deal - onecardDealId(r.round, 0));
-        this.request(q.deal, q.slot, q.to);
+        this.request(q.deal, q.slot, q.to, q.by);
       }
       reshuffleUpTo(r.reshuffles.length);
       if (r.all) this.revealAll(r.round);
@@ -836,7 +841,14 @@ export const FIRST_DECK_MISSING =
 
 export type OnecardReplayCheck<State> =
   /** 처음 덱도 모르면 `state`는 null(`nothingOpened`, 그만둔 게임) */
-  | { ok: true; state: State | null; states: State[]; upTo: number }
+  | {
+      ok: true;
+      state: State | null;
+      states: State[];
+      upTo: number;
+      /** 부정의 증거는 없지만 확인하지 못한 것 */
+      unchecked?: string;
+    }
   | { ok: false; index: number; seat: number; reason: string };
 
 /**
@@ -852,7 +864,9 @@ export type OnecardReplayCheck<State> =
  * - 마지막 판의 덱 조각 수 = 엔진이 다시 섞은 횟수 + 1(엔진이 쓰지 않은 다시 섞기를 열지 않았다)
  * - 방장이 연 더미 자리를 엔진이 모두 썼다(마지막 판 끝의 남는 뽑기로 더미를 엿보지 않았다)
  *
- * `promised`는 끝내기 앞에서 방장이 한 약속(`EndPromise`)이다. 그 걸음 자리에서 그만뒀으면 약속한 걸음이 쓸 만큼은 더
+ * 더미를 열 때 한 약속(`OnecardDraw.by`)대로 그 걸음을 뒀는지도 본다. 약속이 없으면 확인하지 못한 것으로 둔다.
+ *
+ * `promised`는 끝내기 앞에서 방장이 한 약속(`EndPromise`)이다. 약속한 걸음 자리에서 그만뒀으면 그 걸음이 쓸 만큼은 더
  * 열어도 된다
  */
 export function checkOnecardReplay<Rules, State, Action, Event>(
@@ -876,6 +890,14 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
   let state = spec.createMatch(rules, seed, first.preset).state;
   const states = [state];
   let used = 0;
+  let unchecked: string | undefined;
+  const passed = (upTo: number): OnecardReplayCheck<State> => ({
+    ok: true,
+    state,
+    states,
+    upTo,
+    ...(unchecked ? { unchecked } : {}),
+  });
   /** 약속한 걸음에서 다시 섞었지만 그만둬 엔진은 하지 않은 횟수 */
   let unusedReshuffles = 0;
   const host = (index: number, reason: string): OnecardReplayCheck<State> => ({
@@ -885,17 +907,26 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
     reason,
   });
   let round = spec.roundOf(state);
-  /** 이 걸음에 엔진이 뽑은 카드가 방장이 연 더미 자리와 같은 차례·같은 사람인가 */
-  const drawsMatch = (events: readonly Event[]): boolean => {
-    if (!requests) return true;
+  /**
+   * 이 걸음에 엔진이 뽑은 카드가 방장이 연 더미 자리와 같은 차례·같은 사람이고, 열 때 이 걸음에 쓴다고 했는지 본다.
+   * 아니면 그 까닭
+   */
+  const drawProblem = (
+    events: readonly Event[],
+    step: StepPromise,
+  ): string | null => {
+    if (!requests) return null;
     const asked = requests.of(round);
     for (const use of spec.drawsOf(events)) {
       const want = use === null ? PUBLIC : requests.deviceOf(use);
       const got = asked[used];
-      if (!got || got.to !== want) return false;
+      if (!got || got.to !== want)
+        return "방장이 더미 카드를 엔진과 다르게 열었어요.";
+      if (!got.by) unchecked = DECK_STEP_UNKNOWN;
+      else if (!sameStep(got.by, step)) return DECK_STEP_CHANGED;
       used += 1;
     }
-    return true;
+    return null;
   };
   for (const [index, entry] of log.entries()) {
     round = spec.roundOf(state);
@@ -906,7 +937,7 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
             index,
             `판 끝인데 ${round}판 패를 몰라 기록 끝까지 다시 계산하지 못했어요.`,
           )
-        : { ok: true, state, states, upTo: index };
+        : passed(index);
     const k = spec.reshufflesOf(state);
     const pool = spec.reshufflePool(state);
     const next = deals.get(round + 1);
@@ -927,7 +958,7 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
             ? "판 끝인데 다음 판 패를 몰라 기록 끝까지 다시 계산하지 못했어요."
             : `엔진은 ${k + 1}번째로 다시 섞었는데 방장이 그 덱 조각을 열지 않았어요.`,
         );
-      return { ok: true, state, states, upTo: index };
+      return passed(index);
     }
     if (!result.ok)
       return {
@@ -938,16 +969,19 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
       };
     const after = result.state;
     /** 판이 이어지는 걸음에서 방장이 다시 섞고 더미를 연 것이 엔진과 다르면 그 까닭 */
-    const deckProblem = (to: State, events: readonly Event[]) => {
+    const deckProblem = (
+      to: State,
+      events: readonly Event[],
+      step: StepPromise,
+    ) => {
       const k2 = spec.reshufflesOf(to);
       if (k2 > k + 1)
         return "한 걸음에 두 번 다시 섞었어요(엔진과 맞지 않아요).";
       if (k2 === k + 1 && !sameCards(pool, deal.declared[k] ?? []))
         return "방장이 다시 섞을 카드를 버린 더미와 다르게 알렸어요.";
-      return drawsMatch(events)
-        ? null
-        : "방장이 더미 카드를 엔진과 다르게 열었어요.";
+      return drawProblem(events, step);
     };
+    const made = { at: index, ...entry };
     const { promised } = options;
     if (promised?.at === index && isRetired(after)) {
       // 약속한 걸음에 쓸 더미를 연 뒤 열쇠를 기다리다 그만뒀다. 그 걸음이 쓰는 만큼만 연 것인지 본다.
@@ -959,26 +993,27 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
           realOnecardAction(promised.action as Action),
         );
       } catch {
-        // 엔진이 모르는 행동을 약속했다. 참가자가 규칙에 없는 행동을 보냈을 수도 있어 여기서는 짚지 않는다.
+        // 엔진이 모르는 행동이다. 방장은 엔진이 받아들인 걸음만 약속한다.
+        return host(index, NOT_ENDED);
       }
       if (kept?.ok) {
         if (!spec.gameOver(kept.state) || isRetired(kept.state))
           return host(index, NOT_ENDED);
-        const problem = deckProblem(kept.state, kept.events);
+        const problem = deckProblem(kept.state, kept.events, promised);
         if (problem) return host(index, problem);
         unusedReshuffles = spec.reshufflesOf(kept.state) - k;
       }
     }
     if (spec.roundOf(after) === round) {
-      const problem = deckProblem(after, result.events);
+      const problem = deckProblem(after, result.events, made);
       if (problem) return host(index, problem);
     } else {
       // 판이 바뀌는 걸음에도 바뀌기 전에 그 판 더미에서 뽑은 카드가 있을 수 있다(원카드 엔진: 먹다가
       // 파산해 판이 끝남). 그것까지 맞춰 본 뒤 남은 연 자리가 있는지 본다. 이 걸음의 다시 섞기는 상태가 다음 판으로
       // 넘어가 버린 더미와 견줄 수 없다. 원카드 엔진은 다시 섞기가 따로 한 걸음(`reshuffle` 행동)이라 판 끝과
       // 겹치지 않고, 알린 카드는 그 자리(`reshuffle`의 열린 카드 확인)와 판 끝(조각을 열어 같은 카드인지)에서 본다.
-      if (!drawsMatch(result.events))
-        return host(index, "방장이 더미 카드를 엔진과 다르게 열었어요.");
+      const problem = drawProblem(result.events, made);
+      if (problem) return host(index, problem);
       if (requests && requests.of(round).length > used)
         return host(index, "방장이 엔진이 쓰지 않은 더미 카드를 열었어요.");
       used = 0;
@@ -998,8 +1033,15 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
     if (requests && requests.of(round).length > used)
       return host(log.length, "방장이 엔진이 쓰지 않은 더미 카드를 열었어요.");
   }
-  return { ok: true, state, states, upTo: log.length };
+  return passed(log.length);
 }
+
+/** 두 걸음이 기록의 같은 자리, 같은 사람, 같은 행동인가(연 자리는 뗀다) */
+const sameStep = (a: StepPromise, b: StepPromise): boolean =>
+  a.at === b.at &&
+  a.seat === b.seat &&
+  JSON.stringify(realOnecardAction(a.action)) ===
+    JSON.stringify(realOnecardAction(b.action));
 
 /** 기록 속 행동에서 멘탈 포커 칸(연 자리)을 뺀다 */
 export function realOnecardAction<Action>(action: Action): Action {

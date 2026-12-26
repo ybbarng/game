@@ -226,6 +226,27 @@ export class KeyReleases {
     return this.decks;
   }
 
+  /** 받은 더미 요청. 다시 온 것은 처음 들었을 때만 때를 적는다 */
+  private readonly heardDecks = new Set<string>();
+
+  /**
+   * 더미를 열라는 말을 들은 때를 적는다. 놓친 화면이 있으면(`mayMissScreen`) 어느 화면에서 연 것인지 모른다. `relayed`는
+   * 다시 연결하며 방장이 다시 보낸 지난 메시지
+   */
+  deckHeard(
+    round: number,
+    request: { deal: number; slot: number; to: number; by?: unknown },
+    relayed: boolean,
+    mayMissScreen: boolean,
+  ): void {
+    const { deal, slot, to, by } = request;
+    const key = JSON.stringify([deal, slot, to, by]);
+    const again = relayed && this.heardDecks.has(key);
+    this.heardDecks.add(key);
+    if (!again && !mayMissScreen && isStepPromise(by))
+      this.deckAsked(round, by.at);
+  }
+
   /** 방장이 기록 `at`번째에 쓴다며 더미를 열라고 했다. 받은 화면이 없으면 때를 모른다 */
   deckAsked(round: number, at: number): void {
     if (this.latest !== null) this.decks.push({ round, at, view: this.latest });

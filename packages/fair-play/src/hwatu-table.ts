@@ -1735,9 +1735,6 @@ export class HwatuGuestSeat<
     this.sent = cards;
   }
 
-  /** 받은 더미 요청. 다시 온 것은 처음 들었을 때만 때를 적는다 */
-  private readonly heardDecks = new Set<string>();
-
   /**
    * `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지. `mayMissScreen`이면 방장이 이것을 보낼 때의 화면이 내가 마지막에
    * 받은 화면과 다를 수 있다. 이것은 방장의 말이 아니라 내가 끊긴 것을 알았는지로 정한다
@@ -1759,7 +1756,12 @@ export class HwatuGuestSeat<
         break;
       case "deck":
         if (from !== 0) break;
-        this.noteDeck(message, relayed, mayMissScreen);
+        this.releases.deckHeard(
+          roundOfDeal(message.deal),
+          message,
+          relayed,
+          mayMissScreen,
+        );
         this.guardDeck(message, relayed);
         break;
       case "all":
@@ -1786,19 +1788,6 @@ export class HwatuGuestSeat<
         }
         break;
     }
-  }
-
-  /** 더미를 열라는 말을 들은 때를 적는다. 놓친 화면이 있으면 어느 화면에서 연 것인지 모른다 */
-  private noteDeck(
-    { deal, slot, to, by }: { deal: number } & DeckRequest,
-    relayed: boolean,
-    mayMissScreen: boolean,
-  ): void {
-    const key = JSON.stringify([deal, slot, to, by]);
-    const again = relayed && this.heardDecks.has(key);
-    this.heardDecks.add(key);
-    if (!again && !mayMissScreen && isStepPromise(by))
-      this.releases.deckAsked(roundOfDeal(deal), by.at);
   }
 
   /** 더미 요청은 받은 차례대로, 앞서 온 열쇠를 다 처리한 뒤에 본다 */
