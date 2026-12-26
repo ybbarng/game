@@ -1,11 +1,22 @@
 import { OMOK_PUZZLE_SETS } from "../src/omok/puzzles";
+import {
+  reviveChoices,
+  reviveHint,
+  revivePrompt,
+  reviveSolved,
+} from "../src/omok/revive";
+import {
+  REVIVE_IDS,
+  REVIVE_PUZZLES,
+  REVIVE_SET,
+} from "../src/omok/revive-puzzles";
 import { OMOK_LESSONS } from "../src/omok/tutorial";
 import { prepareFast, useTestSpeed } from "./fast";
 import { startSticks } from "./lobby-start";
 import { setSize } from "./set-size";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
-import { everyPixel, renderedLines } from "./word-wrap";
+import { brokenWords, everyPixel, renderedLines } from "./word-wrap";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -988,6 +999,113 @@ test(
     });
     await page.getByRole("button", { name: "← 목록" }).click();
     await expect(set.getByText(/^9\/\d+$/)).toBeVisible();
+  },
+);
+
+test(
+  "오목 수 배우기: 막힌 셋을 찾고 금지가 풀리는 수를 고른 뒤, 되살아난 셋으로 이기는 장면을 따라 둔다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    const touch = info.project.name.startsWith("phone");
+    const play = (name: string) => placeAt(page, ...xyOfName(name), touch);
+    const status = page.getByRole("status");
+    const shot = async (name: string) => {
+      const size = page.viewportSize();
+      await page.screenshot({
+        path: info.outputPath(`omok-revive-${name}.png`),
+        fullPage: true,
+      });
+      if (!touch || !size) return;
+      // 가장 좁은 휴대폰에서도 글이 낱말 중간에서 갈리거나 옆으로 넘치지 않는다
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.screenshot({
+        path: info.outputPath(`omok-revive-${name}-320.png`),
+        fullPage: true,
+      });
+      const words = await brokenWords(
+        page.locator("main :is(h2, p, li):visible"),
+      );
+      expect(words.checked).toBeGreaterThan(0);
+      expect(words.broken).toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth,
+        ),
+      ).toBe(false);
+      await page.setViewportSize(size);
+    };
+    await page.goto("/omok");
+    await page.getByRole("button", { name: /오목 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    const set = page.getByRole("region", { name: REVIVE_SET.title });
+    await expect(
+      set.getByText(`0/${REVIVE_IDS.length}`, { exact: true }),
+    ).toBeVisible();
+    await shot("list");
+    await set.getByRole("button", { name: "풀기 시작" }).click();
+
+    for (const [i, puzzle] of REVIVE_PUZZLES.entries()) {
+      if (i > 0) await page.getByRole("button", { name: "다음 문제" }).click();
+      await expect(status).toHaveText(revivePrompt(puzzle));
+      await shot(`${puzzle.id}-ask`);
+      if (i === 0) {
+        // 고리 밖(A1)은 안내만 하고, 고리 안의 다른 자리는 까닭을 말한다
+        await play("A1");
+        await expect(status).toHaveText(reviveChoices(puzzle));
+        await play("N5");
+        await expect(status).toContainText(
+          "N5는 금지가 없어도 열린 넷이 되지 않는 자리예요.",
+        );
+        await shot("wrong");
+        await page.getByRole("button", { name: "다시 하기" }).click();
+      }
+      if (i === 1) {
+        // 정답을 본 뒤에는 고리 안의 다른 자리(D5)를 눌러도 고르지 않는다
+        await page.getByRole("button", { name: "정답 보기" }).click();
+        await play("D5");
+        await expect(status).toHaveText(revivePrompt(puzzle));
+      }
+      if (i === 2) {
+        // 힌트는 정답 자리를 짚지 않고 글로 말한다
+        await page.getByRole("button", { name: "힌트" }).click();
+        await expect(page.locator("main [data-live-box]")).toHaveText(
+          reviveHint(puzzle),
+        );
+        await expect(
+          page.getByRole("button", { name: "여기 두기" }),
+        ).toHaveCount(0);
+        await shot("hint");
+      }
+      await placeAimed(page, puzzle.answer, touch);
+      await expect(status).toContainText(reviveSolved(puzzle));
+      await shot(`${puzzle.id}-solved`);
+    }
+
+    await page.getByRole("button", { name: "다음 문제" }).click();
+    await expect(status).toHaveText("수순의 다음 수를 두세요.");
+    const ban = page.locator("svg title", { hasText: "G5 3·3 금지" });
+    await expect(ban).toHaveCount(1);
+    await shot("line-start");
+    await play("F9");
+    // 백이 G8에 막으면 G5의 ×가 사라진다
+    await expect(page.locator('[data-last="G8"]')).toHaveCount(1);
+    await expect(ban).toHaveCount(0);
+    await shot("line-freed");
+    await play("G5");
+    await expect(
+      page.locator('[data-last="D8"], [data-last="I3"]'),
+    ).toHaveCount(1);
+    await page.getByRole("button", { name: "힌트" }).click();
+    await page.getByRole("button", { name: "여기 두기" }).click();
+    await expect(status).toHaveText("수순을 끝까지 두었어요!");
+    await shot("line-done");
+    await page.getByRole("button", { name: "목록으로" }).click();
+    // 정답을 보고 푼 한 문제는 푼 것으로 세지 않는다
+    await expect(
+      set.getByText(`${REVIVE_IDS.length - 1}/${REVIVE_IDS.length}`, {
+        exact: true,
+      }),
+    ).toBeVisible();
   },
 );
 

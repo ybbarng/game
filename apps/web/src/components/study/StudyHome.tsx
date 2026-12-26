@@ -207,9 +207,11 @@ function SetCard({
           {solved}/{set.puzzleIds.length}
         </span>
       </div>
-      <p className="text-sm opacity-70">
-        <RichText text={set.summary} />
-      </p>
+      {set.summary.split("\n").map((paragraph) => (
+        <p key={paragraph} className="text-sm opacity-70">
+          <RichText text={paragraph} />
+        </p>
+      ))}
       <div className="h-2 overflow-hidden rounded-full bg-white/10">
         <div
           className="h-full rounded-full bg-amber-400 transition-[width] duration-500"
