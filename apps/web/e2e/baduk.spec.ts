@@ -22,6 +22,7 @@ import {
   targetsOf,
 } from "../src/baduk/study";
 import { BADUK_LESSONS } from "../src/baduk/tutorial";
+import { expectSeatFits } from "./board-seat-fit";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { setSize } from "./set-size";
@@ -375,6 +376,27 @@ test(
       timeout: 10_000,
     });
     expect(errors).toEqual([]);
+  },
+);
+
+test(
+  "바둑: 초읽기에 든 상대가 끊겨도 좁은 휴대폰의 자리 판에서 이름이 보이고 글이 겹치지 않는다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    await expectSeatFits(
+      context,
+      info,
+      "/baduk",
+      "바둑",
+      async (host, guest) => {
+        const mine = host.locator('[data-seat="me"][data-turn]');
+        const theirs = host.locator('[data-seat="opponent"][data-turn]');
+        await expect(mine.or(theirs)).toHaveCount(1);
+        // 판 한가운데에 둔다
+        if (await mine.count()) await board(host).click();
+        await expect(guest.getByRole("status")).toContainText("내 차례");
+      },
+    );
   },
 );
 

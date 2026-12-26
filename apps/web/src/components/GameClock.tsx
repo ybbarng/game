@@ -3,6 +3,7 @@
 import type { PlayerClock, TimeControl } from "@game/mighty-engine";
 import { useEffect, useState } from "react";
 
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 
 /** 남은 시간을 그리는 데 쓰는 값: 기본 시간이 남았나, 초읽기 몇 초·몇 번 남았나 */
@@ -31,13 +32,13 @@ export function GameClock({
   clock,
   control,
   running,
-  className,
+  large = false,
 }: {
   clock: PlayerClock;
   control: TimeControl;
   running: boolean;
-  /** 크기 등 바꿀 모양(마주 앉은 대국 자리판은 시계를 크게 둔다) */
-  className?: string;
+  /** 마주 앉은 대국 자리판의 큰 시계. 좁은 화면에서 이름 자리가 남게 초읽기를 두 줄로 쓴다 */
+  large?: boolean;
 }) {
   const [since, setSince] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
@@ -60,19 +61,33 @@ export function GameClock({
   );
   const low =
     running && (shown.byoyomi !== null ? seconds <= 10 : shown.main <= 30_000);
+  const twoLines = large && shown.byoyomi !== null;
   return (
     <span
       data-clock
       className={cn(
-        "rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums",
-        className,
+        "inline-block rounded-md px-1.5 py-0.5 text-right font-mono text-xs tabular-nums",
+        // 남은 시간은 「3:0 / 0」으로 갈리지 않게 하고, 긴 초읽기는 좁은 칸에서 낱말마다 줄을 바꾼다
+        (large || shown.byoyomi === null) && "whitespace-nowrap",
+        large && "px-2.5 py-1 text-lg",
+        // 두 줄도 자리판의 이름 줄 높이(36px)를 넘지 않는다
+        twoLines && "block py-0.5 text-center text-base",
         running ? "bg-white/15 text-white" : "bg-black/30 text-white/60",
         low && "animate-pulse bg-rose-600 text-white",
       )}
     >
-      {shown.byoyomi === null
-        ? `${Math.floor(seconds / 60)}:${twoDigits(seconds % 60)}`
-        : `초읽기 ${seconds}초 · ${shown.periods}번`}
+      {twoLines ? (
+        <>
+          <span className="block font-sans text-[10px] leading-3">
+            초읽기 {shown.periods}번{" "}
+          </span>
+          <span className="block leading-5">{seconds}초</span>
+        </>
+      ) : shown.byoyomi === null ? (
+        `${Math.floor(seconds / 60)}:${twoDigits(seconds % 60)}`
+      ) : (
+        `초읽기 ${seconds}초${NAME_DOT}${shown.periods}번`
+      )}
     </span>
   );
 }

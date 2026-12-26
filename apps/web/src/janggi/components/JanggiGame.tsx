@@ -86,6 +86,7 @@ function PlayerPlate({
       who={who}
       turn={turn}
       name={name}
+      offline={useJanggi((s) => s.offlineSeats.includes(seat))}
       score={`${view.wins[seat] ?? 0}승`}
       token={
         <span
@@ -129,7 +130,7 @@ function PlayerPlate({
             clock={view.clocks[seat]}
             control={control}
             running={turn}
-            className="px-2.5 py-1 text-lg"
+            large
           />
         )
       }

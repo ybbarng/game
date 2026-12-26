@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AWAY_LABEL, AWAY_SHORT } from "@/components/away-tag";
 import {
   MIN_NAME_EM,
   type PlatePlan,
@@ -18,7 +19,7 @@ export const hwatuPlateClass = (plan: PlatePlan) =>
     ? "justify-start gap-1 py-1.5"
     : "justify-start gap-px px-1.5 py-0.5";
 
-/** 이름 옆 작은 표시(선, 3고, 흔들 1, 초약) */
+/** 이름 옆 작은 표시(선, 연결 끊김, 3고, 흔들 1, 초약) */
 function PlateMark({
   small,
   className,
@@ -72,7 +73,15 @@ export function HwatuPlateHead({
   const small = plan.rows > 1;
   const marks = (list: readonly string[]) =>
     list.map((t) => (
-      <PlateMark key={t} small={small} className={markClass}>
+      <PlateMark
+        key={t}
+        small={small}
+        className={
+          t === AWAY_LABEL || t === AWAY_SHORT
+            ? "bg-rose-600 font-semibold text-white"
+            : markClass
+        }
+      >
         {t}
       </PlateMark>
     ));

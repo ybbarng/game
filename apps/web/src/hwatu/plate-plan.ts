@@ -1,3 +1,4 @@
+import { AWAY_LABEL, AWAY_SHORT } from "@/components/away-tag";
 import { cardWidth, HWATU_SHAPE } from "@/components/card-fx/kind";
 
 /*
@@ -17,7 +18,7 @@ export function textWidth(text: string, size: number): number {
 export interface PlateText {
   name: string;
   dealer: boolean;
-  /** 이름 옆 표시(3고, 흔들 1, 초약) */
+  /** 이름 옆 표시(연결 끊김, 3고, 흔들 1, 초약) */
   marks: readonly string[];
   /** 손패 장수. 내 자리는 없다 */
   count?: number | undefined;
@@ -119,7 +120,16 @@ export function platePlan(plateW: number, text: PlateText): PlatePlan {
         hang,
       };
   }
-  return { rows: 3, first: [], second: [], third: marks, hang };
+  // 끊긴 자리는 표시가 하나 더 붙어 셋째 줄도 넘칠 수 있다. 그때는 짧은 글로, 그래도 넘치면 장수 줄에 둔다
+  const others = marks.filter((t) => t !== AWAY_LABEL);
+  const third = (list: readonly string[]) =>
+    row(2, list.map(mark(4))) <= two ? list : null;
+  const all =
+    third(marks) ??
+    (others.length < marks.length ? third([AWAY_SHORT, ...others]) : null);
+  if (all || others.length === marks.length)
+    return { rows: 3, first: [], second: [], third: all ?? marks, hang };
+  return { rows: 3, first: [], second: [AWAY_SHORT], third: others, hang };
 }
 
 /** 먹은 패 묶음 하나: 카드 장수와 그 위에 적는 글(「열끗 3」) */

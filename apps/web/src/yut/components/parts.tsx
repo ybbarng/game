@@ -8,8 +8,9 @@ import {
   throwName,
   timeControlOf,
 } from "@game/yut-engine";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
+import { AWAY_LABEL, AWAY_TAG } from "@/components/away-tag";
 import { GameClock } from "@/components/GameClock";
 import { cn } from "@/lib/cn";
 import { seatAngle } from "@/yut/toss/sim";
@@ -274,10 +275,13 @@ export function YutSticks({
 export function SideTray({
   view,
   name,
+  offline = [],
   turnSide,
 }: {
   view: YutView;
   name: (seat: number) => string;
+  /** 온라인: 연결이 끊긴 사람 자리 */
+  offline?: readonly number[];
   turnSide: number;
 }) {
   const sides = sideCount(view.rules);
@@ -305,6 +309,17 @@ export function SideTray({
             <PieceToken side={side} size={14} />
             <span className="wrap-anywhere min-w-0 flex-1 break-keep font-semibold">
               {sideLabel(view, side, name)}
+              {offline
+                .filter((seat) => sideOf(view.rules, seat) === side)
+                .map((seat) => (
+                  <Fragment key={seat}>
+                    {/* 편 이름만으로는 누구인지 모른다 */}
+                    {view.rules.mode === "team" ? ` ${name(seat)} ` : " "}
+                    <span className={cn(AWAY_TAG, "inline-block")}>
+                      {AWAY_LABEL}
+                    </span>
+                  </Fragment>
+                ))}
             </span>
             <span className="flex items-center gap-0.5" title="기다리는 말">
               {Array.from({ length: home }, (_, i) => (

@@ -795,7 +795,15 @@ export function HeartsTable({
             )}
           </div>
 
-          {network && <TableChat mySeat={me} top={56} tone="bg-felt-dark/95" />}
+          {network && (
+            <TableChat
+              mySeat={me}
+              top={56}
+              tone="bg-felt-dark/95"
+              reconnecting={reconnecting}
+              hostLeft={hostLeft}
+            />
+          )}
 
           <TableOnlineAlerts
             top={layout.hud.y + layout.hud.h + 4}
