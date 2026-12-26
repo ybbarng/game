@@ -70,6 +70,7 @@ import { DEFAULT_WEBAUTHN_POLICY } from "./signature";
 import { decodeTicket, type Ticket, ticketId } from "./ticket";
 import {
   DEFAULT_TSA_MIN,
+  readTsaTokens,
   SERVER_TSA_MIN,
   type TsaAuthority,
   type TsaProof,
@@ -689,24 +690,18 @@ export async function checkPublicLedger(
         })
       : null;
   /**
-   * 무효 회차의 drand 전 봉인 증거(docs/36 11-20): 넣어 준 증거(받아 둔 서버 봉인 파일)와, 시험 회차는 앵커 저장소의 사본.
+   * 무효 회차의 앵커 저장소 사본(docs/36 11-20).
    * 정식 회차의 main 사본은 커밋 시각과 함께 증인(witness)이 본다(docs/36 11-51)
    */
-  const voidEvidence = (schedule: Schedule) => {
-    const anchorCopies = anchorRepo
-      ? githubEarlySealSource({ repo: anchorRepo, genesis, fetchFn: f })
-      : null;
-    return combineEarlySealSources(
-      ...(anchorCopies
-        ? [
-            (round: number) =>
-              witness && requiresEarlySeal(schedule, round)
-                ? Promise.resolve([])
-                : anchorCopies(round),
-          ]
-        : []),
-      ...(options.earlySeals ? [options.earlySeals] : []),
-    );
+  const voidCopies = (schedule: Schedule): AnchorCopySource => {
+    if (!anchorRepo) return async () => [];
+    const copies = githubEarlySealSource({
+      repo: anchorRepo,
+      genesis,
+      fetchFn: f,
+    });
+    return async (round) =>
+      witness && requiresEarlySeal(schedule, round) ? [] : copies(round);
   };
 
   const report = await verifyLedger(genesis, records, tickets, registrations, {
@@ -777,7 +772,8 @@ export async function checkPublicLedger(
             },
         sealKeyItem(report, head, records.length),
         await voidRoundsItem(records, tickets, report.schedule, {
-          earlySeals: voidEvidence(report.schedule),
+          anchorCopies: voidCopies(report.schedule),
+          ...(options.earlySeals ? { earlySeals: options.earlySeals } : {}),
           ...(witness ? { witness } : {}),
           beacon:
             options.voidBeacon ??
@@ -867,48 +863,55 @@ export const VOID_ROUNDS_LABEL =
   "무효 회차(봉인 증명 없이 닫혀 입상자가 없는 회차)";
 
 /**
- * 추첨 전에 공개된 봉인 파일을 찾는 곳(docs/36 11-20). 그 회차에서 찾은 파일을 모두 돌려준다(없으면 빈 목록).
- * 앵커 저장소의 추첨 전 봉인 사본, 터미널 검사기가 받아 둔 증거 폴더 등.
+ * 추첨 전에 받아 둔 봉인 파일을 찾는 곳(docs/36 11-20). 그 회차에서 찾은 파일을 모두 돌려준다(없으면 빈 목록).
+ * 터미널 검사기가 받아 둔 증거 폴더 등.
  * 받지 못한 자리가 있으면 `UNKNOWN`을, 받았지만 읽을 수 없는 파일이 있으면 `MALFORMED`를 함께 돌려준다
  */
 export type EarlySealSource = (
   round: number,
 ) => Promise<(PublicSealFile | Unknown | Malformed)[]>;
 
+/** 앵커 저장소의 관측 전 사본을 찾는 곳. `where`는 직접 열어 볼 수 있는 자리(브랜치와 경로)다 */
+export type AnchorCopySource = (
+  round: number,
+) => Promise<{ where: string; file: PublicSealFile | Unknown | Malformed }[]>;
+
 /** 앵커 저장소의 추첨 전 봉인 사본(`early-seals/`). 브랜치는 main, trial 순으로 본다 */
 export function githubEarlySealSource(opts: {
   repo: string;
   genesis: Schedule;
   fetchFn?: typeof fetch;
-}): EarlySealSource {
+}): AnchorCopySource {
   const ledger = ledgerId(opts.genesis);
   const f = opts.fetchFn ?? ((...args) => fetch(...args));
   return async (round) => {
-    const found: Awaited<ReturnType<EarlySealSource>> = [];
+    const found: Awaited<ReturnType<AnchorCopySource>> = [];
+    const path = earlySealPath(ledger, round);
     for (const branch of [GENESIS_ANCHOR_BRANCH, "trial"]) {
-      const raw = await rawFile(
-        f,
-        opts.repo,
-        branch,
-        earlySealPath(ledger, round),
-      );
+      const raw = await rawFile(f, opts.repo, branch, path);
       if (raw === "missing") continue;
-      found.push(
-        raw === "unreachable"
-          ? UNKNOWN
-          : (parseSealFile(raw.text, round) ?? MALFORMED),
-      );
+      found.push({
+        where: `${branch}/${path}`,
+        file:
+          raw === "unreachable"
+            ? UNKNOWN
+            : (readSealEvidence(raw.text) ?? MALFORMED),
+      });
     }
     return found;
   };
 }
 
-/** 여러 원천을 합친다 */
-export function combineEarlySealSources(
-  ...sources: readonly EarlySealSource[]
-): EarlySealSource {
-  return async (round) =>
-    (await Promise.all(sources.map((s) => s(round)))).flat();
+/** 증거로 볼 봉인 파일 글을 읽는다. 칸이 틀린 것도 토큰은 볼 수 있게 그대로 돌려주고, JSON 객체가 아니면 null */
+export function readSealEvidence(text: string): PublicSealFile | null {
+  try {
+    const file: unknown = JSON.parse(text);
+    return typeof file === "object" && file !== null
+      ? (file as PublicSealFile)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 봉인 파일 글을 읽는다. 모양이 아니거나 다른 회차면 null */
@@ -931,8 +934,10 @@ export function parseSealFile(
 }
 
 export interface VoidRoundsOptions {
-  /** 추첨 전 봉인 증거를 찾는 곳. 없으면 보지 않는다 */
+  /** 받아 둔 봉인 파일(누구나 만들 수 있다). 없으면 보지 않는다 */
   earlySeals?: EarlySealSource;
+  /** 앵커 저장소의 관측 전 사본(우주국만 올린다). 없으면 보지 않는다 */
+  anchorCopies?: AnchorCopySource;
   /** 무효 회차의 drand 값을 받는다(있었을 결과 계산). 없으면 계산하지 않는다 */
   beacon?: (drandRound: number) => Promise<DrandBeacon | null>;
   tsaAuthorities?: readonly TsaAuthority[];
@@ -946,8 +951,8 @@ export interface VoidRoundsOptions {
 /**
  * 무효 회차(docs/36 11-20, 보안 표 O10). 무효는 규칙상 허용되지만 운영자가 결과를 본 뒤 봉인 증거를 숨겨
  * 남의 당첨을 지우는 데 쓰일 수 있다. 그래서 무효 회차마다
- * ① 그 봉인 값의 맞는 시각 인증 토큰이 drand 전에 있었다는 증거(추첨 전 봉인 사본, 받아 둔 파일)가 나오면 **실패**
- *    (증거를 받고도 무효로 닫았다),
+ * ① 그 봉인 값의 맞는 시각 인증 토큰이 drand 전에 있었다는 증거(추첨 전 봉인 사본, 받아 둔 파일)가 하나라도 나오면
+ *    **실패**. 앵커 저장소의 사본은 봉인 값이 기록과 달라도 제 봉인 값에 맞는 제때 토큰이 있으면 **실패**(docs/36 11-78),
  * ② drand 값을 받아 "무효가 아니었다면 나왔을 결과"를 계산해, 1~3등이 있었으면 맨 앞에 적는다(주의).
  * 무효 회차가 없으면 통과
  */
@@ -976,70 +981,161 @@ export async function voidRoundsItem(
   const unsure: number[] = [];
   /** 관측 전 사본을 받지 못해, 봉인 증거가 있었는지 보지 못한 회차 */
   const uncopied: number[] = [];
-  /** 관측 전 사본은 받았지만 읽을 수 없는 모양인 회차 */
+  /** 관측 전 사본이나 받아 둔 파일은 있지만 읽을 수 없는 모양인 회차 */
   const misshapen: number[] = [];
+  const keptMisshapen: number[] = [];
+  /** 기록에 마감 전 봉인 시각이 있어 무효인데, 제때 찍힌 맞는 토큰도 있는 회차 */
+  const alsoTimely: number[] = [];
+  /** 봉인 값은 기록과 같지만 시각 인증 토큰이 맞지 않거나 하나도 없는 앵커 저장소 사본이 있는 회차 */
+  const misstamped: number[] = [];
+  const unstamped: number[] = [];
+  /** 봉인 값이 기록과 다른 앵커 저장소 사본이 있는 회차, 받아 둔 파일이 그런 회차 */
+  const differing: number[] = [];
+  const keptDiffering: number[] = [];
   for (const { record, tickets: list } of voids) {
     const { closesAt } = roundTimes(schedule, record.round);
     const drandRound = drandRoundForClose(closesAt);
+    const live = requiresEarlySeal(schedule, record.round);
+    const digest = toHex(sealDigest(record));
     let missed = false;
     let malformed = false;
-    /** 그 봉인 값의 맞는 토큰이 drand 전에 있었다는 파일인지. 토큰 칸을 읽을 수 없으면 모양이 틀린 것이다 */
-    const provesEarly = async (file: PublicSealFile) => {
-      const digest = sealDigest(record);
-      const log = file.log as TsaProof | null | undefined;
-      if (file.digest !== toHex(digest) || log?.kind !== "tsa") return false;
-      try {
-        const check = await verifyTsaProof(log, {
-          digest,
-          minValid: 1,
-          ...(options.tsaAuthorities
-            ? { authorities: options.tsaAuthorities }
-            : {}),
-        });
-        return check.ok && !isVoidRound(closesAt, check.loggedAt);
-      } catch {
-        malformed = true;
-        return false;
-      }
-    };
-    const hide = () =>
-      hidden.push(
-        `${record.round}회: 결과 결정 전에 봉인 증거(시각 인증)가 있었는데 무효로 닫혔습니다.`,
+    let keptMalformed = false;
+    let copyDiffers = false;
+    let keptDiffers = false;
+    let wrongStamp = false;
+    let noStamp = false;
+    let excused = false;
+    /** 기록에 마감 전 봉인 시각이 있다. 가장 이른 토큰이 봉인 시각이라, 제때 토큰이 더 있어도 규칙대로 무효다 */
+    const premature = record.rootLoggedAt > 0 && record.rootLoggedAt < closesAt;
+    /** 마감부터 drand 전까지 찍힌 시각이 하나라도 있는지 */
+    const timely = (times: number[]) =>
+      times.some((t) => !isVoidRound(closesAt, t));
+    /**
+     * 봉인 파일 하나를 읽는다. 파일이 적은 이름·시각·회차는 믿지 않고 토큰을 하나씩 직접 확인한다.
+     * - same: 적힌 봉인 값이 기록과 같은지(읽을 수 없는 값이면 null)
+     * - proof: 제때 찍힌 맞는 토큰이 기록의 봉인 값("record")이나 파일이 적은 값("file")에 있는지
+     * - wrong: 어느 값에도 맞지 않는 토큰이 있는지
+     * - none: 토큰이 하나도 없는지
+     * - garbled: 회차·봉인 값·토큰 칸 가운데 읽을 수 없거나 틀린 것이 있는지
+     */
+    const readSeal = async (file: PublicSealFile) => {
+      const own =
+        typeof file.digest === "string" && /^[0-9a-f]{64}$/i.test(file.digest)
+          ? file.digest.toLowerCase()
+          : null;
+      const same = own === null ? null : own === digest;
+      const {
+        times: [byRecord = [], byFile = []],
+        wrong,
+        unreadable,
+      } = await readTsaTokens(
+        file.log,
+        own === null || same ? [digest] : [digest, own],
+        options.tsaAuthorities,
       );
+      const had = timely(byRecord);
+      if (had && premature) excused = true;
+      const proof =
+        had && !premature
+          ? ("record" as const)
+          : timely(byFile)
+            ? ("file" as const)
+            : null;
+      return {
+        same,
+        proof,
+        wrong,
+        none: !wrong && !unreadable && byRecord.length + byFile.length === 0,
+        garbled: own === null || file.round !== record.round || unreadable,
+      };
+    };
+    /** 앵커 저장소 사본 하나를 읽고, 주의에 적을 것을 표시한다 */
+    const readAnchored = async (file: PublicSealFile) => {
+      const { same, proof, wrong, none, garbled } = await readSeal(file);
+      if (garbled) malformed = true;
+      if (same === false) copyDiffers = true;
+      else if (wrong) wrongStamp = true;
+      // 서버는 토큰을 받은 뒤에만 사본을 올린다
+      else if (none) noStamp = true;
+      return proof;
+    };
+    /** 앵커 저장소 사본의 실패 한 줄. 직접 열어 볼 수 있게 자리를 적는다 */
+    const hide = (proof: "record" | "file", where: string) => {
+      hidden.push(
+        `${record.round}회: ${
+          proof === "record"
+            ? "결과 결정 전에 봉인 증거(시각 인증)가 있었는데 무효로 닫혔습니다"
+            : "결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다"
+        }(앵커 저장소 ${where}).`,
+      );
+      caught = true;
+    };
     let caught = false;
-    if (options.earlySeals)
-      for (const file of await options.earlySeals(record.round)) {
-        if (file === UNKNOWN) missed = true;
-        else if (file === MALFORMED) malformed = true;
-        else if (await provesEarly(file)) {
-          hide();
+    // 받아 둔 파일은 누구나 만들 수 있어, 기록의 봉인 값에 맞는 토큰만 증거로 본다
+    for (const file of (await options.earlySeals?.(record.round)) ?? []) {
+      if (file === UNKNOWN) missed = true;
+      else if (file === MALFORMED) keptMalformed = true;
+      else {
+        const { same, proof, garbled } = await readSeal(file);
+        if (proof === "record") {
+          // 무효를 공개한 뒤 관측 전까지는 남도 같은 봉인 값으로 토큰을 받을 수 있어, 누가 받았는지 말하지 않는다
+          hidden.push(
+            `${record.round}회: 결과 결정 전에 찍힌 맞는 시각 인증이 있는데 무효로 닫혔습니다.`,
+          );
           caught = true;
           break;
         }
+        if (garbled) keptMalformed = true;
+        if (same === false) keptDiffers = true;
+      }
+    }
+    // 앵커 저장소의 사본은 우주국만 올린다
+    if (!caught)
+      for (const { where, file } of (await options.anchorCopies?.(
+        record.round,
+      )) ?? []) {
+        if (file === UNKNOWN) missed = true;
+        else if (file === MALFORMED) malformed = true;
+        else {
+          const proof = await readAnchored(file);
+          // 정식 회차의 사본은 올린 시각을 알아야 견준 결과를 실패로 볼 수 있다(아래 증인)
+          if (proof === "record" || (proof && !live)) {
+            hide(proof, where);
+            break;
+          }
+        }
       }
     // 정식 회차(docs/36 11-51): main 사본은 커밋 시각이 기한 안일 때만 「제때 올린 사본」이다
-    if (
-      !caught &&
-      options.witness &&
-      requiresEarlySeal(schedule, record.round)
-    ) {
+    if (!caught && options.witness && live) {
       const text = await options.witness.copy(record.round);
       if (text === UNKNOWN) missed = true;
       const file =
         typeof text === "string" && text !== UNKNOWN
-          ? parseSealFile(text, record.round)
+          ? readSealEvidence(text)
           : null;
       if (text !== UNKNOWN && text !== null && !file) malformed = true;
-      if (file && (await provesEarly(file))) {
-        const commit = await options.witness.commit(record.round);
-        if (commit === UNKNOWN || commit === null) unsure.push(record.round);
-        else if (commit.date <= earlySealDeadline(schedule, record.round))
-          hide();
-        else lateCopies.push(record.round);
+      if (file) {
+        const proof = await readAnchored(file);
+        if (proof) {
+          const commit = await options.witness.commit(record.round);
+          if (commit === UNKNOWN || commit === null) unsure.push(record.round);
+          else if (commit.date <= earlySealDeadline(schedule, record.round))
+            hide(proof, options.witness.where(record.round));
+          else lateCopies.push(record.round);
+        }
       }
     }
-    if (missed) uncopied.push(record.round);
-    if (malformed) misshapen.push(record.round);
+    // 실패로 적은 회차는 같은 파일을 주의에 거듭 적지 않는다
+    if (!caught) {
+      if (missed) uncopied.push(record.round);
+      if (malformed) misshapen.push(record.round);
+      if (keptMalformed) keptMisshapen.push(record.round);
+      if (excused) alsoTimely.push(record.round);
+      if (wrongStamp) misstamped.push(record.round);
+      if (noStamp) unstamped.push(record.round);
+      if (copyDiffers) differing.push(record.round);
+      if (keptDiffers) keptDiffering.push(record.round);
+    }
     if (options.beacon) {
       const beacon = await options.beacon(drandRound);
       if (!beacon) {
@@ -1062,17 +1158,17 @@ export async function voidRoundsItem(
         );
     }
   }
-  if (hidden.length > 0) return item("fail", hidden.join(" / "));
   const rounds = voids.map((v) => v.record.round);
   const live = rounds.filter((n) => phaseOf(schedule, n) !== "trial");
   const list = (label: string, found: number[]) =>
     found.length > 0 ? [`${label}: ${roundList(found)}`] : [];
   return item(
-    "warn",
+    hidden.length > 0 ? "fail" : "warn",
     [
+      ...hidden,
       ...prized,
       // 무효 회차는 이 항목이 알리는 것이라 줄이지 않고 모두 적는다
-      `${rounds.length}회: ${rounds.join(", ")}${live.length > 0 ? ` · 정식 단계 ${live.length}회: ${live.join(", ")}` : ""}`,
+      `무효 ${rounds.length}회: ${rounds.join(", ")}${live.length > 0 ? ` · 정식 단계 ${live.length}회: ${live.join(", ")}` : ""}`,
       ...list("있었을 결과를 계산하지 못한 회차(drand를 받지 못함)", unknown),
       ...list("관측 전 사본이 기한보다 늦게 올라 규칙대로 무효", lateCopies),
       ...list(
@@ -1080,7 +1176,13 @@ export async function voidRoundsItem(
         unsure,
       ),
       ...list("관측 전 사본을 받지 못한 무효 회차", uncopied),
+      ...list("제때 찍힌 시각 인증도 있는 무효 회차", alsoTimely),
       ...list("관측 전 사본의 모양이 맞지 않는 무효 회차", misshapen),
+      ...list("관측 전 사본의 시각 인증이 맞지 않는 무효 회차", misstamped),
+      ...list("관측 전 사본에 시각 인증이 없는 무효 회차", unstamped),
+      ...list("관측 전 사본이 기록과 다른 무효 회차", differing),
+      ...list("받아 둔 봉인 파일의 모양이 맞지 않는 무효 회차", keptMisshapen),
+      ...list("받아 둔 봉인 파일이 기록과 다른 무효 회차", keptDiffering),
     ].join(" / "),
   );
 }

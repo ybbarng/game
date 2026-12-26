@@ -79,6 +79,9 @@ class FakeWitness implements GitHubWitness {
   commits = new Map<number, EarlySealCommit | null | Unknown>();
   pushes = new Map<string, number | null | Unknown>();
   rewritten: RepoActivity[] | Unknown = [];
+  where(round: number) {
+    return `main/early-seals/${round}.json`;
+  }
   async copy(round: number) {
     return this.copies.get(round) ?? null;
   }
@@ -313,6 +316,332 @@ describe("정식 무효 회차(무효 회차 항목)", () => {
   });
 });
 
+describe("봉인 파일을 기록과 견준 결과(시험 2회차, 정식 3회차)", () => {
+  const tsa = new FakeTsa("tsa-a", () => closesOf(2) + 10);
+  const drandAt = (round: number) =>
+    drandTime(drandRoundForClose(closesOf(round)));
+  /** 검사가 믿지 않는 기관 */
+  const stranger = new FakeTsa("tsa-x", () => closesOf(2) + 10);
+  /** 틀림: 다른 회차의 봉인 값에 찍은 토큰, 남: 믿지 않는 기관이 찍고 이름만 맞게 적은 토큰, 깨짐: base64가 아닌 글 */
+  type Token = "제때" | "늦음" | "마감 전" | "틀림" | "남" | "깨짐";
+  /** 봉인 값과 토큰을 정한 봉인 파일. 봉인 값이 다른 파일은 목록이 다른 같은 회차의 것이다 */
+  const fileOf = (
+    round: number,
+    same: boolean,
+    token: "없음" | Token | Token[],
+  ): PublicSealFile => {
+    const digest = sealDigest({ ...record(round), count: same ? 0 : 1 });
+    const tokens = token === "없음" ? [] : [token].flat();
+    const timeOf = (t: Token) =>
+      ({ 늦음: drandAt(round) + 1, "마감 전": closesOf(round) - 1 })[
+        t as string
+      ] ?? closesOf(round) + 10;
+    return {
+      round,
+      digest: toHex(digest),
+      loggedAt: Math.min(...tokens.map(timeOf)),
+      log:
+        token === "없음"
+          ? null
+          : {
+              kind: "tsa",
+              tokens: tokens.map((t) => {
+                const stamped = t === "틀림" ? sealDigest(record(9)) : digest;
+                const by = t === "남" ? stranger : tsa;
+                const bytes = by.stamp(sealImprint(stamped), timeOf(t));
+                return {
+                  tsa: "tsa-a",
+                  genTime: timeOf(t),
+                  token:
+                    t === "깨짐" ? "%" : btoa(String.fromCharCode(...bytes)),
+                };
+              }),
+            },
+    };
+  };
+  type Place = "앵커 사본" | "받아 둔 파일";
+  const judge = async (
+    round: number,
+    place: Place,
+    file: PublicSealFile,
+    committed: EarlySealCommit | Unknown | null = {
+      sha: "c",
+      date: closesOf(round) + 20,
+    },
+    rootLoggedAt?: number,
+  ) => {
+    const w = new FakeWitness();
+    const anchor = place === "앵커 사본";
+    if (anchor && round === 3) {
+      w.copies.set(3, text(file));
+      w.commits.set(3, committed);
+    }
+    const records = [1, 2, 3].map((r) => ({
+      ...record(r, r === round),
+      ...(rootLoggedAt !== undefined && r === round ? { rootLoggedAt } : {}),
+    }));
+    const { status, detail } = await voidRoundsItem(
+      records,
+      [[], [], []],
+      SCHEDULE,
+      {
+        witness: w,
+        tsaAuthorities: [tsa.authority],
+        ...(anchor && round === 2
+          ? { anchorCopies: async () => [{ where: "trial/2.json", file }] }
+          : {}),
+        ...(anchor ? {} : { earlySeals: async () => [file] }),
+      },
+    );
+    return [status, detail];
+  };
+  const head = (round: number) =>
+    round === 3 ? "무효 1회: 3 · 정식 단계 1회: 3" : "무효 1회: 2";
+  const whereOf = (round: number) =>
+    round === 3 ? "main/early-seals/3.json" : "trial/2.json";
+
+  describe.each([2, 3])("무효로 닫힌 %i회차", (round) => {
+    it.each([
+      [true, "제때", "fail", "had"],
+      [true, "없음", "warn", "unstamped"],
+      [true, [], "warn", "unstamped"],
+      [true, "틀림", "warn", "misstamped"],
+      [true, "남", "warn", "misstamped"],
+      [true, "늦음", "warn", ""],
+      [true, "마감 전", "warn", ""],
+      [true, ["틀림", "제때"], "fail", "had"],
+      [true, ["깨짐", "제때"], "fail", "had"],
+      [true, ["마감 전", "제때"], "fail", "had"],
+      [true, ["늦음", "제때"], "fail", "had"],
+      [true, ["깨짐", "틀림", "늦음"], "warn", "garbled"],
+      [false, "제때", "fail", "differs"],
+      [false, "없음", "warn", "listed"],
+      [false, "틀림", "warn", "listed"],
+      [false, "남", "warn", "listed"],
+      [false, "늦음", "warn", "listed"],
+      [false, ["틀림", "제때"], "fail", "differs"],
+      [false, ["마감 전", "제때"], "fail", "differs"],
+    ] as [boolean, "없음" | Token | Token[], string, string][])(
+      "앵커 사본, 봉인 값 같음 %s, 토큰 %s이면 %s",
+      async (same, token, status, why) => {
+        const detail = {
+          had: `${round}회: 결과 결정 전에 봉인 증거(시각 인증)가 있었는데 무효로 닫혔습니다(앵커 저장소 ${whereOf(round)}). / ${head(round)}`,
+          differs: `${round}회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 ${whereOf(round)}). / ${head(round)}`,
+          listed: `${head(round)} / 관측 전 사본이 기록과 다른 무효 회차: ${round}`,
+          unstamped: `${head(round)} / 관측 전 사본에 시각 인증이 없는 무효 회차: ${round}`,
+          misstamped: `${head(round)} / 관측 전 사본의 시각 인증이 맞지 않는 무효 회차: ${round}`,
+          garbled: `${head(round)} / 관측 전 사본의 모양이 맞지 않는 무효 회차: ${round} / 관측 전 사본의 시각 인증이 맞지 않는 무효 회차: ${round}`,
+          "": head(round),
+        }[why];
+        expect(
+          await judge(round, "앵커 사본", fileOf(round, same, token)),
+        ).toEqual([status, detail]);
+      },
+    );
+
+    it.each([
+      [true, "제때", "fail", "had"],
+      [true, "없음", "warn", ""],
+      [true, "틀림", "warn", ""],
+      [true, "남", "warn", ""],
+      [true, "깨짐", "warn", "garbled"],
+      [true, "늦음", "warn", ""],
+      [true, ["틀림", "제때"], "fail", "had"],
+      [true, ["깨짐", "제때"], "fail", "had"],
+      [false, "제때", "warn", "listed"],
+      [false, "없음", "warn", "listed"],
+      [false, "틀림", "warn", "listed"],
+      [false, "늦음", "warn", "listed"],
+    ] as [boolean, "없음" | Token | Token[], string, string][])(
+      "받아 둔 파일, 봉인 값 같음 %s, 토큰 %s이면 %s",
+      async (same, token, status, why) => {
+        const detail = {
+          had: `${round}회: 결과 결정 전에 찍힌 맞는 시각 인증이 있는데 무효로 닫혔습니다. / ${head(round)}`,
+          garbled: `${head(round)} / 받아 둔 봉인 파일의 모양이 맞지 않는 무효 회차: ${round}`,
+          listed: `${head(round)} / 받아 둔 봉인 파일이 기록과 다른 무효 회차: ${round}`,
+          "": head(round),
+        }[why];
+        expect(
+          await judge(round, "받아 둔 파일", fileOf(round, same, token)),
+        ).toEqual([status, detail]);
+      },
+    );
+
+    const had = "무효로 닫혔습니다";
+    it("적힌 봉인 값·회차·기관·시각을 바꾼 사본도 토큰이 기록의 봉인 값에 맞고 제때면 실패", async () => {
+      const file = fileOf(round, true, "제때");
+      const { tokens } = file.log as TsaProof;
+      const relabeled = tokens.map((t) => ({ ...t, tsa: "x", genTime: 0 }));
+      for (const changed of [
+        { digest: fileOf(round, false, "없음").digest },
+        { digest: "모름" },
+        { digest: file.digest.toUpperCase() },
+        { round: 9 },
+        { log: { kind: "tsa", tokens: relabeled } },
+      ]) {
+        const copy = { ...file, ...changed } as PublicSealFile;
+        for (const place of ["앵커 사본", "받아 둔 파일"] as const) {
+          const [status, detail] = await judge(round, place, copy);
+          expect(
+            [status, detail?.includes(had)],
+            JSON.stringify(changed),
+          ).toEqual(["fail", true]);
+        }
+      }
+    });
+
+    it("적힌 회차나 봉인 값을 읽을 수 없고 제때 토큰도 없으면 모양이 맞지 않다고, 대문자 봉인 값은 같은 값으로 본다", async () => {
+      const file = fileOf(round, true, "늦음");
+      const garbled = `${head(round)} / 관측 전 사본의 모양이 맞지 않는 무효 회차: ${round}`;
+      for (const [changed, detail] of [
+        [{ round: 9 }, garbled],
+        [{ digest: "모름" }, garbled],
+        [{ log: { kind: "tsa", tokens: "없음" } }, garbled],
+        [{ digest: file.digest.toUpperCase() }, head(round)],
+      ] as const)
+        expect(
+          await judge(round, "앵커 사본", { ...file, ...changed }),
+        ).toEqual(["warn", detail]);
+    });
+
+    it("기록에 마감 전 봉인 시각이 있으면 제때 토큰이 더 있어도 규칙대로 무효라 주의에 적는다", async () => {
+      const early = closesOf(round) - 1;
+      const both = fileOf(round, true, ["제때", "마감 전"]);
+      for (const place of ["앵커 사본", "받아 둔 파일"] as const)
+        expect(await judge(round, place, both, undefined, early)).toEqual([
+          "warn",
+          `${head(round)} / 제때 찍힌 시각 인증도 있는 무효 회차: ${round}`,
+        ]);
+      // 봉인 값이 다른 앵커 사본은 기록의 봉인 시각과 상관없이 실패다
+      const other = fileOf(round, false, ["마감 전", "제때"]);
+      const [status] = await judge(round, "앵커 사본", other, undefined, early);
+      expect(status).toBe("fail");
+      // 기록에 결과 뒤 봉인 시각이 있으면 제때 토큰이 증거다
+      for (const place of ["앵커 사본", "받아 둔 파일"] as const) {
+        const late = drandAt(round) + 1;
+        const file = fileOf(round, true, ["늦음", "제때"]);
+        const [found] = await judge(round, place, file, undefined, late);
+        expect(found).toBe("fail");
+      }
+    });
+  });
+
+  it("무효 회차만 보고, 함께 있는 유효 회차의 다른 사본은 보지 않는다", async () => {
+    const asked: number[] = [];
+    const copyOf = (round: number) => {
+      asked.push(round);
+      return fileOf(round, false, "제때");
+    };
+    const { detail } = await voidRoundsItem(
+      [record(1), record(2, true)],
+      [[], []],
+      SCHEDULE,
+      {
+        tsaAuthorities: [tsa.authority],
+        anchorCopies: async (round) => [
+          { where: `trial/${round}.json`, file: copyOf(round) },
+        ],
+        earlySeals: async (round) => [copyOf(round)],
+      },
+    );
+    expect(asked).toEqual([2, 2]);
+    expect(detail).toBe(
+      "2회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 trial/2.json). / 무효 1회: 2",
+    );
+  });
+
+  it("실패한 회차가 있어도 다른 무효 회차의 주의를 이어 적는다", async () => {
+    const { status, detail } = await voidRoundsItem(
+      [record(1, true), record(2, true)],
+      [[], []],
+      SCHEDULE,
+      {
+        tsaAuthorities: [tsa.authority],
+        anchorCopies: async (round) => [
+          {
+            where: `trial/${round}.json`,
+            file: fileOf(round, false, round === 1 ? "제때" : "없음"),
+          },
+        ],
+      },
+    );
+    expect([status, detail]).toEqual([
+      "fail",
+      "1회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 trial/1.json). / 무효 2회: 1, 2 / 관측 전 사본이 기록과 다른 무효 회차: 2",
+    ]);
+  });
+
+  it("main 사본에 토큰이 없어도 trial 사본의 제때 토큰을 본다", async () => {
+    const { status, detail } = await voidRoundsItem(
+      [record(1), record(2, true)],
+      [[], []],
+      SCHEDULE,
+      {
+        tsaAuthorities: [tsa.authority],
+        anchorCopies: async () => [
+          { where: "main/2.json", file: fileOf(2, true, "없음") },
+          { where: "trial/2.json", file: fileOf(2, false, "제때") },
+        ],
+      },
+    );
+    expect(status).toBe("fail");
+    expect(detail).toContain("(앵커 저장소 trial/2.json)");
+  });
+
+  it("유효로 닫힌 정식 회차는 사본의 토큰과 상관없이 봉인 파일과 다르면 실패", async () => {
+    const kept = fileOf(3, true, "제때");
+    const status = async (copy: PublicSealFile) => {
+      const w = new FakeWitness();
+      w.timely(record(3), copy);
+      const [item] = await earlySealItems([record(3)], [kept], SCHEDULE, {
+        witness: w,
+        scope: "all",
+        now: NOW,
+      });
+      return item.status;
+    };
+    expect(await status(kept)).toBe("pass");
+    for (const token of ["제때", "없음", "틀림", "늦음"] as const)
+      expect(await status(fileOf(3, false, token))).toBe("fail");
+  });
+
+  it("정식 회차의 다른 사본은 올린 시각이 늦었거나 확인하지 못했으면 실패가 아니라 둘 다 적는다", async () => {
+    const file = fileOf(3, false, "제때");
+    const differs = "관측 전 사본이 기록과 다른 무효 회차: 3";
+    const late = { sha: "c", date: deadlineOf(3) + 1 };
+    expect(await judge(3, "앵커 사본", file, late)).toEqual([
+      "warn",
+      `${head(3)} / 관측 전 사본이 기한보다 늦게 올라 규칙대로 무효: 3 / ${differs}`,
+    ]);
+    for (const unknown of [UNKNOWN, null])
+      expect(await judge(3, "앵커 사본", file, unknown)).toEqual([
+        "warn",
+        `${head(3)} / 관측 전 사본이 있으나 올린 시각을 확인하지 못한 무효 회차: 3 / ${differs}`,
+      ]);
+    // 마감 전 토큰이 함께 있어도, 봉인 값이 같아도 늦게 올린 사본은 실패가 아니다
+    expect(
+      await judge(3, "앵커 사본", fileOf(3, true, ["마감 전", "제때"]), late),
+    ).toEqual([
+      "warn",
+      `${head(3)} / 관측 전 사본이 기한보다 늦게 올라 규칙대로 무효: 3`,
+    ]);
+    // 커밋 시각을 묻지 않는 검사(증인 없음)
+    const unwitnessed = await voidRoundsItem(
+      [record(3, true)],
+      [[]],
+      SCHEDULE,
+      {
+        tsaAuthorities: [tsa.authority],
+        anchorCopies: async () => [{ where: whereOf(3), file }],
+      },
+    );
+    expect([unwitnessed.status, unwitnessed.detail]).toEqual([
+      "warn",
+      `${head(3)} / ${differs}`,
+    ]);
+  });
+});
+
 describe("GitHub 증인(githubWitness)", () => {
   const LEDGER = "0123456789abcdef";
   const REPO = "ybbarng/stardraw-ledger";
@@ -391,6 +720,7 @@ describe("GitHub 증인(githubWitness)", () => {
       token: "t",
     });
     expect(await w.copy(7)).toBe("사본");
+    expect(w.where(7)).toBe(`main/${earlySealPath(LEDGER, 7)}`);
     expect(await w.copy(8)).toBeNull();
     const commit = await w.commit(7);
     expect(commit).toEqual({
