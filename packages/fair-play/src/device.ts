@@ -348,6 +348,40 @@ export interface OpenShuffle {
 /** 바꾸기 증명(`cproof`)이 증명하는 단계 */
 const CONVERT_PROOF_STAGE = { round: 1, stage: "convert" } as const;
 
+/** 판이 시작되기 전에 먼저 온 메시지 */
+interface EarlyWire {
+  message: Exclude<FairWire, { k: "keys" }>;
+  from: number;
+  told: boolean;
+}
+/** 시작하기 전 메시지를 맡아 두는 판의 수. 정직한 방에서는 다음 판 하나다 */
+const EARLY_DEALS = 4;
+/** 판을 시작하기 전에 맡아 두는 섞은 덱의 가장 큰 장수. 가장 큰 덱(원카드 54장)보다 넉넉하다 */
+const MAX_EARLY_DECK = 128;
+
+const fitsDeck = (deck: unknown): boolean =>
+  Array.isArray(deck) && deck.length <= MAX_EARLY_DECK;
+
+/** 섞기 증명 메시지가 싣는 칸 */
+function sproofPart(m: Extract<FairWire, { k: "sproof" }>): string {
+  if (m.commit) return "commit";
+  if (m.nonce) return "nonce";
+  return m.answers ? "answers" : "";
+}
+
+/** 맡아 둔 것 가운데 같은 자리를 차지하는 것: 같은 판·꼴·보낸 사람·단계, 섞기 증명은 같은 칸, 넘기기는 같은 받는 사람 */
+function earlyKey({ message: m, from, told }: EarlyWire): string {
+  const part =
+    m.k === "chain"
+      ? [m.round, m.stage, m.index]
+      : m.k === "sproof"
+        ? [m.round, m.stage, sproofPart(m)]
+        : m.k === "handover"
+          ? [m.to, m.proofs ? "proofs" : ""]
+          : [];
+  return JSON.stringify([m.deal, m.k, from, told, ...part]);
+}
+
 /** 다시 잠그는 단계에서 푸는 섞기 열쇠(그 단계의 V를 낸다) */
 const RELOCK_PASSES: Partial<Record<Stage, readonly string[]>> = {
   relock: ["shuffle"],
@@ -1120,7 +1154,7 @@ export class FairDevice {
       // 넘기는 열쇠는 주는 사람이 직접 보낸다. 방장은 적어 두지도 다시 전하지도 않는다.
       if (relayed && from !== 0) return;
       // 새로고침한 받는 사람이 그 판을 되살리기 전에 왔다. 준 사람은 내 연결이 바뀌면 다시 보내지 않으니 맡아 둔다.
-      if (!ctx) this.early.push({ message, from, told: false });
+      if (!ctx) this.holdEarly({ message, from, told: false });
       else this.receiveHandover(message, from);
       return;
     }
@@ -1136,7 +1170,7 @@ export class FairDevice {
       message.k === "cproof" ? CONVERT_PROOF_STAGE : message;
     if (!ctx || round > ctx.round) {
       // 시작 명령이나 다시 나누기 명령보다 먼저 온 사슬 결과와 증명은 잠시 맡아 둔다. 그 단계를 하지 않는 판이면 쓰지 않는다.
-      this.early.push({ message, from, told });
+      if (round === 0 || round === 1) this.holdEarly({ message, from, told });
       return;
     }
     // 하지 않는 단계나 이 판에 없는 사람의 것을 적어 두면, 나중에 증명을 끝내지 않은 기기를 잘못 가린다.
@@ -1154,11 +1188,22 @@ export class FairDevice {
     );
   }
 
-  private early: {
-    message: Exclude<FairWire, { k: "keys" }>;
-    from: number;
-    told: boolean;
-  }[] = [];
+  private early: EarlyWire[] = [];
+
+  /**
+   * 먼저 온 것을 맡아 둔다. 같은 사람이 같은 단계에 보낸 같은 꼴의 메시지는 처음 것 하나만 두고, 맡아 두는 판은
+   * `EARLY_DEALS`개까지다. 섞은 덱은 가장 큰 덱의 장수까지만 맡는다
+   */
+  private holdEarly(item: EarlyWire): void {
+    const { message } = item;
+    if (message.k === "chain" && !fitsDeck(message.deck)) return;
+    const deals = new Set(this.early.map((e) => e.message.deal));
+    if (!deals.has(message.deal) && deals.size >= EARLY_DEALS) return;
+    // 판이 시작된 뒤에 왔어도 같은 사람이 같은 길로 다시 보낸 것은 처음 것만 쓴다
+    const key = earlyKey(item);
+    if (this.early.some((e) => earlyKey(e) === key)) return;
+    this.early.push(item);
+  }
 
   /** 이 판이 시작되거나 다시 나누기를 시작하면 맡아 둔 것을 다시 넣는다 */
   private replayEarly(deal: number): void {
@@ -1386,6 +1431,19 @@ export class FairDevice {
         "섞기 차례가 아닌 사람이 섞은 덱을 보냈어요.",
         told ? null : from,
       );
+      return;
+    }
+    // 처음 섞기는 처음 덱, 다시 나누기는 정해진 자리 수와 장수가 같아야 한다. 방장이 전한 것이면 누가 바꿨는지 몰라 쓰지만
+    // 않는다.
+    const size = message.round === 0 ? ctx.initial.length : ctx.pool?.length;
+    if (!Array.isArray(message.deck) || message.deck.length !== size) {
+      if (!told)
+        this.emit(
+          "problem",
+          ctx.id,
+          "섞은 덱의 장수가 정해진 것과 달라요.",
+          from,
+        );
       return;
     }
     const key = `${message.round}:${message.stage}:${message.index}`;
