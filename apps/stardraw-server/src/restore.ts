@@ -21,6 +21,7 @@ import {
   loadPublicLedger,
   type PowParams,
   type PublicLedger,
+  parseAnchorFile,
   parseGenesisAnchorFile,
   recordHash,
   STARDRAW_ANCHOR_REPO,
@@ -57,6 +58,8 @@ export interface RestoreOptions {
   fetch?: typeof fetch;
   /** 시험만 바꿔 끼운다(기본은 quicknet BLS 확인) */
   beaconVerifier?: BeaconVerifier;
+  /** 시험만 바꿔 끼운다(기본은 `AbortSignal.timeout`) */
+  timeout?: (ms: number) => AbortSignal;
   log?: (message: string) => void;
 }
 
@@ -178,6 +181,9 @@ export async function restoreFromAnchor(
   checkShape(ledger);
   const ledgerHex = toHex(genesisHash(ledger.genesis)).slice(0, 16);
 
+  // 공개 장부 폴더가 원본이면 아래에서 자기와 견주게 되므로, 앵커 저장소와도 견준다
+  if (!source.anchored) await compareWithAnchor(o, ledger, ledgerHex, log);
+
   // 원본보다 앞선 장부가 있으면 그것을 써야 한다(같은 회차를 다른 내용으로 다시 닫지 않게)
   const served = readHead(o.ledgerDir);
   // 앵커와 어긋난 채 이어 간 서버의 폴더는 원본이 아니다. 겹치는 마지막 회차의 기록으로 가른다
@@ -185,6 +191,10 @@ export async function restoreFromAnchor(
     const last = Math.min(served.rounds, n);
     const record = ledger.records[last - 1];
     const hash = servedRecordHash(o.ledgerDir, last);
+    if (!hash)
+      log(
+        `공개 장부 폴더(${o.ledgerDir})의 ${last}회차 기록을 읽지 못해 원본과 같은지 확인하지 못했다`,
+      );
     if (record && hash && hash !== toHex(recordHash(record)))
       throw new Error(
         `공개 장부 폴더(${o.ledgerDir})의 ${last}회차 기록이 원본과 다르다. 앵커가 어긋나 멈춘 서버의 폴더면 원본으로 쓰지 않는다. deploy/stardraw/README.md 「백업과 되살리기」의 되살리기 4번대로 DB와 함께 옆으로 옮기고 다시 한다`,
@@ -232,6 +242,67 @@ export async function restoreFromAnchor(
       rmSync(`${o.out}${suffix}`, { force: true });
     throw err;
   }
+}
+
+/** 앵커의 마지막 회차를 읽는 시간 상한(ms). 요청마다 따로 잰다 */
+const ANCHOR_TIMEOUT_MS = 15_000;
+
+/** 앵커 저장소에 남은 마지막 회차와 그 기록 해시 */
+async function lastAnchor(
+  o: RestoreOptions,
+): Promise<{ ledger: string; round: number; record: string }> {
+  const inner = o.fetch ?? ((...args) => fetch(...args));
+  const timeout = o.timeout ?? ((ms) => AbortSignal.timeout(ms));
+  const fetchFn: typeof fetch = (input, init) =>
+    inner(input, { ...init, signal: timeout(ANCHOR_TIMEOUT_MS) });
+  const repo = o.repo ?? STARDRAW_ANCHOR_REPO;
+  const { ledger, branch, head } = await findGitHubLedger({
+    repo,
+    fetch: fetchFn,
+  });
+  const path = anchorPath(ledger, head.rounds);
+  const res = await fetchFn(
+    `https://raw.githubusercontent.com/${repo}/${branch}/${path}`,
+    { cache: "no-store" },
+  );
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  const anchor = parseAnchorFile(await res.text());
+  if (!anchor) throw new Error(`${path}의 모양이 맞지 않는다`);
+  return { ledger, round: head.rounds, record: anchor.record };
+}
+
+/**
+ * 원본으로 준 공개 장부 폴더를 앵커의 마지막 회차와 견준다(docs/36 11-83). 앵커와 어긋난 채 이어 간 서버의 폴더면 거절한다.
+ * 앵커를 읽지 못하면 알리기만 한다(GitHub 장애 때 복구가 막히지 않게)
+ */
+async function compareWithAnchor(
+  o: RestoreOptions,
+  ledger: PublicLedger,
+  ledgerHex: string,
+  log: (message: string) => void,
+): Promise<void> {
+  let anchor: Awaited<ReturnType<typeof lastAnchor>>;
+  try {
+    anchor = await lastAnchor(o);
+  } catch (err) {
+    log(
+      `앵커를 읽지 못해 이 폴더가 앵커와 맞는지 확인하지 못했다: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return;
+  }
+  if (anchor.ledger !== ledgerHex)
+    throw new Error(
+      `앵커 저장소의 장부(${anchor.ledger})와 이 폴더의 장부(${ledgerHex})가 다르다. 새 장부를 만든 서버의 폴더면 원본으로 쓰지 않는다`,
+    );
+  const record = ledger.records[anchor.round - 1];
+  if (!record)
+    throw new Error(
+      `앵커 저장소가 ${anchor.round}회차까지로 이 폴더(${ledger.records.length}회차)보다 앞선다. 앵커 저장소를 원본으로 쓴다`,
+    );
+  if (toHex(recordHash(record)) !== anchor.record)
+    throw new Error(
+      `이 폴더의 ${anchor.round}회차 기록이 앵커와 다르다. 앵커가 어긋나 멈춘 서버의 폴더면 원본으로 쓰지 않는다. deploy/stardraw/README.md 「백업과 되살리기」의 되살리기 4번대로 한다`,
+    );
 }
 
 /** 회차·봉인 파일이 서로 맞는지(검사기가 보지 않는 봉인 파일 쪽) */
