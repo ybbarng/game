@@ -113,8 +113,13 @@ export function reviveWrong(puzzle: RevivePuzzle, name: string): string | null {
       : `백이 ${name}에 막으면 ${topic(x)} 그대로 금지예요.`;
   const choice = puzzle.choices.find((c) => c.at === name);
   if (!choice?.fate) return null;
-  if (choice.fate === "quiet")
-    return `${name}에 두면 셋도 사도 생기지 않아, 백이 먼저 ${obj(x)} 차지해요.`;
+  if (choice.fate === "quiet") {
+    const board = reviveStart(puzzle).board;
+    board[pointAt(name)] = 1;
+    return forbiddenReason(board, pointAt(x), 1, "renju") === null
+      ? `${name}에 두면 ${x}의 금지는 풀리지만, 셋도 사도 생기지 않아 백이 먼저 ${obj(x)} 차지해요.`
+      : `${name}에 두면 셋도 사도 생기지 않아, 백이 먼저 ${obj(x)} 차지해요.`;
+  }
   if (choice.fate === "taken")
     return `${name}에 두면 사가 되지만, 백이 막을 자리가 바로 ${x}예요.`;
   return `${name}에 두면 ${subj(choice.made ?? "")} 되지만, 백이 막은 뒤에도 ${topic(x)} 금지예요.`;
@@ -129,15 +134,17 @@ function releaseText(
 ): string[] {
   const { release, target: x } = puzzle;
   const line = lineText(release.line);
-  return release.kind === "six"
-    ? [
-        `${line} 줄은 ${release.spot}에 이으면 이제 여섯이 돼요. 여섯은 다섯이 아니라서 이 줄은 사가 아니에요.`,
-        `${x}에 두면 사가 하나만 생겨 4·4가 아니에요.`,
-      ]
-    : [
-        `${blocker} ${line}의 셋도 닫아요.`,
-        `${x}에 두면 열린 셋이 하나만 생겨 3·3이 아니에요.`,
-      ];
+  if (release.kind === "closed")
+    return [
+      `${blocker} ${line}의 셋도 닫아요.`,
+      `${x}에 두면 열린 셋이 하나만 생겨 3·3이 아니에요.`,
+    ];
+  return [
+    release.kind === "six"
+      ? `${line} 줄은 ${release.spot}에 이으면 이제 여섯이 돼요. 여섯은 다섯이 아니라서 이 줄은 사가 아니에요.`
+      : `${blocker} ${line} 줄이 다섯이 될 자리를 차지해요. 이제 이 줄은 사가 되지 않아요.`,
+    `${x}에 두면 사가 하나만 생겨 4·4가 아니에요.`,
+  ];
 }
 
 /** 푼 뒤 해설 */

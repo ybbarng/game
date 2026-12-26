@@ -120,9 +120,13 @@ function expectReleased(
     expect(was.fours[dir]).toEqual([release.spot]);
     expect(fourCount(now)).toBe(1);
     expect(now.fours[dir]).toBeUndefined();
-    const placed = withStone(after, target, BLACK);
-    expect(shapeAt(placed, release.spot).longest).toBe(6);
+    if (release.kind === "six") {
+      const placed = withStone(after, target, BLACK);
+      expect(shapeAt(placed, release.spot).longest).toBe(6);
+    } else expect(after[pointAt(release.spot)]).toBe(2);
   }
+  // 백이 막으면서 사를 만들면 흑은 풀린 자리에 둘 틈이 없다
+  expect(fivePoints(after, 2, "renju")).toEqual([]);
   expect(makesOpenFour(after, puzzle.open, target)).toBe(true);
 }
 
@@ -197,7 +201,7 @@ describe("백이 막은 뒤", () => {
       if (name === p.answer) expectReleased(board, after, p);
     }
     // 백이 막지 않고 넷으로 몰아 이기는 길이 있으면 해설이 그 첫 수를 말한다
-    const wins = winningFirstMoves(board, 2, 5, "renju").map(pointName);
+    const wins = winningFirstMoves(board, 2, "renju", 5).map(pointName);
     if (p.whiteWins === undefined) expect(wins).toEqual([]);
     else expect(wins).toContain(p.whiteWins);
   });
@@ -266,16 +270,23 @@ describe("문제는 가르치는 개념으로 풀린다", () => {
     }
   });
 
-  it("백이 받는 돌을 놓아 보지 않으면 백 돌로 풀리는 문제에서 풀리는 자리가 보이지 않는다", () => {
+  it("백이 받는 돌을 놓아 보지 않는 풀이는 백 돌로 풀리는 문제에서 정답을 찾지 못한다", () => {
     const closed = of("release").filter(([, p]) => p.release.kind === "closed");
     expect(closed.length).toBeGreaterThan(0);
     for (const [, p] of closed) {
       const { board } = reviveStart(p);
+      const freed = p.choices.filter(
+        (c) => reasonAt(withStone(board, c.at, BLACK), p.target) === null,
+      );
       expect(
-        p.choices.filter(
-          (c) => reasonAt(withStone(board, c.at, BLACK), p.target) === null,
+        chance(
+          p,
+          freed.map((c) => c.at),
         ),
-      ).toEqual([]);
+      ).toBe(0);
+      // 내 돌만으로 금지가 풀려도 백이 먼저 차지하는 보기는 해설이 둘 다 말한다
+      for (const c of freed.filter((f) => f.fate === "quiet"))
+        expect(reviveWrong(p, c.at)).toContain("금지는 풀리지만");
     }
   });
 
