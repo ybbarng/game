@@ -51,7 +51,7 @@ export type FairControl =
   /** 화투: 내 패를 다 열었다(고스톱 총통이면 그 넉 장을 먼저 공개했다). 방장은 모두 준비되면 판을 시작한다 */
   | { t: "fp"; k: "ready"; deal: number; from: number; shown?: number[] }
   /**
-   * 원카드: 더미가 바닥나 버린 더미(맨 위 빼고, 이미 모두가 본 카드)를 덱 조각 `segment`로 다시 섞는다
+   * 원카드: 더미가 바닥나 모두에게 열린 카드(맨 위를 뺀 버린 더미, 파산한 사람이 연 패)를 덱 조각 `segment`로 다시 섞는다
    * (`OnecardDeck.reshuffle`). `deal`은 새 조각의 기기 판 번호 `onecardDealId(round, segment)`이고 뒤따르는
    * `deck`의 `deal`도 이것이다. 다른 메시지처럼 `deal`이 있어야 방 코드가 판별로 기록을 정리할 때(방장
    * `fairDealOf`, 참가자 `rememberOwn`) 0번 판으로 잘못 모이지 않는다. 만들 때는 `onecardReshuffleMessage`,

@@ -56,8 +56,8 @@ import type { SeededTestRandom } from "./test-random";
  * - 처음 펼친 카드가 특수 카드면 엔진이 버린 더미 밑으로 보내고 더미 맨 위를 다시 편다. 방장은 판을 만들기 전에
  *   그 자리를 모두에게 연다(`deck`, to −1). 참가자는 앞서 열린 카드가 특수 카드일 때만 받아들인다.
  * - 더미에서 먹는 카드는 먹는 사람만 연다. 방장이 엔진을 한 걸음 미리 돌려 보고 몇 장을 누구에게 열지 알린다.
- * - 더미가 바닥나면 방장이 버린 더미(공개 정보)를 알리고(`reshuffle`) 모두 새 섞기 사슬을 시작한다. 엔진 행동
- *   `reshuffle`의 새 더미는 그 조각의 자리 표다(`withRefill`).
+ * - 더미가 바닥나면 방장이 다시 섞을 카드(버린 더미와 파산한 사람이 연 패)를 알리고(`reshuffle`) 모두 새 섞기 사슬을
+ *   시작한다. 엔진 행동 `reshuffle`의 새 더미는 그 조각의 자리 표다(`withRefill`).
  * - 게임이 끝나는 걸음 전에 모든 열쇠를 공개한다(남은 손패가 점수이고 끝 화면에 모두 보인다). 다 열리면
  *   진짜 카드로 기록을 다시 돌린다(`checkOnecardTable`).
  */
@@ -95,6 +95,13 @@ export interface OnecardTableSpec<
    * 넉넉히 보고, 정말 끝나는 행동이었는지는 게임 끝에 약속(`EndPromise`)으로 본다
    */
   endsNext(view: View): boolean;
+  /** 파산한 사람의 패를 다시 섞기에 넣는 게임. 그 패는 본인만 알아서 다시 섞기 전에 본인 기기가 연다 */
+  readonly bankruptHand?: {
+    /** 이 화면의 버린 더미 */
+    pile(view: View): readonly string[];
+    /** 이 화면이 내 패를 열 때면 파산하는 장 수, 아니면 null */
+    opensAt(rules: Rules, view: View): number | null;
+  };
   /** 덱(없으면 54장). 시험이 짧은 덱으로 다시 섞기를 일으킬 때 */
   readonly deckCards?: readonly Card[];
 }
@@ -186,6 +193,8 @@ abstract class OnecardSide<
   /** 게임이 끝났다(그만두기 포함) */
   protected over = false;
   private quitEarly = false;
+  /** 기다리는 조건들(`until`). 게임이 끝나면 다시 본다 */
+  private readonly probes = new Set<() => void>();
   /** 방장이 열쇠를 모두 달라고 했다. 내가 아직 내지 않았으면 내 열쇠도 기다리는 것으로 보인다 */
   protected asked = false;
   /** 판 끝에 덜 온 열쇠를 기다리면 화면에 알린다 */
@@ -255,8 +264,15 @@ abstract class OnecardSide<
   /** 모두 열기로 했는데 열쇠를 다 내지 않은 기기. 그만둔 게임은 기다리지 않는다 */
   private waitingFor(): number[] {
     if (this.halted || this.quitEarly) return [];
+    const folding = this.unopenedFolded();
+    if (folding.length > 0) return folding;
     if (!this.asked && !this.deck.rounds.get(ROUND)?.allRevealed) return [];
     return this.missing();
+  }
+
+  /** 다시 섞기에 넣을 파산한 사람의 패를 아직 열지 않은 기기(방장만 안다) */
+  protected unopenedFolded(): number[] {
+    return [];
   }
 
   /** 판이 다 열리지 않았으면 열쇠를 다 내지 않은 기기 */
@@ -309,6 +325,7 @@ abstract class OnecardSide<
     this.quitEarly = quit;
     this.updateBusy();
     this.keyWait.check();
+    for (const probe of [...this.probes]) probe();
   }
 
   private updateBusy(): void {
@@ -358,7 +375,9 @@ abstract class OnecardSide<
       const offCards = this.device.on("cards", probe);
       const offKeys = this.device.on("keys", probe);
       const prevStop = stop;
+      this.probes.add(probe);
       stop = () => {
+        this.probes.delete(probe);
         prevStop();
         offCards?.();
         offKeys?.();
@@ -399,6 +418,24 @@ abstract class OnecardSide<
       byDeal.set(at.deal, [...(byDeal.get(at.deal) ?? []), at.slot]);
     }
     for (const [deal, slots] of byDeal) this.device.reveal(deal, slots, "play");
+  }
+
+  /** 그 판 자리의 카드를 다 섞었나. 섞기 전에 먹은 자리는 아직 열 수 없다 */
+  protected isShuffled(global: number): boolean {
+    const at = this.deck.locate(ROUND, global);
+    const deck = at && this.device.ledger(at.deal)?.deck;
+    return at !== null && (deck?.length ?? 0) > at.slot;
+  }
+
+  /** 조건이 맞을 때까지 기다린다. 그 전에 게임이 끝나거나 판을 멈추면 false */
+  protected async untilOver(cond: () => boolean): Promise<boolean> {
+    return (await this.until(() => this.over || cond(), null)) && !this.over;
+  }
+
+  /** 파산한 손패를 연다. 방금 다시 섞은 더미에서 먹고 파산했으면 그 카드는 아직 섞는 중이라 기다렸다 연다 */
+  protected async openHand(globals: readonly number[]): Promise<void> {
+    if (await this.untilOver(() => globals.every((g) => this.isShuffled(g))))
+      this.revealSlots(globals);
   }
 
   /** 판 자리 하나가 모두에게(또는 이 기기에) 열렸나 */
@@ -607,15 +644,15 @@ export class OnecardHostTable<
     if (this.halted) return { ok: false, error: "판을 멈췄어요." };
     const state = this.hooks.state();
     let out = action;
-    // 다시 섞기: 버린 더미(맨 위 빼고, 모두 열린 카드)를 알리고 새 섞기 사슬을 시작한다.
+    // 다시 섞기: 파산한 사람의 패가 열리면 버린 더미(맨 위 빼고)와 함께 알리고 새 섞기 사슬을 시작한다.
     if (this.spec.isReshuffle(action)) {
       if (!this.spec.reshuffling(state))
         return { ok: false, error: "다시 섞을 때가 아니에요." };
       const segment = this.spec.reshufflesOf(state) + 1;
       if (this.deck.reshuffles(ROUND) < segment) {
-        const cards = [...this.spec.reshufflePool(this.public(state))];
-        if (cards.some((c) => slotOfToken(c) !== null))
-          return { ok: false, error: "다시 섞을 카드가 아직 열리지 않았어요." };
+        if (!(await this.foldedOpened(state)))
+          return { ok: false, error: "판을 멈췄어요." };
+        const cards = this.spec.reshufflePool(this.public(state));
         const message = onecardReshuffleMessage(
           ROUND,
           segment,
@@ -726,6 +763,41 @@ export class OnecardHostTable<
       break;
     }
     return { ok: true, action: out };
+  }
+
+  /** 다시 섞기에 넣으려고 열리기를 기다리는 파산한 사람의 패(판 자리) */
+  private folding: number[] = [];
+
+  protected override unopenedFolded(): number[] {
+    // 한 장이라도 아직 섞는 중이면 패를 열 수 없다. 섞을 차례인 사람을 기다린다
+    if (!this.folding.every((global) => this.isShuffled(global))) return [];
+    const late = this.folding.flatMap((global) => {
+      const at = this.deck.locate(ROUND, global);
+      return at ? this.device.missingKeys(at.deal, at.slot) : [];
+    });
+    return [...new Set(late)].sort((a, b) => a - b);
+  }
+
+  /**
+   * 다시 섞을 카드가 모두 열릴 때까지 기다린다. 버린 더미는 이미 열렸고, 파산한 사람의 패는 본인 기기가 다시 섞기를 기다리는
+   * 화면을 보고 연다. 열지 않은 패를 빼고 섞지 않는다. 모두 같은 카드로 섞어야 한다. 그 전에 게임이 끝나거나 판을 멈추면
+   * false
+   */
+  private async foldedOpened(state: State): Promise<boolean> {
+    const hidden = this.spec
+      .reshufflePool(this.public(state))
+      .flatMap((card) => slotOfToken(card) ?? []);
+    if (hidden.length === 0) return true;
+    const mine = new Set(this.deck.heldSlots(ROUND));
+    void this.openHand(hidden.filter((slot) => mine.has(slot)));
+    this.folding = hidden;
+    this.keyWait.check();
+    const opened = await this.untilOver(() =>
+      hidden.every((slot) => this.isOpen(slot)),
+    );
+    this.folding = [];
+    this.keyWait.check();
+    return opened;
   }
 
   receive(message: FairWire | FairControl, from: number): void {
@@ -930,7 +1002,26 @@ export class OnecardGuestSeat<
 
   /** 방장이 끝내기 앞에서 한 약속. 따르지 못하고 뒤늦게 안 것도 */
   get promisedEnd(): EndPromise | null {
-    return this.releases.items.at(-1)?.end ?? this.requests.missed;
+    return this.releases.lastPromise ?? this.requests.missed;
+  }
+
+  /**
+   * 파산했고 다시 섞기를 기다리면 내 패를 연다. 다시 섞을 카드에 들어가고, 그 카드를 아는 기기는 나뿐이다. 파산했다는 것은
+   * 방장의 말이라, 이 기기가 센 손패도 파산하는 장 수가 되어야 연다. 다시 받은 화면이면 놓쳤을 수 있어 또 연다
+   */
+  private openIfBankrupt(view: View): void {
+    const { bankruptHand } = this.spec;
+    if (!bankruptHand) return;
+    this.deck.sawPile(ROUND, bankruptHand.pile(view));
+    const atLeast = bankruptHand.opensAt(this.rules, view);
+    if (atLeast === null) return;
+    this.later(() => {
+      this.deck.sawPile(ROUND, bankruptHand.pile(view));
+      const held = this.deck.heldSlots(ROUND);
+      if (held.length < atLeast) return;
+      this.releases.addSome(this.piece, view);
+      void this.openHand(held);
+    });
   }
 
   /** 그만둔 끝 화면을 받았고 다른 사람이 모두 열쇠를 냈으면 나도 낸다(`HwatuGuestSeat.joinOpened`) */
@@ -957,6 +1048,7 @@ export class OnecardGuestSeat<
       this.openAll();
     }
     this.requests.seen(view, resync);
+    this.openIfBankrupt(view);
     this.queue.push({ view, events: resync ? [] : events });
     // 끝까지 친 게임은 덱을 모두 여니 기다린다. 그만둔 게임이면 앞에 붙잡아 둔 화면(방금 먹은 카드를 기다리던 것)도
     // `quit`이 정하는 때에 못 연 카드를 빼고 넘긴다.

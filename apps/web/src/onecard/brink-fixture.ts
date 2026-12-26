@@ -60,7 +60,8 @@ export async function turnShown(host: AnyHost, guests: AnyGuest[]) {
   await until(() => {
     const { turn, version } = stateOf(host);
     return (
-      players.every((p) => viewOf(p).version === version) &&
+      // 새로고침한 참가자는 첫 화면을 받기 전에 대국이 없다
+      players.every((p) => p.match && viewOf(p).version === version) &&
       viewOf(players[turn] as AnyHost | AnyGuest).decision === "turn"
     );
   }, "둘 사람의 차례 화면");

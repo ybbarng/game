@@ -297,6 +297,10 @@ export const onecardKit: OnecardKit = {
       };
     return decoded;
   },
+  startRules: ({ bankruptBack: _, ...rules }, room) =>
+    room.bankruptBack && rules.bankruptAt > 0
+      ? { ...rules, bankruptBack: true }
+      : rules,
   startEvents: (view) => [
     {
       type: "dealt",
