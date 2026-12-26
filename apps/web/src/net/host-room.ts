@@ -88,7 +88,12 @@ import {
   tagGame,
   untagFair,
 } from "./protocol";
-import { connectionFingerprints, randomId, type Transport } from "./transport";
+import {
+  connectionFingerprints,
+  isPrint,
+  randomId,
+  type Transport,
+} from "./transport";
 
 /** 행동의 모양인가(`type`이 글자인 객체). 나머지 칸은 엔진이 본다 */
 const isAction = (value: unknown): boolean =>
@@ -319,6 +324,8 @@ export class HostRoom<
    * 이 연결을 앉히면 떠난 연결이 자리를 영영 "연결됨"으로 차지한다(끊김 투표가 열리지 않는다)
    */
   private readonly gone = new Set<string>();
+  /** 지금 이어진 연결의 인증서 지문. 대기실 소식에 실어 참가자끼리 같은 기기인지 견주게 한다 */
+  private readonly prints = new Map<string, { print?: string }>();
   /** 실시간 청구 통로(`kit.claims`가 있는 게임). 방장은 묶음을 판정해 발표하고 엔진에 넣는다 */
   readonly claims: ClaimHub<View> | null;
 
@@ -382,10 +389,12 @@ export class HostRoom<
 
     this.transport.onPeerJoin((peerId) => {
       this.gone.delete(peerId);
+      this.prints.delete(peerId);
       this.broadcastLobby();
     });
     this.transport.onPeerLeave((peerId) => {
       this.gone.add(peerId);
+      this.prints.delete(peerId);
       this.onPeerLeave(peerId);
     });
     // 하나라도 빠진 채 다음 것이 닿으면 참가자는 내가 숨겼다고 안다(놓친 카드 열쇠 묶음 없이 더미 요청만). 연결을 닫아
@@ -783,6 +792,7 @@ export class HostRoom<
             peerId: this.transport.selfId,
           };
         const guest = this.guests.get(seat);
+        const print = guest?.peerId && this.prints.get(guest.peerId)?.print;
         if (guest)
           return {
             seat,
@@ -790,6 +800,7 @@ export class HostRoom<
             kind: "guest",
             connected: guest.peerId !== null,
             ...(guest.peerId ? { peerId: guest.peerId } : {}),
+            ...(print ? { print } : {}),
           };
         return {
           seat,
@@ -2341,10 +2352,25 @@ export class HostRoom<
         this.recommitted(guest, message.commit);
         break;
       }
+      case "oneCertificate":
+        void this.notePrint(from);
+        break;
       case "leave":
         this.onPeerLeave(from, true);
         break;
     }
+  }
+
+  /** 연결마다 한 번만 읽는다. 읽지 못했으면 싣지 않는다 */
+  private async notePrint(peerId: string): Promise<void> {
+    if (this.prints.has(peerId)) return;
+    const note: { print?: string } = {};
+    this.prints.set(peerId, note);
+    const gone = () => this.prints.get(peerId) !== note;
+    const found = await connectionFingerprints(this.transport, peerId, gone);
+    if (gone() || !isPrint(found?.remote)) return;
+    note.print = found.remote;
+    if (this.seatOf(peerId) !== null) this.broadcastLobby();
   }
 
   /** 들어온 사람에게 자리와 토큰을 알리는 말. 서명을 붙여 방장임을 증명한다 */

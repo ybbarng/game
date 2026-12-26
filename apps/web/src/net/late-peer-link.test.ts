@@ -69,3 +69,22 @@ it.each([
     await room.expectGoesOn();
   },
 );
+
+it("한 참가자가 방장과만 끊긴 사이 다른 참가자와는 이어져 있다가 방장과 다시 이어져도, 멈추지 않고 이어 둔다", async () => {
+  const room = await startPairRoom();
+  const { net, host } = room;
+  const linked = () => host.lobby().seats[2]?.connected;
+  let sent = false;
+  net.join("watch").onMessage((message) => {
+    sent ||= opensPlayed(message);
+  });
+  await room.playUntil(() => sent);
+
+  net.keepUnlinked("host", "g1");
+  net.noticeUnlinked("host", "g1");
+  await until(() => linked() === false, "끊김");
+  net.link("host", "g1");
+  await until(() => linked() === true, "다시 이어짐");
+
+  await room.expectGoesOn();
+});
