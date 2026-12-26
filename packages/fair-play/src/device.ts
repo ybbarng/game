@@ -354,13 +354,13 @@ interface EarlyWire {
   from: number;
   told: boolean;
 }
-/** 판을 시작하기 전에 맡아 두는 섞은 덱의 가장 큰 장수. 가장 큰 덱(원카드 54장)보다 넉넉하다 */
-const MAX_EARLY_DECK = 128;
+/** 받는 섞은 덱의 가장 큰 장수. 가장 큰 덱(원카드 54장)보다 넉넉하다. 장수가 조금 다른 덱은 섞기 증명이 가린다 */
+const MAX_DECK = 128;
 
-const ODD_SIZE = "섞은 덱의 장수가 정해진 것과 달라요.";
+const LONG_DECK = "섞은 덱의 카드가 너무 많아요.";
 
 const fitsDeck = (deck: unknown): boolean =>
-  Array.isArray(deck) && deck.length <= MAX_EARLY_DECK;
+  Array.isArray(deck) && deck.length <= MAX_DECK;
 
 /** 다시 잠그는 단계에서 푸는 섞기 열쇠(그 단계의 V를 낸다) */
 const RELOCK_PASSES: Partial<Record<Stage, readonly string[]>> = {
@@ -1170,7 +1170,7 @@ export class FairDevice {
 
   private early: EarlyWire[] = [];
 
-  /** 먼저 온 것을 맡아 둔다. 섞은 덱은 가장 큰 덱의 장수까지만 맡는다 */
+  /** 먼저 온 것을 맡아 둔다. 섞은 덱은 받는 가장 큰 장수까지만 맡는다 */
   private holdEarly(item: EarlyWire): void {
     const { message } = item;
     if (message.k === "chain" && !fitsDeck(message.deck)) return;
@@ -1305,21 +1305,7 @@ export class FairDevice {
       if (!ctx.chains.has(key) || !ctx.chains.has(before)) continue;
       if ((await this.chainPrint(ctx, before, round)) !== print)
         this.reportSplit(ctx);
-      // 앞 덱보다 먼저 온 덱은 장수를 여기서 본다. 지문은 본인에게 직접 받은 덱에만 적어 둔다.
-      else if (before === added && this.oddSized(ctx, key))
-        this.emit(
-          "problem",
-          ctx.id,
-          ODD_SIZE,
-          ctx.devices[Number(key.split(":")[2])] ?? null,
-        );
     }
-  }
-
-  /** 적어 둔 덱의 장수가 정해진 것과 다르다 */
-  private oddSized(ctx: DealCtx, key: string): boolean {
-    const size = key.startsWith("0:") ? ctx.initial.length : ctx.pool?.length;
-    return ctx.chains.get(key)?.length !== size;
   }
 
   private reportSplit(ctx: DealCtx): void {
@@ -1419,11 +1405,10 @@ export class FairDevice {
       );
       return;
     }
-    // 처음 섞기는 처음 덱, 다시 나누기는 정해진 자리 수와 장수가 같아야 한다. 방장이 전한 것이면 누가 바꿨는지 몰라 쓰지
-    // 않는다.
-    const size = message.round === 0 ? ctx.initial.length : ctx.pool?.length;
-    if (!Array.isArray(message.deck) || message.deck.length !== size) {
-      if (told || (await this.oddSize(ctx, message, from))) return;
+    // 정직한 기기는 가장 큰 덱보다 훨씬 긴 덱을 보내지 않는다. 방장이 전한 것이면 누가 바꿨는지 몰라 쓰지 않기만 한다.
+    if (!fitsDeck(message.deck)) {
+      if (!told) this.emit("problem", ctx.id, LONG_DECK, from);
+      return;
     }
     const key = `${message.round}:${message.stage}:${message.index}`;
     if (ctx.chains.has(key)) {
@@ -1479,34 +1464,6 @@ export class FairDevice {
     await this.compareInputs(ctx, key);
     this.retryShuffleProofs(ctx, key);
     await this.advance(ctx);
-  }
-
-  /**
-   * 장수가 정해진 것과 다른 덱을 본인에게 직접 받았다. 받아 이어 한 앞 덱이 내 것과 같으면 보낸 사람이 바꾼 것이고,
-   * 다르면 사람마다 다르게 들은 것이다. 짚거나 알렸으면 true, 가릴 수 없어 다른 덱처럼 이어 받으면 false
-   */
-  private async oddSize(
-    ctx: DealCtx,
-    message: ChainWire,
-    from: number,
-  ): Promise<boolean> {
-    const { round, stage, index, in: print } = message;
-    const deck: unknown = message.deck;
-    const before = this.beforeOf(ctx, round, stage, index);
-    const blame = () => this.emit("problem", ctx.id, ODD_SIZE, from);
-    // 맨 처음 차례는 모두가 아는 처음 덱을 받는다.
-    if (!Array.isArray(deck) || before === null || !this.usesPrints(ctx)) {
-      blame();
-      return true;
-    }
-    if (typeof print === "string" && ctx.chains.has(before)) {
-      if ((await this.chainPrint(ctx, before, round)) === print) blame();
-      else this.reportSplit(ctx);
-      return true;
-    }
-    if (deck.length <= MAX_EARLY_DECK) return false;
-    this.emit("problem", ctx.id, ODD_SIZE, null);
-    return true;
   }
 
   /** 섞은 덱과 함께 온 지문을 적는다 */
