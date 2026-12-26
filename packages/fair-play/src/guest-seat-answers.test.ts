@@ -138,13 +138,15 @@ it("정해 둔 크기를 넘는 물음에는 답하지 않는다", () => {
   expect(seat.toldQueries).toEqual([]);
 });
 
-it("물음에 딸린 약속이 길면 합친 크기로 보고 답하지 않는다", () => {
+it("약속 때문에 정해 둔 크기를 넘으면 약속 없이 물은 것으로 보고 답한다", () => {
   const { seat, query, sent } = guestSeat();
   const action = { type: "kill", card: "SA", note: "x".repeat(300) };
   const by = { at: 0, seat: 0, action };
   seat.receive({ t: "fp", k: "query", id: "long-by", query, by }, 0);
-  expect(sent).toEqual([]);
-  expect(seat.toldQueries).toEqual([]);
+  expect(sent.map((m) => m.k === "answer" && m.have)).toEqual([false]);
+  expect(seat.toldQueries.map((t) => ({ query: t.query, by: t.by }))).toEqual([
+    { query, by: null },
+  ]);
 });
 
 it("물음과 약속은 쓰는 칸만 남긴다", () => {

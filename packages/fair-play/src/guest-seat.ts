@@ -126,7 +126,7 @@ const TOLD_AT_ONCE = 20;
  * 물음과 거기 딸린 방장의 약속을 합친 크기(JSON 글자 수). 가장 긴 것은 조커를 내며 조커콜을 부른 걸음의 프렌드 물음으로, 번호를
  * 모두 다섯 자리로 잡아도 154자다
  */
-const MAX_QUERY_CHARS = 300;
+export const MAX_QUERY_CHARS = 300;
 
 /** 판 하나에서 카드 몇 장만 연 화면을 남기는 수. 정직한 방에서 2마는 고르기마다 하나씩 25개까지, 나머지는 하나였다 */
 function someLimit(players: number): number {
@@ -476,10 +476,15 @@ export class FairGuestSeat {
         break;
       case "query":
         if (from === 0) {
-          const { id, query, by } = message;
+          const { id, query } = message;
+          // 약속 때문에 정해 둔 크기를 넘으면 약속 없이 물은 것으로 본다(예전 화면의 방장은 행동의 크기를 보지 않는다)
+          const by = readStepPromise(message.by);
+          const fits =
+            by !== null &&
+            JSON.stringify([query, by]).length <= MAX_QUERY_CHARS;
           this.queries.set(id, {
             query,
-            by: readStepPromise(by),
+            by: fits ? by : null,
             at: this.clock.now(),
           });
           this.noteAsked(id, query);
@@ -560,14 +565,10 @@ export class FairGuestSeat {
   private tell(id: string, at: number): boolean {
     const asked = this.queries.get(id);
     if (!asked) return true;
-    // 받은 물음과 약속은 쓰는 칸만 옮긴다
+    // 받은 물음은 쓰는 칸만 옮긴다. 약속은 받을 때 옮겼다
     const query = readQuery(asked.query);
     if (!query) return false;
-    const by = asked.by && {
-      at: asked.by.at,
-      seat: asked.by.seat,
-      action: asked.by.action,
-    };
+    const { by } = asked;
     const host = this.hostLink();
     const told = { query, at, by, host };
     // 같은 자리에서 물음·약속·방장까지 같으면 앞서 남긴 것으로 다시 답한다

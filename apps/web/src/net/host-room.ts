@@ -46,6 +46,7 @@ import {
   noticeOf,
   type WaitedFriend,
 } from "./folded-start";
+import { fitsAction } from "./host-action-size";
 import { isWellFormed } from "./host-message-shape";
 import {
   type FairItem,
@@ -2289,6 +2290,7 @@ export class HostRoom<
         }
         if (
           !isAction(message.action) ||
+          !fitsAction(this.kit.id, message.action) ||
           this.kit.guestMayAct?.(message.action) === false
         ) {
           this.reject(guest, UNREADABLE_ACTION, tag);
