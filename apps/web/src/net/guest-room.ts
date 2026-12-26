@@ -1196,6 +1196,11 @@ export class GuestRoom<
     return mySeat ?? commitments.find((c) => c.hash === myHash)?.seat ?? null;
   }
 
+  /** 방장과 다른 참가자가 지금 나를 아는 자리 */
+  private get seatNow(): number | null {
+    return this.nextSeat ?? this.seat;
+  }
+
   /**
    * 시작을 들은 것을 탭에 남기지 못한 채 돌아와 앞 게임의 시작을 다시 들으면, 환영이 알려 준 자리는 다음 게임의 자리일 수
    * 있다. 이때는 내 약속이 적힌 자리를 준다
@@ -2310,7 +2315,7 @@ export class GuestRoom<
     const report: IncidentReport = {
       t: "incident",
       gameNo: this.playing(),
-      reporter: this.nextSeat ?? this.seat,
+      reporter: this.seatNow ?? this.seat,
       seat: incident.seat,
       reason: incident.reason,
       ...(incident.pending ? { pending: true } : {}),
@@ -3204,7 +3209,7 @@ export class GuestRoom<
         break;
       }
       case "auditReport": {
-        if (message.seat === this.seat) return;
+        if (message.seat === this.seatNow) return;
         // 보낸 연결이 그 자리의 연결인지 맞춰 본다(다른 자리 사칭).
         if (this.seatOfPeer(from) !== message.seat) return;
         for (const l of this.listeners.report) l(message);
@@ -3429,7 +3434,7 @@ export class GuestRoom<
     if (this.seat === null) return;
     const report: AuditReport = {
       t: "auditReport",
-      seat: this.nextSeat ?? this.seat,
+      seat: this.seatNow ?? this.seat,
       name: this.name,
       ok: result.ok,
       ...(result.ok
