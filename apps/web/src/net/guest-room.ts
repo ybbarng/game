@@ -1826,6 +1826,7 @@ export class GuestRoom<
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
+      saveLost: this.unsaved || this.noteLost,
       ...(saved?.released ? { released: saved.released } : {}),
       ...(saved?.told ? { told: saved.told } : {}),
       onRelease: () => {
@@ -2027,13 +2028,17 @@ export class GuestRoom<
   }
 
   /**
-   * 게임이 시작된 뒤에는 내 자리가 컴퓨터 자리로 바뀌지 않는다. 시드를 받기 전에 비는 자리만 컴퓨터가 맡는다. 뺀 자리는
-   * `holdStart`가 시작할 때 들은 것으로 채운다
+   * 게임이 시작된 뒤에는 사람 자리가 컴퓨터 자리로 바뀌지 않는다. 시드를 받기 전에 비는 자리만 컴퓨터가 맡는다. 뺀
+   * 자리는 `holdStart`가 시작할 때 들은 것으로 채운다
    */
-  private keepMySeat(lobby: LobbyState): LobbyState {
-    if (!this.startFacts?.begun || this.startFacts.over) return lobby;
+  private keepPeople(lobby: LobbyState): LobbyState {
+    const { startFacts } = this;
+    if (!startFacts?.begun || startFacts.over) return lobby;
+    const people = new Set(
+      startFacts.seats.filter((s) => s.kind === "guest").map((s) => s.seat),
+    );
     const seats = lobby.seats.filter(
-      (s) => s.seat !== this.seat || s.kind !== "bot",
+      (s) => s.kind !== "bot" || !(people.has(s.seat) || s.seat === this.seat),
     );
     return seats.length === lobby.seats.length ? lobby : { ...lobby, seats };
   }
@@ -2041,7 +2046,7 @@ export class GuestRoom<
   private onLobby(heard: LobbyState): void {
     // 새 게임으로 넘어왔으니 넘어오는 사이에 미리 본 소식은 쓰지 않는다.
     this.nextLobby = null;
-    const told = this.keepMySeat(heard);
+    const told = this.keepPeople(heard);
     // 시작한 뒤에는 규칙·방 종류·자리를 바꿔 알려도 시작할 때 들은 값으로 본다.
     if (this.startFacts) this.startFacts = vacatedIn(this.startFacts, told);
     const lobby = this.startFacts ? holdStart(told, this.startFacts) : told;
