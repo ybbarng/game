@@ -74,6 +74,11 @@ export const heartsFairTable: KitFairTable<
       }),
       pendingSeats: (state) =>
         table.pendingSeats(state, heartsKit.pendingSeats),
+      // 이 걸음에서 카드가 옮겨 가며, 넘긴 사람이 받는 사람에게만 카드를 열어 준다.
+      needsAll: ({ round }, seat, action) =>
+        action.type === "pass" &&
+        round.phase === "passing" &&
+        round.passes.every((pass, s) => (pass === null) === (s === seat)),
     };
   },
   guest: (options) => new HeartsGuestSeat(options),

@@ -114,6 +114,8 @@ export interface KitFairHost<State, View, Action, Event, Extra> {
   maskView(view: View): View;
   /** 행동할 자리(없으면 엔진대로). 하트 첫 선처럼 엔진이 모르는 자리를 알려 준다 */
   pendingSeats?(state: State): number[];
+  /** 참가자끼리 직접 주고받아야 하는 걸음인가(하트의 마지막 넘기기). 모두 이어져 있을 때 넣는다. 없는 게임도 있다 */
+  needsAll?(state: State, seat: number, action: Action): boolean;
   /** 참가자가 판을 나눠 받았다고 알렸다(화투 셋). 알리지 않는 게임은 없다 */
   ready?(message: FairControl | FairWire, from: number): void;
 }

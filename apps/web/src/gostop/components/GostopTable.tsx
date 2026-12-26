@@ -26,6 +26,7 @@ import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
@@ -64,7 +65,6 @@ import {
   platePlan,
   REVEALED,
 } from "@/hwatu/plate-plan";
-import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
   type HwatuLayout,
@@ -324,7 +324,7 @@ export function GostopTable({
   /** 흔들기·폭탄을 물을 카드 */
   const [asking, setAsking] = useState<string | null>(null);
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
-  const sent = useSentLock(seq, notice);
+  const sent = useSentLock(host, seq, notice, clearNotice);
   /** 판 끝 결과 띠가 떠 있는 동안은 결과·정산 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
   const [bannerUp, setBannerUp] = useState(false);
 

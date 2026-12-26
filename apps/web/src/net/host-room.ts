@@ -688,6 +688,7 @@ export class HostRoom<
     this.subscribeGuests(match);
     this.watchEnd(match);
     this.watchClaims(match);
+    match.resumeParked();
     // 더미를 열거나 판을 끝내는 데 쓴다고 약속하고 열쇠를 받던 걸음이 있으면 그 걸음부터 한다.
     const step = this.fair?.promised;
     const claimsFirst =
@@ -1874,6 +1875,12 @@ export class HostRoom<
       ...(this.runBot ? { runBot: this.runBot } : {}),
       step: (state, seat, action) => table.step(state, seat, action),
       prepare: (state, seat, action) => table.prepare(state, seat, action),
+      // 참가자가 하나면 주고받는 쪽이 늘 방장이라 돌아왔을 때 다시 보낸다.
+      waits: (state, seat, action) =>
+        this.guests.size > 1 &&
+        this.voters().length <= this.guests.size &&
+        host.needsAll?.(state, seat, action) === true,
+      onWait: () => this.persist(),
       revealView: (seat, view) => table.viewFor(seat, view),
       // 카드를 아직 못 열었으면 손패와 결정을 숨긴다(자리 표로 결정하지 않게).
       maskView: (_seat, view) => host.maskView(view),
@@ -2850,6 +2857,8 @@ export class HostRoom<
       const voting = this.endVote !== null;
       this.updateVote();
       if (voting && this.endVote === null) this.broadcastLobby();
+      // 기다리던 걸음은 아래 대기실 소식으로 새 연결을 모두에게 알린 뒤에 들어간다(약속이 풀린 다음 차례).
+      this.match?.recheck();
     };
     this.onceSent(peerId, caughtUp);
     this.broadcastLobby();

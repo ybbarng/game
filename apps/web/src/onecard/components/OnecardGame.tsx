@@ -58,6 +58,7 @@ import {
 import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
 import { useStimulusShown } from "@/game/stimulus-shown";
 import { prefersReducedMotion } from "@/game/timing";
@@ -576,9 +577,15 @@ export function OnecardGame({
           fanHeight: fanCardSize(firstLayout).h,
         })
       : null);
+  /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 내 차례로 보이지 않는다. 외침은 막지 않는다 */
+  const sent = useSentLock(host, eventSeq, notice, clearNotice);
   // 나눠 주는 동안은 내 차례여도 손패를 내지 않는다(하트 `canActHearts`와 같다)
   const myTurn =
-    !replay && view?.phase === "play" && view.turn === me && !dealing;
+    !replay &&
+    view?.phase === "play" &&
+    view.turn === me &&
+    !dealing &&
+    !sent.waiting;
   const playable = new Set(
     (view?.moves ?? []).flatMap((a) => (a.type === "play" ? [a.card] : [])),
   );
@@ -645,7 +652,9 @@ export function OnecardGame({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 대국이 바뀔 때만
   useEffect(() => fx.clear(), [host]);
 
-  const send = (action: Action) => submit(action);
+  const send = (action: Action) => {
+    if (submit(action).ok) sent.mark();
+  };
   const play = (card: OnecardCard) => {
     setSelected(null);
     if (rankOf(card) === "7") {
@@ -706,6 +715,7 @@ export function OnecardGame({
   else if (view.bankrupt.includes(me)) status = "파산했어요 · 남은 판을 봐요.";
   else if (replay && view.phase === "play" && view.turn === me)
     status = view.attack > 0 ? `내 차례 · 공격 +${view.attack}` : "내 차례";
+  else if (sent.waiting) status = "보내는 중…";
   else if (myTurn)
     status =
       view.attack > 0

@@ -132,8 +132,8 @@ export class HeartsCoordinator {
   private trickIndex = 0;
   private broken = false;
   private pending: { seat: number; card: Card }[] = [];
-  /** 이 기기가 넘겨받기를 기다리는 자리 수 */
-  private awaitingHandover = 0;
+  /** 이 기기에게 카드를 넘겼고 아직 열어 주지 않은 기기 */
+  private awaitingHandover: number[] = [];
 
   constructor(options: {
     rules: HeartsRules;
@@ -265,9 +265,11 @@ export class HeartsCoordinator {
   /** 덜 온 열쇠를 기다리면 화면에 알린다(참가자 자리가 넣는다) */
   keyWait?: KeyWait;
 
-  /** 참가자: 마지막 턴에서 열쇠를 기다리는 기기 */
+  /** 참가자: 넘겨받은 카드나 마지막 턴에서 열쇠를 기다리는 기기 */
   waitingFor(): number[] {
-    if (this.halted || !this.lastTurnBlocked()) return [];
+    if (this.halted) return [];
+    if (this.awaitingHandover.length > 0) return this.awaitingHandover;
+    if (!this.lastTurnBlocked()) return [];
     return lackingPlays(
       this.device,
       this.deal,
@@ -286,7 +288,7 @@ export class HeartsCoordinator {
     this.trickIndex = 0;
     this.broken = false;
     this.lastTurn = false;
-    this.awaitingHandover = 0;
+    this.awaitingHandover = [];
     const owners = new Map<number, number>();
     heartsTokenDeal().owners.forEach((seat, slot) => {
       owners.set(slot, this.deviceOf(seat));
@@ -320,18 +322,16 @@ export class HeartsCoordinator {
       this.device.handover(this.deal, slots, to);
     }
     // 다른 기기 자리가 내 기기 자리에게 넘긴 카드는 열쇠를 받을 때까지 기다린다.
-    this.awaitingHandover = 0;
-    for (let seat = 0; seat < 4; seat++) {
-      const from = this.deviceOf(seat);
-      const to = this.deviceOf(passTarget(seat, direction));
-      if (to === me && from !== me) this.awaitingHandover += 1;
-    }
+    const from = [0, 1, 2, 3]
+      .filter((seat) => this.deviceOf(passTarget(seat, direction)) === me)
+      .map((seat) => this.deviceOf(seat));
+    this.awaitingHandover = [...new Set(from)].filter((d) => d !== me);
     this.updateBusy();
   }
 
   /** 넘겨받은 카드를 다 열면 부른다(방장·참가자가 화면을 확인해 알린다) */
   handoverDone(): void {
-    this.awaitingHandover = 0;
+    this.awaitingHandover = [];
     this.updateBusy();
   }
 
@@ -447,7 +447,7 @@ export class HeartsCoordinator {
       (seat) => this.deviceOf(seat) === me,
     ).length;
     if (mine.size < expected && this.trickIndex === 0) return "deal";
-    return this.awaitingHandover > 0 ? "wait" : null;
+    return this.awaitingHandover.length > 0 ? "wait" : null;
   }
 
   /** 판 하나의 실제 패 */
@@ -928,7 +928,10 @@ export class HeartsGuestSeat {
     });
     this.coordinator.keyWait = this.keyWait;
     this.device.on("keys", () => this.keyWait.check());
-    this.device.on("cards", () => this.flush());
+    this.device.on("cards", () => {
+      this.flush();
+      this.keyWait.check();
+    });
     this.coordinator.onOpened((deal) => {
       const real = this.coordinator.roundDeal(deal);
       if (real) this.deals.set(deal, real);
@@ -1048,7 +1051,7 @@ export class HeartsGuestSeat {
           : null);
       if (!real) return;
       this.queue.shift();
-      if (real.phase === "play") this.coordinator.handoverDone();
+      if (real.phase !== "passing") this.coordinator.handoverDone();
       this.options.onSnapshot(real, next.events, opened ? undefined : open);
     }
   }
