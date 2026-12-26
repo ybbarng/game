@@ -10,6 +10,12 @@ import {
   useNotationKeys,
 } from "./cube";
 import { expect, fastForwardUntil, type Page, test } from "./test";
+import {
+  brokenWords,
+  cutTexts,
+  renderedLinesAll,
+  widenText,
+} from "./word-wrap";
 
 /**
  * 큐브 혼자 맞추기(/cube/solo)·블라인드(/cube/blind, docs/47). 섞고, 키로 섞기의 거꾸로를 쳐서 맞추면 결과 상자가 뜬다.
@@ -558,6 +564,45 @@ test(
     await page.getByRole("button", { name: "사용자", exact: true }).click();
     await expect(page.locator("[data-keymap-editor]")).toBeVisible();
     await shot(page, "settings", info.project.name);
+    // 긴 동작 이름(「뒤 살짝 보기(누르는 동안)」)은 자르지 않고 낱말 사이에서 줄을 바꾼다
+    const commands = page.locator('[data-keymap-group="command"]');
+    await commands.locator("summary").click();
+    const names = commands.locator("[data-action-name]");
+    await expect(names.first()).toBeVisible();
+    expect(await cutTexts(commands)).toEqual([]);
+    await shot(page, "settings-names", info.project.name);
+    // 긴 키를 지정한 줄과 키를 기다리는 줄(단추 글이 길어진다)에서도, 두 칸이 가장 좁은 768px와 가장 좁은 휴대폰에서도
+    // 「비우기」가 줄 밖으로 나가지 않는다
+    await commands.locator('[data-assign="scramble"]').click();
+    await page.keyboard.press("Control+Shift+Enter");
+    await expect(
+      commands.getByRole("button", { name: "Ctrl+Shift+Enter ×" }),
+    ).toBeVisible();
+    await commands.locator('[data-assign="reset"]').click();
+    for (const width of [1280, 768, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(commands.locator('[data-assign="reset"]')).toHaveText(
+        "키 기다리는 중",
+      );
+      await widenText(commands);
+      await shot(page, `settings-waiting-${width}`, info.project.name);
+      const { checked, broken } = await brokenWords(names);
+      expect(checked, `${width}px`).toBeGreaterThan(0);
+      expect(broken, `${width}px`).toEqual([]);
+      // 이름 끝의 괄호 풀이는 한 덩이로 내려간다(「뒤 살짝 보기 / (누르는 동안)」)
+      const notes = commands.locator("[data-name-note]");
+      expect(await notes.count()).toBeGreaterThan(0);
+      for (const { lines } of await renderedLinesAll(notes))
+        expect(lines, `${width}px`).toHaveLength(1);
+      const spills = await commands
+        .locator("li")
+        .evaluateAll((rows) =>
+          rows
+            .filter((r) => r.scrollWidth > r.clientWidth + 1)
+            .map((r) => r.textContent),
+        );
+      expect(spills, `${width}px`).toEqual([]);
+    }
   },
 );
 

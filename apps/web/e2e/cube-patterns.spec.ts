@@ -108,6 +108,26 @@ test("패턴: 내 패턴을 넣으면 모양을 미리 보고 저장한다", asy
   await expect(mine.locator("[data-pattern-card]")).toContainText("센터 체커");
 });
 
+test("패턴: 가장 좁은 휴대폰에서 가장 긴 내 패턴 이름도 화면을 넘지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  // 이름은 30자까지다. 빈칸이 없으면 낱말 하나라 끊지 않으면 제목이 화면을 넘는다
+  const name = "가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나";
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(
+    (mine) => localStorage.setItem("cube.patterns.v1", JSON.stringify([mine])),
+    { id: "mine-long", size: 3, name, alg: "M2 E2 S2" },
+  );
+  await page.goto("/cube/patterns");
+  await page.locator("[data-pattern-mine] [data-pattern-card]").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  const [content, view] = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    document.documentElement.clientWidth,
+  ]);
+  expect(content).toBeLessThanOrEqual(view as number);
+});
+
 test(
   "패턴: 직접 만들어 보기 — 공식을 치면 통과하고, 되돌리면 맞춘 큐브로",
   { tag: "@only-desktop" },

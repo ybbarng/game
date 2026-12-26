@@ -5,6 +5,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { cn } from "@/lib/cn";
 import {
   backViewText,
@@ -357,7 +358,7 @@ function LessonView({
         )}
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="break-keep font-bold text-lg" data-lesson-title>
-            {lessonIndex + 1}강 <KeepJosa text={lesson.title} />
+            {lessonIndex + 1}강 <KeepName text={lesson.title} />
           </h1>
           {hasMask && (
             <fieldset

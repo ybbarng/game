@@ -1,9 +1,10 @@
 import type { Locator } from "@playwright/test";
 
-/** 글이 화면에서 바뀐 줄과 요소의 글(`innerText`) */
+/** 글이 화면에서 바뀐 줄과 요소의 글(`innerText`), 이름 끝의 괄호 풀이(`KeepName`이 앞에서 줄을 바꾸는 것, 없으면 빈 글) */
 interface RenderedText {
   lines: string[];
   text: string;
+  note: string;
 }
 
 /** 브라우저 안에서 도는 재기(`evaluate`·`evaluateAll`이 함께 쓴다). 바깥 값을 쓰지 않는다 */
@@ -42,6 +43,7 @@ function measureLines(target: Element | Element[]): RenderedText[] {
     return {
       lines: lines.map((l) => l.trim()).filter((l) => l.length > 0),
       text: (el as HTMLElement).innerText,
+      note: el.querySelector("[data-name-note]")?.textContent ?? "",
     };
   });
 }
@@ -62,20 +64,24 @@ export function renderedLinesAll(locator: Locator): Promise<RenderedText[]> {
 
 /**
  * 맞는 요소 가운데 낱말 중간에서 줄이 바뀐 것을 「앞 줄 / 뒷 줄」 꼴로 모은다. 가운뎃점 「·」 뒤는 일부러 남긴 줄바꿈 자리라
- * 낱말 끝으로 본다. `checked`는 잰 요소 수(0이면 아무것도 지키지 않은 것)
+ * 낱말 끝으로 본다. 이름 끝의 괄호 풀이 앞도 그렇다. `checked`는 잰 요소 수(0이면 아무것도 지키지 않은 것)
  */
 export async function brokenWords(
   locator: Locator,
 ): Promise<{ checked: number; broken: string[] }> {
-  const split = (text: string) =>
-    text.replaceAll("·", "· ").split(/\s+/).filter(Boolean);
+  const split = (text: string, note: string) =>
+    (note ? text.replace(note, ` ${note}`) : text)
+      .replaceAll("·", "· ")
+      .split(/\s+/)
+      .filter(Boolean);
   const all = await renderedLinesAll(locator);
   return {
     checked: all.length,
     broken: all
       .filter(
-        ({ lines, text }) =>
-          lines.flatMap(split).join(" ") !== split(text).join(" "),
+        ({ lines, text, note }) =>
+          lines.flatMap((l) => split(l, note)).join(" ") !==
+          split(text, note).join(" "),
       )
       .map(({ lines }) => lines.join(" / ")),
   };

@@ -246,7 +246,7 @@ function SettlementBox({
               </span>
               <span
                 className={cn(
-                  "tabular-nums",
+                  "shrink-0 whitespace-nowrap tabular-nums",
                   delta > 0 && "text-amber-300",
                   delta < 0 && "text-white/70",
                 )}

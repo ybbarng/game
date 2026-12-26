@@ -68,9 +68,20 @@ const OWN_SLOT_REASONS: readonly RevealReason[] = [
   "audit",
 ];
 
+/** 탭에 남긴 넘기기 기록. `whole` 빠짐없다, `cut` 먼저 고른 것을 줄여 적었다, `lost` 남기지 못한 것이 있을 수 있다 */
+export type PassKept = "whole" | "cut" | "lost";
+
 export interface PartySnapshot {
   /** 하트: 넘겨받은 열쇠(자리, 넘겨준 기기, 열쇠, 그 열쇠 증명) */
   handed?: [number, number, string, KeyProof?][];
+  /** 하트: 넘기려고 고른 자리들(다시 고르면 하나 더 적는다). 아직 고르지 않았으면 비어 있다. 예전 화면이 남긴 것에는 없다 */
+  picked?: number[][];
+  /** 하트: 넘겨서 받는 사람에게 여는 값을 건넨 자리들 */
+  given?: number[];
+  /** 하트: 그 값을 건넨 기기. 예전 화면이 남긴 것에는 없다 */
+  givenTo?: number;
+  /** 하트: 새로고침한 뒤 위 세 칸을 얼마나 믿을 수 있나. 작은 칸에 넘긴 카드를 적지 않던 자리면 없다 */
+  passKept?: PassKept;
   /** 계산해 보낸 섞기 사슬 차례(`round:stage:index`). 새로고침 뒤 이것만 다시 계산하지 않는다 */
   sent?: string[];
   /**
@@ -242,6 +253,8 @@ export class Party {
     othersKeys: readonly bigint[],
   ): Card | null {
     this.mySlots.add(slot);
+    // 0은 역원이 없어 어떤 카드도 열지 못한다.
+    if (othersKeys.some((k) => k % this.g.q === 0n)) return null;
     const exponent = combine(this.g, [
       ...othersKeys.map((k) => unlockExponent(this.g, k)),
       unlockExponent(this.g, this.slotKey(slot)),
@@ -340,6 +353,9 @@ export class PublicLedger {
     const by = parties.join(",");
     const cached = this.opened.get(slot);
     if (cached?.by === by) return cached.card;
+    // 0은 역원이 없어 어떤 카드도 열지 못한다.
+    if (parties.some((s) => (known.get(s) as bigint) % this.g.q === 0n))
+      return null;
     const exponent = combine(
       this.g,
       parties.map((s) => unlockExponent(this.g, known.get(s) as bigint)),
@@ -347,6 +363,23 @@ export class PublicLedger {
     const card = decode(this.g, this.g.pow(cipher, exponent));
     this.opened.set(slot, { by, card });
     return card;
+  }
+
+  /** `party`의 열쇠가 `key`라면 카드로 열리나. 장부는 바꾸지 않는다 */
+  opensWith(
+    slot: number,
+    parties: readonly number[],
+    party: number,
+    key: bigint,
+  ): boolean {
+    const trial = new PublicLedger(this.g);
+    const cipher = this.deck[slot];
+    if (cipher === undefined) return false;
+    trial.extend([cipher]);
+    for (const [device, known] of this.keys.get(slot) ?? [])
+      trial.publish(0, device, known);
+    trial.publish(0, party, key);
+    return trial.open(0, parties) !== null;
   }
 }
 

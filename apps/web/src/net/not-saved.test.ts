@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { until } from "@/hwatu/fair-room-fixture";
 
 import { hears } from "./called-back-fixture";
+import { realStore } from "./full-tab-fixture";
 import { type FairSaved, MOVES_LOST, NOT_SAVED } from "./guest-room";
 import { FALSE_REJECTION } from "./rejection";
-import { fairStoreFor, saveSeatToken } from "./session";
 import { openRoom, type StartRoom } from "./start-room-fixture";
 import { hostRejects } from "./unopened-round-fixture";
 
@@ -113,36 +113,9 @@ it("표시가 앞 게임에서 넘어왔어도 이 게임에서 한 행동은 �
   expect(await room.finish()).toEqual([{ ok: false, reason: FALSE_REJECTION }]);
 });
 
-/** 철수의 탭에 제품이 쓰는 저장소를 잇는다. `fill`을 부르면 꽉 차서 같은 크기로만 고쳐 적을 수 있다 */
-function realStore(room: StartRoom) {
-  const boxes = new Map<string, string>();
-  let full = false;
-  vi.stubGlobal("sessionStorage", {
-    getItem: (key: string) => boxes.get(key) ?? null,
-    removeItem: (key: string) => boxes.delete(key),
-    setItem: (key: string, value: string) => {
-      if (full && value.length !== boxes.get(key)?.length)
-        throw new DOMException("가득 참", "QuotaExceededError");
-      boxes.set(key, value);
-    },
-  });
-  const { token, secret } = room.a;
-  saveSeatToken("k3m9x2", { token: token ?? "", secret, noted: true });
-  const store = fairStoreFor("k3m9x2");
-  store.open();
-  Object.assign((room.a as unknown as { fairStore: object }).fairStore, store);
-  return {
-    store,
-    fill: () => {
-      full = true;
-    },
-    loseNote: () => boxes.delete("mighty-note-k3m9x2"),
-  };
-}
-
 it("새로고침하지 않았으면 작은 칸이 사라져도 이어받은 게임으로 보지 않는다", async () => {
   const room = await openRoom({ fair: true });
-  realStore(room).loseNote();
+  realStore(room.a).loseNote();
   await room.start();
   expect(room.a).toMatchObject({ resumedFair: false });
   expect(await room.finish()).toEqual([{ ok: true }]);
@@ -150,7 +123,7 @@ it("새로고침하지 않았으면 작은 칸이 사라져도 이어받은 게�
 
 it("탭 저장소가 도중에 꽉 찼으면 모두 확인하지는 못했다고 알린다", async () => {
   const room = await openRoom({ fair: true });
-  const { store, fill } = realStore(room);
+  const { store, fill } = realStore(room.a);
   await room.start();
   await play(room, 1);
   fill();
@@ -164,7 +137,7 @@ describe("첫 게임을 마친 뒤 탭 저장소가 꽉 찼으면", () => {
   /** 둘째 게임의 첫 저장부터 실패한다 */
   async function secondGame() {
     const room = await openRoom({ fair: true });
-    const { fill } = realStore(room);
+    const { fill } = realStore(room.a);
     await room.start();
     await room.end();
     expect(room.audits).toEqual([{ ok: true }]);
@@ -204,7 +177,7 @@ describe("첫 게임을 마친 뒤 탭 저장소가 꽉 찼으면", () => {
 
 it("거절당한 것과 다음 행동을 모두 남기지 못했어도 방장을 짚지 않는다", async () => {
   const room = await openRoom({ fair: true });
-  const { store, fill } = realStore(room);
+  const { store, fill } = realStore(room.a);
   await room.start();
   await play(room, 1);
   await until(() => {

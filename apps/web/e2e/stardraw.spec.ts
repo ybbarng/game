@@ -611,9 +611,8 @@ test("패스키가 없는 브라우저는 미리 안내하고, 앱 안 브라우
   await fixStardrawClock(first);
   await virtualAuthenticator(first, false);
   await first.goto("/stardraw");
-  await first
-    .locator("[data-letter-stage='arrive']")
-    .click({ force: true, timeout: 15_000 });
+  // 봉투가 내려오는 동안 자리를 재서 누르면 빗나갈 수 있어 키보드로 연다(눌러 여는 것은 stardraw-greeting이 본다)
+  await pressWhenShown(first, first.locator("[data-letter-stage='arrive']"));
   await first
     .getByRole("dialog", { name: "카노푸스 우주국 편지" })
     .getByRole("button", { name: "우주인 등록", exact: true })

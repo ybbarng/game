@@ -37,6 +37,15 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * 한국어 글은 띄어쓰기에서만 줄을 바꾼다("이 / 겨요"처럼 낱말 중간에서 갈리지 않게). 상자보다 긴 낱말만 끊는다.
+ * 화면마다 두면 새 화면에서 빠지므로 여기 한 번 둔다. 칸을 낱말보다 좁게 줄여야 하는 상자는 `wrap-anywhere`를 더한다
+ */
+body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 /* 판을 두는 화면에서만 당겨서 새로고침을 막는다(useNoPullRefresh). 판 밖에서는 당겨서 새로고침이 된다 */
 html[data-no-pull],
 html[data-no-pull] body {

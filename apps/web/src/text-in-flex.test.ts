@@ -12,7 +12,7 @@ const CHIP_ROWS: Record<string, string> = {
   "./cube/components/AlgCheckApp.tsx": "<MoveText text={answer} n={3} />",
 };
 const PIECES =
-  /<(?:KeepJosa|KeepJosaTree|RichText|SuitText|NoBreakTimes|MoveText)\b/g;
+  /<(?:KeepJosa|KeepJosaTree|KeepName|RichText|SuitText|NoBreakTimes|MoveText)\b/g;
 /** `sm:flex`처럼 어떤 폭에서만 flex가 되는 칸도 넣는다 */
 const BOX = /(?<![\w-])(?:inline-)?(?:flex|grid)(?![\w-])/;
 const indent = (line: string) => line.length - line.trimStart().length;

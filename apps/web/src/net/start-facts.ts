@@ -14,6 +14,8 @@ export interface StartFacts {
   /** 방장 화면이 따르는 약속 번호. 없으면 1이거나, 이것을 남기기 전에 시작한 게임이다 */
   roomPlan?: number;
   seats: Pick<LobbySeat, "seat" | "name" | "kind">[];
+  /** 내가 앉은 자리. 이것을 남기기 전 화면이 남긴 값에는 없다 */
+  mySeat?: number;
   /** 처음 들은 약속. 시드는 이 가운데 것으로만 센다 */
   commitments: Commitment[];
   /** 새로고침한 뒤에 들은 것이라 정말 시작할 때의 것인지는 모른다 */
@@ -35,6 +37,7 @@ export function startFactsOf(
   heard: Pick<StartFacts, "gameNo" | "commitments"> & {
     unheard: boolean;
     problem: string | null;
+    mySeat: number | null;
   },
 ): StartFacts {
   return {
@@ -45,6 +48,7 @@ export function startFactsOf(
     ...(lobby.botPlan !== undefined ? { botPlan: lobby.botPlan } : {}),
     ...(lobby.roomPlan !== undefined ? { roomPlan: lobby.roomPlan } : {}),
     seats: lobby.seats.map(({ seat, name, kind }) => ({ seat, name, kind })),
+    ...(heard.mySeat !== null ? { mySeat: heard.mySeat } : {}),
     commitments: heard.commitments.map(({ seat, hash }) => ({ seat, hash })),
     ...(heard.unheard ? { unheard: true as const } : {}),
     ...(heard.problem ? { problem: heard.problem } : {}),

@@ -3,6 +3,8 @@
 import { solvedCube } from "@game/cube-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
+import { KeepName } from "@/components/KeepName";
 import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
@@ -430,6 +432,11 @@ function KeymapSection({
   applyRef.current = apply;
 
   const groups = [...new Set(actions.map((a) => a.group))];
+  /** 키가 길어 이름·단추와 한 줄에 못 드는 동작(「키 기다리는 중」은 단추도 길다) */
+  const stacked = (id: string) => {
+    const room = capturing === id ? 8 : 14;
+    return keysOf(keymap, id).some((c) => chordLabel(c).length > room);
+  };
 
   return (
     <section className="flex flex-col gap-3" data-settings-keymap>
@@ -523,12 +530,14 @@ function KeymapSection({
               className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/40 bg-amber-200/10 py-2 pr-2 pl-4"
             >
               <span className="min-w-0 flex-1 break-keep font-semibold text-amber-50 text-sm">
-                {conflictQuestion(
-                  chordLabel(pending.chord),
-                  actionLabel(pending.current),
-                  actionLabel(pending.action),
-                  pending.orphan,
-                )}
+                <KeepJosa
+                  text={conflictQuestion(
+                    chordLabel(pending.chord),
+                    actionLabel(pending.current),
+                    actionLabel(pending.action),
+                    pending.orphan,
+                  )}
+                />
               </span>
               <button
                 type="button"
@@ -554,7 +563,7 @@ function KeymapSection({
                 className="break-keep text-amber-200 text-xs"
                 data-keymap-message
               >
-                {message}
+                <KeepJosa text={message} />
               </p>
             )}
           </LiveBox>
@@ -563,8 +572,9 @@ function KeymapSection({
               className="break-keep text-rose-200 text-xs"
               data-keymap-keyless={keyless.join(" ")}
             >
-              키가 없는 동작: {keyless.map(actionLabel).join(", ")}. 「키
-              지정」으로 놓아 주세요.
+              <KeepJosa
+                text={`키가 없는 동작: ${keyless.map(actionLabel).join(", ")}. 「키 지정」으로 놓아 주세요.`}
+              />
             </p>
           )}
           {conflicts.length > 0 && (
@@ -611,12 +621,29 @@ function KeymapSection({
                     .map((a) => (
                       <li
                         key={a.id}
-                        className="flex items-center gap-2 rounded bg-black/20 px-2 py-1 text-sm"
+                        className={cn(
+                          "flex items-center gap-2 rounded bg-black/20 px-2 py-1 text-sm max-md:flex-wrap",
+                          stacked(a.id) && "flex-wrap",
+                        )}
                       >
-                        <span className="w-28 shrink-0 truncate font-mono text-xs">
-                          {a.label}
+                        <span
+                          data-action-name
+                          className={cn(
+                            "wrap-anywhere w-28 break-keep text-xs max-md:flex-1",
+                            stacked(a.id) ? "flex-1" : "md:shrink-0",
+                            // 수 표기(「R'」)만 고정폭 글자
+                            !/[가-힣]/.test(a.label) && "font-mono",
+                          )}
+                        >
+                          <KeepName text={a.label} />
                         </span>
-                        <span className="flex flex-1 flex-wrap gap-1">
+                        {/* 좁은 화면이나 긴 키는 키를 둘째 줄로 내려 「비우기」가 칸 밖으로 나가지 않게 한다 */}
+                        <span
+                          className={cn(
+                            "flex flex-1 flex-wrap gap-1 max-md:order-last max-md:basis-full max-md:empty:hidden",
+                            stacked(a.id) && "order-last basis-full",
+                          )}
+                        >
                           {keyless.includes(a.id) && (
                             <span
                               data-no-key
@@ -631,7 +658,7 @@ function KeymapSection({
                               type="button"
                               title="이 키 빼기"
                               onClick={() => setKeymap(unbind(keymap, c))}
-                              className="rounded bg-white/15 px-1.5 text-xs hover:bg-red-500/40"
+                              className="whitespace-nowrap rounded bg-white/15 px-1.5 text-xs hover:bg-red-500/40"
                             >
                               {chordLabel(c)} ×
                             </button>
