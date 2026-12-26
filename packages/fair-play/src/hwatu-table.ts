@@ -1441,8 +1441,11 @@ export class HwatuGuestSeat<
     this.seat = options.seat;
     this.spec = options.spec;
     this.guests = new Set(options.guestSeats);
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    // 화투는 판마다 모두 연 화면만 남긴다
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      0,
     );
     this.device = new FairDevice({
       id: options.seat,

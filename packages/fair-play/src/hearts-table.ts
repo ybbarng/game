@@ -82,8 +82,8 @@ export interface HeartsScreen extends ScreenAt<Phase> {
   direction: PassDirection;
 }
 
-/** 판 하나에서 카드 몇 장만 연 화면을 남기는 수 */
-const PASS_RELEASES = 8;
+/** 판 하나에서 카드 몇 장만 연 화면을 남기는 수. 새로고침하지 않은 방에서 재 보니 하나였고, 새로고침할 때마다 하나까지 는다 */
+export const PASS_RELEASES = 20;
 
 const WRONG_DIRECTION = "방장이 카드를 넘기는 방향을 규칙과 다르게 알렸어요.";
 const PASSED_OTHERS = "방장이 내가 넘긴 카드를 다르게 알렸어요.";

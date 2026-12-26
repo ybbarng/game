@@ -240,7 +240,7 @@ export class KeyReleases {
     saved: readonly KeyRelease[] | undefined,
     private readonly onAdd: () => void,
     /** 판 하나에서 몇 장만 낸 화면을 남기는 수(`add`). 게임마다 정직한 방에서 잰 수에 여유를 둔다 */
-    private readonly somePerRound = Number.POSITIVE_INFINITY,
+    private readonly somePerRound: number,
   ) {
     this.kept = [...(saved ?? [])];
     for (const item of this.kept) this.reach(item.view);

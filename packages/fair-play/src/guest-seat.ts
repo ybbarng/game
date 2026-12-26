@@ -128,9 +128,12 @@ const TOLD_AT_ONCE = 20;
  */
 export const MAX_QUERY_CHARS = 300;
 
-/** 판 하나에서 카드 몇 장만 연 화면을 남기는 수. 정직한 방에서 2마는 고르기마다 하나씩 25개까지, 나머지는 하나였다 */
+/**
+ * 판 하나에서 카드 몇 장만 연 화면을 남기는 수. 새로고침하지 않은 방에서 재 보니 2마는 21~25개였고, 많아야 27개다. 다른
+ * 마이티는 하나였다. 새로고침할 때마다 하나까지 는다
+ */
 function someLimit(players: number): number {
-  return players === 2 ? 40 : 8;
+  return players === 2 ? 40 : 20;
 }
 
 export class FairGuestSeat {
