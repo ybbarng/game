@@ -180,8 +180,8 @@ interface HostLink {
   unproven?: () => void;
 }
 
-/** 바뀐 연결이 자리의 토큰을 증명하기를 기다리는 시간. 넘으면 그 자리의 사람이 끊긴 것으로 본다 */
-export const PROVE_WAIT_MS = 30_000;
+/** 바뀐 연결이 토큰 증명을 실어 다시 청하기를 기다리는 시간. 넘으면 그 자리의 사람이 끊긴 것으로 본다 */
+export const PROVE_WAIT_MS = 10_000;
 
 /** 입장 요청 하나: 보낸 연결과 `join` 메시지의 값 */
 type JoinRequest = [
@@ -421,8 +421,8 @@ export class HostRoom<
       const link = this.links.get(peerId);
       this.links.delete(peerId);
       this.prints.delete(peerId);
-      if (link?.unproven) this.loseSeat(peerId, link);
-      else this.onPeerLeave(peerId);
+      if (link) this.settle(link);
+      this.onPeerLeave(peerId);
     });
     // 하나라도 빠진 채 다음 것이 닿으면 참가자는 내가 숨겼다고 안다(놓친 카드 열쇠 묶음 없이 더미 요청만). 연결을 닫아
     // 다시 들어오게 하면 환영·놓친 묶음·지금 화면을 처음부터 다시 보낸다.
@@ -819,7 +819,11 @@ export class HostRoom<
             peerId: this.transport.selfId,
           };
         const guest = this.guests.get(seat);
-        const print = guest?.peerId && this.prints.get(guest.peerId)?.print;
+        // 이 사람의 연결인지 아직 모르면 지문을 알리지 않는다. 증명하면 다시 알린다.
+        const print =
+          guest?.peerId &&
+          !this.links.get(guest.peerId)?.unproven &&
+          this.prints.get(guest.peerId)?.print;
         if (guest)
           return {
             seat,
@@ -1413,7 +1417,8 @@ export class HostRoom<
   private voters(): number[] {
     const seats = [0];
     for (const [seat, guest] of this.guests)
-      if (!isAway(guest)) seats.push(seat);
+      if (!isAway(guest) && !this.links.get(guest.peerId ?? "")?.unproven)
+        seats.push(seat);
     return seats;
   }
 
@@ -2205,7 +2210,7 @@ export class HostRoom<
   /** 바뀐 연결이 자리의 토큰을 증명하지 못했다. 그 자리의 사람은 앞 연결과 함께 끊긴 것이다 */
   private loseSeat(peerId: string, link: HostLink): void {
     this.settle(link);
-    this.onPeerLeave(peerId);
+    this.dropSeat(peerId, false);
     this.forgetDropped(peerId);
   }
 
@@ -2285,6 +2290,8 @@ export class HostRoom<
           typeof message.tokenProof === "string" ? message.tokenProof : null;
         const link = this.links.get(from);
         if (link) link.proof = proof;
+        // 제때 청했다. 앞사람들에게 답하느라 늦어도 차례가 오면 증명을 본다.
+        link?.unproven?.();
         this.waitingJoins.set(from, [
           from,
           link,
@@ -2754,6 +2761,10 @@ export class HostRoom<
     // 토큰을 견주는 사이 내보낸 사람이면 새 자리에 앉히지 않는다.
     if (changed()) return false;
     if (this.told) return this.refuse("full", peerId, nonce);
+    // 같은 약속으로 앉혔는데 환영이 닿지 않은 사람이다. 그 자리의 토큰은 아무도 몰라 돌아올 사람이 없다.
+    for (const [seat, guest] of [...this.guests])
+      if (guest.peerId === null && commitHash && guest.commit === commitHash)
+        this.vacate(seat);
     const free = this.freeSeat();
     if (free === undefined) return this.refuse("full", peerId, nonce);
     if (this.hasLeft(peerId, link)) return true;
@@ -2772,7 +2783,11 @@ export class HostRoom<
     this.names.set(free, name.trim().slice(0, 12) || "손님");
     this.comers.add(free);
     const welcome = await this.welcome(peerId, free, newToken, nonce);
-    if (this.guests.get(free) === guest) {
+    const seated = this.guests.get(free) === guest;
+    if (this.hasLeft(peerId, link)) {
+      // 토큰을 듣지 못해 이 자리로 돌아올 수 없다.
+      if (seated) this.vacate(free);
+    } else if (seated) {
       this.comers.delete(free);
       this.send(welcome, peerId);
     } else {
@@ -2921,6 +2936,11 @@ export class HostRoom<
       this.fellSilent(peerId);
     this.returners.delete(peerId);
     this.called.delete(peerId);
+    return this.dropSeat(peerId, quit);
+  }
+
+  /** 이 연결로 앉은 사람이 끊겼거나(`quit`이면 스스로) 나갔다. 그 자리가 있었으면 true */
+  private dropSeat(peerId: string, quit: boolean): boolean {
     // 나간다는 말은 연결이 끊긴 것보다 늦게 닿을 수 있다. 그 뒤에 새로 이어진 연결의 말은 아니다(`dropped.peerId`를 비움).
     const left = [...this.guests].find(
       ([, g]) =>
