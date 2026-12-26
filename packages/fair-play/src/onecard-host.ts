@@ -20,10 +20,10 @@ import {
   EndRequests,
   isOver,
   isRetired,
-  isStepPromise,
   type KeyRelease,
   KeyReleases,
   promiseBroken,
+  readStepPromise,
 } from "./key-release";
 import { KeyWait } from "./key-wait";
 import type { FairControl } from "./messages";
@@ -1177,12 +1177,7 @@ export class OnecardGuestSeat<
               });
               return;
             }
-            this.deck.request(
-              deal,
-              slot,
-              to,
-              isStepPromise(by) ? by : undefined,
-            );
+            this.deck.request(deal, slot, to, readStepPromise(by) ?? undefined);
           });
         }
         break;

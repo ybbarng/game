@@ -62,6 +62,13 @@ export function isStepPromise(value: unknown): value is StepPromise {
   );
 }
 
+/** 받은 약속에서 쓰는 세 칸만 새로 옮긴다. 모양이 틀리면 null */
+export function readStepPromise(value: unknown): StepPromise | null {
+  if (!isStepPromise(value)) return null;
+  const { at, seat, action } = value;
+  return { at, seat, action };
+}
+
 /** 방장이 더미를 열며 한 약속과 기록이 다르다(화투·원카드) */
 export const DECK_STEP_CHANGED =
   "방장이 더미 카드를 연 뒤에 다른 행동으로 바꿨어요.";
@@ -137,13 +144,14 @@ export class EndRequests<View> {
       if (!relayed && last !== null) this.checkBare(last);
       return;
     }
-    if (!isStepPromise(end)) {
+    const promise = readStepPromise(end);
+    if (promise === null) {
       this.options.refuse(ASKED_TOO_EARLY);
       return;
     }
     this.bare = null;
     this.options.stuckOnOldHost(false);
-    this.asked.push({ round, end });
+    this.asked.push({ round, end: promise });
     if (!relayed && last !== null) this.check(last, false);
   }
 
@@ -259,12 +267,12 @@ export class KeyReleases {
     relayed: boolean,
     mayMissScreen: boolean,
   ): void {
-    const { deal, slot, to, by } = request;
+    const { deal, slot, to } = request;
+    const by = readStepPromise(request.by);
     const key = JSON.stringify([deal, slot, to, by]);
     const again = relayed && this.heardDecks.has(key);
     this.heardDecks.add(key);
-    if (!again && !mayMissScreen && isStepPromise(by))
-      this.deckAsked(round, by.at);
+    if (!again && !mayMissScreen && by !== null) this.deckAsked(round, by.at);
   }
 
   /** 방장이 기록 `at`번째에 쓴다며 더미를 열라고 했다. 받은 화면이 없으면 때를 모른다 */

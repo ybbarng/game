@@ -22,10 +22,10 @@ import {
   type EndPromise,
   EndRequests,
   isRetired,
-  isStepPromise,
   type KeyRelease,
   KeyReleases,
   promiseBroken,
+  readStepPromise,
   type StepPromise,
 } from "./key-release";
 import { KeyWait } from "./key-wait";
@@ -1822,10 +1822,11 @@ export class HwatuGuestSeat<
           });
           return;
         }
+        const promise = readStepPromise(by);
         this.coordinator.request(deal, {
           slot,
           to,
-          ...(isStepPromise(by) ? { by } : {}),
+          ...(promise ? { by: promise } : {}),
         });
       });
   }

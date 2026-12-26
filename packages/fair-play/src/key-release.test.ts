@@ -33,6 +33,7 @@ function requests(
   } = {},
 ) {
   const did: string[] = [];
+  const ends: EndPromise[] = [];
   let stuck = false;
   const ask = new EndRequests<Shown>({
     judge: (view) => {
@@ -40,7 +41,10 @@ function requests(
       if (options.given) return "again";
       return view.near ? "open" : "wait";
     },
-    open: (round, end) => did.push(`${round}판 엶${end ? "(약속)" : ""}`),
+    open: (round, end) => {
+      ends.push(end);
+      did.push(`${round}판 엶${end ? "(약속)" : ""}`);
+    },
     refuse: (reason) => did.push(reason),
     hostPromises: () => !options.oldHost,
     stuckOnOldHost: (now) => {
@@ -51,7 +55,7 @@ function requests(
     sentByMe: () => options.sent === true,
     seat: () => 1,
   });
-  return { ask, did };
+  return { ask, did, ends };
 }
 
 describe("판이 끝나는 걸음 전에 열쇠를 모두 달라는 요청", () => {
@@ -59,6 +63,13 @@ describe("판이 끝나는 걸음 전에 열쇠를 모두 달라는 요청", () 
     const { ask, did } = requests();
     ask.ask(1, STOP, false, NEAR);
     expect(did).toEqual(["1판 엶(약속)"]);
+  });
+
+  it("약속에 덧붙인 칸은 남기지 않고 쓰는 세 칸만 넘긴다", () => {
+    const { ask, ends } = requests();
+    ask.ask(1, { ...STOP, extra: "x".repeat(10_000) }, false, NEAR);
+    expect(ends).toEqual([STOP]);
+    expect(Object.keys(ends[0] ?? {})).toEqual(["at", "seat", "action"]);
   });
 
   it("끝날 수 없으면 따르지 않고, 다음 화면에서도 끝날 수 없으면 알린다", () => {

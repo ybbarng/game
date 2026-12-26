@@ -33,9 +33,9 @@ import {
 } from "./device";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import {
-  isStepPromise,
   type KeyRelease,
   KeyReleases,
+  readStepPromise,
   type StepPromise,
 } from "./key-release";
 import { KeyWait } from "./key-wait";
@@ -476,7 +476,7 @@ export class FairGuestSeat {
           const { id, query, by } = message;
           this.queries.set(id, {
             query,
-            by: isStepPromise(by) ? by : null,
+            by: readStepPromise(by),
             at: this.clock.now(),
           });
           this.noteAsked(id, query);
