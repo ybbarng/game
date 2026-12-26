@@ -3,7 +3,7 @@
 import { BAK_NAMES, type Bak } from "@game/gostop-engine";
 
 import { signed } from "@/lib/signed";
-import { summarizeOwn } from "@/stats/own-play";
+import { measured, summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, RateBar, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -27,8 +27,14 @@ export function GostopStats({ book }: { book: StatsBook }) {
           value={pct(s.wins, s.rounds)}
           sub={`${s.wins}승 ${s.losses}패 · 나가리 ${s.nagari}`}
         />
-        <StatTile label="판마다 점수" value={signed(s.average)} />
-        <StatTile label="가장 크게 이긴 판" value={`${s.best}점`} />
+        <StatTile
+          label="판마다 점수"
+          value={measured(s.own, signed(s.average))}
+        />
+        <StatTile
+          label="가장 크게 이긴 판"
+          value={measured(s.own, `${s.best}점`)}
+        />
         <StatTile
           label="고 부른 판"
           value={s.went.n}

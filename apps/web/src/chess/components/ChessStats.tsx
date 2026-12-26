@@ -1,6 +1,6 @@
 "use client";
 
-import { summarizeOwn } from "@/stats/own-play";
+import { measured, summarizeOwn } from "@/stats/own-play";
 import type { StatsBook } from "@/stats/records";
 import { Card, pct, RateBar, ResultStrip, StatTile } from "@/stats/widgets";
 
@@ -31,7 +31,10 @@ export function ChessStats({ book }: { book: StatsBook }) {
           value={pct(s.wins, s.rounds)}
           sub={`${s.wins}승 ${s.draws}무 ${s.losses}패`}
         />
-        <StatTile label="평균 수" value={(s.averageMoves / 2).toFixed(0)} />
+        <StatTile
+          label="평균 수"
+          value={measured(s.own, (s.averageMoves / 2).toFixed(0))}
+        />
         <StatTile
           label="체크메이트로 이김"
           value={s.byCheckmate}
