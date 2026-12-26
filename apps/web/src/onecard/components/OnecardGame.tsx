@@ -989,7 +989,7 @@ export function OnecardGame({
             aria-label="가운데"
             className={cn(
               "absolute z-[40] flex items-center justify-center",
-              middle?.side ? "flex-row gap-3" : "flex-col gap-1.5",
+              middle?.side ? "flex-row gap-2" : "flex-col gap-1.5",
             )}
             style={{
               left: (middle?.x ?? 0) - layout.gutter,
@@ -998,7 +998,12 @@ export function OnecardGame({
               height: middle?.h ?? 0,
             }}
           >
-            <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                "flex items-center",
+                middle?.side ? "gap-2" : "gap-3",
+              )}
+            >
               <div className="flex flex-col items-center gap-1" data-deck>
                 <OnecardCardView
                   card={null}
@@ -1008,8 +1013,12 @@ export function OnecardGame({
                   label={`가져올 더미 ${view.deckCount}장`}
                 />
                 {/* 배우기·규칙과 같은 이름. 「더미」만 쓰면 「버린 더미를 치세요」에서 이쪽을 치기 쉽다 */}
-                <span className="whitespace-nowrap text-white/70 text-xs tabular-nums">
-                  가져올 더미 {view.deckCount}장
+                <span className="whitespace-nowrap text-center text-white/70 text-xs tabular-nums">
+                  가져올 더미{" "}
+                  {/* 옆으로 늘어놓는 좁은 화면은 장수를 아랫줄로 내려 폭을 아낀다 */}
+                  <span className={middle?.side ? "block" : undefined}>
+                    {view.deckCount}장
+                  </span>
                 </span>
                 {!middle?.side && drawButton}
               </div>
@@ -1025,7 +1034,7 @@ export function OnecardGame({
                 "flex gap-1.5 text-xs",
                 middle?.side
                   ? // 공격 표시와 단추가 들고 나도 더미가 옆으로 움직이지 않게 가장 넓을 때의 폭을 비워 둔다
-                    "w-32 shrink-0 flex-col items-start gap-[3px] whitespace-nowrap"
+                    "w-36 shrink-0 flex-col items-start gap-[3px] whitespace-nowrap"
                   : "flex-wrap items-center justify-center",
               )}
             >
