@@ -629,6 +629,7 @@ export function NyrongppongGame({
           />
           <div className="flex flex-col items-center gap-1">
             <div
+              data-discard
               className={cn(
                 "relative rounded-lg",
                 callOpen &&
@@ -715,7 +716,7 @@ export function NyrongppongGame({
       )}
 
       {online && (
-        <HwatuOnlineNotes rect={center}>
+        <HwatuOnlineNotes hud={hud}>
           <FairBar me={me} over={view.phase === "gameOver" || !!hostLeft} />
           {!boxed && alerts}
         </HwatuOnlineNotes>

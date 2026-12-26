@@ -6,19 +6,18 @@ import { useId } from "react";
 
 import { prefersReducedMotion } from "@/game/timing";
 import type { Point, Size } from "@/layout/compute-layout";
+import { cn } from "@/lib/cn";
 import type { EndVoteState, IncidentState } from "@/net/fair-bar";
 
 import { PLAYING_CARD, ShuffleLoop } from "./card-fx";
-import { offlineText } from "./fair-texts";
+import { endVoteLabel, offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
 import { LateKeys } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
+import { NOTICE_BOX, NOTICE_BUTTON, NOTICE_BUTTONS } from "./notice-size";
 
-/**
- * 부정 감지: 누가, 무엇을. 내 기기가 찾은 것과 방장이 알린 것을 구분한다. 마이티와 하트가 판 위쪽 알림
- * 칸(`TableOnlineAlerts`)에 넣는다
- */
-export function IncidentAlert({
+/** 부정 감지: 누가, 무엇을. 내 기기가 찾은 것과 방장이 알린 것을 구분한다 */
+function IncidentAlert({
   incident,
   whoName,
 }: {
@@ -29,7 +28,7 @@ export function IncidentAlert({
   return (
     <div
       role="alert"
-      className="wrap-anywhere flex w-fit max-w-full items-center gap-3 break-keep rounded-xl border border-rose-300/60 bg-rose-800/95 px-4 py-2 text-sm shadow-2xl"
+      className="wrap-anywhere flex w-fit max-w-full items-center gap-3 break-keep rounded-xl border border-rose-300/60 bg-rose-800 px-4 py-2 text-sm shadow-2xl"
     >
       <Police searching={incident.pending === true} />
       <div className="min-w-0 text-center">
@@ -59,12 +58,43 @@ export function IncidentAlert({
 }
 
 /**
- * 멘탈 포커 판의 화면 위 표시. 마이티와 하트가 함께 쓴다(부정 감지는 `IncidentAlert`).
- * - 모두 함께 섞는 동안: 가운데 덱이 갈라졌다 합쳐지기를 되풀이한다. 무엇을 하는지는 위 상태 막대에 쓴다(`FairStatus`)
+ * 모두 함께 섞는 동안: 가운데 덱이 갈라졌다 합쳐지기를 되풀이한다. 마이티와 하트가 함께 쓴다. 무엇을 하는지는 위 상태
+ * 막대에 쓴다(`FairStatus`)
+ */
+export function FairShuffle({
+  incident,
+  shuffling,
+  center,
+  card,
+  deckCount,
+}: {
+  incident: IncidentState | null;
+  /** 섞는 중(나눠 주는 연출 중이면 null로 넘긴다) */
+  shuffling: BusyReason | null;
+  center: Point;
+  card: Size;
+  deckCount: number;
+}) {
+  if (!shuffling || incident || shuffling === "wait" || prefersReducedMotion())
+    return null;
+  return (
+    <ShuffleLoop
+      center={center}
+      kind={PLAYING_CARD}
+      width={card.w}
+      count={shuffling === "deal" ? deckCount : 13}
+    />
+  );
+}
+
+/**
+ * 멘탈 포커 판의 알림. 마이티와 하트가 손패를 가리지 않게 판 위쪽 알림 칸(`TableOnlineAlerts`)에 넣는다.
+ * - 부정 감지(`IncidentAlert`)
+ * - 카드가 오래 열리지 않는 까닭(`LateKeys`)
  * - 연결이 끊긴 사람: 컴퓨터가 대신할 수 없어 기다린다. 방장은 게임을 끝낼 수 있고,
  *   오래 기다리면 남은 사람이 투표한다(과반이 끝내기를 고르면 끝난다)
  */
-export function FairOverlays({
+export function FairNotices({
   incident,
   shuffling,
   fair,
@@ -74,9 +104,6 @@ export function FairOverlays({
   voteEnd,
   mySeat,
   whoName,
-  center,
-  card,
-  deckCount,
 }: {
   incident: IncidentState | null;
   /** 섞는 중(나눠 주는 연출 중이면 null로 넘긴다) */
@@ -88,24 +115,11 @@ export function FairOverlays({
   voteEnd: ((end: boolean) => void) | null;
   mySeat: number;
   whoName: (seat: number) => string;
-  center: Point;
-  card: Size;
-  deckCount: number;
 }) {
   return (
     <>
-      {shuffling &&
-        !incident &&
-        shuffling !== "wait" &&
-        !prefersReducedMotion() && (
-          <ShuffleLoop
-            center={center}
-            kind={PLAYING_CARD}
-            width={card.w}
-            count={shuffling === "deal" ? deckCount : 13}
-          />
-        )}
-      <LiveBox partly>
+      <IncidentAlert incident={incident} whoName={whoName} />
+      <LiveBox partly className="flex w-full flex-col items-center">
         {/* 상태 막대(`FairStatus`)는 섞을 때만 생기는 칸이라 여기서 알린다 */}
         {shuffling && !incident && shuffling !== "wait" && (
           <span className="sr-only">
@@ -117,15 +131,18 @@ export function FairOverlays({
         {fair && offlineNames.length === 0 && (
           <LateKeys
             nameOf={whoName}
-            className="absolute inset-x-0 bottom-28 z-[340] mx-auto w-fit max-w-[92%] rounded-2xl bg-black/85 px-4 py-2 shadow-2xl"
+            className="w-fit max-w-full rounded-2xl shadow-2xl"
           />
         )}
         {fair && offlineNames.length > 0 && !incident && (
           <div
             data-fair-notice="offline"
-            className="absolute inset-x-0 wrap-anywhere bottom-28 z-[340] mx-auto flex w-fit max-w-[92%] flex-wrap items-center justify-center gap-2 break-keep rounded-2xl bg-black/85 px-4 py-2 text-center text-sm shadow-2xl"
+            className={cn(
+              NOTICE_BOX,
+              "w-fit max-w-full rounded-2xl shadow-2xl",
+            )}
           >
-            {offlineText(offlineNames)}
+            <span>{offlineText(offlineNames)}</span>
             {endVote && voteEnd ? (
               <EndVote
                 vote={endVote}
@@ -137,7 +154,7 @@ export function FairOverlays({
               <button
                 type="button"
                 onClick={endGame}
-                className="rounded-lg bg-rose-500 px-3 py-1 font-semibold"
+                className={cn(NOTICE_BUTTON, "bg-rose-500")}
               >
                 그만하기
               </button>
@@ -277,34 +294,45 @@ function EndVote({
   ).length;
   const need = Math.floor(vote.voters.length / 2) + 1;
   return (
-    <span className="flex w-full flex-wrap items-center justify-center gap-2">
-      <span className="text-xs opacity-80" data-testid="end-vote-count">
+    <span className="flex w-full flex-wrap items-center justify-center gap-[inherit] short-landscape:w-auto short-landscape:shrink-0 short-landscape:flex-nowrap">
+      <span
+        className="text-[12px] opacity-80 max-[359px]:text-[11px] short-landscape:max-[799px]:text-[11px]"
+        data-testid="end-vote-count"
+      >
         {/* 글 하나로 두어야 수가 바뀔 때 숫자만 읽지 않는다 */}
-        {`끝내기 ${ends}/${need}표${host ? " · 방장은 바로 끝낼 수 있어요." : ""}`}
+        {`끝내기 ${ends}/${need}표`}
       </span>
-      <button
-        type="button"
-        aria-pressed={mine === false}
-        onClick={() => onVote(false)}
-        className={`rounded-lg px-3 py-1 font-semibold ${mine === false ? "bg-emerald-500" : "bg-white/15"}`}
-      >
-        더 기다리기
-      </button>
-      <button
-        type="button"
-        aria-pressed={mine === true}
-        onClick={() => onVote(true)}
-        className={`rounded-lg px-3 py-1 font-semibold ${mine === true ? "bg-rose-500 ring-2 ring-white" : "bg-rose-500/70"}`}
-      >
-        그만하기
-      </button>
+      <span className={NOTICE_BUTTONS}>
+        <button
+          type="button"
+          aria-pressed={mine === false}
+          onClick={() => onVote(false)}
+          className={cn(
+            NOTICE_BUTTON,
+            mine === false ? "bg-emerald-500" : "bg-white/15",
+          )}
+        >
+          더 기다리기
+        </button>
+        <button
+          type="button"
+          aria-pressed={mine === true}
+          onClick={() => onVote(true)}
+          className={cn(
+            NOTICE_BUTTON,
+            mine === true ? "bg-rose-500 ring-2 ring-white" : "bg-rose-500/70",
+          )}
+        >
+          {endVoteLabel(host)}
+        </button>
+      </span>
     </span>
   );
 }
 
 /**
  * 위 상태 막대에 쓰는 멘탈 포커 진행 상황. 섞는 동안은 지난 판 정보 대신 이것을 보인다. 화면 읽기 도구에는 섞는 것만
- * `FairOverlays`가 알린다(「카드 여는 중」은 카드를 열 때마다 나와 알리지 않는다)
+ * `FairNotices`가 알린다(「카드 여는 중」은 카드를 열 때마다 나와 알리지 않는다)
  */
 export function FairStatus({ shuffling }: { shuffling: BusyReason }) {
   return (
