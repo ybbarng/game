@@ -20,7 +20,7 @@ import { reportShuffleTamper } from "./tamper";
 
 /*
  * 원카드 멘탈 포커(docs/42 4-2). 마이티·하트·화투와 같은 섞기·열쇠(device.ts)에 54장 덱을 얹고,
- * 판 도중 더미가 바닥나면 버린 더미(이미 모두가 본 카드)를 새 섞기 사슬로 다시 섞어 새 더미로 쓴다.
+ * 판 도중 더미가 바닥나면 모두에게 열린 카드(버린 더미와 파산한 사람이 연 패)를 새 섞기 사슬로 다시 섞어 새 더미로 쓴다.
  *
  * - 한 판은 덱 조각 여러 개로 이뤄진다. 조각 0은 처음 덱(54장: 손패 → 처음 펼칠 카드 → 더미),
  *   조각 k(≥1)는 k번째로 다시 섞은 더미다. 조각마다 기기 판 번호(`onecardDealId(판, 조각)`)가 따로 있고
@@ -343,8 +343,8 @@ export class OnecardDeck {
   }
 
   /**
-   * 버린 더미를 다시 섞어 덱 조각 `segment`(1, 2, …)를 연다. `cards`는 공개 정보(버린 더미에서 맨 위를 뺀
-   * 카드)라 방장이 알리고 모두가 같은 목록으로 부른다. 조각 번호는 차례대로여야 한다.
+   * 카드를 다시 섞어 덱 조각 `segment`(1, 2, …)를 연다. `cards`는 공개 정보(버린 더미에서 맨 위를 뺀 카드와 파산한
+   * 사람이 연 패)라 방장이 알리고 모두가 같은 목록으로 부른다. 조각 번호는 차례대로여야 한다.
    * 알린 카드가 아직 모두에게 열리지 않은 카드면(남의 손패·더미) 방장을 짚는다. 이미 받은 열쇠를 다 처리한 뒤에 본다.
    * 돌려주는 값은 새 조각의 기기 판 번호
    */
@@ -649,6 +649,54 @@ export class OnecardDeck {
     return null;
   }
 
+  /** 이 기기가 받은 카드의 판 자리(처음 손패와 더미에서 먹은 카드) */
+  private dealtToMe(ctx: RoundCtx): number[] {
+    const me = this.device.id;
+    return [
+      ...ctx.layout.hands.flatMap((slots, seat) =>
+        this.deviceOf(seat) === me ? slots : [],
+      ),
+      ...ctx.requests.flatMap((r) => (r.to === me ? [r.global] : [])),
+    ];
+  }
+
+  /** 버린 더미에 놓인 것을 본 내 카드의 판 자리. 한 번 낸 자리는 손으로 돌아오지 않는다 */
+  private readonly discarded = new Set<number>();
+
+  /** 버린 더미를 봤다 */
+  sawPile(round: number, pile: readonly string[]): void {
+    const ctx = this.rounds.get(round);
+    if (!ctx) return;
+    const known = this.knownCards(round);
+    for (const slot of this.dealtToMe(ctx)) {
+      const card = known.get(slot);
+      if (card && pile.includes(card) && !this.reshuffledSince(ctx, slot, card))
+        this.discarded.add(slot);
+    }
+  }
+
+  /** 그 자리의 카드가 뒤 조각에 다시 섞여 들어갔나 */
+  private reshuffledSince(ctx: RoundCtx, global: number, card: Card): boolean {
+    return ctx.segments.some(
+      (seg) => seg.base > global && seg.cards.includes(card),
+    );
+  }
+
+  /**
+   * 지금 이 기기의 손에 있는 카드의 판 자리. 방장이 말하는 장 수가 아니라 이 기기가 받은 카드에서 버린 더미에 놓인 것을 본
+   * 카드와 다시 섞인 카드를 뺀다. 낸다고 열었지만 받아들여지지 않은 카드와 아직 못 연 카드는 손에 있다
+   */
+  heldSlots(round: number): number[] {
+    const ctx = this.rounds.get(round);
+    if (!ctx) return [];
+    const known = this.knownCards(round);
+    return this.dealtToMe(ctx).filter((slot) => {
+      if (this.discarded.has(slot)) return false;
+      const card = known.get(slot);
+      return !card || !this.reshuffledSince(ctx, slot, card);
+    });
+  }
+
   /** 엔진에 넣는 처음 패: 모두에게 열린 카드는 진짜 카드, 나머지는 판 자리 표 */
   presetFor(round: number): OnecardPreset | null {
     const ctx = this.rounds.get(round);
@@ -822,7 +870,7 @@ export interface OnecardFairSpec<Rules, State, Action, Event> {
   withRefill(state: State, deck: readonly string[] | null): State;
   /** 이 판에서 다시 섞은 횟수 */
   reshufflesOf(state: State): number;
-  /** 지금 다시 섞으면 새 더미가 될 카드(버린 더미에서 맨 위를 뺀 것) */
+  /** 지금 다시 섞으면 새 더미가 될 카드(버린 더미에서 맨 위를 뺀 것, 다시 섞기에 넣기로 한 파산한 사람의 패) */
   reshufflePool(state: State): readonly string[];
   /**
    * 이 걸음에 더미에서 뽑은 카드마다 받은 자리(null이면 모두에게 펼침), 뽑은 순서. 판이 바뀌는 걸음(먹다가
@@ -856,11 +904,11 @@ export type OnecardReplayCheck<State> =
 /**
  * 판마다의 진짜 패(처음 덱 + 다시 섞은 더미들)로 기록을 처음부터 다시 돌린다. 아직 패를 모르는 판에
  * 들어서면 거기서 멈춘다. 걸음마다 다음 다시 섞기의 진짜 더미를 넣어 두고, 엔진이 다시 섞으면
- * 그때의 버린 더미가 방장이 알린 카드와 같은지 본다. `requests`(판 → 방장이 연 더미 자리)가 있으면
+ * 그때 다시 섞을 카드가 방장이 알린 카드와 같은지 본다. `requests`(판 → 방장이 연 더미 자리)가 있으면
  * 더미를 엔진이 뽑은 대로만(같은 차례, 같은 사람에게) 열었는지도 본다.
  * 한 걸음에 다시 섞기는 많아야 한 번이다(다시 섞으면 버린 더미에 맨 위 한 장만 남는다)
  *
- * `complete`(게임 끝 검증, 모든 조각을 연 뒤): 덱 사슬 전체를 끝까지 잇는다. 처음 덱 → 뽑기 → 버린 더미 = 다음
+ * `complete`(게임 끝 검증, 모든 조각을 연 뒤): 덱 사슬 전체를 끝까지 잇는다. 처음 덱 → 뽑기 → 다시 섞을 카드 = 다음
  * 다시 섞기 입력 → … 마지막 조각까지 이어지지 않으면 방장 탓이다.
  * - 기록 끝까지 다시 계산해야 한다(엔진이 다시 섞었는데 그 조각이 없으면, 예전에는 거기서 조용히 멈췄다)
  * - 마지막 판의 덱 조각 수 = 엔진이 다시 섞은 횟수 + 1(엔진이 쓰지 않은 다시 섞기를 열지 않았다)
@@ -980,7 +1028,7 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
       if (k2 > k + 1)
         return "한 걸음에 두 번 다시 섞었어요(엔진과 맞지 않아요).";
       if (k2 === k + 1 && !sameCards(pool, deal.declared[k] ?? []))
-        return "방장이 다시 섞을 카드를 버린 더미와 다르게 알렸어요.";
+        return "방장이 다시 섞을 카드를 실제와 다르게 알렸어요.";
       return drawProblem(events, step);
     };
     const made = { at: index, seat: entry.seat, action: entry.action };
@@ -1012,7 +1060,7 @@ export function checkOnecardReplay<Rules, State, Action, Event>(
     } else {
       // 판이 바뀌는 걸음에도 바뀌기 전에 그 판 더미에서 뽑은 카드가 있을 수 있다(원카드 엔진: 먹다가
       // 파산해 판이 끝남). 그것까지 맞춰 본 뒤 남은 연 자리가 있는지 본다. 이 걸음의 다시 섞기는 상태가 다음 판으로
-      // 넘어가 버린 더미와 견줄 수 없다. 원카드 엔진은 다시 섞기가 따로 한 걸음(`reshuffle` 행동)이라 판 끝과
+      // 넘어가 다시 섞을 카드와 견줄 수 없다. 원카드 엔진은 다시 섞기가 따로 한 걸음(`reshuffle` 행동)이라 판 끝과
       // 겹치지 않고, 알린 카드는 그 자리(`reshuffle`의 열린 카드 확인)와 판 끝(조각을 열어 같은 카드인지)에서 본다.
       const problem = drawProblem(result.events, made);
       if (problem) return host(index, problem);

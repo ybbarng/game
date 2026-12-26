@@ -9,6 +9,7 @@ import {
   type OnecardState,
   type OnecardView,
   pendingSeats,
+  reshufflePool,
   sortOnecards,
   step,
   viewOf,
@@ -64,7 +65,16 @@ export const onecardFair: OnecardTableSpec<
   withPreset: (state) => state,
   withRefill,
   reshufflesOf: (state) => state.reshuffles ?? 0,
-  reshufflePool: (state) => state.pile.slice(0, -1),
+  reshufflePool,
+  bankruptHand: {
+    pile: (view) => view.pile,
+    opensAt: (rules, view) =>
+      rules.bankruptBack &&
+      view.phase === "reshuffle" &&
+      view.bankrupt.includes(view.mySeat)
+        ? rules.bankruptAt
+        : null,
+  },
   drawsOf: (events) =>
     events.flatMap((e) =>
       e.type === "drew"

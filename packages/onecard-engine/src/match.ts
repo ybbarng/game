@@ -69,6 +69,7 @@ function clone(state: OnecardState): OnecardState {
       ? { racePending: state.racePending.map((p) => ({ ...p })) }
       : {}),
     ...(state.refill ? { refill: [...state.refill] } : {}),
+    ...(state.folded ? { folded: [...state.folded] } : {}),
   };
 }
 
@@ -373,15 +374,24 @@ function goBankrupt(
   const cards = hand(state, seat);
   state.bankrupt.push(seat);
   state.bankruptCounts[seat] = cards.length;
-  // 파산한 사람의 패는 버린 더미 밑으로(다음 다시 섞기에 들어간다). 멘탈 포커 판은 아무에게도 열리지 않은
-  // 카드라 다시 섞을 수 없어 판에서 뺀다
+  // 파산한 사람의 패는 버린 더미 밑으로(다음 다시 섞기에 들어간다). 멘탈 포커 판은 다시 섞기 전까지 본인만 아는
+  // 카드라 따로 둔다(`folded`). 그 패를 열어 줄 수 없는 방이면 판에서 뺀다
   if (!state.fair) state.pile.unshift(...cards);
+  else if (state.rules.bankruptBack)
+    state.folded = [...(state.folded ?? []), ...cards];
   state.hands[seat] = [];
   state.queue = state.queue.filter((t) => t.seat !== seat);
   // 공격을 받던 사람(차례인 사람)이 파산하면 공격은 그 사람에게서 끝난다. 다음 사람이 떠안지 않는다
   if (state.turn === seat) state.attack = 0;
   resetCall(state, seat);
   events.push({ type: "bankrupt", seat });
+}
+
+/** 다시 섞기에 들어갈 카드: 버린 더미에서 맨 위를 뺀 것과 파산한 사람들의 패(멘탈 포커 판) */
+export function reshufflePool(
+  state: Pick<OnecardState, "pile" | "folded">,
+): OnecardCard[] {
+  return [...state.pile.slice(0, -1), ...(state.folded ?? [])];
 }
 
 /**
@@ -397,9 +407,10 @@ function processQueue(state: OnecardState, events: GameEvent[]): void {
       continue;
     }
     if (state.deck.length === 0) {
-      if (state.pile.length > 1) {
+      const count = reshufflePool(state).length;
+      if (count > 0) {
         state.phase = "reshuffle";
-        events.push({ type: "reshuffleNeeded", count: state.pile.length - 1 });
+        events.push({ type: "reshuffleNeeded", count });
         return;
       }
       state.queue.shift();
@@ -438,10 +449,10 @@ function enqueue(
   if (count > 0) state.queue.push({ seat, left: count, reason });
 }
 
-/** 다시 섞을 카드(버린 더미에서 맨 위를 뺀 것, 카드 순서). 다시 섞을 때가 아니면 null */
+/** 다시 섞을 카드(`reshufflePool`, 카드 순서). 다시 섞을 때가 아니면 null */
 export function reshuffleRequest(state: OnecardState): OnecardCard[] | null {
   if (state.phase !== "reshuffle") return null;
-  return sortOnecards(state.pile.slice(0, -1));
+  return sortOnecards(reshufflePool(state));
 }
 
 /** 씨앗으로 다시 섞는 행동(일반방·혼자 하기). 멘탈 포커 판은 섞은 순서를 바깥에서 만든다 */
@@ -962,6 +973,7 @@ function stepCore(
       next.refill = null;
       next.reshuffles = (next.reshuffles ?? 0) + 1;
       next.pile = next.pile.slice(-1);
+      delete next.folded;
       next.phase = "play";
       const events: GameEvent[] = [
         { type: "reshuffled", count: refill.length },
