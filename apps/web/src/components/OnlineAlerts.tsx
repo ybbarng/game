@@ -32,14 +32,14 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
   const before = useFairBar((s) => s.invalidBefore);
   const place =
     "mx-auto w-fit max-w-[92%] rounded-xl px-3 py-1.5 text-center font-semibold text-sm shadow-xl";
-  const neutral = cn(place, "bg-slate-800/95 text-white");
+  const neutral = cn(place, "bg-slate-800 text-white");
   return (
     <>
       {invalid && (
         <div
           role="alert"
           data-invalid-banner
-          className={cn(place, "wrap-anywhere break-keep bg-rose-700/95")}
+          className={cn(place, "wrap-anywhere break-keep bg-rose-700")}
         >
           <KeepJosa text={failedText("이", invalid)} />
         </div>
@@ -65,7 +65,7 @@ function InvalidBanner({ invalid }: { invalid: string | null }) {
       {before && (
         <div
           data-invalid-before
-          className={cn(place, "flex items-center gap-2 bg-rose-700/95 pr-1.5")}
+          className={cn(place, "flex items-center gap-2 bg-rose-700 pr-1.5")}
         >
           <span role="alert" className="wrap-anywhere break-keep">
             <KeepJosa text={failedText("앞", before)} />
@@ -101,7 +101,7 @@ function HostLeftNotice({
     <div
       role="alert"
       data-host-left
-      className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-3 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl"
+      className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-3 break-keep rounded-2xl bg-black px-4 py-3 text-sm shadow-2xl"
     >
       {HOST_LEFT_TEXTS[why].playing}
       <button
@@ -119,7 +119,7 @@ function HostLeftNotice({
 /** 방장과 연결이 끊겨 다시 잇는 중. 화면 읽기 도구에는 감싼 상자(`ConnectionNotices`)가 알린다 */
 function ReconnectingNotice() {
   return (
-    <div className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-2 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl">
+    <div className="wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-2 break-keep rounded-2xl bg-black px-4 py-3 text-sm shadow-2xl">
       <span className="inline-block size-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
       방장과 연결이 끊겼어요. 다시 연결하는 중…
     </div>
@@ -203,7 +203,7 @@ export function TableOnlineAlerts({
         className="wrap-anywhere w-full break-keep empty:absolute empty:w-0"
       >
         {notice && (
-          <div className="mx-auto w-fit max-w-[92%] rounded-2xl bg-black/80 px-4 py-1.5 text-center text-sm shadow">
+          <div className="mx-auto w-fit max-w-[92%] rounded-2xl bg-black px-4 py-1.5 text-center text-sm shadow">
             <RichText text={notice} />
           </div>
         )}

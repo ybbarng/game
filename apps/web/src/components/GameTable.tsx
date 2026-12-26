@@ -55,7 +55,7 @@ import {
   PLAYING_CARD,
   spreadDelay,
 } from "./card-fx";
-import { FairOverlays, FairStatus, IncidentAlert } from "./FairOverlays";
+import { FairNotices, FairShuffle, FairStatus } from "./FairOverlays";
 import { BAR_BUTTON } from "./GameSettingsMenu";
 import { GoalText } from "./GoalText";
 import { useHandControls } from "./hand-controls";
@@ -1240,22 +1240,9 @@ export function GameTable({
               />
             )}
 
-            <FairOverlays
+            <FairShuffle
               incident={incident}
               shuffling={dealing ? null : shuffling}
-              fair={fair && !hostLeft}
-              offlineNames={
-                view.phase === "gameOver"
-                  ? []
-                  : offlineSeats.map((s) => seatName(s))
-              }
-              endGame={endGame}
-              endVote={endVote}
-              voteEnd={voteEnd}
-              mySeat={view.seat}
-              whoName={(seat) =>
-                seat === view.seat ? "내 자리" : seatName(seat)
-              }
               center={tableCenter}
               card={layout.trick.card}
               deckCount={deckFor(rules).length}
@@ -1269,8 +1256,19 @@ export function GameTable({
               hostLeft={hostLeft}
               onExit={onExit}
             >
-              <IncidentAlert
+              <FairNotices
                 incident={incident}
+                shuffling={dealing ? null : shuffling}
+                fair={fair && !hostLeft}
+                offlineNames={
+                  view.phase === "gameOver"
+                    ? []
+                    : offlineSeats.map((s) => seatName(s))
+                }
+                endGame={endGame}
+                endVote={endVote}
+                voteEnd={voteEnd}
+                mySeat={view.seat}
                 whoName={(seat) =>
                   seat === view.seat ? "내 자리" : seatName(seat)
                 }
@@ -1296,7 +1294,7 @@ export function GameTable({
             <div role="status">
               {notice && view.phase !== "gameOver" && (
                 <div
-                  className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
+                  className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black px-4 py-1.5 text-center text-sm shadow"
                   style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
                 >
                   <RichText text={notice} />

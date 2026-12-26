@@ -710,7 +710,7 @@ export function GostopTable({
       )}
 
       {online && (
-        <HwatuOnlineNotes rect={center}>
+        <HwatuOnlineNotes hud={hud}>
           <FairBar me={me} over={view.phase === "gameOver" || !!hostLeft} />
           {!boxed && alerts}
         </HwatuOnlineNotes>

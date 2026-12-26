@@ -18,9 +18,9 @@ import {
   spreadDelay,
 } from "@/components/card-fx";
 import {
-  FairOverlays,
+  FairNotices,
+  FairShuffle,
   FairStatus,
-  IncidentAlert,
 } from "@/components/FairOverlays";
 import { BAR_BUTTON, GameSettingsMenu } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
@@ -569,20 +569,9 @@ export function HeartsTable({
 
           {mission && <MissionOverlay mission={mission} {...missionPlace} />}
 
-          <FairOverlays
+          <FairShuffle
             incident={incident}
             shuffling={dealing ? null : shuffling}
-            fair={fair && !hostLeft}
-            offlineNames={
-              view.phase === "gameOver"
-                ? []
-                : offlineSeats.map((s) => seatName(s))
-            }
-            endGame={endGame}
-            endVote={endVote}
-            voteEnd={voteEnd}
-            mySeat={me}
-            whoName={(seat) => (seat === me ? "내 자리" : seatName(seat))}
             center={tableCenter}
             card={layout.trick.card}
             deckCount={52}
@@ -792,7 +781,7 @@ export function HeartsTable({
           <div role="status">
             {notice && view.phase !== "gameOver" && (
               <div
-                className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
+                className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black px-4 py-1.5 text-center text-sm shadow"
                 style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
               >
                 <RichText text={notice} />
@@ -825,8 +814,19 @@ export function HeartsTable({
             hostLeft={hostLeft}
             onExit={onExit}
           >
-            <IncidentAlert
+            <FairNotices
               incident={incident}
+              shuffling={dealing ? null : shuffling}
+              fair={fair && !hostLeft}
+              offlineNames={
+                view.phase === "gameOver"
+                  ? []
+                  : offlineSeats.map((s) => seatName(s))
+              }
+              endGame={endGame}
+              endVote={endVote}
+              voteEnd={voteEnd}
+              mySeat={me}
               whoName={(seat) => (seat === me ? "내 자리" : seatName(seat))}
             />
           </TableOnlineAlerts>

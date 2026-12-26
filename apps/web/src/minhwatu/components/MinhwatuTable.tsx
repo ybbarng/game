@@ -742,7 +742,7 @@ export function MinhwatuTable({
       )}
 
       {online && (
-        <HwatuOnlineNotes rect={center}>
+        <HwatuOnlineNotes hud={hud}>
           <FairBar me={me} over={gameOver || !!hostLeft} />
           {!boxed && alerts}
         </HwatuOnlineNotes>

@@ -9,7 +9,7 @@ import { LiveBox } from "./LiveBox";
 
 /**
  * 암호화방 띠: 함께 섞는 중, 부정 감지(누가·무엇을), 끊긴 사람을 기다리는 동안 끝내기·투표.
- * 화투 셋·원카드의 온라인 대국 화면 위쪽에 놓는다(마이티·하트는 판 위에 `FairOverlays`로 그린다)
+ * 화투 셋·원카드의 온라인 대국 화면 위쪽에 놓는다(마이티·하트는 `FairNotices`)
  */
 export function FairBar({
   me,
@@ -37,7 +37,7 @@ export function FairBar({
       {fair && incident && (
         <div
           role="alert"
-          className="wrap-anywhere w-full max-w-3xl break-keep rounded-xl border border-rose-300/60 bg-rose-800/95 px-3 py-2 text-center text-sm short-landscape:col-span-2"
+          className="wrap-anywhere w-full max-w-3xl break-keep rounded-xl border border-rose-300/60 bg-rose-800 px-3 py-2 text-center text-sm short-landscape:col-span-2"
         >
           <div className="font-bold">
             ⚠ 부정 감지 —{" "}
@@ -69,7 +69,7 @@ export function FairBar({
         {fair && !over && shuffling && shuffling !== "wait" && !incident && (
           <p
             data-fair-notice="shuffling"
-            className="wrap-anywhere break-keep rounded-xl bg-black/50 px-3 py-1.5 text-center text-sm"
+            className="wrap-anywhere break-keep rounded-xl bg-black px-3 py-1.5 text-center text-sm"
           >
             🔐{" "}
             {shuffling === "redeal"
@@ -80,17 +80,18 @@ export function FairBar({
         {fair && !over && (
           <LateKeys
             nameOf={(seat) => names[seat] ?? `${seat + 1}번 자리`}
-            className="rounded-xl bg-black/70 px-3 py-2"
+            className="rounded-xl bg-black px-3 py-2"
           />
         )}
         {fair && waiting.length > 0 && !incident && (
           <div
             data-fair-notice="offline"
-            className="wrap-anywhere flex flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-black/70 px-3 py-2 text-center text-sm"
+            // 좁은 휴대폰에서는 긴 이름 여럿이 줄을 늘려 바닥 패까지 내려오지 않게 작게 쓴다
+            className="wrap-anywhere flex flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-black px-3 py-2 text-center text-sm short-landscape:flex-nowrap max-[359px]:gap-1 max-[359px]:py-1.5 max-[359px]:text-xs"
           >
-            {offlineText(waiting)}
+            <span>{offlineText(waiting)}</span>
             {endVote && voteEnd ? (
-              <span className="flex items-center gap-1">
+              <span className="flex shrink-0 items-center gap-1">
                 {endVote.voters.includes(me) &&
                 !endVote.votes.some((v) => v.seat === me) ? (
                   <>
@@ -120,7 +121,7 @@ export function FairBar({
               <button
                 type="button"
                 onClick={endGame}
-                className="rounded-lg bg-rose-500 px-3 py-1 font-semibold"
+                className="shrink-0 rounded-lg bg-rose-500 px-3 py-1 font-semibold"
               >
                 그만하기
               </button>
