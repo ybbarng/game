@@ -808,16 +808,12 @@ export class FairDevice {
   /** 이 판에서 넘기려고 고른 자리와 건넨 자리(하트). 새로고침하기 전 것도 남아 있다 */
   passNotes(deal: number): PassNotes {
     const ctx = this.deals.get(deal);
-    if (!ctx) return { picked: null, given: null, sinceStart: false };
-    const { given } = ctx;
-    if (this.restored.has(deal))
-      return { picked: ctx.picked, given, sinceStart: false };
-    // 이어받은 것이 없는데 내가 섞은 덱을 방장이 전해 주었으면, 새로고침하기 전에 하던 판이다.
-    const me = ctx.devices.indexOf(this.id);
-    const sinceStart = ![...ctx.toldChains].some((key) =>
-      key.endsWith(`:${me}`),
-    );
-    return { picked: sinceStart ? ctx.picked : null, given, sinceStart };
+    return {
+      picked: ctx?.picked ?? null,
+      given: ctx?.given ?? null,
+      restored: this.restored.has(deal),
+      opened: (ctx?.mine.size ?? 0) > 0,
+    };
   }
 
   /** 넘기려고 고른 자리를 적는다. 방장에게 보내기 전에 부른다 */

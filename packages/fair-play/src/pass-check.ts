@@ -5,8 +5,10 @@ export interface PassNotes {
   /** 고를 때마다 하나씩. 이 판에서 고른 것을 기기가 모르면 null */
   picked: readonly (readonly number[])[] | null;
   given: readonly number[] | null;
-  /** 이 판을 처음부터 이 기기가 새로고침 없이 했다 */
-  sinceStart: boolean;
+  /** 새로고침하기 전에 시작해 탭에서 이어받은 판이다 */
+  restored: boolean;
+  /** 이 판에서 받은 카드를 열어 봤다. 이어받은 것 없이 돌아온 판에서는 열쇠가 달라 열리지 않는다 */
+  opened: boolean;
 }
 
 /** `give` 건넨다, `keep` 건네지 않고 짚지도 않는다, `blame` 방장을 짚는다 */
@@ -19,7 +21,7 @@ export function judgePass({
   told,
   count,
   dealtToMe,
-  notes: { picked, given, sinceStart },
+  notes: { picked, given, restored, opened },
   saveLost,
 }: {
   /** 방장 화면이 말하는 내가 넘긴 자리. 판이 끝날 때 모두 열려 자리 대신 진짜 카드가 적힌 것은 null */
@@ -40,11 +42,12 @@ export function judgePass({
     !slots.every(dealtToMe)
   )
     return "blame";
-  const partial = saveLost && !sinceStart;
+  const partial = saveLost && restored;
   if (given) {
     if (samePass(given, slots)) return "give";
     return partial ? "keep" : "blame";
   }
   if (picked === null || partial) return "give";
+  if (!opened) return "keep";
   return picked.some((one) => samePass(one, slots)) ? "give" : "blame";
 }
