@@ -18,6 +18,8 @@ export interface RoundRecord<D = unknown> {
   mode: StatsMode;
   /** 판 처음을 보지 못했다(이어하기·새로고침). 사건으로 세는 지표에서는 뺀다 */
   partial?: true;
+  /** 내가 끊긴 동안 컴퓨터만 두고 진 한 판짜리 게임. 승패로는 세고 업적으로는 세지 않는다(`checkedStats`) */
+  stoodIn?: true;
   /**
    * 친구와 한 판에서 같이 앉은 사람 이름(나와 컴퓨터 빼고, 2026-11-17부터). 그 전 기록에는 없다.
    * 이 기기에만 남고 통계(umami)로 보내지 않는다

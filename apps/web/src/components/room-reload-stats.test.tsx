@@ -16,6 +16,8 @@ import { MemoryNetwork } from "@/net/transport";
 import { omokKit } from "@/omok/kit";
 import { loadStats } from "@/stats/records";
 
+import { guestPlaces } from "./omok-place-fixture";
+
 const net = vi.hoisted(() => ({
   current: null as MemoryNetwork | null,
   id: "",
@@ -80,10 +82,11 @@ async function enter() {
   await until(() => page.session.guest?.seat != null, "자리");
 }
 
-async function reload() {
+async function reload(meanwhile = () => {}) {
   network().disconnect(page.id);
   page.session.guest?.leave();
   cleanup();
+  meanwhile();
   page = await openPage();
   await enter();
   await until(() => page.session.guest?.match != null, "새로고침한 뒤 첫 화면");
@@ -200,11 +203,28 @@ describe("방 화면: 게임 중에 새로고침한 참가자", () => {
     expect(loadStats().games).toHaveLength(1);
   });
 
+  it("새로고침하는 사이에 판과 게임이 끝나도 내 기록에 남는다", async () => {
+    const host = await play();
+    await winRound(host, "roundEnd");
+    await nextRound(host);
+    await reload(() => {
+      expect(host.match?.submit({ type: "resign" }).ok).toBe(true);
+    });
+    await until(() => loadAuditHistory().length > 0, "게임 끝 검증");
+    expect(loadAuditHistory()).toMatchObject([{ ok: true, failures: [] }]);
+    const { rounds, games } = loadStats();
+    expect(rounds.map((r) => r.id.slice(-2))).toEqual([":1", ":2"]);
+    expect(games).toMatchObject([{ with: ["방장"], data: { won: true } }]);
+  });
+
   it("방장이 나간 것으로 본 뒤 새로고침해 돌아와도, 마친 게임에 남은 실패 표시가 없다", async () => {
     const host = await play();
     await loseHost();
     expect(loadAuditHistory()).toMatchObject([{ ok: false }]);
     await reload();
+    const mine = page.session.guest?.match;
+    if (!host.match || !mine) throw new Error("대국이 없다");
+    await guestPlaces(host.match, mine, until);
     await winRound(host, "roundEnd");
     await nextRound(host);
     await winRound(host, "gameOver");
