@@ -4,6 +4,7 @@ import {
   anchorFile,
   anchorPath,
   type BeaconVerifier,
+  branchRef,
   type DrandBeacon,
   fetchQuicknetBeacon,
   GENESIS_ANCHOR_BRANCH,
@@ -513,7 +514,7 @@ export class GitHubAnchor implements Anchor {
       { commit?: { committer?: { date?: string } } }[]
     >(
       "GET",
-      `/commits?sha=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}&per_page=1`,
+      `/commits?sha=${encodeURIComponent(branchRef(branch))}&path=${encodeURIComponent(path)}&per_page=1`,
     );
     const date = Date.parse(rows[0]?.commit?.committer?.date ?? "");
     return {
@@ -551,7 +552,7 @@ export class GitHubAnchor implements Anchor {
   private async getText(path: string, branch: string): Promise<string | null> {
     const res = await this.call(
       "GET",
-      `/contents/${path}?ref=${encodeURIComponent(branch)}`,
+      `/contents/${path}?ref=${encodeURIComponent(branchRef(branch))}`,
     );
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`앵커 실패: ${path} 읽기 HTTP ${res.status}`);
@@ -604,7 +605,7 @@ export class GitHubAnchor implements Anchor {
     });
     if (create)
       await this.json("POST", "/git/refs", {
-        ref: `refs/heads/${branch}`,
+        ref: branchRef(branch),
         sha: commit.sha,
       });
     else

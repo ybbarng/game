@@ -107,7 +107,7 @@ function world(clock: ManualClock) {
   const files: Record<string, unknown> = {
     ...ledgerFiles(SERVER, all),
     ...ledgerFiles(githubLedgerBase(REPO, "trial", ID), all.slice(0, 2)),
-    [`${RAW}/main/genesis.txt`]: genesisAnchorFile(SCHEDULE),
+    [`${RAW}/refs/heads/main/genesis.txt`]: genesisAnchorFile(SCHEDULE),
   };
   const { closesAt } = roundTimes(SCHEDULE, 4);
   const w = {

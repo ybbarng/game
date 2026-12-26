@@ -10,6 +10,8 @@ import {
   rawFile,
 } from "./anchor";
 import { listedAnchorVerifier } from "./anchor-list";
+import { ANCHOR_NOTICE_LABEL, anchorNotices } from "./anchor-notice";
+import { ANCHOR_PAST_LABEL, anchorPastItem } from "./anchor-past";
 import { breather } from "./breathe";
 import {
   equalBytes,
@@ -726,15 +728,25 @@ export async function checkPublicLedger(
   };
   /** 정식 회차의 지금 확인. 무효 회차의 커밋 기록보다 먼저 묻고, 결과는 제 차례에 적는다 */
   let liveCheck: Promise<CheckItem[]> | null = null;
+  let notices: ReturnType<typeof anchorNotices> | null = null;
+  const noticesOf = (from: NonNullable<typeof witness>, schedule: Schedule) => {
+    notices ??= anchorNotices(records, schedule, from, github?.now);
+    return notices;
+  };
   const liveItems = (schedule: Schedule): Promise<CheckItem[]> => {
-    liveCheck ??= witness
-      ? earlySealItems(records, seals, schedule, {
-          witness,
-          archive: witness,
-          scope,
-          ...copyOptions,
-        })
-      : Promise.resolve([]);
+    liveCheck ??= (async () => {
+      if (!witness) return [];
+      const { count } = noticesOf(witness, schedule);
+      // 터미널 검사기는 정식 회차마다 커밋을 물어 GitHub 한도에 걸릴 수 있어, 몇 번이면 되는 이 커밋 수를 먼저 센다
+      if (scope === "all") await count();
+      return earlySealItems(records, seals, schedule, {
+        witness,
+        archive: witness,
+        beforePushes: count,
+        scope,
+        ...copyOptions,
+      });
+    })();
     return liveCheck;
   };
 
@@ -807,6 +819,16 @@ export async function checkPublicLedger(
     options.onItem?.(name);
     return check();
   };
+  // 정식 회차의 커밋 시각보다 먼저 묻는다. 뒤에 꼭 물을 것의 몫은 남긴다(`anchorsSince`)
+  const pastItems =
+    witness && !report.stopped
+      ? await named("지난 앵커 목록", async () => [
+          await anchorPastItem(records, report.schedule, {
+            history: witness,
+            scope,
+          }),
+        ])
+      : [];
   const extra: CheckItem[] = [
     sealProblems.length > 0
       ? {
@@ -871,13 +893,16 @@ export async function checkPublicLedger(
     ...(github
       ? await unlessStopped(
           [
+            ["anchor-past", ANCHOR_PAST_LABEL],
             ["early-seal", EARLY_SEAL_LABEL],
             ["github-activity", ACTIVITY_LABEL],
             ["trial-copies", TRIAL_COPIES_LABEL],
+            ["anchor-notice", ANCHOR_NOTICE_LABEL],
           ],
           async () =>
             witness
               ? named("관측 전 사본", async () => [
+                  ...pastItems,
                   ...(await liveItems(report.schedule)),
                   await trialCopiesItem(
                     records,
@@ -886,6 +911,8 @@ export async function checkPublicLedger(
                     report.schedule,
                     { archive: witness, ...copyOptions },
                   ),
+                  // 시험 단계의 활동 기록은 여러 쪽일 수 있어 다른 항목이 다 물은 뒤에 묻는다
+                  await noticesOf(witness, report.schedule).item(),
                 ])
               : [],
         )

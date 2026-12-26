@@ -188,6 +188,35 @@ describe("정식 유효 회차", () => {
     );
   });
 
+  it("push 시각을 묻기 바로 앞에 알린다", async () => {
+    const w = new FakeWitness();
+    w.timely(rounds[2] as RoundRecord);
+    const order: string[] = [];
+    const { commit, pushedAt } = w;
+    w.commit = async (round) => {
+      order.push(`커밋 ${round}`);
+      return commit.call(w, round);
+    };
+    w.pushedAt = async (c) => {
+      order.push(`push ${c.sha}`);
+      return pushedAt.call(w, c);
+    };
+    await earlySealItems(
+      rounds,
+      rounds.map((r) => sealOf(r)),
+      SCHEDULE,
+      {
+        witness: w,
+        scope: "all",
+        now: NOW,
+        beforePushes: async () => {
+          order.push("바로 앞");
+        },
+      },
+    );
+    expect(order).toEqual(["커밋 3", "커밋 4", "바로 앞", "push c3"]);
+  });
+
   it("main·trial의 강제 push·브랜치 삭제 기록이 있으면 실패이고, 나머지를 다 받지 못했으면 그것도 적는다", async () => {
     const w = new FakeWitness();
     w.timely(rounds[2] as RoundRecord);
@@ -781,7 +810,7 @@ describe("GitHub 증인(githubWitness)", () => {
     },
     "/activity?activity_type=branch_deletion&per_page=100": { body: [] },
   };
-  const commitPath = `/commits?sha=main&path=${encodeURIComponent(earlySealPath(LEDGER, 7))}&per_page=100`;
+  const commitPath = `/commits?sha=refs/heads/main&path=${encodeURIComponent(earlySealPath(LEDGER, 7))}&per_page=100`;
   pages[commitPath] = {
     body: [
       { sha: "a1", commit: { committer: { date: "2026-11-03T09:00:03Z" } } },
@@ -795,7 +824,7 @@ describe("GitHub 증인(githubWitness)", () => {
     calls.push(url);
     auth.push(new Headers(init?.headers).get("authorization"));
     if (url.startsWith("https://raw.githubusercontent.com/"))
-      return url.endsWith(earlySealPath(LEDGER, 7))
+      return url.endsWith(`/refs/heads/main/${earlySealPath(LEDGER, 7)}`)
         ? new Response("사본")
         : new Response("404", { status: 404 });
     const key = url.replace(`https://api.github.com/repos/${REPO}`, "");

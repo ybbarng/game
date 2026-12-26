@@ -58,7 +58,7 @@ export function anchorPath(ledger: string, round: number): string {
 /**
  * 장부 JSON 사본(docs/36 11-16): 서버가 공개하는 장부 파일(`/ledger/…`)을 같은 바이트로 앵커 저장소에도 올린다.
  * 경로는 `ledgers/{장부 id}/ledger/{서버와 같은 상대 경로}`라, 받는 쪽은 기준 주소만
- * `https://raw.githubusercontent.com/{저장소}/{브랜치}/ledgers/{장부 id}`로 바꾸면 된다(`githubLedgerBase`).
+ * `https://raw.githubusercontent.com/{저장소}/refs/heads/{브랜치}/ledgers/{장부 id}`로 바꾸면 된다(`githubLedgerBase`).
  * 회차 사본은 그 회차 앵커 파일과 같은 커밋에 들어간다. head.json은 그 커밋까지 오른 회차를 가리킨다.
  */
 export function ledgerMirrorPath(ledger: string, file: string): string {
@@ -78,13 +78,23 @@ export function earlySealCommitMessage(ledger: string, round: number): string {
   return `하늘의 별 따기 ${round}회 봉인(관측 전) (장부 ${ledger})`;
 }
 
+/** 브랜치의 전체 이름 */
+export function branchRef(branch: string): string {
+  return `refs/heads/${branch}`;
+}
+
+/** 저장소 파일을 그대로 받는 주소. `ref`는 브랜치의 전체 이름(`branchRef`)이나 커밋 sha다 */
+export function rawUrl(repo: string, ref: string, path: string): string {
+  return `https://raw.githubusercontent.com/${repo}/${ref}/${path}`;
+}
+
 /** 앵커 저장소의 장부 사본 기준 주소(뒤에 `/ledger/…`를 붙여 받는다) */
 export function githubLedgerBase(
   repo: string,
   branch: string,
   ledger: string,
 ): string {
-  return `https://raw.githubusercontent.com/${repo}/${branch}/ledgers/${ledger}`;
+  return rawUrl(repo, branchRef(branch), `ledgers/${ledger}`);
 }
 
 /** 지난 회차 사본을 채우는 커밋 메시지: "하늘의 별 따기 장부 파일 1~36회 (장부 {id})" */
@@ -223,10 +233,9 @@ export async function rawFile(
   path: string,
 ): Promise<RawFile> {
   try {
-    const res = await fetchFn(
-      `https://raw.githubusercontent.com/${repo}/${branch}/${path}`,
-      { cache: "no-store" },
-    );
+    const res = await fetchFn(rawUrl(repo, branchRef(branch), path), {
+      cache: "no-store",
+    });
     if (res.status === 404) return "missing";
     return res.ok ? { text: await res.text() } : "unreachable";
   } catch {
