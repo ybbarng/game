@@ -104,4 +104,20 @@ describe("받는 화면의 크기", () => {
       expect(maxViewChars("hearts", { endScore })).toBeGreaterThan(longest * 5);
     }
   });
+
+  // 판 게임 화면은 둔 수가 쌓여 수마다 길어진다. 2026-12-26에 잰 한 수의 글자 수는 체스 153, 장기 194, 바둑 46, 오목 4였다
+  it.each(["chess", "janggi", "baduk", "omok"])(
+    "%s: 한 수에 느는 글자 수로 받는 크기까지 천 수 넘게 둘 수 있다",
+    (id) => {
+      const one = CASES.find((c) => c.kit.id === id);
+      if (!one) throw new Error(id);
+      const first = largestView(one, 1);
+      const moves = 40;
+      const perMove = (largestView(one, moves) - first) / moves;
+      expect(perMove).toBeGreaterThan(0);
+      expect((maxViewChars(id, one.rules) - first) / perMove).toBeGreaterThan(
+        1_000,
+      );
+    },
+  );
 });
