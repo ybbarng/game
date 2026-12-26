@@ -1,6 +1,6 @@
 import { ONLY_PHONE_PORTRAIT } from "./projects";
 import { expect, test } from "./test";
-import { brokenWords } from "./word-wrap";
+import { brokenWords, widenText } from "./word-wrap";
 
 test("가장 좁은 휴대폰에서도 화면 글이 낱말 중간에서 갈리지 않는다", {
   tag: ONLY_PHONE_PORTRAIT,
@@ -14,6 +14,7 @@ test("가장 좁은 휴대폰에서도 화면 글이 낱말 중간에서 갈리�
     "/onecard",
     "/nyrongppong",
     "/cube/patterns",
+    "/cube/keys",
     "/cards",
   ]) {
     await page.goto(path);
@@ -23,7 +24,8 @@ test("가장 좁은 휴대폰에서도 화면 글이 낱말 중간에서 갈리�
     );
     expect(checked, path).toBeGreaterThan(0);
     expect(broken, path).toEqual([]);
-    // 낱말 단위로 바꾸면 긴 낱말이 상자를 밀 수 있다
+    // 낱말 단위로 바꾸면 긴 낱말이 상자를 밀 수 있다. 글꼴이 더 넓은 기기에서도 넘치지 않게 넓혀서 잰다
+    await widenText(page.locator("main"));
     const [content, view] = await page.evaluate(() => [
       document.documentElement.scrollWidth,
       document.documentElement.clientWidth,
