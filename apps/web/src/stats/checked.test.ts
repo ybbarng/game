@@ -1,14 +1,24 @@
 import { STANDARD_RULES } from "@game/omok-engine";
+import {
+  chainCommit,
+  derivedSeed,
+  derivedThrow,
+  STANDARD_RULES as YUT_RULES,
+} from "@game/yut-engine";
 import { describe, expect, it } from "vitest";
 
 import type { KitLoggedAction } from "@/game/kit";
 import { omokKit } from "@/omok/kit";
+import { yutKit } from "@/yut/kit";
 
 import { achievementsOf } from "./achievements";
 import { checkedStats } from "./checked";
 
 /** 방장은 0번, 나는 1번 자리 */
 const ME = 1;
+
+/** 셋이 하는 윷놀이에서 내가 먼저 던지는 씨앗 */
+const MY_TURN_SEED = 1;
 
 /** 한 판: 누가 이기고, 내 수를 누가 뒀나(`first`는 첫 수만 내가 두고 끊긴 판) */
 type Round = [winner: "me" | "host", by: "me" | "bot" | "first"];
@@ -104,6 +114,35 @@ describe("끊긴 동안 컴퓨터가 대신 둔 판과 게임의 내 기록", ()
     expect(stoodIn).toEqual([true]);
     expect(won).toEqual([false]);
     expect(earned).toEqual([]);
+  });
+
+  it("한 판짜리 게임을 컴퓨터만 두고 비기면 비긴 판을 표시해 남긴다", () => {
+    // 셋이 하는 윷놀이는 다른 사람이 기권하면 이긴 편 없이 끝난다. 컴퓨터가 내 윷을 던진 뒤 방장이 기권한다
+    const rules = { ...YUT_RULES, players: 3 as const };
+    const { state } = yutKit.createMatch(rules, MY_TURN_SEED);
+    const keyOf = (seat: number) => state.keys[seat] as string;
+    const { seal } = derivedThrow(keyOf(ME), 0);
+    const log: KitLoggedAction<unknown>[] = [
+      ...[0, 1, 2].map((seat) => ({
+        seat,
+        action: {
+          type: "commit",
+          hash: chainCommit(derivedSeed(keyOf(seat), 0)),
+        },
+      })),
+      { seat: ME, action: { type: "throw", seal }, bot: true },
+      { seat: 0, action: { type: "resign" } },
+    ];
+    const { rounds, games } = checkedStats(
+      yutKit,
+      { rules, seed: MY_TURN_SEED, log },
+      ME,
+      { game: "yut", mode: "online", key: "online:room" },
+    );
+    expect(rounds).toMatchObject([
+      { data: { outcome: "draw" }, stoodIn: true },
+    ]);
+    expect(games).toMatchObject([{ data: { won: false } }]);
   });
 
   it("한 판짜리 게임을 컴퓨터만 두고 이기면 판도 게임도 넣지 않는다", () => {

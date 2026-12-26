@@ -3,7 +3,7 @@ import { endsWithRetire } from "@/net/fair-verify";
 import type { ArchiveSource } from "@/review/recorder";
 import { replayArchive } from "@/review/replay";
 
-import { ChoiceCount, isChoice } from "./choices";
+import { ChoiceCount, chooser } from "./choices";
 import { gameWon } from "./outcome";
 import type { CheckedStats } from "./pending";
 import { StatsRecorder, type StatsTarget } from "./recorder";
@@ -14,8 +14,8 @@ import type { GameRecord, RoundRecord } from "./records";
  * 넣는다(`settleStats`). 끝까지 치지 않아 카드를 모르는 판에서 그만둔 게임은, 다시 돌린 마지막 상태에서 그만둔 것으로
  * 본다(그 판은 결과가 없어 쌓인 점수가 그대로다).
  *
- * 내가 끊긴 동안 컴퓨터만 둔 판은 뺀다. 게임 전체를 컴퓨터만 뒀으면 이긴 게임도 뺀다. 진 게임은 남겨, 끊어서 진 게임을
- * 피할 수 없게 한다. 한 판짜리 게임은 판이 곧 게임이라, 진 판에 표시(`stoodIn`)를 달아 남긴다
+ * 내가 끊긴 동안 컴퓨터만 둔 판은 뺀다. 게임 전체를 컴퓨터만 뒀으면 이긴 게임도 뺀다. 진 게임은 그대로 남긴다.
+ * 한 판짜리 게임은 판이 곧 게임이라, 이기지 못한 판에 표시(`stoodIn`)를 달아 남긴다
  */
 export function checkedStats<Rules, State, View, Action, Event, Extra>(
   kit: GameKit<Rules, State, View, Action, Event, Extra>,
@@ -41,10 +41,9 @@ export function checkedStats<Rules, State, View, Action, Event, Extra>(
   for (const [i, state] of states.entries()) {
     // 0번은 대국을 만들 때라 앞선 행동이 없다
     const entry = log[i - 1];
-    if (entry?.seat === seat && isChoice(kit.id, entry.action)) {
-      inRound.add(entry);
-      inGame.add(entry);
-    }
+    const who = entry ? chooser(kit.id, seat, entry) : null;
+    inRound.add(who);
+    inGame.add(who);
     const happened = events[i] ?? [];
     recorder.observe({ view: kit.viewOf(state, seat), events: happened });
     if (kit.stats.roundEnded(happened)) inRound = new ChoiceCount();
@@ -64,12 +63,12 @@ export function checkedStats<Rules, State, View, Action, Event, Extra>(
     rounds.length === 1 && games.length === 1 && !endsWithRetire(log);
   const { unit, outcome } = kit.stats.result;
   /** 한 판짜리 게임의 판 기록에도 이긴 것이 남지 않게 한다. 마이티는 판을 이기고도 돈 순위로 질 수 있다 */
-  const lost = ({ data }: RoundRecord) =>
+  const notWon = ({ data }: RoundRecord) =>
     !won && (unit === "game" || outcome(data) !== "win");
   return {
     rounds: rounds.flatMap(({ record, botOnly }) => {
       if (!botOnly) return [record];
-      return oneRound && lost(record)
+      return oneRound && notWon(record)
         ? [{ ...record, stoodIn: true as const }]
         : [];
     }),
