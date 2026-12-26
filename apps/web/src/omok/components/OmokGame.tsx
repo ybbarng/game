@@ -77,7 +77,7 @@ function PlayerPlate({
             clock={view.clocks[seat]}
             control={control}
             running={turn}
-            className="px-2.5 py-1 text-lg"
+            large
           />
         )
       }

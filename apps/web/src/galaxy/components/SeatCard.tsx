@@ -156,8 +156,11 @@ export function SeatCard({
           {money(cash)}
         </span>
       </button>
-      <div className="flex items-center gap-1.5 text-[11px] text-white/55">
-        <span>{out ? "운항 중단" : `${rank ?? ""}위 · 별 ${stars}`}</span>
+      {/* 눕힌 휴대폰의 좁은 카드에서는 시계가 통째로 다음 줄로 내려간다 */}
+      <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-white/55">
+        <span className="whitespace-nowrap">
+          {out ? "운항 중단" : `${rank ?? ""}위 · 별 ${stars}`}
+        </span>
         {clock && <span className="ml-auto">{clock}</span>}
       </div>
       {!compact && groups.length > 0 && (

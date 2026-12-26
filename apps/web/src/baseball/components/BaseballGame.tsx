@@ -318,7 +318,7 @@ export function BaseballGame({
         clock={view.clocks[seat]}
         control={control}
         running={view.phase === "play" && batting === seat}
-        className="px-2.5 py-1 text-lg"
+        large
       />
     ) : null;
   /** 자리판 앞의 원정·홈 표 */
@@ -404,11 +404,10 @@ export function BaseballGame({
       offline={offlineSeats.includes(opp)}
       score={`${view.wins[opp] ?? 0}승`}
       token={badgeTokenOf(opp)}
-      // 이름 줄 끝에 둬 자리판 머리가 한 줄로 끝난다
-      extra={
+      detail={
         view.commits[opp] &&
         !roundOver && (
-          <span className="min-w-0 truncate text-white/75 text-xs">
+          <span className="block truncate text-white/75">
             상대 수는 잠겨 있어요 🔒
           </span>
         )

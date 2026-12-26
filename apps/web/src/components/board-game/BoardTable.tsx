@@ -144,7 +144,6 @@ export function BoardSeat({
   turn,
   clock,
   score,
-  extra,
   below,
   className,
 }: {
@@ -162,8 +161,6 @@ export function BoardSeat({
   clock?: ReactNode;
   /** 이름 옆 작은 점수(예: "1승") */
   score?: ReactNode;
-  /** 시계 앞에 더 놓을 것 */
-  extra?: ReactNode;
   /** 자리판 아래 온 너비로 놓을 줄(장기 초고수의 노림 등). 시계에 밀려 잘리지 않는다 */
   below?: ReactNode;
   /** 자리판 상자에 더할 모양(숫자야구는 기록 상자를 담아 높이를 나눠 쓴다) */
@@ -175,31 +172,35 @@ export function BoardSeat({
       data-turn={turn || undefined}
       aria-label={who === "me" ? "내 자리" : "상대 자리"}
       className={cn(
-        "w-full rounded-xl border px-3 py-1.5 transition-[box-shadow,background-color,border-color] duration-300",
+        "relative w-full rounded-xl border px-3 py-1.5 transition-[box-shadow,background-color,border-color] duration-300",
         turn
           ? "border-amber-300 bg-amber-300/15 shadow-[0_0_18px_rgba(253,230,138,0.35)]"
           : "border-white/10 bg-white/5",
         className,
       )}
     >
+      {offline && who === "opponent" && (
+        // 좁은 화면은 점수와 시계가 이름 줄을 채워, 위 가장자리에 걸친다. 위 줄과의 사이(8px)와 안쪽 여백에 드는 높이다
+        <span
+          className={cn(
+            AWAY_TAG,
+            "absolute -top-2 left-3 z-10 py-px leading-3 shadow",
+          )}
+        >
+          {AWAY_LABEL}
+        </span>
+      )}
       <div className="flex min-h-9 items-center gap-2.5">
         <span className="shrink-0">{token}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span className="truncate font-semibold text-sm">{name}</span>
-            {offline && who === "opponent" && (
-              // 위아래 여백만큼 되돌려 이름 줄이 높아지지 않게 한다
-              <span className={cn(AWAY_TAG, "-my-0.5 shrink-0")}>
-                {AWAY_LABEL}
-              </span>
-            )}
             {score !== undefined && (
               <span className="shrink-0 text-white/70 text-xs">{score}</span>
             )}
           </div>
           {detail && <div className="text-white/60 text-xs">{detail}</div>}
         </div>
-        {extra}
         {clock && <span className="shrink-0">{clock}</span>}
       </div>
       {below}
