@@ -116,6 +116,7 @@ export class HeartsCoordinator {
   private readonly checkPass: (
     deal: number,
     told: readonly (number | null)[],
+    to: number,
   ) => PassVerdict;
   /** 참가자: 사건을 여기까지만 따른다. 방장은 자기 엔진의 사건이라 두지 않는다 */
   private screen: HeartsScreen | null = null;
@@ -140,7 +141,11 @@ export class HeartsCoordinator {
     /** 방장의 말을 믿고 열쇠를 내기 직전(참가자만). `all`이면 그 판의 열쇠를 모두 낸다. false면 내지 않는다 */
     onRelease?: (deal: number, all: boolean) => boolean;
     /** 화면이 말하는 내가 넘긴 자리로 여는 값을 건네도 되나(참가자만). 방장은 자기 엔진의 화면이라 두지 않는다 */
-    checkPass?: (deal: number, told: readonly (number | null)[]) => PassVerdict;
+    checkPass?: (
+      deal: number,
+      told: readonly (number | null)[],
+      to: number,
+    ) => PassVerdict;
   }) {
     this.rules = options.rules;
     this.device = options.device;
@@ -297,7 +302,7 @@ export class HeartsCoordinator {
       const to = this.deviceOf(passTarget(seat, direction));
       const told = cards.map((c) => slotOfToken(c));
       if (to !== me) {
-        const verdict = this.checkPass(this.deal, told);
+        const verdict = this.checkPass(this.deal, told, to);
         if (verdict === "blame") {
           this.incident({ seat: 0, reason: PASSED_OTHERS });
           return;
@@ -903,7 +908,7 @@ export class HeartsGuestSeat {
       devices: [0, ...[...this.guests].sort((a, b) => a - b)],
       onIncident: options.onIncident,
       onRelease: (deal, all) => this.releases.add(deal, all),
-      checkPass: (deal, told) => this.checkPass(deal, told),
+      checkPass: (deal, told, to) => this.checkPass(deal, told, to),
     });
     this.keyWait = new KeyWait({
       clock: options.clock ?? realClock,
@@ -963,12 +968,14 @@ export class HeartsGuestSeat {
   private checkPass(
     deal: number,
     told: readonly (number | null)[],
+    to: number,
   ): PassVerdict {
     const { owners } = heartsTokenDeal();
     const verdict = judgePass({
       told,
       count: this.rules.passCount,
       dealtToMe: (slot) => owners[slot] === this.seat,
+      to,
       notes: this.device.passNotes(deal),
       saveLost: this.options.saveLost ?? false,
     });
@@ -976,6 +983,7 @@ export class HeartsGuestSeat {
       this.device.noteGiven(
         deal,
         told.filter((slot) => slot !== null),
+        to,
       );
     return verdict;
   }
