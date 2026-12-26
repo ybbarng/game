@@ -171,6 +171,12 @@ final class KeymapEditorView: FlippedView {
     if let p = pending { apply(p.action, code: p.code, mods: p.mods) }
   }
 
+  /// 스크린샷: 동작 묶음을 모두 펼친 모습
+  func shotOpenAllGroups() {
+    openGroups.formUnion(model.groups.map(\.id))
+    rebuild()
+  }
+
   /// 스크린샷: 키 지정을 누르고 그 키를 친 것처럼
   func shotPress(action: String, code: String, mods: UInt8) {
     let s = stored
@@ -387,8 +393,15 @@ final class KeymapEditorView: FlippedView {
     let row = FlippedView()
     row.fill = NSColor(white: 0, alpha: 0.2)
     row.radius = 4
-    let name = NUI.label(a.label, size: 12)
-    name.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+    // 긴 이름(「뒤 살짝 보기(누르는 동안)」)은 자르지 않고 줄을 바꾼다
+    // 수 표기(「R'」)는 고정폭 글자 그대로
+    let name: NSTextField
+    if a.label.allSatisfy(\.isASCII) {
+      name = NUI.label(a.label, size: 12)
+      name.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+    } else {
+      name = NUI.paragraph(a.label, size: 12, color: .white)
+    }
     let waiting = capturing == a.id
     let assignFocus = "assign:\(a.id)"
     let assign = chip(
@@ -439,8 +452,10 @@ final class KeymapEditorView: FlippedView {
       row.addSubview(c)
       kx += f.width + 4
     }
-    let h = max(Self.rowH, ky + lineH + 6)
-    name.frame = NSRect(x: 8, y: (h - 16) / 2, width: nameW, height: 16)
+    let nameH = NUI.height(name, width: nameW)
+    let h = max(Self.rowH, ky + lineH + 6, nameH + 8)
+    name.frame = NSRect(x: 8, y: (h - nameH) / 2, width: nameW, height: nameH)
+    for c in keys { c.frame.origin.y += (h - (ky + lineH + 6)) / 2 }
     row.addSubview(name)
     var tx = width - 4
     for c in tail.reversed() {

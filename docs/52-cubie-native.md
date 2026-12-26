@@ -1179,6 +1179,13 @@ node apps/cubie/scripts/menu-icon-compare.mjs /tmp/menu-shot <시안 img4 폴더
 - 실제 메뉴 막대에 띄워 보지는 않았다. 사람이 볼 것: 메뉴를 연 동안의 모습, 배경 화면을 바꿔 막대 밝기가 바뀔 때 바로 다시 그리는지, 크기를 바꾸거나 판을 맞춰 티어가 바뀔 때. 화면이 여럿이고 막대 밝기가 화면마다 다르면 그림은 버튼 하나의 밝기를 따르므로 다른 화면 막대에서 단색 층 색이 어긋날 수 있다.
 - **Cubie 새 판이 필요하다.**
 
+### 5-27. 긴 동작 이름과 괄호 줄바꿈(2026-12-26)
+
+- **키 배치 편집기 동작 이름**: 이름 칸(112)이 한 줄 자르기라 「뒤 살짝 보기(누르…」, 「살펴보기 접기·블라…」로 잘렸다. 앱과 사이트 모두 줄을 바꾼다. 고정폭 글자는 수 표기에만 쓴다. 사이트는 768px보다 좁으면 키를 둘째 줄로 내린다(320px에서 「비우기」가 줄 밖으로 나갔다).
+- **괄호와 영문**: AppKit은 여는 괄호·낫표 앞(「하나 / (이웃」), 닫는 괄호·낫표와 뒤 조사 사이(「지정」 / 으로」), 붙여 쓴 영문과 한글 사이(「T / 퍼뮤」)도 끊는다. `TextWrap.keepNumberUnits`가 사이트 `openBracketRanges`·`bracketJosaRanges`와 같은 자리를 묶는다(12자까지).
+- 비교판 `docs/cubie-native/compare-key-names.webp`(앱, 위가 전), `compare-picker-brackets.webp`(앱 고르기 창, 왼쪽이 전), `compare-key-names-web.webp`(사이트 320px, 왼쪽이 전). 화면 밖 스크린샷 `native-settings-custom-names`·`native-picker-min-2look`. 시험 `TextWrapTests`, 화면 시험 `cube-solo.spec.ts` 「설정: 키 배치 「사용자」…」.
+- **Cubie 새 판이 필요하다.**
+
 ## 6. 윈도우판을 언제 어떻게 낼지
 
 - **Tauri로 먼저**: 몇 주 안에 낼 수 있고 지금 웹 화면을 그대로 쓴다. 메모리는 Edge 웹 화면이라 맥과 비슷하게 무겁다. 네이티브로 옮길 때 껍데기는 Rust라 일부(창·단축키·트레이)를 다시 쓸 수 있다.

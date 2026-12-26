@@ -46,6 +46,44 @@ struct TextWrapTests {
     #expect(TextWrap.keepNumberUnits(TextWrap.keepNumberUnits("위-앞")) == TextWrap.keepNumberUnits("위-앞"))
   }
 
+  @Test func latinAndHangulInOneWordStayTogether() {
+    #expect(shown("T퍼뮤와 OLL 연습") == "T+퍼뮤와 OLL 연습")
+    #expect(shown("면U를") == "면+U+를")
+  }
+
+  @Test func bracketsStayWithTheWordBeforeAndTheJosaAfter() {
+    // 여는 괄호는 앞 낱말과(괄호 안 빈칸에서는 끊을 수 있다), 닫는 낫표는 뒤 조사와. 사이트 `openBracketRanges`·`bracketJosaRanges`
+    #expect(shown("뒤 살짝 보기(누르는 동안)") == "뒤 살짝 보기+(+누르는 동안)")
+    #expect(shown("「키 지정」으로 놓아 주세요.") == "「키 지정」+으로 놓아 주세요.")
+    #expect(shown("카드(손패)가") == "카드+(+손패+)+가")
+    // 괄호 앞에 빈칸이 있거나 닫는 것 뒤가 한글이 아니면 그대로
+    #expect(shown("모서리 (흰색 앞)") == "모서리 (흰색 앞)")
+    // 낱말이 12자를 넘으면 앞 낱말은 묶지 않고, 닫는 괄호와 뒤 글만 묶는다
+    let long = String(repeating: "나", count: 10)
+    #expect(shown("가(\(long)") == "가+(+\(long)")
+    #expect(shown("가(나\(long)") == "가(나\(long)")
+    #expect(shown("가(\(long)나)에") == "가(\(long)나)+에")
+    #expect(TextWrap.keepNumberUnits(TextWrap.keepNumberUnits("카드(손패)가")) == TextWrap.keepNumberUnits("카드(손패)가"))
+  }
+
+  @Test func appKitKeepsBracketsWithTheirWords() {
+    // 키 배치 편집기 동작 이름·알림, 2단계 PLL 카드 이름. 낱말이 통째로 들어가는 폭부터 1pt씩 바꿔 가며 잰다
+    func bad(_ s: String) -> [String] {
+      stride(from: 80, through: 240, by: 1).compactMap { w in
+        let lines = laidOutLines(s, width: CGFloat(w))
+        let starts = ["(", "으로", "퍼뮤"]
+        return lines.dropFirst().contains { l in starts.contains { l.hasPrefix($0) } } ? "\(w): \(lines)" : nil
+      }
+    }
+    for s in [
+      "아래 살짝 보기(누르는 동안)", "코너: 헤드라이트 하나(이웃 바꾸기, T퍼뮤)", "키가 없는 동작: U. 「키 지정」으로 놓아 주세요.",
+    ] {
+      #expect(bad(TextWrap.keepNumberUnits(s)) == [], "\(s)")
+      // 묶지 않으면 AppKit이 끊는다(이 시험이 실패할 수 있다는 확인)
+      #expect(!bad(s).isEmpty, "\(s)")
+    }
+  }
+
   /// AppKit이 실제로 나눈 줄(고르기 카드 이름과 같은 글꼴·줄바꿈 설정)
   private func laidOutLines(_ s: String, width: CGFloat) -> [String] {
     let p = NSMutableParagraphStyle()

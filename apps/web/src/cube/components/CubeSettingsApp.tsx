@@ -3,6 +3,7 @@
 import { solvedCube } from "@game/cube-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { LiveBox } from "@/components/LiveBox";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
@@ -611,12 +612,20 @@ function KeymapSection({
                     .map((a) => (
                       <li
                         key={a.id}
-                        className="flex items-center gap-2 rounded bg-black/20 px-2 py-1 text-sm"
+                        className="flex items-center gap-2 rounded bg-black/20 px-2 py-1 text-sm max-md:flex-wrap"
                       >
-                        <span className="w-28 shrink-0 truncate font-mono text-xs">
-                          {a.label}
+                        <span
+                          data-action-name
+                          className={cn(
+                            "wrap-anywhere w-28 break-keep text-xs max-md:flex-1 md:shrink-0",
+                            // 수 표기(「R'」)만 고정폭 글자
+                            !/[가-힣]/.test(a.label) && "font-mono",
+                          )}
+                        >
+                          <KeepJosa text={a.label} />
                         </span>
-                        <span className="flex flex-1 flex-wrap gap-1">
+                        {/* 좁은 화면에서는 키를 둘째 줄로 내려 「비우기」가 칸 밖으로 나가지 않게 한다 */}
+                        <span className="flex flex-1 flex-wrap gap-1 max-md:order-last max-md:basis-full max-md:empty:hidden">
                           {keyless.includes(a.id) && (
                             <span
                               data-no-key
@@ -631,7 +640,7 @@ function KeymapSection({
                               type="button"
                               title="이 키 빼기"
                               onClick={() => setKeymap(unbind(keymap, c))}
-                              className="rounded bg-white/15 px-1.5 text-xs hover:bg-red-500/40"
+                              className="whitespace-nowrap rounded bg-white/15 px-1.5 text-xs hover:bg-red-500/40"
                             >
                               {chordLabel(c)} ×
                             </button>
