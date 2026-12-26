@@ -10,7 +10,13 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useOmokStudyProgress } from "../progress";
-import { choicesOf, revivePrompt, reviveSolved, reviveWrong } from "../revive";
+import {
+  choicesOf,
+  reviveHint,
+  revivePrompt,
+  reviveSolved,
+  reviveWrong,
+} from "../revive";
 import { REVIVE_LINE, REVIVE_PUZZLES } from "../revive-puzzles";
 import { OmokReviveScreen } from "./OmokReviveScreen";
 
@@ -26,14 +32,18 @@ const open = (id: string) =>
   render(<OmokReviveScreen id={id} onExit={() => {}} onOpen={() => {}} />);
 const board = () => screen.getByRole("img", { name: /^오목 판/ });
 const key = (name: string) => fireEvent.keyDown(board(), { key: name });
-/** 화살표로 겨누고 Enter로 둔다(첫 화살표는 한가운데를 겨눈다) */
-const play = (name: string) => {
+const record = (id: string) => useOmokStudyProgress.getState().records[id];
+/** 화살표로 겨눈다(첫 화살표는 한가운데를 겨눈다) */
+const aim = (name: string) => {
   const at = pointAt(name);
   const [dx, dy] = [(at % SIZE) - 7, Math.floor(at / SIZE) - 7];
   if (!board().dataset.aim) key("ArrowLeft");
   for (let i = 0; i < Math.abs(dx); i++)
     key(dx < 0 ? "ArrowLeft" : "ArrowRight");
   for (let i = 0; i < Math.abs(dy); i++) key(dy < 0 ? "ArrowUp" : "ArrowDown");
+};
+const play = (name: string) => {
+  aim(name);
   key("Enter");
 };
 const status = () => screen.getByRole("status").textContent;
@@ -57,15 +67,31 @@ describe("되살아나는 셋 문제 화면", () => {
       expect(marks("main")).toEqual(p.ask === "blocked" ? [] : [p.target]);
 
       const wrong = choicesOf(p).find((c) => c !== p.answer) as string;
-      play(wrong);
+      aim(wrong);
+      // 겨눈 자리에 비치는 돌은 내가 둘 색이다(「백이 막은 뒤」는 흰 돌). 금지 자리에는 비치지 않는다
+      const ghost = document.querySelector('circle[opacity="0.55"]');
+      if (p.ask === "block")
+        expect(ghost?.getAttribute("fill")).toContain("-white");
+      else if (ghost) expect(ghost.getAttribute("fill")).toContain("-black");
+      expect(
+        screen.getByRole("button", {
+          name: p.ask === "blocked" ? "여기 고르기" : "여기 두기",
+        }),
+      ).toBeTruthy();
+      expect(record(p.id)?.solvedAt).toBeFalsy();
+      key("Enter");
       expect(status()).toContain(reviveWrong(p, wrong));
+      expect(document.body.textContent).toContain(reviveHint(p));
+      expect(record(p.id)?.misses).toBe(1);
       fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
 
       const ban = `${p.target} ${p.reason} 금지`;
       expect(bans()).toContain(ban);
       play(p.answer);
       expect(status()).toContain(reviveSolved(p));
+      expect(record(p.id)?.solvedAt).toBeTruthy();
       expect(marks("main")).toEqual([p.target]);
+      expect(marks("other")).toEqual([]);
       // 풀고 난 판: 막힌 셋은 그대로 금지, 나머지는 ×가 사라진다
       expect(bans().includes(ban)).toBe(p.ask === "blocked");
     },
@@ -102,5 +128,6 @@ describe("되살아나는 셋 문제 화면", () => {
     fireEvent.click(screen.getByRole("button", { name: "힌트" }));
     key("Enter");
     expect(status()).toBe("수순을 끝까지 두었어요!");
+    expect(record(REVIVE_LINE.id)?.solvedAt).toBeTruthy();
   });
 });

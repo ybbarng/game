@@ -29,6 +29,7 @@ import {
   reviveApply,
   reviveBoard,
   reviveExplain,
+  reviveHint,
   revivePrompt,
   reviveSolved,
   reviveStart,
@@ -130,6 +131,28 @@ function expectReleased(
   expect(makesOpenFour(after, puzzle.open, target)).toBe(true);
 }
 
+describe("막힌 셋", () => {
+  it.each([
+    ...REVIVE_PUZZLES.map((p) => [p.id, reviveStart(p).board, p] as const),
+    [
+      REVIVE_LINE.id,
+      reviveBoard(REVIVE_LINE_SCENE.black, REVIVE_LINE_SCENE.white),
+      {
+        target: REVIVE_LINE_SCENE.target,
+        open: { name: "대각선", stones: ["E7", "F6", "H4"] } as NamedLine,
+      },
+    ] as const,
+  ])(
+    "%s: 셋이 열린 넷이 될 자리는 금지 자리 하나뿐이다(다른 끝으로 이을 수 있으면 막힌 셋이 아니다)",
+    (_id, board, { target, open }) => {
+      const stone = pointAt(open.stones[0] as string);
+      const dir = dirOf(board, open, target);
+      expect(openFourSpots(board, stone, dir)).toEqual([target]);
+      expect(reasonAt(board, target)).not.toBeNull();
+    },
+  );
+});
+
 describe("막힌 셋 알아보기", () => {
   it.each(of("blocked"))("%s", (_id, p) => {
     const { board } = reviveStart(p);
@@ -137,8 +160,15 @@ describe("막힌 셋 알아보기", () => {
     expect(p.answer).toBe(p.target);
     expect(makesOpenFour(board, p.open, p.target)).toBe(true);
     const shape = shapeAt(board, p.target);
-    expect(Object.keys(shape.fours).sort()).toEqual(
-      [dirOf(board, p.open, p.target), dirOf(board, p.also, p.target)].sort(),
+    const open = dirOf(board, p.open, p.target);
+    const also = p.also.map((line) => dirOf(board, line, p.target)).sort();
+    expect({
+      fours: Object.keys(shape.fours).sort(),
+      threes: [...shape.openThrees].sort(),
+    }).toEqual(
+      p.reason === "4·4"
+        ? { fours: [open, ...also].sort(), threes: [] }
+        : { fours: [open], threes: also },
     );
     // 오답: 금지를 보지 않아도 열린 넷이 되지 않는다
     for (const name of p.choices.filter((c) => c !== p.answer)) {
@@ -168,9 +198,38 @@ describe("풀리는 자리 고르기", () => {
             : blocksOf(placed, c.at);
       expect(replies).toContain(c.reply);
       if (c.made === "사") expect(replies).toHaveLength(1);
-      if (c.fate === "taken") expect(c.reply).toBe(p.target);
-      if (c.fate === "quiet" || c.fate === "taken") continue;
-      // 백이 어디로 막아도 정답은 풀리고, 「그대로 금지」는 풀리지 않는다
+      expect(c.fate === "taken").toBe(c.made !== null && c.reply === p.target);
+      if (c.fate === "taken") continue;
+      const line = dirOf(board, p.release.line, p.target);
+      if (c.fate === "quiet") {
+        // 해설: 금지는 풀리는데, 그 줄을 이으면 이 돌까지 여섯이 되기 때문이다
+        expect(c.made).toBeNull();
+        expect(reasonAt(placed, p.target)).toBeNull();
+        const from = (sign: number) =>
+          [0, 1, 2, 3, 4, 5].map((k) => step(pointAt(c.at), line, sign * k));
+        // 이 돌을 끝으로 하는 여섯 칸에 금지 자리와 그 줄의 돌이 모두 들고, 백돌이 없다
+        const six = [from(-1), from(1)].find((side) =>
+          side.includes(pointAt(p.target)),
+        );
+        for (const s of p.release.line.stones)
+          expect(six).toContain(pointAt(s));
+        expect(six?.filter((q) => q === null || placed[q] === 2)).toEqual([]);
+        continue;
+      }
+      if (c.fate === "still") {
+        // 해설: 백이 막는 곳이 금지를 만드는 줄 밖이다
+        const shape = shapeAt(board, p.target);
+        const lines = [...shape.openThrees, ...Object.keys(shape.fours)];
+        const near = lines.flatMap((d) =>
+          [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5].map((k) => {
+            const q = step(pointAt(p.target), d as Dir, k);
+            return q === null ? "" : pointName(q);
+          }),
+        );
+        expect(replies.filter((r) => near.includes(r))).toEqual([]);
+      }
+      // 백이 어디로 막아도 정답은 풀리고, 「그대로 금지」는 풀리지 않는다. 금지 자리를 차지해서는 막지 못한다
+      if (c.at === p.answer) expect(replies).not.toContain(p.target);
       for (const r of replies) {
         const after = withStone(placed, r, 2);
         expect([c.at, r, reasonAt(after, p.target) === null]).toEqual([
@@ -199,11 +258,30 @@ describe("백이 막은 뒤", () => {
         name === p.answer,
       ]);
       if (name === p.answer) expectReleased(board, after, p);
+      else {
+        // 해설: 금지를 만들던 줄이 그대로다
+        const shape = shapeAt(after, p.target);
+        const dir = dirOf(board, p.release.line, p.target);
+        if (p.release.kind === "closed") {
+          expect(shape.openThrees).toHaveLength(2);
+          expect(shape.openThrees).toContain(dir);
+        } else expect(shape.fours[dir]).toEqual([p.release.spot]);
+      }
     }
-    // 백이 막지 않고 넷으로 몰아 이기는 길이 있으면 해설이 그 첫 수를 말한다
+    // 백이 막지 않고 이기는 길이 있으면 해설이 그 수를 말한다
     const wins = winningFirstMoves(board, 2, "renju", 5).map(pointName);
     if (p.whiteWins === undefined) expect(wins).toEqual([]);
-    else expect(wins).toContain(p.whiteWins);
+    else {
+      const { at, line } = p.whiteWins;
+      expect(wins).toContain(at);
+      expect(line.stones.map((s) => board[pointAt(s)])).toEqual([2, 2, 2]);
+      const four = withStone(board, at, 2);
+      expect(fivePoints(board, 2, "renju")).toEqual([]);
+      expect(fivePoints(four, 2, "renju")).toHaveLength(2);
+      // 말한 셋이 그 넷을 이룬다: 돌 하나를 빼면 다섯 자리가 없다
+      for (const s of line.stones)
+        expect(fivePoints(withStone(four, s, 0), 2, "renju")).toEqual([]);
+    }
   });
 });
 
@@ -231,6 +309,12 @@ describe("따라 두는 장면", () => {
       "I3",
     ]);
     expect(fivePoints(opened, 2, "renju")).toEqual([]);
+    // 수마다 붙은 설명이 위에서 센 줄과 자리를 말한다
+    const notes = REVIVE_LINE.moves.map((m) => m.note ?? "");
+    expect(notes[0]).toContain("대각선 H7·I6·J5와");
+    expect(notes[0]).toContain("G8 하나뿐");
+    expect(notes[1]).toMatch(/^세로 G6·G7 줄은 G5에 .* 막은 G8이 /);
+    expect(notes[2]).toContain("D8과 I3 가운데");
     for (const path of allPaths(REVIVE_LINE)) {
       let board = start;
       expect(path).toHaveLength(5);
@@ -284,9 +368,6 @@ describe("문제는 가르치는 개념으로 풀린다", () => {
           freed.map((c) => c.at),
         ),
       ).toBe(0);
-      // 내 돌만으로 금지가 풀려도 백이 먼저 차지하는 보기는 해설이 둘 다 말한다
-      for (const c of freed.filter((f) => f.fate === "quiet"))
-        expect(reviveWrong(p, c.at)).toContain("금지는 풀리지만");
     }
   });
 
@@ -327,16 +408,74 @@ describe("화면 글", () => {
   it("묶음 소개·물음·해설·따라 두기 설명은 해요체 마침표로 끝난다", () => {
     const texts = [
       REVIVE_SET.summary,
-      REVIVE_SET.hint,
       REVIVE_LINE.summary,
       ...allPaths(REVIVE_LINE).flatMap((p) => p.map((n) => n.note)),
       ...REVIVE_PUZZLES.flatMap((p) => [
         revivePrompt(p),
+        reviveHint(p),
         reviveSolved(p),
         ...reviveExplain(p),
       ]),
     ];
     expect(toneProblems(texts)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "revive-1",
+      [
+        "금지가 없다면 대각선 I4·K6·L7의 셋은 J5에서 열린 넷이 돼요.",
+        "하지만 J5에 두면 가로 I5·K5·L5 줄도 함께 사가 되어 4·4 금지예요. 그래서 이 셋은 막힌 셋이에요.",
+        "G7은 지금도 둘 수 있는 자리이고, 두어도 열린 넷은 되지 않아요. 넷이 되어도 다섯이 될 자리가 H6 하나뿐이에요.",
+        "M8은 지금도 둘 수 있는 자리이고, 두어도 열린 넷은 되지 않아요. 넷이 되어도 다섯이 될 자리가 J5 하나뿐이에요.",
+        "N5는 금지가 없어도 열린 넷이 되지 않는 자리예요.",
+      ],
+    ],
+    [
+      "revive-2",
+      [
+        "하지만 G5에 두면 대각선 H6·I7 줄과 대각선 E7·F6 줄도 함께 열린 셋이 되어 3·3 금지예요. 그래서 이 셋은 막힌 셋이에요.",
+      ],
+    ],
+    [
+      "revive-3",
+      [
+        "L8에 두면 사가 되고, 백이 막을 곳은 L7 하나뿐이에요.",
+        "대각선 I4·J5 줄은 K6에 두면 열린 셋이 될 줄인데, 백이 막은 L7이 이 줄의 끝도 막았어요.",
+        "이제 K6에 두면 열린 셋이 하나만 생겨 3·3이 아니에요.",
+        "그래서 대각선 J7·L5·M4의 셋을 K6에서 열린 넷으로 이을 수 있어요.",
+        "F1에 두면 K6의 금지는 풀리지만, 셋도 사도 생기지 않아 백이 먼저 K6을 차지해요. 금지가 풀리는 까닭은 대각선 I4·J5 줄을 이으면 F1까지 여섯이 되기 때문이에요.",
+        "I8에 두면 사가 되지만, 백이 막을 자리가 바로 K6이에요.",
+        "M7에 두면 사가 되지만, 백이 막은 뒤에도 K6은 금지예요. 백이 막는 곳이 K6의 금지를 만드는 줄 밖이에요.",
+      ],
+    ],
+    [
+      "revive-4",
+      [
+        "D12에 두면 열린 셋이 되어 백이 막아야 해요. 백이 어디로 막아도 금지가 풀리고, H8을 차지하면 이 셋을 막지 못해요.",
+        "대각선 E11·F10·I7 줄은 H8에 이어 G9까지 두면, 새로 둔 D12 때문에 여섯이 돼요. 여섯은 다섯이 아니라서 이 줄은 사가 아니에요.",
+        "H8에 두면 사가 하나만 생겨 4·4가 아니에요.",
+      ],
+    ],
+    [
+      "revive-5",
+      [
+        "대각선 F5·G6·I8 줄이 J9에 이어 다섯이 되려면 H7이 필요한데, 백이 그 자리를 차지했어요. 그래서 이 줄은 사가 아니에요.",
+        "백이 E4에 막으면 J9는 그대로 금지예요. H7이 비어 있어, J9에 두면 대각선 F5·G6·I8 줄도 사가 돼요.",
+        "백이 J9를 차지하면 흑은 J9에 둘 수 없어요.",
+        "이 판의 백은 막지 않고 H12에 두어 대각선 E9·F10·G11의 셋을 열린 넷으로 만들면 이겨요. 셋을 만들기 전에 백에게 열린 셋이 있는지 먼저 봐요.",
+      ],
+    ],
+    [
+      "revive-6",
+      [
+        "백이 F8에 막으면 I6은 그대로 금지예요. 세로 I7·I8 줄이 그대로라, I6에 두면 열린 셋이 두 개 생겨요.",
+      ],
+    ],
+  ])("%s의 해설은 판에서 센 사실을 그대로 말한다", (id, sentences) => {
+    const puzzle = REVIVE_PUZZLES.find((p) => p.id === id) as RevivePuzzle;
+    const explain = reviveExplain(puzzle);
+    for (const sentence of sentences) expect(explain).toContain(sentence);
   });
 
   it("정답이 아닌 보기마다 까닭이 있고, 물음은 정답 자리를 말하지 않는다", () => {
@@ -365,6 +504,10 @@ describe("화면 글", () => {
         release: [`1${p.answer}`, `2${reply}`],
       }[p.ask];
       expect(added.sort()).toEqual(expected.sort());
+      // 마지막 돌 표시는 백이 막은 돌에 있다
+      expect(done?.last ?? null).toBe(
+        p.ask === "blocked" ? null : pointAt(reply ?? p.answer),
+      );
       expect(reviveApply(p, start, pointAt("A1"))).toBeNull();
     }
   });

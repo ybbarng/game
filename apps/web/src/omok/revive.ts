@@ -6,6 +6,7 @@ import {
   CELLS,
   type Cell,
   type Forbidden,
+  fivePoints,
   forbiddenReason,
   pointAt,
   pointName,
@@ -86,9 +87,20 @@ export function revivePrompt(puzzle: RevivePuzzle): string {
   const x = puzzle.target;
   if (puzzle.ask === "blocked")
     return "금지 때문에 열린 넷이 되지 못하는 셋이 있어요. 금지가 없다면 그 셋이 열린 넷이 될 자리를 고르세요.";
+  const blocked = `${puzzle.open.name} 셋 ${topic(puzzle.open.stones.join("·"))} ${subj(x)} 금지라 막혀 있어요.`;
   if (puzzle.ask === "release")
-    return `흑 차례이고 ${topic(x)} 금지예요. 백이 받은 다음 ${x}에 둘 수 있게 되는 수를 고르세요.`;
-  return `흑이 방금 ${puzzle.made}에 셋을 만들었어요. 백이 어디에 막으면 ${x}의 금지가 풀릴까요?`;
+    return `${blocked} 백이 막아야 하는 수 가운데, 백이 막은 뒤 ${x}에 둘 수 있게 되는 자리를 고르세요.`;
+  return `${blocked} 흑이 방금 ${puzzle.made}에 다른 셋을 만들었어요. 백이 어디에 막으면 ${x}의 금지가 풀릴까요?`;
+}
+
+/** 틀렸을 때 다시 볼 곳 */
+export function reviveHint(puzzle: RevivePuzzle): string {
+  if (puzzle.ask === "blocked")
+    return "고를 자리마다 거기에 두면 어느 줄에 넷이 생기는지 하나씩 세어 봐요.";
+  const recount = `${puzzle.target}에 두면 생기는 셋과 사를 다시 세어 봐요.`;
+  return puzzle.ask === "release"
+    ? `고를 자리마다 백이 막는 돌까지 놓았다고 보고, ${recount}`
+    : `막는 자리마다 백돌을 놓았다고 보고, ${recount}`;
 }
 
 /** 맞혔을 때 한 줄 */
@@ -113,13 +125,8 @@ export function reviveWrong(puzzle: RevivePuzzle, name: string): string | null {
       : `백이 ${name}에 막으면 ${topic(x)} 그대로 금지예요.`;
   const choice = puzzle.choices.find((c) => c.at === name);
   if (!choice?.fate) return null;
-  if (choice.fate === "quiet") {
-    const board = reviveStart(puzzle).board;
-    board[pointAt(name)] = 1;
-    return forbiddenReason(board, pointAt(x), 1, "renju") === null
-      ? `${name}에 두면 ${x}의 금지는 풀리지만, 셋도 사도 생기지 않아 백이 먼저 ${obj(x)} 차지해요.`
-      : `${name}에 두면 셋도 사도 생기지 않아, 백이 먼저 ${obj(x)} 차지해요.`;
-  }
+  if (choice.fate === "quiet")
+    return `${name}에 두면 ${x}의 금지는 풀리지만, 셋도 사도 생기지 않아 백이 먼저 ${obj(x)} 차지해요.`;
   if (choice.fate === "taken")
     return `${name}에 두면 사가 되지만, 백이 막을 자리가 바로 ${copula(x)}.`;
   return `${name}에 두면 ${subj(choice.made ?? "")} 되지만, 백이 막은 뒤에도 ${topic(x)} 금지예요.`;
@@ -127,22 +134,49 @@ export function reviveWrong(puzzle: RevivePuzzle, name: string): string | null {
 
 const lineText = (line: NamedLine) => `${line.name} ${line.stones.join("·")}`;
 
-/** 금지가 풀리는 까닭. `blocker`는 백이 막은 돌을 부르는 말 */
+/** 해설에만 붙이는 오답의 자세한 까닭(없으면 null) */
+function wrongDetail(puzzle: RevivePuzzle, name: string): string | null {
+  const x = puzzle.target;
+  if (puzzle.ask === "blocked") {
+    const { board } = reviveStart(puzzle);
+    board[pointAt(name)] = 1;
+    const [spot, ...rest] = fivePoints(board, 1, "renju").map(pointName);
+    return spot && rest.length === 0
+      ? `넷이 되어도 다섯이 될 자리가 ${spot} 하나뿐이에요.`
+      : null;
+  }
+  const { release } = puzzle;
+  const line = lineText(release.line);
+  if (puzzle.ask === "block") {
+    if (name === x) return null;
+    return release.kind === "closed"
+      ? `${line} 줄이 그대로라, ${x}에 두면 열린 셋이 두 개 생겨요.`
+      : `${subj(release.spot)} 비어 있어, ${x}에 두면 ${line} 줄도 사가 돼요.`;
+  }
+  const fate = puzzle.choices.find((c) => c.at === name)?.fate;
+  if (fate === "quiet")
+    return `금지가 풀리는 까닭은 ${line} 줄을 이으면 ${name}까지 여섯이 되기 때문이에요.`;
+  return fate === "still"
+    ? `백이 막는 곳이 ${x}의 금지를 만드는 줄 밖이에요.`
+    : null;
+}
+
+/** 금지가 풀리는 까닭. `block`은 백이 막은 자리 */
 function releaseText(
   puzzle: Extract<RevivePuzzle, { ask: "release" | "block" }>,
-  blocker: string,
+  block: string,
 ): string[] {
   const { release, target: x } = puzzle;
   const line = lineText(release.line);
   if (release.kind === "closed")
     return [
-      `${blocker} ${line}의 셋도 닫아요.`,
-      `${x}에 두면 열린 셋이 하나만 생겨 3·3이 아니에요.`,
+      `${line} 줄은 ${x}에 두면 열린 셋이 될 줄인데, 백이 막은 ${subj(block)} 이 줄의 끝도 막았어요.`,
+      `이제 ${x}에 두면 열린 셋이 하나만 생겨 3·3이 아니에요.`,
     ];
   return [
     release.kind === "six"
       ? `${line} 줄은 ${x}에 이어 ${release.spot}까지 두면, 새로 둔 ${puzzle.answer} 때문에 여섯이 돼요. 여섯은 다섯이 아니라서 이 줄은 사가 아니에요.`
-      : `${line} 줄이 다섯이 될 자리 ${obj(release.spot)} 백이 차지했어요. ${x}에 두어도 이 줄은 사가 되지 않아요.`,
+      : `${line} 줄이 ${x}에 이어 다섯이 되려면 ${subj(release.spot)} 필요한데, 백이 그 자리를 차지했어요. 그래서 이 줄은 사가 아니에요.`,
     `${x}에 두면 사가 하나만 생겨 4·4가 아니에요.`,
   ];
 }
@@ -152,31 +186,41 @@ export function reviveExplain(puzzle: RevivePuzzle): string[] {
   const { target: x, answer } = puzzle;
   const wrongs = choicesOf(puzzle).flatMap((name) => {
     const text = reviveWrong(puzzle, name);
-    return text === null ? [] : [text];
+    if (text === null) return [];
+    const detail = wrongDetail(puzzle, name);
+    return [detail === null ? text : `${text} ${detail}`];
   });
-  if (puzzle.ask === "blocked")
+  if (puzzle.ask === "blocked") {
+    const lines = puzzle.also.map((line) => `${lineText(line)} 줄`).join("과 ");
+    const made = puzzle.reason === "3·3" ? "열린 셋이" : "사가";
     return [
-      `${x}에 두면 ${lineText(puzzle.open)}의 셋이 열린 넷이 돼요.`,
-      `하지만 ${lineText(puzzle.also)} 줄도 함께 사가 되어 ${puzzle.reason} 금지예요. 그래서 이 셋은 막힌 셋이에요.`,
+      `금지가 없다면 ${lineText(puzzle.open)}의 셋은 ${x}에서 열린 넷이 돼요.`,
+      `하지만 ${x}에 두면 ${lines}도 함께 ${made} 되어 ${puzzle.reason} 금지예요. 그래서 이 셋은 막힌 셋이에요.`,
       ...wrongs,
     ];
+  }
   const opened = `그래서 ${lineText(puzzle.open)}의 셋을 ${x}에서 열린 넷으로 이을 수 있어요.`;
   if (puzzle.ask === "release") {
     const choice = puzzle.choices.find((c) => c.at === answer);
     const first =
       choice?.made === "사"
         ? `${answer}에 두면 사가 되고, 백이 막을 곳은 ${choice.reply} 하나뿐이에요.`
-        : `${answer}에 두면 열린 셋이 되어 백이 막아야 해요. 백이 어디로 막아도 금지가 풀려요.`;
-    return [first, ...releaseText(puzzle, "백이 막은 돌이"), opened, ...wrongs];
+        : `${answer}에 두면 열린 셋이 되어 백이 막아야 해요. 백이 어디로 막아도 금지가 풀리고, ${obj(x)} 차지하면 이 셋을 막지 못해요.`;
+    return [
+      first,
+      ...releaseText(puzzle, choice?.reply ?? ""),
+      opened,
+      ...wrongs,
+    ];
   }
   return [
-    ...releaseText(puzzle, `백이 ${answer}에 막은 돌이`),
+    ...releaseText(puzzle, answer),
     opened,
     ...wrongs,
-    "셋을 만들면 이렇게 백이 막을 곳을 골라요. 사를 만들면 막을 곳이 정해져요.",
+    "셋을 만들면 막을 자리가 여럿이라, 백은 금지가 풀리지 않는 곳에 막을 수도 있어요. 사를 만들면 백이 막을 곳이 하나로 정해져요.",
     ...(puzzle.whiteWins
       ? [
-          `이 판의 백은 막지 않고 ${puzzle.whiteWins}부터 넷으로 몰아 이길 수도 있어요. 셋을 만들기 전에 백이 먼저 이기는 길도 봐야 해요.`,
+          `이 판의 백은 막지 않고 ${puzzle.whiteWins.at}에 두어 ${lineText(puzzle.whiteWins.line)}의 셋을 열린 넷으로 만들면 이겨요. 셋을 만들기 전에 백에게 열린 셋이 있는지 먼저 봐요.`,
         ]
       : []),
   ];

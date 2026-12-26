@@ -1054,7 +1054,13 @@ test(
         await shot("wrong");
         await page.getByRole("button", { name: "다시 하기" }).click();
       }
-      await play(puzzle.answer);
+      if (i === 1) {
+        // 정답을 본 뒤에는 고리 안의 다른 자리(D5)를 눌러도 고르지 않는다
+        await page.getByRole("button", { name: "정답 보기" }).click();
+        await play("D5");
+        await expect(status).toHaveText(revivePrompt(puzzle));
+      }
+      await placeAimed(page, puzzle.answer, touch);
       await expect(status).toContainText(reviveSolved(puzzle));
       await shot(`${puzzle.id}-solved`);
     }
@@ -1078,8 +1084,9 @@ test(
     await expect(status).toHaveText("수순을 끝까지 두었어요!");
     await shot("line-done");
     await page.getByRole("button", { name: "목록으로" }).click();
+    // 정답을 보고 푼 한 문제는 푼 것으로 세지 않는다
     await expect(
-      set.getByText(`${REVIVE_IDS.length}/${REVIVE_IDS.length}`, {
+      set.getByText(`${REVIVE_IDS.length - 1}/${REVIVE_IDS.length}`, {
         exact: true,
       }),
     ).toBeVisible();

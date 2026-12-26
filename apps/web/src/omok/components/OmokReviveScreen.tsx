@@ -20,6 +20,7 @@ import {
   type ReviveState,
   reviveApply,
   reviveExplain,
+  reviveHint,
   revivePrompt,
   reviveSolved,
   reviveStart,
@@ -127,7 +128,7 @@ function RevivePuzzleRun({
           winLine={null}
           forbidden={bansOf(state.board)}
           coords
-          marks={{ main: target, other: playing ? choices : [] }}
+          marks={{ main: target, other: status === "solved" ? [] : choices }}
           hint={shown}
           aim={aimAt}
           onAim={(at) => {
@@ -157,7 +158,7 @@ function RevivePuzzleRun({
           ? ""
           : (reviveWrong(puzzle, pointName(run.lastMove)) ?? "")
       }
-      wrongHint={REVIVE_SET.hint}
+      wrongHint={reviveHint(puzzle)}
       shown={run.revealed}
       explain={run.explain}
       canHint

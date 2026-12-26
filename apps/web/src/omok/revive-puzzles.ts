@@ -2,7 +2,7 @@
  * 오목 수 배우기 「되살아나는 셋(흑)」(docs/60-curriculum-omok.md 3-3). 금지에 막혀 열린 넷이 되지 못하는 셋을, 다른 곳에
  * 셋이나 사를 만들어 백이 막게 하는 사이에 다시 쓰는 방법이다(출처 『Renju for Beginners』 2.3절 그림 8).
  * 이기는 수가 아니라 판의 사실(어느 자리가 금지인지, 막은 뒤 풀리는지)을 묻는다. 이기는 수로 물으면 다른 이기는 수가 많아 개념을
- * 몰라도 풀린다. 판은 컴퓨터끼리 둔 서로 다른 여덟 판이고, 보기마다 두어 본 결과는 revive.test.ts가 엔진과 따로 센 꼴로 본다.
+ * 몰라도 풀린다. 판은 컴퓨터끼리 둔 서로 다른 일곱 판이고, 보기마다 두어 본 결과는 revive.test.ts가 엔진과 따로 센 꼴로 본다.
  */
 import type { StudyLine } from "@/study/line";
 
@@ -28,7 +28,7 @@ interface Base {
 
 /**
  * 보기를 두어도 `target`에 둘 수 없는 까닭.
- * - quiet: 셋도 사도 생기지 않아 백이 먼저 `target`을 차지한다
+ * - quiet: 금지는 풀리지만(줄이 여섯이 된다) 셋도 사도 생기지 않아 백이 먼저 `target`을 차지한다
  * - taken: 백이 막을 자리가 바로 `target`이다
  * - still: 백이 막은 뒤에도 `target`은 그대로 금지다
  */
@@ -58,8 +58,8 @@ export type RevivePuzzle =
   /** 막힌 셋 알아보기: 금지가 아니라면 셋이 열린 넷이 될 자리 */
   | (Base & {
       ask: "blocked";
-      /** `target`을 금지로 만드는 다른 줄 */
-      also: NamedLine;
+      /** `target`을 금지로 만드는 다른 줄. 4·4면 사가 되는 줄 하나, 3·3이면 열린 셋이 되는 줄 둘 */
+      also: readonly NamedLine[];
       choices: readonly string[];
     })
   /** 풀리는 자리 고르기: 흑이 두고 백이 받은 뒤 `target`에 둘 수 있게 되는 수 */
@@ -75,8 +75,8 @@ export type RevivePuzzle =
       release: Release;
       /** 백이 그 셋을 막는 자리 모두 */
       choices: readonly string[];
-      /** 백이 막지 않고 넷으로 몰아 이길 수도 있으면 그 첫 수 */
-      whiteWins?: string;
+      /** 백이 막지 않고 제 셋을 열린 넷으로 만들어 이길 수도 있으면 그 수와 셋 */
+      whiteWins?: { at: string; line: NamedLine };
     });
 
 const points = (text: string) => text.split(" ");
@@ -91,26 +91,25 @@ export const REVIVE_PUZZLES: readonly RevivePuzzle[] = [
     target: "J5",
     reason: "4·4",
     open: { name: "대각선", stones: ["I4", "K6", "L7"] },
-    also: { name: "가로", stones: ["I5", "K5", "L5"] },
+    also: [{ name: "가로", stones: ["I5", "K5", "L5"] }],
     choices: ["G7", "J5", "M8", "N5"],
     answer: "J5",
   },
   {
     id: "revive-2",
-    from: "1-2/3/587/78",
-    black: points(
-      "J14 E13 G13 I13 J13 K13 L13 B12 D12 I12 J12 L12 B11 D11 F11 G11 H11 J11 C10 G10 I10 L10 D9 I9 K9 B8 E8 F8 J8 C7 H7 I7 F6 I6 D5 I5 K5 L5 I4",
-    ),
-    white: points(
-      "J15 K14 F13 H13 M13 A12 E12 F12 G12 C11 E11 I11 K11 L11 M11 D10 E10 F10 H10 J10 B9 E9 F9 G9 H9 D8 G8 H8 I8 K8 F7 K7 D6 E6 H6 K6 J5 K4 I3",
-    ),
+    from: "2-2/6/595/28",
+    black: points("K11 G10 K10 G9 H9 E8 E7 I7 E6 F6 H6 E5 F5 H5"),
+    white: points("G11 H11 F10 H10 I10 J10 E9 I9 H8 F7 G7 H7 G6 E4"),
     ask: "blocked",
-    target: "K12",
-    reason: "4·4",
-    open: { name: "가로", stones: ["I12", "J12", "L12"] },
-    also: { name: "대각선", stones: ["I10", "J11", "L13"] },
-    choices: ["H12", "K12", "K15", "M12"],
-    answer: "K12",
+    target: "G5",
+    reason: "3·3",
+    open: { name: "가로", stones: ["E5", "F5", "H5"] },
+    also: [
+      { name: "대각선", stones: ["H6", "I7"] },
+      { name: "대각선", stones: ["E7", "F6"] },
+    ],
+    choices: ["D5", "D8", "G5", "K9"],
+    answer: "G5",
   },
   {
     id: "revive-3",
@@ -169,7 +168,10 @@ export const REVIVE_PUZZLES: readonly RevivePuzzle[] = [
     },
     choices: ["E4", "H7", "J9"],
     answer: "H7",
-    whiteWins: "H12",
+    whiteWins: {
+      at: "H12",
+      line: { name: "대각선", stones: ["E9", "F10", "G11"] },
+    },
   },
   {
     id: "revive-6",
@@ -184,29 +186,6 @@ export const REVIVE_PUZZLES: readonly RevivePuzzle[] = [
     release: { kind: "closed", line: { name: "세로", stones: ["I7", "I8"] } },
     choices: ["D10", "F8", "I5"],
     answer: "I5",
-  },
-  {
-    id: "revive-7",
-    from: "1-2/6/524/60",
-    black: points(
-      "G12 I12 M12 E11 J11 F10 G10 H10 J10 C9 E9 H9 C8 E8 G8 K8 F7 G7 H7 I7 H6 I6 C5 D5 I5 J5 E4 G4 H4 F3",
-    ),
-    white: points(
-      "F11 G11 H11 I11 L11 E10 I10 K10 D9 F9 G9 I9 J9 D8 F8 H8 I8 J8 E7 J7 E6 F6 E5 F5 G5 K4 E3 H3 I3 K3",
-    ),
-    ask: "block",
-    target: "C6",
-    reason: "4·4",
-    open: { name: "대각선", stones: ["D5", "E4", "F3"] },
-    made: "C11",
-    release: {
-      kind: "filled",
-      line: { name: "세로", stones: ["C5", "C8", "C9"] },
-      spot: "C7",
-    },
-    choices: ["C7", "C10", "C12"],
-    answer: "C7",
-    whiteWins: "J3",
   },
 ];
 
@@ -230,7 +209,7 @@ export const REVIVE_LINE: StudyLine = {
     },
     {
       move: "G8",
-      note: "백이 막은 돌이 세로 G6·G7의 셋도 닫았어요. G5에 두면 열린 셋이 하나만 생겨 이제 금지가 아니에요.",
+      note: "세로 G6·G7 줄은 G5에 두면 열린 셋이 될 줄인데, 백이 막은 G8이 이 줄의 끝도 막았어요. G5에 두면 열린 셋이 하나만 생겨 이제 금지가 아니에요.",
     },
     {
       move: "G5",
@@ -252,8 +231,7 @@ export const REVIVE_SET = {
   id: "revive",
   title: "되살아나는 셋(흑)",
   summary:
-    "내가 흑이에요. 한 줄에 놓인 내 돌 셋이 한 수 더 두면 양쪽 끝이 다 빈 넷(열린 넷)이 될 때 열린 셋이라고 하고, 한 수만 더 두면 다섯이 되는 넷을 사라고 해요. 흑은 두면 열린 셋이 두 개 생기는 자리(3·3)나 사가 두 개 생기는 자리(4·4)에 둘 수 없고, 이런 금지 자리는 판에 ×로 보여요. 셋이 열린 넷이 될 자리가 금지면 그 셋은 막힌 셋이에요. 이때 다른 곳에 셋이나 사를 만들면 백이 막아야 해요. 그 사이에 금지가 풀리면 막힌 셋을 다시 쓸 수 있는데, 이것을 되살아나는 셋이라고 해요. 금지가 풀리는 길은 둘이에요. 백이 막은 돌이 금지를 만들던 다른 줄까지 막거나, 내가 둔 돌 때문에 그 줄이 여섯이 되어 사가 아니게 돼요. 「금지에서 빠져나오기」는 백이 노리는 금지 자리를 푸는 묶음이고, 이 묶음은 금지에 막힌 내 셋을 다시 쓰는 묶음이에요. 돌이 여섯 이상 이어지는 금지(장목)에 막힌 셋은 다루지 않아요. 마지막은 처음부터 끝까지 따라 두는 장면이에요.",
-  hint: "고리를 두른 자리마다 거기에 두면 어느 줄에 셋이나 사가 생기는지 하나씩 세어 봐요.",
+    "내가 흑이에요. 한 수 더 두면 양쪽 끝이 다 빈 넷(열린 넷)이 되는 셋을 열린 셋이라고 하고, 한 수 더 두면 다섯이 되는 넷을 사라고 해요. 흑은 두면 열린 셋이 두 개 생기는 자리(3·3)나 사가 두 개 생기는 자리(4·4)에 둘 수 없고, 이런 금지 자리는 판에 ×로 보여요. 사 하나와 열린 셋 하나가 함께 생기는 자리는 둘 수 있고, 백에게는 금지가 없어요. 내 셋이 열린 넷이 될 자리가 금지면, 그 셋은 백돌이 아니라 금지에 막힌 셋이에요. 이때 다른 곳에 사나 셋을 만들어 백이 막는 사이에 금지가 풀리면 막힌 셋을 다시 쓸 수 있어요. 이것을 되살아나는 셋이라고 해요. 금지가 풀리는 길은 둘이에요. 백이 막은 돌이 금지를 만들던 줄까지 막거나, 내가 둔 돌 때문에 그 줄이 여섯이 돼요. 흑은 정확히 다섯을 만들어야 이겨서, 이으면 여섯이 되는 줄은 사나 열린 셋으로 세지 않아요. 「금지에서 빠져나오기」는 백이 노리는 금지 자리를 푸는 묶음이고, 여기서는 금지에 막힌 내 셋을 다시 써요. 3·3과 4·4 금지만 다뤄요. 마지막은 처음부터 끝까지 따라 두는 장면이에요.",
 };
 
 /** 수 배우기 목록에 보일 차례: 문제들, 끝에 따라 두는 장면 */
