@@ -24,7 +24,7 @@ async function openAway() {
         ...lobby,
         seats: lobby.seats.map((s) => {
           if (s.seat !== seat) return s;
-          const { peerId: _, ...rest } = s;
+          const { peerId: _, print: __, ...rest } = s;
           return peerId === null
             ? { ...rest, connected: false }
             : { ...rest, connected: true, peerId };

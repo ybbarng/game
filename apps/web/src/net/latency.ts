@@ -526,6 +526,7 @@ export function withLatency(
       : {}),
     onSendFailed: (handler) => inner.onSendFailed?.(handler),
     cut: (peerId) => inner.cut?.(peerId),
+    ...(inner.oneCertificate ? { oneCertificate: true } : {}),
     ...(inner.fingerprints
       ? {
           fingerprints: (peer: string) =>

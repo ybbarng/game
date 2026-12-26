@@ -59,6 +59,7 @@ const LOBBY = object({
       name: isKeptText,
       kind: isKeptText,
       peerId: maybe(isKeptText),
+      print: maybe(isKeptText),
     }),
   ),
   endVote: maybe(object({ votes: listOf(object({ seat: isSeat })) })),
