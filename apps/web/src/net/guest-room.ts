@@ -1567,6 +1567,7 @@ export class GuestRoom<
         nonce,
         folds: true,
         returns: true,
+        bankruptBack: true,
         ...(have.length > 0 ? { have } : {}),
       },
       peerId,
