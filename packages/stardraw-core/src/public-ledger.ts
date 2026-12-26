@@ -10,6 +10,7 @@ import {
   parseGenesisAnchorFile,
   rawFile,
 } from "./anchor";
+import { breather } from "./breathe";
 import {
   equalBytes,
   fromBase64Url,
@@ -262,6 +263,8 @@ export interface PublicCheckOptions {
   mine?: readonly Uint8Array[];
   /** 회차 파일을 받을 때마다 부른다(터미널 진행 표시) */
   onProgress?: (done: number, total: number) => void;
+  /** 장부를 1회차부터 따라가며 한 회차를 다 볼 때마다 부른다(진행 표시) */
+  onRound?: (done: number, total: number) => void;
   /** 이미 받아 둔 장부(`loadPublicLedger`). 주면 다시 받지 않는다 */
   ledger?: PublicLedger;
   /** 무효 회차의 추첨 전 봉인 증거를 더 찾는 곳(터미널 검사기의 `--evidence` 폴더, docs/36 11-20) */
@@ -751,6 +754,7 @@ export async function checkPublicLedger(
     ...(options.beaconVerifier
       ? { beaconVerifier: options.beaconVerifier }
       : {}),
+    ...(options.onRound ? { onRound: options.onRound } : {}),
   });
 
   // 회차마다 커밋을 묻다 요청 상한이나 GitHub 한도에 걸릴 수 있어, 회차 수와 상관없이 몇 번이면 되는 것부터 받는다:
@@ -762,7 +766,9 @@ export async function checkPublicLedger(
 
   // 봉인 파일: 마감 직후 공개한 봉인 값이 닫힌 회차 기록과 같은지
   const sealProblems: string[] = [];
+  const breathe = breather();
   for (const [i, record] of records.entries()) {
+    await breathe();
     const seal = seals[i] as PublicSealFile;
     if (seal.digest !== toHex(sealDigest(record)))
       sealProblems.push(`${record.round}회차: 봉인 값이 기록과 다릅니다.`);
@@ -1274,7 +1280,9 @@ export async function lightItem(
   const problems: string[] = [];
   const missing: number[] = [];
   const unreachable: number[] = [];
+  const breathe = breather();
   for (const [i, record] of records.entries()) {
+    await breathe();
     const file = files[i] as LightOutcome;
     if ("why" in file) {
       if (file.why === "missing") missing.push(i + 1);
@@ -1344,7 +1352,9 @@ async function timestampItem(
   const single: number[] = [];
   let proved = 0;
   let voided = 0;
+  const breathe = breather();
   for (const [i, record] of records.entries()) {
+    await breathe();
     if (record.rootLoggedAt === 0) {
       voided++;
       continue;

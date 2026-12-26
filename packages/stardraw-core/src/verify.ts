@@ -1,4 +1,5 @@
 import type { AnchorMatch } from "./anchor";
+import { breather } from "./breathe";
 import {
   ByteWriter,
   compareBytes,
@@ -99,6 +100,8 @@ export interface VerifyOptions {
    * 남긴 응모권마다 등수가 기록의 당첨 목록과 맞는지를 본다
    */
   partialRounds?: ReadonlyMap<number, PartialRound>;
+  /** 한 회차를 다 볼 때마다 부른다(진행 표시) */
+  onRound?: (done: number, total: number) => void;
 }
 
 /** 지운 회차에 남긴 응모권·등록의 포함 증명(목록과 같은 것을 담는다) */
@@ -272,6 +275,7 @@ export async function verifyLedger(
       });
   }
 
+  const breathe = breather();
   for (let i = 0; i < records.length; i++) {
     const record = records[i] as RoundRecord;
     const tickets = ticketsByRound[i] ?? [];
@@ -346,6 +350,7 @@ export async function verifyLedger(
         entry.registerPowTarget,
         options.powParams ?? POW_PARAMS,
       );
+      await breathe();
       if (!ok) {
         // 「작업 증명」 항목은 예측서만 센다. 등록의 작업 증명은 「열쇠 등록」에
         fail("registration", `등록 ${short(id)}: 작업 증명이 맞지 않습니다.`);
@@ -408,6 +413,7 @@ export async function verifyLedger(
         fail("ticket", `예측서 ${short(id)}: 등록되지 않은 열쇠입니다.`);
       if (!(await verifyTicketSignature(t, options.webauthnPolicy)))
         fail("ticket", `예측서 ${short(id)}: 서명이 맞지 않습니다.`);
+      await breathe();
     }
 
     // 2. 응모 수와 머클 루트(지운 회차는 남긴 응모권마다 포함 증명)
@@ -524,6 +530,7 @@ export async function verifyLedger(
         options.powParams ?? POW_PARAMS,
       );
       if (!ok) fail("pow", `예측서 ${short(id)}: 작업 증명이 맞지 않습니다.`);
+      await breathe();
     }
     const unchecked =
       tickets.length -
@@ -627,6 +634,8 @@ export async function verifyLedger(
       if (match === false)
         fail("anchor", "기록 해시가 앵커 저장소의 기록과 다릅니다.");
     }
+    options.onRound?.(round, records.length);
+    await breathe();
   }
 
   return {

@@ -40,7 +40,7 @@ export interface Io {
   fetch: typeof fetch;
   print: (text: string) => void;
   error: (text: string) => void;
-  /** 받는 중 n/m 표시(터미널일 때만) */
+  /** 받는 중·검사하는 중 n/m 표시(터미널일 때만, 표준 오류로) */
   progress: ((label: string) => (done: number, total: number) => void) | null;
   /** 환경 변수(GITHUB_TOKEN만 읽는다) */
   env: Readonly<Record<string, string | undefined>>;
@@ -110,6 +110,9 @@ async function runLedger(
     // 폴더 원천이면 file:// 주소(가벼운 기록 대조)도 읽는 fetch. 그 밖의 주소는 io.fetch로 넘긴다
     fetch: source.fetch,
     powSample: cmd.powSample,
+    ...(!cmd.json && io.progress
+      ? { onRound: io.progress("검사하는 중") }
+      : {}),
     ...(cmd.anchorRepo !== undefined ? { anchorRepo: cmd.anchorRepo } : {}),
     ...(mine.length > 0 ? { mine } : {}),
     ...(cmd.evidence
