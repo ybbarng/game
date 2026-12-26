@@ -40,8 +40,8 @@ export interface Io {
   fetch: typeof fetch;
   print: (text: string) => void;
   error: (text: string) => void;
-  /** 받는 중·검사하는 중 n/m 표시(터미널일 때만, 표준 오류로) */
-  progress: ((label: string) => (done: number, total: number) => void) | null;
+  /** 받는 중·검사하는 중 n/m 표시(터미널일 때만, 표준 오류로). 세지 않는 항목은 이름만 */
+  progress: ((label: string) => (done?: number, total?: number) => void) | null;
   /** 환경 변수(GITHUB_TOKEN만 읽는다) */
   env: Readonly<Record<string, string | undefined>>;
 }
@@ -61,7 +61,9 @@ const DEFAULT_IO: Io = {
   error: (text) => console.error(text),
   progress: process.stderr.isTTY
     ? (label) => (done, total) => {
-        process.stderr.write(`\r${label} ${done}/${total}`);
+        process.stderr.write(
+          done === undefined ? label : `\r${label} ${done}/${total}`,
+        );
         if (done === total) process.stderr.write("\n");
       }
     : null,
@@ -111,7 +113,10 @@ async function runLedger(
     fetch: source.fetch,
     powSample: cmd.powSample,
     ...(!cmd.json && io.progress
-      ? { onRound: io.progress("검사하는 중") }
+      ? {
+          onRound: io.progress("검사하는 중"),
+          onItem: (name, done, total) => io.progress?.(name)(done, total),
+        }
       : {}),
     ...(cmd.anchorRepo !== undefined ? { anchorRepo: cmd.anchorRepo } : {}),
     ...(mine.length > 0 ? { mine } : {}),
