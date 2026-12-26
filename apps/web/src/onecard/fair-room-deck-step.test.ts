@@ -1,12 +1,16 @@
 // @vitest-environment node
 /** 원카드 암호화방: 방장은 더미를 열며 어떤 걸음에 쓰는지 알리고, 참가자는 그때 보던 화면을 적어 게임 끝에 견준다 */
-import { DECK_STEP_UNKNOWN } from "@game/fair-play";
+import {
+  DECK_STEP_CHANGED,
+  DECK_STEP_UNKNOWN,
+  type StepPromise,
+} from "@game/fair-play";
 import { expect, it } from "vitest";
 
 import { type AnyGuest, setupHwatu, until } from "@/hwatu/fair-room-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
-
+import { DECK_TOO_EARLY } from "@/net/release-check";
 import { slowWelcome } from "@/net/slow-welcome-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
@@ -16,19 +20,26 @@ import { playToEnd, SHORT_RULES, shortKit } from "./short-game-fixture";
 interface Wire {
   k?: string;
   t?: string;
-  by?: { at: number };
+  by?: StepPromise;
 }
 
-/** 참가자가 때를 적은 요청의 기록 자리 */
-const notedBy = (guest: AnyGuest) =>
-  (
-    guest.fair as unknown as {
-      releases: { deckOpenings: { at: number }[] };
-    }
-  ).releases.deckOpenings.map(({ at }) => at);
+/** 참가자가 적은 때(요청의 기록 자리와 그때 보던 화면) */
+const openingsOf = (guest: AnyGuest) =>
+  (guest.fair as unknown as { releases: { deckOpenings: { at: number }[] } })
+    .releases.deckOpenings;
+const notedBy = (guest: AnyGuest) => openingsOf(guest).map(({ at }) => at);
 
-/** 게임을 끝까지 둔다. `old`면 더미를 어떤 걸음에 쓰는지 알리지 않던 예전 화면의 방장이다 */
-async function played({ old = false } = {}) {
+/**
+ * 게임을 끝까지 둔다. `tells`는 방장이 말하는 걸음을 바꾼다(없으면 예전 화면의 방장처럼 알리지 않는다). `beforeStep`은
+ * 걸음마다 두기 전에 부른다
+ */
+async function played({
+  tells = (by) => by,
+  beforeStep,
+}: {
+  tells?: (by: StepPromise) => StepPromise | undefined;
+  beforeStep?: (guest: AnyGuest) => void;
+} = {}) {
   const room = await setupHwatu({
     kit: shortKit as never,
     rules: SHORT_RULES,
@@ -48,12 +59,14 @@ async function played({ old = false } = {}) {
   const send = transport.send.bind(transport);
   transport.send = ({ by, ...message }, to) => {
     if (message.k === "deck") said.push(by?.at);
-    send(by && !old ? { ...message, by } : message, to);
+    const told = by && tells(by);
+    send(told ? { ...message, by: told } : message, to);
   };
   await host.start();
   await until(() => guest.match !== null, "첫 화면");
   let noted: number[] = [];
   await playToEnd(host, guest, incidents, async () => {
+    beforeStep?.(guest);
     noted = notedBy(guest);
   });
   await until(() => audits.length > 0, "게임 끝 검증");
@@ -69,6 +82,28 @@ it("방장이 말한 걸음마다 때를 적고, 그대로 둔 게임은 문제�
   expect(noted).toEqual(said);
   expect(incidents).toEqual([]);
   expect(audits).toEqual([{ ok: true }]);
+});
+
+it("방장이 말한 걸음과 기록이 다르면 게임 끝에 방장을 짚는다", async () => {
+  const { audits } = await played({
+    tells: (by) => ({ ...by, action: { type: "play", card: "H3" } }),
+  });
+  expect(audits).toEqual([
+    { ok: false, reason: `기록 1번째: ${DECK_STEP_CHANGED}` },
+  ]);
+});
+
+it("적어 둔 때가 다시 계산한 게임과 맞지 않으면 게임 끝에 방장을 짚는다", async () => {
+  let moved = false;
+  const { audits } = await played({
+    beforeStep: (guest) => {
+      const [first] = openingsOf(guest);
+      if (moved || !first) return;
+      first.at++;
+      moved = true;
+    },
+  });
+  expect(audits).toEqual([{ ok: false, reason: DECK_TOO_EARLY }]);
 });
 
 it("화면을 놓치고 돌아온 참가자는 그 화면보다 먼저 들은 요청의 때를 적지 않고, 방장을 짚지 않는다", async () => {
@@ -134,7 +169,9 @@ it("화면을 놓치고 돌아온 참가자는 그 화면보다 먼저 들은 �
 });
 
 it("예전 화면의 방장은 짚지 않고, 확인하지 못했다고 알린다", async () => {
-  const { incidents, audits, noted } = await played({ old: true });
+  const { incidents, audits, noted } = await played({
+    tells: () => undefined,
+  });
   expect(noted).toEqual([]);
   expect(incidents).toEqual([]);
   expect(audits).toEqual([{ ok: true, unchecked: DECK_STEP_UNKNOWN }]);
