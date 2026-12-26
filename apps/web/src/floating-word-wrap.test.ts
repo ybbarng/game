@@ -1,6 +1,6 @@
 // 판 위에 뜨는 상자(대화 상자·알림·채팅·행동 패널)에는 긴 이름이 들어도 넘치지 않게 `wrap-anywhere`를 둔다(고정 규칙 3절).
-// 낱말 단위 줄바꿈은 `globals.css`의 `body`가 기본으로 주지만, 그 기본값(`break-word`)은 표·flex 칸을 낱말보다 좁게 줄이지
-// 못한다. `break-keep`은 기본값과 같아 없어도 되지만, 이미 짝으로 둔 상자에서 하나만 빠지지 않게 함께 본다.
+// 낱말 단위 줄바꿈은 `globals.css`의 `body`가 기본으로 주지만(화면 시험 `home.spec.ts`가 본다), 그 기본값(`break-word`)은
+// 표·flex 칸을 낱말보다 좁게 줄이지 못한다.
 import { describe, expect, it } from "vitest";
 
 const sources: Record<string, string> = import.meta.glob(
@@ -34,8 +34,7 @@ function tagsWith(src: string, role: string): string[] {
   );
 }
 
-const keeps = (tag: string) =>
-  tag.includes("break-keep") && tag.includes("wrap-anywhere");
+const wraps = (tag: string) => tag.includes("wrap-anywhere");
 
 const boxesOf = (files: string[]) =>
   files.flatMap((file) =>
@@ -68,17 +67,17 @@ describe("여는 태그를 찾는 도우미", () => {
   });
 });
 
-describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다", () => {
-  it("알림과 대화 상자마다 break-keep과 wrap-anywhere를 함께 둔다", () => {
+describe("판 위에 뜨는 상자는 긴 이름이 들어도 넘치지 않는다", () => {
+  it("알림과 대화 상자마다 wrap-anywhere를 둔다", () => {
     const boxes = boxesOf(
       Object.keys(sources).filter((file) => !INHERITS.includes(file)),
     );
     expect(boxes.length).toBeGreaterThanOrEqual(10);
-    expect(boxes.filter((b) => !keeps(b.tag)).map((b) => b.file)).toEqual([]);
+    expect(boxes.filter((b) => !wraps(b.tag)).map((b) => b.file)).toEqual([]);
   });
 
   it("예외로 둔 파일에는 스스로 줄바꿈을 두지 않은 상자가 실제로 있다", () => {
-    const loose = boxesOf(INHERITS).filter((b) => !keeps(b.tag));
+    const loose = boxesOf(INHERITS).filter((b) => !wraps(b.tag));
     expect([...new Set(loose.map((b) => b.file))]).toEqual(INHERITS);
   });
 
@@ -86,7 +85,7 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
     for (const [file, count] of Object.entries(STATUS_FILES)) {
       const boxes = tagsWith(sources[file] ?? "", STATUS_MARK);
       expect(boxes, file).toHaveLength(count);
-      expect(boxes.filter((tag) => !keeps(tag))).toEqual([]);
+      expect(boxes.filter((tag) => !wraps(tag))).toEqual([]);
     }
   });
 
@@ -123,7 +122,6 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
     ],
   ])("뿌리에 줄바꿈을 두는 상자: %s", (_, file, root) => {
     const names = (sources[file] ?? "").match(root)?.[1];
-    expect(names).toContain("break-keep");
     expect(names).toContain("wrap-anywhere");
   });
 
