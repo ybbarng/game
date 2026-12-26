@@ -46,6 +46,8 @@ export interface SavedSeat {
   hostPeer?: string;
   /** 이 탭이 확인한 남의 되찾기: 참가자 → 새 연결·번호(새로 고쳐도 다시 확인할 길이 없어서 남긴다) */
   claims?: Record<string, { device: string; n: number }>;
+  /** 이 탭이 확정한 기기의 인증서 지문: 연결 아이디 → 지문(`net/same-device.ts`) */
+  prints?: Record<string, string>;
   /** 마지막으로 쓴 되찾기 번호(처음 들어올 때 0) */
   n: number;
   /** 내가 남에게 준 토큰: 받은 참가자 → 토큰 */
@@ -309,7 +311,8 @@ export function readSeat(raw: string | null): SavedSeat | null {
       !records(s.got) ||
       (s.hostAt !== undefined && typeof s.hostAt !== "string") ||
       (s.hostPeer !== undefined && typeof s.hostPeer !== "string") ||
-      !claimsOk(s.claims)
+      !claimsOk(s.claims) ||
+      (s.prints !== undefined && !records(s.prints))
     )
       return null;
     return s;

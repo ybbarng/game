@@ -32,8 +32,9 @@ describe("큐브 대결 초대 링크", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("가득 참", "QuotaExceededError");
     });
-    const { hostKey } = await roomKey("room");
+    const { hostKey, kept } = await roomKey("room");
     expect(hostKey?.fingerprint).toMatch(/^[\w-]{20,}$/);
+    expect(kept).toBe(false);
   });
 
   it.each(["2", "3"])("p=%s 링크의 방장은 연결마다 증명한다", (p) => {

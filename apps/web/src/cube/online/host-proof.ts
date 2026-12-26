@@ -1,6 +1,7 @@
 import type { Clock } from "@game/fair-play";
 
 import { type HostIdentity, verifyHostProof } from "@/net/identity";
+import { MAX_HELD, MAX_HELD_CHARS } from "@/net/same-device";
 import {
   connectionFingerprints,
   randomId,
@@ -132,6 +133,9 @@ interface Link<State> {
   /** 확인하기 전에 온 것. 방 상태는 가장 새것 하나, 자리 거절은 따로 맡는다 */
   state?: State;
   refused?: boolean;
+  /** 확인하기 전에 온 대결 메시지와 채팅. 온 차례대로 전한다 */
+  messages: (() => void)[];
+  chars: number;
 }
 
 /** 손님: 지금 이어진 연결마다 방장 증명을 확인하고, 확인하기 전에 온 것을 맡아 둔다 */
@@ -153,7 +157,13 @@ export class HostProofs<State extends { v: number }> {
   /** 새 연결이다. 앞 연결에서 확인한 것과 맡은 것은 버린다. 이 연결에 보낼 값을 준다 */
   open(peer: string): string {
     this.close(peer);
-    const link: Link<State> = { nonces: new Set(), tries: 0, proved: false };
+    const link: Link<State> = {
+      nonces: new Set(),
+      tries: 0,
+      proved: false,
+      messages: [],
+      chars: 0,
+    };
     this.links.set(peer, link);
     return this.issue(peer, link);
   }
@@ -193,14 +203,35 @@ export class HostProofs<State extends { v: number }> {
     if (link) link.refused = true;
   }
 
-  /** 맡아 둔 것을 꺼낸다 */
-  take(from: string): { state?: State; refused?: boolean } {
+  /** 넘치면 빠진 채 잇지 않고 연결을 닫는다 */
+  holdMessage(from: string, chars: number, give: () => void): void {
     const link = this.links.get(from);
-    if (!link) return {};
+    if (!link) return;
+    link.messages.push(give);
+    link.chars += chars;
+    if (link.messages.length <= MAX_HELD && link.chars <= MAX_HELD_CHARS)
+      return;
+    this.close(from);
+    this.init.transport.cut?.(from);
+  }
+
+  /** 맡아 둔 것을 꺼낸다 */
+  take(from: string): {
+    state?: State;
+    refused?: boolean;
+    messages: (() => void)[];
+  } {
+    const link = this.links.get(from);
+    if (!link) return { messages: [] };
     const { state, refused } = link;
     delete link.state;
     delete link.refused;
-    return { ...(state ? { state } : {}), ...(refused ? { refused } : {}) };
+    link.chars = 0;
+    return {
+      ...(state ? { state } : {}),
+      ...(refused ? { refused } : {}),
+      messages: link.messages.splice(0),
+    };
   }
 
   receive(
