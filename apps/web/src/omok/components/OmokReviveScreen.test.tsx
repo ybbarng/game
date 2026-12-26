@@ -101,9 +101,26 @@ describe("되살아나는 셋 문제 화면", () => {
     const miss = vi.spyOn(useOmokStudyProgress.getState(), "miss");
     open("revive-3");
     play("H8");
-    expect(status()).toBe("고리를 두른 자리 가운데서 고르세요.");
+    expect(status()).toBe("고를 수 있는 자리는 F1·I8·L8·M7이에요.");
     expect(screen.queryByRole("button", { name: "다시 하기" })).toBeNull();
     expect(miss).not.toHaveBeenCalled();
+  });
+
+  it("「힌트」는 정답 자리를 짚지 않고 무엇을 셀지 말한다", () => {
+    open("revive-3");
+    const puzzle = REVIVE_PUZZLES[2] as (typeof REVIVE_PUZZLES)[number];
+    // 나중에 나오는 글이라 처음부터 있는 상자에 들어간다
+    const box = document.querySelector("[data-live-box]");
+    expect(box?.textContent).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "힌트" }));
+    expect(box?.textContent).toBe(reviveHint(puzzle));
+    expect(status()).toBe(revivePrompt(puzzle));
+    expect(board().dataset.aim).toBeUndefined();
+    expect(screen.queryByRole("button", { name: "힌트" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "여기 두기" })).toBeNull();
+    // 정답 보기는 그대로 자리를 짚는다
+    fireEvent.click(screen.getByRole("button", { name: "정답 보기" }));
+    expect(board().dataset.aim).toBe(String(pointAt("L8")));
   });
 
   it("정답을 본 뒤에는 그 자리만 둘 수 있다", () => {

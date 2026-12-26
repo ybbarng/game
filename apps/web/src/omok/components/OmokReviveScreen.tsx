@@ -19,6 +19,7 @@ import {
   choicesOf,
   type ReviveState,
   reviveApply,
+  reviveChoices,
   reviveExplain,
   reviveHint,
   revivePrompt,
@@ -75,6 +76,8 @@ function RevivePuzzleRun({
   const [aim, setAim] = useState<number | null>(null);
   /** 고리 밖을 눌렀을 때의 안내(틀린 것으로 치지 않는다) */
   const [notice, setNotice] = useState<string | null>(null);
+  /** 보기가 서넛뿐이라 「힌트」는 정답 자리를 짚지 않고 무엇을 셀지 글로 말한다 */
+  const [hinted, setHinted] = useState(false);
   const answer = pointAt(puzzle.answer);
   const choices = choicesOf(puzzle).map(pointAt);
   const run = usePuzzleRun<ReviveState, number>({
@@ -99,7 +102,7 @@ function RevivePuzzleRun({
   const place = (at: number) => {
     if (shown !== null && at !== shown) return;
     if (!choices.includes(at)) {
-      setNotice("고리를 두른 자리 가운데서 고르세요.");
+      setNotice(reviveChoices(puzzle));
       return;
     }
     reset(null);
@@ -161,8 +164,9 @@ function RevivePuzzleRun({
       wrongHint={reviveHint(puzzle)}
       shown={run.revealed}
       explain={run.explain}
-      canHint
-      onHint={() => reset(answer)}
+      canHint={!hinted}
+      onHint={() => setHinted(true)}
+      hintText={hinted ? reviveHint(puzzle) : null}
       onReveal={() => {
         run.reveal(answer);
         reset(answer);

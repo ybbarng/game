@@ -1,5 +1,10 @@
 import { OMOK_PUZZLE_SETS } from "../src/omok/puzzles";
-import { revivePrompt, reviveSolved } from "../src/omok/revive";
+import {
+  reviveChoices,
+  reviveHint,
+  revivePrompt,
+  reviveSolved,
+} from "../src/omok/revive";
 import {
   REVIVE_IDS,
   REVIVE_PUZZLES,
@@ -1046,7 +1051,7 @@ test(
       if (i === 0) {
         // 고리 밖(A1)은 안내만 하고, 고리 안의 다른 자리는 까닭을 말한다
         await play("A1");
-        await expect(status).toHaveText("고리를 두른 자리 가운데서 고르세요.");
+        await expect(status).toHaveText(reviveChoices(puzzle));
         await play("N5");
         await expect(status).toContainText(
           "N5는 금지가 없어도 열린 넷이 되지 않는 자리예요.",
@@ -1059,6 +1064,17 @@ test(
         await page.getByRole("button", { name: "정답 보기" }).click();
         await play("D5");
         await expect(status).toHaveText(revivePrompt(puzzle));
+      }
+      if (i === 2) {
+        // 힌트는 정답 자리를 짚지 않고 글로 말한다
+        await page.getByRole("button", { name: "힌트" }).click();
+        await expect(page.locator("main [data-live-box]")).toHaveText(
+          reviveHint(puzzle),
+        );
+        await expect(
+          page.getByRole("button", { name: "여기 두기" }),
+        ).toHaveCount(0);
+        await shot("hint");
       }
       await placeAimed(page, puzzle.answer, touch);
       await expect(status).toContainText(reviveSolved(puzzle));

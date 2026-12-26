@@ -6,7 +6,7 @@ import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useOmokStudyProgress } from "../progress";
 import { OMOK_PUZZLE_SETS } from "../puzzles";
-import { REVIVE_IDS, REVIVE_SET } from "../revive-puzzles";
+import { REVIVE_IDS, REVIVE_LINE, REVIVE_SET } from "../revive-puzzles";
 import type { LearnScreen, Screen } from "./OmokApp";
 import { OmokPuzzleScreen } from "./OmokPuzzleScreen";
 import { OmokReviveScreen } from "./OmokReviveScreen";
@@ -39,6 +39,12 @@ const STUDY_SETS = [
   },
 ];
 
+/** 문제 수. 끝에 따라 두는 장면(REVIVE_LINE)은 문제로 세지 않는다 */
+const PUZZLES = STUDY_SETS.reduce(
+  (n, s) => n + s.puzzleIds.filter((id) => id !== REVIVE_LINE.id).length,
+  0,
+);
+
 /** 배우기 화면 하나(튜토리얼 목록·단원, 수 배우기 목록·문제) */
 export function OmokLearn({
   screen,
@@ -69,7 +75,7 @@ export function OmokLearn({
           onOpen={(lessonId) => setScreen({ kind: "lesson", lessonId })}
           extra={{
             title: "수 배우기",
-            detail: `넷으로 몰아 이기기·막기 문제 ${STUDY_SETS.reduce((n, s) => n + s.puzzleIds.length, 0)}개가 있어요.`,
+            detail: `넷으로 몰아 이기기·막기 문제 ${PUZZLES}개와 따라 두기 1개가 있어요.`,
             onClick: () => setScreen({ kind: "study" }),
           }}
         />

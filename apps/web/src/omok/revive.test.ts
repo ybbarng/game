@@ -28,6 +28,7 @@ import {
   choicesOf,
   reviveApply,
   reviveBoard,
+  reviveChoices,
   reviveExplain,
   reviveHint,
   revivePrompt,
@@ -116,6 +117,15 @@ function expectReleased(
     expect(was.openThrees).toContain(dir);
     expect(now.openThrees).toEqual([dirOf(before, release.left, target)]);
     expect(now.openThrees).not.toContain(dir);
+    // 백이 막은 돌이 이 줄의 끝에 닿아 있고, 다른 쪽으로 이어도 열린 넷이 되지 않는다
+    const placed = withStone(after, target, BLACK);
+    expect(openFourSpots(placed, pointAt(target), dir)).toEqual([]);
+    const line = [...release.line.stones, target].map(pointAt);
+    const ends = line.flatMap((at) =>
+      [-1, 1].map((k) => step(at, dir, k)).filter((q) => q !== null),
+    );
+    const whites = ends.filter((q) => after[q] === 2 && before[q] === 0);
+    expect(whites).toHaveLength(1);
   } else {
     expect(fourCount(was)).toBe(2);
     expect(was.fours[dir]).toEqual([release.spot]);
@@ -124,6 +134,11 @@ function expectReleased(
     if (release.kind === "six") {
       const placed = withStone(after, target, BLACK);
       expect(shapeAt(placed, release.spot).longest).toBe(6);
+      // 해설: 그 자리는 처음 판에서 ×지만, 정답을 두지 않은 판에서 금지 자리에 두고 나면 다섯이 되어 둘 수 있다
+      expect(reasonAt(before, release.spot)).not.toBeNull();
+      const plain = withStone(before, target, BLACK);
+      expect(shapeAt(plain, release.spot).five).toEqual([dir]);
+      expect(reasonAt(plain, release.spot)).toBeNull();
     } else expect(after[pointAt(release.spot)]).toBe(2);
   }
   // 백이 막으면서 사를 만들면 흑은 풀린 자리에 둘 틈이 없다
@@ -225,6 +240,16 @@ describe("풀리는 자리 고르기", () => {
           expect(
             openFourSpots(withStone(board, p.target, BLACK), at, line),
           ).toContain(next);
+          // 그 셋에 바로 붙은 빈칸은 말한 두 자리뿐이다
+          const near = [...p.release.line.stones, p.target].flatMap((s) =>
+            [-1, 1].map((k) => step(pointAt(s), line, k)),
+          );
+          expect(
+            near
+              .filter((q) => q !== null && taken[q] === 0)
+              .map((q) => pointName(q as number))
+              .sort(),
+          ).toEqual([next, banned].sort());
           const joined = withStone(taken, next, BLACK);
           expect(shapeAt(joined, end).longest).toBe(6);
         }
@@ -470,10 +495,10 @@ describe("화면 글", () => {
       "revive-3",
       [
         "L8에 두면 사가 되고, 백이 막을 곳은 L7 하나뿐이에요.",
-        "대각선 I4·J5 줄은 K6에 두면 열린 셋이 될 줄인데, 백이 막은 L7이 이 줄의 끝도 막았어요.",
+        "대각선 I4·J5 줄은 K6에 두면 열린 셋이 될 줄인데, 백이 막은 L7이 이 줄의 끝도 막았어요. 한쪽 끝이 막히면 열린 넷이 될 수 없어요.",
         "이제 K6에 두면 열린 셋은 가로 J6·L6 줄 하나뿐이라 3·3이 아니에요.",
         "그래서 대각선 J7·L5·M4의 셋을 K6에서 열린 넷으로 이을 수 있어요.",
-        "F1에 두면 K6의 금지는 풀리지만, 셋도 사도 생기지 않아 백이 먼저 K6을 차지해요. K6에 둔 뒤 대각선 I4·J5 줄을 H3으로 이으면, G2에 둘 때 F1까지 여섯이 되어 열린 넷이 아니에요. L7은 4·4 금지라 둘 수 없어요. 그래서 이 줄은 더는 열린 셋이 아니에요.",
+        "F1에 두면 K6의 금지는 풀리지만, 셋도 사도 생기지 않아 백이 먼저 K6을 차지해요. K6에 두면 대각선 I4·J5·K6 셋이 생겨요. 이 셋에 바로 이어 둘 자리는 H3과 L7이에요. H3에 두면 한쪽 끝 G2가 F1까지 여섯이 되는 자리라 열린 넷이 아니고, L7은 4·4 금지라 둘 수 없어요. 그래서 이 셋은 열린 셋이 아니에요.",
         "I8에 두면 사가 되지만, 백이 막을 자리가 바로 K6이에요.",
         "M7에 두면 사가 되지만, 백이 막은 뒤에도 K6은 금지예요. 백이 막는 곳이 K6의 금지를 만드는 줄 밖이에요.",
       ],
@@ -481,7 +506,8 @@ describe("화면 글", () => {
     [
       "revive-4",
       [
-        "D12에 두면 대각선 D12·E11·F10이 열린 셋이 되어 백이 막아야 해요. 백이 H8을 차지하면 흑이 C13에 두어 열린 넷을 만들고, 백이 이 셋을 막으면 어디로 막아도 H8의 금지가 풀려요.",
+        "D12에 두면 대각선 D12·E11·F10이 열린 셋이 되어 백이 막아야 해요. 백이 H8을 차지하면 흑이 C13에 두어 열린 넷을 만들고, 백이 이 셋을 막으면 어디로 막아도 H8에 둘 수 있어요.",
+        "D12에 두기 전에는 이 줄도 사로 셌어요. G9는 ×로 보이지만, 다섯이 되는 수는 금지여도 둘 수 있기 때문이에요.",
         "대각선 E11·F10·I7 줄은 H8에 이어 G9까지 두면, 새로 둔 D12 때문에 여섯이 돼요. 여섯은 다섯이 아니라서 이 줄은 사가 아니에요.",
         "H8에 두면 사가 하나만 생겨 4·4가 아니에요.",
       ],
@@ -492,7 +518,7 @@ describe("화면 글", () => {
         "대각선 F5·G6·I8 줄이 J9에 이어 다섯이 되려면 H7이 필요한데, 백이 그 자리를 차지했어요. 그래서 이 줄은 사가 아니에요.",
         "백이 E4에 막으면 J9는 그대로 금지예요. H7이 비어 있어, J9에 두면 대각선 F5·G6·I8 줄도 사가 돼요.",
         "백이 J9를 차지하면 흑은 J9에 둘 수 없어요.",
-        "이 판의 백은 막지 않고 H12에 두어 대각선 E9·F10·G11의 셋을 열린 넷으로 만들면 이겨요. 셋을 만들기 전에 백에게 열린 셋이 있는지 먼저 봐요.",
+        "덧붙여, 이 판의 백은 막지 않고 H12에 두어 대각선 E9·F10·G11의 셋을 열린 넷으로 만들면 이기니, 셋을 만들기 전에 백에게 열린 셋이 있는지 먼저 봐요.",
       ],
     ],
     [
@@ -509,8 +535,8 @@ describe("화면 글", () => {
 
   it("「백이 막은 뒤」의 물음은 막힌 셋과 방금 만든 셋을 따로 짚는다", () => {
     expect(of("block").map(([, p]) => revivePrompt(p))).toEqual([
-      "가로 셋 G9·H9·I9는 J9가 금지라 막혀 있어요. 흑이 방금 F5에 두어 대각선 F5·G6·I8의 셋도 만들었어요. 백이 어디에 막으면 J9의 금지가 풀릴까요?",
-      "가로 셋 G6·H6·J6은 I6이 금지라 막혀 있어요. 흑이 방금 E9에 두어 대각선 E9·G7·H6의 셋도 만들었어요. 백이 어디에 막으면 I6의 금지가 풀릴까요?",
+      "가로 셋 G9·H9·I9는 J9가 금지라 막혀 있어요. 흑이 방금 F5에 두어 대각선 F5·G6·I8의 셋도 만들었어요. 백이 E4·H7·J9 가운데 어디에 막으면 흑이 J9에 둘 수 있게 될까요?",
+      "가로 셋 G6·H6·J6은 I6이 금지라 막혀 있어요. 흑이 방금 E9에 두어 대각선 E9·G7·H6의 셋도 만들었어요. 백이 D10·F8·I5 가운데 어디에 막으면 흑이 I6에 둘 수 있게 될까요?",
     ]);
   });
 
@@ -518,18 +544,38 @@ describe("화면 글", () => {
     const hintOf = (id: string) =>
       reviveHint(REVIVE_PUZZLES.find((p) => p.id === id) as RevivePuzzle);
     expect(["revive-2", "revive-3", "revive-5"].map(hintOf)).toEqual([
-      "고를 자리마다 거기에 두면 어느 줄에 넷이 생기는지 하나씩 세어 봐요.",
+      "고를 자리마다 거기에 두면 어느 줄에 넷이 생기는지, 그 넷의 양쪽 끝이 다 비었는지 하나씩 세어 봐요.",
       "고를 자리마다 백이 막는 돌까지 놓았다고 보고, K6에 두면 생기는 셋과 사를 다시 세어 봐요.",
       "막는 자리마다 백돌을 놓았다고 보고, J9에 두면 생기는 셋과 사를 다시 세어 봐요.",
     ]);
   });
 
-  it("정답이 아닌 보기마다 까닭이 있고, 물음은 정답 자리를 말하지 않는다", () => {
+  it("소개가 말한 두 까닭이 정답에 모두 나오고, 그 밖의 까닭은 없다", () => {
+    expect(REVIVE_SET.summary).toContain("하나만 남는 까닭은 두 가지예요.");
+    // closed·filled는 백이 막은 돌이 한 줄까지 막은 것, six는 새로 둔 돌 때문에 여섯이 된 것
+    // (까닭이 판에서 맞는지는 expectReleased가 본다)
+    const why = REVIVE_PUZZLES.flatMap((p) =>
+      p.ask === "blocked" ? [] : [p.release.kind === "six" ? "여섯" : "백돌"],
+    );
+    expect(new Set(why)).toEqual(new Set(["백돌", "여섯"]));
+  });
+
+  it("정답이 아닌 보기마다 까닭이 있고, 물음·힌트는 정답 자리를 따로 말하지 않는다", () => {
     for (const p of REVIVE_PUZZLES) {
       expect(reviveWrong(p, p.answer)).toBeNull();
       for (const c of choicesOf(p).filter((name) => name !== p.answer))
         expect(reviveWrong(p, c)).toContain(c);
-      expect(revivePrompt(p)).not.toContain(p.answer);
+      // 물음에는 보기를 모두 자리 이름 차례로 적고, 그 밖에는 정답 자리가 없다
+      const names = [...choicesOf(p)];
+      expect(names).toEqual([...names].sort());
+      expect(revivePrompt(p)).toContain(`${names.join("·")} 가운데`);
+      expect(revivePrompt(p).replace(names.join("·"), "")).not.toContain(
+        p.answer,
+      );
+      expect(reviveHint(p)).not.toContain(p.answer);
+      expect(reviveChoices(p)).toMatch(
+        new RegExp(`^고를 수 있는 자리는 ${names.join("·")}(이에요|예요)\\.$`),
+      );
     }
   });
 
