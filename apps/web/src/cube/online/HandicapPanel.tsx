@@ -96,110 +96,113 @@ export function HandicapPanel({ room }: { room: CubeRoom }) {
           </select>
         </label>
       )}
-      <table className="w-full text-xs">
-        <thead className="text-white/50">
-          <tr>
-            <th className="text-left font-normal">사람</th>
-            <th className="text-right font-normal">평균</th>
-            <th className="pl-2 text-right font-normal">출발</th>
-            {!noGoal && <th className="pl-2 text-right font-normal">목표</th>}
-            <th className="pl-2 text-right font-normal">도움</th>
-          </tr>
-        </thead>
-        <tbody>
-          {humans.map((p) => {
-            const a = averages[p.id];
-            return (
-              <tr key={p.id} data-cube-handicap-row={p.id}>
-                <td className="max-w-24 truncate">{room.playerName(p.id)}</td>
-                <td className="text-right font-mono text-white/60 tabular-nums">
-                  {a == null ? "-" : formatMs(a)}
-                </td>
-                <td className="pl-2 text-right">
-                  <select
-                    disabled={!host}
-                    aria-label={`${room.playerName(p.id)} 출발 늦추기`}
-                    data-cube-handicap-delay={p.id}
-                    value={h.delay?.[p.id] ?? 0}
-                    onChange={(e) => {
-                      const k = Number(e.target.value);
-                      setOne("delay", p.id, k > 0 ? k : null);
-                    }}
-                    className="rounded bg-white/10 px-1 py-0.5"
-                  >
-                    {DELAY_CHOICES.map((k) => (
-                      <option key={k} value={k} className="bg-neutral-800">
-                        {k === 0 ? "바로" : `+${k}초`}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                {!noGoal && (
+      {/* 고르는 칸이 줄마다 셋이라 좁은 창에서는 표만 옆으로 굴린다 */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="text-white/50">
+            <tr>
+              <th className="text-left font-normal">사람</th>
+              <th className="text-right font-normal">평균</th>
+              <th className="pl-2 text-right font-normal">출발</th>
+              {!noGoal && <th className="pl-2 text-right font-normal">목표</th>}
+              <th className="pl-2 text-right font-normal">도움</th>
+            </tr>
+          </thead>
+          <tbody>
+            {humans.map((p) => {
+              const a = averages[p.id];
+              return (
+                <tr key={p.id} data-cube-handicap-row={p.id}>
+                  <td className="max-w-24 truncate">{room.playerName(p.id)}</td>
+                  <td className="text-right font-mono text-white/60 tabular-nums">
+                    {a == null ? "-" : formatMs(a)}
+                  </td>
                   <td className="pl-2 text-right">
                     <select
                       disabled={!host}
-                      aria-label={`${room.playerName(p.id)} 목표`}
-                      data-cube-handicap-goal={p.id}
-                      value={h.goal?.[p.id] ?? ""}
-                      onChange={(e) =>
-                        setOne(
-                          "goal",
-                          p.id,
-                          e.target.value
-                            ? (e.target.value as MilestoneId)
-                            : null,
-                        )
-                      }
+                      aria-label={`${room.playerName(p.id)} 출발 늦추기`}
+                      data-cube-handicap-delay={p.id}
+                      value={h.delay?.[p.id] ?? 0}
+                      onChange={(e) => {
+                        const k = Number(e.target.value);
+                        setOne("delay", p.id, k > 0 ? k : null);
+                      }}
                       className="rounded bg-white/10 px-1 py-0.5"
                     >
-                      <option value="" className="bg-neutral-800">
-                        완성
-                      </option>
-                      {goals.map((g) => (
-                        <option
-                          key={g.id}
-                          value={g.id}
-                          className="bg-neutral-800"
-                        >
-                          {g.label}
+                      {DELAY_CHOICES.map((k) => (
+                        <option key={k} value={k} className="bg-neutral-800">
+                          {k === 0 ? "바로" : `+${k}초`}
                         </option>
                       ))}
                     </select>
                   </td>
-                )}
-                <td className="pl-2 text-right">
-                  <select
-                    disabled={!host}
-                    aria-label={`${room.playerName(p.id)} 도움`}
-                    data-cube-handicap-help={p.id}
-                    value={h.help?.[p.id] ?? ""}
-                    onChange={(e) =>
-                      setOne(
-                        "help",
-                        p.id,
-                        e.target.value ? (e.target.value as Help) : null,
-                      )
-                    }
-                    className="max-w-28 rounded bg-white/10 px-1 py-0.5"
-                  >
-                    <option value="" className="bg-neutral-800">
-                      그대로
-                    </option>
-                    {HELPS.filter(
-                      (k) =>
-                        helpChoices(s.n).includes(k) || h.help?.[p.id] === k,
-                    ).map((k) => (
-                      <option key={k} value={k} className="bg-neutral-800">
-                        {helpLabel(s.n, k)}
+                  {!noGoal && (
+                    <td className="pl-2 text-right">
+                      <select
+                        disabled={!host}
+                        aria-label={`${room.playerName(p.id)} 목표`}
+                        data-cube-handicap-goal={p.id}
+                        value={h.goal?.[p.id] ?? ""}
+                        onChange={(e) =>
+                          setOne(
+                            "goal",
+                            p.id,
+                            e.target.value
+                              ? (e.target.value as MilestoneId)
+                              : null,
+                          )
+                        }
+                        className="rounded bg-white/10 px-1 py-0.5"
+                      >
+                        <option value="" className="bg-neutral-800">
+                          완성
+                        </option>
+                        {goals.map((g) => (
+                          <option
+                            key={g.id}
+                            value={g.id}
+                            className="bg-neutral-800"
+                          >
+                            {g.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
+                  <td className="pl-2 text-right">
+                    <select
+                      disabled={!host}
+                      aria-label={`${room.playerName(p.id)} 도움`}
+                      data-cube-handicap-help={p.id}
+                      value={h.help?.[p.id] ?? ""}
+                      onChange={(e) =>
+                        setOne(
+                          "help",
+                          p.id,
+                          e.target.value ? (e.target.value as Help) : null,
+                        )
+                      }
+                      className="max-w-28 rounded bg-white/10 px-1 py-0.5"
+                    >
+                      <option value="" className="bg-neutral-800">
+                        그대로
                       </option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                      {HELPS.filter(
+                        (k) =>
+                          helpChoices(s.n).includes(k) || h.help?.[p.id] === k,
+                      ).map((k) => (
+                        <option key={k} value={k} className="bg-neutral-800">
+                          {helpLabel(s.n, k)}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {host && Object.keys(recommended).length > 0 && (
         <button
           type="button"

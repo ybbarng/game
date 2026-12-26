@@ -79,6 +79,7 @@ import {
 import { MissedFair } from "./missed-fair";
 import {
   type AuditReport,
+  accusedSeat,
   type ChatMessage,
   type Commitment,
   type FairMessage,
@@ -93,6 +94,7 @@ import {
   isHostMessage,
   keepDirect,
   type LobbyState,
+  ofOtherGame,
   type Reveal,
   tagFair,
   untagFair,
@@ -782,6 +784,13 @@ export class GuestRoom<
   /** 내가 아직 시작하지 않은 다음 게임의 멘탈 포커 메시지(다른 참가자가 먼저 시작했다). 시작하면 넣는다 */
   private readonly futureFair: HeldFair[] = [];
   seat: number | null = null;
+  /**
+   * 마지막 환영이 알려 준 자리. 하던 게임의 자리(`seatInGame`)와 다르면 다음 게임부터 여기에 앉는다. 방장과 다른 참가자는 이미
+   * 나를 이 자리로 안다
+   */
+  private nextSeat: number | null = null;
+  /** 마지막 환영을 들을 때의 내 약속 */
+  private welcomedWith: string | null = null;
   token: string | null;
   lobby: LobbyState | null = null;
   match: RemoteMatch<View, ActionT, Event> | null = null;
@@ -933,6 +942,7 @@ export class GuestRoom<
       commitments: this.startAwaitsLobby,
       unheard: this.startUnheard,
       problem: this.startProblem,
+      mySeat: this.seat,
     });
     this.startSeated = {
       seats: this.startFacts.seats,
@@ -1053,6 +1063,7 @@ export class GuestRoom<
    * 소식을 아직 못 받았으면 받을 때까지 미룬다(`onLobby`). 보냈다는 것을 먼저 남긴다
    */
   private async hearStart(told: Commitment[], from: string): Promise<void> {
+    this.seat = this.seatTold(told) ?? this.seat;
     const mine = told.find((c) => c.seat === this.seat);
     // 앞 게임에 쓴 비밀 값으로는 하지 않는다. 새 약속을 모르는 예전 화면의 방장일 수 있어 짚지 않고 나간다.
     if (
@@ -1169,6 +1180,35 @@ export class GuestRoom<
   /** 이 게임에서 처음 들은 약속 */
   private heardCommitments(): Commitment[] | null {
     return this.startFacts?.commitments ?? this.startAwaitsLobby;
+  }
+
+  /**
+   * 시작을 들은 게임에 돌아왔으면 시작할 때 앉은 자리. 끝난 게임도 새로고침하면 그 자리로 다시 확인한다. 자리를 남기기 전
+   * 화면에서 들었으면 내 약속(`myHash`)으로 찾는다. 다음 게임(`gameNo`)이면 null이고, 그때는 환영이 알려 준 자리에 앉는다
+   */
+  private seatInGame(
+    gameNo: number | undefined,
+    myHash: string,
+  ): number | null {
+    const facts = this.startFacts;
+    if (!facts || (gameNo ?? 0) > facts.gameNo) return null;
+    const { mySeat, commitments } = facts;
+    return mySeat ?? commitments.find((c) => c.hash === myHash)?.seat ?? null;
+  }
+
+  /** 방장과 다른 참가자가 지금 나를 아는 자리 */
+  private get seatNow(): number | null {
+    return this.nextSeat ?? this.seat;
+  }
+
+  /**
+   * 시작을 들은 것을 탭에 남기지 못한 채 돌아와 앞 게임의 시작을 다시 들으면, 환영이 알려 준 자리는 다음 게임의 자리일 수
+   * 있다. 이때는 내 약속이 적힌 자리를 준다
+   */
+  private seatTold(told: readonly Commitment[]): number | null {
+    if (!this.startUnheard || this.startFacts || this.match) return null;
+    const mine = told.filter((c) => c.hash === this.welcomedWith);
+    return mine.length === 1 ? (mine[0]?.seat ?? null) : null;
   }
 
   /**
@@ -1986,9 +2026,22 @@ export class GuestRoom<
     return now?.kind === "guest" && now.connected;
   }
 
-  private onLobby(told: LobbyState): void {
+  /**
+   * 게임이 시작된 뒤에는 내 자리가 컴퓨터 자리로 바뀌지 않는다. 시드를 받기 전에 비는 자리만 컴퓨터가 맡는다. 뺀 자리는
+   * `holdStart`가 시작할 때 들은 것으로 채운다
+   */
+  private keepMySeat(lobby: LobbyState): LobbyState {
+    if (!this.startFacts?.begun || this.startFacts.over) return lobby;
+    const seats = lobby.seats.filter(
+      (s) => s.seat !== this.seat || s.kind !== "bot",
+    );
+    return seats.length === lobby.seats.length ? lobby : { ...lobby, seats };
+  }
+
+  private onLobby(heard: LobbyState): void {
     // 새 게임으로 넘어왔으니 넘어오는 사이에 미리 본 소식은 쓰지 않는다.
     this.nextLobby = null;
+    const told = this.keepMySeat(heard);
     // 시작한 뒤에는 규칙·방 종류·자리를 바꿔 알려도 시작할 때 들은 값으로 본다.
     if (this.startFacts) this.startFacts = vacatedIn(this.startFacts, told);
     const lobby = this.startFacts ? holdStart(told, this.startFacts) : told;
@@ -2084,12 +2137,13 @@ export class GuestRoom<
   /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다) */
   private noteIncident(message: IncidentReport, seat: number): void {
     if (typeof message.reason !== "string") return;
-    if (seat === 0) this.hostStopped = true;
+    if (seat === 0 && !ofOtherGame(message, this.playing()))
+      this.hostStopped = true;
     for (const l of this.listeners.incident)
       l({
         reporter: seat,
         ...(message.pending === true ? { pending: true } : {}),
-        seat: typeof message.seat === "number" ? message.seat : null,
+        seat: accusedSeat(message, this.playing()),
         reason: message.reason.slice(0, 200),
         own: false,
       });
@@ -2260,7 +2314,8 @@ export class GuestRoom<
     if (this.seat === null) return;
     const report: IncidentReport = {
       t: "incident",
-      reporter: this.seat,
+      gameNo: this.playing(),
+      reporter: this.seatNow ?? this.seat,
       seat: incident.seat,
       reason: incident.reason,
       ...(incident.pending ? { pending: true } : {}),
@@ -2851,6 +2906,7 @@ export class GuestRoom<
         const genuine = await this.isGenuineHost(from, message).catch(
           () => false,
         );
+        const myHash = await this.commitHash;
         const greetings = (this.greeting.get(from) ?? 1) - 1;
         if (greetings > 0) this.greeting.set(from, greetings);
         else this.greeting.delete(from);
@@ -2917,7 +2973,9 @@ export class GuestRoom<
           this.arrivals.breakSegment();
         }
         this.claims?.hostBack();
-        this.seat = message.seat;
+        this.welcomedWith = myHash;
+        this.seat = this.seatInGame(message.gameNo, myHash) ?? message.seat;
+        this.nextSeat = message.seat;
         if (message.token !== this.token) this.takeNewSeat();
         this.token = message.token;
         this.tellSeat();
@@ -3151,7 +3209,7 @@ export class GuestRoom<
         break;
       }
       case "auditReport": {
-        if (message.seat === this.seat) return;
+        if (message.seat === this.seatNow) return;
         // 보낸 연결이 그 자리의 연결인지 맞춰 본다(다른 자리 사칭).
         if (this.seatOfPeer(from) !== message.seat) return;
         for (const l of this.listeners.report) l(message);
@@ -3376,7 +3434,7 @@ export class GuestRoom<
     if (this.seat === null) return;
     const report: AuditReport = {
       t: "auditReport",
-      seat: this.seat,
+      seat: this.seatNow ?? this.seat,
       name: this.name,
       ok: result.ok,
       ...(result.ok
@@ -3483,6 +3541,7 @@ export class GuestRoom<
    * 들은 약속, `startFacts`)은 부르는 쪽이 정한다
    */
   private clearGame(): void {
+    this.seat = this.nextSeat;
     this.everDisconnected = false;
     this.reloaded = false;
     this.lostMoves = null;
