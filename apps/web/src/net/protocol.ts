@@ -300,7 +300,8 @@ export type GuestMessage<A = Action> =
   | AuditReport
   | IncidentReport
   | typeof ONE_CERTIFICATE
-  | { t: "leave" };
+  /** 스스로 나간다. `tokenProof`는 `join`의 것과 같다. 예전 화면은 싣지 않는다 */
+  | { t: "leave"; tokenProof?: string };
 
 /** 방장 → 참가자. `V`·`E`·`A`는 게임의 화면·이벤트·행동(기본 마이티) */
 export type HostMessage<V = PlayerView, E = GameEvent, A = Action> =

@@ -1559,10 +1559,18 @@ export class GuestRoom<
     if (this.hostId) this.send({ t: "vote", end }, this.hostId);
   }
 
+  /** 이 방장에게 낼 내 자리 토큰의 증명. 나가는 순간에는 만들 틈이 없어 자리를 받을 때 만들어 둔다 */
+  private seatProof: { host: string; proof: string } | null = null;
+
   leave(): void {
     this.reconnectTimer?.();
     this.reconnectTimer = null;
-    if (this.hostId) this.send({ t: "leave" }, this.hostId);
+    if (this.hostId) {
+      const mine = this.seatProof;
+      const proven =
+        mine?.host === this.hostId ? { tokenProof: mine.proof } : {};
+      this.send({ t: "leave", ...proven }, this.hostId);
+    }
     this.claims?.close();
     this.unwatchVisibility();
     this.unwatchOffline();
@@ -3041,6 +3049,10 @@ export class GuestRoom<
         if (message.token !== this.token) this.takeNewSeat();
         this.token = message.token;
         this.tellSeat();
+        void tokenProof(message.token, from).then((proof) => {
+          if (this.token === message.token)
+            this.seatProof = { host: from, proof };
+        });
         const early = this.unverifiedLobby.get(from);
         this.unverifiedLobby.clear();
         if (early) void this.onMessage({ t: "lobby", lobby: early }, from);
