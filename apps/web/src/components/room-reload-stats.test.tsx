@@ -71,7 +71,15 @@ async function openPage() {
       onPlaying={() => {}}
     />,
   );
-  return { screen, session: omokSession, store: useOmok, id: net.id };
+  const { endRoomSession } = await import("@/net/room-session");
+  return {
+    screen,
+    session: omokSession,
+    store: useOmok,
+    id: net.id,
+    /** 「나가기」를 눌렀다 */
+    leave: () => endRoomSession(omokSession),
+  };
 }
 
 /** 「들어가기」를 누르고 방장과 이어질 때까지 간다 */
@@ -189,6 +197,35 @@ async function showEnd(host: Awaited<ReturnType<typeof play>>) {
   }
   await until(() => phase() === "gameOver", "끝난 화면");
 }
+
+it("확인하는 동안 방을 나가도 진 게임은 내 자리의 진 기록으로 남는다", async () => {
+  const host = await play();
+  /** 내 차례가 오면 기권한다 */
+  const resign = async () => {
+    const match = page.session.guest?.match;
+    if (!host.match || !match) throw new Error("대국이 없다");
+    if (host.match.current().decision?.kind === "place")
+      host.match.submit({ type: "place", at: 0 });
+    await until(() => match.current().decision?.kind === "place", "내 차례");
+    expect(match.submit({ type: "resign" })).toMatchObject({ ok: true });
+  };
+  await resign();
+  await until(() => phase() === "roundEnd", "첫 판 끝");
+  await nextRound(host);
+  // 끝 기록이 닿은 바로 뒤, 확인이 끝나기 전에 나간다
+  page.session.guest?.transport.onMessage((message) => {
+    if ((message as { t?: string }).t === "audit") page.leave();
+  });
+  await resign();
+  await until(() => loadStats().games.length > 0, "내 기록");
+  expect(page.session.guest).toBeNull();
+  const { rounds, games } = loadStats();
+  expect(rounds.map((r) => r.data)).toMatchObject([
+    { outcome: "loss" },
+    { outcome: "loss" },
+  ]);
+  expect(games).toMatchObject([{ with: ["방장"], data: { won: false } }]);
+});
 
 describe("방 화면: 게임 중에 새로고침한 참가자", () => {
   it("새로고침하기 전에 끝난 판까지 내 기록에 남는다", async () => {
