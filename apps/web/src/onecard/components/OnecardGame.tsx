@@ -1115,7 +1115,7 @@ export function OnecardGame({
                   className={cn(
                     "rounded-full px-3 py-0.5 text-xs shadow [&>p]:min-h-0",
                     notice
-                      ? "bg-black/80"
+                      ? "bg-black"
                       : myTurn
                         ? "animate-pulse bg-amber-400 font-bold text-black"
                         : "bg-black/45",
@@ -1266,7 +1266,7 @@ export function OnecardGame({
 
           {online && (
             <TableOnlineAlerts
-              top={layout.hud.y + layout.hud.h + 6}
+              top={layout.hud.y + layout.hud.h + 4}
               invalid={invalid}
               reconnecting={reconnecting}
               hostLeft={hostLeft}

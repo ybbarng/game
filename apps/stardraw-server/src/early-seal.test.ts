@@ -239,6 +239,23 @@ describe("정식 회차: 사본을 확인한 뒤에 공개", () => {
     );
   });
 
+  it("시각 인증 기관이 마감 전 시각을 찍으면 그 토큰은 사본에 싣지 않고, 다시 받은 토큰으로 유효로 닫는다", async () => {
+    const { rig, gh, id } = await liveRig({ tsa: true });
+    const slow = TSAS[0] as FakeTsa;
+    slow.shift = -20;
+    try {
+      await step(rig, CLOSES);
+      expect(rig.store.pendingSeal()).toBeNull();
+      expect(gh.text("main", earlySealPath(id, 1))).toBeUndefined();
+      for (let t = CLOSES + 1; t <= CLOSES + 31; t++) await step(rig, t);
+    } finally {
+      slow.shift = 0;
+    }
+    expect(rig.store.seal(1)?.loggedAt).toBe(CLOSES);
+    await rig.at(drawTimeOf(1));
+    expect(rig.store.record(1)?.void).toBe(false);
+  });
+
   it("사본 커밋 시각이 기한보다 늦게 적히면 유효로 싣지 않는다", async () => {
     const { rig, gh, id } = await liveRig();
     gh.commitDateShift = 600;
@@ -555,10 +572,10 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
       clock = out.rig.clock;
       const { log } = out.rig;
       const ask = log.log.bind(log);
-      log.log = async (digest) => {
+      log.log = async (digest, options) => {
         asked.count++;
         if (slow.tokens) clock?.advance(slow.tokens * 1000);
-        return ask(digest);
+        return ask(digest, options);
       };
       return out.rig;
     };
@@ -734,9 +751,18 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
     const aside = mkdtempSync(join(tmpdir(), "stardraw-aside-"));
     const moveAside = (name: string) =>
       renameSync(join(backup, name), join(aside, name));
-    const restore = () =>
+    const raw = (async (input: string | URL | Request) => {
+      const [, branch, path] =
+        /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(
+          String(input),
+        ) ?? [];
+      const text = gh.text(branch as string, path as string);
+      return new Response(text ?? "404", { status: text ? 200 : 404 });
+    }) as typeof fetch;
+    const restore = (from = clone) =>
       restoreFromAnchor({
-        from: clone,
+        from,
+        fetch: raw,
         out: join(backup, "stardraw.sqlite"),
         ledgerDir: join(backup, "ledger"),
         policy: { rpId: "game.byb.kr", origins: ["https://game.byb.kr"] },
@@ -745,6 +771,10 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
       });
     moveAside("stardraw.sqlite");
     await expect(restore()).rejects.toThrow("1회차 기록이 원본과 다르다");
+    // 어긋난 폴더를 원본으로 주면 자기와는 같지만 앵커와 다르다
+    await expect(restore(join(backup, "ledger"))).rejects.toThrow(
+      "이 폴더의 1회차 기록이 앵커와 다르다",
+    );
     moveAside("ledger");
     expect(await restore()).toMatchObject({ rounds: 1, head });
 
@@ -966,6 +996,42 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
       detail: "사본 1회차가 봉인 파일과 같음",
     });
     expect(gh.text("trial", anchorPath(trialId, 2))).toBeDefined();
+  });
+
+  it("앞 회차를 기다리며 먼저 받은 토큰이 마감 전 시각이면 버리고, 다시 받아 새 회차를 유효로 봉인한다", async () => {
+    const { gh, restore } = await crashed({ tsa: true });
+    const closes2 = roundTimes(SCHEDULE, 2).closesAt;
+    const rig = await restore(closes2);
+    gh.readFailures = Number.POSITIVE_INFINITY;
+    const slowClock = TSAS[0] as FakeTsa;
+    slowClock.shift = -10;
+    try {
+      await step(rig, closes2);
+      expect(rig.store.lastSealed()).toBe(0);
+      for (let t = closes2 + 1; t <= closes2 + 20; t++) await step(rig, t);
+    } finally {
+      slowClock.shift = 0;
+    }
+    expect(rig.store.seal(2)?.loggedAt).toBe(closes2);
+  });
+
+  it("앞 회차가 끝내 닫히지 않는 동안 새 회차의 토큰은 결과가 정해질 때까지 기관마다 많아야 20번 묻는다", async () => {
+    const { restore } = await crashed({ tsa: true });
+    const closes2 = roundTimes(SCHEDULE, 2).closesAt;
+    const rig = await restore(closes2);
+    // 앞 회차를 DB에 적지 못해 진행이 매번 멈춘다
+    rig.store.addSeal = () => {
+      throw new Error("디스크가 가득 찼다");
+    };
+    const before = TSAS.map((t) => t.requests);
+    for (const t of TSAS) t.shift = -1000;
+    try {
+      for (let t = closes2; t <= drawTimeOf(2) + 60; t++)
+        await expect(rig.at(t)).rejects.toThrow("디스크가 가득 찼다");
+    } finally {
+      for (const t of TSAS) t.shift = 0;
+    }
+    expect(TSAS.map((t, i) => t.requests - (before[i] ?? 0))).toEqual([20, 20]);
   });
 
   describe("밀린 회차를 몰아 닫을 때", () => {

@@ -271,6 +271,8 @@ async function main() {
     ledgerDir,
     policy: { rpId: "game.byb.kr", origins: ["https://game.byb.kr"] },
     pow: POW_PARAMS,
+    // 앵커 저장소와는 견주지 않는다(장부를 받는 사이 운영이 한 회차 앞서면 거절된다)
+    fetch: async () => new Response("리허설", { status: 404 }),
     log: (m) => say(`restore: ${m}`),
   } as Parameters<typeof restoreFromAnchor>[0]);
   say(

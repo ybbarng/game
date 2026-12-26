@@ -53,6 +53,7 @@ import {
   type Anchor,
   type DrandSource,
   LocalRootLog,
+  type LogOptions,
   type LogResult,
   noAnchor,
   type RootLog,
@@ -117,7 +118,7 @@ export class SwitchLog implements RootLog {
   constructor(private readonly inner: RootLog) {}
   async log(
     digest: Uint8Array,
-    options?: { lastChance?: boolean },
+    options?: LogOptions,
   ): Promise<LogResult | null> {
     return this.failing ? null : this.inner.log(digest, options);
   }

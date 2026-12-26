@@ -27,7 +27,7 @@ export function LateNotice({ clock = realClock }: { clock?: Clock }) {
   return (
     <div
       data-late-notice
-      className="wrap-anywhere mx-auto w-fit max-w-[92%] break-keep rounded-2xl bg-black/85 px-4 py-3 text-center text-sm shadow-2xl"
+      className="wrap-anywhere mx-auto w-fit max-w-[92%] break-keep rounded-2xl bg-black px-4 py-3 text-center text-sm shadow-2xl"
     >
       <KeepJosa text={text} />
     </div>
