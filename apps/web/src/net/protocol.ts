@@ -18,7 +18,12 @@ export interface LobbySeat {
   connected: boolean;
   /** 사람 자리의 연결 아이디. 참가자끼리 직접 보낸 알림이 그 자리에서 왔는지 맞춰 본다 */
   peerId?: string;
+  /** 참가자 연결의 인증서 지문(same-device.ts) */
+  print?: string;
 }
+
+/** 이 페이지는 모든 연결에 인증서 하나를 쓴다고 이어진 상대에게 알리는 말 */
+export const ONE_CERTIFICATE = { t: "oneCertificate" } as const;
 
 /**
  * 방장과 참가자가 주고받는 약속의 번호. 2부터 방장은 판을 끝내는 걸음을 약속하고(`EndPromise`), 앞 게임의 끝에 게임
@@ -294,6 +299,7 @@ export type GuestMessage<A = Action> =
   | { t: "recommit"; gameNo: number; commit: string }
   | AuditReport
   | IncidentReport
+  | typeof ONE_CERTIFICATE
   | { t: "leave" };
 
 /** 방장 → 참가자. `V`·`E`·`A`는 게임의 화면·이벤트·행동(기본 마이티) */

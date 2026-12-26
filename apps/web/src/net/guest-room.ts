@@ -106,6 +106,7 @@ import {
   screenPrint,
   tellsRejectAt,
 } from "./rejection";
+import { type SameDevice, sameDevice } from "./same-device";
 import {
   changedCommitment,
   holdStart,
@@ -639,8 +640,8 @@ export interface FairSaved {
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
   direct?: [number, DirectSent[]][];
-  /** 자리마다 마지막으로 이어져 있던 연결(예전 판이 남긴 것에는 없다) */
-  lastPeers?: [number, string][];
+  /** 자리마다 마지막으로 이어져 있던 연결과 그 인증서 지문(지문이 없는 연결이거나 예전 판이 남긴 것에는 없다) */
+  lastPeers?: [seat: number, peer: string, print?: string][];
   /** 이 게임에서 내 기기가 찾은 부정(없었거나 예전 판이 남긴 것에는 없다) */
   foundIncident?: Incident;
   /** 어느 게임에서 찾았는지 알 수 없게 된 부정이 있었다(`GuestRoom.doubtSavedIncident`) */
@@ -853,6 +854,8 @@ export class GuestRoom<
     string,
     HostMessage<View, Event, ActionT>[]
   >();
+  /** `heldFromHost`에 모은 말을 한 기기(`SameDevice.deviceOf`) */
+  private readonly heldBy = new Map<string, unknown>();
   /**
    * 환영의 서명을 확인하는 중인 연결(확인하는 환영 수). 방장은 환영 바로 뒤에 놓친 메시지와 지금 화면을 보내므로,
    * 처음 들어가거나 새로고침한 참가자도 확인이 끝날 때까지 모아 둔다
@@ -877,6 +880,9 @@ export class GuestRoom<
    * 연결이 빈 자리의 것인지 이 연결로 알아본다(`seatOfPeer`)
    */
   private readonly lastPeers = new Map<number, string>();
+  /** 연결 아이디 → 확정한 인증서 지문(`sameDevice`). `lastPeers`와 함께 탭에 남긴다 */
+  private readonly prints = new Map<string, string>();
+  private readonly sameDevice: SameDevice;
   /**
    * 누구 것인지 모르는 연결이 보낸 멘탈 포커 메시지(카드 여는 값, 섞은 덱, 증명). 보낸 사람이 새로고침해 연결이 바뀌었는데,
    * 그 자리의 새 연결을 알리는 대기실 정보보다 먼저 온 것일 수 있다. 방장이 그 연결의 자리를 알려 준 뒤에만 쓴다
@@ -1401,7 +1407,13 @@ export class GuestRoom<
     options: GuestRoomOptions<Rules, State, View, ActionT, Event, Extra>,
   ) {
     this.kit = options.kit;
-    this.transport = options.transport;
+    this.sameDevice = sameDevice(options.transport, {
+      known: this.prints,
+      onKnown: (peerId) => {
+        if ([...this.lastPeers.values()].includes(peerId)) this.persistFair();
+      },
+    });
+    this.transport = this.sameDevice.transport;
     this.name = options.name;
     this.token = options.token;
     this.testRandom = options.testRandom ?? null;
@@ -1430,6 +1442,8 @@ export class GuestRoom<
     this.hostFingerprint = options.hostFingerprint ?? null;
     this.fairStore = options.fairStore ?? null;
     const saved = this.fairStore?.load();
+    for (const [, peer, print] of saved?.lastPeers ?? [])
+      if (print) this.prints.set(peer, print);
     this.foundBefore = this.startUnheard && saved?.foundBefore === true;
     this.unsaved = saved?.unsaved === true;
     this.noteLost = saved?.noteLost === true;
@@ -1460,6 +1474,9 @@ export class GuestRoom<
     this.transport.onPeerJoin((peerId) => {
       const thoughtLinked = this.peers.has(peerId);
       this.peers.add(peerId);
+      // 맡아 둔 말은 그 말을 한 연결의 것으로만 쓴다.
+      if (this.heldBy.get(peerId) !== this.sameDevice.deviceOf(peerId))
+        this.heldFromHost.delete(peerId);
       // 방장은 모르고 우리 둘 사이만 끊겼다 이어졌으면 대기실 정보가 바뀌지 않는다.
       const device = this.seatOfPeer(peerId);
       // 이어져 있다고 알던 참가자가 다시 보인다: 그 사람만 끊김을 알아챘다. 그사이 보낸 것은 닿지 않았을 수 있다.
@@ -1481,6 +1498,8 @@ export class GuestRoom<
       if (dropped !== undefined) this.startDropped.add(dropped);
       if (this.peers.size === 0) this.startCutOff = true;
       this.strangerFair.delete(peerId);
+      // 참가자가 보낸 것은 다시 이어지면 그 참가자와 방장이 다시 보낸다.
+      if (peerId !== this.lastHostId) this.heldFromHost.delete(peerId);
       // 끊긴 것을 알아채기 전에 보낸 것도 닿지 않았을 수 있다.
       const seat = this.seatOfPeer(peerId);
       if (seat) this.missed.unlinked(seat);
@@ -2063,6 +2082,7 @@ export class GuestRoom<
   private onLobby(heard: LobbyState): void {
     // 새 게임으로 넘어왔으니 넘어오는 사이에 미리 본 소식은 쓰지 않는다.
     this.nextLobby = null;
+    this.sameDevice.seated(heard.seats);
     const told = this.keepPeople(heard);
     // 시작한 뒤에는 규칙·방 종류·자리를 바꿔 알려도 시작할 때 들은 값으로 본다.
     if (this.startFacts) this.startFacts = vacatedIn(this.startFacts, told);
@@ -2256,7 +2276,10 @@ export class GuestRoom<
         ? [...this.match.rejections]
         : this.restoredRejections,
       ...(this.direct.size > 0 ? { direct: [...this.direct] } : {}),
-      lastPeers: [...this.lastPeers],
+      lastPeers: [...this.lastPeers].map(([seat, peer]) => {
+        const print = this.prints.get(peer);
+        return print ? [seat, peer, print] : [seat, peer];
+      }),
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...this.acrossGames(),
       ...(this.fair && this.fair.releases.items.length > 0
@@ -2829,6 +2852,7 @@ export class GuestRoom<
     // 방장이 아닌 연결이 쏟아 내도 끝없이 쌓이지 않게 한 연결에 일정 수까지만
     if (held.length < 500) held.push(message);
     this.heldFromHost.set(from, held);
+    this.heldBy.set(from, this.sameDevice.deviceOf(from));
     return true;
   }
 
@@ -2873,7 +2897,13 @@ export class GuestRoom<
         )
           this.seeNextLobby(message.lobby);
         // 나머지는 앞 게임 상태를 다 지운 뒤에 받은 차례대로 처리한다.
+        const said = this.sameDevice.deviceOf(from);
+        const stranger = this.seatOfPeer(from) === null;
         await this.rematching;
+        // 맡아 둔 말은 그 말을 한 연결의 것으로만 쓴다.
+        const now = this.sameDevice.deviceOf(from);
+        if (now === undefined ? said !== undefined && stranger : now !== said)
+          return;
       }
     }
     if (isFairMessage(message)) {
