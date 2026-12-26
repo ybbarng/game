@@ -88,12 +88,17 @@ const honest = () =>
   );
 
 type Answer = (url: string) => Response | undefined;
+/** 폴더 목록 주소. 브랜치는 전체 이름으로 묻는다 */
+const TREES = `${API}/git/trees/refs/heads/`;
+const FILE = { mode: "100644", type: "blob" };
 
 /** 저장소 하나에 두 확인 함수를 차례로 붙인다. 목록은 저장소의 파일로 GitHub처럼 만든다 */
 async function compare(
   files: ReadonlyMap<string, string>,
   answer: Answer = () => undefined,
   seals: readonly PublicSealFile[] = SEALS,
+  /** 2회차 앵커 줄의 종류 */
+  kind = FILE,
 ) {
   let asked: string[] = [];
   const fetchFn = (async (input: string | URL | Request) => {
@@ -107,7 +112,7 @@ async function compare(
         status: text === undefined ? 404 : 200,
       });
     }
-    const [branch, folder] = url.slice(`${API}/git/trees/`.length).split(":");
+    const [branch, folder] = url.slice(TREES.length).split(":");
     const prefix = `${branch}/${folder}/`;
     const inside = [...files].filter(([path]) => path.startsWith(prefix));
     if (inside.length === 0) return new Response("", { status: 404 });
@@ -116,7 +121,7 @@ async function compare(
       tree: await Promise.all(
         inside.map(async ([path, text]) => ({
           path: path.slice(prefix.length),
-          type: "blob",
+          ...(path === PLACE ? kind : FILE),
           sha: await gitBlobHash(text),
         })),
       ),
@@ -210,6 +215,7 @@ describe("앵커 폴더 목록으로 견주기", () => {
     Response.json({ truncated: false, tree: rows });
   const whole = [...honest()].map(([place]) => ({
     path: place.slice(-10),
+    ...FILE,
     sha: "aa".repeat(20),
   }));
   it.each<[string, () => Response]>([
@@ -220,7 +226,7 @@ describe("앵커 폴더 목록으로 견주기", () => {
     ["깨진 JSON", () => new Response("{")],
     ["모양이 틀린 목록", tree({})],
     ["빈 목록", tree([])],
-    ["해시가 없는 줄", tree(whole.map(({ path }) => ({ path })))],
+    ["해시가 없는 줄", tree(whole.map(({ path }) => ({ path, ...FILE })))],
     ["해시가 모두 다른 목록", tree(whole)],
   ])(
     "%s: 모든 회차를 파일로 판정하고 목록을 거듭 묻지 않는다",
@@ -237,6 +243,27 @@ describe("앵커 폴더 목록으로 견주기", () => {
       expect(lists).toBeLessThanOrEqual(2);
     },
   );
+
+  it.each([
+    // 서브모듈은 저장소에 없는 해시도 적을 수 있다. 파일 주소에는 아무것도 없다
+    ["서브모듈", { mode: "160000", type: "commit" }, null],
+    ["종류만 파일이라는 서브모듈", { mode: "160000", type: "blob" }, null],
+    ["심볼릭 링크", { mode: "120000", type: "blob" }, null],
+    ["폴더", { mode: "040000", type: "tree" }, null],
+    ["실행 표시가 붙은 파일", { mode: "100755", type: "blob" }, true],
+  ])("해시가 맞아도 파일인 줄만 믿는다: %s", async (_, kind, match) => {
+    const { before, now } = await compare(
+      honest(),
+      (url) =>
+        url === `${RAW}${PLACE}`
+          ? new Response("", { status: 404 })
+          : undefined,
+      SEALS,
+      kind,
+    );
+    expect(before[1]).toBeNull();
+    expect(now[1]).toBe(match);
+  });
 
   it("파일을 받지 못하면 목록이 없을 때처럼 받지 못한 것으로 둔다", async () => {
     const files = honest();

@@ -102,6 +102,11 @@ export interface GitHubWitnessOptions {
 /** 활동 기록에서 그 커밋을 찾으며 거슬러 볼 범위: 커밋 시각보다 하루 앞까지 */
 const ACTIVITY_LOOKBACK = 86400;
 const REWRITE_TYPES = ["force_push", "branch_deletion"] as const;
+/**
+ * 목록에서 파일로 보는 것. 실행 표시(100755)는 글과 상관없어 함께 받는다.
+ * 서브모듈(160000)의 해시는 저장소에 없는 것도 적을 수 있고, 심볼릭 링크(120000)의 해시는 가리키는 경로의 것이다
+ */
+const FILE_MODES = new Set(["100644", "100755"]);
 const WATCHED_REFS = ["refs/heads/main", "refs/heads/trial"];
 
 const seconds = (iso: unknown) =>
@@ -208,14 +213,17 @@ export function githubWitness(
     history(
       `sha=${branch}&path=${encodeURIComponent(earlySealPath(opts.ledger, round))}`,
     );
-  /** `path`가 든 폴더에 지금 있는 것의 이름 → git 해시 */
+  /**
+   * `path`가 든 폴더에 지금 있는 파일의 이름 → git 해시.
+   * 브랜치는 전체 이름으로 묻는다. 짧은 이름이면 같은 이름의 태그가 있을 때 그것을 볼 수 있다
+   */
   const folderOf = async (
     branch: string,
     path: string,
   ): Promise<Map<string, string> | Unknown> => {
     const folder = path.replace(/\/[^/]*$/, "");
     const res = await call(
-      `/git/trees/${encodeURIComponent(`${branch}:${folder}`)}`,
+      `/git/trees/${encodeURIComponent(`refs/heads/${branch}:${folder}`)}`,
       true,
     );
     if (res === UNKNOWN) return UNKNOWN;
@@ -223,13 +231,15 @@ export function githubWitness(
     try {
       const { truncated, tree } = (await res.json()) as {
         truncated?: boolean;
-        tree?: { path?: string; sha?: string }[];
+        tree?: { path?: string; mode?: string; type?: string; sha?: string }[];
       };
       // 잘린 목록으로는 없는 회차를 가릴 수 없다
       if (truncated !== false || !Array.isArray(tree)) return UNKNOWN;
       return new Map(
-        tree.flatMap(({ path, sha }) =>
-          path && sha ? [[path, sha] as const] : [],
+        tree.flatMap(({ path, mode, type, sha }) =>
+          path && sha && type === "blob" && FILE_MODES.has(mode ?? "")
+            ? [[path, sha] as const]
+            : [],
         ),
       );
     } catch {
@@ -383,8 +393,8 @@ export const FOCUS_API_ROUNDS = 12;
 export const FOCUS_RECENT_API = 3;
 /** 검증 페이지의 api.github.com 요청 상한(강제 push·삭제 2번, 한 쪽을 넘으면 6번까지 + 회차마다 커밋 1번 + 시험 회차 목록 1번 + 남는 만큼 활동 기록) */
 export const FOCUS_API_CALLS = 20;
-/** 앵커 폴더 목록 뒤에 꼭 물을 것: 정식 회차의 커밋 시각(회차마다 1번)과 시험 회차 폴더 목록 1번 */
-const CALLS_AFTER_ANCHORS = FOCUS_API_ROUNDS + 1;
+/** 앵커 폴더 목록 뒤에 꼭 물을 것: 정식 회차의 커밋 시각(회차마다 1번), 시험 회차 폴더 목록 1번, push 시각을 찾을 활동 기록 1번 */
+const CALLS_AFTER_ANCHORS = FOCUS_API_ROUNDS + 2;
 /** raw 주소 캐시(약 5분) 때문에 drand가 이만큼 안에 지난 회차의 사본이 안 보이면 확인 못 함으로 둔다 */
 export const RAW_GRACE = 600;
 
@@ -618,8 +628,11 @@ export async function earlySealItems(
     activityItem = item(
       "github-activity",
       ACTIVITY_LABEL,
-      // 강제 push·브랜치 삭제 기록을 다 받지 못했으면 이 항목을 확인한 것이 아니다
-      rewrites.complete ? "pass" : "skip",
+      // 강제 push·브랜치 삭제 기록을 다 받지 못했거나, 유효한 정식 회차가 있는데 push 시각을 하나도 보지 못했으면
+      // 이 항목을 확인한 것이 아니다
+      rewrites.complete && (pushed > 0 || live.every((r) => r.void))
+        ? "pass"
+        : "skip",
       [
         live.length === 0
           ? "정식 회차가 아직 없습니다"

@@ -616,11 +616,11 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
   const REPO = "ybbarng/stardraw-ledger";
   const id = ledgerId(SCHEDULE);
   const api = `https://api.github.com/repos/${REPO}`;
-  const treeUrl = `${api}/git/trees/${encodeURIComponent(`trial:ledgers/${id}/early-seals`)}`;
+  const treeUrl = `${api}/git/trees/${encodeURIComponent(`refs/heads/trial:ledgers/${id}/early-seals`)}`;
   const historyUrl = (branch: string, round: number) =>
     `${api}/commits?sha=${branch}&path=${encodeURIComponent(earlySealPath(id, round))}&per_page=${HISTORY_PAGE}`;
   const anchorsUrl = (branch: string) =>
-    `${api}/git/trees/${encodeURIComponent(`${branch}:ledgers/${id}`)}`;
+    `${api}/git/trees/${encodeURIComponent(`refs/heads/${branch}:ledgers/${id}`)}`;
   const server = (pages: Record<string, unknown>) => {
     const asked: string[] = [];
     const fetchFn = (async (input: string | URL | Request) => {
@@ -638,6 +638,7 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     githubWitness({ repo: REPO, ledger: id, rawFetch: fetchFn });
   const file = (round: number, sha: string) => ({
     path: `${String(round).padStart(6, "0")}.json`,
+    mode: "100644",
     type: "blob",
     sha,
   });
@@ -660,6 +661,35 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     );
     const cut = server({ [treeUrl]: { truncated: true, tree: [] } });
     expect(await archiveOf(cut.fetchFn).list("trial")).toBe(UNKNOWN);
+  });
+
+  it("파일이 아닌 줄(서브모듈·심볼릭 링크)은 사본으로 세지 않는다", async () => {
+    const { fetchFn } = server({
+      [treeUrl]: {
+        truncated: false,
+        tree: [
+          { ...file(91, "aa"), mode: "160000", type: "commit" },
+          { ...file(92, "bb"), mode: "120000" },
+          file(93, "cc"),
+        ],
+      },
+    });
+    expect(await archiveOf(fetchFn).list("trial")).toEqual(
+      new Map([[93, "cc"]]),
+    );
+  });
+
+  it("앵커 폴더 목록은 뒤에 물을 14번(커밋 12, 시험 목록 1, 활동 기록 1)의 몫이 남을 때만 묻는다", async () => {
+    const { asked, fetchFn } = server({});
+    const archive = githubWitness({
+      repo: REPO,
+      ledger: id,
+      rawFetch: fetchFn,
+      maxApiCalls: 15,
+    });
+    expect(await archive.anchors("trial")).toEqual(new Map());
+    expect(await archive.anchors("main")).toBe(UNKNOWN);
+    expect(asked).toEqual([anchorsUrl("trial")]);
   });
 
   it("받지 못한 것은 기억하지 않고 다시 묻는다", async () => {
@@ -779,20 +809,20 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     expect(asked.slice(0, 6).every((u) => u.includes("activity_type="))).toBe(
       true,
     );
-    // 앵커 폴더 목록은 뒤에 꼭 물을 13번의 몫을 남기고 하나만 묻는다. main 앵커는 파일로 견준다
-    expect(asked[6]).toBe(anchorsUrl("trial").slice(api.length));
-    expect(asked).not.toContain(anchorsUrl("main").slice(api.length));
-    expect(asked.slice(7, 19).every((u) => u.startsWith("/commits?"))).toBe(
+    // 뒤에 꼭 물을 14번의 몫이 모자라 앵커 폴더 목록은 묻지 않고, 앵커는 파일로 견준다
+    expect(asked.slice(6, 18).every((u) => u.startsWith("/commits?"))).toBe(
       true,
     );
-    expect(asked[19]).toBe(treeUrl.slice(api.length));
+    expect(asked[18]).toBe(treeUrl.slice(api.length));
+    expect(asked[19]).toBe("/activity?ref=refs/heads/main&per_page=100");
     expect(item("trial-copies")).toMatchObject({
       status: "pass",
       detail: "지금 사본 1회차가 봉인 파일과 같음",
     });
     expect(item("early-seal")?.status).toBe("pass");
+    // push 시각을 하나도 보지 못했으면 통과가 아니라 건너뜀이다
     expect(item("github-activity")).toMatchObject({
-      status: "pass",
+      status: "skip",
       detail:
         "push 시각 0회차 확인 / 강제 push·브랜치 삭제 없음 / push 시각 확인 못 함: 5, 6, 7, 8, 9 외 7개",
     });
@@ -816,7 +846,11 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     };
     const { asked, item } = await wholeCheck(records, answer, "all", seals);
     expect(asked[0]).toBe(tree);
-    expect(item("github-activity")?.status).toBe("pass");
+    // 정식 회차의 커밋을 묻지 못해 push 시각도 보지 못했다
+    expect(item("github-activity")?.status).toBe("skip");
+    expect(item("github-activity")?.detail).toContain(
+      "강제 push·브랜치 삭제 없음",
+    );
     expect(asked.filter((u) => u === tree)).toHaveLength(1);
     expect(item("trial-copies")).toMatchObject({
       status: "pass",

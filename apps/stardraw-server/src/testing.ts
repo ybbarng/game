@@ -754,14 +754,17 @@ export class FakeGitHub {
         ? json({ commit: { sha, commit: { tree: { sha: c.tree } } } })
         : json({ message: "Branch not found" }, 404);
     }
-    // 폴더 하나의 목록: git/trees/<브랜치>:<폴더>
-    const folder = /^git\/trees\/([^:]+):(.+)$/.exec(decodeURIComponent(rest));
+    // 폴더 하나의 목록: git/trees/refs/heads/<브랜치>:<폴더>
+    const folder = /^git\/trees\/refs\/heads\/([^:]+):(.+)$/.exec(
+      decodeURIComponent(rest),
+    );
     if (folder && method === "GET") {
       const prefix = `${folder[2]}/`;
       const tree = [...(this.filesOf(folder[1] as string) ?? [])]
         .filter(([path]) => path.startsWith(prefix))
         .map(([path, text]) => ({
           path: path.slice(prefix.length),
+          mode: "100644",
           type: "blob",
           sha: createHash("sha1")
             .update(`blob ${Buffer.byteLength(text)}\0${text}`)

@@ -121,17 +121,18 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
 
   it("앵커 폴더 목록의 해시가 다시 만든 파일과 같으면 앵커 파일을 받지 않고 통과한다", async () => {
     const file = `${ANCHOR}/trial/${anchorPath(ID, 1)}`;
-    // 받아 둔 실제 앵커 파일을 git hash-object로 잰 값
+    // 받아 둔 실제 앵커 파일의 git 해시. 확인하는 코드(gitBlobHash)를 거치지 않고 따로 계산한다
     const sha = createHash("sha1")
       .update(`blob ${Buffer.byteLength(String((LIVE as Files)[file]))}\0`)
       .update(String((LIVE as Files)[file]))
       .digest("hex");
-    const list = `https://api.github.com/repos/ybbarng/stardraw-ledger/git/trees/${encodeURIComponent(`trial:ledgers/${ID}`)}`;
+    const list = `https://api.github.com/repos/ybbarng/stardraw-ledger/git/trees/${encodeURIComponent(`refs/heads/trial:ledgers/${ID}`)}`;
     const listed = (path: string) =>
       run(
         [BASE],
         fakeFetch(undefined, (f) => {
-          f[list] = { truncated: false, tree: [{ path, sha }] };
+          const row = { path, mode: "100644", type: "blob", sha };
+          f[list] = { truncated: false, tree: [row] };
           delete f[file];
         }),
       );
@@ -143,7 +144,7 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     );
   });
 
-  it("받아 둔 장부에는 응모권·열쇠 등록이 없어,원시 열쇠를 받지 않는 규칙으로 바꿔도 걸리는 기록이 없다(docs/36 11-11)", () => {
+  it("받아 둔 장부에는 응모권·열쇠 등록이 없어, 원시 열쇠를 받지 않는 규칙으로 바꿔도 걸리는 기록이 없다(docs/36 11-11)", () => {
     const rounds = Object.entries(LIVE as Files).filter(([url]) =>
       url.startsWith(`${BASE}/ledger/rounds/`),
     );
