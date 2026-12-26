@@ -209,6 +209,8 @@ it("내가 연 카드의 값은 나눠 주는 값에 없다", async () => {
   }
   await settle();
   const mine = devices[1] as FairDevice;
+  mine.handover(1, [4], 2);
+  await settle();
   expect([...mine.myCards(1).keys()].sort()).toEqual([4, 5]);
 
   const sent: number[] = [];
