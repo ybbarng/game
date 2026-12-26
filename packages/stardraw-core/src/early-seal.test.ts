@@ -7,10 +7,11 @@ import {
   type EarlySealCommit,
   earlySealDeadline,
   earlySealItems,
+  FOCUS_API_CALLS,
   focusRounds,
   type GitHubWitness,
   githubWitness,
-  type RepoActivity,
+  type RewriteLog,
   requiresEarlySeal,
   UNKNOWN,
   type Unknown,
@@ -18,6 +19,7 @@ import {
 import { type PublicSealFile, voidRoundsItem } from "./public-ledger";
 import type { RoundRecord } from "./record";
 import { sealDigest } from "./round";
+import { roundList } from "./round-list";
 import { roundTimes, type Schedule } from "./schedule";
 import { FakeTsa } from "./testing";
 import { sealImprint, type TsaProof } from "./tsa";
@@ -78,7 +80,7 @@ class FakeWitness implements GitHubWitness {
   copies = new Map<number, string | null | Unknown>();
   commits = new Map<number, EarlySealCommit | null | Unknown>();
   pushes = new Map<string, number | null | Unknown>();
-  rewritten: RepoActivity[] | Unknown = [];
+  rewritten: RewriteLog = { found: [], complete: true };
   where(round: number) {
     return `main/early-seals/${round}.json`;
   }
@@ -186,23 +188,110 @@ describe("정식 유효 회차", () => {
     );
   });
 
-  it("main·trial의 강제 push·브랜치 삭제 기록이 있으면 실패", async () => {
+  it("main·trial의 강제 push·브랜치 삭제 기록이 있으면 실패이고, 나머지를 다 받지 못했으면 그것도 적는다", async () => {
     const w = new FakeWitness();
     w.timely(rounds[2] as RoundRecord);
     w.timely(rounds[3] as RoundRecord);
-    w.rewritten = [
+    const found = [
       { ref: "refs/heads/trial", type: "force_push", after: "x", at: NOW },
     ];
-    const [, activity] = await check(rounds, w);
-    expect(activity.status).toBe("fail");
-    expect(activity.detail).toMatch(/^trial: 강제 push /);
+    const seen = `trial: 강제 push ${new Date(NOW * 1000).toISOString().slice(0, 19)}Z`;
+    w.rewritten = { found, complete: true };
+    expect((await check(rounds, w))[1]).toMatchObject({
+      status: "fail",
+      detail: seen,
+    });
+    w.rewritten = { found, complete: false };
+    expect((await check(rounds, w))[1]).toMatchObject({
+      status: "fail",
+      detail: `${seen} / 나머지 강제 push·브랜치 삭제 확인 못 함`,
+    });
+  });
+
+  it("강제 push·브랜치 삭제 기록을 다 받지 못했으면 건너뜀이고, 늦은 push가 있으면 주의가 먼저다", async () => {
+    const w = new FakeWitness();
+    w.timely(rounds[2] as RoundRecord);
+    w.timely(rounds[3] as RoundRecord);
+    w.rewritten = { found: [], complete: false };
+    expect((await check(rounds, w))[1]).toMatchObject({
+      status: "skip",
+      detail: "push 시각 2회차 확인 / 강제 push·브랜치 삭제 확인 못 함",
+    });
+    w.pushes.set("c4", deadlineOf(4) + 1);
+    const [, late] = await check(rounds, w);
+    expect(late.status).toBe("warn");
+    expect(late.detail).toMatch(
+      /^4회: 활동 기록의 push 시각.* \/ 강제 push·브랜치 삭제 확인 못 함$/,
+    );
+  });
+
+  it("검증 페이지의 요청 상한 안에서, 활동 기록이 아무리 길어도 고른 회차의 커밋 시각과 강제 push 기록을 모두 확인한다", async () => {
+    // 모두 입상 회차라 최근 12회차를 고른다. 최근 7회차의 push만 첫 쪽에 있고, 다음 쪽은 찾는 것 없이 이어진다
+    const live = Array.from({ length: 20 }, (_, i) =>
+      record(i + 3, false, true),
+    );
+    const picked = [...focusRounds(live)];
+    const recent = picked.slice(-7).reverse();
+    const seconds = (at: number) => new Date(at * 1000).toISOString();
+    const asked: string[] = [];
+    const api = "https://api.github.com/repos/ybbarng/stardraw-ledger";
+    const witness = githubWitness({
+      repo: "ybbarng/stardraw-ledger",
+      ledger: "0123456789abcdef",
+      maxApiCalls: FOCUS_API_CALLS,
+      rawFetch: (async (input: string | URL | Request) => {
+        const url = decodeURIComponent(String(input));
+        const round = Number(/early-seals\/(\d+)\.json/.exec(url)?.[1] ?? 0);
+        if (url.startsWith("https://raw."))
+          return new Response(text(sealOf(record(round, false, true))));
+        asked.push(url.replace(api, ""));
+        if (url.includes("/commits?"))
+          return Response.json([
+            {
+              sha: `c${round}`,
+              commit: { committer: { date: seconds(closesOf(round) + 3) } },
+            },
+          ]);
+        if (url.includes("activity_type=")) return Response.json([]);
+        const rows = url.startsWith(api) ? recent : [];
+        return new Response(
+          JSON.stringify(
+            rows.map((r) => ({
+              ref: "refs/heads/main",
+              activity_type: "push",
+              after: `c${r}`,
+              timestamp: seconds(closesOf(r) + 4),
+            })),
+          ),
+          {
+            headers: {
+              link: `<https://api.github.com/repositories/1/activity?after=CUR>; rel="next"`,
+            },
+          },
+        );
+      }) as typeof fetch,
+    });
+    const [copy, activity] = await earlySealItems(
+      live,
+      live.map((r) => sealOf(r)),
+      SCHEDULE,
+      { witness, archive: witness, scope: "focus", now: closesOf(22) + 7200 },
+    );
+    expect(asked).toHaveLength(FOCUS_API_CALLS);
+    expect(asked.filter((u) => u.startsWith("/commits?"))).toHaveLength(12);
+    expect(copy.status).toBe("pass");
+    expect(copy.detail).toContain("커밋 시각 12회차 확인");
+    expect(activity).toMatchObject({
+      status: "pass",
+      detail: `push 시각 7회차 확인 / 강제 push·브랜치 삭제 없음 / push 시각 확인 못 함: ${roundList(picked.slice(0, 5))}`,
+    });
   });
 
   it("받지 못한 것은 확인 못 함으로 적고 실패로 보지 않는다(방금 닫힌 회차의 사본도)", async () => {
     const w = new FakeWitness();
     w.copies.set(3, UNKNOWN);
     w.commits.set(3, UNKNOWN);
-    w.rewritten = UNKNOWN;
+    w.rewritten = { found: [], complete: false };
     const fresh = [...rounds];
     const [copy, activity] = await earlySealItems(
       fresh,
@@ -732,15 +821,22 @@ describe("GitHub 증인(githubWitness)", () => {
     );
     // 이미 받은 쪽에 없고 다음 쪽도 없으면 찾지 못함
     expect(await w.pushedAt({ sha: "none", date: 0 })).toBeNull();
-    const rewrites = await w.rewrites();
-    expect(rewrites).toEqual([
-      {
-        ref: "refs/heads/main",
-        type: "force_push",
-        after: "y",
-        at: Date.parse("2026-11-02T00:00:00Z") / 1000,
-      },
-    ]);
+    const before = calls.length;
+    const log = {
+      found: [
+        {
+          ref: "refs/heads/main",
+          type: "force_push",
+          after: "y",
+          at: Date.parse("2026-11-02T00:00:00Z") / 1000,
+        },
+      ],
+      complete: true,
+    };
+    expect(await w.rewrites()).toEqual(log);
+    // 다시 불러도 더 묻지 않는다
+    expect(await w.rewrites()).toEqual(log);
+    expect(calls.length - before).toBe(2);
     // 토큰은 api.github.com에만, raw에는 보내지 않는다
     const apiAuth = calls.flatMap((u, i) =>
       u.startsWith("https://api.github.com") ? [auth[i]] : [],
@@ -752,6 +848,142 @@ describe("GitHub 증인(githubWitness)", () => {
     expect(rawAuth.every((a) => a === null)).toBe(true);
   });
 
+  describe("main·trial의 강제 push·브랜치 삭제 기록", () => {
+    const MAIN = "refs/heads/main";
+    const TRIAL = "refs/heads/trial";
+    const row = (ref: string, type: string, after: string) => ({
+      ref,
+      activity_type: type,
+      after,
+      timestamp: "2026-11-02T00:00:00Z",
+    });
+    const others = (type: string) =>
+      Array.from({ length: 100 }, (_, i) =>
+        row(`refs/heads/work-${i}`, type, `w${i}`),
+      );
+    const all = (type: string) =>
+      `/activity?activity_type=${type}&per_page=100`;
+    const branch = (ref: string, type: string) =>
+      `/activity?ref=${ref}&activity_type=${type}&per_page=100`;
+    /** 물음마다 줄 목록. `more`면 다음 쪽이 있다. 적지 않은 물음은 빈 목록 */
+    const ask = async (
+      replies: Record<string, { rows: unknown; more?: true } | "error">,
+      maxApiCalls?: number,
+    ) => {
+      const asked: string[] = [];
+      const w = githubWitness({
+        repo: REPO,
+        ledger: LEDGER,
+        rawFetch: (async (input: string | URL | Request) => {
+          const key = String(input).replace(
+            `https://api.github.com/repos/${REPO}`,
+            "",
+          );
+          asked.push(key);
+          const reply = replies[key] ?? { rows: [] };
+          if (reply === "error") return new Response("", { status: 502 });
+          return new Response(JSON.stringify(reply.rows), {
+            headers: reply.more
+              ? { link: `<https://api.github.com/next>; rel="next"` }
+              : {},
+          });
+        }) as typeof fetch,
+        ...(maxApiCalls === undefined ? {} : { maxApiCalls }),
+      });
+      const { found, complete } = await w.rewrites();
+      return {
+        asked,
+        got: found.map((a) => `${a.type} ${a.ref}`),
+        complete,
+      };
+    };
+
+    it("한 쪽에 다 담기면 종류마다 한 번만 묻는다", async () => {
+      expect(
+        await ask({
+          [all("branch_deletion")]: {
+            rows: [
+              ...others("branch_deletion"),
+              row(TRIAL, "branch_deletion", ""),
+            ],
+          },
+        }),
+      ).toEqual({
+        asked: [all("force_push"), all("branch_deletion")],
+        got: [`branch_deletion ${TRIAL}`],
+        complete: true,
+      });
+    });
+
+    it.each(["force_push", "branch_deletion"])(
+      "%s 기록이 한 쪽을 넘으면 브랜치마다 따로 받는다",
+      async (type) => {
+        const first = { rows: others(type), more: true } as const;
+        const { asked, got } = await ask({
+          [all(type)]: first,
+          [branch(TRIAL, type)]: { rows: [row(TRIAL, type, "t")] },
+        });
+        expect(got).toEqual([`${type} ${TRIAL}`]);
+        expect(asked).toHaveLength(4);
+        expect(asked).toContain(branch(MAIN, type));
+        // 첫 쪽에 읽지 못한 줄이 있어도, 브랜치마다 다 받아 읽었으면 다 받은 것이다
+        const garbled = { rows: [...others(type), {}], more: true } as const;
+        for (const page of [first, garbled])
+          expect(await ask({ [all(type)]: page })).toMatchObject({
+            got: [],
+            complete: true,
+          });
+      },
+    );
+
+    it("다 받지 못했거나 읽지 못한 줄이 있으면 다 받지 못한 것이고, 찾은 기록은 남긴다", async () => {
+      const type = "force_push";
+      const more = { rows: others(type), more: true } as const;
+      const unread: Parameters<typeof ask>[0][] = [
+        { [all(type)]: "error" as const },
+        { [all("branch_deletion")]: "error" as const },
+        { [all(type)]: more, [branch(MAIN, type)]: "error" as const },
+        { [all(type)]: more, [branch(TRIAL, type)]: { rows: [], more: true } },
+        { [all(type)]: { rows: { message: "?" } } },
+        ...["timestamp", "ref", "activity_type"].map((key) => ({
+          [all(type)]: { rows: [{ ...row(MAIN, type, "m"), [key]: null }] },
+        })),
+      ];
+      for (const replies of unread)
+        expect(await ask(replies)).toMatchObject({ got: [], complete: false });
+      const seen = [row(MAIN, type, "m"), ...others(type)];
+      const kept = { got: [`${type} ${MAIN}`], complete: false };
+      // 첫 쪽에 이미 있던 기록은 거듭 적지 않는다
+      expect(
+        await ask({
+          [all(type)]: { rows: seen, more: true },
+          [branch(MAIN, type)]: { rows: seen.slice(0, 1) },
+          [all("branch_deletion")]: "error",
+        }),
+      ).toMatchObject(kept);
+      expect(
+        await ask({ [all(type)]: { rows: seen, more: true } }, 1),
+      ).toMatchObject(kept);
+      // 같은 쪽에 읽지 못한 줄이 있어도 읽은 기록은 남는다
+      expect(await ask({ [all(type)]: { rows: [{}, ...seen] } })).toMatchObject(
+        kept,
+      );
+    });
+
+    it("push 기록에 읽지 못한 줄이 있으면, 못 찾은 커밋을 기록에 없다고 하지 않는다", async () => {
+      const witness = (rows: unknown[]) =>
+        githubWitness({
+          repo: REPO,
+          ledger: LEDGER,
+          rawFetch: (async () => Response.json(rows)) as typeof fetch,
+        });
+      const push = row(MAIN, "push", "a");
+      const wanted = { sha: "b", date: 0 };
+      expect(await witness([push]).pushedAt(wanted)).toBeNull();
+      expect(await witness([push, {}]).pushedAt(wanted)).toBe(UNKNOWN);
+    });
+  });
+
   it("요청 상한이나 한도(403)에 걸리면 확인 못 함", async () => {
     const capped = githubWitness({
       repo: REPO,
@@ -760,7 +992,7 @@ describe("GitHub 증인(githubWitness)", () => {
       maxApiCalls: 0,
     });
     expect(await capped.commit(7)).toBe(UNKNOWN);
-    expect(await capped.rewrites()).toBe(UNKNOWN);
+    expect(await capped.rewrites()).toEqual({ found: [], complete: false });
     let asked = 0;
     const limited = githubWitness({
       repo: REPO,
