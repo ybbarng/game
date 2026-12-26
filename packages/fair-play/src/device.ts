@@ -212,8 +212,6 @@ interface DealCtx {
   pool: number[] | null;
   /** 처음 나눌 때 내가 받은 자리. 카드를 넘겨도 남는다 */
   dealtToMe: Set<number>;
-  /** 내가 다른 기기에게 넘긴 자리 */
-  passedOn: Set<number>;
   /** 내가 이미 공개한 자리 */
   published: Set<number>;
   /** 내가 연 카드 */
@@ -292,6 +290,8 @@ interface HeldKey {
   rec: ProofRecord | undefined;
   /** 이 값으로 열리지 않아 누가 틀렸는지 보고 있다 */
   tried?: true;
+  /** 다른 데서 들은 다른 값. 이것으로 카드가 열리면 이것을 쓴다 */
+  other?: HeldKey;
 }
 
 /** 열쇠를 누구에게 들었나. 클수록 믿는다: 방장이 전해 줌 < 넘겨받을 수 있는 사람이 직접 대신 냄 < 본인이 직접 냄 */
@@ -531,7 +531,6 @@ export class FairDevice {
       round: 0,
       pool: null,
       dealtToMe: new Set(),
-      passedOn: new Set(),
       published: new Set(),
       mine: new Map(),
       initial: [...cards],
@@ -621,7 +620,6 @@ export class FairDevice {
     // 넘긴 카드도 내가 본 카드로 남긴다(화면의 "넘긴 카드"). 낼 수 있는지는 손패 자리 표로 따진다.
     for (const slot of slots) {
       ctx.owners.set(slot, to);
-      ctx.passedOn.add(slot);
       ctx.party.mySlots.delete(slot);
     }
     const keys: [number, string][] = slots.map((slot) => [
@@ -1658,7 +1656,18 @@ export class FairDevice {
       const known = ctx.ledger.keys.get(slot)?.get(of);
       if (known !== undefined && known !== key) {
         // 이미 받은 열쇠가 있으면 방장이 전해 준 다른 열쇠는 쓰지 않는다. 방장이 바꿨는지 그 사람이 다르게 냈는지 모른다.
-        if (told) continue;
+        // 대신 낸 값으로 카드가 열리지 않는데 이것으로는 열리면 쓴다.
+        if (told) {
+          if (
+            this.heardFrom(ctx, `${slot}:${of}`) === STAND_IN &&
+            ctx.ledger.open(slot, ctx.devices) === null &&
+            ctx.ledger.opensWith(slot, ctx.devices, of, key)
+          ) {
+            this.publish(ctx, slot, of, key, source);
+            slots.push(slot);
+          }
+          continue;
+        }
         // 본인에게 직접 받은 두 값이 다르다.
         if (own && this.heardFrom(ctx, `${slot}:${of}`) === OWN)
           this.reportDifferent(ctx, slot, from);
@@ -1697,10 +1706,41 @@ export class FairDevice {
     this.checkOpen(ctx, heard);
   }
 
-  /** 대신 낸 여는 값을 맡아 둔다. 방장이 전해 준 값으로 직접 받은 값을 바꾸지 않는다 */
+  /**
+   * 대신 낸 여는 값을 맡아 둔다. 서로 다르면 더 믿을 만한 쪽을 앞에 두고 다른 쪽도 남긴다. 같은 값이 또 오면 앞의 것을 두고
+   * 기다린 시간을 이어 센다
+   */
   private hold(ctx: DealCtx, slot: number, value: HeldKey): void {
     const before = ctx.held.get(slot);
-    if (!before || value.source >= before.source) ctx.held.set(slot, value);
+    if (before?.key === value.key) {
+      const closer = value.source > before.source;
+      if (closer) before.source = value.source;
+      if (value.rec && (closer || !before.rec)) {
+        before.rec = value.rec;
+        delete before.tried;
+      }
+      return;
+    }
+    if (before && value.source < before.source) {
+      before.other = value;
+      return;
+    }
+    if (before) {
+      delete before.other;
+      value.other = before;
+    }
+    ctx.held.set(slot, value);
+  }
+
+  /** 맡아 둔 값 가운데 이 카드를 여는 것. 없으면 undefined */
+  private openingOf(
+    ctx: DealCtx,
+    slot: number,
+    held: HeldKey,
+  ): HeldKey | undefined {
+    return [held, held.other].find(
+      (h) => h && ctx.ledger.opensWith(slot, ctx.devices, h.of, h.key),
+    );
   }
 
   /** 맡아 둔 값이 있는데 카드 주인의 값이 왔다. 서로 다르면 증명이 맞는 쪽을 쓴다 */
@@ -1739,30 +1779,24 @@ export class FairDevice {
 
   /**
    * 맡아 둔 값으로 카드가 열리면 쓴다. 증명이 늦거나 없는 정직한 화면의 값도 이렇게 열린다. 열리지 않을 때 누가 틀렸는지 증명으로
-   * 가릴 수 있으면 바로 알리고, 없으면 넘긴 사람의 값을 `KEY_WAIT_MS`만큼 기다린 뒤 알린다
+   * 가릴 수 있으면 바로 알리고, 없으면 다른 값이 올 때까지 `KEY_WAIT_MS`만큼 기다린 뒤 알린다
    */
   private tryHeld(ctx: DealCtx, slot: number, held: HeldKey): void {
-    if (ctx.ledger.opensWith(slot, ctx.devices, held.of, held.key)) {
-      this.useHeld(ctx, slot, held);
+    const opening = this.openingOf(ctx, slot, held);
+    if (opening) {
+      this.useHeld(ctx, slot, opening);
       this.openMine(ctx);
       this.emit("keys", ctx.id, held.of, [slot]);
       return;
     }
     if (held.tried) return;
     held.tried = true;
-    // 내가 넘긴 카드를 받은 사람이 냈는데 내 값이 아니다. 그 사람이 직접 낸 카드라 내 값을 내도 남의 패가 열리지 않는다.
-    if (
-      held.of === this.id &&
-      held.source === STAND_IN &&
-      ctx.passedOn.has(slot) &&
-      held.key !== ctx.party.revealKey(slot, "audit")
-    )
-      this.reveal(ctx.id, [slot], "play");
     /** 이 값을 장부에 올리면 열리지 않는 카드로 보고 누가 틀렸는지 찾아 알린다 */
-    const settle = () => {
-      if (ctx.held.get(slot) !== held || ctx.ledger.has(slot, held.of)) return;
-      this.useHeld(ctx, slot, held);
-      this.emit("keys", ctx.id, held.of, [slot]);
+    const settle = (value: HeldKey | undefined) => {
+      if (!value || ctx.held.get(slot) !== value) return;
+      if (ctx.ledger.has(slot, value.of)) return;
+      this.useHeld(ctx, slot, value);
+      this.emit("keys", ctx.id, value.of, [slot]);
       this.checkOpen(ctx, [slot]);
     };
     void this.queue(async () => {
@@ -1770,8 +1804,8 @@ export class FairDevice {
       const right = rec ? await this.checkRecord(ctx, rec) : null;
       const telling =
         right === true || (right === false && rec?.print !== undefined);
-      if (telling || (await this.blame(ctx, slot)) !== null) settle();
-      else this.clock.after(KEY_WAIT_MS, settle);
+      if (telling || (await this.blame(ctx, slot)) !== null) settle(held);
+      else this.clock.after(KEY_WAIT_MS, () => settle(ctx.held.get(slot)));
     });
   }
 
@@ -2108,7 +2142,7 @@ export class FairDevice {
         // 카드 주인의 값이라고 들은 것으로 열리지 않으면 맡아 둔 값으로 열어 본다.
         if (
           ctx.ledger.open(slot, ctx.devices) === null &&
-          ctx.ledger.opensWith(slot, ctx.devices, held.of, held.key)
+          this.openingOf(ctx, slot, held)
         ) {
           this.tryHeld(ctx, slot, held);
           continue;
