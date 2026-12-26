@@ -11,11 +11,12 @@ import {
   type Kiruda,
   type MatchState,
   step,
+  suitOf,
   trickWinnerIndex,
 } from "@game/mighty-engine";
 import { expect } from "vitest";
 
-import { cardLabel } from "@/game/terms";
+import { cardLabel, kirudaSymbol, SUIT_SYMBOL } from "@/game/terms";
 
 import { type EndScene, playedOut, resultLine } from "./endgame-lessons";
 import {
@@ -222,6 +223,44 @@ export const checkCards = (text: string, scene: EndScene, lines: string[]) => {
     expect(right, `${text} (${role}인 ${who})`).toBe(true);
     count++;
   }
+  // 「이 판의 기루다는 ♣이고」, 「기루다는 ♠라서 마이티는 ◆A예요」
+  for (const [, suit, after] of text.matchAll(
+    new RegExp(`기루다는 ([♠♥◆♣])(?:라서 마이티는 (${CARD}))?`, "g"),
+  )) {
+    expect(suit, text).toBe(kirudaSymbol(start.kiruda));
+    if (after) expect(cardsIn(after), text).toEqual([mighty]);
+    count++;
+  }
+  // 「뒤에 낼 민준과 서연에게는 ♥도 기루다도 없어요」, 「지호가 쥔 ♥는」
+  const suitsOf = (seat: number) => (start.hands[seat] ?? []).map(suitOf);
+  for (const [, a, b, suit] of text.matchAll(
+    new RegExp(
+      `뒤에 낼 (${PEOPLE_RE})[과와] (${PEOPLE_RE})에게는 ([♠♥◆♣])도 기루다도 없`,
+      "g",
+    ),
+  )) {
+    const later = [a, b].map((who) => seatOf(who as string));
+    const done = start.trick.plays.map((p) => p.seat);
+    expect(later, text).toEqual(
+      [1, 2, 3, 4].filter((seat) => !done.includes(seat)),
+    );
+    for (const seat of later)
+      for (const none of [suit, kirudaSymbol(start.kiruda)])
+        expect(
+          suitsOf(seat).map((s) => s && SUIT_SYMBOL[s]),
+          text,
+        ).not.toContain(none);
+    count++;
+  }
+  for (const [, who, suit] of text.matchAll(
+    new RegExp(`(${PEOPLE_RE})[이가] 쥔 ([♠♥◆♣])[은는이가]`, "g"),
+  )) {
+    expect(
+      suitsOf(seatOf(who as string)).map((s) => s && SUIT_SYMBOL[s]),
+      text,
+    ).toContain(suit);
+    count++;
+  }
   // 「마이티 ◆A」, 「♠K를 냈을 때보다」
   for (const [, card] of text.matchAll(new RegExp(`마이티 (${CARD})`, "g")))
     expect(cardsIn(card as string), text).toEqual([mighty]);
@@ -287,10 +326,32 @@ export const followTurns = (text: string, scene: EndScene, line: string) => {
     expect(cardsIn(out).sort(), text).toEqual(
       pointCards(start.trick.plays.map((p) => p.card)),
     );
+  // 「뒤의 두 턴도 하린이 이겨서」는 두 턴 모두다
+  for (const [, who] of text.matchAll(
+    new RegExp(`뒤의 두 턴[도은] (${PEOPLE_RE})[이가] [^.]*?이겨`, "g"),
+  ))
+    expect(
+      tricks.slice(-2).map((t) => t.winner),
+      text,
+    ).toEqual([seatOf(who as string), seatOf(who as string)]);
+  // 「이제 ♥는 지호에게만 남아요」는 이 턴 뒤에 그 무늬를 낼 사람이 그 사람뿐이라는 말이다
+  for (const [, suit, who] of text.matchAll(
+    new RegExp(`이제 ([♠♥◆♣])는 (${PEOPLE_RE})에게만 남아`, "g"),
+  )) {
+    const left = tricks
+      .slice(1)
+      .flatMap((t) => t.plays)
+      .filter((p) => cardLabel(p.card).startsWith(suit as string));
+    expect([...new Set(left.map((p) => p.seat))], text).toEqual([
+      seatOf(who as string),
+    ]);
+  }
+  let before = "";
   for (const part of text.split(MARK)) {
     const said = turnsSaid(part, tricks.length);
     if (said) {
       turns = said;
+      before += part;
       continue;
     }
     const at = turns.map((t) => tricks[t]);
@@ -354,6 +415,24 @@ export const followTurns = (text: string, scene: EndScene, line: string) => {
           at.map((t) => t?.plays.find((p) => p.seat === t.winner)?.card),
           `${text} (${part})`,
         ).toContain(card);
+    // 「마지막 턴에 ♥K를 내면」, 「◆가 없으니 ♣Q로 간을」처럼 누구라고 하지 않으면 내가 그 턴에 낸 카드다
+    for (const m of part.matchAll(
+      new RegExp(
+        `(${CARD})(?:[을를] (?:내면|버리면|버려도|실으면|실어)|(?:으로|로) 간을)`,
+        "g",
+      ),
+    )) {
+      const sentence = `${before}${part.slice(0, m.index)}`.split(". ").at(-1);
+      if (new RegExp(`(?:${PEOPLE_RE})[이가] `).test(sentence as string))
+        continue;
+      expect(
+        at.flatMap((t) => t?.plays.filter((p) => p.seat === ME) ?? []),
+        `${text} (${m[0]})`,
+      ).toContainEqual(
+        expect.objectContaining({ card: cardsIn(m[1] as string)[0] }),
+      );
+    }
+    before += part;
     for (const [, a, b] of part.matchAll(WON))
       for (const who of [a, b])
         if (who) {
@@ -454,8 +533,9 @@ export const countTaken = (
 
 /* ---------- 설명 쪽 ---------- */
 
-/** 규칙을 풀어 주는 「마이티는 ♠A」의 카드는 그 판에 없어도 된다 */
-const withoutRule = (text: string) => text.replace(/마이티는 [♠◆]A/, "");
+/** 규칙을 풀어 주는 「마이티는 ♠A」의 카드는 그 판에 없어도 된다. 「기루다는 ♠라서 마이티는 ◆A예요」는 그 판의 마이티다 */
+const withoutRule = (text: string) =>
+  text.replace(/(?<!라서 )마이티는 [♠◆]A/, "");
 
 /** 설명 쪽의 글이 그 판과 맞는지 본다. 결과 문장이 붙은 문단은 수순 하나를 따라간다. 따라간 문단 수를 돌려준다 */
 export function followExample(body: readonly string[], scene: AnsweredScene) {
