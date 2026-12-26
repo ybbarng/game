@@ -178,6 +178,52 @@ it("낸 카드를 여는 값이 방장에게만 닿았으면, 새로고침한 �
   expect(fresh.myCards(1)).toEqual(mine);
 });
 
+it("카드를 넘긴 뒤 새로고침하면, 넘긴 카드와 내 카드 말고 남에게 나눠 준 자리의 값만 다시 보낸다", async () => {
+  const said: [FairWire, number][] = [];
+  const passedTo = (_deal: number, slot: number) =>
+    slot === 4 ? { from: 1, to: 2 } : null;
+  const { devices, clock, settle } = network(IDS, {
+    rewrite: (message, from) => {
+      if (message.k !== "handover") said.push([message, from]);
+      return message;
+    },
+    passedTo,
+  });
+  for (const d of devices) {
+    d.start(1, IDS, DECK);
+    d.assign(1, OWNERS);
+  }
+  await settle();
+  const [host, giver, taker] = devices as [FairDevice, FairDevice, FairDevice];
+  giver.handover(1, [4], 2);
+  await settle();
+  expect(taker.myCards(1).get(4)).toBe(giver.myCards(1).get(4));
+
+  const sent: number[] = [];
+  const fresh = new FairDevice({
+    id: 1,
+    group: "r255",
+    clock,
+    send: (message) => {
+      if (message.k === "keys") sent.push(...message.keys.map(([s]) => s));
+      for (const d of [host, taker]) d.receive(message, 1);
+    },
+    sendTo: () => {},
+    restore: JSON.parse(JSON.stringify(giver.snapshotAll())),
+    passedTo,
+  });
+  for (const [message, from] of said) fresh.receive(message, from, true);
+  devices[1] = fresh;
+  fresh.start(1, IDS, DECK);
+  fresh.assign(1, OWNERS);
+  fresh.handover(1, [4], 2);
+  await fresh.idle();
+  await settle();
+  const others = [...OWNERS].filter(([, owner]) => owner !== 1);
+  expect(sent.sort()).toEqual(others.map(([slot]) => slot));
+  expect(host.open(1, 4)).toBeNull();
+});
+
 it("덱이 모두에게 닿았으면, 방장이 돌려준 제 덱으로 이어 가고 아무도 의심받지 않는다", async () => {
   await expectHonest(await reloadAfterSending("shuffle", [0, 2]));
 });

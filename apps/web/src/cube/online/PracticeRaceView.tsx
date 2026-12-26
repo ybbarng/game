@@ -535,7 +535,7 @@ function PracticeResult({
                   <td className="py-1 font-mono tabular-nums">
                     {ranked ? place : "-"}
                   </td>
-                  <td className="truncate py-1">
+                  <td className="wrap-anywhere py-1">
                     {room.playerName(id)}
                     {botOk === false && (
                       <span className="ml-1 text-rose-300 text-xs">
