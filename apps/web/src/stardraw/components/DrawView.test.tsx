@@ -114,7 +114,7 @@ describe("입상 소리", () => {
   });
 });
 
-describe("다시 빛내기:공이 빛나는 그 순간 하늘의 같은 별도 빛난다(docs/36 11-72)", () => {
+describe("다시 빛내기: 공이 빛나는 그 순간 하늘의 같은 별도 빛난다(docs/36 11-72)", () => {
   const skyGlow = () =>
     document.querySelector<HTMLElement>("[data-sky]")?.dataset.skyGlow;
   /** 지금 빛나는 공 번호(보너스 공은 data-sort-ball 밖이라 data-ball로 읽는다) */

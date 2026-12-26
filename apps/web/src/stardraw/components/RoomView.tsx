@@ -41,7 +41,7 @@ import { EASE, FX, finaleMs } from "../fx-timing";
 import { gateClock } from "../gate-status";
 import { buzz, buzzOnce, countdownBuzz } from "../haptics";
 import type { LedgerStatus } from "../local-ledger";
-import { overdueDraw, overdueHeadline, overdueNext } from "../overdue";
+import { ASK_GAP, overdueDraw, overdueHeadline, overdueNext } from "../overdue";
 import { inAppFailed } from "../passkey-env";
 import { ensureRegistered, registering } from "../registrar";
 import { drawOrder, myRank } from "../results";
@@ -378,16 +378,16 @@ export function RoomView({
   // ---------------------------------------------------------------- 관측이 끝난 뒤(docs/36 11-44)
 
   /**
-   * 서버에도 기록이 없을 때 이 관측지에 있었는지. 기록이 나온 뒤에 들어오거나 새로 고친 사람은 아니다
-   * (서버에 아직 묻지 못했으면 기록이 0개로 보여 세지 않는다)
+   * 제때 온 기록의 연출이 끝날 무렵이나 그 뒤에 서버가 「아직 기록이 없다」고 답한 것을 이 관측지에서 봤는지. 기록이 제때
+   * 나왔는데 화면을 꺼 두었다 돌아왔거나, 기록이 나온 뒤에 들어온 사람은 아니다
    */
   const waited = useRef(false);
   /** 기다리던 사람에게 기록이 온 순간 한 번 정한 연출 시작(서버 ms) */
   const waitedStart = useRef<number | null>(null);
   const timely = drawAt * 1000 + LIVE_LEAD_MS;
   if (!record) {
-    if (ledger.checkedAt > 0 && ledger.nextDrawRound <= round)
-      waited.current = true;
+    const asked = ledger.checkedAt >= (timely + showLength) / 1000 - ASK_GAP;
+    if (asked && ledger.nextDrawRound <= round) waited.current = true;
   } else if (waited.current && waitedStart.current === null)
     waitedStart.current = waitedShowStart(now, timely, showLength);
   const showStart = waitedStart.current ?? timely;
@@ -461,7 +461,8 @@ export function RoomView({
     if (e.picks) h.byPerson[from] = e.picks;
     const elsewhere = e.hill !== undefined && e.hill !== h.hill && !h.director;
     const hill = h.director && h.hills > 1 ? e.hill : undefined;
-    const after = at >= v.showEnd;
+    // 기록을 기다리는 동안의 말은 관측 뒤의 말이 아니다(그때 `showEnd`는 제때 왔다면 끝났을 때다)
+    const after = Boolean(v.record) && at >= v.showEnd;
     const chosen = h.byPerson[from];
     const rank = speechRank({
       after,
@@ -1592,8 +1593,9 @@ export function RoomView({
             </span>
             <button
               type="button"
+              disabled={now < nextOpens * 1000}
               onClick={onEnter}
-              className="sd-cta w-full max-w-xs rounded-2xl py-3 font-bold text-slate-950"
+              className="sd-cta w-full max-w-xs rounded-2xl py-3 font-bold text-slate-950 disabled:opacity-40"
             >
               <PlaceLabel place="desk">별 6개 고르기</PlaceLabel>
             </button>
@@ -1683,6 +1685,12 @@ const NO_RANKS: ReadonlyMap<string, Rank> = new Map();
 /** 관측지가 닫히는 때(추첨 시각 뒤 ms, 서버 room.ts closeAfterMs와 같다) */
 const ROOM_CLOSE_AFTER_MS = 7 * 60_000;
 
+/** 이 회차 관측지가 닫히는 때(서버 ms) */
+export function roomClosesAt(services: Services, round: number): number {
+  const { closesAt } = roundTimes(services.ledger.schedule, round);
+  return drandTime(drandRoundForClose(closesAt)) * 1000 + ROOM_CLOSE_AFTER_MS;
+}
+
 /** 이 회차를 방으로 보여 줄지: 서버가 있고, 방이 아직 열려 있는 동안(추첨 7분 뒤까지) */
 export function roomOpen(
   services: Services,
@@ -1690,11 +1698,8 @@ export function roomOpen(
   nowSec: number,
 ): boolean {
   if (!serverApi()) return false;
-  const times = roundTimes(services.ledger.schedule, round);
-  const drawAt = drandTime(drandRoundForClose(times.closesAt));
-  return (
-    nowSec >= times.opensAt && nowSec < drawAt + ROOM_CLOSE_AFTER_MS / 1000
-  );
+  const { opensAt } = roundTimes(services.ledger.schedule, round);
+  return nowSec >= opensAt && nowSec * 1000 < roomClosesAt(services, round);
 }
 
 /** 실시간 추첨이 끝났는지(시작 + 연출 길이). 끝났으면 방에서도 다시 보기 규칙을 따른다 */
@@ -1764,6 +1769,12 @@ export function nextRoomRound(
 
 /** 관측지가 닫힌 뒤 접수처로 옮기기까지(초) */
 const ROOM_CLOSED_GO_SECONDS = 5;
+
+/**
+ * 닫힌 뒤에도 관측지 화면을 걷지 않고 두는 시간(ms): 닫힘 알림의 초읽기가 다 돌아 접수처로 옮길 때까지. 서버가 1초마다
+ * 닫고 알리는 데 걸리는 시간을 더 둔다
+ */
+export const ROOM_HOLD_MS = (ROOM_CLOSED_GO_SECONDS + 2) * 1000;
 
 /**
  * 관측지가 닫히면(추첨 7분 뒤) 몇 초 세다가 접수처(다음 회차 예측)로 옮긴다(2026-11-02 사용자).

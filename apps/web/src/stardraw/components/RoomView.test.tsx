@@ -1172,7 +1172,15 @@ describe("늦게 온 기록의 연출", () => {
     has = false,
     /** 기록 파일을 받기 전의 장부 상태. 기본은 서버에도 기록이 없다 */
     before: { nextDrawRound?: number; checkedAt?: number } = {},
+    /** 언덕에 오른 내 얼굴. 없으면 언덕 아래에서 본다 */
+    me: string | null = null,
   ) {
+    sessionStorage.clear();
+    if (me)
+      sessionStorage.setItem(
+        "stardraw-room-pass-1",
+        JSON.stringify({ pass: "p", id: me }),
+      );
     vi.setSystemTime(drawAt + at);
     let got = has;
     const svc = {
@@ -1207,7 +1215,7 @@ describe("늦게 온 기록의 연출", () => {
             type: "hello",
             serverTime: Date.now(),
             round: 1,
-            me: null,
+            me,
             people: [{ ...winner, entered: true }],
             watchers: 1,
             picks: { counts: {}, byPerson: { a: [...record.numbers] } },
@@ -1231,6 +1239,12 @@ describe("늦게 온 기록의 연출", () => {
     const view = render(room());
     const find = (q: string) => view.container.querySelector(q);
     await waitFor(() => expect(find("[data-face]")).not.toBeNull());
+    /** 관측지 스트림으로 온 소식 */
+    const hear = (e: object) =>
+      act(async () => {
+        tell(e);
+        await new Promise((r) => setTimeout(r, 0));
+      });
     return {
       find,
       onLateShow,
@@ -1248,11 +1262,10 @@ describe("늦게 온 기록의 연출", () => {
         got = true;
         view.rerender(room());
       },
-      close: () =>
-        act(async () => {
-          tell({ type: "closed" });
-          await new Promise((r) => setTimeout(r, 0));
-        }),
+      close: () => hear({ type: "closed" }),
+      /** 1등이 지금 말한다 */
+      say: (id: string, text: string) =>
+        hear({ type: "say", id, from: winner.id, text, at: Date.now() }),
     };
   }
   const LATE = 5 * 60_000;
@@ -1313,6 +1326,57 @@ describe("늦게 온 기록의 연출", () => {
     expect(r.onLateShow).not.toHaveBeenCalled();
   });
 
+  it("관측 전부터 있었어도, 화면을 껐다가 3분 뒤 돌아와 기록을 받으면 끝난 모습부터 본다", async () => {
+    // 관측 전에 마지막으로 물었고, 돌아와 다시 물었을 때는 기록이 있다
+    const r = await open(-30_000, false, { checkedAt: drawAt / 1000 - 30 });
+    r.to(3 * 60_000);
+    r.arrive();
+    expect(r.phase()).toBe("after");
+    expect(r.balls()).toBe(6);
+    expect(r.onLateShow).not.toHaveBeenCalled();
+  });
+
+  it("제때 연출이 끝나기 10초 전부터 들은 「아직 없다」만 기다린 것으로 센다", async () => {
+    // 기록이 없는 동안에는 연출 길이를 46초로 어림한다
+    const from = (drawAt + LIVE_LEAD_MS + 46_000) / 1000 - 10;
+    const before = await open(LATE, false, { checkedAt: from - 1 });
+    before.arrive();
+    expect(before.phase()).toBe("after");
+    cleanup();
+    const after = await open(LATE, false, { checkedAt: from });
+    after.arrive();
+    expect(after.phase()).toBe("live");
+  });
+
+  it.each([
+    ["나", "a"],
+    ["남", null],
+  ])(
+    "기다리는 동안 말한 1등(%s)이 연출 뒤에 말하면 소감이다",
+    async (_, me) => {
+      const r = await open(LATE - 10_000, false, {}, me);
+      await r.say("1-1", "언제 시작하나요");
+      r.to(LATE);
+      r.arrive();
+      r.to(LATE + 10_000);
+      await r.say("1-2", "이제 시작하네요");
+      r.to(LATE + length + finaleMs(7) + MARKS_DELAY_MS + 500);
+      if (me)
+        expect(r.find("[data-room-input]")?.getAttribute("placeholder")).toBe(
+          "입상 소감을 남겨 보세요",
+        );
+      await r.say("1-3", "드디어 별을 맞혔어요");
+      r.to(LATE + length + finaleMs(7) + MARKS_DELAY_MS + 1_000);
+      expect(r.find("[data-speech]")?.textContent).toContain(
+        "드디어 별을 맞혔어요",
+      );
+      if (me)
+        expect(r.find("[data-room-input]")?.getAttribute("placeholder")).toBe(
+          "말하기",
+        );
+    },
+  );
+
   it("보는 동안 관측지가 닫혀도 다 본 뒤에 알리고, 언제까지 볼지 바깥에 알린다", async () => {
     const r = await open(LATE - 10_000);
     r.to(LATE);
@@ -1326,7 +1390,9 @@ describe("늦게 온 기록의 연출", () => {
     expect(r.find("[data-room-closed]")).not.toBeNull();
   });
 
-  it("연출이 끝나고 접수가 열리기 전에는 다음 회차를 받기 시작하는 시각을 말한다", async () => {
+  it("연출이 끝나고 접수가 열리기 전에는 받기 시작하는 시각을 말하고, 별 고르기를 누를 수 없다", async () => {
+    const pick = () =>
+      r.find("[data-room-next] button") as HTMLButtonElement | null;
     const r = await open(0);
     r.to(10_000);
     r.arrive();
@@ -1334,9 +1400,11 @@ describe("늦게 온 기록의 연출", () => {
     expect(r.find("[data-room-next]")?.textContent).toContain(
       `시험 2회 예측은 ${gateClock(drawAt / 1000 + 60)}부터 받아요.`,
     );
+    expect(pick()?.disabled).toBe(true);
     r.to(60_000);
     expect(r.find("[data-room-next]")?.textContent).toContain(
       "지금 시험 2회 예측을 받고 있어요.",
     );
+    expect(pick()?.disabled).toBe(false);
   });
 });
