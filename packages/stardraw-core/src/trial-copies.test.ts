@@ -49,6 +49,20 @@ const SCHEDULE: Schedule = {
 const closesOf = (round: number) => roundTimes(SCHEDULE, round).closesAt;
 const deadlineOf = (round: number) => earlySealDeadline(SCHEDULE, round);
 const NOW = closesOf(20);
+/** 운영 장부의 처음 일정표 */
+const OPERATING: Schedule = {
+  epoch: 1793327700,
+  entries: [
+    {
+      fromRound: 1,
+      length: 1200,
+      closeMargin: 5,
+      powTarget: 143165576,
+      registerPowTarget: 7158278,
+      phase: "trial",
+    },
+  ],
+};
 const tsa = new FakeTsa("tsa-a", () => 0);
 
 /** 기록은 검사에 쓰는 칸만. `list`가 다르면 예측서 목록이 다른 같은 회차다 */
@@ -307,6 +321,63 @@ describe("시험 유효 회차의 사본", () => {
     );
   });
 
+  it("사본이 없는 회차의 커밋 기록은 최근 회차부터 묻는다", async () => {
+    const archive = honest(SEALS);
+    for (const round of [1, 3]) archive.put("trial", round, []);
+    expect((await checkTrial(archive)).detail).toBe(
+      "사본 2회차가 봉인 파일과 같음 / 사본 없음: 1, 3",
+    );
+    expect(archive.asked.slice(1)).toEqual([
+      "history trial/3",
+      "history trial/1",
+    ]);
+  });
+
+  it("한 번만 올린 사본은 옛 글을 따로 받지 않는다", async () => {
+    const archive = honest(SEALS);
+    archive.put("trial", 2, [otherList(2, null)]);
+    await checkTrial(archive);
+    expect(archive.asked).toEqual([
+      "list trial",
+      "read trial/2",
+      "history trial/2",
+    ]);
+  });
+
+  it("커밋 기록이 한 쪽을 채우거나 옛 글 하나를 못 받으면 다 보지 못했다고 적는다", async () => {
+    const archive = honest(SEALS);
+    archive.put("trial", 2, Array(HISTORY_PAGE).fill(null));
+    expect((await checkTrial(archive)).detail).toContain(
+      "고치거나 지웠는지 확인 못 함: 2",
+    );
+    archive.put("trial", 2, [own(2), null]);
+    archive.blocked.add("read 2-0");
+    expect((await checkTrial(archive)).detail).toBe(
+      "지운 사본: 2 / 사본 3회차가 봉인 파일과 같음 / 고치거나 지웠는지 확인 못 함: 2",
+    );
+  });
+
+  it("지웠다가 다시 올린 사본은 지금 있으므로 고친 것으로 적는다", async () => {
+    const archive = honest(SEALS);
+    archive.put("trial", 2, [own(2), null, otherList(2, null)]);
+    expect((await checkTrial(archive)).detail).toBe(
+      "봉인 값이 기록과 다른 사본: 2 / 고친 기록이 있는 사본: 2 / 사본 3회차가 봉인 파일과 같음",
+    );
+  });
+
+  it("지금 장부는 사본을 올리기 시작한 91회차부터 본다", async () => {
+    expect(ledgerId(OPERATING)).toBe("28feeb25161a295d");
+    const records = [90, 91].map((r) => record(r));
+    const item = await trialCopiesItem(
+      records,
+      records.map((r) => sealOf(r)),
+      OPERATING,
+      OPERATING,
+      { archive: new FakeArchive(), now: closesOf(200) },
+    );
+    expect(item.detail).toBe("사본 0회차가 봉인 파일과 같음 / 사본 없음: 91");
+  });
+
   it("무효 회차와 정식 회차는 다른 항목이 본다", async () => {
     const records = [record(1), record(2, true), record(5)];
     const seals = records.map((r) => sealOf(r));
@@ -379,6 +450,27 @@ describe("무효 회차의 고치거나 지운 사본", () => {
     });
   });
 
+  it("옛 글이 여럿 걸려도 회차마다 한 줄이고, 여러 회차는 차례대로 적는다", async () => {
+    const timely = (round: number) => textOf(sealOf(record(round)));
+    const { detail } = await checkVoid(2, [timely(2), otherList(2), null]);
+    expect(detail?.match(/2회: /g)).toHaveLength(1);
+    const late = await checkVoid(6, [timely(6), otherList(6), null], {
+      date: deadlineOf(6) + 1,
+    });
+    expect(late.detail).toContain("규칙대로 무효: 6 / ");
+
+    const archive = new FakeArchive();
+    for (const round of [1, 2])
+      archive.put("trial", round, [otherList(round, null), null]);
+    const both = await voidRoundsItem(
+      [record(1, true), record(2, true)],
+      [[], []],
+      SCHEDULE,
+      { archive },
+    );
+    expect(both.detail).toContain("관측 전 사본을 지운 무효 회차: 1, 2");
+  });
+
   it("정식 회차는 옛 글이 기한 안에 올랐을 때만 실패다", async () => {
     const texts = [textOf(sealOf(record(6))), null];
     const at = (date: number) => checkVoid(6, texts, { date });
@@ -391,9 +483,10 @@ describe("무효 회차의 고치거나 지운 사본", () => {
 });
 
 describe("정식 유효 회차의 고친 사본", () => {
-  const checkLive = async (texts: string[], date = closesOf(5) + 20) => {
+  const checkLive = async (texts: string[], blocked: string[] = []) => {
     const archive = new FakeArchive();
-    archive.put("main", 5, texts, date);
+    archive.put("main", 5, texts);
+    for (const place of blocked) archive.blocked.add(place);
     const newest = archive.past.get("main/5")?.[0] as Version;
     const witness: GitHubWitness = {
       where: () => "main/5.json",
@@ -422,6 +515,12 @@ describe("정식 유효 회차의 고친 사본", () => {
     ]);
     expect(status).toBe("warn");
     expect(detail).toContain("고치거나 지운 기록이 있는 사본: 5 / ");
+  });
+
+  it("커밋 기록을 받지 못했으면 확인 못 함으로 적고 통과는 그대로다", async () => {
+    const { status, detail } = await checkLive([kept], ["history 5"]);
+    expect(status).toBe("pass");
+    expect(detail).toContain("고치거나 지웠는지 확인 못 함: 5");
   });
 
   it("기한 안에 있던 옛 글에 다른 봉인 값의 제때 토큰이 있으면 실패다", async () => {
@@ -479,6 +578,16 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     );
     const cut = server({ [treeUrl]: { truncated: true, tree: [] } });
     expect(await archiveOf(cut.fetchFn).list("trial")).toBe(UNKNOWN);
+  });
+
+  it("받지 못한 것은 기억하지 않고 다시 묻는다", async () => {
+    const pages: Record<string, unknown> = {
+      [treeUrl]: { truncated: true, tree: [] },
+    };
+    const archive = archiveOf(server(pages).fetchFn);
+    expect(await archive.list("trial")).toBe(UNKNOWN);
+    pages[treeUrl] = { truncated: false, tree: [file(1, "aa")] };
+    expect(await archive.list("trial")).toEqual(new Map([[1, "aa"]]));
   });
 
   it("사본의 해시는 받은 바이트로 계산한다", async () => {

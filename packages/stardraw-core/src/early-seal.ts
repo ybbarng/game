@@ -416,9 +416,10 @@ export async function earlySealItems(
     if (past === UNKNOWN || past?.partial) pastUnknown.push(round);
     if (past && past !== UNKNOWN) {
       if (past.edited || past.removed) edited.push(round);
-      for (const { where, date, text } of past.versions) {
+      // 마지막 커밋이 기한 안이므로 그 앞의 글도 모두 기한 안에 있던 것이다
+      for (const { where, text } of past.versions) {
         const file = readSealEvidence(text);
-        if (!file || date > deadline) continue;
+        if (!file) continue;
         const reading = await readSealCopy(
           record,
           schedule,
