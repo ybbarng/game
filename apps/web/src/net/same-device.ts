@@ -23,6 +23,8 @@ export interface SameDeviceOptions {
   known: Map<string, string>;
   /** 지문을 확정했다 */
   onKnown?(peerId: string): void;
+  /** 지금 이어진 기기의 지문을 확정해도 되나. 달라지면 `seated`를 다시 부른다 */
+  mayKnow?(peerId: string): boolean;
 }
 
 export interface SameDevice {
@@ -50,7 +52,7 @@ interface Link {
 
 export function sameDevice(
   inner: Transport,
-  { known, onKnown }: SameDeviceOptions,
+  { known, onKnown, mayKnow = () => true }: SameDeviceOptions,
 ): SameDevice {
   // 지문이 없는 연결(같은 브라우저 탭)은 견줄 것이 없다.
   if (!inner.fingerprints)
@@ -96,7 +98,11 @@ export function sameDevice(
     const print = told.get(peerId);
     if (print !== undefined && print !== link.print)
       refuse(peerId, link, "told");
-    else if (link.print !== null && (print || link.oneCertificate)) {
+    else if (
+      link.print !== null &&
+      (print || link.oneCertificate) &&
+      mayKnow(peerId)
+    ) {
       known.set(peerId, link.print);
       onKnown?.(peerId);
     }
