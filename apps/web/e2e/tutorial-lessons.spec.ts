@@ -15,6 +15,10 @@ import { countLesson } from "../src/tutorial/count-lessons";
 import { endgameLesson } from "../src/tutorial/endgame-lessons";
 import { friendWhoLesson } from "../src/tutorial/friend-lessons";
 import {
+  FRIEND_PLAY_LESSON_ID,
+  friendPlayLesson,
+} from "../src/tutorial/friend-play-lessons";
+import {
   JOKER_PLAY_LESSON_ID,
   jokerPlayLesson,
 } from "../src/tutorial/joker-play-lessons";
@@ -175,6 +179,7 @@ const SUIT_LINES: Record<string, string> = {
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
   "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
   "먼저 지고 선 되찾기": "이 판은 노기루다이고, 나는 주공이에요.",
+  "다른 카드로 이기기": "이 판의 기루다는",
   "♠Q를 낼 수밖에 없을 때": "낼 수밖에 없게 만드는 것을",
   "♠Q가 버려지지 않을 카드 고르기": "이 판에서 못 본",
   "문 슛을 노릴 패": "평소처럼 높은 카드를 넘겼거나",
@@ -236,6 +241,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: jokerPlayLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: noTrumpLesson() },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: friendPlayLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsLeadLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsShapeLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
@@ -298,6 +304,7 @@ async function finishRecordLesson(
         POWER_LESSON_ID,
         JOKER_PLAY_LESSON_ID,
         NO_TRUMP_LESSON_ID,
+        FRIEND_PLAY_LESSON_ID,
       ].includes(lesson.id) &&
         !("record" in step))
     );
