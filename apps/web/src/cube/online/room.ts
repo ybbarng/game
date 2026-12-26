@@ -44,6 +44,12 @@ import {
   hasHandicap,
   scoreByAverage,
 } from "./handicap";
+import {
+  HOST_KEY_MAX,
+  type HostProofMessage,
+  HostProofs,
+  proveHost,
+} from "./host-proof";
 import { RaceHub } from "./hub";
 import { findMarksOf } from "./item-find";
 import {
@@ -331,6 +337,8 @@ type RoomMessage =
       avgs?: Record<string, number>;
       /** 새로고침 뒤 예전 자리를 되찾을 때 */
       seat?: SeatClaim;
+      /** 손님: 이 연결의 방장 증명에 넣을 값(`host-proof.ts`) */
+      nonce?: string;
     }
   | { type: "cube-room"; state: RoomState }
   | { type: "cube-chat"; id: string; name: string; text: string }
@@ -344,15 +352,14 @@ type RoomMessage =
    * 방장 → 이 연결에만: 방장 열쇠 증명(`hostKeyStatement`에 서명, 공개 열쇠 함께). 방장이 새로 고친 뒤 옛 초대 링크로
    * 처음 들어온 사람이 새 연결을 방장으로 믿는 근거(docs/47 9-11 「옛 링크로 처음 들어오는 사람」)
    */
-  | { type: "cube-host-key"; key: string; sig: string };
+  | { type: "cube-host-key"; key: string; sig: string }
+  /** 방장 → 이 연결에만: 손님이 보낸 값에 답한 방장 증명 */
+  | HostProofMessage;
 
 /** 방장 열쇠 증명 글: 서명한 방장 연결과 받는 연결을 함께 묶는다(엿들은 증명을 다른 연결·다른 손님에게 쓰지 못하게) */
 export function hostKeyStatement(hostDevice: string, guestDevice: string) {
   return ["cube-host-v1", hostDevice, guestDevice].join("|");
 }
-
-/** 방장 열쇠 증명 글자 수 상한(P-256 공개 열쇠 raw 87글자, 서명 86글자, base64url) */
-const HOST_KEY_MAX = 200;
 
 /**
  * 손님이 판 사이(대기실·판 끝)에 나가면 이만큼 자리를 남겨 둔다(ms). 새로고침·탭 다시 열기로 돌아올 시간.
@@ -365,6 +372,9 @@ export const REJOIN_GRACE_MS = 30_000;
  * 넘으면 방이 끝났다고 알린다(`hostLeft`)
  */
 export const HOST_REJOIN_GRACE_MS = 30_000;
+
+/** 방에 있던 손님이 새로 이어진 방장의 증명을 이만큼 기다려도 확인하지 못하면 방장을 기다리는 중이라고 알린다(ms) */
+export const HOST_PROOF_WAIT_MS = 5_000;
 
 export interface CubeRoomInit {
   /** 없으면 혼자(컴퓨터와 대결) */
@@ -383,6 +393,13 @@ export interface CubeRoomInit {
    * 이 지문의 열쇠로 서명한 연결을 방장으로 믿는다. 방 상태를 한 번도 받지 않은 처음 들어온 사람만 쓴다
    */
   hostFingerprint?: string;
+  /** 방장: 방 열쇠를 탭에 남겨 새로 고쳐도 같다. 그때만 초대 링크에 연결마다 증명한다고 싣는다(`p`) */
+  hostKeyKept?: boolean;
+  /**
+   * 손님: 초대 링크가 방장이 연결마다 증명한다고 알린다(`p`). 링크의 방장 연결도 증명을 확인한 뒤에만 방장으로 믿는다
+   * (`hostFingerprint`가 있을 때만, docs/47 9-11 「연결마다 방장 확인」)
+   */
+  hostProves?: boolean;
   name: string;
   /** 이 기기의 크기별 내 평균(ms, 키 "2"~"5"). 방에 알리고, 판정 설정 지문에서 내 칸을 이 값으로 맞춰 본다 */
   avgs?: Record<string, number>;
@@ -544,6 +561,8 @@ export class CubeRoom {
   readonly isHost: boolean;
   /** 방장: 방 열쇠 지문(초대 링크의 `f`). 방 열쇠가 없으면 없다 */
   readonly hostKeyFingerprint: string | undefined;
+  /** 방장: 새로 고쳐도 같은 방 열쇠로 증명한다(초대 링크의 `p`) */
+  readonly hostKeyKept: boolean;
   /** 남겨 둔 자리를 되찾는 중이면 그 번호(방장이 확인하지 못하면 지운다) */
   reclaiming: number | null = null;
   state: RoomState | null = null;
@@ -574,6 +593,10 @@ export class CubeRoom {
    * (docs/47 9-11 「옛 링크로 처음 들어오는 사람」)
    */
   private readonly unproven = new Map<string, RoomState>();
+  /** 손님: 연결마다 방장 증명을 확인한다. 링크가 그렇게 알린 방에만 있다 */
+  private readonly proofs?: HostProofs<RoomState>;
+  /** 손님: 새로 이어진 방장의 증명을 기다리는 예약을 거둔다 */
+  private proofWait?: () => void;
   /** 방장 열쇠 증명을 확인하는 중인 연결 */
   private readonly proving = new Set<string>();
   /** 방장: 방장 열쇠 증명을 보낸 연결(들어옴 알림과 인사 어느 쪽이 먼저 와도 한 번만) */
@@ -643,6 +666,7 @@ export class CubeRoom {
     this.hostKeyFingerprint = init.isHost
       ? init.hostKey?.fingerprint
       : undefined;
+    this.hostKeyKept = init.isHost && init.hostKeyKept === true;
     this.device = init.transport?.selfId ?? "me";
     this.me = this.device;
     const saved = readSeat(init.seat?.get("seat") ?? null);
@@ -710,6 +734,12 @@ export class CubeRoom {
       };
     }
     const t = init.transport;
+    if (t && !init.isHost && init.hostProves && init.hostFingerprint)
+      this.proofs = new HostProofs({
+        transport: t,
+        fingerprint: init.hostFingerprint,
+        onProved: (from) => this.onHostProved(from),
+      });
     if (t) {
       t.onMessage((raw, from) => {
         if (!this.disposed) this.onMessage(raw, from);
@@ -724,6 +754,9 @@ export class CubeRoom {
           // 새로 고친 방장: 방장 자리 증명을 먼저 보낸다(손님은 그 증명을 확인한 연결의 방 상태만 받는다)
           if (this.reclaiming !== null) this.hello();
           this.publish();
+        } else if (this.proofs) {
+          this.hello(id, this.proofs.open(id));
+          if (id === this.hostId) this.waitForProof();
         } else this.hello();
         this.giveTokens();
         this.emit();
@@ -733,6 +766,7 @@ export class CubeRoom {
         this.connected.delete(id);
         this.sentTo.delete(id);
         this.keySent.delete(id);
+        this.proofs?.close(id);
         if (!this.isHost && id === this.hostId) this.waitForHost();
         if (this.isHost && this.state?.status !== "racing") this.dropLater(id);
         this.emit();
@@ -1006,6 +1040,8 @@ export class CubeRoom {
     this.dropTimers.clear();
     this.hostWait?.();
     delete this.hostWait;
+    this.proofWait?.();
+    delete this.proofWait;
   }
 
   // ---- 방장 ----
@@ -1270,27 +1306,31 @@ export class CubeRoom {
     this.publish();
   }
 
-  private hello(): void {
+  private hello(to?: string, nonce?: string): void {
     const n = this.reclaiming;
-    this.init.transport?.send({
-      type: "cube-hello",
-      name: cleanName(this.init.name),
-      ...(this.init.avgs ? { avgs: this.init.avgs } : {}),
-      ...(n !== null
-        ? {
-            seat: {
-              id: this.me,
-              n,
-              proofs: Object.fromEntries(
-                [...this.given].map(([id, token]) => [
-                  id,
-                  seatProof(token, this.device, n),
-                ]),
-              ),
-            },
-          }
-        : {}),
-    } satisfies RoomMessage);
+    this.init.transport?.send(
+      {
+        type: "cube-hello",
+        name: cleanName(this.init.name),
+        ...(nonce !== undefined ? { nonce } : {}),
+        ...(this.init.avgs ? { avgs: this.init.avgs } : {}),
+        ...(n !== null
+          ? {
+              seat: {
+                id: this.me,
+                n,
+                proofs: Object.fromEntries(
+                  [...this.given].map(([id, token]) => [
+                    id,
+                    seatProof(token, this.device, n),
+                  ]),
+                ),
+              },
+            }
+          : {}),
+      } satisfies RoomMessage,
+      to,
+    );
   }
 
   private dropDevice(device: string): void {
@@ -1328,6 +1368,7 @@ export class CubeRoom {
     for (const p of s.players) {
       if (p.bot !== undefined || p.id === this.me) continue;
       if (p.device === this.device || this.sentTo.has(p.device)) continue;
+      if (p.id === this.hostPeer && !this.trustsHost(p.device)) continue;
       let token = this.given.get(p.id);
       if (!token) {
         token = randomId(24);
@@ -1345,7 +1386,7 @@ export class CubeRoom {
     const who = this.state?.players.find(
       (p) => p.device === from && p.bot === undefined,
     );
-    if (!who) {
+    if (!who || (who.id === this.hostPeer && !this.trustsHost(from))) {
       if (this.pendingTokens.size < MAX_PLAYERS * 2)
         this.pendingTokens.set(from, token);
       return;
@@ -1393,10 +1434,8 @@ export class CubeRoom {
     }
     if (hostMove) {
       this.hostId = from;
-      this.hostAway = false;
-      this.hostLeft = false;
-      this.hostWait?.();
-      delete this.hostWait;
+      if (this.trustsHost(from)) this.hostIsBack();
+      else this.waitForProof();
     }
     if (fresh || hostMove) this.saveSeat();
     if (fresh)
@@ -1429,6 +1468,60 @@ export class CubeRoom {
       this.hostLeft = true;
       this.emit();
     });
+  }
+
+  /** 손님: 방장과 다시 이어졌다 */
+  private hostIsBack(): void {
+    this.hostAway = false;
+    this.hostLeft = false;
+    this.hostWait?.();
+    delete this.hostWait;
+    this.proofWait?.();
+    delete this.proofWait;
+  }
+
+  /** 손님: 이 연결의 방장 증명을 확인했나. 연결마다 증명하지 않는 방(예전 링크)이면 늘 참 */
+  private trustsHost(device: string): boolean {
+    return !this.proofs || this.proofs.isProved(device);
+  }
+
+  /** 손님: 새로 이어진 방장의 증명을 기다린다. 처음 들어오는 중이면 연결 안내가 이미 떠 있다 */
+  private waitForProof(): void {
+    if (!this.state || this.hostWait || this.proofWait) return;
+    this.proofWait = this.init.clock.after(HOST_PROOF_WAIT_MS, () => {
+      delete this.proofWait;
+      if (this.disposed) return;
+      this.waitForHost();
+      this.emit();
+    });
+  }
+
+  /** 손님: 이 연결의 방장 증명을 확인했다. 확인하기 전에 온 것을 차례대로 받는다 */
+  private onHostProved(from: string): void {
+    if (this.disposed) return;
+    if (this.awaitingHostKey() && from !== this.hostId) {
+      this.hostId = from;
+      this.saveSeat();
+    }
+    // 방에 있던 손님은 방장 자리 되찾기까지 확인한 연결로만 방장을 바꾼다
+    if (from !== this.hostId) return;
+    this.hostIsBack();
+    const held = this.proofs?.take(from);
+    if (held?.refused) this.abandonSeat();
+    if (held?.state) this.takeState(held.state, from);
+    this.emit();
+  }
+
+  /** 방장: 손님이 보낸 값에 방장 증명으로 답한다 */
+  private answerNonce(to: string, nonce: unknown): void {
+    const { transport, hostKey } = this.init;
+    if (!transport || !hostKey || nonce === undefined) return;
+    void proveHost(transport, hostKey, to, nonce, () => this.disposed).then(
+      (proof) => {
+        if (proof && !this.disposed)
+          transport.send(proof satisfies RoomMessage, to);
+      },
+    );
   }
 
   /** 방장: 이 연결에 방장 열쇠 증명을 보낸다(방 열쇠가 있을 때) */
@@ -1476,6 +1569,8 @@ export class CubeRoom {
     msg: { key?: unknown; sig?: unknown },
     from: string,
   ): void {
+    // 연결마다 증명하는 방에서는 그 증명만 본다
+    if (this.proofs) return;
     if (!this.awaitingHostKey() || from === this.hostId) return;
     if (this.proving.has(from)) return;
     const { key, sig } = msg;
@@ -1761,9 +1856,17 @@ export class CubeRoom {
       return;
     }
     if (msg.type === "cube-seat-no") {
-      if (from === this.hostId && msg.id === this.me) this.abandonSeat();
+      if (msg.id !== this.me) return;
+      if (!this.trustsHost(from)) this.proofs?.holdRefusal(from);
+      else if (from === this.hostId) this.abandonSeat();
       return;
     }
+    if (msg.type === "cube-host-proof") {
+      this.proofs?.receive(msg, from);
+      return;
+    }
+    if (msg.type === "cube-hello" && this.isHost)
+      this.answerNonce(from, msg.nonce);
     if (msg.type === "cube-hello" && msg.seat !== undefined) {
       // 되찾기는 모든 기기가 저마다 받은 토큰으로 확인한다(방장 말만 믿지 않는다)
       const ok = this.checkClaim(msg.seat, from);
@@ -1843,6 +1946,10 @@ export class CubeRoom {
 
   /** 방장이 알린 방 상태. 이 기기가 확인하지 못한 기기 칸이 있으면 맡아 두고, 그 되찾기를 확인하면 다시 본다 */
   private takeState(next: RoomState, from: string): void {
+    if (!this.trustsHost(from)) {
+      if (isRoomState(next, () => true)) this.proofs?.holdState(from, next);
+      return;
+    }
     // 방 상태(참가자 표·판 번호·진행)는 고정한 방장에게서 온 것만. 그물이라 손님끼리도 직접 보낼 수 있다
     if (this.hostId !== undefined && from !== this.hostId) {
       // 처음 들어온 손님: 방장 열쇠 증명을 보이면 받으려고 맡아 둔다(방장이 새로 고쳐 링크의 방장 연결이 없을 때)
@@ -1886,10 +1993,7 @@ export class CubeRoom {
     this.state = fresh ? next : { ...next, settings: now.settings };
     this.unproven.clear();
     this.connected.add(from);
-    this.hostLeft = false;
-    this.hostAway = false;
-    this.hostWait?.();
-    delete this.hostWait;
+    this.hostIsBack();
     for (const [device, token] of [...this.pendingTokens])
       this.takeToken(token, device);
     this.applyState();
