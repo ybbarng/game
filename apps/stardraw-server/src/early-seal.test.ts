@@ -991,6 +991,10 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
     const items = await checkLedger(rig, gh);
     expect(problems(items)).toEqual(["void-rounds warn: 무효 1회: 1"]);
     expect(items.timestamp?.status).toBe("pass");
+    expect(items["trial-copies"]).toMatchObject({
+      status: "pass",
+      detail: "지금 사본 1회차가 봉인 파일과 같음",
+    });
     expect(gh.text("trial", anchorPath(trialId, 2))).toBeDefined();
   });
 

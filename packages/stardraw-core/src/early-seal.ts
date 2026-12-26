@@ -4,6 +4,20 @@ import type { CheckItem, CheckStatus, PublicSealFile } from "./public-ledger";
 import type { RoundRecord } from "./record";
 import { roundList } from "./round-list";
 import { phaseOf, roundTimes, type Schedule } from "./schedule";
+import {
+  type CopyArchive,
+  type CopyBranch,
+  type CopyText,
+  copyPast,
+  type EarlySealCommit,
+  gitBlobHash,
+  HISTORY_PAGE,
+  readSealCopy,
+  readSealEvidence,
+  UNKNOWN,
+  type Unknown,
+} from "./seal-copy";
+import type { TsaAuthority } from "./tsa";
 
 /**
  * 정식 회차의 관측 전 사본(docs/36 11-51, 보안 표 O10).
@@ -27,12 +41,8 @@ export function earlySealDeadline(schedule: Schedule, round: number): number {
   return drandTime(drandRoundForClose(closesAt)) - EARLY_SEAL_MARGIN;
 }
 
-/** 관측 전 사본을 올린 커밋(그 경로를 마지막으로 바꾼 main 커밋) */
-export interface EarlySealCommit {
-  sha: string;
-  /** 커밋 시각(초). 커밋하는 쪽이 정할 수 있다 */
-  date: number;
-}
+export type { EarlySealCommit, Malformed, Unknown } from "./seal-copy";
+export { MALFORMED, UNKNOWN } from "./seal-copy";
 
 /** 저장소 활동 기록 한 줄(GitHub Activity API) */
 export interface RepoActivity {
@@ -42,13 +52,6 @@ export interface RepoActivity {
   /** GitHub가 남긴 시각(초) */
   at: number;
 }
-
-/** 받지 못했거나(네트워크·한도) 요청 수를 아끼느라 보지 않았다 */
-export const UNKNOWN = "unknown" as const;
-export type Unknown = typeof UNKNOWN;
-/** 받았지만 읽을 수 없는 모양이거나 다른 회차의 것이다 */
-export const MALFORMED = "malformed" as const;
-export type Malformed = typeof MALFORMED;
 
 /**
  * 공개 증인(앵커 저장소 main). 다른 증인(다른 저장소, 기기 사본)을 더할 때도 이 모양을 따른다
@@ -96,8 +99,23 @@ function nextLink(res: Response): string | null {
   return m ? (m[1] as string) : null;
 }
 
-/** GitHub 앵커 저장소를 증인으로 */
-export function githubWitness(opts: GitHubWitnessOptions): GitHubWitness {
+/** 같은 물음은 한 번만 보낸다. 받지 못한 것은 기억하지 않는다 */
+function remembered<T>(
+  ask: (key: string) => Promise<T | Unknown>,
+): (key: string) => Promise<T | Unknown> {
+  const known = new Map<string, T>();
+  return async (key) => {
+    if (known.has(key)) return known.get(key) as T;
+    const got = await ask(key);
+    if (got !== UNKNOWN) known.set(key, got as T);
+    return got;
+  };
+}
+
+/** GitHub 앵커 저장소를 증인으로. 사본의 폴더 목록과 커밋 기록(docs/36 11-84)도 같은 요청 수 상한 안에서 받는다 */
+export function githubWitness(
+  opts: GitHubWitnessOptions,
+): GitHubWitness & CopyArchive {
   const api = `https://api.github.com/repos/${opts.repo}`;
   const apiFetch = opts.apiFetch ?? opts.rawFetch;
   const max = opts.maxApiCalls ?? Number.POSITIVE_INFINITY;
@@ -108,7 +126,10 @@ export function githubWitness(opts: GitHubWitnessOptions): GitHubWitness {
     "x-github-api-version": "2022-11-28",
     ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
   };
-  const call = async (url: string): Promise<Response | Unknown> => {
+  const call = async (
+    url: string,
+    missing = false,
+  ): Promise<Response | Unknown> => {
     if (limited || calls >= max) return UNKNOWN;
     calls++;
     try {
@@ -121,11 +142,80 @@ export function githubWitness(opts: GitHubWitnessOptions): GitHubWitness {
         limited = true;
         return UNKNOWN;
       }
-      return res.ok ? res : UNKNOWN;
+      return res.ok || (missing && res.status === 404) ? res : UNKNOWN;
     } catch {
       return UNKNOWN;
     }
   };
+
+  const at = (ref: string, round: number) =>
+    `${ref}/${earlySealPath(opts.ledger, round)}`;
+  const read = remembered<CopyText | null>(async (path) => {
+    try {
+      const res = await opts.rawFetch(
+        `https://raw.githubusercontent.com/${opts.repo}/${path}`,
+        { cache: "no-store" },
+      );
+      if (res.status === 404) return null;
+      if (!res.ok) return UNKNOWN;
+      // 해시는 받은 바이트로 센다. 글로 읽었다가 다시 쓰면 달라질 수 있다
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      return {
+        text: new TextDecoder().decode(bytes),
+        blob: await gitBlobHash(bytes),
+      };
+    } catch {
+      return UNKNOWN;
+    }
+  });
+  const history = remembered<EarlySealCommit[]>(async (query) => {
+    const res = await call(`/commits?${query}&per_page=${HISTORY_PAGE}`);
+    if (res === UNKNOWN) return UNKNOWN;
+    try {
+      const rows = (await res.json()) as {
+        sha?: string;
+        commit?: { committer?: { date?: string } };
+      }[];
+      const commits: EarlySealCommit[] = [];
+      for (const row of rows) {
+        const date = seconds(row.commit?.committer?.date);
+        if (!row.sha || date === null) return UNKNOWN;
+        commits.push({ sha: row.sha, date });
+      }
+      return commits;
+    } catch {
+      return UNKNOWN;
+    }
+  });
+  const historyOf = (branch: CopyBranch, round: number) =>
+    history(
+      `sha=${branch}&path=${encodeURIComponent(earlySealPath(opts.ledger, round))}`,
+    );
+  const list = remembered<ReadonlyMap<number, string>>(async (branch) => {
+    const folder = earlySealPath(opts.ledger, 1).replace(/\/[^/]*$/, "");
+    const res = await call(
+      `/git/trees/${encodeURIComponent(`${branch}:${folder}`)}`,
+      true,
+    );
+    if (res === UNKNOWN) return UNKNOWN;
+    if (res.status === 404) return new Map();
+    try {
+      const { truncated, tree } = (await res.json()) as {
+        truncated?: boolean;
+        tree?: { path?: string; sha?: string }[];
+      };
+      // 잘린 목록으로는 없는 회차를 가릴 수 없다
+      if (truncated !== false || !Array.isArray(tree)) return UNKNOWN;
+      return new Map(
+        tree.flatMap(({ path, sha }) => {
+          const round = /^(\d+)\.json$/.exec(path ?? "")?.[1];
+          return round && sha ? [[Number(round), sha] as const] : [];
+        }),
+      );
+    } catch {
+      return UNKNOWN;
+    }
+  });
 
   // main 활동 기록(최근부터 쪽마다 100줄). 여러 회차가 같은 목록을 나눠 쓴다
   const activity: RepoActivity[] = [];
@@ -147,38 +237,20 @@ export function githubWitness(opts: GitHubWitnessOptions): GitHubWitness {
         })
       : [];
 
-  const where = (round: number) => `main/${earlySealPath(opts.ledger, round)}`;
   return {
-    where,
+    where: (round) => at("main", round),
     async copy(round) {
-      try {
-        const res = await opts.rawFetch(
-          `https://raw.githubusercontent.com/${opts.repo}/${where(round)}`,
-          { cache: "no-store" },
-        );
-        if (res.status === 404) return null;
-        return res.ok ? await res.text() : UNKNOWN;
-      } catch {
-        return UNKNOWN;
-      }
+      const got = await read(at("main", round));
+      return got === UNKNOWN || got === null ? got : got.text;
     },
     async commit(round) {
-      const path = encodeURIComponent(earlySealPath(opts.ledger, round));
-      const res = await call(`/commits?sha=main&path=${path}&per_page=1`);
-      if (res === UNKNOWN) return UNKNOWN;
-      try {
-        const rows = (await res.json()) as {
-          sha?: string;
-          commit?: { committer?: { date?: string } };
-        }[];
-        const row = rows[0];
-        if (!row) return null;
-        const date = seconds(row.commit?.committer?.date);
-        return row.sha && date !== null ? { sha: row.sha, date } : UNKNOWN;
-      } catch {
-        return UNKNOWN;
-      }
+      const commits = await historyOf("main", round);
+      return commits === UNKNOWN ? UNKNOWN : (commits[0] ?? null);
     },
+    list,
+    history: historyOf,
+    read: (ref, round) => read(at(ref, round)),
+    at,
     async pushedAt(commit) {
       for (;;) {
         const hit = activity.find(
@@ -272,6 +344,9 @@ export interface EarlySealCheckOptions {
   scope?: EarlySealScope;
   /** 지금(초). raw 캐시 여유 판단에만 쓴다 */
   now?: number;
+  /** 커밋 시각을 보는 회차마다 사본을 고친 적이 있는지도 본다(docs/36 11-84). 없으면 보지 않는다 */
+  archive?: CopyArchive;
+  tsaAuthorities?: readonly TsaAuthority[];
 }
 
 /**
@@ -300,6 +375,9 @@ export async function earlySealItems(
   const copyUnknown: number[] = [];
   const timeUnknown: number[] = [];
   const pushUnknown: number[] = [];
+  const pastUnknown: number[] = [];
+  /** 올린 뒤에 고치거나 지운 기록이 있는 사본 */
+  const edited: number[] = [];
   let copies = 0;
   let timed = 0;
   let pushed = 0;
@@ -324,6 +402,30 @@ export async function earlySealItems(
     if (commit === UNKNOWN || commit === null) {
       timeUnknown.push(round);
       continue;
+    }
+    // 기한 뒤에 고치거나 지운 사본도 커밋 시각만 적고 넘기지 않게, 고친 기록부터 본다
+    const past = options.archive
+      ? await copyPast(options.archive, "main", round)
+      : null;
+    if (past === UNKNOWN || past?.partial) pastUnknown.push(round);
+    if (past && past !== UNKNOWN) {
+      if (past.edited || past.removed) edited.push(round);
+      for (const { where, date, text } of past.versions) {
+        if (date > deadline) continue;
+        const file = readSealEvidence(text);
+        if (!file) continue;
+        const reading = await readSealCopy(
+          record,
+          schedule,
+          file,
+          options.tsaAuthorities,
+        );
+        if (!reading.other) continue;
+        fails.push(
+          `${round}회: 결과 결정 전에 올린 봉인 사본의 봉인 값이 기록과 다릅니다(앵커 저장소 ${where}).`,
+        );
+        break;
+      }
     }
     if (commit.date > deadline) {
       fails.push(
@@ -353,6 +455,11 @@ export async function earlySealItems(
     detail: string,
   ): CheckItem => ({ id, label, status, detail });
 
+  const editedText =
+    edited.length > 0
+      ? [`고치거나 지운 기록이 있는 사본: ${roundList(edited)}`]
+      : [];
+
   let copyItem: CheckItem;
   if (live.length === 0)
     copyItem = item(
@@ -362,7 +469,12 @@ export async function earlySealItems(
       "정식 회차가 아직 없습니다",
     );
   else if (fails.length > 0)
-    copyItem = item("early-seal", EARLY_SEAL_LABEL, "fail", fails.join(" / "));
+    copyItem = item(
+      "early-seal",
+      EARLY_SEAL_LABEL,
+      "fail",
+      [...fails, ...editedText].join(" / "),
+    );
   else if (live.every((r) => r.void))
     copyItem = item(
       "early-seal",
@@ -375,11 +487,17 @@ export async function earlySealItems(
       "early-seal",
       EARLY_SEAL_LABEL,
       // 사본이 봉인 파일과 같은지와 제때 올랐는지 가운데 하나라도 본 회차가 없으면 이 항목을 확인한 것이 아니다
-      copies === 0 || timed === 0 ? "skip" : "pass",
+      edited.length > 0
+        ? "warn"
+        : copies === 0 || timed === 0
+          ? "skip"
+          : "pass",
       [
+        ...editedText,
         `사본 ${copies}회차 · 커밋 시각 ${timed}회차 확인${scope === "focus" ? "(검증 페이지는 고른 회차만, 전체는 터미널 검사기)" : ""}`,
         ...unknownText("사본", copyUnknown),
         ...unknownText("커밋 시각", timeUnknown),
+        ...unknownText("고치거나 지웠는지", pastUnknown),
       ].join(" / "),
     );
 
