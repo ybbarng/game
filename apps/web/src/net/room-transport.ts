@@ -153,12 +153,12 @@ export function roomTransport(
       queue.flush();
       void room.leave();
     },
-    // 연결 정보(SDP)의 인증서 지문. 브라우저는 상대 SDP의 지문과 실제 DTLS 인증서가 같은지 확인한 뒤에야
-    // 데이터를 주고받으므로, 메시지가 오가는 연결이면 이 값이 그 연결의 실제 인증서다.
+    // 이어진 연결의 정보(SDP, `current…`)에 적힌 인증서 지문. 브라우저는 상대 SDP의 지문과 실제 DTLS 인증서가 같은지
+    // 확인한 뒤에야 데이터를 주고받으므로, 메시지가 오가는 연결이면 이 값이 그 연결의 실제 인증서다.
     fingerprints: async (peerId) => {
       const pc = room.getPeers()[peerId];
-      const local = sdpFingerprint(pc?.localDescription?.sdp);
-      const remote = sdpFingerprint(pc?.remoteDescription?.sdp);
+      const local = sdpFingerprint(pc?.currentLocalDescription?.sdp);
+      const remote = sdpFingerprint(pc?.currentRemoteDescription?.sdp);
       return local && remote ? { local, remote } : null;
     },
   };

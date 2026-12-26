@@ -43,12 +43,25 @@ export interface ConnectionFingerprints {
   remote: string;
 }
 
-/** SDP의 인증서 지문(`a=fingerprint:sha-256 AB:CD:…`). 여러 줄이면 첫 줄(한 연결은 인증서 하나다) */
+/**
+ * SDP의 인증서 지문(`a=fingerprint:sha-256 AB:CD:…`). 한 연결은 인증서 하나라 여러 번 적혀 있어도 값이 같다.
+ * 지문을 적은 줄이 모두 온전하고 값이 하나일 때만 그 값이고, 아니면 읽지 못한 것(null)이다
+ */
 export function sdpFingerprint(sdp: string | undefined): string | null {
-  const match = sdp?.match(/^a=fingerprint:(\S+) ([0-9A-Fa-f:]+)\s*$/m);
-  return match
-    ? `${(match[1] as string).toLowerCase()} ${(match[2] as string).toUpperCase()}`
-    : null;
+  const found = new Set<string | null>();
+  for (const line of sdp?.split(/\r?\n/) ?? []) {
+    if (!/fingerprint:/i.test(line)) continue;
+    const match = line.match(
+      /^a=fingerprint:([\w-]+) ([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2})+)$/,
+    );
+    found.add(
+      match
+        ? `${(match[1] as string).toLowerCase()} ${(match[2] as string).toUpperCase()}`
+        : null,
+    );
+  }
+  const [only = null] = found;
+  return found.size === 1 ? only : null;
 }
 
 /**
