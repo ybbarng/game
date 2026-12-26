@@ -12,6 +12,7 @@ import {
   anchorBranch,
   anchorPath,
   type BeaconVerifier,
+  branchRef,
   decodeRecord,
   entrantId,
   findGitHubLedger,
@@ -23,6 +24,7 @@ import {
   type PublicLedger,
   parseAnchorFile,
   parseGenesisAnchorFile,
+  rawUrl,
   recordHash,
   STARDRAW_ANCHOR_REPO,
   sealDigest,
@@ -134,7 +136,7 @@ async function resolveSource(o: RestoreOptions): Promise<Source> {
       dir: null,
       anchored: async (ledger, branch, round) => {
         const res = await fetchFn(
-          `https://raw.githubusercontent.com/${repo}/${branch}/${anchorPath(ledger, round)}`,
+          rawUrl(repo, branchRef(branch), anchorPath(ledger, round)),
           { cache: "no-store" },
         );
         if (res.status === 404) return false;
@@ -261,10 +263,9 @@ async function lastAnchor(
     fetch: fetchFn,
   });
   const path = anchorPath(ledger, head.rounds);
-  const res = await fetchFn(
-    `https://raw.githubusercontent.com/${repo}/${branch}/${path}`,
-    { cache: "no-store" },
-  );
+  const res = await fetchFn(rawUrl(repo, branchRef(branch), path), {
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
   const anchor = parseAnchorFile(await res.text());
   if (!anchor) throw new Error(`${path}의 모양이 맞지 않는다`);

@@ -152,7 +152,7 @@ const checkLedger = async (rig: Rig, gh: FakeGitHub) => {
   ) => {
     const url = String(input);
     const raw =
-      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(
+      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/refs\/heads\/([^/]+)\/(.+)$/.exec(
         url,
       );
     if (raw) {
@@ -753,7 +753,7 @@ describe("시험 회차: 백업에서 되살린 서버", () => {
       renameSync(join(backup, name), join(aside, name));
     const raw = (async (input: string | URL | Request) => {
       const [, branch, path] =
-        /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(
+        /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/refs\/heads\/([^/]+)\/(.+)$/.exec(
           String(input),
         ) ?? [];
       const text = gh.text(branch as string, path as string);

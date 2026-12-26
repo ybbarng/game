@@ -566,7 +566,8 @@ describe("봉인 시각 증명(공개 시각 인증 토큰)", () => {
 });
 
 describe("앵커 저장소(GitHub raw)", () => {
-  const RAW = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger";
+  const RAW =
+    "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/refs/heads";
   const withAnchor = (genesis: Schedule, recordFile?: string) =>
     files((f) => {
       f[`${RAW}/main/genesis.txt`] = genesisAnchorFile(genesis);
@@ -663,7 +664,8 @@ describe("앵커 저장소(GitHub raw)", () => {
 });
 
 describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
-  const RAW = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger";
+  const RAW =
+    "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/refs/heads";
   const GENESIS_URL = `${RAW}/main/genesis.txt`;
   const ROUND_URL = `${RAW}/trial/${anchorPath(ledgerId(SCHEDULE), 1)}`;
   const down = () => Promise.reject(new TypeError("fetch failed"));
@@ -1396,9 +1398,10 @@ describe("무효 회차를 결과보다 먼저 정하기(docs/36 11-20, 보안 �
         });
         return items.find((i) => i.id === "void-rounds");
       };
-      const raw = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger";
+      const raw =
+        "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/refs/heads";
       // 정식 회차만 묻는 커밋 시각
-      const commits = `https://api.github.com/repos/ybbarng/stardraw-ledger/commits?sha=main&path=${encodeURIComponent(path)}&per_page=100`;
+      const commits = `https://api.github.com/repos/ybbarng/stardraw-ledger/commits?sha=refs/heads/main&path=${encodeURIComponent(path)}&per_page=100`;
       const publish = (copy: unknown, committedAt: number) => {
         const date = new Date(committedAt * 1000).toISOString();
         return voidItem({

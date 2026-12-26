@@ -618,7 +618,7 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
   const api = `https://api.github.com/repos/${REPO}`;
   const treeUrl = `${api}/git/trees/${encodeURIComponent(`refs/heads/trial:ledgers/${id}/early-seals`)}`;
   const historyUrl = (branch: string, round: number) =>
-    `${api}/commits?sha=${branch}&path=${encodeURIComponent(earlySealPath(id, round))}&per_page=${HISTORY_PAGE}`;
+    `${api}/commits?sha=refs/heads/${branch}&path=${encodeURIComponent(earlySealPath(id, round))}&per_page=${HISTORY_PAGE}`;
   const anchorsUrl = (branch: string) =>
     `${api}/git/trees/${encodeURIComponent(`refs/heads/${branch}:ledgers/${id}`)}`;
   const server = (pages: Record<string, unknown>) => {
@@ -709,7 +709,7 @@ describe("GitHub에서 목록과 커밋 기록 받기", () => {
     );
     const bytes = new Uint8Array([0xef, 0xbb, 0xbf, 0x7b, 0x7d]);
     const { fetchFn } = server({
-      [`https://raw.githubusercontent.com/${REPO}/trial/${earlySealPath(id, 1)}`]:
+      [`https://raw.githubusercontent.com/${REPO}/refs/heads/trial/${earlySealPath(id, 1)}`]:
         bytes,
     });
     const copy = await archiveOf(fetchFn).read("trial", 1);

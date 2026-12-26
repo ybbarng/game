@@ -602,6 +602,14 @@ export class FakeGitHub {
     return createHash("sha1").update(JSON.stringify(sorted)).digest("hex");
   }
 
+  /** 물음에 적힌 브랜치. 전체 이름으로 묻지 않으면 실패한다 */
+  private branchIn(url: URL, name: string): string {
+    const ref = url.searchParams.get(name) ?? "";
+    const branch = /^refs\/heads\/(.+)$/.exec(ref)?.[1];
+    if (!branch) throw new Error(`브랜치의 전체 이름이 아니다: ${url}`);
+    return branch;
+  }
+
   /** 브랜치 이름이나 커밋 sha로 그때의 파일들 */
   private filesOf(ref: string): Map<string, string> | undefined {
     const c = this.commitsBySha.get(this.refs.get(ref) ?? ref);
@@ -691,9 +699,7 @@ export class FakeGitHub {
         );
         return json({}, 201);
       }
-      const text = this.filesOf(url.searchParams.get("ref") ?? "main")?.get(
-        path,
-      );
+      const text = this.filesOf(this.branchIn(url, "ref"))?.get(path);
       return text === undefined
         ? json({ message: "Not Found" }, 404)
         : json({ content: Buffer.from(text).toString("base64") });
@@ -702,7 +708,7 @@ export class FakeGitHub {
       // 그 경로를 바꾼 커밋(최근부터, 첫 부모를 따라)
       const path = url.searchParams.get("path") ?? "";
       const out: unknown[] = [];
-      let sha = this.refs.get(url.searchParams.get("sha") ?? "main");
+      let sha = this.refs.get(this.branchIn(url, "sha"));
       while (sha) {
         const c = this.commitsBySha.get(sha);
         if (!c) break;

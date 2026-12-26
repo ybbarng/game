@@ -1,4 +1,4 @@
-import { anchorPath, earlySealPath } from "./anchor";
+import { anchorPath, branchRef, earlySealPath, rawUrl } from "./anchor";
 import { drandRoundForClose, drandTime } from "./drand";
 import type { CheckItem, CheckStatus, PublicSealFile } from "./public-ledger";
 import type { RoundRecord } from "./record";
@@ -107,7 +107,11 @@ const REWRITE_TYPES = ["force_push", "branch_deletion"] as const;
  * 서브모듈(160000)의 해시는 저장소에 없는 것도 적을 수 있고, 심볼릭 링크(120000)의 해시는 가리키는 경로의 것이다
  */
 const FILE_MODES = new Set(["100644", "100755"]);
-const WATCHED_REFS = ["refs/heads/main", "refs/heads/trial"];
+const COPY_BRANCHES: readonly string[] = [
+  "main",
+  "trial",
+] satisfies CopyBranch[];
+const WATCHED_REFS = COPY_BRANCHES.map(branchRef);
 
 const seconds = (iso: unknown) =>
   typeof iso === "string" && Number.isFinite(Date.parse(iso))
@@ -172,12 +176,9 @@ export function githubWitness(
 
   const at = (ref: string, round: number) =>
     `${ref}/${earlySealPath(opts.ledger, round)}`;
-  const read = remembered<CopyText | null>(async (path) => {
+  const readUrl = remembered<CopyText | null>(async (url) => {
     try {
-      const res = await opts.rawFetch(
-        `https://raw.githubusercontent.com/${opts.repo}/${path}`,
-        { cache: "no-store" },
-      );
+      const res = await opts.rawFetch(url, { cache: "no-store" });
       if (res.status === 404) return null;
       if (!res.ok) return UNKNOWN;
       // 해시는 받은 바이트로 센다. 글로 읽었다가 다시 쓰면 달라질 수 있다
@@ -190,6 +191,15 @@ export function githubWitness(
       return UNKNOWN;
     }
   });
+  /** `ref`는 브랜치 이름이나 커밋 sha */
+  const read = (ref: string, round: number) =>
+    readUrl(
+      rawUrl(
+        opts.repo,
+        COPY_BRANCHES.includes(ref) ? branchRef(ref) : ref,
+        earlySealPath(opts.ledger, round),
+      ),
+    );
   const history = remembered<EarlySealCommit[]>(async (query) => {
     const res = await call(`/commits?${query}&per_page=${HISTORY_PAGE}`);
     if (res === UNKNOWN) return UNKNOWN;
@@ -211,19 +221,16 @@ export function githubWitness(
   });
   const historyOf = (branch: CopyBranch, round: number) =>
     history(
-      `sha=${branch}&path=${encodeURIComponent(earlySealPath(opts.ledger, round))}`,
+      `sha=${branchRef(branch)}&path=${encodeURIComponent(earlySealPath(opts.ledger, round))}`,
     );
-  /**
-   * `path`가 든 폴더에 지금 있는 파일의 이름 → git 해시.
-   * 브랜치는 전체 이름으로 묻는다. 짧은 이름이면 같은 이름의 태그가 있을 때 그것을 볼 수 있다
-   */
+  /** `path`가 든 폴더에 지금 있는 파일의 이름 → git 해시 */
   const folderOf = async (
     branch: string,
     path: string,
   ): Promise<Map<string, string> | Unknown> => {
     const folder = path.replace(/\/[^/]*$/, "");
     const res = await call(
-      `/git/trees/${encodeURIComponent(`refs/heads/${branch}:${folder}`)}`,
+      `/git/trees/${encodeURIComponent(`${branchRef(branch)}:${folder}`)}`,
       true,
     );
     if (res === UNKNOWN) return UNKNOWN;
@@ -259,7 +266,8 @@ export function githubWitness(
 
   // main 활동 기록(최근부터 쪽마다 100줄). 여러 회차가 같은 목록을 나눠 쓴다
   const activity: RepoActivity[] = [];
-  let nextPage: string | null = "/activity?ref=refs/heads/main&per_page=100";
+  let nextPage: string | null =
+    `/activity?ref=${branchRef("main")}&per_page=100`;
   let activityWhole = true;
   /** 읽은 줄과, 받은 줄을 모두 읽었는지(`whole`). 읽지 못한 줄이 있으면 찾는 기록이 없다고 말할 수 없다 */
   const parse = (rows: unknown): { rows: RepoActivity[]; whole: boolean } => {
@@ -331,7 +339,7 @@ export function githubWitness(
   return {
     where: (round) => at("main", round),
     async copy(round) {
-      const got = await read(at("main", round));
+      const got = await read("main", round);
       return got === UNKNOWN || got === null ? got : got.text;
     },
     async commit(round) {
@@ -344,7 +352,7 @@ export function githubWitness(
       return folderOf(branch, anchorPath(opts.ledger, 1));
     },
     history: historyOf,
-    read: (ref, round) => read(at(ref, round)),
+    read,
     at,
     async pushedAt(commit) {
       for (;;) {

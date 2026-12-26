@@ -188,7 +188,7 @@ describe("관측 전 사본도 받아 두기(docs/36 11-51)", () => {
         return Response.json({ sealed: 2 });
       if (url.endsWith("/ledger/seals/000002.json"))
         return new Response(seal(2, "bb"));
-      const prefix = `https://raw.githubusercontent.com/${REPO}/main/`;
+      const prefix = `https://raw.githubusercontent.com/${REPO}/refs/heads/main/`;
       const text = url.startsWith(prefix)
         ? copies.get(url.slice(prefix.length))
         : undefined;

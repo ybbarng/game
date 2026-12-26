@@ -781,7 +781,7 @@ describe("GitHub 증인(githubWitness)", () => {
     },
     "/activity?activity_type=branch_deletion&per_page=100": { body: [] },
   };
-  const commitPath = `/commits?sha=main&path=${encodeURIComponent(earlySealPath(LEDGER, 7))}&per_page=100`;
+  const commitPath = `/commits?sha=refs/heads/main&path=${encodeURIComponent(earlySealPath(LEDGER, 7))}&per_page=100`;
   pages[commitPath] = {
     body: [
       { sha: "a1", commit: { committer: { date: "2026-11-03T09:00:03Z" } } },
@@ -795,7 +795,7 @@ describe("GitHub 증인(githubWitness)", () => {
     calls.push(url);
     auth.push(new Headers(init?.headers).get("authorization"));
     if (url.startsWith("https://raw.githubusercontent.com/"))
-      return url.endsWith(earlySealPath(LEDGER, 7))
+      return url.endsWith(`/refs/heads/main/${earlySealPath(LEDGER, 7)}`)
         ? new Response("사본")
         : new Response("404", { status: 404 });
     const key = url.replace(`https://api.github.com/repos/${REPO}`, "");

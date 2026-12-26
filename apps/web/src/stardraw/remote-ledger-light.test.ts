@@ -110,7 +110,7 @@ const pad = (n: number) => String(n).padStart(6, "0");
 function world(clock: ManualClock) {
   const l = ledger3();
   const files: Record<string, unknown> = {
-    [`${RAW}/main/genesis.txt`]: genesisAnchorFile(SCHEDULE),
+    [`${RAW}/refs/heads/main/genesis.txt`]: genesisAnchorFile(SCHEDULE),
   };
   for (const base of [SERVER, githubLedgerBase(REPO, "trial", ID)]) {
     files[`${base}/ledger/genesis.json`] = { v: 1, schedule: SCHEDULE };
