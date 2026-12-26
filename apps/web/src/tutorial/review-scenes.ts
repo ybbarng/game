@@ -70,11 +70,20 @@ export const EXAMPLE_ROUND: RoundScene = {
   round: 1075,
   moves: [
     { kind: "bid", chose: "pass", goal: "H13", bid: -31, pass: -4 },
-    { kind: "play", turn: 1, values: { D7: -1, DQ: -8 } },
+    { kind: "play", turn: 1, values: { D7: -1, DQ: -10 } },
     {
       kind: "play",
       turn: 3,
-      values: { H2: 5, S3: 3, H5: 3, H4: 3, S9: 1, HJ: -1, HK: -2, DQ: -9 },
+      values: {
+        H2: -8,
+        H5: -9,
+        H4: -9,
+        S9: -10,
+        S3: -11,
+        HJ: -14,
+        HK: -15,
+        DQ: -21,
+      },
     },
     {
       kind: "play",
@@ -91,7 +100,7 @@ export const EXAMPLE_ROUND: RoundScene = {
 /** 평균 돈의 뜻을 묻는 문제 */
 export const MEANING_SCENE: ReviewScene<PlayMove> = {
   round: 1014,
-  move: { kind: "play", turn: 8, values: { D3: -57, D5: -56, DQ: -62 } },
+  move: { kind: "play", turn: 8, values: { D3: -64, D5: -63, DQ: -69 } },
   end: { won: true, side: "야당", money: -140 },
 };
 
@@ -112,7 +121,7 @@ export const GRADE_SCENES: {
     },
     {
       round: 1042,
-      move: { kind: "play", turn: 8, values: { S6: -18, CQ: -7, S5: -18 } },
+      move: { kind: "play", turn: 8, values: { S6: 20, CQ: 28, S5: 20 } },
       end: { won: false, side: "주공", money: -20 },
     },
     {
@@ -157,9 +166,9 @@ export const LUCK_SCENES: readonly ReviewScene<PlayMove>[] = [
     end: { won: true, side: "프렌드", money: 20 },
   },
   {
-    round: 1264,
-    move: { kind: "play", turn: 7, values: { D8: 2, H9: 44, HJ: -4, HK: -4 } },
-    end: { won: true, side: "주공", money: 80 },
+    round: 1472,
+    move: { kind: "play", turn: 4, values: { C9: 53, SA: 83, CQ: 28 } },
+    end: { won: true, side: "주공", money: 40 },
   },
   {
     round: 1085,
@@ -194,78 +203,77 @@ export const FIRST_SCENES: readonly RoundScene[] = [
     end: { won: true, side: "프렌드", money: 40 },
   },
   {
-    round: 1008,
+    round: 4023,
     moves: [
-      { kind: "play", turn: 1, values: { CA: 62, C10: 63, D6: 58, DA: 55 } },
       {
         kind: "play",
         turn: 3,
         values: {
-          SA: 68,
-          C10: 103,
-          S6: 81,
-          DA: 70,
-          SJ: 68,
-          SK: 68,
-          SQ: 68,
-          D6: 68,
+          D2: -14,
+          H8: -13,
+          S5: -14,
+          H3: -14,
+          S3: -14,
+          D9: -18,
+          SK: -22,
+          DA: -28,
+        },
+      },
+      { kind: "play", turn: 5, values: { D9: -34, DA: -19 } },
+      { kind: "play", turn: 6, values: { S3: -36, SK: -28, S5: -36 } },
+      { kind: "play", turn: 7, values: { SK: -8, S5: -3, H8: -10, DA: -10 } },
+    ],
+    end: { won: true, side: "야당", money: -30 },
+  },
+  {
+    round: 2553,
+    moves: [
+      {
+        kind: "play",
+        turn: 3,
+        values: {
+          CK: 8,
+          C8: 14,
+          C5: 11,
+          H7: 9,
+          D10: 8,
+          SA: 7,
+          DK: 7,
+          CJ: -1,
         },
       },
       {
         kind: "play",
         turn: 4,
-        values: { SK: 71, C10: 86, SJ: 71, SQ: 71, S6: 67, D6: 63, DA: 61 },
+        values: { CJ: 12, SA: 17, C8: 16, H7: 14, C5: 13, D10: 10, DK: 3 },
       },
-      { kind: "play", turn: 7, values: { D6: 61, S6: 77, C10: 61, DA: 52 } },
+      { kind: "play", turn: 8, values: { C5: -57, D10: -34, DK: -77 } },
+      { kind: "play", turn: 9, values: { D10: -54, DK: 9 } },
     ],
-    end: { won: true, side: "주공", money: 120 },
-  },
-  {
-    round: 1683,
-    moves: [
-      {
-        kind: "play",
-        turn: 1,
-        values: { DA: 10, DK: 12, C7: 11, C4: 10, SA: 6, D9: -6 },
-      },
-      {
-        kind: "play",
-        turn: 2,
-        values: {
-          HA: 8,
-          C7: 13,
-          C4: 11,
-          H2: 8,
-          HK: 8,
-          H8: 8,
-          DK: -2,
-          D9: -4,
-          SA: -5,
-        },
-      },
-      { kind: "play", turn: 7, values: { C7: 28, SA: 40 } },
-      { kind: "play", turn: 9, values: { D9: 12, DK: 34 } },
-    ],
-    end: { won: false, side: "주공", money: -20 },
+    end: { won: false, side: "주공", money: -100 },
   },
 ];
 
 /** 순서가 바뀌기 쉬운 두 카드를 묻는 문제 */
 export const CLOSE_SCENES: readonly ReviewScene<PlayMove>[] = [
   {
-    round: 1237,
-    move: { kind: "play", turn: 8, values: { C8: 67, HJ: 12, HK: 12 } },
+    round: 1048,
+    move: {
+      kind: "play",
+      turn: 1,
+      values: { DA: 52, HQ: 18, D10: 13, DJ: 13 },
+    },
     end: { won: true, side: "주공", money: 100 },
   },
   {
-    round: 1053,
-    move: { kind: "play", turn: 3, values: { HA: 3, H6: -5, H10: -9 } },
-    end: { won: false, side: "야당", money: 10 },
+    round: 1057,
+    move: { kind: "play", turn: 5, values: { SA: 1, S6: -10, S7: -10 } },
+    end: { won: true, side: "야당", money: 0 },
   },
   {
-    round: 1015,
-    move: { kind: "play", turn: 1, values: { S10: 33, SQ: 32, S7: 27 } },
-    end: { won: false, side: "야당", money: 20 },
+    round: 1054,
+    move: { kind: "play", turn: 1, values: { H2: -2, H7: -3, HQ: -10 } },
+    end: { won: true, side: "야당", money: -40 },
   },
 ];
 
@@ -273,8 +281,8 @@ export const CLOSE_SCENES: readonly ReviewScene<PlayMove>[] = [
 export const AGAIN_SCENE: ReviewScene<PlayMove> & {
   again: Record<string, number>;
 } = {
-  round: 1642,
-  move: { kind: "play", turn: 5, values: { HA: -13, HJ: -10, H8: -14 } },
-  end: { won: true, side: "야당", money: -140 },
-  again: { HA: -6, HJ: -8, H8: -9 },
+  round: 1893,
+  move: { kind: "play", turn: 1, values: { C3: -33, C8: -29, CJ: -31 } },
+  end: { won: true, side: "프렌드", money: 20 },
+  again: { C3: -24, C8: -25, CJ: -26 },
 };
