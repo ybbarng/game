@@ -223,6 +223,10 @@ describe("공개 시각 인증(가짜 기관)", () => {
     now += 15_000;
     expect(await log.log(digest)).toBeNull();
     expect(asked.slice(2)).toEqual([b.authority.url]);
+    // 앞 회차가 밀려 다른 봉인 값을 번갈아 물어도 받아 둔 a 토큰은 잊지 않는다
+    expect(await log.log(new Uint8Array(32).fill(8))).toBeNull();
+    asked.pop();
+    asked.pop();
     // 기한 직전: 한 곳(a)으로 봉인한다
     const last = (await log.log(digest, { lastChance: true })) as LogResult;
     expect((last.proof as TsaProof).tokens.map((k) => k.tsa)).toEqual([
@@ -239,6 +243,38 @@ describe("공개 시각 인증(가짜 기관)", () => {
     );
     a.status = 503;
     expect(await none.log(digest, { lastChance: true })).toBeNull();
+  });
+
+  it("받아 둔 증명은 모든 토큰이 이 봉인 값에 맞고 적힌 봉인 시각이 가장 이른 토큰과 같을 때만 쓸 수 있다", async () => {
+    const t = 1793324472;
+    const a = new FakeTsa("tsa-a", () => t);
+    const b = new FakeTsa("tsa-b", () => t + 1);
+    const digest = new Uint8Array(32).fill(7);
+    const log = new TsaRootLog(authorities(a, b), 2, fetchBy(a, b));
+    const got = (await log.log(digest)) as LogResult;
+    const { tokens } = got.proof as TsaProof;
+    const withTokens = (list: unknown): LogResult => ({
+      loggedAt: t,
+      proof: { kind: "tsa", tokens: list },
+    });
+    expect(await log.verify(digest, got)).toBe(true);
+    // 기한이 다 돼 한 곳으로 봉인한 것도 검사기가 유효로 보는 증명이다
+    expect(await log.verify(digest, withTokens(tokens.slice(0, 1)))).toBe(true);
+
+    const other = (await log.log(new Uint8Array(32).fill(8))) as LogResult;
+    const mixed = [tokens[0], (other.proof as TsaProof).tokens[1]];
+    for (const [why, result] of [
+      ["다른 봉인 값의 토큰", other],
+      ["틀린 토큰이 섞임", withTokens(mixed)],
+      ["읽을 수 없는 토큰", withTokens([{ ...tokens[0], token: "%" }])],
+      ["토큰 없음", withTokens([])],
+      ["봉인 시각이 다름", { ...got, loggedAt: t + 1 }],
+      ["증명 없음", { loggedAt: t, proof: null }],
+      ["다른 증명", { loggedAt: t, proof: { kind: "local", tokens } }],
+    ] as [string, LogResult][])
+      expect(await log.verify(digest, result), why).toBe(false);
+    const alone = new TsaRootLog([a.authority], 1, fetchBy(a));
+    expect(await alone.verify(digest, got), "믿지 않는 기관").toBe(false);
   });
 
   it("기한(마감 3분 뒤)까지 못 받으면 무효로 닫고, drand보다 늦은 시각이면 무효다", async () => {
@@ -281,6 +317,7 @@ describe("Rekor 투명성 로그(꺼 둔 선택지, 가짜 Rekor)", () => {
               digest,
             );
           },
+          verify: async () => false,
         };
       },
     });
@@ -323,7 +360,13 @@ describe("Rekor 투명성 로그(꺼 둔 선택지, 가짜 Rekor)", () => {
     rekor.tamperSet = true;
     expect(await log.log(digest)).toBeNull();
     rekor.tamperSet = false;
-    expect((await log.log(digest))?.loggedAt).toBe(1);
+    const got = (await log.log(digest)) as LogResult;
+    expect(got.loggedAt).toBe(1);
+    // 전에 받아 둔 증명을 다시 볼 때도 같은 규칙이다
+    expect(await log.verify(digest, got)).toBe(true);
+    expect(await log.verify(new Uint8Array(32).fill(8), got)).toBe(false);
+    expect(await log.verify(digest, { ...got, loggedAt: 2 })).toBe(false);
+    expect(await log.verify(digest, { loggedAt: 1, proof: null })).toBe(false);
   });
 
   it("공개 열쇠를 고정해 두지 않은 주소는 쓰지 않는다", async () => {
