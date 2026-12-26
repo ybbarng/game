@@ -118,6 +118,9 @@ export class SwitchLog implements RootLog {
   async log(digest: Uint8Array): Promise<LogResult | null> {
     return this.failing ? null : this.inner.log(digest);
   }
+  verify(digest: Uint8Array, result: LogResult): Promise<boolean> {
+    return this.inner.verify(digest, result);
+  }
 }
 
 /** 회차 k에 나올 당첨 번호(가짜 drand라 미리 안다) */

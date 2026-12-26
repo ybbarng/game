@@ -11,12 +11,14 @@ import {
   genesisAnchorCommitMessage,
   genesisAnchorFile,
   hashedRekordRequest,
+  type RekorEntryProof,
   type RekorLog,
   rekorLogFor,
   rekorProofFromResponse,
   type Schedule,
   type Signer,
   sealImprint,
+  TSA_AUTHORITIES,
   type TsaAuthority,
   type TsaProof,
   timestampRequest,
@@ -25,6 +27,7 @@ import {
   verifyQuicknetBeacon,
   verifyRekorEntry,
   verifyTimestampToken,
+  verifyTsaProof,
 } from "@game/stardraw-core";
 
 /**
@@ -74,6 +77,8 @@ export interface RootLog {
     digest: Uint8Array,
     options?: { lastChance?: boolean },
   ): Promise<LogResult | null>;
+  /** 전에 받아 둔 증명이 이 봉인 값의 것이고, 적힌 시각까지 검사기의 유효 회차 기준을 지키는지 */
+  verify(digest: Uint8Array, result: LogResult): Promise<boolean>;
 }
 
 /** 가짜 로그: 지금 시각을 적는다(시험·로컬 개발). 시각 증명이 없다는 것을 장부에 남긴다 */
@@ -84,6 +89,10 @@ export class LocalRootLog implements RootLog {
       loggedAt: this.nowSeconds(),
       proof: { kind: "local", digest: toHex(digest) },
     };
+  }
+  async verify(digest: Uint8Array, { proof }: LogResult): Promise<boolean> {
+    const local = proof as { kind?: string; digest?: string } | null;
+    return local?.kind === "local" && local.digest === toHex(digest);
   }
 }
 
@@ -132,11 +141,7 @@ export class RekorRootLog implements RootLog {
         this.warn("Rekor 응답 모양이 틀리다");
         return null;
       }
-      const check = await verifyRekorEntry(proof, {
-        digest,
-        serverPublicKey: this.signer.publicKey,
-        logs: [this.rekor],
-      });
+      const check = await this.check(digest, proof);
       if (!check.ok) {
         this.warn(`Rekor 응답 확인 실패: ${check.problems.join(", ")}`);
         return null;
@@ -147,7 +152,30 @@ export class RekorRootLog implements RootLog {
       return null;
     }
   }
+
+  async verify(digest: Uint8Array, result: LogResult): Promise<boolean> {
+    try {
+      const proof = result.proof as RekorEntryProof;
+      return (
+        proof.integratedTime === result.loggedAt &&
+        (await this.check(digest, proof)).ok
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  private check(digest: Uint8Array, proof: RekorEntryProof) {
+    return verifyRekorEntry(proof, {
+      digest,
+      serverPublicKey: this.signer.publicKey,
+      logs: [this.rekor],
+    });
+  }
 }
+
+/** 받은 토큰을 들고 있는 시간(ms): 봉인 기한(3분)보다 넉넉하면 된다 */
+const FORGET_MS = 600_000;
 
 /**
  * 공개 시각 인증 기관(RFC 3161) 여러 곳: SHA-256(봉인 값)을 동시에 보내 토큰을 받는다(docs/36 8-1 O1, 11-1).
@@ -187,8 +215,11 @@ export class TsaRootLog implements RootLog {
     options: { lastChance?: boolean } = {},
   ): Promise<LogResult | null> {
     const key = toHex(digest);
-    // 지난 봉인 값은 잊는다(같은 때 봉인하는 회차는 하나뿐이다)
-    for (const k of this.pending.keys()) if (k !== key) this.pending.delete(k);
+    const now = this.nowMs();
+    // 묻지 않은 지 오래된 봉인 값은 잊는다(앞 회차가 밀리면 두 회차를 번갈아 묻는다)
+    for (const [k, { asked }] of this.pending)
+      if (k !== key && now - Math.max(...asked.values()) >= FORGET_MS)
+        this.pending.delete(k);
     let state = this.pending.get(key);
     if (!state) {
       state = { got: new Map(), asked: new Map() };
@@ -196,7 +227,6 @@ export class TsaRootLog implements RootLog {
     }
     const imprint = sealImprint(digest);
     const request = timestampRequest(imprint);
-    const now = this.nowMs();
     const due = this.authorities.filter(
       (a) =>
         !state.got.has(a.name) &&
@@ -231,6 +261,21 @@ export class TsaRootLog implements RootLog {
       })),
     };
     return { loggedAt: Math.min(...got.map((t) => t.genTime)), proof };
+  }
+
+  /** 기관 수는 지금 묻는 수(minValid)가 아니라 검사기가 유효 회차에 요구하는 수로 본다(기한이 다 돼 한 곳으로 봉인했을 수 있다) */
+  async verify(digest: Uint8Array, result: LogResult): Promise<boolean> {
+    const proof = result.proof as TsaProof | null;
+    if (proof?.kind !== "tsa") return false;
+    try {
+      const check = await verifyTsaProof(proof, {
+        digest,
+        authorities: [...TSA_AUTHORITIES, ...this.authorities],
+      });
+      return check.ok && check.loggedAt === result.loggedAt;
+    } catch {
+      return false;
+    }
   }
 
   private async ask(
@@ -280,6 +325,15 @@ export interface RepoFile {
   text: string;
 }
 
+/** 올리려는 관측 전 사본과 다른 내용의 사본이 먼저 있다 */
+export class EarlySealExists extends Error {
+  constructor(branch: string, path: string) {
+    super(
+      `결과 결정 전 봉인 사본이 이미 다른 내용으로 있다: ${branch}/${path}`,
+    );
+  }
+}
+
 export interface Anchor {
   /**
    * 회차 기록 해시를 바깥에 남긴다(브랜치는 회차의 단계로: 시험 trial, 정식 main).
@@ -300,8 +354,8 @@ export interface Anchor {
     message: string,
   ): Promise<void>;
   /**
-   * 추첨 전 봉인 사본(docs/36 11-20)을 커밋 하나로 올린다. 같은 내용이 이미 있으면 그대로, 다른 내용이 있으면 던진다
-   * (한 번 올린 추첨 전 사본은 고치지 않는다)
+   * 추첨 전 봉인 사본(docs/36 11-20)을 커밋 하나로 올린다. 같은 내용이 이미 있으면 그대로, 다른 내용이 있으면
+   * `EarlySealExists`를 던진다(한 번 올린 추첨 전 사본은 고치지 않는다)
    */
   earlySeal(branch: string, file: RepoFile, message: string): Promise<void>;
   /**
@@ -312,6 +366,8 @@ export interface Anchor {
     branch: string,
     path: string,
   ): Promise<{ text: string; commitDate: number | null } | null>;
+  /** 관측 전 사본의 글만 읽는다(요청 한 번, docs/36 11-79). 없으면 null, 읽지 못하면 던진다 */
+  earlySealText(branch: string, path: string): Promise<string | null>;
 }
 
 export const noAnchor: Anchor = {
@@ -320,6 +376,7 @@ export const noAnchor: Anchor = {
   mirror: async () => undefined,
   earlySeal: async () => undefined,
   earlySealStatus: async () => null,
+  earlySealText: async () => null,
 };
 
 /**
@@ -393,11 +450,13 @@ export class GitHubAnchor implements Anchor {
     const existing = await this.getText(file.path, branch);
     if (existing !== null) {
       if (existing === file.text) return;
-      throw new Error(
-        `결과 결정 전 봉인 사본이 이미 다른 내용으로 있다: ${branch}/${file.path}`,
-      );
+      throw new EarlySealExists(branch, file.path);
     }
     await this.commit(branch, [file], message);
+  }
+
+  earlySealText(branch: string, path: string): Promise<string | null> {
+    return this.getText(path, branch);
   }
 
   async earlySealStatus(
