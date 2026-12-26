@@ -154,7 +154,7 @@ describe("「빅장 길을 막고 외통하기」", () => {
   );
 
   it.each(named(behind))(
-    "%s: 빅장을 모르면 외통으로 보이는 첫 수가 셋 넘게 있는데, 정답 말고는 한이 빅장으로 이긴다",
+    "%s: 빅장을 모르면 외통으로 보이는 첫 수가 셋 이상 있는데, 정답 말고는 한이 빅장으로 이긴다",
     (_id, { p, board, answer }) => {
       const looks = looksLikeMate(board);
       expect(looks.length).toBeGreaterThanOrEqual(3);
@@ -196,7 +196,7 @@ describe("빅장을 막은 까닭", () => {
     ]);
     expect(of(facing, "facing-2")[0]).toMatch(/^마를 66으로 옮겨 두 궁이/);
     expect(of(behind, "mate-behind-2")).toEqual([
-      "차를 34로 옮겨 25·35를 지켰어요. 한의 궁이 그리로 가서 빅장을 부를 수 없어요.",
+      "차를 34로 옮겨 25·35를 지켰어요. 한의 궁이 그리로 가면 잡히니, 가서 빅장을 부를 수 없어요.",
     ]);
   });
 

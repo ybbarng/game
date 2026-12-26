@@ -5,7 +5,10 @@ import {
   longestDefense,
 } from "@game/janggi-ai/endgame-table";
 import {
+  applyMove,
   createJanggiScenario,
+  isCheckmate,
+  legalMoves,
   type Piece,
   pointName,
   step,
@@ -1171,6 +1174,107 @@ test(
     await page.screenshot({ path: info.outputPath("janggi-rooks.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
     await expect(rooks.getByText(`2/${total}`)).toBeVisible();
+  },
+);
+
+/** 화면의 판에서 바로 외통이 되는 내 수(한이 어떻게 받았는지는 컴퓨터가 고른다) */
+async function mateOnScreen(page: Page) {
+  const seen = await page
+    .locator("[data-point][data-piece]")
+    .evaluateAll((all) =>
+      all.map((el) => [
+        el.getAttribute("data-point") as string,
+        el.getAttribute("data-piece") as string,
+      ]),
+    );
+  const { board: now } = createJanggiScenario({
+    pieces: Object.fromEntries(seen) as Record<string, Piece>,
+    me: "c",
+  });
+  const mate = legalMoves(now, "c", false).find((m) =>
+    isCheckmate(applyMove(now, m), "h"),
+  );
+  if (!mate) throw new Error("외통이 되는 수가 없다");
+  return { from: pointName(mate.from), to: pointName(mate.to) };
+}
+
+test(
+  "장기 배우기: 「이 기물로 외통할 수 있나」 단원을 끝까지 풀고, 수 배우기에서 빅장을 부르거나 피하고 뒤진 판을 외통한다",
+  { tag: NO_PHONE_LANDSCAPE },
+  async ({ page }, info) => {
+    const touch = info.project.name.startsWith("phone");
+    const status = page.getByRole("status");
+    const shot = (name: string) =>
+      page.screenshot({
+        path: info.outputPath(`janggi-bikjang-${name}.png`),
+        fullPage: true,
+      });
+    await page.clock.install();
+    await openLesson(page, /이 기물로 외통할 수 있나/);
+    await shot("material-one");
+    await next(page);
+    await shot("material-pair");
+    await next(page);
+    await page.getByRole("button", { name: "사", exact: true }).click();
+    await shot("material-quiz");
+    await next(page);
+    await page.getByRole("button", { name: "포", exact: true }).click();
+    await next(page);
+    await page.getByRole("button", { name: "궁을 옮겨 빅장을 부른다" }).click();
+    await next(page);
+    await shot("material-next");
+    await next(page);
+    await expect(page.getByText("단원 완료!")).toBeVisible();
+
+    await page.goto("/janggi");
+    await page.getByRole("button", { name: /장기 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    const facing = page.getByRole("region", { name: "빅장, 부를까 피할까" });
+    const total = puzzleCount("빅장, 부를까 피할까");
+    await facing.scrollIntoViewIfNeeded();
+    await shot("list");
+    await facing.getByRole("button", { name: "풀기 시작" }).click();
+
+    // 1번: 초가 앞서니 궁을 95로 옮겨 빅장을 부른다
+    await tapPoint(page, "94", touch);
+    await tapPoint(page, "95", touch);
+    await expect(status).toHaveText("잘 골랐어요!");
+    await expect(page.getByText(/판이 점수로 끝나 초가 이겨요/)).toBeVisible();
+    await shot("lead");
+
+    // 2번: 덤까지 세면 초가 뒤진다. 빅장을 부르는 수(86 → 85)는 틀리고, 마를 66으로 옮겨 막으면 맞는다
+    await page.getByRole("button", { name: "다음 문제" }).click();
+    await tapPoint(page, "86", touch);
+    await tapPoint(page, "85", touch);
+    await expect(status).toHaveText("이 판에 맞는 수가 아니에요.");
+    await shot("wrong");
+    await page.getByRole("button", { name: "다시 하기" }).click();
+    await tapPoint(page, "74", touch);
+    await tapPoint(page, "66", touch);
+    await expect(status).toHaveText("잘 골랐어요!");
+    await expect(
+      page.getByText("덤을 빼고 세면 초가 앞선 것으로 잘못 봐요."),
+    ).toBeVisible();
+    await shot("behind");
+    await page.getByRole("button", { name: "← 목록" }).click();
+    await expect(facing.getByText(`2/${total}`)).toBeVisible();
+
+    // 빅장 길을 막고 외통하기 1번: 차를 두 궁 사이(55)에 세우고, 한이 받은 판에서 외통한다
+    await page
+      .getByRole("region", { name: "빅장 길을 막고 외통하기" })
+      .getByRole("button", { name: "풀기 시작" })
+      .click();
+    await expect(status).toHaveText("두 수 만에 외통: 첫 수를 두세요.");
+    await holdClock(page);
+    await tapPoint(page, "52", touch);
+    await tapPoint(page, "55", touch);
+    await replied(page, "한이 받는 중…", "이제 외통을 만드세요.");
+    const mate = await mateOnScreen(page);
+    await tapPoint(page, mate.from, touch);
+    await tapPoint(page, mate.to, touch);
+    await expect(status).toHaveText("외통!");
+    await expect(page.getByText(/첫 수로 차를 55로 옮겨/)).toBeVisible();
+    await shot("mate");
   },
 );
 

@@ -86,7 +86,7 @@ export function explainBarred(board: Board, move: Move): string[] {
       `${obj(mover)} ${to} 옮겨 두 궁이 마주 볼 세로줄을 막았어요. 한의 궁이 ${ro(squares)} 가도 빅장이 안 돼요.`,
     ];
   return [
-    `${obj(mover)} ${to} 옮겨 ${obj(squares)} 지켰어요. 한의 궁이 그리로 가서 빅장을 부를 수 없어요.`,
+    `${obj(mover)} ${to} 옮겨 ${obj(squares)} 지켰어요. 한의 궁이 그리로 가면 잡히니, 가서 빅장을 부를 수 없어요.`,
   ];
 }
 
