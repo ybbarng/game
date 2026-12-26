@@ -268,6 +268,8 @@ export interface SentAction {
   saw: number | null;
   /** 예전 판이 남긴 행동이면 없다 */
   context?: SentContext;
+  /** 화면에서 고른 그대로(JSON, 카드 이름). 보낸 것과 다를 때 맨 끝 행동에만 둔다 */
+  picked?: string;
 }
 
 /** 보낸 행동으로 낸 카드. 예전 판이 남긴 행동에는 적혀 있지 않아 행동에 적힌 카드로 본다 */
@@ -384,10 +386,14 @@ export class RemoteMatch<
     if (outgoing === null)
       return { ok: false, error: "지금은 할 수 없어요(섞고 나누는 중)." };
     const before = this.outbox.at(-1);
-    if (before) before.screen = null;
+    if (before) {
+      before.screen = null;
+      delete before.picked;
+    }
     const id = randomId();
     this.outbox.push({
       action: JSON.stringify(outgoing),
+      ...(outgoing === action ? {} : { picked: JSON.stringify(action) }),
       id,
       screen: this.seen.at(-1) ?? null,
       saw: this.seen.length,
@@ -457,6 +463,11 @@ export class RemoteMatch<
   /** 보낸 행동의 결과를 기다리는 중인가(화면이 "처리하는 중"을 보이거나 시험이 다시 낼지 정할 때) */
   awaiting(): boolean {
     return this.inFlight;
+  }
+
+  sending(): ActionT | null {
+    const last = this.inFlight ? this.outbox.at(-1) : undefined;
+    return last ? (JSON.parse(last.picked ?? last.action) as ActionT) : null;
   }
   /** 결과를 기다리는 행동을 방장 연결이 없어(방장 새로고침 중) 아예 보내지 못했다 */
   private undelivered = false;

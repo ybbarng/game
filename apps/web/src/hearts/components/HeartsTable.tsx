@@ -140,7 +140,9 @@ export function HeartsTable({
   const chatUnread = useChat((s) => s.unread);
 
   const [passPick, setPassPick] = useState<Card[]>([]);
-  // 넘기기를 누른 뒤 방장이 받았다고 알려 오기 전까지(온라인) 넘긴 카드
+  // 아직 기록에 들지 않은 내 행동(온라인). 새로고침해도 남아, 넘긴 사람에게 다시 고르라고 하지 않는다.
+  const sending = useHearts((s) => s.host)?.sending?.() ?? null;
+  // 넘긴 뒤 그 화면이 줄에서 나올 때까지 보일 카드
   const [sentPass, setSentPass] = useState<Card[] | null>(null);
   const [selected, setSelected] = useState<Card | null>(null);
   const [showScores, setShowScores] = useState(false);
@@ -173,7 +175,13 @@ export function HeartsTable({
       ? "나"
       : (seatNames?.[seat] ?? botName(botNames, offsetOf(seat)));
   // 넘긴 카드는 모두 고를 때까지 엔진 손패에 남아 있다. 화면에서는 손패에서 빼 따로 보인다.
-  const outgoing = view.phase === "passing" ? (view.myPass ?? sentPass) : null;
+  const outgoing =
+    view.phase === "passing"
+      ? (view.myPass ??
+        (sending?.type === "pass" ? sending.cards : null) ??
+        (queue.length > 0 ? sentPass : null))
+      : null;
+  const othersPassed = view.passReady.every((ready, s) => ready || s === me);
   const hand = sortHearts(view.hand).filter((c) => !outgoing?.includes(c));
   const layoutInput = {
     width: stage.width,
@@ -722,7 +730,7 @@ export function HeartsTable({
                       넘기기
                     </ActionButton>
                   </Panel>
-                ) : outgoing && !open?.gathered ? (
+                ) : outgoing && !othersPassed && !open?.gathered ? (
                   <p className="text-center text-sm opacity-80">
                     다른 사람이 카드를 고르는 중…
                   </p>
