@@ -242,6 +242,8 @@ export class Party {
     othersKeys: readonly bigint[],
   ): Card | null {
     this.mySlots.add(slot);
+    // 0은 역원이 없어 어떤 카드도 열지 못한다.
+    if (othersKeys.some((k) => k % this.g.q === 0n)) return null;
     const exponent = combine(this.g, [
       ...othersKeys.map((k) => unlockExponent(this.g, k)),
       unlockExponent(this.g, this.slotKey(slot)),
@@ -340,6 +342,9 @@ export class PublicLedger {
     const by = parties.join(",");
     const cached = this.opened.get(slot);
     if (cached?.by === by) return cached.card;
+    // 0은 역원이 없어 어떤 카드도 열지 못한다.
+    if (parties.some((s) => (known.get(s) as bigint) % this.g.q === 0n))
+      return null;
     const exponent = combine(
       this.g,
       parties.map((s) => unlockExponent(this.g, known.get(s) as bigint)),
@@ -347,6 +352,23 @@ export class PublicLedger {
     const card = decode(this.g, this.g.pow(cipher, exponent));
     this.opened.set(slot, { by, card });
     return card;
+  }
+
+  /** `party`의 열쇠가 `key`라면 카드로 열리나. 장부는 바꾸지 않는다 */
+  opensWith(
+    slot: number,
+    parties: readonly number[],
+    party: number,
+    key: bigint,
+  ): boolean {
+    const trial = new PublicLedger(this.g);
+    const cipher = this.deck[slot];
+    if (cipher === undefined) return false;
+    trial.extend([cipher]);
+    for (const [device, known] of this.keys.get(slot) ?? [])
+      trial.publish(0, device, known);
+    trial.publish(0, party, key);
+    return trial.open(0, parties) !== null;
   }
 }
 
