@@ -169,8 +169,9 @@ export function ChessBoard({
     if (d && (lastMove?.from !== d.from || lastMove?.to !== d.to))
       dropped.current = null;
   }, [lastMove]);
-  /** 누른 순간의 정보: 이번 누르기로 기물을 새로 골랐나, 누른 자리(끌기 시작 판단) */
+  /** 누른 순간의 정보: 짚은 손가락, 이번 누르기로 기물을 새로 골랐나, 누른 자리(끌기 시작 판단) */
   const down = useRef<{
+    id: number;
     from: number;
     picked: boolean;
     x: number;
@@ -227,20 +228,28 @@ export function ChessBoard({
 
   /** 내 기물을 누르면 바로 고른다(끌기를 시작할 수 있게) */
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    // 기물을 짚고 있는데 더해진 손가락은 끌기를 시작하지 않는다(떼면 그 칸을 누른 것으로 본다)
+    if (down.current && !e.isPrimary) return;
     const spot = locate(e);
     down.current = null;
     if (!mainPress(e)) return;
     if (!spot || spot.square === null || !movable.has(spot.square)) return;
     const picked = selected !== spot.square;
     if (picked) onSelect(spot.square);
-    down.current = { from: spot.square, picked, x: spot.gx, y: spot.gy };
+    down.current = {
+      id: e.pointerId,
+      from: spot.square,
+      picked,
+      x: spot.gx,
+      y: spot.gy,
+    };
     svg.current?.setPointerCapture?.(e.pointerId);
   };
 
   /** 누른 채 조금 넘게 움직이면 끌기. 기물이 손가락을 따라온다 */
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const start = down.current;
-    if (!start) return;
+    if (start?.id !== e.pointerId) return;
     const spot = locate(e);
     if (!spot) return;
     if (
@@ -252,8 +261,10 @@ export function ChessBoard({
   };
 
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    const start = down.current;
-    down.current = null;
+    const start = down.current?.id === e.pointerId ? down.current : null;
+    // 기물을 끄는 동안 다른 손가락은 받지 않는다
+    if (drag && !start) return;
+    if (start) down.current = null;
     const spot = locate(e);
     if (drag) {
       setDrag(null);
@@ -272,7 +283,8 @@ export function ChessBoard({
     press(spot.square);
   };
 
-  const onPointerCancel = () => {
+  const onPointerCancel = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (down.current?.id !== e.pointerId) return;
     down.current = null;
     setDrag(null);
   };

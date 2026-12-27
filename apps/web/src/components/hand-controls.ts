@@ -35,6 +35,8 @@ export function useHandControls<C extends string = Card>() {
   const state = useRef<HandControlsState<C> | null>(null);
   // 손을 떼기 전까지 카드 단추의 누르기를 대신한다.
   const gesture = useRef<{
+    /** 짚은 손가락. 다른 손가락의 움직임과 떼기는 받지 않는다 */
+    id: number;
     x: number;
     y: number;
     moved: boolean;
@@ -77,9 +79,13 @@ export function useHandControls<C extends string = Card>() {
     onPointerDown: (e: React.PointerEvent) => {
       const s = state.current;
       if (e.pointerType !== "touch" || !s?.canPlay || !s.playable) return;
+      // 짚고 있는데 더해진 손가락은 받지 않는다. 화면에 다른 손가락이 없으면(`isPrimary`) 앞의 것은 이미 뗀 것이다
+      if (gesture.current && !e.isPrimary) return;
       const card = cardAt(s, e.clientX, e.clientY);
       if (!card) return;
+      setDragArmed(false);
       gesture.current = {
+        id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
         moved: false,
@@ -91,7 +97,7 @@ export function useHandControls<C extends string = Card>() {
     onPointerMove: (e: React.PointerEvent) => {
       const g = gesture.current;
       const s = state.current;
-      if (!g || !s) return;
+      if (g?.id !== e.pointerId || !s) return;
       if (!g.moved) {
         if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 10) return;
         g.moved = true;
@@ -117,16 +123,18 @@ export function useHandControls<C extends string = Card>() {
         s.setSelected(under);
       }
     },
-    onPointerUp: () => {
+    onPointerUp: (e: React.PointerEvent) => {
       const g = gesture.current;
       const s = state.current;
+      if (g?.id !== e.pointerId) return;
       gesture.current = null;
-      if (!g?.moved) return;
+      if (!g.moved) return;
       const held = g.held ?? s?.selected ?? null;
       if (armed.current && held && s?.playable?.has(held)) s.play(held);
       setDragArmed(false);
     },
-    onPointerCancel: () => {
+    onPointerCancel: (e: React.PointerEvent) => {
+      if (gesture.current?.id !== e.pointerId) return;
       gesture.current = null;
       setDragArmed(false);
     },
