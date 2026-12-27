@@ -784,6 +784,7 @@ export class CubeRoom {
         transport: t,
         clock: init.clock,
         fingerprint: init.hostFingerprint,
+        host: () => this.hostId,
         ask: (peer, nonce) =>
           t.send({ type: "cube-host-ask", nonce } satisfies RoomMessage, peer),
         onProved: (from) => this.onHostProved(from),

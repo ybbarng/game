@@ -158,6 +158,8 @@ export class HostProofs {
       clock: Clock;
       /** 초대 링크의 방 열쇠 지문 */
       fingerprint: string;
+      /** 지금 방장으로 아는 연결 */
+      host: () => string | undefined;
       /** 아직 확인하지 못한 연결에 새 값을 다시 보낸다 */
       ask: (peer: string, nonce: string) => void;
       onProved: (from: string) => void;
@@ -198,8 +200,8 @@ export class HostProofs {
 
   private askLater(peer: string, link: Link): void {
     link.stop = this.init.clock.after(nextAskIn(link.tries), () => {
-      // 방장을 이미 확인했으면 나머지는 다른 손님이다. 그 연결이 끊기면 다시 묻는다
-      const found = [...this.links.values()].some((other) => other.proved);
+      // 지금 방장을 이미 확인했으면 나머지는 다른 손님이다. 방장이 끊기거나 새 연결로 바뀌면 다시 묻는다
+      const found = this.isProved(this.init.host());
       if (found && link.tries >= PROOF_TRIES) this.askLater(peer, link);
       else this.init.ask(peer, this.issue(peer, link));
     });

@@ -88,6 +88,7 @@ export class LinkProofs {
   private readonly onMessage: ((message: unknown, from: string) => void)[] = [];
   private readonly onJoin: ((peer: string) => void)[] = [];
   private readonly onLeave: ((peer: string) => void)[] = [];
+  private disposed = false;
 
   constructor(
     private readonly inner: Transport,
@@ -114,6 +115,7 @@ export class LinkProofs {
   }
 
   dispose(): void {
+    this.disposed = true;
     for (const link of this.links.values()) link.stop?.();
     this.links.clear();
   }
@@ -149,6 +151,8 @@ export class LinkProofs {
 
   /** 답이 늦으면 같은 값을 다시 보낸다 */
   private ask(peer: string, link: Link): void {
+    // 방을 닫은 뒤에 이어졌거나, 끊겼다고 알리는 사이 방을 닫았다
+    if (this.disposed) return;
     link.tries += 1;
     const ask: LinkAsk = {
       type: "cube-link-ask",

@@ -317,6 +317,28 @@ describe("큐브 대결 방: 연결마다 방장 확인", () => {
     expect(await after(PROOF_SLOW_MS)).toBe(PROOF_TRIES + 1);
   });
 
+  it("앞 방장과 끊긴 것을 아직 모르는 손님도 새로 고친 방장에게 계속 물어 저절로 이어진다", async () => {
+    const { net, host, guest, until } = openRoom();
+    const h = host("h");
+    let lost = 0;
+    let hold = false;
+    const line = gate(net.join("g"), (type) => {
+      if (!hold || type !== "cube-host-proof") return true;
+      lost += 1;
+      return lost > PROOF_TRIES;
+    });
+    const g = guest("g", { transport: line.transport });
+    await until(() => g.state?.players.length === 2);
+    hold = true;
+    h.dispose();
+    net.disconnect("h", "none");
+    host("h2");
+    await until(() => lost === PROOF_TRIES, PROOF_RETRY_MS * 3);
+    expect(g.isConnected("h")).toBe(true);
+    expect(g.state?.host).toBe("h");
+    await until(() => g.state?.host === "h2", PROOF_SLOW_MS + 1_000);
+  });
+
   it("방장은 한 연결에 10초마다 세 번까지만 답하고, 다시 이어지면 새로 센다", async () => {
     const { clock, net, host } = openRoom();
     host("h2");
@@ -748,6 +770,7 @@ describe("방장을 확인하기 전에 오가는 것", () => {
       },
       clock: new ManualClock(),
       fingerprint: key.fingerprint,
+      host: () => "h",
       ask: () => {},
       onProved: () => {},
     });
