@@ -308,6 +308,7 @@ export function HwatuCaptured({
   piCount = "value",
   fitWidth,
   pressable = false,
+  steady = false,
 }: {
   ids: readonly string[];
   width?: number;
@@ -322,6 +323,8 @@ export function HwatuCaptured({
   fitWidth?: number;
   /** 자리 판을 누르면 펼쳐진다(`HwatuCapturedButton`). 단추처럼 테두리와 바탕을 둔다 */
   pressable?: boolean;
+  /** 좁은 화면에서는 피를 처음부터 둘째 줄에 둔다. 복기에서 카드가 늘어도 아래 단추가 밀려나지 않는다 */
+  steady?: boolean;
 }) {
   const groups = capturedGroups(ids, piCount);
   const fit =
@@ -353,7 +356,10 @@ export function HwatuCaptured({
         <div
           key={g.key}
           data-captured={g.key}
-          className="flex flex-col items-start gap-0.5"
+          className={cn(
+            "flex flex-col items-start gap-0.5",
+            steady && g.key === "피" && "basis-full sm:basis-auto",
+          )}
         >
           <span
             className={cn(
