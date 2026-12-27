@@ -1,6 +1,7 @@
 import { bestSaid } from "../src/review/commentary";
 import { lowContrast } from "./contrast";
 import { prepareFast } from "./fast";
+import { resizeTable } from "./resize";
 import { bannerPassed } from "./round-banner";
 import { startSolo } from "./start";
 import {
@@ -42,25 +43,24 @@ const resizeFor = (page: Page, i: number) =>
 async function expectHandFits(page: Page, count: number) {
   const before = page.viewportSize();
   for (const size of SIZES) {
-    await page.setViewportSize(size);
-    await expect
-      .poll(
-        () =>
-          page.locator("button[data-card]").evaluateAll((cards) => {
-            const boxes = cards.map((c) => c.getBoundingClientRect());
-            return {
-              window: window.innerWidth,
-              cards: boxes.length,
-              outside: boxes.filter(
-                (b) => b.left < -1 || b.right > window.innerWidth + 1,
-              ).length,
-            };
-          }),
-        { message: `손패가 ${size.width}×${size.height} 화면 안에 있다` },
-      )
-      .toEqual({ window: size.width, cards: count, outside: 0 });
+    await resizeTable(page, size.width, size.height);
+    const hand = await page
+      .locator("button[data-card]")
+      .evaluateAll((cards) => {
+        const boxes = cards.map((c) => c.getBoundingClientRect());
+        return {
+          cards: boxes.length,
+          outside: boxes.filter(
+            (b) => b.left < -1 || b.right > window.innerWidth + 1,
+          ).length,
+        };
+      });
+    expect(hand, `손패가 ${size.width}×${size.height} 화면 안에 있다`).toEqual({
+      cards: count,
+      outside: 0,
+    });
   }
-  if (before) await page.setViewportSize(before);
+  if (before) await resizeTable(page, before.width, before.height);
 }
 
 /** 내 차례가 오기를 기다려, 할 일 하나를 누르고 그 이름을 낸다. 판이 끝나면 「판 끝」 */
@@ -161,7 +161,9 @@ test(
     });
 
     // 내가 주공인 판이라 공약부터 마지막 카드까지 내 할 일을 모두 지났다
-    expect(did).toEqual(expect.arrayContaining(["출마", "버리기", "프렌드"]));
+    expect(did, "내가 주공이 되지 못했으면 `?seed=`를 다시 고른다").toEqual(
+      expect.arrayContaining(["출마", "버리기", "프렌드"]),
+    );
     expect(did.filter((d) => d === "카드")).toHaveLength(10);
 
     // 판이 끝나면 가운데에 크게 승패 문구가 떴다가 사라진다.
@@ -293,8 +295,10 @@ test(
       }
       if (said) compared[said]++;
     }
-    expect(compared.played).toBeGreaterThan(0);
-    expect(compared.other).toBeGreaterThan(0);
+    const missed =
+      "20걸음 안에 해설의 두 갈래를 모두 만나지 못했다. 컴퓨터나 해설 셈이 바뀌었으면 `?seed=`를 다시 고른다";
+    expect(compared.played, `둔 수가 가장 좋다: ${missed}`).toBeGreaterThan(0);
+    expect(compared.other, `다른 수가 가장 좋다: ${missed}`).toBeGreaterThan(0);
     // 복기 기록을 파일로 내보낸다.
     await page.getByRole("button", { name: "다시 보기 나가기" }).click();
     await page.getByRole("button", { name: "← 목록" }).click();
