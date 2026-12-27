@@ -215,7 +215,7 @@ it("시작한 뒤에는 자리 구성이 그대로다. 새로고침한 뒤와 �
   expect(await kinds()).toEqual(seated);
 });
 
-it("새로고침해도 제 자리에 그대로 앉는다", async () => {
+it("새로고침한 참가자는 약속이 컴퓨터 자리에 적혀 있으면 앉던 자리를 지키고, 게임 끝에 약속이 바뀌었다고 알린다", async () => {
   let reloaded = false;
   const room = await openRoom({
     say: (message) =>
@@ -236,7 +236,7 @@ it("새로고침해도 제 자리에 그대로 앉는다", async () => {
   expect(room.a.lobby?.seats[4]?.kind).toBe("bot");
   expect(room.a.seat).toBe(1);
   expect(await room.finish()).toEqual([
-    { ok: false, reason: expect.any(String) },
+    { ok: false, reason: "방장이 시작할 때 내 약속을 빼거나 바꿨어요." },
   ]);
 });
 
