@@ -7,6 +7,7 @@ import {
   inCheck,
   legalMoves,
   type Move,
+  moveToSan,
   parseFen,
   setupProblems,
   toFen,
@@ -14,7 +15,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
-import { CHECK_DECOY, SHAPED } from "./shaped-boards";
+import { CHECK_DECOY, ESCAPE_DECOY, SHAPED } from "./shaped-boards";
 import {
   BALANCE_MAX,
   LINE_DRIFT_MAX,
@@ -144,6 +145,36 @@ describe("모양부터 짓는 판", () => {
     expect(
       made.filter((p) => !forced.includes(p)).map((p) => toFen(p)),
     ).toEqual([]);
+  });
+
+  it("비키면 메이트인 끌어들이기 판 만들기(ESCAPE_DECOY): 만든 판마다 체크로 내주는 끌어들이기 수가 있고, 흑이 잡지 않고 비키는 길이 있으며 비키면 백이 한 수로 메이트한다", () => {
+    // 판이 드물어(씨앗 24개 × 500번에 다섯) 판 둘이 일찍 나오는 씨앗으로 본다
+    const rand = seeded(19);
+    const made = Array.from({ length: 360 }, () => ESCAPE_DECOY(rand)).filter(
+      (p) => p !== null,
+    );
+    expect(made.length).toBeGreaterThan(0);
+    const kept = made.filter((pos) =>
+      legalMoves(pos).some((m) => {
+        if (pos.board[m.to] !== "") return false;
+        const after = applyMove(pos, m);
+        const away = legalMoves(after).filter((r) => r.to !== m.to);
+        return (
+          inCheck(after.board, "b") &&
+          shapesOf("decoy", pos, m).length > 0 &&
+          away.length > 0 &&
+          away.every((r) => {
+            const next = applyMove(after, r);
+            return legalMoves(next).some((w) =>
+              moveToSan(next, w).endsWith("#"),
+            );
+          })
+        );
+      }),
+    );
+    expect(made.filter((p) => !kept.includes(p)).map((p) => toFen(p))).toEqual(
+      [],
+    );
   });
 
   it.each(tries(300))(
