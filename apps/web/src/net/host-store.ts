@@ -12,6 +12,7 @@ import {
   type TabNumber,
   writeNumber,
 } from "./room-number";
+import { packEndingLogs, unpackEndingLogs } from "./saved-round-log";
 
 /**
  * 방장 새로고침 이어 가기. 방장 기기는 방(참가자 토큰·비밀 값·서명 열쇠)과 진행(엔진 상태·기록·컴퓨터 난수),
@@ -110,7 +111,7 @@ export function packEndings(
   return {
     seats: endings.map(({ messages: own, ...rest }) => ({
       ...rest,
-      order: own.map(placeOf),
+      order: packEndingLogs(own).map(placeOf),
     })),
     messages,
   };
@@ -119,7 +120,7 @@ export function packEndings(
 export function unpackEndings(saved: SavedEndings | undefined): SeatEnding[] {
   return (saved?.seats ?? []).map(({ order, ...rest }) => ({
     ...rest,
-    messages: order.map((place) => saved?.messages[place]),
+    messages: unpackEndingLogs(order.map((place) => saved?.messages[place])),
   }));
 }
 
