@@ -16,6 +16,17 @@ import { HwatuCardView } from "./HwatuCard";
  */
 
 /**
+ * 끌어 낼 수 있는 동안 손패에 두는 클래스. 없으면 브라우저가 위로 끄는 손가락을 화면 밀기로 가져가 끌기가 끊긴다
+ * (`pointercancel`). 서양 카드는 카드(`PlayingCard`)에 둔다
+ */
+export const HAND_DRAG = "touch-none";
+
+/** 위로 끌어 낼 준비가 된 카드(손을 떼면 나간다) */
+export const liftedStyle = (width: number) => ({
+  translate: `0 -${Math.round(width * 0.6)}px`,
+});
+
+/**
  * 손패. 달 순서로 정리해 보인다. 낼 수 있는 카드만 누를 수 있고(나머지는 흐리게), 고른 카드는 살짝 뜬다.
  * 좁은 화면에서는 겹쳐 놓는다(`overlap`)
  */
@@ -29,6 +40,8 @@ export function HwatuHand({
   sorted = true,
   step,
   label = "손패",
+  draggable = false,
+  lifted = false,
 }: {
   ids: readonly string[];
   /** 화면 읽기 이름. 복기는 남의 손패도 이 부품으로 보여, 내 손패라고 부르는 것은 판뿐이다 */
@@ -47,14 +60,21 @@ export function HwatuHand({
    * 맞춰 정한다(`computeLayout`의 손패 칸). 주면 줄을 바꾸지 않는다
    */
   step?: number;
+  /** 카드를 손가락으로 끌어 낼 수 있다(판의 내 손패). 배우기·복기처럼 굴려 보는 화면에서는 켜지 않는다 */
+  draggable?: boolean;
+  /** 위로 끌어 낼 준비가 됐다(고른 카드를 더 높이 들어 올린다) */
+  lifted?: boolean;
 }) {
   const list = sorted ? sortCards(ids) : [...ids];
+  const raised = (id: string) =>
+    lifted && selected === id ? liftedStyle(width) : {};
   return (
     <section
       aria-label={label}
       data-flip-zone="hand"
       className={cn(
         "flex justify-center",
+        draggable && HAND_DRAG,
         step === undefined && "flex-wrap",
         step === undefined && (overlap ? "-space-x-3" : "gap-1"),
       )}
@@ -70,8 +90,8 @@ export function HwatuHand({
             selected={selected === id}
             dim={!can}
             {...(step !== undefined && i > 0
-              ? { style: { marginLeft: step - width } }
-              : {})}
+              ? { style: { marginLeft: step - width, ...raised(id) } }
+              : { style: raised(id) })}
             {...(onSelect && can ? { onClick: () => onSelect(id) } : {})}
           />
         );

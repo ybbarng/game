@@ -3,6 +3,7 @@ import { expect } from "vitest";
 
 import type { AnyGuest, AnyHost } from "@/hwatu/fair-room-fixture";
 
+import { cryptoIdle } from "./crypto-idle-fixture";
 import type { AuditResult } from "./guest-room";
 import type { MemoryNetwork } from "./transport";
 
@@ -24,6 +25,7 @@ async function until(condition: () => boolean, what: string): Promise<void> {
     if (Date.now() - start > 50_000)
       throw new Error(`기다리다 시간이 지났다: ${what}`);
     await new Promise((resolve) => setTimeout(resolve, 2));
+    await cryptoIdle();
   }
 }
 

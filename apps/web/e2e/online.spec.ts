@@ -1,5 +1,11 @@
 import { prepareFast } from "./fast";
 import { hiddenBehindStart, lookAway, startSticks } from "./lobby-start";
+import {
+  playCard,
+  playTogether,
+  pressUntilTaken,
+  ROUND_SETTINGS,
+} from "./online-round";
 import { expect, leaveOnline, type Page, test } from "./test";
 import { brokenWords, renderedLinesAll } from "./word-wrap";
 
@@ -9,17 +15,40 @@ import { brokenWords, renderedLinesAll } from "./word-wrap";
  */
 const prepare = (page: Page) => prepareFast(page);
 
-/** 지금 필요한 단추나 낼 수 있는 카드를 하나 누른다. 판이 끝났으면 true */
-async function stepOnce(page: Page): Promise<boolean> {
-  if (await page.getByRole("heading", { name: /승리|패배/ }).isVisible())
-    return true;
-  // 은어(기본으로 켜짐)면 "그냥 내기"가 "쪼콜 아님"으로 보인다.
-  for (const name of ["포기", "그냥 내기", "쪼콜 아님"]) {
-    const button = page.getByRole("button", { name, exact: true });
-    if (await button.isVisible()) {
-      await button.click();
-      return false;
-    }
+const roundEnd = (page: Page) =>
+  page.getByRole("heading", { name: /승리|패배/ });
+/** 조커로 부를 무늬 */
+const jokerSuit = (page: Page) =>
+  page.locator("button[title='스페이드']").and(page.locator(".h-12"));
+/** 은어(기본으로 켜짐)면 "그냥 내기"가 "쪼콜 아님"으로 보인다 */
+const noCall = (page: Page) =>
+  page.getByRole("button", { name: /^(그냥 내기|쪼콜 아님)$/ });
+/** 지금 낼 수 있는 카드 */
+const playable = (page: Page) =>
+  page
+    .locator("button[aria-label]:not([disabled]):not([class*='brightness'])")
+    .filter({ hasText: /[0-9AJQK]|JOKER/ });
+
+const passButton = (page: Page) =>
+  page.getByRole("button", { name: "포기", exact: true });
+
+/** `stepOnce`가 할 일이나 판 끝 표시 */
+const todo = (page: Page) =>
+  roundEnd(page)
+    .or(passButton(page))
+    .or(page.getByText(/낼 카드를 고르세요|당선을 축하해요|프렌드를 정하세요/));
+
+/** 지금 필요한 단추나 낼 수 있는 카드를 하나 누른다. 판이 끝났으면 true. `bid`면 아직 아무도 출마하지 않았을 때 포기하지 않고 출마한다 */
+async function stepOnce(page: Page, bid = false): Promise<boolean> {
+  if (await roundEnd(page).isVisible()) return true;
+  if (await passButton(page).isVisible()) {
+    const first =
+      bid &&
+      (await page.getByText("아직 아무도 출마하지 않았어요.").isVisible());
+    await pressUntilTaken(
+      first ? page.getByRole("button", { name: /^출마/ }) : passButton(page),
+    );
+    return false;
   }
   if (await page.getByText("당선을 축하해요").isVisible()) {
     for (
@@ -33,25 +62,18 @@ async function stepOnce(page: Page): Promise<boolean> {
         .first()
         .click({ position: { x: 8, y: 8 } });
     }
-    await page.getByRole("button", { name: /로 확정$/ }).click();
+    await pressUntilTaken(page.getByRole("button", { name: /로 확정$/ }));
     return false;
   }
   if (await page.getByText("프렌드를 정하세요").isVisible()) {
-    await page.getByRole("button", { name: "확정", exact: true }).click();
+    await pressUntilTaken(
+      page.getByRole("button", { name: "확정", exact: true }),
+    );
     return false;
   }
-  const suit = page
-    .locator("button[title='스페이드']")
-    .and(page.locator(".h-12"));
-  if (await suit.isVisible()) {
-    await suit.click();
-    return false;
-  }
-  const card = page
-    .locator("button[aria-label]:not([disabled]):not([class*='brightness'])")
-    .filter({ hasText: /[0-9AJQK]|JOKER/ })
-    .first();
-  if (await card.isVisible()) await card.click({ position: { x: 8, y: 8 } });
+  const card = playable(page).first();
+  if (await card.isVisible())
+    await playCard(card, noCall(page).or(jokerSuit(page)));
   return false;
 }
 
@@ -64,7 +86,7 @@ test("방장이 방을 만들고 친구가 링크로 들어와 한 판을 끝까
   const errors: string[] = [];
   for (const p of [host, guest]) {
     p.on("pageerror", (e) => errors.push(e.message));
-    await prepare(p);
+    await prepareFast(p, ROUND_SETTINGS);
   }
 
   await host.goto("/mighty?net=local");
@@ -96,19 +118,23 @@ test("방장이 방을 만들고 친구가 링크로 들어와 한 판을 끝까
   await expect(guest.getByText("방장").first()).toBeVisible();
 
   let shot = false;
-  for (let i = 0; i < 800; i++) {
-    const [h, g] = [await stepOnce(host), await stepOnce(guest)];
-    if (h && g) break;
-    if (!shot && (await guest.getByText(/턴 · 남은 점수/).isVisible())) {
+  // 모두 포기하면 새 패로 다시 섞는다. 둘이 늘 포기하면 그 일이 몇 번 되풀이될지 몰라, 방장은 아무도 출마하지 않았으면
+  // 출마한다. 컴퓨터가 딜미스를 불러 다시 나눈 판에서도 그렇다
+  await playTogether([host, guest], todo, async (page) => {
+    if (
+      page === guest &&
+      !shot &&
+      (await guest.getByText(/턴 · 남은 점수/).isVisible())
+    ) {
       await guest.screenshot({
         path: test.info().outputPath("online-2-guest-trick.png"),
       });
       shot = true;
     }
-    await host.waitForTimeout(80);
-  }
-  await expect(host.getByRole("heading", { name: /승리|패배/ })).toBeVisible();
-  await expect(guest.getByRole("heading", { name: /승리|패배/ })).toBeVisible();
+    return stepOnce(page, page === host);
+  });
+  await expect(roundEnd(host)).toBeVisible();
+  await expect(roundEnd(guest)).toBeVisible();
   await guest.screenshot({
     path: test.info().outputPath("online-3-guest-result.png"),
   });

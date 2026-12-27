@@ -1,9 +1,9 @@
 /** 시험용: 마이티 둘째 판의 섞기가 막힌 방과, 참가자가 놓친 것을 다시 청해 받은 것 */
 import { KEY_ASK_MS } from "@game/fair-play";
 
+import { fairDealOf } from "./fair-log";
 import { settleDevices, until } from "./fair-room-fixture";
 import type { GuestRoom } from "./guest-room";
-import { fairDealOf } from "./host-room";
 import {
   TRICK_TABLES,
   type TrickRoom,

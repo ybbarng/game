@@ -30,6 +30,7 @@ import { serializeDeals } from "@/review/replay";
 import { lobbyBotFields, savedPlanDiffers } from "./bot-plan";
 import { ClaimHub } from "./claim-hub";
 import { watchFairDevice } from "./diag";
+import { FairLog, fairDealOf, REOPENS } from "./fair-log";
 import {
   FAIR_TABLE_MISSING,
   type KitFairHost,
@@ -88,6 +89,7 @@ import {
   tagGame,
   untagFair,
 } from "./protocol";
+import { packRoundLog, unpackRoundLog } from "./saved-round-log";
 import {
   connectionFingerprints,
   isPrint,
@@ -322,7 +324,18 @@ export class HostRoom<
   private fairHost: KitFairHost<State, View, ActionT, Event, Extra> | null =
     null;
   /** 오간 멘탈 포커 메시지. 다시 연결된 참가자에게 다시 보낸다 */
-  private readonly fpLog: { from: number; message: FairMessage }[] = [];
+  private readonly fpLog = new FairLog(
+    (deal) => !!this.fair?.device.ledger(deal),
+    (deal, item) => {
+      const list = this.keptFair.get(deal) ?? [];
+      list.push(item);
+      this.keptFair.set(deal, list);
+      this.dirtyDeals.add(deal);
+      this.persist();
+    },
+  );
+  /** 자리마다 다 나눠 받았다고 마지막에 알린 판(화투) */
+  private readonly readyDeals = new Map<number, number>();
   /** 자리별 마지막 채팅 시각. 도배를 막는다 */
   private readonly lastChat = new Map<number, number>();
   private commitments: Commitment[] = [];
@@ -483,8 +496,14 @@ export class HostRoom<
   private writeStore(): void {
     const store = this.store;
     if (!store || !this.identityJwk) return;
-    for (const deal of this.dirtyDeals)
-      store.saveFair(deal, this.keptFair.get(deal) ?? []);
+    const gameLog = this.match?.actionLog() ?? [];
+    for (const deal of this.dirtyDeals) {
+      const kept = this.keptFair.get(deal) ?? [];
+      store.saveFair(
+        deal,
+        kept.map((item) => packRoundLog(item, gameLog)),
+      );
+    }
     this.dirtyDeals.clear();
     const endings = packEndings(
       [...this.guests].flatMap(([seat, { ending }]) =>
@@ -541,41 +560,6 @@ export class HostRoom<
     };
     store.save(saved);
   }
-
-  /** 멘탈 포커 메시지를 다시 보내기 기록에 남긴다. 같은 것은 한 번만(새로고침 뒤 다시 받은 것) */
-  private logFair(from: number, message: FairMessage): void {
-    // 섞기 증명 약속(중간 덱 16벌, 수백 KB)은 다시 보내기·남기기에서 뺀다. 다시 들어온 기기는 그 판 증명을
-    // 확인하지 못할 뿐이다. 내 약속은 섞기 열쇠에서 다시 만든다.
-    if (message.k === "sproof" && message.commit) {
-      // 다시 들어온 기기가 nonce를 공개하려면 남의 약속이 있어야 한다. 진행 중인 판 것만 메모리에 둔다.
-      const deal = message.deal;
-      for (const [key, kept] of this.proofCommits)
-        if (kept.message.deal < deal) this.proofCommits.delete(key);
-      this.proofCommits.set(
-        `${from}:${deal}:${message.round}:${message.stage}`,
-        { from, message },
-      );
-      return;
-    }
-    const key = JSON.stringify([from, message]);
-    if (this.fpSeen.has(key)) return;
-    this.fpSeen.add(key);
-    this.fpLog.push({ from, message });
-    if (from !== 0 && !REOPENS.has(message.k)) return;
-    const deal = fairDealOf(message);
-    const list = this.keptFair.get(deal) ?? [];
-    list.push({ from, message });
-    this.keptFair.set(deal, list);
-    this.dirtyDeals.add(deal);
-    this.persist();
-  }
-
-  private readonly fpSeen = new Set<string>();
-  /** 진행 중인 판의 섞기 증명 약속(남기지 않고 다시 들어온 기기에게만 다시 보낸다) */
-  private readonly proofCommits = new Map<
-    string,
-    { from: number; message: Extract<FairMessage, { k: "sproof" }> }
-  >();
 
   /** 새로고침 전에 남긴 방을 되살린다. 참가자는 토큰으로 같은 자리에 다시 들어온다 */
   private restoreRoom({ saved, fair }: HostRestore): void {
@@ -657,8 +641,9 @@ export class HostRoom<
       this.match = match;
       const table = this.fair as NonNullable<typeof this.fair>;
       // 오간 메시지를 내 기기에 다시 넣는다(내 섞기를 다시 계산하지 않게).
-      for (const { from, message } of fair) {
-        this.logFair(from, message);
+      for (const item of fair) {
+        const { from, message } = unpackRoundLog(item, resume.log);
+        this.fpLog.keep(from, message);
         if (REOPENS.has(message.k))
           table.receive(untagFair(message) as never, from, true);
       }
@@ -888,7 +873,7 @@ export class HostRoom<
       broadcast: (message) => {
         if (!live()) return;
         const tagged = tagFair(message, gen);
-        this.logFair(0, tagged);
+        this.fpLog.keep(0, tagged);
         this.send(tagged);
       },
       incident: (incident) => {
@@ -987,11 +972,10 @@ export class HostRoom<
     this.audited = false;
     this.auditing = null;
     this.claimsLanding = null;
-    this.fpLog.length = 0;
-    this.fpSeen.clear();
+    this.fpLog.clear();
+    this.readyDeals.clear();
     this.keptFair.clear();
     this.dirtyDeals.clear();
-    this.proofCommits.clear();
     this.closeVote();
     this.claims?.reopen();
     this.gameNo += 1;
@@ -1066,12 +1050,9 @@ export class HostRoom<
     const owing = device.owingDealt(deal);
     if (owing.length > 0) return owing.filter((seat) => this.guests.has(seat));
     if (!this.fairHost?.ready) return [];
-    const ready = new Set(
-      this.fpLog
-        .filter(({ message: m }) => m.k === "ready" && m.deal === deal)
-        .map(({ from }) => from),
+    return [...this.guests.keys()].filter(
+      (seat) => this.readyDeals.get(seat) !== deal,
     );
-    return [...this.guests.keys()].filter((seat) => !ready.has(seat));
   }
 
   /** 시작을 알렸는데 답한 친구가 없으면, 기다리는 친구들(`waitingText`). 아니면 null */
@@ -1845,6 +1826,14 @@ export class HostRoom<
     this.fair = table;
     this.fairHost = host;
     table.device.on("persist", () => this.persist());
+    table.device.on("timing", (deal, what) => {
+      if (what === "begin" && this.fair === table) this.fpLog.begin(deal);
+    });
+    table.device.on("used", (from, message) => {
+      if (this.fair !== table) return;
+      const tagged = tagFair(message, this.gameNo) as typeof message;
+      this.fpLog.keepUsed(from, tagged);
+    });
     watchFairDevice(table.device);
     return {
       host,
@@ -2237,8 +2226,7 @@ export class HostRoom<
     if (seat === null || !table) return;
     // 다른 게임(한 판 더 앞 게임)의 메시지는 버린다. 참가자는 방장보다 앞선 게임을 할 수 없다.
     if (fairGameOf(tagged) !== this.gameNo) return;
-    // 넘긴 카드 열쇠(하트)는 받는 사람만 봐야 하므로 다시 보내기 기록에 남기지 않는다.
-    if (tagged.k !== "handover") this.logFair(seat, tagged);
+    this.fpLog.receive(seat, tagged);
     const message = untagFair(tagged);
     switch (message.k) {
       case "chain":
@@ -2249,6 +2237,7 @@ export class HostRoom<
         table.receive(message, seat);
         break;
       case "ready":
+        this.readyDeals.set(seat, message.deal);
         this.fairHost?.ready?.(message, seat);
         break;
       case "answer":
@@ -2889,7 +2878,7 @@ export class HostRoom<
     const whole = new Set(have);
     const lacks = ({ message }: { message: FairMessage }) =>
       !(HEAVY.has(message.k) && whole.has(fairDealOf(message)));
-    const proofCommits = [...this.proofCommits.values()].filter(lacks);
+    const proofCommits = this.fpLog.commits.filter(lacks);
     return [
       // 끊긴 사이 자리가 바뀌었을 수 있고, 시작을 들은 때의 자리를 끝까지 기억하니 지금 자리부터 알린다.
       { t: "lobby", lobby: this.lobby() },
@@ -2908,7 +2897,7 @@ export class HostRoom<
               commitments: this.commitments,
             },
             // 끊긴 동안 오간 멘탈 포커 메시지와 걸음별 사건
-            { t: "fpRelay", items: this.fpLog.filter(lacks) },
+            { t: "fpRelay", items: this.fpLog.items.filter(lacks) },
             // 증명 약속은 커서 증명 줄로 따로 보낸다. 늦거나 없어도 게임은 이어진다.
             ...(proofCommits.length > 0
               ? [{ t: "fpRelay" as const, items: proofCommits }]
@@ -3010,9 +2999,6 @@ export class HostRoom<
   }
 }
 
-/** 판의 카드를 다시 여는 데 필요한 메시지: 섞은 덱, 카드 열쇠, 다시 나눌 때의 바꾸기 증명 */
-const REOPENS: ReadonlySet<string> = new Set(["chain", "keys", "cproof"]);
-
 /**
  * 접기 전에 누가 했는지 확인하는 기기를 기다리는 상한. 기기는 60초 안에 확인을 마치므로(`FairDevice`의 `proofTimeoutMs`
  * 두 배), 그 답이 오가는 시간까지 넉넉히 둔다
@@ -3036,10 +3022,4 @@ type Friend = Omit<MissingFriend, "why">;
 /** 이 사람이 지금 게임을 따라오지 못한다: 끊겼거나, 돌아왔지만 놓친 것을 아직 다 보내지 못했다 */
 function isAway(guest: GuestSeat): boolean {
   return guest.peerId === null || guest.catchingUp === true;
-}
-
-/** 멘탈 포커 메시지가 속한 판(원카드 다시 섞기 알림도 `deal`을 싣는다) */
-export function fairDealOf(message: FairMessage): number {
-  const m = message as { deal?: number; query?: { deal?: number } };
-  return m.deal ?? m.query?.deal ?? 0;
 }

@@ -10,6 +10,7 @@ import {
   ready,
   test,
 } from "./test";
+import { expectDragPlays, firstCard } from "./touch-hand";
 
 /*
  * 나이롱뽕 화면 시험(docs/30 8절). 혼자 하기는 `?seed=`로 패를 정한다.
@@ -175,6 +176,19 @@ test.beforeEach(async ({ page }) => {
       localStorage.removeItem("nyrongppong-save");
     }
   });
+});
+
+test("나이롱뽕: 손패를 손가락으로 위로 끌어 놓으면 버린다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/nyrongppong?seed=4");
+  await page.getByRole("button", { name: /나홀로 나이롱뽕/ }).click();
+  await playUntil(page, true, async () =>
+    /버릴 카드/.test(await statusText(page)),
+  );
+  const cards = hand(page).getByRole("button");
+  await expectDragPlays(page, await firstCard(hand(page), cards));
 });
 
 test("나이롱뽕: 목록에서 들어가 정해진 패로 컴퓨터와 끝까지 하고, 새로고침 뒤 이어한다", async ({

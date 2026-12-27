@@ -13,6 +13,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { expectDragPlays, firstCard } from "./touch-hand";
 import { brokenWords } from "./word-wrap";
 
 /*
@@ -233,6 +234,18 @@ test("고스톱: 게임 목록에서 들어가 입문 컴퓨터와 맞고 한 �
     0,
   );
   expect(errors).toEqual([]);
+});
+
+test("고스톱: 손패를 손가락으로 위로 끌어 놓으면 나간다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.goto("/gostop?seed=7");
+  await page.getByRole("button", { name: /나홀로 고스톱/ }).click();
+  await expect
+    .poll(() => actionable(page), { timeout: 20_000, intervals: POLL })
+    .toBe("play");
+  const mine = page.getByRole("region", { name: "내 손패" });
+  await expectDragPlays(page, await firstCard(mine, hand(page)));
 });
 
 test("고스톱: 새로고침해도 하던 판을 이어서 친다", {

@@ -8,6 +8,7 @@ import { mightyRoomKit } from "@/game/mighty-fair-table";
 import { memoryFairStore } from "@/hwatu/fair-room-fixture";
 
 import { closeWhenDone } from "./close-when-done";
+import { cryptoIdle } from "./crypto-idle-fixture";
 import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import type { HostStore } from "./host-store";
@@ -26,6 +27,7 @@ export async function until(condition: () => boolean): Promise<void> {
     if (Date.now() - start > 50_000)
       throw new Error("조건을 기다리다 시간이 지났다");
     await new Promise((resolve) => setTimeout(resolve, 0));
+    await cryptoIdle();
   }
 }
 
