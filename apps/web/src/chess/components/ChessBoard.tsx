@@ -177,6 +177,8 @@ export function ChessBoard({
     x: number;
     y: number;
   } | null>(null);
+  /** 끌기를 다른 손가락에 넘겼거나 끄는 동안 더해진 손가락. 떼어도 칸을 누른 것이 아니다 */
+  const idle = useRef(new Set<number>());
   const set = useChessSettings((s) => s.pieces);
   const prefix = usePiecePrefix();
 
@@ -228,12 +230,26 @@ export function ChessBoard({
 
   /** 내 기물을 누르면 바로 고른다(끌기를 시작할 수 있게) */
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    // 기물을 짚고 있는데 더해진 손가락은 끌기를 시작하지 않는다(떼면 그 칸을 누른 것으로 본다)
-    if (down.current && !e.isPrimary) return;
+    // 끄는 동안 더해진 손가락은 받지 않는다
+    if (drag && !e.isPrimary) {
+      idle.current.add(e.pointerId);
+      return;
+    }
+    idle.current.delete(e.pointerId);
+    // 떼기를 받지 못한 마우스는 다시 눌러도 번호가 같다
+    const holding =
+      down.current?.id === e.pointerId ? undefined : down.current?.id;
+    // 화면에 다른 손가락이 없거나 마우스를 새로 누르면(`isPrimary`) 앞의 끌기는 끝난 것으로 본다(떼기를 받지 못했을 수 있다)
+    if (e.isPrimary) {
+      down.current = null;
+      setDrag(null);
+      if (holding !== undefined) idle.current.add(holding);
+    }
     const spot = locate(e);
-    down.current = null;
     if (!mainPress(e)) return;
+    // 기물을 짚고만 있을 때 다른 손가락이 다른 칸을 짚으면, 뗄 때 그 칸을 누른 것으로 보고 짚은 기물은 그대로 둔다
     if (!spot || spot.square === null || !movable.has(spot.square)) return;
+    if (holding !== undefined) idle.current.add(holding);
     const picked = selected !== spot.square;
     if (picked) onSelect(spot.square);
     down.current = {
@@ -261,6 +277,7 @@ export function ChessBoard({
   };
 
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (idle.current.delete(e.pointerId)) return;
     const start = down.current?.id === e.pointerId ? down.current : null;
     // 기물을 끄는 동안 다른 손가락은 받지 않는다
     if (drag && !start) return;
@@ -284,6 +301,7 @@ export function ChessBoard({
   };
 
   const onPointerCancel = (e: React.PointerEvent<SVGSVGElement>) => {
+    idle.current.delete(e.pointerId);
     if (down.current?.id !== e.pointerId) return;
     down.current = null;
     setDrag(null);

@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 /** 끌기는 짚은 손가락만 따른다: 다른 손가락이 화면을 짚거나 움직여도 끌던 것이 나가거나 끊기지 않는다 */
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChessBoard } from "@/chess/components/ChessBoard";
+import { pressWithKey } from "@/lib/space-for-focused";
 import { useSwipeAway } from "@/stardraw/components/swipe-away";
 import { useSwipeUp } from "@/stardraw/components/swipe-up";
 import { ThrowPad } from "@/yut/components/ThrowPad";
 import { useHandControls } from "./hand-controls";
+import { PlayingCard } from "./PlayingCard";
 
 const act = vi.fn();
 
@@ -108,19 +110,284 @@ afterEach(() => {
   act.mockClear();
 });
 
-it("체스 기물을 짚고만 있으면 다른 손가락으로 갈 칸을 눌러 둘 수 있다", () => {
-  const [piece, start, [target]] = DRAGS["체스 기물"] as [
-    ReactElement,
-    Spot,
-    [Spot],
-  ];
-  const { container } = render(piece);
-  const board = container.querySelector("svg") as Element;
-  finger(board, 1, true).down(start);
-  const second = finger(board, 2, false);
-  second.down(target);
-  second.up(target);
-  expect(act).toHaveBeenCalledTimes(1);
+/**
+ * 골라 둔 카드를 다시 누르면 나가는 손패. 서양 카드(마이티·하트)는 떼기로, 화투·원카드는 클릭으로 누른다. 브라우저는 손가락 둘이
+ * 함께 닿은 누르기를 클릭으로 알리지 않아, 클릭은 `tap`에서만 보낸다
+ */
+function CardsOnTable({ by }: { by: "떼기" | "클릭" }) {
+  const controls = useHandControls<string>();
+  const [selected, setSelected] = useState<string | null>("H10");
+  const hand = ["H3", "H10"] as const;
+  controls.update({
+    stage: null,
+    hand,
+    playable: new Set(hand),
+    selected,
+    setSelected,
+    canPlay: true,
+    handTop: 200,
+    cardHeight: 100,
+    play: act,
+    cancel: () => {},
+  });
+  const press = (card: string) => {
+    if (controls.gestureMoved()) return;
+    if (selected === card) act(card);
+    else setSelected(card);
+  };
+  return (
+    <div {...controls.handlers} data-selected={selected}>
+      {hand.map((card, i) =>
+        by === "떼기" ? (
+          <PlayingCard
+            key={card}
+            card={card}
+            at={{ x: i * 100, y: 200 }}
+            width={60}
+            height={84}
+            z={i}
+            interactive
+            onActivate={() => press(card)}
+          />
+        ) : (
+          <button
+            key={card}
+            type="button"
+            data-card={card}
+            onClick={() => press(card)}
+            onKeyDown={(e) => pressWithKey(e, () => press(card))}
+          />
+        ),
+      )}
+    </div>
+  );
+}
+
+describe.each(["떼기", "클릭"] as const)(
+  "누르기를 %s에서 받는 손패를 두 손가락으로 짚을 때",
+  (by) => {
+    const H3: Spot = [50, 250];
+    const H10: Spot = [150, 250];
+    const open = () => {
+      const { container } = render(<CardsOnTable by={by} />);
+      const card = (id: string) =>
+        container.querySelector(`[data-card="${id}"]`) as Element;
+      document.elementFromPoint = (x) => card(x < 100 ? "H3" : "H10");
+      const selected = () =>
+        container
+          .querySelector("[data-selected]")
+          ?.getAttribute("data-selected");
+      return {
+        first: finger(card("H3"), 1, true),
+        second: finger(card("H10"), 2, false),
+        /** 손가락 하나로 누르기 */
+        tap: (id: string, spot: Spot, pointerId = 3) => {
+          const one = finger(card(id), pointerId, true);
+          one.down(spot);
+          one.up(spot);
+          if (by === "클릭") fireEvent.click(card(id));
+        },
+        enter: (id: string) => fireEvent.keyDown(card(id), { key: "Enter" }),
+        selected,
+      };
+    };
+
+    it("다른 손가락으로 골라 둔 카드를 아래로 끌었다 떼면 나가지 않는다", () => {
+      const { first, second } = open();
+      first.down(H3);
+      second.down(H10);
+      second.move([150, 290]);
+      second.up([150, 290]);
+      expect(act).not.toHaveBeenCalled();
+    });
+
+    it("다른 손가락으로 골라 둔 카드를 위로 끌어 놓으면 나간다", () => {
+      const { first, second } = open();
+      first.down(H3);
+      second.down(H10);
+      second.move([150, 60]);
+      second.up([150, 60]);
+      expect(act.mock.calls).toEqual([["H10"]]);
+    });
+
+    it("다른 손가락이 끌기를 이어받으면, 짚고 있던 손가락을 떼어도 그 카드를 누른 것이 아니다", () => {
+      const { first, second, tap, selected } = open();
+      tap("H3", H3);
+      expect(selected()).toBe("H3");
+      first.down(H3);
+      second.down(H10);
+      second.move([150, 290]);
+      second.up([150, 290]);
+      const before = selected();
+      first.up(H3);
+      expect(act).not.toHaveBeenCalled();
+      expect(selected()).toBe(before);
+      // 그 뒤 손가락 하나로 누르는 것은 그대로 받는다
+      tap(before as string, before === "H3" ? H3 : H10);
+      expect(act.mock.calls).toEqual([[before]]);
+    });
+
+    it("끌기를 넘긴 손가락을 뗀 바로 뒤에도 키보드로 고른 카드를 낼 수 있다", () => {
+      const { first, second, enter } = open();
+      first.down(H3);
+      second.down(H10);
+      second.up(H10);
+      act.mockClear();
+      first.up(H3);
+      enter("H10");
+      expect(act.mock.calls).toEqual([["H10"]]);
+    });
+
+    it("끌기를 넘긴 손가락의 뗀 것을 받지 못했어도, 그 번호로 새로 누르면 받는다", () => {
+      const { first, second, tap, selected } = open();
+      first.down(H3);
+      second.down(H10);
+      second.move([150, 290]);
+      second.up([150, 290]);
+      expect(selected()).toBe("H10");
+      tap("H3", H3, 1);
+      expect(selected()).toBe("H3");
+    });
+
+    it("끄는 동안 더해진 손가락은 끌기가 끝난 뒤 떼어도 카드를 누른 것이 아니다", () => {
+      const { first, second, selected } = open();
+      first.down(H3);
+      first.move([50, 290]);
+      second.down(H10);
+      first.up([50, 290]);
+      expect(selected()).toBe("H3");
+      second.up(H10);
+      expect(selected()).toBe("H3");
+      expect(act).not.toHaveBeenCalled();
+    });
+  },
+);
+
+/** a2 폰과 b1 나이트가 모두 c3으로 갈 수 있는 판. 고르기까지 이어지게 상태를 든다 */
+function PawnAndKnight() {
+  const [selected, setSelected] = useState<number | null>(null);
+  return (
+    <ChessBoard
+      board={Array.from({ length: 64 }, (_, i) =>
+        i === A2 ? "wP" : i === B1 ? "wN" : i === C3 ? "bR" : "",
+      )}
+      flipped={false}
+      legal={[
+        { from: A2, to: C3 },
+        { from: B1, to: C3 },
+        { from: A2, to: B1 },
+      ]}
+      selected={selected}
+      onSelect={setSelected}
+      onMove={act}
+      lastMove={null}
+      checkedKing={null}
+      coordinates={false}
+    />
+  );
+}
+const [A2, B1, C3] = [48, 57, 42];
+const a2: Spot = [5, 65];
+const b1: Spot = [15, 75];
+const c3: Spot = [25, 55];
+const e5: Spot = [45, 35];
+
+describe("체스 기물을 짚고 있을 때", () => {
+  const open = () => {
+    const { container } = render(<PawnAndKnight />);
+    const board = container.querySelector("svg") as Element;
+    return {
+      first: finger(board, 1, true),
+      second: finger(board, 2, false),
+      third: finger(board, 3, true),
+      dragging: () =>
+        container
+          .querySelector("[data-dragging]")
+          ?.getAttribute("data-dragging"),
+    };
+  };
+
+  it("다른 손가락으로 갈 칸을 누르면 짚은 기물이 간다", () => {
+    const { first, second } = open();
+    first.down(a2);
+    second.down(c3);
+    second.up(c3);
+    expect(act.mock.calls).toEqual([[{ from: A2, to: C3 }]]);
+  });
+
+  it("다른 손가락으로 빈 칸을 짚어도 짚은 기물을 이어서 끌 수 있다", () => {
+    const { first, second, dragging } = open();
+    first.down(a2);
+    second.down(e5);
+    first.move(c3);
+    second.up(e5);
+    expect(dragging()).toBe("a2");
+    first.up(c3);
+    expect(act.mock.calls).toEqual([[{ from: A2, to: C3 }]]);
+  });
+
+  it("다른 손가락으로 다른 기물을 끌어 놓으면 끈 기물이 간다", () => {
+    const { first, second } = open();
+    first.down(a2);
+    second.down(b1);
+    second.move(c3);
+    second.up(c3);
+    first.up(a2);
+    expect(act.mock.calls).toEqual([[{ from: B1, to: C3 }]]);
+  });
+
+  it("다른 손가락이 다른 기물을 짚은 뒤 처음 손가락을 먼저 떼어도, 끌어 놓은 기물이 간다", () => {
+    const { first, second } = open();
+    first.down(a2);
+    second.down(b1);
+    first.up(a2);
+    second.move(c3);
+    second.up(c3);
+    expect(act.mock.calls).toEqual([[{ from: B1, to: C3 }]]);
+  });
+
+  it("끄는 동안 갈 칸을 짚은 손가락은 끌기가 끝난 뒤 떼어도 그 칸을 누른 것이 아니다", () => {
+    const { first, second } = open();
+    first.down(a2);
+    first.move(e5);
+    second.down(c3);
+    first.up(e5);
+    second.up(c3);
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("끌던 중에 뗀 것을 받지 못했으면, 새로 짚을 때 끌던 기물을 내려놓는다", () => {
+    const { first, third, dragging } = open();
+    first.down(a2);
+    first.move(e5);
+    expect(dragging()).toBe("a2");
+    third.down(e5);
+    expect(dragging()).toBeUndefined();
+    third.up(e5);
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("손가락으로 끄는 중에 마우스로 다른 기물을 끌면, 손가락을 떼어도 마우스로 끈 기물만 간다", () => {
+    const { first, third: mouse, dragging } = open();
+    first.down(a2);
+    first.move(e5);
+    mouse.down(b1);
+    mouse.move(e5);
+    first.up(c3);
+    expect(dragging()).toBe("b1");
+    mouse.move(c3);
+    mouse.up(c3);
+    expect(act.mock.calls).toEqual([[{ from: B1, to: C3 }]]);
+  });
+
+  it("마우스를 뗀 것을 받지 못했어도, 다시 눌러 갈 칸에 놓을 수 있다", () => {
+    const { first: mouse } = open();
+    mouse.down(a2);
+    mouse.down(a2);
+    mouse.move(c3);
+    mouse.up(c3);
+    expect(act.mock.calls).toEqual([[{ from: A2, to: C3 }]]);
+  });
 });
 
 describe.each(Object.entries(DRAGS))("%s", (_name, [piece, start, path]) => {
