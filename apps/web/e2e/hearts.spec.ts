@@ -1,6 +1,12 @@
 import { HEARTS_LESSONS } from "../src/hearts/tutorial";
 import { prepareFast } from "./fast";
 import {
+  playCard,
+  playTogether,
+  pressPass,
+  ROUND_SETTINGS,
+} from "./online-round";
+import {
   expect,
   fastForwardUntil,
   type Locator,
@@ -13,10 +19,11 @@ import {
 import { tableSpills } from "./word-wrap";
 
 /** 하트: 숨은 입구, 혼자 한 판, 친구와 한 판 */
-async function prepare(page: Page) {
+async function prepare(page: Page, storage: Record<string, unknown> = {}) {
   // 고수는 생각이 길어 시험에서는 중수와 한다.
   await prepareFast(page, {
     "hearts-settings": { state: { level: 1 }, version: 0 },
+    ...storage,
   });
 }
 
@@ -27,27 +34,27 @@ function myCards(page: Page) {
     .filter({ hasNotText: /^$/ });
 }
 
+const roundEnd = (page: Page) => page.getByRole("button", { name: "다음 판" });
+const passButton = (page: Page) =>
+  page.getByRole("button", { name: "넘기기", exact: true });
+const myTurn = (page: Page) => page.getByText(/낼 카드를 고르세요/);
+/** `stepOnce`가 할 일이나 판 끝 표시 */
+const todo = (page: Page) =>
+  roundEnd(page).or(passButton(page)).or(myTurn(page));
+
 /** 지금 할 일을 하나 한다. 판이 끝났으면 true */
 async function stepOnce(page: Page): Promise<boolean> {
-  if (await page.getByRole("button", { name: "다음 판" }).isVisible())
-    return true;
-  const pass = page.getByRole("button", { name: "넘기기", exact: true });
+  if (await roundEnd(page).isVisible()) return true;
+  const pass = passButton(page);
   if (await pass.isVisible()) {
     for (let k = 0; k < 3 && (await pass.isDisabled()); k++)
       await myCards(page)
         .nth(k)
         .click({ position: { x: 8, y: 8 } });
-    if (await pass.isEnabled()) await pass.click();
+    await pressPass(pass);
     return false;
   }
-  if (await page.getByText(/낼 카드를 고르세요/).isVisible()) {
-    await myCards(page)
-      .first()
-      .click({ position: { x: 8, y: 8 } });
-    return false;
-  }
-  // 컴퓨터 차례: 화면이 바뀔 때까지 잠깐 둔다(폴링 간격)
-  await page.waitForTimeout(50);
+  if (await myTurn(page).isVisible()) await playCard(myCards(page).first());
   return false;
 }
 
@@ -106,7 +113,7 @@ test("하트 점수판: 가장 좁은 휴대폰에서 가장 긴 이름도 잘�
 test("하트: 카드를 넘기고 한 판을 끝까지 둔다", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await prepare(page);
+  await prepare(page, ROUND_SETTINGS);
   await page.goto("/hearts");
   await page.getByRole("button", { name: /나홀로 하트/ }).click();
   await expect(page.getByText(/넘길 카드 3장/)).toBeVisible({
@@ -115,13 +122,13 @@ test("하트: 카드를 넘기고 한 판을 끝까지 둔다", async ({ page },
   await page.screenshot({ path: info.outputPath("hearts-1-pass.png") });
 
   let shot = false;
-  for (let i = 0; i < 1200; i++) {
-    if (await stepOnce(page)) break;
+  await playTogether([page], todo, async () => {
     if (!shot && (await page.getByText(/2\/13턴/).isVisible())) {
       await page.screenshot({ path: info.outputPath("hearts-2-trick.png") });
       shot = true;
     }
-  }
+    return stepOnce(page);
+  });
   await expect(page.getByRole("button", { name: "다음 판" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("hearts-3-result.png") });
   await page.getByRole("button", { name: "점수판" }).click();
@@ -270,7 +277,7 @@ test(
     const errors: string[] = [];
     for (const p of [host, guest]) {
       p.on("pageerror", (e) => errors.push(e.message));
-      await prepare(p);
+      await prepare(p, ROUND_SETTINGS);
     }
     await host.goto("/hearts?net=local");
     await host.getByRole("button", { name: /다함께 하트/ }).click();
@@ -309,11 +316,7 @@ test(
     await expect(host.getByText("넘김", { exact: true })).toHaveCount(3);
     await host.screenshot({ path: info.outputPath("hearts-passed.png") });
 
-    for (let i = 0; i < 600; i++) {
-      const [h, g] = [await stepOnce(host), await stepOnce(guest)];
-      if (h && g) break;
-      await host.waitForTimeout(80);
-    }
+    await playTogether([host, guest], todo, stepOnce);
     await expect(host.getByRole("button", { name: "다음 판" })).toBeVisible();
     await expect(guest.getByRole("button", { name: "다음 판" })).toBeVisible();
     await guest.screenshot({
