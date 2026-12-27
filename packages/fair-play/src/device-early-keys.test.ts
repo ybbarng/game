@@ -10,7 +10,7 @@ import {
   MAX_DECK,
 } from "./device";
 import { network, TEST_DECK } from "./device-fixture";
-import { room } from "./device-split-fixture";
+import { IDS, room } from "./device-split-fixture";
 
 type Keys = Extract<FairWire, { k: "keys" }>;
 
@@ -33,8 +33,7 @@ const times = (n: number) => Array.from({ length: n }, (_, i) => i);
 const hex = (i: number) => i.toString(16);
 
 /** 아직 아무 판도 시작하지 않은 2번 기기. `held(from)`은 그 사람에게 받아 맡아 둔 것 */
-function newcomer() {
-  const device = room().devices[2];
+function newcomer(device = room().devices[2]) {
   const held = async (from: number) => {
     await device.idle();
     return (
@@ -99,6 +98,34 @@ describe("한 사람에게서 직접 받은 것", () => {
     expect(await dealsOf(1)).toEqual([1, 1, 2]);
   });
 
+  it("시작한 판의 덱을 기다릴 때도, 덱이 온 뒤 아직 없는 자리의 값도 같은 양까지만 맡는다", async () => {
+    const { devices, settle } = room(undefined, {
+      drop: (message) => message.k === "sproof",
+    });
+    const device = devices[2];
+    const { held } = newcomer(device);
+    const next = TEST_DECK.length;
+    // 두 개까지 들어가는 크기. 자리 0은 덱이 오면 생긴다
+    const long = (i: number) =>
+      keys(1, "", 1, {
+        keys: [
+          [0, "ab"],
+          [next, hex(i).repeat(Math.floor(EARLY_CHARS_PER_DEAL / 2.5))],
+        ],
+      });
+    const waiting = async () =>
+      (await held(1)).map((m) => m.keys.at(-1)?.[1][0]);
+    device.start(1, IDS, TEST_DECK);
+    for (const i of [1, 2, 3]) device.receive(long(i), 1);
+    expect(await waiting()).toEqual(["1", "2"]);
+
+    for (const d of [devices[0], devices[1]]) d.start(1, IDS, TEST_DECK);
+    await settle();
+    expect(device.ledger(1)?.deck).toHaveLength(next);
+    device.receive(long(4), 1);
+    expect(await waiting()).toEqual(["1", "2"]);
+  });
+
   it("판의 수가 넘치면 가장 앞 판을 버린다", async () => {
     const { device, dealsOf } = newcomer();
     for (const i of times(EARLY_DEALS + 1)) device.receive(keys(i + 1), 1);
@@ -123,6 +150,18 @@ it("덱에 있을 수 있는 자리의 값만 맡는다", async () => {
 });
 
 it.each([
+  ["값의 목록이 없는", undefined],
+  ["자리와 값이 짝이 아닌", [null]],
+])("%s 메시지는 맡지 않는다", async (_, wrong) => {
+  const { device, held } = newcomer();
+  const found: string[] = [];
+  device.on("problem", (_deal, reason) => found.push(reason));
+  device.receive({ ...keys(1), keys: wrong } as never, 1);
+  expect(await held(1)).toEqual([]);
+  expect(found).toEqual([]);
+});
+
+it.each([
   ["방장이 다시 보낸 것", true, false],
   ["새로고침한 방장이 저장해 둔 것", false, true],
 ] as const)(
@@ -133,8 +172,12 @@ it.each([
     for (const deal of many)
       device.receive(keys(deal, "cd"), 1, relayed, stored);
     for (const deal of many) device.receive(keys(deal), 1);
-    const again = (await held(1)).filter((m) => m.keys[0]?.[1] === "cd");
-    expect(again.map((m) => m.deal)).toEqual(many);
+    const dealsWith = async (value: string) =>
+      (await held(1))
+        .filter((m) => m.keys[0]?.[1] === value)
+        .map((m) => m.deal);
+    expect(await dealsWith("cd")).toEqual(many);
+    expect(await dealsWith("ab")).toEqual(many.slice(-EARLY_DEALS));
   },
 );
 
@@ -196,6 +239,8 @@ describe("판을 되살리는 정직한 기기", () => {
     fresh.on("problem", (_, reason) => found.push(reason));
     /** 되살린 기기가 판마다 연 카드 */
     const reopened = async () => {
+      // 판을 시작하기 전에 받은 것을 먼저 다 처리한다.
+      await fresh.idle();
       for (const deal of deals) {
         fresh.start(deal, ids, TEST_DECK);
         fresh.assign(deal, OWNERS);

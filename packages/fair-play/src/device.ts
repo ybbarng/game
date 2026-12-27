@@ -376,6 +376,8 @@ export const MAX_DECK = 128;
 /** 자리나 판이 생기기 전에 먼저 온 여는 값 */
 interface EarlyKeys {
   message: Extract<FairWire, { k: "keys" }>;
+  /** `message`를 적은 글. 똑같은 메시지인지 견준다(판과 보낸 사람도 들어 있다) */
+  text: string;
   from: number;
   told: boolean;
   /** `EarlyWire`와 같다 */
@@ -2077,7 +2079,7 @@ export class FairDevice {
   private earlyKeys: EarlyKeys[] = [];
 
   /**
-   * 자리나 판이 생기기 전에 온 여는 값을 맡아 둔다. 덱에 있을 수 있는 자리만 맡는다. 똑같은 메시지는 누구에게 들었는지까지
+   * 자리나 판이 생기기 전에 온 여는 값을 맡아 둔다. 덱에 있을 수 있는 자리만 맡는다. 똑같은 메시지는 직접 받은 것인지까지
    * 같을 때만 한 번 맡는다. 방장에게 들은 뒤 본인에게 직접 받은 것은 따로 남아야 직접 받은 것으로 친다
    */
   private holdKeys(
@@ -2099,12 +2101,7 @@ export class FairDevice {
     const text = JSON.stringify(held);
     const chars = direct ? text.length : null;
     const again = this.earlyKeys.some(
-      (e) =>
-        e.message.deal === held.deal &&
-        e.from === from &&
-        e.told === told &&
-        e.chars === chars &&
-        JSON.stringify(e.message) === text,
+      (e) => e.chars === chars && e.text === text,
     );
     if (again) return;
     if (chars !== null) {
@@ -2117,7 +2114,7 @@ export class FairDevice {
       if (!kept) return;
       this.earlyKeys = kept;
     }
-    this.earlyKeys.push({ message: held, from, told, chars });
+    this.earlyKeys.push({ message: held, text, from, told, chars });
   }
 
   private pendingKeys: {
