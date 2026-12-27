@@ -926,8 +926,14 @@ test(
         2,
       ],
     ];
+    // 쪽을 넘기기만 하는 누르기는 단추가 멈췄는지 화면을 두 번 그려 보는 일을 하지 않고 바로 보낸다. 마우스로 누르는 것은
+    // 앞의 「은하 한 바퀴 배우기 화면」 시험이 보고, 여기서는 문제 답만 마우스로 누른다
+    const turnTo = (name: string | RegExp) =>
+      page
+        .getByRole("button", { name, exact: typeof name === "string" })
+        .dispatchEvent("click");
     for (const [lesson, titles, answer, shot, ships] of strategy) {
-      await page.getByRole("button", { name: lesson }).click();
+      await turnTo(lesson);
       // 설명 둘: 문단마다 낱말 경계에서만 줄이 바뀐다
       for (const [i, title] of titles.entries()) {
         const paragraphs = page
@@ -946,7 +952,7 @@ test(
             fullPage: true,
           });
         });
-        await page.getByRole("button", { name: "다음", exact: true }).click();
+        await turnTo("다음");
       }
       if (ships === null) await expect(board).toHaveCount(0);
       else {
@@ -966,7 +972,7 @@ test(
           fullPage: true,
         });
       });
-      await page.getByRole("button", { name: "단원 나가기" }).click();
+      await turnTo("단원 나가기");
     }
   },
 );
