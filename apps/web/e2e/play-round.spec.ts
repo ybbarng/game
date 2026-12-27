@@ -3,7 +3,14 @@ import { lowContrast } from "./contrast";
 import { prepareFast } from "./fast";
 import { bannerPassed } from "./round-banner";
 import { startSolo } from "./start";
-import { endHeld, expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
+import {
+  endHeld,
+  expect,
+  type Locator,
+  type Page,
+  SAVE_SCREENSHOTS,
+  test,
+} from "./test";
 import {
   brokenWords,
   closeBracketSplits,
@@ -56,26 +63,37 @@ async function expectHandFits(page: Page, count: number) {
   if (before) await page.setViewportSize(before);
 }
 
-/** 내 차례가 오기를 기다려, 지금 필요한 단추나 낼 수 있는 첫 카드를 누른다. 판이 끝나면 true */
-async function stepOnce(page: Page): Promise<boolean> {
-  const over = page.locator("[data-result-banner]");
-  // 은어(기본으로 켜짐)면 "그냥 내기"가 "쪼콜 아님"으로 보인다
-  const answer = page.getByRole("button", {
-    name: /^(포기|그냥 내기|쪼콜 아님)$/,
-  });
-  // 조커로 부를 무늬. 공약을 정할 때도 같은 단추가 있어 「포기」를 먼저 본다
-  const spade = page.locator("button[title='스페이드']").first();
-  // 낼 수 있는 카드만 밝게 보이고 누를 수 있다
-  const card = page
-    .locator("button[data-card]:not([disabled]):not([class*='brightness'])")
-    .first();
+/** 내 차례가 오기를 기다려, 할 일 하나를 누르고 그 이름을 낸다. 판이 끝나면 「판 끝」 */
+async function stepOnce(page: Page): Promise<string> {
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true, disabled: false });
+  // 무늬 단추는 공약 화면에도, 누를 수 있는 손패는 버리기 화면에도 있다. 화면이 바뀌는 사이에 보면 다른 할 일로
+  // 잘못 알 수 있어, 그 할 일에만 있는 글이 함께 보일 때만 고른다
+  const suits = page
+    .locator(".panel")
+    .filter({ hasText: "조커로 부를 무늬를 고르세요" });
+  const tasks: Record<string, Locator> = {
+    "판 끝": page.locator("[data-result-banner]"),
+    출마: button(/^출마/),
+    // 바닥에서 받은 세 장이 버릴 카드로 골라져 있다
+    버리기: button(/로 확정$/),
+    프렌드: button("확정"),
+    // 은어(기본으로 켜짐)면 「그냥 내기」가 「쪼콜 아님」으로 보인다
+    "조커콜 안 함": button(/^(그냥 내기|쪼콜 아님)$/),
+    "조커로 부를 무늬": suits.locator("button[title='스페이드']"),
+    카드: page.getByText(/낼 카드를 고르세요/),
+  };
+  let name = "";
   await expect
     .poll(
-      async () =>
-        (await over.isVisible()) ||
-        (await answer.isVisible()) ||
-        (await spade.isVisible()) ||
-        (await card.isVisible()),
+      async () => {
+        for (const [task, sign] of Object.entries(tasks))
+          if (await sign.isVisible()) {
+            name = task;
+            return true;
+          }
+        return false;
+      },
       {
         message: "내 할 일이나 판 끝이 보인다",
         intervals: [20],
@@ -83,12 +101,14 @@ async function stepOnce(page: Page): Promise<boolean> {
       },
     )
     .toBe(true);
-  if (await over.isVisible()) return true;
-  if (await answer.isVisible()) await answer.click();
-  else if (await spade.isVisible()) await spade.click();
-  // 겹친 손패는 카드의 보이는 왼쪽 위를 누른다
-  else await card.click({ position: { x: 8, y: 8 } });
-  return false;
+  if (name === "카드")
+    // 낼 수 있는 카드만 밝게 보이고 누를 수 있다. 겹친 손패는 카드의 보이는 왼쪽 위를 누른다
+    await page
+      .locator("button[data-card]:not([disabled]):not([class*='brightness'])")
+      .first()
+      .click({ position: { x: 8, y: 8 } });
+  else if (name !== "판 끝") await tasks[name]?.click();
+  return name;
 }
 
 // 한 판은 한 번만 두고, 크기마다 다른 배치는 창 크기를 바꿔 잰다(docs/38 24절)
@@ -105,8 +125,8 @@ test(
     });
     await prepareFast(page);
     await page.clock.install();
-    // 판을 씨앗으로 고정한다(사람 자리는 늘 낼 수 있는 첫 카드를 내니 판 전체가 같다). 복기의 상황판·해설 견주기가
-    // 운에 따라 견줄 걸음을 못 찾는 일이 없게
+    // 판을 씨앗으로 고정한다(사람 자리는 늘 출마하고 낼 수 있는 첫 카드를 내니 판 전체가 같다). 내가 주공이 되고, 복기의
+    // 상황판·해설 견주기가 운에 따라 견줄 걸음을 못 찾는 일이 없게
     await page.goto("/mighty?seed=7");
 
     await expect(page.getByRole("img", { name: /마이티/ })).toBeVisible();
@@ -119,13 +139,14 @@ test(
     await page.screenshot({ path: testInfo.outputPath("2-election.png") });
     await expectHandFits(page, 10);
 
+    const did: string[] = [];
     await endHeld(page, async () => {
       let tookTrickShot = false;
-      // 내 할 일은 공약·카드 열 장과 이어 묻는 것뿐이라 한 판에 서른 번이 안 된다
-      for (let i = 0; ; i++) {
-        expect(i, "판이 끝난다").toBeLessThan(60);
-        await resizeFor(page, i);
-        if (await stepOnce(page)) break;
+      // 내 할 일은 공약, 버리기, 프렌드, 카드 열 장과 이어 묻는 것뿐이라 한 판에 서른 번이 안 된다
+      while (did.at(-1) !== "판 끝") {
+        expect(did.length, `판이 끝난다: ${did}`).toBeLessThan(60);
+        await resizeFor(page, did.length);
+        did.push(await stepOnce(page));
         if (
           !tookTrickShot &&
           (await page
@@ -138,6 +159,10 @@ test(
         }
       }
     });
+
+    // 내가 주공인 판이라 공약부터 마지막 카드까지 내 할 일을 모두 지났다
+    expect(did).toEqual(expect.arrayContaining(["출마", "버리기", "프렌드"]));
+    expect(did.filter((d) => d === "카드")).toHaveLength(10);
 
     // 판이 끝나면 가운데에 크게 승패 문구가 떴다가 사라진다.
     const banner = page.locator("[data-result-banner]");
