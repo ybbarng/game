@@ -134,6 +134,35 @@ it.each(
   },
 );
 
+it("방장이 대기실 소식보다 시작을 먼저 알려도 앞 게임은 앉았던 자리로 확인한다", async () => {
+  const room = await openRoom({ fair: true });
+  const first = await firstGame(room, "두는 중", true);
+  await emptySeatOne(room, first.other);
+  // 예전 화면(2026-12-24 앞)이 남긴 앞 게임의 끝을, 새로고침한 방장이 남긴 차례 그대로 보낸다
+  const { transport } = room.host;
+  const send = transport.send.bind(transport);
+  let lobby: (() => void) | null = null;
+  let started = false;
+  transport.send = (message, to) => {
+    const { t } = message as { t?: string };
+    if (to === "b2" && !started && t === "lobby") {
+      lobby = () => send(message, to);
+      return;
+    }
+    send(message, to);
+    if (to !== "b2" || t !== "started") return;
+    started = true;
+    lobby?.();
+  };
+  const late = reopen(room, first.late, undefined);
+  const heard = hears(late);
+  await until(() => heard.length > 0);
+  expect(started).toBe(true);
+  expect(heard).toEqual([{ ok: true, unchecked: expect.any(String) }]);
+  await until(() => late.gameNo === 3);
+  expect(late.seat).toBe(1);
+});
+
 it("다시 앉으며 확인한 앞 게임의 결과를 방장과 다른 참가자도 듣는다", async () => {
   const room = await openRoom();
   const { late, other } = await firstGame(room, "두는 중", false);

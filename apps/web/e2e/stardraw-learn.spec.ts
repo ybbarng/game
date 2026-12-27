@@ -1,3 +1,4 @@
+import { atLeastOne } from "./at-least-one";
 import { expect, fixStardrawClock, type Page, test } from "./test";
 
 test.beforeEach(({ page }) => fixStardrawClock(page));
@@ -19,7 +20,7 @@ test(
     ).toBeVisible();
     // 단계는 접혀 있다(휴대폰에서 세로로 너무 길었다). 모두 펼쳐 차례로 해 본다
     await expect(page.locator("[data-toy='sign']")).toBeHidden();
-    for (const toggle of await page.locator("[data-lesson-toggle]").all())
+    for (const toggle of await atLeastOne(page.locator("[data-lesson-toggle]")))
       await toggle.click();
 
     // 1. 서명: 서명한 뒤 회차를 바꾸면 확인이 실패한다

@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 
 import { ONECARD_LESSONS } from "../src/onecard/tutorial/lessons";
+import { atLeastOne } from "./at-least-one";
 import { expect, fastForwardUntil, holdClock, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -95,10 +96,9 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await expect(page.getByText(`0/${ONECARD_LESSONS.length}`)).toBeVisible();
   await noOverflow(page);
   // 단원 목록·설명·미션 띠는 낱말 경계에서만 줄이 바뀐다(공통 배우기 틀, 「이긴 / 다」가 아니게)
-  for (const summary of await page
-    .getByRole("listitem")
-    .locator("span.text-xs")
-    .all())
+  for (const summary of await atLeastOne(
+    page.getByRole("listitem").locator("span.text-xs"),
+  ))
     await breaksAtSpaces(summary, "단원 요약");
   await page.screenshot({ path: info.outputPath("onecard-learn-home.png") });
 
@@ -106,7 +106,7 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await page.getByRole("button", { name: /원카드는 어떤 게임/ }).click();
   await next(page);
   await expect(page.locator("[data-scene]")).toBeVisible();
-  for (const line of await page.locator("main p").all())
+  for (const line of await atLeastOne(page.locator("main p")))
     await breaksAtSpaces(line, "설명");
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("onecard-learn-scene.png") });
@@ -115,7 +115,7 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await expect(
     page.locator("[data-keep-josa]", { hasText: ")가" }),
   ).toHaveCount(1);
-  for (const line of await page.locator("main p").all())
+  for (const line of await atLeastOne(page.locator("main p")))
     await breaksAtSpaces(line, "설명");
   await page.screenshot({ path: info.outputPath("onecard-learn-paren.png") });
   await next(page);

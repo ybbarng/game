@@ -1,3 +1,4 @@
+import { atLeastOne } from "./at-least-one";
 import {
   installClock,
   no3d,
@@ -108,7 +109,7 @@ test(
     );
     await expect(page.locator("[data-cube-challenge-kind]")).toBeDisabled();
     await expect(page.locator("[data-cube-challenge-level]")).toBeDisabled();
-    for (const b of await page.locator("[data-cube-size] button").all())
+    for (const b of await atLeastOne(page.locator("[data-cube-size] button")))
       await expect(b).toBeDisabled();
     // 살펴보기 동안은 줄지 않는다
     await page.clock.fastForward(3_000);

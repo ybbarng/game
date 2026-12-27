@@ -301,7 +301,7 @@ test(
     await expect(guest.getByText(/\[검증\] 나 — 문제없음/)).toBeVisible({
       timeout: 20_000,
     });
-    await expectEndBoxFitsPhone(guest, info);
+    await expectEndBoxFitsPhone(guest, info, { scoreTable: true });
     expect(errors).toEqual([]);
   },
 );

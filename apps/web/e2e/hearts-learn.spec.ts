@@ -1,6 +1,7 @@
 // 하트 배우기 입문 단원: 미션 앞까지 쪽마다 넘기며 글과 점수 표가 좁은 휴대폰에서도 읽히는지 보고, 퀴즈를 모두 맞힌다.
 // 미션과 진도 저장은 hearts.spec.ts가 본다
 import { HEARTS_LESSONS } from "../src/hearts/tutorial";
+import { atLeastOne } from "./at-least-one";
 import { prepareFast } from "./fast";
 import { expect, test } from "./test";
 import {
@@ -42,7 +43,7 @@ for (const id of ["goal", "pass", "queen", "moon", "options"]) {
         await expect(
           page.getByRole("heading", { name: step.title }),
         ).toBeVisible();
-      for (const p of await page.locator("main p").all()) {
+      for (const p of await atLeastOne(page.locator("main p"))) {
         const { words, lineWords } = await linesBreakAtSpaces(p);
         // 무늬 그림의 숨은 글자는 너비가 없어 앞줄 끝에 붙어 재지고, 「·」 뒤는 줄이 바뀌어도 된다
         const pieces = (ws: string[]) =>
