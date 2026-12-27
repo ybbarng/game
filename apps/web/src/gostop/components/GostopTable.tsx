@@ -91,6 +91,7 @@ import { gostopRoom } from "../online";
 import { ppukText } from "../ppuk";
 import { GOSTOP_LEVELS, useGostopSettings } from "../settings";
 import { useGostop } from "../store";
+import { Prompt } from "./Prompt";
 
 /** 이름 고르기: 온라인은 방 이름, 혼자 하기는 나·컴퓨터 이름 */
 export function useSeatName(me: number): (seat: number) => string {
@@ -276,27 +277,6 @@ function SettlementBox({
         })}
       </ul>
     </section>
-  );
-}
-
-/** 가운데에 띄우는 물음 창(고·스톱, 고르기, 흔들기·폭탄) */
-function Prompt({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/45 p-4">
-      <div
-        role="dialog"
-        aria-label={label}
-        className="pop-in wrap-anywhere flex w-full max-w-xs flex-col items-center gap-3 break-keep rounded-2xl border border-amber-300/50 bg-[#0a3622] p-4 text-center shadow-2xl"
-      >
-        {children}
-      </div>
-    </div>
   );
 }
 
@@ -502,6 +482,8 @@ export function GostopTable({
   const ppuk = ppukText(view.stacks, name, layout);
   const threshold = goThreshold(view.rules);
   const { center, hud } = layout;
+  /** 물음 창의 자리 */
+  const asked = { top: center.y, height: stage.height - center.y };
 
   // 결과 상자가 떠 있으면 온라인 알림은 상자 안에 둔다
   const boxed = ended && !bannerUp;
@@ -629,6 +611,11 @@ export function GostopTable({
         name={name}
         layout={layout}
         piCount="value"
+        asking={
+          d?.kind === "goStop" ||
+          d?.kind === "choose" ||
+          (asking !== null && myPlay !== null)
+        }
       />
 
       {/* 가운데 판: 더미와 바닥. 판 끝 결과·정산도 여기에 띄운다 */}
@@ -800,6 +787,7 @@ export function GostopTable({
         }}
       >
         <HwatuHand
+          label="내 손패"
           ids={view.hand}
           width={layout.hand.card.w}
           step={handStepFor(layout, view.hand.length)}
@@ -810,8 +798,10 @@ export function GostopTable({
       </div>
 
       {d?.kind === "goStop" && (
-        <Prompt label="고 또는 스톱">
-          <p className="font-black text-3xl text-amber-300">{d.score}점</p>
+        <Prompt label="고 또는 스톱" {...asked}>
+          <p className="font-black text-3xl text-amber-300 group-data-low:text-xl">
+            {d.score}점
+          </p>
           <p className="text-sm text-white/80">
             {d.goCount > 0 ? `지금 ${d.goCount}고를 불렀어요. ` : ""}
             <KeepJosa text="고를 부르면 더 하고(점수 덤·두 배), 지면 고박이에요. 스톱하면 지금 점수로 이겨요." />
@@ -836,7 +826,8 @@ export function GostopTable({
       )}
 
       {d?.kind === "choose" && (
-        <Prompt label="먹을 카드 고르기">
+        // 낸 카드로 고르고 바로 뒤집은 카드로 또 고를 수 있다. 창을 새로 띄워 앞 창을 누르던 손가락이 다음 답을 고르지 않게 한다
+        <Prompt key={d.options.join()} label="먹을 카드 고르기" {...asked}>
           <p className="text-sm">
             같은 달이 바닥에 둘 있어요. 어느 카드를 먹을까요?
           </p>
@@ -855,7 +846,7 @@ export function GostopTable({
       )}
 
       {asking && myPlay && (
-        <Prompt label="흔들기·폭탄">
+        <Prompt label="흔들기·폭탄" {...asked}>
           <p className="text-sm">
             {myPlay.bombs.includes(monthOf(asking))
               ? `${MONTH_NAMES[monthOf(asking)]} 석 장을 들고 바닥에 한 장이 있어요. 폭탄으로 넉 장을 다 먹고 점수를 두 배로 할까요?`

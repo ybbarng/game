@@ -36,7 +36,7 @@ for (const players of [2, 3])
       const actions = page.locator("[data-actions]");
       await expect(actions).toContainText("뒤집기만");
       await page
-        .locator('section[aria-label="손패"] [data-card]')
+        .locator('section[aria-label="내 손패"] [data-card]')
         .first()
         .click();
       await expect(actions.getByRole("button")).toHaveText([

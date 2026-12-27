@@ -1,6 +1,12 @@
 "use client";
 
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useFlightHidden } from "@/components/card-fx";
 import { HIT_AREA } from "@/components/hit-area";
@@ -121,6 +127,7 @@ export function HwatuCapturedOpen({
   name,
   layout,
   piCount,
+  asking,
 }: {
   opened: OpenedSeat;
   /** 이름을 늘어놓는 차례 */
@@ -129,6 +136,8 @@ export function HwatuCapturedOpen({
   name: (seat: number) => string;
   layout: HwatuLayout;
   piCount: "value" | "cards";
+  /** 내가 가운데 판에서 답을 정해야 한다(바닥 패 고르기, 물음 창) */
+  asking: boolean;
 }) {
   const { seat, byKey, close, show } = opened;
   const panel = useRef<HTMLElement>(null);
@@ -167,29 +176,54 @@ export function HwatuCapturedOpen({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
 
-  // 끊긴 사람을 기다리는 알림은 위 막대 아래에 뜬다. 그 높이만큼 상자를 낮춰 놓는다
+  // 끊긴 사람을 기다리는 알림은 위 막대 아래에 뜬다. 그 높이만큼 상자를 낮춰 놓는다. 알림이 사라져도 접을 때까지 그 자리에
+  // 둔다: 상자가 올라가면 ✕를 누르려던 손가락이 그 아래 바닥 패를 누른다
   const [notes, setNotes] = useState(0);
   useEffect(() => {
-    const el = open && document.querySelector<HTMLElement>(NOTES);
-    if (!el) return;
+    const el = document.querySelector<HTMLElement>(NOTES);
+    // 단위 시험의 jsdom에는 ResizeObserver가 없다(`useStageSize`와 같다)
+    if (!el || typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(() => setNotes(el.offsetHeight));
     watch.observe(el);
     return () => watch.disconnect();
-  }, [open]);
+  }, []);
+  const width = layout.table.w;
+  const [held, setHeld] = useState({ width, height: 0 });
+  // 화면을 돌리면 알림의 줄 수가 달라진다. 새 폭에서 다시 잰다. 재기 전의 높이로는 접을지 정하지 않는다
+  const turned = held.width !== width;
+  const room = !open ? 0 : turned ? notes : Math.max(held.height, notes);
+  if (!turned && room !== held.height) setHeld({ width, height: room });
+  useLayoutEffect(() => {
+    setNotes(document.querySelector<HTMLElement>(NOTES)?.offsetHeight ?? 0);
+    setHeld({ width, height: 0 });
+  }, [width]);
 
-  if (seat === null) return null;
-  const { rect, placed } = openBox(
-    layout,
-    notes,
-    capturedGroups(captured[seat] ?? [], piCount),
-  );
+  const box =
+    seat === null
+      ? null
+      : openBox(layout, room, capturedGroups(captured[seat] ?? [], piCount));
+
+  // 상자가 가운데 판에 걸친 채로 판에서 답을 정할 때가 오면 접는다. 그 뒤에 일부러 다시 펼치면 그대로 둔다
+  const overBoard = !turned && (box?.overBoard ?? false);
+  const shown = useRef<number | null>(null);
+  useEffect(() => {
+    if (asking && overBoard && shown.current === seat) shut.current();
+    shown.current = seat;
+  }, [asking, overBoard, seat]);
+
+  if (!box) return null;
+  const { rect, placed } = box;
   return (
     <section
       ref={panel}
       id={PANEL_ID}
       aria-label="펼친 먹은 패"
       onMouseDown={keepFocus}
-      className="absolute z-50 flex flex-col justify-between rounded-xl border border-white/25 bg-[#0a3622] text-white shadow-2xl"
+      className={cn(
+        "absolute flex flex-col justify-between rounded-xl border border-white/25 bg-[#0a3622] text-white shadow-2xl",
+        // 판에 걸쳐도 이름 줄과 ✕가 물음 창(`gostop/components/Prompt`, 240)에 가리지 않게 그 위에 둔다
+        asking ? "z-[241]" : "z-50",
+      )}
       style={{ ...at(rect), padding: OPEN_INSET - 1 }}
     >
       {placed.cards.length === 0 ? (

@@ -689,6 +689,7 @@ export function MinhwatuTable({
         name={name}
         layout={layout}
         piCount="cards"
+        asking={myPick || (myPlay && needTarget)}
       />
 
       <HwatuBoard

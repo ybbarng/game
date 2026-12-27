@@ -187,7 +187,7 @@ test("고스톱 한 차례 짝이 둘·셋일 때: 설명 셋, 문제 일곱 뒤
     await next(page);
   }
   await page.getByRole("button", { name: "미션 시작" }).click();
-  const card = page.locator('section[aria-label="손패"] [data-card="08q"]');
+  const card = page.locator('section[aria-label="내 손패"] [data-card="08q"]');
   await card.click();
   await card.click();
   const prompt = page.getByRole("dialog", { name: "먹을 카드 고르기" });
