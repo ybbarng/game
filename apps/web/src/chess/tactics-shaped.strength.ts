@@ -14,6 +14,7 @@
  * 돌고(씨앗 하나에 10~15초라 110개면 20분 상한을 넘으니 SELECT_LIMIT_MIN=40으로), DECOY_CHECK=1이면 예전 판 만들기(체크로 내주기)와 그때 범위로 돈다.
  */
 import { appendFileSync, readFileSync } from "node:fs";
+import { material } from "@game/chess-ai";
 import {
   applyMove,
   inCheck,
@@ -32,6 +33,7 @@ import {
   startBalance,
   tilted,
 } from "./start-balance";
+import { deepReader, pickDeep } from "./tactic-deep-suite";
 import type { Tactic } from "./tactics";
 import { STATIC_TACTICS, TACTIC_MISTAKES } from "./tactics-ideas-suite";
 import {
@@ -43,6 +45,7 @@ import {
   searchSet,
   selectSet,
   type TacticCandidate,
+  variantBoard,
 } from "./tactics-select-suite";
 
 declare const console: { log(...args: unknown[]): void };
@@ -179,6 +182,26 @@ const USED: Partial<Record<Tactic, Used>> = {
   battery: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
 };
 
+/**
+ * 깊은 읽기(`tactic-deep-suite.ts`)에 걸려 다시 고른 문제(2026-12-27, `DEEP=1`로 돌린다). 고른 후보마다 깊게 읽어 걸리면 빼고
+ * 다시 고른다. 길 비우기는 위 `pool`의 남은 후보에서 고른다. 엑스레이의 남은 후보는 이득을 얻고도 비기거나 져서(판을 지을 때 흑을
+ * 얻을 기물만큼 앞서게 했다) 쓸 것이 없었다. 그래서 그 후보들을 조금씩 바꾼 판(`variantBoard`) 가운데 처음 기물 차가 `floor`
+ * 이상인 판에서 찾는다
+ */
+const DEEP_USED: Partial<
+  Record<Tactic, Used & { replace: string[]; floor?: number }>
+> = {
+  clearance: {
+    replace: ["clearance-5"],
+    seeds: [],
+    boards: 0,
+    pool: USED.clearance?.pool ?? [],
+  },
+  xray: { replace: ["xray-5"], seeds: [1], boards: 2_000_000, floor: -230 },
+};
+const DEEP = process.env.DEEP === "1";
+const readDeep = deepReader(progress);
+
 /** 문제 자료를 후보 꼴로(남기는 문제) */
 function asCandidate(
   tactic: Tactic,
@@ -200,8 +223,30 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     const t = (process.env.SHAPED_TACTIC ?? "clearance") as Tactic;
     // DECOY_CHECK=1: 앞서 쓴 끌어들이기 판 만들기(체크로 내주기)와 그때 범위로 docs/26의 숫자를 다시 낸다
     const checkDecoy = t === "decoy" && process.env.DECOY_CHECK === "1";
-    const used = checkDecoy ? CHECK_DECOY_USED : USED[t];
-    const make = checkDecoy ? CHECK_DECOY : SHAPED[t];
+    const base = checkDecoy ? CHECK_DECOY_USED : USED[t];
+    const deep = DEEP ? DEEP_USED[t] : undefined;
+    const used: Used | undefined = deep ?? base;
+    // 바꿀 바탕 판: 앞서 찾은 후보 가운데 지금 다른 문제로 쓰는 판은 뺀다(거의 같은 문제가 둘이 되지 않게)
+    const shipped = CHESS_PUZZLE_SETS.flatMap((s) =>
+      s.puzzles.flatMap((p) =>
+        p.kind === "tactic" && !deep?.replace.includes(p.id) ? [p.fen] : [],
+      ),
+    );
+    const bases = (USED[t]?.pool ?? [])
+      .map((f) => `${f} w - - 0 30`)
+      .filter((f) => !shipped.includes(f))
+      .map((f) => parseFen(f));
+    const variant = (rand: () => number, least: number) => {
+      const pos = variantBoard(rand, bases);
+      return pos && material(pos.board, "w") >= least ? pos : null;
+    };
+    const floor = deep?.floor;
+    const make =
+      floor !== undefined
+        ? (rand: () => number) => variant(rand, floor)
+        : checkDecoy
+          ? CHECK_DECOY
+          : SHAPED[t];
     if (!used || !make) throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
     const seeds =
       process.env.SHAPED_SEEDS && process.env.SHAPED_SEEDS !== "none"
@@ -295,12 +340,9 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
       const kept = (set?.puzzles ?? [])
         .filter((p) => !replaced.includes(p.id))
         .map((p) => asCandidate(t, p));
-      const r = replaceSome(
-        kept,
-        all,
-        replaced.length + (used.add ?? 0),
-        avoid,
-      );
+      const pick = (left: readonly TacticCandidate[]) =>
+        replaceSome(kept, left, replaced.length + (used.add ?? 0), avoid);
+      const r = (DEEP ? pickDeep(all, pick, readDeep) : null) ?? pick(all);
       progress(
         `${t} 고름 ${r.cases.length}/${replaced.length + (used.add ?? 0)} 묶음 지름길 ${r.worst.hits.toFixed(2)}/${kept.length + r.cases.length} (${r.worst.name})`,
       );

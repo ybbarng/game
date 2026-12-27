@@ -12,6 +12,7 @@ import { legalMoves, moveToSan, parseFen } from "@game/chess-engine";
 import { describe, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { deepReader, pickDeep } from "./tactic-deep-suite";
 import { cleanProblems } from "./tactic-gain";
 import type { Tactic } from "./tactics";
 import {
@@ -110,6 +111,31 @@ const USED: Partial<
   },
 };
 
+/**
+ * 깊은 읽기(`tactic-deep-suite.ts`)에 걸려 다시 고른 문제(2026-12-27, `DEEP=1`로 돌린다). 위 `USED`가 고른 discovered-4·
+ * intermezzo-2도 여기서 바뀌었다. 고른 후보마다 깊게 읽어, 걸리면 빼고 다시 고른다
+ */
+const DEEP_USED: typeof USED = {
+  discovered: {
+    replaced: ["discovered-4"],
+    seeds: seedsFrom(201, 5),
+    boards: 30_000,
+  },
+  overload: {
+    replaced: ["overload-2"],
+    seeds: seedsFrom(201, 10),
+    boards: 100_000,
+  },
+  intermezzo: {
+    replaced: ["intermezzo-2", "intermezzo-5"],
+    seeds: seedsFrom(201, 5),
+    boards: 30_000,
+  },
+};
+const DEEP = process.env.DEEP === "1";
+
+const readDeep = deepReader(progress);
+
 /** 깔끔한 판 기준에서 걸린 흠의 수(0이면 깔끔한 판) */
 function flawCount(c: TacticCandidate): number {
   const pos = parseFen(c.fen);
@@ -138,9 +164,9 @@ function asCandidate(
 describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
   it("전술마다 후보를 모아 바꿀 문제를 고른다", () => {
     const tactics = (process.env.SELECT_TACTICS?.split(",") ??
-      Object.keys(USED)) as Tactic[];
+      Object.keys(DEEP ? DEEP_USED : USED)) as Tactic[];
     for (const t of tactics) {
-      const used = USED[t];
+      const used = (DEEP ? DEEP_USED : USED)[t];
       const replaced = process.env.SELECT_REPLACE
         ? process.env.SELECT_REPLACE.split(",")
         : (used?.replaced ?? []);
@@ -201,12 +227,10 @@ describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
       const limits = [...new Set(flaws.values())].sort((a, b) => a - b);
       let r = replaceSome(kept, [], replaced.length, allFens);
       for (const limit of limits) {
-        r = replaceSome(
-          kept,
-          all.filter((c) => (flaws.get(c.fen) ?? 0) <= limit),
-          replaced.length,
-          allFens,
-        );
+        const cands = all.filter((c) => (flaws.get(c.fen) ?? 0) <= limit);
+        const pick = (left: readonly TacticCandidate[]) =>
+          replaceSome(kept, left, replaced.length, allFens);
+        r = (DEEP ? pickDeep(cands, pick, readDeep) : null) ?? pick(cands);
         if (r.cases.length === replaced.length) break;
       }
       console.log(
