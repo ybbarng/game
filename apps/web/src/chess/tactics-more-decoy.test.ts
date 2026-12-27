@@ -45,7 +45,7 @@ const mates = (pos: Position) =>
 describe("끌어들이기 묶음 소개", () => {
   it("소개대로 처음 판에는 나이트로 흑 킹과 퀸을 함께 노리는 수가 없고, 흑이 내준 기물을 잡으면 생긴다", () => {
     expect(SET?.summary).toContain(
-      "지금 자리에서는 포크에 걸리지 않아도, 둘 가운데 하나가 다른 칸으로 가면 걸릴 때가 있어요",
+      "지금 자리에서는 내 나이트의 포크에 걸리지 않아도, 둘 가운데 하나가 다른 칸으로 옮겨 가면 걸릴 때가 있어요",
     );
     expect(PUZZLES.length).toBeGreaterThan(0);
     const rows = PUZZLES.map((p) => {

@@ -1351,6 +1351,37 @@ function othersText(
 }
 
 /**
+ * 끌어들이기에서 흑이 내준 기물을 잡지 않으면 모두 메이트일 때, 받기마다 백이 메이트하는 수: 「흑이 잡지 않고 킹(g8)을 h7로
+ * 옮기면(Kh7), 백 나이트(d7)가 f8로 가서(Nf8#) 메이트예요」. 메이트가 아닌 받기가 있으면 null(`othersText`가 말한다).
+ * 「메이트할 수 있어요」만으로는 어떤 수인지 남았다(2026-12-27 독자 점검)
+ */
+function refuseText(
+  after: Position,
+  move: Move,
+  more: LineMore,
+): string | null {
+  const said: string[] = [];
+  for (const [rs, fs] of more.others ?? []) {
+    const r = sanToMove(after, rs);
+    if (!r || fs !== "#" || after.board[r.to] !== "" || r.to === move.to)
+      return null;
+    const next = applyMove(after, r);
+    const mate = legalMoves(next).find((m) => moveToSan(next, m).endsWith("#"));
+    if (!mate) return null;
+    const san = moveToSan(next, mate);
+    const by = subj(named(next.board, mate.from));
+    const how =
+      next.board[mate.to] === ""
+        ? `${ro(squareName(mate.to))} 가서(${san})`
+        : `흑 ${obj(named(next.board, mate.to))} 잡아(${san})`;
+    said.push(
+      `${obj(named(after.board, r.from))} ${ro(squareName(r.to))} 옮기면(${moveToSan(after, r)}), 백 ${by} ${how} 메이트예요.`,
+    );
+  }
+  return said.length > 0 ? `흑이 잡지 않고 ${said.join(" ")}` : null;
+}
+
+/**
  * 전술을 말로 풀어 준다: 무엇이 무엇을 노리고, 흑이 왜 다 지킬 수 없나. `line`은 문제 자료에 적은 주된 수순이고, 있으면 해설
  * 마지막 줄에 그 수순을 한 줄로 더한다(`mainLineText`, 길 비우기는 비운 칸을 지나는지까지). `more`가 있으면 그 줄에 흑이 되찾는
  * 수와 주고받은 기물(`thenText`)을 잇고, 다른 받기마다 잃는 기물(`othersText`)을 한 줄 더한다
@@ -1417,7 +1448,10 @@ export function explainTactic(
   const guard = guardSteps
     ? ` ${sideOf(guardSteps[0] as Step)} ${subj(pieceOf(guardSteps[0] as Step))} 백 ${obj(targetOf(guardSteps[0] as Step))} 잡으면(${guardSteps[0]?.san}) 백 ${subj(pieceOf(guardSteps[1] as Step))} 되잡아(${guardSteps[1]?.san}) 흑이 더 잃어요.`
     : "";
-  const others = more?.others ? othersText(pos, move, line, more) : null;
+  const others = more?.others
+    ? ((tactic === "decoy" ? refuseText(after, move, more) : null) ??
+      othersText(pos, move, line, more))
+    : null;
   return [
     ...text,
     // 셈은 보인 수순 바로 뒤에 둔다. 흑이 잡지 않는 까닭(`guard`)은 일어나지 않는 가정 수순이라, 그 뒤에 셈을 두면 가정 수순까지
@@ -1548,13 +1582,16 @@ function shapeText(
             ? `${moveToSan(afterPos, r)} 뒤에는 ${ro(moveToSan(next, f))} 그 기물을 노려요.`
             : `${moveToSan(afterPos, r)} 뒤에 노리는 수가 없어요.`;
         });
-      const told = withLine && follow.length === 1 ? [] : follow;
+      // 끌려온 기물을 노리는 수는 바로 다음 주된 수순 줄이 말하므로, 여기서는 무엇이 끌려오는지만 말한다(2026-12-27 독자 점검: 어느
+      // 기물인지 없고 다음 줄과 겹쳤다)
+      const taker = legalMoves(afterPos).find((r) => r.to === move.to);
+      const pulled =
+        KIND_NAMES[(afterPos.board[taker?.from ?? -1]?.[1] ?? "K") as Kind];
       return [
         `${head}: 흑이 잡을 수 있는 ${ro(at)} 내 기물을 내줘요(끌어들이기).`,
-        [
-          `흑이 ${at}에서 잡으면 그 칸에 끌려온 흑 기물을 다음 수로 노려요.`,
-          ...told,
-        ].join(" "),
+        withLine && follow.length === 1
+          ? `흑이 ${at}에서 잡으면 흑 ${subj(pulled)} 그 칸으로 끌려와요.`
+          : `흑이 ${at}에서 잡으면 그 칸에 끌려온 흑 기물을 다음 수로 노려요. ${follow.join(" ")}`,
       ];
     }
     case "xray": {
