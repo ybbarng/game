@@ -307,8 +307,9 @@ function Prompt({
       <div
         role="dialog"
         aria-label={label}
+        data-low={low || undefined}
         className={cn(
-          "pop-in wrap-anywhere m-auto flex w-full flex-col items-center break-keep rounded-2xl border border-amber-300/50 bg-[#0a3622] text-center shadow-2xl",
+          "group pop-in wrap-anywhere m-auto flex w-full flex-col items-center break-keep rounded-2xl border border-amber-300/50 bg-[#0a3622] text-center shadow-2xl",
           low ? "max-w-lg gap-1.5 p-2.5" : "max-w-xs gap-3 p-4",
         )}
       >
@@ -836,7 +837,9 @@ export function GostopTable({
 
       {d?.kind === "goStop" && (
         <Prompt label="고 또는 스톱" {...asked}>
-          <p className="font-black text-3xl text-amber-300">{d.score}점</p>
+          <p className="font-black text-3xl text-amber-300 group-data-low:text-xl">
+            {d.score}점
+          </p>
           <p className="text-sm text-white/80">
             {d.goCount > 0 ? `지금 ${d.goCount}고를 불렀어요. ` : ""}
             <KeepJosa text="고를 부르면 더 하고(점수 덤·두 배), 지면 고박이에요. 스톱하면 지금 점수로 이겨요." />

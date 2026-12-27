@@ -175,7 +175,8 @@ export function HwatuCapturedOpen({
   const [notes, setNotes] = useState(0);
   useEffect(() => {
     const el = document.querySelector<HTMLElement>(NOTES);
-    if (!el) return;
+    // 단위 시험의 jsdom에는 ResizeObserver가 없다(`useStageSize`와 같다)
+    if (!el || typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(() => setNotes(el.offsetHeight));
     watch.observe(el);
     return () => watch.disconnect();
