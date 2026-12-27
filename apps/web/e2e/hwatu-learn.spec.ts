@@ -2,6 +2,7 @@ import { GOSTOP_LESSONS } from "../src/gostop/tutorial";
 import { HWATU_CARD_IDS, NYRONGPPONG_CARD_IDS } from "../src/hwatu/learn/ids";
 import { MINHWATU_LESSON_IDS } from "../src/minhwatu/tutorial";
 import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
+import { atLeastOne } from "./at-least-one";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -218,7 +219,7 @@ test("화투패 익히기: 카드가 많은 쪽도 넘치지 않고 글은 낱�
   await expect(
     page.getByRole("heading", { name: "홍단·청단·초단" }),
   ).toBeVisible();
-  for (const [i, line] of (await page.locator("main p").all()).entries())
+  for (const [i, line] of (await atLeastOne(page.locator("main p"))).entries())
     await breaksAtSpaces(line, `홍단·청단·초단 ${i + 1}째 문단`);
   await noOverflow(page);
   await page.screenshot({

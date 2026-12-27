@@ -162,17 +162,17 @@ test("큰 큐브 해 보기: 강이 쓰는 안쪽 층·여러 층 수를 큐브 
   await page.locator('[data-cube-buttons] [data-cube-button="2-3Rw"]').click();
   await expect.poll(colors).not.toBe(start);
   // 긴 이름(2-3Rw)도 단추 안에서 꺾이거나 넘치지 않는다(폭 44px 고정일 때 「2- / 3Rw」로 꺾였다)
-  const overflow = await page
-    .locator("[data-cube-buttons] [data-cube-button]")
-    .evaluateAll((els) =>
-      els
-        .filter(
-          (el) =>
-            el.scrollWidth > el.clientWidth ||
-            getComputedStyle(el).whiteSpace !== "nowrap",
-        )
-        .map((el) => el.getAttribute("data-cube-button")),
-    );
+  const moves = page.locator("[data-cube-buttons] [data-cube-button]");
+  await expect(moves).not.toHaveCount(0);
+  const overflow = await moves.evaluateAll((els) =>
+    els
+      .filter(
+        (el) =>
+          el.scrollWidth > el.clientWidth ||
+          getComputedStyle(el).whiteSpace !== "nowrap",
+      )
+      .map((el) => el.getAttribute("data-cube-button")),
+  );
   expect(overflow).toEqual([]);
 });
 
@@ -193,11 +193,14 @@ test("휴대폰 강·해법 화면: 시연 조작·먼저 배울 강의·해 보
               `${(el.textContent ?? "").trim().slice(0, 12)}:${Math.round(el.getBoundingClientRect().height)}`,
           ),
       );
-  const short = async (sel: string) =>
-    (await heights(sel)).filter((s) => Number(s.split(":").pop()) < 44);
+  const short = async (sel: string) => {
+    await expect(page.locator(sel).filter({ visible: true })).not.toHaveCount(
+      0,
+    );
+    return (await heights(sel)).filter((s) => Number(s.split(":").pop()) < 44);
+  };
 
   await page.goto("/cube/learn/444-centers");
-  await expect(page.locator("[data-course-requires] a")).not.toHaveCount(0);
   expect(await short("[data-course-requires] a")).toEqual([]);
   for (const name of ["⏮ 처음으로", "◀ 한 수 뒤", "▶ 재생", "한 수 앞 ▶"]) {
     const box = await page.getByRole("button", { name }).boundingBox();
