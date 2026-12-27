@@ -7,7 +7,7 @@ import { RACE_GATHER } from "@/net/claim-race";
 
 import { drawsLast, startOnecard, toBrink } from "./brink-fixture";
 
-it("끝날 때 발표하지 않은 청구를 버린다", async () => {
+it("끝날 때 발표하지 않은 외침을 버린다", async () => {
   const room = await startOnecard({ bankrupt: true });
   const { host, guest, clock, incidents, audits } = room;
   await toBrink(room);
