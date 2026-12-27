@@ -271,6 +271,15 @@ describe("가르치는 사실은 엔진에서도 그렇다", () => {
     },
   );
 
+  it("짝을 모두 먹는다는 말은 짝이 하나일 때로, 짝이 셋이면 더한 점수가 어림이라고 말한다", () => {
+    expect(TEXT).toContain(
+      "못 본 짝이 하나면 쥔 카드와 그 짝을 모두 내가 먹어요.",
+    );
+    expect(TEXT).toContain(
+      "못 본 짝이 셋이면 그 가운데 한 장만 함께 오니, 더한 점수는 어림이에요.",
+    );
+  });
+
   it("약을 알아보는 예는 엔진에서도 지우만의 약이고, 문제에 나오는 약과 겹치지 않는다", () => {
     const { yak, eaten, card, mate } = YAK_EXAMPLE;
     const rules = { ...STANDARD_RULES, players: 3 as const };
