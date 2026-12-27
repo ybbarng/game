@@ -2,6 +2,7 @@ import { STANDARD_RULES as BASEBALL } from "@game/baseball-engine";
 import { STANDARD_RULES as NYRONGPPONG } from "@game/nyrongppong-engine";
 import { STANDARD_RULES as YUT } from "@game/yut-engine";
 
+import { atLeastOne } from "./at-least-one";
 import { expect, type Locator, type Page, test } from "./test";
 import { cutTexts, widenText } from "./word-wrap";
 
@@ -100,7 +101,7 @@ for (const { game, rules, seed, shown, box } of GAMES)
       await widenText(page.locator("body"));
       await page.screenshot({ path: info.outputPath(`names-${game}.png`) });
       for (const name of shown) await expectWhole(box(page), name);
-      for (const one of await box(page).all())
+      for (const one of await atLeastOne(box(page)))
         expect(await cutTexts(one)).toEqual([]);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,

@@ -814,12 +814,14 @@ test("휴대폰 강 화면: 쪽 넘기는 줄은 화면 아래에 붙고, 쪽 �
   const nb = (await next.boundingBox()) as { y: number; height: number };
   expect(nb.y + nb.height).toBeLessThanOrEqual(viewport.height);
   expect(nb.height).toBeGreaterThanOrEqual(44);
-  const tall = async (sel: string) =>
-    page
+  const tall = async (sel: string) => {
+    await expect(page.locator(sel)).not.toHaveCount(0);
+    return page
       .locator(sel)
       .evaluateAll((els) =>
         els.map((el) => Math.round(el.getBoundingClientRect().height)),
       );
+  };
   for (const h of await tall("[data-lesson-pages] li button"))
     expect(h).toBeGreaterThanOrEqual(44);
   for (const h of await tall("[data-stage] > a > span"))

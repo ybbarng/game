@@ -594,6 +594,7 @@ test(
       expect(await notes.count()).toBeGreaterThan(0);
       for (const { lines } of await renderedLinesAll(notes))
         expect(lines, `${width}px`).toHaveLength(1);
+      await expect(commands.locator("li")).not.toHaveCount(0);
       const spills = await commands
         .locator("li")
         .evaluateAll((rows) =>
