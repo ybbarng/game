@@ -9,7 +9,8 @@
  * CLIMB_RESTARTS, 기본 200번), 그래도 못 찾으면 후보가 SEARCH_MAX(기본 40)개 이하일 때만 모든 조합 `searchSet`. 더 많으면 끝나지
  * 않아 건너뛰고 진행 기록에 남긴다). 기본은 2026-12-14·16에 돌린 범위(`USED`)다. 그대로 돌리면 사이에 끼우기·길 비우기·엑스레이는
  * 고른 판이 문제 판과 같고(엑스레이는 남긴 후보 `pool` 33개에서), 겹쳐 노리기는 문서에 적은 판 수·후보 수와 고르기 값을 다시
- * 낸다. 끌어들이기 기본 범위는 아직 끝까지 돌리지 않았다(docs/26 6절 「체크가 아닌 끌어들이기」). SHAPED_SEEDS·SHAPED_BOARDS로 범위를, SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을, SEARCH_MAX로 모든 조합을 찾을 후보
+ * 낸다. 끌어들이기 묶음은 DECOY_ESCAPE=1로 돌려야 나온다(docs/26 6절 「비키면 메이트인 끌어들이기」). 기본인 체크가 아닌 끌어들이기는
+ * 쓸 수 있는 후보가 없다. SHAPED_SEEDS·SHAPED_BOARDS로 범위를, SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을, SEARCH_MAX로 모든 조합을 찾을 후보
  * 수 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다. 끌어들이기는 2026-12-16부터 체크가 아닌 끌어들이기 판 만들기로
  * 돌고(씨앗 하나에 10~15초라 110개면 20분 상한을 넘으니 SELECT_LIMIT_MIN=40으로), DECOY_CHECK=1이면 예전 판 만들기(체크로 내주기)와 그때 범위로 돈다.
  */
@@ -23,6 +24,7 @@ import {
 } from "@game/chess-engine";
 import { describe, it } from "vitest";
 
+import { ESCAPE_DECOY_POOL } from "./escape-decoy-pool-suite";
 import { materialGain } from "./material-line";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import { CHECK_DECOY, ESCAPE_DECOY, SHAPED } from "./shaped-boards";
@@ -65,7 +67,7 @@ interface Used {
   replace?: string[];
   add?: number;
   /** 앞선 실행에서 찾은 후보 판(지금 고르기 도구로 다시 거른다) */
-  pool?: string[];
+  pool?: readonly string[];
 }
 
 /**
@@ -75,10 +77,14 @@ interface Used {
  */
 const CHECK_DECOY_USED: Used = { seeds: [101, 102, 103], boards: 200_000 };
 
-/** 비키면 메이트인 끌어들이기 판 만들기(`ESCAPE_DECOY`, 2026-12-27)의 범위 */
+/**
+ * 비키면 메이트인 끌어들이기(2026-12-27)는 앞서 찾은 후보에서만 고른다. 그대로 돌리면 문제 판과 같은 여덟이 나온다. 새 후보까지
+ * 찾으려면 SHAPED_SEEDS로 씨앗을 준다(그때는 `pool`을 쓰지 않는다)
+ */
 const ESCAPE_DECOY_USED: Used = {
-  seeds: Array.from({ length: 40 }, (_, i) => 201 + i),
+  seeds: [],
   boards: 50_000,
+  pool: ESCAPE_DECOY_POOL,
 };
 
 /**

@@ -1,5 +1,5 @@
 {
-  "source": "0be572681438c6e6",
+  "source": "4bae479ea6e9f7b2",
   "cases": [
     {
       "id": "fork-1",
@@ -730,6 +730,78 @@
       "line": ["Bh7", "Bd4+", "every"],
       "more": { "regain": ["Qxd4", "Rxd4"] },
       "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-1",
+      "fen": "8/8/6pp/4KB1k/7p/7N/8/7q w - - 0 30",
+      "solution": "Bg4+",
+      "line": ["Kxg4", "Nf2+"],
+      "more": null,
+      "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-2",
+      "fen": "2q5/1p6/kpN5/8/B7/K7/5P2/8 w - - 0 30",
+      "solution": "Bb5+",
+      "line": ["Kxb5", "Na7+"],
+      "more": null,
+      "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-3",
+      "fen": "4B1kb/3N2p1/2K5/8/6N1/3q4/8/8 w - - 0 30",
+      "solution": "Bf7+",
+      "line": ["Kxf7", "Nde5+"],
+      "more": { "others": [["Kh7", "#"]] },
+      "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-4",
+      "fen": "1k6/p7/1pR5/1K6/2N1q3/8/8/8 w - - 0 30",
+      "solution": "Rc8+",
+      "line": ["Kxc8", "Nd6+"],
+      "more": { "others": [["Kb7", "#"]] },
+      "gain": 400,
+      "problems": []
+    },
+    {
+      "id": "decoy-5",
+      "fen": "8/8/8/4N1pp/5N1k/7n/2KB4/7q w - - 0 30",
+      "solution": "Be1+",
+      "line": ["Qxe1", "Ng2+"],
+      "more": { "others": [["Nf2", "#"]] },
+      "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-6",
+      "fen": "7k/4N3/8/q7/b4B2/8/2n5/3K2R1 w - - 0 30",
+      "solution": "Be5+",
+      "line": ["Qxe5", "Ng6+"],
+      "more": { "others": [["Kh7", "#"]] },
+      "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-7",
+      "fen": "7k/3R2pp/3N1q1b/8/1K4B1/8/8/8 w - - 0 30",
+      "solution": "Rd8+",
+      "line": ["Qxd8", "Nf7+"],
+      "more": { "others": [["Qf8", "#"]] },
+      "gain": 400,
+      "problems": []
+    },
+    {
+      "id": "decoy-8",
+      "fen": "5q2/8/2B4p/6Bk/3KN1p1/8/8/8 w - - 0 30",
+      "solution": "Be8+",
+      "line": ["Qxe8", "Nf6+"],
+      "more": { "regain": ["Kxg5", "Nxe8"], "others": [["Qf7", "#"]] },
+      "gain": 240,
       "problems": []
     },
     {
