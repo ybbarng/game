@@ -28,24 +28,23 @@ type Room = Awaited<ReturnType<typeof setupHwatu>>;
 export const shown = (room: AnyHost | AnyGuest) =>
   room.match?.current() as NyrongppongView | undefined;
 
-const tableFor = (players: 2 | 3, rounds: number) => ({
+const tableFor = (players: 2 | 3) => ({
   kit: nyrongppongRoomKit,
-  rules: onlineRules({ ...STANDARD_RULES, players, rounds }),
+  rules: onlineRules({ ...STANDARD_RULES, players, rounds: 1 }),
   bot: nyrongppongBeginnerBot,
   botLevel: 0,
 });
 
 /**
- * 방장과 참가자, `rounds`판(사람이 모자라면 컴퓨터가 앉는다). `play`는 사람들이 `bot`(기본은 초급)처럼 둔다. 새로고침하면
+ * 방장과 참가자, 한 판(사람이 모자라면 컴퓨터가 앉는다). `play`는 사람들이 초급 컴퓨터처럼 둔다. 새로고침하면
  * `host`·`guests`를 바꿔 이어 둔다
  */
 export async function openNyrongppong(
   seed: string,
   players: 2 | 3 = 2,
   guests = 1,
-  { rounds = 1, bot = nyrongppongBeginnerBot } = {},
 ) {
-  const table = tableFor(players, rounds);
+  const table = tableFor(players);
   const room = await setupHwatu({
     ...table,
     guests,
@@ -73,7 +72,7 @@ export async function openNyrongppong(
       playHwatu({
         host: now.host,
         guests: room.guests,
-        bot,
+        bot: nyrongppongBeginnerBot,
         done,
         incidents: room.incidents,
         tick: closeCallWindow,
