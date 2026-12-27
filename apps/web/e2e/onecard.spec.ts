@@ -10,6 +10,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { expectDragPlays, firstCard } from "./touch-hand";
 import { linesBreakAtSpaces, widenText } from "./word-wrap";
 
 /*
@@ -79,6 +80,17 @@ test.beforeEach(async ({ page }) => {
     sessionStorage.setItem("mighty-splash-seen", "1");
     localStorage.removeItem("onecard-save");
   });
+});
+
+test("원카드: 손패를 손가락으로 위로 끌어 놓으면 나간다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.goto("/onecard?seed=7");
+  await page.getByRole("button", { name: /나홀로 원카드/ }).click();
+  await waitTurn(page);
+  // 7은 내기 전에 무늬를 묻는다
+  const cards = hand(page).locator('[data-playable]:not([data-card$="7"])');
+  await expectDragPlays(page, await firstCard(hand(page), cards));
 });
 
 test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 뒤 기권으로 판 끝 화면을 본다", async ({

@@ -14,6 +14,7 @@ import {
   ready,
   test,
 } from "./test";
+import { expectDragPlays, firstCard } from "./touch-hand";
 import { brokenWords, renderedLinesAll } from "./word-wrap";
 
 /*
@@ -127,6 +128,15 @@ test.beforeEach(async ({ page, context }) => {
       localStorage.removeItem("minhwatu-save");
     }
   });
+});
+
+test("민화투: 손패를 손가락으로 위로 끌어 놓으면 나간다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.goto("/minhwatu?seed=7");
+  await page.getByRole("button", { name: /나홀로 민화투/ }).click();
+  await expect(status(page)).toContainText("내 차례", { timeout: 20_000 });
+  await expectDragPlays(page, await firstCard(hand(page), handCards(page)));
 });
 
 test("민화투: 목록에서 들어가 컴퓨터와 한 판을 끝까지 치고, 중간에 새로고침해도 이어 친다", async ({
