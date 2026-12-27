@@ -1374,11 +1374,51 @@ function refuseText(
       next.board[mate.to] === ""
         ? `${ro(squareName(mate.to))} 가서(${san})`
         : `흑 ${obj(named(next.board, mate.to))} 잡아(${san})`;
+    // 체크를 받았으면 킹이 피하거나 다른 기물이 사이를 막는다(2026-12-27 HQ 리뷰: 막는 수도 「옮기면」이라고만 했다)
+    const to = ro(squareName(r.to));
+    const does = !inCheck(after.board, "b")
+      ? `${to} 옮기면`
+      : after.board[r.from] === "bK"
+        ? `${to} 피하면`
+        : `${to} 옮겨 체크를 막으면`;
     said.push(
-      `${obj(named(after.board, r.from))} ${ro(squareName(r.to))} 옮기면(${moveToSan(after, r)}), 백 ${by} ${how} 메이트예요.`,
+      `${after.board[r.from] === "bK" ? subj(named(after.board, r.from)) : obj(named(after.board, r.from))} ${does}(${moveToSan(after, r)}), 백 ${by} ${how} 메이트예요.`,
     );
   }
   return said.length > 0 ? `흑이 잡지 않고 ${said.join(" ")}` : null;
+}
+
+/**
+ * 끌어들이기에서 왜 그 칸인가: 「킹이 h5에 있을 때는 f2의 나이트가 퀸만 노리지만, g4로 오면 둘 다 노려요」. 주된 수순의 포크 기물이
+ * 끌려온 기물의 처음 칸을 노리지 않고 다른 흑 기물 하나만 노릴 때만 말한다(아니면 null). 실제 대국에서 언제 떠올릴지가 이
+ * 문장에 있다(2026-12-27 HQ 리뷰)
+ */
+export function lureWhy(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+): string | null {
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]);
+  if (reply?.to !== move.to) return null;
+  const next = applyMove(after, reply);
+  const f = sanToMove(next, line[1]);
+  if (!f) return null;
+  const others = lureTargets(next, f, move.to).filter((t) => t !== move.to);
+  const other = others[0];
+  if (others.length !== 1 || other === undefined) return null;
+  const forked = applyMove(next, f).board;
+  const hits = attacksFrom(forked, f.to);
+  if (!hits.includes(move.to) || !hits.includes(other)) return null;
+  // 흑이 잡지 않은 판에서 같은 칸에 선 포크 기물이 노리는 곳
+  const stay = [...after.board];
+  stay[f.to] = stay[f.from] ?? "";
+  stay[f.from] = "";
+  const before = attacksFrom(stay, f.to);
+  if (before.includes(reply.from) || !before.includes(other)) return null;
+  const name = (cell: string | undefined) =>
+    KIND_NAMES[(cell?.[1] ?? "K") as Kind];
+  return `${subj(name(after.board[reply.from]))} ${squareName(reply.from)}에 있을 때는 ${squareName(f.to)}의 ${subj(name(forked[f.to]))} ${name(forked[other])}만 노리지만, ${ro(squareName(move.to))} 오면 둘 다 노려요.`;
 }
 
 /**
@@ -1393,7 +1433,10 @@ export function explainTactic(
   line?: MainLine,
   more?: LineMore,
 ): string[] {
-  const text = shapeText(pos, move, tactic, line !== undefined);
+  const why = tactic === "decoy" && line ? lureWhy(pos, move, line) : null;
+  const text = shapeText(pos, move, tactic, line !== undefined).map((t, i) =>
+    i === 1 && why ? `${t} ${why}` : t,
+  );
   const after = applyMove(pos, move);
   // 정답 칸을 흑이 되잡으면 어떻게 되는지(`retake`)는 주된 수순 다음 줄에 셈과 함께 둔다. 가장 좋은 받기를 먼저 보이고 견주게
   // 한다(2026-12-14 독자 점검 둘째: 한 문단에 이어 쓰니 두 갈래 모두 Kh6이 나와 어느 것이 받기인지 안 보였다)
@@ -1588,7 +1631,7 @@ function shapeText(
       const pulled =
         KIND_NAMES[(afterPos.board[taker?.from ?? -1]?.[1] ?? "K") as Kind];
       return [
-        `${head}: 흑이 잡을 수 있는 ${ro(at)} 내 기물을 내줘요(끌어들이기).`,
+        `${head}: 흑 ${subj(pulled)} 잡을 수 있는 칸에 ${obj(KIND_NAMES[(pos.board[move.from]?.[1] ?? "P") as Kind])} 내줘요(끌어들이기).`,
         withLine && follow.length === 1
           ? `흑이 ${at}에서 잡으면 흑 ${subj(pulled)} 그 칸으로 끌려와요.`
           : `흑이 ${at}에서 잡으면 그 칸에 끌려온 흑 기물을 다음 수로 노려요. ${follow.join(" ")}`,
