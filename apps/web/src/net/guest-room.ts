@@ -2716,10 +2716,13 @@ export class GuestRoom<
             !fair || (fair.hostSteps.same && context?.deal === fair.keyDeal())
           );
         },
-        later: (run) =>
-          this.clock.after(HOLD_MS, () => {
-            if (!this.left) run();
-          }),
+        later: (run) => {
+          const { match } = this;
+          return this.clock.after(HOLD_MS, () => {
+            // 그사이 새 게임으로 넘어갔으면 앞 게임의 행동을 보내지 않는다.
+            if (!this.left && this.match === match) run();
+          });
+        },
       },
       step,
     );
