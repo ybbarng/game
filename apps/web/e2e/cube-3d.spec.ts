@@ -1,4 +1,5 @@
-import { goStep, goToStep, lowQuality, openStep } from "./cube";
+import { goStep, goToStep, lowQuality } from "./cube";
+import { openStep } from "./cube-step";
 import { expect, type Page, test } from "./test";
 import { brokenWords } from "./word-wrap";
 
