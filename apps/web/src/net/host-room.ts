@@ -1058,8 +1058,8 @@ export class HostRoom<
   get dealingWaitsFor(): number[] {
     if (this.silence) return [...this.guests.keys()];
     if (!this.dealing() || !this.fair) return [];
-    const deal = Math.max(...this.fpLog.map((e) => fairDealOf(e.message)), 0);
     const { device } = this.fair;
+    const deal = device.lastStarted;
     const shuffling = device.shufflingAt(deal);
     if (shuffling !== null)
       return this.guests.has(shuffling) ? [shuffling] : [];

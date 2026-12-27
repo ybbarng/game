@@ -53,6 +53,29 @@ it("원카드: 카드를 여는 값이 늦은 친구만 기다린다", async () 
   expect(host.dealingWaitsFor).toEqual([]);
 });
 
+it.each([
+  ["민화투", 0],
+  ["원카드", 1],
+])("%s: 지금 나누는 판에서 늦은 친구만 기다린다", async (_, game) => {
+  const { room, starting, release } = await slowSecond(
+    SEEDED_TABLES[game] as SeededTable,
+    "keys",
+  );
+  const { host, guests } = room;
+  const { transport } = guests[1] as unknown as {
+    transport: { send(message: object, to: string): void };
+  };
+  transport.send({ t: "fp", k: "ready", deal: 5000, from: 2 }, "host");
+  // 같은 연결의 말은 차례대로 닿는다. 뒤에 보낸 채팅이 닿았으면 앞의 것도 닿았다
+  const chats: string[] = [];
+  host.onChat((m) => chats.push(m.text));
+  guests[1]?.chat("안녕하세요");
+  await until(() => chats.length > 0, "채팅");
+  await until(() => host.dealingWaitsFor.join() === "2", "둘째만 기다림");
+  release();
+  await starting;
+});
+
 it("섞은 덱을 받지 못해 제 차례를 하지 못하는 친구를 기다린다", async () => {
   const { room } = await dealing(SEEDED_TABLES[0] as SeededTable);
   expect(room.host.dealingWaitsFor).toEqual([1]);
