@@ -228,6 +228,11 @@ test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 �
   // 우주국 인사는 봉투로 와서, 열면 편지지(시험은 움직임 줄이기라 그 자리에서 펼친다)
   await expect(page.locator("[data-letter]")).toHaveCount(0);
   await page.locator("[data-letter-envelope]").click();
+  // 연출이 있으면 봉투가 열리는 1.2초를 실제 시간으로 기다리지 않는다
+  if (motion)
+    await fastForwardUntil(page, () =>
+      page.locator("[data-letter]").isVisible(),
+    );
   await expect(page.locator("[data-letter]")).toContainText(
     "다음에 빛날 별을 가장 잘 예측하는 우주인을 찾고 있습니다.",
   );
@@ -311,6 +316,11 @@ test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 �
   });
   expect(await passkeyCalls(page)).toEqual({ create: 1, get: 0 });
   await page.getByRole("button", { name: TO_PICK_ISSUED }).click();
+  // 연출이 있으면 등록증이 내려가 사라진 뒤에 별 고르기 화면이 온다
+  if (motion)
+    await fastForwardUntil(page, () =>
+      page.locator("canvas[data-sky='pick']").isVisible(),
+    );
   // 하늘에서 별을 누르면 그 별 설명, 아래 고른 별 6칸이 채워진다(번호 용지는 응모할 때만 나온다)
   await expect(page.getByRole("group", { name: "예측서" })).toHaveCount(0);
   await tapStar(page, "canvas[data-sky='pick']", 7);
