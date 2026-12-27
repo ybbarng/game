@@ -14,15 +14,16 @@ export const ROUND_SETTINGS = {
 };
 
 /**
- * 보일 때까지 기다린다. `waitFor`는 다시 보는 간격을 0.5초까지 벌려, 차례를 기다릴 때마다 그만큼 늦게 알았다. 상한은
+ * 조건이 맞을 때까지 기다린다. `waitFor`는 다시 보는 간격을 0.5초까지 벌려, 차례를 기다릴 때마다 그만큼 늦게 알았다. 상한은
  * 멈춘 시험을 잡는 안전장치(암호화방은 함께 섞는 데 시간이 걸린다)
  */
-async function seen(locator: Locator): Promise<void> {
+const until = (met: () => Promise<boolean>, message: string): Promise<void> =>
+  expect.poll(met, { message, intervals: [20], timeout: 60_000 }).toBe(true);
+
+const seen = (locator: Locator, message: string): Promise<void> => {
   const one = locator.filter({ visible: true }).first();
-  await expect
-    .poll(() => one.isVisible(), { intervals: [20], timeout: 60_000 })
-    .toBe(true);
-}
+  return until(() => one.isVisible(), message);
+};
 
 /** 탭마다 `todo`(할 일이나 판 끝 표시) 가운데 하나가 보일 때까지 기다렸다가 `step`을 한다. `step`이 참이면 그 탭은 끝 */
 export async function playTogether(
@@ -32,17 +33,18 @@ export async function playTogether(
 ): Promise<void> {
   await Promise.all(
     pages.map(async (page) => {
-      do await seen(todo(page));
+      do await seen(todo(page), "내 할 일이나 판 끝이 보인다");
       while (!(await step(page)));
     }),
   );
 }
 
 /**
- * 손패의 카드를 누르고, 받아들여질 때까지 기다린다: 그 카드를 더 낼 수 없거나, 이어 고를 것(`next`)이 뜬다. 기다리지 않으면
- * 답이 오기 전에 같은 카드를 또 누른다
+ * 손패의 카드를 내고, 받아들여질 때까지(그 카드를 더 낼 수 없을 때까지) 기다린다. 이어 고를 것(`choice`, 조커로 부를 무늬나
+ * 조커콜)이 뜨면 고른다. 고르는 창은 보내는 순간 닫혀 받아들여졌는지 알려 주지 않는다. 기다리지 않으면 답이 오기 전에 같은
+ * 카드를 또 누른다
  */
-export async function playCard(card: Locator, next?: Locator): Promise<void> {
+export async function playCard(card: Locator, choice?: Locator): Promise<void> {
   const id = await card.getAttribute("data-card");
   await card.click({ position: { x: 8, y: 8 } });
   const played = card
@@ -50,5 +52,29 @@ export async function playCard(card: Locator, next?: Locator): Promise<void> {
     .locator(
       `body:not(:has(button[data-card="${id}"]:not([disabled]):not([class*="brightness"])))`,
     );
-  await seen(next ? played.or(next) : played);
+  if (choice) {
+    await seen(played.or(choice), `${id}를 냈거나 이어 고를 것이 뜬다`);
+    if (await choice.isVisible()) await choice.click();
+  }
+  await seen(played, `낸 ${id}가 받아들여진다`);
+}
+
+/**
+ * 포기나 넘기기를 누르고 받아들여질 때까지 기다린다: 단추가 사라지거나 손패가 바뀐다. 모두 포기하면 새 패를 받고 내가 먼저
+ * 말할 수도 있어, 단추가 사라지기만 기다리면 다시 나온 단추를 보고 멈출 수 있다
+ */
+export async function pressPass(button: Locator): Promise<void> {
+  const hand = () =>
+    button
+      .page()
+      .locator("button[data-card]")
+      .evaluateAll((cards) =>
+        cards.map((c) => c.getAttribute("data-card")).join(" "),
+      );
+  const before = await hand();
+  await button.click();
+  await until(
+    async () => !(await button.isVisible()) || (await hand()) !== before,
+    "단추가 사라지거나 손패가 바뀐다",
+  );
 }

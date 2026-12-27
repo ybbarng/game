@@ -1,6 +1,11 @@
 import { HEARTS_LESSONS } from "../src/hearts/tutorial";
 import { prepareFast } from "./fast";
-import { playCard, playTogether, ROUND_SETTINGS } from "./online-round";
+import {
+  playCard,
+  playTogether,
+  pressPass,
+  ROUND_SETTINGS,
+} from "./online-round";
 import {
   expect,
   fastForwardUntil,
@@ -46,8 +51,7 @@ async function stepOnce(page: Page): Promise<boolean> {
       await myCards(page)
         .nth(k)
         .click({ position: { x: 8, y: 8 } });
-    await pass.click();
-    await pass.waitFor({ state: "hidden" });
+    await pressPass(pass);
     return false;
   }
   if (await myTurn(page).isVisible()) await playCard(myCards(page).first());

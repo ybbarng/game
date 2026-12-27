@@ -1,6 +1,11 @@
 import { prepareFast } from "./fast";
 import { hiddenBehindStart, lookAway, startSticks } from "./lobby-start";
-import { playCard, playTogether, ROUND_SETTINGS } from "./online-round";
+import {
+  playCard,
+  playTogether,
+  pressPass,
+  ROUND_SETTINGS,
+} from "./online-round";
 import { expect, leaveOnline, type Page, test } from "./test";
 import { brokenWords, renderedLinesAll } from "./word-wrap";
 
@@ -24,26 +29,19 @@ const playable = (page: Page) =>
     .locator("button[aria-label]:not([disabled]):not([class*='brightness'])")
     .filter({ hasText: /[0-9AJQK]|JOKER/ });
 
+const passButton = (page: Page) =>
+  page.getByRole("button", { name: "포기", exact: true });
+
 /** `stepOnce`가 할 일이나 판 끝 표시 */
 const todo = (page: Page) =>
-  roundEnd(page)
-    .or(page.getByRole("button", { name: "포기", exact: true }))
-    .or(noCall(page))
-    .or(jokerSuit(page))
-    .or(page.getByText("낼 카드를 고르세요"));
+  roundEnd(page).or(passButton(page)).or(page.getByText("낼 카드를 고르세요"));
 
 /** 지금 필요한 단추나 낼 수 있는 카드를 하나 누른다. 판이 끝났으면 true */
 async function stepOnce(page: Page): Promise<boolean> {
   if (await roundEnd(page).isVisible()) return true;
-  for (const button of [
-    page.getByRole("button", { name: "포기", exact: true }),
-    noCall(page),
-  ]) {
-    if (await button.isVisible()) {
-      await button.click();
-      await button.waitFor({ state: "hidden" });
-      return false;
-    }
+  if (await passButton(page).isVisible()) {
+    await pressPass(passButton(page));
+    return false;
   }
   if (await page.getByText("당선을 축하해요").isVisible()) {
     for (
@@ -64,14 +62,9 @@ async function stepOnce(page: Page): Promise<boolean> {
     await page.getByRole("button", { name: "확정", exact: true }).click();
     return false;
   }
-  const suit = jokerSuit(page);
-  if (await suit.isVisible()) {
-    await suit.click();
-    await suit.waitFor({ state: "hidden" });
-    return false;
-  }
   const card = playable(page).first();
-  if (await card.isVisible()) await playCard(card, noCall(page).or(suit));
+  if (await card.isVisible())
+    await playCard(card, noCall(page).or(jokerSuit(page)));
   return false;
 }
 
