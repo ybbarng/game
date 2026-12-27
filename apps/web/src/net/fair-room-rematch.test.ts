@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ArchiveSource } from "@/review/recorder";
 
+import type { FairLog } from "./fair-log";
 import {
   hostBidsTop,
   playRounds,
@@ -12,6 +13,7 @@ import {
   until,
 } from "./fair-room-fixture";
 import type { AuditResult } from "./guest-room";
+import { type FairMessage, fairGameOf } from "./protocol";
 
 const rules = presetRules("standard5");
 
@@ -82,10 +84,27 @@ describe("마이티 암호화방: 한 판 더", () => {
     await until(() => audits.length === 1);
     expect(audits).toEqual([{ ok: true }]);
     await settleDevices(host, guests);
+    const { fpLog } = host as unknown as { fpLog: FairLog };
+    const guestDecks = () =>
+      fpLog.items.flatMap(({ from, message }) =>
+        from === 1 && message.k === "chain" ? [message] : [],
+      );
+    const firstTable = host.fair?.device as unknown as {
+      emit(event: "deck", from: number, message: FairMessage): void;
+    };
+    const [firstDeck] = guestDecks();
+    if (!firstDeck) throw new Error("앞 게임에서 참가자가 섞은 덱이 없다");
 
     await host.rematch();
     await until(() => guests.every((g) => g.match !== null && g.gameNo === 2));
     expect(host.match?.current().roundNumber).toBe(1);
+    // 돌아온 참가자에게 다시 보낼 것도 새 게임의 것뿐이다. 앞 게임의 기기가 늦게 알린 덱도 적지 않는다.
+    await until(() => guestDecks().length > 0);
+    firstTable.emit("deck", 1, firstDeck);
+    expect(guestDecks().map((m) => m.deck)).not.toContainEqual(firstDeck.deck);
+    expect(new Set(fpLog.items.map((e) => fairGameOf(e.message)))).toEqual(
+      new Set([2]),
+    );
     host.abandon();
     await until(() => audits.length === 2);
     expect(audits[1]).toEqual({ ok: true });

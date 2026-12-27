@@ -6,6 +6,7 @@ import { STANDARD_RULES } from "@game/minhwatu-engine";
 import { expect, it } from "vitest";
 
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
+import type { FairLog } from "@/net/fair-log";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { tagFair } from "@/net/protocol";
@@ -38,7 +39,7 @@ it("지난 더미 요청은 지금 화면이 올 때까지 열쇠를 내지 않�
   });
   const guest = room.guests[0] as AnyGuest;
   const host = room.host as unknown as {
-    fpLog: { from: number; message: unknown }[];
+    fpLog: FairLog;
     gameNo: number;
     transport: {
       send(message: Wire, to?: string): void;
@@ -71,13 +72,13 @@ it("지난 더미 요청은 지금 화면이 올 때까지 열쇠를 내지 않�
   };
 
   room.net.disconnect("g0");
-  host.fpLog.push({
-    from: 0,
-    message: tagFair(
+  host.fpLog.keep(
+    0,
+    tagFair(
       { t: "fp", k: "deck", deal: ctx.dealId, slot, to: -1 },
       host.gameNo,
     ),
-  });
+  );
   room.net.reconnect("g0");
   await until(() => showNow !== null, "지난 요청을 다시 보냄");
   // 뒤따라 보낸 채팅이 닿았으면 지난 요청도 닿았다
