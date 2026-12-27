@@ -166,15 +166,21 @@ describe("기다린다", () => {
     expect(end.state).toEqual({ over: false, asks: 1 });
   });
 
-  it("열쇠를 낸 마지막 판까지, 앞 판도 다 열려야 끝난다", async () => {
-    const end = afterEnd([1], [1], { items: [gave(1), gave(3), gave(2)] });
-    await end.start();
-    await end.opened(1);
-    await end.opened(2);
-    expect(end.state.over).toBe(false);
-    await end.opened(3);
-    expect(end.state.over).toBe(true);
-  });
+  it.each([
+    ["마지막 판", [1, 2, 3]],
+    ["첫 판", [3, 2, 1]],
+  ])(
+    "열쇠를 낸 판이 모두 열려야 끝난다: %s이 맨 나중에 열린다",
+    async (_which, [first, second, last]) => {
+      const end = afterEnd([1], [1], { items: [gave(1), gave(3), gave(2)] });
+      await end.start();
+      await end.opened(first);
+      await end.opened(second);
+      expect(end.state.over).toBe(false);
+      await end.opened(last);
+      expect(end.state.over).toBe(true);
+    },
+  );
 
   it("원카드는 더미를 다시 섞어 열쇠를 여러 번 냈어도 한 판만 열리면 끝난다", async () => {
     const end = afterEnd([1], [1], {
