@@ -232,7 +232,7 @@ describe("「빅장 길을 막고 외통하기」", () => {
     expect(judgeMove(p, puzzleState(p), parseMove("52-54"), 0)).toBe("wrong");
     expect(judgeMove(p, puzzleState(p), answer, 0)).toBe("next");
     expect(explainSolved(p, board, answer)[0]).toBe(
-      "첫 수로 차를 55로 옮겨 두 궁이 마주 볼 세로줄을 막았어요. 차가 그 세로줄도 노려서, 한의 궁은 15로 갈 수 없어요.",
+      "첫 수로 차를 55로 옮겨 두 궁이 마주 볼 세로줄에 세웠어요. 차가 그 줄을 노려서, 한의 궁은 15로 갈 수 없어요.",
     );
   });
 });

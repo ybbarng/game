@@ -115,14 +115,14 @@ export function explainBarred(board: Board, move: Move): string[] {
   const open = squares.filter((s) => !shut.includes(s));
   return [
     [
-      `${obj(mover)} ${to} 옮겨 두 궁이 마주 볼 세로줄을 막았어요.`,
+      `${obj(mover)} ${to} 옮겨 두 궁이 마주 볼 세로줄에 세웠어요.`,
       ...(shut.length > 0
         ? [
-            `${subj(mover)} 그 세로줄도 노려서, 한의 궁은 ${ro(names(shut))} 갈 수 없어요.`,
+            `${subj(mover)} 그 줄을 노려서, 한의 궁은 ${ro(names(shut))} 갈 수 없어요.`,
           ]
         : []),
       ...(open.length > 0
-        ? [`한의 궁이 ${ro(names(open))} 가도 빅장이 안 돼요.`]
+        ? [`한의 궁이 ${ro(names(open))} 가도 사이가 막혀 빅장이 안 돼요.`]
         : []),
     ].join(" "),
   ];
