@@ -1,4 +1,4 @@
-import { goStep, goToStep, lowQuality } from "./cube";
+import { goStep, goToStep, lowQuality, openStep } from "./cube";
 import { expect, type Page, test } from "./test";
 import { brokenWords } from "./word-wrap";
 
@@ -64,8 +64,7 @@ test("3D: 강 안의 시연 큐브도 해 보기 큐브와 같은 거울 판을 
   await skipSplash(page);
   await lowQuality(page);
   // 시연(DemoCube): 강 밖 시연(핑거 트릭 등)은 거울이 없고, 강 안은 기본 설정이라 판 셋이 뜬다
-  await page.goto("/cube/learn/333-white-cross");
-  await goToStep(page, "demo");
+  await openStep(page, "333-white-cross", 3, "demo");
   await expect(
     page.locator(
       "[data-cube-demo] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
@@ -88,16 +87,16 @@ test("3D: 강 안의 곁 그림(작은 3×3)과 단계 큐브도 같은 거울 �
   }
 });
 
-test("3D: 강 안의 잡는 법 문제 그림(MiniCube) 넷도 같은 거울 판을 단다(docs/47 16-37)", async ({
+test("3D: 강 안의 문제 그림(MiniCube)도 같은 거울 판을 단다(docs/47 16-37)", async ({
   page,
 }) => {
   await skipSplash(page);
   await lowQuality(page);
-  // 휴대폰 폭에서도 한 칸이 거울 최소 폭을 넘는다
-  await page.goto("/cube/learn/333-tf-place");
-  await goStep(page, 4);
+  // 휴대폰 폭에서도 한 칸이 거울 최소 폭을 넘는다. 문제 그림은 몇 장이든 두 칸씩 같은 크기로 놓이니, 그림마다 장면을
+  // 하나씩 띄우는 시간을 아끼려고 그림이 가장 적은(둘) 문제로 본다
+  await openStep(page, "333-piece-moves", 9, "quiz");
   const grips = page.locator("[data-quiz-picture] [data-cube-canvas]");
-  await expect(grips).toHaveCount(4);
+  await expect(grips).toHaveCount(2);
   for (const c of await grips.all()) {
     await expect(c).toHaveAttribute("data-cube-mirror", "on", SCENE);
     await expect(c).toHaveAttribute("data-cube-drawn", "", SCENE);
@@ -242,8 +241,7 @@ test("3D: 거울 판이 있는 폭에서는 처음 연 찾기 쪽이 처음부�
   await lowQuality(page);
   await watchBody(page, "(뒤쪽은 끌어서 둘러보고)");
   await page.setViewportSize({ width: 390, height: 640 });
-  await page.goto("/cube/learn/444-centers");
-  await goToStep(page, "find");
+  await openStep(page, "444-centers", 3, "find");
   await expect(
     page.locator("[data-cube-still] [data-cube-canvas][data-cube-drawn]"),
   ).toHaveAttribute("data-cube-mirror", "on", SCENE);
@@ -261,8 +259,7 @@ test("3D: 거울 판이 없는 가장 좁은 휴대폰에서는 글도 거울 �
   // 찾기 쪽을 처음 열 때부터, 다른 쪽에 갔다 올 때까지 「거울에서」로 바뀌었다 돌아오지 않는다
   await watchBody(page, "거울에서");
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/cube/learn/444-centers");
-  await goToStep(page, "find");
+  await openStep(page, "444-centers", 3, "find");
   const canvas = page.locator(
     "[data-cube-still] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
   );
@@ -322,8 +319,7 @@ test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾
     (window as { __cubeTestHooks?: boolean }).__cubeTestHooks = true;
   });
   // 조각과 만나기의 「센터 블럭 세기」: 기본 설정(뒷면 보기 = 거울)이라 판 셋이 뜬다
-  await page.goto("/cube/learn/333-start");
-  await goToStep(page, "find");
+  await openStep(page, "333-start", 2, "find");
   // 첫 장을 GPU가 다 그린 뒤에 누른다(`data-cube-drawn`, cube-mini.spec `sceneDrawn`과 같은 까닭)
   const canvas = page.locator(
     "[data-cube-still] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
