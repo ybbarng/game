@@ -1,7 +1,7 @@
 import { prepareFast, TEST_SPEED } from "./fast";
 import { openScene, type Scene } from "./hwatu-scene";
 import { resizeTable } from "./resize";
-import { expect, type Page, test } from "./test";
+import { expect, holdClock, type Page, test } from "./test";
 import { widenText } from "./word-wrap";
 
 /*
@@ -75,13 +75,18 @@ const openProblems = (page: Page) =>
         if (over(rect, other.rect))
           problems.push(`겹침: ${name}·${other.name}`);
     }
-    for (const seen of document.querySelectorAll(
-      '[role="status"], [aria-label="판"], [aria-label="내 손패"]',
-    ))
-      if (!el.contains(seen) && over(box, seen.getBoundingClientRect()))
-        problems.push(
-          `가림: ${seen.getAttribute("aria-label") ?? "차례 안내"}`,
-        );
+    for (const [name, selector] of [
+      ["가운데 판", 'section[aria-label="판"]'],
+      ["내 손패", 'section[aria-label="내 손패"]'],
+      ["차례 안내", '[role="status"]'],
+    ] as const) {
+      const seen = [...document.querySelectorAll(selector)].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      if (!seen.some((rect) => rect.width > 0 && rect.height > 0))
+        problems.push(`없음: ${name}`);
+      if (seen.some((rect) => over(box, rect))) problems.push(`가림: ${name}`);
+    }
     return problems;
   });
 
@@ -126,6 +131,97 @@ for (const { game, players, scene, cards } of [
       }
     },
   );
+
+for (const { ask, scene, answers, play } of [
+  {
+    ask: "고 또는 스톱",
+    // 이미 1고를 불러 글이 가장 길다
+    scene: { seed: 1601, moves: 24 },
+    answers: ["고", "스톱"],
+  },
+  {
+    ask: "먹을 카드 고르기",
+    scene: { seed: 3338, moves: 21 },
+    answers: [],
+  },
+  {
+    ask: "흔들기·폭탄",
+    scene: { seed: 4397, moves: 14 },
+    answers: ["폭탄", "한 장만 내기"],
+    play: "02p",
+  },
+] as { ask: string; scene: Scene; answers: string[]; play?: string }[])
+  test(
+    `고스톱 「${ask}」: 답을 정하는 동안에도 상대가 먹은 패를 펼쳐 보고, 물음 창은 잘리지 않고 펼친 상자와 떨어져 있다`,
+    {
+      tag: "@only-phone-portrait",
+    },
+    async ({ page }, info) => {
+      await open(page, "gostop", 3, scene);
+      if (play) {
+        const card = page.locator(
+          `[aria-label="내 손패"] [data-card="${play}"]`,
+        );
+        await card.click();
+        await card.click();
+      }
+      const prompt = page.getByRole("dialog", { name: ask });
+      await expect(prompt).toBeVisible();
+      for (const [width, height] of SIZES) {
+        await resizeTable(page, width, height);
+        const at = `${width}×${height}`;
+        await page
+          .getByRole("button", { name: "하늘빛 먹은 패 펼치기" })
+          .click();
+        await widenText(prompt);
+        const gap = async () => {
+          const box = await panel(page).boundingBox();
+          const asked = await prompt.boundingBox();
+          return box && asked ? asked.y - (box.y + box.height) : Number.NaN;
+        };
+        await expect.poll(gap, at).toBeGreaterThan(3);
+        await expect(prompt, at).toBeInViewport({ ratio: 1 });
+        await page.screenshot({
+          animations: "disabled",
+          path: info.outputPath(`ask-${width}.png`),
+        });
+        await panel(page).getByRole("button", { name: "민준" }).click();
+        await panel(page).getByRole("button", { name: "먹은 패 접기" }).click();
+        for (const name of answers)
+          await prompt
+            .getByRole("button", { name, exact: true })
+            .click({ trial: true });
+      }
+      await prompt.getByRole("button").last().click();
+      await expect(prompt).toHaveCount(0);
+    },
+  );
+
+test("고스톱: 손패를 거듭 누르던 손가락이 막 뜬 물음 창의 답을 누르지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.clock.install();
+  await open(page, "gostop", 3, { seed: 4397, moves: 14 });
+  // 눕힌 휴대폰에서는 답 단추가 손패 위에 뜬다
+  await resizeTable(page, 568, 320);
+  const card = page.locator('[aria-label="내 손패"] [data-card="02p"]');
+  await card.click();
+  // 답을 받지 않는 짧은 동안을 놓치지 않게 시계를 멈추고 낸다
+  await holdClock(page);
+  await card.click();
+  const prompt = page.getByRole("dialog", { name: "흔들기·폭탄" });
+  const answer = prompt.getByRole("button", { name: "폭탄" });
+  const at = await answer.boundingBox();
+  if (!at) throw new Error("답 단추가 보이지 않는다");
+  const press = () =>
+    page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await press();
+  await expect(prompt).toBeVisible();
+  await page.clock.fastForward(500);
+  await expect(answer).toHaveCSS("pointer-events", "auto");
+  await press();
+  await expect(prompt).toHaveCount(0);
+});
 
 test("민화투: 펼친 먹은 패는 키보드로 여닫고, 판이 진행돼도 열린 채 새로 먹은 패를 더해 보인다", {
   tag: "@only-desktop",

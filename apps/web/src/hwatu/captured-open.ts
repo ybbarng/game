@@ -62,13 +62,13 @@ export function openRect({ hud, center, table }: HwatuLayout): Rect {
 
 /**
  * 펼친 상자의 자리와 카드. 온라인 알림이 떠 있으면(`notes`는 알림 높이) 그 아래에 놓는다. 카드를 줄여도 가운데 판까지
- * 다 들지 않으면 판 위쪽에 걸친다: 알림은 이름 줄과 ✕까지 덮을 만큼 크고, 그동안 판은 끊긴 사람을 기다린다
+ * 다 들지 않으면 판 위쪽에 걸친다(`overBoard`): 휴대폰에서 알림은 이름 줄과 ✕까지 덮을 만큼 크다
  */
 export function openBox(
   layout: HwatuLayout,
   notes: number,
   groups: readonly OpenGroup[],
-): { rect: Rect; placed: OpenLayout } {
+): { rect: Rect; placed: OpenLayout; overBoard: boolean } {
   const area = openRect(layout);
   const rest = 2 * OPEN_INSET + OPEN_HEAD_H + OPEN_HEAD_GAP;
   const spread = (h: number) => {
@@ -84,10 +84,15 @@ export function openBox(
     return {
       rect: { ...area, y: area.y + area.h - h, h },
       placed: below.placed,
+      overBoard: false,
     };
   }
   const { placed, height } = spread(area.h);
-  return { rect: { ...area, y: area.y + taken, h: height }, placed };
+  return {
+    rect: { ...area, y: area.y + taken, h: height },
+    placed,
+    overBoard: true,
+  };
 }
 
 function place(
