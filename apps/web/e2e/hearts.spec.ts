@@ -3,7 +3,7 @@ import { prepareFast } from "./fast";
 import {
   playCard,
   playTogether,
-  pressPass,
+  pressUntilTaken,
   ROUND_SETTINGS,
 } from "./online-round";
 import {
@@ -51,7 +51,7 @@ async function stepOnce(page: Page): Promise<boolean> {
       await myCards(page)
         .nth(k)
         .click({ position: { x: 8, y: 8 } });
-    await pressPass(pass);
+    await pressUntilTaken(pass);
     return false;
   }
   if (await myTurn(page).isVisible()) await playCard(myCards(page).first());
