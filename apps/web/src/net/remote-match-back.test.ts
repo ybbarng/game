@@ -3,6 +3,7 @@
  * 방장이 이미 본 자리로 돌아와 이어 할 때 참가자 대국. 참가자가 직접 본 것과 글자까지 같은 동안만 전에 보낸 행동을 그대로
  * 다시 보내고, 한 번이라도 다르면 그 뒤로 온 것을 모두 적어 게임 끝에 견준다
  */
+import { ManualClock } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
 import { RemoteMatch } from "./guest-room";
@@ -16,9 +17,10 @@ const viewOf = (at: string): View => ({ at, decision: "act" });
 const seenOf = (...at: string[]) => at.map((a) => JSON.stringify(viewOf(a)));
 
 /** 첫 화면 「가」에서 만든 대국. `mayRepeat`은 방이 다시 보내도 된다고 하는지 */
-function open({ mayRepeat = true, reloaded = false } = {}) {
+function open({ mayRepeat = true } = {}) {
   const sent: { action: string; nth?: number; id: string; again: boolean }[] =
     [];
+  const clock = new ManualClock();
   const match = new RemoteMatch<View, string, never>(
     1,
     { view: viewOf("가"), events: [] },
@@ -30,15 +32,26 @@ function open({ mayRepeat = true, reloaded = false } = {}) {
     undefined,
     0,
     undefined,
-    undefined,
-    () => mayRepeat,
-    reloaded,
+    () => ({ deal: 1, sentAt: clock.now() }),
+    {
+      mayRepeat: () => mayRepeat,
+      later: (run) => clock.after(1_000, run),
+    },
+    0,
   );
-  const receive = (at: string, mine: number, resync: boolean) =>
-    match.receive({ view: viewOf(at), events: [] }, mine, undefined, resync);
+  const receive = (at: string, mine: number, resync: boolean, step?: number) =>
+    match.receive(
+      { view: viewOf(at), events: [] },
+      mine,
+      undefined,
+      resync,
+      step,
+    );
   return {
     match,
     sent,
+    clock,
+    receive,
     actions: () => sent.map((s) => s.action),
     /** 다음 화면 */
     next: (at: string, mine: number) => receive(at, mine, false),
@@ -122,6 +135,21 @@ describe("다시 보내지 않는 때", () => {
     expect(match.seen).toEqual(seenOf("가", "나", "다", "다른 나", "가", "나"));
   });
 
+  it("다시 보낸 뒤에 또 돌아와 본 적 없는 화면을 보내면 더 보내지 않는다", () => {
+    const { actions, back } = played();
+    back("나", 1);
+    back("다른 나", 1);
+    expect(actions()).toEqual(["하나", "둘", "둘"]);
+  });
+
+  it("못 연 카드를 뺀 화면이 오면 그 뒤로 온 화면은 모두 적는다", () => {
+    const { match, back, next } = played();
+    back("가", 0);
+    match.receive({ view: viewOf("덜 연 나"), events: [] }, 1, {} as never);
+    next("나", 1);
+    expect(match.seen).toEqual(seenOf("가", "나", "다", "덜 연 나", "나"));
+  });
+
   it("본 적 없는 화면으로 돌아가면 보내지 않고, 다시 돌아와 같은 화면을 보내도 모두 적는다", () => {
     const { match, actions, back, next } = played();
     back("다른 가", 0);
@@ -195,6 +223,78 @@ describe("다른 사람의 행동 뒤에 기록에 든 행동", () => {
   });
 });
 
+describe("맡아 둔 행동은 갇히지 않는다", () => {
+  it("이어서 두 번 돌아와 다른 화면이 왔으면 누른 행동을 바로 보낸다", () => {
+    const { match, sent, back } = played();
+    back("다", 2);
+    back("다른 나", 1);
+    match.submit("둘");
+    expect(sent).toHaveLength(3);
+  });
+
+  /** 「가」에서 보낸 행동이 「가2」 뒤에 기록에 들었고, 돌아온 「가」에서 다시 눌러 맡아 뒀다 */
+  function held() {
+    const room = open({ mayRepeat: false });
+    room.match.submit("하나");
+    room.next("가2", 0);
+    room.next("나", 1);
+    room.next("다", 1);
+    room.back("가", 0);
+    room.match.submit("하나");
+    return room;
+  }
+
+  it("그사이 기록에 들었으면 기다림을 푼다", () => {
+    const { match, sent, back } = held();
+    back("나", 1);
+    expect(match.awaiting()).toBe(false);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("보낼 화면을 지나쳐 이어졌으면 바로 보낸다", () => {
+    const { sent, back } = held();
+    back("다", 0);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("그때 화면이 끝내 오지 않으면 정한 시간 뒤에 보낸다", () => {
+    const { sent, clock } = held();
+    clock.advance(999);
+    expect(sent).toHaveLength(1);
+    clock.advance(1);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("기다리는 사이 도중에 끝난 게임이면 보내지 않는다", () => {
+    const { match, sent, clock } = held();
+    match.stop(viewOf("끝"));
+    clock.advance(1_000);
+    expect(sent).toHaveLength(1);
+  });
+});
+
+describe("다시 누른 행동", () => {
+  it("화면에는 사람이 보내는 중인 행동으로 보인다", () => {
+    const { match, back } = played({ mayRepeat: false });
+    back("나", 1);
+    match.submit("둘");
+    expect(match.sending()).toBe("둘");
+  });
+
+  it("보낸 때를 다시 적는다. 기기가 스스로 다시 보내도 같다", () => {
+    const { match, clock, back, next } = played();
+    clock.advance(5_000);
+    back("가", 0);
+    expect(match.latest?.context?.sentAt).toBe(5_000);
+    match.rejected({ at: 0, refuted: false }, 1);
+    clock.advance(5_000);
+    match.submit("하나");
+    expect(match.latest?.context?.sentAt).toBe(10_000);
+    next("나", 1);
+    expect(match.latest?.action).toBe('"둘"');
+  });
+});
+
 describe("다시 보낸 행동이 거절된다", () => {
   it("전에 받아들인 행동은 보낸 목록에 남고, 거절도 그 자리의 것으로 남는다", () => {
     const { match, back } = played();
@@ -226,36 +326,42 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
     saw: null,
   });
 
-  it("마지막 화면을 다시 보낸 것은 돌아간 것이 아니다", () => {
-    const { match, back } = played();
-    back("다", 2);
-    expect(match.rewound).toBe(false);
+  it("방장의 걸음이 줄지 않았으면 돌아가지 않았다", () => {
+    expect(played().match.keptUpTo(null)).toBeNull();
   });
 
-  it("끊긴 사이 놓친 화면으로 이어진 것은 돌아간 것이 아니다", () => {
-    const { match, back } = played();
-    back("마", 2);
-    expect(match.rewound).toBe(false);
-  });
+  /** 걸음 0·1·3의 화면을 받고 2의 화면은 놓쳤다. 걸음 1에서 내 첫 행동이 기록에 들었다 */
+  function missedOne() {
+    const { match, receive } = open();
+    receive("나", 1, false, 1);
+    receive("라", 2, true, 3);
+    return match;
+  }
 
-  it("앞서 본 화면이나, 내 행동이 줄어든 모르는 화면이면 돌아갔다", () => {
-    const seen = played();
-    seen.back("나", 1);
-    const missed = played();
-    missed.back("모르는 화면", 1);
-    expect([seen.match.rewound, missed.match.rewound]).toEqual([true, true]);
-  });
+  it.each([
+    { steps: 1, kept: { screens: 1, moves: 0 } },
+    { steps: 2, kept: { screens: 2, moves: 1 } },
+    { steps: 3, kept: { screens: 2, moves: 1 } },
+    { steps: 4, kept: { screens: 3, moves: 2 } },
+  ])(
+    "걸음 $steps개가 그대로면 그 안에서 받은 화면과 내 행동만 센다",
+    ({ steps, kept }) => {
+      expect(missedOne().keptUpTo(steps)).toEqual(kept);
+    },
+  );
 
   it("새로고침한 기기는 남겨 둔 행동이 기록보다 둘 이상 많으면 돌아갔다고 보고, 행동을 보내지 않는다", () => {
-    const { match, actions } = open({ reloaded: true });
+    const { match, actions } = open();
     match.restore([kept('"하나"'), kept('"둘"')]);
-    expect(match.rewound).toBe(true);
+    expect(match.keptUpTo(null)).toEqual({ screens: 0, moves: 0 });
     expect(actions()).toEqual([]);
   });
 
-  it("새로고침한 기기가 모르는 화면으로 이어지면 앞으로 돌아갔을 수 있다", () => {
-    const { match, back } = open({ reloaded: true });
-    back("모르는 화면", 0);
-    expect(match.rewound).toBe(true);
+  it("새로고침하기 전에 돌아간 자리도 남는다", () => {
+    const { match, receive } = open();
+    match.restore([], undefined, 0, 0);
+    receive("나", 1, false, 1);
+    expect(match.keptUpTo(null)).toEqual({ screens: 0, moves: 0 });
+    expect(match.keptUpTo(2)).toEqual({ screens: 0, moves: 0 });
   });
 });

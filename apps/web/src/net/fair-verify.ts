@@ -164,10 +164,10 @@ export interface FairVerifyInput {
   /** 게임 중 받은 화면(내 카드로 바꾼 것, JSON) */
   seen: readonly string[];
   /**
-   * 방장이 이미 본 자리로 돌아간 적이 있다. 그 뒤에 달라진 것은 새로고침한 다른 참가자가 다르게 둔 것일 수도 있어, 내가
-   * 보고 보낸 것과 기록이 다르면 실패이되 누구라고 하지 않는다
+   * 방장이 앞으로 돌아간 적이 있으면, 가장 멀리 돌아간 자리까지 받은 화면 수와 기록에 든 내 행동 수. 그 뒤의 것이 기록과
+   * 다르면 자리 없이 실패로 둔다
    */
-  rewound?: boolean;
+  kept?: { screens: number; moves: number };
   /** 방장이 거절한 내 행동. 게임 끝 검증에서만 본다 */
   rejections?: readonly Rejection[];
   /** 게임 중 검증: 기록 뒤에 보낸 내 행동이 더 있을 수 있다 */
@@ -505,8 +505,10 @@ export async function verifyFairLog(
       JSON.stringify(game.sentForm ? game.sentForm(e.action) : e.action),
     );
   const { sent, unsavedAfter } = input;
-  /** 내가 보고 보낸 것과 기록이 다르면 짚을 자리 */
-  const changedBy = input.rewound ? null : 0;
+  const { screens: keptScreens, moves: keptMoves } = input.kept ?? {
+    screens: Number.POSITIVE_INFINITY,
+    moves: Number.POSITIVE_INFINITY,
+  };
   const asSent = (mine: readonly string[], sent: readonly string[]) =>
     JSON.stringify(sent.slice(0, mine.length)) === JSON.stringify(mine) &&
     (partial ||
@@ -523,8 +525,19 @@ export async function verifyFairLog(
     !withoutUnsaved(mine, unsavedAfter).some(
       (kept) => forgot(kept, sent) || forgot(kept, unrefused),
     )
-  )
-    return { ok: false, seat: changedBy, reason: SENT_MISMATCH };
+  ) {
+    const differs = mine.findIndex((action, i) => action !== sent[i]);
+    const at = differs < 0 ? Math.min(mine.length, sent.length) : differs;
+    // 다 남기지 못했으면 그 뒤로는 몇 번째 행동인지 알 수 없다.
+    const known = input.kept
+      ? Math.min(keptMoves, (unsavedAfter ?? Number.POSITIVE_INFINITY) - 1)
+      : keptMoves;
+    return {
+      ok: false,
+      seat: at < known ? 0 : null,
+      reason: SENT_MISMATCH,
+    };
+  }
 
   // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 게임 중이거나 끝까지 다시 계산하지 못했으면, 마지막 다시
   // 계산한 화면 뒤로 받은 것은 그 뒤의 진행이므로 건너뛴다. 끝까지 다시 계산한 게임 끝에는 그런 화면이 없다(끝 화면 뒤에
@@ -567,7 +580,7 @@ export async function verifyFairLog(
     if (!beyond || (numbered && !(isRound(round) && round > complete)))
       return {
         ok: false,
-        seat: changedBy,
+        seat: i < keptScreens ? 0 : null,
         reason: `게임 중 받은 ${i + 1}번째 화면이 진짜 카드로 다시 계산한 것과 달라요.`,
       };
     // 다음 판을 끝까지 치기 전에는 쌓인 값(점수·순위)이 확인한 판까지 그대로다. 처음부터 지켜본 판만 견준다(위 끝 화면과 같다).
@@ -587,7 +600,7 @@ export async function verifyFairLog(
     )
       return {
         ok: false,
-        seat: changedBy,
+        seat: i < keptScreens ? 0 : null,
         reason: `게임 중 받은 ${i + 1}번째 화면의 점수가 확인한 판까지의 점수와 달라요.`,
       };
     where[i] = Math.max(0, replayed.length - 1);

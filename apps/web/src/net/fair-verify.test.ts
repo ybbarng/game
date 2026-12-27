@@ -342,22 +342,57 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
     expect(await verifyFairLog({ ...after, inFlight: true })).toEqual({
       ok: true,
     });
-    expect(await verifyFairLog({ ...after, rewound: true })).toMatchObject({
-      ok: false,
-      seat: null,
-    });
+    for (const [screens, seat] of [
+      [2, null],
+      [3, 0],
+    ] as const)
+      expect(
+        await verifyFairLog({ ...after, kept: { screens, moves: 1 } }),
+      ).toMatchObject({ ok: false, seat });
   });
 
-  it("방장이 이미 본 자리로 돌아간 적이 있으면, 보낸 행동과 기록이 다를 때 누구라고 하지 않고 실패로 둔다", async () => {
-    expect(
-      await verifyFairLog({
-        ...input([play, play, retire], views(1)),
-        rewound: true,
-      }),
-    ).toEqual({
-      ok: false,
-      seat: null,
-      reason: "기록 속 내 행동이 내가 보낸 것과 달라요.",
+  describe("방장이 앞으로 돌아간 적이 있으면", () => {
+    const first = { seat: 1, action: { type: "play", card: "test-1" } };
+    const second = { seat: 1, action: { type: "play", card: "test-2" } };
+    const sent = [first, second].map(({ action }) => JSON.stringify(action));
+    /** 둘을 보냈는데 `log`가 왔을 때 짚은 자리 */
+    const namedIn = async (
+      log: Parameters<typeof input>[0],
+      moves: number,
+      options: { unsavedAfter?: number; sent?: string[] } = {},
+    ) => {
+      const verdict = await verifyFairLog({
+        ...input(log, views(1), { sent }),
+        ...options,
+        kept: { screens: 1, moves },
+      });
+      expect(verdict).toMatchObject({
+        ok: false,
+        reason: "기록 속 내 행동이 내가 보낸 것과 달라요.",
+      });
+      return verdict.ok ? undefined : verdict.seat;
+    };
+
+    it("그 자리까지의 내 행동이 다를 때만 방장을 짚는다", async () => {
+      const log = [first, play, retire];
+      expect(await namedIn(log, 2)).toBe(0);
+      expect(await namedIn(log, 1)).toBeNull();
+    });
+
+    it("기록에 내 행동이 더 있어도 보낸 것이 끝나는 자리로 가른다", async () => {
+      const log = [first, second, play, retire];
+      expect(await namedIn(log, 3)).toBe(0);
+      expect(await namedIn(log, 2)).toBeNull();
+    });
+
+    it("보낸 행동을 다 남기지 못했으면 빠진 데보다 앞이 다를 때만 짚는다", async () => {
+      const log = [play, second, retire];
+      expect(await namedIn(log, 2, { unsavedAfter: 2 })).toBe(0);
+      const longer = {
+        unsavedAfter: 1,
+        sent: [...sent, JSON.stringify(first.action)],
+      };
+      expect(await namedIn([first, play, play, retire], 3, longer)).toBeNull();
     });
   });
 
@@ -374,11 +409,11 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
       options: {
         inFlight?: boolean;
         watchedFrom?: number;
-        rewound?: boolean;
+        kept?: { screens: number; moves: number };
       } = {},
     ) =>
       verifyFairLog({
-        rewound: options.rewound ?? false,
+        ...(options.kept ? { kept: options.kept } : {}),
         ...input(
           [play, play, play, retire],
           seen.map((v) => JSON.stringify(v)),
@@ -438,11 +473,15 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
       const reason =
         "게임 중 받은 4번째 화면의 점수가 확인한 판까지의 점수와 달라요.";
       expect(await audit(seen)).toEqual({ ok: false, seat: 0, reason });
-      expect(await audit(seen, { rewound: true })).toEqual({
-        ok: false,
-        seat: null,
-        reason,
-      });
+      for (const [screens, seat] of [
+        [3, null],
+        [4, 0],
+      ] as const)
+        expect(await audit(seen, { kept: { screens, moves: 3 } })).toEqual({
+          ok: false,
+          seat,
+          reason,
+        });
     });
 
     it("새로고침해 처음부터 보지 못한 판의 누적 점수는 견주지 않는다", async () => {

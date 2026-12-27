@@ -56,17 +56,18 @@ async function comeBack(
 }
 
 it.each([
-  { name: "마이티", open: mighty },
-  { name: "하트", open: hearts },
+  { name: "마이티", open: mighty, from: 8, lost: 3 },
+  { name: "하트", open: hearts, from: 8, lost: 3 },
+  { name: "하트(카드를 넘기는 중)", open: hearts, from: 1, lost: 6 },
 ])(
-  "$name: 세 행동을 잃고 돌아와도 카드가 어긋나지 않고 이어 둔다",
-  async ({ open }) => {
+  "$name: $lost 행동을 잃고 돌아와도 카드가 어긋나지 않고 이어 둔다",
+  async ({ open, from, lost }) => {
     const table = await open();
     await table.host.start();
     await until(() => table.guest.match !== null);
     const incidents: unknown[] = [];
     table.guest.on("incident", (notice) => incidents.push(notice));
-    await comeBack(table, 8, 3);
+    await comeBack(table, from, lost);
     await table.play(() => moves(table) >= 14 || incidents.length > 0);
     expect(incidents).toEqual([]);
   },

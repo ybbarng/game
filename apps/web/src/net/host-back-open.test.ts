@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** 일반방: 방장의 브라우저가 꺼졌다 살아나 몇 행동 앞에서 이어 해도, 이어져 있던 참가자의 판과 확인이 이어진다 */
+/** 일반방: 방장의 브라우저가 꺼졌다 살아나 몇 행동 앞에서 이어 해도, 이어져 있던 참가자의 판이 이어진다. 다시 둔 것이 전과 똑같으면 확인도 이어진다 */
 import { baseballBotFor } from "@game/baseball-ai";
 import { STANDARD_RULES as BASEBALL } from "@game/baseball-engine";
 import { ManualClock } from "@game/fair-play";
@@ -103,11 +103,14 @@ async function openRoom({ kit, rules, bot }: (typeof GAMES)[number]) {
         if (!guest.match?.awaiting()) move(guest);
         return false;
       }),
+    /** 시간이 조금 흐른 뒤 꺼졌다 돌아오고, 또 다른 만큼 흐른다 */
     comeBack: async () => {
+      clock.advance(1_300);
       net.disconnect(now.host.transport.selfId);
       now.tab.reload(now.host);
       now = openTab("host-again", store.load());
       await until(() => now.host.lobby().seats[1]?.connected === true);
+      clock.advance(2_100);
     },
     verdict: async () => {
       now.host.abandon();
@@ -132,7 +135,7 @@ it.each(
   },
 );
 
-it("개인 시간이 있으면 철수가 다시 누를 때까지 보내지 않고, 그 뒤에 쓴 시간도 맞는다", async () => {
+it("개인 시간이 있으면 철수가 다시 누를 때까지 보내지 않고, 그 뒤로 판이 이어진다", async () => {
   const [omok] = GAMES as [(typeof GAMES)[number]];
   const room = await openRoom({
     ...omok,
@@ -150,5 +153,6 @@ it("개인 시간이 있으면 철수가 다시 누를 때까지 보내지 않�
     room.clock.advance(20_000);
     await room.playTo(kept + more);
   }
-  expect(await room.verdict()).toEqual([{ ok: true }]);
+  expect(room.moves()).toBeGreaterThanOrEqual(kept + 6);
+  expect(room.guest.match?.awaiting()).toBe(false);
 });

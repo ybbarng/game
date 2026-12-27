@@ -221,8 +221,8 @@ export interface GameKit<Rules, State, View, Action, Event, Extra = undefined> {
    */
   timing?: KitTiming<State, Action>;
   /**
-   * 이 화면에서 이 행동을 언제 했는지가 결과를 가르나(개인 시간, 응답 창, 한 장을 남겨 외침 창을 여는 카드). 그런 행동은
-   * 기기가 사람 대신 다시 보내지 않는다. 시간을 재는 게임(`timing`·`timers`)이면 둔다
+   * 이 화면에서 이 행동을 언제 했는지가 결과를 가르나(개인 시간, 응답 창). 그런 행동은 기기가 사람 대신 다시 보내지
+   * 않는다. 시간을 재는 게임(`timing`·`timers`)이면 둔다
    */
   timedChoice?(view: View, action: Action): boolean;
   /**

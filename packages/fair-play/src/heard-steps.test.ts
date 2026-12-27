@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { HeardSteps } from "./heard-steps";
 
@@ -57,6 +57,58 @@ it("다시 보낸 지난 걸음이 전과 달라도 다른 것으로 남는다",
   steps.past(past("first", "other"));
   expect(steps.repeats(["b"])).toBe(false);
   expect(steps.same).toBe(false);
+});
+
+it("걸음이 달라진 뒤에 놓친 걸음도 빠짐없이 처리한다", () => {
+  const steps = heard();
+  steps.past(past("first", "a"));
+  for (const e of ["x", "y", "z"]) steps.repeats([e]);
+  const all = past("first", "a", "x", "y", "z", "p", "q");
+  expect(steps.past(all)).toEqual(past("p", "q"));
+  expect(steps.past(all)).toEqual([]);
+});
+
+it("끊긴 사이 달라진 걸음은 달라진 데부터 한 번 처리한다", () => {
+  const steps = heard();
+  const all = past("first", "a", "x", "y", "z");
+  expect(steps.past(all)).toEqual(past("x", "y", "z"));
+  expect(steps.past(all)).toEqual([]);
+});
+
+it("달라진 뒤에 또 앞으로 돌아가면 그 뒤로 이어진 걸음은 놓친 것도 다시 처리한다", () => {
+  const steps = heard();
+  steps.past(past("first", "x", "y", "z"));
+  steps.past(past("first", "x"));
+  expect(steps.past(past("first", "x", "y", "z"))).toEqual(past("y", "z"));
+});
+
+describe("앞으로 돌아갔다", () => {
+  it("이어 들은 걸음이 같으면 돌아가지 않았다", () => {
+    const steps = heard();
+    steps.past(past("first", "a", "b", "c", "d"));
+    expect(steps.kept).toBeNull();
+  });
+
+  it("지난 걸음이 들은 것보다 적으면 거기까지가 그대로다", () => {
+    const steps = heard();
+    steps.past(past("first", "a", "b"));
+    expect(steps.kept).toBe(3);
+  });
+
+  it("걸음 수가 같거나 많아도 달라진 걸음이 있으면 그 앞까지가 그대로다", () => {
+    const steps = heard();
+    steps.past(past("first", "x", "b", "c", "d"));
+    expect(steps.kept).toBe(1);
+  });
+
+  it("여러 번 돌아갔으면 가장 앞자리로 남는다", () => {
+    const steps = heard();
+    steps.past(past("first", "a"));
+    steps.repeats(["b"]);
+    steps.repeats(["c"]);
+    steps.past(past("first", "a", "b"));
+    expect(steps.kept).toBe(2);
+  });
 });
 
 it("첫 걸음은 첫 화면에 다른 꼴로 실려 와 견주지 않는다", () => {

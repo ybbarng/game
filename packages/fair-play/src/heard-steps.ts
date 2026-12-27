@@ -9,19 +9,26 @@ export class HeardSteps {
   /** 방장이 지금까지 알린 걸음 수 */
   private told = 0;
   private differs = false;
+  private keptSteps: number | null = null;
 
   /** 다시 이어진 방장이 보낸 지난 걸음 가운데 아직 처리하지 않은 것 */
   past<Item extends { events: unknown }>(items: readonly Item[]): Item[] {
-    for (const [i, { events }] of items.entries()) {
-      const text = JSON.stringify(events);
-      const known = this.texts[i];
-      if (known === undefined) this.texts[i] = text;
-      // 첫 걸음은 첫 화면에 다른 꼴로 실려 온다
-      else if (i > 0 && known !== text) this.differs = true;
-    }
+    const texts = items.map(({ events }) => JSON.stringify(events));
+    // 첫 걸음은 첫 화면에 다른 꼴로 실려 온다
+    const changed = texts.findIndex(
+      (text, i) => i > 0 && (this.texts[i] ?? text) !== text,
+    );
+    if (changed >= 0) this.differFrom(changed);
+    const kept = Math.min(items.length, changed < 0 ? this.told : changed);
+    if (kept < this.told)
+      this.keptSteps = Math.min(kept, this.keptSteps ?? kept);
+    for (const [i, text] of texts.entries()) this.texts[i] ??= text;
     const fresh = items.slice(this.handled);
-    this.handled = Math.max(this.handled, items.length);
     this.told = items.length;
+    // 달라진 뒤로는 이어 오는 걸음을 모두 처리한다
+    this.handled = this.differs
+      ? this.told
+      : Math.max(this.handled, items.length);
     return fresh;
   }
 
@@ -29,12 +36,19 @@ export class HeardSteps {
   repeats(events: unknown): boolean {
     const text = JSON.stringify(events);
     const known = this.texts[this.told];
-    if (known === undefined) this.texts[this.told] = text;
-    else if (known !== text) this.differs = true;
+    if (known !== undefined && known !== text) this.differFrom(this.told);
+    this.texts[this.told] = text;
     this.told++;
     if (known !== undefined && !this.differs) return true;
-    this.handled++;
+    this.handled = this.told;
     return false;
+  }
+
+  /** `step`번 걸음부터 전과 다르다. 그 뒤로 알던 것은 이제 없는 걸음이다 */
+  private differFrom(step: number): void {
+    this.differs = true;
+    this.texts.length = step;
+    this.handled = Math.min(this.handled, step);
   }
 
   /** 방장이 마지막으로 알린 걸음의 번호(첫 화면이 0) */
@@ -45,5 +59,10 @@ export class HeardSteps {
   /** 다시 들은 걸음이 모두 전에 들은 것과 같았나 */
   get same(): boolean {
     return !this.differs;
+  }
+
+  /** 방장이 앞으로 돌아간 적이 있으면, 가장 멀리 돌아갔을 때 그대로 남은 걸음 수. 돌아간 적이 없으면 null */
+  get kept(): number | null {
+    return this.keptSteps;
   }
 }

@@ -64,7 +64,7 @@ async function played(moves: number) {
     /** 기록 `at`번째 행동을 같은 사람의 다른 행동으로 바꾼 화면을 보낸다 */
     other: (at: number) => tell(changed(states[at] as State, log[at]), at + 1),
     /** 처음으로 돌아가 다르게 나눈 첫 화면을 보낸다 */
-    dealAgain: (_at: number) => {
+    dealAgain: () => {
       const rules = (states[0] as State).rules;
       tell(heartsKit.createMatch(rules, 2).state, 0, true);
     },
@@ -126,16 +126,23 @@ it.each([
   expect(await room.verdicts()).toEqual([DIFFERS, { ok: true }]);
 });
 
+type Room = Awaited<ReturnType<typeof played>>;
+
 it.each([
-  { what: "다른 행동을", lie: "other" as const },
-  { what: "다시 나눈 카드를", lie: "dealAgain" as const },
+  {
+    what: "다른 행동을",
+    lie: (room: Room, at: number) => {
+      room.back(at);
+      room.other(at);
+    },
+  },
+  { what: "다시 나눈 카드를", lie: (room: Room) => room.dealAgain() },
 ])(
   "$what 본 뒤에는 전과 같은 화면이 거듭 와도 실패로 남는다",
   async ({ lie }) => {
     const room = await played(20);
     const at = room.choiceOf(0);
-    if (lie === "other") room.back(at);
-    room[lie](at);
+    lie(room, at);
     for (let i = 0; i < 2; i++) {
       room.back(at);
       room.same(at, room.log.length);

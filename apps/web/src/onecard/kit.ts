@@ -359,6 +359,7 @@ export const onecardKit: OnecardKit = {
     stepNotes: (events, name) => onecardStepNotes(events as GameEvent[], name),
   },
   botFor: (level) => toKitBot(onecardBotFor(level)),
+  /** 한 장을 남기는 카드는 외침 창을 연다 */
   timedChoice: (view, action) =>
     action.type === "play" && view.handCounts[view.mySeat] === 2,
   /**

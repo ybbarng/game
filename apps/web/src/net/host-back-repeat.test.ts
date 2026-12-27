@@ -1,11 +1,13 @@
 // @vitest-environment node
 /** 암호화방: 앞자리로 돌아온 방장에게 참가자 기기가 전에 보낸 행동을 스스로 다시 보내는 때 */
+import { KEY_WAIT_MS, type ManualClock } from "@game/fair-play";
 import { expect, it } from "vitest";
 
 import { SEEDED_TABLES, type SeededRoom } from "./dealing-room-fixture";
 import { playUntil, until } from "./fair-room-fixture";
 import type { GuestRoom } from "./guest-room";
 import { openMighty } from "./host-reload-fixture";
+import type { HostRoom } from "./host-room";
 import { keepStore } from "./stale-store-fixture";
 
 /** 참가자의 마지막 행동 바로 앞까지만 남긴 방장이 돌아온 뒤, 참가자 기기가 스스로 다시 보낸 행동의 수 */
@@ -49,6 +51,35 @@ it("전과 다르게 알린 걸음이 있었으면 다시 보내지 않는다", 
     hostSteps.past([{ events: [] }, { events: ["다른 걸음"] }]);
   });
   expect(count).toBe(0);
+});
+
+it("다시 보낸 행동이 거절되면 다시 보낸 때부터 걸린 시간을 잰다", async () => {
+  const room = await openMighty();
+  const { clock } = room as unknown as { clock: ManualClock };
+  const { guest } = room;
+  await room.host.start();
+  await until(() => guest.match !== null);
+  const sent = () => guest.match?.sent.length ?? 0;
+  const play = (done: () => boolean) => playUntil(room.host, [guest], done);
+  await play(() => sent() >= 1 && !guest.match?.awaiting());
+  keepStore(room.store);
+  const before = sent();
+  await play(() => sent() >= before + 2 && !guest.match?.awaiting());
+  clock.advance(KEY_WAIT_MS);
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let back: HostRoom | null = null;
+  transport.send = (message, to) => {
+    const { t, nth, id } = message as { t?: string; nth: number; id: string };
+    if (t !== "action") return send(message, to);
+    const why = { error: "test", at: 0, why: "keys" };
+    back?.transport.send({ t: "rejected", nth, id, ...why }, "g0");
+  };
+  back = await room.reloadHost();
+  await playUntil(back, [], () => guest.match?.rejections.length === 1);
+  expect(guest.match?.rejections).toMatchObject([
+    { action: guest.match?.sent[before], refuted: true },
+  ]);
 });
 
 it("원카드도 방장이 알린 걸음을 세고, 지난 걸음이 다르면 다른 것으로 남긴다", async () => {
