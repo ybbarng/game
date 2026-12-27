@@ -564,6 +564,21 @@ describe("글과 그림", () => {
     },
   );
 
+  it("설명의 도로 먹을 확률은 짝이 하나일 때와 셋일 때, 둘이 칠 때와 셋이 칠 때를 바꿔 말하지 않는다", () => {
+    const shown = (players: 2 | 3, mates: number) =>
+      `\\*\\*${Math.round(returnChance(players, mates) * 100)}%\\*\\*`;
+    expect(TEXT).toMatch(
+      new RegExp(
+        `같은 달 카드가 하나만 남았다면, .*둘이 칠 때 ${shown(2, 1)}, 셋이 칠 때 약 ${shown(3, 1)}`,
+      ),
+    );
+    expect(TEXT).toMatch(
+      new RegExp(
+        `짝이 셋인 카드는 .*둘이 칠 때 ${shown(2, 3)}, 셋이 칠 때 ${shown(3, 3)}`,
+      ),
+    );
+  });
+
   it("다루는 자리(둘이나 셋, 맨 나중, 두 장)는 첫 쪽과 정리 문장에 모두 있고, 틀릴 수 있다는 것을 숨기지 않는다", () => {
     const first = PAGES[0]?.body.join("\n") ?? "";
     const last = PAGES.at(-1)?.body.at(-1) ?? "";
