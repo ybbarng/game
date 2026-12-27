@@ -48,9 +48,11 @@ import {
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
+  HAND_DRAG,
   HwatuCaptured,
   HwatuFloor,
   HwatuPiles,
+  liftedStyle,
 } from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
@@ -271,7 +273,7 @@ function MyHand({
     <section
       aria-label="내 손패"
       data-flip-zone="hand"
-      className="flex justify-center"
+      className={cn("flex justify-center", enabled && HAND_DRAG)}
     >
       {sortCards(ids).map((id, i) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: 누르기는 안쪽 카드 단추가 받고, 여기서는 마우스 올림(미리 보기)과 누른 도구(터치·마우스)만 본다
@@ -295,7 +297,7 @@ function MyHand({
             selected={selected === id}
             dim={!enabled}
             {...(lifted && selected === id
-              ? { style: { translate: `0 -${Math.round(width * 0.6)}px` } }
+              ? { style: liftedStyle(width) }
               : {})}
             {...(enabled ? { onClick: () => onAct(id, touch) } : {})}
           />

@@ -794,6 +794,8 @@ export function GostopTable({
           selected={selected}
           playable={() => myPlay !== null}
           onSelect={pick}
+          draggable={myPlay !== null}
+          lifted={controls.dragArmed}
         />
       </div>
 

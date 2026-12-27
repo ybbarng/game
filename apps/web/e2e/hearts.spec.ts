@@ -16,6 +16,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { expectDragPlays, expectSecondTapPlays, firstCard } from "./touch-hand";
 import { tableSpills } from "./word-wrap";
 
 /** 하트: 숨은 입구, 혼자 한 판, 친구와 한 판 */
@@ -57,6 +58,20 @@ async function stepOnce(page: Page): Promise<boolean> {
   if (await myTurn(page).isVisible()) await playCard(myCards(page).first());
   return false;
 }
+
+test("하트: 손가락으로 한 번 누르면 골라지고 다시 누르면 나가며, 위로 끌어 놓아도 나간다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await prepare(page);
+  await page.goto("/hearts?seed=7");
+  await page.getByRole("button", { name: /나홀로 하트/ }).click();
+  await expect(passButton(page)).toBeVisible();
+  await stepOnce(page);
+  await expect(myTurn(page)).toBeVisible({ timeout: 20_000 });
+  await expectSecondTapPlays(await firstCard(page, myCards(page)));
+  await expect(myTurn(page)).toBeVisible({ timeout: 20_000 });
+  await expectDragPlays(page, await firstCard(page, myCards(page)));
+});
 
 test("게임 목록에서 하트를 고르면 하트로 간다", async ({ page }) => {
   await prepare(page);

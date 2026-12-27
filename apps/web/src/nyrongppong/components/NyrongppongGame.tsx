@@ -35,7 +35,12 @@ import { HwatuDeal, useHwatuDealing, useHwatuFlights } from "@/hwatu/card-fx";
 import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
-import { CountOnCard, HwatuDeck } from "@/hwatu/components/HwatuLayout";
+import {
+  CountOnCard,
+  HAND_DRAG,
+  HwatuDeck,
+  liftedStyle,
+} from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
   HWATU_PRIMARY,
@@ -828,7 +833,7 @@ export function NyrongppongGame({
           onPointerDownCapture={(e) => {
             pointer.current = e.pointerType;
           }}
-          className="flex justify-center"
+          className={cn("flex justify-center", myDiscard && HAND_DRAG)}
         >
           {myHand.map((id, i) => (
             <HwatuCardView
@@ -843,19 +848,17 @@ export function NyrongppongGame({
                   view.call !== null &&
                   cardOf(id).month === cardOf(view.call.card).month)
               }
-              {...(i > 0
-                ? {
-                    style: {
+              style={{
+                ...(i > 0
+                  ? {
                       marginLeft:
                         handStepFor(layout, myHand.length) - layout.hand.card.w,
-                      ...(controls.dragArmed && selected === id
-                        ? {
-                            translate: `0 -${Math.round(layout.hand.card.w * 0.6)}px`,
-                          }
-                        : {}),
-                    },
-                  }
-                : {})}
+                    }
+                  : {}),
+                ...(controls.dragArmed && selected === id
+                  ? liftedStyle(layout.hand.card.w)
+                  : {}),
+              }}
               {...(myDiscard ? { onClick: () => onCard(id) } : {})}
             />
           ))}

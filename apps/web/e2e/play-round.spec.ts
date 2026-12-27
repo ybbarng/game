@@ -12,6 +12,7 @@ import {
   SAVE_SCREENSHOTS,
   test,
 } from "./test";
+import { expectDragPlays, expectSecondTapPlays, firstCard } from "./touch-hand";
 import {
   brokenWords,
   closeBracketSplits,
@@ -63,8 +64,15 @@ async function expectHandFits(page: Page, count: number) {
   if (before) await resizeTable(page, before.width, before.height);
 }
 
-/** 내 차례가 오기를 기다려, 할 일 하나를 누르고 그 이름을 낸다. 판이 끝나면 「판 끝」 */
-async function stepOnce(page: Page): Promise<string> {
+/** 지금 낼 수 있는 손패 카드. 낼 수 있는 카드만 밝게 보이고 누를 수 있다 */
+const playableCards = (page: Page) =>
+  page.locator("button[data-card]:not([disabled]):not([class*='brightness'])");
+
+/**
+ * 내 차례가 오기를 기다려, 할 일 하나를 누르고 그 이름을 낸다. 판이 끝나면 「판 끝」. `playCards`가 거짓이면 카드를 낼
+ * 차례에는 누르지 않고 이름만 낸다
+ */
+async function stepOnce(page: Page, playCards = true): Promise<string> {
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true, disabled: false });
   // 무늬 단추는 공약 화면에도, 누를 수 있는 손패는 버리기 화면에도 있다. 화면이 바뀌는 사이에 보면 다른 할 일로
@@ -101,15 +109,32 @@ async function stepOnce(page: Page): Promise<string> {
       },
     )
     .toBe(true);
-  if (name === "카드")
-    // 낼 수 있는 카드만 밝게 보이고 누를 수 있다. 겹친 손패는 카드의 보이는 왼쪽 위를 누른다
-    await page
-      .locator("button[data-card]:not([disabled]):not([class*='brightness'])")
-      .first()
-      .click({ position: { x: 8, y: 8 } });
-  else if (name !== "판 끝") await tasks[name]?.click();
+  if (name === "카드") {
+    // 겹친 손패는 카드의 보이는 왼쪽 위를 누른다
+    if (playCards)
+      await playableCards(page)
+        .first()
+        .click({ position: { x: 8, y: 8 } });
+  } else if (name !== "판 끝") await tasks[name]?.click();
   return name;
 }
+
+test("손가락으로 카드를 낸다: 한 번 누르면 골라지고 다시 누르면 나가며, 위로 끌어 놓아도 나간다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await prepareFast(page);
+  await page.goto("/mighty?seed=7");
+  await startSolo(page);
+  const myTurn = async () => {
+    for (let i = 0; i < 10; i++)
+      if ((await stepOnce(page, false)) === "카드") return;
+    throw new Error("카드를 낼 차례가 오지 않는다");
+  };
+  await myTurn();
+  await expectSecondTapPlays(await firstCard(page, playableCards(page)));
+  await myTurn();
+  await expectDragPlays(page, await firstCard(page, playableCards(page)));
+});
 
 // 한 판은 한 번만 두고, 크기마다 다른 배치는 창 크기를 바꿔 잰다(docs/38 24절)
 test(
