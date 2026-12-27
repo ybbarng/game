@@ -25,6 +25,7 @@ import { onecardKit } from "@/onecard/kit";
 import { yutKit } from "@/yut/kit";
 
 import { closeWhenDone } from "./close-when-done";
+import { cryptoIdle } from "./crypto-idle-fixture";
 import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import { memoryHostStore } from "./host-store";
@@ -41,6 +42,7 @@ async function until(condition: () => boolean, what: string): Promise<void> {
     if (Date.now() - start > 10_000)
       throw new Error(`기다리다 시간이 지났다: ${what}`);
     await new Promise((resolve) => setTimeout(resolve, 0));
+    await cryptoIdle();
   }
 }
 
