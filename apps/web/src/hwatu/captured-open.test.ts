@@ -110,9 +110,11 @@ describe("먹은 패 펼치기", () => {
   ] as const)(
     "%i×%i: 알림과 가운데 판 사이에 다 들지 않으면 판에 걸치되 알림과 내 자리 판에는 닿지 않는다",
     (w, h, notes) => {
-      for (const count of [0, 8, 30]) {
-        const { layout, rect } = spread(w, h, 3, count, notes);
+      for (const count of [1, 8, 30]) {
+        const { layout, rect, height, open } = spread(w, h, 3, count, notes);
         const { hud, center } = layout;
+        expect(open.height).toBeLessThan(height);
+        expect(open.cards).toHaveLength(count);
         expect(rect.y).toBeGreaterThan(hud.y + hud.h + 4 + notes);
         expect(rect.y + rect.h).toBeLessThan(center.y + center.h);
       }
