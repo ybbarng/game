@@ -9,7 +9,7 @@ import {
   randomId,
   type Transport,
 } from "@/net/transport";
-import { PROOF_RETRY_MS, PROOF_TRIES } from "./host-proof";
+import { nextAskIn } from "./host-proof";
 
 /**
  * 큐브 대결 방에서 다시 이어진 참가자를 그 사람의 토큰으로 확인한다(docs/47 9-11 「다시 이어진 참가자 확인」).
@@ -156,10 +156,9 @@ export class LinkProofs {
       id: this.init.me(),
     };
     this.inner.send(ask, peer);
-    if (link.tries < PROOF_TRIES)
-      link.stop = this.init.clock.after(PROOF_RETRY_MS, () =>
-        this.ask(peer, link),
-      );
+    link.stop = this.init.clock.after(nextAskIn(link.tries), () =>
+      this.ask(peer, link),
+    );
   }
 
   private receive(message: unknown, from: string): void {

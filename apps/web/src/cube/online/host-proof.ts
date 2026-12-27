@@ -20,13 +20,21 @@ export const HOST_PROOF_VERSION = 2;
 export const HOST_KEY_MAX = 200;
 
 /**
- * 확인하지 못한 연결에는 이만큼 지날 때마다 새 값을 다시 보낸다(ms). 세 번 모두 대결의 약속 단계(5초) 안에 보내, 증명이 한 번
- * 늦거나 빠져도 그 판에 들 수 있게 한다
+ * 확인하지 못한 연결에는 처음 `PROOF_TRIES`번까지 이만큼 지날 때마다 다시 묻는다(ms). 세 번 모두 대결의 약속 단계(5초) 안에
+ * 보내, 증명이 한 번 늦거나 빠져도 그 판에 들 수 있게 한다
  */
 export const PROOF_RETRY_MS = 1_500;
-
-/** 한 연결에서 보내는 값의 수. 방장도 한 연결의 값에 이만큼만 서명한다 */
 export const PROOF_TRIES = 3;
+
+/**
+ * 그 뒤에는 이만큼 지날 때마다 계속 묻는다(ms). 연결은 끊지 않아 늦게 답하는 기기도 저절로 이어진다. 방장은 이 시간마다 한
+ * 연결의 값에 `PROOF_TRIES`번까지 서명한다
+ */
+export const PROOF_SLOW_MS = 10_000;
+
+/** `tries`번 물은 뒤 다시 묻기까지 기다리는 시간(ms) */
+export const nextAskIn = (tries: number) =>
+  tries < PROOF_TRIES ? PROOF_RETRY_MS : PROOF_SLOW_MS;
 
 const NONCE_LENGTH = 24;
 const NONCE = new RegExp(`^[a-z0-9]{${NONCE_LENGTH}}$`);
@@ -81,11 +89,13 @@ async function statementFor(
       });
 }
 
-/** 방장: 연결마다 손님의 값에 증명으로 답한다. 한 연결에는 `PROOF_TRIES`번까지만 서명한다 */
+/** 방장: 연결마다 손님의 값에 증명으로 답한다. 한 연결에는 `PROOF_SLOW_MS` 동안 `PROOF_TRIES`번까지만 서명한다 */
 export class HostAnswers {
-  private readonly answered = new Map<string, number>();
+  /** 연결 → 최근에 서명한 때 */
+  private readonly answered = new Map<string, number[]>();
 
   constructor(
+    private readonly clock: Clock,
     private readonly transport: Transport,
     private readonly key: Pick<HostIdentity, "publicKey" | "sign">,
   ) {}
@@ -101,9 +111,12 @@ export class HostAnswers {
     gone: () => boolean,
   ): Promise<void> {
     if (typeof nonce !== "string" || !NONCE.test(nonce)) return;
-    const count = this.answered.get(guest) ?? 0;
-    if (count >= PROOF_TRIES) return;
-    this.answered.set(guest, count + 1);
+    const now = this.clock.now();
+    const recent = (this.answered.get(guest) ?? []).filter(
+      (at) => now - at < PROOF_SLOW_MS,
+    );
+    if (recent.length >= PROOF_TRIES) return;
+    this.answered.set(guest, [...recent, now]);
     const { transport, key } = this;
     try {
       const text = await statementFor(transport, guest, nonce, "host", gone);
@@ -179,11 +192,17 @@ export class HostProofs {
     const nonce = randomId(NONCE_LENGTH);
     link.nonces.add(nonce);
     link.tries += 1;
-    if (link.tries < PROOF_TRIES)
-      link.stop = this.init.clock.after(PROOF_RETRY_MS, () =>
-        this.init.ask(peer, this.issue(peer, link)),
-      );
+    this.askLater(peer, link);
     return nonce;
+  }
+
+  private askLater(peer: string, link: Link): void {
+    link.stop = this.init.clock.after(nextAskIn(link.tries), () => {
+      // 방장을 이미 확인했으면 나머지는 다른 손님이다. 그 연결이 끊기면 다시 묻는다
+      const found = [...this.links.values()].some((other) => other.proved);
+      if (found && link.tries >= PROOF_TRIES) this.askLater(peer, link);
+      else this.init.ask(peer, this.issue(peer, link));
+    });
   }
 
   isProved(peer: string | undefined): boolean {

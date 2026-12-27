@@ -15,6 +15,7 @@ import {
   HostProofs,
   hostProofStatement,
   PROOF_RETRY_MS,
+  PROOF_SLOW_MS,
   PROOF_TRIES,
 } from "./host-proof";
 import {
@@ -257,8 +258,23 @@ describe("큐브 대결 방: 연결마다 방장 확인", () => {
     await until(() => g.state?.players.length === 2, 100);
   });
 
-  it("증명하지 않는 연결에는 값을 세 번까지만 보내고, 방장도 한 연결에 세 번까지만 답한다", async () => {
-    const { clock, net, host, guest } = openRoom();
+  it("네 번째 물음에야 답을 받은 손님도 저절로 들어온다", async () => {
+    const { net, host, guest, until } = openRoom();
+    host("h");
+    let proofs = 0;
+    const line = gate(net.join("g"), (type) => {
+      if (type === "cube-host-proof") proofs += 1;
+      return type !== "cube-host-proof" || proofs > PROOF_TRIES;
+    });
+    const g = guest("g", { transport: line.transport });
+    await until(() => line.held.length === PROOF_TRIES, PROOF_RETRY_MS * 3);
+    expect(g.state).toBeNull();
+    await until(() => g.state?.players.length === 2, PROOF_SLOW_MS + 1_000);
+    expect(line.held).toHaveLength(PROOF_TRIES);
+  });
+
+  it("증명하지 않는 연결에는 새 값을 세 번 보낸 뒤 천천히 계속 보낸다", async () => {
+    const { clock, net, guest } = openRoom();
     const quiet = net.join("h");
     const nonces: unknown[] = [];
     quiet.onMessage((m) => {
@@ -267,11 +283,42 @@ describe("큐브 대결 방: 연결마다 방장 확인", () => {
     });
     guest("g");
     await cryptoIdle();
-    clock.advance(PROOF_RETRY_MS * 10);
-    await cryptoIdle();
-    expect(new Set(nonces).size).toBe(PROOF_TRIES);
-    expect(nonces.length).toBe(PROOF_TRIES);
+    const after = async (ms: number) => {
+      clock.advance(ms);
+      await cryptoIdle();
+      return nonces.length;
+    };
+    expect(await after(PROOF_RETRY_MS * 2)).toBe(PROOF_TRIES);
+    expect(await after(PROOF_SLOW_MS - 1)).toBe(PROOF_TRIES);
+    expect(await after(1)).toBe(PROOF_TRIES + 1);
+    expect(await after(PROOF_SLOW_MS)).toBe(PROOF_TRIES + 2);
+    expect(new Set(nonces).size).toBe(PROOF_TRIES + 2);
+  });
 
+  it("확인한 방장이 있는 동안에는 다른 연결에 세 번까지만 묻고, 방장과 끊기면 다시 묻는다", async () => {
+    const { clock, net, host, guest, until, leave } = openRoom();
+    const h = host("h");
+    let asks = 0;
+    net.join("n").onMessage((m) => {
+      const { type, nonce } = m as { type: string; nonce?: unknown };
+      if (type === "cube-host-ask" || nonce !== undefined) asks += 1;
+    });
+    const g = guest("g");
+    await until(() => g.state?.players.length === 2);
+    const after = async (ms: number) => {
+      clock.advance(ms);
+      await cryptoIdle();
+      return asks;
+    };
+    expect(await after(PROOF_RETRY_MS * 2)).toBe(PROOF_TRIES);
+    expect(await after(PROOF_SLOW_MS * 2)).toBe(PROOF_TRIES);
+    leave(h);
+    await until(() => !g.isConnected("h"));
+    expect(await after(PROOF_SLOW_MS)).toBe(PROOF_TRIES + 1);
+  });
+
+  it("방장은 한 연결에 10초마다 세 번까지만 답하고, 다시 이어지면 새로 센다", async () => {
+    const { clock, net, host } = openRoom();
     host("h2");
     const asker = net.join("m");
     let proofs = 0;
@@ -289,6 +336,12 @@ describe("큐브 대결 방: 연결마다 방장 확인", () => {
     net.reconnect("m");
     await ask();
     expect(proofs).toBe(PROOF_TRIES * 2);
+    clock.advance(PROOF_SLOW_MS - 1);
+    await ask();
+    expect(proofs).toBe(PROOF_TRIES * 2);
+    clock.advance(1);
+    await ask();
+    expect(proofs).toBe(PROOF_TRIES * 3);
   });
 
   it("확인하기 전에 방장과 다시 이어져도 방장이 새로 고치면 그 자리를 확인한다", async () => {

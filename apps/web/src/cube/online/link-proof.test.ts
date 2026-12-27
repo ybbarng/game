@@ -5,7 +5,7 @@ import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { createHostIdentity, type HostIdentity } from "@/net/identity";
 import { MAX_HELD, MAX_HELD_CHARS } from "@/net/same-device";
 import { MemoryNetwork, type Transport, testPrint } from "@/net/transport";
-import { PROOF_RETRY_MS, PROOF_TRIES } from "./host-proof";
+import { PROOF_RETRY_MS, PROOF_SLOW_MS, PROOF_TRIES } from "./host-proof";
 import { type LinkAsk, LinkProofs, linkProof } from "./link-proof";
 import {
   gate,
@@ -171,16 +171,37 @@ describe("토큰으로 확인하기", () => {
     },
   );
 
-  it("답이 없으면 같은 값을 세 번까지 묻고, 늦게 온 답도 받는다", async () => {
-    const { clock, events, asks, answer } = await asking();
-    for (let i = 0; i < PROOF_TRIES + 2; i++) {
+  it("세 번 묻는 동안 지문을 읽지 못한 기기도 그 뒤에 읽으면 저절로 이어진다", async () => {
+    // 한 번 물을 때마다 답할 때와 확인할 때 두 번 읽는다
+    const { clock, events } = await both("g", PROOF_TRIES * 2);
+    for (let i = 1; i < PROOF_TRIES; i++) {
       clock.advance(PROOF_RETRY_MS);
       await cryptoIdle();
     }
-    expect(asks()).toHaveLength(PROOF_TRIES);
+    expect(events).toEqual([]);
+    clock.advance(PROOF_SLOW_MS);
+    await cryptoIdle();
+    expect(events.toSorted()).toEqual(MET);
+  });
+
+  it("답이 없으면 같은 값을 세 번 물은 뒤 천천히 계속 묻고, 끊지 않으며, 늦게 온 답도 받는다", async () => {
+    const { clock, events, asks, answer } = await asking();
+    const after = async (ms: number) => {
+      clock.advance(ms);
+      await cryptoIdle();
+      return asks().length;
+    };
+    expect(asks()).toHaveLength(1);
+    expect(await after(PROOF_RETRY_MS)).toBe(2);
+    expect(await after(PROOF_RETRY_MS)).toBe(PROOF_TRIES);
+    expect(await after(PROOF_SLOW_MS - 1)).toBe(PROOF_TRIES);
+    expect(await after(1)).toBe(PROOF_TRIES + 1);
+    expect(await after(PROOF_SLOW_MS)).toBe(PROOF_TRIES + 2);
     expect(new Set(asks().map((m) => m.nonce)).size).toBe(1);
+    expect(events).toEqual([]);
     await answer();
     expect(events).toEqual(["이어짐 g", "확인"]);
+    expect(await after(PROOF_SLOW_MS)).toBe(PROOF_TRIES + 2);
   });
 
   it("확인한 뒤에는 다시 묻지 않는다", async () => {

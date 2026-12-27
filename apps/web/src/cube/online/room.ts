@@ -789,7 +789,7 @@ export class CubeRoom {
         onProved: (from) => this.onHostProved(from),
       });
     if (t && init.isHost && init.hostKey)
-      this.answers = new HostAnswers(t, init.hostKey);
+      this.answers = new HostAnswers(init.clock, t, init.hostKey);
     if (t) {
       t.onMessage((raw, from) => {
         if (!this.disposed) this.onMessage(raw, from);
