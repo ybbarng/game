@@ -273,6 +273,39 @@ describe("맡아 둔 행동은 갇히지 않는다", () => {
   });
 });
 
+describe("카드 자리가 붙는 행동을 다시 누른다", () => {
+  /** 자리가 붙은 행동 하나를 보냈고, 돌아온 방장의 같은 화면에서 `picked`가 나가게 다시 누른다 */
+  function pressAgain(sent: object, picked: object) {
+    const room = open({ mayRepeat: false });
+    room.match.submit(sent as never);
+    room.next("나", 1);
+    room.back("가", 0);
+    room.match.submit(picked as never);
+    return room;
+  }
+  const card = { type: "play", card: "H2" };
+
+  it.each([
+    ["fairSlots", { fairSlots: [10] }],
+    ["deckSlot", { deckSlot: 10 }],
+  ])(
+    "이미 열린 카드라 자리(%s)가 붙지 않아도 전에 보낸 그대로 보낸다",
+    (_, slot) => {
+      const { match, actions } = pressAgain({ ...card, ...slot }, card);
+      expect(actions().at(-1)).toEqual({ ...card, ...slot });
+      expect(match.sent).toHaveLength(1);
+    },
+  );
+
+  it("자리가 다르면 다른 행동으로 적는다", () => {
+    const { match } = pressAgain(
+      { ...card, fairSlots: [10] },
+      { ...card, fairSlots: [11] },
+    );
+    expect(match.sent).toHaveLength(2);
+  });
+});
+
 describe("다시 누른 행동", () => {
   it("화면에는 사람이 보내는 중인 행동으로 보인다", () => {
     const { match, back } = played({ mayRepeat: false });

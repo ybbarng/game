@@ -283,6 +283,20 @@ function cardsOf({ action, context }: SentAction): readonly string[] {
   return typeof card === "string" ? [card] : [];
 }
 
+/**
+ * 전에 보낸 행동과 지금 고른 행동(JSON)이 같은 것인가. 이미 열린 카드를 고르면 연 카드의 자리(`fairSlots`·`deckSlot`)가
+ * 붙지 않는다. 자리가 둘 다 있으면 자리까지 같아야 한다
+ */
+function sameMove(sent: string, picked: string): boolean {
+  if (sent === picked) return true;
+  const {
+    fairSlots: _,
+    deckSlot: __,
+    ...bare
+  } = JSON.parse(sent) as { fairSlots?: unknown; deckSlot?: unknown };
+  return JSON.stringify(bare) === picked;
+}
+
 /** 참가자 화면이 아는 대국. 행동은 방장에게 보내고, 방장이 보낸 스냅숏을 받는다 */
 export class RemoteMatch<
   View extends { decision: unknown } = PlayerView,
@@ -537,7 +551,7 @@ export class RemoteMatch<
     const id = randomId();
     const context = this.context ? { context: this.context(outgoing) } : {};
     const same = this.sentNext();
-    if (same?.action === text) {
+    if (same && sameMove(same.action, text)) {
       Object.assign(same, { id, ...context });
       this.held = same;
       this.retry = same;
