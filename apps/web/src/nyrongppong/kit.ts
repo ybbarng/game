@@ -282,6 +282,7 @@ export const nyrongppongKit: NyrongppongKit = {
     explain: explainNyrongppong,
   },
   botFor: (level) => nyrongppongBotFor(level),
+  timedChoice: (view) => view.phase === "call",
   /**
    * 뽕 응답 창(docs/30 2절). 대국을 돌리는 기기(혼자 하기·방장)의 LocalMatch가 이 시계로 창을 재고,
    * 시간이 다 되면 `timeout`을 기록한다. 개인 시간과 같은 틀(docs/24)을 빌려 쓴다.

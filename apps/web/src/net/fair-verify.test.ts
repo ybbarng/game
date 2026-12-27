@@ -342,6 +342,23 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
     expect(await verifyFairLog({ ...after, inFlight: true })).toEqual({
       ok: true,
     });
+    expect(await verifyFairLog({ ...after, rewound: true })).toMatchObject({
+      ok: false,
+      seat: null,
+    });
+  });
+
+  it("방장이 이미 본 자리로 돌아간 적이 있으면, 보낸 행동과 기록이 다를 때 누구라고 하지 않고 실패로 둔다", async () => {
+    expect(
+      await verifyFairLog({
+        ...input([play, play, retire], views(1)),
+        rewound: true,
+      }),
+    ).toEqual({
+      ok: false,
+      seat: null,
+      reason: "기록 속 내 행동이 내가 보낸 것과 달라요.",
+    });
   });
 
   describe("둘째 판 도중에 그만둬 첫 판까지만 다시 계산했을 때", () => {
@@ -354,9 +371,14 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
     const FIRST = [at(1, 0), at(1, 1), at(1, 2)];
     const audit = (
       seen: ReturnType<typeof at>[],
-      options: { inFlight?: boolean; watchedFrom?: number } = {},
+      options: {
+        inFlight?: boolean;
+        watchedFrom?: number;
+        rewound?: boolean;
+      } = {},
     ) =>
       verifyFairLog({
+        rewound: options.rewound ?? false,
         ...input(
           [play, play, play, retire],
           seen.map((v) => JSON.stringify(v)),
@@ -413,11 +435,13 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
 
     it("둘째 판 화면의 누적 점수가 첫 판까지와 다르면 짚는다", async () => {
       const seen = [...FIRST, at(2, 0, [62, -62]), at(2, 1)];
-      expect(await audit(seen)).toEqual({
+      const reason =
+        "게임 중 받은 4번째 화면의 점수가 확인한 판까지의 점수와 달라요.";
+      expect(await audit(seen)).toEqual({ ok: false, seat: 0, reason });
+      expect(await audit(seen, { rewound: true })).toEqual({
         ok: false,
-        seat: 0,
-        reason:
-          "게임 중 받은 4번째 화면의 점수가 확인한 판까지의 점수와 달라요.",
+        seat: null,
+        reason,
       });
     });
 

@@ -16,6 +16,7 @@ import {
   type GroupName,
   type OpenShuffle,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import {
   ASKED_TOO_EARLY,
   DECK_STEP_CHANGED,
@@ -1397,7 +1398,7 @@ export class HwatuGuestSeat<
   private lastReal: View | null = null;
   private readonly logs = new Map<number, HwatuLogged<Action>[]>();
   private readonly verified = new Set<number>();
-  private steps = 0;
+  readonly hostSteps = new HeardSteps();
   private readonly ended = new Set<number>();
   /** 방장이 끝났다고 사건으로 알린 판. 그만둔 끝 화면은 마지막 판을 끝냈는지 보이지 않아 이것으로 안다 */
   private readonly told = new Set<number>();
@@ -1561,8 +1562,7 @@ export class HwatuGuestSeat<
   /** 다시 들어온 기기: 방장이 보낸 걸음별 사건. 판이 끝났는지는 뒤이어 오는 지금 화면으로 본다(`endRounds`) */
   history(items: readonly { events: Event[] }[]): void {
     this.start();
-    for (const item of items.slice(this.steps)) this.noteEvents(item.events);
-    this.steps = Math.max(this.steps, items.length);
+    for (const item of this.hostSteps.past(items)) this.noteEvents(item.events);
   }
 
   private noteEvents(events: readonly Event[]): void {
@@ -1634,10 +1634,7 @@ export class HwatuGuestSeat<
       !this.spec.viewRoundOver(view)
     )
       this.coordinator.incident({ seat: 0, reason: CHONGTONG_PLAYED_ON });
-    if (!resync) {
-      this.steps++;
-      this.noteEvents(events);
-    }
+    if (!resync && !this.hostSteps.repeats(events)) this.noteEvents(events);
     this.endRounds(view);
     this.requests.seen(view, resync);
     this.queue.push({ view, events: resync ? [] : events });

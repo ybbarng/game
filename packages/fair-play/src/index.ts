@@ -5,6 +5,7 @@ export * from "./coordinator";
 export * from "./device";
 export * from "./dropout";
 export * from "./guest-seat";
+export * from "./heard-steps";
 export * from "./hearts";
 export * from "./hearts-table";
 export * from "./host-table";

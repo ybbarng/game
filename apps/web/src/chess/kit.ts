@@ -20,6 +20,7 @@ import {
   sideOfSeat,
   squareName,
   step,
+  timeControlOf,
   viewOf,
 } from "@game/chess-engine";
 import type { Commentary, GameKit, KitStats, Verdict } from "@/game/kit";
@@ -245,6 +246,7 @@ export const chessKit: ChessKit = {
     explain: explainChess,
   },
   botFor: (level) => chessBotFor(level),
+  timedChoice: (view) => timeControlOf(view.rules) !== null,
   timing: {
     turn: clockTurn,
     stamp: (action, spent) =>
