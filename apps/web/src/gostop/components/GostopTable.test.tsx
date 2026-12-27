@@ -56,7 +56,7 @@ afterEach(() => cleanup());
 
 const status = () => screen.getByRole("status").textContent ?? "";
 const handCard = (id: string) =>
-  document.querySelector(`section[aria-label="손패"] [data-card="${id}"]`);
+  document.querySelector(`section[aria-label="내 손패"] [data-card="${id}"]`);
 const shakeDialog = () => screen.queryByRole("dialog", { name: "흔들기·폭탄" });
 
 /** 손패를 골랐다가 다시 눌러 낸다 */

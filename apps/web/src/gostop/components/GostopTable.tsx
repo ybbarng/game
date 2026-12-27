@@ -826,6 +826,7 @@ export function GostopTable({
         }}
       >
         <HwatuHand
+          label="내 손패"
           ids={view.hand}
           width={layout.hand.card.w}
           step={handStepFor(layout, view.hand.length)}

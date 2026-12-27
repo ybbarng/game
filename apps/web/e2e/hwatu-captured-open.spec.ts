@@ -75,13 +75,18 @@ const openProblems = (page: Page) =>
         if (over(rect, other.rect))
           problems.push(`겹침: ${name}·${other.name}`);
     }
-    for (const seen of document.querySelectorAll(
-      '[role="status"], [aria-label="판"], [aria-label="내 손패"]',
-    ))
-      if (!el.contains(seen) && over(box, seen.getBoundingClientRect()))
-        problems.push(
-          `가림: ${seen.getAttribute("aria-label") ?? "차례 안내"}`,
-        );
+    for (const [name, selector] of [
+      ["가운데 판", 'section[aria-label="판"]'],
+      ["내 손패", 'section[aria-label="내 손패"]'],
+      ["차례 안내", '[role="status"]'],
+    ] as const) {
+      const seen = [...document.querySelectorAll(selector)].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      if (!seen.some((rect) => rect.width > 0 && rect.height > 0))
+        problems.push(`없음: ${name}`);
+      if (seen.some((rect) => over(box, rect))) problems.push(`가림: ${name}`);
+    }
     return problems;
   });
 
@@ -154,7 +159,9 @@ for (const { ask, scene, answers, play } of [
     async ({ page }, info) => {
       await open(page, "gostop", 3, scene);
       if (play) {
-        const card = page.locator(`[aria-label="손패"] [data-card="${play}"]`);
+        const card = page.locator(
+          `[aria-label="내 손패"] [data-card="${play}"]`,
+        );
         await card.click();
         await card.click();
       }

@@ -88,8 +88,11 @@ export function openBox(
     };
   }
   const { placed, height } = spread(area.h);
-  const rect = { ...area, y: area.y + taken, h: height };
-  return { rect, placed, overBoard: notes > 0 };
+  return {
+    rect: { ...area, y: area.y + taken, h: height },
+    placed,
+    overBoard: true,
+  };
 }
 
 function place(

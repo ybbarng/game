@@ -28,8 +28,11 @@ export function HwatuHand({
   overlap = false,
   sorted = true,
   step,
+  label = "손패",
 }: {
   ids: readonly string[];
+  /** 화면 읽기 이름. 복기는 남의 손패도 이 부품으로 보여, 내 손패라고 부르는 것은 판뿐이다 */
+  label?: string;
   /** 낼 수 있는 카드(없으면 모두) */
   playable?: (id: string) => boolean;
   selected?: string | null;
@@ -48,7 +51,7 @@ export function HwatuHand({
   const list = sorted ? sortCards(ids) : [...ids];
   return (
     <section
-      aria-label="손패"
+      aria-label={label}
       data-flip-zone="hand"
       className={cn(
         "flex justify-center",
