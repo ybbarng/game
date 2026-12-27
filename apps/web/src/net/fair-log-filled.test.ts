@@ -4,13 +4,13 @@ import { expect, it } from "vitest";
 
 import { ONE_ROUND_MINHWATU } from "./dealing-room-fixture";
 import {
+  type FairLog,
   LOG_CHARS_PER_DEAL,
   LOG_PER_DEAL,
   STORE_CHARS_PER_DEAL,
 } from "./fair-log";
 import { settleDevices, until } from "./fair-room-fixture";
 import type { GuestRoom } from "./guest-room";
-import { UNNOTICED_MS } from "./missed-fair";
 import { auditsOf, verdictIn } from "./trick-room-fixture";
 
 const { deal } = ONE_ROUND_MINHWATU;
@@ -68,9 +68,11 @@ it("보낸 메시지가 적는 양에 닿은 사람이 있어도, 새로고침�
   await room.host.start();
   await until(() => guest.match !== null);
   await settleDevices(room.host, room.guests);
-  // 막 보낸 덱은 보낸 사람이 다시 보내므로 그 시간이 지난 뒤에 본다
-  room.clock.advance(UNNOTICED_MS);
   quiet();
+  const { fpLog } = room.host as unknown as { fpLog: FairLog };
+  const logged = new Set(fpLog.items.map((e) => JSON.stringify(e.message)));
+  const left = filling(guest.seat as number).map((m) => JSON.stringify(m));
+  expect(left.filter((m) => !logged.has(m))).toEqual([]);
 
   const host = await room.reloadHost();
   await until(() => host.lobby().seats.every((s) => s.connected));

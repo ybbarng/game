@@ -7,7 +7,7 @@ import { KEY_ASK_MS, ONECARD_SHOWN_ASKS, onecardDealId } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
 import { type AnyGuest, setupHwatu, until } from "@/hwatu/fair-room-fixture";
-import { LOG_PER_DEAL } from "@/net/fair-log";
+import { type FairLog, LOG_PER_DEAL } from "@/net/fair-log";
 import { type AuditResult, GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { opensPlayed } from "@/net/late-peer-link-fixture";
@@ -118,6 +118,9 @@ async function reshuffledWithoutKey({ slow = false, filled = false } = {}) {
     const at = { deal: onecardDealId(1, 0), from: seat };
     for (let i = 0; i < LOG_PER_DEAL; i++)
       send({ ...proof, ...at, nonce: String(i) } as never, "host");
+    const { fpLog } = host as unknown as { fpLog: FairLog };
+    const logged = () => fpLog.items.filter((e) => e.from === seat).length;
+    await until(() => logged() >= LOG_PER_DEAL, "적는 수에 닿음");
   }
   if (slow) {
     slowUntilEnd(first);
