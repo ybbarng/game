@@ -3,10 +3,11 @@
  * 원카드 암호화방: 한 참가자가 낸 카드를 여는 값이 다른 참가자에게만 닿지 않았다. 그 카드를 다시 섞어도 방장에게 다시 받아
  * 이어 두고, 아무도 짚지 않는다
  */
-import { KEY_ASK_MS, ONECARD_SHOWN_ASKS } from "@game/fair-play";
+import { KEY_ASK_MS, ONECARD_SHOWN_ASKS, onecardDealId } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
 import { type AnyGuest, setupHwatu, until } from "@/hwatu/fair-room-fixture";
+import { LOG_PER_DEAL } from "@/net/fair-log";
 import { type AuditResult, GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { opensPlayed } from "@/net/late-peer-link-fixture";
@@ -67,8 +68,11 @@ function slowUntilEnd(guest: AnyGuest) {
   });
 }
 
-/** 둘째 참가자가 처음 낸 카드를 여는 값이 첫째에게만 닿지 않은 채, 그 카드를 다시 섞은 때까지. `slow`면 첫째가 느리다 */
-async function reshuffledWithoutKey({ slow = false } = {}) {
+/**
+ * 둘째 참가자가 처음 낸 카드를 여는 값이 첫째에게만 닿지 않은 채, 그 카드를 다시 섞은 때까지. `slow`면 첫째가 느리고,
+ * `filled`면 둘째가 보낸 메시지가 첫 카드를 내기 전에 방장이 적는 수에 닿는다
+ */
+async function reshuffledWithoutKey({ slow = false, filled = false } = {}) {
   const room = await setupHwatu({
     kit: {
       ...onecardKit,
@@ -107,6 +111,14 @@ async function reshuffledWithoutKey({ slow = false } = {}) {
   };
   await host.start();
   await until(() => guests.every((g) => g.match !== null), "첫 화면");
+  if (filled) {
+    const { seat } = second;
+    // 그 판에서 하지 않은 섞기의 증명이라 기기는 쓰지 않는다
+    const proof = { t: "fp", k: "sproof", round: 2, stage: "shuffle" };
+    const at = { deal: onecardDealId(1, 0), from: seat };
+    for (let i = 0; i < LOG_PER_DEAL; i++)
+      send({ ...proof, ...at, nonce: String(i) } as never, "host");
+  }
   if (slow) {
     slowUntilEnd(first);
     // 다시 섞기가 첫째가 처리할 마지막 일이 되게, 그 뒤의 뽑기는 알리지 않는다
@@ -147,6 +159,12 @@ async function reshuffledWithoutKey({ slow = false } = {}) {
 it("다른 참가자가 낸 카드를 여는 값을 놓친 채 다시 섞어도, 방장에게 다시 받아 아무도 짚지 않는다", async () => {
   const { incidents, goOn } = await reshuffledWithoutKey();
   // 다시 섞기를 받은 뒤 한 번, 다시 청할 때마다 한 번, 넉넉히 한 번 더
+  await goOn(ONECARD_SHOWN_ASKS + 2);
+  expect(incidents).toEqual([]);
+});
+
+it("카드를 낸 사람이 보낸 메시지가 적는 수에 닿아도, 방장은 그 카드를 여는 값을 적어 두었다가 다시 보낸다", async () => {
+  const { incidents, goOn } = await reshuffledWithoutKey({ filled: true });
   await goOn(ONECARD_SHOWN_ASKS + 2);
   expect(incidents).toEqual([]);
 });
