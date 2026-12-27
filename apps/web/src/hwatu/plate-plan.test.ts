@@ -58,6 +58,13 @@ describe("먹은 패 네 묶음", () => {
     for (const step of steps) expect(step).toBeGreaterThan(20);
   });
 
+  it("이름 아래 폭이 아무리 남아도 카드를 떼어 놓지는 않는다", () => {
+    // 가장 좁은 칸은 카드가 10px이라 「열끗2」의 글이 두 장보다 넓다
+    const { steps, width } = capturedFit(82, 20, groupsOf([3, 2, 6, 9]));
+    expect(width).toBe(10);
+    expect(steps[1]).toBe(11);
+  });
+
   it("모자라면 겹치되, 이름이 카드보다 넓은 묶음은 이름 아래 남는 폭까지 벌린다", () => {
     // 피가 많아 고르게 벌리면 3px뿐이라 더 벌릴 폭이 없지만 「열끗2」는 글이 카드보다 넓다
     const c = capturedFit(129, 20, groupsOf([1, 2, 1, 12]));

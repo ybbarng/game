@@ -90,6 +90,11 @@ describe("먹은 패 펼치기", () => {
     },
   );
 
+  it("먹은 카드가 없는 묶음은 이름도 두지 않는다", () => {
+    const { labels } = spreadCaptured(300, 80, groupsOf(["01g", "02p"]));
+    expect(labels.map((l) => l.key)).toEqual(["광", "피"]);
+  });
+
   it("묶음 이름은 그 묶음 첫 카드 바로 앞에 있고 앞 카드와 겹치지 않는다", () => {
     const { open } = spread(320, 640, 3, 20);
     expect(open.labels.map((l) => l.key)).toEqual(["광", "열끗", "띠", "피"]);
