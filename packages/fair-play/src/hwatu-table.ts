@@ -10,6 +10,7 @@ import {
 } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
 import {
+  EARLY_DEALS,
   FairDevice,
   type FairWire,
   type GroupName,
@@ -458,10 +459,14 @@ export class HwatuCoordinator<
 
   /** 다른 기기가 준비를 알렸다(`shown`: 먼저 보인 자리) */
   receiveReady(deal: number, from: number, shown: readonly number[]): void {
-    const slots = shown.filter((s) => Number.isInteger(s) && s >= 0 && s < 48);
+    if (!Number.isInteger(deal)) return;
+    // 한 장 더 남겨, 덱보다 많은 자리를 보인 것은 총통이 아님을 알아본다(`shownBy`).
+    const slots = shown
+      .filter((s) => Number.isInteger(s) && s >= 0 && s < HWATU_CARDS.length)
+      .slice(0, HWATU_CARDS.length + 1);
     const ctx = this.byDeal.get(deal);
     if (!ctx || ctx.dealId !== deal || !ctx.readySent) {
-      this.earlyReady.push({ deal, from, shown: slots });
+      this.holdReady(deal, from, slots);
       return;
     }
     ctx.ready.set(from, slots);
@@ -469,7 +474,23 @@ export class HwatuCoordinator<
     this.notify();
   }
 
-  private earlyReady: { deal: number; from: number; shown: number[] }[] = [];
+  /** 내가 준비하기 전에 온 준비 알림. 보낸 기기 → 섞기 → 보인 자리 */
+  private readonly earlyReady = new Map<number, Map<number, number[]>>();
+
+  /** 섞기마다 마지막 것 하나만, 보낸 기기마다 뒤의 `EARLY_DEALS`개를 맡는다. 앞 판의 준비는 판을 시작한 뒤라 쓰지 않는다 */
+  private holdReady(deal: number, from: number, slots: number[]): void {
+    const held = this.earlyReady.get(from) ?? new Map<number, number[]>();
+    this.earlyReady.set(from, held.set(deal, slots));
+    if (held.size > EARLY_DEALS) held.delete(Math.min(...held.keys()));
+  }
+
+  private takeReady(ctx: RoundCtx): void {
+    for (const [from, held] of this.earlyReady) {
+      const slots = held.get(ctx.dealId);
+      if (slots) ctx.ready.set(from, slots);
+      held.delete(ctx.dealId);
+    }
+  }
 
   private check(): void {
     for (const ctx of this.rounds.values()) {
@@ -528,9 +549,7 @@ export class HwatuCoordinator<
       }
       ctx.readySent = true;
       ctx.ready.set(this.device.id, shown);
-      for (const r of this.earlyReady.filter((e) => e.deal === dealId))
-        ctx.ready.set(r.from, r.shown);
-      this.earlyReady = this.earlyReady.filter((e) => e.deal !== dealId);
+      this.takeReady(ctx);
       this.onReady(dealId, shown);
       this.updateBusy();
     }
