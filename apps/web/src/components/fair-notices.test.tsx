@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // 암호화방의 섞기·끊김 알림을 화면 읽기 도구가 읽는지. 알림이 뜨기 전부터 있던 상자에 글이 들어오고, 표가 바뀌면 바뀐 조각만
 // 새로 들어와야 한다
+import { UNDONE_DIFFERS } from "@game/fair-play/key-release";
 import {
   act,
   cleanup,
@@ -10,7 +11,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { type EndVoteState, useFairBar } from "@/net/fair-bar";
+import { type EndVoteState, reportIncident, useFairBar } from "@/net/fair-bar";
 
 import { FairBar } from "./FairBar";
 import { FairNotices } from "./FairOverlays";
@@ -36,8 +37,13 @@ const notices = (props: Partial<Parameters<typeof FairNotices>[0]>) => (
     voteEnd={null}
     mySeat={0}
     whoName={(seat) => `${seat}번`}
+    onExit={() => {}}
     {...props}
   />
+);
+
+const bar = (me: number, onExit = () => {}) => (
+  <FairBar me={me} over={false} onExit={onExit} />
 );
 
 const buttons = () =>
@@ -68,7 +74,7 @@ describe("끝내기 투표의 단추", () => {
       endVote: noVotes,
       voteEnd: () => {},
     });
-    render(<FairBar me={me} over={false} />);
+    render(bar(me));
     expect(buttons()).toEqual(["더 기다리기", end]);
   });
 
@@ -82,7 +88,7 @@ describe("끝내기 투표의 단추", () => {
       game: "화투 셋·원카드",
       show: (endVote: EndVoteState, voteEnd: (end: boolean) => void) => {
         useFairBar.setState({ offline: [1], endVote, voteEnd });
-        return <FairBar me={2} over={false} />;
+        return bar(2);
       },
     },
   ])("$game: 고른 뒤에도 두 단추가 남아 표를 바꿀 수 있다", ({ show }) => {
@@ -107,14 +113,66 @@ describe("끝내기 투표의 단추", () => {
     expect(buttons()).toEqual(["그만하기"]);
     unmount();
     useFairBar.setState({ offline: [1], endGame });
-    render(<FairBar me={0} over={false} />);
+    render(bar(0));
     expect(buttons()).toEqual(["그만하기"]);
+  });
+});
+
+describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
+  const stops = (reporter: number, own: boolean) =>
+    act(() =>
+      reportIncident({ reporter, seat: null, reason: UNDONE_DIFFERS, own }, [
+        "나",
+        "지호",
+      ]),
+    );
+  const alarm = () => document.querySelector("[role=alert]")?.textContent;
+
+  it("멈춘 참가자는 까닭을 보고 「그만하기」로 나갈 수 있다", () => {
+    let left = 0;
+    const leave = () => {
+      left++;
+    };
+    stops(1, true);
+    const { incident } = useFairBar.getState();
+    for (const table of [
+      bar(1, leave),
+      notices({ incident, mySeat: 1, onExit: leave }),
+    ]) {
+      const { unmount } = render(table);
+      expect(alarm()).toContain(UNDONE_DIFFERS);
+      fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
+      unmount();
+    }
+    expect(left).toBe(2);
+  });
+
+  it("방장은 누구 기기가 왜 멈췄는지 보고 게임을 끝낼 수 있다", () => {
+    let ended = 0;
+    useFairBar.setState({
+      endGame: () => {
+        ended++;
+      },
+    });
+    stops(1, false);
+    for (const [table, name] of [
+      [bar(0), "지호님"],
+      [notices({}), "1번님"],
+    ] as const) {
+      const { unmount } = render(table);
+      expect(box()?.querySelector("span")?.textContent).toBe(
+        `${name} 기기가 판을 멈췄어요. ${UNDONE_DIFFERS}`,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
+      unmount();
+    }
+    expect(ended).toBe(2);
   });
 });
 
 describe("화투 셋·원카드(FairBar)", () => {
   it("섞기 시작하면 앞서 있던 빈 상자에 글이 들어온다", () => {
-    render(<FairBar me={0} over={false} />);
+    render(bar(0));
     const before = box();
     expect(before?.childNodes).toHaveLength(0);
     act(() => useFairBar.setState({ shuffling: "deal" }));
@@ -123,7 +181,7 @@ describe("화투 셋·원카드(FairBar)", () => {
   });
 
   it("카드를 여는 짧은 기다림은 알리지 않는다", () => {
-    render(<FairBar me={0} over={false} />);
+    render(bar(0));
     act(() => useFairBar.setState({ shuffling: "wait" }));
     expect(box()?.textContent).toBe("");
   });
@@ -138,7 +196,7 @@ describe("화투 셋·원카드(FairBar)", () => {
       endVote: vote([]),
       voteEnd: () => {},
     });
-    render(<FairBar me={0} over={false} />);
+    render(bar(0));
     // 상자를 통째로 다시 읽지 않는다
     expect(box()?.getAttribute("aria-atomic")).toBe("false");
     const notice = box()?.querySelector("[data-fair-notice='offline']");

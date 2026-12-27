@@ -6,7 +6,7 @@ import { useFairBar } from "@/net/fair-bar";
 import { EndVote } from "./EndVote";
 import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
-import { LateKeys } from "./LateKeys";
+import { LateKeys, QuitStopped } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
 import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 
@@ -17,10 +17,13 @@ import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 export function FairBar({
   me,
   over,
+  onExit,
 }: {
   me: number;
   /** 게임이 끝났거나 방장이 나갔다. 섞기와 끊긴 사람을 기다리지 않는다 */
   over: boolean;
+  /** 대국에서 나간다 */
+  onExit: () => void;
 }) {
   const {
     incident,
@@ -62,6 +65,7 @@ export function FairBar({
               }
             />
           </div>
+          <QuitStopped incident={incident} onExit={over ? null : onExit} />
         </div>
       )}
       <LiveBox

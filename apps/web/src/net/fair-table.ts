@@ -184,6 +184,8 @@ export interface FairGuestContext<Rules, View, Event> {
   released?: readonly KeyRelease[];
   /** 새로고침 전에 방장에게 답해 준 물음(`KitFairSeat.toldQueries`) */
   told?: readonly ToldQuery[];
+  /** 새로고침 전에 방장이 전과 다르게 이어 가 이 기기가 멈췄다. 열쇠도 답도 더 내지 않는다 */
+  sealed: boolean;
   /** 방장 화면을 믿고 열쇠를 내거나 물음에 답하기 직전: 새로고침에 대비해 남긴다 */
   onRelease(): void;
   /**

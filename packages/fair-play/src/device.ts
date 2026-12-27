@@ -337,6 +337,8 @@ export interface FairDeviceOptions {
   passedTo?: PassRoute;
   /** 새로고침 전에 남겨 둔 열쇠(`snapshotAll`) */
   restore?: Record<number, PartySnapshot>;
+  /** 새로고침 전에 열쇠를 더 내지 않기로 했다(`seal`) */
+  sealed?: boolean;
   /** 섞기 증명 도전값이 정해진 뒤 응답을 기다리는 시간. 지나면 그만 기다린다 */
   proofTimeoutMs?: number;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
@@ -460,8 +462,16 @@ export class FairDevice {
   constructor(options: FairDeviceOptions) {
     this.id = options.id;
     this.g = groupOf(options.group);
-    this.send = options.send;
-    this.sendTo = options.sendTo ?? null;
+    this.isSealed = options.sealed ?? false;
+    const { send, sendTo } = options;
+    this.send = (m) => {
+      if (this.maySend(m)) send(m);
+    };
+    this.sendTo = sendTo
+      ? (m, device) => {
+          if (this.maySend(m)) sendTo(m, device);
+        }
+      : null;
     this.passedTo = options.passedTo ?? (() => null);
     this.passes = options.passedTo !== undefined;
     this.proofTimeoutMs = options.proofTimeoutMs ?? 30_000;
@@ -473,6 +483,21 @@ export class FairDevice {
         snap,
       ]),
     );
+  }
+
+  private isSealed: boolean;
+
+  /** 이제부터 내 열쇠를 아무에게도 내지 않는다. 섞은 덱과 증명은 계속 주고받는다 */
+  seal(): void {
+    this.isSealed = true;
+  }
+
+  get sealed(): boolean {
+    return this.isSealed;
+  }
+
+  private maySend({ k }: FairWire): boolean {
+    return !this.isSealed || (k !== "keys" && k !== "handover");
   }
 
   /** 내가 섞은 덱을 모두 안다(이 게임에서 새로고침한 적이 없다) */

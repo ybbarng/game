@@ -47,14 +47,11 @@ export interface StepPromise {
 /** 방장이 더미 카드를 열라고 한 일 하나 */
 export interface DeckOpening {
   round: number;
-  /** 그 카드를 쓴다고 한 기록 자리(`StepPromise.at`) */
-  at: number;
-  /** 그 말을 받은 순간의 방장 화면(원본, JSON) */
-  view: string;
   /** 그 카드를 쓴다고 한 걸음 */
-  by?: StepPromise;
+  by: StepPromise;
+  /** 그 말을 받은 순간의 방장 화면(원본, JSON). 어느 화면에서 연 것인지 모르면 없다 */
+  view?: string;
   host?: string;
-  step?: number;
   undone?: true;
 }
 
@@ -145,7 +142,7 @@ export class EndRequests<View> {
       /** 예전 화면의 방장이 약속 없이 달라고 해 판이 멈췄나 */
       stuckOnOldHost: (stuck: boolean) => void;
       /** 이 판의 열쇠를 낼 때 받은 약속(`KeyReleases.promised`) */
-      promised: (round: number, asked: EndPromise) => EndPromise | null;
+      promised: (round: number) => EndPromise | null;
       /** 내가 이 행동을 보내고 결과를 기다리나(시간이 다 되어 방장 시계가 넣는 행동이면 참) */
       sentByMe: (action: unknown) => boolean;
       seat: () => number;
@@ -203,7 +200,7 @@ export class EndRequests<View> {
   }
 
   private falsePromise(round: number, end: EndPromise): string | null {
-    const first = this.options.promised(round, end);
+    const first = this.options.promised(round);
     // 같은 약속을 다시 보내는 것은 괜찮다(끊겼다 이어졌거나 방장이 새로고침했다).
     if (first)
       return JSON.stringify(first) === JSON.stringify(end)
@@ -247,6 +244,12 @@ export const isUndone = (step: number | undefined, standing: number) =>
  */
 const MAX_SOME = 50;
 
+/** 방장이 어디까지 그대로 돌아왔나(`HeardSteps`) */
+export interface ReturnedTo {
+  standing: number;
+  confirmed: number;
+}
+
 export class KeyReleases {
   private kept: KeyRelease[];
   /** 지금까지 받은 화면 가운데 마지막 것 */
@@ -284,8 +287,8 @@ export class KeyReleases {
   private readonly heardDecks = new Set<string>();
 
   /**
-   * 더미를 열라는 말을 들은 때를 적는다. 놓친 화면이 있으면(`mayMissScreen`) 어느 화면에서 연 것인지 모른다. `relayed`는
-   * 다시 연결하며 방장이 다시 보낸 지난 메시지
+   * 방장이 어느 걸음에 쓴다며 더미를 열라고 했다. 그 말을 들은 때의 화면도 적는데, 놓친 화면이 있으면(`mayMissScreen`) 어느
+   * 화면에서 연 것인지 모른다. `relayed`는 다시 연결하며 방장이 다시 보낸 지난 메시지
    */
   deckHeard(
     round: number,
@@ -298,22 +301,13 @@ export class KeyReleases {
     const key = JSON.stringify([deal, slot, to, by]);
     const again = relayed && this.heardDecks.has(key);
     this.heardDecks.add(key);
-    if (!again && !mayMissScreen && by !== null)
-      this.deckAsked(round, by.at, by);
-  }
-
-  /** 방장이 기록 `at`번째에 쓴다며 더미를 열라고 했다. 받은 화면이 없으면 때를 모른다 */
-  deckAsked(round: number, at: number, by?: StepPromise): void {
-    const { latest: view, latestStep: step } = this;
-    if (view === null) return;
+    if (again || by === null) return;
     const host = this.hostLink();
     this.decks.push({
       round,
-      at,
-      view,
-      ...(by ? { by } : {}),
+      by,
+      ...(mayMissScreen || this.latest === null ? {} : { view: this.latest }),
       ...(host === null ? {} : { host }),
-      ...(step === undefined ? {} : { step }),
     });
   }
 
@@ -322,18 +316,16 @@ export class KeyReleases {
     return this.kept.some((r) => r.all && r.round === round);
   }
 
-  /** 이 판의 열쇠를 낼 때 받은 약속. 되돌려진 것(`returned`)은 `asked`와 글자까지 같을 때만 */
-  promised(round: number, asked?: EndPromise): EndPromise | null {
-    const given = this.kept.filter((r) => r.all && r.round === round);
-    const standing = given.find((r) => !r.undone);
-    if (standing) return standing.end ?? null;
-    const text = JSON.stringify(asked);
-    return given.find((r) => JSON.stringify(r.end) === text)?.end ?? null;
+  /** 이 판의 열쇠를 낼 때 받은 약속 */
+  promised(round: number): EndPromise | null {
+    return (
+      this.kept.find((r) => r.all && r.round === round && r.end)?.end ?? null
+    );
   }
 
   /** 마지막으로 모두 낼 때 받은 약속. 그 뒤에 몇 장을 더 냈어도 남는다 */
   get lastPromise(): EndPromise | null {
-    return this.kept.findLast((r) => r.all && !r.undone)?.end ?? null;
+    return this.kept.findLast((r) => r.all)?.end ?? null;
   }
 
   /**
@@ -360,18 +352,18 @@ export class KeyReleases {
       const here = this.kept.filter((r) => !r.all && r.round === round);
       if (here.length >= this.somePerRound) return false;
     }
-    return this.keep(view, round, all, end);
+    return this.keep(view, round, all, end, this.latestStep);
   }
 
   /**
    * `screen`을 믿고 이 판의 열쇠 몇 장을 낸다. 화면을 받은 뒤 기다렸다 낼 때 쓴다. 열쇠를 보내기 전에 부른다. 화면을 더 남길
    * 수 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
    */
-  addSome(round: number, screen: unknown): boolean {
+  addSome(round: number, screen: unknown, step?: number): boolean {
     const view = JSON.stringify(screen);
     if (this.knows(view, round, false)) return true;
     const some = this.kept.filter((r) => !r.all).length;
-    return some < MAX_SOME && this.keep(view, round, false, null);
+    return some < MAX_SOME && this.keep(view, round, false, null, step);
   }
 
   /** 이미 남긴 화면이다. 모두 낸 판은 처음 낸 때만 남기고, 되돌려졌으면 다시 낸 때도 남긴다 */
@@ -387,8 +379,8 @@ export class KeyReleases {
     round: number,
     all: boolean,
     end: EndPromise | null,
+    step: number | undefined,
   ): true {
-    const step = this.latestStep;
     const host = this.hostLink();
     const given: KeyRelease = {
       round,
@@ -417,19 +409,21 @@ export class KeyReleases {
   }
 
   /**
-   * 방장과 다시 이어졌고, 방장의 지난 걸음 가운데 `standing`개가 전에 들은 것과 어긋나지 않는다(`HeardSteps.standing`). 그 뒤
-   * 화면에서 낸 열쇠와 더미 요청은 되돌려진 것이다. 약속(판 끝, 더미를 쓰는 걸음)은 새 연결의 방장이 그 걸음을 알리지 않았으면
-   * 되돌려졌다
+   * 방장과 다시 이어졌다. 전에 들은 것과 어긋나지 않는 지난 걸음(`HeardSteps.standing`) 뒤의 화면에서 낸 열쇠와 더미 요청은
+   * 되돌려진 것이다. 약속(판 끝, 더미를 쓰는 걸음)은 방장의 연결이 바뀌었고 그 걸음을 전에 듣지 못했으면
+   * (`HeardSteps.confirmed`) 되돌려졌다
    */
-  returned(standing: number): void {
+  returned({ standing, confirmed }: ReturnedTo): void {
     const link = this.hostLink();
-    const lost = ({ step, host }: KeyRelease | DeckOpening) =>
-      (host ?? null) !== link && isUndone(step, standing - 1);
+    const lost = (by: StepPromise, host: string | undefined) =>
+      (host ?? null) !== link && isUndone(by.at, confirmed - 1);
     this.decks = this.decks.map((d) =>
-      isUndone(d.step, standing) || lost(d) ? { ...d, undone: true } : d,
+      isUndone(d.by.at, standing) || lost(d.by, d.host)
+        ? { ...d, undone: true }
+        : d,
     );
     const undone = this.kept.filter(
-      (r) => isUndone(r.step, standing) || (r.end && lost(r)),
+      (r) => isUndone(r.step, standing) || (r.end && lost(r.end, r.host)),
     );
     if (undone.length === 0) return;
     this.kept = this.kept.map((r) =>

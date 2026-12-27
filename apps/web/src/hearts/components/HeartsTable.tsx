@@ -828,6 +828,7 @@ export function HeartsTable({
               voteEnd={voteEnd}
               mySeat={me}
               whoName={(seat) => (seat === me ? "내 자리" : seatName(seat))}
+              onExit={view.phase === "gameOver" || hostLeft ? null : onExit}
             />
           </TableOnlineAlerts>
 

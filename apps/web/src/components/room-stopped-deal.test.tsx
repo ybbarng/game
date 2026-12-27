@@ -83,7 +83,7 @@ function open(roomFromUrl: string | null) {
         onBack={() => {}}
         onPlaying={() => {}}
       />
-      <FairBar me={0} over={false} />
+      <FairBar me={0} over={false} onExit={() => {}} />
     </>,
   );
 }

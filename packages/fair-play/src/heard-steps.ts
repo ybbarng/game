@@ -1,6 +1,6 @@
 /**
  * 방장이 알린 걸음마다의 사건. 방장은 다시 이어지면 지난 걸음과 지금 화면부터 보내고, 그 뒤의 걸음을 이어 보낸다. 이미
- * 처리한 걸음과 글자까지 같으면 또 처리하지 않는다. 한 번이라도 다르면 그 게임에서는 더 건너뛰지 않는다
+ * 처리한 걸음과 글자까지 같으면 또 처리하지 않는다. 한 번이라도 다르면 이 기기는 멈추고(`UndoneWatch`) 더 처리하지 않는다
  */
 export class HeardSteps {
   private readonly texts: string[] = [];
@@ -11,46 +11,42 @@ export class HeardSteps {
   private differs = false;
   private keptSteps: number | null = null;
   private standingSteps = Number.POSITIVE_INFINITY;
+  private heardSteps = 0;
+
+  constructor(
+    /** 견줄 글자. 정직한 방에서도 다시 이어지면 달라지는 칸은 뺀다 */
+    private readonly textOf: (events: unknown) => string = JSON.stringify,
+  ) {}
 
   /** 다시 이어진 방장이 보낸 지난 걸음 가운데 아직 처리하지 않은 것 */
   past<Item extends { events: unknown }>(items: readonly Item[]): Item[] {
-    const texts = items.map(({ events }) => JSON.stringify(events));
+    const texts = items.map(({ events }) => this.textOf(events));
     // 첫 걸음은 첫 화면에 다른 꼴로 실려 온다
     const changed = texts.findIndex(
       (text, i) => i > 0 && (this.texts[i] ?? text) !== text,
     );
-    if (changed >= 0) this.differFrom(changed);
+    this.differs ||= changed >= 0;
     this.standingSteps = changed < 0 ? items.length : changed;
+    this.heardSteps = this.told;
     const kept = Math.min(this.standingSteps, this.told);
     if (kept < this.told)
       this.keptSteps = Math.min(kept, this.keptSteps ?? kept);
     for (const [i, text] of texts.entries()) this.texts[i] ??= text;
-    const fresh = items.slice(this.handled);
+    const fresh = this.differs ? [] : items.slice(this.handled);
     this.told = items.length;
-    // 달라진 뒤로는 이어 오는 걸음을 모두 처리한다
-    this.handled = this.differs
-      ? this.told
-      : Math.max(this.handled, items.length);
+    this.handled = Math.max(this.handled, items.length);
     return fresh;
   }
 
-  /** 화면과 함께 온 다음 걸음. 이미 처리한 것과 같으면 true */
+  /** 화면과 함께 온 다음 걸음. 이미 처리했거나 전과 달라 처리하지 않을 것이면 true */
   repeats(events: unknown): boolean {
-    const text = JSON.stringify(events);
+    const text = this.textOf(events);
     const known = this.texts[this.told];
-    if (known !== undefined && known !== text) this.differFrom(this.told);
-    this.texts[this.told] = text;
+    this.differs ||= known !== undefined && known !== text;
+    this.texts[this.told] ??= text;
     this.told++;
-    if (known !== undefined && !this.differs) return true;
-    this.handled = this.told;
-    return false;
-  }
-
-  /** `step`번 걸음부터 전과 다르다. 그 뒤로 알던 것은 이제 없는 걸음이다 */
-  private differFrom(step: number): void {
-    this.differs = true;
-    this.texts.length = step;
-    this.handled = Math.min(this.handled, step);
+    this.handled = Math.max(this.handled, this.told);
+    return known !== undefined || this.differs;
   }
 
   /** 방장이 마지막으로 알린 걸음의 번호(첫 화면이 0) */
@@ -61,12 +57,6 @@ export class HeardSteps {
   /** 지금 받는 화면의 걸음 번호. 다시 이어지며 받은 지금 화면(`resync`)은 이미 알린 걸음의 것이다 */
   shownAt(resync: boolean): number {
     return resync ? this.at : this.at + 1;
-  }
-
-  /** 걸음의 글자는 같아도 `step`번 화면부터 전과 다르다. 방장이 그 앞으로 돌아갔던 것과 같다 */
-  returnedTo(step: number): void {
-    this.keptSteps = Math.min(step, this.keptSteps ?? step);
-    this.standingSteps = Math.min(step, this.standingSteps);
   }
 
   /** 다시 들은 걸음이 모두 전에 들은 것과 같았나 */
@@ -82,5 +72,13 @@ export class HeardSteps {
   /** 마지막으로 다시 이어졌을 때 방장의 지난 걸음 가운데 전에 들은 것과 어긋나지 않는 수. 새로고침한 기기는 모두 센다 */
   get standing(): number {
     return this.standingSteps;
+  }
+
+  /**
+   * 그 가운데 이 기기가 다시 이어지기 전에 이미 들은 수. 그 뒤의 걸음은 방장이 새 연결에서 다르게 뒀을 수 있어, 앞서 한 약속을
+   * 지켰는지 이것으로 가른다. 새로고침한 기기는 0
+   */
+  get confirmed(): number {
+    return Math.min(this.standingSteps, this.heardSteps);
   }
 }

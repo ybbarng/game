@@ -47,6 +47,7 @@ import type { PartySnapshot } from "./protocol";
 import { hideUnopenedHands, type LateView, QuitViews } from "./quit-views";
 import { slotOfToken, swapTokens, unknownSlots } from "./slot-token";
 import type { SeededTestRandom } from "./test-random";
+import { deckKey, endKey, UndoneWatch } from "./undone-watch";
 
 /*
  * 원카드 멘탈 포커 진행(docs/42 4-2, 16절). `OnecardDeck`(섞기·뽑기·다시 섞기 사슬) 위에 방장 엔진을 잇는다.
@@ -213,6 +214,8 @@ abstract class OnecardSide<
     send: (message: FairWire) => void;
     onIncident: (incident: Incident) => void;
     restore?: Record<number, PartySnapshot>;
+    /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`, 참가자만) */
+    sealed?: boolean;
     /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
     testRandom?: SeededTestRandom;
     clock?: Clock;
@@ -231,6 +234,7 @@ abstract class OnecardSide<
       group: options.group,
       send: options.send,
       clock: this.clock,
+      sealed: options.sealed ?? false,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -831,6 +835,7 @@ export class OnecardGuestSeat<
   readonly seat: number;
   private readonly queue: { view: View; events: Event[] }[] = [];
   readonly hostSteps = new HeardSteps();
+  private readonly watch: UndoneWatch;
   private last: View | null = null;
   private lastReal: View | null = null;
   private readonly logs = new Map<number, OnecardLogged<Action>[]>();
@@ -857,7 +862,7 @@ export class OnecardGuestSeat<
     refuse: (reason) => this.deck.incident({ seat: 0, reason }),
     hostPromises: () => this.options.hostPromises(),
     stuckOnOldHost: (stuck) => this.keyWait.stuckOnOldHost(stuck),
-    promised: (piece, asked) => this.releases.promised(piece, asked),
+    promised: (piece) => this.releases.promised(piece),
     sentByMe: (action) => this.options.sentByMe(action),
     seat: () => this.seat,
   });
@@ -885,6 +890,7 @@ export class OnecardGuestSeat<
       restore?: Record<number, PartySnapshot>;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
       released?: readonly KeyRelease[];
+      sealed?: boolean;
       /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
       onRelease?: () => void;
       /** 내가 이 행동을 보내고 결과를 기다리나(방장 시계가 넣는 행동이면 참) */
@@ -914,6 +920,13 @@ export class OnecardGuestSeat<
       0,
       options.hostLink,
     );
+    this.watch = new UndoneWatch({
+      steps: this.hostSteps,
+      device: this.device,
+      incident: (incident) => this.deck.incident(incident),
+      hostLink: options.hostLink,
+      released: options.released,
+    });
     this.deck.watch(() => this.flush());
     this.device.on("cards", () => this.flush());
     this.device.on("keys", () => this.joinOpened());
@@ -1000,7 +1013,8 @@ export class OnecardGuestSeat<
   history(items: readonly { events: Event[] }[]): void {
     this.start();
     this.hostSteps.past(items);
-    this.releases.returned(this.hostSteps.standing);
+    this.watch.checkSteps();
+    this.releases.returned(this.hostSteps);
   }
 
   /** 이 판의 열쇠를 모두 낸다 */
@@ -1020,7 +1034,7 @@ export class OnecardGuestSeat<
    * 파산했고 다시 섞기를 기다리면 내 패를 연다. 다시 섞을 카드에 들어가고, 그 카드를 아는 기기는 나뿐이다. 파산했다는 것은
    * 방장의 말이라, 이 기기가 센 손패도 파산하는 장 수가 되어야 연다. 다시 받은 화면이면 놓쳤을 수 있어 또 연다
    */
-  private openIfBankrupt(view: View): void {
+  private openIfBankrupt(view: View, step: number): void {
     const { bankruptHand } = this.spec;
     if (!bankruptHand) return;
     this.deck.sawPile(ROUND, bankruptHand.pile(view));
@@ -1030,7 +1044,7 @@ export class OnecardGuestSeat<
       this.deck.sawPile(ROUND, bankruptHand.pile(view));
       const held = this.deck.heldSlots(ROUND);
       if (held.length < atLeast) return;
-      if (!this.releases.addSome(this.piece, view)) return;
+      if (!this.releases.addSome(this.piece, view, step)) return;
       void this.openHand(held);
     });
   }
@@ -1051,6 +1065,7 @@ export class OnecardGuestSeat<
   snapshot(view: View, events: Event[], resync = false): void {
     const step = this.hostSteps.shownAt(resync);
     if (!resync) this.hostSteps.repeats(events);
+    this.watch.checkSteps();
     this.deck.heardHost();
     const back = this.releases.receive(view, step);
     if (back) this.deck.incident({ seat: 0, reason: back });
@@ -1061,7 +1076,7 @@ export class OnecardGuestSeat<
       this.openAll();
     }
     this.requests.seen(view, resync);
-    this.openIfBankrupt(view);
+    this.openIfBankrupt(view, step);
     this.queue.push({ view, events: resync ? [] : events });
     // 끝까지 친 게임은 덱을 모두 여니 기다린다. 그만둔 게임이면 앞에 붙잡아 둔 화면(방금 먹은 카드를 기다리던 것)도
     // `quit`이 정하는 때에 못 연 카드를 빼고 넘긴다.
@@ -1174,7 +1189,9 @@ export class OnecardGuestSeat<
         break;
       case "deck":
         if (from === 0) {
-          const { deal, slot, to, by } = message;
+          const { deal, slot, to } = message;
+          const by = readStepPromise(message.by);
+          if (by && this.watch.differs(deckKey(deal, slot), [to, by])) break;
           this.releases.deckHeard(ROUND, message, relayed, mayMissScreen);
           if (to === PUBLIC) this.later(() => this.lastFlipped());
           this.later(() => {
@@ -1190,7 +1207,7 @@ export class OnecardGuestSeat<
               });
               return;
             }
-            this.deck.request(deal, slot, to, readStepPromise(by) ?? undefined);
+            this.deck.request(deal, slot, to, by ?? undefined);
           });
         }
         break;
@@ -1204,6 +1221,7 @@ export class OnecardGuestSeat<
             break;
           }
           const { segment, cards } = message;
+          if (this.watch.differs(`refill:${segment}`, [...cards].sort())) break;
           if (segment >= this.piece) {
             // 끊긴 사이 놓친 다시 섞기는 늘 화면보다 먼저 온다. 끝 화면 뒤에 오는 새 섞기는 다시 계산을 막으려는 것이다.
             if (this.finished) {
@@ -1220,12 +1238,15 @@ export class OnecardGuestSeat<
           this.later(() => this.reshuffle(segment, cards, false));
         }
         break;
-      case "all":
+      case "all": {
         if (from !== 0) break;
+        const end = readStepPromise(message.end);
+        if (end && this.watch.differs(endKey(this.piece), end)) break;
         if (message.end) this.asked = true;
         this.requests.ask(this.piece, message.end, relayed, this.last);
         this.keyWait.check();
         break;
+      }
       case "log":
         if (from === 0) {
           this.logs.set(ROUND, message.log as never);

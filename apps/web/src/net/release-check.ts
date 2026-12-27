@@ -90,23 +90,25 @@ export function deckUndoneBy(
   const text = (step: { seat: number; action: unknown } | undefined) =>
     step && JSON.stringify([step.seat, realAction(step.action)]);
   return decks.some(
-    ({ at, by, undone }) =>
-      undone === true && at <= index && text(log[at]) !== text(by),
+    ({ by, undone }) =>
+      undone === true && by.at <= index && text(log[by.at]) !== text(by),
   );
 }
 
 /**
  * 더미를 열라고 했을 때 내가 보던 화면이, 그 카드를 쓴다던 걸음 바로 앞의 화면이 아닌가. 방장은 화면을 보낸 뒤에 다음 걸음을
- * 준비하고, 놓친 화면이 없으면 메시지는 보낸 차례대로 닿는다. 놓쳤을 수 있을 때 받은 것은 `decks`에 없다. 그 걸음까지
- * 다시 계산하지 못했으면 모른다
+ * 준비하고, 놓친 화면이 없으면 메시지는 보낸 차례대로 닿는다. 놓쳤을 수 있거나(`view`가 없음) 그 걸음까지 다시 계산하지
+ * 못했으면 모른다
  */
 function openedEarly(
-  { at, view }: DeckOpening,
+  { by, view }: DeckOpening,
   { replayed, openView }: ReleaseCheck,
 ): boolean {
-  const due = replayed[at];
+  const due = replayed[by.at];
   return (
-    due !== undefined && JSON.stringify(openView(JSON.parse(view))) !== due
+    view !== undefined &&
+    due !== undefined &&
+    JSON.stringify(openView(JSON.parse(view))) !== due
   );
 }
 

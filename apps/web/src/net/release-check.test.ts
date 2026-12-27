@@ -20,6 +20,8 @@ const DISCARD = { seat: 1, action: { type: "discard", card: "01a" } };
 const STOP = { seat: 2, action: { type: "stop" } };
 const LOG = [DISCARD, STOP, { seat: 0, action: { type: "nextRound" } }];
 const FAKE = { roundNumber: 1, step: 9 };
+/** 기록 1번째 걸음에 쓴다는 말 */
+const PROMISED = { at: 1, ...STOP };
 
 const ending: EndingRules = {
   over: (s, round) => {
@@ -82,7 +84,7 @@ describe("믿은 화면", () => {
 describe("방장이 돌아가 되돌려진 것(undone)", () => {
   const UNNAMED = { ok: false, seat: null, reason: UNDONE_DIFFERS };
   const undone = { undone: true as const };
-  const deck = { round: 1, at: 1, view: JSON.stringify(FAKE) };
+  const deck = { round: 1, by: PROMISED, view: JSON.stringify(FAKE) };
 
   it.each([
     ["화면", FAKE, undone, {}],
@@ -121,7 +123,7 @@ describe("되돌려진 더미 요청의 걸음이 기록에서 달라졌나(deck
   const by = { at: 1, seat: 0, action: { type: "draw" } };
   const undoneBy = (index: number, more: object = {}) =>
     deckUndoneBy(index, {
-      decks: [{ round: 1, at: 1, view: "{}", by, undone: true, ...more }],
+      decks: [{ round: 1, by, undone: true, ...more }],
       log: LOG,
       realAction: (action) => action,
     });
@@ -135,14 +137,14 @@ describe("되돌려진 더미 요청의 걸음이 기록에서 달라졌나(deck
   });
 
   it("기록이 그 걸음 앞에서 끝났어도 달라진 것이다", () => {
-    expect(undoneBy(3, { at: 3, by: { ...by, at: 3 } })).toBe(true);
+    expect(undoneBy(3, { by: { ...by, at: 3 } })).toBe(true);
   });
 
   it("기록이 그 걸음과 같거나 되돌려지지 않았으면 달라지지 않았다", () => {
-    expect(undoneBy(2, { by: { ...STOP, at: 1 } })).toBe(false);
+    expect(undoneBy(2, { by: PROMISED })).toBe(false);
     expect(
       deckUndoneBy(2, {
-        decks: [{ round: 1, at: 1, view: "{}", by }],
+        decks: [{ round: 1, by }],
         log: LOG,
         realAction: (action) => action,
       }),
@@ -210,10 +212,15 @@ describe("더미를 연 때", () => {
       STATES[2] as object,
       {},
       {
-        decks: [{ round: 1, at: 1, view: JSON.stringify(view) }],
+        decks: [{ round: 1, by: PROMISED, view: JSON.stringify(view) }],
         ...more,
       },
     );
+
+  it("어느 화면에서 연 것인지 모르면 짚지 않는다", () => {
+    const decks = [{ round: 1, by: PROMISED }];
+    expect(check(STATES[2] as object, {}, { decks })).toEqual(PASS);
+  });
 
   it("그 카드를 쓰는 걸음 바로 앞의 화면이면 괜찮고, 다른 화면이면 방장을 짚는다", () => {
     expect(opened(STATES[1] as object)).toEqual(PASS);

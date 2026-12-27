@@ -1,12 +1,13 @@
 import { createRng } from "@game/core";
-import type {
-  FairLogged,
-  Incident,
-  KeyRelease,
-  LateView,
-  PartySnapshot,
-  SeededTestRandom,
-  ToldQuery,
+import {
+  type FairLogged,
+  type Incident,
+  type KeyRelease,
+  type LateView,
+  type PartySnapshot,
+  type SeededTestRandom,
+  type ToldQuery,
+  UNDONE_DIFFERS,
 } from "@game/fair-play";
 import { type Clock, realClock } from "@game/fair-play/clock";
 import type {
@@ -2080,8 +2081,11 @@ export class GuestRoom<
     // 만든 때의 게임 번호. 한 판 더 뒤 앞 게임 진행이 늦게 보내거나 알리는 것은 버린다.
     const gen = this.gameNo;
     const live = () => gen === this.gameNo;
+    /** 새로고침하기 전에 이미 멈췄다. 까닭은 그때 정해졌으니 그 뒤에 찾은 것은 알리지 않는다 */
+    const sealed = this.foundIncident?.reason === UNDONE_DIFFERS;
     const common = {
       seat,
+      sealed,
       guestSeats: fairTable.seeded
         ? this.seedSeats
         : lobby.seats.filter((s) => s.kind === "guest").map((s) => s.seat),
@@ -2094,7 +2098,7 @@ export class GuestRoom<
         this.transport.send(tagged);
       },
       onIncident: (incident: Incident) => {
-        if (!live()) return;
+        if (!live() || sealed) return;
         // 누가 했는지 확인하는 중이던 것은 확인을 마친 것으로 바꾼다
         if (!this.foundIncident || this.foundIncident.pending)
           this.foundIncident = incident;
@@ -2141,6 +2145,8 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
+    // 아무 말 없이 멈춰 있지 않게 까닭을 다시 알린다.
+    if (sealed && this.foundIncident) this.raiseIncident(this.foundIncident);
     // 다시 들어가겠다는 요청이다. 방장은 이어진 채 온 요청에도 다시 이어진 사람에게처럼 놓친 것을 보낸다. 끝난 판의 덱까지
     // 되풀이해 받지 않게 다 가진 섞기를 알린다. 새로고침한 적이 있으면 모두 다시 받는다.
     const asking = new AskWhileDealing(this.clock, () => {
