@@ -367,8 +367,49 @@ export const EARLY_PER_DEAL = 32;
 /** 그 판마다 맡는 글자 수 */
 export const EARLY_CHARS_PER_DEAL = 300_000;
 
+/** 그 판마다 맡는 여는 값 메시지의 수. 사람 둘이 컴퓨터 다섯과 하는 마이티에서 한 사람이 53개를 보낸다 */
+export const EARLY_KEYS_PER_DEAL = 512;
+
 /** 받는 섞은 덱의 가장 큰 장수. 가장 큰 덱(원카드 54장)보다 넉넉하다 */
-const MAX_DECK = 128;
+export const MAX_DECK = 128;
+
+/** 자리나 판이 생기기 전에 먼저 온 여는 값 */
+interface EarlyKeys {
+  message: Extract<FairWire, { k: "keys" }>;
+  /** `message`를 적은 글. 똑같은 메시지인지 견준다(판과 보낸 사람도 들어 있다) */
+  text: string;
+  from: number;
+  told: boolean;
+  /** `EarlyWire`와 같다 */
+  chars: number | null;
+}
+
+/**
+ * 직접 받은 것을 하나 더 맡으려 할 때, 그대로 둘 목록. 더 맡을 수 없으면 null. 보낸 사람마다 센다. 새로고침한 기기는 지금이
+ * 몇째 판인지 아직 모르니, 내가 시작한 판이 아니라 그 사람이 보낸 판끼리 견준다
+ */
+function roomForOne<
+  T extends { message: { deal: number }; from: number; chars: number | null },
+>(
+  list: T[],
+  { deal, from, chars }: { deal: number; from: number; chars: number },
+  perDeal: number,
+): T[] | null {
+  if (!Number.isInteger(deal)) return null;
+  const same = list.filter((e) => e.chars !== null && e.from === from);
+  // 한 판이 넘치면 새로 온 것을 받지 않는다. 먼저 맡은 것은 밀어내지 않는다.
+  const sameDeal = same.filter((e) => e.message.deal === deal);
+  const total = sameDeal.reduce((sum, e) => sum + (e.chars ?? 0), chars);
+  if (sameDeal.length >= perDeal || total > EARLY_CHARS_PER_DEAL) return null;
+  // 판의 수가 넘치면 가장 앞 판을 버린다. 뒤의 판이 지금 하는 판에 가깝다.
+  const deals = new Set(same.map((e) => e.message.deal)).add(deal);
+  if (deals.size <= EARLY_DEALS) return list;
+  const oldest = Math.min(...deals);
+  if (oldest === deal) return null;
+  return list.filter(
+    (e) => e.chars === null || e.from !== from || e.message.deal !== oldest,
+  );
+}
 
 const LONG_DECK = "섞은 덱의 카드가 너무 많아요.";
 
@@ -779,7 +820,8 @@ export class FairDevice {
         ctx.party.mySlots.add(slot);
         slots.push(slot);
         if (ctx.ledger.keys.has(slot)) this.publish(ctx, slot, from, key, OWN);
-        else this.pendingKeys.push({ deal: ctx.id, slot, from, key });
+        else if (before?.key !== key)
+          this.pendingKeys.push({ deal: ctx.id, slot, from, key });
         if (refused) this.recordRefused(ctx, slot, from, key);
       }
       await this.checkHanded(ctx, slots);
@@ -1168,7 +1210,7 @@ export class FairDevice {
     }
     if (message.k === "keys") {
       if (message.from !== from) return;
-      void this.queue(() => this.onKeys(message, from, told));
+      void this.queue(() => this.onKeys(message, from, told, direct));
       return;
     }
     if (message.k !== "chain" && message.from !== from) return;
@@ -1206,31 +1248,17 @@ export class FairDevice {
   ): void {
     if (message.k === "chain" && !fitsDeck(message.deck)) return;
     const chars = direct ? JSON.stringify(message).length : null;
-    if (chars !== null && !this.roomForEarly(message.deal, from, chars)) return;
+    if (chars !== null) {
+      const { deal } = message;
+      const kept = roomForOne(
+        this.early,
+        { deal, from, chars },
+        EARLY_PER_DEAL,
+      );
+      if (!kept) return;
+      this.early = kept;
+    }
     this.early.push({ message, from, told, chars });
-  }
-
-  /**
-   * 직접 받은 것을 더 맡을 수 있나. 보낸 사람마다 센다. 새로고침한 기기는 지금이 몇째 판인지 아직 모르니, 내가 시작한 판이
-   * 아니라 그 사람이 보낸 판끼리 견준다
-   */
-  private roomForEarly(deal: number, from: number, chars: number): boolean {
-    if (!Number.isInteger(deal)) return false;
-    const same = this.early.filter((e) => e.chars !== null && e.from === from);
-    // 한 판이 넘치면 새로 온 것을 받지 않는다. 먼저 맡은 것은 밀어내지 않는다.
-    const sameDeal = same.filter((e) => e.message.deal === deal);
-    const total = sameDeal.reduce((sum, e) => sum + (e.chars ?? 0), chars);
-    if (sameDeal.length >= EARLY_PER_DEAL || total > EARLY_CHARS_PER_DEAL)
-      return false;
-    // 판의 수가 넘치면 가장 앞 판을 버린다. 뒤의 판이 지금 하는 판에 가깝다.
-    const deals = new Set(same.map((e) => e.message.deal)).add(deal);
-    if (deals.size <= EARLY_DEALS) return true;
-    const oldest = Math.min(...deals);
-    if (oldest === deal) return false;
-    this.early = this.early.filter(
-      (e) => e.chars === null || e.from !== from || e.message.deal !== oldest,
-    );
-    return true;
   }
 
   /**
@@ -1797,10 +1825,11 @@ export class FairDevice {
     message: Extract<FairWire, { k: "keys" }>,
     from: number,
     told: boolean,
+    direct: boolean,
   ): void {
     const ctx = this.deals.get(message.deal);
     if (!ctx) {
-      this.earlyKeys.push({ message, from, told });
+      this.holdKeys(message, from, told, direct);
       return;
     }
     if (!ctx.devices.includes(from)) return;
@@ -1811,7 +1840,7 @@ export class FairDevice {
     // 열리지 않을 때 누가 틀렸는지 가릴 수 없다.
     const later = message.keys.filter(([slot]) => !ctx.ledger.keys.has(slot));
     if (later.length > 0)
-      this.earlyKeys.push({ message: { ...message, keys: later }, from, told });
+      this.holdKeys({ ...message, keys: later }, from, told, direct);
     const slots: number[] = [];
     const held: number[] = [];
     /** 본인이 직접 낸 것이다 */
@@ -2047,11 +2076,47 @@ export class FairDevice {
     this.checkOpen(ctx, [slot]);
   }
 
-  private earlyKeys: {
-    message: Extract<FairWire, { k: "keys" }>;
-    from: number;
-    told: boolean;
-  }[] = [];
+  private earlyKeys: EarlyKeys[] = [];
+
+  /**
+   * 자리나 판이 생기기 전에 온 여는 값을 맡아 둔다. 덱에 있을 수 있는 자리만 맡는다. 똑같은 메시지는 직접 받은 것인지까지
+   * 같을 때만 한 번 맡는다. 방장에게 들은 뒤 본인에게 직접 받은 것은 따로 남아야 직접 받은 것으로 친다
+   */
+  private holdKeys(
+    message: EarlyKeys["message"],
+    from: number,
+    told: boolean,
+    direct: boolean,
+  ): void {
+    if (!Array.isArray(message.keys)) return;
+    const keys = message.keys.filter(
+      (pair) =>
+        Array.isArray(pair) &&
+        Number.isInteger(pair[0]) &&
+        pair[0] >= 0 &&
+        pair[0] < MAX_DECK,
+    );
+    if (keys.length === 0) return;
+    const held = { ...message, keys };
+    const text = JSON.stringify(held);
+    const chars = direct ? text.length : null;
+    const again = this.earlyKeys.some(
+      (e) => e.chars === chars && e.text === text,
+    );
+    if (again) return;
+    if (chars !== null) {
+      const { deal } = held;
+      const kept = roomForOne(
+        this.earlyKeys,
+        { deal, from, chars },
+        EARLY_KEYS_PER_DEAL,
+      );
+      if (!kept) return;
+      this.earlyKeys = kept;
+    }
+    this.earlyKeys.push({ message: held, text, from, told, chars });
+  }
+
   private pendingKeys: {
     deal: number;
     slot: number;
@@ -2087,7 +2152,8 @@ export class FairDevice {
         message.keys.some(([slot]) => ctx.ledger.keys.has(slot)),
     );
     this.earlyKeys = this.earlyKeys.filter((e) => !early.includes(e));
-    for (const e of early) this.onKeys(e.message, e.from, e.told);
+    for (const { message, from, told, chars } of early)
+      this.onKeys(message, from, told, chars !== null);
   }
 
   /** 내 자리 중 다른 기기 열쇠가 모두 모인 것을 연다 */
