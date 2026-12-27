@@ -22,8 +22,8 @@ export function room(
   const found: Found[] = [];
   for (const d of net.devices) {
     const receive = d.receive.bind(d);
-    d.receive = (message, from, relayed) =>
-      receive(heard(message, from, d.id), from, relayed);
+    d.receive = (message, from, relayed, stored) =>
+      receive(heard(message, from, d.id), from, relayed, stored);
     d.on("problem", (_deal, reason, culprit) =>
       found.push([d.id, reason, culprit]),
     );

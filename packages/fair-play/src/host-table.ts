@@ -611,9 +611,9 @@ export class FairHostTable {
     this.wakeAnswers();
   }
 
-  /** 다른 기기 메시지 */
-  receive(message: FairWire, from: number): void {
-    this.device.receive(message, from);
+  /** 다른 기기 메시지. `stored`면 새로고침한 방장이 저장해 둔 것이다 */
+  receive(message: FairWire, from: number, stored = false): void {
+    this.device.receive(message, from, false, stored);
   }
 
   private wakeAnswers(): void {

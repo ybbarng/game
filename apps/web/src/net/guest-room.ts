@@ -69,6 +69,7 @@ import {
   foldTally,
 } from "./fold-tally";
 import type { FoldedNotice } from "./folded-start";
+import { HeldFairs } from "./held-fair";
 import { isWellFormed } from "./host-message-shape";
 import { maxViewChars } from "./host-view-size";
 import {
@@ -627,13 +628,6 @@ export interface GuestRoomOptions<
   };
 }
 
-/** 진행을 만들 때까지 모아 두는 멘탈 포커 메시지. `relayed`면 방장이 다시 보낸 지난 메시지다 */
-interface HeldFair {
-  message: FairMessage;
-  from: number;
-  relayed: boolean;
-}
-
 /** 새로고침에 대비해 남기는 보낸 행동과 멘탈 포커 정보 */
 export interface FairSaved {
   /** 몇 번째 게임의 것인가(예전 판이 남긴 것에는 없다) */
@@ -800,7 +794,7 @@ export class GuestRoom<
    */
   private endLog: FairLogged[] | null = null;
   /** 내가 아직 시작하지 않은 다음 게임의 멘탈 포커 메시지(다른 참가자가 먼저 시작했다). 시작하면 넣는다 */
-  private readonly futureFair: HeldFair[] = [];
+  private readonly futureFair = new HeldFairs(2_000);
   seat: number | null = null;
   /**
    * 마지막 환영이 알려 준 자리. 하던 게임의 자리(`seatInGame`)와 다르면 다음 게임부터 여기에 앉는다. 방장과 다른 참가자는 이미
@@ -1407,7 +1401,7 @@ export class GuestRoom<
     return { seat: this.seat, lobby: this.lobby };
   }
   /** 진행을 만들기 전에 온 멘탈 포커 메시지 */
-  private readonly fairEarly: HeldFair[] = [];
+  private readonly fairEarly = new HeldFairs();
   /**
    * 실시간 청구 통로(`kit.claims`가 있는 게임). 청구를 모두에게 직접 보내고, 방장 발표를
    * 내가 받은 청구와 내 화면의 판으로 다시 계산해 맞춰 본다. 다르면 부정 알림을 낸다
@@ -1793,13 +1787,12 @@ export class GuestRoom<
     const g = fairGameOf(tagged);
     if (g < this.gameNo) return;
     if (g > this.gameNo) {
-      if (this.futureFair.length < 2000)
-        this.futureFair.push({ message: tagged, from, relayed });
+      this.futureFair.add({ message: tagged, from, relayed });
       return;
     }
     const message = untagFair(tagged);
     if (!this.fair) {
-      this.fairEarly.push({ message, from, relayed });
+      this.fairEarly.add({ message, from, relayed });
       return;
     }
     this.fair.receive(message, from, relayed, this.screensBehind > 0);
@@ -1946,7 +1939,7 @@ export class GuestRoom<
     const lastSent = this.restoredSent.at(-1);
     if (lastSent) fair.restoreSent?.(cardsOf(lastSent));
     // 화면보다 먼저 푼다.
-    for (const { message, from, relayed } of this.fairEarly.splice(0))
+    for (const { message, from, relayed } of this.fairEarly.take())
       fair.receive(message, from, relayed, true);
     if (fairTable.seeded) {
       // 시드가 공개됐으니 첫 판 섞기에 끼고, 시드를 확인하기 전에 온 걸음별 사건·화면을 넘긴다.
@@ -3034,7 +3027,7 @@ export class GuestRoom<
             this.report({ ok: false, reason: problem });
           this.gameNo = message.gameNo;
           // 새로고침해 처음 들어왔으면 탭에 남긴 것이 이 게임의 것일 수 있다. 그 앞에 다른 참가자에게 받은 것만 버린다.
-          if (entering) this.fairEarly.length = 0;
+          if (entering) this.fairEarly.take();
           // 자리를 잃은 채 이어져 있었으면 내가 빠진 게임에서 들은 것이 남아 있다.
           else {
             this.settleDoubts(problem !== null || this.audited, false);
@@ -3617,7 +3610,7 @@ export class GuestRoom<
     for (const l of this.listeners.rematch) l(gameNo, problem, folded);
     await this.sendRecommit(gameNo);
     // 먼저 새 게임을 시작한 다른 참가자의 멘탈 포커 메시지
-    for (const { message, from, relayed } of this.futureFair.splice(0))
+    for (const { message, from, relayed } of this.futureFair.take())
       this.onFair(message, from, relayed);
   }
 
@@ -3647,7 +3640,7 @@ export class GuestRoom<
     this.ownCommits = [];
     this.pendingArchive = null;
     this.fairChecked = null;
-    this.fairEarly.length = 0;
+    this.fairEarly.take();
     this.match = null;
     this.screenQueue.length = 0;
     this.firstRound = null;
