@@ -127,6 +127,69 @@ for (const { game, players, scene, cards } of [
     },
   );
 
+for (const { ask, scene, answers, play } of [
+  {
+    ask: "고 또는 스톱",
+    // 이미 1고를 불러 글이 가장 길다
+    scene: { seed: 1601, moves: 24 },
+    answers: ["고", "스톱"],
+  },
+  {
+    ask: "먹을 카드 고르기",
+    scene: { seed: 3338, moves: 21 },
+    answers: [],
+  },
+  {
+    ask: "흔들기·폭탄",
+    scene: { seed: 4397, moves: 14 },
+    answers: ["폭탄", "한 장만 내기"],
+    play: "02p",
+  },
+] as { ask: string; scene: Scene; answers: string[]; play?: string }[])
+  test(
+    `고스톱 「${ask}」: 답을 정하는 동안에도 상대가 먹은 패를 펼쳐 보고, 물음 창은 잘리지 않고 펼친 상자와 떨어져 있다`,
+    {
+      tag: "@only-phone-portrait",
+    },
+    async ({ page }, info) => {
+      await open(page, "gostop", 3, scene);
+      if (play) {
+        const card = page.locator(`[aria-label="손패"] [data-card="${play}"]`);
+        await card.click();
+        await card.click();
+      }
+      const prompt = page.getByRole("dialog", { name: ask });
+      await expect(prompt).toBeVisible();
+      for (const [width, height] of SIZES) {
+        await resizeTable(page, width, height);
+        const at = `${width}×${height}`;
+        await page
+          .getByRole("button", { name: "하늘빛 먹은 패 펼치기" })
+          .click();
+        await widenText(prompt);
+        const gap = async () => {
+          const box = await panel(page).boundingBox();
+          const asked = await prompt.boundingBox();
+          return box && asked ? asked.y - (box.y + box.height) : Number.NaN;
+        };
+        await expect.poll(gap, at).toBeGreaterThan(3);
+        await expect(prompt, at).toBeInViewport({ ratio: 1 });
+        await page.screenshot({
+          animations: "disabled",
+          path: info.outputPath(`ask-${width}.png`),
+        });
+        await panel(page).getByRole("button", { name: "민준" }).click();
+        await panel(page).getByRole("button", { name: "먹은 패 접기" }).click();
+        for (const name of answers)
+          await prompt
+            .getByRole("button", { name, exact: true })
+            .click({ trial: true });
+      }
+      await prompt.getByRole("button").last().click();
+      await expect(prompt).toHaveCount(0);
+    },
+  );
+
 test("민화투: 펼친 먹은 패는 키보드로 여닫고, 판이 진행돼도 열린 채 새로 먹은 패를 더해 보인다", {
   tag: "@only-desktop",
 }, async ({ page }) => {

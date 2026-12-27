@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hwatuLayout } from "../table-layout";
 import {
@@ -18,10 +24,12 @@ const LAYOUT = hwatuLayout(390, 844, 3, 7);
 function Board({
   scene,
   started = false,
+  asking = false,
   captured,
 }: {
   scene: number;
   started?: boolean;
+  asking?: boolean;
   captured: string[][];
 }) {
   const opened = useOpenedSeat(scene, started);
@@ -43,6 +51,7 @@ function Board({
         name={(seat) => NAMES[seat] as string}
         layout={LAYOUT}
         piCount="cards"
+        asking={asking}
       />
     </>
   );
@@ -136,5 +145,81 @@ describe("먹은 패 펼치기", () => {
     expect(order()).toEqual([0, 0, 0]);
     press("하늘빛 먹은 패 펼치기");
     expect(order()).toEqual([0, -1, -1]);
+  });
+});
+
+describe("끊긴 사람을 기다리는 알림이 떠 있을 때", () => {
+  let resized: () => void = () => {};
+  /** 알림의 높이를 바꾼다(jsdom은 크기를 재지 않는다) */
+  const notice = (height: number) => {
+    const el = document.querySelector("[data-hwatu-notes]") as HTMLElement;
+    Object.defineProperty(el, "offsetHeight", {
+      value: height,
+      configurable: true,
+    });
+    act(() => resized());
+  };
+  const top = () => Number.parseFloat(panel()?.style.top ?? "NaN");
+
+  const draw = (asking: boolean) => (
+    <>
+      <Board scene={1} captured={FIRST} asking={asking} />
+      <div data-hwatu-notes />
+    </>
+  );
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(changed: () => void) {
+          resized = changed;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("알림이 사라져도 접을 때까지 제자리에 두고, 다시 펼치면 위로 돌아간다", () => {
+    render(draw(false));
+    press("내 먹은 패 펼치기");
+    const plain = top();
+    notice(124);
+    const lowered = top();
+    expect(lowered).toBeGreaterThan(plain + 100);
+    notice(0);
+    expect(top()).toBe(lowered);
+    press("먹은 패 접기");
+    press("내 먹은 패 펼치기");
+    expect(top()).toBe(plain);
+  });
+
+  it("판에 걸친 채로 판에서 답을 정할 때가 오면 접고, 다시 펼치면 이름을 바꿔 봐도 그대로 둔다", () => {
+    const { rerender } = render(draw(false));
+    notice(124);
+    press("내 먹은 패 펼치기");
+    expect(panel()).not.toBeNull();
+    rerender(draw(true));
+    expect(panel()).toBeNull();
+    press("내 먹은 패 펼치기");
+    press("하늘빛");
+    expect(cards()).toEqual(["02a", "02r"]);
+  });
+
+  it("답을 정하는 도중에 알림이 떠 판에 걸치게 돼도 접는다", () => {
+    render(draw(true));
+    press("내 먹은 패 펼치기");
+    expect(panel()).not.toBeNull();
+    notice(124);
+    expect(panel()).toBeNull();
+  });
+
+  it("판에 걸치지 않았으면 답을 정할 때가 와도 펼친 채로 둔다", () => {
+    const { rerender } = render(draw(false));
+    press("하늘빛 먹은 패 펼치기");
+    rerender(draw(true));
+    expect(cards()).toEqual(["02a", "02r"]);
   });
 });

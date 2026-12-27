@@ -121,6 +121,7 @@ export function HwatuCapturedOpen({
   name,
   layout,
   piCount,
+  asking,
 }: {
   opened: OpenedSeat;
   /** 이름을 늘어놓는 차례 */
@@ -129,6 +130,8 @@ export function HwatuCapturedOpen({
   name: (seat: number) => string;
   layout: HwatuLayout;
   piCount: "value" | "cards";
+  /** 내가 가운데 판에서 답을 정해야 한다(바닥 패 고르기, 물음 창) */
+  asking: boolean;
 }) {
   const { seat, byKey, close, show } = opened;
   const panel = useRef<HTMLElement>(null);
@@ -167,22 +170,35 @@ export function HwatuCapturedOpen({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
 
-  // 끊긴 사람을 기다리는 알림은 위 막대 아래에 뜬다. 그 높이만큼 상자를 낮춰 놓는다
+  // 끊긴 사람을 기다리는 알림은 위 막대 아래에 뜬다. 그 높이만큼 상자를 낮춰 놓는다. 알림이 사라져도 접을 때까지 그 자리에
+  // 둔다: 상자가 올라가면 ✕를 누르려던 손가락이 그 아래 바닥 패를 누른다
   const [notes, setNotes] = useState(0);
   useEffect(() => {
-    const el = open && document.querySelector<HTMLElement>(NOTES);
+    const el = document.querySelector<HTMLElement>(NOTES);
     if (!el) return;
     const watch = new ResizeObserver(() => setNotes(el.offsetHeight));
     watch.observe(el);
     return () => watch.disconnect();
-  }, [open]);
+  }, []);
+  const [held, setHeld] = useState(0);
+  const room = open ? Math.max(held, notes) : 0;
+  if (room !== held) setHeld(room);
 
-  if (seat === null) return null;
-  const { rect, placed } = openBox(
-    layout,
-    notes,
-    capturedGroups(captured[seat] ?? [], piCount),
-  );
+  const box =
+    seat === null
+      ? null
+      : openBox(layout, room, capturedGroups(captured[seat] ?? [], piCount));
+
+  // 상자가 가운데 판에 걸친 채로 판에서 답을 정할 때가 오면 접는다. 그 뒤에 일부러 다시 펼치면 그대로 둔다
+  const overBoard = box?.overBoard ?? false;
+  const shown = useRef<number | null>(null);
+  useEffect(() => {
+    if (asking && overBoard && shown.current === seat) shut.current();
+    shown.current = seat;
+  }, [asking, overBoard, seat]);
+
+  if (!box) return null;
+  const { rect, placed } = box;
   return (
     <section
       ref={panel}
