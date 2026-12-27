@@ -39,6 +39,12 @@ import {
   useHwatuFlights,
 } from "@/hwatu/card-fx";
 import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
+import {
+  HwatuCapturedButton,
+  HwatuCapturedOpen,
+  type OpenedSeat,
+  useOpenedSeat,
+} from "@/hwatu/components/HwatuCapturedOpen";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
@@ -178,6 +184,7 @@ function SeatPlate({
   name,
   rect,
   layout,
+  opened,
   mine = false,
 }: {
   view: MinhwatuView;
@@ -185,6 +192,7 @@ function SeatPlate({
   name: string;
   rect: Rect;
   layout: HwatuLayout;
+  opened: OpenedSeat;
   mine?: boolean;
 }) {
   const offline = useMinhwatu((s) => s.offlineSeats.includes(seat));
@@ -224,6 +232,13 @@ function SeatPlate({
         width={Math.min(layout.captured, plateCardWidth(rect.h, plan))}
         label={name}
         fitWidth={rect.w - plateInset(plan.rows)}
+        pressable
+      />
+      <HwatuCapturedButton
+        seat={seat}
+        name={name}
+        opened={opened}
+        mine={mine}
       />
     </SeatPlateFrame>
   );
@@ -328,6 +343,9 @@ export function MinhwatuTable({
   const name = useSeatName(view);
   const stage = useStageSize();
   const barMission = useBarMission(mission);
+  /** 먹은 패를 펼쳐 보는 자리 */
+  const started = events.some((e) => e.type === "roundStarted");
+  const opened = useOpenedSeat(received, started);
   /** 터치로 겨눈 카드, 또는 같은 달 둘 중 고르기를 기다리는 카드 */
   const [selected, setSelected] = useState<string | null>(null);
   const [needTarget, setNeedTarget] = useState(false);
@@ -342,7 +360,7 @@ export function MinhwatuTable({
   const mySeat = view?.seat ?? 0;
   const dealing = useHwatuDealing(
     received,
-    events.some((e) => e.type === "roundStarted"),
+    started,
     hwatuDealMs(minhwatuDealCounts(players)),
   );
   const fx = useHwatuFlights({
@@ -660,9 +678,18 @@ export function MinhwatuTable({
             name={name(seat)}
             rect={rect}
             layout={layout}
+            opened={opened}
           />
         ) : null;
       })}
+      <HwatuCapturedOpen
+        opened={opened}
+        seats={[...others, me]}
+        captured={view.captured}
+        name={name}
+        layout={layout}
+        piCount="cards"
+      />
 
       <HwatuBoard
         rect={center}
@@ -762,6 +789,7 @@ export function MinhwatuTable({
         name="나"
         rect={layout.myPlate}
         layout={layout}
+        opened={opened}
         mine
       />
 

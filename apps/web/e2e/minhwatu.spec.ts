@@ -375,16 +375,7 @@ test(
     await host.getByRole("button", { name: "시작하기" }).click();
     const floor = guest.getByRole("region", { name: "바닥" });
     await expect(floor.locator("[data-card]").first()).toBeVisible();
-    await guest.evaluate(() => {
-      document.addEventListener(
-        "pointerdown",
-        (e) => {
-          const on = (e.target as Element).closest("[data-seat]");
-          document.body.dataset.pressed = on ? "자리 판" : "다른 곳";
-        },
-        true,
-      );
-    });
+    const captured = guest.getByRole("region", { name: "펼친 먹은 패" });
 
     for (const [width, height] of [
       [320, 640],
@@ -394,20 +385,20 @@ test(
       const late = guest.locator("[data-late-notice]");
       await expect(late).toBeInViewport({ ratio: 1 });
       expect((await brokenWords(late)).broken).toEqual([]);
-      // 창 크기를 바꾼 뒤 판이 자리를 잡는 동안은 잰 자리와 누른 자리가 다를 수 있어, 자리부터 다시 재어 누른다
+      // 창 크기를 바꾼 뒤 판이 자리를 잡는 동안은 잰 자리와 누른 자리가 다를 수 있어, 자리부터 다시 재어 누른다.
+      // 자리 판을 누르면 먹은 패가 그 위에 펼쳐지므로 먼저 접는다
       await expect
         .poll(async () => {
+          await guest.keyboard.press("Escape");
           const cards = '[aria-label="바닥"] [data-card]';
           const covered = (await underNotice(guest, cards)).length;
           const [at] = await underNotice(guest, "[data-seat]");
-          if (!at) return { covered, pressed: "알림에 덮인 자리 판이 없음" };
+          if (!at) return { covered, opened: "알림에 덮인 자리 판이 없음" };
+          await expect(captured).toHaveCount(0);
           await guest.mouse.click(at.x, at.y);
-          const pressed = await guest.evaluate(
-            () => document.body.dataset.pressed,
-          );
-          return { covered, pressed };
+          return { covered, opened: await captured.isVisible() };
         })
-        .toEqual({ covered: 0, pressed: "자리 판" });
+        .toEqual({ covered: 0, opened: true });
       await guest.screenshot({
         path: info.outputPath(`minhwatu-late-${width}.png`),
       });

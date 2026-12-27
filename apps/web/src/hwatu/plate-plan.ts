@@ -139,15 +139,31 @@ export interface CapturedGroup {
 }
 
 /**
- * 먹은 패 묶음들을 폭 `fit` 안 한 줄에 놓는 카드 폭·겹침 간격·묶음 사이. 카드가 많으면 더 겹치고, 그래도 넘치면
- * 묶음 글과 사이를 좁히고(`tight`), 마지막으로 카드를 줄인다. 빈 묶음도 카드 한 장 자리를 쓰고, 묶음은 글보다
- * 좁아지지 않는다
+ * 먹은 패 묶음들을 폭 `fit` 안 한 줄에 놓는 카드 폭·겹침 간격·묶음 사이. 폭이 남으면 겹치지 않게 벌리고, 카드가 많으면
+ * 겹치고, 그래도 넘치면 묶음 글과 사이를 좁히고(`tight`), 마지막으로 카드를 줄인다. 빈 묶음도 카드 한 장 자리를 쓰고,
+ * 묶음은 글보다 좁아지지 않는다. `steps`는 묶음마다의 간격이다. 카드보다 글이 넓은 묶음은 글 아래 남는 폭까지 벌린다
  */
 export function capturedFit(
   fit: number,
   width: number,
   groups: readonly CapturedGroup[],
 ) {
+  const { step, ...rest } = evenFit(fit, width, groups);
+  const size = rest.tight ? 9 : 10;
+  const steps = groups.map((g) => {
+    if (g.cards < 2) return step;
+    const label = rest.tight ? g.label.replace(" ", "") : g.label;
+    const under = (textWidth(label, size) - rest.width) / (g.cards - 1);
+    return Math.min(rest.width + CARD_GAP, Math.max(step, under));
+  });
+  return { ...rest, steps };
+}
+
+/** 겹치지 않게 놓을 때 카드 사이 */
+const CARD_GAP = 1;
+
+/** 묶음마다 같은 간격으로 놓기 */
+function evenFit(fit: number, width: number, groups: readonly CapturedGroup[]) {
   const used = (w: number, step: number, gap: number, size: number) =>
     groups.reduce(
       (sum, g) =>
@@ -160,7 +176,7 @@ export function capturedFit(
     );
   /** 폭 안에 드는 가장 넓은 간격. 없으면 null */
   const widest = (w: number, least: number, gap: number, size: number) => {
-    for (let step = w * 0.4; step >= least; step -= 0.25)
+    for (let step = w + CARD_GAP; step >= least; step -= 0.25)
       if (used(w, step, gap, size) <= fit) return step;
     return used(w, least, gap, size) <= fit ? least : null;
   };

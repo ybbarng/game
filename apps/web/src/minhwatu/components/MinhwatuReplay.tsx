@@ -108,6 +108,7 @@ export function MinhwatuReplay({
                 piCount="cards"
                 ids={ids}
                 width={18}
+                steady
                 label={name(seat)}
               />
             </div>
