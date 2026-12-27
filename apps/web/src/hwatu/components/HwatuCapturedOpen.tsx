@@ -1,21 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { useFlightHidden } from "@/components/card-fx";
+import { HIT_AREA } from "@/components/hit-area";
 import { cn } from "@/lib/cn";
 import { boardMayTake } from "@/lib/space-for-focused";
 
-import {
-  OPEN_HEAD_GAP,
-  OPEN_HEAD_H,
-  OPEN_INSET,
-  openRect,
-  spreadCaptured,
-} from "../captured-open";
+import { OPEN_HEAD_H, OPEN_INSET, openBox } from "../captured-open";
 import type { HwatuLayout } from "../table-layout";
 import { HwatuCardView } from "./HwatuCard";
 import { capturedGroups } from "./HwatuLayout";
+import { at } from "./HwatuTable";
 
 /*
  * 자리 판을 누르면 그 사람이 먹은 패를 겹치지 않게 펼쳐 보인다(고스톱·민화투). 휴대폰의 자리 판은 좁아 먹은 패가 서로
@@ -23,6 +19,11 @@ import { capturedGroups } from "./HwatuLayout";
  */
 
 const PANEL_ID = "hwatu-captured-open";
+/** 온라인 판 위쪽 알림(`HwatuOnlineNotes`) */
+const NOTES = "[data-hwatu-notes]";
+
+/** 마우스로 누른 단추에 초점을 주지 않는다. 초점이 남으면 이어서 카드를 내려고 누른 Enter가 그 단추를 누른다 */
+const keepFocus = (e: MouseEvent) => e.preventDefault();
 
 export interface OpenedSeat {
   seat: number | null;
@@ -78,6 +79,7 @@ export function HwatuCapturedButton({
       aria-controls={open ? PANEL_ID : undefined}
       // 펼친 상자가 남의 자리 판을 덮는 동안에는 상자의 이름 단추로 바꿔 본다
       tabIndex={opened.seat !== null && !mine ? -1 : undefined}
+      onMouseDown={keepFocus}
       // 키보드와 화면 읽기 도구로 누르면 누른 횟수가 0이다
       onClick={(e) => opened.toggle(seat, e.detail === 0)}
       className="absolute inset-0 rounded-xl outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-sky-300"
@@ -165,11 +167,20 @@ export function HwatuCapturedOpen({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
 
+  // 끊긴 사람을 기다리는 알림은 위 막대 아래에 뜬다. 그 높이만큼 상자를 낮춰 놓는다
+  const [notes, setNotes] = useState(0);
+  useEffect(() => {
+    const el = open && document.querySelector<HTMLElement>(NOTES);
+    if (!el) return;
+    const watch = new ResizeObserver(() => setNotes(el.offsetHeight));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [open]);
+
   if (seat === null) return null;
-  const rect = openRect(layout);
-  const placed = spreadCaptured(
-    rect.w - 2 * OPEN_INSET,
-    rect.h - 2 * OPEN_INSET - OPEN_HEAD_H - OPEN_HEAD_GAP,
+  const { rect, placed } = openBox(
+    layout,
+    notes,
     capturedGroups(captured[seat] ?? [], piCount),
   );
   return (
@@ -177,40 +188,12 @@ export function HwatuCapturedOpen({
       ref={panel}
       id={PANEL_ID}
       aria-label="펼친 먹은 패"
-      className="absolute z-50 rounded-xl border border-white/25 bg-[#0a3622] text-white shadow-2xl"
-      style={{ left: rect.x, top: rect.y, width: rect.w, padding: 6 }}
+      onMouseDown={keepFocus}
+      className="absolute z-50 flex flex-col justify-between rounded-xl border border-white/25 bg-[#0a3622] text-white shadow-2xl"
+      style={{ ...at(rect), padding: OPEN_INSET - 1 }}
     >
-      <div
-        className="flex items-center gap-1"
-        style={{ height: OPEN_HEAD_H, marginBottom: OPEN_HEAD_GAP }}
-      >
-        {seats.map((s) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={s === seat}
-            onClick={() => show(s)}
-            className={cn(
-              "h-full min-w-0 flex-1 truncate rounded-lg px-1 text-xs",
-              s === seat
-                ? "bg-amber-300 font-semibold text-black"
-                : "bg-white/10 text-white/80 hover:bg-white/20",
-            )}
-          >
-            {name(s)}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-label="먹은 패 접기"
-          onClick={close}
-          className="h-full w-9 shrink-0 rounded-lg bg-white/10 text-sm hover:bg-white/20"
-        >
-          ✕
-        </button>
-      </div>
       {placed.cards.length === 0 ? (
-        <p className="py-3 text-center text-sm text-white/60">
+        <p className="m-auto text-center text-sm text-white/60">
           아직 먹은 패가 없어요.
         </p>
       ) : (
@@ -232,6 +215,36 @@ export function HwatuCapturedOpen({
           ))}
         </div>
       )}
+      <div className="flex gap-1" style={{ height: OPEN_HEAD_H }}>
+        {seats.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={s === seat}
+            onClick={() => show(s)}
+            className={cn(
+              HIT_AREA,
+              "h-full min-w-0 flex-1 rounded-lg px-1 text-xs",
+              s === seat
+                ? "bg-amber-300 font-semibold text-black"
+                : "bg-white/10 text-white/80 hover:bg-white/20",
+            )}
+          >
+            <span className="block truncate">{name(s)}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-label="먹은 패 접기"
+          onClick={close}
+          className={cn(
+            HIT_AREA,
+            "h-full w-11 shrink-0 rounded-lg bg-white/10 text-sm hover:bg-white/20",
+          )}
+        >
+          ✕
+        </button>
+      </div>
     </section>
   );
 }

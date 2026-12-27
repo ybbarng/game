@@ -5,11 +5,10 @@ import { describe, expect, it } from "vitest";
 import { cardHeight, HWATU_SHAPE } from "@/components/card-fx/kind";
 
 import {
-  OPEN_HEAD_GAP,
   OPEN_HEAD_H,
   OPEN_INSET,
   type OpenLayout,
-  openRect,
+  openBox,
   spreadCaptured,
 } from "./captured-open";
 import { hwatuLayout } from "./table-layout";
@@ -47,12 +46,18 @@ const leastSeen = ({ cards, card }: OpenLayout) =>
     }),
   );
 
-function spread(w: number, h: number, players: 2 | 3 | 4, count: number) {
+/** 온라인 알림이 `notes`px일 때 `count`장을 펼친 상자. `width`·`height`는 카드가 쓰는 자리 */
+function spread(
+  w: number,
+  h: number,
+  players: 2 | 3 | 4,
+  count: number,
+  notes = 0,
+) {
   const layout = hwatuLayout(w, h, players, HAND[players]);
-  const rect = openRect(layout);
+  const { rect, placed: open } = openBox(layout, notes, groupsOf(taken(count)));
   const width = rect.w - 2 * OPEN_INSET;
-  const height = rect.h - 2 * OPEN_INSET - OPEN_HEAD_H - OPEN_HEAD_GAP;
-  const open = spreadCaptured(width, height, groupsOf(taken(count)));
+  const height = rect.h - 2 * OPEN_INSET - OPEN_HEAD_H;
   return { layout, rect, width, height, open };
 }
 
@@ -60,11 +65,57 @@ describe("먹은 패 펼치기", () => {
   it.each(CASES)(
     "%i×%i %i명: 상자가 위 막대와 가운데 판 사이에 들어 바닥을 가리지 않는다",
     (w, h, players) => {
-      const { layout, rect } = spread(w, h, players, 0);
-      expect(rect.y).toBeGreaterThanOrEqual(layout.hud.y + layout.hud.h);
-      expect(rect.y + rect.h).toBeLessThanOrEqual(layout.center.y);
-      expect(rect.x).toBeGreaterThanOrEqual(0);
-      expect(rect.x + rect.w).toBeLessThanOrEqual(w);
+      for (const count of [0, 1, 48]) {
+        const { layout, rect } = spread(w, h, players, count);
+        expect(rect.y).toBeGreaterThanOrEqual(layout.hud.y + layout.hud.h);
+        // 44px로 넓힌 이름 단추의 누르는 자리(위아래 10px씩)도 가운데 판에 닿지 않는다
+        const press = rect.y + rect.h - OPEN_INSET + (44 - OPEN_HEAD_H) / 2;
+        expect(press).toBeLessThanOrEqual(layout.center.y);
+        expect(rect.x).toBeGreaterThanOrEqual(0);
+        expect(rect.x + rect.w).toBeLessThanOrEqual(w);
+      }
+    },
+  );
+
+  it.each(CASES)(
+    "%i×%i %i명: 카드가 늘어도 이름 줄이 있는 아래 끝은 움직이지 않는다",
+    (w, h, players) => {
+      const bottoms = [0, 1, 20, 48].map((count) => {
+        const { rect } = spread(w, h, players, count);
+        return Math.round(rect.y + rect.h);
+      });
+      expect(new Set(bottoms).size).toBe(1);
+    },
+  );
+
+  it("위에 조금만 남으면 끝까지 늘려 자리 판의 이름을 반쯤 자르지 않는다", () => {
+    for (const count of [0, 4, 12, 24]) {
+      const { layout, rect } = spread(320, 568, 3, count);
+      expect(rect.y - layout.hud.y - layout.hud.h, `${count}장`).toBe(2);
+    }
+  });
+
+  it("끊긴 사람을 기다리는 알림이 떠 있으면 그 아래에 놓고 카드를 줄인다", () => {
+    const notes = 90;
+    const { layout, rect, open } = spread(390, 844, 4, 12, notes);
+    expect(rect.y).toBeGreaterThan(layout.hud.y + layout.hud.h + 4 + notes);
+    expect(open.card).toBeLessThan(spread(390, 844, 4, 12).open.card);
+  });
+
+  it.each([
+    // 이름이 가장 긴 두 사람이 함께 끊겼을 때의 알림 높이
+    [390, 844, 124],
+    [320, 568, 76],
+    [568, 320, 43],
+  ] as const)(
+    "%i×%i: 알림과 가운데 판 사이에 다 들지 않으면 판에 걸치되 알림과 내 자리 판에는 닿지 않는다",
+    (w, h, notes) => {
+      for (const count of [0, 8, 30]) {
+        const { layout, rect } = spread(w, h, 3, count, notes);
+        const { hud, center } = layout;
+        expect(rect.y).toBeGreaterThan(hud.y + hud.h + 4 + notes);
+        expect(rect.y + rect.h).toBeLessThan(center.y + center.h);
+      }
     },
   );
 

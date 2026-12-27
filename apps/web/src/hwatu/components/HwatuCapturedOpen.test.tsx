@@ -117,8 +117,12 @@ describe("먹은 패 펼치기", () => {
 
   it("손가락이나 마우스로 펼치면 초점을 옮기지 않는다", () => {
     render(<Board scene={1} captured={FIRST} />);
+    // 브라우저는 mousedown을 막지 않으면 누른 단추에 초점을 준다(jsdom은 주지 않는다)
+    expect(fireEvent.mouseDown(button("내 먹은 패 펼치기"))).toBe(false);
     press("내 먹은 패 펼치기");
     expect(document.activeElement).toBe(document.body);
+    for (const name of ["하늘빛", "먹은 패 접기"])
+      expect(fireEvent.mouseDown(button(name))).toBe(false);
     press("먹은 패 접기");
     expect(document.activeElement).toBe(document.body);
   });

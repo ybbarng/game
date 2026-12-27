@@ -144,13 +144,23 @@ test("민화투: 펼친 먹은 패는 키보드로 여닫고, 판이 진행돼�
   await expect(panel(page)).toHaveCount(0);
   await expect(mine).toBeFocused();
 
-  // 이름을 눌러 다른 사람의 패로 바꿔 본다
+  // 카드를 고르고 마우스로 이 사람 저 사람의 패를 펼쳐 본 뒤 Enter로 낸다. 초점이 마우스로 누른 단추에 남으면
+  // Enter가 상자를 접는다
+  await mine.evaluate((el) => (el as HTMLElement).blur());
+  const hand = page.getByRole("region", { name: "내 손패" });
+  const held = await hand.locator("[data-card]").count();
+  await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "하늘빛 먹은 패 펼치기" }).click();
+  await panel(page).getByRole("button", { name: "먹은 패 접기" }).click();
   await mine.click();
   await panel(page).getByRole("button", { name: "하늘빛" }).click();
   await expect(pressed).toHaveText("하늘빛");
   const cards = panel(page).locator("[data-card]");
   const before = await cards.count();
-  const hand = page.getByRole("region", { name: "내 손패" });
+  await page.keyboard.press("Enter");
+  await expect(hand.locator("[data-card]")).toHaveCount(held - 1);
+  await expect(pressed).toHaveText("하늘빛");
+
   const status = page.getByRole("status");
   // 컴퓨터가 먹을 때까지 둔다. 씨앗으로 정한 판이라 늘 같은 차례에 먹는다
   await expect
