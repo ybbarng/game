@@ -18,11 +18,11 @@ const entries = Object.values(
 ).flat();
 
 /** 초에 이 기물이 남았을 때(차례 없이) 초가 외통하는 배치의 비율과 가장 긴 수 */
-function record(kinds: string) {
+function record(kinds: string, rule = "score") {
   const sorted = [...kinds].sort().join("");
   const found = entries.find(
     (e) =>
-      e.rule === "score" &&
+      e.rule === rule &&
       e.key.endsWith("/0") &&
       e.key.slice(0, -2).split("+").sort().join("") === sorted,
   );
@@ -41,6 +41,24 @@ const KIND: Record<string, string> = {
 };
 
 describe("「이 기물로 외통할 수 있나」 글", () => {
+  it("한에 궁만 남으면 초에 기물이 무엇이든 하나만 있어도(졸·사만 남아도) 초가 앞선다", () => {
+    for (const kind of Object.values(KIND)) {
+      const { board } = createJanggiScenario({
+        pieces: {
+          "24": "hK",
+          "95": "cK",
+          [kind === "A" ? "84" : "61"]: `c${kind}`,
+        } as never,
+        me: "c",
+      });
+      expect(choLead(board), kind).toBeGreaterThan(0);
+    }
+  });
+
+  it("빅장 금지면 차 하나로도 어떤 배치에서든 외통한다", () => {
+    expect(record("R", "forbidden").rate).toBe(1);
+  });
+
   it.each(["R", "C", "N", "E", "P", "RA", "CA", "NA", "EA", "PA", "CC"])(
     "%s만 남으면 외통하는 배치가 없다",
     (kinds) => {

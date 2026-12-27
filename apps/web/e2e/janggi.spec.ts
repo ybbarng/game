@@ -1246,7 +1246,7 @@ test(
     await page.getByRole("button", { name: "다음 문제" }).click();
     await tapPoint(page, "86", touch);
     await tapPoint(page, "85", touch);
-    await expect(status).toHaveText("이 판에 맞는 수가 아니에요.");
+    await expect(status).toHaveText("빅장이 되어 점수로 졌어요.");
     await shot("wrong");
     await page.getByRole("button", { name: "다시 하기" }).click();
     await tapPoint(page, "74", touch);
@@ -1265,6 +1265,13 @@ test(
       .getByRole("button", { name: "풀기 시작" })
       .click();
     await expect(status).toHaveText("두 수 만에 외통: 첫 수를 두세요.");
+    // 외통 모양은 맞지만 한의 궁이 15로 가서 빅장을 부를 수 있는 수(52 → 54)는 그 까닭이 뜬다
+    await tapPoint(page, "52", touch);
+    await tapPoint(page, "54", touch);
+    await expect(status).toHaveText("외통하기 전에 한이 빅장을 불러요.");
+    await expect(page.getByText(/한의 궁이 15로 가서/)).toBeVisible();
+    await shot("mate-wrong");
+    await page.getByRole("button", { name: "다시 하기" }).click();
     await holdClock(page);
     await tapPoint(page, "52", touch);
     await tapPoint(page, "55", touch);

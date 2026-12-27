@@ -2,6 +2,7 @@
 
 import { materialOf } from "@game/janggi-ai/endgame-table";
 import {
+  inCheck,
   type JanggiState,
   kingOf,
   legalFor,
@@ -17,6 +18,7 @@ import {
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
 import { useJanggiStudyProgress } from "@/study/progress";
+import { facingWrong, mateBehindWrong, type WrongText } from "../bikjang";
 import { useEndgameReady } from "../endgame-load";
 import {
   JANGGI_PUZZLE_SETS,
@@ -114,9 +116,10 @@ const TEXT: Record<
     prompt:
       "점수를 견줘, 바로 이길 수 있으면 이기고 아니면 한이 바로 이기지 못하게 하세요.",
     solved: "잘 골랐어요!",
-    wrong: "이 판에 맞는 수가 아니에요.",
+    // 앞선 판에서 다른 수를 두었을 때. 뒤진 판의 까닭은 `facingWrong`이 센다
+    wrong: "바로 이길 수 있는 수가 있었어요.",
     wrongHint:
-      "기물 점수를 더하고 한에는 덤 1.5점을 더 얹어 견줘요. 내가 앞서면 두 궁이 마주 보게 하고, 뒤지면 한의 궁이 다음 수에 마주 보러 올 수 없게 해요.",
+      "두 편 점수를 덤까지 넣어 다시 견줘 봐요. 외통이 아니어도 판을 그 자리에서 끝내는 길이 있어요.",
   },
   rooks: {
     prompt: "차 둘로 외통을 만드세요.",
@@ -140,11 +143,11 @@ const TEXT: Record<
   },
 };
 
-/** 초가 점수로 뒤지는 외통 문제에서 틀렸을 때의 글 */
+/** 두 수 외통에서 첫 수가 외통 모양부터 아닐 때의 글(점수로 뒤지는 묶음) */
 const BEHIND_WRONG = {
   wrong: "그 수로는 두 수 만에 외통할 수 없어요.",
   wrongHint:
-    "한의 궁이 내 궁과 같은 세로줄로 옮겨 빅장을 부를 수 있는지 봐요. 두 궁 사이에 기물을 세우거나, 한의 궁이 옮겨 갈 자리를 지키면서 몰아야 해요.",
+    "한이 어떻게 받아도 다음 수에 외통이 되는 첫 수를 먼저 찾아요. 그다음 한의 궁이 빅장을 부를 수 있는지 봐요.",
 };
 
 /** 끝내기 연습에서 외통하는 길은 지켰지만 같은 판 세 번·200수로 판이 점수로 끝나는 수의 글 */
@@ -153,6 +156,23 @@ const ENDGAME_ENDED = {
   wrongHint:
     "같은 판이 세 번 나오거나 두 편의 수가 200수가 되면 판이 점수로 끝나요. 같은 자리를 오가지 말고 한의 궁이 갈 곳을 줄여요.",
 };
+
+/** 이 수가 틀렸을 때 문제 종류의 글 대신 보일 까닭. 없으면 null */
+function wrongReason(
+  puzzle: JanggiPuzzle,
+  state: JanggiState,
+  move: Move,
+  step: number,
+): WrongText | null {
+  if (puzzle.kind === "endgame")
+    return endgameVerdict(state, move, puzzle.rule) === "ended"
+      ? ENDGAME_ENDED
+      : null;
+  if (puzzle.kind === "facing") return facingWrong(state.board, move);
+  if (puzzle.kind === "mate" && puzzle.behind && step === 0)
+    return mateBehindWrong(state.board, move);
+  return null;
+}
 
 /** 수 세기 낱말 */
 const COUNT: Record<number, string> = { 1: "한", 2: "두", 3: "세" };
@@ -212,8 +232,8 @@ function JanggiPuzzleRun({
   );
   const rule = puzzle.kind === "endgame" ? puzzle.rule : "score";
   const ready = useEndgameReady(endgame, rule);
-  // 끝내기 연습에서 틀린 까닭(판이 점수로 끝나는 수인가). 판정은 늘 judgeMove로 하고, 까닭은 두는 순간 따로 센다
-  const [endedWrong, setEndedWrong] = useState(false);
+  // 틀린 까닭이 종류마다 하나가 아닌 문제의 안내 글. 판정은 늘 judgeMove로 하고, 까닭은 두는 순간 둔 앞 판에서 따로 센다
+  const [why, setWhy] = useState<WrongText | null>(null);
   const run = usePuzzleRun<JanggiState, Move>({
     initial: () => puzzleState(puzzle),
     judge: (state, move, at) => judgeMove(puzzle, state, move, at),
@@ -270,7 +290,9 @@ function JanggiPuzzleRun({
           ? text.prompt
           : "방법대로 이어 두세요."
         : puzzle.kind !== "mate" || puzzle.mateIn === 1
-          ? text.prompt
+          ? puzzle.kind === "facing" && inCheck(state.board, "c")
+            ? `장군을 받았어요. ${text.prompt}`
+            : text.prompt
           : run.step === 0
             ? `${COUNT[puzzle.mateIn]} 수 만에 외통: 첫 수를 두세요.`
             : run.step < puzzle.mateIn - 1
@@ -298,9 +320,7 @@ function JanggiPuzzleRun({
           onSelect={setSelected}
           onMove={(m) => {
             setSelected(null);
-            // 틀림 안내를 고르려고 끝내기 연습은 판정의 까닭을 둔 앞 판에서 센다(둔 뒤에는 앞 판이 없다)
-            if (puzzle.kind === "endgame")
-              setEndedWrong(endgameVerdict(state, m, puzzle.rule) === "ended");
+            setWhy(wrongReason(puzzle, state, m, run.step));
             run.play(m);
           }}
           // 수 보기 뒤에는 매 수 둘 기물과 갈 곳에 초록 고리를 둘러, 한이 받은 뒤에도 둘 수를 보인다
@@ -321,16 +341,8 @@ function JanggiPuzzleRun({
       prompt={prompt}
       waitingText="한이 받는 중…"
       solvedText={text.solved}
-      wrongText={
-        puzzle.kind === "endgame" && endedWrong
-          ? ENDGAME_ENDED.wrong
-          : text.wrong
-      }
-      wrongHint={
-        puzzle.kind === "endgame" && endedWrong
-          ? ENDGAME_ENDED.wrongHint
-          : text.wrongHint
-      }
+      wrongText={why?.wrong ?? text.wrong}
+      wrongHint={why?.wrongHint ?? text.wrongHint}
       shown={run.revealed}
       explain={run.explain}
       canHint={puzzle.kind === "endgame" ? best !== null : run.step === 0}
