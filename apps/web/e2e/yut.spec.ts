@@ -160,6 +160,8 @@ async function finishedYutGames(): Promise<number> {
  * 내 윷 결과에는 튕긴 빠르기도 들어가 기기마다 다르다
  */
 const LONG_GAME = "4개";
+/** 내가 먼저 던지는 판(누가 먼저인지는 씨앗이 정한다). 던지기 하나를 보는 시험이 컴퓨터의 첫 차례를 기다리지 않는다 */
+const MY_THROW_FIRST = "/yut?seed=7";
 
 /** 옵션에서 컴퓨터 단계와 말 수를 고르고 → 나홀로 윷놀이 */
 async function startSolo(page: Page, pieces = "2개") {
@@ -1488,7 +1490,7 @@ for (const [label, prepare] of [
     },
     async ({ page }, info) => {
       await prepare(page);
-      await page.goto("/yut");
+      await page.goto(MY_THROW_FIRST);
       await startSolo(page, LONG_GAME);
       await expect(mat(page)).toHaveAttribute("data-toss", "2d");
       await watchShownResults(page);
@@ -1538,7 +1540,7 @@ test("윷놀이 2D 윷가락: 네 가락 모두 결과 면을 보이는 때(FLAT
 }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await blockWebGL(page);
-  await page.goto("/yut");
+  await page.goto(MY_THROW_FIRST);
   await startSolo(page);
   await expect(mat(page)).toHaveAttribute("data-toss", "2d");
   await untilMyThrow(page);
