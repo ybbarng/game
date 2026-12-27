@@ -1,5 +1,6 @@
 import { longestHotterQuestion } from "../src/galaxy/star-quiz";
 import { GALAXY_LESSONS } from "../src/galaxy/tutorial";
+import { atLeastOne } from "./at-least-one";
 import { useTestSpeed } from "./fast";
 import { bannerPassed } from "./round-banner";
 import {
@@ -491,8 +492,7 @@ test(
     await host.setViewportSize({ width: 568, height: 320 });
     await expect(host.locator("[data-table-mode='short']")).toBeVisible();
     const cardsFit = async (what: string) => {
-      const cards = await host.locator("[data-player]").all();
-      for (const card of cards) {
+      for (const card of await atLeastOne(host.locator("[data-player]"))) {
         const box = await card.boundingBox();
         expect(box?.x, what).toBeGreaterThanOrEqual(0);
         expect((box?.x ?? 0) + (box?.width ?? 0), what).toBeLessThanOrEqual(
@@ -514,7 +514,7 @@ test(
     await cardsFit("이 기기 글꼴");
     if (SAVE_SCREENSHOTS)
       await host.screenshot({ path: info.outputPath("galaxy-low.png") });
-    for (const card of await host.locator("[data-player]").all())
+    for (const card of await atLeastOne(host.locator("[data-player]")))
       await widenText(card);
     await cardsFit("넓은 글꼴");
     if (SAVE_SCREENSHOTS)

@@ -31,6 +31,7 @@ import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { SEAT_LESSON_ID } from "../src/tutorial/seat-lessons";
 import { TWO_LESSON_ID } from "../src/tutorial/two-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
+import { atLeastOne } from "./at-least-one";
 import {
   expect,
   type Locator,
@@ -397,7 +398,7 @@ async function gluedAtAnyWidth(
   if (page.viewportSize()?.width !== WIDE.width)
     await page.setViewportSize(WIDE);
   // 셈식을 묶은 자리는 더 좁은 칸에서도 넘치지 않는다
-  for (const p of await page.locator("main p").all())
+  for (const p of await atLeastOne(page.locator("main p")))
     if (/\d [÷×+−=] \d/.test(await p.innerText()))
       expect(await glueFits(p, what), what).toBeGreaterThan(0);
   // 짧은 셈식은 「8 / ÷ 15」로 갈리지 않는다. 갈리는 폭은 30px쯤 이어지므로 8px씩 바꿔 잰다
@@ -480,7 +481,7 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
     if (step.kind === "explain") {
       if (page.viewportSize()?.width !== WIDE.width)
         await page.setViewportSize(WIDE);
-      for (const p of await page.locator("main p").all())
+      for (const p of await atLeastOne(page.locator("main p")))
         await glueFits(p, what);
     } else {
       await press(page, step.options[step.answer] as string);
