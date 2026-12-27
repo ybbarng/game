@@ -68,6 +68,15 @@ export function changedCommitment(
   return null;
 }
 
+/** 내 약속(`hash`)이 적힌 참가자 자리. 한 번만 적혀 있을 때만 안다 */
+export function guestSeatOf(
+  hash: string,
+  commitments: readonly Commitment[],
+): number | null {
+  const [mine, again] = commitments.filter((c) => c.hash === hash);
+  return mine && !again && mine.seat !== 0 ? mine.seat : null;
+}
+
 /** 시작할 때 사람이 앉지 않은 자리나 같은 자리에 두 번 적힌 약속. 없으면 null */
 export function strayCommitment({
   seats,
