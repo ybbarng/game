@@ -27,18 +27,20 @@ type Sample = { y: number; t: number };
 export function useSwipeUp(enabled: boolean, onSwiped: () => void) {
   /** 끄는 중이면 누른 자리에서 움직인 거리(그림에 쓰는 값), 아니면 null */
   const [drag, setDrag] = useState<number | null>(null);
-  /** 누른 자리, 마우스인지, 마지막으로 본 자리, 최근 SPEED_WINDOW 남짓의 움직임 */
+  /** 짚은 손가락(다른 손가락은 받지 않는다), 누른 자리, 마우스인지, 마지막으로 본 자리, 최근 SPEED_WINDOW 남짓의 움직임 */
   const start = useRef<{
+    id: number;
     y: number;
     mouse: boolean;
     last: Sample;
     trail: Sample[];
   }>(null);
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!enabled || !mainPress(e)) return;
+    if (!enabled || !mainPress(e) || (start.current && !e.isPrimary)) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const at = { y: e.clientY, t: e.timeStamp };
     start.current = {
+      id: e.pointerId,
       y: e.clientY,
       mouse: e.pointerType === "mouse",
       last: at,
@@ -48,7 +50,7 @@ export function useSwipeUp(enabled: boolean, onSwiped: () => void) {
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const s = start.current;
-    if (!s) return;
+    if (s?.id !== e.pointerId) return;
     s.last = { y: e.clientY, t: e.timeStamp };
     s.trail.push(s.last);
     // 창보다 오래된 움직임은 버리되 하나는 남긴다(창 바로 앞 자리부터 잰다)
@@ -62,8 +64,8 @@ export function useSwipeUp(enabled: boolean, onSwiped: () => void) {
   };
   const end = (e: ReactPointerEvent<HTMLElement>) => {
     const s = start.current;
+    if (s?.id !== e.pointerId) return;
     start.current = null;
-    if (!s) return;
     setDrag(null);
     // 뗀 자리: pointerup이면 그 자리, 취소·붙잡기 풀림이면 마지막으로 본 자리
     const released = e.type === "pointerup";
