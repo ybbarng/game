@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ArchiveSource } from "@/review/recorder";
 
+import type { FairLog } from "./fair-log";
 import {
   hostBidsTop,
   playRounds,
@@ -12,6 +13,7 @@ import {
   until,
 } from "./fair-room-fixture";
 import type { AuditResult } from "./guest-room";
+import { fairGameOf } from "./protocol";
 
 const rules = presetRules("standard5");
 
@@ -86,6 +88,11 @@ describe("마이티 암호화방: 한 판 더", () => {
     await host.rematch();
     await until(() => guests.every((g) => g.match !== null && g.gameNo === 2));
     expect(host.match?.current().roundNumber).toBe(1);
+    // 돌아온 참가자에게 다시 보낼 것도 새 게임의 것뿐이다
+    const { fpLog } = host as unknown as { fpLog: FairLog };
+    const games = () => new Set(fpLog.items.map((e) => fairGameOf(e.message)));
+    await until(() => games().has(2));
+    expect(games()).toEqual(new Set([2]));
     host.abandon();
     await until(() => audits.length === 2);
     expect(audits[1]).toEqual({ ok: true });

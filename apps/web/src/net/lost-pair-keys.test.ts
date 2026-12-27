@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import * as hearts from "@/hearts/fair-room-fixture";
 
+import { LOG_PER_DEAL } from "./fair-log";
 import * as mighty from "./fair-room-fixture";
 import type { GuestRoom } from "./guest-room";
 import type { HostRoom, IncidentNotice } from "./host-room";
@@ -59,7 +60,10 @@ const waitingFor = (guest: GuestRoom) =>
   ).coordinator.waitingFor();
 
 /** 마지막 턴 바로 앞 턴에 둘째 참가자가 낸 카드의 열쇠가 첫째 참가자에게만 닿지 않은 채 멈춘 방 */
-async function stuckRoom(table: (typeof TABLES)[number]) {
+async function stuckRoom(
+  table: (typeof TABLES)[number],
+  started: (room: Room) => void = () => {},
+) {
   const room = await table.open();
   const { host, guests, play } = room;
   const [first, second] = guests as [GuestRoom, GuestRoom];
@@ -74,6 +78,7 @@ async function stuckRoom(table: (typeof TABLES)[number]) {
       phaseOf()?.trickIndex === table.last - 1,
   );
   await host.start();
+  started(room);
   await play(() => waitingFor(first).length > 0);
   await mighty.settleDevices(host, guests);
   expect(lost.count()).toBe(1);
@@ -117,3 +122,37 @@ describe.each(TABLES)(
     });
   },
 );
+
+it("하트: 방장이 다시 보내 줄 수 없으면 그 열쇠를 낸 사람만 기다린다고 알린다", async () => {
+  // 둘째 참가자가 이 판에 적어 둘 양을 먼저 채워, 방장이 뒤에 낸 열쇠를 적지 않는다
+  const [, table] = TABLES as [unknown, (typeof TABLES)[number]];
+  const room = await stuckRoom(table, ({ guests }) => {
+    const { transport, seat } = guests[1] as GuestRoom;
+    for (let i = 0; i < LOG_PER_DEAL; i++)
+      transport.send(
+        { t: "fp", k: "ready", deal: 1, from: seat, shown: [i] },
+        "host",
+      );
+  });
+  const { host, guests, clock, first, second, incidents } = room;
+  const shown: { name: string; devices: number[] }[] = [];
+  for (const [name, { fair }] of [
+    ["방장", host],
+    ...guests.map((g, i) => [`손님${i}`, g] as const),
+  ] as [string, { fair: GuestRoom["fair"] }][])
+    fair?.coordinator.keyWait?.onChange((devices) =>
+      shown.push({ name, devices }),
+    );
+  let answers = 0;
+  first.transport.onMessage((m) => {
+    if ((m as { t?: string }).t === "fpRelay") answers++;
+  });
+  for (let i = 1; i <= 3; i++) {
+    clock.advance(KEY_ASK_MS);
+    await mighty.until(() => answers >= i);
+    await mighty.settleDevices(host, guests);
+  }
+  clock.advance(KEY_ASK_MS);
+  expect(shown).toEqual([{ name: "손님0", devices: [second.seat] }]);
+  expect(incidents).toEqual([]);
+});
