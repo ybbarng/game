@@ -660,7 +660,7 @@ export class HostRoom<
       for (const { from, message } of fair) {
         this.logFair(from, message);
         if (REOPENS.has(message.k))
-          table.receive(untagFair(message) as never, from);
+          table.receive(untagFair(message) as never, from, true);
       }
       table.resume(resumed.table as never);
     } else {

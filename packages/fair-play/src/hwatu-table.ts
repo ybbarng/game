@@ -1296,7 +1296,7 @@ export class HwatuHostTable<
     return dummyPreset(this.spec.layout(this.rules, this.seed, round));
   }
 
-  receive(message: FairWire | FairControl, from: number): void {
+  receive(message: FairWire | FairControl, from: number, stored = false): void {
     switch (message.k) {
       case "ready":
         if (message.from === from)
@@ -1311,7 +1311,7 @@ export class HwatuHostTable<
       case "sproof":
       case "cproof":
       case "handover":
-        this.device.receive(message, from);
+        this.device.receive(message, from, false, stored);
         break;
     }
   }

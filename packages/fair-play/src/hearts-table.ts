@@ -809,8 +809,8 @@ export class HeartsHostTable {
     return { ok: true, action };
   }
 
-  receive(message: FairWire, from: number): void {
-    this.device.receive(message, from);
+  receive(message: FairWire, from: number, stored = false): void {
+    this.device.receive(message, from, false, stored);
   }
 
   private wake(): void {

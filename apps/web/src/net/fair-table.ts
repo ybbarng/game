@@ -150,7 +150,8 @@ export interface KitHostTable<State, View, Action, Event> {
   readonly promised?: StepPromise | null;
   snapshot(): unknown;
   resume(saved: unknown): void;
-  receive(message: FairWire, from: number): void;
+  /** 다른 기기의 메시지. `stored`면 새로고침한 방장이 저장해 둔 것이다 */
+  receive(message: FairWire, from: number, stored?: boolean): void;
   /** 방장 물음에 참가자가 답했다(마이티 죽이기·프렌드). 묻지 않는 게임은 없다 */
   answer?(from: number, id: string, have: boolean, slot?: number): void;
 }
