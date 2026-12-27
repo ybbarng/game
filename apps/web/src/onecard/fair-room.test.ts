@@ -15,6 +15,7 @@ import {
   until,
 } from "@/hwatu/fair-room-fixture";
 import { inflateBoards } from "@/net/claim-cheat-fixture";
+import { RACE_GATHER } from "@/net/claim-race";
 import type { AuditResult } from "@/net/guest-room";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
@@ -124,6 +125,8 @@ async function playFair(
   resolvedSeen(guest);
   let shouted = false;
   let lastClaimed = false;
+  /** 마지막 카드를 준비하는 사이에 묶음 창이 닫혔나 */
+  let windowClosed = false;
   while (raw().phase !== "over" && incidents.length === 0) {
     const state = raw();
     // 방장 엔진: 참가자 손패와 더미는 자리 표뿐이다(방장 자기 패도 자리 표로 든다).
@@ -178,16 +181,22 @@ async function playFair(
       acted = match.submit(action).ok;
       // 마지막 카드를 준비하는 사이 묶음 창이 닫혀, 발표한 묶음이 준비 줄에서 마지막 카드 뒤에 선다
       // (판 끝 기록은 그 묶음이 기록에 들어간 뒤에 나가야 한다)
-      if (claimed) clock.advance(150);
+      if (claimed) {
+        clock.advance(RACE_GATHER.maxMs);
+        windowClosed = pendingClaims(host) === 0;
+      }
     } else if (gv?.decision === "turn") {
       const action = firstMove(gv);
       const claimed = beforeLast(gv, action, () => guest.claims?.claim({}));
+      if (claimed)
+        // 청구와 마지막 카드가 함께 방장에게 닿은 때 묶음 창이 닫힌다: 발표가 마지막 카드 뒤 준비 줄에 선다
+        host.transport.onMessage((message: unknown) => {
+          const { t } = message as { t?: string };
+          if (t !== "action" || pendingClaims(host) === 0) return;
+          clock.advance(RACE_GATHER.maxMs);
+          windowClosed = pendingClaims(host) === 0;
+        });
       acted = guest.match?.submit(action).ok ?? false;
-      if (claimed) {
-        // 청구와 마지막 카드가 함께 방장에게 닿은 뒤 묶음 창이 닫힌다: 발표가 마지막 카드 뒤 준비 줄에 선다
-        await until(() => pendingClaims(host) > 0, "청구가 방장에게 닿음");
-        clock.advance(150);
-      }
     }
     // 다음 걸음(엔진 기록이 늘고 참가자 화면이 따라옴, 또는 판 끝)까지. 내지 못했으면(준비 중·카드를 여는 중)
     // 두 화면 중 하나가 바뀔 때까지(바로 다시 내며 맴돌지 않게)
@@ -220,7 +229,7 @@ async function playFair(
     audits,
     state: raw(),
     shouted,
-    lastClaimed,
+    windowClosed,
   };
 }
 
@@ -249,12 +258,12 @@ function resolvedSeen(guest: AnyGuest): number {
 describe("원카드 암호화방", () => {
   // 정직한 판 하나에 마지막 카드 직전 청구(판이 끝나는 걸음과 묶음 창이 겹침)까지 함께 일으킨다
   it("판 도중 뽑기·다시 섞기(새 사슬)·외침 청구·마지막 카드 직전 청구를 거쳐 끝나고, 방장 엔진에는 남의 손패·더미가 자리 표뿐이며 판 끝 검증을 통과한다", async () => {
-    const { host, guest, incidents, audits, state, shouted, lastClaimed } =
+    const { host, guest, incidents, audits, state, shouted, windowClosed } =
       await playFair(undefined, { claimBeforeLast: true });
     expect(incidents).toEqual([]);
     expect(state.phase).toBe("over");
     expect(shouted).toBe(true);
-    expect(lastClaimed).toBe(true);
+    expect(windowClosed).toBe(true);
     expect(
       state.preCalled[1] || state.called[1] || state.finished.length > 0,
     ).toBe(true);

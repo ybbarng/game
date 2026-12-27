@@ -1,6 +1,7 @@
 /** 시험 틀: 여러 판을 하는 암호화방 게임이 둘째 판 도중에 끝나도 참가자의 게임 끝 검증이 통과하는지 본다 */
 import { expect, it } from "vitest";
 
+import { cryptoIdle } from "./crypto-idle-fixture";
 import type { AuditResult, GuestRoom } from "./guest-room";
 import type { HostRoom } from "./host-room";
 import type { MemoryNetwork } from "./transport";
@@ -22,6 +23,7 @@ async function until(condition: () => boolean, what: string): Promise<void> {
     if (Date.now() - start > 50_000)
       throw new Error(`기다리다 시간이 지났다: ${what}`);
     await new Promise((resolve) => setTimeout(resolve, 2));
+    await cryptoIdle();
   }
 }
 
