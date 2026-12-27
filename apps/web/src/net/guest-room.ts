@@ -106,6 +106,7 @@ import {
 import { type SameDevice, sameDevice } from "./same-device";
 import {
   changedCommitment,
+  guestSeatOf,
   holdStart,
   type StartFacts,
   startFactsOf,
@@ -1206,7 +1207,7 @@ export class GuestRoom<
     const facts = this.startFacts;
     if (!facts || (gameNo ?? 0) > facts.gameNo) return null;
     const { mySeat, commitments } = facts;
-    return mySeat ?? commitments.find((c) => c.hash === myHash)?.seat ?? null;
+    return mySeat ?? guestSeatOf(myHash, commitments);
   }
 
   /** 방장과 다른 참가자가 지금 나를 아는 자리 */
@@ -1220,8 +1221,11 @@ export class GuestRoom<
    */
   private seatTold(told: readonly Commitment[]): number | null {
     if (!this.startUnheard || this.startFacts || this.match) return null;
-    const mine = told.filter((c) => c.hash === this.welcomedWith);
-    return mine.length === 1 ? (mine[0]?.seat ?? null) : null;
+    if (this.welcomedWith === null) return null;
+    const seat = guestSeatOf(this.welcomedWith, told);
+    // 대기실 소식이 아직 없으면 소식을 받을 때 자리와 약속을 견준다(`keepStart`)
+    const sat = this.lobby?.seats.find((s) => s.seat === seat);
+    return !this.lobby || sat?.kind === "guest" ? seat : null;
   }
 
   /**
