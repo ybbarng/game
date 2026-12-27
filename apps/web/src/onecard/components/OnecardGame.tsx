@@ -1209,7 +1209,8 @@ export function OnecardGame({
                   style={{
                     zIndex: 10 + i,
                     transform: `translate(${at.x - w / 2}px, ${slot.y - layout.hand.top - h / 2 - lift}px) scale(${at.scale})`,
-                    ...(canPlay ? { touchAction: "none" } : {}),
+                    // 낼 수 없는 카드에서 훑기 시작해도 브라우저가 화면 밀기로 끊지 않게 한다
+                    ...(myTurn ? { touchAction: "none" } : {}),
                     ...(spread === "spreading"
                       ? {
                           transitionDuration: `${SPREAD_MS}ms`,
