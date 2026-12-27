@@ -20,14 +20,14 @@ const groupsOf = (sizes: readonly number[]): CapturedGroup[] =>
 function usedWidth(fit: number, width: number, sizes: readonly number[]) {
   const c = capturedFit(fit, width, groupsOf(sizes));
   return groupsOf(sizes).reduce(
-    (sum, g) =>
+    (sum, g, i) =>
       sum +
       Math.max(
         textWidth(
           c.tight ? g.label.replace(" ", "") : g.label,
           c.tight ? 9 : 10,
         ),
-        c.width + Math.max(0, g.cards - 1) * c.step,
+        c.width + Math.max(0, g.cards - 1) * (c.steps[i] as number),
       ),
     3 * c.gap,
   );
@@ -52,13 +52,18 @@ describe("먹은 패 네 묶음", () => {
     },
   );
 
-  it("넉넉하면 카드를 줄이지 않고 폭의 40%씩 겹쳐 놓는다", () => {
-    expect(capturedFit(286, 20, groupsOf([1, 2, 2, 3]))).toEqual({
-      tight: false,
-      gap: 8,
-      width: 20,
-      step: 8,
-    });
+  it("넉넉하면 카드를 줄이지 않고 겹치지 않게 놓는다", () => {
+    const { steps, ...rest } = capturedFit(286, 20, groupsOf([1, 2, 2, 3]));
+    expect(rest).toEqual({ tight: false, gap: 8, width: 20 });
+    for (const step of steps) expect(step).toBeGreaterThan(20);
+  });
+
+  it("모자라면 겹치되, 이름이 카드보다 넓은 묶음은 이름 아래 남는 폭까지 벌린다", () => {
+    // 피가 많아 고르게 벌리면 3px뿐이라 더 벌릴 폭이 없지만 「열끗2」는 글이 카드보다 넓다
+    const c = capturedFit(129, 20, groupsOf([1, 2, 1, 12]));
+    expect(c.tight).toBe(true);
+    expect(c.steps[3]).toBe(3);
+    expect(c.width + (c.steps[1] as number)).toBeCloseTo(textWidth("열끗2", 9));
   });
 });
 
