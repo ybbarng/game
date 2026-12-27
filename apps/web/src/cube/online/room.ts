@@ -784,12 +784,13 @@ export class CubeRoom {
         transport: t,
         clock: init.clock,
         fingerprint: init.hostFingerprint,
+        host: () => this.hostId,
         ask: (peer, nonce) =>
           t.send({ type: "cube-host-ask", nonce } satisfies RoomMessage, peer),
         onProved: (from) => this.onHostProved(from),
       });
     if (t && init.isHost && init.hostKey)
-      this.answers = new HostAnswers(t, init.hostKey);
+      this.answers = new HostAnswers(init.clock, t, init.hostKey);
     if (t) {
       t.onMessage((raw, from) => {
         if (!this.disposed) this.onMessage(raw, from);
