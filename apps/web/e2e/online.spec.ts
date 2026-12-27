@@ -1,5 +1,6 @@
 import { prepareFast } from "./fast";
 import { hiddenBehindStart, lookAway, startSticks } from "./lobby-start";
+import { playCard, playTogether, ROUND_SETTINGS } from "./online-round";
 import { expect, leaveOnline, type Page, test } from "./test";
 import { brokenWords, renderedLinesAll } from "./word-wrap";
 
@@ -9,15 +10,38 @@ import { brokenWords, renderedLinesAll } from "./word-wrap";
  */
 const prepare = (page: Page) => prepareFast(page);
 
+const roundEnd = (page: Page) =>
+  page.getByRole("heading", { name: /승리|패배/ });
+/** 조커로 부를 무늬 */
+const jokerSuit = (page: Page) =>
+  page.locator("button[title='스페이드']").and(page.locator(".h-12"));
+/** 은어(기본으로 켜짐)면 "그냥 내기"가 "쪼콜 아님"으로 보인다 */
+const noCall = (page: Page) =>
+  page.getByRole("button", { name: /^(그냥 내기|쪼콜 아님)$/ });
+/** 지금 낼 수 있는 카드 */
+const playable = (page: Page) =>
+  page
+    .locator("button[aria-label]:not([disabled]):not([class*='brightness'])")
+    .filter({ hasText: /[0-9AJQK]|JOKER/ });
+
+/** `stepOnce`가 할 일이나 판 끝 표시 */
+const todo = (page: Page) =>
+  roundEnd(page)
+    .or(page.getByRole("button", { name: "포기", exact: true }))
+    .or(noCall(page))
+    .or(jokerSuit(page))
+    .or(page.getByText("낼 카드를 고르세요"));
+
 /** 지금 필요한 단추나 낼 수 있는 카드를 하나 누른다. 판이 끝났으면 true */
 async function stepOnce(page: Page): Promise<boolean> {
-  if (await page.getByRole("heading", { name: /승리|패배/ }).isVisible())
-    return true;
-  // 은어(기본으로 켜짐)면 "그냥 내기"가 "쪼콜 아님"으로 보인다.
-  for (const name of ["포기", "그냥 내기", "쪼콜 아님"]) {
-    const button = page.getByRole("button", { name, exact: true });
+  if (await roundEnd(page).isVisible()) return true;
+  for (const button of [
+    page.getByRole("button", { name: "포기", exact: true }),
+    noCall(page),
+  ]) {
     if (await button.isVisible()) {
       await button.click();
+      await button.waitFor({ state: "hidden" });
       return false;
     }
   }
@@ -40,18 +64,14 @@ async function stepOnce(page: Page): Promise<boolean> {
     await page.getByRole("button", { name: "확정", exact: true }).click();
     return false;
   }
-  const suit = page
-    .locator("button[title='스페이드']")
-    .and(page.locator(".h-12"));
+  const suit = jokerSuit(page);
   if (await suit.isVisible()) {
     await suit.click();
+    await suit.waitFor({ state: "hidden" });
     return false;
   }
-  const card = page
-    .locator("button[aria-label]:not([disabled]):not([class*='brightness'])")
-    .filter({ hasText: /[0-9AJQK]|JOKER/ })
-    .first();
-  if (await card.isVisible()) await card.click({ position: { x: 8, y: 8 } });
+  const card = playable(page).first();
+  if (await card.isVisible()) await playCard(card, noCall(page).or(suit));
   return false;
 }
 
@@ -64,7 +84,7 @@ test("방장이 방을 만들고 친구가 링크로 들어와 한 판을 끝까
   const errors: string[] = [];
   for (const p of [host, guest]) {
     p.on("pageerror", (e) => errors.push(e.message));
-    await prepare(p);
+    await prepareFast(p, ROUND_SETTINGS);
   }
 
   await host.goto("/mighty?net=local");
@@ -96,19 +116,21 @@ test("방장이 방을 만들고 친구가 링크로 들어와 한 판을 끝까
   await expect(guest.getByText("방장").first()).toBeVisible();
 
   let shot = false;
-  for (let i = 0; i < 800; i++) {
-    const [h, g] = [await stepOnce(host), await stepOnce(guest)];
-    if (h && g) break;
-    if (!shot && (await guest.getByText(/턴 · 남은 점수/).isVisible())) {
+  await playTogether([host, guest], todo, async (page) => {
+    if (
+      page === guest &&
+      !shot &&
+      (await guest.getByText(/턴 · 남은 점수/).isVisible())
+    ) {
       await guest.screenshot({
         path: test.info().outputPath("online-2-guest-trick.png"),
       });
       shot = true;
     }
-    await host.waitForTimeout(80);
-  }
-  await expect(host.getByRole("heading", { name: /승리|패배/ })).toBeVisible();
-  await expect(guest.getByRole("heading", { name: /승리|패배/ })).toBeVisible();
+    return stepOnce(page);
+  });
+  await expect(roundEnd(host)).toBeVisible();
+  await expect(roundEnd(guest)).toBeVisible();
   await guest.screenshot({
     path: test.info().outputPath("online-3-guest-result.png"),
   });
