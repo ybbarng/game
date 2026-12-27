@@ -210,14 +210,13 @@ export function facingWrong(board: Board, move: Move): WrongText | null {
     : null;
 }
 
-/** 빅장을 모르면(빅장이 되는 수는 없는 셈) 이 첫 수가 두 수 외통으로 보이나 */
+/** 빅장을 모르면(빅장이 되는 수는 없는 셈) 이 첫 수가 두 수 외통으로 보이나. 두자마자 빅장인 수는 넘기지 않는다 */
 export function looksLikeMateInTwo(board: Board, move: Move): boolean {
   const mated = (b: Board) =>
     inCheck(b, "h") && legalMoves(b, "h", true).length === 0;
   const canMate = (b: Board) =>
     legalMoves(b, "c", true).some((m) => mated(applyMove(b, m)));
   const after = applyMove(board, move);
-  if (kingsFacing(after)) return false;
   const replies = legalMoves(after, "h", true);
   if (replies.length === 0) return inCheck(after, "h");
   return (
