@@ -527,6 +527,7 @@ export class HostRoom<
         secret: g.secret,
         name: this.names.get(seat) ?? "손님",
         ...(g.peerId === null && !g.dropped ? { quit: true as const } : {}),
+        ...(g.bankruptBack ? { bankruptBack: true as const } : {}),
       })),
       kickedTokens: [...this.kickedTokens],
       commitments: this.commitments,
@@ -578,6 +579,7 @@ export class HostRoom<
         commit: g.commit,
         secret: g.secret,
         standInTimer: null,
+        bankruptBack: g.bankruptBack === true,
       });
       this.names.set(g.seat, g.name);
     }

@@ -38,6 +38,8 @@ export interface HostSaved {
     name: string;
     /** 끊긴 것이 아니라 스스로 나갔다 */
     quit?: true;
+    /** 파산하면 제 패를 여는 화면으로 앉았다. 돌아오면 그 화면이 새로 알린 것을 쓴다 */
+    bankruptBack?: true;
   }[];
   kickedTokens: string[];
   commitments: Commitment[];
