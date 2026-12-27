@@ -36,13 +36,13 @@ async function atElection(fair: boolean) {
   /** 철수가 패스하고, 방장이 그것을 기록에 넣을 때까지 */
   const passes = async () => {
     send({ type: "pass" });
-    await until(() =>
-      (host.match?.actionLog() ?? []).some(
-        (e) => e.seat === a.seat && !e.bot && e.action.type === "pass",
-      ),
-    );
+    await until(passed);
   };
-  return { host, sent, send, rejected, passes };
+  const passed = () =>
+    (host.match?.actionLog() ?? []).some(
+      (e) => e.seat === a.seat && !e.bot && e.action.type === "pass",
+    );
+  return { host, send, rejected, passes, passed };
 }
 
 describe.each([
@@ -63,13 +63,20 @@ describe.each([
 });
 
 it("암호화방: 공약 중에 보낸 「죽이기」에 든 카드는 열지 않는다", async () => {
-  const { host, sent, send, rejected, passes } = await atElection(true);
+  const { host, send, rejected, passes, passed } = await atElection(true);
+  // 앞에서 카드를 열기로 했다면 패스를 기록하기 전에 여는 값이 나간다
+  const beforePass: unknown[] = [];
+  const { transport } = host;
+  const pass = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    const { t, k } = message as { t: string; k?: string };
+    if (!passed()) beforePass.push(k ?? t);
+    pass(message, to);
+  };
   send({ type: "kill", card: host.match?.current().hand[0] });
   expect(await rejected()).toEqual(["죽일 차례가 아니에요."]);
-  // 앞에서 카드를 열기로 했다면 패스를 기록하기 전에 여는 값이 나간다
   await passes();
-  const opened = sent.flatMap((m) =>
-    m.t === ("fp" as string) ? [(m as unknown as { k: string }).k] : [],
-  );
-  expect(opened).not.toContain("keys");
+  // 거절이 잡혔으면 그사이 방장이 보낸 것을 빠짐없이 본 것이다
+  expect(beforePass).toContain("rejected");
+  expect(beforePass).not.toContain("keys");
 });
