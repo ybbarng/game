@@ -25,7 +25,7 @@ import { describe, it } from "vitest";
 
 import { materialGain } from "./material-line";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
-import { CHECK_DECOY, SHAPED } from "./shaped-boards";
+import { CHECK_DECOY, ESCAPE_DECOY, SHAPED } from "./shaped-boards";
 import {
   lineDrifts,
   lineEndBalance,
@@ -74,6 +74,12 @@ interface Used {
  * (docs/26 6절 「끌어들이기 묶음 고르기」)
  */
 const CHECK_DECOY_USED: Used = { seeds: [101, 102, 103], boards: 200_000 };
+
+/** 비키면 메이트인 끌어들이기 판 만들기(`ESCAPE_DECOY`, 2026-12-27)의 범위 */
+const ESCAPE_DECOY_USED: Used = {
+  seeds: Array.from({ length: 40 }, (_, i) => 201 + i),
+  boards: 50_000,
+};
 
 /**
  * 체크가 아닌 끌어들이기 판 만들기(`quietDecoyBoard`)의 범위(2026-12-16, docs/26 6절 「체크가 아닌 끌어들이기」): 씨앗 1~110 ×
@@ -200,8 +206,18 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     const t = (process.env.SHAPED_TACTIC ?? "clearance") as Tactic;
     // DECOY_CHECK=1: 앞서 쓴 끌어들이기 판 만들기(체크로 내주기)와 그때 범위로 docs/26의 숫자를 다시 낸다
     const checkDecoy = t === "decoy" && process.env.DECOY_CHECK === "1";
-    const used = checkDecoy ? CHECK_DECOY_USED : USED[t];
-    const make = checkDecoy ? CHECK_DECOY : SHAPED[t];
+    // DECOY_ESCAPE=1: 비키면 메이트인 끌어들이기 판 만들기
+    const escapeDecoy = t === "decoy" && process.env.DECOY_ESCAPE === "1";
+    const used = checkDecoy
+      ? CHECK_DECOY_USED
+      : escapeDecoy
+        ? ESCAPE_DECOY_USED
+        : USED[t];
+    const make = checkDecoy
+      ? CHECK_DECOY
+      : escapeDecoy
+        ? ESCAPE_DECOY
+        : SHAPED[t];
     if (!used || !make) throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
     const seeds =
       process.env.SHAPED_SEEDS && process.env.SHAPED_SEEDS !== "none"

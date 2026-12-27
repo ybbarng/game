@@ -518,7 +518,8 @@ function decoyBoard(rand: Rand, flee = false): Position | null {
   if (!boxKing(board, checked, bk, bait, rand, flee)) return null;
   // 헛체크는 늘 놓아 본다(놓을 수 없으면 없이 둔다). 헛체크가 없는 판은 「흑이 잡을 수밖에 없는 체크」가 정답 하나뿐이라 그 단서가
   // 맞힌다. 헛체크가 없는 판을 버리면 25분에 후보 둘뿐이었다(docs/26 6절 「끌어들이기 묶음 고르기」)
-  const decoy = falseCheck(board, bk, bait, rand);
+  // 비킬 칸을 남긴 판은 그 단서에 걸리지 않아 반만 놓는다(늘 놓으면 전술과 상관없는 기물이 늘고, 늘 빼면 「하나뿐인 체크」가 정답이다)
+  const decoy = flee && rand() < 0.5 ? null : falseCheck(board, bk, bait, rand);
   // 백 킹은 흑이 노리지 않는 칸에(흑 퀸·룩이 판을 넓게 노려 마무리가 아무 칸에 놓으면 백이 체크인 판이 많다)
   const wk = pick(
     rand,
@@ -562,7 +563,8 @@ function refuseMates(
   rand: Rand,
 ): Position | null {
   const works = (p: Position): boolean => {
-    const sac = legalMoves(p).find(
+    const moves = legalMoves(p);
+    const sac = moves.find(
       (m) => m.from === baitFrom && m.to === bait && !m.promotion,
     );
     if (!sac) return false;
@@ -574,15 +576,22 @@ function refuseMates(
       away.length < replies.length &&
       away.every((r) => mateInOne(applyMove(after, r))) &&
       !mateInOne(p) &&
-      shapesOf("decoy", p, sac).length > 0 &&
+      // 끌어들이는 수는 내주는 수 하나뿐이다(더한 기물이 또 하나를 만들면 정답이 둘이다)
+      moves.every((m) => shapesOf("decoy", p, m).length > 0 === (m === sac)) &&
       lureGainProblems(p, sac).length === 0
     );
   };
   const sac = legalMoves(pos).find(
     (m) => m.from === baitFrom && m.to === bait && !m.promotion,
   );
-  // 잡은 뒤 끌려온 기물에서 폰 둘을 얻지 못하면 기물을 더해 볼 것도 없다
-  if (!sac || lureGainProblems(pos, sac).length > 0) return null;
+  if (!sac) return null;
+  // 이미 끌어들이는 수가 여럿인 판은 기물을 더해도 하나로 줄지 않아 버린다(더해 보는 시간의 70%가 이런 판에 들었다)
+  const lures = legalMoves(pos).filter(
+    (m) => shapesOf("decoy", pos, m).length > 0,
+  );
+  if (lures.length !== 1) return null;
+  // 잡은 뒤 끌려온 기물에서 폰 둘을 얻지 못하면 기물을 더해 볼 것도 없다(기물 셈 탐색이라 무거워 뒤에 둔다)
+  if (lureGainProblems(pos, sac).length > 0) return null;
   if (works(pos)) return pos;
   for (let i = 0; i < MATE_TRIES; i++) {
     const kind = pieceKind(rand, pos.board, "w", ["Q", "R", "B", "N", "P"]);
