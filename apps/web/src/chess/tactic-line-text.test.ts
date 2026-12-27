@@ -193,6 +193,19 @@ describe("전술 해설: 주고받은 기물 셈", () => {
     );
   });
 
+  it("끌어들이기에서 흑이 잡지 않아도 메이트가 아니라고 적힌 받기는 메이트라고 하지 않고 잃는 기물을 말한다", () => {
+    const p = TACTICS.find((x) => x.id === "decoy-5") as (typeof TACTICS)[0];
+    const said = explainTactic(
+      puzzleState(p).position,
+      solutionMove(p),
+      "decoy",
+      p.line,
+      { others: [["Nf2", "Bxf2#"]] },
+    );
+    expect(said.at(-1)).toContain("백 비숍(e1)이 흑 나이트(f2)를 잡아요.");
+    expect(said.at(-1)).not.toContain("메이트");
+  });
+
   it("decoy-8: 포크 뒤 흑이 비숍을 하나 더 잡으면, 내준 비숍 둘을 모두 세고 퀸을 잡는 말은 한 번만 한다", () => {
     expect(explain("decoy-8")[2]).toBe(
       "흑이 가장 좋게 받아 퀸(f8)으로 백 비숍(e8)을 잡아도(Qxe8), 백 나이트(e4)가 f6으로 가서(Nf6+) 흑 킹(h5)·퀸(e8)을 함께 노려요(포크). 그 뒤 흑 킹(h5)이 백 비숍(g5)을 잡으면(Kxg5) 백 나이트(f6)가 흑 퀸(e8)을 잡아(Nxe8), 여기까지 백은 비숍 둘을 주고 퀸을 얻어요.",
