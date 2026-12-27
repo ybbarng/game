@@ -143,7 +143,17 @@ export const baitMoves = (board: Board): Move[] =>
       )
     : [];
 
-/** 「빅장, 부를까 피할까」 해설: 점수를 견주고, 부른 까닭이나 막은 까닭을 말한다 */
+/** 내 궁이 옮기면 한의 궁이 다음 수에 따라와 두 궁이 마주 보게 되는 자리 */
+export const chasedSquares = (board: Board): number[] =>
+  legalMoves(board, "c", false)
+    .filter((m) => {
+      if (board[m.from] !== "cK") return false;
+      const after = applyMove(board, m);
+      return facingMoves(after, "h").some((r) => after[r.from] === "hK");
+    })
+    .map((m) => m.to);
+
+/** 「빅장, 부를까 피할까」 해설:점수를 견주고, 부른 까닭이나 막은 까닭을 말한다 */
 export function explainFacing(board: Board, move: Move): string[] {
   const lead = choLead(board);
   const to = ro(pointName(move.to));
@@ -167,7 +177,8 @@ export function explainFacing(board: Board, move: Move): string[] {
     "빅장이 되면 한이 이기니, 내가 불러도 안 되고 한이 부르게 두어도 안 돼요.",
     ...(bait
       ? [
-          `두 궁 사이에는 내 ${pieceName(board, bait.from)} 하나뿐이에요. 장군을 부른 ${obj(pieceName(board, bait.to))} ${ro(pieceName(board, bait.from))} 잡으면 그 자리가 비어 빅장이 돼요. 그래서 ${obj(mover)} ${to} 옮겨 장군을 피해요.`,
+          `두 궁 사이에는 내 ${pieceName(board, bait.from)} 하나뿐이에요. 장군을 부른 ${obj(pieceName(board, bait.to))} ${ro(pieceName(board, bait.from))} 잡으면 그 자리가 비어 빅장이 돼요.`,
+          `장군은 궁으로 피해요. ${ro(names(chasedSquares(board)))} 가면 한의 궁이 따라와 마주 봐요. ${to} 가면 두 궁 사이에 ${subj(pieceName(board, bait.from))} 그대로 있어 빅장이 안 돼요.`,
         ]
       : explainBarred(board, move)),
     "다음에는 한의 기물을 잡아 점수를 뒤집거나 외통을 노려요.",

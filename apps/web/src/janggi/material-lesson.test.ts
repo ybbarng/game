@@ -1,5 +1,11 @@
 // 규칙 배우기 「이 기물로 외통할 수 있나」가 말하는 외통 여부를 승패표 기록(기본 규칙, 한에 궁만)과 견준다.
-import { createJanggiScenario, materialScore } from "@game/janggi-engine";
+import {
+  applyMove,
+  createJanggiScenario,
+  kingsFacing,
+  legalMoves,
+  materialScore,
+} from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
 import { choLead } from "./bikjang";
@@ -18,12 +24,12 @@ const entries = Object.values(
 ).flat();
 
 /** 초에 이 기물이 남았을 때(차례 없이) 초가 외통하는 배치의 비율과 가장 긴 수 */
-function record(kinds: string, rule = "score") {
+function record(kinds: string, rule = "score", hanGuards = 0) {
   const sorted = [...kinds].sort().join("");
   const found = entries.find(
     (e) =>
       e.rule === rule &&
-      e.key.endsWith("/0") &&
+      e.key.endsWith(`/${hanGuards}`) &&
       e.key.slice(0, -2).split("+").sort().join("") === sorted,
   );
   if (!found) throw new Error(`기록에 없는 조합: ${kinds}`);
@@ -53,6 +59,28 @@ describe("「이 기물로 외통할 수 있나」 글", () => {
       });
       expect(choLead(board), kind).toBeGreaterThan(0);
     }
+  });
+
+  it.each(["RC", "RN", "RE", "RP", "PN", "PE", "PP"])(
+    "한에 궁과 사 둘이 남으면 %s로 외통할 수 있는 배치가 절반 넘게 준다",
+    (kinds) => {
+      expect(record(kinds, "score", 2).rate).toBeLessThan(
+        record(kinds).rate / 2,
+      );
+    },
+  );
+
+  it("빅장 금지면 두 궁을 마주 보게 하는 수를 둘 수 없다", () => {
+    const { board } = createJanggiScenario({
+      pieces: { "24": "hK", "61": "cR", "95": "cK" },
+      me: "c",
+    });
+    const facing = (forbidden: boolean) =>
+      legalMoves(board, "c", forbidden).filter((m) =>
+        kingsFacing(applyMove(board, m)),
+      );
+    expect(facing(false).length).toBeGreaterThan(0);
+    expect(facing(true)).toEqual([]);
   });
 
   it("빅장 금지면 차 하나로도 어떤 배치에서든 외통한다", () => {

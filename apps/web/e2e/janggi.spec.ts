@@ -1222,6 +1222,8 @@ test(
     await next(page);
     await page.getByRole("button", { name: "궁을 옮겨 빅장을 부른다" }).click();
     await next(page);
+    await shot("material-forbidden");
+    await next(page);
     await shot("material-next");
     await next(page);
     await expect(page.getByText("단원 완료!")).toBeVisible();

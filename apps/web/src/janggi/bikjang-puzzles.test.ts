@@ -8,12 +8,14 @@ import {
   HAN_BONUS,
   inCheck,
   isCheckmate,
+  type Kind,
   kingOf,
   kingsFacing,
   legalMoves,
   type Move,
   mateInOneMoves,
   materialScore,
+  PIECE_VALUE,
   pointAt,
   pointName,
   step,
@@ -164,6 +166,50 @@ describe("「빅장, 부를까 피할까」", () => {
         expect(lines.at(-1)).toBe(
           "다음에는 한의 기물을 잡아 점수를 뒤집거나 외통을 노려요.",
         );
+    },
+  );
+
+  it("장군을 궁으로 피하는 판의 해설은 한의 궁이 따라오는 자리와 사이에 내 기물이 남는 자리를 엔진과 같게 가른다", () => {
+    const { p, board, answer } = rowOf(facing, "facing-14");
+    const kingMoves = legalMoves(board, "c", false).filter(
+      (m) => board[m.from] === "cK",
+    );
+    const chased = kingMoves.filter((m) =>
+      hanWinsByFacing(applyMove(board, m)),
+    );
+    expect(chased.map(name)).toEqual(
+      kingMoves.map(name).filter((m) => m !== p.solution),
+    );
+    expect(between(applyMove(board, answer))).toEqual(["cN"]);
+    const squares = chased.map((m) => pointName(m.to)).sort();
+    expect(explainSolved(p, board, answer)).toContain(
+      `장군은 궁으로 피해요. ${squares.join("·")}로 가면 한의 궁이 따라와 마주 봐요. 94로 가면 두 궁 사이에 마가 그대로 있어 빅장이 안 돼요.`,
+    );
+  });
+
+  it.each([
+    ["기물 수", (kinds: Kind[]) => kinds.length],
+    [
+      "졸을 뺀 기물 수",
+      (kinds: Kind[]) => kinds.filter((k) => k !== "P").length,
+    ],
+    [
+      "가장 비싼 기물",
+      (kinds: Kind[]) => Math.max(0, ...kinds.map((k) => PIECE_VALUE[k])),
+    ],
+  ])(
+    "지름길: 점수를 세지 않고 %s로 앞선 편을 찍으면 3분의 2 넘게 맞히지 못한다(같으면 반)",
+    (_cue, cue) => {
+      const kinds = (board: Board, side: "c" | "h") =>
+        board
+          .filter((piece) => piece[0] === side && piece[1] !== "K")
+          .map((piece) => piece[1] as Kind);
+      const right = facing.map(({ board }) => {
+        const guess = cue(kinds(board, "c")) - cue(kinds(board, "h"));
+        return guess === 0 ? 0.5 : Number(guess > 0 === choLead(board) > 0);
+      });
+      const total = right.reduce((a, b) => a + b, 0);
+      expect(total / facing.length).toBeLessThanOrEqual(2 / 3);
     },
   );
 
