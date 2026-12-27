@@ -89,6 +89,7 @@ import {
   tagGame,
   untagFair,
 } from "./protocol";
+import { packRoundLog, unpackRoundLog } from "./saved-round-log";
 import {
   connectionFingerprints,
   isPrint,
@@ -495,8 +496,14 @@ export class HostRoom<
   private writeStore(): void {
     const store = this.store;
     if (!store || !this.identityJwk) return;
-    for (const deal of this.dirtyDeals)
-      store.saveFair(deal, this.keptFair.get(deal) ?? []);
+    const gameLog = this.match?.actionLog() ?? [];
+    for (const deal of this.dirtyDeals) {
+      const kept = this.keptFair.get(deal) ?? [];
+      store.saveFair(
+        deal,
+        kept.map((item) => packRoundLog(item, gameLog)),
+      );
+    }
     this.dirtyDeals.clear();
     const endings = packEndings(
       [...this.guests].flatMap(([seat, { ending }]) =>
@@ -634,7 +641,8 @@ export class HostRoom<
       this.match = match;
       const table = this.fair as NonNullable<typeof this.fair>;
       // 오간 메시지를 내 기기에 다시 넣는다(내 섞기를 다시 계산하지 않게).
-      for (const { from, message } of fair) {
+      for (const item of fair) {
+        const { from, message } = unpackRoundLog(item, resume.log);
         this.fpLog.keep(from, message);
         if (REOPENS.has(message.k))
           table.receive(untagFair(message) as never, from, true);
