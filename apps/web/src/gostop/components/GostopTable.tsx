@@ -91,6 +91,7 @@ import { gostopRoom } from "../online";
 import { ppukText } from "../ppuk";
 import { GOSTOP_LEVELS, useGostopSettings } from "../settings";
 import { useGostop } from "../store";
+import { Prompt } from "./Prompt";
 
 /** 이름 고르기: 온라인은 방 이름, 혼자 하기는 나·컴퓨터 이름 */
 export function useSeatName(me: number): (seat: number) => string {
@@ -276,46 +277,6 @@ function SettlementBox({
         })}
       </ul>
     </section>
-  );
-}
-
-/**
- * 물음 창(고·스톱, 고르기, 흔들기·폭탄). 가운데 판부터 아래(`top`부터 `height`)만 덮는다: 답을 정하는 동안에도 상대 자리 판을
- * 눌러 먹은 패를 펼쳐 볼 수 있고(`HwatuCapturedOpen`은 이 위에 뜬다), 그 자리를 누르다가 답 단추를 누를 일이 없다
- */
-function Prompt({
-  label,
-  top,
-  height,
-  children,
-}: {
-  label: string;
-  top: number;
-  height: number;
-  children: React.ReactNode;
-}) {
-  // 눕힌 휴대폰은 자리가 낮아 창을 넓고 낮게 둔다
-  const low = height < 240;
-  return (
-    <div
-      className={cn(
-        "absolute inset-x-0 z-[240] flex justify-center overflow-y-auto bg-[linear-gradient(transparent,rgb(0_0_0/0.5)_24px)]",
-        low ? "p-1.5" : "p-4",
-      )}
-      style={{ top, height }}
-    >
-      <div
-        role="dialog"
-        aria-label={label}
-        data-low={low || undefined}
-        className={cn(
-          "group pop-in wrap-anywhere m-auto flex w-full flex-col items-center break-keep rounded-2xl border border-amber-300/50 bg-[#0a3622] text-center shadow-2xl",
-          low ? "max-w-lg gap-1.5 p-2.5" : "max-w-xs gap-3 p-4",
-        )}
-      >
-        {children}
-      </div>
-    </div>
   );
 }
 
@@ -865,7 +826,8 @@ export function GostopTable({
       )}
 
       {d?.kind === "choose" && (
-        <Prompt label="먹을 카드 고르기" {...asked}>
+        // 낸 카드로 고르고 바로 뒤집은 카드로 또 고를 수 있다. 창을 새로 띄워 앞 창을 누르던 손가락이 다음 답을 고르지 않게 한다
+        <Prompt key={d.options.join()} label="먹을 카드 고르기" {...asked}>
           <p className="text-sm">
             같은 달이 바닥에 둘 있어요. 어느 카드를 먹을까요?
           </p>

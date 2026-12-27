@@ -114,6 +114,24 @@ describe("고스톱 화면: 보낸 행동의 결과를 기다리는 동안", () 
     expect(shakeDialog()).not.toBeNull();
   });
 
+  it("먹을 카드를 고르자마자 뒤집은 카드로 또 고르게 되면 창을 새로 띄운다(뜬 뒤 잠깐 누름을 받지 않는다)", () => {
+    const choose = (options: string[], source: "hand" | "flip", seq: number) =>
+      useGostop.setState({
+        view: {
+          ...shakeScene(),
+          decision: { kind: "choose", options, source },
+        },
+        seq,
+      });
+    const dialog = () =>
+      screen.getByRole("dialog", { name: "먹을 카드 고르기" });
+    choose(["09a", "09r"], "hand", 1);
+    render(<GostopTable onExit={() => {}} />);
+    const first = dialog();
+    act(() => choose(["10a", "10r"], "flip", 2));
+    expect(dialog()).not.toBe(first);
+  });
+
   it("행동이 거절되어 보내지지 않으면(ok: false) 잠그지 않는다", () => {
     submit.mockReturnValue({ ok: false, error: "잠깐만요" });
     render(<GostopTable onExit={() => {}} />);

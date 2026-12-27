@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hwatuLayout } from "../table-layout";
+import { type HwatuLayout, hwatuLayout } from "../table-layout";
 import {
   HwatuCapturedButton,
   HwatuCapturedOpen,
@@ -26,11 +26,13 @@ function Board({
   started = false,
   asking = false,
   captured,
+  layout = LAYOUT,
 }: {
   scene: number;
   started?: boolean;
   asking?: boolean;
   captured: string[][];
+  layout?: HwatuLayout;
 }) {
   const opened = useOpenedSeat(scene, started);
   return (
@@ -49,7 +51,7 @@ function Board({
         seats={[1, 2, 0]}
         captured={captured}
         name={(seat) => NAMES[seat] as string}
-        layout={LAYOUT}
+        layout={layout}
         piCount="cards"
         asking={asking}
       />
@@ -150,20 +152,24 @@ describe("먹은 패 펼치기", () => {
 
 describe("끊긴 사람을 기다리는 알림이 떠 있을 때", () => {
   let resized: () => void = () => {};
-  /** 알림의 높이를 바꾼다(jsdom은 크기를 재지 않는다) */
-  const notice = (height: number) => {
+  /** 알림의 높이를 정한다(jsdom은 크기를 재지 않는다) */
+  const setHeight = (height: number) => {
     const el = document.querySelector("[data-hwatu-notes]") as HTMLElement;
     Object.defineProperty(el, "offsetHeight", {
       value: height,
       configurable: true,
     });
+  };
+  /** 알림의 높이가 바뀌었다고 알린다 */
+  const notice = (height: number) => {
+    setHeight(height);
     act(() => resized());
   };
   const top = () => Number.parseFloat(panel()?.style.top ?? "NaN");
 
-  const draw = (asking: boolean) => (
+  const draw = (asking: boolean, layout = LAYOUT) => (
     <>
-      <Board scene={1} captured={FIRST} asking={asking} />
+      <Board scene={1} captured={FIRST} asking={asking} layout={layout} />
       <div data-hwatu-notes />
     </>
   );
@@ -196,6 +202,25 @@ describe("끊긴 사람을 기다리는 알림이 떠 있을 때", () => {
     expect(top()).toBe(plain);
   });
 
+  it("펼친 채 화면을 돌리면 돌린 화면의 알림 높이로 다시 잰다", () => {
+    const turned = hwatuLayout(844, 390, 3, 7);
+    const { rerender } = render(draw(false));
+    rerender(draw(false, turned));
+    press("내 먹은 패 펼치기");
+    notice(46);
+    const low = top();
+    press("먹은 패 접기");
+
+    rerender(draw(false));
+    notice(124);
+    press("내 먹은 패 펼치기");
+    expect(top()).toBeGreaterThan(low);
+    // 눕히면 알림이 한 줄로 줄어든다. 크기가 바뀐 알림(`resized`)은 화면을 새로 놓은 뒤에 온다
+    setHeight(46);
+    rerender(draw(false, turned));
+    expect(top()).toBe(low);
+  });
+
   it("판에 걸친 채로 판에서 답을 정할 때가 오면 접고, 다시 펼치면 이름을 바꿔 봐도 그대로 둔다", () => {
     const { rerender } = render(draw(false));
     notice(124);
@@ -206,6 +231,26 @@ describe("끊긴 사람을 기다리는 알림이 떠 있을 때", () => {
     press("내 먹은 패 펼치기");
     press("하늘빛");
     expect(cards()).toEqual(["02a", "02r"]);
+  });
+
+  it("답을 정하다가 화면을 돌려도, 다시 잰 알림 아래에서 판에 걸치지 않으면 펼친 채로 둔다", () => {
+    const { rerender } = render(draw(true));
+    notice(40);
+    press("내 먹은 패 펼치기");
+    // 눕힌 화면에서는 40이면 판에 걸치고 28이면 걸치지 않는다
+    setHeight(28);
+    rerender(draw(true, hwatuLayout(844, 390, 3, 7)));
+    expect(panel()).not.toBeNull();
+  });
+
+  it("답을 정하는 동안에는 물음 창(z-[240])보다 위에 있어, 다시 펼쳐도 이름과 ✕가 가리지 않는다", () => {
+    const { rerender } = render(draw(false));
+    press("내 먹은 패 펼치기");
+    const layer = () =>
+      Number(panel()?.className.match(/\bz-\[?(\d+)/)?.[1] ?? 0);
+    expect(layer()).toBeLessThan(240);
+    rerender(draw(true));
+    expect(layer()).toBeGreaterThan(240);
   });
 
   it("답을 정하는 도중에 알림이 떠 판에 걸치게 돼도 접는다", () => {

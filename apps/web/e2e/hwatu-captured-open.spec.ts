@@ -1,7 +1,7 @@
 import { prepareFast, TEST_SPEED } from "./fast";
 import { openScene, type Scene } from "./hwatu-scene";
 import { resizeTable } from "./resize";
-import { expect, type Page, test } from "./test";
+import { expect, holdClock, type Page, test } from "./test";
 import { widenText } from "./word-wrap";
 
 /*
@@ -196,6 +196,32 @@ for (const { ask, scene, answers, play } of [
       await expect(prompt).toHaveCount(0);
     },
   );
+
+test("고스톱: 손패를 거듭 누르던 손가락이 막 뜬 물음 창의 답을 누르지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.clock.install();
+  await open(page, "gostop", 3, { seed: 4397, moves: 14 });
+  // 눕힌 휴대폰에서는 답 단추가 손패 위에 뜬다
+  await resizeTable(page, 568, 320);
+  const card = page.locator('[aria-label="내 손패"] [data-card="02p"]');
+  await card.click();
+  // 답을 받지 않는 짧은 동안을 놓치지 않게 시계를 멈추고 낸다
+  await holdClock(page);
+  await card.click();
+  const prompt = page.getByRole("dialog", { name: "흔들기·폭탄" });
+  const answer = prompt.getByRole("button", { name: "폭탄" });
+  const at = await answer.boundingBox();
+  if (!at) throw new Error("답 단추가 보이지 않는다");
+  const press = () =>
+    page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await press();
+  await expect(prompt).toBeVisible();
+  await page.clock.fastForward(500);
+  await expect(answer).toHaveCSS("pointer-events", "auto");
+  await press();
+  await expect(prompt).toHaveCount(0);
+});
 
 test("민화투: 펼친 먹은 패는 키보드로 여닫고, 판이 진행돼도 열린 채 새로 먹은 패를 더해 보인다", {
   tag: "@only-desktop",
