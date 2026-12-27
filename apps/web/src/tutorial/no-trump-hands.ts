@@ -17,6 +17,8 @@ export const BID_HANDS = {
   flatFour: hand("D", "H9 SA H2 DK S7 CA DA C2 D8 DQ"),
   /** 한 무늬가 여섯 장이고 A·K·조커가 `flatFour`처럼 네 장 */
   long: hand("D", "SA C9 DK D3 HA DA D10 D8 H7 D6"),
+  /** 한 무늬가 여섯 장(A·K)이고, 선을 되찾아 올 카드는 다른 무늬의 A 한 장뿐 */
+  longOne: hand("D", "D7 H3 S8 DA DK DQ DJ H7 CA D9"),
   /** 마이티·조커·기루다 A를 모두 쥐고 기루다가 여섯 장 */
   alone: hand("C", "CQ JK C8 C6 C3 SA S9 CA C10 H2"),
 } as const satisfies Record<string, { kiruda: Suit; cards: Card[] }>;

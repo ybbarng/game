@@ -806,7 +806,7 @@ describe("무엇을 부를까", () => {
   );
 
   it("뚜렷하지 않은 패와, 비슷한 패의 평균이 뚜렷하지 않은 패는 문제로 내지 않는다", () => {
-    expect(BIDS.map(([id]) => id)).toEqual(["flat", "long"]);
+    expect(BIDS.map(([id]) => id)).toEqual(["flat", "longOne"]);
     // 노프렌드로 할지 묻는 문제가 없는 까닭
     expect(richerSide(HANDS_A.hands.alone, HANDS_B.hands.alone)).toBeNull();
     const { cards, kiruda } = BID_HANDS.alone;
@@ -821,6 +821,8 @@ describe("무엇을 부를까", () => {
     expect(
       richerSide(HANDS_A.nearby.flatSome, HANDS_B.nearby.flatSome),
     ).toBeNull();
+    // 되찾아 올 카드가 둘인 긴 무늬 패(long)를 내지 않는 까닭도 같다
+    expect(richerSide(A.pairs.longBack, B.pairs.longBack)).toBeNull();
   });
 
   it("두 문제는 붙어 있지 않고, 바로 앞 설명이 답을 말하지 않는다", () => {
@@ -835,14 +837,14 @@ describe("무엇을 부를까", () => {
     const shape = (id: BidHandId) => shapeOf(BID_HANDS[id].cards);
     expect(shape("flat").length).toBe(3);
     expect(shape("flat").high).toBe(5);
-    expect(shape("long")).toMatchObject({
+    expect(shape("longOne")).toMatchObject({
       suit: "D",
       length: 6,
       topped: true,
-      back: 2,
+      back: 1,
     });
-    // 두 조건이 겹쳐 뚜렷하지 않다고 말한 자리가 아니다
-    expect(shape("long").high).toBeLessThan(5);
+    // 풀이가 말하는 되찾아 올 카드 한 장
+    expect(BID_HANDS.longOne.cards).toContain("CA");
     expect(shape("alone")).toMatchObject({
       suit: BID_HANDS.alone.kiruda,
       length: 6,
