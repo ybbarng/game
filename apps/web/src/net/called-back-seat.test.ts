@@ -138,7 +138,7 @@ it("방장이 대기실 소식보다 시작을 먼저 알려도 앞 게임은 �
   const room = await openRoom({ fair: true });
   const first = await firstGame(room, "두는 중", true);
   await emptySeatOne(room, first.other);
-  // 2026-12-24 앞의 화면을 켜 둔 방장
+  // 예전 화면(2026-12-24 앞)이 남긴 앞 게임의 끝을, 새로고침한 방장이 남긴 차례 그대로 보낸다
   const { transport } = room.host;
   const send = transport.send.bind(transport);
   let lobby: (() => void) | null = null;
@@ -159,6 +159,8 @@ it("방장이 대기실 소식보다 시작을 먼저 알려도 앞 게임은 �
   await until(() => heard.length > 0);
   expect(started).toBe(true);
   expect(heard).toEqual([{ ok: true, unchecked: expect.any(String) }]);
+  await until(() => late.gameNo === 3);
+  expect(late.seat).toBe(1);
 });
 
 it("다시 앉으며 확인한 앞 게임의 결과를 방장과 다른 참가자도 듣는다", async () => {
