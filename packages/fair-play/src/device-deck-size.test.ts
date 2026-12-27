@@ -14,6 +14,15 @@ const lengthened = (message: Chain): Chain => ({
   deck: [...message.deck, ...Array(200).fill(message.deck[0] as string)],
 });
 
+const shortened = (message: Chain): Chain => ({
+  ...message,
+  deck: message.deck.slice(1),
+});
+const oneMore = (message: Chain): Chain => ({
+  ...message,
+  deck: [...message.deck, message.deck[0] as string],
+});
+
 it.each(["shuffle", "relock"])(
   "1번이 직접 보낸 섞은 덱(%s)이 너무 길면 받은 두 사람이 1번만 짚는다",
   async (stage) => {
@@ -26,6 +35,27 @@ it.each(["shuffle", "relock"])(
       [0, LONG, 1],
       [2, LONG, 1],
     ]);
+    expect(named(found)).toEqual([1]);
+  },
+);
+
+it.each([
+  ["처음 섞기에서 한 장 짧으면", "shuffle", shortened],
+  ["다시 나누기에서 한 장 길면", "poolShuffle", oneMore],
+])(
+  "1번이 직접 보낸 섞은 덱이 %s 받은 두 사람이 1번만 짚는다",
+  async (_, stage, changed) => {
+    const { devices, found, begin, settle } = room((m, from) =>
+      from === 1 && m.k === "chain" && isChain(m, stage) ? changed(m) : m,
+    );
+    begin();
+    await settle();
+    if (stage === "poolShuffle") {
+      for (const d of devices) d.reshuffle(1, [0, 4, 6]);
+      await settle();
+    }
+    const naming = found.filter(([, , culprit]) => culprit !== null);
+    expect(new Set(naming.map(([device]) => device))).toEqual(new Set([0, 2]));
     expect(named(found)).toEqual([1]);
   },
 );
