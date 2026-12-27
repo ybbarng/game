@@ -1,7 +1,7 @@
 import { onecardDealId, onecardReshuffleMessage } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
-import { fairDealOf } from "./host-room";
+import { fairDealOf } from "./fair-log";
 import type { FairMessage } from "./protocol";
 
 /** 방장이 자기 멘탈 포커 메시지를 판별로 남길 때(새로고침 뒤 다시 보내기) 쓰는 판 번호 */
