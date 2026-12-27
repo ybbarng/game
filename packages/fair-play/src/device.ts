@@ -172,6 +172,12 @@ export interface DeviceEvents {
   cards: (deal: number, cards: ReadonlyMap<number, Card>) => void;
   /** 새 자리들이 생겼다(처음 나누기·다시 나누기). 첫 자리 번호와 수 */
   slots: (deal: number, base: number, count: number) => void;
+  /**
+   * `from`이 직접 보낸 섞은 덱, 모두에게 낸 열쇠, 바꾸기 증명을 받아 쓴다. 방장이 전해 준 것과 내게만 넘긴 열쇠는 알리지
+   * 않는다. 덱은 차례마다, 증명은 기기마다 하나이고 열쇠는 자리마다 알린다. 아는 칸만 정해진 표기로 옮기며, 열쇠에 딸린
+   * 증명은 싣지 않는다
+   */
+  used: (from: number, message: UsedWire) => void;
   /** 누가 열쇠를 공개했다 */
   keys: (deal: number, from: number, slots: number[]) => void;
   /**
@@ -277,6 +283,8 @@ interface DealCtx {
 
 /** 섞기 사슬에서 한 기기가 계산해 보낸 결과 */
 export type ChainWire = Extract<FairWire, { k: "chain" }>;
+/** 카드를 다시 여는 데 드는 메시지 */
+export type UsedWire = Extract<FairWire, { k: "chain" | "keys" | "cproof" }>;
 
 /** 공개된 열쇠 몇 개와 그 증명. `sender`는 메시지를 보낸 기기(넘겨받은 열쇠를 대신 공개하면 `device`와 다르다) */
 interface ProofRecord {
@@ -440,6 +448,7 @@ export class FairDevice {
   } = {
     cards: new Set(),
     slots: new Set(),
+    used: new Set(),
     keys: new Set(),
     problem: new Set(),
     persist: new Set(),
@@ -907,6 +916,29 @@ export class FairDevice {
     if (source === TOLD) ctx.told.add(id);
     if (source === STAND_IN) ctx.standIns.add(id);
     ctx.ledger.publish(slot, of, key);
+  }
+
+  /** 모두에게 낸 열쇠를 장부에 올리고, 방장이 전해 준 것이 아니면 받아 썼다고 알린다 */
+  private use(
+    ctx: DealCtx,
+    slot: number,
+    of: number,
+    key: bigint,
+    source: number,
+  ): void {
+    this.publish(ctx, slot, of, key, source);
+    const from = source === STAND_IN ? this.passedTo(ctx.id, slot)?.to : of;
+    if (source === TOLD || from === undefined) return;
+    this.emit("used", from, {
+      t: "fp",
+      k: "keys",
+      deal: ctx.id,
+      from,
+      ...(of === from ? {} : { of }),
+      reason: "play",
+      // 군의 크기만큼 더한 값도 카드를 연다.
+      keys: [[slot, (key % this.g.q).toString(16)]],
+    });
   }
 
   /** 넘겨받은 자리(하트). 낼 때 넘겨준 사람 열쇠도 함께 공개한다 */
@@ -1468,13 +1500,22 @@ export class FairDevice {
     from: number,
     told: boolean,
   ): void {
-    if (told && ctx.cproofs.has(from)) return;
     const { round, stage } = CONVERT_PROOF_STAGE;
     const id = proofId(round, stage, from);
-    // 문제가 생겼을 때만 확인하므로, 본인이 직접 낸 것이 오면 그것을 쓴다.
+    // 문제가 생겼을 때만 확인하므로, 전해 받은 것이 있어도 본인이 직접 낸 것이 오면 그것을 쓴다. 본인의 것은 처음 것을 쓴다.
+    if (ctx.cproofs.has(from) && (told || !ctx.toldProofs.has(id))) return;
     if (told) ctx.toldProofs.add(id);
     else ctx.toldProofs.delete(id);
     ctx.cproofs.set(from, proof);
+    const read = told ? null : readKeyProof(proof);
+    if (read)
+      this.emit("used", from, {
+        t: "fp",
+        k: "cproof",
+        deal: ctx.id,
+        from,
+        proof: read,
+      });
   }
 
   private async onChain(
@@ -1521,20 +1562,8 @@ export class FairDevice {
     }
     // 새로고침한 적이 없으면 내가 섞은 덱은 모두 내가 안다.
     if (told && from === this.id && this.ownDecksKnown) return;
-    // 방장에게는 닿았어도 다른 참가자는 받지 못했을 수 있다. 여기서 받아 적으면 내 차례가 지나 `advance`가 다시 보내지 않는다.
-    if (mine) this.send(message);
-    if (told) ctx.toldChains.add(key);
-    try {
-      ctx.chains.set(
-        key,
-        message.deck.map((h) => BigInt(`0x${h}`)),
-      );
-      if (typeof message.v === "string" && !isShuffleStage(message.stage))
-        ctx.commitments.set(
-          commitmentKey(message.round, message.stage, message.index),
-          BigInt(`0x${message.v}`),
-        );
-    } catch {
+    const read = this.readChain(message);
+    if (!read) {
       this.emit(
         "problem",
         ctx.id,
@@ -1542,6 +1571,31 @@ export class FairDevice {
         told ? null : from,
       );
       return;
+    }
+    // 방장에게는 닿았어도 다른 참가자는 받지 못했을 수 있다. 여기서 받아 적으면 내 차례가 지나 `advance`가 다시 보내지 않는다.
+    if (mine) this.send(message);
+    if (told) ctx.toldChains.add(key);
+    const { deck, v } = read;
+    ctx.chains.set(key, deck);
+    if (v !== undefined && !isShuffleStage(message.stage))
+      ctx.commitments.set(
+        commitmentKey(message.round, message.stage, message.index),
+        v,
+      );
+    if (!told) {
+      const { round, stage, nc, in: print } = message;
+      this.emit("used", from, {
+        t: "fp",
+        k: "chain",
+        deal: ctx.id,
+        round,
+        stage,
+        index: ctx.devices.indexOf(from),
+        deck: deck.map((card) => card.toString(16)),
+        ...(v !== undefined ? { v: v.toString(16) } : {}),
+        ...(nc !== undefined ? { nc } : {}),
+        ...(print !== undefined ? { in: print } : {}),
+      });
     }
     if (isShuffleStage(message.stage)) {
       const state = this.shuffleState(ctx, message.round, message.stage);
@@ -1560,6 +1614,25 @@ export class FairDevice {
     await this.compareInputs(ctx, key);
     this.retryShuffleProofs(ctx, key);
     await this.advance(ctx);
+  }
+
+  /**
+   * 섞은 덱의 카드와 V를 수로 읽는다. 16진수가 아니거나 이 군의 원소보다 크면 null. 함께 온 해시는 글로 견주므로, 원소보다
+   * 길지 않은지만 본다
+   */
+  private readChain({ deck, v, nc, in: print }: ChainWire) {
+    const { bits } = this.g;
+    const hashes = [nc, print].filter((h) => h !== undefined);
+    if (!hashes.every((h) => isGroupHex(h) && h.length <= bits / 4))
+      return null;
+    const values: bigint[] = [];
+    for (const hex of v === undefined ? deck : [...deck, v]) {
+      if (typeof hex !== "string" || !/^[0-9a-f]+$/i.test(hex)) return null;
+      const value = BigInt(`0x${hex}`);
+      if (value >> BigInt(bits)) return null;
+      values.push(value);
+    }
+    return { deck: values.slice(0, deck.length), v: values[deck.length] };
   }
 
   /** 섞은 덱과 함께 온 지문을 적는다 */
@@ -1907,7 +1980,7 @@ export class FairDevice {
         held.push(slot);
         continue;
       }
-      this.publish(ctx, slot, of, key, source);
+      this.use(ctx, slot, of, key, source);
       slots.push(slot);
     }
     for (const rec of records) this.record(ctx, rec);
@@ -1979,7 +2052,7 @@ export class FairDevice {
       known !== key &&
       this.heardFrom(ctx, `${slot}:${of}`) === OWN;
     ctx.held.delete(slot);
-    this.publish(ctx, slot, of, key, source);
+    this.use(ctx, slot, of, key, source);
     if (!rec) return;
     this.record(ctx, rec);
     if (differs)
@@ -2068,7 +2141,7 @@ export class FairDevice {
         return;
       }
     }
-    this.publish(ctx, slot, of, key, source);
+    this.use(ctx, slot, of, key, source);
     if (rec) this.record(ctx, rec);
     if (
       proven &&
