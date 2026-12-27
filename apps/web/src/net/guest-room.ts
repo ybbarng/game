@@ -2644,7 +2644,7 @@ export class GuestRoom<
     { view, events }: Snapshot<View, Event>,
     queued: QueuedScreen,
   ): void {
-    queued.step = fair.hostSteps.at + (queued.resync ? 0 : 1);
+    queued.step = fair.hostSteps.shownAt(queued.resync);
     fair.snapshot(view, events, queued.resync);
   }
 

@@ -1418,7 +1418,7 @@ export class HwatuGuestSeat<
     refuse: (reason) => this.refuseEnd(reason),
     hostPromises: () => this.options.hostPromises(),
     stuckOnOldHost: (stuck) => this.coordinator.keyWait.stuckOnOldHost(stuck),
-    promised: (round) => this.releases.promised(round),
+    promised: (round, asked) => this.releases.promised(round, asked),
     sentByMe: (action) => this.options.sentByMe(action),
     seat: () => this.seat,
   });
@@ -1451,6 +1451,8 @@ export class HwatuGuestSeat<
       sentByMe: (action: unknown) => boolean;
       /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다. 안내에만 쓴다 */
       hostPromises: () => boolean;
+      /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+      hostLink?: () => string | null;
       /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
       onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -1466,6 +1468,7 @@ export class HwatuGuestSeat<
       options.released,
       () => options.onRelease?.(),
       0,
+      options.hostLink,
     );
     this.device = new FairDevice({
       id: options.seat,
@@ -1563,6 +1566,7 @@ export class HwatuGuestSeat<
   history(items: readonly { events: Event[] }[]): void {
     this.start();
     for (const item of this.hostSteps.past(items)) this.noteEvents(item.events);
+    this.releases.returned(this.hostSteps.standing);
   }
 
   private noteEvents(events: readonly Event[]): void {
@@ -1624,7 +1628,7 @@ export class HwatuGuestSeat<
   }
 
   snapshot(view: View, events: Event[], resync = false): void {
-    const back = this.releases.receive(view);
+    const back = this.releases.receive(view, this.hostSteps.shownAt(resync));
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
     this.screens++;

@@ -1,5 +1,5 @@
 import { createRng } from "@game/core";
-import type { FairLogged } from "@game/fair-play";
+import { type FairLogged, UNDONE_DIFFERS } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
 import { joinUnchecked } from "./audit-text";
@@ -11,6 +11,7 @@ import {
   screenFinder,
 } from "./rejection";
 import {
+  deckUndoneBy,
   type EndingRules,
   type ReleaseCheck,
   releaseProblem,
@@ -393,12 +394,20 @@ export async function verifyFairLog(
 ): Promise<FairVerdict> {
   const { game, rules, seed, seat, log, deals } = input;
   const checked = game.check(rules, seed, log, deals, input.seen);
-  if (!checked.ok)
+  if (!checked.ok) {
+    const undone =
+      checked.seat === 0 &&
+      deckUndoneBy(checked.index, {
+        decks: input.released?.decks ?? [],
+        log,
+        realAction: (action) => game.realAction(action, new Map()),
+      });
     return {
       ok: false,
-      seat: checked.seat,
-      reason: `기록 ${checked.index + 1}번째: ${checked.reason}`,
+      seat: undone ? null : checked.seat,
+      reason: `기록 ${checked.index + 1}번째: ${undone ? UNDONE_DIFFERS : checked.reason}`,
     };
+  }
   const { states } = checked;
   const partial = checked.upTo < log.length;
   const done = log.slice(0, checked.upTo);

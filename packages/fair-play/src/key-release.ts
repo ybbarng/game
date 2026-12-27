@@ -18,7 +18,17 @@ export interface KeyRelease {
   all: boolean;
   /** 그때 방장이 한 약속. 화면이 판 끝이라 냈으면 없다 */
   end?: EndPromise;
+  /** 약속한 방장의 연결 */
+  host?: string;
+  /** 믿은 화면이 몇 번째 걸음의 것인지(`HeardSteps.at`) */
+  step?: number;
+  /** 그 뒤에 방장이 그 앞으로 돌아갔다(`KeyReleases.returned`). 기록과 달라도 누구 탓인지 모른다 */
+  undone?: true;
 }
+
+/** 되돌려진 화면이나 물음이 끝난 기록과 다르다. 누가 다르게 했는지는 모른다 */
+export const UNDONE_DIFFERS =
+  "방장과 다시 이어진 뒤의 진행이 그 앞에서 본 것과 달라요.";
 
 /**
  * 판이 끝나는 걸음 전에 열쇠를 모두 여는 게임(나이롱뽕·원카드)에서 방장이 열쇠를 달라며 하는 약속: 기록 `at`번째(0부터)에
@@ -41,6 +51,11 @@ export interface DeckOpening {
   at: number;
   /** 그 말을 받은 순간의 방장 화면(원본, JSON) */
   view: string;
+  /** 그 카드를 쓴다고 한 걸음 */
+  by?: StepPromise;
+  host?: string;
+  step?: number;
+  undone?: true;
 }
 
 /**
@@ -130,7 +145,7 @@ export class EndRequests<View> {
       /** 예전 화면의 방장이 약속 없이 달라고 해 판이 멈췄나 */
       stuckOnOldHost: (stuck: boolean) => void;
       /** 이 판의 열쇠를 낼 때 받은 약속(`KeyReleases.promised`) */
-      promised: (round: number) => EndPromise | null;
+      promised: (round: number, asked: EndPromise) => EndPromise | null;
       /** 내가 이 행동을 보내고 결과를 기다리나(시간이 다 되어 방장 시계가 넣는 행동이면 참) */
       sentByMe: (action: unknown) => boolean;
       seat: () => number;
@@ -188,7 +203,7 @@ export class EndRequests<View> {
   }
 
   private falsePromise(round: number, end: EndPromise): string | null {
-    const first = this.options.promised(round);
+    const first = this.options.promised(round, end);
     // 같은 약속을 다시 보내는 것은 괜찮다(끊겼다 이어졌거나 방장이 새로고침했다).
     if (first)
       return JSON.stringify(first) === JSON.stringify(end)
@@ -222,7 +237,14 @@ export const isOver = (view: unknown): boolean => {
   return phase === "gameOver" || phase === "over";
 };
 
-/** 몇 장만 낸 화면을 남기는 수. 파산해 손패를 여는 때라 한 게임에 한두 번이고, 끊겼다 이어지면 조금 는다 */
+/** `step`번 걸음이 방장의 어긋나지 않는 지난 걸음 `standing`개에 들지 않나. 걸음을 모르면 아니라고 본다 */
+export const isUndone = (step: number | undefined, standing: number) =>
+  step !== undefined && step >= standing;
+
+/**
+ * 몇 장만 낸 화면을 남기는 수. 파산해 손패를 여는 때라 한 게임에 한두 번이고, 끊겼다 이어지면 조금 는다. 한 판에서 되돌려진
+ * 뒤 다시 모두 낸 화면도 이만큼까지 남긴다
+ */
 const MAX_SOME = 50;
 
 export class KeyReleases {
@@ -234,16 +256,20 @@ export class KeyReleases {
    */
   private decks: DeckOpening[] = [];
   /** 열쇠를 낸 화면 가운데 가장 나아간 판과 게임이 끝났는지. 뒤에 온 화면이 이보다 앞이면 그때 화면이 거짓이다 */
-  private readonly reached = { round: 0, over: false };
+  private reached = { round: 0, over: false };
+  /** `latest`가 몇 번째 걸음의 화면인지 */
+  private latestStep: number | undefined;
 
   constructor(
     saved: readonly KeyRelease[] | undefined,
     private readonly onAdd: () => void,
     /** 판 하나에서 몇 장만 낸 화면을 남기는 수(`add`). 게임마다 정직한 방에서 잰 수에 여유를 둔다 */
     private readonly somePerRound: number,
+    /** 마지막으로 확인한 방장 연결. 약속을 받는 게임만 넘긴다 */
+    private readonly hostLink: () => string | null = () => null,
   ) {
     this.kept = [...(saved ?? [])];
-    for (const item of this.kept) this.reach(item.view);
+    for (const item of this.kept) if (!item.undone) this.reach(item.view);
   }
 
   get items(): readonly KeyRelease[] {
@@ -272,12 +298,23 @@ export class KeyReleases {
     const key = JSON.stringify([deal, slot, to, by]);
     const again = relayed && this.heardDecks.has(key);
     this.heardDecks.add(key);
-    if (!again && !mayMissScreen && by !== null) this.deckAsked(round, by.at);
+    if (!again && !mayMissScreen && by !== null)
+      this.deckAsked(round, by.at, by);
   }
 
   /** 방장이 기록 `at`번째에 쓴다며 더미를 열라고 했다. 받은 화면이 없으면 때를 모른다 */
-  deckAsked(round: number, at: number): void {
-    if (this.latest !== null) this.decks.push({ round, at, view: this.latest });
+  deckAsked(round: number, at: number, by?: StepPromise): void {
+    const { latest: view, latestStep: step } = this;
+    if (view === null) return;
+    const host = this.hostLink();
+    this.decks.push({
+      round,
+      at,
+      view,
+      ...(by ? { by } : {}),
+      ...(host === null ? {} : { host }),
+      ...(step === undefined ? {} : { step }),
+    });
   }
 
   /** 이 판의 열쇠를 이미 모두 냈나(새로고침 전에 낸 것도) */
@@ -285,19 +322,27 @@ export class KeyReleases {
     return this.kept.some((r) => r.all && r.round === round);
   }
 
-  /** 이 판의 열쇠를 낼 때 받은 약속 */
-  promised(round: number): EndPromise | null {
-    return this.kept.find((r) => r.all && r.round === round)?.end ?? null;
+  /** 이 판의 열쇠를 낼 때 받은 약속. 되돌려진 것(`returned`)은 `asked`와 글자까지 같을 때만 */
+  promised(round: number, asked?: EndPromise): EndPromise | null {
+    const given = this.kept.filter((r) => r.all && r.round === round);
+    const standing = given.find((r) => !r.undone);
+    if (standing) return standing.end ?? null;
+    const text = JSON.stringify(asked);
+    return given.find((r) => JSON.stringify(r.end) === text)?.end ?? null;
   }
 
   /** 마지막으로 모두 낼 때 받은 약속. 그 뒤에 몇 장을 더 냈어도 남는다 */
   get lastPromise(): EndPromise | null {
-    return this.kept.findLast((r) => r.all)?.end ?? null;
+    return this.kept.findLast((r) => r.all && !r.undone)?.end ?? null;
   }
 
-  /** 방장 화면을 받았다. 열쇠를 내게 한 화면보다 앞으로 되돌아갔으면 그 까닭 */
-  receive(view: unknown): string | null {
+  /**
+   * 방장이 `step`번 걸음(`HeardSteps.at`)의 화면을 보냈다. 열쇠를 내게 한 화면보다 앞으로 되돌아갔으면 그 까닭. 방장이 다시
+   * 이어지며 되돌린 화면은 세지 않는다(`returned`)
+   */
+  receive(view: unknown, step?: number): string | null {
     this.latest = JSON.stringify(view);
+    this.latestStep = step;
     const back =
       roundOfHostView(view) < this.reached.round ||
       (this.reached.over && !isOver(view));
@@ -329,11 +374,12 @@ export class KeyReleases {
     return some < MAX_SOME && this.keep(view, round, false, null);
   }
 
-  /** 이미 남긴 화면이다. 모두 낸 판은 처음 낸 때만 남긴다 */
+  /** 이미 남긴 화면이다. 모두 낸 판은 처음 낸 때만 남기고, 되돌려졌으면 다시 낸 때도 남긴다 */
   private knows(view: string, round: number, all: boolean): boolean {
-    return this.kept.some(
-      (r) => r.round === round && (r.all || (!all && r.view === view)),
-    );
+    const here = this.kept.filter((r) => r.round === round);
+    if (!all) return here.some((r) => r.all || r.view === view);
+    const given = here.filter((r) => r.all);
+    return given.some((r) => !r.undone) || given.length >= MAX_SOME;
   }
 
   private keep(
@@ -342,12 +388,56 @@ export class KeyReleases {
     all: boolean,
     end: EndPromise | null,
   ): true {
+    const step = this.latestStep;
+    const host = this.hostLink();
+    const given: KeyRelease = {
+      round,
+      view,
+      all,
+      ...(end ? { end } : {}),
+      ...(end && host !== null ? { host } : {}),
+      ...(step === undefined ? {} : { step }),
+    };
+    const same = this.kept.findIndex(
+      (r) =>
+        r.undone &&
+        r.round === round &&
+        r.all === all &&
+        r.view === view &&
+        JSON.stringify(r.end) === JSON.stringify(given.end),
+    );
+    // 되돌려졌던 것과 같은 화면을 다시 믿었으면 이제 되돌려진 것이 아니다.
+    if (same >= 0) this.kept[same] = given;
     // 모두 낸 판은 처음 낸 때만 남긴다. 그 뒤로는 더 낼 열쇠가 없다(새로고침하면 지난 걸음을 다시 처리한다).
-    if (this.knows(view, round, all)) return true;
-    this.kept.push({ round, view, all, ...(end ? { end } : {}) });
+    else if (this.knows(view, round, all)) return true;
+    else this.kept.push(given);
     this.reach(view);
     this.onAdd();
     return true;
+  }
+
+  /**
+   * 방장과 다시 이어졌고, 방장의 지난 걸음 가운데 `standing`개가 전에 들은 것과 어긋나지 않는다(`HeardSteps.standing`). 그 뒤
+   * 화면에서 낸 열쇠와 더미 요청은 되돌려진 것이다. 약속(판 끝, 더미를 쓰는 걸음)은 새 연결의 방장이 그 걸음을 알리지 않았으면
+   * 되돌려졌다
+   */
+  returned(standing: number): void {
+    const link = this.hostLink();
+    const lost = ({ step, host }: KeyRelease | DeckOpening) =>
+      (host ?? null) !== link && isUndone(step, standing - 1);
+    this.decks = this.decks.map((d) =>
+      isUndone(d.step, standing) || lost(d) ? { ...d, undone: true } : d,
+    );
+    const undone = this.kept.filter(
+      (r) => isUndone(r.step, standing) || (r.end && lost(r)),
+    );
+    if (undone.length === 0) return;
+    this.kept = this.kept.map((r) =>
+      undone.includes(r) ? { ...r, undone: true } : r,
+    );
+    this.reached = { round: 0, over: false };
+    for (const r of this.kept) if (!r.undone) this.reach(r.view);
+    this.onAdd();
   }
 
   /**

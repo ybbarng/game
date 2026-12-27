@@ -52,6 +52,24 @@ it("다시 알린 걸음이 전과 다르면 그 게임에서는 같은 걸음�
   expect(steps.same).toBe(false);
 });
 
+it("방장의 지난 걸음 가운데 전에 들은 것과 어긋나지 않는 수를 센다", () => {
+  const steps = heard();
+  const standing = (...events: string[]) => {
+    steps.past(past(...events));
+    return steps.standing;
+  };
+  expect(standing("first", "a", "b", "c", "d")).toBe(5);
+  expect(standing("first", "a")).toBe(2);
+  expect(standing("first", "a", "other", "c")).toBe(2);
+});
+
+it("화면으로 안 돌아간 자리도 남은 걸음 수로 센다", () => {
+  const steps = heard();
+  steps.past(past("first", "a", "b", "c", "d"));
+  steps.returnedTo(3);
+  expect([steps.kept, steps.standing]).toEqual([3, 3]);
+});
+
 it("다시 보낸 지난 걸음이 전과 달라도 다른 것으로 남는다", () => {
   const steps = heard();
   steps.past(past("first", "other"));

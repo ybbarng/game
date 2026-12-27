@@ -857,7 +857,7 @@ export class OnecardGuestSeat<
     refuse: (reason) => this.deck.incident({ seat: 0, reason }),
     hostPromises: () => this.options.hostPromises(),
     stuckOnOldHost: (stuck) => this.keyWait.stuckOnOldHost(stuck),
-    promised: (piece) => this.releases.promised(piece),
+    promised: (piece, asked) => this.releases.promised(piece, asked),
     sentByMe: (action) => this.options.sentByMe(action),
     seat: () => this.seat,
   });
@@ -891,6 +891,8 @@ export class OnecardGuestSeat<
       sentByMe: (action: unknown) => boolean;
       /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다. 안내에만 쓴다 */
       hostPromises: () => boolean;
+      /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+      hostLink?: () => string | null;
       /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
       onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -910,6 +912,7 @@ export class OnecardGuestSeat<
       options.released,
       () => options.onRelease?.(),
       0,
+      options.hostLink,
     );
     this.deck.watch(() => this.flush());
     this.device.on("cards", () => this.flush());
@@ -997,11 +1000,13 @@ export class OnecardGuestSeat<
   history(items: readonly { events: Event[] }[]): void {
     this.start();
     this.hostSteps.past(items);
+    this.releases.returned(this.hostSteps.standing);
   }
 
   /** 이 판의 열쇠를 모두 낸다 */
   private openAll(end: EndPromise | null = null): void {
-    if (this.opening || !this.releases.add(this.piece, true, end)) return;
+    // 이미 열었어도 되돌려진 뒤에 다시 받은 약속은 남긴다.
+    if (!this.releases.add(this.piece, true, end) || this.opening) return;
     this.opening = true;
     this.later(() => this.deck.revealAll(ROUND));
   }
@@ -1044,9 +1049,10 @@ export class OnecardGuestSeat<
   }
 
   snapshot(view: View, events: Event[], resync = false): void {
+    const step = this.hostSteps.shownAt(resync);
     if (!resync) this.hostSteps.repeats(events);
     this.deck.heardHost();
-    const back = this.releases.receive(view);
+    const back = this.releases.receive(view, step);
     if (back) this.deck.incident({ seat: 0, reason: back });
     this.last = view;
     // 끝까지 친 게임은 방장이 달라고 하지 않아도(그 요청을 놓쳤어도) 모두 연다.

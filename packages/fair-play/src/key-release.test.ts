@@ -289,6 +289,120 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
   });
 });
 
+describe("방장이 다시 이어져 앞에서 이어 갈 때(returned)", () => {
+  const NEXT: Shown = { roundNumber: 2, phase: "play" };
+  const BACK = "방장이 끝났다고 했던 판을 다시 보냈어요.";
+  /** 5번 걸음의 화면을 믿고 1판의 열쇠를 모두 낸 뒤. `link`를 바꾸면 방장이 새 연결로 돌아온 것이다 */
+  const gave = (view: Shown, end: EndPromise | null = null) => {
+    const host = { link: "host" };
+    const kept = new KeyReleases(
+      undefined,
+      () => {},
+      SOME,
+      () => host.link,
+    );
+    kept.receive(view, 5);
+    kept.add(1, true, end);
+    return { host, kept };
+  };
+  const undone = (kept: KeyReleases) =>
+    kept.items.map((r) => r.undone === true);
+
+  it("믿은 화면 앞으로 돌아가면 앞 판의 화면을 다시 받아도 짚지 않고, 새로고침해도 이어진다", () => {
+    const { kept } = gave(NEXT);
+    kept.returned(5);
+    expect(kept.receive(FAR, 4)).toBeNull();
+    const after = new KeyReleases(kept.items, () => {}, SOME);
+    expect(after.receive(FAR, 4)).toBeNull();
+    expect(after.gaveAll(1)).toBe(true);
+  });
+
+  it("믿은 화면이 방장의 지난 걸음에 남아 있으면 앞 판의 화면을 짚는다", () => {
+    const { kept } = gave(NEXT);
+    kept.returned(6);
+    expect(kept.receive(FAR, 6)).toBe(BACK);
+  });
+
+  it("믿은 화면이 몇 번째 걸음의 것인지 모르면 되돌려진 것으로 보지 않는다", () => {
+    const kept = new KeyReleases(undefined, () => {}, SOME);
+    kept.receive(NEXT);
+    kept.add(1, true);
+    kept.returned(1);
+    expect(kept.receive(FAR)).toBe(BACK);
+  });
+
+  it("되돌려진 것과 같은 화면을 다시 믿으면 되돌려진 것이 아니다", () => {
+    const { kept } = gave(NEXT);
+    kept.returned(5);
+    expect(undone(kept)).toEqual([true]);
+    kept.receive(NEXT, 5);
+    kept.add(1, true);
+    expect(undone(kept)).toEqual([false]);
+    expect(kept.receive(FAR, 6)).toBe(BACK);
+  });
+
+  it("약속한 걸음을 알리지 않은 새 연결의 방장이면 약속이 되돌려지고, 다시 한 약속이 그 판의 약속이 된다", () => {
+    const { host, kept } = gave(NEAR, STOP);
+    host.link = "host-2";
+    kept.returned(6);
+    expect([kept.promised(1), kept.lastPromise]).toEqual([null, null]);
+    const again: EndPromise = { ...STOP, action: { type: "draw" } };
+    kept.receive(NEAR, 5);
+    kept.add(1, true, again);
+    expect([kept.promised(1), kept.lastPromise]).toEqual([again, again]);
+    // 처음 한 약속도 게임 끝에 본다
+    expect(kept.items.map((r) => r.end)).toEqual([STOP, again]);
+  });
+
+  it("같은 연결이거나 약속한 걸음까지 알렸으면 약속은 그대로다", () => {
+    const { host, kept } = gave(NEAR, STOP);
+    kept.returned(6);
+    expect(kept.promised(1)).toEqual(STOP);
+    host.link = "host-2";
+    kept.returned(7);
+    expect(kept.promised(1)).toEqual(STOP);
+  });
+
+  it("되돌려진 약속과 글자까지 같은 약속은 알아본다", () => {
+    const { host, kept } = gave(NEAR, MY_STOP);
+    host.link = "host-2";
+    kept.returned(6);
+    expect(kept.promised(1, { ...MY_STOP })).toEqual(MY_STOP);
+    expect(kept.promised(1, STOP)).toBeNull();
+  });
+
+  it("더미를 쓴다고 한 걸음을 알리지 않은 새 연결의 방장이면 그 요청이 되돌려진다", () => {
+    let link = "host";
+    const kept = new KeyReleases(
+      undefined,
+      () => {},
+      SOME,
+      () => link,
+    );
+    const by = { at: 5, seat: 0, action: { type: "draw" } };
+    kept.receive(NEAR, 5);
+    kept.deckAsked(1, 5, by);
+    kept.returned(6);
+    expect(kept.deckOpenings[0]).not.toHaveProperty("undone");
+    link = "host-2";
+    kept.returned(6);
+    expect(kept.deckOpenings[0]).toMatchObject({ by, undone: true });
+  });
+
+  it("더미를 열라고 한 때도 그 화면 앞으로 돌아가면 되돌려진다", () => {
+    const kept = new KeyReleases(undefined, () => {}, SOME);
+    kept.receive(FAR, 3);
+    kept.deckAsked(1, 3);
+    kept.receive(NEAR, 4);
+    kept.deckAsked(1, 4);
+    kept.returned(4);
+    expect(kept.deckOpenings.map((d) => d.undone === true)).toEqual([
+      false,
+      true,
+    ]);
+  });
+});
+
 describe("방장이 더미를 열라고 한 때의 기록", () => {
   it("그때 마지막으로 받은 화면을 적고, 받은 화면이 없으면 적지 않는다", () => {
     const kept = new KeyReleases(undefined, () => {}, SOME);

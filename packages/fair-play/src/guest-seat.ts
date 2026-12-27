@@ -34,6 +34,7 @@ import {
 import { HeardSteps } from "./heard-steps";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import {
+  isUndone,
   type KeyRelease,
   KeyReleases,
   readStepPromise,
@@ -119,6 +120,8 @@ export interface ToldQuery {
   at: number;
   by: StepPromise | null;
   host: string | null;
+  /** 새 연결의 방장이 이 걸음 앞에서 이어 갔다(`AnsweredQuery.undone`) */
+  undone?: true;
 }
 
 /** 기록 한 자리에서 답하는 물음 수. 정직한 방장은 한 번 묻고, 끊겼다 이어질 때만 다시 묻는다 */
@@ -295,11 +298,19 @@ export class FairGuestSeat {
    */
   history(items: readonly { events: GameEvent[]; pub: PublicView }[]): void {
     this.past.push(...this.hostSteps.past(items));
+    const { standing } = this.hostSteps;
+    this.releases.returned(standing);
+    const undone = this.told.filter(
+      (t) => t.host !== this.hostLink() && isUndone(t.at, standing - 1),
+    );
+    if (undone.length === 0) return;
+    for (const told of undone) told.undone = true;
+    this.options.onRelease?.();
   }
 
   /** 방장 화면. `resync`면 다시 연결할 때 보낸 지금 화면(사건 없음) */
   snapshot(view: PlayerView, events: GameEvent[], resync = false): void {
-    const back = this.releases.receive(view);
+    const back = this.releases.receive(view, this.hostSteps.shownAt(resync));
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     for (const item of this.past.splice(0))
       this.coordinator.handle(item.events, item.pub, view);
@@ -543,11 +554,12 @@ export class FairGuestSeat {
         have: s.have,
         delivered: s.delivered === true,
       })),
-      queries: this.told.map(({ query, at, by, host }) => ({
+      queries: this.told.map(({ query, at, by, host, undone }) => ({
         query,
         at,
         by,
         hostReloaded: host !== this.hostLink(),
+        ...(undone ? { undone } : {}),
       })),
       others: {
         seats: [...this.guests].filter((seat) => seat !== this.seat),

@@ -4,6 +4,7 @@ import {
   type KeyRelease,
   NOT_ENDED,
   promiseBroken,
+  UNDONE_DIFFERS,
 } from "@game/fair-play";
 
 import type { FairVerdict } from "./fair-verify";
@@ -59,13 +60,39 @@ export const roundAt = (at: unknown): number =>
   (at as { roundNumber?: number } | null)?.roundNumber ?? 1;
 
 export function releaseProblem(input: ReleaseCheck): FairVerdict {
+  let differs = false;
   for (const release of input.releases) {
     const verdict = checkRelease(release, input);
-    if (!verdict.ok) return verdict;
+    if (verdict.ok) continue;
+    if (!release.undone) return verdict;
+    differs = true;
   }
-  return input.decks.some((deck) => openedEarly(deck, input))
-    ? host(DECK_TOO_EARLY)
+  const early = input.decks.filter((deck) => openedEarly(deck, input));
+  if (early.some((deck) => !deck.undone)) return host(DECK_TOO_EARLY);
+  // 방장이 돌아간 자리 뒤의 것이 다르면 누구 탓인지 모른다
+  return differs || early.length > 0
+    ? { ok: false, seat: null, reason: UNDONE_DIFFERS }
     : { ok: true };
+}
+
+/**
+ * 되돌려진 더미 요청 가운데 기록이 그 걸음과 다르게 이어진 것이 기록 `index`번째나 그 앞에 있나. 있으면 거기부터는 연 더미가
+ * 기록과 맞지 않아도 누구 탓인지 모른다
+ */
+export function deckUndoneBy(
+  index: number,
+  {
+    decks,
+    log,
+    realAction,
+  }: Pick<ReleaseCheck, "decks" | "log" | "realAction">,
+): boolean {
+  const text = (step: { seat: number; action: unknown } | undefined) =>
+    step && JSON.stringify([step.seat, realAction(step.action)]);
+  return decks.some(
+    ({ at, by, undone }) =>
+      undone === true && at <= index && text(log[at]) !== text(by),
+  );
 }
 
 /**

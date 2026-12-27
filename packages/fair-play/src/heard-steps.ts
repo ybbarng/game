@@ -10,6 +10,7 @@ export class HeardSteps {
   private told = 0;
   private differs = false;
   private keptSteps: number | null = null;
+  private standingSteps = Number.POSITIVE_INFINITY;
 
   /** 다시 이어진 방장이 보낸 지난 걸음 가운데 아직 처리하지 않은 것 */
   past<Item extends { events: unknown }>(items: readonly Item[]): Item[] {
@@ -19,7 +20,8 @@ export class HeardSteps {
       (text, i) => i > 0 && (this.texts[i] ?? text) !== text,
     );
     if (changed >= 0) this.differFrom(changed);
-    const kept = Math.min(items.length, changed < 0 ? this.told : changed);
+    this.standingSteps = changed < 0 ? items.length : changed;
+    const kept = Math.min(this.standingSteps, this.told);
     if (kept < this.told)
       this.keptSteps = Math.min(kept, this.keptSteps ?? kept);
     for (const [i, text] of texts.entries()) this.texts[i] ??= text;
@@ -56,6 +58,17 @@ export class HeardSteps {
     return this.told - 1;
   }
 
+  /** 지금 받는 화면의 걸음 번호. 다시 이어지며 받은 지금 화면(`resync`)은 이미 알린 걸음의 것이다 */
+  shownAt(resync: boolean): number {
+    return resync ? this.at : this.at + 1;
+  }
+
+  /** 걸음의 글자는 같아도 `step`번 화면부터 전과 다르다. 방장이 그 앞으로 돌아갔던 것과 같다 */
+  returnedTo(step: number): void {
+    this.keptSteps = Math.min(step, this.keptSteps ?? step);
+    this.standingSteps = Math.min(step, this.standingSteps);
+  }
+
   /** 다시 들은 걸음이 모두 전에 들은 것과 같았나 */
   get same(): boolean {
     return !this.differs;
@@ -64,5 +77,10 @@ export class HeardSteps {
   /** 방장이 앞으로 돌아간 적이 있으면, 가장 멀리 돌아갔을 때 그대로 남은 걸음 수. 돌아간 적이 없으면 null */
   get kept(): number | null {
     return this.keptSteps;
+  }
+
+  /** 마지막으로 다시 이어졌을 때 방장의 지난 걸음 가운데 전에 들은 것과 어긋나지 않는 수. 새로고침한 기기는 모두 센다 */
+  get standing(): number {
+    return this.standingSteps;
   }
 }

@@ -1,8 +1,9 @@
-import type { KeyRelease } from "@game/fair-play";
+import { type KeyRelease, UNDONE_DIFFERS } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
 import {
   DECK_TOO_EARLY,
+  deckUndoneBy,
   type EndingRules,
   type ReleaseCheck,
   releaseProblem,
@@ -75,6 +76,77 @@ describe("믿은 화면", () => {
       PASS,
     );
     expect(check(FAKE, {}, { complete: 1 })).toEqual(FALSE_SCREEN);
+  });
+});
+
+describe("방장이 돌아가 되돌려진 것(undone)", () => {
+  const UNNAMED = { ok: false, seat: null, reason: UNDONE_DIFFERS };
+  const undone = { undone: true as const };
+  const deck = { round: 1, at: 1, view: JSON.stringify(FAKE) };
+
+  it.each([
+    ["화면", FAKE, undone, {}],
+    [
+      "약속",
+      STATES[1] as object,
+      { ...undone, end: { at: 1, seat: 0, action: { type: "stop" } } },
+      { ending },
+    ],
+    [
+      "더미를 연 때",
+      STATES[2] as object,
+      {},
+      { decks: [{ ...deck, ...undone }] },
+    ],
+  ])("%s: 기록과 다르면 누구도 짚지 않는다", (_name, view, release, more) => {
+    expect(check(view, release, more)).toEqual(UNNAMED);
+  });
+
+  it("기록에 있는 화면이면 괜찮다", () => {
+    expect(check(STATES[2] as object, undone)).toEqual(PASS);
+  });
+
+  it("되돌려지지 않은 것도 다르면 방장을 짚는다", () => {
+    const fake = { round: 1, view: JSON.stringify(FAKE), all: true };
+    const releases = [{ ...fake, ...undone }, fake];
+    expect(check(FAKE, {}, { releases })).toEqual(FALSE_SCREEN);
+    expect(check(FAKE, undone, { decks: [deck] })).toMatchObject({
+      seat: 0,
+      reason: DECK_TOO_EARLY,
+    });
+  });
+});
+
+describe("되돌려진 더미 요청의 걸음이 기록에서 달라졌나(deckUndoneBy)", () => {
+  const by = { at: 1, seat: 0, action: { type: "draw" } };
+  const undoneBy = (index: number, more: object = {}) =>
+    deckUndoneBy(index, {
+      decks: [{ round: 1, at: 1, view: "{}", by, undone: true, ...more }],
+      log: LOG,
+      realAction: (action) => action,
+    });
+
+  it("그 걸음부터 달라진 것으로 보고, 그 앞은 그대로다", () => {
+    expect([0, 1, 2].map((index) => undoneBy(index))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it("기록이 그 걸음 앞에서 끝났어도 달라진 것이다", () => {
+    expect(undoneBy(3, { at: 3, by: { ...by, at: 3 } })).toBe(true);
+  });
+
+  it("기록이 그 걸음과 같거나 되돌려지지 않았으면 달라지지 않았다", () => {
+    expect(undoneBy(2, { by: { ...STOP, at: 1 } })).toBe(false);
+    expect(
+      deckUndoneBy(2, {
+        decks: [{ round: 1, at: 1, view: "{}", by }],
+        log: LOG,
+        realAction: (action) => action,
+      }),
+    ).toBe(false);
   });
 });
 

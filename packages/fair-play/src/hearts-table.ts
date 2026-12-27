@@ -852,6 +852,13 @@ export class HeartsGuestSeat {
   private last: PlayerView | null = null;
   private readonly logs = new Map<number, HeartsLogged[]>();
   readonly hostSteps = new HeardSteps();
+  /** 이 판에서 받은 카드(자리)와 그것을 처음 본 걸음, 그때의 방장 연결 */
+  private passed: {
+    round: number;
+    cards: string;
+    step: number;
+    host: string | null;
+  } | null = null;
   private readonly verified = new Set<number>();
   /** 방장 화면을 믿고 낸 열쇠 */
   readonly releases: KeyReleases;
@@ -886,6 +893,8 @@ export class HeartsGuestSeat {
       released?: readonly KeyRelease[];
       /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
       onRelease?: () => void;
+      /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+      hostLink?: () => string | null;
       /** 다른 기기의 열쇠가 덜 와 멈췄다: 방장에게 놓친 것을 다시 청한다 */
       onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -1010,6 +1019,7 @@ export class HeartsGuestSeat {
   /** 지난 사건은 게임 끝에 견주지 않으니 바로 따르지 않고, 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`) */
   history(items: readonly { events: GameEvent[]; pub: HeartsPublic }[]): void {
     this.past.push(...this.hostSteps.past(items));
+    this.releases.returned(this.hostSteps.standing);
   }
 
   /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 아직 못 열었으면 null */
@@ -1020,8 +1030,36 @@ export class HeartsGuestSeat {
     );
   }
 
+  /**
+   * 넘기기 사건에는 카드가 없어, 새 연결의 방장이 넘기기 앞에서 이어 갔는지는 받은 카드로만 안다. 카드가 열려 자리가 적히지 않은
+   * 화면은 보지 않는다
+   */
+  private notePassed(
+    { roundNumber: round, received }: PlayerView,
+    at: number,
+    resync: boolean,
+  ): void {
+    if (received.length === 0 || received.some((c) => slotOfToken(c) === null))
+      return;
+    const cards = received.join();
+    const host = this.options.hostLink?.() ?? null;
+    const { passed } = this;
+    const before = passed?.round === round ? passed : null;
+    if (before?.cards === cards) {
+      before.host = host;
+      return;
+    }
+    if (resync && before && before.host !== host) {
+      this.hostSteps.returnedTo(before.step);
+      this.releases.returned(this.hostSteps.standing);
+    }
+    this.passed = { round, cards, step: before?.step ?? at, host };
+  }
+
   snapshot(view: PlayerView, events: GameEvent[], resync = false): void {
-    const back = this.releases.receive(view);
+    const step = this.hostSteps.shownAt(resync);
+    this.notePassed(view, step, resync);
+    const back = this.releases.receive(view, step);
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
     // 방장 기록에는 내 넘길 카드가 없으므로 지금 화면에서 찾는다.
