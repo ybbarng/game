@@ -38,14 +38,15 @@ const todo = (page: Page) =>
     .or(passButton(page))
     .or(page.getByText(/낼 카드를 고르세요|당선을 축하해요|프렌드를 정하세요/));
 
-/** 지금 필요한 단추나 낼 수 있는 카드를 하나 누른다. 판이 끝났으면 true. `bid`면 포기하지 않고 출마한다 */
+/** 지금 필요한 단추나 낼 수 있는 카드를 하나 누른다. 판이 끝났으면 true. `bid`면 아직 아무도 출마하지 않았을 때 포기하지 않고 출마한다 */
 async function stepOnce(page: Page, bid = false): Promise<boolean> {
   if (await roundEnd(page).isVisible()) return true;
   if (await passButton(page).isVisible()) {
-    const stand = page.getByRole("button", { name: /^출마/ });
-    // 앞사람이 가장 높은 공약을 부르면 출마할 수 없다
+    const first =
+      bid &&
+      (await page.getByText("아직 아무도 출마하지 않았어요.").isVisible());
     await pressUntilTaken(
-      bid && (await stand.isEnabled()) ? stand : passButton(page),
+      first ? page.getByRole("button", { name: /^출마/ }) : passButton(page),
     );
     return false;
   }
@@ -117,8 +118,8 @@ test("방장이 방을 만들고 친구가 링크로 들어와 한 판을 끝까
   await expect(guest.getByText("방장").first()).toBeVisible();
 
   let shot = false;
-  // 모두 포기하면 새 패로 다시 섞는다. 둘이 늘 포기하면 그 일이 몇 번 되풀이될지 몰라, 방장은 첫 공약 차례에 출마한다
-  let hostBid = false;
+  // 모두 포기하면 새 패로 다시 섞는다. 둘이 늘 포기하면 그 일이 몇 번 되풀이될지 몰라, 방장은 아무도 출마하지 않았으면
+  // 출마한다. 컴퓨터가 딜미스를 불러 다시 나눈 판에서도 그렇다
   await playTogether([host, guest], todo, async (page) => {
     if (
       page === guest &&
@@ -130,10 +131,7 @@ test("방장이 방을 만들고 친구가 링크로 들어와 한 판을 끝까
       });
       shot = true;
     }
-    const bid =
-      page === host && !hostBid && (await passButton(host).isVisible());
-    if (bid) hostBid = true;
-    return stepOnce(page, bid);
+    return stepOnce(page, page === host);
   });
   await expect(roundEnd(host)).toBeVisible();
   await expect(roundEnd(guest)).toBeVisible();
