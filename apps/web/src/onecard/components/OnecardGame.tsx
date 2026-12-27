@@ -840,7 +840,8 @@ export function OnecardGame({
           : fade.style
       }
       {...controls.handlers}
-      onPointerUpCapture={() => {
+      onPointerUpCapture={(e) => {
+        controls.handlers.onPointerUpCapture(e);
         gestured.current = controls.gestureMoved();
       }}
       onPointerDownCapture={() => {

@@ -56,6 +56,8 @@ export class CoreScene {
   private visible = true;
   private last = performance.now();
   private readonly spin: SpinState;
+  /** 끌고 있는 손가락. 다른 손가락은 받지 않는다 */
+  private dragId = 0;
   private dragX = 0;
   private dragYaw = 0;
   private readonly reduced: MediaQueryList | null;
@@ -206,8 +208,9 @@ export class CoreScene {
     c.style.touchAction = "pan-y";
     c.style.cursor = "grab";
     const down = (e: PointerEvent) => {
-      if (!mainPress(e)) return;
+      if (!mainPress(e) || (this.spin.dragging && !e.isPrimary)) return;
       this.spin.dragging = true;
+      this.dragId = e.pointerId;
       this.dragX = e.clientX;
       this.dragYaw = this.spin.yaw;
       c.setPointerCapture(e.pointerId);
@@ -215,12 +218,12 @@ export class CoreScene {
       this.loop();
     };
     const move = (e: PointerEvent) => {
-      if (!this.spin.dragging) return;
+      if (!this.spin.dragging || e.pointerId !== this.dragId) return;
       this.spin.yaw = dragYaw(this.dragYaw, e.clientX - this.dragX);
       this.draw();
     };
-    const up = () => {
-      if (!this.spin.dragging) return;
+    const up = (e: PointerEvent) => {
+      if (!this.spin.dragging || e.pointerId !== this.dragId) return;
       this.spin.dragging = false;
       this.spin.releasedAt = performance.now();
       c.style.cursor = "grab";

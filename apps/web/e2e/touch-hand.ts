@@ -36,7 +36,11 @@ const expectPlayed = (card: Locator, handY: number, height: number) =>
           : ((await card.boundingBox())?.y ?? -height) < handY - height
             ? "나갔다"
             : "손패에 있다",
-      { message: "카드가 손패를 떠난다", intervals: [20] },
+      {
+        message:
+          "카드가 손패를 떠난다(카드를 내며 묻는 판이면 다른 씨앗을 쓴다)",
+        intervals: [20],
+      },
     )
     .toBe("나갔다");
 
