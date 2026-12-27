@@ -15,6 +15,7 @@ import {
   until,
 } from "@/hwatu/fair-room-fixture";
 import { inflateBoards } from "@/net/claim-cheat-fixture";
+import { RACE_GATHER } from "@/net/claim-race";
 import type { AuditResult } from "@/net/guest-room";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
@@ -181,8 +182,8 @@ async function playFair(
       // 마지막 카드를 준비하는 사이 묶음 창이 닫혀, 발표한 묶음이 준비 줄에서 마지막 카드 뒤에 선다
       // (판 끝 기록은 그 묶음이 기록에 들어간 뒤에 나가야 한다)
       if (claimed) {
-        clock.advance(150);
-        windowClosed = true;
+        clock.advance(RACE_GATHER.maxMs);
+        windowClosed = pendingClaims(host) === 0;
       }
     } else if (gv?.decision === "turn") {
       const action = firstMove(gv);
@@ -192,8 +193,8 @@ async function playFair(
         host.transport.onMessage((message: unknown) => {
           const { t } = message as { t?: string };
           if (t !== "action" || pendingClaims(host) === 0) return;
-          clock.advance(150);
-          windowClosed = true;
+          clock.advance(RACE_GATHER.maxMs);
+          windowClosed = pendingClaims(host) === 0;
         });
       acted = guest.match?.submit(action).ok ?? false;
     }

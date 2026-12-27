@@ -69,11 +69,14 @@ it("암호화방: 공약 중에 보낸 「죽이기」에 든 카드는 열지 �
   const { transport } = host;
   const pass = transport.send.bind(transport);
   transport.send = (message, to) => {
-    if (!passed()) beforePass.push((message as { k?: string }).k);
+    const { t, k } = message as { t: string; k?: string };
+    if (!passed()) beforePass.push(k ?? t);
     pass(message, to);
   };
   send({ type: "kill", card: host.match?.current().hand[0] });
   expect(await rejected()).toEqual(["죽일 차례가 아니에요."]);
   await passes();
+  // 거절이 잡혔으면 그사이 방장이 보낸 것을 빠짐없이 본 것이다
+  expect(beforePass).toContain("rejected");
   expect(beforePass).not.toContain("keys");
 });
