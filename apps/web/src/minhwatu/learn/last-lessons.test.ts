@@ -1,0 +1,588 @@
+/*
+ * 민화투 배우기 고급 판단 「마지막 두 장」 단원(learn/last-lessons.ts `lastLessonOnce`, docs/60-curriculum-minhwatu.md M14).
+ * 여기서는 기록이 지금 소스로 만든 것인지, 정답이 엔진으로 모든 경우를 둔 값과 맞는지, 문제가 그 개념 하나 때문에 풀리는지,
+ * 가르치는 사실(끝까지 쥔 카드는 짝과 함께 내 것, 놓은 카드가 돌아올 확률)이 엔진에서도 그런지, 글 속 숫자와 그림이 맞는지 본다.
+ */
+import { cardOf, HWATU_DECK, monthOf } from "@game/hwatu";
+import {
+  cardPoints,
+  createMatch,
+  floorMatches,
+  type MinhwatuState,
+  STANDARD_RULES,
+  scoreRound,
+  step,
+  YAK_CARDS,
+  YAK_NAMES,
+  yakList,
+  yaksOf,
+} from "@game/minhwatu-engine";
+import { describe, expect, it } from "vitest";
+
+import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
+import { TAGS } from "@/hwatu/learn/card-quiz";
+import { groupFaults, lessonSlots } from "@/hwatu/learn/strategy-select-suite";
+import { toneProblems } from "@/study/tone";
+
+import { minhwatuLessons } from "../tutorial";
+import RECORD from "./last-bench.json";
+import { type LastFact, toldLast } from "./last-facts";
+import {
+  LAST_RECORD,
+  LAST_STEP_FACTS,
+  LAST_STEP_PROBLEM,
+  type LastProblem,
+} from "./last-lessons";
+import {
+  againstFloorLesson,
+  LAST_CONCEPTS,
+  LAST_FULL,
+  LAST_LESSON_ID,
+  lastWithout,
+  matesOf,
+  pairPoints,
+  putWith,
+  returnChance,
+  yakMakers,
+} from "./last-quiz";
+import {
+  answerOf,
+  blocksOnly,
+  boundsOf,
+  LAST_SELECT,
+  lastPerConcept,
+  lastSelector,
+  putByValue,
+} from "./last-select-suite";
+import {
+  lastSourceCount,
+  lastSourceHash,
+  strategySourceCount,
+} from "./strategy-hash-suite";
+import { ME, MIN_GAP, unseenOf, type YakScene } from "./yak-quiz";
+
+const LESSONS = minhwatuLessons();
+const LESSON = LESSONS.find((l) => l.id === LAST_LESSON_ID);
+if (!LESSON) throw new Error("마지막 두 장 단원이 없다");
+const STEPS = LESSON.steps as (Explain | Quiz)[];
+const PAGES = STEPS.filter((s): s is Explain => s.kind === "explain");
+const TEXT = PAGES.flatMap((s) => s.body).join("\n");
+const PROBLEMS = LAST_RECORD.problems;
+const PROBLEM_STEPS = STEPS.flatMap((s) => {
+  if (s.kind !== "quiz") return [];
+  const data = LAST_STEP_PROBLEM.get(s);
+  return data ? [{ step: s, data }] : [];
+});
+const CASES = PROBLEMS.map(
+  (p, i) =>
+    [`${i}번 ${p.concept} ${p.scene.captured.length}명 ${p.game}`, p] as const,
+);
+const stepOf = (p: LastProblem) => {
+  const q = PROBLEM_STEPS.find((x) => x.data.problem === p);
+  if (!q) throw new Error("단원에 없는 문제");
+  return q;
+};
+const putOf = (p: LastProblem) =>
+  p.scene.hand.indexOf(p.options[0].card) as 0 | 1;
+
+/* ───────── 엔진으로 판 끝까지(장면 고르기 도구와 따로 만든 틀) ───────── */
+
+function* permutations(xs: readonly string[]): Generator<string[]> {
+  if (xs.length === 0) yield [];
+  for (const x of xs)
+    for (const rest of permutations(xs.filter((y) => y !== x)))
+      yield [x, ...rest];
+}
+const play = (
+  s: MinhwatuState,
+  action: Parameters<typeof step>[2],
+): MinhwatuState => {
+  const r = step(s, s.turn, action);
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+};
+/** `put`을 먼저 놓고 끝까지 둔 판의 먹은 패(짝이 둘이면 앞의 것) */
+function finished(scene: YakScene, put: string, order: readonly string[]) {
+  const n = scene.captured.length as 2 | 3;
+  const keep = scene.hand.find((c) => c !== put) as string;
+  let s: MinhwatuState = {
+    ...createMatch({ ...STANDARD_RULES, players: n }, 1).state,
+    phase: "play",
+    turn: ME,
+    dealer: 1,
+    hands: scene.captured.map((_, i) =>
+      i === ME ? [put, keep] : [order[i - 1] as string],
+    ),
+    floor: [...scene.floor],
+    captured: scene.captured.map((c) => [...c]),
+    deck: order.slice(n - 1),
+  };
+  while (s.phase === "play" || s.phase === "pick") {
+    const card =
+      s.phase === "pick"
+        ? (s.pending?.flipped as string)
+        : (s.hands[s.turn]?.[0] as string);
+    const found = floorMatches(s.floor, card);
+    const target = found.length === 2 ? { target: found[0] as string } : {};
+    s = play(
+      s,
+      s.phase === "pick"
+        ? { type: "pick", target: found[0] as string }
+        : { type: "play", card, ...target },
+    );
+  }
+  return s.captured;
+}
+
+describe("기록과 단원 자리", () => {
+  it("기록은 지금 소스로 만든 것이다(다르면 last.strength.ts를 UPDATE=1로 다시 돌린다)", () => {
+    expect(lastSourceCount()).toBe(strategySourceCount() + 2);
+    expect(RECORD.source).toBe(lastSourceHash());
+  });
+
+  it("기록의 문제는 모두 단원에 쓰이고, 개념·인원·모르는 꼴마다 정한 수만큼이며, 한 판에서 하나만 낸다", () => {
+    expect(PROBLEM_STEPS.map((q) => q.data.index)).toEqual(
+      PROBLEMS.map((_, i) => i),
+    );
+    for (const q of LAST_SELECT.quota)
+      expect(
+        PROBLEMS.filter(
+          (p) =>
+            p.concept === q.concept &&
+            p.scene.captured.length === q.players &&
+            (q.half === undefined || p.half === q.half),
+        ),
+        JSON.stringify(q),
+      ).toHaveLength(q.count);
+    for (const c of LAST_CONCEPTS)
+      expect(PROBLEMS.filter((p) => p.concept === c)).toHaveLength(
+        lastPerConcept(c),
+      );
+    expect(new Set(PROBLEMS.map((p) => p.game)).size).toBe(PROBLEMS.length);
+  });
+
+  it("「광 먼저냐 약 먼저냐」 뒤, 「인원에 따라」 앞에 까닭부터 여는 설명 다섯 → 문제", () => {
+    const ids = LESSONS.map((l) => l.id);
+    const at = ids.indexOf(LAST_LESSON_ID);
+    expect([ids[at - 1], ids[at + 1]]).toEqual(["strategy-order", "players"]);
+    expect(STEPS.map((s) => (s.kind === "explain" ? s.title : s.kind))).toEqual(
+      [
+        "끝까지 쥔 카드는 내 것",
+        "먹는 법과 카드 점수",
+        "약과 판 점수",
+        "끝까지 쥘 카드 고르기",
+        "대개 맞지만 늘 맞지는 않아요",
+        ...PROBLEMS.map(() => "quiz"),
+      ],
+    );
+    for (const p of PAGES) expect(p.body.length, p.title).toBeLessThan(6);
+  });
+});
+
+describe("문제의 정답", () => {
+  it.each(CASES)(
+    "%s: 장면은 내가 맨 나중에 내는 두 장 자리다(모든 카드가 한 번씩, 남은 한 장씩, 두 장 모두 짝이 바닥에 없음)",
+    (_n, p) => {
+      const n = p.scene.captured.length;
+      const seen = [
+        ...p.scene.hand,
+        ...p.scene.floor,
+        ...p.scene.captured.flat(),
+      ];
+      expect(new Set(seen).size).toBe(seen.length);
+      // 남의 손패 한 장씩 + 앞으로 낼 카드마다 뒤집을 더미
+      expect(HWATU_DECK.length - seen.length).toBe(n - 1 + (n + 1));
+      expect(p.scene.hand).toHaveLength(2);
+      expect(new Set(p.scene.hand.map(monthOf)).size).toBe(2);
+      for (const c of p.scene.hand)
+        expect(floorMatches(p.scene.floor, c)).toEqual([]);
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 모든 경우를 다시 두면 기록과 같고, 남이 어떻게 고르든 정답이 기준 넘게 낫다",
+    (_n, p) => {
+      const b = boundsOf(p.scene);
+      expect(b).toEqual(p.bounds);
+      expect(answerOf(b)).toBe(putOf(p));
+      const put = putOf(p);
+      expect(b.lo[put] - (b.hi[1 - put] as number)).toBeGreaterThan(MIN_GAP);
+      expect(b.worlds).toBe(p.scene.captured.length === 2 ? 24 : 720);
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 따로 만든 틀로 짝이 둘일 때 앞의 것을 먹게 해도 평균은 기록의 아래 값과 위 값 사이다",
+    (_n, p) => {
+      const rules = {
+        ...STANDARD_RULES,
+        players: p.scene.captured.length as 2 | 3,
+      };
+      for (const i of [0, 1] as const) {
+        let sum = 0;
+        let n = 0;
+        for (const order of permutations(unseenOf(p.scene))) {
+          n++;
+          const end = finished(p.scene, p.scene.hand[i] as string, order);
+          sum += scoreRound(end, rules)[ME]?.total ?? Number.NaN;
+        }
+        expect(sum / n).toBeGreaterThanOrEqual(p.bounds.lo[i] - 1e-9);
+        expect(sum / n).toBeLessThanOrEqual(p.bounds.hi[i] + 1e-9);
+      }
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 가르치는 차례와 약 점수까지 더한 긴 셈도 정답을 고른다",
+    (_n, p) => {
+      expect(putWith(p.scene, LAST_FULL)).toBe(putOf(p));
+      expect(putByValue(p.scene)).toBe(putOf(p));
+    },
+  );
+});
+
+describe("가르치는 사실은 엔진에서도 그렇다", () => {
+  it.each(CASES)(
+    "%s: 맨 나중에 내는 사람은 끝까지 쥔 카드를 같은 달 카드와 함께 가져오고, 못 본 짝이 하나면 그 짝을 가져온다",
+    (_n, p) => {
+      for (const put of p.scene.hand) {
+        const keep = p.scene.hand.find((c) => c !== put) as string;
+        const mates = matesOf(p.scene, keep);
+        for (const order of permutations(unseenOf(p.scene))) {
+          const mine = finished(p.scene, put, order)[ME] ?? [];
+          expect(mine).toContain(keep);
+          expect(mine.filter((c) => mates.includes(c)).length).toBeGreaterThan(
+            0,
+          );
+          if (mates.length === 1) expect(mine).toContain(mates[0]);
+        }
+      }
+    },
+  );
+
+  it("지금 놓은 카드를 내가 도로 먹을 확률: 인원과 못 본 짝 수마다 모든 경우를 둬 센 비율과 같다", () => {
+    const checked = new Set<string>();
+    for (const p of PROBLEMS)
+      for (const put of p.scene.hand) {
+        const players = p.scene.captured.length as 2 | 3;
+        const mates = matesOf(p.scene, put).length;
+        checked.add(`${players}/${mates}`);
+        let back = 0;
+        let n = 0;
+        for (const order of permutations(unseenOf(p.scene))) {
+          n++;
+          if (finished(p.scene, put, order)[ME]?.includes(put)) back++;
+        }
+        expect(back / n).toBeCloseTo(returnChance(players, mates), 12);
+      }
+    expect([...checked].sort()).toEqual(["2/1", "2/3", "3/1", "3/3"]);
+  });
+
+  it("못 본 짝 수가 다른 자리는 표에서 모두 짝이 적은 카드를 남기는 것이 정답이었다", () => {
+    for (const t of LAST_RECORD.tables) {
+      expect(t.mates.all).toBeGreaterThan(0);
+      expect(t.mates.fewer).toBe(t.mates.all);
+    }
+  });
+
+  it("「틀린 자리의 절반쯤은 두 카드가 모두 약」: 인원마다 45%에서 60% 사이다", () => {
+    for (const t of LAST_RECORD.tables) {
+      const share = t.missed.bothYak / t.missed.all;
+      expect(share).toBeGreaterThan(0.45);
+      expect(share).toBeLessThan(0.6);
+    }
+  });
+
+  it("셋이 칠 때 내 약과 남의 약이 갈린 자리는 모두 내 약 쪽이 정답이었고, 둘이 칠 때는 그렇지 않아 셋이 칠 때만 말한다", () => {
+    const [two, three] = LAST_RECORD.tables;
+    expect(three?.mineOrTheirs.mine).toBe(three?.mineOrTheirs.all);
+    expect(two?.mineOrTheirs.mine).toBeLessThan(two?.mineOrTheirs.all ?? 0);
+    expect(TEXT).toContain("셋이 치고 짝 수가 같을 때, 한 카드는 내 약이 되고");
+  });
+});
+
+describe("문제는 가르치는 개념 때문에 풀린다", () => {
+  it.each(CASES)(
+    "%s: 그 개념만 모르면 다른 카드를 놓고, 다른 개념만 모르면 정답을 놓는다",
+    (_n, p) => {
+      const put = putOf(p);
+      expect(putWith(p.scene, lastWithout(p.concept), p.half)).toBe(1 - put);
+      if (p.concept === "mates")
+        expect(matesOf(p.scene, p.options[1].card).length).toBeLessThan(
+          matesOf(p.scene, p.options[0].card).length,
+        );
+      // 짝 수가 갈리면 그것만으로, 약이 갈리면 짝 수(같음)와 약만으로 정해진다
+      const others = {
+        mates: ["yak", "both"],
+        yak: ["mates", "both"],
+        both: ["mates", "yak"],
+      } as const;
+      for (const c of others[p.concept])
+        expect(putWith(p.scene, lastWithout(c), p.half), c).toBe(put);
+    },
+  );
+
+  it("점수 합 문제는 어느 쪽도 약이 되지 않는 자리에서만 낸다", () => {
+    for (const p of PROBLEMS.filter((x) => x.concept === "both"))
+      for (const c of p.scene.hand) expect(yakMakers(p.scene, c)).toEqual([]);
+  });
+
+  it("약 문제에는 내 약을 이루는 것과 남의 약만 막는 것이 모두 있고, 「바닥에 둘 때」와 반대로 내려놓는 문제도 있다", () => {
+    const yaks = PROBLEMS.filter((p) => p.concept === "yak");
+    const blocks = yaks.filter(blocksOnly).length;
+    expect(blocks).toBeGreaterThan(0);
+    expect(blocks).toBeLessThan(yaks.length);
+    const against = PROBLEMS.filter((p) =>
+      againstFloorLesson(p.scene, putOf(p)),
+    );
+    expect(against.length).toBeGreaterThan(0);
+    for (const p of against)
+      expect(stepOf(p).step.explain).toMatch(
+        /의 확률로 도로 먹어요\. 그래서 [가나] 카드는 약에 드는 카드인데도 내려놓을 수 있어요\./,
+      );
+  });
+
+  const problems = PROBLEM_STEPS.map((q) => ({
+    options: q.data.problem.options,
+    at: q.step.answer,
+    scene: q.data.problem.scene,
+    concept: q.data.problem.concept,
+  }));
+  it("묶음 검사(화투 공용 groupFaults)에서 걸리는 지름길이 단원과 개념 묶음 어디에도 없고, 정답 자리는 공용 셈 그대로다", () => {
+    expect(groupFaults(problems, lastSelector)).toEqual([]);
+    expect(lessonSlots(LAST_LESSON_ID, PROBLEMS, lastSelector)).toEqual(
+      PROBLEMS.map((p) => p.at),
+    );
+  });
+
+  it("한쪽 점수만 보는 두 풀이는 단원 문제의 3분의 2보다 적게 맞힌다", () => {
+    for (const half of ["own", "mate"] as const) {
+      const hits = PROBLEMS.map((p) => {
+        const put = putWith(p.scene, new Set(), half);
+        return put === null ? 0.5 : put === putOf(p) ? 1 : 0;
+      }).reduce<number>((a, b) => a + b, 0);
+      expect(hits / PROBLEMS.length, half).toBeLessThan(2 / 3);
+    }
+  });
+});
+
+/** 근거 항목의 값을 엔진·카드 자료·장면·기록으로 따로 센다 */
+const KIND_LABEL = { gwang: "광", animal: "열끗", ribbon: "띠", pi: "피" };
+const tableOf = (players: number) => {
+  const t = RECORD.tables.find((x) => x.players === players);
+  if (!t) throw new Error("표가 없다");
+  return t;
+};
+function computed(fact: LastFact): string {
+  switch (fact.kind) {
+    case "kindPoints": {
+      const pts = new Set(
+        HWATU_DECK.filter((c) => c.kind === fact.card).map((c) =>
+          cardPoints(c.id),
+        ),
+      );
+      expect(pts.size).toBe(1);
+      return `${[...pts][0]}점`;
+    }
+    case "yakValue":
+      return `${yakList(STANDARD_RULES).find((y) => y.id === fact.yak)?.value}점`;
+    case "yakSize":
+      return `${YAK_CARDS[fact.yak].length}장`;
+    case "yakMonth":
+      return `${monthOf(YAK_CARDS[fact.yak][fact.index] as string)}월`;
+    case "points":
+      return `${fact.cards.reduce((n, id) => n + cardPoints(id), 0)}점`;
+    case "minGap":
+      return `${MIN_GAP}점`;
+    case "card":
+      return `${monthOf(fact.id)}월 ${KIND_LABEL[cardOf(fact.id).kind]}`;
+    case "perMonth":
+      return `${HWATU_DECK.filter((c) => c.month === 1).length}장`;
+    case "mates": {
+      const seen = [
+        ...fact.scene.hand,
+        ...fact.scene.floor,
+        ...fact.scene.captured.flat(),
+      ].filter((id) => monthOf(id) === monthOf(fact.card));
+      return `${4 - seen.length}장`;
+    }
+    case "back": {
+      // 둘이서 4자리·셋이서 6자리에 짝을 고르게 놓고, 첫 짝이 맨 앞이나 맨 끝인 경우를 센다
+      const spots = Array.from({ length: fact.players * 2 }, (_, i) => `${i}`);
+      let mine = 0;
+      let all = 0;
+      for (const order of permutations(spots)) {
+        const first = Math.min(...order.slice(0, fact.mates).map(Number));
+        all++;
+        if (first === 0 || first === spots.length - 1) mine++;
+      }
+      return `${Math.round((mine / all) * 100)}%`;
+    }
+    case "missRate": {
+      const t = tableOf(fact.players);
+      return `${Math.round((1 - t.right.easy / t.clear) * 100)}%`;
+    }
+    case "mineSpots":
+      return `${tableOf(fact.players).mineOrTheirs.all}곳`;
+    case "cases":
+      return `${[...permutations(unseenOf(PROBLEMS[fact.problem]?.scene as YakScene))].length}가지`;
+    case "sureGap": {
+      const p = PROBLEMS[fact.problem] as LastProblem;
+      const put = putOf(p);
+      const gap = p.bounds.lo[put] - (p.bounds.hi[1 - put] as number);
+      const shown = Number(fact.shown.replace("점", ""));
+      // 소수 첫째 자리 아래는 버린다: 적은 값은 실제보다 크지 않고, 0.1점 넘게 작지 않다
+      expect(shown).toBeLessThanOrEqual(gap + 1e-6);
+      expect(gap - shown).toBeLessThan(0.1);
+      return `${shown.toFixed(1)}점`;
+    }
+    default:
+      throw new Error(`이 단원에 없을 근거 항목: ${fact.kind}`);
+  }
+}
+
+describe("글과 그림", () => {
+  const facts = STEPS.flatMap((s) => LAST_STEP_FACTS.get(s) ?? []);
+
+  it("글 속 숫자는 모두 다시 센 값과 같다", () => {
+    expect(facts.length).toBeGreaterThan(0);
+    for (const f of facts) expect(f.shown, JSON.stringify(f)).toBe(computed(f));
+  });
+
+  it("근거 항목이 채운 자리를 지우면 숫자가 남지 않는다", () => {
+    for (const st of STEPS) {
+      let rest =
+        st.kind === "explain"
+          ? [st.title, ...st.body].join("\n")
+          : [st.question, ...st.options, st.explain].join("\n");
+      for (const f of LAST_STEP_FACTS.get(st) ?? [])
+        rest = rest.replace(toldLast(f), "");
+      expect(rest).not.toMatch(/\d/);
+    }
+  });
+
+  it.each(CASES)(
+    "%s: 물음은 인원과 조건을 밝히고, 그림은 장면과 같으며, 손패는 가·나 차례로 놓인다",
+    (_n, p) => {
+      const { step: s, data } = stepOf(p);
+      const two = p.scene.captured.length === 2;
+      expect(s.question).toContain(two ? "둘이서 기본" : "셋이서 기본");
+      expect(s.question).toContain("내가 맨 나중에 내는 사람이고");
+      const rows = s.scene?.rows ?? [];
+      expect(rows.map((r) => r.cards.map((c) => c.id))).toEqual([
+        data.order.map((i) => p.options[i]?.card),
+        p.scene.floor,
+        ...p.scene.captured,
+      ]);
+      expect(rows[0]?.cards.map((c) => ("tag" in c ? c.tag : ""))).toEqual(
+        TAGS.slice(0, 2),
+      );
+      expect(data.order[s.answer]).toBe(0);
+      expect(rows.slice(2).map((r) => r.label?.split(" ")[0])).toEqual(
+        two ? ["내", "상대"] : ["내", "지우", "하준"],
+      );
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 풀이는 두 카드의 못 본 짝과, 그 개념의 까닭을 말한다",
+    (_n, p) => {
+      const { step: s, data } = stepOf(p);
+      const name = (i: number) => `${TAGS[data.order.indexOf(i)]} 카드`;
+      const [put, keep] = p.options.map((o) => o.card) as [string, string];
+      for (const [i, c] of [put, keep].entries())
+        expect(s.explain).toMatch(
+          new RegExp(
+            `${name(i)}\\([^)]*\\)의 못 본 짝은 [^.]*, \\*\\*${matesOf(p.scene, c).length}장\\*\\*이에요`,
+          ),
+        );
+      if (p.concept === "mates") {
+        expect(s.explain).toContain(`짝이 적은 ${name(1)}를 쥐면`);
+        // 짝 수를 세지 않은 사람이 내려놓을 카드 쪽에 끌리는 까닭이 맞는 말이다
+        const yak = (c: string) => yakMakers(p.scene, c).length > 0;
+        const told = /못 본 짝까지 모두 먹으면 (\S+)이지만/.exec(s.explain);
+        if (told) {
+          expect([yak(put), yak(keep)]).toEqual([true, false]);
+          expect(
+            yakMakers(p.scene, put).map((m) => YAK_NAMES[m.yak]),
+          ).toContain(told[1]);
+        } else
+          expect(pairPoints(p.scene, put)).toBeGreaterThan(
+            pairPoints(p.scene, keep),
+          );
+      }
+      if (p.concept === "yak") {
+        const m = yakMakers(p.scene, keep)[0];
+        expect(yakMakers(p.scene, put)).toEqual([]);
+        const who = ["내가", "지우가", "하준이"];
+        const maker =
+          m?.seat && p.scene.captured.length === 2
+            ? "상대가"
+            : who[m?.seat ?? -1];
+        expect(s.explain).toContain(
+          `그 짝을 ${maker} 먹으면 ${YAK_NAMES[m?.yak ?? "biyak"]}`,
+        );
+        expect(pairPoints(p.scene, put)).toBeGreaterThan(
+          pairPoints(p.scene, keep),
+        );
+      }
+      if (p.concept === "both")
+        expect(s.explain).toContain(
+          p.half === "own" ? "내 카드만 보면" : "못 본 짝만 보면",
+        );
+    },
+  );
+
+  it.each(CASES.filter(([, p]) => p.concept !== "yak"))(
+    "%s: 쥘 카드를 먼저 놓으면 남이 이루던 약이 있으면 풀이가 그 사람과 약을 말하고, 없으면 말하지 않는다",
+    (_n, p) => {
+      const { step: s } = stepOf(p);
+      const rules = {
+        ...STANDARD_RULES,
+        players: p.scene.captured.length as 2 | 3,
+      };
+      const yaksAfter = (put: string) => {
+        const seen = new Set<string>();
+        for (const order of permutations(unseenOf(p.scene)))
+          for (const [seat, pile] of finished(p.scene, put, order).entries())
+            for (const y of yaksOf(pile, rules))
+              if (seat !== ME) seen.add(`${seat} ${YAK_NAMES[y.id]}`);
+        return seen;
+      };
+      const [put, keep] = p.options.map((o) => o.card) as [string, string];
+      const held = yaksAfter(put);
+      const blocked = [...yaksAfter(keep)].filter((x) => !held.has(x));
+      const told =
+        /쥐면 (\S+)[이가] (?:그 짝과 함께|남은 다른 카드까지) 먹어 (\S+)[을를] 이루는 것도 막아서/.exec(
+          s.explain,
+        );
+      const names =
+        p.scene.captured.length === 2 ? ["나", "상대"] : ["나", "지우", "하준"];
+      expect(
+        told ? [`${names.indexOf(told[1] ?? "")} ${told[2]}`] : [],
+      ).toEqual(blocked);
+    },
+  );
+
+  it("다루는 자리(둘이나 셋, 맨 나중, 두 장)는 첫 쪽과 정리 문장에 모두 있고, 틀릴 수 있다는 것을 숨기지 않는다", () => {
+    const first = PAGES[0]?.body.join("\n") ?? "";
+    const last = PAGES.at(-1)?.body.at(-1) ?? "";
+    for (const t of [first, last]) {
+      expect(t).toMatch(/둘이나 셋이 칠 때/);
+      expect(t).toMatch(/내가 맨 나중에 내/);
+      expect(t).toMatch(/두 장/);
+    }
+    expect(first).toMatch(/^판에서 맨 나중에 내는 사람은 끝까지 쥔 카드를/);
+    expect(TEXT).toContain("틀릴 때도 있어요");
+  });
+
+  it("설명·물음·풀이 글은 해요체 마침표·물음표 문장이다", () => {
+    expect(
+      toneProblems(
+        STEPS.flatMap((s) =>
+          s.kind === "explain" ? s.body : [s.question, s.explain],
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
