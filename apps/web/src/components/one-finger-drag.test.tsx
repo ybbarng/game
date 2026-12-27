@@ -34,13 +34,13 @@ function Hand() {
 }
 
 function SwipeUp() {
-  const { handlers } = useSwipeUp(true, act);
-  return <div data-pad {...handlers} />;
+  const { drag, handlers } = useSwipeUp(true, act);
+  return <div data-pad data-drag={drag} {...handlers} />;
 }
 
 function SwipeAway() {
-  const { handlers } = useSwipeAway(act);
-  return <div data-pad {...handlers} />;
+  const { drag, handlers } = useSwipeAway(act);
+  return <div data-pad data-drag={JSON.stringify(drag)} {...handlers} />;
 }
 
 /** 끌 것 → [부품, 처음 짚는 자리, 끌어 놓으면 움직이는 자리(차례대로)] */
@@ -108,6 +108,21 @@ afterEach(() => {
   act.mockClear();
 });
 
+it("체스 기물을 짚고만 있으면 다른 손가락으로 갈 칸을 눌러 둘 수 있다", () => {
+  const [piece, start, [target]] = DRAGS["체스 기물"] as [
+    ReactElement,
+    Spot,
+    [Spot],
+  ];
+  const { container } = render(piece);
+  const board = container.querySelector("svg") as Element;
+  finger(board, 1, true).down(start);
+  const second = finger(board, 2, false);
+  second.down(target);
+  second.up(target);
+  expect(act).toHaveBeenCalledTimes(1);
+});
+
 describe.each(Object.entries(DRAGS))("%s", (_name, [piece, start, path]) => {
   const end = path.at(-1) as Spot;
   const show = () => {
@@ -129,7 +144,9 @@ describe.each(Object.entries(DRAGS))("%s", (_name, [piece, start, path]) => {
   it("다른 손가락이 움직이고 떼어도 움직이지 않는다", () => {
     const [first, second] = show();
     first.down(start);
+    const held = document.body.innerHTML;
     for (const spot of path) second.move(spot);
+    expect(document.body.innerHTML).toBe(held);
     second.up(end);
     expect(act).not.toHaveBeenCalled();
   });
@@ -138,11 +155,13 @@ describe.each(Object.entries(DRAGS))("%s", (_name, [piece, start, path]) => {
     const [first, second] = show();
     first.down(start);
     for (const spot of path) first.move(spot);
+    const dragged = document.body.innerHTML;
     second.down(start);
     second.move(start);
     second.cancel(start);
     second.down(start);
     second.up(start);
+    expect(document.body.innerHTML).toBe(dragged);
     expect(act).not.toHaveBeenCalled();
     first.up(end);
     expect(act).toHaveBeenCalledTimes(1);
