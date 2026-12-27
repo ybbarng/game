@@ -1,3 +1,4 @@
+import { atLeastOne } from "./at-least-one";
 import {
   CLOCK_START,
   installClock,
@@ -102,7 +103,7 @@ test(
     );
     // 기록 시도 중에는 다시 섞기·크기 바꾸기를 막는다
     await expect(button).toBeDisabled();
-    for (const b of await page.locator("[data-cube-size] button").all())
+    for (const b of await atLeastOne(page.locator("[data-cube-size] button")))
       await expect(b).toBeDisabled();
     await shot(page, "daily-inspect", info.project.name);
 

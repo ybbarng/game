@@ -1,4 +1,5 @@
 import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
+import { atLeastOne } from "./at-least-one";
 import { useTestSpeed } from "./fast";
 import {
   expect,
@@ -36,7 +37,7 @@ async function breaksAtSpaces(locator: Locator, what: string) {
 }
 
 async function allBreakAtSpaces(page: Page, what: string) {
-  for (const [i, p] of (await page.locator("main p").all()).entries())
+  for (const [i, p] of (await atLeastOne(page.locator("main p"))).entries())
     await breaksAtSpaces(p, `${what} ${i + 1}째 문단`);
 }
 
