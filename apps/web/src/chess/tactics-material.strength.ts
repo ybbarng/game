@@ -74,7 +74,7 @@ function record() {
       const gain = materialGain(position, move);
       const problems = [
         ...lineProblems(position, move, p.tactic, p.line),
-        ...moreProblems(position, move, p.line, p.more),
+        ...moreProblems(position, move, p.tactic, p.line, p.more),
       ];
       console.log(
         `${p.id} ${moveToSan(position, move)}: ${((performance.now() - t) / 1000).toFixed(1)}초 기물 ${gain} ${problems.join(" | ") || "주된 수순 맞음"}`,

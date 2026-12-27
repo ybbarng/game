@@ -52,6 +52,7 @@ const SHAPED_PUZZLES = [
   "clearance-6",
   "clearance-7",
   "clearance-8",
+  ...Array.from({ length: 8 }, (_, i) => `decoy-${i + 1}`),
   ...Array.from({ length: 7 }, (_, i) => `xray-${i + 1}`),
 ];
 

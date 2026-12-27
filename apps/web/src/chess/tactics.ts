@@ -843,7 +843,8 @@ export type MainLine =
  *   해설이 말하지 않으면 셈이 모자랐다(skewer-6 Kxg8 뒤 c7·c8=Q, 2026-12-14 독자 점검)
  * - others: 흑의 가장 좋은 받기가 하나뿐이고 그 받기가 더 비싼 기물을 내주는 잡기이거나 그 뒤 흑이 기물을 되찾을 때(`regain`),
  *   다른 받기마다 백의 가장 좋은 수("#"은 백이 메이트할 수 있음). 해설이 받기마다 흑이 무엇을 잃는지 말한다. 되찾는 받기는 왜
- *   그 받기인지 다른 받기와 견주어야 보인다(skewer-1 Kd7은 e8을 되잡을 수 있고, Kc7은 못 되잡고 Ke7은 메이트당함)
+ *   그 받기인지 다른 받기와 견주어야 보인다(skewer-1 Kd7은 e8을 되잡을 수 있고, Kc7은 못 되잡고 Ke7은 메이트당함). 끌어들이기는
+ *   흑이 내준 기물을 잡지 않으면 어떻게 되는지가 전술의 한 부분이라 늘 든다
  * - retake: 흑이 정답 칸을 되잡지 않는 받기가 하나뿐인 가장 좋은 받기일 때, 되잡으면 어떻게 되는지(되잡기, 백·흑·백의 가장 좋은 수).
  *   기물 점수로 세면 되잡기가 나아 보여, 까닭 없이 「되잡으면 더 잃어요」만으로는 반대로 읽혔다(overload-4 Rxd5 Qxb7+ Kh6 Qxd5)
  * - guard: 주된 수순 끝에 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃을 때(탐색 값이 더 나쁨), 흑의 그 잡기와 백의 되잡기.
@@ -999,6 +1000,45 @@ export function tradeOf(
     cur = take(cur, m);
   }
   return { gave, got };
+}
+
+/**
+ * 끌어들이기 주된 수순(흑 받기, 백의 노리는 수) 뒤 백이 얻는 기물: 노리는 수가 체크라 흑이 체크부터 풀어야 하고, 흑이 어떻게 풀어도
+ * 그 백 기물이 함께 노린 흑 기물 하나를 잡을 수 있으면 두 기물의 칸. 아니면 null
+ */
+export function lureWin(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+): { by: number; target: number; kind: Kind; board: Board } | null {
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]);
+  if (reply?.to !== move.to) return null;
+  const next = applyMove(after, reply);
+  const follow = sanToMove(next, line[1]);
+  if (!follow) return null;
+  const n2 = applyMove(next, follow);
+  if (!inCheck(n2.board, "b")) return null;
+  const replies = legalMoves(n2);
+  const target = lureTargets(next, follow, move.to).find(
+    (t) =>
+      n2.board[t]?.[0] === "b" &&
+      n2.board[t] !== "bK" &&
+      replies.length > 0 &&
+      replies.every((r) =>
+        legalMoves(applyMove(n2, r)).some(
+          (w) => w.from === follow.to && w.to === t,
+        ),
+      ),
+  );
+  return target === undefined
+    ? null
+    : {
+        by: follow.to,
+        target,
+        kind: (n2.board[target] as string)[1] as Kind,
+        board: n2.board,
+      };
 }
 
 const COUNT_WORDS = ["", "", "둘", "셋", "넷"];
@@ -1322,7 +1362,7 @@ export function explainTactic(
   line?: MainLine,
   more?: LineMore,
 ): string[] {
-  const text = shapeText(pos, move, tactic);
+  const text = shapeText(pos, move, tactic, line !== undefined);
   const after = applyMove(pos, move);
   // 정답 칸을 흑이 되잡으면 어떻게 되는지(`retake`)는 주된 수순 다음 줄에 셈과 함께 둔다. 가장 좋은 받기를 먼저 보이고 견주게
   // 한다(2026-12-14 독자 점검 둘째: 한 문단에 이어 쓰니 두 갈래 모두 Kh6이 나와 어느 것이 받기인지 안 보였다)
@@ -1359,7 +1399,14 @@ export function explainTactic(
     !then && lineTrade && (lineTrade.gave.length > 0 || retake)
       ? sumText(lineTrade)
       : "";
-  const sum = sumLine ? ` ${sumLine}` : "";
+  // 끌어들이기의 주된 수순은 백이 노리는 데서 끝나, 무엇을 얻는지까지 잇는다(`lureWin`)
+  const win =
+    tactic === "decoy" && !then && lineTrade ? lureWin(pos, move, line) : null;
+  const winText =
+    win && lineTrade
+      ? ` 킹이 체크를 받아 흑은 체크부터 풀어야 해서, 그다음 백 ${subj(named(win.board, win.by))} 흑 ${obj(named(win.board, win.target))} 잡아요. ${sumText({ gave: lineTrade.gave, got: [...lineTrade.got, win.kind] })}`
+      : "";
+  const sum = winText || (sumLine ? ` ${sumLine}` : "");
   // 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃는다(`guard`): 왜 흑이 잡지 않는지
   const end = stepsFrom(after, [line[0], line[1]]);
   const last = end?.[1];
@@ -1385,8 +1432,16 @@ export function explainTactic(
 const onlyReply = (pos: Position, move: Move) =>
   legalMoves(applyMove(pos, move)).length === 1;
 
-/** 전술 모양을 말로(무엇이 무엇을 노리고 흑이 왜 다 지킬 수 없나). 주된 수순 줄은 `explainTactic`이 붙인다 */
-function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
+/**
+ * 전술 모양을 말로(무엇이 무엇을 노리고 흑이 왜 다 지킬 수 없나). 주된 수순 줄은 `explainTactic`이 붙인다. `withLine`이면 그 줄이
+ * 이어지므로, 끌어들이기에서 같은 수를 두 번 말하지 않는다
+ */
+function shapeText(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+  withLine: boolean,
+): string[] {
   const after = applyMove(pos, move).board;
   const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
   const san = moveToSan(pos, move);
@@ -1493,9 +1548,13 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
             ? `${moveToSan(afterPos, r)} 뒤에는 ${ro(moveToSan(next, f))} 그 기물을 노려요.`
             : `${moveToSan(afterPos, r)} 뒤에 노리는 수가 없어요.`;
         });
+      const told = withLine && follow.length === 1 ? [] : follow;
       return [
         `${head}: 흑이 잡을 수 있는 ${ro(at)} 내 기물을 내줘요(끌어들이기).`,
-        `흑이 ${at}에서 잡으면 그 칸에 끌려온 흑 기물을 다음 수로 노려요. ${follow.join(" ")}`,
+        [
+          `흑이 ${at}에서 잡으면 그 칸에 끌려온 흑 기물을 다음 수로 노려요.`,
+          ...told,
+        ].join(" "),
       ];
     }
     case "xray": {
