@@ -21,7 +21,7 @@ import { linesBreakAtSpaces } from "./word-wrap";
  * 마치는지 본다. 정답 화면 자리는 장면 고르기가 기록(strategy-bench.json)에 남긴 `at`이다.
  * 「바닥에 둘 때」는 둘이서·넷이서 장면도 있어, 그림의 먹은 패 줄과 그림 위 인원이 문제마다 맞는지도 본다(기록 floor-bench.json).
  * 고급 판단 「광 먼저냐 약 먼저냐」(learn/order-lessons.ts, 기록 order-bench.json)도 같은 꼴로 끝까지 풀고, 문제마다 풀이 글을 본다.
- * 「마지막 두 장」(learn/last-lessons.ts, 기록 last-bench.json)은 설명 여섯 뒤 둘이서·셋이서 문제를 끝까지 푼다.
+ * 「마지막 두 장」(learn/last-lessons.ts, 기록 last-bench.json)은 설명 일곱 뒤 둘이서·셋이서 문제를 끝까지 푼다.
  * 「복기」(learn/review-lessons.ts, 기록 review-bench.json)도 설명 셋 뒤 나쁜 수 찾기 문제를 끝까지 푼다.
  */
 
@@ -223,7 +223,7 @@ const SEATS: Record<number, string[]> = {
   4: [...PILES, "서연 먹은 패"],
 };
 
-test("민화투 마지막 두 장: 설명 여섯, 문제(인원만큼 먹은 패 줄과 가·나)를 끝까지 풀어 단원을 마친다", async ({
+test("민화투 마지막 두 장: 설명 일곱, 문제(인원만큼 먹은 패 줄과 가·나)를 끝까지 풀어 단원을 마친다", async ({
   page,
 }, info) => {
   await page.goto("/minhwatu");
@@ -237,7 +237,8 @@ test("민화투 마지막 두 장: 설명 여섯, 문제(인원만큼 먹은 패
     "먹는 법과 카드 점수",
     "약과 판 점수",
     "첫째, 못 본 짝 세기",
-    "짝 수가 같으면 약과 점수",
+    "둘째, 약 보기",
+    "셋째, 점수 보기",
     "대개 맞지만 늘 맞지는 않아요",
   ].entries()) {
     await expect(page.getByRole("heading", { name: title })).toBeVisible();

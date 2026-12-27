@@ -28,6 +28,7 @@ import { minhwatuLessons } from "../tutorial";
 import RECORD from "./last-bench.json";
 import { type LastFact, toldLast } from "./last-facts";
 import {
+  BOTH_EXAMPLE,
   LAST_RECORD,
   LAST_STEP_FACTS,
   LAST_STEP_PROBLEM,
@@ -168,7 +169,7 @@ describe("기록과 단원 자리", () => {
     expect(new Set(PROBLEMS.map((p) => p.game)).size).toBe(PROBLEMS.length);
   });
 
-  it("「광 먼저냐 약 먼저냐」 뒤, 「인원에 따라」 앞에 까닭부터 여는 설명 여섯 → 문제", () => {
+  it("「광 먼저냐 약 먼저냐」 뒤, 「인원에 따라」 앞에 까닭부터 여는 설명 일곱 → 문제", () => {
     const ids = LESSONS.map((l) => l.id);
     const at = ids.indexOf(LAST_LESSON_ID);
     expect([ids[at - 1], ids[at + 1]]).toEqual(["strategy-order", "players"]);
@@ -178,7 +179,8 @@ describe("기록과 단원 자리", () => {
         "먹는 법과 카드 점수",
         "약과 판 점수",
         "첫째, 못 본 짝 세기",
-        "짝 수가 같으면 약과 점수",
+        "둘째, 약 보기",
+        "셋째, 점수 보기",
         "대개 맞지만 늘 맞지는 않아요",
         ...PROBLEMS.map(() => "quiz"),
       ],
@@ -265,18 +267,35 @@ describe("가르치는 사실은 엔진에서도 그렇다", () => {
             mine.filter((c) => mates.includes(c)).length,
           );
         }
-        // 짝이 하나면 언제나 그 짝까지 내 것이고, 셋이면 셋이 다 오지 않는 판이 있다(더한 점수는 어림이다)
+        // 짝이 하나면 언제나 그 짝까지 내 것이고, 셋이면 셋이 다 오지 않는 판이 있다
         expect(fewest).toBe(1);
       }
     },
   );
 
-  it("짝을 모두 먹는다는 말은 짝이 하나일 때로, 짝이 셋이면 더한 점수가 어림이라고 말한다", () => {
+  it("짝을 모두 먹는다는 말은 짝이 하나일 때로만 한다", () => {
     expect(TEXT).toContain(
       "못 본 짝이 하나면 쥔 카드와 그 짝을 모두 내가 먹어요.",
     );
-    expect(TEXT).toContain(
-      "못 본 짝이 셋이면 그 가운데 한 장만 함께 오니, 더한 점수는 어림이에요.",
+  });
+
+  it("두 카드가 모두 약인 예: 내 초약과 하준만의 비약이고, 카드 점수만 더하면 반대로 고르지만 엔진 정답은 더한 값이 큰 쪽이다", () => {
+    const [mine, his] = BOTH_EXAMPLE.hand as [string, string];
+    const makers = (card: string) =>
+      yakMakers(BOTH_EXAMPLE, card).map((m) => `${m.seat} ${m.yak}`);
+    expect([makers(mine), makers(his)]).toEqual([["0 choyak"], ["2 biyak"]]);
+    for (const c of BOTH_EXAMPLE.hand)
+      expect(matesOf(BOTH_EXAMPLE, c)).toHaveLength(1);
+    expect(pairPoints(BOTH_EXAMPLE, mine)).toBeLessThan(
+      pairPoints(BOTH_EXAMPLE, his),
+    );
+    expect(keepWorth(BOTH_EXAMPLE, mine)).toBeGreaterThan(
+      keepWorth(BOTH_EXAMPLE, his),
+    );
+    // 내려놓는 것은 둘째 카드(12월 띠)다
+    expect(answerOf(boundsOf(BOTH_EXAMPLE))).toBe(1);
+    expect(TEXT).toMatch(
+      /하준의 비약을 막으면, .*그래서 \*\*5월 띠\*\*를 쥐어요/,
     );
   });
 
@@ -330,6 +349,10 @@ describe("가르치는 사실은 엔진에서도 그렇다", () => {
     expect(TEXT).toMatch(
       /셋이 칠 때 맞히지 못한 자리의 절반 넘게는, 한 카드만/,
     );
+    // 「그런 자리 열에 아홉은 이 차례가 맞으니」
+    const { all, easy } = tableOf(3).theirsOnly;
+    expect(Math.round((easy / all) * 10)).toBe(9);
+    expect(TEXT).toContain("그래도 그런 자리 열에 아홉은 이 차례가 맞으니");
     // 「그 사람에게 갈 확률은 셋에 하나」: 셋이 칠 때 짝이 하나면 도로 먹을 확률을 뺀 나머지를 두 사람이 똑같이 나눈다
     expect((1 - returnChance(3, 1)) / 2).toBeCloseTo(1 / 3, 12);
   });
@@ -340,7 +363,7 @@ describe("가르치는 사실은 엔진에서도 그렇다", () => {
       expect(t.sum / t.all).toBeLessThan(0.75);
       expect(t.easy).toBeGreaterThanOrEqual(t.worth);
     }
-    expect(TEXT).toContain("약으로 받을 점수와 내지 않을 점수까지 더해");
+    expect(TEXT).toContain("약으로 받을 점수나 내지 않을 점수까지 더해");
   });
 
   it("셋이 칠 때 내 약과 남의 약이 갈린 자리는 모두 내 약 쪽이 정답이었고, 둘이 칠 때는 그렇지 않아 셋이 칠 때만 말한다", () => {
@@ -348,7 +371,7 @@ describe("가르치는 사실은 엔진에서도 그렇다", () => {
     expect(three?.mineOrTheirs.mine).toBe(three?.mineOrTheirs.all);
     expect(two?.mineOrTheirs.mine).toBeLessThan(two?.mineOrTheirs.all ?? 0);
     expect(TEXT).toContain(
-      "셋이 칠 때 한쪽만 내 약이면 내 약 쪽을 쥐어요. 내 약은 두 사람에게서",
+      "셋이 칠 때 한쪽만 내 약이면, 점수를 더해 볼 것 없이 내 약 쪽을 쥐어요. 내 약은 두 사람에게서",
     );
   });
 
@@ -564,6 +587,23 @@ function computed(fact: LastFact): string {
       ].filter((id) => monthOf(id) === monthOf(fact.card));
       return `${4 - seen.length}장`;
     }
+    case "worth": {
+      // 정한 카드를 쥐고 짝까지 먹었을 때: 카드 점수 + 내 약은 사람마다 받을 점수, 남의 약은 내가 한 번 낼 점수
+      const { scene, card: held } = fact;
+      const got = [held, ...matesOf(scene, held)];
+      const rules = {
+        ...STANDARD_RULES,
+        players: scene.captured.length as 2 | 3,
+      };
+      const yakSum = (seat: number) =>
+        yaksOf([...(scene.captured[seat] ?? []), ...got], rules).reduce(
+          (n, y) => n + y.value,
+          0,
+        );
+      const others = scene.captured.slice(1).map((_, i) => yakSum(i + 1));
+      const pts = got.reduce((n, id) => n + cardPoints(id), 0);
+      return `${pts + yakSum(ME) * others.length + Math.max(...others)}점`;
+    }
     case "back": {
       // 둘이서 4자리·셋이서 6자리에 짝을 고르게 놓고, 첫 짝이 맨 앞이나 맨 끝인 경우를 센다
       const spots = Array.from({ length: fact.players * 2 }, (_, i) => `${i}`);
@@ -690,33 +730,57 @@ describe("글과 그림", () => {
   );
 
   it.each(CASES.filter(([, p]) => p.concept !== "yak"))(
-    "%s: 쥘 카드를 먼저 놓으면 남이 이루던 약이 있으면 풀이가 그 사람과 약을 말하고, 없으면 말하지 않는다",
+    "%s: 정답대로 놓으면 내가 더 자주 이루거나 남이 덜 이루는 약을 풀이가 빠짐없이 말하고, 없으면 말하지 않는다",
     (_n, p) => {
       const { step: s } = stepOf(p);
       const rules = {
         ...STANDARD_RULES,
         players: p.scene.captured.length as 2 | 3,
       };
+      const names =
+        p.scene.captured.length === 2 ? ["내", "상대"] : ["내", "지우", "하준"];
+      /** 「사람 약」마다 그 약을 이룬 판 수 */
       const yaksAfter = (put: string) => {
-        const seen = new Set<string>();
+        const seen = new Map<string, number>();
         for (const order of permutations(unseenOf(p.scene)))
           for (const [seat, pile] of finished(p.scene, put, order).entries())
-            for (const y of yaksOf(pile, rules))
-              if (seat !== ME) seen.add(`${seat} ${YAK_NAMES[y.id]}`);
+            for (const y of yaksOf(pile, rules)) {
+              const key = `${names[seat]} ${YAK_NAMES[y.id]}`;
+              seen.set(key, (seen.get(key) ?? 0) + 1);
+            }
         return seen;
       };
       const [put, keep] = p.options.map((o) => o.card) as [string, string];
-      const held = yaksAfter(put);
-      const blocked = [...yaksAfter(keep)].filter((x) => !held.has(x));
-      const told =
-        /쥐면 (\S+)[이가] (?:그 짝과 함께|남은 다른 카드까지) 먹어 (\S+)[을를] 이루는 것도 막아서/.exec(
-          s.explain,
+      const right = yaksAfter(put);
+      const wrong = yaksAfter(keep);
+      const better = [...new Set([...right.keys(), ...wrong.keys()])].filter(
+        (key) => {
+          const more = (right.get(key) ?? 0) - (wrong.get(key) ?? 0);
+          return key.startsWith("내 ") ? more > 0 : more < 0;
+        },
+      );
+      const told = [
+        ...s.explain.matchAll(
+          /(내|상대|지우|하준)[이가] (?:그 짝과 함께 먹어 |남은 [^.]*?까지 먹어 |네 장을 모두 먹어 )?(\S+)[을를] (?:이루는 것도 막아서|이룰 수도 있어서|이룰 때도 있|이루는 일도 줄어서)/g,
+        ),
+      ].map((m) => `${m[1]} ${m[2]}`);
+      expect(told.sort()).toEqual(better.sort());
+      // 「남은 7월 띠까지 먹어」의 카드는 그 약에 모자란 카드 그대로다
+      const rest = /내가 남은 ([^.]*?)까지 먹어 (\S+)[을를]/.exec(s.explain);
+      if (rest) {
+        const [, cards] =
+          Object.entries(YAK_CARDS).find(
+            ([id]) => YAK_NAMES[id as keyof typeof YAK_NAMES] === rest[2],
+          ) ?? [];
+        const have = [...(p.scene.captured[ME] ?? []), keep];
+        const mates = matesOf(p.scene, keep);
+        expect(rest[1]?.replaceAll("**", "")).toBe(
+          (cards ?? [])
+            .filter((c) => !have.includes(c) && !mates.includes(c))
+            .map((c) => `${monthOf(c)}월 ${KIND_LABEL[cardOf(c).kind]}`)
+            .join("·"),
         );
-      const names =
-        p.scene.captured.length === 2 ? ["나", "상대"] : ["나", "지우", "하준"];
-      expect(
-        told ? [`${names.indexOf(told[1] ?? "")} ${told[2]}`] : [],
-      ).toEqual(blocked);
+      }
     },
   );
 

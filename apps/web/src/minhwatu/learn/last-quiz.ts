@@ -223,8 +223,8 @@ export function liveYaksOf(scene: YakScene, card: string): YakId[] {
 }
 
 /**
- * 그 카드와 못 본 짝만으로는 모자라지만, 남은 다른 카드까지 먹으면 남이 이룰 수 있는 약. 내가 그 카드를 끝까지 쥐고 못 본 짝이
- * 하나면 둘 다 내 것이라 이 약도 막는다(점수 차이가 카드 점수만으로 설명되지 않는 까닭)
+ * 그 카드와 못 본 짝만으로는 모자라지만, 남은 다른 카드까지 먹으면 이룰 수 있는 약(사람마다). 내가 그 카드를 끝까지 쥐고 못
+ * 본 짝이 하나면 둘 다 내 것이라, 내 약은 이룰 길이 열리고 남의 약은 막힌다(점수 차이가 카드 점수만으로 설명되지 않는 까닭)
  */
 export const partYaks = (
   scene: YakScene,
@@ -233,7 +233,6 @@ export const partYaks = (
   const mine = [card, ...matesOf(scene, card)];
   const rest = [...unseenOf(scene), ...scene.hand, ...scene.floor];
   return scene.captured.flatMap((pile, seat) => {
-    if (seat === ME) return [];
     const now = newYaks(scene, seat, card);
     return YAKS.filter(
       ({ id }) =>
