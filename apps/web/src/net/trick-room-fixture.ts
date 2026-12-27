@@ -94,12 +94,16 @@ export async function openLongTrickRoom(
 export const trickRoundOf = ({ host }: TrickRoom): number =>
   host.match?.current().roundNumber ?? 0;
 
-/** 참가자 둘과 하다가 마지막 턴에첫 참가자(`first`)가 열쇠를 모두 낸 방. `spoil`은 시작하기 전에 기기를 고친다 */
+/**
+ * 마지막 턴에 첫 참가자(`first`)가 열쇠를 모두 낸 방. `spoil`은 시작하기 전에 기기를 고친다. 방 하나에 드는 시간의 대부분이
+ * 기기끼리 섞기 증명을 확인하는 계산이라, 둘째 참가자가 하는 일이 없으면 `guests`를 1로 한다
+ */
 export async function atLastTurn(
   table: TrickTable,
   spoil: (room: TrickRoom) => void = () => {},
+  guests = 2,
 ): Promise<TrickRoom & { first: GuestRoom }> {
-  const room = await table.open(2);
+  const room = await table.open(guests);
   const first = room.guests[0] as GuestRoom;
   const opened = countsOpenedKeys(first as never);
   spoil(room);
@@ -122,18 +126,11 @@ export async function endByVote({ net, host, clock }: TrickRoom) {
   host.vote(true);
 }
 
-/** 게임을 도중에 끝내는 길 */
-export const ENDINGS: [string, (room: TrickRoom) => unknown][] = [
-  ["그만두면", ({ host }) => host.abandon()],
-  [
-    "나가면",
-    async ({ host }) => {
-      await host.finish();
-      host.close();
-    },
-  ],
-  ["투표로 끝내면", endByVote],
-];
+/** 방장이 게임 도중에 방을 나간다 */
+export async function leaveMidway({ host }: TrickRoom) {
+  await host.finish();
+  host.close();
+}
 
 /** `index`번째 참가자가 같은 자리로 새로고침한다. 새 기기의 첫 화면은 기다리지 않는다 */
 export function reloadTrickGuest(
