@@ -279,6 +279,24 @@ export function CountOnCard({
   );
 }
 
+/** 먹은 패를 광·열끗·띠·피로 나눈다. `count`는 묶음 이름 옆에 적는 장수 */
+export function capturedGroups(
+  ids: readonly string[],
+  piCount: "value" | "cards",
+) {
+  const split = splitCaptured(ids);
+  return [
+    { key: "광", cards: split.gwang, count: split.gwang.length },
+    { key: "열끗", cards: split.animal, count: split.animal.length },
+    { key: "띠", cards: split.ribbon, count: split.ribbon.length },
+    {
+      key: "피",
+      cards: split.pi,
+      count: piCount === "value" ? split.piCount : split.pi.length,
+    },
+  ];
+}
+
 /**
  * 먹은 패. 광·열끗·띠·피로 나눠 겹쳐 보이고 장수를 단다.
  * 점수 계산은 게임마다 다르므로 여기서는 보이기만 한다
@@ -289,6 +307,8 @@ export function HwatuCaptured({
   label,
   piCount = "value",
   fitWidth,
+  pressable = false,
+  steady = false,
 }: {
   ids: readonly string[];
   width?: number;
@@ -297,22 +317,16 @@ export function HwatuCaptured({
   /** 피 수: `value`는 쌍피를 2로(고스톱), `cards`는 장수 그대로(피가 0점인 민화투) */
   piCount?: "value" | "cards";
   /**
-   * 이 폭(px) 안에 한 줄로 넣는다: 묶음 안 카드를 장수에 맞춰 더 겹친다(자리 판 안). 없으면 겹침을 고정하고
+   * 이 폭(px) 안에 한 줄로 넣는다: 묶음 안 카드를 장수에 맞춰 더 겹친다(자리 판 안). 없으면 카드 폭의 반씩 겹치고
    * 줄을 바꾼다
    */
   fitWidth?: number;
+  /** 자리 판을 누르면 펼쳐진다(`HwatuCapturedButton`). 단추처럼 테두리와 바탕을 둔다 */
+  pressable?: boolean;
+  /** 좁은 화면에서는 피를 처음부터 둘째 줄에 둔다. 복기에서 카드가 늘어도 아래 단추가 밀려나지 않는다 */
+  steady?: boolean;
 }) {
-  const split = splitCaptured(ids);
-  const groups = [
-    { key: "광", cards: split.gwang, count: split.gwang.length },
-    { key: "열끗", cards: split.animal, count: split.animal.length },
-    { key: "띠", cards: split.ribbon, count: split.ribbon.length },
-    {
-      key: "피",
-      cards: split.pi,
-      count: piCount === "value" ? split.piCount : split.pi.length,
-    },
-  ];
+  const groups = capturedGroups(ids, piCount);
   const fit =
     fitWidth === undefined
       ? null
@@ -326,22 +340,26 @@ export function HwatuCaptured({
         );
   const tight = fit?.tight ?? false;
   const width = fit?.width ?? maxWidth;
-  const step = fit?.step ?? null;
   return (
     <section
       aria-label={`${label} 먹은 패`}
       data-flip-zone="captured"
       className={cn(
         "flex items-end",
-        step === null ? "flex-wrap" : "flex-nowrap",
+        fit ? "flex-nowrap" : "flex-wrap",
+        pressable &&
+          "rounded-sm bg-white/10 outline outline-white/30 outline-offset-1",
       )}
       style={{ gap: fit?.gap ?? 8 }}
     >
-      {groups.map((g) => (
+      {groups.map((g, at) => (
         <div
           key={g.key}
           data-captured={g.key}
-          className="flex flex-col items-start gap-0.5"
+          className={cn(
+            "flex flex-col items-start gap-0.5",
+            steady && g.key === "피" && "basis-full sm:basis-auto",
+          )}
         >
           <span
             className={cn(
@@ -353,7 +371,7 @@ export function HwatuCaptured({
             {!tight && " "}
             {g.count}
           </span>
-          <div className={cn("flex", step === null && "-space-x-5")}>
+          <div className="flex">
             {g.cards.length === 0 ? (
               <div
                 className="rounded border border-white/15 border-dashed"
@@ -366,8 +384,12 @@ export function HwatuCaptured({
                   id={id}
                   flip={id}
                   width={width}
-                  {...(step !== null && i > 0
-                    ? { style: { marginLeft: step - width } }
+                  {...(i > 0
+                    ? {
+                        style: {
+                          marginLeft: (fit?.steps[at] ?? width / 2) - width,
+                        },
+                      }
                     : {})}
                 />
               ))

@@ -352,6 +352,7 @@ export function HwatuOnlineNotes({
 }) {
   return (
     <div
+      data-hwatu-notes
       // 여럿이 쌓여 바닥까지 내려와도 단추(「처음으로」·「그만하기」)만 눌리고 나머지는 아래 패가 눌린다
       className="pointer-events-none absolute z-[230] flex flex-col items-center gap-1 [&_button]:pointer-events-auto"
       style={{ left: hud.x, width: hud.w, top: hud.y + hud.h + 4 }}

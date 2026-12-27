@@ -39,6 +39,12 @@ import {
   useHwatuFlights,
 } from "@/hwatu/card-fx";
 import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
+import {
+  HwatuCapturedButton,
+  HwatuCapturedOpen,
+  type OpenedSeat,
+  useOpenedSeat,
+} from "@/hwatu/components/HwatuCapturedOpen";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
@@ -104,6 +110,7 @@ function SeatPlate({
   name,
   rect,
   layout,
+  opened,
   mine = false,
 }: {
   view: GostopView;
@@ -111,6 +118,7 @@ function SeatPlate({
   name: string;
   rect: Rect;
   layout: HwatuLayout;
+  opened: OpenedSeat;
   mine?: boolean;
 }) {
   const offline = useGostop((s) => s.offlineSeats.includes(seat));
@@ -173,6 +181,13 @@ function SeatPlate({
         width={Math.min(layout.captured, plateCardWidth(rect.h, plan))}
         label={name}
         fitWidth={rect.w - plateInset(plan.rows)}
+        pressable
+      />
+      <HwatuCapturedButton
+        seat={seat}
+        name={name}
+        opened={opened}
+        mine={mine}
       />
     </SeatPlateFrame>
   );
@@ -322,6 +337,9 @@ export function GostopTable({
   const clearNotice = useGostop((s) => s.clearNotice);
   const stage = useStageSize();
   const barMission = useBarMission(mission);
+  /** 먹은 패를 펼쳐 보는 자리 */
+  const started = events.some((e) => e.type === "roundStarted");
+  const opened = useOpenedSeat(seq, started);
   const controls = useHandControls<string>();
   const [selected, setSelected] = useState<string | null>(null);
   /** 흔들기·폭탄을 물을 카드 */
@@ -346,7 +364,7 @@ export function GostopTable({
   const mySeat = host?.seat ?? 0;
   const dealing = useHwatuDealing(
     seq,
-    events.some((e) => e.type === "roundStarted"),
+    started,
     view ? hwatuDealMs(gostopDealCounts(view.rules)) : 0,
   );
   const fx = useHwatuFlights({
@@ -600,9 +618,18 @@ export function GostopTable({
             name={name(seat)}
             rect={rect}
             layout={layout}
+            opened={opened}
           />
         ) : null;
       })}
+      <HwatuCapturedOpen
+        opened={opened}
+        seats={[...others, me]}
+        captured={view.captured}
+        name={name}
+        layout={layout}
+        piCount="value"
+      />
 
       {/* 가운데 판: 더미와 바닥. 판 끝 결과·정산도 여기에 띄운다 */}
       <HwatuBoard
@@ -728,6 +755,7 @@ export function GostopTable({
         name="나"
         rect={layout.myPlate}
         layout={layout}
+        opened={opened}
         mine
       />
 

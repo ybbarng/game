@@ -1,6 +1,6 @@
 import { step } from "./fair-step";
 import { prepareFast } from "./fast";
-import { expect, type Page, test } from "./test";
+import { expect, type Locator, type Page, test } from "./test";
 import { widenText } from "./word-wrap";
 
 /*
@@ -126,6 +126,28 @@ async function playUntilAcross(host: Page, friends: Page[], players: number) {
   }).toPass({ timeout: 60_000, intervals: [50] });
 }
 
+/** 화투: 알림이 떠 있어도 먹은 패를 알림 아래에 펼치고, 이름을 눌러 바꾸고, ✕로 접을 수 있다 */
+async function capturedBesideNotice(host: Page, notice: Locator) {
+  const panel = host.getByRole("region", { name: "펼친 먹은 패" });
+  for (const [width, height] of SIZES) {
+    await host.setViewportSize({ width, height });
+    await host.getByRole("button", { name: "내 먹은 패 펼치기" }).click();
+    await expect
+      .poll(async () => {
+        const above = await notice.boundingBox();
+        const box = await panel.boundingBox();
+        return above && box && box.y >= above.y + above.height;
+      }, `${width}×${height}: 펼친 상자가 알림 아래에 있다`)
+      .toBe(true);
+    await host.screenshot({
+      path: test.info().outputPath(`captured-${width}x${height}.png`),
+    });
+    await panel.getByRole("button", { name: /^1가나/ }).click();
+    await panel.getByRole("button", { name: "먹은 패 접기" }).click();
+    await expect(panel).toHaveCount(0);
+  }
+}
+
 // 고스톱은 총통이면 나누자마자 판이 끝나 두지 않는다. 알림과 바닥 자리는 민화투와 같은 부품이 정한다.
 // 첫 판을 나눈 뒤 바로 잰다. 나이롱뽕은 먼저 두는 사람이 한 장 더 든다. 하트·마이티는 맞은편 사람이 카드를 낸 뒤에 잰다
 for (const { path, title, hand, floor, players } of [
@@ -196,6 +218,8 @@ for (const { path, title, hand, floor, players } of [
         path: test.info().outputPath(`notice-${width}x${height}.png`),
       });
     }
+
+    if (path === "/minhwatu") await capturedBesideNotice(host, notice);
 
     // 채팅 창은 알림을 덮는다. 끊긴 사람을 창 안에 보이고, 대화와 입력 칸도 화면에 남긴다
     await host.getByRole("button", { name: /^채팅/ }).click();
