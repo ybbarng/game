@@ -26,22 +26,32 @@ const PANEL_ID = "hwatu-captured-open";
 
 export interface OpenedSeat {
   seat: number | null;
+  /** 키보드로 펼쳤나 */
+  byKey: boolean;
   /** 펼치거나, 이미 펼친 자리면 접는다 */
-  toggle: (seat: number) => void;
+  toggle: (seat: number, byKey: boolean) => void;
+  /** 펼친 채 다른 사람의 패로 바꾼다 */
+  show: (seat: number) => void;
   close: () => void;
 }
 
 /** 펼친 자리. 장면(`scene`)이 바뀌어도 그대로 두고, 새 판을 나눠 주는 장면(`started`)이 오면 접는다 */
 export function useOpenedSeat(scene: unknown, started: boolean): OpenedSeat {
-  const [opened, setOpened] = useState<{ scene: unknown; seat: number } | null>(
-    null,
-  );
+  const [opened, setOpened] = useState<{
+    scene: unknown;
+    seat: number;
+    byKey: boolean;
+  } | null>(null);
   const redealt = opened !== null && started && opened.scene !== scene;
   if (redealt) setOpened(null);
   const seat = redealt ? null : (opened?.seat ?? null);
+  const byKey = opened?.byKey ?? false;
   return {
     seat,
-    toggle: (next) => setOpened(next === seat ? null : { scene, seat: next }),
+    byKey,
+    toggle: (next, key) =>
+      setOpened(next === seat ? null : { scene, seat: next, byKey: key }),
+    show: (next) => setOpened({ scene, seat: next, byKey }),
     close: () => setOpened(null),
   };
 }
@@ -68,7 +78,8 @@ export function HwatuCapturedButton({
       aria-controls={open ? PANEL_ID : undefined}
       // 펼친 상자가 남의 자리 판을 덮는 동안에는 상자의 이름 단추로 바꿔 본다
       tabIndex={opened.seat !== null && !mine ? -1 : undefined}
-      onClick={() => opened.toggle(seat)}
+      // 키보드와 화면 읽기 도구로 누르면 누른 횟수가 0이다
+      onClick={(e) => opened.toggle(seat, e.detail === 0)}
       className="absolute inset-0 rounded-xl outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-sky-300"
     />
   );
@@ -117,29 +128,30 @@ export function HwatuCapturedOpen({
   layout: HwatuLayout;
   piCount: "value" | "cards";
 }) {
-  const { seat, close, toggle } = opened;
+  const { seat, byKey, close, show } = opened;
   const panel = useRef<HTMLElement>(null);
   const shut = useRef(close);
   shut.current = close;
   const open = seat !== null;
 
-  // 펼치면 초점을 상자 안 이름으로 옮기고, 접으면 그 자리 판으로 돌려준다
+  // 키보드로 펼치면 초점을 상자 안 이름으로 옮기고, 접으면 그 자리 판으로 돌려준다. 마우스·손가락으로 열었을 때 옮기면
+  // 이어서 카드를 내려고 누른 스페이스를 상자 단추가 받는다
   const last = useRef<number | null>(null);
   useEffect(() => {
     if (seat !== null) {
-      if (last.current === null)
+      if (byKey && last.current === null)
         panel.current
           ?.querySelector<HTMLElement>('[aria-pressed="true"]')
           ?.focus({ preventScroll: true });
+      last.current = byKey ? seat : null;
     } else if (last.current !== null) {
-      const at = document.activeElement;
-      if (!at || at === document.body)
+      if (document.activeElement === document.body)
         document
           .querySelector<HTMLElement>(`[data-open-captured="${last.current}"]`)
           ?.focus({ preventScroll: true });
+      last.current = null;
     }
-    last.current = seat;
-  }, [seat]);
+  }, [seat, byKey]);
 
   // Esc는 상자부터 접는다. 손패 조작이 같은 키로 고른 카드를 내려놓지 않게 먼저 받는다
   useEffect(() => {
@@ -177,7 +189,7 @@ export function HwatuCapturedOpen({
             key={s}
             type="button"
             aria-pressed={s === seat}
-            onClick={() => s !== seat && toggle(s)}
+            onClick={() => show(s)}
             className={cn(
               "h-full min-w-0 flex-1 truncate rounded-lg px-1 text-xs",
               s === seat
