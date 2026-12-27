@@ -38,6 +38,7 @@ import {
   type OpenShuffle,
   type PassRoute,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import {
   checkHeartsReplay,
   HEARTS_DECK,
@@ -850,7 +851,7 @@ export class HeartsGuestSeat {
   private readonly queue: { view: PlayerView; events: GameEvent[] }[] = [];
   private last: PlayerView | null = null;
   private readonly logs = new Map<number, HeartsLogged[]>();
-  private steps = 0;
+  readonly hostSteps = new HeardSteps();
   private readonly verified = new Set<number>();
   /** 방장 화면을 믿고 낸 열쇠 */
   readonly releases: KeyReleases;
@@ -1008,8 +1009,7 @@ export class HeartsGuestSeat {
 
   /** 지난 사건은 게임 끝에 견주지 않으니 바로 따르지 않고, 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`) */
   history(items: readonly { events: GameEvent[]; pub: HeartsPublic }[]): void {
-    this.past.push(...items.slice(this.steps));
-    this.steps = Math.max(this.steps, items.length);
+    this.past.push(...this.hostSteps.past(items));
   }
 
   /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 아직 못 열었으면 null */
@@ -1027,10 +1027,8 @@ export class HeartsGuestSeat {
     // 방장 기록에는 내 넘길 카드가 없으므로 지금 화면에서 찾는다.
     for (const item of this.past.splice(0))
       this.coordinator.handle(item.events, this.publicOf(view), view);
-    if (!resync) {
-      this.steps++;
+    if (!resync && !this.hostSteps.repeats(events))
       this.coordinator.handle(events, this.publicOf(view), view);
-    }
     this.queue.push({ view, events: resync ? [] : events });
     if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();

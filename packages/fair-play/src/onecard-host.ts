@@ -15,6 +15,7 @@ import {
   type GroupName,
   type OpenShuffle,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import {
   type EndPromise,
   EndRequests,
@@ -829,6 +830,7 @@ export class OnecardGuestSeat<
 > extends OnecardSide<Rules, State, View, Action, Event> {
   readonly seat: number;
   private readonly queue: { view: View; events: Event[] }[] = [];
+  readonly hostSteps = new HeardSteps();
   private last: View | null = null;
   private lastReal: View | null = null;
   private readonly logs = new Map<number, OnecardLogged<Action>[]>();
@@ -992,8 +994,9 @@ export class OnecardGuestSeat<
   }
 
   /** 다시 들어온 기기: 원카드는 한 판이라 판 진행을 되살릴 것이 없다(덱 조각은 다시 받은 알림으로 되살린다) */
-  history(_items: readonly { events: Event[] }[]): void {
+  history(items: readonly { events: Event[] }[]): void {
     this.start();
+    this.hostSteps.past(items);
   }
 
   /** 이 판의 열쇠를 모두 낸다 */
@@ -1041,6 +1044,7 @@ export class OnecardGuestSeat<
   }
 
   snapshot(view: View, events: Event[], resync = false): void {
+    if (!resync) this.hostSteps.repeats(events);
     this.deck.heardHost();
     const back = this.releases.receive(view);
     if (back) this.deck.incident({ seat: 0, reason: back });

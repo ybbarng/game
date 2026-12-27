@@ -4,6 +4,7 @@ import type {
   FairDevice,
   FairWire,
   GroupName,
+  HeardSteps,
   Incident,
   KeyRelease,
   KeyReleases,
@@ -230,6 +231,8 @@ export interface KitFairSeat {
     mayMissScreen: boolean,
   ): void;
   history(items: readonly unknown[]): void;
+  /** 방장이 알린 걸음마다의 사건 */
+  readonly hostSteps: HeardSteps;
   snapshot(view: unknown, events: unknown[], resync?: boolean): void;
   /** 내가 보낼 행동을 자리 표로 바꾼다(못 바꾸면 null) */
   outgoing(action: unknown): unknown;

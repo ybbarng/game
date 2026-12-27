@@ -31,6 +31,7 @@ import {
   type GroupName,
   type OpenShuffle,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import {
   type KeyRelease,
@@ -285,8 +286,7 @@ export class FairGuestSeat {
     return this.coordinator.halted;
   }
 
-  /** 방장 진행 중 사건을 처리한 걸음 수(첫 화면 포함) */
-  private steps = 0;
+  readonly hostSteps = new HeardSteps();
 
   /**
    * 다시 연결했을 때 방장이 보낸 걸음별 사건. 아직 처리하지 않은 걸음부터 이어서 처리한다
@@ -294,8 +294,7 @@ export class FairGuestSeat {
    * 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`)
    */
   history(items: readonly { events: GameEvent[]; pub: PublicView }[]): void {
-    this.past.push(...items.slice(this.steps));
-    this.steps = Math.max(this.steps, items.length);
+    this.past.push(...this.hostSteps.past(items));
   }
 
   /** 방장 화면. `resync`면 다시 연결할 때 보낸 지금 화면(사건 없음) */
@@ -336,14 +335,14 @@ export class FairGuestSeat {
       // 아직 답을 기다리는 화면이면 약속한 방장은 다음에 그 죽이기를 해야 한다. 아니면 결과 화면을 놓친 것이고, 정말
       // 했는지는 게임 끝에 기록으로 본다(`unusedQuery`).
       const last = this.told.at(-1);
-      if (last?.by?.at !== this.steps - 1) this.expectKill = null;
+      if (last?.by?.at !== this.hostSteps.at) this.expectKill = null;
       this.last = view;
       this.queue.push({ view, events: [] });
       if (view.phase === "gameOver") this.quit.end(view.roundNumber);
       this.flush();
       return;
     }
-    this.steps++;
+    const repeated = this.hostSteps.repeats(events);
     if (this.expectKill !== null) {
       const card = this.expectKill;
       this.expectKill = null;
@@ -362,7 +361,7 @@ export class FairGuestSeat {
         });
     }
     this.last = view;
-    this.coordinator.handle(events, view, view);
+    if (!repeated) this.coordinator.handle(events, view, view);
     this.queue.push({ view, events });
     if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();
@@ -637,7 +636,7 @@ export class FairGuestSeat {
     query: FairQuery,
     by: StepPromise | null,
   ): boolean {
-    if (by) return by.at === this.steps - 1;
+    if (by) return by.at === this.hostSteps.at;
     if (query.kind === "kill")
       return view.phase === "kill" && !view.killFailed.includes(query.card);
     return (
@@ -660,13 +659,13 @@ export class FairGuestSeat {
       !(
         usesQuery(query, by.action) &&
         by.seat === view.turn &&
-        by.at === this.steps - 1
+        by.at === this.hostSteps.at
       )
     ) {
       this.coordinator.incident({ seat: 0, reason: askedForNothing(query) });
       return;
     }
-    this.asking = { id, query, view, at: this.steps - 1 };
+    this.asking = { id, query, view, at: this.hostSteps.at };
     if (query.kind === "friend" && query.seat !== this.seat) return;
     // 죽이기 차례에만, 주공이 아닌 사람으로서 답한다.
     if (
