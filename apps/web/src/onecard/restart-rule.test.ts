@@ -56,6 +56,8 @@ it("한 친구만 돌아온 채 다시 시작해도 처음 알린 규칙으로 �
     "첫 시작",
   );
   const told = first.startFacts?.ruleCode;
+  // 모두 아는 화면이라 파산한 사람의 패도 섞는 규칙(끝의 `b`)이 켜져 있어야 아래 비교가 뜻이 있다.
+  expect(told).toMatch(/b$/);
 
   const join = comesLate(late);
   const reload = hostReloader({
