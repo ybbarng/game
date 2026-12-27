@@ -369,6 +369,7 @@ function boxKing(
   bk: number,
   bait: number,
   rand: Rand,
+  leave = false,
 ): boolean {
   // 킹을 빼고 노림을 본다(체크 줄을 따라 물러나는 칸도 노려진다)
   const without = checked.map((c, i) => (i === bk ? "" : c)) as Cell[];
@@ -379,7 +380,11 @@ function boxKing(
     return c[0] === "w" || !attacked(without, n, "w");
   });
   if (open.some((n) => (checked[n] ?? "")[0] === "w")) return false;
+  // 비킬 칸 하나를 남긴다(비킬 칸이 없으면 쓰지 않는다)
+  const left = leave ? pick(rand, open) : undefined;
+  if (leave && left === undefined) return false;
   for (const n of open) {
+    if (n === left) continue;
     const pawnRow = n >= 8 && n < 56;
     const kind =
       pawnRow && roomFor(board, "b", "P")
@@ -401,8 +406,11 @@ function boxKing(
  * 가장자리에 두고, 킹을 끌어들일 때는 킹 바로 옆에서 체크하는 기물을 내주며(위키백과 예 Rf8+ Kxf8 Nd7+ 꼴, 사이에 막을 칸이 없다),
  * 퀸을 끌어들일 때는 두 칸 넘게 떨어진 곳에서 체크하는 룩·비숍을 내준다(킹은 잡지 못한다). 킹이 비킬 칸은 흑 기물로 막거나 백이
  * 노리는 칸으로 두고(`boxKing`), 다 채운 판에서 흑의 받기가 모두 내준 칸을 잡는 수인지 확인한다(`forcedLure`)
+ *
+ * `flee`이면 흑 킹이 비킬 칸을 하나 남기고, 내준 기물을 잡지 않으면 백이 한 수로 메이트하게 백 기물을 더해 본다
+ * (`refuseMates`, 2026-12-27, docs/26 6절 「비키면 메이트인 끌어들이기」)
  */
-function decoyBoard(rand: Rand): Position | null {
+function decoyBoard(rand: Rand, flee = false): Position | null {
   // 흑 킹은 가장자리(막을 이웃이 적다)
   const board: Cell[] = Array(64).fill("");
   const bk = pick(rand, EDGE) as number;
@@ -507,7 +515,7 @@ function decoyBoard(rand: Rand): Position | null {
   checked[bait] = baitCell;
   // 내준 칸을 백이 지키면 흑이 잡을 수 없다
   if (attacked(checked, bait, "w")) return null;
-  if (!boxKing(board, checked, bk, bait, rand)) return null;
+  if (!boxKing(board, checked, bk, bait, rand, flee)) return null;
   // 헛체크는 늘 놓아 본다(놓을 수 없으면 없이 둔다). 헛체크가 없는 판은 「흑이 잡을 수밖에 없는 체크」가 정답 하나뿐이라 그 단서가
   // 맞힌다. 헛체크가 없는 판을 버리면 25분에 후보 둘뿐이었다(docs/26 6절 「끌어들이기 묶음 고르기」)
   const decoy = falseCheck(board, bk, bait, rand);
@@ -528,12 +536,73 @@ function decoyBoard(rand: Rand): Position | null {
     const m = legalMoves(pos).find(
       (x) => x.from === decoy[0] && x.to === decoy[1] && !x.promotion,
     );
-    // 헛체크도 흑이 그 기물을 잡을 수밖에 없는 체크여야 「흑이 잡을 수밖에 없는 체크」 단서로 정답이 갈리지 않는다(2026-12-16 HQ)
-    if (!m || shapesOf("decoy", pos, m).length > 0 || !forcedTake(pos, m))
+    // 헛체크도 흑이 그 기물을 잡을 수밖에 없는 체크여야 「흑이 잡을 수밖에 없는 체크」 단서로 정답이 갈리지 않는다(2026-12-16 HQ).
+    // 비킬 칸을 남긴 판은 정답이 그런 체크가 아니라 헛체크가 어느 쪽이어도 된다
+    if (
+      !m ||
+      shapesOf("decoy", pos, m).length > 0 ||
+      (!flee && !forcedTake(pos, m))
+    )
       return null;
   }
-  return forcedLure(pos, baitFrom, bait, forkFrom, fork, other) ? pos : null;
+  if (!forcedLure(pos, baitFrom, bait, forkFrom, fork, other, flee))
+    return null;
+  return flee ? refuseMates(pos, baitFrom, bait, rand) : pos;
 }
+
+/**
+ * 내준 기물을 흑이 잡지 않고 비키는 받기마다 백이 한 수로 메이트할 수 있는 판으로 만든다: 이미 그러면 그대로, 아니면 백 기물 하나를
+ * 더해 본다(놓을 자리를 무작위 차례로 `MATE_TRIES`번까지). 더한 기물이 처음 판에서 메이트를 만들거나 내준 칸을 지키거나 끌려온
+ * 기물을 노리는 수를 없애면 쓰지 않는다. 못 찾으면 null
+ */
+function refuseMates(
+  pos: Position,
+  baitFrom: number,
+  bait: number,
+  rand: Rand,
+): Position | null {
+  const works = (p: Position): boolean => {
+    const sac = legalMoves(p).find(
+      (m) => m.from === baitFrom && m.to === bait && !m.promotion,
+    );
+    if (!sac) return false;
+    const after = applyMove(p, sac);
+    const replies = legalMoves(after);
+    const away = replies.filter((r) => r.to !== bait);
+    return (
+      away.length > 0 &&
+      away.length < replies.length &&
+      away.every((r) => mateInOne(applyMove(after, r))) &&
+      !mateInOne(p) &&
+      shapesOf("decoy", p, sac).length > 0 &&
+      lureGainProblems(p, sac).length === 0
+    );
+  };
+  const sac = legalMoves(pos).find(
+    (m) => m.from === baitFrom && m.to === bait && !m.promotion,
+  );
+  // 잡은 뒤 끌려온 기물에서 폰 둘을 얻지 못하면 기물을 더해 볼 것도 없다
+  if (!sac || lureGainProblems(pos, sac).length > 0) return null;
+  if (works(pos)) return pos;
+  for (let i = 0; i < MATE_TRIES; i++) {
+    const kind = pieceKind(rand, pos.board, "w", ["Q", "R", "B", "N", "P"]);
+    const at = pick(
+      rand,
+      empty(pos.board).filter(
+        (s) => s !== bait && (kind !== "P" || (s >= 16 && s < 56)),
+      ),
+    );
+    if (!kind || at === undefined) return null;
+    const next = [...pos.board];
+    next[at] = `w${kind}` as Cell;
+    const p = positionOf(next);
+    if (p && works(p)) return p;
+  }
+  return null;
+}
+
+/** 비키면 메이트가 되게 백 기물을 더해 보는 횟수 */
+const MATE_TRIES = 60;
 
 /**
  * 헛체크 하나를 더한다(되도록, 놓을 수 없으면 그대로 둔다): 백 기물 하나가 흑 킹을 체크할 수 있는 칸으로 갈 수 있는데, 그 칸은 내줄
@@ -590,6 +659,7 @@ function forcedLure(
   forkFrom: number,
   fork: number,
   other: number,
+  flee = false,
 ): boolean {
   const sac = legalMoves(pos).find(
     (m) => m.from === baitFrom && m.to === bait && !m.promotion,
@@ -599,8 +669,11 @@ function forcedLure(
   const after = applyMove(pos, sac);
   if (!inCheck(after.board, "b")) return false;
   const replies = legalMoves(after);
-  if (replies.length === 0 || replies.some((r) => r.to !== bait)) return false;
-  return replies.every((r) => {
+  const takes = replies.filter((r) => r.to === bait);
+  if (takes.length === 0) return false;
+  // 비킬 칸을 남긴 판(`flee`)은 비키는 받기가 하나는 있어야 하고, 아니면 받기가 모두 잡는 수여야 한다
+  if (flee !== replies.length > takes.length) return false;
+  return takes.every((r) => {
     const next = applyMove(after, r);
     const f = legalMoves(next).find(
       (m) => m.from === forkFrom && m.to === fork && !m.promotion,
@@ -1072,4 +1145,7 @@ export const SHAPED: Partial<Record<Tactic, (rand: Rand) => Position | null>> =
  * 앞서 쓴 끌어들이기 판 만들기(체크로 기물을 내주는 판, 2026-12-14~16). docs/26 6절 「끌어들이기 묶음 고르기」의 숫자(씨앗 101~103,
  * 판 8,461개·후보 104개)를 다시 내려고 남긴다(bench `DECOY_CHECK=1`). 지금 판 만들기는 체크가 아닌 끌어들이기(`quietDecoyBoard`)다
  */
-export const CHECK_DECOY = decoyBoard;
+export const CHECK_DECOY = (rand: Rand) => decoyBoard(rand);
+
+/** 비키면 메이트인 끌어들이기 판 만들기(2026-12-27, docs/26 6절 「비키면 메이트인 끌어들이기」) */
+export const ESCAPE_DECOY = (rand: Rand) => decoyBoard(rand, true);
