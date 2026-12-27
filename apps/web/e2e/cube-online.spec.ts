@@ -90,7 +90,8 @@ test("컴퓨터와 대결: 2×2 입문 컴퓨터가 먼저 맞추면 결과 상�
   await expect(peers).toHaveAttribute("data-cube-race-alerts", "quiet");
 
   // 화면 읽기 도구에 알리는 글은 결과 상자보다 먼저 빈 채로 있고, 결과의 첫 줄만 들어온다. 비었는지는 시계를 감기 전에
-  // 본다: 섞기에 따라 컴퓨터가 마지막 수 하나로 모든 이정표를 한꺼번에 지나, 첫 단계 칩과 결과가 함께 뜨기도 한다
+  // 본다: 섞기에 따라 컴퓨터가 첫 층과 윗면을 함께 끝내고 0.5초 안에 다 맞춰, 한 번 감는 사이에 첫 단계 칩과 결과가 함께
+  // 뜨기도 한다
   const spoken = page.locator("[data-live-box].sr-only");
   await expect(spoken).toHaveText("");
 
