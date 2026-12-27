@@ -44,7 +44,6 @@ export function Prompt({
   const onlyPressedHere = (e: MouseEvent) => {
     // 키보드와 화면 읽기 도구로 누르면 누른 횟수가 0이다
     if (e.detail !== 0 && !pressed.current) e.stopPropagation();
-    pressed.current = false;
   };
   // 눕힌 휴대폰은 자리가 낮아 창을 넓고 낮게 둔다
   const low = height < 240;
