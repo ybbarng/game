@@ -1,5 +1,5 @@
 import type { FairItem } from "./host-store";
-import type { FairMessage } from "./protocol";
+import type { FairMessage, HostMessage } from "./protocol";
 
 type RoundLog = Extract<FairMessage, { k: "log" }>;
 /** 탭에 남긴 판 끝 기록. 행동 대신 게임 기록의 몇째 행동까지인지만 있다 */
@@ -18,6 +18,17 @@ const swapField = (
     ),
   ) as unknown as FairMessage;
 
+/** 두 기록은 거의 언제나 같은 행동 객체를 나눠 가진다. 판이 많아도 빠르게 다른 것만 글자로 견준다 */
+const startsWith = (
+  gameLog: readonly unknown[],
+  log: readonly unknown[],
+): boolean =>
+  log.every(
+    (action, i) =>
+      action === gameLog[i] ||
+      JSON.stringify(action) === JSON.stringify(gameLog[i]),
+  );
+
 /**
  * 판 끝마다 방장이 보내는 기록(`log`)에는 첫 판부터의 행동이 모두 들어 있다. 그대로 남기면 판 수의 제곱으로 늘어 탭의 저장소가 찬다.
  * 게임 기록은 진행과 함께 이미 남기고 뒤에 덧붙기만 하므로, 그 앞부분이면 길이만 남긴다
@@ -27,10 +38,8 @@ export function packRoundLog(
   gameLog: readonly unknown[],
 ): FairItem {
   const { from, message } = item;
-  if (message.k !== "log") return item;
+  if (message.k !== "log" || !startsWith(gameLog, message.log)) return item;
   const upTo = message.log.length;
-  if (JSON.stringify(message.log) !== JSON.stringify(gameLog.slice(0, upTo)))
-    return item;
   return { from, message: swapField(message, "log", "upTo", upTo) };
 }
 
@@ -47,3 +56,23 @@ export function unpackRoundLog(
     message: swapField(message, "upTo", "log", gameLog.slice(0, upTo)),
   };
 }
+
+type Swap = typeof packRoundLog;
+
+/** 앞 게임의 끝(`HostSaved.endings`)에 든 판 끝 기록을 바꾼다. 진행은 이미 지웠지만 함께 보낼 `audit`에 게임 기록이 있다 */
+function swapInEnding(messages: readonly unknown[], swap: Swap): unknown[] {
+  const all = messages as readonly HostMessage[];
+  const log = all.find((message) => message.t === "audit")?.log;
+  if (!log) return [...messages];
+  return all.map((message) =>
+    message.t === "fpRelay"
+      ? { ...message, items: message.items.map((item) => swap(item, log)) }
+      : message,
+  );
+}
+
+export const packEndingLogs = (messages: readonly unknown[]): unknown[] =>
+  swapInEnding(messages, packRoundLog);
+
+export const unpackEndingLogs = (messages: readonly unknown[]): unknown[] =>
+  swapInEnding(messages, unpackRoundLog);

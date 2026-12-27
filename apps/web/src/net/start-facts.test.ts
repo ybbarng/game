@@ -215,6 +215,31 @@ it("시작한 뒤에는 자리 구성이 그대로다. 새로고침한 뒤와 �
   expect(await kinds()).toEqual(seated);
 });
 
+it("새로고침한 참가자는 약속이 컴퓨터 자리에 적혀 있으면 앉던 자리를 지키고, 게임 끝에 약속이 바뀌었다고 알린다", async () => {
+  let reloaded = false;
+  const room = await openRoom({
+    say: (message) =>
+      reloaded && message.t === "started"
+        ? {
+            ...message,
+            commitments: message.commitments.map((c) =>
+              c.seat === 1 ? { ...c, seat: 4 } : c,
+            ),
+          }
+        : message,
+  });
+  await room.start();
+  reloaded = true;
+  await room.reload("nothing");
+  // 4번은 컴퓨터 자리다. 참가자의 자리는 사람이 앉는 자리뿐이다
+  expect(room.a.startFacts?.commitments.map((c) => c.seat)).toContain(4);
+  expect(room.a.lobby?.seats[4]?.kind).toBe("bot");
+  expect(room.a.seat).toBe(1);
+  expect(await room.finish()).toEqual([
+    { ok: false, reason: "방장이 시작할 때 내 약속을 빼거나 바꿨어요." },
+  ]);
+});
+
 describe("정직한 방장", () => {
   it("새로고침한 참가자는 남긴 값으로 이어 가고 문제없이 끝난다", async () => {
     const room = await openRoom();

@@ -6,7 +6,7 @@ import type { FairLog } from "./fair-log";
 import { until } from "./fair-room-fixture";
 import { openHearts } from "./host-reload-fixture";
 import type { HostRoom } from "./host-room";
-import type { FairItem } from "./host-store";
+import { type FairItem, packEndings, unpackEndings } from "./host-store";
 import { type FairMessage, tagFair } from "./protocol";
 import { packRoundLog, unpackRoundLog } from "./saved-round-log";
 
@@ -53,6 +53,42 @@ describe("판 끝 기록 하나", () => {
   it("행동까지 남긴 예전 저장본은 그대로 되살린다", () => {
     const old = roundLog(gameLog.slice(0, 2));
     expect(unpackRoundLog(old, gameLog)).toEqual(old);
+  });
+});
+
+describe("앞 게임의 끝", () => {
+  const relay = {
+    t: "fpRelay",
+    // 새로고침한 방장은 같은 행동을 따로 되살린 객체로 갖는다
+    items: [roundLog(structuredClone(gameLog.slice(0, 2))), roundLog(gameLog)],
+  };
+  const audit = { t: "audit", reveals: [], commitments: [], log: gameLog };
+  const ending = (messages: unknown[]) => [
+    { seat: 1, gameNo: 1, commit: "약속", messages },
+  ];
+  const save = (messages: unknown[]) => {
+    const saved = packEndings(ending(messages));
+    if (!saved) throw new Error("남긴 것이 없다");
+    return saved;
+  };
+
+  it("판 끝 기록은 게임 끝 기록의 몇째 행동까지인지만 남기고, 보낼 때는 처음 그대로다", () => {
+    const saved = save([relay, audit]);
+    expect(saved.messages[0]).toEqual({
+      t: "fpRelay",
+      items: [2, 3].map((upTo) => ({
+        from: 0,
+        message: { t: "fp", k: "log", deal: 1, upTo },
+      })),
+    });
+    expect(JSON.stringify(unpackEndings(saved))).toBe(
+      JSON.stringify(ending([relay, audit])),
+    );
+  });
+
+  it("게임 끝 기록이 없으면 행동까지 남긴다", () => {
+    expect(save([relay]).messages).toEqual([relay]);
+    expect(unpackEndings(save([relay]))).toEqual(ending([relay]));
   });
 });
 
