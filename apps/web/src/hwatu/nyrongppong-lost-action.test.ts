@@ -210,7 +210,10 @@ describe("나이롱뽕 암호화방: 버린 순간에 끊긴 참가자", () => {
   ])(
     "버리기가 닿지 않은 채 새로고침해도($saved이 남긴 저장), 버리기는 한 번 들어가고 정직한 방장을 짚지 않는다",
     async ({ saved, rejections }) => {
-      const room = await discarded((m) => m.t === "action");
+      // 버리기와 그 카드를 여는 값이 함께 사라졌다. 여는 값은 버리기보다 조금 늦게 나간다
+      const room = await discarded(
+        (m) => m.t === "action" || (m.k === "keys" && m.reason === "play"),
+      );
       const { host, guest, clock, discards, incidents } = room;
       if (saved === "예전 판") {
         const { fairStore } = guest as unknown as {
