@@ -60,10 +60,10 @@ export async function playCard(card: Locator, choice?: Locator): Promise<void> {
 }
 
 /**
- * 포기나 넘기기를 누르고 받아들여질 때까지 기다린다: 단추가 사라지거나 손패가 바뀐다. 모두 포기하면 새 패를 받고 내가 먼저
+ * 포기, 출마, 넘기기, 확정을 누르고 받아들여질 때까지 기다린다: 단추가 사라지거나 손패가 바뀐다. 모두 포기하면 새 패를 받고 내가 먼저
  * 말할 수도 있어, 단추가 사라지기만 기다리면 다시 나온 단추를 보고 멈출 수 있다
  */
-export async function pressPass(button: Locator): Promise<void> {
+export async function pressUntilTaken(button: Locator): Promise<void> {
   const hand = () =>
     button
       .page()
