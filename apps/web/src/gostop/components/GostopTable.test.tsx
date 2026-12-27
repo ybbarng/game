@@ -56,7 +56,7 @@ afterEach(() => cleanup());
 
 const status = () => screen.getByRole("status").textContent ?? "";
 const handCard = (id: string) =>
-  document.querySelector(`section[aria-label="손패"] [data-card="${id}"]`);
+  document.querySelector(`section[aria-label="내 손패"] [data-card="${id}"]`);
 const shakeDialog = () => screen.queryByRole("dialog", { name: "흔들기·폭탄" });
 
 /** 손패를 골랐다가 다시 눌러 낸다 */
@@ -112,6 +112,24 @@ describe("고스톱 화면: 보낸 행동의 결과를 기다리는 동안", () 
     expect(status()).toContain("내 차례");
     playTwice("01g");
     expect(shakeDialog()).not.toBeNull();
+  });
+
+  it("먹을 카드를 고르자마자 뒤집은 카드로 또 고르게 되면 창을 새로 띄운다(뜬 뒤 잠깐 누름을 받지 않는다)", () => {
+    const choose = (options: string[], source: "hand" | "flip", seq: number) =>
+      useGostop.setState({
+        view: {
+          ...shakeScene(),
+          decision: { kind: "choose", options, source },
+        },
+        seq,
+      });
+    const dialog = () =>
+      screen.getByRole("dialog", { name: "먹을 카드 고르기" });
+    choose(["09a", "09r"], "hand", 1);
+    render(<GostopTable onExit={() => {}} />);
+    const first = dialog();
+    act(() => choose(["10a", "10r"], "flip", 2));
+    expect(dialog()).not.toBe(first);
   });
 
   it("행동이 거절되어 보내지지 않으면(ok: false) 잠그지 않는다", () => {

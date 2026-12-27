@@ -8,12 +8,7 @@ import type {
   SeededTestRandom,
   ToldQuery,
 } from "@game/fair-play";
-import {
-  type Clock,
-  KEY_ASK_MS,
-  KEY_WAIT_MS,
-  realClock,
-} from "@game/fair-play/clock";
+import { type Clock, realClock } from "@game/fair-play/clock";
 import type {
   Action,
   GameEvent,
@@ -78,6 +73,7 @@ import {
   verifyHostProof,
   welcomeStatement,
 } from "./identity";
+import { whenKeysCome } from "./keys-come";
 import { MissedFair } from "./missed-fair";
 import {
   type AuditReport,
@@ -3686,7 +3682,7 @@ export class GuestRoom<
           view: this.match?.received(),
           finished: this.hostRounds.finished,
         }),
-        this.whenKeysCome(this.fair),
+        this.keysCome(this.fair),
       ]);
       refillUnseen = await this.refillUnseen(this.fair);
     }
@@ -3738,62 +3734,24 @@ export class GuestRoom<
       : REFILL_UNSEEN;
   }
 
-  /**
-   * 내 열쇠를 모두 낸 판과 그 앞 판이 덜 열렸으면 `ms`까지 기다린다. 판 끝 기록이 열쇠보다 먼저 닿을 수 있고, 내가 막 낸
-   * 판은 아직 여는 중일 수 있다. 연결이 끊긴 참가자의 것만 남았으면 올 수 없으니 바로 본다. 잃어버린 열쇠일 수 있어
-   * `KEY_ASK_MS`가 지나면 방장에게 한 번 다시 청한다
-   */
-  private async whenKeysCome(
-    fair: NonNullable<typeof this.fair>,
-    ms = KEY_WAIT_MS,
-  ): Promise<void> {
-    /** 아직 올 열쇠가 있는 기기. 다 왔는데 여는 중이면 내 자리 */
-    const awaited = (): number[] => {
-      const gave = fair.releases.items.filter((r) => r.all);
-      const last = fair.oneRound
-        ? Math.min(gave.length, 1)
-        : Math.max(0, ...gave.map((r) => r.round));
-      return Array.from({ length: last }, (_, i) => i + 1)
-        .filter((round) => !fair.deals.has(round))
-        .flatMap((round) => {
-          const owing = fair.owing(round);
-          const shuffling = fair.shuffling(round);
-          // 끝까지 친 판의 섞은 덱은 방장이 다시 보낸다. 다시 섞던 중에 그만뒀으면 더 오지 않는다.
-          if (shuffling) return shuffling.atQuit ? owing : [...owing, 0];
-          return owing.length === 0 ? [this.seat as number] : owing;
-        })
-        .filter(
-          (device) =>
-            device === 0 || device === this.seat || this.isHere(device),
-        );
-    };
-    await fair.device.settled();
-    if (awaited().length === 0) return;
-    await new Promise<void>((resolve) => {
-      const done = () => {
-        for (const off of offs) off();
-        resolve();
-      };
-      const probe = () =>
-        void fair.device.settled().then(() => {
-          if (awaited().length === 0) done();
-        });
-      const ask = () => {
-        const others = awaited().some((device) => device !== this.seat);
-        if (others && this.hostId !== null) void this.sendJoin(this.hostId);
-      };
-      const offs = [
-        fair.device.on("keys", probe),
-        fair.coordinator.onOpened(probe),
-        this.on("lobby", probe),
-        () => this.nextLobbyWaits.delete(probe),
-        this.clock.after(KEY_ASK_MS, ask),
-        this.clock.after(ms, done),
-      ];
-      this.nextLobbyWaits.add(probe);
-      probe();
+  /** 아직 올 수 있는 열쇠를 기다린다(`whenKeysCome`) */
+  private keysCome(fair: NonNullable<typeof this.fair>): Promise<void> {
+    return whenKeysCome(fair, {
+      seat: this.seat as number,
+      clock: this.clock,
+      isHere: (seat) => this.isHere(seat),
+      onPresence: (listener) => {
+        const off = this.on("lobby", listener);
+        this.nextLobbyWaits.add(listener);
+        return () => {
+          off();
+          this.nextLobbyWaits.delete(listener);
+        };
+      },
+      ask: () => {
+        if (this.hostId !== null) void this.sendJoin(this.hostId);
+      },
     });
-    await fair.device.settled();
   }
 
   /** 첫 화면을 받아 대국이 생길 때까지 기다린다. `ms`가 지나면 false(`HwatuGuestSeat.whenOpened`와 같은 상한) */

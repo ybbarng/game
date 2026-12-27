@@ -1091,6 +1091,11 @@ export class FairDevice {
     return cards;
   }
 
+  /** 이 기기가 시작한 판 가운데 가장 뒤의 것. 아직 없으면 0 */
+  get lastStarted(): number {
+    return Math.max(0, ...this.deals.keys());
+  }
+
   /** 섞기가 끝나지 않았으면 지금 섞을 차례인 기기. 없는 판이거나 다 섞었으면 null */
   shufflingAt(deal: number): number | null {
     const ctx = this.deals.get(deal);
