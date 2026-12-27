@@ -32,12 +32,15 @@ import {
   LAST_STEP_FACTS,
   LAST_STEP_PROBLEM,
   type LastProblem,
+  YAK_EXAMPLE,
 } from "./last-lessons";
 import {
   againstFloorLesson,
+  keepWorth,
   LAST_CONCEPTS,
   LAST_FULL,
   LAST_LESSON_ID,
+  lastShortcutHits,
   lastWithout,
   matesOf,
   pairPoints,
@@ -82,6 +85,10 @@ const stepOf = (p: LastProblem) => {
   if (!q) throw new Error("단원에 없는 문제");
   return q;
 };
+const rulesFor = (p: LastProblem) => ({
+  ...STANDARD_RULES,
+  players: p.scene.captured.length as 2 | 3,
+});
 const putOf = (p: LastProblem) =>
   p.scene.hand.indexOf(p.options[0].card) as 0 | 1;
 
@@ -161,7 +168,7 @@ describe("기록과 단원 자리", () => {
     expect(new Set(PROBLEMS.map((p) => p.game)).size).toBe(PROBLEMS.length);
   });
 
-  it("「광 먼저냐 약 먼저냐」 뒤, 「인원에 따라」 앞에 까닭부터 여는 설명 다섯 → 문제", () => {
+  it("「광 먼저냐 약 먼저냐」 뒤, 「인원에 따라」 앞에 까닭부터 여는 설명 여섯 → 문제", () => {
     const ids = LESSONS.map((l) => l.id);
     const at = ids.indexOf(LAST_LESSON_ID);
     expect([ids[at - 1], ids[at + 1]]).toEqual(["strategy-order", "players"]);
@@ -170,7 +177,8 @@ describe("기록과 단원 자리", () => {
         "끝까지 쥔 카드는 내 것",
         "먹는 법과 카드 점수",
         "약과 판 점수",
-        "끝까지 쥘 카드 고르기",
+        "첫째, 못 본 짝 세기",
+        "짝 수가 같으면 약과 점수",
         "대개 맞지만 늘 맞지는 않아요",
         ...PROBLEMS.map(() => "quiz"),
       ],
@@ -243,22 +251,40 @@ describe("문제의 정답", () => {
 
 describe("가르치는 사실은 엔진에서도 그렇다", () => {
   it.each(CASES)(
-    "%s: 맨 나중에 내는 사람은 끝까지 쥔 카드를 같은 달 카드와 함께 가져오고, 못 본 짝이 하나면 그 짝을 가져온다",
+    "%s: 맨 나중에 내는 사람은 끝까지 쥔 카드를 같은 달 카드와 함께 가져오고, 못 본 짝이 하나면 그 짝이, 셋이면 한 장만 올 때도 있다",
     (_n, p) => {
       for (const put of p.scene.hand) {
         const keep = p.scene.hand.find((c) => c !== put) as string;
         const mates = matesOf(p.scene, keep);
+        let fewest = Number.POSITIVE_INFINITY;
         for (const order of permutations(unseenOf(p.scene))) {
           const mine = finished(p.scene, put, order)[ME] ?? [];
           expect(mine).toContain(keep);
-          expect(mine.filter((c) => mates.includes(c)).length).toBeGreaterThan(
-            0,
+          fewest = Math.min(
+            fewest,
+            mine.filter((c) => mates.includes(c)).length,
           );
-          if (mates.length === 1) expect(mine).toContain(mates[0]);
         }
+        // 짝이 하나면 언제나 그 짝까지 내 것이고, 셋이면 셋이 다 오지 않는 판이 있다(더한 점수는 어림이다)
+        expect(fewest).toBe(1);
       }
     },
   );
+
+  it("약을 알아보는 예는 엔진에서도 지우만의 약이고, 문제에 나오는 약과 겹치지 않는다", () => {
+    const { yak, eaten, card, mate } = YAK_EXAMPLE;
+    const rules = { ...STANDARD_RULES, players: 3 as const };
+    expect(yaksOf([...eaten], rules)).toEqual([]);
+    expect(yaksOf([card, mate], rules)).toEqual([]);
+    expect(yaksOf([...eaten, card, mate], rules).map((y) => y.id)).toEqual([
+      yak,
+    ]);
+    for (const p of PROBLEMS.filter((x) => x.concept === "yak"))
+      expect(
+        yakMakers(p.scene, p.options[1].card).map((m) => m.yak),
+      ).not.toContain(yak);
+    expect(TEXT).toMatch(/지우가 [^.]* 먹었고, [^.]*라면 지우의 풍약이 돼요/);
+  });
 
   it("지금 놓은 카드를 내가 도로 먹을 확률: 인원과 못 본 짝 수마다 모든 경우를 둬 센 비율과 같다", () => {
     const checked = new Set<string>();
@@ -285,19 +311,87 @@ describe("가르치는 사실은 엔진에서도 그렇다", () => {
     }
   });
 
-  it("「틀린 자리의 절반쯤은 두 카드가 모두 약」: 인원마다 45%에서 60% 사이다", () => {
-    for (const t of LAST_RECORD.tables) {
-      const share = t.missed.bothYak / t.missed.all;
-      expect(share).toBeGreaterThan(0.45);
-      expect(share).toBeLessThan(0.6);
+  it("셋이 칠 때 맞히지 못한 자리의 절반 넘게는 한 카드만 남의 약이 되는 자리였고, 둘이 칠 때는 그렇지 않아 셋이 칠 때만 말한다", () => {
+    const share = (players: number) => {
+      const t = tableOf(players);
+      return (t.theirsOnly.all - t.theirsOnly.easy) / (t.clear - t.right.easy);
+    };
+    expect(share(3)).toBeGreaterThan(0.5);
+    expect(share(2)).toBeLessThan(0.5);
+    expect(TEXT).toMatch(
+      /셋이 칠 때 맞히지 못한 자리의 절반 넘게는, 한 카드만/,
+    );
+    // 「그 사람에게 갈 확률은 셋에 하나」: 셋이 칠 때 짝이 하나면 도로 먹을 확률을 뺀 나머지를 두 사람이 똑같이 나눈다
+    expect((1 - returnChance(3, 1)) / 2).toBeCloseTo(1 / 3, 12);
+  });
+
+  it("두 카드가 모두 약인 자리에서는 약 점수까지 더한 셈이 카드 점수만 더한 셈보다 뚜렷이 많이 맞는다", () => {
+    for (const { bothYak: t } of LAST_RECORD.tables) {
+      expect(t.worth / t.all).toBeGreaterThan(0.9);
+      expect(t.sum / t.all).toBeLessThan(0.75);
+      expect(t.easy).toBeGreaterThanOrEqual(t.worth);
     }
+    expect(TEXT).toContain("약으로 받을 점수와 내지 않을 점수까지 더해");
   });
 
   it("셋이 칠 때 내 약과 남의 약이 갈린 자리는 모두 내 약 쪽이 정답이었고, 둘이 칠 때는 그렇지 않아 셋이 칠 때만 말한다", () => {
     const [two, three] = LAST_RECORD.tables;
     expect(three?.mineOrTheirs.mine).toBe(three?.mineOrTheirs.all);
     expect(two?.mineOrTheirs.mine).toBeLessThan(two?.mineOrTheirs.all ?? 0);
-    expect(TEXT).toContain("셋이 치고 짝 수가 같을 때, 한 카드는 내 약이 되고");
+    expect(TEXT).toContain(
+      "셋이 칠 때 한쪽만 내 약이면 내 약 쪽을 쥐어요. 내 약은 두 사람에게서",
+    );
+  });
+
+  // 두 카드가 모두 약인 자리는 문제로 내지 않으니, 모은 판에서 셋을 옮겨 적어 규칙이 엔진 정답과 같은지 본다
+  it.each([
+    {
+      name: "셋이 칠 때 한쪽만 내 약이면 더한 값이 같아도 내 약(풍약) 쪽을 쥔다",
+      hand: ["10p", "12g"],
+      floor: "11q 08p",
+      captured: [
+        "09a 09p 07r 07p 05r 05q 03q 03p 04a 04p 01q 01r 02p 02q 11p 11g 10r 10a 01g 01p",
+        "06r 06a 02r 02a 04r 04q 06p 06q 03g 03r",
+        "12r 12a 05a 05p 08a 08q 07a 07q",
+      ],
+      sums: [0, 20],
+      worths: [40, 40],
+      put: 1,
+    },
+    {
+      name: "둘이 칠 때 카드 점수가 작아도 약 점수까지 더해 큰 쪽(청단·풍약)을 쥔다",
+      hand: ["10p", "12a"],
+      floor: "11d 09p",
+      captured: [
+        "03g 03r 07r 07a 02a 02p 08q 08g 11q 11g 06q 06p 06a 06r 04a 04r 09r 09q 07q 07p 03q 03p 05p 05r",
+        "12r 12g 01g 01q 05a 05q 08p 08a 10a 10q 02r 02q 01r 01p 04p 04q",
+      ],
+      sums: [5, 10],
+      worths: [55, 30],
+      put: 1,
+    },
+    {
+      name: "둘이 칠 때는 한쪽만 내 약이어도 더한 값이 큰 남의 약(비약) 쪽을 쥔다",
+      hand: ["10a", "12a"],
+      floor: "05p 02r",
+      captured: [
+        "01r 01g 08q 08g 09a 09r 10r 10p 02q 02p 04a 04r 09p 09q 04q 04p 06p 06a",
+        "03g 03q 05r 05a 07q 07p 11p 11g 06r 06q 03r 03p 08p 08a 01p 01q 07r 07a 11q 11d 12d 12r",
+      ],
+      sums: [10, 30],
+      worths: [30, 50],
+      put: 0,
+    },
+  ])("$name", ({ hand, floor, captured, sums, worths, put }) => {
+    const scene: YakScene = {
+      hand,
+      floor: floor.split(" "),
+      captured: captured.map((c) => c.split(" ")),
+    };
+    expect(hand.map((c) => pairPoints(scene, c))).toEqual(sums);
+    expect(hand.map((c) => keepWorth(scene, c))).toEqual(worths);
+    expect(putWith(scene, LAST_FULL)).toBe(put);
+    expect(answerOf(boundsOf(scene))).toBe(put);
   });
 });
 
@@ -336,11 +430,46 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       againstFloorLesson(p.scene, putOf(p)),
     );
     expect(against.length).toBeGreaterThan(0);
-    for (const p of against)
-      expect(stepOf(p).step.explain).toMatch(
-        /의 확률로 도로 먹어요\. 그래서 [가나] 카드는 약에 드는 카드인데도 내려놓을 수 있어요\./,
-      );
+    for (const p of against) {
+      // 앞 단원의 말 그대로 다시 센다: 남 한 사람만 그 약 카드를 먹었고, 쥘 카드는 누가 혼자 모으는 약에도 들지 않는다
+      const loners = (card: string) =>
+        yakList(rulesFor(p)).flatMap(({ id }) => {
+          if (!YAK_CARDS[id].includes(card)) return [];
+          const have = p.scene.captured.flatMap((pile, seat) =>
+            pile.some((c) => YAK_CARDS[id].includes(c)) ? [seat] : [],
+          );
+          return have.length === 1 ? [{ seat: have[0], yak: id }] : [];
+        });
+      const [put, keep] = p.options.map((o) => o.card) as [string, string];
+      const fed = loners(put).filter((l) => l.seat !== ME);
+      expect(fed).toHaveLength(1);
+      expect(loners(keep)).toEqual([]);
+      const told =
+        /[가나] 카드는 (\S+)[이가] 모으는 (\S+) 카드지만, 짝까지 더해도 약이 다 모이지 않으니/.exec(
+          stepOf(p).step.explain,
+        );
+      const names =
+        p.scene.captured.length === 2 ? ["나", "상대"] : ["나", "지우", "하준"];
+      expect([told?.[1], told?.[2]]).toEqual([
+        names[fed[0]?.seat ?? 0],
+        YAK_NAMES[fed[0]?.yak ?? "biyak"],
+      ]);
+    }
   });
+
+  it.each(CASES.filter(([, p]) => p.concept === "yak"))(
+    "%s: 점수 차이가 약 점수보다 작은 까닭을 말하고, 정말 그보다 작다",
+    (_n, p) => {
+      const put = putOf(p);
+      const yak = yakMakers(p.scene, p.options[1].card)[0];
+      const value = yakList(rulesFor(p)).find((y) => y.id === yak?.yak)?.value;
+      const gap = p.bounds.hi[put] - (p.bounds.lo[1 - put] as number);
+      expect(gap).toBeLessThan(value ?? 0);
+      expect(stepOf(p).step.explain).toMatch(
+        /점수 차이는 약 점수 \*\*\d+점\*\*보다 작아요\.$/,
+      );
+    },
+  );
 
   const problems = PROBLEM_STEPS.map((q) => ({
     options: q.data.problem.options,
@@ -353,6 +482,26 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     expect(lessonSlots(LAST_LESSON_ID, PROBLEMS, lastSelector)).toEqual(
       PROBLEMS.map((p) => p.at),
     );
+  });
+
+  it("점수를 보는 요령을 뒤집은 「짝 점수가 큰 쪽」·「합이 큰 쪽을 놓는다」도 단원 문제의 3분의 2보다 적게 맞힌다", () => {
+    const hits = lastShortcutHits(problems);
+    // 따로 센다: 그 점수가 큰 쪽이 정답이면 1, 같으면 반
+    const count = (points: (p: LastProblem, card: string) => number) =>
+      PROBLEMS.reduce((n, p) => {
+        const [put, keep] = p.options.map((o) => points(p, o.card)) as [
+          number,
+          number,
+        ];
+        return n + (put > keep ? 1 : put === keep ? 0.5 : 0);
+      }, 0);
+    const sum = (p: LastProblem, card: string) => pairPoints(p.scene, card);
+    const mate = (p: LastProblem, card: string) =>
+      sum(p, card) - cardPoints(card);
+    expect(hits.get("짝 점수가 큰 쪽을 놓는다")).toBe(count(mate));
+    expect(hits.get("카드와 짝의 점수 합이 큰 쪽을 놓는다")).toBe(count(sum));
+    for (const n of [count(mate), count(sum)])
+      expect(n / PROBLEMS.length).toBeLessThan(2 / 3);
   });
 
   it("한쪽 점수만 보는 두 풀이는 단원 문제의 3분의 2보다 적게 맞힌다", () => {
@@ -422,8 +571,6 @@ function computed(fact: LastFact): string {
       const t = tableOf(fact.players);
       return `${Math.round((1 - t.right.easy / t.clear) * 100)}%`;
     }
-    case "mineSpots":
-      return `${tableOf(fact.players).mineOrTheirs.all}곳`;
     case "cases":
       return `${[...permutations(unseenOf(PROBLEMS[fact.problem]?.scene as YakScene))].length}가지`;
     case "sureGap": {
@@ -579,9 +726,13 @@ describe("글과 그림", () => {
     );
   });
 
-  it("다루는 자리(둘이나 셋, 맨 나중, 두 장)는 첫 쪽과 정리 문장에 모두 있고, 틀릴 수 있다는 것을 숨기지 않는다", () => {
+  it("다루는 자리(둘이나 셋, 맨 나중, 두 장)는 첫 쪽과 마지막 쪽에 모두 있고, 틀릴 수 있다는 것을 숨기지 않으며, 문제 앞에서 무엇을 누를지 말한다", () => {
     const first = PAGES[0]?.body.join("\n") ?? "";
-    const last = PAGES.at(-1)?.body.at(-1) ?? "";
+    const last = PAGES.at(-1)?.body.join("\n") ?? "";
+    expect(first).toContain("두 장의 달이 다르고");
+    expect(last).toMatch(
+      /문제에서는 지금 내려놓을 카드를 골라요\. 쥘 카드를 정했으면 남은 카드를 누르세요\.$/,
+    );
     for (const t of [first, last]) {
       expect(t).toMatch(/둘이나 셋이 칠 때/);
       expect(t).toMatch(/내가 맨 나중에 내/);
@@ -589,6 +740,11 @@ describe("글과 그림", () => {
     }
     expect(first).toMatch(/^판에서 맨 나중에 내는 사람은 끝까지 쥔 카드를/);
     expect(TEXT).toContain("틀릴 때도 있어요");
+  });
+
+  it("풀이에서 보기 이름(「가 카드」·「나 카드」)은 앞말과 띄어 쓴다", () => {
+    for (const p of PROBLEMS)
+      expect(stepOf(p).step.explain).not.toMatch(/[^\s(][가나] 카드/);
   });
 
   it("설명·물음·풀이 글은 해요체 마침표·물음표 문장이다", () => {

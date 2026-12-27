@@ -16,14 +16,14 @@ import type { YakScene } from "./yak-quiz";
  * - perMonth: 한 달 카드 장수
  * - back: 지금 놓은 카드를 내가 도로 먹을 확률(인원, 못 본 짝 장수)
  * - mates: 그 카드의 못 본 짝 장수
- * - missRate: 쉬운 규칙이 틀린 비율(기록) · mineSpots: 내 약과 남의 약이 갈린 자리 수(기록)
+ * - missRate: 가르치는 규칙이 틀리거나 가리지 못한 비율(기록)
  * - worlds: 못 본 카드가 놓일 수 있는 경우 수 · sureGap: 정답이 적어도 이만큼 높다(소수 첫째 자리에서 내림)
  */
 export type LastOnlyFact =
   | { kind: "perMonth"; shown: string }
   | { kind: "back"; players: PlayerCount; mates: number; shown: string }
   | { kind: "mates"; scene: YakScene; card: string; shown: string }
-  | { kind: "missRate" | "mineSpots"; players: 2 | 3; shown: string }
+  | { kind: "missRate"; players: 2 | 3; shown: string }
   | { kind: "cases" | "sureGap"; problem: number; shown: string };
 
 export type LastFact = StrategyFact | LastOnlyFact;
@@ -53,11 +53,6 @@ export const lastFact = {
     kind: "missRate",
     players,
     shown: percent(1 - t.right.easy / t.clear),
-  }),
-  mineSpots: (players: 2 | 3, spots: number): LastOnlyFact => ({
-    kind: "mineSpots",
-    players,
-    shown: `${spots}곳`,
   }),
   cases: (problem: number, worlds: number): LastOnlyFact => ({
     kind: "cases",

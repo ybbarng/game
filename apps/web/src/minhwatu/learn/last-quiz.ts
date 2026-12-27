@@ -4,9 +4,10 @@
  * - 장면은 `YakScene` 꼴이지만 차례가 다르다: 내가 판에서 **맨 나중에** 내는 자리이고, 내 손패는 두 장, 남은 저마다 한 장이다.
  *   더미는 앞으로 낼 카드 수(내 두 장 + 남의 한 장씩)만큼 남아 있다. 그래서 `yak-quiz.ts`의 `countsOf`는 쓰지 않는다.
  * - 두 장 모두 바닥에 짝이 없고 달이 다르다. 하나는 지금 바닥에 놓고, 하나는 판의 마지막 손패로 남긴다.
- * - 판정(단원이 가르치는 차례): 못 본 짝이 적은 카드를 남긴다 → 같으면 짝과 함께 누군가의 약이 되는 카드를 남긴다 → 그것도
- *   같으면 카드와 못 본 짝의 점수 합이 큰 카드를 남긴다. 정답은 이 판정이 아니라 엔진으로 모든 경우를 둬 정한다
- *   (last-select-suite.ts). 셋이 모두 같은 장면만 문제로 쓴다.
+ * - 판정(단원이 가르치는 차례): 못 본 짝이 적은 카드를 남긴다 → 같으면 짝과 함께 누군가의 약이 되는 카드를 남긴다 → 어느 쪽도
+ *   약이 아니면 카드와 못 본 짝의 점수 합이 큰 카드를 남긴다. 두 쪽 모두 약이면 약으로 주고받을 점수까지 더해 견주고, 셋이
+ *   칠 때 한쪽만 내 약이면 내 약 쪽을 남긴다. 정답은 이 판정이 아니라 엔진으로 모든 경우를 둬 정한다(last-select-suite.ts).
+ *   이 판정·긴 셈·엔진 정답이 모두 같은 장면만 문제로 쓴다.
  */
 import { cardOf } from "@game/hwatu";
 import {
@@ -26,6 +27,7 @@ import {
   shortcutHits as sharedShortcutHits,
 } from "@/hwatu/learn/strategy-pick";
 
+import { feedTarget, keepYaks } from "./strategy-quiz";
 import {
   ME,
   type Move,
@@ -34,6 +36,8 @@ import {
   unseenOf,
   YAKS,
   type YakScene,
+  yakHave,
+  yakValue,
 } from "./yak-quiz";
 
 export const LAST_LESSON_ID = "last-two";
@@ -72,6 +76,23 @@ export const yakMakers = (
 /** 그 카드와 못 본 짝의 카드 점수 합 */
 export const pairPoints = (scene: YakScene, card: string) =>
   sumPoints([card, ...matesOf(scene, card)]);
+
+/**
+ * 그 카드를 쥐는 값: 카드와 못 본 짝의 점수 합 + 내가 이루는 약으로 받을 점수(약 점수 × 다른 사람 수) + 남이 이루지 못해 내지
+ * 않을 점수(남이 여럿이면 가장 큰 한 사람 몫. 놓은 카드는 한 사람만 먹는다)
+ */
+export function keepWorth(scene: YakScene, card: string): number {
+  const yakSum = (seat: number) =>
+    newYaks(scene, seat, card).reduce((n, y) => n + yakValue(y), 0);
+  const others = scene.captured.flatMap((_, s) =>
+    s === ME ? [] : [yakSum(s)],
+  );
+  return (
+    pairPoints(scene, card) +
+    yakSum(ME) * (playersOf(scene) - 1) +
+    Math.max(...others)
+  );
+}
 
 /* ───────────────────────── 놓은 카드가 돌아올 확률 ───────────────────────── */
 
@@ -121,17 +142,30 @@ function pointsWith(
   return half === "own" ? cardPoints(card) : sumPoints(matesOf(scene, card));
 }
 
-/** 두 카드 가운데 남길 만한 정도(차례로 견줄 값, 클수록 남긴다) */
-export const keepOrder = (
+/** 두 카드의 값을 견줘 지금 놓을 카드(값이 큰 쪽을 남긴다). 같으면 null */
+function putSmaller(
   scene: YakScene,
-  card: string,
-  k: LastKnows,
-  half: HalfSum = "own",
-): readonly number[] => [
-  k.has("mates") ? -matesOf(scene, card).length : 0,
-  k.has("yak") && yakMakers(scene, card).length > 0 ? 1 : 0,
-  pointsWith(scene, card, k, half),
-];
+  worth: (card: string) => number,
+): 0 | 1 | null {
+  const [a, b] = scene.hand.map(worth);
+  if (a === undefined || b === undefined)
+    throw new Error("손패 두 장이 아니다");
+  return a === b ? null : a > b ? 1 : 0;
+}
+
+/** 두 카드 모두 짝과 함께 누군가의 약이 되는가 */
+export const bothYak = (scene: YakScene): boolean =>
+  scene.hand.every((c) => yakMakers(scene, c).length > 0);
+
+/** 그 카드가 짝과 함께 내 약이 되는가 */
+const isMine = (scene: YakScene, card: string) =>
+  yakMakers(scene, card).some((m) => m.seat === ME);
+
+/** 두 카드가 모두 약일 때: 셋이 칠 때 한쪽만 내 약이면 내 약 쪽을, 아니면 약 점수까지 더해 큰 쪽을 남긴다 */
+const putOfYaks = (scene: YakScene): 0 | 1 | null =>
+  (playersOf(scene) > 2
+    ? putSmaller(scene, (c) => (isMine(scene, c) ? 1 : 0))
+    : null) ?? putSmaller(scene, (c) => keepWorth(scene, c));
 
 /** 그 앎으로 지금 놓을 카드(0·1번 손패). 가릴 수 없으면 null */
 export function putWith(
@@ -139,20 +173,25 @@ export function putWith(
   k: LastKnows,
   half: HalfSum = "own",
 ): 0 | 1 | null {
-  const [a, b] = scene.hand.map((c) => keepOrder(scene, c, k, half));
-  if (!a || !b) throw new Error("손패 두 장이 아니다");
-  for (const [i, x] of a.entries()) {
-    const d = x - (b[i] as number);
-    if (d !== 0) return d > 0 ? 1 : 0;
+  if (k.has("mates")) {
+    const put = putSmaller(scene, (c) => -matesOf(scene, c).length);
+    if (put !== null) return put;
   }
-  return null;
+  if (k.has("yak")) {
+    if (bothYak(scene)) return putOfYaks(scene);
+    const put = putSmaller(scene, (c) => yakMakers(scene, c).length);
+    if (put !== null) return put;
+  }
+  return putSmaller(scene, (c) => pointsWith(scene, c, k, half));
 }
 
-/** 두 카드가 갈리는 칸(0 짝 수, 1 약, 2 점수 합). 가릴 수 없으면 null */
+/** 두 카드가 갈리는 칸(짝 수, 약, 점수 합). 가릴 수 없거나, 짝 수가 같고 두 카드가 모두 약이면 null */
 export function decidedBy(scene: YakScene): LastConcept | null {
-  const [a, b] = scene.hand.map((c) => keepOrder(scene, c, LAST_FULL));
-  const i = a?.findIndex((x, n) => x !== b?.[n]) ?? -1;
-  return i < 0 ? null : (LAST_CONCEPTS[i] as LastConcept);
+  const [a, b] = scene.hand as [string, string];
+  if (matesOf(scene, a).length !== matesOf(scene, b).length) return "mates";
+  if (bothYak(scene)) return null;
+  if (yakMakers(scene, a).length + yakMakers(scene, b).length > 0) return "yak";
+  return pairPoints(scene, a) === pairPoints(scene, b) ? null : "both";
 }
 
 /** 문제 장면을 가르는 개념과, 그 개념만 모르면 고르는 꼴(다른 개념으로도 갈리거나 가를 수 없으면 null) */
@@ -171,7 +210,7 @@ export function lastSplitOf(
 
 /* ───────────────────────── 앞 단원과 갈리는 자리 ───────────────────────── */
 
-/** 그 카드가 드는 약 가운데 아직 누군가 이룰 수 있는 것(「바닥에 둘 때」가 바닥에 두지 말라고 한 카드) */
+/** 그 카드가 드는 약 가운데 아직 누군가 이룰 수 있는 것(아무도 먹지 않은 약도 든다) */
 export function liveYaksOf(scene: YakScene, card: string): YakId[] {
   const rest = [...unseenOf(scene), ...scene.hand, ...scene.floor];
   return YAKS.filter(
@@ -205,10 +244,27 @@ export const partYaks = (
   });
 };
 
-/** 놓을 카드만 살아 있는 약의 카드라 「바닥에 둘 때」에서 배운 것과 반대로 고르는 자리 */
-export const againstFloorLesson = (scene: YakScene, put: 0 | 1): boolean =>
-  liveYaksOf(scene, scene.hand[put] as string).length > 0 &&
-  liveYaksOf(scene, scene.hand[1 - put] as string).length === 0;
+/** 그 카드가 내가 혼자 모으는 약의 카드인가(약 카드를 먹은 사람이 나뿐이고 아직 이룰 수 있다) */
+const mineAlone = (scene: YakScene, card: string) =>
+  keepYaks(scene, card, true).some(
+    (id) => yakHave(scene.captured[ME] ?? [], id) > 0,
+  );
+
+/**
+ * 「바닥에 둘 때」에서 배운 것과 반대로 고르는 자리: 놓을 카드는 남이 혼자 모으는 약의 카드이고, 남길 카드는 누가 혼자 모으는
+ * 약의 카드도 아니다. 아무도 먹지 않은 약은 세지 않는다(그 단원이 바닥에 두지 말라고 한 것은 혼자 모으는 약의 카드다)
+ */
+export function againstFloorLesson(scene: YakScene, put: 0 | 1): boolean {
+  const [out, held] = [scene.hand[put], scene.hand[1 - put]] as [
+    string,
+    string,
+  ];
+  return (
+    feedTarget(scene, out, true) !== null &&
+    feedTarget(scene, held, true) === null &&
+    !mineAlone(scene, held)
+  );
+}
 
 /* ───────────────────────── 지름길 ───────────────────────── */
 
@@ -216,7 +272,13 @@ export const againstFloorLesson = (scene: YakScene, put: 0 | 1): boolean =>
 export const lastMoves = (scene: YakScene): Move[] =>
   scene.hand.map((card) => ({ card }));
 
-/** 보기가 둘뿐이라 카드 겉모습은 점수가 큰·작은 쪽, 짝 점수, 약 카드인지, 피인지까지 본다 */
+/** 약 문제에서 늘 맞는 지름길(`lastShortcutHits`) */
+const BIG_SUM = "카드와 짝의 점수 합이 큰 쪽을 놓는다";
+
+/**
+ * 보기가 둘뿐이라 카드 겉모습은 점수가 큰·작은 쪽, 짝 점수, 약 카드인지, 피인지까지 본다. 점수를 보는 요령은 뒤집은 것도
+ * 센다(배운 요령을 거꾸로 눌러 보는 풀이)
+ */
 export function lastShortcuts(): Shortcut<Move, YakScene>[] {
   const yakCard = (id: string) =>
     YAKS.some((y) => YAK_CARDS[y.id].includes(id));
@@ -224,16 +286,21 @@ export function lastShortcuts(): Shortcut<Move, YakScene>[] {
     const top = Math.max(...shown.map((m) => sign * cardPoints(m.card)));
     return matching(shown, (m) => sign * cardPoints(m.card) === top);
   };
-  const byMates = (shown: readonly Move[], scene?: YakScene) => {
-    if (!scene) return shown.map((_, i) => i);
-    const points = (m: Move) => sumPoints(matesOf(scene, m.card));
-    const least = Math.min(...shown.map(points));
-    return matching(shown, (m) => points(m) === least);
-  };
+  const byScene =
+    (sign: 1 | -1, points: (scene: YakScene, card: string) => number) =>
+    (shown: readonly Move[], scene?: YakScene) => {
+      if (!scene) return shown.map((_, i) => i);
+      const top = Math.max(...shown.map((m) => sign * points(scene, m.card)));
+      return matching(shown, (m) => sign * points(scene, m.card) === top);
+    };
+  const matePoints = (scene: YakScene, card: string) =>
+    sumPoints(matesOf(scene, card));
   return [
     { name: "점수가 큰 카드를 놓는다", pick: byPoints(1) },
     { name: "점수가 작은 카드를 놓는다", pick: byPoints(-1) },
-    { name: "짝 점수가 작은 쪽을 놓는다", pick: byMates },
+    { name: "짝 점수가 작은 쪽을 놓는다", pick: byScene(-1, matePoints) },
+    { name: "짝 점수가 큰 쪽을 놓는다", pick: byScene(1, matePoints) },
+    { name: BIG_SUM, pick: byScene(1, pairPoints) },
     {
       name: "약 카드를 놓는다",
       pick: (shown) => matching(shown, (m) => yakCard(m.card)),
@@ -258,10 +325,18 @@ export function lastShortcuts(): Shortcut<Move, YakScene>[] {
   ];
 }
 
-/** 가져오는 카드는 없다(두 장 모두 바닥에 놓인다) */
-export const lastShortcutHits = (
+/**
+ * 가져오는 카드는 없다(두 장 모두 바닥에 놓인다). 약 문제만 모은 묶음에서는 「합이 큰 쪽을 놓는다」를 빼고 센다: 약 문제는 약을
+ * 모르면(점수 합이 큰 쪽을 남기면) 틀리는 자리라, 정답이 언제나 합이 큰 쪽이다. 단원 전체에서는 다른 것과 똑같이 센다
+ */
+export function lastShortcutHits(
   problems: readonly ShortcutProblem<Move, YakScene>[],
-) => sharedShortcutHits<Move, YakScene>(problems, lastShortcuts);
+) {
+  const hits = sharedShortcutHits<Move, YakScene>(problems, lastShortcuts);
+  if (problems.every((p) => p.scene && decidedBy(p.scene) === "yak"))
+    hits.delete(BIG_SUM);
+  return hits;
+}
 
 /**
  * 세 개념을 모두 모르는 풀이: 카드 점수가 큰 카드를 남긴다(같으면 고르지 못한다). 「both」 문제 가운데 짝만 세는 꼴이 틀리는

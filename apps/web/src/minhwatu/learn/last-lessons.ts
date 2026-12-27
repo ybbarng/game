@@ -11,7 +11,7 @@ import { type PlayerCount, YAK_NAMES } from "@game/minhwatu-engine";
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
 import { about } from "@/hwatu/learn/count-core";
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 
 import BENCH from "./last-bench.json" with { type: "json" };
 import { type LastFact, lastFact, toldLast } from "./last-facts";
@@ -26,6 +26,7 @@ import {
   yakMakers,
 } from "./last-quiz";
 import { strategyFact } from "./strategy-facts";
+import { feedTarget } from "./strategy-quiz";
 import { PLAYERS_LABEL, seatName } from "./turn-quiz";
 import { quizFact, ruleFact } from "./yak-facts";
 import {
@@ -65,7 +66,8 @@ export interface LastTableRecord {
   clear: number;
   right: { easy: number; value: number; earlier: number; bot: number };
   mates: { all: number; fewer: number };
-  missed: { all: number; bothYak: number };
+  bothYak: { all: number; sum: number; worth: number; easy: number };
+  theirsOnly: { all: number; easy: number };
   mineOrTheirs: { all: number; mine: number };
 }
 
@@ -116,10 +118,10 @@ const whyPage = () =>
     kind: "explain",
     title: "끝까지 쥔 카드는 내 것",
     body: [
-      "판에서 맨 나중에 내는 사람은 끝까지 쥔 카드를 같은 달 카드와 함께 가져와요. 판이 끝날 때까지 카드가 모두 나오니, 그 짝은 판 가운데에 이미 놓여 있거나 내가 마지막에 뒤집어요. 내 뒤에는 아무도 내지 않아 남이 가져갈 수도 없어요.",
+      "판에서 맨 나중에 내는 사람은 끝까지 쥔 카드를 같은 달 카드 한 장과 함께 가져와요. 판이 끝날 때까지 카드가 모두 나오니, 그 한 장은 판 가운데에 이미 놓여 있거나 내가 마지막에 뒤집어요. 내 뒤에는 아무도 내지 않아 남이 가져갈 수도 없어요.",
       `지금 내려놓는 카드는 달라요. 남이 같은 달 카드를 먼저 내거나 뒤집으면 두 장 모두 남이 가져가요. 같은 달 카드가 하나만 남았다면, 내려놓은 카드를 내가 도로 가져올 확률은 둘이 칠 때 ${back(say, 2, 1)}, 셋이 칠 때 ${copula(back(say, 3, 1))}.`,
       "그래서 카드가 두 장 남으면 무엇을 내려놓을지보다 무엇을 끝까지 쥘지를 먼저 정하고, 남은 하나를 지금 내려놓아요.",
-      "이 단원은 둘이나 셋이 칠 때, 내가 맨 나중에 내는 사람이고 손에 두 장이 남은 자리만 다뤄요. 두 장 모두 지금 가져올 수 있는 같은 달 카드가 없을 때예요.",
+      "내 차례에 내 손에 두 장이 있고 다른 사람은 모두 한 장이면, 내가 맨 나중에 내는 사람이에요. 이 단원은 둘이나 셋이 칠 때 그런 자리만 다뤄요. 손에 든 두 장의 달이 다르고, 두 장 모두 지금 가져올 수 있는 같은 달 카드가 없을 때예요.",
     ],
   }));
 
@@ -142,31 +144,48 @@ const yakPage = () =>
     body: [...yaksText(say), SCORE],
   }));
 
-/** 「끝까지 쥘 카드」 설명: 판정(last-quiz.ts `keepOrder`)의 차례와 까닭, 「바닥에 둘 때」와 갈리는 까닭 */
-const orderPage = () =>
+/** 고르는 차례의 첫째(판정 last-quiz.ts `putWith`): 못 본 짝 세기 */
+const matesPage = () =>
   collect<Explain>((say) => ({
     kind: "explain",
-    title: "끝까지 쥘 카드 고르기",
+    title: "첫째, 못 본 짝 세기",
     body: [
-      `내 손패·바닥·모두의 먹은 패에 없는 카드 가운데, 내 카드와 달이 같은 카드를 **못 본 짝**이라고 할게요. 한 달은 ${say(lastFact.perMonth())}이고 둘씩 짝지어 먹으니, 누가 이미 두 장을 먹었으면 못 본 짝은 하나, 아니면 셋이에요.`,
-      `**첫째, 못 본 짝이 적은 카드를 쥐어요.** 내려놓았을 때 덜 돌아오는 쪽을 쥐는 거예요. 짝이 셋인 카드는 지금 내려놓아도 내가 도로 먹을 확률이 둘이 칠 때 ${back(say, 2, 3)}, 셋이 칠 때 ${ro(back(say, 3, 3))}, 짝이 하나일 때보다 커요.`,
-      "**둘째, 짝 수가 같으면 짝과 함께 먹었을 때 누군가의 약이 되는 카드를 쥐어요.** 내 약이면 내가 이루고, 남의 약이면 그 사람이 이루지 못해요.",
-      "**셋째, 그것도 같으면 카드와 못 본 짝의 점수를 더해 큰 쪽을 쥐어요.** 쥔 카드는 짝과 함께 오니, 짝의 점수도 내 점수예요.",
-      "「바닥에 둘 때」 단원에서는 누군가 모으는 약의 카드를 바닥에 두지 않는 쪽이 나을 때가 많다고 했어요. 이 자리에서는 카드가 거의 다 보여서, 짝과 합쳐 정말 약이 되는지 알 수 있어요. 약이 되지 않거나 못 본 짝이 셋이면, 약에 드는 카드라도 내려놓을 수 있어요.",
+      `내 손패·바닥·모두의 먹은 패에 없는 카드 가운데, 내 카드와 달이 같은 카드를 **못 본 짝**이라고 할게요. 한 달은 ${say(lastFact.perMonth())}이고 둘씩 짝지어 먹으니, 이 단원의 자리에서는 누가 이미 두 장을 먹었으면 못 본 짝이 하나, 아니면 셋이에요.`,
+      `**못 본 짝이 적은 카드를 쥐어요.** 짝이 셋인 카드는 지금 내려놓아도 내가 도로 먹을 확률이 둘이 칠 때 ${back(say, 2, 3)}, 셋이 칠 때 ${ro(back(say, 3, 3))}, 짝이 하나일 때보다 커요. 그러니 내려놓으면 덜 돌아오는 쪽을 쥐는 거예요.`,
+      "약이나 점수보다 짝 수를 먼저 봐요. 보통 실력 컴퓨터끼리 친 판을 모아 보니, 짝 수가 다르고 어느 카드가 나은지 분명한 자리에서는 모두 짝이 적은 카드를 쥐는 쪽이 나았어요.",
     ],
   }));
 
-/** 한계 쪽: 얼마나, 어디서 틀리는지와 정답을 정한 방법 */
+/** 약을 알아보는 예: 지우가 먹은 카드, 내 카드, 못 본 짝(문제에 나오지 않는 약으로 둔다. 시험이 엔진으로 본다) */
+export const YAK_EXAMPLE = {
+  yak: "pungyak",
+  eaten: ["10a", "10p"],
+  card: "10q",
+  mate: "10r",
+} as const;
+
+/** 고르는 차례의 둘째·셋째: 짝 수가 같을 때 약과 점수로 고르기, 「바닥에 둘 때」와 갈리는 까닭 */
+const tiePage = () =>
+  collect<Explain>((say) => ({
+    kind: "explain",
+    title: "짝 수가 같으면 약과 점수",
+    body: [
+      "**둘째, 짝과 함께 누군가의 약이 되는 카드를 쥐어요.** 못 본 짝이 하나면 쥔 카드와 그 짝을 모두 내가 먹어요. 그래서 내 약이면 내가 이루고, 남의 약이면 그 사람이 이루지 못해요.",
+      `내 카드와 못 본 짝을 한 사람의 먹은 패에 더했을 때 약이 다 모이면, 그 사람의 약이 되는 카드예요. 예를 들어 지우가 ${obj(cardsText(YAK_EXAMPLE.eaten, say))} 먹었고, 내 카드가 ${say(quizFact.card(YAK_EXAMPLE.card))}, 못 본 짝이 ${ra(say(quizFact.card(YAK_EXAMPLE.mate)))}면 지우의 ${subj(YAK_NAMES[YAK_EXAMPLE.yak])} 돼요.`,
+      "**셋째, 두 카드 모두 약이 되지 않으면 카드와 못 본 짝의 점수를 더해 큰 쪽을 쥐어요.** 「바닥에 둘 때」 단원에서는 내 카드 점수만 봤지만, 끝까지 쥔 카드는 짝도 함께 오니 합쳐서 봐요. 남이 모으는 약의 카드라도 짝까지 더해 약이 다 모이지 않으면 이렇게 점수로 견줘요. 못 본 짝이 셋이면 그 가운데 한 장만 함께 오니, 더한 점수는 어림이에요.",
+      "두 카드가 모두 누군가의 약이 되면, 약으로 받을 점수와 내지 않을 점수까지 더해 큰 쪽을 쥐어요. 다만 셋이 칠 때 한쪽만 내 약이면 내 약 쪽을 쥐어요. 내 약은 두 사람에게서 점수를 받고, 남의 약에는 내가 한 번만 내요.",
+    ],
+  }));
+
+/** 한계 쪽: 얼마나, 어디서 틀리는지. 문제 바로 앞이라 무엇을 누르는지로 맺는다(설명은 쥘 카드, 물음은 내려놓을 카드다) */
 const limitPage = () =>
   collect<Explain>((say) => ({
     kind: "explain",
     title: "대개 맞지만 늘 맞지는 않아요",
     body: [
-      `이 차례는 외우기 쉽게 줄인 것이라 틀릴 때도 있어요. 보통 실력 컴퓨터끼리 친 판에서 어느 카드가 나은지 분명한 자리를 모아 이 차례로 골라 보니, 둘이 칠 때 약 ${say(lastFact.missRate(2, tableOf(2)))}, 셋이 칠 때 약 ${subj(say(lastFact.missRate(3, tableOf(3))))} 틀렸어요.`,
-      "틀린 자리의 절반쯤은 두 카드가 모두 누군가의 약이 되는 자리였어요. 그러면 셋째로 넘어가 카드 점수만 더하게 되는데, 거기에는 약 점수가 빠져 있어요.",
-      `셋이 치고 짝 수가 같을 때, 한 카드는 내 약이 되고 다른 카드는 남의 약만 되면, 점수를 더하지 말고 내 약 쪽을 쥐어요. 그런 자리 ${say(lastFact.mineSpots(3, tableOf(3).mineOrTheirs.all))}에서 모두 그쪽이 나았어요. 내 약은 두 사람에게서 점수를 받고, 남의 약에는 내가 한 번만 내요.`,
-      `문제의 정답은 못 본 카드가 놓일 수 있는 모든 경우를 컴퓨터로 끝까지 쳐서 정했어요. 남이 어떻게 고르든 한 카드가 다른 카드보다 내 평균 점수가 ${say(ruleFact.minGap())} 넘게 높은 자리만 냈어요.`,
-      "둘이나 셋이 칠 때, 내가 맨 나중에 내고 손패가 두 장 남으면 못 본 짝 수, 약, 점수 합 차례로 봐요.",
+      `이 차례는 외우기 쉽게 줄인 것이라 틀릴 때도 있어요. 둘이나 셋이 칠 때 내가 맨 나중에 내고 손패가 두 장 남은 자리를 보통 실력 컴퓨터끼리 친 판에서 모았어요. 어느 카드가 나은지 분명한 자리에서 이 차례로 골라 보니, 둘이 칠 때 약 ${say(lastFact.missRate(2, tableOf(2)))}, 셋이 칠 때 약 ${topic(say(lastFact.missRate(3, tableOf(3))))} 맞히지 못했어요.`,
+      "셋이 칠 때 맞히지 못한 자리의 절반 넘게는, 한 카드만 약이 되는데 그 약이 남의 약인 자리였어요. 내려놓은 카드가 그 약을 모으는 바로 그 사람에게 갈 확률은 셋에 하나뿐이라, 점수가 큰 카드를 쥐는 쪽이 나을 때가 있어요.",
+      "문제에서는 지금 내려놓을 카드를 골라요. 쥘 카드를 정했으면 남은 카드를 누르세요.",
     ],
   }));
 
@@ -206,7 +225,7 @@ function reasonLine(p: LastProblem, tags: string[], say: Say): string {
       const tempt =
         putYak && !keepYak
           ? `${topic(a)} 못 본 짝까지 모두 먹으면 ${YAK_NAMES[makerOf(scene, put).yak]}이지만`
-          : `카드와 못 본 짝의 점수를 더하면 ${a} 쪽이 ${sumOf(scene, put, say)}, ${b} 쪽이 ${ro(sumOf(scene, keep, say))}${a} 쪽이 크지만`;
+          : `카드와 못 본 짝의 점수를 더하면 ${a} 쪽이 ${sumOf(scene, put, say)}, ${b} 쪽이 ${ro(sumOf(scene, keep, say))} ${a} 쪽이 크지만`;
       return `${tempt}, 못 본 짝 수를 먼저 봐요. 짝이 적은 ${obj(b)} 쥐면 짝까지 내가 먹어요. ${topic(a)} 지금 내려놓아도 ${back(say, n, matesOf(scene, put).length)}의 확률로 도로 먹어요.`;
     }
     case "yak": {
@@ -218,7 +237,7 @@ function reasonLine(p: LastProblem, tags: string[], say: Say): string {
         seat === ME
           ? `${obj(b)} 쥐면 내가 ${obj(name)} 이뤄 ${n === 2 ? "상대에게서" : "지우와 하준에게서"} ${pay}${n === 2 ? "을" : "씩"} 받아요.`
           : `${obj(b)} 쥐면 ${subj(seatName(n, seat))} ${obj(name)} 이루지 못해, 나는 ${obj(pay)} 내지 않아요.`;
-      return `못 본 짝 수는 같으니 약을 봐요. ${wa(b)} 그 짝을 ${who} 먹으면 ${copula(name)}. ${result} 점수를 더하면 ${a} 쪽이 ${sumOf(scene, put, say)}, ${b} 쪽이 ${ro(sumOf(scene, keep, say))}${a} 쪽이 크지만, 약을 먼저 봐요.`;
+      return `못 본 짝 수는 같으니 약을 봐요. ${wa(b)} 그 짝을 ${who} 먹으면 ${copula(name)}. ${result} 점수를 더하면 ${a} 쪽이 ${sumOf(scene, put, say)}, ${b} 쪽이 ${ro(sumOf(scene, keep, say))} ${a} 쪽이 크지만, 약을 먼저 봐요.`;
     }
     case "both": {
       const same =
@@ -251,15 +270,30 @@ function blockLine(p: LastProblem, tags: string[]): string {
   return `${obj(optionName(tags[1] as string))} 쥐면 ${who} ${how} 먹어 ${obj(YAK_NAMES[m.yak])} 이루는 것도 막아서, 점수 차이가 더 커져요.`;
 }
 
-/** 「바닥에 둘 때」와 반대로 내려놓는 문제에서만: 약 카드인데도 내려놓는 까닭 한 문장 */
+/** 약 문제에서만: 약 점수보다 점수 차이가 작은 까닭 한 문장 */
+function smallerLine(p: LastProblem, tags: string[], say: Say): string {
+  if (p.concept !== "yak") return "";
+  const { scene } = p;
+  const { seat, yak } = makerOf(scene, p.options[1].card);
+  const n = playersOf(scene);
+  const [a, b] = tags.map(optionName) as [string, string];
+  const maybe =
+    seat === ME
+      ? `${obj(b)} 내려놓아도 내가 도로 먹을 때가 있고`
+      : `${obj(b)} 내려놓아도 ${subj(seatName(n, seat))} 꼭 그 짝과 함께 먹는 것은 아니고`;
+  return `${maybe}, ${obj(b)} 쥐면 점수가 큰 ${a} 쪽을 놓치기 쉬워서, 점수 차이는 약 점수 ${say(ruleFact.yakValue(yak))}보다 작아요.`;
+}
+
+/** 「바닥에 둘 때」와 반대로 내려놓는 문제에서만: 남이 모으는 약의 카드인데도 내려놓는 까닭 한 문장 */
 function againstLine(p: LastProblem, tags: string[]): string {
   const { scene } = p;
   const put = p.options[0].card;
   if (!againstFloorLesson(scene, scene.hand[0] === put ? 0 : 1)) return "";
-  const a = optionName(tags[0] as string);
-  if (p.concept !== "mates")
+  const fed = feedTarget(scene, put, true);
+  if (p.concept !== "both" || !fed)
     throw new Error("까닭을 적지 않은 갈래: 앞 단원과 반대로 내려놓는 문제");
-  return `그래서 ${topic(a)} 약에 드는 카드인데도 내려놓을 수 있어요.`;
+  const a = optionName(tags[0] as string);
+  return `${topic(a)} ${subj(seatName(playersOf(scene), fed.seat))} 모으는 ${YAK_NAMES[fed.yak]} 카드지만, 짝까지 더해도 약이 다 모이지 않으니 점수로 견줘요.`;
 }
 
 function problemQuiz(index: number): Quiz {
@@ -285,6 +319,7 @@ function problemQuiz(index: number): Quiz {
       againstLine(p, tags),
       blockLine(p, tags),
       `못 본 카드가 놓일 수 있는 ${obj(say(lastFact.cases(index, p.bounds.worlds)))} 모두 쳐 보면, 남이 어떻게 고르든 ${obj(optionName(tags[0] as string))} 먼저 내려놓는 쪽이 내 평균 점수가 적어도 ${say(lastFact.sureGap(index, gap))} 높아요.`,
+      smallerLine(p, tags, say),
     ]
       .filter((x) => x !== "")
       .join(" "),
@@ -303,7 +338,7 @@ export interface LastLesson {
   steps: (Explain | Quiz)[];
 }
 
-/** 「마지막 두 장」 단원(설명 다섯 뒤에 문제, 처음 쓸 때 한 번 만든다) */
+/** 「마지막 두 장」 단원(설명 여섯 뒤에 문제, 처음 쓸 때 한 번 만든다) */
 let made: LastLesson | null = null;
 export function lastLessonOnce(): LastLesson {
   made ??= {
@@ -314,7 +349,8 @@ export function lastLessonOnce(): LastLesson {
       whyPage(),
       pointsPage(),
       yakPage(),
-      orderPage(),
+      matesPage(),
+      tiePage(),
       limitPage(),
       ...LAST_RECORD.problems.map((_, i) => problemQuiz(i)),
     ],

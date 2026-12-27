@@ -26,7 +26,9 @@ import {
 
 import {
   againstFloorLesson,
+  bothYak,
   type HalfSum,
+  keepWorth,
   LAST_CONCEPTS,
   LAST_FULL,
   LAST_LESSON_ID,
@@ -36,9 +38,8 @@ import {
   lastShortcutHits,
   lastSlotSeed,
   lastSplitOf,
+  lastWithout,
   matesOf,
-  newYaks,
-  pairPoints,
   putWith,
   yakMakers,
 } from "./last-quiz";
@@ -51,7 +52,6 @@ import {
   rulesOf,
   unseenOf,
   type YakScene,
-  yakValue,
 } from "./yak-quiz";
 
 /* ───────────────────────── 모든 경우 두기 ───────────────────────── */
@@ -182,25 +182,14 @@ export const answerOf = (b: Bounds): 0 | 1 | null =>
 /* ───────────────────────── 견줄 규칙 ───────────────────────── */
 
 /**
- * 더 긴 셈: 못 본 짝이 적은 쪽, 같으면 「두 장 점수 합 + 내가 이루는 약으로 받을 점수 + 남이 이루는 약으로 낼 점수」가 큰 쪽을
- * 남긴다. 쉬운 규칙(약이 되는지 먼저, 그다음 점수 합)이 이 셈과 같은 장면만 문제로 쓴다
+ * 더 긴 셈: 못 본 짝이 적은 쪽, 같으면 약으로 주고받을 점수까지 더한 값(`keepWorth`)이 큰 쪽을 남긴다. 쉬운 규칙(약이 되는지
+ * 먼저, 그다음 점수 합)이 이 셈과 같은 장면만 문제로 쓴다
  */
 export function putByValue(scene: YakScene): 0 | 1 | null {
-  const worth = scene.hand.map((card) => {
-    const yakSum = (seat: number) =>
-      newYaks(scene, seat, card).reduce((n, y) => n + yakValue(y), 0);
-    const others = scene.captured.flatMap((_, s) =>
-      s === ME ? [] : [yakSum(s)],
-    );
-    return (
-      -100_000 * matesOf(scene, card).length +
-      pairPoints(scene, card) +
-      yakSum(ME) * (playersOf(scene) - 1) +
-      Math.max(...others)
-    );
-  });
-  const d = (worth[0] as number) - (worth[1] as number);
-  return d === 0 ? null : d > 0 ? 1 : 0;
+  const [a, b] = scene.hand.map(
+    (card) => -100_000 * matesOf(scene, card).length + keepWorth(scene, card),
+  ) as [number, number];
+  return a === b ? null : a > b ? 1 : 0;
 }
 
 /** 앞 전략 단원의 판정(「무엇을 먹을까」·「바닥에 둘 때」까지 모두 앎)이 놓을 카드 */
@@ -276,15 +265,22 @@ export interface LastTable {
   /** 조건에 맞는 자리와, 그 가운데 정답이 정해지는 자리 */
   positions: number;
   clear: number;
-  /** 정답이 정해지는 자리에서 규칙마다 맞힌 수(가릴 수 없으면 반으로 센다) */
+  /** 정답이 정해지는 자리에서 규칙마다 맞힌 수(가릴 수 없으면 틀린 것으로 센다) */
   right: Record<RuleName, number>;
+  /** 가르치는 규칙이 가리지 못한 자리(끝까지 봐도 두 카드의 값이 같다) */
+  tied: number;
   /** 「바닥에 둘 때」와 반대로 놓는 것이 정답인 자리: 모두, 그 가운데 쉬운 규칙이 맞힌 자리 */
   against: { all: number; easy: number };
   /** 못 본 짝 수가 다른 자리와, 그 가운데 짝이 적은 카드를 남기는 것이 정답인 자리 */
   mates: { all: number; fewer: number };
-  /** 쉬운 규칙이 틀리거나 가리지 못한 자리와, 그 가운데 두 카드 모두 누군가의 약이 되는 자리 */
-  missed: { all: number; bothYak: number };
-  /** 못 본 짝이 한 장씩이고, 한 카드만 내 약이 되고 다른 카드는 남의 약만 되는 자리와, 내 약 쪽을 남기는 것이 정답인 자리 */
+  /**
+   * 못 본 짝 수가 같고 두 카드가 모두 누군가의 약이 되는 자리와, 그 가운데 카드 점수만 더한 셈(`sum`)·약 점수까지 더한 셈
+   * (`worth`)·가르치는 규칙(`easy`)이 맞힌 자리
+   */
+  bothYak: { all: number; sum: number; worth: number; easy: number };
+  /** 못 본 짝 수가 같고 한 카드만 약이 되는데, 내 약이 아니라 남의 약만 되는 자리와, 그 약 쪽을 남기는 것이 정답인 자리 */
+  theirsOnly: { all: number; easy: number };
+  /** 두 카드가 모두 약인데 한 카드만 내 약이 되는 자리와, 내 약 쪽을 남기는 것이 정답인 자리 */
   mineOrTheirs: { all: number; mine: number };
 }
 
@@ -304,9 +300,11 @@ export function measure(
     positions: 0,
     clear: 0,
     right: { easy: 0, value: 0, earlier: 0, bot: 0 },
+    tied: 0,
     against: { all: 0, easy: 0 },
     mates: { all: 0, fewer: 0 },
-    missed: { all: 0, bothYak: 0 },
+    bothYak: { all: 0, sum: 0, worth: 0, easy: 0 },
+    theirsOnly: { all: 0, easy: 0 },
     mineOrTheirs: { all: 0, mine: 0 },
   };
   const clear: MeasuredPosition[] = [];
@@ -325,8 +323,8 @@ export function measure(
       bot: p.bot,
     };
     for (const name of RULE_NAMES)
-      table.right[name] +=
-        puts[name] === null ? 0.5 : puts[name] === answer ? 1 : 0;
+      if (puts[name] === answer) table.right[name]++;
+    if (easy === null) table.tied++;
     if (againstFloorLesson(p.scene, answer)) {
       table.against.all++;
       if (easy === answer) table.against.easy++;
@@ -342,14 +340,19 @@ export function measure(
         table.mates.fewer++;
       continue;
     }
-    const both = makers.every((m) => m.length > 0);
-    if (easy !== answer) {
-      table.missed.all++;
-      if (both) table.missed.bothYak++;
-    }
-    if (both && makers.filter((m) => m.includes(ME)).length === 1) {
-      table.mineOrTheirs.all++;
-      if (makers[kept]?.includes(ME)) table.mineOrTheirs.mine++;
+    const mine = makers.filter((m) => m.includes(ME)).length;
+    if (bothYak(p.scene)) {
+      table.bothYak.all++;
+      if (easy === answer) table.bothYak.easy++;
+      if (puts.value === answer) table.bothYak.worth++;
+      if (putWith(p.scene, lastWithout("yak")) === answer) table.bothYak.sum++;
+      if (mine === 1) {
+        table.mineOrTheirs.all++;
+        if (makers[kept]?.includes(ME)) table.mineOrTheirs.mine++;
+      }
+    } else if (mine === 0 && makers.some((m) => m.length > 0)) {
+      table.theirsOnly.all++;
+      if (easy === answer) table.theirsOnly.easy++;
     }
   }
   return { table, clear };
@@ -396,7 +399,7 @@ export const LAST_SELECT = {
     count: number;
   }[],
   /** 개념마다 볼 조합 수의 상한과 모을 묶음 수 */
-  tries: 5_000,
+  tries: 40_000,
   groups: 20,
 } as const;
 
@@ -418,12 +421,8 @@ export function candidateOf(p: MeasuredPosition): LastCandidate | null {
   if (answerOf(bounds) !== put || putByValue(scene) !== put) return null;
   const mates = scene.hand.map((c) => matesOf(scene, c).length);
   if (concept !== "mates" && mates.some((n) => n !== 1)) return null;
-  if (concept === "mates" && Math.min(...mates) !== 1) return null;
-  // 둘 다 약이 되는 자리는 점수 합으로 고르면 틀리기 쉽다고 가르치니(한계 쪽), 점수 합 문제로 내지 않는다
-  if (
-    concept === "both" &&
-    scene.hand.some((c) => yakMakers(scene, c).length > 0)
-  )
+  // 둘 다 약이 되면 짝 수를 모르는 사람이 어느 쪽에 끌리는지 한 문장으로 말하기 어려워 짝 수 문제로 내지 않는다
+  if (concept === "mates" && (Math.min(...mates) !== 1 || bothYak(scene)))
     return null;
   return {
     game: p.game,
@@ -493,7 +492,7 @@ export function selectLast(
             )
             .slice(0, q.count),
         );
-      if (concept === "mates" && !picked.some(isAgainst)) continue;
+      if (concept === "both" && !picked.some(isAgainst)) continue;
       if (concept === "yak") {
         const blocks = picked.filter(blocksOnly).length;
         if (blocks === 0 || blocks === picked.length) continue;
