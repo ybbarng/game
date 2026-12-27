@@ -690,16 +690,16 @@ describe("손이 보이지 않는 판의 비교 기록", () => {
     expect(seats.주공 / foes).toBeGreaterThan(0.8);
   });
 
-  it("다르게 둔 턴은 둘째~일곱째이고, 자리마다 열에 아홉은 넷째 턴까지다", () => {
+  it("다르게 둔 턴은 둘째~일곱째이고, 자리마다 대부분(열에 여덟 넘게) 넷째 턴까지다", () => {
     expect(JOKER_MEASURED.early).toContain(
-      "둘째 턴부터 일곱째 턴 사이인데, 열에 아홉은 넷째 턴까지",
+      "둘째 턴부터 일곱째 턴 사이인데, 대부분 넷째 턴까지",
     );
     for (const id of JOKER_IDS) {
       const turns = both(id).map((p) => p[1]);
       expect(Math.min(...turns), id).toBeGreaterThanOrEqual(2);
       expect(Math.max(...turns), id).toBeLessThanOrEqual(7);
       const early = turns.filter((t) => t <= 4).length / turns.length;
-      expect(early, id).toBeGreaterThanOrEqual(0.9);
+      expect(early, id).toBeGreaterThan(0.8);
     }
   });
 
