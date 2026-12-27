@@ -11,6 +11,7 @@ import {
 
 import type { Lesson, MissionStatus } from "@/tutorial/types";
 import type { Guess } from "./example-play";
+import { MATERIAL_LESSON } from "./material-lesson";
 import {
   COORDS_LESSON,
   FIRST_MOVES_LESSON,
@@ -410,7 +411,9 @@ export const JANGGI_LESSONS: readonly JanggiLesson[] = [
         title: "빅장",
         body: [
           "두 궁이 같은 세로줄에서 사이에 기물 없이 **마주 보면 빅장**이에요. 기본 규칙에서는 빅장이 되는 순간 점수로 판이 끝나요.",
-          "그래서 점수가 앞설 때는 빅장을 불러 이길 수 있고, 뒤질 때는 빅장을 피해야 해요. 옵션에서 **빅장 금지**로 바꾸면 빅장이 되는 수는 둘 수 없어요.",
+          "그래서 점수가 앞설 때는 빅장을 불러 이길 수 있고, 뒤질 때는 빅장을 피해야 해요.",
+          "다만 두 궁이 마주 보더라도 그 수가 외통이면 외통이 먼저라, 둔 쪽이 이겨요.",
+          "옵션에서 **빅장 금지**로 바꾸면 빅장이 되는 수는 둘 수 없어요.",
         ],
         scene: BIKJANG_SCENE,
       },
@@ -491,6 +494,7 @@ export const JANGGI_LESSONS: readonly JanggiLesson[] = [
   FIRST_MOVES_LESSON,
   MATCHUPS_LESSON,
   OPENING_LINE_LESSON,
+  MATERIAL_LESSON,
   {
     id: "real",
     title: "실전",

@@ -35,6 +35,7 @@ import {
 import { adviseWith } from "@/game/bot-runner";
 import { obj, ro, subj, topic, wa } from "@/lib/josa";
 
+import { explainBarred, explainFacing } from "./bikjang";
 import { threatenedPieces } from "./danger";
 import type { JanggiPuzzle } from "./puzzles";
 import { ladderMoves } from "./rook-ladder";
@@ -453,7 +454,19 @@ export function explainSolved(
       return explainCannon(board, move);
     case "block":
       return explainBlock(board, move);
+    case "facing":
+      return explainFacing(board, move);
     case "mate":
+      // 뒤진 판은 마지막 외통 앞에, 첫 수가 한의 빅장을 어떻게 막았는지부터 말한다
+      return puzzle.behind
+        ? [
+            ...explainBarred(
+              puzzleState(puzzle).board,
+              parseMove(puzzle.solution),
+            ).map((line) => `첫 수로 ${line}`),
+            ...explainMate(board, move),
+          ]
+        : explainMate(board, move);
     case "rooks":
     case "endgame":
       return explainMate(board, move);
