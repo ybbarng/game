@@ -326,6 +326,52 @@ describe("체스 기물을 짚고 있을 때", () => {
     expect(act.mock.calls).toEqual([[{ from: A2, to: C3 }]]);
   });
 
+  it("다른 손가락이 갈 칸을 눌러 수를 둔 뒤에는, 짚고 있던 손가락이 밀려도 다른 손가락으로 다음 수를 둘 수 있다", () => {
+    const { first, second, dragging } = open();
+    first.down(a2);
+    second.down(c3);
+    second.up(c3);
+    act.mockClear();
+    first.move(e5);
+    expect(dragging()).toBeUndefined();
+    second.down(b1);
+    second.move(c3);
+    second.up(c3);
+    first.up(e5);
+    expect(act.mock.calls).toEqual([[{ from: B1, to: C3 }]]);
+  });
+
+  it.each([
+    ["다른 기물을 고르면", false],
+    ["수를 둔 뒤 다른 기물을 고르면", true],
+  ])(
+    "다른 손가락이 %s, 짚고 있던 손가락을 떼어도 그 기물이 고른 채로 남는다",
+    (_name, moved) => {
+      const { first, second } = open();
+      const tap = (spot: Spot) => {
+        second.down(spot);
+        second.up(spot);
+      };
+      first.down(a2);
+      if (moved) tap(c3);
+      act.mockClear();
+      tap(b1);
+      first.up(a2);
+      tap(c3);
+      expect(act.mock.calls).toEqual([[{ from: B1, to: C3 }]]);
+    },
+  );
+
+  it("다른 손가락이 빈 칸을 눌러 고르기가 풀려도, 짚은 기물을 끌어 놓으면 간다", () => {
+    const { first, second } = open();
+    first.down(a2);
+    second.down(e5);
+    second.up(e5);
+    first.move(c3);
+    first.up(c3);
+    expect(act.mock.calls).toEqual([[{ from: A2, to: C3 }]]);
+  });
+
   it("다른 손가락으로 다른 기물을 끌어 놓으면 끈 기물이 간다", () => {
     const { first, second } = open();
     first.down(a2);

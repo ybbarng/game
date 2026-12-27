@@ -204,6 +204,9 @@ export function ChessBoard({
     }
     const move = targets.get(i);
     if (move) {
+      // 다른 손가락이 짚고 있던 기물은 이 수로 떠났거나 차례가 넘어갔으니, 그 손가락은 끌기를 시작하지 않는다
+      if (down.current) idle.current.add(down.current.id);
+      down.current = null;
       onSelect(null);
       onMove(move);
     } else if (movable.has(i)) onSelect(selected === i ? null : i);
@@ -273,6 +276,8 @@ export function ChessBoard({
       Math.hypot(spot.gx - start.x, spot.gy - start.y) < DRAG_THRESHOLD
     )
       return;
+    // 짚고 있는 동안 다른 손가락이 빈 칸을 눌러 고르기를 풀었을 수 있다
+    if (!drag && selected !== start.from) onSelect(start.from);
     setDrag({ from: start.from, x: spot.gx, y: spot.gy });
   };
 
