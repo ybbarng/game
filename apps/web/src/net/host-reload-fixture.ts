@@ -7,13 +7,15 @@ import * as mighty from "./fair-room-fixture";
 import type { GuestRoom } from "./guest-room";
 import { hostReloader } from "./host-reloader-fixture";
 import type { HostRoom } from "./host-room";
-import { memoryHostStore } from "./host-store";
+import { type HostStore, memoryHostStore } from "./host-store";
 import { reloadTab } from "./reload-tab";
 
 export interface ReloadRoom {
   host: HostRoom;
   guest: GuestRoom;
   incidents: unknown[];
+  /** 방장 탭의 저장소 */
+  store: HostStore;
   /** 방장이 탭을 새로고침해 남긴 방으로 다시 연다 */
   reloadHost(): Promise<HostRoom>;
 }
@@ -28,6 +30,7 @@ export async function openMighty(fair = true): Promise<ReloadRoom> {
   return {
     ...room,
     guest: room.guests[0] as GuestRoom,
+    store,
     reloadHost: hostReloader({
       ...room,
       store,
@@ -52,6 +55,7 @@ export async function openHearts(): Promise<PlayableRoom> {
     host: host as never,
     guest: guests[0] as never,
     incidents,
+    store,
     play: (done) =>
       hearts.playUntil(host as never, guests as never, done, incidents),
     reloadHost: hostReloader({

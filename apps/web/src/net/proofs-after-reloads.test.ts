@@ -3,6 +3,7 @@
 import { expect, it } from "vitest";
 
 import { SEEDED_TABLES, type SeededTable } from "./dealing-room-fixture";
+import type { FairLog } from "./fair-log";
 import { settleDevices, until } from "./fair-room-fixture";
 import type { HostRoom } from "./host-room";
 import type { FairMessage } from "./protocol";
@@ -10,7 +11,7 @@ import { reloadAndRejoin } from "./trick-room-fixture";
 
 /** 방장이 이 자리에서 받아, 돌아온 참가자에게 다시 보낼 섞기 증명 */
 const proofsFrom = (host: HostRoom, seat: number): FairMessage[] =>
-  (host as unknown as { fpLog: { from: number; message: FairMessage }[] }).fpLog
+  (host as unknown as { fpLog: FairLog }).fpLog.items
     .filter((e) => e.from === seat && e.message.k === "sproof")
     .map((e) => e.message);
 
