@@ -335,7 +335,7 @@ async function screenLessons(page: Page) {
     l.evaluateAll((els, a) => els.map((el) => el.getAttribute(a) ?? ""), attr);
   const groups = screen.locator("[data-step-group]");
   const out: [string, string[]][] = [];
-  for (const g of await groups.all())
+  for (const g of await atLeastOne(groups))
     out.push([
       (await g.getAttribute("data-step-group")) ?? "",
       await ids(g.locator("[data-lessons-step] [data-lesson]"), "data-lesson"),

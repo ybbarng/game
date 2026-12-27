@@ -10,20 +10,19 @@ const FILES: Record<string, string> = import.meta.glob("../e2e/*.ts", {
 
 /** 하나도 없는 것이 맞을 때가 있는 자리(파일마다 도는 것)와 까닭 */
 const MAY_BE_EMPTY: Record<string, Record<string, string>> = {
-  "cube-solve-map.spec.ts": {
-    groups: "걸음을 묶지 않는 해법이 있다. 부르는 쪽이 차례를 견준다",
-  },
   "hearts-review.spec.ts": {
-    'page.locator("main table")': "표가 없는 쪽이 있다",
-  },
-  "hwatu-end.ts": {
-    'end.locator("table")': "고스톱 판 끝 상자에는 점수표가 없다",
+    'page.locator("main table")':
+      "표가 없는 쪽이 있다. 단원 전체에서 하나 이상 쟀는지는 끝에 본다",
   },
 };
 
 /** 개수를 보지 않고 도는 목록. 이름으로 부른 것은 그 이름을 `expect`로 확인했으면 된다 */
 function unchecked(source: string): string[] {
-  return [...source.matchAll(/ of \(?\s*await ([^;{]{1,200}?)\s*\.all\(\)/g)]
+  return [
+    ...source.matchAll(
+      / of \(?\s*await ((?:(?! of \(?\s*await )[^;]){1,300}?)\s*\.all\(\)/g,
+    ),
+  ]
     .map((m) => (m[1] as string).replace(/\s+(?=\.)/g, ""))
     .filter(
       (list) =>
@@ -67,6 +66,16 @@ describe("화면 시험의 빈 목록", () => {
         'for (const [i, p] of (await page.locator("main p").all()).entries())',
       ),
     ).toEqual(['page.locator("main p")']);
+    expect(
+      unchecked(
+        'for (const b of await page.getByRole("button", { name }).all())',
+      ),
+    ).toEqual(['page.getByRole("button", { name })']);
+    expect(
+      unchecked(
+        "for (const a of await atLeastOne(rows)) {\n  for (const b of await a.filter({ hasText: see }).all())",
+      ),
+    ).toEqual(["a.filter({ hasText: see })"]);
     expect(unchecked("for (const a of await cards.all())")).toEqual(["cards"]);
     expect(
       unchecked(
