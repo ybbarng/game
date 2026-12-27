@@ -354,6 +354,17 @@ describe("방장이 다시 이어져 앞에서 이어 갈 때(returned)", () => 
     expect(kept.items.map((r) => r.end)).toEqual([STOP, again]);
   });
 
+  it("한 판에서 다시 한 약속은 쉰 개까지 남긴다", () => {
+    const { host, kept } = gave(NEAR, STOP);
+    for (let i = 1; i <= 60; i++) {
+      host.link = `host-${i}`;
+      kept.returned(6);
+      kept.receive(NEAR, 5);
+      kept.add(1, true, { ...STOP, at: STOP.at + i });
+    }
+    expect(kept.items).toHaveLength(50);
+  });
+
   it("같은 연결이거나 약속한 걸음까지 알렸으면 약속은 그대로다", () => {
     const { host, kept } = gave(NEAR, STOP);
     kept.returned(6);

@@ -1053,7 +1053,7 @@ export class HeartsGuestSeat {
       this.hostSteps.returnedTo(before.step);
       this.releases.returned(this.hostSteps.standing);
     }
-    this.passed = { round, cards, step: before?.step ?? at, host };
+    this.passed = { round, cards, step: at, host };
   }
 
   snapshot(view: PlayerView, events: GameEvent[], resync = false): void {
