@@ -394,9 +394,11 @@ test(
       const late = guest.locator("[data-late-notice]");
       await expect(late).toBeInViewport({ ratio: 1 });
       expect((await brokenWords(late)).broken).toEqual([]);
-      // 창 크기를 바꾼 뒤 판이 자리를 잡는 동안은 잰 자리와 누른 자리가 다를 수 있어, 자리부터 다시 재어 누른다
+      // 창 크기를 바꾼 뒤 판이 자리를 잡는 동안은 잰 자리와 누른 자리가 다를 수 있어, 자리부터 다시 재어 누른다.
+      // 자리 판을 누르면 먹은 패가 그 위에 펼쳐지므로 먼저 접는다
       await expect
         .poll(async () => {
+          await guest.keyboard.press("Escape");
           const cards = '[aria-label="바닥"] [data-card]';
           const covered = (await underNotice(guest, cards)).length;
           const [at] = await underNotice(guest, "[data-seat]");
@@ -408,6 +410,9 @@ test(
           return { covered, pressed };
         })
         .toEqual({ covered: 0, pressed: "자리 판" });
+      await expect(
+        guest.getByRole("region", { name: "펼친 먹은 패" }),
+      ).toBeVisible();
       await guest.screenshot({
         path: info.outputPath(`minhwatu-late-${width}.png`),
       });
