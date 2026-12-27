@@ -9,7 +9,7 @@ import {
   randomId,
   type Transport,
 } from "@/net/transport";
-import { PROOF_RETRY_MS, PROOF_TRIES } from "./host-proof";
+import { nextAskIn } from "./host-proof";
 
 /**
  * 큐브 대결 방에서 다시 이어진 참가자를 그 사람의 토큰으로 확인한다(docs/47 9-11 「다시 이어진 참가자 확인」).
@@ -88,6 +88,7 @@ export class LinkProofs {
   private readonly onMessage: ((message: unknown, from: string) => void)[] = [];
   private readonly onJoin: ((peer: string) => void)[] = [];
   private readonly onLeave: ((peer: string) => void)[] = [];
+  private disposed = false;
 
   constructor(
     private readonly inner: Transport,
@@ -114,6 +115,7 @@ export class LinkProofs {
   }
 
   dispose(): void {
+    this.disposed = true;
     for (const link of this.links.values()) link.stop?.();
     this.links.clear();
   }
@@ -149,6 +151,8 @@ export class LinkProofs {
 
   /** 답이 늦으면 같은 값을 다시 보낸다 */
   private ask(peer: string, link: Link): void {
+    // 방을 닫은 뒤에 이어졌거나, 끊겼다고 알리는 사이 방을 닫았다
+    if (this.disposed) return;
     link.tries += 1;
     const ask: LinkAsk = {
       type: "cube-link-ask",
@@ -156,10 +160,9 @@ export class LinkProofs {
       id: this.init.me(),
     };
     this.inner.send(ask, peer);
-    if (link.tries < PROOF_TRIES)
-      link.stop = this.init.clock.after(PROOF_RETRY_MS, () =>
-        this.ask(peer, link),
-      );
+    link.stop = this.init.clock.after(nextAskIn(link.tries), () =>
+      this.ask(peer, link),
+    );
   }
 
   private receive(message: unknown, from: string): void {

@@ -5,7 +5,7 @@ import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { createHostIdentity, type HostIdentity } from "@/net/identity";
 import { MAX_HELD, MAX_HELD_CHARS } from "@/net/same-device";
 import { MemoryNetwork, type Transport, testPrint } from "@/net/transport";
-import { PROOF_RETRY_MS, PROOF_TRIES } from "./host-proof";
+import { PROOF_RETRY_MS, PROOF_SLOW_MS, PROOF_TRIES } from "./host-proof";
 import { type LinkAsk, LinkProofs, linkProof } from "./link-proof";
 import {
   gate,
@@ -171,16 +171,37 @@ describe("토큰으로 확인하기", () => {
     },
   );
 
-  it("답이 없으면 같은 값을 세 번까지 묻고, 늦게 온 답도 받는다", async () => {
-    const { clock, events, asks, answer } = await asking();
-    for (let i = 0; i < PROOF_TRIES + 2; i++) {
+  it("세 번 묻는 동안 지문을 읽지 못한 기기도 그 뒤에 읽으면 저절로 이어진다", async () => {
+    // 한 번 물을 때마다 답할 때와 확인할 때 두 번 읽는다
+    const { clock, events } = await both("g", PROOF_TRIES * 2);
+    for (let i = 1; i < PROOF_TRIES; i++) {
       clock.advance(PROOF_RETRY_MS);
       await cryptoIdle();
     }
-    expect(asks()).toHaveLength(PROOF_TRIES);
+    expect(events).toEqual([]);
+    clock.advance(PROOF_SLOW_MS);
+    await cryptoIdle();
+    expect(events.toSorted()).toEqual(MET);
+  });
+
+  it("답이 없으면 같은 값을 세 번 물은 뒤 천천히 계속 묻고, 끊지 않으며, 늦게 온 답도 받는다", async () => {
+    const { clock, events, asks, answer } = await asking();
+    const after = async (ms: number) => {
+      clock.advance(ms);
+      await cryptoIdle();
+      return asks().length;
+    };
+    expect(asks()).toHaveLength(1);
+    expect(await after(PROOF_RETRY_MS)).toBe(2);
+    expect(await after(PROOF_RETRY_MS)).toBe(PROOF_TRIES);
+    expect(await after(PROOF_SLOW_MS - 1)).toBe(PROOF_TRIES);
+    expect(await after(1)).toBe(PROOF_TRIES + 1);
+    expect(await after(PROOF_SLOW_MS)).toBe(PROOF_TRIES + 2);
     expect(new Set(asks().map((m) => m.nonce)).size).toBe(1);
+    expect(events).toEqual([]);
     await answer();
     expect(events).toEqual(["이어짐 g", "확인"]);
+    expect(await after(PROOF_SLOW_MS)).toBe(PROOF_TRIES + 2);
   });
 
   it("확인한 뒤에는 다시 묻지 않는다", async () => {
@@ -247,6 +268,38 @@ describe("토큰으로 확인하기", () => {
       expect(next).not.toContain(first);
     },
   );
+
+  it.each(["both", "none"] as const)(
+    "천천히 묻는 동안 연결이 바뀌어도 앞 연결의 값은 다시 묻지 않는다(알아챈 쪽: %s)",
+    async (noticed) => {
+      const { net, clock, asks } = await asking();
+      clock.advance(PROOF_RETRY_MS * (PROOF_TRIES - 1));
+      await cryptoIdle();
+      const before = asks().length;
+      expect(before).toBe(PROOF_TRIES);
+      net.disconnect("g", noticed);
+      net.reconnect("g");
+      await cryptoIdle();
+      clock.advance(PROOF_SLOW_MS);
+      await cryptoIdle();
+      const nonces = asks().map((m) => m.nonce);
+      expect(nonces.length).toBeGreaterThan(before);
+      expect(nonces.slice(before)).not.toContain(nonces[0]);
+    },
+  );
+
+  it("끊긴 것을 알리는 사이 방을 닫으면 새 연결에 묻지 않는다", async () => {
+    const { net, clock, links, transport, asks, answer } = await asking();
+    await answer();
+    transport.onPeerLeave(() => links.dispose());
+    // 끊긴 것을 모르는 사이 새 연결로 바뀐다
+    net.disconnect("g", "none");
+    net.reconnect("g");
+    await cryptoIdle();
+    clock.advance(PROOF_SLOW_MS);
+    await cryptoIdle();
+    expect(asks()).toHaveLength(1);
+  });
 
   it("맡은 것을 전하는 사이 방을 닫으면 나머지는 전하지 않는다", async () => {
     const { links, transport, events, g, answer } = await asking();
@@ -580,7 +633,7 @@ describe("큐브 대결 방: 다시 이어진 참가자", () => {
     },
   );
 
-  it("방을 닫으면 다시 묻지 않는다", async () => {
+  it("방을 닫으면 다시 묻지 않고, 그 뒤에 다시 이어진 참가자에게도 묻지 않는다", async () => {
     const { clock, net, host, guest, until } = openProofRoom(key);
     net.manyCertificates.add("g");
     const { transport, asked } = asksOf(net.join("g"));
@@ -596,8 +649,16 @@ describe("큐브 대결 방: 다시 이어진 참가자", () => {
     net.reconnect("g");
     await until(() => asked.length > 0);
     h.dispose();
-    clock.advance(PROOF_RETRY_MS * PROOF_TRIES);
+    const later = async () => {
+      clock.advance(PROOF_RETRY_MS * PROOF_TRIES + PROOF_SLOW_MS);
+      await cryptoIdle();
+    };
+    await later();
+    expect(asked).toEqual(["h"]);
+    net.disconnect("g");
+    net.reconnect("g");
     await cryptoIdle();
+    await later();
     expect(asked).toEqual(["h"]);
   });
 
