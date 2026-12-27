@@ -8,6 +8,7 @@ import { heartsIntermediateBot, heartsNormalBot } from "@game/hearts-ai";
 import { WINDOWS_RULES } from "@game/hearts-engine";
 
 import { closeWhenDone } from "@/net/close-when-done";
+import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom, type IncidentNotice } from "@/net/host-room";
 import type { HostStore } from "@/net/host-store";
@@ -46,6 +47,7 @@ export async function until(
     if (Date.now() - start > ms)
       throw new Error("조건을 기다리다 시간이 지났다");
     await new Promise((resolve) => setTimeout(resolve, 5));
+    await cryptoIdle();
   }
 }
 

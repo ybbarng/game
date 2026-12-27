@@ -10,6 +10,7 @@ import { heuristicBot, intermediateBot } from "@game/mighty-ai";
 import type { Action, PlayerView, RuleSet } from "@game/mighty-engine";
 import { mightyRoomKit } from "@/game/mighty-fair-table";
 import { closeWhenDone } from "./close-when-done";
+import { cryptoIdle } from "./crypto-idle-fixture";
 import { type FairSaved, GuestRoom } from "./guest-room";
 
 import { HostRoom, type IncidentNotice } from "./host-room";
@@ -21,7 +22,8 @@ await prepareGroup("r255");
 
 /**
  * 조건이 맞을 때까지 기다린다. 상한은 멈춘 시험을 잡는 안전장치일 뿐이라 시험 상한(180초) 바로 아래로 둔다.
- * 60초였을 때 다른 시험과 함께 돌아 CPU가 바쁜 기기에서 정상 진행이 상한에 걸린 적이 있다
+ * 60초였을 때 다른 시험과 함께 돌아 CPU가 바쁜 기기에서 정상 진행이 상한에 걸린 적이 있다.
+ * 조건 안에서 시계를 넘기는 시험이 있어, 서명·확인이 도는 동안에는 조건을 보지 않는다(crypto-idle-fixture.ts)
  */
 export async function until(
   condition: () => boolean,
@@ -32,6 +34,7 @@ export async function until(
     if (Date.now() - start > ms)
       throw new Error("조건을 기다리다 시간이 지났다");
     await new Promise((resolve) => setTimeout(resolve, 5));
+    await cryptoIdle();
   }
 }
 
@@ -52,6 +55,7 @@ export async function settleDevices(
     await new Promise((resolve) => setTimeout(resolve, 0));
     await Promise.all(devices().map((d) => d.idle()));
     await new Promise((resolve) => setTimeout(resolve, 0));
+    await cryptoIdle();
     if (devices().every((d) => !d.busy())) return;
   }
 }
