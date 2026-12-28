@@ -1825,8 +1825,10 @@ test(
     expect(await stage(review).getAttribute("data-instant")).toBeNull();
     await review.clock.fastForward(350);
     await review.screenshot({ path: info.outputPath("yut-replay-flight.png") });
+    // 감을 때마다 멍석을 한 장 그린다. 다 멈춘 뒤 결과를 0.9초 보이니(`RESULT_HOLD_MS`) 지나치지 않는 걸음으로 감는다.
+    // 구르는 동안 열 장 넘게 그려야 해상도를 낮추는 길(`toss-scene.ts` `adapt`)도 지나므로 여기만 0.2초, 뒤는 기본 0.3초
     await fastForwardUntil(review, async () => (await tossPlays(review)) > 0, {
-      step: 50,
+      step: 200,
     });
     await expect(mat(review)).toHaveAttribute("data-toss", "done");
     await expect(
@@ -1855,9 +1857,7 @@ test(
     await expect(stage(review)).toHaveAttribute("data-replay-toss", "");
     await expect(mat(review)).toHaveAttribute("data-toss", "playing");
     expect(await sceneNow(review)).toBe("throw");
-    await fastForwardUntil(review, async () => (await tossPlays(review)) > 1, {
-      step: 50,
-    });
+    await fastForwardUntil(review, async () => (await tossPlays(review)) > 1);
 
     // 끝으로 건너뛰기: 굴리지 않고 마지막 던지기가 멈춘 모습만
     await review.getByRole("button", { name: "끝" }).click();
@@ -1885,9 +1885,7 @@ test("윷놀이 다시 보기: 자동 재생은 던지기 연출이 끝나고 �
   // 구르는 동안은 자동 재생 간격(0.7초)이 지나도 다음 걸음으로 가지 않는다
   await review.clock.fastForward(800);
   await expect(replayStatus(review)).toHaveText(during);
-  await fastForwardUntil(review, async () => (await tossPlays(review)) > 0, {
-    step: 50,
-  });
+  await fastForwardUntil(review, async () => (await tossPlays(review)) > 0);
   await expect(replayStatus(review)).toHaveText(during);
   // 결과를 보인 뒤 다음 걸음으로
   await fastForwardUntil(
