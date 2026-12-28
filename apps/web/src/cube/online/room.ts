@@ -4,6 +4,7 @@ import type { Scramble } from "@game/cube-scramble";
 import type { Clock } from "@game/fair-play";
 import type { PuzzleState } from "@game/puzzle-core";
 
+import { freeBotName } from "@/game/bot-names";
 import { type HostIdentity, verifyHostProof } from "@/net/identity";
 import { RaceSession, shiftResume } from "@/net/race/race-session";
 import type {
@@ -561,6 +562,22 @@ export function shapeOfRound(
 
 export function cleanName(name: string): string {
   return name.replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+}
+
+/** 사람이나 앞 컴퓨터와 이름이 같은 컴퓨터는 아무도 쓰지 않는 「컴퓨터 n」으로 바꾼다 */
+function nameBotsApart(players: readonly RoomPlayer[]): void {
+  const taken = new Set(
+    players.filter((p) => p.bot === undefined).map((p) => p.name),
+  );
+  for (const p of players) {
+    if (p.bot === undefined) continue;
+    if (taken.has(p.name))
+      p.name = freeBotName(
+        new Set([...taken, ...players.map((q) => q.name)]),
+        1,
+      );
+    taken.add(p.name);
+  }
 }
 
 export class CubeRoom {
@@ -1961,6 +1978,7 @@ export class CubeRoom {
     const s = this.state;
     if (!s) return;
     this.markCerts(s);
+    nameBotsApart(s.players);
     s.v += 1;
     this.transport?.send({
       type: "cube-room",
