@@ -124,6 +124,12 @@ describe("새로고침한 참가자가 다른 참가자가 이은 것과 다른 
       keep: ({ link: _, ...saved }) => saved,
       reason: UNDONE_DIFFERS,
     },
+    {
+      what: "그런 판이면 방장 연결이 그대로여도 이름 없이 멈춘다",
+      now: "h1",
+      keep: ({ link: _, ...saved }) => saved,
+      reason: UNDONE_DIFFERS,
+    },
   ])("$what", async ({ now, keep, reason }) => {
     const { found, link, guestReturns } = await dealt(IDS);
     link.now = now;

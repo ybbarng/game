@@ -273,9 +273,11 @@ describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
     expect(sent).toEqual([]);
   });
 
-  it("새로고침하기 전에 답한 것을 다 남기지 못했으면 새 물음에 답하지 않고 이름 없이 멈춘다", () => {
+  it("새로고침하기 전에 답한 것을 다 남기지 못했으면 새 물음에 답하지 않고 이름 없이 멈춘다", async () => {
     const { device } = guestSeat().seat;
-    device.start(0, [0, 1], ["SA", "S2"]);
+    // 먼저 섞는 기기로 두어 제 덱을 낸 판을 남긴다.
+    device.start(0, [1, 0], ["SA", "S2"]);
+    await device.idle();
     const restore = device.snapshotAll();
     const lost = { restore, lostUpTo: 0 };
     const { ask, sent, incidents } = guestSeat([], [1], () => {}, lost);
