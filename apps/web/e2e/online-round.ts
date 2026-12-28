@@ -7,10 +7,15 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * 판을 끝까지 두고 결과를 보는 방 시험의 속도. 장면 사이 쉼을 거의 없앤다(진행 순서는 같다). 카드 한 장마다 쉬는 시간이
- * 시험 속도(`TEST_SPEED`)로도 한 판에 6초쯤 쌓였다. 장면을 보는 시험은 쓰지 않는다
+ * 시험 속도(`TEST_SPEED`)로도 한 판에 6초쯤 쌓였다. 장면을 보는 시험은 쓰지 않는다. 마이티 컴퓨터는 입문으로 둔다: 방장이
+ * 수를 고르고 참가자 기기도 같은 수가 나오는지 다시 계산해, 고수(기본)면 느린 기계에서 그 계산만 몇 초다. 고수의 수를
+ * 다시 계산해 견주는 것은 `net/fair-room-expert.test.ts`가 본다
  */
 export const ROUND_SETTINGS = {
-  "mighty-settings": { state: { speed: 100, sound: false }, version: 0 },
+  "mighty-settings": {
+    state: { speed: 100, sound: false, botLevel: 0 },
+    version: 0,
+  },
 };
 
 /**

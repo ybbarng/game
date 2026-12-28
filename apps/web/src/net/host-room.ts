@@ -527,6 +527,7 @@ export class HostRoom<
         secret: g.secret,
         name: this.names.get(seat) ?? "손님",
         ...(g.peerId === null && !g.dropped ? { quit: true as const } : {}),
+        ...(g.bankruptBack ? { bankruptBack: true as const } : {}),
       })),
       kickedTokens: [...this.kickedTokens],
       commitments: this.commitments,
@@ -578,6 +579,7 @@ export class HostRoom<
         commit: g.commit,
         secret: g.secret,
         standInTimer: null,
+        bankruptBack: g.bankruptBack === true,
       });
       this.names.set(g.seat, g.name);
     }
@@ -1639,7 +1641,7 @@ export class HostRoom<
       })),
     ];
     // 시작을 들은 규칙으로 끝까지 가므로 앉을 사람이 정해진 지금 정한다. 뒤에는 줄어들 뿐이다. 이미 알린 게임을 다시
-    // 시작하는 것이면 알린 규칙 그대로 한다(새로고침한 방장은 돌아오지 않은 사람의 화면이 무엇을 아는지 모른다).
+    // 시작하는 것이면 알린 규칙 그대로 한다(참가자는 처음 들은 규칙으로 확인한다).
     if (!this.told)
       this.rules = this.startRules(
         this.fairGroup() !== null &&

@@ -23,7 +23,7 @@ import { brokenWords } from "./word-wrap";
  * | 강 안 거울 판(DemoCube 시연·곁 그림) | 333-tf-place 코너 위치 시연(노란 고리를 단 큐브), 3×3에서 2×2로 첫 쪽 |
  *
  * 거울 판이 있고 없음과 그에 맞춘 글만 보는 시험은 `lowQuality`로 돌린다. 보통 품질의 거울 판은 「뒷면 거울 판이 생기고…」가
- * 그린다
+ * 그린다. 첫 화면의 WebGL 문맥 잃음 시험도 생김새를 보지 않아 `lowQuality`다
  */
 
 /** GPU 없는 CI는 첫 장면에 5초 넘게 걸린다(멈춘 시험을 잡는 상한) */
@@ -179,6 +179,7 @@ test("3D: 첫 화면 연출이 숨었다 돌아와 WebGL 문맥을 잃었으면 
   page,
 }) => {
   await skipSplash(page);
+  await lowQuality(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/cube");
   const hero = page.locator("[data-cube-hero]");
