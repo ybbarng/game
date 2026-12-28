@@ -35,7 +35,7 @@ const kit: OnecardKit = {
 };
 
 /** 파산하면 제 패를 여는 것을 모르는 예전 화면: 들어올 때 그렇다고 알리지 않는다 */
-function outdatedGuest(options: never): AnyGuest {
+export function outdatedGuest(options: never): AnyGuest {
   const { transport } = options as {
     transport: { send(message: unknown, to?: string): void };
   };
