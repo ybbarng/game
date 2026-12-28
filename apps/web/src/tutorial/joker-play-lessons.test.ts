@@ -713,13 +713,13 @@ describe("손이 보이지 않는 판의 비교 기록", () => {
     expect(said).toBe(Math.abs(pairStats(both("leadCall")).diff).toFixed(1));
   });
 
-  it("나머지 자리는 뚜렷하지 않고, 글도 어느 쪽이 낫다고 하지 않는다. 차이가 작다는 말은 0.35장이 안 될 때만 쓴다", () => {
+  it("나머지 자리는 뚜렷하지 않고, 글도 그렇게 말한다. 어느 쪽이 조금 많았는지는 합친 차가 0.35장을 넘을 때만 말한다", () => {
     for (const id of JOKER_IDS.filter((i) => i !== "leadCall")) {
       expect(clearLead(A.pairs[id], B.pairs[id]), id).toBeNull();
       const { diff } = pairStats(both(id));
       expect(JOKER_MEASURED[id], id).toMatch(
         Math.abs(diff) < 0.35
-          ? /차이가 작았어요\.$/
+          ? /어느 쪽이 나은지 뚜렷하지 않았어요\.$/
           : /낫다고 할 만큼 뚜렷하지는 않았어요\.$/,
       );
       expect(JOKER_MEASURED[id], id).not.toContain("쪽이 나았어요");

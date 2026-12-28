@@ -536,7 +536,7 @@ describe("무엇을 부를까", () => {
   };
   const FLAT = page("노기루다가 나았던 패");
   const LONG = page("긴 무늬는 기루다로");
-  const LONG_BACK = page("되찾아 올 카드가 여럿이어도");
+  const LONG_BACK = page("되찾아 올 카드가 여럿일 때");
   const ALONE = page("노프렌드가 드문 까닭");
   /** 뒤 갈래의 돈이 더 많았던 판 */
   const backRicher = (pairs: readonly NoTrumpPair[]) =>
@@ -626,9 +626,9 @@ describe("무엇을 부를까", () => {
     expect(LONG.text).toContain(
       "긴 무늬를 기루다로 했을 때 주공의 돈이 평균 더 많았어요.",
     );
-    // 되찾아 올 카드가 여럿이면 평균은 기루다가 많지만 한 묶음의 차이가 기준에 못 미친다
+    // 되찾아 올 카드가 여럿이면 두 묶음 모두 기루다가 많지만 한 묶음의 차이가 기준에 못 미친다
     expect(LONG_BACK.text).toContain(
-      "**그래서 어느 쪽이 나은지 뚜렷하지 않았어요.** 주공의 돈은 기루다로 했을 때 평균 더 많았지만, 300판씩 두 번 비교했을 때 한 번은 차이가 작았어요.",
+      `**어느 쪽이 나은지는 뚜렷하지 않았어요.** ${NO_TRUMP_PAIRS.rounds}판씩 두 번 비교했더니 두 번 모두 기루다 쪽의 돈이 더 많았어요. 하지만 판마다 돈이 크게 달라서, 한 번은 우연히 생길 수도 있는 차이였어요.`,
     );
     const longBack = [A, B].map((r) => moneyStats(r.pairs.longBack));
     for (const { diff } of longBack) expect(diff).toBeLessThan(0);
@@ -640,7 +640,7 @@ describe("무엇을 부를까", () => {
     );
     for (const said of [
       "공약 13으로 둔 판의 평균이에요.",
-      "**노기루다는** A·K·조커를 모두 더해 다섯 장 이상이고 가장 많은 무늬도 네 장 이하일 때 나았어요. ♠ 말고 다른 무늬가 A와 K까지 여섯 장 이상이고 선을 되찾아 올 카드가 한 장 이하면, 그 무늬를 기루다로 하는 쪽이 나았어요.",
+      "**노기루다는** A·K·조커를 모두 더해 다섯 장 이상이고 가장 많은 무늬도 네 장 이하일 때 나았어요. ♠ 말고 다른 무늬가 A와 K까지 여섯 장 이상이고 선을 되찾아 올 카드가 한 장 이하면, 그 무늬를 기루다로 하는 쪽이 나았어요. 되찾아 올 카드가 두 장 이상이면 어느 쪽이 나은지 뚜렷하지 않았어요.",
       "**프렌드는** 마이티·조커·기루다 A를 모두 쥐었을 때도 부르는 쪽이 나았어요.",
     ])
       expect(page("정리: 무엇을 부를까").text).toContain(said);
@@ -799,7 +799,10 @@ describe("무엇을 부를까", () => {
       );
       if (how === "Close") expect(step.explain).toContain("비슷했어요");
       else {
-        expect(step.explain).toContain("런도 ◆를 기루다로 했을 때 더 많아서");
+        expect(step.explain).toContain(
+          "크게 벌어져서, 노기루다가 이겼을 때 2배를 받아도 기루다의 돈이 더 많았어요. 런도 ◆를 기루다로 했을 때 더 많았어요.",
+        );
+        expect(side).toBe("back");
         expect(stats[side].runs).toBeGreaterThan(stats[other].runs);
       }
     },
@@ -828,7 +831,7 @@ describe("무엇을 부를까", () => {
   it("두 문제는 붙어 있지 않고, 바로 앞 설명이 답을 말하지 않는다", () => {
     const before = BIDS.map(([, , step]) => STEPS[STEPS.indexOf(step) - 1]);
     expect(before.map((s) => s?.kind === "explain" && s.title)).toEqual([
-      "되찾아 올 카드가 여럿이어도",
+      "되찾아 올 카드가 여럿일 때",
       "노프렌드가 드문 까닭",
     ]);
   });

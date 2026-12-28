@@ -443,10 +443,10 @@ describe("두 갈래 비교 기록", () => {
       const { n, diff } = pairStats([...a, ...b]);
       expect(FIRST_MEASURED.low).toContain(`이런 패 ${n}개를`);
       expect(FIRST_MEASURED.low).toContain(
-        `점수 카드가 평균 ${(-diff).toFixed(2)}장 더 많았어요.`,
+        `점수 카드가 평균 ${(-diff).toFixed(1)}장쯤 더 많았어요.`,
       );
       expect(FIRST_MEASURED.low).toContain(
-        "패를 두 묶음으로 나눠 보면 두 묶음 모두 차이가 뚜렷하지 않았어요.",
+        "패를 두 묶음으로 나눠 보면 두 묶음 모두 뚜렷한 차이가 아니었어요.",
       );
       // 「낮은 카드로 시작하면 야당이 첫 턴을 이길 때가 많아요」
       const foe = [...a, ...b].filter((p) => p[4]?.[1] === "야당").length;
@@ -454,7 +454,7 @@ describe("두 갈래 비교 기록", () => {
     });
   });
 
-  it("둘째 턴부터의 네 자리는 평균 차가 0.2장이 안 되고, 판마다는 결과가 갈린다", () => {
+  it("둘째 턴부터의 네 자리는 평균 차가 0.2장을 넘지 않고, 판마다는 결과가 갈린다", () => {
     const later = SITUATION_IDS.filter((id) => !id.startsWith("first"));
     expect(later).toHaveLength(4);
     for (const id of later) {
@@ -465,7 +465,7 @@ describe("두 갈래 비교 기록", () => {
       expect(Math.abs(diff) + 2 * se, id).toBeLessThan(0.4);
       expect(split, id).toBeGreaterThan(430);
     }
-    expect(LATER_MEASURED).toContain("평균 차이는 0.2장이 안 됐어요.");
+    expect(LATER_MEASURED).toContain("평균 차이는 0.2장을 넘지 않았어요.");
     expect(
       STEPS.some(
         (s) =>

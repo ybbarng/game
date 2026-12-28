@@ -380,7 +380,7 @@ describe("글", () => {
     const { moves, better, same } = againOf("카드, 나쁜 수(15 이상 30 미만)");
     const text = pageText("해설은 컴퓨터의 의견");
     expect(text).toContain(
-      `「입문」 컴퓨터가 둔 판에서 차이가 15 이상 30 미만인 수 ${moves}개를 다섯 번씩 다시 추측했더니, ${moves * 5}번 가운데 ${better}번이`,
+      `「입문」 컴퓨터가 둔 판에서 차이가 15 이상 30 미만인 수 ${moves}개를 골랐어요. 다섯 번씩, 모두 ${moves * 5}번 다시 추측했더니 ${better}번은 여전히 더 좋은 카드가 있었어요.`,
     );
     const share = (bands: string[], key: "same" | "better") => {
       const rows = bands.map(againOf);
