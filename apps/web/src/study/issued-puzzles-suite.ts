@@ -2,7 +2,7 @@
 // 고정 목록. 푼 기록은 번호로 기기에 남으므로, 한번 내보낸 번호는 늘 같은 문제를 가리켜야 한다. 번호가 묶음 안 차례인 곳이 많아,
 // 앞에 문제를 끼우거나 빼면 뒤 문제의 기록이 다른 문제에 붙는다. 목록에 넣지 않는 것은 `LISTED_ELSEWHERE`에 까닭과 함께 둔다.
 //
-// 지문에는 무슨 문제인지 정하는 값(판, 묻는 것, 정답)만 넣는다. 이름·물음 글·해설·오답 보기는 다듬어도 같은 문제라 넣지 않는다.
+// 지문에는 무슨 문제인지 정하는 값(판, 문제의 갈래나 묻는 것, 정답)만 넣는다. 이름·물음 글·해설·오답 보기는 다듬어도 같은 문제라 넣지 않는다.
 import { BADUK_FUSEKI_SET } from "@/baduk/fuseki";
 import { BADUK_JOSEKI_SET } from "@/baduk/joseki";
 import { BADUK_PUZZLE_SETS } from "@/baduk/puzzles";
@@ -85,6 +85,7 @@ export function puzzlesNow(): IssuedPuzzle[] {
     ...OMOK_PUZZLE_SETS.flatMap((s) => s.puzzles).map((p) => ({
       id: p.id,
       board: [
+        p.kind,
         stones(p.black),
         stones(p.white),
         "answers" in p ? stones(p.answers) : p.solution,
@@ -102,6 +103,7 @@ export function puzzlesNow(): IssuedPuzzle[] {
   const janggi = JANGGI_PUZZLE_SETS.flatMap((s) => s.puzzles).map((p) => ({
     id: p.id,
     board: [
+      p.kind,
       stones(Object.entries(p.pieces).map(([at, piece]) => `${at}${piece}`)),
       p.solution,
     ].join(" "),
@@ -110,6 +112,7 @@ export function puzzlesNow(): IssuedPuzzle[] {
     ...BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).map((p) => ({
       id: p.id,
       board: [
+        p.kind,
         stones(p.black),
         stones(p.white),
         // 패로 버티기는 이 수들을 차례로 둔 판에서 시작한다
@@ -124,7 +127,7 @@ export function puzzlesNow(): IssuedPuzzle[] {
   const chess = [
     ...CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles)
       .filter((p) => p.kind !== "tactic")
-      .map((p) => ({ id: p.id, board: `${p.fen} ${p.solution}` })),
+      .map((p) => ({ id: p.id, board: `${p.kind} ${p.fen} ${p.solution}` })),
     ...READING_SETS.flatMap((s) => s.quizzes).map((q) => ({
       id: q.id,
       board: readingBoard(q),
@@ -161,7 +164,7 @@ export const LISTED_ELSEWHERE: readonly {
       .map((p) => `chess ${p.id}`),
   },
   {
-    why: "바둑의 읽는 단원은 번호가 차례가 아니라 단원 이름이고, 푸는 판이 없다",
+    why: "바둑의 읽는 단원은 번호가 단원 이름이고, 기록은 문제가 아니라 단원을 끝냈는지다",
     names: BADUK_STUDY_UNITS.flatMap((u) => u.items)
       .filter((id) => id.startsWith("lesson-"))
       .map((id) => `baduk ${id}`),

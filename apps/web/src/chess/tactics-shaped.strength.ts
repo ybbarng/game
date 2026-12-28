@@ -193,14 +193,26 @@ const DEEP_USED: Partial<
   Record<Tactic, Used & { replace: string[]; floor?: number }>
 > = {
   clearance: {
-    // 씨앗 1에서 24분 동안 만든 판 5,334개의 후보 54개 가운데, 지름길 기준과 정답 겹침 기준을 함께 지키는 정답(Rg3+)의 판이다.
-    // 이 판만 깊게 읽었고 통과했다. 시간으로 멈춰 씨앗 대신 판을 남긴다
-    replace: ["clearance-9"],
+    // 첫 판은 씨앗 1에서 24분 동안 만든 판 5,334개의 후보 54개 가운데, 지름길 기준과 정답 겹침 기준을 함께 지키는 정답(Rg3+)의
+    // 판이다. 시간으로 멈춰 씨앗 대신 판을 남긴다. 나머지 셋은 위 `USED`의 판에 백 기물을 하나둘 더한 판에서 골랐다(docs/26 6절 「깊은 읽기」의 「해설대로 두면 손해라 고친 문제」)
+    replace: ["clearance-9", "clearance-10", "clearance-11", "clearance-12"],
     seeds: [],
     boards: 0,
-    pool: ["8/8/8/5rr1/P5NK/4p2R/5N2/5bk1"],
+    pool: [
+      "8/8/8/5rr1/P5NK/4p2R/5N2/5bk1",
+      "5b1N/5R2/P2q2Pk/8/K7/8/8/8",
+      "7q/N4Q2/3N2n1/1KB1b1k1/7r/8/8/8",
+      "k7/prRN4/4N3/1q6/8/2K5/8/8",
+    ],
   },
   xray: { replace: ["xray-8"], seeds: [1], boards: 2_000_000, floor: -230 },
+  // 씨앗 11~13의 후보는 깊은 읽기에 모두 걸려, 씨앗 14~33을 60분 상한으로 돌렸다(31에서 멈춤, 후보 73개)
+  interference: {
+    replace: ["interference-9"],
+    seeds: [],
+    boards: 0,
+    pool: ["n4R2/7k/P7/8/4q3/1R6/5K2/8"],
+  },
 };
 const DEEP = process.env.DEEP === "1";
 const readDeep = deepReader(progress);
