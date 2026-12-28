@@ -1,0 +1,71 @@
+// @vitest-environment node
+// 수 배우기 화면(오목·장기·바둑·체스)에서 푼 기록이 남는 번호가 늘 처음 내보낸 문제를 가리키는지. 기록은 번호로 기기에 남는다.
+// 문제를 더하면 `issued-puzzles.strength.ts`를 돌려 새 줄을 더한다. 있는 줄은 고치지 않는다
+import { describe, expect, it } from "vitest";
+
+import {
+  ISSUED_ROWS,
+  issuedRow,
+  LISTED_ELSEWHERE,
+  nameOf,
+  ON_SCREEN,
+  puzzlesNow,
+} from "./issued-puzzles-suite";
+
+/** 바꾸거나 뺀 문제의 「게임 번호」. 옛 기록이 새 문제에 붙지 않게 다시 쓰지 않는다 */
+const RETIRED: readonly string[] = [];
+
+/** 수 배우기 기록을 만드는 파일들(`createStudyProgress("omok-study")`) */
+const PROGRESS_SOURCES = import.meta.glob<string>("../*/progress.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+describe("수 배우기 문제의 번호", () => {
+  const now = puzzlesNow().map(issuedRow);
+
+  it("지금 문제는 모두 그 번호로 처음 내보낸 문제 그대로다(새 문제면 issued-puzzles.strength.ts를 돌린다)", () => {
+    const issued = new Set(ISSUED_ROWS);
+    expect(now.filter((row) => !issued.has(row)).map(nameOf)).toEqual([]);
+  });
+
+  it("번호 하나는 한 문제만 가리킨다", () => {
+    expect(new Set(now.map(nameOf)).size).toBe(now.length);
+    expect(new Set(ISSUED_ROWS.map(nameOf)).size).toBe(ISSUED_ROWS.length);
+  });
+
+  it("내보낸 번호 가운데 지금 없는 것은 다시 쓰지 않는 목록에 있다", () => {
+    const used = new Set(now.map(nameOf));
+    expect(ISSUED_ROWS.map(nameOf).filter((name) => !used.has(name))).toEqual(
+      RETIRED,
+    );
+  });
+
+  it("배우기 화면이 목록에 보이는 번호는 모두 고정 목록이나 까닭을 적은 예외에 있다", () => {
+    const shown = Object.entries(ON_SCREEN).flatMap(([game, ids]) =>
+      ids.map((id) => `${game} ${id}`),
+    );
+    const known = new Set([
+      ...ISSUED_ROWS.map(nameOf),
+      ...LISTED_ELSEWHERE.flatMap((e) => e.names),
+    ]);
+    expect(shown.filter((name) => !known.has(name))).toEqual([]);
+    // 예외가 화면에 없는 번호까지 넓게 잡지 않는다
+    const seen = new Set(shown);
+    for (const { why, names } of LISTED_ELSEWHERE)
+      expect(
+        names.filter((name) => !seen.has(name)),
+        why,
+      ).toEqual([]);
+  });
+
+  it("수 배우기 기록을 남기는 게임은 모두 화면 목록을 견준다", () => {
+    const games = Object.values(PROGRESS_SOURCES).flatMap((source) =>
+      [...source.matchAll(/createStudyProgress\("(\w+)-study"\)/g)].map(
+        ([, game]) => game as string,
+      ),
+    );
+    expect(games.sort()).toEqual(Object.keys(ON_SCREEN).sort());
+  });
+});

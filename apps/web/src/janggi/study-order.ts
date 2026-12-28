@@ -35,3 +35,11 @@ export const ORDERED_JANGGI_SETS: readonly JanggiPuzzleSet[] =
     if (!set) throw new Error(`수 배우기 목록에 없는 묶음: ${id}`);
     return set;
   });
+
+/** 수 배우기 목록에 보일 묶음과 그 안의 번호. 화면과 번호 고정 시험(study/issued-puzzles.test.ts)이 함께 쓴다 */
+export const JANGGI_STUDY_SETS = ORDERED_JANGGI_SETS.map((s) => ({
+  id: s.id,
+  title: s.title,
+  summary: s.summary,
+  puzzleIds: s.puzzles.map((p) => p.id),
+}));
