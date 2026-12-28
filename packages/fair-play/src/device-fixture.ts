@@ -37,8 +37,12 @@ export interface TestNetwork {
   clock: ManualClock;
   /** 가는 중인 메시지가 없고 모든 기기가 할 일(섞기 증명 계산까지)을 마칠 때까지 기다린다 */
   settle(): Promise<void>;
-  /** 이 기기가 새로고침해, 탭에 남긴 것(`restore`)만 가지고 돌아온다 */
-  reload(id: number, restore: FairDeviceOptions["restore"]): FairDevice;
+  /** 이 기기가 새로고침해, 탭에 남긴 것(`restore`)만 가지고 돌아온다. `lostUpTo`번 판까지는 다 남기지 못했을 수 있다 */
+  reload(
+    id: number,
+    restore: FairDeviceOptions["restore"],
+    lostUpTo?: number,
+  ): FairDevice;
 }
 
 /**
@@ -91,8 +95,13 @@ export function network(
         }, 0);
       }
   };
-  const connect = (id: number, restore?: FairDeviceOptions["restore"]) =>
+  const connect = (
+    id: number,
+    restore?: FairDeviceOptions["restore"],
+    lostUpTo?: number,
+  ) =>
     new FairDevice({
+      lostUpTo,
       id,
       group: "r255",
       clock,
@@ -103,8 +112,8 @@ export function network(
       sendTo: (sent, to) => deliver(sent, id, to),
     });
   for (const id of ids) devices.push(connect(id));
-  const reload = (id: number, restore: FairDeviceOptions["restore"]) => {
-    const fresh = connect(id, restore);
+  const reload: TestNetwork["reload"] = (id, restore, lostUpTo) => {
+    const fresh = connect(id, restore, lostUpTo);
     devices[ids.indexOf(id)] = fresh;
     return fresh;
   };

@@ -541,6 +541,22 @@ export class FairDevice {
     );
   }
 
+  /** 새로고침할 때 하고 있던 판인데 탭에 남기지 못했을 수 있다. 이 탭에서 새 판을 섞고 나면 그 뒤의 판은 아니다 */
+  private mayHaveBegun(deal: number): boolean {
+    return (
+      deal <=
+      Math.min(this.lostUpTo, this.lastLostDeal ?? Number.POSITIVE_INFINITY)
+    );
+  }
+
+  /** 이 판의 것을 처음 듣는 지금의 방장 연결 */
+  private linkOf(deal: number): string | null {
+    const early = [...this.early, ...this.earlyKeys].find(
+      (e) => e.message.deal === deal,
+    );
+    return early?.link ?? this.hostLink();
+  }
+
   private readonly hostLink: () => string | null;
   /** 이 게임을 하다가 새로고침하고 돌아온 방장이다 */
   private readonly returned: boolean;
@@ -592,9 +608,11 @@ export class FairDevice {
     return this.id === 0 ? this.returned : !this.ownDecksKnown;
   }
 
-  /** 모든 판의 내 열쇠(새로고침에 대비해 남긴다) */
+  /** 모든 판의 내 열쇠(새로고침에 대비해 남긴다). 이어받고 아직 다시 시작하지 않은 판은 이어받은 그대로 */
   snapshotAll(): Record<number, PartySnapshot> {
-    const out: Record<number, PartySnapshot> = {};
+    const out: Record<number, PartySnapshot> = Object.fromEntries(
+      this.restored,
+    );
     for (const [deal, ctx] of this.deals)
       out[deal] = {
         ...ctx.party.snapshot(),
@@ -801,11 +819,10 @@ export class FairDevice {
           : new Map(started ? saved.pledged : []),
       undone: false,
       lastChain: this.restored.get(deal)?.chain ?? null,
-      link: saved
-        ? (saved.link ?? null)
-        : ([...this.early, ...this.earlyKeys].find(
-            (e) => e.message.deal === deal,
-          )?.link ?? this.hostLink()),
+      link:
+        saved || this.mayHaveBegun(deal)
+          ? (saved?.link ?? null)
+          : this.linkOf(deal),
       heardOn: new Map(),
       remade: new Set(this.restored.get(deal)?.remade),
       revealed: new Set(this.restored.get(deal)?.revealed),
@@ -826,6 +843,8 @@ export class FairDevice {
     for (const [slot, link] of this.restored.get(deal)?.handedOn ?? [])
       ctx.heardOn.set(`${slot}:0`, link);
     this.deals.set(deal, ctx);
+    // 참가자는 어느 방장 연결에서 시작한 판인지 바로 남긴다.
+    if (!saved && this.id !== 0) this.emit("persist");
     // 주인을 적지 않은 저장본이면 견줄 것이 없다.
     const undealt = started && this.id !== 0 && !saved.dealt;
     if (!sameHeard(begun, heard) || undealt) this.stopBegun(ctx);
