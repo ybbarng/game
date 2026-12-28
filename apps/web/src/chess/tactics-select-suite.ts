@@ -185,6 +185,35 @@ export function positionOf(board: readonly Cell[]): Position | null {
   return pos;
 }
 
+/**
+ * 알려진 판 하나를 조금 바꾼 판: 킹 말고 기물 하나를 빼거나 옮기고, 하나나 둘을 더한다(폰을 자주). 모양이 드문 전술에서 깊은 읽기
+ * (`tactic-deep-suite.ts`)를 지키는 판을 찾을 때 쓴다(2026-12-27). 전술이 되는지는 고르기 도구가 다시 본다
+ */
+export function variantBoard(
+  rand: () => number,
+  bases: readonly Position[],
+): Position | null {
+  const pick = <T>(from: readonly T[]) =>
+    from[Math.floor(rand() * from.length)] as T;
+  const board = [...pick(bases).board];
+  const put = (cell: Cell) => {
+    const at = Math.floor(rand() * 64);
+    if (board[at] !== "" || (cell[1] === "P" && (at < 8 || at >= 56))) return;
+    board[at] = cell;
+  };
+  if (rand() < 0.6) {
+    const at = pick(
+      board.flatMap((c, i) => (c !== "" && c[1] !== "K" ? [i] : [])),
+    );
+    const cell = board[at] as Cell;
+    board[at] = "";
+    if (rand() < 0.5) put(cell);
+  }
+  put(pick(["wP", "wP", "wP", "wN", "wB"] as const));
+  if (rand() < 0.5) put(pick(["wP", "wP", "bP", "bP", "bN", "bB"] as const));
+  return positionOf(board);
+}
+
 /** 칸 (x, y)를 옮기는 대칭 하나 */
 type Symmetry = (x: number, y: number) => [number, number];
 

@@ -252,7 +252,8 @@ function ChessPuzzleRun({
       }
       wrongText={
         tactic
-          ? "그 수로는 기물을 얻지 못해요."
+          ? // 전술 문제에는 길게 두면 메이트가 되는 다른 수가 있을 수 있어(docs/26 6절 「깊은 읽기」) 나쁜 수라고 단정하지 않는다
+            "이 문제에서 찾는 수가 아니에요."
           : puzzle.kind === "outside"
             ? "그 수로는 이기지 못해요."
             : endgame

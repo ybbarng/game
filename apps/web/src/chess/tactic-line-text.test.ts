@@ -288,15 +288,15 @@ describe("전술 해설: 흑의 수가 하나뿐인 문제", () => {
       1,
   );
 
-  it("흑의 수가 하나뿐인 문제가 있다(clearance-1·2·4·5·6·7, intermezzo-6, fork-2)", () => {
+  it("흑의 수가 하나뿐인 문제가 있다(clearance-1·2·4·6·7·9, intermezzo-6, fork-2)", () => {
     expect(only.map((p) => p.id).sort()).toEqual(
       [
         "clearance-1",
         "clearance-2",
         "clearance-4",
-        "clearance-5",
         "clearance-6",
         "clearance-7",
+        "clearance-9",
         "fork-2",
         "intermezzo-6",
       ].sort(),

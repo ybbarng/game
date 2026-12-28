@@ -48,11 +48,17 @@ type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 const SHAPED_PUZZLES = [
   "interference-1",
   "clearance-4",
-  "clearance-5",
   "clearance-6",
   "clearance-7",
   "clearance-8",
-  ...Array.from({ length: 7 }, (_, i) => `xray-${i + 1}`),
+  "clearance-9",
+  "xray-1",
+  "xray-2",
+  "xray-3",
+  "xray-4",
+  "xray-6",
+  "xray-7",
+  "xray-8",
 ];
 
 const puzzleOf = (id: string) =>
