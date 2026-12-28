@@ -552,7 +552,10 @@ export class RemoteMatch<
     const context = this.context ? { context: this.context(outgoing) } : {};
     const same = this.sentNext();
     if (same && sameMove(same.action, text)) {
+      // 자리는 처음 보낸 판의 것이라 판 번호도 그때 것을 둔다
+      const deal = same.context?.deal ?? null;
       Object.assign(same, { id, ...context });
+      if (same.context) same.context.deal = deal;
       this.held = same;
       this.retry = same;
       this.inFlight = true;

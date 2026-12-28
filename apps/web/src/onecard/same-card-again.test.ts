@@ -48,6 +48,7 @@ it("한 장을 남기는 카드를 똑같이 다시 내면 전에 보낸 행동�
   await step(room);
   const hosts = await step(room);
   const lastButOne = viewOf(guest).moves.find((m) => m.type === "play");
+  expect(lastButOne).toBeDefined();
   await step(room, lastButOne);
   const sent = [...(guest.match?.sent ?? [])];
 

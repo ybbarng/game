@@ -17,7 +17,7 @@ const viewOf = (at: string): View => ({ at, decision: "act" });
 const seenOf = (...at: string[]) => at.map((a) => JSON.stringify(viewOf(a)));
 
 /** 첫 화면 「가」에서 만든 대국. `mayRepeat`은 방이 다시 보내도 된다고 하는지 */
-function open({ mayRepeat = true } = {}) {
+function open({ mayRepeat = true, deal = (): number => 1 } = {}) {
   const sent: { action: string; nth?: number; id: string; again: boolean }[] =
     [];
   const clock = new ManualClock();
@@ -32,7 +32,7 @@ function open({ mayRepeat = true } = {}) {
     undefined,
     0,
     undefined,
-    () => ({ deal: 1, sentAt: clock.now() }),
+    () => ({ deal: deal(), sentAt: clock.now() }),
     {
       mayRepeat: () => mayRepeat,
       later: (run) => clock.after(1_000, run),
@@ -296,6 +296,18 @@ describe("카드 자리가 붙는 행동을 다시 누른다", () => {
       expect(match.sent).toHaveLength(1);
     },
   );
+
+  it("다음 판으로 넘어간 뒤에 다시 눌러도 처음 보낸 판의 행동으로 남는다", () => {
+    let deal = 1;
+    const { match, next, back } = open({ mayRepeat: false, deal: () => deal });
+    match.submit({ ...card, deckSlot: 10 } as never);
+    next("나", 1);
+    deal = 2;
+    back("가", 0);
+    match.submit(card as never);
+    expect(match.sent).toHaveLength(1);
+    expect(match.latest?.context?.deal).toBe(1);
+  });
 
   it("자리가 다르면 다른 행동으로 적는다", () => {
     const { match } = pressAgain(
