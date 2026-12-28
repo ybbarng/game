@@ -11,7 +11,7 @@ import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
 import { MORE_TACTIC_SET_IDS } from "./study-order";
 import { cleanProblems } from "./tactic-gain";
-import { explainTactic } from "./tactics";
+import { explainTactic, type MainLine } from "./tactics";
 import { moveProblem, worstMoveShortcut } from "./tactics-ideas-suite";
 import { answerKeys, boardKeys } from "./tactics-select-suite";
 
@@ -50,7 +50,7 @@ const SHORTCUT_OVER: Record<string, string> = {
 /**
  * 기물 셈·주된 수순 기준이나 판 조건에 걸려 2026-12-13 다시 고른 문제(docs/26 6절 「기존 전술 묶음 다시 고르기」, bench
  * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4·clearance-4는 둘째 묶음 문제다.
- * discovered-8·overload-9·intermezzo-9·10은 깊은 읽기에 걸린 문제를 2026-12-28 바꾼 것이다(docs/26 6절 「깊은 읽기」).
+ * discovered-8·9, overload-9, interference-9, intermezzo-9·10은 깊은 읽기에 걸린 문제를 2026-12-28 바꾼 것이다(docs/26 6절 「깊은 읽기」).
  * interference-1·clearance-4는 깔끔한 판을 못 찾아 예외로 두었다가 2026-12-14 모양부터 짓는 판에서 다시 골랐다(`shaped-boards.test.ts`)
  */
 const RESELECTED = [
@@ -64,18 +64,28 @@ const RESELECTED = [
   "discovered-2",
   "discovered-6",
   "discovered-8",
+  "discovered-9",
   "undermining-7",
   "overload-4",
   "overload-6",
   "overload-9",
   "interference-1",
   "interference-4",
+  "interference-9",
   "intermezzo-4",
   "intermezzo-9",
   "intermezzo-10",
   "trapped-4",
   "clearance-4",
 ];
+
+/**
+ * 해설 수순을 깊은 읽기로 다시 정한 문제(`puzzles.ts` `picked`)가 판을 고를 때 쓴 수순. 깔끔한 판인지는 판을 고른 기준이라 이
+ * 수순으로 본다(overload-4는 되잡기 수순으로 보면 상관없는 기물이 셋이다)
+ */
+const CHOSEN_WITH: Record<string, MainLine> = {
+  "overload-4": ["Kh6", "Bxb7"],
+};
 
 describe("다시 고른 문제: 깔끔한 판", () => {
   const all = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
@@ -87,7 +97,12 @@ describe("다시 고른 문제: 깔끔한 판", () => {
       const p = all.find((x) => x.id === id) as TacticPuzzle;
       const { position } = puzzleState(p);
       expect(
-        cleanProblems(position, solutionMove(p), p.tactic, p.line),
+        cleanProblems(
+          position,
+          solutionMove(p),
+          p.tactic,
+          CHOSEN_WITH[id] ?? p.line,
+        ),
       ).toEqual([]);
     },
   );
@@ -133,7 +148,7 @@ describe("기존 전술 묶음: 수 겉모습 지름길", () => {
 });
 
 describe("기존 전술 묶음: 되잡지 않는 받기 해설", () => {
-  it("overload-4: 가장 좋은 받기가 되잡지 않는 Kh6 하나뿐이면, 해설이 되잡기가 더 나쁘고 백이 잡은 나이트를 그대로 가진다고 말한다", () => {
+  it("되잡지 않는 받기 하나를 주된 수순으로 든 자료(overload-4 판, Kh6)면, 해설이 되잡기가 더 나쁘고 백이 잡은 나이트를 그대로 가진다고 말한다", () => {
     const p = setOf("overload").find(
       (x) => x.id === "overload-4",
     ) as TacticPuzzle;
@@ -141,8 +156,8 @@ describe("기존 전술 묶음: 되잡지 않는 받기 해설", () => {
       puzzleState(p).position,
       solutionMove(p),
       p.tactic,
-      p.line,
-      p.more,
+      ["Kh6", "Bxb7"],
+      { close: true, retake: ["Rxd5", "Qxb7+", "Kh6", "Qxd5"] },
     );
     // Kh6(640)과 Kg7(650)은 기물 점수로 같아 「가장 좋게」라고 하지 않는다(2026-12-14 HQ 리뷰, `LineMore.close`).
     // 되잡기가 왜 더 나쁜지의 수순은 tactic-line-text.test.ts가 본다

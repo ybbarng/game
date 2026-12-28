@@ -613,21 +613,21 @@ test(
     });
     await page.getByRole("button", { name: "← 목록" }).click();
 
-    // 길 비우기 2번: Qc4+ Ke3 Re4+ 포크, 흑 룩이 포크한 룩을 잡으면 백이 체크로 퀸과 룩을 얻는다(수마다 누가 두는지 밝힘)
+    // 길 비우기 2번: Qf5+ Kh6 뒤 나이트가 비운 f7로 가서 Nf7+ 포크
     await page
       .getByRole("region", { name: "길 비우기" })
       .getByRole("button", { name: "길 비우기 2번" })
       .click();
-    await tapSquare(page, "g4", touch);
-    await tapSquare(page, "c4", touch);
-    const recapture = page.getByText(/백은 비숍\(h2\)을 g1로 옮겨 체크해요/);
-    await expect(recapture).toBeVisible();
+    await tapSquare(page, "f7", touch);
+    await tapSquare(page, "f5", touch);
+    const fork = page.getByText(/백 나이트\(d6\)가 비운 f7로 가서\(Nf7\+\)/);
+    await expect(fork).toBeVisible();
     await expect(
       page.getByText("흑이 체크를 풀면", { exact: false }),
     ).toBeVisible();
-    await recapture.scrollIntoViewIfNeeded();
+    await fork.scrollIntoViewIfNeeded();
     await page.screenshot({
-      path: info.outputPath("chess-clearance-recapture.png"),
+      path: info.outputPath("chess-clearance-fork.png"),
     });
   },
 );
