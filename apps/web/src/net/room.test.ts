@@ -109,6 +109,27 @@ describe("온라인 방", () => {
     expect(host.lobby().started).toBe(false);
   });
 
+  it("앉은 사람과 이름이 겹치는 컴퓨터는 다른 이름을 쓴다", async () => {
+    const { net, host, a } = await setup();
+    const c = new GuestRoom({
+      kit: mightyRoomKit,
+      transport: net.join("c"),
+      clock,
+      name: "하린",
+      token: null,
+      testRandom: random.guest(2),
+    });
+    await until(() => c.seat !== null && a.lobby?.seats[3]?.name === "하린");
+    expect(a.lobby?.seats.map((s) => [s.name, s.kind])).toEqual([
+      ["방장", "host"],
+      ["철수", "guest"],
+      ["영희", "guest"],
+      ["하린", "guest"],
+      ["컴퓨터 4", "bot"],
+    ]);
+    host.close();
+  });
+
   it("두 판을 두고 방장이 나가면 참가자가 시드와 진행을 직접 다시 계산해 확인한다", async () => {
     const { host, a, b } = await setup();
     const audits: AuditResult[] = [];

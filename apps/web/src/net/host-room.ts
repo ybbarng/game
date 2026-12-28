@@ -13,7 +13,7 @@ import type {
   PresetDeal,
   RuleSet,
 } from "@game/mighty-engine";
-import { botName } from "@/game/bot-names";
+import { roomBotNames } from "@/game/bot-names";
 import type { BotRunner } from "@/game/bot-runner";
 import { type RejectWhy, UNREADABLE_ACTION } from "@/game/host";
 import {
@@ -801,7 +801,20 @@ export class HostRoom<
     return this.kit.startRules?.(this.rules, { bankruptBack }) ?? this.rules;
   }
 
+  /** 지금 컴퓨터가 맡은 자리의 이름(앉은 사람과 겹치지 않는다) */
+  private botNamesNow(): Map<number, string> {
+    const people = new Map([[0, this.hostName]]);
+    for (const seat of this.guests.keys())
+      people.set(seat, this.names.get(seat) ?? "손님");
+    return roomBotNames(
+      this.botNames,
+      people,
+      this.kit.playerCount(this.rules),
+    );
+  }
+
   lobby(): LobbyState {
+    const bots = this.botNamesNow();
     const seats: LobbySeat[] = Array.from(
       { length: this.kit.playerCount(this.rules) },
       (_, seat) => {
@@ -830,7 +843,7 @@ export class HostRoom<
           };
         return {
           seat,
-          name: botName(this.botNames, seat),
+          name: bots.get(seat) as string,
           kind: "bot",
           connected: true,
         };
