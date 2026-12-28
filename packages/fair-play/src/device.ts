@@ -288,7 +288,7 @@ interface DealCtx {
   undone: boolean;
   /** 마지막으로 보낸 내 사슬 결과. 다른 판의 덱을 보낸 뒤 비운다 */
   lastChain: ChainWire | null;
-  /** 이 판의 것을 처음 들었을 때의 방장 연결 */
+  /** 이 판의 것을 처음 들었을 때의 방장 연결. 새로고침한 뒤에도 그대로다 */
   link: string | null;
   /** 방장이 낸 덱(`chains`의 열쇠)과 여는 값(「자리:기기」)을 들었을 때의 방장 연결 */
   heardOn: Map<string, string | null>;
@@ -606,6 +606,7 @@ export class FairDevice {
         sent: [...ctx.sent],
         steps: [...ctx.steps],
         ...(ctx.begun ? { begun: ctx.begun } : {}),
+        ...(ctx.link !== null ? { link: ctx.link } : {}),
         ...(this.id !== 0 ? { dealt: [...ctx.dealt] } : {}),
         ...(ctx.pledged ? { pledged: [...ctx.pledged] } : {}),
         ...(ctx.lastChain ? { chain: ctx.lastChain } : {}),
@@ -800,9 +801,11 @@ export class FairDevice {
           : new Map(started ? saved.pledged : []),
       undone: false,
       lastChain: this.restored.get(deal)?.chain ?? null,
-      link:
-        [...this.early, ...this.earlyKeys].find((e) => e.message.deal === deal)
-          ?.link ?? this.hostLink(),
+      link: saved
+        ? (saved.link ?? null)
+        : ([...this.early, ...this.earlyKeys].find(
+            (e) => e.message.deal === deal,
+          )?.link ?? this.hostLink()),
       heardOn: new Map(),
       remade: new Set(this.restored.get(deal)?.remade),
       revealed: new Set(this.restored.get(deal)?.revealed),

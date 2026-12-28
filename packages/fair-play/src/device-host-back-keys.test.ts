@@ -81,6 +81,17 @@ const ROUTES = {
     next: play,
     verb: ["낸", "냈"],
   },
+  "넘겨받은 1번이 나중에 낸 카드(사이에 2번도 새로고침함)": {
+    slot: 0,
+    to: 2,
+    first: pass,
+    next: async (room: Room) => {
+      await room.guestReturns(2);
+      room.devices[2]?.receive(wrong(0), 0);
+      await play(room);
+    },
+    verb: ["낸", "냈"],
+  },
 } as const;
 
 describe.each(Object.entries(ROUTES))(
