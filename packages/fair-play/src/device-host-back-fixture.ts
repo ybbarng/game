@@ -3,6 +3,7 @@ import { expect } from "vitest";
 
 import type { FairWire } from "./device";
 import { network, TEST_DECK } from "./device-fixture";
+import type { PartySnapshot } from "./protocol";
 
 export type Found = [device: number, reason: string, culprit: number | null];
 export type Chain = Extract<FairWire, { k: "chain" }>;
@@ -46,6 +47,28 @@ export async function dealt(ids: readonly number[]) {
       FairWire,
       { k: K }
     >;
+  /**
+   * 참가자가 새로고침해 돌아온다. `keep`으로 탭에 남은 것을 바꾼다. 덱은 `heard`가 돌려준 대로 다시 듣는다(기본은 전에
+   * 오간 그대로)
+   */
+  const guestReturns = async (
+    id: number,
+    {
+      keep = (saved) => saved,
+      heard = (chain) => chain,
+    }: {
+      keep?: (saved: PartySnapshot) => PartySnapshot;
+      heard?: (chain: Chain, from: number) => Chain;
+    } = {},
+  ) => {
+    const old = net.devices[ids.indexOf(id)]?.snapshotAll()[1];
+    const kept = JSON.parse(JSON.stringify(old)) as PartySnapshot;
+    const fresh = net.reload(id, { 1: keep(kept) });
+    begin(fresh);
+    for (const [message, from] of [...said])
+      if (message.k === "chain") fresh.receive(heard(message, from), from);
+    await net.settle();
+  };
   /** 이 판을 남기지 못한 방장이 새로고침해 돌아오고, 참가자들은 전에 보낸 것을 다시 보낸다 */
   const hostReturns = () => {
     link.now = "h2";
@@ -60,5 +83,5 @@ export async function dealt(ids: readonly number[]) {
       begin: () => begin(host),
     };
   };
-  return { ...net, link, found, begin, saidByHost, hostReturns };
+  return { ...net, link, found, begin, saidByHost, guestReturns, hostReturns };
 }
