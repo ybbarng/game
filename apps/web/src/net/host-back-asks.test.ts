@@ -214,9 +214,11 @@ describe.each(Object.keys(TABLES) as (keyof typeof TABLES)[])(
       expect(seat.device.sealed).toBe(true);
     });
 
-    it("다 남기지 못한 판까지만 들은 것을 잊었을 수 있다고 본다", () => {
+    it("다 남기지 못한 판까지만 들은 것을 잊었을 수 있다고 본다", async () => {
       const { device } = guestSeat(game).seat;
-      for (const deal of [1, 2]) device.start(deal, [0, 1], ["SA", "S2"]);
+      // 먼저 섞는 기기로 두어 제 덱을 낸 판을 남긴다.
+      for (const deal of [1, 2]) device.start(deal, [1, 0], ["SA", "S2"]);
+      await device.idle();
       const restore = device.snapshotAll();
       const back = guestSeat(game, [], { restore, lostUpTo: 1 }).seat.device;
       expect([1, 2].map((deal) => back.mayHaveForgotten(deal))).toEqual([
