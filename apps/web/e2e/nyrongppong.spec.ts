@@ -1,6 +1,7 @@
 import { NYRONGPPONG_CARD_IDS } from "../src/hwatu/learn/ids";
 import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
 import { CLOCK_START, pauseClock } from "./cube";
+import { expectFixedDeal, fixDeal } from "./fixed-deal";
 import { expectEndBoxFitsPhone } from "./hwatu-end";
 import {
   expect,
@@ -64,8 +65,7 @@ async function actionable(page: Page): Promise<boolean> {
 /**
  * 내가 할 일을 하나 한다: 뽕은 부르고, 스톱·약·다음 판은 누르고, 버릴 차례면 첫 카드를 버린다.
  * 휴대폰은 한 번 겨누고 다시 눌러 버린다. `toStop`이면 뽕한 뒤(손패가 다섯 장보다 적다)에는 점수가 가장 높은 마지막 카드를
- * 버려 스톱으로 끝낸다. 씨앗이 없는 온라인 판은 늘 첫 카드만 버리면 뽕한 뒤 더미가 바닥날 때까지 가서, 길이가 운에 따라 크게
- * 달라진다(엔진으로 2,000판: 누르는 횟수의 99%가 74번 안 → 31번 안)
+ * 버려 스톱으로 끝낸다(온라인 판)
  */
 async function actOnce(
   page: Page,
@@ -320,6 +320,8 @@ test(
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     // 데스크톱에서만 돌린다
+    // 누가 선이든 일고여덟 번 만에 뽕과 스톱을 지나 끝나는 패다(무작위 패는 마흔 번을 넘기도 한다)
+    await fixDeal(context, 1_013_904_223);
     const host = await context.newPage();
     const guest = await context.newPage();
     const errors: string[] = [];
@@ -344,6 +346,7 @@ test(
     await host.getByRole("button", { name: "시작하기" }).click();
     await expect(hand(guest)).toBeVisible();
     await expect(hand(host)).toBeVisible();
+    for (const p of [host, guest]) await expectFixedDeal(p);
     // 설정 단추가 한 줄 글 막대 안에 있어도 규칙 글은 상자 안에서 줄이 바뀐다
     await guest.getByRole("button", { name: "설정", exact: true }).click();
     const rules = guest.locator("[data-rule-list] > p");
