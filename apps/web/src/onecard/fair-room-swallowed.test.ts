@@ -6,7 +6,7 @@
 import { type OnecardView, STANDARD_ONECARD_RULES } from "@game/onecard-engine";
 import { describe, expect, it } from "vitest";
 
-import { setupHwatu, until } from "@/hwatu/fair-room-fixture";
+import { playHwatu, setupHwatu, until } from "@/hwatu/fair-room-fixture";
 import { CLAIM_RULES, isClaimWire } from "@/net/claim";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
@@ -16,12 +16,13 @@ import { onecardBotFor, toKitBot } from "./bots";
 import { onecardRoomKit } from "./fair-table";
 
 describe("원카드 암호화방: 방장이 외침을 삼키기", () => {
-  it("발표하지 않은 외침은 유예가 지나면 보낸 사람이 짚는다", async () => {
+  it("발표하지 않은 외침은 유예가 지나면 보낸 사람이 짚고, 판은 이어진다", async () => {
+    const bot = toKitBot(onecardBotFor(1));
     const { host, guests, incidents, clock } = await setupHwatu({
       kit: onecardRoomKit,
       rules: { ...STANDARD_ONECARD_RULES, players: 2 },
       guests: 1,
-      bot: toKitBot(onecardBotFor(1)),
+      bot,
       botLevel: 1,
       HostRoom: HostRoom as never,
       GuestRoom: GuestRoom as never,
@@ -51,6 +52,20 @@ describe("원카드 암호화방: 방장이 외침을 삼키기", () => {
       reporter: 1,
       seat: 0,
       reason: `방장이 1번 자리의 청구(${view.turnNo}번 판)를 발표하지 않았어요.`,
+      halted: false,
     });
+    // 이의를 낸 사람의 차례가 되면 둘 수 있고, 방장이 받아들인다
+    const mine = () => guest.match?.current() as OnecardView;
+    await playHwatu({
+      host,
+      guests: [],
+      bot,
+      incidents: [],
+      done: () => mine().decision !== null,
+    });
+    const { turnNo } = mine();
+    guest.match?.submit(bot.decide(mine(), { seed: 1 }));
+    const hosts = () => host.match?.current() as OnecardView;
+    await until(() => hosts().turnNo > turnNo, "방장이 받아들임");
   });
 });

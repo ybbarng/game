@@ -128,10 +128,10 @@ describe("끝내기 투표의 단추", () => {
 describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
   const stops = (reporter: number, own: boolean) =>
     act(() =>
-      reportIncident({ reporter, seat: null, reason: UNDONE_DIFFERS, own }, [
-        "나",
-        "지호",
-      ]),
+      reportIncident(
+        { reporter, seat: null, reason: UNDONE_DIFFERS, own, halted: own },
+        ["나", "지호"],
+      ),
     );
   const alarm = () => document.querySelector("[role=alert]")?.textContent;
 
@@ -156,6 +156,24 @@ describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
     }
     expect(left).toBe(2);
     expect(chat()).toEqual([{ name: "검증", text: STOPPED_TEXT }]);
+  });
+
+  it("멈춘 뒤에 외침 이의가 나와도 멈춘 까닭과 「그만하기」가 그대로다", () => {
+    stops(1, true);
+    act(() =>
+      reportIncident(
+        {
+          reporter: 1,
+          seat: 0,
+          reason: "방장이 1번 자리의 청구(3번 판)를 발표하지 않았어요.",
+          own: true,
+          halted: false,
+        },
+        ["나", "지호"],
+      ),
+    );
+    render(bar(1, () => {}));
+    expect(alarm()).toBe(`⚠ 판을 멈췄어요.${UNDONE_DIFFERS}그만하기`);
   });
 
   it("방장은 이름 없이 까닭을 보고 게임을 끝낼 수 있다", () => {
@@ -197,6 +215,71 @@ describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
       unmount();
     }
     expect(pressed).toEqual(["끝냄", "끝냄"]);
+  });
+});
+
+describe("부정 감지와 함께 보이는 것", () => {
+  /** 두 게임 틀의 알림. 지호의 연결이 끊겼거나(`offline`) 지호의 카드가 오지 않는다 */
+  const TABLES = [
+    {
+      game: "마이티·하트",
+      show: (offline: boolean) =>
+        notices({
+          incident: useFairBar.getState().incident,
+          offlineNames: offline ? ["지호"] : [],
+          mySeat: 2,
+          whoName: () => "지호",
+        }),
+    },
+    { game: "화투 셋·원카드", show: () => bar(2) },
+  ];
+  /** `own`이면 내 기기가, 아니면 방장이 찾았다 */
+  const finds = (own: boolean, halted: boolean) =>
+    reportIncident(
+      {
+        reporter: own ? 2 : 0,
+        seat: null,
+        reason: "섞기 증명이 맞지 않아요.",
+        own,
+        halted,
+      },
+      ["나", "지호", "민준"],
+    );
+  const notice = (kind: string) =>
+    document.querySelector(`[data-fair-notice='${kind}']`);
+  const alarm = () => document.querySelector("[role=alert]")?.textContent;
+
+  describe.each(TABLES)("$game", ({ show }) => {
+    it.each([
+      { kind: "offline", offline: true },
+      { kind: "late", offline: false },
+    ])(
+      "$kind: 판이 멈췄을 때만 기다린다는 알림을 내린다",
+      ({ kind, offline }) => {
+        useFairBar.setState(offline ? { offline: [1] } : { lateKeys: [1] });
+        finds(true, false);
+        const { rerender } = render(show(offline));
+        expect(notice(kind)?.textContent).toContain("지호님");
+
+        act(() => finds(true, true));
+        rerender(show(offline));
+        expect(notice(kind)).toBeNull();
+      },
+    );
+
+    it.each([
+      { who: "내 기기", own: true },
+      { who: "방장", own: false },
+    ])("$who의 알림은 판을 멈췄을 때만 멈췄다고 말한다", ({ own }) => {
+      finds(own, false);
+      const { rerender } = render(show(false));
+      expect(alarm()).toContain("섞기 증명이 맞지 않아요.");
+      expect(alarm()).not.toContain("멈췄어요");
+
+      act(() => finds(own, true));
+      rerender(show(false));
+      expect(alarm()).toContain("판을 멈췄어요");
+    });
   });
 });
 

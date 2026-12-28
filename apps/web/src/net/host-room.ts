@@ -162,6 +162,8 @@ export interface IncidentNotice {
   seat: number | null;
   reason: string;
   own: boolean;
+  /** 내 기기의 판이 멈췄다 */
+  halted: boolean;
   /** 누가 했는지 확인하는 중(확정 알림이 뒤따른다) */
   pending?: boolean;
   /** 앞 게임에서 찾은 것이다 */
@@ -1487,6 +1489,7 @@ export class HostRoom<
         seat: incident.seat,
         reason: incident.reason,
         own: true,
+        halted: true,
         ...(incident.pending ? { pending: true } : {}),
       });
     this.noteCheck(0, incident.pending === true);
@@ -2282,6 +2285,7 @@ export class HostRoom<
           ...(message.pending === true ? { pending: true } : {}),
           ...(past ? { past } : {}),
           own: false,
+          halted: false,
         };
         if (this.isNews(notice))
           for (const l of this.incidentListeners) l(notice);

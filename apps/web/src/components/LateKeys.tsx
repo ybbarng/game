@@ -39,7 +39,7 @@ export function LateKeys({
       : passUnkept
         ? PASS_UNKEPT
         : lateKeysText(lateKeys, offline, nameOf);
-  if (!text || incident) return null;
+  if (!text || incident?.halted) return null;
   return (
     <div data-fair-notice="late" className={cn(NOTICE_BOX, className)}>
       <span>{text}</span>

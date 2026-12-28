@@ -29,6 +29,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
@@ -311,6 +312,8 @@ export function GostopTable({
     seq,
   } = useGostop();
   const view = useViewAfterHost(gostopKit, useGostop);
+  /** 받은 장면이 내가 먹을 카드를 고르는 때다. 판이 멈추면 `view`에는 그것이 없다 */
+  const wasChoosing = useGostop((s) => s.view?.decision?.kind === "choose");
   const submit = useGostop((s) => s.submit);
   const undo = useGostop((s) => s.undo);
   const canUndo = useGostop((s) => s.canUndo());
@@ -382,6 +385,7 @@ export function GostopTable({
   );
   // 행동을 보낸 뒤 다음 장면이 오기 전에는 손패·물음 창·단추를 닫는다(두 번 내기 방지)
   const d = sent.waiting ? null : view.decision;
+  const halted = view.turn === NO_TURN;
   const myPlay = d?.kind === "play" ? d : null;
   const levelName = GOSTOP_LEVELS.find((l) => l.value === level)?.label ?? "";
   const result = view.result;
@@ -433,7 +437,8 @@ export function GostopTable({
   });
 
   let status: string;
-  if (view.phase === "play") {
+  if (halted && view.phase === "play") status = "";
+  else if (view.phase === "play") {
     if (sent.waiting) status = "보내는 중…";
     else if (d?.kind === "play")
       status = selected
@@ -476,8 +481,10 @@ export function GostopTable({
     d?.kind === "play" && selected ? monthOf(selected) : null;
   const chooseOptions = d?.kind === "choose" ? d.options : [];
   const pendingCard = view.pending?.card ?? null;
-  const pendingFlip =
-    view.pending && d?.kind === "choose" && view.pending.flipped;
+  // 고르다가 판이 멈춰도 낸 카드와 뒤집은 카드는 그대로 보인다
+  const choosing =
+    d?.kind === "choose" || (halted && wasChoosing && !sent.waiting);
+  const pendingFlip = view.pending && choosing && view.pending.flipped;
   const last = lastStepText(events, name);
   const ppuk = ppukText(view.stacks, name, layout);
   const threshold = goThreshold(view.rules);
@@ -511,15 +518,18 @@ export function GostopTable({
   );
   const endButtons = (
     <div className="flex flex-wrap justify-center gap-2">
-      {view.phase === "roundEnd" && !view.continued[me] && !hostLeft && (
-        <button
-          type="button"
-          onClick={() => send({ type: "continue" })}
-          className={PRIMARY}
-        >
-          다음 판
-        </button>
-      )}
+      {view.phase === "roundEnd" &&
+        !view.continued[me] &&
+        !hostLeft &&
+        !halted && (
+          <button
+            type="button"
+            onClick={() => send({ type: "continue" })}
+            className={PRIMARY}
+          >
+            다음 판
+          </button>
+        )}
       {view.phase === "gameOver" && !mission && (
         <RoundEndButtons
           onRestart={online ? undefined : onRestart}
@@ -652,7 +662,7 @@ export function GostopTable({
           beside={pilesBeside(layout, PPUK_ROOM)}
           count={view.deckCount}
           pending={
-            pendingCard && d?.kind === "choose"
+            pendingCard && choosing
               ? {
                   id: pendingFlip || pendingCard,
                   label: pendingFlip ? "뒤집은 카드" : "낸 카드",

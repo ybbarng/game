@@ -18,6 +18,7 @@ import { effectFor } from "@/game/effects";
 import { mightyKit } from "@/game/mighty-kit";
 import { mightyResultBanner } from "@/game/result-banner";
 import { botName, useCardTheme, useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { canAct, useGame } from "@/game/store";
 import {
   cardTipText,
@@ -95,7 +96,8 @@ function waitingText(
   view: PlayerView,
   seatName: (s: number) => string,
 ): string | null {
-  if (view.turn === null || view.turn === view.seat) return null;
+  if (view.turn === null || view.turn === NO_TURN || view.turn === view.seat)
+    return null;
   const who = seatName(view.turn);
   switch (view.phase) {
     case "election":
@@ -183,7 +185,7 @@ export function GameTable({
   const recentChat = useChatBubbles();
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [leadChoice, setLeadChoice] = useState<{
+  const [choosing, setLeadChoice] = useState<{
     card: Card;
     kind: "jokerSuit" | "jokerCall";
   } | null>(null);
@@ -286,6 +288,8 @@ export function GameTable({
   const acting = canAct({ queue, view, shownTrick, dealing });
   const decision: Decision | null = acting ? view.decision : null;
   const playable = decision?.kind === "play" ? new Set(decision.cards) : null;
+  // 낼 수 없게 되면(판이 멈추거나 방장이 나감) 고르던 창도 닫는다
+  const leadChoice = playable ? choosing : null;
   const exchanging = decision?.kind === "exchange";
   // 튜토리얼 실전에서는 컴퓨터가 같은 자리라면 낼 카드·버릴 카드를 알려 준다.
   const hintAction =
@@ -644,7 +648,7 @@ export function GameTable({
                 </>
               }
               count={
-                shuffling && !dealing && !incident ? (
+                shuffling && !dealing && !incident?.halted ? (
                   <FairStatus shuffling={shuffling} />
                 ) : (
                   <span className="opacity-80">

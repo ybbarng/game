@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { mustQuit, useFairBar } from "@/net/fair-bar";
+import { foundBy, mustQuit, useFairBar } from "@/net/fair-bar";
 
 import { EndVote } from "./EndVote";
 import { offlineText } from "./fair-texts";
@@ -64,13 +64,7 @@ export function FairBar({
             <KeepJosa text={incident.reason} />
           </div>
           <div className="mt-1 text-[11px] opacity-75">
-            <KeepJosa
-              text={
-                incident.own
-                  ? "내 기기가 직접 확인한 거예요. 이 판을 멈췄어요."
-                  : "판을 진행하는 방장 기기가 찾아 판을 멈췄어요(내 기기는 따로 확인하지 못했어요)."
-              }
-            />
+            <KeepJosa text={foundBy(incident)} />
           </div>
         </div>
       )}
@@ -79,24 +73,28 @@ export function FairBar({
         // 알림이 둘이면 놓인 자리의 틈을 그대로 쓴다
         className="flex w-full max-w-3xl flex-col gap-[inherit] short-landscape:col-span-2"
       >
-        {fair && !over && shuffling && shuffling !== "wait" && !incident && (
-          <p
-            data-fair-notice="shuffling"
-            className="wrap-anywhere break-keep rounded-xl bg-black px-3 py-1.5 text-center text-sm"
-          >
-            🔐{" "}
-            {shuffling === "redeal"
-              ? "바닥에 같은 달 넉 장이 깔려 다시 섞는 중…"
-              : "모두 함께 섞고 나누는 중…"}
-          </p>
-        )}
+        {fair &&
+          !over &&
+          shuffling &&
+          shuffling !== "wait" &&
+          !incident?.halted && (
+            <p
+              data-fair-notice="shuffling"
+              className="wrap-anywhere break-keep rounded-xl bg-black px-3 py-1.5 text-center text-sm"
+            >
+              🔐{" "}
+              {shuffling === "redeal"
+                ? "바닥에 같은 달 넉 장이 깔려 다시 섞는 중…"
+                : "모두 함께 섞고 나누는 중…"}
+            </p>
+          )}
         {fair && !over && (
           <LateKeys
             nameOf={(seat) => names[seat] ?? `${seat + 1}번 자리`}
             className="rounded-xl"
           />
         )}
-        {fair && waiting.length > 0 && !incident && (
+        {fair && waiting.length > 0 && !incident?.halted && (
           <div
             data-fair-notice="offline"
             className={cn(NOTICE_BOX, "rounded-xl")}

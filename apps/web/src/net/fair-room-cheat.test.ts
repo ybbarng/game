@@ -62,8 +62,16 @@ describe("멘탈 포커 온라인 대전", () => {
       // 드러나는 순간 잡는 감시(RenegeWatch)의 문구다. 판 끝 다시 계산이 잡으면 「규칙에 맞지 않는 행동」이 된다.
       for (const i of own)
         expect(i.reason).toMatch(/선 무늬가 있었는데 따라 내지 않았어요\./);
-      // 방장 대국도 멈췄다.
+      // 방장 대국도 멈췄다. 제 기기와 방장이 찾은 것만 제 판을 멈춘다.
       expect(host.match?.halted).not.toBeNull();
+      await until(() => incidents.some((i) => !i.own && i.reporter === 0));
+      for (const i of incidents)
+        expect([i.reporter, i.own, i.halted]).toEqual([
+          i.reporter,
+          i.own,
+          i.own || i.reporter === 0,
+        ]);
+      expect(incidents.some((i) => !i.halted)).toBe(true);
     });
 
     it("틀린 열쇠: 나눠 줄 때 남의 자리에 잠글 때와 다른 열쇠를 공개하면 받은 사람들이 열쇠 증명으로 그 자리를 짚는다", async () => {
