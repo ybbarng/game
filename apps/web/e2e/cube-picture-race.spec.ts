@@ -15,7 +15,7 @@ import { expect, fastForwardUntil, speedUpAnimations, test } from "./test";
  */
 
 /**
- * 컴퓨터가 마지막 층을 맞춘 뒤 센터 방향을 따로 맞추는 섞기. 무작위로 섞으면 드물게 한 수에 함께 맞아 구간 표에 「마지막 층」
+ * 컴퓨터가 마지막 층을 맞춘 뒤 센터 방향을 따로 맞추는 섞기. 무작위로 섞으면 드물게 한 수에 함께 맞아 구간 표에 「윗층」(`ll`)
  * 칸이 없다. 이 성질은 단위 시험 vs-seed.test.ts가 본다(바꾸면 함께 바꾼다)
  */
 const SEED = "picture-1";
