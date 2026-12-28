@@ -18,6 +18,8 @@ export interface IncidentState {
   seat: number | null;
   reason: string;
   own: boolean;
+  /** 판이 정말 멈췄다. 외침 이의처럼 까닭만 알리고 판은 이어지는 것도 있다 */
+  halted: boolean;
   /** 부정은 확실하지만 누가 했는지 확인하는 중 */
   pending?: boolean;
 }
@@ -28,6 +30,8 @@ export interface IncidentNoticeLike {
   seat: number | null;
   reason: string;
   own: boolean;
+  /** 내가 보는 판이 멈췄다 */
+  halted: boolean;
   pending?: boolean;
   /** 앞 게임에서 찾은 것이다 */
   past?: boolean;
@@ -45,7 +49,7 @@ export interface BusyCoordinator {
  */
 interface FairBarState {
   /**
-   * 부정을 찾아 판을 멈췄다. `own`이면 내 기기가 찾은 것, 아니면 판을 진행하는 방장이 알린 것.
+   * 부정을 찾았다. `own`이면 내 기기가 찾은 것, 아니면 판을 진행하는 방장이 알린 것. 화면은 `halted`일 때만 멈춘다.
    * `seat`가 null이면 누군지 가릴 수 없다
    */
   incident: IncidentState | null;
@@ -197,16 +201,32 @@ export function reportIncident(n: IncidentNoticeLike, names: string[]): void {
   if (stopped && n.past) return;
   const { incident: current } = useFairBar.getState();
   if (!n.own && stopped) useFairBar.setState({ stoppedElsewhere: true });
+  if (!n.own && n.reporter !== 0) return;
+  // 판을 멈춘 까닭이 먼저다. 멈춘 판에서 뒤에 온, 멈추지 않는 알림은 채팅에만 남긴다.
+  if (current?.halted && !n.halted) return;
+  const stopsNow = n.halted && !current?.halted;
   // 확인하는 중이던 알림은 같은 사람의 확정 알림으로 바꾼다.
-  if (n.own || (n.reporter === 0 && (!current || current.pending)))
+  if (n.own || !current || current.pending || stopsNow)
     useFairBar.setState({
       incident: {
         seat: n.seat,
         reason: n.reason,
         own: n.own,
+        halted: n.halted,
         ...(n.pending ? { pending: true } : {}),
       },
     });
+}
+
+/** 알림 아래 줄: 누가 확인했는지와 판을 멈췄는지 */
+export function foundBy({ own, halted }: IncidentState): string {
+  if (own)
+    return halted
+      ? "내 기기가 직접 확인한 거예요. 이 판을 멈췄어요."
+      : "내 기기가 직접 확인한 거예요.";
+  return halted
+    ? "판을 진행하는 방장 기기가 찾아 판을 멈췄어요(내 기기는 따로 확인하지 못했어요)."
+    : "판을 진행하는 방장 기기가 찾았어요(내 기기는 따로 확인하지 못했어요).";
 }
 
 /** 멘탈 포커 판: 섞는 중 표시와 끊긴 사람 처리를 화면 상태에 잇는다. 일반방이면 표시를 끈다 */
