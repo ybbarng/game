@@ -5,7 +5,6 @@ import { hostChanged, UNDONE_DIFFERS } from "./key-release";
 import { type PassNotes, samePass } from "./pass-check";
 import {
   hash,
-  holdsKeys,
   isGroupHex,
   type KeyProof,
   type KeyStatement,
@@ -14,6 +13,7 @@ import {
   verifyKeys,
 } from "./proof";
 import {
+  type DealBegun,
   encodedDeck,
   Party,
   type PartySnapshot,
@@ -272,13 +272,13 @@ interface DealCtx {
   cproofs: Map<number, KeyProof>;
   /** 판 끝 공개를 했는데 섞기 사슬이 아직이다(새로고침 뒤 다시 처리할 때). 끝나면 공개한다 */
   auditPending: boolean;
-  /** 계산해 보낸 사슬 차례. 새로고침 전 것이 없으면(예전 저장) null */
-  sent: Set<string> | null;
+  /** 계산해 보낸 사슬 차례 */
+  sent: Set<string>;
   /** 내가 계산한 차례(`chains`의 열쇠)마다 그때 받은 덱과 넘긴 것의 지문 */
   steps: Map<string, StepPrint>;
-  /** 지문을 남기지 않던 예전 화면에서 계산한 차례 */
-  oldSteps: Set<string>;
-  /** 새로고침한 뒤 받은 덱이 `steps`와 달라 멈췄다 */
+  /** 판을 시작할 때 들은 것. 새로고침한 뒤에도 처음 들은 것이다. 그것을 적지 않던 화면이 남긴 판이면 null */
+  begun: DealBegun | null;
+  /** 새로고침한 뒤 들은 것이 `begun`이나 `steps`와 달라 멈췄다. 이 판의 것은 아무것도 내지 않는다 */
   undone: boolean;
   /** 마지막으로 보낸 내 사슬 결과. 다른 판의 덱을 보낸 뒤 비운다 */
   lastChain: ChainWire | null;
@@ -521,8 +521,12 @@ export class FairDevice {
    * 열쇠를 더 내지 않는다
    */
   private stopUndone(ctx: DealCtx): void {
+    if (!ctx.undone) this.sayUndone(ctx.id);
+  }
+
+  private sayUndone(deal: number): void {
     if (this.id !== 0) this.seal();
-    this.emit("problem", ctx.id, UNDONE_DIFFERS, null);
+    this.emit("problem", deal, UNDONE_DIFFERS, null);
   }
 
   private isSealed: boolean;
@@ -536,7 +540,8 @@ export class FairDevice {
     return this.isSealed;
   }
 
-  private maySend({ k }: FairWire): boolean {
+  private maySend({ k, deal }: FairWire): boolean {
+    if (this.deals.get(deal)?.undone) return false;
     return !this.isSealed || (k !== "keys" && k !== "handover");
   }
 
@@ -562,9 +567,9 @@ export class FairDevice {
             ? [slot, h.of, h.key.toString(16), h.proof]
             : [slot, h.of, h.key.toString(16)],
         ),
-        ...(ctx.sent ? { sent: [...ctx.sent] } : {}),
+        sent: [...ctx.sent],
         steps: [...ctx.steps],
-        ...(ctx.oldSteps.size > 0 ? { oldSteps: [...ctx.oldSteps] } : {}),
+        ...(ctx.begun ? { begun: ctx.begun } : {}),
         ...(ctx.lastChain ? { chain: ctx.lastChain } : {}),
         ...(ctx.remade.size > 0 ? { remade: [...ctx.remade] } : {}),
         ...(ctx.revealed.size > 0 ? { revealed: [...ctx.revealed] } : {}),
@@ -607,7 +612,12 @@ export class FairDevice {
     event: K,
     ...args: Parameters<DeviceEvents[K]>
   ): void {
-    if (event === "problem" && this.deals.get(args[0] as number)?.undone)
+    // 멈춘 판에서는 멈췄다는 것만 알린다.
+    if (
+      event === "problem" &&
+      args[1] !== UNDONE_DIFFERS &&
+      this.deals.get(args[0] as number)?.undone
+    )
       return;
     for (const l of this.listeners[event] as Set<
       (...a: Parameters<DeviceEvents[K]>) => void
@@ -697,13 +707,23 @@ export class FairDevice {
     if (this.deals.has(deal)) return;
     const random = this.testRandom?.child(`device${this.id}/deal${deal}`);
     const saved = this.restored.get(deal);
+    // 계산해 보낸 차례가 없으면 아직 아무도 내 덱을 못 봤으니, 지금 들은 것으로 시작한다.
+    const started = saved !== undefined && saved.sent?.length !== 0;
+    const heard: DealBegun = { devices: [...devices], cards: [...cards] };
+    const begun = started ? (saved.begun ?? null) : heard;
     const ctx: DealCtx = {
       id: deal,
       devices: [...devices],
       party: saved
         ? Party.restore(
             this.g,
-            sentKeysOnly(saved, devices.indexOf(this.id), cards.length),
+            begun
+              ? sentKeysOnly(
+                  saved,
+                  begun.devices.indexOf(this.id),
+                  begun.cards.length,
+                )
+              : saved,
             random,
           )
         : new Party(this.id, this.g, random),
@@ -732,13 +752,9 @@ export class FairDevice {
       deferredProofs: new Set(),
       cproofs: new Map(),
       auditPending: false,
-      sent: this.restored.has(deal)
-        ? this.restored.get(deal)?.sent
-          ? new Set(this.restored.get(deal)?.sent)
-          : null
-        : new Set(),
+      sent: new Set(saved?.sent),
       steps: new Map(saved?.steps),
-      oldSteps: new Set(saved?.steps ? saved.oldSteps : saved?.sent),
+      begun,
       undone: false,
       lastChain: this.restored.get(deal)?.chain ?? null,
       link:
@@ -764,6 +780,7 @@ export class FairDevice {
     for (const [slot, link] of this.restored.get(deal)?.handedOn ?? [])
       ctx.heardOn.set(`${slot}:0`, link);
     this.deals.set(deal, ctx);
+    if (!sameHeard(begun, heard)) this.stopBegun(ctx);
     this.emit("timing", deal, "begin", 0);
     // 새로고침 전에 연 카드는 그대로 쓴다. 넘긴 카드(하트)는 이제 남의 자리라 다시 열 수 없지만 화면에는 남는다.
     for (const [slot, card] of ctx.party.hand) ctx.mine.set(slot, card);
@@ -781,6 +798,11 @@ export class FairDevice {
     if (!ctx || ctx.pool) return;
     ctx.pool = [...pool];
     ctx.round = 1;
+    if (ctx.begun) {
+      const mixed = [...ctx.sent].some((step) => step.startsWith("1:"));
+      if (!mixed) ctx.begun = { ...ctx.begun, pool: [...pool] };
+      else if (ctx.begun.pool?.join() !== pool.join()) this.stopBegun(ctx);
+    }
     this.replayEarly(deal);
     void this.queue(() => this.advance(ctx));
   }
@@ -1679,6 +1701,11 @@ export class FairDevice {
     }
     // 새로고침한 적이 없으면 내가 섞은 덱은 모두 내가 안다.
     if (told && from === this.id && this.ownDecksKnown) return;
+    // 되살린 판에서 내가 하지 않은 차례의 내 덱이 돌아왔다. 저장이 뒤처졌으면 그 덱의 열쇠도 없다.
+    if (from === this.id && this.restored.has(ctx.id) && !ctx.steps.has(key)) {
+      this.stopChanged(ctx);
+      return;
+    }
     const read = this.readChain(message);
     if (!read) {
       this.emit(
@@ -1809,27 +1836,29 @@ export class FairDevice {
   }
 
   /**
-   * 내가 계산했던 차례의 덱이 그때 것 그대로인가. 그대로면 `same`, 지문을 남기지 않던 예전 화면에서 계산한 것이면 `old`다.
-   * 새로고침한 뒤 받은 덱이 남긴 지문과 다르면 이름 없이 멈춘다. 저장이 뒤처져 지문이 없으면 그 차례의 열쇠도 잃었으니
-   * 마찬가지다
+   * 내가 계산했던 차례의 덱이 그때 것 그대로인가. 새로고침한 뒤 받은 덱이 남긴 지문과 다르면 이름 없이 멈춘다. 저장이 뒤처져
+   * 지문이 없으면 그 차례의 열쇠도 잃었으니 마찬가지다
    */
-  private async checkStep(
-    ctx: DealCtx,
-    key: string,
-  ): Promise<"same" | "old" | "stopped"> {
-    if (ctx.undone) return "stopped";
-    if (!this.restored.has(ctx.id)) return "same";
-    if (ctx.oldSteps.has(key)) return "old";
-    if (await this.sameStep(ctx, key)) return "same";
+  private async checkStep(ctx: DealCtx, key: string): Promise<boolean> {
+    if (ctx.undone) return false;
+    if (!this.restored.has(ctx.id)) return true;
+    if (await this.sameStep(ctx, key)) return true;
     this.stopChanged(ctx);
-    return "stopped";
+    return false;
   }
 
   /** 새로고침하기 전의 내 덱과 이어지지 않는다. 받은 것이 서로 맞지 않으니 이 판에서는 누구도 짚지 않는다 */
   private stopChanged(ctx: DealCtx): void {
     if (ctx.undone) return;
-    this.stopUndone(ctx);
     ctx.undone = true;
+    this.sayUndone(ctx.id);
+  }
+
+  /** 새로고침하기 전과 다르게 판을 시작했다. 바로 멈추고, 알리기는 부른 쪽이 판을 되살린 뒤에 한다 */
+  private stopBegun(ctx: DealCtx): void {
+    if (ctx.undone) return;
+    ctx.undone = true;
+    void this.queue(() => this.sayUndone(ctx.id));
   }
 
   /** 그 차례에 받은 덱과 넘긴 것이, 지금 아는 만큼은 남긴 지문과 같다 */
@@ -1879,7 +1908,7 @@ export class FairDevice {
           if (ctx.devices[index] !== this.id) return;
           // 새로고침 전에 이미 계산해 보낸 차례면 다시 하지 않는다(다시 섞으면 남들이 쓴 덱과 달라진다). 계산만 하고
           // 보내지 못했으면 아무도 못 봤으니 다시 한다.
-          if (ctx.sent ? ctx.sent.has(key) : this.alreadyDone(ctx, stage)) {
+          if (ctx.sent.has(key)) {
             // 마지막으로 보낸 것은 나가기 전에 탭이 닫혔을 수 있다. 남긴 것을 글자까지 그대로 다시 보낸다. 이미 받은
             // 기기는 둘째 것을 버린다. 그 앞의 것은 남들이 이어 섞었으니 닿았고, 방장이 다시 보내 준다.
             const last = ctx.lastChain;
@@ -1937,7 +1966,7 @@ export class FairDevice {
             in: await deckPrint(input),
             out: await this.sentPrint(ctx, round, stage, output),
           });
-          ctx.sent?.add(key);
+          ctx.sent.add(key);
           if (this.returned) ctx.remade.add(key);
           for (const other of this.deals.values()) other.lastChain = null;
           ctx.lastChain = message;
@@ -1965,22 +1994,6 @@ export class FairDevice {
           this.revealAll(ctx.id);
         }
       }
-    }
-  }
-
-  private alreadyDone(ctx: DealCtx, stage: Stage): boolean {
-    const { party } = ctx;
-    switch (stage) {
-      case "shuffle":
-        return party.hasPass("shuffle");
-      case "relock":
-        return party.hasSlotKey(0);
-      case "convert":
-        return party.hasPass("pool");
-      case "poolShuffle":
-        return party.hasPass("poolShuffle");
-      case "poolRelock":
-        return party.hasSlotKey(ctx.ledger.deck.length);
     }
   }
 
@@ -2568,23 +2581,20 @@ export class FairDevice {
       if (!st || !passes) continue;
       const stage = round === 0 ? "relock" : "poolRelock";
       const u = ctx.party.unlockOf(passes);
-      if (await this.mayProve(ctx, round, stage, st, u))
+      if (await this.mayProve(ctx, round, stage))
         out.push({ round, proof: await proveKeys(this.g, st, u) });
     }
     return out;
   }
 
-  /** 이 문장의 열쇠 증명을 내도 되나: 내가 그 차례에 계산한 덱 그대로일 때만 낸다 */
-  private async mayProve(
+  /** 이 차례의 열쇠 증명을 내도 되나: 내가 그 차례에 계산한 덱 그대로일 때만 낸다 */
+  private mayProve(
     ctx: DealCtx,
     round: number,
     stage: Stage,
-    st: KeyStatement,
-    u: bigint,
   ): Promise<boolean> {
     const key = `${round}:${stage}:${ctx.devices.indexOf(this.id)}`;
-    const step = await this.checkStep(ctx, key);
-    return step === "same" || (step === "old" && holdsKeys(this.g, st, u));
+    return this.checkStep(ctx, key);
   }
 
   /** 장부에 있는 열쇠의 증명만 남겨 둔다(바로 확인하지는 않는다) */
@@ -2856,17 +2866,14 @@ export class FairDevice {
     state.proving = true;
     const proving = (async () => {
       const key = `${round}:${stage}:${ctx.devices.indexOf(this.id)}`;
-      const step = await this.checkStep(ctx, key);
-      if (step === "stopped") return;
+      if (!(await this.checkStep(ctx, key))) return;
       const started = Date.now();
       const work = await commitShuffle(
         this.g,
         this.label(ctx, state, this.id),
         io.input,
         e,
-        step === "old"
-          ? undefined
-          : await proofBind({ devices: ctx.devices, nonceCommits, ...io }),
+        await proofBind({ devices: ctx.devices, nonceCommits, ...io }),
       );
       this.emit("timing", ctx.id, "proof", Date.now() - started, state.stage);
       state.work = work;
@@ -3163,7 +3170,7 @@ export class FairDevice {
     );
     if (!st) return null;
     const u = modInverse(p, this.g.q);
-    return (await this.mayProve(ctx, 1, "convert", st, u))
+    return (await this.mayProve(ctx, 1, "convert"))
       ? proveKeys(this.g, st, u)
       : null;
   }
@@ -3328,6 +3335,11 @@ async function deckPrint(
   return (await hash(["step", deck.length, ...deck, ...notes])).toString(16);
 }
 
+/** 전에 들은 대로 판을 시작했나. 다시 섞는 자리는 그때 따로 본다(`reshuffle`) */
+const sameHeard = (before: DealBegun | null, now: DealBegun): boolean =>
+  before?.devices.join() === now.devices.join() &&
+  before.cards.join() === now.cards.join();
+
 const PASS_STAGES = new Map([
   ["shuffle", "0:shuffle"],
   ["pool", "1:convert"],
@@ -3340,7 +3352,6 @@ function sentKeysOnly(
   index: number,
   deckSize: number,
 ): PartySnapshot {
-  if (!saved.sent) return saved;
   const sent = new Set(saved.sent);
   return {
     ...saved,

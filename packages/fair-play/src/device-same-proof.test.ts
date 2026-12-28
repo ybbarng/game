@@ -1,4 +1,4 @@
-/** 새로고침한 기기가 내는 섞기 증명과 열쇠 증명: 받은 것이 모두 같으면 처음과 같고, 다르면 새로 정하거나 내지 않는다 */
+/** 새로고침한 기기가 내는 섞기 증명과 열쇠 증명: 받은 것이 모두 같으면 처음과 같다 */
 declare function queueMicrotask(callback: () => void): void;
 
 import { describe, expect, it } from "vitest";
@@ -144,7 +144,7 @@ describe("약속을 정하는 지문", () => {
     ["nonce 해시의 경계", { nonceCommits: ["abc", "d"] }],
     ["받은 덱", { input: deck.toReversed() }],
     ["넘긴 덱", { output: deck }],
-  ])("%s 하나만 달라도 약속이 모두 다르다", async (_what, other) => {
+  ])("약속은 %s에 따라 정해진다", async (_what, other) => {
     expectAllDifferent(
       await commit(ground),
       await commit({ ...ground, ...other }),
@@ -169,7 +169,7 @@ describe.each([
     expect(problems).toEqual([]);
   });
 
-  it("상대의 nonce 해시가 다르면 약속이 모두 다르다", async () => {
+  it("약속은 상대의 nonce 해시에 따라 정해진다", async () => {
     const room = await played([0, 1], stage === "poolShuffle");
     const nc = await nonceCommit("ab");
     const { sent } = await comeBack(room, id, (m, from) =>
@@ -196,7 +196,7 @@ describe("새로고침한 뒤 받은 덱이 처음과 다르면 그 증명을 �
       id === 0 && from === 1 ? swapDeck(1, "shuffle") : swapDeck(from, stage);
     const { sent, problems } = await comeBack(room, id, changed);
     expect(problems).toEqual([UNDONE_DIFFERS]);
-    expect(keyProofs(sent)).toEqual([]);
+    expect(sent.filter((m) => m.k === "keys")).toEqual([]);
     if (stage === "shuffle") expect(proofs(sent, stage).commits).toEqual([]);
   });
 
@@ -308,54 +308,22 @@ it("받은 덱이 달라 멈추면, 아직 하지 않은 차례의 덱을 보내
 });
 
 describe("지문이 없는 저장본", () => {
-  it("지문을 남기지 않던 화면의 것이면 그 화면이 내던 증명을 내고 판을 잇는다", async () => {
-    const room = await played([0, 1]);
+  it.each([
+    ["나눈 판", false],
+    ["다시 섞은 판", true],
+  ])("%s을 이름 없이 멈춘다", async (_name, again) => {
+    const room = await played([0, 1], again);
     const { fresh, sent, problems } = await comeBack(
       room,
       1,
       undefined,
-      ({ steps: _, ...old }) => old,
-    );
-    const kept = fresh.snapshotAll()[1] as PartySnapshot;
-    expect(kept.oldSteps).toEqual(["0:shuffle:1", "0:relock:1"]);
-    const e = BigInt(`0x${new Map(kept.passes).get("shuffle")}`);
-    const received = saidBy(room, 0).find(
-      (m): m is Chain => m.k === "chain" && m.stage === "shuffle",
-    );
-    const { commit } = await commitShuffle(
-      groupOf("r255"),
-      { device: 1, deal: 1, round: 0, stage: "shuffle" },
-      (received as Chain).deck.map((hex) => BigInt(`0x${hex}`)),
-      e,
-    );
-    expect(proofs(sent, "shuffle").commits).toEqual([commit]);
-    expect(keyProofs(sent)).toHaveLength(1);
-    expect(problems).toEqual([]);
-  });
-
-  it("지문을 남기지 않던 화면의 것이어도 받은 덱이 다르면 열쇠 증명을 내지 않는다", async () => {
-    const room = await played([0, 1]);
-    const { sent } = await comeBack(
-      room,
-      1,
-      swapDeck(0, "relock"),
-      ({ steps: _, ...old }) => old,
-    );
-    expect(keyProofs(sent)).toEqual([]);
-  });
-
-  it("지문을 남기지 않던 화면의 것이어도 다시 섞을 때 받은 덱이 다르면 바꾸기 증명을 내지 않는다", async () => {
-    const room = await played([0, 1], true);
-    const { fresh, sent } = await comeBack(
-      room,
-      1,
-      swapDeck(0, "convert"),
-      ({ steps: _, ...old }) => old,
+      ({ steps: _, ...saved }) => saved,
     );
     fresh.revealAll(1);
     await fresh.idle();
-    expect(sent.some((m) => m.k === "keys")).toBe(true);
-    expect(sent.filter((m) => m.k === "cproof")).toEqual([]);
+    expect(problems).toEqual([UNDONE_DIFFERS]);
+    expect(proofs(sent, "shuffle").commits).toEqual([]);
+    expect(sent.filter((m) => m.k === "keys" || m.k === "cproof")).toEqual([]);
   });
 
   describe("저장이 뒤처져 그 차례가 없는데 전에 보낸 내 덱이 돌아왔다", () => {
@@ -388,6 +356,21 @@ describe("지문이 없는 저장본", () => {
         expect(proofs(sent, "shuffle").answers).toEqual([]);
       },
     );
+
+    it("다른 덱을 기다리지 않고 바로 멈춘다", async () => {
+      const room = await played([0, 1]);
+      const said = room.said.filter(
+        ([m, from]) => from === 1 && m.k === "chain" && m.stage === "shuffle",
+      );
+      const { sent, problems } = await comeBack(
+        { ...room, said },
+        1,
+        undefined,
+        ({ chain: _, ...saved }) => ({ ...saved, sent: [], steps: [] }),
+      );
+      expect(problems).toEqual([UNDONE_DIFFERS]);
+      expect(sent).toEqual([]);
+    });
 
     it("다시 잠근 덱이 앞사람 덱보다 먼저 오면 열쇠를 내지 않고 이름 없이 멈춘다", async () => {
       const room = await played([0, 1, 2]);

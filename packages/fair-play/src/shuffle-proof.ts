@@ -21,9 +21,8 @@ import { modInverse, type SraGroup } from "./sra";
  * 도전값은 모두가 함께 정한다: 섞을 때 H(nonce)를 걸고, 모두의 약속이 모인 뒤 nonce를 공개해 해시한다.
  * 한 사람이라도 정직하면 아무도 도전값을 미리 알 수 없다(Fiat–Shamir처럼 해시를 거듭 돌려 노릴 수 없어 k가 작아도 된다).
  *
- * 증명이 달라질 수 있는 것은 모두 σ·t를 정하는 데 들어간다: 섞기 열쇠 e, 이름표, 회 번호, 그리고 모두의 H(nonce)와 받은 덱과
- * 넘긴 덱(`proofBind`). 모두 같으면 새로고침해도 약속과 도전값이 같고, 하나라도 다르면 약속부터 달라진다. nonce는 e와
- * 이름표로만 정한다.
+ * σ·t는 섞기 열쇠 e, 이름표, 회 번호, 모두의 H(nonce)와 받은 덱과 넘긴 덱(`proofBind`)으로 정한다. 모두 같으면 같은
+ * 증명이 나온다. nonce는 e와 이름표로 정한다.
  */
 
 /** 회 수. 거짓 덱이 들키지 않을 확률 2^-16 */
@@ -130,16 +129,16 @@ export async function proofBind(ground: ProofGround): Promise<string> {
   return (await hash(["bind", text])).toString(16);
 }
 
-/** `bind`는 `proofBind`. 없으면 e와 이름표로만 정한다(예전 화면에서 섞은 판) */
+/** `bind`는 `proofBind` */
 export async function secretsOf(
   g: SraGroup,
   e: bigint,
   l: ShuffleLabel,
   r: number,
   n: number,
-  bind?: string,
+  bind: string,
 ): Promise<{ sigma: number[]; t: bigint }> {
-  const lp = [...labelParts(l), ...(bind === undefined ? [] : [bind])];
+  const lp = [...labelParts(l), bind];
   const short = g.q > 1n << T_BITS;
   // 해시는 모두 e·이름·지문·회 번호·자리에서만 정해져 서로 기대지 않으므로 한꺼번에 기다린다.
   // 섞기(뒤에서부터 맞바꾸기)는 받은 해시로 원래 순서대로 한다.
@@ -181,7 +180,7 @@ export async function commitShuffle(
   l: ShuffleLabel,
   input: readonly bigint[],
   e: bigint,
-  bind?: string,
+  bind: string,
 ): Promise<ShuffleWork> {
   const work: ShuffleWork = {
     commit: { z: [], d: [] },

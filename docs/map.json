@@ -354,7 +354,6 @@
       "size": 4,
       "summary": "SRA 섞기, 열쇠 증명, 섞기 증명(cut-and-choose), 타원곡선(r255)",
       "since": "2026-10-27",
-      "next": "2027-01-11 뒤에 예전 화면이 남긴 판을 잇는 갈래를 지운다(`packages/fair-play/src/device.ts`의 `oldSteps`와 `checkStep`의 `old`, `proof.ts`의 `holdsKeys`). 2026-12-28 배포 때 하던 판에만 쓴다. 방은 방장 탭이 열려 있는 동안만 살아 있으니 배포하고 2주 뒤로 잡는다",
       "links": [
         {
           "label": "멘탈 포커",
