@@ -1304,7 +1304,7 @@ export function OnecardGame({
               hostLeft={hostLeft}
               onExit={onExit}
             >
-              <FairBar me={me} over={over || !!hostLeft} />
+              <FairBar me={me} over={over || !!hostLeft} onExit={onExit} />
             </TableOnlineAlerts>
           )}
 

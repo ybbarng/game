@@ -1,3 +1,4 @@
+import { UNDONE_DIFFERS } from "@game/fair-play";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useChat } from "./chat";
@@ -16,6 +17,18 @@ it("다른 참가자가 알린 부정의 까닭은 그 사람의 말로 읽히�
   expect(useChat.getState().messages.at(-1)?.text).toBe(
     "지호의 알림 — 민준: 「방장이 내가 하지 않은 행동으로 판이 끝난다고 했어요.」 (내 기기 확인과 따로 봐요)",
   );
+});
+
+it.each([
+  ["이 게임을 멈춘", false, true],
+  ["앞 게임을 멈춘", true, false],
+])("%s 참가자가 있다고 화면에 알리는가", (_name, past, shown) => {
+  useFairBar.getState().reset();
+  reportIncident(
+    { reporter: 1, seat: null, reason: UNDONE_DIFFERS, own: false, past },
+    ["민준", "지호"],
+  );
+  expect(useFairBar.getState().stoppedElsewhere).toBe(shown);
 });
 
 describe("한 판 더를 준비할 때 앞 게임의 문제", () => {

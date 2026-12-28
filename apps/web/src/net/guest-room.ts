@@ -9,6 +9,7 @@ import type {
   ToldQuery,
 } from "@game/fair-play";
 import { type Clock, realClock } from "@game/fair-play/clock";
+import { sealsDevice } from "@game/fair-play/key-release";
 import type {
   Action,
   GameEvent,
@@ -956,6 +957,8 @@ export interface GuestEvents<
     seat: number | null;
     reason: string;
     own: boolean;
+    /** 앞 게임에서 찾은 것이다 */
+    past?: boolean;
   }) => void;
   /** 멘탈 포커: 한 판을 진짜 카드로 다시 계산해 문제가 없었다 */
   roundVerified: (deal: number) => void;
@@ -1132,10 +1135,13 @@ export class GuestRoom<
   private readonly prints = new Map<string, string>();
   private readonly sameDevice: SameDevice;
   /**
-   * 누구 것인지 모르는 연결이 보낸 멘탈 포커 메시지(카드 여는 값, 섞은 덱, 증명). 보낸 사람이 새로고침해 연결이 바뀌었는데,
+   * 누구 것인지 모르는 연결이 보낸 멘탈 포커 메시지(카드 여는 값, 섞은 덱, 증명)와 부정 알림. 보낸 사람이 새로고침해 연결이 바뀌었는데,
    * 그 자리의 새 연결을 알리는 대기실 정보보다 먼저 온 것일 수 있다. 방장이 그 연결의 자리를 알려 준 뒤에만 쓴다
    */
-  private readonly strangerFair = new Map<string, FairMessage[]>();
+  private readonly strangerFair = new Map<
+    string,
+    (FairMessage | IncidentReport)[]
+  >();
   /** 서명이 맞지 않아 무시한 "방장" 응답 수(시험·화면 표시용) */
   impostors = 0;
   /** 시작할 때 방장이 내 약속을 빼거나 바꿨거나, 다시 알린 약속이 처음과 다르다 */
@@ -1733,7 +1739,10 @@ export class GuestRoom<
       // 이어져 있다고 알던 참가자가 다시 보인다: 그 사람만 끊김을 알아챘다. 그사이 보낸 것은 닿지 않았을 수 있다.
       if (device && thoughtLinked) this.missed.unlinked(device);
       if (device !== null) this.resendDirect(device);
-      if (device) this.sendMissed(device, peerId);
+      if (device) {
+        this.sendMissed(device, peerId);
+        this.tellStopped();
+      }
       // 이어져 있다고 알던 방장이 다시 보인다: 방장만 끊김을 알아챘다. 그사이 보낸 것은 방장이 버렸다.
       if (this.hostId === peerId) this.waitForHost();
       // 누가 방장인지 모르므로 새로 보이는 상대에게 들어가겠다고 알린다. 방장만 답한다.
@@ -2097,8 +2106,11 @@ export class GuestRoom<
     // 만든 때의 게임 번호. 한 판 더 뒤 앞 게임 진행이 늦게 보내거나 알리는 것은 버린다.
     const gen = this.gameNo;
     const live = () => gen === this.gameNo;
+    /** 새로고침하기 전에 이미 멈췄다. 까닭은 그때 정해졌으니 그 뒤에 찾은 것은 알리지 않는다 */
+    const sealed = sealsDevice(this.foundIncident?.reason);
     const common = {
       seat,
+      sealed,
       guestSeats: fairTable.seeded
         ? this.seedSeats
         : lobby.seats.filter((s) => s.kind === "guest").map((s) => s.seat),
@@ -2111,7 +2123,7 @@ export class GuestRoom<
         this.transport.send(tagged);
       },
       onIncident: (incident: Incident) => {
-        if (!live()) return;
+        if (!live() || sealed) return;
         // 누가 했는지 확인하는 중이던 것은 확인을 마친 것으로 바꾼다
         if (!this.foundIncident || this.foundIncident.pending)
           this.foundIncident = incident;
@@ -2158,6 +2170,8 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
+    // 아무 말 없이 멈춰 있지 않게 까닭을 다시 알린다.
+    if (sealed && this.foundIncident) this.raiseIncident(this.foundIncident);
     // 다시 들어가겠다는 요청이다. 방장은 이어진 채 온 요청에도 다시 이어진 사람에게처럼 놓친 것을 보낸다. 끝난 판의 덱까지
     // 되풀이해 받지 않게 다 가진 섞기를 알린다. 새로고침한 적이 있으면 모두 다시 받는다.
     const asking = new AskWhileDealing(this.clock, () => {
@@ -2367,7 +2381,9 @@ export class GuestRoom<
       const seat = this.seatOfPeer(from);
       if (seat === null) continue;
       this.strangerFair.delete(from);
-      for (const message of messages) this.onFair(message, seat);
+      for (const message of messages)
+        if (isFairMessage(message)) this.onFair(message, seat);
+        else this.hearIncident(message, seat);
     }
     for (const seat of this.otherGuests()) {
       const peer = this.peerOfDevice(seat);
@@ -2376,6 +2392,7 @@ export class GuestRoom<
         this.missed.unlinked(seat);
       this.sendMissed(seat, peer);
     }
+    this.tellStopped();
   }
 
   /**
@@ -2433,17 +2450,64 @@ export class GuestRoom<
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   private hostStopped = false;
+  /** 이 게임의 판을 멈췄다고 알린 다른 참가자 자리(`sealsDevice`) */
+  private readonly stoppedSeats = new Set<number>();
+  /** 자리 → 내가 판을 멈췄다고 다시 알린 그 자리의 연결 */
+  private readonly stopTold = new Map<number, string>();
+
+  /** 내 기기가 판을 멈췄으면, 그 뒤에 새로 이어진 참가자에게도 알린다. 듣지 못하면 내가 까닭 없이 답하지 않는 것으로 보인다 */
+  private tellStopped(): void {
+    if (!sealsDevice(this.foundIncident?.reason)) return;
+    const stop = this.notices.find(
+      (n) => n.t === "incident" && sealsDevice(n.reason),
+    );
+    if (!stop) return;
+    for (const seat of this.otherGuests()) {
+      const peer = this.peerOfDevice(seat);
+      if (!this.isLinked(peer) || this.stopTold.get(seat) === peer) continue;
+      this.stopTold.set(seat, peer);
+      this.transport.send(stop, peer);
+    }
+  }
+
   /** 섞고 나누는 일이 끝나지 않으면 놓친 것을 방장에게 다시 청한다 */
   private dealAsk: AskWhileDealing | null = null;
+
+  /** 자리를 모르는 연결의 것을 맡아 둔다. 하나가 쏟아 내도 끝없이 쌓이지 않고 다른 연결의 것을 막지 않게 연결마다 센다 */
+  private holdStranger(
+    message: FairMessage | IncidentReport,
+    from: string,
+  ): void {
+    const kept = this.strangerFair.get(from) ?? [];
+    if (kept.length < STRANGER_FAIR) kept.push(message);
+    this.strangerFair.set(from, kept);
+    // 연결이 너무 많으면 가장 먼저 맡은 연결의 것부터 버린다. 정직한 참가자는 곧 자리를 알게 되어 오래 머물지 않는다.
+    for (const oldest of this.strangerFair.keys()) {
+      if (this.strangerFair.size <= STRANGER_PEERS) break;
+      this.strangerFair.delete(oldest);
+    }
+  }
+
+  /** 이 자리의 연결에서 온 부정 알림. 남의 자리 이름으로 알린 것은 듣지 않는다 */
+  private hearIncident(message: IncidentReport, seat: number): void {
+    if (seat !== this.seat && seat === message.reporter)
+      this.noteIncident(message, seat);
+  }
 
   /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다) */
   private noteIncident(message: IncidentReport, seat: number): void {
     if (typeof message.reason !== "string") return;
-    if (seat === 0 && !ofOtherGame(message, this.playing()))
-      this.hostStopped = true;
+    const past = ofOtherGame(message, this.playing());
+    if (seat === 0 && !past) this.hostStopped = true;
+    if (seat !== 0 && !past && sealsDevice(message.reason)) {
+      // 다시 이어지면 또 온다.
+      if (this.stoppedSeats.has(seat)) return;
+      this.stoppedSeats.add(seat);
+    }
     for (const l of this.listeners.incident)
       l({
         reporter: seat,
+        ...(past ? { past } : {}),
         ...(message.pending === true ? { pending: true } : {}),
         seat: accusedSeat(message, this.playing()),
         reason: message.reason.slice(0, 200),
@@ -2661,7 +2725,7 @@ export class GuestRoom<
     { view, events }: Snapshot<View, Event>,
     queued: QueuedScreen,
   ): void {
-    queued.step = fair.hostSteps.at + (queued.resync ? 0 : 1);
+    queued.step = fair.hostSteps.shownAt(queued.resync);
     fair.snapshot(view, events, queued.resync);
   }
 
@@ -2877,6 +2941,7 @@ export class GuestRoom<
         away: lobby.seats
           .filter((s) => s.kind === "guest" && !this.isHere(s.seat))
           .map((s) => s.seat),
+        stopped: [...this.stoppedSeats],
         nameOf: (seat: number) =>
           lobby.seats.find((s) => s.seat === seat)?.name ?? `${seat}번 자리`,
       },
@@ -3160,7 +3225,8 @@ export class GuestRoom<
     for (const [peer, messages] of all)
       if (peer !== from && this.peers.has(peer))
         for (const m of messages)
-          if (isFairMessage(m)) void this.onMessage(m, peer);
+          if (isFairMessage(m) || m.t === "incident")
+            void this.onMessage(m, peer);
     for (const [peer, messages] of all)
       if (peer === from) for (const m of messages) void this.onMessage(m, peer);
   }
@@ -3202,27 +3268,15 @@ export class GuestRoom<
     }
     if (isFairMessage(message)) {
       const seat = this.seatOfPeer(from);
-      const fair: FairMessage = message;
-      if (seat !== null) this.onFair(fair, seat);
-      else {
-        // 자리 없는 연결 하나가 쏟아 내도 끝없이 쌓이지 않고 다른 연결의 것을 막지 않게 연결마다 세어 둔다.
-        const kept = this.strangerFair.get(from) ?? [];
-        if (kept.length < STRANGER_FAIR) kept.push(fair);
-        this.strangerFair.set(from, kept);
-        // 연결이 너무 많으면 가장 먼저 맡은 연결의 것부터 버린다. 정직한 참가자는 곧 자리를 알게 되어 오래 머물지 않는다.
-        for (const oldest of this.strangerFair.keys()) {
-          if (this.strangerFair.size <= STRANGER_PEERS) break;
-          this.strangerFair.delete(oldest);
-        }
-      }
+      if (seat !== null) this.onFair(message, seat);
+      else this.holdStranger(message, from);
       return;
     }
     switch (message.t) {
       case "incident": {
         const seat = this.seatOfPeer(from);
-        if (seat === null || seat === this.seat || seat !== message.reporter)
-          return;
-        this.noteIncident(message, seat);
+        if (seat !== null) this.hearIncident(message, seat);
+        else this.holdStranger(message, from);
         break;
       }
       case "seed": {
@@ -3237,8 +3291,12 @@ export class GuestRoom<
         if (from !== this.hostId || !Array.isArray(message.items)) return;
         const fair = this.ensureFair();
         if (fair) fair.history(message.items);
-        else if (this.kit.fairTable?.seeded)
+        else if (this.kit.fairTable?.seeded) {
           this.seedEarly.history = message.items;
+          // 지난 걸음은 처음부터 다시 오고 지금 화면이 뒤따른다. 그 앞에 받은 화면은 이 걸음들에 이미 들어 있다.
+          for (const { queued } of this.seedEarly.snapshots.splice(0))
+            this.screenQueue.splice(this.screenQueue.indexOf(queued), 1);
+        }
         break;
       }
       case "fpRelay": {
@@ -3316,12 +3374,17 @@ export class GuestRoom<
             this.clearGame();
           }
         }
+        if (restarted) {
+          this.fairEarly.forget(0);
+          this.futureFair.forget(0);
+        }
         if (restarted || reconnected) {
           // 방장이 새로고침했거나 잠깐 끊겼다: 끊긴 동안 보낸 것은 방장에게 가지 못했다(새로고침이면 그 전 것도 없다).
           // 내가 보낸 멘탈 포커 메시지를 다시 보내고(방장은 같은 것을 한 번만 받는다),
           // 받지 못한 행동이 있는지 지금 화면에서 확인한다.
           this.checkLost = true;
           this.screenLost = true;
+          this.fair?.hostSteps.relinked();
           this.resendOwnFair(from);
           for (const notice of this.notices) this.transport.send(notice, from);
           // 끊김을 알기 전에 새로고침한 방장이 먼저 보였을 수 있다: 받지 못한 발표는 지금까지 받은 것 뒤에 낀다.
@@ -3934,6 +3997,8 @@ export class GuestRoom<
     this.restoredRejections = [];
     this.restoredRefusal = null;
     this.hostStopped = false;
+    this.stoppedSeats.clear();
+    this.stopTold.clear();
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
     this.missed.clear();

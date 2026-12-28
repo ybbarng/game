@@ -1,3 +1,4 @@
+import { UNDONE_DIFFERS } from "@game/fair-play";
 import {
   createMatch as createHearts,
   viewOf as heartsView,
@@ -410,6 +411,36 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
         sent: [...sent, JSON.stringify(first.action)],
       };
       expect(await namedIn([first, play, play, retire], 3, longer)).toBeNull();
+    });
+
+    it("다시 계산이 어긋난 자리가 되돌려진 더미 요청의 걸음보다 앞이면 방장을 짚는다", async () => {
+      const by = { at: 1, ...second };
+      const failedAt = (index: number) =>
+        verifyFairLog({
+          ...input([first, first, retire], views(1), { sent }),
+          game: {
+            ...stoppedAtStart,
+            check: () => ({
+              ok: false,
+              index,
+              seat: 0,
+              reason: "더미가 달라요.",
+            }),
+          },
+          released: {
+            decks: [{ round: 1, at: 1, view: "{}", by, undone: true }],
+          } as never,
+        });
+      expect(await failedAt(0)).toEqual({
+        ok: false,
+        seat: 0,
+        reason: "기록 1번째: 더미가 달라요.",
+      });
+      expect(await failedAt(1)).toEqual({
+        ok: false,
+        seat: null,
+        reason: `기록 2번째: ${UNDONE_DIFFERS}`,
+      });
     });
   });
 

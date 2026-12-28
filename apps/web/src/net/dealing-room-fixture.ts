@@ -16,6 +16,7 @@ import {
 } from "@/hwatu/fair-room-fixture";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
 import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
+import { onlineRules } from "@/nyrongppong/settings";
 import { onecardBotFor, toKitBot } from "@/onecard/bots";
 import { onecardRoomKit } from "@/onecard/fair-table";
 
@@ -126,7 +127,7 @@ export const MORE_SEEDED_TABLES: SeededTable[] = [
   }),
   seededTable("나이롱뽕", hwatuDealId(1, 0), {
     kit: nyrongppongRoomKit as never,
-    rules: { ...NYRONGPPONG_RULES, players: 3 },
+    rules: onlineRules({ ...NYRONGPPONG_RULES, players: 3 }),
     bot: nyrongppongBeginnerBot,
   }),
 ];

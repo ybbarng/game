@@ -11,7 +11,7 @@ import {
 import { obj } from "@game/mighty-engine/josa";
 
 import { cardText, slotOfToken } from "./blind";
-import type { StepPromise } from "./key-release";
+import { type StepPromise, UNDONE_DIFFERS } from "./key-release";
 import type { FairQuery } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 
@@ -47,6 +47,8 @@ export interface AnsweredQuery {
   by: StepPromise | null;
   /** 답한 뒤 방장이 새로고침했나(이 기기가 본 방장 연결이 바뀌었다) */
   hostReloaded: boolean;
+  /** 새 연결의 방장이 약속한 걸음을 하기 앞에서 이어 갔나. 다른 걸음을 했어도 누구 탓인지 모른다 */
+  undone?: true;
 }
 
 /** 이 기기 자리와 그 자리가 보낸 답 */
@@ -80,7 +82,8 @@ export const QUERY_USE_UNKNOWN =
 /**
  * 내가 답해 준 물음의 걸음이 기록에 있는지 본다. 답만 듣고 그 걸음을 하지 않으면 남의 카드를 떠본 것이다.
  * - 걸음을 약속한 방장: 기록의 그 자리에 약속한 행동이 있어야 한다. 묻는 동안 게임을 그만뒀으면 괜찮다(그 자리에
- *   그만두기가 있다). 기록만 보면 되므로 카드를 다 열지 못해 다시 계산하지 못한 판도 본다
+ *   그만두기가 있다). 기록만 보면 되므로 카드를 다 열지 못해 다시 계산하지 못한 판도 본다. 되돌려진 약속이면 자리 없는
+ *   실패로 둔다
  * - 약속하지 않는 예전 화면의 방장: 답한 뒤 첫 걸음에서 그 카드를 썼어야 한다. 새로고침하면 다른 걸음을 할 수 있어,
  *   새로고침했거나 그 판의 다른 걸음에서 썼거나 그 판에서 그만뒀거나 어느 판인지 모르는 걸음이 있으면 확인하지 못한
  *   것으로 둔다
@@ -92,7 +95,7 @@ export function unusedQuery(
   states: readonly MatchState[],
 ):
   | { ok: true; unchecked?: string }
-  | { ok: false; index: number; seat: 0; reason: string } {
+  | { ok: false; index: number; seat: 0 | null; reason: string } {
   const last = log.length - 1;
   const quit = log[last]?.action.type === "retire";
   const over = quit || states.at(-1)?.round.phase === "gameOver";
@@ -102,8 +105,10 @@ export function unusedQuery(
     const state = states[index];
     return state ? state.roundNumber === deal : deal >= known;
   };
+  const indexOf = (at: number) => Math.max(0, Math.min(at, last));
   let unchecked: string | undefined;
-  for (const { query, at, by, hostReloaded } of queries) {
+  let undoneAt: number | null = null;
+  for (const { query, at, by, hostReloaded, undone } of queries) {
     const { deal } = query;
     if (by) {
       const done = log[by.at];
@@ -113,6 +118,10 @@ export function unusedQuery(
           : !over
       )
         continue;
+      if (undone) {
+        undoneAt ??= indexOf(by.at);
+        continue;
+      }
     } else {
       if (!over && deal >= known) continue;
       const done = log[at];
@@ -128,11 +137,13 @@ export function unusedQuery(
     }
     return {
       ok: false,
-      index: Math.max(0, Math.min(by?.at ?? last, last)),
+      index: indexOf(by?.at ?? last),
       seat: 0,
       reason: askedForNothing(query),
     };
   }
+  if (undoneAt !== null)
+    return { ok: false, index: undoneAt, seat: null, reason: UNDONE_DIFFERS };
   return unchecked ? { ok: true, unchecked } : { ok: true };
 }
 

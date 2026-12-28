@@ -38,6 +38,7 @@ import { hideUnopenedHands, type LateView, QuitViews } from "./quit-views";
 import { slotOfToken, swapTokens, tokenOf } from "./slot-token";
 import { reportShuffleTamper } from "./tamper";
 import type { SeededTestRandom } from "./test-random";
+import { deckKey, endKey, UndoneWatch } from "./undone-watch";
 
 /*
  * 화투 멘탈 포커(docs/27 3절). 마이티·하트와 같은 섞기·열쇠(device.ts)에 48장 덱을 얹는다.
@@ -1399,6 +1400,7 @@ export class HwatuGuestSeat<
   private readonly logs = new Map<number, HwatuLogged<Action>[]>();
   private readonly verified = new Set<number>();
   readonly hostSteps = new HeardSteps();
+  private readonly watch: UndoneWatch;
   private readonly ended = new Set<number>();
   /** 방장이 끝났다고 사건으로 알린 판. 그만둔 끝 화면은 마지막 판을 끝냈는지 보이지 않아 이것으로 안다 */
   private readonly told = new Set<number>();
@@ -1445,12 +1447,16 @@ export class HwatuGuestSeat<
       restore?: Record<number, PartySnapshot>;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
       released?: readonly KeyRelease[];
+      /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`) */
+      sealed?: boolean;
       /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
       onRelease?: () => void;
       /** 내가 이 행동을 보내고 결과를 기다리나(방장 시계가 넣는 행동이면 참) */
       sentByMe: (action: unknown) => boolean;
       /** 방장이 판을 끝내는 걸음을 약속하는 화면이라고 했다. 안내에만 쓴다 */
       hostPromises: () => boolean;
+      /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+      hostLink?: () => string | null;
       /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
       onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -1466,12 +1472,15 @@ export class HwatuGuestSeat<
       options.released,
       () => options.onRelease?.(),
       0,
+      options.hostLink,
     );
     this.device = new FairDevice({
       id: options.seat,
       group: options.group,
       send: (m) => options.broadcast(m),
       clock: options.clock ?? realClock,
+      sealed: options.sealed ?? false,
+      hostLink: options.hostLink,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -1494,6 +1503,13 @@ export class HwatuGuestSeat<
       onRelease: (round) => this.releases.add(round, true, this.following),
       clock: options.clock ?? realClock,
       onKeysMissing: options.onKeysMissing,
+    });
+    this.watch = new UndoneWatch({
+      steps: this.hostSteps,
+      device: this.device,
+      incident: (incident) => this.coordinator.incident(incident),
+      hostLink: options.hostLink,
+      released: options.released,
     });
     this.coordinator.watch(() => {
       this.joinOpened();
@@ -1563,6 +1579,8 @@ export class HwatuGuestSeat<
   history(items: readonly { events: Event[] }[]): void {
     this.start();
     for (const item of this.hostSteps.past(items)) this.noteEvents(item.events);
+    this.watch.checkSteps();
+    this.releases.returned(this.hostSteps);
   }
 
   private noteEvents(events: readonly Event[]): void {
@@ -1624,7 +1642,10 @@ export class HwatuGuestSeat<
   }
 
   snapshot(view: View, events: Event[], resync = false): void {
-    const back = this.releases.receive(view);
+    const step = this.hostSteps.shownAt(resync);
+    const repeated = resync || this.hostSteps.repeats(events);
+    this.watch.checkSteps();
+    const back = this.releases.receive(view, step);
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
     this.screens++;
@@ -1634,7 +1655,7 @@ export class HwatuGuestSeat<
       !this.spec.viewRoundOver(view)
     )
       this.coordinator.incident({ seat: 0, reason: CHONGTONG_PLAYED_ON });
-    if (!resync && !this.hostSteps.repeats(events)) this.noteEvents(events);
+    if (!repeated) this.noteEvents(events);
     this.endRounds(view);
     this.requests.seen(view, resync);
     this.queue.push({ view, events: resync ? [] : events });
@@ -1767,27 +1788,29 @@ export class HwatuGuestSeat<
       case "handover":
         this.device.receive(message, from, relayed);
         break;
-      case "deck":
+      case "deck": {
         if (from !== 0) break;
+        const { deal, slot, to } = message;
+        const by = readStepPromise(message.by);
+        if (by && this.watch.differs(deckKey(deal, slot), [to, by])) break;
         this.releases.deckHeard(
-          roundOfDeal(message.deal),
+          roundOfDeal(deal),
           message,
           relayed,
           mayMissScreen,
         );
         this.guardDeck(message, relayed);
         break;
+      }
       case "all":
         if (from !== 0) break;
         // 판이 끝나야 열쇠를 여는 게임(고스톱·민화투)의 방장은 이런 요청을 보내지 않는다.
         if (this.spec.revealBeforeEnd) {
+          const round = roundOfDeal(message.deal);
+          const end = readStepPromise(message.end);
+          if (end && this.watch.differs(endKey(round), end)) break;
           if (message.end) this.coordinator.asked.add(message.deal);
-          this.requests.ask(
-            roundOfDeal(message.deal),
-            message.end,
-            relayed,
-            this.last,
-          );
+          this.requests.ask(round, message.end, relayed, this.last);
           this.coordinator.keyWait.check();
         } else this.refuseEnd(ASKED_TOO_EARLY);
         break;
