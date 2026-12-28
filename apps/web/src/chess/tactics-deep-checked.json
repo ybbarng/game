@@ -9,7 +9,17 @@
     "best": 589,
     "depth": 14,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kg7", "Qxf1"],
+        "answer": 832,
+        "other": "Qg1+",
+        "best": 610,
+        "depth": 15,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "fork-2",
@@ -21,7 +31,17 @@
     "best": 850,
     "depth": 11,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kh8", "Qxf4"],
+        "answer": 1648,
+        "other": "Qf8+",
+        "best": 1648,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "fork-3",
@@ -33,7 +53,17 @@
     "best": 447,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Ke5", "Nxg6+"],
+        "answer": 1758,
+        "other": "Re2+",
+        "best": 1499,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "fork-4",
@@ -45,7 +75,17 @@
     "best": 644,
     "depth": 15,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kb6", "Qxg4"],
+        "answer": 718,
+        "other": "Qe6+",
+        "best": 718,
+        "depth": 16,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "fork-5",
@@ -57,7 +97,17 @@
     "best": 389,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kc5", "Nxf7"],
+        "answer": 989,
+        "other": "b4+",
+        "best": 871,
+        "depth": 15,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "fork-6",
@@ -69,7 +119,25 @@
     "best": 999993,
     "depth": 11,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxf3", "Qxf3+"],
+        "answer": 999989,
+        "other": "Nd6",
+        "best": 759,
+        "depth": 11,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Kb2", "Rxh3"],
+        "answer": 999995,
+        "other": "Qc3+",
+        "best": 999993,
+        "depth": 10,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "fork-7",
@@ -81,7 +149,17 @@
     "best": 854,
     "depth": 15,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kh5", "Rxa6"],
+        "answer": 1262,
+        "other": "Ne6",
+        "best": 1206,
+        "depth": 16,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "fork-8",
@@ -93,7 +171,41 @@
     "best": -15,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxc8", "Nxc8"],
+        "answer": 1018,
+        "other": "Nf1",
+        "best": -617,
+        "depth": 12,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Kh7", "Rxb8"],
+        "answer": 1430,
+        "other": "Be4+",
+        "best": 1322,
+        "depth": 14,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Kg7", "Rxb8"],
+        "answer": 1280,
+        "other": "Kg2",
+        "best": -15,
+        "depth": 12,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Ng8", "Rxb8"],
+        "answer": 1622,
+        "other": "Rxg8+",
+        "best": 983,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "pin-1",
@@ -105,7 +217,17 @@
     "best": 58,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kh6", "Rxc7"],
+        "answer": 720,
+        "other": "Rf1",
+        "best": 52,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "pin-2",
@@ -117,7 +239,17 @@
     "best": 94,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kf8", "Rcxd8+"],
+        "answer": 1299,
+        "other": "Rd7",
+        "best": 1396,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "pin-3",
@@ -129,7 +261,17 @@
     "best": 131,
     "depth": 14,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kd6", "Rxf6+"],
+        "answer": 871,
+        "other": "g4",
+        "best": 206,
+        "depth": 15,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "pin-4",
@@ -141,7 +283,17 @@
     "best": 128,
     "depth": 11,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxh8+", "Rxh8+"],
+        "answer": 899,
+        "other": "Rc3",
+        "best": -857,
+        "depth": 14,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "pin-5",
@@ -153,7 +305,17 @@
     "best": 0,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nf6", "Rxg2+"],
+        "answer": 281,
+        "other": "Kb3",
+        "best": 262,
+        "depth": 17,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "pin-6",
@@ -165,7 +327,17 @@
     "best": 238,
     "depth": 14,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kh8", "Rxg5"],
+        "answer": 1145,
+        "other": "Kd3",
+        "best": 280,
+        "depth": 14,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "pin-7",
@@ -177,7 +349,17 @@
     "best": 395,
     "depth": 14,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["b6", "Rxd5+"],
+        "answer": 1334,
+        "other": "Rb5",
+        "best": 894,
+        "depth": 16,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "pin-8",
@@ -189,7 +371,17 @@
     "best": -51,
     "depth": 20,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxb2+", "Kxb2"],
+        "answer": 0,
+        "other": "",
+        "best": 0,
+        "depth": 40,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "skewer-1",
@@ -201,7 +393,25 @@
     "best": 999989,
     "depth": 12,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kd7", "Rxe8"],
+        "answer": 999991,
+        "other": "Qh7+",
+        "best": 999993,
+        "depth": 11,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Kc7", "Rxe8"],
+        "answer": 999991,
+        "other": "Rb4",
+        "best": 2480,
+        "depth": 11,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "skewer-2",
@@ -213,7 +423,17 @@
     "best": 1069,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kf3", "Qxd2"],
+        "answer": 1910,
+        "other": "Qd5+",
+        "best": 1086,
+        "depth": 14,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "skewer-3",
@@ -225,7 +445,17 @@
     "best": 7,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kg6", "Bxh4"],
+        "answer": 599,
+        "other": "Kf2",
+        "best": 3,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "skewer-4",
@@ -237,7 +467,25 @@
     "best": 707,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kc6", "Bxf8"],
+        "answer": 715,
+        "other": "Qc8+",
+        "best": 749,
+        "depth": 12,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Kc6", "Bxf8", "Qxf8", "Qxf8"],
+        "answer": 1586,
+        "other": "Rc1+",
+        "best": 1553,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "skewer-5",
@@ -249,7 +497,17 @@
     "best": 999991,
     "depth": 11,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kg4", "Qxd6"],
+        "answer": 999991,
+        "other": "Ra4+",
+        "best": 1532,
+        "depth": 11,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "skewer-6",
@@ -261,7 +519,17 @@
     "best": 453,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kh7", "Rxg8"],
+        "answer": 999981,
+        "other": "Bd3+",
+        "best": 1734,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "skewer-7",
@@ -273,7 +541,17 @@
     "best": -534,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kf3", "Qxg1"],
+        "answer": 451,
+        "other": "Ka6",
+        "best": -1140,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "discovered-1",
@@ -285,7 +563,17 @@
     "best": 999989,
     "depth": 13,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kb7", "Rxa3"],
+        "answer": 1469,
+        "other": "Re7+",
+        "best": 1455,
+        "depth": 11,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "discovered-2",
@@ -297,7 +585,17 @@
     "best": -373,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Ke3", "Nxh2"],
+        "answer": 91,
+        "other": "Re7+",
+        "best": 91,
+        "depth": 15,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "discovered-3",
@@ -309,7 +607,17 @@
     "best": 471,
     "depth": 14,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kg7", "Rxc2"],
+        "answer": 1400,
+        "other": "Nf5+",
+        "best": 1207,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "discovered-8",
@@ -322,26 +630,38 @@
     "depth": 15,
     "nodes": 25000000,
     "mates": [],
-    "after": {
-      "line": ["Kb3", "Rxb1+"],
-      "answer": 999993,
-      "other": "Bc4+",
-      "best": 905,
-      "depth": 13,
-      "nodes": 25000000
-    }
+    "shown": [
+      {
+        "line": ["Kb3", "Rxb1+"],
+        "answer": 999993,
+        "other": "Bc4+",
+        "best": 905,
+        "depth": 13,
+        "nodes": 25000000
+      }
+    ]
   },
   {
-    "id": "discovered-5",
-    "fen": "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30",
-    "solution": "Bc4+",
-    "start": -170,
-    "answer": 214,
-    "other": "Bb3+",
-    "best": -240,
-    "depth": 13,
-    "nodes": 3000000,
-    "mates": []
+    "id": "discovered-9",
+    "fen": "R7/5q1k/6r1/N5p1/8/1R2K3/B7/8 w - - 0 30",
+    "solution": "Rb7",
+    "start": 150,
+    "answer": 585,
+    "other": "Rh8+",
+    "best": 63,
+    "depth": 14,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxb7", "Nxb7"],
+        "answer": 620,
+        "other": "Rh8+",
+        "best": 13,
+        "depth": 15,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "discovered-6",
@@ -353,7 +673,17 @@
     "best": -347,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kg5", "Rxa7"],
+        "answer": 883,
+        "other": "Ba2",
+        "best": -869,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "discovered-7",
@@ -365,7 +695,33 @@
     "best": 9,
     "depth": 16,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Ke7", "Rxf5"],
+        "answer": 104,
+        "other": "Bd5",
+        "best": 0,
+        "depth": 13,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Ke8", "Rxf5"],
+        "answer": 522,
+        "other": "Bc6+",
+        "best": 102,
+        "depth": 14,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Kc8", "Rxf5"],
+        "answer": 1365,
+        "other": "Bb7+",
+        "best": 228,
+        "depth": 14,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "undermining-1",
@@ -377,7 +733,17 @@
     "best": -95,
     "depth": 18,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Bxe2", "Bxe1"],
+        "answer": -20,
+        "other": "Kf8",
+        "best": -158,
+        "depth": 20,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "undermining-2",
@@ -389,7 +755,17 @@
     "best": -135,
     "depth": 16,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxf6", "Kxh4"],
+        "answer": -10,
+        "other": "Nb3",
+        "best": -895,
+        "depth": 18,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "undermining-3",
@@ -401,7 +777,17 @@
     "best": -262,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nxe4", "Rxg4"],
+        "answer": 3,
+        "other": "Kc7",
+        "best": -29,
+        "depth": 18,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "undermining-4",
@@ -413,7 +799,17 @@
     "best": 586,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rb5", "Nc5"],
+        "answer": 1273,
+        "other": "Nf4",
+        "best": 1233,
+        "depth": 13,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "undermining-5",
@@ -425,7 +821,17 @@
     "best": -476,
     "depth": 14,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxf3", "Kxd4"],
+        "answer": -49,
+        "other": "h6",
+        "best": -862,
+        "depth": 19,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "undermining-6",
@@ -437,7 +843,17 @@
     "best": 120,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxd4", "Qxc2"],
+        "answer": 479,
+        "other": "Qb2+",
+        "best": 75,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "undermining-7",
@@ -449,7 +865,17 @@
     "best": 0,
     "depth": 18,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nxc1", "Rxc2"],
+        "answer": 48,
+        "other": "Kf1",
+        "best": 48,
+        "depth": 18,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "undermining-8",
@@ -461,7 +887,17 @@
     "best": -1752,
     "depth": 13,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rbxb3", "Kxf7"],
+        "answer": -1355,
+        "other": "Ne6",
+        "best": -1752,
+        "depth": 13,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "overload-1",
@@ -473,7 +909,17 @@
     "best": 49,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nxb2", "Rxb6"],
+        "answer": 881,
+        "other": "Kf3",
+        "best": 55,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "overload-9",
@@ -486,14 +932,16 @@
     "depth": 15,
     "nodes": 25000000,
     "mates": [],
-    "after": {
-      "line": ["Bxg5", "Qxb6"],
-      "answer": 937,
-      "other": "Qa5",
-      "best": 913,
-      "depth": 14,
-      "nodes": 25000000
-    }
+    "shown": [
+      {
+        "line": ["Bxg5", "Qxb6"],
+        "answer": 937,
+        "other": "Qa5",
+        "best": 913,
+        "depth": 14,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "overload-3",
@@ -505,7 +953,17 @@
     "best": -1350,
     "depth": 15,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxd6+", "Kxg5"],
+        "answer": -943,
+        "other": "Kg4",
+        "best": -1596,
+        "depth": 15,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "overload-4",
@@ -517,7 +975,17 @@
     "best": 715,
     "depth": 11,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rxd5", "Qxb7+"],
+        "answer": 1610,
+        "other": "Rh2+",
+        "best": 866,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "overload-5",
@@ -529,7 +997,17 @@
     "best": 0,
     "depth": 21,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Bxd5", "Kxg6"],
+        "answer": 149,
+        "other": "Bg7",
+        "best": 7,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "overload-6",
@@ -541,7 +1019,17 @@
     "best": -1575,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxa3", "Qxf6+"],
+        "answer": -104,
+        "other": "Qf1+",
+        "best": -1703,
+        "depth": 14,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "overload-7",
@@ -553,7 +1041,17 @@
     "best": 999983,
     "depth": 13,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rxa8", "Bxb6"],
+        "answer": 495,
+        "other": "Nd3+",
+        "best": 117,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "overload-8",
@@ -565,7 +1063,17 @@
     "best": 512,
     "depth": 15,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rxe1", "Kxh7"],
+        "answer": 410,
+        "other": "Rf6",
+        "best": 82,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "interference-1",
@@ -577,7 +1085,41 @@
     "best": -5,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxf3", "Rxf3"],
+        "answer": 234,
+        "other": "Bxe3",
+        "best": -399,
+        "depth": 13,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Qg2", "Bxe3"],
+        "answer": 1633,
+        "other": "Bxg2+",
+        "best": 980,
+        "depth": 14,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Kg1", "Bxe3+"],
+        "answer": 578,
+        "other": "Kc7",
+        "best": -19,
+        "depth": 13,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Kh2", "Bxe3"],
+        "answer": 361,
+        "other": "Bc7+",
+        "best": -28,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "interference-2",
@@ -589,7 +1131,17 @@
     "best": -277,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kc5", "Bxf4"],
+        "answer": -52,
+        "other": "Nb3+",
+        "best": 0,
+        "depth": 15,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "interference-3",
@@ -601,7 +1153,17 @@
     "best": -130,
     "depth": 15,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Ke5", "Rxg4"],
+        "answer": 42,
+        "other": "f6+",
+        "best": 38,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "interference-4",
@@ -613,7 +1175,17 @@
     "best": -729,
     "depth": 14,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kh5", "Rxc7"],
+        "answer": -289,
+        "other": "Nxe5+",
+        "best": -489,
+        "depth": 13,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "interference-5",
@@ -625,7 +1197,17 @@
     "best": 1451,
     "depth": 14,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kb5", "Rxe6"],
+        "answer": 1204,
+        "other": "Kf2",
+        "best": 1206,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "interference-6",
@@ -637,19 +1219,39 @@
     "best": 25,
     "depth": 14,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kb5", "Qxf3"],
+        "answer": 365,
+        "other": "Qb3+",
+        "best": 346,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
-    "id": "interference-7",
-    "fen": "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
-    "solution": "Rf3+",
-    "start": -150,
-    "answer": -12,
-    "other": "Qd6+",
-    "best": -38,
-    "depth": 13,
+    "id": "interference-9",
+    "fen": "n4R2/7k/P7/8/4q3/1R6/5K2/8 w - - 0 30",
+    "solution": "Rb7+",
+    "start": -120,
+    "answer": 244,
+    "other": "Rf7+",
+    "best": -11,
+    "depth": 14,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nc7", "Rxc7+"],
+        "answer": 335,
+        "other": "Rf7+",
+        "best": 45,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "interference-8",
@@ -661,7 +1263,17 @@
     "best": -1296,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kb2", "Kxe5"],
+        "answer": -497,
+        "other": "Bd4",
+        "best": -755,
+        "depth": 14,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "intermezzo-1",
@@ -673,7 +1285,41 @@
     "best": -887,
     "depth": 15,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kc4", "Kxc8"],
+        "answer": -59,
+        "other": "Kc7",
+        "best": -852,
+        "depth": 18,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Kd5", "Kxc8"],
+        "answer": -40,
+        "other": "c4+",
+        "best": -880,
+        "depth": 18,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Kb5", "Kxc8"],
+        "answer": -43,
+        "other": "c4+",
+        "best": -67,
+        "depth": 20,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Kd6", "Kxc8"],
+        "answer": -42,
+        "other": "c4",
+        "best": -787,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "intermezzo-9",
@@ -686,14 +1332,16 @@
     "depth": 16,
     "nodes": 25000000,
     "mates": [],
-    "after": {
-      "line": ["Kb3", "Rxd3+"],
-      "answer": 999991,
-      "other": "Bf7+",
-      "best": 1430,
-      "depth": 13,
-      "nodes": 25000000
-    }
+    "shown": [
+      {
+        "line": ["Kb3", "Rxd3+"],
+        "answer": 999991,
+        "other": "Bf7+",
+        "best": 1430,
+        "depth": 13,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "intermezzo-3",
@@ -705,7 +1353,25 @@
     "best": -364,
     "depth": 14,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kf1", "Rxb6"],
+        "answer": -7,
+        "other": "Rb8",
+        "best": -684,
+        "depth": 15,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Kf1", "Rxb6", "Qxb6+", "Kxb6"],
+        "answer": 0,
+        "other": "Kd5",
+        "best": -1391,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "intermezzo-4",
@@ -717,7 +1383,25 @@
     "best": 2221,
     "depth": 10,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Ke5", "Rxa7"],
+        "answer": 999991,
+        "other": "Qxg3+",
+        "best": 999991,
+        "depth": 9,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Ke5", "Rxa7", "Nxh5", "Qxh5+"],
+        "answer": 999993,
+        "other": "Ra6",
+        "best": 999997,
+        "depth": 8,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "intermezzo-10",
@@ -730,14 +1414,32 @@
     "depth": 16,
     "nodes": 25000000,
     "mates": [],
-    "after": {
-      "line": ["Kf7", "Nxd4"],
-      "answer": 835,
-      "other": "Bh5+",
-      "best": 762,
-      "depth": 17,
-      "nodes": 25000000
-    }
+    "shown": [
+      {
+        "line": ["Kf7", "Nxd4"],
+        "answer": 835,
+        "other": "Bh5+",
+        "best": 762,
+        "depth": 17,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Kh7", "Nxd4"],
+        "answer": 1160,
+        "other": "Re7+",
+        "best": 940,
+        "depth": 16,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Bf8", "Nxd4"],
+        "answer": 1078,
+        "other": "Rxf8+",
+        "best": 614,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "intermezzo-6",
@@ -749,7 +1451,17 @@
     "best": 0,
     "depth": 18,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kg3", "Kxh6"],
+        "answer": 83,
+        "other": "Ne2+",
+        "best": 83,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "intermezzo-7",
@@ -761,7 +1473,17 @@
     "best": 944,
     "depth": 15,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kb5", "Kxd3"],
+        "answer": 1280,
+        "other": "Na3+",
+        "best": 1200,
+        "depth": 14,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "intermezzo-8",
@@ -773,7 +1495,17 @@
     "best": 812,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kb4", "Bxe5"],
+        "answer": 804,
+        "other": "Qb7+",
+        "best": 804,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "trapped-1",
@@ -785,7 +1517,17 @@
     "best": 1698,
     "depth": 14,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Bc6", "Rcxc6"],
+        "answer": 1502,
+        "other": "N1c3+",
+        "best": 1526,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "trapped-2",
@@ -797,7 +1539,17 @@
     "best": 1052,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nc4", "Qxc4"],
+        "answer": 1732,
+        "other": "Kxc4",
+        "best": 1698,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "trapped-3",
@@ -809,7 +1561,17 @@
     "best": 910,
     "depth": 14,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nf7", "Nxg3"],
+        "answer": 1279,
+        "other": "Ba5+",
+        "best": 1159,
+        "depth": 14,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "trapped-4",
@@ -821,7 +1583,17 @@
     "best": 1572,
     "depth": 10,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kg5", "Qxg2+"],
+        "answer": 999991,
+        "other": "Qg3+",
+        "best": 999991,
+        "depth": 9,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "trapped-5",
@@ -833,7 +1605,17 @@
     "best": 906,
     "depth": 16,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nb6", "Kxb6"],
+        "answer": 1552,
+        "other": "f6",
+        "best": 137,
+        "depth": 16,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "trapped-6",
@@ -845,7 +1627,17 @@
     "best": 539,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Be7", "Qxe7"],
+        "answer": 880,
+        "other": "Qc7+",
+        "best": 850,
+        "depth": 14,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "trapped-7",
@@ -857,7 +1649,17 @@
     "best": 999991,
     "depth": 13,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Ka2", "Qxa7"],
+        "answer": 2754,
+        "other": "c6",
+        "best": 2754,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "trapped-8",
@@ -869,31 +1671,61 @@
     "best": 1033,
     "depth": 15,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Nh6", "Qxf2"],
+        "answer": 1741,
+        "other": "Qf4",
+        "best": 1378,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
-    "id": "clearance-1",
-    "fen": "7N/2RQ1K2/k7/8/1q6/6r1/2Pr4/8 w - - 0 30",
-    "solution": "Ra7+",
-    "start": -80,
-    "answer": 1342,
-    "other": "Qc8+",
-    "best": 1303,
+    "id": "clearance-10",
+    "fen": "5b1N/5R2/P2q2Pk/8/K7/8/8/8 w - - 0 30",
+    "solution": "Rh7+",
+    "start": -210,
+    "answer": 863,
+    "other": "Kb3",
+    "best": -716,
+    "depth": 16,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kg5", "Nf7+"],
+        "answer": 861,
+        "other": "Kb3",
+        "best": -755,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "clearance-11",
+    "fen": "7q/N4Q2/3N2n1/1KB1b1k1/7r/8/8/8 w - - 0 30",
+    "solution": "Qf5+",
+    "start": -180,
+    "answer": 429,
+    "other": "Be3+",
+    "best": 4,
     "depth": 14,
-    "nodes": 3000000,
-    "mates": []
-  },
-  {
-    "id": "clearance-2",
-    "fen": "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
-    "solution": "Qc4+",
-    "start": 230,
-    "answer": 999989,
-    "other": "Qg6+",
-    "best": 746,
-    "depth": 12,
-    "nodes": 3000000,
-    "mates": []
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kh6", "Nf7+"],
+        "answer": 462,
+        "other": "Be3+",
+        "best": -52,
+        "depth": 15,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "clearance-3",
@@ -905,7 +1737,17 @@
     "best": 1346,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxa2", "Qxa2+"],
+        "answer": 1587,
+        "other": "Qa6",
+        "best": 269,
+        "depth": 13,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "clearance-4",
@@ -917,7 +1759,17 @@
     "best": -92,
     "depth": 13,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kb2", "Nc4+"],
+        "answer": 440,
+        "other": "Qb5+",
+        "best": -22,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "clearance-9",
@@ -930,14 +1782,16 @@
     "depth": 18,
     "nodes": 25000000,
     "mates": [],
-    "after": {
-      "line": ["Bg2", "Nh3+"],
-      "answer": 426,
-      "other": "Rxe3",
-      "best": -16,
-      "depth": 17,
-      "nodes": 25000000
-    }
+    "shown": [
+      {
+        "line": ["Bg2", "Nh3+"],
+        "answer": 426,
+        "other": "Rxe3",
+        "best": -16,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "clearance-6",
@@ -949,19 +1803,47 @@
     "best": -855,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kh7", "Rh4+"],
+        "answer": -137,
+        "other": "Rg7+",
+        "best": -789,
+        "depth": 16,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Kh7", "Rh4+", "Qxh4", "Bxh4"],
+        "answer": -137,
+        "other": "Bb2",
+        "best": -1736,
+        "depth": 14,
+        "nodes": 25000000
+      }
+    ]
   },
   {
-    "id": "clearance-7",
-    "fen": "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8 w - - 0 30",
-    "solution": "Rh3+",
-    "start": -500,
-    "answer": 999993,
-    "other": "Qxd2",
-    "best": -581,
-    "depth": 13,
-    "nodes": 3000000,
-    "mates": []
+    "id": "clearance-12",
+    "fen": "k7/prRN4/4N3/1q6/8/2K5/8/8 w - - 0 30",
+    "solution": "Rc8+",
+    "start": -360,
+    "answer": 759,
+    "other": "Rxb7",
+    "best": -339,
+    "depth": 16,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rb8", "Nc7+"],
+        "answer": 870,
+        "other": "Rxb8+",
+        "best": 62,
+        "depth": 19,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "clearance-8",
@@ -973,7 +1855,25 @@
     "best": -1032,
     "depth": 12,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Bh7", "Bd4+"],
+        "answer": -7,
+        "other": "Rf4",
+        "best": -993,
+        "depth": 15,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Bh7", "Bd4+", "Qxd4", "Rxd4"],
+        "answer": -10,
+        "other": "Kg3",
+        "best": -999988,
+        "depth": 14,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "xray-1",
@@ -985,7 +1885,17 @@
     "best": -18,
     "depth": 16,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rxb8", "Rxb8"],
+        "answer": 102,
+        "other": "Ka1",
+        "best": -469,
+        "depth": 12,
+        "nodes": 3000000
+      }
+    ]
   },
   {
     "id": "xray-2",
@@ -997,7 +1907,17 @@
     "best": -75,
     "depth": 14,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rxb7", "Rxb7"],
+        "answer": 0,
+        "other": "Rg3",
+        "best": -660,
+        "depth": 15,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "xray-3",
@@ -1009,7 +1929,17 @@
     "best": -572,
     "depth": 15,
     "nodes": 3000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rxa1", "Rxa1"],
+        "answer": -83,
+        "other": "Ke2",
+        "best": -1394,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "xray-4",
@@ -1021,7 +1951,17 @@
     "best": -101,
     "depth": 15,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Rxd6", "Rxd6"],
+        "answer": -10,
+        "other": "Kxf2",
+        "best": -4,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "xray-8",
@@ -1034,14 +1974,16 @@
     "depth": 14,
     "nodes": 25000000,
     "mates": [],
-    "after": {
-      "line": ["Rxb5", "Qxb5+"],
-      "answer": 1520,
-      "other": "Rf8+",
-      "best": -54,
-      "depth": 14,
-      "nodes": 25000000
-    }
+    "shown": [
+      {
+        "line": ["Rxb5", "Qxb5+"],
+        "answer": 1520,
+        "other": "Rf8+",
+        "best": -54,
+        "depth": 14,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "xray-6",
@@ -1053,7 +1995,25 @@
     "best": -21,
     "depth": 14,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Bb6+", "Kf1"],
+        "answer": -86,
+        "other": "Ke1",
+        "best": -43,
+        "depth": 14,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Bb6+", "Kf1", "Qxe8", "Bxe8"],
+        "answer": 56,
+        "other": "Rh2+",
+        "best": 53,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
   },
   {
     "id": "xray-7",
@@ -1065,6 +2025,24 @@
     "best": -772,
     "depth": 16,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Ke2", "Rxe6"],
+        "answer": -676,
+        "other": "Qxe6",
+        "best": -516,
+        "depth": 17,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Ke2", "Rxe6", "Bxe6", "Qxe6"],
+        "answer": -36,
+        "other": "Qb5+",
+        "best": -67,
+        "depth": 13,
+        "nodes": 25000000
+      }
+    ]
   }
 ]

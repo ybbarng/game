@@ -1322,7 +1322,8 @@ export function explainTactic(
   line?: MainLine,
   more?: LineMore,
 ): string[] {
-  const text = shapeText(pos, move, tactic);
+  const taken = !!line && moverTaken(pos, move, line, more);
+  const text = shapeText(pos, move, tactic, taken);
   const after = applyMove(pos, move);
   // 정답 칸을 흑이 되잡으면 어떻게 되는지(`retake`)는 주된 수순 다음 줄에 셈과 함께 둔다. 가장 좋은 받기를 먼저 보이고 견주게
   // 한다(2026-12-14 독자 점검 둘째: 한 문단에 이어 쓰니 두 갈래 모두 Kh6이 나와 어느 것이 받기인지 안 보였다)
@@ -1385,8 +1386,36 @@ export function explainTactic(
 const onlyReply = (pos: Position, move: Move) =>
   legalMoves(applyMove(pos, move)).length === 1;
 
-/** 전술 모양을 말로(무엇이 무엇을 노리고 흑이 왜 다 지킬 수 없나). 주된 수순 줄은 `explainTactic`이 붙인다 */
-function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
+/** 해설이 보이는 주된 수순(되찾는 수까지)에서 정답으로 옮긴 기물이 흑에게 잡히는가 */
+export function moverTaken(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+  more: LineMore = {},
+): boolean {
+  let at = move.to;
+  const steps = stepsFrom(applyMove(pos, move), [
+    line[0],
+    line[1],
+    ...(more.regain ?? []),
+  ]);
+  for (const { p, m } of steps ?? []) {
+    if (p.turn === "b" && m.to === at) return true;
+    if (m.from === at) at = m.to;
+  }
+  return false;
+}
+
+/**
+ * 전술 모양을 말로(무엇이 무엇을 노리고 흑이 왜 다 지킬 수 없나). 주된 수순 줄은 `explainTactic`이 붙인다. `taken`은 그
+ * 수순에서 정답으로 옮긴 기물이 잡히는지
+ */
+function shapeText(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+  taken: boolean,
+): string[] {
   const after = applyMove(pos, move).board;
   const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
   const san = moveToSan(pos, move);
@@ -1471,7 +1500,8 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
       );
       return [
         `${head}: 지금 잡으면 이득인 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
-        ...(intermezzoWhy(pos, move)
+        // 체크한 기물이 주된 수순에서 잡히면 「체크하며 피해요」가 뒤의 수순과 어긋나 말하지 않는다
+        ...(intermezzoWhy(pos, move) && !taken
           ? [
               `체크할 백 ${topic(checker)} 지금 흑 ${subj(hunters.join("·"))} 노리고 있어, 그대로 두고 다른 수를 두면 잃어요. 그래서 먼저 체크하며 피해요.`,
             ]

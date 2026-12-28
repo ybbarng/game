@@ -17,7 +17,12 @@ import {
  * 남아, 문제를 바꾸거나 앞 문제를 빼면 `no`로 번호를 적어 옛 기록이 다른 문제에 붙지 않게 한다(없으면 묶음 안 차례가 번호다).
  * 쓰지 않게 된 번호는 `RETIRED_TACTIC_IDS`에 둔다
  */
-type TacticRaw = Raw & { line: MainLine; more?: LineMore; no?: number };
+type TacticRaw = Raw & {
+  line: MainLine;
+  more?: LineMore;
+  no?: number;
+  picked?: true;
+};
 
 /** 바꾸거나 뺀 전술 문제의 번호. 이 기기에 남은 옛 기록이 새 문제에 붙지 않게 다시 쓰지 않는다 */
 export const RETIRED_TACTIC_IDS: readonly string[] = [
@@ -27,12 +32,17 @@ export const RETIRED_TACTIC_IDS: readonly string[] = [
   "intermezzo-5",
   "clearance-5",
   "xray-5",
+  "discovered-5",
+  "interference-7",
+  "clearance-1",
+  "clearance-2",
+  "clearance-7",
 ];
 
 /** 전술 묶음의 자료를 문제로 */
 const tacticPuzzles = (tactic: Tactic, raws: readonly TacticRaw[]) =>
-  raws.map(({ no, ...p }, i) => ({
-    id: `${tactic}-${no ?? i + 1}`,
+  raws.map((p, i) => ({
+    id: `${tactic}-${p.no ?? i + 1}`,
     kind: "tactic" as const,
     tactic,
     ...p,
@@ -67,6 +77,10 @@ export type ChessPuzzle = {
       line: MainLine;
       /** 주된 수순 뒤 흑이 되찾는 수·다른 받기(해설이 말한다. 시험이 기물 값만 센 탐색과 같은지 본다, `LineMore`) */
       more?: LineMore;
+      /** 문제를 바꿔 새로 받은 번호(묶음 안 차례가 번호인 문제에는 없다) */
+      no?: number;
+      /** 기물 셈이 고른 백 수가 깊게 읽으니 손해라, 해설 수순을 깊은 읽기로 골라 적음(`tacticLine`·`lineMore`의 `picked`) */
+      picked?: true;
     }
   | { kind: "endgame" }
   | { kind: "outside" }
@@ -504,9 +518,10 @@ const TACTIC_SETS: readonly {
         line: ["Kb3", "Rxb1+", "every"],
       },
       {
-        fen: "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30",
-        solution: "Bc4+",
-        line: ["Kf6", "Bxd3"],
+        no: 9,
+        fen: "R7/5q1k/6r1/N5p1/8/1R2K3/B7/8 w - - 0 30",
+        solution: "Rb7",
+        line: ["Qxb7", "Nxb7", "some"],
       },
       {
         fen: "8/q7/8/4Pk2/2N2r2/2K5/B7/R7 w - - 0 30",
@@ -562,7 +577,8 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30",
         solution: "Nxd3",
-        line: ["Rb5", "Nf2", "some"],
+        line: ["Rb5", "Nc5", "some"],
+        picked: true,
       },
       {
         fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30",
@@ -612,12 +628,9 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
         solution: "Bxd5",
-        line: ["Kh6", "Bxb7"],
-        more: {
-          close: true,
-          guard: ["Rxb7", "Qxb7"],
-          retake: ["Rxd5", "Qxb7+", "Kh6", "Qxd5"],
-        },
+        line: ["Rxd5", "Qxb7+"],
+        more: { close: true },
+        picked: true,
       },
       {
         fen: "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
@@ -654,11 +667,12 @@ const MORE_TACTIC_SETS: readonly {
           regain: ["Bxb6+"],
           close: true,
           others: [
-            ["Qg2", "Bxg2+"],
+            ["Qg2", "Bxe3"],
             ["Kg1", "Bxe3+"],
             ["Kh2", "Bxe3"],
           ],
         },
+        picked: true,
       },
       {
         fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
@@ -684,25 +698,14 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
         solution: "Ne4+",
-        line: ["Kc4", "Qxf3", "some"],
+        line: ["Kb5", "Qxf3", "some"],
+        picked: true,
       },
       {
-        fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
-        solution: "Rf3+",
-        line: ["Kg5", "Qxg2"],
-        more: {
-          regain: ["Qxg4+", "Qxg4+", "Kxg4"],
-          others: [
-            ["Kg6", "Qxg2"],
-            ["Ke6", "Qxg2"],
-            ["Ke7", "Qxg2"],
-            ["Kg7", "Qxg2"],
-            ["Qf4", "Rxf4+"],
-            ["Qxf3", "Qxf3+"],
-            ["Qf5+", "gxf5"],
-            ["Nf4", "Rxf4+"],
-          ],
-        },
+        no: 9,
+        fen: "n4R2/7k/P7/8/4q3/1R6/5K2/8 w - - 0 30",
+        solution: "Rb7+",
+        line: ["Nc7", "Rxc7+", "some"],
       },
       {
         fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
@@ -753,12 +756,13 @@ const MORE_TACTIC_SETS: readonly {
         solution: "Re8+",
         line: ["Kf7", "Nxd4"],
         more: {
-          regain: ["Kxe8", "Bxg2"],
+          regain: ["Kxe8"],
           others: [
             ["Kh7", "Nxd4"],
             ["Bf8", "Nxd4"],
           ],
         },
+        picked: true,
       },
       {
         fen: "8/8/7b/7K/8/1r3N1k/3R4/8 w - - 0 30",
@@ -843,15 +847,16 @@ const STATIC_TACTIC_SETS: readonly {
       "내 기물 하나가 다른 내 기물이 쓰려는 칸이나 길을 막고 있을 때가 있어요. 막고 있는 기물을 먼저 옮기면, 다음 수에 다른 기물이 그 빈칸으로 가거나 그 칸을 지나가서 흑 기물을 잡거나 포크를 걸어요. 이 묶음의 문제에서는 옮기는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요. 흑이 체크를 어떻게 풀어도 방금 비운 칸을 쓰는 다음 수가 남아 있어요. 이렇게 다른 내 기물이 쓰도록 칸이나 길을 비우는 수를 길 비우기라고 해요.",
     puzzles: [
       {
-        fen: "7N/2RQ1K2/k7/8/1q6/6r1/2Pr4/8 w - - 0 30",
-        solution: "Ra7+",
-        line: ["Kb6", "Qc7+"],
+        no: 10,
+        fen: "5b1N/5R2/P2q2Pk/8/K7/8/8/8 w - - 0 30",
+        solution: "Rh7+",
+        line: ["Kg5", "Nf7+"],
       },
       {
-        fen: "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
-        solution: "Qc4+",
-        line: ["Ke3", "Re4+"],
-        more: { regain: ["Rxe4", "Bg1+", "Qf2+", "Bxf2+", "Kd2", "Qxe4"] },
+        no: 11,
+        fen: "7q/N4Q2/3N2n1/1KB1b1k1/7r/8/8/8 w - - 0 30",
+        solution: "Qf5+",
+        line: ["Kh6", "Nf7+"],
       },
       {
         fen: "8/K7/8/B2q1p1N/k5r1/8/2R1Q3/7N w - - 0 30",
@@ -877,9 +882,10 @@ const STATIC_TACTIC_SETS: readonly {
         more: { regain: ["Qxh4", "Bxh4"] },
       },
       {
-        fen: "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8 w - - 0 30",
-        solution: "Rh3+",
-        line: ["Kg1", "Nf3+"],
+        no: 12,
+        fen: "k7/prRN4/4N3/1q6/8/2K5/8/8 w - - 0 30",
+        solution: "Rc8+",
+        line: ["Rb8", "Nc7+"],
       },
       {
         fen: "6bk/8/8/8/3R4/7K/1q1n4/6B1 w - - 0 30",
