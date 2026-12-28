@@ -1,6 +1,7 @@
 /** 이어져 있는 방장이 여는 값을 다르게 다시 내면 방장을 짚고, 새로고침해 돌아온 방장이면 이름 없이 멈춘다 */
 import { describe, expect, it } from "vitest";
 
+import { KEY_WAIT_MS } from "./clock";
 import type { FairWire } from "./device";
 import { network } from "./device-fixture";
 import { DECK, dealt, type Found, OWNERS } from "./device-host-back-fixture";
@@ -48,6 +49,17 @@ const ROUTES = {
     next: async ({ devices }: Room) => devices[1]?.receive(wrong(0, 1), 0),
     verb: ["준", "줬"],
   },
+  "1번에게 넘긴 카드(사이에 1번도 새로고침함)": {
+    slot: 0,
+    to: 1,
+    first: pass,
+    next: async (room: Room) => {
+      const kept = JSON.stringify(room.devices[1]?.snapshotAll());
+      room.begin(room.reload(1, JSON.parse(kept)));
+      room.devices[1]?.receive(wrong(0, 1), 0);
+    },
+    verb: ["준", "줬"],
+  },
   "넘겨받은 1번이 이미 낸 카드": {
     slot: 0,
     to: 2,
@@ -92,6 +104,30 @@ describe.each(Object.entries(ROUTES))(
     });
   },
 );
+
+it("대신 낸 값을 바꾼 방장의 값도 들을 때의 연결로 견준다", async () => {
+  const room = await dealt(IDS);
+  const { devices, found, clock, settle } = room;
+  await pass(room);
+  const said = (from: number, key: string) =>
+    devices[2]?.receive(
+      { ...wrong(0), from, of: 0, keys: [[0, key]] } as unknown as FairWire,
+      from,
+    );
+  said(1, "1");
+  await settle();
+  clock.advance(KEY_WAIT_MS);
+  await settle();
+  said(0, "2");
+  await settle();
+  said(0, "3");
+  await settle();
+  expect(found.at(-1)).toEqual([
+    2,
+    "자리 0의 카드를 여는 값을 앞서 낸 것과 다르게 냈어요.",
+    0,
+  ]);
+});
 
 it("판이 시작되기 전에 들어 맡아 둔 여는 값도 들을 때의 연결로 견준다", async () => {
   const link = { now: "h1" };

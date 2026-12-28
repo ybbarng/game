@@ -74,6 +74,8 @@ export type PassKept = "whole" | "cut" | "lost";
 export interface PartySnapshot {
   /** 하트: 넘겨받은 열쇠(자리, 넘겨준 기기, 열쇠, 그 열쇠 증명) */
   handed?: [number, number, string, KeyProof?][];
+  /** 하트: 그 가운데 방장이 넘겨준 자리마다 들었을 때의 방장 연결. 예전 화면이 남긴 것에는 없다 */
+  handedOn?: [number, string][];
   /** 하트: 넘기려고 고른 자리들(다시 고르면 하나 더 적는다). 아직 고르지 않았으면 비어 있다. 예전 화면이 남긴 것에는 없다 */
   picked?: number[][];
   /** 하트: 넘겨서 받는 사람에게 여는 값을 건넨 자리들 */

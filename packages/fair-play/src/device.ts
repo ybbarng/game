@@ -563,10 +563,18 @@ export class FairDevice {
   /** 하트에서 고른 자리와 건넨 자리. 고른 것이 없어도 적는다(칸이 없으면 이것을 적지 않던 화면이 남긴 것이다) */
   private keptPass(
     ctx: DealCtx,
-  ): Pick<PartySnapshot, "picked" | "given" | "givenTo" | "passKept"> {
+  ): Pick<
+    PartySnapshot,
+    "picked" | "given" | "givenTo" | "passKept" | "handedOn"
+  > {
     const { picked, given, givenTo, passKept } = ctx;
+    const handedOn = [...ctx.handed].flatMap(([slot, { of }]) => {
+      const link = of === 0 ? ctx.heardOn.get(`${slot}:0`) : null;
+      return link ? [[slot, link] as [number, string]] : [];
+    });
     return {
       ...(passKept ? { passKept } : {}),
+      ...(handedOn.length > 0 ? { handedOn } : {}),
       ...(this.passes && picked ? { picked: picked.map((p) => [...p]) } : {}),
       ...(given ? { given: [...given] } : {}),
       ...(givenTo !== null ? { givenTo } : {}),
@@ -734,6 +742,8 @@ export class FairDevice {
       ctx.handed.set(slot, { of, key, ...(proof ? { proof } : {}) });
       this.pendingKeys.push({ deal, slot, from: of, key });
     }
+    for (const [slot, link] of this.restored.get(deal)?.handedOn ?? [])
+      ctx.heardOn.set(`${slot}:0`, link);
     this.deals.set(deal, ctx);
     this.emit("timing", deal, "begin", 0);
     // 새로고침 전에 연 카드는 그대로 쓴다. 넘긴 카드(하트)는 이제 남의 자리라 다시 열 수 없지만 화면에는 남는다.
@@ -2054,6 +2064,7 @@ export class FairDevice {
               key,
               source,
               records.find((r) => r.keys.some(([s]) => s === slot)),
+              link,
             ),
           );
         continue;
@@ -2217,6 +2228,7 @@ export class FairDevice {
     key: bigint,
     source: number,
     rec: ProofRecord | undefined,
+    link: string | null = null,
   ): Promise<void> {
     const keys = ctx.ledger.keys.get(slot);
     const known = keys?.get(of);
@@ -2241,6 +2253,7 @@ export class FairDevice {
       }
     }
     this.use(ctx, slot, of, key, source);
+    if (source === OWN && of === 0) ctx.heardOn.set(`${slot}:${of}`, link);
     if (rec) this.record(ctx, rec);
     if (
       proven &&
