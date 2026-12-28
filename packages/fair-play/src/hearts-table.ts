@@ -863,7 +863,10 @@ export class HeartsGuestSeat {
   private readonly queue: { view: PlayerView; events: GameEvent[] }[] = [];
   private last: PlayerView | null = null;
   private readonly logs = new Map<number, HeartsLogged[]>();
-  readonly hostSteps = new HeardSteps(stepText);
+  readonly hostSteps = new HeardSteps(
+    () => this.options.hostLink?.() ?? null,
+    stepText,
+  );
   private readonly watch: UndoneWatch;
   private readonly verified = new Set<number>();
   /** 방장 화면을 믿고 낸 열쇠 */

@@ -1399,7 +1399,7 @@ export class HwatuGuestSeat<
   private lastReal: View | null = null;
   private readonly logs = new Map<number, HwatuLogged<Action>[]>();
   private readonly verified = new Set<number>();
-  readonly hostSteps = new HeardSteps();
+  readonly hostSteps = new HeardSteps(() => this.options.hostLink?.() ?? null);
   private readonly watch: UndoneWatch;
   private readonly ended = new Set<number>();
   /** 방장이 끝났다고 사건으로 알린 판. 그만둔 끝 화면은 마지막 판을 끝냈는지 보이지 않아 이것으로 안다 */

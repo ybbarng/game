@@ -1,11 +1,17 @@
 import type { Incident } from "./coordinator";
 import type { FairDevice } from "./device";
 import type { HeardSteps } from "./heard-steps";
-import { type KeyRelease, UNDONE_DIFFERS } from "./key-release";
+import {
+  HOST_CHANGED_STEPS,
+  hostChanged,
+  type KeyRelease,
+  UNDONE_DIFFERS,
+} from "./key-release";
 
 /**
  * 방장이 다시 이어진 뒤의 걸음이나 요청이 이 기기가 전에 들은 것과 다르면, 누구 탓인지 모르는 채로 판을 멈춘다. 그 뒤로 이
- * 기기는 열쇠도 답도 내지 않는다. 걸음과 요청만 보고, 남은 시간처럼 때만 다른 것은 보지 않는다
+ * 기기는 열쇠도 답도 내지 않는다. 걸음과 요청만 보고, 남은 시간처럼 때만 다른 것은 보지 않는다. 끊긴 적 없는 연결에서 방장이
+ * 자기가 알린 걸음을 바꿨으면(`HeardSteps.rewritten`) 방장을 짚으며 멈춘다
  */
 export class UndoneWatch {
   /** 방장이 한 말과 그때의 방장 연결 */
@@ -36,7 +42,11 @@ export class UndoneWatch {
 
   /** 다시 들은 걸음이 전과 다르면 멈춘다 */
   checkSteps(): void {
-    if (!this.options.steps.same) this.stop();
+    const { steps } = this.options;
+    if (steps.same) return;
+    this.stop(
+      steps.rewritten ? { seat: 0, reason: HOST_CHANGED_STEPS } : undefined,
+    );
   }
 
   /** 방장이 `key`를 이렇게 말했다. 새 연결의 방장이 전과 다르게 말했으면 멈추고 true */
@@ -44,15 +54,15 @@ export class UndoneWatch {
     const host = this.options.hostLink?.() ?? null;
     const before = this.said.get(key);
     this.remember(key, value, host);
-    if (!before || before.host === host) return false;
+    if (!before || !hostChanged(before.host, host)) return false;
     if (before.text === JSON.stringify(value)) return false;
     this.stop();
     return true;
   }
 
-  stop(): void {
+  stop(incident: Incident = { seat: null, reason: UNDONE_DIFFERS }): void {
     this.options.device.seal();
-    this.options.incident({ seat: null, reason: UNDONE_DIFFERS });
+    this.options.incident(incident);
   }
 }
 

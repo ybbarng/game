@@ -834,7 +834,7 @@ export class OnecardGuestSeat<
 > extends OnecardSide<Rules, State, View, Action, Event> {
   readonly seat: number;
   private readonly queue: { view: View; events: Event[] }[] = [];
-  readonly hostSteps = new HeardSteps();
+  readonly hostSteps = new HeardSteps(() => this.options.hostLink?.() ?? null);
   private readonly watch: UndoneWatch;
   private last: View | null = null;
   private lastReal: View | null = null;

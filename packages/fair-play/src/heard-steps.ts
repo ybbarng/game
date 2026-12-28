@@ -1,3 +1,12 @@
+import { hostChanged } from "./key-release";
+
+/** `part`의 항목이 `whole`에 차례대로 모두 있나(사이에 다른 것이 있어도 된다) */
+function inOrder(part: readonly string[], whole: readonly string[]): boolean {
+  let found = 0;
+  for (const text of whole) if (text === part[found]) found++;
+  return found === part.length;
+}
+
 /**
  * 방장이 알린 걸음마다의 사건. 방장은 다시 이어지면 지난 걸음과 지금 화면부터 보내고, 그 뒤의 걸음을 이어 보낸다. 이미
  * 처리한 걸음과 글자까지 같으면 또 처리하지 않는다. 한 번이라도 다르면 이 기기는 멈추고(`UndoneWatch`) 더 처리하지 않는다
@@ -12,15 +21,39 @@ export class HeardSteps {
   private keptSteps: number | null = null;
   private standingSteps = Number.POSITIVE_INFINITY;
   private heardSteps = 0;
+  /** 지금 방장 연결에서 끊김 없이 들은 걸음. 첫 걸음은 첫 화면에 다른 꼴로 실려 와 뺀다 */
+  private unbroken: { host: string | null; texts: string[] } = {
+    host: null,
+    texts: [],
+  };
+  private hostRewrote = false;
 
   constructor(
+    /** 마지막으로 확인한 방장 연결. 모르면 null */
+    private readonly hostLink: () => string | null = () => null,
     /** 견줄 글자. 정직한 방에서도 다시 이어지면 달라지는 칸은 뺀다 */
     private readonly textOf: (events: unknown) => string = JSON.stringify,
   ) {}
 
+  /** 방장과 끊겼다. 그 앞에서 들은 것으로는 방장을 짚지 않는다 */
+  cut(): void {
+    this.unbroken = { host: null, texts: [] };
+  }
+
+  /** 지금 연결에서 들은 걸음. 방장 연결이 바뀌었으면 새로 센다 */
+  private here(): string[] {
+    const host = this.hostLink();
+    if (hostChanged(this.unbroken.host, host))
+      this.unbroken = { host, texts: [] };
+    return this.unbroken.texts;
+  }
+
   /** 다시 이어진 방장이 보낸 지난 걸음 가운데 아직 처리하지 않은 것 */
   past<Item extends { events: unknown }>(items: readonly Item[]): Item[] {
     const texts = items.map(({ events }) => this.textOf(events));
+    const here = this.here();
+    this.hostRewrote ||= !inOrder(here, texts.slice(1));
+    here.splice(0, here.length, ...texts.slice(1));
     // 첫 걸음은 첫 화면에 다른 꼴로 실려 온다
     const changed = texts.findIndex(
       (text, i) => i > 0 && (this.texts[i] ?? text) !== text,
@@ -43,6 +76,7 @@ export class HeardSteps {
     const text = this.textOf(events);
     const known = this.texts[this.told];
     this.differs ||= known !== undefined && known !== text;
+    if (this.told > 0) this.here().push(text);
     this.texts[this.told] ??= text;
     this.told++;
     this.handled = Math.max(this.handled, this.told);
@@ -62,6 +96,14 @@ export class HeardSteps {
   /** 다시 들은 걸음이 모두 전에 들은 것과 같았나 */
   get same(): boolean {
     return !this.differs;
+  }
+
+  /**
+   * 방장이 한 연결에서 한 말끼리 어긋났나: 끊김 없이 들은 걸음이, 그 방장이 다시 보낸 지난 걸음에 차례대로 들어 있지 않다.
+   * 내가 놓친 걸음이 있으면 다시 보낸 쪽에 걸음이 더 있을 뿐이라 여기에 들지 않는다
+   */
+  get rewritten(): boolean {
+    return this.hostRewrote;
   }
 
   /** 방장이 앞으로 돌아간 적이 있으면, 가장 멀리 돌아갔을 때 그대로 남은 걸음 수. 돌아간 적이 없으면 null */

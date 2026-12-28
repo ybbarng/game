@@ -34,6 +34,7 @@ import {
 import { HeardSteps } from "./heard-steps";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import {
+  hostChanged,
   isUndone,
   type KeyRelease,
   KeyReleases,
@@ -305,7 +306,7 @@ export class FairGuestSeat {
     return this.coordinator.halted;
   }
 
-  readonly hostSteps = new HeardSteps();
+  readonly hostSteps = new HeardSteps(() => this.hostLink());
 
   /**
    * 다시 연결했을 때 방장이 보낸 걸음별 사건. 아직 처리하지 않은 걸음부터 이어서 처리한다
@@ -319,7 +320,8 @@ export class FairGuestSeat {
     this.releases.returned(this.hostSteps);
     const { confirmed } = this.hostSteps;
     const undone = this.told.filter(
-      (t) => t.host !== this.hostLink() && isUndone(t.at, confirmed - 1),
+      (t) =>
+        hostChanged(t.host, this.hostLink()) && isUndone(t.at, confirmed - 1),
     );
     if (undone.length === 0) return;
     for (const told of undone) told.undone = true;
@@ -330,7 +332,7 @@ export class FairGuestSeat {
   private checkAsked(items: readonly { events: GameEvent[] }[]): void {
     const last = this.told.at(-1);
     const result = last?.by && items[last.by.at + 1];
-    if (!result || last.host === this.hostLink()) return;
+    if (!result || !hostChanged(last.host, this.hostLink())) return;
     // 그만뒀으면 죽이기가 없다
     if (result.events.some((e) => e.type === "gameOver")) return;
     if (this.expectKill !== null && !killed(result.events, this.expectKill))
@@ -396,7 +398,8 @@ export class FairGuestSeat {
       // 묻는 동안 게임을 그만뒀으면 죽이기가 없다. 이것도 게임 끝에 기록으로 본다.
       if (view.phase !== "gameOver" && !killed(events, card)) {
         // 묻고 나서 방장이 다시 이어졌으면 앞에서 다르게 이어 간 것이다.
-        if (this.told.at(-1)?.host !== this.hostLink()) this.watch.stop();
+        if (hostChanged(this.told.at(-1)?.host, this.hostLink()))
+          this.watch.stop();
         else
           this.coordinator.incident({
             seat: 0,
@@ -602,7 +605,7 @@ export class FairGuestSeat {
         query,
         at,
         by,
-        hostReloaded: host !== this.hostLink(),
+        hostReloaded: hostChanged(host, this.hostLink()),
         ...(undone ? { undone } : {}),
       })),
       others: {

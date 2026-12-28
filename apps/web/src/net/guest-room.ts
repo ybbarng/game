@@ -6,8 +6,8 @@ import {
   type LateView,
   type PartySnapshot,
   type SeededTestRandom,
+  sealsDevice,
   type ToldQuery,
-  UNDONE_DIFFERS,
 } from "@game/fair-play";
 import { type Clock, realClock } from "@game/fair-play/clock";
 import type {
@@ -1843,6 +1843,7 @@ export class GuestRoom<
   private waitForHost(): void {
     this.everDisconnected = true;
     this.sawLive = false;
+    this.fair?.hostSteps.cut();
     this.markClaimGap();
     this.claims?.hostLost();
     this.arrivals.breakSegment();
@@ -2099,7 +2100,7 @@ export class GuestRoom<
     const gen = this.gameNo;
     const live = () => gen === this.gameNo;
     /** 새로고침하기 전에 이미 멈췄다. 까닭은 그때 정해졌으니 그 뒤에 찾은 것은 알리지 않는다 */
-    const sealed = this.foundIncident?.reason === UNDONE_DIFFERS;
+    const sealed = sealsDevice(this.foundIncident?.reason);
     const common = {
       seat,
       sealed,

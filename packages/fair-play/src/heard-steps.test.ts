@@ -54,6 +54,7 @@ it("다시 알린 걸음이 전과 다르면 그 뒤로는 새 걸음도 처리�
 
 it("견주지 않기로 한 칸만 다른 걸음은 같은 걸음이다", () => {
   const steps = new HeardSteps(
+    () => null,
     (events) => (events as string[]).join()[0] ?? "",
   );
   steps.past(past("first", "a1"));

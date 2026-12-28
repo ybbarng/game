@@ -30,6 +30,20 @@ export interface KeyRelease {
 export const UNDONE_DIFFERS =
   "방장과 다시 이어진 뒤의 진행이 그 앞에서 본 것과 달라요.";
 
+/** 연결이 끊기지도 바뀌지도 않은 방장이, 자기가 알린 걸음을 다르게 다시 보냈다 */
+export const HOST_CHANGED_STEPS =
+  "방장 기기가 앞서 알린 진행과 다른 진행을 보냈어요.";
+
+/** 이 까닭을 찾은 기기는 멈춰, 열쇠도 답도 더 내지 않는다(`UndoneWatch`) */
+export const sealsDevice = (reason: string | undefined): boolean =>
+  reason === UNDONE_DIFFERS || reason === HOST_CHANGED_STEPS;
+
+/** 그때(`then`)와 지금의 방장 연결이 다르다. 방장이 새로고침하면 연결이 바뀐다 */
+export const hostChanged = (
+  then: string | null | undefined,
+  now: string | null,
+): boolean => (then ?? null) !== now;
+
 /**
  * 판이 끝나는 걸음 전에 열쇠를 모두 여는 게임(나이롱뽕·원카드)에서 방장이 열쇠를 달라며 하는 약속: 기록 `at`번째(0부터)에
  * 이 자리가 이 행동을 하고, 그 걸음으로 판이 끝난다. 열쇠를 받은 뒤 다른 수를 두면 남의 패를 보고 둔 것이라, 게임 끝에
@@ -416,7 +430,7 @@ export class KeyReleases {
   returned({ standing, confirmed }: ReturnedTo): void {
     const link = this.hostLink();
     const lost = (by: StepPromise, host: string | undefined) =>
-      (host ?? null) !== link && isUndone(by.at, confirmed - 1);
+      hostChanged(host, link) && isUndone(by.at, confirmed - 1);
     this.decks = this.decks.map((d) =>
       isUndone(d.by.at, standing) || lost(d.by, d.host)
         ? { ...d, undone: true }
