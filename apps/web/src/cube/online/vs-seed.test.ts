@@ -1,13 +1,15 @@
 import { levelText } from "@game/cube-ai";
 import { applyMove, parseMoves } from "@game/cube-engine";
-import { scramble } from "@game/cube-scramble";
+import { scramble, scramblePicture333 } from "@game/cube-scramble";
 import { ManualClock } from "@game/fair-play";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
 import { runUntil } from "@/net/race/race-fixture";
+import { CENTER_SPLIT } from "../progress/splits";
 import { botSeed, planHere } from "./bot-racer";
 import { partyCheckpoints } from "./party";
+import { splitsFromLog } from "./race-stages";
 import { BOT_USE_MS, CubeRoom, TIME_LIMIT_SEC } from "./room";
 import { seededRace } from "./vs-seed";
 
@@ -53,7 +55,8 @@ function seededPlan(
   seed: string,
   n: number,
   level: string,
-  party: "hp" | "items" = "hp",
+  party?: "hp" | "items",
+  kind?: "picture",
 ) {
   const clock = new ManualClock();
   const room = new CubeRoom({
@@ -61,6 +64,7 @@ function seededPlan(
     isHost: true,
     name: "나",
     scrambler: (event, s) => scramble(event, s),
+    pictureScrambler: scramblePicture333,
     botPlan: planHere,
     ...seededRace(seed),
     settings: {
@@ -68,7 +72,8 @@ function seededPlan(
       format: "single",
       inspection: false,
       timeLimitSec: TIME_LIMIT_SEC[n] ?? 300,
-      party,
+      ...(party ? { party } : {}),
+      ...(kind ? { kind } : {}),
     },
   });
   room.addBot(level);
@@ -78,9 +83,14 @@ function seededPlan(
   const raceSeed = session?.snapshot().seed as string;
   const state = session?.startState() as PuzzleState;
   room.dispose();
-  const plan = planHere(level, n, state, botSeed(raceSeed, "bot1")) as Awaited<
-    ReturnType<typeof planHere>
-  >;
+  const plan = planHere(
+    level,
+    n,
+    state,
+    botSeed(raceSeed, "bot1"),
+    undefined,
+    kind === "picture",
+  ) as Awaited<ReturnType<typeof planHere>>;
   return { state, plan };
 }
 
@@ -96,6 +106,9 @@ const VS_SEEDS = {
 
 /** cube-items.spec.ts가 쓰는 씨앗(바꾸면 함께 바꾼다) */
 const ITEMS_SEED = "items-1";
+
+/** cube-picture-race.spec.ts가 쓰는 씨앗(바꾸면 함께 바꾼다) */
+const PICTURE_SEED = "picture-1";
 
 describe("화면 시험의 섞기 씨앗", () => {
   it("2×2 따로 지나는 씨앗: 첫 층과 윗면을 다른 수에서, 2초 넘게 떨어져 지난다", () => {
@@ -133,6 +146,22 @@ describe("화면 시험의 섞기 씨앗", () => {
     const last = botLastMove(ITEMS_SEED, 2, "items");
     expect(layer1).toBeGreaterThan(10_000);
     expect(last - layer1).toBeGreaterThan(BOT_USE_MS + 5_000);
+  });
+
+  it("3×3 그림 씨앗: 초고수가 마지막 층을 맞춘 뒤 센터 방향을 따로 맞춘다", () => {
+    // 무작위 섞기에서는 천 판에 한 번꼴로 마지막 층을 맞추는 수에 센터까지 함께 맞아, 구간 표에 「마지막 층」 칸이
+    // 따로 없다(2026-12-28 CI)
+    const { state, plan } = seededPlan(
+      PICTURE_SEED,
+      3,
+      levelText("pro"),
+      undefined,
+      "picture",
+    );
+    const log = plan.moves.map((m) => ({ m: m.move, t: m.at }));
+    const splits = splitsFromLog(3, state, log, true);
+    const at = (id: string) => splits.find((s) => s.id === id)?.ms as number;
+    expect(at(CENTER_SPLIT) - at("ll")).toBeGreaterThan(1_000);
   });
 
   it("같은 씨앗이면 공개값이 늘 같다", () => {

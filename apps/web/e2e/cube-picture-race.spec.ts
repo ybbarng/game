@@ -11,8 +11,14 @@ import { expect, fastForwardUntil, speedUpAnimations, test } from "./test";
 /**
  * 그림 큐브 대결(docs/47 16-67): 방 설정 「종류」 칩, 그림 판의 화살표(내 큐브·상대 작은 큐브·다시 보기), 컴퓨터가 센터까지
  * 맞춰 끝냄. 3D 그림은 끄고 무늬는 3D를 못 그릴 때의 큐브 그림(`data-picture-mark`)으로 본다. 컴퓨터 시간은 시계를 감아
- * 기다린다(`fastForwardUntil`). 판은 씨앗을 정하지 않아도 같은 조건으로 끝난다(초고수 컴퓨터가 제한 시간 안에 맞춘다).
+ * 기다린다(`fastForwardUntil`). 컴퓨터와 대결은 섞기 씨앗을 정한다(`SEED`).
  */
+
+/**
+ * 컴퓨터가 마지막 층을 맞춘 뒤 센터 방향을 따로 맞추는 섞기. 무작위로 섞으면 드물게 한 수에 함께 맞아 구간 표에 「마지막 층」
+ * 칸이 없다. 이 성질은 단위 시험 vs-seed.test.ts가 본다(바꾸면 함께 바꾼다)
+ */
+const SEED = "picture-1";
 
 const SCRAMBLE_TIMEOUT = 60_000;
 const ARROW = 'svg[data-picture-mark="arrow"]';
@@ -23,6 +29,11 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
   }, info) => {
     await no3d(page);
     await presetCurrentSize(page, 3);
+    await page.addInitScript((s) => {
+      const w = window as unknown as Record<string, unknown>;
+      w.__cubeTestHooks = true;
+      w.__cubeVsSeed = s;
+    }, SEED);
     await installClock(page);
     await page.goto("/cube/vs");
     await speedUpAnimations(page);
