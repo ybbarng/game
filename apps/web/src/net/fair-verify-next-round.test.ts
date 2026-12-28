@@ -11,6 +11,7 @@ import {
 const ME = 1;
 const play = { seat: ME, action: { type: "play" } };
 const next = (seat: number) => ({ seat, action: { type: "continue" } });
+const RETIRE = { seat: 0, action: { type: "retire" } };
 type Entry = { seat: number; action: { type: string } };
 
 /** 한 번 내면 판이 끝나고, 두 자리가 모두 「다음 판」을 누르면 다음 판이다 */
@@ -19,6 +20,7 @@ interface Round {
   score: number;
   over: boolean;
   continued: boolean[];
+  retired?: true;
 }
 const start = (roundNumber: number, score: number): Round => ({
   roundNumber,
@@ -29,6 +31,7 @@ const start = (roundNumber: number, score: number): Round => ({
 function after(state: Round, { seat, action }: Entry): Round {
   if (action.type === "play")
     return { ...state, over: true, score: state.score + 5 };
+  if (action.type === "retire") return { ...state, retired: true };
   const continued = state.continued.map((on, s) => on || s === seat);
   return continued.every(Boolean)
     ? start(state.roundNumber + 1, state.score)
@@ -65,7 +68,10 @@ const audit = (
     },
     viewOf: (state) => viewOf(state as Round),
     realAction: (action) => action,
-    accepts: () => false,
+    accepts: (state) => {
+      const { over, continued } = state as Round;
+      return over && !continued[ME];
+    },
   };
   return verifyFairLog({
     game,
@@ -163,6 +169,27 @@ describe.each(Object.entries(VIEWS))("%s", (_name, viewOf) => {
         kept: { screens: 2, moves: 0 },
       }),
     ).toEqual({ ok: true, unchecked: SCREENS_DIFFER });
+  });
+
+  const hostOnly = [play, next(0), RETIRE];
+  it("다시 이어진 방장이 혼자 「다음 판」을 누르고 그만두면 확인하지 못한 게임이다", async () => {
+    const seen = screens(
+      FIRST,
+      OVER,
+      MINE_FIRST,
+      ...statesOf(hostOnly).slice(2),
+    );
+    expect(
+      await audit(viewOf, hostOnly, seen, {
+        sent: [play, next(ME)].map(({ action }) => JSON.stringify(action)),
+      }),
+    ).toEqual({ ok: true, unchecked: SCREENS_DIFFER });
+  });
+
+  it("내가 누르지 않은 「다음 판」을 누른 것으로 보인 화면은 실패다", async () => {
+    expect(
+      await audit(viewOf, hostOnly, screens(FIRST, OVER, MINE_FIRST)),
+    ).toMatchObject({ ok: false, seat: null });
   });
 
   const log = [play, next(0), next(ME)];

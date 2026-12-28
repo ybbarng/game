@@ -380,17 +380,32 @@ export class RemoteMatch<
   private pressed: ActionT | null = null;
   /** 새로고침하기 전에 보낸 행동이 기록보다 둘 이상 많았으면, 그때 기록에 있던 내 행동 수 */
   private restoredKept: number | null = null;
+  /** 다시 이어질 때 받은 지금 화면이 마지막 화면보다 앞에서 본 것이면, 그 화면까지의 수 가운데 가장 작은 것 */
+  private shownAgain: number | null = null;
 
   /**
    * 방장이 앞으로 돌아간 적이 있으면 그 자리까지 받은 화면 수와 기록에 든 내 행동 수. `steps`는 그대로 남은 걸음 수
-   * (`HeardSteps.kept`). 돌아간 적이 없으면 null
+   * (`HeardSteps.kept`), `relinked`는 방장과 다시 이어진 적이 있는가. 돌아간 적이 없으면 null
    */
-  keptUpTo(steps: number | null): { screens: number; moves: number } | null {
-    if (steps === null && this.restoredKept === null) return null;
-    // 새로고침하기 전에 받은 화면은 모두 돌아가기 전의 것이라 하나도 세지 않는다.
-    if (steps === null) return { screens: 0, moves: this.restoredKept ?? 0 };
-    const changed = this.steps.findIndex((step) => (step ?? 0) >= steps);
-    const same = changed < 0 ? this.seen.length : changed;
+  keptUpTo(
+    steps: number | null,
+    relinked = false,
+  ): { screens: number; moves: number } | null {
+    // 누가 「다음 판」을 눌렀는지는 걸음에 없어, 돌아간 방장이 먼저 누르면 걸음은 그대로고 화면만 앞의 것이다
+    const shown = relinked ? this.shownAgain : null;
+    if (steps === null && shown === null)
+      // 새로고침하기 전에 받은 화면은 모두 돌아가기 전의 것이라 하나도 세지 않는다.
+      return this.restoredKept === null
+        ? null
+        : { screens: 0, moves: this.restoredKept };
+    const changed =
+      steps === null
+        ? -1
+        : this.steps.findIndex((step) => (step ?? 0) >= steps);
+    const same = Math.min(
+      changed < 0 ? this.seen.length : changed,
+      shown ?? Number.POSITIVE_INFINITY,
+    );
     return {
       screens: this.restoredKept === null ? same : 0,
       moves: Math.min(
@@ -411,6 +426,8 @@ export class RemoteMatch<
       const at = this.seen.lastIndexOf(text);
       const fewer = this.mine !== null && this.mine < this.mostMine;
       if (at < 0 && fewer) this.strayed = true;
+      if (at >= 0 && at < this.seen.length - 1)
+        this.shownAgain = Math.min(at + 1, this.shownAgain ?? at + 1);
       this.repeated.clear();
       this.replayed = at < 0 || this.strayed ? null : at;
       return this.replayed === null;
@@ -2947,7 +2964,8 @@ export class GuestRoom<
     const fairTable = this.kit.fairTable;
     if (!fairTable) return null;
     const { kit, fair } = this;
-    const kept = this.match.keptUpTo(fair.hostSteps.kept);
+    const relinked = !fair.hostSteps.fromOneLink;
+    const kept = this.match.keptUpTo(fair.hostSteps.kept, relinked);
     const context = this.verifyContext(complete);
     // 게임은 `context`를 열쇠로 어디까지 봤는지 든다(`GameKit.verifyUnsigned`). 다시 볼 때는 새것이어야 처음부터 센다.
     const newGame = () =>
@@ -2968,7 +2986,7 @@ export class GuestRoom<
       rejections: this.match.rejections,
       seen: this.match.seenOpened(),
       ...(kept ? { kept } : {}),
-      relinked: !fair.hostSteps.fromOneLink,
+      relinked,
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
       watchedFrom:
         this.firstRound === null

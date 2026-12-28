@@ -375,6 +375,36 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
     expect(played().match.keptUpTo(null)).toBeNull();
   });
 
+  describe("걸음은 그대로인데 지금 화면이 앞에서 본 것이다", () => {
+    const wentBack = () => {
+      const { match, back } = played();
+      back("나", 1);
+      return match;
+    };
+
+    it("다시 이어진 방장이면 그 화면까지만 센다", () => {
+      expect(wentBack().keptUpTo(null, true)).toEqual({ screens: 2, moves: 1 });
+    });
+
+    it("더 앞으로 돌아간 걸음이 있으면 그쪽을 따른다", () => {
+      const { match, receive } = open();
+      receive("나", 1, false, 1);
+      receive("다", 2, false, 2);
+      receive("나", 1, true, 2);
+      expect(match.keptUpTo(1, true)).toEqual({ screens: 1, moves: 0 });
+    });
+
+    it("끊긴 적 없는 방장이면 돌아간 것으로 보지 않는다", () => {
+      expect(wentBack().keptUpTo(null, false)).toBeNull();
+    });
+  });
+
+  it("다시 이어진 방장의 지금 화면이 마지막에 본 것이면 돌아가지 않았다", () => {
+    const { match, back } = played();
+    back("다", 2);
+    expect(match.keptUpTo(null, true)).toBeNull();
+  });
+
   /** 걸음 0·1·3의 화면을 받고 2의 화면은 놓쳤다. 걸음 1에서 내 첫 행동이 기록에 들었다 */
   function missedOne() {
     const { match, receive } = open();
