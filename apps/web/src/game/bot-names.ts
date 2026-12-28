@@ -27,14 +27,14 @@ export function botName(names: readonly string[], index: number): string {
   const used = new Set(own);
   let name = own[index - 1] ?? "";
   // 앞 컴퓨터가 「컴퓨터 n」을 쓰면 그 이름도 피한다.
-  for (let i = 1; !name; i++) {
+  for (let i = 1; !name && i <= index; i++) {
     if (own[i - 1]) continue;
     const first = DEFAULT_BOT_NAMES[i - 1];
     const given = first && !used.has(first) ? first : freeBotName(used, i);
     used.add(given);
     if (i === index) name = given;
   }
-  return name;
+  return name || `컴퓨터 ${index}`;
 }
 
 /**
