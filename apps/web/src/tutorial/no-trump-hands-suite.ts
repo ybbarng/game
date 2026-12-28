@@ -60,6 +60,7 @@ export const HAND_SITUATION: Record<BidHandId, NoTrumpSituation> = {
   flat: NO_TRUMP_SITUATIONS.flatHigh,
   flatFour: NEARBY.flatSome,
   long: NO_TRUMP_SITUATIONS.longBack,
+  longOne: NO_TRUMP_SITUATIONS.longAlone,
   alone: NO_TRUMP_SITUATIONS.friendLong,
 };
 
