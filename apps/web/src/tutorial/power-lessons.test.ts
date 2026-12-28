@@ -524,22 +524,19 @@ describe("두 갈래 비교 기록", () => {
     },
   );
 
-  it("나머지 자리는 뚜렷하지 않고, 글도 어느 쪽이 낫다고 하지 않는다. 차이가 작다는 말은 0.35장이 안 될 때만 쓴다", () => {
-    const small = POWER_IDS.filter((id) => !CLEAR.some(([c]) => c === id));
-    expect(small).toEqual([
+  it("나머지 자리는 뚜렷하지 않고, 글도 그렇게 말한다", () => {
+    const unclear = POWER_IDS.filter((id) => !CLEAR.some(([c]) => c === id));
+    expect(unclear).toEqual([
       "callUnknownJoker",
       "pullMighty",
       "friendMightyPoor",
       "dropFriendJoker",
     ]);
-    for (const id of small) {
+    for (const id of unclear) {
       expect(clearLead(A.pairs[id], B.pairs[id]), id).toBeNull();
       const text = id === "friendMightyPoor" ? "friendMighty" : id;
-      const isSmall = Math.abs(pairStats(both(id)).diff) < 0.35;
       expect(POWER_MEASURED[text as keyof typeof POWER_MEASURED]).toMatch(
-        isSmall
-          ? /차이가 작았어요\.$/
-          : /어느 쪽이 나은지 뚜렷하지 않았어요\.$/,
+        /어느 쪽이 나은지 뚜렷하지 않았어요\.$/,
       );
     }
   });
@@ -565,7 +562,7 @@ describe("두 갈래 비교 기록", () => {
     expect(text).toContain("절반이 넘는 판이 둘째 턴이었어요.");
     // 재기의 갈래는 「나온 점수 카드 두 장 이상」과 「한 장 이하」다
     expect(POWER_MEASURED.friendMighty).toContain(
-      "한 장 이하면 차이가 작았어요.",
+      "한 장 이하면 어느 쪽이 나은지 뚜렷하지 않았어요.",
     );
     expect(text).toContain("같은 판에서 카드 한 장만 다르게 내고");
     expect(text).toContain("상대편에게 그 무늬가 마이티 한 장만 남았다면");
