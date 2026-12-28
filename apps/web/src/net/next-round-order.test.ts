@@ -11,6 +11,7 @@ import { resultOf } from "./fold-start-fixture";
 import type { GuestRoom } from "./guest-room";
 import type { HostRoom } from "./host-room";
 import { verdictIn } from "./trick-room-fixture";
+import { hostSwallows } from "./unopened-round-fixture";
 
 const TWO = seededTable("민화투", 1, {
   kit: minhwatuRoomKit as never,
@@ -41,10 +42,16 @@ it("방장이 돌아와 「다음 판」을 먼저 눌러도 게임은 이어지
 
   const load = room.store.load;
   room.store.load = () => beforePress;
+  // 다시 이어진 참가자 기기는 앞서 누른 것을 다시 보낸다. 방장이 먼저 누를 때까지 늦게 닿게 한다
+  const guestPress = hostSwallows(guest as never, "continue");
   const host = await room.reloadHost();
   room.store.load = load;
   closeWhenDone(host);
+  await until(() => host.lobby().seats[1]?.connected === true);
+  await until(() => guestPress.count() === 1);
   press(host);
+  await until(() => host.match?.actionLog().at(-1)?.seat === 0);
+  guestPress.release();
   await until(() => host.match?.actionLog().at(-1)?.seat === 1);
   await settleDevices(host, room.guests);
 
