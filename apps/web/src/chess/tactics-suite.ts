@@ -162,10 +162,12 @@ export function tacticSuite(
           p.solution,
           p.line,
           p.more ?? null,
+          !!p.picked,
         ]);
         const recorded = rows.map(([id]) => {
           const c = MATERIAL_CHECKED.cases.find((x) => x.id === id);
-          return [id, c?.fen, c?.solution, c?.line, c?.more];
+          const picked = !!c && "picked" in c;
+          return [id, c?.fen, c?.solution, c?.line, c?.more, picked];
         });
         expect(recorded).toEqual(now);
       });

@@ -25,6 +25,8 @@ import {
 } from "@game/chess-engine";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { lineMore } from "./tactic-gain";
+import type { LineMore, MainLine } from "./tactics";
 
 /** 처음 읽는 판 수와, 의심스러울 때 다시 읽는 판 수 */
 export const DEEP_NODES = { first: 3_000_000, again: 25_000_000 } as const;
@@ -49,13 +51,13 @@ export interface DeepRead extends MoveRead {
   start: number;
   /** 정답 말고 `OTHER_MATE_MOVES` 수 안에 메이트하는 첫 수들 */
   mates: string[];
-  /** 정답 다음의 해설 수순까지 읽은 값(깊은 읽기로 다시 고른 문제만) */
-  after?: AfterRead;
+  /** 해설이 보이는 정답 다음의 백 수마다 읽은 값(`shownMoves` 차례) */
+  shown?: ShownRead[];
 }
 
-/** 정답과 해설의 받기까지 둔 판에서, 해설의 다음 수(`answer`)와 가장 좋은 다른 수. 해설대로 두면 손해가 아닌지 본다 */
-export interface AfterRead extends MoveRead {
-  /** 읽은 받기와 다음 수 */
+/** 해설의 수순대로 둔 판에서, 해설의 백 수(`answer`)와 가장 좋은 다른 수. 해설대로 두면 손해가 아닌지 본다 */
+export interface ShownRead extends MoveRead {
+  /** 정답 뒤부터 읽은 백 수까지의 수순 */
   line: string[];
 }
 
@@ -148,19 +150,42 @@ export const doubtful = (r: DeepRead) =>
 
 /**
  * 깊은 읽기로 다시 고른 문제: 늘 2천5백만 판까지 읽고, 고르는 기준(`deepProblems`)까지 지킨다. 바꾼 문제는 `puzzles.ts`에서 `no`로
- * 새 번호를 받으므로, 묶음 안 차례와 번호가 다른 문제가 이것이다
+ * 새 번호를 받으므로, `no`가 적힌 문제가 이것이다
  */
 export const DEEP_SELECTED: readonly string[] = CHESS_PUZZLE_SETS.flatMap((s) =>
-  s.puzzles.flatMap((p, i) =>
-    p.kind === "tactic" && p.id !== `${p.tactic}-${i + 1}` ? [p.id] : [],
+  s.puzzles.flatMap((p) =>
+    p.kind === "tactic" && p.no !== undefined ? [p.id] : [],
   ),
 );
 
-/** 읽을 문제. `line`은 해설의 주된 수순(정답 뒤 흑의 받기와 백의 다음 수) */
+/** 읽을 문제. `line`은 해설의 주된 수순(정답 뒤 흑의 받기와 백의 다음 수), `more`는 그 뒤와 다른 받기 */
 export interface DeepTarget {
   fen: string;
   solution: string;
   line: readonly string[];
+  more?: LineMore | undefined;
+}
+
+/**
+ * 해설이 보이는 백의 수마다, 정답 뒤부터 그 수까지의 수순. 주된 수순과 그 뒤 되찾기(`regain`), 다른 받기(`others`), 정답 칸을
+ * 되잡았을 때(`retake`), 흑이 잡지 않는 까닭(`guard`)을 모두 본다. 메이트할 수 있다고만 말하는 받기("#")와, 사이 흑의 수를 정하지
+ * 않는 승급(`promote`)은 읽을 수순이 없어 뺀다
+ */
+export function shownMoves({ line, more }: DeepTarget): string[][] {
+  const main = line.slice(0, 2);
+  const lines: (readonly string[])[] = [
+    [...main, ...(more?.regain ?? [])],
+    ...(more?.others ?? []).filter(([, follow]) => follow !== "#"),
+    more?.retake ?? [],
+    more?.guard ? [...main, ...more.guard] : [],
+  ];
+  const seen = new Map<string, string[]>();
+  for (const moves of lines)
+    for (let i = 1; i < moves.length; i += 2) {
+      const upTo = moves.slice(0, i + 1);
+      seen.set(upTo.join(" "), [...upTo]);
+    }
+  return [...seen.values()];
 }
 
 /** 기보로 적은 수를 찾는다 */
@@ -170,16 +195,34 @@ function moveOf(pos: Position, san: string | undefined): Move {
   return move;
 }
 
-/** 정답과 받기까지 둔 판에서 해설의 다음 수와 가장 좋은 다른 수를 읽는다 */
-export function readAfter(p: DeepTarget, nodes: number): AfterRead {
-  const [reply = "", follow = ""] = p.line;
-  const start = parseFen(p.fen);
-  const answered = applyMove(start, moveOf(start, p.solution));
-  const pos = applyMove(answered, moveOf(answered, reply));
+/** 정답 뒤로 `line`을 둔 판에서, `line`의 마지막 백 수와 가장 좋은 다른 수를 읽는다 */
+export function readShown(
+  p: Pick<DeepTarget, "fen" | "solution">,
+  line: readonly string[],
+  nodes: number,
+): ShownRead {
+  const before: Position[] = [];
+  let pos = parseFen(p.fen);
+  for (const san of [p.solution, ...line.slice(0, -1)]) {
+    before.push(pos);
+    pos = applyMove(pos, moveOf(pos, san));
+  }
   return {
-    line: [reply, follow],
-    ...readMoves(pos, moveOf(pos, follow), nodes, [start, answered]),
+    line: [...line],
+    ...readMoves(pos, moveOf(pos, line.at(-1)), nodes, before),
   };
+}
+
+/** 백 수 하나를 읽는다: 3백만 판, `again`이거나 다른 수가 폰 하나 넘게 낫거나 이기지 못하는 값이면 2천5백만 판 */
+export function shownCheck(
+  p: Pick<DeepTarget, "fen" | "solution">,
+  line: readonly string[],
+  again = false,
+): ShownRead {
+  const first = again ? null : readShown(p, line, DEEP_NODES.first);
+  return first && first.best - first.answer < 100 && first.answer >= 100
+    ? first
+    : readShown(p, line, DEEP_NODES.again);
 }
 
 /** 문제의 첫 수를 읽는다. 다른 첫 수로 되는 짧은 메이트도 찾는다 */
@@ -202,12 +245,13 @@ export function deepCheck(
   return again(first) ? deepRead(p, DEEP_NODES.again) : first;
 }
 
-/** 해설의 다음 수가 문제인 까닭: 가장 좋은 수보다 폰 둘 이상 나쁘거나, 이기던 판이 비기거나 진다 */
-export function afterProblems(r: MoveRead): string[] {
+/** 해설이 보이는 백 수가 문제인 까닭: 가장 좋은 수보다 폰 둘 이상 나쁘거나, 이기던 판이 비기거나 진다 */
+export function shownProblems(r: ShownRead): string[] {
+  const at = r.line.join(" ");
   if (r.best - r.answer >= 200)
-    return [`받기 뒤 해설의 수보다 ${r.other}가 폰 둘 이상 나음`];
+    return [`${at}: 해설의 수보다 ${r.other}가 폰 둘 이상 나음`];
   if (r.answer < 100 && r.best >= 100 && r.best - r.answer >= 50)
-    return [`받기 뒤 ${r.other}로 이기는데 해설의 수는 비기거나 짐`];
+    return [`${at}: ${r.other}로 이기는데 해설의 수는 비기거나 짐`];
   return [];
 }
 
@@ -229,17 +273,19 @@ export function deepProblems(r: DeepRead): string[] {
   if (r.answer < 100) out.push("정답이 비기거나 짐");
   if (r.answer - r.start < 200) out.push("얻은 이득이 곧 사라짐");
   if (r.answer - r.best < 200) out.push(`${r.other}와 차이가 작음`);
-  if (r.after) out.push(...afterProblems(r.after));
+  out.push(...(r.shown ?? []).flatMap(shownProblems));
   return out;
 }
 
 /** 읽은 값을 bench 출력 한 줄로 */
 export const readText = (r: DeepRead) =>
-  `처음 ${r.start} 정답 ${r.answer} 다른 수 ${r.other} ${r.best} 깊이 ${r.depth} 판 ${r.nodes}${
-    r.after
-      ? ` 받기 뒤 해설 ${r.after.answer} 다른 수 ${r.after.other} ${r.after.best} 깊이 ${r.after.depth}`
-      : ""
-  }`;
+  `처음 ${r.start} 정답 ${r.answer} 다른 수 ${r.other} ${r.best} 깊이 ${r.depth} 판 ${r.nodes}${(
+    r.shown ?? []
+  )
+    .map(
+      (s) => ` [${s.line.join(" ")} ${s.answer} 다른 수 ${s.other} ${s.best}]`,
+    )
+    .join("")}`;
 
 /** 후보를 한 번씩만 깊게 읽고 결과를 `say`로 찍는 함수(고르기 bench 둘이 함께 쓴다) */
 export function deepReader(say: (text: string) => void) {
@@ -247,11 +293,16 @@ export function deepReader(say: (text: string) => void) {
   return (c: DeepTarget): DeepRead => {
     const was = reads.get(c.fen);
     if (was) return was;
-    // 처음 읽기에서 걸리면 거기서 버리고, 지키는 후보만 받기 뒤 판까지 더 깊게 읽는다
+    // 처음 읽기에서 걸리면 거기서 버리고, 지키는 후보만 해설의 백 수까지 더 깊게 읽는다
     const passes = (r: DeepRead) => deepProblems(r).length === 0;
     const r = deepCheck(c, passes);
-    if (passes(r)) r.after = readAfter(c, DEEP_NODES.first);
-    if (passes(r)) r.after = readAfter(c, DEEP_NODES.again);
+    const pos = parseFen(c.fen);
+    const more =
+      c.more ??
+      lineMore(pos, moveOf(pos, c.solution), c.line as unknown as MainLine);
+    const lines = shownMoves({ ...c, more });
+    for (const nodes of [DEEP_NODES.first, DEEP_NODES.again])
+      if (passes(r)) r.shown = lines.map((line) => readShown(c, line, nodes));
     reads.set(c.fen, r);
     say(
       `깊은 읽기 ${c.fen} ${c.solution} ${readText(r)} ${deepProblems(r).join(" | ") || "통과"}`,

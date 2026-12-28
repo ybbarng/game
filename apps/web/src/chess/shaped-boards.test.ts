@@ -47,11 +47,14 @@ type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 /** 모양부터 짓는 판에서 고른 문제(bench `tactics-shaped.strength.ts`, docs/26 6절 「모양부터 짓는 판」) */
 const SHAPED_PUZZLES = [
   "interference-1",
+  "interference-9",
   "clearance-4",
   "clearance-6",
-  "clearance-7",
   "clearance-8",
   "clearance-9",
+  "clearance-10",
+  "clearance-11",
+  "clearance-12",
   "xray-1",
   "xray-2",
   "xray-3",
