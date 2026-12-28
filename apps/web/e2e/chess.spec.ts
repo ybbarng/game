@@ -7,7 +7,12 @@ import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { setSize } from "./set-size";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
-import { closeBracketSplits, everyPixel, overflowingGlue } from "./word-wrap";
+import {
+  closeBracketSplits,
+  everyPixel,
+  openBracketSplits,
+  overflowingGlue,
+} from "./word-wrap";
 
 /** 이름이 `title`인 문제 묶음의 문제 수 */
 const puzzleCount = (title: string) =>
@@ -675,6 +680,19 @@ test(
     await page.screenshot({
       path: info.outputPath("chess-explain-wrap.png"),
     });
+    await page.getByRole("button", { name: "← 목록" }).click();
+
+    // 중간 수 5번: 「·」로 이은 긴 낱말 「퀸(d4)·나이트(g2)는」도 「나이트 / (g2)는」으로 갈리지 않는다
+    await page
+      .getByRole("region", { name: "중간 수" })
+      .getByRole("button", { name: "중간 수 5번" })
+      .click();
+    await tapSquare(page, "e3", false);
+    await tapSquare(page, "e8", false);
+    const named = page.locator("ul", { hasText: "퀸(d4)·나이트(g2)는" });
+    const open = await openBracketSplits(named, everyPixel(160, 420));
+    expect(open.checked, "여는 괄호를 하나도 재지 않았다").toBeGreaterThan(0);
+    expect(open.split).toEqual([]);
   },
 );
 
