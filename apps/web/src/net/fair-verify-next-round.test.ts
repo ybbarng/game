@@ -141,6 +141,18 @@ describe.each(Object.entries(VIEWS))("%s", (_name, viewOf) => {
     ).toEqual({ ok: true, unchecked: SCREENS_DIFFER });
   });
 
+  it("새 판의 화면이 처음부터 다시 와도 이어 견준다", async () => {
+    const longer = [play, next(0), next(ME), { ...play, seat: 0 }];
+    const last = statesOf(longer).at(-1);
+    expect(
+      await audit(
+        viewOf,
+        longer,
+        screens(FIRST, OVER, MINE_FIRST, SECOND, last, MINE_FIRST, SECOND),
+      ),
+    ).toEqual({ ok: true, unchecked: SCREENS_DIFFER });
+  });
+
   it("내가 내지 않고 끝난 판을 지나 잇달아 누른 「다음 판」은 기록에 있는 만큼 남긴다", async () => {
     const round = [{ ...play, seat: 0 }, next(0), next(ME)];
     const longer = [...round, ...round];

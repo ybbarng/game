@@ -706,6 +706,8 @@ export async function verifyFairLog(
       if (at !== null) {
         reordered = true;
         beyond = false;
+        // 새 판의 화면도 처음부터 다시 온다
+        cursor = at;
         where[i] = at;
         continue;
       }
