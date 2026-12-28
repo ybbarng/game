@@ -18,6 +18,7 @@ import { effectFor } from "@/game/effects";
 import { mightyKit } from "@/game/mighty-kit";
 import { mightyResultBanner } from "@/game/result-banner";
 import { botName, useCardTheme, useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { canAct, useGame } from "@/game/store";
 import {
   cardTipText,
@@ -40,13 +41,13 @@ import {
 import { endPanelBox, mightyEndFull } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
+import { playedCardRects, statusTags } from "@/layout/status-tags";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
 import { useChatBubbles } from "@/net/use-chat-bubbles";
-import { ChatBox } from "./ChatBox";
 import { CardArt } from "./card-art/CardArt";
 import {
   collectTo,
@@ -55,7 +56,7 @@ import {
   PLAYING_CARD,
   spreadDelay,
 } from "./card-fx";
-import { FairOverlays, FairStatus, IncidentAlert } from "./FairOverlays";
+import { FairNotices, FairShuffle, FairStatus } from "./FairOverlays";
 import { BAR_BUTTON } from "./GameSettingsMenu";
 import { GoalText } from "./GoalText";
 import { useHandControls } from "./hand-controls";
@@ -79,6 +80,7 @@ import { SettingsMenu } from "./SettingsMenu";
 import { SuitText } from "./SuitText";
 import { SAFE_STAGE } from "./safe-area";
 import { TableBar } from "./TableBar";
+import { TableChat } from "./TableChat";
 import { Term, TermProvider } from "./TermHint";
 import { MissionOverlay, type MissionProps } from "./tutorial/MissionOverlay";
 import { RichText } from "./tutorial/RichText";
@@ -94,7 +96,8 @@ function waitingText(
   view: PlayerView,
   seatName: (s: number) => string,
 ): string | null {
-  if (view.turn === null || view.turn === view.seat) return null;
+  if (view.turn === null || view.turn === NO_TURN || view.turn === view.seat)
+    return null;
   const who = seatName(view.turn);
   switch (view.phase) {
     case "election":
@@ -182,7 +185,7 @@ export function GameTable({
   const recentChat = useChatBubbles();
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [leadChoice, setLeadChoice] = useState<{
+  const [choosing, setLeadChoice] = useState<{
     card: Card;
     kind: "jokerSuit" | "jokerCall";
   } | null>(null);
@@ -285,6 +288,8 @@ export function GameTable({
   const acting = canAct({ queue, view, shownTrick, dealing });
   const decision: Decision | null = acting ? view.decision : null;
   const playable = decision?.kind === "play" ? new Set(decision.cards) : null;
+  // 낼 수 없게 되면(판이 멈추거나 방장이 나감) 고르던 창도 닫는다
+  const leadChoice = playable ? choosing : null;
   const exchanging = decision?.kind === "exchange";
   // 튜토리얼 실전에서는 컴퓨터가 같은 자리라면 낼 카드·버릴 카드를 알려 준다.
   const hintAction =
@@ -406,6 +411,9 @@ export function GameTable({
 
   // 다른 사람 손패는 자리 판 뒤에 뒷면으로 펼쳐 둔다. 마주 앉아 보므로 그 사람의 왼쪽 끝이 내 쪽에서는 오른쪽 끝이다.
   const fanCard = layout ? fanCardSize(layout) : { w: 0, h: 0 };
+  const tags = layout
+    ? statusTags(layout, playedCardRects(layout))
+    : { full: true, places: [] };
   const fanSlot = (seat: number, index: number, count: number) =>
     layout
       ? fanSlotOf(layout, offsetOf(seat), index, count, fanCard)
@@ -640,7 +648,7 @@ export function GameTable({
                 </>
               }
               count={
-                shuffling && !dealing && !incident ? (
+                shuffling && !dealing && !incident?.halted ? (
                   <FairStatus shuffling={shuffling} />
                 ) : (
                   <span className="opacity-80">
@@ -821,6 +829,8 @@ export function GameTable({
                   leader={view.phase === "play" && trick?.leader === seat}
                   dead={view.dead.includes(seat)}
                   offline={offlineSeats.includes(seat)}
+                  tagPlace={tags.places[seatLayout.offset] ?? "above"}
+                  shortTag={!tags.full}
                   waiting={fair}
                   ended={view.phase === "gameOver"}
                   accused={incident?.seat === seat}
@@ -1180,20 +1190,14 @@ export function GameTable({
               </div>
             )}
 
-            {network && chatOpen && (
-              <div className="absolute top-14 right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-felt-dark/95 p-3 shadow-2xl backdrop-blur">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-semibold text-sm">채팅</span>
-                  <button
-                    type="button"
-                    onClick={() => setChatOpen(false)}
-                    className="rounded bg-white/10 px-2 text-xs"
-                  >
-                    닫기
-                  </button>
-                </div>
-                <ChatBox mySeat={view.seat} />
-              </div>
+            {network && (
+              <TableChat
+                mySeat={view.seat}
+                top={56}
+                tone="bg-felt-dark/95"
+                reconnecting={reconnecting}
+                hostLeft={hostLeft}
+              />
             )}
             {showSettings && (
               <SettingsMenu
@@ -1240,28 +1244,15 @@ export function GameTable({
               />
             )}
 
-            <FairOverlays
+            <FairShuffle
               incident={incident}
               shuffling={dealing ? null : shuffling}
-              fair={fair && !hostLeft}
-              offlineNames={
-                view.phase === "gameOver"
-                  ? []
-                  : offlineSeats.map((s) => seatName(s))
-              }
-              endGame={endGame}
-              endVote={endVote}
-              voteEnd={voteEnd}
-              mySeat={view.seat}
-              whoName={(seat) =>
-                seat === view.seat ? "내 자리" : seatName(seat)
-              }
               center={tableCenter}
               card={layout.trick.card}
               deckCount={deckFor(rules).length}
             />
             <TableOnlineAlerts
-              top={layout.hud.y + layout.hud.h + 6}
+              top={layout.hud.y + layout.hud.h + 4}
               // 게임이 끝나면 손패 자리까지 온 결과 상자의 단추를 가리지 않게 여기에 둔다
               notice={view.phase === "gameOver" ? notice : null}
               invalid={invalid}
@@ -1269,11 +1260,23 @@ export function GameTable({
               hostLeft={hostLeft}
               onExit={onExit}
             >
-              <IncidentAlert
+              <FairNotices
                 incident={incident}
+                shuffling={dealing ? null : shuffling}
+                fair={fair && !hostLeft}
+                offlineNames={
+                  view.phase === "gameOver"
+                    ? []
+                    : offlineSeats.map((s) => seatName(s))
+                }
+                endGame={endGame}
+                endVote={endVote}
+                voteEnd={voteEnd}
+                mySeat={view.seat}
                 whoName={(seat) =>
                   seat === view.seat ? "내 자리" : seatName(seat)
                 }
+                onExit={view.phase === "gameOver" || hostLeft ? null : onExit}
               />
             </TableOnlineAlerts>
 
@@ -1296,7 +1299,7 @@ export function GameTable({
             <div role="status">
               {notice && view.phase !== "gameOver" && (
                 <div
-                  className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
+                  className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black px-4 py-1.5 text-center text-sm shadow"
                   style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
                 >
                   <RichText text={notice} />

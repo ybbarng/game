@@ -6,7 +6,7 @@
 import { shownMoney } from "@/game/shown-money";
 import { cardLabel, goalName } from "@/game/terms";
 import { MIGHTY_VERDICT_STEPS } from "@/game/verdict-steps";
-import { copula, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, pastCopula, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { signed } from "@/lib/signed";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { REVIEW_PAGE_LINK } from "@/review/lesson-links";
@@ -170,7 +170,7 @@ function meaningStep(scene: ReviewScene<PlayMove>): Step {
   return quiz(
     { concept: "sign", scene },
     {
-      question: `해설에 「이 수(${name})는 평균 ${money(mean)}」이라고 나왔어요. **무슨 뜻일까요?**`,
+      question: `해설에 ${ra(`「이 수(${name})는 평균 ${money(mean)}」`)}고 나왔어요. **무슨 뜻일까요?**`,
       options: [
         `이 판이 끝나면 내 돈이 평균 ${size} 줄어든다는 뜻`,
         `이 턴에 지면 돈을 평균 ${size} 낸다는 뜻`,
@@ -190,7 +190,7 @@ function gradeLine(move: ReviewMove): string {
   const says = copula(`**${gradeName(gap)}**`);
   if (gap === 0)
     return `${named(chosen)}보다 평균이 큰 것이 없어요. 차이가 0이라 ${says}.`;
-  return `가장 좋은 ${wa(named(bestOf(move)))} 내가 고른 ${named(chosen)}의 차이는 ${copula(`${gap}`)}. ${GRADE_RANGE[gradeIndex(gap)]}이라 ${says}.`;
+  return `가장 좋은 ${wa(named(bestOf(move)))} 내가 고른 ${named(chosen)}의 차이는 ${copula(`${gap}`)}. ${ra(`${GRADE_RANGE[gradeIndex(gap)]}`)} ${says}.`;
 }
 
 function gapStep(scene: ReviewScene<PlayMove>): Step {
@@ -240,7 +240,7 @@ function bidStep(scene: ReviewScene<BidMove>): Step {
 
 /** 그 판이 내게 어떻게 끝났는지 */
 export const endLine = ({ won, side, money: paid }: RoundScene["end"]) =>
-  `이 판은 ${won ? "여당이 공약을 지켰고" : "여당이 공약을 지키지 못했고"}, 나는 ${side}이라 ${
+  `이 판은 ${won ? "여당이 공약을 지켰고" : "여당이 공약을 지키지 못했고"}, 나는 ${ra(side)} ${
     paid > 0
       ? `돈 ${obj(`${paid}`)} 받았어요.`
       : `돈 ${obj(`${-paid}`)} 냈어요.`
@@ -394,7 +394,7 @@ function buildSteps(): Step[] {
       title: "평가는 가장 좋은 수와의 차이",
       body: [
         "**가장 좋은 수의 평균 돈에서 내가 고른 수의 평균 돈을 빼요.** 그 차이가 작을수록 좋은 수예요.",
-        `「평균 돈 읽기」의 표에서 내가 낸 카드는 ${named(chosen)}, 가장 좋은 수는 ${named(best)}였어요. ${amount(best[1])}에서 ${obj(amount(chosen[1]))} 빼면 ${copula(`${gapOf(shown)}`)}. ${GRADE_RANGE[gradeIndex(gapOf(shown))]}이라 ${copula(gradeName(gapOf(shown)))}.`,
+        `「평균 돈 읽기」의 표에서 내가 낸 카드는 ${named(chosen)}, 가장 좋은 수는 ${pastCopula(named(best))}. ${amount(best[1])}에서 ${obj(amount(chosen[1]))} 빼면 ${copula(`${gapOf(shown)}`)}. ${ra(`${GRADE_RANGE[gradeIndex(gapOf(shown))]}`)} ${copula(gradeName(gapOf(shown)))}.`,
         "**내 평균이 +인지 −인지는 평가와 상관없어요.** 이미 불리한 판에서는 무엇을 내도 −예요. 그 가운데 가장 좋은 카드를 냈으면 좋은 수예요.",
         "해설에 나오는 돈은 소수를 반올림한 값이에요. 그래서 차이가 경계에 걸리면, 직접 뺀 값과 평가가 한 칸 다를 수 있어요.",
       ],
@@ -459,7 +459,7 @@ function buildSteps(): Step[] {
       body: [
         "해설의 평균 돈은 추측으로 셈한 값이에요. 끝까지 둬 볼 때는 모두가 컴퓨터의 가운데 단계인 「중수」처럼 둔다고 봐요. 정답이라고 증명한 것은 아니에요.",
         `**남의 패를 다시 추측하면 평균 돈도 달라져요.** 이 표는 같은 수를 두 번 셈한 것이에요. 처음에는 ${subj(bestOf(AGAIN_SCENE.move)[0])} 가장 좋았는데, 다시 추측하니 ${subj(bestOf({ ...AGAIN_SCENE.move, values: AGAIN_SCENE.again })[0])} 가장 좋아요. 두 번 모두 세 카드의 차이는 ${FINE}보다 작아요. 이렇게 **평균 돈이 비슷한 카드끼리는 어느 쪽을 골라도 비슷하다고 봐요.**`,
-        `**차이가 큰 나쁜 수는 다시 추측해도 거의 늘 더 좋은 카드가 있어요.** 가장 낮은 단계인 「입문」 컴퓨터가 둔 판에서 차이가 ${SLIP} 이상 ${BID_AGAIN} 미만인 수 60개를 다섯 번씩 다시 추측했더니, 300번 가운데 295번이 그랬어요. 다만 평가의 이름은 절반쯤 바뀌었어요.`,
+        `**차이가 큰 나쁜 수는 다시 추측해도 거의 늘 더 좋은 카드가 있어요.** 가장 낮은 단계인 「입문」 컴퓨터가 둔 판에서 차이가 ${SLIP} 이상 ${BID_AGAIN} 미만인 수 60개를 골랐어요. 다섯 번씩, 모두 300번 다시 추측했더니 295번은 여전히 더 좋은 카드가 있었어요. 다만 평가의 이름은 절반쯤 바뀌었어요.`,
         `공약 단계는 덜 믿을 만해요. 같은 차이에서 여전히 다른 쪽이 나았던 것은 셋 가운데 둘쯤이었어요. 차이가 ${BID_AGAIN} 이상이면 열에 아홉이었어요.`,
       ],
       table: {

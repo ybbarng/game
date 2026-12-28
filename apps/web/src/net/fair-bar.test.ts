@@ -1,3 +1,4 @@
+import { UNDONE_DIFFERS } from "@game/fair-play";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useChat } from "./chat";
@@ -10,12 +11,76 @@ it("다른 참가자가 알린 부정의 까닭은 그 사람의 말로 읽히�
       seat: 0,
       reason: "방장이 내가 하지 않은 행동으로 판이 끝난다고 했어요.",
       own: false,
+      halted: false,
     },
     ["민준", "지호"],
   );
   expect(useChat.getState().messages.at(-1)?.text).toBe(
     "지호의 알림 — 민준: 「방장이 내가 하지 않은 행동으로 판이 끝난다고 했어요.」 (내 기기 확인과 따로 봐요)",
   );
+});
+
+it.each([
+  ["이 게임을 멈춘", false, true],
+  ["앞 게임을 멈춘", true, false],
+])("%s 참가자가 있다고 화면에 알리는가", (_name, past, shown) => {
+  useFairBar.getState().reset();
+  reportIncident(
+    {
+      reporter: 1,
+      seat: null,
+      reason: UNDONE_DIFFERS,
+      own: false,
+      halted: false,
+      past,
+    },
+    ["민준", "지호"],
+  );
+  expect(useFairBar.getState().stoppedElsewhere).toBe(shown);
+});
+
+describe("판을 멈췄는지", () => {
+  const MINE =
+    "방장이 내 행동은 받으면서 확인 요청에는 두 번 이어 답하지 않았어요. 외침을 빼거나 늦췄는지 확인할 수 없어요.";
+  const HOSTS = "섞기 증명이 맞지 않아요.";
+  const mine = (halted: boolean) =>
+    reportIncident(
+      { reporter: 1, seat: null, reason: MINE, own: true, halted },
+      [],
+    );
+  const hosts = () =>
+    reportIncident(
+      { reporter: 0, seat: 2, reason: HOSTS, own: false, halted: true },
+      [],
+    );
+  const shown = () => {
+    const { incident } = useFairBar.getState();
+    return [incident?.reason, incident?.halted];
+  };
+  beforeEach(() => useFairBar.getState().reset());
+
+  it("판을 멈추지 않은 알림은 까닭만 남긴다", () => {
+    mine(false);
+    expect(shown()).toEqual([MINE, false]);
+  });
+
+  it("판을 멈추지 않은 까닭을 보이던 중 방장이 멈추면, 멈춘 까닭으로 바꾼다", () => {
+    mine(false);
+    hosts();
+    expect(shown()).toEqual([HOSTS, true]);
+  });
+
+  it("멈춘 뒤에 멈추지 않은 알림이 와도 멈춘 까닭을 그대로 둔다", () => {
+    hosts();
+    mine(false);
+    expect(shown()).toEqual([HOSTS, true]);
+  });
+
+  it("방장이 멈춘 뒤 내 기기도 찾아 멈추면, 내 기기가 확인한 까닭으로 바꾼다", () => {
+    hosts();
+    mine(true);
+    expect(shown()).toEqual([MINE, true]);
+  });
 });
 
 describe("한 판 더를 준비할 때 앞 게임의 문제", () => {
@@ -54,7 +119,12 @@ describe("한 판 더를 준비할 때 앞 게임의 문제", () => {
   });
 
   it("앞 게임으로 되돌려도 새 게임에서 본 알림은 남는다", () => {
-    const incident = { seat: 1, reason: "섞기 증명이 맞지 않아요.", own: true };
+    const incident = {
+      seat: 1,
+      reason: "섞기 증명이 맞지 않아요.",
+      own: true,
+      halted: true,
+    };
     const back = startNext(null);
     useFairBar.setState({ incident });
     back();

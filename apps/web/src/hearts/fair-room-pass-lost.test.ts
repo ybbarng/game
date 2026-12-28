@@ -5,6 +5,7 @@ import { heartsNormalBot } from "@game/hearts-ai";
 import type { PlayerView } from "@game/hearts-engine";
 import { describe, expect, it } from "vitest";
 
+import type { LocalMatchOptions } from "@/game/local-match";
 import { closeWhenDone } from "@/net/close-when-done";
 import { type FairSaved, GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
@@ -20,6 +21,11 @@ interface Seat {
     submit(action: never): unknown;
   } | null;
 }
+
+type LocalOptions = Pick<
+  LocalMatchOptions<never, never, never, never, never, never>,
+  "waits"
+>;
 
 const viewOf = (room: Seat) => room.match?.current() as PlayerView | undefined;
 /** 넘길 석 장을 고른다 */
@@ -145,6 +151,9 @@ describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤�
     );
     net.disconnect("g1");
     await until(() => host.lobby().seats[2]?.connected === false);
+    // 예전 화면인 방장은 끊긴 사람을 기다리지 않고 마지막 넘기기를 넣는다
+    const { options } = host.match as unknown as { options: LocalOptions };
+    delete options.waits;
     pass(host as never);
     if (passes) {
       pass(from);

@@ -468,6 +468,7 @@ export function YutGame({
         <SideTray
           view={view}
           name={name}
+          offline={offlineSeats.filter((seat) => seat !== me)}
           // 끝난 게임에는 차례가 없다(차례 표시를 남기지 않는다).
           turnSide={allDone ? -1 : sideOf(view.rules, view.turn)}
         />

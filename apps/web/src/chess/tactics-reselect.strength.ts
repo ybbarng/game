@@ -12,6 +12,7 @@ import { legalMoves, moveToSan, parseFen } from "@game/chess-engine";
 import { describe, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { deepReader, pickDeep } from "./tactic-deep-suite";
 import { cleanProblems } from "./tactic-gain";
 import type { Tactic } from "./tactics";
 import {
@@ -72,7 +73,7 @@ const USED: Partial<
     boards: 30_000,
   },
   discovered: {
-    replaced: ["discovered-2", "discovered-4", "discovered-6"],
+    replaced: ["discovered-2", "discovered-8", "discovered-6"],
     seeds: seedsFrom(101, 7),
     boards: 30_000,
     last: 26_624,
@@ -91,7 +92,7 @@ const USED: Partial<
   // 사이에 끼우기: interference-4(Nf7+)는 2026-12-13 첫 실행(씨앗 101~160)에서 고른 판이다. 그 범위의 깔끔한 후보는 그것 하나뿐이라,
   // interference-1은 모양부터 짓는 판(bench `tactics-shaped.strength.ts`)에서 다시 골랐다(2026-12-14)
   intermezzo: {
-    replaced: ["intermezzo-2", "intermezzo-4"],
+    replaced: ["intermezzo-9", "intermezzo-4"],
     seeds: seedsFrom(101, 10),
     boards: 30_000,
   },
@@ -109,6 +110,33 @@ const USED: Partial<
     allow: "공짜로 잡힘|전술과 상관없는 기물",
   },
 };
+
+/**
+ * 깊은 읽기(`tactic-deep-suite.ts`)에 걸려 다시 고른 문제(2026-12-27, `DEEP=1`로 돌린다). 고른 후보마다 깊게 읽어, 걸리면 빼고
+ * 다시 고른다. 위 `USED`가 고른 옛 discovered-4·intermezzo-2도 여기서 바뀌었다. 바꾼 문제는 새 번호를 받으므로(`puzzles.ts`
+ * `no`) 두 목록의 `replaced`에는 지금 번호를 적는다
+ */
+const DEEP_USED: typeof USED = {
+  discovered: {
+    replaced: ["discovered-8"],
+    seeds: seedsFrom(201, 5),
+    boards: 30_000,
+  },
+  overload: {
+    replaced: ["overload-9"],
+    seeds: seedsFrom(201, 10),
+    boards: 100_000,
+  },
+  // intermezzo-9는 씨앗 201~205에서 먼저 골랐다. 그때 함께 고른 판이 받기 뒤 읽기에 걸려, 씨앗을 늘려 10번을 다시 골랐다
+  intermezzo: {
+    replaced: ["intermezzo-10"],
+    seeds: seedsFrom(201, 14),
+    boards: 30_000,
+  },
+};
+const DEEP = process.env.DEEP === "1";
+
+const readDeep = deepReader(progress);
 
 /** 깔끔한 판 기준에서 걸린 흠의 수(0이면 깔끔한 판) */
 function flawCount(c: TacticCandidate): number {
@@ -138,9 +166,9 @@ function asCandidate(
 describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
   it("전술마다 후보를 모아 바꿀 문제를 고른다", () => {
     const tactics = (process.env.SELECT_TACTICS?.split(",") ??
-      Object.keys(USED)) as Tactic[];
+      Object.keys(DEEP ? DEEP_USED : USED)) as Tactic[];
     for (const t of tactics) {
-      const used = USED[t];
+      const used = (DEEP ? DEEP_USED : USED)[t];
       const replaced = process.env.SELECT_REPLACE
         ? process.env.SELECT_REPLACE.split(",")
         : (used?.replaced ?? []);
@@ -201,12 +229,10 @@ describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
       const limits = [...new Set(flaws.values())].sort((a, b) => a - b);
       let r = replaceSome(kept, [], replaced.length, allFens);
       for (const limit of limits) {
-        r = replaceSome(
-          kept,
-          all.filter((c) => (flaws.get(c.fen) ?? 0) <= limit),
-          replaced.length,
-          allFens,
-        );
+        const cands = all.filter((c) => (flaws.get(c.fen) ?? 0) <= limit);
+        const pick = (left: readonly TacticCandidate[]) =>
+          replaceSome(kept, left, replaced.length, allFens);
+        r = (DEEP ? pickDeep(cands, pick, readDeep) : null) ?? pick(cands);
         if (r.cases.length === replaced.length) break;
       }
       console.log(

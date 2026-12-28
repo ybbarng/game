@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadAuditHistory } from "@/net/audit-history";
+import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { HostRoom } from "@/net/host-room";
 import { roomRandom } from "@/net/room-random-fixture";
 import { MemoryNetwork } from "@/net/transport";
@@ -45,6 +46,7 @@ async function until(condition: () => boolean, what: string): Promise<void> {
     if (Date.now() - start > 50_000)
       throw new Error(`기다리다 시간이 지났다: ${what}`);
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await act(cryptoIdle);
   }
 }
 

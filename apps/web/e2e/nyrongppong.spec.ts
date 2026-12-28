@@ -1,6 +1,7 @@
 import { NYRONGPPONG_CARD_IDS } from "../src/hwatu/learn/ids";
 import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
 import { CLOCK_START, pauseClock } from "./cube";
+import { expectFixedDeal, fixDeal } from "./fixed-deal";
 import { expectEndBoxFitsPhone } from "./hwatu-end";
 import {
   expect,
@@ -10,6 +11,7 @@ import {
   ready,
   test,
 } from "./test";
+import { expectDragPlays, firstCard } from "./touch-hand";
 
 /*
  * 나이롱뽕 화면 시험(docs/30 8절). 혼자 하기는 `?seed=`로 패를 정한다.
@@ -63,8 +65,7 @@ async function actionable(page: Page): Promise<boolean> {
 /**
  * 내가 할 일을 하나 한다: 뽕은 부르고, 스톱·약·다음 판은 누르고, 버릴 차례면 첫 카드를 버린다.
  * 휴대폰은 한 번 겨누고 다시 눌러 버린다. `toStop`이면 뽕한 뒤(손패가 다섯 장보다 적다)에는 점수가 가장 높은 마지막 카드를
- * 버려 스톱으로 끝낸다. 씨앗이 없는 온라인 판은 늘 첫 카드만 버리면 뽕한 뒤 더미가 바닥날 때까지 가서, 길이가 운에 따라 크게
- * 달라진다(엔진으로 2,000판: 누르는 횟수의 99%가 74번 안 → 31번 안)
+ * 버려 스톱으로 끝낸다(온라인 판)
  */
 async function actOnce(
   page: Page,
@@ -175,6 +176,19 @@ test.beforeEach(async ({ page }) => {
       localStorage.removeItem("nyrongppong-save");
     }
   });
+});
+
+test("나이롱뽕: 손패를 손가락으로 위로 끌어 놓으면 버린다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/nyrongppong?seed=4");
+  await page.getByRole("button", { name: /나홀로 나이롱뽕/ }).click();
+  await playUntil(page, true, async () =>
+    /버릴 카드/.test(await statusText(page)),
+  );
+  const cards = hand(page).getByRole("button");
+  await expectDragPlays(page, await firstCard(hand(page), cards));
 });
 
 test("나이롱뽕: 목록에서 들어가 정해진 패로 컴퓨터와 끝까지 하고, 새로고침 뒤 이어한다", async ({
@@ -306,6 +320,8 @@ test(
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     // 데스크톱에서만 돌린다
+    // 누가 선이든 일고여덟 번 만에 뽕과 스톱을 지나 끝나는 패다(무작위 패는 마흔 번을 넘기도 한다)
+    await fixDeal(context, 1_013_904_223);
     const host = await context.newPage();
     const guest = await context.newPage();
     const errors: string[] = [];
@@ -330,6 +346,7 @@ test(
     await host.getByRole("button", { name: "시작하기" }).click();
     await expect(hand(guest)).toBeVisible();
     await expect(hand(host)).toBeVisible();
+    for (const p of [host, guest]) await expectFixedDeal(p);
     // 설정 단추가 한 줄 글 막대 안에 있어도 규칙 글은 상자 안에서 줄이 바뀐다
     await guest.getByRole("button", { name: "설정", exact: true }).click();
     const rules = guest.locator("[data-rule-list] > p");
@@ -345,16 +362,22 @@ test(
       (await gameOver(host)()) && (await gameOver(guest)());
     // 상한은 멈춘 시험을 잡는 안전장치다
     const until = Date.now() + 60_000;
+    const did = new Set<string>();
     while (!(await over())) {
       if (Date.now() > until) throw new Error("게임이 끝나지 않았다");
       let acted = false;
       for (const p of [host, guest])
         if (await actionable(p)) {
+          for (const name of ["뽕!", "스톱"])
+            if (await p.getByRole("button", { name, exact: true }).isVisible())
+              did.add(name);
           await actOnce(p, false, true);
           acted = true;
         }
       if (!acted) await stepOnline(host, guest);
     }
+    // 정한 패가 고른 까닭대로 뽕과 스톱을 지났다
+    expect([...did]).toEqual(["뽕!", "스톱"]);
     await host.clock.resume();
     await expect(status(guest)).toContainText("게임 끝");
     await guest.screenshot({ path: info.outputPath("nyrongppong-online.png") });
@@ -364,7 +387,7 @@ test(
     await expect(guest.getByText(/\[검증\] 나 — 문제없음/)).toBeVisible({
       timeout: 10_000,
     });
-    await expectEndBoxFitsPhone(guest, info);
+    await expectEndBoxFitsPhone(guest, info, { scoreTable: true });
     expect(errors).toEqual([]);
   },
 );

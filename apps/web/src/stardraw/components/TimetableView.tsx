@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 
 import type { LedgerStatus } from "../local-ledger";
+import { overdueDraw } from "../overdue";
 import { roundShort } from "../round-label";
 import type { Services } from "../services";
 import {
@@ -32,6 +33,7 @@ const STATE_LABEL: Record<TimetableState, string | null> = {
   open: "예측 접수 중",
   closed: "마감",
   observing: "관측 중",
+  late: "늦어지는 중",
 };
 
 /** 회차 길이를 사람 말로: 3600 → "1시간", 1200 → "20분" */
@@ -68,6 +70,7 @@ export function TimetableView({
     status.round,
     observing,
     live,
+    overdueDraw(schedule, status),
   );
   const reduce = useReducedMotion();
   const shown = compact ? table.rows.slice(0, compact.rows) : table.rows;
@@ -230,7 +233,8 @@ function TimeBar({
   const deadline = at(row.deadline);
   const closes = at(row.closesAt);
   const observe = at(row.observeAt);
-  const inside = now >= row.opensAt;
+  // 앞 회차 관측이 늦어지면 접수 시각이 지나도 아직 열리지 않았다
+  const inside = row.state !== "upcoming";
   const progress = Math.min(100, Math.max(0, at(now)));
   const moving = !reduce && { transition: "left 1s linear, width 1s linear" };
   return (

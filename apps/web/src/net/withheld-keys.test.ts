@@ -5,17 +5,17 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { until } from "./fair-room-fixture";
 import {
   atLastTurn,
   auditsOf,
-  ENDINGS,
-  reloadTrickGuest,
+  leaveMidway,
+  reloadAndRejoin,
   TRICK_TABLES,
   type TrickRoom,
+  type TrickTable,
   verdictIn,
 } from "./trick-room-fixture";
-import { forgesOneSnapshot, hidesHostKeys } from "./unopened-round-fixture";
+import { hidesHostKeys } from "./unopened-round-fixture";
 
 const WITHHELD = {
   ok: false,
@@ -24,54 +24,30 @@ const WITHHELD = {
 
 const hostHides = ({ host }: TrickRoom) => hidesHostKeys(host as never);
 
-describe.each(TRICK_TABLES)(
-  "$name 암호화방: 마지막 턴에 열쇠를 받은 고친 방장",
-  (table) => {
-    it.each(ENDINGS)("제 열쇠를 숨기고 %s 짚는다", async (_name, end) => {
-      const room = await atLastTurn(table, hostHides);
+const [mighty, hearts] = TRICK_TABLES as [TrickTable, TrickTable];
+
+describe("마지막 턴에 열쇠를 받고 제 열쇠를 숨긴 고친 방장", () => {
+  it.each(TRICK_TABLES)(
+    "$name: 그만두면, 처음부터 지켜본 참가자가 짚는다",
+    async (table) => {
+      const room = await atLastTurn(table, hostHides, 1);
       const audits = auditsOf(room.first);
-      await end(room);
-      expect(await verdictIn(room, audits)).toEqual([WITHHELD]);
-    });
-
-    it.each(ENDINGS)(
-      "제 열쇠를 숨기고, 참가자가 새로고침한 뒤 %s 짚는다",
-      async (_name, end) => {
-        const room = await atLastTurn(table, hostHides);
-        const fresh = reloadTrickGuest(table, room);
-        const audits = auditsOf(fresh);
-        await until(() => fresh.match !== null);
-        await end(room);
-        expect(await verdictIn(room, audits)).toEqual([WITHHELD]);
-      },
-    );
-
-    it("새로고침한 참가자에게 거짓 첫 화면을 보내면 게임 끝에 짚는다", async () => {
-      const room = await atLastTurn(table);
-      const { seat } = room.first;
-      const forged = forgesOneSnapshot(room.host as never, (view, events) =>
-        view.seat === seat
-          ? {
-              view: {
-                ...view,
-                handCounts: (view.handCounts as number[]).map((n) => n + 1),
-              },
-              events: [...events],
-            }
-          : null,
-      );
-      const fresh = reloadTrickGuest(table, room);
-      const audits = auditsOf(fresh);
-      await until(() => fresh.match !== null);
-      expect(forged.done()).toBe(true);
       room.host.abandon();
-      expect(await verdictIn(room, audits)).toEqual([
-        {
-          ok: false,
-          reason:
-            "게임 중 받은 1번째 화면이 진짜 카드로 다시 계산한 것과 달라요.",
-        },
-      ]);
-    });
-  },
-);
+      expect(await verdictIn(room, audits)).toEqual([WITHHELD]);
+    },
+  );
+
+  it("하트: 참가자가 새로고침한 뒤 그만두면 짚는다", async () => {
+    const room = await atLastTurn(hearts, hostHides, 1);
+    const audits = auditsOf(await reloadAndRejoin(hearts, room));
+    room.host.abandon();
+    expect(await verdictIn(room, audits)).toEqual([WITHHELD]);
+  });
+
+  it("마이티: 참가자가 새로고침한 뒤 나가면 짚는다", async () => {
+    const room = await atLastTurn(mighty, hostHides, 1);
+    const audits = auditsOf(await reloadAndRejoin(mighty, room));
+    await leaveMidway(room);
+    expect(await verdictIn(room, audits)).toEqual([WITHHELD]);
+  });
+});

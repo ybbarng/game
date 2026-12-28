@@ -29,6 +29,7 @@ import { type KeptPaper, loadKept } from "../kept-paper";
 import type { RoundCheck } from "../ledger";
 import type { LedgerStatus } from "../local-ledger";
 import { myRecords, newestRecord, recordKeys } from "../my-records";
+import { overdueDraw, overdueHeadline, overdueNext } from "../overdue";
 import { passkeyProblem } from "../passkey-env";
 import { qualMarks } from "../qual-judge";
 import { ensureRegistered } from "../registrar";
@@ -65,7 +66,14 @@ import {
 } from "./parts";
 import { Receipt } from "./Receipt";
 import { ReceiptPrint } from "./ReceiptPrint";
-import { liveDrawRound, liveOver, RoomView, roomOpen } from "./RoomView";
+import {
+  liveDrawRound,
+  liveOver,
+  ROOM_HOLD_MS,
+  RoomView,
+  roomClosesAt,
+  roomOpen,
+} from "./RoomView";
 import { SkyBoard } from "./SkyBoard";
 import { useReducedMotion } from "./StageOverlay";
 import { MenuItem, type NavTarget, TabBar, useWideScreen } from "./StardrawNav";
@@ -1290,7 +1298,13 @@ export function RoundCard({
         <span
           aria-hidden="true"
           className="sd-live-dot"
-          data-live={state === "observing" ? "entered" : state}
+          data-live={
+            state === "observing"
+              ? "entered"
+              : state === "overdue"
+                ? "drawing"
+                : state
+          }
         />
         {text.headline}
       </span>
@@ -1298,12 +1312,14 @@ export function RoundCard({
         창구 말 한 줄(상태 × 내 예측 여부, 2026-10-31 사용자). 예측함·마감 카드는 모두 「관측지로 가기」로 이끈다.
         관측 시각이 지나면 셀 것이 없어 큰 시계 대신 관측 중이라고 말한다(docs/36 11-67)
       */}
-      <p
-        className="-mt-2 break-keep text-sm text-white/70"
-        data-round-note={text.noteKey}
-      >
-        {text.note}
-      </p>
+      {text.note && (
+        <p
+          className="-mt-2 break-keep text-sm text-white/70"
+          data-round-note={text.noteKey}
+        >
+          {text.note}
+        </p>
+      )}
       {countdown && (
         <div className="flex flex-col items-center gap-0.5">
           <span className="text-sm text-white/60">{countdown.label}</span>
@@ -1370,7 +1386,9 @@ export function RoundCard({
           <PlaceLabel place="room">관측지로 가기</PlaceLabel>
         </button>
       )}
-      <span className="text-white/50 text-xs tabular-nums">{text.foot}</span>
+      {text.foot && (
+        <span className="text-white/50 text-xs tabular-nums">{text.foot}</span>
+      )}
     </section>
   );
 }
@@ -1593,17 +1611,12 @@ function ShareTicket({
   );
 }
 
-function DrawFor({
-  services,
-  status,
-  round,
-  mine,
-  seen,
-  onEnter,
-  onSkip,
-  onHome,
-  guide,
-}: {
+/** 회차마다 새로 시작한다: 앞 회차를 다 본 것이 다음 회차로 넘어가지 않게(docs/36 11-82) */
+export function DrawFor(props: DrawForProps) {
+  return <DrawRound key={props.round} {...props} />;
+}
+
+interface DrawForProps {
   services: Services;
   status: LedgerStatus;
   round: number;
@@ -1620,7 +1633,19 @@ function DrawFor({
   onSkip: (() => Promise<void>) | null;
   /** 메뉴 줄이 없는 휴대폰: 머리 줄 왼쪽 「홈」(이 화면의 하나뿐인 출구). PC는 위쪽 메뉴 줄이 있어 넘기지 않는다 */
   onHome?: (() => void) | undefined;
-}) {
+}
+
+function DrawRound({
+  services,
+  status,
+  round,
+  mine,
+  seen,
+  onEnter,
+  onSkip,
+  onHome,
+  guide,
+}: DrawForProps) {
   const record = services.ledger.record(round);
   const [replays, setReplays] = useState(0);
   /** 이 화면에서 결과를 기다리다 들어온 추첨(실시간)이면 건너뛰기를 두지 않는다 */
@@ -1633,12 +1658,20 @@ function DrawFor({
   // 관측지로 들어가 언덕에 오를 수 있다(2026-11-02 사용자). 그때 방에 있던 사람·대화 표가 있는 사람은 그대로 방에 남는다
   const wasInRoom = useRef(false);
   const [watched, setWatched] = useState(seen);
-  const showRoom =
-    roomOpen(services, round, status.now) &&
-    (wasInRoom.current ||
+  /** 화면을 열 때 이미 본 회차였는지. 아니면 `watched`는 방금 이 화면에서 끝까지 봤다는 뜻이다 */
+  const [seenBefore] = useState(seen);
+  /** 관측지에서 늦게 온 기록의 연출을 보는 중이면 다 보는 때(서버 ms, docs/36 11-81) */
+  const lateShow = useRef(0);
+  const nowMs = status.now * 1000;
+  /** 관측지에 있던 사람에게 닫혔다고 알리는 때: 닫히는 때, 늦은 연출을 보는 중이면 다 본 때 */
+  const leaveAt = Math.max(roomClosesAt(services, round), lateShow.current);
+  const showRoom = roomOpen(services, round, status.now)
+    ? wasInRoom.current ||
       watched ||
-      !liveOver(services, round, record, status.now * 1000) ||
-      savedPass(round) !== null);
+      !liveOver(services, round, record, nowMs) ||
+      savedPass(round) !== null
+    : // 알림의 초읽기가 접수처로 옮길 때까지 둔다. 기록이 아직이면 옮기지 않고 관측을 기다리는 화면으로 잇는다
+      wasInRoom.current && Boolean(record) && nowMs < leaveAt + ROOM_HOLD_MS;
   wasInRoom.current = showRoom;
   // 추첨 연출을 보다 당겨져 새로고침되지 않게. 회차 방은 오래 머무는 곳이라 당겨서 새로고침이 된다
   // (새로 고쳐도 서버 시각에 맞춰 그 자리로 돌아온다)
@@ -1647,7 +1680,6 @@ function DrawFor({
     // 방 머리 줄(「홈」)과 언덕 머리의 사람 수는 방 화면이 그린다
     return (
       <RoomView
-        key={round}
         guide={guide}
         services={services}
         round={round}
@@ -1655,6 +1687,10 @@ function DrawFor({
         ticket={mine.find((m) => m.ticket.round === round)?.ticket}
         onEnter={onEnter}
         onHome={onHome}
+        onLateShow={(until) => {
+          lateShow.current = until;
+        }}
+        justWatched={watched && !seenBefore}
       />
     );
   }
@@ -1706,7 +1742,7 @@ function DrawFor({
  * 표시)과 추첨까지 남은 시간. 장부를 매초 다시 읽으므로 결과가 들어오는 순간 DrawFor가 추첨 연출로 바꾼다.
  * 추첨 시각이 지났는데 아직 결과가 없으면(드랜드 값을 받는 중) 그렇게 알린다
  */
-function DrawWait({
+export function DrawWait({
   services,
   status,
   round,
@@ -1726,6 +1762,8 @@ function DrawWait({
     drandRoundForClose(roundTimes(schedule, round).closesAt),
   );
   const left = drawAt - status.now;
+  const behind = overdueDraw(schedule, status);
+  const overdue = behind && behind.round <= round ? behind : null;
   return (
     <section
       aria-label={`${roundTitle(schedule, round)} 관측`}
@@ -1753,7 +1791,8 @@ function DrawWait({
       />
       {/* 남은 시간은 1초마다 바뀌어 알리지 않고, 관측이 다가온 것만 알린다 */}
       <div className="flex flex-col items-center gap-0.5">
-        {left > 0 && (
+        {/* 앞 회차 관측이 늦어지면 이 회차도 제시각에 관측하지 못한다 */}
+        {left > 0 && !overdue && (
           <>
             <span className="text-sm text-white/60">관측까지</span>
             <span className="font-bold font-mono text-5xl text-amber-100 tabular-nums tracking-tight">
@@ -1765,8 +1804,23 @@ function DrawWait({
           </>
         )}
         <LiveBox>
-          {left <= 0 && (
-            <span className="break-keep text-white/75">곧 별이 빛납니다.</span>
+          {overdue ? (
+            <div className="flex flex-col gap-1 text-center">
+              <p className="font-semibold text-amber-100">
+                {overdueHeadline(schedule, overdue, true)}.
+              </p>
+              {overdue.late && (
+                <p className="text-sm text-white/75">
+                  {overdueNext(schedule, overdue, true)}
+                </p>
+              )}
+            </div>
+          ) : (
+            left <= 0 && (
+              <span className="break-keep text-white/75">
+                곧 별이 빛납니다.
+              </span>
+            )
           )}
         </LiveBox>
       </div>

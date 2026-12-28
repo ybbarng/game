@@ -38,6 +38,7 @@ import {
   type OpenShuffle,
   type PassRoute,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import {
   checkHeartsReplay,
   HEARTS_DECK,
@@ -63,6 +64,7 @@ import { judgePass, type PassVerdict } from "./pass-check";
 import type { PartySnapshot } from "./protocol";
 import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
+import { type KeptHeard, UndoneWatch } from "./undone-watch";
 
 /*
  * 하트 멘탈 포커 진행(마이티의 coordinator·host-table·guest-seat에 해당).
@@ -81,6 +83,9 @@ export interface HeartsPublic {
 export interface HeartsScreen extends ScreenAt<Phase> {
   direction: PassDirection;
 }
+
+/** 판 하나에서 카드 몇 장만 연 화면을 남기는 수. 새로고침하지 않은 방에서 재 보니 하나였고, 새로고침할 때마다 하나까지 는다 */
+export const PASS_RELEASES = 20;
 
 const WRONG_DIRECTION = "방장이 카드를 넘기는 방향을 규칙과 다르게 알렸어요.";
 const PASSED_OTHERS = "방장이 내가 넘긴 카드를 다르게 알렸어요.";
@@ -129,8 +134,8 @@ export class HeartsCoordinator {
   private trickIndex = 0;
   private broken = false;
   private pending: { seat: number; card: Card }[] = [];
-  /** 이 기기가 넘겨받기를 기다리는 자리 수 */
-  private awaitingHandover = 0;
+  /** 이 기기에게 카드를 넘겼고 아직 열어 주지 않은 기기 */
+  private awaitingHandover: number[] = [];
 
   constructor(options: {
     rules: HeartsRules;
@@ -224,6 +229,9 @@ export class HeartsCoordinator {
           break;
       }
     }
+    // 첫 턴이 끝났으면 모두 카드를 냈다: 넘긴 카드도 받는 사람이 열었다
+    const playing = screen?.roundNumber === this.deal && screen.trickIndex > 0;
+    if (this.trickIndex > 0 || playing) this.keyWait?.stuckOnPass(false);
   }
 
   /** 열쇠를 내게 하는 사건이 방장 화면에도 나타났나. 화면이 다음 판이면 이 판은 끝났다 */
@@ -259,9 +267,11 @@ export class HeartsCoordinator {
   /** 덜 온 열쇠를 기다리면 화면에 알린다(참가자 자리가 넣는다) */
   keyWait?: KeyWait;
 
-  /** 참가자: 마지막 턴에서 열쇠를 기다리는 기기 */
+  /** 참가자: 넘겨받은 카드나 마지막 턴에서 열쇠를 기다리는 기기 */
   waitingFor(): number[] {
-    if (this.halted || !this.lastTurnBlocked()) return [];
+    if (this.halted) return [];
+    if (this.awaitingHandover.length > 0) return this.awaitingHandover;
+    if (!this.lastTurnBlocked()) return [];
     return lackingPlays(
       this.device,
       this.deal,
@@ -280,7 +290,7 @@ export class HeartsCoordinator {
     this.trickIndex = 0;
     this.broken = false;
     this.lastTurn = false;
-    this.awaitingHandover = 0;
+    this.awaitingHandover = [];
     const owners = new Map<number, number>();
     heartsTokenDeal().owners.forEach((seat, slot) => {
       owners.set(slot, this.deviceOf(seat));
@@ -314,18 +324,16 @@ export class HeartsCoordinator {
       this.device.handover(this.deal, slots, to);
     }
     // 다른 기기 자리가 내 기기 자리에게 넘긴 카드는 열쇠를 받을 때까지 기다린다.
-    this.awaitingHandover = 0;
-    for (let seat = 0; seat < 4; seat++) {
-      const from = this.deviceOf(seat);
-      const to = this.deviceOf(passTarget(seat, direction));
-      if (to === me && from !== me) this.awaitingHandover += 1;
-    }
+    const from = [0, 1, 2, 3]
+      .filter((seat) => this.deviceOf(passTarget(seat, direction)) === me)
+      .map((seat) => this.deviceOf(seat));
+    this.awaitingHandover = [...new Set(from)].filter((d) => d !== me);
     this.updateBusy();
   }
 
   /** 넘겨받은 카드를 다 열면 부른다(방장·참가자가 화면을 확인해 알린다) */
   handoverDone(): void {
-    this.awaitingHandover = 0;
+    this.awaitingHandover = [];
     this.updateBusy();
   }
 
@@ -382,6 +390,7 @@ export class HeartsCoordinator {
     if (this.revealedDeals.has(deal)) return;
     if (!this.onRelease(deal, true)) return;
     this.revealedDeals.add(deal);
+    this.keyWait?.stuckOnPass(false);
     this.device.revealAll(deal);
   }
 
@@ -420,6 +429,7 @@ export class HeartsCoordinator {
   /** 게임이 끝났다(그만두기 포함): 더 열 카드를 기다리지 않는다. 섞는 중에 끝나면 섞는 중 표시가 결과를 가린다 */
   private gameOver(): void {
     this.over = true;
+    this.keyWait?.stuckOnPass(false);
     this.updateBusy();
   }
 
@@ -439,7 +449,7 @@ export class HeartsCoordinator {
       (seat) => this.deviceOf(seat) === me,
     ).length;
     if (mine.size < expected && this.trickIndex === 0) return "deal";
-    return this.awaitingHandover > 0 ? "wait" : null;
+    return this.awaitingHandover.length > 0 ? "wait" : null;
   }
 
   /** 판 하나의 실제 패 */
@@ -801,8 +811,8 @@ export class HeartsHostTable {
     return { ok: true, action };
   }
 
-  receive(message: FairWire, from: number): void {
-    this.device.receive(message, from);
+  receive(message: FairWire, from: number, stored = false): void {
+    this.device.receive(message, from, false, stored);
   }
 
   private wake(): void {
@@ -831,6 +841,17 @@ export class HeartsHostTable {
   }
 }
 
+/**
+ * 걸음을 견줄 글자. 넘길 카드는 넷이 함께 고르고, 방장이 새로고침하면 컴퓨터가 고르는 차례가 달라질 수 있어 누가 골랐는지는
+ * 뺀다. 넘긴 카드는 `checkPassed`가 본다
+ */
+const stepText = (events: unknown): string =>
+  JSON.stringify(
+    (events as GameEvent[]).map((e) =>
+      e.type === "passChosen" ? { type: e.type } : e,
+    ),
+  );
+
 /** 참가자 기기 쪽 하트 멘탈 포커 진행 */
 export class HeartsGuestSeat {
   readonly seat: number;
@@ -842,7 +863,8 @@ export class HeartsGuestSeat {
   private readonly queue: { view: PlayerView; events: GameEvent[] }[] = [];
   private last: PlayerView | null = null;
   private readonly logs = new Map<number, HeartsLogged[]>();
-  private steps = 0;
+  readonly hostSteps = new HeardSteps(stepText);
+  private readonly watch: UndoneWatch;
   private readonly verified = new Set<number>();
   /** 방장 화면을 믿고 낸 열쇠 */
   readonly releases: KeyReleases;
@@ -873,10 +895,16 @@ export class HeartsGuestSeat {
       restore?: Record<number, PartySnapshot>;
       /** 새로고침 전에 탭에 다 남기지 못했다 */
       saveLost?: boolean;
+      /** 새로고침 전에 방장에게 들은 것(`keptHeard`) */
+      heard?: KeptHeard;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
       released?: readonly KeyRelease[];
+      /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`) */
+      sealed?: boolean;
       /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
       onRelease?: () => void;
+      /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+      hostLink?: () => string | null;
       /** 다른 기기의 열쇠가 덜 와 멈췄다: 방장에게 놓친 것을 다시 청한다 */
       onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -888,8 +916,11 @@ export class HeartsGuestSeat {
     this.seat = options.seat;
     this.rules = options.rules;
     this.guests = new Set(options.guestSeats);
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    // 판마다 넘길 때 한 번 몇 장만 연다(정직한 방에서 한 판에 하나였다)
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      PASS_RELEASES,
     );
     this.device = new FairDevice({
       id: options.seat,
@@ -898,6 +929,9 @@ export class HeartsGuestSeat {
       sendTo: (m, device) => options.sendTo(m, device),
       passedTo: heartsPassRoute(this.rules, (seat) => this.deviceOf(seat)),
       clock: options.clock ?? realClock,
+      sealed: options.sealed ?? false,
+      hostLink: options.hostLink,
+      saveLost: options.saveLost,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -910,6 +944,13 @@ export class HeartsGuestSeat {
       onRelease: (deal, all) => this.releases.add(deal, all),
       checkPass: (deal, told, to) => this.checkPass(deal, told, to),
     });
+    this.watch = new UndoneWatch({
+      steps: this.hostSteps,
+      device: this.device,
+      incident: (incident) => this.coordinator.incident(incident),
+      hostLink: options.hostLink,
+      heard: options.heard,
+    });
     this.keyWait = new KeyWait({
       clock: options.clock ?? realClock,
       missing: () => this.coordinator.waitingFor(),
@@ -917,7 +958,10 @@ export class HeartsGuestSeat {
     });
     this.coordinator.keyWait = this.keyWait;
     this.device.on("keys", () => this.keyWait.check());
-    this.device.on("cards", () => this.flush());
+    this.device.on("cards", () => {
+      this.flush();
+      this.keyWait.check();
+    });
     this.coordinator.onOpened((deal) => {
       const real = this.coordinator.roundDeal(deal);
       if (real) this.deals.set(deal, real);
@@ -971,14 +1015,18 @@ export class HeartsGuestSeat {
     to: number,
   ): PassVerdict {
     const { owners } = heartsTokenDeal();
+    const notes = this.device.passNotes(deal);
     const verdict = judgePass({
       told,
       count: this.rules.passCount,
       dealtToMe: (slot) => owners[slot] === this.seat,
       to,
-      notes: this.device.passNotes(deal),
+      notes,
       saveLost: this.options.saveLost ?? false,
     });
+    // 판이 끝나 모두 열린 화면이면 건넬 것이 없을 뿐이다
+    const unopened = told.some((slot) => slot !== null);
+    this.keyWait.stuckOnPass(verdict === "keep" && unopened && !notes.given);
     if (verdict === "give")
       this.device.noteGiven(
         deal,
@@ -988,10 +1036,16 @@ export class HeartsGuestSeat {
     return verdict;
   }
 
+  /** 새로고침에 대비해 남길 것: 방장에게 들은 것 */
+  get keptHeard(): KeptHeard {
+    return this.watch.kept;
+  }
+
   /** 지난 사건은 게임 끝에 견주지 않으니 바로 따르지 않고, 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`) */
   history(items: readonly { events: GameEvent[]; pub: HeartsPublic }[]): void {
-    this.past.push(...items.slice(this.steps));
-    this.steps = Math.max(this.steps, items.length);
+    this.past.push(...this.hostSteps.past(items));
+    this.watch.checkSteps();
+    this.releases.returned(this.hostSteps);
   }
 
   /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 아직 못 열었으면 null */
@@ -1002,17 +1056,28 @@ export class HeartsGuestSeat {
     );
   }
 
+  /**
+   * 넘기기 사건에는 카드가 없어, 새 연결의 방장이 넘기기 앞에서 다르게 이어 갔는지는 받은 카드로만 안다. 카드가 열려 자리가
+   * 적히지 않은 화면은 보지 않는다
+   */
+  private checkPassed({ roundNumber, received }: PlayerView): void {
+    if (received.length === 0 || received.some((c) => slotOfToken(c) === null))
+      return;
+    this.watch.differs(`passed:${roundNumber}`, received);
+  }
+
   snapshot(view: PlayerView, events: GameEvent[], resync = false): void {
-    const back = this.releases.receive(view);
+    const step = this.hostSteps.shownAt(resync);
+    const repeated = resync || this.hostSteps.repeats(events);
+    this.watch.checkSteps();
+    this.checkPassed(view);
+    const back = this.releases.receive(view, step);
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
     // 방장 기록에는 내 넘길 카드가 없으므로 지금 화면에서 찾는다.
     for (const item of this.past.splice(0))
       this.coordinator.handle(item.events, this.publicOf(view), view);
-    if (!resync) {
-      this.steps++;
-      this.coordinator.handle(events, this.publicOf(view), view);
-    }
+    if (!repeated) this.coordinator.handle(events, this.publicOf(view), view);
     this.queue.push({ view, events: resync ? [] : events });
     if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();
@@ -1033,7 +1098,7 @@ export class HeartsGuestSeat {
           : null);
       if (!real) return;
       this.queue.shift();
-      if (real.phase === "play") this.coordinator.handoverDone();
+      if (real.phase !== "passing") this.coordinator.handoverDone();
       this.options.onSnapshot(real, next.events, opened ? undefined : open);
     }
   }

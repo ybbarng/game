@@ -1,6 +1,7 @@
 import FLOOR from "../src/minhwatu/learn/floor-bench.json" with {
   type: "json",
 };
+import LAST from "../src/minhwatu/learn/last-bench.json" with { type: "json" };
 import ORDER from "../src/minhwatu/learn/order-bench.json" with {
   type: "json",
 };
@@ -10,6 +11,7 @@ import REVIEW from "../src/minhwatu/learn/review-bench.json" with {
 import RECORD from "../src/minhwatu/learn/strategy-bench.json" with {
   type: "json",
 };
+import { atLeastOne } from "./at-least-one";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -20,6 +22,7 @@ import { linesBreakAtSpaces } from "./word-wrap";
  * 마치는지 본다. 정답 화면 자리는 장면 고르기가 기록(strategy-bench.json)에 남긴 `at`이다.
  * 「바닥에 둘 때」는 둘이서·넷이서 장면도 있어, 그림의 먹은 패 줄과 그림 위 인원이 문제마다 맞는지도 본다(기록 floor-bench.json).
  * 고급 판단 「광 먼저냐 약 먼저냐」(learn/order-lessons.ts, 기록 order-bench.json)도 같은 꼴로 끝까지 풀고, 문제마다 풀이 글을 본다.
+ * 「마지막 두 장」(learn/last-lessons.ts, 기록 last-bench.json)은 설명 일곱 뒤 둘이서·셋이서 문제를 끝까지 푼다.
  * 「복기」(learn/review-lessons.ts, 기록 review-bench.json)도 설명 셋 뒤 나쁜 수 찾기 문제를 끝까지 푼다.
  */
 
@@ -44,7 +47,7 @@ async function breaksAtSpaces(locator: Locator, what: string) {
 }
 
 async function allBreakAtSpaces(page: Page, what: string) {
-  for (const [i, p] of (await page.locator("main p").all()).entries())
+  for (const [i, p] of (await atLeastOne(page.locator("main p"))).entries())
     await breaksAtSpaces(p, `${what} ${i + 1}째 문단`);
 }
 
@@ -220,6 +223,61 @@ const SEATS: Record<number, string[]> = {
   3: PILES,
   4: [...PILES, "서연 먹은 패"],
 };
+
+test("민화투 마지막 두 장: 설명 일곱, 문제(인원만큼 먹은 패 줄과 가·나)를 끝까지 풀어 단원을 마친다", async ({
+  page,
+}, info) => {
+  await page.goto("/minhwatu");
+  await page.getByRole("button", { name: /민화투 배우기/ }).click();
+  await page
+    .getByRole("button", { name: /맨 나중에 낼 때 끝까지 쥘 카드를 고른다/ })
+    .click();
+
+  for (const [i, title] of [
+    "끝까지 쥔 카드는 내 것",
+    "먹는 법과 카드 점수",
+    "약과 판 점수",
+    "첫째, 못 본 짝 세기",
+    "둘째, 약 보기",
+    "셋째, 점수 보기",
+    "대개 맞지만 늘 맞지는 않아요",
+  ].entries()) {
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await allBreakAtSpaces(page, `${title} 설명`);
+    await noOverflow(page);
+    await page.screenshot({
+      path: info.outputPath(`last-two-explain-${i + 1}.png`),
+      fullPage: true,
+    });
+    await next(page);
+  }
+
+  for (const [k, p] of LAST.problems.entries()) {
+    const players = p.scene.captured.length;
+    expect(await rowLabels(page)).toEqual([
+      "내 손패",
+      "바닥",
+      ...(SEATS[players] ?? []),
+    ]);
+    await expect(caption(page)).toHaveText(
+      `${PLAYERS_LABEL[players]} · 기본 규칙`,
+    );
+    await page
+      .getByRole("button", { name: TAGS[p.at] as string, exact: true })
+      .click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await noOverflow(page);
+    // 풀이 꼴은 개념마다 하나라, 개념이 처음 나오는 문제에서만 줄을 잰다
+    if (LAST.problems.findIndex((x) => x.concept === p.concept) === k)
+      await allBreakAtSpaces(page, `${k + 1}째 문제 풀이`);
+    await page.screenshot({
+      path: info.outputPath(`last-two-answer-${k + 1}.png`),
+      fullPage: true,
+    });
+    await next(page);
+  }
+  await expect(page.getByText("단원 완료!")).toBeVisible();
+});
 
 test("민화투 바닥에 둘 때: 설명 둘, 문제(인원만큼 먹은 패 줄과 가·나·다)를 끝까지 풀어 단원을 마친다", async ({
   page,

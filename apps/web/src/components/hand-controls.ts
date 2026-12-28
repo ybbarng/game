@@ -35,6 +35,8 @@ export function useHandControls<C extends string = Card>() {
   const state = useRef<HandControlsState<C> | null>(null);
   // 손을 떼기 전까지 카드 단추의 누르기를 대신한다.
   const gesture = useRef<{
+    /** 짚은 손가락. 다른 손가락의 움직임과 떼기는 받지 않는다 */
+    id: number;
     x: number;
     y: number;
     moved: boolean;
@@ -46,6 +48,10 @@ export function useHandControls<C extends string = Card>() {
     /** 지금 들고 있는 카드. 화면이 다시 그려지기 전에 손을 떼도 이 카드를 낸다 */
     held: C | null;
   } | null>(null);
+  /** 끌기를 다른 손가락에 넘겼거나 끄는 동안 더해진 손가락. 떼어도 카드를 누른 것이 아니다 */
+  const idle = useRef(new Set<number>());
+  /** 지금 떼는 손가락이 `idle`이다(떼기를 다 처리할 때까지) */
+  const idleUp = useRef(false);
   const [dragArmed, setDragArmedState] = useState(false);
   const armed = useRef(false);
   const setDragArmed = (next: boolean) => {
@@ -77,9 +83,20 @@ export function useHandControls<C extends string = Card>() {
     onPointerDown: (e: React.PointerEvent) => {
       const s = state.current;
       if (e.pointerType !== "touch" || !s?.canPlay || !s.playable) return;
+      // 화면에 다른 손가락이 없으면(`isPrimary`) 앞의 것은 이미 뗀 것이다
+      if (e.isPrimary) idle.current.clear();
+      // 끄는 동안 더해진 손가락은 받지 않는다
+      else if (gesture.current?.moved) {
+        idle.current.add(e.pointerId);
+        return;
+      }
       const card = cardAt(s, e.clientX, e.clientY);
       if (!card) return;
+      // 짚고만 있던 손가락은 나중에 짚은 손가락에 끌기를 넘긴다
+      if (gesture.current && !e.isPrimary) idle.current.add(gesture.current.id);
+      setDragArmed(false);
       gesture.current = {
+        id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
         moved: false,
@@ -91,7 +108,7 @@ export function useHandControls<C extends string = Card>() {
     onPointerMove: (e: React.PointerEvent) => {
       const g = gesture.current;
       const s = state.current;
-      if (!g || !s) return;
+      if (g?.id !== e.pointerId || !s) return;
       if (!g.moved) {
         if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 10) return;
         g.moved = true;
@@ -117,16 +134,23 @@ export function useHandControls<C extends string = Card>() {
         s.setSelected(under);
       }
     },
-    onPointerUp: () => {
+    /** 카드 단추가 떼기를 받기 전에 본다 */
+    onPointerUpCapture: (e: React.PointerEvent) => {
+      idleUp.current = idle.current.delete(e.pointerId);
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      idleUp.current = false;
       const g = gesture.current;
       const s = state.current;
+      if (g?.id !== e.pointerId) return;
       gesture.current = null;
-      if (!g?.moved) return;
+      if (!g.moved) return;
       const held = g.held ?? s?.selected ?? null;
       if (armed.current && held && s?.playable?.has(held)) s.play(held);
       setDragArmed(false);
     },
-    onPointerCancel: () => {
+    onPointerCancel: (e: React.PointerEvent) => {
+      if (gesture.current?.id !== e.pointerId) return;
       gesture.current = null;
       setDragArmed(false);
     },
@@ -135,8 +159,8 @@ export function useHandControls<C extends string = Card>() {
   return {
     /** 위로 끌어 낼 준비가 됐다(고른 카드를 더 높이 들어 올려 보인다) */
     dragArmed,
-    /** 훑거나 끈 것은 손을 뗄 때 따로 처리하므로 카드 단추의 누르기는 무시한다 */
-    gestureMoved: () => gesture.current?.moved ?? false,
+    /** 훑거나 끈 것은 손을 뗄 때 따로 처리하므로 카드 단추의 누르기는 무시한다. 끌기를 넘긴 손가락을 떼는 것도 같다 */
+    gestureMoved: () => idleUp.current || (gesture.current?.moved ?? false),
     handlers,
     /** 이번 렌더의 손패 상태를 넘긴다 */
     update: (next: HandControlsState<C>) => {

@@ -100,6 +100,7 @@ export function GostopReplay({
             <HwatuCaptured
               ids={state.captured[seat] ?? []}
               width={20}
+              steady
               label={name(seat)}
             />
           </div>

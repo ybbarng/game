@@ -1,6 +1,6 @@
 import { sha384, sha512 } from "@noble/hashes/sha2.js";
 
-import { concat, equalBytes, sha256, toHex } from "./bytes";
+import { concat, equalBytes, fromHex, sha256, toHex } from "./bytes";
 import {
   type Der,
   derChildren,
@@ -278,6 +278,54 @@ export async function verifyTsaProof(
     stamps,
     problems,
   };
+}
+
+/**
+ * 실린 토큰을 하나씩 따로 확인해, 어느 봉인 값에 언제 찍은 것인지 가른다(docs/36 11-78).
+ * 증거가 있었는지를 볼 때 쓴다. 유효 회차의 증명은 모두 맞아야 하는 `verifyTsaProof`로 본다.
+ * 파일이 적은 기관 이름과 시각은 보지 않는다(토큰 안에 있는 것만 본다)
+ * - digests: 견줄 봉인 값(hex). 앞의 것부터 견줘 맞는 첫 값의 시각에 넣는다
+ */
+export async function readTsaTokens(
+  log: unknown,
+  digests: readonly string[],
+  authorities?: readonly TsaAuthority[],
+): Promise<{
+  /** 봉인 값마다 맞는 토큰의 시각(초) */
+  times: number[][];
+  /** 어느 값에도 맞지 않는 토큰이 있다 */
+  wrong: boolean;
+  /** 읽을 수 없는 토큰 칸이 있다 */
+  unreadable: boolean;
+}> {
+  const times: number[][] = digests.map(() => []);
+  const imprints = digests.map((d) => sealImprint(fromHex(d)));
+  let wrong = false;
+  let unreadable = false;
+  const tokens: unknown = (log as TsaProof | null | undefined)?.tokens ?? [];
+  if (!Array.isArray(tokens)) return { times, wrong, unreadable: true };
+  for (const item of tokens) {
+    let token: Uint8Array;
+    try {
+      token = fromBase64(item.token);
+    } catch {
+      unreadable = true;
+      continue;
+    }
+    let matched = false;
+    for (const [i, imprint] of imprints.entries()) {
+      const check = await verifyTimestampToken(token, {
+        imprint,
+        ...(authorities ? { authorities } : {}),
+      });
+      if (!check.ok) continue;
+      times[i]?.push(check.genTime);
+      matched = true;
+      break;
+    }
+    if (!matched) wrong = true;
+  }
+  return { times, wrong, unreadable };
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   yaksOf,
 } from "@game/minhwatu-engine";
 import { useEffect, useState } from "react";
+import { AWAY_LABEL } from "@/components/away-tag";
 import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
@@ -26,7 +27,9 @@ import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
@@ -37,12 +40,20 @@ import {
   useHwatuFlights,
 } from "@/hwatu/card-fx";
 import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
+import {
+  HwatuCapturedButton,
+  HwatuCapturedOpen,
+  type OpenedSeat,
+  useOpenedSeat,
+} from "@/hwatu/components/HwatuCapturedOpen";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
+  HAND_DRAG,
   HwatuCaptured,
   HwatuFloor,
   HwatuPiles,
+  liftedStyle,
 } from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
@@ -62,7 +73,6 @@ import {
   plateInset,
   platePlan,
 } from "@/hwatu/plate-plan";
-import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
   type HwatuLayout,
@@ -177,6 +187,7 @@ function SeatPlate({
   name,
   rect,
   layout,
+  opened,
   mine = false,
 }: {
   view: MinhwatuView;
@@ -184,8 +195,10 @@ function SeatPlate({
   name: string;
   rect: Rect;
   layout: HwatuLayout;
+  opened: OpenedSeat;
   mine?: boolean;
 }) {
+  const offline = useMinhwatu((s) => s.offlineSeats.includes(seat));
   const turn =
     (view.phase === "play" || view.phase === "pick") && view.turn === seat;
   const ids = view.captured[seat] ?? [];
@@ -193,7 +206,10 @@ function SeatPlate({
   const text: PlateText = {
     name,
     dealer: view.dealer === seat,
-    marks: yaksOf(ids, view.rules).map((y) => YAK_NAMES[y.id]),
+    marks: [
+      ...(offline && !mine ? [AWAY_LABEL] : []),
+      ...yaksOf(ids, view.rules).map((y) => YAK_NAMES[y.id]),
+    ],
     count: mine ? undefined : (view.handCounts[seat] ?? 0),
     score: `${points}점`,
   };
@@ -219,6 +235,13 @@ function SeatPlate({
         width={Math.min(layout.captured, plateCardWidth(rect.h, plan))}
         label={name}
         fitWidth={rect.w - plateInset(plan.rows)}
+        pressable
+      />
+      <HwatuCapturedButton
+        seat={seat}
+        name={name}
+        opened={opened}
+        mine={mine}
       />
     </SeatPlateFrame>
   );
@@ -251,7 +274,7 @@ function MyHand({
     <section
       aria-label="내 손패"
       data-flip-zone="hand"
-      className="flex justify-center"
+      className={cn("flex justify-center", enabled && HAND_DRAG)}
     >
       {sortCards(ids).map((id, i) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: 누르기는 안쪽 카드 단추가 받고, 여기서는 마우스 올림(미리 보기)과 누른 도구(터치·마우스)만 본다
@@ -275,7 +298,7 @@ function MyHand({
             selected={selected === id}
             dim={!enabled}
             {...(lifted && selected === id
-              ? { style: { translate: `0 -${Math.round(width * 0.6)}px` } }
+              ? { style: liftedStyle(width) }
               : {})}
             {...(enabled ? { onClick: () => onAct(id, touch) } : {})}
           />
@@ -323,12 +346,15 @@ export function MinhwatuTable({
   const name = useSeatName(view);
   const stage = useStageSize();
   const barMission = useBarMission(mission);
+  /** 먹은 패를 펼쳐 보는 자리 */
+  const started = events.some((e) => e.type === "roundStarted");
+  const opened = useOpenedSeat(received, started);
   /** 터치로 겨눈 카드, 또는 같은 달 둘 중 고르기를 기다리는 카드 */
   const [selected, setSelected] = useState<string | null>(null);
   const [needTarget, setNeedTarget] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
-  const sent = useSentLock(received, notice);
+  const sent = useSentLock(host, received, notice, clearNotice);
   /** 판 끝 결과 띠가 떠 있는 동안은 점수표 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
   const [bannerUp, setBannerUp] = useState(false);
   const controls = useHandControls<string>();
@@ -337,7 +363,7 @@ export function MinhwatuTable({
   const mySeat = view?.seat ?? 0;
   const dealing = useHwatuDealing(
     received,
-    events.some((e) => e.type === "roundStarted"),
+    started,
     hwatuDealMs(minhwatuDealCounts(players)),
   );
   const fx = useHwatuFlights({
@@ -473,8 +499,13 @@ export function MinhwatuTable({
   const gameOver = view.phase === "gameOver";
   const over = view.phase === "roundEnd" || gameOver;
 
+  /** 판이 끝난 화면에서 다음 판으로 갈 수 있다 */
+  const goesOn =
+    view.phase === "roundEnd" && !hostLeft && view.turn !== NO_TURN;
+
   let status: string;
-  if (sent.waiting && (view.phase === "pick" || view.phase === "play"))
+  if (view.turn === NO_TURN && !over) status = "";
+  else if (sent.waiting && (view.phase === "pick" || view.phase === "play"))
     status = "보내는 중…";
   else if (view.phase === "pick")
     status = myPick
@@ -565,7 +596,7 @@ export function MinhwatuTable({
   );
   const endButtons = (
     <div className="flex flex-wrap justify-center gap-2">
-      {view.phase === "roundEnd" && !view.continued[me] && !hostLeft && (
+      {goesOn && !view.continued[me] && (
         <button
           type="button"
           onClick={() => submit({ type: "continue" })}
@@ -574,7 +605,7 @@ export function MinhwatuTable({
           다음 판
         </button>
       )}
-      {view.phase === "roundEnd" && view.continued[me] && !hostLeft && (
+      {goesOn && view.continued[me] && (
         <span className="py-2 text-sm text-white/70">
           다른 사람을 기다리는 중…
         </span>
@@ -600,6 +631,8 @@ export function MinhwatuTable({
         mission={barMission.bar}
         online={online}
         mySeat={me}
+        reconnecting={reconnecting}
+        hostLeft={hostLeft}
         settings={
           <BoardSettingsButton
             useStore={useMinhwatuSettings}
@@ -653,9 +686,19 @@ export function MinhwatuTable({
             name={name(seat)}
             rect={rect}
             layout={layout}
+            opened={opened}
           />
         ) : null;
       })}
+      <HwatuCapturedOpen
+        opened={opened}
+        seats={[...others, me]}
+        captured={view.captured}
+        name={name}
+        layout={layout}
+        piCount="cards"
+        asking={myPick || (myPlay && needTarget)}
+      />
 
       <HwatuBoard
         rect={center}
@@ -742,8 +785,8 @@ export function MinhwatuTable({
       )}
 
       {online && (
-        <HwatuOnlineNotes rect={center}>
-          <FairBar me={me} over={gameOver || !!hostLeft} />
+        <HwatuOnlineNotes hud={hud}>
+          <FairBar me={me} over={gameOver || !!hostLeft} onExit={onExit} />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}
@@ -755,6 +798,7 @@ export function MinhwatuTable({
         name="나"
         rect={layout.myPlate}
         layout={layout}
+        opened={opened}
         mine
       />
 

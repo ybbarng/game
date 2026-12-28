@@ -526,6 +526,7 @@ export function withLatency(
       : {}),
     onSendFailed: (handler) => inner.onSendFailed?.(handler),
     cut: (peerId) => inner.cut?.(peerId),
+    ...(inner.ownPrint !== undefined ? { ownPrint: inner.ownPrint } : {}),
     ...(inner.fingerprints
       ? {
           fingerprints: (peer: string) =>

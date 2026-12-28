@@ -3,6 +3,7 @@
  * 화면이 멈춰 게임의 결과도 남지 않는다. 게임의 끝을 정하는 `seed`·`audit`은 버리지 않고 읽지 못한 것을 실패로 알린다
  * (`GuestRoom.checkSeed`·`finishAudit`)
  */
+import { isPrint } from "./transport";
 
 type Shape = (value: unknown) => boolean;
 
@@ -59,6 +60,7 @@ const LOBBY = object({
       name: isKeptText,
       kind: isKeptText,
       peerId: maybe(isKeptText),
+      print: maybe(isPrint),
     }),
   ),
   endVote: maybe(object({ votes: listOf(object({ seat: isSeat })) })),

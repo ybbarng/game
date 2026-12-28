@@ -55,6 +55,7 @@ test(
     // 봉투는 숨 쉬듯 둥실거려 멈추지 않는다(멈출 때까지 기다리지 않고 누른다)
     await envelope.click({ force: true });
     const letter = page.locator("[data-letter]");
+    await fastForwardUntil(page, () => letter.isVisible());
     await expect(letter).toContainText(
       "가장 잘 예측하는 우주인을 찾고 있습니다.",
     );

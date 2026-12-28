@@ -31,11 +31,14 @@ import {
   type GroupName,
   type OpenShuffle,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import {
-  isStepPromise,
+  hostChanged,
+  isUndone,
   type KeyRelease,
   KeyReleases,
+  readStepPromise,
   type StepPromise,
 } from "./key-release";
 import { KeyWait } from "./key-wait";
@@ -43,6 +46,7 @@ import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
 import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
+import { askKey, type KeptHeard, UndoneWatch } from "./undone-watch";
 
 /*
  * 참가자 기기 쪽 멘탈 포커 진행.
@@ -51,6 +55,9 @@ import type { SeededTestRandom } from "./test-random";
  * - 방장의 물음(죽이기·프렌드)에 답한다. 물음이 진짜 판 흐름에 맞는지 확인한다(방장이 남의 카드를 떠보지 못하게).
  * - 마지막 턴에 모든 카드가 열리면 행동 기록을 받아 판 전체를 직접 다시 계산한다(검증은 부르는 쪽).
  */
+
+const killed = (events: readonly GameEvent[], card: Card): boolean =>
+  events.some((e) => e.type === "killAttempt" && e.card === card);
 
 export interface GuestSeatOptions {
   rules: RuleSet;
@@ -70,10 +77,16 @@ export interface GuestSeatOptions {
   onVerify: (deal: number, log: FairLogged[]) => void;
   /** 새로고침 전에 남겨 둔 열쇠 */
   restore?: Record<number, PartySnapshot>;
+  /** 새로고침 전에 탭에 다 남기지 못했다 */
+  saveLost?: boolean;
+  /** 새로고침 전에 방장에게 들은 것(`FairGuestSeat.keptHeard`) */
+  heard?: KeptHeard;
   /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
   released?: readonly KeyRelease[];
   /** 새로고침 전에 답해 준 물음(`FairGuestSeat.toldQueries`) */
   told?: readonly ToldQuery[];
+  /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`) */
+  sealed?: boolean;
   /** 방장 화면을 믿고 열쇠를 내거나 물음에 답하기 직전: 새로고침에 대비해 남긴다 */
   onRelease?: () => void;
   /** 다른 기기의 열쇠가 덜 와 멈췄다: 방장에게 놓친 것을 다시 청한다 */
@@ -118,6 +131,24 @@ export interface ToldQuery {
   at: number;
   by: StepPromise | null;
   host: string | null;
+  /** 새 연결의 방장이 이 걸음 앞에서 이어 갔다(`AnsweredQuery.undone`) */
+  undone?: true;
+}
+
+/** 기록 한 자리에서 답하는 물음 수. 정직한 방장은 한 번 묻고, 끊겼다 이어질 때만 다시 묻는다 */
+const TOLD_AT_ONCE = 20;
+/**
+ * 물음과 거기 딸린 방장의 약속을 합친 크기(JSON 글자 수). 가장 긴 것은 조커를 내며 조커콜을 부른 걸음의 프렌드 물음으로, 번호를
+ * 모두 다섯 자리로 잡아도 154자다
+ */
+export const MAX_QUERY_CHARS = 300;
+
+/**
+ * 판 하나에서 카드 몇 장만 연 화면을 남기는 수. 새로고침하지 않은 방에서 재 보니 2마는 21~25개였고, 많아야 27개다. 다른
+ * 마이티는 하나였다. 새로고침할 때마다 하나까지 는다
+ */
+function someLimit(players: number): number {
+  return players === 2 ? 40 : 20;
 }
 
 export class FairGuestSeat {
@@ -155,6 +186,7 @@ export class FairGuestSeat {
   /** 방장 화면을 믿고 낸 열쇠 */
   readonly releases: KeyReleases;
   private readonly keyWait: KeyWait;
+  private readonly watch: UndoneWatch;
   /** 다시 연결해 받은 걸음별 사건. 뒤이어 오는 지금 화면과 맞춰 보고 처리한다 */
   private readonly past: { events: GameEvent[]; pub: PublicView }[] = [];
   /** 지금 화면을 기다리는 동안 온 방장 물음과 다시 받은 물음 */
@@ -199,14 +231,19 @@ export class FairGuestSeat {
     this.rules = options.rules;
     this.guests = new Set(options.guestSeats);
     this.clock = options.clock ?? realClock;
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      someLimit(options.rules.playerCount),
     );
     this.device = new FairDevice({
       id: options.seat,
       group: options.group,
       send: (m) => options.broadcast(m),
       clock: this.clock,
+      sealed: options.sealed ?? false,
+      hostLink: options.hostLink,
+      saveLost: options.saveLost,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -218,6 +255,15 @@ export class FairGuestSeat {
       onIncident: options.onIncident,
       onRelease: (deal, all) => this.releases.add(deal, all),
     });
+    this.watch = new UndoneWatch({
+      steps: this.hostSteps,
+      device: this.device,
+      incident: (incident) => this.coordinator.incident(incident),
+      hostLink: options.hostLink,
+      heard: options.heard,
+    });
+    for (const { query, by, host } of this.told)
+      if (by) this.watch.remember(askKey(query.deal, by.at), [query, by], host);
     this.keyWait = new KeyWait({
       clock: this.clock,
       missing: () => this.waitingFor(),
@@ -267,8 +313,7 @@ export class FairGuestSeat {
     return this.coordinator.halted;
   }
 
-  /** 방장 진행 중 사건을 처리한 걸음 수(첫 화면 포함) */
-  private steps = 0;
+  readonly hostSteps = new HeardSteps();
 
   /**
    * 다시 연결했을 때 방장이 보낸 걸음별 사건. 아직 처리하지 않은 걸음부터 이어서 처리한다
@@ -276,13 +321,37 @@ export class FairGuestSeat {
    * 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`)
    */
   history(items: readonly { events: GameEvent[]; pub: PublicView }[]): void {
-    this.past.push(...items.slice(this.steps));
-    this.steps = Math.max(this.steps, items.length);
+    this.past.push(...this.hostSteps.past(items));
+    this.watch.checkSteps();
+    this.checkAsked(items);
+    this.releases.returned(this.hostSteps);
+    const { confirmed } = this.hostSteps;
+    const undone = this.told.filter(
+      (t) =>
+        hostChanged(t.host, this.hostLink()) && isUndone(t.at, confirmed - 1),
+    );
+    if (undone.length === 0) return;
+    for (const told of undone) told.undone = true;
+    this.options.onRelease?.();
+  }
+
+  /** 새 연결의 방장이, 앞 연결에서 물은 죽이기를 하기로 한 걸음에 다른 것을 했으면 멈춘다 */
+  private checkAsked(items: readonly { events: GameEvent[] }[]): void {
+    const last = this.told.at(-1);
+    const result = last?.by && items[last.by.at + 1];
+    if (!result || !hostChanged(last.host, this.hostLink())) return;
+    // 그만뒀으면 죽이기가 없다
+    if (result.events.some((e) => e.type === "gameOver")) return;
+    if (this.expectKill !== null && !killed(result.events, this.expectKill))
+      this.watch.stop();
   }
 
   /** 방장 화면. `resync`면 다시 연결할 때 보낸 지금 화면(사건 없음) */
   snapshot(view: PlayerView, events: GameEvent[], resync = false): void {
-    const back = this.releases.receive(view);
+    const step = this.hostSteps.shownAt(resync);
+    const repeated = resync || this.hostSteps.repeats(events);
+    this.watch.checkSteps();
+    const back = this.releases.receive(view, step);
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     for (const item of this.past.splice(0))
       this.coordinator.handle(item.events, item.pub, view);
@@ -290,7 +359,7 @@ export class FairGuestSeat {
     this.asking = null;
     this.toAnswer = null;
     this.reviving = this.askedEarly.length > 0 ? view : null;
-    this.show(view, events, resync);
+    this.show(view, events, resync, repeated);
     this.answerEarly(view);
     this.keyWait.check();
   }
@@ -308,7 +377,12 @@ export class FairGuestSeat {
     });
   }
 
-  private show(view: PlayerView, events: GameEvent[], resync: boolean): void {
+  private show(
+    view: PlayerView,
+    events: GameEvent[],
+    resync: boolean,
+    repeated: boolean,
+  ): void {
     // 답 뒤 첫 화면: 끊기지 않고 제때 왔으면 방장이 내 답을 받고 진행했다고 본다. 다시 연결한 화면이면 답이
     // 닿았는지 모른다.
     for (const s of this.sent)
@@ -318,33 +392,34 @@ export class FairGuestSeat {
       // 아직 답을 기다리는 화면이면 약속한 방장은 다음에 그 죽이기를 해야 한다. 아니면 결과 화면을 놓친 것이고, 정말
       // 했는지는 게임 끝에 기록으로 본다(`unusedQuery`).
       const last = this.told.at(-1);
-      if (last?.by?.at !== this.steps - 1) this.expectKill = null;
+      if (last?.by?.at !== this.hostSteps.at) this.expectKill = null;
       this.last = view;
       this.queue.push({ view, events: [] });
       if (view.phase === "gameOver") this.quit.end(view.roundNumber);
       this.flush();
       return;
     }
-    this.steps++;
     if (this.expectKill !== null) {
       const card = this.expectKill;
       this.expectKill = null;
       // 묻는 동안 게임을 그만뒀으면 죽이기가 없다. 이것도 게임 끝에 기록으로 본다.
-      if (
-        view.phase !== "gameOver" &&
-        !events.some((e) => e.type === "killAttempt" && e.card === card)
-      )
-        this.coordinator.incident({
-          seat: 0,
-          reason: askedForNothing({
-            kind: "kill",
-            deal: view.roundNumber,
-            card,
-          }),
-        });
+      if (view.phase !== "gameOver" && !killed(events, card)) {
+        // 묻고 나서 방장이 다시 이어졌으면 앞에서 다르게 이어 간 것이다.
+        if (hostChanged(this.told.at(-1)?.host, this.hostLink()))
+          this.watch.stop();
+        else
+          this.coordinator.incident({
+            seat: 0,
+            reason: askedForNothing({
+              kind: "kill",
+              deal: view.roundNumber,
+              card,
+            }),
+          });
+      }
     }
     this.last = view;
-    this.coordinator.handle(events, view, view);
+    if (!repeated) this.coordinator.handle(events, view, view);
     this.queue.push({ view, events });
     if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();
@@ -461,10 +536,22 @@ export class FairGuestSeat {
         break;
       case "query":
         if (from === 0) {
-          const { id, query, by } = message;
+          const { id, query } = message;
+          // 약속 때문에 정해 둔 크기를 넘으면 약속 없이 물은 것으로 본다(예전 화면의 방장은 행동의 크기를 보지 않는다)
+          const by = readStepPromise(message.by);
+          const fits =
+            by !== null &&
+            JSON.stringify([query, by]).length <= MAX_QUERY_CHARS;
+          const asked = readQuery(query);
+          if (
+            fits &&
+            asked &&
+            this.watch.differs(askKey(asked.deal, by.at), [asked, by])
+          )
+            break;
           this.queries.set(id, {
             query,
-            by: isStepPromise(by) ? by : null,
+            by: fits ? by : null,
             at: this.clock.now(),
           });
           this.noteAsked(id, query);
@@ -521,11 +608,12 @@ export class FairGuestSeat {
         have: s.have,
         delivered: s.delivered === true,
       })),
-      queries: this.told.map(({ query, at, by, host }) => ({
+      queries: this.told.map(({ query, at, by, host, undone }) => ({
         query,
         at,
         by,
-        hostReloaded: host !== this.hostLink(),
+        hostReloaded: hostChanged(host, this.hostLink()),
+        ...(undone ? { undone } : {}),
       })),
       others: {
         seats: [...this.guests].filter((seat) => seat !== this.seat),
@@ -541,13 +629,43 @@ export class FairGuestSeat {
     return this.options.hostLink?.() ?? null;
   }
 
-  /** 이 물음에 내 카드를 보고 답한다 */
-  private tell(id: string, at: number): void {
+  /** 이 물음에 내 카드를 보고 답한다. 답한 것은 게임 끝까지 남기므로, 한 자리에서 너무 많이 물으면 답하지 않고 false */
+  private tell(id: string, at: number): boolean {
     const asked = this.queries.get(id);
-    if (!asked) return;
-    const { query, by } = asked;
-    this.told.push({ query, at, by, host: this.hostLink() });
+    if (!asked) return true;
+    // 받은 물음은 쓰는 칸만 옮긴다. 약속은 받을 때 옮겼다
+    const query = readQuery(asked.query);
+    if (!query) return false;
+    const { by } = asked;
+    const host = this.hostLink();
+    const told = { query, at, by, host };
+    // 같은 자리에서 물음·약속·방장까지 같으면 앞서 남긴 것으로 다시 답한다
+    const same = JSON.stringify([query, by, host]);
+    if (
+      this.told.some(
+        (t) => t.at === at && JSON.stringify([t.query, t.by, t.host]) === same,
+      )
+    )
+      return true;
+    // 앞서 다른 물음에 답한 것을 잊었을 수 있다.
+    if (this.device.mayHaveForgotten(query.deal)) {
+      this.watch.stop();
+      return false;
+    }
+    const here = this.told.filter((t) => t.at === at).length;
+    if (
+      here >= TOLD_AT_ONCE ||
+      JSON.stringify([query, by]).length > MAX_QUERY_CHARS
+    )
+      return false;
+    this.told.push(told);
     this.options.onRelease?.();
+    return true;
+  }
+
+  /** 새로고침에 대비해 남길 것: 방장에게 들은 것 */
+  get keptHeard(): KeptHeard {
+    return this.watch.kept;
   }
 
   /** 새로고침에 대비해 남길 것: 사실대로 답해 준 물음 */
@@ -564,6 +682,7 @@ export class FairGuestSeat {
   }
 
   private answer(id: string, have: boolean, slot?: number): void {
+    if (this.device.sealed) return;
     const asked = this.queries.get(id);
     if (asked) {
       this.queries.delete(id);
@@ -594,7 +713,7 @@ export class FairGuestSeat {
     query: FairQuery,
     by: StepPromise | null,
   ): boolean {
-    if (by) return by.at === this.steps - 1;
+    if (by) return by.at === this.hostSteps.at;
     if (query.kind === "kill")
       return view.phase === "kill" && !view.killFailed.includes(query.card);
     return (
@@ -617,13 +736,13 @@ export class FairGuestSeat {
       !(
         usesQuery(query, by.action) &&
         by.seat === view.turn &&
-        by.at === this.steps - 1
+        by.at === this.hostSteps.at
       )
     ) {
       this.coordinator.incident({ seat: 0, reason: askedForNothing(query) });
       return;
     }
-    this.asking = { id, query, view, at: this.steps - 1 };
+    this.asking = { id, query, view, at: this.hostSteps.at };
     if (query.kind === "friend" && query.seat !== this.seat) return;
     // 죽이기 차례에만, 주공이 아닌 사람으로서 답한다.
     if (
@@ -707,8 +826,8 @@ export class FairGuestSeat {
     query: Extract<FairQuery, { kind: "kill" }>,
     at: number,
   ): void {
+    if (!this.tell(id, at)) return;
     this.expectKill = query.card;
-    this.tell(id, at);
     const slot = this.mySlotOf(query.card);
     if (slot === null) {
       this.answer(id, false);
@@ -729,7 +848,7 @@ export class FairGuestSeat {
       this.decline(id);
       return;
     }
-    this.tell(id, at);
+    if (!this.tell(id, at)) return;
     const declaration = view.friendDeclaration;
     const slot =
       declaration?.kind === "card" ? this.mySlotOf(declaration.card) : null;

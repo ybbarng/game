@@ -112,6 +112,29 @@ describe("LocalMatch", () => {
     expect(back.resumeState().rng).toBe(whole.resumeState().rng);
   });
 
+  it("넣지 않고 기다리던 행동은 대국이 멈추면 기록에 들지 않고, 멈춘 까닭을 답한다", async () => {
+    const onWait = vi.fn();
+    const onLateError = vi.fn();
+    const match = new MightyLocalMatch({
+      rules,
+      seed: 11,
+      humanSeats: [0, 1, 2, 3, 4],
+      prepare: async (_state, _seat, action) => ({ ok: true, action }),
+      waits: () => true,
+      onWait,
+      onLateError,
+    });
+    match.submit(heuristicBot.decide(match.current(), { seed: 1 }));
+    await vi.waitFor(() => expect(onWait).toHaveBeenCalled());
+    const reason = "공정성 확인에 실패했어요.";
+    match.halt(reason);
+    await vi.waitFor(() =>
+      expect(onLateError.mock.calls).toEqual([[0, reason, undefined]]),
+    );
+    expect(match.actionLog()).toEqual([]);
+    expect(match.sending()).toBeNull();
+  });
+
   it("잘못된 행동은 거절하고 상태를 바꾸지 않는다", () => {
     const match = new MightyLocalMatch({ rules, seed: 13 });
     const before = match.serialize();

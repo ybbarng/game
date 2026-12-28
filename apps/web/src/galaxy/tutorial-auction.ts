@@ -27,7 +27,7 @@ import {
   turnLimitOf,
 } from "@game/galaxy-engine";
 
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, pastCopula, ro, subj, topic, wa, was } from "@/lib/josa";
 import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import BENCH from "./completion-bench.json" with { type: "json" };
@@ -1282,7 +1282,7 @@ function blockExplains(): AuctionExplain[] {
     title: "막는 별",
     body: [
       ...basics(a),
-      `컴퓨터끼리 둔 기본 판 ${a.add("games", "", BENCH.games)}에서 ${a.add("benchDone", "", bench.done)}이었고, ${a.add("benchNone", "", bench.none)}이었어요. 남이 별자리를 완성하면 그만큼 이기기에 가까워지니, 남의 완성을 막는 것도 중요해요.`,
+      `컴퓨터끼리 둔 기본 판 ${a.add("games", "", BENCH.games)}에서 ${was(a.add("benchDone", "", bench.done))}고, ${pastCopula(a.add("benchNone", "", bench.none))}. 남이 별자리를 완성하면 그만큼 이기기에 가까워지니, 남의 완성을 막는 것도 중요해요.`,
       "**막는 별**은 남 한 사람이 같은 별자리의 나머지 별을 모두 가졌을 때 남은 별이에요. 그 사람이 이 별을 얻으면 완성해요. 나머지 별의 주인이 둘로 나뉘었으면 누가 얻어도 완성하지 못해 막는 별이 아니에요.",
       "막는 별에 멈춰 사지 않고 넘기면 봉투 입찰(모두가 값을 몰래 한 번 적어 내고 가장 높은 값을 적은 사람이 사는 것)이 열려, 그 사람이 사 갈 수 있어요. 막으려면 사거나 입찰에서 그 사람보다 높게 적어야 해요.",
       ...outlookLines(a),

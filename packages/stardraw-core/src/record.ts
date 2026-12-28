@@ -106,11 +106,11 @@ export function encodeRecord(r: RoundRecord): Uint8Array {
   if (r.v === RECORD_VERSION_OPS) {
     const ops = r.operations ?? [];
     if (ops.length === 0)
-      throw new Error("v2 기록에는 운영 기록이 하나 이상 있다");
+      throw new Error("v2 기록에는 운영 기록이 하나 이상 있어야 합니다.");
     w.u16(ops.length);
     for (const op of ops) w.bytes(encodeOperation(op));
   } else if ((r.operations ?? []).length > 0) {
-    throw new Error("운영 기록이 있는 기록은 v2다");
+    throw new Error("운영 기록이 있는 기록은 v2여야 합니다.");
   }
   return w.done();
 }
@@ -126,7 +126,7 @@ export function decodeRecord(bytes: Uint8Array): RoundRecord {
   const r = new ByteReader(bytes);
   const v = r.u8();
   if (v !== RECORD_VERSION && v !== RECORD_VERSION_OPS)
-    throw new Error(`모르는 기록 판: ${v}`);
+    throw new Error(`모르는 기록 형식입니다(${v}).`);
   const round = r.u32();
   const prev = r.fixed(32);
   const count = r.u32();
@@ -151,7 +151,7 @@ export function decodeRecord(bytes: Uint8Array): RoundRecord {
   if (v === RECORD_VERSION_OPS) {
     const opCount = r.u16();
     if (opCount === 0)
-      throw new Error("v2 기록에는 운영 기록이 하나 이상 있다");
+      throw new Error("v2 기록에는 운영 기록이 하나 이상 있어야 합니다.");
     for (let i = 0; i < opCount; i++)
       operations.push(decodeOperation(r.bytes()));
   }

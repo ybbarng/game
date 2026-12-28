@@ -14,6 +14,7 @@ import {
   maxGoal,
   mightyOf,
   nextFloat,
+  nextInt,
   type PlayerView,
   playableCards,
   type RngState,
@@ -422,21 +423,35 @@ function baseSim(view: PlayerView): Sim {
   };
 }
 
+/**
+ * 둘이 하는 판에서 주공이 버렸을 한 장. 남는 카드가 거의 다 아무도 고르지 않은 카드라, 그 가운데 하나를 고르게 뽑는다.
+ * 맨 앞 장을 쓰면 안 된다: 갈 곳이 적은 카드부터 나눠 주어, 맨 앞은 늘 주공에게 없는 무늬다.
+ * 버린 점수가 셈에 드는 규칙에서만 난수를 쓴다(다른 규칙의 수는 그대로다)
+ */
+export function buriedByTwo(
+  rules: RuleSet,
+  rest: readonly Card[],
+  rng: RngState,
+): Card[] {
+  if (!rules.discardedPointsToOpposition || rest.length === 0) return [];
+  return [rest[nextInt(rng, rest.length)] as Card];
+}
+
 /** 추측한 손패를 채워 넣는다. 아직 모르는 프렌드도 추측한 손패로 정한다 */
 function fillWorld(
   base: Sim,
   view: PlayerView,
   hands: Map<number, Card[]>,
+  rng: RngState,
 ): Sim {
   const sim = cloneSim(base);
   for (const [seat, cards] of hands) {
     if (seat >= 0) sim.hands[seat] = cards;
   }
   if (!view.discarded) {
-    // 둘이 하면 남는 카드가 거의 다 아무도 고르지 않은 카드다. 주공이 버린 것은 한 장뿐이다
     const rest = hands.get(-1) ?? [];
     sim.discardedPoints = countPoints(
-      isTwoSeats(view.rules) ? rest.slice(0, 1) : rest,
+      isTwoSeats(view.rules) ? buriedByTwo(view.rules, rest, rng) : rest,
     );
   }
   const declaration = view.friendDeclaration;
@@ -1064,7 +1079,7 @@ export function evaluatePlays(
 
   const totals = actions.map(() => 0);
   for (let w = 0; w < worlds; w++) {
-    const world = fillWorld(base, view, guess(rng));
+    const world = fillWorld(base, view, guess(rng), rng);
     actions.forEach((action, i) => {
       const sim = cloneSim(world);
       apply(sim, view.seat, action);

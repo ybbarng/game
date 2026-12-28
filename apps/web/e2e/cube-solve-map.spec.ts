@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { COURSE_LINES } from "../src/cube/nav/course-lines";
+import { atLeastOne } from "./at-least-one";
 import { ONLY_DESKTOP } from "./projects";
 import { expect, realFrames, test } from "./test";
 import { lineSlack, renderedLines, renderedLinesAll } from "./word-wrap";
@@ -314,9 +315,8 @@ test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 �
     expect(new Set(nos).size, `${id} 강 번호 겹침`).toBe(nos.length);
     // 「X → X」 꼴 걸음 이름이 없고, 걸음 이름은 그 아래 강 이름과 같지 않다
     // 걸음 묶음 안에서만 본다: 강 요약 「둘째 층 엣지 → 엣지 방향」은 「엣지 → 엣지」로 잘못 걸린다(신광사)
-    for (const g of await screen.locator("[data-step-group]").all())
+    for (const g of await atLeastOne(screen.locator("[data-step-group]"))) {
       await expect(g).not.toContainText(/(?<!\S)(\S+) → \1(\s|$)/);
-    for (const g of await screen.locator("[data-step-group]").all()) {
       const names = await g.locator("[data-step-name]").allInnerTexts();
       const titles = await g
         .locator("[data-lesson] [data-lesson-title]")
@@ -335,7 +335,7 @@ async function screenLessons(page: Page) {
     l.evaluateAll((els, a) => els.map((el) => el.getAttribute(a) ?? ""), attr);
   const groups = screen.locator("[data-step-group]");
   const out: [string, string[]][] = [];
-  for (const g of await groups.all())
+  for (const g of await atLeastOne(groups))
     out.push([
       (await g.getAttribute("data-step-group")) ?? "",
       await ids(g.locator("[data-lessons-step] [data-lesson]"), "data-lesson"),

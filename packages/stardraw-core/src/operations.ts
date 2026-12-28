@@ -168,7 +168,7 @@ function writeFields(w: ByteWriter, f: AffiliationFields): void {
 function readFields(r: ByteReader): AffiliationFields {
   const name = r.text();
   const badge = r.u8();
-  if (!(badge in BADGES)) throw new Error(`모르는 배지: ${badge}`);
+  if (!(badge in BADGES)) throw new Error(`모르는 배지입니다(${badge}).`);
   return {
     name,
     badge: badge as Badge,
@@ -226,10 +226,10 @@ function writeBody(w: ByteWriter, b: OpBody): void {
 
 function readBody(r: ByteReader): OpBody {
   const v = r.u8();
-  if (v !== OP_VERSION) throw new Error(`모르는 운영 기록 형식입니다.: ${v}`);
+  if (v !== OP_VERSION) throw new Error(`모르는 운영 기록 형식입니다(${v}).`);
   const code = r.u8();
   const kind = OP_KINDS[code - 1];
-  if (!kind) throw new Error(`모르는 운영 기록 종류: ${code}`);
+  if (!kind) throw new Error(`모르는 운영 기록 종류입니다(${code}).`);
   const head = { v, after: r.fixed(32), effectiveRound: r.u32() };
   switch (kind) {
     case "director-add":
@@ -317,7 +317,7 @@ export function decodeOperation(bytes: Uint8Array): Operation {
     signer = { role: "seal", pub, signature: r.fixed(SIGNATURE_LENGTH) };
   else if (role === 2)
     signer = { role: "director", pub, signature: readSignature(r) };
-  else throw new Error(`모르는 서명자: ${role}`);
+  else throw new Error(`모르는 서명자입니다(${role}).`);
   r.end();
   return { ...body, signer } as Operation;
 }
@@ -658,7 +658,7 @@ export function checkAffiliationFields(f: AffiliationFields): string | null {
   // 자격 열쇠·발급 수는 기간마다 kind 8·9에 둔다(docs/36 11-13). 소속 칸은 비워 둔다
   if (f.issuerKey.length !== 0)
     return "소속의 자격 열쇠 칸은 비워 두어야 합니다.";
-  if (f.issued !== 0) return "소속의 발급 수 칸은 0";
+  if (f.issued !== 0) return "소속의 발급 수 칸은 0이어야 합니다.";
   return null;
 }
 
@@ -728,6 +728,10 @@ function pendingOn(
   );
 }
 
+/** 서명한 패스키가 국장 패스키가 아니다. 운영 기록을 받는 쪽(서버·연습 장부)이 이 문제만 따로 안내한다 */
+export const SIGNER_NOT_DIRECTOR =
+  "국장 패스키가 아닙니다(장부에 지정돼 쓰는 중인 패스키만 서명할 수 있습니다).";
+
 /**
  * 회차 round 기록(prev = 그 기록의 앞 기록 해시)에 이 운영 기록을 실어도 되는지. 문제가 없으면 null.
  * 상태는 바꾸지 않는다. 먼저 matureOps(state, round)를 불러 둔다
@@ -761,7 +765,7 @@ export async function checkOperation(
     if (state.sealKey && !equalBytes(state.sealKey, op.signer.pub))
       return "관인 열쇠가 이 회차에 쓰는 관인과 다릅니다.";
   } else if (!activeDirector(state, op.signer.pub, round)) {
-    return "국장 패스키가 아닙니다(장부에 지정돼 쓰는 중인 패스키만 서명할 수 있습니다).";
+    return SIGNER_NOT_DIRECTOR;
   }
   if (!(await verifyOperationSignature(op, ctx.policy)))
     return "서명이 맞지 않습니다.";
@@ -812,7 +816,6 @@ export async function checkOperation(
     case "affiliation-add": {
       const problem = checkAffiliationFields(op.fields);
       if (problem) return problem;
-      if (op.fields.issued !== 0) return "소속 추가의 발급 수는 0";
       if (affiliationNameTaken(state, op.fields.name, round, null))
         return "같은 이름의 소속이 이미 있습니다.";
       return null;
@@ -854,7 +857,7 @@ export async function checkOperation(
     }
     case "schedule": {
       if (op.effectiveRound !== op.entry.fromRound)
-        return "일정 바꾸기의 효력 회차는 새 줄의 fromRound";
+        return "일정 바꾸기의 효력 회차는 새 줄의 fromRound와 같아야 합니다.";
       if (state.pendingSchedule || schedulePending(state.schedule, round))
         return "이미 예고 중인 일정 바꾸기가 있습니다.";
       const problem = checkScheduleChange(state.schedule, op.entry, round);
@@ -1042,27 +1045,36 @@ export function acceptOperation(
   }
 }
 
+/** 회차 기록의 일정 변경·운영 기록 문제. item은 장부 검사의 항목(verify.ts `LedgerItem`) */
+export interface RecordOpsProblem {
+  item: "schedule" | "operations";
+  message: string;
+}
+
 /**
- * 회차 기록 하나의 일정 변경(옛 칸)과 운영 기록을 반영하고 문제 문장을 돌려준다(검사기).
+ * 회차 기록 하나의 일정 변경(옛 칸)과 운영 기록을 반영하고 문제를 돌려준다(검사기).
  * 문제가 있는 운영 기록은 넣지 않는다. 일정 변경 문장은 "일정 변경:", 운영 기록 문장은 "운영 기록 <id>:"로 시작한다
  */
 export async function applyRecordOps(
   state: OpsState,
   record: RoundRecord,
   ctx: OpsContext,
-): Promise<string[]> {
-  const problems: string[] = [];
+): Promise<RecordOpsProblem[]> {
+  const problems: RecordOpsProblem[] = [];
+  const fail = (item: RecordOpsProblem["item"], message: string) =>
+    problems.push({ item, message });
   const round = record.round;
   matureOps(state, round);
   for (const change of record.scheduleChanges) {
     if (state.pendingSchedule || schedulePending(state.schedule, round)) {
-      problems.push(
+      fail(
+        "schedule",
         "일정 변경: 일정 바꾸기 예고 중에는 다른 일정 변경을 받지 않습니다.",
       );
       continue;
     }
     const problem = checkScheduleChange(state.schedule, change, round);
-    if (problem) problems.push(`일정 변경: ${problem}`);
+    if (problem) fail("schedule", `일정 변경: ${problem}`);
     else state.schedule = withChange(state.schedule, change);
   }
   const ops = record.operations ?? [];
@@ -1072,16 +1084,17 @@ export async function applyRecordOps(
     const id = ids[i] as Uint8Array;
     const label = `운영 기록 ${hex(id).slice(0, 12)}`;
     if (i > 0 && compareBytes(ids[i - 1] as Uint8Array, id) >= 0)
-      problems.push(
+      fail(
+        "operations",
         `${label}: 목록이 id 순서가 아니거나 같은 기록이 두 번 있습니다.`,
       );
     if (find(state, id)) {
-      problems.push(`${label}: 이미 실린 운영 기록입니다.`);
+      fail("operations", `${label}: 이미 실린 운영 기록입니다.`);
       continue;
     }
     const problem = await checkOperation(state, op, round, record.prev, ctx);
     if (problem) {
-      problems.push(`${label}: ${problem}`);
+      fail("operations", `${label}: ${problem}`);
       continue;
     }
     acceptOperation(state, op, round);
@@ -1562,7 +1575,7 @@ export function parseDirectorKeys(
       const [cred, pub, extra] = item.split(".");
       if (!cred || !pub || extra !== undefined)
         throw new Error(
-          `국장 패스키 설정 모양이 아닙니다: ${item.slice(0, 16)}…`,
+          `국장 패스키 설정 모양이 아닙니다(${item.slice(0, 16)}…).`,
         );
       const credentialId = fromBase64Url(cred);
       const key = fromBase64Url(pub);

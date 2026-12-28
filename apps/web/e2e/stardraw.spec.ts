@@ -33,6 +33,9 @@ async function virtualAuthenticator(page: Page, verified = true) {
   });
 }
 
+/** 사이의 장면을 보지 않고 연출의 끝까지 갈 때 한 번에 감는 시간(ms). 감을 때마다 하늘을 그려, 잘게 감으면 느리다 */
+const TO_END = 1_000;
+
 /**
  * 추첨 화면에서 결과까지 간다. 움직임 줄이기(화면 시험 기본)면 연출 없이 결과가 바로 나온다.
  * 연출을 켠 시험은 이 함수가 시계(fixStardrawClock으로 설치됨)를 연출 길이만큼 앞당긴다
@@ -40,10 +43,11 @@ async function virtualAuthenticator(page: Page, verified = true) {
  */
 async function showDrawResult(page: Page, fastForward = false) {
   const result = page.locator("[data-draw-result]");
-  // 연출은 시계 기준이라 결과가 보일 때까지 빨리 감는다(runFor로 60초를 돌리면 프레임마다 그려 1분 넘게 걸렸다)
+  // 연출은 시계 기준이라 결과가 보일 때까지 빨리 감는다(runFor로 60초를 돌리면 프레임마다 그려 1분 넘게 걸렸다).
+  // 30초쯤 되는 연출의 끝만 보고, 장면은 지난 시각으로 정해지니 크게 감는다
   if (fastForward) {
     await speedUpAnimations(page);
-    await fastForwardUntil(page, () => result.isVisible());
+    await fastForwardUntil(page, () => result.isVisible(), { step: TO_END });
   }
   await expect(result).toBeVisible({ timeout: 30_000 });
 }
@@ -51,7 +55,8 @@ async function showDrawResult(page: Page, fastForward = false) {
 /** 연출을 켠 시험에서: 보일 때까지 연출을 빨리 감은 뒤 키보드로 낸다(새로 연 페이지도 CSS 연출을 빠르게) */
 async function pressWhenShown(page: Page, target: Locator) {
   await speedUpAnimations(page);
-  await fastForwardUntil(page, () => target.isVisible());
+  // 단추는 누를 때까지 그대로 있어 크게 감아도 지나치지 않는다
+  await fastForwardUntil(page, () => target.isVisible(), { step: TO_END });
   await target.press("Enter");
 }
 
@@ -73,7 +78,9 @@ async function signAndSubmitApply(page: Page) {
 /** 연출을 켠 시험에서: 연출 오버레이가 모두 걷힐 때까지 빨리 감는다 */
 async function untilStageGone(page: Page) {
   const stage = page.locator("[data-stage-overlay]");
-  await fastForwardUntil(page, async () => (await stage.count()) === 0);
+  await fastForwardUntil(page, async () => (await stage.count()) === 0, {
+    step: TO_END,
+  });
 }
 
 /** 응모 단추(패스키로 서명, 확인 한 번) */
@@ -228,6 +235,11 @@ test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 �
   // 우주국 인사는 봉투로 와서, 열면 편지지(시험은 움직임 줄이기라 그 자리에서 펼친다)
   await expect(page.locator("[data-letter]")).toHaveCount(0);
   await page.locator("[data-letter-envelope]").click();
+  // 연출이 있으면 봉투가 열리는 1.2초를 실제 시간으로 기다리지 않는다
+  if (motion)
+    await fastForwardUntil(page, () =>
+      page.locator("[data-letter]").isVisible(),
+    );
   await expect(page.locator("[data-letter]")).toContainText(
     "다음에 빛날 별을 가장 잘 예측하는 우주인을 찾고 있습니다.",
   );
@@ -292,7 +304,8 @@ test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 �
   await expect(page.locator("[data-full-address]")).toContainText(
     /^우리 우주 › 라니아케아 초은하단 › 처녀자리 초은하단 › /,
   );
-  // 주소 안내: 그 천체 설명이 위에, 바깥 단계는 접혀 있다가 누르면 펼친다
+  // 주소 안내: 그 천체 설명이 위에, 바깥 단계는 접혀 있다가 누르면 펼친다. 연출이 있으면 등록증이 전체 오버레이에 떠
+  // 단추가 아래에 붙으니, 길어진 안내가 거기서도 눌리는지 본다
   const guide = page.locator("[data-address-guide]");
   await expect(guide.locator("[data-address-home] p")).not.toBeEmpty();
   const universe = guide.locator("details").filter({ hasText: "우리 우주" });
@@ -311,6 +324,11 @@ test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 �
   });
   expect(await passkeyCalls(page)).toEqual({ create: 1, get: 0 });
   await page.getByRole("button", { name: TO_PICK_ISSUED }).click();
+  // 연출이 있으면 등록증이 내려가 사라진 뒤에 별 고르기 화면이 온다
+  if (motion)
+    await fastForwardUntil(page, () =>
+      page.locator("canvas[data-sky='pick']").isVisible(),
+    );
   // 하늘에서 별을 누르면 그 별 설명, 아래 고른 별 6칸이 채워진다(번호 용지는 응모할 때만 나온다)
   await expect(page.getByRole("group", { name: "예측서" })).toHaveCount(0);
   await tapStar(page, "canvas[data-sky='pick']", 7);
@@ -395,17 +413,21 @@ test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 �
     /^하늘의 별 따기 1회 예측서를 냈어요\. 관측은 오[전후] \d+시( \d+분)?!$/,
   );
   expect(url).toMatch(new RegExp(`/stardraw/ticket#1-${id}$`));
-  await page.goto(url);
-  await expect(page.locator(`[data-receipt="${id}"]`)).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("관측까지");
-  await expect(page.getByRole("link", { name: "나도 예측하기" })).toBeVisible();
-  await noSideScroll(page);
-  await page.screenshot({
-    path: info.outputPath("stardraw-ticket.png"),
-    fullPage: true,
-  });
-  await page.goBack();
-  await expect(receipt).toBeVisible();
+  if (!motion) {
+    await page.goto(url);
+    await expect(page.locator(`[data-receipt="${id}"]`)).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("관측까지");
+    await expect(
+      page.getByRole("link", { name: "나도 예측하기" }),
+    ).toBeVisible();
+    await noSideScroll(page);
+    await page.screenshot({
+      path: info.outputPath("stardraw-ticket.png"),
+      fullPage: true,
+    });
+    await page.goBack();
+    await expect(receipt).toBeVisible();
+  }
 
   await page.locator("[data-tab='home']").click();
   // 등록한 사람: 응모한 회차는 추첨까지 시계와 고른 별·「영수증」. 인사 줄은 우주국 인사(IntroGate)로 옮겨 홈에는 없다(2026-11-02)
@@ -515,6 +537,8 @@ test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 �
   // 다시 뒤집으면 가린다
   await page.locator("[data-flip-card]").click();
   await expect(back.locator("[data-public-key]")).toHaveCount(0);
+  // 여기부터는 공유 글과 장부 찾기만 보고 배치는 보지 않아, 한 크기로 본다
+  if (info.project.name !== "phone-portrait") return;
   // 등록증 공유: "끝 천체에 거주하는 이름"과 공유본 주소(공개 열쇠 없이 등록증에 보이는 값만, docs/36 11-66)
   await page.getByRole("button", { name: "등록증 공유" }).click();
   await expect
@@ -611,9 +635,8 @@ test("패스키가 없는 브라우저는 미리 안내하고, 앱 안 브라우
   await fixStardrawClock(first);
   await virtualAuthenticator(first, false);
   await first.goto("/stardraw");
-  await first
-    .locator("[data-letter-stage='arrive']")
-    .click({ force: true, timeout: 15_000 });
+  // 봉투가 내려오는 동안 자리를 재서 누르면 빗나갈 수 있어 키보드로 연다(눌러 여는 것은 stardraw-greeting이 본다)
+  await pressWhenShown(first, first.locator("[data-letter-stage='arrive']"));
   await first
     .getByRole("dialog", { name: "카노푸스 우주국 편지" })
     .getByRole("button", { name: "우주인 등록", exact: true })

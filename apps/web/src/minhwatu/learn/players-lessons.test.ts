@@ -882,10 +882,10 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("배우기 목록 자리: 「광 먼저냐 약 먼저냐」 바로 뒤, 「복기」 바로 앞, 이름은 커리큘럼 문서 그대로", () => {
+  it("배우기 목록 자리: 「마지막 두 장」 바로 뒤, 「복기」 바로 앞, 이름은 커리큘럼 문서 그대로", () => {
     const ids = minhwatuLessons().map((l) => l.id);
     const at = ids.indexOf(PLAYERS_LESSON_ID);
-    expect(ids[at - 1]).toBe("strategy-order");
+    expect(ids[at - 1]).toBe("last-two");
     expect(ids[at + 1]).toBe("review");
     expect(LESSON.title).toBe("인원에 따라");
   });

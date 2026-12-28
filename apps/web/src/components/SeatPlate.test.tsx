@@ -108,3 +108,27 @@ it.each([
 ])("말풍선은 %s 자리에서도 화면 안에 든다", (_, x, ends) => {
   expect(bubbleAt(x)).toEqual(ends);
 });
+
+it.each([
+  ["일반방", {}, "연결 끊김 · 컴퓨터가 대신", "컴퓨터가 대신"],
+  ["암호화방", { waiting: true }, "연결 끊김 · 기다리는 중", "연결 끊김"],
+  ["끝난 게임", { ended: true }, "연결 끊김", "연결 끊김"],
+])("끊긴 자리의 표: %s의 긴 글과 짧은 글", (_, over, full, short) => {
+  const tag = (shortTag: boolean) => {
+    const { container, unmount } = render(
+      <SeatPlate
+        rect={{ x: 0, y: 40, w: 76, h: 44 }}
+        name="지호"
+        handCount={2}
+        active={false}
+        offline
+        shortTag={shortTag}
+        {...over}
+      />,
+    );
+    const text = container.querySelector("[data-plate-tag]")?.textContent;
+    unmount();
+    return text;
+  };
+  expect([tag(false), tag(true)]).toEqual([full, short]);
+});

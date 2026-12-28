@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  acceptFrom,
   drandRoundForClose,
   drandTime,
   roundTimes,
+  type Schedule,
   type Ticket,
   ticketId,
   toHex,
@@ -12,6 +14,9 @@ import { useEffect, useState } from "react";
 import { AgencyFooter } from "@/stardraw/components/AgencyFooter";
 import { HomeLink } from "@/stardraw/components/HomeLink";
 
+import type { LedgerStatus } from "../local-ledger";
+import { overdueDraw, overdueHeadline } from "../overdue";
+import { roundShort } from "../round-label";
 import { useLedger } from "../services";
 import { sealedFor } from "../spoiler";
 import { Receipt } from "./Receipt";
@@ -24,6 +29,28 @@ export function ticketUrl(origin: string, ticket: Ticket): string {
 function parse(hash: string): { round: number; id: string } | null {
   const m = /^#?(\d+)-([0-9a-f]{64})$/.exec(hash);
   return m ? { round: Number(m[1]), id: m[2] as string } : null;
+}
+
+/**
+ * 아직 기록이 없는 예측서 위의 한 줄. 이 회차나 앞 회차 관측이 늦어지면 남은 시간을 말하지 않는다(overdue.ts).
+ * 관측 1분이 지났고 서버에 기록이 있으면(파일만 아직 받지 못함) 할 말이 없어 null
+ */
+function waitingLine(
+  schedule: Schedule,
+  status: LedgerStatus,
+  round: number,
+): string | null {
+  const overdue = overdueDraw(schedule, status);
+  if (overdue && overdue.round <= round)
+    return `${overdueHeadline(schedule, overdue)}.`;
+  const drawAt = drandTime(
+    drandRoundForClose(roundTimes(schedule, round).closesAt),
+  );
+  const left = drawAt - status.now;
+  if (left > 0) return `관측까지 ${Math.ceil(left / 60)}분`;
+  return status.now < acceptFrom(schedule, round + 1)
+    ? `지금 ${roundShort(schedule, round)} 관측 중이에요.`
+    : null;
 }
 
 /**
@@ -89,23 +116,19 @@ export function TicketView() {
         services.ledger,
       )(want.round);
     const ticket = looked ?? mine?.ticket;
-    const drawAt = want
-      ? drandTime(
-          drandRoundForClose(
-            roundTimes(services.ledger.schedule, want.round).closesAt,
-          ),
-        )
-      : 0;
     const waiting = want && !record && want.round <= status.round;
     if (ticket && (record || mine)) {
+      const line = record
+        ? null
+        : waitingLine(services.ledger.schedule, status, ticket.round);
       body = (
         <>
-          {!record && (
+          {line && (
             <p
               role="status"
               className="text-center font-semibold text-amber-100"
             >
-              관측까지 {Math.max(1, Math.ceil((drawAt - status.now) / 60))}분
+              {line}
             </p>
           )}
           <Receipt

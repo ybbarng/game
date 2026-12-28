@@ -144,6 +144,8 @@ test-results/
 playwright-report/
 # CI가 남기는 시험 시간(scripts/slow-tests.mjs)
 test-times/
+# `vitest --reporter=json`이 결과를 남기는 곳. git이 모르면 lint가 읽다가 실패한다
+.vitest/
 # CI 화면 시험의 브라우저 로그(DEBUG=pw:browser, 실패할 때만 산출물로 올린다)
 browser-logs/
 

@@ -58,7 +58,7 @@ export function anchorPath(ledger: string, round: number): string {
 /**
  * 장부 JSON 사본(docs/36 11-16): 서버가 공개하는 장부 파일(`/ledger/…`)을 같은 바이트로 앵커 저장소에도 올린다.
  * 경로는 `ledgers/{장부 id}/ledger/{서버와 같은 상대 경로}`라, 받는 쪽은 기준 주소만
- * `https://raw.githubusercontent.com/{저장소}/{브랜치}/ledgers/{장부 id}`로 바꾸면 된다(`githubLedgerBase`).
+ * `https://raw.githubusercontent.com/{저장소}/refs/heads/{브랜치}/ledgers/{장부 id}`로 바꾸면 된다(`githubLedgerBase`).
  * 회차 사본은 그 회차 앵커 파일과 같은 커밋에 들어간다. head.json은 그 커밋까지 오른 회차를 가리킨다.
  */
 export function ledgerMirrorPath(ledger: string, file: string): string {
@@ -78,13 +78,23 @@ export function earlySealCommitMessage(ledger: string, round: number): string {
   return `하늘의 별 따기 ${round}회 봉인(관측 전) (장부 ${ledger})`;
 }
 
+/** 브랜치의 전체 이름. 짧은 이름으로 물으면 같은 이름의 태그가 있을 때 GitHub가 그 태그를 줄 수 있다 */
+export function branchRef(branch: string): string {
+  return `refs/heads/${branch}`;
+}
+
+/** 저장소 파일을 그대로 받는 주소. `ref`는 브랜치의 전체 이름(`branchRef`)이나 커밋 sha다 */
+export function rawUrl(repo: string, ref: string, path: string): string {
+  return `https://raw.githubusercontent.com/${repo}/${ref}/${path}`;
+}
+
 /** 앵커 저장소의 장부 사본 기준 주소(뒤에 `/ledger/…`를 붙여 받는다) */
 export function githubLedgerBase(
   repo: string,
   branch: string,
   ledger: string,
 ): string {
-  return `https://raw.githubusercontent.com/${repo}/${branch}/ledgers/${ledger}`;
+  return rawUrl(repo, branchRef(branch), `ledgers/${ledger}`);
 }
 
 /** 지난 회차 사본을 채우는 커밋 메시지: "하늘의 별 따기 장부 파일 1~36회 (장부 {id})" */
@@ -122,10 +132,11 @@ export function parseAnchorFile(text: string): AnchorEntry | null {
 }
 
 /**
- * 장부 검사(`verifyLedger`의 `anchorVerifier`)에 넣는 GitHub 앵커 확인 함수.
- * raw.githubusercontent.com에서 회차 파일을 읽어(브라우저에서도 된다) 기록 해시를 비교한다.
- * - 같으면 true, 다르면 false, 파일이 없으면 null(아직 못 남겼거나 앵커를 쓰지 않는 회차 — 검사는 건너뜀)
+ * 앵커와 견준 결과: true 같음, false 다름, null 파일이 없음(아직 못 남겼거나 앵커를 쓰지 않는 회차),
+ * "unreachable" 받지 못함(연결 실패·요청 제한·서버 오류). 뒤의 둘은 견주지 못한 것이라 검사는 건너뜀으로 센다
  */
+export type AnchorMatch = boolean | null | "unreachable";
+
 /** 회차 파일을 남기는 브랜치: 시험 단계 trial, 그 밖(정식, 단계 없음) main */
 export function anchorBranch(schedule: Schedule, round: number): string {
   return phaseOf(schedule, round) === "trial" ? "trial" : "main";
@@ -135,26 +146,26 @@ export function anchorBranch(schedule: Schedule, round: number): string {
  * 장부 검사(`verifyLedger`의 `anchorVerifier`)에 넣는 GitHub 앵커 확인 함수.
  * raw.githubusercontent.com에서 회차 파일을 읽어(브라우저에서도 된다) 기록 해시를 비교한다.
  * 브랜치는 그 회차의 단계로 정한다(`anchorBranch`). `branch`를 주면 그것만 본다.
- * - 같으면 true, 다르면 false, 파일이 없으면 null(아직 못 남겼거나 앵커를 쓰지 않는 회차 — 검사는 건너뜀)
  */
 export function githubAnchorVerifier(opts: {
   repo: string;
   genesis: Schedule;
   branch?: string;
   fetchFn?: typeof fetch;
-}): (record: RoundRecord, schedule?: Schedule) => Promise<boolean | null> {
+}): (record: RoundRecord, schedule?: Schedule) => Promise<AnchorMatch> {
   const ledger = ledgerId(opts.genesis);
   const fetchFn = opts.fetchFn ?? fetch;
   return async (record, schedule = opts.genesis) => {
     const branch = opts.branch ?? anchorBranch(schedule, record.round);
-    const text = await rawText(
+    const file = await rawFile(
       fetchFn,
       opts.repo,
       branch,
       anchorPath(ledger, record.round),
     );
-    if (text === null) return null;
-    const entry = parseAnchorFile(text);
+    if (file === "missing") return null;
+    if (file === "unreachable") return file;
+    const entry = parseAnchorFile(file.text);
     if (!entry) return false;
     return (
       entry.ledger === ledger &&
@@ -191,39 +202,43 @@ export function parseGenesisAnchorFile(text: string): string | null {
 /**
  * 장부 검사(`verifyLedger`의 `genesisAnchorVerifier`)에 넣는 확인 함수.
  * main 브랜치의 genesis.txt가 이 장부의 처음 일정표 해시와 같은지 본다.
- * 같으면 true, 다르면 false(장부를 다시 시작했다), 없으면 null
+ * 다르면(false) 장부를 다시 시작한 것이다
  */
 export function githubGenesisVerifier(opts: {
   repo: string;
   fetchFn?: typeof fetch;
-}): (genesis: Schedule) => Promise<boolean | null> {
+}): (genesis: Schedule) => Promise<AnchorMatch> {
   const fetchFn = opts.fetchFn ?? fetch;
   return async (genesis) => {
-    const text = await rawText(
+    const file = await rawFile(
       fetchFn,
       opts.repo,
       GENESIS_ANCHOR_BRANCH,
       GENESIS_ANCHOR_PATH,
     );
-    if (text === null) return null;
-    return parseGenesisAnchorFile(text) === toHex(genesisHash(genesis));
+    if (file === "missing") return null;
+    if (file === "unreachable") return file;
+    return parseGenesisAnchorFile(file.text) === toHex(genesisHash(genesis));
   };
 }
 
-/** raw.githubusercontent.com에서 파일을 읽는다. 없거나 받지 못하면 null */
-export async function rawText(
+/** 저장소 파일을 읽은 결과. missing 파일이 없음(404), unreachable 받지 못함(연결 실패·요청 제한·서버 오류) */
+export type RawFile = { text: string } | "missing" | "unreachable";
+
+/** raw.githubusercontent.com에서 파일을 읽는다. 없는 것과 받지 못한 것을 가른다 */
+export async function rawFile(
   fetchFn: typeof fetch,
   repo: string,
   branch: string,
   path: string,
-): Promise<string | null> {
+): Promise<RawFile> {
   try {
-    const res = await fetchFn(
-      `https://raw.githubusercontent.com/${repo}/${branch}/${path}`,
-      { cache: "no-store" },
-    );
-    return res.ok ? await res.text() : null;
+    const res = await fetchFn(rawUrl(repo, branchRef(branch), path), {
+      cache: "no-store",
+    });
+    if (res.status === 404) return "missing";
+    return res.ok ? { text: await res.text() } : "unreachable";
   } catch {
-    return null;
+    return "unreachable";
   }
 }

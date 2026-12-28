@@ -1,4 +1,5 @@
 import { BASEBALL_LESSONS } from "../src/baseball/tutorial";
+import { expectSeatFits } from "./board-seat-fit";
 import { useTestSpeed } from "./fast";
 import {
   expectAlertInView,
@@ -608,6 +609,27 @@ test(
         await chooseSecret(host, HOST_SECRET);
         await chooseSecret(guest, GUEST_SECRET);
         await expect(guest.getByText("공격 중")).toHaveCount(1);
+      },
+    );
+  },
+);
+
+test(
+  "숫자야구: 초읽기에 든 상대가 끊겨도 좁은 휴대폰의 자리 판에서 이름이 보이고 글이 겹치지 않는다",
+  { tag: "@only-desktop" },
+  async ({ context }, info) => {
+    await expectSeatFits(
+      context,
+      info,
+      "/baseball",
+      "숫자야구",
+      async (host, guest) => {
+        await chooseSecret(host, HOST_SECRET);
+        await chooseSecret(guest, GUEST_SECRET);
+        await expect(status(host)).toContainText("차례");
+        if ((await status(host).textContent())?.includes("내 차례"))
+          await askFitting(host);
+        await expect(status(guest)).toContainText("내 차례");
       },
     );
   },

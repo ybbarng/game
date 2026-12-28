@@ -372,10 +372,10 @@ describe("풀이 글", () => {
     const summary = STEPS.at(-1);
     const text = summary?.kind === "explain" ? summary.body.join(" ") : "";
     expect(text).toMatch(
-      /야당이 이기고 있는 턴에 점수 카드가 두 장 이상 나왔으면 마이티를 쓰는 쪽이 나았고, 한 장 이하면 차이가 작았어요\. 일곱째 턴까지만 비교한 평균이라/,
+      /야당이 이기고 있는 턴에 점수 카드가 두 장 이상 나왔으면 마이티를 쓰는 쪽이 나았고, 한 장 이하면 어느 쪽이 나은지 뚜렷하지 않았어요\. 일곱째 턴까지만 비교한 평균이라/,
     );
     expect(POWER_MEASURED.friendMighty).toContain(
-      "한 장 이하면 차이가 작았어요.",
+      "한 장 이하면 어느 쪽이 나은지 뚜렷하지 않았어요.",
     );
   });
 

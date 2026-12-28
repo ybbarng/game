@@ -22,6 +22,7 @@ import {
   STONE_NAMES,
   step,
   stoneOfSeat,
+  timeControlOf,
   viewOf,
 } from "@game/baduk-engine";
 import { createRng } from "@game/mighty-engine";
@@ -250,6 +251,7 @@ export const badukKit: BadukKit = {
     explain: explainBaduk,
   },
   botFor: (level) => badukBotFor(level),
+  timedChoice: (view) => timeControlOf(view.rules) !== null,
   timing: {
     turn: clockTurn,
     stamp: (action, spent) =>

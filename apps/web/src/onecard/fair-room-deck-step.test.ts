@@ -3,6 +3,7 @@
 import {
   DECK_STEP_CHANGED,
   DECK_STEP_UNKNOWN,
+  type KeyReleases,
   type StepPromise,
 } from "@game/fair-play";
 import { expect, it } from "vitest";
@@ -23,11 +24,12 @@ interface Wire {
   by?: StepPromise;
 }
 
-/** 참가자가 적은 때(요청의 기록 자리와 그때 보던 화면) */
+/** 참가자가 받을 때의 화면을 적은 요청 */
 const openingsOf = (guest: AnyGuest) =>
-  (guest.fair as unknown as { releases: { deckOpenings: { at: number }[] } })
-    .releases.deckOpenings;
-const notedBy = (guest: AnyGuest) => openingsOf(guest).map(({ at }) => at);
+  (
+    guest.fair as unknown as { releases: Pick<KeyReleases, "deckOpenings"> }
+  ).releases.deckOpenings.filter((d) => d.view !== undefined);
+const notedBy = (guest: AnyGuest) => openingsOf(guest).map(({ by }) => by.at);
 
 /**
  * 게임을 끝까지 둔다. `tells`는 방장이 말하는 걸음을 바꾼다(없으면 예전 화면의 방장처럼 알리지 않는다). `beforeStep`은
@@ -97,9 +99,9 @@ it("적어 둔 때가 다시 계산한 게임과 맞지 않으면 게임 끝에 
   let moved = false;
   const { audits } = await played({
     beforeStep: (guest) => {
-      const [first] = openingsOf(guest);
-      if (moved || !first) return;
-      first.at++;
+      const [first, second] = openingsOf(guest);
+      if (moved || !first || !second) return;
+      second.view = first.view as string;
       moved = true;
     },
   });

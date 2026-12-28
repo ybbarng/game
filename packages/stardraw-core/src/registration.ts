@@ -51,7 +51,7 @@ export interface KeyRegistration {
 export type UnsolvedRegistration = Omit<KeyRegistration, "nonce">;
 
 export function checkRegistration(r: UnsolvedRegistration): string | null {
-  if (r.v !== REGISTRATION_VERSION) return `모르는 등록 판: ${r.v}`;
+  if (r.v !== REGISTRATION_VERSION) return `모르는 등록 형식입니다(${r.v}).`;
   if (r.pub.length !== PUBLIC_KEY_LENGTH || r.pub[0] !== 0x04)
     return "공개 열쇠는 압축하지 않은 P-256 65바이트여야 합니다.";
   if (r.credentialId.length < 1 || r.credentialId.length > MAX_CREDENTIAL_ID) {
@@ -89,7 +89,7 @@ export function decodeRegistration(bytes: Uint8Array): KeyRegistration {
   const kindByte = reader.u8();
   if (kindByte === RAW_KEY_KIND) throw new RawKeyRejected();
   if (kindByte !== PASSKEY_KIND)
-    throw new Error(`모르는 열쇠 종류: ${kindByte}`);
+    throw new Error(`모르는 열쇠 종류입니다(${kindByte}).`);
   const r: KeyRegistration = {
     v,
     credentialId: reader.bytes(),

@@ -12,6 +12,7 @@ import {
   YAK_NAMES,
 } from "@game/nyrongppong-engine";
 import { useEffect, useRef, useState } from "react";
+import { AWAY_LABEL } from "@/components/away-tag";
 import { cardHeight, cardWidth, HWATU_SHAPE } from "@/components/card-fx";
 import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
@@ -26,14 +27,21 @@ import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
 import { HwatuDeal, useHwatuDealing, useHwatuFlights } from "@/hwatu/card-fx";
 import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
-import { CountOnCard, HwatuDeck } from "@/hwatu/components/HwatuLayout";
+import {
+  CountOnCard,
+  HAND_DRAG,
+  HwatuDeck,
+  liftedStyle,
+} from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
   HWATU_PRIMARY,
@@ -52,7 +60,6 @@ import {
   plateInset,
   platePlan,
 } from "@/hwatu/plate-plan";
-import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
   handStepFor,
@@ -213,13 +220,14 @@ function SeatPlate({
   shout: boolean;
   mine?: boolean;
 }) {
+  const offline = useNyrongppong((s) => s.offlineSeats.includes(seat));
   const turn =
     (view.phase === "draw" || view.phase === "discard") && view.turn === seat;
   const revealed = mine ? undefined : view.result?.hands[seat];
   const text: PlateText = {
     name,
     dealer: view.dealer === seat,
-    marks: [],
+    marks: offline && !mine ? [AWAY_LABEL] : [],
     count: mine ? undefined : (view.handCounts[seat] ?? 0),
     score: `${minusOnly(view.totals[seat] ?? 0, 0)}점`,
   };
@@ -326,7 +334,7 @@ export function NyrongppongGame({
     1600,
   );
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
-  const sent = useSentLock(received, notice);
+  const sent = useSentLock(host, received, notice, clearNotice);
   /** 판 끝 결과 띠가 떠 있는 동안은 점수표 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
   const [bannerUp, setBannerUp] = useState(false);
   const controls = useHandControls<string>();
@@ -436,7 +444,8 @@ export function NyrongppongGame({
   });
 
   let status: string;
-  if (view.retired) status = QUIT_STATUS;
+  if (view.turn === NO_TURN && !result) status = "";
+  else if (view.retired) status = QUIT_STATUS;
   else if (result) {
     const scores = result.scores;
     const mine = minusOnly(scores[me] ?? 0, 0);
@@ -522,6 +531,8 @@ export function NyrongppongGame({
         mission={barMission.bar}
         online={online}
         mySeat={me}
+        reconnecting={reconnecting}
+        hostLeft={hostLeft}
         settings={
           <BoardSettingsButton
             useStore={useNyrongppongSettings}
@@ -629,6 +640,7 @@ export function NyrongppongGame({
           />
           <div className="flex flex-col items-center gap-1">
             <div
+              data-discard
               className={cn(
                 "relative rounded-lg",
                 callOpen &&
@@ -679,7 +691,8 @@ export function NyrongppongGame({
               <div className="flex flex-wrap justify-center gap-2">
                 {view.phase === "roundEnd" &&
                   !view.continued[me] &&
-                  !hostLeft && (
+                  !hostLeft &&
+                  view.turn !== NO_TURN && (
                     <button
                       type="button"
                       onClick={() => send({ type: "continue" })}
@@ -715,8 +728,12 @@ export function NyrongppongGame({
       )}
 
       {online && (
-        <HwatuOnlineNotes rect={center}>
-          <FairBar me={me} over={view.phase === "gameOver" || !!hostLeft} />
+        <HwatuOnlineNotes hud={hud}>
+          <FairBar
+            me={me}
+            over={view.phase === "gameOver" || !!hostLeft}
+            onExit={onExit}
+          />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}
@@ -823,7 +840,7 @@ export function NyrongppongGame({
           onPointerDownCapture={(e) => {
             pointer.current = e.pointerType;
           }}
-          className="flex justify-center"
+          className={cn("flex justify-center", myDiscard && HAND_DRAG)}
         >
           {myHand.map((id, i) => (
             <HwatuCardView
@@ -838,19 +855,17 @@ export function NyrongppongGame({
                   view.call !== null &&
                   cardOf(id).month === cardOf(view.call.card).month)
               }
-              {...(i > 0
-                ? {
-                    style: {
+              style={{
+                ...(i > 0
+                  ? {
                       marginLeft:
                         handStepFor(layout, myHand.length) - layout.hand.card.w,
-                      ...(controls.dragArmed && selected === id
-                        ? {
-                            translate: `0 -${Math.round(layout.hand.card.w * 0.6)}px`,
-                          }
-                        : {}),
-                    },
-                  }
-                : {})}
+                    }
+                  : {}),
+                ...(controls.dragArmed && selected === id
+                  ? liftedStyle(layout.hand.card.w)
+                  : {}),
+              }}
               {...(myDiscard ? { onClick: () => onCard(id) } : {})}
             />
           ))}

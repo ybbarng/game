@@ -18,6 +18,7 @@ import {
   sideOf,
   step,
   throwName,
+  timeControlOf,
   usesGesture,
   viewOf,
   type YutRules,
@@ -309,6 +310,9 @@ export const yutKit: YutKit = {
   clockKey: (action) =>
     action.type === "unopened" ? `open:${action.index}` : null,
   hostAction: (action) => action.type === "unopened",
+  timedChoice: (view) =>
+    timeControlOf(view.rules) !== null ||
+    (view.phase === "open" && usesGesture(view.rules)),
   // 던지기·말 움직이기마다 따로 잰다. 한 번 더 던질 때도 결정 하나씩 깎아 keepsTurn은 두지 않는다(docs/37 4절).
   timing: {
     turn: clockTurn,

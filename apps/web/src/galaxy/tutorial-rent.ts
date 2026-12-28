@@ -24,7 +24,7 @@ import {
   unmortgageCost,
 } from "@game/galaxy-engine";
 
-import { copula, obj, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ra, subj, topic, wa } from "@/lib/josa";
 import { once } from "@/tutorial/lazy-lesson";
 import { type RankedQuiz, rankShortcutHits } from "@/tutorial/option-shortcuts";
 
@@ -205,7 +205,7 @@ export function rentExplain(
     return `${topic(name)} 우주국에 맡긴 별이라 이용료를 받지 못해요. 내는 이용료는 ${copula("**✦0**")}.`;
   const why = plainSingle && w.rate === "single" ? "1단" : RATE_WHY[w.rate];
   const lines = [
-    `${topic(name)} ${why}이라 별 값의 ${copula(pct(w.permille))}.`,
+    `${topic(name)} ${ra(why)} 별 값의 ${copula(pct(w.permille))}.`,
   ];
   const seasonName =
     state.season === null ? undefined : SEASON_NAMES[state.season];
@@ -215,7 +215,7 @@ export function rentExplain(
     group.home === state.season;
   if (inSeason)
     lines.push(
-      `지금은 ${seasonName}이라 ${seasonName} 별자리인 ${topic(group.ko)} 제철${w.meteor ? "이지만" : "이에요."}`,
+      `지금은 ${ra(seasonName)} ${seasonName} 별자리인 ${topic(group.ko)} 제철${w.meteor ? "이지만" : "이에요."}`,
     );
   const plainText =
     w.plainExact === w.plain

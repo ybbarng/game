@@ -324,7 +324,7 @@ export function NearbyStars3D() {
     let pitch = rad(-20);
     let vy = 0;
     let vp = 0;
-    let drag: { x: number; y: number } | null = null;
+    let drag: { id: number; x: number; y: number } | null = null;
     let frame = 0;
     const draw = () => {
       const dpr = window.devicePixelRatio || 1;
@@ -422,24 +422,25 @@ export function NearbyStars3D() {
       } else frame = 0;
     };
     const down = (e: PointerEvent) => {
-      if (!mainPress(e)) return;
-      drag = { x: e.clientX, y: e.clientY };
+      if (!mainPress(e) || (drag && !e.isPrimary)) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       c.setPointerCapture(e.pointerId);
       cancelAnimationFrame(frame);
       frame = 0;
     };
     const move = (e: PointerEvent) => {
-      if (!drag) return;
+      if (drag?.id !== e.pointerId) return;
       const dx = (e.clientX - drag.x) * 0.008;
       const dy = (e.clientY - drag.y) * 0.008;
       yaw -= dx;
       pitch = Math.max(-1.4, Math.min(1.4, pitch - dy));
       vy = -dx;
       vp = -dy;
-      drag = { x: e.clientX, y: e.clientY };
+      drag = { id: drag.id, x: e.clientX, y: e.clientY };
       draw();
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
+      if (drag?.id !== e.pointerId) return;
       drag = null;
       if (!reduce && !frame) frame = requestAnimationFrame(tick);
     };

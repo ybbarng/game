@@ -323,7 +323,7 @@ export const useOnecard = create<OnecardStore>((set, get) => {
       hostLeft: false,
       invalid: null,
       offlineSeats: [],
-      view: host.current(),
+      view: host.showing?.() ?? host.current(),
       events: first.flatMap((s) => s.events),
       eventSeq: get().eventSeq + 1,
       shoutEvents: countShouts(first.flatMap((s) => s.events)),

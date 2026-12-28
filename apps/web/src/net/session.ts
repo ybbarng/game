@@ -312,7 +312,15 @@ export function fairStoreFor(room: string): {
         unplayed,
         ...moves
       } = saved;
-      const pass = passNoted() ? passNoteOf(moves.snapshots) : undefined;
+      const before = passNoted() ? read<FairNote>(noteKey)?.pass : undefined;
+      // 새로고침한 뒤 판을 다시 듣기 전에는 큰 칸에 남은 앞 판만 안다. 작은 칸에 적은 뒤 판을 그것으로 덮지 않는다
+      const lastDeal = Math.max(0, ...Object.keys(moves.snapshots).map(Number));
+      const pass =
+        before && before.deal > lastDeal
+          ? before
+          : passNoted()
+            ? passNoteOf(moves.snapshots)
+            : undefined;
       const note = {
         ...(noteLost ? { noteLost } : {}),
         ...(foundIncident ? { foundIncident } : {}),
@@ -323,16 +331,21 @@ export function fairStoreFor(room: string): {
       };
       const partly = { ...note, unsaved: true as const };
       // 넘긴 카드가 바뀌었으면 큰 칸을 고치기 전에 먼저 적는다
-      const before = pass && read<FairNote>(noteKey)?.pass;
-      if (JSON.stringify(before) !== JSON.stringify(pass)) putNote(partly);
+      if (pass && JSON.stringify(before) !== JSON.stringify(pass))
+        putNote(partly);
       const whole = putMoves(moves) && !unsaved;
       const kept = putNote(whole ? note : partly);
       if (!kept && (foundIncident || foundBefore || lastTold)) putMoves(saved);
     },
     clear() {
       remove(key);
-      if (noted()) putNote({});
-      else remove(noteKey);
+      if (!noted()) {
+        remove(noteKey);
+        return;
+      }
+      // 작은 칸을 비웠으면 다음 게임부터는 넘긴 카드도 처음부터 빠짐없이 적는다
+      if (putNote({}) && !passNoted())
+        put(tokenKey(room), JSON.stringify({ ...seat(), passNoted: true }));
     },
     open() {
       putNote({});

@@ -59,7 +59,9 @@ export const wa = (word: string) => pick(word, "과", "와");
 export const copula = (word: string) => pick(word, "이에요", "예요");
 /** 「이었어요/였어요」 */
 export const pastCopula = (word: string) => pick(word, "이었어요", "였어요");
-/** 「이라/라」(까닭: 「벌점 3이라 스톱할 수 없어요」) */
+/** 「이었/였」. 뒤에 글이 이어질 때 쓴다: `${was(x)}고` */
+export const was = (word: string) => pick(word, "이었", "였");
+/** 「이라/라」(까닭: 「벌점 3이라 스톱할 수 없어요」). 뒤를 이으면 「이라고」·「이라서」·「이라면」: `${ra(x)}고` */
 export const ra = (word: string) => pick(word, "이라", "라");
 /** 「이나/나」(둘 가운데 하나: 「민준이나 지호」) */
 export const na = (word: string) => pick(word, "이나", "나");

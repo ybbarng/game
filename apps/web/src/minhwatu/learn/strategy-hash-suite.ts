@@ -97,6 +97,21 @@ const PLAYERS_SOURCES: Record<string, string> = {
   ),
 };
 
+/** 「마지막 두 장」 기록(last-bench.json)은 위 소스에 이 단원 판정·장면 고르기를 더한 것에 기댄다 */
+const LAST_SOURCES: Record<string, string> = {
+  ...SOURCES,
+  ...import.meta.glob(["./last-quiz.ts", "./last-select-suite.ts"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+};
+
+/** 「마지막 두 장」 기록의 소스 지문 */
+export const lastSourceHash = () => sourceHash(LAST_SOURCES);
+/** 지문에 든 「마지막 두 장」 소스 파일 수 */
+export const lastSourceCount = () => Object.keys(LAST_SOURCES).length;
+
 /** 「인원에 따라」 기록의 소스 지문 */
 export const playersSourceHash = () => sourceHash(PLAYERS_SOURCES);
 /** 지문에 든 「인원에 따라」 소스 파일 수 */

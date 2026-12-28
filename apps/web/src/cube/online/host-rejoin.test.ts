@@ -3,6 +3,7 @@ import { type CubeMove, invertMoves, parseMoves } from "@game/cube-engine";
 import { ManualClock } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
+import { cryptoIdle, untilWithCrypto } from "@/net/crypto-idle-fixture";
 import { createHostIdentity } from "@/net/identity";
 import { DelayNet, OffsetClock, runUntil } from "@/net/race/race-fixture";
 import type { RaceResult } from "@/net/race/types";
@@ -466,22 +467,9 @@ describe("큐브 대결 방: 방장 되찾기로 방장 자리를 가로채지 �
   });
 });
 
-/**
- * 시계를 감으며 조건까지 기다린다. 방장 열쇠 서명·확인(WebCrypto)은 비동기라, 한 걸음마다 그 일이 끝날 틈을 준다.
- * 시간 상한은 멈춘 시험을 잡는 안전장치다
- */
-async function settle(
-  clock: ManualClock,
-  done: () => boolean,
-  limitMs = 60_000,
-): Promise<void> {
-  const end = clock.now() + limitMs;
-  while (!done()) {
-    if (clock.now() >= end) throw new Error("조건이 맞지 않은 채 시간이 다 감");
-    clock.advance(10);
-    await new Promise((r) => setImmediate(r));
-  }
-}
+/** 시계를 감으며 조건까지 기다린다. 방장 열쇠 서명·확인(WebCrypto)이 도는 동안에는 시계를 넘기지 않는다 */
+const settle = (clock: ManualClock, done: () => boolean) =>
+  untilWithCrypto(clock, done, 3_000);
 
 /** 방장 탭을 방 열쇠와 함께 열고, 새로 고친 뒤 처음 들어오는 사람을 맞을 준비를 한다 */
 async function keyedRoom() {
@@ -550,10 +538,8 @@ describe("큐브 대결 방: 방장이 새로 고친 뒤 옛 초대 링크로 �
     const n = joinGuest("n", false);
     // 방장은 n을 표에 넣고 방 상태를 보냈다
     await settle(clock, () => !!back.state?.players.some((p) => p.id === "n"));
-    for (let i = 0; i < 50; i++) {
-      clock.advance(20);
-      await new Promise((r) => setImmediate(r));
-    }
+    clock.advance(1_000);
+    await cryptoIdle();
     expect(n.state).toBeNull();
   });
 

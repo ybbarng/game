@@ -12,6 +12,7 @@ import {
 } from "@game/gostop-engine";
 import { cardOf, MONTH_NAMES, monthOf } from "@game/hwatu";
 import { useEffect, useState } from "react";
+import { AWAY_LABEL } from "@/components/away-tag";
 import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
@@ -26,7 +27,9 @@ import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
@@ -37,6 +40,12 @@ import {
   useHwatuFlights,
 } from "@/hwatu/card-fx";
 import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
+import {
+  HwatuCapturedButton,
+  HwatuCapturedOpen,
+  type OpenedSeat,
+  useOpenedSeat,
+} from "@/hwatu/components/HwatuCapturedOpen";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
@@ -64,7 +73,6 @@ import {
   platePlan,
   REVEALED,
 } from "@/hwatu/plate-plan";
-import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
   type HwatuLayout,
@@ -84,6 +92,7 @@ import { gostopRoom } from "../online";
 import { ppukText } from "../ppuk";
 import { GOSTOP_LEVELS, useGostopSettings } from "../settings";
 import { useGostop } from "../store";
+import { Prompt } from "./Prompt";
 
 /** 이름 고르기: 온라인은 방 이름, 혼자 하기는 나·컴퓨터 이름 */
 export function useSeatName(me: number): (seat: number) => string {
@@ -103,6 +112,7 @@ function SeatPlate({
   name,
   rect,
   layout,
+  opened,
   mine = false,
 }: {
   view: GostopView;
@@ -110,8 +120,10 @@ function SeatPlate({
   name: string;
   rect: Rect;
   layout: HwatuLayout;
+  opened: OpenedSeat;
   mine?: boolean;
 }) {
+  const offline = useGostop((s) => s.offlineSeats.includes(seat));
   const turn = view.phase === "play" && view.turn === seat;
   const go = view.goCount[seat] ?? 0;
   const revealed = mine ? [] : (view.revealed[seat] ?? []);
@@ -120,6 +132,7 @@ function SeatPlate({
     name,
     dealer: view.dealer === seat,
     marks: [
+      offline && !mine ? AWAY_LABEL : null,
       go > 0 ? `${go}고` : null,
       view.shakes[seat] ? `흔들 ${view.shakes[seat]}` : null,
       view.ppeok[seat] ? `뻑 ${view.ppeok[seat]}` : null,
@@ -170,6 +183,13 @@ function SeatPlate({
         width={Math.min(layout.captured, plateCardWidth(rect.h, plan))}
         label={name}
         fitWidth={rect.w - plateInset(plan.rows)}
+        pressable
+      />
+      <HwatuCapturedButton
+        seat={seat}
+        name={name}
+        opened={opened}
+        mine={mine}
       />
     </SeatPlateFrame>
   );
@@ -261,27 +281,6 @@ function SettlementBox({
   );
 }
 
-/** 가운데에 띄우는 물음 창(고·스톱, 고르기, 흔들기·폭탄) */
-function Prompt({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/45 p-4">
-      <div
-        role="dialog"
-        aria-label={label}
-        className="pop-in wrap-anywhere flex w-full max-w-xs flex-col items-center gap-3 break-keep rounded-2xl border border-amber-300/50 bg-[#0a3622] p-4 text-center shadow-2xl"
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
 const PRIMARY = HWATU_PRIMARY;
 const SECONDARY = HWATU_SECONDARY;
 
@@ -313,18 +312,23 @@ export function GostopTable({
     seq,
   } = useGostop();
   const view = useViewAfterHost(gostopKit, useGostop);
+  /** 받은 장면이 내가 먹을 카드를 고르는 때다. 판이 멈추면 `view`에는 그것이 없다 */
+  const wasChoosing = useGostop((s) => s.view?.decision?.kind === "choose");
   const submit = useGostop((s) => s.submit);
   const undo = useGostop((s) => s.undo);
   const canUndo = useGostop((s) => s.canUndo());
   const clearNotice = useGostop((s) => s.clearNotice);
   const stage = useStageSize();
   const barMission = useBarMission(mission);
+  /** 먹은 패를 펼쳐 보는 자리 */
+  const started = events.some((e) => e.type === "roundStarted");
+  const opened = useOpenedSeat(seq, started);
   const controls = useHandControls<string>();
   const [selected, setSelected] = useState<string | null>(null);
   /** 흔들기·폭탄을 물을 카드 */
   const [asking, setAsking] = useState<string | null>(null);
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
-  const sent = useSentLock(seq, notice);
+  const sent = useSentLock(host, seq, notice, clearNotice);
   /** 판 끝 결과 띠가 떠 있는 동안은 결과·정산 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
   const [bannerUp, setBannerUp] = useState(false);
 
@@ -343,7 +347,7 @@ export function GostopTable({
   const mySeat = host?.seat ?? 0;
   const dealing = useHwatuDealing(
     seq,
-    events.some((e) => e.type === "roundStarted"),
+    started,
     view ? hwatuDealMs(gostopDealCounts(view.rules)) : 0,
   );
   const fx = useHwatuFlights({
@@ -381,6 +385,7 @@ export function GostopTable({
   );
   // 행동을 보낸 뒤 다음 장면이 오기 전에는 손패·물음 창·단추를 닫는다(두 번 내기 방지)
   const d = sent.waiting ? null : view.decision;
+  const halted = view.turn === NO_TURN;
   const myPlay = d?.kind === "play" ? d : null;
   const levelName = GOSTOP_LEVELS.find((l) => l.value === level)?.label ?? "";
   const result = view.result;
@@ -432,7 +437,8 @@ export function GostopTable({
   });
 
   let status: string;
-  if (view.phase === "play") {
+  if (halted && view.phase === "play") status = "";
+  else if (view.phase === "play") {
     if (sent.waiting) status = "보내는 중…";
     else if (d?.kind === "play")
       status = selected
@@ -475,12 +481,16 @@ export function GostopTable({
     d?.kind === "play" && selected ? monthOf(selected) : null;
   const chooseOptions = d?.kind === "choose" ? d.options : [];
   const pendingCard = view.pending?.card ?? null;
-  const pendingFlip =
-    view.pending && d?.kind === "choose" && view.pending.flipped;
+  // 고르다가 판이 멈춰도 낸 카드와 뒤집은 카드는 그대로 보인다
+  const choosing =
+    d?.kind === "choose" || (halted && wasChoosing && !sent.waiting);
+  const pendingFlip = view.pending && choosing && view.pending.flipped;
   const last = lastStepText(events, name);
   const ppuk = ppukText(view.stacks, name, layout);
   const threshold = goThreshold(view.rules);
   const { center, hud } = layout;
+  /** 물음 창의 자리 */
+  const asked = { top: center.y, height: stage.height - center.y };
 
   // 결과 상자가 떠 있으면 온라인 알림은 상자 안에 둔다
   const boxed = ended && !bannerUp;
@@ -508,15 +518,18 @@ export function GostopTable({
   );
   const endButtons = (
     <div className="flex flex-wrap justify-center gap-2">
-      {view.phase === "roundEnd" && !view.continued[me] && !hostLeft && (
-        <button
-          type="button"
-          onClick={() => send({ type: "continue" })}
-          className={PRIMARY}
-        >
-          다음 판
-        </button>
-      )}
+      {view.phase === "roundEnd" &&
+        !view.continued[me] &&
+        !hostLeft &&
+        !halted && (
+          <button
+            type="button"
+            onClick={() => send({ type: "continue" })}
+            className={PRIMARY}
+          >
+            다음 판
+          </button>
+        )}
       {view.phase === "gameOver" && !mission && (
         <RoundEndButtons
           onRestart={online ? undefined : onRestart}
@@ -538,6 +551,8 @@ export function GostopTable({
         mission={barMission.bar}
         online={online}
         mySeat={me}
+        reconnecting={reconnecting}
+        hostLeft={hostLeft}
         settings={
           <BoardSettingsButton
             useStore={useGostopSettings}
@@ -595,9 +610,23 @@ export function GostopTable({
             name={name(seat)}
             rect={rect}
             layout={layout}
+            opened={opened}
           />
         ) : null;
       })}
+      <HwatuCapturedOpen
+        opened={opened}
+        seats={[...others, me]}
+        captured={view.captured}
+        name={name}
+        layout={layout}
+        piCount="value"
+        asking={
+          d?.kind === "goStop" ||
+          d?.kind === "choose" ||
+          (asking !== null && myPlay !== null)
+        }
+      />
 
       {/* 가운데 판: 더미와 바닥. 판 끝 결과·정산도 여기에 띄운다 */}
       <HwatuBoard
@@ -633,7 +662,7 @@ export function GostopTable({
           beside={pilesBeside(layout, PPUK_ROOM)}
           count={view.deckCount}
           pending={
-            pendingCard && d?.kind === "choose"
+            pendingCard && choosing
               ? {
                   id: pendingFlip || pendingCard,
                   label: pendingFlip ? "뒤집은 카드" : "낸 카드",
@@ -710,8 +739,12 @@ export function GostopTable({
       )}
 
       {online && (
-        <HwatuOnlineNotes rect={center}>
-          <FairBar me={me} over={view.phase === "gameOver" || !!hostLeft} />
+        <HwatuOnlineNotes hud={hud}>
+          <FairBar
+            me={me}
+            over={view.phase === "gameOver" || !!hostLeft}
+            onExit={onExit}
+          />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}
@@ -723,6 +756,7 @@ export function GostopTable({
         name="나"
         rect={layout.myPlate}
         layout={layout}
+        opened={opened}
         mine
       />
 
@@ -767,18 +801,23 @@ export function GostopTable({
         }}
       >
         <HwatuHand
+          label="내 손패"
           ids={view.hand}
           width={layout.hand.card.w}
           step={handStepFor(layout, view.hand.length)}
           selected={selected}
           playable={() => myPlay !== null}
           onSelect={pick}
+          draggable={myPlay !== null}
+          lifted={controls.dragArmed}
         />
       </div>
 
       {d?.kind === "goStop" && (
-        <Prompt label="고 또는 스톱">
-          <p className="font-black text-3xl text-amber-300">{d.score}점</p>
+        <Prompt label="고 또는 스톱" {...asked}>
+          <p className="font-black text-3xl text-amber-300 group-data-low:text-xl">
+            {d.score}점
+          </p>
           <p className="text-sm text-white/80">
             {d.goCount > 0 ? `지금 ${d.goCount}고를 불렀어요. ` : ""}
             <KeepJosa text="고를 부르면 더 하고(점수 덤·두 배), 지면 고박이에요. 스톱하면 지금 점수로 이겨요." />
@@ -803,7 +842,8 @@ export function GostopTable({
       )}
 
       {d?.kind === "choose" && (
-        <Prompt label="먹을 카드 고르기">
+        // 낸 카드로 고르고 바로 뒤집은 카드로 또 고를 수 있다. 창을 새로 띄워 앞 창을 누르던 손가락이 다음 답을 고르지 않게 한다
+        <Prompt key={d.options.join()} label="먹을 카드 고르기" {...asked}>
           <p className="text-sm">
             같은 달이 바닥에 둘 있어요. 어느 카드를 먹을까요?
           </p>
@@ -822,7 +862,7 @@ export function GostopTable({
       )}
 
       {asking && myPlay && (
-        <Prompt label="흔들기·폭탄">
+        <Prompt label="흔들기·폭탄" {...asked}>
           <p className="text-sm">
             {myPlay.bombs.includes(monthOf(asking))
               ? `${MONTH_NAMES[monthOf(asking)]} 석 장을 들고 바닥에 한 장이 있어요. 폭탄으로 넉 장을 다 먹고 점수를 두 배로 할까요?`

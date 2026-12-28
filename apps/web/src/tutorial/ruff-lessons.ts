@@ -6,7 +6,7 @@
 import { type Card, isJoker, isPointCard, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
@@ -81,7 +81,7 @@ function sideLine(scene: RecordScene, seat: number): string {
     const same = sideOf(scene, seat) === "ours";
     if (same && role === "야당")
       return `${wa(who)} 나는 둘 다 야당이라 같은 편이에요.`;
-    return `${topic(who)} ${role}, 나는 ${chief === ME ? "주공" : mine}이라 ${copula(same ? "같은 편" : "상대편")}.`;
+    return `${topic(who)} ${role}, 나는 ${ra(chief === ME ? "주공" : mine)} ${copula(same ? "같은 편" : "상대편")}.`;
   }
   if (secretFriend(scene) && card)
     return `${subj(cardName(card))} 내 손에 있으니 내가 프렌드예요. ${

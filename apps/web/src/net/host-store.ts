@@ -12,12 +12,13 @@ import {
   type TabNumber,
   writeNumber,
 } from "./room-number";
+import { packEndingLogs, unpackEndingLogs } from "./saved-round-log";
 
 /**
  * 방장 새로고침 이어 가기. 방장 기기는 방(참가자 토큰·비밀 값·서명 열쇠)과 진행(엔진 상태·기록·컴퓨터 난수),
  * 멘탈 포커 열쇠, 오간 섞은 덱과 카드 열쇠를 탭에 남긴다. 참가자가 보낸 것도 남긴다. 참가자는 새로고침하면 제가 보낸 것을
  * 잊어, 방장과 참가자가 함께 새로고침하면 앞 판을 아무도 다시 보여 주지 못한다. 글자 수를 줄여(`packHex`) 다섯 명이 하는
- * 마이티 한 판에 모두 약 6만 5천 글자다
+ * 마이티 한 판에 모두 약 5만 글자다
  */
 export interface HostSaved {
   v: 1;
@@ -37,6 +38,8 @@ export interface HostSaved {
     name: string;
     /** 끊긴 것이 아니라 스스로 나갔다 */
     quit?: true;
+    /** 파산하면 제 패를 여는 화면으로 앉았다. 돌아오면 그 화면이 새로 알린 것을 쓴다 */
+    bankruptBack?: true;
   }[];
   kickedTokens: string[];
   commitments: Commitment[];
@@ -110,7 +113,7 @@ export function packEndings(
   return {
     seats: endings.map(({ messages: own, ...rest }) => ({
       ...rest,
-      order: own.map(placeOf),
+      order: packEndingLogs(own).map(placeOf),
     })),
     messages,
   };
@@ -119,7 +122,7 @@ export function packEndings(
 export function unpackEndings(saved: SavedEndings | undefined): SeatEnding[] {
   return (saved?.seats ?? []).map(({ order, ...rest }) => ({
     ...rest,
-    messages: order.map((place) => saved?.messages[place]),
+    messages: unpackEndingLogs(order.map((place) => saved?.messages[place])),
   }));
 }
 

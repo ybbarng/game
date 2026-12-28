@@ -249,6 +249,23 @@ describe("국장 요청", () => {
     await expect(submit(r, good)).rejects.toThrow(/이미 받은 요청/);
   }, 20_000);
 
+  it("국장이 서명했는데 뺄 패스키가 국장이 아니면, 서명한 패스키가 아니라 뺄 패스키를 짚는다", async () => {
+    const r = await directorRig();
+    await finishThrough(r, 5);
+    const op = await signAsDirector(
+      body(r, {
+        kind: "director-remove",
+        effectiveRound: next(r) + 25,
+        pub: stranger.publicKey,
+      }),
+      director,
+    );
+    await expect(submit(r, op)).rejects.toMatchObject({
+      status: 400,
+      message: "쓰는 중인 국장 패스키가 아닙니다.",
+    });
+  });
+
   it("정식 시작 예약(일정 바꾸기)을 국장이 하고 취소한다. 예고 중에는 schedule-live 명령도 거절한다", async () => {
     const r = await directorRig();
     await finishThrough(r, 25);

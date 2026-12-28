@@ -7,6 +7,8 @@ import {
   type Rejection,
   refutes,
   rejectionProblem,
+  screenFinder,
+  screenPrint,
   tellsRejectAt,
 } from "./rejection";
 
@@ -21,6 +23,7 @@ const problem = (
   change: Partial<Rejection>,
   log = [0, 1, 0, 1],
   unsaved = false,
+  place = 0,
 ) =>
   rejectionProblem(
     {
@@ -40,7 +43,7 @@ const problem = (
       mineBefore: (at) => log.slice(0, at).filter((s) => s === 1).length,
       unsaved,
       where: [0, 1, 2, 3, 4],
-      replayed: ["화면 0", "화면 1", "화면 2", "화면 3", "화면 4"],
+      place,
       acceptsAt: (at) => at === 2,
     },
   );
@@ -56,19 +59,10 @@ describe("엔진이 거절했다는 말", () => {
     expect(problem({ at: 3, saw: 4 })).toBeNull();
   });
 
-  it("새로고침했으면 남겨 둔 화면으로 그 자리를 찾고, 찾지 못하면 보지 않는다", () => {
-    const log = [0, 0, 1];
-    const before = 0;
-    expect(problem({ at: 1, before, saw: null, screen: "화면 2" }, log)).toBe(
-      FALSE_REJECTION,
-    );
-    expect(
-      problem({ at: 1, before, saw: null, screen: "화면 1" }, log),
-    ).toBeNull();
-    expect(
-      problem({ at: 1, before, saw: null, screen: "가린 화면" }, log),
-    ).toBeNull();
-    expect(problem({ at: 1, before, saw: null, screen: null }, log)).toBeNull();
+  it("새로고침했으면 남겨 둔 화면을 찾은 자리로 보고, 찾지 못했으면 보지 않는다", () => {
+    const refused = { at: 1, before: 0, saw: null };
+    const at = (place: number) => problem(refused, [0, 0, 1], false, place);
+    expect([2, 1, -1].map(at)).toEqual([FALSE_REJECTION, null, null]);
   });
 
   it("그 기록에 든 내 행동 수가 다르거나 끝난 기록보다 길면 거짓이다", () => {
@@ -88,6 +82,17 @@ describe("엔진이 거절했다는 말", () => {
     expect(problem({ why, at: 2 })).toBe(FALSE_REJECTION);
     expect(problem({ why, at: 3 })).toBeNull();
   });
+});
+
+it("남겨 둔 화면은 지문으로도, 예전 화면이 남긴 JSON으로도 찾는다", async () => {
+  const placeOf = screenFinder(["화면 0", "화면 1", "화면 1"]);
+  const kept = [
+    await screenPrint("화면 1"),
+    "화면 1",
+    await screenPrint("가린 화면"),
+    "가린 화면",
+  ];
+  expect(await Promise.all(kept.map(placeOf))).toEqual([1, 1, -1, -1]);
 });
 
 describe("기록 길이가 없는 거절", () => {

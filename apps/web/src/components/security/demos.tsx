@@ -7,8 +7,10 @@ import {
   encodedDeck,
   GROUP_1024,
   type KeyStatement,
+  nonceCommit,
   Party,
   PublicLedger,
+  proofBind,
   proveKeys,
   type ShuffleAnswer,
   verifyKeys,
@@ -33,7 +35,7 @@ import { SuitText } from "@/components/SuitText";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cardLabel, goalLabel } from "@/game/terms";
 import { cn } from "@/lib/cn";
-import { obj, subj } from "@/lib/josa";
+import { obj, ra, subj } from "@/lib/josa";
 import { commit, deriveSeed } from "@/net/fairness";
 import {
   createHostIdentity,
@@ -698,7 +700,7 @@ export function ChatRoutingDemo() {
           ? "방장은 모든 말을 거치므로 남의 이름으로 말을 지어낼 수 있습니다. 지금 구조의 한계입니다."
           : people[sender] === people[claim]
             ? "자기 이름으로 말했습니다."
-            : `${subj(people[sender] as string)} ${people[claim]}인 척했지만 방장이 연결 기준으로 ${people[sender]}라고 붙였습니다.`}
+            : `${subj(people[sender] as string)} ${people[claim]}인 척했지만 방장이 연결 기준으로 ${ra(people[sender] as string)}고 붙였습니다.`}
       </Result>
     </Box>
   );
@@ -1133,9 +1135,15 @@ export function ShuffleProofDemo() {
     // 고친 프로그램: 섞은 덱의 한 장을 다른 카드의 복제로 바꿔 넘긴다.
     if (cheat) output[1] = output[2] as bigint;
     const e = party.passKey("shuffle") as bigint;
-    const work = await commitShuffle(g, label, input, e);
     // 모두가 함께 정하는 도전값(여기서는 세 사람의 무작위 nonce)
     const nonces = MP_PEOPLE.map(() => Math.random().toString(16).slice(2));
+    const bind = await proofBind({
+      devices: MP_PEOPLE.map((_, i) => i),
+      nonceCommits: await Promise.all(nonces.map(nonceCommit)),
+      input,
+      output,
+    });
+    const work = await commitShuffle(g, label, input, e, bind);
     const bits = await challengeBits(label, nonces, []);
     let answers: ShuffleAnswer[];
     let note: string;

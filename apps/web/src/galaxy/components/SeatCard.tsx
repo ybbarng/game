@@ -7,6 +7,7 @@ import {
 } from "@game/galaxy-engine";
 import { type ReactNode, useState } from "react";
 
+import { AWAY_LABEL, AWAY_TAG } from "@/components/away-tag";
 import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { useRecent } from "@/lib/use-recent";
@@ -60,6 +61,8 @@ export interface SeatCardProps {
   cash: number;
   rank: number | null;
   name: string;
+  /** 온라인: 이 사람의 연결이 끊겼다 */
+  offline: boolean;
   /** 지금 차례 */
   turn: boolean;
   /** 이 기기 사람의 자리 */
@@ -84,6 +87,7 @@ export function SeatCard({
   cash,
   rank,
   name,
+  offline,
   turn,
   mine,
   compact,
@@ -127,24 +131,36 @@ export function SeatCard({
           : undefined
       }
     >
+      {offline && !mine && (
+        // 좁은 화면은 이름과 별빛이 줄을 채워, 카드 위 가장자리에 걸친다
+        <span className={cn(AWAY_TAG, "absolute -top-3 left-2 z-10 shadow")}>
+          {AWAY_LABEL}
+        </span>
+      )}
       <button
         type="button"
         disabled={!onReact}
         aria-label={onReact ? `${name}에게 반응 보내기` : undefined}
         onClick={() => setPicking((p) => !p)}
-        className="flex min-w-0 items-center gap-1.5 text-left disabled:cursor-default"
+        className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-left disabled:cursor-default"
       >
-        <ShipToken seat={seat} size={compact ? 14 : 18} />
-        <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
+        {/* 이름과 별빛이 한 줄에 다 들지 않으면 별빛이 다음 줄로 내려가, 좁은 카드에서도 이름을 알아본다 */}
+        <span className="flex min-w-0 max-w-full items-center gap-1.5">
+          <ShipToken seat={seat} size={compact ? 14 : 18} />
+          <span className="min-w-0 truncate font-semibold">{name}</span>
+        </span>
         <span
           data-cash={seat}
-          className="whitespace-nowrap font-bold text-amber-100 tabular-nums"
+          className="ml-auto whitespace-nowrap font-bold text-amber-100 tabular-nums"
         >
           {money(cash)}
         </span>
       </button>
-      <div className="flex items-center gap-1.5 text-[11px] text-white/55">
-        <span>{out ? "운항 중단" : `${rank ?? ""}위 · 별 ${stars}`}</span>
+      {/* 눕힌 휴대폰의 좁은 카드에서는 시계가 통째로 다음 줄로 내려간다 */}
+      <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-white/55">
+        <span className="whitespace-nowrap">
+          {out ? "운항 중단" : `${rank ?? ""}위 · 별 ${stars}`}
+        </span>
         {clock && <span className="ml-auto">{clock}</span>}
       </div>
       {!compact && groups.length > 0 && (

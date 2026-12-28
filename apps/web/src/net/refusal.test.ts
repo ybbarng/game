@@ -270,13 +270,14 @@ describe("듣지 않는 거절", () => {
     });
     let reads = 0;
     wire.fingerprints = async (id) => {
-      if (reads++ === 0) await held;
+      // 첫 번째는 이어질 때 읽는 것이고, 거절을 확인할 때 다시 읽는다.
+      if (id === "host" && ++reads === 2) await held;
       return read(id);
     };
     vi.spyOn(net, "join").mockReturnValueOnce(wire);
     const late = join("late", 1);
     const checks = watchChecks(late.guest);
-    await until(() => reads === 1, "거절을 확인하기 시작함");
+    await until(() => reads === 2, "거절을 확인하기 시작함");
     first.guest.leave();
     await until(() => !sits(1), "빈자리");
     // 다시 보이는 방장에게 새로 청한다

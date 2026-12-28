@@ -395,9 +395,18 @@
   max-height: calc(100dvh - 3rem);
   overflow-y: auto;
 }
-/* 낮고 넓은 화면(눕힌 휴대폰): 판을 높이에 맞춰 가운데, 왼쪽에 맞은편 자리, 오른쪽에 나·옆 자리와 결정 */
+/* 낮고 넓은 화면(눕힌 휴대폰): 판을 높이에 맞춰 가운데, 왼쪽에 맞은편 자리, 오른쪽에 나·옆 자리와 결정.
+   폭이 모자라면 두 옆 칸(7rem + 12rem)과 사이·화면 여백을 먼저 남기고 판을 줄인다 */
 .galaxy-table-short {
-  --galaxy-board: calc(100dvh - 2.75rem);
+  --galaxy-board: min(
+    calc(100dvh - 2.75rem),
+    calc(
+      100vw -
+      20rem -
+      max(0.75rem, env(safe-area-inset-left)) -
+      max(0.75rem, env(safe-area-inset-right))
+    )
+  );
   display: grid;
   width: 100%;
   justify-content: center;

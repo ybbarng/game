@@ -2,6 +2,7 @@ import RECORD from "../src/gostop/learn/strategy-bench.json" with {
   type: "json",
 };
 import { LESSON_CONCEPTS } from "../src/gostop/learn/strategy-quiz";
+import { atLeastOne } from "./at-least-one";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -43,7 +44,7 @@ async function breaksAtSpaces(locator: Locator, what: string) {
 }
 
 async function allBreakAtSpaces(page: Page, what: string) {
-  for (const [i, p] of (await page.locator("main p").all()).entries())
+  for (const [i, p] of (await atLeastOne(page.locator("main p"))).entries())
     await breaksAtSpaces(p, `${what} ${i + 1}째 문단`);
 }
 

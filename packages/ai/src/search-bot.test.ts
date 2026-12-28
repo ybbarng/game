@@ -22,6 +22,7 @@ import { heuristicBot } from "./heuristic-bot";
 import { CAREFUL } from "./persona";
 import { randomBot } from "./random-bot";
 import {
+  buriedByTwo,
   canHold,
   createSearchBot,
   evaluatePlays,
@@ -118,12 +119,33 @@ describe("수마다의 셈", () => {
         goal: { kiruda: "H", score: 8 },
         leader: 1,
         trickIndex: 12,
-        hands: [["C4"], ["C5"]],
+        // 마이티로 늘 이기므로, 추측이 달라도 이 턴의 셈은 같다
+        hands: [["C4"], ["SA"]],
       });
       return evaluatePlays(viewOf(state, 1), createRng(1), 8)?.[0]?.mean;
     };
     expect(meanWith(true)).toBeTypeOf("number");
     expect(meanWith(true)).toBe(meanWith(false));
+  });
+
+  it("둘이 할 때 주공이 버렸을 한 장은 남은 카드 가운데 고르게 뽑고, 셈에 들지 않는 규칙이면 난수를 쓰지 않는다", () => {
+    const rules = {
+      ...presetRules("standard2"),
+      discardedPointsToOpposition: true,
+    };
+    const rest: Card[] = ["CK", "C5", "D4", "S10"];
+    const rng = createRng(1);
+    const drawn = Array.from({ length: 400 }, () =>
+      buriedByTwo(rules, rest, rng),
+    );
+    for (const card of rest) {
+      const times = drawn.filter((d) => d.length === 1 && d[0] === card).length;
+      expect(times).toBeGreaterThan(70);
+      expect(times).toBeLessThan(130);
+    }
+    const untouched = createRng(1);
+    expect(buriedByTwo(presetRules("standard2"), rest, untouched)).toEqual([]);
+    expect(untouched).toEqual(createRng(1));
   });
 });
 

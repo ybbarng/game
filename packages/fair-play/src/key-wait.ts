@@ -1,6 +1,12 @@
 import { type Clock, KEY_ASK_MS } from "./clock";
 import type { FairDevice } from "./device";
 
+type KeyWaitListener = (
+  devices: number[],
+  oldHost: boolean,
+  passUnkept: boolean,
+) => void;
+
 /** 놓친 열쇠를 방장에게 다시 청하는 횟수 */
 const ASKS = 3;
 
@@ -27,9 +33,8 @@ export class KeyWait {
   private stop: (() => void) | null = null;
   private shown = "";
   private oldHost = false;
-  private readonly listeners = new Set<
-    (devices: number[], oldHost: boolean) => void
-  >();
+  private passUnkept = false;
+  private readonly listeners = new Set<KeyWaitListener>();
 
   constructor(
     private readonly options: {
@@ -43,13 +48,21 @@ export class KeyWait {
   ) {}
 
   /**
-   * 기다리는 기기가 바뀔 때마다 부른다. 기다림이 끝나면 빈 목록. `oldHost`면 방장이 예전 화면이라 새로고침해야 이어진다
+   * 기다리는 기기가 바뀔 때마다 부른다. 기다림이 끝나면 빈 목록. `oldHost`면 방장이 예전 화면이라 새로고침해야 이어진다.
+   * `passUnkept`면 내가 넘길 카드를 건네지 못한다. 듣기 전에 멈췄으면 바로 부른다
    */
-  onChange(
-    listener: (devices: number[], oldHost: boolean) => void,
-  ): () => void {
+  onChange(listener: KeyWaitListener): () => void {
     this.listeners.add(listener);
+    if (this.devices.length > 0 || this.oldHost || this.passUnkept)
+      listener(this.devices, this.oldHost, this.passUnkept);
     return () => this.listeners.delete(listener);
+  }
+
+  /** 하트: 고른 카드를 탭에 남기지 못한 채 새로고침해, 넘길 카드를 건네지 못하나 */
+  stuckOnPass(stuck: boolean): void {
+    if (stuck === this.passUnkept) return;
+    this.passUnkept = stuck;
+    this.tell();
   }
 
   /** 예전 화면의 방장이라 판을 끝낼 수 없나(`EndRequests`) */
@@ -99,6 +112,7 @@ export class KeyWait {
   private devices: number[] = [];
 
   private tell(): void {
-    for (const l of this.listeners) l(this.devices, this.oldHost);
+    for (const l of this.listeners)
+      l(this.devices, this.oldHost, this.passUnkept);
   }
 }

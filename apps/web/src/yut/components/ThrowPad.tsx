@@ -42,6 +42,8 @@ export function ThrowPad({
 }) {
   const [clickOnly] = useState(() => new ClickOnly());
   const points = useRef<DragPoint[]>([]);
+  /** 짚은 손가락. 다른 손가락의 움직임과 떼기는 받지 않는다 */
+  const finger = useRef<number | null>(null);
   const reach = useRef(reachOf());
   const [pull, setPull] = useState(0);
   const [lean, setLean] = useState(0);
@@ -49,6 +51,7 @@ export function ThrowPad({
 
   const reset = () => {
     points.current = [];
+    finger.current = null;
     setPull(0);
     setLean(0);
   };
@@ -66,14 +69,15 @@ export function ThrowPad({
       data-throw
       data-pull={Math.round(pull * 100)}
       onPointerDown={(e) => {
-        if (!mainPress(e)) return;
+        if (!mainPress(e) || (finger.current !== null && !e.isPrimary)) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
+        finger.current = e.pointerId;
         reach.current = reachOf();
         points.current = [at(e)];
       }}
       onPointerMove={(e) => {
         const start = points.current[0];
-        if (!start) return;
+        if (!start || finger.current !== e.pointerId) return;
         const point = at(e);
         points.current.push(point);
         const lowest = Math.max(...points.current.map((p) => p.y));
@@ -82,7 +86,7 @@ export function ThrowPad({
         setLean(Math.max(-1, Math.min(1, (point.x - start.x) / reach.current)));
       }}
       onPointerUp={(e) => {
-        if (points.current.length === 0) return;
+        if (finger.current !== e.pointerId) return;
         points.current.push(at(e));
         const gesture = gestureFromDrag(points.current, reach.current);
         const moved = points.current.some(
@@ -97,7 +101,9 @@ export function ThrowPad({
         if (gesture && !tooLow(gesture)) onThrow(gesture);
         else if (moved) onTooLow();
       }}
-      onPointerCancel={reset}
+      onPointerCancel={(e) => {
+        if (finger.current === e.pointerId) reset();
+      }}
       onKeyUp={(e) => clickOnly.handledKey(e)}
       onClick={(e) => {
         if (clickOnly.is(e)) onThrow(STEADY_GESTURE);
