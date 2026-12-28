@@ -25,6 +25,7 @@ import {
   gapOf,
   gradeIndex,
   pairGap,
+  pairOf,
   REVIEW_LESSON_ID,
   REVIEW_STEP_DATA,
   type ReviewQuiz,
@@ -287,6 +288,30 @@ describe("지름길로 풀리지 않는다", () => {
       expect(moves.every((m) => gapOf(m) > 0)).toBe(true);
   });
 
+  it("카드 평가에는 내 평균이 −인 좋은 수와 좋지 않은 수가 모두 있다", () => {
+    const good = QUIZZES.flatMap(({ data, step }) =>
+      data.concept === "gap" && own(data.scene.move) < 0
+        ? [step.answer === 0]
+        : [],
+    );
+    expect(new Set(good)).toEqual(new Set([true, false]));
+  });
+
+  it("바뀌기 쉬운 짝은 카드의 높낮이만 봐서는 하나로 좁혀지지 않는다", () => {
+    const [close] = QUIZZES.flatMap(({ data }) =>
+      data.concept === "close" ? [data.scenes] : [],
+    );
+    const pairs = (close ?? []).map((s) =>
+      pairOf(s.move).map(([name]) => name),
+    );
+    const low = (name: string) => /[2-9]$/.test(name);
+    // 「A가 없는 짝」, 「둘 다 낮은 짝」으로 찍으면 둘이 남는다
+    expect(pairs.filter((p) => !p.some((n) => n.endsWith("A")))).toHaveLength(
+      2,
+    );
+    expect(pairs.filter((p) => p.every(low))).toHaveLength(2);
+  });
+
   it("물음 앞 문장이나 앞 문제의 정답 글이 답을 가리키지 않는다", () => {
     expect(
       asideShortcutFaults(
@@ -330,7 +355,7 @@ describe("글", () => {
       if (data.concept === "bid" && step.answer === 3)
         expect(gapOf(data.scene.move)).toBeGreaterThanOrEqual(BID_AGAIN);
     expect(pageText("진 판에도 좋은 수가 있어요")).toContain(
-      "3턴의 +5가 4턴에 −27로 떨어진",
+      "3턴의 −8이 4턴에 −27로 떨어진",
     );
   });
 
@@ -355,7 +380,7 @@ describe("글", () => {
     const { moves, better, same } = againOf("카드, 나쁜 수(15 이상 30 미만)");
     const text = pageText("해설은 컴퓨터의 의견");
     expect(text).toContain(
-      `수 ${moves}개를 다섯 번씩 다시 추측했더니, ${moves * 5}번 가운데 ${better}번이`,
+      `「입문」 컴퓨터가 둔 판에서 차이가 15 이상 30 미만인 수 ${moves}개를 골랐어요. 다섯 번씩, 모두 ${moves * 5}번 다시 추측했더니 ${better}번은 여전히 더 좋은 카드가 있었어요.`,
     );
     const share = (bands: string[], key: "same" | "better") => {
       const rows = bands.map(againOf);

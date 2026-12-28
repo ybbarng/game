@@ -619,8 +619,8 @@ describe("득점 표", () => {
 
     // 글은 둘을 묶은 좋은 패·나쁜 패의 장수만 쓴다. 하나씩 잰 장수는 docs/60 초급 1의 표에 있다
     it.each([
-      ["기루다 A", 1.2, (r: Round) => r.ace, (r: Round) => !r.ace],
-      ["다른 무늬의 A", 1.4, (r: Round) => r.sideAce, (r: Round) => !r.sideAce],
+      ["기루다 A", 1.1, (r: Round) => r.ace, (r: Round) => !r.ace],
+      ["다른 무늬의 A", 1.3, (r: Round) => r.sideAce, (r: Round) => !r.sideAce],
       ["점수 카드", 1.3, many, few],
     ] as const)(
       "%s: 두 묶음에서 따로 재도 표준 오차의 세 배 넘게 더 가져온다",
@@ -838,7 +838,7 @@ describe("표를 풀어 쓴 글", () => {
   });
 
   it("범위는 「넷 중 셋」 장수(13부터)에서 평균까지고, 「13」과 「포기」 칸의 지는 비율은 글과 같다", () => {
-    cells.forEach(({ points, average }, i) => {
+    cells.forEach(({ points, average, safe }, i) => {
       const text = range[i] as string;
       const at13 = 1 - winShare(points, 13);
       if (text === "포기") {
@@ -850,8 +850,12 @@ describe("표를 풀어 쓴 글", () => {
       const [from, to] = text.split("~").map(Number) as [number, number?];
       expect(to ?? from).toBe(Math.floor(average));
       if (text === "13") expect([3, 4]).toContain(Math.round(at13 * 10));
-      else expect(winShare(points, from)).toBeGreaterThanOrEqual(0.75);
+      else expect(from, text).toBe(Math.max(RULES.minGoal, safe));
+      // 「넷 중 셋」이 13보다 작아 13으로 적은 칸도 열 판에 세 판 넘게 지지는 않는다
+      if (to !== undefined)
+        expect(1 - winShare(points, from), text).toBeLessThan(0.3);
     });
+    expect(bodies).toContain("13보다 작으면 13으로 적었어요.");
     expect(bodies).toContain(
       `「포기」는 평균이 ${RULES.minGoal}장에 못 미치는 칸이에요. ${RULES.minGoal}을 불러도`,
     );
