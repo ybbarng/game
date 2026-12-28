@@ -39,16 +39,18 @@ const SHORTCUT_OVER: Record<string, string> = {
   fork: "6.67/8: 「체크가 아닌 수 빼기 → 흑 기물을 가장 적게 노리는 수 빼기 → 가장 싼 기물을 옮기는 수」(정답이 모두 체크)",
   undermining:
     "7/8: 「잡지 않거나 가장 싼 기물을 잡는 수 빼기 → 체크가 아닌 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
-  overload: "7.5/8: 「가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
+  overload:
+    "8/8: 「흑 킹에서 가장 멀리 가는 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
   interference:
     "6/8: 「체크가 아닌 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 노려지는 칸으로 가는 수」(정답이 모두 체크)",
   intermezzo:
-    "6/8: 「체크가 아닌 수 빼기 → 노려지는 칸으로 가는 수 빼기 → 가장 싼 기물을 옮기는 수」(정답이 모두 체크)",
+    "5.83/8: 「체크가 아닌 수 빼기 → 노려지는 칸으로 가는 수 빼기 → 흑 킹에 가장 가까이 가는 수」(정답이 모두 체크)",
 };
 
 /**
  * 기물 셈·주된 수순 기준이나 판 조건에 걸려 2026-12-13 다시 고른 문제(docs/26 6절 「기존 전술 묶음 다시 고르기」, bench
  * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4·clearance-4는 둘째 묶음 문제다.
+ * discovered-8·overload-9·intermezzo-9·10은 깊은 읽기에 걸린 문제를 2026-12-28 바꾼 것이다(docs/26 6절 「깊은 읽기」).
  * interference-1·clearance-4는 깔끔한 판을 못 찾아 예외로 두었다가 2026-12-14 모양부터 짓는 판에서 다시 골랐다(`shaped-boards.test.ts`)
  */
 const RESELECTED = [
@@ -60,15 +62,17 @@ const RESELECTED = [
   "skewer-6",
   "skewer-7",
   "discovered-2",
-  "discovered-4",
   "discovered-6",
+  "discovered-8",
   "undermining-7",
   "overload-4",
   "overload-6",
+  "overload-9",
   "interference-1",
   "interference-4",
-  "intermezzo-2",
   "intermezzo-4",
+  "intermezzo-9",
+  "intermezzo-10",
   "trapped-4",
   "clearance-4",
 ];

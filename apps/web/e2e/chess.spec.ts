@@ -566,7 +566,7 @@ test(
       .getAttribute("data-target");
     await tapSquare(page, to as string, touch);
     await expect(page.getByRole("status")).toHaveText(
-      "그 수로는 기물을 얻지 못해요.",
+      "이 문제에서 찾는 수가 아니에요.",
     );
     await page.getByRole("button", { name: "다시 하기" }).click();
 
