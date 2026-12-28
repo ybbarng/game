@@ -229,12 +229,8 @@ describe("판을 되살리는 정직한 기기", () => {
       group: "r255",
       clock: net.clock,
       send: () => {},
-      restore: Object.fromEntries(
-        deals.flatMap((deal) => {
-          const kept = before.snapshot(deal);
-          return kept ? [[deal, kept]] : [];
-        }),
-      ),
+      // 탭 저장소는 글로 남긴다
+      restore: JSON.parse(JSON.stringify(before.snapshotAll())),
     });
     fresh.on("problem", (_, reason) => found.push(reason));
     /** 되살린 기기가 판마다 연 카드 */

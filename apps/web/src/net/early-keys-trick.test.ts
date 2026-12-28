@@ -3,7 +3,7 @@
  * 턴 게임(마이티·하트) 암호화방: 참가자는 판이 끝나기 전에 방장이 끝났다고 말해도 열쇠를 모두 내지 않는다. 화면까지 거짓으로
  * 보내 받아 냈으면 진짜 진행으로 돌아가는 순간 짚는다(새로고침한 뒤에도)
  */
-import { EVENTS_AHEAD } from "@game/fair-play";
+import { EVENTS_AHEAD, HOST_CHANGED_STEPS } from "@game/fair-play";
 import { heuristicBot } from "@game/mighty-ai";
 import { presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
@@ -231,5 +231,5 @@ it("거짓 화면으로 열쇠를 받아 낸 뒤 참가자가 새로고침해도
   await mighty.until(() => opened() > 0);
   reloadGuest(room);
   await mighty.until(() => incidents.length > 0);
-  expect(incidents[0]).toMatchObject({ seat: 0, reason: BACK });
+  expect(incidents[0]).toMatchObject({ seat: 0, reason: HOST_CHANGED_STEPS });
 });

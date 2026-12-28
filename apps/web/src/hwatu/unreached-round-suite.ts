@@ -22,10 +22,16 @@ import {
 async function takesKeysEarly({ host, guest, play, viewOf }: Table) {
   const { roundNumber } = viewOf(host) as { roundNumber: number };
   const opened = countsOpenedKeys(guest() as never);
-  const forged = slipsInSnapshot(host as never, (view) =>
-    view.roundNumber === roundNumber && !view.decision
-      ? { ...view, phase: "roundEnd" }
-      : null,
+  const { history } = host.fair as unknown as {
+    history: { events: object[] }[];
+  };
+  const forged = slipsInSnapshot(
+    host as never,
+    (view) =>
+      view.roundNumber === roundNumber && !view.decision
+        ? { ...view, phase: "roundEnd" }
+        : null,
+    history,
   );
   await play(() => forged.done());
   await until(() => opened() > 0, "참가자 열쇠");

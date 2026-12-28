@@ -71,9 +71,27 @@ const OWN_SLOT_REASONS: readonly RevealReason[] = [
 /** 탭에 남긴 넘기기 기록. `whole` 빠짐없다, `cut` 먼저 고른 것을 줄여 적었다, `lost` 남기지 못한 것이 있을 수 있다 */
 export type PassKept = "whole" | "cut" | "lost";
 
+/** 내가 계산한 사슬 차례 하나에서 받은 덱과 넘긴 것(덱, V, nonce 해시)의 지문 */
+export interface StepPrint {
+  in: string;
+  out: string;
+}
+
+/** 판을 시작할 때 들은 것 */
+export interface DealBegun {
+  /** 섞는 차례대로 적은 기기 */
+  devices: number[];
+  /** 처음 덱 */
+  cards: Card[];
+  /** 다시 섞은 자리(차례대로). 다시 섞지 않았으면 없다 */
+  pool?: number[];
+}
+
 export interface PartySnapshot {
   /** 하트: 넘겨받은 열쇠(자리, 넘겨준 기기, 열쇠, 그 열쇠 증명) */
   handed?: [number, number, string, KeyProof?][];
+  /** 하트: 그 가운데 방장이 넘겨준 자리마다 들었을 때의 방장 연결. 예전 화면이 남긴 것에는 없다 */
+  handedOn?: [number, string][];
   /** 하트: 넘기려고 고른 자리들(다시 고르면 하나 더 적는다). 아직 고르지 않았으면 비어 있다. 예전 화면이 남긴 것에는 없다 */
   picked?: number[][];
   /** 하트: 넘겨서 받는 사람에게 여는 값을 건넨 자리들 */
@@ -84,11 +102,19 @@ export interface PartySnapshot {
   passKept?: PassKept;
   /** 계산해 보낸 섞기 사슬 차례(`round:stage:index`). 새로고침 뒤 이것만 다시 계산하지 않는다 */
   sent?: string[];
+  /** 그 차례마다 받은 덱과 넘긴 것의 지문. 열쇠와 함께 남긴다 */
+  steps?: [string, StepPrint][];
+  /** 판을 시작할 때 들은 것. 새로고침한 뒤 다르게 들으면 그 판을 멈춘다 */
+  begun?: DealBegun;
+  /** 참가자: 방장이 말한 자리의 주인(자리, 처음 들은 기기). 새로고침한 뒤 다르게 들으면 그 판을 멈춘다 */
+  dealt?: [number, number][];
   /**
    * 마지막으로 보낸 내 사슬 결과(모두에게 보낸 메시지 그대로). 나가기 전에 탭이 닫혔을 수 있어 새로고침 뒤 다시 보낸다.
    * 가장 늦게 섞은 판에만 있다
    */
   chain?: ChainWire;
+  /** 새로고침하고 돌아온 방장이 새로 계산한 차례(`sent`와 같은 꼴) */
+  remade?: string[];
   /** 판 도중에 내가 열쇠를 모두에게 공개한 자리(낸 카드 등, 예전 판이 남긴 것에는 없다). 새로고침 뒤 다시 공개한다 */
   revealed?: number[];
   id: number;
@@ -168,18 +194,9 @@ export class Party {
     return key;
   }
 
-  /** 이 섞기 열쇠를 이미 만들었나(새로고침 뒤: 이미 계산해 보낸 차례인지) */
-  hasPass(name: string): boolean {
-    return this.passes.has(name);
-  }
-
   /** 이미 만든 섞기 열쇠(없으면 null). 섞기 증명(shuffle-proof.ts)에 쓴다 */
   passKey(name: string): bigint | null {
     return this.passes.get(name) ?? null;
-  }
-
-  hasSlotKey(slot: number): boolean {
-    return this.slotKeys.has(slot);
   }
 
   /** 섞기: 섞기 열쇠 `pass`로 잠그고 섞는다 */
