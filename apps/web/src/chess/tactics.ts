@@ -356,7 +356,8 @@ export function intermezzoWhy(pos: Position, move: Move): boolean {
 
 /**
  * 중간 수에서 체크하지 않고 바로 잡으면 체크할 기물을 어떻게 잃는가. 남겨 둔 기물 가운데 가장 비싼 것을 바로 잡은 판에서 찾는다:
- * 남겨 둔 다른 기물이 그 기물을 잡고 빠져나가거나(백이 되잡지 못함), 흑이 체크하며 그 기물을 함께 노려 다음에 잡는다. 없으면 null.
+ * 남겨 둔 다른 기물이 그 기물을 잡고 빠져나가거나(백이 되잡지 못함), 흑이 체크하며 그 기물을 함께 노려 다음에 잡는다(체크부터
+ * 하면 같은 체크가 그 기물을 함께 노리지 못할 때만). 없으면 null.
  * 체크한 기물이 끝내 잡히거나 처음에 노려지지 않아 `intermezzoWhy`로 까닭을 말할 수 없는 문제의 해설이 쓴다(2026-12-28 HQ 리뷰)
  */
 export function hastyLoss(
@@ -377,16 +378,38 @@ export function hastyLoss(
     (r) => r.to === move.from && targets.includes(r.from),
   );
   if (flees) return { take, reply: flees, check: false };
-  const forks = replies.find((r) => {
-    const forked = applyMove(next, r);
-    return (
-      inCheck(forked.board, "w") &&
-      legalMoves(forked).every(
-        (w) => bestCaptureSee(applyMove(forked, w), move.from) > 0,
-      )
-    );
-  });
+  const forks = replies.find(
+    (r) => checksWhileHitting(next, r, move.from) && !stillForked(r),
+  );
   return forks ? { take, reply: forks, check: true } : null;
+
+  /** 체크부터 하고 흑이 받은 뒤 같은 기물을 잡아도, 같은 칸으로 가는 체크가 옮겨 간 기물을 여전히 함께 노리는 갈래가 있나 */
+  function stillForked(fork: Move): boolean {
+    const checked = applyMove(pos, move);
+    return legalMoves(checked).some((d) => {
+      const answered = applyMove(checked, d);
+      const later = legalMoves(answered).find(
+        (m) => m.from === take?.from && m.to === take.to,
+      );
+      if (!later) return false;
+      const taken = applyMove(answered, later);
+      return legalMoves(taken).some(
+        (r) => r.to === fork.to && checksWhileHitting(taken, r, move.to),
+      );
+    });
+  }
+}
+
+/** 흑이 `r`로 옮긴 기물이 체크하며 그 칸의 백 기물을 바로 노리고, 백이 체크를 어떻게 풀어도 흑이 그 기물을 잡아 이득을 보나 */
+function checksWhileHitting(p: Position, r: Move, at: number): boolean {
+  const forked = applyMove(p, r);
+  const escapes = legalMoves(forked);
+  return (
+    inCheck(forked.board, "w") &&
+    attacksFrom(forked.board, r.to).includes(at) &&
+    escapes.length > 0 &&
+    escapes.every((w) => bestCaptureSee(applyMove(forked, w), at) > 0)
+  );
 }
 
 /**
@@ -1470,7 +1493,7 @@ function hastyText(pos: Position, move: Move): string[] {
   const san = moveToSan(next, loss.reply);
   return [
     loss.check
-      ? `바로 흑 ${obj(taken)} 잡으면, 흑 ${subj(hunter)} ${ro(squareName(loss.reply.to))} 가서 체크하며(${san}) 백 ${obj(checker)} 함께 노려요. 체크부터 하면 그럴 틈이 없어요.`
+      ? `바로 흑 ${obj(taken)} 잡으면, 흑 ${subj(hunter)} ${ro(squareName(loss.reply.to))} 가서 체크하며(${san}) 백 ${obj(checker)} 함께 노려요. 체크하며 ${subj(KIND_NAMES[(pos.board[move.from] as string)[1] as Kind])} ${ro(squareName(move.to))} 가면 함께 노릴 수 없어요.`
       : `바로 흑 ${obj(taken)} 잡으면, 흑 ${subj(hunter)} 백 ${obj(checker)} 잡으며 빠져나가요(${san}).`,
   ];
 }
