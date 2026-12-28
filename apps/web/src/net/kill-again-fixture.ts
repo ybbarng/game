@@ -22,8 +22,11 @@ import { holdsFromHost } from "./unopened-round-fixture";
 /** 이 방의 난수에서 컴퓨터 자리에 있는 카드 */
 export const BOT_CARD = "S2" as Card;
 
-/** 참가자의 첫 카드를 죽이겠다고 물었던 방장이 돌아왔다. `away`면 참가자는 아직 새 방장과 이어지지 않았다 */
-export async function asksAgain({ away = false } = {}) {
+/**
+ * 참가자의 첫 카드를 죽이겠다고 물었던 방장이 돌아왔다. `away`면 참가자는 아직 새 방장과 이어지지 않았다. `died`면 방장이 답을
+ * 받아 참가자가 죽은 것까지 참가자가 봤다
+ */
+export async function asksAgain({ away = false, died = false } = {}) {
   const rules = presetRules("standard6");
   const store = memoryHostStore();
   const tab = reloadTab(store);
@@ -43,13 +46,15 @@ export async function asksAgain({ away = false } = {}) {
   let back = false;
   const answers = holdsFromHost(
     guest as never,
-    ({ k }) => k === "answer" && !back,
+    ({ k }) => k === "answer" && !back && !died,
   );
   const hand = guest.match?.current().hand as Card[];
   const kill = (host: HostRoom, card: Card | undefined) =>
     host.match?.submit({ type: "kill", card } as never);
   kill(room.host as never, hand[0]);
-  await until(() => answers.count() === 1);
+  await until(() =>
+    died ? guest.match?.current().phase !== "kill" : answers.count() === 1,
+  );
 
   if (away) room.net.disconnect("g0", "none");
   const host = await hostReloader({

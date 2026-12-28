@@ -742,6 +742,15 @@ export class FairGuestSeat {
       this.coordinator.incident({ seat: 0, reason: askedForNothing(query) });
       return;
     }
+    // 이미 죽은 사람의 카드는 다시 섞어 답할 수 없다. 돌아온 방장이 그 앞에서 또 물으면 기다리지 않고 까닭을 보인다.
+    if (
+      query.kind === "kill" &&
+      this.coordinator.hasDeadAmong(view.players) &&
+      hostChanged(this.told.at(-1)?.host, this.hostLink())
+    ) {
+      this.watch.stop();
+      return;
+    }
     this.asking = { id, query, view, at: this.hostSteps.at };
     if (query.kind === "friend" && query.seat !== this.seat) return;
     // 죽이기 차례에만, 주공이 아닌 사람으로서 답한다.
