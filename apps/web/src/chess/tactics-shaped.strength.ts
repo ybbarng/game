@@ -107,10 +107,11 @@ const USED: Partial<Record<Tactic, Used>> = {
   clearance: {
     seeds: [],
     boards: 0,
-    // clearance-4는 깔끔한 판을 못 찾았던 이름 붙은 예외, clearance-5~8은 4문제였던 묶음에 더한 문제
+    // clearance-4는 깔끔한 판을 못 찾았던 이름 붙은 예외, 나머지 넷은 4문제였던 묶음에 더한 문제(그때 5번은 깊은 읽기에 걸려
+    // 2026-12-28 9번으로 바꿨다, 아래 `DEEP_USED`)
     replace: [
       "clearance-4",
-      "clearance-5",
+      "clearance-9",
       "clearance-6",
       "clearance-7",
       "clearance-8",
@@ -184,20 +185,22 @@ const USED: Partial<Record<Tactic, Used>> = {
 
 /**
  * 깊은 읽기(`tactic-deep-suite.ts`)에 걸려 다시 고른 문제(2026-12-27, `DEEP=1`로 돌린다). 고른 후보마다 깊게 읽어 걸리면 빼고
- * 다시 고른다. 길 비우기는 위 `pool`의 남은 후보에서 고른다. 엑스레이의 남은 후보는 이득을 얻고도 비기거나 져서(판을 지을 때 흑을
- * 얻을 기물만큼 앞서게 했다) 쓸 것이 없었다. 그래서 그 후보들을 조금씩 바꾼 판(`variantBoard`) 가운데 처음 기물 차가 `floor`
- * 이상인 판에서 찾는다
+ * 다시 고른다. 두 묶음의 남은 후보는 이득을 얻고도 비기거나 지거나(판을 지을 때 흑을 얻을 기물만큼 앞서게 했다) 지름길·정답 겹침
+ * 기준에 걸려 쓸 것이 없었다. 그래서 그 후보들을 조금씩 바꾼 판(`variantBoard`) 가운데 처음 기물 차가 `floor` 이상인 판에서
+ * 찾는다. 바꾼 문제는 새 번호를 받으므로(`puzzles.ts` `no`) `replace`에는 지금 번호를 적는다
  */
 const DEEP_USED: Partial<
   Record<Tactic, Used & { replace: string[]; floor?: number }>
 > = {
   clearance: {
-    replace: ["clearance-5"],
-    seeds: [1],
-    boards: 2_000_000,
-    floor: -230,
+    // 씨앗 1에서 24분 동안 만든 판 5,334개의 후보 54개 가운데, 지름길 기준과 정답 겹침 기준을 함께 지키는 정답(Rg3+)의 판이다.
+    // 이 판만 깊게 읽었고 통과했다. 시간으로 멈춰 씨앗 대신 판을 남긴다
+    replace: ["clearance-9"],
+    seeds: [],
+    boards: 0,
+    pool: ["8/8/8/5rr1/P5NK/4p2R/5N2/5bk1"],
   },
-  xray: { replace: ["xray-5"], seeds: [1], boards: 2_000_000, floor: -230 },
+  xray: { replace: ["xray-8"], seeds: [1], boards: 2_000_000, floor: -230 },
 };
 const DEEP = process.env.DEEP === "1";
 const readDeep = deepReader(progress);

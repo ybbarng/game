@@ -73,7 +73,7 @@ const USED: Partial<
     boards: 30_000,
   },
   discovered: {
-    replaced: ["discovered-2", "discovered-4", "discovered-6"],
+    replaced: ["discovered-2", "discovered-8", "discovered-6"],
     seeds: seedsFrom(101, 7),
     boards: 30_000,
     last: 26_624,
@@ -92,7 +92,7 @@ const USED: Partial<
   // 사이에 끼우기: interference-4(Nf7+)는 2026-12-13 첫 실행(씨앗 101~160)에서 고른 판이다. 그 범위의 깔끔한 후보는 그것 하나뿐이라,
   // interference-1은 모양부터 짓는 판(bench `tactics-shaped.strength.ts`)에서 다시 골랐다(2026-12-14)
   intermezzo: {
-    replaced: ["intermezzo-2", "intermezzo-4"],
+    replaced: ["intermezzo-9", "intermezzo-4"],
     seeds: seedsFrom(101, 10),
     boards: 30_000,
   },
@@ -112,22 +112,23 @@ const USED: Partial<
 };
 
 /**
- * 깊은 읽기(`tactic-deep-suite.ts`)에 걸려 다시 고른 문제(2026-12-27, `DEEP=1`로 돌린다). 위 `USED`가 고른 discovered-4·
- * intermezzo-2도 여기서 바뀌었다. 고른 후보마다 깊게 읽어, 걸리면 빼고 다시 고른다
+ * 깊은 읽기(`tactic-deep-suite.ts`)에 걸려 다시 고른 문제(2026-12-27, `DEEP=1`로 돌린다). 고른 후보마다 깊게 읽어, 걸리면 빼고
+ * 다시 고른다. 위 `USED`가 고른 옛 discovered-4·intermezzo-2도 여기서 바뀌었다. 바꾼 문제는 새 번호를 받으므로(`puzzles.ts`
+ * `no`) 두 목록의 `replaced`에는 지금 번호를 적는다
  */
 const DEEP_USED: typeof USED = {
   discovered: {
-    replaced: ["discovered-4"],
+    replaced: ["discovered-8"],
     seeds: seedsFrom(201, 5),
     boards: 30_000,
   },
   overload: {
-    replaced: ["overload-2"],
+    replaced: ["overload-9"],
     seeds: seedsFrom(201, 10),
     boards: 100_000,
   },
   intermezzo: {
-    replaced: ["intermezzo-2", "intermezzo-5"],
+    replaced: ["intermezzo-9", "intermezzo-10"],
     seeds: seedsFrom(201, 5),
     boards: 30_000,
   },

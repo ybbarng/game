@@ -1,8 +1,8 @@
 /*
- * 전술 문제를 깊게 읽기(2026-12-27 HQ 정함). 문제를 고르는 기물 셈은 넉 수까지만 보고 되풀이를 모른다. 그래서 정답이 곧 지는
- * 문제(xray-5·clearance-5), 얻은 기물을 바로 되잃는 문제(overload-2·intermezzo-5), 다른 수로 메이트가 되는 문제(discovered-4·
- * intermezzo-2)가 섞여 들어왔다. 여기서는 고수 탐색으로 첫 수마다 끝까지 더 읽는다: 되풀이는 비김으로 세고, 읽는 판 수를 정해 두어
- * 다시 돌리면 같은 값이 나온다. 문제 하나에 15초에서 2분이 걸려 단위 시험은 이 읽기를 하지 않고 기록
+ * 전술 문제를 깊게 읽기(2026-12-27 HQ 정함). 문제를 고르는 기물 셈은 넉 수까지만 보고 되풀이를 모른다. 그래서 정답이 곧 지거나
+ * 얻은 기물을 되잃는 문제, 다른 수로 더 빨리 메이트가 되는 문제 여섯(`RETIRED_TACTIC_IDS`)이 섞여 들어왔다. 까닭은 docs/26 6절
+ * 「깊은 읽기」. 여기서는 고수 탐색으로 첫 수마다 끝까지 더 읽는다: 되풀이는 비김으로 세고, 읽는 판 수를 정해 두어 다시 돌리면
+ * 같은 값이 나온다. 문제 하나에 15초에서 2분이 걸려 단위 시험은 이 읽기를 하지 않고 기록
  * (`tactics-deep-checked.json`, bench `tactics-deep.strength.ts`)만 본다.
  */
 import {
@@ -129,12 +129,12 @@ export const doubtful = (r: DeepRead) =>
 
 /** 깊은 읽기로 다시 고른 문제: 늘 2천5백만 판까지 읽고, 고르는 기준(`deepProblems`)까지 지킨다 */
 export const DEEP_SELECTED: readonly string[] = [
-  "discovered-4",
-  "overload-2",
-  "intermezzo-2",
-  "intermezzo-5",
-  "clearance-5",
-  "xray-5",
+  "discovered-8",
+  "overload-9",
+  "intermezzo-9",
+  "intermezzo-10",
+  "clearance-9",
+  "xray-8",
 ];
 
 /** 문제 하나를 읽는다: 3백만 판, `again`이면(기본은 의심스러우면) 2천5백만 판 */

@@ -239,12 +239,12 @@
       "problems": []
     },
     {
-      "id": "discovered-4",
-      "fen": "7r/6k1/4KN2/q1BR4/8/1P4N1/3r4/8 w - - 0 30",
-      "solution": "Bf8+",
-      "line": ["Kxf8", "Rxa5", "every"],
+      "id": "discovered-8",
+      "fen": "7K/7p/1q6/8/8/2kB4/3R4/1rNR4 w - - 0 30",
+      "solution": "Ne2+",
+      "line": ["Kb3", "Rxb1+", "every"],
       "more": null,
-      "gain": 570,
+      "gain": 1400,
       "problems": []
     },
     {
@@ -359,12 +359,12 @@
       "problems": []
     },
     {
-      "id": "overload-2",
-      "fen": "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30",
-      "solution": "Rxa5",
-      "line": ["Qxa5", "Kxf1"],
-      "more": { "regain": ["Qxc3"] },
-      "gain": 230,
+      "id": "overload-9",
+      "fen": "8/1K6/Qn2B3/6r1/2p3R1/4b3/8/2n4k w - - 0 30",
+      "solution": "Rxg5",
+      "line": ["Bxg5", "Qxb6"],
+      "more": null,
+      "gain": 420,
       "problems": []
     },
     {
@@ -526,12 +526,12 @@
       "problems": []
     },
     {
-      "id": "intermezzo-2",
-      "fen": "8/6k1/2KN4/1Q4B1/3b4/2n1R1q1/6P1/8 w - - 0 30",
-      "solution": "Qb7+",
-      "line": ["Kg6", "Rxg3"],
+      "id": "intermezzo-9",
+      "fen": "8/5R2/7n/5p1B/2k5/3q4/8/KN1R4 w - - 0 30",
+      "solution": "Rc7+",
+      "line": ["Kb3", "Rxd3+", "every"],
       "more": null,
-      "gain": 1230,
+      "gain": 900,
       "problems": []
     },
     {
@@ -553,12 +553,12 @@
       "problems": []
     },
     {
-      "id": "intermezzo-5",
-      "fen": "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30",
-      "solution": "Rf6+",
-      "line": ["Kg3", "Bxh7", "some"],
-      "more": null,
-      "gain": 320,
+      "id": "intermezzo-10",
+      "fen": "2K5/2n2R1n/8/3B4/3NP3/3b4/4q3/3k4 w - - 0 30",
+      "solution": "Bb3+",
+      "line": ["Ke1", "Kxc7", "some"],
+      "more": { "regain": ["Qxe4"] },
+      "gain": 800,
       "problems": []
     },
     {
@@ -697,8 +697,8 @@
       "problems": []
     },
     {
-      "id": "clearance-5",
-      "fen": "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1 w - - 0 30",
+      "id": "clearance-9",
+      "fen": "8/8/8/5rr1/P5NK/4p2R/5N2/5bk1 w - - 0 30",
       "solution": "Rg3+",
       "line": ["Bg2", "Nh3+"],
       "more": null,
@@ -769,12 +769,12 @@
       "problems": []
     },
     {
-      "id": "xray-5",
-      "fen": "2K5/8/R5b1/b3r1q1/8/6Q1/5B2/5k2 w - - 0 30",
-      "solution": "Rxg6",
-      "line": ["Re8+", "Kd7", "some"],
-      "more": { "regain": ["Qxg3", "Bxg3"] },
-      "gain": 330,
+      "id": "xray-8",
+      "fen": "1k4K1/8/5R2/Rnr2Q2/8/b3q2P/8/8 w - - 0 30",
+      "solution": "Rxb5+",
+      "line": ["Rxb5", "Qxb5+"],
+      "more": null,
+      "gain": 320,
       "problems": []
     },
     {

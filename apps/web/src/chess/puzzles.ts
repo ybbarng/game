@@ -12,8 +12,31 @@ import {
   type Tactic,
 } from "./tactics";
 
-/** 전술 문제 자료 한 줄: 판·정답과 주된 수순, 주된 수순을 더 풀어 주는 자료(`LineMore`, 필요한 문제만) */
-type TacticRaw = Raw & { line: MainLine; more?: LineMore };
+/**
+ * 전술 문제 자료 한 줄: 판·정답과 주된 수순, 주된 수순을 더 풀어 주는 자료(`LineMore`, 필요한 문제만). 푼 기록이 문제 번호(id)로
+ * 남아, 문제를 바꾸거나 앞 문제를 빼면 `no`로 번호를 적어 옛 기록이 다른 문제에 붙지 않게 한다(없으면 묶음 안 차례가 번호다).
+ * 쓰지 않게 된 번호는 `RETIRED_TACTIC_IDS`에 둔다
+ */
+type TacticRaw = Raw & { line: MainLine; more?: LineMore; no?: number };
+
+/** 바꾸거나 뺀 전술 문제의 번호. 이 기기에 남은 옛 기록이 새 문제에 붙지 않게 다시 쓰지 않는다 */
+export const RETIRED_TACTIC_IDS: readonly string[] = [
+  "discovered-4",
+  "overload-2",
+  "intermezzo-2",
+  "intermezzo-5",
+  "clearance-5",
+  "xray-5",
+];
+
+/** 전술 묶음의 자료를 문제로 */
+const tacticPuzzles = (tactic: Tactic, raws: readonly TacticRaw[]) =>
+  raws.map(({ no, ...p }, i) => ({
+    id: `${tactic}-${no ?? i + 1}`,
+    kind: "tactic" as const,
+    tactic,
+    ...p,
+  }));
 
 /**
  * 메이트 문제의 주제(묶음 「뒷줄 메이트」·「빗나가게 하기」·「이중 체크」).
@@ -475,6 +498,7 @@ const TACTIC_SETS: readonly {
         line: ["Kg7", "Rxc2", "every"],
       },
       {
+        no: 8,
         fen: "7K/7p/1q6/8/8/2kB4/3R4/1rNR4 w - - 0 30",
         solution: "Ne2+",
         line: ["Kb3", "Rxb1+", "every"],
@@ -574,6 +598,7 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Nxb2", "Rxb6"],
       },
       {
+        no: 9,
         fen: "8/1K6/Qn2B3/6r1/2p3R1/4b3/8/2n4k w - - 0 30",
         solution: "Rxg5",
         line: ["Bxg5", "Qxb6"],
@@ -705,6 +730,7 @@ const MORE_TACTIC_SETS: readonly {
         },
       },
       {
+        no: 9,
         fen: "8/5R2/7n/5p1B/2k5/3q4/8/KN1R4 w - - 0 30",
         solution: "Rc7+",
         line: ["Kb3", "Rxd3+", "every"],
@@ -722,6 +748,7 @@ const MORE_TACTIC_SETS: readonly {
         more: { regain: ["Nxh5", "Qxh5+"], others: [["Ke3", "#"]] },
       },
       {
+        no: 10,
         fen: "2K5/2n2R1n/8/3B4/3NP3/3b4/4q3/3k4 w - - 0 30",
         solution: "Bb3+",
         line: ["Ke1", "Kxc7", "some"],
@@ -832,9 +859,10 @@ const STATIC_TACTIC_SETS: readonly {
         line: ["Kb2", "Nc4+"],
       },
       {
-        fen: "8/6R1/8/1P6/r5B1/8/7r/1K3n1k w - - 0 30",
-        solution: "Bf3+",
-        line: ["Rg2", "Rxg2"],
+        no: 9,
+        fen: "8/8/8/5rr1/P5NK/4p2R/5N2/5bk1 w - - 0 30",
+        solution: "Rg3+",
+        line: ["Bg2", "Nh3+"],
       },
       {
         fen: "5nbk/8/8/8/6RB/5K2/7q/8 w - - 0 30",
@@ -884,6 +912,7 @@ const STATIC_TACTIC_SETS: readonly {
         line: ["Rxd6", "Rxd6", "some"],
       },
       {
+        no: 8,
         fen: "1k4K1/8/5R2/Rnr2Q2/8/b3q2P/8/8 w - - 0 30",
         solution: "Rxb5+",
         line: ["Rxb5", "Qxb5+"],
@@ -965,12 +994,7 @@ export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
     id: s.tactic,
     title: TACTIC_NAMES[s.tactic],
     summary: s.summary,
-    puzzles: s.puzzles.map((p, i) => ({
-      id: `${s.tactic}-${i + 1}`,
-      kind: "tactic" as const,
-      tactic: s.tactic,
-      ...p,
-    })),
+    puzzles: tacticPuzzles(s.tactic, s.puzzles),
   })),
   {
     id: "back-rank",
@@ -1015,11 +1039,6 @@ export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
     id: s.tactic,
     title: TACTIC_NAMES[s.tactic],
     summary: s.summary,
-    puzzles: s.puzzles.map((p, i) => ({
-      id: `${s.tactic}-${i + 1}`,
-      kind: "tactic" as const,
-      tactic: s.tactic,
-      ...p,
-    })),
+    puzzles: tacticPuzzles(s.tactic, s.puzzles),
   })),
 ];
