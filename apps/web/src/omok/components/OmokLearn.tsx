@@ -5,8 +5,8 @@ import { StudyHome } from "@/components/study/StudyHome";
 import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useOmokStudyProgress } from "../progress";
-import { OMOK_PUZZLE_SETS } from "../puzzles";
-import { REVIVE_IDS, REVIVE_LINE, REVIVE_SET } from "../revive-puzzles";
+import { REVIVE_IDS, REVIVE_LINE } from "../revive-puzzles";
+import { OMOK_STUDY_SETS } from "../study-sets";
 import type { LearnScreen, Screen } from "./OmokApp";
 import { OmokPuzzleScreen } from "./OmokPuzzleScreen";
 import { OmokReviveScreen } from "./OmokReviveScreen";
@@ -23,24 +23,8 @@ type Review = readonly string[] | undefined;
 /** 오목 화면들의 배경(OmokApp과 같다) */
 const BG = "bg-[radial-gradient(ellipse_at_center,#44403c_0%,#1c1917_80%)]";
 
-/** 수 배우기 목록에 보일 문제 묶음 */
-const STUDY_SETS = [
-  ...OMOK_PUZZLE_SETS.map((s) => ({
-    id: s.id,
-    title: s.title,
-    summary: s.summary,
-    puzzleIds: s.puzzles.map((p) => p.id),
-  })),
-  {
-    id: REVIVE_SET.id,
-    title: REVIVE_SET.title,
-    summary: REVIVE_SET.summary,
-    puzzleIds: REVIVE_IDS,
-  },
-];
-
 /** 문제 수. 끝에 따라 두는 장면(REVIVE_LINE)은 문제로 세지 않는다 */
-const PUZZLES = STUDY_SETS.reduce(
+const PUZZLES = OMOK_STUDY_SETS.reduce(
   (n, s) => n + s.puzzleIds.filter((id) => id !== REVIVE_LINE.id).length,
   0,
 );
@@ -85,7 +69,7 @@ export function OmokLearn({
         <StudyHome
           title="오목 수 배우기"
           background={BG}
-          sets={STUDY_SETS}
+          sets={OMOK_STUDY_SETS}
           progress={useOmokStudyProgress}
           onOpen={(puzzleId, review) =>
             setScreen({ kind: "puzzle", puzzleId, review })
