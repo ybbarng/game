@@ -1,6 +1,6 @@
 /*
- * 기물을 얻는 전술 문제 모두를 깊게 읽어(`tactic-deep-suite.ts`) 문제로 둘 수 없는 까닭이 없는지 센다. 문제 하나에 15초에서 2분이
- * 걸려(모두 1시간 반쯤) 단위 시험 밖에서
+ * 기물을 얻는 전술 문제 모두를 깊게 읽어(`tactic-deep-suite.ts`) 문제로 둘 수 없는 까닭이 없는지, 해설이 보이는 백의 수를 그대로
+ * 두면 손해가 아닌지 센다. 문제 하나에 15초에서 10분이 걸려(모두 네 시간쯤) 단위 시험 밖에서
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/chess/tactics-deep.strength.ts`로 돈다.
  * 단위 시험(`tactics-deep.test.ts`)은 기록(`tactics-deep-checked.json`)이 지금 문제 판·정답의 것인지와 그 값만 본다.
  *
@@ -13,14 +13,15 @@ import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import {
-  DEEP_NODES,
   DEEP_SELECTED,
   type DeepRead,
   deepCheck,
   deepProblems,
   deepWrong,
-  readAfter,
   readText,
+  shownCheck,
+  shownMoves,
+  shownProblems,
 } from "./tactic-deep-suite";
 
 declare const console: { log(...args: unknown[]): void };
@@ -39,7 +40,15 @@ export interface DeepCase extends DeepRead {
 const only = process.env.ONLY?.split(",");
 const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).flatMap((p) =>
   p.kind === "tactic"
-    ? [{ id: p.id, fen: p.fen, solution: p.solution, line: p.line }]
+    ? [
+        {
+          id: p.id,
+          fen: p.fen,
+          solution: p.solution,
+          line: p.line,
+          more: p.more,
+        },
+      ]
     : [],
 );
 
@@ -69,21 +78,30 @@ describe("기물을 얻는 전술 문제: 깊은 읽기", () => {
       const key = `${p.id} ${p.fen} ${p.solution}`;
       const selected = DEEP_SELECTED.includes(p.id);
       const was = update ? kept.get(key) : undefined;
-      const lineRead =
-        was?.after?.line.join(" ") === `${p.line[0]} ${p.line[1]}`;
-      if (was && (!selected || lineRead)) continue;
-      const { line: _, ...ids } = p;
+      const lines = shownMoves(p);
+      const wasShown = new Map(
+        was?.shown?.map((s) => [s.line.join(" "), s]) ?? [],
+      );
+      if (
+        was?.shown?.length === lines.length &&
+        lines.every((l, i) => was.shown?.[i]?.line.join(" ") === l.join(" "))
+      )
+        continue;
+      const { line: _, more: __, ...ids } = p;
       const read: DeepCase = {
         ...(was ?? {
           ...ids,
           ...deepCheck(p, selected ? () => true : undefined),
         }),
-        // 해설 수순만 바뀌었으면 첫 수는 다시 읽지 않는다
-        ...(selected && { after: readAfter(p, DEEP_NODES.again) }),
+        // 해설 수순만 바뀌었으면 첫 수와 그대로인 수순은 다시 읽지 않는다
+        shown: lines.map(
+          (l) => wasShown.get(l.join(" ")) ?? shownCheck(p, l, selected),
+        ),
       };
-      console.log(
-        `${p.id} ${p.solution} ${readText(read)} ${(selected ? deepProblems : deepWrong)(read).join(" | ")}`,
-      );
+      const why = selected
+        ? deepProblems(read)
+        : [...deepWrong(read), ...(read.shown ?? []).flatMap(shownProblems)];
+      console.log(`${p.id} ${p.solution} ${readText(read)} ${why.join(" | ")}`);
       if (update) {
         kept.set(key, read);
         save();

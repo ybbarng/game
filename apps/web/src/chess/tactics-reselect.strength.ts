@@ -117,9 +117,11 @@ const USED: Partial<
  * `no`) 두 목록의 `replaced`에는 지금 번호를 적는다
  */
 const DEEP_USED: typeof USED = {
+  // discovered-8은 씨앗 201~205에서 골랐다(`replaced`를 discovered-8로 두고 다시 돌리면 된다). 9번은 해설의 백 수까지 읽기 시작한 뒤
+  // 바꾼 문제다
   discovered: {
-    replaced: ["discovered-8"],
-    seeds: seedsFrom(201, 5),
+    replaced: ["discovered-9"],
+    seeds: seedsFrom(211, 6),
     boards: 30_000,
   },
   overload: {

@@ -3,16 +3,29 @@
 // 가르는지. 자료(`more`)가 기물 값만 센 탐색과 같은지는 bench 기록이 본다(tactics-suite.ts `material`).
 import {
   applyMove,
+  inCheck,
   type Kind,
   legalMoves,
+  type Move,
   type Position,
+  parseFen,
   sanToMove,
+  squareName,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
-import { explainTactic, tacticsOf } from "./tactics";
+import {
+  explainTactic,
+  hastyLoss,
+  intermezzoWhy,
+  type LineMore,
+  type MainLine,
+  moverTaken,
+  type Tactic,
+  tacticsOf,
+} from "./tactics";
 
 type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 
@@ -39,12 +52,36 @@ const explain = (id: string): readonly string[] => {
   return text;
 };
 
+/** 문제 목록에 없는 판의 해설 */
+const explainBoard = (
+  fen: string,
+  solution: string,
+  tactic: Tactic,
+  line: MainLine,
+  more: LineMore,
+) => {
+  const pos = parseFen(`${fen} w - - 0 30`);
+  return explainTactic(
+    pos,
+    sanToMove(pos, solution) as Move,
+    tactic,
+    line,
+    more,
+  );
+};
+
 describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
   it("interference-1: 기물 점수로 받기끼리 같으므로 「가장 좋게」라고 하지 않고, Rxf3 뒤 흑 Bxb6+와 받기마다 잃는 기물을 말한 뒤 어떻게 받아도 3점 이상 잃는다고 맺는다", () => {
     expect(explain("interference-1").slice(2)).toEqual([
       "흑이 퀸(h3)으로 백 비숍(f3)을 잡으면(Qxf3), 백 룩(f6)이 흑 퀸(f3)을 잡아요(Rxf3). 그 뒤 흑 비숍(e3)이 백 비숍(b6)을 잡아도(Bxb6+), 여기까지 백은 비숍 둘을 주고 퀸을 얻어요.",
-      "다른 받기에서는 퀸(h3)을 g2로 옮기면(Qg2) 백 비숍(f3)이 흑 퀸(g2)을 잡고, 킹(h1)을 g1·h2로 옮기면(Kg1·Kh2) 백 비숍(b6)이 흑 비숍(e3)을 잡아요. 흑은 어떻게 받아도 기물 점수로 3점 이상 잃어요.",
+      "다른 받기에서는 퀸(h3)을 g2로 옮기거나 킹(h1)을 g1·h2로 옮기면(Qg2·Kg1·Kh2) 백 비숍(b6)이 흑 비숍(e3)을 잡아요. 흑은 어떻게 받아도 기물 점수로 3점 이상 잃어요.",
     ]);
+  });
+
+  it("intermezzo-10: 바로 되잡는 수보다 나은 수가 있어, 흑이 룩을 되찾는 데서 멈추고 거기까지의 셈을 말한다", () => {
+    expect(explain("intermezzo-10")[3]).toBe(
+      "흑이 가장 좋게 받아 킹(g8)을 f7로 옮겨도(Kf7), 백 나이트(f5)가 흑 퀸(d4)을 잡아요(Nxd4). 그 뒤 흑 킹(f7)이 백 룩(e8)을 잡아도(Kxe8), 여기까지 백은 룩을 주고 퀸을 얻어요.",
+    );
   });
 
   it("어느 전술 해설도 엔진 안의 점수(3.2·3.3점)나 「컴퓨터 셈」을 말하지 않는다", () => {
@@ -72,8 +109,14 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
     );
   });
 
-  it("clearance-2: 흑이 바로 잡아 버리는 Re4+는 포크라 하지 않고 체크로 말하며, 수마다 누가 두는지 밝히고 「수밖에 없어」를 한 번만 쓴다", () => {
-    const last = explain("clearance-2").at(-1) as string;
+  it("백이 옮긴 기물을 흑이 바로 잡아 버리는 자료(길 비우기, Re4+ Rxe4): 포크라 하지 않고 체크로 말하며, 수마다 누가 두는지 밝히고 「수밖에 없어」를 한 번만 쓴다", () => {
+    const last = explainBoard(
+      "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5",
+      "Qc4+",
+      "clearance",
+      ["Ke3", "Re4+"],
+      { regain: ["Rxe4", "Bg1+", "Qf2+", "Bxf2+", "Kd2", "Qxe4"] },
+    ).at(-1) as string;
     expect(last).toBe(
       "흑이 둘 수 있는 수는 하나뿐이에요. 킹(d3)을 e3으로 옮기면(Ke3), 백 룩(h4)이 비운 g4를 지나 e4로 가서(Re4+) 흑 킹을 체크해요. 그 뒤 흑 룩(e8)이 백 룩(e4)을 잡을 수밖에 없어요(Rxe4). 백은 비숍(h2)을 g1로 옮겨 체크해요(Bg1+). 흑은 퀸(d2)을 f2로 옮겨 막아야 하는데, 이 수는 백 킹을 체크해요(Qf2+). 백 비숍(g1)이 흑 퀸(f2)을 잡아요(Bxf2+). 흑 킹이 갈 곳은 d2뿐이고(Kd2), 백 퀸(c4)이 흑 룩(e4)도 잡아요(Qxe4). 여기까지 백은 룩을 주고 퀸·룩을 얻어요.",
     );
@@ -100,14 +143,30 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
     );
   });
 
-  it("interference-7: 흑 Qxg4+ 뒤 백이 퀸을 잡고 흑 킹이 되잡아 퀸끼리 바꾸는 데까지 말한다", () => {
-    expect(explain("interference-7")[2]).toBe(
+  // 문제 목록에 있던 판(옛 interference-7)
+  const swapped = explainBoard(
+    "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8",
+    "Rf3+",
+    "interference",
+    ["Kg5", "Qxg2"],
+    {
+      regain: ["Qxg4+", "Qxg4+", "Kxg4"],
+      others: [
+        ["Kg7", "Qxg2"],
+        ["Qf4", "Rxf4+"],
+        ["Nf4", "Rxf4+"],
+      ],
+    },
+  );
+
+  it("되찾는 수순이 퀸끼리 바꾸기로 끝나는 자료: 흑 Qxg4+ 뒤 백이 퀸을 잡고 흑 킹이 되잡아 퀸끼리 바꾸는 데까지 말한다", () => {
+    expect(swapped[2]).toBe(
       "흑이 가장 좋게 받아 킹(f6)을 g5로 옮겨도(Kg5), 백 퀸(g3)이 흑 나이트(g2)를 잡아요(Qxg2). 그 뒤 흑 퀸(e4)이 백 폰(g4)을 잡으며 체크해요(Qxg4+). 백 퀸(g2)이 흑 퀸(g4)을 잡고(Qxg4+) 흑 킹(g5)이 되잡아(Kxg4), 퀸끼리 바꿔요. 여기까지 백은 폰을 주고 나이트를 얻어요.",
     );
   });
 
-  it("interference-7: 다른 받기는 백의 같은 수라도 잡히는 기물이 다르면 따로 말한다(Qf4·Nf4 뒤 Rxf4+)", () => {
-    const others = explain("interference-7").at(-1) as string;
+  it("다른 받기는 백의 같은 수라도 잡히는 기물이 다르면 따로 말한다(Qf4·Nf4 뒤 Rxf4+)", () => {
+    const others = swapped.at(-1) as string;
     expect(others).toContain(
       "퀸(e4)을 f4로 옮기면(Qf4) 백 룩(f3)이 흑 퀸(f4)을 잡고,",
     );
@@ -124,8 +183,120 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
 
   it("undermining-4: 되잡지 않는 받기 뒤 백이 나이트를 옮기는 까닭(흑 비숍이 노림)을 말하고, 잡은 흑 나이트는 지금 백 나이트가 선 칸으로 부르지 않는다", () => {
     expect(explain("undermining-4").at(-1)).toBe(
-      "흑의 가장 좋은 받기는 여럿이에요. 그 가운데 룩(e5)을 b5로 옮기면(Rb5), 되잡지 않았으니 백은 d3에서 잡은 흑 나이트를 그대로 가져요. 그다음 백은 흑 비숍(f5)이 노리는 나이트(d3)를 f2로 옮겨요(Nf2).",
+      "흑의 가장 좋은 받기는 여럿이에요. 그 가운데 룩(e5)을 b5로 옮기면(Rb5), 되잡지 않았으니 백은 d3에서 잡은 흑 나이트를 그대로 가져요. 그다음 백은 흑 비숍(f5)이 노리는 나이트(d3)를 c5로 옮겨요(Nc5).",
     );
+  });
+
+  it("중간 수: 주된 수순에서 체크한 기물이 잡히는 문제는 「체크하며 피해요」라고 하지 않고, 그 밖에 노려지던 기물이 체크하는 문제는 그 까닭을 말한다", () => {
+    const sets = TACTICS.filter((p) => p.tactic === "intermezzo").map((p) => {
+      const pos = puzzleState(p).position;
+      const move = solutionMove(p);
+      return {
+        id: p.id,
+        taken: moverTaken(pos, move, p.line, p.more),
+        hunted: intermezzoWhy(pos, move),
+        flees: explain(p.id).join(" ").includes("그래서 먼저 체크하며 피해요."),
+      };
+    });
+    expect(sets.filter((s) => s.taken).map((s) => s.id)).toEqual([
+      "intermezzo-10",
+    ]);
+    expect(sets.filter((s) => s.flees !== (s.hunted && !s.taken))).toEqual([]);
+    expect(sets.some((s) => s.flees)).toBe(true);
+  });
+
+  it("중간 수: 문제마다 왜 바로 잡지 않는지 말하고, 바로 잡으면 체크할 기물을 잃는다는 글은 판에서 사실이다", () => {
+    const sets = TACTICS.filter((p) => p.tactic === "intermezzo");
+    const said = sets.map((p) => ({
+      id: p.id,
+      hasty: explain(p.id).find((t) => t.startsWith("바로 흑 ")),
+      flees: explain(p.id).join(" ").includes("그래서 먼저 체크하며 피해요."),
+    }));
+    expect(said.filter((s) => !s.hasty === !s.flees)).toEqual([]);
+    expect(said.filter((s) => s.hasty)).toEqual([
+      {
+        id: "intermezzo-3",
+        hasty:
+          "바로 흑 나이트(b6)를 잡으면, 흑 퀸(a6)이 a8로 가서 체크하며(Qa8+) 백 비숍(f8)을 함께 노려요. 체크부터 하면 그럴 틈이 없어요.",
+        flees: false,
+      },
+      {
+        id: "intermezzo-10",
+        hasty:
+          "바로 흑 퀸(d4)을 잡으면, 흑 나이트(g2)가 백 룩(e3)을 잡으며 빠져나가요(Nxe3).",
+        flees: false,
+      },
+    ]);
+
+    const play = (id: string, sans: string[]) =>
+      sans.reduce(
+        (pos, san) => {
+          const m = sanToMove(pos, san);
+          if (!m) throw new Error(`${id}: ${san}을 둘 수 없다`);
+          return applyMove(pos, m);
+        },
+        puzzleState(byId(id)).position,
+      );
+    const canTake = (pos: Position, square: string) =>
+      legalMoves(pos).some((m) => squareName(m.to) === square);
+
+    // Qa8+ 뒤 백이 무엇을 두어도 흑이 f8의 비숍을 잡고, 백은 퀸을 잡을 수 없다
+    const forked = play("intermezzo-3", ["Rxb6", "Qa8+"]);
+    expect(inCheck(forked.board, "w")).toBe(true);
+    expect(canTake(forked, "a8")).toBe(false);
+    expect(
+      legalMoves(forked).every((w) => canTake(applyMove(forked, w), "f8")),
+    ).toBe(true);
+    // Nxe3 뒤 백은 룩을 잡은 나이트를 되잡을 수 없다. 체크부터 하면 백 비숍이 g2의 나이트를 잡을 수 있다
+    expect(canTake(play("intermezzo-10", ["Nxd4", "Nxe3"]), "e3")).toBe(false);
+    expect(canTake(play("intermezzo-10", ["Re8+", "Kf7"]), "g2")).toBe(true);
+  });
+
+  it.each([
+    [
+      "룩을 잡은 나이트를 백 킹이 되잡으면",
+      "6k1/8/7b/P4N2/3q4/1p2RB2/4K1n1/8",
+      "Re8+",
+    ],
+    ["비숍을 묶어 잡는 수가 체크가 아니면", "3B3K/8/8/1b6/8/2N5/7k/r7", "Bc7+"],
+  ])("중간 수: %s, 바로 잡으면 잃는다고 말하지 않는다", (_, fen, san) => {
+    const pos = parseFen(`${fen} w - - 0 30`);
+    const move = sanToMove(pos, san) as Move;
+    expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("intermezzo");
+    expect(hastyLoss(pos, move)).toBeNull();
+  });
+
+  it("발견 공격: 두 기물이 같은 흑 기물을 노리면 「두 노림」 대신 그 기물이 왜 못 달아나는지 말하고, 그것은 판에서 사실이다", () => {
+    const sets = TACTICS.filter((p) => p.tactic === "discovered");
+    const same = sets.filter((p) => explain(p.id)[1]?.includes("같은 "));
+    expect(same.map((p) => p.id)).toEqual(["discovered-9"]);
+    expect(
+      sets.filter(
+        (p) =>
+          explain(p.id).join(" ").includes("두 노림을 한 번에") ===
+          same.includes(p),
+      ),
+    ).toEqual([]);
+    expect(explain("discovered-9")[1]).toBe(
+      "옮긴 룩도 같은 퀸(f7)을 노려요. 퀸(f7) 뒤에 흑 킹(h7)이 있어 퀸은 그 줄을 떠날 수 없고, 줄 위 어디로 옮겨도 백이 잡아요.",
+    );
+    const p = byId("discovered-9");
+    const after = applyMove(puzzleState(p).position, solutionMove(p));
+    const flights = legalMoves(after).filter(
+      (m) => squareName(m.from) === "f7",
+    );
+    expect(flights.map((m) => squareName(m.to)).sort()).toEqual([
+      "b7",
+      "c7",
+      "d7",
+      "e7",
+      "g7",
+    ]);
+    expect(
+      flights.filter(
+        (m) => !legalMoves(applyMove(after, m)).some((w) => w.to === m.to),
+      ),
+    ).toEqual([]);
   });
 
   it("skewer-4·intermezzo-3: 백이 잡은 기물을 흑이 잡으면 백이 되잡아 흑이 더 잃는다고 말해, 흑이 왜 그 기물을 잡지 않는지 보인다", () => {
@@ -200,8 +371,43 @@ describe("전술 해설: 주고받은 기물 셈", () => {
     expect(spaced).toEqual([]);
   });
 
-  it("overload-4: 주된 수순(Kh6 Bxb7)과 셈을 먼저 말하고(셈은 일어나지 않는 Rxb7 Qxb7 앞에), 다음 줄에 「d5에서 되잡으면 더 잃어요」의 근거 수순(Rxd5 Qxb7+ Kh6 Qxd5)과 셈을 말해 견주게 한다", () => {
-    expect(explain("overload-4").slice(2)).toEqual([
+  it("overload-4: 되잡으러 간 룩이 지키던 나이트를 잡는, 과부하가 보이는 수순을 말한다", () => {
+    expect(explain("overload-4").at(-1)).toBe(
+      "흑이 룩(b5)으로 백 비숍(d5)을 잡으면(Rxd5), 백 퀸(b8)이 흑 나이트(b7)를 잡아요(Qxb7+). 여기까지 백은 비숍을 주고 나이트 둘을 얻어요. 백 퀸(b7)은 체크하면서 흑 룩(d5)도 노려요.",
+    );
+    // 마지막 백 수가 체크하며 지키는 기물 없는 흑 기물을 더 노리는 문제는 이것 하나다
+    expect(
+      TACTICS.filter((p) =>
+        / 백 \S+ 체크하면서 흑 /.test(explain(p.id).join(" ")),
+      ).map((p) => p.id),
+    ).toEqual(["overload-4"]);
+  });
+
+  it("과부하: 마지막 퀸이 노리는 룩을 다른 흑 룩이 지키고 있으면, 룩도 노린다고 말하지 않는다", () => {
+    const text = explainBoard(
+      "1Q6/1n5k/6b1/rr1n4/8/2P5/6B1/7K",
+      "Bxd5",
+      "overload",
+      ["Rxd5", "Qxb7+"],
+      {},
+    );
+    expect(text.at(-1)).toMatch(/나이트 둘을 얻어요\.$/);
+  });
+
+  it("되잡지 않는 받기를 주된 수순으로 든 자료(overload-4 판, Kh6 Bxb7): 그 수순과 셈을 먼저 말하고(셈은 일어나지 않는 Rxb7 Qxb7 앞에), 다음 줄에 「d5에서 되잡으면 더 잃어요」의 근거 수순(Rxd5 Qxb7+ Kh6 Qxd5)과 셈을 말해 견주게 한다", () => {
+    const p = byId("overload-4");
+    const text = explainTactic(
+      puzzleState(p).position,
+      solutionMove(p),
+      p.tactic,
+      ["Kh6", "Bxb7"],
+      {
+        close: true,
+        guard: ["Rxb7", "Qxb7"],
+        retake: ["Rxd5", "Qxb7+", "Kh6", "Qxd5"],
+      },
+    );
+    expect(text.slice(2)).toEqual([
       "흑이 킹(h7)을 h6으로 옮기면(Kh6), 백은 d5에서 잡은 흑 나이트를 그대로 가진 채 백 비숍(d5)이 흑 나이트(b7)를 잡아요(Bxb7). 여기까지 백은 나이트 둘을 얻어요. 흑 룩(b5)이 백 비숍(b7)을 잡으면(Rxb7) 백 퀸(b8)이 되잡아(Qxb7) 흑이 더 잃어요.",
       "흑이 d5에서 되잡으면 더 잃어요. 흑 룩(b5)이 백 비숍(d5)을 잡으면(Rxd5) 백 퀸(b8)이 흑 나이트(b7)를 잡으며 체크하고(Qxb7+), 흑 킹이 h6으로 피하면(Kh6) 백 퀸(b7)이 흑 룩(d5)도 잡아요(Qxd5). 여기까지 백은 비숍을 주고 룩 하나와 나이트 둘을 얻어요.",
     ]);
@@ -288,15 +494,15 @@ describe("전술 해설: 흑의 수가 하나뿐인 문제", () => {
       1,
   );
 
-  it("흑의 수가 하나뿐인 문제가 있다(clearance-1·2·4·6·7·9, intermezzo-6, fork-2)", () => {
+  it("흑의 수가 하나뿐인 문제가 있다(clearance-4·6·9·10·11·12, intermezzo-6, fork-2)", () => {
     expect(only.map((p) => p.id).sort()).toEqual(
       [
-        "clearance-1",
-        "clearance-2",
         "clearance-4",
         "clearance-6",
-        "clearance-7",
         "clearance-9",
+        "clearance-10",
+        "clearance-11",
+        "clearance-12",
         "fork-2",
         "intermezzo-6",
       ].sort(),
