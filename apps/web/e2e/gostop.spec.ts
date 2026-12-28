@@ -1,6 +1,7 @@
 import { GOSTOP_LESSONS } from "../src/gostop/tutorial";
 import { HWATU_CARD_IDS } from "../src/hwatu/learn/ids";
 import { useTestSpeed } from "./fast";
+import { expectFixedDeal, fixDeal } from "./fixed-deal";
 import { expectEndBoxFitsPhone } from "./hwatu-end";
 import { bannerPassed } from "./round-banner";
 import {
@@ -26,6 +27,8 @@ import { brokenWords } from "./word-wrap";
  * 최대 1초씩 늦게 알아챈다. 같은 간격으로 자주 본다
  */
 const POLL = [50];
+/** 물음 창(고·스톱, 고르기, 흔들기·폭탄)이 뜬 뒤 답을 받기까지(`src/gostop/components/Prompt.tsx`) */
+const ANSWER_AFTER_MS = 400;
 
 /** 지금 이 화면에서 할 일: 판 끝, 고·스톱, 고르기, 흔들기, 내기, 뒤집기만. 없으면 null */
 function actionable(page: Page): Promise<string | null> {
@@ -320,6 +323,8 @@ test(
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     // 데스크톱에서만 돌린다
+    // 누가 선이든 열한 번 만에 먹을 카드 고르기, 흔들기나 폭탄, 고·스톱을 지나 끝나는 패다
+    await fixDeal(context, 2_889_512_742);
     const host = await context.newPage();
     const guest = await context.newPage();
     const errors: string[] = [];
@@ -344,6 +349,7 @@ test(
     await expect(host.getByText("철수")).toBeVisible();
     await host.getByRole("button", { name: "시작하기" }).click();
     await expect(hand(guest).first()).toBeVisible();
+    for (const p of [host, guest]) await expectFixedDeal(p);
 
     // 참가자 화면에는 상대 손패가 뒷면으로만 보인다.
     await expect(guest.getByRole("img", { name: /뒷면 10장/ })).toBeVisible();
@@ -352,6 +358,7 @@ test(
      * 차례인 쪽이 친다. 두 화면 모두 판 끝이 되거나, `enough`이면서 누가 낼 차례면 멈춘다. 먹을 카드나 고·스톱을
      * 고르는 중에 멈추면 그 상자가 화면을 덮어 방을 나갈 수 없다
      */
+    const did = new Set<string | null>();
     const playUntil = async (enough = async () => false) => {
       for (let i = 0; i < 200; i++) {
         let who: Page | null = null;
@@ -374,12 +381,19 @@ test(
           )
           .toBe(true);
         if (!who) break;
-        if ((await actionable(who)) === "play" && (await enough())) break;
+        const what = await actionable(who);
+        if (what === "play" && (await enough())) break;
+        // 물음 창은 뜬 뒤 잠깐 답을 받지 않는다. 그 시간은 시계를 감아 건너뛴다
+        if (what !== "play")
+          await (who as Page).clock.fastForward(ANSWER_AFTER_MS);
         await actOnce(who);
+        did.add(what);
       }
     };
     const verified = guest.getByText(/\[검증\] 나 — 문제없음/);
     await playUntil();
+    // 정한 패가 고른 까닭대로 세 물음을 모두 지났다
+    expect([...did].sort()).toEqual(["choose", "goStop", "play", "shake"]);
     for (const p of [host, guest])
       await fastForwardUntil(p, () => p.locator("[data-outcome]").isVisible());
     await guest.screenshot({ path: info.outputPath("gostop-online.png") });
@@ -395,45 +409,38 @@ test(
       0,
     );
     await host.getByRole("button", { name: "한 판 더" }).click();
-    // 새 비밀 값을 모으고 다시 함께 섞는 동안 기다린다. 씨앗을 함께 새로 뽑으므로 새 게임이 총통(첫 손패에 같은 달
-    // 넉 장)으로 바로 끝나기도 한다. 한 판짜리라 그러면 결과 상자가 사라지지 않고 곧바로 새 결과로 바뀐다. 그래서
-    // 참가자 화면에서 결과 상자가 사라지거나 새 게임 검증 줄이 생기면 새 게임이 시작된 것으로 본다.
-    await expect
-      .poll(
-        async () =>
-          (await guest.locator("[data-outcome]").count()) === 0 ||
-          (await verified.count()) >= 2,
-        { timeout: 20_000, intervals: POLL },
-      )
-      .toBe(true);
-    // 새로 나눈 손패(아직 아무도 내지 않았다). 총통으로 끝난 판도 손패는 그대로 보인다.
-    for (const p of [host, guest]) await expect(hand(p)).toHaveCount(10);
+    // 새 비밀 값을 모으고 다시 함께 섞는 동안 기다린다. 참가자 화면에서 결과 상자가 사라지면 새 게임이 시작된 것이다.
+    await expect(guest.locator("[data-outcome]")).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    // 새로 나눈 손패(아직 아무도 내지 않았다). 섞는 차례를 정해 두어 첫 게임과 같은 패지만, 두 기기 모두 다시 섞었다
+    for (const p of [host, guest]) {
+      await expect(hand(p)).toHaveCount(10);
+      await expectFixedDeal(p, 2);
+    }
     await expect(guest.getByRole("img", { name: /뒷면 10장/ })).toBeVisible();
-    // 새 게임에서도 둘 다 낸 것이 두 화면에 이어진다(총통이면 이미 끝났다). 끝까지 치는 것은 첫 게임이 보았다.
+    // 새 게임에서도 둘 다 낸 것이 두 화면에 이어진다. 끝까지 치는 것은 첫 게임이 보았다.
     await playUntil(
       async () =>
         (await hand(host).count()) < 10 && (await hand(guest).count()) < 10,
     );
-    // 총통이면 아무도 내지 않아 손패가 열 장 그대로다
-    if ((await hand(host).count()) < 10) {
-      // 한쪽의 손패 장수와 다른 쪽 화면의 뒷면 장수가 같고, 둘 다 열 장보다 적다
-      const backs = async (p: Page) =>
-        (await p
-          .getByRole("img", { name: /^뒷면 \d+장$/ })
-          .getAttribute("aria-label")) ?? "";
-      for (const [mine, other] of [
-        [host, guest],
-        [guest, host],
-      ] as const)
-        await expect
-          .poll(
-            async () =>
-              (await backs(other)) === `뒷면 ${await hand(mine).count()}장` &&
-              (await hand(mine).count()) < 10,
-            { timeout: 10_000, intervals: POLL },
-          )
-          .toBe(true);
-    }
+    // 한쪽의 손패 장수와 다른 쪽 화면의 뒷면 장수가 같고, 둘 다 열 장보다 적다
+    const backs = async (p: Page) =>
+      (await p
+        .getByRole("img", { name: /^뒷면 \d+장$/ })
+        .getAttribute("aria-label")) ?? "";
+    for (const [mine, other] of [
+      [host, guest],
+      [guest, host],
+    ] as const)
+      await expect
+        .poll(
+          async () =>
+            (await backs(other)) === `뒷면 ${await hand(mine).count()}장` &&
+            (await hand(mine).count()) < 10,
+          { timeout: 10_000, intervals: POLL },
+        )
+        .toBe(true);
     // 방장이 나가면 참가자는 더 기다리지 않고, 새 게임도 처음부터 따로 검증한다.
     await leaveOnline(host, "← 고스톱");
     await expect(verified).toHaveCount(2, { timeout: 10_000 });

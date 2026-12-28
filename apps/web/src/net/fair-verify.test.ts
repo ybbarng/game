@@ -1,3 +1,13 @@
+import {
+  createMatch as createHearts,
+  viewOf as heartsView,
+  WINDOWS_RULES,
+} from "@game/hearts-engine";
+import {
+  createMatch as createMighty,
+  viewOf as mightyView,
+  presetRules,
+} from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -233,6 +243,13 @@ describe("그만둔 끝 화면의 쌓인 값(standingProblem)", () => {
       nyrongppong: ["totals"],
     });
   });
+});
+
+it("마이티와 하트 화면에는 누가 「다음 판」을 눌렀는지 없다", () => {
+  const mighty = createMighty({ rules: presetRules("standard5"), seed: 1 });
+  const hearts = createHearts({ rules: WINDOWS_RULES, seed: 1 });
+  expect(mightyView(mighty.state, 0)).not.toHaveProperty("continued");
+  expect(heartsView(hearts.state, 0)).not.toHaveProperty("continued");
 });
 
 describe("그만둔 게임인가(endsWithRetire)", () => {
