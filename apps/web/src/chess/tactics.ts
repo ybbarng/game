@@ -355,6 +355,41 @@ export function intermezzoWhy(pos: Position, move: Move): boolean {
 }
 
 /**
+ * 중간 수에서 체크하지 않고 바로 잡으면 체크할 기물을 어떻게 잃는가. 남겨 둔 기물 가운데 가장 비싼 것을 바로 잡은 판에서 찾는다:
+ * 남겨 둔 다른 기물이 그 기물을 잡고 빠져나가거나(백이 되잡지 못함), 흑이 체크하며 그 기물을 함께 노려 다음에 잡는다. 없으면 null.
+ * 체크한 기물이 끝내 잡히거나 처음에 노려지지 않아 `intermezzoWhy`로 까닭을 말할 수 없는 문제의 해설이 쓴다(2026-12-28 HQ 리뷰)
+ */
+export function hastyLoss(
+  pos: Position,
+  move: Move,
+): { take: Move; reply: Move; check: boolean } | null {
+  const targets = intermezzoShapes(pos, move)[0]?.targets ?? [];
+  const worth = (m: Move) => VALUE[(pos.board[m.to] as string)[1] as Kind];
+  const take = legalMoves(pos)
+    .filter((m) => targets.includes(m.to) && see(pos.board, m) > 0)
+    .reduce<Move | null>((a, b) => (a && worth(a) >= worth(b) ? a : b), null);
+  if (!take || take.from === move.from) return null;
+  const next = applyMove(pos, take);
+  const replies = legalMoves(next).filter(
+    (r) => !attacked(applyMove(next, r).board, r.to, "w"),
+  );
+  const flees = replies.find(
+    (r) => r.to === move.from && targets.includes(r.from),
+  );
+  if (flees) return { take, reply: flees, check: false };
+  const forks = replies.find((r) => {
+    const forked = applyMove(next, r);
+    return (
+      inCheck(forked.board, "w") &&
+      legalMoves(forked).every(
+        (w) => bestCaptureSee(applyMove(forked, w), move.from) > 0,
+      )
+    );
+  });
+  return forks ? { take, reply: forks, check: true } : null;
+}
+
+/**
  * 그 판을 `turn` 편 차례로 본 판(앙파상 자리는 지운다). 상대가 한 수 쉬었다고 보고 그 편이 둘 수를 센다: 백 수 뒤 백이 무엇을
  * 잡을 수 있는지(`"w"`), 백 수 앞에 흑이 무엇을 잡을 수 있는지(`"b"`)
  */
@@ -1376,10 +1411,28 @@ export function explainTactic(
     ...text,
     // 셈은 보인 수순 바로 뒤에 둔다. 흑이 잡지 않는 까닭(`guard`)은 일어나지 않는 가정 수순이라, 그 뒤에 셈을 두면 가정 수순까지
     // 센 것으로 읽혔다(2026-12-14 #683 리뷰, overload-4)
-    then ? `${example} ${then}` : `${example}${sum}${guard}`,
+    then
+      ? `${example} ${then}`
+      : `${example}${sum}${guard}${last ? alsoText(last) : ""}`,
     ...(retake ? [retake] : []),
     ...(others ? [others] : []),
   ];
+}
+
+/**
+ * 주된 수순의 마지막 백 수가 흑 기물을 잡으며 체크하고, 지키는 흑 기물이 없는 다른 흑 기물(폰·킹 말고)도 함께 노리면 그것을 한
+ * 문장으로. 보인 셈보다 이득이 더 남아 있다는 뜻이다(overload-4 Qxb7+가 d5의 룩도 노림, 2026-12-28 HQ 리뷰)
+ */
+function alsoText({ p, m }: Step): string {
+  const { board } = applyMove(p, m);
+  if (!isBlack(p.board[m.to]) || !inCheck(board, "b")) return "";
+  const loose = attacksFrom(board, m.to).filter(
+    (t) =>
+      blackPiece(board[t]) && board[t] !== "bP" && !attacked(board, t, "b"),
+  );
+  return loose.length > 0
+    ? ` 백 ${topic(named(board, m.to))} 체크하면서 흑 ${loose.map((t) => named(board, t)).join("·")}도 노려요.`
+    : "";
 }
 
 /** 정답 뒤 흑이 둘 수 있는 수가 하나뿐인가 */
@@ -1404,6 +1457,58 @@ export function moverTaken(
     if (m.from === at) at = m.to;
   }
   return false;
+}
+
+/** 중간 수: 바로 잡으면 어떻게 되는지 한 문장(`hastyLoss`). 말할 것이 없으면 빈 목록 */
+function hastyText(pos: Position, move: Move): string[] {
+  const loss = hastyLoss(pos, move);
+  if (!loss) return [];
+  const next = applyMove(pos, loss.take);
+  const taken = named(pos.board, loss.take.to);
+  const hunter = named(next.board, loss.reply.from);
+  const checker = named(pos.board, move.from);
+  const san = moveToSan(next, loss.reply);
+  return [
+    loss.check
+      ? `바로 흑 ${obj(taken)} 잡으면, 흑 ${subj(hunter)} ${ro(squareName(loss.reply.to))} 가서 체크하며(${san}) 백 ${obj(checker)} 함께 노려요. 체크부터 하면 그럴 틈이 없어요.`
+      : `바로 흑 ${obj(taken)} 잡으면, 흑 ${subj(hunter)} 백 ${obj(checker)} 잡으며 빠져나가요(${san}).`,
+  ];
+}
+
+/**
+ * 발견 공격에서 길이 열린 기물도 옮긴 기물도 같은 흑 기물 하나를 노리는가. 그러면 「두 노림을 한 번에 막지 못해요」가 맞지 않는다.
+ * `held`는 그 기물이 옮긴 기물과 흑 킹 사이의 줄을 벗어날 수 없고, 줄을 따라 어디로 옮겨도 백이 잡는지
+ */
+export function sameTarget(
+  pos: Position,
+  move: Move,
+): { at: number; king: number; held: boolean } | null {
+  const shape = tacticsOf(pos, move).find((s) => s.tactic === "discovered");
+  const next = applyMove(pos, move);
+  const hit = attacksFrom(next.board, move.to).filter(
+    (t) => isBlack(next.board[t]) && next.board[t]?.[1] !== "P",
+  );
+  const at = hit[0];
+  if (
+    !shape ||
+    at === undefined ||
+    [...hit, ...shape.targets].some((t) => t !== at)
+  )
+    return null;
+  const king = next.board.indexOf("bK");
+  const line = between(move.to, king);
+  const held =
+    aligned(move.to, king) &&
+    line.includes(at) &&
+    line.every((s) => s === at || next.board[s] === "") &&
+    legalMoves(next)
+      .filter((r) => r.from === at)
+      .every(
+        (r) =>
+          (r.to === move.to || line.includes(r.to)) &&
+          attacked(applyMove(next, r).board, r.to, "w"),
+      );
+  return { at, king, held };
 }
 
 /**
@@ -1454,16 +1559,28 @@ function shapeText(
           ? "앞 기물이 킹이라 체크예요. 킹은 피할 수밖에 없어요."
           : "핀과 반대로 앞에 값이 더 높은 기물이 있어, 피할 수밖에 없어요.",
       ];
-    case "discovered":
+    case "discovered": {
+      const same = sameTarget(pos, move);
       return [
         `${head}: 길이 열려 ${subj(named(after, shape.by))} ${obj(targets)} 노려요(발견 공격).`,
-        `옮긴 ${mover}도 흑 ${obj(
-          attacksFrom(after, move.to)
-            .filter((t) => isBlack(after[t]) && after[t]?.[1] !== "P")
-            .map((t) => named(after, t))
-            .join("·"),
-        )} 노려, 흑은 두 노림을 한 번에 막지 못해요.`,
+        ...(same
+          ? [
+              `옮긴 ${mover}도 같은 ${obj(named(after, same.at))} 노려요.${
+                same.held
+                  ? ` ${named(after, same.at)} 뒤에 흑 ${subj(named(after, same.king))} 있어 ${topic(KIND_NAMES[after[same.at]?.[1] as Kind])} 그 줄을 떠날 수 없고, 줄 위 어디로 옮겨도 백이 잡아요.`
+                  : ""
+              }`,
+            ]
+          : [
+              `옮긴 ${mover}도 흑 ${obj(
+                attacksFrom(after, move.to)
+                  .filter((t) => isBlack(after[t]) && after[t]?.[1] !== "P")
+                  .map((t) => named(after, t))
+                  .join("·"),
+              )} 노려, 흑은 두 노림을 한 번에 막지 못해요.`,
+            ]),
       ];
+    }
     case "undermining": {
       const guarded = named(pos.board, shape.targets[0] as number);
       return [
@@ -1505,7 +1622,7 @@ function shapeText(
           ? [
               `체크할 백 ${topic(checker)} 지금 흑 ${subj(hunters.join("·"))} 노리고 있어, 그대로 두고 다른 수를 두면 잃어요. 그래서 먼저 체크하며 피해요.`,
             ]
-          : []),
+          : hastyText(pos, move)),
         // 흑의 수가 하나뿐이면 「어떻게 풀어도」라 하지 않는다(주된 수순 줄이 「흑이 둘 수 있는 수는 하나뿐이에요」라고 말한다,
         // 2026-12-14 처음 보는 독자 점검)
         `흑이 체크를 ${onlyReply(pos, move) ? "풀어도" : "어떻게 풀어도"} ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
