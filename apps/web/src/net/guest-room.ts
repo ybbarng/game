@@ -957,6 +957,8 @@ export interface GuestEvents<
     seat: number | null;
     reason: string;
     own: boolean;
+    /** 내가 하던 판이 멈췄다. 내 기기나 방장이 멈춘 것이다 */
+    halted: boolean;
     /** 앞 게임에서 찾은 것이다 */
     past?: boolean;
   }) => void;
@@ -2128,7 +2130,7 @@ export class GuestRoom<
         if (!this.foundIncident || this.foundIncident.pending)
           this.foundIncident = incident;
         this.persistFair();
-        this.raiseIncident(incident);
+        this.raiseIncident(incident, true);
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
@@ -2171,7 +2173,8 @@ export class GuestRoom<
     });
     this.fair = fair;
     // 아무 말 없이 멈춰 있지 않게 까닭을 다시 알린다.
-    if (sealed && this.foundIncident) this.raiseIncident(this.foundIncident);
+    if (sealed && this.foundIncident)
+      this.raiseIncident(this.foundIncident, true);
     // 다시 들어가겠다는 요청이다. 방장은 이어진 채 온 요청에도 다시 이어진 사람에게처럼 놓친 것을 보낸다. 끝난 판의 덱까지
     // 되풀이해 받지 않게 다 가진 섞기를 알린다. 새로고침한 적이 있으면 모두 다시 받는다.
     const asking = new AskWhileDealing(this.clock, () => {
@@ -2512,6 +2515,7 @@ export class GuestRoom<
         seat: accusedSeat(message, this.playing()),
         reason: message.reason.slice(0, 200),
         own: false,
+        halted: seat === 0 && !past,
       });
   }
 
@@ -2693,8 +2697,11 @@ export class GuestRoom<
     return !this.audited && (this.endHeard || this.earlyEnd !== null);
   }
 
-  /** 내 기기가 부정을 찾았다: 모두에게 알리고 화면에 표시한다 */
-  private raiseIncident(incident: Incident): void {
+  /**
+   * 내 기기가 부정을 찾았다: 모두에게 알리고 화면에 표시한다. `halted`는 멘탈 포커 진행이 판을 멈춘 때에만 싣는다. 외침
+   * 이의와 시드 확인은 알리기만 하고 판은 이어진다
+   */
+  private raiseIncident(incident: Incident, halted = false): void {
     if (this.seat === null) return;
     const report: IncidentReport = {
       t: "incident",
@@ -2712,6 +2719,7 @@ export class GuestRoom<
         seat: incident.seat,
         reason: incident.reason,
         own: true,
+        halted,
         ...(incident.pending ? { pending: true } : {}),
       });
   }

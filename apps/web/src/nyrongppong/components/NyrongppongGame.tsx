@@ -444,7 +444,7 @@ export function NyrongppongGame({
   });
 
   let status: string;
-  if (view.turn === NO_TURN) status = "";
+  if (view.turn === NO_TURN && !result) status = "";
   else if (view.retired) status = QUIT_STATUS;
   else if (result) {
     const scores = result.scores;
@@ -691,7 +691,8 @@ export function NyrongppongGame({
               <div className="flex flex-wrap justify-center gap-2">
                 {view.phase === "roundEnd" &&
                   !view.continued[me] &&
-                  !hostLeft && (
+                  !hostLeft &&
+                  view.turn !== NO_TURN && (
                     <button
                       type="button"
                       onClick={() => send({ type: "continue" })}

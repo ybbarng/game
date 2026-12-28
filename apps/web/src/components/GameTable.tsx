@@ -185,7 +185,7 @@ export function GameTable({
   const recentChat = useChatBubbles();
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [leadChoice, setLeadChoice] = useState<{
+  const [choosing, setLeadChoice] = useState<{
     card: Card;
     kind: "jokerSuit" | "jokerCall";
   } | null>(null);
@@ -288,6 +288,8 @@ export function GameTable({
   const acting = canAct({ queue, view, shownTrick, dealing });
   const decision: Decision | null = acting ? view.decision : null;
   const playable = decision?.kind === "play" ? new Set(decision.cards) : null;
+  // 낼 수 없게 되면(판이 멈추거나 방장이 나감) 고르던 창도 닫는다
+  const leadChoice = playable ? choosing : null;
   const exchanging = decision?.kind === "exchange";
   // 튜토리얼 실전에서는 컴퓨터가 같은 자리라면 낼 카드·버릴 카드를 알려 준다.
   const hintAction =
@@ -646,7 +648,7 @@ export function GameTable({
                 </>
               }
               count={
-                shuffling && !dealing && !incident ? (
+                shuffling && !dealing && !incident?.halted ? (
                   <FairStatus shuffling={shuffling} />
                 ) : (
                   <span className="opacity-80">
