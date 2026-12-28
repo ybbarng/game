@@ -194,6 +194,27 @@ describe.each(Object.entries(VIEWS))("%s", (_name, viewOf) => {
     ).toMatchObject({ ok: false, seat: null });
   });
 
+  describe("앞 판에서만 「다음 판」을 눌렀다", () => {
+    const later = [play, next(ME), next(0), play, next(0), RETIRE];
+    const states = statesOf(later);
+    const shown = after(states[4] as Round, next(ME));
+    const seen = screens(...states.slice(0, 5), shown);
+    const kept = { screens: 5, moves: 3 };
+
+    it("이번 판에서도 누른 것으로 보인 화면은 실패다", async () => {
+      expect(await audit(viewOf, later, seen, { kept })).toMatchObject({
+        ok: false,
+        seat: null,
+      });
+    });
+
+    it("보낸 것을 다 남기지 못했으면 누르지 않았다고 보지 않는다", async () => {
+      expect(
+        await audit(viewOf, later, seen, { kept, unsavedAfter: 3 }),
+      ).toEqual({ ok: true, unchecked: SCREENS_DIFFER });
+    });
+  });
+
   const log = [play, next(0), next(ME)];
   it.each([
     { what: "점수", screen: { ...(MINE_FIRST as Round), score: 9 } },
@@ -208,7 +229,7 @@ describe.each(Object.entries(VIEWS))("%s", (_name, viewOf) => {
     },
   );
 
-  describe("다시 이어진 방장이 첫 화면을 지금 화면으로 보냈다", () => {
+  describe("방장이 돌아간 뒤로 첫 화면까지만 그대로다", () => {
     const kept = { screens: 1, moves: 0 };
     const over = OVER as Round;
 

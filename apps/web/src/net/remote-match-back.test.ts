@@ -16,6 +16,8 @@ interface View {
 const viewOf = (at: string): View => ({ at, decision: "act" });
 const seenOf = (...at: string[]) => at.map((a) => JSON.stringify(viewOf(a)));
 
+type Match = RemoteMatch<View, string, never>;
+
 /** 첫 화면 「가」에서 만든 대국. `mayRepeat`은 방이 다시 보내도 된다고 하는지 */
 function open({ mayRepeat = true, deal = (): number => 1 } = {}) {
   const sent: { action: string; nth?: number; id: string; again: boolean }[] =
@@ -376,41 +378,57 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
   });
 
   describe("걸음은 그대로인데 지금 화면이 앞에서 본 것이다", () => {
-    const wentBack = () => {
-      const { match, back } = played();
-      back("나", 1);
-      return match;
-    };
+    /** 방장과 다시 이어진 뒤 처음 받은 지금 화면 */
+    const returned = (match: Match, at: string, mine: number, step?: number) =>
+      match.receive(
+        { view: viewOf(at), events: [] },
+        mine,
+        undefined,
+        true,
+        step,
+        true,
+      );
 
-    it("다시 이어진 방장이면 그 화면까지만 센다", () => {
-      expect(wentBack().keptUpTo(null, true)).toEqual({ screens: 2, moves: 1 });
+    it("다시 이어진 뒤 처음 받은 것이면 그 화면까지만 센다", () => {
+      const { match } = played();
+      returned(match, "나", 1);
+      expect(match.keptUpTo(null)).toEqual({ screens: 2, moves: 1 });
     });
 
     it("같은 화면을 여러 번 봤으면 마지막에 본 것까지 센다", () => {
-      const { match, back, next } = played();
+      const { match, next } = played();
       next("나", 2);
       next("라", 2);
-      back("나", 2);
-      expect(match.keptUpTo(null, true)).toEqual({ screens: 4, moves: 2 });
+      returned(match, "나", 2);
+      expect(match.keptUpTo(null)).toEqual({ screens: 4, moves: 2 });
     });
 
     it("더 앞으로 돌아간 걸음이 있으면 그쪽을 따른다", () => {
       const { match, receive } = open();
       receive("나", 1, false, 1);
       receive("다", 2, false, 2);
-      receive("나", 1, true, 2);
-      expect(match.keptUpTo(1, true)).toEqual({ screens: 1, moves: 0 });
+      returned(match, "나", 1, 2);
+      expect(match.keptUpTo(1)).toEqual({ screens: 1, moves: 0 });
     });
 
-    it("끊긴 적 없는 방장이면 돌아간 것으로 보지 않는다", () => {
-      expect(wentBack().keptUpTo(null, false)).toBeNull();
+    it("이어진 채로 받은 것이면 돌아간 것으로 보지 않는다", () => {
+      const { match, back } = played();
+      back("나", 1);
+      expect(match.keptUpTo(null)).toBeNull();
     });
-  });
 
-  it("다시 이어진 방장의 지금 화면이 마지막에 본 것이면 돌아가지 않았다", () => {
-    const { match, back } = played();
-    back("다", 2);
-    expect(match.keptUpTo(null, true)).toBeNull();
+    it("마지막에 본 화면이면 돌아가지 않았다", () => {
+      const { match } = played();
+      returned(match, "다", 2);
+      expect(match.keptUpTo(null)).toBeNull();
+    });
+
+    it("본 적 없는 화면이면 놓친 것일 수 있어 돌아간 것으로 보지 않는다", () => {
+      const { match, receive } = open();
+      receive("나", 1, false, 1);
+      returned(match, "라", 1, 1);
+      expect(match.keptUpTo(null)).toBeNull();
+    });
   });
 
   /** 걸음 0·1·3의 화면을 받고 2의 화면은 놓쳤다. 걸음 1에서 내 첫 행동이 기록에 들었다 */

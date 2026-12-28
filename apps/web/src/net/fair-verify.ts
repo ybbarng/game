@@ -426,14 +426,15 @@ function endsRoundAs(
 /**
  * 다시 이어진 방장에게서 온 화면이, 끝난 판에서 「다음 판」을 누른 사람만 다른 화면인가. 이 기기가 진짜 카드로 다시 계산한 그
  * 판의 끝에, 화면에 보이는 사람만 누른 상태를 이어 글자까지 같을 때만 그렇다. 모두 누르기 전에 게임을 그만둬, 화면에 보이는
- * 사람의 것이 기록에 없어도 된다. 내 자리는 내가 눌렀을 때(`asked`)만 잇는다. 그러면 기록에서 그 판이 끝난 자리, 아니면 null
+ * 사람의 것이 기록에 없어도 된다. 내 자리는 그 판이 끝난 뒤로 내가 눌렀거나, 보낸 것을 다 남기지 못해 모를 때만 잇는다. 그러면
+ * 기록에서 그 판이 끝난 자리, 아니면 null
  */
 function pressedInOtherOrder(
-  { game, rules, seed, seat, log, deals, seen }: FairVerifyInput,
+  input: FairVerifyInput,
   states: readonly { roundNumber: number }[],
   view: string,
-  asked: boolean,
 ): number | null {
+  const { game, rules, seed, seat, log, deals, seen } = input;
   const round = roundOfView(view);
   const start = states.findIndex(
     (state, at) =>
@@ -441,6 +442,12 @@ function pressedInOtherOrder(
       JSON.stringify(log[at]?.action) === JSON.stringify(CONTINUE),
   );
   if (round === null || start < 0) return null;
+  const before = log
+    .slice(0, start)
+    .filter((e) => e.seat === seat && !game.byClock?.(e.action)).length;
+  const asked =
+    input.unsavedAfter !== undefined ||
+    input.sent.slice(before).includes(JSON.stringify(CONTINUE));
   const now = pressedIn(view);
   // 누른 자리가 보이지 않는 게임의 화면은 내가 눌렀는지에만 달려 있다.
   const pressed = (
@@ -701,12 +708,7 @@ export async function verifyFairLog(
     if (!beyond || (numbered && !(isRound(round) && round > complete))) {
       const at =
         wentBack && i >= keptScreens
-          ? pressedInOtherOrder(
-              input,
-              states,
-              view,
-              sent.includes(JSON.stringify(CONTINUE)),
-            )
+          ? pressedInOtherOrder(input, states, view)
           : null;
       if (at !== null) {
         reordered = true;
