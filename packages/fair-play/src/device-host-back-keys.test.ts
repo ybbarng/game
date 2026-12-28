@@ -132,7 +132,11 @@ it("대신 낸 값을 바꾼 방장의 값도 들을 때의 연결로 견준다"
 it("판이 시작되기 전에 들어 맡아 둔 여는 값도 들을 때의 연결로 견준다", async () => {
   const link = { now: "h1" };
   const found: Found[] = [];
-  const { devices, settle } = network(IDS, { hostLink: () => link.now });
+  const { devices, settle } = network(IDS, {
+    hostLink: () => link.now,
+    // 1번의 여는 값까지 모이면 카드가 열리지 않는 것도 알려, 먼저 온 쪽에 따라 알림의 차례가 갈린다
+    miss: (message, from) => message.k === "keys" && from === 1,
+  });
   devices[2]?.receive(wrong(SLOT), 0);
   await settle();
   link.now = "h2";
@@ -144,7 +148,7 @@ it("판이 시작되기 전에 들어 맡아 둔 여는 값도 들을 때의 연
     d.assign(1, OWNERS);
   }
   await settle();
-  expect(found[0]).toEqual([2, UNDONE_DIFFERS, null]);
+  expect(found).toEqual([[2, UNDONE_DIFFERS, null]]);
 });
 
 it("돌아온 방장이 전과 같은 덱과 여는 값을 다시 보내면 멈추지 않는다", async () => {

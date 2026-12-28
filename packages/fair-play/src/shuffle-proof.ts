@@ -21,7 +21,8 @@ import { modInverse, type SraGroup } from "./sra";
  * 도전값은 모두가 함께 정한다: 섞을 때 H(nonce)를 걸고, 모두의 약속이 모인 뒤 nonce를 공개해 해시한다.
  * 한 사람이라도 정직하면 아무도 도전값을 미리 알 수 없다(Fiat–Shamir처럼 해시를 거듭 돌려 노릴 수 없어 k가 작아도 된다).
  *
- * σ, t, nonce는 섞기 열쇠 e에서 해시로 정한다. 새로고침해도 같은 증명을 다시 만들 수 있다.
+ * σ·t는 섞기 열쇠 e, 이름표, 회 번호, 모두의 H(nonce)와 받은 덱과 넘긴 덱(`proofBind`)으로 정한다. 모두 같으면 같은
+ * 증명이 나온다. nonce는 e와 이름표로 정한다.
  */
 
 /** 회 수. 거짓 덱이 들키지 않을 확률 2^-16 */
@@ -91,7 +92,7 @@ export function fromB64(text: string): bigint {
   return n;
 }
 
-/* ---------- 결정적 난수(섞기 열쇠에서) ---------- */
+/* ---------- 결정적 난수 ---------- */
 
 function labelParts(l: ShuffleLabel): (string | number)[] {
   return [l.device, l.deal, l.round, l.stage];
@@ -109,16 +110,37 @@ export async function nonceCommit(nonce: string): Promise<string> {
   return (await hash(["nc", nonce])).toString(16);
 }
 
+/** 한 섞기의 증명이 기대는 것 모두 */
+export interface ProofGround {
+  /** 섞은 차례대로 적은 기기 */
+  devices: readonly number[];
+  /** 기기마다 섞을 때 건 H(nonce)(`devices`와 같은 차례) */
+  nonceCommits: readonly string[];
+  /** 이 기기가 받은 덱과 넘긴 덱 */
+  input: readonly bigint[];
+  output: readonly bigint[];
+}
+
+/** σ·t를 정할 때 넣는 지문 */
+export async function proofBind(ground: ProofGround): Promise<string> {
+  const { devices, nonceCommits, input, output } = ground;
+  const hex = (deck: readonly bigint[]) => deck.map((c) => c.toString(16));
+  const text = JSON.stringify([devices, nonceCommits, hex(input), hex(output)]);
+  return (await hash(["bind", text])).toString(16);
+}
+
+/** `bind`는 `proofBind` */
 export async function secretsOf(
   g: SraGroup,
   e: bigint,
   l: ShuffleLabel,
   r: number,
   n: number,
+  bind: string,
 ): Promise<{ sigma: number[]; t: bigint }> {
-  const lp = labelParts(l);
+  const lp = [...labelParts(l), bind];
   const short = g.q > 1n << T_BITS;
-  // 해시는 모두 e·이름·회 번호·자리에서만 정해져 서로 기대지 않으므로 한꺼번에 기다린다.
+  // 해시는 모두 e·이름·지문·회 번호·자리에서만 정해져 서로 기대지 않으므로 한꺼번에 기다린다.
   // 섞기(뒤에서부터 맞바꾸기)는 받은 해시로 원래 순서대로 한다.
   const [h, h2, swaps] = await Promise.all([
     hash(["t", e, ...lp, r]),
@@ -158,6 +180,7 @@ export async function commitShuffle(
   l: ShuffleLabel,
   input: readonly bigint[],
   e: bigint,
+  bind: string,
 ): Promise<ShuffleWork> {
   const work: ShuffleWork = {
     commit: { z: [], d: [] },
@@ -168,7 +191,7 @@ export async function commitShuffle(
   // 회마다의 비밀(σ·t)은 서로 기대지 않으므로 해시를 한꺼번에 기다린다
   const secrets = await Promise.all(
     Array.from({ length: SHUFFLE_ROUNDS }, (_, r) =>
-      secretsOf(g, e, l, r, input.length),
+      secretsOf(g, e, l, r, input.length, bind),
     ),
   );
   for (let r = 0; r < SHUFFLE_ROUNDS; r++) {

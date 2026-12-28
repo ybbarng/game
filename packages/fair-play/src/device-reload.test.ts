@@ -8,6 +8,7 @@ import {
   TEST_OWNERS as OWNERS,
   passWaits,
 } from "./device-fixture";
+import { UNDONE_DIFFERS } from "./key-release";
 
 const IDS = [0, 1, 2];
 
@@ -36,7 +37,7 @@ async function reloadAfterSending(
   });
   const [host, old, other] = devices as [FairDevice, FairDevice, FairDevice];
   old.on("persist", () => {
-    if (lost) saved ??= old.snapshotAll();
+    if (!lost) saved = old.snapshotAll();
   });
   const begin = (d: FairDevice) => {
     d.on("problem", (_deal, reason) => problems.push(`${d.id}: ${reason}`));
@@ -228,8 +229,8 @@ it("덱이 모두에게 닿았으면, 방장이 돌려준 제 덱으로 이어 �
   await expectHonest(await reloadAfterSending("shuffle", [0, 2]));
 });
 
-it("새로고침한 뒤 돌려받은 덱이 섞을 때의 덱과 달라 증명을 만들 수 없으면, 응답을 내지 않는다", async () => {
-  const { proved } = await reloadAfterSending(
+it("새로고침한 뒤 받은 덱이 섞을 때 받은 덱과 다르면, 섞기 증명을 내지 않고 이름 없이 멈춘다", async () => {
+  const { proved, problems } = await reloadAfterSending(
     "shuffle",
     [0, 2],
     false,
@@ -238,7 +239,8 @@ it("새로고침한 뒤 돌려받은 덱이 섞을 때의 덱과 달라 증명�
         ? { ...message, deck: message.deck.with(1, message.deck[2] as string) }
         : message,
   );
-  expect(proved).toEqual(["약속", "nonce"]);
+  expect(proved).toEqual([]);
+  expect(problems).toEqual([`1: ${UNDONE_DIFFERS}`]);
 });
 
 it("하트에서 고르기 전에 남긴 판에는 빈 고른 칸이 있고, 그 칸이 없는 판을 되살리면 모른다로 남는다", async () => {
