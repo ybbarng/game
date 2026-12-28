@@ -163,6 +163,7 @@
 ### 8-1. 수 배우기 (판 게임, docs/23)
 
 - [ ] `<게임>/puzzles.ts`: 문제 묶음. 장면과 첫 정답 수만 적는다. 장면은 엔진으로 "정답이 하나뿐인 판"을 찾아 고른다
+- [ ] 문제 번호 고정: 푼 기록이 문제 번호로 기기에 남으니, 내보낸 번호는 늘 같은 문제를 가리킨다. 새 게임은 `study/issued-puzzles-suite.ts`에 더하고, 문제를 더하면 `study/issued-puzzles.strength.ts`로 목록(`issued-puzzles.txt`)에 새 줄을 더한다. 새 문제는 묶음 끝에 둔다(체스 전술은 `chess/tactic-ids.test.ts`)
 - [ ] `<게임>/study.ts`: 장면에서 시작하는 판, 내 수 판정, 상대 응수, 해설(장면에서 만든다)
 - [ ] 단위 시험(`study.test.ts`): 모든 문제를 엔진으로 다시 둔다. 정답이 맞고, 다른 수로는 같은 결과가 안 나온다
 - [ ] 화면: 목록은 `StudyHome`, 문제는 공통 틀 `PuzzleScreen`·`usePuzzleRun`(components/study). 배우기 첫 화면의 "수 배우기" 칸으로 들어간다
