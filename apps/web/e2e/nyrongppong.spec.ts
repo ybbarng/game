@@ -362,16 +362,22 @@ test(
       (await gameOver(host)()) && (await gameOver(guest)());
     // 상한은 멈춘 시험을 잡는 안전장치다
     const until = Date.now() + 60_000;
+    const did = new Set<string>();
     while (!(await over())) {
       if (Date.now() > until) throw new Error("게임이 끝나지 않았다");
       let acted = false;
       for (const p of [host, guest])
         if (await actionable(p)) {
+          for (const name of ["뽕!", "스톱"])
+            if (await p.getByRole("button", { name, exact: true }).isVisible())
+              did.add(name);
           await actOnce(p, false, true);
           acted = true;
         }
       if (!acted) await stepOnline(host, guest);
     }
+    // 정한 패가 고른 까닭대로 뽕과 스톱을 지났다
+    expect([...did]).toEqual(["뽕!", "스톱"]);
     await host.clock.resume();
     await expect(status(guest)).toContainText("게임 끝");
     await guest.screenshot({ path: info.outputPath("nyrongppong-online.png") });

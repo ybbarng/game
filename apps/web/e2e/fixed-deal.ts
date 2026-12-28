@@ -38,9 +38,9 @@ export async function fixDeal(
 }
 
 /**
- * 이 기기가 화투 48장을 정해 둔 차례로 한 번 섞었다(자리마다 하나씩 47번 뽑는다). 난수 뽑는 법이 바뀌어 패가 다시 무작위가 되면
- * 여기서 실패한다
+ * 이 기기가 지금까지 `games`판의 화투 48장을 정해 둔 차례로 섞었다(판마다 47번 뽑는다). 난수 뽑는 법이 바뀌어 패가 다시
+ * 무작위가 되거나, 한 판 더 할 때 섞지 않으면 여기서 실패한다
  */
-export async function expectFixedDeal(page: Page): Promise<void> {
-  expect(await page.evaluate(() => window.__fixedDealDraws)).toBe(47);
+export async function expectFixedDeal(page: Page, games = 1): Promise<void> {
+  expect(await page.evaluate(() => window.__fixedDealDraws)).toBe(47 * games);
 }

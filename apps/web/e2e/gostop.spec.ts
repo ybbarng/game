@@ -358,6 +358,7 @@ test(
      * 차례인 쪽이 친다. 두 화면 모두 판 끝이 되거나, `enough`이면서 누가 낼 차례면 멈춘다. 먹을 카드나 고·스톱을
      * 고르는 중에 멈추면 그 상자가 화면을 덮어 방을 나갈 수 없다
      */
+    const did = new Set<string | null>();
     const playUntil = async (enough = async () => false) => {
       for (let i = 0; i < 200; i++) {
         let who: Page | null = null;
@@ -386,10 +387,13 @@ test(
         if (what !== "play")
           await (who as Page).clock.fastForward(ANSWER_AFTER_MS);
         await actOnce(who);
+        did.add(what);
       }
     };
     const verified = guest.getByText(/\[검증\] 나 — 문제없음/);
     await playUntil();
+    // 정한 패가 고른 까닭대로 세 물음을 모두 지났다
+    expect([...did].sort()).toEqual(["choose", "goStop", "play", "shake"]);
     for (const p of [host, guest])
       await fastForwardUntil(p, () => p.locator("[data-outcome]").isVisible());
     await guest.screenshot({ path: info.outputPath("gostop-online.png") });
@@ -409,8 +413,11 @@ test(
     await expect(guest.locator("[data-outcome]")).toHaveCount(0, {
       timeout: 20_000,
     });
-    // 새로 나눈 손패(아직 아무도 내지 않았다)
-    for (const p of [host, guest]) await expect(hand(p)).toHaveCount(10);
+    // 새로 나눈 손패(아직 아무도 내지 않았다). 섞는 차례를 정해 두어 첫 게임과 같은 패지만, 두 기기 모두 다시 섞었다
+    for (const p of [host, guest]) {
+      await expect(hand(p)).toHaveCount(10);
+      await expectFixedDeal(p, 2);
+    }
     await expect(guest.getByRole("img", { name: /뒷면 10장/ })).toBeVisible();
     // 새 게임에서도 둘 다 낸 것이 두 화면에 이어진다. 끝까지 치는 것은 첫 게임이 보았다.
     await playUntil(
