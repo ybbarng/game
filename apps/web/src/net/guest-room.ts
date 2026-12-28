@@ -1,15 +1,15 @@
 import { createRng } from "@game/core";
-import {
-  type FairLogged,
-  type Incident,
-  type KeyRelease,
-  type LateView,
-  type PartySnapshot,
-  type SeededTestRandom,
-  sealsDevice,
-  type ToldQuery,
+import type {
+  FairLogged,
+  Incident,
+  KeyRelease,
+  LateView,
+  PartySnapshot,
+  SeededTestRandom,
+  ToldQuery,
 } from "@game/fair-play";
 import { type Clock, realClock } from "@game/fair-play/clock";
+import { sealsDevice } from "@game/fair-play/key-release";
 import type {
   Action,
   GameEvent,
