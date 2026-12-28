@@ -226,6 +226,16 @@ describe("openBracketRanges: 낱말 바로 뒤 여는 괄호는 앞 낱말과 �
     expect(openGlued(`가${fits} 다`)).toEqual([]);
   });
 
+  it("「·」로 이은 긴 낱말은 조각마다 묶는다(체스 해설 「퀸(d4)·나이트 / (g2)는」으로 갈리지 않게)", () => {
+    expect(openGlued("풀어도 퀸(d4)·나이트(g2)는 남아요")).toEqual([
+      "퀸(d4)·",
+      "나이트(g2)는",
+    ]);
+    // 짧으면 전처럼 낱말 통째로, 괄호 안의 「·」에서 나뉜 뒤 조각은 여는 괄호가 없어 묶지 않는다
+    expect(openGlued("킹(a8)·퀸(b5)을")).toEqual(["킹(a8)·퀸(b5)을"]);
+    expect(openGlued("자리(앞-왼쪽·앞-오른쪽)에")).toEqual(["자리(앞-왼쪽·"]);
+  });
+
   it("RichText는 굵은 글씨 표시를 글자 수에 넣지 않고, 굵은 앞 낱말과 괄호 안 첫 조각을 한 묶음으로 그린다", () => {
     const front = "가".repeat(GLUE_MAX_CHARS - 2);
     expect(richRuns(`**${front}**(나 다)`)).toEqual([
