@@ -536,7 +536,7 @@ describe("무엇을 부를까", () => {
   };
   const FLAT = page("노기루다가 나았던 패");
   const LONG = page("긴 무늬는 기루다로");
-  const LONG_BACK = page("되찾아 올 카드가 여럿이어도");
+  const LONG_BACK = page("되찾아 올 카드가 여럿일 때");
   const ALONE = page("노프렌드가 드문 까닭");
   /** 뒤 갈래의 돈이 더 많았던 판 */
   const backRicher = (pairs: readonly NoTrumpPair[]) =>
@@ -615,13 +615,9 @@ describe("무엇을 부를까", () => {
   it("어느 쪽 돈이 더 많았다는 말은 두 묶음이 모두 뚜렷한 자리에만 쓴다. 공약 15는 뚜렷하지 않아 말하지 않는다", () => {
     const side = (id: NoTrumpId) => richerSide(A.pairs[id], B.pairs[id]);
     expect(side("flatHigh")).toBe("front");
-    for (const id of [
-      "longBack",
-      "longAlone",
-      "friendLong",
-      "friendShort",
-    ] as const)
+    for (const id of ["longAlone", "friendLong", "friendShort"] as const)
       expect(side(id), id).toBe("back");
+    expect(side("longBack")).toBeNull();
     expect(side("longBack15")).toBeNull();
     // 글이 말하는 쪽도 그렇다
     expect(FLAT.text).toContain(
@@ -630,15 +626,21 @@ describe("무엇을 부를까", () => {
     expect(LONG.text).toContain(
       "긴 무늬를 기루다로 했을 때 주공의 돈이 평균 더 많았어요.",
     );
+    // 되찾아 올 카드가 여럿이면 두 묶음 모두 기루다가 많지만 한 묶음의 차이가 기준에 못 미친다
     expect(LONG_BACK.text).toContain(
-      "주공의 돈은 기루다로 했을 때 평균 더 많았어요.",
+      `**어느 쪽이 나은지는 뚜렷하지 않았어요.** ${NO_TRUMP_PAIRS.rounds}판씩 두 번 비교했더니 두 번 모두 기루다 쪽의 돈이 더 많았어요. 하지만 판마다 돈이 크게 달라서, 한 번은 우연히 생길 수도 있는 차이였어요.`,
     );
+    const longBack = [A, B].map((r) => moneyStats(r.pairs.longBack));
+    for (const { diff } of longBack) expect(diff).toBeLessThan(0);
+    expect(
+      longBack.filter(({ diff, se }) => Math.abs(diff) > 3 * se),
+    ).toHaveLength(1);
     expect(ALONE.text).toContain(
       "프렌드를 불렀을 때 주공의 돈이 평균 더 많았어요.",
     );
     for (const said of [
       "공약 13으로 둔 판의 평균이에요.",
-      "**노기루다는** A·K·조커를 모두 더해 다섯 장 이상이고 가장 많은 무늬도 네 장 이하일 때 나았어요. ♠ 말고 다른 무늬가 A와 K까지 여섯 장 이상이면 그 무늬를 기루다로 하는 쪽이 나았어요.",
+      "**노기루다는** A·K·조커를 모두 더해 다섯 장 이상이고 가장 많은 무늬도 네 장 이하일 때 나았어요. ♠ 말고 다른 무늬가 A와 K까지 여섯 장 이상이고 선을 되찾아 올 카드가 한 장 이하면, 그 무늬를 기루다로 하는 쪽이 나았어요. 되찾아 올 카드가 두 장 이상이면 어느 쪽이 나은지 뚜렷하지 않았어요.",
       "**프렌드는** 마이티·조커·기루다 A를 모두 쥐었을 때도 부르는 쪽이 나았어요.",
     ])
       expect(page("정리: 무엇을 부를까").text).toContain(said);
@@ -662,7 +664,7 @@ describe("무엇을 부를까", () => {
     for (const [text, said] of [
       [FLAT.text, "이긴 판은 조금 적었지만"],
       [LONG_BACK.text, "노기루다로도 대부분 이겼어요"],
-      [LONG_BACK.text, "절반이 런이었어요"],
+      [LONG_BACK.text, "절반이 런이었고"],
       [LONG.text, "되찾기 어려워서 진 판이 많았어요"],
       [ALONE.text, "이긴 판과 런이 모두 줄었어요"],
     ] as const)
@@ -670,7 +672,7 @@ describe("무엇을 부를까", () => {
     // 「이긴 판은 조금 적었지만」
     expect(m.flatHigh.front.won).toBeLessThan(m.flatHigh.back.won);
     expect(m.flatHigh.back.won - m.flatHigh.front.won).toBeLessThan(n * 0.05);
-    // 「노기루다로도 대부분 이겼어요」, 「절반이 런이었어요」, 되찾을 카드가 한 장 이하면 「진 판이 많았어요」
+    // 「노기루다로도 대부분 이겼어요」, 「절반이 런이었고」, 되찾을 카드가 한 장 이하면 「진 판이 많았어요」
     expect(m.longBack.front.won / n).toBeGreaterThan(0.8);
     expect(m.longBack.back.runs / n).toBeCloseTo(0.5, 1);
     expect(m.longAlone.front.won / n).toBeLessThan(0.6);
@@ -727,19 +729,15 @@ describe("무엇을 부를까", () => {
     expect(toneProblems([...notes, ...captions])).toEqual([]);
   });
 
-  it("긴 무늬에 A·K·조커가 다섯 장 이상인 판만 보면 어느 쪽도 뚜렷하지 않다", () => {
+  it("긴 무늬에 A·K·조커가 다섯 장 이상인 판만 보면 어느 쪽도 뚜렷하지 않다(문서)", () => {
     const high = ({ pairs }: PairsRecord) =>
       [...pairs.longBack, ...pairs.longAlone].filter(
         ([seed]) => shapeOf(dealtHand(seed).hand).high >= 5,
       );
     const { n, diff, se } = moneyStats([...high(A), ...high(B)]);
-    expect(n).toBeGreaterThan(100);
-    expect(Math.abs(diff)).toBeLessThan(se);
-    expect(LONG_BACK.text).toContain(
-      "A·K·조커도 모두 다섯 장 이상이면 어느 쪽이 나은지 뚜렷하지 않았어요.",
-    );
+    expect(Math.abs(diff)).toBeLessThan(3 * se);
     expect(CURRICULUM).toContain(
-      `다섯 장 이상인 ${n}판은 +${diff.toFixed(2)} ± ${se.toFixed(2)}로`,
+      `다섯 장 이상인 ${n}판은 −${(-diff).toFixed(2)} ± ${se.toFixed(2)}로`,
     );
   });
 
@@ -801,14 +799,17 @@ describe("무엇을 부를까", () => {
       );
       if (how === "Close") expect(step.explain).toContain("비슷했어요");
       else {
-        expect(step.explain).toContain("런도 ◆를 기루다로 했을 때 더 많아서");
+        expect(step.explain).toContain(
+          "크게 벌어져서, 노기루다가 이겼을 때 2배를 받아도 기루다의 돈이 더 많았어요. 런도 ◆를 기루다로 했을 때 더 많았어요.",
+        );
+        expect(side).toBe("back");
         expect(stats[side].runs).toBeGreaterThan(stats[other].runs);
       }
     },
   );
 
   it("뚜렷하지 않은 패와, 비슷한 패의 평균이 뚜렷하지 않은 패는 문제로 내지 않는다", () => {
-    expect(BIDS.map(([id]) => id)).toEqual(["flat", "long"]);
+    expect(BIDS.map(([id]) => id)).toEqual(["flat", "longOne"]);
     // 노프렌드로 할지 묻는 문제가 없는 까닭
     expect(richerSide(HANDS_A.hands.alone, HANDS_B.hands.alone)).toBeNull();
     const { cards, kiruda } = BID_HANDS.alone;
@@ -823,12 +824,14 @@ describe("무엇을 부를까", () => {
     expect(
       richerSide(HANDS_A.nearby.flatSome, HANDS_B.nearby.flatSome),
     ).toBeNull();
+    // 되찾아 올 카드가 둘인 긴 무늬 패(long)를 내지 않는 까닭도 같다
+    expect(richerSide(A.pairs.longBack, B.pairs.longBack)).toBeNull();
   });
 
   it("두 문제는 붙어 있지 않고, 바로 앞 설명이 답을 말하지 않는다", () => {
     const before = BIDS.map(([, , step]) => STEPS[STEPS.indexOf(step) - 1]);
     expect(before.map((s) => s?.kind === "explain" && s.title)).toEqual([
-      "되찾아 올 카드가 여럿이어도",
+      "되찾아 올 카드가 여럿일 때",
       "노프렌드가 드문 까닭",
     ]);
   });
@@ -837,14 +840,14 @@ describe("무엇을 부를까", () => {
     const shape = (id: BidHandId) => shapeOf(BID_HANDS[id].cards);
     expect(shape("flat").length).toBe(3);
     expect(shape("flat").high).toBe(5);
-    expect(shape("long")).toMatchObject({
+    expect(shape("longOne")).toMatchObject({
       suit: "D",
       length: 6,
       topped: true,
-      back: 2,
+      back: 1,
     });
-    // 두 조건이 겹쳐 뚜렷하지 않다고 말한 자리가 아니다
-    expect(shape("long").high).toBeLessThan(5);
+    // 풀이가 말하는 되찾아 올 카드 한 장
+    expect(BID_HANDS.longOne.cards).toContain("CA");
     expect(shape("alone")).toMatchObject({
       suit: BID_HANDS.alone.kiruda,
       length: 6,
