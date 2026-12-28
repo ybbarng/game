@@ -299,26 +299,24 @@ test("게임 목록에서 들어가 예측서를 내고, 관측을 보고, 내 �
   // 앞면에는 공개 열쇠가 없다(뒷면에 가려 둔다)
   await expect(page.locator("[data-public-key]")).toHaveCount(0);
   await expect(card).not.toContainText(/04[0-9a-f]{20}/);
-  // 등록증을 눌러 보는 것은 연출과 상관없어, 연출을 켜 느린 데스크톱에서는 되풀이하지 않는다
-  if (!motion) {
-    // 주소는 줄여 보이고, 누르면 전체(우리 우주부터)
-    await card.getByRole("button", { name: /^주소:/ }).click();
-    await expect(page.locator("[data-full-address]")).toContainText(
-      /^우리 우주 › 라니아케아 초은하단 › 처녀자리 초은하단 › /,
-    );
-    // 주소 안내: 그 천체 설명이 위에, 바깥 단계는 접혀 있다가 누르면 펼친다
-    const guide = page.locator("[data-address-guide]");
-    await expect(guide.locator("[data-address-home] p")).not.toBeEmpty();
-    const universe = guide.locator("details").filter({ hasText: "우리 우주" });
-    await expect(universe.getByText(/138억 년/)).toBeHidden();
-    await universe.locator("summary").click();
-    await expect(universe.getByText(/138억 년/)).toBeVisible();
-    // 패스키 마크를 누르면 짧은 설명
-    await card.locator("[data-passkey-badge]").click();
-    await expect(
-      page.getByText("이 등록증은 이 기기의 패스키로 지켜집니다"),
-    ).toBeVisible();
-  }
+  // 주소는 줄여 보이고, 누르면 전체(우리 우주부터)
+  await card.getByRole("button", { name: /^주소:/ }).click();
+  await expect(page.locator("[data-full-address]")).toContainText(
+    /^우리 우주 › 라니아케아 초은하단 › 처녀자리 초은하단 › /,
+  );
+  // 주소 안내: 그 천체 설명이 위에, 바깥 단계는 접혀 있다가 누르면 펼친다. 연출이 있으면 등록증이 전체 오버레이에 떠
+  // 단추가 아래에 붙으니, 길어진 안내가 거기서도 눌리는지 본다
+  const guide = page.locator("[data-address-guide]");
+  await expect(guide.locator("[data-address-home] p")).not.toBeEmpty();
+  const universe = guide.locator("details").filter({ hasText: "우리 우주" });
+  await expect(universe.getByText(/138억 년/)).toBeHidden();
+  await universe.locator("summary").click();
+  await expect(universe.getByText(/138억 년/)).toBeVisible();
+  // 패스키 마크를 누르면 짧은 설명
+  await card.locator("[data-passkey-badge]").click();
+  await expect(
+    page.getByText("이 등록증은 이 기기의 패스키로 지켜집니다"),
+  ).toBeVisible();
   await noSideScroll(page);
   await page.screenshot({
     path: info.outputPath("stardraw-id-issued.png"),
