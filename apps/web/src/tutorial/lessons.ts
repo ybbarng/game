@@ -21,6 +21,7 @@ import { countLesson } from "./count-lessons";
 import { ELECTION_STEPS } from "./election-lessons";
 import { endgameLesson } from "./endgame-lessons";
 import { friendWhoLesson } from "./friend-lessons";
+import { friendPlayLesson } from "./friend-play-lessons";
 import {
   JOKER_BURIED_STEPS,
   JOKER_CALL_STEPS,
@@ -565,6 +566,7 @@ export const LESSONS: readonly Lesson[] = [
   endgameLesson(),
   jokerPlayLesson(),
   noTrumpLesson(),
+  friendPlayLesson(),
   mightyReviewLesson(),
 ];
 

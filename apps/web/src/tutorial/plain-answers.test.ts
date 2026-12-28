@@ -8,6 +8,7 @@ import { COUNT_STEP_DATA } from "./count-lessons";
 import { ELECTION_STEP_DATA } from "./election-lessons";
 import { ENDGAME_STEP_DATA } from "./endgame-lessons";
 import { FRIEND_STEP_DATA } from "./friend-lessons";
+import { FRIEND_PLAY_DATA } from "./friend-play-lessons";
 import { JOKER_STEP_DATA } from "./joker-lessons";
 import { JOKER_PLAY_DATA, JOKER_READ_DATA } from "./joker-play-lessons";
 import { FIRST_STEP_DATA, LEAD_STEP_DATA } from "./lead-lessons";
@@ -39,6 +40,7 @@ const CHECKED: readonly { has: (step: Quiz) => boolean }[] = [
   COUNT_STEP_DATA,
   ELECTION_STEP_DATA,
   ENDGAME_STEP_DATA,
+  FRIEND_PLAY_DATA,
   FRIEND_STEP_DATA,
   JOKER_STEP_DATA,
   JOKER_PLAY_DATA,
