@@ -1,4 +1,5 @@
 import {
+  type BrowserContext,
   test as base,
   type Locator,
   type Page,
@@ -22,14 +23,8 @@ export const test = base.extend<{
   stardrawIntro: boolean;
 }>({
   stardrawIntro: [false, { option: true }],
-  page: async ({ page }, use) => {
-    if (CPU_SLOW > 1) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOW });
-    }
-    await use(page);
-  },
   context: async ({ context, stardrawIntro, browserName }, use, testInfo) => {
+    if (CPU_SLOW > 1) slowDownPages(context);
     if (!stardrawIntro)
       await context.addInitScript(() => {
         (window as { __stardrawNoIntro?: boolean }).__stardrawNoIntro = true;
@@ -68,10 +63,21 @@ function waitedOut(testInfo: TestInfo): boolean {
 }
 
 /**
- * `E2E_CPU_SLOW=4`처럼 주면 기본 탭의 CPU를 그 배수만큼 느리게 한다(CDP, Chromium만). GPU 없는 느린 CI에서만
- * 드러나는 문제를 이 맥에서 재현할 때 쓴다(2026-11-04 #90). 웹 워커는 느려지지 않는다
+ * `E2E_CPU_SLOW=4`처럼 주면 기본 탭과 `context.newPage()`로 연 탭의 CPU를 그 배수만큼 느리게 한다(CDP, Chromium만).
+ * GPU 없는 느린 CI에서만 드러나는 문제를 이 맥에서 재현할 때 쓴다(2026-11-04 #90). 웹 워커와 `browser.newContext()`로
+ * 연 탭은 느려지지 않는다
  */
 const CPU_SLOW = Number(process.env.E2E_CPU_SLOW ?? 0);
+
+function slowDownPages(context: BrowserContext): void {
+  const open = context.newPage.bind(context);
+  context.newPage = async () => {
+    const page = await open();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOW });
+    return page;
+  };
+}
 
 function prepare(page: Page): void {
   waitForReady(page);
