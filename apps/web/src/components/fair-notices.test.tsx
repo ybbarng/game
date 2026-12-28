@@ -11,7 +11,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { type EndVoteState, reportIncident, useFairBar } from "@/net/fair-bar";
+import { useChat } from "@/net/chat";
+import {
+  type EndVoteState,
+  reportIncident,
+  STOPPED_TEXT,
+  useFairBar,
+} from "@/net/fair-bar";
 
 import { FairBar } from "./FairBar";
 import { FairNotices } from "./FairOverlays";
@@ -22,6 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   useFairBar.getState().reset();
+  useChat.getState().reset();
 });
 
 const box = () => document.querySelector("[data-live-box]");
@@ -128,7 +135,10 @@ describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
     );
   const alarm = () => document.querySelector("[role=alert]")?.textContent;
 
-  it("멈춘 참가자는 까닭을 보고 「그만하기」로 나갈 수 있다", () => {
+  const chat = () =>
+    useChat.getState().messages.map(({ name, text }) => ({ name, text }));
+
+  it("멈춘 참가자는 부정이라는 말 없이 까닭을 보고 「그만하기」로 나갈 수 있다", () => {
     let left = 0;
     const leave = () => {
       left++;
@@ -140,14 +150,15 @@ describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
       notices({ incident, mySeat: 1, onExit: leave }),
     ]) {
       const { unmount } = render(table);
-      expect(alarm()).toContain(UNDONE_DIFFERS);
+      expect(alarm()).toBe(`⚠ 판을 멈췄어요.${UNDONE_DIFFERS}그만하기`);
       fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
       unmount();
     }
     expect(left).toBe(2);
+    expect(chat()).toEqual([{ name: "검증", text: STOPPED_TEXT }]);
   });
 
-  it("방장은 누구 기기가 왜 멈췄는지 보고 게임을 끝낼 수 있다", () => {
+  it("방장은 이름 없이 까닭을 보고 게임을 끝낼 수 있다", () => {
     let ended = 0;
     useFairBar.setState({
       endGame: () => {
@@ -155,18 +166,16 @@ describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
       },
     });
     stops(1, false);
-    for (const [table, name] of [
-      [bar(0), "지호님"],
-      [notices({}), "1번님"],
-    ] as const) {
+    for (const table of [bar(0), notices({})]) {
       const { unmount } = render(table);
-      expect(box()?.querySelector("span")?.textContent).toBe(
-        `${name} 기기가 판을 멈췄어요. ${UNDONE_DIFFERS}`,
-      );
+      expect(box()?.querySelector("span")?.textContent).toBe(STOPPED_TEXT);
       fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
       unmount();
     }
     expect(ended).toBe(2);
+    expect(chat()).toEqual([
+      { name: "검증", text: `지호의 알림 — ${STOPPED_TEXT}` },
+    ]);
   });
 });
 

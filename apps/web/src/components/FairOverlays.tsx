@@ -7,13 +7,17 @@ import { useId } from "react";
 import { prefersReducedMotion } from "@/game/timing";
 import type { Point, Size } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
-import type { EndVoteState, IncidentState } from "@/net/fair-bar";
+import {
+  type EndVoteState,
+  type IncidentState,
+  mustQuit,
+} from "@/net/fair-bar";
 
 import { PLAYING_CARD, ShuffleLoop } from "./card-fx";
 import { EndVote } from "./EndVote";
 import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
-import { LateKeys, QuitStopped } from "./LateKeys";
+import { LateKeys, StoppedAlert } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
 import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 
@@ -28,6 +32,14 @@ function IncidentAlert({
   onExit: (() => void) | null;
 }) {
   if (!incident) return null;
+  if (mustQuit(incident))
+    return (
+      <StoppedAlert
+        incident={incident}
+        onExit={onExit}
+        className="w-fit max-w-full rounded-2xl shadow-2xl"
+      />
+    );
   return (
     <div
       role="alert"
@@ -55,7 +67,6 @@ function IncidentAlert({
             }
           />
         </div>
-        <QuitStopped incident={incident} onExit={onExit} />
       </div>
     </div>
   );

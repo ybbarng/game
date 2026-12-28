@@ -80,8 +80,8 @@ interface FairBarState {
   oldHost: boolean;
   /** 하트: 고른 카드를 탭에 남기지 못한 채 새로고침해, 넘길 카드를 건네지 못한다 */
   passUnkept: boolean;
-  /** 다시 이어진 방장의 진행이 전에 본 것과 달라 판을 멈춘 다른 참가자들의 자리 */
-  stoppedSeats: number[];
+  /** 다시 이어진 방장의 진행이 전에 본 것과 달라 다른 참가자 기기가 판을 멈췄다 */
+  stoppedElsewhere: boolean;
   /** 새 판을 붙일 때: 지난 판의 부정 알림과 섞는 중 표시를 지운다 */
   clearRound(): void;
   /**
@@ -118,7 +118,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
   lateKeys: [],
   oldHost: false,
   passUnkept: false,
-  stoppedSeats: [],
+  stoppedElsewhere: false,
   clearRound: () =>
     set({
       incident: null,
@@ -129,7 +129,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       lateKeys: [],
       oldHost: false,
       passUnkept: false,
-      stoppedSeats: [],
+      stoppedElsewhere: false,
     }),
   startNext(invalid) {
     const { incident, unchecked, folds, invalidBefore } = get();
@@ -161,7 +161,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       lateKeys: [],
       oldHost: false,
       passUnkept: false,
-      stoppedSeats: [],
+      stoppedElsewhere: false,
     }),
 }));
 
@@ -175,23 +175,24 @@ export function reportIncident(n: IncidentNoticeLike, names: string[]): void {
     n.seat === null ? "누군지 모름" : (names[n.seat] ?? `${n.seat}번`);
   const from = `${names[n.reporter] ?? `${n.reporter}번`}의 알림`;
   const told = saidBy(n.reason);
+  // 정직한 방에서도 생기는 일이라 부정이라고 부르지 않는다.
+  const stopped = n.reason === UNDONE_DIFFERS;
   useChat.getState().receive({
     id: randomId(8),
     seat: -1,
-    name: "부정 감지",
-    text: n.pending
-      ? `⚠ ${n.own ? `내 기기가 찾음 — ${n.reason}` : `${from} — ${told}`}`
-      : n.own
-        ? `⚠ 내 기기가 찾음 — ${who}: ${n.reason}`
-        : `${from} — ${who}: ${told} (내 기기 확인과 따로 봐요)`,
+    name: stopped ? "검증" : "부정 감지",
+    text: stopped
+      ? n.own
+        ? STOPPED_TEXT
+        : `${from} — ${STOPPED_TEXT}`
+      : n.pending
+        ? `⚠ ${n.own ? `내 기기가 찾음 — ${n.reason}` : `${from} — ${told}`}`
+        : n.own
+          ? `⚠ 내 기기가 찾음 — ${who}: ${n.reason}`
+          : `${from} — ${who}: ${told} (내 기기 확인과 따로 봐요)`,
   });
-  const { incident: current, stoppedSeats } = useFairBar.getState();
-  if (
-    !n.own &&
-    n.reason === UNDONE_DIFFERS &&
-    !stoppedSeats.includes(n.reporter)
-  )
-    useFairBar.setState({ stoppedSeats: [...stoppedSeats, n.reporter] });
+  const { incident: current } = useFairBar.getState();
+  if (!n.own && stopped) useFairBar.setState({ stoppedElsewhere: true });
   // 확인하는 중이던 알림은 같은 사람의 확정 알림으로 바꾼다.
   if (n.own || (n.reporter === 0 && (!current || current.pending)))
     useFairBar.setState({
@@ -252,15 +253,9 @@ export function lateKeysText(
     : null;
 }
 
-/** 다른 참가자 기기가 판을 멈췄다. 없으면 null */
-export function stoppedText(
-  stoppedSeats: readonly number[],
-  nameOf: (seat: number) => string,
-): string | null {
-  if (stoppedSeats.length === 0) return null;
-  const names = stoppedSeats.map((seat) => `${nameOf(seat)}님`).join(", ");
-  return `${names} 기기가 판을 멈췄어요. ${UNDONE_DIFFERS}`;
-}
+/** `UNDONE_DIFFERS`로 멈췄다는 글. 멈춘 사람 탓으로 읽히지 않게 화면에는 이름 없이 이것만 쓴다 */
+export const STOPPED_TEXT =
+  "방장과 다시 이어진 뒤의 진행이 그 앞에서 본 것과 달라, 판을 멈췄어요.";
 
 /** 이 기기가 판을 멈췄고, 게임을 그만두는 것 말고는 할 수 있는 것이 없다 */
 export const mustQuit = (incident: IncidentState): boolean =>

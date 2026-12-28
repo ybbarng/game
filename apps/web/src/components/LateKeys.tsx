@@ -4,10 +4,9 @@ import { cn } from "@/lib/cn";
 import {
   type IncidentState,
   lateKeysText,
-  mustQuit,
   OLD_HOST_WAIT,
   PASS_UNKEPT,
-  stoppedText,
+  STOPPED_TEXT,
   useFairBar,
 } from "@/net/fair-bar";
 
@@ -31,15 +30,15 @@ export function LateKeys({
     endGame,
     oldHost,
     passUnkept,
-    stoppedSeats,
+    stoppedElsewhere,
   } = useFairBar();
-  const text =
-    stoppedText(stoppedSeats, nameOf) ??
-    (oldHost
+  const text = stoppedElsewhere
+    ? STOPPED_TEXT
+    : oldHost
       ? OLD_HOST_WAIT
       : passUnkept
         ? PASS_UNKEPT
-        : lateKeysText(lateKeys, offline, nameOf));
+        : lateKeysText(lateKeys, offline, nameOf);
   if (!text || incident) return null;
   return (
     <div data-fair-notice="late" className={cn(NOTICE_BOX, className)}>
@@ -57,23 +56,35 @@ export function LateKeys({
   );
 }
 
-/** 부정 알림 안: 이 기기가 멈춰 더 할 수 있는 것이 없으면 그만두는 단추 */
-export function QuitStopped({
+/**
+ * 다시 이어진 방장의 진행이 전에 본 것과 달라 내 기기가 판을 멈췄다(`mustQuit`). 정직한 방에서도 생기는 일이라 부정 알림과
+ * 다르게 보인다
+ */
+export function StoppedAlert({
   incident,
   onExit,
+  className,
 }: {
   incident: IncidentState;
   /** 게임이 이미 끝났으면 null */
   onExit: (() => void) | null;
+  className: string;
 }) {
-  if (!onExit || !mustQuit(incident)) return null;
   return (
-    <button
-      type="button"
-      onClick={onExit}
-      className={cn(NOTICE_BUTTON, "mt-1 bg-rose-500 text-sm")}
-    >
-      그만하기
-    </button>
+    <div role="alert" className={cn(NOTICE_BOX, className)}>
+      <div className="min-w-0">
+        <div className="font-bold">⚠ 판을 멈췄어요.</div>
+        <div>{incident.reason}</div>
+      </div>
+      {onExit && (
+        <button
+          type="button"
+          onClick={onExit}
+          className={cn(NOTICE_BUTTON, "bg-rose-500")}
+        >
+          그만하기
+        </button>
+      )}
+    </div>
   );
 }
