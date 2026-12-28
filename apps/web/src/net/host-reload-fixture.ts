@@ -1,4 +1,4 @@
-/** 시험 도우미: 방장이 새로고침할 수 있는 마이티·하트 방. 참가자는 따로 정하지 않으면 하나다 */
+/** 시험 도우미: 방장이 새로고침할 수 있는 마이티·하트 방. 참가자는 하나다 */
 import { presetRules } from "@game/mighty-engine";
 
 import * as hearts from "@/hearts/fair-room-fixture";
@@ -22,15 +22,12 @@ export interface ReloadRoom {
   reloadHost(): Promise<HostRoom>;
 }
 
-/** `fair`가 거짓이면 일반방. `guest`는 첫 참가자다 */
-export async function openMighty(
-  fair = true,
-  players = 1,
-): Promise<ReloadRoom & { guests: GuestRoom[] }> {
+/** `fair`가 거짓이면 일반방 */
+export async function openMighty(fair = true): Promise<ReloadRoom> {
   const rules = presetRules("standard3");
   const store = memoryHostStore();
   const tab = reloadTab(store);
-  const room = await mighty.setup(rules, players, tab.store);
+  const room = await mighty.setup(rules, 1, tab.store);
   if (!fair) room.host.setFair(null);
   return {
     ...room,
