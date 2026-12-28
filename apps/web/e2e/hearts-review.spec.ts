@@ -209,14 +209,17 @@ for (const { game, lesson, file, home } of [
 
       const bar = page.getByRole("progressbar", { name: "단원 쪽" });
       await expect(page).toHaveURL(home);
+      let tables = 0;
       for (const [i, step] of lesson.steps.entries()) {
         const what = `${i + 1}쪽`;
         await expect(bar).toHaveAttribute("aria-valuenow", String(i + 1));
         const text = await brokenWords(page.locator("main p"));
         expect(text.checked, what).toBeGreaterThan(0);
         expect(text.broken, what).toEqual([]);
-        for (const table of await page.locator("main table").all())
+        for (const table of await page.locator("main table").all()) {
           await expectRoomyTable(table, what);
+          tables++;
+        }
         if (step.kind === "quiz") {
           await optionOf(page, step.options[step.answer] as string).click();
           await expect(page.getByText("정답이에요!")).toBeVisible();
@@ -228,6 +231,7 @@ for (const { game, lesson, file, home } of [
         await page.getByRole("button", { name: "다음", exact: true }).click();
       }
       await expect(page.getByText("단원 완료!")).toBeVisible();
+      expect(tables, "단원에서 잰 표").toBeGreaterThan(0);
       await page.screenshot({ path: info.outputPath("lesson-done.png") });
       await page.getByRole("link", { name: "지난 게임 복기" }).click();
       await expect(page).toHaveURL(/\/review\/?$/);

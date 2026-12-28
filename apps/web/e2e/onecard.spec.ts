@@ -10,7 +10,8 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
-import { linesBreakAtSpaces } from "./word-wrap";
+import { expectDragPlays, firstCard } from "./touch-hand";
+import { linesBreakAtSpaces, widenText } from "./word-wrap";
 
 /*
  * 원카드 화면 시험(docs/42 14절). 혼자 하기는 `?seed=`로 패를 정한다(씨앗 10: 둘이서 5장, 첫 차례에 7을 낼 수 있다).
@@ -79,6 +80,17 @@ test.beforeEach(async ({ page }) => {
     sessionStorage.setItem("mighty-splash-seen", "1");
     localStorage.removeItem("onecard-save");
   });
+});
+
+test("원카드: 손패를 손가락으로 위로 끌어 놓으면 나간다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.goto("/onecard?seed=7");
+  await page.getByRole("button", { name: /나홀로 원카드/ }).click();
+  await waitTurn(page);
+  // 7은 내기 전에 무늬를 묻는다
+  const cards = hand(page).locator('[data-playable]:not([data-card$="7"])');
+  await expectDragPlays(page, await firstCard(hand(page), cards));
 });
 
 test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 뒤 기권으로 판 끝 화면을 본다", async ({
@@ -252,6 +264,102 @@ test("원카드 키보드: 카드를 고른 뒤 Tab으로 간 단추에서 Enter
   });
   await expect(bubble).toBeVisible();
 });
+
+/** 먹기 단추 아래 끝에서 차례 안내 띠 위 끝까지(px). 겹치면 음수 */
+async function drawToStatus(page: Page, status: string | RegExp) {
+  await expect(drawButton(page)).toBeVisible();
+  // 글 바로 바깥이 띠다
+  const line = await page.getByText(status).locator("..").boundingBox();
+  const button = await drawButton(page).boundingBox();
+  if (!button || !line) throw new Error("단추나 차례 안내가 없다");
+  return line.y - (button.y + button.height);
+}
+
+test.describe("원카드: 눕힌 좁은 휴대폰", { tag: "@only-desktop" }, () => {
+  test.use({ viewport: { width: 568, height: 320 } });
+
+  test("먹기 단추가 차례 안내에 가리지 않는다", async ({ page }, info) => {
+    // 씨앗 27: 한 장 먹고 나면 다음 차례에 공격을 받는다(공격 표시까지 있을 때 칸이 가장 높다)
+    await page.goto("/onecard?seed=27");
+    await page.getByRole("button", { name: /나홀로 원카드/ }).click();
+    await expect(hand(page)).toBeVisible();
+    await waitTurn(page);
+    expect(
+      await drawToStatus(page, /낼 카드를 누르세요/),
+    ).toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath("onecard-low.png") });
+
+    await drawButton(page).click();
+    const attacked = page.getByText(/받아치거나/);
+    await fastForwardUntil(page, async () => (await attacked.count()) === 1);
+    expect(await drawToStatus(page, /받아치거나/)).toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath("onecard-low-attack.png") });
+
+    // 세운 가장 좁은 휴대폰까지, 글이 가장 길고 글꼴이 넓어도 더미 이름과 공격 줄이 화면 옆으로 잘리지 않는다
+    const middle = page.getByRole("region", { name: "가운데" });
+    const fits = async (what: string) => {
+      for (const [width, height] of [
+        [568, 320],
+        [320, 568],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await expect
+          .poll(() => middleProblems(middle), `${what} ${width}px`)
+          .toEqual([]);
+        const path = info.outputPath(`onecard-${what}-${width}.png`);
+        await page.screenshot({ path });
+      }
+    };
+    await fits("공격");
+    await fillWidest(middle);
+    await fits("가장 긴 글");
+    await widenText(middle);
+    await fits("넓은 글꼴");
+  });
+});
+
+/** 가운데 칸의 글을 가장 긴 경우로 바꾼다: 두 자리 장수와 공격, 7로 바꾼 다이아몬드 */
+function fillWidest(middle: Locator): Promise<void> {
+  return middle.evaluate((el) => {
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const node = texts.currentNode as Text;
+      node.data = node.data.replace(/^\d+/, "48");
+    }
+    const suit = el.querySelector("[data-suit]");
+    if (!suit) throw new Error("맞출 무늬가 없다");
+    suit.textContent = "◆ 다이아몬드";
+    if (el.querySelector("[data-changed-suit]")) return;
+    const changed = document.createElement("span");
+    changed.dataset.changedSuit = "";
+    changed.textContent = "7로 바뀜";
+    suit.after(changed);
+  });
+}
+
+/** 가운데 칸에서 화면 양옆 4px 안쪽을 벗어난 것과, 더미·버린 더미·오른쪽 줄끼리 겹친 것. 없으면 빈 목록 */
+function middleProblems(middle: Locator): Promise<string[]> {
+  return middle.evaluate((el) => {
+    const rect = (selector: string) => {
+      const found = el.querySelector(selector);
+      if (!found) throw new Error(`${selector}가 없다`);
+      return found.getBoundingClientRect();
+    };
+    const problems: string[] = [];
+    for (const e of el.querySelectorAll("*")) {
+      const { left, right, width } = e.getBoundingClientRect();
+      // 그리지 않는 요소는 폭이 0이다
+      if (width > 0 && (left < 4 || right > window.innerWidth - 4))
+        problems.push(`${e.textContent} ${left}~${right}`);
+    }
+    const pile = rect("[data-pile]");
+    if (rect("[data-deck]").right > pile.left)
+      problems.push("가져올 더미와 버린 더미");
+    if (pile.right > rect("[data-suit]").left)
+      problems.push("버린 더미와 맞출 무늬");
+    return problems;
+  });
+}
 
 /** 글이 낱말(띄어쓰기) 경계에서만 줄이 바뀌었는지 본다 */
 async function breaksAtSpaces(locator: Locator, what: string) {

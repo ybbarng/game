@@ -1,6 +1,6 @@
 /*
- * 템플릿 자리(`${…}`) 바로 뒤에 받침에 따라 바뀌는 조사(이/가·은/는·을/를·와/과·으로/로·이에요/예요)를
- * 그대로 붙인 글을 잡는다(docs/standing-rules.md 3절 「이름·카드·수 뒤 조사는 조사 도우미로」).
+ * 템플릿 자리(`${…}`) 바로 뒤에 받침에 따라 바뀌는 조사(이/가·은/는·을/를·와/과·으로/로·이에요/예요·
+ * 이라/라(고·서·면)·이었/였·이어야/여야·이나/나·이랑/랑)를 그대로 붙인 글을 잡는다(docs/standing-rules.md 3절 「이름·카드·수 뒤 조사는 조사 도우미로」).
  * 「${카드}가 두 번 나왔어요」는 카드가 ♠10이면 「♠10가」가 된다. 자리 값을 모르니 `subj`·`obj` 등
  * (`@game/mighty-engine/josa`, 웹은 `lib/josa`)으로 고른다.
  * 보는 곳: 엔진·화투·멘탈 포커·컴퓨터 패키지의 소스(거절 사유·검증 실패 사유·오류 글), 별 따기 공통 코드·터미널 도구
@@ -93,8 +93,14 @@ const EXCEPTIONS: { file: string; place: string; why: string }[] = [
   },
 ];
 
-/** 조사 꼴. 긴 것부터 맞춘다(「이에요」를 「이」로 자르지 않게) */
-const JOSA = "(이에요|예요|으로|이|가|은|는|을|를|와|과|로)(?![가-힣])";
+/**
+ * 조사 꼴. 긴 것부터 맞춘다(「이에요」를 「이」로 자르지 않게). 「이라·라」는 고·서·면 등이 이어진 것까지, 「이었·였」·「이어야·여야」는
+ * 뒤에 무엇이 오든 본다. 「이고·이며·이면·이지만」은 받침이 없어도 맞는 말이라 보지 않고, 「고·면」만 붙인 것은
+ * 「3고」·「앞면」 같은 낱말과 가릴 수 없어 보지 않는다(2026-12-26).
+ */
+const JOSA =
+  "((?:이에요|예요|으로|이나|나|이랑|랑|이|가|은|는|을|를|와|과|로)(?![가-힣])" +
+  "|이?라(?:고|서|면|도|는|며|니)?(?![가-힣])|이었|였|이어야|여야)";
 const JOSA_AT = new RegExp(`^${JOSA}`);
 
 /**
@@ -116,7 +122,7 @@ function tailAt(source: string, from: number): string | null {
     }
     i++;
   }
-  const m = JOSA_AT.exec(source.slice(i, i + 4));
+  const m = JOSA_AT.exec(source.slice(i, i + 5));
   return m ? source.slice(from, i) + m[1] : null;
 }
 
@@ -213,6 +219,30 @@ describe("템플릿 자리·JSX 본문 뒤 조사", () => {
       { line: 1, place: "${cardText(card)}가" },
       { line: 2, place: "${slot}을" },
       { line: 4, place: "${n}이에요" },
+    ]);
+  });
+
+  it("「이라·라」와 이어진 꼴, 「이었·였」·「이어야·여야」·「이나·나」도 찾는다", () => {
+    const source = [
+      "const a = `나는 ${side}이라 돈 20을 받았어요.`;",
+      "const b = `「평균 ${n}」이라고 나왔어요. ${suit}라서 ${name}이라면`;",
+      "const c = `${best}였어요. ${done}이었고, ${round}여야 해요. ${a}나 ${b}`;",
+      "const d = `${n}라운드 · ${n}이라크 · ${n}나라 · ${ra(side)}고 · ${n}이고`;",
+    ].join("\n");
+    expect(bareTails(source)).toEqual([
+      { line: 1, place: "${side}이라" },
+      { line: 2, place: "${n}」이라고" },
+      { line: 2, place: "${suit}라서" },
+      { line: 2, place: "${name}이라면" },
+      { line: 3, place: "${best}였" },
+      { line: 3, place: "${done}이었" },
+      { line: 3, place: "${round}여야" },
+      { line: 3, place: "${a}나" },
+    ]);
+    expect(jsxTails("<p>{who}라고 <Num>{m}</Num>이라 {k}였어요</p>")).toEqual([
+      { line: 1, place: "{who}라고" },
+      { line: 1, place: "{k}였" },
+      { line: 1, place: "<Num>{m}</Num>이라" },
     ]);
   });
 

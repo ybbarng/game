@@ -97,6 +97,19 @@ describe("회차 시각", () => {
       }),
     ).not.toBeNull();
   });
+
+  it("장부 파일에서 온 틀린 모양은 던지지 않고 까닭으로 돌려준다", () => {
+    const first = hourly.entries[0] as ScheduleEntry;
+    const reason = (schedule: unknown) =>
+      checkSchedule(schedule as Parameters<typeof checkSchedule>[0]);
+    const shape = "일정표의 모양이 맞지 않습니다.";
+    expect(reason({ epoch: EPOCH, entries: null })).toBe(shape);
+    expect(reason({ epoch: EPOCH, entries: [null] })).toBe(shape);
+    // 기록에 4바이트로 적는 값이라 넘으면 장부 id를 만들지 못한다
+    expect(
+      reason({ epoch: EPOCH, entries: [{ ...first, length: 2 ** 32 }] }),
+    ).toBe("fromRound와 회차 길이는 2^32보다 작아야 합니다.");
+  });
 });
 
 describe("일정 변경은 3회차 예고 뒤부터", () => {

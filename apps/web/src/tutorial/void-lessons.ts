@@ -6,7 +6,7 @@
 import { type Card, isJoker, type Suit, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic } from "@/lib/josa";
 
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
@@ -81,7 +81,7 @@ function countLine({ record }: RecordScene, suit: Suit): string {
   const parts = places
     .filter(([, n]) => n > 0)
     .map(([where, n]) => `${where} ${n}장`);
-  return `${topic(s)} ${parts.join(", ")}이라 더하면 13장이에요. 모두 보였으니 다른 사람에게는 ${subj(s)} 없어요.`;
+  return `${topic(s)} ${ra(parts.join(", "))} 더하면 13장이에요. 모두 보였으니 다른 사람에게는 ${subj(s)} 없어요.`;
 }
 
 /**
@@ -324,7 +324,7 @@ function explainMighty(scene: RecordScene): string {
     const miss = all.find((m) => m.seat === seat);
     return miss
       ? [
-          `${subj(nameOf(seat))} ${miss.turn}턴에 따라 내지 않은 무늬는 ${symbol(miss.suit)}라서 마이티와 상관없어요.`,
+          `${subj(nameOf(seat))} ${miss.turn}턴에 따라 내지 않은 무늬는 ${ra(symbol(miss.suit))}서 마이티와 상관없어요.`,
         ]
       : [];
   });

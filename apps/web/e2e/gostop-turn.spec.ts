@@ -1,3 +1,4 @@
+import { atLeastOne } from "./at-least-one";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -33,7 +34,7 @@ async function breaksAtSpaces(locator: Locator, what: string) {
 }
 
 async function allBreakAtSpaces(page: Page, what: string) {
-  for (const [i, p] of (await page.locator("main p").all()).entries())
+  for (const [i, p] of (await atLeastOne(page.locator("main p"))).entries())
     await breaksAtSpaces(p, `${what} ${i + 1}째 문단`);
 }
 
@@ -187,7 +188,7 @@ test("고스톱 한 차례 짝이 둘·셋일 때: 설명 셋, 문제 일곱 뒤
     await next(page);
   }
   await page.getByRole("button", { name: "미션 시작" }).click();
-  const card = page.locator('section[aria-label="손패"] [data-card="08q"]');
+  const card = page.locator('section[aria-label="내 손패"] [data-card="08q"]');
   await card.click();
   await card.click();
   const prompt = page.getByRole("dialog", { name: "먹을 카드 고르기" });

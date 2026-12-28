@@ -1,3 +1,4 @@
+import { AWAY_LABEL, AWAY_SHORT } from "@/components/away-tag";
 import { cardWidth, HWATU_SHAPE } from "@/components/card-fx/kind";
 
 /*
@@ -17,7 +18,7 @@ export function textWidth(text: string, size: number): number {
 export interface PlateText {
   name: string;
   dealer: boolean;
-  /** 이름 옆 표시(3고, 흔들 1, 초약) */
+  /** 이름 옆 표시(연결 끊김, 3고, 흔들 1, 초약) */
   marks: readonly string[];
   /** 손패 장수. 내 자리는 없다 */
   count?: number | undefined;
@@ -119,7 +120,16 @@ export function platePlan(plateW: number, text: PlateText): PlatePlan {
         hang,
       };
   }
-  return { rows: 3, first: [], second: [], third: marks, hang };
+  // 끊긴 자리는 표시가 하나 더 붙어 셋째 줄도 넘칠 수 있다. 그때는 짧은 글로, 그래도 넘치면 장수 줄에 둔다
+  const others = marks.filter((t) => t !== AWAY_LABEL);
+  const third = (list: readonly string[]) =>
+    row(2, list.map(mark(4))) <= two ? list : null;
+  const all =
+    third(marks) ??
+    (others.length < marks.length ? third([AWAY_SHORT, ...others]) : null);
+  if (all || others.length === marks.length)
+    return { rows: 3, first: [], second: [], third: all ?? marks, hang };
+  return { rows: 3, first: [], second: [AWAY_SHORT], third: others, hang };
 }
 
 /** 먹은 패 묶음 하나: 카드 장수와 그 위에 적는 글(「열끗 3」) */
@@ -129,15 +139,31 @@ export interface CapturedGroup {
 }
 
 /**
- * 먹은 패 묶음들을 폭 `fit` 안 한 줄에 놓는 카드 폭·겹침 간격·묶음 사이. 카드가 많으면 더 겹치고, 그래도 넘치면
- * 묶음 글과 사이를 좁히고(`tight`), 마지막으로 카드를 줄인다. 빈 묶음도 카드 한 장 자리를 쓰고, 묶음은 글보다
- * 좁아지지 않는다
+ * 먹은 패 묶음들을 폭 `fit` 안 한 줄에 놓는 카드 폭·겹침 간격·묶음 사이. 폭이 남으면 겹치지 않게 벌리고, 카드가 많으면
+ * 겹치고, 그래도 넘치면 묶음 글과 사이를 좁히고(`tight`), 마지막으로 카드를 줄인다. 빈 묶음도 카드 한 장 자리를 쓰고,
+ * 묶음은 글보다 좁아지지 않는다. `steps`는 묶음마다의 간격이다. 카드보다 글이 넓은 묶음은 글 아래 남는 폭까지 벌린다
  */
 export function capturedFit(
   fit: number,
   width: number,
   groups: readonly CapturedGroup[],
 ) {
+  const { step, ...rest } = evenFit(fit, width, groups);
+  const size = rest.tight ? 9 : 10;
+  const steps = groups.map((g) => {
+    if (g.cards < 2) return step;
+    const label = rest.tight ? g.label.replace(" ", "") : g.label;
+    const under = (textWidth(label, size) - rest.width) / (g.cards - 1);
+    return Math.min(rest.width + CARD_GAP, Math.max(step, under));
+  });
+  return { ...rest, steps };
+}
+
+/** 겹치지 않게 놓을 때 카드 사이 */
+const CARD_GAP = 1;
+
+/** 묶음마다 같은 간격으로 놓기 */
+function evenFit(fit: number, width: number, groups: readonly CapturedGroup[]) {
   const used = (w: number, step: number, gap: number, size: number) =>
     groups.reduce(
       (sum, g) =>
@@ -150,7 +176,7 @@ export function capturedFit(
     );
   /** 폭 안에 드는 가장 넓은 간격. 없으면 null */
   const widest = (w: number, least: number, gap: number, size: number) => {
-    for (let step = w * 0.4; step >= least; step -= 0.25)
+    for (let step = w + CARD_GAP; step >= least; step -= 0.25)
       if (used(w, step, gap, size) <= fit) return step;
     return used(w, least, gap, size) <= fit ? least : null;
   };

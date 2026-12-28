@@ -30,6 +30,7 @@ import { serializeDeals } from "@/review/replay";
 import { lobbyBotFields, savedPlanDiffers } from "./bot-plan";
 import { ClaimHub } from "./claim-hub";
 import { watchFairDevice } from "./diag";
+import { FairLog, fairDealOf, REOPENS } from "./fair-log";
 import {
   FAIR_TABLE_MISSING,
   type KitFairHost,
@@ -46,6 +47,7 @@ import {
   noticeOf,
   type WaitedFriend,
 } from "./folded-start";
+import { fitsAction } from "./host-action-size";
 import { isWellFormed } from "./host-message-shape";
 import {
   type FairItem,
@@ -87,7 +89,13 @@ import {
   tagGame,
   untagFair,
 } from "./protocol";
-import { connectionFingerprints, randomId, type Transport } from "./transport";
+import { packRoundLog, unpackRoundLog } from "./saved-round-log";
+import {
+  connectionFingerprints,
+  isPrint,
+  randomId,
+  type Transport,
+} from "./transport";
 
 /** 행동의 모양인가(`type`이 글자인 객체). 나머지 칸은 엔진이 본다 */
 const isAction = (value: unknown): boolean =>
@@ -161,9 +169,26 @@ export interface IncidentNotice {
 /** 시작할 때 막 들어온 사람의 환영을 기다리는 상한. 서명 하나라 보통 바로 끝난다 */
 const SEAT_WAIT_MS = 3_000;
 
+/** 이어진 연결 하나. 같은 아이디로 다시 이어지면 새것이다 */
+interface HostLink {
+  /** 마지막 입장 요청에 실린 자리 토큰의 증명 */
+  proof: string | null;
+  /** 나간다고 했다. 곧 끊긴다 */
+  quit: boolean;
+  /**
+   * 앉은 사람의 연결이 끊긴 것을 모르는 사이 이 연결로 바뀌었고, 아직 그 자리의 토큰을 증명하지 않았다. 부르면 기다리기를
+   * 그만둔다
+   */
+  unproven?: () => void;
+}
+
+/** 바뀐 연결이 토큰 증명을 실어 다시 청하기를 기다리는 시간. 넘으면 그 자리의 사람이 끊긴 것으로 본다 */
+export const PROVE_WAIT_MS = 15_000;
+
 /** 입장 요청 하나: 보낸 연결과 `join` 메시지의 값 */
 type JoinRequest = [
   peerId: string,
+  link: HostLink | undefined,
   name: string,
   proof: string | null,
   commitHash: string,
@@ -198,7 +223,7 @@ interface GuestSeat {
   direct?: FairMessage[];
   /** 돌아온 사람에게 놓친 것을 보내는 중이다. 다 보낼 때까지는 끊긴 사람으로 보고 끝내기 투표를 이어 간다 */
   catchingUp?: boolean;
-  /** 끊긴 연결과 때. 스스로 나갔으면 없다 */
+  /** 끊긴 연결과 때. 스스로 나갔으면 없다. 같은 아이디로 새 연결이 이어지면 `peerId`를 비운다 */
   dropped?: { peerId: string; at: number };
   /** 한 판 더를 준비하는 동안: 앞 게임의 약속과 끝(놓쳤으면 돌아왔을 때 보낸다) */
   ending?: {
@@ -299,7 +324,18 @@ export class HostRoom<
   private fairHost: KitFairHost<State, View, ActionT, Event, Extra> | null =
     null;
   /** 오간 멘탈 포커 메시지. 다시 연결된 참가자에게 다시 보낸다 */
-  private readonly fpLog: { from: number; message: FairMessage }[] = [];
+  private readonly fpLog = new FairLog(
+    (deal) => !!this.fair?.device.ledger(deal),
+    (deal, item) => {
+      const list = this.keptFair.get(deal) ?? [];
+      list.push(item);
+      this.keptFair.set(deal, list);
+      this.dirtyDeals.add(deal);
+      this.persist();
+    },
+  );
+  /** 자리마다 다 나눠 받았다고 마지막에 알린 판(화투) */
+  private readonly readyDeals = new Map<number, number>();
   /** 자리별 마지막 채팅 시각. 도배를 막는다 */
   private readonly lastChat = new Map<number, number>();
   private commitments: Commitment[] = [];
@@ -313,11 +349,13 @@ export class HostRoom<
   /** `joinQueue`에 선 요청, 연결마다 하나 */
   private readonly waitingJoins = new Map<string, JoinRequest>();
   /**
-   * 나간 연결(같은 아이디로 다시 들어오면 지운다). 입장 처리는 토큰 확인을 기다리는 동안
-   * 그 연결이 나갈 수 있다. 나가는 신호는 아직 앉지 않은 연결이라 무시되므로, 기다림 뒤에
-   * 이 연결을 앉히면 떠난 연결이 자리를 영영 "연결됨"으로 차지한다(끊김 투표가 열리지 않는다)
+   * 지금 이어진 연결. 입장 처리는 토큰 확인을 기다리는 동안 그 연결이 나갈 수 있다. 나가는 신호는 아직 앉지 않은
+   * 연결이라 무시되므로, 기다림 뒤에 이 연결을 앉히면 떠난 연결이 자리를 영영 "연결됨"으로 차지한다(끊김 투표가 열리지
+   * 않는다). 그래서 기다린 뒤마다 청한 그 연결이 남아 있는지 본다(`hasLeft`)
    */
-  private readonly gone = new Set<string>();
+  private readonly links = new Map<string, HostLink>();
+  /** 지금 이어진 연결의 인증서 지문. 대기실 소식에 실어 참가자끼리 같은 기기인지 견주게 한다 */
+  private readonly prints = new Map<string, { print?: string }>();
   /** 실시간 청구 통로(`kit.claims`가 있는 게임). 방장은 묶음을 판정해 발표하고 엔진에 넣는다 */
   readonly claims: ClaimHub<View> | null;
 
@@ -380,12 +418,27 @@ export class HostRoom<
     if (options.restore) this.restoreRoom(options.restore);
 
     this.transport.onPeerJoin((peerId) => {
-      this.gone.delete(peerId);
+      this.links.get(peerId)?.unproven?.();
+      const link: HostLink = { proof: null, quit: false };
+      this.links.set(peerId, link);
+      // 끊긴 것을 모르는 사이 새 연결로 바뀌었다. 자리와 게임은 그대로 두고, 자리의 토큰을 증명할 때까지 기다린다.
+      if (this.holds(peerId))
+        link.unproven = this.clock.after(PROVE_WAIT_MS, () =>
+          this.loseSeat(peerId, link),
+        );
+      this.forgetDropped(peerId);
+      this.prints.delete(peerId);
       this.broadcastLobby();
     });
     this.transport.onPeerLeave((peerId) => {
-      this.gone.add(peerId);
+      const link = this.links.get(peerId);
+      this.links.delete(peerId);
+      this.prints.delete(peerId);
+      const unproven = link?.unproven !== undefined;
+      if (link) this.settle(link);
       this.onPeerLeave(peerId);
+      // 늦게 닿을 「나간다」는 앞 연결로 앉은 사람의 말이 아니다.
+      if (unproven) this.forgetDropped(peerId);
     });
     // 하나라도 빠진 채 다음 것이 닿으면 참가자는 내가 숨겼다고 안다(놓친 카드 열쇠 묶음 없이 더미 요청만). 연결을 닫아
     // 다시 들어오게 하면 환영·놓친 묶음·지금 화면을 처음부터 다시 보낸다.
@@ -443,8 +496,14 @@ export class HostRoom<
   private writeStore(): void {
     const store = this.store;
     if (!store || !this.identityJwk) return;
-    for (const deal of this.dirtyDeals)
-      store.saveFair(deal, this.keptFair.get(deal) ?? []);
+    const gameLog = this.match?.actionLog() ?? [];
+    for (const deal of this.dirtyDeals) {
+      const kept = this.keptFair.get(deal) ?? [];
+      store.saveFair(
+        deal,
+        kept.map((item) => packRoundLog(item, gameLog)),
+      );
+    }
     this.dirtyDeals.clear();
     const endings = packEndings(
       [...this.guests].flatMap(([seat, { ending }]) =>
@@ -468,6 +527,7 @@ export class HostRoom<
         secret: g.secret,
         name: this.names.get(seat) ?? "손님",
         ...(g.peerId === null && !g.dropped ? { quit: true as const } : {}),
+        ...(g.bankruptBack ? { bankruptBack: true as const } : {}),
       })),
       kickedTokens: [...this.kickedTokens],
       commitments: this.commitments,
@@ -502,41 +562,6 @@ export class HostRoom<
     store.save(saved);
   }
 
-  /** 멘탈 포커 메시지를 다시 보내기 기록에 남긴다. 같은 것은 한 번만(새로고침 뒤 다시 받은 것) */
-  private logFair(from: number, message: FairMessage): void {
-    // 섞기 증명 약속(중간 덱 16벌, 수백 KB)은 다시 보내기·남기기에서 뺀다. 다시 들어온 기기는 그 판 증명을
-    // 확인하지 못할 뿐이다. 내 약속은 섞기 열쇠에서 다시 만든다.
-    if (message.k === "sproof" && message.commit) {
-      // 다시 들어온 기기가 nonce를 공개하려면 남의 약속이 있어야 한다. 진행 중인 판 것만 메모리에 둔다.
-      const deal = message.deal;
-      for (const [key, kept] of this.proofCommits)
-        if (kept.message.deal < deal) this.proofCommits.delete(key);
-      this.proofCommits.set(
-        `${from}:${deal}:${message.round}:${message.stage}`,
-        { from, message },
-      );
-      return;
-    }
-    const key = JSON.stringify([from, message]);
-    if (this.fpSeen.has(key)) return;
-    this.fpSeen.add(key);
-    this.fpLog.push({ from, message });
-    if (from !== 0 && !REOPENS.has(message.k)) return;
-    const deal = fairDealOf(message);
-    const list = this.keptFair.get(deal) ?? [];
-    list.push({ from, message });
-    this.keptFair.set(deal, list);
-    this.dirtyDeals.add(deal);
-    this.persist();
-  }
-
-  private readonly fpSeen = new Set<string>();
-  /** 진행 중인 판의 섞기 증명 약속(남기지 않고 다시 들어온 기기에게만 다시 보낸다) */
-  private readonly proofCommits = new Map<
-    string,
-    { from: number; message: Extract<FairMessage, { k: "sproof" }> }
-  >();
-
   /** 새로고침 전에 남긴 방을 되살린다. 참가자는 토큰으로 같은 자리에 다시 들어온다 */
   private restoreRoom({ saved, fair }: HostRestore): void {
     this.rules = saved.rules as Rules;
@@ -554,6 +579,7 @@ export class HostRoom<
         commit: g.commit,
         secret: g.secret,
         standInTimer: null,
+        bankruptBack: g.bankruptBack === true,
       });
       this.names.set(g.seat, g.name);
     }
@@ -617,10 +643,11 @@ export class HostRoom<
       this.match = match;
       const table = this.fair as NonNullable<typeof this.fair>;
       // 오간 메시지를 내 기기에 다시 넣는다(내 섞기를 다시 계산하지 않게).
-      for (const { from, message } of fair) {
-        this.logFair(from, message);
+      for (const item of fair) {
+        const { from, message } = unpackRoundLog(item, resume.log);
+        this.fpLog.keep(from, message);
         if (REOPENS.has(message.k))
-          table.receive(untagFair(message) as never, from);
+          table.receive(untagFair(message) as never, from, true);
       }
       table.resume(resumed.table as never);
     } else {
@@ -648,6 +675,7 @@ export class HostRoom<
     this.subscribeGuests(match);
     this.watchEnd(match);
     this.watchClaims(match);
+    match.resumeParked();
     // 더미를 열거나 판을 끝내는 데 쓴다고 약속하고 열쇠를 받던 걸음이 있으면 그 걸음부터 한다.
     const step = this.fair?.promised;
     const claimsFirst =
@@ -782,6 +810,11 @@ export class HostRoom<
             peerId: this.transport.selfId,
           };
         const guest = this.guests.get(seat);
+        // 이 사람의 연결인지 아직 모르면 지문을 알리지 않는다. 증명하면 다시 알린다.
+        const print =
+          guest?.peerId &&
+          !this.links.get(guest.peerId)?.unproven &&
+          this.prints.get(guest.peerId)?.print;
         if (guest)
           return {
             seat,
@@ -789,6 +822,7 @@ export class HostRoom<
             kind: "guest",
             connected: guest.peerId !== null,
             ...(guest.peerId ? { peerId: guest.peerId } : {}),
+            ...(print ? { print } : {}),
           };
         return {
           seat,
@@ -841,7 +875,7 @@ export class HostRoom<
       broadcast: (message) => {
         if (!live()) return;
         const tagged = tagFair(message, gen);
-        this.logFair(0, tagged);
+        this.fpLog.keep(0, tagged);
         this.send(tagged);
       },
       incident: (incident) => {
@@ -940,11 +974,10 @@ export class HostRoom<
     this.audited = false;
     this.auditing = null;
     this.claimsLanding = null;
-    this.fpLog.length = 0;
-    this.fpSeen.clear();
+    this.fpLog.clear();
+    this.readyDeals.clear();
     this.keptFair.clear();
     this.dirtyDeals.clear();
-    this.proofCommits.clear();
     this.closeVote();
     this.claims?.reopen();
     this.gameNo += 1;
@@ -1011,20 +1044,17 @@ export class HostRoom<
   get dealingWaitsFor(): number[] {
     if (this.silence) return [...this.guests.keys()];
     if (!this.dealing() || !this.fair) return [];
-    const deal = Math.max(...this.fpLog.map((e) => fairDealOf(e.message)), 0);
     const { device } = this.fair;
+    const deal = device.lastStarted;
     const shuffling = device.shufflingAt(deal);
     if (shuffling !== null)
       return this.guests.has(shuffling) ? [shuffling] : [];
     const owing = device.owingDealt(deal);
     if (owing.length > 0) return owing.filter((seat) => this.guests.has(seat));
     if (!this.fairHost?.ready) return [];
-    const ready = new Set(
-      this.fpLog
-        .filter(({ message: m }) => m.k === "ready" && m.deal === deal)
-        .map(({ from }) => from),
+    return [...this.guests.keys()].filter(
+      (seat) => this.readyDeals.get(seat) !== deal,
     );
-    return [...this.guests.keys()].filter((seat) => !ready.has(seat));
   }
 
   /** 시작을 알렸는데 답한 친구가 없으면, 기다리는 친구들(`waitingText`). 아니면 null */
@@ -1374,7 +1404,8 @@ export class HostRoom<
   private voters(): number[] {
     const seats = [0];
     for (const [seat, guest] of this.guests)
-      if (!isAway(guest)) seats.push(seat);
+      if (!isAway(guest) && !this.links.get(guest.peerId ?? "")?.unproven)
+        seats.push(seat);
     return seats;
   }
 
@@ -1609,11 +1640,13 @@ export class HostRoom<
         hash: g.commit,
       })),
     ];
-    // 시작을 들은 규칙으로 끝까지 가므로 앉을 사람이 정해진 지금 정한다. 뒤에는 줄어들 뿐이다.
-    this.rules = this.startRules(
-      this.fairGroup() !== null &&
-        [...this.guests.values()].every((guest) => guest.bankruptBack),
-    );
+    // 시작을 들은 규칙으로 끝까지 가므로 앉을 사람이 정해진 지금 정한다. 뒤에는 줄어들 뿐이다. 이미 알린 게임을 다시
+    // 시작하는 것이면 알린 규칙 그대로 한다(참가자는 처음 들은 규칙으로 확인한다).
+    if (!this.told)
+      this.rules = this.startRules(
+        this.fairGroup() !== null &&
+          [...this.guests.values()].every((guest) => guest.bankruptBack),
+      );
     this.toldGame = this.gameNo;
     this.folded = null;
     this.missing = null;
@@ -1797,6 +1830,14 @@ export class HostRoom<
     this.fair = table;
     this.fairHost = host;
     table.device.on("persist", () => this.persist());
+    table.device.on("timing", (deal, what) => {
+      if (what === "begin" && this.fair === table) this.fpLog.begin(deal);
+    });
+    table.device.on("used", (from, message) => {
+      if (this.fair !== table) return;
+      const tagged = tagFair(message, this.gameNo) as typeof message;
+      this.fpLog.keepUsed(from, tagged);
+    });
     watchFairDevice(table.device);
     return {
       host,
@@ -1827,6 +1868,12 @@ export class HostRoom<
       ...(this.runBot ? { runBot: this.runBot } : {}),
       step: (state, seat, action) => table.step(state, seat, action),
       prepare: (state, seat, action) => table.prepare(state, seat, action),
+      // 참가자가 하나면 주고받는 쪽이 늘 방장이라 돌아왔을 때 다시 보낸다.
+      waits: (state, seat, action) =>
+        this.guests.size > 1 &&
+        this.voters().length <= this.guests.size &&
+        host.needsAll?.(state, seat, action) === true,
+      onWait: () => this.persist(),
       revealView: (seat, view) => table.viewFor(seat, view),
       // 카드를 아직 못 열었으면 손패와 결정을 숨긴다(자리 표로 결정하지 않게).
       maskView: (_seat, view) => host.maskView(view),
@@ -1948,12 +1995,13 @@ export class HostRoom<
     this.send({ t: "closed" });
     const waiting = new Set(this.seatless().map(([peerId]) => peerId));
     for (const { peerId } of this.leftBehind.values())
-      if (peerId !== undefined && !this.gone.has(peerId)) waiting.add(peerId);
+      if (peerId !== undefined && this.links.has(peerId)) waiting.add(peerId);
     for (const peerId of waiting) this.send({ t: "closed" }, peerId);
     this.claims?.close();
     this.transport.leave();
     // 끊긴 사람을 더 기다리지 않는다. 닫은 방을 뒤늦게 접으면 지운 방이 다시 남는다.
     for (const guest of this.guests.values()) guest.standInTimer?.();
+    for (const link of this.links.values()) this.settle(link);
     for (const cancel of this.checks.values()) cancel?.();
     this.stopDealing?.(new ClosedStart());
     // 세던 컴퓨터 수는 버린다(워커 계산을 멈춘다).
@@ -2121,12 +2169,20 @@ export class HostRoom<
     to?: string,
   ): void {
     const message = tagGame(untagged, this.gameNo);
+    // 한 사람만 볼 것은 자리의 토큰을 증명한 연결에만 보낸다. 증명하면 놓친 것과 함께 다시 보낸다.
+    const isPrivate = isFairMessage(message)
+      ? message.k === "handover"
+      : message.t === "snapshot" && !this.fair;
+    const sendTo = (peerId: string) => {
+      if (!(isPrivate && this.links.get(peerId)?.unproven))
+        this.transport.send(message, peerId);
+    };
     if (to !== undefined) {
-      this.transport.send(message, to);
+      sendTo(to);
       return;
     }
     for (const guest of this.guests.values())
-      if (guest.peerId) this.transport.send(message, guest.peerId);
+      if (guest.peerId) sendTo(guest.peerId);
   }
 
   private broadcastLobby(): void {
@@ -2136,10 +2192,35 @@ export class HostRoom<
     this.persist();
   }
 
+  /** 이 연결의 말을 그 자리의 말로 들을 자리 */
   private seatOf(peerId: string): number | null {
+    if (this.links.get(peerId)?.unproven) return null;
     for (const [seat, guest] of this.guests)
       if (guest.peerId === peerId) return seat;
     return null;
+  }
+
+  /** 이 아이디로 앉은 사람. 연결이 바뀌어 아직 토큰을 증명하지 않았어도 찾는다 */
+  private holds(peerId: string): GuestSeat | undefined {
+    return [...this.guests.values()].find((g) => g.peerId === peerId);
+  }
+
+  private settle(link: HostLink): void {
+    link.unproven?.();
+    delete link.unproven;
+  }
+
+  /** 바뀐 연결이 자리의 토큰을 증명하지 못했다. 그 자리의 사람은 앞 연결과 함께 끊긴 것이다 */
+  private loseSeat(peerId: string, link: HostLink): void {
+    this.settle(link);
+    this.dropSeat(peerId, false);
+    this.forgetDropped(peerId);
+  }
+
+  /** 이 아이디의 연결이 바뀌었다. 뒤에 온 「나간다」는 끊긴 사람의 말이 아니다 */
+  private forgetDropped(peerId: string): void {
+    for (const { dropped } of this.guests.values())
+      if (dropped?.peerId === peerId) dropped.peerId = "";
   }
 
   /** 참가자 기기의 멘탈 포커 메시지 */
@@ -2149,8 +2230,7 @@ export class HostRoom<
     if (seat === null || !table) return;
     // 다른 게임(한 판 더 앞 게임)의 메시지는 버린다. 참가자는 방장보다 앞선 게임을 할 수 없다.
     if (fairGameOf(tagged) !== this.gameNo) return;
-    // 넘긴 카드 열쇠(하트)는 받는 사람만 봐야 하므로 다시 보내기 기록에 남기지 않는다.
-    if (tagged.k !== "handover") this.logFair(seat, tagged);
+    this.fpLog.receive(seat, tagged);
     const message = untagFair(tagged);
     switch (message.k) {
       case "chain":
@@ -2161,6 +2241,7 @@ export class HostRoom<
         table.receive(message, seat);
         break;
       case "ready":
+        this.readyDeals.set(seat, message.deal);
         this.fairHost?.ready?.(message, seat);
         break;
       case "answer":
@@ -2208,10 +2289,17 @@ export class HostRoom<
         // 입장 요청은 하나씩 처리한다. 동시에 처리하면 한 연결이 여러 자리를 받을 수 있다. 줄에는 연결마다 마지막
         // 요청만 둔다(참가자는 마지막에 보낸 값에 대한 답만 듣는다)
         const queued = this.waitingJoins.has(from);
+        const proof =
+          typeof message.tokenProof === "string" ? message.tokenProof : null;
+        const link = this.links.get(from);
+        if (link) link.proof = proof;
+        // 제때 청했다. 앞사람들에게 답하느라 늦어도 차례가 오면 증명을 본다.
+        link?.unproven?.();
         this.waitingJoins.set(from, [
           from,
+          link,
           typeof message.name === "string" ? message.name : "손님",
-          typeof message.tokenProof === "string" ? message.tokenProof : null,
+          proof,
           typeof message.commit === "string" ? message.commit : "",
           typeof message.nonce === "string" ? message.nonce : null,
           message.used === true,
@@ -2289,6 +2377,7 @@ export class HostRoom<
         }
         if (
           !isAction(message.action) ||
+          !fitsAction(this.kit.id, message.action) ||
           this.kit.guestMayAct?.(message.action) === false
         ) {
           this.reject(guest, UNREADABLE_ACTION, tag);
@@ -2339,10 +2428,58 @@ export class HostRoom<
         this.recommitted(guest, message.commit);
         break;
       }
+      case "oneCertificate":
+        void this.notePrint(from);
+        break;
       case "leave":
-        this.onPeerLeave(from, true);
+        this.heardLeave(from, message.tokenProof);
         break;
     }
+  }
+
+  /** 스스로 나간다는 말 */
+  private heardLeave(from: string, said: unknown): void {
+    const link = this.links.get(from);
+    if (link) link.quit = true;
+    const proof = typeof said === "string" ? said : link?.proof;
+    if (link?.unproven) this.loseSeat(from, link);
+    else if (this.onPeerLeave(from, true)) return;
+    if (!proof) return;
+    // 다시 이어져 자리를 돌려받기 전에 나간다. 그 자리의 토큰을 증명한 사람의 말만 듣는다.
+    void this.lostGuest(proof).then((guest) => {
+      const seat = [...this.guests].find(([, g]) => g === guest)?.[0];
+      if (guest && seat !== undefined && guest.peerId === null)
+        this.leaveSeat(seat, guest, from, true);
+    });
+  }
+
+  /** 끊긴 사람 가운데 이 증명을 만든 토큰의 주인 */
+  private async lostGuest(proof: string): Promise<GuestSeat | null> {
+    for (const guest of [...this.guests.values()])
+      if (
+        guest.peerId === null &&
+        guest.dropped &&
+        (await tokenProof(guest.token, this.transport.selfId)) === proof
+      )
+        return guest;
+    return null;
+  }
+
+  /** 청한 연결이 나갔거나 새 연결로 바뀌었나 */
+  private hasLeft(peerId: string, link: HostLink | undefined): boolean {
+    return this.links.get(peerId) !== link || link?.quit === true;
+  }
+
+  /** 연결마다 한 번만 읽는다. 읽지 못했으면 싣지 않는다 */
+  private async notePrint(peerId: string): Promise<void> {
+    if (this.prints.has(peerId)) return;
+    const note: { print?: string } = {};
+    this.prints.set(peerId, note);
+    const gone = () => this.prints.get(peerId) !== note;
+    const found = await connectionFingerprints(this.transport, peerId, gone);
+    if (gone() || !isPrint(found?.remote)) return;
+    note.print = found.remote;
+    if (this.seatOf(peerId) !== null) this.broadcastLobby();
   }
 
   /** 들어온 사람에게 자리와 토큰을 알리는 말. 서명을 붙여 방장임을 증명한다 */
@@ -2372,9 +2509,10 @@ export class HostRoom<
     peerId: string,
     statement: (dtls: { host: string; guest: string } | null) => string,
   ): Promise<{ key: string; sig: string }> {
+    const link = this.links.get(peerId);
     const identity = await this.identity;
     const found = await connectionFingerprints(this.transport, peerId, () =>
-      this.gone.has(peerId),
+      this.hasLeft(peerId, link),
     );
     const dtls = found ? { host: found.local, guest: found.remote } : null;
     return {
@@ -2389,13 +2527,14 @@ export class HostRoom<
     peerId: string,
     nonce: string | null,
   ): Promise<true> {
+    const link = this.links.get(peerId);
     const proof =
       nonce === null
         ? undefined
         : await this.prove(peerId, (dtls) =>
             refusalStatement({ game: this.kit.id, nonce, peerId, kind, dtls }),
           );
-    if (this.gone.has(peerId)) return true;
+    if (this.hasLeft(peerId, link)) return true;
     const signed = proof ? { proof } : {};
     if (kind === "full") this.sayFull(peerId, signed);
     else this.send({ t: kind, ...signed }, peerId);
@@ -2416,12 +2555,13 @@ export class HostRoom<
    * 처리해 그사이 자리가 늘지 않고, 한 판 더는 게임이 끝나야 다시 누를 수 있어 되풀이는 끝난다
    */
   private async onJoin(...request: JoinRequest): Promise<void> {
-    const [peerId, , proof, , , , , returns] = request;
+    const [peerId, link, , proof, , , , , returns] = request;
     // 자리가 없다고 답할 때 다음 게임에 부를지 함께 알린다.
     const lost = returns ? await this.lostSeat(proof) : null;
-    if (lost !== null && !this.gone.has(peerId))
+    if (lost !== null && !this.hasLeft(peerId, link))
       this.returners.set(peerId, lost);
     while (!(await this.answerJoin(...request)));
+    if (this.hasLeft(peerId, link)) return;
     this.called.delete(peerId);
     const seat = this.seatOf(peerId);
     const guest = seat === null ? undefined : this.guests.get(seat);
@@ -2463,8 +2603,7 @@ export class HostRoom<
   /** 자리를 잃은 채 이어져 있는 사람. 내보낸 사람은 아니다 */
   private seatless(): [peerId: string, token: string][] {
     return [...this.returners].filter(
-      ([peerId]) =>
-        this.seatOf(peerId) === null && !this.kickedPeers.has(peerId),
+      ([peerId]) => !this.holds(peerId) && !this.kickedPeers.has(peerId),
     );
   }
 
@@ -2482,6 +2621,7 @@ export class HostRoom<
   private async answerJoin(
     ...[
       peerId,
+      link,
       name,
       proof,
       commitHash,
@@ -2503,8 +2643,17 @@ export class HostRoom<
     let kickedToken: string | null = null;
     for (const token of this.kickedTokens)
       if (await matches(token)) kickedToken = token;
-    // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않고 답도 하지 않는다(gone 설명)
-    if (this.gone.has(peerId)) return true;
+    // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않고 답도 하지 않는다(links 설명)
+    if (this.hasLeft(peerId, link)) return true;
+    if (link?.unproven) {
+      const guest = this.holds(peerId);
+      const proven = guest !== undefined && (await matches(guest.token));
+      if (this.hasLeft(peerId, link)) return true;
+      // 견주는 사이 자리의 사람이 바뀌었으면 다시 본다.
+      if (this.holds(peerId) !== guest) return false;
+      if (proven) this.settle(link);
+      else this.loseSeat(peerId, link);
+    }
     if (kickedToken !== null) {
       this.kickedPeers.add(peerId);
       const left = this.leftBehind.get(kickedToken);
@@ -2516,7 +2665,7 @@ export class HostRoom<
           kickedToken,
           nonce,
         );
-        if (this.gone.has(peerId)) return true;
+        if (this.hasLeft(peerId, link)) return true;
         this.sendEnding(peerId, welcome, left.ending);
         this.send({ t: "kicked" }, peerId);
         return true;
@@ -2538,7 +2687,7 @@ export class HostRoom<
       const guest = this.guests.get(back);
       if (!guest) return false;
       const welcome = await this.welcome(peerId, back, guest.token, nonce);
-      if (this.gone.has(peerId)) return true;
+      if (this.hasLeft(peerId, link)) return true;
       // 서명하는 사이 지워진 자리로 환영하면, 참가자는 이어진 줄 알지만 방장에게는 자리가 없다.
       if (changed() || this.guests.get(back) !== guest) return false;
       // 한 판 더를 준비하는 중이다. 약속이 앞 게임 것이면 아직 앞 게임에 있고, 아니면 새 약속이 오다 사라진 것이다.
@@ -2579,7 +2728,7 @@ export class HostRoom<
           token,
           nonce,
         );
-        if (this.gone.has(peerId)) return true;
+        if (this.hasLeft(peerId, link)) return true;
         if (seat !== undefined) {
           // 서명하는 사이 시작했거나 자리가 바뀌었으면 다시 본다.
           if (changed() || comesBack() !== seat) return false;
@@ -2617,7 +2766,7 @@ export class HostRoom<
     if (this.told) return this.refuse("full", peerId, nonce);
     const free = this.freeSeat();
     if (free === undefined) return this.refuse("full", peerId, nonce);
-    if (this.gone.has(peerId)) return true;
+    if (this.hasLeft(peerId, link)) return true;
     const newToken = randomId(24);
     const guest: GuestSeat = {
       peerId,
@@ -2633,7 +2782,11 @@ export class HostRoom<
     this.names.set(free, name.trim().slice(0, 12) || "손님");
     this.comers.add(free);
     const welcome = await this.welcome(peerId, free, newToken, nonce);
-    if (this.guests.get(free) === guest) {
+    const seated = this.guests.get(free) === guest;
+    if (this.hasLeft(peerId, link)) {
+      // 토큰을 듣지 못해 이 자리로 돌아올 수 없다.
+      if (seated) this.vacate(free);
+    } else if (seated) {
       this.comers.delete(free);
       this.send(welcome, peerId);
     } else {
@@ -2697,6 +2850,8 @@ export class HostRoom<
       const voting = this.endVote !== null;
       this.updateVote();
       if (voting && this.endVote === null) this.broadcastLobby();
+      // 기다리던 걸음은 아래 대기실 소식으로 새 연결을 모두에게 알린 뒤에 들어간다(약속이 풀린 다음 차례).
+      this.match?.recheck();
     };
     this.onceSent(peerId, caughtUp);
     this.broadcastLobby();
@@ -2727,7 +2882,7 @@ export class HostRoom<
     const whole = new Set(have);
     const lacks = ({ message }: { message: FairMessage }) =>
       !(HEAVY.has(message.k) && whole.has(fairDealOf(message)));
-    const proofCommits = [...this.proofCommits.values()].filter(lacks);
+    const proofCommits = this.fpLog.commits.filter(lacks);
     return [
       // 끊긴 사이 자리가 바뀌었을 수 있고, 시작을 들은 때의 자리를 끝까지 기억하니 지금 자리부터 알린다.
       { t: "lobby", lobby: this.lobby() },
@@ -2746,7 +2901,7 @@ export class HostRoom<
               commitments: this.commitments,
             },
             // 끊긴 동안 오간 멘탈 포커 메시지와 걸음별 사건
-            { t: "fpRelay", items: this.fpLog.filter(lacks) },
+            { t: "fpRelay", items: this.fpLog.items.filter(lacks) },
             // 증명 약속은 커서 증명 줄로 따로 보낸다. 늦거나 없어도 게임은 이어진다.
             ...(proofCommits.length > 0
               ? [{ t: "fpRelay" as const, items: proofCommits }]
@@ -2774,22 +2929,38 @@ export class HostRoom<
     ];
   }
 
-  /** `quit`이면 스스로 나간 것이다(끊긴 것이 아니다) */
-  private onPeerLeave(peerId: string, quit = false): void {
+  /** `quit`이면 스스로 나간 것이다(끊긴 것이 아니다). 그 연결의 자리가 있었으면 true */
+  private onPeerLeave(peerId: string, quit = false): boolean {
     const silentFrom = this.clock.now() - CALL_ANSWER_MS;
     const calledAt = this.called.get(peerId);
     if (calledAt !== undefined && calledAt <= silentFrom)
       this.fellSilent(peerId);
     this.returners.delete(peerId);
     this.called.delete(peerId);
-    // 나간다는 말은 연결이 끊긴 것보다 늦게 닿을 수 있다.
+    return this.dropSeat(peerId, quit);
+  }
+
+  /** 이 연결로 앉은 사람이 끊겼거나(`quit`이면 스스로) 나갔다. 그 자리가 있었으면 true */
+  private dropSeat(peerId: string, quit: boolean): boolean {
+    // 나간다는 말은 연결이 끊긴 것보다 늦게 닿을 수 있다. 그 뒤에 새로 이어진 연결의 말은 아니다(`dropped.peerId`를 비움).
     const left = [...this.guests].find(
       ([, g]) =>
         g.peerId === peerId ||
         (quit && g.peerId === null && g.dropped?.peerId === peerId),
     );
-    if (!left) return;
-    const [seat, guest] = left;
+    if (!left) return false;
+    this.leaveSeat(...left, peerId, quit);
+    return true;
+  }
+
+  /** 자리의 사람이 끊겼거나 스스로 나갔다 */
+  private leaveSeat(
+    seat: number,
+    guest: GuestSeat,
+    peerId: string,
+    quit: boolean,
+  ): void {
+    const silentFrom = this.clock.now() - CALL_ANSWER_MS;
     if (
       guest.backAt !== undefined &&
       guest.backAt <= silentFrom &&
@@ -2832,9 +3003,6 @@ export class HostRoom<
   }
 }
 
-/** 판의 카드를 다시 여는 데 필요한 메시지: 섞은 덱, 카드 열쇠, 다시 나눌 때의 바꾸기 증명 */
-const REOPENS: ReadonlySet<string> = new Set(["chain", "keys", "cproof"]);
-
 /**
  * 접기 전에 누가 했는지 확인하는 기기를 기다리는 상한. 기기는 60초 안에 확인을 마치므로(`FairDevice`의 `proofTimeoutMs`
  * 두 배), 그 답이 오가는 시간까지 넉넉히 둔다
@@ -2858,10 +3026,4 @@ type Friend = Omit<MissingFriend, "why">;
 /** 이 사람이 지금 게임을 따라오지 못한다: 끊겼거나, 돌아왔지만 놓친 것을 아직 다 보내지 못했다 */
 function isAway(guest: GuestSeat): boolean {
   return guest.peerId === null || guest.catchingUp === true;
-}
-
-/** 멘탈 포커 메시지가 속한 판(원카드 다시 섞기 알림도 `deal`을 싣는다) */
-export function fairDealOf(message: FairMessage): number {
-  const m = message as { deal?: number; query?: { deal?: number } };
-  return m.deal ?? m.query?.deal ?? 0;
 }

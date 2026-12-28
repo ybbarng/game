@@ -463,6 +463,8 @@ describe("마감 직전 응모와 봉인", () => {
             await held;
             return inner.log(digest);
           },
+          held: () => null,
+          verify: (digest, result) => inner.verify(digest, result),
         };
       },
     });

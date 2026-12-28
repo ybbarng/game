@@ -445,7 +445,7 @@ export function createMatchStore<
           } as Saved);
       };
       const first = host.drain();
-      const current = host.current();
+      const current = host.showing?.() ?? host.current();
       const opening = config.opening?.(first, current) ?? { events: [], ms: 0 };
       shownUntil = opening.ms > 0 ? Date.now() + opening.ms : 0;
       const extra = extension?.attach?.({

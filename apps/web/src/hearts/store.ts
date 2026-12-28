@@ -273,7 +273,7 @@ export const useHearts = create<HeartsStore>((set, get) => {
       options.save && host instanceof LocalMatch
         ? (host as unknown as typeof solo)
         : null;
-    const current = host.current();
+    const current = host.showing?.() ?? host.current();
     const pending = host.drain();
     set({
       host,

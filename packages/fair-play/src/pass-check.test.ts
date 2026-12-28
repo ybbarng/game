@@ -106,6 +106,38 @@ it.each<[string, Options]>([
     "건넨 것과 다르다",
     { told: SECOND, notes: { picked: [FIRST, SECOND], given: FIRST } },
   ],
+  ["다 남기지 못했어도 장수가 많다", { told: [0, 5, 7, 8], saveLost: true }],
+  [
+    "다 남기지 못했어도 같은 자리가 겹친다",
+    { told: [0, 5, 5], saveLost: true },
+  ],
+  [
+    "다 남기지 못했어도 내가 받은 자리가 아니다",
+    { told: [0, 5, 20], saveLost: true },
+  ],
+  [
+    "다 남기지 못했어도 자리와 진짜 카드가 섞였다",
+    { told: [0, 5, null], saveLost: true },
+  ],
+  [
+    "다 남기지 못한 뒤 새로 시작한 판에서 고른 것과 다르다",
+    { told: SECOND, saveLost: true },
+  ],
+  [
+    "다 남기지 못했어도 이어받은 기록이 온전한데 고른 적이 없다",
+    {
+      notes: { picked: [], restored: true, kept: "whole" },
+      saveLost: true,
+    },
+  ],
+  [
+    "다 남기지 못했어도 이어받은 기록이 온전한데 건넨 것과 다르다",
+    {
+      told: SECOND,
+      notes: { given: FIRST, restored: true, kept: "whole" },
+      saveLost: true,
+    },
+  ],
 ])("%s: 방장을 짚는다", (_name, options) => {
   expect(told(options)).toBe("blame");
 });

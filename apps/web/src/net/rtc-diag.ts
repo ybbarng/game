@@ -1,4 +1,5 @@
 import { diag } from "./diag";
+import { sdpFingerprint } from "./transport";
 
 /** 아직 아무와도 못 이었을 때 연결 시도 상황을 보내는 때(방에 들어간 뒤 ms) */
 const WAITING_REPORTS_MS = [15_000, 30_000, 60_000, 120_000];
@@ -68,6 +69,21 @@ export function trackedPeerConnections(): {
         else diag("pc", { pc, state });
         if (state === "closed" || state === "failed") live.delete(this);
       });
+    }
+
+    /** 한 연결의 상대 인증서는 처음부터 끝까지 하나다 */
+    override async setRemoteDescription(
+      next: RTCSessionDescriptionInit,
+    ): Promise<void> {
+      const now = this.currentRemoteDescription?.sdp;
+      if (now) {
+        const print = sdpFingerprint(now);
+        if (print === null || print !== sdpFingerprint(next.sdp)) {
+          diag("otherDevice", { why: "renegotiated" });
+          throw new Error("이어진 연결의 인증서 지문이 달라졌어요.");
+        }
+      }
+      await super.setRemoteDescription(next);
     }
   }
 

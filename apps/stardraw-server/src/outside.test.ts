@@ -8,6 +8,7 @@ import {
   type RoundRecord,
   recordHash,
   rekorRootLogVerifier,
+  roundTimes,
   type TsaProof,
   toHex,
   tsaRootLogVerifier,
@@ -18,12 +19,14 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { outsideConfig } from "./config";
 import {
+  AnchorExists,
   GitHubAnchor,
   type LogResult,
   RekorRootLog,
   TsaRootLog,
 } from "./outside";
 import {
+  drawTimeOf,
   FakeGitHub,
   FakeRekor,
   makeRig,
@@ -223,6 +226,10 @@ describe("공개 시각 인증(가짜 기관)", () => {
     now += 15_000;
     expect(await log.log(digest)).toBeNull();
     expect(asked.slice(2)).toEqual([b.authority.url]);
+    // 앞 회차가 밀려 다른 봉인 값을 번갈아 물어도 받아 둔 a 토큰은 잊지 않는다
+    expect(await log.log(new Uint8Array(32).fill(8))).toBeNull();
+    asked.pop();
+    asked.pop();
     // 기한 직전: 한 곳(a)으로 봉인한다
     const last = (await log.log(digest, { lastChance: true })) as LogResult;
     expect((last.proof as TsaProof).tokens.map((k) => k.tsa)).toEqual([
@@ -241,13 +248,48 @@ describe("공개 시각 인증(가짜 기관)", () => {
     expect(await none.log(digest, { lastChance: true })).toBeNull();
   });
 
+  it("받아 둔 증명은 모든 토큰이 이 봉인 값에 맞고 적힌 봉인 시각이 가장 이른 토큰과 같을 때만 쓸 수 있다", async () => {
+    const t = 1793324472;
+    const a = new FakeTsa("tsa-a", () => t);
+    const b = new FakeTsa("tsa-b", () => t + 1);
+    const digest = new Uint8Array(32).fill(7);
+    const log = new TsaRootLog(authorities(a, b), 2, fetchBy(a, b));
+    const got = (await log.log(digest)) as LogResult;
+    const { tokens } = got.proof as TsaProof;
+    const withTokens = (list: unknown): LogResult => ({
+      loggedAt: t,
+      proof: { kind: "tsa", tokens: list },
+    });
+    expect(await log.verify(digest, got)).toBe(true);
+    // 기한이 다 돼 한 곳으로 봉인한 것도 검사기가 유효로 보는 증명이다
+    expect(await log.verify(digest, withTokens(tokens.slice(0, 1)))).toBe(true);
+
+    const other = (await log.log(new Uint8Array(32).fill(8))) as LogResult;
+    const mixed = [tokens[0], (other.proof as TsaProof).tokens[1]];
+    for (const [why, result] of [
+      ["다른 봉인 값의 토큰", other],
+      ["틀린 토큰이 섞임", withTokens(mixed)],
+      ["읽을 수 없는 토큰", withTokens([{ ...tokens[0], token: "%" }])],
+      ["토큰 없음", withTokens([])],
+      ["봉인 시각이 다름", { ...got, loggedAt: t + 1 }],
+      ["증명 없음", { loggedAt: t, proof: null }],
+      ["다른 증명", { loggedAt: t, proof: { kind: "local", tokens } }],
+    ] as [string, LogResult][])
+      expect(await log.verify(digest, result), why).toBe(false);
+    const alone = new TsaRootLog([a.authority], 1, fetchBy(a));
+    expect(await alone.verify(digest, got), "믿지 않는 기관").toBe(false);
+  });
+
   it("기한(마감 3분 뒤)까지 못 받으면 무효로 닫고, drand보다 늦은 시각이면 무효다", async () => {
     let fake: FakeTsa | undefined;
+    const warnings: string[] = [];
     rig = await makeRig({
       rootLog: (_key, clock) => {
         fake = new FakeTsa("tsa-a", () => Math.floor(clock.now() / 1000));
         fake.status = 503;
-        return new TsaRootLog([fake.authority], 1, fake.fetch);
+        return new TsaRootLog([fake.authority], 1, fake.fetch, (message) =>
+          warnings.push(message),
+        );
       },
     });
     await rig.finish(1);
@@ -261,8 +303,98 @@ describe("공개 시각 인증(가짜 기관)", () => {
     f.shift = 3600;
     await rig.finish(2);
     const r2 = readLedger(rig.dir).records[1] as RoundRecord;
-    expect(r2.rootLoggedAt).toBeGreaterThan(0);
     expect(r2.void).toBe(true);
+    // 쓸 수 없는 토큰은 싣지 않고, 까닭을 적는다
+    expect(r2.rootLoggedAt).toBe(0);
+    expect(rig.store.seal(2)?.log).toBeNull();
+    expect(warnings.filter((w) => w.includes("쓰지 않는다"))).toContain(
+      "tsa-a 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않는다(마감 3600초 뒤)",
+    );
+  });
+
+  it("결과가 정해진 뒤에야 진행이 돌아도, 그 전에 한 곳에서 받아 둔 토큰으로 봉인하고 새로 묻지 않는다", async () => {
+    let asked = 0;
+    rig = await makeRig({
+      rootLog: (_key, clock) => {
+        const now = () => Math.floor(clock.now() / 1000);
+        const a = new FakeTsa("tsa-a", now);
+        const b = new FakeTsa("tsa-b", now);
+        b.status = 503;
+        const inner = fetchBy(a, b);
+        return new TsaRootLog(authorities(a, b), 2, (input, init) => {
+          asked++;
+          return inner(input, init);
+        });
+      },
+    });
+    const { closesAt } = roundTimes(SCHEDULE, 1);
+    await rig.at(closesAt);
+    expect(rig.store.lastSealed()).toBe(0);
+    expect(asked).toBe(2);
+    await rig.at(drawTimeOf(1) + 30);
+    expect(asked).toBe(2);
+    expect(rig.store.seal(1)?.loggedAt).toBe(closesAt);
+    expect(rig.store.record(1)?.void).toBe(false);
+  });
+
+  describe("기관의 시계가 서버보다 늦어 마감 전 시각이 찍히면", () => {
+    const { closesAt } = roundTimes(SCHEDULE, 1);
+    /** 두 기관의 시계를 옮기고(초) 마감부터 결과가 정해진 뒤까지 1초마다 진행한다. 물은 때(마감에서 몇 초 뒤)를 돌려준다 */
+    const close = async (shiftA: number, shiftB: number) => {
+      const asked: Record<string, number[]> = { "tsa-a": [], "tsa-b": [] };
+      const warnings: string[] = [];
+      const made = await makeRig({
+        rootLog: (_key, clock) => {
+          const now = () => Math.floor(clock.now() / 1000);
+          const a = new FakeTsa("tsa-a", now);
+          const b = new FakeTsa("tsa-b", now);
+          a.shift = shiftA;
+          b.shift = shiftB;
+          const inner = fetchBy(a, b);
+          return new TsaRootLog(
+            authorities(a, b),
+            2,
+            (input, init) => {
+              const name = new URL(String(input)).host.split(".")[0] as string;
+              asked[name]?.push(now() - closesAt);
+              return inner(input, init);
+            },
+            (message) => warnings.push(message),
+            () => clock.now(),
+          );
+        },
+      });
+      rig = made;
+      for (let t = closesAt; t <= drawTimeOf(1) + 30; t++) await made.at(t);
+      return { asked, warnings, made };
+    };
+
+    it("그 토큰은 버리고 그 기관에만 15초 뒤 다시 물어, 마감 뒤 시각으로 봉인한다", async () => {
+      const { asked, warnings, made } = await close(-20, 0);
+      expect(asked).toEqual({ "tsa-a": [0, 15, 30], "tsa-b": [0] });
+      expect(made.store.seal(1)?.loggedAt).toBe(closesAt);
+      expect(made.store.record(1)?.void).toBe(false);
+      expect(warnings[0]).toBe(
+        "tsa-a 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않는다(마감 20초 전)",
+      );
+    });
+
+    it("한 기관이 끝까지 마감 전 시각만 주면 기한 직전에 다른 기관의 토큰만으로 봉인한다", async () => {
+      const { made } = await close(-3600, 0);
+      expect(made.store.seal(1)).toMatchObject({
+        loggedAt: closesAt,
+        log: { tokens: [{ tsa: "tsa-b" }] },
+      });
+      expect(made.store.record(1)?.void).toBe(false);
+    });
+
+    it("두 기관 모두 끝까지 마감 전 시각만 주면 기한까지 15초마다 한 번씩만 묻고 봉인 시각 0으로 무효로 닫는다", async () => {
+      const { asked, made } = await close(-3600, -3600);
+      const every15 = Array.from({ length: 13 }, (_, i) => i * 15);
+      expect(asked).toEqual({ "tsa-a": every15, "tsa-b": every15 });
+      expect(made.store.seal(1)).toMatchObject({ loggedAt: 0, log: null });
+      expect(made.store.record(1)?.void).toBe(true);
+    });
   });
 });
 
@@ -281,6 +413,8 @@ describe("Rekor 투명성 로그(꺼 둔 선택지, 가짜 Rekor)", () => {
               digest,
             );
           },
+          held: () => null,
+          verify: async () => false,
         };
       },
     });
@@ -323,7 +457,13 @@ describe("Rekor 투명성 로그(꺼 둔 선택지, 가짜 Rekor)", () => {
     rekor.tamperSet = true;
     expect(await log.log(digest)).toBeNull();
     rekor.tamperSet = false;
-    expect((await log.log(digest))?.loggedAt).toBe(1);
+    const got = (await log.log(digest)) as LogResult;
+    expect(got.loggedAt).toBe(1);
+    // 전에 받아 둔 증명을 다시 볼 때도 같은 규칙이다
+    expect(await log.verify(digest, got)).toBe(true);
+    expect(await log.verify(new Uint8Array(32).fill(8), got)).toBe(false);
+    expect(await log.verify(digest, { ...got, loggedAt: 2 })).toBe(false);
+    expect(await log.verify(digest, { loggedAt: 1, proof: null })).toBe(false);
   });
 
   it("공개 열쇠를 고정해 두지 않은 주소는 쓰지 않는다", async () => {
@@ -373,8 +513,33 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     await anchor.anchor(entry, "main"); // 응답을 잃고 다시 보낸 경우
     await expect(
       anchor.anchor({ ...entry, record: "cd".repeat(32) }, "main"),
-    ).rejects.toThrow(/다른 내용/);
+    ).rejects.toThrow(AnchorExists);
   });
+
+  it("앵커 파일이 없는데 GitHub가 거절하면(브랜치가 옮겨지는 사이 등) 다른 내용이 있다는 오류가 아니라 다시 보낼 오류다", async () => {
+    const refusing: typeof fetch = async (_, init) =>
+      new Response("{}", { status: init?.method === "PUT" ? 409 : 404 });
+    const err = await new GitHubAnchor("a/b", "test-token", refusing)
+      .anchor(entry, "main")
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(AnchorExists);
+  });
+
+  it.each([401, 403, 429])(
+    "GitHub가 HTTP %i로 막으면 다른 내용이 있다는 오류가 아니라 다시 보낼 오류다",
+    async (status) => {
+      const blocked: typeof fetch = async () => new Response("{}", { status });
+      const anchor = new GitHubAnchor("a/b", "test-token", blocked);
+      for (const files of [[], mirror(3)]) {
+        const err = await anchor
+          .anchor(entry, "main", files)
+          .catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(Error);
+        expect(err).not.toBeInstanceOf(AnchorExists);
+      }
+    },
+  );
 
   it("장부 사본을 주면 앵커 파일과 함께 커밋 하나에 담고(API 5번), 없는 브랜치는 main에서 만든다", async () => {
     const gh = await started();
@@ -409,7 +574,7 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     expect(gh.commits.length).toBe(commits);
     await expect(
       anchor.anchor({ ...entry, record: "cd".repeat(32) }, "main", mirror(3)),
-    ).rejects.toThrow(/다른 내용/);
+    ).rejects.toThrow(AnchorExists);
   });
 
   it("지난 회차 사본은 바뀐 것이 없으면 커밋하지 않고, 트리를 못 만들면 던진다", async () => {
@@ -437,7 +602,24 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     await anchor.anchorGenesis(genesis);
     await expect(
       anchor.anchorGenesis({ ...genesis, epoch: genesis.epoch + 3600 }),
-    ).rejects.toThrow(/다른 내용/);
+    ).rejects.toThrow(AnchorExists);
+  });
+
+  it("앵커 저장소에 다른 장부의 처음 일정표가 있으면 서버는 앵커를 멈추고 한 번만 알린다(회차 진행은 막지 않는다)", async () => {
+    const gh = new FakeGitHub();
+    await anchorOf(gh).anchorGenesis({
+      ...SCHEDULE,
+      epoch: SCHEDULE.epoch + 3600,
+    });
+    const first = gh.text("main", "genesis.txt");
+    rig = await makeRig({ anchor: anchorOf(gh) });
+    await rig.finish(1);
+    await rig.engine.anchorIdle();
+    await rig.finish(2);
+    await rig.engine.anchorIdle();
+    expect(rig.logs.filter((l) => l.includes("다른 내용"))).toHaveLength(1);
+    expect(gh.text("main", "genesis.txt")).toBe(first);
+    expect(rig.engine.state()).toMatchObject({ records: 2, anchorLag: 2 });
   });
 
   it("서버는 처음 일정표와 닫힌 회차를 차례로 남기고, 실패하면 1분 뒤 그 회차부터 다시 보낸다(회차 진행은 막지 않는다)", async () => {
@@ -451,8 +633,12 @@ describe("GitHub 앵커(가짜 GitHub)", () => {
     await rig.finish(2); // 앵커 실패와 상관없이 다음 회차도 닫힌다
     await rig.engine.anchorIdle();
     expect(rig.engine.state().records).toBe(2);
+    const calls = gh.calls;
+    await rig.at(rig.engine.now() + 30);
+    await rig.engine.anchorIdle();
+    expect(gh.calls).toBe(calls); // 1분이 지나기 전에는 다시 보내지 않는다
     gh.failures = 0; // 되살아났다
-    await rig.at(rig.engine.now() + 61);
+    await rig.at(rig.engine.now() + 31);
     await rig.engine.anchorIdle();
     expect(rig.store.genesisAnchored()).toBe(true);
     expect(rig.store.anchored()).toBe(2);

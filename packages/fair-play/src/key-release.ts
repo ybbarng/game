@@ -43,6 +43,12 @@ export interface DeckOpening {
   view: string;
 }
 
+/**
+ * 약속한 행동의 크기(JSON 글자 수). 가장 긴 것은 원카드의 외침 묶음으로, 다섯 명이 네 번씩 외쳐도 3,000자가 안 된다. 받은
+ * 약속은 게임 끝까지 탭에 남긴다
+ */
+const MAX_ACTION_CHARS = 15_000;
+
 /** 받은 약속의 모양이 맞나 */
 export function isStepPromise(value: unknown): value is StepPromise {
   if (typeof value !== "object" || value === null) return false;
@@ -51,8 +57,16 @@ export function isStepPromise(value: unknown): value is StepPromise {
     Number.isInteger(at) &&
     Number.isInteger(seat) &&
     typeof action === "object" &&
-    action !== null
+    action !== null &&
+    JSON.stringify(action).length <= MAX_ACTION_CHARS
   );
+}
+
+/** 받은 약속에서 쓰는 세 칸만 새로 옮긴다. 모양이 틀리면 null */
+export function readStepPromise(value: unknown): StepPromise | null {
+  if (!isStepPromise(value)) return null;
+  const { at, seat, action } = value;
+  return { at, seat, action };
 }
 
 /** 방장이 더미를 열며 한 약속과 기록이 다르다(화투·원카드) */
@@ -130,13 +144,14 @@ export class EndRequests<View> {
       if (!relayed && last !== null) this.checkBare(last);
       return;
     }
-    if (!isStepPromise(end)) {
+    const promise = readStepPromise(end);
+    if (promise === null) {
       this.options.refuse(ASKED_TOO_EARLY);
       return;
     }
     this.bare = null;
     this.options.stuckOnOldHost(false);
-    this.asked.push({ round, end });
+    this.asked.push({ round, end: promise });
     if (!relayed && last !== null) this.check(last, false);
   }
 
@@ -207,6 +222,9 @@ export const isOver = (view: unknown): boolean => {
   return phase === "gameOver" || phase === "over";
 };
 
+/** 몇 장만 낸 화면을 남기는 수. 파산해 손패를 여는 때라 한 게임에 한두 번이고, 끊겼다 이어지면 조금 는다 */
+const MAX_SOME = 50;
+
 export class KeyReleases {
   private kept: KeyRelease[];
   /** 지금까지 받은 화면 가운데 마지막 것 */
@@ -221,6 +239,8 @@ export class KeyReleases {
   constructor(
     saved: readonly KeyRelease[] | undefined,
     private readonly onAdd: () => void,
+    /** 판 하나에서 몇 장만 낸 화면을 남기는 수(`add`). 게임마다 정직한 방에서 잰 수에 여유를 둔다 */
+    private readonly somePerRound: number,
   ) {
     this.kept = [...(saved ?? [])];
     for (const item of this.kept) this.reach(item.view);
@@ -247,12 +267,12 @@ export class KeyReleases {
     relayed: boolean,
     mayMissScreen: boolean,
   ): void {
-    const { deal, slot, to, by } = request;
+    const { deal, slot, to } = request;
+    const by = readStepPromise(request.by);
     const key = JSON.stringify([deal, slot, to, by]);
     const again = relayed && this.heardDecks.has(key);
     this.heardDecks.add(key);
-    if (!again && !mayMissScreen && isStepPromise(by))
-      this.deckAsked(round, by.at);
+    if (!again && !mayMissScreen && by !== null) this.deckAsked(round, by.at);
   }
 
   /** 방장이 기록 `at`번째에 쓴다며 더미를 열라고 했다. 받은 화면이 없으면 때를 모른다 */
@@ -289,12 +309,31 @@ export class KeyReleases {
    * 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
    */
   add(round: number, all: boolean, end: EndPromise | null = null): boolean {
-    return this.latest !== null && this.keep(this.latest, round, all, end);
+    const view = this.latest;
+    if (view === null) return false;
+    if (!all && !this.knows(view, round, false)) {
+      const here = this.kept.filter((r) => !r.all && r.round === round);
+      if (here.length >= this.somePerRound) return false;
+    }
+    return this.keep(view, round, all, end);
   }
 
-  /** `screen`을 믿고 이 판의 열쇠 몇 장을 낸다. 화면을 받은 뒤 기다렸다 낼 때 쓴다. 열쇠를 보내기 전에 부른다 */
-  addSome(round: number, screen: unknown): void {
-    this.keep(JSON.stringify(screen), round, false, null);
+  /**
+   * `screen`을 믿고 이 판의 열쇠 몇 장을 낸다. 화면을 받은 뒤 기다렸다 낼 때 쓴다. 열쇠를 보내기 전에 부른다. 화면을 더 남길
+   * 수 없으면 false이고, 부른 쪽은 열쇠를 내지 않는다
+   */
+  addSome(round: number, screen: unknown): boolean {
+    const view = JSON.stringify(screen);
+    if (this.knows(view, round, false)) return true;
+    const some = this.kept.filter((r) => !r.all).length;
+    return some < MAX_SOME && this.keep(view, round, false, null);
+  }
+
+  /** 이미 남긴 화면이다. 모두 낸 판은 처음 낸 때만 남긴다 */
+  private knows(view: string, round: number, all: boolean): boolean {
+    return this.kept.some(
+      (r) => r.round === round && (r.all || (!all && r.view === view)),
+    );
   }
 
   private keep(
@@ -304,10 +343,7 @@ export class KeyReleases {
     end: EndPromise | null,
   ): true {
     // 모두 낸 판은 처음 낸 때만 남긴다. 그 뒤로는 더 낼 열쇠가 없다(새로고침하면 지난 걸음을 다시 처리한다).
-    const known = this.kept.some(
-      (r) => r.round === round && (r.all || (!all && r.view === view)),
-    );
-    if (known) return true;
+    if (this.knows(view, round, all)) return true;
     this.kept.push({ round, view, all, ...(end ? { end } : {}) });
     this.reach(view);
     this.onAdd();

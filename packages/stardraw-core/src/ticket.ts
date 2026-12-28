@@ -60,7 +60,7 @@ export function checkNumbers(numbers: readonly number[]): string | null {
   for (let i = 0; i < numbers.length; i++) {
     const n = numbers[i] as number;
     if (!Number.isInteger(n) || n < 1 || n > MAX_NUMBER)
-      return `번호는 1~${MAX_NUMBER}`;
+      return `번호는 1~${MAX_NUMBER} 사이여야 합니다.`;
     if (i > 0 && n <= (numbers[i - 1] as number))
       return "번호는 서로 다르고 오름차순이어야 합니다.";
   }
@@ -83,11 +83,11 @@ function ticketPrefix(t: UnsignedTicket): Uint8Array {
 export function ticketContent(t: UnsignedTicket): Uint8Array {
   const prefix = ticketPrefix(t);
   if (t.v === TICKET_VERSION) {
-    if (t.qual) throw new Error("v1 예측서에는 자격 증서가 없다");
+    if (t.qual) throw new Error("v1 예측서에는 자격 증서를 넣을 수 없습니다.");
     return prefix;
   }
   if (t.v !== TICKET_VERSION_QUAL || !t.qual)
-    throw new Error("v2 예측서에는 자격 증서가 있어야 한다");
+    throw new Error("v2 예측서에는 자격 증서가 있어야 합니다.");
   return concat(
     prefix,
     encodeQualCert(t.qual.cert),
@@ -97,7 +97,7 @@ export function ticketContent(t: UnsignedTicket): Uint8Array {
 
 /** 자격 서명 대상: 이 응모권(v·round·numbers·pub)에 이 증서를 붙인다 */
 export function ticketQualMessage(t: UnsignedTicket): Uint8Array {
-  if (!t.qual) throw new Error("자격 증서가 없는 예측서");
+  if (!t.qual) throw new Error("자격 증서가 없는 예측서입니다.");
   return qualSigMessage(ticketPrefix(t), t.qual.cert);
 }
 
@@ -122,7 +122,7 @@ export function decodeTicket(bytes: Uint8Array): Ticket {
   const r = new ByteReader(bytes);
   const v = r.u8();
   if (v !== TICKET_VERSION && v !== TICKET_VERSION_QUAL)
-    throw new Error(`모르는 예측서 판: ${v}`);
+    throw new Error(`모르는 예측서 형식입니다(${v}).`);
   const round = r.u32();
   const numbers = Array.from(r.fixed(PICK_COUNT));
   const pub = r.fixed(PUBLIC_KEY_LENGTH);

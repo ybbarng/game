@@ -21,7 +21,6 @@ import {
   useState,
 } from "react";
 
-import { ChatBox } from "@/components/ChatBox";
 import {
   cardHeight,
   cardWidth,
@@ -51,6 +50,7 @@ import { ruleListOf } from "@/components/rules/rule-list";
 import { SeatPlate } from "@/components/SeatPlate";
 import { SAFE_STAGE } from "@/components/safe-area";
 import { TableBar } from "@/components/TableBar";
+import { TableChat } from "@/components/TableChat";
 import {
   MissionOverlay,
   type MissionProps,
@@ -58,6 +58,7 @@ import {
 import { botName } from "@/game/bot-names";
 import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
+import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
 import { useStimulusShown } from "@/game/stimulus-shown";
 import { prefersReducedMotion } from "@/game/timing";
@@ -75,6 +76,7 @@ import {
 import { endPanelPlace, onecardEnd } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
+import { statusTags, type TagPlace } from "@/layout/status-tags";
 import { ClickOnly } from "@/lib/click-only";
 import { cn } from "@/lib/cn";
 import { mainPress } from "@/lib/pressed-here";
@@ -167,6 +169,8 @@ function OnecardSeatPlate({
   bubble,
   rect,
   offline = false,
+  tagPlace,
+  shortTag,
   gathered = false,
 }: {
   view: OnecardView;
@@ -176,9 +180,14 @@ function OnecardSeatPlate({
   rect: Rect;
   /** 온라인: 연결이 끊긴 사람 */
   offline?: boolean;
+  /** 끊김 표를 다는 자리 */
+  tagPlace: TagPlace;
+  /** 끊김 표를 짧은 글로 쓴다 */
+  shortTag: boolean;
   /** 자리 판이 위아래로 붙어 있어 말풍선을 판 안에 둔다 */
   gathered?: boolean;
 }) {
+  const fair = useFairBar((s) => s.fair);
   const turn = view.phase === "play" && view.turn === seat;
   const place = view.finished.indexOf(seat);
   const broke = view.bankrupt.includes(seat);
@@ -190,7 +199,11 @@ function OnecardSeatPlate({
       handCount={view.handCounts[seat] ?? 0}
       active={turn}
       offline={offline}
-      offlineLabel="연결 끊김"
+      waiting={fair}
+      // 일반방에서 먼저 끝난 사람은 더 낼 것이 없어 컴퓨터가 대신하지도 않는다
+      ended={view.phase === "over" || (!fair && (place >= 0 || broke))}
+      tagPlace={tagPlace}
+      shortTag={shortTag}
       {...(broke ? { className: "opacity-50" } : {})}
       extra={
         <div className="flex items-center gap-1">
@@ -576,9 +589,15 @@ export function OnecardGame({
           fanHeight: fanCardSize(firstLayout).h,
         })
       : null);
+  /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 내 차례로 보이지 않는다. 외침은 막지 않는다 */
+  const sent = useSentLock(host, eventSeq, notice, clearNotice);
   // 나눠 주는 동안은 내 차례여도 손패를 내지 않는다(하트 `canActHearts`와 같다)
   const myTurn =
-    !replay && view?.phase === "play" && view.turn === me && !dealing;
+    !replay &&
+    view?.phase === "play" &&
+    view.turn === me &&
+    !dealing &&
+    !sent.waiting;
   const playable = new Set(
     (view?.moves ?? []).flatMap((a) => (a.type === "play" ? [a.card] : [])),
   );
@@ -645,7 +664,9 @@ export function OnecardGame({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 대국이 바뀔 때만
   useEffect(() => fx.clear(), [host]);
 
-  const send = (action: Action) => submit(action);
+  const send = (action: Action) => {
+    if (submit(action).ok) sent.mark();
+  };
   const play = (card: OnecardCard) => {
     setSelected(null);
     if (rankOf(card) === "7") {
@@ -706,6 +727,7 @@ export function OnecardGame({
   else if (view.bankrupt.includes(me)) status = "파산했어요 · 남은 판을 봐요.";
   else if (replay && view.phase === "play" && view.turn === me)
     status = view.attack > 0 ? `내 차례 · 공격 +${view.attack}` : "내 차례";
+  else if (sent.waiting) status = "보내는 중…";
   else if (myTurn)
     status =
       view.attack > 0
@@ -759,7 +781,7 @@ export function OnecardGame({
         const c = layout.center;
         const top = c.y;
         const bottom = Math.max(
-          top + 80,
+          top + 70,
           Math.min(c.y + c.h, layout.hand.top - 32),
         );
         const h = bottom - top;
@@ -778,6 +800,21 @@ export function OnecardGame({
         return { x: c.x + c.w / 2 - w / 2, y: top, w, h, pileW, side };
       })()
     : null;
+  const tags = layout && middle ? statusTags(layout, [middle]) : null;
+  /** 가운데 칸의 무늬 줄·공격 줄. 낮은 화면은 줄마다 나누고, 그 밖은 모두 한 줄에 잇는다 */
+  const middleRow = middle?.side ? "flex items-center gap-1.5" : "contents";
+  const drawButton = myTurn && canDraw && (
+    <button
+      type="button"
+      onClick={() => send({ type: "draw" })}
+      className={cn(
+        "whitespace-nowrap rounded-xl bg-white/15 px-3 font-semibold text-sm hover:bg-white/25",
+        middle?.side ? "py-1" : "py-1.5",
+      )}
+    >
+      {view.attack > 0 ? `${view.attack}장 먹기` : "한 장 먹기"}
+    </button>
+  );
 
   return (
     <main
@@ -803,7 +840,8 @@ export function OnecardGame({
           : fade.style
       }
       {...controls.handlers}
-      onPointerUpCapture={() => {
+      onPointerUpCapture={(e) => {
+        controls.handlers.onPointerUpCapture(e);
         gestured.current = controls.gestureMoved();
       }}
       onPointerDownCapture={() => {
@@ -941,6 +979,8 @@ export function OnecardGame({
                 rect={plate}
                 gathered={open?.gathered ?? false}
                 offline={offlineSeats.includes(seat)}
+                tagPlace={tags?.places[offset] ?? "above"}
+                shortTag={!tags?.full}
               />
             ) : null;
           })}
@@ -950,7 +990,7 @@ export function OnecardGame({
             aria-label="가운데"
             className={cn(
               "absolute z-[40] flex items-center justify-center",
-              middle?.side ? "flex-row gap-3" : "flex-col gap-1.5",
+              middle?.side ? "flex-row gap-2" : "flex-col gap-1.5",
             )}
             style={{
               left: (middle?.x ?? 0) - layout.gutter,
@@ -959,7 +999,12 @@ export function OnecardGame({
               height: middle?.h ?? 0,
             }}
           >
-            <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                "flex items-center",
+                middle?.side ? "gap-2" : "gap-3",
+              )}
+            >
               <div className="flex flex-col items-center gap-1" data-deck>
                 <OnecardCardView
                   card={null}
@@ -969,18 +1014,14 @@ export function OnecardGame({
                   label={`가져올 더미 ${view.deckCount}장`}
                 />
                 {/* 배우기·규칙과 같은 이름. 「더미」만 쓰면 「버린 더미를 치세요」에서 이쪽을 치기 쉽다 */}
-                <span className="whitespace-nowrap text-white/70 text-xs tabular-nums">
-                  가져올 더미 {view.deckCount}장
+                <span className="whitespace-nowrap text-center text-white/70 text-xs tabular-nums">
+                  가져올 더미{" "}
+                  {/* 옆으로 늘어놓는 좁은 화면은 장수를 아랫줄로 내려 폭을 아낀다 */}
+                  <span className={middle?.side ? "block" : undefined}>
+                    {view.deckCount}장
+                  </span>
                 </span>
-                {myTurn && canDraw && (
-                  <button
-                    type="button"
-                    onClick={() => send({ type: "draw" })}
-                    className="whitespace-nowrap rounded-xl bg-white/15 px-3 py-1.5 font-semibold text-sm hover:bg-white/25"
-                  >
-                    {view.attack > 0 ? `${view.attack}장 먹기` : "한 장 먹기"}
-                  </button>
-                )}
+                {!middle?.side && drawButton}
               </div>
               <Pile
                 view={view}
@@ -993,27 +1034,33 @@ export function OnecardGame({
               className={cn(
                 "flex gap-1.5 text-xs",
                 middle?.side
-                  ? "shrink-0 flex-col items-start whitespace-nowrap"
+                  ? // 공격 표시와 단추가 들고 나도 더미가 옆으로 움직이지 않게 가장 넓을 때의 폭을 비워 둔다
+                    "w-36 shrink-0 flex-col items-start gap-[3px] whitespace-nowrap"
                   : "flex-wrap items-center justify-center",
               )}
             >
-              <SuitChip suit={view.suit} />
-              {changedSuit && (
-                <span className="text-white/70" data-changed-suit>
-                  7로 바뀜
+              <div className={middleRow}>
+                <SuitChip suit={view.suit} />
+                {changedSuit && (
+                  <span className="text-white/70" data-changed-suit>
+                    7로 바뀜
+                  </span>
+                )}
+              </div>
+              <div className={middleRow}>
+                {view.attack > 0 && (
+                  <span
+                    data-attack={view.attack}
+                    className="rounded-full bg-rose-600 px-2 py-0.5 font-black"
+                  >
+                    공격 +{view.attack}
+                  </span>
+                )}
+                <span className="text-white/70" data-direction={view.direction}>
+                  {view.direction === 1 ? "↻ 순서대로" : "↺ 거꾸로"}
                 </span>
-              )}
-              {view.attack > 0 && (
-                <span
-                  data-attack={view.attack}
-                  className="rounded-full bg-rose-600 px-2 py-0.5 font-black"
-                >
-                  공격 +{view.attack}
-                </span>
-              )}
-              <span className="text-white/70" data-direction={view.direction}>
-                {view.direction === 1 ? "↻ 순서대로" : "↺ 거꾸로"}
-              </span>
+              </div>
+              {middle?.side && drawButton}
             </div>
           </section>
 
@@ -1105,7 +1152,7 @@ export function OnecardGame({
                   className={cn(
                     "rounded-full px-3 py-0.5 text-xs shadow [&>p]:min-h-0",
                     notice
-                      ? "bg-black/80"
+                      ? "bg-black"
                       : myTurn
                         ? "animate-pulse bg-amber-400 font-bold text-black"
                         : "bg-black/45",
@@ -1163,7 +1210,8 @@ export function OnecardGame({
                   style={{
                     zIndex: 10 + i,
                     transform: `translate(${at.x - w / 2}px, ${slot.y - layout.hand.top - h / 2 - lift}px) scale(${at.scale})`,
-                    ...(canPlay ? { touchAction: "none" } : {}),
+                    // 낼 수 없는 카드에서 훑기 시작해도 브라우저가 화면 밀기로 끊지 않게 한다
+                    ...(myTurn ? { touchAction: "none" } : {}),
                     ...(spread === "spreading"
                       ? {
                           transitionDuration: `${SPREAD_MS}ms`,
@@ -1238,25 +1286,19 @@ export function OnecardGame({
             onShowChange={setBannerUp}
           />
 
-          {online && chatOpen && (
-            <div className="absolute top-14 right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-[#0b1533]/95 p-3 shadow-2xl backdrop-blur">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="font-semibold text-sm">채팅</span>
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(false)}
-                  className="rounded bg-white/10 px-2 text-xs"
-                >
-                  닫기
-                </button>
-              </div>
-              <ChatBox mySeat={me} />
-            </div>
+          {online && (
+            <TableChat
+              mySeat={me}
+              top={56}
+              tone="bg-[#0b1533]/95"
+              reconnecting={reconnecting}
+              hostLeft={hostLeft}
+            />
           )}
 
           {online && (
             <TableOnlineAlerts
-              top={layout.hud.y + layout.hud.h + 6}
+              top={layout.hud.y + layout.hud.h + 4}
               invalid={invalid}
               reconnecting={reconnecting}
               hostLeft={hostLeft}

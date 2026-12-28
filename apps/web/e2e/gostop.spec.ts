@@ -13,6 +13,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { expectDragPlays, firstCard } from "./touch-hand";
 import { brokenWords } from "./word-wrap";
 
 /*
@@ -52,16 +53,16 @@ function actionable(page: Page): Promise<string | null> {
 
 /** 손패 카드(내 차례면 단추, 아니면 그림) */
 const hand = (page: Page) =>
-  page.locator('section[aria-label="손패"] [data-card]');
+  page.locator('section[aria-label="내 손패"] [data-card]');
 
 /** 손패 한 장을 골랐다가 다시 눌러 낸다(처음 누르면 짝 맞는 바닥이 빛난다) */
 async function playCard(page: Page, id?: string) {
   const card = id
-    ? page.locator(`section[aria-label="손패"] [data-card="${id}"]`)
-    : page.locator('section[aria-label="손패"] button').first();
+    ? page.locator(`section[aria-label="내 손패"] [data-card="${id}"]`)
+    : page.locator('section[aria-label="내 손패"] button').first();
   const chosen = (await card.getAttribute("data-card")) as string;
   const target = page.locator(
-    `section[aria-label="손패"] [data-card="${chosen}"]`,
+    `section[aria-label="내 손패"] [data-card="${chosen}"]`,
   );
   await target.click();
   await expect(page.getByRole("status")).toHaveText(/^내 차례 · /);
@@ -235,6 +236,18 @@ test("고스톱: 게임 목록에서 들어가 입문 컴퓨터와 맞고 한 �
   expect(errors).toEqual([]);
 });
 
+test("고스톱: 손패를 손가락으로 위로 끌어 놓으면 나간다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.goto("/gostop?seed=7");
+  await page.getByRole("button", { name: /나홀로 고스톱/ }).click();
+  await expect
+    .poll(() => actionable(page), { timeout: 20_000, intervals: POLL })
+    .toBe("play");
+  const mine = page.getByRole("region", { name: "내 손패" });
+  await expectDragPlays(page, await firstCard(mine, hand(page)));
+});
+
 test("고스톱: 새로고침해도 하던 판을 이어서 친다", {
   tag: "@only-desktop",
 }, async ({ page }) => {
@@ -255,7 +268,7 @@ test("고스톱: 새로고침해도 하던 판을 이어서 친다", {
   await page.getByRole("button", { name: /하던 게임 이어하기/ }).click();
   await expect(hand(page)).toHaveCount(before - 1);
   await expect(
-    page.locator(`section[aria-label="손패"] [data-card="${played}"]`),
+    page.locator(`section[aria-label="내 손패"] [data-card="${played}"]`),
   ).toHaveCount(0);
 });
 
@@ -284,7 +297,9 @@ test(
     await page.getByRole("button", { name: "다시 하기" }).click();
 
     // 3월 광을 고르면 바닥 3월 피가 빛난다
-    const gwang = page.locator('section[aria-label="손패"] [data-card="03g"]');
+    const gwang = page.locator(
+      'section[aria-label="내 손패"] [data-card="03g"]',
+    );
     await gwang.click();
     await expect(
       page.locator('section[aria-label="바닥"] [data-card="03p"]'),
@@ -371,7 +386,7 @@ test(
 
     // 게임이 끝나면 기록이 공개되고, 참가자가 처음부터 다시 돌려 확인한다.
     await expect(verified).toHaveCount(1, { timeout: 10_000 });
-    await expectEndBoxFitsPhone(guest, info);
+    await expectEndBoxFitsPhone(guest, info, { scoreTable: false });
     // 한 판 더: 방장만 고르고, 참가자는 기다린다. 누르면 두 기기 모두 새 게임(새로 섞어 나눈 패)으로 넘어간다.
     await expect(guest.locator("[data-rematch-wait]")).toHaveText(
       "방장이 고르는 중",
@@ -513,7 +528,7 @@ test(
     );
 
     // 날기를 멈춰 두고 내면 겉그림이 날고, 도착한 카드는 내려앉을 때까지 가려 둔다
-    const card = page.locator('section[aria-label="손패"] button').first();
+    const card = page.locator('section[aria-label="내 손패"] button').first();
     const id = (await card.getAttribute("data-card")) as string;
     await card.click();
     await speedUpAnimations(page, 0);
@@ -522,7 +537,7 @@ test(
       await page.getByRole("button", { name: "한 장만 내기" }).click();
     await expect.poll(flights).toBeGreaterThan(0);
     const landed = page.locator(
-      `[data-card="${id}"]:not(section[aria-label="손패"] *)`,
+      `[data-card="${id}"]:not(section[aria-label="내 손패"] *)`,
     );
     await expect(landed).toHaveCSS("visibility", "hidden");
     await page.screenshot({ path: info.outputPath("gostop-fx-play.png") });

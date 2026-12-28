@@ -1,3 +1,4 @@
+import { atLeastOne } from "./at-least-one";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -66,7 +67,7 @@ test("고스톱 점수 세기: 먹은 패 그림은 갈래마다 줄을 나누�
   await expect(page.locator("[data-picture-caption]")).toHaveText(
     "국진은 유리하게",
   );
-  for (const [i, p] of (await page.locator("main p").all()).entries())
+  for (const [i, p] of (await atLeastOne(page.locator("main p"))).entries())
     await breaksAtSpaces(p, `국진 설명 ${i + 1}째 문단`);
   await noOverflow(page);
   await page.screenshot({
@@ -96,7 +97,7 @@ test("고스톱 점수 세기: 먹은 패 그림은 갈래마다 줄을 나누�
     "국진은 유리하게",
   );
   await answer(page, "1점");
-  for (const [i, p] of (await page.locator("main p").all()).entries())
+  for (const [i, p] of (await atLeastOne(page.locator("main p"))).entries())
     await breaksAtSpaces(p, `국진 문제 ${i + 1}째 문단`);
   await noOverflow(page);
   await page.screenshot({

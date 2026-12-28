@@ -31,11 +31,12 @@ import {
   type GroupName,
   type OpenShuffle,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import {
-  isStepPromise,
   type KeyRelease,
   KeyReleases,
+  readStepPromise,
   type StepPromise,
 } from "./key-release";
 import { KeyWait } from "./key-wait";
@@ -120,6 +121,22 @@ export interface ToldQuery {
   host: string | null;
 }
 
+/** 기록 한 자리에서 답하는 물음 수. 정직한 방장은 한 번 묻고, 끊겼다 이어질 때만 다시 묻는다 */
+const TOLD_AT_ONCE = 20;
+/**
+ * 물음과 거기 딸린 방장의 약속을 합친 크기(JSON 글자 수). 가장 긴 것은 조커를 내며 조커콜을 부른 걸음의 프렌드 물음으로, 번호를
+ * 모두 다섯 자리로 잡아도 154자다
+ */
+export const MAX_QUERY_CHARS = 300;
+
+/**
+ * 판 하나에서 카드 몇 장만 연 화면을 남기는 수. 새로고침하지 않은 방에서 재 보니 2마는 21~25개였고, 많아야 27개다. 다른
+ * 마이티는 하나였다. 새로고침할 때마다 하나까지 는다
+ */
+function someLimit(players: number): number {
+  return players === 2 ? 40 : 20;
+}
+
 export class FairGuestSeat {
   readonly seat: number;
   readonly rules: RuleSet;
@@ -199,8 +216,10 @@ export class FairGuestSeat {
     this.rules = options.rules;
     this.guests = new Set(options.guestSeats);
     this.clock = options.clock ?? realClock;
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      someLimit(options.rules.playerCount),
     );
     this.device = new FairDevice({
       id: options.seat,
@@ -267,8 +286,7 @@ export class FairGuestSeat {
     return this.coordinator.halted;
   }
 
-  /** 방장 진행 중 사건을 처리한 걸음 수(첫 화면 포함) */
-  private steps = 0;
+  readonly hostSteps = new HeardSteps();
 
   /**
    * 다시 연결했을 때 방장이 보낸 걸음별 사건. 아직 처리하지 않은 걸음부터 이어서 처리한다
@@ -276,8 +294,7 @@ export class FairGuestSeat {
    * 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`)
    */
   history(items: readonly { events: GameEvent[]; pub: PublicView }[]): void {
-    this.past.push(...items.slice(this.steps));
-    this.steps = Math.max(this.steps, items.length);
+    this.past.push(...this.hostSteps.past(items));
   }
 
   /** 방장 화면. `resync`면 다시 연결할 때 보낸 지금 화면(사건 없음) */
@@ -318,14 +335,14 @@ export class FairGuestSeat {
       // 아직 답을 기다리는 화면이면 약속한 방장은 다음에 그 죽이기를 해야 한다. 아니면 결과 화면을 놓친 것이고, 정말
       // 했는지는 게임 끝에 기록으로 본다(`unusedQuery`).
       const last = this.told.at(-1);
-      if (last?.by?.at !== this.steps - 1) this.expectKill = null;
+      if (last?.by?.at !== this.hostSteps.at) this.expectKill = null;
       this.last = view;
       this.queue.push({ view, events: [] });
       if (view.phase === "gameOver") this.quit.end(view.roundNumber);
       this.flush();
       return;
     }
-    this.steps++;
+    const repeated = this.hostSteps.repeats(events);
     if (this.expectKill !== null) {
       const card = this.expectKill;
       this.expectKill = null;
@@ -344,7 +361,7 @@ export class FairGuestSeat {
         });
     }
     this.last = view;
-    this.coordinator.handle(events, view, view);
+    if (!repeated) this.coordinator.handle(events, view, view);
     this.queue.push({ view, events });
     if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();
@@ -461,10 +478,15 @@ export class FairGuestSeat {
         break;
       case "query":
         if (from === 0) {
-          const { id, query, by } = message;
+          const { id, query } = message;
+          // 약속 때문에 정해 둔 크기를 넘으면 약속 없이 물은 것으로 본다(예전 화면의 방장은 행동의 크기를 보지 않는다)
+          const by = readStepPromise(message.by);
+          const fits =
+            by !== null &&
+            JSON.stringify([query, by]).length <= MAX_QUERY_CHARS;
           this.queries.set(id, {
             query,
-            by: isStepPromise(by) ? by : null,
+            by: fits ? by : null,
             at: this.clock.now(),
           });
           this.noteAsked(id, query);
@@ -541,13 +563,33 @@ export class FairGuestSeat {
     return this.options.hostLink?.() ?? null;
   }
 
-  /** 이 물음에 내 카드를 보고 답한다 */
-  private tell(id: string, at: number): void {
+  /** 이 물음에 내 카드를 보고 답한다. 답한 것은 게임 끝까지 남기므로, 한 자리에서 너무 많이 물으면 답하지 않고 false */
+  private tell(id: string, at: number): boolean {
     const asked = this.queries.get(id);
-    if (!asked) return;
-    const { query, by } = asked;
-    this.told.push({ query, at, by, host: this.hostLink() });
+    if (!asked) return true;
+    // 받은 물음은 쓰는 칸만 옮긴다. 약속은 받을 때 옮겼다
+    const query = readQuery(asked.query);
+    if (!query) return false;
+    const { by } = asked;
+    const host = this.hostLink();
+    const told = { query, at, by, host };
+    // 같은 자리에서 물음·약속·방장까지 같으면 앞서 남긴 것으로 다시 답한다
+    const same = JSON.stringify([query, by, host]);
+    if (
+      this.told.some(
+        (t) => t.at === at && JSON.stringify([t.query, t.by, t.host]) === same,
+      )
+    )
+      return true;
+    const here = this.told.filter((t) => t.at === at).length;
+    if (
+      here >= TOLD_AT_ONCE ||
+      JSON.stringify([query, by]).length > MAX_QUERY_CHARS
+    )
+      return false;
+    this.told.push(told);
     this.options.onRelease?.();
+    return true;
   }
 
   /** 새로고침에 대비해 남길 것: 사실대로 답해 준 물음 */
@@ -594,7 +636,7 @@ export class FairGuestSeat {
     query: FairQuery,
     by: StepPromise | null,
   ): boolean {
-    if (by) return by.at === this.steps - 1;
+    if (by) return by.at === this.hostSteps.at;
     if (query.kind === "kill")
       return view.phase === "kill" && !view.killFailed.includes(query.card);
     return (
@@ -617,13 +659,13 @@ export class FairGuestSeat {
       !(
         usesQuery(query, by.action) &&
         by.seat === view.turn &&
-        by.at === this.steps - 1
+        by.at === this.hostSteps.at
       )
     ) {
       this.coordinator.incident({ seat: 0, reason: askedForNothing(query) });
       return;
     }
-    this.asking = { id, query, view, at: this.steps - 1 };
+    this.asking = { id, query, view, at: this.hostSteps.at };
     if (query.kind === "friend" && query.seat !== this.seat) return;
     // 죽이기 차례에만, 주공이 아닌 사람으로서 답한다.
     if (
@@ -707,8 +749,8 @@ export class FairGuestSeat {
     query: Extract<FairQuery, { kind: "kill" }>,
     at: number,
   ): void {
+    if (!this.tell(id, at)) return;
     this.expectKill = query.card;
-    this.tell(id, at);
     const slot = this.mySlotOf(query.card);
     if (slot === null) {
       this.answer(id, false);
@@ -729,7 +771,7 @@ export class FairGuestSeat {
       this.decline(id);
       return;
     }
-    this.tell(id, at);
+    if (!this.tell(id, at)) return;
     const declaration = view.friendDeclaration;
     const slot =
       declaration?.kind === "card" ? this.mySlotOf(declaration.card) : null;

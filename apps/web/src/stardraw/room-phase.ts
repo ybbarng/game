@@ -15,6 +15,18 @@ export const ANNOUNCE_MS = 15_000;
 /** 카운트다운을 시작하는 때 */
 export const COUNT_MS = 10_000;
 
+/**
+ * 관측지에서 기다리던 사람에게 기록이 온 때(`now`) 연출을 언제부터 셀지(docs/36 11-81). 평소에는 정해진 시각 그대로라
+ * 모두 같은 장면을 본다. 정해진 시각에서 세면 이미 끝났을 만큼 늦게 왔으면, 온 때부터 처음부터 보인다
+ */
+export function waitedShowStart(
+  now: number,
+  showStart: number,
+  showLength: number,
+): number {
+  return now >= showStart + showLength ? now : showStart;
+}
+
 export function roomPhase(
   now: number,
   entryDeadline: number,

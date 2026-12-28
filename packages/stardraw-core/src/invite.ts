@@ -175,7 +175,8 @@ export function encodeInvite(i: ConfirmInvite): string {
 export function decodeInvite(text: string): ConfirmInvite {
   const r = new ByteReader(fromBase64Url(text));
   const v = r.u8();
-  if (v !== INVITE_VERSION) throw new Error(`모르는 확인 링크 판: ${v}`);
+  if (v !== INVITE_VERSION)
+    throw new Error(`모르는 확인 링크 형식입니다(${v}).`);
   const invite = {
     round: r.u32(),
     ticketId: r.fixed(32),

@@ -2,7 +2,6 @@
 
 import type { CSSProperties, ReactNode, Ref } from "react";
 
-import { ChatBox } from "@/components/ChatBox";
 import {
   type CardFlights,
   FlightLayer,
@@ -12,6 +11,7 @@ import {
 import { BAR_BUTTON } from "@/components/GameSettingsMenu";
 import { BACK_BUTTON } from "@/components/hit-area";
 import { SAFE_STAGE } from "@/components/safe-area";
+import { TableChat } from "@/components/TableChat";
 import {
   MISSION_PAD_VALUE,
   MissionOverlay,
@@ -19,6 +19,7 @@ import {
 } from "@/components/tutorial/MissionOverlay";
 import type { Rect } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
+import type { HostLeft } from "@/net/audit-text";
 import { useChat } from "@/net/chat";
 import { type BoardNotes, endBoxWide } from "../table-layout";
 
@@ -100,6 +101,8 @@ export function HwatuHud({
   mission,
   online,
   mySeat,
+  reconnecting,
+  hostLeft,
   settings,
 }: {
   rect: Rect;
@@ -112,6 +115,9 @@ export function HwatuHud({
   mission?: MissionProps | undefined;
   online: boolean;
   mySeat: number;
+  /** 채팅 창에 보일 방장 연결(`TableChat`) */
+  reconnecting: boolean;
+  hostLeft: HostLeft | false;
   /** 오른쪽 끝 「설정」 단추(공통 `BoardSettingsButton`) */
   settings?: ReactNode;
 }) {
@@ -176,23 +182,14 @@ export function HwatuHud({
         )}
         {settings}
       </header>
-      {online && chatOpen && (
-        <div
-          className="absolute right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-[#0a3622]/95 p-3 shadow-2xl backdrop-blur"
-          style={{ top: rect.y + rect.h + 6 }}
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <span className="font-semibold text-sm">채팅</span>
-            <button
-              type="button"
-              onClick={() => setChatOpen(false)}
-              className="rounded bg-white/10 px-2 text-xs"
-            >
-              닫기
-            </button>
-          </div>
-          <ChatBox mySeat={mySeat} />
-        </div>
+      {online && (
+        <TableChat
+          mySeat={mySeat}
+          top={rect.y + rect.h + 6}
+          tone="bg-[#0a3622]/95"
+          reconnecting={reconnecting}
+          hostLeft={hostLeft}
+        />
       )}
     </>
   );
@@ -343,21 +340,22 @@ export function HwatuVerifyLines() {
 }
 
 /**
- * 온라인 판 위쪽 알림: 암호화방 띠와 `BoardOnlineAlerts`. 판 끝 결과 상자가 떠 있으면 `BoardOnlineAlerts`는 상자
- * 안(`HwatuEndBox` `alerts`)에 둔다
+ * 온라인 판 위쪽 알림: 암호화방 띠와 `BoardOnlineAlerts`. 바닥 패와 손패를 가리지 않게 위쪽 막대(`hud`) 바로 아래에
+ * 둔다. 판 끝 결과 상자가 떠 있으면 `BoardOnlineAlerts`는 상자 안(`HwatuEndBox` `alerts`)에 둔다
  */
 export function HwatuOnlineNotes({
-  rect,
+  hud,
   children,
 }: {
-  rect: Rect;
+  hud: Rect;
   children: ReactNode;
 }) {
   return (
     <div
-      // 바닥 패 위에 떠 있어, 단추(「처음으로」·「그만하기」)만 눌리고 나머지는 아래 패가 눌린다
+      data-hwatu-notes
+      // 여럿이 쌓여 바닥까지 내려와도 단추(「처음으로」·「그만하기」)만 눌리고 나머지는 아래 패가 눌린다
       className="pointer-events-none absolute z-[230] flex flex-col items-center gap-1 [&_button]:pointer-events-auto"
-      style={{ left: rect.x, width: rect.w, top: rect.y + 6 }}
+      style={{ left: hud.x, width: hud.w, top: hud.y + hud.h + 4 }}
     >
       {children}
     </div>

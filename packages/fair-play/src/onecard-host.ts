@@ -15,15 +15,16 @@ import {
   type GroupName,
   type OpenShuffle,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import {
   type EndPromise,
   EndRequests,
   isOver,
   isRetired,
-  isStepPromise,
   type KeyRelease,
   KeyReleases,
   promiseBroken,
+  readStepPromise,
 } from "./key-release";
 import { KeyWait } from "./key-wait";
 import type { FairControl } from "./messages";
@@ -800,14 +801,14 @@ export class OnecardHostTable<
     return opened;
   }
 
-  receive(message: FairWire | FairControl, from: number): void {
+  receive(message: FairWire | FairControl, from: number, stored = false): void {
     switch (message.k) {
       case "chain":
       case "keys":
       case "sproof":
       case "cproof":
       case "handover":
-        this.device.receive(message, from);
+        this.device.receive(message, from, false, stored);
         break;
     }
   }
@@ -829,6 +830,7 @@ export class OnecardGuestSeat<
 > extends OnecardSide<Rules, State, View, Action, Event> {
   readonly seat: number;
   private readonly queue: { view: View; events: Event[] }[] = [];
+  readonly hostSteps = new HeardSteps();
   private last: View | null = null;
   private lastReal: View | null = null;
   private readonly logs = new Map<number, OnecardLogged<Action>[]>();
@@ -903,8 +905,11 @@ export class OnecardGuestSeat<
       send: (m) => options.broadcast(m),
     });
     this.seat = options.seat;
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    // 원카드는 몇 장만 여는 화면을 남기지 않는다(파산 손패는 `addSome`)
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      0,
     );
     this.deck.watch(() => this.flush());
     this.device.on("cards", () => this.flush());
@@ -989,8 +994,9 @@ export class OnecardGuestSeat<
   }
 
   /** 다시 들어온 기기: 원카드는 한 판이라 판 진행을 되살릴 것이 없다(덱 조각은 다시 받은 알림으로 되살린다) */
-  history(_items: readonly { events: Event[] }[]): void {
+  history(items: readonly { events: Event[] }[]): void {
     this.start();
+    this.hostSteps.past(items);
   }
 
   /** 이 판의 열쇠를 모두 낸다 */
@@ -1019,7 +1025,7 @@ export class OnecardGuestSeat<
       this.deck.sawPile(ROUND, bankruptHand.pile(view));
       const held = this.deck.heldSlots(ROUND);
       if (held.length < atLeast) return;
-      this.releases.addSome(this.piece, view);
+      if (!this.releases.addSome(this.piece, view)) return;
       void this.openHand(held);
     });
   }
@@ -1038,6 +1044,7 @@ export class OnecardGuestSeat<
   }
 
   snapshot(view: View, events: Event[], resync = false): void {
+    if (!resync) this.hostSteps.repeats(events);
     this.deck.heardHost();
     const back = this.releases.receive(view);
     if (back) this.deck.incident({ seat: 0, reason: back });
@@ -1177,12 +1184,7 @@ export class OnecardGuestSeat<
               });
               return;
             }
-            this.deck.request(
-              deal,
-              slot,
-              to,
-              isStepPromise(by) ? by : undefined,
-            );
+            this.deck.request(deal, slot, to, readStepPromise(by) ?? undefined);
           });
         }
         break;

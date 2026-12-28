@@ -17,6 +17,7 @@ import {
   step,
   stoneOfSeat,
   stoneToMove,
+  timeControlOf,
   viewOf,
 } from "@game/omok-engine";
 
@@ -201,6 +202,7 @@ export const omokKit: OmokKit = {
     explain: explainOmok,
   },
   botFor: (level) => omokBotFor(level),
+  timedChoice: (view) => timeControlOf(view.rules) !== null,
   timing: {
     turn: clockTurn,
     stamp: (action, spent) =>

@@ -4,6 +4,7 @@ import type {
   FairDevice,
   FairWire,
   GroupName,
+  HeardSteps,
   Incident,
   KeyRelease,
   KeyReleases,
@@ -114,6 +115,8 @@ export interface KitFairHost<State, View, Action, Event, Extra> {
   maskView(view: View): View;
   /** 행동할 자리(없으면 엔진대로). 하트 첫 선처럼 엔진이 모르는 자리를 알려 준다 */
   pendingSeats?(state: State): number[];
+  /** 참가자끼리 직접 주고받아야 하는 걸음인가(하트의 마지막 넘기기). 모두 이어져 있을 때 넣는다. 없는 게임도 있다 */
+  needsAll?(state: State, seat: number, action: Action): boolean;
   /** 참가자가 판을 나눠 받았다고 알렸다(화투 셋). 알리지 않는 게임은 없다 */
   ready?(message: FairControl | FairWire, from: number): void;
 }
@@ -148,7 +151,8 @@ export interface KitHostTable<State, View, Action, Event> {
   readonly promised?: StepPromise | null;
   snapshot(): unknown;
   resume(saved: unknown): void;
-  receive(message: FairWire, from: number): void;
+  /** 다른 기기의 메시지. `stored`면 새로고침한 방장이 저장해 둔 것이다 */
+  receive(message: FairWire, from: number, stored?: boolean): void;
   /** 방장 물음에 참가자가 답했다(마이티 죽이기·프렌드). 묻지 않는 게임은 없다 */
   answer?(from: number, id: string, have: boolean, slot?: number): void;
 }
@@ -227,6 +231,8 @@ export interface KitFairSeat {
     mayMissScreen: boolean,
   ): void;
   history(items: readonly unknown[]): void;
+  /** 방장이 알린 걸음마다의 사건 */
+  readonly hostSteps: HeardSteps;
   snapshot(view: unknown, events: unknown[], resync?: boolean): void;
   /** 내가 보낼 행동을 자리 표로 바꾼다(못 바꾸면 null) */
   outgoing(action: unknown): unknown;

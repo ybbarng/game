@@ -10,11 +10,13 @@ import {
 } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
 import {
+  EARLY_DEALS,
   FairDevice,
   type FairWire,
   type GroupName,
   type OpenShuffle,
 } from "./device";
+import { HeardSteps } from "./heard-steps";
 import {
   ASKED_TOO_EARLY,
   DECK_STEP_CHANGED,
@@ -22,10 +24,10 @@ import {
   type EndPromise,
   EndRequests,
   isRetired,
-  isStepPromise,
   type KeyRelease,
   KeyReleases,
   promiseBroken,
+  readStepPromise,
   type StepPromise,
 } from "./key-release";
 import { KeyWait } from "./key-wait";
@@ -458,10 +460,14 @@ export class HwatuCoordinator<
 
   /** 다른 기기가 준비를 알렸다(`shown`: 먼저 보인 자리) */
   receiveReady(deal: number, from: number, shown: readonly number[]): void {
-    const slots = shown.filter((s) => Number.isInteger(s) && s >= 0 && s < 48);
+    if (!Number.isInteger(deal)) return;
+    // 한 장 더 남겨, 덱보다 많은 자리를 보인 것은 총통이 아님을 알아본다(`shownBy`).
+    const slots = shown
+      .filter((s) => Number.isInteger(s) && s >= 0 && s < HWATU_CARDS.length)
+      .slice(0, HWATU_CARDS.length + 1);
     const ctx = this.byDeal.get(deal);
     if (!ctx || ctx.dealId !== deal || !ctx.readySent) {
-      this.earlyReady.push({ deal, from, shown: slots });
+      this.holdReady(deal, from, slots);
       return;
     }
     ctx.ready.set(from, slots);
@@ -469,7 +475,23 @@ export class HwatuCoordinator<
     this.notify();
   }
 
-  private earlyReady: { deal: number; from: number; shown: number[] }[] = [];
+  /** 내가 준비하기 전에 온 준비 알림. 보낸 기기 → 섞기 → 보인 자리 */
+  private readonly earlyReady = new Map<number, Map<number, number[]>>();
+
+  /** 섞기마다 마지막 것 하나만, 보낸 기기마다 뒤의 `EARLY_DEALS`개를 맡는다. 앞 판의 준비는 판을 시작한 뒤라 쓰지 않는다 */
+  private holdReady(deal: number, from: number, slots: number[]): void {
+    const held = this.earlyReady.get(from) ?? new Map<number, number[]>();
+    this.earlyReady.set(from, held.set(deal, slots));
+    if (held.size > EARLY_DEALS) held.delete(Math.min(...held.keys()));
+  }
+
+  private takeReady(ctx: RoundCtx): void {
+    for (const [from, held] of this.earlyReady) {
+      const slots = held.get(ctx.dealId);
+      if (slots) ctx.ready.set(from, slots);
+      held.delete(ctx.dealId);
+    }
+  }
 
   private check(): void {
     for (const ctx of this.rounds.values()) {
@@ -528,9 +550,7 @@ export class HwatuCoordinator<
       }
       ctx.readySent = true;
       ctx.ready.set(this.device.id, shown);
-      for (const r of this.earlyReady.filter((e) => e.deal === dealId))
-        ctx.ready.set(r.from, r.shown);
-      this.earlyReady = this.earlyReady.filter((e) => e.deal !== dealId);
+      this.takeReady(ctx);
       this.onReady(dealId, shown);
       this.updateBusy();
     }
@@ -1296,7 +1316,7 @@ export class HwatuHostTable<
     return dummyPreset(this.spec.layout(this.rules, this.seed, round));
   }
 
-  receive(message: FairWire | FairControl, from: number): void {
+  receive(message: FairWire | FairControl, from: number, stored = false): void {
     switch (message.k) {
       case "ready":
         if (message.from === from)
@@ -1311,7 +1331,7 @@ export class HwatuHostTable<
       case "sproof":
       case "cproof":
       case "handover":
-        this.device.receive(message, from);
+        this.device.receive(message, from, false, stored);
         break;
     }
   }
@@ -1378,7 +1398,7 @@ export class HwatuGuestSeat<
   private lastReal: View | null = null;
   private readonly logs = new Map<number, HwatuLogged<Action>[]>();
   private readonly verified = new Set<number>();
-  private steps = 0;
+  readonly hostSteps = new HeardSteps();
   private readonly ended = new Set<number>();
   /** 방장이 끝났다고 사건으로 알린 판. 그만둔 끝 화면은 마지막 판을 끝냈는지 보이지 않아 이것으로 안다 */
   private readonly told = new Set<number>();
@@ -1441,8 +1461,11 @@ export class HwatuGuestSeat<
     this.seat = options.seat;
     this.spec = options.spec;
     this.guests = new Set(options.guestSeats);
-    this.releases = new KeyReleases(options.released, () =>
-      options.onRelease?.(),
+    // 화투는 판마다 모두 연 화면만 남긴다
+    this.releases = new KeyReleases(
+      options.released,
+      () => options.onRelease?.(),
+      0,
     );
     this.device = new FairDevice({
       id: options.seat,
@@ -1539,8 +1562,7 @@ export class HwatuGuestSeat<
   /** 다시 들어온 기기: 방장이 보낸 걸음별 사건. 판이 끝났는지는 뒤이어 오는 지금 화면으로 본다(`endRounds`) */
   history(items: readonly { events: Event[] }[]): void {
     this.start();
-    for (const item of items.slice(this.steps)) this.noteEvents(item.events);
-    this.steps = Math.max(this.steps, items.length);
+    for (const item of this.hostSteps.past(items)) this.noteEvents(item.events);
   }
 
   private noteEvents(events: readonly Event[]): void {
@@ -1612,10 +1634,7 @@ export class HwatuGuestSeat<
       !this.spec.viewRoundOver(view)
     )
       this.coordinator.incident({ seat: 0, reason: CHONGTONG_PLAYED_ON });
-    if (!resync) {
-      this.steps++;
-      this.noteEvents(events);
-    }
+    if (!resync && !this.hostSteps.repeats(events)) this.noteEvents(events);
     this.endRounds(view);
     this.requests.seen(view, resync);
     this.queue.push({ view, events: resync ? [] : events });
@@ -1822,10 +1841,11 @@ export class HwatuGuestSeat<
           });
           return;
         }
+        const promise = readStepPromise(by);
         this.coordinator.request(deal, {
           slot,
           to,
-          ...(isStepPromise(by) ? { by } : {}),
+          ...(promise ? { by: promise } : {}),
         });
       });
   }

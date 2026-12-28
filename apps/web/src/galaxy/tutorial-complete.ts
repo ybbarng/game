@@ -21,7 +21,7 @@ import {
   takeoverPriceOf,
 } from "@game/galaxy-engine";
 
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, pastCopula, ro, subj, topic, wa, was } from "@/lib/josa";
 import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import BENCH from "./completion-bench.json" with { type: "json" };
@@ -756,7 +756,7 @@ function explains(): CompleteExplain[] {
       `**별빛**(✦)은 이 게임의 돈이에요. 별을 사면 그 별에 **정거장** 1단이 서고, 남이 내 별에 멈추면 이용료를 받아요. 1단 이용료는 ${copula(a.add("rule", "single", NUMBERS.rent.single))}. 같은 별자리 별을 둘 가진 주인의 별은 ${copula(a.add("rule", "pair", NUMBERS.rent.pair))}. 이용료는 ${copula(a.add("rounding", "", 10))}.`,
       `같은 별자리 별 셋을 모두 가지면 **별자리 완성**이에요. 완성하면 그 별자리 1단 이용료가 ${ro(a.add("rule", "completeShare", NUMBERS.rent.complete))} 오르고, 정거장을 2단 이상으로 올릴 수 있어요.`,
       "**자산**은 별빛에 가진 별과 올린 정거장을 더한 값이고, 순위는 자산으로 매겨요. 별자리를 완성하는 순간 **완성 덤**도 자산에 더해져요. 완성 덤은 그 별자리에서 가장 비싼 별을 뺀 보통 별 하나의 값이에요.",
-      `컴퓨터 중수 넷이 둔 기본 판 ${a.add("games", "", BENCH.games)}에서, 판이 끝날 때 ${a.add("benchDone", "", bench.done)}이었고 ${a.add("benchNone", "", bench.none)}이었어요. ${copula(a.add("benchShare", "", bench.share))}.`,
+      `컴퓨터 중수 넷이 둔 기본 판 ${a.add("games", "", BENCH.games)}에서, 판이 끝날 때 ${was(a.add("benchDone", "", bench.done))}고 ${pastCopula(a.add("benchNone", "", bench.none))}. ${copula(a.add("benchShare", "", bench.share))}.`,
       "컴퓨터끼리 둔 판이라 사람끼리 하는 판과는 다를 수 있어요. 완성해서 이긴 것인지, 앞서 있어서 완성할 여유가 생긴 것인지도 이 숫자로는 가를 수 없어요. 그래도 이긴 사람은 대개 별자리를 완성했어요.",
       "셋째 별을 얻는 길은 셋이에요. 주인 없는 별에 멈추면 사고, 누가 사지 않고 넘긴 별은 **봉투 입찰**(모두가 값을 몰래 한 번 적어 내고 가장 높은 값을 낸 사람이 사는 것)로 사요. 남이 가진 별은 이용료를 낸 뒤 주인에게서 사 올 수 있는데, 이것을 **사들이기**라고 해요.",
     ],

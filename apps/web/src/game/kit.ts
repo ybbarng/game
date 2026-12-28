@@ -221,6 +221,11 @@ export interface GameKit<Rules, State, View, Action, Event, Extra = undefined> {
    */
   timing?: KitTiming<State, Action>;
   /**
+   * 이 화면에서 이 행동을 언제 했는지가 결과를 가르나(개인 시간, 응답 창). 그런 행동은 기기가 사람 대신 다시 보내지
+   * 않는다. 시간을 재는 게임(`timing`·`timers`)이면 둔다
+   */
+  timedChoice?(view: View, action: Action): boolean;
+  /**
    * 여러 개가 함께 열리는 시간 창(원카드 외침 창, docs/42 B안 7번). `timing`은 차례 시계 하나만 재고
    * 수마다 다시 걸어, 수가 오가도 그대로 흘러야 하는 창에는 맞지 않는다. LocalMatch가 걸음마다 이 목록을 보고
    * 새 `key`는 그때부터 재고, 사라진 `key`는 지운다

@@ -66,7 +66,7 @@ export async function holdSeat(
   const nextNumber = numbering(seatName(id), () => tabNumber(room));
   /** 탭에 남은 것이 이 자리의 것이다 */
   let mine = saved !== null;
-  /** 이 자리를 받을 때 정해져 바뀌지 않는 표시 */
+  /** 이 자리에 만들어 둔 작은 칸의 표시. `passNoted`는 게임이 바뀌며 칸을 비울 때 켜질 수 있다 */
   const marks: Pick<SavedSeat, "noted" | "passNoted"> = saved
     ? {
         ...(saved.noted ? { noted: true } : {}),
@@ -103,7 +103,11 @@ export async function holdSeat(
     fairStore: {
       load: () => (mine ? store.load() : null),
       save: (value) => write(() => store.save(value)),
-      clear: () => write(() => store.clear()),
+      clear: () =>
+        write(() => {
+          store.clear();
+          if (loadSeatToken(room)?.passNoted) marks.passNoted = true;
+        }),
     },
     releaseWith(transport) {
       const leave = transport.leave.bind(transport);

@@ -9,7 +9,6 @@ import {
 } from "@game/hearts-engine";
 import type { Card } from "@game/mighty-engine";
 import { useEffect, useState } from "react";
-import { ChatBox } from "@/components/ChatBox";
 import {
   collectTo,
   DEALT_SCALE,
@@ -18,9 +17,9 @@ import {
   spreadDelay,
 } from "@/components/card-fx";
 import {
-  FairOverlays,
+  FairNotices,
+  FairShuffle,
   FairStatus,
-  IncidentAlert,
 } from "@/components/FairOverlays";
 import { BAR_BUTTON, GameSettingsMenu } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
@@ -36,6 +35,7 @@ import { SeatPlate } from "@/components/SeatPlate";
 import { SuitText } from "@/components/SuitText";
 import { SAFE_STAGE } from "@/components/safe-area";
 import { TableBar } from "@/components/TableBar";
+import { TableChat } from "@/components/TableChat";
 import {
   MissionOverlay,
   type MissionProps,
@@ -56,6 +56,7 @@ import {
 import { endPanelPlace, HEARTS_END } from "@/layout/end-panel";
 import { openHandsLayout } from "@/layout/open-hands";
 import { useStageSize } from "@/layout/stage-size";
+import { playedCardRects, statusTags } from "@/layout/status-tags";
 import { cn } from "@/lib/cn";
 import { minusOnly, signed } from "@/lib/signed";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -140,7 +141,9 @@ export function HeartsTable({
   const chatUnread = useChat((s) => s.unread);
 
   const [passPick, setPassPick] = useState<Card[]>([]);
-  // 넘기기를 누른 뒤 방장이 받았다고 알려 오기 전까지(온라인) 넘긴 카드
+  // 아직 기록에 들지 않은 내 행동(온라인). 새로고침해도 남아, 넘긴 사람에게 다시 고르라고 하지 않는다.
+  const sending = useHearts((s) => s.host)?.sending?.() ?? null;
+  // 넘긴 뒤 그 화면이 줄에서 나올 때까지 보일 카드
   const [sentPass, setSentPass] = useState<Card[] | null>(null);
   const [selected, setSelected] = useState<Card | null>(null);
   const [showScores, setShowScores] = useState(false);
@@ -173,7 +176,13 @@ export function HeartsTable({
       ? "나"
       : (seatNames?.[seat] ?? botName(botNames, offsetOf(seat)));
   // 넘긴 카드는 모두 고를 때까지 엔진 손패에 남아 있다. 화면에서는 손패에서 빼 따로 보인다.
-  const outgoing = view.phase === "passing" ? (view.myPass ?? sentPass) : null;
+  const outgoing =
+    view.phase === "passing"
+      ? (view.myPass ??
+        (sending?.type === "pass" ? sending.cards : null) ??
+        (queue.length > 0 ? sentPass : null))
+      : null;
+  const othersPassed = view.passReady.every((ready, s) => ready || s === me);
   const hand = sortHearts(view.hand).filter((c) => !outgoing?.includes(c));
   const layoutInput = {
     width: stage.width,
@@ -221,6 +230,9 @@ export function HeartsTable({
       : { x: s.plate.x + s.plate.w / 2, y: s.plate.y + s.plate.h / 2 };
   };
   const fanCard = layout ? fanCardSize(layout) : { w: 0, h: 0 };
+  const tags = layout
+    ? statusTags(layout, playedCardRects(layout))
+    : { full: true, places: [] };
   const fanSlot = (seat: number, index: number, count: number) =>
     layout
       ? fanSlotOf(layout, offsetOf(seat), index, count, fanCard)
@@ -518,6 +530,8 @@ export function HeartsTable({
                 handCount={view.handCounts[seat] ?? 0}
                 active={active}
                 offline={offlineSeats.includes(seat)}
+                tagPlace={tags.places[offset] ?? "above"}
+                shortTag={!tags.full}
                 waiting={fair}
                 ended={view.phase === "gameOver"}
                 accused={incident?.seat === seat}
@@ -561,20 +575,9 @@ export function HeartsTable({
 
           {mission && <MissionOverlay mission={mission} {...missionPlace} />}
 
-          <FairOverlays
+          <FairShuffle
             incident={incident}
             shuffling={dealing ? null : shuffling}
-            fair={fair && !hostLeft}
-            offlineNames={
-              view.phase === "gameOver"
-                ? []
-                : offlineSeats.map((s) => seatName(s))
-            }
-            endGame={endGame}
-            endVote={endVote}
-            voteEnd={voteEnd}
-            mySeat={me}
-            whoName={(seat) => (seat === me ? "내 자리" : seatName(seat))}
             center={tableCenter}
             card={layout.trick.card}
             deckCount={52}
@@ -722,7 +725,7 @@ export function HeartsTable({
                       넘기기
                     </ActionButton>
                   </Panel>
-                ) : outgoing && !open?.gathered ? (
+                ) : outgoing && !othersPassed && !open?.gathered ? (
                   <p className="text-center text-sm opacity-80">
                     다른 사람이 카드를 고르는 중…
                   </p>
@@ -784,7 +787,7 @@ export function HeartsTable({
           <div role="status">
             {notice && view.phase !== "gameOver" && (
               <div
-                className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
+                className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black px-4 py-1.5 text-center text-sm shadow"
                 style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
               >
                 <RichText text={notice} />
@@ -792,24 +795,18 @@ export function HeartsTable({
             )}
           </div>
 
-          {network && chatOpen && (
-            <div className="absolute top-14 right-3 z-[380] w-[min(92%,22rem)] rounded-2xl border border-white/15 bg-felt-dark/95 p-3 shadow-2xl backdrop-blur">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="font-semibold text-sm">채팅</span>
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(false)}
-                  className="rounded bg-white/10 px-2 text-xs"
-                >
-                  닫기
-                </button>
-              </div>
-              <ChatBox mySeat={me} />
-            </div>
+          {network && (
+            <TableChat
+              mySeat={me}
+              top={56}
+              tone="bg-felt-dark/95"
+              reconnecting={reconnecting}
+              hostLeft={hostLeft}
+            />
           )}
 
           <TableOnlineAlerts
-            top={layout.hud.y + layout.hud.h + 6}
+            top={layout.hud.y + layout.hud.h + 4}
             // 게임이 끝나면 손패 자리까지 온 결과 상자의 단추를 가리지 않게 여기에 둔다
             notice={view.phase === "gameOver" ? notice : null}
             invalid={invalid}
@@ -817,8 +814,19 @@ export function HeartsTable({
             hostLeft={hostLeft}
             onExit={onExit}
           >
-            <IncidentAlert
+            <FairNotices
               incident={incident}
+              shuffling={dealing ? null : shuffling}
+              fair={fair && !hostLeft}
+              offlineNames={
+                view.phase === "gameOver"
+                  ? []
+                  : offlineSeats.map((s) => seatName(s))
+              }
+              endGame={endGame}
+              endVote={endVote}
+              voteEnd={voteEnd}
+              mySeat={me}
               whoName={(seat) => (seat === me ? "내 자리" : seatName(seat))}
             />
           </TableOnlineAlerts>

@@ -68,6 +68,7 @@ import {
   roundTimes,
   type Schedule,
   type ScheduleEntry,
+  SIGNER_NOT_DIRECTOR,
   type SignatureData,
   STAMP_LENGTH,
   scheduleFromRecords,
@@ -106,7 +107,10 @@ import {
 } from "./limits";
 import {
   type Anchor,
+  AnchorExists,
   type DrandSource,
+  EarlySealExists,
+  type LogResult,
   noAnchor,
   type RepoFile,
   type RootLog,
@@ -160,6 +164,20 @@ function sealFileText(
 
 /** 정식 회차의 관측 전 사본을 올리지 못했을 때 다시 시도하는 간격(초) */
 const PENDING_RETRY = 5;
+
+/**
+ * 무효로 닫을 시험 회차의 사본을 오래 기다릴 수 없을 때의 읽기 몫(docs/36 11-79): 10분에 실패 세 번, 또는 읽는 데
+ * 60초를 쓴 뒤로는 읽지 않고 닫는다(마지막 요청까지 넣으면 70초쯤)
+ */
+const TRIAL_READ_WINDOW = 600;
+const TRIAL_READ_TRIES = 3;
+const TRIAL_READ_MS = 60_000;
+/** 결과가 이미 정해진 밀린 회차는 다음 회차 마감 이만큼(초) 전까지 사본을 다시 읽는다 */
+const TRIAL_WAIT_MARGIN = 60;
+/** 그때 다시 읽는 간격의 상한(초). 5초에서 두 배씩 늘린다 */
+const TRIAL_RETRY_MAX = 30;
+/** 앵커 저장소 읽기 하나의 시간 상한(초, outside.ts) */
+const ANCHOR_READ_SECONDS = 10;
 
 export interface EngineOptions {
   store: Store;
@@ -517,7 +535,7 @@ export class StardrawServer {
     for (const record of this.records()) {
       const problems = await applyRecordOps(state, record, this.opsContext());
       for (const p of problems)
-        this.o.log?.(`${record.round}회차 기록의 운영 기록 문제: ${p}`);
+        this.o.log?.(`${record.round}회차 기록의 운영 기록 문제: ${p.message}`);
     }
     this.ops = state;
     for (const key of this.o.directorKeys ?? []) {
@@ -1107,8 +1125,9 @@ export class StardrawServer {
       const round = store.lastSealed() + 1;
       const schedule = this.schedule();
       const { closesAt } = roundTimes(schedule, round);
+      if (this.now() < closesAt) return;
+      await this.logAhead(round);
       const now = this.now();
-      if (now < closesAt) return;
       // 목록을 읽기 전에 이 회차를 닫는다(아래 await 사이에 들어오는 응모를 막는다)
       this.sealingFrom = Math.max(this.sealingFrom, round);
       const parts = this.sealParts(round);
@@ -1118,23 +1137,179 @@ export class StardrawServer {
         if (await this.sealLive(round, closesAt, parts, digest)) continue;
         return;
       }
-      // 기한 30초 전부터는 시각 인증을 최소 수만큼 못 채워도 받은 만큼으로 봉인한다(D8)
-      const logged = await this.o.rootLog.log(digest, {
-        lastChance: now >= closesAt + this.o.sealDeadline - 30,
-      });
-      if (!logged && now < closesAt + this.o.sealDeadline) return; // 다음 번에 다시
-      const loggedAt = logged?.loggedAt ?? 0;
+      let token = this.aheadToken(round, digest);
+      if (!token)
+        // 결과가 정해진 뒤에 받는 토큰은 무효를 되돌리지 못하므로, 새로 묻지 않고 그 전에 받아 둔 것만 쓴다(docs/36 11-83)
+        token =
+          this.trialVoid === round || now >= this.drawAt(round)
+            ? this.o.rootLog.held(digest)
+            : // 기한 30초 전부터는 시각 인증을 최소 수만큼 못 채워도 받은 만큼으로 봉인한다(D8)
+              await this.o.rootLog.log(digest, {
+                closesAt,
+                lastChance: now >= closesAt + this.o.sealDeadline - 30,
+              });
+      if (!token && now < closesAt + this.o.sealDeadline) return; // 다음 번에 다시
+      // 무효 회차는 언제 닫아도 같은 봉인 파일이 되게, 쓸 수 없는 토큰은 싣지 않는다
+      const logged =
+        token && !isVoidRound(closesAt, token.loggedAt) ? token : null;
+      if (!logged) {
+        // 무효로 닫기 전에, 되살리기 전에 올려 둔 제때 사본이 있는지 본다(docs/36 11-79)
+        const copy = await this.trialCopy(round, parts);
+        if (copy === "retry") {
+          this.trialVoid = round;
+          return;
+        }
+        this.trialVoid = null;
+        if (copy !== null) {
+          this.o.log?.(`${round}회차를 관측 전 사본으로 봉인한다`);
+          this.copiedSeals.add(round);
+          this.publishLive(round, copy.text, digest);
+          continue;
+        }
+      }
       if (!logged)
         this.o.log?.(
-          `${round}회차 봉인 값을 기한 안에 로그에 올리지 못해 무효로 닫는다`,
+          token
+            ? `${round}회차 시각 인증이 마감과 결과 결정 사이의 시각이 아니라 쓰지 않고 무효로 닫는다`
+            : `${round}회차 봉인 값을 기한 안에 로그에 올리지 못해 무효로 닫는다`,
         );
+      const loggedAt = logged?.loggedAt ?? 0;
       store.addSeal({ round, digest, loggedAt, log: logged?.proof ?? null });
       this.o.publisher.sealRaw(
         round,
         sealFileText(parts, digest, loggedAt, logged?.proof ?? null),
       );
+      this.aheadTokens.delete(round);
       this.publishHead();
     }
+  }
+
+  /** 앞 회차가 밀려 있는 동안 먼저 받아 둔 새 시험 회차의 로그 결과와 그때의 봉인 값 */
+  private readonly aheadTokens = new Map<
+    number,
+    { digest: string; logged: LogResult }
+  >();
+
+  /** 먼저 받아 둔 로그 결과. 봉인 값이 그때와 다르면 버리고 null(새로 받는다) */
+  private aheadToken(round: number, digest: Uint8Array): LogResult | null {
+    const kept = this.aheadTokens.get(round);
+    if (kept?.digest === toHex(digest)) return kept.logged;
+    this.aheadTokens.delete(round);
+    return null;
+  }
+
+  /**
+   * 앞 회차(`round`부터)가 밀려 있으면, 마감했고 결과가 아직 정해지지 않은 새 시험 회차의 토큰부터 받는다(docs/36 11-79).
+   * 봉인은 회차 차례로만 싣지만 토큰은 앞 회차와 상관없이 받을 수 있어, 밀린 회차가 오래 걸린다고 새 회차까지 무효가 되지는 않는다.
+   * 회차 길이(10분 이상)가 마감에서 결과 결정까지보다 길어 그런 회차는 많아야 하나다
+   */
+  private async logAhead(round: number): Promise<void> {
+    const schedule = this.schedule();
+    const now = this.now();
+    const ahead = (roundAt(schedule, now) ?? 0) - 1;
+    if (
+      ahead <= round ||
+      this.aheadTokens.has(ahead) ||
+      this.earlySealRequired(schedule, ahead)
+    )
+      return;
+    const { closesAt } = roundTimes(schedule, ahead);
+    if (now >= drandTime(drandRoundForClose(closesAt))) return;
+    // 앞 회차가 밀린 동안에는 예측을 받지 않아 목록이 바뀔 일이 없지만, 토큰을 받은 목록은 확실히 닫아 둔다
+    this.sealingFrom = Math.max(this.sealingFrom, ahead);
+    const digest = sealDigest(this.sealParts(ahead));
+    const logged = await this.o.rootLog.log(digest, {
+      closesAt,
+      lastChance: now >= closesAt + this.o.sealDeadline - 30,
+    });
+    if (logged) this.aheadTokens.set(ahead, { digest: toHex(digest), logged });
+  }
+
+  /** 사본을 다시 읽으려고 기다리는 무효 시험 회차(기관에 다시 묻지 않게) */
+  private trialVoid: number | null = null;
+  /** 관측 전 사본으로 봉인한 시험 회차. 사본이 이미 있으니 「놓침」으로 세지 않는다 */
+  private readonly copiedSeals = new Set<number>();
+  /** 지금 창(`TRIAL_READ_WINDOW`)에서 시험 회차 사본 읽기에 쓴 몫 */
+  private trialReads = { since: 0, failures: 0, ms: 0 };
+  /** 결과가 정해진 밀린 회차의 사본을 기다리는 끝(`until`). `before`회차 앞의 회차가 함께 쓴다 */
+  private trialWait = { until: 0, before: 0 };
+  /** 사본 읽기가 이어서 실패한 횟수와 다시 읽을 때 */
+  private trialRetry = { failed: 0, at: 0 };
+
+  /**
+   * 무효로 닫을 시험 회차의 관측 전 사본. 쓸 수 있으면 그 글, 없거나 쓸 수 없거나 더 읽지 않기로 했으면 null,
+   * 잠시 뒤 다시 읽을 것이면 "retry".
+   * - 결과가 이미 정해진 회차: 다음 회차 마감 60초 전까지 다시 읽는다. 그때까지 못 읽으면 남은 밀린 회차를 읽지 않고 닫는다
+   * - 결과가 아직 정해지지 않았거나 그 시각까지 남은 시간이 없는 회차: 모든 회차가 함께 쓰는 짧은 몫만 쓴다. 무효인지가
+   *   결과보다 먼저 정해지게, 결과가 정해지기 전에 끝날 읽기만 시작한다
+   */
+  private async trialCopy(
+    round: number,
+    parts: SealParts,
+  ): Promise<{ text: string } | null | "retry"> {
+    const now = this.now();
+    if (round < this.trialWait.before && now >= this.trialWait.until)
+      return null;
+    const until = this.trialWaitUntil(now);
+    if (now >= this.trialReads.since + TRIAL_READ_WINDOW)
+      this.trialReads = { since: now, failures: 0, ms: 0 };
+    const reads = this.trialReads;
+    // 결과가 아직 정해지지 않은 회차는, 그 시각에 시작한 읽기가 결과보다 먼저 끝날 수 있을 때만 읽는다
+    const drawAt = this.drawAt(round);
+    const inTime = (start: number) =>
+      now >= drawAt || start + ANCHOR_READ_SECONDS < drawAt;
+    if (until !== null) this.trialWait = until;
+    else {
+      if (!inTime(now)) return null;
+      if (reads.failures >= TRIAL_READ_TRIES || reads.ms >= TRIAL_READ_MS)
+        return null;
+    }
+    if (now < this.trialRetry.at) return "retry";
+    const started = this.o.clock.now();
+    try {
+      const text = await this.o.anchor.earlySealText(
+        anchorBranch(this.schedule(), round),
+        earlySealPath(ledgerId(this.genesis), round),
+      );
+      this.trialRetry = { failed: 0, at: 0 };
+      if (text === null) return null;
+      return (await this.validCopy(text, parts)) ? { text } : null;
+    } catch (err) {
+      const failed = this.trialRetry.failed + 1;
+      if (until === null) reads.failures++;
+      const again =
+        until !== null
+          ? this.now() < until.until
+          : reads.failures < TRIAL_READ_TRIES &&
+            inTime(this.now() + PENDING_RETRY);
+      const gap = Math.min(TRIAL_RETRY_MAX, PENDING_RETRY * 2 ** (failed - 1));
+      const wait = until === null ? PENDING_RETRY : gap;
+      this.trialRetry = { failed, at: again ? this.now() + wait : 0 };
+      this.o.log?.(
+        `${round}회차 관측 전 사본을 읽지 못했다(${again ? `${wait}초 뒤 다시` : "더 읽지 않고 닫는다"}): ${String(err)}`,
+      );
+      return again ? "retry" : null;
+    } finally {
+      if (until === null) reads.ms += this.o.clock.now() - started;
+    }
+  }
+
+  /** 그 회차의 결과가 결정되는 때 */
+  private drawAt(round: number): number {
+    const { closesAt } = roundTimes(this.schedule(), round);
+    return drandTime(drandRoundForClose(closesAt));
+  }
+
+  /** 결과가 정해진 밀린 회차의 사본을 언제까지 다시 읽을지. 짧은 몫만 쓸 회차면 null */
+  private trialWaitUntil(
+    now: number,
+  ): { until: number; before: number } | null {
+    // 마감했지만 결과가 아직 정해지지 않은 회차가 있으면(이 회차일 수도 있다) 짧게만 읽는다
+    const open = roundAt(this.schedule(), now) ?? 1;
+    if (now < this.drawAt(open - 1)) return null;
+    const { closesAt } = roundTimes(this.schedule(), open);
+    const until = closesAt - TRIAL_WAIT_MARGIN;
+    return now < until ? { until, before: open } : null;
   }
 
   /** 그 회차의 응모권·등록 목록으로 만든 봉인 값 재료(마감 뒤에는 바뀌지 않는다) */
@@ -1182,6 +1357,7 @@ export class StardrawServer {
       const tokenDeadline = closesAt + this.o.sealDeadline;
       if (now < tokenDeadline && now < deadline) {
         const logged = await this.o.rootLog.log(digest, {
+          closesAt,
           lastChance: now >= tokenDeadline - 30,
         });
         if (!logged) return false;
@@ -1197,7 +1373,7 @@ export class StardrawServer {
       // 기한 안에 토큰을 받지 못했다. 되살린 DB처럼 남긴 글이 없을 수 있어, 사본이 이미 있는지 읽어 보고 정한다
       const found = await this.readEarlySeal(round);
       if (found === "error") return false;
-      if (found && this.timelyCopy(found, deadline, digest)) {
+      if (found && (await this.usableCopy(found, deadline, parts))) {
         this.publishLive(round, found.text, digest);
         return true;
       }
@@ -1206,7 +1382,7 @@ export class StardrawServer {
         parts,
         digest,
         found
-          ? "관측 전 사본이 기한보다 늦게 올랐다"
+          ? "관측 전 사본이 기한보다 늦게 올랐거나 내용이 다르다"
           : "기한 안에 시각 인증 토큰을 받지 못했다",
       );
       return true;
@@ -1219,24 +1395,11 @@ export class StardrawServer {
       this.startEarlySeal();
       return false;
     }
-    if (!pending.pushed) {
-      this.sealLiveVoid(
-        round,
-        parts,
-        digest,
-        "기한까지 관측 전 사본을 올리지 못했다",
-      );
-      return true;
-    }
-    // 올리기를 시작했으니 GitHub에 있을 수 있다. 읽어 보고 정한다(읽지 못하면 무효로 닫지 않고 다시)
+    // GitHub에 있을 수 있다(올리기를 시작했거나, 올리기 전에 뜬 백업으로 되살렸다). 읽어 보고 정한다(읽지 못하면 무효로 닫지 않고 다시)
     const found = await this.readEarlySeal(round);
     if (found === "error") return false;
-    if (
-      found &&
-      found.text === pending.text &&
-      this.timelyCopy(found, deadline, digest)
-    ) {
-      this.publishLive(round, pending.text, digest);
+    if (found && (await this.usableCopy(found, deadline, parts))) {
+      this.publishLive(round, found.text, digest);
       return true;
     }
     this.sealLiveVoid(
@@ -1268,16 +1431,37 @@ export class StardrawServer {
     }
   }
 
-  /** 사본이 이 회차 봉인 값이고 커밋 시각이 기한 안인지 */
-  private timelyCopy(
+  /**
+   * 올라 있는 사본으로 이 회차를 봉인해도 되는지. 셋을 모두 지켜야 한다.
+   * - 커밋 시각이 기한 안이다
+   * - 지금 DB의 목록으로 다시 만든 봉인 파일과 글자까지 같다(봉인 시각과 증명 칸만 사본에서 읽는다)
+   * - 그 증명이 유효 회차의 기준을 지킨다
+   */
+  private async usableCopy(
     found: { text: string; commitDate: number | null },
     deadline: number,
-    digest: Uint8Array,
-  ): boolean {
+    parts: SealParts,
+  ): Promise<boolean> {
     if (found.commitDate === null || found.commitDate > deadline) return false;
+    return this.validCopy(found.text, parts);
+  }
+
+  /**
+   * 사본 글이 지금 DB의 목록으로 만든 유효한 봉인 파일인지(커밋 시각은 보지 않는다).
+   * 봉인 시각이 마감부터 결과 결정 전 사이여야 한다: 결과를 안 뒤에 만든 봉인은 어떤 경우에도 쓰지 않는다
+   */
+  private async validCopy(text: string, parts: SealParts): Promise<boolean> {
+    const digest = sealDigest(parts);
+    const { closesAt } = roundTimes(this.schedule(), parts.round);
     try {
+      const { loggedAt, log } = JSON.parse(text) as {
+        loggedAt: number;
+        log: unknown;
+      };
       return (
-        (JSON.parse(found.text) as { digest?: string }).digest === toHex(digest)
+        !isVoidRound(closesAt, loggedAt) &&
+        text === sealFileText(parts, digest, loggedAt, log) &&
+        (await this.o.rootLog.verify(digest, { loggedAt, proof: log }))
       );
     } catch {
       return false;
@@ -1380,7 +1564,7 @@ export class StardrawServer {
         this.opsContext(),
       );
       for (const p of problems)
-        this.o.log?.(`${round}회차 기록의 운영 기록 문제: ${p}`);
+        this.o.log?.(`${round}회차 기록의 운영 기록 문제: ${p.message}`);
       for (const op of operations)
         this.o.log?.(
           `${round}회차 기록에 운영 기록을 실었다: ${describeOp(op)}`,
@@ -1635,7 +1819,7 @@ export class StardrawServer {
     );
     const mine = rejected.find((r) => toHex(opId(r.op)) === id);
     if (mine) {
-      if (/국장 패스키가 아닙니다/.test(mine.problem))
+      if (mine.problem === SIGNER_NOT_DIRECTOR)
         throw new EntryError(
           "국장 패스키가 아닙니다. 우주국이 지정한 국장 패스키로 서명해 주세요",
           403,
@@ -1969,6 +2153,28 @@ export class StardrawServer {
       }
       store.setPendingSeal({ ...pending, pushed: true, confirmed: true });
     } catch (err) {
+      if (err instanceof EarlySealExists) {
+        // 되살린 DB처럼 남긴 글을 잃어 토큰을 새로 받은 회차다. 먼저 올라 있는 사본은 고치지 않고, 쓸 수 있으면 그것으로 봉인한다
+        const parts = this.sealParts(round);
+        const found = await this.readEarlySeal(round);
+        if (found !== "error") {
+          if (found && (await this.usableCopy(found, deadline, parts)))
+            store.setPendingSeal({
+              round,
+              text: found.text,
+              pushed: true,
+              confirmed: true,
+            });
+          else {
+            // 쓸 수 없는 사본은 다시 봐도 그대로다. 기한이 지나면 sealDue가 무효로 닫는다
+            this.nextPendingTry = deadline;
+            this.o.log?.(
+              `${round}회차 관측 전 사본이 이미 있지만 이 회차의 봉인으로 쓸 수 없다`,
+            );
+          }
+          return;
+        }
+      }
       this.nextPendingTry = this.now() + PENDING_RETRY;
       this.o.log?.(
         `${round}회차 관측 전 사본을 올리지 못해 ${PENDING_RETRY}초 뒤 다시 시도한다: ${String(err)}`,
@@ -1991,7 +2197,11 @@ export class StardrawServer {
       const { closesAt } = roundTimes(schedule, round);
       const late = this.now() >= drandTime(drandRoundForClose(closesAt));
       // 정식 회차는 공개 전에 올렸고(pushPendingSeal), 무효로 닫힌 봉인(증거 없음)은 올릴 까닭이 없다
-      if (this.earlySealRequired(schedule, round) || !store.seal(round)?.log) {
+      if (
+        this.earlySealRequired(schedule, round) ||
+        !store.seal(round)?.log ||
+        this.copiedSeals.has(round)
+      ) {
         store.setEarlySealed(round);
         continue;
       }
@@ -2032,9 +2242,30 @@ export class StardrawServer {
   private anchoring: Promise<void> | null = null;
   private nextAnchorTry = 0;
   private nextMirrorTry = 0;
+  /**
+   * 앵커 파일이 이미 다른 내용으로 있어 앵커를 멈췄다(docs/36 11-83). 다시 보내도 같으므로 다시 띄울 때까지 보내지 않는다.
+   * 회차 진행과 관측 전 사본은 따로 돌아 이어지고, `anchorLag`가 늘어 감시가 알린다
+   */
+  private anchorStopped = false;
+
+  /** 앵커를 남기지 못했다: 다른 내용이 있으면 멈추고, 그 밖에는 1분 뒤 다시 */
+  private anchorFailed(what: string, err: unknown): void {
+    if (err instanceof AnchorExists) {
+      this.anchorStopped = true;
+      this.o.log?.(
+        `${what} 앵커를 멈춘다. 장부와 앵커가 어긋나 사람이 봐야 한다: ${String(err)}`,
+      );
+      return;
+    }
+    this.nextAnchorTry = this.now() + 60;
+    this.o.log?.(
+      `${what} 앵커를 남기지 못해 1분 뒤 다시 시도한다: ${String(err)}`,
+    );
+  }
 
   private startAnchoring(): void {
-    if (this.anchoring || this.now() < this.nextAnchorTry) return;
+    if (this.anchoring || this.anchorStopped || this.now() < this.nextAnchorTry)
+      return;
     const { store } = this.o;
     const anchored = store.anchored();
     const branchNow =
@@ -2067,10 +2298,7 @@ export class StardrawServer {
         await this.o.anchor.anchorGenesis(this.genesis);
         store.setGenesisAnchored();
       } catch (err) {
-        this.nextAnchorTry = this.now() + 60;
-        this.o.log?.(
-          `처음 일정표 앵커를 남기지 못해 1분 뒤 다시 시도한다: ${String(err)}`,
-        );
+        this.anchorFailed("처음 일정표", err);
         return;
       }
     }
@@ -2113,6 +2341,7 @@ export class StardrawServer {
             await this.o.anchor.anchor(entry, branch, files);
             this.setMirrored(branch, round, round);
           } catch (err) {
+            if (err instanceof AnchorExists) throw err;
             // 사본 때문에 앵커가 밀리지 않게 앵커 파일만 따로 남긴다
             this.mirrorFailed(`${round}회차 장부 사본을 올리지`, err);
             await this.o.anchor.anchor(entry, branch);
@@ -2120,10 +2349,7 @@ export class StardrawServer {
         else await this.o.anchor.anchor(entry, branch);
         store.setAnchored(round);
       } catch (err) {
-        this.nextAnchorTry = this.now() + 60;
-        this.o.log?.(
-          `${round}회차 앵커를 남기지 못해 1분 뒤 다시 시도한다: ${String(err)}`,
-        );
+        this.anchorFailed(`${round}회차`, err);
         return;
       }
     }

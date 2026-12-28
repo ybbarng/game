@@ -1,11 +1,9 @@
 "use client";
 
 import { acceptFrom, DRAND_DELAY, roundTimes } from "@game/stardraw-core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
-import { mainPress } from "@/lib/pressed-here";
-import { swipeResult } from "../broadcast-swipe";
 import { gateClock } from "../gate-status";
 import { buzzOnce } from "../haptics";
 import type { LedgerStatus } from "../local-ledger";
@@ -13,6 +11,7 @@ import { roundShort } from "../round-label";
 import { type Services, serverApi } from "../services";
 import { RoomIcon } from "./PlaceIcons";
 import { liveDrawRound, liveOver } from "./RoomView";
+import { useSwipeAway } from "./swipe-away";
 
 /**
  * 지금 관측할 회차: 예측(응모)이 마감된 때부터 그 회차 관측(실시간 추첨 연출)이 끝날 때까지. 예측 중이면 null.
@@ -99,9 +98,7 @@ export function BroadcastToast({
   onGo: (round: number) => void;
 }) {
   const [dismissed, setDismissed] = useState<Set<number>>(new Set());
-  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const [ready, setReady] = useState(false);
-  const start = useRef<{ x: number; y: number } | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: 화면이 바뀌면 다시 쉰다
   useEffect(() => {
     setReady(false);
@@ -125,19 +122,16 @@ export function BroadcastToast({
   useEffect(() => {
     if (shown !== null) buzzOnce("broadcast", shown);
   }, [shown]);
+  const dismiss = () => {
+    if (round !== null) setDismissed((s) => new Set(s).add(round));
+  };
+  const { drag, handlers } = useSwipeAway((result) => {
+    if (result === "dismiss") dismiss();
+    else if (result === "go" && round !== null) onGo(round);
+  });
   if (shown === null || round === null) return null;
   const text = broadcastText(services, status, round, live !== null);
-  const dismiss = () => setDismissed((s) => new Set(s).add(round));
 
-  const end = () => {
-    const d = drag;
-    start.current = null;
-    setDrag(null);
-    if (!d) return;
-    const r = swipeResult(d);
-    if (r === "dismiss") dismiss();
-    else if (r === "go") onGo(round);
-  };
   const dx = drag?.x ?? 0;
   const dy = drag?.y ?? 0;
 
@@ -154,24 +148,7 @@ export function BroadcastToast({
         type="button"
         data-broadcast={round}
         aria-label={`카노푸스 우주국 방송: ${text} 누르면 관측지로 이동합니다`}
-        onPointerDown={(e) => {
-          if (!mainPress(e)) return;
-          start.current = { x: e.clientX, y: e.clientY };
-          setDrag({ x: 0, y: 0 });
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          if (!start.current) return;
-          setDrag({
-            x: e.clientX - start.current.x,
-            y: e.clientY - start.current.y,
-          });
-        }}
-        onPointerUp={end}
-        onPointerCancel={() => {
-          start.current = null;
-          setDrag(null);
-        }}
+        {...handlers}
         onKeyDown={(e) => {
           if (e.key === "Escape") dismiss();
         }}

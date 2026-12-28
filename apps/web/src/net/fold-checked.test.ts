@@ -107,6 +107,25 @@ it("확인을 마쳤다는 말이 오지 않으면 정한 시간까지만 기다
   expect(await result).toBe("손님1을 내보내 게임을 시작하지 못했어요.");
 });
 
+it("앞 게임을 확인하는 중이라는 알림은 기다리지 않고 바로 접는다", async () => {
+  const { room, result } = await dealing(minhwatu);
+  const heardByHost: object[] = [];
+  room.host.onIncident((notice) => heardByHost.push(notice));
+  const [guest] = room.guests;
+  guest?.transport.send(
+    {
+      t: "incident",
+      reporter: guest.seat,
+      ...CHECKING,
+      gameNo: room.host.gameNo - 1,
+    },
+    "host",
+  );
+  await until(() => heardByHost.length > 0, "방장이 들음");
+  room.host.kick(2);
+  expect(await result).toBe("손님1을 내보내 게임을 시작하지 못했어요.");
+});
+
 it("방장 기기가 확인하는 동안은 시작하는 중이고, 마치면 멈춘다", async () => {
   const { room, result } = await dealing(minhwatu);
   hostFinds(room, CHECKING);

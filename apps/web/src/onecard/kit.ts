@@ -359,6 +359,9 @@ export const onecardKit: OnecardKit = {
     stepNotes: (events, name) => onecardStepNotes(events as GameEvent[], name),
   },
   botFor: (level) => toKitBot(onecardBotFor(level)),
+  /** 한 장을 남기는 카드는 외침 창을 연다 */
+  timedChoice: (view, action) =>
+    action.type === "play" && view.handCounts[view.mySeat] === 2,
   /**
    * 외침 창(본인 시간 P·잡기 창 T, docs/42 B안 4·5·7번). 엔진은 시간을 재지 않고 열린 창만 알려 준다.
    * 대국을 돌리는 기기가 창 번호마다 시계를 걸고 다 되면 `timeout`을 넣는다. 창 번호는 P가 T로 바뀌면 새로 바뀐다

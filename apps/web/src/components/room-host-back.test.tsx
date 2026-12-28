@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadAuditHistory } from "@/net/audit-history";
 import { isHostLeftFailure } from "@/net/audit-text";
+import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { useFairBar } from "@/net/fair-bar";
 import { holdReveal, resultOf } from "@/net/fold-start-fixture";
 import { GuestRoom } from "@/net/guest-room";
@@ -49,6 +50,7 @@ async function until(condition: () => boolean, what: string): Promise<void> {
     if (Date.now() - start > 50_000)
       throw new Error(`기다리다 시간이 지났다: ${what}`);
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await act(cryptoIdle);
   }
 }
 

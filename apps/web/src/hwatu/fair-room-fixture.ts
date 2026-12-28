@@ -10,6 +10,7 @@ import { isHiddenId } from "@game/hwatu";
 import { expect } from "vitest";
 import type { GameKit, KitBot } from "@/game/kit";
 import { closeWhenDone } from "@/net/close-when-done";
+import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import type { AuditResult, FairSaved, GuestRoom } from "@/net/guest-room";
 import type { HostRoom, IncidentNotice } from "@/net/host-room";
 import { type HostStore, memoryHostStore } from "@/net/host-store";
@@ -18,7 +19,10 @@ import { MemoryNetwork } from "@/net/transport";
 
 await prepareGroup("r255");
 
-/** 조건이 맞을 때까지 기다린다. 상한은 멈춘 시험을 잡는 안전장치라 시험 상한(180초) 바로 아래로 둔다 */
+/**
+ * 조건이 맞을 때까지 기다린다. 상한은 멈춘 시험을 잡는 안전장치라 시험 상한(180초) 바로 아래로 둔다. 조건 안에서 시계를
+ * 넘기는 시험이 있어, 서명·확인이 도는 동안에는 조건을 보지 않는다(net/crypto-idle-fixture.ts)
+ */
 export async function until(
   condition: () => boolean,
   what = "조건",
@@ -29,6 +33,7 @@ export async function until(
     if (Date.now() - start > ms)
       throw new Error(`${what}을 기다리다 시간이 지났다`);
     await new Promise((resolve) => setTimeout(resolve, 2));
+    await cryptoIdle();
   }
 }
 
@@ -224,5 +229,6 @@ export async function playHwatu(options: {
       act(`g${i}`, g.match?.current(), (a) => g.match?.submit(a));
     options.tick?.();
     await new Promise((resolve) => setTimeout(resolve, 2));
+    await cryptoIdle();
   }
 }

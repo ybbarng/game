@@ -38,6 +38,8 @@ const files: Record<string, string> = import.meta.glob(
     // 윷 말 길·쓰는 차례 퀴즈를 엔진으로 만드는 파일: 보기가 단추 글(「판에서 나요」)이고 해설은 문장 조각을 이어 만든다.
     // 만든 질문·해설은 tutorial-paths.test.ts가 study/tone 판정으로 본다. 파일 하나만 빼고 꼴(tutorial-*.ts)로 넓히지 않는다
     "!./yut/tutorial-paths.ts",
+    // 장기 「이 기물로 외통할 수 있나」 단원: 보기가 단추 글이다. 설명·해설은 janggi/study-text.test.ts가 study/tone 판정으로 본다
+    "!./janggi/material-lesson.ts",
     // 윷 확률·말 재기 퀴즈: 보기가 단추 글(「줄어요」)이다. 설명·질문·해설은 tutorial-odds.test.ts가 study/tone 판정으로 본다
     "!./yut/tutorial-odds.ts",
     // 은하 「무엇을 살까」·「언제 올릴까」: 보기가 단추 글(「늘어요」·「아무것도 하지 않는다」)이고 해설은 사실 조각을 이어 만든다.
@@ -165,6 +167,9 @@ const files: Record<string, string> = import.meta.glob(
     "!./minhwatu/learn/order-quiz.ts",
     "!./minhwatu/learn/order-facts.ts",
     "!./minhwatu/learn/order-select-suite.ts",
+    // 민화투 고급 판단 「마지막 두 장」 단원도 같다. 설명·물음·풀이 글은 minhwatu/learn/last-lessons.test.ts가 study/tone 판정으로 본다
+    "!./minhwatu/learn/last-lessons.ts",
+    "!./minhwatu/learn/last-quiz.ts",
     // 민화투 고급 판단 「복기」 단원도 같다. 설명·물음·풀이 글은 minhwatu/learn/review-lessons.test.ts가 study/tone 판정으로
     // 본다. 장면 고르기 도구(review-select-suite)는 bench만 쓰는 시험 도우미다
     "!./minhwatu/learn/review-lessons.ts",

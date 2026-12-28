@@ -149,7 +149,8 @@ export function blindStampRequest(
  * 계정에 묶기). 씨앗은 비밀이라 서버는 여전히 가린 값에서 자격 열쇠를 알 수 없다(블라인드 성질 유지)
  */
 export function blindFactorFromSeed(seed: Uint8Array): bigint {
-  if (seed.length !== QUAL_SEED_LENGTH) throw new Error("씨앗은 16바이트");
+  if (seed.length !== QUAL_SEED_LENGTH)
+    throw new Error("씨앗은 16바이트여야 합니다.");
   const wide = concat(
     taggedHash("stardraw/qual-blind/v1", seed, new Uint8Array([0])),
     taggedHash("stardraw/qual-blind/v1", seed, new Uint8Array([1])),
@@ -219,10 +220,11 @@ export function signBlinded(
   secretKey: Uint8Array,
   blinded: Uint8Array,
 ): Uint8Array {
-  if (blinded.length !== STAMP_LENGTH) throw new Error("가린 값은 48바이트");
+  if (blinded.length !== STAMP_LENGTH)
+    throw new Error("가린 값은 48바이트여야 합니다.");
   const point = G1.fromBytes(blinded);
   point.assertValidity();
-  if (point.is0()) throw new Error("가린 값이 무한원점이다");
+  if (point.is0()) throw new Error("가린 값이 무한원점입니다.");
   return Sigs.sign(point, secretKey).toBytes(true);
 }
 
@@ -306,7 +308,8 @@ export function newQualSeed(): Uint8Array {
 
 /** 씨앗 → 자격 열쇠. 스칼라 = taggedHash("stardraw/qual-key/v1", 씨앗) mod (n−1) + 1 */
 export function qualKeyFromSeed(seed: Uint8Array): QualKey {
-  if (seed.length !== QUAL_SEED_LENGTH) throw new Error("씨앗은 16바이트");
+  if (seed.length !== QUAL_SEED_LENGTH)
+    throw new Error("씨앗은 16바이트여야 합니다.");
   const h = taggedHash("stardraw/qual-key/v1", seed);
   let n = 0n;
   for (const b of h) n = (n << 8n) | BigInt(b);

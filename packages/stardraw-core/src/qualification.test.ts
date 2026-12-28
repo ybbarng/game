@@ -360,7 +360,7 @@ describe("응모권 v2(자격 증서를 붙인 응모권)", () => {
     expect(decodeTicket(encodeTicket(v1)).qual).toBeUndefined();
     const bytes = encodeTicket(v1);
     bytes[0] = 3;
-    expect(() => decodeTicket(bytes)).toThrow("모르는 예측서 판");
+    expect(() => decodeTicket(bytes)).toThrow("모르는 예측서 형식입니다(3).");
   });
 
   it("자격 서명 대상은 응모권 앞부분과 증서를 덮는다", () => {

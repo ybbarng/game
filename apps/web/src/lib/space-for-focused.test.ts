@@ -113,6 +113,8 @@ describe("창에서 키를 받는 게임 화면은 모두 공용 판정을 거�
       "components/LeaveConfirm.tsx",
       "galaxy/components/GalaxyReplay.tsx",
       "gostop/components/GostopReplay.tsx",
+      // Esc로 접기만 한다
+      "hwatu/components/HwatuCapturedOpen.tsx",
       "janggi/components/JanggiReplay.tsx",
       "minhwatu/components/MinhwatuReplay.tsx",
       "nyrongppong/components/NyrongppongReplay.tsx",

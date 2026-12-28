@@ -39,7 +39,8 @@ function fakeRaw(files: Record<string, string>): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const url = String(input);
     // 키: "브랜치/경로"
-    const prefix = "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/";
+    const prefix =
+      "https://raw.githubusercontent.com/ybbarng/stardraw-ledger/refs/heads/";
     const path = url.startsWith(prefix) ? url.slice(prefix.length) : "";
     const body = files[path];
     return body === undefined
@@ -110,6 +111,18 @@ describe("앵커 확인(githubAnchorVerifier)", () => {
       })(record),
     ).toBe(false);
     expect(await verifierWith({})(record)).toBeNull();
+  });
+
+  it.each<[string, () => Promise<Response>]>([
+    ["서버 오류(503)", async () => new Response("", { status: 503 })],
+    ["요청 제한(429)", async () => new Response("", { status: 429 })],
+    ["연결 실패", () => Promise.reject(new TypeError("fetch failed"))],
+  ])("%s는 없는 것과 가른다", async (_name, answer) => {
+    const opts = { repo: "ybbarng/stardraw-ledger", fetchFn: answer };
+    expect(
+      await githubAnchorVerifier({ ...opts, genesis: TRIAL })(record),
+    ).toBe("unreachable");
+    expect(await githubGenesisVerifier(opts)(TRIAL)).toBe("unreachable");
   });
 
   it("장부 검사에 넣으면 어긋남은 문제로, 없음은 건너뜀으로 남는다", async () => {

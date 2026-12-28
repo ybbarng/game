@@ -11,6 +11,7 @@ import {
 import { ChatBox } from "@/components/ChatBox";
 import { ConnectingNotice } from "@/components/ConnectingNotice";
 import { FairLine, RoomKindPicker } from "@/components/FairLine";
+import { HOST_AWAY_TEXT } from "@/components/fair-texts";
 import { InviteLink } from "@/components/InviteLink";
 import { KeepJosa } from "@/components/KeepJosa";
 import { KickButton } from "@/components/KickButton";
@@ -955,9 +956,7 @@ export function RoomScreen<
         <LiveBox partly className="flex flex-col gap-4">
           {inLobby && (reconnecting || hostLeft) && (
             <p className="rounded-xl bg-rose-700/80 px-3 py-2 text-center text-sm">
-              {hostLeft
-                ? HOST_LEFT_TEXTS[hostLeft].lobby
-                : "방장과 연결이 끊겼어요. 다시 연결하는 중…"}
+              {hostLeft ? HOST_LEFT_TEXTS[hostLeft].lobby : HOST_AWAY_TEXT}
             </p>
           )}
           {inLobby && !isHost && hostIsOutdated(lobby) && (

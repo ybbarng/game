@@ -24,7 +24,7 @@ import {
   turnLimitOf,
 } from "@game/galaxy-engine";
 
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money, SEASON_NAMES, squareName } from "./format";
@@ -362,7 +362,7 @@ function rateText(f: Facts, facts: SceneFacts, square: number): string {
   const level = facts.levels[square] ?? 1;
   const g = star?.group ?? 0;
   if (level >= 2)
-    return `${f.add("level", "up", level)}이라 별 값의 ${f.add("pct", "level2", RULES.level2)}`;
+    return `${ra(f.add("level", "up", level))} 별 값의 ${f.add("pct", "level2", RULES.level2)}`;
   const owned = ownedInGroup(facts, facts.owners[square] ?? -1, g);
   const size = facts.board.groups[g]?.squares.length ?? 0;
   const one = f.add("level", "mine", level);
@@ -390,7 +390,7 @@ function seasonLine(
   if (hot.length > 0) parts.push(`${subj(hot.map(groupKo).join("·"))} 제철이`);
   if (cold.length > 0)
     parts.push(`${topic(cold.map(groupKo).join("·"))} 제철이 아니`);
-  return `${topic(roundText)} ${name}이라 ${parts.join("고, ")}에요.`;
+  return `${topic(roundText)} ${ra(name)} ${parts.join("고, ")}에요.`;
 }
 
 /** 이용료 셈 해설(그때 판 사실로). 마지막 값이 엔진 `rentOf`와 같은지는 시험이 본다 */
@@ -406,7 +406,7 @@ function rentWork(
   const ctx = context(facts, sq, round);
   const [plain, seasonal, final] = stages(facts, sq);
   const lines = [
-    `${topic(ko(id))} ${rateText(f, facts, sq)}라 정거장만 보면 ${copula(f.add("rent", id, plain, ...ctx, 0))}.`,
+    `${topic(ko(id))} ${ra(rateText(f, facts, sq))} 정거장만 보면 ${copula(f.add("rent", id, plain, ...ctx, 0))}.`,
   ];
   const inSeason =
     !facts.meteor &&
@@ -688,7 +688,7 @@ function explains(): SkyExplain[] {
     kind: "explain" as const,
     title: "계절이 바뀌는 차례",
     body: [
-      `**별빛**(✦)은 이 게임의 돈이에요. 별을 산 사람은 그 별에 **정거장** 첫 단을 세우고, 남의 별에 멈춘 사람은 별 주인에게 정거장 **이용료**를 내요. 같은 별자리 별을 모두 가지면 **별자리 완성**이고, 그때부터 정거장을 한 단씩 올릴 수 있어요. 첫 단을 ${a.add("level", "first", 1)}, 한 단 올린 것을 ${a.add("level", "second", 2)}이라고 불러요.`,
+      `**별빛**(✦)은 이 게임의 돈이에요. 별을 산 사람은 그 별에 **정거장** 첫 단을 세우고, 남의 별에 멈춘 사람은 별 주인에게 정거장 **이용료**를 내요. 같은 별자리 별을 모두 가지면 **별자리 완성**이고, 그때부터 정거장을 한 단씩 올릴 수 있어요. 첫 단을 ${a.add("level", "first", 1)}, 한 단 올린 것을 ${ra(a.add("level", "second", 2))}고 불러요.`,
       `이용료는 별 값의 몇 %예요. ${topic(a.add("level", "first", 1))} 주인이 그 별자리 별을 하나 가지면 ${a.add("pct", "single", RULES.single)}, 둘이면 ${a.add("pct", "pair", RULES.pair)}, 셋을 모두 가져 완성하면 ${copula(a.add("pct", "complete", RULES.complete))}. ${topic(a.add("level", "second", 2))} ${copula(a.add("pct", "level2", RULES.level2))}. 별 값에 곱해 ${ro(a.add("unit", "", ROUND_UNIT))} 반올림해요.`,
       `모두가 한 번씩 하는 것을 한 돌림이라 하고, 몇째 돌림인지를 「몇차례째」로 세요. 기본 판은 둘이면 한 사람이 ${a.add("turns", "2", t2)}, 넷이면 ${obj(a.add("turns", "4", t4))} 해요.`,
       `판을 만들 때 켜는 규칙 「제철 하늘」을 켠 판은 판 길이를 네 구간으로 나눠, 가을 → 겨울 → 봄 → 여름 차례로 그 계절 별자리 둘이 **제철**이에요. 둘이면 ${a.add("period", "2", t2 / 4)}, 넷이면 ${a.add("period", "4", t4 / 4)} 계절이 바뀌어요. ${copula(pairs)}.`,

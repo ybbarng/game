@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { countTurns, slowClock } from "./breathe-fixture";
 import { toHex } from "./bytes";
 import {
   type DrandBeacon,
@@ -50,6 +51,8 @@ import {
   unsignedTicket,
 } from "./ticket";
 import {
+  type LedgerItem,
+  type LedgerProblem,
   proveMembership,
   type VerifyOptions,
   verifyLedger,
@@ -142,9 +145,32 @@ function sortedLike(_record: RoundRecord, list: Ticket[]): Ticket[] {
   );
 }
 
-function messages(report: {
-  problems: { round: number; message: string }[];
-}): string[] {
+/** 이 파일이 만드는 문제 문장이 가리키는 항목(위에서부터 처음 맞는 것) */
+const ITEM_OF: [RegExp, LedgerItem][] = [
+  [/^처음 일정표: 앵커/, "anchor-genesis"],
+  [/^처음 일정표/, "genesis"],
+  [/앵커/, "anchor"],
+  [/기록 해시와 이어지지|회차 번호가|기록 형식/, "chain"],
+  [/^등록 /, "registration"],
+  [/^별명 /, "nickname"],
+  [/작업 증명/, "pow"],
+  [/머클 루트|예측 수가/, "merkle"],
+  [/^예측서 /, "ticket"],
+  [/drand (순번|서명)/, "drand"],
+  [/무효/, "void"],
+  [/빛난 별|입상자 목록/, "draw"],
+  [/^일정 변경/, "schedule"],
+  [/^운영 기록/, "operations"],
+];
+
+/** 문제 문장들. 문제마다 문장이 가리키는 항목에 실렸는지도 함께 본다 */
+function messages(report: { problems: LedgerProblem[] }): string[] {
+  expect(report.problems.map((p) => [p.message, p.item])).toEqual(
+    report.problems.map((p) => [
+      p.message,
+      ITEM_OF.find(([re]) => re.test(p.message))?.[1],
+    ]),
+  );
   return report.problems.map((p) => `${p.round}: ${p.message}`);
 }
 
@@ -249,6 +275,46 @@ describe("장부 검사", () => {
     );
     // 루트 로그 시각은 확인 수단을 넣지 않으면 건너뛰었다고 알린다
     expect(report.skipped.filter((s) => s.includes("로그"))).toHaveLength(3);
+  });
+
+  it("한 회차를 앵커까지 다 본 뒤에 그 회차까지 봤다고 알린다", async () => {
+    const ledger = await buildLedger();
+    const seen: string[] = [];
+    await verifyLedger(
+      ledger.schedule,
+      ledger.records,
+      ledger.tickets,
+      ledger.registrations,
+      {
+        ...OPTIONS,
+        anchorVerifier: async (record) => {
+          seen.push(`앵커 ${record.round}`);
+          return true;
+        },
+        onRound: (done, total) => seen.push(`${done}/${total}`),
+      },
+    );
+    expect(seen).toEqual(["앵커 1", "1/3", "앵커 2", "2/3", "앵커 3", "3/3"]);
+  });
+
+  it("등록·서명·작업 증명 하나마다, 그리고 회차마다 화면에 차례를 넘길 수 있다", async () => {
+    const ledger = await buildLedger(1);
+    const turns = countTurns();
+    slowClock();
+    try {
+      await verifyLedger(
+        ledger.schedule,
+        ledger.records,
+        ledger.tickets,
+        ledger.registrations,
+        OPTIONS,
+      );
+      // 등록 넷 + 서명 넷 + 작업 증명 넷 + 회차 하나
+      expect(turns()).toBe(13);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("결과 뒤 응모권을 빼면 응모 수와 머클 루트가 맞지 않는다", async () => {
@@ -480,7 +546,7 @@ describe("장부 검사", () => {
     );
     expect(messages(report)).toEqual(
       expect.arrayContaining([
-        "2: 회차 번호가 2여야 하는데 3입니다.",
+        "2: 회차 번호가 2번이어야 하는데 3번입니다.",
         "2: 앞 기록 해시와 이어지지 않습니다(장부가 바뀌었습니다).",
       ]),
     );

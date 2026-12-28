@@ -28,7 +28,7 @@ import {
   turnLimitOf,
 } from "@game/galaxy-engine";
 
-import { copula, obj, subj, topic } from "@/lib/josa";
+import { copula, obj, ra, subj, topic } from "@/lib/josa";
 import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { lyText, magText, money, SEASON_NAMES, squareName } from "./format";
@@ -575,7 +575,7 @@ function cardWork(f: Facts, facts: SceneFacts, ask: Ask): string {
       lines.push(
         owned >= group.squares.length
           ? `${obj(group.ko)} 완성해 ${obj(f.add("amount", "lineSurveyComplete", CARD_AMOUNTS.lineSurveyComplete))} 받아요.`
-          : `${topic(group.ko)} 별이 ${countWord(owned)}이라 ${obj(f.add("amount", "lineSurvey", CARD_AMOUNTS.lineSurvey))} 받아요.`,
+          : `${topic(group.ko)} 별이 ${ra(countWord(owned))} ${obj(f.add("amount", "lineSurvey", CARD_AMOUNTS.lineSurvey))} 받아요.`,
       );
     });
     lines.push(
@@ -610,7 +610,7 @@ function requestWork(f: Facts, facts: SceneFacts, request: number): string {
   const groups = facts.board.groups.filter(
     (_, g) => ownedInGroup(facts, 0, g) > 0,
   );
-  return `별 수가 아니라 별을 가진 별자리 수로 세요. 내 별은 ${groups.map((g) => g.ko).join("·")}에 있어 별자리가 ${countWord(groups.length)}이라 ${goal.kind === "spread" ? countWord(goal.need) : ""}${done ? "을 채워요" : "에 못 미쳐요"}. 그래서 ${obj(bonus)} ${done ? "받아요" : "못 받아요"}.`;
+  return `별 수가 아니라 별을 가진 별자리 수로 세요. 내 별은 ${groups.map((g) => g.ko).join("·")}에 있어 별자리가 ${ra(countWord(groups.length))} ${goal.kind === "spread" ? countWord(goal.need) : ""}${done ? "을 채워요" : "에 못 미쳐요"}. 그래서 ${obj(bonus)} ${done ? "받아요" : "못 받아요"}.`;
 }
 
 /** 사기 + 의뢰 해설 */

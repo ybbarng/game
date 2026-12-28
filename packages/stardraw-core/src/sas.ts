@@ -48,7 +48,9 @@ export async function sasSecret(
   peerPublicKey: Uint8Array,
 ): Promise<Uint8Array> {
   if (peerPublicKey.length !== PUBLIC_KEY_LENGTH || peerPublicKey[0] !== 0x04)
-    throw new Error("임시 공개 열쇠는 압축하지 않은 P-256 65바이트");
+    throw new Error(
+      "임시 공개 열쇠는 압축하지 않은 P-256 65바이트여야 합니다.",
+    );
   const peer = await crypto.subtle.importKey(
     "raw",
     new Uint8Array(peerPublicKey),

@@ -6,7 +6,7 @@
 import { type Card, type Suit, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic } from "@/lib/josa";
 import { lazyLesson } from "@/tutorial/lazy-lesson";
 import { cardList, suitCards } from "@/tutorial/record-count";
 import { inSuit, playsOf } from "@/tutorial/trick-record";
@@ -131,7 +131,8 @@ function lastLine(scene: HeartsScene, suit: Suit): string {
   const out = 13 - left.length - mine;
   const rest = OTHERS.filter((s) => s !== to);
   const s = symbol(suit);
-  return `${topic(s)} 나온 것이 ${out}장${mine > 0 ? `, 내 손에 ${mine}장` : ""}이라 못 본 것은 ${left.length}장이에요. 내가 ${nameOf(to)}에게 넘긴 ${subj(cardList(left))} 아직 나오지 않았으니, 바로 그 카드예요. 남은 ${subj(s)} 모두 ${nameOf(to)} 손에 있으니 ${names(rest)}에게는 ${subj(s)} 없어요.`;
+  const seen = `나온 것이 ${out}장${mine > 0 ? `, 내 손에 ${mine}장` : ""}`;
+  return `${topic(s)} ${ra(seen)} 못 본 것은 ${left.length}장이에요. 내가 ${nameOf(to)}에게 넘긴 ${subj(cardList(left))} 아직 나오지 않았으니, 바로 그 카드예요. 남은 ${subj(s)} 모두 ${nameOf(to)} 손에 있으니 ${names(rest)}에게는 ${subj(s)} 없어요.`;
 }
 
 /** 그 사람이 그 무늬를 마지막으로 낸 기록 */

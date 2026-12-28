@@ -10,7 +10,7 @@ import { mightyRoomKit } from "@/game/mighty-fair-table";
 import { GuestRoom, NOT_FAIR, OTHER_RULES, START_UNHEARD } from "./guest-room";
 import type { HostRoom } from "./host-room";
 import type { HostMessage } from "./protocol";
-import { startFactsOf } from "./start-facts";
+import { guestSeatOf, startFactsOf } from "./start-facts";
 import {
   openRoom,
   playRound,
@@ -77,6 +77,23 @@ it("시작할 때 들은 값에는 정해 둔 칸만 남긴다", () => {
     mySeat: 1,
     commitments: [{ seat: 0, hash: "ab" }],
   });
+});
+
+it("내 약속이 참가자 자리에 한 번만 적혀 있을 때만 그 자리를 내 자리로 본다", () => {
+  const mine = "a1".repeat(32);
+  const seatOf = (...seats: number[]) =>
+    guestSeatOf(
+      mine,
+      seats
+        .map((seat) => ({ seat, hash: mine }))
+        .concat({ seat: 3, hash: "b2".repeat(32) }),
+    );
+  expect([seatOf(2), seatOf(), seatOf(1, 2), seatOf(0)]).toEqual([
+    2,
+    null,
+    null,
+    null,
+  ]);
 });
 
 describe("시작할 때 들은 값으로 끝까지 확인한다", () => {
@@ -196,6 +213,31 @@ it("시작한 뒤에는 자리 구성이 그대로다. 새로고침한 뒤와 �
   expect(await kinds()).toEqual(seated);
   await room.reload("facts");
   expect(await kinds()).toEqual(seated);
+});
+
+it("새로고침한 참가자는 약속이 컴퓨터 자리에 적혀 있으면 앉던 자리를 지키고, 게임 끝에 약속이 바뀌었다고 알린다", async () => {
+  let reloaded = false;
+  const room = await openRoom({
+    say: (message) =>
+      reloaded && message.t === "started"
+        ? {
+            ...message,
+            commitments: message.commitments.map((c) =>
+              c.seat === 1 ? { ...c, seat: 4 } : c,
+            ),
+          }
+        : message,
+  });
+  await room.start();
+  reloaded = true;
+  await room.reload("nothing");
+  // 4번은 컴퓨터 자리다. 참가자의 자리는 사람이 앉는 자리뿐이다
+  expect(room.a.startFacts?.commitments.map((c) => c.seat)).toContain(4);
+  expect(room.a.lobby?.seats[4]?.kind).toBe("bot");
+  expect(room.a.seat).toBe(1);
+  expect(await room.finish()).toEqual([
+    { ok: false, reason: "방장이 시작할 때 내 약속을 빼거나 바꿨어요." },
+  ]);
 });
 
 describe("정직한 방장", () => {

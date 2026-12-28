@@ -1,3 +1,5 @@
+import type { AnchorMatch } from "./anchor";
+import { breather } from "./breathe";
 import {
   ByteWriter,
   compareBytes,
@@ -79,17 +81,17 @@ export interface VerifyOptions {
   rootLogVerifier?: (record: RoundRecord) => Promise<boolean>;
   /**
    * 회차 기록 해시가 바깥 앵커와 같은지(선택). anchor.ts `githubAnchorVerifier`.
-   * true 같음, false 다름(문제), null 앵커가 없음(skipped)
+   * 다르면 문제, 없거나 받지 못하면 skipped
    */
   anchorVerifier?: (
     record: RoundRecord,
     schedule: Schedule,
-  ) => Promise<boolean | null>;
+  ) => Promise<AnchorMatch>;
   /**
    * 처음 일정표가 바깥 앵커(main 브랜치의 genesis 파일)와 같은지(선택). anchor.ts `githubGenesisVerifier`.
-   * 장부는 다시 시작하지 않는다는 규칙의 확인이다. true 같음, false 다름(문제), null 없음(skipped)
+   * 장부는 다시 시작하지 않는다는 규칙의 확인이다. 다르면 문제, 없거나 받지 못하면 skipped
    */
-  genesisAnchorVerifier?: (genesis: Schedule) => Promise<boolean | null>;
+  genesisAnchorVerifier?: (genesis: Schedule) => Promise<AnchorMatch>;
   /** 패스키 서명을 받을 사이트·주소. 기본은 game.byb.kr */
   webauthnPolicy?: WebAuthnPolicy;
   /**
@@ -98,6 +100,8 @@ export interface VerifyOptions {
    * 남긴 응모권마다 등수가 기록의 당첨 목록과 맞는지를 본다
    */
   partialRounds?: ReadonlyMap<number, PartialRound>;
+  /** 한 회차를 다 볼 때마다 부른다(진행 표시) */
+  onRound?: (done: number, total: number) => void;
 }
 
 /** 지운 회차에 남긴 응모권·등록의 포함 증명(목록과 같은 것을 담는다) */
@@ -111,10 +115,66 @@ export interface Problem {
   message: string;
 }
 
+/**
+ * 장부 검사의 항목. 문제를 내는 자리가 어느 항목인지 함께 적는다(문장으로 나누면 문장을 고칠 때 조용히 어긋난다).
+ * 이름과 보이는 차례는 public-ledger.ts `LEDGER_ITEMS`
+ */
+export type LedgerItem =
+  /** 처음 일정표를 앵커 저장소와 견준 것 */
+  | "anchor-genesis"
+  /** 회차마다 기록 해시를 앵커 저장소와 견준 것 */
+  | "anchor"
+  | "genesis"
+  | "chain"
+  | "registration"
+  | "pow"
+  | "nickname"
+  | "qualification"
+  | "ticket"
+  | "merkle"
+  | "drand"
+  | "void"
+  | "draw"
+  | "schedule"
+  | "operations"
+  /** 봉인 시각 증거. 공개 장부 검사는 봉인 파일의 토큰을 따로 보므로(`timestampItem`) 이 항목이 나오지 않는다 */
+  | "seal-time";
+
+export interface LedgerProblem extends Problem {
+  item: LedgerItem;
+}
+
+/** 봉인 시각 증거를 확인할 수단(`rootLogVerifier`)이 없어 건너뛴 줄의 글 */
+export const ROOT_LOG_SKIPPED = "머클 루트 로그 시각(확인 수단 없음)";
+
+/** 앵커 저장소와 견준 회차 */
+export interface AnchorRounds {
+  /** 견준 회차(같거나 다르거나) */
+  compared: number[];
+  /** 앵커 저장소에 기록이 없는 회차 */
+  missing: number[];
+  /** 앵커 저장소에서 받지 못한 회차 */
+  unreachable: number[];
+}
+
 export interface VerifyReport {
-  problems: Problem[];
+  problems: LedgerProblem[];
   /** 확인하지 않은 항목(확인 수단이 없거나 표본 밖) */
   skipped: string[];
+  /**
+   * 처음 일정표가 규칙에 맞지 않아 거기서 끝났다. 회차를 따라가지 않았으므로
+   * 아래 값(끝 해시·일정표·운영 상태 등)은 구한 것이 아니라 빈 값이다
+   */
+  stopped: boolean;
+  /** 앵커 저장소와 견준 것. 확인 수단이 없으면 null */
+  anchors: {
+    genesis: { match: AnchorMatch } | null;
+    rounds: AnchorRounds | null;
+  };
+  /** 응모권·등록을 지워 남긴 것만 본 회차(`partialRounds`) */
+  pruned: { rounds: number; tickets: number; registrations: number };
+  /** 작업 증명을 검사하지 않은(표본 밖) 응모권 수 */
+  powUnchecked: number;
   /** 마지막 기록 해시(다음 회차의 문제 값) */
   head: Uint8Array;
   /** 모든 변경을 반영한 일정표 */
@@ -141,13 +201,33 @@ export async function verifyLedger(
   registrationsByRound: readonly (readonly KeyRegistration[])[],
   options: VerifyOptions = {},
 ): Promise<VerifyReport> {
-  const problems: Problem[] = [];
+  const problems: LedgerProblem[] = [];
   const skipped: string[] = [];
+  const anchorRounds: AnchorRounds = {
+    compared: [],
+    missing: [],
+    unreachable: [],
+  };
+  const anchors: VerifyReport["anchors"] = {
+    genesis: null,
+    rounds: options.anchorVerifier ? anchorRounds : null,
+  };
+  const pruned = { rounds: 0, tickets: 0, registrations: 0 };
   const scheduleProblem = checkSchedule(genesis);
   if (scheduleProblem) {
     return {
-      problems: [{ round: 0, message: `처음 일정표: ${scheduleProblem}` }],
+      problems: [
+        {
+          round: 0,
+          item: "genesis",
+          message: `처음 일정표: ${scheduleProblem}`,
+        },
+      ],
       skipped,
+      stopped: true,
+      anchors,
+      pruned,
+      powUnchecked: 0,
       head: new Uint8Array(32),
       schedule: genesis,
       powChecked: 0,
@@ -163,6 +243,7 @@ export async function verifyLedger(
   let schedule = genesis;
   let head = genesisHash(genesis);
   let powChecked = 0;
+  let powUnchecked = 0;
   const keys: KeyRegistration[] = [];
   const keyByEntrant = new Set<string>();
   const keyByCredential = new Set<string>();
@@ -174,39 +255,57 @@ export async function verifyLedger(
   const used = new Map<string, Set<string>>();
   const overIssued = new Set<string>();
 
+  /** 앵커와 견주지 못했으면 skipped에 까닭을 남긴다 */
+  const noteAnchor = (what: string, match: AnchorMatch) => {
+    if (match === null) skipped.push(`${what}(기록 없음)`);
+    else if (match === "unreachable") skipped.push(`${what}(받지 못함)`);
+  };
+
   // 바깥 앵커의 처음 일정표(선택): 장부를 다시 시작하지 않았는지
   if (options.genesisAnchorVerifier) {
-    const same = await options.genesisAnchorVerifier(genesis);
-    if (same === false)
+    const match = await options.genesisAnchorVerifier(genesis);
+    anchors.genesis = { match };
+    noteAnchor("앵커의 처음 일정표", match);
+    if (match === false)
       problems.push({
         round: 0,
+        item: "anchor-genesis",
         message:
           "처음 일정표: 앵커 저장소의 장부와 다릅니다(장부를 다시 시작했습니다).",
       });
-    else if (same === null) skipped.push("앵커의 처음 일정표(기록 없음)");
   }
 
+  const breathe = breather();
   for (let i = 0; i < records.length; i++) {
     const record = records[i] as RoundRecord;
     const tickets = ticketsByRound[i] ?? [];
     const registrations = registrationsByRound[i] ?? [];
     const round = i + 1;
-    const fail = (message: string) => problems.push({ round, message });
+    const fail = (item: LedgerItem, message: string) =>
+      problems.push({ round, item, message });
     const { closesAt, entry } = roundTimes(schedule, round);
     const partial = options.partialRounds?.get(round);
-    if (partial)
+    if (partial) {
+      pruned.rounds++;
+      pruned.tickets += tickets.length;
+      pruned.registrations += registrations.length;
       skipped.push(
         `${round}회차: 지운 회차라 남긴 예측서 ${tickets.length}장·등록 ${registrations.length}개만 포함 증명으로 확인`,
       );
+    }
 
     if (record.v !== recordVersionFor(record.operations))
       fail(
+        "chain",
         `모르는 기록 형식 ${record.v}입니다(운영 기록이 있으면 2, 없으면 1).`,
       );
     if (record.round !== round)
-      fail(`회차 번호가 ${round}여야 하는데 ${record.round}입니다.`);
+      fail(
+        "chain",
+        `회차 번호가 ${round}번이어야 하는데 ${record.round}번입니다.`,
+      );
     if (!equalBytes(record.prev, head))
-      fail("앞 기록 해시와 이어지지 않습니다(장부가 바뀌었습니다).");
+      fail("chain", "앞 기록 해시와 이어지지 않습니다(장부가 바뀌었습니다).");
 
     // 0. 열쇠 등록: 정렬, 형식, 처음 보는 열쇠·패스키 번호, 작업 증명(모두 검사, 드물다)
     const regIds = registrations.map(registrationId);
@@ -214,25 +313,32 @@ export async function verifyLedger(
       const reg = registrations[k] as KeyRegistration;
       const id = regIds[k] as Uint8Array;
       if (k > 0 && compareBytes(regIds[k - 1] as Uint8Array, id) >= 0)
-        fail("등록 목록이 id 순서가 아니거나 같은 등록이 두 번 있습니다.");
+        fail(
+          "registration",
+          "등록 목록이 id 순서가 아니거나 같은 등록이 두 번 있습니다.",
+        );
       const problem = checkRegistration(reg);
       if (problem) {
-        fail(`등록 ${short(id)}: ${problem}`);
+        fail("registration", `등록 ${short(id)}: ${problem}`);
         continue;
       }
       const who = toHex(entrantId(reg.pub));
       const credential = toHex(reg.credentialId);
       if (keyByEntrant.has(who)) {
-        fail(`등록 ${short(id)}: 이미 등록된 열쇠입니다.`);
+        fail("registration", `등록 ${short(id)}: 이미 등록된 열쇠입니다.`);
         continue;
       }
       if (keyByCredential.has(credential)) {
-        fail(`등록 ${short(id)}: 이미 등록된 패스키 번호입니다.`);
+        fail(
+          "registration",
+          `등록 ${short(id)}: 이미 등록된 패스키 번호입니다.`,
+        );
         continue;
       }
       // 국장 열쇠와 우주인 열쇠는 섞지 않는다(docs/36 11-12)
       if (everDirector(ops, reg.pub, reg.credentialId)) {
         fail(
+          "registration",
           `등록 ${short(id)}: 국장으로 지정된 열쇠·패스키는 우주인으로 등록할 수 없습니다.`,
         );
         continue;
@@ -244,8 +350,10 @@ export async function verifyLedger(
         entry.registerPowTarget,
         options.powParams ?? POW_PARAMS,
       );
+      await breathe();
       if (!ok) {
-        fail(`등록 ${short(id)}: 작업 증명이 맞지 않습니다.`);
+        // 「작업 증명」 항목은 예측서만 센다. 등록의 작업 증명은 「열쇠 등록」에
+        fail("registration", `등록 ${short(id)}: 작업 증명이 맞지 않습니다.`);
         continue;
       }
       keyByEntrant.add(who);
@@ -262,15 +370,17 @@ export async function verifyLedger(
       for (const id of regIds)
         if (!proven.has(toHex(id)))
           fail(
+            "registration",
             `등록 ${short(id)}: 기록의 등록 루트에 들어 있다는 증명이 없습니다.`,
           );
     } else {
       if (record.registrationCount !== registrations.length)
         fail(
+          "registration",
           `등록 수가 ${registrations.length}인데 기록은 ${record.registrationCount}입니다.`,
         );
       if (!equalBytes(record.registrationRoot, merkleRoot(regIds)))
-        fail("등록 목록으로 만든 머클 루트가 기록과 다릅니다.");
+        fail("registration", "등록 목록으로 만든 머클 루트가 기록과 다릅니다.");
     }
 
     // 1. 응모권: 판, 회차, 정렬, 등록된 열쇠, 서명, 1인 1장
@@ -280,20 +390,30 @@ export async function verifyLedger(
       const t = tickets[k] as Ticket;
       const id = ids[k] as Uint8Array;
       if (t.v !== TICKET_VERSION && t.v !== TICKET_VERSION_QUAL)
-        fail(`예측서 ${short(id)}: 모르는 형식입니다.`);
+        fail("ticket", `예측서 ${short(id)}: 모르는 형식입니다.`);
       if (t.round !== round)
-        fail(`예측서 ${short(id)}: 다른 회차(${t.round})의 예측서입니다.`);
+        fail(
+          "ticket",
+          `예측서 ${short(id)}: 다른 회차(${t.round})의 예측서입니다.`,
+        );
       if (k > 0 && compareBytes(ids[k - 1] as Uint8Array, id) >= 0) {
-        fail("예측서 목록이 id 순서가 아니거나 같은 예측서가 두 번 있습니다.");
+        fail(
+          "ticket",
+          "예측서 목록이 id 순서가 아니거나 같은 예측서가 두 번 있습니다.",
+        );
       }
       const who = toHex(entrantId(t.pub));
       if (entrants.has(who))
-        fail(`예측서 ${short(id)}: 같은 열쇠로 이 회차에 두 장을 냈습니다.`);
+        fail(
+          "ticket",
+          `예측서 ${short(id)}: 같은 열쇠로 이 회차에 두 장을 냈습니다.`,
+        );
       entrants.add(who);
       if (!keyByEntrant.has(who))
-        fail(`예측서 ${short(id)}: 등록되지 않은 열쇠입니다.`);
+        fail("ticket", `예측서 ${short(id)}: 등록되지 않은 열쇠입니다.`);
       if (!(await verifyTicketSignature(t, options.webauthnPolicy)))
-        fail(`예측서 ${short(id)}: 서명이 맞지 않습니다.`);
+        fail("ticket", `예측서 ${short(id)}: 서명이 맞지 않습니다.`);
+      await breathe();
     }
 
     // 2. 응모 수와 머클 루트(지운 회차는 남긴 응모권마다 포함 증명)
@@ -307,21 +427,26 @@ export async function verifyLedger(
       for (const id of ids)
         if (!proven.has(toHex(id)))
           fail(
+            "merkle",
             `예측서 ${short(id)}: 기록의 머클 루트에 들어 있다는 증명이 없습니다.`,
           );
     } else {
       if (record.count !== tickets.length)
-        fail(`예측 수가 ${tickets.length}인데 기록은 ${record.count}입니다.`);
+        fail(
+          "merkle",
+          `예측 수가 ${tickets.length}인데 기록은 ${record.count}입니다.`,
+        );
       if (!equalBytes(record.merkleRoot, merkleRoot(ids)))
-        fail("예측서 목록으로 만든 머클 루트가 기록과 다릅니다.");
+        fail("merkle", "예측서 목록으로 만든 머클 루트가 기록과 다릅니다.");
     }
 
     // 3. drand 회차, 무효 규칙, 서명, 당첨 번호, 등수
     if (record.drandRound !== drandRoundForClose(closesAt))
-      fail("정해진 drand 순번이 아닙니다.");
+      fail("drand", "정해진 drand 순번이 아닙니다.");
     const shouldBeVoid = isVoidRound(closesAt, record.rootLoggedAt);
     if (record.void !== shouldBeVoid) {
       fail(
+        "void",
         shouldBeVoid
           ? "루트 기록 시각으로는 무효 회차인데 결과를 정했습니다."
           : "무효가 아닌데 무효로 처리했습니다.",
@@ -329,9 +454,12 @@ export async function verifyLedger(
     }
     if (options.rootLogVerifier) {
       if (!(await options.rootLogVerifier(record)))
-        fail("봉인 시각 증거(기관 토큰)가 이 봉인 값을 담고 있지 않습니다.");
+        fail(
+          "seal-time",
+          "봉인 시각 증거(기관 토큰)가 이 봉인 값을 담고 있지 않습니다.",
+        );
     } else {
-      skipped.push(`${round}회차: 머클 루트 로그 시각(확인 수단 없음)`);
+      skipped.push(`${round}회차: ${ROOT_LOG_SKIPPED}`);
     }
 
     let sampleSeed = taggedHash("stardraw/sample/v1", record.merkleRoot, head);
@@ -340,7 +468,7 @@ export async function verifyLedger(
         round: record.drandRound,
         signature: record.drandSignature,
       };
-      if (!beaconVerifier(beacon)) fail("drand 서명이 맞지 않습니다.");
+      if (!beaconVerifier(beacon)) fail("drand", "drand 서명이 맞지 않습니다.");
       const randomness = drandRandomness(beacon);
       sampleSeed = taggedHash("stardraw/sample/v1", randomness);
       const draw = drawNumbers(drawSeed(round, randomness));
@@ -349,6 +477,7 @@ export async function verifyLedger(
         draw.bonus !== record.bonus
       ) {
         fail(
+          "draw",
           `빛난 별이 규칙대로가 아닙니다(규칙: ${draw.numbers.join(",")} + ${draw.bonus}).`,
         );
       }
@@ -362,7 +491,10 @@ export async function verifyLedger(
               record.winners[r].some((w) => equalBytes(w, id)),
             ) ?? null;
           if (rank !== listed)
-            fail(`${rank ?? listed}등 입상자 목록이 규칙대로가 아닙니다.`);
+            fail(
+              "draw",
+              `${rank ?? listed}등 입상자 목록이 규칙대로가 아닙니다.`,
+            );
         }
       } else
         for (const rank of RANKS) {
@@ -370,10 +502,10 @@ export async function verifyLedger(
             rankOf(draw, t.numbers) === rank ? [ids[k] as Uint8Array] : [],
           );
           if (!sameIds(expected, record.winners[rank]))
-            fail(`${rank}등 입상자 목록이 규칙대로가 아닙니다.`);
+            fail("draw", `${rank}등 입상자 목록이 규칙대로가 아닙니다.`);
         }
     } else if (RANKS.some((rank) => record.winners[rank].length > 0)) {
-      fail("무효 회차에 입상자가 있습니다.");
+      fail("void", "무효 회차에 입상자가 있습니다.");
     }
 
     // 4. 작업 증명: 내 것·당첨은 전부, 나머지는 표본
@@ -397,11 +529,13 @@ export async function verifyLedger(
         entry.powTarget,
         options.powParams ?? POW_PARAMS,
       );
-      if (!ok) fail(`예측서 ${short(id)}: 작업 증명이 맞지 않습니다.`);
+      if (!ok) fail("pow", `예측서 ${short(id)}: 작업 증명이 맞지 않습니다.`);
+      await breathe();
     }
     const unchecked =
       tickets.length -
       ids.filter((id, k) => always.has(toHex(id)) || sample.has(k)).length;
+    powUnchecked += unchecked;
     if (unchecked > 0)
       skipped.push(`${round}회차: 작업 증명 ${unchecked}장(표본 밖)`);
 
@@ -418,27 +552,28 @@ export async function verifyLedger(
         ) >= 0
       ) {
         fail(
+          "nickname",
           "별명 목록이 예측서 id 순서가 아니거나 한 예측서에 두 번 있습니다.",
         );
       }
       const winner = winnerKeys.get(key);
       if (!winner || winner.round !== n.round || n.round >= round) {
-        fail(`${label}: 지난 회차 입상 예측서가 아닙니다.`);
+        fail("nickname", `${label}: 지난 회차 입상 예측서가 아닙니다.`);
         continue;
       }
       if (accepted.some((a) => equalBytes(a.ticketId, n.ticketId))) {
-        fail(`${label}: 이미 별명을 남긴 예측서입니다.`);
+        fail("nickname", `${label}: 이미 별명을 남긴 예측서입니다.`);
         continue;
       }
       const problem = checkNickname(n.nickname);
       if (problem) {
-        fail(`${label}: ${problem}`);
+        fail("nickname", `${label}: ${problem}`);
         continue;
       }
       if (
         !(await verifyNicknameSignature(n, winner.pub, options.webauthnPolicy))
       ) {
-        fail(`${label}: 서명이 맞지 않습니다.`);
+        fail("nickname", `${label}: 서명이 맞지 않습니다.`);
         continue;
       }
       accepted.push(n);
@@ -458,7 +593,7 @@ export async function verifyLedger(
         keyByEntrant.has(toHex(entrantId(pub))) ||
         (credentialId !== null && keyByCredential.has(toHex(credentialId))),
     });
-    for (const p of opProblems) fail(p);
+    for (const p of opProblems) fail(p.item, p.message);
     schedule = ops.schedule;
 
     // 8. 상품 자격: 증서, 같은 회차 같은 자격 두 장 이상 제외, 쓰인 자격 수 ≤ 발급 수(이 기록까지 실린 발급 수)
@@ -470,7 +605,7 @@ export async function verifyLedger(
       ids,
       record.winners,
     );
-    for (const p of judged.problems) fail(p);
+    for (const p of judged.problems) fail("qualification", p);
     qualRounds.push(...judged.results);
     countUsed(used, tickets);
     for (const period of ops.periods) {
@@ -481,6 +616,7 @@ export async function verifyLedger(
       if (n > supply && !overIssued.has(key)) {
         overIssued.add(key);
         fail(
+          "qualification",
           `소속 증서: 기간 ${key.slice(0, 12)}: 예측서에 쓰인 증서 ${n}개가 발급 수 ${period.issued}개와 다시 발급 수 ${period.reissued}개를 더한 것보다 많습니다.`,
         );
       }
@@ -490,16 +626,25 @@ export async function verifyLedger(
 
     // 7. 바깥 앵커(선택)
     if (options.anchorVerifier) {
-      const anchored = await options.anchorVerifier(record, roundSchedule);
-      if (anchored === false)
-        fail("기록 해시가 앵커 저장소의 기록과 다릅니다.");
-      else if (anchored === null) skipped.push(`${round}회차: 앵커(기록 없음)`);
+      const match = await options.anchorVerifier(record, roundSchedule);
+      noteAnchor(`${round}회차: 앵커`, match);
+      if (match === null) anchorRounds.missing.push(round);
+      else if (match === "unreachable") anchorRounds.unreachable.push(round);
+      else anchorRounds.compared.push(round);
+      if (match === false)
+        fail("anchor", "기록 해시가 앵커 저장소의 기록과 다릅니다.");
     }
+    options.onRound?.(round, records.length);
+    await breathe();
   }
 
   return {
     problems,
     skipped,
+    stopped: false,
+    anchors,
+    pruned,
+    powUnchecked,
     head,
     schedule,
     powChecked,

@@ -20,6 +20,7 @@ import {
   type RoundResult,
   replay,
   step,
+  timeControlOf,
   viewOf,
 } from "@game/baseball-engine";
 
@@ -258,6 +259,7 @@ export const baseballKit: BaseballKit = {
     explain: explainBaseball,
   },
   botFor: (level) => baseballBotFor(level),
+  timedChoice: (view) => timeControlOf(view.rules) !== null,
   timing: {
     turn: clockTurn,
     stamp: (action, spent) =>

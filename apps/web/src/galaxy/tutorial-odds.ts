@@ -17,7 +17,7 @@ import {
   rentOf,
 } from "@game/galaxy-engine";
 
-import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money } from "./format";
@@ -506,7 +506,7 @@ function sumsExplain(f: Facts, ask: SumsAsk): string {
       const d = distance(ask.from, ask.far);
       const pick = sumsValue(ask);
       const ways = (k: number) =>
-        `${waysSentence(f, k)}라 ${topic(f.add("ahead", "", k))} ${copula(f.add("fraction", "", waysOf(k), OUTCOMES))}`;
+        `${ra(waysSentence(f, k))} ${topic(f.add("ahead", "", k))} ${copula(f.add("fraction", "", waysOf(k), OUTCOMES))}`;
       const verdict =
         pick === 2
           ? "경우의 수가 같아 확률도 같아요."
@@ -514,7 +514,7 @@ function sumsExplain(f: Facts, ask: SumsAsk): string {
       return `${ways(n)}. ${ways(d)}. ${verdict}`;
     }
     case "double":
-      return `더블이 되는 경우는 ${f.add("doubles", "", FACES)}라 ${copula(f.add("reduced", "", FACES, OUTCOMES, ...reduce(FACES, OUTCOMES)))}.`;
+      return `더블이 되는 경우는 ${ra(f.add("doubles", "", FACES))} ${copula(f.add("reduced", "", FACES, OUTCOMES, ...reduce(FACES, OUTCOMES)))}.`;
     case "triple":
       return `연달아 일어날 확률은 곱해요. ${copula(f.add("triple", "", reduce(FACES, OUTCOMES)[1], reduce(FACES, OUTCOMES)[1] ** 3))}.`;
     case "turn": {
@@ -734,7 +734,7 @@ function whereExplain(
           return `${f.add("ahead", "", k)} ${topic(squareName(sq))} ${f.add("fraction", "", waysOf(k), OUTCOMES)}`;
         };
         lines.push(
-          `우주국에서 첫 굴림 한 번만 보면 ${first(ask.a)}, ${first(ask.b)}이라 크게 달라요. 그런데 판을 여러 바퀴 돌면 처음 어디서 출발했는지는 잊혀, 별 칸끼리는 거의 같아져요.`,
+          `우주국에서 첫 굴림 한 번만 보면 ${first(ask.a)}, ${ra(first(ask.b))} 크게 달라요. 그런데 판을 여러 바퀴 돌면 처음 어디서 출발했는지는 잊혀, 별 칸끼리는 거의 같아져요.`,
         );
       }
     } else {
@@ -873,7 +873,7 @@ function sumsExplains(): OddsExplain[] {
     kind: "explain" as const,
     title: "더블과 한 번 더",
     body: [
-      `**더블**(주사위 두 개가 같은 숫자)이 되는 경우는 ${b.add("doubles", "", FACES)}라 확률이 ${copula(b.add("reduced", "", FACES, OUTCOMES, ...reduce(FACES, OUTCOMES)))}.`,
+      `**더블**(주사위 두 개가 같은 숫자)이 되는 경우는 ${ra(b.add("doubles", "", FACES))} 확률이 ${copula(b.add("reduced", "", FACES, OUTCOMES, ...reduce(FACES, OUTCOMES)))}.`,
       "더블이 나오면 멈춘 칸에서 할 일을 하고 **한 번 더** 굴려요. 한 차례에 더블이 세 번 연달아 나오면 움직이지 않고 판의 모퉁이 칸인 **소행성대**에 걸려요. 걸리면 다음 차례에 별빛(이 게임의 돈)을 내거나 더블이 나와야 바로 나가요.",
       `연달아 일어날 확률은 곱해요. 더블이 세 번 연달아 나올 확률은 ${copula(b.add("triple", "", dd, dd ** 3))}.`,
       "한 번 더 굴리면 그만큼 더 가니, 첫 굴림으로는 닿기 어려운 칸에도 한 차례 안에 멈출 수 있어요.",

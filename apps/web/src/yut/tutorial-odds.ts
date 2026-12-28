@@ -7,7 +7,7 @@
  */
 import { type ThrowValue, throwName } from "@game/yut-engine";
 
-import { copula, ro, subj, topic } from "@/lib/josa";
+import { copula, ra, ro, subj, topic } from "@/lib/josa";
 import { answerSlots } from "@/tutorial/answer-slots";
 import type { YutLesson, YutScene } from "./tutorial";
 import { arrive, pointLabel } from "./tutorial-paths";
@@ -218,7 +218,7 @@ export const ODDS_QUIZZES: readonly OddsQuiz[] = [
       "옵션 「던지기 확률」을 「고르게」로 바꾸면 가장 자주 나오는 결과는?",
     options: ["개", "걸", "도", "윷"],
     answer: 0,
-    explain: `배와 등이 반반이면 모양 가짓수가 그대로 확률을 정해요. 모양 가짓수는 ${say(ways(2, "6가지"))}, ${say(ways(3, "4가지"))}라, 「고르게」에서는 ${say(odds([2], "37.5%", 50))}, ${ro(say(odds([3], "25.0%", 50)))} 개가 가장 많아요.`,
+    explain: `배와 등이 반반이면 모양 가짓수가 그대로 확률을 정해요. 모양 가짓수는 ${say(ways(2, "6가지"))}, ${ra(say(ways(3, "4가지")))}, 「고르게」에서는 ${say(odds([2], "37.5%", 50))}, ${ro(say(odds([3], "25.0%", 50)))} 개가 가장 많아요.`,
   })),
 ];
 

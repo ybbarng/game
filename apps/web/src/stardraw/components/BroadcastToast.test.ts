@@ -65,6 +65,16 @@ describe("방송할 회차", () => {
     expect(watchRound(services, after)).toBe(1);
     expect(broadcastRound(services, after)).toBeNull();
   });
+
+  it("1회 기록이 밀려 있으면 2회 관측 시각이 되어도 관측 중이라고 방송하지 않는다", () => {
+    const round2 =
+      drandTime(drandRoundForClose(roundTimes(SCHEDULE, 2).closesAt)) * 1000 +
+      LIVE_LEAD_MS +
+      10_000;
+    const s = { ...waiting(round2), round: 3 };
+    expect(watchRound(services, s)).toBe(1);
+    expect(broadcastRound(services, s)).toBeNull();
+  });
 });
 
 /*

@@ -7,6 +7,7 @@ import {
 
 import { formatLeft } from "./components/parts";
 import type { LedgerStatus } from "./local-ledger";
+import { overdueDraw, overdueLine } from "./overdue";
 import { roundShort } from "./round-label";
 
 const CLOCK = new Intl.DateTimeFormat("ko-KR", {
@@ -32,6 +33,9 @@ export function gateStatusLine(
   const name = roundShort(schedule, s.round);
   if (s.phase === "open")
     return `지금 ${name} 예측을 받고 있어요 · 마감까지 ${formatLeft(s.times.entryDeadline - s.now)}`;
+  // 관측 1분이 지났는데 기록이 없으면 접수 시각을 말하지 않는다(docs/36 11-80)
+  const overdue = overdueDraw(schedule, s);
+  if (overdue) return overdueLine(schedule, overdue);
   // closing은 지금 회차를, waiting은 기록을 기다리거나 관측 1분 중인 앞 회차를 말한다
   const closed =
     s.phase === "closing"

@@ -125,7 +125,7 @@ export function closeRound(input: CloseRoundInput): RoundRecord {
   }
   const beacon = input.beacon;
   if (!beacon || beacon.round !== drandRound) {
-    throw new Error(`drand ${drandRound}회차 값이 있어야 한다`);
+    throw new Error(`drand 순번 ${drandRound}의 값이 있어야 합니다.`);
   }
   const draw = drawNumbers(drawSeed(input.round, drandRandomness(beacon)));
   const winners = emptyWinners();
