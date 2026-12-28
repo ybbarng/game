@@ -29,6 +29,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
@@ -499,7 +500,8 @@ export function MinhwatuTable({
   const over = view.phase === "roundEnd" || gameOver;
 
   let status: string;
-  if (sent.waiting && (view.phase === "pick" || view.phase === "play"))
+  if (view.turn === NO_TURN) status = "";
+  else if (sent.waiting && (view.phase === "pick" || view.phase === "play"))
     status = "보내는 중…";
   else if (view.phase === "pick")
     status = myPick

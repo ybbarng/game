@@ -18,6 +18,7 @@ import { effectFor } from "@/game/effects";
 import { mightyKit } from "@/game/mighty-kit";
 import { mightyResultBanner } from "@/game/result-banner";
 import { botName, useCardTheme, useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { canAct, useGame } from "@/game/store";
 import {
   cardTipText,
@@ -95,7 +96,8 @@ function waitingText(
   view: PlayerView,
   seatName: (s: number) => string,
 ): string | null {
-  if (view.turn === null || view.turn === view.seat) return null;
+  if (view.turn === null || view.turn === NO_TURN || view.turn === view.seat)
+    return null;
   const who = seatName(view.turn);
   switch (view.phase) {
     case "election":

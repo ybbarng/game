@@ -29,6 +29,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
@@ -433,7 +434,8 @@ export function GostopTable({
   });
 
   let status: string;
-  if (view.phase === "play") {
+  if (view.turn === NO_TURN) status = "";
+  else if (view.phase === "play") {
     if (sent.waiting) status = "보내는 중…";
     else if (d?.kind === "play")
       status = selected

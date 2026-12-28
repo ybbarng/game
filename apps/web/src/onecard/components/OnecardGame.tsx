@@ -61,6 +61,7 @@ import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
 import { useStimulusShown } from "@/game/stimulus-shown";
+import { NO_TURN } from "@/game/stopped-view";
 import { prefersReducedMotion } from "@/game/timing";
 import { useViewAfterHost } from "@/game/view-after-host";
 import {
@@ -307,7 +308,7 @@ function Pile({
   view: OnecardView;
   width: number;
   onShout: (seen: number, rtMs?: number) => void;
-  /** 치지 못한다(판 끝·다시 보기). 모습은 그대로다 */
+  /** 치지 못한다(판 끝·다시 보기·멈춘 판). 모습은 그대로다 */
   disabled: boolean;
 }) {
   // 마지막으로 그린 프레임을 적은 판 번호. 화면 시험이 "이 판을 다 그렸다"를 조건으로 기다린다
@@ -715,7 +716,8 @@ export function OnecardGame({
   };
 
   let status: string;
-  if (result) {
+  if (view.turn === NO_TURN) status = "";
+  else if (result) {
     const rank = result.ranks[me] ?? n;
     if (view.resigned === me) status = "기권했어요.";
     else if (view.retired) status = QUIT_STATUS;
@@ -1027,7 +1029,7 @@ export function OnecardGame({
                 view={view}
                 width={Math.round(middle?.pileW ?? 0)}
                 onShout={shout}
-                disabled={over || replay !== undefined}
+                disabled={over || replay !== undefined || view.turn === NO_TURN}
               />
             </div>
             <div
@@ -1145,7 +1147,7 @@ export function OnecardGame({
               )}
               {/* 나눠 주는 동안은 차례 안내를 띄우지 않는다(아직 아무도 둘 수 없다).
                   7의 무늬를 고르는 동안도 「낼 카드를 누르세요」가 무늬 고르기와 어긋나 숨긴다(알림은 보인다) */}
-              {(!dealing || notice) && (notice || !(seven && myTurn)) && (
+              {(notice || (status && !dealing && !(seven && myTurn))) && (
                 <RoundOutcome
                   outcome={null}
                   status={notice ?? status}
@@ -1204,8 +1206,10 @@ export function OnecardGame({
                   playable={canPlay}
                   selected={selected === card || seven === card}
                   dim={myTurn && !playable.has(card)}
-                  // 끝난 뒤의 손패는 보기만 한다
-                  {...(over ? {} : { onClick: () => onCard(card) })}
+                  // 끝나거나 멈춘 뒤의 손패는 보기만 한다
+                  {...(over || view.turn === NO_TURN
+                    ? {}
+                    : { onClick: () => onCard(card) })}
                   className="absolute top-0 left-0"
                   style={{
                     zIndex: 10 + i,

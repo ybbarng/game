@@ -35,3 +35,18 @@ export function stoppedView<View>(kit: StopKit<View>, view: View): View {
   );
   return views.find((v) => kit.isOver(v)) ?? view;
 }
+
+/** 누구의 차례도 아닐 때 `turn`에 두는 값 */
+export const NO_TURN = -1;
+
+/** 하던 단계 그대로, 차례와 둘 수 있는 것만 비운 화면. 문제를 찾아 멈춘 카드 게임(암호화방)이 쓴다 */
+export function haltedView<View extends object>(view: View): View {
+  return {
+    ...view,
+    turn: NO_TURN,
+    decision: null,
+    // 원카드의 할 수 있는 행동과 나이롱뽕의 응답 창
+    ...("moves" in view ? { moves: [] } : {}),
+    ...("call" in view ? { call: null } : {}),
+  };
+}

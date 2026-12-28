@@ -275,6 +275,60 @@ it("온라인으로 하는 게임은 모두 이 시험에 있다", () => {
   );
 });
 
+describe("암호화방이 문제를 찾아 멈춘 뒤", () => {
+  const FAIR = ["마이티", "하트", "민화투", "고스톱", "나이롱뽕", "원카드"];
+  const halt = () =>
+    act(() =>
+      useFairBar.setState({
+        fair: true,
+        incident: { seat: null, reason: "판을 멈춘 까닭", own: true },
+      }),
+    );
+
+  it.each(FAIR)("%s: 내 차례 안내와 둘 것이 사라진다", (name) => {
+    const { screen, show } = open(name);
+    show();
+    draw(screen);
+    expect(text()).toMatch(ASKS);
+    expect(playable()).not.toEqual([]);
+
+    halt();
+    expect(text()).not.toMatch(ASKS);
+    expect(playable()).toEqual([]);
+    expect(text()).toContain("판을 멈춘 까닭");
+    expect(text()).not.toContain("게임을 중간에 끝냈어요");
+  });
+
+  it.each(["민화투", "고스톱", "나이롱뽕", "원카드"])(
+    "%s: 다른 사람의 차례라는 말과 표시도 사라진다",
+    (name) => {
+      const { screen, seat, show, playTo } = open(name);
+      const other = seat === 0 ? 1 : 0;
+      playTo(name === "나이롱뽕" ? "discard" : "play", other);
+      show();
+      draw(screen);
+      const turn = new RegExp(`친구${other}.{0,2} 차례`);
+      expect(text()).toMatch(turn);
+
+      halt();
+      expect(text()).not.toMatch(turn);
+      expect(document.querySelector("[data-turn]")).toBeNull();
+    },
+  );
+
+  it("판이 끝난 화면의 결과는 그대로 둔다", () => {
+    const { screen, show, playTo } = open("민화투");
+    playTo("roundEnd");
+    show();
+    draw(screen);
+    const result = document.querySelector("[data-outcome]")?.textContent;
+    expect(result).toMatch(/점/);
+
+    halt();
+    expect(document.querySelector("[data-outcome]")?.textContent).toBe(result);
+  });
+});
+
 describe("방장의 창이 닫힌 뒤", () => {
   it.each(Object.keys(GAMES))(
     "%s: 내 차례 안내와 둘 것이 사라지고 게임이 끝났다고 보인다",
