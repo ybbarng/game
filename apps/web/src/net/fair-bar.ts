@@ -202,22 +202,20 @@ export function reportIncident(n: IncidentNoticeLike, names: string[]): void {
   const { incident: current } = useFairBar.getState();
   if (!n.own && stopped) useFairBar.setState({ stoppedElsewhere: true });
   if (!n.own && n.reporter !== 0) return;
-  // 멈춘 판은 다시 움직이지 않는다. 멈추지 않은 알림이 뒤에 와도 멈춘 것은 그대로다.
-  const halted = n.halted || current?.halted === true;
+  // 판을 멈춘 까닭이 먼저다. 멈춘 판에서 뒤에 온, 멈추지 않는 알림은 채팅에만 남긴다.
+  if (current?.halted && !n.halted) return;
+  const stopsNow = n.halted && !current?.halted;
   // 확인하는 중이던 알림은 같은 사람의 확정 알림으로 바꾼다.
-  if (n.own || !current || current.pending)
+  if (n.own || !current || current.pending || stopsNow)
     useFairBar.setState({
       incident: {
         seat: n.seat,
         reason: n.reason,
         own: n.own,
-        halted,
+        halted: n.halted,
         ...(n.pending ? { pending: true } : {}),
       },
     });
-  // 내 기기가 찾은 까닭을 보이던 중이면 멈춘 것만 더한다.
-  else if (halted !== current.halted)
-    useFairBar.setState({ incident: { ...current, halted } });
 }
 
 /** 알림 아래 줄: 누가 확인했는지와 판을 멈췄는지 */

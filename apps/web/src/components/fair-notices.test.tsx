@@ -158,6 +158,24 @@ describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
     expect(chat()).toEqual([{ name: "검증", text: STOPPED_TEXT }]);
   });
 
+  it("멈춘 뒤에 외침 이의가 나와도 멈춘 까닭과 「그만하기」가 그대로다", () => {
+    stops(1, true);
+    act(() =>
+      reportIncident(
+        {
+          reporter: 1,
+          seat: 0,
+          reason: "방장이 1번 자리의 청구(3번 판)를 발표하지 않았어요.",
+          own: true,
+          halted: false,
+        },
+        ["나", "지호"],
+      ),
+    );
+    render(bar(1, () => {}));
+    expect(alarm()).toBe(`⚠ 판을 멈췄어요.${UNDONE_DIFFERS}그만하기`);
+  });
+
   it("방장은 이름 없이 까닭을 보고 게임을 끝낼 수 있다", () => {
     let ended = 0;
     useFairBar.setState({

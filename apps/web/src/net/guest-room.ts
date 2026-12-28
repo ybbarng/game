@@ -2699,7 +2699,7 @@ export class GuestRoom<
 
   /**
    * 내 기기가 부정을 찾았다: 모두에게 알리고 화면에 표시한다. `halted`는 멘탈 포커 진행이 판을 멈춘 때에만 싣는다. 외침
-   * 이의와 시드 확인은 알리기만 하고 판은 이어진다
+   * 이의와 판 끝의 시드 미공개는 알리기만 하고 판은 이어진다. 시작할 때 시드를 확인하지 못하면 멈출 판이 아직 없다
    */
   private raiseIncident(incident: Incident, halted = false): void {
     if (this.seat === null) return;

@@ -64,15 +64,21 @@ describe("판을 멈췄는지", () => {
     expect(shown()).toEqual([MINE, false]);
   });
 
-  it("내 기기가 찾은 까닭을 보이던 중 방장이 멈추면, 까닭은 그대로 두고 멈춘다", () => {
+  it("판을 멈추지 않은 까닭을 보이던 중 방장이 멈추면, 멈춘 까닭으로 바꾼다", () => {
     mine(false);
     hosts();
-    expect(shown()).toEqual([MINE, true]);
+    expect(shown()).toEqual([HOSTS, true]);
   });
 
-  it("멈춘 뒤에 멈추지 않은 알림이 와도 멈춘 채다", () => {
+  it("멈춘 뒤에 멈추지 않은 알림이 와도 멈춘 까닭을 그대로 둔다", () => {
     hosts();
     mine(false);
+    expect(shown()).toEqual([HOSTS, true]);
+  });
+
+  it("방장이 멈춘 뒤 내 기기도 찾아 멈추면, 내 기기가 확인한 까닭으로 바꾼다", () => {
+    hosts();
+    mine(true);
     expect(shown()).toEqual([MINE, true]);
   });
 });
