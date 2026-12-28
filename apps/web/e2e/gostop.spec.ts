@@ -323,8 +323,8 @@ test(
   { tag: "@only-desktop" },
   async ({ context }, info) => {
     // 데스크톱에서만 돌린다
-    // 누가 선이든 스무 번쯤 만에 흔들기, 먹을 카드 고르기, 고·스톱을 지나 끝나는 패다
-    await fixDeal(context, 1_732_050_807);
+    // 누가 선이든 열한 번 만에 먹을 카드 고르기, 흔들기, 고·스톱을 지나 끝나는 패다
+    await fixDeal(context, 2_889_512_742);
     const host = await context.newPage();
     const guest = await context.newPage();
     const errors: string[] = [];
