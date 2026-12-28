@@ -14,7 +14,11 @@ import {
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
+import {
+  CHESS_PUZZLE_SETS,
+  type ChessPuzzle,
+  RETIRED_TACTIC_IDS,
+} from "./puzzles";
 import { nextMove } from "./reveal";
 import {
   defenseFor,
@@ -35,6 +39,11 @@ describe("체스 문제 데이터", () => {
     expect(one.length).toBeGreaterThanOrEqual(10);
     expect(two.length).toBeGreaterThanOrEqual(6);
     expect(new Set(all.map((p) => p.id)).size).toBe(all.length);
+  });
+
+  it("바꾸거나 뺀 문제의 번호는 다시 쓰지 않는다(기기에 남은 옛 기록이 새 문제에 붙지 않게)", () => {
+    const retired = new Set(RETIRED_TACTIC_IDS);
+    expect(all.map((p) => p.id).filter((id) => retired.has(id))).toEqual([]);
   });
 
   it.each(rows(all))(
