@@ -39,7 +39,7 @@ function guestSeat(
   released: readonly KeyRelease[] = [],
   more: {
     heard?: KeptHeard;
-    saveLost?: boolean;
+    lostUpTo?: number;
     restore?: Record<number, PartySnapshot>;
   } = {},
 ) {
@@ -53,7 +53,7 @@ function guestSeat(
     guestSeats: [1],
     group: "r255",
     clock: new ManualClock(),
-    saveLost: false,
+    lostUpTo: 0,
     released,
     sealed: false,
     broadcast: () => {},
@@ -214,15 +214,15 @@ describe.each(Object.keys(TABLES) as (keyof typeof TABLES)[])(
       expect(seat.device.sealed).toBe(true);
     });
 
-    it("다 남기지 못했으면 이어받은 판에서 들은 것을 잊었을 수 있다고 본다", () => {
+    it("다 남기지 못한 판까지만 들은 것을 잊었을 수 있다고 본다", () => {
       const { device } = guestSeat(game).seat;
-      device.start(1, [0, 1], ["SA", "S2"]);
+      for (const deal of [1, 2]) device.start(deal, [0, 1], ["SA", "S2"]);
       const restore = device.snapshotAll();
-      const forgotten = (saveLost: boolean) =>
-        guestSeat(game, [], { restore, saveLost }).seat.device.mayHaveForgotten(
-          1,
-        );
-      expect([forgotten(true), forgotten(false)]).toEqual([true, false]);
+      const back = guestSeat(game, [], { restore, lostUpTo: 1 }).seat.device;
+      expect([1, 2].map((deal) => back.mayHaveForgotten(deal))).toEqual([
+        true,
+        false,
+      ]);
     });
   },
 );

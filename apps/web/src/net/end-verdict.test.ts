@@ -43,6 +43,11 @@ describe("열리지 않은 판이 있는 게임의 결과", () => {
     ],
     ["끝난 판이고 방장 열쇠가 없다", { finished: FINISHED, owing: [0] }, HOST],
     [
+      "새로고침한 뒤 이어 갈 수 없어 멈춘 방장의 열쇠가 없다",
+      { gave: [2], owing: [0, 2], stopped: [0], away: [2] },
+      unchecked("방장 기기가 판을 멈춰 2판을 확인하지 못했어요."),
+    ],
+    [
       "참가자 열쇠만 없다",
       { gave: [2], finished: FINISHED, owing: [3, 2] },
       unchecked(

@@ -214,8 +214,8 @@ abstract class OnecardSide<
     send: (message: FairWire) => void;
     onIncident: (incident: Incident) => void;
     restore?: Record<number, PartySnapshot>;
-    /** 새로고침 전에 탭에 다 남기지 못했다(참가자만) */
-    saveLost?: boolean;
+    /** 새로고침 전에 탭에 다 남기지 못한 마지막 판(참가자만, `FairDeviceOptions.lostUpTo`) */
+    lostUpTo?: number;
     /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`, 참가자만) */
     sealed?: boolean;
     hostLink?: () => string | null;
@@ -239,7 +239,7 @@ abstract class OnecardSide<
       clock: this.clock,
       sealed: options.sealed ?? false,
       hostLink: options.hostLink,
-      saveLost: options.saveLost,
+      lostUpTo: options.lostUpTo,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -893,8 +893,8 @@ export class OnecardGuestSeat<
       onSnapshot: (view: View, events: Event[], late?: LateView<View>) => void;
       onVerify: (round: number, log: OnecardLogged<Action>[]) => void;
       restore?: Record<number, PartySnapshot>;
-      /** 새로고침 전에 탭에 다 남기지 못했다 */
-      saveLost?: boolean;
+      /** 새로고침 전에 탭에 다 남기지 못한 마지막 판(`FairDeviceOptions.lostUpTo`) */
+      lostUpTo?: number;
       /** 새로고침 전에 방장에게 들은 것(`keptHeard`) */
       heard?: KeptHeard;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
@@ -1056,8 +1056,9 @@ export class OnecardGuestSeat<
       this.sawPile(bankruptHand.pile(view));
       const held = this.deck.heldSlots(ROUND);
       if (held.length < atLeast) return;
-      // 낸 카드를 다 남기지 못했으면 손패를 실제보다 많이 셌을 수 있다.
-      if (this.options.saveLost && this.options.restore) {
+      // 낸 카드를 다 남기지 못했으면 손패를 실제보다 많이 셌을 수 있다. 낸 카드는 다시 섞은 뒤에도 이어서 세므로 어느 섞기에서
+      // 잃었는지는 가리지 않는다.
+      if (this.options.lostUpTo && this.options.restore) {
         this.watch.stop();
         return;
       }

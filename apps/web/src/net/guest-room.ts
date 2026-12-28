@@ -10,7 +10,7 @@ import type {
   ToldQuery,
 } from "@game/fair-play";
 import { type Clock, realClock } from "@game/fair-play/clock";
-import { sealsDevice } from "@game/fair-play/key-release";
+import { sealsDevice, UNDONE_DIFFERS } from "@game/fair-play/key-release";
 import type {
   Action,
   GameEvent,
@@ -898,6 +898,8 @@ export interface FairSaved {
   foundBefore?: true;
   /** 이 게임에서 다 남기지 못한 것이 있다. 남은 것은 옛 것이거나 일부다 */
   unsaved?: true;
+  /** 암호화방: 다 남기지 못한 마지막 판. 그 뒤의 판은 모두 남겼다. `unsaved`인데 없으면 어느 판까지인지 모른다 */
+  lostUpTo?: number;
   /** 찾은 부정을 적는 칸까지 잃었다. 찾은 것이 있었는지 모른다(`fairStoreFor`) */
   noteLost?: true;
   /** 이 방에서 마지막으로 알린 결과(`GuestRoom.lastTold`) */
@@ -1101,6 +1103,8 @@ export class GuestRoom<
   private readonly peers = new Set<string>();
   /** 마지막으로 확인한 방장 연결. 다른 연결로 돌아오면 방장이 새로고침한 것이다 */
   private lastHostId: string | null = null;
+  /** 앉아 있던 자리로 새로고침하고 돌아온 탭이다 */
+  private readonly cameBack: boolean;
   /**
    * 방장이 끊겼다 (새 연결로) 돌아오는 사이, 환영을 확인하기 전에 그 연결이 먼저 보낸 방장 메시지.
    * 방장은 자리를 다시 잡자마자 화면·판 끝 검증을 보내는데, 환영의 서명 계산·확인은 비동기라 그보다 늦을 수 있다.
@@ -1172,6 +1176,8 @@ export class GuestRoom<
   private unsaved = false;
   /** 새로고침하기 전에 찾은 부정이 있었는지도 모른다. 결과를 한 번 알릴 때까지 남는다 */
   private noteLost = false;
+  /** 이 게임에서 다 남기지 못한 마지막 판(`FairSaved.lostUpTo`). 모르면 null */
+  private lostUpTo: number | null = null;
   /**
    * 이 방에서 마지막으로 결과를 알린 게임과 그 결과. 새로고침해도 남고, 다음 게임의 첫 화면을 받으면 잊는다. 방에 들어가지
    * 못하면 같은 결과를 다시 보인다
@@ -1214,6 +1220,8 @@ export class GuestRoom<
       unheard: this.startUnheard,
       problem: this.startProblem,
       mySeat: this.seat,
+      // 새로고침하고 돌아와 이미 하던 게임의 시작을 들었으면 방장이 어느 연결로 시작했는지 모른다.
+      hostLink: this.cameBack && this.lobby.started ? null : this.lastHostId,
     });
     this.startSeated = {
       seats: this.startFacts.seats,
@@ -1678,6 +1686,7 @@ export class GuestRoom<
     this.transport = this.sameDevice.transport;
     this.name = options.name;
     this.token = options.token;
+    this.cameBack = options.token !== null;
     this.testRandom = options.testRandom ?? null;
     this.secret = options.secret ?? this.newGameSecret(1);
     this.startFacts = options.startFacts ?? null;
@@ -2108,6 +2117,7 @@ export class GuestRoom<
     // 새로고침하지 않은 게임이면 이어받을 것이 없다. 작은 칸만 사라져도 남긴 것이 있는 것처럼 읽힌다.
     const saved = this.reloaded === false ? null : this.loadSaved();
     this.resumedFair = saved !== null;
+    this.lostUpTo = saved?.lostUpTo ?? null;
     // 만든 때의 게임 번호. 한 판 더 뒤 앞 게임 진행이 늦게 보내거나 알리는 것은 버린다.
     const gen = this.gameNo;
     const live = () => gen === this.gameNo;
@@ -2137,7 +2147,10 @@ export class GuestRoom<
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
-      saveLost: this.unsaved || this.noteLost,
+      lostUpTo:
+        this.unsaved || this.noteLost
+          ? (this.lostUpTo ?? Number.POSITIVE_INFINITY)
+          : 0,
       ...(saved?.released ? { released: saved.released } : {}),
       ...(saved?.told ? { told: saved.told } : {}),
       ...(saved?.heard ? { heard: saved.heard } : {}),
@@ -2457,7 +2470,7 @@ export class GuestRoom<
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   private hostStopped = false;
-  /** 이 게임의 판을 멈췄다고 알린 다른 참가자 자리(`sealsDevice`) */
+  /** 이 게임의 판을 멈췄다고 알린 다른 자리. 방장은 새로고침하고 돌아와 이어 갈 수 없을 때만 스스로 멈춘다 */
   private readonly stoppedSeats = new Set<number>();
   /** 자리 → 내가 판을 멈췄다고 다시 알린 그 자리의 연결 */
   private readonly stopTold = new Map<number, string>();
@@ -2501,16 +2514,29 @@ export class GuestRoom<
       this.noteIncident(message, seat);
   }
 
-  /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다) */
-  private noteIncident(message: IncidentReport, seat: number): void {
+  /** 방장이 이 게임을 시작한 뒤 새로고침하고 돌아왔거나, 시작한 연결을 몰라 그랬는지 알 수 없다 */
+  private hostMayBeBack(): boolean {
+    return this.startFacts?.hostLink !== this.lastHostId;
+  }
+
+  /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다). `quiet`면 적기만 하고 화면에 알리지 않는다 */
+  private noteIncident(
+    message: IncidentReport,
+    seat: number,
+    quiet = false,
+  ): void {
     if (typeof message.reason !== "string") return;
     const past = ofOtherGame(message, this.playing());
-    if (seat === 0 && !past) this.hostStopped = true;
-    if (seat !== 0 && !past && sealsDevice(message.reason)) {
+    if (seat === 0 && !past) {
+      this.hostStopped = true;
+      if (message.reason === UNDONE_DIFFERS && this.hostMayBeBack())
+        this.stoppedSeats.add(0);
+    } else if (!past && sealsDevice(message.reason)) {
       // 다시 이어지면 또 온다.
       if (this.stoppedSeats.has(seat)) return;
       this.stoppedSeats.add(seat);
     }
+    if (quiet) return;
     for (const l of this.listeners.incident)
       l({
         reporter: seat,
@@ -2619,6 +2645,7 @@ export class GuestRoom<
       }),
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...this.acrossGames(),
+      ...this.lostDeals(),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
         : {}),
@@ -2644,6 +2671,13 @@ export class GuestRoom<
   /** 대국이나 멘탈 포커 진행이 있어 지금 게임의 것을 남길 수 있다 */
   private get playable(): boolean {
     return this.fair !== null || (this.match !== null && !this.lobby?.fair);
+  }
+
+  /** 새로고침하기 전에 남기지 못한 것이 어느 판까지인지. 새 판을 섞기 전에는 모른다 */
+  private lostDeals(): Pick<FairSaved, "lostUpTo"> {
+    if (!this.unsaved && !this.noteLost) return {};
+    this.lostUpTo ??= this.fair?.device.lastLostDeal ?? null;
+    return this.lostUpTo === null ? {} : { lostUpTo: this.lostUpTo };
   }
 
   /** 게임 하나의 것이 아니라 다음 게임으로 넘어가도 남는 것 */
@@ -3517,9 +3551,9 @@ export class GuestRoom<
         if (from !== this.hostId || this.seat === null) return;
         this.hostPlaying = true;
         this.noteBegun(true);
-        // 내가 끊긴 사이에 방장이 판을 멈췄다.
-        if (message.stopped && !this.hostStopped)
-          this.noteIncident(message.stopped, 0);
+        // 내가 끊긴 사이에 방장이 판을 멈췄다. 이미 멈춘 줄 알면 까닭만 적고 다시 알리지 않는다.
+        if (message.stopped)
+          this.noteIncident(message.stopped, 0, this.hostStopped);
         // 다시 맞춘 화면은 끊김 뒤에 온다: 그 앞뒤로 사이를 재지 않는다.
         if (message.resync) this.arrivals.breakSegment();
         if (this.screensBehind > 0 && this.isCurrentScreen(message))
