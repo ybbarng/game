@@ -1274,6 +1274,7 @@ export function GameTable({
                 whoName={(seat) =>
                   seat === view.seat ? "내 자리" : seatName(seat)
                 }
+                onExit={view.phase === "gameOver" || hostLeft ? null : onExit}
               />
             </TableOnlineAlerts>
 

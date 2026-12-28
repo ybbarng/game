@@ -64,6 +64,7 @@ import { judgePass, type PassVerdict } from "./pass-check";
 import type { PartySnapshot } from "./protocol";
 import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
+import { UndoneWatch } from "./undone-watch";
 
 /*
  * 하트 멘탈 포커 진행(마이티의 coordinator·host-table·guest-seat에 해당).
@@ -840,6 +841,17 @@ export class HeartsHostTable {
   }
 }
 
+/**
+ * 걸음을 견줄 글자. 넘길 카드는 넷이 함께 고르고, 방장이 새로고침하면 컴퓨터가 고르는 차례가 달라질 수 있어 누가 골랐는지는
+ * 뺀다. 넘긴 카드는 `checkPassed`가 본다
+ */
+const stepText = (events: unknown): string =>
+  JSON.stringify(
+    (events as GameEvent[]).map((e) =>
+      e.type === "passChosen" ? { type: e.type } : e,
+    ),
+  );
+
 /** 참가자 기기 쪽 하트 멘탈 포커 진행 */
 export class HeartsGuestSeat {
   readonly seat: number;
@@ -851,7 +863,8 @@ export class HeartsGuestSeat {
   private readonly queue: { view: PlayerView; events: GameEvent[] }[] = [];
   private last: PlayerView | null = null;
   private readonly logs = new Map<number, HeartsLogged[]>();
-  readonly hostSteps = new HeardSteps();
+  readonly hostSteps = new HeardSteps(stepText);
+  private readonly watch: UndoneWatch;
   private readonly verified = new Set<number>();
   /** 방장 화면을 믿고 낸 열쇠 */
   readonly releases: KeyReleases;
@@ -884,8 +897,12 @@ export class HeartsGuestSeat {
       saveLost?: boolean;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
       released?: readonly KeyRelease[];
+      /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`) */
+      sealed?: boolean;
       /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
       onRelease?: () => void;
+      /** 마지막으로 확인한 방장 연결. 바뀌면 방장이 새로고침한 것이다 */
+      hostLink?: () => string | null;
       /** 다른 기기의 열쇠가 덜 와 멈췄다: 방장에게 놓친 것을 다시 청한다 */
       onKeysMissing?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -910,6 +927,8 @@ export class HeartsGuestSeat {
       sendTo: (m, device) => options.sendTo(m, device),
       passedTo: heartsPassRoute(this.rules, (seat) => this.deviceOf(seat)),
       clock: options.clock ?? realClock,
+      sealed: options.sealed ?? false,
+      hostLink: options.hostLink,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -921,6 +940,12 @@ export class HeartsGuestSeat {
       onIncident: options.onIncident,
       onRelease: (deal, all) => this.releases.add(deal, all),
       checkPass: (deal, told, to) => this.checkPass(deal, told, to),
+    });
+    this.watch = new UndoneWatch({
+      steps: this.hostSteps,
+      device: this.device,
+      incident: (incident) => this.coordinator.incident(incident),
+      hostLink: options.hostLink,
     });
     this.keyWait = new KeyWait({
       clock: options.clock ?? realClock,
@@ -1010,6 +1035,8 @@ export class HeartsGuestSeat {
   /** 지난 사건은 게임 끝에 견주지 않으니 바로 따르지 않고, 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`) */
   history(items: readonly { events: GameEvent[]; pub: HeartsPublic }[]): void {
     this.past.push(...this.hostSteps.past(items));
+    this.watch.checkSteps();
+    this.releases.returned(this.hostSteps);
   }
 
   /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 아직 못 열었으면 null */
@@ -1020,15 +1047,28 @@ export class HeartsGuestSeat {
     );
   }
 
+  /**
+   * 넘기기 사건에는 카드가 없어, 새 연결의 방장이 넘기기 앞에서 다르게 이어 갔는지는 받은 카드로만 안다. 카드가 열려 자리가
+   * 적히지 않은 화면은 보지 않는다
+   */
+  private checkPassed({ roundNumber, received }: PlayerView): void {
+    if (received.length === 0 || received.some((c) => slotOfToken(c) === null))
+      return;
+    this.watch.differs(`passed:${roundNumber}`, received);
+  }
+
   snapshot(view: PlayerView, events: GameEvent[], resync = false): void {
-    const back = this.releases.receive(view);
+    const step = this.hostSteps.shownAt(resync);
+    const repeated = resync || this.hostSteps.repeats(events);
+    this.watch.checkSteps();
+    this.checkPassed(view);
+    const back = this.releases.receive(view, step);
     if (back) this.coordinator.incident({ seat: 0, reason: back });
     this.last = view;
     // 방장 기록에는 내 넘길 카드가 없으므로 지금 화면에서 찾는다.
     for (const item of this.past.splice(0))
       this.coordinator.handle(item.events, this.publicOf(view), view);
-    if (!resync && !this.hostSteps.repeats(events))
-      this.coordinator.handle(events, this.publicOf(view), view);
+    if (!repeated) this.coordinator.handle(events, this.publicOf(view), view);
     this.queue.push({ view, events: resync ? [] : events });
     if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();

@@ -164,6 +164,8 @@ export interface IncidentNotice {
   own: boolean;
   /** 누가 했는지 확인하는 중(확정 알림이 뒤따른다) */
   pending?: boolean;
+  /** 앞 게임에서 찾은 것이다 */
+  past?: boolean;
 }
 
 /** 시작할 때 막 들어온 사람의 환영을 기다리는 상한. 서명 하나라 보통 바로 끝난다 */
@@ -2272,17 +2274,18 @@ export class HostRoom<
       case "incident": {
         const seat = this.seatOf(from);
         if (seat === null || typeof message.reason !== "string") return;
+        const past = ofOtherGame(message, this.gameNo);
         const notice: IncidentNotice = {
           reporter: seat,
           seat: accusedSeat(message, this.gameNo),
           reason: message.reason.slice(0, 200),
           ...(message.pending === true ? { pending: true } : {}),
+          ...(past ? { past } : {}),
           own: false,
         };
         if (this.isNews(notice))
           for (const l of this.incidentListeners) l(notice);
-        if (!ofOtherGame(message, this.gameNo))
-          this.noteCheck(seat, notice.pending === true);
+        if (!past) this.noteCheck(seat, notice.pending === true);
         break;
       }
       case "join": {

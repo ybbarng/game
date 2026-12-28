@@ -1,4 +1,5 @@
 /** 시험 도우미: 방장이 더미를 연 때를 참가자가 적는지 보는 민화투 방. 방장과 참가자 하나, 셋이면 나머지는 컴퓨터 */
+import type { KeyReleases } from "@game/fair-play";
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
 import { STANDARD_RULES } from "@game/minhwatu-engine";
 
@@ -41,12 +42,13 @@ export async function deckRoom(players: 2 | 3 = 2) {
     if (message.k === "deck") asked.push(message);
     send(message, to);
   };
-  /** 참가자가 때를 적은 요청의 기록 자리 */
+  /** 참가자가 받을 때의 화면을 적은 요청의 기록 자리 */
   const noted = () =>
     (
-      (guest.fair as { releases: { deckOpenings: { at: number }[] } } | null)
-        ?.releases.deckOpenings ?? []
-    ).map(({ at }) => at);
+      guest.fair as { releases: Pick<KeyReleases, "deckOpenings"> } | null
+    )?.releases.deckOpenings
+      .filter((d) => d.view !== undefined)
+      .map((d) => d.by.at) ?? [];
   const played = () => host.match?.actionLog().length ?? 0;
   return {
     ...room,

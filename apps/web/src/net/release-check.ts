@@ -4,6 +4,7 @@ import {
   type KeyRelease,
   NOT_ENDED,
   promiseBroken,
+  UNDONE_DIFFERS,
 } from "@game/fair-play";
 
 import type { FairVerdict } from "./fair-verify";
@@ -59,27 +60,55 @@ export const roundAt = (at: unknown): number =>
   (at as { roundNumber?: number } | null)?.roundNumber ?? 1;
 
 export function releaseProblem(input: ReleaseCheck): FairVerdict {
+  let differs = false;
   for (const release of input.releases) {
     const verdict = checkRelease(release, input);
-    if (!verdict.ok) return verdict;
+    if (verdict.ok) continue;
+    if (!release.undone) return verdict;
+    differs = true;
   }
-  return input.decks.some((deck) => openedEarly(deck, input))
-    ? host(DECK_TOO_EARLY)
+  const early = input.decks.filter((deck) => openedEarly(deck, input));
+  if (early.some((deck) => !deck.undone)) return host(DECK_TOO_EARLY);
+  // 방장이 돌아간 자리 뒤의 것이 다르면 누구 탓인지 모른다
+  return differs || early.length > 0
+    ? { ok: false, seat: null, reason: UNDONE_DIFFERS }
     : { ok: true };
 }
 
 /**
+ * 되돌려진 더미 요청 가운데 기록이 그 걸음과 다르게 이어진 것이 기록 `index`번째나 그 앞에 있나. 있으면 거기부터는 연 더미가
+ * 기록과 맞지 않아도 누구 탓인지 모른다
+ */
+export function deckUndoneBy(
+  index: number,
+  {
+    decks,
+    log,
+    realAction,
+  }: Pick<ReleaseCheck, "decks" | "log" | "realAction">,
+): boolean {
+  const text = (step: { seat: number; action: unknown } | undefined) =>
+    step && JSON.stringify([step.seat, realAction(step.action)]);
+  return decks.some(
+    ({ by, undone }) =>
+      undone === true && by.at <= index && text(log[by.at]) !== text(by),
+  );
+}
+
+/**
  * 더미를 열라고 했을 때 내가 보던 화면이, 그 카드를 쓴다던 걸음 바로 앞의 화면이 아닌가. 방장은 화면을 보낸 뒤에 다음 걸음을
- * 준비하고, 놓친 화면이 없으면 메시지는 보낸 차례대로 닿는다. 놓쳤을 수 있을 때 받은 것은 `decks`에 없다. 그 걸음까지
- * 다시 계산하지 못했으면 모른다
+ * 준비하고, 놓친 화면이 없으면 메시지는 보낸 차례대로 닿는다. 놓쳤을 수 있거나(`view`가 없음) 그 걸음까지 다시 계산하지
+ * 못했으면 모른다
  */
 function openedEarly(
-  { at, view }: DeckOpening,
+  { by, view }: DeckOpening,
   { replayed, openView }: ReleaseCheck,
 ): boolean {
-  const due = replayed[at];
+  const due = replayed[by.at];
   return (
-    due !== undefined && JSON.stringify(openView(JSON.parse(view))) !== due
+    view !== undefined &&
+    due !== undefined &&
+    JSON.stringify(openView(JSON.parse(view))) !== due
   );
 }
 

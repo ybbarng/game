@@ -1,12 +1,12 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { useFairBar } from "@/net/fair-bar";
+import { mustQuit, useFairBar } from "@/net/fair-bar";
 
 import { EndVote } from "./EndVote";
 import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
-import { LateKeys } from "./LateKeys";
+import { LateKeys, StoppedAlert } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
 import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 
@@ -17,10 +17,13 @@ import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 export function FairBar({
   me,
   over,
+  onExit,
 }: {
   me: number;
   /** 게임이 끝났거나 방장이 나갔다. 섞기와 끊긴 사람을 기다리지 않는다 */
   over: boolean;
+  /** 대국에서 나간다 */
+  onExit: () => void;
 }) {
   const {
     incident,
@@ -37,7 +40,14 @@ export function FairBar({
   const waiting = over ? [] : offline.map(nameOf);
   return (
     <>
-      {fair && incident && (
+      {fair && incident && mustQuit(incident) && (
+        <StoppedAlert
+          incident={incident}
+          onExit={over ? null : onExit}
+          className="w-full max-w-3xl rounded-xl short-landscape:col-span-2"
+        />
+      )}
+      {fair && incident && !mustQuit(incident) && (
         <div
           role="alert"
           className="wrap-anywhere w-full max-w-3xl break-keep rounded-xl border border-rose-300/60 bg-rose-800 px-3 py-2 text-center text-sm short-landscape:col-span-2"
