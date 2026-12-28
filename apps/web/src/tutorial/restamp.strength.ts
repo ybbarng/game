@@ -3,13 +3,13 @@
  * 전부 다시 재는 대신(묶음 하나에 한 시간이 넘는다) 자리마다 판을 뽑아 다시 두고 기록과 똑같은지 본다:
  * `ONLY=basics pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/tutorial/restamp.strength.ts`
  * `UPDATE=1`을 주면 뽑은 판이 모두 같을 때만 지문을 갈아 끼운다(잰 값은 그대로 둔다). 지문을 손으로 고치지 않는다.
- * 한 판이라도 다르면 컴퓨터의 수가 달라진 것이니 그 기록의 bench로 다시 잰다. `ONLY`는 basics·again·bid·lead·power·joker·notrump·nthands 가운데 하나이고 없으면 모두다.
+ * 한 판이라도 다르면 컴퓨터의 수가 달라진 것이니 그 기록의 bench로 다시 잰다. `ONLY`는 basics·again·bid·lead·power·joker·notrump·nthands·reveal 가운데 하나이고 없으면 모두다.
  * `FROM=<폴더>`를 주면 그 폴더의 기록을 읽는다. 이 소스를 따로 풀어 재어 온 기록을 들일 때 쓴다. 이때도 뽑은 판이 모두 같을 때만 여기에 쓴다.
  *
  * 뽑는 자리는 결과를 보고 고르지 않게 씨앗(`SAMPLE.seed`)으로 정한다: 기록을 앞·가운데·뒤 셋으로 나눠 두 판씩.
  * - 초급 2·3 장면(basics-bench.json)과 다시 추측한 기록(review-again.json)은 몇 분이면 되어 뽑지 않고 모두 다시 잰다.
  * - 공약 표(bid-rounds·bid-cells)는 칸마다 뽑아 다시 두고, 칸을 채운 씨앗의 차례는 모두 다시 맞춰 본다.
- * - 두 갈래 비교(lead-pairs·power-pairs·joker-pairs·no-trump-pairs·no-trump-hands)는 자리마다 뽑아 다시 두고, 바로 앞 판까지의 씨앗이 여전히 맞지 않는 패인지도 본다.
+ * - 두 갈래 비교(lead-pairs·power-pairs·joker-pairs·no-trump-pairs·no-trump-hands·reveal-pairs)는 자리마다 뽑아 다시 두고, 바로 앞 판까지의 씨앗이 여전히 맞지 않는 패인지도 본다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -67,6 +67,14 @@ import {
   type PowerPair,
   playPower,
 } from "./power-pairs-suite";
+import { revealPairsSourceHash } from "./reveal-pairs-hash-suite";
+import {
+  playReveal,
+  REVEAL_IDS,
+  REVEAL_PAIRS,
+  type RevealPair,
+  secondTurn,
+} from "./reveal-pairs-suite";
 import { reviewAgainSourceHash } from "./review-again-hash-suite";
 import { measureReviewAgain } from "./review-again-suite";
 
@@ -369,6 +377,39 @@ describe("마이티 단원 기록: 뽑은 판을 다시 두면 기록과 같다"
       restamp(
         `no-trump-hands-${group}`,
         noTrumpHandsSourceHash(),
+        `뽑은 ${played}판(두 갈래)이`,
+      );
+    },
+    HOURS,
+  );
+
+  it.runIf(!ONLY || ONLY === "reveal").each(GROUPS)(
+    "프렌드의 정체를 알린 갈래 묶음 %s",
+    (group) => {
+      const { pairs }: { pairs: Record<string, RevealPair[]> } = read(
+        `reveal-pairs-${group}`,
+      );
+      expect(Object.keys(pairs)).toEqual([...REVEAL_IDS]);
+      let played = 0;
+      const differs: string[] = [];
+      for (const id of REVEAL_IDS) {
+        const list = pairs[id] as RevealPair[];
+        for (const i of sampleIndexes(list.length, `${group}${id}`)) {
+          const want = list[i] as RevealPair;
+          const from = list[i - 1]?.[0] ?? REVEAL_PAIRS.firstSeed[group] - 1;
+          for (let seed = from + 1; seed < want[0]; seed++)
+            if (secondTurn(id, seed))
+              differs.push(`${id} ${seed}: 기록에 없는 판`);
+          const now = playReveal(id, want[0]);
+          if (now?.join() !== want.join())
+            differs.push(`${id} 기록 ${want}, 지금 ${now ?? "맞지 않는 패"}`);
+          played += 2;
+        }
+      }
+      expect(differs).toEqual([]);
+      restamp(
+        `reveal-pairs-${group}`,
+        revealPairsSourceHash(),
         `뽑은 ${played}판(두 갈래)이`,
       );
     },
