@@ -161,6 +161,16 @@ export async function proveKeys(
   return { a: a.toString(16), b: b.toString(16), z: z.toString(16) };
 }
 
+/** 비밀 지수 `u`로 정말 성립하는 문장인가 */
+export async function holdsKeys(
+  g: SraGroup,
+  st: KeyStatement,
+  u: bigint,
+): Promise<boolean> {
+  const { A, B } = await combineStatement(g, st);
+  return st.v === g.pow(g.generator, u) && B === g.pow(A, u);
+}
+
 /** 증명이 맞는가: g^z = a·V^c 이고 A^z = b·B^c */
 export async function verifyKeys(
   g: SraGroup,
