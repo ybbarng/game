@@ -1,1 +1,62 @@
-[]
+[
+  {
+    "id": "fork-1",
+    "fen": "7k/8/8/Pp1Q4/8/1K1n4/3p4/5b2 w - - 0 30",
+    "solution": "Qh1+",
+    "start": 150,
+    "answer": 638,
+    "other": "Qh5+",
+    "best": 589,
+    "depth": 14,
+    "nodes": 3000000,
+    "mates": []
+  },
+  {
+    "id": "fork-2",
+    "fen": "8/7k/7r/1N6/5b2/2K2B2/Q7/8 w - - 0 30",
+    "solution": "Qf7+",
+    "start": 720,
+    "answer": 1582,
+    "other": "Nd4",
+    "best": 850,
+    "depth": 11,
+    "nodes": 3000000,
+    "mates": []
+  },
+  {
+    "id": "fork-3",
+    "fen": "5R2/8/B2nk1q1/8/8/5K2/6NR/8 w - - 0 30",
+    "solution": "Nf4+",
+    "start": 430,
+    "answer": 1429,
+    "other": "Ne3",
+    "best": 447,
+    "depth": 12,
+    "nodes": 3000000,
+    "mates": []
+  },
+  {
+    "id": "fork-4",
+    "fen": "8/1k6/8/6p1/6rb/8/1P1Q4/5K2 w - - 0 30",
+    "solution": "Qd7+",
+    "start": 70,
+    "answer": 711,
+    "other": "Qd5+",
+    "best": 644,
+    "depth": 15,
+    "nodes": 3000000,
+    "mates": []
+  },
+  {
+    "id": "fork-5",
+    "fen": "4n3/5b2/2k5/8/6p1/1P1R1NK1/7P/8 w - - 0 30",
+    "solution": "Ne5+",
+    "start": 270,
+    "answer": 927,
+    "other": "Kxg4",
+    "best": 389,
+    "depth": 13,
+    "nodes": 3000000,
+    "mates": []
+  }
+]

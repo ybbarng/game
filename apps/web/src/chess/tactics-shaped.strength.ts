@@ -193,9 +193,9 @@ const DEEP_USED: Partial<
 > = {
   clearance: {
     replace: ["clearance-5"],
-    seeds: [],
-    boards: 0,
-    pool: USED.clearance?.pool ?? [],
+    seeds: [1],
+    boards: 2_000_000,
+    floor: -230,
   },
   xray: { replace: ["xray-5"], seeds: [1], boards: 2_000_000, floor: -230 },
 };
