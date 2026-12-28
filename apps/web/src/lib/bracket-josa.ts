@@ -110,15 +110,24 @@ const OPENERS = new Set(Object.values(OPEN_OF));
  * `break-keep`도 한글·칩 뒤의 여는 괄호 앞은 줄바꿈 자리로 본다(Chrome으로 잼, 「카드 / (손패)가」·「[R] / (오른쪽 면)을」·
  * 「이것을 / 「원카드」」. 영문·숫자 뒤 「OLL(」·「3(」는 끊지 않는다). 풀이가 무엇을 푸는지 끊겨 읽히지 않게 앞 낱말
  * 첫머리부터 괄호 안 첫 조각(빈칸 앞)까지, 곧 그 낱말 전체를 묶는다(「활로(숨」). 낱말의 첫 여는 괄호 앞에 다른 글자가
- * 있을 때만 묶는다(괄호 앞에 빈칸이 있으면 괄호가 낱말 첫머리라 묶지 않는다). 낱말이 `GLUE_MAX_CHARS`를 넘으면 묶지 않는다.
+ * 있을 때만 묶는다(괄호 앞에 빈칸이 있으면 괄호가 낱말 첫머리라 묶지 않는다). 낱말이 `GLUE_MAX_CHARS`를 넘으면 「·」 뒤에서
+ * 나눈 조각마다 같은 기준으로 묶고(2026-12-28 체스 해설 「퀸(d4)·나이트 / (g2)는」), 조각도 넘으면 묶지 않는다.
  * 묶음은 한 낱말 안이라 같은 낱말의 다른 묶음과 합쳐도 길어지지 않는다
  */
 export function openBracketRanges(text: string): [number, number][] {
   const out: [number, number][] = [];
   for (const m of text.matchAll(/\S+/g)) {
-    const first = [...m[0]].findIndex((c) => OPENERS.has(c));
-    if (first > 0 && m[0].length <= GLUE_MAX_CHARS)
-      out.push([m.index, m.index + m[0].length]);
+    const pieces =
+      m[0].length <= GLUE_MAX_CHARS
+        ? [m[0]]
+        : (m[0].match(/[^·]*·|[^·]+/g) ?? []);
+    let at = m.index;
+    for (const piece of pieces) {
+      const first = [...piece].findIndex((c) => OPENERS.has(c));
+      if (first > 0 && piece.length <= GLUE_MAX_CHARS)
+        out.push([at, at + piece.length]);
+      at += piece.length;
+    }
   }
   return out;
 }
