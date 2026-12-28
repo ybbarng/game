@@ -108,6 +108,8 @@ export interface PartySnapshot {
   begun?: DealBegun;
   /** 참가자: 방장이 말한 자리의 주인(자리, 처음 들은 기기). 새로고침한 뒤 다르게 들으면 그 판을 멈춘다 */
   dealt?: [number, number][];
+  /** 섞는 단계(`round:stage`)마다 다른 기기들이 낸 섞기 증명 약속의 지문. 내 nonce를 내기 전에 남긴다 */
+  pledged?: [string, string][];
   /**
    * 마지막으로 보낸 내 사슬 결과(모두에게 보낸 메시지 그대로). 나가기 전에 탭이 닫혔을 수 있어 새로고침 뒤 다시 보낸다.
    * 가장 늦게 섞은 판에만 있다

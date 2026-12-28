@@ -33,7 +33,8 @@ export interface UnopenedRound {
  *
  * 1. 끝까지 치지 않은 판이고 내가 열쇠를 모두 낸 판도 아니면 문제없음. 뒤 판의 열쇠를 모두 냈는데 이 판이 열리지 않아 거기까지
  *    다시 계산하지 못했으면 문제없음이 아니다
- * 2. 방장의 열쇠가 없으면 실패, 방장 탓. 정직한 방장은 모두의 열쇠를 달라고 할 때 제 열쇠도 낸다
+ * 2. 방장의 열쇠가 없으면 실패, 방장 탓. 정직한 방장은 모두의 열쇠를 달라고 할 때 제 열쇠도 낸다. 판을 멈춘
+ *    방장은 짚지 않는다
  * 3. 섞은 덱이 빠졌으면 실패, 방장 탓. 끝까지 친 판의 섞은 덱은 방장이 모두 받아 탭에 남겼다(`HostStore`). 다시 섞던 중에
  *    그만뒀으면 확인하지 못함. 방장도 제 차례를 마치지 못했을 수 있다. 끝까지 친 게임에는 다시 섞을 일이 없어 봐주지 않는다
  * 4. 다른 참가자의 열쇠만 없으면 확인하지 못함. 연결이 끊겼을 수 있다
@@ -45,7 +46,8 @@ export function judgeUnopened(input: UnopenedRound): FairVerdict {
   const { round, owing, shuffling, finished } = input;
   const gave = input.gave.some((r) => input.oneRound || r >= round);
   if (finished === null && !gave) return { ok: true };
-  if (owing.includes(0)) return { ok: false, seat: 0, reason: HOST_WITHHELD };
+  if (owing.includes(0) && !input.stopped.includes(0))
+    return { ok: false, seat: 0, reason: HOST_WITHHELD };
   const which = input.oneRound ? "이 판" : `${round}판`;
   if (shuffling && (!shuffling.atQuit || finished !== null))
     return {

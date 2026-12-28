@@ -63,8 +63,8 @@ async function comeBack(
   owner: number,
   {
     kept = saved,
-    saveLost = false,
-  }: { kept?: PartySnapshot; saveLost?: boolean } = {},
+    lostUpTo = 0,
+  }: { kept?: PartySnapshot; lostUpTo?: number } = {},
 ) {
   const found: [string, number | null][] = [];
   const sent: FairWire[] = [];
@@ -74,7 +74,7 @@ async function comeBack(
     clock,
     send: (message) => sent.push(message),
     restore: JSON.parse(JSON.stringify({ 1: kept })),
-    saveLost,
+    lostUpTo,
   });
   fresh.on("problem", (_deal, reason, blamed) => found.push([reason, blamed]));
   fresh.start(1, IDS, DECK);
@@ -136,15 +136,22 @@ describe("남긴 것에 없는 자리의 주인을 들으면", () => {
   it("다 남기지 못했으면 열쇠를 내지 않고 이름 없이 멈춘다", async () => {
     const { found, given } = await comeBack(othersRoom, 1, {
       kept: without(othersRoom.saved, PILE),
-      saveLost: true,
+      lostUpTo: 1,
     });
     expect(found).toEqual(STOPPED);
     expect(given).not.toContain(PILE);
   });
 });
 
+it("앞 판만 다 남기지 못했으면 이 판에서 처음 듣는 말은 따른다", async () => {
+  const kept = without(othersRoom.saved, PILE);
+  const { found, given } = await comeBack(othersRoom, 1, { kept, lostUpTo: 0 });
+  expect(found).toEqual([]);
+  expect(given).toContain(PILE);
+});
+
 it("다 남기지 못했어도 남긴 것과 같은 말이면 따른다", async () => {
-  const { found, given } = await comeBack(othersRoom, 1, { saveLost: true });
+  const { found, given } = await comeBack(othersRoom, 1, { lostUpTo: 1 });
   expect(found).toEqual([]);
   expect(given).toContain(PILE);
 });

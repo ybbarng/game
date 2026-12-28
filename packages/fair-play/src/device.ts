@@ -167,6 +167,8 @@ interface ShuffleState {
   proving: boolean;
   /** 이 탭에서 섞었다. 새로고침한 뒤 돌려받은 섞기면 false. 받은 덱은 바꾸지 않으므로 참이면 섞을 때의 덱 그대로다 */
   mixedHere: boolean;
+  /** 다른 기기들의 약속을 탭에 남겼거나, 남긴 것과 같은 것을 확인했다(`keepPledged`) */
+  pledged: boolean;
   sentNonce: boolean;
   sentAnswer: boolean;
   /** 도전값이 정해진 뒤 응답 기다리기가 끝났다 */
@@ -280,7 +282,9 @@ interface DealCtx {
   begun: DealBegun | null;
   /** 자리마다 방장이 처음 말한 주인. 방장 기기는 스스로 정하니 적지 않는다 */
   dealt: Map<number, number>;
-  /** 새로고침한 뒤 들은 것이 `begun`이나 `dealt`, `steps`와 달라 멈췄다. 이 판의 것은 아무것도 내지 않는다 */
+  /** 섞는 단계(`${round}:${stage}`)마다 다른 기기들이 낸 섞기 증명 약속의 지문. 그것을 적지 않던 화면이 남긴 판이면 null */
+  pledged: Map<string, string> | null;
+  /** 새로고침한 뒤 들은 것이 `begun`이나 `dealt`, `steps`, `pledged`와 달라 멈췄다. 이 판의 것은 아무것도 내지 않는다 */
   undone: boolean;
   /** 마지막으로 보낸 내 사슬 결과. 다른 판의 덱을 보낸 뒤 비운다 */
   lastChain: ChainWire | null;
@@ -357,8 +361,8 @@ export interface FairDeviceOptions {
   passedTo?: PassRoute;
   /** 새로고침 전에 남겨 둔 열쇠(`snapshotAll`) */
   restore?: Record<number, PartySnapshot>;
-  /** 새로고침 전에 탭에 다 남기지 못했다. `restore`보다 뒤에 들은 것이 있을 수 있다 */
-  saveLost?: boolean | undefined;
+  /** 새로고침 전에 탭에 다 남기지 못한 마지막 판. 그 판까지는 `restore`보다 뒤에 들은 것이 있을 수 있다. 없으면 0 */
+  lostUpTo?: number | undefined;
   /** 새로고침 전에 열쇠를 더 내지 않기로 했다(`seal`) */
   sealed?: boolean;
   /** 마지막으로 확인한 방장 연결(참가자). 바뀌면 방장이 새로고침한 것이다 */
@@ -512,14 +516,22 @@ export class FairDevice {
         snap,
       ]),
     );
-    this.saveLost = options.saveLost ?? false;
+    this.lostUpTo = options.lostUpTo ?? 0;
   }
 
-  private readonly saveLost: boolean;
+  private readonly lostUpTo: number;
 
   /** 이 판에서 방장에게 들은 것 가운데 잊은 것이 있을 수 있다. 그러면 방장의 말로 새 열쇠를 내지 않는다 */
   mayHaveForgotten(deal: number): boolean {
-    return this.saveLost && this.restored.has(deal);
+    return deal <= this.lostUpTo && this.restored.has(deal);
+  }
+
+  /** 이 탭에서 처음 섞은 첫 판. 새로고침하기 전에 잃은 것은 모두 그 앞 판의 것이다. 아직 없으면 null */
+  get firstNewDeal(): number | null {
+    const fresh = [...this.deals.values()].filter(
+      ({ id, steps }) => steps.size > 0 && !this.restored.has(id),
+    );
+    return fresh.length > 0 ? Math.min(...fresh.map(({ id }) => id)) : null;
   }
 
   private readonly hostLink: () => string | null;
@@ -568,6 +580,11 @@ export class FairDevice {
     this.ownDecksKnown = true;
   }
 
+  /** 이 게임에서 새로고침하고 돌아왔을 수 있다. 탭에 이 판이 남아 있지 않아도 전에 한 것이 있을 수 있다 */
+  private get mayBeBack(): boolean {
+    return this.id === 0 ? this.returned : !this.ownDecksKnown;
+  }
+
   /** 모든 판의 내 열쇠(새로고침에 대비해 남긴다) */
   snapshotAll(): Record<number, PartySnapshot> {
     const out: Record<number, PartySnapshot> = {};
@@ -583,6 +600,7 @@ export class FairDevice {
         steps: [...ctx.steps],
         ...(ctx.begun ? { begun: ctx.begun } : {}),
         ...(this.id !== 0 ? { dealt: [...ctx.dealt] } : {}),
+        ...(ctx.pledged ? { pledged: [...ctx.pledged] } : {}),
         ...(ctx.lastChain ? { chain: ctx.lastChain } : {}),
         ...(ctx.remade.size > 0 ? { remade: [...ctx.remade] } : {}),
         ...(ctx.revealed.size > 0 ? { revealed: [...ctx.revealed] } : {}),
@@ -769,6 +787,10 @@ export class FairDevice {
       steps: new Map(saved?.steps),
       begun,
       dealt: new Map(started ? saved.dealt : []),
+      pledged:
+        started && !saved.pledged
+          ? null
+          : new Map(started ? saved.pledged : []),
       undone: false,
       lastChain: this.restored.get(deal)?.chain ?? null,
       link:
@@ -1422,6 +1444,9 @@ export class FairDevice {
     if (round !== 0 && round !== 1) return;
     if (!this.stagesOf(round).includes(stage)) return;
     if (message.k !== "chain" && !ctx.devices.includes(from)) return;
+    // 내 차례를 새로 계산해 열쇠를 내기 전에, 함께 온 것 가운데 내가 모르는 내 덱이 있는지부터 본다.
+    if (message.k === "chain" && from === this.id)
+      this.checkOwnStep(ctx, `${round}:${stage}:${message.index}`);
     if (message.k === "cproof") {
       this.onConvertProof(ctx, message.proof, from, told);
       return;
@@ -1719,7 +1744,7 @@ export class FairDevice {
       // 저장이 뒤처져 새로 계산했는데, 전에 보낸 내 덱이 돌아왔다.
       if (
         from === this.id &&
-        this.restored.has(ctx.id) &&
+        this.mayBeBack &&
         !this.sameChain(ctx, received, from)
       )
         this.stopChanged(ctx);
@@ -1742,11 +1767,6 @@ export class FairDevice {
     }
     // 새로고침한 적이 없으면 내가 섞은 덱은 모두 내가 안다.
     if (told && from === this.id && this.ownDecksKnown) return;
-    // 되살린 판에서 내가 하지 않은 차례의 내 덱이 돌아왔다. 저장이 뒤처졌으면 그 덱의 열쇠도 없다.
-    if (from === this.id && this.restored.has(ctx.id) && !ctx.steps.has(key)) {
-      this.stopChanged(ctx);
-      return;
-    }
     const read = this.readChain(message);
     if (!read) {
       this.emit(
@@ -1886,6 +1906,38 @@ export class FairDevice {
     if (await this.sameStep(ctx, key)) return true;
     this.stopChanged(ctx);
     return false;
+  }
+
+  /** 새로고침하고 돌아온 판에서 내가 하지 않은 차례의 내 덱이 돌아왔으면 멈춘다. 저장이 뒤처졌으면 그 덱의 열쇠도 없다 */
+  private checkOwnStep(ctx: DealCtx, key: string): void {
+    if (this.mayBeBack && !ctx.steps.has(key)) this.stopBegun(ctx);
+  }
+
+  /**
+   * 다른 기기들의 섞기 증명 약속을 nonce를 내기 전에 탭에 남긴다. 새로고침하기 전에 들은 것과 다르거나 다르게 들었을 수 있으면
+   * 이름 없이 멈추고 false
+   */
+  private async keepPledged(
+    ctx: DealCtx,
+    state: ShuffleState,
+  ): Promise<boolean> {
+    const key = `${state.round}:${state.stage}`;
+    const print = await deckPrint(
+      [],
+      ctx.devices
+        .filter((d) => d !== this.id)
+        .map((d) => JSON.stringify([state.nc.get(d), state.commits.get(d)])),
+    );
+    const before = ctx.pledged?.get(key);
+    if (before === print) return true;
+    if (!ctx.pledged || before !== undefined || this.mayHaveForgotten(ctx.id)) {
+      this.stopChanged(ctx);
+      return false;
+    }
+    ctx.pledged.set(key, print);
+    this.emit("persist");
+    await null;
+    return true;
   }
 
   /** 새로고침하기 전의 내 덱과 이어지지 않는다. 받은 것이 서로 맞지 않으니 이 판에서는 누구도 짚지 않는다 */
@@ -2838,6 +2890,7 @@ export class FairDevice {
         due: false,
         proving: false,
         mixedHere: false,
+        pledged: false,
         sentNonce: false,
         sentAnswer: false,
         timedOut: false,
@@ -2977,6 +3030,14 @@ export class FairDevice {
     const e = ctx.party.passKey(state.stage);
     const all = (map: Map<number, unknown>) =>
       ctx.devices.every((d) => map.has(d));
+    if (
+      !state.pledged &&
+      all(state.nc) &&
+      ctx.devices.every((d) => d === this.id || state.commits.has(d))
+    ) {
+      if (!(await this.keepPledged(ctx, state))) return;
+      state.pledged = true;
+    }
     // 모두가 약속한 뒤에야 nonce를 공개한다(도전값을 보고 약속을 고르지 못하게).
     if (
       !state.sentNonce &&

@@ -31,7 +31,7 @@ function guestSeat(
   onAsk = () => {},
   more: Pick<
     GuestSeatOptions,
-    "hostLink" | "sealed" | "saveLost" | "restore"
+    "hostLink" | "sealed" | "lostUpTo" | "restore"
   > = {},
 ) {
   const clock = new ManualClock();
@@ -277,7 +277,7 @@ describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
     const { device } = guestSeat().seat;
     device.start(0, [0, 1], ["SA", "S2"]);
     const restore = device.snapshotAll();
-    const lost = { restore, saveLost: true };
+    const lost = { restore, lostUpTo: 0 };
     const { ask, sent, incidents } = guestSeat([], [1], () => {}, lost);
     ask();
     expect(sent).toEqual([]);

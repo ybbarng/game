@@ -898,6 +898,8 @@ export interface FairSaved {
   foundBefore?: true;
   /** 이 게임에서 다 남기지 못한 것이 있다. 남은 것은 옛 것이거나 일부다 */
   unsaved?: true;
+  /** 암호화방: 다 남기지 못한 마지막 판. 그 뒤의 판은 모두 남겼다. `unsaved`인데 없으면 어느 판까지인지 모른다 */
+  lostUpTo?: number;
   /** 찾은 부정을 적는 칸까지 잃었다. 찾은 것이 있었는지 모른다(`fairStoreFor`) */
   noteLost?: true;
   /** 이 방에서 마지막으로 알린 결과(`GuestRoom.lastTold`) */
@@ -1172,6 +1174,8 @@ export class GuestRoom<
   private unsaved = false;
   /** 새로고침하기 전에 찾은 부정이 있었는지도 모른다. 결과를 한 번 알릴 때까지 남는다 */
   private noteLost = false;
+  /** 이 게임에서 다 남기지 못한 마지막 판(`FairSaved.lostUpTo`). 모르면 null */
+  private lostUpTo: number | null = null;
   /**
    * 이 방에서 마지막으로 결과를 알린 게임과 그 결과. 새로고침해도 남고, 다음 게임의 첫 화면을 받으면 잊는다. 방에 들어가지
    * 못하면 같은 결과를 다시 보인다
@@ -2108,6 +2112,7 @@ export class GuestRoom<
     // 새로고침하지 않은 게임이면 이어받을 것이 없다. 작은 칸만 사라져도 남긴 것이 있는 것처럼 읽힌다.
     const saved = this.reloaded === false ? null : this.loadSaved();
     this.resumedFair = saved !== null;
+    this.lostUpTo = saved?.lostUpTo ?? null;
     // 만든 때의 게임 번호. 한 판 더 뒤 앞 게임 진행이 늦게 보내거나 알리는 것은 버린다.
     const gen = this.gameNo;
     const live = () => gen === this.gameNo;
@@ -2137,7 +2142,10 @@ export class GuestRoom<
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
-      saveLost: this.unsaved || this.noteLost,
+      lostUpTo:
+        this.unsaved || this.noteLost
+          ? (this.lostUpTo ?? Number.POSITIVE_INFINITY)
+          : 0,
       ...(saved?.released ? { released: saved.released } : {}),
       ...(saved?.told ? { told: saved.told } : {}),
       ...(saved?.heard ? { heard: saved.heard } : {}),
@@ -2457,7 +2465,7 @@ export class GuestRoom<
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   private hostStopped = false;
-  /** 이 게임의 판을 멈췄다고 알린 다른 참가자 자리(`sealsDevice`) */
+  /** 이 게임의 판을 멈췄다고 알린 다른 자리(`sealsDevice`) */
   private readonly stoppedSeats = new Set<number>();
   /** 자리 → 내가 판을 멈췄다고 다시 알린 그 자리의 연결 */
   private readonly stopTold = new Map<number, string>();
@@ -2506,9 +2514,9 @@ export class GuestRoom<
     if (typeof message.reason !== "string") return;
     const past = ofOtherGame(message, this.playing());
     if (seat === 0 && !past) this.hostStopped = true;
-    if (seat !== 0 && !past && sealsDevice(message.reason)) {
+    if (!past && sealsDevice(message.reason)) {
       // 다시 이어지면 또 온다.
-      if (this.stoppedSeats.has(seat)) return;
+      if (seat !== 0 && this.stoppedSeats.has(seat)) return;
       this.stoppedSeats.add(seat);
     }
     for (const l of this.listeners.incident)
@@ -2619,6 +2627,7 @@ export class GuestRoom<
       }),
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
       ...this.acrossGames(),
+      ...this.lostDeals(),
       ...(this.fair && this.fair.releases.items.length > 0
         ? { released: this.fair.releases.items }
         : {}),
@@ -2644,6 +2653,14 @@ export class GuestRoom<
   /** 대국이나 멘탈 포커 진행이 있어 지금 게임의 것을 남길 수 있다 */
   private get playable(): boolean {
     return this.fair !== null || (this.match !== null && !this.lobby?.fair);
+  }
+
+  /** 새로고침하기 전에 남기지 못한 것이 어느 판까지인지. 새 판을 섞기 전에는 모른다 */
+  private lostDeals(): Pick<FairSaved, "lostUpTo"> {
+    if (!this.unsaved && !this.noteLost) return {};
+    const fresh = this.fair?.device.firstNewDeal ?? null;
+    if (fresh !== null) this.lostUpTo ??= fresh - 1;
+    return this.lostUpTo === null ? {} : { lostUpTo: this.lostUpTo };
   }
 
   /** 게임 하나의 것이 아니라 다음 게임으로 넘어가도 남는 것 */
