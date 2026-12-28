@@ -378,20 +378,24 @@ function cardsOf(
   return deals.get(state.roundNumber ?? 1)?.cards ?? new Map();
 }
 
-/** 「다음 판」 누르기(판이 여럿인 카드 게임이 모두 같다) */
+/** 「다음 판」 누르기(판이 여럿인 카드 게임이 모두 같다). 누른 자리는 화투 셋의 화면에만 보인다(마이티·하트에는 없다) */
 const CONTINUE = { type: "continue" } as const;
 
-/** 화면(JSON)에서 자리마다 「다음 판」을 눌렀는가. 그 표시가 없는 화면이면 null */
-function pressedIn(view: string): boolean[] | null {
+/** 끝내기(`endsWithRetire`). 누가 골랐든 방장 자리(0)로 기록에 든다(`LocalMatch.end`) */
+const RETIRE = { seat: 0, action: { type: "retire" } } as const;
+
+/** 화면(JSON)에서 「다음 판」을 누른 자리마다 true. 그 표시가 없는 화면이면 빈 배열 */
+function pressedIn(view: string): boolean[] {
   const shown = JSON.parse(view) as { continued?: unknown } | null;
-  return Array.isArray(shown?.continued) ? shown.continued : null;
+  return Array.isArray(shown?.continued) ? shown.continued : [];
 }
 
 /**
- * 다시 계산한 마지막 화면(`last`)에서 몇 자리가 「다음 판」을 더 누르기만 한 화면인가. 새로 눌린 자리를 기록 뒤에 이어 다시
- * 계산해 글자까지 같을 때만 그렇다. 내 자리는 내가 눌렀을 때(`asked`)만 잇는다. 모두 누르면 다음 판으로 넘어가 이런 화면이 없다
+ * 다시 계산한 마지막 화면(`last`)에서 몇 자리가 「다음 판」을 더 누르거나 게임을 그만두기만 한 화면인가. 그 행동을 기록 뒤에
+ * 이어 다시 계산해 글자까지 같을 때만 그렇다. 내 자리는 내가 눌렀을 때(`asked`)만 잇는다. 모두 누르면 다음 판으로 넘어가 이런
+ * 화면이 없다
  */
-function onlyPressedSince(
+function endsRoundAs(
   { game, rules, seed, seat, log, deals, seen }: FairVerifyInput,
   last: string,
   view: string,
@@ -399,20 +403,17 @@ function onlyPressedSince(
 ): boolean {
   const before = pressedIn(last);
   const now = pressedIn(view);
-  if (!before || !now || now.every(Boolean)) return false;
+  if (now.length > 0 && now.every(Boolean)) return false;
   const seats = now.flatMap((on, s) => (on && !before[s] ? [s] : []));
   if (seats.includes(seat) && !asked) return false;
-  const checked = game.check(
-    rules,
-    seed,
-    [...log, ...seats.map((s) => ({ seat: s, action: CONTINUE }))],
-    deals,
-    seen,
-  );
-  return (
-    checked.ok &&
-    JSON.stringify(game.viewOf(checked.states.at(-1), seat)) === view
-  );
+  const pressed = seats.map((s) => ({ seat: s, action: CONTINUE }));
+  return [pressed, [...pressed, RETIRE]].some((more) => {
+    const checked = game.check(rules, seed, [...log, ...more], deals, seen);
+    return (
+      checked.ok &&
+      JSON.stringify(game.viewOf(checked.states.at(-1), seat)) === view
+    );
+  });
 }
 
 function idle(): Promise<void> {
@@ -619,7 +620,7 @@ export async function verifyFairLog(
         partial ||
         (more &&
           (cursor === replayed.length - 1 ||
-            onlyPressedSince(input, replayed.at(-1) ?? "null", view, asked)));
+            endsRoundAs(input, replayed.at(-1) ?? "null", view, asked)));
     }
     const round = roundOfView(view);
     if (!beyond || (numbered && !(isRound(round) && round > complete)))

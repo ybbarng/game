@@ -1,22 +1,16 @@
 // @vitest-environment node
-/** 판이 끝난 뒤 받은 화면은, 기록 뒤로 「다음 판」을 누른 자리만 달라진 것일 때만 받아들인다 */
-import {
-  checkHwatuReplay,
-  type FairLogged,
-  realHwatuAction,
-} from "@game/fair-play";
+/** 판이 끝난 뒤 받은 화면은, 기록 뒤로 「다음 판」을 누르거나 게임을 그만두기만 한 것일 때만 받아들인다 */
+import type { FairLogged } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
-import {
-  type FairReplayGame,
-  STANDING_KEYS,
-  verifyFairLog,
-} from "@/net/fair-verify";
+import { STANDING_KEYS, verifyFairLog } from "@/net/fair-verify";
 
 import { simulateCardTable } from "./card-table-sim";
+import { hwatuFairTable } from "./fair-table";
 import { GAMES } from "./hwatu-games-fixture";
 
 const ME = 1;
+const retire: FairLogged = { seat: 0, action: { type: "retire" } };
 const press = (seat: number): FairLogged => ({
   seat,
   action: { type: "continue" },
@@ -35,36 +29,41 @@ describe.each(GAMES)("$name", ({ kit, spec, bot, ...given }) => {
         spec.roundOf(state as never) === 2 && spec.roundOver(state as never),
     ) + 1,
   ) as FairLogged[];
+  /** 방장이 연 더미 자리와 그 카드를 쓴 걸음 */
+  const deckRequests = (round: number) =>
+    sim.steps
+      .filter((step) => step.round === round)
+      .flatMap(({ index: at, seat, action, opened }) =>
+        opened
+          .filter(({ why }) => why === "deck")
+          .map(({ slot, to }) => ({ slot, to, by: { at, seat, action } })),
+      );
   /** 다시 계산한 기록의 길이 */
   const replayedLogs: number[] = [];
-  const game = {
-    check: (_rules, _seed, entries) => {
-      replayedLogs.push(entries.length);
-      return checkHwatuReplay(
-        spec as never,
-        rules,
-        seed,
-        entries as never,
-        deals as never,
-      );
+  const real = hwatuFairTable(spec as never).replay({
+    kit,
+    seat: {
+      seat: ME,
+      deviceOf: (s: number) => s,
+      coordinator: { requestsOf: deckRequests },
     },
-    viewOf: (state, seat) =>
-      spec.refreshView(spec.viewOf(state as never, seat) as never),
-    realAction: realHwatuAction,
-    accepts: () => false,
-  } as FairReplayGame;
+  } as never);
+  const game: typeof real = {
+    ...real,
+    check: (...args) => {
+      replayedLogs.push(args[2].length);
+      return real.check(...args);
+    },
+  };
 
-  /** 기록 뒤로 이 차례대로 눌렀을 때 내가 받는 화면들 */
-  const screens = (...seats: number[]): string[] => {
-    const checked = game.check(
-      rules,
-      seed,
-      [...log, ...seats.map(press)],
-      deals,
-    );
+  /** 기록 뒤로 이 행동들이 이어졌을 때 내가 받는 화면들 */
+  const screensAfter = (...more: FairLogged[]): string[] => {
+    const checked = game.check(rules, seed, [...log, ...more], deals);
     if (!checked.ok) throw new Error(checked.reason);
     return checked.states.map((s) => JSON.stringify(game.viewOf(s, ME)));
   };
+  /** 기록 뒤로 이 차례대로 눌렀을 때 내가 받는 화면들 */
+  const screens = (...seats: number[]) => screensAfter(...seats.map(press));
   /** 판을 끝낸 화면은 놓쳤다 */
   const missedEnd = screens().slice(0, -1);
   const edited = (view: string | undefined, change: object) =>
@@ -80,8 +79,8 @@ describe.each(GAMES)("$name", ({ kit, spec, bot, ...given }) => {
   ) => {
     const entries = options.log ?? log;
     const sent = entries
-      .filter((e) => e.seat === ME)
-      .map((e) => JSON.stringify(e.action));
+      .filter((e) => e.seat === ME && !game.byClock?.(e.action))
+      .map((e) => JSON.stringify(game.sentForm?.(e.action) ?? e.action));
     if (options.pressed) sent.push(JSON.stringify(press(ME).action));
     return verifyFairLog({
       game,
@@ -135,7 +134,7 @@ describe.each(GAMES)("$name", ({ kit, spec, bot, ...given }) => {
     expect(await verify(seen)).toEqual(named(seen.length));
   });
 
-  it("보낸 행동을 다 남기지 못한 채 새로고침했으면 내가 눌렀다는 화면을 짚지 않는다", async () => {
+  it("새로고침하며 내 기록을 잃은 정직한 방은 짚지 않는다", async () => {
     const seen = [...missedEnd, screens(ME).at(-1) as string];
     expect(await verify(seen, { unsavedAfter: 1 })).toEqual({ ok: true });
   });
@@ -153,12 +152,32 @@ describe.each(GAMES)("$name", ({ kit, spec, bot, ...given }) => {
   });
 
   it("모두 눌렀다는 화면은 다음 판을 나누지 않고 짚는다", async () => {
-    const all = edited(screens(0).at(-1), { continued: [true, true, true] });
+    const all = edited(screens(0).at(-1), {
+      continued: Array(rules.players).fill(true),
+    });
     replayedLogs.length = 0;
     expect(await verify([...missedEnd, all], { pressed: true })).toEqual(
       named(missedEnd.length + 1),
     );
     expect(replayedLogs).toEqual([log.length]);
+  });
+
+  it.each([[[]], [[0]], [[0, 2]]])(
+    "자리 %j가 누른 뒤 그만둔 끝 화면부터 받아도 짚지 않는다",
+    async (seats) => {
+      const ended = screensAfter(...seats.map(press), retire).at(-1) as string;
+      expect(await verify([...missedEnd, ended])).toEqual({ ok: true });
+    },
+  );
+
+  it("그만둔 끝 화면의 점수나 누른 자리가 다르면 짚는다", async () => {
+    const ended = screensAfter(retire).at(-1);
+    const [standing] = STANDING_KEYS[kit.id] as [string];
+    const mine = screensAfter(press(ME), retire).at(-1) as string;
+    for (const view of [edited(ended, { [standing]: [99, 0, 0] }), mine])
+      expect(await verify([...missedEnd, view])).toEqual(
+        named(missedEnd.length + 1),
+      );
   });
 
   it("도중부터 판 끝까지 다른 화면만 받았으면 처음 다른 화면을 짚는다", async () => {
