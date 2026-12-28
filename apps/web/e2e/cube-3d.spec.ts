@@ -179,6 +179,7 @@ test("3D: 첫 화면 연출이 숨었다 돌아와 WebGL 문맥을 잃었으면 
   page,
 }) => {
   await skipSplash(page);
+  await lowQuality(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/cube");
   const hero = page.locator("[data-cube-hero]");
