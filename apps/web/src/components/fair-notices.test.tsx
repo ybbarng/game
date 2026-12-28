@@ -177,6 +177,27 @@ describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
       { name: "검증", text: `지호의 알림 — ${STOPPED_TEXT}` },
     ]);
   });
+
+  it("방장 기기가 스스로 멈췄으면 「그만하기」로 방을 떠나지 않고 게임을 끝낸다", () => {
+    const pressed: string[] = [];
+    const leave = () => {
+      pressed.push("나감");
+    };
+    useFairBar.setState({
+      endGame: () => {
+        pressed.push("끝냄");
+      },
+    });
+    stops(0, true);
+    const { incident } = useFairBar.getState();
+    for (const table of [bar(0, leave), notices({ incident, onExit: leave })]) {
+      const { unmount } = render(table);
+      expect(alarm()).toBe(`⚠ 판을 멈췄어요.${UNDONE_DIFFERS}그만하기`);
+      fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
+      unmount();
+    }
+    expect(pressed).toEqual(["끝냄", "끝냄"]);
+  });
 });
 
 describe("화투 셋·원카드(FairBar)", () => {

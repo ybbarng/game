@@ -58,7 +58,7 @@ export function LateKeys({
 
 /**
  * 다시 이어진 방장의 진행이 전에 본 것과 달라 내 기기가 판을 멈췄다(`mustQuit`). 정직한 방에서도 생기는 일이라 부정 알림과
- * 다르게 보인다
+ * 다르게 보인다. 방장이면 방을 떠나지 않고 게임을 끝낸다
  */
 export function StoppedAlert({
   incident,
@@ -70,6 +70,7 @@ export function StoppedAlert({
   onExit: (() => void) | null;
   className: string;
 }) {
+  const { endGame } = useFairBar();
   return (
     <div role="alert" className={cn(NOTICE_BOX, className)}>
       <div className="min-w-0">
@@ -79,7 +80,7 @@ export function StoppedAlert({
       {onExit && (
         <button
           type="button"
-          onClick={onExit}
+          onClick={endGame ?? onExit}
           className={cn(NOTICE_BUTTON, "bg-rose-500")}
         >
           그만하기
