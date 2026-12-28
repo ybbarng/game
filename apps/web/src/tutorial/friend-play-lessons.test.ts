@@ -46,7 +46,7 @@ import {
 } from "./friend-play-ideas-suite";
 import { FRIEND_PLAY_DATA, FRIEND_PLAY_LESSON_ID } from "./friend-play-lessons";
 import { LESSONS } from "./lessons";
-import { ME, replayGame } from "./mighty-record";
+import { ME, RECORD_RULES, replayGame } from "./mighty-record";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
 import { mightyIn } from "./power-ideas-suite";
 import { POWER_LESSON_ID, POWER_MEASURED } from "./power-lessons";
@@ -340,21 +340,28 @@ describe("풀이 글", () => {
     expect(sum(countTaken)).toBeGreaterThan(0);
   });
 
-  it("다르게 냈다는 수순은 같은 카드로 시작하고, 공약을 지키는지가 원래 수순과 같다", () => {
+  it("다르게 냈다는 수순은 같은 카드로 시작하고, 공약을 지키는지와 같다고 말한 장수가 원래 수순과 같다", () => {
     let seen = 0;
+    let samePoints = 0;
     for (const { problem } of QUIZZES)
       for (const [move, all] of Object.entries(problem.detours ?? {}))
-        for (const { line } of all) {
-          const kept = [line, problem.lines[move] as string].map((l) => {
-            const { round } = playedOut(problem.game, l);
-            return (round.result?.rulingPoints as number) >= goalOf(problem);
-          });
+        for (const { line, text } of all) {
+          const points = [line, problem.lines[move] as string].map(
+            (l) =>
+              playedOut(problem.game, l).round.result?.rulingPoints as number,
+          );
+          const kept = points.map((p) => p >= goalOf(problem));
           expect(line.split(" ")[0]).toBe(move);
           expect(line).not.toBe(problem.lines[move]);
           expect(kept[0]).toBe(kept[1]);
+          if (text.includes("얻는 장수는 같아요")) {
+            expect(points[0]).toBe(points[1]);
+            samePoints++;
+          }
           seen++;
         }
     expect(seen).toBeGreaterThan(0);
+    expect(samePoints).toBeGreaterThan(0);
   });
 
   it.each(PAGES)("%s 설명이 말하는 사람·카드·턴·장수도 그렇다", (page) => {
@@ -615,6 +622,25 @@ describe("풀이 글", () => {
     expect(seen).toBe(4);
   });
 
+  it("마이티의 무늬라고 말한 무늬는 그 판의 마이티와 같고, 마지막 턴에 못 낸다는 카드는 표준 규칙의 조커다", () => {
+    const keep = bodyOf("keep").join(" ");
+    const suits = [
+      ...keep.matchAll(/내 (.)가 마이티뿐이면|주공이 (.)로 이길 턴/g),
+    ].map((m) => m[1] ?? m[2]);
+    const mighty = cardLabel(
+      mightyIn(sceneState(FRIEND_PLAY_EXAMPLES.keep)) as Card,
+    );
+    expect(suits).toEqual(suits.map(() => mighty.charAt(0)));
+    expect(suits).toHaveLength(3);
+
+    const all = lessonTexts(LESSON ? [LESSON] : []).join(" ");
+    const last = all.match(
+      /(\S+)[를을] 쥔 프렌드라면, 표준 규칙에서는 마지막 턴에 낼 수 없으니/,
+    );
+    expect(last?.[1]).toBe("조커");
+    expect(RECORD_RULES.jokerInLastTrick).toBe(false);
+  });
+
   it("설명은 한 쪽에 다섯 문단을 넘지 않고, 모든 글은 해요체 마침표 문장이다", () => {
     for (const s of STEPS)
       if (s.kind === "explain")
@@ -682,7 +708,10 @@ describe("지름길", () => {
     );
     const intro = STEPS[first - 1];
     if (intro?.kind !== "explain") throw new Error("섞인 문제 앞 설명이 없다");
-    expect(intro.body.join(" ")).toContain("이어지는 여섯 문제는");
+    expect(intro.body.join(" ")).toContain(
+      "이어지는 여섯 문제는 다시 다섯 손이 모두 보이는 판이에요.",
+    );
+    for (const p of FRIEND_PLAY_MIXED) expect(p.game.hands).toHaveLength(5);
     expect(at).toHaveLength(6);
     expect(intro.body.join(" ")).not.toMatch(/아끼|싣|넘기|♠|♥|◆|♣/);
   });
