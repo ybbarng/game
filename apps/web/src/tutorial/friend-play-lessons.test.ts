@@ -1,6 +1,8 @@
 // 마이티 고급 4 「프렌드의 운영」의 판(friend-play-boards.ts). 정답과 풀이는 끝까지 읽어(end-scenes-suite.ts) 다시 구한다.
+import type { Card } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
+import { cardLabel } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders, slotFaults } from "./answer-slots";
@@ -47,13 +49,16 @@ import { LESSONS } from "./lessons";
 import { ME, replayGame } from "./mighty-record";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
 import { mightyIn } from "./power-ideas-suite";
-import { POWER_MEASURED } from "./power-lessons";
+import { POWER_LESSON_ID, POWER_MEASURED } from "./power-lessons";
 import POWER_A from "./power-pairs-a.json";
 import POWER_B from "./power-pairs-b.json";
 
 const LESSON = LESSONS.find((l) => l.id === FRIEND_PLAY_LESSON_ID);
 const STEPS = LESSON?.steps ?? [];
 const PAGES = Object.keys(FRIEND_PLAY_EXAMPLES) as FriendConcept[];
+
+/** 두 장 기준을 배운 앞 단원의 이름 */
+const POWER_NAME = `「${LESSONS.find((l) => l.id === POWER_LESSON_ID)?.title}」`;
 
 /** 그 주제의 설명 쪽 글 */
 function bodyOf(page: FriendConcept): string[] {
@@ -217,7 +222,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       );
   });
 
-  it("초급에서 배운 「점수 카드가 두 장 이상 나왔으면 쓴다」만으로는 쓰기·아끼기 문제의 3분의 2 넘게 맞히지 못한다", () => {
+  it("앞 단원에서 배운 「점수 카드가 두 장 이상 나왔으면 쓴다」만으로는 쓰기·아끼기 문제의 3분의 2 넘게 맞히지 못한다", () => {
     const right = QUIZZES.filter(({ problem }) =>
       ["save", "spend"].includes(problem.concept),
     ).map(({ problem, state }) => {
@@ -291,6 +296,10 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 });
 
 describe("풀이 글", () => {
+  // 남길 카드와 낼 카드를 견주는 문장은 수순이 아니라 손을 말해, 아래 시험이 따로 본다
+  const LOWER = new RegExp(
+    `(${CARD})[은는] (${PEOPLE_RE})의 (${CARD})보다 낮아 남겨도 이기기 어려우니, (${CARD})[이가] 아니라 (${CARD})[을를] 실어요\\.`,
+  );
   // 「누가 다르게 냈다면」을 말하는 문장은 떼어서 그 수순과 견준다
   const WHYS = QUIZZES.flatMap(({ problem }) =>
     Object.entries(problem.why).flatMap(
@@ -299,7 +308,9 @@ describe("풀이 글", () => {
         for (const { text } of detours) expect(why).toContain(text);
         return [
           [
-            detours.reduce((rest, { text }) => rest.replace(text, ""), why),
+            detours
+              .reduce((rest, { text }) => rest.replace(text, ""), why)
+              .replace(LOWER, ""),
             problem,
             problem.lines[move] as string,
           ],
@@ -347,16 +358,17 @@ describe("풀이 글", () => {
   });
 
   it.each(PAGES)("%s 설명이 말하는 사람·카드·턴·장수도 그렇다", (page) => {
-    // 초급에서 배운 것을 짚는 문단과 마이티를 빼고 견주는 문단의 장수는 바로 아래 두 시험이 본다
+    // 앞 단원의 기준을 짚는 문단과 마이티를 빼고 견주는 문단의 장수는 바로 아래 두 시험이 본다
     const body = bodyOf(page).filter(
-      (text) => !/^(?:초급에서는|마이티는 언제 쓰든)/.test(text),
+      (text) =>
+        !text.startsWith(POWER_NAME) && !text.startsWith("마이티는 언제 쓰든"),
     );
     expect(
       followExample(body, FRIEND_PLAY_EXAMPLES[page]),
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("초급에서 배운 두 장 기준은 초급의 글과 기록대로 말한다", () => {
+  it("앞 단원에서 배운 두 장 기준은 단원 이름과 비교한 조건을 밝히고, 그 단원의 글과 기록대로 말한다", () => {
     const said =
       /야당이 이기고 있는 턴에 점수 카드가 두 장 이상 나왔으면 (?:마이티를 )?쓰는 쪽이 나았어요/;
     expect(POWER_MEASURED.friendMighty).toMatch(said);
@@ -370,9 +382,17 @@ describe("풀이 글", () => {
     );
     expect(last).toBe(7);
     const summary = STEPS.at(-1);
-    const text = summary?.kind === "explain" ? summary.body.join(" ") : "";
+    const text = (summary?.kind === "explain" && summary.body.at(-1)) || "";
     expect(text).toMatch(
-      /야당이 이기고 있는 턴에 점수 카드가 두 장 이상 나왔으면 마이티를 쓰는 쪽이 나았고, 한 장 이하면 어느 쪽이 나은지 뚜렷하지 않았어요\. 일곱째 턴까지만 비교한 평균이라/,
+      /야당이 이기고 있는 턴에 점수 카드가 두 장 이상 나왔으면 마이티를 쓰는 쪽이 나았고, 한 장 이하면 어느 쪽이 나은지 뚜렷하지 않았어요\. 일곱째 턴까지만 비교했으니/,
+    );
+    for (const said of [bodyOf("spend")[0], text]) {
+      expect(said).toContain(POWER_NAME);
+      expect(said).toMatch(/손이 보이지 않는 판을 고수 컴퓨터끼리 .*평균/);
+    }
+    // 등급 이름은 화면에 나오지 않는다
+    expect(lessonTexts(LESSON ? [LESSON] : []).join(" ")).not.toMatch(
+      /입문|초급|중급|고급/,
     );
     expect(POWER_MEASURED.friendMighty).toContain(
       "한 장 이하면 어느 쪽이 나은지 뚜렷하지 않았어요.",
@@ -398,8 +418,14 @@ describe("풀이 글", () => {
     };
     expect(won(scene.answer)).toEqual({ now: 0, later: 8 });
     expect(won(mighty)).toEqual({ now: 1, later: 4 });
+    // 아낄 때 이 턴에 빼앗기는 점수 카드
+    const [lost] = playedOut(
+      scene.game,
+      scene.lines[scene.answer] as string,
+    ).round.tricks.slice(s.trickIndex);
+    expect(pointCards(lost?.plays.map((p) => p.card) ?? [])).toEqual(["HK"]);
     expect(bodyOf("save").at(-1)).toContain(
-      "아끼면 뒤에 여덟 장을 얻고, 쓰면 이 턴의 한 장과 뒤의 네 장을 얻어요.",
+      "뒤의 두 턴에서 아끼면 여덟 장, 지금 쓰면 네 장을 얻어요. 아끼면 뒤에 네 장을 더 얻고, 이 턴에 빼앗기는 것은 ♥K 한 장이에요. 그래서 아껴요.",
     );
     expect(s.hands[seatOf("서연")]).toContain("SK");
     expect(bodyOf("save").at(-1)).toContain("♠9는 서연의 ♠K 때문에");
@@ -417,6 +443,28 @@ describe("풀이 글", () => {
         seen++;
       }
     expect(seen).toBeGreaterThan(0);
+  });
+
+  it("「마지막 턴에 남긴 ♥K로는 이기지 못하고」의 카드는 마지막 턴에 내가 냈고, 다른 사람이 이겼다", () => {
+    let seen = 0;
+    for (const [why, scene, line] of WHYS)
+      for (const [text, card] of why.matchAll(
+        new RegExp(
+          `마지막 턴에 [^.]*남긴 (${CARD})(?:으로|로)는 이기지 못하고`,
+          "g",
+        ),
+      )) {
+        const last = playedOut(scene.game, line).round.tricks.at(-1);
+        expect(last?.plays, text).toContainEqual(
+          expect.objectContaining({
+            seat: ME,
+            card: cardsIn(card as string)[0],
+          }),
+        );
+        expect(last?.winner, text).not.toBe(ME);
+        seen++;
+      }
+    expect(seen).toBe(1);
   });
 
   it("「다음 턴에 누가 이 카드를 낼 때 내가 저 카드를 내면」은 다음 턴에 두 사람이 낸 카드다", () => {
@@ -479,6 +527,57 @@ describe("풀이 글", () => {
         }
       }
     expect(seen).toEqual({ forced: 2, higher: 2 });
+  });
+
+  it("한 사람에게 그 무늬가 그 카드뿐이라는 말과, 남길 카드보다 높은 카드를 누가 쥐었다는 말은 손과 같다", () => {
+    const RANKS = "23456789TJQKA";
+    const rank = (card: string) =>
+      RANKS.indexOf(card.slice(1).replace("10", "T"));
+    const only = new RegExp(
+      `(${PEOPLE_RE})(?:의 [♠♥♣◆]는 (${CARD})뿐이라|[은는] (${CARD})[을를] 따라 내야 하고)`,
+      "g",
+    );
+    const none = new RegExp(
+      `(${PEOPLE_RE})(?:[와과] (${PEOPLE_RE}))?에게는 ([♠♥♣◆])도 기루다도 없어요`,
+      "g",
+    );
+    const seen = { only: 0, none: 0, lower: 0 };
+    for (const { problem, state } of QUIZZES)
+      for (const [move, why] of Object.entries(problem.why)) {
+        const hand = (who: string) => state.hands[seatOf(who)] ?? [];
+        for (const [text, a, b, suit] of why.matchAll(none)) {
+          // 이 턴에 따라 내야 하는 무늬를 말한다
+          expect(cardLabel(state.trick.plays[0]?.card as Card)[0]).toBe(suit);
+          for (const who of [a, b])
+            if (who)
+              for (const card of hand(who)) {
+                expect(cardLabel(card)[0], text).not.toBe(suit);
+                expect(card.charAt(0), text).not.toBe(state.kiruda);
+              }
+          seen.none++;
+        }
+        for (const [text, who, a, b] of why.matchAll(only)) {
+          const [card] = cardsIn((a ?? b) as string);
+          expect(
+            hand(who as string).filter((c) => c.charAt(0) === card?.charAt(0)),
+            text,
+          ).toEqual([card]);
+          seen.only++;
+        }
+        const said = LOWER.exec(why);
+        if (!said) continue;
+        const [low, high, other, load] = [1, 3, 4, 5].map(
+          (i) => cardsIn(said[i] as string)[0] as string,
+        ) as [string, string, string, string];
+        expect(hand(said[2] as string)).toContain(high);
+        expect(state.hands[ME]).toEqual(expect.arrayContaining([low, other]));
+        expect([load, move]).toEqual([low, low]);
+        for (const c of [high, other]) expect(c.charAt(0)).toBe(low.charAt(0));
+        expect(rank(low)).toBeLessThan(rank(high));
+        expect(rank(high)).toBeLessThan(rank(other));
+        seen.lower++;
+      }
+    expect(seen).toEqual({ only: 3, none: 2, lower: 1 });
   });
 
   it("「뒤의 몇 턴」은 지금 턴 뒤에 남은 턴 수다", () => {

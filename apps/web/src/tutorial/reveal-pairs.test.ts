@@ -162,7 +162,9 @@ describe("알린 판과 숨긴 판의 비교를 말하는 쪽", () => {
     expect(round.trickIndex).toBe(1);
     expect(round.hands[round.friend as number]).toContain("SA");
     expect(text).toContain("둘째 턴을 시작할 때 프렌드가 누구인지 모두에게");
-    expect(text).toContain("프렌드 카드는 두 번 모두 프렌드의 손에 그대로");
+    expect(text).toContain(
+      "알릴 때 프렌드 카드는 아직 프렌드의 손에 있었고, 그 뒤에는 두 번 모두 컴퓨터가 고른 대로 냈어요.",
+    );
     expect(page.table?.caption).toContain("여당이 한 판에 얻은");
     expect(page.table?.caption).toContain(
       "첫 턴에 나온 판은 이미 프렌드가 드러나서 뺐어요",
@@ -180,7 +182,15 @@ describe("알린 판과 숨긴 판의 비교를 말하는 쪽", () => {
     }
   });
 
-  it("숨겨도 소용없다거나 드러내도 괜찮다고 하지 않고, 컴퓨터의 한계와 사람끼리는 다를 수 있음을 함께 말한다", () => {
+  it("숨기지 말라거나 숨겨도 소용없다고 하지 않고, 컴퓨터의 한계와 사람끼리는 다를 수 있음을 함께 말한다", () => {
+    expect(page.body[0]).toContain(
+      "**정체를 숨기는 것이 이로운지는 뚜렷하지 않아요.**",
+    );
+    const last = steps?.at(-1);
+    expect(last?.kind === "explain" && last.body.join(" ")).toContain(
+      "정체를 숨기는 것이 이로운지는 뚜렷하지 않으니",
+    );
+    expect(text).not.toContain("아끼지는 않아요");
     expect(text).toContain("서툴렀을 수도 있어서");
     expect(text).toContain(
       "사람끼리 둘 때 숨기는 것이 이로운지는 알 수 없어요",
