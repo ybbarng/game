@@ -39,6 +39,8 @@ it.each([
 
     const fresh = room.reloadGuest();
     const found = foundBy(fresh);
+    const halted: boolean[] = [];
+    fresh.on("incident", (n) => halted.push(n.halted));
     const sent: unknown[] = [];
     const { transport } = fresh as unknown as {
       transport: { send(message: { k?: string }, to?: string): void };
@@ -57,6 +59,7 @@ it.each([
       reason: "방장이 부정을 했어요.",
     });
     expect(found).toEqual([stopped]);
+    expect(halted).toEqual([true]);
     expect(sent).not.toContain("keys");
   },
 );

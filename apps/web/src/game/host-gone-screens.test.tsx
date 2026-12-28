@@ -71,16 +71,16 @@ function game<Rules, State, View, Action, Event, Extra>(
   /** 첫 화면으로 볼 단계(없으면 게임을 시작한 때) */
   from?: string,
 ) {
-  const start = kit.createMatch(rules, 1);
-  let { state } = start;
-  /** 지금 장면의 사건(첫 장면은 판 시작) */
-  let events: readonly Event[] = start.events;
+  let seed = 1;
+  /** `events`는 지금 장면의 사건(첫 장면은 판 시작) */
+  let { state, events }: { state: State; events: readonly Event[] } =
+    kit.createMatch(rules, seed);
   const take = (who: number, action: Action) => {
     const outcome = kit.step(state, who, action);
     if (!outcome.ok) throw new Error(outcome.error);
     ({ state, events } = outcome);
   };
-  /** 그 장면이 될 때까지 컴퓨터끼리 둔다 */
+  /** 그 장면이 될 때까지 컴퓨터끼리 둔다. 게임이 그 전에 끝나면 다른 패로 새로 시작한다 */
   const playUntil = (there: () => boolean) => {
     const bot = kit.botFor?.(0);
     for (let i = 0; !there(); i++) {
@@ -94,6 +94,8 @@ function game<Rules, State, View, Action, Event, Extra>(
           ? next
           : (bot?.decide(seen, { seed: i }) as Action),
       );
+      if (!there() && kit.isOver(kit.viewOf(state, 0)))
+        ({ state, events } = kit.createMatch(rules, ++seed));
     }
   };
   /** `turn`이 있으면 그 자리 차례까지 */
@@ -124,6 +126,8 @@ function game<Rules, State, View, Action, Event, Extra>(
         seat,
         kit.botFor?.(0)?.decide(kit.viewOf(state, seat), { seed: 0 }) as Action,
       ),
+    /** 투표로 게임을 끝낸다 */
+    quit: () => take(seat, kit.retireAction as Action),
     /** 첫 판이 끝난 뒤 나만 「다음 판」을 누른다 */
     endRound() {
       playTo("roundEnd");
@@ -252,9 +256,9 @@ const text = () =>
       e.getAttribute("aria-label"),
     ),
   ].join(" ");
-/** 누를 수 있는 단추 가운데 게임을 두는 것 */
+/** 누를 수 있는 단추 가운데 게임을 두는 것. 낱말 뜻을 보는 단추(`Term`)는 뺀다 */
 const playable = () =>
-  [...document.querySelectorAll("button:enabled")]
+  [...document.querySelectorAll("button:enabled:not(.cursor-help)")]
     .map((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").trim())
     .filter((name) => !STAYS.test(name));
 
@@ -316,11 +320,15 @@ describe("암호화방이 문제를 찾아 멈춘 뒤", () => {
     (document.body.textContent ?? "")
       .replace(document.querySelector("[role=alert]")?.textContent ?? "", "")
       .replace(/채팅\d+/, "채팅");
-  /** 화면에 놓인 카드 */
+  /** 화면에 놓인 카드. 고르는 창은 바닥의 카드를 한 번 더 보여 줘서 한 장으로 센다 */
   const cards = () =>
-    [...document.querySelectorAll("[data-card]")].map((e) =>
-      e.getAttribute("data-card"),
-    );
+    [
+      ...new Set(
+        [...document.querySelectorAll("[data-card]")].map((e) =>
+          e.getAttribute("data-card"),
+        ),
+      ),
+    ].toSorted();
 
   it.each(FAIR)("%s: 내 차례 안내와 둘 것이 사라진다", (name) => {
     const { screen, show } = open(name);
@@ -464,10 +472,23 @@ describe("암호화방이 문제를 찾아 멈춘 뒤", () => {
       expect(text()).toMatch(turn);
 
       halt();
-      expect(text()).not.toMatch(turn);
+      expect(text()).not.toMatch(/ 차례/);
       expect(document.querySelector("[data-turn]")).toBeNull();
     },
   );
+
+  // 원카드는 판이 하나라 「다음 판」 화면이 없다
+  it("원카드: 게임이 끝난 뒤에 멈추면 결과 화면이 그대로다", () => {
+    const { screen, show, quit } = open("원카드");
+    quit();
+    show();
+    draw(screen);
+    const before = table();
+    expect(before).toContain("게임을 중간에 끝냈어요");
+
+    halt();
+    expect(table()).toBe(before);
+  });
 });
 
 describe("방장의 창이 닫힌 뒤", () => {
