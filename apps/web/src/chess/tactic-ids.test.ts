@@ -99,6 +99,11 @@ xray-5 2K5/8/R5b1/b3r1q1/8/6Q1/5B2/5k2 Rxg6
 xray-6 3bQ3/8/2B1n1q1/3R3b/8/8/k4K2/8 Rxh5
 xray-7 3RR1n1/3n4/4q3/5Q1K/4Pr2/8/b2k1r2/8 Rxd7+
 xray-8 1k4K1/8/5R2/Rnr2Q2/8/b3q2P/8/8 Rxb5+
+discovered-9 R7/5q1k/6r1/N5p1/8/1R2K3/B7/8 Rb7
+interference-9 n4R2/7k/P7/8/4q3/1R6/5K2/8 Rb7+
+clearance-10 5b1N/5R2/P2q2Pk/8/K7/8/8/8 Rh7+
+clearance-11 7q/N4Q2/3N2n1/1KB1b1k1/7r/8/8/8 Qf5+
+clearance-12 k7/prRN4/4N3/1q6/8/2K5/8/8 Rc8+
 `
   .trim()
   .split("\n");
