@@ -2514,24 +2514,29 @@ export class GuestRoom<
       this.noteIncident(message, seat);
   }
 
-  /** 방장이 이 게임을 시작한 뒤 새로고침하고 돌아왔다 */
-  private hostCameBack(): boolean {
+  /** 방장이 이 게임을 시작한 뒤 새로고침하고 돌아왔거나, 시작한 연결을 몰라 그랬는지 알 수 없다 */
+  private hostMayBeBack(): boolean {
     return this.startFacts?.hostLink !== this.lastHostId;
   }
 
-  /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다) */
-  private noteIncident(message: IncidentReport, seat: number): void {
+  /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다). `quiet`면 적기만 하고 화면에 알리지 않는다 */
+  private noteIncident(
+    message: IncidentReport,
+    seat: number,
+    quiet = false,
+  ): void {
     if (typeof message.reason !== "string") return;
     const past = ofOtherGame(message, this.playing());
     if (seat === 0 && !past) {
       this.hostStopped = true;
-      if (message.reason === UNDONE_DIFFERS && this.hostCameBack())
+      if (message.reason === UNDONE_DIFFERS && this.hostMayBeBack())
         this.stoppedSeats.add(0);
     } else if (!past && sealsDevice(message.reason)) {
       // 다시 이어지면 또 온다.
       if (this.stoppedSeats.has(seat)) return;
       this.stoppedSeats.add(seat);
     }
+    if (quiet) return;
     for (const l of this.listeners.incident)
       l({
         reporter: seat,
@@ -3546,9 +3551,9 @@ export class GuestRoom<
         if (from !== this.hostId || this.seat === null) return;
         this.hostPlaying = true;
         this.noteBegun(true);
-        // 내가 끊긴 사이에 방장이 판을 멈췄다.
-        if (message.stopped && !this.hostStopped)
-          this.noteIncident(message.stopped, 0);
+        // 내가 끊긴 사이에 방장이 판을 멈췄다. 이미 멈춘 줄 알면 까닭만 적고 다시 알리지 않는다.
+        if (message.stopped)
+          this.noteIncident(message.stopped, 0, this.hostStopped);
         // 다시 맞춘 화면은 끊김 뒤에 온다: 그 앞뒤로 사이를 재지 않는다.
         if (message.resync) this.arrivals.breakSegment();
         if (this.screensBehind > 0 && this.isCurrentScreen(message))
