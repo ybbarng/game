@@ -216,6 +216,7 @@ abstract class OnecardSide<
     restore?: Record<number, PartySnapshot>;
     /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`, 참가자만) */
     sealed?: boolean;
+    hostLink?: () => string | null;
     /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
     testRandom?: SeededTestRandom;
     clock?: Clock;
@@ -235,6 +236,7 @@ abstract class OnecardSide<
       send: options.send,
       clock: this.clock,
       sealed: options.sealed ?? false,
+      hostLink: options.hostLink,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });

@@ -1480,6 +1480,7 @@ export class HwatuGuestSeat<
       send: (m) => options.broadcast(m),
       clock: options.clock ?? realClock,
       sealed: options.sealed ?? false,
+      hostLink: options.hostLink,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });

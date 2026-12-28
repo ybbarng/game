@@ -928,6 +928,7 @@ export class HeartsGuestSeat {
       passedTo: heartsPassRoute(this.rules, (seat) => this.deviceOf(seat)),
       clock: options.clock ?? realClock,
       sealed: options.sealed ?? false,
+      hostLink: options.hostLink,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });

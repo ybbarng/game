@@ -238,6 +238,7 @@ export class FairGuestSeat {
       send: (m) => options.broadcast(m),
       clock: this.clock,
       sealed: options.sealed ?? false,
+      hostLink: options.hostLink,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
