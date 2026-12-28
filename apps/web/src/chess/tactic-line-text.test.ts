@@ -10,6 +10,7 @@ import {
   type Position,
   parseFen,
   sanToMove,
+  squareAt,
   squareName,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
@@ -217,7 +218,7 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
       {
         id: "intermezzo-3",
         hasty:
-          "바로 흑 나이트(b6)를 잡으면, 흑 퀸(a6)이 a8로 가서 체크하며(Qa8+) 백 비숍(f8)을 함께 노려요. 체크부터 하면 그럴 틈이 없어요.",
+          "바로 흑 나이트(b6)를 잡으면, 흑 퀸(a6)이 a8로 가서 체크하며(Qa8+) 백 비숍(f8)을 함께 노려요. 체크하며 비숍이 b4로 가면 함께 노릴 수 없어요.",
         flees: false,
       },
       {
@@ -259,11 +260,36 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
       "Re8+",
     ],
     ["비숍을 묶어 잡는 수가 체크가 아니면", "3B3K/8/8/1b6/8/2N5/7k/r7", "Bc7+"],
+    // Qxd8 Qa3+ 뒤 f1의 나이트를 노리는 것은 체크한 퀸이 아니라 흑 킹(e2)이다
+    [
+      "남은 기물을 체크한 기물이 아니라 다른 흑 기물이 노리면",
+      "3nQ3/4K3/8/8/8/5q2/4k3/5N2",
+      "Ng3+",
+    ],
+    // 바로 Bxg6이면 Nd5+가 b6의 비숍을, 체크부터 하면 같은 Nd5+가 c7로 간 비숍을 함께 노린다
+    [
+      "체크부터 해도 같은 체크가 옮겨 간 기물을 함께 노리면",
+      "1k2B3/8/1B3nr1/8/5K2/8/8/8",
+      "Bc7+",
+    ],
+    // 바로 Bxf8이면 Qh4가 체크메이트라, 기물을 잃는다는 말이 맞지 않는다
+    ["흑의 체크가 체크메이트면", "5q2/4B1r1/8/8/1Nq5/8/5k2/7K", "Nd3+"],
   ])("중간 수: %s, 바로 잡으면 잃는다고 말하지 않는다", (_, fen, san) => {
     const pos = parseFen(`${fen} w - - 0 30`);
     const move = sanToMove(pos, san) as Move;
     expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("intermezzo");
     expect(hastyLoss(pos, move)).toBeNull();
+  });
+
+  it("중간 수: 체크부터 한 뒤 다른 칸으로 가는 체크만 그 기물을 노리면, 바로 잡으면 같은 칸의 체크에 잃는다고 말한다", () => {
+    // 바로 Bxe3이면 Qf5+가 c8의 킹과 f3의 나이트를 함께 노린다. 나이트가 e5로 가며 체크한 뒤에는 f5에서 노리지 못한다
+    const pos = parseFen("2K5/8/8/1q4B1/2k5/2b1bN2/8/8 w - - 0 30");
+    const loss = hastyLoss(pos, sanToMove(pos, "Ne5+") as Move);
+    expect(loss).toMatchObject({
+      take: sanToMove(pos, "Bxe3"),
+      reply: { to: squareAt("f5") },
+      check: true,
+    });
   });
 
   it("발견 공격: 두 기물이 같은 흑 기물을 노리면 「두 노림」 대신 그 기물이 왜 못 달아나는지 말하고, 그것은 판에서 사실이다", () => {
