@@ -47,7 +47,7 @@ export interface SeededTable extends DealingTable {
   open(guests: number, seed?: string): Promise<SeededRoom>;
 }
 
-const seededTable = (
+export const seededTable = (
   name: string,
   deal: number,
   {
