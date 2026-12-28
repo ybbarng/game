@@ -191,6 +191,7 @@ it("다시 앉으며 확인한 앞 게임의 결과를 방장과 다른 참가�
         reporter: 1,
         seat: null,
         reason: incident.reason,
+        past: true,
       }),
     );
   }

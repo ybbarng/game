@@ -21,6 +21,8 @@ export interface UnopenedRound {
   shuffling: OpenShuffle | null;
   /** 지금 연결이 끊긴 자리 */
   away: readonly number[];
+  /** 방장의 진행이 전과 달라 판을 멈췄다고 알린 자리. 그 뒤로는 카드를 열어 주지 않는 것이 맞다 */
+  stopped: readonly number[];
   /** 한 게임이 한 판이면 참(판 번호를 말하지 않는다) */
   oneRound: boolean;
   nameOf(seat: number): string;
@@ -62,15 +64,21 @@ export function judgeUnopened(input: UnopenedRound): FairVerdict {
       blame(input, [shuffling.device], "카드 섞기를 마치지 못해"),
     );
   if (finished !== null) return { ok: false, seat: null, reason: finished };
-  return unchecked("카드가 다 열리지 않아");
+  return unchecked(NOT_ALL_OPEN);
 }
 
-/** 이 자리들 때문에 확인하지 못한 까닭. 끊긴 사람은 탓하지 않고 연결이 끊겼다고만 한다 */
+const NOT_ALL_OPEN = "카드가 다 열리지 않아";
+
+/**
+ * 이 자리들 때문에 확인하지 못한 까닭. 끊긴 사람은 탓하지 않고 연결이 끊겼다고만 하고, 판을 멈춘 사람은 말하지 않는다
+ */
 function blame(
-  { away, nameOf }: UnopenedRound,
-  seats: readonly number[],
+  { away, stopped, nameOf }: UnopenedRound,
+  all: readonly number[],
   failing: string,
 ): string {
+  const seats = all.filter((s) => !stopped.includes(s));
+  if (seats.length === 0) return NOT_ALL_OPEN;
   const names = (gone: boolean) =>
     seats
       .filter((s) => away.includes(s) === gone)

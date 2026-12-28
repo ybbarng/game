@@ -29,6 +29,8 @@ export interface IncidentNoticeLike {
   reason: string;
   own: boolean;
   pending?: boolean;
+  /** 앞 게임에서 찾은 것이다 */
+  past?: boolean;
 }
 
 export interface BusyCoordinator {
@@ -191,6 +193,8 @@ export function reportIncident(n: IncidentNoticeLike, names: string[]): void {
           ? `⚠ 내 기기가 찾음 — ${who}: ${n.reason}`
           : `${from} — ${who}: ${told} (내 기기 확인과 따로 봐요)`,
   });
+  // 앞 게임을 멈춘 것은 이 게임과 상관없다.
+  if (stopped && n.past) return;
   const { incident: current } = useFairBar.getState();
   if (!n.own && stopped) useFairBar.setState({ stoppedElsewhere: true });
   // 확인하는 중이던 알림은 같은 사람의 확정 알림으로 바꾼다.
