@@ -5,7 +5,7 @@ import { StudyHome } from "@/components/study/StudyHome";
 import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useJanggiStudyProgress } from "@/study/progress";
-import { ORDERED_JANGGI_SETS } from "../study-order";
+import { JANGGI_STUDY_SETS } from "../study-order";
 import type { LearnScreen, Screen } from "./JanggiApp";
 import { JanggiPuzzleScreen } from "./JanggiPuzzleScreen";
 import { janggiTutorial } from "./janggi-tutorial";
@@ -20,14 +20,6 @@ type Review = readonly string[] | undefined;
 
 /** 장기 화면들의 배경(JanggiApp과 같다) */
 const BG = "bg-[radial-gradient(ellipse_at_center,#44403c_0%,#1c1917_80%)]";
-
-/** 수 배우기 목록에 보일 문제 묶음(배우는 차례 `JANGGI_STUDY_ORDER`대로) */
-const STUDY_SETS = ORDERED_JANGGI_SETS.map((s) => ({
-  id: s.id,
-  title: s.title,
-  summary: s.summary,
-  puzzleIds: s.puzzles.map((p) => p.id),
-}));
 
 /** 배우기 화면 하나(튜토리얼 목록·단원, 수 배우기 목록·문제) */
 export function JanggiLearn({
@@ -59,7 +51,7 @@ export function JanggiLearn({
           onOpen={(lessonId) => setScreen({ kind: "lesson", lessonId })}
           extra={{
             title: "수 배우기",
-            detail: `외통·상대 기물 얻기 문제와 끝내기 연습 ${STUDY_SETS.reduce((n, s) => n + s.puzzleIds.length, 0)}개가 있어요.`,
+            detail: `외통·상대 기물 얻기 문제와 끝내기 연습 ${JANGGI_STUDY_SETS.reduce((n, s) => n + s.puzzleIds.length, 0)}개가 있어요.`,
             onClick: () => setScreen({ kind: "study" }),
           }}
         />
@@ -69,7 +61,7 @@ export function JanggiLearn({
         <StudyHome
           title="장기 수 배우기"
           background={BG}
-          sets={STUDY_SETS}
+          sets={JANGGI_STUDY_SETS}
           progress={useJanggiStudyProgress}
           onOpen={(puzzleId, review) =>
             setScreen({ kind: "puzzle", puzzleId, review })
