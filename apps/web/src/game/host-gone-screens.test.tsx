@@ -38,7 +38,7 @@ import { useJanggi } from "@/janggi/store";
 import { MinhwatuTable } from "@/minhwatu/components/MinhwatuTable";
 import { minhwatuKit } from "@/minhwatu/kit";
 import { useMinhwatu } from "@/minhwatu/store";
-import { useFairBar } from "@/net/fair-bar";
+import { reportIncident, useFairBar } from "@/net/fair-bar";
 import { NyrongppongGame } from "@/nyrongppong/components/NyrongppongGame";
 import { nyrongppongKit } from "@/nyrongppong/kit";
 import { useNyrongppong } from "@/nyrongppong/store";
@@ -71,27 +71,40 @@ function game<Rules, State, View, Action, Event, Extra>(
   /** 첫 화면으로 볼 단계(없으면 게임을 시작한 때) */
   from?: string,
 ) {
-  const start = kit.createMatch(rules, 1);
-  let { state } = start;
-  /** 지금 장면의 사건(첫 장면은 판 시작) */
-  let events: readonly Event[] = start.events;
+  let seed = 1;
+  /** `events`는 지금 장면의 사건(첫 장면은 판 시작) */
+  let { state, events }: { state: State; events: readonly Event[] } =
+    kit.createMatch(rules, seed);
   const take = (who: number, action: Action) => {
     const outcome = kit.step(state, who, action);
     if (!outcome.ok) throw new Error(outcome.error);
     ({ state, events } = outcome);
   };
-  /** 그 단계가 될 때까지 컴퓨터끼리 둔다. `turn`이 있으면 그 자리 차례까지 */
-  const playTo = (phase: string, turn?: number) => {
+  /** 그 장면이 될 때까지 컴퓨터끼리 둔다. 게임이 그 전에 끝나면 다른 패로 새로 시작한다 */
+  const playUntil = (there: () => boolean) => {
     const bot = kit.botFor?.(0);
-    for (let i = 0; ; i++) {
-      const view = kit.viewOf(state, 0) as { phase: string };
-      const waiting = turn !== undefined && kit.pendingSeats(state)[0] !== turn;
-      if (view.phase === phase && !waiting) return;
+    for (let i = 0; !there(); i++) {
       const who = kit.pendingSeats(state)[0] as number;
       const seen = kit.viewOf(state, who);
-      take(who, bot?.decide(seen, { seed: i }) as Action);
+      const { phase } = seen as { phase: string };
+      const next = { type: "continue" } as Action;
+      take(
+        who,
+        phase === "roundEnd"
+          ? next
+          : (bot?.decide(seen, { seed: i }) as Action),
+      );
+      if (!there() && kit.isOver(kit.viewOf(state, 0)))
+        ({ state, events } = kit.createMatch(rules, ++seed));
     }
   };
+  /** `turn`이 있으면 그 자리 차례까지 */
+  const playTo = (phase: string, turn?: number) =>
+    playUntil(
+      () =>
+        (kit.viewOf(state, 0) as { phase: string }).phase === phase &&
+        (turn === undefined || kit.pendingSeats(state)[0] === turn),
+    );
   if (from) playTo(from);
   const seat = kit.pendingSeats(state)[0] as number;
   const names = Array.from({ length: kit.playerCount(rules) }, (_, i) =>
@@ -101,6 +114,20 @@ function game<Rules, State, View, Action, Event, Extra>(
     screen,
     seat,
     playTo,
+    /** 내가 이것을 고를 때까지 컴퓨터끼리 둔다 */
+    playToMy: (choosing: (decision: Record<string, unknown>) => boolean) =>
+      playUntil(() => {
+        const { decision } = kit.viewOf(state, seat) as { decision: unknown };
+        return decision !== null && choosing(decision as never);
+      }),
+    /** 내가 컴퓨터처럼 한 번 둔다 */
+    move: () =>
+      take(
+        seat,
+        kit.botFor?.(0)?.decide(kit.viewOf(state, seat), { seed: 0 }) as Action,
+      ),
+    /** 투표로 게임을 끝낸다 */
+    quit: () => take(seat, kit.retireAction as Action),
     /** 첫 판이 끝난 뒤 나만 「다음 판」을 누른다 */
     endRound() {
       playTo("roundEnd");
@@ -229,9 +256,9 @@ const text = () =>
       e.getAttribute("aria-label"),
     ),
   ].join(" ");
-/** 누를 수 있는 단추 가운데 게임을 두는 것 */
+/** 누를 수 있는 단추 가운데 게임을 두는 것. 낱말 뜻을 보는 단추(`Term`)는 뺀다 */
 const playable = () =>
-  [...document.querySelectorAll("button:enabled")]
+  [...document.querySelectorAll("button:enabled:not(.cursor-help)")]
     .map((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").trim())
     .filter((name) => !STAYS.test(name));
 
@@ -273,6 +300,195 @@ it("온라인으로 하는 게임은 모두 이 시험에 있다", () => {
   expect([...Object.keys(GAMES), "윷놀이", "숫자야구"].toSorted()).toEqual(
     online.toSorted(),
   );
+});
+
+describe("암호화방이 문제를 찾아 멈춘 뒤", () => {
+  const FAIR = ["마이티", "하트", "민화투", "고스톱", "나이롱뽕", "원카드"];
+  const REASON = "섞기 증명이 맞지 않아요.";
+  /** 내 기기가 문제를 찾았다. `halted`면 판도 멈췄다 */
+  const find = (halted: boolean) =>
+    act(() => {
+      useFairBar.setState({ fair: true });
+      reportIncident(
+        { reporter: 1, seat: null, reason: REASON, own: true, halted },
+        [],
+      );
+    });
+  const halt = () => find(true);
+  /** 문제를 알리는 상자와 채팅에 늘어난 글 수를 뺀 화면 글 */
+  const table = () =>
+    (document.body.textContent ?? "")
+      .replace(document.querySelector("[role=alert]")?.textContent ?? "", "")
+      .replace(/채팅\d+/, "채팅");
+  /** 화면에 놓인 카드. 고르는 창은 바닥의 카드를 한 번 더 보여 줘서 한 장으로 센다 */
+  const cards = () =>
+    [
+      ...new Set(
+        [...document.querySelectorAll("[data-card]")].map((e) =>
+          e.getAttribute("data-card"),
+        ),
+      ),
+    ].toSorted();
+
+  it.each(FAIR)("%s: 내 차례 안내와 둘 것이 사라진다", (name) => {
+    const { screen, show } = open(name);
+    show();
+    draw(screen);
+    expect(text()).toMatch(ASKS);
+    expect(playable()).not.toEqual([]);
+
+    halt();
+    expect(text()).not.toMatch(ASKS);
+    expect(playable()).toEqual([]);
+    expect(text()).toContain(REASON);
+    expect(text()).not.toContain("게임을 중간에 끝냈어요");
+  });
+
+  it.each(FAIR)(
+    "%s: 판을 멈추지 않은 알림이면 두던 화면 그대로 까닭만 보인다",
+    (name) => {
+      const { screen, show } = open(name);
+      show();
+      draw(screen);
+      const [before, buttons] = [table(), playable()];
+      expect(before).toMatch(ASKS);
+
+      find(false);
+      expect(table()).toBe(before);
+      expect(playable()).toEqual(buttons);
+      const alert = document.querySelector("[role=alert]")?.textContent;
+      expect(alert).toContain(REASON);
+      expect(alert).not.toContain("멈췄어요");
+    },
+  );
+
+  it("멈춘 뒤에 판을 멈추지 않은 알림이 또 와도 멈춘 화면이다", () => {
+    const { screen, show } = open("민화투");
+    show();
+    draw(screen);
+    halt();
+    find(false);
+    expect(text()).not.toMatch(ASKS);
+    expect(playable()).toEqual([]);
+  });
+
+  /** 고르는 창이 뜬 장면. `pick`은 창을 여는 카드, `asks`는 그 창에만 있는 글이다 */
+  const CHOICES: [
+    string,
+    string,
+    (decision: Record<string, unknown>) => boolean,
+    RegExp,
+    string?,
+  ][] = [
+    [
+      "마이티",
+      "조커 무늬",
+      (d) => d.leading === true && (d.cards as string[]).includes("JK"),
+      /조커로 부를 무늬/,
+      "JK",
+    ],
+    ["민화투", "먹을 패", (d) => d.kind === "pick", /고르세요/],
+    ["고스톱", "먹을 카드", (d) => d.kind === "choose", /고르세요/],
+    ["고스톱", "고와 스톱", (d) => d.kind === "goStop", /고 또는 스톱/],
+    ["나이롱뽕", "뽕 응답", (d) => d.kind === "call", /뽕할 수 있어요/],
+  ];
+  it.each(CHOICES)(
+    "%s: %s 고르던 창이 닫히고 카드는 그대로 보인다",
+    (name, _what, choosing, asks, pick) => {
+      const { screen, show, playToMy } = open(name);
+      playToMy(choosing);
+      show();
+      draw(screen);
+      if (pick)
+        fireEvent.click(
+          document.querySelector(`[data-card=${pick}]`) as Element,
+        );
+      expect(text()).toMatch(asks);
+      const before = cards();
+
+      halt();
+      expect(text()).not.toMatch(asks);
+      expect(text()).not.toMatch(ASKS);
+      expect(playable()).toEqual([]);
+      expect(cards()).toEqual(before);
+    },
+  );
+
+  it("하트: 카드를 넘긴 뒤 다른 사람을 기다린다는 말이 사라진다", () => {
+    const { screen, show, move } = open("하트");
+    move();
+    show();
+    draw(screen);
+    const waiting = "다른 사람이 카드를 고르는 중…";
+    const [before, shown] = [table(), cards()];
+    expect(before).toContain(waiting);
+
+    halt();
+    expect(table()).toBe(before.replace(waiting, ""));
+    expect(cards()).toEqual(shown);
+  });
+
+  it.each(["마이티", "하트", "민화투", "고스톱", "나이롱뽕"])(
+    "%s: 판이 끝난 뒤에 멈추면 결과는 두고 「다음 판」만 사라진다",
+    (name) => {
+      const { screen, show, playTo } = open(name);
+      playTo("roundEnd");
+      show();
+      draw(screen);
+      const before = table();
+      expect(before).toContain("다음 판");
+
+      halt();
+      expect(table()).toBe(before.replace("다음 판", ""));
+      expect(playable()).toEqual([]);
+    },
+  );
+
+  it.each(["하트", "민화투"])(
+    "%s: 판이 끝나 다른 사람을 기다리던 화면은 기다린다는 말만 사라진다",
+    (name) => {
+      const { screen, show, endRound } = open(name);
+      endRound();
+      show();
+      draw(screen);
+      const waiting = "다른 사람을 기다리는 중…";
+      const before = table();
+      expect(before).toContain(waiting);
+
+      halt();
+      expect(table()).toBe(before.replace(waiting, ""));
+    },
+  );
+
+  it.each(["민화투", "고스톱", "나이롱뽕", "원카드"])(
+    "%s: 다른 사람의 차례라는 말과 표시도 사라진다",
+    (name) => {
+      const { screen, seat, show, playTo } = open(name);
+      const other = seat === 0 ? 1 : 0;
+      playTo(name === "나이롱뽕" ? "discard" : "play", other);
+      show();
+      draw(screen);
+      const turn = new RegExp(`친구${other}.{0,2} 차례`);
+      expect(text()).toMatch(turn);
+
+      halt();
+      expect(text()).not.toMatch(/ 차례/);
+      expect(document.querySelector("[data-turn]")).toBeNull();
+    },
+  );
+
+  // 원카드는 판이 하나라 「다음 판」 화면이 없다
+  it("원카드: 게임이 끝난 뒤에 멈추면 결과 화면이 그대로다", () => {
+    const { screen, show, quit } = open("원카드");
+    quit();
+    show();
+    draw(screen);
+    const before = table();
+    expect(before).toContain("게임을 중간에 끝냈어요");
+
+    halt();
+    expect(table()).toBe(before);
+  });
 });
 
 describe("방장의 창이 닫힌 뒤", () => {

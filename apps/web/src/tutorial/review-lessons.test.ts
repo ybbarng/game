@@ -19,6 +19,10 @@ import {
 } from "./option-shortcuts";
 import AGAIN_RECORD from "./review-again.json";
 import {
+  reviewAgainSourceCount,
+  reviewAgainSourceHash,
+} from "./review-again-hash-suite";
+import {
   BID_AGAIN,
   bestOf,
   chosenOf,
@@ -51,7 +55,7 @@ const SCREEN = import.meta.glob<string>("../review/ReplayView.tsx", {
 });
 /** 다시 추측했을 때의 재기 기록(`review-again.strength.ts`) */
 const againOf = (band: string) => {
-  const row = AGAIN_RECORD.find((r) => r.band === band);
+  const row = AGAIN_RECORD.bands.find((r) => r.band === band);
   if (!row) throw new Error(`기록이 없다: ${band}`);
   return row;
 };
@@ -405,9 +409,14 @@ describe("글", () => {
     expect(share(["공약, 나쁜 수(30 이상)"], "better")).toBeCloseTo(0.9, 1);
   });
 
+  it("다시 추측한 기록은 지금 소스 지문으로 만든 것이다(다르면 review-again.strength.ts를 UPDATE=1로 다시 돌린다)", () => {
+    expect(reviewAgainSourceCount()).toBeGreaterThan(30);
+    expect(AGAIN_RECORD.source).toBe(reviewAgainSourceHash());
+  });
+
   it("docs/60의 표는 재기 기록과 같다", () => {
     const doc = Object.values(DOC).join("");
-    for (const { band, moves, same, better } of AGAIN_RECORD)
+    for (const { band, moves, same, better } of AGAIN_RECORD.bands)
       expect(doc).toContain(
         `| ${band} | ${moves} | ${same}/${moves * 5} | ${better}/${moves * 5} |`,
       );

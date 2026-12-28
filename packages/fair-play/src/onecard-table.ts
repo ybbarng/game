@@ -660,8 +660,10 @@ export class OnecardDeck {
     ];
   }
 
-  /** 버린 더미에 놓인 것을 본 내 카드의 판 자리. 한 번 낸 자리는 손으로 돌아오지 않는다 */
-  private readonly discarded = new Set<number>();
+  /**
+   * 버린 더미에 놓인 것을 본 내 카드의 판 자리. 한 번 낸 자리는 손으로 돌아오지 않는다. 새로고침한 기기는 남겨 둔 것을 넣는다
+   */
+  readonly discarded = new Set<number>();
 
   /** 버린 더미를 봤다 */
   sawPile(round: number, pile: readonly string[]): void {

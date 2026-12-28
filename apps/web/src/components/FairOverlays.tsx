@@ -7,13 +7,18 @@ import { useId } from "react";
 import { prefersReducedMotion } from "@/game/timing";
 import type { Point, Size } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
-import type { EndVoteState, IncidentState } from "@/net/fair-bar";
+import {
+  type EndVoteState,
+  foundBy,
+  type IncidentState,
+  mustQuit,
+} from "@/net/fair-bar";
 
 import { PLAYING_CARD, ShuffleLoop } from "./card-fx";
 import { EndVote } from "./EndVote";
 import { offlineText } from "./fair-texts";
 import { KeepJosa } from "./KeepJosa";
-import { LateKeys } from "./LateKeys";
+import { LateKeys, StoppedAlert } from "./LateKeys";
 import { LiveBox } from "./LiveBox";
 import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 
@@ -21,11 +26,21 @@ import { NOTICE_BOX, NOTICE_BUTTON } from "./notice-size";
 function IncidentAlert({
   incident,
   whoName,
+  onExit,
 }: {
   incident: IncidentState | null;
   whoName: (seat: number) => string;
+  onExit: (() => void) | null;
 }) {
   if (!incident) return null;
+  if (mustQuit(incident))
+    return (
+      <StoppedAlert
+        incident={incident}
+        onExit={onExit}
+        className="w-fit max-w-full rounded-2xl shadow-2xl"
+      />
+    );
   return (
     <div
       role="alert"
@@ -45,13 +60,7 @@ function IncidentAlert({
           <KeepJosa text={incident.reason} />
         </div>
         <div className="mt-1 text-[11px] opacity-75">
-          <KeepJosa
-            text={
-              incident.own
-                ? "내 기기가 직접 확인한 거예요. 이 판을 멈췄어요."
-                : "판을 진행하는 방장 기기가 찾아 판을 멈췄어요(내 기기는 따로 확인하지 못했어요)."
-            }
-          />
+          <KeepJosa text={foundBy(incident)} />
         </div>
       </div>
     </div>
@@ -76,8 +85,8 @@ export function FairShuffle({
   card: Size;
   deckCount: number;
 }) {
-  if (!shuffling || incident || shuffling === "wait" || prefersReducedMotion())
-    return null;
+  if (!shuffling || shuffling === "wait") return null;
+  if (incident?.halted || prefersReducedMotion()) return null;
   return (
     <ShuffleLoop
       center={center}
@@ -105,6 +114,7 @@ export function FairNotices({
   voteEnd,
   mySeat,
   whoName,
+  onExit,
 }: {
   incident: IncidentState | null;
   /** 섞는 중(나눠 주는 연출 중이면 null로 넘긴다) */
@@ -116,26 +126,28 @@ export function FairNotices({
   voteEnd: ((end: boolean) => void) | null;
   mySeat: number;
   whoName: (seat: number) => string;
+  /** 대국에서 나간다. 게임이 이미 끝났으면 null */
+  onExit: (() => void) | null;
 }) {
   return (
     <>
-      <IncidentAlert incident={incident} whoName={whoName} />
+      <IncidentAlert incident={incident} whoName={whoName} onExit={onExit} />
       <LiveBox partly className="flex w-full flex-col items-center">
         {/* 상태 막대(`FairStatus`)는 섞을 때만 생기는 칸이라 여기서 알린다 */}
-        {shuffling && !incident && shuffling !== "wait" && (
+        {shuffling && !incident?.halted && shuffling !== "wait" && (
           <span className="sr-only">
             {shuffling === "redeal"
               ? "다시 섞는 중…"
               : "모두 함께 섞고 나누는 중…"}
           </span>
         )}
-        {fair && offlineNames.length === 0 && (
+        {fair && onExit && offlineNames.length === 0 && (
           <LateKeys
             nameOf={whoName}
             className="w-fit max-w-full rounded-2xl shadow-2xl"
           />
         )}
-        {fair && offlineNames.length > 0 && !incident && (
+        {fair && offlineNames.length > 0 && !incident?.halted && (
           <div
             data-fair-notice="offline"
             className={cn(

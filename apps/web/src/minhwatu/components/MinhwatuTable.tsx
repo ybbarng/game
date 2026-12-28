@@ -29,6 +29,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
@@ -498,8 +499,13 @@ export function MinhwatuTable({
   const gameOver = view.phase === "gameOver";
   const over = view.phase === "roundEnd" || gameOver;
 
+  /** 판이 끝난 화면에서 다음 판으로 갈 수 있다 */
+  const goesOn =
+    view.phase === "roundEnd" && !hostLeft && view.turn !== NO_TURN;
+
   let status: string;
-  if (sent.waiting && (view.phase === "pick" || view.phase === "play"))
+  if (view.turn === NO_TURN && !over) status = "";
+  else if (sent.waiting && (view.phase === "pick" || view.phase === "play"))
     status = "보내는 중…";
   else if (view.phase === "pick")
     status = myPick
@@ -590,7 +596,7 @@ export function MinhwatuTable({
   );
   const endButtons = (
     <div className="flex flex-wrap justify-center gap-2">
-      {view.phase === "roundEnd" && !view.continued[me] && !hostLeft && (
+      {goesOn && !view.continued[me] && (
         <button
           type="button"
           onClick={() => submit({ type: "continue" })}
@@ -599,7 +605,7 @@ export function MinhwatuTable({
           다음 판
         </button>
       )}
-      {view.phase === "roundEnd" && view.continued[me] && !hostLeft && (
+      {goesOn && view.continued[me] && (
         <span className="py-2 text-sm text-white/70">
           다른 사람을 기다리는 중…
         </span>
@@ -780,7 +786,7 @@ export function MinhwatuTable({
 
       {online && (
         <HwatuOnlineNotes hud={hud}>
-          <FairBar me={me} over={gameOver || !!hostLeft} />
+          <FairBar me={me} over={gameOver || !!hostLeft} onExit={onExit} />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}

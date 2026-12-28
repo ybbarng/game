@@ -1,4 +1,5 @@
 import type { BusyReason, KeyWait } from "@game/fair-play";
+import { UNDONE_DIFFERS } from "@game/fair-play/key-release";
 import { create } from "zustand";
 
 import { saidBy } from "./audit-text";
@@ -17,6 +18,8 @@ export interface IncidentState {
   seat: number | null;
   reason: string;
   own: boolean;
+  /** 판이 정말 멈췄다. 외침 이의처럼 까닭만 알리고 판은 이어지는 것도 있다 */
+  halted: boolean;
   /** 부정은 확실하지만 누가 했는지 확인하는 중 */
   pending?: boolean;
 }
@@ -27,7 +30,11 @@ export interface IncidentNoticeLike {
   seat: number | null;
   reason: string;
   own: boolean;
+  /** 내가 보는 판이 멈췄다 */
+  halted: boolean;
   pending?: boolean;
+  /** 앞 게임에서 찾은 것이다 */
+  past?: boolean;
 }
 
 export interface BusyCoordinator {
@@ -42,7 +49,7 @@ export interface BusyCoordinator {
  */
 interface FairBarState {
   /**
-   * 부정을 찾아 판을 멈췄다. `own`이면 내 기기가 찾은 것, 아니면 판을 진행하는 방장이 알린 것.
+   * 부정을 찾았다. `own`이면 내 기기가 찾은 것, 아니면 판을 진행하는 방장이 알린 것. 화면은 `halted`일 때만 멈춘다.
    * `seat`가 null이면 누군지 가릴 수 없다
    */
   incident: IncidentState | null;
@@ -79,6 +86,8 @@ interface FairBarState {
   oldHost: boolean;
   /** 하트: 고른 카드를 탭에 남기지 못한 채 새로고침해, 넘길 카드를 건네지 못한다 */
   passUnkept: boolean;
+  /** 다시 이어진 방장의 진행이 전에 본 것과 달라 다른 참가자 기기가 판을 멈췄다 */
+  stoppedElsewhere: boolean;
   /** 새 판을 붙일 때: 지난 판의 부정 알림과 섞는 중 표시를 지운다 */
   clearRound(): void;
   /**
@@ -115,6 +124,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
   lateKeys: [],
   oldHost: false,
   passUnkept: false,
+  stoppedElsewhere: false,
   clearRound: () =>
     set({
       incident: null,
@@ -125,6 +135,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       lateKeys: [],
       oldHost: false,
       passUnkept: false,
+      stoppedElsewhere: false,
     }),
   startNext(invalid) {
     const { incident, unchecked, folds, invalidBefore } = get();
@@ -156,39 +167,66 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       lateKeys: [],
       oldHost: false,
       passUnkept: false,
+      stoppedElsewhere: false,
     }),
 }));
 
 /**
  * 부정 알림. 채팅에 남기고, 내 기기가 찾은 것이나 판을 진행하는 방장이 알린 것은 화면에 띄운다.
- * 다른 참가자의 알림은 그 사람의 주장으로 채팅에만 남긴다(거짓 알림으로 남의 판을 멈추지 못하게).
+ * 다른 참가자의 알림은 그 사람의 주장으로 채팅에만 남긴다(거짓 알림으로 남의 판을 멈추지 못하게). 다시 이어진 방장의 진행이
+ * 달라 그 기기가 멈춘 것은 판이 나아가지 않는 까닭이라 화면에도 알린다. 내 판은 멈추지 않는다
  */
 export function reportIncident(n: IncidentNoticeLike, names: string[]): void {
   const who =
     n.seat === null ? "누군지 모름" : (names[n.seat] ?? `${n.seat}번`);
   const from = `${names[n.reporter] ?? `${n.reporter}번`}의 알림`;
   const told = saidBy(n.reason);
+  // 정직한 방에서도 생기는 일이라 부정이라고 부르지 않는다.
+  const stopped = n.reason === UNDONE_DIFFERS;
   useChat.getState().receive({
     id: randomId(8),
     seat: -1,
-    name: "부정 감지",
-    text: n.pending
-      ? `⚠ ${n.own ? `내 기기가 찾음 — ${n.reason}` : `${from} — ${told}`}`
-      : n.own
-        ? `⚠ 내 기기가 찾음 — ${who}: ${n.reason}`
-        : `${from} — ${who}: ${told} (내 기기 확인과 따로 봐요)`,
+    name: stopped ? "검증" : "부정 감지",
+    text: stopped
+      ? n.own
+        ? STOPPED_TEXT
+        : `${from} — ${STOPPED_TEXT}`
+      : n.pending
+        ? `⚠ ${n.own ? `내 기기가 찾음 — ${n.reason}` : `${from} — ${told}`}`
+        : n.own
+          ? `⚠ 내 기기가 찾음 — ${who}: ${n.reason}`
+          : `${from} — ${who}: ${told} (내 기기 확인과 따로 봐요)`,
   });
-  const current = useFairBar.getState().incident;
+  // 앞 게임을 멈춘 것은 이 게임과 상관없다.
+  if (stopped && n.past) return;
+  const { incident: current } = useFairBar.getState();
+  if (!n.own && stopped) useFairBar.setState({ stoppedElsewhere: true });
+  if (!n.own && n.reporter !== 0) return;
+  // 판을 멈춘 까닭이 먼저다. 멈춘 판에서 뒤에 온, 멈추지 않는 알림은 채팅에만 남긴다.
+  if (current?.halted && !n.halted) return;
+  const stopsNow = n.halted && !current?.halted;
   // 확인하는 중이던 알림은 같은 사람의 확정 알림으로 바꾼다.
-  if (n.own || (n.reporter === 0 && (!current || current.pending)))
+  if (n.own || !current || current.pending || stopsNow)
     useFairBar.setState({
       incident: {
         seat: n.seat,
         reason: n.reason,
         own: n.own,
+        halted: n.halted,
         ...(n.pending ? { pending: true } : {}),
       },
     });
+}
+
+/** 알림 아래 줄: 누가 확인했는지와 판을 멈췄는지 */
+export function foundBy({ own, halted }: IncidentState): string {
+  if (own)
+    return halted
+      ? "내 기기가 직접 확인한 거예요. 이 판을 멈췄어요."
+      : "내 기기가 직접 확인한 거예요.";
+  return halted
+    ? "판을 진행하는 방장 기기가 찾아 판을 멈췄어요(내 기기는 따로 확인하지 못했어요)."
+    : "판을 진행하는 방장 기기가 찾았어요(내 기기는 따로 확인하지 못했어요).";
 }
 
 /** 멘탈 포커 판: 섞는 중 표시와 끊긴 사람 처리를 화면 상태에 잇는다. 일반방이면 표시를 끈다 */
@@ -238,6 +276,14 @@ export function lateKeysText(
     ? `${names.join(", ")} 기기가 카드를 열어 주기를 기다리고 있어요.`
     : null;
 }
+
+/** `UNDONE_DIFFERS`로 멈췄다는 글. 멈춘 사람 탓으로 읽히지 않게 화면에는 이름 없이 이것만 쓴다 */
+export const STOPPED_TEXT =
+  "방장과 다시 이어진 뒤의 진행이 그 앞에서 본 것과 달라, 판을 멈췄어요.";
+
+/** 이 기기가 판을 멈췄고, 게임을 그만두는 것 말고는 할 수 있는 것이 없다 */
+export const mustQuit = (incident: IncidentState): boolean =>
+  incident.own && incident.reason === UNDONE_DIFFERS;
 
 /** 대기실 정보에서 끝내기 투표(열려 있을 때). 표를 낼 수 있는 사람은 연결된 사람 자리다 */
 export function endVoteOf(lobby: LobbyState): EndVoteState | null {

@@ -29,6 +29,7 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSentLock } from "@/game/sent-lock";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { useViewAfterHost } from "@/game/view-after-host";
 import { useBarMission } from "@/hwatu/bar-mission";
 import { HwatuDeal, useHwatuDealing, useHwatuFlights } from "@/hwatu/card-fx";
@@ -443,7 +444,8 @@ export function NyrongppongGame({
   });
 
   let status: string;
-  if (view.retired) status = QUIT_STATUS;
+  if (view.turn === NO_TURN && !result) status = "";
+  else if (view.retired) status = QUIT_STATUS;
   else if (result) {
     const scores = result.scores;
     const mine = minusOnly(scores[me] ?? 0, 0);
@@ -689,7 +691,8 @@ export function NyrongppongGame({
               <div className="flex flex-wrap justify-center gap-2">
                 {view.phase === "roundEnd" &&
                   !view.continued[me] &&
-                  !hostLeft && (
+                  !hostLeft &&
+                  view.turn !== NO_TURN && (
                     <button
                       type="button"
                       onClick={() => send({ type: "continue" })}
@@ -726,7 +729,11 @@ export function NyrongppongGame({
 
       {online && (
         <HwatuOnlineNotes hud={hud}>
-          <FairBar me={me} over={view.phase === "gameOver" || !!hostLeft} />
+          <FairBar
+            me={me}
+            over={view.phase === "gameOver" || !!hostLeft}
+            onExit={onExit}
+          />
           {!boxed && alerts}
         </HwatuOnlineNotes>
       )}

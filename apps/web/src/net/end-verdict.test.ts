@@ -26,6 +26,7 @@ const judge = (more: Partial<UnopenedRound>) =>
     owing: [],
     shuffling: null,
     away: [],
+    stopped: [],
     oneRound: false,
     nameOf: (seat) => ["민준", "서연", "지호", "하은"][seat] ?? "",
     ...more,
@@ -59,6 +60,16 @@ describe("열리지 않은 판이 있는 게임의 결과", () => {
       unchecked(
         "지호님 연결이 끊기고 하은님 기기가 카드를 열어 주지 않아 2판을 확인하지 못했어요.",
       ),
+    ],
+    [
+      "판을 멈춘 참가자의 열쇠만 없다",
+      { gave: [2], owing: [2], stopped: [2] },
+      unchecked("카드가 다 열리지 않아 2판을 확인하지 못했어요."),
+    ],
+    [
+      "판을 멈춘 참가자와 다른 참가자의 열쇠가 없다",
+      { gave: [2], owing: [2, 3], stopped: [2] },
+      unchecked("하은님 기기가 카드를 열어 주지 않아 2판을 확인하지 못했어요."),
     ],
     [
       "끝까지 친 판의 내 섞은 덱이 없다",

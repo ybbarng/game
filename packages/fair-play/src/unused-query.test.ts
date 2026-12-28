@@ -13,6 +13,7 @@ import {
   QUERY_USE_UNKNOWN,
   unusedQuery,
 } from "./audit";
+import { UNDONE_DIFFERS } from "./key-release";
 import type { FairQuery } from "./messages";
 
 const first = createMatch({ rules: presetRules("standard6"), seed: 1 }).state;
@@ -99,6 +100,30 @@ describe("답해 준 물음의 행동이 기록에 있는지(unusedQuery)", () =
     expect(unusedQuery([query], log, [first, first, first])).toEqual(
       blamed(kill),
     );
+  });
+
+  it("되돌려진 약속과 다르게 했으면 누구도 짚지 않고, 그대로 한 약속은 문제없다", () => {
+    const undone = { ...promised(kill, KILL), undone: true as const };
+    const states = [first, first, first];
+    expect(unusedQuery([undone], [PASS, PASS, QUIT], states)).toEqual({
+      ok: false,
+      index: 1,
+      seat: null,
+      reason: UNDONE_DIFFERS,
+    });
+    expect(unusedQuery([undone], [PASS, KILL, QUIT], states)).toEqual({
+      ok: true,
+    });
+  });
+
+  it("되돌려지지 않은 약속도 어겼으면 방장을 짚는다", () => {
+    const queries = [
+      { ...promised(kill, KILL), undone: true as const },
+      promised(friend, PLAY),
+    ];
+    expect(
+      unusedQuery(queries, [PASS, PASS, QUIT], [first, first, first]),
+    ).toEqual(blamed(friend));
   });
 
   it("아직 하지 않은 약속은 게임이 끝나기 전에는 보지 않는다", () => {

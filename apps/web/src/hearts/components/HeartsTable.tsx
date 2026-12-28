@@ -45,6 +45,7 @@ import { botName } from "@/game/bot-names";
 import { QUIT_TITLE } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
+import { NO_TURN } from "@/game/stopped-view";
 import { playUiCue } from "@/game/ui-sound";
 import { useViewAfterHost } from "@/game/view-after-host";
 import {
@@ -213,6 +214,7 @@ export function HeartsTable({
       ? new Set((decision as PlayDecision).cards)
       : null;
   const passing = decision?.kind === "pass" && outgoing === null;
+  const halted = view.turn === NO_TURN;
   // 트릭 도중에 그만둔 게임은 엔진에 낸 카드가 남아 있다. 결과 패널 자리이니 판에서 치운다
   const trick = shownTrick ?? (view.phase === "gameOver" ? null : view.trick);
   const trickPlays = trick?.plays ?? [];
@@ -416,7 +418,7 @@ export function HeartsTable({
             stacked={layout.orientation === "portrait"}
             title={<span className="font-bold text-red-300">♥ 하트</span>}
             info={
-              shuffling && !dealing && !incident ? (
+              shuffling && !dealing && !incident?.halted ? (
                 <FairStatus shuffling={shuffling} />
               ) : (
                 <>
@@ -725,7 +727,7 @@ export function HeartsTable({
                       넘기기
                     </ActionButton>
                   </Panel>
-                ) : outgoing && !othersPassed && !open?.gathered ? (
+                ) : outgoing && !othersPassed && !open?.gathered && !halted ? (
                   <p className="text-center text-sm opacity-80">
                     다른 사람이 카드를 고르는 중…
                   </p>
@@ -733,7 +735,7 @@ export function HeartsTable({
                   !busy ? (
                   <RoundPanel
                     view={view}
-                    waiting={!hostLeft}
+                    waiting={!hostLeft && !halted}
                     seatName={seatName}
                     onContinue={() => act({ type: "continue" })}
                     onExit={onExit}
@@ -828,6 +830,7 @@ export function HeartsTable({
               voteEnd={voteEnd}
               mySeat={me}
               whoName={(seat) => (seat === me ? "내 자리" : seatName(seat))}
+              onExit={view.phase === "gameOver" || hostLeft ? null : onExit}
             />
           </TableOnlineAlerts>
 

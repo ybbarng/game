@@ -7,8 +7,10 @@ import {
   encodedDeck,
   GROUP_1024,
   type KeyStatement,
+  nonceCommit,
   Party,
   PublicLedger,
+  proofBind,
   proveKeys,
   type ShuffleAnswer,
   verifyKeys,
@@ -1133,9 +1135,15 @@ export function ShuffleProofDemo() {
     // 고친 프로그램: 섞은 덱의 한 장을 다른 카드의 복제로 바꿔 넘긴다.
     if (cheat) output[1] = output[2] as bigint;
     const e = party.passKey("shuffle") as bigint;
-    const work = await commitShuffle(g, label, input, e);
     // 모두가 함께 정하는 도전값(여기서는 세 사람의 무작위 nonce)
     const nonces = MP_PEOPLE.map(() => Math.random().toString(16).slice(2));
+    const bind = await proofBind({
+      devices: MP_PEOPLE.map((_, i) => i),
+      nonceCommits: await Promise.all(nonces.map(nonceCommit)),
+      input,
+      output,
+    });
+    const work = await commitShuffle(g, label, input, e, bind);
     const bits = await challengeBits(label, nonces, []);
     let answers: ShuffleAnswer[];
     let note: string;

@@ -115,8 +115,8 @@ it("새로고침한 뒤 내 덱이 앞사람 덱보다 먼저 돌아와도 섞�
     },
   });
   net.begin();
-  const saved = net.devices[1].snapshotAll();
   await net.settle();
+  const saved = net.devices[1].snapshotAll();
   const again: FairWire[] = [];
   const fresh = new FairDevice({
     id: 1,
