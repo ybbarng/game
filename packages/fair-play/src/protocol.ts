@@ -106,6 +106,8 @@ export interface PartySnapshot {
   steps?: [string, StepPrint][];
   /** 판을 시작할 때 들은 것. 새로고침한 뒤 다르게 들으면 그 판을 멈춘다 */
   begun?: DealBegun;
+  /** 참가자: 이 판의 것을 처음 들었을 때의 방장 연결 */
+  link?: string;
   /** 참가자: 방장이 말한 자리의 주인(자리, 처음 들은 기기). 새로고침한 뒤 다르게 들으면 그 판을 멈춘다 */
   dealt?: [number, number][];
   /** 섞는 단계(`round:stage`)마다 다른 기기들이 낸 섞기 증명 약속의 지문. 내 nonce를 내기 전에 남긴다 */
