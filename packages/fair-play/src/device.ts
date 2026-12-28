@@ -510,13 +510,15 @@ export class FairDevice {
     this.testRandom = options.testRandom ?? null;
     this.hostLink = options.hostLink ?? (() => null);
     this.returned = options.id === 0 && options.restore !== undefined;
-    this.restored = new Map(
-      Object.entries(options.restore ?? {}).map(([deal, snap]) => [
-        Number(deal),
-        snap,
-      ]),
-    );
     this.lostUpTo = options.lostUpTo ?? 0;
+    // 다 남기지 못했을 수 있는 판인데 내 덱을 낸 적이 없다고 남아 있으면, 남기지 못한 판과 같이 새 열쇠로 다시 시작한다.
+    this.restored = new Map(
+      Object.entries(options.restore ?? {})
+        .map(([deal, snap]) => [Number(deal), snap] as const)
+        .filter(
+          ([deal, { sent }]) => deal > this.lostUpTo || sent?.length !== 0,
+        ),
+    );
   }
 
   private readonly lostUpTo: number;
