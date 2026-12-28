@@ -49,6 +49,7 @@ import {
   type FairVerdict,
   type FairVerifyInput,
   type Progress,
+  SCREENS_DIFFER,
   SENT_MISMATCH,
   verifyFairLog,
 } from "./fair-verify";
@@ -147,9 +148,6 @@ export const NOT_SAVED =
 
 /** 새로고침하기 전에 보낸 행동이 탭에 남아 있지 않다(저장하지 못했거나, 행동을 남기지 않던 예전 화면에서 새로고침했다) */
 export const MOVES_LOST = "새로고침하기 전에 내가 한 행동은 확인하지 못했어요.";
-/** 다시 이어진 방장이 이미 본 자리에서 전과 다른 화면을 보냈는데, 끝난 기록으로 가릴 수 없다 */
-export const SCREENS_DIFFER =
-  "방장과 다시 이어진 뒤의 화면이 앞서 본 화면과 달라, 이 게임을 확인하지 못했어요.";
 
 /** 끊긴 적이 있는 게임의 기록에 내 행동이 없다(그동안 컴퓨터가 대신 둔 수는 있을 수 있다) */
 const SENT_MISSING = "내가 보낸 행동이 기록에서 빠졌거나 바뀌었어요.";
@@ -2970,6 +2968,7 @@ export class GuestRoom<
       rejections: this.match.rejections,
       seen: this.match.seenOpened(),
       ...(kept ? { kept } : {}),
+      relinked: !fair.hostSteps.fromOneLink,
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
       watchedFrom:
         this.firstRound === null
@@ -3798,7 +3797,11 @@ export class GuestRoom<
       this.startDoubt(),
       // 일반방에서 빠진 것은 내 행동뿐이라 그 까닭(`MOVES_LOST`)으로 말한다
       this.unsaved && this.lostMoves === null ? NOT_SAVED : null,
-      this.match?.strayed ? SCREENS_DIFFER : null,
+      // 끝 기록을 본 결과가 같은 까닭을 이미 말했으면 한 번만 쓴다
+      this.match?.strayed &&
+        !(verdict.ok && verdict.unchecked?.includes(SCREENS_DIFFER))
+        ? SCREENS_DIFFER
+        : null,
     );
     const result: AuditResult =
       verdict.ok && doubt
