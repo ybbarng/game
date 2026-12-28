@@ -1825,8 +1825,11 @@ test(
     expect(await stage(review).getAttribute("data-instant")).toBeNull();
     await review.clock.fastForward(350);
     await review.screenshot({ path: info.outputPath("yut-replay-flight.png") });
-    // 감을 때마다 멍석을 한 장 그린다. 다 멈춘 뒤 결과를 0.9초 보이니(`RESULT_HOLD_MS`) 한 번에 0.3초씩 감는다
-    await fastForwardUntil(review, async () => (await tossPlays(review)) > 0);
+    // 감을 때마다 멍석을 한 장 그린다. 다 멈춘 뒤 결과를 0.9초 보이니(`RESULT_HOLD_MS`) 지나치지 않는 걸음으로 감는다.
+    // 구르는 동안 열 장 넘게 그려야 해상도를 낮추는 길(`toss-scene.ts` `adapt`)도 지나므로 여기만 0.2초, 뒤는 기본 0.3초
+    await fastForwardUntil(review, async () => (await tossPlays(review)) > 0, {
+      step: 200,
+    });
     await expect(mat(review)).toHaveAttribute("data-toss", "done");
     await expect(
       review.locator("[data-throw-result]:not([data-throw-result=''])"),
