@@ -1,4 +1,8 @@
-import { type ManualClock, UNDONE_DIFFERS } from "@game/fair-play";
+import {
+  HOST_CHANGED_STEPS,
+  type ManualClock,
+  UNDONE_DIFFERS,
+} from "@game/fair-play";
 import { expect, it } from "vitest";
 
 import {
@@ -15,7 +19,9 @@ import {
   type PlayableRoom,
 } from "./host-reload-fixture";
 import type { HostRoom } from "./host-room";
+import { foundBy } from "./kill-again-fixture";
 import { keepStore } from "./stale-store-fixture";
+import { slipsInSnapshot } from "./unopened-round-fixture";
 
 type Room = Pick<SeededRoom, "host" | "guests" | "store" | "reloadHost"> & {
   play(done: () => boolean): Promise<void>;
@@ -105,15 +111,6 @@ async function goesBack(
   hostPlays(room.host, types, first);
 }
 
-/** 참가자 기기가 스스로 찾아 알린 것 */
-function foundBy(guest: GuestRoom) {
-  const found: { seat: number | null; reason: string }[] = [];
-  guest.on("incident", ({ seat, reason, own }) => {
-    if (own) found.push({ seat, reason });
-  });
-  return found;
-}
-
 const STOPPED = [{ seat: null, reason: UNDONE_DIFFERS }];
 
 const TABLES = {
@@ -142,6 +139,50 @@ export function stopsWhenHostDiffers(names: (keyof typeof TABLES)[]): void {
       await until(() => found.length > 0);
       expect(found).toEqual(STOPPED);
       expect(guest.fair?.device.sealed).toBe(true);
+    },
+  );
+}
+
+/** 방장이 참가자에게 걸음 하나를 더 알렸다. 방장이 다시 보내는 지난 걸음에는 그것이 없다 */
+async function toldExtraStep(room: Room) {
+  const [guest] = room.guests as [GuestRoom];
+  const found = foundBy(guest);
+  await room.host.start();
+  await until(() => guest.match !== null);
+  const extra = slipsInSnapshot(room.host as never, (view) => view);
+  await room.play(extra.done);
+  return { guest, found };
+}
+
+/** 끊긴 적 없는 방장이 앞서 알린 걸음을 빼고 지난 걸음을 다시 보내면 참가자 기기가 방장을 짚으며 멈춘다 */
+export function namesHostThatRewrites(names: (keyof typeof TABLES)[]): void {
+  it.each(names)(
+    "%s: 끊긴 적 없는 방장이 알린 걸음을 바꾸면 방장을 짚는다",
+    async (name) => {
+      const { guest, found } = await toldExtraStep(await TABLES[name].open());
+      const { hostId, sendJoin } = guest as unknown as {
+        hostId: string;
+        sendJoin(hostId: string): Promise<void>;
+      };
+      await sendJoin.call(guest, hostId);
+      await until(() => found.length > 0);
+      expect(found).toEqual([{ seat: 0, reason: HOST_CHANGED_STEPS }]);
+      expect(guest.fair?.device.sealed).toBe(true);
+    },
+  );
+}
+
+/** 끊겼다 다시 이어졌으면 그 앞에서 들은 것으로는 방장을 짚지 않는다 */
+export function stopsUnnamedAfterRelink(): void {
+  it.each(["both", "none"] as const)(
+    "다시 이어진 뒤에 걸음이 달라졌으면 이름 없이 멈춘다(끊김을 안 쪽: %s)",
+    async (noticed) => {
+      const room = await MINHWATU.open(1);
+      const { found } = await toldExtraStep(room as never);
+      room.net.disconnect("g0", noticed);
+      room.net.reconnect("g0");
+      await until(() => found.length > 0);
+      expect(found).toEqual(STOPPED);
     },
   );
 }

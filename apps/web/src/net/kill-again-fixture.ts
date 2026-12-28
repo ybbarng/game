@@ -83,19 +83,23 @@ export async function asksAgain({ away = false } = {}) {
   };
 }
 
-/** `act`를 하면 참가자 기기가 이름 없이 멈춘다. `ends`면 게임을 끝낸 확인도 같은 까닭으로 실패한다 */
+/** 참가자 기기가 스스로 찾아 알린 것 */
+export function foundBy(guest: GuestRoom) {
+  const found: { seat: number | null; reason: string }[] = [];
+  guest.on("incident", ({ seat, reason, own }) => {
+    if (own) found.push({ seat, reason });
+  });
+  return found;
+}
+
+/** `act`를 하면 참가자 기기가 이름 없이 멈추고, 게임을 끝낸 확인도 같은 까닭으로 실패한다 */
 export async function stopsUnnamed(
   room: Awaited<ReturnType<typeof asksAgain>>,
   act: () => unknown,
-  ends = true,
 ): Promise<void> {
-  const found: unknown[] = [];
-  room.guest.on("incident", ({ seat, reason, own }) => {
-    if (own) found.push({ seat, reason });
-  });
+  const found = foundBy(room.guest);
   await act();
   await until(() => found.length > 0);
   expect(found).toEqual([{ seat: null, reason: UNDONE_DIFFERS }]);
-  if (!ends) return;
   expect(await room.verdict()).toEqual([{ ok: false, reason: UNDONE_DIFFERS }]);
 }

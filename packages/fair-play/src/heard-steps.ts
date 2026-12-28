@@ -1,5 +1,3 @@
-import { hostChanged } from "./key-release";
-
 /** `part`의 항목이 `whole`에 차례대로 모두 있나(사이에 다른 것이 있어도 된다) */
 function inOrder(part: readonly string[], whole: readonly string[]): boolean {
   let found = 0;
@@ -22,38 +20,25 @@ export class HeardSteps {
   private standingSteps = Number.POSITIVE_INFINITY;
   private heardSteps = 0;
   /** 지금 방장 연결에서 끊김 없이 들은 걸음. 첫 걸음은 첫 화면에 다른 꼴로 실려 와 뺀다 */
-  private unbroken: { host: string | null; texts: string[] } = {
-    host: null,
-    texts: [],
-  };
+  private unbroken: string[] = [];
   private hostRewrote = false;
 
   constructor(
-    /** 마지막으로 확인한 방장 연결. 모르면 null */
-    private readonly hostLink: () => string | null = () => null,
     /** 견줄 글자. 정직한 방에서도 다시 이어지면 달라지는 칸은 뺀다 */
     private readonly textOf: (events: unknown) => string = JSON.stringify,
   ) {}
 
-  /** 방장과 끊겼다. 그 앞에서 들은 것으로는 방장을 짚지 않는다 */
-  cut(): void {
-    this.unbroken = { host: null, texts: [] };
-  }
-
-  /** 지금 연결에서 들은 걸음. 방장 연결이 바뀌었으면 새로 센다 */
-  private here(): string[] {
-    const host = this.hostLink();
-    if (hostChanged(this.unbroken.host, host))
-      this.unbroken = { host, texts: [] };
-    return this.unbroken.texts;
+  /** 방장과 다시 이어졌다. 그 앞에서 들은 것으로는 방장을 짚지 않는다 */
+  relinked(): void {
+    this.unbroken = [];
   }
 
   /** 다시 이어진 방장이 보낸 지난 걸음 가운데 아직 처리하지 않은 것 */
   past<Item extends { events: unknown }>(items: readonly Item[]): Item[] {
     const texts = items.map(({ events }) => this.textOf(events));
-    const here = this.here();
-    this.hostRewrote ||= !inOrder(here, texts.slice(1));
-    here.splice(0, here.length, ...texts.slice(1));
+    const told = texts.slice(1);
+    this.hostRewrote ||= !inOrder(this.unbroken, told);
+    this.unbroken = told;
     // 첫 걸음은 첫 화면에 다른 꼴로 실려 온다
     const changed = texts.findIndex(
       (text, i) => i > 0 && (this.texts[i] ?? text) !== text,
@@ -76,7 +61,7 @@ export class HeardSteps {
     const text = this.textOf(events);
     const known = this.texts[this.told];
     this.differs ||= known !== undefined && known !== text;
-    if (this.told > 0) this.here().push(text);
+    if (this.told > 0) this.unbroken.push(text);
     this.texts[this.told] ??= text;
     this.told++;
     this.handled = Math.max(this.handled, this.told);

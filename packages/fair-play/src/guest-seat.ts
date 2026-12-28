@@ -306,7 +306,7 @@ export class FairGuestSeat {
     return this.coordinator.halted;
   }
 
-  readonly hostSteps = new HeardSteps(() => this.hostLink());
+  readonly hostSteps = new HeardSteps();
 
   /**
    * 다시 연결했을 때 방장이 보낸 걸음별 사건. 아직 처리하지 않은 걸음부터 이어서 처리한다

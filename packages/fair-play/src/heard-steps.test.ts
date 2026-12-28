@@ -54,7 +54,6 @@ it("다시 알린 걸음이 전과 다르면 그 뒤로는 새 걸음도 처리�
 
 it("견주지 않기로 한 칸만 다른 걸음은 같은 걸음이다", () => {
   const steps = new HeardSteps(
-    () => null,
     (events) => (events as string[]).join()[0] ?? "",
   );
   steps.past(past("first", "a1"));
@@ -125,4 +124,50 @@ it("첫 걸음은 첫 화면에 다른 꼴로 실려 와 견주지 않는다", (
   const steps = heard();
   steps.past(past("dealt", "a", "b", "c"));
   expect(steps.same).toBe(true);
+});
+
+describe("방장이 한 연결에서 한 말끼리 어긋났다", () => {
+  /** 한 연결에서 첫 화면과 a·b 걸음을 들은 뒤 */
+  const linked = () => {
+    const steps = new HeardSteps();
+    for (const e of ["first", "a", "b"]) steps.repeats([e]);
+    return steps;
+  };
+
+  it("알린 걸음을 빼거나 바꾸거나 차례를 바꿔 다시 보내면 어긋났다", () => {
+    for (const again of [["b"], ["a", "x"], ["b", "a"]]) {
+      const steps = linked();
+      steps.past(past("first", ...again));
+      expect(steps.rewritten).toBe(true);
+    }
+  });
+
+  it("한 번 어긋났으면 그 뒤에 맞게 보내도 어긋났다", () => {
+    const steps = linked();
+    for (const again of ["x", "x"]) steps.past(past("first", again));
+    expect(steps.rewritten).toBe(true);
+  });
+
+  it("내가 놓친 걸음이 더 있을 뿐이면 어긋나지 않았다", () => {
+    const steps = linked();
+    steps.past(past("first", "a", "missed", "b", "c"));
+    expect(steps.rewritten).toBe(false);
+  });
+
+  it("다시 이어졌으면 그 앞에서 들은 것으로는 가르지 않는다", () => {
+    const steps = linked();
+    steps.relinked();
+    steps.past(past("first", "x"));
+    expect([steps.rewritten, steps.same]).toEqual([false, false]);
+  });
+
+  it("다시 받은 지난 걸음과 그 뒤에 들은 걸음도 다음에 견준다", () => {
+    for (const again of [["b"], ["a"]]) {
+      const steps = new HeardSteps();
+      steps.past(past("first", "a"));
+      steps.repeats(["b"]);
+      steps.past(past("first", ...again));
+      expect(steps.rewritten).toBe(true);
+    }
+  });
 });

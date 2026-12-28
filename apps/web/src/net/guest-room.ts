@@ -1843,7 +1843,6 @@ export class GuestRoom<
   private waitForHost(): void {
     this.everDisconnected = true;
     this.sawLive = false;
-    this.fair?.hostSteps.cut();
     this.markClaimGap();
     this.claims?.hostLost();
     this.arrivals.breakSegment();
@@ -3329,6 +3328,7 @@ export class GuestRoom<
           // 받지 못한 행동이 있는지 지금 화면에서 확인한다.
           this.checkLost = true;
           this.screenLost = true;
+          this.fair?.hostSteps.relinked();
           this.resendOwnFair(from);
           for (const notice of this.notices) this.transport.send(notice, from);
           // 끊김을 알기 전에 새로고침한 방장이 먼저 보였을 수 있다: 받지 못한 발표는 지금까지 받은 것 뒤에 낀다.
