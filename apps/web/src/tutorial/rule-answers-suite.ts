@@ -46,6 +46,7 @@ import {
   type Move,
 } from "./endgame-solver-suite";
 import { FRIEND_STEP_DATA } from "./friend-lessons";
+import { FRIEND_PLAY_DATA } from "./friend-play-lessons";
 import {
   type CallOutcome,
   JOKER_STEP_DATA,
@@ -912,7 +913,8 @@ function recordAnswer(quiz: TutorialStep) {
     LEAD_STEP_DATA.get(quiz) ??
     POWER_STEP_DATA.get(quiz)?.problem ??
     JOKER_PLAY_DATA.get(quiz)?.problem ??
-    NO_TRUMP_DATA.get(quiz)?.problem;
+    NO_TRUMP_DATA.get(quiz)?.problem ??
+    FRIEND_PLAY_DATA.get(quiz)?.problem;
   if (end) return on(end.game, (r) => winningMoves(end, r));
   const odds = ODDS_STEP_DATA.get(quiz);
   if (!odds) return null;
