@@ -137,6 +137,27 @@ describe("내가 낸 덱이 저장본에 없으면 새 덱과 새 열쇠를 내�
   });
 });
 
+it.each([
+  { kept: [1], fresh: 2, last: 1 },
+  { kept: [1], fresh: 65, last: 64 },
+  { kept: [1, 128], fresh: 65, last: 128 },
+])(
+  "이어받은 판이 $kept, 새로 섞은 판이 $fresh 이면 잃은 것은 $last 판까지 있을 수 있다",
+  async ({ kept, fresh, last }) => {
+    const device = new FairDevice({
+      id: 0,
+      group: "r255",
+      clock: room.clock,
+      send: () => {},
+      restore: Object.fromEntries(kept.map((deal) => [deal, savedBy(0)])),
+    });
+    expect(device.lastLostDeal).toBeNull();
+    device.start(fresh, IDS, DECK);
+    await device.idle();
+    expect(device.lastLostDeal).toBe(last);
+  },
+);
+
 describe("다른 기기들의 섞기 증명 약속", () => {
   it.each(IDS)("%i번은 nonce를 내기 전에 탭에 남긴다", (id) => {
     expect(room.keptAtNonce[id]).toEqual([

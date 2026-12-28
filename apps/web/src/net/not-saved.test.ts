@@ -173,6 +173,28 @@ it("탭 저장소가 도중에 꽉 찼으면 모두 확인하지는 못했다고
   expect(await room.finish()).toEqual([{ ok: true, unchecked: NOT_SAVED }]);
 });
 
+it("첫 게임에서 섞은 덱을 보내고 증명을 마치기 전에 꽉 찼으면, 새로고침한 뒤 이름 없이 멈춘다", async () => {
+  const room = await openRoom({ fair: true });
+  const { store, fill } = realStore(room.a);
+  const { transport } = room.a;
+  const send = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    if ((message as { k?: string }).k === "sproof") fill();
+    send(message, to);
+  };
+  const named: unknown[] = [];
+  room.host.onIncident(({ seat }) => seat !== null && named.push(seat));
+  await room.start();
+  await proven(room);
+  expect(store.load()?.snapshots[1]).toMatchObject({
+    sent: ["0:shuffle:1", "0:relock:1"],
+    pledged: [],
+  });
+  await room.reload("facts");
+  expect(await room.finish()).toEqual([{ ok: false, reason: UNDONE_DIFFERS }]);
+  expect(named).toEqual([]);
+});
+
 describe("첫 게임을 마친 뒤 탭 저장소가 꽉 찼으면", () => {
   /** 둘째 게임의 첫 저장부터 실패한다 */
   async function secondGame() {

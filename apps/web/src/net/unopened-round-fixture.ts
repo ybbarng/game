@@ -214,6 +214,14 @@ export function hidesHostKeys(
   };
 }
 
+/** 고친 방장: 이 까닭으로 판을 멈췄다고 알리기만 한다. 대국은 그대로다 */
+export function saysStopped(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  reason: string,
+): void {
+  host.transport.send({ t: "incident", reporter: 0, seat: null, reason });
+}
+
 /** 고친 방장: `when`에 맞는 섞기(번호)를 다 열 때 제 열쇠를 한 장만 낸다. `count`는 그렇게 낸 수 */
 export function opensOneHostKey(
   host: { fair: unknown },

@@ -21,7 +21,7 @@ export interface UnopenedRound {
   shuffling: OpenShuffle | null;
   /** 지금 연결이 끊긴 자리 */
   away: readonly number[];
-  /** 방장의 진행이 전과 달라 판을 멈췄다고 알린 자리. 그 뒤로는 카드를 열어 주지 않는 것이 맞다 */
+  /** 새로고침한 방장의 진행이 전과 이어지지 않아 판을 멈췄다고 알린 자리. 그 뒤로는 카드를 열어 주지 않는 것이 맞다 */
   stopped: readonly number[];
   /** 한 게임이 한 판이면 참(판 번호를 말하지 않는다) */
   oneRound: boolean;
@@ -33,8 +33,8 @@ export interface UnopenedRound {
  *
  * 1. 끝까지 치지 않은 판이고 내가 열쇠를 모두 낸 판도 아니면 문제없음. 뒤 판의 열쇠를 모두 냈는데 이 판이 열리지 않아 거기까지
  *    다시 계산하지 못했으면 문제없음이 아니다
- * 2. 방장의 열쇠가 없으면 실패, 방장 탓. 정직한 방장은 모두의 열쇠를 달라고 할 때 제 열쇠도 낸다. 판을 멈춘
- *    방장은 짚지 않는다
+ * 2. 방장의 열쇠가 없으면 실패, 방장 탓. 정직한 방장은 모두의 열쇠를 달라고 할 때 제 열쇠도 낸다. 새로고침하고 돌아와
+ *    이어 갈 수 없는 방장은 스스로 멈춘다(확인하지 못함)
  * 3. 섞은 덱이 빠졌으면 실패, 방장 탓. 끝까지 친 판의 섞은 덱은 방장이 모두 받아 탭에 남겼다(`HostStore`). 다시 섞던 중에
  *    그만뒀으면 확인하지 못함. 방장도 제 차례를 마치지 못했을 수 있다. 끝까지 친 게임에는 다시 섞을 일이 없어 봐주지 않는다
  * 4. 다른 참가자의 열쇠만 없으면 확인하지 못함. 연결이 끊겼을 수 있다
@@ -59,6 +59,7 @@ export function judgeUnopened(input: UnopenedRound): FairVerdict {
     ok: true,
     unchecked: `${why} ${obj(which)} 확인하지 못했어요.`,
   });
+  if (owing.includes(0)) return unchecked("방장 기기가 판을 멈춰");
   if (owing.length > 0)
     return unchecked(blame(input, owing, "카드를 열어 주지 않아"));
   if (shuffling)

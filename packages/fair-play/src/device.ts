@@ -526,12 +526,19 @@ export class FairDevice {
     return deal <= this.lostUpTo && this.restored.has(deal);
   }
 
-  /** 이 탭에서 처음 섞은 첫 판. 새로고침하기 전에 잃은 것은 모두 그 앞 판의 것이다. 아직 없으면 null */
-  get firstNewDeal(): number | null {
+  /**
+   * 새로고침하기 전에 잃은 것이 있을 수 있는 마지막 판. 이어받은 판과 이 탭에서 처음 섞은 판 앞까지다. 뒤 판이 앞 판의 다시
+   * 섞기보다 먼저 시작하기도 해, 이어받은 판 사이가 비어 있을 수 있다. 이 탭에서 새로 섞은 판이 없으면 아직 모른다(null)
+   */
+  get lastLostDeal(): number | null {
     const fresh = [...this.deals.values()].filter(
       ({ id, steps }) => steps.size > 0 && !this.restored.has(id),
     );
-    return fresh.length > 0 ? Math.min(...fresh.map(({ id }) => id)) : null;
+    if (fresh.length === 0) return null;
+    return Math.max(
+      ...this.restored.keys(),
+      Math.min(...fresh.map(({ id }) => id)) - 1,
+    );
   }
 
   private readonly hostLink: () => string | null;

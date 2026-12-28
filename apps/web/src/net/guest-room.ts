@@ -10,7 +10,7 @@ import type {
   ToldQuery,
 } from "@game/fair-play";
 import { type Clock, realClock } from "@game/fair-play/clock";
-import { sealsDevice } from "@game/fair-play/key-release";
+import { sealsDevice, UNDONE_DIFFERS } from "@game/fair-play/key-release";
 import type {
   Action,
   GameEvent,
@@ -1103,6 +1103,8 @@ export class GuestRoom<
   private readonly peers = new Set<string>();
   /** 마지막으로 확인한 방장 연결. 다른 연결로 돌아오면 방장이 새로고침한 것이다 */
   private lastHostId: string | null = null;
+  /** 앉아 있던 자리로 새로고침하고 돌아온 탭이다 */
+  private readonly cameBack: boolean;
   /**
    * 방장이 끊겼다 (새 연결로) 돌아오는 사이, 환영을 확인하기 전에 그 연결이 먼저 보낸 방장 메시지.
    * 방장은 자리를 다시 잡자마자 화면·판 끝 검증을 보내는데, 환영의 서명 계산·확인은 비동기라 그보다 늦을 수 있다.
@@ -1218,6 +1220,8 @@ export class GuestRoom<
       unheard: this.startUnheard,
       problem: this.startProblem,
       mySeat: this.seat,
+      // 새로고침하고 돌아와 이미 하던 게임의 시작을 들었으면 방장이 어느 연결로 시작했는지 모른다.
+      hostLink: this.cameBack && this.lobby.started ? null : this.lastHostId,
     });
     this.startSeated = {
       seats: this.startFacts.seats,
@@ -1682,6 +1686,7 @@ export class GuestRoom<
     this.transport = this.sameDevice.transport;
     this.name = options.name;
     this.token = options.token;
+    this.cameBack = options.token !== null;
     this.testRandom = options.testRandom ?? null;
     this.secret = options.secret ?? this.newGameSecret(1);
     this.startFacts = options.startFacts ?? null;
@@ -2465,7 +2470,7 @@ export class GuestRoom<
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   private hostStopped = false;
-  /** 이 게임의 판을 멈췄다고 알린 다른 자리(`sealsDevice`) */
+  /** 이 게임의 판을 멈췄다고 알린 다른 자리. 방장은 새로고침하고 돌아와 이어 갈 수 없을 때만 스스로 멈춘다 */
   private readonly stoppedSeats = new Set<number>();
   /** 자리 → 내가 판을 멈췄다고 다시 알린 그 자리의 연결 */
   private readonly stopTold = new Map<number, string>();
@@ -2509,14 +2514,22 @@ export class GuestRoom<
       this.noteIncident(message, seat);
   }
 
+  /** 방장이 이 게임을 시작한 뒤 새로고침하고 돌아왔다 */
+  private hostCameBack(): boolean {
+    return this.startFacts?.hostLink !== this.lastHostId;
+  }
+
   /** 다른 기기가 부정을 알렸다(방장이면 판도 멈췄다) */
   private noteIncident(message: IncidentReport, seat: number): void {
     if (typeof message.reason !== "string") return;
     const past = ofOtherGame(message, this.playing());
-    if (seat === 0 && !past) this.hostStopped = true;
-    if (!past && sealsDevice(message.reason)) {
+    if (seat === 0 && !past) {
+      this.hostStopped = true;
+      if (message.reason === UNDONE_DIFFERS && this.hostCameBack())
+        this.stoppedSeats.add(0);
+    } else if (!past && sealsDevice(message.reason)) {
       // 다시 이어지면 또 온다.
-      if (seat !== 0 && this.stoppedSeats.has(seat)) return;
+      if (this.stoppedSeats.has(seat)) return;
       this.stoppedSeats.add(seat);
     }
     for (const l of this.listeners.incident)
@@ -2658,8 +2671,7 @@ export class GuestRoom<
   /** 새로고침하기 전에 남기지 못한 것이 어느 판까지인지. 새 판을 섞기 전에는 모른다 */
   private lostDeals(): Pick<FairSaved, "lostUpTo"> {
     if (!this.unsaved && !this.noteLost) return {};
-    const fresh = this.fair?.device.firstNewDeal ?? null;
-    if (fresh !== null) this.lostUpTo ??= fresh - 1;
+    this.lostUpTo ??= this.fair?.device.lastLostDeal ?? null;
     return this.lostUpTo === null ? {} : { lostUpTo: this.lostUpTo };
   }
 
