@@ -18,6 +18,7 @@ type Entry = { seat: number; action: { type: string } };
 interface Round {
   roundNumber: number;
   score: number;
+  hand: string[];
   over: boolean;
   continued: boolean[];
   retired?: true;
@@ -25,12 +26,13 @@ interface Round {
 const start = (roundNumber: number, score: number): Round => ({
   roundNumber,
   score,
+  hand: ["S1"],
   over: false,
   continued: [false, false],
 });
 function after(state: Round, { seat, action }: Entry): Round {
   if (action.type === "play")
-    return { ...state, over: true, score: state.score + 5 };
+    return { ...state, hand: [], over: true, score: state.score + 5 };
   if (action.type === "retire") return { ...state, retired: true };
   const continued = state.continued.map((on, s) => on || s === seat);
   return continued.every(Boolean)
@@ -205,6 +207,39 @@ describe.each(Object.entries(VIEWS))("%s", (_name, viewOf) => {
       ).toMatchObject({ ok: false, seat: null });
     },
   );
+
+  describe("다시 이어진 방장이 첫 화면을 지금 화면으로 보냈다", () => {
+    const kept = { screens: 1, moves: 0 };
+    const over = OVER as Round;
+
+    it.each([
+      { what: "점수", screen: { ...over, score: 9 } },
+      { what: "손패", screen: { ...over, hand: ["S2"] } },
+      { what: "판 번호", screen: { ...over, roundNumber: 2 } },
+      {
+        what: "누른 뒤의 점수",
+        screen: { ...(MINE_FIRST as Round), score: 9 },
+      },
+    ])("그 뒤의 화면은 $what 하나만 달라도 실패다", async ({ screen }) => {
+      expect(
+        await audit(viewOf, log, screens(FIRST, screen, SECOND), { kept }),
+      ).toMatchObject({ ok: false, seat: null });
+    });
+
+    it("그 뒤에 낸 내 카드가 기록에서 빠지면 실패다", async () => {
+      expect(
+        await audit(
+          viewOf,
+          [{ ...play, seat: 0 }, next(0), next(ME)],
+          screens(FIRST, OVER, SECOND),
+          {
+            sent: [play, next(ME)].map(({ action }) => JSON.stringify(action)),
+            kept,
+          },
+        ),
+      ).toEqual({ ok: false, seat: null, reason: SENT_MISMATCH });
+    });
+  });
 
   it("방장과 끊긴 적이 없으면 누른 차례만 달라도 실패다", async () => {
     expect(

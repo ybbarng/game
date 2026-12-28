@@ -386,6 +386,14 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
       expect(wentBack().keptUpTo(null, true)).toEqual({ screens: 2, moves: 1 });
     });
 
+    it("같은 화면을 여러 번 봤으면 마지막에 본 것까지 센다", () => {
+      const { match, back, next } = played();
+      next("나", 2);
+      next("라", 2);
+      back("나", 2);
+      expect(match.keptUpTo(null, true)).toEqual({ screens: 4, moves: 2 });
+    });
+
     it("더 앞으로 돌아간 걸음이 있으면 그쪽을 따른다", () => {
       const { match, receive } = open();
       receive("나", 1, false, 1);
