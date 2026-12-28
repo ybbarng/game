@@ -5,8 +5,8 @@ import { sourceHash } from "../lib/source-hash-suite";
 
 /**
  * 결과를 정하는 소스: 마이티 엔진(시험 빼고), 컴퓨터(시험·bench 빼고), 난수, 평가의 경계와 화면 돈, 판의 규칙(mighty-record.ts), 재는 법. 단원
- * 글이 든 review-lessons.ts·review-rounds-suite.ts는 빼 둔다: 여기서 쓰는 것은 경계로 평가를 매기는 짧은 셈뿐이고, 글을 고칠 때마다
- * 기록이 낡았다고 하게 된다. 해설 글이 든 review/commentary.ts도 같은 까닭으로 뺀다(쓰는 것은 평균 `mean`뿐이다)
+ * 글이 든 review-lessons.ts와 단원 장면을 다시 두는 review-rounds-suite.ts는 빼 둔다: 여기서 쓰는 것은 경계로 평가를 매기는 짧은 셈뿐이고,
+ * 글이나 장면을 고칠 때마다 기록이 낡았다고 하게 된다. 해설 글이 든 review/commentary.ts도 같은 까닭으로 뺀다(쓰는 것은 평균 `mean`뿐이다)
  */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
