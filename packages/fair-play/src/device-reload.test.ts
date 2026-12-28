@@ -310,7 +310,7 @@ it("내가 연 카드의 값은 나눠 주는 값에 없다", async () => {
   });
   for (const [message, from] of said) fresh.receive(message, from, true);
   fresh.start(1, IDS, DECK);
-  fresh.assign(1, new Map(OWNERS).set(4, 2));
+  fresh.assign(1, OWNERS);
   await fresh.idle();
   expect(sent.sort()).toEqual([0, 1, 2, 3, 6, 7]);
 });

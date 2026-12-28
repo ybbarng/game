@@ -1,3 +1,5 @@
+import { PRINT_CHARS, textPrint } from "./text-print";
+
 /** `part`의 항목이 `whole`에 차례대로 모두 있나(사이에 다른 것이 있어도 된다) */
 function inOrder(part: readonly string[], whole: readonly string[]): boolean {
   let found = 0;
@@ -11,6 +13,8 @@ function inOrder(part: readonly string[], whole: readonly string[]): boolean {
  */
 export class HeardSteps {
   private readonly texts: string[] = [];
+  /** 걸음마다의 지문. 새로고침하기 전에 들은 것은 이것만 안다 */
+  private readonly prints: string[] = [];
   /** 처리한 걸음 수(첫 화면 포함) */
   private handled = 0;
   /** 방장이 지금까지 알린 걸음 수 */
@@ -22,26 +26,67 @@ export class HeardSteps {
   /** 지금 방장 연결에서 끊김 없이 들은 걸음. 첫 걸음은 첫 화면에 다른 꼴로 실려 와 뺀다 */
   private unbroken: string[] = [];
   private hostRewrote = false;
+  /** 새로고침하기 전에 들은 걸음과 지금 방장이 보낸 지난 걸음을 견줘 짚어도 되나. 처음 받을 때 한 번 견준다 */
+  private checksPrints = false;
+  private oneLink = true;
 
   constructor(
     /** 견줄 글자. 정직한 방에서도 다시 이어지면 달라지는 칸은 뺀다 */
     private readonly textOf: (events: unknown) => string = JSON.stringify,
   ) {}
 
+  /**
+   * 새로고침하기 전에 들은 걸음의 지문(`printed`)을 되살린다. 걸음은 처음부터 다시 처리한다. `sameHost`면 그 걸음을 모두
+   * 지금 방장 연결에서 들었다
+   */
+  restore(printed: string, sameHost: boolean): void {
+    for (let at = 0; at < printed.length; at += PRINT_CHARS)
+      this.prints.push(printed.slice(at, at + PRINT_CHARS));
+    this.checksPrints = sameHost;
+    this.oneLink = sameHost || printed === "";
+  }
+
+  /** 들은 걸음이 모두 끊긴 적 없는 방장 연결 하나에서 왔나. 내가 새로고침한 것은 끊긴 것으로 세지 않는다 */
+  get fromOneLink(): boolean {
+    return this.oneLink;
+  }
+
+  /** 탭에 남길 것: 들은 걸음마다의 지문을 이은 글 */
+  get printed(): string {
+    for (const [i, text] of this.texts.entries())
+      this.prints[i] ??= textPrint(text);
+    return this.prints.join("");
+  }
+
+  /** `at`번 걸음을 전에 다르게 들었나 */
+  private changedAt(at: number, text: string): boolean {
+    const known = this.texts[at];
+    if (known !== undefined) return known !== text;
+    // 첫 걸음은 첫 화면에 다른 꼴로 실려 온다
+    const print = at > 0 ? this.prints[at] : undefined;
+    return print !== undefined && print !== textPrint(text);
+  }
+
   /** 방장과 다시 이어졌다. 그 앞에서 들은 것으로는 방장을 짚지 않는다 */
   relinked(): void {
     this.unbroken = [];
+    this.checksPrints = false;
+    this.oneLink = false;
   }
 
   /** 다시 이어진 방장이 보낸 지난 걸음 가운데 아직 처리하지 않은 것 */
   past<Item extends { events: unknown }>(items: readonly Item[]): Item[] {
     const texts = items.map(({ events }) => this.textOf(events));
     const told = texts.slice(1);
-    this.hostRewrote ||= !inOrder(this.unbroken, told);
+    this.hostRewrote ||=
+      !inOrder(this.unbroken, told) ||
+      (this.checksPrints &&
+        !inOrder(this.prints.slice(1), told.map(textPrint)));
+    this.checksPrints = false;
     this.unbroken = told;
     // 첫 걸음은 첫 화면에 다른 꼴로 실려 온다
     const changed = texts.findIndex(
-      (text, i) => i > 0 && (this.texts[i] ?? text) !== text,
+      (text, i) => i > 0 && this.changedAt(i, text),
     );
     this.differs ||= changed >= 0;
     this.standingSteps = changed < 0 ? items.length : changed;
@@ -60,7 +105,7 @@ export class HeardSteps {
   repeats(events: unknown): boolean {
     const text = this.textOf(events);
     const known = this.texts[this.told];
-    this.differs ||= known !== undefined && known !== text;
+    this.differs ||= this.changedAt(this.told, text);
     if (this.told > 0) this.unbroken.push(text);
     this.texts[this.told] ??= text;
     this.told++;
@@ -96,7 +141,7 @@ export class HeardSteps {
     return this.keptSteps;
   }
 
-  /** 마지막으로 다시 이어졌을 때 방장의 지난 걸음 가운데 전에 들은 것과 어긋나지 않는 수. 새로고침한 기기는 모두 센다 */
+  /** 마지막으로 다시 이어졌을 때 방장의 지난 걸음 가운데 전에 들은 것과 어긋나지 않는 수. 전에 들은 것이 없으면 모두 센다 */
   get standing(): number {
     return this.standingSteps;
   }

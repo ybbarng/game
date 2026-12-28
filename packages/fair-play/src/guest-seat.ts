@@ -46,7 +46,7 @@ import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
 import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
-import { askKey, UndoneWatch } from "./undone-watch";
+import { askKey, type KeptHeard, UndoneWatch } from "./undone-watch";
 
 /*
  * 참가자 기기 쪽 멘탈 포커 진행.
@@ -77,6 +77,10 @@ export interface GuestSeatOptions {
   onVerify: (deal: number, log: FairLogged[]) => void;
   /** 새로고침 전에 남겨 둔 열쇠 */
   restore?: Record<number, PartySnapshot>;
+  /** 새로고침 전에 탭에 다 남기지 못했다 */
+  saveLost?: boolean;
+  /** 새로고침 전에 방장에게 들은 것(`FairGuestSeat.keptHeard`) */
+  heard?: KeptHeard;
   /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
   released?: readonly KeyRelease[];
   /** 새로고침 전에 답해 준 물음(`FairGuestSeat.toldQueries`) */
@@ -239,6 +243,7 @@ export class FairGuestSeat {
       clock: this.clock,
       sealed: options.sealed ?? false,
       hostLink: options.hostLink,
+      saveLost: options.saveLost,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -255,6 +260,7 @@ export class FairGuestSeat {
       device: this.device,
       incident: (incident) => this.coordinator.incident(incident),
       hostLink: options.hostLink,
+      heard: options.heard,
     });
     for (const { query, by, host } of this.told)
       if (by) this.watch.remember(askKey(query.deal, by.at), [query, by], host);
@@ -641,6 +647,11 @@ export class FairGuestSeat {
       )
     )
       return true;
+    // 앞서 다른 물음에 답한 것을 잊었을 수 있다.
+    if (this.device.mayHaveForgotten(query.deal)) {
+      this.watch.stop();
+      return false;
+    }
     const here = this.told.filter((t) => t.at === at).length;
     if (
       here >= TOLD_AT_ONCE ||
@@ -650,6 +661,11 @@ export class FairGuestSeat {
     this.told.push(told);
     this.options.onRelease?.();
     return true;
+  }
+
+  /** 새로고침에 대비해 남길 것: 방장에게 들은 것 */
+  get keptHeard(): KeptHeard {
+    return this.watch.kept;
   }
 
   /** 새로고침에 대비해 남길 것: 사실대로 답해 준 물음 */

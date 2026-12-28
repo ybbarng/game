@@ -38,7 +38,7 @@ import { hideUnopenedHands, type LateView, QuitViews } from "./quit-views";
 import { slotOfToken, swapTokens, tokenOf } from "./slot-token";
 import { reportShuffleTamper } from "./tamper";
 import type { SeededTestRandom } from "./test-random";
-import { deckKey, endKey, UndoneWatch } from "./undone-watch";
+import { deckKey, endKey, type KeptHeard, UndoneWatch } from "./undone-watch";
 
 /*
  * 화투 멘탈 포커(docs/27 3절). 마이티·하트와 같은 섞기·열쇠(device.ts)에 48장 덱을 얹는다.
@@ -1445,6 +1445,10 @@ export class HwatuGuestSeat<
       onSnapshot: (view: View, events: Event[], late?: LateView<View>) => void;
       onVerify: (round: number, log: HwatuLogged<Action>[]) => void;
       restore?: Record<number, PartySnapshot>;
+      /** 새로고침 전에 탭에 다 남기지 못했다 */
+      saveLost?: boolean;
+      /** 새로고침 전에 방장에게 들은 것(`keptHeard`) */
+      heard?: KeptHeard;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
       released?: readonly KeyRelease[];
       /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`) */
@@ -1481,6 +1485,7 @@ export class HwatuGuestSeat<
       clock: options.clock ?? realClock,
       sealed: options.sealed ?? false,
       hostLink: options.hostLink,
+      saveLost: options.saveLost,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -1510,6 +1515,7 @@ export class HwatuGuestSeat<
       incident: (incident) => this.coordinator.incident(incident),
       hostLink: options.hostLink,
       released: options.released,
+      heard: options.heard,
     });
     this.coordinator.watch(() => {
       this.joinOpened();
@@ -1573,6 +1579,11 @@ export class HwatuGuestSeat<
   /** 게임이 시작했다(시드가 공개됐다): 첫 판을 함께 섞는다 */
   start(): void {
     this.coordinator.beginRound(1);
+  }
+
+  /** 새로고침에 대비해 남길 것: 방장에게 들은 것 */
+  get keptHeard(): KeptHeard {
+    return this.watch.kept;
   }
 
   /** 다시 들어온 기기: 방장이 보낸 걸음별 사건. 판이 끝났는지는 뒤이어 오는 지금 화면으로 본다(`endRounds`) */

@@ -64,7 +64,7 @@ import { judgePass, type PassVerdict } from "./pass-check";
 import type { PartySnapshot } from "./protocol";
 import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
-import { UndoneWatch } from "./undone-watch";
+import { type KeptHeard, UndoneWatch } from "./undone-watch";
 
 /*
  * 하트 멘탈 포커 진행(마이티의 coordinator·host-table·guest-seat에 해당).
@@ -895,6 +895,8 @@ export class HeartsGuestSeat {
       restore?: Record<number, PartySnapshot>;
       /** 새로고침 전에 탭에 다 남기지 못했다 */
       saveLost?: boolean;
+      /** 새로고침 전에 방장에게 들은 것(`keptHeard`) */
+      heard?: KeptHeard;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
       released?: readonly KeyRelease[];
       /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`) */
@@ -929,6 +931,7 @@ export class HeartsGuestSeat {
       clock: options.clock ?? realClock,
       sealed: options.sealed ?? false,
       hostLink: options.hostLink,
+      saveLost: options.saveLost,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -946,6 +949,7 @@ export class HeartsGuestSeat {
       device: this.device,
       incident: (incident) => this.coordinator.incident(incident),
       hostLink: options.hostLink,
+      heard: options.heard,
     });
     this.keyWait = new KeyWait({
       clock: options.clock ?? realClock,
@@ -1030,6 +1034,11 @@ export class HeartsGuestSeat {
         to,
       );
     return verdict;
+  }
+
+  /** 새로고침에 대비해 남길 것: 방장에게 들은 것 */
+  get keptHeard(): KeptHeard {
+    return this.watch.kept;
   }
 
   /** 지난 사건은 게임 끝에 견주지 않으니 바로 따르지 않고, 뒤이어 오는 지금 화면까지만 따른다(`HostScreen`) */

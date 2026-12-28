@@ -278,7 +278,9 @@ interface DealCtx {
   steps: Map<string, StepPrint>;
   /** 판을 시작할 때 들은 것. 새로고침한 뒤에도 처음 들은 것이다. 그것을 적지 않던 화면이 남긴 판이면 null */
   begun: DealBegun | null;
-  /** 새로고침한 뒤 들은 것이 `begun`이나 `steps`와 달라 멈췄다. 이 판의 것은 아무것도 내지 않는다 */
+  /** 자리마다 방장이 처음 말한 주인. 방장 기기는 스스로 정하니 적지 않는다 */
+  dealt: Map<number, number>;
+  /** 새로고침한 뒤 들은 것이 `begun`이나 `dealt`, `steps`와 달라 멈췄다. 이 판의 것은 아무것도 내지 않는다 */
   undone: boolean;
   /** 마지막으로 보낸 내 사슬 결과. 다른 판의 덱을 보낸 뒤 비운다 */
   lastChain: ChainWire | null;
@@ -355,6 +357,8 @@ export interface FairDeviceOptions {
   passedTo?: PassRoute;
   /** 새로고침 전에 남겨 둔 열쇠(`snapshotAll`) */
   restore?: Record<number, PartySnapshot>;
+  /** 새로고침 전에 탭에 다 남기지 못했다. `restore`보다 뒤에 들은 것이 있을 수 있다 */
+  saveLost?: boolean | undefined;
   /** 새로고침 전에 열쇠를 더 내지 않기로 했다(`seal`) */
   sealed?: boolean;
   /** 마지막으로 확인한 방장 연결(참가자). 바뀌면 방장이 새로고침한 것이다 */
@@ -508,6 +512,14 @@ export class FairDevice {
         snap,
       ]),
     );
+    this.saveLost = options.saveLost ?? false;
+  }
+
+  private readonly saveLost: boolean;
+
+  /** 이 판에서 방장에게 들은 것 가운데 잊은 것이 있을 수 있다. 그러면 방장의 말로 새 열쇠를 내지 않는다 */
+  mayHaveForgotten(deal: number): boolean {
+    return this.saveLost && this.restored.has(deal);
   }
 
   private readonly hostLink: () => string | null;
@@ -570,6 +582,7 @@ export class FairDevice {
         sent: [...ctx.sent],
         steps: [...ctx.steps],
         ...(ctx.begun ? { begun: ctx.begun } : {}),
+        ...(this.id !== 0 ? { dealt: [...ctx.dealt] } : {}),
         ...(ctx.lastChain ? { chain: ctx.lastChain } : {}),
         ...(ctx.remade.size > 0 ? { remade: [...ctx.remade] } : {}),
         ...(ctx.revealed.size > 0 ? { revealed: [...ctx.revealed] } : {}),
@@ -755,6 +768,7 @@ export class FairDevice {
       sent: new Set(saved?.sent),
       steps: new Map(saved?.steps),
       begun,
+      dealt: new Map(started ? saved.dealt : []),
       undone: false,
       lastChain: this.restored.get(deal)?.chain ?? null,
       link:
@@ -780,7 +794,9 @@ export class FairDevice {
     for (const [slot, link] of this.restored.get(deal)?.handedOn ?? [])
       ctx.heardOn.set(`${slot}:0`, link);
     this.deals.set(deal, ctx);
-    if (!sameHeard(begun, heard)) this.stopBegun(ctx);
+    // 주인을 적지 않은 저장본이면 견줄 것이 없다.
+    const undealt = started && this.id !== 0 && !saved.dealt;
+    if (!sameHeard(begun, heard) || undealt) this.stopBegun(ctx);
     this.emit("timing", deal, "begin", 0);
     // 새로고침 전에 연 카드는 그대로 쓴다. 넘긴 카드(하트)는 이제 남의 자리라 다시 열 수 없지만 화면에는 남는다.
     for (const [slot, card] of ctx.party.hand) ctx.mine.set(slot, card);
@@ -811,6 +827,7 @@ export class FairDevice {
   assign(deal: number, owners: ReadonlyMap<number, number>): void {
     const ctx = this.deals.get(deal);
     if (!ctx) return;
+    if (this.id !== 0 && !this.keepDealt(ctx, owners)) return;
     for (const [slot, first] of owners) {
       if (first === this.id) ctx.dealtToMe.add(slot);
       // 새로고침하기 전에 넘겨받은 자리(하트)는 처음 나눈 사람이 아니라 내 것이다. 되돌리면 그 카드를 다시 열지 않는다.
@@ -829,6 +846,30 @@ export class FairDevice {
       if (device === this.id) ctx.party.mySlots.add(slot);
     }
     void this.queue(() => this.publishGrants(ctx));
+  }
+
+  /**
+   * 방장이 말한 주인을 열쇠를 내기 전에 탭에 남긴다. 새로고침하기 전에 들은 것과 다르거나 다르게 들었을 수 있으면 멈추고
+   * false. 이 탭에서 두 번 다르게 들은 것은 `assign`이 본다
+   */
+  private keepDealt(
+    ctx: DealCtx,
+    owners: ReadonlyMap<number, number>,
+  ): boolean {
+    let grown = false;
+    for (const [slot, first] of owners) {
+      const before = ctx.dealt.get(slot);
+      if (before === first || ctx.owners.has(slot)) continue;
+      if (before !== undefined || this.mayHaveForgotten(ctx.id)) {
+        this.stopBegun(ctx);
+        return false;
+      }
+      ctx.dealt.set(slot, first);
+      grown = true;
+    }
+    // 내 덱을 보내기 전이면 그때 함께 남긴다(`advance`).
+    if (grown && ctx.sent.size > 0) this.emit("persist");
+    return true;
   }
 
   /**
