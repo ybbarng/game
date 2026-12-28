@@ -8,6 +8,7 @@ import {
 import { seededTestRandom } from "@game/fair-play/test-random";
 import { heuristicBot, intermediateBot } from "@game/mighty-ai";
 import type { Action, PlayerView, RuleSet } from "@game/mighty-engine";
+import { type BotLevel, botFor } from "@/game/bots";
 import { mightyRoomKit } from "@/game/mighty-fair-table";
 import { closeWhenDone } from "./close-when-done";
 import { cryptoIdle } from "./crypto-idle-fixture";
@@ -114,6 +115,8 @@ export async function setup(
   voteDelayMs?: number,
   /** 판을 정하는 씨앗(없으면 `DEFAULT_FAIR_SEED`). 같은 씨앗이면 같은 패·같은 흐름이다 */
   seed = DEFAULT_FAIR_SEED,
+  /** 빈자리 컴퓨터의 단계 */
+  botLevel: BotLevel = 1,
 ) {
   const net = new MemoryNetwork();
   // 제한 시간(투표 열기 등)은 시험이 이 시계를 옮길 때만 지난다.
@@ -122,6 +125,8 @@ export async function setup(
   const host = new HostRoom({
     transport: net.join("host"),
     ...hostOptions(rules, clock, store, random),
+    bot: botFor(botLevel),
+    botLevel,
     ...(voteDelayMs !== undefined ? { voteDelayMs } : {}),
   });
   const guests: GuestRoom[] = [];
