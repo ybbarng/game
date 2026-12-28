@@ -13,10 +13,14 @@ import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import {
+  DEEP_NODES,
   DEEP_SELECTED,
   type DeepRead,
   deepCheck,
+  deepProblems,
   deepWrong,
+  readAfter,
+  readText,
 } from "./tactic-deep-suite";
 
 declare const console: { log(...args: unknown[]): void };
@@ -34,7 +38,9 @@ export interface DeepCase extends DeepRead {
 
 const only = process.env.ONLY?.split(",");
 const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).flatMap((p) =>
-  p.kind === "tactic" ? [{ id: p.id, fen: p.fen, solution: p.solution }] : [],
+  p.kind === "tactic"
+    ? [{ id: p.id, fen: p.fen, solution: p.solution, line: p.line }]
+    : [],
 );
 
 describe("기물을 얻는 전술 문제: 깊은 읽기", () => {
@@ -61,11 +67,22 @@ describe("기물을 얻는 전술 문제: 깊은 읽기", () => {
     for (const p of puzzles) {
       if (only && !only.includes(p.id)) continue;
       const key = `${p.id} ${p.fen} ${p.solution}`;
-      if (update && kept.has(key)) continue;
-      const again = DEEP_SELECTED.includes(p.id) ? () => true : undefined;
-      const read: DeepCase = { ...p, ...deepCheck(p.fen, p.solution, again) };
+      const selected = DEEP_SELECTED.includes(p.id);
+      const was = update ? kept.get(key) : undefined;
+      const lineRead =
+        was?.after?.line.join(" ") === `${p.line[0]} ${p.line[1]}`;
+      if (was && (!selected || lineRead)) continue;
+      const { line: _, ...ids } = p;
+      const read: DeepCase = {
+        ...(was ?? {
+          ...ids,
+          ...deepCheck(p, selected ? () => true : undefined),
+        }),
+        // 해설 수순만 바뀌었으면 첫 수는 다시 읽지 않는다
+        ...(selected && { after: readAfter(p, DEEP_NODES.again) }),
+      };
       console.log(
-        `${p.id} ${p.solution} 처음 ${read.start} 정답 ${read.answer} 다른 수 ${read.other} ${read.best} 깊이 ${read.depth} ${deepWrong(read).join(" | ")}`,
+        `${p.id} ${p.solution} ${readText(read)} ${(selected ? deepProblems : deepWrong)(read).join(" | ")}`,
       );
       if (update) {
         kept.set(key, read);

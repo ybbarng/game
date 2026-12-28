@@ -127,9 +127,10 @@ const DEEP_USED: typeof USED = {
     seeds: seedsFrom(201, 10),
     boards: 100_000,
   },
+  // intermezzo-9는 씨앗 201~205에서 먼저 골랐다. 그때 함께 고른 판이 받기 뒤 읽기에 걸려, 씨앗을 늘려 10번을 다시 골랐다
   intermezzo: {
-    replaced: ["intermezzo-9", "intermezzo-10"],
-    seeds: seedsFrom(201, 5),
+    replaced: ["intermezzo-10"],
+    seeds: seedsFrom(201, 14),
     boards: 30_000,
   },
 };

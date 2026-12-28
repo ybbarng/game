@@ -321,7 +321,15 @@
     "best": 780,
     "depth": 15,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "after": {
+      "line": ["Kb3", "Rxb1+"],
+      "answer": 999993,
+      "other": "Bc4+",
+      "best": 905,
+      "depth": 13,
+      "nodes": 25000000
+    }
   },
   {
     "id": "discovered-5",
@@ -477,7 +485,15 @@
     "best": 635,
     "depth": 15,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "after": {
+      "line": ["Bxg5", "Qxb6"],
+      "answer": 937,
+      "other": "Qa5",
+      "best": 913,
+      "depth": 14,
+      "nodes": 25000000
+    }
   },
   {
     "id": "overload-3",
@@ -669,7 +685,15 @@
     "best": 910,
     "depth": 16,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "after": {
+      "line": ["Kb3", "Rxd3+"],
+      "answer": 999991,
+      "other": "Bf7+",
+      "best": 1430,
+      "depth": 13,
+      "nodes": 25000000
+    }
   },
   {
     "id": "intermezzo-3",
@@ -697,15 +721,23 @@
   },
   {
     "id": "intermezzo-10",
-    "fen": "2K5/2n2R1n/8/3B4/3NP3/3b4/4q3/3k4 w - - 0 30",
-    "solution": "Bb3+",
-    "start": -620,
-    "answer": 305,
-    "other": "Nxe2",
-    "best": 50,
-    "depth": 17,
+    "fen": "6k1/8/7b/P4N2/3q4/1p2RB2/6n1/7K w - - 0 30",
+    "solution": "Re8+",
+    "start": -400,
+    "answer": 770,
+    "other": "Nxd4",
+    "best": 144,
+    "depth": 16,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "after": {
+      "line": ["Kf7", "Nxd4"],
+      "answer": 835,
+      "other": "Bh5+",
+      "best": 762,
+      "depth": 17,
+      "nodes": 25000000
+    }
   },
   {
     "id": "intermezzo-6",
@@ -897,7 +929,15 @@
     "best": -15,
     "depth": 18,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "after": {
+      "line": ["Bg2", "Nh3+"],
+      "answer": 426,
+      "other": "Rxe3",
+      "best": -16,
+      "depth": 17,
+      "nodes": 25000000
+    }
   },
   {
     "id": "clearance-6",
@@ -993,7 +1033,15 @@
     "best": 291,
     "depth": 14,
     "nodes": 25000000,
-    "mates": []
+    "mates": [],
+    "after": {
+      "line": ["Rxb5", "Qxb5+"],
+      "answer": 1520,
+      "other": "Rf8+",
+      "best": -54,
+      "depth": 14,
+      "nodes": 25000000
+    }
   },
   {
     "id": "xray-6",

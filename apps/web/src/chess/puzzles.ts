@@ -749,10 +749,16 @@ const MORE_TACTIC_SETS: readonly {
       },
       {
         no: 10,
-        fen: "2K5/2n2R1n/8/3B4/3NP3/3b4/4q3/3k4 w - - 0 30",
-        solution: "Bb3+",
-        line: ["Ke1", "Kxc7", "some"],
-        more: { regain: ["Qxe4"] },
+        fen: "6k1/8/7b/P4N2/3q4/1p2RB2/6n1/7K w - - 0 30",
+        solution: "Re8+",
+        line: ["Kf7", "Nxd4"],
+        more: {
+          regain: ["Kxe8", "Bxg2"],
+          others: [
+            ["Kh7", "Nxd4"],
+            ["Bf8", "Nxd4"],
+          ],
+        },
       },
       {
         fen: "8/8/7b/7K/8/1r3N1k/3R4/8 w - - 0 30",
