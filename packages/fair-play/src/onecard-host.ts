@@ -47,7 +47,7 @@ import type { PartySnapshot } from "./protocol";
 import { hideUnopenedHands, type LateView, QuitViews } from "./quit-views";
 import { slotOfToken, swapTokens, unknownSlots } from "./slot-token";
 import type { SeededTestRandom } from "./test-random";
-import { deckKey, endKey, UndoneWatch } from "./undone-watch";
+import { deckKey, endKey, type KeptHeard, UndoneWatch } from "./undone-watch";
 
 /*
  * 원카드 멘탈 포커 진행(docs/42 4-2, 16절). `OnecardDeck`(섞기·뽑기·다시 섞기 사슬) 위에 방장 엔진을 잇는다.
@@ -214,6 +214,8 @@ abstract class OnecardSide<
     send: (message: FairWire) => void;
     onIncident: (incident: Incident) => void;
     restore?: Record<number, PartySnapshot>;
+    /** 새로고침 전에 탭에 다 남기지 못했다(참가자만) */
+    saveLost?: boolean;
     /** 새로고침 전에 방장이 전과 다르게 이어 가 멈췄다(`UndoneWatch`, 참가자만) */
     sealed?: boolean;
     hostLink?: () => string | null;
@@ -237,6 +239,7 @@ abstract class OnecardSide<
       clock: this.clock,
       sealed: options.sealed ?? false,
       hostLink: options.hostLink,
+      saveLost: options.saveLost,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -890,6 +893,10 @@ export class OnecardGuestSeat<
       onSnapshot: (view: View, events: Event[], late?: LateView<View>) => void;
       onVerify: (round: number, log: OnecardLogged<Action>[]) => void;
       restore?: Record<number, PartySnapshot>;
+      /** 새로고침 전에 탭에 다 남기지 못했다 */
+      saveLost?: boolean;
+      /** 새로고침 전에 방장에게 들은 것(`keptHeard`) */
+      heard?: KeptHeard;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
       released?: readonly KeyRelease[];
       sealed?: boolean;
@@ -928,7 +935,10 @@ export class OnecardGuestSeat<
       incident: (incident) => this.deck.incident(incident),
       hostLink: options.hostLink,
       released: options.released,
+      heard: options.heard,
     });
+    for (const slot of options.heard?.discarded ?? [])
+      this.deck.discarded.add(slot);
     this.deck.watch(() => this.flush());
     this.device.on("cards", () => this.flush());
     this.device.on("keys", () => this.joinOpened());
@@ -1039,16 +1049,33 @@ export class OnecardGuestSeat<
   private openIfBankrupt(view: View, step: number): void {
     const { bankruptHand } = this.spec;
     if (!bankruptHand) return;
-    this.deck.sawPile(ROUND, bankruptHand.pile(view));
+    this.sawPile(bankruptHand.pile(view));
     const atLeast = bankruptHand.opensAt(this.rules, view);
     if (atLeast === null) return;
     this.later(() => {
-      this.deck.sawPile(ROUND, bankruptHand.pile(view));
+      this.sawPile(bankruptHand.pile(view));
       const held = this.deck.heldSlots(ROUND);
       if (held.length < atLeast) return;
+      // 낸 카드를 다 남기지 못했으면 손패를 실제보다 많이 셌을 수 있다.
+      if (this.options.saveLost && this.options.restore) {
+        this.watch.stop();
+        return;
+      }
       if (!this.releases.addSome(this.piece, view, step)) return;
       void this.openHand(held);
     });
+  }
+
+  /** 버린 더미에서 내가 낸 카드를 새로 봤으면 탭에 남긴다 */
+  private sawPile(pile: readonly string[]): void {
+    const before = this.deck.discarded.size;
+    this.deck.sawPile(ROUND, pile);
+    if (this.deck.discarded.size > before) this.options.onRelease?.();
+  }
+
+  /** 새로고침에 대비해 남길 것: 방장에게 들은 것과 내가 낸 카드 */
+  get keptHeard(): KeptHeard {
+    return { ...this.watch.kept, discarded: [...this.deck.discarded] };
   }
 
   /** 그만둔 끝 화면을 받았고 다른 사람이 모두 열쇠를 냈으면 나도 낸다(`HwatuGuestSeat.joinOpened`) */

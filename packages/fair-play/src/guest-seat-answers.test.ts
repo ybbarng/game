@@ -29,7 +29,10 @@ function guestSeat(
   told: readonly ToldQuery[] = [],
   guestSeats = [1],
   onAsk = () => {},
-  more: Pick<GuestSeatOptions, "hostLink" | "sealed"> = {},
+  more: Pick<
+    GuestSeatOptions,
+    "hostLink" | "sealed" | "saveLost" | "restore"
+  > = {},
 ) {
   const clock = new ManualClock();
   const incidents: Incident[] = [];
@@ -268,6 +271,17 @@ describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
     const { ask, sent } = guestSeat([], [1], () => {}, { sealed: true });
     ask();
     expect(sent).toEqual([]);
+  });
+
+  it("새로고침하기 전에 답한 것을 다 남기지 못했으면 새 물음에 답하지 않고 이름 없이 멈춘다", () => {
+    const { device } = guestSeat().seat;
+    device.start(0, [0, 1], ["SA", "S2"]);
+    const restore = device.snapshotAll();
+    const lost = { restore, saveLost: true };
+    const { ask, sent, incidents } = guestSeat([], [1], () => {}, lost);
+    ask();
+    expect(sent).toEqual([]);
+    expect(incidents).toEqual([{ seat: null, reason: UNDONE_DIFFERS }]);
   });
 
   it("새로고침하기 전에 답한 물음도 게임 끝에 본다", () => {

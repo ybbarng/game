@@ -2,6 +2,7 @@ import { createRng } from "@game/core";
 import type {
   FairLogged,
   Incident,
+  KeptHeard,
   KeyRelease,
   LateView,
   PartySnapshot,
@@ -907,6 +908,8 @@ export interface FairSaved {
   released?: readonly KeyRelease[];
   /** 마이티: 방장에게 답해 준 물음(없었거나 예전 판이 남긴 것에는 없다) */
   told?: readonly ToldQuery[];
+  /** 암호화방: 방장에게 들은 것(예전 판이 남긴 것에는 없다) */
+  heard?: KeptHeard;
 }
 
 /**
@@ -2137,6 +2140,7 @@ export class GuestRoom<
       saveLost: this.unsaved || this.noteLost,
       ...(saved?.released ? { released: saved.released } : {}),
       ...(saved?.told ? { told: saved.told } : {}),
+      ...(saved?.heard ? { heard: saved.heard } : {}),
       onRelease: () => {
         if (live()) this.persistFair();
       },
@@ -2621,6 +2625,7 @@ export class GuestRoom<
       ...(this.fair?.toldQueries?.length
         ? { told: this.fair.toldQueries }
         : {}),
+      ...(this.fair ? { heard: this.fair.keptHeard } : {}),
     });
   }
 

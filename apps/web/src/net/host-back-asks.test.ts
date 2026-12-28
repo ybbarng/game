@@ -3,10 +3,12 @@
 import {
   type FairWire,
   hwatuDealId,
+  type KeptHeard,
   type KeyRelease,
   ManualClock,
   onecardDealId,
   onecardReshuffleMessage,
+  type PartySnapshot,
   prepareGroup,
   type StepPromise,
   UNDONE_DIFFERS,
@@ -35,6 +37,11 @@ const TABLES = {
 function guestSeat(
   game: keyof typeof TABLES,
   released: readonly KeyRelease[] = [],
+  more: {
+    heard?: KeptHeard;
+    saveLost?: boolean;
+    restore?: Record<number, PartySnapshot>;
+  } = {},
 ) {
   const { table, rules } = TABLES[game];
   const incidents: unknown[] = [];
@@ -59,6 +66,7 @@ function guestSeat(
     hostPromises: () => true,
     hostLink: () => room.link,
     onKeysMissing: () => {},
+    ...more,
   });
   seat.start?.();
   const hears = (message: object) =>
@@ -176,6 +184,46 @@ it.each(Object.keys(TABLES) as (keyof typeof TABLES)[])(
       true,
     ]);
     expect(room.saved).toBe(1);
+  },
+);
+
+describe.each(Object.keys(TABLES) as (keyof typeof TABLES)[])(
+  "%s: 새로고침한 참가자",
+  (game) => {
+    const step = (name: string) => ({ events: [{ type: name }], pub: {} });
+    /** 걸음 셋과 (원카드면) 낸 카드 하나를 듣고 남긴 것 */
+    const kept = (): KeptHeard => {
+      const { seat } = guestSeat(game);
+      seat.history([step("first"), step("a"), step("b")]);
+      return {
+        ...seat.keptHeard,
+        ...(game === "원카드" ? { discarded: [3] } : {}),
+      };
+    };
+
+    it("전에 들은 것과 낸 카드를 안다", () => {
+      const heard = kept();
+      expect(guestSeat(game, [], { heard }).seat.keptHeard).toEqual(heard);
+    });
+
+    it("돌아온 방장이 전과 다른 걸음을 알리면 이름 없이 멈춘다", () => {
+      const heard = { ...kept(), host: "host-0" };
+      const { seat, incidents } = guestSeat(game, [], { heard });
+      seat.history([step("first"), step("a"), step("other")]);
+      expect(incidents).toEqual(STOPPED);
+      expect(seat.device.sealed).toBe(true);
+    });
+
+    it("다 남기지 못했으면 이어받은 판에서 들은 것을 잊었을 수 있다고 본다", () => {
+      const { device } = guestSeat(game).seat;
+      device.start(1, [0, 1], ["SA", "S2"]);
+      const restore = device.snapshotAll();
+      const forgotten = (saveLost: boolean) =>
+        guestSeat(game, [], { restore, saveLost }).seat.device.mayHaveForgotten(
+          1,
+        );
+      expect([forgotten(true), forgotten(false)]).toEqual([true, false]);
+    });
   },
 );
 
