@@ -163,11 +163,13 @@ async function runLedger(
       ...(io.env.GITHUB_TOKEN ? { token: io.env.GITHUB_TOKEN } : {}),
     },
   });
+  // 대조할 장부를 받지 못한 것은 어긋남이 아니라 검사를 다 하지 못한 것이다
+  const unread = compared !== null && "error" in compared;
+  const differs = compared !== null && !unread && !sameLedgers(compared);
   const failed =
     result.items.some((i) => i.status === "fail") ||
     findings.some((f) => !f.finding.found || !f.finding.included) ||
-    (compared !== null &&
-      ("error" in compared || compared.differences.length > 0));
+    differs;
   if (cmd.json) {
     const { ledger: _, ...rest } = result;
     io.print(
@@ -192,7 +194,7 @@ async function runLedger(
                 }
               : { query, found: false, reason: finding.reason },
           ),
-          ok: !failed,
+          ok: !failed && !unread,
         },
         null,
         2,
@@ -205,9 +207,10 @@ async function runLedger(
         result,
         findings,
         sourceNotes(pending, compared),
+        differs ? "differs" : unread ? "unread" : null,
       ),
     );
-  return failed ? 1 : 0;
+  return failed ? 1 : unread ? 2 : 0;
 }
 
 /** 서버는 닫았지만 원천(앵커 저장소)에 아직 없는 회차. 서버에 닿지 못하면 error */
@@ -238,38 +241,37 @@ type Compared =
   | { other: string; rounds: number; differences: string[] }
   | { other: string; error: string };
 
+const sameLedgers = (compared: Compared) =>
+  "differences" in compared && compared.differences.length === 0;
+
 async function compareSources(
   cmd: Extract<Command, { kind: "ledger" }>,
   source: ResolvedSource,
   ledger: PublicLedger,
   io: Io,
 ): Promise<Compared> {
-  const otherSource =
-    source.kind === "server"
-      ? await resolveSource(
-          { kind: "github" },
-          cmd.base,
-          cmd.anchorRepo,
-          io.fetch,
-        ).catch((err: unknown) => err as Error)
-      : await resolveSource(
-          { kind: "server" },
-          cmd.base,
-          cmd.anchorRepo,
-          io.fetch,
-        );
-  if (otherSource instanceof Error)
-    return { other: "앵커 저장소", error: otherSource.message };
+  const kind = source.kind === "server" ? "github" : "server";
+  let label = kind === "github" ? "앵커 저장소" : cmd.base;
   try {
+    const otherSource = await resolveSource(
+      { kind },
+      cmd.base,
+      cmd.anchorRepo,
+      io.fetch,
+    );
+    label = otherSource.label;
     const other = await loadPublicLedger(otherSource.base, otherSource.fetch);
     return {
-      other: otherSource.label,
+      other: label,
       rounds: Math.min(ledger.records.length, other.records.length),
       differences: compareLedgers(ledger, other),
     };
   } catch (err) {
+    // 받기는 했는데 읽을 수 없는 파일은 어긋난 것이다
+    if (err instanceof MalformedLedgerFile)
+      return { other: label, rounds: 0, differences: [err.message] };
     return {
-      other: otherSource.label,
+      other: label,
       error: err instanceof Error ? err.message : String(err),
     };
   }
@@ -292,7 +294,7 @@ function sourceNotes(
     out.push(`서버가 닫은 ${pending.server}회차까지 모두 앵커에 있습니다`);
   if (compared && "error" in compared)
     out.push(
-      `실패    두 원천 대조: ${obj(compared.other)} 받지 못했습니다(${compared.error})`,
+      `못 함   두 원천 대조: ${obj(compared.other)} 받지 못했습니다(${compared.error})`,
     );
   else if (compared && compared.differences.length === 0)
     out.push(
@@ -347,9 +349,13 @@ async function runSite(
     (build.changed.length === 0 &&
       build.missing.length === 0 &&
       build.extra.length === 0);
-  const siteOk =
-    !site || (site.changed.length === 0 && site.failed.length === 0);
-  const ok = selfOk && buildOk && siteOk;
+  // 목록에 있는 파일을 사이트가 없다고 답하면 어긋난 것이고, 받지 못했으면 비교하지 못한 것이다
+  const siteDiffers =
+    site !== undefined && site.changed.length + site.missing.length > 0;
+  const differs = !selfOk || !buildOk || siteDiffers;
+  const unread = (site?.failed.length ?? 0) > 0;
+  const ok = !differs && !unread;
+  const code = differs ? 1 : unread ? 2 : 0;
   if (cmd.json) {
     io.print(
       JSON.stringify(
@@ -369,7 +375,7 @@ async function runSite(
         2,
       ),
     );
-    return ok ? 0 : 1;
+    return code;
   }
   const out: string[] = [];
   out.push(`하늘의 별 따기 화면 코드 해시 비교 · ${source}`);
@@ -398,9 +404,10 @@ async function runSite(
   }
   if (site) {
     out.push(
-      `${siteOk ? "통과  " : "실패  "}  사이트(${cmd.site})에서 받은 파일 ${site.checked}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
+      `${siteDiffers ? "실패  " : unread ? "못 함 " : "통과  "}  사이트(${cmd.site})에서 받은 파일 ${site.checked}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
     );
     for (const p of list(site.changed)) out.push(`        다름: ${p}`);
+    for (const p of list(site.missing)) out.push(`        사이트에 없음: ${p}`);
     for (const p of list(site.failed)) out.push(`        받지 못함: ${p}`);
   }
   out.push(
@@ -410,10 +417,12 @@ async function runSite(
         : build
           ? "결과: 내 빌드가 목록과 같습니다"
           : "결과: 사이트 파일이 목록과 같습니다. 목록이 그 커밋에서 나온 것인지는 --build로 직접 빌드해 확인하세요"
-      : "결과: 어긋나는 파일이 있습니다",
+      : differs
+        ? "결과: 어긋나는 파일이 있습니다"
+        : "결과: 받지 못한 파일이 있어 모두 비교하지 못했습니다",
   );
   io.print(out.join("\n"));
-  return ok ? 0 : 1;
+  return code;
 }
 
 /** 봉인 파일을 나오는 대로 받아 둔다(docs/36 11-20). --once가 아니면 끌 때까지 */
