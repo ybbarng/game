@@ -380,17 +380,32 @@ export class RemoteMatch<
   private pressed: ActionT | null = null;
   /** 새로고침하기 전에 보낸 행동이 기록보다 둘 이상 많았으면, 그때 기록에 있던 내 행동 수 */
   private restoredKept: number | null = null;
+  /**
+   * 다시 이어진 방장이 처음 보낸 화면이 마지막 화면보다 앞에서 본 것이면, 그 화면까지의 수 가운데 가장 작은 것. 누가
+   * 「다음 판」을 눌렀는지는 걸음에 없어, 돌아간 방장이 먼저 누르면 걸음은 그대로고 화면만 앞의 것이다. 화투는 참가자가 모두
+   * 돌아와 준비를 알린 뒤에야 누른 것이 기록에 들어, 처음 보낸 화면이 언제나 누르기 전의 것이다
+   */
+  private shownAgain: number | null = null;
 
   /**
    * 방장이 앞으로 돌아간 적이 있으면 그 자리까지 받은 화면 수와 기록에 든 내 행동 수. `steps`는 그대로 남은 걸음 수
    * (`HeardSteps.kept`). 돌아간 적이 없으면 null
    */
   keptUpTo(steps: number | null): { screens: number; moves: number } | null {
-    if (steps === null && this.restoredKept === null) return null;
-    // 새로고침하기 전에 받은 화면은 모두 돌아가기 전의 것이라 하나도 세지 않는다.
-    if (steps === null) return { screens: 0, moves: this.restoredKept ?? 0 };
-    const changed = this.steps.findIndex((step) => (step ?? 0) >= steps);
-    const same = changed < 0 ? this.seen.length : changed;
+    const shown = this.shownAgain;
+    if (steps === null && shown === null)
+      // 새로고침하기 전에 받은 화면은 모두 돌아가기 전의 것이라 하나도 세지 않는다.
+      return this.restoredKept === null
+        ? null
+        : { screens: 0, moves: this.restoredKept };
+    const changed =
+      steps === null
+        ? -1
+        : this.steps.findIndex((step) => (step ?? 0) >= steps);
+    const same = Math.min(
+      changed < 0 ? this.seen.length : changed,
+      shown ?? Number.POSITIVE_INFINITY,
+    );
     return {
       screens: this.restoredKept === null ? same : 0,
       moves: Math.min(
@@ -406,11 +421,13 @@ export class RemoteMatch<
   }
 
   /** 받은 화면을 새로 적어야 하나. 돌아간 방장이 전과 글자까지 같은 화면을 같은 차례로 보내는 동안은 이미 적었다 */
-  private isNew(text: string, resync: boolean): boolean {
+  private isNew(text: string, resync: boolean, relinked: boolean): boolean {
     if (resync) {
       const at = this.seen.lastIndexOf(text);
       const fewer = this.mine !== null && this.mine < this.mostMine;
       if (at < 0 && fewer) this.strayed = true;
+      if (relinked && at >= 0 && at < this.seen.length - 1)
+        this.shownAgain = Math.min(at + 1, this.shownAgain ?? at + 1);
       this.repeated.clear();
       this.replayed = at < 0 || this.strayed ? null : at;
       return this.replayed === null;
@@ -764,7 +781,8 @@ export class RemoteMatch<
 
   /**
    * 화면을 받는다. `mine`은 이 화면과 함께 온 기록 속 내 행동 수(방장이 알려 주지 않으면 없다), `resync`는 다시 이어진
-   * 방장이 보낸 지금 화면, `step`은 방장이 알린 몇 번째 걸음인지. 받은 목록에 새로 적었으면 true
+   * 방장이 보낸 지금 화면, `step`은 방장이 알린 몇 번째 걸음인지, `relinked`는 이 기기가 방장과 다시 이어진 뒤 처음 받은 지금
+   * 화면인지. 받은 목록에 새로 적었으면 true
    */
   receive(
     snapshot: Snapshot<View, Event>,
@@ -772,6 +790,7 @@ export class RemoteMatch<
     late?: LateView<View>,
     resync = false,
     step?: number,
+    relinked = false,
   ): boolean {
     if (typeof mine === "number") this.mine = mine;
     if (this.resent) this.resent = false;
@@ -794,7 +813,7 @@ export class RemoteMatch<
     const text = JSON.stringify(snapshot.view);
     // 못 연 카드를 뺀 화면은 뒤에 채워 견주므로 늘 적는다.
     if (late) this.replayed = null;
-    const fresh = late !== undefined || this.isNew(text, resync);
+    const fresh = late !== undefined || this.isNew(text, resync, relinked);
     if (fresh) this.see(text, late, step);
     this.mostMine = Math.max(this.mostMine, this.mine ?? 0);
     this.repeat();
@@ -865,6 +884,8 @@ interface QueuedScreen {
   arrival: ScreenArrival | undefined;
   /** 다시 이어진 방장이 보낸 지금 화면 */
   resync: boolean;
+  /** 그 가운데 이 기기가 방장과 다시 이어진 뒤 처음 받은 것 */
+  relinked: boolean;
   /** 암호화방: 방장이 알린 몇 번째 걸음의 화면인가 */
   step?: number;
 }
@@ -2780,7 +2801,8 @@ export class GuestRoom<
     late?: LateView<View>,
   ): void {
     if (this.seat === null) return;
-    const { mine, arrival, resync, step } = this.screenQueue.shift() ?? {};
+    const { mine, arrival, resync, step, relinked } =
+      this.screenQueue.shift() ?? {};
     this.claims?.observe(
       snapshot.view,
       arrival,
@@ -2788,7 +2810,7 @@ export class GuestRoom<
     );
     if (this.match) {
       // 이미 본 화면이면 처음 닿은 때를 그대로 둔다(`match.seen`과 같은 차례로 적는다).
-      if (this.match.receive(snapshot, mine, late, resync, step))
+      if (this.match.receive(snapshot, mine, late, resync, step, relinked))
         this.arrivals.record();
       return;
     }
@@ -3557,7 +3579,8 @@ export class GuestRoom<
         if (message.resync) this.arrivals.breakSegment();
         if (this.screensBehind > 0 && this.isCurrentScreen(message))
           this.screensBehind--;
-        if (message.resync && this.checkLost) {
+        const relinked = message.resync === true && this.checkLost;
+        if (relinked) {
           this.checkLost = false;
           if (typeof message.mine === "number")
             this.match?.resendLost(message.mine);
@@ -3583,6 +3606,7 @@ export class GuestRoom<
           mine,
           arrival: this.claims?.arrive(message.view),
           resync: message.resync === true,
+          relinked,
         };
         this.screenQueue.push(queued);
         // 암호화방의 방장은 언제나 시드를 먼저 공개한다. 시드 없이 화면이 왔으면 방장 기기가 섞은 일반방이다.
