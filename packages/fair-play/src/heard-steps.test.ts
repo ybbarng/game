@@ -120,6 +120,29 @@ describe("앞으로 돌아갔다", () => {
   });
 });
 
+it.each([
+  {
+    name: "새로고침하기 전에 들은 걸음이 모두 그대로면 잃은 걸음이 없다",
+    told: "abcd",
+    lost: false,
+  },
+  {
+    name: "그 가운데 마지막 걸음이 없으면 잃은 걸음이 있다",
+    told: "ab",
+    lost: true,
+  },
+  {
+    name: "그 가운데 하나가 다르면 잃은 걸음이 있다",
+    told: "abxd",
+    lost: true,
+  },
+])("$name", ({ told, lost }) => {
+  const steps = new HeardSteps();
+  steps.restore(heard().printed, false);
+  steps.past(past("first", ...told));
+  expect(steps.lost).toBe(lost);
+});
+
 it("첫 걸음은 첫 화면에 다른 꼴로 실려 와 견주지 않는다", () => {
   const steps = heard();
   steps.past(past("dealt", "a", "b", "c"));

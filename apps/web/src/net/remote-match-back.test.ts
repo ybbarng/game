@@ -587,7 +587,7 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
 
   it("새로고침하기 전에 돌아간 자리도 남는다", () => {
     const { match, receive } = open();
-    match.restore([], undefined, 0, 0);
+    match.restore([], undefined, { keptMoves: 0 });
     receive("나", 1, false, 1);
     expect(match.keptUpTo(null)).toEqual({ screens: 0, moves: 0 });
     expect(match.keptUpTo(2)).toEqual({ screens: 0, moves: 0 });
@@ -616,5 +616,174 @@ describe("결과를 기다리던 행동을 고른 화면의 걸음", () => {
     expect([match.awaiting(), match.sending()]).toEqual([false, null]);
     expect(match.submit("둘").ok).toBe(true);
     expect(actions()).toEqual(["하나", "둘"]);
+  });
+});
+
+/** 「나」에서 「하나」를 보내고 결과를 기다리는데, 전에 들은 걸음이 하나만 남은 방장이 돌아와 다른 화면을 보냈다 */
+function returnedEarlier() {
+  const room = open();
+  room.receive("나", 0, false, 1);
+  room.match.submit("하나");
+  room.match.resendLost(0, 1);
+  room.receive("다른 나", 0, true, 0);
+  return room;
+}
+
+describe("돌아온 방장의 새 화면에서 다시 고른다", () => {
+  it("전과 같은 행동이면 보낸 목록에 하나로 둔다", () => {
+    const { match, actions } = returnedEarlier();
+    match.submit("하나");
+    expect(actions()).toEqual(["하나", "하나"]);
+    expect([match.sent, match.withdrew]).toEqual([['"하나"'], false]);
+  });
+
+  it("다른 행동이면 앞의 것을 목록에서 빼고, 다르게 골랐다는 표시를 남긴다", () => {
+    const { match } = returnedEarlier();
+    match.submit("둘");
+    expect([match.sent, match.withdrew]).toEqual([['"둘"'], true]);
+  });
+
+  it("표시는 새로 고른 것이 받아들여지고 방장이 또 돌아와도 풀리지 않는다", () => {
+    const { match, receive } = returnedEarlier();
+    match.submit("둘");
+    receive("다", 1, false, 1);
+    match.resendLost(0, 1);
+    receive("다른 나", 0, true, 0);
+    match.submit("둘");
+    receive("다", 1, false, 1);
+    expect([match.sent, match.withdrew]).toEqual([['"둘"'], true]);
+  });
+
+  it("거절되면 새 화면에서 보낸 것으로 적고, 기록에 든 적이 없으니 목록에서 뺀다", () => {
+    const { match } = returnedEarlier();
+    match.submit("하나");
+    match.rejected({ at: 0, refuted: false }, 1);
+    expect(match.sent).toEqual([]);
+    expect(match.rejections).toMatchObject([
+      { action: '"하나"', saw: 3, screen: seenOf("다른 나")[0] },
+    ]);
+  });
+});
+
+describe("같은 차례에 다르게 골라도 앞의 것을 빼지 않고 표시만 남긴다", () => {
+  it("다시 보내, 남아 있는 걸음에서 기록에 든 것을 본 행동", () => {
+    const { match, receive } = open();
+    receive("나", 0, false, 1);
+    match.submit("하나");
+    receive("다", 1, false, 2);
+    match.resendLost(0, 1);
+    receive("다른 나", 0, true, 0);
+    match.submit("하나");
+    receive("다른 다", 1, false, 1);
+    match.resendLost(0, 2);
+    receive("다른 라", 0, true, 1);
+    match.submit("둘");
+    expect([match.sent, match.withdrew]).toEqual([['"하나"', '"둘"'], true]);
+  });
+
+  it("남아 있는 걸음에서 이미 기록에 든 것을 본 행동", () => {
+    const { match, receive } = open();
+    match.submit("하나");
+    receive("나", 1, false, 1);
+    match.resendLost(0, 2);
+    receive("다른 나", 0, true, 1);
+    match.submit("둘");
+    expect([match.sent, match.withdrew]).toEqual([['"하나"', '"둘"'], true]);
+  });
+
+  it("새로고침하기 전에, 남아 있는 걸음에서 기록에 든 것을 본 행동", () => {
+    const before = open();
+    before.match.submit("하나");
+    before.receive("나", 1, false, 1);
+    before.match.submit("둘");
+    const { match } = open();
+    match.restore(before.match.outbox, undefined, {
+      heard: { standing: 2, lost: true, fromOneLink: false },
+    });
+    match.submit("셋");
+    expect([match.sent, match.withdrew]).toEqual([
+      ['"하나"', '"둘"', '"셋"'],
+      true,
+    ]);
+  });
+
+  it("다시 이어진 뒤에 보낸 행동", () => {
+    const { match, receive } = returnedEarlier();
+    match.submit("하나");
+    receive("다", 1, false, 1);
+    match.submit("둘");
+    receive("라", 2, false, 2);
+    receive("마", 1, false, 3);
+    match.submit("셋");
+    expect([match.sent, match.withdrew]).toEqual([
+      ['"하나"', '"둘"', '"셋"'],
+      true,
+    ]);
+  });
+});
+
+describe("새로고침한 참가자가 결과를 기다리던 행동을 되살린다", () => {
+  const pending = (step?: number) => ({
+    action: '"하나"',
+    id: "test-하나",
+    screen: null,
+    saw: null,
+    ...(step === undefined ? {} : { step }),
+  });
+
+  it.each([
+    {
+      name: "고른 화면이 방장에게 남아 있으면 다시 보낸다",
+      step: 1,
+      again: true,
+    },
+    {
+      name: "고른 화면이 방장에게 없으면 보내지 않는다",
+      step: 2,
+      again: false,
+    },
+    {
+      name: "걸음을 적지 않은 것은 전에 들은 걸음이 모두 남아 있으면 다시 보낸다",
+      lost: false,
+      again: true,
+    },
+    {
+      name: "걸음을 적지 않은 것은 전에 들은 걸음이 하나라도 없으면 보내지 않는다",
+      lost: true,
+      again: false,
+    },
+  ])("$name", ({ step, lost = true, again }) => {
+    const { match, actions } = open();
+    match.restore([pending(step)], undefined, {
+      heard: { standing: 2, lost, fromOneLink: false },
+    });
+    expect([actions(), match.awaiting()]).toEqual([
+      again ? ["하나"] : [],
+      again,
+    ]);
+  });
+
+  it("다른 행동을 고르면 앞의 것을 빼고, 다시 새로고침해도 표시가 남는다", () => {
+    const heard = { standing: 1, lost: true, fromOneLink: false };
+    const { match } = open();
+    match.restore([pending(1)], undefined, { heard });
+    match.submit("둘");
+    expect([match.sent, match.withdrew]).toEqual([['"둘"'], true]);
+    const again = open().match;
+    again.restore(match.outbox, undefined, {
+      heard,
+      withdrew: match.withdrew,
+    });
+    expect(again.withdrew).toBe(true);
+  });
+
+  it("다 남기지 못해 몇 번째 행동인지 모르면 빼지 않는다", () => {
+    const { match } = open();
+    match.restore([pending(1)], undefined, {
+      uncounted: true,
+      heard: { standing: 1, lost: true, fromOneLink: false },
+    });
+    match.submit("둘");
+    expect(match.sent).toEqual(['"하나"', '"둘"']);
   });
 });

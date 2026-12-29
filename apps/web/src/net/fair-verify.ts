@@ -170,6 +170,8 @@ export interface FairVerifyInput {
   bot: KitBot<unknown, unknown> | null;
   /** 내가 보낸 행동(JSON) */
   sent: readonly string[];
+  /** 돌아간 방장에게 같은 차례에 전과 다른 행동을 고른 적이 있다(`RemoteMatch.withdrew`) */
+  withdrew?: boolean;
   /** 다 남기지 못한 채 새로고침했으면 되살린 행동의 수. `sent`의 그 자리에 빠진 행동이 있을 수 있다 */
   unsavedAfter?: number;
   /** 게임 중 받은 화면(내 카드로 바꾼 것, JSON) */
@@ -679,6 +681,7 @@ export async function verifyFairLog(
       reason: SENT_MISMATCH,
     };
   }
+  if (input.withdrew) reordered = true;
 
   // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 게임 중이거나 끝까지 다시 계산하지 못했으면, 마지막 다시
   // 계산한 화면 뒤로 받은 것은 그 뒤의 진행이므로 건너뛴다. 끝까지 다시 계산한 게임 끝에는 그런 화면이 없다(끝 화면 뒤에
