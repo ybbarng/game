@@ -755,9 +755,10 @@ export class RemoteMatch<
 
   /**
    * 새로고침한 방장의 기록에 내 행동이 `mine`개뿐이다: 결과를 기다리던 행동을 받지 못했다.
-   * 그 행동을 그대로 다시 보낸다(카드 열쇠는 이미 공개했다)
+   * 그 행동을 그대로 다시 보낸다(카드 열쇠는 이미 공개했다). `standing`은 방장의 지난 걸음 가운데 전에 들은 것과 같은
+   * 수(`HeardSteps.standing`). 그 행동을 고른 화면의 걸음이 여기에 없으면 보내지 않는다
    */
-  resendLost(mine: number): void {
+  resendLost(mine: number, standing = Number.POSITIVE_INFINITY): void {
     this.mine = mine;
     // 이 행동을 보낸 때보다 앞으로 돌아갔거나 기기가 스스로 다시 보낸 것이다. 그때 화면이 다시 오면 차례대로 보낸다
     // (`repeat`).
@@ -772,6 +773,13 @@ export class RemoteMatch<
       return;
     }
     if (this.held) return;
+    const saw = this.inFlight ? this.latest?.saw : null;
+    const step = saw ? this.steps[saw - 1] : undefined;
+    if (step !== undefined && step >= standing) {
+      this.undelivered = false;
+      this.settle();
+      return;
+    }
     // 방장 연결이 없을 때 누른 행동은 어디에도 가지 않았다. 기록 수와 상관없이 다시 보낸다.
     if (this.inFlight && this.undelivered) {
       this.undelivered = false;
@@ -3619,7 +3627,7 @@ export class GuestRoom<
         if (relinked) {
           this.checkLost = false;
           if (typeof message.mine === "number")
-            this.match?.resendLost(message.mine);
+            this.match?.resendLost(message.mine, this.fair?.hostSteps.standing);
         }
         // 끝 기록이 게임의 끝이다. 그 뒤에 온 화면은 기록으로 확인할 수 없어 받지 않는다.
         if (this.endHeard) {
