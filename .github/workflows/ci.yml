@@ -158,10 +158,12 @@ jobs:
   check:
     needs: plan
     runs-on: ubuntu-latest
-    # 상한이 없으면 기본 여섯 시간이라, 코드 받기에서 멈춘 작업 하나가 머지를 막는다(2026-12-29 38분). 가장 오래 걸린 값은 15분
-    timeout-minutes: 25
+    # 상한이 없으면 기본 여섯 시간이라, 멈춘 작업 하나가 머지를 막는다(2026-12-29 41분). 가장 오래 걸린 값은 17분
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        # 보통 몇 초. 가끔 GitHub에 잇지 못해 멈춘다(docs/38 25절)
+        timeout-minutes: 5
         with:
           persist-credentials: false
           # vitest --changed가 기준 커밋과 git diff 한다
@@ -332,13 +334,14 @@ jobs:
     needs: plan
     if: needs.plan.outputs.e2e != 'none'
     runs-on: ubuntu-latest
-    # check와 같은 까닭의 상한. 가장 오래 걸린 값은 10분
+    # check와 같은 까닭의 상한. 가장 오래 걸린 값은 11분
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
