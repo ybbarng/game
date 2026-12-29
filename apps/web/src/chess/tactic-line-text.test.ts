@@ -24,6 +24,7 @@ import {
   type LineMore,
   type MainLine,
   moverTaken,
+  otherFirst,
   type Tactic,
   tacticsOf,
 } from "./tactics";
@@ -218,13 +219,13 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
       {
         id: "intermezzo-3",
         hasty:
-          "바로 흑 나이트(b6)를 잡으면, 흑 퀸(a6)이 a8로 가서 체크하며(Qa8+) 백 비숍(f8)을 함께 노려요. 체크하며 비숍이 b4로 가면 함께 노릴 수 없어요.",
+          "바로 흑 나이트(b6)를 잡으면(Rxb6), 흑 퀸(a6)이 a8로 가서 체크하며(Qa8+) 백 비숍(f8)을 함께 노려요. 먼저 비숍을 b4로 옮겨 체크해 두면, 나중에 흑 퀸이 a8에서 체크해도 비숍은 노리지 못해요.",
         flees: false,
       },
       {
         id: "intermezzo-10",
         hasty:
-          "바로 흑 퀸(d4)을 잡으면, 흑 나이트(g2)가 백 룩(e3)을 잡으며 빠져나가요(Nxe3).",
+          "바로 흑 퀸(d4)을 잡으면(Nxd4), 흑 나이트(g2)가 백 룩(e3)을 잡으며 빠져나가요(Nxe3).",
         flees: false,
       },
     ]);
@@ -290,6 +291,123 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
       reply: { to: squareAt("f5") },
       check: true,
     });
+  });
+
+  it("과부하: 문제마다 다른 하나부터 잡으면 왜 얻는 것이 적은지, 그것을 잡는 백 수마다 말한다", () => {
+    const said = TACTICS.filter((p) => p.tactic === "overload").map((p) => [
+      p.id,
+      explain(p.id).at(-1)?.split("부터 잡으면 얻는 것이 적어요. ")[1],
+    ]);
+    expect(Object.fromEntries(said)).toEqual({
+      "overload-1":
+        "백 룩(f6)으로 잡으면(Rfxb6) 흑 룩(b2)이 백 룩(b5)을 잡아요(Rxb5). 백이 되잡아도(Rxb5) 흑 킹(a4)이 다시 잡아요(Kxb5). 백 룩(b5)으로 잡으면(Rbxb6) 흑 나이트(c4)가 되잡아(Nxb6) 더 비싼 룩을 잃어요.",
+      "overload-4":
+        "백 퀸(b8)으로 잡으면(Qxb7+) 흑 룩(b5)이 되잡아(Rxb7) 더 비싼 퀸을 잃어요.",
+      "overload-7":
+        "백 비숍(d4)으로 잡으면(Bxb6) 흑 퀸(a8)이 백 퀸(a2)을 잡아요(Qxa2).",
+      "overload-9":
+        "백 퀸(a6)으로 잡으면(Qxb6) 흑 비숍(e3)이 되잡아(Bxb6) 더 비싼 퀸을 잃어요.",
+      "overload-10":
+        "백 퀸(b7)으로 잡으면(Qxb6) 흑 비숍(c7)이 되잡아(Bxb6) 더 비싼 퀸을 잃어요.",
+      "overload-11":
+        "백 나이트(a5)로 잡으면(Nxb3) 흑 비숍(b5)이 백 비숍(c6)을 잡아(Bxc6), 나이트(f3)를 잡을 백 기물이 없어져요.",
+      "overload-12":
+        "백 퀸(a7)으로 잡으면(Qxd4+) 흑 나이트(f3)가 체크하며 되잡아요(Nxd4+). 체크를 푸는 사이 흑 룩(h2)이 백 룩(h7)을 잡아요.",
+      "overload-13":
+        "백 폰(g6)으로 잡으면(gxf7) 흑 나이트(h6)가 체크하며 되잡아요(Nxf7+). 체크를 푸는 사이 흑이 나이트(g4)를 살릴 수 있어요.",
+    });
+  });
+
+  it("과부하: 체크를 푸는 사이 무엇을 잃는지는 백이 체크를 어떻게 풀어도 사실이다", () => {
+    const after = (id: string, sans: string[]) =>
+      sans.reduce(
+        (pos, san) => applyMove(pos, sanToMove(pos, san) as Move),
+        puzzleState(byId(id)).position,
+      );
+    const rook = after("overload-12", ["Qxd4+", "Nxd4+"]);
+    expect(inCheck(rook.board, "w")).toBe(true);
+    for (const w of legalMoves(rook))
+      expect(sanToMove(applyMove(rook, w), "Rxh7")).not.toBeNull();
+    const knight = after("overload-13", ["gxf7", "Nxf7+"]);
+    expect(inCheck(knight.board, "w")).toBe(true);
+    // 백이 체크를 풀며 g4의 나이트를 잡지 못한다
+    expect(legalMoves(knight).map((w) => squareName(w.to))).not.toContain("g4");
+  });
+
+  it.each([
+    // overload-7의 나이트를 c1로 옮기면 a2의 퀸을 지켜, 먼저 잡아도 퀸끼리 바꿀 뿐이다
+    [
+      "흑이 잡을 백 퀸을 다른 백 기물이 지켜 바꾸기만 되면",
+      "qr1n3R/8/1r6/7P/1k1B4/8/Q7/2N1K3",
+      "Qxa8",
+    ],
+    // overload-1의 나이트를 a7로 옮기면 b5의 룩을 지킨다. Rfxb6 Nxb6 뒤에도 Rxb2로 룩을 얻는다(다른 잡기 Rbxb6은 까닭이 있다)
+    [
+      "잡는 수 가운데 하나라도 되잡힌 뒤 남은 기물을 잡아 이득이면",
+      "8/N7/1n3R2/1R6/k1n5/6K1/1r6/8",
+      "Rxb2",
+    ],
+  ])("과부하: %s, 얻는 것이 적다고 말하지 않는다", (_, fen, san) => {
+    const pos = parseFen(`${fen} w - - 0 30`);
+    const move = sanToMove(pos, san) as Move;
+    expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("overload");
+    expect(otherFirst(pos, move)).toEqual([]);
+  });
+
+  it("과부하: 체크를 푸는 사이 흑이 노리던 룩을 백 비숍이 지키면, 잡는다고 하지 않고 노려진 흑 룩을 살릴 수 있다고 말한다", () => {
+    const text = explainBoard(
+      "6B1/Q6R/2K5/8/1P1q4/5n2/5k1r/8",
+      "Rxh2+",
+      "overload",
+      ["Nxh2", "Qxd4+"],
+      {},
+    );
+    expect(text.at(-1)).toMatch(
+      /체크하며 되잡아요\(Nxd4\+\)\. 체크를 푸는 사이 흑이 룩\(h2\)을 살릴 수 있어요\.$/,
+    );
+  });
+
+  it("과부하: 잡은 기물이 더 비싼 백 기물도 노리고 있던 문제만 그것을 말한다", () => {
+    const said = TACTICS.filter((p) => p.tactic === "overload").flatMap((p) =>
+      explain(p.id).filter((t) => t.includes("도 노리고 있었어요")),
+    );
+    expect(said).toEqual([
+      "잡은 나이트(d6)는 백 퀸(b7)도 노리고 있었어요. 이제 퀸을 노리는 흑 기물은 없어요.",
+    ]);
+    // overload-10의 룩을 b8로 옮기면 나이트를 잡은 뒤에도 룩이 퀸을 노린다
+    const stillHit = explainBoard(
+      "1r1k4/1Qb5/1nPn4/8/8/2P4K/7B/8",
+      "Bxd6",
+      "overload",
+      ["Bxd6", "Qxb6+"],
+      {},
+    );
+    expect(stillHit[0]).toContain("(과부하)");
+    expect(stillHit.join(" ")).not.toContain("도 노리고 있었어요");
+  });
+
+  it("정답 칸이 흑 킹 바로 옆이고 다른 백 기물이 지키는 문제는, 킹이 왜 잡을 수 없는지 말한다", () => {
+    const beside = TACTICS.flatMap((p) => {
+      const pos = puzzleState(p).position;
+      const move = solutionMove(p);
+      const after = applyMove(pos, move);
+      const king = after.board.indexOf("bK");
+      const [dx, dy] = [
+        Math.abs((king % 8) - (move.to % 8)),
+        Math.abs((king >> 3) - (move.to >> 3)),
+      ];
+      const taken = legalMoves(after).some(
+        (r) => r.from === king && r.to === move.to,
+      );
+      return Math.max(dx, dy) === 1 && !taken ? [p.id] : [];
+    });
+    const said = TACTICS.filter((p) =>
+      explain(p.id).some((t) => t.endsWith("지켜서 흑 킹이 잡을 수 없어요.")),
+    ).map((p) => p.id);
+    expect(said).toEqual(beside);
+    expect(explain("intermezzo-11")).toContain(
+      "퀸(f4)은 백 비숍(g5)이 지켜서 흑 킹이 잡을 수 없어요.",
+    );
   });
 
   it("발견 공격: 두 기물이 같은 흑 기물을 노리면 「두 노림」 대신 그 기물이 왜 못 달아나는지 말하고, 그것은 판에서 사실이다", () => {
@@ -433,7 +551,7 @@ describe("전술 해설: 주고받은 기물 셈", () => {
   });
 
   it("overload-4: 되잡으러 간 룩이 지키던 나이트를 잡는, 과부하가 보이는 수순을 말한다", () => {
-    expect(explain("overload-4").at(-1)).toBe(
+    expect(explain("overload-4")).toContain(
       "흑이 룩(b5)으로 백 비숍(d5)을 잡으면(Rxd5), 백 퀸(b8)이 흑 나이트(b7)를 잡아요(Qxb7+). 여기까지 백은 비숍을 주고 나이트 둘을 얻어요. 백 퀸(b7)은 체크하면서 흑 룩(d5)도 노려요.",
     );
     // 마지막 백 수가 체크하며 지키는 기물 없는 흑 기물을 더 노리는 문제는 이것 하나다
@@ -452,7 +570,7 @@ describe("전술 해설: 주고받은 기물 셈", () => {
       ["Rxd5", "Qxb7+"],
       {},
     );
-    expect(text.at(-1)).toMatch(/나이트 둘을 얻어요\.$/);
+    expect(text.filter((t) => /나이트 둘을 얻어요\.$/.test(t))).toHaveLength(1);
   });
 
   it("되잡지 않는 받기를 주된 수순으로 든 자료(overload-4 판, Kh6 Bxb7): 그 수순과 셈을 먼저 말하고(셈은 일어나지 않는 Rxb7 Qxb7 앞에), 다음 줄에 「d5에서 되잡으면 더 잃어요」의 근거 수순(Rxd5 Qxb7+ Kh6 Qxd5)과 셈을 말해 견주게 한다", () => {
@@ -468,7 +586,7 @@ describe("전술 해설: 주고받은 기물 셈", () => {
         retake: ["Rxd5", "Qxb7+", "Kh6", "Qxd5"],
       },
     );
-    expect(text.slice(2)).toEqual([
+    expect(text.slice(2, 4)).toEqual([
       "흑이 킹(h7)을 h6으로 옮기면(Kh6), 백은 d5에서 잡은 흑 나이트를 그대로 가진 채 백 비숍(d5)이 흑 나이트(b7)를 잡아요(Bxb7). 여기까지 백은 나이트 둘을 얻어요. 흑 룩(b5)이 백 비숍(b7)을 잡으면(Rxb7) 백 퀸(b8)이 되잡아(Qxb7) 흑이 더 잃어요.",
       "흑이 d5에서 되잡으면 더 잃어요. 흑 룩(b5)이 백 비숍(d5)을 잡으면(Rxd5) 백 퀸(b8)이 흑 나이트(b7)를 잡으며 체크하고(Qxb7+), 흑 킹이 h6으로 피하면(Kh6) 백 퀸(b7)이 흑 룩(d5)도 잡아요(Qxd5). 여기까지 백은 비숍을 주고 룩 하나와 나이트 둘을 얻어요.",
     ]);

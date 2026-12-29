@@ -1937,7 +1937,7 @@ test("체스 수 배우기: 과부하는 혼자서 두 기물을 지키는 흑 �
   await set.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText(
-    "혼자서 두 기물을 지키는 흑 기물에게 일을 더 맡겨 기물을 얻으세요(과부하).",
+    "혼자서 두 기물을 지키는 흑 기물을 찾아, 하나를 잡고 다른 하나까지 얻으세요(과부하).",
   );
   await page.screenshot({ path: info.outputPath("chess-overload-start.png") });
   // 정답: 룩 b5 → b2(흑 룩을 잡는다. 되잡을 수 있는 나이트 c4는 나이트 b6도 혼자 지킨다)

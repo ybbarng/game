@@ -1556,6 +1556,7 @@ export function explainTactic(
     : null;
   return [
     ...text,
+    ...besideKingText(pos, move),
     // 셈은 보인 수순 바로 뒤에 둔다. 흑이 잡지 않는 까닭(`guard`)은 일어나지 않는 가정 수순이라, 그 뒤에 셈을 두면 가정 수순까지
     // 센 것으로 읽혔다(2026-12-14 #683 리뷰, overload-4)
     then
@@ -1563,6 +1564,7 @@ export function explainTactic(
       : `${example}${sum}${guard}${last ? alsoText(last) : ""}`,
     ...(retake ? [retake] : []),
     ...(others ? [others] : []),
+    ...(tactic === "overload" ? otherFirstText(pos, move) : []),
   ];
 }
 
@@ -1606,6 +1608,147 @@ export function moverTaken(
   return false;
 }
 
+/**
+ * 과부하에서 정답이 잡는 기물(X) 말고 다른 하나부터 잡으면 왜 얻는 것이 적은가. 그 기물을 잡는 백 수마다 하나씩, 판에서 찾는다:
+ * - counter: 남은 X가 백 기물을 잡아 이득을 본다
+ * - dear: 지키던 기물이 되잡아 백은 더 비싼 기물을 잃는다(그 뒤 X를 잡아도 모자란다)
+ * - check: 지키던 기물이 체크하며 되잡는다. 체크를 어떻게 풀어도 X가 `hit`의 백 기물을 잡거나(`hit`이 null이 아님), X가 안전한 칸으로
+ *   갈 수 있다(null)
+ * - away: 흑이 X를 잡을 백 기물을 잡아, X를 잡을 백 기물이 없어진다
+ * 어느 것도 아닌 수가 있으면 빈 목록(까닭을 말하지 못한다). 2026-12-29 HQ 리뷰
+ */
+export function otherFirst(pos: Position, move: Move) {
+  type Row = { take: Move; reply: Move } & (
+    | { why: "counter" | "dear" | "away" }
+    | { why: "check"; hit: number | null }
+  );
+  const shape = tacticsOf(pos, move).find((s) => s.tactic === "overload");
+  const other = shape?.targets[1];
+  const x = move.to;
+  const row = (take: Move): Row | null => {
+    const next = applyMove(pos, take);
+    const replies = legalMoves(next);
+    const wins = (p: Position, m: Move) =>
+      p.board[m.to] !== "" && see(p.board, m) > 0;
+    const counter = replies.find(
+      (r) => r.from === x && r.to !== other && wins(next, r),
+    );
+    if (counter) return { take, reply: counter, why: "counter" };
+    const back = replies.find((r) => r.from === shape?.guard && r.to === other);
+    const price = (at: number) => VALUE[(pos.board[at] as string)[1] as Kind];
+    const taken = back && applyMove(next, back);
+    // 되잡힌 뒤 X까지 잡아도 잃은 기물이 더 비쌀 때만
+    if (
+      taken &&
+      price(take.from) >
+        price(take.to) + Math.max(0, bestCaptureSee(asTurn(taken, "w"), x))
+    )
+      return { take, reply: back, why: "dear" };
+    if (back && taken && inCheck(taken.board, "w")) {
+      const later = legalMoves(taken).map((w) => applyMove(taken, w));
+      const from = (p: Position) => legalMoves(p).filter((m) => m.from === x);
+      const hit = taken.board.findIndex(
+        (c, at) =>
+          c[0] === "w" &&
+          later.every((p) => from(p).some((m) => m.to === at && wins(p, m))),
+      );
+      const safe = (p: Position) =>
+        from(p).some((m) => bestCaptureSee(applyMove(p, m), m.to) <= 0);
+      if (later.length > 0 && hit >= 0)
+        return { take, reply: back, why: "check", hit };
+      if (later.length > 0 && later.every(safe))
+        return { take, reply: back, why: "check", hit: null };
+    }
+    const away = replies.find(
+      (r) =>
+        r.to === move.from &&
+        wins(next, r) &&
+        !attacked(applyMove(next, r).board, x, "w"),
+    );
+    return away ? { take, reply: away, why: "away" } : null;
+  };
+  const rows = legalMoves(pos)
+    .filter((m) => m.to === other)
+    .map(row);
+  return rows.every((r) => r !== null) ? rows : [];
+}
+
+/** 과부하: 다른 하나부터 잡으면 얻는 것이 적은 까닭 한 줄(`otherFirst`). 말할 것이 없으면 빈 목록 */
+function otherFirstText(pos: Position, move: Move): string[] {
+  const rows = otherFirst(pos, move);
+  const at = rows[0]?.take.to;
+  if (at === undefined) return [];
+  const x = named(pos.board, move.to);
+  const lines = rows.map((r) => {
+    const next = applyMove(pos, r.take);
+    const head = `백 ${ro(named(pos.board, r.take.from))} 잡으면(${moveToSan(pos, r.take)}) 흑 ${subj(named(next.board, r.reply.from))}`;
+    const san = moveToSan(next, r.reply);
+    const hit = `백 ${obj(named(next.board, r.reply.to))}`;
+    if (r.why === "check") {
+      const loss =
+        r.hit === null
+          ? `흑이 ${obj(x)} 살릴 수 있어요.`
+          : `흑 ${subj(x)} 백 ${obj(named(next.board, r.hit))} 잡아요.`;
+      return `${head} 체크하며 되잡아요(${san}). 체크를 푸는 사이 ${loss}`;
+    }
+    if (r.why === "dear")
+      return `${head} 되잡아(${san}) 더 비싼 ${obj(KIND_NAMES[(pos.board[r.take.from] as string)[1] as Kind])} 잃어요.`;
+    if (r.why === "away")
+      return `${head} ${hit} 잡아(${san}), ${obj(x)} 잡을 백 기물이 없어져요.`;
+    // 백이 그 칸을 되잡을 수 있어 보이면 흑이 다시 잡는 것까지 말한다(overload-1 Rxb5 Rxb5 Kxb5, 2026-12-29 독자 점검)
+    const hitBack = applyMove(next, r.reply);
+    const w = legalMoves(hitBack).find((m) => m.to === r.reply.to);
+    const last = w && applyMove(hitBack, w);
+    const b = last && legalMoves(last).find((m) => m.to === r.reply.to);
+    const again =
+      w && b
+        ? ` 백이 되잡아도(${moveToSan(hitBack, w)}) 흑 ${subj(named(last.board, b.from))} 다시 잡아요(${moveToSan(last, b)}).`
+        : "";
+    return `${head} ${hit} 잡아요(${san}).${again}`;
+  });
+  return [
+    `${named(pos.board, at)}부터 잡으면 얻는 것이 적어요. ${lines.join(" ")}`,
+  ];
+}
+
+/** 과부하: 정답이 잡은 기물이 그 기물보다 비싼 백 기물도 노리고 있었고, 잡은 뒤 노리는 흑 기물이 없으면 그것을 한 줄로 */
+function rescuedText(pos: Position, move: Move): string[] {
+  const after = applyMove(pos, move).board;
+  const price = (at: number) => VALUE[(pos.board[at] as string)[1] as Kind];
+  return attacksFrom(pos.board, move.to)
+    .filter(
+      (t) =>
+        t !== move.from &&
+        pos.board[t]?.[0] === "w" &&
+        pos.board[t] !== "wK" &&
+        price(t) > price(move.to) &&
+        !attacked(after, t, "b"),
+    )
+    .map(
+      (t) =>
+        `잡은 ${topic(named(pos.board, move.to))} 백 ${named(pos.board, t)}도 노리고 있었어요. 이제 ${obj(KIND_NAMES[(pos.board[t] as string)[1] as Kind])} 노리는 흑 기물은 없어요.`,
+    );
+}
+
+/**
+ * 정답으로 옮긴 기물이 흑 킹 바로 옆에 섰고 다른 백 기물이 지키면, 킹이 왜 잡지 못하는지 한 줄(2026-12-29 HQ 리뷰, intermezzo-11
+ * Qf4+). 지키지 않아 킹이 잡을 수 있는 문제는 주된 수순이 그 잡기를 말한다
+ */
+function besideKingText(pos: Position, move: Move): string[] {
+  const { board } = applyMove(pos, move);
+  const king = board.indexOf("bK");
+  const guards = board.flatMap((c, at) =>
+    c[0] === "w" && attacksFrom(board, at).includes(move.to)
+      ? [named(board, at)]
+      : [],
+  );
+  return attacksFrom(board, king).includes(move.to) && guards.length > 0
+    ? [
+        `${topic(named(board, move.to))} 백 ${subj(guards.join("·"))} 지켜서 흑 킹이 잡을 수 없어요.`,
+      ]
+    : [];
+}
+
 /** 중간 수: 바로 잡으면 어떻게 되는지 한 문장(`hastyLoss`). 말할 것이 없으면 빈 목록 */
 function hastyText(pos: Position, move: Move): string[] {
   const loss = hastyLoss(pos, move);
@@ -1614,11 +1757,12 @@ function hastyText(pos: Position, move: Move): string[] {
   const taken = named(pos.board, loss.take.to);
   const hunter = named(next.board, loss.reply.from);
   const checker = named(pos.board, move.from);
+  const mover = KIND_NAMES[(pos.board[move.from] as string)[1] as Kind];
   const san = moveToSan(next, loss.reply);
   return [
     loss.check
-      ? `바로 흑 ${obj(taken)} 잡으면, 흑 ${subj(hunter)} ${ro(squareName(loss.reply.to))} 가서 체크하며(${san}) 백 ${obj(checker)} 함께 노려요. 체크하며 ${subj(KIND_NAMES[(pos.board[move.from] as string)[1] as Kind])} ${ro(squareName(move.to))} 가면 함께 노릴 수 없어요.`
-      : `바로 흑 ${obj(taken)} 잡으면, 흑 ${subj(hunter)} 백 ${obj(checker)} 잡으며 빠져나가요(${san}).`,
+      ? `바로 흑 ${obj(taken)} 잡으면(${moveToSan(pos, loss.take)}), 흑 ${subj(hunter)} ${ro(squareName(loss.reply.to))} 가서 체크하며(${san}) 백 ${obj(checker)} 함께 노려요. 먼저 ${obj(mover)} ${ro(squareName(move.to))} 옮겨 체크해 두면, 나중에 흑 ${subj(KIND_NAMES[(next.board[loss.reply.from] as string)[1] as Kind])} ${squareName(loss.reply.to)}에서 체크해도 ${topic(mover)} 노리지 못해요.`
+      : `바로 흑 ${obj(taken)} 잡으면(${moveToSan(pos, loss.take)}), 흑 ${subj(hunter)} 백 ${obj(checker)} 잡으며 빠져나가요(${san}).`,
   ];
 }
 
@@ -1743,6 +1887,7 @@ function shapeText(
       return [
         `${head}: 잡은 흑 ${wa(taken)} ${other}, 두 기물을 흑 ${subj(guard)} 혼자서 지키고 있었어요(과부하).`,
         `${subj(guard)} ${ro(squareName(move.to))} 되잡으러 가면 ${topic(other)} 지키는 흑 기물 없이 백에게 노려져요.`,
+        ...rescuedText(pos, move),
       ];
     }
     case "interference": {
