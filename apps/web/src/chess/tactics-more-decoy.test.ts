@@ -3,15 +3,20 @@
 
 import {
   applyMove,
+  inCheck,
   legalMoves,
+  type Move,
   moveToSan,
   type Position,
+  parseFen,
+  sanToMove,
+  squareName,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
-import { lureWin, tacticsOf } from "./tactics";
+import { lureWin, otherLures, tacticsOf } from "./tactics";
 import { tacticSuite } from "./tactics-suite";
 
 tacticSuite(["decoy"], true, true);
@@ -85,4 +90,38 @@ describe("끌어들이기 묶음 소개", () => {
       ).toEqual([]);
     },
   );
+});
+
+describe("끌어들이기 묶음: 다른 체크", () => {
+  // 나이트가 아닌 기물로 하는 체크가 정답 하나뿐이면, 전술을 몰라도 그 체크만 고르면 맞는다(2026-12-27 HQ 리뷰)
+  it.each(PUZZLES.map((p) => [p.id, p] as const))(
+    "%s: 나이트가 아닌 기물로 빈칸에 가서 하는 체크가 정답 말고도 있고, 해설이 든 흑의 받기 뒤에는 포크도 메이트도 없다",
+    (_id, p) => {
+      const pos = puzzleState(p).position;
+      const rows = otherLures(pos, solutionMove(p));
+      expect(rows.length).toBeGreaterThan(0);
+      for (const { check, reply } of rows) {
+        expect(pos.board[check.from]).not.toBe("wN");
+        const after = applyMove(pos, check);
+        expect(inCheck(after.board, "b")).toBe(true);
+        expect(legalMoves(after)).toContainEqual(reply);
+        const next = applyMove(after, reply as Move);
+        expect([royalForks(next), mates(next)]).toEqual([[], false]);
+      }
+    },
+  );
+
+  it("다른 체크가 메이트라 흑의 받기가 없으면, 안 되는 까닭이 없다고 알린다", () => {
+    const pos = parseFen("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 30");
+    const rows = otherLures(pos, sanToMove(pos, "Ra2") as Move);
+    expect(rows.map((r) => [squareName(r.check.to), r.reply])).toEqual([
+      ["a8", null],
+    ]);
+  });
+
+  it("다른 체크를 어떻게 받아도 백이 바로 메이트하면, 받기로 들지 않는다(Rb7+ 뒤 Kg8·Kh8 모두 Ra8#)", () => {
+    const pos = parseFen("8/7k/R7/8/8/8/8/1R2K3 w - - 0 30");
+    const rows = otherLures(pos, sanToMove(pos, "Ra7+") as Move);
+    expect(rows.find((r) => squareName(r.check.to) === "b7")?.reply).toBeNull();
+  });
 });

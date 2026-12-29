@@ -16,6 +16,7 @@ import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
 import { STATIC_TACTIC_SET_IDS } from "./study-order";
 import {
+  evenTradeHits,
   moveFacts,
   moveProblem,
   OTHER_READINGS,
@@ -129,6 +130,17 @@ describe("전술 더하기 둘째 묶음: 수 겉모습 지름길", () => {
         guessMissesEnough(worst.hits, problems.length),
         `${worst.name} ${worst.hits}`,
       ).toBe(true);
+    },
+  );
+
+  it.each(WITH_SET)(
+    "%s: 「값이 같은 기물끼리 바꾸는 잡기를 고른다」도 묶음 문제의 3분의 2 넘게 맞히지 못한다",
+    (tactic) => {
+      const problems = setOf(tactic).map((p) =>
+        moveProblem(puzzleState(p).position, solutionMove(p)),
+      );
+      const hits = evenTradeHits(problems);
+      expect(guessMissesEnough(hits, problems.length), `${hits}`).toBe(true);
     },
   );
 });

@@ -1440,7 +1440,7 @@ function refuseText(
         ? `${to} 피하면`
         : `${to} 옮겨 체크를 막으면`;
     said.push(
-      `${after.board[r.from] === "bK" ? subj(named(after.board, r.from)) : obj(named(after.board, r.from))} ${does}(${moveToSan(after, r)}), 백 ${by} ${how} 메이트예요.`,
+      `${after.board[r.from] === "bK" ? subj(named(after.board, r.from)) : obj(named(after.board, r.from))} ${does}(${moveToSan(after, r)}), 백 ${by} ${how} 메이트예요. ${mateWhy(applyMove(next, mate).board)}`,
     );
   }
   return said.length > 0 ? `흑이 잡지 않고 ${said.join(" ")}` : null;
@@ -1476,7 +1476,144 @@ export function lureWhy(
   if (before.includes(reply.from) || !before.includes(other)) return null;
   const name = (cell: string | undefined) =>
     KIND_NAMES[(cell?.[1] ?? "K") as Kind];
-  return `${subj(name(after.board[reply.from]))} ${squareName(reply.from)}에 있을 때는 ${squareName(f.to)}의 ${subj(name(forked[f.to]))} ${name(forked[other])}만 노리지만, ${ro(squareName(move.to))} 오면 둘 다 노려요.`;
+  // 아직 그 칸에 없는 나이트를 있는 것처럼 말하지 않는다(2026-12-30 독자 점검: 판에서 c6의 나이트를 찾았다)
+  return `백 ${subj(name(forked[f.to]))} ${ro(squareName(f.to))} 가면, ${subj(name(after.board[reply.from]))} ${squareName(reply.from)}에 있을 때는 ${name(forked[other])}만 노리지만 ${ro(squareName(move.to))} 오면 둘 다 노려요.`;
+}
+
+/**
+ * 메이트한 판에서 흑 킹이 왜 못 벗어나는지: 킹 바로 옆에 백 기물이 있으면 무엇이 지키는지, 없으면 옆의 빈칸을 백이 모두 노린다고.
+ * 「킹이 옆의 룩을 잡으면 되지 않나?」가 남았다(2026-12-30 독자 점검)
+ */
+function mateWhy(board: Board): string {
+  const king = board.indexOf("bK");
+  const near = attacksFrom(board, king);
+  const held = near
+    .filter((t) => board[t]?.[0] === "w")
+    .map((t) => {
+      const guards = board.flatMap((c, at) =>
+        c[0] === "w" && attacksFrom(board, at).includes(t)
+          ? [named(board, at)]
+          : [],
+      );
+      return `흑 킹 옆의 백 ${topic(named(board, t))} 백 ${subj(guards.join("·"))} 지켜서 킹이 잡을 수 없어요.`;
+    });
+  return held.length > 0
+    ? held.join(" ")
+    : `흑 킹(${squareName(king)}) 옆의 빈칸은 모두 백이 노려요.`;
+}
+
+/** 끌어들이기에서 흑의 받기가 내준 기물을 잡는 수 하나뿐인 까닭(2026-12-30 독자 점검). 받기가 여럿이면 null */
+function onlyWhy(after: Position): string | null {
+  const king = after.board.indexOf("bK");
+  return legalMoves(after).length === 1 &&
+    attacksFrom(after.board, king).some((t) => after.board[t] === "")
+    ? `흑 킹(${squareName(king)}) 옆의 빈칸은 모두 백이 노리고, 체크를 막을 길도 없어요.`
+    : null;
+}
+
+/** 백 나이트가 한 수로 흑 킹과 퀸을 함께 노리는 수들 */
+export const royalForks = (pos: Position): Move[] =>
+  legalMoves(pos).filter((m) => {
+    if (pos.board[m.from] !== "wN") return false;
+    const { board } = applyMove(pos, m);
+    const hits = attacksFrom(board, m.to).map((t) => board[t]);
+    return hits.includes("bK") && hits.includes("bQ");
+  });
+
+/**
+ * 끌어들이기에서 정답 말고 빈칸으로 가며 체크하는 수(나이트는 뺀다)마다, 그 뒤 나이트로 킹과 퀸을 함께 노릴 수 없고 백이 바로
+ * 메이트하지도 못하는 흑의 받기 하나. 체크한 기물을 잡는 받기를 먼저, 그다음 백이 잡아 얻는 것이 적은 받기를 고른다. 그런 받기가 없는
+ * 체크가 있으면 `reply`가 null이다(까닭을 말하지 못한다)
+ */
+export function otherLures(
+  pos: Position,
+  move: Move,
+): { check: Move; reply: Move | null }[] {
+  return legalMoves(pos)
+    .filter(
+      (m) =>
+        (m.from !== move.from || m.to !== move.to) &&
+        pos.board[m.from] !== "wN" &&
+        pos.board[m.to] === "" &&
+        inCheck(applyMove(pos, m).board, "b"),
+    )
+    .map((check) => {
+      const after = applyMove(pos, check);
+      const rows = legalMoves(after).flatMap((reply) => {
+        const next = applyMove(after, reply);
+        const whites = legalMoves(next);
+        if (
+          royalForks(next).length > 0 ||
+          whites.some((w) => moveToSan(next, w).endsWith("#"))
+        )
+          return [];
+        const gain = Math.max(
+          0,
+          ...whites
+            .filter((w) => next.board[w.to] !== "")
+            .map((w) => see(next.board, w)),
+        );
+        return [{ reply, takes: reply.to === check.to, gain }];
+      });
+      rows.sort((a, b) => Number(b.takes) - Number(a.takes) || a.gain - b.gain);
+      return { check, reply: rows[0]?.reply ?? null };
+    });
+}
+
+/**
+ * 다른 체크 뒤에도 백이 퀸을 잡을 수 있으면, 그때 백이 무엇을 내주게 되는지: 「백 룩(b5)이 그 퀸을 잡아도(Rxb7) 흑 킹(a8)이
+ * 되잡아(Kxb7), 비숍·룩을 주고 퀸을 얻어요. 룩만 주는 정답보다 많이 내줘요」. 말하지 않으면 「이래도 퀸을 얻는데 왜 오답인가」가
+ * 남는다(2026-12-30 독자 점검). 잡을 수 없으면 빈 글
+ */
+function lureCost(pos: Position, move: Move, check: Move, reply: Move) {
+  const p = applyMove(pos, check);
+  const next = applyMove(p, reply);
+  const queen = next.board.indexOf("bQ");
+  const take = legalMoves(next).find((m) => m.to === queen);
+  if (!take || queen !== check.to) return "";
+  const taken = applyMove(next, take);
+  const back = legalMoves(taken).find((m) => m.to === queen);
+  if (!back) return "";
+  const kind = (b: Board, at: number) => (b[at] as string)[1] as Kind;
+  const gone = [kind(p.board, check.to), kind(next.board, take.from)];
+  const bait = kind(pos.board, move.from);
+  // 정답보다 적거나 같게 내주면 이 말이 거짓이다
+  if (gone.reduce((n, k) => n + PIECE_POINTS[k], 0) <= PIECE_POINTS[bait])
+    return "";
+  const gave = kindsText(gone);
+  return ` 백 ${subj(named(next.board, take.from))} 그 퀸을 잡아도(${moveToSan(next, take)}) 흑 ${subj(named(taken.board, back.from))} 되잡아(${moveToSan(taken, back)}), 백은 ${obj(gave)} 주고 퀸을 얻어요. ${KIND_NAMES[bait]}만 주는 정답보다 많이 내줘요.`;
+}
+
+/** 끌어들이기: 다른 체크로는 왜 안 되는지(`otherLures`)를 체크마다 한 줄로. 주된 수순이 나이트로 킹·퀸을 함께 노릴 때만 말한다 */
+function otherLuresText(pos: Position, move: Move, line: MainLine): string[] {
+  const after = applyMove(pos, move);
+  const taken = sanToMove(after, line[0]);
+  const next = taken && applyMove(after, taken);
+  const fork = next && sanToMove(next, line[1]);
+  if (
+    !fork ||
+    !royalForks(next).some((m) => m.from === fork.from && m.to === fork.to)
+  )
+    return [];
+  const lines = otherLures(pos, move).flatMap(({ check, reply }) => {
+    if (!reply) return [];
+    const p = applyMove(pos, check);
+    const san = moveToSan(p, reply);
+    const who = named(p.board, reply.from);
+    const at = ro(squareName(reply.to));
+    const does =
+      reply.to === check.to
+        ? `흑 ${subj(who)} 그 ${obj(KIND_NAMES[(p.board[check.to] as string)[1] as Kind])} 잡아요(${san}).`
+        : p.board[reply.from] === "bK"
+          ? `흑 ${subj(who)} ${at} 피해요(${san}).`
+          : `흑 ${subj(who)} ${at} 가서 막아요(${san}).`;
+    return [
+      `백 ${obj(named(pos.board, check.from))} ${ro(squareName(check.to))} 옮겨 체크하면(${moveToSan(pos, check)}), ${does} 그러면 백 나이트가 한 수로 킹과 퀸을 함께 노릴 수 없어요.${lureCost(pos, move, check, reply)}`,
+    ];
+  });
+  return lines.map((t, i) =>
+    i === 0 ? `체크한다고 모두 끌어들이기가 되지는 않아요. ${t}` : t,
+  );
 }
 
 /**
@@ -1537,7 +1674,8 @@ export function explainTactic(
     tactic === "decoy" && !then && lineTrade ? lureWin(pos, move, line) : null;
   const winText =
     win && lineTrade
-      ? ` 킹이 체크를 받아 흑은 체크부터 풀어야 해서, 그다음 백 ${subj(named(win.board, win.by))} 흑 ${obj(named(win.board, win.target))} 잡아요. ${sumText({ gave: lineTrade.gave, got: [...lineTrade.got, win.kind] })}`
+      ? // 폰을 잡으며 노리는 수는 주된 수순 줄이 잡기만 말하므로 무엇을 함께 노리는지 여기서 잇는다
+        `${lineTrade.got.length > 0 ? ` 그러면서 흑 ${obj(`${named(win.board, win.board.indexOf("bK"))}·${named(win.board, win.target)}`)} 함께 노려요(포크).` : ""} 킹이 체크를 받아 흑은 체크부터 풀어야 해서, 그다음 백 ${subj(named(win.board, win.by))} 흑 ${obj(named(win.board, win.target))} 잡아요. ${sumText({ gave: lineTrade.gave, got: [...lineTrade.got, win.kind] })}`
       : "";
   const sum = winText || (sumLine ? ` ${sumLine}` : "");
   // 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃는다(`guard`): 왜 흑이 잡지 않는지
@@ -1550,6 +1688,7 @@ export function explainTactic(
   const guard = guardSteps
     ? ` ${sideOf(guardSteps[0] as Step)} ${subj(pieceOf(guardSteps[0] as Step))} 백 ${obj(targetOf(guardSteps[0] as Step))} 잡으면(${guardSteps[0]?.san}) 백 ${subj(pieceOf(guardSteps[1] as Step))} 되잡아(${guardSteps[1]?.san}) 흑이 더 잃어요.`
     : "";
+  const only = tactic === "decoy" ? onlyWhy(after) : null;
   const others = more?.others
     ? ((tactic === "decoy" ? refuseText(after, move, more) : null) ??
       othersText(pos, move, line, more))
@@ -1561,10 +1700,11 @@ export function explainTactic(
     // 센 것으로 읽혔다(2026-12-14 #683 리뷰, overload-4)
     then
       ? `${example} ${then}`
-      : `${example}${sum}${guard}${last ? alsoText(last) : ""}`,
+      : `${only ? `${only} ` : ""}${example}${sum}${guard}${last && !win ? alsoText(last) : ""}`,
     ...(retake ? [retake] : []),
     ...(others ? [others] : []),
     ...(tactic === "overload" ? otherFirstText(pos, move) : []),
+    ...(tactic === "decoy" ? otherLuresText(pos, move, line) : []),
   ];
 }
 
