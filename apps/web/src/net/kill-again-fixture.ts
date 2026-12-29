@@ -23,11 +23,19 @@ import { holdsFromHost } from "./unopened-round-fixture";
 export const BOT_CARD = "S2" as Card;
 
 /**
- * 참가자의 첫 카드를 죽이겠다고 물었던 방장이 돌아왔다. `away`면 참가자는 아직 새 방장과 이어지지 않았다. `died`면 방장이 답을
- * 받아 참가자가 죽은 것까지 참가자가 봤다
+ * 참가자의 첫 카드를 죽이겠다고 물었던 방장이 돌아왔다. `away`면 참가자는 아직 새 방장과 이어지지 않았다. `killed`를 주면
+ * 그 카드들을 차례로 물어 참가자가 결과까지 본 뒤에 돌아왔다
  */
-export async function asksAgain({ away = false, died = false } = {}) {
-  const rules = presetRules("standard6");
+export async function asksAgain({
+  away = false,
+  preset = "standard6",
+  killed,
+}: {
+  away?: boolean;
+  preset?: "standard6" | "standard7";
+  killed?: (hand: Card[]) => Card[];
+} = {}) {
+  const rules = presetRules(preset);
   const store = memoryHostStore();
   const tab = reloadTab(store);
   const room = await setup(rules, 1, tab.store);
@@ -46,15 +54,26 @@ export async function asksAgain({ away = false, died = false } = {}) {
   let back = false;
   const answers = holdsFromHost(
     guest as never,
-    ({ k }) => k === "answer" && !back && !died,
+    ({ k }) => k === "answer" && !back && !killed,
   );
   const hand = guest.match?.current().hand as Card[];
   const kill = (host: HostRoom, card: Card | undefined) =>
     host.match?.submit({ type: "kill", card } as never);
-  kill(room.host as never, hand[0]);
-  await until(() =>
-    died ? guest.match?.current().phase !== "kill" : answers.count() === 1,
-  );
+  /** 죽이고, 참가자가 그 결과를 볼 때까지 기다린다 */
+  const killSeen = async (host: HostRoom, card: Card) => {
+    expect(kill(host, card)).toEqual({ ok: true });
+    await until(
+      () =>
+        guest.match?.current().killFailed.includes(card) === true &&
+        host.match?.current().decision !== null,
+    );
+  };
+  if (killed)
+    for (const card of killed(hand)) await killSeen(room.host as never, card);
+  else {
+    kill(room.host as never, hand[0]);
+    await until(() => answers.count() === 1);
+  }
 
   if (away) room.net.disconnect("g0", "none");
   const host = await hostReloader({
@@ -73,6 +92,7 @@ export async function asksAgain({ away = false, died = false } = {}) {
     host,
     hand,
     kill: (card: Card | undefined) => kill(host as never, card),
+    killSeen: (card: Card) => killSeen(host as never, card),
     guestJoins: () => room.net.reconnect("g0"),
     /** 참가자가 새로고침해 돌아온다 */
     reloadGuest: () =>

@@ -448,9 +448,9 @@ export class FairCoordinator {
     this.updateBusy();
   }
 
-  /** 이 판에서 이미 죽은 것을 본 사람이 `players`에 아직 있나 */
-  hasDeadAmong(players: readonly number[]): boolean {
-    return players.some((seat) => this.dead.includes(seat));
+  /** 이 판의 카드를 다시 섞기 시작했나. 7마는 둘째를 죽인 뒤에 섞는다 */
+  get reshuffled(): boolean {
+    return this.pool !== null;
   }
 
   /** 다시 섞을 자리: 바닥 카드, 죽은 순서대로 그 사람 자리(엔진의 덱 순서와 같다) */
