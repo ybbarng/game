@@ -129,6 +129,8 @@ export function siteScope(path: string, all = false): boolean {
 export interface SiteCheck {
   checked: number;
   changed: string[];
+  /** 목록에는 있는데 사이트가 없다고 답한 파일(404·410) */
+  missing: string[];
   /** 받지 못한 파일(이유 포함) */
   failed: string[];
 }
@@ -147,7 +149,12 @@ export async function checkSiteFiles(
   const paths = Object.keys(hashes.files).filter((p) =>
     siteScope(p, options.all),
   );
-  const result: SiteCheck = { checked: 0, changed: [], failed: [] };
+  const result: SiteCheck = {
+    checked: 0,
+    changed: [],
+    missing: [],
+    failed: [],
+  };
   let next = 0;
   let done = 0;
   const worker = async () => {
@@ -157,7 +164,8 @@ export async function checkSiteFiles(
         const res = await f(`${site}/${encodePath(path)}`, {
           cache: "no-store",
         });
-        if (!res.ok) result.failed.push(`${path}(${res.status})`);
+        if (res.status === 404 || res.status === 410) result.missing.push(path);
+        else if (!res.ok) result.failed.push(`${path}(${res.status})`);
         else {
           const hash = sha256Hex(new Uint8Array(await res.arrayBuffer()));
           result.checked++;
@@ -173,6 +181,7 @@ export async function checkSiteFiles(
   };
   await Promise.all(Array.from({ length: 6 }, worker));
   result.changed.sort(byBytes);
+  result.missing.sort(byBytes);
   result.failed.sort(byBytes);
   return result;
 }

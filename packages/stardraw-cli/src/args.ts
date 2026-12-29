@@ -84,7 +84,7 @@ export const USAGE = `stardraw-verify — 하늘의 별 따기 독립 검사기
       --no-download            사이트에서 파일을 받지 않음(--build 비교만)
       --json                   결과를 JSON으로
 
-끝 상태: 0 모두 통과(건너뜀 포함), 1 어긋남, 2 사용법·네트워크 오류`;
+끝 상태: 0 모두 통과(건너뜀 포함), 1 어긋남, 2 사용법 오류이거나 다 받지 못해 검사하지 못함`;
 
 export function parseArgs(argv: readonly string[]): Command {
   const args = [...argv];

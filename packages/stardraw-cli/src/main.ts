@@ -46,17 +46,50 @@ export interface Io {
   env: Readonly<Record<string, string | undefined>>;
 }
 
-/** 30초 안에 응답이 없으면 끊는다(멈춘 연결에 매달리지 않게). 부르는 쪽이 더 짧게 정했으면 그때 끊는다 */
-export const timedFetch: typeof fetch = (input, init) => {
-  const limit = AbortSignal.timeout(30_000);
-  return fetch(input, {
-    ...init,
-    signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit,
-  });
-};
+/** 받기 요청 하나를 보내는 최대 횟수 */
+const ATTEMPTS = 3;
+
+/**
+ * 30초 안에 다 받지 못하면 끊고(멈춘 연결에 매달리지 않게) 1초, 2초 쉬었다 다시 받는다. 장부 파일은 하나만 받지 못해도 검사를
+ * 할 수 없어, 잠깐 멈춘 파일 하나 때문에 통째로 그만두지 않게 한다. 끊는 때를 부르는 쪽이 정한 요청(`signal`)과 보내는
+ * 요청(POST)은 한 번만 한다
+ */
+export function steadyFetch(
+  fetchFn: typeof fetch,
+  pause = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms)),
+): typeof fetch {
+  return async (input, init) => {
+    const limit = () => AbortSignal.timeout(30_000);
+    if (init?.signal)
+      return fetchFn(input, {
+        ...init,
+        signal: AbortSignal.any([init.signal, limit()]),
+      });
+    const request = input instanceof Request ? input : null;
+    const method = init?.method ?? request?.method ?? "GET";
+    const attempts = method === "GET" ? ATTEMPTS : 1;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetchFn(input, { ...init, signal: limit() });
+        // 머리글만 오고 본문이 멈추는 것도 여기서 다시 받게 본문까지 받아 둔다
+        return res.body ? new Response(await res.arrayBuffer(), res) : res;
+      } catch (err) {
+        if (attempt < attempts) {
+          await pause(attempt * 1000);
+          continue;
+        }
+        const why = err instanceof Error ? err.message : String(err);
+        throw new Error(`${request?.url ?? input} 주소에서 받지 못함(${why})`, {
+          cause: err,
+        });
+      }
+    }
+  };
+}
 
 const DEFAULT_IO: Io = {
-  fetch: timedFetch,
+  fetch: steadyFetch(fetch),
   print: (text) => console.log(text),
   error: (text) => console.error(text),
   progress: process.stderr.isTTY
@@ -130,11 +163,13 @@ async function runLedger(
       ...(io.env.GITHUB_TOKEN ? { token: io.env.GITHUB_TOKEN } : {}),
     },
   });
+  // 대조할 장부를 받지 못한 것은 어긋남이 아니라 검사를 다 하지 못한 것이다
+  const unread = compared !== null && "error" in compared;
+  const differs = compared !== null && !unread && !sameLedgers(compared);
   const failed =
     result.items.some((i) => i.status === "fail") ||
     findings.some((f) => !f.finding.found || !f.finding.included) ||
-    (compared !== null &&
-      ("error" in compared || compared.differences.length > 0));
+    differs;
   if (cmd.json) {
     const { ledger: _, ...rest } = result;
     io.print(
@@ -159,7 +194,7 @@ async function runLedger(
                 }
               : { query, found: false, reason: finding.reason },
           ),
-          ok: !failed,
+          ok: !failed && !unread,
         },
         null,
         2,
@@ -172,9 +207,10 @@ async function runLedger(
         result,
         findings,
         sourceNotes(pending, compared),
+        differs ? "differs" : unread ? "unread" : null,
       ),
     );
-  return failed ? 1 : 0;
+  return failed ? 1 : unread ? 2 : 0;
 }
 
 /** 서버는 닫았지만 원천(앵커 저장소)에 아직 없는 회차. 서버에 닿지 못하면 error */
@@ -194,6 +230,8 @@ async function pendingRounds(
     });
     if (!res.ok) throw new Error(fetchFailure("head.json", res.status));
     const { rounds } = (await res.json()) as { rounds: number };
+    if (!Number.isSafeInteger(rounds) || rounds < 0)
+      throw new Error("head.json의 모양이 맞지 않습니다");
     return { server: rounds, source: have, from: have + 1, to: rounds };
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
@@ -205,38 +243,53 @@ type Compared =
   | { other: string; rounds: number; differences: string[] }
   | { other: string; error: string };
 
+const sameLedgers = (compared: Compared) =>
+  "differences" in compared && compared.differences.length === 0;
+
 async function compareSources(
   cmd: Extract<Command, { kind: "ledger" }>,
   source: ResolvedSource,
   ledger: PublicLedger,
   io: Io,
 ): Promise<Compared> {
-  const otherSource =
-    source.kind === "server"
-      ? await resolveSource(
-          { kind: "github" },
-          cmd.base,
-          cmd.anchorRepo,
-          io.fetch,
-        ).catch((err: unknown) => err as Error)
-      : await resolveSource(
-          { kind: "server" },
-          cmd.base,
-          cmd.anchorRepo,
-          io.fetch,
-        );
-  if (otherSource instanceof Error)
-    return { other: "앵커 저장소", error: otherSource.message };
+  const kind = source.kind === "server" ? "github" : "server";
+  let label = kind === "github" ? "앵커 저장소" : cmd.base;
   try {
+    const otherSource = await resolveSource(
+      { kind },
+      cmd.base,
+      cmd.anchorRepo,
+      io.fetch,
+    );
+    label = otherSource.label;
     const other = await loadPublicLedger(otherSource.base, otherSource.fetch);
+    let [server, anchor] =
+      kind === "server" ? [other, ledger] : [ledger, other];
+    let differences = compareLedgers(server, anchor);
+    const short = () => server.records.length < anchor.records.length;
+    // 서버를 먼저 받았으면 그 뒤에 닫힌 회차가 앵커에 올랐을 수 있다. 서버의 장부를 다시 받아 끝까지 견준다
+    if (kind === "github" && short() && differences.length === 0) {
+      label = source.label;
+      server = await loadPublicLedger(source.base, source.fetch);
+      label = otherSource.label;
+      differences = compareLedgers(server, anchor);
+    }
+    // 회차는 서버가 닫은 뒤에 앵커에 오르니 서버가 더 짧을 수 없다
+    if (short())
+      differences.push(
+        `서버의 장부가 앵커 사본보다 짧습니다(서버 ${server.records.length}회차, 앵커 ${anchor.records.length}회차)`,
+      );
     return {
-      other: otherSource.label,
-      rounds: Math.min(ledger.records.length, other.records.length),
-      differences: compareLedgers(ledger, other),
+      other: label,
+      rounds: Math.min(server.records.length, anchor.records.length),
+      differences,
     };
   } catch (err) {
+    // 받기는 했는데 읽을 수 없는 파일은 어긋난 것이다
+    if (err instanceof MalformedLedgerFile)
+      return { other: label, rounds: 0, differences: [err.message] };
     return {
-      other: otherSource.label,
+      other: label,
       error: err instanceof Error ? err.message : String(err),
     };
   }
@@ -255,11 +308,15 @@ function sourceNotes(
     out.push(
       `아직 앵커에 오르지 않은 회차: ${pending.from === pending.to ? pending.from : `${pending.from}~${pending.to}`}(서버는 ${pending.server}회차까지 닫음. 앵커는 회차가 닫힌 뒤 오르고, raw 주소는 약 5분 캐시됩니다)`,
     );
+  else if (pending && pending.server < pending.source)
+    out.push(
+      `주의    서버의 장부가 앵커 사본보다 짧습니다(서버 ${pending.server}회차, 앵커 ${pending.source}회차)`,
+    );
   else if (pending)
     out.push(`서버가 닫은 ${pending.server}회차까지 모두 앵커에 있습니다`);
   if (compared && "error" in compared)
     out.push(
-      `실패    두 원천 대조: ${obj(compared.other)} 받지 못했습니다(${compared.error})`,
+      `못 함   두 원천 대조: ${obj(compared.other)} 받지 못했습니다(${compared.error})`,
     );
   else if (compared && compared.differences.length === 0)
     out.push(
@@ -314,9 +371,15 @@ async function runSite(
     (build.changed.length === 0 &&
       build.missing.length === 0 &&
       build.extra.length === 0);
-  const siteOk =
-    !site || (site.changed.length === 0 && site.failed.length === 0);
-  const ok = selfOk && buildOk && siteOk;
+  // 제대로 만든 목록에는 비교할 파일이 늘 있다
+  const comparable = Object.keys(inScope(hashes.files)).length;
+  // 목록에 있는 파일을 사이트가 없다고 답하면 어긋난 것이고, 받지 못했으면 비교하지 못한 것이다
+  const siteDiffers =
+    site !== undefined && site.changed.length + site.missing.length > 0;
+  const differs = !selfOk || comparable === 0 || !buildOk || siteDiffers;
+  const unread = (site?.failed.length ?? 0) > 0;
+  const ok = !differs && !unread;
+  const code = differs ? 1 : unread ? 2 : 0;
   if (cmd.json) {
     io.print(
       JSON.stringify(
@@ -327,6 +390,7 @@ async function runSite(
           env: hashes.env,
           digest: hashes.digest,
           files: Object.keys(hashes.files).length,
+          comparable,
           digestOk: selfOk,
           build,
           site,
@@ -336,7 +400,7 @@ async function runSite(
         2,
       ),
     );
-    return ok ? 0 : 1;
+    return code;
   }
   const out: string[] = [];
   out.push(`하늘의 별 따기 화면 코드 해시 비교 · ${source}`);
@@ -353,6 +417,8 @@ async function runSite(
   out.push(
     `${selfOk ? "통과  " : "실패  "}  목록의 digest ${hashes.digest}${selfOk ? "" : " — 파일 목록으로 다시 계산한 값과 다릅니다"}`,
   );
+  if (comparable === 0)
+    out.push("실패    해시 목록에 비교할 파일이 하나도 없습니다");
   if (build) {
     out.push(
       `${buildOk ? "통과  " : "실패  "}  내 빌드(${cmd.build}): 같은 파일 ${build.same}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
@@ -365,9 +431,10 @@ async function runSite(
   }
   if (site) {
     out.push(
-      `${siteOk ? "통과  " : "실패  "}  사이트(${cmd.site})에서 받은 파일 ${site.checked}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
+      `${siteDiffers ? "실패  " : unread ? "못 함 " : "통과  "}  사이트(${cmd.site})에서 받은 파일 ${site.checked}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
     );
     for (const p of list(site.changed)) out.push(`        다름: ${p}`);
+    for (const p of list(site.missing)) out.push(`        사이트에 없음: ${p}`);
     for (const p of list(site.failed)) out.push(`        받지 못함: ${p}`);
   }
   out.push(
@@ -377,10 +444,12 @@ async function runSite(
         : build
           ? "결과: 내 빌드가 목록과 같습니다"
           : "결과: 사이트 파일이 목록과 같습니다. 목록이 그 커밋에서 나온 것인지는 --build로 직접 빌드해 확인하세요"
-      : "결과: 어긋나는 파일이 있습니다",
+      : differs
+        ? "결과: 어긋나는 파일이 있습니다"
+        : "결과: 받지 못한 파일이 있어 모두 비교하지 못했습니다",
   );
   io.print(out.join("\n"));
-  return ok ? 0 : 1;
+  return code;
 }
 
 /** 봉인 파일을 나오는 대로 받아 둔다(docs/36 11-20). --once가 아니면 끌 때까지 */
