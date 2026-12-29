@@ -59,13 +59,14 @@ export async function asksAgain({
   const hand = guest.match?.current().hand as Card[];
   const kill = (host: HostRoom, card: Card | undefined) =>
     host.match?.submit({ type: "kill", card } as never);
-  /** 죽이고, 참가자가 그 결과를 볼 때까지 기다린다 */
+  /** 죽이고, 둘 다 그 결과를 볼 때까지 기다린다. 방장이 막 돌아왔으면 참가자 화면은 아직 돌아가기 전 것일 수 있다 */
   const killSeen = async (host: HostRoom, card: Card) => {
     expect(kill(host, card)).toEqual({ ok: true });
     await until(
       () =>
-        guest.match?.current().killFailed.includes(card) === true &&
-        host.match?.current().decision !== null,
+        [host, guest].every((r) =>
+          r.match?.current().killFailed.includes(card),
+        ) && host.match?.current().decision !== null,
     );
   };
   if (killed)

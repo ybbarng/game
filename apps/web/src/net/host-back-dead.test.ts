@@ -30,5 +30,6 @@ it.each([
     await room.killSeen("S4" as Card);
     expect(room.guest.match?.current().dead).toHaveLength(2);
     expect(found).toEqual([]);
+    expect(await room.verdict()).toEqual([{ ok: true }]);
   },
 );
