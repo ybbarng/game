@@ -901,7 +901,8 @@ export type MainLine =
  *   해설이 말하지 않으면 셈이 모자랐다(skewer-6 Kxg8 뒤 c7·c8=Q, 2026-12-14 독자 점검)
  * - others: 흑의 가장 좋은 받기가 하나뿐이고 그 받기가 더 비싼 기물을 내주는 잡기이거나 그 뒤 흑이 기물을 되찾을 때(`regain`),
  *   다른 받기마다 백의 가장 좋은 수("#"은 백이 메이트할 수 있음). 해설이 받기마다 흑이 무엇을 잃는지 말한다. 되찾는 받기는 왜
- *   그 받기인지 다른 받기와 견주어야 보인다(skewer-1 Kd7은 e8을 되잡을 수 있고, Kc7은 못 되잡고 Ke7은 메이트당함)
+ *   그 받기인지 다른 받기와 견주어야 보인다(skewer-1 Kd7은 e8을 되잡을 수 있고, Kc7은 못 되잡고 Ke7은 메이트당함). 끌어들이기는
+ *   흑이 내준 기물을 잡지 않으면 어떻게 되는지가 전술의 한 부분이라 늘 든다
  * - retake: 흑이 정답 칸을 되잡지 않는 받기가 하나뿐인 가장 좋은 받기일 때, 되잡으면 어떻게 되는지(되잡기, 백·흑·백의 가장 좋은 수).
  *   기물 점수로 세면 되잡기가 나아 보여, 까닭 없이 「되잡으면 더 잃어요」만으로는 반대로 읽혔다(overload-4 Rxd5 Qxb7+ Kh6 Qxd5)
  * - guard: 주된 수순 끝에 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃을 때(탐색 값이 더 나쁨), 흑의 그 잡기와 백의 되잡기.
@@ -1057,6 +1058,45 @@ export function tradeOf(
     cur = take(cur, m);
   }
   return { gave, got };
+}
+
+/**
+ * 끌어들이기 주된 수순(흑 받기, 백의 노리는 수) 뒤 백이 얻는 기물: 노리는 수가 체크라 흑이 체크부터 풀어야 하고, 흑이 어떻게 풀어도
+ * 그 백 기물이 함께 노린 흑 기물 하나를 잡을 수 있으면 두 기물의 칸. 아니면 null
+ */
+export function lureWin(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+): { by: number; target: number; kind: Kind; board: Board } | null {
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]);
+  if (reply?.to !== move.to) return null;
+  const next = applyMove(after, reply);
+  const follow = sanToMove(next, line[1]);
+  if (!follow) return null;
+  const n2 = applyMove(next, follow);
+  if (!inCheck(n2.board, "b")) return null;
+  const replies = legalMoves(n2);
+  const target = lureTargets(next, follow, move.to).find(
+    (t) =>
+      n2.board[t]?.[0] === "b" &&
+      n2.board[t] !== "bK" &&
+      replies.length > 0 &&
+      replies.every((r) =>
+        legalMoves(applyMove(n2, r)).some(
+          (w) => w.from === follow.to && w.to === t,
+        ),
+      ),
+  );
+  return target === undefined
+    ? null
+    : {
+        by: follow.to,
+        target,
+        kind: (n2.board[target] as string)[1] as Kind,
+        board: n2.board,
+      };
 }
 
 const COUNT_WORDS = ["", "", "둘", "셋", "넷"];
@@ -1369,6 +1409,240 @@ function othersText(
 }
 
 /**
+ * 끌어들이기에서 흑이 내준 기물을 잡지 않으면 모두 메이트일 때, 받기마다 백이 메이트하는 수: 「흑이 잡지 않고 킹(g8)을 h7로
+ * 옮기면(Kh7), 백 나이트(d7)가 f8로 가서(Nf8#) 메이트예요」. 메이트가 아닌 받기가 있으면 null(`othersText`가 말한다).
+ * 「메이트할 수 있어요」만으로는 어떤 수인지 남았다(2026-12-27 독자 점검)
+ */
+function refuseText(
+  after: Position,
+  move: Move,
+  more: LineMore,
+): string | null {
+  const said: string[] = [];
+  for (const [rs, fs] of more.others ?? []) {
+    const r = sanToMove(after, rs);
+    if (!r || fs !== "#" || after.board[r.to] !== "" || r.to === move.to)
+      return null;
+    const next = applyMove(after, r);
+    const mate = legalMoves(next).find((m) => moveToSan(next, m).endsWith("#"));
+    if (!mate) return null;
+    const san = moveToSan(next, mate);
+    const by = subj(named(next.board, mate.from));
+    const how =
+      next.board[mate.to] === ""
+        ? `${ro(squareName(mate.to))} 가서(${san})`
+        : `흑 ${obj(named(next.board, mate.to))} 잡아(${san})`;
+    // 체크를 받았으면 킹이 피하거나 다른 기물이 사이를 막는다(2026-12-27 HQ 리뷰: 막는 수도 「옮기면」이라고만 했다)
+    const to = ro(squareName(r.to));
+    const does = !inCheck(after.board, "b")
+      ? `${to} 옮기면`
+      : after.board[r.from] === "bK"
+        ? `${to} 피하면`
+        : `${to} 옮겨 체크를 막으면`;
+    said.push(
+      `${after.board[r.from] === "bK" ? subj(named(after.board, r.from)) : obj(named(after.board, r.from))} ${does}(${moveToSan(after, r)}), 백 ${by} ${how} 메이트예요. ${mateWhy(applyMove(next, mate).board)}`,
+    );
+  }
+  return said.length > 0 ? `흑이 잡지 않고 ${said.join(" ")}` : null;
+}
+
+/**
+ * 끌어들이기에서 왜 그 칸인가: 「퀸이 a2에 있으면 킹만 노리지만, e2로 끌려와 있으면 퀸까지 함께 노려요」. 주된 수순의 포크 기물이
+ * 끌려온 기물의 처음 칸을 노리지 않고 다른 흑 기물 하나만 노릴 때만 말한다(아니면 null). 실제 대국에서 언제 떠올릴지가 이
+ * 문장에 있다(2026-12-27 HQ 리뷰)
+ */
+export function lureWhy(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+): string | null {
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]);
+  if (reply?.to !== move.to) return null;
+  const next = applyMove(after, reply);
+  const f = sanToMove(next, line[1]);
+  if (!f) return null;
+  const others = lureTargets(next, f, move.to).filter((t) => t !== move.to);
+  const other = others[0];
+  if (others.length !== 1 || other === undefined) return null;
+  const forked = applyMove(next, f).board;
+  const hits = attacksFrom(forked, f.to);
+  if (!hits.includes(move.to) || !hits.includes(other)) return null;
+  // 흑이 잡지 않은 판에서 같은 칸에 선 포크 기물이 노리는 곳
+  const stay = [...after.board];
+  stay[f.to] = stay[f.from] ?? "";
+  stay[f.from] = "";
+  const before = attacksFrom(stay, f.to);
+  if (before.includes(reply.from) || !before.includes(other)) return null;
+  const name = (cell: string | undefined) =>
+    KIND_NAMES[(cell?.[1] ?? "K") as Kind];
+  const fork = name(forked[f.to]);
+  const one = name(forked[other]);
+  const pulled = name(after.board[reply.from]);
+  // 아직 그 칸에 없는 나이트를 있는 것처럼 말하지 않는다(2026-12-30 독자 점검: 판에서 c6의 나이트를 찾았다)
+  return `백 ${subj(fork)} ${ro(squareName(f.to))} 가면 ${obj(one)} 노려요. ${subj(pulled)} ${squareName(reply.from)}에 있으면 ${one}만 노리지만, ${ro(squareName(move.to))} 끌려와 있으면 ${pulled}까지 함께 노려요.`;
+}
+
+/**
+ * 메이트한 판에서 흑 킹이 왜 못 벗어나는지: 킹 바로 옆에 백 기물이 있으면 무엇이 지키는지, 옆에 빈칸이 있으면 백이 모두 노린다고.
+ * 「킹이 옆의 룩을 잡으면 되지 않나?」(2026-12-30 독자 점검)와 「다른 칸으로 피하면 되지 않나?」(HQ 리뷰)가 남았다
+ */
+export function mateWhy(board: Board): string {
+  const king = board.indexOf("bK");
+  const near = attacksFrom(board, king);
+  const free = near.some((t) => board[t] === "");
+  const held = near
+    .filter((t) => board[t]?.[0] === "w")
+    .map((t) => {
+      const guards = board.flatMap((c, at) =>
+        c[0] === "w" && attacksFrom(board, at).includes(t)
+          ? [named(board, at)]
+          : [],
+      );
+      return `백 ${topic(named(board, t))} 백 ${subj(guards.join("·"))}`;
+    });
+  if (held.length === 0)
+    return free
+      ? `흑 킹(${squareName(king)}) 옆의 빈칸은 모두 백이 노려요.`
+      : `흑 킹(${squareName(king)}) 옆에는 빈칸이 없어요.`;
+  return free
+    ? `흑 킹 옆의 ${held.join(" 지키고, ")} 지키고, 빈칸도 모두 백이 노려서 킹이 갈 곳이 없어요.`
+    : `흑 킹 옆의 ${held.join(" 지키고, ")} 지켜서 킹이 잡을 수 없어요.`;
+}
+
+/** 끌어들이기에서 흑의 받기가 내준 기물을 잡는 수 하나뿐인 까닭(2026-12-30 독자 점검). 받기가 여럿이면 null */
+function onlyWhy(after: Position): string | null {
+  const king = after.board.indexOf("bK");
+  return legalMoves(after).length === 1 &&
+    attacksFrom(after.board, king).some((t) => after.board[t] === "")
+    ? `흑 킹(${squareName(king)}) 옆의 빈칸은 모두 백이 노리고, 체크를 막을 길도 없어요.`
+    : null;
+}
+
+/** 백 나이트가 한 수로 흑 킹과 퀸을 함께 노리는 수들 */
+export const royalForks = (pos: Position): Move[] =>
+  legalMoves(pos).filter((m) => {
+    if (pos.board[m.from] !== "wN") return false;
+    const { board } = applyMove(pos, m);
+    const hits = attacksFrom(board, m.to).map((t) => board[t]);
+    return hits.includes("bK") && hits.includes("bQ");
+  });
+
+/**
+ * 끌어들이기에서 정답 말고 빈칸으로 가며 체크하는 수(나이트는 뺀다)마다, 그 뒤 나이트로 킹과 퀸을 함께 노릴 수 없고 백이 바로
+ * 메이트하지도 못하는 흑의 받기 하나. 체크한 기물을 잡는 받기를 먼저, 그다음 백이 잡아 얻는 것이 적은 받기를 고른다. 그런 받기가 없는
+ * 체크가 있으면 `reply`가 null이다(까닭을 말하지 못한다)
+ */
+export function otherLures(
+  pos: Position,
+  move: Move,
+): { check: Move; reply: Move | null }[] {
+  return legalMoves(pos)
+    .filter(
+      (m) =>
+        (m.from !== move.from || m.to !== move.to) &&
+        pos.board[m.from] !== "wN" &&
+        pos.board[m.to] === "" &&
+        inCheck(applyMove(pos, m).board, "b"),
+    )
+    .map((check) => {
+      const after = applyMove(pos, check);
+      const rows = legalMoves(after).flatMap((reply) => {
+        const next = applyMove(after, reply);
+        const whites = legalMoves(next);
+        if (
+          royalForks(next).length > 0 ||
+          whites.some((w) => moveToSan(next, w).endsWith("#"))
+        )
+          return [];
+        const gain = Math.max(
+          0,
+          ...whites
+            .filter((w) => next.board[w.to] !== "")
+            .map((w) => see(next.board, w)),
+        );
+        return [{ reply, takes: reply.to === check.to, gain }];
+      });
+      rows.sort((a, b) => Number(b.takes) - Number(a.takes) || a.gain - b.gain);
+      return { check, reply: rows[0]?.reply ?? null };
+    });
+}
+
+/**
+ * 다른 체크 뒤에도 백이 퀸을 잡을 수 있으면, 그때 백이 무엇을 내주게 되는지: 「백 룩(b5)이 그 퀸을 잡아도(Rxb7) 흑 킹(a8)이
+ * 되잡아(Kxb7), 정답보다 비숍을 하나 더 내줘요」. 말하지 않으면 「이래도 퀸을 얻는데 왜 오답인가」가
+ * 남는다(2026-12-30 독자 점검). 잡을 수 없으면 빈 글
+ */
+function lureCost(pos: Position, move: Move, check: Move, reply: Move) {
+  const p = applyMove(pos, check);
+  const next = applyMove(p, reply);
+  const queen = next.board.indexOf("bQ");
+  const take = legalMoves(next).find((m) => m.to === queen);
+  if (!take || queen !== check.to) return "";
+  const taken = applyMove(next, take);
+  const back = legalMoves(taken).find((m) => m.to === queen);
+  if (!back) return "";
+  const kind = (b: Board, at: number) => (b[at] as string)[1] as Kind;
+  const gone = [kind(p.board, check.to), kind(next.board, take.from)];
+  const bait = kind(pos.board, move.from);
+  // 정답보다 적거나 같게 내주면 이 말이 거짓이다
+  if (gone.reduce((n, k) => n + PIECE_POINTS[k], 0) <= PIECE_POINTS[bait])
+    return "";
+  // 정답이 내주는 기물 말고 하나만 더 내주면 그것만 짚는다
+  const at = gone.indexOf(bait);
+  const more =
+    at >= 0
+      ? `정답보다 ${obj(KIND_NAMES[gone[1 - at] as Kind])} 하나 더 내줘요.`
+      : `백은 ${obj(kindsText(gone))} 주고 퀸을 얻어요. ${KIND_NAMES[bait]}만 주는 정답보다 많이 내줘요.`;
+  return ` 백 ${subj(named(next.board, take.from))} 그 퀸을 잡아도(${moveToSan(next, take)}) 흑 ${subj(named(taken.board, back.from))} 되잡아(${moveToSan(taken, back)}), ${more}`;
+}
+
+/** 끌어들이기: 다른 체크로는 왜 안 되는지(`otherLures`)를 체크마다 한 줄로. 주된 수순이 나이트로 킹·퀸을 함께 노릴 때만 말한다 */
+function otherLuresText(pos: Position, move: Move, line: MainLine): string[] {
+  const after = applyMove(pos, move);
+  const taken = sanToMove(after, line[0]);
+  const next = taken && applyMove(after, taken);
+  const fork = next && sanToMove(next, line[1]);
+  if (
+    !fork ||
+    !royalForks(next).some((m) => m.from === fork.from && m.to === fork.to)
+  )
+    return [];
+  const lines = otherLures(pos, move).flatMap(({ check, reply }) => {
+    if (!reply) return [];
+    const p = applyMove(pos, check);
+    const san = moveToSan(p, reply);
+    const who = named(p.board, reply.from);
+    const at = ro(squareName(reply.to));
+    const bait = obj(KIND_NAMES[(p.board[check.to] as string)[1] as Kind]);
+    // 킹도 잡을 수 있으면, 킹으로 잡는 수를 떠올린 사람에게 흑이 그렇게 받지 않는다고 말한다(킹이 잡으면 포크가 될 수 있다,
+    // 2026-12-30 HQ 리뷰)
+    const kingToo =
+      p.board[reply.from] !== "bK" &&
+      legalMoves(p).some((r) => r.to === check.to && p.board[r.from] === "bK");
+    const does =
+      reply.to === check.to
+        ? kingToo
+          ? `흑은 킹이 아니라 ${ro(who)} 그 ${bait} 잡아요(${san}).`
+          : `흑 ${subj(who)} 그 ${bait} 잡아요(${san}).`
+        : p.board[reply.from] === "bK"
+          ? `흑 ${subj(who)} ${at} 피해요(${san}).`
+          : `흑 ${subj(who)} ${at} 가서 막아요(${san}).`;
+    return [
+      {
+        said: `백 ${obj(named(pos.board, check.from))} ${ro(squareName(check.to))} 옮기면(${moveToSan(pos, check)}) ${does}`,
+        cost: lureCost(pos, move, check, reply),
+      },
+    ];
+  });
+  return lines.map(({ said, cost }, i) =>
+    i === 0
+      ? `다른 체크로는 안 돼요. ${said} 그러면 나이트로 킹과 퀸을 함께 노릴 수 없어요.${cost}`
+      : `${said} 이때도 함께 노릴 수 없어요.${cost}`,
+  );
+}
+
+/**
  * 전술을 말로 풀어 준다: 무엇이 무엇을 노리고, 흑이 왜 다 지킬 수 없나. `line`은 문제 자료에 적은 주된 수순이고, 있으면 해설
  * 마지막 줄에 그 수순을 한 줄로 더한다(`mainLineText`, 길 비우기는 비운 칸을 지나는지까지). `more`가 있으면 그 줄에 흑이 되찾는
  * 수와 주고받은 기물(`thenText`)을 잇고, 다른 받기마다 잃는 기물(`othersText`)을 한 줄 더한다
@@ -1380,8 +1654,11 @@ export function explainTactic(
   line?: MainLine,
   more?: LineMore,
 ): string[] {
+  const why = tactic === "decoy" && line ? lureWhy(pos, move, line) : null;
   const taken = !!line && moverTaken(pos, move, line, more);
-  const text = shapeText(pos, move, tactic, taken);
+  const text = shapeText(pos, move, tactic, taken, !!line, !!why).map((t, i) =>
+    i === 1 && why ? [t, why].filter(Boolean).join(" ") : t,
+  );
   const after = applyMove(pos, move);
   // 정답 칸을 흑이 되잡으면 어떻게 되는지(`retake`)는 주된 수순 다음 줄에 셈과 함께 둔다. 가장 좋은 받기를 먼저 보이고 견주게
   // 한다(2026-12-14 독자 점검 둘째: 한 문단에 이어 쓰니 두 갈래 모두 Kh6이 나와 어느 것이 받기인지 안 보였다)
@@ -1412,13 +1689,21 @@ export function explainTactic(
   // 수순은 백이 잡은 기물이 곧 얻은 것이라 세지 않는다(2026-12-14 독자 점검: 셈 문장이 문제마다 있다 없다 했다)
   // 되잡았을 때의 셈(`retake`)과 견주도록 그 문제는 주된 수순도 센다
   const lineTrade = tradeOf(pos, move, [line[0], line[1]]);
-  // 얻은 기물이 없는 수순은 셈 문장을 만들지 않는다(문제 묶음에는 아직 없다. 끌어들이기 후보 해설에서 내준 기물을 흑이 잡고 백이
-  // 끌려온 기물을 노리는 데서 수순이 끝나 「주고 을(를) 얻어요」로 깨졌다, 2026-12-16)
+  // 얻은 기물이 없는 수순은 셈 문장을 만들지 않는다(끌어들이기 해설에서 내준 기물을 흑이 잡고 백이
+  // 끌려온 기물을 노리는 데서 수순이 끝나 「주고 을(를) 얻어요」로 깨졌다, 2026-12-16. 지금은 아래 `lureWin`이 잇는다)
   const sumLine =
     !then && lineTrade && (lineTrade.gave.length > 0 || retake)
       ? sumText(lineTrade)
       : "";
-  const sum = sumLine ? ` ${sumLine}` : "";
+  // 끌어들이기의 주된 수순은 백이 노리는 데서 끝나, 무엇을 얻는지까지 잇는다(`lureWin`)
+  const win =
+    tactic === "decoy" && !then && lineTrade ? lureWin(pos, move, line) : null;
+  const winText =
+    win && lineTrade
+      ? // 폰을 잡으며 노리는 수는 주된 수순 줄이 잡기만 말하므로 무엇을 함께 노리는지 여기서 잇는다
+        `${lineTrade.got.length > 0 ? ` 그러면서 흑 ${obj(`${named(win.board, win.board.indexOf("bK"))}·${named(win.board, win.target)}`)} 함께 노려요(포크).` : ""} 흑은 체크부터 풀어야 해서, 그다음 백 ${subj(named(win.board, win.by))} 흑 ${obj(named(win.board, win.target))} 잡아요. ${sumText({ gave: lineTrade.gave, got: [...lineTrade.got, win.kind] })}`
+      : "";
+  const sum = winText || (sumLine ? ` ${sumLine}` : "");
   // 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃는다(`guard`): 왜 흑이 잡지 않는지
   const end = stepsFrom(after, [line[0], line[1]]);
   const last = end?.[1];
@@ -1429,7 +1714,11 @@ export function explainTactic(
   const guard = guardSteps
     ? ` ${sideOf(guardSteps[0] as Step)} ${subj(pieceOf(guardSteps[0] as Step))} 백 ${obj(targetOf(guardSteps[0] as Step))} 잡으면(${guardSteps[0]?.san}) 백 ${subj(pieceOf(guardSteps[1] as Step))} 되잡아(${guardSteps[1]?.san}) 흑이 더 잃어요.`
     : "";
-  const others = more?.others ? othersText(pos, move, line, more) : null;
+  const only = tactic === "decoy" ? onlyWhy(after) : null;
+  const others = more?.others
+    ? ((tactic === "decoy" ? refuseText(after, move, more) : null) ??
+      othersText(pos, move, line, more))
+    : null;
   return [
     ...text,
     ...besideKingText(pos, move),
@@ -1437,10 +1726,11 @@ export function explainTactic(
     // 센 것으로 읽혔다(2026-12-14 #683 리뷰, overload-4)
     then
       ? `${example} ${then}`
-      : `${example}${sum}${guard}${last ? alsoText(last) : ""}`,
+      : `${only ? `${only} ` : ""}${example}${sum}${guard}${last && !win ? alsoText(last) : ""}`,
     ...(retake ? [retake] : []),
     ...(others ? [others] : []),
     ...(tactic === "overload" ? otherFirstText(pos, move) : []),
+    ...(tactic === "decoy" ? otherLuresText(pos, move, line) : []),
   ];
 }
 
@@ -1725,13 +2015,15 @@ export function sameTarget(
 
 /**
  * 전술 모양을 말로(무엇이 무엇을 노리고 흑이 왜 다 지킬 수 없나). 주된 수순 줄은 `explainTactic`이 붙인다. `taken`은 그
- * 수순에서 정답으로 옮긴 기물이 잡히는지
+ * 수순에서 정답으로 옮긴 기물이 잡히는지. `withLine`이면 주된 수순 줄이 이어지므로, 끌어들이기에서 같은 수를 두 번 말하지 않는다
  */
 function shapeText(
   pos: Position,
   move: Move,
   tactic: Tactic,
   taken: boolean,
+  withLine: boolean,
+  lured: boolean,
 ): string[] {
   const after = applyMove(pos, move).board;
   const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
@@ -1853,9 +2145,18 @@ function shapeText(
             ? `${moveToSan(afterPos, r)} 뒤에는 ${ro(moveToSan(next, f))} 그 기물을 노려요.`
             : `${moveToSan(afterPos, r)} 뒤에 노리는 수가 없어요.`;
         });
+      // 끌려온 기물을 노리는 수는 바로 다음 주된 수순 줄이 말하므로, 여기서는 무엇이 끌려오는지만 말한다(2026-12-27 독자 점검: 어느
+      // 기물인지 없고 다음 줄과 겹쳤다). 왜 그 칸인지(`lureWhy`)를 이어 말하면 둘째 문장은 되풀이라 넣지 않는다(2026-12-30 HQ 리뷰)
+      const taker = legalMoves(afterPos).find((r) => r.to === move.to);
+      const pulled =
+        KIND_NAMES[(afterPos.board[taker?.from ?? -1]?.[1] ?? "K") as Kind];
       return [
-        `${head}: 흑이 잡을 수 있는 ${ro(at)} 내 기물을 내줘요(끌어들이기).`,
-        `흑이 ${at}에서 잡으면 그 칸에 끌려온 흑 기물을 다음 수로 노려요. ${follow.join(" ")}`,
+        `${head}: ${obj(KIND_NAMES[(pos.board[move.from]?.[1] ?? "P") as Kind])} 내주어 흑 ${obj(pulled)} 그 칸으로 불러들여요(끌어들이기).`,
+        withLine && follow.length === 1
+          ? lured
+            ? ""
+            : `흑이 ${at}에서 잡으면 흑 ${subj(pulled)} 그 칸으로 끌려와요.`
+          : `흑이 ${at}에서 잡으면 그 칸에 끌려온 흑 기물을 다음 수로 노려요. ${follow.join(" ")}`,
       ];
     }
     case "xray": {

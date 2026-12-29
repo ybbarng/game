@@ -26,7 +26,7 @@ import {
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import { lineMore } from "./tactic-gain";
-import type { LineMore, MainLine } from "./tactics";
+import type { LineMore, MainLine, Tactic } from "./tactics";
 
 /** 처음 읽는 판 수와, 의심스러울 때 다시 읽는 판 수 */
 export const DEEP_NODES = { first: 3_000_000, again: 25_000_000 } as const;
@@ -150,11 +150,13 @@ export const doubtful = (r: DeepRead) =>
 
 /**
  * 깊은 읽기로 다시 고른 문제: 늘 2천5백만 판까지 읽고, 고르는 기준(`deepProblems`)까지 지킨다. 바꾼 문제는 `puzzles.ts`에서 `no`로
- * 새 번호를 받으므로, `no`가 적힌 문제가 이것이다
+ * 새 번호를 받으므로, `no`가 적힌 문제가 이것이다. 끌어들이기는 처음 올릴 때부터 이 읽기로 골라 `no` 없이도 모두 든다
  */
 export const DEEP_SELECTED: readonly string[] = CHESS_PUZZLE_SETS.flatMap((s) =>
   s.puzzles.flatMap((p) =>
-    p.kind === "tactic" && p.no !== undefined ? [p.id] : [],
+    p.kind === "tactic" && (p.no !== undefined || p.tactic === "decoy")
+      ? [p.id]
+      : [],
   ),
 );
 
@@ -290,7 +292,7 @@ export const readText = (r: DeepRead) =>
 /** 후보를 한 번씩만 깊게 읽고 결과를 `say`로 찍는 함수(고르기 bench 둘이 함께 쓴다) */
 export function deepReader(say: (text: string) => void) {
   const reads = new Map<string, DeepRead>();
-  return (c: DeepTarget): DeepRead => {
+  return (c: DeepTarget & { tactic: Tactic }): DeepRead => {
     const was = reads.get(c.fen);
     if (was) return was;
     // 처음 읽기에서 걸리면 거기서 버리고, 지키는 후보만 해설의 백 수까지 더 깊게 읽는다
@@ -299,7 +301,12 @@ export function deepReader(say: (text: string) => void) {
     const pos = parseFen(c.fen);
     const more =
       c.more ??
-      lineMore(pos, moveOf(pos, c.solution), c.line as unknown as MainLine);
+      lineMore(
+        pos,
+        moveOf(pos, c.solution),
+        c.line as unknown as MainLine,
+        c.tactic,
+      );
     const lines = shownMoves({ ...c, more });
     for (const nodes of [DEEP_NODES.first, DEEP_NODES.again])
       if (passes(r)) r.shown = lines.map((line) => readShown(c, line, nodes));

@@ -17,6 +17,7 @@ import { explainTactic } from "./tactics";
 import {
   evenTradeHits,
   moveProblem,
+  royalCheckHits,
   worstMoveShortcut,
 } from "./tactics-ideas-suite";
 import { answerKeys, boardKeys } from "./tactics-select-suite";
@@ -44,7 +45,7 @@ const setOf = (id: string) =>
 const SHORTCUT_OVER: Record<string, string> = {
   fork: "6.67/8: 「체크가 아닌 수 빼기 → 흑 기물을 가장 적게 노리는 수 빼기 → 가장 싼 기물을 옮기는 수」(정답이 모두 체크)",
   undermining:
-    "7/8: 「잡지 않거나 가장 싼 기물을 잡는 수 빼기 → 체크가 아닌 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
+    "7.50/8: 「잡지 않거나 가장 싼 기물을 잡는 수 빼기 → 나이트가 아닌 기물을 옮기는 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수. 옮기는 기물이 나이트인지를 표에 넣기 전에는 7/8)",
   interference:
     "6/8: 「체크가 아닌 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 노려지는 칸으로 가는 수」(정답이 모두 체크)",
 };
@@ -159,6 +160,22 @@ describe("기존 전술 묶음: 수 겉모습 지름길", () => {
       const over = EVEN_TRADE_OVER[id];
       expect(guessMissesEnough(hits, problems.length), `${hits}`).toBe(!over);
       if (over) expect(`${hits.toFixed(2)}/${problems.length}`).toBe(over);
+    },
+  );
+
+  it.each(OLD_SET_IDS)(
+    "%s: 「흑 킹이나 퀸이 잡을 수 있는 칸에서 하는 체크」도, 나이트가 아닌 기물로 좁힌 것도 묶음 문제의 3분의 2 넘게 맞히지 못한다",
+    (id) => {
+      const problems = setOf(id).map((p) =>
+        moveProblem(puzzleState(p).position, solutionMove(p)),
+      );
+      const hits = royalCheckHits(problems);
+      expect(
+        [hits.any, hits.notKnight].map((h) =>
+          guessMissesEnough(h, problems.length),
+        ),
+        JSON.stringify(hits),
+      ).toEqual([true, true]);
     },
   );
 });

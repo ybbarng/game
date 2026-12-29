@@ -10,15 +10,18 @@ import {
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { guessMissesEnough } from "@/tutorial/option-shortcuts";
+import { guessMissesEnough, tableHits } from "@/tutorial/option-shortcuts";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
 import { STATIC_TACTIC_SET_IDS } from "./study-order";
 import {
+  evenTradeHits,
+  MOVE_SHORTCUTS,
   moveFacts,
   moveProblem,
   OTHER_READINGS,
+  royalCheckHits,
   STATIC_TACTICS,
   type StaticTactic,
   TACTIC_MISTAKES,
@@ -39,8 +42,6 @@ const WITH_SET = STATIC_TACTIC_SET_IDS as readonly StaticTactic[];
  * 고르기 도구(bench `tactics-select.strength.ts`)로 다시 셀 수 있다
  */
 const NO_SET: Partial<Record<StaticTactic, string>> = {
-  decoy:
-    "정답이 모두 「흑이 그 기물을 잡을 수밖에 없는 체크」라, 그 단서를 지름길 표에 넣으면(2026-12-16 HQ) 후보 104개(개념 짝 조건은 지킴)에서 넷만 골라도 4/4를 맞힌다. 헛체크도 그런 체크로 두지만 그런 판은 「모양 수가 하나뿐」·깔끔한 판 단계에서 거의 떨어지고, 헛체크가 없는 판을 버리면 25분에 후보 둘뿐이다(docs/26 6절 「끌어들이기 묶음 고르기」). 체크가 아닌 끌어들이기(뒷줄 메이트 위협, 메이트 그물 기물은 2026-12-16 HQ가 상관있는 기물로 정함)는 엔진 값 차를 지난 판 대부분에서 처음 판의 포크 체크나 다른 룩 수가 정답만큼 좋아 「하나뿐」에 걸리고, 고르기 도구를 지난 판 하나는 처음 판이 기운 판이라 쓸 수 있는 후보가 없다(docs/26 6절 「체크가 아닌 끌어들이기」)",
   battery:
     "판 약 210만 개에서 후보 1개, 모양부터 짓는 판 4만 4천 개에서도 후보 1개. 겹쳐 노려 얻을 기물은 피할 칸이 없어야 해 갇힌 기물의 틀린 생각과 겹치거나 흑 킹 앞에 묶인 기물뿐이다",
   desperado:
@@ -133,4 +134,59 @@ describe("전술 더하기 둘째 묶음: 수 겉모습 지름길", () => {
       ).toBe(true);
     },
   );
+
+  it.each(WITH_SET)(
+    "%s: 「값이 같은 기물끼리 바꾸는 잡기를 고른다」도 묶음 문제의 3분의 2 넘게 맞히지 못한다",
+    (tactic) => {
+      const problems = setOf(tactic).map((p) =>
+        moveProblem(puzzleState(p).position, solutionMove(p)),
+      );
+      const hits = evenTradeHits(problems);
+      expect(guessMissesEnough(hits, problems.length), `${hits}`).toBe(true);
+    },
+  );
+
+  // 끌어들이기 도움말만 읽고 고르는 단서 둘(2026-12-30 HQ 리뷰). 앞선 일곱 문제는 5.00/7이었다
+  it.each(WITH_SET)(
+    "%s: 「흑 킹이나 퀸이 잡을 수 있는 칸에서 하는 체크」도, 나이트가 아닌 기물로 좁힌 것도 묶음 문제의 3분의 2 넘게 맞히지 못한다",
+    (tactic) => {
+      const problems = setOf(tactic).map((p) =>
+        moveProblem(puzzleState(p).position, solutionMove(p)),
+      );
+      const hits = royalCheckHits(problems);
+      expect(
+        [hits.any, hits.notKnight].map((h) =>
+          guessMissesEnough(h, problems.length),
+        ),
+        JSON.stringify(hits),
+      ).toEqual([true, true]);
+    },
+  );
+
+  const problemAt = (fen: string, s: string) => {
+    const pos = parseFen(`${fen} w - - 0 30`);
+    const move = legalMoves(pos).find((m) => moveToSan(pos, m) === s);
+    if (!move) throw new Error(`둘 수 없는 수: ${s}`);
+    return moveProblem(pos, move);
+  };
+
+  it("킹이나 퀸이 잡을 수 있는 체크: 나이트의 체크까지 세는 단서와 빼는 단서를 가르고, 킹·퀸이 못 잡는 체크는 세지 않는다", () => {
+    // Nc7+(퀸)·b7+(킹)·Bd5+(퀸) 셋, 나이트를 빼면 둘
+    expect(
+      royalCheckHits([problemAt("k7/8/NP1q4/7p/7p/8/B3K3/8", "Bd5+")]),
+    ).toEqual({ any: 1 / 3, notKnight: 1 / 2 });
+    // Rc8+는 킹이 잡을 수 있고, Rb6+는 폰만 잡을 수 있다
+    expect(
+      royalCheckHits([problemAt("1k6/p4q2/2R5/Kp6/2N5/3P4/8/8", "Rc8+")]),
+    ).toEqual({ any: 1, notKnight: 1 });
+  });
+
+  it("표에 옮기는 기물이 나이트인지가 들어 있다: 나이트가 아닌 기물의 체크가 하나뿐인 판은 그 단서로 풀린다", () => {
+    // Rb8+ 말고 체크는 나이트의 Nd7+·Ng6+뿐이다. 비숍과 점수가 같은 나이트를 `mover`만으로는 빼지 못한다
+    const p = problemAt("5k2/8/8/1R2N3/4K3/8/8/8", "Rb8+");
+    const hits = tableHits(MOVE_SHORTCUTS, [p]);
+    expect(
+      hits.get("체크가 아닌 수 빼기 → 나이트를 옮기는 수 빼기 → 아무거나"),
+    ).toBe(1);
+  });
 });

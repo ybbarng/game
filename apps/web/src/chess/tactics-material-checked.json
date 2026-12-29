@@ -1,5 +1,5 @@
 {
-  "source": "7462cec101edf1b5",
+  "source": "1d9bfff20b598044",
   "cases": [
     {
       "id": "fork-1",
@@ -724,6 +724,69 @@
       "line": ["Bh7", "Bd4+", "every"],
       "more": { "regain": ["Qxd4", "Rxd4"] },
       "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-1",
+      "fen": "3b4/4q3/Kn6/5B2/5P2/7N/R7/7k w - - 0 30",
+      "solution": "Be4+",
+      "line": ["Qxe4", "Nf2+"],
+      "more": null,
+      "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-2",
+      "fen": "k7/p3q3/B4p2/1R2N3/2KP4/8/6n1/8 w - - 0 30",
+      "solution": "Rb8+",
+      "line": ["Kxb8", "Nc6+"],
+      "more": null,
+      "gain": 400,
+      "problems": []
+    },
+    {
+      "id": "decoy-3",
+      "fen": "8/8/3Pq3/6KN/8/6R1/7k/7n w - - 0 30",
+      "solution": "Rg2+",
+      "line": ["Kxg2", "Nf4+"],
+      "more": { "others": [["Kh3", "#"]] },
+      "gain": 400,
+      "problems": []
+    },
+    {
+      "id": "decoy-4",
+      "fen": "1k6/p4q2/2R5/Kp6/2N5/3P4/8/8 w - - 0 30",
+      "solution": "Rc8+",
+      "line": ["Kxc8", "Nd6+"],
+      "more": { "others": [["Kb7", "#"]] },
+      "gain": 400,
+      "problems": []
+    },
+    {
+      "id": "decoy-5",
+      "fen": "k7/8/NP1q4/7p/7p/8/B3K3/8 w - - 0 30",
+      "solution": "Bd5+",
+      "line": ["Qxd5", "Nc7+"],
+      "more": { "others": [["Qc6", "#"]] },
+      "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-6",
+      "fen": "5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 w - - 0 30",
+      "solution": "Re8+",
+      "line": ["Kxe8", "Nd6+"],
+      "more": { "others": [["Kf7", "#"]] },
+      "gain": 400,
+      "problems": []
+    },
+    {
+      "id": "decoy-7",
+      "fen": "3N2kn/3K1R2/1P2p3/2q5/8/8/8/8 w - - 0 30",
+      "solution": "Rg7+",
+      "line": ["Kxg7", "Nxe6+"],
+      "more": { "others": [["Kf8", "#"]] },
+      "gain": 500,
       "problems": []
     },
     {

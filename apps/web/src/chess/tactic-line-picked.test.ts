@@ -52,15 +52,14 @@ describe("자료가 정한 되찾기(picked의 regain)", () => {
   const line: MainLine = ["Kh7", "Rh4+"];
 
   it("탐색이 고른 수순을 흑의 수에서 멈춘 것은 받아들인다", () => {
-    expect(lineMore(pos, move, line, { regain: ["Qxh4"] }).regain).toEqual([
-      "Qxh4",
-    ]);
+    expect(
+      lineMore(pos, move, line, "fork", { regain: ["Qxh4"] }).regain,
+    ).toEqual(["Qxh4"]);
   });
 
   it("탐색이 고른 것과 다른 수순은 받아들이지 않는다", () => {
-    expect(lineMore(pos, move, line, { regain: ["Kg8"] }).regain).toEqual([
-      "Qxh4",
-      "Bxh4",
-    ]);
+    expect(
+      lineMore(pos, move, line, "fork", { regain: ["Kg8"] }).regain,
+    ).toEqual(["Qxh4", "Bxh4"]);
   });
 });

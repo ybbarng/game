@@ -1876,6 +1876,160 @@
     ]
   },
   {
+    "id": "decoy-1",
+    "fen": "3b4/4q3/Kn6/5B2/5P2/7N/R7/7k w - - 0 30",
+    "solution": "Be4+",
+    "start": -300,
+    "answer": 292,
+    "other": "Ng5",
+    "best": 0,
+    "depth": 17,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxe4", "Nf2+"],
+        "answer": 289,
+        "other": "Ra1+",
+        "best": -1642,
+        "depth": 14,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "decoy-2",
+    "fen": "k7/p3q3/B4p2/1R2N3/2KP4/8/6n1/8 w - - 0 30",
+    "solution": "Rb8+",
+    "start": -170,
+    "answer": 330,
+    "other": "Bb7+",
+    "best": -11,
+    "depth": 17,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxb8", "Nc6+"],
+        "answer": 340,
+        "other": "Nd3",
+        "best": -1155,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "decoy-3",
+    "fen": "8/8/3Pq3/6KN/8/6R1/7k/7n w - - 0 30",
+    "solution": "Rg2+",
+    "start": -300,
+    "answer": 938,
+    "other": "Rf3",
+    "best": -396,
+    "depth": 16,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxg2", "Nf4+"],
+        "answer": 990,
+        "other": "d7",
+        "best": -1366,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "decoy-4",
+    "fen": "1k6/p4q2/2R5/Kp6/2N5/3P4/8/8 w - - 0 30",
+    "solution": "Rc8+",
+    "start": -180,
+    "answer": 290,
+    "other": "Kxb5",
+    "best": -157,
+    "depth": 17,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxc8", "Nd6+"],
+        "answer": 207,
+        "other": "Kxb5",
+        "best": -1049,
+        "depth": 19,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "decoy-5",
+    "fen": "k7/8/NP1q4/7p/7p/8/B3K3/8 w - - 0 30",
+    "solution": "Bd5+",
+    "start": -350,
+    "answer": 454,
+    "other": "Nc7+",
+    "best": -1003,
+    "depth": 17,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Qxd5", "Nc7+"],
+        "answer": 450,
+        "other": "Ke3",
+        "best": -1954,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "decoy-6",
+    "fen": "5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 w - - 0 30",
+    "solution": "Re8+",
+    "start": -180,
+    "answer": 293,
+    "other": "Rd6",
+    "best": -149,
+    "depth": 15,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxe8", "Nd6+"],
+        "answer": 281,
+        "other": "Kf4",
+        "best": -944,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "decoy-7",
+    "fen": "3N2kn/3K1R2/1P2p3/2q5/8/8/8/8 w - - 0 30",
+    "solution": "Rg7+",
+    "start": -400,
+    "answer": 874,
+    "other": "Re7",
+    "best": -381,
+    "depth": 15,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxg7", "Nxe6+"],
+        "answer": 925,
+        "other": "b7",
+        "best": -1115,
+        "depth": 16,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
     "id": "xray-1",
     "fen": "1n4R1/1rr3n1/1R6/B7/7P/8/8/1K4k1 w - - 0 30",
     "solution": "Rxb8",

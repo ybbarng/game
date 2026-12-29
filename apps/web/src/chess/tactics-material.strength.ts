@@ -88,10 +88,10 @@ function record() {
         ...(p.picked &&
         tacticLine(position, move, p.tactic).line?.join(" ") ===
           p.line.join(" ") &&
-        moreProblems(position, move, p.line, p.more).length === 0
+        moreProblems(position, move, p.tactic, p.line, p.more).length === 0
           ? ["`picked` 없이도 같은 수순"]
           : []),
-        ...moreProblems(position, move, p.line, p.more, p.picked),
+        ...moreProblems(position, move, p.tactic, p.line, p.more, p.picked),
       ];
       console.log(
         `${p.id} ${moveToSan(position, move)}: ${((performance.now() - t) / 1000).toFixed(1)}초 기물 ${gain} ${problems.join(" | ") || "주된 수순 맞음"}`,

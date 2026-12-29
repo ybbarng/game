@@ -42,6 +42,7 @@ import {
   type LineMore,
   lureFollows,
   lureTargets,
+  lureWin,
   type MainLine,
   type Tactic,
   tacticsOf,
@@ -438,6 +439,7 @@ function richestCapture(pos: Position, moves: readonly Move[]): Move | null {
  *   기물을 잡는 수를 든다(흑이 되찾는 기물, 포크한 기물 잡기 등). 그 뒤 백이 잡는 수까지 이을지는 아래 후보 고르기가 정한다
  * - others: 흑의 가장 좋은 받기가 하나뿐이고 그 받기가 기물을 내줄 때(`givesUp`), 다른 받기마다 백의 가장 좋은 수(가장 비싼 흑
  *   기물을 잡는 수, 메이트할 수 있으면 "#")
+ *   끌어들이기는 기물을 내주지 않아도 든다(내준 기물을 흑이 잡지 않으면 어떻게 되는지 배우는 사람이 묻는다)
  * - close: 흑의 가장 좋은 받기가 하나뿐이고 다음 받기와 값(`replyValue`) 차가 100보다 작을 때
  *
  * `picked`는 위 차례로 고른 백 수를 깊게 읽으니 손해여서(`shownProblems`) 자료가 대신 정한 것이다. 둘만 받아들인다: 다른 받기의
@@ -447,6 +449,7 @@ export function lineMore(
   pos: Position,
   move: Move,
   line: MainLine,
+  tactic: Tactic,
   picked?: LineMore,
 ): LineMore {
   const after = applyMove(pos, move);
@@ -608,7 +611,7 @@ export function lineMore(
   if (
     !line[2] &&
     replies.length > 1 &&
-    (givesUp(after, reply, follow) || more.regain)
+    (tactic === "decoy" || givesUp(after, reply, follow) || more.regain)
   ) {
     const others = replies
       .filter((r) => r.from !== reply.from || r.to !== reply.to)
@@ -640,16 +643,17 @@ export function lineMore(
 export function moreProblems(
   pos: Position,
   move: Move,
+  tactic: Tactic,
   line: MainLine | undefined,
   more: LineMore | undefined,
   picked = false,
 ): string[] {
   if (!line) return [];
-  const want = lineMore(pos, move, line, picked ? more : undefined);
+  const want = lineMore(pos, move, line, tactic, picked ? more : undefined);
   const got = more ?? {};
   // 되찾는 수순을 흑의 수에서 멈춘 것은 `lineMore`가 자료(`picked`)를 받아들였을 때만 있다. 그 뒤 백이 더 얻는 것은 말하지 않으니
   // 셈이 탐색 값보다 작을 수 있고, 넘으면 부풀린 것이다
-  const full = picked ? lineMore(pos, move, line).regain : want.regain;
+  const full = picked ? lineMore(pos, move, line, tactic).regain : want.regain;
   const cut = (full?.length ?? 0) > (want.regain?.length ?? 0);
   const same = (k: keyof LineMore) =>
     JSON.stringify(got[k] ?? null) === JSON.stringify(want[k] ?? null);
@@ -679,6 +683,13 @@ export function moreProblems(
     if (said === null || said > v - start)
       out.push(`해설이 말하는 여기까지 셈 ${said} · 탐색 값 ${v - start}`);
   }
+  // 끌어들이기 해설은 노리는 수 다음에 잡는 기물까지 센다(`lureWin`). 그 셈도 탐색 값을 넘지 않는다
+  const win =
+    tactic === "decoy" && !got.regain ? lureWin(pos, move, line) : null;
+  if (win && said !== null && said + VALUE[win.kind] > v - start)
+    out.push(
+      `해설이 말하는 잡은 뒤 셈 ${said + VALUE[win.kind]} · 탐색 값 ${v - start}`,
+    );
   return out;
 }
 
@@ -724,7 +735,7 @@ export function lineProblems(
  * 승급이 가까운 흑 폰(2·3번째 가로줄, 승급까지 한두 수)의 길을 막던 백 기물이 정답이나 주된 수순에서 떠나는지. 어긋난 곳을 글로
  * 돌려준다(없으면 빈 목록). 길은 폰 앞 칸부터 승급 칸까지이고, 백 기물이 그 칸에 서 있거나 그 칸을 노리면 막는다고 본다. 처음 판에서
  * 막혔는데 정답·주된 수순(흑 받기, 백 수) 뒤에는 막히지 않고 폰이 그대로 있으면 거른다(2026-12-13 HQ 리뷰: interference-1 후보는
- * Bxa6로 g2를 노리던 비숍이 떠나 흑 g3 폰이 승급했다). 정답 판 모두(85문제)에 적용한다
+ * Bxa6로 g2를 노리던 비숍이 떠나 흑 g3 폰이 승급했다). 정답 판 모두(92문제)에 적용한다
  */
 export function promotionGuardProblems(
   pos: Position,
