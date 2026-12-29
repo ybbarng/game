@@ -42,6 +42,7 @@ export const RETIRED_TACTIC_IDS: readonly string[] = [
   "overload-6",
   "overload-8",
   "intermezzo-8",
+  "undermining-8",
 ];
 
 /** 전술 묶음의 자료를 문제로 */
@@ -602,9 +603,10 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Nxc1", "Rxc2"],
       },
       {
-        fen: "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30",
-        solution: "Qxb3",
-        line: ["Rbxb3", "Kxf7", "some"],
+        no: 9,
+        fen: "4RK2/8/6R1/2P5/2n1r3/6nk/8/8 w - - 0 30",
+        solution: "Rxg3+",
+        line: ["Kxg3", "Rxe4"],
       },
     ],
   },

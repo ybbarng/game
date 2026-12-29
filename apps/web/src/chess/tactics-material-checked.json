@@ -342,10 +342,10 @@
       "problems": []
     },
     {
-      "id": "undermining-8",
-      "fen": "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30",
-      "solution": "Qxb3",
-      "line": ["Rbxb3", "Kxf7", "some"],
+      "id": "undermining-9",
+      "fen": "4RK2/8/6R1/2P5/2n1r3/6nk/8/8 w - - 0 30",
+      "solution": "Rxg3+",
+      "line": ["Kxg3", "Rxe4"],
       "more": null,
       "gain": 320,
       "problems": []

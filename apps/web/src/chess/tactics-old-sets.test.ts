@@ -45,7 +45,7 @@ const setOf = (id: string) =>
 const SHORTCUT_OVER: Record<string, string> = {
   fork: "6.67/8: 「체크가 아닌 수 빼기 → 흑 기물을 가장 적게 노리는 수 빼기 → 가장 싼 기물을 옮기는 수」(정답이 모두 체크)",
   undermining:
-    "7.50/8: 「잡지 않거나 가장 싼 기물을 잡는 수 빼기 → 나이트가 아닌 기물을 옮기는 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수. 옮기는 기물이 나이트인지를 표에 넣기 전에는 7/8)",
+    "7/8: 「잡지 않거나 가장 싼 기물을 잡는 수 빼기 → 체크가 아닌 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
   interference:
     "6/8: 「체크가 아닌 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 노려지는 칸으로 가는 수」(정답이 모두 체크)",
 };
@@ -55,7 +55,7 @@ const SHORTCUT_OVER: Record<string, string> = {
  * 전술의 뜻에 딸린 것이라(잡기만으로 이득이면 전술이 필요 없다) 판 몇 개를 바꾸는 것만으로는 없애기 어렵다(지도 할 일)
  */
 const EVEN_TRADE_OVER: Record<string, string> = {
-  undermining: "6.56/8",
+  undermining: "5.56/8",
   overload: "7.00/8",
 };
 
@@ -64,6 +64,7 @@ const EVEN_TRADE_OVER: Record<string, string> = {
  * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4·clearance-4는 둘째 묶음 문제다.
  * discovered-8·9, overload-9, interference-9, intermezzo-9·10은 깊은 읽기에 걸린 문제를 2026-12-28 바꾼 것이다(docs/26 6절 「깊은 읽기」).
  * overload-10~13, intermezzo-11은 묶음의 지름길을 기준 안으로 줄이려고 바꾼 것이다(같은 절 「과부하·중간 수 다시 고르기」).
+ * undermining-9는 기물을 얻고도 지던 문제를 이기는 판으로 바꾼 것이다(같은 절 「기물을 얻고도 지는 판 바꾸기」).
  * interference-1·clearance-4는 깔끔한 판을 못 찾아 예외로 두었다가 2026-12-14 모양부터 짓는 판에서 다시 골랐다(`shaped-boards.test.ts`)
  */
 const RESELECTED = [
@@ -79,6 +80,7 @@ const RESELECTED = [
   "discovered-8",
   "discovered-9",
   "undermining-7",
+  "undermining-9",
   "overload-4",
   "overload-9",
   "overload-10",

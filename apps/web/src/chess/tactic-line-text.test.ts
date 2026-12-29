@@ -378,6 +378,24 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
       "8/N7/1n3R2/1R6/k1n5/6K1/1r6/8",
       "Rxb2",
     ],
+    // Rxc5 Rxd4면 남은 비숍(d7)을 잡을 룩이 없어지지만, 백 퀸(e4)이 되잡아 룩끼리 바꿀 뿐이다
+    [
+      "흑이 남은 기물을 잡을 백 룩을 잡아도 바꾸기만 되면",
+      "2R5/3bq3/k7/2b5/1r1RQ3/8/6K1/8",
+      "Rxd7",
+    ],
+    // overload-9에 흑 룩(a3)을 더한 판: Rxg5 Rxa6으로 퀸을 잃어도 나이트(b6)는 백 킹(b7)이 여전히 노린다
+    [
+      "흑이 남은 기물을 노리던 백 퀸을 잡아도 다른 백 기물이 그 기물을 노리면",
+      "8/1K6/Qn2B3/6r1/2p3R1/r3b3/8/2n4k",
+      "Qxb6",
+    ],
+    // overload-13에 백 퀸(h5)을 더한 판: gxf7 Nxf7+ 뒤 백이 체크를 푸는 수에 따라 나이트(g4)가 살 수도, 못 살 수도 있다
+    [
+      "백이 체크를 어떻게 푸느냐에 따라 남은 기물이 살지 못하기도 하면",
+      "3K4/5b2/P5Pn/7Q/6n1/7B/8/3k4",
+      "Qxg4+",
+    ],
   ])(
     "과부하: %s, 다른 하나부터 잡으면 정답만 못하다고 말하지 않는다",
     (_, fen, san) => {
@@ -387,6 +405,15 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
       expect(otherFirst(pos, move)).toEqual([]);
     },
   );
+
+  it("과부하: 되잡힌 뒤 남은 기물을 잡으면 손해인 판에서는 그 잡기를 잇지 않는다", () => {
+    // overload-4에 흑 룩(b4)을 더하고, Qxb7+를 정답으로 본 판: Bxd5 Rxd5 뒤 Qxb7+는 흑 룩이 퀸을 되잡는다
+    const pos = parseFen("1Q6/1n5k/6b1/pr1n4/1r6/K1P5/R5B1/8 w - - 0 30");
+    const rows = otherFirst(pos, sanToMove(pos, "Qxb7+") as Move);
+    expect(rows.map((r) => [r.why, r.then, r.points])).toEqual([
+      ["dear", [], 3 - 3],
+    ]);
+  });
 
   it("과부하: 체크를 푸는 사이 흑이 노리던 룩을 백 비숍이 지키면, 잡는다고 하지 않고 노려진 흑 룩을 살릴 수 있다고 말한다", () => {
     const text = explainBoard(
@@ -418,6 +445,15 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
     );
     expect(stillHit[0]).toContain("(과부하)");
     expect(stillHit.join(" ")).not.toContain("도 노리고 있었어요");
+    // 잡은 나이트(d5)가 노리던 것이 값이 같은 백 나이트(f6)면 말하지 않는다
+    const even = parseFen("1Knb3k/1b2r3/4NN2/1pQn4/8/5B2/8/8 w - - 0 30");
+    const same = explainTactic(
+      even,
+      sanToMove(even, "Qxd5") as Move,
+      "overload",
+    );
+    expect(same[0]).toContain("(과부하)");
+    expect(same.join(" ")).not.toContain("도 노리고 있었어요");
   });
 
   it("정답 칸이 흑 킹 바로 옆이고 다른 백 기물이 지키는 문제는, 킹이 왜 잡을 수 없는지 말한다", () => {
