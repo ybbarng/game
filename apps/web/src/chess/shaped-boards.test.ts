@@ -7,6 +7,7 @@ import {
   inCheck,
   legalMoves,
   type Move,
+  type Position,
   parseFen,
   setupProblems,
   toFen,
@@ -26,7 +27,7 @@ import {
 import { puzzleState, solutionMove } from "./study";
 import { CHOSEN_LINE_IDS, chosenLine } from "./tactic-chosen-lines";
 import { cleanProblems } from "./tactic-gain";
-import { mateNet, shapesOf, type Tactic } from "./tactics";
+import { attacksFrom, mateNet, shapesOf, type Tactic } from "./tactics";
 import { seeded } from "./tactics-select-suite";
 
 /**
@@ -171,6 +172,26 @@ describe("모양부터 짓는 판", () => {
   );
 });
 
+/** 백이 노리는 흑 기물(폰·킹 말고) 둘을 혼자 지키는 흑 기물이 있는 판인가 */
+function guardsTwoHunted({ board }: Position): boolean {
+  const at = (side: string) =>
+    [...board.keys()].filter((s) => board[s]?.startsWith(side));
+  const hunted = new Set(at("w").flatMap((s) => attacksFrom(board, s)));
+  const targets = at("b").filter(
+    (s) => hunted.has(s) && !["bP", "bK"].includes(board[s] as string),
+  );
+  const guards = (s: number) =>
+    at("b").filter((g) => attacksFrom(board, g).includes(s));
+  const alone = targets.map(guards).filter((g) => g.length === 1);
+  return new Set(alone.flat()).size < alone.length;
+}
+
+it("과부하: 만든 판 셋에 하나 넘게(나머지는 덤으로 놓은 기물이 함께 지키거나 줄을 막음), 백이 노리는 흑 기물 둘을 흑 기물 하나가 혼자 지킨다", () => {
+  const made = boards("overload", 5, 300);
+  const overloaded = made.filter(guardsTwoHunted);
+  expect(overloaded.length / made.length).toBeGreaterThan(1 / 3);
+});
+
 describe("처음 판 기울기", () => {
   it("판 값이 어느 쪽으로든 폰 셋을 넘으면 기운 판이다", () => {
     expect(tilted(BALANCE_MAX)).toBe(false);
@@ -222,9 +243,10 @@ describe("처음 판 기울기", () => {
       const p = puzzleOf(id) as TacticPuzzle;
       const start = parseFen(p.fen);
       const ends = [p.line, chosenLine(p)].map((line) =>
-        Number(lineEndBalance(start, solutionMove(p), line ?? [])),
+        lineEndBalance(start, solutionMove(p), line ?? []),
       );
       expect(p.picked).toBe(true);
+      expect(ends, "둘 수 없는 수순").not.toContain(null);
       expect(ends[0]).toBeGreaterThanOrEqual(ends[1] as number);
     },
   );
