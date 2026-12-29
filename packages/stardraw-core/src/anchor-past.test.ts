@@ -87,17 +87,46 @@ describe("앵커의 끝 회차와 장부의 끝 회차", () => {
     },
   );
 
-  it("다음 회차가 정식 단계면 main의 목록도 본다", async () => {
+  it("다음 회차가 정식 단계면 main의 목록도 한 번 본다", async () => {
     // 90회차에 실린 일정 변경으로 100회차부터 정식 단계다
-    const built = ledgerWith(ROUNDS, { 90: live(100) });
+    const repo = repoOf(ledgerWith(ROUNDS, { 90: live(100) }));
     const { item } = await check(
-      repoOf(built),
+      repo,
       ledgerWith(99, { 90: live(100) }).ledger,
     );
     expect(item("anchor")).toEqual({
       status: "warn",
       detail:
         "99개 가운데 99개 확인 / 앵커에는 있는데 이 장부에 없음: 100회차, 101회차, 102회차, 103회차, 104회차 외 46개",
+    });
+    expect(
+      repo.asked.filter((u) => u.startsWith("/git/trees/refs/heads/main:")),
+    ).toHaveLength(1);
+  });
+
+  it("한 브랜치의 목록을 받지 못해도 받은 목록에서 본 회차는 적는다", async () => {
+    const repo = repoOf(ledgerWith(ROUNDS, { 90: live(100) }));
+    repo.answer = (path) =>
+      path.startsWith("/git/trees/refs/heads/trial:")
+        ? new Response("", { status: 500 })
+        : undefined;
+    const { item } = await check(
+      repo,
+      ledgerWith(ROUNDS - 4, { 90: live(100) }).ledger,
+    );
+    expect(item("anchor")).toEqual({
+      status: "warn",
+      detail:
+        "146개 가운데 146개 확인 / 앵커에는 있는데 이 장부에 없음: 147회차, 148회차, 149회차, 150회차 / 뒤 회차가 더 있는지 확인 못 함",
+    });
+  });
+
+  it("닫힌 회차가 없는 장부도 앵커에 올라간 회차를 본다", async () => {
+    const { item } = await check(repoOf(ledgerWith(4)), ledgerWith(0).ledger);
+    expect(item("anchor")).toEqual({
+      status: "warn",
+      detail:
+        "닫힌 회차가 없습니다 / 앵커에는 있는데 이 장부에 없음: 1회차, 2회차, 3회차, 4회차",
     });
   });
 });

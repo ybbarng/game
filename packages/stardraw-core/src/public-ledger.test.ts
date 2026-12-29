@@ -45,7 +45,6 @@ import {
 } from "./record";
 import { closeRound, sealDigest, sortTickets } from "./round";
 import { roundTimes, type Schedule, type ScheduleEntry } from "./schedule";
-import { UNKNOWN } from "./seal-copy";
 import type { SoftPasskey } from "./signature";
 import { FakeTsa, registerKeys, signers, TEST_POW, ticketFor } from "./testing";
 import { type Ticket, ticketId } from "./ticket";
@@ -750,7 +749,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
     compared: number[],
     missing: number[],
     unreachable: number[],
-    beyond: AnchorsBeyond = { rounds: [], saved: false },
+    beyond: AnchorsBeyond = { rounds: [], partial: false, saved: false },
   ) => {
     const report = await verifyLedger(SCHEDULE, [RECORD], [[]], [[]], {
       beaconVerifier: () => true,
@@ -765,9 +764,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
     return [item?.status, item?.detail];
   };
 
-  it.each<
-    [string, number[], number[], AnchorsBeyond["rounds"], boolean, unknown[]]
-  >([
+  it.each<[string, number[], number[], number[], boolean, string[]]>([
     [
       "세 회차까지는 검사하는 사이에 닫힌 것일 수 있어 통과에 적는다",
       [1, 2],
@@ -823,22 +820,23 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
         "닫힌 회차가 없습니다 / 앵커에는 있는데 이 장부에 없음: 1회차, 2회차, 3회차, 4회차",
       ],
     ],
-    [
-      "목록을 받지 못했으면 확인하지 못했다고 적는다",
-      [1, 2],
-      [],
-      UNKNOWN,
-      false,
-      ["pass", "2개 가운데 2개 확인 / 뒤 회차가 더 있는지 확인 못 함"],
-    ],
   ])(
     "앵커에만 있는 뒤 회차: %s",
     async (_name, compared, missing, rounds, saved, expected) => {
-      expect(
-        await anchorRounds(compared, missing, [], { rounds, saved }),
-      ).toEqual(expected);
+      const beyond = { rounds, partial: false, saved };
+      expect(await anchorRounds(compared, missing, [], beyond)).toEqual(
+        expected,
+      );
     },
   );
+
+  it("받지 못한 앵커 목록이 있으면 뒤 회차가 더 있는지 확인하지 못했다고 적는다", async () => {
+    const beyond = { rounds: [], partial: true, saved: false };
+    expect(await anchorRounds([1, 2], [], [], beyond)).toEqual([
+      "pass",
+      "2개 가운데 2개 확인 / 뒤 회차가 더 있는지 확인 못 함",
+    ]);
+  });
 
   it.each<[string, number[], number[], number[], string, string]>([
     ["닫힌 회차가 없으면", [], [], [], "skip", "닫힌 회차가 없습니다"],
@@ -867,12 +865,12 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
       "3개 가운데 2개 확인 / 받지 못함: 2회차",
     ],
     [
-      "없거나 받지 못해 견준 것이 없으면",
+      "없거나 받지 못해 견준 것이 없으면(셋을 넘게 없어도)",
       [],
-      [2],
+      [2, 3, 4, 5],
       [1],
       "skip",
-      "기록 없음: 2회차 / 받지 못함: 1회차",
+      "기록 없음: 2회차, 3회차, 4회차, 5회차 / 받지 못함: 1회차",
     ],
     [
       "뒤 회차는 있는데 앞 회차가 없으면",

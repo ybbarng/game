@@ -579,8 +579,10 @@ export const ANCHOR_LAG = 3;
 
 /** 앵커 저장소에는 있는데 이 장부에는 없는 뒤 회차 */
 export interface AnchorsBeyond {
-  /** 앵커 폴더 목록을 받지 못했으면 `UNKNOWN` */
-  rounds: readonly number[] | Unknown;
+  /** 받은 앵커 폴더 목록에서 본 회차 */
+  rounds: readonly number[];
+  /** 받지 못한 목록이 있어 더 있는지 모른다 */
+  partial: boolean;
   /** 전에 받아 둔 장부다. 그 뒤에 닫힌 회차가 많아도 정상이다 */
   saved: boolean;
 }
@@ -599,11 +601,11 @@ function anchorState(
   const total = compared.length + missing.length + unreachable.length;
   const list = (label: string, rounds: readonly number[]) =>
     rounds.length > 0 ? [`${label}: ${roundList(rounds, "회차")}`] : [];
-  const after =
-    beyond.rounds === UNKNOWN
-      ? ["뒤 회차가 더 있는지 확인 못 함"]
-      : list("앵커에는 있는데 이 장부에 없음", beyond.rounds);
-  const ahead = beyond.rounds === UNKNOWN ? 0 : beyond.rounds.length;
+  const after = [
+    ...list("앵커에는 있는데 이 장부에 없음", beyond.rounds),
+    ...(beyond.partial ? ["뒤 회차가 더 있는지 확인 못 함"] : []),
+  ];
+  const ahead = beyond.rounds.length;
   const cut = ahead > ANCHOR_LAG && !beyond.saved;
   if (total === 0) {
     const detail = ["닫힌 회차가 없습니다", ...after].join(" / ");
@@ -623,8 +625,9 @@ function anchorState(
     ...list("받지 못함", unreachable),
     ...after,
   ];
+  if (compared.length === 0 && gaps.length === 0 && !cut)
+    return skipped(rest.join(" / "));
   const odd = gaps.length > 0 || tail.length > ANCHOR_LAG || cut;
-  if (compared.length === 0 && !odd) return skipped(rest.join(" / "));
   if (rest.length === 0) return { status: "pass" };
   return {
     status: odd ? "warn" : "pass",
@@ -668,7 +671,7 @@ export function checkItemsFrom(
   report: VerifyReport,
   extra: CheckItem[],
   skips: Partial<Record<LedgerItem, string>>,
-  beyond: AnchorsBeyond = { rounds: UNKNOWN, saved: false },
+  beyond: AnchorsBeyond = { rounds: [], partial: true, saved: false },
 ): CheckItem[] {
   const { problems } = report;
   const items: CheckItem[] = [];
@@ -816,14 +819,18 @@ export async function checkPublicLedger(
   const anchorsBeyond = async (schedule: Schedule) => {
     await listAnchors(anchorBranch(schedule, records.length + 1));
     const rounds = new Set<number>();
+    let partial = false;
     for (const files of await Promise.all(anchorLists.values())) {
-      if (files === UNKNOWN) return UNKNOWN;
+      if (files === UNKNOWN) {
+        partial = true;
+        continue;
+      }
       for (const name of files.keys()) {
         const round = anchorRound(name);
         if (round !== null && round > records.length) rounds.add(round);
       }
     }
-    return [...rounds].sort((a, b) => a - b);
+    return { rounds: [...rounds].sort((a, b) => a - b), partial };
   };
 
   const report = await verifyLedger(genesis, records, tickets, registrations, {
@@ -853,7 +860,9 @@ export async function checkPublicLedger(
     ...(options.onRound ? { onRound: options.onRound } : {}),
   });
   const beyond: AnchorsBeyond = {
-    rounds: report.stopped ? UNKNOWN : await anchorsBeyond(report.schedule),
+    ...(report.stopped
+      ? { rounds: [], partial: true }
+      : await anchorsBeyond(report.schedule)),
     saved: options.saved ?? false,
   };
 
