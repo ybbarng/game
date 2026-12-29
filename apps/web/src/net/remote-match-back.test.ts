@@ -593,3 +593,28 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
     expect(match.keptUpTo(2)).toEqual({ screens: 0, moves: 0 });
   });
 });
+
+describe("결과를 기다리던 행동을 고른 화면의 걸음", () => {
+  /** 첫 걸음 뒤의 화면 「나」에서 「하나」를 보내고, 전에 들은 걸음 `standing`개를 가진 방장이 돌아왔다 */
+  const returned = (standing: number) => {
+    const room = open();
+    room.receive("나", 0, false, 1);
+    room.match.submit("하나");
+    room.match.resendLost(0, standing);
+    return room;
+  };
+
+  it("방장에게 남아 있으면 그대로 다시 보낸다", () => {
+    const { actions, match } = returned(2);
+    expect(actions()).toEqual(["하나", "하나"]);
+    expect(match.awaiting()).toBe(true);
+  });
+
+  it("방장에게 없으면 보내지 않고, 새 화면에서 다시 고른다", () => {
+    const { actions, match, receive } = returned(1);
+    receive("다른 나", 0, true, 0);
+    expect([match.awaiting(), match.sending()]).toEqual([false, null]);
+    expect(match.submit("둘").ok).toBe(true);
+    expect(actions()).toEqual(["하나", "둘"]);
+  });
+});

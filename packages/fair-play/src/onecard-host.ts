@@ -631,7 +631,11 @@ export class OnecardHostTable<
       this.gameOver(isRetired(this.hooks.state()));
       this.verify();
     }
+    this.resumed = this.device.settled();
   }
+
+  /** 새로고침한 방장: 남긴 카드 열쇠를 모두 되살린 때 */
+  private resumed: Promise<void> | null = null;
 
   /**
    * 방장 기기 자리(방장·컴퓨터) 화면을 내 카드로 바꾼다. 아직 못 연 카드가 있으면 null, 그만둔 게임의 끝 화면이면
@@ -651,6 +655,7 @@ export class OnecardHostTable<
     seat: number,
     action: Action,
   ): Promise<Prepared<Action>> {
+    if (this.resumed) await this.resumed;
     if (this.halted) return { ok: false, error: "판을 멈췄어요." };
     const state = this.hooks.state();
     let out = action;
