@@ -102,6 +102,7 @@ export function ledgerReport(
   compare: "differs" | "unread" | null = null,
 ): string {
   const failed = result.items.some((i) => i.status === "fail");
+  const warns = result.items.filter((i) => i.status === "warn");
   const ticketFailed = findings.some(
     ({ finding }) => !finding.found || !finding.included,
   );
@@ -150,10 +151,11 @@ export function ledgerReport(
           ? "결과: 장부는 모든 확인을 통과했지만, 확인하려던 예측서를 장부에서 찾지 못했습니다"
           : compare === "unread"
             ? "결과: 이 장부는 모든 확인을 통과했지만, 다른 원천을 받지 못해 대조하지 못했습니다"
-            : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)",
+            : warns.length > 0
+              ? `결과: 실패한 항목은 없습니다. 주의할 것이 ${warns.length}개 있습니다`
+              : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)",
   );
-  // 주의(예: 무효 회차)는 통과를 바꾸지 않지만 결과 줄에 묻히지 않게 한 번 더 적는다
-  const warns = result.items.filter((i) => i.status === "warn");
+  // 주의(예: 무효 회차)는 끝 상태를 바꾸지 않지만 결과 줄에 묻히지 않게 한 번 더 적는다
   for (const w of warns)
     out.push(`주의: ${w.label}${w.detail ? ` — ${w.detail}` : ""}`);
   return out.join("\n");
