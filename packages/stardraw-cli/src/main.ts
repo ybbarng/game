@@ -50,11 +50,15 @@ export interface Io {
 const ATTEMPTS = 3;
 
 /**
- * 30초 안에 다 받지 못하면 끊고(멈춘 연결에 매달리지 않게) 다시 받는다. 장부 검사는 회차마다 앵커 파일을 하나씩 받아 요청이
- * 수천 건이라, 하나가 멈췄다고 검사를 통째로 그만두지 않는다. 끊는 때를 부르는 쪽이 정한 요청(`signal`)과 보내는
+ * 30초 안에 다 받지 못하면 끊고(멈춘 연결에 매달리지 않게) 1초, 2초 쉬었다 다시 받는다. 장부 파일은 하나만 받지 못해도 검사를
+ * 할 수 없어, 잠깐 멈춘 파일 하나 때문에 통째로 그만두지 않게 한다. 끊는 때를 부르는 쪽이 정한 요청(`signal`)과 보내는
  * 요청(POST)은 한 번만 한다
  */
-export function steadyFetch(fetchFn: typeof fetch): typeof fetch {
+export function steadyFetch(
+  fetchFn: typeof fetch,
+  pause = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms)),
+): typeof fetch {
   return async (input, init) => {
     const limit = () => AbortSignal.timeout(30_000);
     if (init?.signal)
@@ -71,7 +75,10 @@ export function steadyFetch(fetchFn: typeof fetch): typeof fetch {
         // 머리글만 오고 본문이 멈추는 것도 여기서 다시 받게 본문까지 받아 둔다
         return res.body ? new Response(await res.arrayBuffer(), res) : res;
       } catch (err) {
-        if (attempt < attempts) continue;
+        if (attempt < attempts) {
+          await pause(attempt * 1000);
+          continue;
+        }
         const why = err instanceof Error ? err.message : String(err);
         throw new Error(`${request?.url ?? input} 주소에서 받지 못함(${why})`, {
           cause: err,

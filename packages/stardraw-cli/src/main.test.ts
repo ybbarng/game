@@ -83,29 +83,36 @@ describe("응답 기다리기", () => {
 
   const ROUND = `${MIRROR}/ledger/rounds/000001.json`;
 
-  /** 첫 회차 파일만 앞의 `times`번을 실패하는 연결. `body`면 머리글은 오고 본문에서 끊긴다. `asked`는 그 파일을 물은 횟수 */
+  /**
+   * 첫 회차 파일만 앞의 `times`번을 실패하는 연결. `body`면 머리글은 오고 본문에서 끊긴다. `asked`는 그 파일을 물을 때마다의
+   * 시간 제한, `paused`는 다시 받기 전에 쉰 시간
+   */
   function stalls(times: number, body = false) {
     const files = fakeFetch();
-    const count = { asked: 0 };
+    const asked: (AbortSignal | null | undefined)[] = [];
+    const paused: number[] = [];
     const stalled = (async (input, init) => {
       if (String(input) !== ROUND) return files(input, init);
-      if (++count.asked > times) return files(input, init);
+      if (asked.push(init?.signal) > times) return files(input, init);
       const error = new DOMException("timeout", "TimeoutError");
       if (!body) throw error;
       return new Response(
         new ReadableStream({ start: (stream) => stream.error(error) }),
       );
     }) as typeof fetch;
-    return { fetch: steadyFetch(stalled), count };
+    const pause = async (ms: number) => void paused.push(ms);
+    return { fetch: steadyFetch(stalled, pause), asked, paused };
   }
 
   it.each([
     ["응답이", false],
     ["본문이", true],
-  ])("%s 두 번 멈춰도 다시 받아 장부 검사를 마친다", async (_, body) => {
-    const { fetch, count } = stalls(2, body);
+  ])("%s 두 번 멈춰도 쉬었다 다시 받아 장부 검사를 마친다", async (_, body) => {
+    const { fetch, asked, paused } = stalls(2, body);
     expect((await run([], fetch)).code).toBe(0);
-    expect(count.asked).toBe(3);
+    expect(paused).toEqual([1000, 2000]);
+    // 시간 제한은 받을 때마다 새로 잰다(하나를 함께 쓰면 첫 번에 다 쓰고 나머지는 바로 끊긴다)
+    expect(new Set(asked).size).toBe(3);
   });
 
   it("세 번 멈추면 어느 주소인지 알리고 검사하지 못한 것으로 끝낸다", async () => {
@@ -121,9 +128,9 @@ describe("응답 기다리기", () => {
       { method: "POST" },
       { signal: new AbortController().signal },
     ]) {
-      const { fetch, count } = stalls(1);
+      const { fetch, asked } = stalls(1);
       await expect(fetch(ROUND, init)).rejects.toThrow("timeout");
-      expect(count.asked).toBe(1);
+      expect(asked).toHaveLength(1);
     }
   });
 });
