@@ -34,9 +34,11 @@ describe("자료가 정한 해설 수순(picked)", () => {
     expect(line).toEqual(["Kg8", "Qg1+", "every"]);
   });
 
-  it("흑이 둘 수 없는 받기면 받아들이지 않고 스스로 고른 수순을 쓴다", () => {
-    const { line } = tacticLine(pos, move, "fork", ["Kh7", "Qxf1"]);
-    expect(line).toEqual(["Kg7", "Qxf1", "every"]);
+  it("둘 수 있지만 흑이 더 잃고 되잡기도 아닌 받기면 받아들이지 않고 스스로 고른 수순을 쓴다", () => {
+    // Kh2는 폰(h3)을 잡지 않아 Kxh3보다 더 잃는다
+    const three = board("6b1/8/3K4/4n2R/8/7P/6k1/8", "Rg5+");
+    const { line } = tacticLine(three.pos, three.move, "fork", ["Kh2", "Rxg8"]);
+    expect(line).toEqual(["Kxh3", "Rxg8"]);
   });
 
   it("노린 비숍을 잡지 않아 값이 떨어지는 백 수면 받아들이지 않고 스스로 고른 수순을 쓴다", () => {

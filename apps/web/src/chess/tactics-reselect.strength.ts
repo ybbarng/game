@@ -85,7 +85,7 @@ const USED: Partial<
     last: 81_920,
   },
   overload: {
-    replaced: ["overload-4", "overload-6"],
+    replaced: ["overload-4"],
     seeds: seedsFrom(101, 30),
     boards: 100_000,
   },
