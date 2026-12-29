@@ -431,6 +431,46 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
     });
   });
 
+  describe("여럿이 함께 고르는 때의 같은 걸음 화면이 전에 본 것과 다르다", () => {
+    const passing = (chosen: boolean[], score = 0) => ({
+      phase: "passing",
+      passReady: chosen,
+      score,
+    });
+    /** 걸음 1에서 한 사람이 넘긴 화면을 보고, 다시 이어진 뒤 같은 걸음의 `view`를 받았다 */
+    function backTo(view: object) {
+      const { match } = open();
+      const receive = (screen: object, step: number, linked: boolean) =>
+        match.receive(
+          { view: screen as never, events: [] },
+          0,
+          undefined,
+          linked,
+          step,
+          linked,
+        );
+      receive(passing([false, false, true]), 1, false);
+      receive(passing([false, true, true]), 2, false);
+      receive(view, 1, true);
+      return match.keptUpTo(null);
+    }
+
+    it("고른 사람이 다르면 그 앞 화면까지만 센다", () => {
+      expect(backTo(passing([true, false, false]))).toEqual({
+        screens: 1,
+        moves: 0,
+      });
+    });
+
+    it("고른 사람이 같고 다른 칸이 다르면 돌아간 것으로 보지 않는다", () => {
+      expect(backTo(passing([false, false, true], 26))).toBeNull();
+    });
+
+    it("이제 고르는 때가 아니면 돌아간 것으로 보지 않는다", () => {
+      expect(backTo({ phase: "play", score: 0 })).toBeNull();
+    });
+  });
+
   /** 걸음 0·1·3의 화면을 받고 2의 화면은 놓쳤다. 걸음 1에서 내 첫 행동이 기록에 들었다 */
   function missedOne() {
     const { match, receive } = open();

@@ -3,6 +3,7 @@ import { type FairLogged, UNDONE_DIFFERS } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
 import { joinUnchecked } from "./audit-text";
+import { CONTINUE, chosenIn, kindOf } from "./chosen-together";
 import { judgeUnopened, type UnopenedRound } from "./end-verdict";
 import {
   REJECTION_UNREAD,
@@ -64,6 +65,11 @@ export interface FairReplayGame {
     action: unknown,
     cards: ReadonlyMap<number, unknown>,
   ): boolean;
+  /**
+   * 함께 고르는 때에 이 자리가 고를 수 있는 것 아무거나. 화면에는 남이 골랐다는 것만 보이고 그것이 기록에 없을 때 넣는다.
+   * 「다음 판」뿐인 게임은 두지 않는다
+   */
+  anyChoice?(state: unknown, seat: number): unknown;
   /** 방장 시계가 남긴 기록(응답 창 시간 끝)인가. 누가 둔 수가 아니라 컴퓨터 자리 확인에서 뺀다 */
   byClock?(action: unknown): boolean;
   /** 기록 속 내 행동을 내가 보낸 모양으로(방장이 실은 쓴 시간을 뗀다) */
@@ -385,16 +391,13 @@ function cardsOf(
   return deals.get(state.roundNumber ?? 1)?.cards ?? new Map();
 }
 
-/** 「다음 판」 누르기(판이 여럿인 카드 게임이 모두 같다). 누른 자리는 화투 셋의 화면에만 보인다(마이티·하트에는 없다) */
-const CONTINUE = { type: "continue" } as const;
-
 /** 끝내기(`endsWithRetire`). 누가 골랐든 방장 자리(0)로 기록에 든다(`LocalMatch.end`) */
 const RETIRE = { seat: 0, action: { type: "retire" } } as const;
 
 /** 화면(JSON)에서 「다음 판」을 누른 자리마다 true. 그 표시가 없는 화면이면 빈 배열 */
-function pressedIn(view: string): boolean[] {
-  const shown = JSON.parse(view) as { continued?: unknown } | null;
-  return Array.isArray(shown?.continued) ? shown.continued : [];
+function pressedIn(view: string): readonly boolean[] {
+  const shown = chosenIn(view);
+  return shown?.kind === "continue" ? shown.seats : [];
 }
 
 /**
@@ -424,61 +427,77 @@ function endsRoundAs(
 }
 
 /**
- * 다시 이어진 방장에게서 온 화면이, 끝난 판에서 「다음 판」을 누른 사람만 다른 화면인가. 이 기기가 진짜 카드로 다시 계산한 그
- * 판의 끝에, 화면에 보이는 사람만 누른 상태를 이어 글자까지 같을 때만 그렇다. 모두 누르기 전에 게임을 그만둬, 화면에 보이는
- * 사람의 것이 기록에 없어도 된다. 내 자리는 그 판이 끝난 뒤로 내가 눌렀거나, 보낸 것을 다 남기지 못해 모를 때만 잇는다. 그러면
- * 기록에서 그 판이 끝난 자리, 아니면 null
+ * 다시 이어진 방장에게서 온 화면이, 여럿이 함께 고르는 때(`kindOf`)에 먼저 고른 사람만 다른 화면인가. 이 기기가 진짜 카드로
+ * 다시 계산한 그때의 처음에, 화면에 보이는 사람의 것만 이어 글자까지 같을 때만 그렇다. 모두 고르기 전에 게임을 그만둬, 화면에
+ * 보이는 사람의 것이 기록에 없어도 된다. 내 자리에는 내가 보낸 것만 넣어 본다(다 남기지 못했으면 기록에 든 것도). 그러면
+ * 기록에서 그때의 처음 자리, 아니면 null
  */
-function pressedInOtherOrder(
+function chosenInOtherOrder(
   input: FairVerifyInput,
   states: readonly { roundNumber: number }[],
   view: string,
 ): number | null {
   const { game, rules, seed, seat, log, deals, seen } = input;
   const round = roundOfView(view);
+  const now = chosenIn(view);
+  const kind = now?.kind ?? "continue";
   const start = states.findIndex(
     (state, at) =>
-      state.roundNumber === round &&
-      JSON.stringify(log[at]?.action) === JSON.stringify(CONTINUE),
+      state.roundNumber === round && kindOf(log[at]?.action) === kind,
   );
   if (round === null || start < 0) return null;
   const before = log
     .slice(0, start)
     .filter((e) => e.seat === seat && !game.byClock?.(e.action)).length;
-  const asked =
-    input.unsavedAfter !== undefined ||
-    input.sent.slice(before).includes(JSON.stringify(CONTINUE));
-  const now = pressedIn(view);
-  // 누른 자리가 보이지 않는 게임의 화면은 내가 눌렀는지에만 달려 있다.
-  const pressed = (
-    now.length > 0 ? [now.flatMap((on, s) => (on ? [s] : []))] : [[], [seat]]
-  ).filter((some) => asked || !some.includes(seat));
-  const same = pressed.some((some) => {
-    const more = some.map((s) => ({ seat: s, action: CONTINUE }));
-    const until = [...log.slice(0, start), ...more];
-    const checked = game.check(rules, seed, until, deals, seen);
-    return (
-      checked.ok &&
-      JSON.stringify(game.viewOf(checked.states.at(-1), seat)) === view
-    );
-  });
+  const recorded = (s: number): unknown =>
+    log.slice(start).find((e) => e.seat === s && kindOf(e.action) === kind)
+      ?.action ??
+    (kind === "continue" ? CONTINUE : game.anyChoice?.(states[start], s));
+  const mine = [...new Set(input.sent.slice(before))]
+    .map((action): unknown => JSON.parse(action))
+    .filter((action) => kindOf(action) === kind);
+  if (input.unsavedAfter !== undefined) mine.push(recorded(seat));
+  // 고른 자리가 보이지 않는 게임의 화면은 내가 골랐는지에만 달려 있다.
+  const chosen = now
+    ? [now.seats.flatMap((on, s) => (on ? [s] : []))]
+    : [[], [seat]];
+  const same = chosen
+    .flatMap((seats) =>
+      (seats.includes(seat) ? mine : [undefined]).map((own) =>
+        seats.map((s) => ({
+          seat: s,
+          action: s === seat ? own : recorded(s),
+        })),
+      ),
+    )
+    .some((more) => {
+      if (more.some(({ action }) => action === undefined)) return false;
+      const until = [...log.slice(0, start), ...(more as FairLogged[])];
+      const checked = game.check(rules, seed, until, deals, seen);
+      return (
+        checked.ok &&
+        JSON.stringify(game.viewOf(checked.states.at(-1), seat)) === view
+      );
+    });
   return same ? start : null;
 }
 
 /**
- * 보낸 행동에서, 방장이 돌아간 뒤(`from`번째부터) 잇달아 다시 누른 「다음 판」을 뺀 것. 기록(`mine`)에 있는 만큼은 남긴다.
- * 그 밖의 행동은 건드리지 않는다
+ * 보낸 행동에서, 방장이 돌아간 뒤(`from`번째부터) 함께 고르는 때에 잇달아 다시 고른 것을 뺀 것. 기록(`mine`)에 있는 만큼은
+ * 남기고, 다르게 골랐으면 기록에 든 쪽을 남긴다. 그 밖의 행동은 건드리지 않는다
  */
-function withoutPressedAgain(
+function withoutChosenAgain(
   mine: readonly string[],
   sent: readonly string[],
   from: number,
 ): string[] {
-  const press = JSON.stringify(CONTINUE);
+  const kinds = sent.map((action) => kindOf(JSON.parse(action)));
   const kept: string[] = [];
   for (const [i, action] of sent.entries()) {
-    const again = i > from && action === press && sent[i - 1] === press;
-    if (!again || mine[kept.length] === press) kept.push(action);
+    const again = i > from && kinds[i] !== null && kinds[i - 1] === kinds[i];
+    const at = kept.length;
+    if (!again || mine[at] === action) kept.push(action);
+    else if (mine[at - 1] === action) kept[at - 1] = action;
   }
   return kept;
 }
@@ -634,7 +653,7 @@ export async function verifyFairLog(
     (input.inFlight || sent.length - kept.length <= 1) && asSent(kept, sent);
   // 되살린 마지막 행동이 거절된 것을 남기지 못했을 수 있어, 그 행동을 뺀 것과도 견준다
   const unrefused = sent.filter((_, i) => i + 1 !== unsavedAfter);
-  /** 다시 이어진 뒤의 것에서 「다음 판」을 누른 차례만 다르다 */
+  /** 다시 이어진 뒤의 것에서 함께 고르는 때에 고른 차례만 다르다 */
   const wentBack = input.relinked === true && input.kept !== undefined;
   const asRecorded =
     asSent(mine, sent) ||
@@ -644,7 +663,7 @@ export async function verifyFairLog(
   let reordered =
     !asRecorded &&
     wentBack &&
-    asSent(mine, withoutPressedAgain(mine, sent, keptMoves));
+    asSent(mine, withoutChosenAgain(mine, sent, keptMoves));
   if (!asRecorded && !reordered) {
     const differs = mine.findIndex((action, i) => action !== sent[i]);
     const at = differs < 0 ? Math.min(mine.length, sent.length) : differs;
@@ -708,7 +727,7 @@ export async function verifyFairLog(
     if (!beyond || (numbered && !(isRound(round) && round > complete))) {
       const at =
         wentBack && i >= keptScreens
-          ? pressedInOtherOrder(input, states, view)
+          ? chosenInOtherOrder(input, states, view)
           : null;
       if (at !== null) {
         reordered = true;
