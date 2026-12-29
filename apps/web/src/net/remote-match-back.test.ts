@@ -665,6 +665,67 @@ describe("돌아온 방장의 새 화면에서 다시 고른다", () => {
   });
 });
 
+describe("돌아온 방장이 마지막 행동을 고른 차례를 다시 보여 줬는데 고르지 않았나", () => {
+  it("그 차례가 다시 왔고 아무것도 보내지 않았으면 그렇다", () => {
+    expect(returnedEarlier().match.lastSkipped).toBe(true);
+  });
+
+  it("새로고침한 참가자도 같다", () => {
+    const before = open();
+    before.match.submit("하나");
+    const { match } = open();
+    match.restore(before.match.outbox, undefined, {
+      heard: { standing: 0, lost: true, fromOneLink: false },
+    });
+    expect(match.lastSkipped).toBe(true);
+  });
+
+  it("그 차례를 아직 다시 보지 못했으면 아니다", () => {
+    const { match } = returnedEarlier();
+    match.resendLost(0, 0);
+    match.receive(
+      { view: { at: "남의 차례", decision: null } as never, events: [] },
+      0,
+      undefined,
+      true,
+      0,
+    );
+    expect(match.lastSkipped).toBe(false);
+  });
+
+  it("그보다 앞 차례만 다시 왔으면 아니다", () => {
+    const { match, receive } = open();
+    match.submit("하나");
+    receive("나", 1, false, 1);
+    match.submit("둘");
+    match.resendLost(0, 0);
+    receive("다른 가", 0, true, 0);
+    expect(match.lastSkipped).toBe(false);
+  });
+
+  it("다시 골라 결과를 기다리는 중이면 아니다", () => {
+    const { match } = returnedEarlier();
+    match.submit("하나");
+    expect(match.lastSkipped).toBe(false);
+  });
+
+  it("다시 고른 것이 받아들여졌으면 아니다", () => {
+    const { match, receive } = returnedEarlier();
+    match.submit("하나");
+    receive("다", 1, false, 1);
+    expect(match.lastSkipped).toBe(false);
+  });
+
+  it("남아 있는 걸음에서 이미 기록에 든 것을 본 행동이면 아니다", () => {
+    const { match, receive } = open();
+    match.submit("하나");
+    receive("나", 1, false, 1);
+    match.resendLost(0, 2);
+    receive("다른 나", 0, true, 1);
+    expect(match.lastSkipped).toBe(false);
+  });
+});
+
 describe("같은 차례에 다르게 골라도 앞의 것을 빼지 않고 표시만 남긴다", () => {
   it("다시 보내, 남아 있는 걸음에서 기록에 든 것을 본 행동", () => {
     const { match, receive } = open();

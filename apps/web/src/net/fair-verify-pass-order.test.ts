@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { kindOf } from "./chosen-together";
 import {
+  CHOSE_AGAIN,
   type FairReplayGame,
   type FairVerifyInput,
   SCREENS_DIFFER,
@@ -112,6 +113,59 @@ describe("다시 이어져 받은 첫 화면이 마지막에 본 것과 같다",
     expect(
       await audit(log, [START, wrong, OTHERS, ALL], linkedAfter(3)),
     ).toMatchObject({ ok: false, seat: 0 });
+  });
+});
+
+describe("돌아온 방장에게 전과 다르게 골랐다", () => {
+  const screens = [START, HOST, BOTH, DONE];
+  const chose = { ok: true, unchecked: CHOSE_AGAIN };
+
+  it("그 표시가 있으면 확인하지 못한 게임이다", async () => {
+    expect(await audit(HOST_FIRST, screens, { withdrew: true })).toEqual(chose);
+  });
+
+  it("마지막 행동의 차례가 다시 왔을 때 고르지 않았고 기록에 없으면 확인하지 못한 게임이다", async () => {
+    const skipped = { sent: sent("가", "라"), lastSkipped: true };
+    expect(await audit(HOST_FIRST, screens, skipped)).toEqual(chose);
+  });
+
+  it("고르지 않은 마지막 행동이 기록에 있으면 빼지 않는다", async () => {
+    const recorded = { sent: sent("가"), lastSkipped: true };
+    expect(await audit(HOST_FIRST, screens, recorded)).toEqual({ ok: true });
+  });
+
+  it("게임이 아직 끝나지 않았으면 그 차례가 지나갔는지 모르니 그대로 둔다", async () => {
+    const log = HOST_FIRST.slice(0, 1);
+    const during = { sent: sent("가"), lastSkipped: true, inFlight: true };
+    expect(await audit(log, [START, HOST], during)).toEqual({ ok: true });
+  });
+
+  it.each([
+    { name: "그 차례를 다시 보지 못했으면", sent: sent("가", "라") },
+    {
+      name: "마지막 하나를 빼도 보낸 것과 다르면",
+      sent: sent("마", "라"),
+      lastSkipped: true,
+    },
+    {
+      name: "고르지 않은 행동보다 앞의 것도 기록에 없으면",
+      sent: sent("가", "마", "라"),
+      lastSkipped: true,
+    },
+  ])("$name 실패다", async ({ name: _name, ...input }) => {
+    expect(await audit(HOST_FIRST, screens, input)).toMatchObject({
+      ok: false,
+      reason: SENT_MISMATCH,
+    });
+  });
+
+  it("화면도 앞서 본 것과 다르면 그 까닭을 먼저 말한다", async () => {
+    expect(
+      await audit(HOST_FIRST, [START, MINE, HOST, BOTH, DONE], {
+        kept: { screens: 1, moves: 0 },
+        withdrew: true,
+      }),
+    ).toEqual({ ok: true, unchecked: `${SCREENS_DIFFER} ${CHOSE_AGAIN}` });
   });
 });
 

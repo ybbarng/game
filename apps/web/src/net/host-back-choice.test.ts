@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 import { ONE_ROUND_MINHWATU } from "./dealing-room-fixture";
 import { until } from "./fair-room-fixture";
-import { SCREENS_DIFFER } from "./fair-verify";
+import { CHOSE_AGAIN } from "./fair-verify";
 import { resultOf } from "./fold-start-fixture";
 import type { GuestRoom } from "./guest-room";
 import type { HostRoom } from "./host-room";
@@ -87,7 +87,7 @@ it("다른 카드를 내면 게임은 이어지고, 또 새로고침해도 게�
   const audits = auditsOf(await reloadGuest(room));
   await room.play(() => audits.length > 0);
   expect(room.incidents).toEqual([]);
-  expect(audits).toEqual([{ ok: true, unchecked: SCREENS_DIFFER }]);
+  expect(audits).toEqual([{ ok: true, unchecked: CHOSE_AGAIN }]);
 });
 
 it("다르게 골랐다는 표시는 다음 게임으로 넘어가지 않는다", async () => {

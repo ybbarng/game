@@ -496,6 +496,35 @@ export class RemoteMatch<
     return entry.done === undefined || entry.done >= standing;
   }
 
+  /** 돌아온 방장이 그 차례의 화면을 다시 보여 준 행동. 방장이 또 돌아오면 비운다 */
+  private shownTurnOf: SentAction | null = null;
+
+  /** 마지막 행동을 고른 차례가 다시 왔으면 적어 둔다 */
+  private noteTurn(): void {
+    const last = this.outbox.at(-1);
+    if (
+      last &&
+      this.last.decision !== null &&
+      this.mayWithdraw(last) &&
+      this.nths.get(last) === (this.mine ?? 0) + 1
+    )
+      this.shownTurnOf = last;
+  }
+
+  /**
+   * 마지막 행동은 돌아온 방장에게 없었고, 그 차례가 다시 왔을 때 아무것도 고르지 않았다. 시간이 지나면 넘어가는 차례(나이롱뽕
+   * 응답 창)에서 그렇다
+   */
+  get lastSkipped(): boolean {
+    const last = this.outbox.at(-1);
+    return (
+      last !== undefined &&
+      !this.inFlight &&
+      this.shownTurnOf === last &&
+      (this.nths.get(last) ?? 0) > (this.mine ?? 0)
+    );
+  }
+
   /** 이 화면(`step`)의 기록에 든 내 행동마다, 처음 본 걸음을 적어 둔다 */
   private noteDone(step: number | undefined): void {
     if (step === undefined) return;
@@ -720,6 +749,7 @@ export class RemoteMatch<
     if (this.mine !== null && lost + sent.length > this.mine + 1)
       this.restoredKept = Math.min(this.mine, keptMoves ?? this.mine);
     this.mostMine = Math.max(this.mostMine, lost + sent.length - 1);
+    this.noteTurn();
     const last = this.outbox.at(-1);
     if (
       !last ||
@@ -835,6 +865,7 @@ export class RemoteMatch<
     this.mine = mine;
     this.standing = standing ?? null;
     this.beforeRelink = new WeakSet(this.outbox);
+    this.shownTurnOf = null;
     // 이 행동을 보낸 때보다 앞으로 돌아갔거나 기기가 스스로 다시 보낸 것이다. 그때 화면이 다시 오면 차례대로 보낸다
     // (`repeat`).
     const alone = this.retry !== null && this.pressed === null;
@@ -923,6 +954,7 @@ export class RemoteMatch<
     const fresh = late !== undefined || this.isNew(text, resync, oneLink);
     if (fresh) this.see(text, late, step);
     this.noteDone(step);
+    this.noteTurn();
     this.mostMine = Math.max(this.mostMine, this.mine ?? 0);
     this.repeat();
     if (this.stopped === null) this.show(snapshot);
@@ -3121,6 +3153,7 @@ export class GuestRoom<
       unchecked,
       sent: this.match.sent,
       withdrew: this.match.withdrew,
+      lastSkipped: this.match.lastSkipped,
       ...(this.mayForget ? { unsavedAfter: this.restoredSent.length } : {}),
       rejections: this.match.rejections,
       seen: this.match.seenOpened(),

@@ -128,6 +128,10 @@ export const SENT_MISMATCH = "기록 속 내 행동이 내가 보낸 것과 달�
 export const SCREENS_DIFFER =
   "방장과 다시 이어진 뒤의 화면이 앞서 본 화면과 달라, 이 게임을 확인하지 못했어요.";
 
+/** 돌아온 방장에게 같은 차례에 전과 다르게 골랐다. 앞서 고른 것이 방장에게 닿았는지는 가릴 수 없다 */
+export const CHOSE_AGAIN =
+  "방장이 돌아온 뒤 전과 다르게 골라, 이 게임을 확인하지 못했어요.";
+
 /** 그만둔 게임 끝 화면의 쌓인 값이 확인한 판까지와 다를 때 */
 export const STANDING_MISMATCH =
   "그만둔 게임 끝 화면의 점수가 확인한 판까지의 점수와 달라요.";
@@ -172,6 +176,8 @@ export interface FairVerifyInput {
   sent: readonly string[];
   /** 돌아간 방장에게 같은 차례에 전과 다른 행동을 고른 적이 있다(`RemoteMatch.withdrew`) */
   withdrew?: boolean;
+  /** 마지막으로 보낸 행동은 돌아간 방장에게 없었고, 다시 온 그 차례에는 고르지 않았다(`RemoteMatch.lastSkipped`) */
+  lastSkipped?: boolean;
   /** 다 남기지 못한 채 새로고침했으면 되살린 행동의 수. `sent`의 그 자리에 빠진 행동이 있을 수 있다 */
   unsavedAfter?: number;
   /** 게임 중 받은 화면(내 카드로 바꾼 것, JSON) */
@@ -668,7 +674,13 @@ export async function verifyFairLog(
     !asRecorded &&
     wentBack &&
     asSent(mine, withoutChosenAgain(mine, sent, keptMoves));
-  if (!asRecorded && !reordered) {
+  // 기록에 그 행동이 있으면 위에서 이미 맞는다
+  const skipped =
+    !asRecorded &&
+    !reordered &&
+    input.lastSkipped === true &&
+    asSent(mine, sent.slice(0, -1));
+  if (!asRecorded && !reordered && !skipped) {
     const differs = mine.findIndex((action, i) => action !== sent[i]);
     const at = differs < 0 ? Math.min(mine.length, sent.length) : differs;
     // 다 남기지 못했으면 그 뒤로는 몇 번째 행동인지 알 수 없다.
@@ -681,7 +693,7 @@ export async function verifyFairLog(
       reason: SENT_MISMATCH,
     };
   }
-  if (input.withdrew) reordered = true;
+  const choseAgain = skipped || input.withdrew === true;
 
   // 받은 화면이 다시 계산한 화면 중에 차례대로 있어야 한다. 게임 중이거나 끝까지 다시 계산하지 못했으면, 마지막 다시
   // 계산한 화면 뒤로 받은 것은 그 뒤의 진행이므로 건너뛴다. 끝까지 다시 계산한 게임 끝에는 그런 화면이 없다(끝 화면 뒤에
@@ -790,6 +802,7 @@ export async function verifyFairLog(
     unchecked,
     checked.unchecked,
     reordered ? SCREENS_DIFFER : null,
+    choseAgain ? CHOSE_AGAIN : null,
   );
 
   if (!input.inFlight) {
