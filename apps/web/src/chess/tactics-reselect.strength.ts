@@ -89,8 +89,8 @@ const USED: Partial<
     seeds: seedsFrom(101, 30),
     boards: 100_000,
   },
-  // 사이에 끼우기: interference-4(Nf7+)는 2026-12-13 첫 실행(씨앗 101~160)에서 고른 판이다. 그 범위의 깔끔한 후보는 그것 하나뿐이라,
-  // interference-1은 모양부터 짓는 판(bench `tactics-shaped.strength.ts`)에서 다시 골랐다(2026-12-14)
+  // 사이에 끼우기는 여기서 고른 문제가 없다. 첫 실행(2026-12-13, 씨앗 101~160)에서 고른 interference-4(Nf7+)는 기물을 얻고도 지는
+  // 판이라 2026-12-30에 바꿨고, 지금 문제는 모양부터 짓는 판(bench `tactics-shaped.strength.ts`)에서 골랐다
   intermezzo: {
     replaced: ["intermezzo-9", "intermezzo-4"],
     seeds: seedsFrom(101, 10),

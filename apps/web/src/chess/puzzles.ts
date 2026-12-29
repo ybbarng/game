@@ -42,6 +42,9 @@ export const RETIRED_TACTIC_IDS: readonly string[] = [
   "overload-6",
   "overload-8",
   "intermezzo-8",
+  "undermining-8",
+  "interference-4",
+  "interference-8",
 ];
 
 /** 전술 묶음의 자료를 문제로 */
@@ -602,9 +605,10 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Nxc1", "Rxc2"],
       },
       {
-        fen: "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30",
-        solution: "Qxb3",
-        line: ["Rbxb3", "Kxf7", "some"],
+        no: 9,
+        fen: "4RK2/8/6R1/2P5/2n1r3/6nk/8/8 w - - 0 30",
+        solution: "Rxg3+",
+        line: ["Kxg3", "Rxe4"],
       },
     ],
   },
@@ -699,9 +703,10 @@ const MORE_TACTIC_SETS: readonly {
         more: { regain: ["Kxf5"] },
       },
       {
-        fen: "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
-        solution: "Nf7+",
-        line: ["Kh5", "Rxc7", "some"],
+        no: 10,
+        fen: "2n4R/4k3/2P5/8/6q1/8/3R4/4K3 w - - 0 30",
+        solution: "Rd7+",
+        line: ["Kf6", "Rxc8", "some"],
       },
       {
         fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30",
@@ -721,9 +726,11 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Nc7", "Rxc7+", "some"],
       },
       {
-        fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
-        solution: "Nc3+",
-        line: ["Kb2", "Kxe5", "some"],
+        no: 11,
+        fen: "1n4R1/3k4/1P6/6P1/4pq2/8/8/2RK4 w - - 0 30",
+        solution: "Rc7+",
+        line: ["Ke6", "Rxb8", "some"],
+        more: { regain: ["Qxg5"] },
       },
     ],
   },

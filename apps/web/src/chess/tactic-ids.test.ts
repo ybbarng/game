@@ -116,6 +116,9 @@ decoy-4 1k6/p4q2/2R5/Kp6/2N5/3P4/8/8 Rc8+
 decoy-5 k7/8/NP1q4/7p/7p/8/B3K3/8 Bd5+
 decoy-6 5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 Re8+
 decoy-7 3N2kn/3K1R2/1P2p3/2q5/8/8/8/8 Rg7+
+undermining-9 4RK2/8/6R1/2P5/2n1r3/6nk/8/8 Rxg3+
+interference-10 2n4R/4k3/2P5/8/6q1/8/3R4/4K3 Rd7+
+interference-11 1n4R1/3k4/1P6/6P1/4pq2/8/8/2RK4 Rc7+
 `
   .trim()
   .split("\n");

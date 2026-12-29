@@ -255,12 +255,25 @@ const DEEP_USED: Partial<
     ],
   },
   xray: { replace: ["xray-8"], seeds: [1], boards: 2_000_000, floor: -230 },
-  // 씨앗 11~13의 후보는 깊은 읽기에 모두 걸려, 씨앗 14~33을 60분 상한으로 돌렸다(31에서 멈춤, 후보 73개)
-  interference: {
-    replace: ["interference-9"],
+  // 기물을 얻고도 지던 문제를 바꾼 판. 지금 문제를 돌리고 밀고 기물을 더한 판을 시간으로 끊어 모아 골랐다
+  undermining: {
+    replace: ["undermining-9"],
     seeds: [],
     boards: 0,
-    pool: ["n4R2/7k/P7/8/4q3/1R6/5K2/8"],
+    pool: ["4RK2/8/6R1/2P5/2n1r3/6nk/8/8"],
+  },
+  // 첫 판은 씨앗 11~13의 후보가 깊은 읽기에 모두 걸려, 씨앗 14~33을 60분 상한으로 돌려 골랐다(31에서 멈춤, 후보 73개). 나머지 둘은
+  // 모양부터 짓는 판과 지금 문제를 돌리고 밀고 기물을 더한 판을 시간으로 끊어 모아 골랐다(docs/26 6절 「기물을 얻고도 지는 판
+  // 바꾸기」). 씨앗으로 다시 낼 수 없어 판을 남긴다
+  interference: {
+    replace: ["interference-9", "interference-10", "interference-11"],
+    seeds: [],
+    boards: 0,
+    pool: [
+      "n4R2/7k/P7/8/4q3/1R6/5K2/8",
+      "2n4R/4k3/2P5/8/6q1/8/3R4/4K3",
+      "1n4R1/3k4/1P6/6P1/4pq2/8/8/2RK4",
+    ],
   },
 };
 const DEEP = process.env.DEEP === "1";
