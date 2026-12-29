@@ -14,7 +14,11 @@ import { MORE_TACTIC_SET_IDS } from "./study-order";
 import { chosenLine } from "./tactic-chosen-lines";
 import { cleanProblems } from "./tactic-gain";
 import { explainTactic } from "./tactics";
-import { moveProblem, worstMoveShortcut } from "./tactics-ideas-suite";
+import {
+  evenTradeHits,
+  moveProblem,
+  worstMoveShortcut,
+} from "./tactics-ideas-suite";
 import { answerKeys, boardKeys } from "./tactics-select-suite";
 
 type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
@@ -43,6 +47,15 @@ const SHORTCUT_OVER: Record<string, string> = {
     "7/8: 「잡지 않거나 가장 싼 기물을 잡는 수 빼기 → 체크가 아닌 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
   interference:
     "6/8: 「체크가 아닌 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 노려지는 칸으로 가는 수」(정답이 모두 체크)",
+};
+
+/**
+ * 「값이 같은 기물끼리 바꾸는 잡기를 고른다」가 3분의 2 넘게 맞히는 묶음(이름 붙은 예외, 맞힌 수의 기대값). 첫 잡기가 본전인 것은 두
+ * 전술의 뜻에 딸린 것이라(잡기만으로 이득이면 전술이 필요 없다) 판 몇 개를 바꾸는 것만으로는 없애기 어렵다(지도 할 일)
+ */
+const EVEN_TRADE_OVER: Record<string, string> = {
+  undermining: "6.56/8",
+  overload: "7.00/8",
 };
 
 /**
@@ -133,6 +146,19 @@ describe("기존 전술 묶음: 수 겉모습 지름길", () => {
         guessMissesEnough(worst.hits, problems.length),
         `${worst.name} ${worst.hits}`,
       ).toBe(!(id in SHORTCUT_OVER));
+    },
+  );
+
+  it.each(OLD_SET_IDS)(
+    "%s: 「값이 같은 기물끼리 바꾸는 잡기를 고른다」가 묶음 문제의 3분의 2 넘게 맞히지 못하거나, 넘는 묶음은 이름 붙은 예외이고 맞힌 수도 적힌 값과 같다",
+    (id) => {
+      const problems = setOf(id).map((p) =>
+        moveProblem(puzzleState(p).position, solutionMove(p)),
+      );
+      const hits = evenTradeHits(problems);
+      const over = EVEN_TRADE_OVER[id];
+      expect(guessMissesEnough(hits, problems.length), `${hits}`).toBe(!over);
+      if (over) expect(`${hits.toFixed(2)}/${problems.length}`).toBe(over);
     },
   );
 });

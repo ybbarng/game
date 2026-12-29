@@ -354,6 +354,22 @@ export function moveProblem(
   };
 }
 
+/**
+ * 겉모습 풀이 「값이 같은 기물끼리 바꾸는 잡기를 고른다」가 맞힌 수의 기대값(그런 잡기가 없으면 모든 수에서 고른다). 표의 값 둘(잡는
+ * 기물·옮기는 기물)을 견주는 단서라 표에는 넣지 않고 따로 재며, 다른 단서와 조합하지 않는다(2026-12-29 HQ가 정함)
+ */
+export function evenTradeHits(
+  problems: readonly { facts: Facts[]; answer: number }[],
+): number {
+  let sum = 0;
+  for (const p of problems) {
+    const even = p.facts.flatMap((f, i) => (f.capture === f.mover ? [i] : []));
+    if (even.length === 0) sum += 1 / p.facts.length;
+    else if (even.includes(p.answer)) sum += 1 / even.length;
+  }
+  return sum;
+}
+
 /** 묶음에서 지름길마다 맞힌 수의 기대값 가운데 가장 큰 것 */
 export function worstMoveShortcut(
   problems: readonly { facts: Facts[]; answer: number }[],
