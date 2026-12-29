@@ -1114,6 +1114,9 @@ export class HeartsGuestSeat {
         if (slot === null) return null;
         slots.push(slot);
       }
+      // 이 판에서 이미 건넨 카드는 바꿀 수 없다. 처음 건넨 그대로 다시 보낸다.
+      const { given } = this.device.passNotes(this.coordinator.deal);
+      if (given) return { ...action, cards: given.map(tokenOf) };
       this.device.notePicked(this.coordinator.deal, slots);
       return { ...action, cards: slots.map(tokenOf) };
     }
