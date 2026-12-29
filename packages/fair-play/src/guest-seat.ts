@@ -742,6 +742,15 @@ export class FairGuestSeat {
       this.coordinator.incident({ seat: 0, reason: askedForNothing(query) });
       return;
     }
+    // 카드를 다시 섞은 뒤에는 죽이기 물음에 답할 수 없다. 다시 이어진 방장이 물으면 기다리지 않고 까닭을 보인다.
+    if (
+      query.kind === "kill" &&
+      this.coordinator.reshuffled &&
+      !this.hostSteps.fromOneLink
+    ) {
+      this.watch.stop();
+      return;
+    }
     this.asking = { id, query, view, at: this.hostSteps.at };
     if (query.kind === "friend" && query.seat !== this.seat) return;
     // 죽이기 차례에만, 주공이 아닌 사람으로서 답한다.
