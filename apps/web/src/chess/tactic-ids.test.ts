@@ -116,7 +116,7 @@ decoy-4 3k4/2p5/4R3/3KP3/2p1N1q1/8/8/8 Re8+
 decoy-5 5N1k/8/3B4/1q5P/8/1b6/2n5/2K3R1 Be5+
 decoy-6 3K4/6R1/5P2/5B2/q7/1b6/2n1N3/7k Be4+
 decoy-7 3N2kn/3K1R2/1P2p3/2q5/8/8/8/8 Rg7+
-decoy-8 8/8/4N2p/KB3P1k/P4p1p/8/7q/8 Be2+
+decoy-8 5b2/5B2/p2N4/k1P3B1/p6P/6K1/2q5/8 Bd2+
 `
   .trim()
   .split("\n");

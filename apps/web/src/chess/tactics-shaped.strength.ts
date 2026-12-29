@@ -252,7 +252,7 @@ const DEEP_USED: Partial<
       "5N1k/8/3B4/1q5P/8/1b6/2n5/2K3R1",
       "3K4/6R1/5P2/5B2/q7/1b6/2n1N3/7k",
       "3N2kn/3K1R2/1P2p3/2q5/8/8/8/8",
-      "8/8/4N2p/KB3P1k/P4p1p/8/7q/8",
+      "5b2/5B2/p2N4/k1P3B1/p6P/6K1/2q5/8",
     ],
   },
   xray: { replace: ["xray-8"], seeds: [1], boards: 2_000_000, floor: -230 },
