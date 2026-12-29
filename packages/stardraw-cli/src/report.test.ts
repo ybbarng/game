@@ -7,7 +7,7 @@ import type {
 } from "@game/stardraw-core";
 import { expect, it } from "vitest";
 
-import { ticketLines } from "./report";
+import { resultText, ticketLines } from "./report";
 
 const TRIAL: ScheduleEntry = {
   fromRound: 1,
@@ -44,6 +44,34 @@ const linesOf = (stopped: boolean) =>
     stopped,
     ledger: LEDGER,
   } as CheckResult & { ledger: PublicLedger }).join("\n");
+
+it.each<[string, Partial<Parameters<typeof resultText>[0]>, string, string]>([
+  [
+    "장부만 검사했을 때",
+    {},
+    "모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)",
+    "실패한 항목은 없지만 주의할 것이 2개 있습니다",
+  ],
+  [
+    "예측서를 찾지 못했을 때",
+    { ticketFailed: true },
+    "장부는 모든 확인을 통과했지만, 확인하려던 예측서를 장부에서 찾지 못했습니다",
+    "장부에 실패한 항목은 없고 주의할 것이 2개 있지만, 확인하려던 예측서를 장부에서 찾지 못했습니다",
+  ],
+  [
+    "다른 원천을 받지 못했을 때",
+    { compare: "unread" },
+    "이 장부는 모든 확인을 통과했지만, 다른 원천을 받지 못해 대조하지 못했습니다",
+    "이 장부에 실패한 항목은 없고 주의할 것이 2개 있지만, 다른 원천을 받지 못해 대조하지 못했습니다",
+  ],
+])(
+  "결과 줄은 %s 주의가 있으면 모든 확인을 통과했다고 하지 않는다",
+  (_name, found, clean, warned) => {
+    const base = { failed: false, compare: null, ticketFailed: false };
+    expect(resultText({ ...base, ...found, warned: 0 })).toBe(clean);
+    expect(resultText({ ...base, ...found, warned: 2 })).toBe(warned);
+  },
+);
 
 it("내 예측서의 회차 이름은 바뀐 일정표까지 따라가 정한다", () => {
   const text = linesOf(false);
