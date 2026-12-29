@@ -46,17 +46,50 @@ export interface Io {
   env: Readonly<Record<string, string | undefined>>;
 }
 
-/** 30초 안에 응답이 없으면 끊는다(멈춘 연결에 매달리지 않게). 부르는 쪽이 더 짧게 정했으면 그때 끊는다 */
-export const timedFetch: typeof fetch = (input, init) => {
-  const limit = AbortSignal.timeout(30_000);
-  return fetch(input, {
-    ...init,
-    signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit,
-  });
-};
+/** 받기 요청 하나를 보내는 최대 횟수 */
+const ATTEMPTS = 3;
+
+/**
+ * 30초 안에 다 받지 못하면 끊고(멈춘 연결에 매달리지 않게) 1초, 2초 쉬었다 다시 받는다. 장부 파일은 하나만 받지 못해도 검사를
+ * 할 수 없어, 잠깐 멈춘 파일 하나 때문에 통째로 그만두지 않게 한다. 끊는 때를 부르는 쪽이 정한 요청(`signal`)과 보내는
+ * 요청(POST)은 한 번만 한다
+ */
+export function steadyFetch(
+  fetchFn: typeof fetch,
+  pause = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms)),
+): typeof fetch {
+  return async (input, init) => {
+    const limit = () => AbortSignal.timeout(30_000);
+    if (init?.signal)
+      return fetchFn(input, {
+        ...init,
+        signal: AbortSignal.any([init.signal, limit()]),
+      });
+    const request = input instanceof Request ? input : null;
+    const method = init?.method ?? request?.method ?? "GET";
+    const attempts = method === "GET" ? ATTEMPTS : 1;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetchFn(input, { ...init, signal: limit() });
+        // 머리글만 오고 본문이 멈추는 것도 여기서 다시 받게 본문까지 받아 둔다
+        return res.body ? new Response(await res.arrayBuffer(), res) : res;
+      } catch (err) {
+        if (attempt < attempts) {
+          await pause(attempt * 1000);
+          continue;
+        }
+        const why = err instanceof Error ? err.message : String(err);
+        throw new Error(`${request?.url ?? input} 주소에서 받지 못함(${why})`, {
+          cause: err,
+        });
+      }
+    }
+  };
+}
 
 const DEFAULT_IO: Io = {
-  fetch: timedFetch,
+  fetch: steadyFetch(fetch),
   print: (text) => console.log(text),
   error: (text) => console.error(text),
   progress: process.stderr.isTTY
