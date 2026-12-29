@@ -12,8 +12,12 @@ import { askedForNothing } from "./audit";
 import { KEY_ASK_MS, ManualClock } from "./clock";
 import type { Incident } from "./coordinator";
 import { prepareGroup } from "./group";
-import { FairGuestSeat, type ToldQuery } from "./guest-seat";
-import type { StepPromise } from "./key-release";
+import {
+  FairGuestSeat,
+  type GuestSeatOptions,
+  type ToldQuery,
+} from "./guest-seat";
+import { type StepPromise, UNDONE_DIFFERS } from "./key-release";
 import type { FairControl, FairQuery } from "./messages";
 
 await prepareGroup("r255");
@@ -25,6 +29,10 @@ function guestSeat(
   told: readonly ToldQuery[] = [],
   guestSeats = [1],
   onAsk = () => {},
+  more: Pick<
+    GuestSeatOptions,
+    "hostLink" | "sealed" | "lostUpTo" | "restore"
+  > = {},
 ) {
   const clock = new ManualClock();
   const incidents: Incident[] = [];
@@ -51,6 +59,7 @@ function guestSeat(
     onSnapshot: () => {},
     onVerify: () => {},
     clock,
+    ...more,
   });
   const view: PlayerView = {
     ...viewOf(createMatch({ rules, seed: 1 }).state, 1),
@@ -185,6 +194,19 @@ it("죽이기 차례가 아닌데 온 죽이기 물음에는 없다고만 하고
   expect(seat.ownAnswers.answers).toEqual([]);
 });
 
+it("카드를 다시 섞은 뒤에도 방장과 끊긴 적이 없으면, 때늦은 죽이기 물음에 없다고만 하고 멈추지 않는다", () => {
+  const { seat, view, ask, sent, incidents } = guestSeat();
+  seat.snapshot({ ...view, phase: "friend" }, [
+    { type: "redealtForDead" } as GameEvent,
+  ]);
+  expect(seat.coordinator.reshuffled).toBe(true);
+  ask();
+  expect(sent).toEqual([
+    { t: "fp", k: "answer", id: "1", from: 1, have: false },
+  ]);
+  expect(incidents).toEqual([]);
+});
+
 describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
   /** 0번 주공이 죽일 차례인 화면(기록 하나 뒤) */
   function killTurn() {
@@ -229,6 +251,52 @@ describe("죽이기 물음에 쓰는 행동의 약속(by)", () => {
     seat.snapshot(view, [], true);
     seat.snapshot(view, []);
     expect(incidents).toEqual([{ seat: 0, reason: askedForNothing(query) }]);
+  });
+
+  describe("새로고침하기 전에 답했고, 방장이 새 연결로 돌아왔다", () => {
+    const query: FairQuery = { kind: "kill", deal: 0, card: "SA" };
+    const back = (more = {}) =>
+      guestSeat([{ query, at: 1, by, host: "host" }], [1], () => {}, {
+        hostLink: () => "host-2",
+        ...more,
+      });
+
+    it("같은 걸음에 다른 카드를 물으면 이름 없이 멈추고 답하지 않는다", () => {
+      const { seat, sent, incidents } = back();
+      const other: FairQuery = { ...query, card: "HA" };
+      const action = { type: "kill", card: "HA" };
+      seat.receive(
+        { t: "fp", k: "query", id: "2", query: other, by: { ...by, action } },
+        0,
+      );
+      expect(incidents).toEqual([{ seat: null, reason: UNDONE_DIFFERS }]);
+      expect(sent).toEqual([]);
+    });
+
+    it("그 걸음 앞으로 돌아갔으면 되돌려진 물음으로 남긴다", () => {
+      const { seat, saved } = back();
+      seat.history([{ events: [], pub: {} as never }]);
+      expect(saved.at(-1)?.map((told) => told.undone)).toEqual([true]);
+    });
+  });
+
+  it("이미 멈춘 기기는 답하지 않는다", () => {
+    const { ask, sent } = guestSeat([], [1], () => {}, { sealed: true });
+    ask();
+    expect(sent).toEqual([]);
+  });
+
+  it("새로고침하기 전에 답한 것을 다 남기지 못했으면 새 물음에 답하지 않고 이름 없이 멈춘다", async () => {
+    const { device } = guestSeat().seat;
+    // 먼저 섞는 기기로 두어 제 덱을 낸 판을 남긴다.
+    device.start(0, [1, 0], ["SA", "S2"]);
+    await device.idle();
+    const restore = device.snapshotAll();
+    const lost = { restore, lostUpTo: 0 };
+    const { ask, sent, incidents } = guestSeat([], [1], () => {}, lost);
+    ask();
+    expect(sent).toEqual([]);
+    expect(incidents).toEqual([{ seat: null, reason: UNDONE_DIFFERS }]);
   });
 
   it("새로고침하기 전에 답한 물음도 게임 끝에 본다", () => {

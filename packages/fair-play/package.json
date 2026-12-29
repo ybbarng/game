@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./clock": "./src/clock.ts",
     "./group": "./src/group.ts",
+    "./key-release": "./src/key-release.ts",
     "./test-random": "./src/test-random.ts"
   },
   "scripts": {

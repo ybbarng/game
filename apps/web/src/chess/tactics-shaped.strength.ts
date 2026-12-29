@@ -15,6 +15,7 @@
  * 돌고(씨앗 하나에 10~15초라 110개면 20분 상한을 넘으니 SELECT_LIMIT_MIN=40으로), DECOY_CHECK=1이면 예전 판 만들기(체크로 내주기)와 그때 범위로 돈다.
  */
 import { appendFileSync, readFileSync } from "node:fs";
+import { material } from "@game/chess-ai";
 import {
   applyMove,
   inCheck,
@@ -34,6 +35,7 @@ import {
   startBalance,
   tilted,
 } from "./start-balance";
+import { deepReader, pickDeep } from "./tactic-deep-suite";
 import type { Tactic } from "./tactics";
 import { STATIC_TACTICS, TACTIC_MISTAKES } from "./tactics-ideas-suite";
 import {
@@ -45,6 +47,7 @@ import {
   searchSet,
   selectSet,
   type TacticCandidate,
+  variantBoard,
 } from "./tactics-select-suite";
 
 declare const console: { log(...args: unknown[]): void };
@@ -116,10 +119,11 @@ const USED: Partial<Record<Tactic, Used>> = {
   clearance: {
     seeds: [],
     boards: 0,
-    // clearance-4는 깔끔한 판을 못 찾았던 이름 붙은 예외, clearance-5~8은 4문제였던 묶음에 더한 문제
+    // clearance-4는 깔끔한 판을 못 찾았던 이름 붙은 예외, 나머지 넷은 4문제였던 묶음에 더한 문제(그때 5번은 깊은 읽기에 걸려
+    // 2026-12-28 9번으로 바꿨다, 아래 `DEEP_USED`)
     replace: [
       "clearance-4",
-      "clearance-5",
+      "clearance-9",
       "clearance-6",
       "clearance-7",
       "clearance-8",
@@ -191,6 +195,60 @@ const USED: Partial<Record<Tactic, Used>> = {
   battery: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
 };
 
+/**
+ * 깊은 읽기(`tactic-deep-suite.ts`)에 걸려 다시 고른 문제(2026-12-27, `DEEP=1`로 돌린다). 고른 후보마다 깊게 읽어 걸리면 빼고
+ * 다시 고른다. 두 묶음의 남은 후보는 이득을 얻고도 비기거나 지거나(판을 지을 때 흑을 얻을 기물만큼 앞서게 했다) 지름길·정답 겹침
+ * 기준에 걸려 쓸 것이 없었다. 그래서 그 후보들을 조금씩 바꾼 판(`variantBoard`) 가운데 처음 기물 차가 `floor` 이상인 판에서
+ * 찾는다. 바꾼 문제는 새 번호를 받으므로(`puzzles.ts` `no`) `replace`에는 지금 번호를 적는다
+ */
+const DEEP_USED: Partial<
+  Record<Tactic, Used & { replace: string[]; floor?: number }>
+> = {
+  clearance: {
+    // 첫 판은 씨앗 1에서 24분 동안 만든 판 5,334개의 후보 54개 가운데, 지름길 기준과 정답 겹침 기준을 함께 지키는 정답(Rg3+)의
+    // 판이다. 시간으로 멈춰 씨앗 대신 판을 남긴다. 나머지 셋은 위 `USED`의 판에 백 기물을 하나둘 더한 판에서 골랐다(docs/26 6절 「깊은 읽기」의 「해설대로 두면 손해라 고친 문제」)
+    replace: ["clearance-9", "clearance-10", "clearance-11", "clearance-12"],
+    seeds: [],
+    boards: 0,
+    pool: [
+      "8/8/8/5rr1/P5NK/4p2R/5N2/5bk1",
+      "5b1N/5R2/P2q2Pk/8/K7/8/8/8",
+      "7q/N4Q2/3N2n1/1KB1b1k1/7r/8/8/8",
+      "k7/prRN4/4N3/1q6/8/2K5/8/8",
+    ],
+  },
+  // 묶음의 지름길을 기준 안으로 줄이려고 바꾼 넷(docs/26 6절 「과부하·중간 수 다시 고르기」). 과부하 모양으로 지은 판과 그 판에서
+  // 기물을 옮기거나 더한 판을 시간으로 끊어 모았고, 후보마다 다른 일곱 판과 함께 지름길을 셌다. 씨앗으로 다시 낼 수 없어 판을 남긴다
+  overload: {
+    replace: ["overload-10", "overload-11", "overload-12", "overload-13"],
+    seeds: [],
+    boards: 0,
+    pool: [
+      "2rk4/1Qb5/1nPn4/8/8/2P4K/7B/8",
+      "8/4R2K/2B5/Nb6/8/1r2Pn2/3n4/3k4",
+      "8/Q6R/2K5/8/1P1q4/5n2/5k1r/8",
+      "3K4/5b2/P5Pn/8/6n1/7B/8/3k4",
+    ],
+  },
+  // 같은 까닭으로 바꾼 하나. 무작위 판에서 찾은 중간 수 판의 기물을 옮기고 백 폰(h6)을 더한 판이다
+  intermezzo: {
+    replace: ["intermezzo-11"],
+    seeds: [],
+    boards: 0,
+    pool: ["n7/1Kp5/7P/6Br/7Q/5k1r/8/8"],
+  },
+  xray: { replace: ["xray-8"], seeds: [1], boards: 2_000_000, floor: -230 },
+  // 씨앗 11~13의 후보는 깊은 읽기에 모두 걸려, 씨앗 14~33을 60분 상한으로 돌렸다(31에서 멈춤, 후보 73개)
+  interference: {
+    replace: ["interference-9"],
+    seeds: [],
+    boards: 0,
+    pool: ["n4R2/7k/P7/8/4q3/1R6/5K2/8"],
+  },
+};
+const DEEP = process.env.DEEP === "1";
+const readDeep = deepReader(progress);
+
 /** 문제 자료를 후보 꼴로(남기는 문제) */
 function asCandidate(
   tactic: Tactic,
@@ -214,21 +272,43 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     const checkDecoy = t === "decoy" && process.env.DECOY_CHECK === "1";
     // DECOY_ESCAPE=1: 비키면 메이트인 끌어들이기 판 만들기
     const escapeDecoy = t === "decoy" && process.env.DECOY_ESCAPE === "1";
-    const used = checkDecoy
+    const base = checkDecoy
       ? CHECK_DECOY_USED
       : escapeDecoy
         ? ESCAPE_DECOY_USED
         : USED[t];
-    const make = checkDecoy
-      ? CHECK_DECOY
-      : escapeDecoy
-        ? ESCAPE_DECOY
-        : SHAPED[t];
-    if (!used || !make) throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
+    const deep = DEEP ? DEEP_USED[t] : undefined;
+    const used: Used | undefined = deep ?? base;
+    // 바꿀 바탕 판: 앞서 찾은 후보 가운데 지금 다른 문제로 쓰는 판은 뺀다(거의 같은 문제가 둘이 되지 않게)
+    const shipped = CHESS_PUZZLE_SETS.flatMap((s) =>
+      s.puzzles.flatMap((p) =>
+        p.kind === "tactic" && !deep?.replace.includes(p.id) ? [p.fen] : [],
+      ),
+    );
+    const bases = (USED[t]?.pool ?? [])
+      .map((f) => `${f} w - - 0 30`)
+      .filter((f) => !shipped.includes(f))
+      .map((f) => parseFen(f));
+    const variant = (rand: () => number, least: number) => {
+      const pos = variantBoard(rand, bases);
+      return pos && material(pos.board, "w") >= least ? pos : null;
+    };
+    const floor = deep?.floor;
+    const make =
+      floor !== undefined
+        ? (rand: () => number) => variant(rand, floor)
+        : checkDecoy
+          ? CHECK_DECOY
+          : escapeDecoy
+            ? ESCAPE_DECOY
+            : SHAPED[t];
     const seeds =
       process.env.SHAPED_SEEDS && process.env.SHAPED_SEEDS !== "none"
         ? process.env.SHAPED_SEEDS.split(",").map(Number)
-        : used.seeds;
+        : (used?.seeds ?? []);
+    // 남긴 판만 다시 보는 전술(씨앗 없음, 중간 수)은 판 만들기가 없어도 된다
+    if (!used || (!make && seeds.length > 0))
+      throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
     const boards = Number(process.env.SHAPED_BOARDS ?? used.boards);
     const deadline =
       Date.now() + Number(process.env.SELECT_LIMIT_MIN ?? 20) * 60_000;
@@ -236,7 +316,7 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     const all: TacticCandidate[] = [];
     let made = 0;
     const counting = (rand: () => number) => {
-      const pos = make(rand);
+      const pos = make?.(rand) ?? null;
       if (pos) made++;
       return pos;
     };
@@ -317,12 +397,9 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
       const kept = (set?.puzzles ?? [])
         .filter((p) => !replaced.includes(p.id))
         .map((p) => asCandidate(t, p));
-      const r = replaceSome(
-        kept,
-        all,
-        replaced.length + (used.add ?? 0),
-        avoid,
-      );
+      const pick = (left: readonly TacticCandidate[]) =>
+        replaceSome(kept, left, replaced.length + (used.add ?? 0), avoid);
+      const r = (DEEP ? pickDeep(all, pick, readDeep) : null) ?? pick(all);
       progress(
         `${t} 고름 ${r.cases.length}/${replaced.length + (used.add ?? 0)} 묶음 지름길 ${r.worst.hits.toFixed(2)}/${kept.length + r.cases.length} (${r.worst.name})`,
       );

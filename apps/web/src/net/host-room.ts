@@ -13,7 +13,7 @@ import type {
   PresetDeal,
   RuleSet,
 } from "@game/mighty-engine";
-import { botName } from "@/game/bot-names";
+import { roomBotNames } from "@/game/bot-names";
 import type { BotRunner } from "@/game/bot-runner";
 import { type RejectWhy, UNREADABLE_ACTION } from "@/game/host";
 import {
@@ -162,8 +162,12 @@ export interface IncidentNotice {
   seat: number | null;
   reason: string;
   own: boolean;
+  /** 내 기기의 판이 멈췄다 */
+  halted: boolean;
   /** 누가 했는지 확인하는 중(확정 알림이 뒤따른다) */
   pending?: boolean;
+  /** 앞 게임에서 찾은 것이다 */
+  past?: boolean;
 }
 
 /** 시작할 때 막 들어온 사람의 환영을 기다리는 상한. 서명 하나라 보통 바로 끝난다 */
@@ -272,6 +276,8 @@ export class HostRoom<
   gameNo = 1;
   /** 마지막으로 시작을 알린 게임 번호 */
   private toldGame = 0;
+  /** 시작을 알린 게임의 컴퓨터 이름(자리마다). 그 뒤에 비는 자리는 빌 때 더한다 */
+  private toldBots: ReadonlyMap<number, string> = new Map();
   /**
    * 이 게임의 시작을 알렸다. 참가자는 그때 들은 규칙·방 종류·자리로 기록을 확인하므로, 대국을 만들기 전이어도(준비하다
    * 새로고침했어도) 이제 바꾸거나 새 사람을 앉히지 않는다
@@ -527,11 +533,15 @@ export class HostRoom<
         secret: g.secret,
         name: this.names.get(seat) ?? "손님",
         ...(g.peerId === null && !g.dropped ? { quit: true as const } : {}),
+        ...(g.bankruptBack ? { bankruptBack: true as const } : {}),
       })),
       kickedTokens: [...this.kickedTokens],
       commitments: this.commitments,
       ...(this.gameNo > 1 ? { gameNo: this.gameNo } : {}),
       ...(this.told ? { told: true as const } : {}),
+      ...(this.toldGame === this.gameNo
+        ? { botNames: [...this.botNamesNow()] }
+        : {}),
       ...(this.dealing() ? { dealing: true as const } : {}),
       ...(this.folded ? { folded: this.folded } : {}),
       ...(this.missing ? { missing: this.missing } : {}),
@@ -568,6 +578,7 @@ export class HostRoom<
     this.fairOption = saved.fair;
     this.gameNo = saved.gameNo ?? 1;
     if (saved.told) this.toldGame = this.gameNo;
+    this.toldBots = new Map(saved.botNames);
     // 새로고침하는 동안 모두 끊겼다. 바로 다시 시작해도 방금 끊긴 사람처럼 돌아오기를 기다린다.
     const at = this.clock.now();
     for (const g of saved.guests) {
@@ -578,6 +589,7 @@ export class HostRoom<
         commit: g.commit,
         secret: g.secret,
         standInTimer: null,
+        bankruptBack: g.bankruptBack === true,
       });
       this.names.set(g.seat, g.name);
     }
@@ -795,7 +807,27 @@ export class HostRoom<
     return this.kit.startRules?.(this.rules, { bankruptBack }) ?? this.rules;
   }
 
+  /**
+   * 지금 컴퓨터가 맡은 자리의 이름(앉은 사람과 겹치지 않는다). 시작을 알린 뒤에는 그대로다. 참가자는 그때 들은 이름을 게임이
+   * 끝날 때까지 쓴다
+   */
+  private botNamesNow(): Map<number, string> {
+    const people = new Map([[0, this.hostName]]);
+    for (const seat of this.guests.keys())
+      people.set(seat, this.names.get(seat) ?? "손님");
+    const told = this.toldGame === this.gameNo;
+    const names = roomBotNames(
+      this.botNames,
+      people,
+      this.kit.playerCount(this.rules),
+      told ? this.toldBots : undefined,
+    );
+    if (told) this.toldBots = names;
+    return names;
+  }
+
   lobby(): LobbyState {
+    const bots = this.botNamesNow();
     const seats: LobbySeat[] = Array.from(
       { length: this.kit.playerCount(this.rules) },
       (_, seat) => {
@@ -824,7 +856,7 @@ export class HostRoom<
           };
         return {
           seat,
-          name: botName(this.botNames, seat),
+          name: bots.get(seat) as string,
           kind: "bot",
           connected: true,
         };
@@ -1483,6 +1515,7 @@ export class HostRoom<
         seat: incident.seat,
         reason: incident.reason,
         own: true,
+        halted: true,
         ...(incident.pending ? { pending: true } : {}),
       });
     this.noteCheck(0, incident.pending === true);
@@ -1638,11 +1671,14 @@ export class HostRoom<
         hash: g.commit,
       })),
     ];
-    // 시작을 들은 규칙으로 끝까지 가므로 앉을 사람이 정해진 지금 정한다. 뒤에는 줄어들 뿐이다.
-    this.rules = this.startRules(
-      this.fairGroup() !== null &&
-        [...this.guests.values()].every((guest) => guest.bankruptBack),
-    );
+    // 시작을 들은 규칙으로 끝까지 가므로 앉을 사람이 정해진 지금 정한다. 뒤에는 줄어들 뿐이다. 이미 알린 게임을 다시
+    // 시작하는 것이면 알린 규칙 그대로 한다(참가자는 처음 들은 규칙으로 확인한다).
+    if (!this.told)
+      this.rules = this.startRules(
+        this.fairGroup() !== null &&
+          [...this.guests.values()].every((guest) => guest.bankruptBack),
+      );
+    if (this.toldGame !== this.gameNo) this.toldBots = new Map();
     this.toldGame = this.gameNo;
     this.folded = null;
     this.missing = null;
@@ -2268,17 +2304,19 @@ export class HostRoom<
       case "incident": {
         const seat = this.seatOf(from);
         if (seat === null || typeof message.reason !== "string") return;
+        const past = ofOtherGame(message, this.gameNo);
         const notice: IncidentNotice = {
           reporter: seat,
           seat: accusedSeat(message, this.gameNo),
           reason: message.reason.slice(0, 200),
           ...(message.pending === true ? { pending: true } : {}),
+          ...(past ? { past } : {}),
           own: false,
+          halted: false,
         };
         if (this.isNews(notice))
           for (const l of this.incidentListeners) l(notice);
-        if (!ofOtherGame(message, this.gameNo))
-          this.noteCheck(seat, notice.pending === true);
+        if (!past) this.noteCheck(seat, notice.pending === true);
         break;
       }
       case "join": {

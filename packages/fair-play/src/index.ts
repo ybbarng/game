@@ -5,6 +5,7 @@ export * from "./coordinator";
 export * from "./device";
 export * from "./dropout";
 export * from "./guest-seat";
+export * from "./heard-steps";
 export * from "./hearts";
 export * from "./hearts-table";
 export * from "./host-table";
@@ -24,3 +25,4 @@ export * from "./shuffle-proof";
 export * from "./sra";
 // 시험 전용 난수원은 타입만. 만드는 함수는 하위 경로 `@game/fair-play/test-random`으로만 내보낸다
 export type { SeededTestRandom } from "./test-random";
+export type { KeptHeard } from "./undone-watch";

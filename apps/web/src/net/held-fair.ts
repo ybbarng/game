@@ -39,6 +39,11 @@ export class HeldFairs {
     this.items.push(item);
   }
 
+  /** 이 사람의 것을 버린다. 새로고침한 방장은 제가 아는 것을 처음부터 다시 보낸다 */
+  forget(from: number): void {
+    for (const item of this.take()) if (item.from !== from) this.add(item);
+  }
+
   /** 모두 꺼내고 비운다 */
   take(): HeldFair[] {
     const { items } = this;

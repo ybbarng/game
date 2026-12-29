@@ -214,6 +214,14 @@ export function hidesHostKeys(
   };
 }
 
+/** 고친 방장: 이 까닭으로 판을 멈췄다고 알리기만 한다. 대국은 그대로다 */
+export function saysStopped(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  reason: string,
+): void {
+  host.transport.send({ t: "incident", reporter: 0, seat: null, reason });
+}
+
 /** 고친 방장: `when`에 맞는 섞기(번호)를 다 열 때 제 열쇠를 한 장만 낸다. `count`는 그렇게 낸 수 */
 export function opensOneHostKey(
   host: { fair: unknown },
@@ -344,11 +352,13 @@ export function forgesOneSnapshot(
 
 /**
  * 고친 방장 기기: 참가자에게 가는 화면 하나 앞에 지어낸 화면을 끼워 보내고, 곧바로 진짜 화면을 보내 게임을 이어 간다.
- * `rewrite`가 null이면 끼우지 않고 다음 화면을 기다린다. `done`은 끼워 보냈는지
+ * `rewrite`가 null이면 끼우지 않고 다음 화면을 기다린다. `history`(방장이 다시 보내는 지난 걸음)를 주면 거기에도 끼워,
+ * 다시 이어질 때 보내는 걸음이 전에 보낸 것과 같다. `done`은 끼워 보냈는지
  */
 export function slipsInSnapshot(
   host: { transport: { send(message: unknown, to?: string): void } },
   rewrite: (view: Record<string, unknown>) => object | null,
+  history?: { events: object[] }[],
 ): { done(): boolean } {
   const { transport } = host;
   const send = transport.send.bind(transport);
@@ -358,6 +368,8 @@ export function slipsInSnapshot(
     const forged = !done && m.t === "snapshot" ? rewrite(m.view) : null;
     if (forged) {
       done = true;
+      // 지금 보내려는 진짜 화면의 걸음 바로 앞이다
+      history?.splice(-1, 0, { events: [] });
       send({ ...m, view: forged, events: [] }, to);
     }
     send(message, to);

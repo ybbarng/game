@@ -12,8 +12,46 @@ import {
   type Tactic,
 } from "./tactics";
 
-/** 전술 문제 자료 한 줄: 판·정답과 주된 수순, 주된 수순을 더 풀어 주는 자료(`LineMore`, 필요한 문제만) */
-type TacticRaw = Raw & { line: MainLine; more?: LineMore };
+/**
+ * 전술 문제 자료 한 줄: 판·정답과 주된 수순, 주된 수순을 더 풀어 주는 자료(`LineMore`, 필요한 문제만). 푼 기록이 문제 번호(id)로
+ * 남아, 문제를 바꾸거나 앞 문제를 빼면 `no`로 번호를 적어 옛 기록이 다른 문제에 붙지 않게 한다(없으면 묶음 안 차례가 번호다).
+ * 쓰지 않게 된 번호는 `RETIRED_TACTIC_IDS`에 둔다
+ */
+type TacticRaw = Raw & {
+  line: MainLine;
+  more?: LineMore;
+  no?: number;
+  picked?: true;
+};
+
+/** 바꾸거나 뺀 전술 문제의 번호. 이 기기에 남은 옛 기록이 새 문제에 붙지 않게 다시 쓰지 않는다 */
+export const RETIRED_TACTIC_IDS: readonly string[] = [
+  "discovered-4",
+  "overload-2",
+  "intermezzo-2",
+  "intermezzo-5",
+  "clearance-5",
+  "xray-5",
+  "discovered-5",
+  "interference-7",
+  "clearance-1",
+  "clearance-2",
+  "clearance-7",
+  "overload-3",
+  "overload-5",
+  "overload-6",
+  "overload-8",
+  "intermezzo-8",
+];
+
+/** 전술 묶음의 자료를 문제로 */
+const tacticPuzzles = (tactic: Tactic, raws: readonly TacticRaw[]) =>
+  raws.map((p, i) => ({
+    id: `${tactic}-${p.no ?? i + 1}`,
+    kind: "tactic" as const,
+    tactic,
+    ...p,
+  }));
 
 /**
  * 메이트 문제의 주제(묶음 「뒷줄 메이트」·「빗나가게 하기」·「이중 체크」).
@@ -44,6 +82,10 @@ export type ChessPuzzle = {
       line: MainLine;
       /** 주된 수순 뒤 흑이 되찾는 수·다른 받기(해설이 말한다. 시험이 기물 값만 센 탐색과 같은지 본다, `LineMore`) */
       more?: LineMore;
+      /** 문제를 바꿔 새로 받은 번호(묶음 안 차례가 번호인 문제에는 없다) */
+      no?: number;
+      /** 기물 셈이 고른 백 수가 깊게 읽으니 손해라, 해설 수순을 깊은 읽기로 골라 적음(`tacticLine`·`lineMore`의 `picked`) */
+      picked?: true;
     }
   | { kind: "endgame" }
   | { kind: "outside" }
@@ -475,14 +517,16 @@ const TACTIC_SETS: readonly {
         line: ["Kg7", "Rxc2", "every"],
       },
       {
-        fen: "7r/6k1/4KN2/q1BR4/8/1P4N1/3r4/8 w - - 0 30",
-        solution: "Bf8+",
-        line: ["Kxf8", "Rxa5", "every"],
+        no: 8,
+        fen: "7K/7p/1q6/8/8/2kB4/3R4/1rNR4 w - - 0 30",
+        solution: "Ne2+",
+        line: ["Kb3", "Rxb1+", "every"],
       },
       {
-        fen: "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30",
-        solution: "Bc4+",
-        line: ["Kf6", "Bxd3"],
+        no: 9,
+        fen: "R7/5q1k/6r1/N5p1/8/1R2K3/B7/8 w - - 0 30",
+        solution: "Rb7",
+        line: ["Qxb7", "Nxb7", "some"],
       },
       {
         fen: "8/q7/8/4Pk2/2N2r2/2K5/B7/R7 w - - 0 30",
@@ -538,7 +582,8 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30",
         solution: "Nxd3",
-        line: ["Rb5", "Nf2", "some"],
+        line: ["Rb5", "Nc5", "some"],
+        picked: true,
       },
       {
         fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30",
@@ -574,36 +619,40 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Nxb2", "Rxb6"],
       },
       {
-        fen: "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30",
-        solution: "Rxa5",
-        line: ["Qxa5", "Kxf1"],
-        more: { regain: ["Qxc3"] },
+        no: 9,
+        fen: "8/1K6/Qn2B3/6r1/2p3R1/4b3/8/2n4k w - - 0 30",
+        solution: "Rxg5",
+        line: ["Bxg5", "Qxb6"],
       },
       {
-        fen: "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30",
-        solution: "Rxd6",
-        line: ["Qxd6+", "Kxg5"],
-        more: { regain: ["Qxh2"] },
+        no: 10,
+        fen: "2rk4/1Qb5/1nPn4/8/8/2P4K/7B/8 w - - 0 30",
+        solution: "Bxd6",
+        line: ["Bxd6", "Qxb6+"],
+        more: { close: true },
       },
       {
         fen: "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
         solution: "Bxd5",
-        line: ["Kh6", "Bxb7"],
-        more: {
-          close: true,
-          guard: ["Rxb7", "Qxb7"],
-          retake: ["Rxd5", "Qxb7+", "Kh6", "Qxd5"],
-        },
+        line: ["Rxd5", "Qxb7+"],
+        more: { close: true },
+        picked: true,
       },
       {
-        fen: "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
-        solution: "Rxd5",
-        line: ["Bxd5", "Kxg6"],
+        no: 12,
+        fen: "8/Q6R/2K5/8/1P1q4/5n2/5k1r/8 w - - 0 30",
+        solution: "Rxh2+",
+        line: ["Nxh2", "Qxd4+"],
+        more: { close: true },
+        picked: true,
       },
       {
-        fen: "8/8/5b2/2K2Q2/1n6/r2R3B/1q1n4/k7 w - - 0 30",
-        solution: "Rxa3+",
-        line: ["Qxa3", "Qxf6+"],
+        no: 13,
+        fen: "3K4/5b2/P5Pn/8/6n1/7B/8/3k4 w - - 0 30",
+        solution: "Bxg4+",
+        line: ["Nxg4", "gxf7"],
+        more: { close: true },
+        picked: true,
       },
       {
         fen: "qr1n3R/8/1r6/7P/1k1B4/8/Q4N2/4K3 w - - 0 30",
@@ -611,9 +660,10 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Rxa8", "Bxb6", "some"],
       },
       {
-        fen: "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30",
-        solution: "Bxe1",
-        line: ["Rxe1", "Kxh7", "some"],
+        no: 11,
+        fen: "8/4R2K/2B5/Nb6/8/1r2Pn2/3n4/3k4 w - - 0 30",
+        solution: "Bxf3+",
+        line: ["Nxf3", "Nxb3", "some"],
       },
     ],
   },
@@ -630,11 +680,12 @@ const MORE_TACTIC_SETS: readonly {
           regain: ["Bxb6+"],
           close: true,
           others: [
-            ["Qg2", "Bxg2+"],
+            ["Qg2", "Bxe3"],
             ["Kg1", "Bxe3+"],
             ["Kh2", "Bxe3"],
           ],
         },
+        picked: true,
       },
       {
         fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
@@ -660,25 +711,14 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
         solution: "Ne4+",
-        line: ["Kc4", "Qxf3", "some"],
+        line: ["Kb5", "Qxf3", "some"],
+        picked: true,
       },
       {
-        fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
-        solution: "Rf3+",
-        line: ["Kg5", "Qxg2"],
-        more: {
-          regain: ["Qxg4+", "Qxg4+", "Kxg4"],
-          others: [
-            ["Kg6", "Qxg2"],
-            ["Ke6", "Qxg2"],
-            ["Ke7", "Qxg2"],
-            ["Kg7", "Qxg2"],
-            ["Qf4", "Rxf4+"],
-            ["Qxf3", "Qxf3+"],
-            ["Qf5+", "gxf5"],
-            ["Nf4", "Rxf4+"],
-          ],
-        },
+        no: 9,
+        fen: "n4R2/7k/P7/8/4q3/1R6/5K2/8 w - - 0 30",
+        solution: "Rb7+",
+        line: ["Nc7", "Rxc7+", "some"],
       },
       {
         fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
@@ -706,9 +746,10 @@ const MORE_TACTIC_SETS: readonly {
         },
       },
       {
-        fen: "8/6k1/2KN4/1Q4B1/3b4/2n1R1q1/6P1/8 w - - 0 30",
-        solution: "Qb7+",
-        line: ["Kg6", "Rxg3"],
+        no: 9,
+        fen: "8/5R2/7n/5p1B/2k5/3q4/8/KN1R4 w - - 0 30",
+        solution: "Rc7+",
+        line: ["Kb3", "Rxd3+", "every"],
       },
       {
         fen: "5B2/1R6/qnK5/8/8/8/8/4k3 w - - 0 30",
@@ -723,9 +764,18 @@ const MORE_TACTIC_SETS: readonly {
         more: { regain: ["Nxh5", "Qxh5+"], others: [["Ke3", "#"]] },
       },
       {
-        fen: "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30",
-        solution: "Rf6+",
-        line: ["Kg3", "Bxh7", "some"],
+        no: 10,
+        fen: "6k1/8/7b/P4N2/3q4/1p2RB2/6n1/7K w - - 0 30",
+        solution: "Re8+",
+        line: ["Kf7", "Nxd4"],
+        more: {
+          regain: ["Kxe8"],
+          others: [
+            ["Kh7", "Nxd4"],
+            ["Bf8", "Nxd4"],
+          ],
+        },
+        picked: true,
       },
       {
         fen: "8/8/7b/7K/8/1r3N1k/3R4/8 w - - 0 30",
@@ -738,9 +788,10 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Kb5", "Kxd3", "every"],
       },
       {
-        fen: "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30",
-        solution: "Qa7+",
-        line: ["Kb4", "Bxe5", "some"],
+        no: 11,
+        fen: "n7/1Kp5/7P/6Br/7Q/5k1r/8/8 w - - 0 30",
+        solution: "Qf4+",
+        line: ["Kg2", "Kxa8", "every"],
       },
     ],
   },
@@ -808,17 +859,20 @@ const STATIC_TACTIC_SETS: readonly {
     tactic: "clearance",
     summary:
       "내 기물 하나가 다른 내 기물이 쓰려는 칸이나 길을 막고 있을 때가 있어요. 막고 있는 기물을 먼저 옮기면, 다음 수에 다른 기물이 그 빈칸으로 가거나 그 칸을 지나가서 흑 기물을 잡거나 포크를 걸어요. 이 묶음의 문제에서는 옮기는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요. 흑이 체크를 어떻게 풀어도 방금 비운 칸을 쓰는 다음 수가 남아 있어요. 이렇게 다른 내 기물이 쓰도록 칸이나 길을 비우는 수를 길 비우기라고 해요.",
+    // 차례: 10번은 백이 둘 수 있는 체크가 정답 하나뿐이라 개념 없이도 고를 수 있고, 다음 수가 11번과 같은 Nf7+라 앞자리와 바로
+    // 옆자리에 두지 않는다(2026-12-28 HQ 리뷰). `no`가 없는 문제는 묶음 안 차례가 번호라 자리를 옮기지 않는다
     puzzles: [
       {
-        fen: "7N/2RQ1K2/k7/8/1q6/6r1/2Pr4/8 w - - 0 30",
-        solution: "Ra7+",
-        line: ["Kb6", "Qc7+"],
+        no: 12,
+        fen: "k7/prRN4/4N3/1q6/8/2K5/8/8 w - - 0 30",
+        solution: "Rc8+",
+        line: ["Rb8", "Nc7+"],
       },
       {
-        fen: "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
-        solution: "Qc4+",
-        line: ["Ke3", "Re4+"],
-        more: { regain: ["Rxe4", "Bg1+", "Qf2+", "Bxf2+", "Kd2", "Qxe4"] },
+        no: 11,
+        fen: "7q/N4Q2/3N2n1/1KB1b1k1/7r/8/8/8 w - - 0 30",
+        solution: "Qf5+",
+        line: ["Kh6", "Nf7+"],
       },
       {
         fen: "8/K7/8/B2q1p1N/k5r1/8/2R1Q3/7N w - - 0 30",
@@ -832,7 +886,8 @@ const STATIC_TACTIC_SETS: readonly {
         line: ["Kb2", "Nc4+"],
       },
       {
-        fen: "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1 w - - 0 30",
+        no: 9,
+        fen: "8/8/8/5rr1/P5NK/4p2R/5N2/5bk1 w - - 0 30",
         solution: "Rg3+",
         line: ["Bg2", "Nh3+"],
       },
@@ -843,9 +898,10 @@ const STATIC_TACTIC_SETS: readonly {
         more: { regain: ["Qxh4", "Bxh4"] },
       },
       {
-        fen: "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8 w - - 0 30",
-        solution: "Rh3+",
-        line: ["Kg1", "Nf3+"],
+        no: 10,
+        fen: "5b1N/5R2/P2q2Pk/8/K7/8/8/8 w - - 0 30",
+        solution: "Rh7+",
+        line: ["Kg5", "Nf7+"],
       },
       {
         fen: "6bk/8/8/8/3R4/7K/1q1n4/6B1 w - - 0 30",
@@ -939,10 +995,10 @@ const STATIC_TACTIC_SETS: readonly {
         line: ["Rxd6", "Rxd6", "some"],
       },
       {
-        fen: "2K5/8/R5b1/b3r1q1/8/6Q1/5B2/5k2 w - - 0 30",
-        solution: "Rxg6",
-        line: ["Re8+", "Kd7", "some"],
-        more: { regain: ["Qxg3", "Bxg3"] },
+        no: 8,
+        fen: "1k4K1/8/5R2/Rnr2Q2/8/b3q2P/8/8 w - - 0 30",
+        solution: "Rxb5+",
+        line: ["Rxb5", "Qxb5+"],
       },
       {
         fen: "3bQ3/8/2B1n1q1/3R3b/8/8/k4K2/8 w - - 0 30",
@@ -1021,12 +1077,7 @@ export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
     id: s.tactic,
     title: TACTIC_NAMES[s.tactic],
     summary: s.summary,
-    puzzles: s.puzzles.map((p, i) => ({
-      id: `${s.tactic}-${i + 1}`,
-      kind: "tactic" as const,
-      tactic: s.tactic,
-      ...p,
-    })),
+    puzzles: tacticPuzzles(s.tactic, s.puzzles),
   })),
   {
     id: "back-rank",
@@ -1071,11 +1122,6 @@ export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
     id: s.tactic,
     title: TACTIC_NAMES[s.tactic],
     summary: s.summary,
-    puzzles: s.puzzles.map((p, i) => ({
-      id: `${s.tactic}-${i + 1}`,
-      kind: "tactic" as const,
-      tactic: s.tactic,
-      ...p,
-    })),
+    puzzles: tacticPuzzles(s.tactic, s.puzzles),
   })),
 ];

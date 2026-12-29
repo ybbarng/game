@@ -7,7 +7,12 @@ import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { setSize } from "./set-size";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
-import { closeBracketSplits, everyPixel, overflowingGlue } from "./word-wrap";
+import {
+  closeBracketSplits,
+  everyPixel,
+  openBracketSplits,
+  overflowingGlue,
+} from "./word-wrap";
 
 /** 이름이 `title`인 문제 묶음의 문제 수 */
 const puzzleCount = (title: string) =>
@@ -566,7 +571,7 @@ test(
       .getAttribute("data-target");
     await tapSquare(page, to as string, touch);
     await expect(page.getByRole("status")).toHaveText(
-      "그 수로는 기물을 얻지 못해요.",
+      "이 문제에서 찾는 수가 아니에요.",
     );
     await page.getByRole("button", { name: "다시 하기" }).click();
 
@@ -608,27 +613,27 @@ test(
     });
     await page.getByRole("button", { name: "← 목록" }).click();
 
-    // 길 비우기 2번: Qc4+ Ke3 Re4+ 포크, 흑 룩이 포크한 룩을 잡으면 백이 체크로 퀸과 룩을 얻는다(수마다 누가 두는지 밝힘)
+    // 길 비우기 2번: Qf5+ Kh6 뒤 나이트가 비운 f7로 가서 Nf7+ 포크
     await page
       .getByRole("region", { name: "길 비우기" })
       .getByRole("button", { name: "길 비우기 2번" })
       .click();
-    await tapSquare(page, "g4", touch);
-    await tapSquare(page, "c4", touch);
-    const recapture = page.getByText(/백은 비숍\(h2\)을 g1로 옮겨 체크해요/);
-    await expect(recapture).toBeVisible();
+    await tapSquare(page, "f7", touch);
+    await tapSquare(page, "f5", touch);
+    const fork = page.getByText(/백 나이트\(d6\)가 비운 f7로 가서\(Nf7\+\)/);
+    await expect(fork).toBeVisible();
     await expect(
       page.getByText("흑이 체크를 풀면", { exact: false }),
     ).toBeVisible();
-    await recapture.scrollIntoViewIfNeeded();
+    await fork.scrollIntoViewIfNeeded();
     await page.screenshot({
-      path: info.outputPath("chess-clearance-recapture.png"),
+      path: info.outputPath("chess-clearance-fork.png"),
     });
   },
 );
 
 test(
-  "체스 수 배우기: 전술 해설은 닫는 괄호 뒤 조사에서 줄이 바뀌지 않고 묶음이 넘치지 않으며, 판에 나이트가 둘이면 어느 나이트인지 밝힌다",
+  "체스 수 배우기: 전술 해설은 여는 괄호 앞과 닫는 괄호 뒤 조사에서 줄이 바뀌지 않고 묶음이 넘치지 않으며, 판에 나이트가 둘이면 어느 나이트인지 밝힌다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 해설 목록은 공용 문제 화면(PuzzleScreen)이 그린다. 글 폭을 바꿔 가며 재므로 화면 크기 하나로 본다
@@ -675,6 +680,19 @@ test(
     await page.screenshot({
       path: info.outputPath("chess-explain-wrap.png"),
     });
+    await page.getByRole("button", { name: "← 목록" }).click();
+
+    // 중간 수 5번: 「·」로 이은 긴 낱말 「퀸(d4)·나이트(g2)는」도 「나이트 / (g2)는」으로 갈리지 않는다
+    await page
+      .getByRole("region", { name: "중간 수" })
+      .getByRole("button", { name: "중간 수 5번" })
+      .click();
+    await tapSquare(page, "e3", false);
+    await tapSquare(page, "e8", false);
+    const named = page.locator("ul", { hasText: "퀸(d4)·나이트(g2)는" });
+    const open = await openBracketSplits(named, everyPixel(160, 420));
+    expect(open.checked, "여는 괄호를 하나도 재지 않았다").toBeGreaterThan(0);
+    expect(open.split).toEqual([]);
   },
 );
 

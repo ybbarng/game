@@ -38,6 +38,8 @@ export interface HostSaved {
     name: string;
     /** 끊긴 것이 아니라 스스로 나갔다 */
     quit?: true;
+    /** 파산하면 제 패를 여는 화면으로 앉았다. 돌아오면 그 화면이 새로 알린 것을 쓴다 */
+    bankruptBack?: true;
   }[];
   kickedTokens: string[];
   commitments: Commitment[];
@@ -45,6 +47,8 @@ export interface HostSaved {
   gameNo?: number;
   /** 이 게임의 시작을 알렸다(`HostRoom.told`). 아직이면 없다 */
   told?: true;
+  /** 시작을 알린 게임의 컴퓨터 이름(`HostRoom.toldBots`). 적지 않던 화면이 남긴 것이면 없다 */
+  botNames?: [seat: number, name: string][];
   /** 시드를 공개하고 첫 판을 나누는 중이다(대국은 아직 없다). 이때 새로고침하면 이어 나눌 수 없어 접는다 */
   dealing?: true;
   /** 바로 앞 게임을 접은 까닭(`LobbyState.folded`) */

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // 암호화방의 섞기·끊김 알림을 화면 읽기 도구가 읽는지. 알림이 뜨기 전부터 있던 상자에 글이 들어오고, 표가 바뀌면 바뀐 조각만
 // 새로 들어와야 한다
+import { UNDONE_DIFFERS } from "@game/fair-play/key-release";
 import {
   act,
   cleanup,
@@ -10,7 +11,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { type EndVoteState, useFairBar } from "@/net/fair-bar";
+import { useChat } from "@/net/chat";
+import {
+  type EndVoteState,
+  reportIncident,
+  STOPPED_TEXT,
+  useFairBar,
+} from "@/net/fair-bar";
 
 import { FairBar } from "./FairBar";
 import { FairNotices } from "./FairOverlays";
@@ -21,6 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   useFairBar.getState().reset();
+  useChat.getState().reset();
 });
 
 const box = () => document.querySelector("[data-live-box]");
@@ -36,8 +44,13 @@ const notices = (props: Partial<Parameters<typeof FairNotices>[0]>) => (
     voteEnd={null}
     mySeat={0}
     whoName={(seat) => `${seat}번`}
+    onExit={() => {}}
     {...props}
   />
+);
+
+const bar = (me: number, onExit = () => {}) => (
+  <FairBar me={me} over={false} onExit={onExit} />
 );
 
 const buttons = () =>
@@ -68,7 +81,7 @@ describe("끝내기 투표의 단추", () => {
       endVote: noVotes,
       voteEnd: () => {},
     });
-    render(<FairBar me={me} over={false} />);
+    render(bar(me));
     expect(buttons()).toEqual(["더 기다리기", end]);
   });
 
@@ -82,7 +95,7 @@ describe("끝내기 투표의 단추", () => {
       game: "화투 셋·원카드",
       show: (endVote: EndVoteState, voteEnd: (end: boolean) => void) => {
         useFairBar.setState({ offline: [1], endVote, voteEnd });
-        return <FairBar me={2} over={false} />;
+        return bar(2);
       },
     },
   ])("$game: 고른 뒤에도 두 단추가 남아 표를 바꿀 수 있다", ({ show }) => {
@@ -107,14 +120,172 @@ describe("끝내기 투표의 단추", () => {
     expect(buttons()).toEqual(["그만하기"]);
     unmount();
     useFairBar.setState({ offline: [1], endGame });
-    render(<FairBar me={0} over={false} />);
+    render(bar(0));
     expect(buttons()).toEqual(["그만하기"]);
+  });
+});
+
+describe("다시 이어진 방장의 진행이 달라 멈춘 판", () => {
+  const stops = (reporter: number, own: boolean) =>
+    act(() =>
+      reportIncident(
+        { reporter, seat: null, reason: UNDONE_DIFFERS, own, halted: own },
+        ["나", "지호"],
+      ),
+    );
+  const alarm = () => document.querySelector("[role=alert]")?.textContent;
+
+  const chat = () =>
+    useChat.getState().messages.map(({ name, text }) => ({ name, text }));
+
+  it("멈춘 참가자는 부정이라는 말 없이 까닭을 보고 「그만하기」로 나갈 수 있다", () => {
+    let left = 0;
+    const leave = () => {
+      left++;
+    };
+    stops(1, true);
+    const { incident } = useFairBar.getState();
+    for (const table of [
+      bar(1, leave),
+      notices({ incident, mySeat: 1, onExit: leave }),
+    ]) {
+      const { unmount } = render(table);
+      expect(alarm()).toBe(`⚠ 판을 멈췄어요.${UNDONE_DIFFERS}그만하기`);
+      fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
+      unmount();
+    }
+    expect(left).toBe(2);
+    expect(chat()).toEqual([{ name: "검증", text: STOPPED_TEXT }]);
+  });
+
+  it("멈춘 뒤에 외침 이의가 나와도 멈춘 까닭과 「그만하기」가 그대로다", () => {
+    stops(1, true);
+    act(() =>
+      reportIncident(
+        {
+          reporter: 1,
+          seat: 0,
+          reason: "방장이 1번 자리의 청구(3번 판)를 발표하지 않았어요.",
+          own: true,
+          halted: false,
+        },
+        ["나", "지호"],
+      ),
+    );
+    render(bar(1, () => {}));
+    expect(alarm()).toBe(`⚠ 판을 멈췄어요.${UNDONE_DIFFERS}그만하기`);
+  });
+
+  it("방장은 이름 없이 까닭을 보고 게임을 끝낼 수 있다", () => {
+    let ended = 0;
+    useFairBar.setState({
+      endGame: () => {
+        ended++;
+      },
+    });
+    stops(1, false);
+    for (const table of [bar(0), notices({})]) {
+      const { unmount } = render(table);
+      expect(box()?.querySelector("span")?.textContent).toBe(STOPPED_TEXT);
+      fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
+      unmount();
+    }
+    expect(ended).toBe(2);
+    expect(chat()).toEqual([
+      { name: "검증", text: `지호의 알림 — ${STOPPED_TEXT}` },
+    ]);
+  });
+
+  it("방장 기기가 스스로 멈췄으면 「그만하기」로 방을 떠나지 않고 게임을 끝낸다", () => {
+    const pressed: string[] = [];
+    const leave = () => {
+      pressed.push("나감");
+    };
+    useFairBar.setState({
+      endGame: () => {
+        pressed.push("끝냄");
+      },
+    });
+    stops(0, true);
+    const { incident } = useFairBar.getState();
+    for (const table of [bar(0, leave), notices({ incident, onExit: leave })]) {
+      const { unmount } = render(table);
+      expect(alarm()).toBe(`⚠ 판을 멈췄어요.${UNDONE_DIFFERS}그만하기`);
+      fireEvent.click(screen.getByRole("button", { name: "그만하기" }));
+      unmount();
+    }
+    expect(pressed).toEqual(["끝냄", "끝냄"]);
+  });
+});
+
+describe("부정 감지와 함께 보이는 것", () => {
+  /** 두 게임 틀의 알림. 지호의 연결이 끊겼거나(`offline`) 지호의 카드가 오지 않는다 */
+  const TABLES = [
+    {
+      game: "마이티·하트",
+      show: (offline: boolean) =>
+        notices({
+          incident: useFairBar.getState().incident,
+          offlineNames: offline ? ["지호"] : [],
+          mySeat: 2,
+          whoName: () => "지호",
+        }),
+    },
+    { game: "화투 셋·원카드", show: () => bar(2) },
+  ];
+  /** `own`이면 내 기기가, 아니면 방장이 찾았다 */
+  const finds = (own: boolean, halted: boolean) =>
+    reportIncident(
+      {
+        reporter: own ? 2 : 0,
+        seat: null,
+        reason: "섞기 증명이 맞지 않아요.",
+        own,
+        halted,
+      },
+      ["나", "지호", "민준"],
+    );
+  const notice = (kind: string) =>
+    document.querySelector(`[data-fair-notice='${kind}']`);
+  const alarm = () => document.querySelector("[role=alert]")?.textContent;
+
+  describe.each(TABLES)("$game", ({ show }) => {
+    it.each([
+      { kind: "offline", offline: true },
+      { kind: "late", offline: false },
+    ])(
+      "$kind: 판이 멈췄을 때만 기다린다는 알림을 내린다",
+      ({ kind, offline }) => {
+        useFairBar.setState(offline ? { offline: [1] } : { lateKeys: [1] });
+        finds(true, false);
+        const { rerender } = render(show(offline));
+        expect(notice(kind)?.textContent).toContain("지호님");
+
+        act(() => finds(true, true));
+        rerender(show(offline));
+        expect(notice(kind)).toBeNull();
+      },
+    );
+
+    it.each([
+      { who: "내 기기", own: true },
+      { who: "방장", own: false },
+    ])("$who의 알림은 판을 멈췄을 때만 멈췄다고 말한다", ({ own }) => {
+      finds(own, false);
+      const { rerender } = render(show(false));
+      expect(alarm()).toContain("섞기 증명이 맞지 않아요.");
+      expect(alarm()).not.toContain("멈췄어요");
+
+      act(() => finds(own, true));
+      rerender(show(false));
+      expect(alarm()).toContain("판을 멈췄어요");
+    });
   });
 });
 
 describe("화투 셋·원카드(FairBar)", () => {
   it("섞기 시작하면 앞서 있던 빈 상자에 글이 들어온다", () => {
-    render(<FairBar me={0} over={false} />);
+    render(bar(0));
     const before = box();
     expect(before?.childNodes).toHaveLength(0);
     act(() => useFairBar.setState({ shuffling: "deal" }));
@@ -123,7 +294,7 @@ describe("화투 셋·원카드(FairBar)", () => {
   });
 
   it("카드를 여는 짧은 기다림은 알리지 않는다", () => {
-    render(<FairBar me={0} over={false} />);
+    render(bar(0));
     act(() => useFairBar.setState({ shuffling: "wait" }));
     expect(box()?.textContent).toBe("");
   });
@@ -138,7 +309,7 @@ describe("화투 셋·원카드(FairBar)", () => {
       endVote: vote([]),
       voteEnd: () => {},
     });
-    render(<FairBar me={0} over={false} />);
+    render(bar(0));
     // 상자를 통째로 다시 읽지 않는다
     expect(box()?.getAttribute("aria-atomic")).toBe("false");
     const notice = box()?.querySelector("[data-fair-notice='offline']");

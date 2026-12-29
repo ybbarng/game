@@ -9,7 +9,8 @@ import Foundation
 /// 붙임표 양쪽이 모두 한글인 덩이만, 덩이가 `hyphenMaxChars`자 안일 때만 묶는다(「R-위」는 묶지 않는다)
 ///
 /// 낱말 바로 뒤 여는 괄호·낫표 앞(「뒤 살짝 보기 / (누르는 동안)」)과 닫는 괄호·낫표 뒤 조사 앞(「「키 지정」 / 으로」)도 AppKit이
-/// 끊는다(2026-12-26, 폭을 1pt씩 바꿔 잼). 사이트 `openBracketRanges`·`bracketJosaRanges`와 같은 자리를 묶는다
+/// 끊는다(2026-12-26, 폭을 1pt씩 바꿔 잼). 사이트 `openBracketRanges`·`bracketJosaRanges`와 같은 자리를 묶는다.
+/// 다만 「·」로 이은 낱말이 `hyphenMaxChars`자를 넘으면 사이트는 「·」 뒤에서 나눈 조각마다 여는 괄호를 묶고, 앱은 묶지 않는다
 public enum TextWrap {
   /// 줄바꿈 막는 글자(폭 없음)
   public static let joiner: Character = "\u{2060}"

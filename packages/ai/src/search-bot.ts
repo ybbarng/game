@@ -11,10 +11,10 @@ import {
   jokerCallOf,
   type Kiruda,
   lastTrickIndex,
-  leadSuitOf,
   maxGoal,
   mightyOf,
   nextFloat,
+  nextInt,
   type PlayerView,
   playableCards,
   type RngState,
@@ -236,45 +236,92 @@ function payoff(sim: Sim, seat: number, money: readonly number[]): number {
   return (result.money[seat] ?? 0) - (money[seat] ?? 0);
 }
 
-/** 지금까지 낸 카드로 알 수 있는 것: 무늬가 떨어진 사람, 조커가 없는 사람 */
+/** 지금까지 낸 카드로 알 수 있는 것: 자리마다 쥐고 있을 수 없는 카드 */
 export interface Inference {
+  /** 이번 판의 마이티. `voids`는 마이티를 뺀 그 무늬 카드만 말한다 */
+  mighty: Card;
+  /** 무늬가 떨어진 사람 */
   voids: Map<number, Set<Suit>>;
   noJoker: Set<number>;
+  noMighty: Set<number>;
+  /** 마이티와 조커를 함께 쥐고 있을 수는 없는 사람. 하나만은 쥐었을 수도 있다 */
+  notBoth: Set<number>;
 }
 
+function nothingInferred(mighty: Card): Inference {
+  return {
+    mighty,
+    voids: new Map(),
+    noJoker: new Set(),
+    noMighty: new Set(),
+    notBoth: new Set(),
+  };
+}
+
+/**
+ * 낸 카드마다 엔진에 거꾸로 묻는다: 다른 카드 X도 쥐었다면 그 카드를 낼 수 있었나. 낼 수 없었으면 X가 없던 것이다.
+ * 무늬를 못 따라 낸 것, 조커콜에 다른 카드를 낸 것, 막 턴에 못 내는 조커를 그 앞 턴에 내지 않은 것이 모두 여기서 나온다.
+ * 마이티나 조커를 함께 쥐면 낼 수 있던 경우도 물어본다. 첫 턴에 마이티를 못 내는 규칙에서 선 무늬가 마이티뿐이면 아무 카드나
+ * 낼 수 있고, 조커를 쥔 채 조커콜을 당하면 그 규칙에서도 마이티를 낼 수 있다
+ */
 export function inferFromPlays(view: PlayerView): Inference {
-  const voids = new Map<number, Set<Suit>>();
-  const noJoker = new Set<number>();
   const kiruda = view.goal?.kiruda ?? "NT";
   const mighty = mightyOf(view.rules, kiruda);
-  const callCard = jokerCallOf(view.rules, kiruda);
-  const tricks: { trick: Trick; index: number }[] = view.tricks.map(
-    (trick, index) => ({ trick, index }),
-  );
-  if (view.trick) tricks.push({ trick: view.trick, index: view.trickIndex });
+  const result = nothingInferred(mighty);
+  const { voids, noJoker, noMighty, notBoth } = result;
+  const tricks: Trick[] = view.trick
+    ? [...view.tricks, view.trick]
+    : view.tricks;
+  // 정해진 장면은 도중의 턴부터 시작하기도 해서, 맨 뒤가 몇째 턴인지로 센다
+  const first = view.trickIndex + 1 - tricks.length;
 
-  for (const { trick, index } of tricks) {
-    const lead = leadSuitOf(trickCardsOf(trick));
-    const called =
-      trick.jokerCalled &&
-      trick.plays[0]?.card === callCard &&
-      !(index === 0 && !view.rules.jokerCallEffectInFirstTrick);
-    for (const { seat, card } of trick.plays.slice(1)) {
-      // 마이티와 조커는 무늬와 상관없이 낼 수 있어서 아무것도 알려 주지 않는다.
-      if (card === mighty || isJoker(card)) continue;
-      if (lead !== null && suitOf(card) !== lead) {
-        const set = voids.get(seat) ?? new Set<Suit>();
-        set.add(lead);
-        voids.set(seat, set);
+  tricks.forEach((trick, nth) => {
+    const ctx: TrickContext = {
+      rules: view.rules,
+      kiruda,
+      trickIndex: first + nth,
+    };
+    const { cards, jokerSuit, jokerCalled } = trickCardsOf(trick);
+    trick.plays.forEach(({ seat, card }, i) => {
+      const before = { cards: cards.slice(0, i), jokerSuit, jokerCalled };
+      const couldPlayWith = (...held: Card[]) =>
+        playableCards(ctx, [card, ...held], before).includes(card);
+      for (const suit of SUITS) {
+        if (voids.get(seat)?.has(suit)) continue;
+        // 마이티가 아닌 그 무늬 카드 한 장. 같은 무늬 안에서는 어느 카드든 답이 같다
+        const other = SUIT_SAMPLES[suit].find((c) => c !== mighty) as Card;
+        if (
+          couldPlayWith(other) ||
+          couldPlayWith(other, mighty) ||
+          couldPlayWith(other, mighty, "JK")
+        )
+          continue;
+        voids.set(seat, (voids.get(seat) ?? new Set()).add(suit));
       }
-      if (called) noJoker.add(seat);
-    }
-  }
-  return { voids, noJoker };
+      if (couldPlayWith(mighty, "JK")) return;
+      notBoth.add(seat);
+      if (!couldPlayWith("JK")) noJoker.add(seat);
+      if (!couldPlayWith(mighty)) noMighty.add(seat);
+    });
+  });
+  return result;
 }
 
-function allowed(inference: Inference, seat: number, card: Card): boolean {
+const SUIT_SAMPLES: Record<Suit, readonly Card[]> = {
+  S: ["S2", "S3"],
+  D: ["D2", "D3"],
+  H: ["H2", "H3"],
+  C: ["C2", "C3"],
+};
+
+/** 낸 카드로 보아 그 자리가 이 카드를 쥐고 있을 수 있나 */
+export function canHold(
+  inference: Inference,
+  seat: number,
+  card: Card,
+): boolean {
   if (isJoker(card)) return !inference.noJoker.has(seat);
+  if (card === inference.mighty) return !inference.noMighty.has(seat);
   const suit = suitOf(card);
   return !(suit !== null && inference.voids.get(seat)?.has(suit));
 }
@@ -301,17 +348,24 @@ export function sampleHands(
     const eligible = (card: Card) =>
       seats.filter(
         (s) =>
-          s === -1 ||
           !strict ||
-          (allowed(inference, s, card) && !excluded?.(s, card)),
+          ((s === -1 || canHold(inference, s, card)) && !excluded?.(s, card)),
       );
     const weight = (s: number, card: Card) =>
       (left.get(s) ?? 0) * (bias ? bias(s, card) : 1);
     cards.sort((a, b) => eligible(a).length - eligible(b).length);
     const hands = new Map<number, Card[]>(seats.map((s) => [s, []]));
+    /** 마이티와 조커를 함께 쥘 수 없는 사람이 이미 다른 하나를 받았나 */
+    const paired = (s: number, card: Card) =>
+      strict &&
+      inference.notBoth.has(s) &&
+      ((isJoker(card) && hands.get(s)?.includes(inference.mighty)) ||
+        (card === inference.mighty && hands.get(s)?.some(isJoker)));
     let ok = true;
     for (const card of cards) {
-      const options = eligible(card).filter((s) => (left.get(s) ?? 0) > 0);
+      const options = eligible(card).filter(
+        (s) => (left.get(s) ?? 0) > 0 && !paired(s, card),
+      );
       const total = options.reduce((sum, s) => sum + weight(s, card), 0);
       if (total === 0) {
         ok = false;
@@ -369,17 +423,37 @@ function baseSim(view: PlayerView): Sim {
   };
 }
 
+/**
+ * 둘이 하는 판에서 주공이 버렸을 한 장. 남는 카드가 거의 다 아무도 고르지 않은 카드라, 그 가운데 하나를 고르게 뽑는다.
+ * 맨 앞 장을 쓰면 안 된다: 갈 곳이 적은 카드부터 나눠 주어, 맨 앞은 늘 주공에게 없는 무늬다.
+ * 버린 점수가 셈에 드는 규칙에서만 난수를 쓴다(다른 규칙의 수는 그대로다)
+ */
+export function buriedByTwo(
+  rules: RuleSet,
+  rest: readonly Card[],
+  rng: RngState,
+): Card[] {
+  if (!rules.discardedPointsToOpposition || rest.length === 0) return [];
+  return [rest[nextInt(rng, rest.length)] as Card];
+}
+
 /** 추측한 손패를 채워 넣는다. 아직 모르는 프렌드도 추측한 손패로 정한다 */
 function fillWorld(
   base: Sim,
   view: PlayerView,
   hands: Map<number, Card[]>,
+  rng: RngState,
 ): Sim {
   const sim = cloneSim(base);
   for (const [seat, cards] of hands) {
     if (seat >= 0) sim.hands[seat] = cards;
   }
-  if (!view.discarded) sim.discardedPoints = countPoints(hands.get(-1) ?? []);
+  if (!view.discarded) {
+    const rest = hands.get(-1) ?? [];
+    sim.discardedPoints = countPoints(
+      isTwoSeats(view.rules) ? buriedByTwo(view.rules, rest, rng) : rest,
+    );
+  }
   const declaration = view.friendDeclaration;
   if (
     !sim.friendRevealed &&
@@ -547,7 +621,9 @@ function sampleWorlds(
   const held = [...needs.values()].reduce((a, b) => a + b, 0);
   if (held > pool.length) throw new Error("손패 장수가 맞지 않는다");
   if (pool.length > held) needs.set(-1, pool.length - held);
-  const inference: Inference = { voids: new Map(), noJoker: new Set() };
+  const inference = nothingInferred(
+    mightyOf(view.rules, view.goal?.kiruda ?? "NT"),
+  );
   return Array.from({ length: count }, () => ({
     // 공약 기록으로 누가 무슨 카드를 쥐었을지 기울여 추측한다.
     hands: sampleHands(pool, needs, inference, rng, bidBias(view)),
@@ -1003,7 +1079,7 @@ export function evaluatePlays(
 
   const totals = actions.map(() => 0);
   for (let w = 0; w < worlds; w++) {
-    const world = fillWorld(base, view, guess(rng));
+    const world = fillWorld(base, view, guess(rng), rng);
     actions.forEach((action, i) => {
       const sim = cloneSim(world);
       apply(sim, view.seat, action);

@@ -54,7 +54,7 @@ async function oldSecretsOf(
   r: number,
   n: number,
 ) {
-  const lp = [l.device, l.deal, l.round, l.stage];
+  const lp = [l.device, l.deal, l.round, l.stage, BIND];
   const h = await hash(["t", e, ...lp, r]);
   const t =
     g.q > 1n << T_BITS
@@ -70,11 +70,13 @@ async function oldSecretsOf(
 
 const label: ShuffleLabel = { device: 3, deal: 2, round: 1, stage: "shuffle" };
 const E = 0x1234_5678_9abc_def1n;
+/** 증명이 기대는 것의 지문(`proofBind`) */
+const BIND = "9f3c61d2";
 
-/** commitShuffle 결과 전체의 해시. 바꾸기 전 구현으로 뽑아 둔 값 */
+/** commitShuffle 결과 전체의 해시. `BIND`를 넣어 뽑아 둔 값(2026-12-28) */
 const COMMIT_FIXTURE: Record<string, string> = {
-  "1024": "e4d3077223c42f29353a8ddf68970d865462e0286cedb0f0ff9c182d950dc1c3",
-  r255: "591fa9f94497c3bc0ed31eec3aa412e190d0a95c4e8c38f95e248363fc46e561",
+  "1024": "8af3e9e98d19503b138e1d035051ed78e913b021ad119a38d0f7228b1394fc60",
+  r255: "9a23d54378db867d884eaaeaf3af9d95226190970cd011a51b12c6d65e51c1d",
 };
 
 describe.each(TEST_GROUPS)("군 %s", (name, g) => {
@@ -99,13 +101,13 @@ describe.each(TEST_GROUPS)("군 %s", (name, g) => {
   it("secretsOf가 예전 구현과 같다", async () => {
     for (const n of [1, 2, 12, 53])
       for (const r of [0, 15])
-        expect(await secretsOf(g, E, label, r, n)).toEqual(
+        expect(await secretsOf(g, E, label, r, n, BIND)).toEqual(
           await oldSecretsOf(g, E, label, r, n),
         );
   });
 
-  it("commitShuffle 결과가 바꾸기 전과 같다", async () => {
-    const work = await commitShuffle(g, label, deck, E);
+  it("commitShuffle 결과가 적어 둔 값과 같다", async () => {
+    const work = await commitShuffle(g, label, deck, E, BIND);
     const digest = await hash([
       JSON.stringify(work.commit),
       JSON.stringify(work.sigmas),

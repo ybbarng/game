@@ -4,7 +4,9 @@ import type {
   FairDevice,
   FairWire,
   GroupName,
+  HeardSteps,
   Incident,
+  KeptHeard,
   KeyRelease,
   KeyReleases,
   LateView,
@@ -167,8 +169,8 @@ export interface FairGuestContext<Rules, View, Event> {
   clock: Clock;
   /** 새로고침 전에 남긴 열쇠 */
   restore?: Record<number, PartySnapshot>;
-  /** 새로고침 전에 탭에 다 남기지 못했다 */
-  saveLost: boolean;
+  /** 새로고침 전에 탭에 다 남기지 못한 마지막 판. 없으면 0 */
+  lostUpTo: number;
   /** 시험 전용 난수원(방의 `testRandom`에서 이 게임 몫). 제품은 넘기지 않는다 */
   testRandom?: SeededTestRandom;
   broadcast(message: FairWire | FairControl): void;
@@ -183,6 +185,10 @@ export interface FairGuestContext<Rules, View, Event> {
   released?: readonly KeyRelease[];
   /** 새로고침 전에 방장에게 답해 준 물음(`KitFairSeat.toldQueries`) */
   told?: readonly ToldQuery[];
+  /** 새로고침 전에 방장에게 들은 것(`KitFairSeat.keptHeard`) */
+  heard?: KeptHeard;
+  /** 새로고침 전에 방장이 전과 다르게 이어 가 이 기기가 멈췄다. 열쇠도 답도 더 내지 않는다 */
+  sealed: boolean;
   /** 방장 화면을 믿고 열쇠를 내거나 물음에 답하기 직전: 새로고침에 대비해 남긴다 */
   onRelease(): void;
   /**
@@ -211,6 +217,8 @@ export interface KitFairSeat {
   readonly releases: KeyReleases;
   /** 방장에게 답해 준 물음. 게임 끝에 그 걸음을 했는지 본다. 방장이 묻지 않는 게임은 두지 않는다 */
   readonly toldQueries?: readonly ToldQuery[];
+  /** 방장에게 들은 걸음과 말의 지문. 새로고침한 뒤 다르게 들으면 멈춘다 */
+  readonly keptHeard: KeptHeard;
   /** 한 게임이 한 판이다(원카드). 그러면 `KeyRelease.round`는 그때까지의 덱 조각 수다 */
   readonly oneRound?: true;
   /** 아직 다 열리지 않은 이 판(`KeyRelease.round`)의 열쇠를 다 내지 않은 다른 기기. 섞은 덱이 빠진 판은 `shuffling`이 말한다 */
@@ -230,6 +238,8 @@ export interface KitFairSeat {
     mayMissScreen: boolean,
   ): void;
   history(items: readonly unknown[]): void;
+  /** 방장이 알린 걸음마다의 사건 */
+  readonly hostSteps: HeardSteps;
   snapshot(view: unknown, events: unknown[], resync?: boolean): void;
   /** 내가 보낼 행동을 자리 표로 바꾼다(못 바꾸면 null) */
   outgoing(action: unknown): unknown;

@@ -3,7 +3,7 @@
  * 턴 게임(마이티·하트) 암호화방: 참가자는 판이 끝나기 전에 방장이 끝났다고 말해도 열쇠를 모두 내지 않는다. 화면까지 거짓으로
  * 보내 받아 냈으면 진짜 진행으로 돌아가는 순간 짚는다(새로고침한 뒤에도)
  */
-import { EVENTS_AHEAD } from "@game/fair-play";
+import { EVENTS_AHEAD, HOST_CHANGED_STEPS } from "@game/fair-play";
 import { heuristicBot } from "@game/mighty-ai";
 import { presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
@@ -212,24 +212,31 @@ it("정직한 방장: 모두 포기해 다시 나누면 앞 판의 열쇠를 내
   expect(audits).toEqual([{ ok: true }]);
 });
 
-it("거짓 화면으로 열쇠를 받아 낸 뒤 참가자가 새로고침해도, 하던 판의 화면이 오면 짚는다", async () => {
-  const room = await mighty.setup(presetRules("standard5"), 1);
-  const { host, guests, incidents } = room;
-  const old = guests[0] as GuestRoom;
-  const opened = countsOpenedKeys(old as never);
-  const forged = forgesOneSnapshot(host as never, (view, events) =>
-    events.some((e) => e.type === "trickWon")
-      ? {
-          view: { ...view, roundNumber: 2 },
-          events: [{ type: "roundStarted", roundNumber: 2 }],
-        }
-      : null,
-  );
-  await host.start();
-  await mighty.until(() => old.match !== null);
-  await mighty.playUntil(host, guests, () => forged.done());
-  await mighty.until(() => opened() > 0);
-  reloadGuest(room);
-  await mighty.until(() => incidents.length > 0);
-  expect(incidents[0]).toMatchObject({ seat: 0, reason: BACK });
-});
+it.each([
+  ["지난 걸음이 전에 들은 것과 다르면", HOST_CHANGED_STEPS, false],
+  ["지난 걸음은 같고 하던 판의 화면이 오면", BACK, true],
+])(
+  "거짓 화면으로 열쇠를 받아 낸 뒤 참가자가 새로고침해도, %s 짚는다",
+  async (_what, reason, sameSteps) => {
+    const room = await mighty.setup(presetRules("standard5"), 1);
+    const { host, guests, incidents } = room;
+    const old = guests[0] as GuestRoom;
+    const opened = countsOpenedKeys(old as never);
+    const forged = forgesOneSnapshot(host as never, (view, events) => {
+      if (!events.some((e) => e.type === "trickWon")) return null;
+      const lie = [{ type: "roundStarted", roundNumber: 2 }];
+      const { history } = host.fair as unknown as {
+        history: { events: object[] }[];
+      };
+      if (sameSteps) Object.assign(history.at(-1) as object, { events: lie });
+      return { view: { ...view, roundNumber: 2 }, events: lie };
+    });
+    await host.start();
+    await mighty.until(() => old.match !== null);
+    await mighty.playUntil(host, guests, () => forged.done());
+    await mighty.until(() => opened() > 0);
+    reloadGuest(room);
+    await mighty.until(() => incidents.length > 0);
+    expect(incidents[0]).toMatchObject({ seat: 0, reason });
+  },
+);

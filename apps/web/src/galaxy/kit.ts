@@ -19,6 +19,7 @@ import {
   replay,
   STAR_SQUARES,
   step,
+  timeControlOf,
   viewOf,
 } from "@game/galaxy-engine";
 
@@ -344,6 +345,7 @@ export const galaxyKit: GalaxyKit = {
     explain: explainGalaxy,
   },
   botFor: (level) => galaxyBotFor(level),
+  timedChoice: (view) => timeControlOf(view.rules) !== null,
   timing: {
     turn: clockTurn,
     stamp: (action, spent) =>

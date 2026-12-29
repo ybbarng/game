@@ -160,8 +160,66 @@ describe("비교", () => {
     expect(result).toEqual({
       checked: 3,
       changed: ["stardraw/verify.html"],
-      failed: ["_next/static/chunks/a.js(404)"],
+      missing: ["_next/static/chunks/a.js"],
+      failed: [],
     });
+  });
+
+  it("받지 못한 파일만 있으면 끝 상태 2, 다르거나 없는 파일이 하나라도 있으면 1이다", async () => {
+    const dir = fakeOut();
+    execFileSync(process.execPath, [SCRIPT, dir], { stdio: "ignore" });
+    const argv = ["site", "--hashes", join(dir, "build-hashes.json")];
+    /** `change`의 null은 사이트가 없다고 답하는 파일 */
+    const site = async (change: Record<string, string | null>) => {
+      const lines: string[] = [];
+      const code = await main(argv, {
+        fetch: (async (input) => {
+          const path = new URL(String(input)).pathname.slice(1);
+          // 화면 코드 하나는 늘 받지 못한다
+          if (path === "_next/static/chunks/a.js")
+            throw new TypeError("fetch failed");
+          if (change[path] === null) return new Response("", { status: 404 });
+          return new Response(change[path] ?? readFileSync(join(dir, path)));
+        }) as typeof globalThis.fetch,
+        print: (s) => lines.push(s),
+        error: () => {},
+        progress: null,
+      });
+      return { code, out: lines.join("\n") };
+    };
+    const unread = await site({});
+    expect(unread.out).toContain("못 함   사이트(");
+    expect(unread.out).toContain("받지 못한 파일이 있어 모두 비교하지 못했");
+    expect(unread.code).toBe(2);
+    const differs = await site({ "sw.js": "몰래 바꿈" });
+    expect(differs.out).toContain("결과: 어긋나는 파일이 있습니다");
+    expect(differs.code).toBe(1);
+    const missing = await site({ "sw.js": null });
+    expect(missing.out).toContain("사이트에 없음: sw.js");
+    expect(missing.code).toBe(1);
+  });
+
+  it("목록에 비교할 파일이 하나도 없으면, 사이트든 내 빌드든 통과가 아니다", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "stardraw-out-"));
+    writeFileSync(join(dir, "omok.html"), "<html>오목</html>");
+    execFileSync(process.execPath, [SCRIPT, dir], { stdio: "ignore" });
+    const site = async (...argv: string[]) => {
+      const lines: string[] = [];
+      const code = await main(
+        ["site", "--hashes", join(dir, "build-hashes.json"), ...argv],
+        { print: (s) => lines.push(s), error: () => {}, progress: null },
+      );
+      return { code, out: lines.join("\n") };
+    };
+    const build = ["--build", dir, "--no-download"];
+    for (const argv of [[], build]) {
+      const { code, out } = await site(...argv);
+      expect(out).toContain("비교할 파일이 하나도 없습니다");
+      expect(code).toBe(1);
+    }
+    const json = await site(...build, "--json");
+    expect(JSON.parse(json.out)).toMatchObject({ comparable: 0, ok: false });
+    expect(json.code).toBe(1);
   });
 
   it("모양이 틀린 목록은 거절한다", () => {

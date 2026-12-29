@@ -9,8 +9,10 @@ import { hostReloader } from "./host-reloader-fixture";
 import type { HostRoom } from "./host-room";
 import { type HostStore, memoryHostStore } from "./host-store";
 import { reloadTab } from "./reload-tab";
+import type { MemoryNetwork } from "./transport";
 
 export interface ReloadRoom {
+  net: MemoryNetwork;
   host: HostRoom;
   guest: GuestRoom;
   incidents: unknown[];
@@ -52,6 +54,7 @@ export async function openHearts(): Promise<PlayableRoom> {
   const room = await hearts.setup(1, tab.store);
   const { host, guests, incidents, clock } = room;
   return {
+    net: room.net,
     host: host as never,
     guest: guests[0] as never,
     incidents,

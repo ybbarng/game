@@ -356,6 +356,13 @@ test(
     await page.setViewportSize({ width: 320, height: 380 });
     await fakeApp(page);
     await lowQuality(page);
+    // 거울은 크기를 가리지 않는다. 2×2는 조각이 적고 섞기가 짧아 GPU 없는 CI에서 빨리 맞춘다
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "cube.mini.v1",
+        JSON.stringify({ version: 1, n: 2, mirror: true, records: {} }),
+      ),
+    );
     await page.goto("/cube/mini");
     const main = page.locator("main[data-mini]");
     const canvas = page.locator("[data-cube-canvas]");

@@ -196,6 +196,7 @@ type Key =
   | "capture"
   | "check"
   | "mover"
+  | "knight"
   | "distBk"
   | "hits"
   | "fromAttacked"
@@ -236,6 +237,9 @@ export function moveFacts(pos: Position, m: Move): Facts {
     capture: taken === "" ? 0 : POINTS[taken[1] as Kind],
     check: inCheck(after, "b") ? 1 : 0,
     mover: POINTS[mover[1] as Kind],
+    // 나이트와 비숍은 점수가 같아 `mover`로 갈리지 않는다. 끌어들이기 소개가 「내 나이트가 노린다」고 알려 주어, 나이트가 아닌
+    // 기물의 체크만 봐도 거의 다 맞혔다(2026-12-27 HQ 리뷰)
+    knight: mover[1] === "N" ? 1 : 0,
     distBk: kingSteps(m.to, after.indexOf("bK")),
     hits: hit.length,
     fromAttacked: attacked(pos.board, m.from, "b") ? 1 : 0,
@@ -269,6 +273,11 @@ const FEATURES: FeatureDef<Key>[] = [
     key: "mover",
     min: "가장 싼 기물을 옮기는 수",
     max: "가장 비싼 기물을 옮기는 수",
+  },
+  {
+    key: "knight",
+    min: "나이트가 아닌 기물을 옮기는 수",
+    max: "나이트를 옮기는 수",
   },
   {
     key: "distBk",

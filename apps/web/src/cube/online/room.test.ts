@@ -98,6 +98,23 @@ describe("큐브 대결 방: 처음 크기", () => {
   });
 });
 
+it("컴퓨터는 먼저 있던 사람이나 나중에 들어온 사람과 이름이 겹치지 않는다", () => {
+  const { clock, net, host, guest } = setup();
+  const join = (id: string, name: string) => {
+    const transport = net.join(id);
+    new CubeRoom({ transport, clock, isHost: false, name, scrambler: fake });
+    clock.advance(100);
+  };
+  join("g2", "컴퓨터 1");
+  host.addBot(PRO);
+  host.addBot(PRO);
+  clock.advance(100);
+  const names = () => guest.state?.players.map((p) => p.name).slice(2);
+  expect(names()).toEqual(["컴퓨터 1", "컴퓨터 2", "컴퓨터 3"]);
+  join("g3", "컴퓨터 2");
+  expect(names()).toEqual(["컴퓨터 1", "컴퓨터 4", "컴퓨터 3", "컴퓨터 2"]);
+});
+
 describe("큐브 대결 방", () => {
   it("손님이 들어오면 이름이 실린 방 상태를 받고, 방장이 컴퓨터를 더해 판을 열면 모두 같은 결과를 낸다", () => {
     const { clock, host, guest } = setup();

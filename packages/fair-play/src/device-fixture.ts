@@ -6,6 +6,7 @@ import { deckFor, presetRules } from "@game/mighty-engine";
 import { ManualClock } from "./clock";
 import {
   FairDevice,
+  type FairDeviceOptions,
   type FairWire,
   type PassRoute,
   prepareGroup,
@@ -36,6 +37,12 @@ export interface TestNetwork {
   clock: ManualClock;
   /** 가는 중인 메시지가 없고 모든 기기가 할 일(섞기 증명 계산까지)을 마칠 때까지 기다린다 */
   settle(): Promise<void>;
+  /** 이 기기가 새로고침해, 탭에 남긴 것(`restore`)만 가지고 돌아온다. `lostUpTo`번 판까지는 다 남기지 못했을 수 있다 */
+  reload(
+    id: number,
+    restore: FairDeviceOptions["restore"],
+    lostUpTo?: number,
+  ): FairDevice;
 }
 
 /**
@@ -67,6 +74,8 @@ export function network(
     rewrite?: (message: FairWire, from: number) => FairWire;
     /** 카드를 넘기는 판(하트)이면 누가 누구에게 넘기는지 */
     passedTo?: PassRoute;
+    /** 참가자들이 지금 이어져 있는 방장 연결 */
+    hostLink?: () => string;
   } = {},
 ): TestNetwork {
   const clock = new ManualClock();
@@ -86,17 +95,28 @@ export function network(
         }, 0);
       }
   };
-  for (const id of ids)
-    devices.push(
-      new FairDevice({
-        id,
-        group: "r255",
-        clock,
-        ...(options.passedTo ? { passedTo: options.passedTo } : {}),
-        send: (sent) => deliver(sent, id),
-        sendTo: (sent, to) => deliver(sent, id, to),
-      }),
-    );
+  const connect = (
+    id: number,
+    restore?: FairDeviceOptions["restore"],
+    lostUpTo?: number,
+  ) =>
+    new FairDevice({
+      lostUpTo,
+      id,
+      group: "r255",
+      clock,
+      ...(options.passedTo ? { passedTo: options.passedTo } : {}),
+      ...(id === 0 ? {} : { hostLink: options.hostLink }),
+      ...(restore ? { restore } : {}),
+      send: (sent) => deliver(sent, id),
+      sendTo: (sent, to) => deliver(sent, id, to),
+    });
+  for (const id of ids) devices.push(connect(id));
+  const reload: TestNetwork["reload"] = (id, restore, lostUpTo) => {
+    const fresh = connect(id, restore, lostUpTo);
+    devices[ids.indexOf(id)] = fresh;
+    return fresh;
+  };
   const settle = async () => {
     // 기기가 일을 마치며 새 메시지를 보낼 수 있어, 메시지와 일이 함께 비는 때까지 되풀이한다.
     // 여러 기기를 함께 기다리는 동안 먼저 빈 기기가 다시 메시지를 받아 일을 시작할 수 있어,
@@ -107,5 +127,5 @@ export function network(
       if (inFlight === 0 && devices.every((d) => !d.busy())) return;
     }
   };
-  return { devices, clock, settle };
+  return { devices, clock, settle, reload };
 }

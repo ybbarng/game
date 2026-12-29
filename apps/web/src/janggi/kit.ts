@@ -22,6 +22,7 @@ import {
   sideOfSeat,
   sideToAct,
   step,
+  timeControlOf,
   viewOf,
 } from "@game/janggi-engine";
 
@@ -235,6 +236,7 @@ export const janggiKit: JanggiKit = {
     explain: explainJanggi,
   },
   botFor: (level) => janggiBotFor(level),
+  timedChoice: (view) => timeControlOf(view.rules) !== null,
   timing: {
     turn: clockTurn,
     stamp: (action, spent) =>

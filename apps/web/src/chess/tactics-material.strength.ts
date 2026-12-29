@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { materialGain } from "./material-line";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
-import { lineProblems, moreProblems } from "./tactic-gain";
+import { lineProblems, moreProblems, tacticLine } from "./tactic-gain";
 import type { LineMore } from "./tactics";
 import CHECKED from "./tactics-material-checked.json";
 import { tacticsMaterialSourceHash } from "./tactics-material-hash-suite";
@@ -33,6 +33,8 @@ interface Case {
   solution: string;
   line: readonly string[] | null;
   more: LineMore | null;
+  /** 수순을 깊은 읽기로 골라 적은 문제(`puzzles.ts` `picked`)만 있다 */
+  picked?: true;
   gain: number;
   problems: readonly string[];
 }
@@ -48,6 +50,7 @@ function reusable(p: {
   solution: string;
   line?: readonly string[];
   more?: LineMore;
+  picked?: true;
 }): Case | null {
   if (process.env.FRESH === "1") return null;
   if (CHECKED.source !== tacticsMaterialSourceHash()) return null;
@@ -55,6 +58,7 @@ function reusable(p: {
   return old &&
     old.fen === p.fen &&
     old.solution === p.solution &&
+    old.picked === p.picked &&
     JSON.stringify(old.line) === JSON.stringify(p.line ?? null) &&
     JSON.stringify(old.more) === JSON.stringify(p.more ?? null)
     ? old
@@ -73,8 +77,21 @@ function record() {
       const move = solutionMove(p);
       const gain = materialGain(position, move);
       const problems = [
-        ...lineProblems(position, move, p.tactic, p.line),
-        ...moreProblems(position, move, p.tactic, p.line, p.more),
+        ...lineProblems(
+          position,
+          move,
+          p.tactic,
+          p.line,
+          tacticLine(position, move, p.tactic, p.picked ? p.line : undefined),
+        ),
+        // 고칠 까닭이 없어진 표시가 남지 않게: 표시 없이도 같은 수순이면 뺀다
+        ...(p.picked &&
+        tacticLine(position, move, p.tactic).line?.join(" ") ===
+          p.line.join(" ") &&
+        moreProblems(position, move, p.tactic, p.line, p.more).length === 0
+          ? ["`picked` 없이도 같은 수순"]
+          : []),
+        ...moreProblems(position, move, p.tactic, p.line, p.more, p.picked),
       ];
       console.log(
         `${p.id} ${moveToSan(position, move)}: ${((performance.now() - t) / 1000).toFixed(1)}초 기물 ${gain} ${problems.join(" | ") || "주된 수순 맞음"}`,
@@ -86,6 +103,7 @@ function record() {
           solution: p.solution,
           line: p.line ?? null,
           more: p.more ?? null,
+          ...(p.picked && { picked: p.picked }),
           gain,
           problems,
         },

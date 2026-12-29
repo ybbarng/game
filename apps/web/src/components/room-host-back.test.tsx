@@ -281,7 +281,12 @@ describe("방 화면: 게임을 마친 뒤 한 판 더를 준비하는 방장이
     });
   });
 
-  const ALARM = { seat: 0, reason: "섞기 증명이 맞지 않아요.", own: true };
+  const ALARM = {
+    seat: 0,
+    reason: "섞기 증명이 맞지 않아요.",
+    own: true,
+    halted: true,
+  };
 
   /** 새 게임의 시작을 듣고 알림을 본 화면. 방장은 이 참가자의 답을 기다린다 */
   async function alarmed() {

@@ -7,6 +7,7 @@ import {
   PAGES,
   shot,
 } from "./cube";
+import { openStep } from "./cube-step";
 import { expect, type Page, test } from "./test";
 
 /**
@@ -81,8 +82,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await lowQuality(page);
-    await page.goto("/cube/learn/big67-centers");
-    await goToStep(page, "demo");
+    await openStep(page, "big67-centers", (s) => s.kind === "demo");
     // 보이는 첫 장까지(그 전에 끝내면 남은 GPU 일이 같은 작업자의 다음 시험을 멈춘다)
     await cubeDrawn(
       page.locator("[data-cube-demo] [data-cube-canvas][data-cube-ready]"),
@@ -96,8 +96,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await lowQuality(page);
-    await page.goto("/cube/learn/big67-edges");
-    await goToStep(page, "try");
+    await openStep(page, "big67-edges", (s) => s.kind === "try");
     await cubeDrawn(
       page.locator("[data-cube-canvas][data-cube-ready]").first(),
     );
@@ -109,8 +108,9 @@ test(
   "6×6·7×7로 넓히기: 3D로 6×6 패리티 해 보기가 그려지고 안쪽 두 층 칩이 보인다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
-    await page.goto("/cube/learn/big67-parity-666");
-    await goToStep(page, "try");
+    // 큐브 자리를 줄인다. 기본 품질은 GPU 없는 CI에서 그리는 넓이만큼 오래 걸린다
+    await page.setViewportSize({ width: 360, height: 640 });
+    await openStep(page, "big67-parity-666", (s) => s.kind === "try");
     // 보이는 첫 장까지 기다린 뒤 다음 쪽으로 간다(그 전에는 GPU 없는 CI에서 페이지가 몇 초 멈춘다)
     await cubeDrawn(
       page.locator("[data-cube-canvas][data-cube-ready]").first(),

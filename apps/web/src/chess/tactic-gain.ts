@@ -188,11 +188,14 @@ const TOLD: Partial<Record<Tactic, string>> = {
  *   가운데 값이 가장 큰 수(없으면 백의 가장 좋은 수 가운데 흑에게 노려진 기물을 피하는 수, 그것도 없으면 가장 좋은 수)다. 흑의 모든
  *   받기가 같은 값이면 셋째 칸에 "every"를 적어 해설이 「흑이 어떻게 받아도 백이 얻는 것은 같아요」라고 말한다. 모두는 아니어도 가장
  *   좋은 받기가 여럿이면 "some"을 적어 「흑의 가장 좋은 받기는 여럿이에요」라고 말한다(하나를 대표로 든다는 것이 보이게)
+ * - `picked`: 위 차례로 고른 수순을 깊게 읽으니 손해여서(`shownProblems`) 자료가 대신 정한 수순. 받기는 값이 가장 작은 받기나 정답
+ *   칸을 되잡는 받기, 백 수는 전술이 말하면서 폰 둘에 닿는 수나 그 받기 뒤 값이 가장 큰 수여야 하고, 아니면 쓰지 않는다
  */
 export function tacticLine(
   pos: Position,
   move: Move,
   tactic: Tactic,
+  picked?: MainLine,
 ): { line: MainLine | null; missing: string[]; offTell?: boolean } {
   const start = material(pos.board, "w");
   const tells = lineTells(pos, move, tactic);
@@ -247,9 +250,24 @@ export function tacticLine(
   const key = (r: (typeof rows)[number]) =>
     (r.bestTold && r.bestTold.v >= r.value ? 0 : 4) +
     (r.reply.to === move.to ? 0 : after.board[r.reply.to]?.[0] === "w" ? 2 : 1);
-  const chosen = rows
-    .filter((r) => r.value === min)
-    .reduce((b, r) => (key(r) < key(b) ? r : b));
+  const pickedRow = picked
+    ? rows.find(
+        (r) =>
+          moveToSan(after, r.reply) === picked[0] &&
+          (r.value === min || r.reply.to === move.to),
+      )
+    : undefined;
+  const pickedFollow = pickedRow?.others.find(
+    (x) =>
+      moveToSan(pickedRow.next, x.f) === picked?.[1] &&
+      (x.v === pickedRow.value ||
+        (tells(pickedRow.reply, x.f) && x.v >= start + 200)),
+  );
+  const chosen =
+    (pickedFollow && pickedRow) ??
+    rows
+      .filter((r) => r.value === min)
+      .reduce((b, r) => (key(r) < key(b) ? r : b));
   // 전술이 말하는 수가 없으면(되잡지 않는 받기 등) 백의 가장 좋은 수 가운데 흑에게 노려진 기물을 피하는 수를 먼저 고른다.
   // 전술이 말하는 수가 있어도 폰 둘에 닿지 못하면(흑이 방금 옮긴 기물을 내준 받기라 기준을 지킨 경우) 그 기물을 잡아 닿는 수를,
   // 그것도 없으면 가장 좋은 수를 고른다. 예전에는 닿지 못하는 그 수를 보여, clearance-4 후보 Bc3+ d2 뒤 해설이 손해 보는 Qxd2+
@@ -263,12 +281,13 @@ export function tacticLine(
     ),
   );
   const follow =
-    chosen.bestTold && (toldReaches || exempt(chosen.reply))
+    pickedFollow?.f ??
+    (chosen.bestTold && (toldReaches || exempt(chosen.reply))
       ? chosen.bestTold.f
       : (takeBack?.f ??
         chosen.others.find((x) => x.v === chosen.top?.v && threatened(x.f))
           ?.f ??
-        chosen.top?.f);
+        chosen.top?.f));
   if (!follow) return { line: null, missing };
   // 대표 받기 뒤 백 수가 전술이 말하는 수가 아니면 해설 수순이 전술을 보이지 않는다. 지키는 기물 없애기·과부하·엑스레이의 되잡지 않는
   // 받기(이득이 이미 났다)와 흑이 체크로 받아 그 수를 둘 수 없는 받기만 된다
@@ -276,7 +295,9 @@ export function tacticLine(
     !exempt(chosen.reply) &&
     !(chosen.bestTold === null && inCheck(chosen.next.board, "w")) &&
     !tells(chosen.reply, follow);
-  const tied = rows.filter((r) => r.value === min).length;
+  // 값이 가장 작지 않은 되잡기를 자료가 정했으면 「여럿 가운데」라고 하지 않는다
+  const tied =
+    chosen.value === min ? rows.filter((r) => r.value === min).length : 1;
   const every = tied === rows.length;
   const pair: [string, string] = [
     moveToSan(after, chosen.reply),
@@ -420,12 +441,16 @@ function richestCapture(pos: Position, moves: readonly Move[]): Move | null {
  *   기물을 잡는 수, 메이트할 수 있으면 "#")
  *   끌어들이기는 기물을 내주지 않아도 든다(내준 기물을 흑이 잡지 않으면 어떻게 되는지 배우는 사람이 묻는다)
  * - close: 흑의 가장 좋은 받기가 하나뿐이고 다음 받기와 값(`replyValue`) 차가 100보다 작을 때
+ *
+ * `picked`는 위 차례로 고른 백 수를 깊게 읽으니 손해여서(`shownProblems`) 자료가 대신 정한 것이다. 둘만 받아들인다: 다른 받기의
+ * 백 수를 기물 셈으로 값이 같은 다른 잡는 수로 바꾸기, 되찾는 수순을 흑이 되찾는 수에서 멈추기
  */
 export function lineMore(
   pos: Position,
   move: Move,
   line: MainLine,
   tactic: Tactic,
+  picked?: LineMore,
 ): LineMore {
   const after = applyMove(pos, move);
   const reply = sanToMove(after, line[0]);
@@ -516,6 +541,15 @@ export function lineMore(
       }
     }
   }
+  const short = picked?.regain;
+  if (
+    short &&
+    more.regain &&
+    short.length % 2 === 1 &&
+    short.length < more.regain.length &&
+    short.every((s, i) => s === more.regain?.[i])
+  )
+    more.regain = [...short];
   const replies = legalMoves(after);
   // 가장 좋은 받기가 하나뿐이어도 다음 받기와 기물 셈 차가 폰 하나(100)보다 작으면 기물 점수로는 같을 수 있다(나이트 320·
   // 비숍 330처럼 엔진 값만 다르다). 해설은 「가장 좋게 받아」라고 단정하지 않는다(interference-1 Qxf3 240·Kh2 330,
@@ -585,16 +619,15 @@ export function lineMore(
         const nx = applyMove(after, r);
         const rows = legalMoves(nx).map((f) => ({ f, v: followValue(nx, f) }));
         const top = Math.max(...rows.map((x) => x.v));
-        const f = richestCapture(
-          nx,
-          rows.filter((x) => x.v === top).map((x) => x.f),
-        ) as Move;
+        const tops = rows.filter((x) => x.v === top).map((x) => x.f);
+        const san = moveToSan(after, r);
+        const own = picked?.others?.find(([reply]) => reply === san)?.[1];
+        const f =
+          tops.find((m) => own !== undefined && moveToSan(nx, m) === own) ??
+          (richestCapture(nx, tops) as Move);
         const mate = top >= MATERIAL_MATE / 2;
         return {
-          pair: [moveToSan(after, r), mate ? "#" : moveToSan(nx, f)] as [
-            string,
-            string,
-          ],
+          pair: [san, mate ? "#" : moveToSan(nx, f)] as [string, string],
           told: mate || nx.board[f.to]?.[0] === "b",
         };
       });
@@ -613,10 +646,15 @@ export function moreProblems(
   tactic: Tactic,
   line: MainLine | undefined,
   more: LineMore | undefined,
+  picked = false,
 ): string[] {
   if (!line) return [];
-  const want = lineMore(pos, move, line, tactic);
+  const want = lineMore(pos, move, line, tactic, picked ? more : undefined);
   const got = more ?? {};
+  // 되찾는 수순을 흑의 수에서 멈춘 것은 `lineMore`가 자료(`picked`)를 받아들였을 때만 있다. 그 뒤 백이 더 얻는 것은 말하지 않으니
+  // 셈이 탐색 값보다 작을 수 있고, 넘으면 부풀린 것이다
+  const full = picked ? lineMore(pos, move, line, tactic).regain : want.regain;
+  const cut = (full?.length ?? 0) > (want.regain?.length ?? 0);
   const same = (k: keyof LineMore) =>
     JSON.stringify(got[k] ?? null) === JSON.stringify(want[k] ?? null);
   const out = (
@@ -637,7 +675,7 @@ export function moreProblems(
     : null;
   if (got.regain) {
     // 해설이 말하는 주고받은 기물 값이 탐색 값과 같다(되찾기를 빠뜨려 부풀리지도, 더 얻는 것을 빠뜨려 모자라지도 않는다)
-    if (said !== v - start)
+    if (cut ? said === null || said > v - start : said !== v - start)
       out.push(`해설이 말하는 주고받은 기물 값 ${said} · 탐색 값 ${v - start}`);
   } else if (trade && trade.gave.length > 0 && v < MATERIAL_MATE / 2) {
     // 되찾는 수가 없어도 주된 수순에서 흑이 백 기물을 잡으면 해설이 「여기까지」 셈을 말한다. 그 셈이 탐색 값을 넘으면 흑이

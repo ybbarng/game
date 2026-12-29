@@ -1140,9 +1140,68 @@ function batteryBoard(rand: Rand): Position | null {
   return finish(board, rand, 1, WORTH[targetKind]);
 }
 
+/**
+ * 과부하로 지을 기물: 정답이 잡는 흑 기물, 잡는 백 기물, 지킴이 무너질 흑 기물, 그것을 노리는 백 기물. 앞의 여덟은 지킴이 무너질
+ * 기물이 정답이 잡는 기물보다 비싸거나 같아 「가장 비싼 기물을 잡는 수」만으로는 정답을 찍지 못하고, 뒤의 셋은 잡는 백 기물이
+ * 노리는 백 기물보다 비싸 「가장 비싼 기물을 옮기는 수 빼기」로 좁혀 찍지 못한다(docs/26 6절 「과부하·중간 수 다시 고르기」)
+ */
+const OVERLOADS = [
+  ["N", "B", "N", "Q"],
+  ["N", "B", "R", "N"],
+  ["N", "B", "R", "Q"],
+  ["N", "N", "R", "Q"],
+  ["B", "N", "R", "Q"],
+  ["R", "R", "Q", "Q"],
+  ["N", "B", "B", "R"],
+  ["N", "B", "B", "P"],
+  ["R", "R", "B", "N"],
+  ["R", "R", "N", "B"],
+  ["Q", "Q", "N", "B"],
+] as const satisfies readonly (readonly [Piece, Piece, Piece, Piece])[];
+
+/**
+ * 과부하: 흑 기물 하나(킹일 수도 있다)를 놓고, 그 기물이 함께 지키는 칸 둘에 흑 기물을 놓은 뒤, 백 기물이 하나씩 노리게 한다
+ */
+function overloadBoard(rand: Rand): Position | null {
+  const board: Cell[] = Array.from({ length: 64 }, () => "");
+  const guard = pick(rand, empty(board));
+  if (guard === undefined) return null;
+  const guardKind = pick(rand, ["K", "Q", "R", "R", "B", "B", "N", "N"]);
+  board[guard] = `b${guardKind}` as Cell;
+  const [taken, taker, left, hunter] = pick(
+    rand,
+    OVERLOADS,
+  ) as (typeof OVERLOADS)[number];
+  const targets: number[] = [];
+  for (const kind of [taken, left]) {
+    if (!roomFor(board, "b", kind)) return null;
+    const at = pick(
+      rand,
+      attacksFrom(board, guard).filter((s) => board[s] === ""),
+    );
+    if (at === undefined) return null;
+    board[at] = `b${kind}` as Cell;
+    targets.push(at);
+  }
+  // 뒤에 놓은 기물이 앞 기물을 지키는 줄을 막으면 과부하가 아니다
+  if (!targets.every((s) => attacksFrom(board, guard).includes(s))) return null;
+  for (const [i, kind] of [taker, hunter].entries()) {
+    const at = pick(
+      rand,
+      squaresHitting(board, "w", kind, targets[i] as number).filter(
+        (s) => kind !== "P" || (s >= 8 && s < 56),
+      ),
+    );
+    if (at === undefined || !roomFor(board, "w", kind)) return null;
+    board[at] = `w${kind}` as Cell;
+  }
+  return finish(board, rand, 2);
+}
+
 /** 모양부터 짓는 판을 만들 수 있는 전술과 그 판 만들기 */
 export const SHAPED: Partial<Record<Tactic, (rand: Rand) => Position | null>> =
   {
+    overload: overloadBoard,
     interference: interferenceBoard,
     clearance: clearanceBoard,
     decoy: quietDecoyBoard,

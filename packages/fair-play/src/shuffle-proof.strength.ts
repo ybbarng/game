@@ -24,7 +24,7 @@ describe("섞기 증명 계산 시간 (pnpm --filter @game/fair-play bench)", ()
       const e = party.passKey("shuffle") as bigint;
       const label = { device: 1, deal: 1, round: 0, stage: "shuffle" };
       const t0 = performance.now();
-      const work = await commitShuffle(g, label, input, e);
+      const work = await commitShuffle(g, label, input, e, "9f3c61d2");
       const t1 = performance.now();
       const bits = await challengeBits(label, ["a", "b"], []);
       const answers = await answerShuffle(

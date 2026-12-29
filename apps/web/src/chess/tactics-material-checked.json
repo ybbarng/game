@@ -1,5 +1,5 @@
 {
-  "source": "d3081513189439e7",
+  "source": "8e33a6fa348b9ee8",
   "cases": [
     {
       "id": "fork-1",
@@ -239,19 +239,19 @@
       "problems": []
     },
     {
-      "id": "discovered-4",
-      "fen": "7r/6k1/4KN2/q1BR4/8/1P4N1/3r4/8 w - - 0 30",
-      "solution": "Bf8+",
-      "line": ["Kxf8", "Rxa5", "every"],
+      "id": "discovered-8",
+      "fen": "7K/7p/1q6/8/8/2kB4/3R4/1rNR4 w - - 0 30",
+      "solution": "Ne2+",
+      "line": ["Kb3", "Rxb1+", "every"],
       "more": null,
-      "gain": 570,
+      "gain": 1400,
       "problems": []
     },
     {
-      "id": "discovered-5",
-      "fen": "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30",
-      "solution": "Bc4+",
-      "line": ["Kf6", "Bxd3"],
+      "id": "discovered-9",
+      "fen": "R7/5q1k/6r1/N5p1/8/1R2K3/B7/8 w - - 0 30",
+      "solution": "Rb7",
+      "line": ["Qxb7", "Nxb7", "some"],
       "more": null,
       "gain": 400,
       "problems": []
@@ -308,8 +308,9 @@
       "id": "undermining-4",
       "fen": "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30",
       "solution": "Nxd3",
-      "line": ["Rb5", "Nf2", "some"],
+      "line": ["Rb5", "Nc5", "some"],
       "more": null,
+      "picked": true,
       "gain": 320,
       "problems": []
     },
@@ -359,52 +360,51 @@
       "problems": []
     },
     {
-      "id": "overload-2",
-      "fen": "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30",
-      "solution": "Rxa5",
-      "line": ["Qxa5", "Kxf1"],
-      "more": { "regain": ["Qxc3"] },
-      "gain": 230,
+      "id": "overload-9",
+      "fen": "8/1K6/Qn2B3/6r1/2p3R1/4b3/8/2n4k w - - 0 30",
+      "solution": "Rxg5",
+      "line": ["Bxg5", "Qxb6"],
+      "more": null,
+      "gain": 420,
       "problems": []
     },
     {
-      "id": "overload-3",
-      "fen": "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30",
-      "solution": "Rxd6",
-      "line": ["Qxd6+", "Kxg5"],
-      "more": { "regain": ["Qxh2"] },
-      "gain": 220,
+      "id": "overload-10",
+      "fen": "2rk4/1Qb5/1nPn4/8/8/2P4K/7B/8 w - - 0 30",
+      "solution": "Bxd6",
+      "line": ["Bxd6", "Qxb6+"],
+      "more": { "close": true },
+      "gain": 310,
       "problems": []
     },
     {
       "id": "overload-4",
       "fen": "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
       "solution": "Bxd5",
-      "line": ["Kh6", "Bxb7"],
-      "more": {
-        "close": true,
-        "guard": ["Rxb7", "Qxb7"],
-        "retake": ["Rxd5", "Qxb7+", "Kh6", "Qxd5"]
-      },
+      "line": ["Rxd5", "Qxb7+"],
+      "more": { "close": true },
+      "picked": true,
       "gain": 640,
       "problems": []
     },
     {
-      "id": "overload-5",
-      "fen": "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
-      "solution": "Rxd5",
-      "line": ["Bxd5", "Kxg6"],
-      "more": null,
-      "gain": 320,
+      "id": "overload-12",
+      "fen": "8/Q6R/2K5/8/1P1q4/5n2/5k1r/8 w - - 0 30",
+      "solution": "Rxh2+",
+      "line": ["Nxh2", "Qxd4+"],
+      "more": { "close": true },
+      "picked": true,
+      "gain": 400,
       "problems": []
     },
     {
-      "id": "overload-6",
-      "fen": "8/8/5b2/2K2Q2/1n6/r2R3B/1q1n4/k7 w - - 0 30",
-      "solution": "Rxa3+",
-      "line": ["Qxa3", "Qxf6+"],
-      "more": null,
-      "gain": 330,
+      "id": "overload-13",
+      "fen": "3K4/5b2/P5Pn/8/6n1/7B/8/3k4 w - - 0 30",
+      "solution": "Bxg4+",
+      "line": ["Nxg4", "gxf7"],
+      "more": { "close": true },
+      "picked": true,
+      "gain": 550,
       "problems": []
     },
     {
@@ -417,12 +417,12 @@
       "problems": []
     },
     {
-      "id": "overload-8",
-      "fen": "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30",
-      "solution": "Bxe1",
-      "line": ["Rxe1", "Kxh7", "some"],
+      "id": "overload-11",
+      "fen": "8/4R2K/2B5/Nb6/8/1r2Pn2/3n4/3k4 w - - 0 30",
+      "solution": "Bxf3+",
+      "line": ["Nxf3", "Nxb3", "some"],
       "more": null,
-      "gain": 320,
+      "gain": 490,
       "problems": []
     },
     {
@@ -433,8 +433,9 @@
       "more": {
         "regain": ["Bxb6+"],
         "close": true,
-        "others": [["Qg2", "Bxg2+"], ["Kg1", "Bxe3+"], ["Kh2", "Bxe3"]]
+        "others": [["Qg2", "Bxe3"], ["Kg1", "Bxe3+"], ["Kh2", "Bxe3"]]
       },
+      "picked": true,
       "gain": 240,
       "problems": []
     },
@@ -478,30 +479,19 @@
       "id": "interference-6",
       "fen": "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
       "solution": "Ne4+",
-      "line": ["Kc4", "Qxf3", "some"],
+      "line": ["Kb5", "Qxf3", "some"],
       "more": null,
+      "picked": true,
       "gain": 320,
       "problems": []
     },
     {
-      "id": "interference-7",
-      "fen": "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
-      "solution": "Rf3+",
-      "line": ["Kg5", "Qxg2"],
-      "more": {
-        "regain": ["Qxg4+", "Qxg4+", "Kxg4"],
-        "others": [
-          ["Kg6", "Qxg2"],
-          ["Ke6", "Qxg2"],
-          ["Ke7", "Qxg2"],
-          ["Kg7", "Qxg2"],
-          ["Qf4", "Rxf4+"],
-          ["Qxf3", "Qxf3+"],
-          ["Qf5+", "gxf5"],
-          ["Nf4", "Rxf4+"]
-        ]
-      },
-      "gain": 220,
+      "id": "interference-9",
+      "fen": "n4R2/7k/P7/8/4q3/1R6/5K2/8 w - - 0 30",
+      "solution": "Rb7+",
+      "line": ["Nc7", "Rxc7+", "some"],
+      "more": null,
+      "gain": 320,
       "problems": []
     },
     {
@@ -526,12 +516,12 @@
       "problems": []
     },
     {
-      "id": "intermezzo-2",
-      "fen": "8/6k1/2KN4/1Q4B1/3b4/2n1R1q1/6P1/8 w - - 0 30",
-      "solution": "Qb7+",
-      "line": ["Kg6", "Rxg3"],
+      "id": "intermezzo-9",
+      "fen": "8/5R2/7n/5p1B/2k5/3q4/8/KN1R4 w - - 0 30",
+      "solution": "Rc7+",
+      "line": ["Kb3", "Rxd3+", "every"],
       "more": null,
-      "gain": 1230,
+      "gain": 900,
       "problems": []
     },
     {
@@ -553,12 +543,16 @@
       "problems": []
     },
     {
-      "id": "intermezzo-5",
-      "fen": "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30",
-      "solution": "Rf6+",
-      "line": ["Kg3", "Bxh7", "some"],
-      "more": null,
-      "gain": 320,
+      "id": "intermezzo-10",
+      "fen": "6k1/8/7b/P4N2/3q4/1p2RB2/6n1/7K w - - 0 30",
+      "solution": "Re8+",
+      "line": ["Kf7", "Nxd4"],
+      "more": {
+        "regain": ["Kxe8"],
+        "others": [["Kh7", "Nxd4"], ["Bf8", "Nxd4"]]
+      },
+      "picked": true,
+      "gain": 900,
       "problems": []
     },
     {
@@ -580,12 +574,12 @@
       "problems": []
     },
     {
-      "id": "intermezzo-8",
-      "fen": "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30",
-      "solution": "Qa7+",
-      "line": ["Kb4", "Bxe5", "some"],
+      "id": "intermezzo-11",
+      "fen": "n7/1Kp5/7P/6Br/7Q/5k1r/8/8 w - - 0 30",
+      "solution": "Qf4+",
+      "line": ["Kg2", "Kxa8", "every"],
       "more": null,
-      "gain": 330,
+      "gain": 320,
       "problems": []
     },
     {
@@ -661,21 +655,21 @@
       "problems": []
     },
     {
-      "id": "clearance-1",
-      "fen": "7N/2RQ1K2/k7/8/1q6/6r1/2Pr4/8 w - - 0 30",
-      "solution": "Ra7+",
-      "line": ["Kb6", "Qc7+"],
+      "id": "clearance-12",
+      "fen": "k7/prRN4/4N3/1q6/8/2K5/8/8 w - - 0 30",
+      "solution": "Rc8+",
+      "line": ["Rb8", "Nc7+"],
       "more": null,
-      "gain": 800,
+      "gain": 760,
       "problems": []
     },
     {
-      "id": "clearance-2",
-      "fen": "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
-      "solution": "Qc4+",
-      "line": ["Ke3", "Re4+"],
-      "more": { "regain": ["Rxe4", "Bg1+", "Qf2+", "Bxf2+", "Kd2", "Qxe4"] },
-      "gain": 900,
+      "id": "clearance-11",
+      "fen": "7q/N4Q2/3N2n1/1KB1b1k1/7r/8/8/8 w - - 0 30",
+      "solution": "Qf5+",
+      "line": ["Kh6", "Nf7+"],
+      "more": null,
+      "gain": 580,
       "problems": []
     },
     {
@@ -697,8 +691,8 @@
       "problems": []
     },
     {
-      "id": "clearance-5",
-      "fen": "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1 w - - 0 30",
+      "id": "clearance-9",
+      "fen": "8/8/8/5rr1/P5NK/4p2R/5N2/5bk1 w - - 0 30",
       "solution": "Rg3+",
       "line": ["Bg2", "Nh3+"],
       "more": null,
@@ -715,12 +709,12 @@
       "problems": []
     },
     {
-      "id": "clearance-7",
-      "fen": "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8 w - - 0 30",
-      "solution": "Rh3+",
-      "line": ["Kg1", "Nf3+"],
+      "id": "clearance-10",
+      "fen": "5b1N/5R2/P2q2Pk/8/K7/8/8/8 w - - 0 30",
+      "solution": "Rh7+",
+      "line": ["Kg5", "Nf7+"],
       "more": null,
-      "gain": 900,
+      "gain": 300,
       "problems": []
     },
     {
@@ -730,78 +724,6 @@
       "line": ["Bh7", "Bd4+", "every"],
       "more": { "regain": ["Qxd4", "Rxd4"] },
       "gain": 570,
-      "problems": []
-    },
-    {
-      "id": "decoy-1",
-      "fen": "8/8/6pp/4KB1k/7p/7N/8/7q w - - 0 30",
-      "solution": "Bg4+",
-      "line": ["Kxg4", "Nf2+"],
-      "more": null,
-      "gain": 570,
-      "problems": []
-    },
-    {
-      "id": "decoy-2",
-      "fen": "2q5/1p6/kpN5/8/B7/K7/5P2/8 w - - 0 30",
-      "solution": "Bb5+",
-      "line": ["Kxb5", "Na7+"],
-      "more": null,
-      "gain": 570,
-      "problems": []
-    },
-    {
-      "id": "decoy-3",
-      "fen": "4B1kb/3N2p1/2K5/8/6N1/3q4/8/8 w - - 0 30",
-      "solution": "Bf7+",
-      "line": ["Kxf7", "Nde5+"],
-      "more": { "others": [["Kh7", "#"]] },
-      "gain": 570,
-      "problems": []
-    },
-    {
-      "id": "decoy-4",
-      "fen": "1k6/p7/1pR5/1K6/2N1q3/8/8/8 w - - 0 30",
-      "solution": "Rc8+",
-      "line": ["Kxc8", "Nd6+"],
-      "more": { "others": [["Kb7", "#"]] },
-      "gain": 400,
-      "problems": []
-    },
-    {
-      "id": "decoy-5",
-      "fen": "8/8/8/4N1pp/5N1k/7n/2KB4/7q w - - 0 30",
-      "solution": "Be1+",
-      "line": ["Qxe1", "Ng2+"],
-      "more": { "others": [["Nf2", "#"]] },
-      "gain": 570,
-      "problems": []
-    },
-    {
-      "id": "decoy-6",
-      "fen": "7k/4N3/8/q7/b4B2/8/2n5/3K2R1 w - - 0 30",
-      "solution": "Be5+",
-      "line": ["Qxe5", "Ng6+"],
-      "more": { "others": [["Kh7", "#"]] },
-      "gain": 570,
-      "problems": []
-    },
-    {
-      "id": "decoy-7",
-      "fen": "7k/3R2pp/3N1q1b/8/1K4B1/8/8/8 w - - 0 30",
-      "solution": "Rd8+",
-      "line": ["Qxd8", "Nf7+"],
-      "more": { "others": [["Qf8", "#"]] },
-      "gain": 400,
-      "problems": []
-    },
-    {
-      "id": "decoy-8",
-      "fen": "5q2/8/2B4p/6Bk/3KN1p1/8/8/8 w - - 0 30",
-      "solution": "Be8+",
-      "line": ["Qxe8", "Nf6+"],
-      "more": { "regain": ["Kxg5", "Nxe8"], "others": [["Qf7", "#"]] },
-      "gain": 240,
       "problems": []
     },
     {
@@ -841,12 +763,12 @@
       "problems": []
     },
     {
-      "id": "xray-5",
-      "fen": "2K5/8/R5b1/b3r1q1/8/6Q1/5B2/5k2 w - - 0 30",
-      "solution": "Rxg6",
-      "line": ["Re8+", "Kd7", "some"],
-      "more": { "regain": ["Qxg3", "Bxg3"] },
-      "gain": 330,
+      "id": "xray-8",
+      "fen": "1k4K1/8/5R2/Rnr2Q2/8/b3q2P/8/8 w - - 0 30",
+      "solution": "Rxb5+",
+      "line": ["Rxb5", "Qxb5+"],
+      "more": null,
+      "gain": 320,
       "problems": []
     },
     {
