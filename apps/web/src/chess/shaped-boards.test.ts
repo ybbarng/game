@@ -69,7 +69,7 @@ const SHAPED_PUZZLES = [
   "xray-6",
   "xray-7",
   "xray-8",
-  ...Array.from({ length: 8 }, (_, i) => `decoy-${i + 1}`),
+  ...Array.from({ length: 7 }, (_, i) => `decoy-${i + 1}`),
 ];
 
 const puzzleOf = (id: string) =>

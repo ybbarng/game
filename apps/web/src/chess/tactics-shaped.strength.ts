@@ -238,21 +238,20 @@ const DEEP_USED: Partial<
     boards: 0,
     pool: ["n7/1Kp5/7P/6Br/7Q/5k1r/8/8"],
   },
-  // 끌어들이기 여덟 모두(docs/26 6절 「다른 체크가 있는 끌어들이기」). `ESCAPE_DECOY_POOL`의 판을 바탕으로 기물을 더하고 판을 돌리거나
+  // 끌어들이기 모두(docs/26 6절 「다른 체크가 있는 끌어들이기」). `ESCAPE_DECOY_POOL`의 판을 바탕으로 기물을 더하고 판을 돌리거나
   // 밀어 시간으로 끊어 모았다. 씨앗으로 다시 낼 수 없어 판을 남긴다
   decoy: {
-    replace: Array.from({ length: 8 }, (_, i) => `decoy-${i + 1}`),
+    replace: Array.from({ length: 7 }, (_, i) => `decoy-${i + 1}`),
     seeds: [],
     boards: 0,
     pool: [
-      "k7/p3q3/B4p2/1R2N3/2KP4/8/6n1/8",
+      "8/6K1/P7/1B5k/7p/1p5N/q7/8",
+      "3b4/4q3/Kn6/5B2/5P2/7N/R7/7k",
       "1k6/p4q2/2R5/Kp6/2N5/3P4/8/8",
+      "5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8",
       "8/8/3Pq3/6KN/8/6R1/7k/7n",
-      "3k4/2p5/4R3/3KP3/2p1N1q1/8/8/8",
-      "5N1k/8/3B4/1q5P/8/1b6/2n5/2K3R1",
-      "3K4/6R1/5P2/5B2/q7/1b6/2n1N3/7k",
+      "k7/8/NP1q4/7p/7p/8/B3K3/8",
       "3N2kn/3K1R2/1P2p3/2q5/8/8/8/8",
-      "5b2/5B2/p2N4/k1P3B1/p6P/6K1/2q5/8",
     ],
   },
   xray: { replace: ["xray-8"], seeds: [1], boards: 2_000_000, floor: -230 },
