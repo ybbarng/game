@@ -172,21 +172,26 @@ it("장부를 따라가지 않은 검사는 내력이 없다고도, 끝 해시�
   expect(stopped).not.toMatch(/내력|없습니다|장부 끝 해시/);
 });
 
-it("큰 글은 건너뛴 항목이 있을 때만 그 수를 적고, 실패나 주의가 있으면 그대로다", async () => {
+it("큰 글은 주의와 건너뛴 항목이 있으면 그 수를 적고, 모두 통과했다고 하지 않는다", async () => {
   const headline = async (...states: CheckItem["status"][]) => {
     const text = await screenOf(
       false,
       states.map((status, i) => ({ id: `${i}`, label: "항목", status })),
     );
-    return /규칙에 어긋나는 곳이 있습니다|모든 확인을 통과했습니다|확인한 항목은.*?건너뜀 \d+/
-      .exec(text)?.[0]
-      .replaceAll("\u00a0", " ");
+    return /규칙에 어긋나는 곳이 있습니다|모든 확인을 통과했습니다|(확인한|실패한) 항목은.*?니다( · (주의|건너뜀) \d+)+/
+      .exec(text.replaceAll("\u00a0", " "))
+      ?.at(0);
   };
   expect(await headline("pass", "pass")).toBe("모든 확인을 통과했습니다");
   expect(await headline("pass", "skip", "skip")).toBe(
     "확인한 항목은 모두 통과했습니다 · 건너뜀 2",
   );
-  expect(await headline("warn", "skip")).toBe("모든 확인을 통과했습니다");
+  expect(await headline("warn", "pass")).toBe(
+    "실패한 항목은 없습니다 · 주의 1",
+  );
+  expect(await headline("warn", "skip", "skip")).toBe(
+    "실패한 항목은 없습니다 · 주의 1 · 건너뜀 2",
+  );
   expect(await headline("fail", "skip")).toBe("규칙에 어긋나는 곳이 있습니다");
 });
 

@@ -458,6 +458,11 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     );
     expect(out).toMatch(/주의 {4}앵커의 기록 해시/);
     expect(out).toContain("중간에 빠진 기록: 2회차");
+    // 주의 항목 둘: 앵커의 기록 해시, 무효 회차
+    expect(out.match(/^주의: /gm)).toHaveLength(2);
+    expect(out).toContain(
+      "결과: 실패한 항목은 없지만 주의할 것이 2개 있습니다",
+    );
     expect(code).toBe(0);
   });
 
