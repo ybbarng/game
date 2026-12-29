@@ -1877,28 +1877,6 @@
   },
   {
     "id": "decoy-1",
-    "fen": "8/6K1/P7/1B5k/7p/1p5N/q7/8 w - - 0 30",
-    "solution": "Be2+",
-    "start": -350,
-    "answer": 924,
-    "other": "Nf4+",
-    "best": -894,
-    "depth": 16,
-    "nodes": 25000000,
-    "mates": [],
-    "shown": [
-      {
-        "line": ["Qxe2", "Nf4+"],
-        "answer": 975,
-        "other": "Kf6",
-        "best": -2163,
-        "depth": 15,
-        "nodes": 25000000
-      }
-    ]
-  },
-  {
-    "id": "decoy-2",
     "fen": "3b4/4q3/Kn6/5B2/5P2/7N/R7/7k w - - 0 30",
     "solution": "Be4+",
     "start": -300,
@@ -1915,6 +1893,28 @@
         "other": "Ra1+",
         "best": -1642,
         "depth": 14,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "decoy-2",
+    "fen": "k7/p3q3/B4p2/1R2N3/2KP4/8/6n1/8 w - - 0 30",
+    "solution": "Rb8+",
+    "start": -170,
+    "answer": 330,
+    "other": "Bb7+",
+    "best": -11,
+    "depth": 17,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxb8", "Nc6+"],
+        "answer": 340,
+        "other": "Nd3",
+        "best": -1155,
+        "depth": 16,
         "nodes": 25000000
       }
     ]
@@ -1943,28 +1943,6 @@
   },
   {
     "id": "decoy-4",
-    "fen": "5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 w - - 0 30",
-    "solution": "Re8+",
-    "start": -180,
-    "answer": 293,
-    "other": "Rd6",
-    "best": -149,
-    "depth": 15,
-    "nodes": 25000000,
-    "mates": [],
-    "shown": [
-      {
-        "line": ["Kxe8", "Nd6+"],
-        "answer": 281,
-        "other": "Kf4",
-        "best": -944,
-        "depth": 17,
-        "nodes": 25000000
-      }
-    ]
-  },
-  {
-    "id": "decoy-5",
     "fen": "8/8/3Pq3/6KN/8/6R1/7k/7n w - - 0 30",
     "solution": "Rg2+",
     "start": -300,
@@ -1986,7 +1964,7 @@
     ]
   },
   {
-    "id": "decoy-6",
+    "id": "decoy-5",
     "fen": "k7/8/NP1q4/7p/7p/8/B3K3/8 w - - 0 30",
     "solution": "Bd5+",
     "start": -350,
@@ -2002,6 +1980,28 @@
         "answer": 450,
         "other": "Ke3",
         "best": -1954,
+        "depth": 17,
+        "nodes": 25000000
+      }
+    ]
+  },
+  {
+    "id": "decoy-6",
+    "fen": "5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 w - - 0 30",
+    "solution": "Re8+",
+    "start": -180,
+    "answer": 293,
+    "other": "Rd6",
+    "best": -149,
+    "depth": 15,
+    "nodes": 25000000,
+    "mates": [],
+    "shown": [
+      {
+        "line": ["Kxe8", "Nd6+"],
+        "answer": 281,
+        "other": "Kf4",
+        "best": -944,
         "depth": 17,
         "nodes": 25000000
       }

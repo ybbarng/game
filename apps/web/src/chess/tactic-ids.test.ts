@@ -109,12 +109,12 @@ overload-11 8/4R2K/2B5/Nb6/8/1r2Pn2/3n4/3k4 Bxf3+
 overload-12 8/Q6R/2K5/8/1P1q4/5n2/5k1r/8 Rxh2+
 overload-13 3K4/5b2/P5Pn/8/6n1/7B/8/3k4 Bxg4+
 intermezzo-11 n7/1Kp5/7P/6Br/7Q/5k1r/8/8 Qf4+
-decoy-1 8/6K1/P7/1B5k/7p/1p5N/q7/8 Be2+
-decoy-2 3b4/4q3/Kn6/5B2/5P2/7N/R7/7k Be4+
+decoy-1 3b4/4q3/Kn6/5B2/5P2/7N/R7/7k Be4+
+decoy-2 k7/p3q3/B4p2/1R2N3/2KP4/8/6n1/8 Rb8+
 decoy-3 1k6/p4q2/2R5/Kp6/2N5/3P4/8/8 Rc8+
-decoy-4 5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 Re8+
-decoy-5 8/8/3Pq3/6KN/8/6R1/7k/7n Rg2+
-decoy-6 k7/8/NP1q4/7p/7p/8/B3K3/8 Bd5+
+decoy-4 8/8/3Pq3/6KN/8/6R1/7k/7n Rg2+
+decoy-5 k7/8/NP1q4/7p/7p/8/B3K3/8 Bd5+
+decoy-6 5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 Re8+
 decoy-7 3N2kn/3K1R2/1P2p3/2q5/8/8/8/8 Rg7+
 `
   .trim()

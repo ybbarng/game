@@ -206,7 +206,10 @@ type Key =
   | "cornerHits"
   | "forcedTake";
 
-type Facts = FeatureFacts<Key>;
+interface Facts extends FeatureFacts<Key> {
+  /** 흑 킹이나 퀸이 잡을 수 있는 칸에 가서 하는 체크인가(표에 넣지 않고 따로 잰다, `royalCheckHits`) */
+  royalCheck: boolean;
+}
 
 /** 지름길이 보는 기물 값(폰 1·나이트 3·비숍 3·룩 5·퀸 9, 킹은 가장 크게) */
 const POINTS: Record<Kind, number> = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 100 };
@@ -248,7 +251,21 @@ export function moveFacts(pos: Position, m: Move): Facts {
     edgeHits: hit.filter(edge).length,
     cornerHits: hit.filter(corner).length,
     forcedTake: forcedTake(pos, m) ? 1 : 0,
+    royalCheck: royalCheck(pos, m),
   };
+}
+
+/** 흑 킹이나 퀸이 잡을 수 있는 칸에 가서 하는 체크인가 */
+function royalCheck(pos: Position, m: Move): boolean {
+  const after = applyMove(pos, m);
+  return (
+    inCheck(after.board, "b") &&
+    legalMoves(after).some(
+      (r) =>
+        r.to === m.to &&
+        (after.board[r.from] === "bK" || after.board[r.from] === "bQ"),
+    )
+  );
 }
 
 /**
@@ -361,11 +378,34 @@ export function moveProblem(
 export function evenTradeHits(
   problems: readonly { facts: Facts[]; answer: number }[],
 ): number {
+  return aloneHits(problems, (f) => f.capture === f.mover);
+}
+
+/**
+ * 끌어들이기 도움말(「흑 킹이나 퀸이 잡으러 올 칸에 내 기물을 내줘요」)만 읽고 고르는 풀이 둘이 맞힌 수의 기대값: 흑 킹이나 퀸이 잡을 수
+ * 있는 칸에서 하는 체크(`any`), 나이트가 노릴 차례이니 나이트가 아닌 기물로 좁힌 것(`notKnight`). 누가 잡으러 오는지는 겉모습이
+ * 아니라 개념의 절반이고 이미 조건 셋을 묶은 단서라, 표에 넣어 다른 단서와 조합하지 않고 홀로만 잰다(2026-12-30 HQ가 정함, 조합하면
+ * 나오는 값은 docs/26 6절 「다른 체크가 있는 끌어들이기」)
+ */
+export function royalCheckHits(
+  problems: readonly { facts: Facts[]; answer: number }[],
+): { any: number; notKnight: number } {
+  return {
+    any: aloneHits(problems, (f) => f.royalCheck),
+    notKnight: aloneHits(problems, (f) => f.royalCheck && f.knight === 0),
+  };
+}
+
+/** 단서 하나만으로 고를 때 맞힌 수의 기대값. 단서에 맞는 수가 없으면 모든 수에서 고른다 */
+function aloneHits(
+  problems: readonly { facts: Facts[]; answer: number }[],
+  fits: (f: Facts) => boolean,
+): number {
   let sum = 0;
   for (const p of problems) {
-    const even = p.facts.flatMap((f, i) => (f.capture === f.mover ? [i] : []));
-    if (even.length === 0) sum += 1 / p.facts.length;
-    else if (even.includes(p.answer)) sum += 1 / even.length;
+    const picks = p.facts.flatMap((f, i) => (fits(f) ? [i] : []));
+    if (picks.length === 0) sum += 1 / p.facts.length;
+    else if (picks.includes(p.answer)) sum += 1 / picks.length;
   }
   return sum;
 }

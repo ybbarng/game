@@ -1,5 +1,5 @@
 {
-  "source": "8667b361d8912def",
+  "source": "e8bdfdcb9b663d2f",
   "cases": [
     {
       "id": "fork-1",
@@ -728,20 +728,20 @@
     },
     {
       "id": "decoy-1",
-      "fen": "8/6K1/P7/1B5k/7p/1p5N/q7/8 w - - 0 30",
-      "solution": "Be2+",
-      "line": ["Qxe2", "Nf4+"],
+      "fen": "3b4/4q3/Kn6/5B2/5P2/7N/R7/7k w - - 0 30",
+      "solution": "Be4+",
+      "line": ["Qxe4", "Nf2+"],
       "more": null,
       "gain": 570,
       "problems": []
     },
     {
       "id": "decoy-2",
-      "fen": "3b4/4q3/Kn6/5B2/5P2/7N/R7/7k w - - 0 30",
-      "solution": "Be4+",
-      "line": ["Qxe4", "Nf2+"],
+      "fen": "k7/p3q3/B4p2/1R2N3/2KP4/8/6n1/8 w - - 0 30",
+      "solution": "Rb8+",
+      "line": ["Kxb8", "Nc6+"],
       "more": null,
-      "gain": 570,
+      "gain": 400,
       "problems": []
     },
     {
@@ -755,15 +755,6 @@
     },
     {
       "id": "decoy-4",
-      "fen": "5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 w - - 0 30",
-      "solution": "Re8+",
-      "line": ["Kxe8", "Nd6+"],
-      "more": { "others": [["Kf7", "#"]] },
-      "gain": 400,
-      "problems": []
-    },
-    {
-      "id": "decoy-5",
       "fen": "8/8/3Pq3/6KN/8/6R1/7k/7n w - - 0 30",
       "solution": "Rg2+",
       "line": ["Kxg2", "Nf4+"],
@@ -772,12 +763,21 @@
       "problems": []
     },
     {
-      "id": "decoy-6",
+      "id": "decoy-5",
       "fen": "k7/8/NP1q4/7p/7p/8/B3K3/8 w - - 0 30",
       "solution": "Bd5+",
       "line": ["Qxd5", "Nc7+"],
       "more": { "others": [["Qc6", "#"]] },
       "gain": 570,
+      "problems": []
+    },
+    {
+      "id": "decoy-6",
+      "fen": "5k2/6p1/p3R3/5K2/2q1N3/5P2/8/8 w - - 0 30",
+      "solution": "Re8+",
+      "line": ["Kxe8", "Nd6+"],
+      "more": { "others": [["Kf7", "#"]] },
+      "gain": 400,
       "problems": []
     },
     {

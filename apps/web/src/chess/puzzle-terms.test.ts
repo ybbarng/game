@@ -44,6 +44,8 @@ const TERMS: OrderedTerm[] = [
   { term: "갇힌 기물", use: /갇힌 기물/, define: /갇힌 기물이라고 해요/ },
   { term: "데스페라도", use: /데스페라도/, define: /데스페라도라고 해요/ },
   { term: "길 비우기", use: /길 비우기/, define: /길 비우기라고 해요/ },
+  { term: "끌어들이기", use: /끌어들이기/, define: /끌어들이기라고 해요/ },
+  { term: "엑스레이", use: /엑스레이/, define: /엑스레이라고 해요/ },
 ];
 
 describe("전술 문제 묶음 용어 순서", () => {
@@ -93,6 +95,8 @@ describe("전술 문제 묶음 용어 순서", () => {
       "중간 수",
       "갇힌 기물",
       "길 비우기",
+      "끌어들이기",
+      "엑스레이",
     ]) {
       const set = CHESS_PUZZLE_SETS.find((s) => s.title === title);
       expect(set?.summary).toMatch(new RegExp(`${title}(이)?라고 해요`));

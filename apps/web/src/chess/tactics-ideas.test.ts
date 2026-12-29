@@ -10,16 +10,18 @@ import {
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { guessMissesEnough } from "@/tutorial/option-shortcuts";
+import { guessMissesEnough, tableHits } from "@/tutorial/option-shortcuts";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
 import { STATIC_TACTIC_SET_IDS } from "./study-order";
 import {
   evenTradeHits,
+  MOVE_SHORTCUTS,
   moveFacts,
   moveProblem,
   OTHER_READINGS,
+  royalCheckHits,
   STATIC_TACTICS,
   type StaticTactic,
   TACTIC_MISTAKES,
@@ -143,4 +145,48 @@ describe("전술 더하기 둘째 묶음: 수 겉모습 지름길", () => {
       expect(guessMissesEnough(hits, problems.length), `${hits}`).toBe(true);
     },
   );
+
+  // 끌어들이기 도움말만 읽고 고르는 단서 둘(2026-12-30 HQ 리뷰). 앞선 일곱 문제는 5.00/7이었다
+  it.each(WITH_SET)(
+    "%s: 「흑 킹이나 퀸이 잡을 수 있는 칸에서 하는 체크」도, 나이트가 아닌 기물로 좁힌 것도 묶음 문제의 3분의 2 넘게 맞히지 못한다",
+    (tactic) => {
+      const problems = setOf(tactic).map((p) =>
+        moveProblem(puzzleState(p).position, solutionMove(p)),
+      );
+      const hits = royalCheckHits(problems);
+      expect(
+        [hits.any, hits.notKnight].map((h) =>
+          guessMissesEnough(h, problems.length),
+        ),
+        JSON.stringify(hits),
+      ).toEqual([true, true]);
+    },
+  );
+
+  const problemAt = (fen: string, s: string) => {
+    const pos = parseFen(`${fen} w - - 0 30`);
+    const move = legalMoves(pos).find((m) => moveToSan(pos, m) === s);
+    if (!move) throw new Error(`둘 수 없는 수: ${s}`);
+    return moveProblem(pos, move);
+  };
+
+  it("킹이나 퀸이 잡을 수 있는 체크: 나이트의 체크까지 세는 단서와 빼는 단서를 가르고, 킹·퀸이 못 잡는 체크는 세지 않는다", () => {
+    // Nc7+(퀸)·b7+(킹)·Bd5+(퀸) 셋, 나이트를 빼면 둘
+    expect(
+      royalCheckHits([problemAt("k7/8/NP1q4/7p/7p/8/B3K3/8", "Bd5+")]),
+    ).toEqual({ any: 1 / 3, notKnight: 1 / 2 });
+    // Rc8+는 킹이 잡을 수 있고, Rb6+는 폰만 잡을 수 있다
+    expect(
+      royalCheckHits([problemAt("1k6/p4q2/2R5/Kp6/2N5/3P4/8/8", "Rc8+")]),
+    ).toEqual({ any: 1, notKnight: 1 });
+  });
+
+  it("표에 옮기는 기물이 나이트인지가 들어 있다: 나이트가 아닌 기물의 체크가 하나뿐인 판은 그 단서로 풀린다", () => {
+    // Rb8+ 말고 체크는 나이트의 Nd7+·Ng6+뿐이다. 비숍과 점수가 같은 나이트를 `mover`만으로는 빼지 못한다
+    const p = problemAt("5k2/8/8/1R2N3/4K3/8/8/8", "Rb8+");
+    const hits = tableHits(MOVE_SHORTCUTS, [p]);
+    expect(
+      hits.get("체크가 아닌 수 빼기 → 나이트를 옮기는 수 빼기 → 아무거나"),
+    ).toBe(1);
+  });
 });
