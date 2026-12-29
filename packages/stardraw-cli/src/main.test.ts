@@ -18,7 +18,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import LIVE from "./fixtures/live-ledger-2026-10-30.json";
-import { type Io, main, timedFetch } from "./main";
+import { type Io, main, steadyFetch } from "./main";
 
 /**
  * 2026-10-30 시험 서버(https://game.byb.kr/stardraw-api)에서 받아 둔 공개 장부와 앵커 저장소 파일.
@@ -75,10 +75,56 @@ async function run(
 describe("응답 기다리기", () => {
   it("부르는 쪽이 먼저 끊으면 30초를 채우지 않고 끊는다", async () => {
     const url = "data:text/plain,ok"; // 네트워크 없이 받는 주소
-    expect(await (await timedFetch(url)).text()).toBe("ok");
+    expect(await (await steadyFetch(fetch)(url)).text()).toBe("ok");
     await expect(
-      timedFetch(url, { signal: AbortSignal.abort() }),
+      steadyFetch(fetch)(url, { signal: AbortSignal.abort() }),
     ).rejects.toThrow("aborted");
+  });
+
+  const ROUND = `${MIRROR}/ledger/rounds/000001.json`;
+
+  /** 첫 회차 파일만 앞의 `times`번을 실패하는 연결. `body`면 머리글은 오고 본문에서 끊긴다. `asked`는 그 파일을 물은 횟수 */
+  function stalls(times: number, body = false) {
+    const files = fakeFetch();
+    const count = { asked: 0 };
+    const stalled = (async (input, init) => {
+      if (String(input) !== ROUND) return files(input, init);
+      if (++count.asked > times) return files(input, init);
+      const error = new DOMException("timeout", "TimeoutError");
+      if (!body) throw error;
+      return new Response(
+        new ReadableStream({ start: (stream) => stream.error(error) }),
+      );
+    }) as typeof fetch;
+    return { fetch: steadyFetch(stalled), count };
+  }
+
+  it.each([
+    ["응답이", false],
+    ["본문이", true],
+  ])("%s 두 번 멈춰도 다시 받아 장부 검사를 마친다", async (_, body) => {
+    const { fetch, count } = stalls(2, body);
+    expect((await run([], fetch)).code).toBe(0);
+    expect(count.asked).toBe(3);
+  });
+
+  it("세 번 멈추면 어느 주소인지 알리고 검사하지 못한 것으로 끝낸다", async () => {
+    const { code, err } = await run([], stalls(3).fetch);
+    expect(code).toBe(2);
+    expect(err).toBe(
+      `검사하지 못했습니다: ${ROUND} 주소에서 받지 못함(timeout)`,
+    );
+  });
+
+  it("보내는 요청과 부르는 쪽이 끊는 때를 정한 요청은 되풀이하지 않는다", async () => {
+    for (const init of [
+      { method: "POST" },
+      { signal: new AbortController().signal },
+    ]) {
+      const { fetch, count } = stalls(1);
+      await expect(fetch(ROUND, init)).rejects.toThrow("timeout");
+      expect(count.asked).toBe(1);
+    }
   });
 });
 
