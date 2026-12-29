@@ -4,11 +4,10 @@ import { expect, it } from "vitest";
 
 import { closeWhenDone } from "@/net/close-when-done";
 import { settleDevices } from "@/net/fair-room-fixture";
-import type { AuditResult } from "@/net/guest-room";
 import { hostReloader } from "@/net/host-reloader-fixture";
 import { memoryHostStore } from "@/net/host-store";
 import { reloadTab } from "@/net/reload-tab";
-import { verdictIn } from "@/net/trick-room-fixture";
+import { auditsOf, verdictIn } from "@/net/trick-room-fixture";
 import { hostSwallows } from "@/net/unopened-round-fixture";
 
 import { hostOptions, playUntil, setup, until } from "./fair-room-fixture";
@@ -20,8 +19,7 @@ it("방장이 돌아와 먼저 카드를 넘기면, 이어져 있던 참가자�
   const room = await setup(2, tab.store, undefined, 100);
   const { net, host, guests, incidents, clock, random } = room;
   const [late, linked] = guests;
-  const audits: AuditResult[] = [];
-  for (const guest of guests) guest.on("audit", (r) => audits.push(r));
+  const audits = guests.map((guest) => auditsOf(guest as never));
   const reloadHost = hostReloader({
     net,
     random,
@@ -77,12 +75,13 @@ it("방장이 돌아와 먼저 카드를 넘기면, 이어져 있던 참가자�
   await settleDevices(back as never, guests as never);
 
   back.abandon();
-  await verdictIn({ host: back, guests, clock } as never, audits);
+  for (const own of audits)
+    await verdictIn({ host: back, guests, clock } as never, own);
   expect(incidents).toEqual([]);
   const differs = {
     ok: true,
     unchecked:
       "방장과 다시 이어진 뒤의 화면이 앞서 본 화면과 달라, 이 게임을 확인하지 못했어요.",
   };
-  expect(audits).toEqual([differs, differs]);
+  expect(audits).toEqual([[differs], [differs]]);
 });
