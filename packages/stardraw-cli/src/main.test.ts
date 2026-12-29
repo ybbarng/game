@@ -9,6 +9,7 @@ import {
   decodeRecord,
   encodeRecord,
   fromBase64Url,
+  genesisHash,
   recordHash,
   type Schedule,
   sealDigest,
@@ -621,6 +622,61 @@ describe("장부를 받을 곳(앵커 저장소 사본이 기본)", () => {
       }),
     );
     expect(out).toContain(`실패    두 원천 대조: ${BASE}와 다릅니다`);
+    expect(code).toBe(1);
+  });
+
+  /** 서버가 아직 한 회차도 닫지 않았다고 답한다. `later`면 두 번째 물음부터 제 회차 수로 답한다(`change`로 바꾼 장부) */
+  const shortServer = (later = false, change?: (f: Files) => void) => {
+    const full = fakeFetch(undefined, change);
+    const short = fakeFetch(undefined, (f) => {
+      const { schedule } = f[`${BASE}/ledger/genesis.json`] as {
+        schedule: Schedule;
+      };
+      Object.assign(f[`${BASE}/ledger/head.json`] as object, {
+        rounds: 0,
+        head: toHex(genesisHash(schedule)),
+      });
+    });
+    let asked = 0;
+    return ((input, init) => {
+      if (String(input) !== `${BASE}/ledger/head.json`)
+        return full(input, init);
+      return (later && ++asked > 1 ? full : short)(input, init);
+    }) as typeof fetch;
+  };
+
+  it.each([
+    ["앵커 저장소", ["--compare"]],
+    ["서버", ["--source", "server", "--compare"]],
+  ])(
+    "두 원천 대조: %s에서 받아 검사할 때 서버의 장부가 앵커보다 짧으면 어긋남이다",
+    async (_, argv) => {
+      const { code, out } = await run([BASE, ...argv], shortServer());
+      expect(out).toContain(
+        "서버의 장부가 앵커 사본보다 짧습니다(서버 0회차, 앵커 1회차)",
+      );
+      expect(out).toContain("실패    두 원천 대조");
+      expect(code).toBe(1);
+    },
+  );
+
+  it("두 원천 대조: 받는 사이에 서버가 회차를 닫아 앵커에 올렸으면 어긋남이 아니다", async () => {
+    const { code, out } = await run(
+      [BASE, "--source", "server", "--compare"],
+      shortServer(true),
+    );
+    expect(out).toMatch(/통과 {4}두 원천 대조: .*겹치는 1회차가 같습니다/);
+    expect(code).toBe(0);
+  });
+
+  it("두 원천 대조: 짧던 서버의 장부가 늘었으면 늘어난 회차의 내용까지 견준다", async () => {
+    const { code, out } = await run(
+      [BASE, "--source", "server", "--compare"],
+      shortServer(true, (f) => {
+        (f[`${BASE}/ledger/seals/000001.json`] as { count: number }).count = 9;
+      }),
+    );
+    expect(out).toContain("1회차: 봉인 파일이 다릅니다");
     expect(code).toBe(1);
   });
 
