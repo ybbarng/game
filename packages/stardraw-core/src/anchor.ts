@@ -55,6 +55,12 @@ export function anchorPath(ledger: string, round: number): string {
   return `ledgers/${ledger}/${String(round).padStart(6, "0")}.txt`;
 }
 
+/** 앵커 폴더의 파일 이름(`000012.txt`)이 가리키는 회차. 회차 파일이 아니면 null */
+export function anchorRound(name: string): number | null {
+  const digits = /^(\d+)\.txt$/.exec(name)?.[1];
+  return digits ? Number(digits) : null;
+}
+
 /**
  * 장부 JSON 사본(docs/36 11-16): 서버가 공개하는 장부 파일(`/ledger/…`)을 같은 바이트로 앵커 저장소에도 올린다.
  * 경로는 `ledgers/{장부 id}/ledger/{서버와 같은 상대 경로}`라, 받는 쪽은 기준 주소만
@@ -191,12 +197,13 @@ export function genesisAnchorCommitMessage(genesis: Schedule): string {
   return `하늘의 별 따기 장부 시작 ${ledgerId(genesis)}`;
 }
 
-/** genesis.txt에서 genesis 해시(hex)를 꺼낸다. 모양이 틀리면 null */
+/** genesis.txt에서 genesis 해시(소문자 hex 64자리)를 꺼낸다. 모양이 틀리면 null */
 export function parseGenesisAnchorFile(text: string): string | null {
   const lines = text.trim().split("\n");
   if (lines[0] !== GENESIS_ANCHOR_VERSION) return null;
   const line = lines.find((l) => l.startsWith("genesis "));
-  return line ? line.slice("genesis ".length).trim() : null;
+  const hash = line?.slice("genesis ".length).trim() ?? "";
+  return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
 }
 
 /**

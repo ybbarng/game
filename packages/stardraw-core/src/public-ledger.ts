@@ -1,5 +1,6 @@
 import { obj, subj } from "@game/core/josa";
 import {
+  anchorRound,
   earlySealPath,
   GENESIS_ANCHOR_BRANCH,
   GENESIS_ANCHOR_PATH,
@@ -568,10 +569,20 @@ function anchorGenesisState(
 }
 
 /**
- * 앵커의 기록 해시가 어긋나지 않았을 때의 상태: 하나도 견주지 못했으면 건너뜀, 일부만 견줬으면 통과에 나머지를 적는다.
- * 뒤 회차는 올라와 있는데 앞 회차가 없으면 빠진 것이라 주의로 올린다(끝의 몇 회차는 아직 오르지 않았을 수 있다)
+ * 장부와 앵커의 끝이 이만큼까지 다른 것은 정상으로 본다. 앵커는 회차가 닫힌 뒤에 오르고, 장부를 받아 검사하는 사이에도
+ * 회차가 닫힌다. 회차는 짧아도 10분이라(`MIN_ROUND_LENGTH`) 30분치다
  */
-function anchorState(anchor: AnchorRounds | null): ItemState {
+export const ANCHOR_LAG = 3;
+
+/**
+ * 앵커의 기록 해시가 어긋나지 않았을 때의 상태: 하나도 견주지 못했으면 건너뜀, 일부만 견줬으면 통과에 나머지를 적는다.
+ * 뒤 회차는 올라와 있는데 앞 회차가 없으면 빠진 것이라 주의로 올린다. 끝 회차가 `ANCHOR_LAG`보다 많이 없거나,
+ * 이 장부에 없는 뒤 회차(`beyond`)가 앵커에 그보다 많이 있어도 주의다
+ */
+function anchorState(
+  anchor: AnchorRounds | null,
+  beyond: readonly number[],
+): ItemState {
   if (!anchor) return skipped(NO_ANCHOR);
   const { compared, missing, unreachable } = anchor;
   const total = compared.length + missing.length + unreachable.length;
@@ -583,17 +594,20 @@ function anchorState(anchor: AnchorRounds | null): ItemState {
   const last = compared.at(-1) ?? 0;
   const gaps = missing.filter((r) => r < last);
   const tail = missing.filter((r) => r > last);
-  const list = (label: string, rounds: number[]) =>
+  const ahead = beyond.length > ANCHOR_LAG ? beyond : [];
+  const list = (label: string, rounds: readonly number[]) =>
     rounds.length > 0 ? [`${label}: ${roundList(rounds, "회차")}`] : [];
   const rest = [
     ...list("중간에 빠진 기록", gaps),
     ...list("기록 없음", tail),
     ...list("받지 못함", unreachable),
+    ...list("앵커에는 있는데 이 장부에 없음", ahead),
   ];
   if (compared.length === 0) return skipped(rest.join(" / "));
   if (rest.length === 0) return { status: "pass" };
+  const odd = gaps.length > 0 || tail.length > ANCHOR_LAG || ahead.length > 0;
   return {
-    status: gaps.length > 0 ? "warn" : "pass",
+    status: odd ? "warn" : "pass",
     detail: [`${total}개 가운데 ${compared.length}개 확인`, ...rest].join(
       " / ",
     ),
@@ -627,11 +641,15 @@ function passDetail(id: LedgerItem, report: VerifyReport): string | null {
   }
 }
 
-/** 장부 검사의 결과를 항목별 통과·실패·건너뜀으로 묶는다. 보지 않은 것을 통과로 적지 않는다 */
+/**
+ * 장부 검사의 결과를 항목별 통과·실패·건너뜀으로 묶는다. 보지 않은 것을 통과로 적지 않는다.
+ * `beyond`는 앵커 저장소에는 있는데 이 장부에는 없는 뒤 회차(목록을 보지 못했으면 빈 배열)
+ */
 export function checkItemsFrom(
   report: VerifyReport,
   extra: CheckItem[],
   skips: Partial<Record<LedgerItem, string>>,
+  beyond: readonly number[] = [],
 ): CheckItem[] {
   const { problems } = report;
   const items: CheckItem[] = [];
@@ -656,7 +674,7 @@ export function checkItemsFrom(
     else if (id === "anchor-genesis")
       items.push({ id, label, ...anchorGenesisState(report.anchors.genesis) });
     else if (id === "anchor")
-      items.push({ id, label, ...anchorState(report.anchors.rounds) });
+      items.push({ id, label, ...anchorState(report.anchors.rounds, beyond) });
     else {
       const detail = passDetail(id, report);
       items.push({ id, label, status: "pass", ...(detail ? { detail } : {}) });
@@ -762,6 +780,19 @@ export async function checkPublicLedger(
     })();
     return fewCalls;
   };
+  /** 받은 앵커 폴더 목록에 있는 회차 */
+  const anchored = new Set<number>();
+  const listAnchors = async (branch: string) => {
+    if (!witness) return UNKNOWN;
+    await askFewCalls(witness);
+    const files = await witness.anchors(branch);
+    if (files !== UNKNOWN)
+      for (const name of files.keys()) {
+        const round = anchorRound(name);
+        if (round !== null) anchored.add(round);
+      }
+    return files;
+  };
 
   const report = await verifyLedger(genesis, records, tickets, registrations, {
     powSample: options.powSample ?? 8,
@@ -779,11 +810,7 @@ export async function checkPublicLedger(
             genesis,
             records,
             seals,
-            list: async (branch) => {
-              if (!witness) return UNKNOWN;
-              await askFewCalls(witness);
-              return witness.anchors(branch);
-            },
+            list: listAnchors,
             fetchFn: f,
           }),
         }
@@ -929,7 +956,14 @@ export async function checkPublicLedger(
     registrations: registrations.reduce((n, r) => n + r.length, 0),
     powChecked: report.powChecked,
     items: withQualDetail(
-      checkItemsFrom(report, extra, {}),
+      checkItemsFrom(
+        report,
+        extra,
+        {},
+        [...anchored]
+          .filter((round) => round > records.length)
+          .sort((a, b) => a - b),
+      ),
       walked.qualification,
     ),
     problems: report.problems,

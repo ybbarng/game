@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { obj, wa } from "@game/mighty-engine/josa";
 import {
+  ANCHOR_LAG,
   checkPublicLedger,
   fetchFailure,
   findTicket,
@@ -306,7 +307,7 @@ function sourceNotes(
     );
   else if (pending && pending.to >= pending.from)
     out.push(
-      `아직 앵커에 오르지 않은 회차: ${pending.from === pending.to ? pending.from : `${pending.from}~${pending.to}`}(서버는 ${pending.server}회차까지 닫음. 앵커는 회차가 닫힌 뒤 오르고, raw 주소는 약 5분 캐시됩니다)`,
+      `${pending.to - pending.from >= ANCHOR_LAG ? "주의    " : ""}아직 앵커에 오르지 않은 회차: ${pending.from === pending.to ? pending.from : `${pending.from}~${pending.to}`}(서버는 ${pending.server}회차까지 닫음. 앵커는 회차가 닫힌 뒤 오르고, raw 주소는 약 5분 캐시됩니다)`,
     );
   else if (pending && pending.server < pending.source)
     out.push(

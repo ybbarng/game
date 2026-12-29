@@ -659,9 +659,14 @@ describe("앵커 저장소(GitHub raw)", () => {
       await expect(answers("", 503)).rejects.toThrow(
         "genesis.txt를 받지 못했습니다",
       );
-      await expect(answers("다른 파일", 200)).rejects.toThrow(
-        "genesis.txt 모양이 맞지 않습니다",
+      const cut = genesisAnchorFile(SCHEDULE).replace(
+        /(genesis [0-9a-f]{63})[0-9a-f]/,
+        "$1",
       );
+      for (const body of ["다른 파일", cut])
+        await expect(answers(body, 200)).rejects.toThrow(
+          "genesis.txt 모양이 맞지 않습니다",
+        );
     });
   });
 });
@@ -743,6 +748,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
     compared: number[],
     missing: number[],
     unreachable: number[],
+    beyond: number[] = [],
   ) => {
     const report = await verifyLedger(SCHEDULE, [RECORD], [[]], [[]], {
       beaconVerifier: () => true,
@@ -752,18 +758,39 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
       { ...report, anchors: { genesis: null, rounds } },
       [],
       {},
+      beyond,
     ).find((i) => i.id === "anchor");
     return [item?.status, item?.detail];
   };
 
+  it("앵커에 이 장부보다 뒤의 회차가 셋을 넘게 있으면 주의로 적는다", async () => {
+    // 장부를 받아 검사하는 사이에 닫힌 회차일 수 있다
+    expect(await anchorRounds([1, 2], [], [], [3, 4, 5])).toEqual([
+      "pass",
+      undefined,
+    ]);
+    expect(await anchorRounds([1, 2], [], [], [3, 4, 5, 6])).toEqual([
+      "warn",
+      "2개 가운데 2개 확인 / 앵커에는 있는데 이 장부에 없음: 3회차, 4회차, 5회차, 6회차",
+    ]);
+  });
+
   it.each<[string, number[], number[], number[], string, string]>([
     ["닫힌 회차가 없으면", [], [], [], "skip", "닫힌 회차가 없습니다"],
     [
-      "끝의 몇 회차가 없으면(다섯까지만 적고 나머지는 수로)",
+      "끝의 세 회차까지 없으면(아직 오르지 않았을 수 있다)",
+      [1, 2, 3],
+      [4, 5, 6],
+      [],
+      "pass",
+      "6개 가운데 3개 확인 / 기록 없음: 4회차, 5회차, 6회차",
+    ],
+    [
+      "끝에서 셋을 넘게 없으면(다섯까지만 적고 나머지는 수로)",
       [1, 2, 3],
       [4, 5, 6, 7, 8, 9, 10],
       [],
-      "pass",
+      "warn",
       "10개 가운데 3개 확인 / 기록 없음: 4회차, 5회차, 6회차, 7회차, 8회차 외 2개",
     ],
     [

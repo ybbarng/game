@@ -64,6 +64,36 @@ const check = async (
 const DAY_LIST = `trial ${new Date((closesOf(79) + 310) * 1000).toISOString().slice(0, 19)}Z 목록`;
 const MONTH_LIST = `trial ${new Date((closesOf(1) + 310) * 1000).toISOString().slice(0, 19)}Z 목록`;
 
+describe("앵커의 끝 회차와 장부의 끝 회차", () => {
+  it.each([3, 4])(
+    "앵커에 이 장부보다 뒤의 회차가 %i개 있다: 셋을 넘을 때만 주의다",
+    async (more) => {
+      const short = ledgerWith(ROUNDS - more).ledger;
+      const { item, problems } = await check(repoOf(), short);
+      expect(problems).toEqual([]);
+      expect(item("anchor")).toEqual(
+        more > 3
+          ? {
+              status: "warn",
+              detail:
+                "146개 가운데 146개 확인 / 앵커에는 있는데 이 장부에 없음: 147회차, 148회차, 149회차, 150회차",
+            }
+          : { status: "pass", detail: undefined },
+      );
+    },
+  );
+
+  it("앵커 폴더의 목록을 받지 못했으면 뒤의 회차가 있는지 말하지 않는다", async () => {
+    const repo = repoOf();
+    repo.answer = (path) =>
+      path.startsWith("/git/trees/")
+        ? new Response("", { status: 500 })
+        : undefined;
+    const { item } = await check(repo, ledgerWith(ROUNDS - 4).ledger);
+    expect(item("anchor")).toEqual({ status: "pass", detail: undefined });
+  });
+});
+
 describe("지난 시점의 앵커 목록", () => {
   it("그때 있던 회차가 모두 지금도 같으면 통과한다. 터미널은 하루 전과 한 달 전을 본다", async () => {
     const { item, problems } = await check(repoOf());

@@ -541,18 +541,27 @@ describe("장부를 받을 곳(앵커 저장소 사본이 기본)", () => {
     expect(code).toBe(0);
   });
 
-  it("서버가 더 닫았으면 아직 앵커에 오르지 않은 회차로 보이고, 검사는 통과한다", async () => {
-    const { code, out } = await run(
-      [BASE],
-      fakeFetch(undefined, (f) => {
-        (f[`${BASE}/ledger/head.json`] as { rounds: number }).rounds = 3;
-      }),
-    );
-    expect(out).toContain(
-      "아직 앵커에 오르지 않은 회차: 2~3(서버는 3회차까지 닫음",
-    );
-    expect(code).toBe(0);
-  });
+  it.each([
+    [4, ""],
+    [5, "주의    "],
+  ])(
+    "서버가 %i회차까지 닫았으면 아직 앵커에 오르지 않은 회차로 보이고(셋을 넘으면 주의), 검사는 통과한다",
+    async (rounds, mark) => {
+      const { code, out } = await run(
+        [BASE],
+        fakeFetch(undefined, (f) => {
+          (f[`${BASE}/ledger/head.json`] as { rounds: number }).rounds = rounds;
+        }),
+      );
+      const line = out.split("\n").find((l) => l.includes("오르지 않은 회차"));
+      expect(line?.trim()).toMatch(
+        new RegExp(
+          `^${mark}아직 앵커에 오르지 않은 회차: 2~${rounds}\\(서버는 ${rounds}회차까지 닫음`,
+        ),
+      );
+      expect(code).toBe(0);
+    },
+  );
 
   it("서버에 닿지 못해도 앵커 저장소 사본만으로 검사한다", async () => {
     const { code, out } = await run(
