@@ -17,6 +17,7 @@ import { type LightFile, makeLightFile } from "./light";
 import { makeNickname } from "./nickname";
 import { directorFingerprint, OP_VERSION, signAsSeal } from "./operations";
 import {
+  type AnchorsBeyond,
   BUNDLE_SIZES,
   bundleFilePath,
   checkItemsFrom,
@@ -659,9 +660,14 @@ describe("앵커 저장소(GitHub raw)", () => {
       await expect(answers("", 503)).rejects.toThrow(
         "genesis.txt를 받지 못했습니다",
       );
-      await expect(answers("다른 파일", 200)).rejects.toThrow(
-        "genesis.txt 모양이 맞지 않습니다",
+      const cut = genesisAnchorFile(SCHEDULE).replace(
+        /(genesis [0-9a-f]{63})[0-9a-f]/,
+        "$1",
       );
+      for (const body of ["다른 파일", cut])
+        await expect(answers(body, 200)).rejects.toThrow(
+          "genesis.txt 모양이 맞지 않습니다",
+        );
     });
   });
 });
@@ -743,6 +749,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
     compared: number[],
     missing: number[],
     unreachable: number[],
+    beyond: AnchorsBeyond = { rounds: [], partial: false, saved: false },
   ) => {
     const report = await verifyLedger(SCHEDULE, [RECORD], [[]], [[]], {
       beaconVerifier: () => true,
@@ -752,18 +759,101 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
       { ...report, anchors: { genesis: null, rounds } },
       [],
       {},
+      beyond,
     ).find((i) => i.id === "anchor");
     return [item?.status, item?.detail];
   };
 
+  it.each<[string, number[], number[], number[], boolean, string[]]>([
+    [
+      "세 회차까지는 검사하는 사이에 닫힌 것일 수 있어 통과에 적는다",
+      [1, 2],
+      [],
+      [3, 4, 5],
+      false,
+      [
+        "pass",
+        "2개 가운데 2개 확인 / 앵커에는 있는데 이 장부에 없음: 3회차, 4회차, 5회차",
+      ],
+    ],
+    [
+      "셋을 넘으면 주의다",
+      [1, 2],
+      [],
+      [3, 4, 5, 6],
+      false,
+      [
+        "warn",
+        "2개 가운데 2개 확인 / 앵커에는 있는데 이 장부에 없음: 3회차, 4회차, 5회차, 6회차",
+      ],
+    ],
+    [
+      "받아 둔 장부면 셋을 넘어도 통과에 적는다",
+      [1, 2],
+      [],
+      [3, 4, 5, 6],
+      true,
+      [
+        "pass",
+        "2개 가운데 2개 확인 / 앵커에는 있는데 이 장부에 없음: 3회차, 4회차, 5회차, 6회차",
+      ],
+    ],
+    [
+      "뒤 회차가 있으면 이 장부의 끝 회차가 없는 것은 중간에 빠진 것이다",
+      [1],
+      [2],
+      [3],
+      false,
+      [
+        "warn",
+        "2개 가운데 1개 확인 / 중간에 빠진 기록: 2회차 / 앵커에는 있는데 이 장부에 없음: 3회차",
+      ],
+    ],
+    [
+      "닫힌 회차가 없는 장부여도 셋을 넘으면 주의다",
+      [],
+      [],
+      [1, 2, 3, 4],
+      false,
+      [
+        "warn",
+        "닫힌 회차가 없습니다 / 앵커에는 있는데 이 장부에 없음: 1회차, 2회차, 3회차, 4회차",
+      ],
+    ],
+  ])(
+    "앵커에만 있는 뒤 회차: %s",
+    async (_name, compared, missing, rounds, saved, expected) => {
+      const beyond = { rounds, partial: false, saved };
+      expect(await anchorRounds(compared, missing, [], beyond)).toEqual(
+        expected,
+      );
+    },
+  );
+
+  it("받지 못한 앵커 목록이 있으면 뒤 회차가 더 있는지 확인하지 못했다고 적는다", async () => {
+    const beyond = { rounds: [], partial: true, saved: false };
+    expect(await anchorRounds([1, 2], [], [], beyond)).toEqual([
+      "pass",
+      "2개 가운데 2개 확인 / 뒤 회차가 더 있는지 확인 못 함",
+    ]);
+  });
+
   it.each<[string, number[], number[], number[], string, string]>([
     ["닫힌 회차가 없으면", [], [], [], "skip", "닫힌 회차가 없습니다"],
     [
-      "끝의 몇 회차가 없으면(다섯까지만 적고 나머지는 수로)",
+      "끝의 세 회차까지 없으면(아직 오르지 않았을 수 있다)",
+      [1, 2, 3],
+      [4, 5, 6],
+      [],
+      "pass",
+      "6개 가운데 3개 확인 / 기록 없음: 4회차, 5회차, 6회차",
+    ],
+    [
+      "끝에서 셋을 넘게 없으면(다섯까지만 적고 나머지는 수로)",
       [1, 2, 3],
       [4, 5, 6, 7, 8, 9, 10],
       [],
-      "pass",
+      "warn",
       "10개 가운데 3개 확인 / 기록 없음: 4회차, 5회차, 6회차, 7회차, 8회차 외 2개",
     ],
     [
@@ -775,12 +865,12 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
       "3개 가운데 2개 확인 / 받지 못함: 2회차",
     ],
     [
-      "없거나 받지 못해 견준 것이 없으면",
+      "없거나 받지 못해 견준 것이 없으면(셋을 넘게 없어도)",
       [],
-      [2],
+      [2, 3, 4, 5],
       [1],
       "skip",
-      "기록 없음: 2회차 / 받지 못함: 1회차",
+      "기록 없음: 2회차, 3회차, 4회차, 5회차 / 받지 못함: 1회차",
     ],
     [
       "뒤 회차는 있는데 앞 회차가 없으면",

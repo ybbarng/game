@@ -199,17 +199,27 @@ describe("비교", () => {
     expect(missing.code).toBe(1);
   });
 
-  it("목록에 비교할 파일이 하나도 없으면 통과가 아니다", async () => {
+  it("목록에 비교할 파일이 하나도 없으면, 사이트든 내 빌드든 통과가 아니다", async () => {
     const dir = mkdtempSync(join(tmpdir(), "stardraw-out-"));
     writeFileSync(join(dir, "omok.html"), "<html>오목</html>");
     execFileSync(process.execPath, [SCRIPT, dir], { stdio: "ignore" });
-    const lines: string[] = [];
-    const code = await main(
-      ["site", "--hashes", join(dir, "build-hashes.json")],
-      { print: (s) => lines.push(s), error: () => {}, progress: null },
-    );
-    expect(lines.join("\n")).toContain("비교할 파일이 하나도 없습니다");
-    expect(code).toBe(1);
+    const site = async (...argv: string[]) => {
+      const lines: string[] = [];
+      const code = await main(
+        ["site", "--hashes", join(dir, "build-hashes.json"), ...argv],
+        { print: (s) => lines.push(s), error: () => {}, progress: null },
+      );
+      return { code, out: lines.join("\n") };
+    };
+    const build = ["--build", dir, "--no-download"];
+    for (const argv of [[], build]) {
+      const { code, out } = await site(...argv);
+      expect(out).toContain("비교할 파일이 하나도 없습니다");
+      expect(code).toBe(1);
+    }
+    const json = await site(...build, "--json");
+    expect(JSON.parse(json.out)).toMatchObject({ comparable: 0, ok: false });
+    expect(json.code).toBe(1);
   });
 
   it("모양이 틀린 목록은 거절한다", () => {
