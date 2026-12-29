@@ -14,10 +14,11 @@ const CALLS = [
   "verify",
 ] as const;
 
-/** 계산이 이만큼 지나도 끝나지 않으면 멈춘 시험으로 본다(실제 시간, ms) */
+/** 이만큼 지나도록 끝난 계산이 하나도 없으면 멈춘 시험으로 본다(실제 시간, ms). 계산은 수천 개가 이어질 수 있다 */
 const STUCK_MS = 10_000;
 
 let running = 0;
+let lastDone = 0;
 
 const subtle = crypto.subtle as unknown as Record<
   string,
@@ -35,6 +36,7 @@ for (const name of CALLS) {
         return await call(...args);
       } finally {
         running -= 1;
+        lastDone = performance.now();
       }
     },
   });
@@ -44,7 +46,7 @@ for (const name of CALLS) {
 export async function cryptoIdle(): Promise<void> {
   const start = performance.now();
   do {
-    if (performance.now() - start > STUCK_MS)
+    if (performance.now() - Math.max(start, lastDone) > STUCK_MS)
       throw new Error("서명·확인 계산이 끝나지 않음");
     await new Promise((r) => setImmediate(r));
   } while (running > 0);
