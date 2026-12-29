@@ -41,6 +41,13 @@ const HEARTS_REPLAY: FairReplayGame = {
       seat,
       realHeartsAction(action as never, cards as never),
     ).ok,
+  anyChoice: (state, seat) => {
+    const { round, rules } = state as MatchState;
+    return {
+      type: "pass",
+      cards: round.hands[seat]?.slice(0, rules.passCount) ?? [],
+    };
+  },
   annotate: (view, action) =>
     heartsKit.annotateBotAction
       ? heartsKit.annotateBotAction(view as PlayerView, action as Action)
