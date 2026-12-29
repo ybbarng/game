@@ -104,6 +104,11 @@ interference-9 n4R2/7k/P7/8/4q3/1R6/5K2/8 Rb7+
 clearance-10 5b1N/5R2/P2q2Pk/8/K7/8/8/8 Rh7+
 clearance-11 7q/N4Q2/3N2n1/1KB1b1k1/7r/8/8/8 Qf5+
 clearance-12 k7/prRN4/4N3/1q6/8/2K5/8/8 Rc8+
+overload-10 2rk4/1Qb5/1nPn4/8/8/2P4K/7B/8 Bxd6
+overload-11 8/4R2K/2B5/Nb6/8/1r2Pn2/3n4/3k4 Bxf3+
+overload-12 8/Q6R/2K5/8/1P1q4/5n2/5k1r/8 Rxh2+
+overload-13 3K4/5b2/P5Pn/8/6n1/7B/8/3k4 Bxg4+
+intermezzo-11 n7/1Kp5/7P/6Br/7Q/5k1r/8/8 Qf4+
 `
   .trim()
   .split("\n");

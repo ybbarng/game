@@ -24,6 +24,7 @@ import {
   tilted,
 } from "./start-balance";
 import { puzzleState, solutionMove } from "./study";
+import { CHOSEN_LINE_IDS, chosenLine } from "./tactic-chosen-lines";
 import { cleanProblems } from "./tactic-gain";
 import { mateNet, shapesOf, type Tactic } from "./tactics";
 import { seeded } from "./tactics-select-suite";
@@ -46,6 +47,10 @@ type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 
 /** 모양부터 짓는 판에서 고른 문제(bench `tactics-shaped.strength.ts`, docs/26 6절 「모양부터 짓는 판」) */
 const SHAPED_PUZZLES = [
+  "overload-10",
+  "overload-11",
+  "overload-12",
+  "overload-13",
   "interference-1",
   "interference-9",
   "clearance-4",
@@ -192,22 +197,35 @@ describe("처음 판 기울기", () => {
           puzzleState(p).position,
           solutionMove(p),
           p.tactic,
-          p.line,
+          chosenLine(p),
         ),
       ).toEqual([]);
     },
   );
 
   it.each(SHAPED_PUZZLES)(
-    "%s(모양부터 지은 판에서 고름): 정답과 주된 수순(흑의 받기, 백의 다음 수)을 둔 판을 같은 깊이로 읽은 값이 처음 판 값과 폰 둘 넘게 어긋나지 않는다(수순이 무너지지 않는다)",
+    "%s(모양부터 지은 판에서 고름): 정답과 판을 고를 때 쓴 수순(흑의 받기, 백의 다음 수)을 둔 판을 같은 깊이로 읽은 값이 처음 판 값과 폰 둘 넘게 어긋나지 않는다(수순이 무너지지 않는다)",
     (id) => {
       const p = puzzleOf(id) as TacticPuzzle;
       const start = parseFen(p.fen);
       const before = startBalance(start);
-      const after = lineEndBalance(start, solutionMove(p), p.line ?? []);
+      const after = lineEndBalance(start, solutionMove(p), chosenLine(p));
       expect(lineDrifts(before, after), `처음 ${before} 수순 끝 ${after}`).toBe(
         false,
       );
+    },
+  );
+
+  it.each(CHOSEN_LINE_IDS)(
+    "%s(해설이 더 잃는 되잡기를 보임): 해설 수순 끝 값은 판을 고를 때 쓴 수순의 끝 값보다 백에 나쁘지 않다",
+    (id) => {
+      const p = puzzleOf(id) as TacticPuzzle;
+      const start = parseFen(p.fen);
+      const ends = [p.line, chosenLine(p)].map((line) =>
+        Number(lineEndBalance(start, solutionMove(p), line ?? [])),
+      );
+      expect(p.picked).toBe(true);
+      expect(ends[0]).toBeGreaterThanOrEqual(ends[1] as number);
     },
   );
 

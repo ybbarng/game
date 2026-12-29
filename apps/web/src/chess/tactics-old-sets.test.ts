@@ -3,6 +3,7 @@
 // 지름길(전술 더하기 둘째 묶음과 같은 표, 빼기 두 번까지)이 묶음 문제의 3분의 2 넘게 맞히지 못하는지 본다. 기준을 못 지키는 묶음은
 // 이름 붙인 예외로 두고(고정 규칙 1절, docs/26 6절 「기존 전술 묶음 다시 고르기」, docs/map.json `board-chess-study` next), 기준
 // 안으로 들어오면 예외를 지우라고 실패한다. 개념 짝(틀린 생각 술어)은 이 여덟에 아직 없다(같은 절).
+import { type Move, parseFen, sanToMove } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { guessMissesEnough } from "@/tutorial/option-shortcuts";
@@ -10,8 +11,9 @@ import { guessMissesEnough } from "@/tutorial/option-shortcuts";
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
 import { MORE_TACTIC_SET_IDS } from "./study-order";
+import { chosenLine } from "./tactic-chosen-lines";
 import { cleanProblems } from "./tactic-gain";
-import { explainTactic, type MainLine } from "./tactics";
+import { explainTactic } from "./tactics";
 import { moveProblem, worstMoveShortcut } from "./tactics-ideas-suite";
 import { answerKeys, boardKeys } from "./tactics-select-suite";
 
@@ -39,18 +41,15 @@ const SHORTCUT_OVER: Record<string, string> = {
   fork: "6.67/8: 「체크가 아닌 수 빼기 → 흑 기물을 가장 적게 노리는 수 빼기 → 가장 싼 기물을 옮기는 수」(정답이 모두 체크)",
   undermining:
     "7/8: 「잡지 않거나 가장 싼 기물을 잡는 수 빼기 → 체크가 아닌 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
-  overload:
-    "8/8: 「흑 킹에서 가장 멀리 가는 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
   interference:
     "6/8: 「체크가 아닌 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 노려지는 칸으로 가는 수」(정답이 모두 체크)",
-  intermezzo:
-    "5.83/8: 「체크가 아닌 수 빼기 → 노려지는 칸으로 가는 수 빼기 → 흑 킹에 가장 가까이 가는 수」(정답이 모두 체크)",
 };
 
 /**
  * 기물 셈·주된 수순 기준이나 판 조건에 걸려 2026-12-13 다시 고른 문제(docs/26 6절 「기존 전술 묶음 다시 고르기」, bench
  * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4·clearance-4는 둘째 묶음 문제다.
  * discovered-8·9, overload-9, interference-9, intermezzo-9·10은 깊은 읽기에 걸린 문제를 2026-12-28 바꾼 것이다(docs/26 6절 「깊은 읽기」).
+ * overload-10~13, intermezzo-11은 묶음의 지름길을 기준 안으로 줄이려고 바꾼 것이다(같은 절 「과부하·중간 수 다시 고르기」).
  * interference-1·clearance-4는 깔끔한 판을 못 찾아 예외로 두었다가 2026-12-14 모양부터 짓는 판에서 다시 골랐다(`shaped-boards.test.ts`)
  */
 const RESELECTED = [
@@ -67,25 +66,21 @@ const RESELECTED = [
   "discovered-9",
   "undermining-7",
   "overload-4",
-  "overload-6",
   "overload-9",
+  "overload-10",
+  "overload-11",
+  "overload-12",
+  "overload-13",
   "interference-1",
   "interference-4",
   "interference-9",
   "intermezzo-4",
   "intermezzo-9",
   "intermezzo-10",
+  "intermezzo-11",
   "trapped-4",
   "clearance-4",
 ];
-
-/**
- * 해설 수순을 깊은 읽기로 다시 정한 문제(`puzzles.ts` `picked`)가 판을 고를 때 쓴 수순. 깔끔한 판인지는 판을 고른 기준이라 이
- * 수순으로 본다(overload-4는 되잡기 수순으로 보면 상관없는 기물이 셋이다)
- */
-const CHOSEN_WITH: Record<string, MainLine> = {
-  "overload-4": ["Kh6", "Bxb7"],
-};
 
 describe("다시 고른 문제: 깔끔한 판", () => {
   const all = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
@@ -97,12 +92,7 @@ describe("다시 고른 문제: 깔끔한 판", () => {
       const p = all.find((x) => x.id === id) as TacticPuzzle;
       const { position } = puzzleState(p);
       expect(
-        cleanProblems(
-          position,
-          solutionMove(p),
-          p.tactic,
-          CHOSEN_WITH[id] ?? p.line,
-        ),
+        cleanProblems(position, solutionMove(p), p.tactic, chosenLine(p)),
       ).toEqual([]);
     },
   );
@@ -148,14 +138,12 @@ describe("기존 전술 묶음: 수 겉모습 지름길", () => {
 });
 
 describe("기존 전술 묶음: 되잡지 않는 받기 해설", () => {
-  it("되잡지 않는 받기 하나를 주된 수순으로 든 자료(overload-4 판, Kh6)면, 해설이 되잡기가 더 나쁘고 백이 잡은 나이트를 그대로 가진다고 말한다", () => {
-    const p = setOf("overload").find(
-      (x) => x.id === "overload-4",
-    ) as TacticPuzzle;
+  it("되잡지 않는 받기 하나를 주된 수순으로 든 자료(옛 overload-4 판, Kh6)면, 해설이 되잡기가 더 나쁘고 백이 잡은 나이트를 그대로 가진다고 말한다", () => {
+    const pos = parseFen("1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30");
     const text = explainTactic(
-      puzzleState(p).position,
-      solutionMove(p),
-      p.tactic,
+      pos,
+      sanToMove(pos, "Bxd5") as Move,
+      "overload",
       ["Kh6", "Bxb7"],
       { close: true, retake: ["Rxd5", "Qxb7+", "Kh6", "Qxd5"] },
     );
