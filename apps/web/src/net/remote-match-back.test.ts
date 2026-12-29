@@ -95,6 +95,25 @@ describe("같은 화면이 같은 차례로 다시 온다", () => {
     expect(match.seen).toEqual(seenOf("가", "나", "다", "라"));
   });
 
+  it.each([
+    { at: "나", mine: 1, name: "앞 화면이면 받은 차례대로 적는다", kept: true },
+    { at: "다", mine: 2, name: "지금 화면이면 다시 적지 않는다", kept: false },
+  ])("한 연결에서만 받다가 온 것이 $name", ({ at, mine, kept }) => {
+    const { match } = played();
+    const snapshot = { view: viewOf(at), events: [] as never[] };
+    const fresh = match.receive(
+      snapshot,
+      mine,
+      undefined,
+      true,
+      undefined,
+      false,
+      true,
+    );
+    expect([fresh, match.strayed]).toEqual([kept, kept]);
+    expect(match.seen).toEqual(seenOf("가", "나", "다", ...(kept ? [at] : [])));
+  });
+
   it("같은 화면이 거듭 와도 한 행동은 돌아올 때마다 한 번만 보낸다", () => {
     const { actions, back, next, match } = played();
     back("나", 1);

@@ -364,7 +364,10 @@ export class RemoteMatch<
 
   /** 방장이 이미 본 자리로 돌아갔으면 지금 화면이 `seen`의 몇 번째인가. 새 화면을 받고 있으면 null */
   private replayed: number | null = null;
-  /** 방장이 이미 본 자리로 돌아간 뒤 전과 다른 화면을 보냈다. 한 번이라도 그러면 그 뒤로 온 화면은 모두 적는다 */
+  /**
+   * 방장이 이미 본 자리로 돌아간 뒤 전과 다른 화면을 보냈거나, 방장과 이어진 채로만 받았는데 앞 화면이 다시 왔다. 한 번이라도
+   * 그러면 그 뒤로 온 화면은 모두 적는다
+   */
   strayed = false;
   /** 방장이 말한 기록 속 내 행동 수 가운데 가장 큰 것 */
   private mostMine: number;
@@ -432,12 +435,16 @@ export class RemoteMatch<
     return this.retry ?? this.outbox.at(-1);
   }
 
-  /** 받은 화면을 새로 적어야 하나. 돌아간 방장이 전과 글자까지 같은 화면을 같은 차례로 보내는 동안은 이미 적었다 */
-  private isNew(text: string, resync: boolean): boolean {
+  /**
+   * 받은 화면을 새로 적어야 하나. 돌아간 방장이 전과 글자까지 같은 화면을 같은 차례로 보내는 동안은 이미 적었다. 방장과
+   * 이어진 채로만 받았으면(`oneLink`) 방장이 돌아갈 일이 없어 모두 적는다
+   */
+  private isNew(text: string, resync: boolean, oneLink: boolean): boolean {
     if (resync) {
       const at = this.seen.lastIndexOf(text);
       const fewer = this.mine !== null && this.mine < this.mostMine;
-      if (at < 0 && fewer) this.strayed = true;
+      const back = oneLink && at < this.seen.length - 1;
+      if (at < 0 ? fewer : back) this.strayed = true;
       this.repeated.clear();
       this.replayed = at < 0 || this.strayed ? null : at;
       return this.replayed === null;
@@ -792,7 +799,7 @@ export class RemoteMatch<
   /**
    * 화면을 받는다. `mine`은 이 화면과 함께 온 기록 속 내 행동 수(방장이 알려 주지 않으면 없다), `resync`는 다시 이어진
    * 방장이 보낸 지금 화면, `step`은 방장이 알린 몇 번째 걸음인지, `relinked`는 이 기기가 방장과 다시 이어진 뒤 처음 받은 지금
-   * 화면인지. 받은 목록에 새로 적었으면 true
+   * 화면인지, `oneLink`는 지금까지 끊긴 적 없는 방장 연결 하나에서만 받았는지. 받은 목록에 새로 적었으면 true
    */
   receive(
     snapshot: Snapshot<View, Event>,
@@ -801,6 +808,7 @@ export class RemoteMatch<
     resync = false,
     step?: number,
     relinked = false,
+    oneLink = false,
   ): boolean {
     if (typeof mine === "number") this.mine = mine;
     if (this.resent) this.resent = false;
@@ -829,7 +837,7 @@ export class RemoteMatch<
         this.shownAgain = Math.min(kept, this.shownAgain ?? kept);
       this.beforeLink = this.seen.length;
     }
-    const fresh = late !== undefined || this.isNew(text, resync);
+    const fresh = late !== undefined || this.isNew(text, resync, oneLink);
     if (fresh) this.see(text, late, step);
     this.mostMine = Math.max(this.mostMine, this.mine ?? 0);
     this.repeat();
@@ -904,6 +912,8 @@ interface QueuedScreen {
   relinked: boolean;
   /** 암호화방: 방장이 알린 몇 번째 걸음의 화면인가 */
   step?: number;
+  /** 암호화방: 끊긴 적 없는 방장 연결 하나에서만 받아 왔나 */
+  oneLink?: boolean;
 }
 
 /** 새로고침에 대비해 남기는 보낸 행동과 멘탈 포커 정보 */
@@ -2808,6 +2818,7 @@ export class GuestRoom<
     queued: QueuedScreen,
   ): void {
     queued.step = fair.hostSteps.shownAt(queued.resync);
+    queued.oneLink = fair.hostSteps.fromOneLink;
     fair.snapshot(view, events, queued.resync);
   }
 
@@ -2817,7 +2828,7 @@ export class GuestRoom<
     late?: LateView<View>,
   ): void {
     if (this.seat === null) return;
-    const { mine, arrival, resync, step, relinked } =
+    const { mine, arrival, resync, step, relinked, oneLink } =
       this.screenQueue.shift() ?? {};
     this.claims?.observe(
       snapshot.view,
@@ -2826,8 +2837,16 @@ export class GuestRoom<
     );
     if (this.match) {
       // 이미 본 화면이면 처음 닿은 때를 그대로 둔다(`match.seen`과 같은 차례로 적는다).
-      if (this.match.receive(snapshot, mine, late, resync, step, relinked))
-        this.arrivals.record();
+      const fresh = this.match.receive(
+        snapshot,
+        mine,
+        late,
+        resync,
+        step,
+        relinked,
+        oneLink,
+      );
+      if (fresh) this.arrivals.record();
       return;
     }
     this.arrivals.record();
