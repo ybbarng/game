@@ -519,7 +519,7 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     expect(code).toBe(0);
   });
 
-  it("장부를 받지 못하면 사용법·네트워크 오류(끝 상태 2)", async () => {
+  it("장부를 받지 못하면 검사하지 못한 것(끝 상태 2)이다", async () => {
     const { code, err } = await run(
       ["https://example.invalid/stardraw-api", "--source", "server"],
       fakeFetch(),
@@ -622,6 +622,21 @@ describe("장부를 받을 곳(앵커 저장소 사본이 기본)", () => {
     );
     expect(out).toContain(`실패    두 원천 대조: ${BASE}와 다릅니다`);
     expect(code).toBe(1);
+  });
+
+  it("앵커 저장소의 파일을 읽을 수 없으면, 대조할 때도 거기서 받아 검사할 때도 어긋남이다", async () => {
+    const broken = fakeFetch(undefined, (f) => {
+      f[`${MIRROR}/ledger/head.json`] = "<html>";
+    });
+    const compared = await run(
+      [BASE, "--source", "server", "--compare"],
+      broken,
+    );
+    expect(compared.out).toContain("실패    두 원천 대조: 앵커 저장소와 다릅");
+    expect(compared.code).toBe(1);
+    const checked = await run([BASE], broken);
+    expect(checked.err).toContain("실패: ");
+    expect(checked.code).toBe(1);
   });
 
   it("git clone 받은 폴더에서도 읽는다(장부 id는 genesis.txt로)", async () => {

@@ -250,39 +250,28 @@ async function compareSources(
   ledger: PublicLedger,
   io: Io,
 ): Promise<Compared> {
-  const otherSource =
-    source.kind === "server"
-      ? await resolveSource(
-          { kind: "github" },
-          cmd.base,
-          cmd.anchorRepo,
-          io.fetch,
-        ).catch((err: unknown) => err as Error)
-      : await resolveSource(
-          { kind: "server" },
-          cmd.base,
-          cmd.anchorRepo,
-          io.fetch,
-        );
-  if (otherSource instanceof Error)
-    return { other: "앵커 저장소", error: otherSource.message };
+  const kind = source.kind === "server" ? "github" : "server";
+  let label = kind === "github" ? "앵커 저장소" : cmd.base;
   try {
+    const otherSource = await resolveSource(
+      { kind },
+      cmd.base,
+      cmd.anchorRepo,
+      io.fetch,
+    );
+    label = otherSource.label;
     const other = await loadPublicLedger(otherSource.base, otherSource.fetch);
     return {
-      other: otherSource.label,
+      other: label,
       rounds: Math.min(ledger.records.length, other.records.length),
       differences: compareLedgers(ledger, other),
     };
   } catch (err) {
     // 받기는 했는데 읽을 수 없는 파일은 어긋난 것이다
     if (err instanceof MalformedLedgerFile)
-      return {
-        other: otherSource.label,
-        rounds: 0,
-        differences: [err.message],
-      };
+      return { other: label, rounds: 0, differences: [err.message] };
     return {
-      other: otherSource.label,
+      other: label,
       error: err instanceof Error ? err.message : String(err),
     };
   }
@@ -360,8 +349,10 @@ async function runSite(
     (build.changed.length === 0 &&
       build.missing.length === 0 &&
       build.extra.length === 0);
-  const differs = !selfOk || !buildOk || (site?.changed.length ?? 0) > 0;
-  // 받지 못한 파일은 어긋난 것이 아니라 비교하지 못한 것이다
+  // 목록에 있는 파일을 사이트가 없다고 답하면 어긋난 것이고, 받지 못했으면 비교하지 못한 것이다
+  const siteDiffers =
+    site !== undefined && site.changed.length + site.missing.length > 0;
+  const differs = !selfOk || !buildOk || siteDiffers;
   const unread = (site?.failed.length ?? 0) > 0;
   const ok = !differs && !unread;
   const code = differs ? 1 : unread ? 2 : 0;
@@ -413,9 +404,10 @@ async function runSite(
   }
   if (site) {
     out.push(
-      `${site.changed.length > 0 ? "실패  " : unread ? "못 함 " : "통과  "}  사이트(${cmd.site})에서 받은 파일 ${site.checked}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
+      `${siteDiffers ? "실패  " : unread ? "못 함 " : "통과  "}  사이트(${cmd.site})에서 받은 파일 ${site.checked}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
     );
     for (const p of list(site.changed)) out.push(`        다름: ${p}`);
+    for (const p of list(site.missing)) out.push(`        사이트에 없음: ${p}`);
     for (const p of list(site.failed)) out.push(`        받지 못함: ${p}`);
   }
   out.push(

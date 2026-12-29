@@ -563,7 +563,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
   - `stardraw-verify [서버 주소]`(기본 `https://game.byb.kr/stardraw-api`, 장부는 기본으로 앵커 저장소 사본에서 받는다. `--source server|<폴더>`, `--compare`, 11-16): 회차별 한 줄(보이는 회차, 마감, 응모 수, 당첨 번호 또는 무효, 그 회차의 문제·건너뜀)과 항목별 통과·실패·건너뜀. `--pow-sample n`, `--pow-all`, `--anchor-repo`, `--no-anchor`, `--json`.
   - `--ticket <회차-일련번호>`(여러 번): 영수증 앞 12자리나 공유 주소를 그대로 받는다. 장부에서 찾아 머클 증명, 등수, 작업 증명(전부)을 본다.
   - `stardraw-verify site [사이트]`(기본 `https://game.byb.kr`): 아래 해시 목록과 사이트 파일, `--build <out>`이면 직접 빌드한 파일을 비교한다. 기본 범위는 하늘의 별 따기 페이지(HTML·화면 전환용 .txt), 모든 화면 코드(`_next/`), 서비스 워커, 무량 붕어빵 웹판(`bungeo/`)의 HTML·JS(2026-12-14, 같은 출처라 별 따기 자격에 닿는다). `--all`은 목록 전부(그림 포함).
-  - 끝 상태: 0 통과(건너뜀 포함), 1 어긋남, 2 사용법 오류이거나 다 받지 못해 검사하지 못함. 대조할 장부나 사이트 파일을 받지 못한 것도 2다(2026-12-29). 어긋난 것이 함께 있으면 1이다.
+  - 끝 상태: 0 통과(건너뜀 포함), 1 어긋남, 2 사용법 오류이거나 다 받지 못해 검사하지 못함. 대조할 장부나 사이트 파일을 받지 못한 것도 2다(2026-12-29). 목록에 있는 파일을 사이트가 없다고 답하거나(404·410), 받은 장부 파일을 읽을 수 없으면 1이다. 어긋난 것이 함께 있어도 1이다.
 - 실행: 저장소를 받아 `pnpm install` 뒤 맨 위 폴더에서 `pnpm stardraw-verify [인자]`(묶고 바로 돈다). 묶은 파일 `dist/stardraw-verify.mjs` 하나만 있으면 Node 24로 저장소 없이도 돈다.
 - 시험은 2026-10-30 시험 서버에서 받아 둔 실제 장부·앵커 파일(`src/fixtures/`)로 네트워크 없이 돈다. 진짜 drand 서명과 DigiCert·Sectigo 토큰이라 실제 검사 경로 그대로다.
 - npm 발행은 준비만 했다(바깥 발행이라 사용자 확인 뒤): `package.json`에 `bin`·`files`·`engines`를 두었다. 발행하려면 이름을 정하고(예: `stardraw-verify`, `@game/*`는 npm에 없는 범위), `private`을 빼고, `pnpm -C packages/stardraw-cli build` 뒤 `npm publish --provenance`(GitHub Actions에서 하면 어느 커밋에서 묶었는지 npm에 남는다). core가 작업 공간 패키지라 묶은 파일만 올린다.
