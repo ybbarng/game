@@ -181,6 +181,11 @@ export interface FairVerifyInput {
   kept?: { screens: number; moves: number };
   /** 이 게임을 하다가 방장과 다시 이어진 적이 있다(이 기기가 스스로 안 것) */
   relinked?: boolean;
+  /**
+   * 마지막으로 다시 이어지기 전에 받은 화면 수. 방장이 돌아갔다가 같은 자리까지 다시 와 `kept`를 알 수 없어도, 그 안의 함께
+   * 고르는 때는 고른 차례가 다를 수 있다(`chosenInOtherOrder`)
+   */
+  beforeLink?: number;
   /** 방장이 거절한 내 행동. 게임 끝 검증에서만 본다 */
   rejections?: readonly Rejection[];
   /** 게임 중 검증: 기록 뒤에 보낸 내 행동이 더 있을 수 있다 */
@@ -726,7 +731,8 @@ export async function verifyFairLog(
     const round = roundOfView(view);
     if (!beyond || (numbered && !(isRound(round) && round > complete))) {
       const at =
-        wentBack && i >= keptScreens
+        (wentBack && i >= keptScreens) ||
+        (input.relinked && i < (input.beforeLink ?? 0))
           ? chosenInOtherOrder(input, states, view)
           : null;
       if (at !== null) {

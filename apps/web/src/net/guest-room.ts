@@ -40,7 +40,7 @@ import {
   OWN_OFFLINE_UNREAD,
 } from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
-import { chosenApart } from "./chosen-together";
+import { firstChosen } from "./chosen-together";
 import type { ClaimsResolved } from "./claim";
 import { ClaimHub, type ScreenArrival } from "./claim-hub";
 import { watchFairDevice } from "./diag";
@@ -386,18 +386,17 @@ export class RemoteMatch<
    * 고르는 때(`kindOf`)에는 누가 골랐는지가 걸음에 없어, 돌아간 방장이 먼저 고르면 걸음은 그대로고 화면만 다르다
    */
   private shownAgain: number | null = null;
+  /** 방장과 마지막으로 다시 이어지기 전에 받은 화면 수. 이어진 채로만 받았으면 0 */
+  beforeLink = 0;
 
   /**
-   * 다시 이어진 방장이 처음 보낸 `step`번째 걸음의 화면에서 돌아간 것이 보이면 그대로 남은 화면 수. 마지막 화면보다 앞에서 본
-   * 것이면 그 화면까지, 전에 본 같은 걸음의 화면과 고른 사람이 다르면 그 앞까지다
+   * 다시 이어진 방장이 처음 보낸 화면에서 돌아간 것이 보이면 그대로 남은 화면 수. 마지막 화면보다 앞에서 본 것이면 그 화면까지,
+   * 본 적 없는 화면이면 함께 고르는 때에 누가 고르기 전까지다(`firstChosen`)
    */
-  private keptBy(text: string, step: number | undefined): number | null {
+  private keptBy(text: string): number | null {
     const at = this.seen.lastIndexOf(text);
     if (at >= 0) return at < this.seen.length - 1 ? at + 1 : null;
-    const same = step === undefined ? -1 : this.steps.indexOf(step);
-    return same >= 0 && chosenApart(this.seen[same] as string, text)
-      ? same
-      : null;
+    return firstChosen(this.seen, text);
   }
 
   /**
@@ -434,19 +433,11 @@ export class RemoteMatch<
   }
 
   /** 받은 화면을 새로 적어야 하나. 돌아간 방장이 전과 글자까지 같은 화면을 같은 차례로 보내는 동안은 이미 적었다 */
-  private isNew(
-    text: string,
-    resync: boolean,
-    relinked: boolean,
-    step: number | undefined,
-  ): boolean {
+  private isNew(text: string, resync: boolean): boolean {
     if (resync) {
       const at = this.seen.lastIndexOf(text);
       const fewer = this.mine !== null && this.mine < this.mostMine;
       if (at < 0 && fewer) this.strayed = true;
-      const kept = relinked ? this.keptBy(text, step) : null;
-      if (kept !== null)
-        this.shownAgain = Math.min(kept, this.shownAgain ?? kept);
       this.repeated.clear();
       this.replayed = at < 0 || this.strayed ? null : at;
       return this.replayed === null;
@@ -832,8 +823,13 @@ export class RemoteMatch<
     const text = JSON.stringify(snapshot.view);
     // 못 연 카드를 뺀 화면은 뒤에 채워 견주므로 늘 적는다.
     if (late) this.replayed = null;
-    const fresh =
-      late !== undefined || this.isNew(text, resync, relinked, step);
+    if (resync && relinked) {
+      const kept = this.keptBy(text);
+      if (kept !== null)
+        this.shownAgain = Math.min(kept, this.shownAgain ?? kept);
+      this.beforeLink = this.seen.length;
+    }
+    const fresh = late !== undefined || this.isNew(text, resync);
     if (fresh) this.see(text, late, step);
     this.mostMine = Math.max(this.mostMine, this.mine ?? 0);
     this.repeat();
@@ -3011,6 +3007,7 @@ export class GuestRoom<
       seen: this.match.seenOpened(),
       ...(kept ? { kept } : {}),
       relinked: !fair.hostSteps.fromOneLink,
+      beforeLink: this.match.beforeLink,
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
       watchedFrom:
         this.firstRound === null
