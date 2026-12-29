@@ -160,7 +160,6 @@ export const DEEP_SELECTED: readonly string[] = CHESS_PUZZLE_SETS.flatMap((s) =>
 
 /** 읽을 문제. `line`은 해설의 주된 수순(정답 뒤 흑의 받기와 백의 다음 수), `more`는 그 뒤와 다른 받기 */
 export interface DeepTarget {
-  tactic: Tactic;
   fen: string;
   solution: string;
   line: readonly string[];
@@ -291,7 +290,7 @@ export const readText = (r: DeepRead) =>
 /** 후보를 한 번씩만 깊게 읽고 결과를 `say`로 찍는 함수(고르기 bench 둘이 함께 쓴다) */
 export function deepReader(say: (text: string) => void) {
   const reads = new Map<string, DeepRead>();
-  return (c: DeepTarget): DeepRead => {
+  return (c: DeepTarget & { tactic: Tactic }): DeepRead => {
     const was = reads.get(c.fen);
     if (was) return was;
     // 처음 읽기에서 걸리면 거기서 버리고, 지키는 후보만 해설의 백 수까지 더 깊게 읽는다
