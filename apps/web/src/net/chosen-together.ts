@@ -38,7 +38,9 @@ export function firstChosen(
   view: string,
 ): number | null {
   const now = chosenIn(view);
-  const during = chosenIn(seen.at(-1) ?? "null") ?? now;
+  const last = chosenIn(seen.at(-1) ?? "null");
+  // 화투는 고르는 때가 아니어도 고른 자리를 보인다. 누가 고른 화면이어야 고르는 때다.
+  const during = last?.seats.some(Boolean) ? last : now;
   if (during === null) return null;
   const sameTime = (other: ReturnType<typeof chosenIn>) =>
     other?.kind === during.kind && other.round === during.round;

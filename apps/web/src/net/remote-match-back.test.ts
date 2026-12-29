@@ -478,6 +478,22 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
       );
     });
 
+    it("다음 판에서도 고른 자리가 보이는 게임이면, 다음 판까지 봤어도 그 판에서 누가 고르기 전까지만 센다", () => {
+      const continued = (roundNumber: number, pressed: boolean[]) => ({
+        phase: "play",
+        roundNumber,
+        continued: pressed,
+      });
+      const seen = [
+        continued(1, [false, false]),
+        continued(1, [false, true]),
+        continued(2, [false, false]),
+      ];
+      expect(backTo(continued(1, [true, false]), seen)).toEqual(
+        BEFORE_CHOOSING,
+      );
+    });
+
     it.each([
       {
         name: "고른 사람이 같고 다른 칸이 다르면",
