@@ -944,22 +944,22 @@
     ]
   },
   {
-    "id": "overload-3",
-    "fen": "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30",
-    "solution": "Rxd6",
-    "start": -790,
-    "answer": -902,
-    "other": "Bxg5",
-    "best": -1350,
+    "id": "overload-10",
+    "fen": "2rk4/1Qb5/1nPn4/8/8/2P4K/7B/8 w - - 0 30",
+    "solution": "Bxd6",
+    "start": -40,
+    "answer": 235,
+    "other": "Qa6",
+    "best": -20,
     "depth": 15,
     "nodes": 25000000,
     "mates": [],
     "shown": [
       {
-        "line": ["Qxd6+", "Kxg5"],
-        "answer": -943,
-        "other": "Kg4",
-        "best": -1596,
+        "line": ["Bxd6", "Qxb6+"],
+        "answer": 247,
+        "other": "Kg2",
+        "best": -19,
         "depth": 15,
         "nodes": 25000000
       }
@@ -988,45 +988,45 @@
     ]
   },
   {
-    "id": "overload-5",
-    "fen": "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
-    "solution": "Rxd5",
-    "start": 10,
-    "answer": 161,
-    "other": "Bc3+",
-    "best": 0,
-    "depth": 21,
+    "id": "overload-12",
+    "fen": "8/Q6R/2K5/8/1P1q4/5n2/5k1r/8 w - - 0 30",
+    "solution": "Rxh2+",
+    "start": -220,
+    "answer": 366,
+    "other": "Qa2+",
+    "best": -53,
+    "depth": 16,
     "nodes": 25000000,
     "mates": [],
     "shown": [
       {
-        "line": ["Bxd5", "Kxg6"],
-        "answer": 149,
-        "other": "Bg7",
-        "best": 7,
-        "depth": 13,
-        "nodes": 3000000
+        "line": ["Nxh2", "Qxd4+"],
+        "answer": 1815,
+        "other": "Qc5",
+        "best": 0,
+        "depth": 18,
+        "nodes": 25000000
       }
     ]
   },
   {
-    "id": "overload-6",
-    "fen": "8/8/5b2/2K2Q2/1n6/r2R3B/1q1n4/k7 w - - 0 30",
-    "solution": "Rxa3+",
-    "start": -640,
-    "answer": -92,
-    "other": "Qf1+",
-    "best": -1575,
-    "depth": 12,
-    "nodes": 3000000,
+    "id": "overload-13",
+    "fen": "3K4/5b2/P5Pn/8/6n1/7B/8/3k4 w - - 0 30",
+    "solution": "Bxg4+",
+    "start": -440,
+    "answer": 959,
+    "other": "gxf7",
+    "best": 600,
+    "depth": 18,
+    "nodes": 25000000,
     "mates": [],
     "shown": [
       {
-        "line": ["Qxa3", "Qxf6+"],
-        "answer": -104,
-        "other": "Qf1+",
-        "best": -1703,
-        "depth": 14,
+        "line": ["Nxg4", "gxf7"],
+        "answer": 1865,
+        "other": "a7",
+        "best": -34,
+        "depth": 16,
         "nodes": 25000000
       }
     ]
@@ -1054,24 +1054,24 @@
     ]
   },
   {
-    "id": "overload-8",
-    "fen": "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30",
-    "solution": "Bxe1",
-    "start": 10,
-    "answer": 373,
-    "other": "g6",
-    "best": 512,
-    "depth": 15,
+    "id": "overload-11",
+    "fen": "8/4R2K/2B5/Nb6/8/1r2Pn2/3n4/3k4 w - - 0 30",
+    "solution": "Bxf3+",
+    "start": -220,
+    "answer": 302,
+    "other": "Nxb3",
+    "best": -6,
+    "depth": 17,
     "nodes": 25000000,
     "mates": [],
     "shown": [
       {
-        "line": ["Rxe1", "Kxh7"],
-        "answer": 410,
-        "other": "Rf6",
-        "best": 82,
-        "depth": 13,
-        "nodes": 3000000
+        "line": ["Nxf3", "Nxb3"],
+        "answer": 301,
+        "other": "Nb7",
+        "best": -67,
+        "depth": 15,
+        "nodes": 25000000
       }
     ]
   },
@@ -1486,24 +1486,24 @@
     ]
   },
   {
-    "id": "intermezzo-8",
-    "fen": "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30",
-    "solution": "Qa7+",
-    "start": 400,
-    "answer": 809,
-    "other": "Qc5",
-    "best": 812,
-    "depth": 13,
-    "nodes": 3000000,
+    "id": "intermezzo-11",
+    "fen": "n7/1Kp5/7P/6Br/7Q/5k1r/8/8 w - - 0 30",
+    "solution": "Qf4+",
+    "start": -90,
+    "answer": 340,
+    "other": "Qc4",
+    "best": -31,
+    "depth": 15,
+    "nodes": 25000000,
     "mates": [],
     "shown": [
       {
-        "line": ["Kb4", "Bxe5"],
-        "answer": 804,
-        "other": "Qb7+",
-        "best": 804,
-        "depth": 12,
-        "nodes": 3000000
+        "line": ["Kg2", "Kxa8"],
+        "answer": 366,
+        "other": "Qd2+",
+        "best": 355,
+        "depth": 15,
+        "nodes": 25000000
       }
     ]
   },

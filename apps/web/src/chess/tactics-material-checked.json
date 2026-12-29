@@ -1,5 +1,5 @@
 {
-  "source": "a0750b302f9714aa",
+  "source": "7462cec101edf1b5",
   "cases": [
     {
       "id": "fork-1",
@@ -369,12 +369,12 @@
       "problems": []
     },
     {
-      "id": "overload-3",
-      "fen": "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30",
-      "solution": "Rxd6",
-      "line": ["Qxd6+", "Kxg5"],
-      "more": { "regain": ["Qxh2"] },
-      "gain": 220,
+      "id": "overload-10",
+      "fen": "2rk4/1Qb5/1nPn4/8/8/2P4K/7B/8 w - - 0 30",
+      "solution": "Bxd6",
+      "line": ["Bxd6", "Qxb6+"],
+      "more": { "close": true },
+      "gain": 310,
       "problems": []
     },
     {
@@ -388,21 +388,23 @@
       "problems": []
     },
     {
-      "id": "overload-5",
-      "fen": "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
-      "solution": "Rxd5",
-      "line": ["Bxd5", "Kxg6"],
-      "more": null,
-      "gain": 320,
+      "id": "overload-12",
+      "fen": "8/Q6R/2K5/8/1P1q4/5n2/5k1r/8 w - - 0 30",
+      "solution": "Rxh2+",
+      "line": ["Nxh2", "Qxd4+"],
+      "more": { "close": true },
+      "picked": true,
+      "gain": 400,
       "problems": []
     },
     {
-      "id": "overload-6",
-      "fen": "8/8/5b2/2K2Q2/1n6/r2R3B/1q1n4/k7 w - - 0 30",
-      "solution": "Rxa3+",
-      "line": ["Qxa3", "Qxf6+"],
-      "more": null,
-      "gain": 330,
+      "id": "overload-13",
+      "fen": "3K4/5b2/P5Pn/8/6n1/7B/8/3k4 w - - 0 30",
+      "solution": "Bxg4+",
+      "line": ["Nxg4", "gxf7"],
+      "more": { "close": true },
+      "picked": true,
+      "gain": 550,
       "problems": []
     },
     {
@@ -415,12 +417,12 @@
       "problems": []
     },
     {
-      "id": "overload-8",
-      "fen": "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30",
-      "solution": "Bxe1",
-      "line": ["Rxe1", "Kxh7", "some"],
+      "id": "overload-11",
+      "fen": "8/4R2K/2B5/Nb6/8/1r2Pn2/3n4/3k4 w - - 0 30",
+      "solution": "Bxf3+",
+      "line": ["Nxf3", "Nxb3", "some"],
       "more": null,
-      "gain": 320,
+      "gain": 490,
       "problems": []
     },
     {
@@ -572,12 +574,12 @@
       "problems": []
     },
     {
-      "id": "intermezzo-8",
-      "fen": "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30",
-      "solution": "Qa7+",
-      "line": ["Kb4", "Bxe5", "some"],
+      "id": "intermezzo-11",
+      "fen": "n7/1Kp5/7P/6Br/7Q/5k1r/8/8 w - - 0 30",
+      "solution": "Qf4+",
+      "line": ["Kg2", "Kxa8", "every"],
       "more": null,
-      "gain": 330,
+      "gain": 320,
       "problems": []
     },
     {

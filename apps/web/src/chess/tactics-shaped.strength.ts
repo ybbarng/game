@@ -205,6 +205,26 @@ const DEEP_USED: Partial<
       "k7/prRN4/4N3/1q6/8/2K5/8/8",
     ],
   },
+  // 묶음의 지름길을 기준 안으로 줄이려고 바꾼 넷(docs/26 6절 「과부하·중간 수 다시 고르기」). 과부하 모양으로 지은 판과 그 판에서
+  // 기물을 옮기거나 더한 판을 시간으로 끊어 모았고, 후보마다 다른 일곱 판과 함께 지름길을 셌다. 씨앗으로 다시 낼 수 없어 판을 남긴다
+  overload: {
+    replace: ["overload-10", "overload-11", "overload-12", "overload-13"],
+    seeds: [],
+    boards: 0,
+    pool: [
+      "2rk4/1Qb5/1nPn4/8/8/2P4K/7B/8",
+      "8/4R2K/2B5/Nb6/8/1r2Pn2/3n4/3k4",
+      "8/Q6R/2K5/8/1P1q4/5n2/5k1r/8",
+      "3K4/5b2/P5Pn/8/6n1/7B/8/3k4",
+    ],
+  },
+  // 같은 까닭으로 바꾼 하나. 무작위 판에서 찾은 중간 수 판의 기물을 옮기고 백 폰(h6)을 더한 판이다
+  intermezzo: {
+    replace: ["intermezzo-11"],
+    seeds: [],
+    boards: 0,
+    pool: ["n7/1Kp5/7P/6Br/7Q/5k1r/8/8"],
+  },
   xray: { replace: ["xray-8"], seeds: [1], boards: 2_000_000, floor: -230 },
   // 씨앗 11~13의 후보는 깊은 읽기에 모두 걸려, 씨앗 14~33을 60분 상한으로 돌렸다(31에서 멈춤, 후보 73개)
   interference: {
@@ -262,11 +282,13 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
         : checkDecoy
           ? CHECK_DECOY
           : SHAPED[t];
-    if (!used || !make) throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
     const seeds =
       process.env.SHAPED_SEEDS && process.env.SHAPED_SEEDS !== "none"
         ? process.env.SHAPED_SEEDS.split(",").map(Number)
-        : used.seeds;
+        : (used?.seeds ?? []);
+    // 남긴 판만 다시 보는 전술(씨앗 없음, 중간 수)은 판 만들기가 없어도 된다
+    if (!used || (!make && seeds.length > 0))
+      throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
     const boards = Number(process.env.SHAPED_BOARDS ?? used.boards);
     const deadline =
       Date.now() + Number(process.env.SELECT_LIMIT_MIN ?? 20) * 60_000;
@@ -274,7 +296,7 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     const all: TacticCandidate[] = [];
     let made = 0;
     const counting = (rand: () => number) => {
-      const pos = make(rand);
+      const pos = make?.(rand) ?? null;
       if (pos) made++;
       return pos;
     };
