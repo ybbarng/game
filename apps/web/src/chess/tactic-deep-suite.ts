@@ -25,6 +25,7 @@ import {
 } from "@game/chess-engine";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { ENDLESS_BOARDS, endlessRead } from "./tactic-endless-suite";
 import { lineMore } from "./tactic-gain";
 import type { LineMore, MainLine, Tactic } from "./tactics";
 
@@ -53,6 +54,8 @@ export interface DeepRead extends MoveRead {
   mates: string[];
   /** 해설이 보이는 정답 다음의 백 수마다 읽은 값(`shownMoves` 차례) */
   shown?: ShownRead[];
+  /** 새로 고르는 판에서, 흑이 체크만 이어 비기는 자리(`tactic-endless-suite.ts`). 문제의 기록은 따로 둔다 */
+  held?: string[];
 }
 
 /** 해설의 수순대로 둔 판에서, 해설의 백 수(`answer`)와 가장 좋은 다른 수. 해설대로 두면 손해가 아닌지 본다 */
@@ -276,6 +279,10 @@ export function deepProblems(r: DeepRead): string[] {
   if (r.answer - r.start < 200) out.push("얻은 이득이 곧 사라짐");
   if (r.answer - r.best < 200) out.push(`${r.other}와 차이가 작음`);
   out.push(...(r.shown ?? []).flatMap(shownProblems));
+  if (r.held && r.held.length > 0)
+    out.push(
+      `흑이 체크만 이어 비김: ${r.held.map((l) => l || "정답 뒤").join(", ")}`,
+    );
   return out;
 }
 
@@ -310,6 +317,7 @@ export function deepReader(say: (text: string) => void) {
     const lines = shownMoves({ ...c, more });
     for (const nodes of [DEEP_NODES.first, DEEP_NODES.again])
       if (passes(r)) r.shown = lines.map((line) => readShown(c, line, nodes));
+    if (passes(r)) r.held = endlessRead(c, lines, ENDLESS_BOARDS).held;
     reads.set(c.fen, r);
     say(
       `깊은 읽기 ${c.fen} ${c.solution} ${readText(r)} ${deepProblems(r).join(" | ") || "통과"}`,

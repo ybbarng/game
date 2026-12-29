@@ -101,6 +101,7 @@ describe("깊은 읽기 판정", () => {
     ["해설의 수가 폰 하나쯤 나쁨", read({ shown: shown(500, 600) }), 0, 0],
     ["해설의 수가 폰 둘 나쁨", read({ shown: shown(300, 500) }), 0, 1],
     ["해설대로 두면 이기던 판이 비김", read({ shown: shown(0, 150) }), 0, 1],
+    ["흑이 체크만 이어 비김", read({ held: ["Ke6 Rxb8"] }), 0, 1],
     ["해설대로 두든 아니든 비김", read({ shown: shown(0, 40) }), 0, 0],
   ])("%s", (_, r, wrong, problems) => {
     expect([deepWrong(r).length, deepProblems(r).length]).toEqual([
