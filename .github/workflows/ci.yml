@@ -158,6 +158,8 @@ jobs:
   check:
     needs: plan
     runs-on: ubuntu-latest
+    # 상한이 없으면 기본 여섯 시간이라, 코드 받기에서 멈춘 작업 하나가 머지를 막는다(2026-12-29 38분). 가장 오래 걸린 값은 15분
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -330,6 +332,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.e2e != 'none'
     runs-on: ubuntu-latest
+    # check와 같은 까닭의 상한. 가장 오래 걸린 값은 10분
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
