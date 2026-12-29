@@ -98,6 +98,8 @@ export function ledgerReport(
   findings: { query: string; finding: TicketFinding }[] = [],
   /** 원천에 대한 줄(아직 앵커에 오르지 않은 회차, 두 원천 대조) */
   notes: string[] = [],
+  /** 두 원천 대조가 어긋났거나(differs) 다른 원천을 받지 못했을 때(unread) */
+  compare: "differs" | "unread" | null = null,
 ): string {
   const failed = result.items.some((i) => i.status === "fail");
   const ticketFailed = findings.some(
@@ -142,9 +144,13 @@ export function ledgerReport(
   out.push(
     failed
       ? "결과: 규칙에 어긋나는 곳이 있습니다"
-      : ticketFailed
-        ? "결과: 장부는 모든 확인을 통과했지만, 확인하려던 예측서를 장부에서 찾지 못했습니다"
-        : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)",
+      : compare === "differs"
+        ? "결과: 두 원천의 장부가 다릅니다"
+        : ticketFailed
+          ? "결과: 장부는 모든 확인을 통과했지만, 확인하려던 예측서를 장부에서 찾지 못했습니다"
+          : compare === "unread"
+            ? "결과: 이 장부는 모든 확인을 통과했지만, 다른 원천을 받지 못해 대조하지 못했습니다"
+            : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)",
   );
   // 주의(예: 무효 회차)는 통과를 바꾸지 않지만 결과 줄에 묻히지 않게 한 번 더 적는다
   const warns = result.items.filter((i) => i.status === "warn");

@@ -164,6 +164,35 @@ describe("비교", () => {
     });
   });
 
+  it("받지 못한 파일만 있으면 끝 상태 2, 다른 파일이 하나라도 있으면 1이다", async () => {
+    const dir = fakeOut();
+    execFileSync(process.execPath, [SCRIPT, dir], { stdio: "ignore" });
+    const argv = ["site", "--hashes", join(dir, "build-hashes.json")];
+    const site = async (change: Record<string, string>) => {
+      const lines: string[] = [];
+      const code = await main(argv, {
+        fetch: (async (input) => {
+          const path = new URL(String(input)).pathname.slice(1);
+          // 화면 코드 하나는 늘 받지 못한다
+          if (path === "_next/static/chunks/a.js")
+            throw new TypeError("fetch failed");
+          return new Response(change[path] ?? readFileSync(join(dir, path)));
+        }) as typeof globalThis.fetch,
+        print: (s) => lines.push(s),
+        error: () => {},
+        progress: null,
+      });
+      return { code, out: lines.join("\n") };
+    };
+    const unread = await site({});
+    expect(unread.out).toContain("못 함   사이트(");
+    expect(unread.out).toContain("받지 못한 파일이 있어 모두 비교하지 못했");
+    expect(unread.code).toBe(2);
+    const differs = await site({ "sw.js": "몰래 바꿈" });
+    expect(differs.out).toContain("결과: 어긋나는 파일이 있습니다");
+    expect(differs.code).toBe(1);
+  });
+
   it("모양이 틀린 목록은 거절한다", () => {
     expect(() => parseBuildHashes('{"v":2}')).toThrow("판");
     expect(() =>

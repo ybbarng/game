@@ -579,7 +579,49 @@ describe("장부를 받을 곳(앵커 저장소 사본이 기본)", () => {
     );
     expect(differ.out).toContain("실패    두 원천 대조");
     expect(differ.out).toContain("1회차: 봉인 파일이 다릅니다");
+    expect(differ.out).toContain("결과: 두 원천의 장부가 다릅니다");
     expect(differ.code).toBe(1);
+  });
+
+  it("두 원천 대조: 다른 원천을 받지 못하면 어긋남이 아니라 검사하지 못한 것(끝 상태 2)이다", async () => {
+    const down = fakeFetch(undefined, (f) => {
+      delete f[`${BASE}/ledger/rounds/000001.json`];
+    });
+    const { code, out } = await run([BASE, "--compare"], down);
+    expect(out).toContain(`못 함   두 원천 대조: ${BASE}를 받지 못했습니다(`);
+    expect(out).toContain("다른 원천을 받지 못해 대조하지 못했습니다");
+    expect(code).toBe(2);
+    const json = await run([BASE, "--compare", "--json"], down);
+    expect(JSON.parse(json.out).ok).toBe(false);
+    expect(json.code).toBe(2);
+    // 검사하는 장부가 틀렸으면 받지 못한 원천이 있어도 어긋남이다
+    const broken = await run(
+      [BASE, "--source", "server", "--compare"],
+      fakeFetch(
+        (f) => {
+          const genesis = f[`${BASE}/ledger/genesis.json`] as {
+            schedule: { entries: unknown[] };
+          };
+          genesis.schedule.entries = [];
+        },
+        (f) => {
+          delete f[`${MIRROR}/ledger/rounds/000001.json`];
+        },
+      ),
+    );
+    expect(broken.out).toContain("못 함   두 원천 대조");
+    expect(broken.code).toBe(1);
+  });
+
+  it("두 원천 대조: 다른 원천의 파일을 읽을 수 없으면 어긋남이다", async () => {
+    const { code, out } = await run(
+      [BASE, "--compare"],
+      fakeFetch(undefined, (f) => {
+        f[`${BASE}/ledger/rounds/000001.json`] = "<html>";
+      }),
+    );
+    expect(out).toContain(`실패    두 원천 대조: ${BASE}와 다릅니다`);
+    expect(code).toBe(1);
   });
 
   it("git clone 받은 폴더에서도 읽는다(장부 id는 genesis.txt로)", async () => {
