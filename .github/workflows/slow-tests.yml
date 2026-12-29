@@ -27,6 +27,8 @@ jobs:
       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    # 보통 20초. 한 번에 하나씩 돌아 멈추면 뒤 실행이 모두 밀린다
+    timeout-minutes: 5
     permissions:
       contents: read
       actions: read # 앞 CI 실행의 artifact 받기
