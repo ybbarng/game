@@ -616,8 +616,9 @@ async function untilGuestPicks(host: Page, guest: Page): Promise<void> {
     await expect
       .poll(
         async () => {
-          if ((await movableStacks(guest).count()) > 0) next = "pick";
-          else if (await canStep(guest)) next = "guest";
+          // 옮길 말은 할 일이 생긴 것을 본 뒤에 센다. 먼저 세면 그 사이에 나타난 말을 지나쳐 옮겨 버린다
+          if (await canStep(guest))
+            next = (await movableStacks(guest).count()) > 0 ? "pick" : "guest";
           else if (await canStep(host)) next = "host";
           return next;
         },
