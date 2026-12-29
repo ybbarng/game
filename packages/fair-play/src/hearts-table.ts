@@ -607,9 +607,13 @@ export class HeartsHostTable {
       if (i > 0) this.observed.push([...item.events]);
       this.coordinator.handle(item.events, item.pub);
     }
-    void this.device.idle().then(() => this.resumeGate());
+    this.resumed = this.device.settled().then(() => this.resumeGate());
   }
 
+  /** 새로고침한 방장: 남긴 카드 열쇠를 모두 되살린 때 */
+  private resumed: Promise<void> | null = null;
+
+  /** 마지막 턴 앞의 확인을 기다리던 중에 새로고침했으면 다시 기다린다 */
   private resumeGate(): void {
     const state = this.hooks.state();
     const deal = this.coordinator.deal;
@@ -754,6 +758,7 @@ export class HeartsHostTable {
     seat: number,
     action: Action,
   ): Promise<Prepared> {
+    if (this.resumed) await this.resumed;
     await this.gate;
     if (this.halted) return { ok: false, error: "판을 멈췄어요." };
     const state = this.hooks.state();
