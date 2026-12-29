@@ -18,7 +18,7 @@ const pick = (room: HostRoom | GuestRoom) =>
     } as never,
   ) as never;
 
-it("기다리던 카드를 새 화면에서 이어 내고, 게임 끝 확인까지 문제없이 마친다", async () => {
+it("그 화면이 다시 오면 기다리던 카드를 이어 내고, 게임 끝 확인까지 문제없이 마친다", async () => {
   const room = await ONE_ROUND_MINHWATU.open(1);
   const [guest] = room.guests as [GuestRoom];
   const moves = () => room.host.match?.actionLog().length ?? 0;
@@ -40,6 +40,8 @@ it("기다리던 카드를 새 화면에서 이어 내고, 게임 끝 확인까�
 
   room.host = await room.reloadHost();
   await until(() => turnOf(room.host));
+  // 참가자가 앞자리 화면을 받아 기다림을 푼 뒤에 방장이 둔다
+  await until(() => guest.match?.awaiting() === false);
   room.host.match?.submit(hosts);
   await room.play(() => room.audits.length > 0);
   expect(room.incidents).toEqual([]);

@@ -141,6 +141,8 @@ it.each(["원카드", "나이롱뽕"] as const)(
     const state = back.host.match?.rawState();
     expect(await fair.prepare(state, 1, action)).toMatchObject({ ok: true });
     await back.linked;
+    // 참가자가 스스로 다시 보낸 카드도 기록에 든다
+    await until(() => playedIn(back.host).includes(slot), "다시 낸 카드");
     expect(incidents).toEqual([]);
   },
 );
