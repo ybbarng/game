@@ -293,28 +293,58 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
     });
   });
 
-  it("과부하: 문제마다 다른 하나부터 잡으면 왜 얻는 것이 적은지, 그것을 잡는 백 수마다 말한다", () => {
-    const said = TACTICS.filter((p) => p.tactic === "overload").map((p) => [
-      p.id,
-      explain(p.id).at(-1)?.split("부터 잡으면 얻는 것이 적어요. ")[1],
-    ]);
+  it("과부하: 문제마다 다른 하나부터 잡으면 왜 정답만 못한지, 그것을 잡는 백 수마다 한 줄로 말하고 정말 손해일 때만 손해라고 한다", () => {
+    const said = TACTICS.filter((p) => p.tactic === "overload").map((p) => {
+      const text = explain(p.id);
+      return [
+        p.id,
+        text.slice(text.findIndex((t) => t.includes("부터 잡으면"))),
+      ];
+    });
     expect(Object.fromEntries(said)).toEqual({
-      "overload-1":
-        "백 룩(f6)으로 잡으면(Rfxb6) 흑 룩(b2)이 백 룩(b5)을 잡아요(Rxb5). 백이 되잡아도(Rxb5) 흑 킹(a4)이 다시 잡아요(Kxb5). 백 룩(b5)으로 잡으면(Rbxb6) 흑 나이트(c4)가 되잡아(Nxb6) 더 비싼 룩을 잃어요.",
-      "overload-4":
-        "백 퀸(b8)으로 잡으면(Qxb7+) 흑 룩(b5)이 되잡아(Rxb7) 더 비싼 퀸을 잃어요.",
-      "overload-7":
-        "백 비숍(d4)으로 잡으면(Bxb6) 흑 퀸(a8)이 백 퀸(a2)을 잡아요(Qxa2).",
-      "overload-9":
-        "백 퀸(a6)으로 잡으면(Qxb6) 흑 비숍(e3)이 되잡아(Bxb6) 더 비싼 퀸을 잃어요.",
-      "overload-10":
-        "백 퀸(b7)으로 잡으면(Qxb6) 흑 비숍(c7)이 되잡아(Bxb6) 더 비싼 퀸을 잃어요.",
-      "overload-11":
-        "백 나이트(a5)로 잡으면(Nxb3) 흑 비숍(b5)이 백 비숍(c6)을 잡아(Bxc6), 나이트(f3)를 잡을 백 기물이 없어져요.",
-      "overload-12":
-        "백 퀸(a7)으로 잡으면(Qxd4+) 흑 나이트(f3)가 체크하며 되잡아요(Nxd4+). 체크를 푸는 사이 흑 룩(h2)이 백 룩(h7)을 잡아요.",
-      "overload-13":
-        "백 폰(g6)으로 잡으면(gxf7) 흑 나이트(h6)가 체크하며 되잡아요(Nxf7+). 체크를 푸는 사이 흑이 나이트(g4)를 살릴 수 있어요.",
+      "overload-1": [
+        "나이트(b6)부터 잡으면 오히려 손해예요. 백 룩(f6)으로 잡으면(Rfxb6) 흑 룩(b2)이 백 룩(b5)을 잡아요(Rxb5). 백이 다시 잡아도(Rxb5) 흑 킹(a4)이 또 잡아요(Kxb5).",
+        "백 룩(b5)으로 잡아도(Rbxb6) 흑 나이트(c4)가 되잡아요(Nxb6). 백이 다시 잡아도(Rxb6) 흑 룩(b2)이 또 잡아요(Rxb6).",
+      ],
+      "overload-4": [
+        "나이트(b7)부터 잡으면 오히려 손해예요. 백 퀸(b8)으로 잡으면(Qxb7+) 흑 룩(b5)이 되잡아요(Rxb7). 나이트(d5)까지 잡아도(Bxd5) 퀸값에 못 미쳐요.",
+      ],
+      "overload-7": [
+        "룩(b6)부터 잡으면 오히려 손해예요. 백 비숍(d4)으로 잡으면(Bxb6) 흑 퀸(a8)이 백 퀸(a2)을 잡아요(Qxa2).",
+      ],
+      // 퀸(9)을 주고 나이트·룩(8)을 얻는다. 이어지는 폰 잡기까지 세면 본전이라 손해라고 하지 않는다
+      "overload-9": [
+        "나이트(b6)부터 잡으면 정답만큼 얻지 못해요. 백 퀸(a6)으로 잡으면(Qxb6) 흑 비숍(e3)이 되잡아요(Bxb6). 룩(g5)까지 잡아도(Rxg5) 퀸값에 못 미쳐요.",
+      ],
+      "overload-10": [
+        "나이트(b6)부터 잡으면 오히려 손해예요. 백 퀸(b7)으로 잡으면(Qxb6) 흑 비숍(c7)이 되잡아요(Bxb6). 나이트(d6)까지 잡아도(Bxd6) 퀸값에 못 미쳐요.",
+      ],
+      "overload-11": [
+        "룩(b3)부터 잡으면 정답만큼 얻지 못해요. 백 나이트(a5)로 잡으면(Nxb3) 흑 비숍(b5)이 백 비숍(c6)을 잡아(Bxc6), 나이트(f3)를 잡을 백 기물이 없어져요.",
+      ],
+      "overload-12": [
+        "퀸(d4)부터 잡으면 오히려 손해예요. 백 퀸(a7)으로 잡으면(Qxd4+) 흑 나이트(f3)가 체크하며 되잡아요(Nxd4+). 체크를 푸는 사이 흑 룩(h2)이 백 룩(h7)을 잡아요.",
+      ],
+      "overload-13": [
+        "비숍(f7)부터 잡으면 정답만큼 얻지 못해요. 백 폰(g6)으로 잡으면(gxf7) 흑 나이트(h6)가 체크하며 되잡아요(Nxf7+). 체크를 푸는 사이 흑이 나이트(g4)를 살릴 수 있어요.",
+      ],
+    });
+  });
+
+  it("과부하: 다른 하나부터 잡을 때 말한 잡기까지 주고받은 기물 점수를 센다", () => {
+    const points = TACTICS.filter((p) => p.tactic === "overload").map((p) => [
+      p.id,
+      otherFirst(puzzleState(p).position, solutionMove(p)).map((r) => r.points),
+    ]);
+    expect(Object.fromEntries(points)).toEqual({
+      "overload-1": [3 - 5 + 5 - 5, 3 - 5 + 3 - 5],
+      "overload-4": [3 - 9 + 3],
+      "overload-7": [5 - 9],
+      "overload-9": [3 - 9 + 5],
+      "overload-10": [3 - 9 + 3],
+      "overload-11": [5 - 3],
+      "overload-12": [9 - 9 - 5],
+      "overload-13": [3 - 1],
     });
   });
 
@@ -347,12 +377,15 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
       "8/N7/1n3R2/1R6/k1n5/6K1/1r6/8",
       "Rxb2",
     ],
-  ])("과부하: %s, 얻는 것이 적다고 말하지 않는다", (_, fen, san) => {
-    const pos = parseFen(`${fen} w - - 0 30`);
-    const move = sanToMove(pos, san) as Move;
-    expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("overload");
-    expect(otherFirst(pos, move)).toEqual([]);
-  });
+  ])(
+    "과부하: %s, 다른 하나부터 잡으면 정답만 못하다고 말하지 않는다",
+    (_, fen, san) => {
+      const pos = parseFen(`${fen} w - - 0 30`);
+      const move = sanToMove(pos, san) as Move;
+      expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("overload");
+      expect(otherFirst(pos, move)).toEqual([]);
+    },
+  );
 
   it("과부하: 체크를 푸는 사이 흑이 노리던 룩을 백 비숍이 지키면, 잡는다고 하지 않고 노려진 흑 룩을 살릴 수 있다고 말한다", () => {
     const text = explainBoard(
