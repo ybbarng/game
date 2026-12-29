@@ -16,6 +16,8 @@ interface View {
 const viewOf = (at: string): View => ({ at, decision: "act" });
 const seenOf = (...at: string[]) => at.map((a) => JSON.stringify(viewOf(a)));
 
+type Match = RemoteMatch<View, string, never>;
+
 /** 첫 화면 「가」에서 만든 대국. `mayRepeat`은 방이 다시 보내도 된다고 하는지 */
 function open({ mayRepeat = true, deal = (): number => 1 } = {}) {
   const sent: { action: string; nth?: number; id: string; again: boolean }[] =
@@ -91,6 +93,25 @@ describe("같은 화면이 같은 차례로 다시 온다", () => {
     const fresh = [back("나", 1), next("다", 2), next("라", 2)];
     expect(fresh).toEqual([false, false, true]);
     expect(match.seen).toEqual(seenOf("가", "나", "다", "라"));
+  });
+
+  it.each([
+    { at: "나", mine: 1, name: "앞 화면이면 받은 차례대로 적는다", kept: true },
+    { at: "다", mine: 2, name: "지금 화면이면 다시 적지 않는다", kept: false },
+  ])("한 연결에서만 받다가 온 것이 $name", ({ at, mine, kept }) => {
+    const { match } = played();
+    const snapshot = { view: viewOf(at), events: [] as never[] };
+    const fresh = match.receive(
+      snapshot,
+      mine,
+      undefined,
+      true,
+      undefined,
+      false,
+      true,
+    );
+    expect([fresh, match.strayed]).toEqual([kept, kept]);
+    expect(match.seen).toEqual(seenOf("가", "나", "다", ...(kept ? [at] : [])));
   });
 
   it("같은 화면이 거듭 와도 한 행동은 돌아올 때마다 한 번만 보낸다", () => {
@@ -373,6 +394,168 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
 
   it("방장의 걸음이 줄지 않았으면 돌아가지 않았다", () => {
     expect(played().match.keptUpTo(null)).toBeNull();
+  });
+
+  describe("걸음은 그대로인데 지금 화면이 앞에서 본 것이다", () => {
+    /** 방장과 다시 이어진 뒤 처음 받은 지금 화면 */
+    const returned = (match: Match, at: string, mine: number, step?: number) =>
+      match.receive(
+        { view: viewOf(at), events: [] },
+        mine,
+        undefined,
+        true,
+        step,
+        true,
+      );
+
+    it("다시 이어진 뒤 처음 받은 것이면 그 화면까지만 센다", () => {
+      const { match } = played();
+      returned(match, "나", 1);
+      expect(match.keptUpTo(null)).toEqual({ screens: 2, moves: 1 });
+    });
+
+    it("같은 화면을 여러 번 봤으면 마지막에 본 것까지 센다", () => {
+      const { match, next } = played();
+      next("나", 2);
+      next("라", 2);
+      returned(match, "나", 2);
+      expect(match.keptUpTo(null)).toEqual({ screens: 4, moves: 2 });
+    });
+
+    it("더 앞으로 돌아간 걸음이 있으면 그쪽을 따른다", () => {
+      const { match, receive } = open();
+      receive("나", 1, false, 1);
+      receive("다", 2, false, 2);
+      returned(match, "나", 1, 2);
+      expect(match.keptUpTo(1)).toEqual({ screens: 1, moves: 0 });
+    });
+
+    it("이어진 채로 받은 것이면 돌아간 것으로 보지 않는다", () => {
+      const { match, back } = played();
+      back("나", 1);
+      expect(match.keptUpTo(null)).toBeNull();
+    });
+
+    it("마지막에 본 화면이면 돌아가지 않았다", () => {
+      const { match } = played();
+      returned(match, "다", 2);
+      expect(match.keptUpTo(null)).toBeNull();
+    });
+
+    it("본 적 없는 화면이면 놓친 것일 수 있어 돌아간 것으로 보지 않는다", () => {
+      const { match, receive } = open();
+      receive("나", 1, false, 1);
+      returned(match, "라", 1, 1);
+      expect(match.keptUpTo(null)).toBeNull();
+    });
+  });
+
+  describe("여럿이 함께 고르는 때를 본 뒤 다시 이어져, 본 적 없는 화면을 받았다", () => {
+    const passing = (chosen: boolean[], score = 0, roundNumber = 1) => ({
+      phase: "passing",
+      roundNumber,
+      passReady: chosen,
+      score,
+    });
+    const NOBODY = passing([false, false, false]);
+    const PLAY = { phase: "play", roundNumber: 1, score: 0 };
+    const OTHER_PLAY = { ...PLAY, score: 1 };
+    const SEEN = [NOBODY, passing([false, false, true])];
+    /** `seen`을 차례로 보고, 다시 이어진 뒤 `view`를 받았다 */
+    function backTo(view: object, seen: object[] = SEEN) {
+      const { match } = open();
+      const receive = (screen: object, linked: boolean) =>
+        match.receive(
+          { view: screen as never, events: [] },
+          0,
+          undefined,
+          linked,
+          undefined,
+          linked,
+        );
+      for (const screen of seen) receive(screen, false);
+      receive(view, true);
+      return match.keptUpTo(null);
+    }
+    // 첫 화면 「가」와 아무도 고르지 않은 화면
+    const BEFORE_CHOOSING = { screens: 2, moves: 0 };
+
+    it.each([
+      { name: "고른 사람이 다르면", view: passing([true, false, false]) },
+      {
+        name: "전에 고른 사람이 모두 들어 있어도",
+        view: passing([true, false, true]),
+      },
+      { name: "모두 골라 다음으로 넘어갔어도", view: PLAY },
+    ])("$name, 누가 고르기 전까지만 센다", ({ view }) => {
+      expect(backTo(view)).toEqual(BEFORE_CHOOSING);
+    });
+
+    it("고르는 때를 지났다가 그때로 돌아왔으면 누가 고르기 전까지만 센다", () => {
+      expect(backTo(passing([true, false, false]), [...SEEN, PLAY])).toEqual(
+        BEFORE_CHOOSING,
+      );
+    });
+
+    it("다음 판에서도 고른 자리가 보이는 게임이면, 다음 판까지 봤어도 그 판에서 누가 고르기 전까지만 센다", () => {
+      const continued = (roundNumber: number, pressed: boolean[]) => ({
+        phase: "play",
+        roundNumber,
+        continued: pressed,
+      });
+      const seen = [
+        continued(1, [false, false]),
+        continued(1, [false, true]),
+        continued(2, [false, false]),
+      ];
+      expect(backTo(continued(1, [true, false]), seen)).toEqual(
+        BEFORE_CHOOSING,
+      );
+    });
+
+    it.each([
+      {
+        name: "고른 사람이 같고 다른 칸이 다르면",
+        view: passing([false, false, true], 26),
+        seen: SEEN,
+      },
+      {
+        name: "두 화면 모두 고르는 때가 지난 것이면",
+        view: OTHER_PLAY,
+        seen: [...SEEN, PLAY],
+      },
+      {
+        name: "다음 판의 고르는 때면",
+        view: passing([true, false, false], 26, 2),
+        seen: [...SEEN, PLAY],
+      },
+      {
+        name: "아직 아무도 고르지 않았으면",
+        view: passing([true, false, false]),
+        seen: [NOBODY],
+      },
+    ])("$name, 돌아간 것으로 보지 않는다", ({ view, seen }) => {
+      expect(backTo(view, seen)).toBeNull();
+    });
+  });
+
+  it("다시 이어지기 전에 받은 화면 수는 마지막으로 이어진 때의 것이다", () => {
+    const { match, back } = played();
+    const linked = (at: string) =>
+      match.receive(
+        { view: viewOf(at), events: [] },
+        2,
+        undefined,
+        true,
+        undefined,
+        true,
+      );
+    back("다", 2);
+    expect(match.beforeLink).toBe(0);
+    linked("라");
+    expect(match.beforeLink).toBe(3);
+    linked("마");
+    expect(match.beforeLink).toBe(4);
   });
 
   /** 걸음 0·1·3의 화면을 받고 2의 화면은 놓쳤다. 걸음 1에서 내 첫 행동이 기록에 들었다 */

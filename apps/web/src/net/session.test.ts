@@ -254,6 +254,15 @@ describe("저장소가 모자라면 탭에 남기는 내 행동", () => {
       expect(store().load()).toEqual({ ...fair(1), unsaved: true });
     });
 
+    it("새로고침하기 전에 남기지 못한 마지막 판은, 그 뒤에 또 남기지 못하기 전까지만 안다", () => {
+      const lost = { ...fair(1), unsaved: true as const, lostUpTo: 2 };
+      store().save(lost);
+      expect(store().load()).toEqual(lost);
+      fill();
+      store().save({ ...lost, ...fair(1, 2) });
+      expect(store().load()).toEqual({ ...fair(1), unsaved: true });
+    });
+
     it.each([
       ["사라졌으면", () => sessionStorage.removeItem(NOTE)],
       ["깨졌으면", () => sessionStorage.setItem(NOTE, "{")],

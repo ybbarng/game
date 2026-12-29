@@ -175,7 +175,7 @@ export async function openRoom(
     tellAgain() {
       inside(host).broadcastLobby();
     },
-    /** 철수가 새로고침한다. `keep`은 탭에 남긴 것(`nothing`: 시작할 때 들은 값을 남기지 못했다) */
+    /** 철수가 새로고침한다. `keep`은 탭에 남긴 것(`nothing`: 시작할 때 들은 값을 남기지 못했다). 이어 가거나 멈출 때까지 */
     async reload(keep: "facts" | "nothing") {
       const { token, secret } = a;
       const startFacts = keep === "facts" ? a.keptStart : undefined;
@@ -184,10 +184,12 @@ export async function openRoom(
         sit(`a-reloaded-${++reloads}`, {
           token,
           secret,
+          // 남기지 못한 열쇠는 새로고침한 뒤 다시 만들어지지 않는다
+          testRandom: random.guest(0).child(`reloaded${reloads}`),
           ...(startFacts !== undefined ? { startFacts } : {}),
         }),
       );
-      await until(() => a.match !== null);
+      await until(() => a.match !== null || a.fair?.device.sealed === true);
     },
     /** 게임을 끝낸다(한 판 더를 할 수 있다) */
     async end() {

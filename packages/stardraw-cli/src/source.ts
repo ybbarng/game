@@ -8,6 +8,7 @@ import {
   findGitHubLedger,
   GENESIS_ANCHOR_PATH,
   genesisHash,
+  MalformedLedgerFile,
   type PublicLedger,
   parseGenesisAnchorFile,
   recordHash,
@@ -90,6 +91,8 @@ export async function resolveSource(
     repo: repo ?? STARDRAW_ANCHOR_REPO,
     fetch: fetchFn,
   }).catch((err: unknown) => {
+    // 읽을 수 없는 파일은 받지 못한 것과 끝 상태가 달라 종류를 그대로 둔다
+    if (err instanceof MalformedLedgerFile) throw err;
     throw new Error(
       `${err instanceof Error ? err.message : String(err)}. 서버에서 받으려면 --source server`,
     );

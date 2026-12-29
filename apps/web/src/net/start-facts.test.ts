@@ -67,6 +67,7 @@ it("시작할 때 들은 값에는 정해 둔 칸만 남긴다", () => {
       unheard: false,
       problem: null,
       mySeat: 1,
+      hostLink: "host",
     },
   );
   expect(facts).toEqual({
@@ -75,8 +76,42 @@ it("시작할 때 들은 값에는 정해 둔 칸만 남긴다", () => {
     fair: { group: "r255" },
     seats: [{ seat: 0, name: "방장", kind: "host" }],
     mySeat: 1,
+    hostLink: "host",
     commitments: [{ seat: 0, hash: "ab" }],
   });
+});
+
+it("새로 들어온 참가자는 방장이 이미 시작한 방이라고 해도 시작을 알린 연결을 적는다", async () => {
+  const room = await openRoom({
+    before: (lobby) => ({ ...lobby, started: true }),
+  });
+  await room.start();
+  expect(room.a.startFacts?.hostLink).toBe("host");
+});
+
+it("시작을 직접 들은 참가자만 그때의 방장 연결을 적는다", async () => {
+  const room = await openRoom();
+  const { token, secret, transport } = await room.join("b", "영희");
+  transport.leave();
+  // 시작하기 전에 새로고침했다
+  const early = room.sit("b-reloaded", {
+    name: "영희",
+    token,
+    secret,
+    startFacts: null,
+    testRandom: random.guest(1),
+  });
+  await until(() => early.seat !== null);
+  await room.start();
+  await room.reload("facts");
+  const kept = room.a.startFacts?.hostLink;
+  await room.reload("nothing");
+  expect(room.a.startFacts?.gameNo).toBe(1);
+  expect([
+    early.startFacts?.hostLink,
+    kept,
+    room.a.startFacts?.hostLink,
+  ]).toEqual(["host", "host", undefined]);
 });
 
 it("내 약속이 참가자 자리에 한 번만 적혀 있을 때만 그 자리를 내 자리로 본다", () => {

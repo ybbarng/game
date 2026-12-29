@@ -92,14 +92,44 @@ export function roundLines(
   return lines;
 }
 
+/** 결과 줄. 주의가 있으면 어느 갈래에서도 모든 확인을 통과했다고 하지 않는다 */
+export function resultText({
+  failed,
+  compare,
+  ticketFailed,
+  warned,
+}: {
+  failed: boolean;
+  compare: "differs" | "unread" | null;
+  ticketFailed: boolean;
+  warned: number;
+}): string {
+  if (failed) return "규칙에 어긋나는 곳이 있습니다";
+  if (compare === "differs") return "두 원천의 장부가 다릅니다";
+  const but =
+    warned > 0
+      ? `장부에 실패한 항목은 없고 주의할 것이 ${warned}개 있지만`
+      : "장부는 모든 확인을 통과했지만";
+  if (ticketFailed)
+    return `${but}, 확인하려던 예측서를 장부에서 찾지 못했습니다`;
+  if (compare === "unread")
+    return `이 ${but}, 다른 원천을 받지 못해 대조하지 못했습니다`;
+  return warned > 0
+    ? `실패한 항목은 없지만 주의할 것이 ${warned}개 있습니다`
+    : "모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)";
+}
+
 export function ledgerReport(
   base: string,
   result: CheckResult & { ledger: PublicLedger },
   findings: { query: string; finding: TicketFinding }[] = [],
   /** 원천에 대한 줄(아직 앵커에 오르지 않은 회차, 두 원천 대조) */
   notes: string[] = [],
+  /** 두 원천 대조가 어긋났거나(differs) 다른 원천을 받지 못했을 때(unread) */
+  compare: "differs" | "unread" | null = null,
 ): string {
   const failed = result.items.some((i) => i.status === "fail");
+  const warns = result.items.filter((i) => i.status === "warn");
   const ticketFailed = findings.some(
     ({ finding }) => !finding.found || !finding.included,
   );
@@ -140,14 +170,9 @@ export function ledgerReport(
   out.push("");
   if (!result.stopped) out.push(`장부 끝 해시 ${result.head}`);
   out.push(
-    failed
-      ? "결과: 규칙에 어긋나는 곳이 있습니다"
-      : ticketFailed
-        ? "결과: 장부는 모든 확인을 통과했지만, 확인하려던 예측서를 장부에서 찾지 못했습니다"
-        : "결과: 모든 확인을 통과했습니다(건너뜀은 확인할 수단이 없거나, 받지 못했거나, 표본 밖인 것)",
+    `결과: ${resultText({ failed, compare, ticketFailed, warned: warns.length })}`,
   );
-  // 주의(예: 무효 회차)는 통과를 바꾸지 않지만 결과 줄에 묻히지 않게 한 번 더 적는다
-  const warns = result.items.filter((i) => i.status === "warn");
+  // 주의(예: 무효 회차)는 끝 상태를 바꾸지 않지만 결과 줄에 묻히지 않게 한 번 더 적는다
   for (const w of warns)
     out.push(`주의: ${w.label}${w.detail ? ` — ${w.detail}` : ""}`);
   return out.join("\n");

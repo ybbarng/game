@@ -168,7 +168,11 @@ type FairNote = Pick<
   | "foundBefore"
   | "lastTold"
   | "unplayed"
-> & { pass?: PassNote };
+> & {
+  pass?: PassNote;
+  /** `unsaved`는 앞서 잃은 것이고, 큰 칸은 지금 것까지 모두 남겼다 */
+  current?: true;
+};
 
 /** `FairNote` 칸의 크기. 늘 이만큼 채운다 */
 const NOTE_LENGTH = 1500;
@@ -289,8 +293,14 @@ export function fairStoreFor(room: string): {
       if (!noted()) return saved;
       const note = read<FairNote>(noteKey) ?? { unsaved: true, noteLost: true };
       if (!saved && Object.keys(note).length === 0) return null;
-      const { pass, ...rest } = fullReasons(note);
-      const all = { ...(saved ?? { snapshots: {}, sent: [] }), ...rest };
+      const { pass, current, ...rest } = fullReasons(note);
+      const { lostUpTo, ...moves } = saved ?? { snapshots: {}, sent: [] };
+      const all: FairSaved = {
+        ...moves,
+        // 그 뒤에 또 남기지 못했으면 어느 판까지인지 모른다
+        ...(current && lostUpTo !== undefined ? { lostUpTo } : {}),
+        ...rest,
+      };
       if (!passNoted()) return all;
       const snapshots = withPassNote(all.snapshots, pass, {
         unsaved: rest.unsaved === true,
@@ -333,8 +343,10 @@ export function fairStoreFor(room: string): {
       // 넘긴 카드가 바뀌었으면 큰 칸을 고치기 전에 먼저 적는다
       if (pass && JSON.stringify(before) !== JSON.stringify(pass))
         putNote(partly);
-      const whole = putMoves(moves) && !unsaved;
-      const kept = putNote(whole ? note : partly);
+      const whole = putMoves(moves);
+      const kept = putNote(
+        !whole ? partly : unsaved ? { ...partly, current: true } : note,
+      );
       if (!kept && (foundIncident || foundBefore || lastTold)) putMoves(saved);
     },
     clear() {

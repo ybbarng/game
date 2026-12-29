@@ -150,6 +150,8 @@ it("다시 고른 카드를 남기지 못한 채 새로고침해도, 방장을 �
     ).match.rawState().round;
   await room.host.start();
   await until(() => picker.match?.current().decision?.kind === "pass");
+  // 섞기 증명까지는 남긴 뒤다
+  await settleDevices(room.host, room.guests);
   const { hand } = picker.match.current();
   const pass = (cards: typeof hand) => ({ type: "pass" as const, cards });
 

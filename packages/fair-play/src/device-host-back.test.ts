@@ -12,6 +12,7 @@ import {
 } from "./device-host-back-fixture";
 import { IDS, isChain, SPLIT } from "./device-split-fixture";
 import { UNDONE_DIFFERS } from "./key-release";
+import type { PartySnapshot } from "./protocol";
 
 const twoOrThree = [[[0, 1]], [[0, 1, 2]]] as const;
 
@@ -97,6 +98,49 @@ describe("돌아온 방장이 판을 새로 섞으면", () => {
     guest?.reveal(1, [1], "play");
     await settle();
     expect(devices[2]?.missingKeys(1, 1)).toEqual([1]);
+  });
+});
+
+describe("새로고침한 참가자가 다른 참가자가 이은 것과 다른 방장의 덱을 들으면", () => {
+  it.each<{
+    what: string;
+    now: string;
+    keep?: (saved: PartySnapshot) => PartySnapshot;
+    reason: string;
+  }>([
+    {
+      what: "방장도 새로고침했으면 이름 없이 멈춘다",
+      now: "h2",
+      reason: UNDONE_DIFFERS,
+    },
+    {
+      what: "방장 연결이 그대로면 덱이 다르다고 알린다",
+      now: "h1",
+      reason: SPLIT,
+    },
+    {
+      what: "방장 연결을 적지 않던 화면이 남긴 판이면 이름 없이 멈춘다",
+      now: "h2",
+      keep: ({ link: _, ...saved }) => saved,
+      reason: UNDONE_DIFFERS,
+    },
+    {
+      what: "그런 판이면 방장 연결이 그대로여도 이름 없이 멈춘다",
+      now: "h1",
+      keep: ({ link: _, ...saved }) => saved,
+      reason: UNDONE_DIFFERS,
+    },
+  ])("$what", async ({ now, keep, reason }) => {
+    const { found, link, guestReturns } = await dealt(IDS);
+    link.now = now;
+    await guestReturns(2, {
+      ...(keep ? { keep } : {}),
+      heard: (chain, from) =>
+        from === 0 && chain.stage === "shuffle"
+          ? { ...chain, deck: [...chain.deck].reverse() }
+          : chain,
+    });
+    expect(found[0]).toEqual([2, reason, null]);
   });
 });
 

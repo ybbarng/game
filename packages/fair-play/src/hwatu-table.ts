@@ -1445,8 +1445,8 @@ export class HwatuGuestSeat<
       onSnapshot: (view: View, events: Event[], late?: LateView<View>) => void;
       onVerify: (round: number, log: HwatuLogged<Action>[]) => void;
       restore?: Record<number, PartySnapshot>;
-      /** 새로고침 전에 탭에 다 남기지 못했다 */
-      saveLost?: boolean;
+      /** 새로고침 전에 탭에 다 남기지 못한 마지막 판(`FairDeviceOptions.lostUpTo`) */
+      lostUpTo?: number;
       /** 새로고침 전에 방장에게 들은 것(`keptHeard`) */
       heard?: KeptHeard;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
@@ -1485,7 +1485,7 @@ export class HwatuGuestSeat<
       clock: options.clock ?? realClock,
       sealed: options.sealed ?? false,
       hostLink: options.hostLink,
-      saveLost: options.saveLost,
+      lostUpTo: options.lostUpTo,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });

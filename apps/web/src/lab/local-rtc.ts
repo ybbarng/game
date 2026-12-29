@@ -8,10 +8,17 @@ import { randomId, type Transport } from "@/net/transport";
 type Wire =
   | { kind: "hello"; from: string; reply: boolean }
   | { kind: "bye"; from: string }
-  | { kind: "offer" | "answer"; from: string; to: string; sdp: string };
+  | { kind: "offer" | "answer"; from: string; to: string; sdp: string }
+  | { kind: "again"; from: string; to: string };
 
 /** 연결 정보를 모두 모을 때까지 기다리는 상한(같은 기기라 보통 수십 ms) */
 const GATHER_MS = 3000;
+
+/**
+ * 한 상대에게 답을 만들다 이만큼 실패하면 그만두고 오류를 낸다. 그 전까지는 새 연결로 다시 열어 달라고 한다. Chrome 159에서
+ * 막 연 탭의 첫 답이 「Fingerprint provided but no identity available」로 실패한 적이 있다(2026-12-29 CI, 까닭은 모름)
+ */
+const MAX_FAILURES = 3;
 
 async function gathered(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === "complete") return;
@@ -35,6 +42,7 @@ export function joinLocalRtc(roomId: string): LocalRtc {
   const bus = new BroadcastChannel(`lab-rtc-${roomId}`);
   const pcs = new Map<string, RTCPeerConnection>();
   const channels = new Map<string, RTCDataChannel>();
+  const failures = new Map<string, number>();
   const onMessage: ((message: unknown, from: string) => void)[] = [];
   const onJoin: ((peerId: string) => void)[] = [];
   const onLeave: ((peerId: string) => void)[] = [];
@@ -74,41 +82,59 @@ export function joinLocalRtc(roomId: string): LocalRtc {
     return pc;
   };
 
+  const offer = async (peerId: string) => {
+    drop(peerId);
+    const pc = connection(peerId);
+    await pc.setLocalDescription(await pc.createOffer());
+    await gathered(pc);
+    post({
+      kind: "offer",
+      from: selfId,
+      to: peerId,
+      sdp: pc.localDescription?.sdp ?? "",
+    });
+  };
+
+  const answer = async (peerId: string, sdp: string) => {
+    drop(peerId);
+    const pc = connection(peerId);
+    try {
+      await pc.setRemoteDescription({ type: "offer", sdp });
+      await pc.setLocalDescription(await pc.createAnswer());
+    } catch (error) {
+      // 그사이 새 연결로 바뀌었거나 상대가 나갔으면 이 연결의 실패는 상관없다
+      if (pcs.get(peerId) !== pc) return;
+      drop(peerId);
+      const failed = (failures.get(peerId) ?? 0) + 1;
+      failures.set(peerId, failed);
+      if (failed >= MAX_FAILURES) throw error;
+      post({ kind: "again", from: selfId, to: peerId });
+      return;
+    }
+    await gathered(pc);
+    post({
+      kind: "answer",
+      from: selfId,
+      to: peerId,
+      sdp: pc.localDescription?.sdp ?? "",
+    });
+  };
+
   bus.onmessage = async (event: MessageEvent<Wire>) => {
     const wire = event.data;
     if (wire.from === selfId) return;
     if (wire.kind === "hello") {
       if (!wire.reply) post({ kind: "hello", from: selfId, reply: true });
-      if (pcs.has(wire.from) || selfId > wire.from) return;
-      const pc = connection(wire.from);
-      await pc.setLocalDescription(await pc.createOffer());
-      await gathered(pc);
-      post({
-        kind: "offer",
-        from: selfId,
-        to: wire.from,
-        sdp: pc.localDescription?.sdp ?? "",
-      });
+      if (!pcs.has(wire.from) && selfId < wire.from) await offer(wire.from);
     } else if (wire.kind === "bye") {
       drop(wire.from);
     } else if (wire.to === selfId) {
-      if (wire.kind === "offer") {
-        if (pcs.has(wire.from)) drop(wire.from);
-        const pc = connection(wire.from);
-        await pc.setRemoteDescription({ type: "offer", sdp: wire.sdp });
-        await pc.setLocalDescription(await pc.createAnswer());
-        await gathered(pc);
-        post({
-          kind: "answer",
-          from: selfId,
-          to: wire.from,
-          sdp: pc.localDescription?.sdp ?? "",
-        });
-      } else {
+      if (wire.kind === "offer") await answer(wire.from, wire.sdp);
+      else if (wire.kind === "again") await offer(wire.from);
+      else
         await pcs
           .get(wire.from)
           ?.setRemoteDescription({ type: "answer", sdp: wire.sdp });
-      }
     }
   };
   setTimeout(() => post({ kind: "hello", from: selfId, reply: false }), 0);

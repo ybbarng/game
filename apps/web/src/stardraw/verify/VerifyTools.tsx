@@ -198,14 +198,27 @@ export function LedgerCheck() {
   const count = (status: CheckStatus) =>
     result?.items.filter((i) => i.status === status).length ?? 0;
   const failed = count("fail") > 0;
-  const warned = count("warn") > 0;
+  const warned = count("warn");
   const skipped = count("skip");
   const headline = failed ? (
     "규칙에 어긋나는 곳이 있습니다"
-  ) : skipped > 0 && !warned ? (
+  ) : warned + skipped > 0 ? (
     <>
-      확인한 항목은 모두 통과했습니다{NAME_DOT}
-      <span className="whitespace-nowrap">건너뜀 {skipped}</span>
+      {warned > 0
+        ? "실패한 항목은 없습니다"
+        : "확인한 항목은 모두 통과했습니다"}
+      {warned > 0 && (
+        <>
+          {NAME_DOT}
+          <span className="whitespace-nowrap">주의 {warned}</span>
+        </>
+      )}
+      {skipped > 0 && (
+        <>
+          {NAME_DOT}
+          <span className="whitespace-nowrap">건너뜀 {skipped}</span>
+        </>
+      )}
     </>
   ) : (
     "모든 확인을 통과했습니다"
@@ -242,7 +255,13 @@ export function LedgerCheck() {
         >
           <p
             data-check-headline
-            className={failed ? "text-rose-300" : "text-emerald-300"}
+            className={
+              failed
+                ? "text-rose-300"
+                : warned > 0
+                  ? "text-amber-300"
+                  : "text-emerald-300"
+            }
           >
             {headline}
           </p>

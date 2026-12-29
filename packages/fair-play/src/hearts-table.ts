@@ -893,8 +893,8 @@ export class HeartsGuestSeat {
       ) => void;
       onVerify: (deal: number, log: HeartsLogged[]) => void;
       restore?: Record<number, PartySnapshot>;
-      /** 새로고침 전에 탭에 다 남기지 못했다 */
-      saveLost?: boolean;
+      /** 새로고침 전에 탭에 다 남기지 못한 마지막 판(`FairDeviceOptions.lostUpTo`) */
+      lostUpTo?: number;
       /** 새로고침 전에 방장에게 들은 것(`keptHeard`) */
       heard?: KeptHeard;
       /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
@@ -931,7 +931,7 @@ export class HeartsGuestSeat {
       clock: options.clock ?? realClock,
       sealed: options.sealed ?? false,
       hostLink: options.hostLink,
-      saveLost: options.saveLost,
+      lostUpTo: options.lostUpTo,
       ...(options.restore ? { restore: options.restore } : {}),
       ...(options.testRandom ? { testRandom: options.testRandom } : {}),
     });
@@ -1022,7 +1022,7 @@ export class HeartsGuestSeat {
       dealtToMe: (slot) => owners[slot] === this.seat,
       to,
       notes,
-      saveLost: this.options.saveLost ?? false,
+      saveLost: this.device.mayHaveForgotten(deal),
     });
     // 판이 끝나 모두 열린 화면이면 건넬 것이 없을 뿐이다
     const unopened = told.some((slot) => slot !== null);
@@ -1114,6 +1114,9 @@ export class HeartsGuestSeat {
         if (slot === null) return null;
         slots.push(slot);
       }
+      // 이 판에서 이미 건넨 카드는 바꿀 수 없다. 처음 건넨 그대로 다시 보낸다.
+      const { given } = this.device.passNotes(this.coordinator.deal);
+      if (given) return { ...action, cards: given.map(tokenOf) };
       this.device.notePicked(this.coordinator.deal, slots);
       return { ...action, cards: slots.map(tokenOf) };
     }

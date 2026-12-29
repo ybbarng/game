@@ -3,6 +3,7 @@ import { type FairLogged, UNDONE_DIFFERS } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
 import { joinUnchecked } from "./audit-text";
+import { CONTINUE, chosenIn, kindOf } from "./chosen-together";
 import { judgeUnopened, type UnopenedRound } from "./end-verdict";
 import {
   REJECTION_UNREAD,
@@ -64,6 +65,11 @@ export interface FairReplayGame {
     action: unknown,
     cards: ReadonlyMap<number, unknown>,
   ): boolean;
+  /**
+   * 함께 고르는 때에 이 자리가 고를 수 있는 것 아무거나. 화면에는 남이 골랐다는 것만 보이고 그것이 기록에 없을 때 넣는다.
+   * 「다음 판」뿐인 게임은 두지 않는다
+   */
+  anyChoice?(state: unknown, seat: number): unknown;
   /** 방장 시계가 남긴 기록(응답 창 시간 끝)인가. 누가 둔 수가 아니라 컴퓨터 자리 확인에서 뺀다 */
   byClock?(action: unknown): boolean;
   /** 기록 속 내 행동을 내가 보낸 모양으로(방장이 실은 쓴 시간을 뗀다) */
@@ -118,6 +124,10 @@ export const STANDING_KEYS: Readonly<Record<string, readonly string[]>> = {
 /** 기록 속 내 행동이 보낸 것과 다를 때. 결과를 기다리는 행동이 있으면 답을 받고 다시 본다(`GuestRoom.verdictOf`) */
 export const SENT_MISMATCH = "기록 속 내 행동이 내가 보낸 것과 달라요.";
 
+/** 다시 이어진 방장이 이미 본 자리에서 전과 다른 화면을 보냈는데, 끝난 기록으로 가릴 수 없다 */
+export const SCREENS_DIFFER =
+  "방장과 다시 이어진 뒤의 화면이 앞서 본 화면과 달라, 이 게임을 확인하지 못했어요.";
+
 /** 그만둔 게임 끝 화면의 쌓인 값이 확인한 판까지와 다를 때 */
 export const STANDING_MISMATCH =
   "그만둔 게임 끝 화면의 점수가 확인한 판까지의 점수와 달라요.";
@@ -169,6 +179,10 @@ export interface FairVerifyInput {
    * 다르면 자리 없이 실패로 둔다
    */
   kept?: { screens: number; moves: number };
+  /** 이 게임을 하다가 방장과 다시 이어진 적이 있다(이 기기가 스스로 안 것) */
+  relinked?: boolean;
+  /** 마지막으로 다시 이어지기 전에 받은 화면 수(`RemoteMatch.beforeLink`) */
+  beforeLink?: number;
   /** 방장이 거절한 내 행동. 게임 끝 검증에서만 본다 */
   rejections?: readonly Rejection[];
   /** 게임 중 검증: 기록 뒤에 보낸 내 행동이 더 있을 수 있다 */
@@ -379,16 +393,13 @@ function cardsOf(
   return deals.get(state.roundNumber ?? 1)?.cards ?? new Map();
 }
 
-/** 「다음 판」 누르기(판이 여럿인 카드 게임이 모두 같다). 누른 자리는 화투 셋의 화면에만 보인다(마이티·하트에는 없다) */
-const CONTINUE = { type: "continue" } as const;
-
 /** 끝내기(`endsWithRetire`). 누가 골랐든 방장 자리(0)로 기록에 든다(`LocalMatch.end`) */
 const RETIRE = { seat: 0, action: { type: "retire" } } as const;
 
 /** 화면(JSON)에서 「다음 판」을 누른 자리마다 true. 그 표시가 없는 화면이면 빈 배열 */
-function pressedIn(view: string): boolean[] {
-  const shown = JSON.parse(view) as { continued?: unknown } | null;
-  return Array.isArray(shown?.continued) ? shown.continued : [];
+function pressedIn(view: string): readonly boolean[] {
+  const shown = chosenIn(view);
+  return shown?.kind === "continue" ? shown.seats : [];
 }
 
 /**
@@ -415,6 +426,82 @@ function endsRoundAs(
       JSON.stringify(game.viewOf(checked.states.at(-1), seat)) === view
     );
   });
+}
+
+/**
+ * 다시 이어진 방장에게서 온 화면이, 여럿이 함께 고르는 때(`kindOf`)에 먼저 고른 사람만 다른 화면인가. 이 기기가 진짜 카드로
+ * 다시 계산한 그때의 처음에, 화면에 보이는 사람의 것만 이어 글자까지 같을 때만 그렇다. 모두 고르기 전에 게임을 그만둬, 화면에
+ * 보이는 사람의 것이 기록에 없어도 된다. 내 자리에는 내가 보낸 것만 넣어 본다(다 남기지 못했으면 기록에 든 것도). 그러면
+ * 기록에서 그때의 처음 자리, 아니면 null
+ */
+function chosenInOtherOrder(
+  input: FairVerifyInput,
+  states: readonly { roundNumber: number }[],
+  view: string,
+): number | null {
+  const { game, rules, seed, seat, log, deals, seen } = input;
+  const round = roundOfView(view);
+  const now = chosenIn(view);
+  const kind = now?.kind ?? "continue";
+  const start = states.findIndex(
+    (state, at) =>
+      state.roundNumber === round && kindOf(log[at]?.action) === kind,
+  );
+  if (round === null || start < 0) return null;
+  const before = log
+    .slice(0, start)
+    .filter((e) => e.seat === seat && !game.byClock?.(e.action)).length;
+  const recorded = (s: number): unknown =>
+    log.slice(start).find((e) => e.seat === s && kindOf(e.action) === kind)
+      ?.action ??
+    (kind === "continue" ? CONTINUE : game.anyChoice?.(states[start], s));
+  const mine = [...new Set(input.sent.slice(before))]
+    .map((action): unknown => JSON.parse(action))
+    .filter((action) => kindOf(action) === kind);
+  if (input.unsavedAfter !== undefined) mine.push(recorded(seat));
+  // 고른 자리가 보이지 않는 게임의 화면은 내가 골랐는지에만 달려 있다.
+  const chosen = now
+    ? [now.seats.flatMap((on, s) => (on ? [s] : []))]
+    : [[], [seat]];
+  const same = chosen
+    .flatMap((seats) =>
+      (seats.includes(seat) ? mine : [undefined]).map((own) =>
+        seats.map((s) => ({
+          seat: s,
+          action: s === seat ? own : recorded(s),
+        })),
+      ),
+    )
+    .some((more) => {
+      if (more.some(({ action }) => action === undefined)) return false;
+      const until = [...log.slice(0, start), ...(more as FairLogged[])];
+      const checked = game.check(rules, seed, until, deals, seen);
+      return (
+        checked.ok &&
+        JSON.stringify(game.viewOf(checked.states.at(-1), seat)) === view
+      );
+    });
+  return same ? start : null;
+}
+
+/**
+ * 보낸 행동에서, 방장이 돌아간 뒤(`from`번째부터) 함께 고르는 때에 잇달아 다시 고른 것을 뺀 것. 기록(`mine`)에 있는 만큼은
+ * 남기고, 다르게 골랐으면 기록에 든 쪽을 남긴다. 그 밖의 행동은 건드리지 않는다
+ */
+function withoutChosenAgain(
+  mine: readonly string[],
+  sent: readonly string[],
+  from: number,
+): string[] {
+  const kinds = sent.map((action) => kindOf(JSON.parse(action)));
+  const kept: string[] = [];
+  for (const [i, action] of sent.entries()) {
+    const again = i > from && kinds[i] !== null && kinds[i - 1] === kinds[i];
+    const at = kept.length;
+    if (!again || mine[at] === action) kept.push(action);
+    else if (mine[at - 1] === action) kept[at - 1] = action;
+  }
+  return kept;
 }
 
 function idle(): Promise<void> {
@@ -568,12 +655,18 @@ export async function verifyFairLog(
     (input.inFlight || sent.length - kept.length <= 1) && asSent(kept, sent);
   // 되살린 마지막 행동이 거절된 것을 남기지 못했을 수 있어, 그 행동을 뺀 것과도 견준다
   const unrefused = sent.filter((_, i) => i + 1 !== unsavedAfter);
-  if (
-    !asSent(mine, sent) &&
-    !withoutUnsaved(mine, unsavedAfter).some(
+  /** 다시 이어진 뒤의 것에서 함께 고르는 때에 고른 차례만 다르다 */
+  const wentBack = input.relinked === true && input.kept !== undefined;
+  const asRecorded =
+    asSent(mine, sent) ||
+    withoutUnsaved(mine, unsavedAfter).some(
       (kept) => forgot(kept, sent) || forgot(kept, unrefused),
-    )
-  ) {
+    );
+  let reordered =
+    !asRecorded &&
+    wentBack &&
+    asSent(mine, withoutChosenAgain(mine, sent, keptMoves));
+  if (!asRecorded && !reordered) {
     const differs = mine.findIndex((action, i) => action !== sent[i]);
     const at = differs < 0 ? Math.min(mine.length, sent.length) : differs;
     // 다 남기지 못했으면 그 뒤로는 몇 번째 행동인지 알 수 없다.
@@ -633,12 +726,26 @@ export async function verifyFairLog(
             endsRoundAs(input, replayed.at(-1) ?? "null", view, asked)));
     }
     const round = roundOfView(view);
-    if (!beyond || (numbered && !(isRound(round) && round > complete)))
+    if (!beyond || (numbered && !(isRound(round) && round > complete))) {
+      const at =
+        (wentBack && i >= keptScreens) ||
+        (input.relinked && i < (input.beforeLink ?? 0))
+          ? chosenInOtherOrder(input, states, view)
+          : null;
+      if (at !== null) {
+        reordered = true;
+        beyond = false;
+        // 새 판의 화면도 처음부터 다시 온다
+        cursor = at;
+        where[i] = at;
+        continue;
+      }
       return {
         ok: false,
         seat: i < keptScreens ? 0 : null,
         reason: `게임 중 받은 ${i + 1}번째 화면이 진짜 카드로 다시 계산한 것과 달라요.`,
       };
+    }
     // 다음 판을 끝까지 치기 전에는 쌓인 값(점수·순위)이 확인한 판까지 그대로다. 처음부터 지켜본 판만 견준다(위 끝 화면과 같다).
     if (
       !input.inFlight &&
@@ -676,7 +783,11 @@ export async function verifyFairLog(
     if (!verdict.ok) return verdict;
     unchecked = joinUnchecked(unchecked, verdict.unchecked);
   }
-  unchecked = joinUnchecked(unchecked, checked.unchecked);
+  unchecked = joinUnchecked(
+    unchecked,
+    checked.unchecked,
+    reordered ? SCREENS_DIFFER : null,
+  );
 
   if (!input.inFlight) {
     const { rejections = [] } = input;
