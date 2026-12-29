@@ -199,6 +199,19 @@ describe("비교", () => {
     expect(missing.code).toBe(1);
   });
 
+  it("목록에 비교할 파일이 하나도 없으면 통과가 아니다", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "stardraw-out-"));
+    writeFileSync(join(dir, "omok.html"), "<html>오목</html>");
+    execFileSync(process.execPath, [SCRIPT, dir], { stdio: "ignore" });
+    const lines: string[] = [];
+    const code = await main(
+      ["site", "--hashes", join(dir, "build-hashes.json")],
+      { print: (s) => lines.push(s), error: () => {}, progress: null },
+    );
+    expect(lines.join("\n")).toContain("비교할 파일이 하나도 없습니다");
+    expect(code).toBe(1);
+  });
+
   it("모양이 틀린 목록은 거절한다", () => {
     expect(() => parseBuildHashes('{"v":2}')).toThrow("판");
     expect(() =>

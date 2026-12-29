@@ -230,6 +230,8 @@ async function pendingRounds(
     });
     if (!res.ok) throw new Error(fetchFailure("head.json", res.status));
     const { rounds } = (await res.json()) as { rounds: number };
+    if (!Number.isSafeInteger(rounds) || rounds < 0)
+      throw new Error("head.json의 모양이 맞지 않습니다");
     return { server: rounds, source: have, from: have + 1, to: rounds };
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
@@ -261,10 +263,26 @@ async function compareSources(
     );
     label = otherSource.label;
     const other = await loadPublicLedger(otherSource.base, otherSource.fetch);
+    let [server, anchor] =
+      kind === "server" ? [other, ledger] : [ledger, other];
+    let differences = compareLedgers(server, anchor);
+    const short = () => server.records.length < anchor.records.length;
+    // 서버를 먼저 받았으면 그 뒤에 닫힌 회차가 앵커에 올랐을 수 있다. 서버의 장부를 다시 받아 끝까지 견준다
+    if (kind === "github" && short() && differences.length === 0) {
+      label = source.label;
+      server = await loadPublicLedger(source.base, source.fetch);
+      label = otherSource.label;
+      differences = compareLedgers(server, anchor);
+    }
+    // 회차는 서버가 닫은 뒤에 앵커에 오르니 서버가 더 짧을 수 없다
+    if (short())
+      differences.push(
+        `서버의 장부가 앵커 사본보다 짧습니다(서버 ${server.records.length}회차, 앵커 ${anchor.records.length}회차)`,
+      );
     return {
       other: label,
-      rounds: Math.min(ledger.records.length, other.records.length),
-      differences: compareLedgers(ledger, other),
+      rounds: Math.min(server.records.length, anchor.records.length),
+      differences,
     };
   } catch (err) {
     // 받기는 했는데 읽을 수 없는 파일은 어긋난 것이다
@@ -289,6 +307,10 @@ function sourceNotes(
   else if (pending && pending.to >= pending.from)
     out.push(
       `아직 앵커에 오르지 않은 회차: ${pending.from === pending.to ? pending.from : `${pending.from}~${pending.to}`}(서버는 ${pending.server}회차까지 닫음. 앵커는 회차가 닫힌 뒤 오르고, raw 주소는 약 5분 캐시됩니다)`,
+    );
+  else if (pending && pending.server < pending.source)
+    out.push(
+      `주의    서버의 장부가 앵커 사본보다 짧습니다(서버 ${pending.server}회차, 앵커 ${pending.source}회차)`,
     );
   else if (pending)
     out.push(`서버가 닫은 ${pending.server}회차까지 모두 앵커에 있습니다`);
@@ -349,10 +371,12 @@ async function runSite(
     (build.changed.length === 0 &&
       build.missing.length === 0 &&
       build.extra.length === 0);
+  // 제대로 만든 목록에는 비교할 파일이 늘 있다
+  const comparable = Object.keys(inScope(hashes.files)).length;
   // 목록에 있는 파일을 사이트가 없다고 답하면 어긋난 것이고, 받지 못했으면 비교하지 못한 것이다
   const siteDiffers =
     site !== undefined && site.changed.length + site.missing.length > 0;
-  const differs = !selfOk || !buildOk || siteDiffers;
+  const differs = !selfOk || comparable === 0 || !buildOk || siteDiffers;
   const unread = (site?.failed.length ?? 0) > 0;
   const ok = !differs && !unread;
   const code = differs ? 1 : unread ? 2 : 0;
@@ -366,6 +390,7 @@ async function runSite(
           env: hashes.env,
           digest: hashes.digest,
           files: Object.keys(hashes.files).length,
+          comparable,
           digestOk: selfOk,
           build,
           site,
@@ -392,6 +417,8 @@ async function runSite(
   out.push(
     `${selfOk ? "통과  " : "실패  "}  목록의 digest ${hashes.digest}${selfOk ? "" : " — 파일 목록으로 다시 계산한 값과 다릅니다"}`,
   );
+  if (comparable === 0)
+    out.push("실패    해시 목록에 비교할 파일이 하나도 없습니다");
   if (build) {
     out.push(
       `${buildOk ? "통과  " : "실패  "}  내 빌드(${cmd.build}): 같은 파일 ${build.same}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
