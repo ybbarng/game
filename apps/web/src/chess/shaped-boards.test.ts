@@ -47,7 +47,10 @@ const DECOY_FEN = "2nk3N/2ppp3/2ppp3/2q1R3/8/3K4/1B6/3N4 w - - 0 30";
 
 type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 
-/** 모양부터 짓는 판에서 고른 문제(bench `tactics-shaped.strength.ts`, docs/26 6절 「모양부터 짓는 판」). undermining-9는 지금 문제를 고친 판이지만 같은 조건으로 골랐다 */
+/**
+ * 모양부터 짓는 판에서 고른 문제(bench `tactics-shaped.strength.ts`, docs/26 6절 「모양부터 짓는 판」). undermining-9는 지금 문제를
+ * 고친 판이지만 같은 조건으로 골랐다
+ */
 const SHAPED_PUZZLES = [
   "undermining-9",
   "overload-10",
@@ -56,8 +59,6 @@ const SHAPED_PUZZLES = [
   "overload-13",
   "interference-1",
   "interference-9",
-  "interference-10",
-  "interference-11",
   "clearance-4",
   "clearance-6",
   "clearance-8",

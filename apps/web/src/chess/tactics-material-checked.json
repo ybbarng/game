@@ -458,12 +458,12 @@
       "problems": []
     },
     {
-      "id": "interference-10",
-      "fen": "2n4R/4k3/2P5/8/6q1/8/3R4/4K3 w - - 0 30",
-      "solution": "Rd7+",
-      "line": ["Kf6", "Rxc8", "some"],
+      "id": "interference-4",
+      "fen": "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
+      "solution": "Nf7+",
+      "line": ["Kh5", "Rxc7", "some"],
       "more": null,
-      "gain": 320,
+      "gain": 330,
       "problems": []
     },
     {
@@ -495,12 +495,12 @@
       "problems": []
     },
     {
-      "id": "interference-11",
-      "fen": "1n4R1/3k4/1P6/6P1/4pq2/8/8/2RK4 w - - 0 30",
-      "solution": "Rc7+",
-      "line": ["Ke6", "Rxb8", "some"],
-      "more": { "regain": ["Qxg5"] },
-      "gain": 220,
+      "id": "interference-8",
+      "fen": "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
+      "solution": "Nc3+",
+      "line": ["Kb2", "Kxe5", "some"],
+      "more": null,
+      "gain": 500,
       "problems": []
     },
     {
