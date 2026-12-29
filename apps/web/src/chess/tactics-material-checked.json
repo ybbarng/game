@@ -1,5 +1,5 @@
 {
-  "source": "e8bdfdcb9b663d2f",
+  "source": "1d9bfff20b598044",
   "cases": [
     {
       "id": "fork-1",
@@ -746,19 +746,19 @@
     },
     {
       "id": "decoy-3",
-      "fen": "1k6/p4q2/2R5/Kp6/2N5/3P4/8/8 w - - 0 30",
-      "solution": "Rc8+",
-      "line": ["Kxc8", "Nd6+"],
-      "more": { "others": [["Kb7", "#"]] },
+      "fen": "8/8/3Pq3/6KN/8/6R1/7k/7n w - - 0 30",
+      "solution": "Rg2+",
+      "line": ["Kxg2", "Nf4+"],
+      "more": { "others": [["Kh3", "#"]] },
       "gain": 400,
       "problems": []
     },
     {
       "id": "decoy-4",
-      "fen": "8/8/3Pq3/6KN/8/6R1/7k/7n w - - 0 30",
-      "solution": "Rg2+",
-      "line": ["Kxg2", "Nf4+"],
-      "more": { "others": [["Kh3", "#"]] },
+      "fen": "1k6/p4q2/2R5/Kp6/2N5/3P4/8/8 w - - 0 30",
+      "solution": "Rc8+",
+      "line": ["Kxc8", "Nd6+"],
+      "more": { "others": [["Kb7", "#"]] },
       "gain": 400,
       "problems": []
     },

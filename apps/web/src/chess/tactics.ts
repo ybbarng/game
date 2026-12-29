@@ -1570,7 +1570,7 @@ export function otherLures(
 
 /**
  * 다른 체크 뒤에도 백이 퀸을 잡을 수 있으면, 그때 백이 무엇을 내주게 되는지: 「백 룩(b5)이 그 퀸을 잡아도(Rxb7) 흑 킹(a8)이
- * 되잡아(Kxb7), 비숍·룩을 주고 퀸을 얻어요. 룩만 주는 정답보다 많이 내줘요」. 말하지 않으면 「이래도 퀸을 얻는데 왜 오답인가」가
+ * 되잡아(Kxb7), 정답보다 비숍을 하나 더 내줘요」. 말하지 않으면 「이래도 퀸을 얻는데 왜 오답인가」가
  * 남는다(2026-12-30 독자 점검). 잡을 수 없으면 빈 글
  */
 function lureCost(pos: Position, move: Move, check: Move, reply: Move) {
@@ -1588,8 +1588,13 @@ function lureCost(pos: Position, move: Move, check: Move, reply: Move) {
   // 정답보다 적거나 같게 내주면 이 말이 거짓이다
   if (gone.reduce((n, k) => n + PIECE_POINTS[k], 0) <= PIECE_POINTS[bait])
     return "";
-  const gave = kindsText(gone);
-  return ` 백 ${subj(named(next.board, take.from))} 그 퀸을 잡아도(${moveToSan(next, take)}) 흑 ${subj(named(taken.board, back.from))} 되잡아(${moveToSan(taken, back)}), 백은 ${obj(gave)} 주고 퀸을 얻어요. ${KIND_NAMES[bait]}만 주는 정답보다 많이 내줘요.`;
+  // 정답이 내주는 기물 말고 하나만 더 내주면 그것만 짚는다
+  const at = gone.indexOf(bait);
+  const more =
+    at >= 0
+      ? `정답보다 ${obj(KIND_NAMES[gone[1 - at] as Kind])} 하나 더 내줘요.`
+      : `백은 ${obj(kindsText(gone))} 주고 퀸을 얻어요. ${KIND_NAMES[bait]}만 주는 정답보다 많이 내줘요.`;
+  return ` 백 ${subj(named(next.board, take.from))} 그 퀸을 잡아도(${moveToSan(next, take)}) 흑 ${subj(named(taken.board, back.from))} 되잡아(${moveToSan(taken, back)}), ${more}`;
 }
 
 /** 끌어들이기: 다른 체크로는 왜 안 되는지(`otherLures`)를 체크마다 한 줄로. 주된 수순이 나이트로 킹·퀸을 함께 노릴 때만 말한다 */
