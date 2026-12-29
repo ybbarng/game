@@ -146,6 +146,7 @@ async function runLedger(
     // 폴더 원천이면 file:// 주소(가벼운 기록 대조)도 읽는 fetch. 그 밖의 주소는 io.fetch로 넘긴다
     fetch: source.fetch,
     powSample: cmd.powSample,
+    saved: source.kind === "folder",
     ...(!cmd.json && io.progress
       ? {
           onRound: io.progress("검사하는 중"),
@@ -207,7 +208,7 @@ async function runLedger(
         source.label,
         result,
         findings,
-        sourceNotes(pending, compared),
+        sourceNotes(source.kind, pending, compared),
         differs ? "differs" : unread ? "unread" : null,
       ),
     );
@@ -297,6 +298,7 @@ async function compareSources(
 }
 
 function sourceNotes(
+  kind: ResolvedSource["kind"],
   pending: Pending | null,
   compared: Compared | null,
 ): string[] {
@@ -305,11 +307,16 @@ function sourceNotes(
     out.push(
       `서버 head.json을 받지 못해 아직 앵커에 오르지 않은 회차를 세지 못했습니다(${pending.error})`,
     );
-  else if (pending && pending.to >= pending.from)
+  else if (pending && pending.to >= pending.from) {
+    const { from, to, server } = pending;
+    const rounds = from === to ? from : `${from}~${to}`;
+    const late = to - from + 1 > ANCHOR_LAG ? "주의    " : "";
     out.push(
-      `${pending.to - pending.from >= ANCHOR_LAG ? "주의    " : ""}아직 앵커에 오르지 않은 회차: ${pending.from === pending.to ? pending.from : `${pending.from}~${pending.to}`}(서버는 ${pending.server}회차까지 닫음. 앵커는 회차가 닫힌 뒤 오르고, raw 주소는 약 5분 캐시됩니다)`,
+      kind === "folder"
+        ? `받아 둔 폴더에 없는 회차: ${rounds}(서버는 ${server}회차까지 닫음)`
+        : `${late}아직 앵커에 오르지 않은 회차: ${rounds}(서버는 ${server}회차까지 닫음. 앵커는 회차가 닫힌 뒤 오르고, raw 주소는 약 5분 캐시됩니다)`,
     );
-  else if (pending && pending.server < pending.source)
+  } else if (pending && pending.server < pending.source)
     out.push(
       `주의    서버의 장부가 앵커 사본보다 짧습니다(서버 ${pending.server}회차, 앵커 ${pending.source}회차)`,
     );

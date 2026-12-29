@@ -17,6 +17,7 @@ import { type LightFile, makeLightFile } from "./light";
 import { makeNickname } from "./nickname";
 import { directorFingerprint, OP_VERSION, signAsSeal } from "./operations";
 import {
+  type AnchorsBeyond,
   BUNDLE_SIZES,
   bundleFilePath,
   checkItemsFrom,
@@ -44,6 +45,7 @@ import {
 } from "./record";
 import { closeRound, sealDigest, sortTickets } from "./round";
 import { roundTimes, type Schedule, type ScheduleEntry } from "./schedule";
+import { UNKNOWN } from "./seal-copy";
 import type { SoftPasskey } from "./signature";
 import { FakeTsa, registerKeys, signers, TEST_POW, ticketFor } from "./testing";
 import { type Ticket, ticketId } from "./ticket";
@@ -748,7 +750,7 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
     compared: number[],
     missing: number[],
     unreachable: number[],
-    beyond: number[] = [],
+    beyond: AnchorsBeyond = { rounds: [], saved: false },
   ) => {
     const report = await verifyLedger(SCHEDULE, [RECORD], [[]], [[]], {
       beaconVerifier: () => true,
@@ -763,17 +765,80 @@ describe("검사하지 않은 것은 통과로 보이지 않는다", () => {
     return [item?.status, item?.detail];
   };
 
-  it("앵커에 이 장부보다 뒤의 회차가 셋을 넘게 있으면 주의로 적는다", async () => {
-    // 장부를 받아 검사하는 사이에 닫힌 회차일 수 있다
-    expect(await anchorRounds([1, 2], [], [], [3, 4, 5])).toEqual([
-      "pass",
-      undefined,
-    ]);
-    expect(await anchorRounds([1, 2], [], [], [3, 4, 5, 6])).toEqual([
-      "warn",
-      "2개 가운데 2개 확인 / 앵커에는 있는데 이 장부에 없음: 3회차, 4회차, 5회차, 6회차",
-    ]);
-  });
+  it.each<
+    [string, number[], number[], AnchorsBeyond["rounds"], boolean, unknown[]]
+  >([
+    [
+      "세 회차까지는 검사하는 사이에 닫힌 것일 수 있어 통과에 적는다",
+      [1, 2],
+      [],
+      [3, 4, 5],
+      false,
+      [
+        "pass",
+        "2개 가운데 2개 확인 / 앵커에는 있는데 이 장부에 없음: 3회차, 4회차, 5회차",
+      ],
+    ],
+    [
+      "셋을 넘으면 주의다",
+      [1, 2],
+      [],
+      [3, 4, 5, 6],
+      false,
+      [
+        "warn",
+        "2개 가운데 2개 확인 / 앵커에는 있는데 이 장부에 없음: 3회차, 4회차, 5회차, 6회차",
+      ],
+    ],
+    [
+      "받아 둔 장부면 셋을 넘어도 통과에 적는다",
+      [1, 2],
+      [],
+      [3, 4, 5, 6],
+      true,
+      [
+        "pass",
+        "2개 가운데 2개 확인 / 앵커에는 있는데 이 장부에 없음: 3회차, 4회차, 5회차, 6회차",
+      ],
+    ],
+    [
+      "뒤 회차가 있으면 이 장부의 끝 회차가 없는 것은 중간에 빠진 것이다",
+      [1],
+      [2],
+      [3],
+      false,
+      [
+        "warn",
+        "2개 가운데 1개 확인 / 중간에 빠진 기록: 2회차 / 앵커에는 있는데 이 장부에 없음: 3회차",
+      ],
+    ],
+    [
+      "닫힌 회차가 없는 장부여도 셋을 넘으면 주의다",
+      [],
+      [],
+      [1, 2, 3, 4],
+      false,
+      [
+        "warn",
+        "닫힌 회차가 없습니다 / 앵커에는 있는데 이 장부에 없음: 1회차, 2회차, 3회차, 4회차",
+      ],
+    ],
+    [
+      "목록을 받지 못했으면 확인하지 못했다고 적는다",
+      [1, 2],
+      [],
+      UNKNOWN,
+      false,
+      ["pass", "2개 가운데 2개 확인 / 뒤 회차가 더 있는지 확인 못 함"],
+    ],
+  ])(
+    "앵커에만 있는 뒤 회차: %s",
+    async (_name, compared, missing, rounds, saved, expected) => {
+      expect(
+        await anchorRounds(compared, missing, [], { rounds, saved }),
+      ).toEqual(expected);
+    },
+  );
 
   it.each<[string, number[], number[], number[], string, string]>([
     ["닫힌 회차가 없으면", [], [], [], "skip", "닫힌 회차가 없습니다"],

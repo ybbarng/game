@@ -78,19 +78,27 @@ describe("앵커의 끝 회차와 장부의 끝 회차", () => {
               detail:
                 "146개 가운데 146개 확인 / 앵커에는 있는데 이 장부에 없음: 147회차, 148회차, 149회차, 150회차",
             }
-          : { status: "pass", detail: undefined },
+          : {
+              status: "pass",
+              detail:
+                "147개 가운데 147개 확인 / 앵커에는 있는데 이 장부에 없음: 148회차, 149회차, 150회차",
+            },
       );
     },
   );
 
-  it("앵커 폴더의 목록을 받지 못했으면 뒤의 회차가 있는지 말하지 않는다", async () => {
-    const repo = repoOf();
-    repo.answer = (path) =>
-      path.startsWith("/git/trees/")
-        ? new Response("", { status: 500 })
-        : undefined;
-    const { item } = await check(repo, ledgerWith(ROUNDS - 4).ledger);
-    expect(item("anchor")).toEqual({ status: "pass", detail: undefined });
+  it("다음 회차가 정식 단계면 main의 목록도 본다", async () => {
+    // 90회차에 실린 일정 변경으로 100회차부터 정식 단계다
+    const built = ledgerWith(ROUNDS, { 90: live(100) });
+    const { item } = await check(
+      repoOf(built),
+      ledgerWith(99, { 90: live(100) }).ledger,
+    );
+    expect(item("anchor")).toEqual({
+      status: "warn",
+      detail:
+        "99개 가운데 99개 확인 / 앵커에는 있는데 이 장부에 없음: 100회차, 101회차, 102회차, 103회차, 104회차 외 46개",
+    });
   });
 });
 
@@ -297,7 +305,10 @@ describe("지난 시점의 앵커 목록", () => {
         ? new Response("", { status: 500 })
         : undefined;
     const { item } = await check(repo);
-    expect(item("anchor")).toEqual({ status: "pass", detail: undefined });
+    expect(item("anchor")).toEqual({
+      status: "pass",
+      detail: "150개 가운데 150개 확인 / 뒤 회차가 더 있는지 확인 못 함",
+    });
     expect(item("anchor-past")).toEqual({
       status: "skip",
       detail:

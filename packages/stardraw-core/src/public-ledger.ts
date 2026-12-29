@@ -1,5 +1,6 @@
 import { obj, subj } from "@game/core/josa";
 import {
+  anchorBranch,
   anchorRound,
   earlySealPath,
   GENESIS_ANCHOR_BRANCH,
@@ -10,7 +11,7 @@ import {
   parseGenesisAnchorFile,
   rawFile,
 } from "./anchor";
-import { listedAnchorVerifier } from "./anchor-list";
+import { type AnchorList, listedAnchorVerifier } from "./anchor-list";
 import { ANCHOR_NOTICE_LABEL, anchorNotices } from "./anchor-notice";
 import { ANCHOR_PAST_LABEL, anchorPastItem } from "./anchor-past";
 import { breather } from "./breathe";
@@ -275,6 +276,8 @@ export interface PublicCheckOptions {
   onItem?: (name: string, done?: number, total?: number) => void;
   /** 이미 받아 둔 장부(`loadPublicLedger`). 주면 다시 받지 않는다 */
   ledger?: PublicLedger;
+  /** 전에 받아 둔 장부다(터미널 검사기의 폴더). 앵커에 뒤 회차가 많이 있어도 주의로 올리지 않는다 */
+  saved?: boolean;
   /** 무효 회차의 추첨 전 봉인 증거를 더 찾는 곳(터미널 검사기의 `--evidence` 폴더, docs/36 11-20) */
   earlySeals?: EarlySealSource;
   /** 무효 회차의 drand 값 받기(시험만 바꿔 끼운다. 기본은 drand 중계) */
@@ -574,38 +577,55 @@ function anchorGenesisState(
  */
 export const ANCHOR_LAG = 3;
 
+/** 앵커 저장소에는 있는데 이 장부에는 없는 뒤 회차 */
+export interface AnchorsBeyond {
+  /** 앵커 폴더 목록을 받지 못했으면 `UNKNOWN` */
+  rounds: readonly number[] | Unknown;
+  /** 전에 받아 둔 장부다. 그 뒤에 닫힌 회차가 많아도 정상이다 */
+  saved: boolean;
+}
+
 /**
  * 앵커의 기록 해시가 어긋나지 않았을 때의 상태: 하나도 견주지 못했으면 건너뜀, 일부만 견줬으면 통과에 나머지를 적는다.
  * 뒤 회차는 올라와 있는데 앞 회차가 없으면 빠진 것이라 주의로 올린다. 끝 회차가 `ANCHOR_LAG`보다 많이 없거나,
- * 이 장부에 없는 뒤 회차(`beyond`)가 앵커에 그보다 많이 있어도 주의다
+ * 이 장부에 없는 뒤 회차가 앵커에 그보다 많이 있어도 주의다
  */
 function anchorState(
   anchor: AnchorRounds | null,
-  beyond: readonly number[],
+  beyond: AnchorsBeyond,
 ): ItemState {
   if (!anchor) return skipped(NO_ANCHOR);
   const { compared, missing, unreachable } = anchor;
   const total = compared.length + missing.length + unreachable.length;
-  if (total === 0) return skipped("닫힌 회차가 없습니다");
-  if (missing.length === total)
-    return skipped("앵커 저장소에 이 장부의 기록이 아직 없습니다");
-  if (unreachable.length === total)
-    return skipped("앵커 저장소에서 기록을 받지 못했습니다");
-  const last = compared.at(-1) ?? 0;
-  const gaps = missing.filter((r) => r < last);
-  const tail = missing.filter((r) => r > last);
-  const ahead = beyond.length > ANCHOR_LAG ? beyond : [];
   const list = (label: string, rounds: readonly number[]) =>
     rounds.length > 0 ? [`${label}: ${roundList(rounds, "회차")}`] : [];
+  const after =
+    beyond.rounds === UNKNOWN
+      ? ["뒤 회차가 더 있는지 확인 못 함"]
+      : list("앵커에는 있는데 이 장부에 없음", beyond.rounds);
+  const ahead = beyond.rounds === UNKNOWN ? 0 : beyond.rounds.length;
+  const cut = ahead > ANCHOR_LAG && !beyond.saved;
+  if (total === 0) {
+    const detail = ["닫힌 회차가 없습니다", ...after].join(" / ");
+    return cut ? { status: "warn", detail } : skipped(detail);
+  }
+  if (missing.length === total && ahead === 0)
+    return skipped("앵커 저장소에 이 장부의 기록이 아직 없습니다");
+  if (unreachable.length === total && ahead === 0)
+    return skipped("앵커 저장소에서 기록을 받지 못했습니다");
+  // 이 장부보다 뒤의 회차가 올라와 있으면 없는 회차는 모두 중간에 빠진 것이다
+  const last = ahead > 0 ? Infinity : (compared.at(-1) ?? 0);
+  const gaps = missing.filter((r) => r < last);
+  const tail = missing.filter((r) => r > last);
   const rest = [
     ...list("중간에 빠진 기록", gaps),
     ...list("기록 없음", tail),
     ...list("받지 못함", unreachable),
-    ...list("앵커에는 있는데 이 장부에 없음", ahead),
+    ...after,
   ];
-  if (compared.length === 0) return skipped(rest.join(" / "));
+  const odd = gaps.length > 0 || tail.length > ANCHOR_LAG || cut;
+  if (compared.length === 0 && !odd) return skipped(rest.join(" / "));
   if (rest.length === 0) return { status: "pass" };
-  const odd = gaps.length > 0 || tail.length > ANCHOR_LAG || ahead.length > 0;
   return {
     status: odd ? "warn" : "pass",
     detail: [`${total}개 가운데 ${compared.length}개 확인`, ...rest].join(
@@ -642,14 +662,13 @@ function passDetail(id: LedgerItem, report: VerifyReport): string | null {
 }
 
 /**
- * 장부 검사의 결과를 항목별 통과·실패·건너뜀으로 묶는다. 보지 않은 것을 통과로 적지 않는다.
- * `beyond`는 앵커 저장소에는 있는데 이 장부에는 없는 뒤 회차(목록을 보지 못했으면 빈 배열)
+ * 장부 검사의 결과를 항목별 통과·실패·건너뜀으로 묶는다. 보지 않은 것을 통과로 적지 않는다
  */
 export function checkItemsFrom(
   report: VerifyReport,
   extra: CheckItem[],
   skips: Partial<Record<LedgerItem, string>>,
-  beyond: readonly number[] = [],
+  beyond: AnchorsBeyond = { rounds: UNKNOWN, saved: false },
 ): CheckItem[] {
   const { problems } = report;
   const items: CheckItem[] = [];
@@ -780,18 +799,31 @@ export async function checkPublicLedger(
     })();
     return fewCalls;
   };
-  /** 받은 앵커 폴더 목록에 있는 회차 */
-  const anchored = new Set<number>();
-  const listAnchors = async (branch: string) => {
-    if (!witness) return UNKNOWN;
-    await askFewCalls(witness);
-    const files = await witness.anchors(branch);
-    if (files !== UNKNOWN)
+  /** 브랜치마다 앵커 폴더의 지금 목록. 받지 못한 것도 기억해 다시 묻지 않는다 */
+  const anchorLists = new Map<string, Promise<AnchorList | Unknown>>();
+  const listAnchors = (branch: string) => {
+    const known =
+      anchorLists.get(branch) ??
+      (async () => {
+        if (!witness) return UNKNOWN;
+        await askFewCalls(witness);
+        return witness.anchors(branch);
+      })();
+    anchorLists.set(branch, known);
+    return known;
+  };
+  /** 앵커에는 있는데 이 장부에 없는 뒤 회차. 다음 회차가 오를 브랜치까지 본다 */
+  const anchorsBeyond = async (schedule: Schedule) => {
+    await listAnchors(anchorBranch(schedule, records.length + 1));
+    const rounds = new Set<number>();
+    for (const files of await Promise.all(anchorLists.values())) {
+      if (files === UNKNOWN) return UNKNOWN;
       for (const name of files.keys()) {
         const round = anchorRound(name);
-        if (round !== null) anchored.add(round);
+        if (round !== null && round > records.length) rounds.add(round);
       }
-    return files;
+    }
+    return [...rounds].sort((a, b) => a - b);
   };
 
   const report = await verifyLedger(genesis, records, tickets, registrations, {
@@ -820,6 +852,10 @@ export async function checkPublicLedger(
       : {}),
     ...(options.onRound ? { onRound: options.onRound } : {}),
   });
+  const beyond: AnchorsBeyond = {
+    rounds: report.stopped ? UNKNOWN : await anchorsBeyond(report.schedule),
+    saved: options.saved ?? false,
+  };
 
   // 봉인 파일: 마감 직후 공개한 봉인 값이 닫힌 회차 기록과 같은지
   const sealProblems: string[] = [];
@@ -956,14 +992,7 @@ export async function checkPublicLedger(
     registrations: registrations.reduce((n, r) => n + r.length, 0),
     powChecked: report.powChecked,
     items: withQualDetail(
-      checkItemsFrom(
-        report,
-        extra,
-        {},
-        [...anchored]
-          .filter((round) => round > records.length)
-          .sort((a, b) => a - b),
-      ),
+      checkItemsFrom(report, extra, {}, beyond),
       walked.qualification,
     ),
     problems: report.problems,
