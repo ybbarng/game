@@ -195,8 +195,9 @@ describe("장부 검사(받아 둔 실제 장부)", () => {
     expect((await listed("000001.txt")).out).toMatch(
       /통과 {4}앵커의 기록 해시/,
     );
+    // 1회차는 없는데 이 장부보다 뒤인 2회차가 있으니 끝이 늦은 것이 아니라 빠진 것이다
     expect((await listed("000002.txt")).out).toMatch(
-      /건너뜀 +앵커의 기록 해시/,
+      /주의 {4}앵커의 기록 해시\n +1개 가운데 0개 확인 \/ 중간에 빠진 기록: 1회차 \/ 앵커에는 있는데 이 장부에 없음: 2회차/,
     );
   });
 
@@ -541,18 +542,27 @@ describe("장부를 받을 곳(앵커 저장소 사본이 기본)", () => {
     expect(code).toBe(0);
   });
 
-  it("서버가 더 닫았으면 아직 앵커에 오르지 않은 회차로 보이고, 검사는 통과한다", async () => {
-    const { code, out } = await run(
-      [BASE],
-      fakeFetch(undefined, (f) => {
-        (f[`${BASE}/ledger/head.json`] as { rounds: number }).rounds = 3;
-      }),
-    );
-    expect(out).toContain(
-      "아직 앵커에 오르지 않은 회차: 2~3(서버는 3회차까지 닫음",
-    );
-    expect(code).toBe(0);
-  });
+  it.each([
+    [4, ""],
+    [5, "주의    "],
+  ])(
+    "서버가 %i회차까지 닫았으면 아직 앵커에 오르지 않은 회차로 보이고(셋을 넘으면 주의), 검사는 통과한다",
+    async (rounds, mark) => {
+      const { code, out } = await run(
+        [BASE],
+        fakeFetch(undefined, (f) => {
+          (f[`${BASE}/ledger/head.json`] as { rounds: number }).rounds = rounds;
+        }),
+      );
+      const line = out.split("\n").find((l) => l.includes("오르지 않은 회차"));
+      expect(line?.trim()).toMatch(
+        new RegExp(
+          `^${mark}아직 앵커에 오르지 않은 회차: 2~${rounds}\\(서버는 ${rounds}회차까지 닫음`,
+        ),
+      );
+      expect(code).toBe(0);
+    },
+  );
 
   it("서버에 닿지 못해도 앵커 저장소 사본만으로 검사한다", async () => {
     const { code, out } = await run(
@@ -713,6 +723,30 @@ describe("장부를 받을 곳(앵커 저장소 사본이 기본)", () => {
       expect(out).toContain(`공개 장부 검사 · ${root} (장부 ${ID})`);
       expect(out).toContain("결과: 모든 확인을 통과했습니다");
       expect(code).toBe(0);
+      // 받아 둔 뒤 회차가 많이 닫혀도 앵커가 밀린 것이 아니다
+      const old = await run(
+        [BASE, "--source", root],
+        fakeFetch(undefined, (f) => {
+          (f[`${BASE}/ledger/head.json`] as { rounds: number }).rounds = 9;
+          const tree = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((round) => ({
+            path: `00000${round}.txt`,
+            mode: "100644",
+            type: "blob",
+            sha: String(round).repeat(40),
+          }));
+          f[
+            `https://api.github.com/repos/ybbarng/stardraw-ledger/git/trees/${encodeURIComponent(`refs/heads/trial:ledgers/${ID}`)}`
+          ] = { truncated: false, tree };
+        }),
+      );
+      expect(old.out).toContain(
+        "받아 둔 폴더에 없는 회차: 2~9(서버는 9회차까지 닫음)",
+      );
+      expect(old.out).toMatch(
+        /통과 {4}앵커의 기록 해시\n +1개 가운데 1개 확인 \/ 앵커에는 있는데 이 장부에 없음: 2회차, 3회차, 4회차, 5회차, 6회차 외 3개/,
+      );
+      expect(old.out).not.toContain("주의");
+      expect(old.code).toBe(0);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

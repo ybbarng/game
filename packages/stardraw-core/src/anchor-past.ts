@@ -1,4 +1,4 @@
-import { anchorBranch } from "./anchor";
+import { anchorBranch, anchorRound } from "./anchor";
 import {
   type AnchorPeriod,
   type EarlySealScope,
@@ -36,11 +36,6 @@ export interface AnchorHistory {
     reserve: number,
   ): Promise<PastAnchors | null | Unknown>;
 }
-
-const roundOf = (name: string) => {
-  const digits = /^(\d+)\.txt$/.exec(name)?.[1];
-  return digits ? Number(digits) : null;
-};
 
 /**
  * 지난 시점에 있던 회차가 모두 지금도 같은 해시로 있는지. 다르거나 없어졌으면 실패다.
@@ -91,7 +86,7 @@ export async function anchorPastItem(
       const changed: number[] = [];
       const gone: number[] = [];
       for (const [name, blob] of past.files) {
-        const round = roundOf(name);
+        const round = anchorRound(name);
         if (round === null) continue;
         const current = now.get(name);
         (current === undefined ? gone : current === blob ? same : changed).push(
