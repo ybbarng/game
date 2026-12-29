@@ -610,7 +610,7 @@ export class HeartsHostTable {
     this.resumed = this.device.settled().then(() => this.resumeGate());
   }
 
-  /** 새로고침한 방장: 남긴 카드 열쇠를 모두 되살린 때 */
+  /** 새로고침한 방장: 남긴 카드 열쇠를 모두 되살리고 `resumeGate`까지 마친 때 */
   private resumed: Promise<void> | null = null;
 
   /** 마지막 턴 앞의 확인을 기다리던 중에 새로고침했으면 다시 기다린다 */
