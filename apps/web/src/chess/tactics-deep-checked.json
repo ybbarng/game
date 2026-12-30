@@ -2226,31 +2226,23 @@
     ]
   },
   {
-    "id": "xray-7",
-    "fen": "3RR1n1/3n4/4q3/5Q1K/4Pr2/8/b2k1r2/8 w - - 0 30",
+    "id": "xray-9",
+    "fen": "3RR1n1/3n4/1P2q1P1/5Q1K/5r2/6N1/b2k1r2/8 w - - 0 30",
     "solution": "Rxd7+",
-    "start": -870,
-    "answer": -438,
-    "other": "Qxe6",
-    "best": -772,
-    "depth": 16,
+    "start": -450,
+    "answer": 434,
+    "other": "Qa5+",
+    "best": 5,
+    "depth": 14,
     "nodes": 25000000,
     "mates": [],
     "shown": [
       {
-        "line": ["Ke2", "Rxe6"],
-        "answer": -676,
+        "line": ["Kc1", "Rc7+"],
+        "answer": 545,
         "other": "Qxe6",
-        "best": -516,
-        "depth": 17,
-        "nodes": 25000000
-      },
-      {
-        "line": ["Ke2", "Rxe6", "Bxe6", "Qxe6"],
-        "answer": -36,
-        "other": "Qb5+",
-        "best": -67,
-        "depth": 13,
+        "best": 361,
+        "depth": 15,
         "nodes": 25000000
       }
     ]

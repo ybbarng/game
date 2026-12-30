@@ -29,6 +29,7 @@ import { ro } from "@/lib/josa";
 import {
   followValue,
   MATERIAL_MATE,
+  materialGain,
   materialValue,
   replyValue,
 } from "./material-line";
@@ -38,6 +39,10 @@ import {
   bestCaptureSee,
   between,
   explainTactic,
+  guardFirst,
+  guardFirstLoses,
+  guardFirstMisses,
+  guardSwap,
   intermezzoWhy,
   type LineMore,
   lureFollows,
@@ -390,9 +395,15 @@ function runaway(p: Position): { sans: string[]; gain: number } | null {
 
 /**
  * 정답 뒤 판 `after`에서 흑의 받기 `r`(탐색 값 `value`) 뒤 백·흑·백의 가장 좋은 수(백은 값이 같은 수 가운데 가장 비싼 기물을 잡는
- * 수). 기보 넷(받기 포함). 이어지지 않으면 null
+ * 수). 기보 넷(받기 포함). 이어지지 않으면 null. 흑의 수는 값이 같은 첫 수이고, `retakeAt` 칸을 주면 그 칸에서 되잡는 수를 먼저,
+ * 없으면 가장 비싼 백 기물을 잡는 수를 고른다
  */
-function principal(after: Position, r: Move, value: number): string[] | null {
+function principal(
+  after: Position,
+  r: Move,
+  value: number,
+  retakeAt?: number,
+): string[] | null {
   const n1 = applyMove(after, r);
   const w1 = richestCapture(
     n1,
@@ -400,9 +411,13 @@ function principal(after: Position, r: Move, value: number): string[] | null {
   );
   if (!w1) return null;
   const n2 = applyMove(n1, w1);
-  const k = legalMoves(n2).find(
+  const best = legalMoves(n2).filter(
     (m) => materialValue(applyMove(n2, m), 1) === value,
   );
+  const k =
+    retakeAt === undefined
+      ? best[0]
+      : (best.find((m) => m.to === retakeAt) ?? richestCapture(n2, best));
   if (!k) return null;
   const n3 = applyMove(n2, k);
   const w2 = richestCapture(
@@ -459,7 +474,7 @@ function blockTaken(
       materialValue(applyMove(taken, m), 1) === value,
   );
   if (!retaken && said(two) <= value - start) return two;
-  const four = principal(after, take, value);
+  const four = principal(after, take, value, move.to);
   return four && said(four) === value - start ? four : null;
 }
 
@@ -748,6 +763,62 @@ export function moreProblems(
     out.push(
       `해설이 말하는 잡은 뒤 셈 ${said + VALUE[win.kind]} · 탐색 값 ${v - start}`,
     );
+  return tactic === "xray" ? [...out, ...xrayProblems(pos, move)] : out;
+}
+
+/**
+ * 엑스레이 해설이 말하는 셈이 기물 값만 센 탐색과 맞는지(`gain`은 첫 수의 이득, `reply`는 정답 뒤 흑의 받기의 값).
+ * - 지키던 기물부터 잡으면(`guardFirst`) 정답보다 적게 얻고, 말한 셈이 그 수의 값보다 작지 않다(얻는 것을 줄여 말하지 않는다)
+ * - 「오히려 손해예요」라고 한 수는 값이 0보다 작고, 「정답은 나이트까지 얻어요」라고 하면 정답이 그 기물 값만큼 더 얻는다
+ * - 되잡고 다시 잡는 두 수(`guardSwap`)로 얻는다고 말한 셈이 그 받기의 값을 넘지 않는다(부풀리지 않는다)
+ */
+export function xrayProblems(
+  pos: Position,
+  move: Move,
+  gain: (pos: Position, move: Move) => number = materialGain,
+  reply: (after: Position, reply: Move) => number = replyValue,
+): string[] {
+  const out: string[] = [];
+  const firsts = guardFirst(pos, move);
+  const answer = firsts.length > 0 ? gain(pos, move) : 0;
+  const loses = guardFirstLoses(firsts);
+  firsts.forEach((first, i) => {
+    const { take, gave, got } = first;
+    const value = gain(pos, take);
+    const said = worth(got) - worth(gave);
+    if (value >= answer || said < value)
+      out.push(
+        `먼저 ${moveToSan(pos, take)}: 탐색 값 ${value} · 해설의 셈 ${said} · 정답 ${answer}`,
+      );
+    if (loses && value >= 0)
+      out.push(
+        `먼저 ${moveToSan(pos, take)}: 손해라고 하지만 탐색 값 ${value}`,
+      );
+    const target = VALUE[(pos.board[move.to] as string)[1] as Kind];
+    if (
+      i === firsts.length - 1 &&
+      guardFirstMisses(first, move) &&
+      answer - value < target
+    )
+      out.push(
+        `먼저 ${moveToSan(pos, take)}: 정답이 더 얻는 것 ${answer - value} · 정답이 잡는 기물 ${target}`,
+      );
+  });
+  const after = applyMove(pos, move);
+  const swap = guardSwap(pos, move);
+  if (swap) {
+    const sans = [
+      moveToSan(after, swap[0]),
+      moveToSan(applyMove(after, swap[0]), swap[1]),
+    ];
+    const trade = tradeOf(pos, move, sans);
+    const said = trade ? worth(trade.got) - worth(trade.gave) : 0;
+    const value = reply(after, swap[0]) - material(pos.board, "w");
+    if (said > value)
+      out.push(
+        `되잡기 ${sans.join(" ")}: 해설의 셈 ${said} · 탐색 값 ${value}`,
+      );
+  }
   return out;
 }
 

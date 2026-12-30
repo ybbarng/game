@@ -5,7 +5,12 @@ import { parseFen } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
-import { deepProblems, deepReader, shownMoves } from "./tactic-deep-suite";
+import {
+  DEEP_SELECTED,
+  deepProblems,
+  deepReader,
+  shownMoves,
+} from "./tactic-deep-suite";
 import {
   ENDLESS_BOARDS,
   ENDLESS_GAIN,
@@ -28,8 +33,10 @@ const RECORDS: readonly (EndlessRead & {
   shown: string[];
 })[] = CHECKED.puzzles;
 
+// pin-4는 상한까지 펼쳐야 해, 펼친 판만으로 벗어남을 가리는 규칙이 바뀌면 답이 달라진다. 나머지는 상한에 닿지 않는다
 const RECOUNT = [
   "pin-3",
+  "pin-4",
   "skewer-2",
   "discovered-1",
   "undermining-9",
@@ -83,11 +90,22 @@ describe("전술 문제: 끝없는 체크 기록", () => {
       ),
     ).toEqual([]);
   });
+
+  it("새로 고른 문제에는 못 벗어남이나 모름이 없다", () => {
+    // 바로 얻는 수가 없어 못 본 받기는 여기서 보지 않는다. 모름이 남은 판은 새로 넣지 않는다. interference-9는 이 확인이 생기기 전에 골라, 바꿀 판을 찾는 중이다
+    expect(
+      RECORDS.filter(
+        (c) =>
+          DEEP_SELECTED.includes(c.id) && c.held.length + c.unknown.length > 0,
+      ).map((c) => c.id),
+    ).toEqual(["interference-9"]);
+  });
 });
 
 describe("끝없는 체크 세기", () => {
   // 흑 퀸이 f3에서 g4와 f3을 오가며 체크한다. 백 킹은 g1과 h1뿐이고 룩과 폰이 길을 막는다
   const held = parseFen("6k1/R7/8/8/8/5q2/5P1P/5RK1 b - - 0 30");
+  const CAPS = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 1_000];
 
   it("흑이 체크만 이어 갈 수 있으면 못 벗어남", () => {
     expect(endlessChecks(held, 1_000)).toBe("held");
@@ -115,8 +133,45 @@ describe("끝없는 체크 세기", () => {
     expect(endlessChecks(back, 1_000)).toBe("held");
   });
 
+  it("흑이 스테일메이트가 되면 못 벗어남", () => {
+    const now = parseFen("k7/2Q5/2K5/8/8/8/8/8 b - - 0 30");
+    expect(endlessChecks(now, 1_000)).toBe("held");
+    // Re1+에 백은 룩으로 잡는 수뿐이고, 잡으면 흑이 둘 수가 없다
+    const taken = "k3r3/p7/P7/8/5B2/8/6PP/3R3K b - - 0 30";
+    expect(endlessChecks(parseFen(taken), 1_000)).toBe("held");
+    // 같은 판에 흑이 옮길 폰(d5)이 하나 더 있으면 벗어난다
+    const spare = "k3r3/p7/P7/3p4/5B2/8/6PP/3R3K b - - 0 30";
+    expect(endlessChecks(parseFen(spare), 1_000)).toBe("free");
+  });
+
+  it("흑이 메이트를 당한 판은 벗어남", () => {
+    const mate = parseFen("k7/1Q6/2K5/8/8/8/8/8 b - - 0 30");
+    expect(endlessChecks(mate, 1_000)).toBe("free");
+  });
+
   it("다 펼치지 못하면 모름", () => {
     expect(endlessChecks(held, 2)).toBe("unknown");
+  });
+
+  it("다 펼치지 못해도 펼친 판만으로 벗어나면 벗어남", () => {
+    // xray-9에서 흑이 Bd5로 받고 백 퀸이 퀸을 잡은 판이다. 모두 펼치면 40만 판이 넘지만, 흑의 체크는 네 번 안에 끊긴다
+    const long = parseFen("4R1n1/3R4/1P2Q1P1/3b3K/5r2/6N1/3k1r2/8 b - - 0 30");
+    expect(endlessChecks(long, 5_000)).toBe("free");
+  });
+
+  it("체크를 끝없이 잇는 판은 상한이 얼마든 벗어남으로 세지 않는다", () => {
+    // 킹이 g1과 h1을 오가 앞에 나온 판으로 되돌아간다. 되돌아간 판을 벗어난 것으로 세면 여기서 실패한다
+    const read = CAPS.map((n) => endlessChecks(held, n));
+    expect(read).not.toContain("free");
+    expect(read.at(-1)).toBe("held");
+  });
+
+  it("되풀이로 이어지는 받기와 벗어나는 받기가 함께 있으면 벗어나는 쪽으로 센다", () => {
+    // 위 판에서 룩(a7) 대신 비숍이 c8에 있다. Qg4+에 비숍이 퀸을 잡으면 벗어나고, 킹이 h1로 가면 위처럼 되풀이된다
+    const take = parseFen("2B3k1/8/8/8/8/5q2/5P1P/5RK1 b - - 0 30");
+    const read = CAPS.map((n) => endlessChecks(take, n));
+    expect(read).not.toContain("held");
+    expect(read.at(-1)).toBe("free");
   });
 
   it("백이 기물을 얻어도 흑이 체크만 잇는 받기를 가려낸다", () => {
