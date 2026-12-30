@@ -390,9 +390,15 @@ function runaway(p: Position): { sans: string[]; gain: number } | null {
 
 /**
  * 정답 뒤 판 `after`에서 흑의 받기 `r`(탐색 값 `value`) 뒤 백·흑·백의 가장 좋은 수(백은 값이 같은 수 가운데 가장 비싼 기물을 잡는
- * 수). 기보 넷(받기 포함). 이어지지 않으면 null
+ * 수). 기보 넷(받기 포함). 이어지지 않으면 null. 흑의 수는 값이 같은 첫 수이고, `retakeAt` 칸을 주면 그 칸에서 되잡는 수를 먼저,
+ * 없으면 가장 비싼 백 기물을 잡는 수를 고른다
  */
-function principal(after: Position, r: Move, value: number): string[] | null {
+function principal(
+  after: Position,
+  r: Move,
+  value: number,
+  retakeAt?: number,
+): string[] | null {
   const n1 = applyMove(after, r);
   const w1 = richestCapture(
     n1,
@@ -400,9 +406,13 @@ function principal(after: Position, r: Move, value: number): string[] | null {
   );
   if (!w1) return null;
   const n2 = applyMove(n1, w1);
-  const k = legalMoves(n2).find(
+  const best = legalMoves(n2).filter(
     (m) => materialValue(applyMove(n2, m), 1) === value,
   );
+  const k =
+    retakeAt === undefined
+      ? best[0]
+      : (best.find((m) => m.to === retakeAt) ?? richestCapture(n2, best));
   if (!k) return null;
   const n3 = applyMove(n2, k);
   const w2 = richestCapture(
@@ -459,7 +469,7 @@ function blockTaken(
       materialValue(applyMove(taken, m), 1) === value,
   );
   if (!retaken && said(two) <= value - start) return two;
-  const four = principal(after, take, value);
+  const four = principal(after, take, value, move.to);
   return four && said(four) === value - start ? four : null;
 }
 
