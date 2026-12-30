@@ -18,8 +18,8 @@ import {
 /** 한 자리에서 펼치는 판 수의 상한 */
 export const ENDLESS_BOARDS = 60_000;
 
-/** 백이 이만큼(폰 둘) 넘게 얻는 수를 기물을 얻는 수로 본다 */
-const GAIN = 200;
+/** 백이 이만큼(폰 둘) 이상 얻는 수를 기물을 얻는 수로 본다 */
+export const ENDLESS_GAIN = 200;
 
 /** 백이 체크에서 벗어나는지. `unknown`은 상한까지 펼쳐도 알 수 없는 것 */
 export type Endless = "free" | "held" | "unknown";
@@ -79,15 +79,37 @@ export function endlessChecks(root: Position, boards: number): Endless {
   return at >= nodes.length ? "free" : "unknown";
 }
 
-/** 한 문제의 결과. 자리는 정답 뒤부터의 수순으로 적고, 정답 바로 뒤는 빈 글이다 */
+/**
+ * 한 문제의 결과. 자리는 정답 뒤부터의 수순으로 적는다. 정답 바로 뒤는 빈 글이고, 수 하나면 흑의 받기다. 받기는 백이 바로 메이트하면
+ * 벗어난 것이고, 아니면 바로 기물을 얻는 수들로만 본다. 그래서 받기의 `held`는 그 수들이 모두 못 벗어난다는 뜻이지, 기물을 바로
+ * 얻지 않는 수까지 비긴다는 뜻이 아니다. 나머지 자리의 `held`는 그 판에서 흑이 체크를 끝없이 잇거나 메이트한다
+ */
 export interface EndlessRead {
-  /** 흑이 체크만 이어 비기는 자리(받기만 적은 것은 백이 기물을 얻는 수가 모두 그렇다) */
+  /** 백이 못 벗어나는 자리 */
   held: string[];
   /** 상한까지 펼쳐도 알 수 없는 자리 */
   unknown: string[];
-  /** 백이 곧바로 폰 둘 넘게 얻는 수가 없어 보지 못한 받기 */
+  /** 백이 바로 폰 둘 이상 얻는 수가 없어 보지 못한 받기 */
   quiet: string[];
 }
+
+/** 결과를 bench 출력으로. 벗어난 자리는 적지 않는다 */
+export const endlessText = (r: EndlessRead) =>
+  (
+    [
+      ["못 벗어남", r.held.map(placeText)],
+      ["모름", r.unknown.map(placeText)],
+      ["못 본 받기", r.quiet],
+    ] as const
+  )
+    .filter(([, at]) => at.length > 0)
+    .map(([name, at]) => `${name} [${at.join(", ")}]`)
+    .join(" ");
+
+const placeText = (at: string) => {
+  if (at === "") return "정답 뒤";
+  return at.includes(" ") ? at : `${at} 뒤 바로 얻는 수`;
+};
 
 /** 정답 뒤, 해설이 보이는 백의 수 뒤(`shown`, 정답 다음부터의 수순), 그리고 흑의 받기마다 백이 기물을 얻은 판을 모두 본다 */
 export function endlessRead(
@@ -118,12 +140,16 @@ export function endlessRead(
       const replies = legalMoves(next).map((b) =>
         material(applyMove(next, b).board, "w"),
       );
-      return { next, now, safe: Math.min(now, ...replies) };
+      const mate = replies.length === 0 && inCheck(next.board, "b");
+      return { next, now, safe: Math.min(now, ...replies), mate };
     });
+    if (moves.some((m) => m.mate)) continue;
     // 흑이 무엇을 잡아도 얻은 채인 수를 보고, 그런 수가 없으면 두자마자 얻는 수를 본다
-    const safe = moves.filter((m) => m.safe - before >= GAIN);
+    const safe = moves.filter((m) => m.safe - before >= ENDLESS_GAIN);
     const wins = (
-      safe.length > 0 ? safe : moves.filter((m) => m.now - before >= GAIN)
+      safe.length > 0
+        ? safe
+        : moves.filter((m) => m.now - before >= ENDLESS_GAIN)
     ).sort((a, b) => b.safe - a.safe);
     const san = moveToSan(after, reply);
     if (wins.length === 0) {

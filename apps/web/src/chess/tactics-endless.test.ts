@@ -5,8 +5,15 @@ import { parseFen } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
-import { shownMoves } from "./tactic-deep-suite";
-import { endlessChecks, endlessRead } from "./tactic-endless-suite";
+import { deepProblems, deepReader, shownMoves } from "./tactic-deep-suite";
+import {
+  ENDLESS_BOARDS,
+  ENDLESS_GAIN,
+  type EndlessRead,
+  endlessChecks,
+  endlessRead,
+  endlessText,
+} from "./tactic-endless-suite";
 import DEEP from "./tactics-deep-checked.json";
 import CHECKED from "./tactics-endless-checked.json";
 
@@ -14,10 +21,29 @@ const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).flatMap((p) =>
   p.kind === "tactic" ? [p] : [],
 );
 
+const RECORDS: readonly (EndlessRead & {
+  id: string;
+  fen: string;
+  solution: string;
+  shown: string[];
+})[] = CHECKED.puzzles;
+
+const RECOUNT = [
+  "pin-3",
+  "skewer-2",
+  "discovered-1",
+  "undermining-9",
+  "intermezzo-7",
+  "trapped-5",
+  "clearance-10",
+  "decoy-1",
+  "decoy-3",
+];
+
 describe("전술 문제: 끝없는 체크 기록", () => {
   it("문제마다 지금 판과 정답, 지금 해설의 수로 센 기록이 있다", () => {
     expect(
-      CHECKED.map(({ id, fen, solution, shown }) => [id, fen, solution, shown]),
+      RECORDS.map(({ id, fen, solution, shown }) => [id, fen, solution, shown]),
     ).toEqual(
       puzzles.map((p) => [
         p.id,
@@ -28,11 +54,31 @@ describe("전술 문제: 끝없는 체크 기록", () => {
     );
   });
 
-  it("깊은 읽기로는 이기는데 흑이 체크만 이어 비기는 문제가 없다", () => {
+  it("지금 상한과 기준값으로 센 기록이다", () => {
+    expect([CHECKED.boards, CHECKED.gain]).toEqual([
+      ENDLESS_BOARDS,
+      ENDLESS_GAIN,
+    ]);
+  });
+
+  // 금방 끝나는 문제만 여기서 다시 센다. 세는 규칙이 바뀌었는데 기록을 그대로 두면 실패한다
+  it.each(RECOUNT)("%s: 다시 세어도 기록과 같다", (id) => {
+    const p = puzzles.find((q) => q.id === id);
+    const was = RECORDS.find((c) => c.id === id);
+    if (!p || !was) throw new Error(`없는 문제: ${id}`);
+    const { held, unknown, quiet } = was;
+    expect(endlessRead(p, shownMoves(p), ENDLESS_BOARDS)).toEqual({
+      held,
+      unknown,
+      quiet,
+    });
+  });
+
+  it("깊은 읽기로는 이기는데 흑의 체크에서 못 벗어나는 문제가 없다", () => {
     const wins = new Set(DEEP.filter((d) => d.answer >= 100).map((d) => d.id));
     expect(wins.size).toBeGreaterThan(0);
     expect(
-      CHECKED.filter((c) => wins.has(c.id) && c.held.length > 0).map(
+      RECORDS.filter((c) => wins.has(c.id) && c.held.length > 0).map(
         (c) => `${c.id}: ${c.held.join(", ")}`,
       ),
     ).toEqual([]);
@@ -112,5 +158,66 @@ describe("끝없는 체크 세기", () => {
       solution: "Ra2",
     };
     expect(endlessRead(p, [], 2).unknown).not.toContain("Kh8");
+  });
+
+  it("백이 바로 메이트하는 받기는 벗어난 것이다", () => {
+    // 흑 킹이 h8로 가면 Re8로 메이트다. 얻는 기물은 없다
+    const p = {
+      fen: "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 30",
+      solution: "h3",
+    };
+    const { held, unknown, quiet } = endlessRead(p, [], 300);
+    expect([held, unknown]).toEqual([[], []]);
+    expect(quiet).not.toContain("Kh8");
+    expect(quiet).toContain("Kf8");
+  });
+
+  it("스테일메이트는 메이트로 치지 않는다", () => {
+    // 흑 킹이 h8로 가면 Kg6은 스테일메이트다. 메이트도, 얻는 기물도 없다
+    const p = {
+      fen: "8/6kP/8/6K1/8/8/8/8 w - - 0 30",
+      solution: "Kf5",
+    };
+    expect(endlessRead(p, [], 300).quiet).toContain("Kh8");
+  });
+
+  it("결과 글은 받기의 결과가 바로 얻는 수만 본 것임을 밝힌다", () => {
+    expect(
+      endlessText({ held: ["Kd6"], unknown: ["", "Ke6 Rxb8"], quiet: ["Kf8"] }),
+    ).toBe(
+      "못 벗어남 [Kd6 뒤 바로 얻는 수] 모름 [정답 뒤, Ke6 Rxb8] 못 본 받기 [Kf8]",
+    );
+    expect(endlessText({ held: [], unknown: [], quiet: [] })).toBe("");
+  });
+});
+
+describe("새 판 고르기: 끝없는 체크", () => {
+  // 얕게(판 300개) 읽으면 기물을 얻고 이기는 것으로 보이지만, 흑이 g4와 f3에서 체크를 잇는다
+  const pick = (boards: number) => {
+    const said: string[] = [];
+    const read = deepReader((s) => said.push(s), {
+      first: 300,
+      again: 300,
+      boards,
+    })({
+      fen: "6k1/4n3/8/8/8/5q2/5P1P/4RRK1 w - - 0 30",
+      solution: "Rxe7",
+      line: ["Qg4+", "Kh1"],
+      more: {},
+      tactic: "undermining",
+    });
+    return { said: said.join("\n"), problems: deepProblems(read) };
+  };
+
+  it("못 벗어나는 판은 걸린다", () => {
+    const { said, problems } = pick(300);
+    expect(problems).toEqual(["흑의 체크에서 못 벗어남"]);
+    expect(said).toContain("못 벗어남 [정답 뒤, Qg4+ Kh1");
+  });
+
+  it("모르는 판은 막지 않고 모름이라고 찍는다", () => {
+    const { said, problems } = pick(2);
+    expect(problems).toEqual([]);
+    expect(said).toContain("통과 모름 [정답 뒤, Qg4+ Kh1");
   });
 });
