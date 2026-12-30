@@ -14,6 +14,7 @@ import {
   usePuzzleRun,
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
+import { rightSpotWrong } from "../endgame-wrong";
 import { useBadukStudyProgress } from "../progress";
 import {
   BADUK_PUZZLE_SETS,
@@ -321,6 +322,8 @@ function BadukPuzzleRun({
   const capture = puzzle.kind === "capture" ? CAPTURE_TEXT[puzzle.theme] : null;
   const ko = puzzle.kind === "kofight" ? KO_FIGHT_TEXT[puzzle.mode] : null;
   const endgame = puzzle.kind === "endgame" ? ENDGAME_TEXT[puzzle.mode] : null;
+  const rightSpot =
+    puzzle.kind === "endgame" ? rightSpotWrong(puzzle, run.lastMove) : null;
   const live = puzzle.kind === "life" && puzzle.goal === "live";
   const shape = puzzle.kind === "life" ? puzzle.shape : undefined;
   const widen = puzzle.kind === "life" && puzzle.widen === true;
@@ -465,7 +468,7 @@ function BadukPuzzleRun({
       }
       wrongText={
         endgame
-          ? endgame.wrong
+          ? (rightSpot?.text ?? endgame.wrong)
           : ko
             ? ko.wrong
             : capture
@@ -480,7 +483,7 @@ function BadukPuzzleRun({
       }
       wrongHint={
         endgame
-          ? endgame.hint
+          ? (rightSpot?.hint ?? endgame.hint)
           : ko
             ? ko.hint
             : capture

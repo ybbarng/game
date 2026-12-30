@@ -1343,9 +1343,38 @@ export function fourReverseStory(puzzle: Endgame) {
   };
 }
 
+/** 한 곳에 `first`가 먼저 두어 두 편이 그 곳을 끝까지 가장 좋게 둘 때 잡히는 상대 돌 */
+function takenBy(
+  board: Board,
+  spot: readonly number[],
+  first: Stone,
+): number[] {
+  const reader = endgameReader(board, spot);
+  let now = board;
+  let turn = first;
+  // 두 편이 잇달아 쉬면 끝난다
+  for (let passes = 0; passes < 2; turn = turn === 1 ? 2 : 1) {
+    const at = reader.choose(now, turn, passes > 0).best[0] ?? null;
+    const placed = at === null ? null : tryPlace(now, at, turn);
+    if (placed?.ok) now = placed.board;
+    passes = placed?.ok ? 0 : passes + 1;
+  }
+  return board.flatMap((c, p) => (c && c !== first && now[p] !== c ? [p] : []));
+}
+
 function fourReverseLines(puzzle: Endgame): string[] {
   const s = fourReverseStory(puzzle);
   const { rev, big, second, third, best } = s;
+  // 가장 큰 후수는 한 편의 돌이 걸린 곳이다. 백 돌이 걸렸으면 흑이 먼저 두어 잡고, 흑 돌이 걸렸으면 흑이 먼저 두어 살린다
+  // (four-reverse.test.ts가 두 편이 먼저 둔 끝 판을 모두 본다)
+  const { board } = puzzleState(puzzle);
+  const catches = takenBy(board, big.spot, 1);
+  const saves = catches.length > 0 ? [] : takenBy(board, big.spot, 2);
+  const count = points(catches.length || saves.length);
+  const stake =
+    catches.length > 0
+      ? `흑이 먼저 두면 백 ${catches.map(named).join("·")} ${obj(count)} 잡고, 백이 먼저 두면 그 ${subj(count)} 살아서`
+      : `흑이 먼저 두면 흑 ${saves.map(named).join("·")} ${subj(count)} 살고, 백이 먼저 두면 그 ${subj(count)} 잡혀서`;
   const reply = rev.theirs.replies.map(named).join("·");
   // 둘째와 셋째 후수의 크기가 같으면 어느 쪽이 둘째인지 가르지 않는다
   const same = second.size === third.size;
@@ -1363,7 +1392,7 @@ function fourReverseLines(puzzle: Endgame): string[] {
       return `${both(labels)}부터 두면 합이 ${topSum - n}점이라 점수 차가 ${n}점 작아져요.`;
     });
   return [
-    `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${x === rev ? "백의 선수 자리" : "후수"}`).join(", "))}.`,
+    `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${x === rev ? "백의 선수 자리" : "후수"}`).join(", "))}. 가장 큰 후수 ${topic(big.label)} ${stake}, 끝까지 둔 점수 차가 ${big.size}점 달라요.`,
     `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어야 해요. 흑이 먼저 막으면 역끝내기예요.`,
     `${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${blackTwo(rev.label, second.label)} 먼저 둬요. 합은 ${rev.size} + ${second.size} = ${s.revSum}점이에요.`,
     `가장 큰 후수 ${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${same ? `${pair} 가운데 한 곳` : second.label}에도 두니, 흑은 ${same ? `${wa(big.label)} 남은 한 곳에` : blackTwo(big.label, third.label)} 먼저 둬요. 합은 ${big.size} + ${third.size} = ${s.bigSum}점이에요.`,

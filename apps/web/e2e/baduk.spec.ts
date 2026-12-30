@@ -1537,6 +1537,15 @@ test("바둑 네 곳의 역끝내기: 다른 곳부터 두면 틀리고, 두 합
     "그곳부터 두면 다른 순서보다 점수 차가 작아요.",
   );
   await page.getByRole("button", { name: "다시 하기" }).click();
+  // 정답 곳의 다른 자리: 곳을 잘못 고른 것으로 읽히지 않게 따로 알린다
+  const near = p.spots
+    ?.find((s) => s.includes(p.solution))
+    ?.find((at) => at !== p.solution) as string;
+  await placeAt(page, near, touch);
+  await expect(status).toHaveText(
+    /^[A-D]를 고른 것은 맞지만, 이 점에 두면 정답보다 점수 차가 작아요\.$/,
+  );
+  await page.getByRole("button", { name: "다시 하기" }).click();
   await placeAt(page, p.solution, touch);
   await expect(status).toHaveText("끝내기를 잘 골랐어요!");
   await expect(page.getByText(/점이 더 커서 [A-D]\(/)).toBeVisible();

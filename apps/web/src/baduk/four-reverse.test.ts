@@ -1,9 +1,18 @@
 // 네 곳의 역끝내기(docs/25 7-1 「곳이 넷일 때의 역끝내기 셈」): 판 모양, 엔진으로 끝까지 읽은 기록과 셈·해설의 값,
 // 겉모습이나 한 값만 보는 요령으로는 풀리지 않는지, 화면 판정을 본다. 끝까지 읽기는 bench four-reverse.strength.ts가 한다.
-import { areaOwners, groupOf, pointName, tryPlace } from "@game/baduk-engine";
+import {
+  areaOwners,
+  areaScore,
+  type Board,
+  endgameReader,
+  groupOf,
+  pointName,
+  tryPlace,
+} from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 
 import { bestSpots, firstValues, REVERSE_AS_GOTE } from "./endgame-count";
+import { rightSpotWrong } from "./endgame-wrong";
 import {
   FOUR_REVERSE,
   fourReverseKey,
@@ -69,8 +78,8 @@ describe("네 곳의 역끝내기: 기록", () => {
 });
 
 describe("네 곳의 역끝내기: 판 모양", () => {
-  it("네 곳을 합친 자리에 패가 없고, 어느 곳부터 끝까지 두어도 끝난 판에서 잡히는 무리가 없다(기록)", () => {
-    expect(CHECKED.puzzles.map((r) => [r.koFree, r.dead])).toEqual(
+  it("네 곳을 합친 자리에 패가 없고, 어느 곳부터 끝까지 두어도 끝난 판의 모든 무리가 상대가 이어 두어도 산다(기록)", () => {
+    expect(CHECKED.puzzles.map((r) => [r.koFree, r.doubtful])).toEqual(
       FOUR_REVERSE.map(() => [true, []]),
     );
   });
@@ -142,7 +151,7 @@ describe("네 곳의 역끝내기: 요령", () => {
     largest(spots.map((s, i) => (i === rev ? 0 : s.size)));
 
   it("개념 짝: 백의 선수 자리를 후수로 세는 풀이는 역끝내기가 답인 판에서 정답 하나를 고르지 못하고, 큰 후수가 답인 판에서는 고른다", () => {
-    expect(all.filter((x) => x.right === x.rev)).toHaveLength(3);
+    expect(all.filter((x) => x.right === x.rev)).toHaveLength(2);
     for (const x of all) {
       const naive = bestSpots(x.spots, REVERSE_AS_GOTE);
       if (x.right === x.rev) expect(naive).not.toEqual([x.right]);
@@ -150,14 +159,53 @@ describe("네 곳의 역끝내기: 요령", () => {
     }
   });
 
-  it("늘 역끝내기부터·가장 큰 곳·가장 큰 후수·같은 이름 자리·곳의 빈 점 수로는 3분의 2를 맞히지 못한다", () => {
+  // 넷(3분의 2)은 찍기 기준(3분의 1 넘게 틀림)에 걸리는 값이다. 합 22점까지의 크기 조합으로 만들 수 있는 여섯 문제 묶음에는
+  // 아래 요령과 크기 문턱이 모두 셋 이하인 것이 없다. 가장 많이 맞히는 요령을 넷까지만 낮출 수 있다(docs/25)
+  it("요령마다 맞히는 문제 수. 어느 것도 넷을 넘지 못하고, 앞 묶음의 세 곳 규칙은 셋(합이 같을 때 늘 큰 후수로 읽으면 넷)이다", () => {
+    /** 앞 묶음의 세 곳 규칙: 역끝내기 + 둘째 후수를 가장 큰 후수와만 견준다. 같으면 `tie` */
+    const three =
+      (tie: Pick): Pick =>
+      (x) => {
+        const { rev, big, second } = x.story;
+        const gap = rev.size + second.size - big.size;
+        return gap === 0 ? tie(x) : gap > 0 ? [x.rev] : [bigOf(x)];
+      };
+    const bigOf = (x: (typeof all)[number]) => x.spots.indexOf(x.story.big);
+    const picks: Record<string, [Pick, number]> = {
+      "세 곳 규칙, 같으면 반반": [three((x) => [x.rev, bigOf(x)]), 3],
+      "세 곳 규칙, 같으면 큰 후수": [three((x) => [bigOf(x)]), 4],
+      "세 곳 규칙, 같으면 역끝내기": [three((x) => [x.rev]), 2],
+      "백의 선수 자리를 후수로 친 셈": [
+        ({ spots }) => bestSpots(spots, REVERSE_AS_GOTE),
+        4,
+      ],
+      역끝내기부터: [({ rev }) => [rev], 2],
+      "가장 큰 후수": [gotes, 4],
+      "가장 큰 곳": [({ spots }) => largest(spots.map((s) => s.size)), 4],
+      "가장 큰 후수가 여럿이면 역끝내기": [
+        (x) => (gotes(x).length > 1 ? [x.rev] : gotes(x)),
+        4,
+      ],
+    };
+    expect(
+      Object.fromEntries(
+        Object.entries(picks).map(([k, [pick]]) => [k, rate(pick) * 6]),
+      ),
+    ).toEqual(
+      Object.fromEntries(Object.entries(picks).map(([k, [, n]]) => [k, n])),
+    );
+  });
+
+  it("셋째 후수의 크기가 답을 가르는 문제가 둘이다(세 곳 규칙만 알면 역끝내기부터 두어 틀린다)", () => {
+    const only = all.filter(
+      ({ story: s }) =>
+        s.rev.size + s.second.size > s.big.size && s.bigSum > s.revSum,
+    );
+    expect(only).toHaveLength(2);
+  });
+
+  it("같은 이름 자리나 곳의 빈 점 수로는 3분의 2를 맞히지 못한다", () => {
     const picks: Record<string, Pick> = {
-      역끝내기부터: ({ rev }) => [rev],
-      "가장 큰 곳": ({ spots }) => largest(spots.map((s) => s.size)),
-      "가장 큰 후수": gotes,
-      "가장 큰 후수가 여럿이면 역끝내기": (x) =>
-        gotes(x).length > 1 ? [x.rev] : gotes(x),
-      "후수로 친 셈": ({ spots }) => bestSpots(spots, REVERSE_AS_GOTE),
       "빈 점이 가장 많은 곳": ({ spots }) =>
         largest(spots.map((s) => s.spot.length)),
       "빈 점이 가장 적은 곳": ({ spots }) =>
@@ -168,14 +216,15 @@ describe("네 곳의 역끝내기: 요령", () => {
       expect(rate(pick), k).toBeLessThan(2 / 3);
   });
 
-  // 넷은 찍기 기준(3분의 1 넘게 틀림)에 걸리는 값이다. 여섯 문제에서는 더 낮출 수 없다: 답이 셋씩일 때 네 크기 모두 셋이 되려면
-  // 크기 분포가 두 답에서 같아야 하는데, 그러면 (백의 선수 + 둘째) − (첫째 + 셋째)의 합도 같아져 두 답이 갈리지 않는다(docs/25)
-  it("한 크기가 얼마보다 크거나 작으면 역끝내기라고 외운 풀이는, 문턱을 답에 맞추면 백의 선수·첫째·둘째 크기로 넷, 셋째 크기로 셋을 맞힌다", () => {
+  it("한 크기나 두 후수의 크기 차이가 얼마보다 크거나 작으면 역끝내기라고 외운 풀이는, 문턱을 답에 맞춰도 넷까지만 맞힌다", () => {
     const sizes = all.map(({ story: s, right, rev }) => ({
       reverse: right === rev,
-      of: [s.rev, s.big, s.second, s.third].map((x) => x.size),
+      of: [
+        ...[s.rev, s.big, s.second, s.third].map((x) => x.size),
+        s.big.size - s.second.size,
+      ],
     }));
-    const most = [0, 1, 2, 3].map((k) =>
+    const most = [0, 1, 2, 3, 4].map((k) =>
       Math.max(
         ...[1, 3, 5, 7, 9, 11].flatMap((cut) => {
           const hit = sizes.filter(
@@ -185,7 +234,7 @@ describe("네 곳의 역끝내기: 요령", () => {
         }),
       ),
     );
-    expect(most).toEqual([4, 4, 4, 3]);
+    expect(most).toEqual([4, 4, 4, 4, 4]);
   });
 });
 
@@ -198,6 +247,81 @@ describe("네 곳의 역끝내기: 화면 판정과 해설", () => {
         expect(judgeMove(p, state, at, 0), name(at)).toBe(
           at === solutionOf(p) ? "solved" : "wrong",
         );
+    },
+  );
+
+  it.each(rows)(
+    "%s: 정답 곳의 다른 자리에 두면 곳은 맞다고 알리고, 다른 곳이면 알리지 않는다",
+    (_id, p) => {
+      const answer = solutionOf(p);
+      const told = spotsOf(p).map((spot) =>
+        spot
+          .filter((at) => at !== answer)
+          .map((at) => rightSpotWrong(p, at) !== null),
+      );
+      expect(told).toEqual(
+        spotsOf(p).map((spot) =>
+          spot.filter((at) => at !== answer).map(() => spot.includes(answer)),
+        ),
+      );
+      expect(rightSpotWrong(p, answer)).toBeNull();
+      const right = spotsOf(p).find((s) => s.includes(answer)) ?? [];
+      const near = right.find((at) => at !== answer) as number;
+      expect(rightSpotWrong(p, near)?.text).toBe(
+        `${fourReverseStory(p).best.label}를 고른 것은 맞지만, 이 점에 두면 정답보다 점수 차가 작아요.`,
+      );
+    },
+  );
+
+  it.each(rows)(
+    "%s: 가장 큰 후수에 걸린 돌은 해설이 적은 그 돌뿐이고(먼저 두는 편에 따라 잡히거나 산다), 점수 차는 그 크기만큼 다르다",
+    (_id, p) => {
+      const { board } = puzzleState(p);
+      const { big } = fourReverseStory(p);
+      /** `first`가 먼저 두어 가장 좋게 끝난 판마다 사라진 처음 돌과 점수 차. 값이 같은 수는 모두 따라간다 */
+      const ends = (first: 1 | 2) => {
+        const reader = endgameReader(board, big.spot);
+        const out = new Set<string>();
+        const go = (now: Board, turn: 1 | 2, passes: number) => {
+          const next = turn === 1 ? 2 : 1;
+          if (passes === 2) {
+            const gone = board.flatMap((c, q) =>
+              c && now[q] !== c ? [`${c === 1 ? "흑" : "백"}${name(q)}`] : [],
+            );
+            const score = areaScore(now);
+            out.add(`${gone.join("·")} ${score.black - score.white}`);
+            return;
+          }
+          for (const at of reader.choose(now, turn, passes > 0).best) {
+            const placed = at === null ? null : tryPlace(now, at, turn);
+            if (placed?.ok) go(placed.board, next, 0);
+            else go(now, next, passes + 1);
+          }
+        };
+        go(board, first, 0);
+        return [...out];
+      };
+      const line = explainSolved(p, board, solutionOf(p), 1)[0] ?? "";
+      const [, color, stones, fate, size] =
+        /흑이 먼저 두면 ([흑백]) ([A-J\d·]+) \S+ 점[을이] (잡고|살고),.*점수 차가 (\d+)점 달라요/.exec(
+          line,
+        ) ?? [];
+      expect(fate).toBe(color === "백" ? "잡고" : "살고");
+      const said = (stones ?? "")
+        .split("·")
+        .map((s) => `${color}${s}`)
+        .join("·");
+      const { black, white } = {
+        black: ends(1)[0]?.split(" ") ?? [],
+        white: ends(2)[0]?.split(" ") ?? [],
+      };
+      expect(ends(1)).toHaveLength(1);
+      expect(ends(2)).toHaveLength(1);
+      expect([black[0], white[0]]).toEqual(
+        color === "백" ? [said, ""] : ["", said],
+      );
+      expect(Number(black[1]) - Number(white[1])).toBe(Number(size));
+      expect(Number(size)).toBe(big.size);
     },
   );
 
