@@ -24,7 +24,7 @@ const pick = (player: HostRoom | GuestRoom) =>
     { seed: 1 } as never,
   );
 
-it("돌아온 방장에게 없는 차례의 카드는 보내지 않고, 게임 끝 확인까지 문제없이 마친다", async () => {
+it("돌아온 방장에게 없는 차례의 카드는 보내지 않고, 한 번 더 새로고침해 다시 고르면 게임 끝 확인을 통과한다", async () => {
   const room = await ONE_ROUND_MINHWATU.open(1);
   const [before] = room.guests as [GuestRoom];
   const moves = () => room.host.match?.actionLog().length ?? 0;

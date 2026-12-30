@@ -181,8 +181,8 @@ export interface GameKit<Rules, State, View, Action, Event, Extra = undefined> {
   /** 게임이 끝났는가(온라인 판 끝 검증을 시작한다) */
   isOver(view: View): boolean;
   /**
-   * 끝난 이 화면 앞에서, 내가 고르지 않은 차례가 시간이 지나 넘어갔을 수 있는가. 그만둬 끝났으면 아니다. 고르지 않으면
-   * 넘어가는 차례가 있는 게임만 둔다
+   * 끝난 이 화면 앞에서, 내가 고르지 않은 차례가 시간이 지나 넘어갔을 수 있는가. 그만둬 끝났으면 아니다. 암호화방에서만
+   * 쓰니, 암호화방이 있고 고르지 않으면 넘어가는 차례가 있는 게임만 둔다
    */
   endsAfterPassedTurn?(view: View): boolean;
   /**
