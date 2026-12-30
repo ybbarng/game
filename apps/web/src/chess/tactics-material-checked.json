@@ -1,5 +1,5 @@
 {
-  "source": "e3ace7db6b611209",
+  "source": "8d8c59dcc254d93c",
   "cases": [
     {
       "id": "fork-1",
@@ -845,11 +845,11 @@
       "problems": []
     },
     {
-      "id": "xray-7",
-      "fen": "3RR1n1/3n4/4q3/5Q1K/4Pr2/8/b2k1r2/8 w - - 0 30",
+      "id": "xray-9",
+      "fen": "3RR1n1/3n4/1P2q1P1/5Q1K/5r2/6N1/b2k1r2/8 w - - 0 30",
       "solution": "Rxd7+",
-      "line": ["Ke2", "Rxe6", "some"],
-      "more": { "guard": ["Bxe6", "Qxe6"] },
+      "line": ["Kc1", "Rc7+"],
+      "more": { "close": true },
       "gain": 650,
       "problems": []
     }
