@@ -124,8 +124,8 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /**
- * 두 손으로 함께 누른 키로 보는 사이. 맥은 ⌘를 함께 누른 글자 키의 떼기를 알리지 않으니, 이보다 오래 눌려 있는 것으로 보이는
- * 키는 다음 누름을 막지 않는다
+ * 두 손으로 함께 누른 키로 보는 사이. 맥은 ⌘와 함께 누른 글자 키의 떼기를 알리지 않는 때가 있어, 이보다 오래 눌려 있는
+ * 것으로 보이는 키는 다음 누름을 막지 않는다
  */
 const KEY_HELD_MS = 500;
 
@@ -349,6 +349,7 @@ export function CubeTimerApp() {
     };
     // 누르고 있는 채 창이 뒤로 가면 언제 떼는지 알 수 없다. 준비를 그만둔다
     const blur = () => {
+      spaceHeld = false;
       const { phase } = machine.view();
       if (keys.clear() && (phase === "holding" || phase === "ready"))
         machine.cancel();
