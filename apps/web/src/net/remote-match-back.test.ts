@@ -570,6 +570,65 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
     expect(match.beforeLink).toBe(4);
   });
 
+  describe("새로고침한 기기가 받은, 방장이 돌아온 자리의 화면", () => {
+    /** 새로고침한 뒤 걸음 3과 4의 화면을 받았고, 내 행동 둘이 기록에 있다. 이어서 `step`의 화면이 온다 */
+    const next = ({
+      resumed = true,
+      resync = true,
+      relinked = true,
+      step = 3,
+    } = {}) => {
+      const { match, receive } = open({ mine: 2, step: 3 });
+      match.restore([], undefined, { lost: 2, resumed });
+      receive("나", 2, false, 4);
+      match.receive(
+        { view: viewOf("앞 화면"), events: [] },
+        1,
+        undefined,
+        resync,
+        step,
+        relinked,
+      );
+      return match;
+    };
+
+    it("다시 이어진 뒤 처음 왔고 걸음이 앞에 받은 화면보다 앞이면 그 자리를 적는다", () => {
+      const match = next();
+      expect([match.rewinds, match.strayed]).toEqual([[2], false]);
+      expect(match.seen).toEqual(seenOf("가", "나", "앞 화면"));
+    });
+
+    it.each([
+      { name: "새로고침한 적이 없으면", resumed: false },
+      { name: "다시 이어진 뒤 처음 온 것이 아니면", relinked: false },
+      { name: "지금 화면으로 온 것이 아니면", resync: false },
+      { name: "걸음이 그대로면", step: 4 },
+    ])("$name 적지 않는다", ({ name: _, ...how }) => {
+      expect(next(how).rewinds).toEqual([]);
+    });
+
+    it("이미 적은 화면이 다시 온 것이면 적지 않는다", () => {
+      const match = next();
+      match.receive(
+        { view: viewOf("가"), events: [] },
+        1,
+        undefined,
+        true,
+        2,
+        true,
+      );
+      expect([match.rewinds, match.seen.length]).toEqual([[2], 3]);
+    });
+
+    it("또 새로고침하면 받은 화면과 함께 처음부터 다시 적는다", () => {
+      expect(next().rewinds).toEqual([2]);
+      const { match, receive } = open({ mine: 1, step: 3 });
+      match.restore([], undefined, { lost: 1, resumed: true });
+      receive("나", 1, false, 4);
+      expect([match.rewinds, match.seen.length]).toEqual([[], 2]);
+    });
+  });
+
   /** 걸음 0·1·3의 화면을 받고 2의 화면은 놓쳤다. 걸음 1에서 내 첫 행동이 기록에 들었다 */
   function missedOne() {
     const { match, receive } = open();
