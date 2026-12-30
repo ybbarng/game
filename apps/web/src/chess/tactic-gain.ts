@@ -423,8 +423,9 @@ function principal(after: Position, r: Move, value: number): string[] | null {
 
 /**
  * 사이에 끼우기에서 줄을 지키던 흑 기물이 끼어든 백 기물을 잡은 뒤의 수순(`LineMore.block`). 백이 바로 잡는 데까지의 셈이 탐색
- * 값을 넘지 않으면 두 수에서 멈춘다(그 뒤 백이 더 얻는 것은 말하지 않는다. interference-5 Bxc4 뒤 Rxg2의 폰은 물음과 상관없다).
- * 넘으면 흑이 되찾는 것이 있으니 흑·백의 가장 좋은 수 둘을 더해 셈이 탐색 값과 같을 때만 든다. 아니면 null
+ * 값을 넘지 않고 그다음 흑의 가장 좋은 수가 백 기물을 잡는 수도 아니면 두 수에서 멈춘다(그 뒤 백이 더 얻는 것은 말하지 않는다.
+ * interference-5 Bxc4 뒤 Rxg2의 폰은 물음과 상관없다). 그 밖에는 흑·백의 가장 좋은 수 둘을 더해 셈이 탐색 값과 같을 때만 든다.
+ * 아니면 null. 셈이 맞아도 흑이 바로 되잡을 수 있는데 멈추면 이득이 커 보인다(interference-2 Nxc4 뒤 Kxc4 Bxf4, 2026-12-30 리뷰)
  */
 function blockTaken(
   pos: Position,
@@ -451,7 +452,13 @@ function blockTaken(
     return t ? worth(t.got) - worth(t.gave) : Number.POSITIVE_INFINITY;
   };
   const two = [moveToSan(after, take), moveToSan(next, back)];
-  if (said(two) <= value - start) return two;
+  const taken = applyMove(next, back);
+  const retaken = legalMoves(taken).some(
+    (m) =>
+      taken.board[m.to] !== "" &&
+      materialValue(applyMove(taken, m), 1) === value,
+  );
+  if (!retaken && said(two) <= value - start) return two;
   const four = principal(after, take, value);
   return four && said(four) === value - start ? four : null;
 }

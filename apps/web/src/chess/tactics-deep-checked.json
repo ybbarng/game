@@ -1148,6 +1148,14 @@
         "best": -1496,
         "depth": 15,
         "nodes": 25000000
+      },
+      {
+        "line": ["Qxc4", "Nxc4", "Kxc4", "Bxf4"],
+        "answer": 87,
+        "other": "Ra4+",
+        "best": 0,
+        "depth": 16,
+        "nodes": 25000000
       }
     ]
   },

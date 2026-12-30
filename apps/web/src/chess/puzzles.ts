@@ -86,7 +86,7 @@ export type ChessPuzzle = {
       /** 문제를 바꿔 새로 받은 번호(묶음 안 차례가 번호인 문제에는 없다) */
       no?: number;
       /** 기물 셈이 고른 백 수가 깊게 읽으니 손해라, 해설 수순을 깊은 읽기로 골라 적음(`tacticLine`·`lineMore`의 `picked`).
-       * 사이에 끼우기 9번은 판을 바꿀 문제라 끼어든 기물을 잡는 받기를 말하지 않는다 */
+       * `interference-9`(화면에서 일곱째)는 판을 바꿀 문제라 끼어든 기물을 잡는 받기를 말하지 않는다 */
       picked?: true;
     }
   | { kind: "endgame" }
@@ -694,7 +694,7 @@ const MORE_TACTIC_SETS: readonly {
         fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
         solution: "Bc4+",
         line: ["Kc5", "Bxf4"],
-        more: { block: ["Qxc4", "Nxc4"] },
+        more: { block: ["Qxc4", "Nxc4", "Kxc4", "Bxf4"] },
       },
       {
         fen: "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30",

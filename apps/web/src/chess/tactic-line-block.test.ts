@@ -63,6 +63,33 @@ describe("끼어든 기물을 잡는 받기를 세는 법", () => {
       "Bxf4",
     ]);
   });
+
+  it("셈이 탐색 값을 넘지 않아도, 퀸을 잡은 백 나이트를 흑이 바로 되잡으면 두 수를 더 잇는다", () => {
+    // 룩(c3)을 주고 퀸을 얻은 데서 멈추면, 흑 폰(b4)이 나이트까지 잡는 것이 빠진다
+    const retaken = board("7n/2R5/5K2/4r3/1p2N3/8/k7/q7", "Rc3");
+    const line: MainLine = ["Nf7", "Kg6", "some"];
+    expect(
+      lineMore(retaken.pos, retaken.move, line, "interference").block,
+    ).toEqual(["Qxc3", "Nxc3+", "bxc3", "Kxe5"]);
+  });
+
+  it("끼어든 기물을 잡은 퀸을 백이 잡을 수 없으면 들지 않는다", () => {
+    // 퀸(d5)을 지키는 백 기물이 없다
+    const loose = board("q7/8/p7/2k2K2/8/3Q1n2/P4N2/8", "Qd5+");
+    const line: MainLine = ["Kb4", "Qe5", "some"];
+    expect(
+      lineMore(loose.pos, loose.move, line, "interference").block,
+    ).toBeUndefined();
+  });
+
+  it("두 수를 더 이어도 셈이 탐색 값과 다르면 들지 않는다", () => {
+    // Qxc3 Rxe5 Nf7 Kxf7 뒤에 흑 퀸(c3)이 룩(e5)을 잡아, 네 수에서 멈추면 이득을 부풀린다
+    const long = board("7n/8/5K2/4rR2/4N3/8/k7/q7", "Nc3+");
+    const line: MainLine = ["Kb2", "Kg5", "some"];
+    expect(
+      lineMore(long.pos, long.move, line, "interference").block,
+    ).toBeUndefined();
+  });
 });
 
 describe("끼어든 기물을 잡는 받기의 해설", () => {
@@ -100,15 +127,15 @@ describe("끼어든 기물을 잡는 받기의 해설", () => {
     ).toEqual(UNTOLD);
   });
 
-  it("퀸이 잡으면 백이 퀸을 잡고, 무엇을 주고 얻는지 말한다", () => {
+  it("앞줄과 다른 갈래임을 밝히고, 흑이 또 되잡는 데까지 무엇을 주고 얻는지 말한다", () => {
     expect(explain("interference-2").at(-1)).toBe(
-      "흑 퀸(a4)이 백 비숍(c4)을 잡으면(Qxc4) 백 나이트(a5)가 흑 퀸(c4)을 잡아요(Nxc4). 여기까지 백은 비숍을 주고 퀸을 얻어요.",
+      "흑이 다르게 받아 퀸(a4)으로 백 비숍(c4)을 잡으면(Qxc4) 백 나이트(a5)가 흑 퀸(c4)을 잡고(Nxc4), 흑 킹(b5)이 백 나이트(c4)를 잡으면(Kxc4) 백 비숍(g3)이 흑 나이트(f4)도 잡아요(Bxf4). 여기까지 백은 비숍·나이트를 주고 퀸·나이트를 얻어요.",
     );
   });
 
   it("퀸이 체크하며 잡으면 그렇게 말한다", () => {
     expect(explain("interference-6").at(-1)).toBe(
-      "흑 퀸(a8)이 백 나이트(e4)를 잡으며 체크하면(Qxe4+) 백 킹(f5)이 흑 퀸(e4)을 잡아요(Kxe4). 여기까지 백은 나이트를 주고 퀸을 얻어요.",
+      "흑이 다르게 받아 퀸(a8)으로 백 나이트(e4)를 잡으며 체크하면(Qxe4+) 백 킹(f5)이 흑 퀸(e4)을 잡아요(Kxe4). 여기까지 백은 나이트를 주고 퀸을 얻어요.",
     );
   });
 });

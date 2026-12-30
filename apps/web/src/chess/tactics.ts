@@ -906,7 +906,7 @@ export type MainLine =
  * - retake: 흑이 정답 칸을 되잡지 않는 받기가 하나뿐인 가장 좋은 받기일 때, 되잡으면 어떻게 되는지(되잡기, 백·흑·백의 가장 좋은 수).
  *   기물 점수로 세면 되잡기가 나아 보여, 까닭 없이 「되잡으면 더 잃어요」만으로는 반대로 읽혔다(overload-4 Rxd5 Qxb7+ Kh6 Qxd5)
  * - block: 사이에 끼우기에서 줄을 지키던 흑 기물이 끼어든 백 기물을 잡으면 어떻게 되는지(그 잡기, 백의 가장 좋은 잡기, 셈이 거기서
- *   끝나지 않으면 흑·백의 가장 좋은 수 둘 더). 주된 수순이나 `others`가 이미 말하면 없다. 끼어든 기물을 그냥 잡으면 되지 않느냐는
+ *   끝나지 않거나 흑의 다음 가장 좋은 수가 또 잡는 수면 흑·백의 가장 좋은 수 둘 더). 주된 수순이나 `others`가 이미 말하면 없다. 끼어든 기물을 그냥 잡으면 되지 않느냐는
  *   물음에 답한다(2026-12-30 HQ 리뷰)
  * - guard: 주된 수순 끝에 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃을 때(탐색 값이 더 나쁨), 흑의 그 잡기와 백의 되잡기.
  *   해설이 왜 흑이 그 기물을 잡지 않는지 말한다(overload-4 Kh6 Bxb7 뒤 Rxb7은 Qxb7)
@@ -1675,12 +1675,17 @@ export function explainTactic(
           sumText(retakeTrade),
         )
       : null;
-  // 사이에 끼우기에서 줄을 지키던 흑 기물이 끼어든 기물을 잡으면(`block`) 백이 무엇을 얻는지
+  // 사이에 끼우기에서 줄을 지키던 흑 기물이 끼어든 기물을 잡으면(`block`) 백이 무엇을 얻는지. 앞줄의 수순에 이어지는 수로
+  // 읽히지 않게, 다른 갈래임을 첫머리에서 밝힌다(2026-12-30 리뷰)
   const blockSteps = more?.block ? stepsFrom(after, more.block) : null;
   const blockTrade = more?.block ? tradeOf(pos, move, more.block) : null;
+  const [blockTake, ...blockRest] = blockSteps ?? [];
   const block =
-    blockSteps && blockTrade
-      ? withSum(narrate(blockSteps), sumText(blockTrade))
+    blockTake && blockTrade
+      ? withSum(
+          `흑이 다르게 받아 ${ro(pieceOf(blockTake))} 백 ${obj(targetOf(blockTake))} ${checks(blockTake) ? "잡으며 체크하면" : "잡으면"}(${blockTake.san}) ${narrate(blockRest)}`,
+          sumText(blockTrade),
+        )
       : null;
   const example = line
     ? mainLineText(

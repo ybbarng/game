@@ -429,7 +429,7 @@
       "id": "interference-2",
       "fen": "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
       "solution": "Bc4+",
-      "shown": ["Kc5 Bxf4", "Qxc4 Nxc4"],
+      "shown": ["Kc5 Bxf4", "Qxc4 Nxc4", "Qxc4 Nxc4 Kxc4 Bxf4"],
       "held": [],
       "unknown": ["Kc5 Bxf4", "Qxc4 Nxc4", "Kc5", "Kb4", "Qxc4"],
       "quiet": []
