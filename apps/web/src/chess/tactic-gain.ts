@@ -421,6 +421,48 @@ function principal(after: Position, r: Move, value: number): string[] | null {
   ];
 }
 
+/**
+ * 사이에 끼우기에서 줄을 지키던 흑 기물이 끼어든 백 기물을 잡은 뒤의 수순(`LineMore.block`). 백이 바로 잡는 데까지의 셈이 탐색
+ * 값을 넘지 않고 그다음 흑의 가장 좋은 수가 백 기물을 잡는 수도 아니면 두 수에서 멈춘다(그 뒤 백이 더 얻는 것은 말하지 않는다.
+ * interference-5 Bxc4 뒤 Rxg2의 폰은 물음과 상관없다). 그 밖에는 흑·백의 가장 좋은 수 둘을 더해 셈이 탐색 값과 같을 때만 든다.
+ * 아니면 null. 셈이 맞아도 흑이 바로 되잡을 수 있는데 멈추면 이득이 커 보인다(interference-2 Nxc4 뒤 Kxc4 Bxf4, 2026-12-30 리뷰)
+ */
+function blockTaken(
+  pos: Position,
+  move: Move,
+  after: Position,
+): string[] | null {
+  const guard = tacticsOf(pos, move).find(
+    (s) => s.tactic === "interference",
+  )?.guard;
+  const take = legalMoves(after).find(
+    (m) => m.from === guard && m.to === move.to,
+  );
+  if (!take) return null;
+  const value = replyValue(after, take);
+  const start = material(pos.board, "w");
+  const next = applyMove(after, take);
+  const back = richestCapture(
+    next,
+    legalMoves(next).filter((f) => followValue(next, f) === value),
+  );
+  if (!back || next.board[back.to] === "") return null;
+  const said = (seq: readonly string[]) => {
+    const t = tradeOf(pos, move, seq);
+    return t ? worth(t.got) - worth(t.gave) : Number.POSITIVE_INFINITY;
+  };
+  const two = [moveToSan(after, take), moveToSan(next, back)];
+  const taken = applyMove(next, back);
+  const retaken = legalMoves(taken).some(
+    (m) =>
+      taken.board[m.to] !== "" &&
+      materialValue(applyMove(taken, m), 1) === value,
+  );
+  if (!retaken && said(two) <= value - start) return two;
+  const four = principal(after, take, value);
+  return four && said(four) === value - start ? four : null;
+}
+
 /** 값이 같은 수 가운데 잡는 기물이 가장 비싼 수(잡는 수가 없으면 첫 수) */
 function richestCapture(pos: Position, moves: readonly Move[]): Move | null {
   const worth = (m: Move) => {
@@ -441,9 +483,11 @@ function richestCapture(pos: Position, moves: readonly Move[]): Move | null {
  *   기물을 잡는 수, 메이트할 수 있으면 "#")
  *   끌어들이기는 기물을 내주지 않아도 든다(내준 기물을 흑이 잡지 않으면 어떻게 되는지 배우는 사람이 묻는다)
  * - close: 흑의 가장 좋은 받기가 하나뿐이고 다음 받기와 값(`replyValue`) 차가 100보다 작을 때
+ * - block: 사이에 끼우기에서 줄을 지키던 흑 기물이 끼어든 백 기물을 잡을 수 있고, 위 수순들이 그 받기를 말하지 않을 때(`blockTaken`)
  *
- * `picked`는 위 차례로 고른 백 수를 깊게 읽으니 손해여서(`shownProblems`) 자료가 대신 정한 것이다. 둘만 받아들인다: 다른 받기의
- * 백 수를 기물 셈으로 값이 같은 다른 잡는 수로 바꾸기, 되찾는 수순을 흑이 되찾는 수에서 멈추기
+ * `picked`는 위 차례로 고른 백 수를 깊게 읽으니 손해여서(`shownProblems`) 자료가 대신 정한 것이다. 셋만 받아들인다: 다른 받기의
+ * 백 수를 기물 셈으로 값이 같은 다른 잡는 수로 바꾸기, 되찾는 수순을 흑이 되찾는 수에서 멈추기, 끼어든 기물을 잡는 받기(`block`)를
+ * 말하지 않기(그래도 되는 문제는 `tactic-line-block.test.ts`에 이름을 적는다)
  */
 export function lineMore(
   pos: Position,
@@ -464,6 +508,7 @@ export function lineMore(
     others?: [string, string][];
     close?: true;
     retake?: string[];
+    block?: string[];
     guard?: [string, string];
   } = {};
   const n2 = applyMove(next, follow);
@@ -633,6 +678,11 @@ export function lineMore(
       });
     if (others.every((x) => x.told)) more.others = others.map((x) => x.pair);
   }
+  if (tactic === "interference" && (!picked || picked.block)) {
+    const block = blockTaken(pos, move, after);
+    const told = [line[0], ...(more.others ?? []).map(([r]) => r)];
+    if (block && !told.includes(block[0] as string)) more.block = block;
+  }
   return more;
 }
 
@@ -658,7 +708,15 @@ export function moreProblems(
   const same = (k: keyof LineMore) =>
     JSON.stringify(got[k] ?? null) === JSON.stringify(want[k] ?? null);
   const out = (
-    ["regain", "promote", "others", "close", "retake", "guard"] as const
+    [
+      "regain",
+      "promote",
+      "others",
+      "close",
+      "retake",
+      "block",
+      "guard",
+    ] as const
   ).every(same)
     ? []
     : [`자료 more ${JSON.stringify(got)} · 탐색 more ${JSON.stringify(want)}`];

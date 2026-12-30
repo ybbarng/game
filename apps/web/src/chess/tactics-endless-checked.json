@@ -429,16 +429,16 @@
       "id": "interference-2",
       "fen": "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
       "solution": "Bc4+",
-      "shown": ["Kc5 Bxf4"],
+      "shown": ["Kc5 Bxf4", "Qxc4 Nxc4", "Qxc4 Nxc4 Kxc4 Bxf4"],
       "held": [],
-      "unknown": ["Kc5 Bxf4", "Kc5", "Kb4", "Qxc4"],
+      "unknown": ["Kc5 Bxf4", "Qxc4 Nxc4", "Kc5", "Kb4", "Qxc4"],
       "quiet": []
     },
     {
       "id": "interference-3",
       "fen": "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30",
       "solution": "Ne2+",
-      "shown": ["Ke5 Rxg4"],
+      "shown": ["Ke5 Rxg4", "Qxe2 Nxe2+"],
       "held": [],
       "unknown": ["Ke5 Rxg4", "Kc5", "Ke5"],
       "quiet": []
@@ -447,25 +447,25 @@
       "id": "interference-4",
       "fen": "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
       "solution": "Nf7+",
-      "shown": ["Kh5 Rxc7"],
+      "shown": ["Kh5 Rxc7", "Qxf7+ Bxf7"],
       "held": [],
-      "unknown": ["", "Kh5 Rxc7", "Qxf7+", "Kh5", "Kg6", "Kg7"],
+      "unknown": ["", "Kh5 Rxc7", "Qxf7+ Bxf7", "Qxf7+", "Kh5", "Kg6", "Kg7"],
       "quiet": []
     },
     {
       "id": "interference-5",
       "fen": "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30",
       "solution": "Nc4+",
-      "shown": ["Kb5 Rxe6"],
+      "shown": ["Kb5 Rxe6", "Qxc4 Bxc4"],
       "held": [],
-      "unknown": ["Kb5 Rxe6", "Kb5", "Kb4", "Ka4", "Qxc4"],
+      "unknown": ["Kb5 Rxe6", "Qxc4 Bxc4", "Kb5", "Kb4", "Ka4", "Qxc4"],
       "quiet": []
     },
     {
       "id": "interference-6",
       "fen": "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
       "solution": "Ne4+",
-      "shown": ["Kb5 Qxf3"],
+      "shown": ["Kb5 Qxf3", "Qxe4+ Kxe4"],
       "held": [],
       "unknown": ["", "Kb5 Qxf3", "Kc4", "Kb4", "Kb5", "Kb6", "Kc6"],
       "quiet": []
@@ -483,9 +483,9 @@
       "id": "interference-8",
       "fen": "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
       "solution": "Nc3+",
-      "shown": ["Kb2 Kxe5"],
+      "shown": ["Kb2 Kxe5", "Qxc3 Rxc3"],
       "held": [],
-      "unknown": ["Kb2 Kxe5", "Kb2", "Ka3", "Kb3", "Qxc3"],
+      "unknown": ["Kb2 Kxe5", "Qxc3 Rxc3", "Kb2", "Ka3", "Kb3", "Qxc3"],
       "quiet": []
     },
     {

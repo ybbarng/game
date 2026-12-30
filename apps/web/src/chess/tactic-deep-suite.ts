@@ -178,7 +178,7 @@ export interface DeepTarget {
 
 /**
  * 해설이 보이는 백의 수마다, 정답 뒤부터 그 수까지의 수순. 주된 수순과 그 뒤 되찾기(`regain`), 다른 받기(`others`), 정답 칸을
- * 되잡았을 때(`retake`), 흑이 잡지 않는 까닭(`guard`)을 모두 본다. 메이트할 수 있다고만 말하는 받기("#")와, 사이 흑의 수를 정하지
+ * 되잡았을 때(`retake`), 끼어든 기물을 잡았을 때(`block`), 흑이 잡지 않는 까닭(`guard`)을 모두 본다. 메이트할 수 있다고만 말하는 받기("#")와, 사이 흑의 수를 정하지
  * 않는 승급(`promote`)은 읽을 수순이 없어 뺀다
  */
 export function shownMoves({ line, more }: DeepTarget): string[][] {
@@ -187,6 +187,7 @@ export function shownMoves({ line, more }: DeepTarget): string[][] {
     [...main, ...(more?.regain ?? [])],
     ...(more?.others ?? []).filter(([, follow]) => follow !== "#"),
     more?.retake ?? [],
+    more?.block ?? [],
     more?.guard ? [...main, ...more.guard] : [],
   ];
   const seen = new Map<string, string[]>();
