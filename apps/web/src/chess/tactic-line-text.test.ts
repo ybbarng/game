@@ -551,7 +551,10 @@ describe("전술 해설: 주고받은 기물 셈", () => {
   it("보인 수순(되잡았을 때의 수순 포함)에서 흑이 백 기물을 잡는 문제만, 그리고 그런 문제는 모두 셈 문장이 있다", () => {
     const lined = TACTICS.filter((p) => p.line);
     const want = lined
-      .filter((p) => blackTakes(p) || p.more?.regain || p.more?.retake)
+      .filter(
+        (p) =>
+          blackTakes(p) || p.more?.regain || p.more?.retake || p.more?.block,
+      )
       .map((p) => p.id);
     const got = lined
       .filter((p) => explain(p.id).some((t) => t.includes("여기까지 백은 ")))

@@ -85,7 +85,8 @@ export type ChessPuzzle = {
       more?: LineMore;
       /** 문제를 바꿔 새로 받은 번호(묶음 안 차례가 번호인 문제에는 없다) */
       no?: number;
-      /** 기물 셈이 고른 백 수가 깊게 읽으니 손해라, 해설 수순을 깊은 읽기로 골라 적음(`tacticLine`·`lineMore`의 `picked`) */
+      /** 기물 셈이 고른 백 수가 깊게 읽으니 손해라, 해설 수순을 깊은 읽기로 골라 적음(`tacticLine`·`lineMore`의 `picked`).
+       * 사이에 끼우기 9번은 판을 바꿀 문제라 끼어든 기물을 잡는 받기를 말하지 않는다 */
       picked?: true;
     }
   | { kind: "endgame" }
@@ -693,27 +694,31 @@ const MORE_TACTIC_SETS: readonly {
         fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
         solution: "Bc4+",
         line: ["Kc5", "Bxf4"],
+        more: { block: ["Qxc4", "Nxc4"] },
       },
       {
         fen: "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30",
         solution: "Ne2+",
         line: ["Ke5", "Rxg4"],
-        more: { regain: ["Kxf5"] },
+        more: { regain: ["Kxf5"], block: ["Qxe2", "Nxe2+"] },
       },
       {
         fen: "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
         solution: "Nf7+",
         line: ["Kh5", "Rxc7", "some"],
+        more: { block: ["Qxf7+", "Bxf7"] },
       },
       {
         fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30",
         solution: "Nc4+",
         line: ["Kb5", "Rxe6", "some"],
+        more: { block: ["Qxc4", "Bxc4"] },
       },
       {
         fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
         solution: "Ne4+",
         line: ["Kb5", "Qxf3", "some"],
+        more: { block: ["Qxe4+", "Kxe4"] },
         picked: true,
       },
       {
@@ -721,11 +726,14 @@ const MORE_TACTIC_SETS: readonly {
         fen: "n4R2/7k/P7/8/4q3/1R6/5K2/8 w - - 0 30",
         solution: "Rb7+",
         line: ["Nc7", "Rxc7+", "some"],
+        more: {},
+        picked: true,
       },
       {
         fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
         solution: "Nc3+",
         line: ["Kb2", "Kxe5", "some"],
+        more: { block: ["Qxc3", "Rxc3"] },
       },
     ],
   },
