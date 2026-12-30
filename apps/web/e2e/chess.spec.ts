@@ -597,10 +597,10 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "중반");
 
-    // 사이에 끼우기 1번: Bf3+ 뒤 Qxf3 Rxf3, 그 뒤 흑 Bxb6+
+    // 사이에 끼우기 2번: Bf3+ 뒤 Qxf3 Rxf3, 그 뒤 흑 Bxb6+
     await page
       .getByRole("region", { name: "사이에 끼우기" })
-      .getByRole("button", { name: "사이에 끼우기 1번" })
+      .getByRole("button", { name: "사이에 끼우기 2번" })
       .click();
     await tapSquare(page, "d1", touch);
     await tapSquare(page, "f3", touch);

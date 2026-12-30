@@ -16,7 +16,7 @@ import {
  * 전술 문제 자료 한 줄: 판·정답과 주된 수순, 주된 수순을 더 풀어 주는 자료(`LineMore`, 필요한 문제만). 푼 기록이 문제 번호(id)로
  * 남아, 문제를 바꾸거나 앞 문제를 빼면 `no`로 번호를 적어 옛 기록이 다른 문제에 붙지 않게 한다(없으면 묶음 안 차례가 번호다).
  * 쓰지 않게 된 번호는 `RETIRED_TACTIC_IDS`에 둔다. `no`가 있으면 새로 고른 문제로 보고 새 문제 기준(`DEEP_SELECTED`)을 지키는지 시험이
- * 본다. 앞 문제를 빼서 차례가 밀려 옛 번호만 고정한 문제는 새로 고른 것이 아니라 `moved`를 함께 둔다
+ * 본다. 앞 문제를 빼거나 차례를 바꿔 옛 번호만 고정한 문제는 새로 고른 것이 아니라 `moved`를 함께 둔다
  */
 type TacticRaw = Raw & {
   line: MainLine;
@@ -88,7 +88,7 @@ export type ChessPuzzle = {
       line: MainLine;
       /** 주된 수순 뒤 흑이 되찾는 수·다른 받기(해설이 말한다. 시험이 기물 값만 센 탐색과 같은지 본다, `LineMore`) */
       more?: LineMore;
-      /** 묶음 안 차례와 다른 번호. 문제를 바꿔 새로 받았거나(`moved` 없음), 앞 문제를 빼서 옛 번호를 고정한 것이다(`moved`) */
+      /** 묶음 안 차례와 다른 번호. 문제를 바꿔 새로 받았거나(`moved` 없음), 앞 문제를 빼거나 차례를 바꿔 옛 번호를 고정한 것이다(`moved`) */
       no?: number;
       moved?: true;
       /** 기물 셈이 고른 백 수가 깊게 읽으니 손해라, 해설 수순을 깊은 읽기로 골라 적음(`tacticLine`·`lineMore`의 `picked`) */
@@ -681,6 +681,17 @@ const MORE_TACTIC_SETS: readonly {
       "룩·비숍·퀸은 가로·세로·대각선 한 줄로 멀리 떨어진 기물도 지켜요. 그 줄 사이 빈칸에 내 기물을 놓으면 줄이 끊겨 더는 지키지 못해요. 이렇게 지키는 줄 사이에 내 기물을 끼워 넣는 수를 사이에 끼우기라고 해요. 이 묶음은 끼워 넣는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요.",
     puzzles: [
       {
+        no: 6,
+        moved: true,
+        fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
+        solution: "Ne4+",
+        line: ["Kb5", "Qxf3", "some"],
+        more: { block: ["Qxe4+", "Kxe4"] },
+        picked: true,
+      },
+      {
+        no: 1,
+        moved: true,
         fen: "3K4/8/1B3R2/7N/8/P2bb2q/8/3B3k w - - 0 30",
         solution: "Bf3+",
         line: ["Qxf3", "Rxf3"],
@@ -696,33 +707,24 @@ const MORE_TACTIC_SETS: readonly {
         picked: true,
       },
       {
-        fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
-        solution: "Bc4+",
-        line: ["Kc5", "Bxf4"],
-        more: { block: ["Qxc4", "Nxc4", "Kxc4", "Bxf4"] },
-      },
-      {
         fen: "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30",
         solution: "Ne2+",
         line: ["Ke5", "Rxg4"],
         more: { regain: ["Kxf5"], block: ["Qxe2", "Nxe2+"] },
       },
       {
-        no: 5,
+        no: 2,
         moved: true,
+        fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
+        solution: "Bc4+",
+        line: ["Kc5", "Bxf4"],
+        more: { block: ["Qxc4", "Nxc4", "Kxc4", "Bxf4"] },
+      },
+      {
         fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30",
         solution: "Nc4+",
         line: ["Kb5", "Rxe6", "some"],
         more: { block: ["Qxc4", "Bxc4"] },
-      },
-      {
-        no: 6,
-        moved: true,
-        fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
-        solution: "Ne4+",
-        line: ["Kb5", "Qxf3", "some"],
-        more: { block: ["Qxe4+", "Kxe4"] },
-        picked: true,
       },
       {
         no: 9,
