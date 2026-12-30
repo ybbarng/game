@@ -139,11 +139,15 @@ export function reloadTrickGuest(
   index = 0,
 ): GuestRoom {
   const old = room.guests[index] as GuestRoom;
-  room.net.disconnect(`g${index}`);
+  const { selfId } = (old as unknown as { transport: { selfId: string } })
+    .transport;
+  // 새로고침할 때마다 다른 연결이고 다른 난수를 쓴다
+  const again = `${selfId}-reloaded`.slice(`g${index}-`.length);
+  room.net.disconnect(selfId);
   old.leave();
   const fresh = new GuestRoom({
     kit: table.kit as never,
-    transport: room.net.join(`g${index}-reloaded`),
+    transport: room.net.join(`g${index}-${again}`),
     name: `손님${index}`,
     token: old.token,
     secret: old.secret,
@@ -151,7 +155,7 @@ export function reloadTrickGuest(
     folds: old.folds,
     fairStore: (old as unknown as { fairStore: never }).fairStore,
     clock: room.clock as never,
-    testRandom: mighty.guestRandom(room.random.child("reloaded"), index),
+    testRandom: mighty.guestRandom(room.random.child(again), index),
   });
   closeWhenDone(room.host, [fresh]);
   fresh.on("incident", (n) => room.incidents.push(n));
