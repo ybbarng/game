@@ -1,4 +1,5 @@
 import { goToStep, lowQuality, shot } from "./cube";
+import { openStep } from "./cube-step";
 import {
   expect,
   type Locator,
@@ -123,8 +124,7 @@ test(
       (window as { __cubeTestHooks?: boolean }).__cubeTestHooks = true;
     });
     await lowQuality(page);
-    await page.goto("/cube/learn/333-start");
-    await goToStep(page, "build");
+    await openStep(page, "333-start", (s) => s.kind === "build");
     const build = page.locator('[data-act="build"]');
     // 첫 장을 GPU가 다 그린 뒤에 누른다(그 전에 진행하면 밀린 GPU 일로 뒤의 짧은 기다림 도중 화면이 멈출 수 있다)
     const canvas = build.locator(
