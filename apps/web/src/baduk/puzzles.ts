@@ -845,9 +845,9 @@ const KO_CONNECTS: readonly RawKoFight[] = [
 ];
 
 /**
- * 끝내기 큰 곳부터: 흑 땅(왼쪽)과 백 땅(오른쪽) 사이가 다 막혔고, 끝내기 두 곳(`spots`)만 남았다. 둘 다 후수다.
- * 엔진으로 찾은 판을 판 대칭으로 돌려 놓았다(endgame.test.ts). 2·4·5번은 숨은 선수나 처음부터 잡히는 돌이 있던 판이라,
- * 끊기는 자리를 돌로 이은 새 판으로 바꾸고 번호를 새로 붙였다(endgame-cut.test.ts, docs/25). 3번도 같은 까닭으로 9번이 되었다.
+ * 끝내기 큰 곳부터: 흑 땅과 백 땅 사이가 다 막혔고, 끝내기 두 곳(`spots`)만 남았다. 둘 다 후수다(endgame.test.ts).
+ * 1번은 엔진으로 찾은 판이다. 옛 2·4·5번은 숨은 선수나 처음부터 잡히는 돌이 있던 판이라, 끊기는 자리를 돌로 이은 새 판으로
+ * 바꾸고 번호를 새로 붙였다(endgame-cut.test.ts, docs/25). 옛 3번도 같은 까닭으로 9번이 되었다.
  * 9번은 표시된 곳의 돌 말고는 모두 산 돌이라 판 전체를 끝까지 읽었고(endgame-whole-suite.ts), 따내는 곳이 작은 쪽이다
  */
 const ENDGAME_BIGGER: readonly RawEndgame[] = [
