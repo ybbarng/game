@@ -491,6 +491,12 @@ export class RemoteMatch<
   /** 다시 이어진 방장이 걸음을 잃어 없을 수 있는 행동. 그 방장에게 보내면 뺀다 */
   private readonly beforeRelink = new WeakSet<SentAction>();
 
+  /** 고른 화면이나 기록에 든 걸음이 다시 이어진 방장에게 남아 있으면 방장에게 없는 행동이 아니다 */
+  private noteLost(entry: SentAction, standing: number): void {
+    if ((entry.step ?? -1) >= standing || (entry.done ?? -1) >= standing)
+      this.beforeRelink.add(entry);
+  }
+
   /** 다시 이어진 방장에게 이 행동이 없다고 볼 수 있나. 남아 있는 걸음에서 이미 기록에 든 것을 봤으면 아니다 */
   private mayWithdraw(entry: SentAction): boolean {
     const { standing } = this;
@@ -772,7 +778,10 @@ export class RemoteMatch<
     this.standing = heard?.standing ?? null;
     for (const [i, entry] of this.outbox.entries()) {
       if (!uncounted) this.nths.set(entry, lost + i + 1);
-      if (heard && !heard.fromOneLink) this.beforeRelink.add(entry);
+      if (!heard || heard.fromOneLink) continue;
+      // 걸음을 적지 않은 예전 것은, 전에 들은 걸음이 하나라도 방장에게 없으면 그 화면도 없을 수 있다.
+      if (entry.step === undefined && heard.lost) this.beforeRelink.add(entry);
+      this.noteLost(entry, heard.standing);
     }
     this.restoredKept = keptMoves ?? null;
     // 마지막 하나는 방장에게 닿지 않았을 수 있다. 둘 이상 많으면 방장이 앞으로 돌아갔다.
@@ -901,11 +910,8 @@ export class RemoteMatch<
   resendLost(mine: number, standing?: number): void {
     this.mine = mine;
     this.standing = standing ?? null;
-    // 고른 화면이나 기록에 든 걸음이 방장에게 남아 있으면 방장에게 없는 행동이 아니다
     if (standing !== undefined)
-      for (const entry of this.outbox)
-        if ((entry.step ?? -1) >= standing || (entry.done ?? -1) >= standing)
-          this.beforeRelink.add(entry);
+      for (const entry of this.outbox) this.noteLost(entry, standing);
     this.shownTurnOf = null;
     // 이 행동을 보낸 때보다 앞으로 돌아갔거나 기기가 스스로 다시 보낸 것이다. 그때 화면이 다시 오면 차례대로 보낸다
     // (`repeat`).

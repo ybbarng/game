@@ -19,7 +19,16 @@ const seenOf = (...at: string[]) => at.map((a) => JSON.stringify(viewOf(a)));
 type Match = RemoteMatch<View, string, never>;
 
 /** 첫 화면 「가」에서 만든 대국. `mayRepeat`은 방이 다시 보내도 된다고 하는지 */
-function open({ mayRepeat = true, deal = (): number => 1 } = {}) {
+function open({
+  mayRepeat = true,
+  deal = (): number => 1,
+  ...first
+}: {
+  mayRepeat?: boolean;
+  deal?: () => number;
+  /** 첫 화면과 함께 온 기록 속 내 행동 수 */
+  mine?: number | undefined;
+} = {}) {
   const sent: { action: string; nth?: number; id: string; again: boolean }[] =
     [];
   const clock = new ManualClock();
@@ -32,7 +41,7 @@ function open({ mayRepeat = true, deal = (): number => 1 } = {}) {
     },
     undefined,
     undefined,
-    0,
+    "mine" in first ? first.mine : 0,
     undefined,
     () => ({ deal: deal(), sentAt: clock.now() }),
     {
@@ -1034,6 +1043,44 @@ describe("새로고침한 참가자가 결과를 기다리던 행동을 되살�
       withdrew: match.withdrew,
     });
     expect(again.withdrew).toBe(true);
+  });
+
+  describe("고른 화면이 방장에게 남아 있으면, 다르게 골라도 목록에서 빼지 않는다", () => {
+    const heard = { standing: 2, lost: true, fromOneLink: false };
+
+    it.each([
+      { name: "결과를 받지 못한 행동", entry: pending(1) },
+      { name: "전에 기록에 들었던 행동", entry: { ...pending(1), done: 2 } },
+    ])("기기가 다시 보낸 뒤: $name", ({ entry }) => {
+      const { match } = open();
+      match.restore([entry], undefined, { heard });
+      match.receive({ view: viewOf("나"), events: [] });
+      match.submit("둘");
+      expect(match.sent).toEqual(['"하나"', '"둘"']);
+    });
+
+    it.each([
+      { name: "걸음을 적은 것", entry: pending(1), lost: true },
+      { name: "걸음을 적지 않은 것", entry: pending(), lost: false },
+    ])(
+      "내 행동 수를 듣지 못해 다시 보내지 않은 뒤: $name",
+      ({ entry, lost }) => {
+        const { match, receive } = open({ mine: undefined });
+        match.restore([entry], undefined, { heard: { ...heard, lost } });
+        receive("나", 0, false, 2);
+        expect(match.submit("둘")).toEqual({ ok: true });
+        expect(match.sent).toEqual(['"하나"', '"둘"']);
+      },
+    );
+  });
+
+  it("걸음을 적지 않은 것도, 전에 들은 걸음이 방장에게 없으면 다른 행동을 고를 때 뺀다", () => {
+    const { match } = open();
+    match.restore([pending()], undefined, {
+      heard: { standing: 1, lost: true, fromOneLink: false },
+    });
+    match.submit("둘");
+    expect([match.sent, match.withdrew]).toEqual([['"둘"'], true]);
   });
 
   it("다 남기지 못해 몇 번째 행동인지 모르면 빼지 않는다", () => {
