@@ -29,6 +29,7 @@ import { ro } from "@/lib/josa";
 import {
   followValue,
   MATERIAL_MATE,
+  materialGain,
   materialValue,
   replyValue,
 } from "./material-line";
@@ -38,6 +39,8 @@ import {
   bestCaptureSee,
   between,
   explainTactic,
+  guardFirst,
+  guardSwap,
   intermezzoWhy,
   type LineMore,
   lureFollows,
@@ -758,6 +761,46 @@ export function moreProblems(
     out.push(
       `해설이 말하는 잡은 뒤 셈 ${said + VALUE[win.kind]} · 탐색 값 ${v - start}`,
     );
+  return tactic === "xray" ? [...out, ...xrayProblems(pos, move)] : out;
+}
+
+/**
+ * 엑스레이 해설이 말하는 셈이 기물 값만 센 탐색과 맞는지(`gain`은 첫 수의 이득, `reply`는 정답 뒤 흑의 받기의 값).
+ * - 지키던 기물부터 잡으면(`guardFirst`) 정답보다 적게 얻고, 말한 셈이 그 수의 값보다 작지 않다(얻는 것을 줄여 말하지 않는다)
+ * - 되잡고 다시 잡는 두 수(`guardSwap`)로 얻는다고 말한 셈이 그 받기의 값을 넘지 않는다(부풀리지 않는다)
+ */
+export function xrayProblems(
+  pos: Position,
+  move: Move,
+  gain: (pos: Position, move: Move) => number = materialGain,
+  reply: (after: Position, reply: Move) => number = replyValue,
+): string[] {
+  const out: string[] = [];
+  const firsts = guardFirst(pos, move);
+  const answer = firsts.length > 0 ? gain(pos, move) : 0;
+  for (const { take, gave, got } of firsts) {
+    const value = gain(pos, take);
+    const said = worth(got) - worth(gave);
+    if (value >= answer || said < value)
+      out.push(
+        `먼저 ${moveToSan(pos, take)}: 탐색 값 ${value} · 해설의 셈 ${said} · 정답 ${answer}`,
+      );
+  }
+  const after = applyMove(pos, move);
+  const swap = guardSwap(pos, move);
+  if (swap) {
+    const sans = [
+      moveToSan(after, swap[0]),
+      moveToSan(applyMove(after, swap[0]), swap[1]),
+    ];
+    const trade = tradeOf(pos, move, sans);
+    const said = trade ? worth(trade.got) - worth(trade.gave) : 0;
+    const value = reply(after, swap[0]) - material(pos.board, "w");
+    if (said > value)
+      out.push(
+        `되잡기 ${sans.join(" ")}: 해설의 셈 ${said} · 탐색 값 ${value}`,
+      );
+  }
   return out;
 }
 
