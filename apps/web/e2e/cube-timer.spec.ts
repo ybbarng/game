@@ -188,7 +188,130 @@ test.describe("3D 없이", () => {
     await page.keyboard.up("Space");
     await phase(page, "inspecting");
   });
+
+  test("휴대폰: 두 손가락이 함께 닿아도 먼저 닿은 손가락 한 번으로 센다", {
+    tag: "@only-phone-portrait",
+  }, async ({ page }) => {
+    await openPaused(page);
+    const box = await page.locator("[data-cube-face]").boundingBox();
+    if (!box) throw new Error("누름 자리가 보이지 않는다");
+    const y = box.y + box.height / 2;
+    const left = { x: box.x + box.width / 3, y, id: 1 };
+    const right = { x: box.x + (box.width * 2) / 3, y, id: 2 };
+    const cdp = await page.context().newCDPSession(page);
+    type Finger = typeof left;
+    const down = (finger: Finger) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [finger],
+      });
+    /** `touchEnd`에는 남은 손가락이 아니라 떼는 손가락을 적는다 */
+    const up = (finger: Finger) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [finger],
+      });
+
+    // 블라인드: 누르고 있는 동안 다른 손가락이 스쳐도 시작하지 않는다
+    await page.getByRole("switch", { name: "블라인드", exact: true }).click();
+    await expect(scramblePicture(page)).toBeVisible();
+    await down(left);
+    await phase(page, "holding");
+    await page.clock.fastForward(400);
+    await phase(page, "ready");
+    await down(right);
+    await up(right);
+    await phase(page, "ready");
+    await up(left);
+    await phase(page, "running");
+
+    // 두 손가락으로 외우기 끝을 눌러도 멈추지 않는다
+    await page.clock.fastForward(2000);
+    await down(left);
+    await down(right);
+    await up(left);
+    await up(right);
+    await phase(page, "running");
+    await page.clock.fastForward(1000);
+    await down(left);
+    await down(right);
+    await phase(page, "idle");
+    await up(left);
+    await up(right);
+    const solves = page.locator("[data-cube-solve]");
+    await expect(solves).toHaveCount(1);
+    await expect(solves).toContainText("3.00");
+
+    // 멈춘 손가락이 닿아 있는 동안에는 새 섞기가 나와도 다른 손가락이 새 풀이를 시작하지 않는다
+    await expect(scramblePicture(page)).toBeVisible();
+    await down(left);
+    await page.clock.fastForward(400);
+    await up(left);
+    await phase(page, "running");
+    await down(left);
+    await up(left);
+    await page.clock.fastForward(1500);
+    await down(left);
+    await phase(page, "idle");
+    await expect(solves).toHaveCount(2);
+    await expect(scramblePicture(page)).toBeVisible();
+    await down(right);
+    await phase(page, "idle");
+    await up(right);
+    await up(left);
+
+    // 다 떼면 다시 시작할 수 있다
+    await down(right);
+    await phase(page, "holding");
+    await up(right);
+    await phase(page, "idle");
+  });
+
+  test("키보드: 두 키를 함께 눌러도 먼저 누른 키 한 번으로 센다", {
+    tag: "@only-desktop",
+  }, async ({ page }) => {
+    await openPaused(page);
+    const keys = page.keyboard;
+    await page.getByRole("switch", { name: "블라인드", exact: true }).click();
+    await expect(scramblePicture(page)).toBeVisible();
+    await keys.down("Space");
+    await page.clock.fastForward(400);
+    await keys.up("Space");
+    await phase(page, "running");
+
+    // 외우기 끝을 두 키로 눌러도 멈추지 않는다
+    await page.clock.fastForward(2000);
+    await keys.down("j");
+    await keys.down("Space");
+    await keys.up("j");
+    await keys.up("Space");
+    await phase(page, "running");
+    await page.clock.fastForward(1000);
+
+    // 멈춘 키를 누르고 있는 동안에는 새 섞기가 나와도 Space가 새 풀이를 시작하지 않는다
+    await keys.down("j");
+    await phase(page, "idle");
+    await expect(page.locator("[data-cube-solve]")).toContainText("3.00");
+    await expect(scramblePicture(page)).toBeVisible();
+    await keys.down("Space");
+    await phase(page, "idle");
+    await keys.up("Space");
+    await keys.up("j");
+    await keys.down("Space");
+    await phase(page, "holding");
+    await keys.up("Space");
+    await phase(page, "idle");
+  });
 });
+
+/** 타이머를 열고 시계를 멈춘다. 이제 시간은 `fastForward`로만 흐른다 */
+async function openPaused(page: Page): Promise<void> {
+  await installClock(page);
+  await page.goto("/cube/timer");
+  await expect(page.locator("[data-cube-timer][data-loaded]")).toBeAttached();
+  await expect(scramblePicture(page)).toBeVisible();
+  await pauseClock(page);
+}
 
 test("타이머 설정: 켜고 끄는 세 설정이 스위치", async ({ page }, info) => {
   await no3d(page);
