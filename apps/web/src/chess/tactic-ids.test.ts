@@ -133,6 +133,15 @@ describe("전술 문제의 번호", () => {
     expect(now.filter((row) => !ISSUED.includes(row))).toEqual([]);
   });
 
+  it("앞 문제를 빼서 번호만 고정했다는 표시(`moved`)는 뺀 번호 뒤에 있던 옛 문제에만 있다", () => {
+    // 새로 고른 문제에 이 표시를 달면 새 문제 기준(`DEEP_SELECTED`)을 비켜 간다. 문제를 빼서 늘어날 때만 여기에 더한다
+    expect(
+      CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).flatMap((p) =>
+        p.kind === "tactic" && p.moved ? [p.id] : [],
+      ),
+    ).toEqual(["interference-5", "interference-6"]);
+  });
+
   it("번호 하나는 한 문제만 가리키고, 지금 쓰지 않는 번호는 다시 쓰지 않는 목록에 있다", () => {
     expect(new Set(ISSUED.map(idOf)).size).toBe(ISSUED.length);
     const used = new Set(now.map(idOf));

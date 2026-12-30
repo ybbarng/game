@@ -158,11 +158,13 @@ export const doubtful = (r: DeepRead) =>
 
 /**
  * 깊은 읽기로 다시 고른 문제: 늘 2천5백만 판까지 읽고, 고르는 기준(`deepProblems`)까지 지킨다. 바꾼 문제는 `puzzles.ts`에서 `no`로
- * 새 번호를 받으므로, `no`가 적힌 문제가 이것이다. 끌어들이기는 처음 올릴 때부터 이 읽기로 골라 `no` 없이도 모두 든다
+ * 새 번호를 받으므로, `no`가 적힌 문제가 이것이다. 앞 문제를 빼서 옛 번호만 고정한 문제(`moved`)는 새로 고른 것이 아니라 뺀다.
+ * 끌어들이기는 처음 올릴 때부터 이 읽기로 골라 `no` 없이도 모두 든다
  */
 export const DEEP_SELECTED: readonly string[] = CHESS_PUZZLE_SETS.flatMap((s) =>
   s.puzzles.flatMap((p) =>
-    p.kind === "tactic" && (p.no !== undefined || p.tactic === "decoy")
+    p.kind === "tactic" &&
+    ((p.no !== undefined && !p.moved) || p.tactic === "decoy")
       ? [p.id]
       : [],
   ),

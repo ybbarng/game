@@ -15,12 +15,14 @@ import {
 /**
  * 전술 문제 자료 한 줄: 판·정답과 주된 수순, 주된 수순을 더 풀어 주는 자료(`LineMore`, 필요한 문제만). 푼 기록이 문제 번호(id)로
  * 남아, 문제를 바꾸거나 앞 문제를 빼면 `no`로 번호를 적어 옛 기록이 다른 문제에 붙지 않게 한다(없으면 묶음 안 차례가 번호다).
- * 쓰지 않게 된 번호는 `RETIRED_TACTIC_IDS`에 둔다
+ * 쓰지 않게 된 번호는 `RETIRED_TACTIC_IDS`에 둔다. `no`가 있으면 새로 고른 문제로 보고 새 문제 기준(`DEEP_SELECTED`)을 지키는지 시험이
+ * 본다. 앞 문제를 빼서 차례가 밀려 옛 번호만 고정한 문제는 새로 고른 것이 아니라 `moved`를 함께 둔다
  */
 type TacticRaw = Raw & {
   line: MainLine;
   more?: LineMore;
   no?: number;
+  moved?: true;
   picked?: true;
 };
 
@@ -44,6 +46,8 @@ export const RETIRED_TACTIC_IDS: readonly string[] = [
   "intermezzo-8",
   "undermining-8",
   "xray-7",
+  "interference-4",
+  "interference-8",
 ];
 
 /** 전술 묶음의 자료를 문제로 */
@@ -84,10 +88,10 @@ export type ChessPuzzle = {
       line: MainLine;
       /** 주된 수순 뒤 흑이 되찾는 수·다른 받기(해설이 말한다. 시험이 기물 값만 센 탐색과 같은지 본다, `LineMore`) */
       more?: LineMore;
-      /** 문제를 바꿔 새로 받은 번호(묶음 안 차례가 번호인 문제에는 없다) */
+      /** 묶음 안 차례와 다른 번호. 문제를 바꿔 새로 받았거나(`moved` 없음), 앞 문제를 빼서 옛 번호를 고정한 것이다(`moved`) */
       no?: number;
-      /** 기물 셈이 고른 백 수가 깊게 읽으니 손해라, 해설 수순을 깊은 읽기로 골라 적음(`tacticLine`·`lineMore`의 `picked`).
-       * `interference-9`(화면에서 일곱째)는 판을 바꿀 문제라 끼어든 기물을 잡는 받기를 말하지 않는다 */
+      moved?: true;
+      /** 기물 셈이 고른 백 수가 깊게 읽으니 손해라, 해설 수순을 깊은 읽기로 골라 적음(`tacticLine`·`lineMore`의 `picked`) */
       picked?: true;
     }
   | { kind: "endgame" }
@@ -704,18 +708,16 @@ const MORE_TACTIC_SETS: readonly {
         more: { regain: ["Kxf5"], block: ["Qxe2", "Nxe2+"] },
       },
       {
-        fen: "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
-        solution: "Nf7+",
-        line: ["Kh5", "Rxc7", "some"],
-        more: { block: ["Qxf7+", "Bxf7"] },
-      },
-      {
+        no: 5,
+        moved: true,
         fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30",
         solution: "Nc4+",
         line: ["Kb5", "Rxe6", "some"],
         more: { block: ["Qxc4", "Bxc4"] },
       },
       {
+        no: 6,
+        moved: true,
         fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
         solution: "Ne4+",
         line: ["Kb5", "Qxf3", "some"],
@@ -727,14 +729,7 @@ const MORE_TACTIC_SETS: readonly {
         fen: "n4R2/7k/P7/8/4q3/1R6/5K2/8 w - - 0 30",
         solution: "Rb7+",
         line: ["Nc7", "Rxc7+", "some"],
-        more: {},
-        picked: true,
-      },
-      {
-        fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
-        solution: "Nc3+",
-        line: ["Kb2", "Kxe5", "some"],
-        more: { block: ["Qxc3", "Rxc3"] },
+        more: { block: ["Qxb7", "axb7"] },
       },
     ],
   },
