@@ -33,8 +33,10 @@ const RECORDS: readonly (EndlessRead & {
   shown: string[];
 })[] = CHECKED.puzzles;
 
+// pin-4는 상한까지 펼쳐야 해, 펼친 판만으로 벗어남을 가리는 규칙이 바뀌면 답이 달라진다. 나머지는 상한에 닿지 않는다
 const RECOUNT = [
   "pin-3",
+  "pin-4",
   "skewer-2",
   "discovered-1",
   "undermining-9",
@@ -89,8 +91,8 @@ describe("전술 문제: 끝없는 체크 기록", () => {
     ).toEqual([]);
   });
 
-  it("새로 고른 문제는 흑의 체크에서 모두 벗어난다", () => {
-    // 모름이 남은 판은 새로 넣지 않는다. interference-9는 이 확인이 생기기 전에 골라, 바꿀 판을 찾는 중이다
+  it("새로 고른 문제에는 못 벗어남이나 모름이 없다", () => {
+    // 바로 얻는 수가 없어 못 본 받기는 여기서 보지 않는다. 모름이 남은 판은 새로 넣지 않는다. interference-9는 이 확인이 생기기 전에 골라, 바꿀 판을 찾는 중이다
     expect(
       RECORDS.filter(
         (c) =>
@@ -129,6 +131,22 @@ describe("끝없는 체크 세기", () => {
   it("체크하며 메이트할 수 있어도 못 벗어남", () => {
     const back = parseFen("1r4k1/8/8/8/8/8/5PPP/6K1 b - - 0 30");
     expect(endlessChecks(back, 1_000)).toBe("held");
+  });
+
+  it("흑이 스테일메이트가 되면 못 벗어남", () => {
+    const now = parseFen("k7/2Q5/2K5/8/8/8/8/8 b - - 0 30");
+    expect(endlessChecks(now, 1_000)).toBe("held");
+    // Re1+에 백은 룩으로 잡는 수뿐이고, 잡으면 흑이 둘 수가 없다
+    const taken = "k3r3/p7/P7/8/5B2/8/6PP/3R3K b - - 0 30";
+    expect(endlessChecks(parseFen(taken), 1_000)).toBe("held");
+    // 같은 판에 흑이 옮길 폰(d5)이 하나 더 있으면 벗어난다
+    const spare = "k3r3/p7/P7/3p4/5B2/8/6PP/3R3K b - - 0 30";
+    expect(endlessChecks(parseFen(spare), 1_000)).toBe("free");
+  });
+
+  it("흑이 메이트를 당한 판은 벗어남", () => {
+    const mate = parseFen("k7/1Q6/2K5/8/8/8/8/8 b - - 0 30");
+    expect(endlessChecks(mate, 1_000)).toBe("free");
   });
 
   it("다 펼치지 못하면 모름", () => {
