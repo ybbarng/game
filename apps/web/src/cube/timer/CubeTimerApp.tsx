@@ -50,6 +50,7 @@ import {
   type TimerEventOut,
   TimerMachine,
 } from "./machine";
+import { OnePress } from "./one-press";
 import { ScramblePicture } from "./ScramblePicture";
 import { playTimerCue, WARN_CUE } from "./sound";
 import {
@@ -121,6 +122,12 @@ function typing(target: EventTarget | null): boolean {
     el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable
   );
 }
+
+/**
+ * 두 손으로 함께 누른 키로 보는 사이. 맥은 ⌘와 함께 누른 글자 키의 떼기를 알리지 않는 때가 있어, 이보다 오래 눌려 있는
+ * 것으로 보이는 키는 다음 누름을 막지 않는다
+ */
+const KEY_HELD_MS = 500;
 
 /** 이보다 오래된 입력 시각은 믿지 않는다 */
 const MAX_INPUT_LAG_MS = 1000;
@@ -304,12 +311,18 @@ export function CubeTimerApp() {
     // 이 화면이 받은 Space 누름(떼기도 이 화면이 받는다). 키보드 초점이 스위치·단추에 있을 때 그 컨트롤이 Space를 받으면
     // 누름은 창에 오지 않아(스위치는 Space를 창으로 넘기지 않는다) 떼기도 양보한다
     let spaceHeld = false;
+    const keys = new OnePress<string>(KEY_HELD_MS);
+    const keyOf = (e: KeyboardEvent) => e.code || e.key;
+    const press = (e: KeyboardEvent) => {
+      const at = inputTime(e.timeStamp);
+      if (keys.take(keyOf(e), at)) machine.press(at);
+    };
     const down = (e: KeyboardEvent) => {
       if (machine.view().phase === "running") {
         if (e.repeat) return;
         e.preventDefault();
         if (e.key === " ") spaceHeld = true;
-        machine.press(inputTime(e.timeStamp));
+        press(e);
         return;
       }
       if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -320,38 +333,64 @@ export function CubeTimerApp() {
         e.preventDefault();
         spaceHeld = true;
         if (e.repeat || !canBegin()) return;
-        machine.press(inputTime(e.timeStamp));
+        press(e);
       } else if (e.key === "Escape") {
         machine.cancel();
       }
     };
     const up = (e: KeyboardEvent) => {
+      const counted = keys.lift(keyOf(e));
       if (e.key !== " ") return;
       if (!spaceHeld && spaceForFocused(e.target)) return;
       spaceHeld = false;
       if (typing(e.target) && machine.view().phase === "idle") return;
       e.preventDefault();
-      machine.release(inputTime(e.timeStamp));
+      if (counted) machine.release(inputTime(e.timeStamp));
+    };
+    // 누르고 있는 채 창이 뒤로 가면 언제 떼는지 알 수 없다. 준비를 그만둔다
+    const blur = () => {
+      spaceHeld = false;
+      const { phase } = machine.view();
+      if (keys.clear() && (phase === "holding" || phase === "ready"))
+        machine.cancel();
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
     };
   }, [loaded, machine, canBegin]);
 
   // 누름(휴대폰은 길게 누르기)
+  const [fingers] = useState(() => new OnePress<number>());
   const pointerDown = (e: React.PointerEvent) => {
     if (!mainPress(e)) return;
     e.preventDefault();
     if (!canBegin()) return;
-    machine.press(inputTime(e.timeStamp));
+    // 첫 손가락(`isPrimary`)이면 닿아 있는 다른 손가락이 없다. 떼는 것을 놓쳤어도 여기서 풀린다
+    if (e.isPrimary) fingers.clear();
+    const at = inputTime(e.timeStamp);
+    if (fingers.take(e.pointerId, at)) machine.press(at);
   };
-  const pointerUp = (e: React.PointerEvent) =>
-    machine.release(inputTime(e.timeStamp));
-  // 브라우저가 누르기를 가로채면(스크롤·알림 등) 떼기가 아니므로 시작하지 않고 대기로 돌아간다
-  const pointerCancel = () => machine.cancel();
+  // 떼기는 창에서 받는다. 멈추면 누른 덮개가 바로 사라져, 덮개에 달면 멈춘 손가락이 떨어진 것을 모른다
+  useEffect(() => {
+    const up = (e: PointerEvent) => {
+      if (fingers.lift(e.pointerId)) machine.release(inputTime(e.timeStamp));
+    };
+    // 브라우저가 누르기를 가로채면(스크롤·알림 등) 떼기가 아니므로 시작하지 않고 대기로 돌아간다
+    const cancel = (e: PointerEvent) => {
+      if (fingers.lift(e.pointerId)) machine.cancel();
+    };
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    return () => {
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+    };
+  }, [fingers, machine]);
 
   return (
     <div
@@ -400,8 +439,6 @@ export function CubeTimerApp() {
               blind={info.blind}
               hideRunning={book.settings.hideRunning}
               onPointerDown={pointerDown}
-              onPointerUp={pointerUp}
-              onPointerCancel={pointerCancel}
             />
           </section>
 
@@ -449,8 +486,6 @@ export function CubeTimerApp() {
           blind={info.blind}
           hideRunning={book.settings.hideRunning}
           onPointerDown={pointerDown}
-          onPointerUp={pointerUp}
-          onPointerCancel={pointerCancel}
         />
       )}
     </div>
@@ -629,8 +664,6 @@ interface FaceProps {
   blind: boolean;
   hideRunning: boolean;
   onPointerDown: (e: React.PointerEvent) => void;
-  onPointerUp: (e: React.PointerEvent) => void;
-  onPointerCancel: () => void;
 }
 
 function TimerFace({
@@ -638,8 +671,6 @@ function TimerFace({
   view,
   hideRunning,
   onPointerDown,
-  onPointerUp,
-  onPointerCancel,
 }: FaceProps & {
   /** 섞기를 만드는 중이라 누름을 받지 않는다 */
   waiting?: boolean;
@@ -650,8 +681,6 @@ function TimerFace({
     <div
       className="flex min-h-56 cursor-pointer touch-none select-none flex-col items-center justify-center gap-2 rounded-xl bg-white/5 p-6"
       onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
       onContextMenu={(e) => e.preventDefault()}
       data-cube-face
       data-cube-face-waiting={waiting ? "" : undefined}
@@ -698,8 +727,6 @@ function ActiveOverlay({
   blind,
   hideRunning,
   onPointerDown,
-  onPointerUp,
-  onPointerCancel,
 }: FaceProps & { view: MachineView }) {
   const now = useNow(true);
   const { text, tone, sub } = faceText(view, hideRunning, now);
@@ -709,8 +736,6 @@ function ActiveOverlay({
     <div
       className="fixed inset-0 z-50 flex touch-none select-none flex-col items-center justify-center gap-4 bg-neutral-950"
       onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
       onContextMenu={(e) => e.preventDefault()}
       data-cube-overlay
     >

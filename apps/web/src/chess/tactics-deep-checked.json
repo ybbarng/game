@@ -878,23 +878,23 @@
     ]
   },
   {
-    "id": "undermining-8",
-    "fen": "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30",
-    "solution": "Qxb3",
-    "start": -1320,
-    "answer": -1383,
-    "other": "Qf4+",
-    "best": -1752,
-    "depth": 13,
+    "id": "undermining-9",
+    "fen": "4RK2/8/6R1/2P5/2n1r3/6nk/8/8 w - - 0 30",
+    "solution": "Rxg3+",
+    "start": -40,
+    "answer": 740,
+    "other": "Rxe4",
+    "best": 53,
+    "depth": 18,
     "nodes": 25000000,
     "mates": [],
     "shown": [
       {
-        "line": ["Rbxb3", "Kxf7"],
-        "answer": -1355,
-        "other": "Ne6",
-        "best": -1752,
-        "depth": 13,
+        "line": ["Kxg3", "Rxe4"],
+        "answer": 774,
+        "other": "c6",
+        "best": -40,
+        "depth": 18,
         "nodes": 25000000
       }
     ]
@@ -1140,6 +1140,22 @@
         "best": 0,
         "depth": 15,
         "nodes": 25000000
+      },
+      {
+        "line": ["Qxc4", "Nxc4"],
+        "answer": 87,
+        "other": "Ra7",
+        "best": -1496,
+        "depth": 15,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Qxc4", "Nxc4", "Kxc4", "Bxf4"],
+        "answer": 87,
+        "other": "Ra4+",
+        "best": 0,
+        "depth": 16,
+        "nodes": 25000000
       }
     ]
   },
@@ -1162,6 +1178,14 @@
         "best": 38,
         "depth": 16,
         "nodes": 25000000
+      },
+      {
+        "line": ["Qxe2", "Nxe2+"],
+        "answer": 1171,
+        "other": "Rxg4+",
+        "best": -1382,
+        "depth": 17,
+        "nodes": 3000000
       }
     ]
   },
@@ -1183,6 +1207,14 @@
         "other": "Nxe5+",
         "best": -489,
         "depth": 13,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Qxf7+", "Bxf7"],
+        "answer": 0,
+        "other": "Kc6",
+        "best": -1570,
+        "depth": 14,
         "nodes": 25000000
       }
     ]
@@ -1206,6 +1238,14 @@
         "best": 1206,
         "depth": 12,
         "nodes": 3000000
+      },
+      {
+        "line": ["Qxc4", "Bxc4"],
+        "answer": 1772,
+        "other": "Rf5+",
+        "best": 909,
+        "depth": 13,
+        "nodes": 3000000
       }
     ]
   },
@@ -1226,6 +1266,14 @@
         "answer": 365,
         "other": "Qb3+",
         "best": 346,
+        "depth": 12,
+        "nodes": 3000000
+      },
+      {
+        "line": ["Qxe4+", "Kxe4"],
+        "answer": 1000,
+        "other": "Kf6",
+        "best": -440,
         "depth": 12,
         "nodes": 3000000
       }
@@ -1271,6 +1319,14 @@
         "other": "Bd4",
         "best": -755,
         "depth": 14,
+        "nodes": 25000000
+      },
+      {
+        "line": ["Qxc3", "Rxc3"],
+        "answer": -67,
+        "other": "Ba5",
+        "best": -2103,
+        "depth": 13,
         "nodes": 25000000
       }
     ]

@@ -5,6 +5,7 @@ import {
   COLUMNS,
   indexOf,
   pointName,
+  STONE_NAMES,
   type Stone,
   starPoints,
   xyOf,
@@ -16,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { BoardVoice } from "@/components/board-game/BoardVoice";
 import { pressedHere } from "@/lib/pressed-here";
 
 /** 판 가장자리 여백(칸 단위). 바깥 줄 위 돌이 잘리지 않고 줄 이름이 들어갈 만큼 */
@@ -136,7 +138,15 @@ export function BadukBoard({
   const stroke = size >= 19 ? 0.05 : 0.04;
   const label = { fontSize: 0.38, fill: LINE, opacity: 0.75 } as const;
 
-  return (
+  /** 자리에 있는 것(화면 읽기) */
+  const seen = (i: number) =>
+    board[i]
+      ? STONE_NAMES[board[i] as Stone]
+      : legalSet.has(i)
+        ? "빈자리"
+        : "둘 수 없는 자리";
+
+  const picture = (
     <svg
       ref={svg}
       viewBox={`0 0 ${view} ${view}`}
@@ -350,5 +360,23 @@ export function BadukBoard({
           );
         })}
     </svg>
+  );
+  return (
+    <BoardVoice
+      turn={canPlay ? myStone : null}
+      moved={
+        lastMove === null
+          ? null
+          : {
+              by: board[lastMove] as Stone,
+              text: `${seen(lastMove)} ${pointName(lastMove, size)}`,
+            }
+      }
+      cursor={
+        canPlay && aim !== null ? `${pointName(aim, size)}, ${seen(aim)}` : null
+      }
+    >
+      {picture}
+    </BoardVoice>
   );
 }

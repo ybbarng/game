@@ -110,7 +110,7 @@ describe("되살아나는 셋 문제 화면", () => {
     open("revive-3");
     const puzzle = REVIVE_PUZZLES[2] as (typeof REVIVE_PUZZLES)[number];
     // 나중에 나오는 글이라 처음부터 있는 상자에 들어간다
-    const box = document.querySelector("[data-live-box]");
+    const box = document.querySelector("[data-live-box]:not(.sr-only)");
     expect(box?.textContent).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "힌트" }));
     expect(box?.textContent).toBe(reviveHint(puzzle));

@@ -13,6 +13,7 @@ import {
   xyOf,
 } from "@game/chess-engine";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { BoardVoice, cursorNote } from "@/components/board-game/BoardVoice";
 import { mainPress, pressedHere } from "@/lib/pressed-here";
 
 import { type PieceSet, useChessSettings } from "../settings";
@@ -337,7 +338,14 @@ export function ChessBoard({
 
   const highlight = new Set(lastMove ? [lastMove.from, lastMove.to] : []);
 
-  return (
+  const sideAt = (i: number) => (board[i] ?? "")[0] as Side;
+  /** 칸에 있는 것(화면 읽기) */
+  const seen = (i: number) => {
+    const cell = board[i];
+    return cell ? pieceLabel(cell) : "빈칸";
+  };
+
+  const picture = (
     <svg
       ref={svg}
       viewBox={`0 0 ${SIZE} ${SIZE}`}
@@ -573,6 +581,24 @@ export function ChessBoard({
         />
       )}
     </svg>
+  );
+  return (
+    <BoardVoice
+      turn={legal[0] ? sideAt(legal[0].from) : null}
+      moved={
+        lastMove && {
+          by: sideAt(lastMove.to),
+          text: `${seen(lastMove.to)} ${squareName(lastMove.to)}, ${squareName(lastMove.from)}에서`,
+        }
+      }
+      cursor={
+        cursor === null
+          ? null
+          : `${squareName(cursor)}, ${seen(cursor)}${cursorNote(cursor, selected, targets)}`
+      }
+    >
+      {picture}
+    </BoardVoice>
   );
 }
 
