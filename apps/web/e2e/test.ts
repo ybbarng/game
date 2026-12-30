@@ -117,7 +117,8 @@ function waitForFrameAfterResize(page: Page): void {
 
 /**
  * CI에서는 파일로 남기기만 하는 스크린샷(`path`를 준 것)을 찍지 않는다. 사람이 직접 보는 용도라 CI에서는 아무도
- * 보지 않고(실패하면 trace가 남는다), 전체 페이지 스크린샷이 화면 시험 시간의 큰 몫을 썼다(2026-11-01).
+ * 보지 않고(실패하면 trace가 남는다), 전체 페이지 스크린샷이 화면 시험 시간의 큰 몫을 썼다(2026-11-01). 요소 하나만
+ * 찍는 것도 같다(2026-12-30, 표를 48번 찍던 시험은 시간의 3분의 1이 스크린샷이었다).
  * 판정에 쓰는 스크린샷(결과 값을 쓰는 것)은 그대로 찍는다. `E2E_SCREENSHOTS=1`이면 CI에서도 찍는다
  */
 const SKIP_SCREENSHOTS = !!process.env.CI && !process.env.E2E_SCREENSHOTS;
@@ -144,6 +145,24 @@ function skipSavedScreenshots(page: Page): void {
   const shot = page.screenshot.bind(page);
   page.screenshot = async (options?: Parameters<Page["screenshot"]>[0]) =>
     options?.path ? Buffer.alloc(0) : shot(options);
+  skipSavedElementScreenshots(page.locator("html"));
+}
+
+/** 요소 하나만 찍는 스크린샷(`locator.screenshot`)도 함께 건너뛰게 고친 바탕 객체 */
+const elementShotsSkipped = new WeakSet<object>();
+
+/** 요소는 부를 때마다 새로 만들어지므로 요소 하나가 아니라 바탕 객체를 한 번만 고친다. 어느 요소를 주어도 같다 */
+function skipSavedElementScreenshots(any: Locator): void {
+  const base = Object.getPrototypeOf(any) as Locator;
+  if (elementShotsSkipped.has(base)) return;
+  elementShotsSkipped.add(base);
+  const shot = base.screenshot;
+  base.screenshot = async function (
+    this: Locator,
+    options?: Parameters<Locator["screenshot"]>[0],
+  ) {
+    return options?.path ? Buffer.alloc(0) : shot.call(this, options);
+  };
 }
 
 const READY = "html[data-hydrated]";
