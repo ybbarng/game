@@ -66,11 +66,11 @@ describe("엑스레이 해설: 지키던 기물부터 잡으면", () => {
         "흑 퀸(g6)부터 잡으면 정답만큼 얻지 못해요. 백 퀸(e8)으로 잡으면(Qxg6) 흑 비숍(h5)이 되잡아(Bxg6) 퀸끼리 바꾸는 데 그쳐요.",
       ],
       "xray-8": [
-        "흑 룩(c5)부터 잡으면 정답만큼 얻지 못해요. 백 퀸(f5)으로 잡으면(Qxc5) 흑 퀸(e3)이 되잡아(Qxc5) 퀸을 주고 룩을 얻어 손해예요.",
+        "흑 룩(c5)부터 잡으면 오히려 손해예요. 백 퀸(f5)으로 잡으면(Qxc5) 흑 퀸(e3)이 되잡아요(Qxc5). 백은 퀸을 주고 룩을 얻어요.",
       ],
       "xray-9": [
-        "흑 퀸(e6)부터 잡으면 정답만큼 얻지 못해요. 백 룩(e8)으로 잡으면(Rxe6) 흑 룩(f4)이 백 퀸(f5)을 체크하며 잡아요(Rxf5+). 백이 되잡아도(Nxf5) 흑 비숍(a2)이 백 룩(e6)까지 잡아(Bxe6) 퀸·룩끼리 바꾸는 데 그쳐요.",
-        "백 퀸(f5)으로 잡아도(Qxe6) 흑 비숍(a2)이 되잡아요(Bxe6). 백이 다시 잡아도(Rxe6) 퀸끼리 바꾸고 비숍만 얻어요.",
+        "흑 퀸(e6)부터 잡으면 정답만큼 얻지 못해요. 백 룩(e8)으로 잡으면(Rxe6) 흑 룩(f4)이 백 퀸(f5)을 체크하며 잡아요(Rxf5+). 백이 되잡아도(Nxf5) 흑 비숍(a2)이 백 룩(e6)까지 잡아(Bxe6) 퀸은 퀸끼리, 룩은 룩끼리 바꾸는 데 그쳐요.",
+        "백 퀸(f5)으로 잡아도(Qxe6) 흑 비숍(a2)이 되잡아요(Bxe6). 백이 다시 잡아도(Rxe6) 퀸끼리 바꾸고 비숍만 얻어요. 정답은 나이트(d7)까지 얻어요.",
       ],
     });
   });
@@ -91,6 +91,18 @@ describe("엑스레이 해설: 지키던 기물부터 잡으면", () => {
       squareName(r.reply.from),
     ]);
     expect(Object.fromEntries(rows)).toEqual({ e1: "f5", f4: "a7" });
+  });
+
+  it("이어지는 잡기가 해설이 적는 둘을 넘으면 말하지 않는다", () => {
+    // 퀸(b4)부터 잡으면 폰(c5)이 되잡고 백이 다시 잡는다. c6이 폰 대신 나이트이면 그 칸에서 흑과 백이 한 번씩 더 잡는다
+    const first = (fen: string) => {
+      const pos = board(fen);
+      const move = moveOf(pos, "Rxb6");
+      expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("xray");
+      return guardFirst(pos, move).map((r) => r.then.length);
+    };
+    expect(first("8/5N2/1np5/1Rp3bk/1q6/B7/1Q6/7K")).toEqual([1, 0, 1]);
+    expect(first("8/5N2/1nn5/1Rp3bk/1q6/B7/1Q6/7K")).toEqual([]);
   });
 
   it("지키던 기물이 정답이 잡는 기물보다 비싸지 않으면 말하지 않는다", () => {
@@ -184,12 +196,33 @@ describe("엑스레이 해설의 셈과 기물 값만 센 탐색", () => {
   });
 
   it("먼저 잡아도 정답만큼 얻거나, 말한 것보다 더 얻으면 가려낸다", () => {
-    expect(problems({ "Rxd7+": 330, Rxe6: -100, Qxe6: 330 }, 720)).toEqual([
+    expect(problems({ "Rxd7+": 330, Rxe6: -100, Qxe6: 330 }, 720)).toContain(
       "먼저 Qxe6: 탐색 값 330 · 해설의 셈 330 · 정답 330",
-    ]);
+    );
     expect(problems({ "Rxd7+": 650, Rxe6: 100, Qxe6: 330 }, 720)).toEqual([
       "먼저 Rxe6: 탐색 값 100 · 해설의 셈 0 · 정답 650",
     ]);
+  });
+
+  it("정답이 더 얻는 것이 해설이 말한 나이트(320)에 못 미치면 가려낸다", () => {
+    const gains = { Rxe6: -100, Qxe6: 330 };
+    expect(problems({ ...gains, "Rxd7+": 649 }, 720)).toEqual([
+      "먼저 Qxe6: 정답이 더 얻는 것 319 · 정답이 잡는 기물 320",
+    ]);
+  });
+
+  it("손해라고 한 수가 탐색 값으로는 잃지 않으면 가려낸다", () => {
+    // 룩을 퀸으로 잡으면 흑 퀸이 되잡는다(xray-8)
+    const p = board("1k4K1/8/5R2/Rnr2Q2/8/b3q2P/8/8");
+    const read = (first: number) =>
+      xrayProblems(
+        p,
+        moveOf(p, "Rxb5+"),
+        (q, m) => (moveToSan(q, m) === "Qxc5" ? first : 320),
+        () => 10_000,
+      );
+    expect(read(-400)).toEqual([]);
+    expect(read(0)).toContain("먼저 Qxc5: 손해라고 하지만 탐색 값 0");
   });
 
   it("되잡기에서 얻는다고 말한 것이 탐색 값을 넘으면 가려낸다", () => {

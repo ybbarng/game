@@ -2061,7 +2061,7 @@ export interface GuardFirst {
  * - 그 칸을 되잡으면 이득인 잡기가 그 칸에서 끝날 때까지 잇는다
  * - 다른 백 기물을 잡으면, 백이 되잡고 흑이 처음 잡은 백 기물까지 잡는 두 수를 잇는다(둘 다 이득일 때만)
  * 주고받은 기물 점수가 엑스레이가 얻는 것(정답이 잡은 기물과 지키던 기물을 얻고 옮긴 기물을 줌)보다 적지 않거나 흑이 이득 보는
- * 잡기가 없는 수가 하나라도 있으면 빈 목록(까닭을 말하지 못한다)
+ * 잡기가 없는 수, 이어지는 잡기가 셋을 넘는 수가 하나라도 있으면 빈 목록(까닭을 말하지 못한다)
  */
 export function guardFirst(pos: Position, move: Move): GuardFirst[] {
   const guard = tacticsOf(pos, move).find((s) => s.tactic === "xray")?.guard;
@@ -2101,6 +2101,8 @@ export function guardFirst(pos: Position, move: Move): GuardFirst[] {
         add(b);
       }
     }
+    // 해설(`guardFirstText`)은 이어지는 잡기를 둘까지 적는다. 더 이어지면 적은 수순과 셈이 어긋난다
+    if (then.length > 2) return null;
     const gave: Kind[] = [];
     const got: Kind[] = [];
     let p = pos;
@@ -2119,7 +2121,22 @@ export function guardFirst(pos: Position, move: Move): GuardFirst[] {
   return rows.every((r) => r !== null) ? rows : [];
 }
 
-/** 「퀸끼리 바꾸고 비숍만 얻어요」처럼 같은 종류를 서로 바꾼 것을 따로 말한 셈 */
+/**
+ * 엑스레이: 지키던 기물부터 잡는 수가 모두 두 점 넘게 잃으면 「오히려 손해예요」라고 한다(과부하 `otherFirstText`와 같은 기준). bench가
+ * 기물 셈으로도 잃는지 본다(`tactic-gain.ts` `xrayProblems`)
+ */
+export const guardFirstLoses = (rows: readonly GuardFirst[]): boolean =>
+  rows.length > 0 && rows.every((r) => points(r.got) - points(r.gave) <= -2);
+
+/**
+ * 엑스레이: 지키던 기물부터 잡아도 얻기는 하지만 정답이 잡는 기물은 못 얻는 수인가. 그러면 해설이 「정답은 나이트까지 얻어요」로 차이를
+ * 말한다. 정답이 정말 그 기물 값만큼 더 얻는지는 bench가 본다
+ */
+export const guardFirstMisses = (r: GuardFirst, move: Move): boolean =>
+  points(r.got) > points(r.gave) &&
+  [r.reply, ...r.then].every((m) => m.to !== move.to);
+
+/** 「퀸끼리 바꾸고 비숍만 얻어요」처럼 같은 종류를 서로 바꾼 것을 따로 말한 셈. 손해면 「백은」으로 여는 문장이다 */
 function swapText(gave: readonly Kind[], got: readonly Kind[]): string {
   const rest = [...got];
   const swapped: Kind[] = [];
@@ -2129,41 +2146,61 @@ function swapText(gave: readonly Kind[], got: readonly Kind[]): string {
     if (i < 0) lost.push(k);
     else swapped.push(...rest.splice(i, 1));
   }
-  const both = swapped.length > 0 ? `${kindsText(swapped)}끼리 ` : "";
+  // 「퀸·룩끼리」는 퀸과 룩을 맞바꾼 것으로 읽힌다(2026-12-30 리뷰)
+  const kinds = [...new Set(swapped)].map((k) => KIND_NAMES[k]);
+  const both =
+    kinds.length > 1
+      ? `${kinds.map((k) => `${topic(k)} ${k}끼리`).join(", ")} `
+      : kinds.length === 1
+        ? `${kinds[0]}끼리 `
+        : "";
   if (lost.length === 0)
     return rest.length === 0
       ? `${both}바꾸는 데 그쳐요.`
       : `${both ? `${both}바꾸고 ` : ""}${kindsText(rest)}만 얻어요.`;
   const lead = both ? `${both}바꾸고, ` : "";
-  if (rest.length === 0) return `${lead}${obj(kindsText(lost))} 잃어요.`;
+  // 앞 문장의 주어가 흑이라, 잃는 쪽이 백임을 밝힌다
+  if (rest.length === 0) return `백은 ${lead}${obj(kindsText(lost))} 잃어요.`;
   return points(lost) > points(rest)
-    ? `${lead}${obj(kindsText(lost))} 주고 ${obj(kindsText(rest))} 얻어 손해예요.`
+    ? `백은 ${lead}${obj(kindsText(lost))} 주고 ${obj(kindsText(rest))} 얻어요.`
     : `${lead}${obj(kindsText(lost))} 주고 ${obj(kindsText(rest))} 얻는 데 그쳐요.`;
 }
 
 /** 엑스레이: 지키던 흑 기물부터 잡으면 정답만 못한 까닭(`guardFirst`)을 잡는 수마다 한 줄로 */
 function guardFirstText(pos: Position, move: Move): string[] {
-  return guardFirst(pos, move).map(({ take, reply, then, gave, got }, i) => {
+  const rows = guardFirst(pos, move);
+  const lead = guardFirstLoses(rows)
+    ? "오히려 손해예요"
+    : "정답만큼 얻지 못해요";
+  return rows.map((r, i) => {
+    const { take, reply, then, gave, got } = r;
     const next = applyMove(pos, take);
     const replied = applyMove(next, reply);
     const hunter = `흑 ${subj(named(next.board, reply.from))}`;
     const back = reply.to === take.to;
     const does = `${back ? "" : `백 ${obj(named(next.board, reply.to))} `}${inCheck(replied.board, "w") ? "체크하며 " : ""}${back ? "되잡아" : "잡아"}`;
     const san = moveToSan(next, reply);
-    const sum = swapText(gave, got);
+    const swap = swapText(gave, got);
+    const sum =
+      i === rows.length - 1 && guardFirstMisses(r, move)
+        ? `${swap} 정답은 ${named(pos.board, move.to)}까지 얻어요.`
+        : swap;
+    /** 흑이 잡는 수 뒤에 셈을 잇는다. 「백은」으로 여는 셈은 새 문장이다 */
+    const close = (s: string) =>
+      sum.startsWith("백은") ? `요(${s}). ${sum}` : `(${s}) ${sum}`;
     const [w, b] = then;
     const last = w && applyMove(replied, w);
     const rest = !w
-      ? `(${san}) ${sum}`
+      ? close(san)
       : !b || !last
         ? `요(${san}). 백이 다시 잡아도(${moveToSan(replied, w)}) ${sum}`
         : back
-          ? `요(${san}). 백이 다시 잡아도(${moveToSan(replied, w)}) 흑 ${subj(named(last.board, b.from))} 또 잡아(${moveToSan(last, b)}) ${sum}`
-          : `요(${san}). 백이 되잡아도(${moveToSan(replied, w)}) 흑 ${subj(named(last.board, b.from))} 백 ${named(last.board, b.to)}까지 잡아(${moveToSan(last, b)}) ${sum}`;
+          ? `요(${san}). 백이 다시 잡아도(${moveToSan(replied, w)}) 흑 ${subj(named(last.board, b.from))} 또 잡아${close(moveToSan(last, b))}`
+          : `요(${san}). 백이 되잡아도(${moveToSan(replied, w)}) 흑 ${subj(named(last.board, b.from))} 백 ${named(last.board, b.to)}까지 잡아${close(moveToSan(last, b))}`;
     const by = ro(named(pos.board, take.from));
     const said = `(${moveToSan(pos, take)}) ${hunter} ${does}${rest}`;
     return i === 0
-      ? `흑 ${named(pos.board, take.to)}부터 잡으면 정답만큼 얻지 못해요. 백 ${by} 잡으면${said}`
+      ? `흑 ${named(pos.board, take.to)}부터 잡으면 ${lead}. 백 ${by} 잡으면${said}`
       : `백 ${by} 잡아도${said}`;
   });
 }

@@ -40,6 +40,8 @@ import {
   between,
   explainTactic,
   guardFirst,
+  guardFirstLoses,
+  guardFirstMisses,
   guardSwap,
   intermezzoWhy,
   type LineMore,
@@ -767,6 +769,7 @@ export function moreProblems(
 /**
  * 엑스레이 해설이 말하는 셈이 기물 값만 센 탐색과 맞는지(`gain`은 첫 수의 이득, `reply`는 정답 뒤 흑의 받기의 값).
  * - 지키던 기물부터 잡으면(`guardFirst`) 정답보다 적게 얻고, 말한 셈이 그 수의 값보다 작지 않다(얻는 것을 줄여 말하지 않는다)
+ * - 「오히려 손해예요」라고 한 수는 값이 0보다 작고, 「정답은 나이트까지 얻어요」라고 하면 정답이 그 기물 값만큼 더 얻는다
  * - 되잡고 다시 잡는 두 수(`guardSwap`)로 얻는다고 말한 셈이 그 받기의 값을 넘지 않는다(부풀리지 않는다)
  */
 export function xrayProblems(
@@ -778,14 +781,29 @@ export function xrayProblems(
   const out: string[] = [];
   const firsts = guardFirst(pos, move);
   const answer = firsts.length > 0 ? gain(pos, move) : 0;
-  for (const { take, gave, got } of firsts) {
+  const loses = guardFirstLoses(firsts);
+  firsts.forEach((first, i) => {
+    const { take, gave, got } = first;
     const value = gain(pos, take);
     const said = worth(got) - worth(gave);
     if (value >= answer || said < value)
       out.push(
         `먼저 ${moveToSan(pos, take)}: 탐색 값 ${value} · 해설의 셈 ${said} · 정답 ${answer}`,
       );
-  }
+    if (loses && value >= 0)
+      out.push(
+        `먼저 ${moveToSan(pos, take)}: 손해라고 하지만 탐색 값 ${value}`,
+      );
+    const target = VALUE[(pos.board[move.to] as string)[1] as Kind];
+    if (
+      i === firsts.length - 1 &&
+      guardFirstMisses(first, move) &&
+      answer - value < target
+    )
+      out.push(
+        `먼저 ${moveToSan(pos, take)}: 정답이 더 얻는 것 ${answer - value} · 정답이 잡는 기물 ${target}`,
+      );
+  });
   const after = applyMove(pos, move);
   const swap = guardSwap(pos, move);
   if (swap) {
