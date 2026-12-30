@@ -1446,7 +1446,7 @@ function endgameConcept(puzzle: Endgame): string[] {
       const others = rest.map((s) => s.label).join("·");
       return [
         `${sol}에 백이 두면 흑 ${subj(points(mine.theirs.stones))} 단수가 되어, 흑은 ${reply(mine.theirs.replies)}에 이어 받아야 해요. 백의 선수 자리예요.`,
-        `흑이 먼저 ${mine.label}에 막는 수는 백 돌을 단수로 만들지 않아 후수예요. 그래도 백의 선수를 없애요. 이렇게 상대의 선수 자리를 먼저 막는 후수 끝내기가 역끝내기예요.`,
+        `흑이 먼저 ${mine.label}에 막아도 잡힐 위험이 생기는 백 돌이 없어, 백이 받지 않아도 되는 후수예요. 그래도 백의 선수를 없애요. 이렇게 상대의 선수 자리를 먼저 막는 후수 끝내기가 역끝내기예요.`,
         `${others}부터 두면 백이 ${mine.label}에 선수로 두고, 흑이 ${reply(mine.theirs.replies)}에 받으면 다시 백 차례라 백이 남은 한 곳도 가져가요. ${mine.label}부터 막으면 백이 ${placeName(puzzle, line.white)}에 둔 뒤 흑이 ${placeName(puzzle, line.black)}까지 둬, 세 곳 가운데 두 곳을 흑이 가져요.`,
       ];
     }

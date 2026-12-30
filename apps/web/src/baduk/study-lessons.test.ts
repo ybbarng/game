@@ -331,7 +331,7 @@ describe("끝내기 단원", () => {
     ).toBe(true);
   });
 
-  it("단수가 아니어도 선수인 수: 흑 A 뒤 백 두 점은 단수가 아니지만 떨어지고, 손을 빼면 글의 차례대로 세 점이 따이고, 받으면 이어진다", () => {
+  it("단수가 아니어도 선수인 수: 백 두 점을 이을 자리는 A와 B 둘이고, 흑 A 뒤에는 단수가 아니지만 B 하나만 남는다. 손을 빼면 글의 차례대로 세 점이 따이고, 받으면 이어진다", () => {
     const at = (name: string) => pointAt(name, PUZZLE_SIZE);
     const start = emptyBoard(PUZZLE_SIZE);
     for (const s of CUT_SENTE.black) start[at(s)] = 1;
@@ -343,7 +343,19 @@ describe("끝내기 단원", () => {
     };
     const cut = CUT_SENTE.cut.map(at);
     const two = (board: readonly Cell[]) => groupOf(board, cut[0] as number);
+    // 백이 한 수로 두 점을 위쪽 백 돌과 잇는 자리
+    const joins = (board: readonly Cell[]) =>
+      board
+        .map((_, q) => pointName(q, PUZZLE_SIZE))
+        .filter((name) => {
+          const r = tryPlace(board, at(name), 2);
+          return r.ok && two(r.board).stones.includes(at("F3"));
+        });
+    expect(joins(start).sort()).toEqual(
+      [CUT_SENTE.move, CUT_SENTE.chase].sort(),
+    );
     const after = put(start, CUT_SENTE.move, 1).board;
+    expect(joins(after)).toEqual([CUT_SENTE.chase]);
     expect([...two(after).stones].sort()).toEqual([...cut].sort());
     expect(two(after).liberties).toHaveLength(2);
     // 손을 빼면

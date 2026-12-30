@@ -427,8 +427,9 @@ export const SENTE_REPLY = (() => {
 })();
 
 /**
- * 단수가 아니어도 선수인 수의 그림: 흑이 `move`에 두면 백 `cut`이 떨어지고, 백이 받지 않으면 `chase`(단수) → 백 `run` → `take`로 잡힌다.
- * 백이 받는 자리도 `chase`다(study-lessons.test.ts가 엔진으로 두어 본다)
+ * 단수가 아니어도 선수인 수의 그림: 흑이 `move`에 두면 백 `cut`을 이을 자리가 `chase` 하나만 남고, 백이 받지 않으면
+ * `chase`(단수) → 백 `run` → `take`로 잡힌다. 백은 `chase`로 이어 받는다(study-lessons.test.ts가 엔진으로 두어 본다).
+ * 백은 F1이나 G2에 받아도 두 점을 살리지만(G1은 잡힌다), 글은 잇는 수 하나만 보인다
  */
 export const CUT_SENTE = {
   black: ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9"],
@@ -1025,7 +1026,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           "끝내기를 두면 보통 차례가 상대에게 넘어가요. 상대의 수를 막아 내 돌을 지키는 것을 **받는다**고 해요. 상대가 꼭 받아야 하는 수라면, 상대가 받은 뒤 다시 내 차례가 와요.",
           "이렇게 두고 나서도 다시 내 차례가 오는 끝내기를 **선수**라고 해요. 상대가 받지 않아도 되어 차례가 넘어가는 끝내기는 **후수**라고 해요.",
           "상대 돌을 단수로 만드는 수가 대표적인 선수예요. 받지 않으면 따이니 상대가 받아요. 먼저 흑이 두는 선수를 보고, 백이 두는 선수는 뒤에서 봐요.",
-          `그림에서 ${SENTE_LABEL}에 두면 백 ${COUNT[SENTE_THREATENED]} 점이 단수가 되고, 백은 ${SENTE_REPLY}에 이어 받아요. 그래서 선수예요. ${GOTE_LABEL}${GOTE_CAPTURE > 0 ? `에 두면 단수인 백 ${COUNT[GOTE_CAPTURE]} 점을 따내지만, 그 뒤로 백이 꼭 받아야 할 수가 없어 후수예요.` : "에 두면 새로 단수가 되는 백 돌이 없어 후수예요."}`,
+          `그림에서 ${SENTE_LABEL}에 두면 백 ${COUNT[SENTE_THREATENED]} 점이 단수가 되고, 백은 ${SENTE_REPLY}에 이어 받아요. 그래서 선수예요. ${GOTE_LABEL}${GOTE_CAPTURE > 0 ? `에 두면 단수인 백 ${COUNT[GOTE_CAPTURE]} 점을 따내지만, 그 뒤로 백이 꼭 받아야 할 수가 없어 후수예요.` : "에 두어도 잡힐 위험이 생기는 백 돌이 없어, 백이 받지 않아도 돼요. 그래서 후수예요."}`,
         ],
         scene: sceneOf(SENTE, endgameMarks(SENTE)),
       },
@@ -1033,14 +1034,21 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         kind: "explain",
         title: "단수가 아니어도 선수인 수",
         body: [
-          `새 그림에서 흑이 A(${CUT_SENTE.move})에 두면 백 ${CUT_SENTE.cut.join("·")} 두 점이 다른 백 돌과 떨어져요. 아직 단수는 아니에요.`,
-          `그래도 백이 받지 않으면 흑이 ${CUT_SENTE.chase}에 두어 두 점을 단수로 만들어요. 백이 ${CUT_SENTE.run}에 두어 늘려도 흑이 ${CUT_SENTE.take}에 두면 세 점이 모두 따여요.`,
-          `그래서 백은 ${CUT_SENTE.chase}에 받아 두 점을 이어야 하고, 다시 흑 차례가 와요. 이렇게 단수가 아니어도, 받지 않으면 돌이 잡히는 수는 선수예요.`,
+          `새 그림에서 백 ${CUT_SENTE.cut.join("·")} 두 점은 A(${CUT_SENTE.move})나 B(${CUT_SENTE.chase})로 위쪽 백 돌과 이을 수 있어요. 흑이 A에 두면 이을 자리가 B 하나만 남아요. 아직 단수는 아니에요.`,
+          `그래도 백이 받지 않으면 흑이 B에 두어 두 점을 단수로 만들어요. 백이 C(${CUT_SENTE.run})에 두어 달아나도 흑이 D(${CUT_SENTE.take})에 두면 세 점이 모두 따여요.`,
+          "그래서 백은 받아야 해요. B에 두어 두 점을 이으면 다시 흑 차례가 와요. 이렇게 단수가 아니어도, 받지 않으면 돌이 잡히는 수는 선수예요.",
+          // 끝내기 문제 모두에서 이런 수를 찾아 없음을 본다(endgame-cut.test.ts)
+          "끝내기 문제에 나오는 선수는 모두 상대 돌을 단수로 만드는 수예요.",
         ],
         scene: {
           black: CUT_SENTE.black,
           white: CUT_SENTE.white,
-          marks: { [CUT_SENTE.move]: "A" },
+          marks: {
+            [CUT_SENTE.move]: "A",
+            [CUT_SENTE.chase]: "B",
+            [CUT_SENTE.run]: "C",
+            [CUT_SENTE.take]: "D",
+          },
         },
       },
       {
@@ -1049,7 +1057,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         body: [
           "선수는 백에게도 있어요. 백이 두면 흑이 꼭 받아야 하는 곳이 백의 선수 자리예요.",
           `새 그림에는 끝내기가 ${REVERSE_STORY.labels.join("·")} 세 곳 남았고, 흑 차례예요.`,
-          `백이 ${REVERSE_STORY.label}(${REVERSE_STORY.move})에 두면 흑 ${COUNT[REVERSE_STORY.white.stones]} 점이 단수가 되고, 흑은 ${REVERSE_STORY.white.reply}에 이어 받아야 해요. 흑이 먼저 ${REVERSE_STORY.label}에 두면 새로 단수가 되는 백 돌이 없어 흑에게는 후수예요.`,
+          `백이 ${REVERSE_STORY.label}(${REVERSE_STORY.move})에 두면 흑 ${COUNT[REVERSE_STORY.white.stones]} 점이 단수가 되고, 흑은 ${REVERSE_STORY.white.reply}에 이어 받아야 해요. 흑이 먼저 ${REVERSE_STORY.label}에 두어도 잡힐 위험이 생기는 백 돌이 없어, 백이 받지 않아도 돼요. 그래서 흑에게는 후수예요.`,
           "이렇게 상대의 선수 자리를 내가 먼저 막는 후수 끝내기를 **역끝내기**라고 해요.",
           `${topic(REVERSE_STORY.label)} 몇 점짜리인지 세 봐요. 흑이 먼저 두면 흑 돌만큼 점수 차가 1점 늘고, 백이 먼저 두면 백 돌만큼 1점 줄어요. 흑이 ${REVERSE_STORY.white.reply}에 이어 받아도 흑 집 한 칸이 흑 돌로 바뀔 뿐이라 흑 점수는 그대로예요. 1 + 1 = ${REVERSE_SIZE}, ${REVERSE_STORY.others.join("·")}도 세어 보면 세 곳 모두 ${REVERSE_SIZE}점짜리예요.`,
           `흑이 ${REVERSE_STORY.others.join("·")} 가운데 한 곳부터 두면, 백이 ${REVERSE_STORY.label}에 선수로 둬요. 흑이 ${REVERSE_STORY.white.reply}에 받으면 다시 백 차례라 백이 남은 한 곳도 가져가요. 흑은 한 곳만 가져요.`,
