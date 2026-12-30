@@ -26,6 +26,7 @@ import {
   PUZZLE_SIZE,
   puzzleState,
   solutionOf,
+  spotMoveOf,
   spotsOf,
 } from "./study";
 import { explainSolved, fourReverseStory } from "./study-explain";
@@ -270,6 +271,11 @@ describe("네 곳의 역끝내기: 화면 판정과 해설", () => {
       expect(rightSpotWrong(p, near)?.text).toBe(
         `${fourReverseStory(p).best.label}를 고른 것은 맞지만, 이 점에 두면 정답보다 점수 차가 작아요.`,
       );
+      // 힌트가 가리키는 글자가 정답 점에 놓인다
+      expect(rightSpotWrong(p, near)?.hint).toBe(
+        `${fourReverseStory(p).best.label}라고 적힌 점에 둬 봐요.`,
+      );
+      expect(spotMoveOf(puzzleState(p).board, right)).toBe(answer);
     },
   );
 

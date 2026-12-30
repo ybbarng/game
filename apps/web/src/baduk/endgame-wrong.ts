@@ -1,4 +1,4 @@
-import { obj } from "@/lib/josa";
+import { obj, ra } from "@/lib/josa";
 import type { BadukPuzzle } from "./puzzles";
 import { solutionOf, spotsOf } from "./study";
 import { SPOT_LABELS } from "./study-explain";
@@ -21,6 +21,7 @@ export function rightSpotWrong(
   const label = SPOT_LABELS[right] as string;
   return {
     text: `${obj(label)} 고른 것은 맞지만, 이 점에 두면 정답보다 점수 차가 작아요.`,
-    hint: `${label}의 다른 점을 찾아봐요.`,
+    // 곳의 글자는 그 곳에서 가장 좋은 점에 놓인다
+    hint: `${ra(label)}고 적힌 점에 둬 봐요.`,
   };
 }
