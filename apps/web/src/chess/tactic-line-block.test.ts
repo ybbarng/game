@@ -52,15 +52,16 @@ describe("끼어든 기물을 잡는 받기를 세는 법", () => {
     expect(block).toEqual(["Qxe4+", "dxe4"]);
   });
 
-  it("백이 퀸을 잡은 뒤 흑이 그 룩까지 되잡으면, 셈이 부풀지 않게 두 수를 더 잇는다", () => {
-    // Rxc4에서 멈추면 백이 비숍만 주고 퀸을 얻는 것으로 들리지만, 흑 킹이 룩도 잡는다
-    const rook = board("2R3B1/7K/8/1k6/q4n2/6B1/8/8", "Bc4+");
-    const line: MainLine = ["Kb4", "Bf7", "some"];
+  it("백이 퀸을 잡은 뒤 흑이 다른 백 기물을 잡으면, 셈이 부풀지 않게 두 수를 더 잇는다", () => {
+    // Nxc5에서 멈추면 백이 비숍만 주고 퀸을 얻는 것으로 들리지만, 흑 킹이 룩(a3)도 잡는다. c5는 백 킹이 지켜 되잡지 못한다.
+    // 흑이 나이트(f5)를 피하는 수도 값이 같고 먼저 나오지만, 잡는 수를 든다
+    const rook = board("8/3B4/2K5/q4n2/Nk6/R7/1r6/6B1", "Bc5+");
+    const line: MainLine = ["Kc4", "Be6#", "some"];
     expect(lineMore(rook.pos, rook.move, line, "interference").block).toEqual([
-      "Qxc4",
-      "Rxc4",
-      "Kxc4",
-      "Bxf4",
+      "Qxc5+",
+      "Nxc5",
+      "Kxa3",
+      "Bxf5",
     ]);
   });
 

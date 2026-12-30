@@ -254,7 +254,14 @@ const DEEP_USED: Partial<
       "3N2kn/3K1R2/1P2p3/2q5/8/8/8/8",
     ],
   },
-  xray: { replace: ["xray-8"], seeds: [1], boards: 2_000_000, floor: -230 },
+  // xray-9는 기물을 얻고도 지던 xray-7에 백 폰 둘과 나이트를 더하고 e4 폰을 뺀 판이다. 아래 undermining처럼 판을 남긴다
+  xray: {
+    replace: ["xray-8", "xray-9"],
+    seeds: [1],
+    boards: 2_000_000,
+    floor: -230,
+    pool: ["3RR1n1/3n4/1P2q1P1/5Q1K/5r2/6N1/b2k1r2/8"],
+  },
   // 기물을 얻고도 지던 문제를 바꾼 판. 지금 문제를 돌리고 밀고 기물을 더한 판을 시간으로 끊어 모아 골랐다. 씨앗으로 다시 낼 수 없어
   // 판을 남긴다(docs/26 6절 「기물을 얻고도 지는 판 바꾸기」)
   undermining: {

@@ -8,7 +8,7 @@
       "solution": "Qh1+",
       "shown": ["Kg7 Qxf1"],
       "held": [],
-      "unknown": ["Kg7 Qxf1", "Kg7", "Kg8"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -62,7 +62,7 @@
       "solution": "Rb6+",
       "shown": ["Kh5 Rxa6"],
       "held": [],
-      "unknown": ["Kh5 Rxa6", "Kh5", "Kg5", "Kf7", "Kg7", "Kh7"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -107,7 +107,7 @@
       "solution": "Rh8",
       "shown": ["Qxh8+ Rxh8+"],
       "held": [],
-      "unknown": [""],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -170,7 +170,7 @@
       "solution": "Bd8+",
       "shown": ["Kg6 Bxh4"],
       "held": [],
-      "unknown": ["Kg6 Bxh4", "Kg6", "Kf5", "Ke5", "Ke6", "Kf7", "Kg7"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -179,7 +179,7 @@
       "solution": "Bc5+",
       "shown": ["Kc6 Bxf8", "Kc6 Bxf8 Qxf8 Qxf8"],
       "held": [],
-      "unknown": ["Kc6 Bxf8", "Kc6", "Kc7"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -224,7 +224,7 @@
       "solution": "Nf3+",
       "shown": ["Ke3 Nxh2"],
       "held": [],
-      "unknown": ["Ke3 Nxh2", "Ke3", "Kc3"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -233,7 +233,7 @@
       "solution": "Nd6+",
       "shown": ["Kg7 Rxc2"],
       "held": [],
-      "unknown": ["Kg7 Rxc2", "Kg7", "Kg6", "Kf6", "Ke6", "Ke7", "Kf8", "Kg8"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -251,7 +251,7 @@
       "solution": "Rb7",
       "shown": ["Qxb7 Nxb7"],
       "held": [],
-      "unknown": ["", "Qxb7 Nxb7", "Qxb7", "Kh6"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -269,7 +269,7 @@
       "solution": "Rb5+",
       "shown": ["Ke7 Rxf5", "Ke8 Rxf5", "Kc8 Rxf5"],
       "held": [],
-      "unknown": ["Ke7 Rxf5", "Ke8 Rxf5", "Kc8 Rxf5", "Ke8", "Ke7", "Kc8"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -287,7 +287,7 @@
       "solution": "Rxf6+",
       "shown": ["Kxf6 Kxh4"],
       "held": [],
-      "unknown": ["Kg5"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -305,7 +305,7 @@
       "solution": "Nxd3",
       "shown": ["Rb5 Nc5"],
       "held": [],
-      "unknown": ["", "Rb5 Nc5"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -323,7 +323,7 @@
       "solution": "Bxd4+",
       "shown": ["Kxd4 Qxc2"],
       "held": [],
-      "unknown": ["Kxd4 Qxc2", "Kxd4", "Kd5"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -332,7 +332,7 @@
       "solution": "Rxc1",
       "shown": ["Nxc1 Rxc2"],
       "held": [],
-      "unknown": ["", "Nxc1 Rxc2", "Ka5", "Ka6", "Nxc1", "Ncb4", "Na3"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -377,7 +377,7 @@
       "solution": "Bxd5",
       "shown": ["Rxd5 Qxb7+"],
       "held": [],
-      "unknown": [""],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -404,7 +404,7 @@
       "solution": "Qxa8",
       "shown": ["Rxa8 Bxb6"],
       "held": [],
-      "unknown": ["", "Rxa8 Bxb6", "Rxa8", "Re6+"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -413,7 +413,7 @@
       "solution": "Bxf3+",
       "shown": ["Nxf3 Nxb3"],
       "held": [],
-      "unknown": ["Nxf3 Nxb3", "Nxf3", "Ke1"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -422,7 +422,7 @@
       "solution": "Bf3+",
       "shown": ["Qxf3 Rxf3", "Qg2 Bxe3", "Kg1 Bxe3+", "Kh2 Bxe3"],
       "held": [],
-      "unknown": ["Qxf3 Rxf3", "Kh2 Bxe3", "Qxf3", "Kh2"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -431,7 +431,7 @@
       "solution": "Bc4+",
       "shown": ["Kc5 Bxf4", "Qxc4 Nxc4", "Qxc4 Nxc4 Kxc4 Bxf4"],
       "held": [],
-      "unknown": ["Kc5 Bxf4", "Qxc4 Nxc4", "Kc5", "Kb4", "Qxc4"],
+      "unknown": ["Kc5 Bxf4", "Kc5", "Kb4"],
       "quiet": []
     },
     {
@@ -440,7 +440,7 @@
       "solution": "Ne2+",
       "shown": ["Ke5 Rxg4", "Qxe2 Nxe2+"],
       "held": [],
-      "unknown": ["Ke5 Rxg4", "Kc5", "Ke5"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -449,7 +449,7 @@
       "solution": "Nf7+",
       "shown": ["Kh5 Rxc7", "Qxf7+ Bxf7"],
       "held": [],
-      "unknown": ["", "Kh5 Rxc7", "Qxf7+ Bxf7", "Qxf7+", "Kh5", "Kg6", "Kg7"],
+      "unknown": ["Kh5 Rxc7", "Kh5", "Kg7"],
       "quiet": []
     },
     {
@@ -458,7 +458,7 @@
       "solution": "Nc4+",
       "shown": ["Kb5 Rxe6", "Qxc4 Bxc4"],
       "held": [],
-      "unknown": ["Kb5 Rxe6", "Qxc4 Bxc4", "Kb5", "Kb4", "Ka4", "Qxc4"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -467,7 +467,7 @@
       "solution": "Ne4+",
       "shown": ["Kb5 Qxf3", "Qxe4+ Kxe4"],
       "held": [],
-      "unknown": ["", "Kb5 Qxf3", "Kc4", "Kb4", "Kb5", "Kb6", "Kc6"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -485,7 +485,7 @@
       "solution": "Nc3+",
       "shown": ["Kb2 Kxe5", "Qxc3 Rxc3"],
       "held": [],
-      "unknown": ["Kb2 Kxe5", "Qxc3 Rxc3", "Kb2", "Ka3", "Kb3", "Qxc3"],
+      "unknown": ["Kb2 Kxe5", "Kb2", "Ka3", "Kb3"],
       "quiet": []
     },
     {
@@ -512,7 +512,7 @@
       "solution": "Bb4+",
       "shown": ["Kf1 Rxb6", "Kf1 Rxb6 Qxb6+ Kxb6"],
       "held": [],
-      "unknown": ["Kf1 Rxb6", "Kf1", "Kd1", "Ke2", "Kf2"],
+      "unknown": ["Kf1 Rxb6", "Kf1", "Ke2", "Kf2"],
       "quiet": []
     },
     {
@@ -557,7 +557,7 @@
       "solution": "Qf4+",
       "shown": ["Kg2 Kxa8"],
       "held": [],
-      "unknown": ["Kg2 Kxa8", "Kg2", "Ke2"],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -575,7 +575,7 @@
       "solution": "Qc6",
       "shown": ["Nc4 Qxc4"],
       "held": [],
-      "unknown": [""],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -584,7 +584,7 @@
       "solution": "Nf5",
       "shown": ["Nf7 Nxg3"],
       "held": [],
-      "unknown": [""],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -611,7 +611,7 @@
       "solution": "Qd6",
       "shown": ["Be7 Qxe7"],
       "held": [],
-      "unknown": ["", "Be7 Qxe7", "Be7", "Bc7", "f5", "Kc1"],
+      "unknown": [],
       "quiet": ["Nc3+"]
     },
     {
@@ -629,7 +629,7 @@
       "solution": "Qf3",
       "shown": ["Nh6 Qxf2"],
       "held": [],
-      "unknown": [""],
+      "unknown": [],
       "quiet": ["Ne7+"]
     },
     {
@@ -683,7 +683,7 @@
       "solution": "Bf6+",
       "shown": ["Kh7 Rh4+", "Kh7 Rh4+ Qxh4 Bxh4"],
       "held": [],
-      "unknown": ["Kh7 Rh4+ Qxh4 Bxh4", "Kh7"],
+      "unknown": ["Kh7"],
       "quiet": []
     },
     {
@@ -701,7 +701,7 @@
       "solution": "Rh4+",
       "shown": ["Bh7 Bd4+", "Bh7 Bd4+ Qxd4 Rxd4"],
       "held": [],
-      "unknown": ["Bh7 Bd4+ Qxd4 Rxd4"],
+      "unknown": [],
       "quiet": ["Kg7"]
     },
     {
@@ -773,25 +773,7 @@
       "solution": "Rxb8",
       "shown": ["Rxb8 Rxb8"],
       "held": [],
-      "unknown": [
-        "",
-        "Rxb8 Rxb8",
-        "Rxb8",
-        "Rd7",
-        "Re7",
-        "Rf7",
-        "Rc6",
-        "Rc5",
-        "Rc4",
-        "Rc3",
-        "Rc2",
-        "Rc1+",
-        "Rc8",
-        "Ne8",
-        "Kh1",
-        "Kg2",
-        "Kh2"
-      ],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -800,17 +782,7 @@
       "solution": "Rxb7",
       "shown": ["Rxb7 Rxb7"],
       "held": [],
-      "unknown": [
-        "",
-        "Rxb7 Rxb7",
-        "Rh8+",
-        "Rf3+",
-        "Rh6+",
-        "Rxb3+",
-        "Rxb7",
-        "Kf4",
-        "Kd4"
-      ],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -819,30 +791,7 @@
       "solution": "Rxa1",
       "shown": ["Rxa1 Rxa1"],
       "held": [],
-      "unknown": [
-        "",
-        "Rxa1 Rxa1",
-        "Nd6",
-        "Ne7",
-        "Na7",
-        "Nb6",
-        "Rd4",
-        "Re4+",
-        "Rf4",
-        "Rg4",
-        "Rh4",
-        "Rb4",
-        "Ra4",
-        "R4c3",
-        "R4c2",
-        "Rc5",
-        "Rc6",
-        "Rc7",
-        "Kb2",
-        "Kb4",
-        "Rxd1+",
-        "Rxa1"
-      ],
+      "unknown": [],
       "quiet": []
     },
     {
@@ -851,18 +800,7 @@
       "solution": "Rxd6",
       "shown": ["Rxd6 Rxd6"],
       "held": [],
-      "unknown": [
-        "",
-        "Rxd6 Rxd6",
-        "Ke7",
-        "Rxg6",
-        "Rxd6",
-        "Rf8",
-        "Nd3+",
-        "Rg2",
-        "Re2+",
-        "Rf1+"
-      ],
+      "unknown": [""],
       "quiet": []
     },
     {
@@ -880,33 +818,16 @@
       "solution": "Rxh5",
       "shown": ["Bb6+ Kf1", "Bb6+ Kf1 Qxe8 Bxe8"],
       "held": ["Bb6+ Kf1"],
-      "unknown": [
-        "",
-        "Bh4+",
-        "Bb6+",
-        "Nf4",
-        "Qf6+",
-        "Qg3+",
-        "Qg2+",
-        "Qg1+",
-        "Qxh5",
-        "Qf5+",
-        "Qe4",
-        "Qc2+",
-        "Qf7+",
-        "Qxe8",
-        "Ka1",
-        "Ka3"
-      ],
+      "unknown": ["", "Bh4+", "Bb6+", "Qf6+", "Qc2+"],
       "quiet": []
     },
     {
-      "id": "xray-7",
-      "fen": "3RR1n1/3n4/4q3/5Q1K/4Pr2/8/b2k1r2/8 w - - 0 30",
+      "id": "xray-9",
+      "fen": "3RR1n1/3n4/1P2q1P1/5Q1K/5r2/6N1/b2k1r2/8 w - - 0 30",
       "solution": "Rxd7+",
-      "shown": ["Ke2 Rxe6", "Ke2 Rxe6 Bxe6 Qxe6"],
+      "shown": ["Kc1 Rc7+"],
       "held": [],
-      "unknown": ["Ke2 Rxe6", "Ke2 Rxe6 Bxe6 Qxe6", "Bd5"],
+      "unknown": [],
       "quiet": []
     }
   ]

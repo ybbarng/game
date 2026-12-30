@@ -25,14 +25,17 @@ export const ENDLESS_GAIN = 200;
 export type Endless = "free" | "held" | "unknown";
 
 /**
- * 흑이 둘 차례인 판에서, 흑이 체크만 이어 갈 때 백이 벗어날 수 있는가. 다 펼치지 못한 판은 벗어난 것으로 치므로 `held`는 늘 옳다.
- * 흑이 체크하며 메이트하는 것도 벗어나지 못한 것이다
+ * 흑이 둘 차례인 판에서, 흑이 체크만 이어 갈 때 백이 벗어날 수 있는가. 다 펼치지 못한 판을 벗어난 것으로 쳐도 못 벗어나면
+ * `held`, 못 벗어난 것으로 쳐도 벗어나면 `free`라, 상한에 닿아도 둘은 늘 옳다. 흑이 체크하며 메이트하는 것도, 흑이 스테일메이트가
+ * 되어 비기는 것도 벗어나지 못한 것이다
  */
 export function endlessChecks(root: Position, boards: number): Endless {
   interface Node {
     black: boolean;
     kids: number[];
     open: boolean;
+    /** 흑이 체크가 아닌데 둘 수가 없다(스테일메이트) */
+    stale: boolean;
   }
   const nodes: Node[] = [];
   const waiting: (Position | undefined)[] = [];
@@ -42,7 +45,7 @@ export function endlessChecks(root: Position, boards: number): Endless {
     const was = ids.get(key);
     if (was !== undefined) return was;
     ids.set(key, nodes.length);
-    nodes.push({ black, kids: [], open: true });
+    nodes.push({ black, kids: [], open: true, stale: false });
     waiting.push(pos);
     return nodes.length - 1;
   };
@@ -53,36 +56,44 @@ export function endlessChecks(root: Position, boards: number): Endless {
     const pos = waiting[at] as Position;
     waiting[at] = undefined;
     node.open = false;
-    for (const m of legalMoves(pos)) {
+    const moves = legalMoves(pos);
+    node.stale = node.black && moves.length === 0 && !inCheck(pos.board, "b");
+    for (const m of moves) {
       const next = applyMove(pos, m);
       if (node.black && !inCheck(next.board, "w")) continue;
       node.kids.push(add(next, !node.black));
     }
   }
-  // 백이 벗어나는 판을 끝에서부터 지운다: 흑은 이어 갈 체크가 하나도 없을 때, 백은 벗어나는 수가 하나라도 있을 때
+  // 백이 벗어나는 판을 끝에서부터 지운다: 흑은 이어 갈 체크가 하나도 없을 때(스테일메이트는 뺀다), 백은 벗어나는 수가 하나라도
+  // 있을 때
   const parents: number[][] = nodes.map(() => []);
   nodes.forEach((n, i) => {
     for (const k of n.kids) parents[k]?.push(i);
   });
-  const held = nodes.map((n) => !n.open && !(n.black && n.kids.length === 0));
-  const left = nodes.map((n) => n.kids.length);
-  const freed = held.flatMap((h, i) => (h ? [] : [i]));
-  for (let i = freed.pop(); i !== undefined; i = freed.pop())
-    for (const p of parents[i] ?? []) {
-      if (!held[p]) continue;
-      left[p] = (left[p] ?? 0) - 1;
-      if (nodes[p]?.black && left[p] !== 0) continue;
-      held[p] = false;
-      freed.push(p);
-    }
-  if (held[0]) return "held";
-  return at >= nodes.length ? "free" : "unknown";
+  const rootHeld = (openIsFree: boolean) => {
+    const held = nodes.map((n) =>
+      n.open ? !openIsFree : !(n.black && n.kids.length === 0) || n.stale,
+    );
+    const left = nodes.map((n) => n.kids.length);
+    const freed = held.flatMap((h, i) => (h ? [] : [i]));
+    for (let i = freed.pop(); i !== undefined; i = freed.pop())
+      for (const p of parents[i] ?? []) {
+        if (!held[p]) continue;
+        left[p] = (left[p] ?? 0) - 1;
+        if (nodes[p]?.black && left[p] !== 0) continue;
+        held[p] = false;
+        freed.push(p);
+      }
+    return held[0] === true;
+  };
+  if (rootHeld(true)) return "held";
+  return rootHeld(false) ? "unknown" : "free";
 }
 
 /**
  * 한 문제의 결과. 자리는 정답 뒤부터의 수순으로 적는다. 정답 바로 뒤는 빈 글이고, 수 하나면 흑의 받기다. 받기는 백이 바로 메이트하면
  * 벗어난 것이고, 아니면 바로 기물을 얻는 수들로만 본다. 그래서 받기의 `held`는 그 수들이 모두 못 벗어난다는 뜻이지, 기물을 바로
- * 얻지 않는 수까지 비긴다는 뜻이 아니다. 나머지 자리의 `held`는 그 판에서 흑이 체크를 끝없이 잇거나 메이트한다
+ * 얻지 않는 수까지 비긴다는 뜻이 아니다. 나머지 자리의 `held`는 그 판에서 흑이 체크를 끝없이 잇거나 메이트하거나 스테일메이트가 된다
  */
 export interface EndlessRead {
   /** 백이 못 벗어나는 자리 */
