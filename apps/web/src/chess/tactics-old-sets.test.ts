@@ -47,7 +47,7 @@ const SHORTCUT_OVER: Record<string, string> = {
   undermining:
     "7/8: 「잡지 않거나 가장 싼 기물을 잡는 수 빼기 → 체크가 아닌 수 빼기 → 가장 비싼 기물을 잡는 수」(정답이 모두 잡는 수)",
   interference:
-    "6/8: 「체크가 아닌 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 노려지는 칸으로 가는 수」(정답이 모두 체크)",
+    "4.5/6: 「체크가 아닌 수 빼기 → 가장 비싼 기물을 옮기는 수 빼기 → 노려지는 칸으로 가는 수」(정답이 모두 체크)",
 };
 
 /**
@@ -88,7 +88,6 @@ const RESELECTED = [
   "overload-12",
   "overload-13",
   "interference-1",
-  "interference-4",
   "interference-9",
   "intermezzo-4",
   "intermezzo-9",

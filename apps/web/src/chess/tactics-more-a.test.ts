@@ -18,8 +18,15 @@ describe("전술 더하기 판", () => {
     CHESS_PUZZLE_SETS.find((s) => s.id === id),
   );
 
-  it("다섯 묶음 모두 8문제다", () => {
-    expect(sets.map((s) => s?.puzzles.length)).toEqual([8, 8, 8, 8, 8]);
+  it("사이에 끼우기만 여섯 문제고 나머지 묶음은 8문제다", () => {
+    // 이득을 보고도 지는 interference-4·8을 뺐고 바꿀 판이 없다(docs/26 6절 「기물을 얻고도 지는 판 바꾸기」)
+    expect(sets.map((s) => [s?.id, s?.puzzles.length])).toEqual([
+      ["double-check", 8],
+      ["undermining", 8],
+      ["overload", 8],
+      ["interference", 6],
+      ["intermezzo", 8],
+    ]);
   });
 
   it.each(

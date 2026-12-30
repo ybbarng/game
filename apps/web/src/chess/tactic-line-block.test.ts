@@ -105,10 +105,7 @@ describe("끼어든 기물을 잡는 받기의 해설", () => {
     return explainTactic(c.pos, c.move, c.p.tactic, c.p.line, c.p.more);
   };
 
-  // 비기는 받기가 있어 판을 바꿀 문제라 해설을 늘리지 않는다(docs/26). 판을 바꾸면 여기서 뺀다
-  const UNTOLD = ["interference-9"];
-
-  it("줄을 지키던 흑 기물이 끼어든 기물을 잡을 수 있는 문제는 이름 적은 것 말고 모두 그 수를 해설에서 말한다", () => {
+  it("줄을 지키던 흑 기물이 끼어든 기물을 잡을 수 있는 문제는 모두 그 수를 해설에서 말한다", () => {
     const takes = cases.flatMap(({ p, pos, move }) => {
       const after = applyMove(pos, move);
       const guard = tacticsOf(pos, move).find(
@@ -125,7 +122,7 @@ describe("끼어든 기물을 잡는 받기의 해설", () => {
           ({ id, san }) => !explain(id).some((t) => t.includes(`(${san})`)),
         )
         .map(({ id }) => id),
-    ).toEqual(UNTOLD);
+    ).toEqual([]);
   });
 
   it("앞줄과 다른 갈래임을 밝히고, 흑이 또 되잡는 데까지 무엇을 주고 얻는지 말한다", () => {
