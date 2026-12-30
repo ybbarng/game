@@ -502,13 +502,27 @@ export class RemoteMatch<
   /** 마지막 행동을 고른 차례가 다시 왔으면 적어 둔다 */
   private noteTurn(): void {
     const last = this.outbox.at(-1);
-    if (
-      last &&
-      this.last.decision !== null &&
-      this.mayWithdraw(last) &&
-      this.nths.get(last) === (this.mine ?? 0) + 1
-    )
-      this.shownTurnOf = last;
+    if (last && this.last.decision !== null) {
+      if (
+        this.mayWithdraw(last) &&
+        this.nths.get(last) === (this.mine ?? 0) + 1
+      )
+        this.shownTurnOf = last;
+    } else if (this.lastSkipped) {
+      // 그 차례가 지나갔다. 다르게 고른 것과 같다.
+      this.outbox.pop();
+      this.withdrew = true;
+    }
+  }
+
+  /** 다시 보냈다가 거절됐지만 전에 기록에 든 적이 있어 목록에 남긴 행동 */
+  private readonly refusedAgain = new WeakSet<SentAction>();
+
+  /** 이 행동을 지금 방장에게 보냈으니, 이제 방장에게 없던 것으로 보지 않는다 */
+  private noteHanded(entry: SentAction): void {
+    this.beforeRelink.delete(entry);
+    this.refusedAgain.delete(entry);
+    this.shownTurnOf = null;
   }
 
   /**
@@ -580,6 +594,7 @@ export class RemoteMatch<
     this.stopHolding?.();
     this.held = null;
     this.retry = entry;
+    this.noteHanded(entry);
     const action = JSON.parse(entry.action) as ActionT;
     const sentAt = this.context?.(action).sentAt;
     if (entry.context && sentAt !== undefined)
@@ -662,7 +677,13 @@ export class RemoteMatch<
     const nth = this.mine === null ? null : this.mine + 1;
     const turn = this.outbox.findIndex((s) => this.nths.get(s) === nth);
     const same = this.outbox[turn];
-    if (same && sameMove(same.action, text)) {
+    // 전과 다른 화면이면, 방장에게 없거나 거절된 것만 같은 행동으로 본다.
+    const again =
+      same !== undefined &&
+      (this.replayed !== null ||
+        this.mayWithdraw(same) ||
+        this.refusedAgain.has(same));
+    if (same && again && sameMove(same.action, text)) {
       // 자리는 처음 보낸 판의 것이라 판 번호도 그때 것을 둔다
       const deal = same.context?.deal ?? null;
       Object.assign(same, { id, ...context });
@@ -774,7 +795,9 @@ export class RemoteMatch<
 
   /** 결과를 기다리는 행동을 한 번 더 보낸다 */
   private sendLast(): boolean {
-    const { action, id } = this.latest as SentAction;
+    const entry = this.latest as SentAction;
+    this.noteHanded(entry);
+    const { action, id } = entry;
     return this.sendAction(
       JSON.parse(action) as ActionT,
       this.expectMine ?? undefined,
@@ -845,6 +868,11 @@ export class RemoteMatch<
     if (!this.retry) this.outbox.pop();
     else if ((this.nths.get(refused) ?? 0) > this.mostMine)
       this.outbox.splice(before);
+    else {
+      // 다시 보냈다가 거절됐으니 보내기 전과 같다
+      this.refusedAgain.add(refused);
+      this.beforeRelink.add(refused);
+    }
     this.rejections.push({
       action: refused.action,
       before,
@@ -2961,6 +2989,7 @@ export class GuestRoom<
     );
     if (this.match) {
       // 이미 본 화면이면 처음 닿은 때를 그대로 둔다(`match.seen`과 같은 차례로 적는다).
+      const { withdrew } = this.match;
       const fresh = this.match.receive(
         snapshot,
         mine,
@@ -2970,6 +2999,7 @@ export class GuestRoom<
         relinked,
         oneLink,
       );
+      if (this.match.withdrew !== withdrew) this.persistFair();
       if (fresh) this.arrivals.record();
       return;
     }

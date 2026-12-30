@@ -726,6 +726,123 @@ describe("돌아온 방장이 마지막 행동을 고른 차례를 다시 보여
   });
 });
 
+describe("다시 온 차례를 고르지 않고 지나갔다", () => {
+  const passed = {
+    view: { at: "지나감", decision: null } as never,
+    events: [],
+  };
+
+  it("그 행동을 목록에서 빼고, 다르게 골랐다는 표시를 남긴다", () => {
+    const { match } = returnedEarlier();
+    match.receive(passed, 0, undefined, false, 1);
+    expect([match.sent, match.withdrew]).toEqual([[], true]);
+  });
+
+  it("다시 고른 것의 결과를 기다리는 동안은 그대로 둔다", () => {
+    const { match } = returnedEarlier();
+    match.submit("하나");
+    match.receive(passed, 0, undefined, false, 1);
+    expect([match.sent, match.withdrew]).toEqual([['"하나"'], false]);
+  });
+
+  it("그 차례가 다시 온 적이 없으면 그대로 둔다", () => {
+    const { match } = returnedEarlier();
+    match.resendLost(0, 0);
+    match.receive(passed, 0, undefined, true, 0);
+    expect([match.sent, match.withdrew]).toEqual([['"하나"'], false]);
+  });
+});
+
+describe("지금 이어진 방장에게 보낸 행동은 목록에서 빼지 않는다", () => {
+  /** 기록 속 내 행동 수가 없는 화면 */
+  const unnumbered = (match: Match, at: string) =>
+    match.receive({ view: viewOf(at), events: [] });
+
+  it("기기가 다시 보낸 행동", () => {
+    const { match, receive } = open();
+    receive("나", 0, false, 1);
+    match.submit("하나");
+    match.resendLost(0, 2);
+    unnumbered(match, "나");
+    unnumbered(match, "다");
+    expect(match.lastSkipped).toBe(false);
+    match.submit("둘");
+    expect(match.sent).toEqual(['"하나"', '"둘"']);
+  });
+
+  it("사람이 다시 고른 행동", () => {
+    const { match } = returnedEarlier();
+    match.submit("하나");
+    unnumbered(match, "다");
+    expect(match.lastSkipped).toBe(false);
+    match.submit("둘");
+    expect(match.sent).toEqual(['"하나"', '"둘"']);
+  });
+
+  it("끊긴 적 없는 방에서 같은 행동을 또 고르면 따로 적는다", () => {
+    const { match } = open();
+    match.submit("하나");
+    unnumbered(match, "나");
+    match.submit("하나");
+    expect(match.sent).toEqual(['"하나"', '"하나"']);
+  });
+});
+
+describe("전에 기록에 들었던 행동을 다시 골랐다가 거절됐다", () => {
+  const refused = () => {
+    const { match, receive } = open();
+    match.submit("하나");
+    receive("나", 1, false, 1);
+    match.resendLost(0, 1);
+    receive("다른 가", 0, true, 0);
+    match.submit("하나");
+    match.rejected({ at: 0, refuted: false }, 1);
+    return { match, receive };
+  };
+
+  it("다른 행동을 고르면 앞의 것을 빼고 표시를 남긴다", () => {
+    const { match } = refused();
+    match.submit("둘");
+    expect([match.sent, match.withdrew]).toEqual([['"둘"'], true]);
+  });
+
+  it("같은 행동을 또 고르면 목록에 하나로 둔다", () => {
+    const { match } = refused();
+    match.submit("하나");
+    expect([match.sent, match.withdrew]).toEqual([['"하나"'], false]);
+  });
+
+  it("한 번 더 보낸 뒤에 또 고르면 따로 적는다", () => {
+    const { match } = refused();
+    match.submit("하나");
+    match.receive({ view: viewOf("다"), events: [] });
+    match.submit("하나");
+    expect(match.sent).toEqual(['"하나"', '"하나"']);
+  });
+
+  it("걸음을 세지 않는 방에서도, 같은 행동을 또 고르면 목록에 하나로 둔다", () => {
+    const { match, back, next } = played();
+    back("가", 0);
+    match.rejected({ at: 0, refuted: false }, 1);
+    next("다른 가", 0);
+    match.submit("하나");
+    expect(match.sent).toEqual(['"하나"', '"둘"']);
+  });
+
+  it("그 뒤에 차례가 지나가도 같다", () => {
+    const { match, receive } = refused();
+    receive("또 다른 가", 0, false, 1);
+    match.receive(
+      { view: { at: "지나감", decision: null } as never, events: [] },
+      0,
+      undefined,
+      false,
+      2,
+    );
+    expect([match.sent, match.withdrew]).toEqual([[], true]);
+  });
+});
+
 describe("같은 차례에 다르게 골라도 앞의 것을 빼지 않고 표시만 남긴다", () => {
   it("다시 보내, 남아 있는 걸음에서 기록에 든 것을 본 행동", () => {
     const { match, receive } = open();
