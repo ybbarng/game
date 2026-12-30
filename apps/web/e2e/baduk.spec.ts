@@ -1509,6 +1509,51 @@ test(
   },
 );
 
+test("바둑 네 곳의 역끝내기: 다른 곳부터 두면 틀리고, 두 합이 큰 쪽의 곳에 두면 한 수로 풀려 해설이 나온다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  await page.goto("/baduk");
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "endgame");
+  const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+    (q) => q.id === "endgame-four-reverse-1",
+  ) as Extract<BadukPuzzle, { kind: "endgame" }>;
+  await page
+    .getByRole("region", { name: "네 곳의 역끝내기" })
+    .getByRole("button", { name: "풀기 시작" })
+    .click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(
+    "끝내기가 네 곳(A·B·C·D) 남았어요. 먼저 둘 곳에 두세요.",
+  );
+  await expect(
+    board(page).locator(`text[fill="#b91c1c"]`, { hasText: /^D$/ }),
+  ).toHaveCount(1);
+  const other = p.spots?.find((s) => !s.includes(p.solution))?.[0] as string;
+  await placeAt(page, other, touch);
+  await expect(status).toHaveText(
+    "그곳부터 두면 다른 순서보다 점수 차가 작아요.",
+  );
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  // 정답 곳의 다른 자리: 곳을 잘못 고른 것으로 읽히지 않게 따로 알린다
+  const near = p.spots
+    ?.find((s) => s.includes(p.solution))
+    ?.find((at) => at !== p.solution) as string;
+  await placeAt(page, near, touch);
+  await expect(status).toHaveText(
+    /^[A-D]를 고른 것은 맞지만, 이 점에 두면 정답보다 점수 차가 작아요\.$/,
+  );
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await placeAt(page, p.solution, touch);
+  await expect(status).toHaveText("끝내기를 잘 골랐어요!");
+  await expect(page.getByText(/점이 더 커서 [A-D]\(/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("baduk-endgame-four-reverse.png"),
+  });
+});
+
 test("바둑 정석 따라 두기: 수순에 없는 수는 두지 않고, 마늘모 붙임을 끝까지 둔다", async ({
   page,
 }, info) => {

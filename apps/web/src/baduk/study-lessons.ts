@@ -1086,7 +1086,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           `${FOUR_NOTE.best}부터 두면 ${afterText(FOUR_NOTE.bestFirst)} 흑이 먼저 두는 곳은 ${ro(FOUR_NOTE.bestFirst.black.join("·"))} ${FOUR_NOTE.bestFirst.blackSum}점이에요.`,
           `${FOUR_NOTE.bestFirst.blackSum}점이 ${FOUR_NOTE.revFirst.blackSum}점보다 커서 ${FOUR_NOTE.best}부터 둬요. ${FOUR_NOTE.rev}부터 막을 때보다 점수 차가 ${FOUR_NOTE.gap}점 커요.`,
           "곳이 넷이면 견주는 것이 세 곳일 때와 달라요. 백의 선수 자리부터 막으면 흑은 그 자리와 둘째로 큰 후수에 먼저 두고, 가장 큰 후수부터 두면 흑은 가장 큰 후수와 셋째로 큰 후수에 먼저 둬요.",
-          `${obj(FOUR_NOTE.rev)} 백의 선수 자리가 아니라 그냥 ${FOUR_REV_SIZE}점짜리 후수로 쳐도, 가장 큰 ${FOUR_NOTE.naive}부터 두니 첫 수는 같아요. 끝내기가 네 곳 남은 판에서는 이렇게 백의 선수 자리를 후수처럼 세도 첫 수가 바뀌지 않는 경우가 많아요.`,
+          `${obj(FOUR_NOTE.rev)} 백의 선수 자리가 아니라 그냥 ${FOUR_REV_SIZE}점짜리 후수로 쳐도, 가장 큰 ${FOUR_NOTE.naive}부터 두니 첫 수는 같아요. 끝내기가 네 곳 남은 판에서는 이렇게 백의 선수 자리를 후수처럼 세도 첫 수가 바뀌지 않는 경우가 많아요. 하지만 후수처럼 세면 첫 수가 하나로 정해지지 않는 판도 있으니, 두 합을 견줘서 정해요.`,
         ],
         scene: sceneOf(FOUR_NOTE_BOARD, endgameMarks(FOUR_NOTE_BOARD)),
       },
