@@ -1265,6 +1265,16 @@ function spotWhat(
       ? `${spotName(s)}에 흑이 두면 단수인 ${taken.join("·")} 백 돌을 따내고, 백이 먼저 두면 그 돌을 이어 살려요.`
       : `${spotName(s)}에 흑이 두면 단수인 ${taken.join("·")} 백 돌을 따내요.`;
   }
+  // 백이 먼저 그 자리에 두면 따내는, 단수인 흑 돌
+  const white = tryPlace(board, s.move, 2);
+  if (
+    white.ok &&
+    white.captured.length > 0 &&
+    whiteSpotMove(board, s.spot) === s.move
+  ) {
+    const saved = [...white.captured].sort((a, b) => a - b).map(named);
+    return `${spotName(s)}에 흑이 두면 단수인 ${saved.join("·")} 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요.`;
+  }
   const empty = s.spot.filter((p) => board[p] === 0);
   if (empty.length === 1)
     return `${topic(spotName(s))} 흑 돌과 백 돌 사이에 낀 빈 점 하나예요.`;

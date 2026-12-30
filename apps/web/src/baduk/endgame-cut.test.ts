@@ -1,105 +1,145 @@
 // 끝내기 문제 모두: 단수가 아니어도 끊겨서 받아야 하는 숨은 선수와, 처음부터 잡히는데 표시되지 않은 돌이 없는지 본다.
-// 「큰 끝내기부터」의 옛 5번이 이런 판이라 정답이 틀렸다(2026-12-31, docs/25). 읽는 법과 범위는 endgame-cut-suite.ts
-import { endgameReader, pointAt } from "@game/baduk-engine";
+// 이런 판이라 정답이 틀렸거나 여럿이던 문제 여섯을 뺐다(2026-12-31, docs/25). 읽는 법과 보지 못하는 것은 endgame-cut-suite.ts,
+// 판 전체를 끝까지 읽는 법은 endgame-whole-suite.ts. 모두 다시 읽기는 bench endgame-checked.strength.ts가 한다
+import { endgameReader, groupOf, neighbors, pointAt } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
+import CHECKED from "./endgame-checked.json";
 import {
-  CUT_DEPTH,
-  CUT_NEAR,
-  hiddenSente,
-  unmarkedWeak,
-} from "./endgame-cut-suite";
+  ENDGAMES,
+  type Endgame,
+  type EndgameCheck,
+  endgameKey,
+  endgameSourceCount,
+  endgameSourceHash,
+  READ_WHOLE,
+  RETIRED,
+} from "./endgame-checked-suite";
+import { CUT_DEPTH, CUT_NEAR, hiddenSente } from "./endgame-cut-suite";
+import { ROOM, readWhole, wholeArea } from "./endgame-whole-suite";
 import { koFree } from "./ko-free";
-import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { endgameArea, PUZZLE_SIZE, puzzleState } from "./study";
 
-type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
-
 const parsePoint = (name: string) => pointAt(name, PUZZLE_SIZE);
+const checked = CHECKED.puzzles as EndgameCheck[];
+const retired = CHECKED.retired as EndgameCheck[];
 
-const all = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
-  (p): p is Endgame => p.kind === "endgame",
-);
-const rows = all.map((p) => [p.id, p] as const);
-
-/** 정답이 틀려서 뺀 옛 문제(번호 endgame-bigger-5). 정답을 F9라고 했지만 E3이 백 E2·E1을 끊는 선수라 E3부터가 낫다 */
-const OLD_BIGGER_5: Endgame = {
-  id: "endgame-bigger-5",
-  kind: "endgame",
-  mode: "bigger",
-  target: "F9",
-  black: "D1 D2 C3 D3 D4 D5 D6 D7 E7 D8 E8 F8 C9".split(" "),
-  white: "E1 E2 F3 G3 E4 E5 E6 F7 G8 D9 E9 G9".split(" "),
-  spots: [["E3"], ["F9"]],
-  solution: "F9",
-};
-/** 흑 G1이 처음부터 백 G2로 잡히는데 표시하지 않아 뺀 옛 문제(번호 endgame-bigger-4) */
-const OLD_BIGGER_4: Endgame = {
-  id: "endgame-bigger-4",
-  kind: "endgame",
-  mode: "bigger",
-  target: "E7",
-  black: "F9 F8 G7 F6 F5 F4 F3 F2 G1".split(" "),
-  white: "D9 D8 C8 F7 D7 E6 E5 E4 E3 C3 D2 F1 E1 D1".split(" "),
-  spots: [["E9", "E8", "E7"], ["E2"]],
-  solution: "E7",
-};
-
-describe(`끝내기 문제의 숨은 선수와 처음부터 잡히는 돌(돌에서 ${CUT_NEAR}칸 안, ${CUT_DEPTH}수까지)`, () => {
-  it("읽는 범위는 돌에서 세 칸 안, 다섯 수다(docs/25에 적은 값)", () => {
-    expect([CUT_NEAR, CUT_DEPTH]).toEqual([3, 5]);
+describe("끝내기 문제의 숨은 선수와 처음부터 잡히는 돌: 기록", () => {
+  it("기록이 지금 판·해설과 지금 소스로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
+    expect(endgameSourceCount()).toBe(6);
+    expect(CHECKED.source).toBe(endgameSourceHash());
+    const keys = (ps: readonly Endgame[]) =>
+      ps.map((p) => [p.id, endgameKey(p)]);
+    expect(checked.map((c) => [c.id, c.key])).toEqual(keys(ENDGAMES));
+    expect(retired.map((c) => [c.id, c.key])).toEqual(keys(RETIRED));
   });
 
-  it.each(rows)(
-    "%s: 해설이 후수라고 한 수는 상대가 받지 않아도 새로 잡히는 돌이 없고, 선수라고 한 수는 있다",
-    (_id, p) => {
-      expect(hiddenSente(p)).toEqual([]);
-    },
-  );
+  it("해설이 후수라고 한 수는 상대가 받지 않아도 새로 잡히는 돌이 없고, 선수라고 한 수는 있다", () => {
+    expect(checked.filter((c) => c.hidden.length > 0)).toEqual([]);
+  });
 
-  it.each(rows)(
-    "%s: 표시된 곳 밖에서 상대가 먼저 두어 잡히는 돌이 처음 판에 없다",
-    (_id, p) => {
-      expect(unmarkedWeak(p)).toEqual([]);
-    },
-  );
+  it("표시된 곳 밖에서 상대가 먼저 두어 잡히는 돌이 처음 판에 없다", () => {
+    expect(checked.filter((c) => c.weak.length > 0)).toEqual([]);
+  });
+
+  it("읽는 범위는 세 칸 안, 일곱 수다(docs/25에 적은 값)", () => {
+    expect([CUT_NEAR, CUT_DEPTH]).toEqual([3, 7]);
+  });
 });
 
-describe("정답이 틀려서 뺀 옛 문제는 이 검사에 걸린다", () => {
+describe("정답이 틀렸거나 여럿이라 뺀 옛 문제는 이 검사에 걸린다", () => {
+  const found = (id: string) => retired.find((c) => c.id === id);
+
+  it("「선수 끝내기부터」 옛 4·8번: 후수라던 곳에 두어도 백 한 점을 잡는다", () => {
+    expect(found("endgame-sente-4")?.hidden).toEqual(["흑 E9 → D9"]);
+    expect(found("endgame-sente-8")?.hidden).toEqual(["흑 E1 → F1"]);
+  });
+
+  it("「큰 끝내기부터」 옛 2번: 백 F9가 흑 G9를 끊는다", () => {
+    expect(found("endgame-bigger-2")?.hidden).toEqual(["백 F9 → G9"]);
+  });
+
+  it("「큰 끝내기부터」 옛 3번:흑 D1 뒤에 백 D3과 C2·C1을 함께 노려 어느 하나를 잡는다", () => {
+    expect(found("endgame-bigger-3")?.hidden).toEqual(["흑 D1 → D3·C2·C1"]);
+    const p = RETIRED.find((x) => x.id === "endgame-bigger-3") as Endgame;
+    expect(hiddenSente(p)).toEqual(found("endgame-bigger-3")?.hidden);
+  });
+
+  it("「큰 끝내기부터」 옛 4번: 흑 G1이 처음부터 G2로 잡힌다", () => {
+    expect(found("endgame-bigger-4")?.weak).toEqual([
+      expect.stringMatching(/^흑 .*G1.* ← .*G2/),
+    ]);
+  });
+
   it("「큰 끝내기부터」 옛 5번: 후수라던 흑 E3이 백 E2·E1을 끊는 선수이고, 받는 자리까지 읽으면 정답이라던 F9보다 E3이 2점 낫다", () => {
-    expect(hiddenSente(OLD_BIGGER_5)).toEqual(["흑 E3 → E2·E1"]);
-    const { board } = puzzleState(OLD_BIGGER_5);
+    expect(found("endgame-bigger-5")?.hidden).toContainEqual(
+      expect.stringMatching(/^흑 E3 → .*E2·E1/),
+    );
+    const p = RETIRED.find((x) => x.id === "endgame-bigger-5") as Endgame;
+    const { board } = puzzleState(p);
     const area = ["E3", "F9", "F2", "F1"].map(parsePoint);
     const read = endgameReader(board, area).choose(board, 1, false);
     const score = (at: string) =>
       read.choices.find((c) => c.at === parsePoint(at))?.score;
     expect([score("E3"), score("F9")]).toEqual([3, 1]);
   });
-
-  it("「큰 끝내기부터」 옛 4번: 흑 G1이 처음부터 백 G2로 잡힌다", () => {
-    expect(unmarkedWeak(OLD_BIGGER_4)).toEqual(["흑 G1 ← G2"]);
-  });
 });
 
-describe("읽는 범위의 끝", () => {
-  it("활로가 셋인 돌을 다섯 수에 잡는 것까지 찾는다(흑에 둘러싸인 백 B1)", () => {
-    const p: Endgame = {
-      id: "three-liberties",
-      kind: "endgame",
-      mode: "bigger",
-      target: "J9",
-      black: ["A2", "B3", "C2", "D1"],
-      white: ["B1"],
-      spots: [["J9"], ["J8"]],
-      solution: "J9",
-    };
-    expect(unmarkedWeak(p)).toContainEqual(
-      expect.stringMatching(/^백 B1 ← .*B2/),
+describe("판 전체를 끝까지 읽은 문제", () => {
+  const whole = ENDGAMES.filter((p) => READ_WHOLE.includes(p.id));
+
+  it("적어 둔 문제가 모두 자료에 있고 기록에 결과가 있다", () => {
+    expect(whole).toHaveLength(READ_WHOLE.length);
+    expect(whole.map((p) => p.id)).toEqual(
+      checked.filter((c) => c.whole).map((c) => c.id),
     );
+  });
+
+  it.each(whole.map((p) => [p.id, p] as const))(
+    "%s: 판 어디에 두어도 가장 좋은 첫 수는 정답 하나이고, 상대가 잡을 수도 있는 돌은 표시된 곳에 닿은 돌뿐이다",
+    (id, p) => {
+      const scores = (checked.find((c) => c.id === id)?.whole?.scores ?? "")
+        .split(", ")
+        .map((s) => s.split(" "));
+      expect(scores[0]?.[0]).toBe(p.solution);
+      expect(Number(scores[0]?.[1])).toBeGreaterThan(Number(scores[1]?.[1]));
+      const { board } = puzzleState(p);
+      const marked = new Set(endgameArea(p));
+      const apart = wholeArea(board).shaky.filter(
+        (at) =>
+          !groupOf(board, at).stones.some((s) =>
+            neighbors(s, PUZZLE_SIZE).some((n) => marked.has(n)),
+          ),
+      );
+      expect(apart).toEqual([]);
+    },
+  );
+
+  it("「큰 끝내기부터」 9번을 다시 읽으면, 큰 곳(6점)부터 두는 것이 작은 곳(4점)부터보다 크기 차이만큼 낫다", () => {
+    const p = whole.find((x) => x.id === "endgame-bigger-9") as Endgame;
+    expect(readWhole(puzzleState(p).board)).toEqual([
+      { at: parsePoint("F9"), score: -3 },
+      { at: parsePoint("E3"), score: -5 },
+      { at: null, score: -5 },
+    ]);
+  });
+
+  it("산 돌로 둘러싸인 땅이라도 여섯 점보다 넓으면 상대가 둘 수 있게 연다", () => {
+    expect(ROOM).toBe(6);
+    // 흑 돌만 있는 판에 한 점짜리 눈 둘(J9·J7)과 1선 땅 하나
+    const open = (land: number) => {
+      const board = Array.from({ length: 81 }, () => 1 as 0 | 1 | 2);
+      const empty = ["A1", "B1", "C1", "D1", "E1", "F1", "G1"].slice(0, land);
+      for (const at of ["J9", "J7", ...empty]) board[parsePoint(at)] = 0;
+      return wholeArea(board).open.length;
+    };
+    expect([open(6), open(7)]).toEqual([0, 7]);
   });
 });
 
 describe("「큰 끝내기부터」는 두 곳에 패가 없다", () => {
-  it.each(rows.filter(([, p]) => p.mode === "bigger"))(
+  it.each(
+    ENDGAMES.filter((p) => p.mode === "bigger").map((p) => [p.id, p] as const),
+  )(
     "%s: 두 곳 안에서 어떤 차례로 두어도 같은 판이 다시 나오지 않는다",
     (_id, p) => {
       expect(koFree(puzzleState(p).board, endgameArea(p))).toBe(true);

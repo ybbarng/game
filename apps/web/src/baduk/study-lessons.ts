@@ -426,6 +426,20 @@ export const SENTE_REPLY = (() => {
   return pointName(reply.at, PUZZLE_SIZE);
 })();
 
+/**
+ * 단수가 아니어도 선수인 수의 그림: 흑이 `move`에 두면 백 `cut`이 떨어지고, 백이 받지 않으면 `chase`(단수) → 백 `run` → `take`로 잡힌다.
+ * 백이 받는 자리도 `chase`다(study-lessons.test.ts가 엔진으로 두어 본다)
+ */
+export const CUT_SENTE = {
+  black: ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9"],
+  white: ["E1", "E2", "F3", "E4", "E5", "E6", "E7", "E8", "E9"],
+  move: "E3",
+  cut: ["E2", "E1"],
+  chase: "F2",
+  run: "F1",
+  take: "G1",
+};
+
 /** 선수 그림: 흑이 후수 곳에 두면 따내는 백 돌 수(0이면 따내지 않는다) */
 export const GOTE_CAPTURE = (() => {
   const { board } = puzzleState(SENTE);
@@ -1010,10 +1024,24 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         body: [
           "끝내기를 두면 보통 차례가 상대에게 넘어가요. 상대의 수를 막아 내 돌을 지키는 것을 **받는다**고 해요. 상대가 꼭 받아야 하는 수라면, 상대가 받은 뒤 다시 내 차례가 와요.",
           "이렇게 두고 나서도 다시 내 차례가 오는 끝내기를 **선수**라고 해요. 상대가 받지 않아도 되어 차례가 넘어가는 끝내기는 **후수**라고 해요.",
-          "이 단원의 선수는 모두 상대 돌을 단수로 만드는 수예요. 받지 않으면 따이니 상대가 받아요. 먼저 흑이 두는 선수를 보고, 백이 두는 선수는 뒤에서 봐요.",
+          "상대 돌을 단수로 만드는 수가 대표적인 선수예요. 받지 않으면 따이니 상대가 받아요. 먼저 흑이 두는 선수를 보고, 백이 두는 선수는 뒤에서 봐요.",
           `그림에서 ${SENTE_LABEL}에 두면 백 ${COUNT[SENTE_THREATENED]} 점이 단수가 되고, 백은 ${SENTE_REPLY}에 이어 받아요. 그래서 선수예요. ${GOTE_LABEL}${GOTE_CAPTURE > 0 ? `에 두면 단수인 백 ${COUNT[GOTE_CAPTURE]} 점을 따내지만, 그 뒤로 백이 꼭 받아야 할 수가 없어 후수예요.` : "에 두면 새로 단수가 되는 백 돌이 없어 후수예요."}`,
         ],
         scene: sceneOf(SENTE, endgameMarks(SENTE)),
+      },
+      {
+        kind: "explain",
+        title: "단수가 아니어도 선수인 수",
+        body: [
+          `새 그림에서 흑이 A(${CUT_SENTE.move})에 두면 백 ${CUT_SENTE.cut.join("·")} 두 점이 다른 백 돌과 떨어져요. 아직 단수는 아니에요.`,
+          `그래도 백이 받지 않으면 흑이 ${CUT_SENTE.chase}에 두어 두 점을 단수로 만들어요. 백이 ${CUT_SENTE.run}에 두어 늘려도 흑이 ${CUT_SENTE.take}에 두면 세 점이 모두 따여요.`,
+          `그래서 백은 ${CUT_SENTE.chase}에 받아 두 점을 이어야 하고, 다시 흑 차례가 와요. 이렇게 단수가 아니어도, 받지 않으면 돌이 잡히는 수는 선수예요.`,
+        ],
+        scene: {
+          black: CUT_SENTE.black,
+          white: CUT_SENTE.white,
+          marks: { [CUT_SENTE.move]: "A" },
+        },
       },
       {
         kind: "explain",
