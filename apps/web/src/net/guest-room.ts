@@ -492,7 +492,7 @@ export class RemoteMatch<
   private readonly beforeRelink = new WeakSet<SentAction>();
 
   /** 고른 화면이나 기록에 든 걸음이 다시 이어진 방장에게 남아 있으면 방장에게 없는 행동이 아니다 */
-  private noteLost(entry: SentAction, standing: number): void {
+  private noteAbsent(entry: SentAction, standing: number): void {
     if ((entry.step ?? -1) >= standing || (entry.done ?? -1) >= standing)
       this.beforeRelink.add(entry);
   }
@@ -781,8 +781,10 @@ export class RemoteMatch<
       if (!heard || heard.fromOneLink) continue;
       // 걸음을 적지 않은 예전 것은, 전에 들은 걸음이 하나라도 방장에게 없으면 그 화면도 없을 수 있다.
       if (entry.step === undefined && heard.lost) this.beforeRelink.add(entry);
-      this.noteLost(entry, heard.standing);
+      this.noteAbsent(entry, heard.standing);
     }
+    // 첫 화면의 기록에 이미 든 것
+    this.noteDone(this.steps[0]);
     this.restoredKept = keptMoves ?? null;
     // 마지막 하나는 방장에게 닿지 않았을 수 있다. 둘 이상 많으면 방장이 앞으로 돌아갔다.
     if (this.mine !== null && lost + sent.length > this.mine + 1)
@@ -911,7 +913,7 @@ export class RemoteMatch<
     this.mine = mine;
     this.standing = standing ?? null;
     if (standing !== undefined)
-      for (const entry of this.outbox) this.noteLost(entry, standing);
+      for (const entry of this.outbox) this.noteAbsent(entry, standing);
     this.shownTurnOf = null;
     // 이 행동을 보낸 때보다 앞으로 돌아갔거나 기기가 스스로 다시 보낸 것이다. 그때 화면이 다시 오면 차례대로 보낸다
     // (`repeat`).
@@ -925,22 +927,20 @@ export class RemoteMatch<
       this.settle();
       return;
     }
-    if (this.held) return;
-    const saw = this.inFlight ? this.latest?.saw : null;
-    const step = saw ? this.steps[saw - 1] : undefined;
+    if (this.held || !this.inFlight) return;
+    const step = this.latest?.step;
     if (step !== undefined && standing !== undefined && step >= standing) {
       this.undelivered = false;
       this.settle();
       return;
     }
     // 방장 연결이 없을 때 누른 행동은 어디에도 가지 않았다. 기록 수와 상관없이 다시 보낸다.
-    if (this.inFlight && this.undelivered) {
+    if (this.undelivered) {
       this.undelivered = false;
       this.resent = true;
       this.sendLast();
       return;
     }
-    if (!this.inFlight) return;
     // 보낼 때의 기록 수를 알면 그것으로 본다: 방장이 받아 준비하던 중에 새로고침하면 그 행동은 기록에 없다.
     // (보낸 행동 목록은 내가 새로고침한 뒤 것만 있을 수 있어 목록 길이로는 알 수 없다)
     if (this.expectMine !== null) {
@@ -3079,11 +3079,8 @@ export class GuestRoom<
             if (!this.left && this.match === match) run();
           });
         },
-        // 고르지 않아도 차례가 넘어가는 게임만 저절로 끝날 수 있고, 그런 게임은 그만둔 화면에 표시가 있다
         quit: (view) =>
-          this.kit.isOver(view) &&
-          (!this.kit.timedChoice ||
-            (view as { retired?: unknown }).retired === true),
+          this.kit.isOver(view) && !this.kit.endsAfterPassedTurn?.(view),
       },
       step,
     );

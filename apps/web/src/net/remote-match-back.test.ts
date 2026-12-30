@@ -28,6 +28,8 @@ function open({
   deal?: () => number;
   /** 첫 화면과 함께 온 기록 속 내 행동 수 */
   mine?: number | undefined;
+  /** 첫 화면의 걸음 */
+  step?: number;
 } = {}) {
   const sent: { action: string; nth?: number; id: string; again: boolean }[] =
     [];
@@ -49,7 +51,7 @@ function open({
       later: (run) => clock.after(1_000, run),
       quit: (view) => view.at === "그만둠",
     },
-    0,
+    first.step ?? 0,
   );
   const receive = (at: string, mine: number, resync: boolean, step?: number) =>
     match.receive(
@@ -1091,5 +1093,52 @@ describe("새로고침한 참가자가 결과를 기다리던 행동을 되살�
     });
     match.submit("둘");
     expect(match.sent).toEqual(['"하나"', '"둘"']);
+  });
+
+  describe("다시 보낸 뒤 방장이 또 돌아온다", () => {
+    const resent = () => {
+      const opened = open({ step: 2 });
+      opened.match.restore([pending(1)], undefined, {
+        heard: { standing: 3, lost: false, fromOneLink: false },
+      });
+      expect(opened.actions()).toEqual(["하나"]);
+      return opened;
+    };
+
+    it("고른 화면이 방장에게 없으면 다시 보내지 않고 기다림을 푼다", () => {
+      const { match, actions } = resent();
+      match.resendLost(0, 1);
+      expect([actions(), match.awaiting()]).toEqual([["하나"], false]);
+    });
+
+    it("고른 화면이 방장에게 남아 있으면 다시 보낸다", () => {
+      const { match, actions } = resent();
+      match.resendLost(0, 2);
+      expect([actions(), match.awaiting()]).toEqual([["하나", "하나"], true]);
+    });
+  });
+
+  describe("첫 화면의 기록에 이미 든 행동 뒤에 방장이 돌아온다", () => {
+    const recorded = (standing: number) => {
+      const { match, receive } = open({ mine: 1, step: 1 });
+      match.restore([pending(0)], undefined, {
+        heard: { standing: 2, lost: false, fromOneLink: false },
+      });
+      match.resendLost(0, standing);
+      receive("나", 0, true, 0);
+      return match;
+    };
+
+    it("방장이 그 걸음을 잃었으면, 같은 행동을 다시 골라도 목록에 하나다", () => {
+      const match = recorded(1);
+      expect(match.submit("하나")).toEqual({ ok: true });
+      expect([match.sent, match.withdrew]).toEqual([['"하나"'], false]);
+    });
+
+    it("그 걸음이 방장에게 남아 있으면, 다르게 골라도 목록에서 빼지 않는다", () => {
+      const match = recorded(2);
+      expect(match.submit("둘")).toEqual({ ok: true });
+      expect(match.sent).toEqual(['"하나"', '"둘"']);
+    });
   });
 });

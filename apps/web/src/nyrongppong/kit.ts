@@ -260,6 +260,7 @@ export const nyrongppongKit: NyrongppongKit = {
     },
   ],
   isOver: (view) => view.phase === "gameOver",
+  endsAfterPassedTurn: (view) => view.retired !== true,
   // 응답 시간 끝은 방장 기기의 시계만 기록한다.
   guestMayAct: (action) =>
     action.type !== "retire" && action.type !== "timeout",
