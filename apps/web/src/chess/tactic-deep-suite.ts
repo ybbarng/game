@@ -25,6 +25,12 @@ import {
 } from "@game/chess-engine";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
+import {
+  ENDLESS_BOARDS,
+  type EndlessRead,
+  endlessRead,
+  endlessText,
+} from "./tactic-endless-suite";
 import { lineMore } from "./tactic-gain";
 import type { LineMore, MainLine, Tactic } from "./tactics";
 
@@ -53,6 +59,8 @@ export interface DeepRead extends MoveRead {
   mates: string[];
   /** 해설이 보이는 정답 다음의 백 수마다 읽은 값(`shownMoves` 차례) */
   shown?: ShownRead[];
+  /** 새로 고르는 판의 끝없는 체크(`tactic-endless-suite.ts`). 문제의 기록은 따로 둔다 */
+  endless?: EndlessRead;
 }
 
 /** 해설의 수순대로 둔 판에서, 해설의 백 수(`answer`)와 가장 좋은 다른 수. 해설대로 두면 손해가 아닌지 본다 */
@@ -242,9 +250,10 @@ export function deepRead(p: DeepTarget, nodes: number): DeepRead {
 export function deepCheck(
   p: DeepTarget,
   again: (first: DeepRead) => boolean = doubtful,
+  nodes: { first: number; again: number } = DEEP_NODES,
 ): DeepRead {
-  const first = deepRead(p, DEEP_NODES.first);
-  return again(first) ? deepRead(p, DEEP_NODES.again) : first;
+  const first = deepRead(p, nodes.first);
+  return again(first) ? deepRead(p, nodes.again) : first;
 }
 
 /** 해설이 보이는 백 수가 문제인 까닭: 가장 좋은 수보다 폰 둘 이상 나쁘거나, 이기던 판이 비기거나 진다 */
@@ -276,6 +285,8 @@ export function deepProblems(r: DeepRead): string[] {
   if (r.answer - r.start < 200) out.push("얻은 이득이 곧 사라짐");
   if (r.answer - r.best < 200) out.push(`${r.other}와 차이가 작음`);
   out.push(...(r.shown ?? []).flatMap(shownProblems));
+  if (r.endless && r.endless.held.length > 0)
+    out.push("흑의 체크에서 못 벗어남");
   return out;
 }
 
@@ -289,15 +300,25 @@ export const readText = (r: DeepRead) =>
     )
     .join("")}`;
 
-/** 후보를 한 번씩만 깊게 읽고 결과를 `say`로 찍는 함수(고르기 bench 둘이 함께 쓴다) */
-export function deepReader(say: (text: string) => void) {
+/**
+ * 후보를 한 번씩만 깊게 읽고 결과를 `say`로 찍는 함수(고르기 bench 둘이 함께 쓴다). 끝없는 체크에서 못 벗어나는 판은 걸린 것으로
+ * 치고, 모름과 못 본 받기는 막지 않고 찍어 고르는 사람이 보게 한다. `limits`는 시험이 줄여서 넣는다
+ */
+export function deepReader(
+  say: (text: string) => void,
+  limits = { ...DEEP_NODES, boards: ENDLESS_BOARDS } as {
+    first: number;
+    again: number;
+    boards: number;
+  },
+) {
   const reads = new Map<string, DeepRead>();
   return (c: DeepTarget & { tactic: Tactic }): DeepRead => {
     const was = reads.get(c.fen);
     if (was) return was;
     // 처음 읽기에서 걸리면 거기서 버리고, 지키는 후보만 해설의 백 수까지 더 깊게 읽는다
     const passes = (r: DeepRead) => deepProblems(r).length === 0;
-    const r = deepCheck(c, passes);
+    const r = deepCheck(c, passes, limits);
     const pos = parseFen(c.fen);
     const more =
       c.more ??
@@ -308,11 +329,13 @@ export function deepReader(say: (text: string) => void) {
         c.tactic,
       );
     const lines = shownMoves({ ...c, more });
-    for (const nodes of [DEEP_NODES.first, DEEP_NODES.again])
+    for (const nodes of [limits.first, limits.again])
       if (passes(r)) r.shown = lines.map((line) => readShown(c, line, nodes));
+    if (passes(r)) r.endless = endlessRead(c, lines, limits.boards);
     reads.set(c.fen, r);
+    const checks = r.endless ? endlessText(r.endless) : "";
     say(
-      `깊은 읽기 ${c.fen} ${c.solution} ${readText(r)} ${deepProblems(r).join(" | ") || "통과"}`,
+      `깊은 읽기 ${c.fen} ${c.solution} ${readText(r)} ${deepProblems(r).join(" | ") || "통과"}${checks && ` ${checks}`}`,
     );
     return r;
   };
