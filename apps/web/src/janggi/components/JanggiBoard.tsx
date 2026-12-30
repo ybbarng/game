@@ -7,14 +7,17 @@ import {
   type Kind,
   type Move,
   pointName,
+  SIDE_NAMES,
   type Side,
   WIDTH,
   xyOf,
 } from "@game/janggi-engine";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { BoardVoice, cursorNote } from "@/components/board-game/BoardVoice";
 import { cn } from "@/lib/cn";
 import { pressedHere } from "@/lib/pressed-here";
 import { fitGlyph, PIECE_GLYPHS } from "../piece-glyphs";
+import { pieceName } from "../replay";
 import type { PieceLabels } from "../settings";
 import "@/components/board-game/piece-slide.css";
 
@@ -225,7 +228,16 @@ export function JanggiBoard({
   const corner = (x: number, y: number) =>
     at(indexOf(x, y)) as readonly [number, number];
 
-  return (
+  const sideAt = (i: number) => (board[i] ?? "")[0] as Side;
+  /** 자리에 있는 것(화면 읽기) */
+  const seen = (i: number) => {
+    const cell = board[i];
+    return cell
+      ? `${SIDE_NAMES[cell[0] as Side]} ${pieceName(cell)}`
+      : "빈자리";
+  };
+
+  const picture = (
     <svg
       ref={svg}
       viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -574,5 +586,23 @@ export function JanggiBoard({
         </g>
       )}
     </svg>
+  );
+  return (
+    <BoardVoice
+      turn={legal[0] ? sideAt(legal[0].from) : null}
+      moved={
+        lastMove && {
+          by: sideAt(lastMove.to),
+          text: `${seen(lastMove.to)} ${pointName(lastMove.to)}, ${pointName(lastMove.from)}에서`,
+        }
+      }
+      cursor={
+        cursor === null
+          ? null
+          : `${pointName(cursor)}, ${seen(cursor)}${cursorNote(cursor, selected, targets)}`
+      }
+    >
+      {picture}
+    </BoardVoice>
   );
 }

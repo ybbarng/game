@@ -144,6 +144,10 @@ test("장기: 게임 목록에서 들어가 상차림을 고르고 두다가 무
   await expect(page.getByRole("status")).toContainText("내 차례", {
     timeout: 15_000,
   });
+  // 화면 읽기 도구에 한이 둔 수를 알린다.
+  await expect(page.locator("[data-voice=moved]")).toHaveText(
+    /^한 (궁|차|포|마|상|사|병) \d\d, \d\d에서$/,
+  );
   await playOne(page, touch);
   await expect(page.getByRole("status")).toContainText("내 차례", {
     timeout: 15_000,
