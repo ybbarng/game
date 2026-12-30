@@ -10,7 +10,7 @@ import { resultOf } from "./fold-start-fixture";
 import type { GuestRoom } from "./guest-room";
 import type { HostRoom } from "./host-room";
 import { keepStore } from "./stale-store-fixture";
-import { auditsOf, reloadAndRejoin } from "./trick-room-fixture";
+import { auditsOf, reloadAndRejoin, verdictIn } from "./trick-room-fixture";
 
 interface Play {
   type: "play";
@@ -88,6 +88,15 @@ it("다른 카드를 내면 게임은 이어지고, 또 새로고침해도 게�
   await room.play(() => audits.length > 0);
   expect(room.incidents).toEqual([]);
   expect(audits).toEqual([{ ok: true, unchecked: CHOSE_AGAIN }]);
+});
+
+it("다시 온 차례에 고르기 전에 방장이 그만두면 문제없이 마친다", async () => {
+  const { room, guest } = await returned();
+  const audits = auditsOf(guest);
+  room.host.abandon();
+  await verdictIn(room, audits);
+  expect(room.incidents).toEqual([]);
+  expect(audits).toEqual([{ ok: true }]);
 });
 
 it("다르게 골랐다는 표시는 다음 게임으로 넘어가지 않는다", async () => {

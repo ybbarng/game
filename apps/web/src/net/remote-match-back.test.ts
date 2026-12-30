@@ -38,6 +38,7 @@ function open({ mayRepeat = true, deal = (): number => 1 } = {}) {
     {
       mayRepeat: () => mayRepeat,
       later: (run) => clock.after(1_000, run),
+      quit: (view) => view.at === "그만둠",
     },
     0,
   );
@@ -738,6 +739,18 @@ describe("다시 온 차례를 고르지 않고 지나갔다", () => {
     expect([match.sent, match.withdrew]).toEqual([[], true]);
   });
 
+  it("누가 그만둬 끝났으면 그대로 둔다", () => {
+    const { match } = returnedEarlier();
+    match.receive(
+      { view: { at: "그만둠", decision: null } as never, events: [] },
+      0,
+      undefined,
+      false,
+      1,
+    );
+    expect([match.sent, match.withdrew]).toEqual([['"하나"'], false]);
+  });
+
   it("다시 고른 것의 결과를 기다리는 동안은 그대로 둔다", () => {
     const { match } = returnedEarlier();
     match.submit("하나");
@@ -779,6 +792,40 @@ describe("지금 이어진 방장에게 보낸 행동은 목록에서 빼지 않
     expect(match.sent).toEqual(['"하나"', '"둘"']);
   });
 
+  describe("걸음을 잃지 않은 방장과 한 번 더 이어졌다", () => {
+    /** 다시 보낸 「하나」의 기다림이 풀린 뒤, 지난 걸음이 그대로인 방장과 또 이어졌다 */
+    const relinked = () => {
+      const { match, receive } = open();
+      receive("나", 0, false, 1);
+      match.submit("하나");
+      match.resendLost(0, 2);
+      unnumbered(match, "나");
+      unnumbered(match, "다");
+      expect(match.awaiting()).toBe(false);
+      match.resendLost(0, 2);
+      receive("다른 나", 0, true, 1);
+      return match;
+    };
+
+    it("다시 고르면 따로 적는다", () => {
+      const match = relinked();
+      expect(match.submit("하나")).toEqual({ ok: true });
+      expect(match.sent).toEqual(['"하나"', '"하나"']);
+    });
+
+    it("차례가 지나가도 그대로 둔다", () => {
+      const match = relinked();
+      match.receive(
+        { view: { at: "지나감", decision: null } as never, events: [] },
+        0,
+        undefined,
+        false,
+        2,
+      );
+      expect([match.sent, match.withdrew]).toEqual([['"하나"'], false]);
+    });
+  });
+
   it("끊긴 적 없는 방에서 같은 행동을 또 고르면 따로 적는다", () => {
     const { match } = open();
     match.submit("하나");
@@ -788,10 +835,16 @@ describe("지금 이어진 방장에게 보낸 행동은 목록에서 빼지 않
   });
 });
 
-describe("하트에서 넘길 카드를 다시 고른다", () => {
-  const pass = { type: "pass", cards: ["H2", "H3", "H4"] };
-  /** 함께 고르는 때라, 돌아온 방장에게 다른 사람이 고른 걸음이 같은 자리에 남아 있다 */
-  const passedAgain = (action: unknown, dealNow: number) => {
+describe("여럿이 함께 고르는 행동을 다시 고른다", () => {
+  const kinds = [
+    {
+      name: "하트에서 넘길 카드",
+      action: { type: "pass", cards: ["H2", "H3", "H4"] },
+    },
+    { name: "「다음 판」", action: { type: "continue" } },
+  ];
+  /** 돌아온 방장에게 다른 사람이 고른 걸음이 같은 자리에 남아 있다 */
+  const chosenAgain = (action: unknown, dealNow: number) => {
     let deal = 1;
     const { match, receive } = open({ deal: () => deal });
     match.submit(action as never);
@@ -803,16 +856,16 @@ describe("하트에서 넘길 카드를 다시 고른다", () => {
     return match.sent;
   };
 
-  it("같은 판이면 목록에 하나로 둔다", () => {
-    expect(passedAgain(pass, 1)).toEqual([JSON.stringify(pass)]);
+  it.each(kinds)("같은 판이면 목록에 하나로 둔다: $name", ({ action }) => {
+    expect(chosenAgain(action, 1)).toEqual([JSON.stringify(action)]);
   });
 
-  it("다른 판이면 따로 적는다", () => {
-    expect(passedAgain(pass, 2)).toHaveLength(2);
+  it.each(kinds)("다른 판이면 따로 적는다: $name", ({ action }) => {
+    expect(chosenAgain(action, 2)).toHaveLength(2);
   });
 
-  it("넘기기가 아닌 행동은 같은 판이어도 따로 적는다", () => {
-    expect(passedAgain({ type: "call" }, 1)).toHaveLength(2);
+  it("차례에 따라 고르는 행동은 같은 판이어도 따로 적는다", () => {
+    expect(chosenAgain({ type: "call" }, 1)).toHaveLength(2);
   });
 });
 

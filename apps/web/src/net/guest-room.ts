@@ -370,6 +370,8 @@ export class RemoteMatch<
       ): boolean;
       /** 맡아 둔 행동을 더 기다리지 않을 때 부른다. 돌려주는 함수를 부르면 그만둔다 */
       later(run: () => void): () => void;
+      /** 누가 도중에 그만둬 끝난 화면인가. 고르던 차례가 지나간 것이 아니다 */
+      quit(view: View): boolean;
     },
     firstStep?: number,
   ) {
@@ -486,8 +488,8 @@ export class RemoteMatch<
   withdrew = false;
   /** 마지막으로 다시 이어진 방장의 지난 걸음 가운데 전에 들은 것과 같은 수. 걸음을 세지 않는 일반방이면 null */
   private standing: number | null = null;
-  /** 방장과 마지막으로 다시 이어지기 전에 보낸 행동 */
-  private beforeRelink = new WeakSet<SentAction>();
+  /** 다시 이어진 방장이 걸음을 잃어 없을 수 있는 행동. 그 방장에게 보내면 뺀다 */
+  private readonly beforeRelink = new WeakSet<SentAction>();
 
   /** 다시 이어진 방장에게 이 행동이 없다고 볼 수 있나. 남아 있는 걸음에서 이미 기록에 든 것을 봤으면 아니다 */
   private mayWithdraw(entry: SentAction): boolean {
@@ -508,7 +510,7 @@ export class RemoteMatch<
         this.nths.get(last) === (this.mine ?? 0) + 1
       )
         this.shownTurnOf = last;
-    } else if (this.lastSkipped) {
+    } else if (this.lastSkipped && !this.back?.quit(this.last)) {
       // 그 차례가 지나갔다. 다르게 고른 것과 같다.
       this.outbox.pop();
       this.withdrew = true;
@@ -677,16 +679,17 @@ export class RemoteMatch<
     const nth = this.mine === null ? null : this.mine + 1;
     const turn = this.outbox.findIndex((s) => this.nths.get(s) === nth);
     const same = this.outbox[turn];
-    // 하트에서 넘길 카드는 한 판에 한 번 고른다. 같은 판에서 다시 고른 것은 늘 같은 행동이다.
-    const samePass =
+    // 여럿이 함께 고르는 행동(하트에서 넘길 카드, 「다음 판」)은 한 판에 한 번 고른다. 같은 판에서 다시 고른 것은 늘 같은
+    // 행동이다.
+    const sameRound =
       same?.context !== undefined &&
-      kindOf(outgoing) === "pass" &&
+      kindOf(outgoing) !== null &&
       same.context.deal === context.context?.deal;
     // 전과 다른 화면이면, 방장에게 없거나 거절된 것만 같은 행동으로 본다.
     const again =
       same !== undefined &&
       (this.replayed !== null ||
-        samePass ||
+        sameRound ||
         this.mayWithdraw(same) ||
         this.refusedAgain.has(same));
     if (same && again && sameMove(same.action, text)) {
@@ -898,7 +901,11 @@ export class RemoteMatch<
   resendLost(mine: number, standing?: number): void {
     this.mine = mine;
     this.standing = standing ?? null;
-    this.beforeRelink = new WeakSet(this.outbox);
+    // 고른 화면이나 기록에 든 걸음이 방장에게 남아 있으면 방장에게 없는 행동이 아니다
+    if (standing !== undefined)
+      for (const entry of this.outbox)
+        if ((entry.step ?? -1) >= standing || (entry.done ?? -1) >= standing)
+          this.beforeRelink.add(entry);
     this.shownTurnOf = null;
     // 이 행동을 보낸 때보다 앞으로 돌아갔거나 기기가 스스로 다시 보낸 것이다. 그때 화면이 다시 오면 차례대로 보낸다
     // (`repeat`).
@@ -3066,6 +3073,11 @@ export class GuestRoom<
             if (!this.left && this.match === match) run();
           });
         },
+        // 고르지 않아도 차례가 넘어가는 게임만 저절로 끝날 수 있고, 그런 게임은 그만둔 화면에 표시가 있다
+        quit: (view) =>
+          this.kit.isOver(view) &&
+          (!this.kit.timedChoice ||
+            (view as { retired?: unknown }).retired === true),
       },
       step,
     );
