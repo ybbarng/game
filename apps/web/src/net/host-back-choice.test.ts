@@ -7,7 +7,7 @@ import { ONE_ROUND_MINHWATU } from "./dealing-room-fixture";
 import { until } from "./fair-room-fixture";
 import { CHOSE_AGAIN } from "./fair-verify";
 import { resultOf } from "./fold-start-fixture";
-import type { GuestRoom } from "./guest-room";
+import type { FairSaved, GuestRoom } from "./guest-room";
 import type { HostRoom } from "./host-room";
 import { keepStore } from "./stale-store-fixture";
 import { auditsOf, reloadAndRejoin, verdictIn } from "./trick-room-fixture";
@@ -105,8 +105,49 @@ it("다르게 골랐다는 표시는 다음 게임으로 넘어가지 않는다"
   await until(() => guest.match?.awaiting() === false);
   const again = await reloadGuest(room);
   expect(again.match?.withdrew).toBe(true);
+  // 새 게임이 시작되는 사이에 새로고침해도 넘어가지 않게, 그동안 남긴 것도 모두 본다
+  const { fairStore } = again as unknown as {
+    fairStore: { save(saved: FairSaved): void };
+  };
+  const save = fairStore.save.bind(fairStore);
+  const marks = new Set<true | undefined>();
+  fairStore.save = (saved) => {
+    if (saved.gameNo === 2) marks.add(saved.withdrew);
+    save(saved);
+  };
   room.host.abandon();
   const started = resultOf(room.host.rematch());
   await until(() => again.gameNo === 2 && again.match !== null);
   expect([await started, again.match?.withdrew]).toEqual(["시작", false]);
+  expect([...marks]).toEqual([undefined]);
+});
+
+it("다시 고르기 전에 방장이 더미를 열라고 하면 방장을 짚는다", async () => {
+  const { room, guest } = await returned();
+  const { coordinator } = (
+    guest as unknown as {
+      fair: {
+        coordinator: {
+          ctxOf(round: number): {
+            dealId: number;
+            deckNext: number;
+            layout: { deck: number[] };
+          };
+        };
+      };
+    }
+  ).fair;
+  const ctx = coordinator.ctxOf(1);
+  (room.host as unknown as { send(message: unknown): void }).send({
+    t: "fp",
+    k: "deck",
+    deal: ctx.dealId,
+    slot: ctx.layout.deck[ctx.deckNext],
+    to: -1,
+  });
+  await until(() => room.incidents.length > 0);
+  expect(room.incidents[0]).toMatchObject({
+    seat: 0,
+    reason: expect.stringMatching(/미리 보기/),
+  });
 });
