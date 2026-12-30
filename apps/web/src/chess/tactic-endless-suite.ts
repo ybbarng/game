@@ -25,8 +25,8 @@ export const ENDLESS_GAIN = 200;
 export type Endless = "free" | "held" | "unknown";
 
 /**
- * 흑이 둘 차례인 판에서, 흑이 체크만 이어 갈 때 백이 벗어날 수 있는가. 다 펼치지 못한 판은 벗어난 것으로 치므로 `held`는 늘 옳다.
- * 흑이 체크하며 메이트하는 것도 벗어나지 못한 것이다
+ * 흑이 둘 차례인 판에서, 흑이 체크만 이어 갈 때 백이 벗어날 수 있는가. 다 펼치지 못한 판을 벗어난 것으로 쳐도 못 벗어나면
+ * `held`, 못 벗어난 것으로 쳐도 벗어나면 `free`라, 상한에 닿아도 둘은 늘 옳다. 흑이 체크하며 메이트하는 것도 벗어나지 못한 것이다
  */
 export function endlessChecks(root: Position, boards: number): Endless {
   interface Node {
@@ -64,19 +64,24 @@ export function endlessChecks(root: Position, boards: number): Endless {
   nodes.forEach((n, i) => {
     for (const k of n.kids) parents[k]?.push(i);
   });
-  const held = nodes.map((n) => !n.open && !(n.black && n.kids.length === 0));
-  const left = nodes.map((n) => n.kids.length);
-  const freed = held.flatMap((h, i) => (h ? [] : [i]));
-  for (let i = freed.pop(); i !== undefined; i = freed.pop())
-    for (const p of parents[i] ?? []) {
-      if (!held[p]) continue;
-      left[p] = (left[p] ?? 0) - 1;
-      if (nodes[p]?.black && left[p] !== 0) continue;
-      held[p] = false;
-      freed.push(p);
-    }
-  if (held[0]) return "held";
-  return at >= nodes.length ? "free" : "unknown";
+  const rootHeld = (openIsFree: boolean) => {
+    const held = nodes.map((n) =>
+      n.open ? !openIsFree : !(n.black && n.kids.length === 0),
+    );
+    const left = nodes.map((n) => n.kids.length);
+    const freed = held.flatMap((h, i) => (h ? [] : [i]));
+    for (let i = freed.pop(); i !== undefined; i = freed.pop())
+      for (const p of parents[i] ?? []) {
+        if (!held[p]) continue;
+        left[p] = (left[p] ?? 0) - 1;
+        if (nodes[p]?.black && left[p] !== 0) continue;
+        held[p] = false;
+        freed.push(p);
+      }
+    return held[0] === true;
+  };
+  if (rootHeld(true)) return "held";
+  return rootHeld(false) ? "unknown" : "free";
 }
 
 /**

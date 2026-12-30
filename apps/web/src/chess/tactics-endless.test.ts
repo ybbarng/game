@@ -5,7 +5,12 @@ import { parseFen } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
-import { deepProblems, deepReader, shownMoves } from "./tactic-deep-suite";
+import {
+  DEEP_SELECTED,
+  deepProblems,
+  deepReader,
+  shownMoves,
+} from "./tactic-deep-suite";
 import {
   ENDLESS_BOARDS,
   ENDLESS_GAIN,
@@ -83,11 +88,22 @@ describe("전술 문제: 끝없는 체크 기록", () => {
       ),
     ).toEqual([]);
   });
+
+  it("새로 고른 문제는 흑의 체크에서 모두 벗어난다", () => {
+    // 모름이 남은 판은 새로 넣지 않는다. interference-9는 이 확인이 생기기 전에 골라, 바꿀 판을 찾는 중이다
+    expect(
+      RECORDS.filter(
+        (c) =>
+          DEEP_SELECTED.includes(c.id) && c.held.length + c.unknown.length > 0,
+      ).map((c) => c.id),
+    ).toEqual(["interference-9"]);
+  });
 });
 
 describe("끝없는 체크 세기", () => {
   // 흑 퀸이 f3에서 g4와 f3을 오가며 체크한다. 백 킹은 g1과 h1뿐이고 룩과 폰이 길을 막는다
   const held = parseFen("6k1/R7/8/8/8/5q2/5P1P/5RK1 b - - 0 30");
+  const CAPS = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 1_000];
 
   it("흑이 체크만 이어 갈 수 있으면 못 벗어남", () => {
     expect(endlessChecks(held, 1_000)).toBe("held");
@@ -117,6 +133,27 @@ describe("끝없는 체크 세기", () => {
 
   it("다 펼치지 못하면 모름", () => {
     expect(endlessChecks(held, 2)).toBe("unknown");
+  });
+
+  it("다 펼치지 못해도 펼친 판만으로 벗어나면 벗어남", () => {
+    // xray-9에서 흑이 Bd5로 받고 백 퀸이 퀸을 잡은 판이다. 모두 펼치면 40만 판이 넘지만, 흑의 체크는 네 번 안에 끊긴다
+    const long = parseFen("4R1n1/3R4/1P2Q1P1/3b3K/5r2/6N1/3k1r2/8 b - - 0 30");
+    expect(endlessChecks(long, 5_000)).toBe("free");
+  });
+
+  it("체크를 끝없이 잇는 판은 상한이 얼마든 벗어남으로 세지 않는다", () => {
+    // 킹이 g1과 h1을 오가 앞에 나온 판으로 되돌아간다. 되돌아간 판을 벗어난 것으로 세면 여기서 실패한다
+    const read = CAPS.map((n) => endlessChecks(held, n));
+    expect(read).not.toContain("free");
+    expect(read.at(-1)).toBe("held");
+  });
+
+  it("되풀이로 이어지는 받기와 벗어나는 받기가 함께 있으면 벗어나는 쪽으로 센다", () => {
+    // 위 판에서 룩(a7) 대신 비숍이 c8에 있다. Qg4+에 비숍이 퀸을 잡으면 벗어나고, 킹이 h1로 가면 위처럼 되풀이된다
+    const take = parseFen("2B3k1/8/8/8/8/5q2/5P1P/5RK1 b - - 0 30");
+    const read = CAPS.map((n) => endlessChecks(take, n));
+    expect(read).not.toContain("held");
+    expect(read.at(-1)).toBe("free");
   });
 
   it("백이 기물을 얻어도 흑이 체크만 잇는 받기를 가려낸다", () => {
