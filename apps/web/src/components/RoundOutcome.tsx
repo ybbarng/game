@@ -13,6 +13,7 @@ export function RoundOutcome({
   outcome,
   status,
   summary,
+  quiet = false,
   className,
 }: {
   /** 판이 끝났으면 내 결과, 아니면 null */
@@ -20,6 +21,8 @@ export function RoundOutcome({
   status: string;
   /** 판이 끝났을 때 아래 줄(예: "나 1 : 0 상대") */
   summary?: ReactNode;
+  /** 상태 글이 겨눈 자리뿐이라 판(`BoardVoice`)이 이미 알릴 때. 화면 읽기 도구가 같은 자리를 두 번 읽지 않는다 */
+  quiet?: boolean;
   className?: string;
 }) {
   return (
@@ -39,6 +42,7 @@ export function RoundOutcome({
     >
       <p
         role="status"
+        aria-live={quiet ? "off" : undefined}
         className={cn(
           "min-h-6",
           outcome ? "font-black text-3xl tracking-tight" : "font-semibold",

@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { BoardVoice } from "@/components/board-game/BoardVoice";
 import { pressedHere } from "@/lib/pressed-here";
 
 /** 판 가장자리 여백(칸 단위). 바깥 줄 위 돌이 잘리지 않게 */
@@ -150,7 +151,17 @@ export function OmokBoard({
   const lines = Array.from({ length: SIZE }, (_, i) => i + PAD);
   const end = SIZE - 1 + PAD;
 
-  return (
+  /** 자리에 있는 것(화면 읽기) */
+  const seen = (i: number) =>
+    board[i] === 1
+      ? "흑"
+      : board[i] === 2
+        ? "백"
+        : forbiddenAt.has(i)
+          ? "둘 수 없는 자리"
+          : "빈자리";
+
+  const picture = (
     <svg
       ref={svg}
       viewBox={`0 0 ${VIEW} ${VIEW}`}
@@ -374,5 +385,23 @@ export function OmokBoard({
         />
       )}
     </svg>
+  );
+  return (
+    <BoardVoice
+      turn={canPlay ? myStone : null}
+      moved={
+        lastMove === null
+          ? null
+          : {
+              by: board[lastMove] as Stone,
+              text: `${seen(lastMove)} ${pointName(lastMove)}`,
+            }
+      }
+      cursor={
+        canPlay && aim !== null ? `${pointName(aim)}, ${seen(aim)}` : null
+      }
+    >
+      {picture}
+    </BoardVoice>
   );
 }
