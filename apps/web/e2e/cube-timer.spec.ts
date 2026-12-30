@@ -257,14 +257,14 @@ test.describe("3D 없이", () => {
     await expect(scramblePicture(page)).toBeVisible();
     await down(right);
     await phase(page, "idle");
-    await up(right);
-    await up(left);
 
-    // 다 떼면 다시 시작할 수 있다
-    await down(right);
+    // 멈춘 손가락을 떼면, 다른 손가락이 닿아 있어도 다음 누름을 센다
+    await up(left);
+    await down(left);
     await phase(page, "holding");
-    await up(right);
+    await up(left);
     await phase(page, "idle");
+    await up(right);
   });
 
   test("키보드: 두 키를 함께 눌러도 먼저 누른 키 한 번으로 센다", {
@@ -300,6 +300,36 @@ test.describe("3D 없이", () => {
     await keys.down("Space");
     await phase(page, "holding");
     await keys.up("Space");
+    await phase(page, "idle");
+  });
+
+  test("키보드: 떼는 것이 오지 않아도 Space가 막히거나 준비에 남지 않는다", {
+    tag: "@only-desktop",
+  }, async ({ page }) => {
+    await openPaused(page);
+    const keys = page.keyboard;
+    await page.getByRole("switch", { name: "블라인드", exact: true }).click();
+    await expect(scramblePicture(page)).toBeVisible();
+    await keys.down("Space");
+    await page.clock.fastForward(400);
+    await keys.up("Space");
+    await phase(page, "running");
+
+    // 외우기 끝을 누른 j의 떼기가 오지 않았다. 다 맞추고 누른 Space가 멈춘다
+    await page.clock.fastForward(2000);
+    await keys.down("j");
+    await page.clock.fastForward(1000);
+    await keys.press("Space");
+    await phase(page, "idle");
+    await expect(page.locator("[data-cube-solve]")).toContainText("3.00");
+
+    // Space를 누르고 있는데 창이 뒤로 가면 준비를 그만둔다
+    await expect(scramblePicture(page)).toBeVisible();
+    await page.clock.fastForward(1000);
+    await keys.down("Space");
+    await page.clock.fastForward(400);
+    await phase(page, "ready");
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
     await phase(page, "idle");
   });
 });

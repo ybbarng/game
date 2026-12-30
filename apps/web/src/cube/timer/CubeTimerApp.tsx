@@ -123,6 +123,12 @@ function typing(target: EventTarget | null): boolean {
   );
 }
 
+/**
+ * 두 손으로 함께 누른 키로 보는 사이. 맥은 ⌘를 함께 누른 글자 키의 떼기를 알리지 않으니, 이보다 오래 눌려 있는 것으로 보이는
+ * 키는 다음 누름을 막지 않는다
+ */
+const KEY_HELD_MS = 500;
+
 /** 이보다 오래된 입력 시각은 믿지 않는다 */
 const MAX_INPUT_LAG_MS = 1000;
 
@@ -305,14 +311,18 @@ export function CubeTimerApp() {
     // 이 화면이 받은 Space 누름(떼기도 이 화면이 받는다). 키보드 초점이 스위치·단추에 있을 때 그 컨트롤이 Space를 받으면
     // 누름은 창에 오지 않아(스위치는 Space를 창으로 넘기지 않는다) 떼기도 양보한다
     let spaceHeld = false;
-    const keys = new OnePress<string>();
+    const keys = new OnePress<string>(KEY_HELD_MS);
     const keyOf = (e: KeyboardEvent) => e.code || e.key;
+    const press = (e: KeyboardEvent) => {
+      const at = inputTime(e.timeStamp);
+      if (keys.take(keyOf(e), at)) machine.press(at);
+    };
     const down = (e: KeyboardEvent) => {
       if (machine.view().phase === "running") {
         if (e.repeat) return;
         e.preventDefault();
         if (e.key === " ") spaceHeld = true;
-        if (keys.take(keyOf(e))) machine.press(inputTime(e.timeStamp));
+        press(e);
         return;
       }
       if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -323,7 +333,7 @@ export function CubeTimerApp() {
         e.preventDefault();
         spaceHeld = true;
         if (e.repeat || !canBegin()) return;
-        if (keys.take(keyOf(e))) machine.press(inputTime(e.timeStamp));
+        press(e);
       } else if (e.key === "Escape") {
         machine.cancel();
       }
@@ -337,7 +347,12 @@ export function CubeTimerApp() {
       e.preventDefault();
       if (counted) machine.release(inputTime(e.timeStamp));
     };
-    const blur = () => keys.clear();
+    // 누르고 있는 채 창이 뒤로 가면 언제 떼는지 알 수 없다. 준비를 그만둔다
+    const blur = () => {
+      const { phase } = machine.view();
+      if (keys.clear() && (phase === "holding" || phase === "ready"))
+        machine.cancel();
+    };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
@@ -356,7 +371,8 @@ export function CubeTimerApp() {
     if (!canBegin()) return;
     // 첫 손가락(`isPrimary`)이면 닿아 있는 다른 손가락이 없다. 떼는 것을 놓쳤어도 여기서 풀린다
     if (e.isPrimary) fingers.clear();
-    if (fingers.take(e.pointerId)) machine.press(inputTime(e.timeStamp));
+    const at = inputTime(e.timeStamp);
+    if (fingers.take(e.pointerId, at)) machine.press(at);
   };
   // 떼기는 창에서 받는다. 멈추면 누른 덮개가 바로 사라져, 덮개에 달면 멈춘 손가락이 떨어진 것을 모른다
   useEffect(() => {
