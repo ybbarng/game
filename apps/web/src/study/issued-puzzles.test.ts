@@ -15,8 +15,11 @@ import {
 /** 바꾸거나 뺀 문제의 「게임 번호」. 옛 기록이 새 문제에 붙지 않게 다시 쓰지 않는다 */
 const RETIRED: readonly string[] = [
   "baduk endgame-bigger-2",
+  "baduk endgame-bigger-3",
   "baduk endgame-bigger-4",
   "baduk endgame-bigger-5",
+  "baduk endgame-sente-4",
+  "baduk endgame-sente-8",
 ];
 
 /** 수 배우기 기록을 만드는 파일들(`createStudyProgress("omok-study")`) */

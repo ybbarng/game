@@ -1,0 +1,316 @@
+{
+  "source": "594ad0b93c3a9907",
+  "puzzles": [
+    {
+      "id": "endgame-bigger-1",
+      "key": "C9 C8 D8 E8 C7 D7 D6 D5 D4 C3 D3 C2 D2 D1 E1|D9 F9 F8 E7 G7 E6 E5 E4 E3 F2 G2 F1|E9|E2|E9 4, E2 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-bigger-6",
+      "key": "G9 F8 G8 F7 F6 F5 F4 G3 E2 F2 G2 F1|E9 D9 E8 E7 D7 E6 E5 E4 F3 D3 D2 C2 D1 E1|F9|E3|F9 2, E3 4",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-bigger-9",
+      "key": "D9 E9 G9 G8 F7 G7 E6 F6 G6 H6 J6 E5 F5 F4 G4 G3 H3 J3 E2 F2 G2 F1 G1 H1 J1|C9 C8 D8 E8 F8 C7 D7 E7 A6 B6 C6 D6 D5 D4 E4 A3 B3 C3 D3 F3 C2 D2 A1 B1 C1 D1 E1|F9|E3|F9 6, E3 4",
+      "hidden": [],
+      "weak": [],
+      "whole": {
+        "shaky": "D9 E9 F3",
+        "open": "F9 E3",
+        "scores": "F9 -3, E3 -5, 쉬기 -5"
+      }
+    },
+    {
+      "id": "endgame-bigger-7",
+      "key": "F9 F8 G8 E8 G7 F6 F5 F4 F3 F2 G2 G1|D9 E9 D8 C8 F7 D7 E6 E5 E4 E3 C3 D2 F1 E1 D1|E7|E2|E7 4, E2 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-bigger-8",
+      "key": "D1 D2 C3 D3 D4 D5 D6 D7 E7 D8 E8 F8 C9 C8|E1 E2 F2 F3 G3 E4 E5 E6 F6 F7 G7 G8 D9 E9 G9|E3|F9|E3 2, F9 6",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-1",
+      "key": "D9 E9 D8 D7 D6 D5 D4 D3 E3 D2 E2 D1 E1|F9 F8 E7 F7 E6 F6 F5 E4 F3 F2 F1|E8|E5|E8 2, E5 2 흑 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-2",
+      "key": "D9 E9 D8 D7 D6 D5 E5 D4 E4 D3 E3 D2 D1|F9 F8 E7 F7 E6 F6 F5 F4 F3 E2 F1|E8|E1|E8 2, E1 2 흑 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-3",
+      "key": "D9 E9 D8 D7 D6 E6 D5 E5 D4 E4 D3 E3 D2 E2 D1|F9 F8 E7 F7 F6 F5 F4 F3 G2 E1 F1|E8|F2|E8 2, F2 2 흑 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-9",
+      "key": "F9 F8 F7 G7 H7 J7 F6 F5 F4 G4 H4 J4 F3 F2 F1 G1 H1 J1|D9 D8 E8 A7 B7 C7 D7 E7 D6 E6 D5 E5 A4 B4 C4 D4 E4 D3 E3 A2 B2 C2 D2 E1|E2|E9|E2 2 흑 선수, E9 2",
+      "hidden": [],
+      "weak": [],
+      "whole": {
+        "shaky": "E1",
+        "open": "E9 E2 A1 B1 C1 D1",
+        "scores": "E2 -5, E9 -7, A1 -7, B1 -7, C1 -7, D1 -7, 쉬기 -7"
+      }
+    },
+    {
+      "id": "endgame-sente-5",
+      "key": "E9 F9 E8 F8 E7 F7 F6 F5 F4 F3 F2 F1|D9 D8 D7 E6 D5 D4 E4 D3 E3 D2 E2 D1|E5|E1|E5 2 흑 선수, E1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-6",
+      "key": "F9 F8 F7 E6 F6 E5 F5 E4 F4 E3 F3 F2 F1|D9 D8 E8 D7 E7 D6 D5 D4 D3 E2 D1|E9|E1|E9 2, E1 2 흑 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-7",
+      "key": "F9 E8 F8 E7 F7 E6 F6 E5 F5 E4 F4 E3 F3 F2 F1|D9 E9 C8 D7 D6 D5 D4 D3 D2 E2 D1|D8|E1|D8 2 흑 선수, E1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-10",
+      "key": "D9 D8 A7 B7 C7 D7 D6 D5 A4 B4 C4 D4 D3 D2 A1 B1 C1 D1|E9 F8 G8 H8 J8 E7 F7 E6 F6 E5 F5 G5 H5 J5 E4 F4 E3 F3 E2 F2 G2 H2 J2 F1|E8|E1|E8 2 흑 선수, E1 2",
+      "hidden": [],
+      "weak": [],
+      "whole": {
+        "shaky": "E9",
+        "open": "F9 G9 H9 J9 E8 E1",
+        "scores": "E8 -5, F9 -7, G9 -7, H9 -7, J9 -7, E1 -7, 쉬기 -7"
+      }
+    },
+    {
+      "id": "endgame-reverse-1",
+      "key": "C9 C8 D8 C7 C6 D5 C4 C3 C2 C1|E9 E8 D7 E7 E6 E5 D4 E4 E3 D2 E2 D1 E1|D9|D6|D3|D9 2, D6 2 백 선수, D3 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-reverse-2",
+      "key": "F9 F8 E7 F6 F5 F4 F3 F2 F1|D9 E9 D8 E8 D7 D6 D5 E5 D4 E4 D3 D2 E2 D1|E6|E3|E1|E6 2 백 선수, E3 2, E1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-reverse-3",
+      "key": "A6 B6 C6 D6 E6 F6 H6 J6 E5 G5|A5 C5 H5 J5 A4 B4 C4 D4 E4 F4 G4 H4 J4|B5|D5|F5|B5 2, D5 2, F5 2 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-reverse-4",
+      "key": "D9 E9 E8 D7 E7 E6 E5 E4 E3 D2 E1|C9 C8 C7 C6 C5 D5 D4 C3 C2 C1 D1|D8|D6|D3|D8 2, D6 2, D3 2 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-reverse-5",
+      "key": "A5 C5 G5 A4 B4 D4 E4 F4 G4 H4 J4|A6 B6 C6 D6 F6 G6 H6 J6 B5 E5 J5|D5|F5|H5|D5 2 백 선수, F5 2, H5 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-reverse-6",
+      "key": "E9 F9 E8 E7 E6 E5 E4 F3 E2 E1|G9 G8 F7 G6 F5 G5 G4 G3 F2 G2 F1 G1|F8|F6|F4|F8 2, F6 2, F4 2 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-double-1",
+      "key": "F9 F8 F7 E6 F5 F4 E3 F3 E2 F2 F1|D9 D8 E8 D7 E7 D6 D5 E4 D3 D2 D1|E9|E5|E1|E9 2, E5 2 흑 선수 백 선수, E1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-double-2",
+      "key": "E9 E8 F7 E6 E5 E4 E3 E2 E1 F1|F9 G8 G7 F6 G6 G5 F4 G4 G3 F2 G2 G1|F8|F5|F3|F8 2 흑 선수 백 선수, F5 2, F3 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-double-3",
+      "key": "A5 B5 D5 E5 G5 H5 J5 C4 F4 G4|B4 E4 J4 A3 B3 C3 D3 F3 G3 H3 J3|A4|D4|H4|A4 2, D4 2 흑 선수 백 선수, H4 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-double-4",
+      "key": "D9 D8 D7 E6 D5 D4 D3 E3 C2 D2 E2 D1|F9 G9 E8 F8 E7 F7 F6 F5 E4 F3 G3 F2 F1 G1|E9|E5|E1|E9 2, E5 2 흑 선수 백 선수, E1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-double-5",
+      "key": "B4 G4 A3 B3 C3 D3 E3 F3 H3 J3 A2 D2 G2|B6 A5 B5 C5 D5 E5 F5 G5 H5 A4 D4 F4 J4|C4|E4|H4|C4 2, E4 2, H4 2 흑 선수 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-double-6",
+      "key": "F9 F8 F7 G7 F6 F5 E4 F3 F2 E1 F1|D9 D8 E8 D7 D6 E6 D5 E5 D4 C3 D3 C2 E2 D1|E9|E7|E3|E9 2, E7 2, E3 2 흑 선수 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-compare-1",
+      "key": "B9 C9 C8 E8 C7 D7 C6 D6 C5 E5 F5 D4 F4 C3 D3 C2 B1 C1|F9 G9 F8 G8 E7 F7 G7 E6 F6 G6 G5 G4 H4 E3 F3 G3 F2 G2 D1 F1|D9 E9 D8|E4|D2 E2 E1|E9 4, E4 2 백 선수, E2 4",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-compare-2",
+      "key": "F9 G9 H9 D8 G8 G7 H7 F6 G6 F5 G5 G4 H4 F3 G3 D2 F2 G2 D1 E1|C9 B8 C8 F8 C7 D7 E7 F7 C6 D6 E6 B5 C5 D4 E4 F4 C3 D3 E3 C2 C1|D9 E9 E8|D5 E5|E2|E9 6, E5 2, E2 2 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-compare-3",
+      "key": "G9 E8 G8 H8 F7 G7 D6 F6 G6 H6 D5 E5 G5 F4 G4 G3 H3 G2 F1 G1|B9 C9 D9 D8 C7 D7 E7 C6 C5 C4 D4 E4 C3 D3 F3 C2 D2 C1 D1 E1|E9 F9 F8|E6|E3 E2 F2|E9 4, E6 2 백 선수, E2 4",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-compare-4",
+      "key": "A7 B7 C7 D7 E7 F7 G7 H7 J7 C6 D6 E6 G6 H6 C5 F5 H5 B4 C4|B6 D5 G5 A4 D4 E4 F4 G4 H4 J4 A3 B3 C3 D3 E3 F3 G3 H3 J3 C2 E2 H2|A6 A5 B5|J6 J5|E5|A5 6, J5 2, E5 2 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-compare-5",
+      "key": "E6 F6 B5 F5 C4 D4 E4 G4 A3 B3 C3 D3 E3 F3 G3 H3 J3 B2 J2|F8 A7 B7 C7 D7 E7 F7 G7 J7 A6 B6 C6 D6 G6 H6 J6 C5 D5 G5 J4|A5 A4 B4|E5|H5 J5 H4|A5 4, E5 2 백 선수, H5 4",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-compare-6",
+      "key": "D9 E9 F8 G8 H8 F7 G7 D6 E6 F6 G6 D5 G5 G4 F3 G3 E2 G2 D1 E1 G1|C9 B8 C8 D8 C7 D7 E7 B6 C6 C5 F5 C4 D4 C3 D3 E3 B2 C2 C1|E8|E5 E4 F4|D2|E8 2 백 선수, E4 6, D2 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-1",
+      "key": "C9 C8 C7 C6 D6 E6 D5 E5 D4 E4 D3 E3 D2 D1 E1|D9 F9 E8 F7 F6 G6 F5 G5 F4 G4 G3 F2 G2 G1|D8 D7 E7|F3|E2|F1|D8 4 흑 선수, F3 2, E2 2, F1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-2",
+      "key": "F9 G9 E8 F8 G8 G7 F6 G6 F5 G5 E4 F4 G4 E3 F2 E1|D9 E9 C8 C7 E7 D6 E6 D5 E5 C4 D3 C2 D2 D1|D8 D7|F7|D4|E2|D8 4 흑 선수, F7 2, D4 2, E2 2 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-3",
+      "key": "D9 D8 E8 D7 D6 E6 C5 D5 E5 C4 D4 D3 D2 E2 D1 E1|F9 G8 F7 G7 F6 G6 F5 G5 E4 F4 E3 G3 G2 F1|E9|F8|E7|F3 F2|E9 2, F8 2, E7 2, F2 4 흑 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-4",
+      "key": "F9 F8 G8 G7 F6 G6 F5 G5 F4 G4 D3 F3 G3 E2 F2 E1 F1|D9 D8 E8 D7 E7 D6 E6 D5 E5 D4 E4 C3 C2 D1|E9|F7|E3|D2|E9 2, F7 2, E3 5 백 선수, D2 5 흑 선수 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-5",
+      "key": "D9 E9 D8 E8 D7 E7 F7 D6 E6 C5 F5 C4 D4 C3 D3 C2 D2 C1|G9 F8 G7 G6 G5 E4 F4 E3 F3 E2 F2 E1 F1|F9|F6|D5 E5|D1|F9 2 흑 선수, F6 5 백 선수, E5 5 백 선수, D1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-6",
+      "key": "F9 E8 F8 E7 F7 E6 F6 F5 G5 F4 E3 G3 G2 F1 G1|C9 D9 C8 D8 C7 D7 C6 D6 C5 E5 D4 D3 D2 E2 F2 C1 D1|E9|E4|F3|E1|E9 2, E4 5 흑 선수 백 선수, F3 5 백 선수, E1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-reverse-1",
+      "key": "A9 B9 C9 D9 E9 F9 H9 A8 D8 G8 H8 J8 A7 D7 E7 F7 G7 J7 C6 D6 E6 F6 J6 J5 F4 G4 H4 J4 F3 G3 H3 J3 C2 D2 F2 G2 J2 C1 D1 E1 G1 H1 J1|C8 H7 B6 H6 A5 B5 C5 D5 E5 F5 B4 C4 E4 B3 C3 D3 E3 A2 B2 B1|B8 B7 C7|A6|G6 G5 H5|E2|B7 6, A6 2, G5 8, E2 2 백 선수",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-reverse-2",
+      "key": "A9 C9 D9 E9 F9 G9 H9 J9 A8 G8 H8 A7 D7 A6 B6 C6 D6 A5 A4 D4 E4 F4 G4 J4 A3 B3 C3 D3 F3 J3 A2 E2 J2 A1 B1 E1 F1 G1 H1 J1|D8 E8 F8 J8 B7 E7 G7 H7 J7 E6 J6 D5 E5 F5 G5 H5 B4 H4 F2 G2|B9 B8 C8 C7|B5 C5 C4|J5|G3 H3 H2|C8 6 백 선수, C5 6, J5 2, H3 8",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-reverse-3",
+      "key": "A9 B9 C9 F9 G9 H9 J9 A8 C8 D8 E8 F8 A7 D7 E7 F7 J7 A6 D6 E6 F6 G6 J6 A5 B5 E5 J5 A4 B4 J4 A3 C3 H3 J3 A2 B2 C2 H2 J2 A1 C1 J1|B8 G8 B7 H6 C5 D5 F5 G5 H5 D4 E4 H4 E3 G3 D2 G2 D1 E1 F1 G1 H1|H8 J8 G7 H7|C7 B6 C6|C4|D3|H7 6 백 선수, C6 8, C4 2, D3 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-reverse-4",
+      "key": "B9 C9 D9 E9 H9 J9 C8 E8 F8 G8 H8 B7 C7 D7 G7 J7 D6 D5 E5 H5 J5 H4 J4 B3 C3 J3|A7 E7 A6 B6 C6 G6 A5 B5 C5 F5 G5 A4 B4 E4 F4 G4 A3 E3 F3 H3 A2 B2 C2 D2 F2 G2 J2 B1 D1 E1|A9 A8 B8|F7 E6 F6|H7 H6 J6|C4 D4 D3|A8 4, F6 6, H6 4 백 선수, D4 8",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-reverse-5",
+      "key": "C9 D9 E9 F9 G9 H9 J9 B8 C8 F8 A7 C7 F7 J7 B6 C6 E6 F6 G6 J6 A5 B5 C5 J5 A4 C4 D4 J4 A3 D3 H3 J3 A2 H2 J2 A1 B1 C1 D1 J1|E8 G8 D6 H6 D5 E5 F5 G5 H5 B4 E4 H4 B3 E3 G3 D2 E2 G2 F1 G1 H1|D8 D7 E7|H8 J8 G7 H7|C3 B2 C2|E1|D7 6, H7 6 백 선수, C2 8, E1 2",
+      "hidden": [],
+      "weak": []
+    },
+    {
+      "id": "endgame-four-reverse-6",
+      "key": "F8 A7 F7 A6 A5 G5 H5 A4 C4 D4 F4 G4 A3 D3 G3 H3 C2 D2 F2 H2 J2 A1 B1 D1 E1 F1 G1 J1|B9 F9 H9 A8 B8 D8 E8 G8 H8 B7 D7 E7 H7 B6 C6 D6 E6 H6 J6 B5 C5 D5 E5 F5 J5 B4 E4|G7 F6 G6|H4 J4 J3|B3 C3 A2 B2|E3 F3 E2|G6 8, J4 4, B3 6 백 선수, E3 4",
+      "hidden": [],
+      "weak": []
+    }
+  ],
+  "retired": [
+    {
+      "id": "endgame-bigger-2",
+      "key": "G9 F8 F7 F6 F5 F4 G3 F2 F1|E9 D9 E8 E7 D7 E6 E5 E4 F3 D3 D2 C2 D1|F9|E3 E2 E1|F9 2, E3 4",
+      "hidden": ["백 F9 → G9"],
+      "weak": []
+    },
+    {
+      "id": "endgame-bigger-3",
+      "key": "F1 E2 D2 F3 E3 F4 F5 F6 F7 G8 F8 F9|E1 C1 C2 D3 E4 E5 E6 E7 D7 C7 E8 C8 D9|D1|E9|D1 4, E9 2",
+      "hidden": ["흑 D1 → D3·C2·C1"],
+      "weak": []
+    },
+    {
+      "id": "endgame-bigger-4",
+      "key": "F9 F8 G7 F6 F5 F4 F3 F2 G1|D9 D8 C8 F7 D7 E6 E5 E4 E3 C3 D2 F1 E1 D1|E9 E8 E7|E2|E7 4, E2 2",
+      "hidden": [],
+      "weak": ["흑 G1 ← G2"]
+    },
+    {
+      "id": "endgame-bigger-5",
+      "key": "D1 D2 C3 D3 D4 D5 D6 D7 E7 D8 E8 F8 C9|E1 E2 F3 G3 E4 E5 E6 F7 G8 D9 E9 G9|E3|F9|E3 2, F9 6",
+      "hidden": ["흑 E3 → F7·E6·E5·E4·E2·E1", "흑 F9 → G9·G8·F7", "백 F9 → C9"],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-4",
+      "key": "F9 F8 F7 F6 F5 F4 F3 F2 F1|E8 E7 E6 E5 E4 E3 E1 D2 D9|E2|E9|E2 2 흑 선수, E9 2",
+      "hidden": ["흑 E9 → D9"],
+      "weak": []
+    },
+    {
+      "id": "endgame-sente-8",
+      "key": "D1 D2 D3 D4 D5 D6 D7 D8 D9|E2 E3 E4 E5 E6 E7 E9 F8 F1|E8|E1|E8 2 흑 선수, E1 2",
+      "hidden": ["흑 E1 → F1"],
+      "weak": []
+    }
+  ]
+}
