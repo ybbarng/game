@@ -314,6 +314,8 @@ export interface RestoredMoves {
   heard?:
     | Pick<KitFairSeat["hostSteps"], "standing" | "lost" | "fromOneLink">
     | undefined;
+  /** 이 게임을 하다가 새로고침해 되살린 대국이다 */
+  resumed?: boolean;
 }
 
 /** 참가자 화면이 아는 대국. 행동은 방장에게 보내고, 방장이 보낸 스냅숏을 받는다 */
@@ -379,6 +381,7 @@ export class RemoteMatch<
     this.mine = firstMine ?? null;
     this.mostMine = firstMine ?? 0;
     this.see(JSON.stringify(first.view), firstLate, firstStep);
+    this.lastStep = firstStep;
     this.pending.push(first);
   }
 
@@ -411,6 +414,14 @@ export class RemoteMatch<
   private shownAgain: number | null = null;
   /** 방장과 마지막으로 다시 이어지기 전에 받은 화면 수. 이어진 채로만 받았으면 0 */
   beforeLink = 0;
+  private resumed = false;
+  /** 바로 앞에 받은 화면의 걸음 */
+  private lastStep: number | undefined;
+  /**
+   * 새로고침한 기기가 다시 이어진 방장에게서 처음 받은 화면 가운데, 걸음이 바로 앞에 받은 화면보다 앞인 것(`seen`의 자리).
+   * 걸음은 이 기기가 들은 것을 센 수다(`HeardSteps`)
+   */
+  readonly rewinds: number[] = [];
 
   /**
    * 다시 이어진 방장이 처음 보낸 화면에서 돌아간 것이 보이면 그대로 남은 화면 수. 마지막 화면보다 앞에서 본 것이면 그 화면까지,
@@ -459,10 +470,15 @@ export class RemoteMatch<
    * 받은 화면을 새로 적어야 하나. 돌아간 방장이 전과 글자까지 같은 화면을 같은 차례로 보내는 동안은 이미 적었다. 방장과
    * 이어진 채로만 받았으면(`oneLink`) 방장이 돌아갈 일이 없어 모두 적는다
    */
-  private isNew(text: string, resync: boolean, oneLink: boolean): boolean {
+  private isNew(
+    text: string,
+    resync: boolean,
+    oneLink: boolean,
+    rewound: boolean,
+  ): boolean {
     if (resync) {
       const at = this.seen.lastIndexOf(text);
-      const fewer = this.mine !== null && this.mine < this.mostMine;
+      const fewer = !rewound && this.mine !== null && this.mine < this.mostMine;
       const back = oneLink && at < this.seen.length - 1;
       if (at < 0 ? fewer : back) this.strayed = true;
       this.repeated.clear();
@@ -771,8 +787,16 @@ export class RemoteMatch<
   restore(
     sent: readonly SentAction[],
     before?: (action: ActionT, context: SentContext | undefined) => boolean,
-    { lost = 0, keptMoves, withdrew, uncounted, heard }: RestoredMoves = {},
+    {
+      lost = 0,
+      keptMoves,
+      withdrew,
+      uncounted,
+      heard,
+      resumed,
+    }: RestoredMoves = {},
   ): void {
+    this.resumed = resumed === true;
     this.outbox.push(...sent.map((s) => ({ ...s, saw: null })));
     this.withdrew = withdrew === true;
     this.standing = heard?.standing ?? null;
@@ -998,8 +1022,15 @@ export class RemoteMatch<
         this.shownAgain = Math.min(kept, this.shownAgain ?? kept);
       this.beforeLink = this.seen.length;
     }
-    const fresh = late !== undefined || this.isNew(text, resync, oneLink);
-    if (fresh) this.see(text, late, step);
+    const rewound =
+      this.resumed && resync && relinked && (step ?? 0) < (this.lastStep ?? 0);
+    const fresh =
+      late !== undefined || this.isNew(text, resync, oneLink, rewound);
+    if (fresh) {
+      if (rewound) this.rewinds.push(this.seen.length);
+      this.see(text, late, step);
+    }
+    this.lastStep = step;
     this.noteDone(step);
     this.noteTurn();
     this.mostMine = Math.max(this.mostMine, this.mine ?? 0);
@@ -3104,6 +3135,7 @@ export class GuestRoom<
         withdrew: this.restoredWithdrew,
         uncounted: this.mayForget,
         heard: fair?.hostSteps,
+        resumed: this.resumedFair,
       },
     );
     // 결과를 기다리는 행동이 없으면, 앞서 낸 카드는 막 낸 카드가 아니다.
@@ -3211,6 +3243,7 @@ export class GuestRoom<
       ...(kept ? { kept } : {}),
       relinked: !fair.hostSteps.fromOneLink,
       beforeLink: this.match.beforeLink,
+      rewinds: this.match.rewinds,
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
       watchedFrom:
         this.firstRound === null

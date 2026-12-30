@@ -191,6 +191,8 @@ export interface FairVerifyInput {
   relinked?: boolean;
   /** 마지막으로 다시 이어지기 전에 받은 화면 수(`RemoteMatch.beforeLink`) */
   beforeLink?: number;
+  /** 방장이 앞자리로 돌아와 보낸 화면(`seen`의 자리, `RemoteMatch.rewinds`) */
+  rewinds?: readonly number[];
   /** 방장이 거절한 내 행동. 게임 끝 검증에서만 본다 */
   rejections?: readonly Rejection[];
   /** 게임 중 검증: 기록 뒤에 보낸 내 행동이 더 있을 수 있다 */
@@ -725,6 +727,15 @@ export async function verifyFairLog(
   /** 다시 계산한 화면 뒤의 진행에 들어섰다 */
   let beyond = false;
   for (const [i, view] of input.seen.entries()) {
+    // 앞자리로 돌아온 화면은 처음부터 찾고, 그 뒤의 화면은 거기서부터 이어진다. 앞에 받은 화면도 모두 기록에 있어야 한다.
+    // 같은 화면이 여럿이면 맨 앞의 것으로 본다: 뒤의 화면이 이어질 자리가 하나라도 있으면 거기서도 이어진다.
+    const back = input.rewinds?.includes(i) ? replayed.indexOf(view) : -1;
+    if (back >= 0) {
+      beyond = false;
+      cursor = back;
+      where[i] = back;
+      continue;
+    }
     if (!beyond) {
       const found = replayed.indexOf(view, cursor);
       if (found >= 0) {
