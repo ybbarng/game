@@ -173,6 +173,9 @@ test("바둑: 게임 목록에서 들어가 두고, 새로고침 뒤 이어 두�
   ])
     await page.keyboard.press(key);
   await expect(page.getByRole("status")).toHaveText("내 차례 · A1");
+  // 화면 읽기 도구에는 판이 자리와 놓인 것을 알리고, 상태 줄은 같은 자리를 또 읽지 않는다.
+  await expect(page.locator("[data-voice=cursor]")).toHaveText("A1, 빈자리");
+  await expect(page.getByRole("status")).toHaveAttribute("aria-live", "off");
   await page.getByRole("button", { name: "여기 두기" }).click();
   await expect(page.getByRole("status")).toContainText("내 차례", {
     timeout: 15_000,

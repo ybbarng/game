@@ -318,6 +318,7 @@ export function BadukGame({
         <RoundOutcome
           outcome={outcome}
           status={notice ?? status}
+          quiet={!notice && myTurn && aim !== null && aim !== hint}
           summary={summaryParts.join(" · ")}
         />
       }

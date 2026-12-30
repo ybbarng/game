@@ -257,6 +257,7 @@ export function OmokGame({
         <RoundOutcome
           outcome={outcome}
           status={notice ?? status}
+          quiet={!notice && myTurn && aim !== null && aim !== hint}
           summary={`나 ${view.wins[me] ?? 0} : ${view.wins[1 - me] ?? 0} ${opponent}${view.rules.winsToFinish > 1 ? ` · ${view.rules.winsToFinish}승 먼저` : ""}`}
         />
       }

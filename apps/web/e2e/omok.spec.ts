@@ -1068,9 +1068,9 @@ test(
       if (i === 2) {
         // 힌트는 정답 자리를 짚지 않고 글로 말한다
         await page.getByRole("button", { name: "힌트" }).click();
-        await expect(page.locator("main [data-live-box]")).toHaveText(
-          reviveHint(puzzle),
-        );
+        await expect(
+          page.locator("main [data-live-box]:not(.sr-only)"),
+        ).toHaveText(reviveHint(puzzle));
         await expect(
           page.getByRole("button", { name: "여기 두기" }),
         ).toHaveCount(0);
