@@ -211,6 +211,8 @@ type RawCapture = {
   also?: string;
 };
 type RawEndgame = {
+  /** 판을 바꾼 문제의 새 번호. 없으면 묶음에서의 차례로 정한다 */
+  id?: string;
   black: string[];
   white: string[];
   spots: string[][];
@@ -844,7 +846,8 @@ const KO_CONNECTS: readonly RawKoFight[] = [
 
 /**
  * 끝내기 큰 곳부터: 흑 땅(왼쪽)과 백 땅(오른쪽) 사이가 다 막혔고, 끝내기 두 곳(`spots`)만 남았다. 둘 다 후수다.
- * 엔진으로 찾은 판을 판 대칭으로 돌려 놓았다(endgame.test.ts)
+ * 엔진으로 찾은 판을 판 대칭으로 돌려 놓았다(endgame.test.ts). 2·4·5번은 숨은 선수나 처음부터 잡히는 돌이 있던 판이라,
+ * 끊기는 자리를 돌로 이은 새 판으로 바꾸고 번호를 새로 붙였다(endgame-cut.test.ts, docs/25)
  */
 const ENDGAME_BIGGER: readonly RawEndgame[] = [
   {
@@ -883,7 +886,21 @@ const ENDGAME_BIGGER: readonly RawEndgame[] = [
     solution: "E9",
   },
   {
-    black: ["G9", "F8", "F7", "F6", "F5", "F4", "G3", "F2", "F1"],
+    id: "endgame-bigger-6",
+    black: [
+      "G9",
+      "F8",
+      "G8",
+      "F7",
+      "F6",
+      "F5",
+      "F4",
+      "G3",
+      "E2",
+      "F2",
+      "G2",
+      "F1",
+    ],
     white: [
       "E9",
       "D9",
@@ -898,8 +915,9 @@ const ENDGAME_BIGGER: readonly RawEndgame[] = [
       "D2",
       "C2",
       "D1",
+      "E1",
     ],
-    spots: [["F9"], ["E3", "E2", "E1"]],
+    spots: [["F9"], ["E3"]],
     solution: "E3",
   },
   {
@@ -936,9 +954,24 @@ const ENDGAME_BIGGER: readonly RawEndgame[] = [
     solution: "D1",
   },
   {
-    black: ["F9", "F8", "G7", "F6", "F5", "F4", "F3", "F2", "G1"],
+    id: "endgame-bigger-7",
+    black: [
+      "F9",
+      "F8",
+      "G8",
+      "E8",
+      "G7",
+      "F6",
+      "F5",
+      "F4",
+      "F3",
+      "F2",
+      "G2",
+      "G1",
+    ],
     white: [
       "D9",
+      "E9",
       "D8",
       "C8",
       "F7",
@@ -953,10 +986,11 @@ const ENDGAME_BIGGER: readonly RawEndgame[] = [
       "E1",
       "D1",
     ],
-    spots: [["E9", "E8", "E7"], ["E2"]],
+    spots: [["E7"], ["E2"]],
     solution: "E7",
   },
   {
+    id: "endgame-bigger-8",
     black: [
       "D1",
       "D2",
@@ -971,16 +1005,20 @@ const ENDGAME_BIGGER: readonly RawEndgame[] = [
       "E8",
       "F8",
       "C9",
+      "C8",
     ],
     white: [
       "E1",
       "E2",
+      "F2",
       "F3",
       "G3",
       "E4",
       "E5",
       "E6",
+      "F6",
       "F7",
+      "G7",
       "G8",
       "D9",
       "E9",
