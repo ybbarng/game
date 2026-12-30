@@ -40,7 +40,7 @@ import {
   OWN_OFFLINE_UNREAD,
 } from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
-import { firstChosen } from "./chosen-together";
+import { firstChosen, kindOf } from "./chosen-together";
 import type { ClaimsResolved } from "./claim";
 import { ClaimHub, type ScreenArrival } from "./claim-hub";
 import { watchFairDevice } from "./diag";
@@ -271,6 +271,10 @@ export interface SentAction {
   screen: string | null;
   /** 그때까지 받은 화면 수. 새로고침 전에 보냈으면 null(받은 화면 목록은 새로고침하면 사라진다) */
   saw: number | null;
+  /** 그 화면이 방장이 알린 몇 번째 걸음의 것인지. 걸음을 세지 않는 일반방이거나 예전 판이 남긴 행동이면 없다 */
+  step?: number;
+  /** 이 행동이 기록에 든 것을 처음 본 화면의 걸음. 아직 보지 못했으면 없다 */
+  done?: number;
   /** 예전 판이 남긴 행동이면 없다 */
   context?: SentContext;
   /** 화면에서 고른 그대로(JSON, 카드 이름). 보낸 것과 다를 때 맨 끝 행동에만 둔다 */
@@ -296,6 +300,20 @@ function sameMove(sent: string, picked: string): boolean {
     ...bare
   } = JSON.parse(sent) as { fairSlots?: unknown; deckSlot?: unknown };
   return JSON.stringify(bare) === picked;
+}
+
+/** 새로고침 전에 보낸 행동과 함께 되살리는 것 */
+export interface RestoredMoves {
+  /** 남기지 못해 목록에 없는 앞 행동의 수(`FairSaved.lost`) */
+  lost?: number;
+  keptMoves?: number | undefined;
+  withdrew?: boolean | undefined;
+  /** 이 게임에서 다 남기지 못한 것이 있어, 목록의 것이 몇 번째 행동인지 모른다 */
+  uncounted?: boolean;
+  /** 암호화방: 방장의 지난 걸음을 전에 들은 것과 견준 결과 */
+  heard?:
+    | Pick<KitFairSeat["hostSteps"], "standing" | "lost" | "fromOneLink">
+    | undefined;
 }
 
 /** 참가자 화면이 아는 대국. 행동은 방장에게 보내고, 방장이 보낸 스냅숏을 받는다 */
@@ -352,6 +370,8 @@ export class RemoteMatch<
       ): boolean;
       /** 맡아 둔 행동을 더 기다리지 않을 때 부른다. 돌려주는 함수를 부르면 그만둔다 */
       later(run: () => void): () => void;
+      /** 누가 도중에 그만둬 끝난 화면인가. 고르던 차례가 지나간 것이 아니다 */
+      quit(view: View): boolean;
     },
     firstStep?: number,
   ) {
@@ -461,6 +481,81 @@ export class RemoteMatch<
     return true;
   }
 
+  /**
+   * 같은 차례에 전과 다른 행동을 보낸 적이 있다. 이 게임이 끝날 때까지 풀리지 않고, 암호화방이면 게임 끝을 「문제없음」으로
+   * 맺지 않는다(`FairVerifyInput.withdrew`)
+   */
+  withdrew = false;
+  /** 마지막으로 다시 이어진 방장의 지난 걸음 가운데 전에 들은 것과 같은 수. 걸음을 세지 않는 일반방이면 null */
+  private standing: number | null = null;
+  /** 다시 이어진 방장이 걸음을 잃어 없을 수 있는 행동. 그 방장에게 보내면 뺀다 */
+  private readonly beforeRelink = new WeakSet<SentAction>();
+
+  /** 고른 화면이나 기록에 든 걸음이 다시 이어진 방장에게 남아 있으면 방장에게 없는 행동이 아니다 */
+  private noteLost(entry: SentAction, standing: number): void {
+    if ((entry.step ?? -1) >= standing || (entry.done ?? -1) >= standing)
+      this.beforeRelink.add(entry);
+  }
+
+  /** 다시 이어진 방장에게 이 행동이 없다고 볼 수 있나. 남아 있는 걸음에서 이미 기록에 든 것을 봤으면 아니다 */
+  private mayWithdraw(entry: SentAction): boolean {
+    const { standing } = this;
+    if (standing === null || !this.beforeRelink.has(entry)) return false;
+    return entry.done === undefined || entry.done >= standing;
+  }
+
+  /** 돌아온 방장이 그 차례의 화면을 다시 보여 준 행동. 방장이 또 돌아오면 비운다 */
+  private shownTurnOf: SentAction | null = null;
+
+  /** 마지막 행동을 고른 차례가 다시 왔으면 적어 둔다 */
+  private noteTurn(): void {
+    const last = this.outbox.at(-1);
+    if (last && this.last.decision !== null) {
+      if (
+        this.mayWithdraw(last) &&
+        this.nths.get(last) === (this.mine ?? 0) + 1
+      )
+        this.shownTurnOf = last;
+    } else if (this.lastSkipped && !this.back?.quit(this.last)) {
+      // 그 차례가 지나갔다. 다르게 고른 것과 같다.
+      this.outbox.pop();
+      this.withdrew = true;
+    }
+  }
+
+  /** 다시 보냈다가 거절됐지만 전에 기록에 든 적이 있어 목록에 남긴 행동 */
+  private readonly refusedAgain = new WeakSet<SentAction>();
+
+  /** 이 행동을 지금 방장에게 보냈으니, 이제 방장에게 없던 것으로 보지 않는다 */
+  private noteHanded(entry: SentAction): void {
+    this.beforeRelink.delete(entry);
+    this.refusedAgain.delete(entry);
+    this.shownTurnOf = null;
+  }
+
+  /**
+   * 마지막 행동은 돌아온 방장에게 없었고, 그 차례가 다시 왔을 때 아무것도 고르지 않았다. 시간이 지나면 넘어가는 차례(나이롱뽕
+   * 응답 창)에서 그렇다
+   */
+  get lastSkipped(): boolean {
+    const last = this.outbox.at(-1);
+    return (
+      last !== undefined &&
+      !this.inFlight &&
+      this.shownTurnOf === last &&
+      (this.nths.get(last) ?? 0) > (this.mine ?? 0)
+    );
+  }
+
+  /** 이 화면(`step`)의 기록에 든 내 행동마다, 처음 본 걸음을 적어 둔다 */
+  private noteDone(step: number | undefined): void {
+    if (step === undefined) return;
+    for (const entry of this.outbox) {
+      const nth = this.nths.get(entry);
+      if (nth !== undefined && nth <= (this.mine ?? 0)) entry.done ??= step;
+    }
+  }
+
   /** 돌아간 방장의 기록에서 내 다음 차례에 있던 행동 */
   private sentNext(): SentAction | undefined {
     const { mine } = this;
@@ -507,6 +602,7 @@ export class RemoteMatch<
     this.stopHolding?.();
     this.held = null;
     this.retry = entry;
+    this.noteHanded(entry);
     const action = JSON.parse(entry.action) as ActionT;
     const sentAt = this.context?.(action).sentAt;
     if (entry.context && sentAt !== undefined)
@@ -584,16 +680,42 @@ export class RemoteMatch<
     const text = JSON.stringify(outgoing);
     const id = randomId();
     const context = this.context ? { context: this.context(outgoing) } : {};
-    const same = this.sentNext();
-    if (same && sameMove(same.action, text)) {
+    const saw = this.replayed === null ? this.seen.length : this.replayed + 1;
+    const step = this.steps[saw - 1];
+    const nth = this.mine === null ? null : this.mine + 1;
+    const turn = this.outbox.findIndex((s) => this.nths.get(s) === nth);
+    const same = this.outbox[turn];
+    // 여럿이 함께 고르는 행동(하트에서 넘길 카드, 「다음 판」)은 한 판에 한 번 고른다. 같은 판에서 다시 고른 것은 늘 같은
+    // 행동이다.
+    const sameRound =
+      same?.context !== undefined &&
+      kindOf(outgoing) !== null &&
+      same.context.deal === context.context?.deal;
+    // 전과 다른 화면이면, 방장에게 없거나 거절된 것만 같은 행동으로 본다.
+    const again =
+      same !== undefined &&
+      (this.replayed !== null ||
+        sameRound ||
+        this.mayWithdraw(same) ||
+        this.refusedAgain.has(same));
+    if (same && again && sameMove(same.action, text)) {
       // 자리는 처음 보낸 판의 것이라 판 번호도 그때 것을 둔다
       const deal = same.context?.deal ?? null;
       Object.assign(same, { id, ...context });
       if (same.context) same.context.deal = deal;
+      this.pressed = action;
+      if (this.replayed === null) {
+        // 전과 다른 화면에서 골랐다. 거절되면 이 화면에서 보낸 것으로 본다.
+        same.saw = saw;
+        same.screen = this.seen[saw - 1] ?? null;
+        if (step !== undefined) same.step = step;
+        if (this.mayWithdraw(same)) delete same.done;
+        this.sendOnceMore(same, false);
+        return { ok: true };
+      }
       this.held = same;
       this.retry = same;
       this.inFlight = true;
-      this.pressed = action;
       this.expectMine = this.nths.get(same) ?? null;
       this.repeat();
       // 그사이 다른 사람이 한 것이 이번에는 다시 오지 않을 수 있다. 끝없이 기다리지 않는다.
@@ -605,18 +727,22 @@ export class RemoteMatch<
           }) ?? null;
       return { ok: true };
     }
+    if (same) {
+      if (this.mayWithdraw(same)) this.outbox.splice(turn);
+      this.withdrew = true;
+    }
     const before = this.outbox.at(-1);
     if (before) {
       before.screen = null;
       delete before.picked;
     }
-    const saw = this.replayed === null ? this.seen.length : this.replayed + 1;
     const entry: SentAction = {
       action: text,
       ...(outgoing === action ? {} : { picked: JSON.stringify(action) }),
       id,
       screen: this.seen[saw - 1] ?? null,
       saw,
+      ...(step === undefined ? {} : { step }),
       ...context,
     };
     this.outbox.push(entry);
@@ -639,27 +765,41 @@ export class RemoteMatch<
   /**
    * 새로고침 전에 보낸 행동을 되살린다. 기록에 든 것보다 하나 많으면 마지막 것은 결과를 못 받았다. 방장에게 닿지 않았을 수
    * 있으니 다시 보내고 결과를 기다린다(닿았으면 방장이 한 번만 처리한다). 기다리지 않으면 다른 행동을 골라 보낸 목록에 둘이
-   * 남고, 판 끝에 기록과 어긋난다. `before`는 다시 보내기 전에 부른다(카드 열쇠를 다시 공개한다). false를 돌려주면 이제
-   * 보낼 수 없는 행동이라 목록에서 뺀다. `lost`는 남기지 못해 목록에 없는 앞 행동의 수(`FairSaved.lost`),
-   * `keptMoves`는 `FairSaved.keptMoves`
+   * 남고, 판 끝에 기록과 어긋난다. 그 행동을 고른 화면이 방장에게 없으면 보내지 않고, 새 화면에서 다시 고른다. `before`는 다시
+   * 보내기 전에 부른다(카드 열쇠를 다시 공개한다). false를 돌려주면 이제 보낼 수 없는 행동이라 목록에서 뺀다
    */
   restore(
     sent: readonly SentAction[],
     before?: (action: ActionT, context: SentContext | undefined) => boolean,
-    lost = 0,
-    keptMoves?: number,
+    { lost = 0, keptMoves, withdrew, uncounted, heard }: RestoredMoves = {},
   ): void {
     this.outbox.push(...sent.map((s) => ({ ...s, saw: null })));
+    this.withdrew = withdrew === true;
+    this.standing = heard?.standing ?? null;
+    for (const [i, entry] of this.outbox.entries()) {
+      if (!uncounted) this.nths.set(entry, lost + i + 1);
+      if (!heard || heard.fromOneLink) continue;
+      // 걸음을 적지 않은 예전 것은, 전에 들은 걸음이 하나라도 방장에게 없으면 그 화면도 없을 수 있다.
+      if (entry.step === undefined && heard.lost) this.beforeRelink.add(entry);
+      this.noteLost(entry, heard.standing);
+    }
     this.restoredKept = keptMoves ?? null;
     // 마지막 하나는 방장에게 닿지 않았을 수 있다. 둘 이상 많으면 방장이 앞으로 돌아갔다.
     if (this.mine !== null && lost + sent.length > this.mine + 1)
       this.restoredKept = Math.min(this.mine, keptMoves ?? this.mine);
     this.mostMine = Math.max(this.mostMine, lost + sent.length - 1);
+    this.noteTurn();
     const last = this.outbox.at(-1);
     if (
       !last ||
       this.mine === null ||
       lost + this.outbox.length !== this.mine + 1
+    )
+      return;
+    // 걸음을 적지 않은 예전 것은, 전에 들은 걸음이 하나라도 방장에게 없으면 그 화면도 없을 수 있다.
+    if (
+      heard &&
+      (last.step === undefined ? heard.lost : last.step >= heard.standing)
     )
       return;
     if (before?.(JSON.parse(last.action) as ActionT, last.context) === false) {
@@ -673,7 +813,9 @@ export class RemoteMatch<
 
   /** 결과를 기다리는 행동을 한 번 더 보낸다 */
   private sendLast(): boolean {
-    const { action, id } = this.latest as SentAction;
+    const entry = this.latest as SentAction;
+    this.noteHanded(entry);
+    const { action, id } = entry;
     return this.sendAction(
       JSON.parse(action) as ActionT,
       this.expectMine ?? undefined,
@@ -728,7 +870,7 @@ export class RemoteMatch<
    * 보낸 행동이 거절됐다. 결과를 기다리는 행동의 거절이 아니면(같은 거절이 두 번 왔거나, 이미 기록에 들어간 행동의 거절)
    * 보낸 목록을 그대로 두고 false: 받아들이면 기록에 든 행동이 보낸 목록에서 빠진다. `mine`을 모르는 옛 방장이면 다른 사람의
    * 화면이 기다림을 먼저 풀 수 있어, 뺄 행동이 남아 있으면 받는다. `claim`은 방장이 실은 거절의 상황. 전에 받아들인 행동을
-   * 다시 보낸 것이면 목록에서 빼지 않는다: 기록에 있어야 하는 행동이다
+   * 다시 보낸 것이면 목록에서 빼지 않는다: 기록에 있어야 하는 행동이다. 다시 보냈어도 기록에 든 적이 없으면 뺀다
    */
   rejected(
     claim: Pick<Rejection, "at" | "why" | "refuted">,
@@ -742,6 +884,13 @@ export class RemoteMatch<
     if (id !== undefined && id !== refused.id) return false;
     const before = this.outbox.lastIndexOf(refused);
     if (!this.retry) this.outbox.pop();
+    else if ((this.nths.get(refused) ?? 0) > this.mostMine)
+      this.outbox.splice(before);
+    else {
+      // 다시 보냈다가 거절됐으니 보내기 전과 같다
+      this.refusedAgain.add(refused);
+      this.beforeRelink.add(refused);
+    }
     this.rejections.push({
       action: refused.action,
       before,
@@ -755,11 +904,15 @@ export class RemoteMatch<
 
   /**
    * 새로고침한 방장의 기록에 내 행동이 `mine`개뿐이다: 결과를 기다리던 행동을 받지 못했다.
-   * 그 행동을 그대로 다시 보낸다(카드 열쇠는 이미 공개했다). `standing`은 방장의 지난 걸음 가운데 전에 들은 것과 같은
-   * 수(`HeardSteps.standing`). 그 행동을 고른 화면의 걸음이 여기에 없으면 보내지 않는다
+   * 그 행동을 고른 화면이 방장에게 남아 있으면 그대로 다시 보낸다(카드 열쇠는 이미 공개했다). 없으면 보내지 않고, 새 화면에서
+   * 다시 고르게 기다림을 푼다. `standing`은 방장의 지난 걸음 가운데 전에 들은 것과 같은 수(`HeardSteps.standing`)
    */
-  resendLost(mine: number, standing = Number.POSITIVE_INFINITY): void {
+  resendLost(mine: number, standing?: number): void {
     this.mine = mine;
+    this.standing = standing ?? null;
+    if (standing !== undefined)
+      for (const entry of this.outbox) this.noteLost(entry, standing);
+    this.shownTurnOf = null;
     // 이 행동을 보낸 때보다 앞으로 돌아갔거나 기기가 스스로 다시 보낸 것이다. 그때 화면이 다시 오면 차례대로 보낸다
     // (`repeat`).
     const alone = this.retry !== null && this.pressed === null;
@@ -775,7 +928,7 @@ export class RemoteMatch<
     if (this.held) return;
     const saw = this.inFlight ? this.latest?.saw : null;
     const step = saw ? this.steps[saw - 1] : undefined;
-    if (step !== undefined && step >= standing) {
+    if (step !== undefined && standing !== undefined && step >= standing) {
       this.undelivered = false;
       this.settle();
       return;
@@ -847,6 +1000,8 @@ export class RemoteMatch<
     }
     const fresh = late !== undefined || this.isNew(text, resync, oneLink);
     if (fresh) this.see(text, late, step);
+    this.noteDone(step);
+    this.noteTurn();
     this.mostMine = Math.max(this.mostMine, this.mine ?? 0);
     this.repeat();
     if (this.stopped === null) this.show(snapshot);
@@ -935,6 +1090,8 @@ export interface FairSaved {
   lost?: number;
   /** 방장이 앞으로 돌아간 적이 있으면, 가장 멀리 돌아간 자리까지 기록에 든 내 행동 수(`RemoteMatch.keptUpTo`) */
   keptMoves?: number;
+  /** 돌아간 방장에게 전과 다른 행동을 고른 적이 있다(`RemoteMatch.withdrew`) */
+  withdrew?: true;
   /** 게임이 끝난 뒤에 거절된 내 행동(`RemoteMatch.refusedAfterEnd`) */
   refusedAfterEnd?: string;
   /** 끊긴 줄 모르는 채로 끝 화면을 받았다(`GuestRoom.endedHere`) */
@@ -2509,6 +2666,8 @@ export class GuestRoom<
   private restoredSent: SentAction[] = [];
   /** 새로고침 전에 방장이 앞으로 돌아갔을 때 그대로 남은 내 행동 수(`FairSaved.keptMoves`) */
   private restoredKeptMoves: number | undefined;
+  /** 새로고침 전에 전과 다른 행동을 고른 적이 있다(`FairSaved.withdrew`) */
+  private restoredWithdrew: true | undefined;
   /** 새로고침 전에 거절된 행동 */
   private restoredRejections: Rejection[] = [];
   /** 새로고침 전에, 게임이 끝난 뒤 거절된 행동 */
@@ -2648,6 +2807,7 @@ export class GuestRoom<
 
   private restoreMoves(saved: FairSaved | null): void {
     this.restoredKeptMoves = saved?.keptMoves;
+    this.restoredWithdrew = saved?.withdrew;
     this.restoredRefusal = saved?.refusedAfterEnd ?? null;
     if (saved?.endedHere) this.endedHere = true;
     this.restoredSent = (saved?.sent ?? []).map((s) =>
@@ -2680,6 +2840,9 @@ export class GuestRoom<
       : this.restoredKeptMoves;
     this.fairStore.save({
       ...(keptMoves === undefined ? {} : { keptMoves }),
+      ...((this.match?.withdrew ?? this.restoredWithdrew)
+        ? { withdrew: true as const }
+        : {}),
       gameNo: this.playing(),
       snapshots: this.fair?.device.snapshotAll() ?? {},
       sent: this.match ? [...this.match.outbox] : this.restoredSent,
@@ -2845,6 +3008,7 @@ export class GuestRoom<
     );
     if (this.match) {
       // 이미 본 화면이면 처음 닿은 때를 그대로 둔다(`match.seen`과 같은 차례로 적는다).
+      const { withdrew } = this.match;
       const fresh = this.match.receive(
         snapshot,
         mine,
@@ -2854,6 +3018,7 @@ export class GuestRoom<
         relinked,
         oneLink,
       );
+      if (this.match.withdrew !== withdrew) this.persistFair();
       if (fresh) this.arrivals.record();
       return;
     }
@@ -2914,6 +3079,11 @@ export class GuestRoom<
             if (!this.left && this.match === match) run();
           });
         },
+        // 고르지 않아도 차례가 넘어가는 게임만 저절로 끝날 수 있고, 그런 게임은 그만둔 화면에 표시가 있다
+        quit: (view) =>
+          this.kit.isOver(view) &&
+          (!this.kit.timedChoice ||
+            (view as { retired?: unknown }).retired === true),
       },
       step,
     );
@@ -2931,9 +3101,16 @@ export class GuestRoom<
         fair.revealAgain(action);
         return true;
       },
-      this.lostMoves ?? 0,
-      this.restoredKeptMoves,
+      {
+        lost: this.lostMoves ?? 0,
+        keptMoves: this.restoredKeptMoves,
+        withdrew: this.restoredWithdrew,
+        uncounted: this.mayForget,
+        heard: fair?.hostSteps,
+      },
     );
+    // 결과를 기다리는 행동이 없으면, 앞서 낸 카드는 막 낸 카드가 아니다.
+    if (!this.match.awaiting()) fair?.sending?.(null);
     this.persistFair();
     const round = (snapshot.view as { roundNumber?: unknown }).roundNumber;
     this.firstRound = typeof round === "number" ? round : null;
@@ -3029,6 +3206,8 @@ export class GuestRoom<
       bot: bot as never,
       unchecked,
       sent: this.match.sent,
+      withdrew: this.match.withdrew,
+      lastSkipped: this.match.lastSkipped,
       ...(this.mayForget ? { unsavedAfter: this.restoredSent.length } : {}),
       rejections: this.match.rejections,
       seen: this.match.seenOpened(),
@@ -4112,6 +4291,7 @@ export class GuestRoom<
     this.lastHostView = undefined;
     this.restoredSent = [];
     this.restoredKeptMoves = undefined;
+    this.restoredWithdrew = undefined;
     this.restoredRejections = [];
     this.restoredRefusal = null;
     this.hostStopped = false;

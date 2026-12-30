@@ -23,6 +23,7 @@ export class HeardSteps {
   private keptSteps: number | null = null;
   private standingSteps = Number.POSITIVE_INFINITY;
   private heardSteps = 0;
+  private lostSteps = false;
   /** 지금 방장 연결에서 끊김 없이 들은 걸음. 첫 걸음은 첫 화면에 다른 꼴로 실려 와 뺀다 */
   private unbroken: string[] = [];
   private hostRewrote = false;
@@ -91,6 +92,8 @@ export class HeardSteps {
     this.differs ||= changed >= 0;
     this.standingSteps = changed < 0 ? items.length : changed;
     this.heardSteps = this.told;
+    this.lostSteps =
+      this.standingSteps < Math.max(this.told, this.prints.length);
     const kept = Math.min(this.standingSteps, this.told);
     if (kept < this.told)
       this.keptSteps = Math.min(kept, this.keptSteps ?? kept);
@@ -144,6 +147,11 @@ export class HeardSteps {
   /** 마지막으로 다시 이어졌을 때 방장의 지난 걸음 가운데 전에 들은 것과 어긋나지 않는 수. 전에 들은 것이 없으면 모두 센다 */
   get standing(): number {
     return this.standingSteps;
+  }
+
+  /** 그때 방장에게 없거나 다른 걸음이 있었나. 새로고침하기 전에 들은 것도 친다 */
+  get lost(): boolean {
+    return this.lostSteps;
   }
 
   /**
