@@ -363,7 +363,9 @@ export function judgeMove(
       if (move !== solutionOf(puzzle)) return "wrong";
       // 큰 곳부터·네 곳은 한 수로 끝나고, 선수·역끝내기·양선수는 백이 둔 뒤 남은 곳까지 둔다.
       // 네 곳은 백이 받은 뒤 엔진의 가장 좋은 수가 단원에서 가르친 차례(역끝내기 먼저 등)와 다른 판이 있어 첫 수만 본다
-      return puzzle.mode === "bigger" || puzzle.mode === "four"
+      return puzzle.mode === "bigger" ||
+        puzzle.mode === "four" ||
+        puzzle.mode === "four-reverse"
         ? "solved"
         : "next";
     }

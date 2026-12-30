@@ -20,6 +20,7 @@
  */
 
 import { RACE_EYE_WALLS, RACE_EYES } from "./puzzles-eyes";
+import { ENDGAME_FOUR_REVERSE } from "./puzzles-four-reverse";
 import {
   CONNECT_DIES,
   DOUBLE_ATARIS,
@@ -59,7 +60,8 @@ export type KoFightMode = "threat" | "answer" | "connect";
  * 끝내기: 큰 곳부터(후수 둘), 선수부터(선수 하나와 후수 하나),
  * 역끝내기(백의 선수 자리 하나와 후수 둘, 백의 선수를 흑이 먼저 막는다), 양선수(누가 두어도 선수인 자리 하나와 후수 둘),
  * 역끝내기냐 큰 후수냐(백의 선수 자리 하나와 크기가 다른 후수 둘, 역끝내기는 큰 후수보다 작다),
- * 네 곳 끝내기(곳이 넷, 양선수 → 흑의 선수 → 큰 후수 차례와 엔진 정답이 같은 판)
+ * 네 곳 끝내기(곳이 넷, 양선수 → 흑의 선수 → 큰 후수 차례와 엔진 정답이 같은 판),
+ * 네 곳의 역끝내기(백의 선수 자리 하나와 후수 셋, 역끝내기 + 둘째 후수와 가장 큰 후수 + 셋째 후수를 견준다)
  */
 export type EndgameMode =
   | "bigger"
@@ -67,7 +69,8 @@ export type EndgameMode =
   | "reverse"
   | "double"
   | "compare"
-  | "four";
+  | "four"
+  | "four-reverse";
 
 /**
  * 수상전 응용(끝까지 두어 따내기)의 첫 수 갈래.
@@ -2475,5 +2478,11 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
     "네 곳 끝내기",
     "끝내기가 네 곳 남았어요. 곳마다 몇 점짜리인지, 두면 상대가 꼭 받아야 하는지 세어 봐요. 양선수가 있으면 양선수부터, 그다음 내 선수, 그다음 큰 후수 차례로 둬요.",
     ENDGAME_FOUR,
+  ),
+  endgameSet(
+    "four-reverse",
+    "네 곳의 역끝내기",
+    "끝내기가 네 곳 남았고, 그 가운데 한 곳은 백의 선수 자리예요. 백이 두면 흑 돌이 단수가 되어 흑이 꼭 받아야 해요. 이곳을 흑이 먼저 막는 후수 끝내기가 역끝내기예요. 역끝내기부터 막으면 백이 가장 큰 후수에 두니, 흑은 역끝내기와 둘째로 큰 후수에 먼저 둬요. 가장 큰 후수부터 두면 백이 선수 자리에 두고 흑이 받은 뒤 백이 둘째로 큰 후수에도 두니, 흑은 가장 큰 후수와 셋째로 큰 후수에 먼저 둬요. 두 순서마다 흑이 먼저 두는 두 곳의 크기를 더해, 합이 큰 순서를 골라요.",
+    ENDGAME_FOUR_REVERSE,
   ),
 ];

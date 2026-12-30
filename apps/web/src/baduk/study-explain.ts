@@ -22,6 +22,7 @@ import {
 } from "@game/baduk-engine";
 
 import { copula, na, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { firstValues } from "./endgame-count";
 import {
   BADUK_PUZZLE_SETS,
   type BadukPuzzle,
@@ -1308,10 +1309,73 @@ function fourLines(puzzle: Endgame, first: boolean): string[] {
   return out;
 }
 
+/**
+ * 네 곳의 역끝내기: 백의 선수 자리(rev)와 크기 차례로 놓은 후수 셋, 두 순서에서 흑이 먼저 두는 두 곳의 크기 합,
+ * 정답이 아닌 곳마다 거기부터 둘 때 모자라는 점수. 점수는 크기와 선수로 센 값(endgame-count.ts)이고, 판마다 엔진으로 끝까지 읽은
+ * 값과 같은지는 기록(four-reverse-checked.json)과 four-reverse.test.ts가 본다. 끝까지 읽기는 한 판에 몇 초라 화면에서 하지 않는다
+ */
+export function fourReverseStory(puzzle: Endgame) {
+  const spots = endgameSpots(puzzle);
+  const rev = spots.find((s) => s.whiteSente && !s.blackSente);
+  const [big, second, third] = spots
+    .filter((s) => s !== rev)
+    .sort((a, b) => b.size - a.size);
+  const values = firstValues(spots);
+  const top = Math.max(...values);
+  const best = spots[values.indexOf(top)];
+  if (!rev || !big || !second || !third || !best)
+    throw new Error(`${puzzle.id}: 백의 선수 자리 하나와 후수 셋이 아니다`);
+  return {
+    spots,
+    rev,
+    big,
+    second,
+    third,
+    best,
+    revSum: rev.size + second.size,
+    bigSum: big.size + third.size,
+    // 셈 값은 점수 차 차이의 두 배다(endgame-count.ts)
+    short: spots.flatMap((s, i) =>
+      s === best
+        ? []
+        : [{ label: s.label, points: (top - (values[i] as number)) / 2 }],
+    ),
+  };
+}
+
+function fourReverseLines(puzzle: Endgame): string[] {
+  const s = fourReverseStory(puzzle);
+  const { rev, big, second, third, best } = s;
+  const reply = rev.theirs.replies.map(named).join("·");
+  // 둘째와 셋째 후수의 크기가 같으면 어느 쪽이 둘째인지 가르지 않는다
+  const same = second.size === third.size;
+  const pair = both([second.label, third.label]);
+  const blackTwo = (one: string, other: string) =>
+    same
+      ? `${one}에, 그리고 크기가 같은 ${pair} 가운데 한 곳에`
+      : `${wa(one)} ${other}에`;
+  const topSum = Math.max(s.revSum, s.bigSum);
+  // 모든 곳의 크기 합은 정해져 있어, 흑이 먼저 두는 곳의 합이 작은 만큼 점수 차가 작아진다
+  const groups = [...new Set(s.short.map((x) => x.points))]
+    .sort((a, b) => a - b)
+    .map((n) => {
+      const labels = s.short.filter((x) => x.points === n).map((x) => x.label);
+      return `${both(labels)}부터 두면 합이 ${topSum - n}점이라 점수 차가 ${n}점 작아져요.`;
+    });
+  return [
+    `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${x === rev ? "백의 선수 자리" : "후수"}`).join(", "))}.`,
+    `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어야 해요. 흑이 먼저 막으면 역끝내기예요.`,
+    `${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${blackTwo(rev.label, second.label)} 먼저 둬요. 합은 ${rev.size} + ${second.size} = ${s.revSum}점이에요.`,
+    `가장 큰 후수 ${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${same ? `${pair} 가운데 한 곳` : second.label}에도 두니, 흑은 ${same ? `${wa(big.label)} 남은 한 곳에` : blackTwo(big.label, third.label)} 먼저 둬요. 합은 ${big.size} + ${third.size} = ${s.bigSum}점이에요.`,
+    `${topSum}점이 더 커서 ${spotName(best)}부터 ${best === rev ? "막았어요" : "뒀어요"}. ${groups.join(" ")}`,
+  ];
+}
+
 function endgameConcept(puzzle: Endgame): string[] {
   // 역끝내기냐 큰 후수냐는 곳 읽기를 compareStory가 한 번에 한다
   if (puzzle.mode === "compare") return compareConcept(puzzle);
   if (puzzle.mode === "four") return fourLines(puzzle, true);
+  if (puzzle.mode === "four-reverse") return fourReverseLines(puzzle);
   const spots = endgameSpots(puzzle);
   const reply = (r: number[]) => r.map(named).join("·");
   const right = solutionOf(puzzle);
@@ -1513,6 +1577,7 @@ function compareFacts(puzzle: Endgame): string[] {
 function endgameFacts(puzzle: Endgame): string[] {
   if (puzzle.mode === "compare") return compareFacts(puzzle);
   if (puzzle.mode === "four") return fourLines(puzzle, false);
+  if (puzzle.mode === "four-reverse") return fourReverseLines(puzzle);
   const { board } = puzzleState(puzzle);
   const spots = endgameSpots(puzzle);
   const right = solutionOf(puzzle);

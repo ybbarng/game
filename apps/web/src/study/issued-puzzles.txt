@@ -718,3 +718,9 @@ chess line-benoni 5afd5af1171f522d
 chess line-benko c22c99bee77a3038
 chess line-dutch a4a6a0a782641b67
 chess line-dutch-staunton ccd84e5c2564ecbe
+baduk endgame-four-reverse-1 5252fa58ebdbdcc6
+baduk endgame-four-reverse-2 61e6b398c605b138
+baduk endgame-four-reverse-3 008f89d5231cc25d
+baduk endgame-four-reverse-4 4060f48a862ba860
+baduk endgame-four-reverse-5 966805baf6616e84
+baduk endgame-four-reverse-6 13a88d69bc7ee16f

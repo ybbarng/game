@@ -87,6 +87,7 @@ export const BADUK_STUDY_UNITS: readonly BadukStudyUnit[] = [
       "endgame-double",
       "endgame-compare",
       "endgame-four",
+      "endgame-four-reverse",
     ],
   },
 ];
