@@ -16,7 +16,7 @@ import {
 } from "@game/janggi-engine";
 import { type Cell as OmokCell, pointAt as omokPoint } from "@game/omok-engine";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BadukBoard } from "@/baduk/components/BadukBoard";
@@ -50,7 +50,7 @@ const boardOf = <T,>(
   return board;
 };
 
-function Omok({ myTurn }: { myTurn: boolean }) {
+function Omok({ myTurn, last = "G8" }: { myTurn: boolean; last?: string }) {
   const [aim, setAim] = useState<number | null>(null);
   return (
     <OmokBoard
@@ -60,7 +60,7 @@ function Omok({ myTurn }: { myTurn: boolean }) {
       ])}
       myStone={1}
       canPlay={myTurn}
-      lastMove={omokPoint("G8")}
+      lastMove={omokPoint(last)}
       winLine={null}
       forbidden={[{ at: omokPoint("H9"), reason: "3·3" }]}
       aim={aim}
@@ -70,7 +70,7 @@ function Omok({ myTurn }: { myTurn: boolean }) {
   );
 }
 
-function Baduk({ myTurn }: { myTurn: boolean }) {
+function Baduk({ myTurn, last = "D5" }: { myTurn: boolean; last?: string }) {
   const [aim, setAim] = useState<number | null>(null);
   return (
     <BadukBoard
@@ -82,7 +82,7 @@ function Baduk({ myTurn }: { myTurn: boolean }) {
       myStone={1}
       canPlay={myTurn}
       legal={[badukPoint("E6", 9)]}
-      lastMove={badukPoint("D5", 9)}
+      lastMove={badukPoint(last, 9)}
       aim={aim}
       onAim={setAim}
       onPlace={nothing}
@@ -90,7 +90,13 @@ function Baduk({ myTurn }: { myTurn: boolean }) {
   );
 }
 
-function Chess({ legal }: { legal: readonly ChessMove[] }) {
+function Chess({
+  legal,
+  last = ["d7", "d5"],
+}: {
+  legal: readonly ChessMove[];
+  last?: [from: string, to: string];
+}) {
   const [selected, setSelected] = useState<number | null>(null);
   return (
     <ChessBoard
@@ -103,14 +109,20 @@ function Chess({ legal }: { legal: readonly ChessMove[] }) {
       selected={selected}
       onSelect={setSelected}
       onMove={nothing}
-      lastMove={{ from: squareAt("d7"), to: squareAt("d5") }}
+      lastMove={{ from: squareAt(last[0]), to: squareAt(last[1]) }}
       checkedKing={null}
       coordinates={false}
     />
   );
 }
 
-function Janggi({ legal }: { legal: readonly JanggiMove[] }) {
+function Janggi({
+  legal,
+  last = ["45", "55"],
+}: {
+  legal: readonly JanggiMove[];
+  last?: [from: string, to: string];
+}) {
   const [selected, setSelected] = useState<number | null>(null);
   return (
     <JanggiBoard
@@ -123,7 +135,7 @@ function Janggi({ legal }: { legal: readonly JanggiMove[] }) {
       selected={selected}
       onSelect={setSelected}
       onMove={nothing}
-      lastMove={{ from: janggiPoint("45"), to: janggiPoint("55") }}
+      lastMove={{ from: janggiPoint(last[0]), to: janggiPoint(last[1]) }}
       checkedKing={null}
       labels="hanja"
     />
@@ -182,34 +194,62 @@ describe("겨눈 자리", () => {
   });
 });
 
-describe("상대가 둔 수는 내 차례에만 알린다", () => {
+describe("상대가 둔 수", () => {
   const chess = [{ from: squareAt("e4"), to: squareAt("d5") }];
   const janggi = [{ from: janggiPoint("75"), to: janggiPoint("65") }];
-  it.each([
-    ["오목", <Omok key="a" myTurn />, <Omok key="b" myTurn={false} />, "백 G8"],
-    [
-      "바둑",
-      <Baduk key="a" myTurn />,
-      <Baduk key="b" myTurn={false} />,
-      "백 D5",
-    ],
+  /** 게임마다: 판(내 차례인지, 마지막 수를 내가 뒀는지)과 상대 수를 알리는 글 */
+  const games: [
+    string,
+    (myTurn: boolean, iMoved: boolean) => ReactElement,
+    string,
+  ][] = [
+    ["오목", (t, m) => <Omok myTurn={t} last={m ? "H8" : "G8"} />, "백 G8"],
+    ["바둑", (t, m) => <Baduk myTurn={t} last={m ? "E5" : "D5"} />, "백 D5"],
     [
       "체스",
-      <Chess key="a" legal={chess} />,
-      <Chess key="b" legal={[]} />,
+      (t, m) => (
+        <Chess legal={t ? chess : []} last={m ? ["e2", "e4"] : ["d7", "d5"]} />
+      ),
       "흑 폰 d5, d7에서",
     ],
     [
       "장기",
-      <Janggi key="a" legal={janggi} />,
-      <Janggi key="b" legal={[]} />,
+      (t, m) => (
+        <Janggi
+          legal={t ? janggi : []}
+          last={m ? ["85", "75"] : ["45", "55"]}
+        />
+      ),
       "한 병 55, 45에서",
     ],
-  ])("%s", (_, mine, theirs, said) => {
-    render(mine);
+  ];
+
+  it.each(games)("%s: 내 차례가 되면 알린다", (_, board, said) => {
+    render(board(true, false));
     expect(heard("moved")).toBe(said);
-    cleanup();
-    render(theirs);
+  });
+
+  it.each(games)(
+    "%s: 판을 끝내 내 차례가 오지 않아도 알린다",
+    (_, board, said) => {
+      const { rerender } = render(board(true, true));
+      rerender(board(false, true));
+      expect(heard("moved")).toBe("");
+      rerender(board(false, false));
+      expect(heard("moved")).toBe(said);
+    },
+  );
+
+  it.each(games)(
+    "%s: 내가 이어 두는 판에서 내 수는 알리지 않는다",
+    (_, board) => {
+      render(board(true, true));
+      expect(heard("moved")).toBe("");
+    },
+  );
+
+  it.each(games)("%s: 수순을 넘겨 보는 판은 말하지 않는다", (_, board) => {
+    render(board(false, false));
     expect(heard("moved")).toBe("");
   });
 });

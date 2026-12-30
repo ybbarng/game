@@ -363,11 +363,14 @@ export function BadukBoard({
   );
   return (
     <BoardVoice
-      myTurn={canPlay}
+      turn={canPlay ? myStone : null}
       moved={
         lastMove === null
           ? null
-          : `${seen(lastMove)} ${pointName(lastMove, size)}`
+          : {
+              by: board[lastMove] as Stone,
+              text: `${seen(lastMove)} ${pointName(lastMove, size)}`,
+            }
       }
       cursor={
         canPlay && aim !== null ? `${pointName(aim, size)}, ${seen(aim)}` : null

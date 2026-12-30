@@ -388,9 +388,14 @@ export function OmokBoard({
   );
   return (
     <BoardVoice
-      myTurn={canPlay}
+      turn={canPlay ? myStone : null}
       moved={
-        lastMove === null ? null : `${seen(lastMove)} ${pointName(lastMove)}`
+        lastMove === null
+          ? null
+          : {
+              by: board[lastMove] as Stone,
+              text: `${seen(lastMove)} ${pointName(lastMove)}`,
+            }
       }
       cursor={
         canPlay && aim !== null ? `${pointName(aim)}, ${seen(aim)}` : null
