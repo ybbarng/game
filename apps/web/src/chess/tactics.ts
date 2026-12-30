@@ -2170,8 +2170,8 @@ function swapText(gave: readonly Kind[], got: readonly Kind[]): string {
 function guardFirstText(pos: Position, move: Move): string[] {
   const rows = guardFirst(pos, move);
   const lead = guardFirstLoses(rows)
-    ? "오히려 손해예요"
-    : "정답만큼 얻지 못해요";
+    ? "오히려 손해예요."
+    : "정답만큼 얻지 못해요.";
   return rows.map((r, i) => {
     const { take, reply, then, gave, got } = r;
     const next = applyMove(pos, take);
@@ -2200,7 +2200,7 @@ function guardFirstText(pos: Position, move: Move): string[] {
     const by = ro(named(pos.board, take.from));
     const said = `(${moveToSan(pos, take)}) ${hunter} ${does}${rest}`;
     return i === 0
-      ? `흑 ${named(pos.board, take.to)}부터 잡으면 ${lead}. 백 ${by} 잡으면${said}`
+      ? `흑 ${named(pos.board, take.to)}부터 잡으면 ${lead} 백 ${by} 잡으면${said}`
       : `백 ${by} 잡아도${said}`;
   });
 }
