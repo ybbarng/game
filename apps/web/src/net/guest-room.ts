@@ -40,7 +40,7 @@ import {
   OWN_OFFLINE_UNREAD,
 } from "./audit-text";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
-import { firstChosen } from "./chosen-together";
+import { firstChosen, kindOf } from "./chosen-together";
 import type { ClaimsResolved } from "./claim";
 import { ClaimHub, type ScreenArrival } from "./claim-hub";
 import { watchFairDevice } from "./diag";
@@ -677,10 +677,16 @@ export class RemoteMatch<
     const nth = this.mine === null ? null : this.mine + 1;
     const turn = this.outbox.findIndex((s) => this.nths.get(s) === nth);
     const same = this.outbox[turn];
+    // 하트에서 넘길 카드는 한 판에 한 번 고른다. 같은 판에서 다시 고른 것은 늘 같은 행동이다.
+    const samePass =
+      same?.context !== undefined &&
+      kindOf(outgoing) === "pass" &&
+      same.context.deal === context.context?.deal;
     // 전과 다른 화면이면, 방장에게 없거나 거절된 것만 같은 행동으로 본다.
     const again =
       same !== undefined &&
       (this.replayed !== null ||
+        samePass ||
         this.mayWithdraw(same) ||
         this.refusedAgain.has(same));
     if (same && again && sameMove(same.action, text)) {

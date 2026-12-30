@@ -788,6 +788,34 @@ describe("지금 이어진 방장에게 보낸 행동은 목록에서 빼지 않
   });
 });
 
+describe("하트에서 넘길 카드를 다시 고른다", () => {
+  const pass = { type: "pass", cards: ["H2", "H3", "H4"] };
+  /** 함께 고르는 때라, 돌아온 방장에게 다른 사람이 고른 걸음이 같은 자리에 남아 있다 */
+  const passedAgain = (action: unknown, dealNow: number) => {
+    let deal = 1;
+    const { match, receive } = open({ deal: () => deal });
+    match.submit(action as never);
+    receive("나", 1, false, 1);
+    match.resendLost(0, 2);
+    receive("다른 가", 0, true, 1);
+    deal = dealNow;
+    match.submit(action as never);
+    return match.sent;
+  };
+
+  it("같은 판이면 목록에 하나로 둔다", () => {
+    expect(passedAgain(pass, 1)).toEqual([JSON.stringify(pass)]);
+  });
+
+  it("다른 판이면 따로 적는다", () => {
+    expect(passedAgain(pass, 2)).toHaveLength(2);
+  });
+
+  it("넘기기가 아닌 행동은 같은 판이어도 따로 적는다", () => {
+    expect(passedAgain({ type: "call" }, 1)).toHaveLength(2);
+  });
+});
+
 describe("전에 기록에 들었던 행동을 다시 골랐다가 거절됐다", () => {
   const refused = () => {
     const { match, receive } = open();
