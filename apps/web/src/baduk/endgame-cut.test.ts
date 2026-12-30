@@ -80,6 +80,24 @@ describe("정답이 틀려서 뺀 옛 문제는 이 검사에 걸린다", () => 
   });
 });
 
+describe("읽는 범위의 끝", () => {
+  it("활로가 셋인 돌을 다섯 수에 잡는 것까지 찾는다(흑에 둘러싸인 백 B1)", () => {
+    const p: Endgame = {
+      id: "three-liberties",
+      kind: "endgame",
+      mode: "bigger",
+      target: "J9",
+      black: ["A2", "B3", "C2", "D1"],
+      white: ["B1"],
+      spots: [["J9"], ["J8"]],
+      solution: "J9",
+    };
+    expect(unmarkedWeak(p)).toContainEqual(
+      expect.stringMatching(/^백 B1 ← .*B2/),
+    );
+  });
+});
+
 describe("「큰 끝내기부터」는 두 곳에 패가 없다", () => {
   it.each(rows.filter(([, p]) => p.mode === "bigger"))(
     "%s: 두 곳 안에서 어떤 차례로 두어도 같은 판이 다시 나오지 않는다",
