@@ -17,10 +17,42 @@ import {
 /** 씨앗 `v2`에서 방장이 넘길 수 있는 첫 창은 기록 17개 뒤에 열린다 */
 const WINDOW = 17;
 
-/** 방장이 창에서 넘기기까지 돌아오기 전에는 1초, 뒤에는 `thinks`ms가 걸린다. `returned`는 돌아온 방장에게 할 일 */
+interface Seat {
+  receive(message: { k: string; by?: { at: number } }, from: number): void;
+  device: { settled(): Promise<void> };
+}
+
+/** 참가자 기기가 바빠, 창이 닫히며 여는 더미 요청을 `release`를 부를 때까지 처리하지 못한다 */
+function deckWaiting(seat: Seat) {
+  const receive = seat.receive.bind(seat);
+  const settled = seat.device.settled.bind(seat.device);
+  let free = () => {};
+  const freed = new Promise<void>((resolve) => {
+    free = resolve;
+  });
+  let told = 0;
+  seat.receive = (message, ...rest) => {
+    if (message.k === "deck" && message.by?.at === WINDOW + 1) {
+      told += 1;
+      seat.device.settled = () => freed.then(settled);
+    }
+    receive(message, ...rest);
+  };
+  const release = () => {
+    seat.device.settled = settled;
+    free();
+  };
+  return { told: () => told, release };
+}
+
+/**
+ * 방장이 창에서 넘기기까지 돌아오기 전에는 1초, 뒤에는 `thinks`ms가 걸린다. `returned`는 돌아온 방장에게 할 일. `deckWaits`면
+ * 창이 닫히며 여는 더미 요청을, 돌아온 방장에게 다시 들을 때까지 참가자 기기가 처리하지 못한다
+ */
 export async function closedThenBack(
   thinks: number,
   returned: (host: AnyHost) => void = () => {},
+  { deckWaits = false } = {},
 ) {
   const room = await openNyrongppong("v2", 3);
   const audits: AuditResult[] = [];
@@ -61,10 +93,19 @@ export async function closedThenBack(
   await play(() => log().length === kept);
   if (!room.store) throw new Error("방장 저장소가 없다");
   expect(keepStore(room.store)).toBe(kept);
-  await play(() => log().length > WINDOW + 2);
-  expect(spent()).toEqual([1000, 2001]);
+  const waiting = deckWaits
+    ? deckWaiting(room.guest.fair as unknown as Seat)
+    : null;
+  await play(() =>
+    waiting ? waiting.told() === 1 : log().length > WINDOW + 2,
+  );
+  if (!waiting) expect(spent()).toEqual([1000, 2001]);
   returned(await reloadHost(room));
   wait = thinks;
+  if (waiting) {
+    await play(() => waiting.told() === 2);
+    waiting.release();
+  }
   await play(() => audits.length > 0);
   return { spent: spent(), incidents: room.incidents, audits };
 }
