@@ -11,7 +11,7 @@
  * - 한글 뒤 빼기 기호 앞(「공약 / −최소」, 2026-12-23): `minusRanges`.
  * - 기호와 한글 사이(「✓ / 예요」·「▶ / 로」, 2026-12-23): `symbolRanges`.
  * 아홉을 합친 것이 `glueRanges`이고, 묶음은 「몇 %일까요?」·「12,500 K」 꼴과 셈식, 띄어 쓴 공약 「♥ 8은」만 빼고 모두 한 낱말(빈칸 사이) 안이며,
- * 어느 것이나 보이는 글자 `GLUE_MAX_CHARS`까지다.
+ * 어느 것이나 보이는 글자 `GLUE_MAX_CHARS`까지다(셈식만 글자 수 대신 폭으로 센다).
  * 글은 그대로 두고 그리는 쪽(`RichText`·`KeepJosa`·큐브 `MoveText`)이 이 자리를 묶음으로 감싼다. 글자를 더 넣지 않으므로
  * (폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
  */
@@ -240,10 +240,26 @@ const OPERATOR = /^[÷×+−=]$/;
 const OPERAND = /^\(*\d/;
 
 /**
+ * 셈식의 [시작, 끝)이 상한 안인가. 상한 12자는 한글 폭(240px)으로 정한 것인데 셈식은 숫자·기호·빈칸이 많아 훨씬 좁아, 폭을 한글
+ * 글자 수로 어림해 견준다. 맥 글꼴로 재면 숫자와 기호는 한글의 0.70배(굵은 글씨 0.75배), 빈칸은 0.24배다
+ */
+const formulaFits = (text: string, from: number, to: number) =>
+  [...text.slice(from, to)].reduce(
+    (n, c) => n + (HANGUL.test(c) ? 1 : SPACE.test(c) ? 0.25 : 0.7),
+    0,
+  ) <= GLUE_MAX_CHARS;
+
+/** 낱말에서 열린 채 남는 소괄호 수(닫는 것이 더 많으면 음수) */
+const openBrackets = (word: string) =>
+  word.split("(").length - word.split(")").length;
+
+/**
  * 숫자 셈식(「8 ÷ 15,」·「53 − 10 = 43장이고」)을 묶을 자리 [시작, 끝)들(2026-12-23 마이티 프렌드 단원 「8 / ÷ 15」).
- * 숫자로 시작하는 낱말 사이에 셈 기호가 홀로 선 것만 셈식으로 본다(「1 ÷ 묶음 크기」는 아니다). 셈식이 `GLUE_MAX_CHARS`자를
- * 넘으면 기호 앞에서만 나눈다: 앞에서부터 「기호 숫자」를 상한까지 이어 붙이고, 넘치면 새 묶음을 시작한다(「53 − 10」과
- * 「= 43장이고」). 그래서 기호가 줄 끝에 남지 않는다. 「기호 숫자」 하나가 상한을 넘으면 묶지 않는다
+ * 숫자로 시작하는 낱말 사이에 셈 기호가 홀로 선 것만 셈식으로 본다(「1 ÷ 묶음 크기」는 아니다). 셈식의 폭이 한글
+ * `GLUE_MAX_CHARS`자를 넘으면 괄호 밖의 기호 앞에서만 나눈다: 앞에서부터 상한까지 이어 붙이고, 넘치면 새 묶음을 시작한다
+ * (「(16 − 13) × 2」와 「+ (20 − 16)」). 그래서 기호가 줄 끝에 남지 않고 괄호가 갈리지 않는다. 앞 빈칸이 줄바꿈 없는
+ * 빈칸(U+00A0)인 기호 앞은 줄이 바뀌지 않으니 나누는 자리로 쓰지 않는다. 나눈 조각이 그래도 상한을 넘으면 묶지 않는다.
+ * 예전에는 글자 수로 세어 「6 + 6 / = 12점이에요.」로 갈렸다(2026-12-31)
  */
 export function formulaRanges(text: string): [number, number][] {
   const words = [...text.matchAll(/\S+/g)].map((m) => ({
@@ -257,26 +273,35 @@ export function formulaRanges(text: string): [number, number][] {
     const first = words[i];
     i++;
     if (!first || !OPERAND.test(first.text)) continue;
-    let from = first.start;
-    let to = first.end;
-    let joined = false;
-    const close = () => {
-      if (joined && to - from <= GLUE_MAX_CHARS) out.push([from, to]);
-    };
+    // 더 나누지 않는 조각들. 괄호 밖이고 앞 빈칸이 보통 빈칸인 기호부터 새 조각이다
+    let piece = { from: first.start, to: first.end, signs: 0 };
+    const pieces = [piece];
+    let depth = openBrackets(first.text);
     for (;;) {
       const sign = words[i];
       const next = words[i + 1];
       if (!sign || !next) break;
       if (!OPERATOR.test(sign.text) || !OPERAND.test(next.text)) break;
-      if (next.end - from > GLUE_MAX_CHARS) {
-        close();
-        from = sign.start;
+      if (depth <= 0 && text[sign.start - 1] !== "\xa0") {
+        piece = { from: sign.start, to: next.end, signs: 0 };
+        pieces.push(piece);
       }
-      to = next.end;
-      joined = true;
+      piece.to = next.end;
+      piece.signs++;
+      depth += openBrackets(next.text);
       i += 2;
     }
-    close();
+    const runs: (typeof piece)[] = [];
+    for (const p of pieces) {
+      const run = runs[runs.length - 1];
+      if (run && formulaFits(text, run.from, p.to)) {
+        run.to = p.to;
+        run.signs += p.signs;
+      } else runs.push({ ...p });
+    }
+    for (const r of runs)
+      if (r.signs > 0 && formulaFits(text, r.from, r.to))
+        out.push([r.from, r.to]);
   }
   return out;
 }

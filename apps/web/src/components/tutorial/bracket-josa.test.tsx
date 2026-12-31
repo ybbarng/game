@@ -18,6 +18,7 @@ import {
   unitJosaRanges,
 } from "@/lib/bracket-josa";
 import { sourceTexts } from "@/lib/source-texts";
+import { tie } from "@/tutorial/score-lessons";
 
 import { RichText, richRuns } from "./RichText";
 
@@ -86,16 +87,41 @@ describe("formulaRanges: 숫자 셈식은 기호 뒤에서 줄이 바뀌지 않�
     expect(formulas("5 × 4 × 3")).toEqual(["5 × 4 × 3"]);
   });
 
-  it("12자를 넘는 셈식은 기호 앞에서만 나눈다", () => {
-    expect(formulas("못 본 카드는 53 − 10 = 43장이에요.")).toEqual([
-      "53 − 10",
-      "= 43장이에요.",
+  it("숫자·기호·빈칸은 한글보다 좁아, 글자 수가 12자를 넘어도 한글 12자 폭 안이면 통째로 묶는다", () => {
+    expect(formulas("흑은 C와 A에 먼저 둬요. 6 + 6 = 12점이에요.")).toEqual([
+      "6 + 6 = 12점이에요.",
     ]);
+    expect(formulas("D2 하나예요. 1 × 2 = 2점짜리예요.")).toEqual([
+      "1 × 2 = 2점짜리예요.",
+    ]);
+    expect(formulas("못 본 카드는 53 − 10 = 43장이에요.")).toEqual([
+      "53 − 10 = 43장이에요.",
+    ]);
+  });
+
+  it("한글 12자 폭을 넘는 셈식은 괄호 밖의 기호 앞에서만 나눈다", () => {
     expect(formulas("(17 − 15) × 2 + (18 − 15) = 7점이에요.")).toEqual([
-      "(17 − 15)",
-      "× 2 + (18",
-      "− 15)",
+      "(17 − 15) × 2",
+      "+ (18 − 15)",
       "= 7점이에요.",
+    ]);
+    // 숫자와 기호는 0.7자, 빈칸은 0.25자로 센다: 숫자·기호 16자와 빈칸 둘이 상한이다
+    expect(formulas("1234567 + 12345678")).toEqual(["1234567 + 12345678"]);
+    expect(formulas("1234567 + 123456789")).toEqual(["+ 123456789"]);
+    // 「기호 숫자」 하나가 상한을 넘으면 묶지 않는다
+    expect(formulas("2 = 43,252,003,274,489,856,000가지예요.")).toEqual([]);
+  });
+
+  it("줄바꿈 없는 빈칸으로 이은 기호 앞은 나누는 자리로 쓰지 않는다", () => {
+    expect(formulas(tie("(16 − 13) × 2 + (20 − 16) = 10점이에요."))).toEqual([
+      "(16\xa0−\xa013)\xa0×\xa02",
+      "+ (20\xa0−\xa016)",
+      "= 10점이에요.",
+    ]);
+    // 괄호가 없어도 같다. 묶음 둘이 U+00A0으로 이어지면 끊을 곳 없는 한 덩이가 된다
+    expect(formulas(tie("50 + 560 − 810 × 2 = 40이에요."))).toEqual([
+      "50 + 560\xa0−\xa0810\xa0×\xa02",
+      "= 40이에요.",
     ]);
   });
 
@@ -105,13 +131,14 @@ describe("formulaRanges: 숫자 셈식은 기호 뒤에서 줄이 바뀌지 않�
     expect(formulas("4 5 6 이어요")).toEqual([]);
   });
 
-  it("glueRanges도 셈식을 묶고, 묶음은 모두 12자까지다", () => {
+  it("glueRanges도 셈식을 묶는다", () => {
     const text = "4/19 × 15/18 × 3이에요. 43 × 42 × 41 ÷ 6 = 12,341가지예요.";
-    const glued = allGlued(text);
-    expect(glued).toContain("4/19 × 15/18");
-    expect(Math.max(...glued.map((g) => g.length))).toBeLessThanOrEqual(
-      GLUE_MAX_CHARS,
-    );
+    expect(allGlued(text)).toEqual([
+      "4/19 × 15/18",
+      "× 3이에요.",
+      "43 × 42 × 41 ÷ 6",
+      "= 12,341가지예요.",
+    ]);
   });
 });
 

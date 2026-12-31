@@ -407,7 +407,9 @@ function splitsAfter(
 
 /**
  * 줄바꿈 없는 묶음(`[data-keep-josa]`)이 글 상자보다 넓어 넘친 자리를 찾는다(2026-12-09 큐브 ZZ 강 24자 괄호 묶음이 200px
- * 본문에서 261px). 요소의 최대 폭을 `widths`로 바꿔 가며 묶음마다 폭을 잰다. `checked`는 잰 묶음 수
+ * 본문에서 261px). 요소의 최대 폭을 `widths`로 바꿔 가며 견준다. `checked`는 잰 묶음 수.
+ * 묶음 바로 옆이 줄바꿈 없는 빈칸(U+00A0)이면 그 너머까지 끊을 곳 없는 한 덩이라, 묶음 하나가 아니라 덩이 전체의 폭을 본다
+ * (2026-12-31 셈식 묶음 둘이 U+00A0으로 이어져 259px이 되었는데 하나씩만 재서 놓쳤다)
  */
 export function overflowingGlue(
   locator: Locator,
@@ -417,14 +419,66 @@ export function overflowingGlue(
     const box = el as HTMLElement;
     const over: string[] = [];
     let checked = 0;
+    // 글자마다 어느 글 마디의 몇째인지, 어느 묶음 안인지. 문단이 바뀌면 사이에 보통 빈칸을 둔다
+    type Letter = { ch: string; node: Node | null; at: number; glue: unknown };
+    const letters: Letter[] = [];
+    const gap: Letter = { ch: " ", node: null, at: 0, glue: null };
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    let block: Element | null = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const parent = n.parentElement as HTMLElement;
+      const own = parent.closest("p, li, div, td, dd, h1, h2, h3");
+      if (own !== block) letters.push(gap);
+      block = own;
+      const glue = parent.closest("[data-keep-josa]");
+      [...(n.textContent ?? "")].forEach((ch, at) => {
+        letters.push({ ch, node: n, at, glue });
+      });
+    }
+    letters.push(gap);
+    const letter = (i: number) => letters[i] ?? gap;
+    /** `from` 옆이 줄바꿈 없는 빈칸이면 그 너머 묶음이나 낱말의 끝까지 간다 */
+    const reach = (from: number, step: 1 | -1) => {
+      let i = from;
+      while (letter(i + step).ch === "\u00a0") {
+        i += 2 * step;
+        const { glue } = letter(i);
+        while (
+          glue
+            ? letter(i + step).glue === glue
+            : !/\s/.test(letter(i + step).ch) && !letter(i + step).glue
+        )
+          i += step;
+      }
+      return i;
+    };
+    const units: { text: string; width: number }[] = [];
+    letters.forEach(({ glue }, i) => {
+      if (!glue || letter(i - 1).glue === glue) return;
+      let end = i;
+      while (letter(end + 1).glue === glue) end++;
+      const [first, last] = [letter(reach(i, -1)), letter(reach(end, 1))];
+      const range = document.createRange();
+      range.setStart(first.node as Node, first.at);
+      range.setEnd(last.node as Node, last.at + 1);
+      // 덩이가 이미 여러 줄로 갈렸어도 줄마다의 폭을 더하면 한 줄일 때의 폭이다
+      const width = [...range.getClientRects()].reduce(
+        (s, r) => s + r.width,
+        0,
+      );
+      units.push({ text: range.toString(), width });
+    });
     for (const w of ws) {
       box.style.maxWidth = `${w}px`;
-      const room = box.clientWidth;
-      for (const glue of box.querySelectorAll("[data-keep-josa]")) {
+      const style = getComputedStyle(box);
+      const room =
+        box.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight);
+      for (const { text, width } of units) {
         checked++;
-        const width = glue.getBoundingClientRect().width;
-        if (width > room)
-          over.push(`${w}px: ${glue.textContent} ${Math.round(width)}px`);
+        if (width > room + 0.5)
+          over.push(`${w}px: ${text} ${Math.round(width)}px`);
       }
     }
     box.style.maxWidth = "";

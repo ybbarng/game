@@ -355,6 +355,7 @@ async function finishRecordLesson(
       await press(page, step.options[step.answer] as string);
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await expect(tables).toHaveCount(!table ? 0 : step.outcomes ? 2 : 1);
+      await solutionFits(page, what);
       await atBothWidths(page, async (size) => {
         if (table) await recordFits(page, `${what} 풀이 ${size}`);
         await page.screenshot({
@@ -391,6 +392,16 @@ async function glueFits(p: Locator, what: string): Promise<number> {
   const glue = await overflowingGlue(p, widths);
   expect(glue.over, what).toEqual([]);
   return glue.checked;
+}
+
+/** 정답을 고른 뒤의 풀이 상자도 같은 폭들로 잰다. 상자 안쪽이라 휴대폰에서는 문단보다 24px 좁다 */
+async function solutionFits(page: Page, what: string) {
+  if (page.viewportSize()?.width !== WIDE.width)
+    await page.setViewportSize(WIDE);
+  const box = page
+    .locator("main [data-live-box]")
+    .filter({ hasText: "정답이에요!" });
+  await glueFits(box, `${what} 풀이`);
 }
 
 /**
@@ -493,6 +504,7 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
     } else {
       await press(page, step.options[step.answer] as string);
       await expect(page.getByText("정답이에요!")).toBeVisible();
+      await solutionFits(page, what);
       if (SAVE_SCREENSHOTS)
         await atBothWidths(page, async (size) => {
           await page.screenshot({
