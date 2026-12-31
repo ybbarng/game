@@ -2,14 +2,13 @@ import {
   type BadukState,
   groupOf,
   legalPoints,
-  solveEndgame,
   tryPlace,
 } from "@game/baduk-engine";
 
 import { nextAccepted } from "../study/next-move";
 import type { BadukPuzzle } from "./puzzles";
 import {
-  endgameArea,
+  endgameBest,
   judgeMove,
   koPointOf,
   raceProblem,
@@ -39,7 +38,7 @@ export function nextMove(
     // 끝내기의 뒤 수는 판정이 이 읽기의 가장 좋은 수만 맞다고 한다(두 곳 밖의 잇는 수·따내는 수도 든다).
     // 후보마다 판정하면 같은 읽기를 되풀이하므로 그 수를 바로 고른다
     return (
-      solveEndgame(state.board, endgameArea(puzzle, state), 1).best.find(
+      endgameBest(puzzle, state, 1).find(
         (m): m is number => m !== null && legal.includes(m),
       ) ?? null
     );

@@ -20,7 +20,10 @@ import { nextButton, type ReviewRun } from "./review-run";
  * 게임마다 다른 것(판 그림, 수 판정, 상대 응수, 해설)은 넘겨받는다.
  */
 
-export type PuzzleStatus = "play" | "waiting" | "wrong" | "solved";
+/** `stuck`은 상대가 받는 수를 두지 못해 더 이어 갈 수 없는 상태다. 까닭을 알리고 「다시 하기」를 보인다 */
+export type PuzzleStatus = "play" | "waiting" | "stuck" | "wrong" | "solved";
+
+const STUCK_TEXT = "상대가 받는 수를 두지 못했어요. 다시 풀어 주세요.";
 
 /** 상대가 받는 수를 보이기 전에 잠깐 기다린다 */
 const REPLY_MS = 600;
@@ -100,23 +103,26 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     if (status !== "waiting") return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const answer = Promise.resolve(latest.current.reply?.(state) ?? null);
+    const answer = (async () => latest.current.reply?.(state) ?? null)();
     const pause = new Promise<void>((done) => {
       timer = setTimeout(done, REPLY_MS);
     });
-    Promise.all([answer, pause]).then(
-      ([reply]) => {
-        if (!live || !reply) return;
-        setState(reply.state);
-        if (reply.move !== null) {
-          setLastMove(reply.move);
-          playMoveCue(latest.current.sounds, reply.capture);
-        }
-        setStep((i) => i + 1);
-        setStatus("play");
-      },
-      (err: unknown) => console.error("받는 수 계산 실패", err),
-    );
+    const stop = (why: unknown) => {
+      if (!live) return;
+      console.error("받는 수를 두지 못했다", why);
+      setStatus("stuck");
+    };
+    Promise.all([answer, pause]).then(([reply]) => {
+      if (!live) return;
+      if (!reply) return stop("둘 수 없는 수를 골랐다");
+      setState(reply.state);
+      if (reply.move !== null) {
+        setLastMove(reply.move);
+        playMoveCue(latest.current.sounds, reply.capture);
+      }
+      setStep((i) => i + 1);
+      setStatus("play");
+    }, stop);
     return () => {
       live = false;
       clearTimeout(timer);
@@ -291,7 +297,9 @@ export function PuzzleScreen({
         ? wrongText
         : status === "waiting"
           ? waitingText
-          : prompt;
+          : status === "stuck"
+            ? STUCK_TEXT
+            : prompt;
   return (
     <main
       data-game={game}
@@ -364,7 +372,7 @@ export function PuzzleScreen({
               {revealLabel}
             </button>
           )}
-          {status === "wrong" && (
+          {(status === "wrong" || status === "stuck") && (
             <button
               type="button"
               onClick={onRestart}
