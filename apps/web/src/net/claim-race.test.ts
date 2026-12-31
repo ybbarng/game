@@ -64,6 +64,12 @@ function setup(
     slowPong?: { id: Id; ms: number };
     /** 방장이 핑 답에 판 번호를 싣지 않는다. 시험 도중에 바꿀 수 있다 */
     noBoard?: boolean;
+    /** 방장의 핑 답이 g1에게 가지 않는다. 시험 도중에 바꿀 수 있다 */
+    noPong?: boolean;
+    /** g1의 핑을 보내지 못한다. 시험 도중에 바꿀 수 있다 */
+    noPing?: boolean;
+    /** g1의 화면이 가려져 있다. 시험 도중에 바꿀 수 있다 */
+    hidden?: boolean;
     /** 메시지가 보낸 차례와 상관없이 제 지연대로 닿는다 */
     unordered?: boolean;
   } = {},
@@ -118,6 +124,23 @@ function setup(
           raw.send(cut ? rest : m, to);
         },
       };
+    if (id === "host" && options.noPong !== undefined)
+      transport = {
+        ...raw,
+        send: (m, to) => {
+          if (options.noPong && to === "g1" && kindOf(m) === "claim-pong")
+            return;
+          raw.send(m, to);
+        },
+      };
+    if (id === "g1" && options.noPing !== undefined)
+      transport = {
+        ...raw,
+        send: (m, to, onLost) => {
+          if (options.noPing && kindOf(m) === "claim-ping") onLost?.("host");
+          else raw.send(m, to);
+        },
+      };
     let n = 0;
     return new ClaimHub<number>({
       transport,
@@ -135,6 +158,7 @@ function setup(
       object: (seat, reason) => objections.push(`${id}:${seat}:${reason}`),
       unsure: () => objections.push(`${id}:반응 시간을 확인하지 못함`),
       hostPeer: () => (id === "host" ? null : "host"),
+      hidden: () => id === "g1" && options.hidden === true,
       newId: () => `${id}x${n++}`,
     });
   };
@@ -674,6 +698,194 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     for (const hub of Object.values(t.hubs)) hub.observe(1);
     t.clock.advance(6_000);
     expect(pings).toBe(3);
+  });
+
+  it("첫 화면을 받으면 0.5초 뒤에 첫 핑이 간다", () => {
+    let pings = 0;
+    const t = setup({
+      delay: (from, peer, n, message) => {
+        if (from === "g1" && kindOf(message) === "claim-ping") pings++;
+        return BASE(from, peer, n, message);
+      },
+    });
+    for (const hub of Object.values(t.hubs)) hub.reopen();
+    t.clock.advance(100);
+    for (const hub of Object.values(t.hubs)) hub.observe(1);
+    t.clock.advance(HOST_PING_MS - 1);
+    expect(pings).toBe(0);
+    t.clock.advance(1);
+    expect(pings).toBe(1);
+  });
+
+  describe("핑의 답은 보낸 차례로 온다", () => {
+    /** `ms` 동안 방장의 답이 g1에게 가지 않다가 다시 간다 */
+    const silent = (
+      t: ReturnType<typeof setup>,
+      host: { noPong?: boolean },
+      ms: number,
+    ) => {
+      host.noPong = true;
+      t.clock.advance(ms);
+      host.noPong = false;
+      t.clock.advance(1_000);
+    };
+    const UNSURE = ["g1:반응 시간을 확인하지 못함"];
+
+    it("뒤 핑에만 답했으면 다음 화면이 온 때 확인하지 못했다고 남긴다", () => {
+      const host = { noPong: false };
+      const t = setup(host);
+      warmUp(t.clock);
+      silent(t, host, 1_000);
+      t.hubs.g1.observe(0);
+      expect(t.objections).toEqual([]);
+      t.showAt(1);
+      t.clock.advance(100);
+      expect(t.objections).toEqual(UNSURE);
+    });
+
+    it("한 판 더 뒤에도 새 게임에서 건너뛴 답을 남긴다", () => {
+      const host = { noPong: false };
+      const t = setup(host);
+      for (const hub of Object.values(t.hubs)) hub.observe(5);
+      warmUp(t.clock);
+      t.nextGame("host", "g1", "g2");
+      t.clock.advance(1_000);
+      silent(t, host, 1_000);
+      t.showAt(1);
+      t.clock.advance(100);
+      expect(t.objections).toEqual(UNSURE);
+    });
+
+    it("첫 화면을 받기 전에 보낸 핑은 세지 않는다", () => {
+      const host = { noPong: false };
+      const t = setup(host);
+      for (const hub of Object.values(t.hubs)) hub.reopen();
+      host.noPong = true;
+      t.clock.advance(3_000);
+      host.noPong = false;
+      for (const board of [0, 1]) {
+        for (const hub of Object.values(t.hubs)) hub.observe(board);
+        t.clock.advance(1_000);
+      }
+      expect(t.objections).toEqual([]);
+    });
+
+    it("보내지 못한 핑은 세지 않는다", () => {
+      const options = { noPing: false };
+      const t = setup(options);
+      warmUp(t.clock);
+      options.noPing = true;
+      t.clock.advance(1_000);
+      options.noPing = false;
+      t.clock.advance(1_000);
+      t.showAt(1);
+      t.clock.advance(100);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("행동과 함께 줄을 선 핑의 답이 앞질러도 건너뛴 것으로 세지 않는다", () => {
+      let slow = false;
+      const t = setup({
+        unordered: true,
+        delay: (from, to, n, message) =>
+          slow && from === "host" && to === "g1" && !isOrdered(message)
+            ? 1_500
+            : BASE(from, to, n, message),
+      });
+      warmUp(t.clock);
+      slow = true;
+      t.hubs.g1.claim({}, { seen: 0, rtMs: 7_000 });
+      t.hubs.g1.beforeAct("host", 1);
+      t.clock.advance(3_000);
+      t.hubs.g1.observe(1);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("모두 답했으면 아무것도 남기지 않는다", () => {
+      const t = setup();
+      warmUp(t.clock);
+      t.showAt(1);
+      t.clock.advance(1_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("끊긴 사이에 답을 받지 못한 핑은 세지 않는다", () => {
+      const host = { noPong: false };
+      const t = setup(host);
+      warmUp(t.clock);
+      host.noPong = true;
+      t.clock.advance(1_000);
+      t.hubs.g1.hostLost();
+      t.hubs.g1.hostBack();
+      t.hubs.g1.observe(0);
+      host.noPong = false;
+      t.clock.advance(1_000);
+      t.showAt(1);
+      t.clock.advance(100);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("내 화면이 가려진 동안 보낸 핑은 세지 않는다", () => {
+      const options = { noPong: false, hidden: false };
+      const t = setup(options);
+      warmUp(t.clock);
+      options.hidden = true;
+      // 가리기 전에 보낸 핑의 답은 다 받는다
+      t.clock.advance(200);
+      silent(t, options, 1_000);
+      options.hidden = false;
+      t.showAt(1);
+      t.clock.advance(1_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("연결이 오래 막혀 사라진 답은 세지 않는다", () => {
+      let stuckUntil = 0;
+      const host = {
+        noPong: false,
+        delay: ((from, to, n, message) =>
+          from === "host" && to === "g1"
+            ? Math.max(60, stuckUntil - t.clock.now())
+            : BASE(from, to, n, message)) as DelayFn,
+      };
+      const t = setup(host);
+      warmUp(t.clock);
+      // 막힌 연결이 10초 만에 풀린다: 앞 답 하나는 사라지고 그 뒤 답은 함께 닿는다
+      stuckUntil = t.clock.now() + 10_200;
+      host.noPong = true;
+      t.clock.advance(600);
+      host.noPong = false;
+      t.clock.advance(11_000);
+      for (const hub of Object.values(t.hubs)) hub.observe(1);
+      t.clock.advance(1_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("방장이 앞 게임을 닫은 뒤 새 게임을 열어 답하면 앞 게임의 핑은 세지 않는다", () => {
+      const t = setup();
+      warmUp(t.clock);
+      t.showAt(1);
+      t.clock.advance(1_000);
+      // 방장은 끝난 게임의 통로를 닫고 한 판 더로 다시 열었는데, 앞 게임의 마지막 화면은 아직 오는 중이다
+      t.hubs.host.close();
+      t.clock.advance(1_000);
+      t.hubs.host.reopen();
+      t.hubs.host.observe(0);
+      t.clock.advance(1_000);
+      t.hubs.g1.observe(2);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("앞 게임에서 답을 건너뛴 것은 새 게임에 남지 않는다", () => {
+      const host = { noPong: false };
+      const t = setup(host);
+      warmUp(t.clock);
+      silent(t, host, 1_000);
+      t.nextGame("host", "g1", "g2");
+      t.showAt(1);
+      t.clock.advance(1_000);
+      expect(t.objections).toEqual([]);
+    });
   });
 
   it("새로고침한 방장이 다시 본 판에 외치면 다시 본 때부터 잰 반응 시간을 받아들인다", async () => {

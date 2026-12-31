@@ -1338,6 +1338,8 @@ export class GuestRoom<
   private arrivals: ArrivalBook;
   /** 화면 가려짐 듣기를 끈다 */
   private readonly unwatchVisibility: () => void;
+  /** 내 화면이 가려져 있나 */
+  private hidden = false;
   /** 내 기기의 인터넷이 끊긴 뒤로 아직 방장의 말을 듣지 못했다 */
   private wentOffline = false;
   private readonly unwatchOffline: () => void;
@@ -1946,9 +1948,10 @@ export class GuestRoom<
     this.clock = options.clock ?? realClock;
     this.missed = new MissedFair(this.clock);
     this.arrivals = new ArrivalBook(this.clock);
-    this.unwatchVisibility = watchVisibility((hidden) =>
-      this.arrivals.setHidden(hidden),
-    );
+    this.unwatchVisibility = watchVisibility((hidden) => {
+      this.hidden = hidden;
+      this.arrivals.setHidden(hidden);
+    });
     this.unwatchOffline = (options.watchOffline ?? watchOffline)(() => {
       this.wentOffline = true;
     });
@@ -1975,6 +1978,7 @@ export class GuestRoom<
           object: (seat, reason) => this.raiseIncident({ seat, reason }),
           unsure: () => this.noteShoutTime(),
           hostPeer: () => this.hostId,
+          hidden: () => this.hidden,
           // 멘탈 포커 방은 카드를 열 때까지 화면을 미룰 수 있어 판 번호가 방장보다 늦을 수 있다.
           strictAt: () => !this.lobby?.fair,
           // 토큰이 있으면 새로고침 뒤 다시 들어온 것이다(그 전에 낸 내 청구 아이디는 모른다).
