@@ -47,12 +47,16 @@ function deckWaiting(seat: Seat) {
 
 /**
  * 방장이 창에서 넘기기까지 돌아오기 전에는 1초, 뒤에는 `thinks`ms가 걸린다. `returned`는 돌아온 방장에게 할 일. `deckWaits`면
- * 창이 닫히며 여는 더미 요청을, 돌아온 방장에게 다시 들을 때까지 참가자 기기가 처리하지 못한다
+ * 창이 닫히며 여는 더미 요청을, 돌아온 방장에게 다시 들을 때까지 참가자 기기가 처리하지 못한다. `thinksAgain`을
+ * 주면 창이 다시 닫힌 뒤 한 번 더 돌아와 그만큼 뒤에 넘긴다
  */
 export async function closedThenBack(
   thinks: number,
   returned: (host: AnyHost) => void = () => {},
-  { deckWaits = false } = {},
+  {
+    deckWaits = false,
+    thinksAgain = null,
+  }: { deckWaits?: boolean; thinksAgain?: number | null } = {},
 ) {
   const room = await openNyrongppong("v2", 3);
   const audits: AuditResult[] = [];
@@ -105,6 +109,11 @@ export async function closedThenBack(
   if (waiting) {
     await play(() => waiting.told() === 2);
     waiting.release();
+  }
+  if (thinksAgain !== null) {
+    await play(() => log().length > WINDOW + 2);
+    await reloadHost(room);
+    wait = thinksAgain;
   }
   await play(() => audits.length > 0);
   return { spent: spent(), incidents: room.incidents, audits };

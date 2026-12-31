@@ -55,7 +55,6 @@ export interface FairReplayGame {
   viewOf(state: unknown, seat: number): unknown;
   /** 화면에서 누른 때에 따라 달라지는 칸만 같은 값으로 맞춘다(`HwatuFairSpec.untimed`) */
   untimedView?(view: unknown): unknown;
-  untimedAction?(action: unknown): unknown;
   realAction(action: unknown, cards: ReadonlyMap<number, unknown>): unknown;
   annotate?(view: unknown, action: unknown): unknown;
   /**
@@ -131,7 +130,7 @@ export const SENT_MISMATCH = "기록 속 내 행동이 내가 보낸 것과 달�
 export const SCREENS_DIFFER =
   "방장과 다시 이어진 뒤의 화면이 앞서 본 화면과 달라, 이 게임을 확인하지 못했어요.";
 
-/** 다시 이어진 방장이 같은 걸음을 누른 때만 전과 다르게 말했다. 화면은 모두 앞서 본 것과 같다 */
+/** 다시 이어진 방장이 같은 걸음을 누른 때만 전과 다르게 말했고, 받은 화면에서는 다른 것을 찾지 못했다 */
 export const TIMES_DIFFER =
   "방장과 다시 이어진 뒤에 응답한 시간이 전과 다르게 와서, 이 게임을 확인하지 못했어요.";
 
@@ -542,10 +541,7 @@ export async function verifyFairLog(
       deckUndoneBy(checked.index, {
         decks: input.released?.decks ?? [],
         log,
-        realAction: (action) => {
-          const real = game.realAction(action, new Map());
-          return game.untimedAction?.(real) ?? real;
-        },
+        realAction: (action) => game.realAction(action, new Map()),
       });
     return {
       ok: false,

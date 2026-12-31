@@ -8,7 +8,6 @@ import { describe, expect, it } from "vitest";
 import { simulateCardTable } from "@/hwatu/card-table-sim";
 
 import { nyrongppongFair } from "./fair";
-import { nyrongppongFairTable } from "./fair-table";
 import { nyrongppongKit } from "./kit";
 import { onlineRules } from "./settings";
 
@@ -83,19 +82,6 @@ describe("나이롱뽕 카드 표 약속", () => {
     });
     const last = sim.steps.at(-1);
     expect(last?.opened.some((o) => o.why === "all")).toBe(true);
-  });
-
-  it("끝 확인은 창이 닫힌 걸음을 닫힌 때와 상관없이 같은 걸음으로 본다", () => {
-    const { untimedAction } = nyrongppongFairTable.replay({
-      kit: nyrongppongKit,
-      seat: { seat: 1, deviceOf: () => null },
-    } as never);
-    expect(
-      [2001, 3001].map((spent) => untimedAction?.({ type: "timeout", spent })),
-    ).toEqual([
-      { type: "timeout", spent: 0 },
-      { type: "timeout", spent: 0 },
-    ]);
   });
 
   it("약속을 틀리게 바꾸면 짚는다: 가져온 카드를 모두에게 열면", () => {

@@ -87,9 +87,9 @@ it("창이 닫힌 화면까지 본 뒤 창 앞으로 돌아와도 확인하지 �
   ).toEqual(DIFFERS);
 });
 
-/** 창이 닫힌 화면까지 본 뒤 창 앞으로 두 번 돌아왔다. 그 사이에는 `between`을 봤다 */
+/** 창이 닫힌 화면까지 본 뒤 창 앞으로 두 번 돌아왔다. 그 사이에는 `between`을 봤고, 두 번째에는 창 앞의 화면부터 다시 받았다 */
 const backTwice = (...between: Screen[]) =>
-  audit([START, OPEN, EARLIER, NEXT, ...between, PASSED, NEXT], {
+  audit([START, OPEN, EARLIER, NEXT, ...between, START, OPEN, PASSED, NEXT], {
     ...BACK,
     links: [4, 4 + between.length],
   });
@@ -143,40 +143,6 @@ it("다시 이어졌어도 방장이 앞자리로 돌아온 적이 없으면 남
   expect(
     await audit([START, OPEN, EARLIER, NEXT], { relinked, links }),
   ).toMatchObject({ ok: false });
-});
-
-/** 되돌려진 더미 요청의 걸음이 `told`였고, 기록은 끝 걸음에서 규칙에 어긋난다 */
-const brokenAfter = (told: object) =>
-  verifyFairLog({
-    game: {
-      check: () => ({ ok: false, index: 2, seat: 0, reason: "규칙 위반" }),
-      viewOf: (state) => state,
-      realAction: (action) => action,
-      untimedAction: (action) => ({ ...(action as object), spent: 0 }),
-      accepts: () => true,
-      anyChoice: () => ({ type: "pass" }),
-    },
-    rules: {},
-    seed: 1,
-    seat: ME,
-    log: LOG as never,
-    deals: new Map([[1, { cards: new Map() }]]),
-    botSeats: new Set<number>(),
-    bot: null,
-    sent: [],
-    seen: [],
-    released: {
-      releases: [],
-      decks: [{ round: 1, by: { at: 1, ...told }, undone: true }],
-    } as never,
-  });
-
-it("되돌려진 더미 요청의 걸음에서 누른 때만 달라졌으면, 그 뒤의 규칙 위반은 방장 탓이다", async () => {
-  expect(await brokenAfter(pass(1000))).toMatchObject({ ok: false, seat: 0 });
-});
-
-it("되돌려진 더미 요청의 걸음이 다른 행동이 됐으면, 그 뒤의 규칙 위반은 누구 탓인지 모른다", async () => {
-  expect(await brokenAfter({ ...pass(2000), seat: 0 })).toMatchObject(FAILED);
 });
 
 it("시간을 재지 않는 게임에서는 다른 화면이면 실패다", async () => {
