@@ -684,7 +684,11 @@ export class HostRoom<
           this.match?.setStandIn(seat, true),
         );
     }
-    if (this.audited) this.stopAtEnd(match);
+    if (this.audited) {
+      // 기록을 공개한 게임에는 청구를 더 받지 않는다(`sendAudit`이 닫은 그대로)
+      this.claims?.close();
+      this.stopAtEnd(match);
+    }
     this.subscribeGuests(match);
     this.watchEnd(match);
     if (resumed.claims) this.claims?.restore(resumed.claims);
