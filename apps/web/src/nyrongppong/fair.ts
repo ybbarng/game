@@ -121,4 +121,14 @@ export const nyrongppongFair: HwatuFairSpec<
     } as unknown as NyrongppongState;
     return { ...view, hand, decision: decisionFor(pseudo, view.mySeat) };
   },
+  untimed: {
+    view: (view) =>
+      typeof view.call?.left === "number"
+        ? { ...view, call: { ...view.call, left: 0 } }
+        : view,
+    action: (action) =>
+      "spent" in action && typeof action.spent === "number"
+        ? { ...action, spent: 0 }
+        : action,
+  },
 };

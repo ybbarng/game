@@ -57,6 +57,19 @@ it("한꺼번에 여러 번 청해 답을 덜 받아도, 한 판 더에서도 �
   expect([room.noted(), room.incidents]).toEqual([[0, 1], []]);
 });
 
+it("이어져 있던 방장이 이미 연 더미를 다시 말해도, 처음 들은 걸음이 남는다", async () => {
+  const room = await deckRoom();
+  await room.host.start();
+  await room.playTo(1);
+  const [first] = room.asked;
+  const again = { ...first, by: { ...first?.by, at: 5 } };
+  const { fair } = room.guest as unknown as {
+    fair: { receive(message: DeckMessage, from: number): void };
+  };
+  fair.receive(again, 0);
+  expect([room.heard(), room.incidents]).toEqual([0, []]);
+});
+
 it("방장이 지난 메시지라고 보낸 더미 요청은, 처음 듣는 것이면 때를 적고 들은 것이면 적지 않는다", async () => {
   const room = await deckRoom();
   const { host, transport } = room;

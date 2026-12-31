@@ -551,7 +551,7 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
     });
   });
 
-  it("다시 이어지기 전에 받은 화면 수는 마지막으로 이어진 때의 것이다", () => {
+  it("다시 이어질 때마다 그 전에 받은 화면 수를 적는다", () => {
     const { match, back } = played();
     const linked = (at: string) =>
       match.receive(
@@ -563,11 +563,10 @@ describe("방장이 이 기기가 아는 데보다 앞으로 돌아갔나", () =
         true,
       );
     back("다", 2);
-    expect(match.beforeLink).toBe(0);
+    expect(match.links).toEqual([]);
     linked("라");
-    expect(match.beforeLink).toBe(3);
     linked("마");
-    expect(match.beforeLink).toBe(4);
+    expect(match.links).toEqual([3, 4]);
   });
 
   describe("새로고침한 기기가 받은, 방장이 돌아온 자리의 화면", () => {

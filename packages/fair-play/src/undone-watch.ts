@@ -20,6 +20,8 @@ export interface KeptHeard {
   host: string | null;
   /** 더미 카드의 주인처럼 걸음 밖에서 들은 말과 그 지문 */
   said: [key: string, print: string][];
+  /** 새로 이어진 방장이 누른 때만 다르게 다시 말한 적이 있다(`UndoneWatch.retimed`) */
+  retimed?: true;
   /** 원카드: 내가 낸 카드의 판 자리(`OnecardDeck.discarded`) */
   discarded?: number[];
 }
@@ -30,11 +32,12 @@ export interface KeptHeard {
  * 새로고침한 것은 빼고) 방장이 자기가 알린 걸음을 바꿨으면(`HeardSteps.rewritten`) 방장을 짚으며 멈춘다
  */
 export class UndoneWatch {
-  /** 방장이 한 말과 그때의 방장 연결 */
+  /** 방장이 한 말(`whole`), 누른 때를 맞춘 말, 그때의 방장 연결 */
   private readonly said = new Map<
     string,
-    { text: string; host: string | null }
+    { text: string; whole: string; host: string | null }
   >();
+  private timeChanged: boolean;
   /** `differs`로 들은 말의 지문. 새로고침하기 전에 들은 것은 이것만 안다 */
   private readonly prints: Map<string, string>;
 
@@ -52,6 +55,7 @@ export class UndoneWatch {
     },
   ) {
     this.prints = new Map(options.heard?.said);
+    this.timeChanged = options.heard?.retimed === true;
     if (options.heard) {
       const { steps, host } = options.heard;
       const now = options.hostLink?.() ?? null;
@@ -68,12 +72,14 @@ export class UndoneWatch {
       steps: steps.printed,
       host: steps.fromOneLink ? (hostLink?.() ?? null) : null,
       said: [...this.prints],
+      ...(this.timeChanged ? { retimed: true as const } : {}),
     };
   }
 
   /** 새로고침 전에 들은 말을 되살린다 */
   remember(key: string, value: unknown, host: string | null): void {
-    this.said.set(key, { text: JSON.stringify(value), host });
+    const text = JSON.stringify(value);
+    this.said.set(key, { text, whole: text, host });
   }
 
   /** 다시 들은 걸음이 전과 다르면 멈춘다 */
@@ -85,20 +91,52 @@ export class UndoneWatch {
     );
   }
 
-  /** 방장이 `key`를 이렇게 말했다. 새 연결의 방장이나 새로고침하기 전의 방장이 다르게 말했으면 멈추고 true */
-  differs(key: string, value: unknown): boolean {
-    const host = this.options.hostLink?.() ?? null;
-    const text = JSON.stringify(value);
+  /**
+   * 방장이 `key`를 이렇게 말했다. 새 연결의 방장이나 새로고침하기 전의 방장이 다르게 말했으면 멈추고 true. `untimed`는 말에서
+   * 누른 때에 따라 달라지는 칸을 같은 값으로 맞춘 것이다. 새로 이어진 방장이 누른 때만 다르게 말했으면 멈추지 않고
+   * `retimed`에 남긴다
+   */
+  differs(key: string, value: unknown, untimed: unknown = value): boolean {
+    const relinked = this.relinkedSince(key);
+    const [whole, text] = [JSON.stringify(value), JSON.stringify(untimed)];
     const before = this.said.get(key);
-    const print = textPrint(text);
     const printed = this.prints.get(key);
-    this.remember(key, value, host);
-    this.prints.set(key, printed ?? print);
-    const changed = before
-      ? hostChanged(before.host, host) && before.text !== text
-      : printed !== undefined && printed !== print;
+    // 누른 때를 따로 남기지 않은 탭의 지문은 들은 말 그대로의 것이다
+    const timed = this.prints.get(timedKey(key)) ?? printed;
+    const same = before
+      ? before.whole === whole
+      : timed === undefined || timed === textPrint(whole);
+    const sameButTime = before
+      ? before.text === text
+      : same || printed === textPrint(text);
+    this.said.set(key, {
+      text,
+      whole,
+      host: this.options.hostLink?.() ?? null,
+    });
+    if (printed === undefined) {
+      this.prints.set(key, textPrint(text));
+      if (whole !== text) this.prints.set(timedKey(key), textPrint(whole));
+    }
+    // 끊기지 않은 방장이 바꿔 말한 것은 게임 끝에 기록과 견줘 짚는다
+    const changed = relinked ? !sameButTime : !before && !same;
     if (changed) this.stop();
+    else if (relinked && !same) this.timeChanged = true;
     return changed;
+  }
+
+  /** 새로 이어진 방장이 같은 말을 누른 때만 다르게 다시 말한 적이 있다. 새로고침해도 남는다 */
+  get retimed(): boolean {
+    return this.timeChanged;
+  }
+
+  /** `key`를 말한 적 있는 방장이 그 뒤 새로 이어졌나. `differs`가 이 말을 듣기 전에 묻는다 */
+  relinkedSince(key: string): boolean {
+    const { heard, hostLink } = this.options;
+    const host = hostLink?.() ?? null;
+    const before = this.said.get(key);
+    if (before) return hostChanged(before.host, host);
+    return this.prints.has(key) && hostChanged(heard?.host, host);
   }
 
   stop(incident: Incident = { seat: null, reason: UNDONE_DIFFERS }): void {
@@ -106,6 +144,9 @@ export class UndoneWatch {
     this.options.incident(incident);
   }
 }
+
+/** 누른 때까지 든 말의 지문을 남기는 이름 */
+const timedKey = (key: string) => `${key}:timed`;
 
 /** 이 판을 끝내는 걸음의 약속 */
 export const endKey = (round: number) => `end:${round}`;

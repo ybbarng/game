@@ -412,8 +412,8 @@ export class RemoteMatch<
    * 고르는 때(`kindOf`)에는 누가 골랐는지가 걸음에 없어, 돌아간 방장이 먼저 고르면 걸음은 그대로고 화면만 다르다
    */
   private shownAgain: number | null = null;
-  /** 방장과 마지막으로 다시 이어지기 전에 받은 화면 수. 이어진 채로만 받았으면 0 */
-  beforeLink = 0;
+  /** 방장과 다시 이어질 때마다, 그 전에 받은 화면 수 */
+  readonly links: number[] = [];
   private resumed = false;
   /** 바로 앞에 받은 화면의 걸음 */
   private lastStep: number | undefined;
@@ -1020,7 +1020,7 @@ export class RemoteMatch<
       const kept = this.keptBy(text);
       if (kept !== null)
         this.shownAgain = Math.min(kept, this.shownAgain ?? kept);
-      this.beforeLink = this.seen.length;
+      this.links.push(this.seen.length);
     }
     const rewound =
       this.resumed && resync && relinked && (step ?? 0) < (this.lastStep ?? 0);
@@ -3242,7 +3242,7 @@ export class GuestRoom<
       seen: this.match.seenOpened(),
       ...(kept ? { kept } : {}),
       relinked: !fair.hostSteps.fromOneLink,
-      beforeLink: this.match.beforeLink,
+      links: this.match.links,
       rewinds: this.match.rewinds,
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
       watchedFrom:
@@ -4075,7 +4075,7 @@ export class GuestRoom<
       // 일반방에서 빠진 것은 내 행동뿐이라 그 까닭(`MOVES_LOST`)으로 말한다
       this.unsaved && this.lostMoves === null ? NOT_SAVED : null,
       // 끝 기록을 본 결과가 같은 까닭을 이미 말했으면 한 번만 쓴다
-      this.match?.strayed &&
+      (this.match?.strayed || this.fair?.keptHeard.retimed) &&
         !(verdict.ok && verdict.unchecked?.includes(SCREENS_DIFFER))
         ? SCREENS_DIFFER
         : null,

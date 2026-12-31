@@ -94,7 +94,10 @@ describe("다시 이어져 받은 첫 화면이 마지막에 본 것과 같다",
   const log = [pass(0, "나"), pass(2, "다"), pass(ME, "가")];
   const THIRD = after(START, pass(2, "다"));
   const [, , OTHERS, ALL] = statesOf(log);
-  const linkedAfter = (beforeLink: number) => ({ relinked: true, beforeLink });
+  const linkedAfter = (screens: number) => ({
+    relinked: true,
+    links: [screens],
+  });
 
   it("이어지기 전에 본 화면에서 넘긴 차례만 다르면 확인하지 못한 게임이다", async () => {
     expect(
