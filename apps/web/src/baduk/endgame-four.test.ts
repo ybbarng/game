@@ -3,6 +3,8 @@
 import {
   areaOwners,
   groupOf,
+  neighbors,
+  pointAt,
   pointName,
   solveEndgame,
   tryPlace,
@@ -19,7 +21,7 @@ import {
   solutionOf,
   spotsOf,
 } from "./study";
-import { endgameSpots, explainSolved } from "./study-explain";
+import { endgameSpots, explainSolved, isSente } from "./study-explain";
 
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 
@@ -114,6 +116,131 @@ describe("네 곳 끝내기: 판 모양", () => {
     (_id, p) => {
       const { board } = puzzleState(p);
       expect(koFree(board, spotsOf(p).flat())).toBe(true);
+    },
+  );
+});
+
+describe("네 곳 끝내기: 단수만 보고 선수로 부르지 않는다", () => {
+  /** 2027-01-01에 뺀 문제. 두면 단수가 되는 곳을 모두 선수로 적어 해설이 틀렸다 */
+  const old = (black: string, white: string, spots: string[][]): Endgame => ({
+    id: "old",
+    kind: "endgame",
+    mode: "four",
+    target: spots[0]?.[0] as string,
+    solution: spots[0]?.[0] as string,
+    black: black.split(" "),
+    white: white.split(" "),
+    spots,
+  });
+  /** 두면 단수가 되는 곳과, 그 가운데 정말 선수인 곳 */
+  const labels = (p: Endgame) =>
+    endgameSpots(p).map((s) => ({
+      atari: [s.mine.stones > 0, s.theirs.stones > 0],
+      sente: [s.blackSente, s.whiteSente],
+    }));
+
+  it("뺀 4번 C(E3): 백이 두면 흑이 단수지만, 흑이 이으면 백도 단수가 되어 이어야 하니 후수다", () => {
+    const p = old(
+      "F9 F8 G8 G7 F6 G6 F5 G5 F4 G4 D3 F3 G3 E2 F2 E1 F1",
+      "D9 D8 E8 D7 E7 D6 E6 D5 E5 D4 E4 C3 C2 D1",
+      [["E9"], ["F7"], ["E3"], ["D2"]],
+    );
+    expect(labels(p)[2]).toEqual({
+      atari: [false, true],
+      sente: [false, false],
+    });
+  });
+
+  it("뺀 1번 A(D8): 백이 받지 않고 다른 큰 곳에 둬도 손해가 아니니 흑의 선수가 아니다", () => {
+    const p = old(
+      "C9 C8 C7 C6 D6 E6 D5 E5 D4 E4 D3 E3 D2 D1 E1",
+      "D9 F9 E8 F7 F6 G6 F5 G5 F4 G4 G3 F2 G2 G1",
+      [["D8", "D7", "E7"], ["F3"], ["E2"], ["F1"]],
+    );
+    const [a] = labels(p);
+    expect(a?.atari[0]).toBe(true);
+    expect(a?.sente[0]).toBe(false);
+  });
+
+  it("받지 않으면 4점을 더 잃고 남은 곳이 2점뿐이라고 해도, 받은 뒤 백도 이어야 하면 백의 선수가 아니다(「역끝내기냐 큰 후수냐」 7번 백 E8)", () => {
+    const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+      (x) => x.id === "endgame-compare-7",
+    ) as Endgame;
+    const at = (name: string) => pointAt(name, PUZZLE_SIZE);
+    const spot = ["E9", "E8", "E7"].map(at);
+    const { board } = puzzleState(p);
+    expect(isSente(board, spot, at("E8"), 2, 2)).toBe(false);
+  });
+});
+
+describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
+  /** 곳마다 셈하지 않아도 보이는 것과 크기 */
+  const looks = (p: Endgame) => {
+    const { board } = puzzleState(p);
+    return endgameSpots(p).map((s, i) => {
+      const x = s.move % PUZZLE_SIZE;
+      const y = Math.floor(s.move / PUZZLE_SIZE);
+      const near = neighbors(s.move, PUZZLE_SIZE);
+      const count = (stone: 0 | 1 | 2) =>
+        near.filter((n) => board[n] === stone).length;
+      const taken = (stone: 1 | 2) => {
+        const placed = tryPlace(board, s.move, stone);
+        return placed.ok ? placed.captured.length : 0;
+      };
+      const tight = (stone: 1 | 2) =>
+        Math.min(
+          9,
+          ...near
+            .filter((n) => board[n] === stone)
+            .map((n) => groupOf(board, n).liberties.length),
+        );
+      return {
+        right: s.spot.includes(solutionOf(p)),
+        크기: s.size,
+        "빈 점 수": s.spot.length,
+        "이름 차례": i,
+        줄: y,
+        칸: x,
+        "판 끝까지": Math.min(x, y, 8 - x, 8 - y),
+        가운데까지: Math.max(Math.abs(x - 4), Math.abs(y - 4)),
+        "닿은 흑 돌": count(1),
+        "닿은 백 돌": count(2),
+        "닿은 빈 점": count(0),
+        "흑이 따내는 돌": taken(1),
+        "백이 따내는 돌": taken(2),
+        "닿은 흑의 활로": tight(1),
+        "닿은 백의 활로": tight(2),
+      };
+    });
+  };
+  const all = set.map(looks);
+  type Look = (typeof all)[number][number];
+  const keys = Object.keys(all[0]?.[0] ?? {}).filter(
+    (k): k is Exclude<keyof Look, "right"> => k !== "right",
+  );
+  /** 고른 곳이 여럿이면 하나를 찍을 때의 기대값 */
+  const hits = (pick: (spots: Look[]) => Look[]) =>
+    all.reduce((n, spots) => {
+      const got = pick(spots);
+      return n + got.filter((s) => s.right).length / got.length;
+    }, 0);
+
+  it.each(keys.flatMap((k) => [[k, 1] as const, [k, -1] as const]))(
+    "「%s」가 가장 큰(1)·작은(-1) 곳을 골라서는 3분의 2를 넘게 맞히지 못한다: %i",
+    (k, sign) => {
+      const rate = hits((spots) => {
+        const top = Math.max(...spots.map((s) => s[k] * sign));
+        return spots.filter((s) => s[k] * sign === top);
+      });
+      expect(rate / all.length).toBeLessThanOrEqual(2 / 3 + 1e-9);
+    },
+  );
+
+  it.each([0, 1, 2, 3])(
+    "늘 같은 이름 자리(%i)를 골라서는 3분의 2를 넘게 맞히지 못한다",
+    (i) => {
+      const rate = hits((spots) => [spots[i] as Look]);
+      expect(rate / all.length).toBeLessThanOrEqual(2 / 3 + 1e-9);
     },
   );
 });

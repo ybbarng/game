@@ -1,5 +1,5 @@
 {
-  "source": "51220cbba812f475",
+  "source": "81897fb340ea0e97",
   "puzzles": [
     {
       "id": "endgame-bigger-1",
@@ -376,25 +376,39 @@
       }
     },
     {
-      "id": "endgame-four-1",
-      "key": "C9 C8 C7 C6 D6 E6 D5 E5 D4 E4 D3 E3 D2 D1 E1|D9 F9 E8 F7 F6 G6 F5 G5 F4 G4 G3 F2 G2 G1|D8 D7 E7|F3|E2|F1|D8 4 흑 선수, F3 2, E2 2, F1 2|D8 D7 E7 F3 E2 F1",
+      "id": "endgame-four-7",
+      "key": "E9 F9 F8 H8 J8 E7 F7 J7 E6 F6 G6 H6 J6 E5 F5 H5 F4 G4 H4 G3 G2 H2 F1 H1|C9 C8 D8 C7 A6 B6 C6 D6 D5 D4 E4 A3 B3 C3 D3 F3 B2 D2 E2 B1 E1|D9|E8|D7|F2|D9 2, E8 2, D7 2, F2 2 흑 선수 백 선수|D9 E8 D7 F2",
       "hidden": [],
       "weak": [],
       "settled": {
-        "scores": "D8 3, D7 1, E7 1, F3 1, E2 1, F1 1, 쉬기 1",
+        "scores": "F2 1, D9 -1, E8 -1, D7 -1, 쉬기 -3",
         "unproven": "",
-        "scenes": [4722]
+        "scenes": [668, 68],
+        "line": "F2 E3 D9 E8 D7",
+        "lost": []
+      },
+      "whole": {
+        "shaky": "F3 F1",
+        "open": "D9 E8 D7 E3 F2 G1",
+        "scores": "F2 1, D9 -1, E8 -1, D7 -1, G1 -1, 쉬기 -3"
       }
     },
     {
-      "id": "endgame-four-2",
-      "key": "F9 G9 E8 F8 G8 G7 F6 G6 F5 G5 E4 F4 G4 E3 F2 E1|D9 E9 C8 C7 E7 D6 E6 D5 E5 C4 D3 C2 D2 D1|D8 D7|F7|D4|E2|D8 4 흑 선수, F7 2, D4 2, E2 2 백 선수|D8 D7 F7 D4 E2",
+      "id": "endgame-four-8",
+      "key": "F9 A8 B8 C8 D8 E8 F8 G8 H8 J8 A7 G7 H7 J7 F4 G4 H4 J4 F3 H3 F2 H2 F1 G1 H1 J1|C7 D7 F7 A6 B6 C6 D6 E6 G6 H6 J6 A5 B5 C5 D5 E5 F5 G5 H5 D4 E4 D3 E3 A2 B2 C2 D2 E2 D1|B7|E7|J5|E1|B7 2, E7 2 흑 선수, J5 2, E1 2|B7 E7 J5 E1",
       "hidden": [],
       "weak": [],
       "settled": {
-        "scores": "D8 3, D7 1, F7 1, D4 1, E2 1, 쉬기 1",
+        "scores": "E7 1, B7 -1, J5 -1, E1 -1, 쉬기 -1",
         "unproven": "",
-        "scenes": [2234]
+        "scenes": [465, 49],
+        "line": "E7 F6 B7 J5 E1",
+        "lost": []
+      },
+      "whole": {
+        "shaky": "F7",
+        "open": "B7 E7 F6 J5 E1",
+        "scores": "E7 1, B7 -1, J5 -1, E1 -1, 쉬기 -1"
       }
     },
     {
@@ -409,36 +423,57 @@
       }
     },
     {
-      "id": "endgame-four-4",
-      "key": "F9 F8 G8 G7 F6 G6 F5 G5 F4 G4 D3 F3 G3 E2 F2 E1 F1|D9 D8 E8 D7 E7 D6 E6 D5 E5 D4 E4 C3 C2 D1|E9|F7|E3|D2|E9 2, F7 2, E3 5 백 선수, D2 5 흑 선수 백 선수|E9 F7 E3 D2",
+      "id": "endgame-four-9",
+      "key": "B6 B5 C5 D5 E5 A4 B4 E4 F4 B3 A2 C2 D2 B1 D1|C9 D9 G9 B8 D8 G8 A7 B7 C7 E7 G7 A6 D6 E6 F6 G6 H6 J6 F5 G5 H5 J5 C4 G4 H4 J4 E3 F3 G3 H3 J3 E2 G2 J2 F1 H1|C6|A5|D4 C3 D3|E1|C6 2, A5 2, D3 6, E1 2|C6 A5 D4 C3 D3 E1",
       "hidden": [],
       "weak": [],
       "settled": {
-        "scores": "D2 1, E9 -1, F7 -1, E3 -1, 쉬기 -1",
+        "scores": "D3 -33, D4 -35, C3 -35, C6 -37, A5 -37, E1 -37, 쉬기 -37",
         "unproven": "",
-        "scenes": [446]
+        "scenes": [3474, 131],
+        "line": "D3 C6 A5 E1 D4 쉬기 C3",
+        "lost": []
+      },
+      "whole": {
+        "shaky": "C4",
+        "open": "C6 A5 D4 C3 D3 E1",
+        "scores": "D3 -33, D4 -35, C3 -35, C6 -37, A5 -37, E1 -37, 쉬기 -37"
       }
     },
     {
-      "id": "endgame-four-5",
-      "key": "D9 E9 D8 E8 D7 E7 F7 D6 E6 C5 F5 C4 D4 C3 D3 C2 D2 C1|G9 F8 G7 G6 G5 E4 F4 E3 F3 E2 F2 E1 F1|F9|F6|D5 E5|D1|F9 2 흑 선수, F6 5 백 선수, E5 5 백 선수, D1 2|F9 F6 D5 E5 D1",
+      "id": "endgame-four-10",
+      "key": "E9 G9 H9 F8 H8 J8 F7 G7 E6 G6 F5 G5 H5 E4 F4 H4 J4 F3 H3 F2 H2 J2 F1|B9 D9 B8 C8 D8 C7 E7 C6 D6 A5 B5 D5 A4 C4 D4 B3 D3 C2 D2 E2 D1|E8|E5|E3|E1|E8 2 흑 선수 백 선수, E5 2 백 선수, E3 2, E1 2|E8 E5 E3 E1",
       "hidden": [],
       "weak": [],
       "settled": {
-        "scores": "F9 7, F6 5, D5 5, E5 5, D1 5, 쉬기 4",
+        "scores": "E8 3, E5 1, E3 -1, E1 -1, 쉬기 -1",
         "unproven": "",
-        "scenes": [1506]
+        "scenes": [1125, 62],
+        "line": "E8 D7 E5 E3 E1",
+        "lost": []
+      },
+      "whole": {
+        "shaky": "E9 E7 E6",
+        "open": "F9 E8 D7 F6 E5 E3 E1",
+        "scores": "E8 3, E5 1, F9 -1, F6 -1, E3 -1, E1 -1, 쉬기 -1"
       }
     },
     {
-      "id": "endgame-four-6",
-      "key": "F9 E8 F8 E7 F7 E6 F6 F5 G5 F4 E3 G3 G2 F1 G1|C9 D9 C8 D8 C7 D7 C6 D6 C5 E5 D4 D3 D2 E2 F2 C1 D1|E9|E4|F3|E1|E9 2, E4 5 흑 선수 백 선수, F3 5 백 선수, E1 2|E9 E4 F3 E1",
+      "id": "endgame-four-11",
+      "key": "A9 C9 F9 G9 A8 B8 C8 G8 B7 C7 D7 E7 G7 C6 E6 F6 G6 H6 J6 B5 C5 B4|A5 D5 E5 F5 H5 A4 C4 D4 G4 H4 J4 A3 B3 C3 G3 A2 B2 C2 D2 F2 H2 J2 A1 C1 E1 G1|A7 A6 B6|D6|G5|J5|A6 4, D6 2, G5 2, J5 2|A7 A6 B6 D6 G5 J5",
       "hidden": [],
       "weak": [],
       "settled": {
-        "scores": "E4 1, E9 -1, F3 -1, E1 -1, 쉬기 -1",
+        "scores": "A6 -3, A7 -5, B6 -5, D6 -5, G5 -5, J5 -5, 쉬기 -5",
         "unproven": "",
-        "scenes": [465]
+        "scenes": [2122, 60],
+        "line": "A6 D6 G5 J5",
+        "lost": []
+      },
+      "whole": {
+        "shaky": "",
+        "open": "A7 A6 B6 D6 G5 J5",
+        "scores": "A6 -3, A7 -5, B6 -5, D6 -5, G5 -5, J5 -5, 쉬기 -5"
       }
     },
     {

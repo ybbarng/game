@@ -736,3 +736,8 @@ baduk endgame-compare-9 ec9c78a476009d0a
 baduk endgame-compare-10 d5013e0d797dc781
 baduk endgame-compare-11 a17755fe2a08385a
 baduk endgame-compare-12 6239bbf027728c7c
+baduk endgame-four-7 e2555ef1cf578437
+baduk endgame-four-8 3a47ee0764f871c9
+baduk endgame-four-9 e7ef62da2899e536
+baduk endgame-four-10 45ffb34213fba618
+baduk endgame-four-11 8b7081ee9ceafe92

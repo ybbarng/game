@@ -1223,11 +1223,36 @@ function whiteSpotMove(board: Board, spot: readonly number[]): number | null {
   return move ?? null;
 }
 
+/**
+ * `mover`가 `move`에 두어 단수를 만든 것이 선수인가. 단수만으로는 모자라고 두 가지를 더 본다(2026-12-31, 단수만 보던 이름표가 틀렸다):
+ * - 상대가 받은 뒤 이번에는 `mover`의 돌이 단수라 이어야 하면, 차례가 다시 상대에게 가니 선수가 아니다
+ * - 받지 않을 때 더 잃는 점수가 남은 가장 큰 곳(`rest`점)보다 크지 않으면, 상대는 받지 않고 그곳에 둘 수 있으니 선수가 아니다
+ */
+export function isSente(
+  board: Board,
+  spot: readonly number[],
+  move: number,
+  mover: Stone,
+  rest: number,
+): boolean {
+  const [reply] = newAtari(board, move, mover).replies;
+  const one = tryPlace(board, move, mover);
+  if (reply === undefined || !one.ok) return false;
+  const enemy: Stone = mover === 1 ? 2 : 1;
+  if (newAtari(one.board, reply, enemy).stones > 0) return false;
+  // 그 곳(과 단수를 잇거나 따내는 자리) 안에서만 읽는다. 잡힌 돌 자리에 되놓는 수까지는 보지 않는다
+  const reader = endgameReader(board, spot);
+  const answered = reader.choose(one.board, enemy).score;
+  const ignored = reader.choose(one.board, mover).score;
+  return Math.abs(answered - ignored) > rest;
+}
+
 /** 끝내기 곳마다 그림 이름·흑이 둘 자리·크기·흑의 선수인지·백의 선수인지 */
 export function endgameSpots(puzzle: Endgame) {
   const { board } = puzzleState(puzzle);
   const sizes = spotSizesOf(puzzle);
   return spotsOf(puzzle).map((spot, i) => {
+    const rest = Math.max(...sizes.filter((_, j) => j !== i));
     const move = spotMoveOf(board, spot);
     const white = whiteSpotMove(board, spot);
     const mine = newAtari(board, move, 1);
@@ -1238,12 +1263,12 @@ export function endgameSpots(puzzle: Endgame) {
       spot,
       move,
       size: sizes[i] as number,
-      /** 흑이 두면 백 돌이 새로 단수가 된다(흑의 선수) */
-      blackSente: mine.stones > 0,
+      /** 흑이 두면 백이 받아야 하고, 받은 뒤 다시 흑 차례다(흑의 선수) */
+      blackSente: isSente(board, spot, move, 1, rest),
       /** 흑이 두면 새로 단수가 되는 백 돌 수와 백이 받는 자리 */
       mine,
-      /** 백이 두면 흑 돌이 새로 단수가 된다(백의 선수) */
-      whiteSente: theirs.stones > 0,
+      /** 백이 두면 흑이 받아야 하고, 받은 뒤 다시 백 차례다(백의 선수) */
+      whiteSente: white !== null && isSente(board, spot, white, 2, rest),
       theirs,
     };
   });

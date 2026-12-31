@@ -17,6 +17,11 @@ export const READ_WHOLE: readonly string[] = [
   "endgame-bigger-9",
   "endgame-sente-9",
   "endgame-sente-10",
+  "endgame-four-7",
+  "endgame-four-8",
+  "endgame-four-9",
+  "endgame-four-10",
+  "endgame-four-11",
 ];
 
 /**

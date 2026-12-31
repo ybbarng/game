@@ -77,6 +77,6 @@ describe("바둑 수 배우기 단원 짜임", () => {
     expect(unitOf("race-1")?.id).toBe("middle");
     expect(unitOf("lesson-joseki")?.id).toBe("joseki");
     expect(unitOf(BADUK_FUSEKI_SET.lines[0]?.id ?? "")?.id).toBe("fuseki");
-    expect(unitOf("endgame-four-1")?.id).toBe("endgame");
+    expect(unitOf("endgame-four-7")?.id).toBe("endgame");
   });
 });
