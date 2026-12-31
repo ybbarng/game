@@ -213,8 +213,8 @@ export class ClaimHub<View = unknown> {
    * 이것과 견주고 지운다
    */
   private readonly announced = new Map<string, ClaimMessage>();
-  /** 내가 낸 청구 아이디 → 판 번호 */
-  private readonly mine = new Map<string, number>();
+  /** 이 게임에서 내가 낸 청구 아이디. 발표가 언제 와도 내가 낸 것으로 알아본다 */
+  private readonly mine = new Set<string>();
   /** 같은 이의를 되풀이하지 않는다 */
   private readonly objected = new Set<string>();
   private readonly resolvedListeners = new Set<
@@ -600,12 +600,10 @@ export class ClaimHub<View = unknown> {
       }
     for (const [id, seen] of this.seenIds)
       if (seen < floor) this.seenIds.delete(id);
-    for (const [id, seen] of this.mine) if (seen < floor) this.mine.delete(id);
     for (const [id, copy] of this.announced)
       if (copy.seen < floor) this.announced.delete(id);
     // 아직 발표되지 않은 받은 청구는 이의 유예가 끝날 때 지워진다(이의 판단에 필요하다).
     trim(this.seenIds, MAX_REMEMBERED);
-    trim(this.mine, MAX_REMEMBERED);
     trim(this.announced, MAX_REMEMBERED);
     trim(this.objected, MAX_REMEMBERED);
     while (this.received.size > MAX_REMEMBERED) {
@@ -618,14 +616,9 @@ export class ClaimHub<View = unknown> {
     }
   }
 
-  /** 기억하고 있는 청구 수(시험이 정리되는지 본다) */
+  /** 받아서 기억하고 있는 청구 수(시험이 정리되는지 본다) */
   memorySize(): number {
-    return (
-      this.seenIds.size +
-      this.received.size +
-      this.announced.size +
-      this.mine.size
-    );
+    return this.seenIds.size + this.received.size + this.announced.size;
   }
 
   /** 내 기기가 마지막으로 본 판 번호 */
@@ -662,7 +655,7 @@ export class ClaimHub<View = unknown> {
       this.options.spec.isBody(b),
     );
     if (!parsed) return null;
-    this.mine.set(parsed.claimId, parsed.seen);
+    this.mine.add(parsed.claimId);
     this.options.transport.send(parsed, undefined, (peer) => {
       if (this.options.seatOfPeer(peer) === 0) this.unsent(parsed.claimId);
     });
