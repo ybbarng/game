@@ -19,6 +19,8 @@ import {
   everyPixel,
   kelvinSplits,
   renderedLinesAll,
+  SIGN_WIDTHS,
+  signSplits,
   widenText,
 } from "./word-wrap";
 
@@ -932,6 +934,7 @@ test(
       page
         .getByRole("button", { name, exact: typeof name === "string" })
         .dispatchEvent("click");
+    let signsChecked = 0;
     for (const [lesson, titles, answer, shot, ships] of strategy) {
       await turnTo(lesson);
       // 설명 둘: 문단마다 낱말 경계에서만 줄이 바뀐다
@@ -965,6 +968,13 @@ test(
         .last()
         .click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
+      // 풀이의 셈식(「✦520 − ✦300 = ✦220」)도 좁은 칸에서 기호가 줄 끝에 남지 않는다
+      const signs = await signSplits(
+        page.locator("main [data-live-box]").filter({ hasText: "정답이에요!" }),
+        SIGN_WIDTHS,
+      );
+      expect(signs.split, `${shot} 줄 끝에 남은 셈 기호`).toEqual([]);
+      signsChecked += signs.checked;
       await atBothWidths(async (width) => {
         expect(await noOverflow(page), `${width}px`).toBe(false);
         await page.screenshot({
@@ -974,5 +984,6 @@ test(
       });
       await turnTo("단원 나가기");
     }
+    expect(signsChecked).toBeGreaterThan(0);
   },
 );
