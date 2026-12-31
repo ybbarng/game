@@ -90,7 +90,7 @@ describe("곳이 넷이면", () => {
     );
     expect(sameBase(e.scores, firstValues(counts))).toBe(1);
     expect(e.best).toEqual([spots[label(FOUR_NOTE.best)]?.at]);
-    // 글의 「점수 차가 n점 커요」
+    // 글의 「흑이 n점 이득이에요」
     expect(
       (e.scores[label(FOUR_NOTE.best)] as number) -
         (e.scores[label(FOUR_NOTE.rev)] as number),

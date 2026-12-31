@@ -7,6 +7,7 @@
  * study-explain.test.ts가 묶음 안에서 같은 문장이 되풀이되지 않는지, 뒤 문제가 첫 문제의 개념 문장을 다시 쓰지 않는지 본다.
  */
 import {
+  areaOwners,
   areaScore,
   type Board,
   captureMoves,
@@ -22,7 +23,7 @@ import {
   xyOf,
 } from "@game/baduk-engine";
 
-import { copula, na, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, na, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { firstValues } from "./endgame-count";
 import {
   BADUK_PUZZLE_SETS,
@@ -1354,12 +1355,8 @@ export function fourReverseStory(puzzle: Endgame) {
   };
 }
 
-/** 한 곳에 `first`가 먼저 두어 두 편이 그 곳을 끝까지 가장 좋게 둘 때 잡히는 상대 돌 */
-function takenBy(
-  board: Board,
-  spot: readonly number[],
-  first: Stone,
-): number[] {
+/** 한 곳에 `first`가 먼저 두어 두 편이 그 곳을 끝까지 가장 좋게 둔 판 */
+function spotEnd(board: Board, spot: readonly number[], first: Stone): Board {
   const reader = endgameReader(board, spot);
   let now = board;
   let turn = first;
@@ -1370,7 +1367,113 @@ function takenBy(
     if (placed?.ok) now = placed.board;
     passes = placed?.ok ? 0 : passes + 1;
   }
-  return board.flatMap((c, p) => (c && c !== first && now[p] !== c ? [p] : []));
+  return now;
+}
+
+/** 그때 잡히는 상대 돌 */
+function takenBy(
+  board: Board,
+  spot: readonly number[],
+  first: Stone,
+): number[] {
+  const end = spotEnd(board, spot, first);
+  return board.flatMap((c, p) => (c && c !== first && end[p] !== c ? [p] : []));
+}
+
+/** 누가 먼저 두느냐에 따라 주인이 바뀌는 점. 한 점마다 점수 차가 2점 달라진다 */
+export function turnedPoints(board: Board, spot: readonly number[]): number[] {
+  const [mine, theirs] = ([1, 2] as const).map((first) =>
+    areaOwners(spotEnd(board, spot, first)),
+  );
+  return board.flatMap((_, p) => (mine?.[p] !== theirs?.[p] ? [p] : []));
+}
+
+/** 흑이 먼저 두면 잡거나 살리는 돌. 돌이 걸리지 않은 곳이면 null */
+export function stakeOf(
+  board: Board,
+  spot: readonly number[],
+): { kind: "잡는다" | "산다"; stones: number[] } | null {
+  const catches = takenBy(board, spot, 1);
+  if (catches.length > 0) return { kind: "잡는다", stones: catches };
+  const saves = takenBy(board, spot, 2);
+  return saves.length > 0 ? { kind: "산다", stones: saves } : null;
+}
+
+/**
+ * 백이 두면 흑 돌이 단수가 되는데도 백의 선수가 아닌 자리와 그 까닭. 그런 자리가 없으면 null.
+ * - 이어 살아도 백이 다시 둬야 한다: `reply`에 받은 뒤 백이 `again`에 둔다. 그때 단수인 백 돌이 `danger`(없을 수도 있다)
+ * - 이어도 다시 단수라 살리지 못한다: `reply`에 이어도 소용없어 흑이 받지 않는다
+ */
+export function falseSente(
+  board: Board,
+  spot: readonly number[],
+): {
+  move: number;
+  stones: number[];
+  reply: number;
+  again: { at: number; danger: number[] } | null;
+} | null {
+  /** `by`가 `at`에 둔 판. 둘 수 없으면 null */
+  const after = (from: Board, at: number, by: Stone) => {
+    const placed = tryPlace(from, at, by);
+    return placed.ok ? placed.board : null;
+  };
+  /** `from`에서는 아니었는데 `to`에서 단수인 `side` 무리들 */
+  const inAtari = (from: Board, to: Board, side: Stone) => {
+    const seen = new Set<number>();
+    return to.flatMap((c, p) => {
+      if (c !== side || seen.has(p)) return [];
+      const group = groupOf(to, p);
+      for (const q of group.stones) seen.add(q);
+      const known = from[p] === side && groupOf(from, p).liberties.length === 1;
+      return group.liberties.length === 1 && !known ? [group] : [];
+    });
+  };
+  let hopeless: ReturnType<typeof falseSente> = null;
+  for (const move of spot) {
+    const one = after(board, move, 2);
+    const group = one && inAtari(board, one, 1)[0];
+    if (!one || !group) continue;
+    const reply = group.liberties[0] as number;
+    const stones = [...group.stones].sort((a, b) => a - b);
+    const two = after(one, reply, 1);
+    if (!two) continue;
+    if (groupOf(two, reply).liberties.length === 1) {
+      hopeless ??= { move, stones, reply, again: null };
+      continue;
+    }
+    const again = endgameReader(two, spot).choose(two, 2, false).best[0];
+    if (again === null || again === undefined) continue;
+    const danger = inAtari(one, two, 2).flatMap((g) => [...g.stones]);
+    return {
+      move,
+      stones,
+      reply,
+      again: { at: again, danger: danger.sort((a, b) => a - b) },
+    };
+  }
+  return hopeless;
+}
+
+/** 단수가 되는데도 백의 선수가 아닌 까닭 한 줄(「역끝내기냐 큰 후수냐」 해설과 단원이 함께 쓴다) */
+export function falseSenteText(
+  label: string,
+  f: NonNullable<ReturnType<typeof falseSente>>,
+): string {
+  const names = (ps: readonly number[]) => ps.map(named).join("·");
+  const start = `${label}에서 백이 ${named(f.move)}에 두면 흑 ${subj(names(f.stones))} 단수예요.`;
+  if (!f.again)
+    return `${start} 하지만 흑이 ${named(f.reply)}에 이어도 다시 단수라 살릴 수 없으니, 받지 않고 다른 곳에 둬요. 백의 선수가 아니에요.`;
+  const { at, danger } = f.again;
+  return danger.length > 0
+    ? `${start} 하지만 흑이 ${named(f.reply)}에 받으면 이번에는 백 ${subj(names(danger))} 단수라 백도 ${named(at)}에 이어야 해요. 다시 흑 차례가 되니 백의 선수가 아니에요.`
+    : `${start} 하지만 흑이 ${named(f.reply)}에 받은 뒤 백이 ${named(at)}에 한 번 더 둬야 ${obj(label)} 마무리해요. 다시 흑 차례가 되니 백의 선수가 아니에요.`;
+}
+
+/** 「E9·D8·E8·D7 네 점이라 8점」 */
+export function sizeWhy(board: Board, spot: readonly number[]): string {
+  const turned = turnedPoints(board, spot);
+  return `${turned.map(named).join("·")} ${ra(points(turned.length))} ${2 * turned.length}점`;
 }
 
 function fourReverseLines(puzzle: Endgame): string[] {
@@ -1379,13 +1482,14 @@ function fourReverseLines(puzzle: Endgame): string[] {
   // 가장 큰 후수는 한 편의 돌이 걸린 곳이다. 백 돌이 걸렸으면 흑이 먼저 두어 잡고, 흑 돌이 걸렸으면 흑이 먼저 두어 살린다
   // (four-reverse.test.ts가 두 편이 먼저 둔 끝 판을 모두 본다)
   const { board } = puzzleState(puzzle);
-  const catches = takenBy(board, big.spot, 1);
-  const saves = catches.length > 0 ? [] : takenBy(board, big.spot, 2);
-  const count = points(catches.length || saves.length);
+  const held = stakeOf(board, big.spot);
+  if (!held) throw new Error(`${puzzle.id}: 가장 큰 후수에 걸린 돌이 없다`);
+  const count = points(held.stones.length);
+  const stones = held.stones.map(named).join("·");
   const stake =
-    catches.length > 0
-      ? `흑이 먼저 두면 백 ${catches.map(named).join("·")} ${obj(count)} 잡고, 백이 먼저 두면 그 ${subj(count)} 살아서`
-      : `흑이 먼저 두면 흑 ${saves.map(named).join("·")} ${subj(count)} 살고, 백이 먼저 두면 그 ${subj(count)} 잡혀서`;
+    held.kind === "잡는다"
+      ? `흑이 먼저 두면 백 ${stones} ${obj(count)} 잡고, 백이 먼저 두면 그 ${subj(count)} 살아서`
+      : `흑이 먼저 두면 흑 ${stones} ${subj(count)} 살고, 백이 먼저 두면 그 ${subj(count)} 잡혀서`;
   const reply = rev.theirs.replies.map(named).join("·");
   // 둘째와 셋째 후수의 크기가 같으면 어느 쪽이 둘째인지 가르지 않는다
   const same = second.size === third.size;
@@ -1541,29 +1645,26 @@ function readCompare(puzzle: Endgame) {
 /** 곳 이름 둘을 그림 차례로 「A·C」 */
 const both = (labels: string[]) => [...labels].sort().join("·");
 
-/** 틀린 첫 수 `move` 뒤에 보이는 두 순서의 셈. 작은 후수부터 두었으면 그 합도 */
+/**
+ * 틀린 첫 수 `move` 뒤에 보이는 두 순서의 셈. 작은 후수부터 두었으면 그 합도. 어느 쪽이 큰지는 말하지 않아 스스로 견주게 한다.
+ * 합은 곳마다 글자가 적힌 점에 둘 때의 것이다. 같은 곳의 다른 점에 두면 더 손해다
+ */
 export function compareSums(puzzle: Endgame, move: number): string {
-  const { rev, big, small, revSum, bigSum, smallSum, gap, revWins } =
-    compareStory(puzzle);
-  const [better, worse] = revWins ? [rev, big] : [big, rev];
-  const third = small.spot.includes(move);
-  const told = [
+  const { rev, big, small, revSum, bigSum, smallSum } = compareStory(puzzle);
+  return [
+    "글자가 적힌 점에 둘 때로 세 봐요.",
     `역끝내기 ${rev.label}부터 막으면 흑이 ${rev.label}·${small.label}에 먼저 둬 ${rev.size} + ${small.size} = ${revSum}점이에요.`,
-    `큰 후수 ${big.label}부터 두면 백이 ${rev.label}에 선수로 두고 ${small.label}에도 둬, 흑은 ${big.label}만 ${bigSum}점이에요.`,
-    ...(third
+    `큰 후수 ${big.label}부터 두면 백이 ${rev.label}에 선수로 두고 ${small.label}에도 둬, 흑은 ${big.label}에만 먼저 둬 ${bigSum}점이에요.`,
+    ...(small.spot.includes(move)
       ? [
-          `${big.size === small.size ? "남은" : "작은"} 후수 ${small.label}부터 두면 흑은 ${small.label}만 ${smallSum}점이에요.`,
+          `${big.size === small.size ? "남은" : "작은"} 후수 ${small.label}부터 두면 흑은 ${small.label}에만 먼저 둬 ${smallSum}점이에요.`,
         ]
       : []),
-    third
-      ? `${better.label}부터가 ${small.label}부터보다 ${Math.max(revSum, bigSum) - smallSum}점 나아요.`
-      : `${better.label}부터가 ${worse.label}부터보다 ${gap}점 나아요.`,
-  ];
-  return told.join(" ");
+  ].join(" ");
 }
 
-/** 정답부터 두 편이 끝까지 가장 좋게 둔 수순과 끝난 판의 점수 */
-function compareLine(puzzle: Endgame): string {
+/** 정답부터 두 편이 끝까지 가장 좋게 둔 판의 점수 */
+function compareEnd(puzzle: Endgame): { black: number; white: number } {
   const { line } = puzzle;
   if (!line) throw new Error(`${puzzle.id}: 수순이 없다`);
   let { board } = puzzleState(puzzle);
@@ -1577,37 +1678,56 @@ function compareLine(puzzle: Endgame): string {
     if (!placed.ok) throw new Error(`${puzzle.id}: ${at}에 둘 수 없다`);
     board = placed.board;
   });
-  const { black, white } = areaScore(board);
-  const moves = line.map((at, i) => `${i % 2 === 0 ? "흑" : "백"} ${at}`);
-  return `두 편이 끝까지 가장 좋게 두면 ${moves.join(", ")} 차례예요. 흑 ${black}점, 백 ${white}점으로 끝나요.`;
+  return areaScore(board);
 }
 
+/** 「A나 B」 */
+const either = (labels: string[]) => {
+  const [a, ...rest] = [...labels].sort();
+  return [...(a ? [rest.length > 0 ? na(a) : a] : []), ...rest].join(" ");
+};
+
 function compareLines(puzzle: Endgame): string[] {
+  const { board } = puzzleState(puzzle);
   const c = compareStory(puzzle);
   const { rev, big, small, revSum, bigSum, smallSum } = c;
   const reply = rev.theirs.replies.map(named).join("·");
-  const same =
-    big.size === small.size
-      ? ` ${topic(both([big.label, small.label]))} 크기가 같아 어느 쪽을 큰 후수로 봐도 셈은 같아요.`
-      : "";
-  const best = c.revWins ? rev : big;
-  const top = Math.max(revSum, bigSum);
-  const second = top - Math.min(revSum, bigSum);
-  const third = top - smallSum;
-  const other = c.revWins ? big.label : rev.label;
-  const shorter = (label: string, n: number) =>
-    `${label}부터 두면 ${top - n}점이라 흑이 ${n}점 손해예요.`;
-  const others =
-    second === third
-      ? shorter(both([other, small.label]), second)
-      : `${shorter(other, second)} ${shorter(small.label, third)}`;
+  const same = big.size === small.size;
   const spots = [rev, big, small].sort((a, b) => (a.label < b.label ? -1 : 1));
+  const held = stakeOf(board, big.spot);
+  if (!held) throw new Error(`${puzzle.id}: 큰 후수에 걸린 돌이 없다`);
+  const stones = held.stones.map(named).join("·");
+  // 정답이 아닌 곳부터 두면 합이 모자라는 만큼 점수 차가 준다. 모자라는 점수가 같은 곳은 묶어 말한다
+  const top = Math.max(revSum, bigSum);
+  const rest = [
+    { label: c.revWins ? big.label : rev.label, sum: Math.min(revSum, bigSum) },
+    { label: small.label, sum: smallSum },
+  ];
+  const end = compareEnd(puzzle);
+  const lead = end.black - end.white;
+  const result = (n: number) =>
+    n > 0 ? `${n}점${lead > n ? "만" : ""} 앞서요` : `${-n}점 져요`;
+  const others = [...new Set(rest.map((r) => r.sum))]
+    .sort((a, b) => b - a)
+    .map((sum) => {
+      const labels = rest.filter((r) => r.sum === sum).map((r) => r.label);
+      return `${either(labels)}부터 두면 ${result(lead - (top - sum))}.`;
+    });
   return [
-    `${copula(spots.map((x) => `${spotName(x)} ${x.size}점 ${x === rev ? "백의 선수 자리" : "후수"}`).join(", "))}. 백이 ${rev.label}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어야 해요. 흑이 먼저 막으면 역끝내기예요.${same}`,
-    `${spotName(rev)}부터 막으면 백이 ${spotName(big)}에 두니, 흑은 ${wa(rev.label)} ${small.label}에 먼저 둬요. 합은 ${rev.size} + ${small.size} = ${revSum}점이에요.`,
-    `큰 후수 ${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${small.label}에도 두니, 흑은 ${big.label}에만 먼저 둬요. ${bigSum}점이에요.`,
-    `${top}점이 더 커서 ${spotName(best)}부터 ${best === rev ? "막았어요" : "뒀어요"}. ${others}`,
-    compareLine(puzzle),
+    `누가 먼저 두느냐에 따라 주인이 바뀌는 점은 하나가 2점이에요. ${copula(spots.map((x) => `${topic(spotName(x))} ${sizeWhy(board, x.spot)}`).join(", "))}.`,
+    held.kind === "잡는다"
+      ? `${big.label}에 흑이 먼저 두면 백 ${obj(stones)} 잡고, 백이 먼저 두면 그 돌이 살아요.`
+      : `${big.label}에 흑이 먼저 두면 흑 ${subj(stones)} 살고, 백이 먼저 두면 그 돌이 잡혀요.`,
+    `${topic(rev.label)} 백의 선수 자리예요. 백이 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어야 해요. 흑이 먼저 막으면 역끝내기예요.`,
+    ...spots.flatMap((x) => {
+      const why = x === rev ? null : falseSente(board, x.spot);
+      return why ? [falseSenteText(x.label, why)] : [];
+    }),
+    `${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${wa(rev.label)} ${small.label}에 먼저 둬요. ${rev.size} + ${small.size} = ${revSum}점이에요.`,
+    same
+      ? `${either([spotName(big), spotName(small)])}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 남은 후수에도 두니, 흑은 한 곳에만 먼저 둬요. 어느 쪽이든 ${bigSum}점이에요.`
+      : `${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${small.label}에도 두니, 흑은 ${big.label}에만 먼저 둬요. ${bigSum}점이에요.`,
+    `${top}점이 더 커서 ${c.revWins ? `${spotName(rev)}부터 막았어요` : `${spotName(big)}부터 뒀어요`}. 끝까지 두면 흑 ${end.black}점, 백 ${end.white}점으로 흑이 ${lead > 0 ? `${lead}점 앞서요` : `${-lead}점 져요`}. ${others.join(" ")}`,
   ];
 }
 

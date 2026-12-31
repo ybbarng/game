@@ -32,33 +32,26 @@ describe("역끝내기냐 큰 후수냐: 화면 판정", () => {
   );
 
   it.each(rows)(
-    "%s: 어디에 두어 틀려도 두 순서의 합과 차이가 안내에 나오고, 정답 곳의 다른 자리면 곳은 맞다고도 알린다",
+    "%s: 어디에 두어 틀려도 글자가 적힌 점에 둘 때의 두 순서 합이 안내에 나오고 어느 쪽이 나은지는 말하지 않으며, 정답 곳의 다른 자리면 곳은 맞다고도 알린다",
     (_id, p) => {
-      const { rev, big, small, revSum, bigSum, smallSum, gap } =
-        compareStory(p);
+      const { rev, big, small, revSum, bigSum, smallSum } = compareStory(p);
       const answer = solutionOf(p);
-      const [better, worse] = rev.spot.includes(answer)
-        ? [rev, big]
-        : [big, rev];
       for (const spot of spotsOf(p))
         for (const at of spot) {
           if (at === answer) continue;
           const told = endgameWrong(p, at);
+          expect(told?.hint).toContain("글자가 적힌 점에 둘 때로 세 봐요.");
           expect(told?.hint).toContain(`= ${revSum}점`);
-          expect(told?.hint).toContain(`${big.label}만 ${bigSum}점`);
-          // 작은 후수에 두었으면 두 순서의 차이가 아니라, 그 수가 정답보다 못한 만큼을 말한다
-          const third = small.spot.includes(at);
-          const top = Math.max(revSum, bigSum);
           expect(told?.hint).toContain(
-            third
-              ? `${better.label}부터가 ${small.label}부터보다 ${top - smallSum}점 나아요.`
-              : `${better.label}부터가 ${worse.label}부터보다 ${gap}점 나아요.`,
+            `${big.label}에만 먼저 둬 ${bigSum}점이에요.`,
           );
+          expect(told?.hint).not.toMatch(/나아요|이득|손해|커요|커서/);
+          // 작은 후수에 두었으면 그 순서의 합도 보인다
           expect(
             told?.hint.includes(
-              `후수 ${small.label}부터 두면 흑은 ${small.label}만 ${smallSum}점`,
+              `후수 ${small.label}부터 두면 흑은 ${small.label}에만 먼저 둬 ${smallSum}점`,
             ),
-          ).toBe(third);
+          ).toBe(small.spot.includes(at));
           expect(told?.text !== undefined).toBe(spot.includes(answer));
         }
       expect(rev.size + small.size).toBe(revSum);
@@ -66,18 +59,17 @@ describe("역끝내기냐 큰 후수냐: 화면 판정", () => {
   );
 
   it.each(rows)(
-    "%s: 푼 뒤 해설에 두 순서의 합과, 다른 곳부터 둘 때 잃는 점수, 끝까지 둔 수순이 나온다",
+    "%s: 푼 뒤 해설에 두 순서의 합과, 큰 쪽이 정답이라는 말이 나온다",
     (_id, p) => {
-      const { revSum, bigSum, gap } = compareStory(p);
+      const { rev, big, revSum, bigSum, revWins } = compareStory(p);
       const { board } = puzzleState(p);
       const text = explainSolved(p, board, solutionOf(p), 1).join("\n");
       expect(text).toContain(`= ${revSum}점이에요.`);
       expect(text).toContain(`${bigSum}점이에요.`);
-      expect(text).toContain(`점이라 흑이 ${gap}점 손해예요.`);
       expect(text).toContain(
-        (p.line ?? [])
-          .map((at, i) => `${i % 2 === 0 ? "흑" : "백"} ${at}`)
-          .join(", "),
+        revWins
+          ? `${revSum}점이 더 커서 ${rev.label}(${p.solution})부터 막았어요.`
+          : `${bigSum}점이 더 커서 ${big.label}(${p.solution})부터 뒀어요.`,
       );
     },
   );

@@ -43,10 +43,14 @@ import {
 import {
   compareStory,
   endgameSpots,
+  falseSente,
+  falseSenteText,
   placeName,
   playLine,
   raceTallyWords,
   SPOT_LABELS,
+  stakeOf,
+  turnedPoints,
 } from "./study-explain";
 import type { BadukLesson, BadukScene } from "./tutorial";
 
@@ -329,6 +333,40 @@ const CMP = COMPARE_STORY;
 const CMP_SUM = CMP.rev.size + CMP.small.size;
 /** 역끝내기냐 큰 후수냐 그림의 후수 두 곳 이름(「A·C」) */
 const CMP_GOTES = [CMP.big.label, CMP.small.label].sort().join("·");
+/** 그 그림의 곳마다 이름, 걸린 돌, 누가 먼저 두느냐에 따라 주인이 바뀌는 점(study-lessons.test.ts가 끝난 판을 견준다) */
+const CMP_SIZES = (() => {
+  const { board } = puzzleState(ENDGAME_COMPARE_PUZZLE);
+  const { rev, big, small } = compareStory(ENDGAME_COMPARE_PUZZLE);
+  const names = (ps: readonly number[]) =>
+    ps.map((q) => pointName(q, PUZZLE_SIZE)).join("·");
+  const read = (s: typeof rev) => {
+    const turned = turnedPoints(board, s.spot);
+    const held = stakeOf(board, s.spot);
+    const stones = held && names(held.stones);
+    return {
+      name: `${s.label}(${names([s.move])})`,
+      count: turned.length,
+      turned: names(turned),
+      stake:
+        stones === null
+          ? ""
+          : held?.kind === "잡는다"
+            ? `백 ${obj(stones)} 잡아요`
+            : `흑 ${subj(stones)} 살아요`,
+    };
+  };
+  return { rev: read(rev), big: read(big), small: read(small) };
+})();
+/** 그 그림의 후수 두 곳에서, 백이 두면 흑 돌이 단수가 되는데도 백의 선수가 아닌 까닭 */
+const CMP_FALSE_SENTE = (() => {
+  const { board } = puzzleState(ENDGAME_COMPARE_PUZZLE);
+  const { big, small } = compareStory(ENDGAME_COMPARE_PUZZLE);
+  return [big, small].map((s) => {
+    const why = falseSente(board, s.spot);
+    if (!why) throw new Error(`${s.label}: 단수가 되는 자리가 없다`);
+    return falseSenteText(s.label, why);
+  });
+})();
 /** 그 그림의 세 곳 이름(「A·B·C」) */
 const CMP_ALL = [CMP.rev.label, CMP.big.label, CMP.small.label]
   .sort()
@@ -1083,11 +1121,39 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       },
       {
         kind: "explain",
+        title: "주인이 바뀌는 점 세기",
+        body: [
+          `앞의 역끝내기 그림은 세 곳 크기가 같았어요. 이번 그림에는 크기가 다른 곳이 있어요. 끝내기가 ${SPOT_LABELS.slice(0, 3).join("·")} 세 곳 남았고, 흑 차례예요.`,
+          "돌이 여럿 걸린 곳은 주인이 바뀌는 점을 세면 빨라요. 한 점의 주인이 백에서 흑으로 바뀌면 흑이 1점 늘고 백이 1점 줄어, 점수 차가 2점 달라져요. 누가 먼저 두느냐에 따라 주인이 바뀌는 점을 세고 두 배를 하면 그곳의 크기예요.",
+          ...[CMP_SIZES.big, CMP_SIZES.small].map(
+            (s) =>
+              `${topic(s.name)} 흑이 먼저 두면 ${s.stake}. ${s.turned} ${COUNT[s.count]} 점이 모두 흑 것이 되고, 백이 먼저 두면 모두 백 것이 돼요. ${s.count} × 2 = ${s.count * 2}점짜리예요.`,
+          ),
+          `${topic(CMP_SIZES.rev.name)} 백이 먼저 두면 흑이 ${CMP.reply}에 이어 받아요. 이어도 ${topic(CMP.reply)} 그대로 흑 것이라, 주인이 바뀌는 점은 ${CMP_SIZES.rev.turned} 하나예요. ${CMP_SIZES.rev.count} × 2 = ${CMP_SIZES.rev.count * 2}점짜리예요.`,
+        ],
+        scene: sceneOf(
+          ENDGAME_COMPARE_PUZZLE,
+          endgameMarks(ENDGAME_COMPARE_PUZZLE),
+        ),
+      },
+      {
+        kind: "explain",
+        title: "단수여도 백의 선수가 아닌 곳",
+        body: [
+          `같은 그림에서 ${topic(CMP.rev.label)} 백의 선수 자리예요. 백이 두면 흑 ${COUNT[CMP.stones]} 점이 단수가 되고, 흑이 ${CMP.reply}에 이으면 백이 ${CMP.rev.label}에 더 둘 것이 없어 다시 백 차례예요. 흑이 먼저 막으면 역끝내기예요.`,
+          ...CMP_FALSE_SENTE,
+          "그래서 단수가 되는지만 보지 말고 그다음까지 봐요. 흑이 이어서 살 수 있고, 그 뒤 백이 그곳에 다시 두지 않아도 될 때 백의 선수 자리예요.",
+        ],
+        scene: sceneOf(
+          ENDGAME_COMPARE_PUZZLE,
+          endgameMarks(ENDGAME_COMPARE_PUZZLE),
+        ),
+      },
+      {
+        kind: "explain",
         title: "역끝내기냐 큰 후수냐",
         body: [
-          `앞의 역끝내기 그림은 세 곳 크기가 같았어요. 이번 그림은 크기가 서로 달라요. 끝내기가 ${SPOT_LABELS.slice(0, 3).join("·")} 세 곳 남았고, 흑 차례예요.`,
-          `${topic(`${CMP.rev.label}(${CMP.rev.move})`)} 백의 선수 자리예요. 백이 두면 흑 ${COUNT[CMP.stones]} 점이 단수가 되어 흑이 ${CMP.reply}에 이어 받아야 해요. ${topic(CMP.reply)} 흑 집이라, 이어도 흑 집 한 칸이 흑 돌로 바뀔 뿐 흑 점수는 그대로예요. 흑이 먼저 막으면 역끝내기예요.`,
-          `세어 보면 ${topic(CMP.rev.label)} ${CMP.rev.size}점짜리, ${topic(CMP.big.label)} ${CMP.big.size}점짜리, ${topic(CMP.small.label)} ${CMP.small.size}점짜리예요. 역끝내기 ${subj(CMP.rev.label)} ${CMP.small.size > CMP.rev.size ? CMP_GOTES : CMP.big.label}보다 작아요.${CMP.big.size === CMP.small.size ? ` ${topic(CMP_GOTES)} 크기가 같아 어느 쪽을 큰 후수로 봐도 셈은 같아요. 여기서는 ${obj(CMP.big.label)} 큰 후수로 볼게요.` : ""}`,
+          `같은 그림에서 어디부터 둘지 정해 봐요. ${topic(CMP.rev.label)} ${CMP.rev.size}점짜리 백의 선수 자리이고, ${topic(CMP_GOTES)} ${CMP.big.size}점짜리 후수예요. ${topic(CMP_GOTES)} 크기가 같아 어느 쪽을 큰 후수로 봐도 셈은 같아요. 여기서는 ${obj(CMP.big.label)} 큰 후수로 볼게요.`,
           `${CMP.rev.label}부터 막으면 그 뒤 백이 ${CMP_GOTES} 가운데 ${CMP.big.label}에 먼저 두고, ${CMP.small.label}에는 흑이 먼저 둬요.`,
           `${CMP.big.label}부터 두면 그 뒤 ${[CMP.rev.label, CMP.small.label].sort().join("·")}에 모두 백이 먼저 둬요. 백이 ${CMP.rev.label}에 두면 흑이 ${CMP.reply}에 받아야 해서, 차례가 다시 백에게 가거든요. 흑은 ${CMP.big.label}에 먼저 두는 대신 ${wa(CMP.rev.label)} 남은 ${obj(CMP.small.label)} 백에게 내줘요.`,
           `끝내기 한 곳은 흑이 먼저 두느냐 백이 먼저 두느냐에 따라 점수 차가 그곳 크기만큼 달라져요. ${CMP.rev.label}부터 두면 흑이 ${[CMP.rev.label, CMP.small.label].sort().join("·")}에 먼저 두고, ${CMP.big.label}부터 두면 흑이 ${CMP.big.label}에만 먼저 둬요. 그래서 ${CMP.rev.size} + ${CMP.small.size} = ${CMP_SUM}점과 ${CMP.big.size}점을 견줘요.`,
@@ -1104,7 +1170,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         body: [
           `같은 그림을 다시 봐요. ${topic(CMP.rev.label)} 백의 선수 자리로 ${CMP.rev.size}점짜리, ${topic(CMP_GOTES)} ${CMP.big.size}점짜리 후수예요. 후수 둘의 크기가 같아요.`,
           `${obj(CMP.rev.label)} 그냥 ${CMP.rev.size}점짜리 후수로 치고 세면, ${CMP_ALL} 어느 곳부터 두어도 흑이 먼저 두는 곳의 크기 합이 ${CMP_NAIVE_SUM}점으로 같아요. 어느 곳부터 둬도 괜찮다고 잘못 보게 되죠.`,
-          `백의 선수 자리로 제대로 세면, ${CMP.rev.label}부터 막을 때 흑이 먼저 두는 곳은 ${ro(CMP_REV_SIDE)} ${CMP_SUM}점이고 ${CMP.big.label}부터 두면 ${ro(CMP.big.label)} ${CMP.big.size}점이에요. 그래서 ${CMP.rev.label}부터 막아야 점수 차가 ${CMP.gap}점 커요.`,
+          `백의 선수 자리로 제대로 세면, ${CMP.rev.label}부터 막을 때 흑이 먼저 두는 곳은 ${ro(CMP_REV_SIDE)} ${CMP_SUM}점이고 ${CMP.big.label}부터 두면 ${ro(CMP.big.label)} ${CMP.big.size}점이에요. 그래서 ${CMP.rev.label}부터 막아야 흑이 ${CMP.gap}점 이득이에요.`,
           "후수 둘의 크기가 같을 때 백의 선수 자리를 후수로 잘못 세면 이 차이가 보이지 않아요. 그래서 곳마다 선수인지부터 봐야 해요.",
         ],
         scene: sceneOf(
@@ -1120,7 +1186,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           "끝내기 한 곳은 누가 먼저 두느냐에 따라 점수 차가 그곳 크기만큼 달라져요. 모든 곳의 크기를 더한 값은 정해져 있어서, 흑이 먼저 두는 곳이 크면 그만큼 백이 먼저 두는 곳은 작아요. 그래서 두는 순서마다 흑이 먼저 두는 곳의 크기만 더해 견줘요.",
           `${FOUR_NOTE.rev}부터 막으면 ${afterText(FOUR_NOTE.revFirst)} 흑이 먼저 두는 곳은 ${ro(FOUR_NOTE.revFirst.black.join("·"))} ${FOUR_NOTE.revFirst.blackSum}점이에요.`,
           `${FOUR_NOTE.best}부터 두면 ${afterText(FOUR_NOTE.bestFirst)} 흑이 먼저 두는 곳은 ${ro(FOUR_NOTE.bestFirst.black.join("·"))} ${FOUR_NOTE.bestFirst.blackSum}점이에요.`,
-          `${FOUR_NOTE.bestFirst.blackSum}점이 ${FOUR_NOTE.revFirst.blackSum}점보다 커서 ${FOUR_NOTE.best}부터 둬요. ${FOUR_NOTE.rev}부터 막을 때보다 점수 차가 ${FOUR_NOTE.gap}점 커요.`,
+          `${FOUR_NOTE.bestFirst.blackSum}점이 ${FOUR_NOTE.revFirst.blackSum}점보다 커서 ${FOUR_NOTE.best}부터 둬요. ${FOUR_NOTE.rev}부터 막을 때보다 흑이 ${FOUR_NOTE.gap}점 이득이에요.`,
           "곳이 넷이면 견주는 것이 세 곳일 때와 달라요. 백의 선수 자리부터 막으면 흑은 그 자리와 둘째로 큰 후수에 먼저 두고, 가장 큰 후수부터 두면 흑은 가장 큰 후수와 셋째로 큰 후수에 먼저 둬요.",
           `${obj(FOUR_NOTE.rev)} 백의 선수 자리가 아니라 그냥 ${FOUR_REV_SIZE}점짜리 후수로 쳐도, 가장 큰 ${FOUR_NOTE.naive}부터 두니 첫 수는 같아요. 끝내기가 네 곳 남은 판에서는 이렇게 백의 선수 자리를 후수처럼 세도 첫 수가 바뀌지 않는 경우가 많아요. 하지만 후수처럼 세면 첫 수가 하나로 정해지지 않는 판도 있으니, 두 합을 견줘서 정해요.`,
         ],
@@ -1133,7 +1199,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           `새 그림이에요. ${subj(`${SENTE_NOTE.sente.label}(${SENTE_NOTE.sente.move})`)} 흑의 선수예요. 흑이 ${SENTE_NOTE.sente.label}에 두면 백 ${COUNT[SENTE_NOTE.sente.stones]} 점이 단수가 되어 백이 ${SENTE_NOTE.sente.reply}에 이어 받고, 다시 흑 차례예요.`,
           `그러면 ${SENTE_NOTE.labels.filter((l) => l !== SENTE_NOTE.sente.label).join("·")} 세 곳이 남아요. 곳이 셋 남았으니 「역끝내기냐 큰 후수냐」에서 본 셈을 다시 해요.`,
           `${topic(`${SENTE_NOTE.rev.label}(${SENTE_NOTE.rev.move})`)} 백의 선수 자리로 ${SENTE_NOTE.rev.size}점짜리, ${topic(`${SENTE_NOTE.big.label}(${SENTE_NOTE.big.move})`)} ${SENTE_NOTE.big.size}점짜리 후수, ${topic(`${SENTE_NOTE.small.label}(${SENTE_NOTE.small.move})`)} ${SENTE_NOTE.small.size}점짜리 후수예요.`,
-          `${wa(SENTE_NOTE.rev.label)} ${obj(SENTE_NOTE.small.label)} 더한 ${SENTE_NOTE.rev.size + SENTE_NOTE.small.size}점이 ${SENTE_NOTE.big.size}점보다 ${SENTE_NOTE.best === SENTE_NOTE.rev.label ? `커서, ${obj(SENTE_NOTE.sente.label)} 두고 백이 받은 뒤에는 ${SENTE_NOTE.rev.label}부터 막아요. ${SENTE_NOTE.big.label}부터 둘 때보다` : `작아서, ${obj(SENTE_NOTE.sente.label)} 두고 백이 받은 뒤에는 ${SENTE_NOTE.big.label}부터 둬요. ${SENTE_NOTE.rev.label}부터 막을 때보다`} 점수 차가 ${SENTE_NOTE.gap}점 커요.`,
+          `${wa(SENTE_NOTE.rev.label)} ${obj(SENTE_NOTE.small.label)} 더한 ${SENTE_NOTE.rev.size + SENTE_NOTE.small.size}점이 ${SENTE_NOTE.big.size}점보다 ${SENTE_NOTE.best === SENTE_NOTE.rev.label ? `커서, ${obj(SENTE_NOTE.sente.label)} 두고 백이 받은 뒤에는 ${SENTE_NOTE.rev.label}부터 막아요. ${SENTE_NOTE.big.label}부터 둘 때보다` : `작아서, ${obj(SENTE_NOTE.sente.label)} 두고 백이 받은 뒤에는 ${SENTE_NOTE.big.label}부터 둬요. ${SENTE_NOTE.rev.label}부터 막을 때보다`} 흑이 ${SENTE_NOTE.gap}점 이득이에요.`,
         ],
         scene: sceneOf(SENTE_NOTE_BOARD, endgameMarks(SENTE_NOTE_BOARD)),
       },
