@@ -60,7 +60,7 @@ export interface ClaimsResolved<Body = unknown, Verdict = unknown> {
   game: string;
   /** 방장이 낸 몇 번째 묶음인가(0부터) */
   batch: number;
-  /** 묶음을 닫을 때 방장 기기의 판 번호. `stale` 판정의 기준이다 */
+  /** 발표할 때 방장 기기의 판 번호. `stale` 판정의 기준이다 */
   at: number;
   entries: ResolvedClaim<Body, Verdict>[];
   /**

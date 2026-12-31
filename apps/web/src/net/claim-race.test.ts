@@ -7,6 +7,7 @@ import { ClaimHub, RACE_PING_MS } from "./claim-hub";
 import {
   allowedRt,
   MAX_LATENCY_CREDIT_MS,
+  RACE_GATHER,
   type RaceItem,
   raceArrange,
 } from "./claim-race";
@@ -279,6 +280,24 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     ).toEqual(order(r));
     t.clock.advance(6000);
     await new Promise((r2) => setTimeout(r2, 5));
+    expect(t.objections).toEqual([]);
+  });
+
+  it("동점을 가르는 사이 다음 판이 열리면 그 판의 번호로 발표한다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    race(t, [
+      { id: "host", rt: 125 },
+      { id: "g1", rt: 120 },
+    ]);
+    // 뽑기(해시)는 실제 비동기라 시계를 감는 사이에는 끝나지 않는다. 방장의 외침 뒤 g1 왕복과 여유가 지나면 묶음을 닫는다
+    t.clock.advance(125 + SEND + 2 * 60 + RACE_GATHER.marginMs);
+    expect(t.resolved).toHaveLength(0);
+    t.showAt(2);
+    await until(() => t.resolved.length === 1);
+    expect(t.resolved[0]?.at).toBe(2);
+    t.clock.advance(6_000);
+    await new Promise((r) => setTimeout(r, 5));
     expect(t.objections).toEqual([]);
   });
 

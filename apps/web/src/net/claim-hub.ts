@@ -887,45 +887,41 @@ export class ClaimHub<View = unknown> {
     this.windowTimer = null;
     if (this.closed || this.pending.length === 0) return;
     const claims = this.pending.splice(0, this.pending.length);
-    const at = this.latest ?? 0;
     const batch = this.batch++;
-    const entries = this.judgeBatch(claims, at);
     const race = this.race;
     if (!race) {
+      const at = this.latest ?? 0;
       this.announce({
         v: 1,
         kind: "claims-resolved",
         game: this.options.game,
         batch,
         at,
-        entries,
+        entries: this.judgeBatch(claims, at),
       });
       return;
     }
     // 2층: 인정 반응 시간(경계·하한)으로 겨루기 순서를 정해 발표한다. 잡는 사람끼리 동점이면 함께 뽑기를 기다린다
-    const items = entries.map((e) => ({
-      entry: e,
-      item: {
-        claim: e.claim,
-        rt: this.hostAllowed(race, e.claim),
-        owner: this.isOwner(race, e.claim),
-      },
+    const items = claims.map((claim) => ({
+      claim,
+      rt: this.hostAllowed(race, claim),
+      owner: this.isOwner(race, claim),
     }));
     this.announcing = this.announcing.then(async () => {
-      const arranged = await raceArrange(
-        items.map((x) => x.item),
-        race.tieMs,
-        `b${batch}`,
-      );
+      const arranged = await raceArrange(items, race.tieMs, `b${batch}`);
       if (this.closed) return;
-      const byItem = new Map(items.map((x) => [x.item, x.entry]));
+      // 발표는 그 앞에 보낸 화면 뒤에 닿는다. 판 번호와 판정을 발표하는 때의 판으로 정해야 참가자가 본 판과 같다.
+      const at = this.latest ?? 0;
+      const judged = new Map(
+        this.judgeBatch(claims, at).map((e) => [e.claim, e]),
+      );
       this.announce({
         v: 1,
         kind: "claims-resolved",
         game: this.options.game,
         batch,
         at,
-        entries: arranged.map((i) => byItem.get(i) as ResolvedClaim),
+        entries: arranged.map((i) => judged.get(i.claim) as ResolvedClaim),
         race: { rt: arranged.map((i) => i.rt) },
       });
     });

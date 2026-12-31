@@ -350,7 +350,7 @@ type ClaimMessage = {
 type ClaimMessage = { v: 1; kind: "claim"; game: string; claimId: string; // [A-Za-z0-9_-]{1,64}
   seat: number; seen: number; body: unknown; rtMs?: number; hidden?: boolean };
 type ClaimsResolved = { v: 1; kind: "claims-resolved"; game: string; batch: number;
-  at: number;              // 묶음을 닫을 때 방장 엔진 상태의 판 번호
+  at: number;              // 발표할 때 방장 엔진 상태의 판 번호
   entries: { claim: ClaimMessage;
              outcome: { status: "judged"; verdict: unknown }
                     | { status: "ignored"; reason: "stale" | "future" | "unknown-board" | "too-many" } }[] };
