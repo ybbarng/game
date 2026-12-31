@@ -1173,7 +1173,7 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       expect(t.g1Said()).toEqual([UNSEEN]);
     });
 
-    it("발표를 확인하지 못했다는 것은 한 게임에 한 번만 남긴다", () => {
+    it("발표를 확인하지 못했다는 글을 되풀이하지 않는다", () => {
       const t = open({ delay: SILENT, unordered: true });
       t.lose();
       t.back();
@@ -1207,6 +1207,21 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       t.hubs.g1.claim({}, { seen: 1, rtMs: 250 });
       t.clock.advance(15_000);
       expect(t.g1Said()).toEqual([leftOut(1, 1)]);
+    });
+
+    it("다시 이어진 뒤 방장이 낸 외침은 핑의 답과 상관없이 방장이 발표해야 한다", () => {
+      const t = open({
+        unordered: true,
+        delay: (from, to, n, m) =>
+          from === "host" && to === "g1" && kindOf(m) === "claim-pong"
+            ? 2_000
+            : BASE(from, to, n, m),
+      });
+      t.lose();
+      t.back();
+      t.hubs.host.claim({}, { seen: 1, rtMs: 250 });
+      t.clock.advance(15_000);
+      expect(t.g1Said()).toEqual([leftOut(0, 1)]);
     });
 
     it("다시 이어진 때 보낸 핑이 가지 못해도 그 뒤 핑에 답한 사람의 외침은 방장이 발표해야 한다", () => {

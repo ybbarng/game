@@ -149,7 +149,7 @@ export interface ClaimHubOptions<View> {
   object(seat: number | null, reason: string): void;
   /** 참가자: 발표의 반응 시간이 내가 잰 때와 맞지 않는다. 연결 탓인지 방장 탓인지 가리지 못한다. 한 게임에 한 번만 부른다 */
   unsure?(): void;
-  /** 참가자: 받은 청구가 발표됐는지 확인하지 못했다. 한 게임에 한 번만 부른다 */
+  /** 참가자: 받은 청구가 발표됐는지 확인하지 못했다 */
   unannounced?(): void;
   /** 참가자: 방장의 연결 아이디. 모르면 핑을 모두에게 보낸다 */
   hostPeer?(): string | null;
@@ -997,9 +997,11 @@ export class ClaimHub<View = unknown> {
       announced: false,
       // 내 청구는 방장이 나를 다시 맞은 뒤에만 나가므로 방장이 발표해야 한다. 남의 청구는 끊긴 사이에 발표됐을 수 있다.
       excused: from !== null && this.behind,
-      // 끊긴 사이에 발표된 청구가 이제야 닿았을 수 있다. 청구와 핑의 답은 보낸 차례대로 온다.
+      // 끊긴 사이에 발표된 청구가 이제야 닿았을 수 있다. 청구와 핑의 답은 보낸 차례대로 온다. 방장의 청구는 발표보다
+      // 먼저 보내므로, 이어진 뒤에 닿았으면 발표도 그 뒤에 온다.
       maybeBefore:
         from !== null &&
+        claim.seat !== 0 &&
         this.back !== null &&
         claim.seen <= this.back.seen &&
         !this.heardBack.has(from),
