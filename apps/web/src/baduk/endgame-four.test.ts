@@ -88,10 +88,12 @@ describe("네 곳 끝내기: 판 모양", () => {
   );
 
   it.each(rows)(
-    "%s: 해설이 적은 「다른 곳부터 두면」의 손해는 첫 수마다의 값을 확정한 기록과 같다",
+    "%s: 해설이 적은 「다른 곳부터 두면」의 손해는 판 전체를 읽은 기록과 같다(3번만 표시된 곳 둘레에서 확정한 값)",
     (id, p) => {
+      const record = CHECKED.puzzles.find((c) => c.id === id);
+      expect(record?.whole === undefined).toBe(id === "endgame-four-3");
       const scores = new Map(
-        (CHECKED.puzzles.find((c) => c.id === id)?.settled?.scores ?? "")
+        (record?.whole ?? record?.settled)?.scores
           .split(", ")
           .map((s) => s.split(" ") as [string, string]),
       );
@@ -110,6 +112,19 @@ describe("네 곳 끝내기: 판 모양", () => {
       }
     },
   );
+
+  it("큰 곳은 잡히는 백 돌부터, 선수로 보이는 단수는 왜 아닌지, 손해는 곳을 이어 말한다(15번)", () => {
+    const p = set.find((x) => x.id === "endgame-four-15") as (typeof set)[0];
+    const { board } = puzzleState(p);
+    const lines = explainSolved(p, board, solutionOf(p), 1);
+    expect(lines).toContain(
+      "B는 흑이 먼저 두면 백 D7·D6이 잡혀요. 누가 먼저 두느냐에 따라 D7·D6·E6·F6 네 자리의 주인이 바뀌어 8점이에요.",
+    );
+    expect(lines).toContain(
+      "B에서 흑이 E7에 두면 백 D7·D6이 단수예요. 하지만 백이 E6에 이어도 다시 단수라 그 돌은 살릴 수 없어요. 흑의 선수가 아니에요.",
+    );
+    expect(lines).toContain("A(F9), C(F4)나 D(D2)부터 두면 4점 손해예요.");
+  });
 
   it.each(rows)(
     "%s: 정답 곳의 다른 자리에 두면 곳은 맞다고 알리고, 다른 곳이면 알리지 않는다",

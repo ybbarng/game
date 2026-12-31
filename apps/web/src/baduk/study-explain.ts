@@ -1192,17 +1192,18 @@ function koFightFacts(puzzle: KoFight): string[] {
 
 // ── 끝내기 ──────────────────────────────────────────────
 
-/** 흑이 둔 수로 새로 단수가 된 상대 돌 수와 그 무리의 활로(받는 자리). `mover`가 두었다 */
-function newAtari(
+/** `mover`가 둔 수로 새로 단수가 된 상대 돌 수와 그 돌의 자리(`at`), 그 무리의 활로(받는 자리) */
+export function newAtari(
   board: Board,
   move: number,
   mover: Stone,
-): { stones: number; replies: number[] } {
+): { stones: number; at: number[]; replies: number[] } {
   const placed = tryPlace(board, move, mover);
   const enemy: Stone = mover === 1 ? 2 : 1;
   let stones = 0;
+  const at: number[] = [];
   const replies: number[] = [];
-  if (!placed.ok) return { stones, replies };
+  if (!placed.ok) return { stones, at, replies };
   const seen = new Set<number>();
   for (let p = 0; p < placed.board.length; p++) {
     if (placed.board[p] !== enemy || seen.has(p)) continue;
@@ -1211,10 +1212,11 @@ function newAtari(
     // 처음 판에서 이미 단수였던 돌은 빼고, 이 수로 새로 단수가 된 돌만 센다
     if (g.liberties.length === 1 && groupOf(board, p).liberties.length > 1) {
       stones += g.stones.length;
+      at.push(...g.stones);
       replies.push(g.liberties[0] as number);
     }
   }
-  return { stones, replies };
+  return { stones, at, replies };
 }
 
 /** 끝내기 한 곳에 백이 먼저 둘 때 가장 좋은 첫 수 */
@@ -1264,7 +1266,9 @@ export function endgameSpots(puzzle: Endgame) {
     const white = whiteSpotMove(board, spot);
     const mine = newAtari(board, move, 1);
     const theirs =
-      white === null ? { stones: 0, replies: [] } : newAtari(board, white, 2);
+      white === null
+        ? { stones: 0, at: [], replies: [] }
+        : newAtari(board, white, 2);
     return {
       label: SPOT_LABELS[i] as string,
       spot,
@@ -1324,27 +1328,19 @@ function spotKind(s: { blackSente: boolean; whiteSente: boolean }): string {
 }
 
 /**
- * 네 곳 끝내기: 정답 대신 다른 곳부터 둘 때 몇 점 손해인지. 네 곳을 끝까지 읽은 값이라, 확정한 기록
- * (endgame-checked.json)과 같은지 시험이 본다. 손해가 같은 곳은 묶는다
+ * 네 곳 끝내기: 정답 대신 다른 곳부터 둘 때 몇 점 손해인지(자료의 `losses`). 판 전체를 끝까지 읽은 기록
+ * (endgame-checked.json `whole`)과 같은지 시험이 본다(3번은 판 전체를 읽지 못해 확정한 값과 견준다). 손해가 같은 곳은 묶는다
  */
 export function fourLosses(
   puzzle: Endgame,
 ): { labels: string[]; loss: number }[] {
-  const { board } = puzzleState(puzzle);
-  const spots = endgameSpots(puzzle);
-  const reader = endgameReader(board, spotsOf(puzzle).flat());
-  const after = (move: number) => {
-    const placed = tryPlace(board, move, 1);
-    if (!placed.ok) throw new Error(placed.error);
-    return reader.choose(placed.board, 2).score;
-  };
-  const best = after(solutionOf(puzzle));
   const out = new Map<number, string[]>();
-  for (const s of spots) {
-    if (s.spot.includes(solutionOf(puzzle))) continue;
-    const loss = best - after(s.move);
-    out.set(loss, [...(out.get(loss) ?? []), s.label]);
-  }
+  spotsOf(puzzle).forEach((spot, i) => {
+    if (spot.includes(solutionOf(puzzle))) return;
+    const loss = puzzle.losses?.[i];
+    if (loss === undefined) throw new Error(`${puzzle.id}: 손해가 없다`);
+    out.set(loss, [...(out.get(loss) ?? []), SPOT_LABELS[i] as string]);
+  });
   return [...out]
     .sort(([a], [b]) => a - b)
     .map(([loss, labels]) => ({ labels, loss }));
@@ -1370,17 +1366,25 @@ function fourLines(puzzle: Endgame, first: boolean): string[] {
   // 넉 점 이상인 곳은 어디가 바뀌는지, 단수가 되는데 선수가 아닌 곳은 왜 아닌지 말한다
   const { board } = puzzleState(puzzle);
   for (const s of spots)
-    if (s.size >= 4)
+    if (s.size >= 4) {
+      const caught = takenBy(board, s.spot, 1).map(named).join("·");
+      const start = caught
+        ? `${topic(s.label)} 흑이 먼저 두면 백 ${subj(caught)} 잡혀요. 누가`
+        : `${topic(s.label)} 누가`;
+      const turned = turnedPoints(board, s.spot);
       out.push(
-        `${topic(s.label)} 누가 먼저 두느냐에 따라 ${copula(`${turnedPoints(board, s.spot).map(named).join("·")} ${COUNT[turnedPoints(board, s.spot).length]} 자리의 주인이 바뀌어 ${s.size}점`)}.`,
+        `${start} 먼저 두느냐에 따라 ${copula(`${turned.map(named).join("·")} ${COUNT[turned.length]} 자리의 주인이 바뀌어 ${s.size}점`)}.`,
       );
+    }
   for (const s of spots)
     for (const mover of [1, 2] as const) {
       if (mover === 1 ? s.blackSente : s.whiteSente) continue;
-      if ((mover === 1 ? s.mine : s.theirs).stones === 0) continue;
       const rest = Math.max(...spots.flatMap((x) => (x === s ? [] : x.size)));
       const why = falseSente(board, s.spot, mover, rest);
-      if (why)
+      // 그 곳의 가장 좋은 수가 아닌데 단수가 되는 수는, 선수가 없는 판에서 「못 살림」일 때만 말한다
+      const best = (mover === 1 ? s.mine : s.theirs).stones > 0;
+      const aside = why?.why.kind === "못 살림" && spotKind(mine) === "후수";
+      if (why && (best || aside))
         out.push(
           falseSenteText(
             s.label,
@@ -1410,7 +1414,7 @@ function fourLines(puzzle: Endgame, first: boolean): string[] {
     `${fourLosses(puzzle)
       .map(({ labels, loss }) => {
         const from = spots.filter((s) => labels.includes(s.label));
-        return `${from.map(spotName).join("·")}부터 두면 ${loss}점`;
+        return `${either(from.map(spotName))}부터 두면 ${loss}점`;
       })
       .join(", ")} 손해예요.`,
   );
@@ -1819,10 +1823,11 @@ function compareEnd(puzzle: Endgame): { black: number; white: number } {
   return areaScore(board);
 }
 
-/** 「A나 B」 */
+/** 「A나 B」, 「A, B나 C」 */
 const either = (labels: string[]) => {
-  const [a, ...rest] = [...labels].sort();
-  return [...(a ? [rest.length > 0 ? na(a) : a] : []), ...rest].join(" ");
+  const sorted = [...labels].sort();
+  const last = sorted.pop() ?? "";
+  return sorted.length > 0 ? `${na(sorted.join(", "))} ${last}` : last;
 };
 
 function compareLines(puzzle: Endgame): string[] {

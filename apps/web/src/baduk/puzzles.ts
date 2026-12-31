@@ -158,6 +158,8 @@ export type BadukPuzzle = {
       mode: EndgameMode;
       spots: readonly (readonly string[])[];
       line?: readonly string[];
+      /** 네 곳 끝내기: 곳마다, 거기부터 두면 정답보다 몇 점 손해인지(정답인 곳은 0). 읽은 기록 endgame-checked.json과 같다 */
+      losses?: readonly number[];
     }
   | {
       kind: "life";
@@ -221,6 +223,8 @@ type RawEndgame = {
   solution: string;
   /** 끝까지 가장 좋게 둔 수순(「역끝내기냐 큰 후수냐」만) */
   line?: string[];
+  /** 곳마다 거기부터 둘 때의 손해(「네 곳 끝내기」만) */
+  losses?: number[];
 };
 type RawKoFight = {
   black: string[];

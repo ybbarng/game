@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { ENDGAMES } from "./endgame-checked-suite";
 import { keepsWhole, movesIn, settleMoves } from "./endgame-proof-suite";
-import { type Endgame, READ_WHOLE } from "./endgame-settle-suite";
+import { type Endgame, QUICK_WHOLE } from "./endgame-settle-suite";
 import { readWhole } from "./endgame-whole-suite";
 import { endgameArea, PUZZLE_SIZE, puzzleState, solutionOf } from "./study";
 
@@ -122,7 +122,7 @@ describe("표시된 곳 안에서 첫 수마다의 값을 확정한다", () => {
   });
 
   it("둘 수 있는 자리가 엔진 끝내기 읽기와 같다", () => {
-    for (const p of ENDGAMES.filter((x) => READ_WHOLE.includes(x.id))) {
+    for (const p of ENDGAMES.filter((x) => QUICK_WHOLE.includes(x.id))) {
       const { board } = puzzleState(p);
       const area = endgameArea(p);
       expect(
@@ -173,7 +173,7 @@ describe("표시된 곳 안에서 첫 수마다의 값을 확정한다", () => {
 });
 
 describe("상대가 판 어디에 두어도 정답이 그 값을 지키는지 본다", () => {
-  const whole = ENDGAMES.filter((p) => READ_WHOLE.includes(p.id)).map(
+  const whole = ENDGAMES.filter((p) => QUICK_WHOLE.includes(p.id)).map(
     (p) => [p.id, p] as const,
   );
 

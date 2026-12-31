@@ -37,6 +37,11 @@ const UNREAD: string[] = [
  * 판을 바꿔 없앤다(docs/map.json 할 일). 여기에 새로 더하지 않는다
  */
 const WRONG_LABELS: string[] = ["endgame-four-reverse-1 백 E2"];
+/**
+ * 표시되지 않은 자리에 먼저 두어도 정답과 점수가 같은 첫 수(2027-01-01에 찾음). 흑 한 점을 버리고(2번은 F2, 백 G2) 다시
+ * 정답 자리에 두는 순서다. 화면은 틀린 수라고 하니 판을 바꿔 없앤다(docs/map.json 할 일). 여기에 새로 더하지 않는다
+ */
+const SAME_OUTSIDE: string[] = ["endgame-sente-2 F2", "endgame-sente-6 D2"];
 
 describe("끝내기 문제의 숨은 선수와 처음부터 잡히는 돌: 기록", () => {
   it("기록이 지금 판·해설과 지금 소스로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
@@ -181,7 +186,6 @@ describe("선수인지: 둔 뒤의 판을 읽은 답", () => {
     const read = settleSente(board, area, parsePoint("F2"), 1, 10_000, {
       receives: ["F3", "C2", "C1"].map(parsePoint),
       retake: true,
-      keep: false,
     });
     expect([read.verdict, read.loss]).toEqual(["후수", 0]);
     expect(read.best).toContain("D9");
@@ -198,12 +202,17 @@ describe("첫 수마다의 값을 확정한 문제", () => {
   });
 
   it.each(ENDGAMES.filter(isSettled).map((p) => [p.id, p] as const))(
-    "%s: 표시된 곳 안에서 정답 하나가 다른 모든 첫 수보다 2점 이상 낫다",
+    "%s: 표시된 곳과 단수 자리 안에서 정답 하나가 다른 모든 첫 수보다 2점 이상 낫다",
     (id, p) => {
       const now = settled.find((c) => c.id === id)?.settled;
-      const [top, second] = (now?.scores ?? "")
+      const [top, ...others] = (now?.scores ?? "")
         .split(", ")
         .map((s) => s.split(" "));
+      const same = others.filter(([, score]) => score === top?.[1]);
+      expect(same.map(([at]) => `${id} ${at}`)).toEqual(
+        SAME_OUTSIDE.filter((x) => x.startsWith(`${id} `)),
+      );
+      const second = others[same.length];
       expect(top?.[0]).toBe(p.solution);
       expect(Number(top?.[1]) - Number(second?.[1])).toBeGreaterThanOrEqual(2);
       expect(now?.unproven).toBe("");

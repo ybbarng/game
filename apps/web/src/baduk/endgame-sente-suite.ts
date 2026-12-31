@@ -7,8 +7,7 @@
 // 받는 편이 흑이 되게 색을 맞춘 뒤 정답을 확인하는 읽기를 그대로 쓴다.
 // - `readSente`: 판 전체를 끝까지 읽는다(`readWhole`). 작은 판만 된다
 // - `settleSente`: 정한 자리와, 단수가 된 돌이 따내진 자리·그 둘레까지 넓힌 곳에서 응수마다의 값을 확정한다(`settleMoves`).
-//   넓힌 곳 밖에 더 나은 응수가 있는지는 보지 못한다. `keep`이면 선수라는 답을, 이어 두는 상대가 판 어디에 두어도
-//   지키는지까지 본다(`keepsWhole`). 장면이 상한을 넘거나 확정하지 못하면 「모름」이다. 통과로 치지 않는다
+//   넓힌 곳 밖에 더 나은 응수가 있는지는 보지 못한다. 장면이 상한을 넘거나 확정하지 못하면 「모름」이다. 통과로 치지 않는다
 import {
   type Board,
   groupOf,
@@ -18,7 +17,7 @@ import {
   tryPlace,
 } from "@game/baduk-engine";
 
-import { keepsWhole, settleMoves } from "./endgame-proof-suite";
+import { settleMoves } from "./endgame-proof-suite";
 import { readWhole } from "./endgame-whole-suite";
 import { PUZZLE_SIZE } from "./study";
 
@@ -104,28 +103,17 @@ export function settleSente(
   move: number,
   mover: Stone,
   limit: number,
-  {
-    receives,
-    retake,
-    keep,
-  }: { receives: readonly number[]; retake: boolean; keep: boolean },
+  { receives, retake }: { receives: readonly number[]; retake: boolean },
 ): SenteCheck {
   const start = answerBoard(board, move, mover);
   const wide = widened(start, area, retake);
   try {
-    const { rows, guide } = settleMoves(start, wide, 1, limit);
+    const { rows } = settleMoves(start, wide, 1, limit);
     const told = judgeSente(
       rows.map((r) => ({ at: r.at, score: r.low })),
       receives,
     );
-    if (!rows.every((r) => r.proven)) return { ...told, verdict: "모름" };
-    if (!keep || told.verdict !== "선수") return told;
-    // 두 편이 판 어디에 두어도, 받는 자리는 그 값을 지키고 다른 모든 수는 여전히 2점 이상 손해인지 본다
-    const score = Math.max(...rows.map((r) => r.low));
-    const best = rows.find((r) => r.low === score)?.at as number;
-    const claim = { best, score, rest: score - SENTE_LOSS };
-    const { lost } = keepsWhole(start, wide, claim, guide, limit);
-    return lost.length === 0 ? told : { ...told, verdict: "모름" };
+    return rows.every((r) => r.proven) ? told : { ...told, verdict: "모름" };
   } catch {
     return { verdict: "모름", best: [], loss: 0 };
   }
