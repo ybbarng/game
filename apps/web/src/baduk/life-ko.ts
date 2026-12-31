@@ -20,7 +20,7 @@ const other = (s: Stone): Stone => (s === 1 ? 2 : 1);
 
 /**
  * `freeSide`가 모든 패를 이긴다고 보는 사활 읽기(그 편 수에는 같은 판 모양 금지를 걸지 않는다).
- * `pathInMemo`면 기억 열쇠에 읽는 길(지나온 판 모양들)을 넣는다. 엔진처럼 길을 빼면 길마다 막히는 수가 다른 판의 결과가
+ * `pathInMemo`면 기억 열쇠에 읽는 길(지나온 판 모양들)을 넣는다. 길을 빼면 길마다 막히는 수가 다른 판의 결과가
  * 기억에서 섞일 수 있어, 그 영향이 없는지 견줄 때 쓴다(느리다)
  */
 export function koReader(freeSide: Stone, pathInMemo = false) {
