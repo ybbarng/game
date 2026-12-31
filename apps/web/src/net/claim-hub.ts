@@ -149,6 +149,8 @@ export interface ClaimHubOptions<View> {
   object(seat: number | null, reason: string): void;
   /** 참가자: 발표의 반응 시간이 내가 잰 때와 맞지 않는다. 연결 탓인지 방장 탓인지 가리지 못한다. 한 게임에 한 번만 부른다 */
   unsure?(): void;
+  /** 참가자: 받은 청구가 발표됐는지 확인하지 못했다 */
+  unannounced?(): void;
   /** 참가자: 방장의 연결 아이디. 모르면 핑을 모두에게 보낸다 */
   hostPeer?(): string | null;
   /** 참가자: 내 화면이 가려져 있나 */
@@ -195,6 +197,8 @@ interface Received {
   announced: boolean;
   /** 방장과 끊긴 때에 걸쳐 있다: 발표를 놓쳤을 수 있어 빠뜨림 이의를 내지 않는다 */
   excused: boolean;
+  /** 남의 청구: 방장과 다시 이어지기 전에 낸 것일 수 있다. 발표가 없으면 확인하지 못했다고만 남긴다 */
+  maybeBefore: boolean;
   /** 이의 유예 타이머를 끄는 함수 */
   cancel: (() => void) | null;
 }
@@ -227,6 +231,10 @@ export class ClaimHub<View = unknown> {
   private lastAsked: { n: number; sent: Stamp } | null = null;
   /** 참가자: 방장과 마지막으로 끊긴 때까지 본 판. 새로고침한 방장은 이 판을 돌아와서 다시 본다 */
   private seenAtLoss: number | null = null;
+  /** 참가자: 방장과 다시 이어진 때까지 닿은 판과, 그 뒤 처음 보낸 핑의 번호. 끊긴 적이 없으면 null */
+  private back: { seen: number; ping: number } | null = null;
+  /** 참가자: 다시 이어진 뒤 보낸 핑에 답한 연결. 이 뒤로 오는 청구는 다시 이어진 뒤에 낸 것이다 */
+  private readonly heardBack = new Set<string>();
   /** 참가자: 화면을 낸 방장이 핑 답에 판 번호를 싣지 않았다 */
   private boardless = false;
   /** 참가자: 닿은 화면의 가장 뒤 판(아직 보이지 않은 것도) */
@@ -328,7 +336,15 @@ export class ClaimHub<View = unknown> {
     });
   }
 
-  /** 방장은 모두에게, 참가자는 방장에게 묻는다 */
+  /** 참가자: 방장과 다시 이어진 뒤 아직 새 판이 닿지 않았다 */
+  private get onBackBoard(): boolean {
+    return this.back !== null && (this.arrivedSeen ?? 0) <= this.back.seen;
+  }
+
+  /**
+   * 방장은 모두에게, 참가자는 방장에게 묻는다. 방장과 다시 이어진 참가자는 새 판이 닿을 때까지 모두에게 묻는다: 남의
+   * 청구가 다시 이어진 뒤에 낸 것인지 안다(`heardBack`). 늦게 이어지는 사람도 있어 한 번만 묻지 않는다
+   */
   private ping(): void {
     const { hostPeer, hidden, transport } = this.options;
     const ping = this.nextPing();
@@ -337,9 +353,10 @@ export class ClaimHub<View = unknown> {
       this.unheard.set(ping.n, asked.sent);
       trim(this.unheard, MAX_PINGS);
     }
-    transport.send(ping, hostPeer?.() ?? undefined, () =>
-      this.unheard.delete(ping.n),
-    );
+    const to = this.onBackBoard ? null : hostPeer?.();
+    transport.send(ping, to ?? undefined, (peer) => {
+      if (this.options.seatOfPeer(peer) === 0) this.unheard.delete(ping.n);
+    });
   }
 
   /** 참가자: 줄을 서지 않은 핑의 답이 왔다. 답은 보낸 차례로 오므로, 앞 핑의 답이 없으면 방장이 건너뛴 것이다 */
@@ -452,6 +469,8 @@ export class ClaimHub<View = unknown> {
     this.losses++;
     this.unheard.clear();
     this.seenAtLoss = this.arrivedSeen;
+    this.back = null;
+    this.heardBack.clear();
     this.line = "lost";
     this.forgetAsked();
     const me = this.options.mySeat();
@@ -523,8 +542,14 @@ export class ClaimHub<View = unknown> {
     this.ping();
   }
 
-  private omitted({ claim }: Received): void {
+  private omitted({ claim, maybeBefore }: Received): void {
     this.received.delete(claim.claimId);
+    if (maybeBefore) {
+      if (this.objected.has("unannounced")) return;
+      this.objected.add("unannounced");
+      this.options.unannounced?.();
+      return;
+    }
     this.raise(
       `omit:${claim.claimId}`,
       0,
@@ -611,9 +636,14 @@ export class ClaimHub<View = unknown> {
       }
       this.askLater();
     }
-    if (this.line === "back") this.line = "steady";
+    const returned = this.line === "back";
+    if (returned) this.line = "steady";
     const before = this.arrivedSeen;
     this.arrivedSeen = Math.max(before ?? seen, seen);
+    if (returned) {
+      this.back = { seen: this.arrivedSeen, ping: this.pingSeq };
+      this.ping();
+    }
     if (this.skipped && before !== null && seen > before) this.noteUnsure();
     // 첫 화면부터는 촘촘히 묻는다: 걸어 둔 2초를 기다리지 않는다
     if (before === null && this.pingTimer) {
@@ -813,6 +843,7 @@ export class ClaimHub<View = unknown> {
     this.askedOn.clear();
     this.lastAsked = null;
     this.seenAtLoss = null;
+    this.back = null;
     this.boardless = false;
     this.forgetAsked();
     this.latest = null;
@@ -870,6 +901,7 @@ export class ClaimHub<View = unknown> {
       const asked = this.pings.get(n);
       if (!asked) return;
       const { sent, ordered } = asked;
+      if (this.back && n >= this.back.ping) this.heardBack.add(from);
       if (this.options.role === "guest" && sender === 0) {
         const board = Number.isSafeInteger(m.at) ? (m.at as number) : null;
         this.asked = this.asked.filter((a) => a.n > n);
@@ -965,6 +997,14 @@ export class ClaimHub<View = unknown> {
       announced: false,
       // 내 청구는 방장이 나를 다시 맞은 뒤에만 나가므로 방장이 발표해야 한다. 남의 청구는 끊긴 사이에 발표됐을 수 있다.
       excused: from !== null && this.behind,
+      // 끊긴 사이에 발표된 청구가 이제야 닿았을 수 있다. 청구와 핑의 답은 보낸 차례대로 온다. 방장의 청구는 발표보다
+      // 먼저 보내므로, 이어진 뒤에 닿았으면 발표도 그 뒤에 온다.
+      maybeBefore:
+        from !== null &&
+        claim.seat !== 0 &&
+        this.back !== null &&
+        claim.seen <= this.back.seen &&
+        !this.heardBack.has(from),
       cancel: null,
     };
     entry.cancel = this.options.clock.after(this.rules.graceMs, () => {
