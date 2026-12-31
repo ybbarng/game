@@ -4,6 +4,7 @@ import { until } from "@/hwatu/fair-room-fixture";
 import type { ClaimsResolved } from "@/net/claim";
 import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { resultOf } from "@/net/fold-start-fixture";
+import { holdsFromHost } from "@/net/unopened-round-fixture";
 
 import {
   type OnecardRoom,
@@ -111,6 +112,34 @@ describe("원카드: 새로고침한 방장에게 닿은 외침", () => {
     expect(heard.flatMap((r) => r.entries.map((e) => e.outcome))).toEqual([
       { status: "judged", verdict: "shout" },
     ]);
+    expect(room.incidents).toEqual([]);
+  });
+
+  it("끝난 게임에는 받지 않고 한 판 더부터 다시 받는다", async () => {
+    const room = await startOnecard();
+    const late = holdsFromHost(room.guest, (m) => m.kind === "claim");
+    room.guest.claims?.claim({}, { rtMs: 300 });
+    while (stateOf(room.host).phase !== "over") await toNextBoard(room, true);
+    await until(() => room.audits.length > 0, "끝 기록");
+    await reloadHost(room);
+    const announced: ClaimsResolved[] = [];
+    room.host.claims?.onResolved((r) => announced.push(r));
+    const ended = room.host.match?.actionLog().length;
+
+    late.release();
+    await gathered(room);
+    expect(late.count()).toBe(1);
+    expect(announced).toEqual([]);
+    expect(room.host.match?.actionLog()).toHaveLength(ended as number);
+
+    expect(await resultOf(room.host.rematch())).toBe("시작");
+    await until(
+      () => room.guest.match !== null && viewOf(room.guest).turnNo === 0,
+      "새 게임 첫 화면",
+    );
+    room.guest.claims?.claim({}, { rtMs: 300 });
+    await gathered(room);
+    expect(announced).toHaveLength(1);
     expect(room.incidents).toEqual([]);
   });
 });
