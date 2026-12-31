@@ -1406,7 +1406,7 @@ export function stakeOf(
  * 백이 두면 흑 돌이 단수가 되는데도 백의 선수가 아닌 자리와 그 까닭. 그런 자리가 없으면 null.
  * - 되단수: `reply`에 받으면 이번에는 백 돌 `danger`가 단수라 백이 `again`에 이어야 한다
  * - 작은 위협: 받을 수 있지만, 받지 않아도 흑이 많아야 `loss`점 손해다. 그보다 큰 곳이 남아 있을 때만 백의 선수가 아니다
- * - 못 살림: `reply`에 이어도 다시 단수라 흑이 받지 않는다
+ * - 못 살림: `reply`에 이어도 다시 단수라 그 돌은 살릴 수 없다
  */
 export function falseSente(
   board: Board,
@@ -1480,7 +1480,7 @@ export function falseSenteText(
   const start = `${label}에서 백이 ${named(f.move)}에 두면 흑 ${subj(names(f.stones))} 단수예요.`;
   const { why } = f;
   if (why.kind === "못 살림")
-    return `${start} 하지만 흑이 ${named(f.reply)}에 이어도 다시 단수라 받지 않아요. 백의 선수가 아니에요.`;
+    return `${start} 하지만 흑이 ${named(f.reply)}에 이어도 다시 단수라 그 돌은 살릴 수 없어요. 백의 선수가 아니에요.`;
   if (why.kind === "되단수")
     return `${start} 하지만 흑이 ${named(f.reply)}에 받으면 이번에는 백 ${subj(names(why.danger))} 단수라 백도 ${named(why.again)}에 이어야 해요. 다시 흑 차례가 되니 백의 선수가 아니에요.`;
   const bigger = rest.filter((s) => s.size > why.loss);
@@ -1502,7 +1502,7 @@ function falseSenteLines(
   const [a, b] = found;
   if (a && b && found.every((x) => x.why.why.kind === "못 살림"))
     return [
-      `${a.label}에서 백이 ${named(a.why.move)}에, ${b.label}에서 백이 ${named(b.why.move)}에 두어도 흑 돌이 단수예요. 하지만 흑이 이어도 다시 단수라 받지 않아요. 둘 다 백의 선수가 아니에요.`,
+      `${a.label}에서 백이 ${named(a.why.move)}에, ${b.label}에서 백이 ${named(b.why.move)}에 두어도 흑 돌이 단수예요. 하지만 흑이 이어도 다시 단수라 그 돌은 살릴 수 없어요. 둘 다 백의 선수가 아니에요.`,
     ];
   return found.map((x) =>
     falseSenteText(
