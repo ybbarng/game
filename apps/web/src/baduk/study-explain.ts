@@ -23,7 +23,7 @@ import {
   xyOf,
 } from "@game/baduk-engine";
 
-import { copula, na, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, na, obj, ro, subj, topic, wa } from "@/lib/josa";
 import { firstValues } from "./endgame-count";
 import {
   BADUK_PUZZLE_SETS,
@@ -1380,7 +1380,10 @@ function takenBy(
   return board.flatMap((c, p) => (c && c !== first && end[p] !== c ? [p] : []));
 }
 
-/** 누가 먼저 두느냐에 따라 주인이 바뀌는 점. 한 점마다 점수 차가 2점 달라진다 */
+/**
+ * 누가 먼저 두느냐에 따라 주인이 바뀌는 자리. 흑 것과 백 것 사이로 바뀌는 자리마다 점수 차가 2점 달라진다. 누구 것도 아닌 점으로
+ * 남는 자리는 1점만 달라지는데, 「역끝내기냐 큰 후수냐」에는 그런 자리가 없다(endgame-compare.test.ts가 두 배가 크기인지 본다)
+ */
 export function turnedPoints(board: Board, spot: readonly number[]): number[] {
   const [mine, theirs] = ([1, 2] as const).map((first) =>
     areaOwners(spotEnd(board, spot, first)),
@@ -1401,8 +1404,9 @@ export function stakeOf(
 
 /**
  * 백이 두면 흑 돌이 단수가 되는데도 백의 선수가 아닌 자리와 그 까닭. 그런 자리가 없으면 null.
- * - 이어 살아도 백이 다시 둬야 한다: `reply`에 받은 뒤 백이 `again`에 둔다. 그때 단수인 백 돌이 `danger`(없을 수도 있다)
- * - 이어도 다시 단수라 살리지 못한다: `reply`에 이어도 소용없어 흑이 받지 않는다
+ * - 되단수: `reply`에 받으면 이번에는 백 돌 `danger`가 단수라 백이 `again`에 이어야 한다
+ * - 작은 위협: 받을 수 있지만, 받지 않아도 흑이 많아야 `loss`점 손해다. 그보다 큰 곳이 남아 있을 때만 백의 선수가 아니다
+ * - 못 살림: `reply`에 이어도 다시 단수라 흑이 받지 않는다
  */
 export function falseSente(
   board: Board,
@@ -1411,7 +1415,10 @@ export function falseSente(
   move: number;
   stones: number[];
   reply: number;
-  again: { at: number; danger: number[] } | null;
+  why:
+    | { kind: "되단수"; again: number; danger: number[] }
+    | { kind: "작은 위협"; loss: number }
+    | { kind: "못 살림" };
 } | null {
   /** `by`가 `at`에 둔 판. 둘 수 없으면 null */
   const after = (from: Board, at: number, by: Stone) => {
@@ -1439,41 +1446,77 @@ export function falseSente(
     const two = after(one, reply, 1);
     if (!two) continue;
     if (groupOf(two, reply).liberties.length === 1) {
-      hopeless ??= { move, stones, reply, again: null };
+      hopeless ??= { move, stones, reply, why: { kind: "못 살림" } };
       continue;
     }
+    // 흑이 받은 뒤 백이 더 둘 것이 없으면 백의 선수다
     const again = endgameReader(two, spot).choose(two, 2, false).best[0];
     if (again === null || again === undefined) continue;
     const danger = inAtari(one, two, 2).flatMap((g) => [...g.stones]);
-    return {
-      move,
-      stones,
-      reply,
-      again: { at: again, danger: danger.sort((a, b) => a - b) },
-    };
+    if (danger.length > 0) {
+      danger.sort((a, b) => a - b);
+      return { move, stones, reply, why: { kind: "되단수", again, danger } };
+    }
+    // 받고 흑이 이어 두었을 때와, 받지 않아 백이 이어 두었을 때의 차이
+    const loss =
+      solveEndgame(two, spot, 1).score - solveEndgame(one, spot, 2).score;
+    return { move, stones, reply, why: { kind: "작은 위협", loss } };
   }
   return hopeless;
 }
 
-/** 단수가 되는데도 백의 선수가 아닌 까닭 한 줄(「역끝내기냐 큰 후수냐」 해설과 단원이 함께 쓴다) */
+type FalseSente = NonNullable<ReturnType<typeof falseSente>>;
+
+/**
+ * 단수가 되는데도 백의 선수가 아닌 까닭 한 줄(「역끝내기냐 큰 후수냐」 해설과 단원이 함께 쓴다).
+ * `rest`는 그 판의 다른 곳들이다. 작은 위협은 더 큰 곳이 남아서 받지 않는 것이라 그 곳을 함께 말한다
+ */
 export function falseSenteText(
   label: string,
-  f: NonNullable<ReturnType<typeof falseSente>>,
+  f: FalseSente,
+  rest: readonly { label: string; size: number }[],
 ): string {
   const names = (ps: readonly number[]) => ps.map(named).join("·");
   const start = `${label}에서 백이 ${named(f.move)}에 두면 흑 ${subj(names(f.stones))} 단수예요.`;
-  if (!f.again)
-    return `${start} 하지만 흑이 ${named(f.reply)}에 이어도 다시 단수라 살릴 수 없으니, 받지 않고 다른 곳에 둬요. 백의 선수가 아니에요.`;
-  const { at, danger } = f.again;
-  return danger.length > 0
-    ? `${start} 하지만 흑이 ${named(f.reply)}에 받으면 이번에는 백 ${subj(names(danger))} 단수라 백도 ${named(at)}에 이어야 해요. 다시 흑 차례가 되니 백의 선수가 아니에요.`
-    : `${start} 하지만 흑이 ${named(f.reply)}에 받은 뒤 백이 ${named(at)}에 한 번 더 둬야 ${obj(label)} 마무리해요. 다시 흑 차례가 되니 백의 선수가 아니에요.`;
+  const { why } = f;
+  if (why.kind === "못 살림")
+    return `${start} 하지만 흑이 ${named(f.reply)}에 이어도 다시 단수라 받지 않아요. 백의 선수가 아니에요.`;
+  if (why.kind === "되단수")
+    return `${start} 하지만 흑이 ${named(f.reply)}에 받으면 이번에는 백 ${subj(names(why.danger))} 단수라 백도 ${named(why.again)}에 이어야 해요. 다시 흑 차례가 되니 백의 선수가 아니에요.`;
+  const bigger = rest.filter((s) => s.size > why.loss);
+  if (bigger.length === 0)
+    throw new Error(`${label}: 흑이 받지 않고 둘 더 큰 곳이 없다`);
+  return `${start} 하지만 받지 않아도 많아야 ${why.loss}점 손해라, 흑은 더 큰 ${either(bigger.map((s) => `${s.label}(${s.size}점)`))}에 둬요. 이 판에서는 백의 선수가 아니에요.`;
 }
 
-/** 「E9·D8·E8·D7 네 점이라 8점」 */
+/** 곳마다의 까닭. 「못 살림」이 두 곳이면 까닭이 같으니 한 줄로 묶는다 */
+function falseSenteLines(
+  board: Board,
+  spots: readonly { label: string; size: number; spot: number[] }[],
+  rev: { label: string },
+): string[] {
+  const found = spots.flatMap((s) => {
+    const why = s.label === rev.label ? null : falseSente(board, s.spot);
+    return why ? [{ label: s.label, why }] : [];
+  });
+  const [a, b] = found;
+  if (a && b && found.every((x) => x.why.why.kind === "못 살림"))
+    return [
+      `${a.label}에서 백이 ${named(a.why.move)}에, ${b.label}에서 백이 ${named(b.why.move)}에 두어도 흑 돌이 단수예요. 하지만 흑이 이어도 다시 단수라 받지 않아요. 둘 다 백의 선수가 아니에요.`,
+    ];
+  return found.map((x) =>
+    falseSenteText(
+      x.label,
+      x.why,
+      spots.filter((s) => s.label !== x.label),
+    ),
+  );
+}
+
+/** 「E9·D8·E8·D7 네 자리라 8점」. 돌을 세는 「점」과 섞이지 않게 「자리」로 센다 */
 export function sizeWhy(board: Board, spot: readonly number[]): string {
   const turned = turnedPoints(board, spot);
-  return `${turned.map(named).join("·")} ${ra(points(turned.length))} ${2 * turned.length}점`;
+  return `${turned.map(named).join("·")} ${COUNT[turned.length]} 자리라 ${2 * turned.length}점`;
 }
 
 function fourReverseLines(puzzle: Endgame): string[] {
@@ -1652,7 +1695,7 @@ const both = (labels: string[]) => [...labels].sort().join("·");
 export function compareSums(puzzle: Endgame, move: number): string {
   const { rev, big, small, revSum, bigSum, smallSum } = compareStory(puzzle);
   return [
-    "글자가 적힌 점에 둘 때로 세 봐요.",
+    "글자가 적힌 점에 둔다고 치고 세어 봐요.",
     `역끝내기 ${rev.label}부터 막으면 흑이 ${rev.label}·${small.label}에 먼저 둬 ${rev.size} + ${small.size} = ${revSum}점이에요.`,
     `큰 후수 ${big.label}부터 두면 백이 ${rev.label}에 선수로 두고 ${small.label}에도 둬, 흑은 ${big.label}에만 먼저 둬 ${bigSum}점이에요.`,
     ...(small.spot.includes(move)
@@ -1660,6 +1703,7 @@ export function compareSums(puzzle: Endgame, move: number): string {
           `${big.size === small.size ? "남은" : "작은"} 후수 ${small.label}부터 두면 흑은 ${small.label}에만 먼저 둬 ${smallSum}점이에요.`,
         ]
       : []),
+    "어느 쪽이 큰지 견줘 봐요.",
   ].join(" ");
 }
 
@@ -1713,21 +1757,20 @@ function compareLines(puzzle: Endgame): string[] {
       const labels = rest.filter((r) => r.sum === sum).map((r) => r.label);
       return `${either(labels)}부터 두면 ${result(lead - (top - sum))}.`;
     });
+  const bigName = same
+    ? either([spotName(big), spotName(small)])
+    : spotName(big);
+  // 결론과 두 합이 맨 앞이고, 크기와 선수의 까닭은 그 아래다. 휴대폰에서 판과 함께 보이게 여섯 항목까지만 둔다
   return [
-    `누가 먼저 두느냐에 따라 주인이 바뀌는 점은 하나가 2점이에요. ${copula(spots.map((x) => `${topic(spotName(x))} ${sizeWhy(board, x.spot)}`).join(", "))}.`,
-    held.kind === "잡는다"
-      ? `${big.label}에 흑이 먼저 두면 백 ${obj(stones)} 잡고, 백이 먼저 두면 그 돌이 살아요.`
-      : `${big.label}에 흑이 먼저 두면 흑 ${subj(stones)} 살고, 백이 먼저 두면 그 돌이 잡혀요.`,
+    `${spotName(rev)}부터 막으면 ${rev.size} + ${small.size} = ${revSum}점, ${bigName}부터 두면 ${bigSum}점이에요. ${top}점이 더 커서 ${c.revWins ? `${spotName(rev)}부터 막았어요` : `${spotName(big)}부터 뒀어요`}. 끝까지 두면 흑이 ${lead > 0 ? `${lead}점 앞서요` : `${-lead}점 져요`}. ${others.join(" ")}`,
+    `흑이 먼저 두는 곳의 크기를 더한 값이에요. ${rev.label}부터 막으면 백이 ${spotName(big)}에 두니 흑은 ${wa(rev.label)} ${spotName(small)}에 먼저 둬요. ${either(same ? [big.label, small.label] : [big.label])}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${same ? "남은 후수" : small.label}에도 두니, 흑은 ${same ? "한 곳" : big.label}에만 먼저 둬요.`,
+    `누가 먼저 두느냐에 따라 주인이 바뀌는 자리는 하나가 2점이에요. ${copula(spots.map((x) => `${topic(spotName(x))} ${sizeWhy(board, x.spot)}`).join(", "))}. ${
+      held.kind === "잡는다"
+        ? `${big.label}에 흑이 먼저 두면 백 ${obj(stones)} 잡고, 백이 먼저 두면 그 돌이 살아요.`
+        : `${big.label}에 흑이 먼저 두면 흑 ${subj(stones)} 살고, 백이 먼저 두면 그 돌이 잡혀요.`
+    }`,
     `${topic(rev.label)} 백의 선수 자리예요. 백이 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어야 해요. 흑이 먼저 막으면 역끝내기예요.`,
-    ...spots.flatMap((x) => {
-      const why = x === rev ? null : falseSente(board, x.spot);
-      return why ? [falseSenteText(x.label, why)] : [];
-    }),
-    `${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${wa(rev.label)} ${small.label}에 먼저 둬요. ${rev.size} + ${small.size} = ${revSum}점이에요.`,
-    same
-      ? `${either([spotName(big), spotName(small)])}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 남은 후수에도 두니, 흑은 한 곳에만 먼저 둬요. 어느 쪽이든 ${bigSum}점이에요.`
-      : `${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${small.label}에도 두니, 흑은 ${big.label}에만 먼저 둬요. ${bigSum}점이에요.`,
-    `${top}점이 더 커서 ${c.revWins ? `${spotName(rev)}부터 막았어요` : `${spotName(big)}부터 뒀어요`}. 끝까지 두면 흑 ${end.black}점, 백 ${end.white}점으로 흑이 ${lead > 0 ? `${lead}점 앞서요` : `${-lead}점 져요`}. ${others.join(" ")}`,
+    ...falseSenteLines(board, spots, rev),
   ];
 }
 

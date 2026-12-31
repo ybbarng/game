@@ -40,7 +40,10 @@ describe("역끝내기냐 큰 후수냐: 화면 판정", () => {
         for (const at of spot) {
           if (at === answer) continue;
           const told = endgameWrong(p, at);
-          expect(told?.hint).toContain("글자가 적힌 점에 둘 때로 세 봐요.");
+          expect(told?.hint).toContain(
+            "글자가 적힌 점에 둔다고 치고 세어 봐요.",
+          );
+          expect(told?.hint).toMatch(/어느 쪽이 큰지 견줘 봐요\.$/);
           expect(told?.hint).toContain(`= ${revSum}점`);
           expect(told?.hint).toContain(
             `${big.label}에만 먼저 둬 ${bigSum}점이에요.`,
@@ -59,13 +62,13 @@ describe("역끝내기냐 큰 후수냐: 화면 판정", () => {
   );
 
   it.each(rows)(
-    "%s: 푼 뒤 해설에 두 순서의 합과, 큰 쪽이 정답이라는 말이 나온다",
+    "%s: 푼 뒤 해설의 첫 항목에 두 순서의 합과, 큰 쪽이 정답이라는 말이 나온다",
     (_id, p) => {
       const { rev, big, revSum, bigSum, revWins } = compareStory(p);
       const { board } = puzzleState(p);
-      const text = explainSolved(p, board, solutionOf(p), 1).join("\n");
-      expect(text).toContain(`= ${revSum}점이에요.`);
-      expect(text).toContain(`${bigSum}점이에요.`);
+      const text = explainSolved(p, board, solutionOf(p), 1)[0];
+      expect(text).toContain(`= ${revSum}점, `);
+      expect(text).toContain(`부터 두면 ${bigSum}점이에요.`);
       expect(text).toContain(
         revWins
           ? `${revSum}점이 더 커서 ${rev.label}(${p.solution})부터 막았어요.`

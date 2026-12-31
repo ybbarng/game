@@ -1242,7 +1242,7 @@ test(
       "단수가 아니어도 선수인 수",
       "상대의 선수 자리",
       "누가 두어도 선수인 곳",
-      "주인이 바뀌는 점 세기",
+      "주인이 바뀌는 자리 세기",
       "단수여도 백의 선수가 아닌 곳",
       "역끝내기냐 큰 후수냐",
       "백의 선수 자리를 후수로 세면",
@@ -1256,7 +1256,7 @@ test(
         title === "몇 점짜리일까" ||
         title === "상대의 선수 자리" ||
         title === "누가 두어도 선수인 곳" ||
-        title === "주인이 바뀌는 점 세기" ||
+        title === "주인이 바뀌는 자리 세기" ||
         title === "단수여도 백의 선수가 아닌 곳" ||
         title === "역끝내기냐 큰 후수냐" ||
         title === "곳이 넷이면" ||
@@ -1274,7 +1274,7 @@ test(
     await page.getByRole("button", { name: /^선수/ }).click();
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await page
-      .getByRole("button", { name: "백이 두면 흑 돌이 단수가 되는 곳" })
+      .getByRole("button", { name: "백이 두면 흑이 꼭 받아야 하는 곳" })
       .click();
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await page.getByRole("button", { name: "백의 선수 자리 2점짜리" }).click();
@@ -1517,7 +1517,7 @@ test(
     await placeAt(page, first, touch);
     await expect(status).toHaveText("끝내기를 잘 골랐어요!");
     await expect(
-      page.getByText(/먼저 둬요\. 2 \+ 8 = 10점이에요\./),
+      page.getByText(/막으면 2 \+ 8 = 10점, .*10점이 더 커서 [A-C]\(/),
     ).toBeVisible();
     await page.screenshot({
       path: info.outputPath("baduk-endgame-compare.png"),

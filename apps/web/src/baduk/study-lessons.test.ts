@@ -511,7 +511,9 @@ describe("끝내기 단원", () => {
     // 크기를 세는 쪽: 글의 크기가 엔진이 센 크기다
     for (const [i, label] of ["A", "B", "C"].entries())
       expect(
-        bodyOf("주인이 바뀌는 점 세기").find((t) => t.startsWith(`${label}(`)),
+        bodyOf("주인이 바뀌는 자리 세기").find((t) =>
+          t.startsWith(`${label}(`),
+        ),
       ).toMatch(new RegExp(` × 2 = ${spotSizesOf(p)[i]}점짜리예요\\.$`));
     // 백의 선수가 아닌 까닭은 후수 두 곳 모두에 있고, 묶음 첫 문제 해설과 같은 글이다
     const told = explainSolved(p, start, rev, 1);

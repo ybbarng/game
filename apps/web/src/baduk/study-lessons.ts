@@ -333,7 +333,7 @@ const CMP = COMPARE_STORY;
 const CMP_SUM = CMP.rev.size + CMP.small.size;
 /** 역끝내기냐 큰 후수냐 그림의 후수 두 곳 이름(「A·C」) */
 const CMP_GOTES = [CMP.big.label, CMP.small.label].sort().join("·");
-/** 그 그림의 곳마다 이름, 걸린 돌, 누가 먼저 두느냐에 따라 주인이 바뀌는 점(study-lessons.test.ts가 끝난 판을 견준다) */
+/** 그 그림의 곳마다 이름, 걸린 돌, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리(study-lessons.test.ts가 끝난 판을 견준다) */
 const CMP_SIZES = (() => {
   const { board } = puzzleState(ENDGAME_COMPARE_PUZZLE);
   const { rev, big, small } = compareStory(ENDGAME_COMPARE_PUZZLE);
@@ -360,11 +360,15 @@ const CMP_SIZES = (() => {
 /** 그 그림의 후수 두 곳에서, 백이 두면 흑 돌이 단수가 되는데도 백의 선수가 아닌 까닭 */
 const CMP_FALSE_SENTE = (() => {
   const { board } = puzzleState(ENDGAME_COMPARE_PUZZLE);
-  const { big, small } = compareStory(ENDGAME_COMPARE_PUZZLE);
+  const { rev, big, small } = compareStory(ENDGAME_COMPARE_PUZZLE);
   return [big, small].map((s) => {
     const why = falseSente(board, s.spot);
     if (!why) throw new Error(`${s.label}: 단수가 되는 자리가 없다`);
-    return falseSenteText(s.label, why);
+    return falseSenteText(
+      s.label,
+      why,
+      [rev, big, small].filter((x) => x !== s),
+    );
   });
 })();
 /** 그 그림의 세 곳 이름(「A·B·C」) */
@@ -1121,15 +1125,15 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       },
       {
         kind: "explain",
-        title: "주인이 바뀌는 점 세기",
+        title: "주인이 바뀌는 자리 세기",
         body: [
           `앞의 역끝내기 그림은 세 곳 크기가 같았어요. 이번 그림에는 크기가 다른 곳이 있어요. 끝내기가 ${SPOT_LABELS.slice(0, 3).join("·")} 세 곳 남았고, 흑 차례예요.`,
-          "돌이 여럿 걸린 곳은 주인이 바뀌는 점을 세면 빨라요. 한 점의 주인이 백에서 흑으로 바뀌면 흑이 1점 늘고 백이 1점 줄어, 점수 차가 2점 달라져요. 누가 먼저 두느냐에 따라 주인이 바뀌는 점을 세고 두 배를 하면 그곳의 크기예요.",
+          "내 돌이 놓였거나 내 집인 자리는 내 것이에요. 한 자리의 주인이 백에서 흑으로 바뀌면 흑이 1점 늘고 백이 1점 줄어, 점수 차가 2점 달라져요. 이 그림에서는 누가 먼저 두느냐에 따라 주인이 바뀌는 자리를 세고 두 배를 하면 그곳의 크기예요.",
           ...[CMP_SIZES.big, CMP_SIZES.small].map(
             (s) =>
-              `${topic(s.name)} 흑이 먼저 두면 ${s.stake}. ${s.turned} ${COUNT[s.count]} 점이 모두 흑 것이 되고, 백이 먼저 두면 모두 백 것이 돼요. ${s.count} × 2 = ${s.count * 2}점짜리예요.`,
+              `${topic(s.name)} 흑이 먼저 두면 ${s.stake}. ${s.turned} ${COUNT[s.count]} 자리가 모두 흑 것이 되고, 백이 먼저 두면 모두 백 것이 돼요. ${s.count} × 2 = ${s.count * 2}점짜리예요.`,
           ),
-          `${topic(CMP_SIZES.rev.name)} 백이 먼저 두면 흑이 ${CMP.reply}에 이어 받아요. 이어도 ${topic(CMP.reply)} 그대로 흑 것이라, 주인이 바뀌는 점은 ${CMP_SIZES.rev.turned} 하나예요. ${CMP_SIZES.rev.count} × 2 = ${CMP_SIZES.rev.count * 2}점짜리예요.`,
+          `${topic(CMP_SIZES.rev.name)} 백이 먼저 두면 흑이 ${CMP.reply}에 이어 받아요. 이어도 ${topic(CMP.reply)} 그대로 흑 것이라, 주인이 바뀌는 자리는 ${CMP_SIZES.rev.turned} 하나예요. ${CMP_SIZES.rev.count} × 2 = ${CMP_SIZES.rev.count * 2}점짜리예요.`,
         ],
         scene: sceneOf(
           ENDGAME_COMPARE_PUZZLE,
@@ -1142,7 +1146,8 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         body: [
           `같은 그림에서 ${topic(CMP.rev.label)} 백의 선수 자리예요. 백이 두면 흑 ${COUNT[CMP.stones]} 점이 단수가 되고, 흑이 ${CMP.reply}에 이으면 백이 ${CMP.rev.label}에 더 둘 것이 없어 다시 백 차례예요. 흑이 먼저 막으면 역끝내기예요.`,
           ...CMP_FALSE_SENTE,
-          "그래서 단수가 되는지만 보지 말고 그다음까지 봐요. 흑이 이어서 살 수 있고, 그 뒤 백이 그곳에 다시 두지 않아도 될 때 백의 선수 자리예요.",
+          // 다른 묶음에는 받은 뒤에도 그곳에 2점이 남는 백의 선수가 있어, 규칙으로 넓히지 않고 이 그림만 말한다
+          `그래서 단수가 되는지만 보지 말고 그다음까지 봐요. 이 그림에서 백이 두면 흑이 꼭 받아야 하는 곳은 ${CMP.rev.label} 하나예요.`,
         ],
         scene: sceneOf(
           ENDGAME_COMPARE_PUZZLE,
@@ -1243,8 +1248,11 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       },
       {
         kind: "quiz",
-        question: `흑 차례예요. ${REVERSE_SIZE}점짜리 끝내기가 세 곳 남았어요. 그 가운데 한 곳은 흑이 두면 후수지만, 백이 두면 흑 돌이 단수가 되는 곳이에요. 어디부터 둘까요?`,
-        options: ["백이 두면 흑 돌이 단수가 되는 곳", "다른 곳"],
+        question: `흑 차례예요. ${REVERSE_SIZE}점짜리 끝내기가 세 곳 남았어요. 그 가운데 한 곳은 흑이 두면 후수지만, 백이 두면 흑이 꼭 받아야 하는 곳이에요. 나머지 두 곳은 누가 두어도 받지 않아도 돼요. 어디부터 둘까요?`,
+        options: [
+          "백이 두면 흑이 꼭 받아야 하는 곳",
+          "누가 두어도 받지 않아도 되는 곳",
+        ],
         answer: 0,
         explain:
           "다른 곳부터 두면 백이 그곳에 선수로 두고, 내가 받은 뒤 다시 백 차례라 남은 곳까지 가져가요. 그곳을 먼저 막는 역끝내기를 두면 세 곳 가운데 두 곳을 내가 가져요.",
@@ -1264,11 +1272,11 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       {
         kind: "quiz",
         question:
-          "흑이 두어도, 백이 두어도 상대 돌이 단수가 되는 곳을 뭐라고 할까요?",
+          "흑이 두어도, 백이 두어도 상대가 꼭 받아야 하는 곳을 뭐라고 할까요?",
         options: ["양선수", "역끝내기", "후수"],
         answer: 0,
         explain:
-          "누가 두어도 상대가 받아야 하니 양선수예요. 먼저 두는 쪽이 선수로 가져가니 가장 먼저 둬요.",
+          "흑이 두어도 백이 두어도 선수라 양선수예요. 먼저 두는 쪽이 선수로 가져가니 가장 먼저 둬요.",
       },
     ],
   },

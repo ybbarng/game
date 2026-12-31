@@ -225,7 +225,7 @@ describe("역끝내기냐 큰 후수냐: 해설이 말하는 크기와 선수의
   };
 
   it.each(rows)(
-    "%s: 주인이 바뀌는 점의 두 배가 그곳의 크기이고, 큰 후수에 걸린 돌은 모두 그 점에 든다",
+    "%s: 주인이 바뀌는 자리의 두 배가 그곳의 크기이고, 큰 후수에 걸린 돌은 모두 그 자리에 든다",
     (_id, p) => {
       const { board } = puzzleState(p);
       const { rev, big, small } = compareStory(p);
@@ -254,11 +254,11 @@ describe("역끝내기냐 큰 후수냐: 해설이 말하는 크기와 선수의
       );
       expect(spotScore(asked, rev.spot, 2)).toBe(spotScore(asked, rev.spot, 1));
       for (const { label, spot } of [big, small]) {
-        const why = falseSente(board, spot);
+        const found = falseSente(board, spot);
         const atari = spot.filter(
           (at) => tryPlace(board, at, 2).ok && makesAtari(board, at, 2),
         );
-        expect(why !== null, label).toBe(atari.length > 0);
+        expect(found !== null, label).toBe(atari.length > 0);
         // 단수가 되는 백의 자리마다 까닭이 있다: 백이 더 손해이거나, 이어도 살지 못하거나, 이은 뒤 백이 또 둬야 한다
         const white = spotScore(board, spot, 2);
         for (const at of atari) {
@@ -279,24 +279,39 @@ describe("역끝내기냐 큰 후수냐: 해설이 말하는 크기와 선수의
             `${label} ${name(at)}`,
           ).toBeGreaterThan(white);
         }
-        if (!why) continue;
-        expect(atari).toContain(why.move);
-        const one = put(board, why.move, 2);
-        for (const q of why.stones)
-          expect(groupOf(one, q).liberties).toEqual([why.reply]);
-        const two = put(one, why.reply, 1);
-        if (!why.again) {
+        if (!found) continue;
+        const { why, reply } = found;
+        expect(atari).toContain(found.move);
+        const one = put(board, found.move, 2);
+        for (const q of found.stones)
+          expect(groupOf(one, q).liberties).toEqual([reply]);
+        const two = put(one, reply, 1);
+        if (why.kind === "못 살림") {
           // 이어도 다시 단수이고, 이렇게 살릴 수 있는 다른 단수 자리도 없다
-          expect(groupOf(two, why.reply).liberties).toHaveLength(1);
+          expect(groupOf(two, reply).liberties).toHaveLength(1);
           continue;
         }
-        expect(groupOf(two, why.reply).liberties.length).toBeGreaterThan(1);
+        expect(groupOf(two, reply).liberties.length).toBeGreaterThan(1);
         // 해설이 부르는 백의 자리는 백에게 손해가 아닌 수다
         expect(spotScore(one, spot, 1)).toBe(white);
-        for (const q of why.again.danger)
-          expect(groupOf(two, q).liberties).toEqual([why.again.at]);
+        if (why.kind === "작은 위협") {
+          // 받지 않아 돌이 잡힌 판과, 받고 흑이 이어 둔 판의 차이가 말한 손해이고, 다른 두 곳이 모두 그보다 크다
+          const caught = put(one, reply, 2);
+          for (const q of found.stones) expect(caught[q]).toBe(0);
+          expect(
+            spotScore(two, spot, 1) - spotScore(caught, spot, 1),
+            label,
+          ).toBe(why.loss);
+          for (const other of [rev, big, small])
+            if (other.label !== label)
+              expect(other.size).toBeGreaterThan(why.loss);
+          continue;
+        }
+        expect(why.danger.length).toBeGreaterThan(0);
+        for (const q of why.danger)
+          expect(groupOf(two, q).liberties).toEqual([why.again]);
         // 백이 다시 두어야 백이 먼저 둔 값이 되고, 두지 않으면 흑이 두어 2점 이상 달라진다
-        const three = put(two, why.again.at, 2);
+        const three = put(two, why.again, 2);
         expect(spotScore(three, spot, 1)).toBe(white);
         expect(spotScore(two, spot, 1) - white).toBeGreaterThanOrEqual(2);
       }
@@ -304,16 +319,17 @@ describe("역끝내기냐 큰 후수냐: 해설이 말하는 크기와 선수의
   );
 
   it.each(rows)(
-    "%s: 해설의 끝난 점수 차는 기록한 정답의 값이고, 다른 곳부터 둘 때의 점수 차도 기록과 같다",
+    "%s: 해설은 결론부터 여섯 항목까지이고, 첫 항목의 끝난 점수 차는 기록한 정답의 값이며 다른 곳부터 둘 때의 점수 차도 기록과 같다",
     (_id, p) => {
       const { scores } = recorded(p);
       const { rev, big, small, revWins } = compareStory(p);
       const told = explainSolved(p, puzzleState(p).board, solutionOf(p), 1);
-      const last = told.at(-1) ?? "";
+      expect(told.length).toBeLessThanOrEqual(6);
+      const first = told[0] ?? "";
       /** 「9점 앞서요」는 9, 「3점 져요」는 −3 */
       const said = (pattern: string) => {
         const m = new RegExp(`${pattern} (\\d+)점만? (앞서요|져요)\\.`).exec(
-          last,
+          first,
         );
         return m ? Number(m[1]) * (m[2] === "져요" ? -1 : 1) : null;
       };
