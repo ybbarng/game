@@ -414,6 +414,7 @@ export class HostRoom<
           clock: this.clock,
           mySeat: () => 0,
           seatOfPeer: (peerId) => this.seatOf(peerId),
+          gameNo: () => this.gameNo,
           apply: (resolved) => {
             const action = claimSpec.action(resolved) as ActionT | null;
             if (action !== null) this.landClaims(action);

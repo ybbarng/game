@@ -358,6 +358,7 @@ type ClaimsResolved = { v: 1; kind: "claims-resolved"; game: string; batch: numb
 
 - 메시지에 `t`가 없어(꼬리표는 `v`·`kind`) 방 코드의 `isGuestMessage`·`isHostMessage`를 지나지 못한다. 이 기능이 없는 옛 클라이언트는 그냥 버린다(`claim-compat.test.ts`). 함께 정한 난수는 `{ jr: 1, k: "commit" | "reveal" }`.
 - 계약은 `packages/fair-play` 대신 `apps/web/src/net`에 두었다(같은 시기 fair-play의 다시 섞기 작업과 겹치지 않게). 엔진 패키지가 청구 모양을 알아야 하면 그때 옮긴다.
+- `claimId`는 `<게임 번호>-<난수>`다. 게임 번호는 한 판 더마다 1씩 는다. 받는 기기는 자기가 하는 게임보다 앞 번호의 청구를 버린다. 번호가 없는 예전 화면의 청구는 그대로 받는다. 칸을 따로 두지 않은 것은, 모르는 칸을 버리는 예전 방장의 발표가 낸 사람의 것과 달라지기 때문이다.
 - **1층 처리 순서는 도착 순이 아니라 `(seen, seat, claimId)`**다. 방장이 바꿀 수 없고 모두가 같은 순서를 계산한다. 같은 판을 두고 겨루는 순서(`rtMs`)는 2층이 정한다.
 - 판정 값(처음 값, `CLAIM_RULES`): 묶음 창 `windowMs` 300, 옛 판 창 `staleBoards` 1(`at − seen > 1`이면 벌칙 없이 버림), 이의 유예 `graceMs` 5초, 한 묶음 자리당 `maxPerSeat` 4. 게임이 `KitClaims.rules`로 바꾼다.
 - 참가자의 이의(기존 부정 알림 `raiseIncident` → 모두에게 `incident`, 경찰관 팝업과 같은 흐름): 직접 받은 청구가 유예 안에 어느 발표에도 없음(방장 탓), 내 자리로 내가 보내지 않은 청구, 순서가 정해진 순서와 다름, 같은 판을 다르게 판정, 판 번호 `at`이 내 마지막 판과 다름(방장 탓), 발표 속 청구 내용이 직접 받은 것과 다름(방장인지 청구자인지 가리지 못해 `seat: null`), 방장이 발표를 미뤄 정직한 청구를 「늦음」으로 만듦(아래). 남의 자리를 사칭한 청구는 모두가 버린다.

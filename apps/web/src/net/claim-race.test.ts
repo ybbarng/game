@@ -101,13 +101,23 @@ function setup(
       clock,
       mySeat: () => seats[id] ?? null,
       seatOfPeer: (peer) => seats[peer] ?? null,
+      gameNo: () => games[id],
       object: (seat, reason) => objections.push(`${id}:${seat}:${reason}`),
       newId: () => `${id}x${n++}`,
     });
   };
+  const games: Record<Id, number> = { host: 1, g1: 1, g2: 1 };
   const hubs = { host: hub("host"), g1: hub("g1"), g2: hub("g2") };
   hubs.host.onResolved((r) => resolved.push(r));
   for (const h of Object.values(hubs)) h.observe(0);
+  /** 이 기기들이 한 판 더로 넘어가 새 게임의 첫 판을 본다 */
+  const nextGame = (...ids: Id[]) => {
+    for (const id of ids) {
+      games[id]++;
+      hubs[id].reopen();
+      hubs[id].observe(0);
+    }
+  };
   /** 방장이 판을 낸 시각 기준으로 각 기기가 그 판을 받는(그리는) 때에 `observe` */
   const showAt = (board: number) => {
     hubs.host.observe(board);
@@ -122,7 +132,7 @@ function setup(
       hubs[id].claim({}, { seen: board, rtMs: report }),
     );
   };
-  const out = { clock, hubs, objections, resolved, showAt, pressAt };
+  const out = { clock, hubs, objections, resolved, showAt, pressAt, nextGame };
   lastSetup = out;
   return out;
 }
@@ -527,6 +537,91 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     g1.observe(0);
     t.clock.advance(5_000);
     expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+  });
+
+  describe("한 판 더 뒤에 닿은 앞 게임의 외침", () => {
+    /** 핑은 그대로 두고, `from`이 `to`에게 보내는 외침만 1초 걸린다 */
+    const slowShout =
+      (from: Id, to: Id): DelayFn =>
+      (f, t, n, m) =>
+        f === from && t === to && (m as { kind?: string }).kind === "claim"
+          ? 1_000
+          : BASE(f, t, n, m);
+
+    it("방장은 새 게임의 외침으로 발표하지 않는다", async () => {
+      const t = setup({ delay: slowShout("g1", "host") });
+      warmUp(t.clock);
+      t.hubs.g1.claim({}, { seen: 0, rtMs: 250 });
+      t.nextGame("host", "g1", "g2");
+      t.clock.advance(10_000);
+      await t.hubs.host.settled();
+      expect(t.resolved).toEqual([]);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("다른 참가자는 새 게임에서 발표를 기다리지 않는다", async () => {
+      const t = setup({ delay: slowShout("g1", "g2") });
+      warmUp(t.clock);
+      race(t, [{ id: "g1", rt: 250 }]);
+      t.clock.advance(900);
+      await until(() => t.resolved.length === 1);
+      // 발표가 모두에게 닿은 뒤에 넘어간다
+      t.clock.advance(100);
+      t.nextGame("host", "g1", "g2");
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("동점을 가르는 사이 새 게임이 열리면 그 묶음은 발표하지 않는다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      race(t, [
+        { id: "host", rt: 125 },
+        { id: "g1", rt: 120 },
+      ]);
+      t.clock.advance(125 + SEND + 2 * 60 + RACE_GATHER.marginMs);
+      t.nextGame("host", "g1", "g2");
+      await t.hubs.host.settled();
+      expect(t.resolved).toEqual([]);
+    });
+
+    it("새 게임의 발표에 들어 있으면 낸 사람이 이의를 낸다", async () => {
+      let old: ClaimsResolved["entries"] = [];
+      const t = setup({
+        tamper: (r) => {
+          if (old.length > 0) return { ...r, entries: old };
+          old = r.entries;
+          return r;
+        },
+      });
+      warmUp(t.clock);
+      race(t, [{ id: "g1", rt: 250 }]);
+      t.clock.advance(1_500);
+      await until(() => t.resolved.length === 1);
+      t.clock.advance(500);
+      t.nextGame("host", "g1", "g2");
+      t.showAt(1);
+      t.pressAt("g2", 1, 250);
+      t.clock.advance(1_500);
+      await until(() => t.resolved.length === 2);
+      t.clock.advance(500);
+      expect(t.objections).toContain(
+        "g1:0:방장 발표에 내가 보내지 않은 내 청구가 있어요.",
+      );
+    });
+
+    it("새 게임의 외침은 앞 게임의 것과 섞이지 않고 발표된다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      t.nextGame("host", "g1", "g2");
+      warmUp(t.clock);
+      race(t, [{ id: "g1", rt: 250 }]);
+      t.clock.advance(1_500);
+      await until(() => t.resolved.length === 1);
+      t.clock.advance(6_000);
+      expect(order(t.resolved[0])).toEqual([1]);
+      expect(t.objections).toEqual([]);
+    });
   });
 
   it("발표에 반응 시간이 없으면(1층 순서로 몰래 돌아가면) 이의", async () => {

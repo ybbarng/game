@@ -1971,6 +1971,7 @@ export class GuestRoom<
           clock: this.clock,
           mySeat: () => this.seat,
           seatOfPeer: (peerId) => this.seatOfPeer(peerId),
+          gameNo: () => this.gameNo,
           object: (seat, reason) => this.raiseIncident({ seat, reason }),
           // 멘탈 포커 방은 카드를 열 때까지 화면을 미룰 수 있어 판 번호가 방장보다 늦을 수 있다.
           strictAt: () => !this.lobby?.fair,
