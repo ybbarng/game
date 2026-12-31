@@ -339,6 +339,11 @@ describe("네 곳의 역끝내기: 화면 판정과 해설", () => {
       expect(places.length * 2).toBe(Number(size));
       expect(places).toEqual(expect.arrayContaining((stones ?? "").split("·")));
       expect(fate).toBe(color === "백" ? "잡고" : "살고");
+      expect(line).toMatch(
+        color === "백"
+          ? /, 백이 먼저 두면 그 \S+ 점이 살아요\.$/
+          : /, 백이 먼저 두면 그 \S+ 점이 잡혀요\.$/,
+      );
       const said = (stones ?? "")
         .split("·")
         .map((s) => `${color}${s}`)
