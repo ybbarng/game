@@ -61,12 +61,13 @@ async function tick(clock: ManualClock, ms: number) {
 async function setup(
   delay: DelayFn,
   hostTransport: (t: Transport) => Transport = (t) => t,
+  kit = buttonKit,
 ) {
   const clock = new ManualClock();
   // 방에 들어오고 시작하는 동안은 지연 없이, 판이 시작된 뒤 시험이 정한 지연을 쓴다.
   const net = new DelayedNetwork(clock, () => 1);
   const host: Host = new HostRoom({
-    kit: buttonKit,
+    kit,
     transport: hostTransport(net.join("host")),
     clock,
     hostName: "방장",
@@ -76,7 +77,7 @@ async function setup(
   });
   const guest = (id: string, name: string): Guest =>
     new GuestRoom({
-      kit: buttonKit,
+      kit,
       transport: net.join(id),
       clock,
       name,
@@ -220,6 +221,33 @@ describe("실시간 청구 1층: 방 전체", () => {
     expect(troubles).toEqual([]);
     // 유예가 지나도 이의가 없다(발표에 들어 있었다).
     await tick(clock, 2_000);
+    expect(troubles).toEqual([]);
+  });
+
+  it("한 판 더 뒤에 닿은 앞 게임의 청구는 버리고, 새 게임의 청구만 발표한다", async () => {
+    // 1번 판이 나오면 게임이 끝난다. 철수 → 방장만 300ms, 나머지 10ms
+    const { clock, host, a, b, troubles, resolved } = await setup(
+      (from, to) => (from === "a" && to === "host" ? 300 : 10),
+      undefined,
+      { ...buttonKit, isOver: (state) => state.board >= 1 },
+    );
+    a.claims?.claim({ button: targetOf(0) });
+    host.match?.submit({ type: "next" });
+    const again = host.rematch();
+    await pump(
+      clock,
+      () => [host, a, b].every((room) => boardOf(room) === 0), // 새 게임의 첫 판
+    );
+    await again;
+    await tick(clock, 1_000);
+    expect(resolved.host).toEqual([]);
+
+    b.claims?.claim({ button: targetOf(0) });
+    a.claims?.claim({ button: targetOf(0) });
+    await tick(clock, 5_000);
+    expect(
+      resolved.host?.flatMap((r) => r.entries.map((e) => e.claim.seat)).sort(),
+    ).toEqual([1, 2]);
     expect(troubles).toEqual([]);
   });
 });

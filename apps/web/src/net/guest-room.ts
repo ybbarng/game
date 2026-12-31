@@ -1273,9 +1273,9 @@ export class GuestRoom<
 > {
   readonly transport: Transport;
   readonly kit: GameKit<Rules, State, View, ActionT, Event, Extra>;
-  /** 이 게임 시드에 넣는 내 비밀 값(한 판 더마다 새로 뽑는다) */
+  /** 이 게임 시드에 넣는 내 비밀 값(새 게임마다 새로 뽑는다) */
   secret: string;
-  /** 이 방에서 몇 번째 게임인가(한 판 더마다 1씩) */
+  /** 이 방에서 몇 번째 게임인가(새 게임마다 1씩, 첫 판을 나누다 접어도 는다) */
   gameNo = 1;
   /** 한 판 더: 앞 게임 검증을 마치고 상태를 지우는 중. 그동안 온 새 게임의 메시지는 이것을 기다린 뒤 처리한다 */
   private rematching: Promise<void> | null = null;
@@ -1971,6 +1971,7 @@ export class GuestRoom<
           clock: this.clock,
           mySeat: () => this.seat,
           seatOfPeer: (peerId) => this.seatOfPeer(peerId),
+          gameNo: () => this.gameNo,
           object: (seat, reason) => this.raiseIncident({ seat, reason }),
           // 멘탈 포커 방은 카드를 열 때까지 화면을 미룰 수 있어 판 번호가 방장보다 늦을 수 있다.
           strictAt: () => !this.lobby?.fair,

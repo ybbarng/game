@@ -19,7 +19,7 @@ export interface ClaimMessage<Body = unknown> {
   kind: "claim";
   /** 어떤 게임의 청구인가(`GameKit.id`). 다른 게임 방의 청구는 버린다 */
   game: string;
-  /** 보낸 기기가 만든 난수(같은 청구를 두 번 세지 않게) */
+  /** 보낸 기기가 만든 `<게임 번호>-<난수>`(같은 청구를 두 번 세지 않게). 예전 화면은 난수만 보낸다 */
   claimId: string;
   /** 청구한 자리. 받은 기기는 보낸 연결의 자리와 맞는지 본다 */
   seat: number;
@@ -60,7 +60,7 @@ export interface ClaimsResolved<Body = unknown, Verdict = unknown> {
   game: string;
   /** 방장이 낸 몇 번째 묶음인가(0부터) */
   batch: number;
-  /** 묶음을 닫을 때 방장 기기의 판 번호. `stale` 판정의 기준이다 */
+  /** 발표할 때 방장 기기의 판 번호. `stale` 판정의 기준이다 */
   at: number;
   entries: ResolvedClaim<Body, Verdict>[];
   /**
@@ -115,6 +115,20 @@ export const CLAIM_RULES: ClaimRules = {
 export const CLAIM_BATCH_MAX = 64;
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * 청구 아이디에 게임 번호(새 게임마다 1씩 는다)를 적는다. 칸을 따로 두면 모르는 칸을 버리는 예전 방장이 빼고 발표해,
+ * 낸 사람이 보낸 것과 달라진다
+ */
+export function claimIdOf(gameNo: number, nonce: string): string {
+  return `${gameNo}-${nonce}`;
+}
+
+/** 아이디에 적힌 게임 번호. 예전 화면이 만든 아이디에는 없어 null */
+export function claimGameNo(claimId: string): number | null {
+  const gameNo = /^(\d{1,9})-/.exec(claimId)?.[1];
+  return gameNo === undefined ? null : Number(gameNo);
+}
 
 function isSeat(value: unknown): value is number {
   return (
@@ -254,7 +268,7 @@ export function compareClaims(a: ClaimMessage, b: ClaimMessage): number {
 }
 
 /**
- * 청구가 가리킨 판을 판정해도 되는가. `at`은 묶음을 닫을 때의 판 번호.
+ * 청구가 가리킨 판을 판정해도 되는가. `at`은 발표할 때의 판 번호.
  * `seen`이 `at − staleBoards`보다 옛 판이면 "늦음"(벌칙 없이 버림), `at`보다 뒤면 아직 없는 판
  */
 export function boardStatus(
