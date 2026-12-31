@@ -44,7 +44,10 @@ const spec: KitClaims<
   },
 };
 
-const seats: Record<string, number> = { host: 0, g1: 1, g2: 2 };
+/** 게임 번호를 적지 않는 예전 화면의 자리. 시험이 메시지를 직접 보낸다 */
+const OLD = 3;
+
+const seats: Record<string, number> = { host: 0, g1: 1, g2: 2, old: OLD };
 type Id = "host" | "g1" | "g2";
 
 /** 한 방향 지연(ms): 방장↔g1 60, 방장↔g2 10, g1↔g2 50 */
@@ -132,7 +135,16 @@ function setup(
       hubs[id].claim({}, { seen: board, rtMs: report }),
     );
   };
-  const out = { clock, hubs, objections, resolved, showAt, pressAt, nextGame };
+  const out = {
+    clock,
+    net,
+    hubs,
+    objections,
+    resolved,
+    showAt,
+    pressAt,
+    nextGame,
+  };
   lastSetup = out;
   return out;
 }
@@ -540,7 +552,7 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
   });
 
   describe("한 판 더 뒤에 닿은 앞 게임의 외침", () => {
-    /** 핑은 그대로 두고, `from`이 `to`에게 보내는 외침만 1초 걸린다 */
+    /** `from`이 `to`에게 보내는 외침이 1초 걸린다. 보낸 차례대로 닿아, 그 뒤에 보낸 핑과 `claim-held`도 함께 밀린다 */
     const slowShout =
       (from: Id, to: Id): DelayFn =>
       (f, t, n, m) =>
@@ -608,6 +620,29 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       expect(t.objections).toContain(
         "g1:0:방장 발표에 내가 보내지 않은 내 청구가 있어요.",
       );
+    });
+
+    it("게임 번호가 없는 외침도 새 게임에서 발표된다", async () => {
+      const t = setup();
+      const old = t.net.join("old");
+      warmUp(t.clock);
+      t.nextGame("host", "g1", "g2");
+      t.clock.advance(250 + SEND);
+      old.send({
+        v: 1,
+        kind: "claim",
+        game: "race",
+        claimId: "q7Zt0Vb3kLm9XcYd",
+        seat: OLD,
+        seen: 0,
+        body: {},
+        rtMs: 250,
+      } satisfies ClaimMessage);
+      t.clock.advance(1_500);
+      await until(() => t.resolved.length === 1);
+      t.clock.advance(6_000);
+      expect(order(t.resolved[0])).toEqual([OLD]);
+      expect(t.objections).toEqual([]);
     });
 
     it("새 게임의 외침은 앞 게임의 것과 섞이지 않고 발표된다", async () => {

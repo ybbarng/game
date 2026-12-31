@@ -117,7 +117,7 @@ export const CLAIM_BATCH_MAX = 64;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
- * 청구 아이디에 게임 번호(한 판 더마다 1씩 는다)를 적는다. 칸을 따로 두면 모르는 칸을 버리는 예전 방장이 빼고 발표해,
+ * 청구 아이디에 게임 번호(새 게임마다 1씩 는다)를 적는다. 칸을 따로 두면 모르는 칸을 버리는 예전 방장이 빼고 발표해,
  * 낸 사람이 보낸 것과 달라진다
  */
 export function claimIdOf(gameNo: number, nonce: string): string {

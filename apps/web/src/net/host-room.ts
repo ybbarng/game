@@ -270,9 +270,9 @@ export class HostRoom<
   private readonly hostName: string;
   private readonly guests = new Map<number, GuestSeat>();
   private readonly names = new Map<number, string>();
-  /** 이 게임 시드에 넣는 방장 비밀 값(한 판 더마다 새로 뽑는다) */
+  /** 이 게임 시드에 넣는 방장 비밀 값(새 게임마다 새로 뽑는다) */
   private hostSecret: string;
-  /** 이 방에서 몇 번째 게임인가(한 판 더마다 1씩) */
+  /** 이 방에서 몇 번째 게임인가(새 게임마다 1씩, 첫 판을 나누다 접어도 는다) */
   gameNo = 1;
   /** 마지막으로 시작을 알린 게임 번호 */
   private toldGame = 0;
