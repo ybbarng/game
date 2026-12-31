@@ -30,12 +30,195 @@ export function libertyCount(board: Board, at: number): number {
   return groupOf(board, at).liberties.length;
 }
 
+/** 길에 둔 적이 있는 판 하나 */
+interface Seen {
+  /** 흑이 있는 점, 백이 있는 점, 빈 점(31점씩 비트로) */
+  readonly points: readonly number[];
+  onPath: boolean;
+}
+
+/** 한 장면을 읽은 것. 읽는 동안에는 모으고, 다 읽으면 기억한다 */
+interface Reading<Answer> {
+  answer: Answer | undefined;
+  /** 길 위에 있어 두지 못한 판들(이 장면보다 앞에 둔 것만) */
+  blocked: Set<Seen>;
+  /** 이 장면에서 바로 둔 판들 */
+  tried: Seen[];
+  /** 답을 내며 읽은(또는 기억에서 꺼낸) 다음 장면들 */
+  inner: Reading<Answer>[];
+  /** 이 장면 아래에서 둔 판들의 `points`를 합친 것. 아무 판도 두지 않았으면 null */
+  points: number[] | null;
+  /** `holds`가 마지막으로 찾아봤지만 이 아래에 없던 판 */
+  without: Seen | null;
+  /** 같은 장면을 다른 길에서 먼저 읽어 둔 것 */
+  older: Reading<Answer> | undefined;
+}
+
+const newReading = <Answer>(): Reading<Answer> => ({
+  answer: undefined,
+  blocked: new Set(),
+  tried: [],
+  inner: [],
+  points: null,
+  without: null,
+  older: undefined,
+});
+
+/** 다 읽은 장면 거의 모두가 막힌 판이 없어 빈 것 하나를 함께 쓴다(고치지 않는다) */
+const NO_BOARDS: Set<Seen> = new Set();
+
+function pointsOf(board: Board): number[] {
+  const chunks = Math.ceil(board.length / 31);
+  const points = new Array<number>(chunks * 3).fill(0);
+  board.forEach((c, i) => {
+    const at = ((c + 2) % 3) * chunks + Math.floor(i / 31);
+    points[at] = (points[at] as number) | (1 << (i % 31));
+  });
+  return points;
+}
+
+function addPoints(to: number[] | null, from: readonly number[]): number[] {
+  if (!to) return [...from];
+  for (let i = 0; i < from.length; i++)
+    to[i] = (to[i] as number) | (from[i] as number);
+  return to;
+}
+
+/** `reading` 아래에서 `board`를 둔 적이 있나 */
+function holds<Answer>(reading: Reading<Answer>, board: Seen): boolean {
+  const { points } = reading;
+  if (!points) return false;
+  // 어느 점이든 그 판의 모습(흑·백·빈 점)이 한 번도 나오지 않았으면 둔 적이 없다. 거의 모두 여기서 갈린다
+  for (let i = 0; i < points.length; i++)
+    if ((board.points[i] as number) & ~(points[i] as number)) return false;
+  if (reading.without === board) return false;
+  if (reading.tried.includes(board)) return true;
+  if (reading.inner.some((next) => holds(next, board))) return true;
+  reading.without = board;
+  return false;
+}
+
+/**
+ * 읽는 길과 기억. 길 위의 판이 다시 나오는 수는 둘 수 없으니(`place`), 같은 장면이라도 어떤 길로 왔느냐에 따라 답이 다를 수 있다.
+ * 그래서 기억해 둔 답은 지금 길에서 읽어도 똑같이 읽게 될 때만 쓴다(`recall`): 그때 막힌 판이 지금도 모두 길 위에 있고,
+ * 그때 둔 판은 지금 길 위에 하나도 없을 때다. 한 장면에 길마다 다른 답이 여럿 남을 수 있다.
+ * 읽기를 시작할 때 이미 있던 판(`before`)은 읽는 내내 길 위에 있어 답이 달라지지 않는다
+ */
+class Path<Answer> {
+  private readonly before: ReadonlySet<string>;
+  private readonly boards = new Map<string, Seen>();
+  /** 읽으면서 길에 둔 판들(차례대로) */
+  private readonly placed: Seen[] = [];
+  /** 장면마다 마지막으로 읽은 것 */
+  private readonly memo = new Map<string, Reading<Answer>>();
+  private reading: Reading<Answer> = newReading();
+
+  constructor(before: Iterable<string>) {
+    this.before = new Set(before);
+  }
+
+  has(key: string): boolean {
+    return this.before.has(key) || this.boards.get(key)?.onPath === true;
+  }
+
+  /** 둘 수 없는 수인가(길 위의 판이 다시 나온다). 그렇다면 지금 읽는 장면의 답은 그 판에 기댄다 */
+  blocks(key: string): boolean {
+    if (this.before.has(key)) return true;
+    const board = this.boards.get(key);
+    if (!board?.onPath) return false;
+    this.reading.blocked.add(board);
+    return true;
+  }
+
+  /** 길 끝에 판을 둔다 */
+  add(key: string, board: Board): void {
+    let seen = this.boards.get(key);
+    if (!seen) {
+      seen = { points: pointsOf(board), onPath: false };
+      this.boards.set(key, seen);
+    }
+    seen.onPath = true;
+    this.placed.push(seen);
+    this.reading.tried.push(seen);
+    this.reading.points = addPoints(this.reading.points, seen.points);
+  }
+
+  /** 길 끝의 판을 뺀다 */
+  delete(): void {
+    const last = this.placed.pop();
+    if (last) last.onPath = false;
+  }
+
+  /** 길 끝의 판에서 `key` 장면을 읽어 둔 답. 지금 길에서 쓸 수 있는 것이 없으면 undefined */
+  recall(key: string): Answer | undefined {
+    let known = this.memo.get(key);
+    while (known && !this.sameHere(known)) known = known.older;
+    if (!known) return undefined;
+    this.take(known);
+    return known.answer;
+  }
+
+  private sameHere(reading: Reading<Answer>): boolean {
+    for (const board of reading.blocked) if (!board.onPath) return false;
+    // 길 끝의 판은 그때도 길 끝에 있었다
+    for (let i = this.placed.length - 2; i >= 0; i--) {
+      const board = this.placed[i] as Seen;
+      if (!reading.blocked.has(board) && holds(reading, board)) return false;
+    }
+    return true;
+  }
+
+  /** 지금 읽는 장면의 답이 `inner`의 답에 기댄다 */
+  private take(inner: Reading<Answer>): void {
+    const { reading } = this;
+    if (inner.points) {
+      reading.inner.push(inner);
+      reading.points = addPoints(reading.points, inner.points);
+    }
+    for (const board of inner.blocked) reading.blocked.add(board);
+  }
+
+  /** 길 끝의 판에서 한 장면을 읽기 시작한다. 돌려준 값은 다 읽은 뒤 `close`에 넘긴다 */
+  open(): Reading<Answer> {
+    const outer = this.reading;
+    this.reading = newReading();
+    return outer;
+  }
+
+  /** 길 끝의 판에서 `key` 장면을 다 읽었다 */
+  close(outer: Reading<Answer>, key: string, answer: Answer): Answer {
+    const { reading } = this;
+    const end = this.placed.at(-1);
+    if (end) reading.blocked.delete(end);
+    reading.answer = answer;
+    // 기억하는 장면이 수백만이라, 모으느라 넉넉히 잡은 자리를 줄이고 같은 것은 함께 쓴다
+    const { points } = reading;
+    if (reading.blocked.size === 0) reading.blocked = NO_BOARDS;
+    reading.tried = reading.tried.slice();
+    reading.inner = reading.inner.slice();
+    const same = reading.inner.find((next) =>
+      next.points?.every((bits, i) => bits === points?.[i]),
+    );
+    if (same) reading.points = same.points;
+    reading.older = this.memo.get(key);
+    this.memo.set(key, reading);
+    this.reading = outer;
+    this.take(reading);
+    return answer;
+  }
+}
+
 /** 돌을 놓아 본다. 둘 수 없으면 null */
-function place(board: Board, at: number, stone: Stone, path: Set<string>) {
+function place(
+  board: Board,
+  at: number,
+  stone: Stone,
+  path: { blocks(key: string): boolean },
+) {
   const tried = tryPlace(board, at, stone);
   if (!tried.ok) return null;
   const key = boardHash(tried.board);
-  if (path.has(key)) return null;
+  if (path.blocks(key)) return null;
   return { board: tried.board, key, captured: tried.captured };
 }
 
@@ -104,15 +287,21 @@ export function canCapture(
   attacker: Stone,
   target: CaptureTarget,
   n: number,
-  path: Set<string> = new Set([boardHash(board)]),
-  memo: Map<string, boolean> = new Map(),
+  history: Iterable<string> = [boardHash(board)],
 ): boolean {
-  return readCapture(board, boardHash(board), attacker, target, n, path, memo);
+  return readCapture(
+    board,
+    boardHash(board),
+    attacker,
+    target,
+    n,
+    new Path(history),
+  );
 }
 
 /**
  * `canCapture`의 읽기. `hash`는 `board`의 판 지문으로, 둔 수에서 센 값을 넘겨 다시 세지 않는다.
- * 판과 지문이 어긋나면 기억(`memo`)이 틀어지니 이 파일 안에서 판과 함께 센 지문만 넘긴다
+ * 판과 지문이 어긋나면 길과 기억(`Path`)이 틀어지니 이 파일 안에서 판과 함께 센 지문만 넘긴다
  */
 function readCapture(
   board: Board,
@@ -120,25 +309,24 @@ function readCapture(
   attacker: Stone,
   target: CaptureTarget,
   n: number,
-  path: Set<string>,
-  memo: Map<string, boolean>,
+  path: Path<boolean>,
 ): boolean {
   if (anyCaptured(board, attacker, target)) return true;
   if (n <= 0) return false;
   // 한 수에 활로는 하나만 줄일 수 있다. 받는 쪽이 쉬기만 해도 활로가 남는다.
   if (targetList(target).every((t) => libertyCount(board, t) > n)) return false;
   const key = `${hash}:${n}`;
-  const known = memo.get(key);
+  const known = path.recall(key);
   if (known !== undefined) return known;
+  const outer = path.open();
   let result = false;
   for (const at of attackCandidates(board, target)) {
-    if (capturesAfter(board, attacker, target, at, n, path, memo)) {
+    if (capturesAfter(board, attacker, target, at, n, path)) {
       result = true;
       break;
     }
   }
-  memo.set(key, result);
-  return result;
+  return path.close(outer, key, result);
 }
 
 /** `attacker`가 `at`에 두면 남은 `n`수(이 수 포함) 안에 따내나 */
@@ -148,23 +336,22 @@ function capturesAfter(
   target: CaptureTarget,
   at: number,
   n: number,
-  path: Set<string>,
-  memo: Map<string, boolean>,
+  path: Path<boolean>,
 ): boolean {
   const next = place(board, at, attacker, path);
   if (!next) return false;
   if (anyCaptured(next.board, attacker, target)) return true;
   if (n <= 1) return false;
   const defender = other(attacker);
-  path.add(next.key);
+  path.add(next.key, next.board);
   try {
     // 쉬기
-    if (!readCapture(next.board, next.key, attacker, target, n - 1, path, memo))
+    if (!readCapture(next.board, next.key, attacker, target, n - 1, path))
       return false;
     for (const d of defenseCandidates(next.board, target)) {
       const reply = place(next.board, d, defender, path);
       if (!reply) continue;
-      path.add(reply.key);
+      path.add(reply.key, reply.board);
       const ok = readCapture(
         reply.board,
         reply.key,
@@ -172,14 +359,13 @@ function capturesAfter(
         target,
         n - 1,
         path,
-        memo,
       );
-      path.delete(reply.key);
+      path.delete();
       if (!ok) return false;
     }
     return true;
   } finally {
-    path.delete(next.key);
+    path.delete();
   }
 }
 
@@ -197,8 +383,7 @@ export function capturesWithin(
     target,
     at,
     n,
-    new Set([boardHash(board)]),
-    new Map(),
+    new Path([boardHash(board)]),
   );
 }
 
@@ -209,12 +394,11 @@ export function captureMoves(
   target: CaptureTarget,
   n: number,
 ): number[] {
-  const path = new Set([boardHash(board)]);
-  const memo = new Map<string, boolean>();
+  const path = new Path<boolean>([boardHash(board)]);
   const out: number[] = [];
   for (let at = 0; at < board.length; at++) {
     if (board[at] !== 0) continue;
-    if (capturesAfter(board, attacker, target, at, n, path, memo)) out.push(at);
+    if (capturesAfter(board, attacker, target, at, n, path)) out.push(at);
   }
   return out;
 }
@@ -228,15 +412,7 @@ export function movesToCapture(
   history: Iterable<string> = [],
 ): number | null {
   for (let k = 0; k <= n; k++)
-    if (
-      canCapture(
-        board,
-        attacker,
-        target,
-        k,
-        new Set([...history, boardHash(board)]),
-      )
-    )
+    if (canCapture(board, attacker, target, k, [...history, boardHash(board)]))
       return k;
   return null;
 }
@@ -300,48 +476,54 @@ export function ladderMoves(
   attacker: Stone,
   target: number,
   at: number,
-  path: Set<string> = new Set([boardHash(board)]),
-  memo: Map<string, number | null> = new Map(),
+  history: Iterable<string> = [boardHash(board)],
+): number | null {
+  return readLadder(board, attacker, target, at, new Path(history));
+}
+
+/** `ladderMoves`의 읽기 */
+function readLadder(
+  board: Board,
+  attacker: Stone,
+  target: number,
+  at: number,
+  path: Path<number | null>,
 ): number | null {
   const next = place(board, at, attacker, path);
   if (!next) return null;
   if (next.board[target] !== other(attacker)) return 1;
   if (libertyCount(next.board, target) !== 1) return null;
-  const known = memo.get(next.key);
-  if (known !== undefined) return known;
+  path.add(next.key, next.board);
+  const known = path.recall(next.key);
+  if (known !== undefined) {
+    path.delete();
+    return known;
+  }
   const defender = other(attacker);
-  path.add(next.key);
-  // 받는 쪽이 둔 판마다 공격하는 쪽이 가장 빨리 잡는 수. 하나라도 못 잡으면 null
-  let worst = 0;
-  const replies: Board[] = [next.board];
-  for (const d of defenseCandidates(next.board, target)) {
-    const reply = place(next.board, d, defender, path);
-    if (reply) replies.push(reply.board);
-  }
-  let result: number | null = null;
-  try {
-    for (const after of replies) {
-      if (after[target] !== defender) continue;
-      const key = boardHash(after);
-      path.add(key);
-      let best: number | null = null;
-      for (const l of groupOf(after, target).liberties) {
-        const n = ladderMoves(after, attacker, target, l, path, memo);
-        if (n !== null && (best === null || n < best)) best = n;
-      }
-      path.delete(key);
-      if (best === null) {
-        worst = -1;
-        break;
-      }
-      worst = Math.max(worst, best);
+  /** 받는 쪽이 둔 판에서 공격하는 쪽이 가장 빨리 잡는 수. 못 잡으면 null */
+  const fastest = (after: Board): number | null => {
+    let best: number | null = null;
+    for (const l of groupOf(after, target).liberties) {
+      const n = readLadder(after, attacker, target, l, path);
+      if (n !== null && (best === null || n < best)) best = n;
     }
-    result = worst < 0 ? null : worst + 1;
-  } finally {
-    path.delete(next.key);
+    return best;
+  };
+  const outer = path.open();
+  // 쉬기부터 본다. 하나라도 못 잡으면 null
+  let worst = fastest(next.board);
+  for (const d of defenseCandidates(next.board, target)) {
+    if (worst === null) break;
+    const reply = place(next.board, d, defender, path);
+    if (!reply || reply.board[target] !== defender) continue;
+    path.add(reply.key, reply.board);
+    const n = fastest(reply.board);
+    path.delete();
+    worst = n === null ? null : Math.max(worst, n);
   }
-  memo.set(next.key, result);
-  return result;
+  path.close(outer, next.key, worst === null ? null : worst + 1);
+  path.delete();
+  return worst === null ? null : worst + 1;
 }
 
 /**
@@ -365,13 +547,7 @@ export function ladderDefense(
     if (seen.has(key)) continue;
     let cost: number | null = null;
     for (const l of groupOf(tried.board, target).liberties) {
-      const n = ladderMoves(
-        tried.board,
-        attacker,
-        target,
-        l,
-        new Set([...seen, key]),
-      );
+      const n = ladderMoves(tried.board, attacker, target, l, [...seen, key]);
       if (n !== null && (cost === null || n < cost)) cost = n;
     }
     const value = cost ?? Number.POSITIVE_INFINITY;
@@ -520,15 +696,15 @@ export function canLive(
   problem: LifeProblem,
   toPlay: Stone,
   depth: number,
-  path: Set<string> = new Set([boardHash(board)]),
-  memo: Map<string, boolean> = new Map(),
 ): boolean {
-  return readLive(board, boardHash(board), problem, toPlay, depth, path, memo);
+  const hash = boardHash(board);
+  const path = new Path<boolean>([hash]);
+  return readLive(board, hash, problem, toPlay, depth, path);
 }
 
 /**
  * `canLive`의 읽기. `hash`는 `board`의 판 지문으로, 둔 수에서 센 값을 넘겨 다시 세지 않는다.
- * 판과 지문이 어긋나면 기억(`memo`)이 틀어지니 이 파일 안에서 판과 함께 센 지문만 넘긴다
+ * 판과 지문이 어긋나면 길과 기억(`Path`)이 틀어지니 이 파일 안에서 판과 함께 센 지문만 넘긴다
  */
 function readLive(
   board: Board,
@@ -536,16 +712,16 @@ function readLive(
   problem: LifeProblem,
   toPlay: Stone,
   depth: number,
-  path: Set<string>,
-  memo: Map<string, boolean>,
+  path: Path<boolean>,
 ): boolean {
   const owner = board[problem.target];
   if (!owner) return false;
   if (passAliveStones(board, owner).has(problem.target)) return true;
   if (depth <= 0) return false;
   const key = `${hash}:${toPlay}:${depth}`;
-  const known = memo.get(key);
+  const known = path.recall(key);
   if (known !== undefined) return known;
+  const outer = path.open();
   let result: boolean;
   if (toPlay === owner) {
     // 사는 쪽: 한 수라도 살면 산다. 쉬기는 살 길이 아니다(산 모양이 아니면 그대로다)
@@ -553,7 +729,7 @@ function readLive(
     for (const at of problem.area) {
       const next = place(board, at, toPlay, path);
       if (!next) continue;
-      path.add(next.key);
+      path.add(next.key, next.board);
       const ok = readLive(
         next.board,
         next.key,
@@ -561,9 +737,8 @@ function readLive(
         other(toPlay),
         depth - 1,
         path,
-        memo,
       );
-      path.delete(next.key);
+      path.delete();
       if (ok) {
         result = true;
         break;
@@ -571,20 +746,12 @@ function readLive(
     }
   } else {
     // 잡는 쪽: 모든 수(쉬기 포함)에 사는 쪽이 살아야 산다
-    result = readLive(
-      board,
-      hash,
-      problem,
-      other(toPlay),
-      depth - 1,
-      path,
-      memo,
-    );
+    result = readLive(board, hash, problem, other(toPlay), depth - 1, path);
     if (result)
       for (const at of problem.area) {
         const next = place(board, at, toPlay, path);
         if (!next) continue;
-        path.add(next.key);
+        path.add(next.key, next.board);
         const ok =
           next.board[problem.target] === owner &&
           readLive(
@@ -594,17 +761,15 @@ function readLive(
             other(toPlay),
             depth - 1,
             path,
-            memo,
           );
-        path.delete(next.key);
+        path.delete();
         if (!ok) {
           result = false;
           break;
         }
       }
   }
-  memo.set(key, result);
-  return result;
+  return path.close(outer, key, result);
 }
 
 /**
@@ -616,15 +781,15 @@ export function canKill(
   problem: LifeProblem,
   toPlay: Stone,
   depth: number,
-  path: Set<string> = new Set([boardHash(board)]),
-  memo: Map<string, boolean> = new Map(),
 ): boolean {
-  return readKill(board, boardHash(board), problem, toPlay, depth, path, memo);
+  const hash = boardHash(board);
+  const path = new Path<boolean>([hash]);
+  return readKill(board, hash, problem, toPlay, depth, path);
 }
 
 /**
  * `canKill`의 읽기. `hash`는 `board`의 판 지문으로, 둔 수에서 센 값을 넘겨 다시 세지 않는다.
- * 판과 지문이 어긋나면 기억(`memo`)이 틀어지니 이 파일 안에서 판과 함께 센 지문만 넘긴다
+ * 판과 지문이 어긋나면 길과 기억(`Path`)이 틀어지니 이 파일 안에서 판과 함께 센 지문만 넘긴다
  */
 function readKill(
   board: Board,
@@ -632,33 +797,24 @@ function readKill(
   problem: LifeProblem,
   toPlay: Stone,
   depth: number,
-  path: Set<string>,
-  memo: Map<string, boolean>,
+  path: Path<boolean>,
 ): boolean {
   const owner = board[problem.target];
   if (!owner) return true;
   if (depth <= 0) return false;
   if (passAliveStones(board, owner).has(problem.target)) return false;
   const key = `${hash}:${toPlay}:${depth}`;
-  const known = memo.get(key);
+  const known = path.recall(key);
   if (known !== undefined) return known;
   const killer = other(owner);
   /** 이 수(null이면 쉬기) 뒤 결과 */
   const after = (at: number | null): boolean | null => {
     if (at === null)
-      return readKill(
-        board,
-        hash,
-        problem,
-        other(toPlay),
-        depth - 1,
-        path,
-        memo,
-      );
+      return readKill(board, hash, problem, other(toPlay), depth - 1, path);
     const next = place(board, at, toPlay, path);
     if (!next) return null;
     if (next.board[problem.target] !== owner) return true;
-    path.add(next.key);
+    path.add(next.key, next.board);
     const ok = readKill(
       next.board,
       next.key,
@@ -666,12 +822,12 @@ function readKill(
       other(toPlay),
       depth - 1,
       path,
-      memo,
     );
-    path.delete(next.key);
+    path.delete();
     return ok;
   };
   const moves: (number | null)[] = [...problem.area, null];
+  const outer = path.open();
   let result: boolean;
   if (toPlay === killer) {
     result = false;
@@ -688,8 +844,7 @@ function readKill(
         break;
       }
   }
-  memo.set(key, result);
-  return result;
+  return path.close(outer, key, result);
 }
 
 /**
@@ -706,11 +861,11 @@ export function lifeKeyMoves(
   const owner = board[problem.target] as Cell;
   const out: number[] = [];
   for (const at of problem.area) {
-    const path = new Set([boardHash(board)]);
+    const path = new Path<boolean>([boardHash(board)]);
     const next = place(board, at, toPlay, path);
     if (!next) continue;
-    path.add(next.key);
-    const args = [problem, other(toPlay), depth - 1, path, new Map()] as const;
+    path.add(next.key, next.board);
+    const args = [problem, other(toPlay), depth - 1, path] as const;
     const good =
       toPlay === owner
         ? readLive(next.board, next.key, ...args)
@@ -735,11 +890,11 @@ export function lifeWrongMovesFail(
   const owner = board[problem.target] as Stone;
   for (const at of problem.area) {
     if (answers.includes(at)) continue;
-    const path = new Set([boardHash(board)]);
+    const path = new Path<boolean>([boardHash(board)]);
     const next = place(board, at, toPlay, path);
     if (!next) continue;
-    path.add(next.key);
-    const args = [problem, other(toPlay), depth - 1, path, new Map()] as const;
+    path.add(next.key, next.board);
+    const args = [problem, other(toPlay), depth - 1, path] as const;
     const fails =
       toPlay === owner
         ? next.board[problem.target] !== owner ||
@@ -771,24 +926,22 @@ export function raceWinner(
   toPlay: Stone,
   depth: number,
   passed = false,
-  path: Set<string> = new Set([boardHash(board)]),
-  memo: Map<string, RaceWinner> = new Map(),
 ): RaceWinner {
+  const hash = boardHash(board);
   return readRace(
     board,
-    boardHash(board),
+    hash,
     problem,
     toPlay,
     depth,
     passed,
-    path,
-    memo,
+    new Path([hash]),
   );
 }
 
 /**
  * `raceWinner`의 읽기. `hash`는 `board`의 판 지문으로, 둔 수에서 센 값을 넘겨 다시 세지 않는다.
- * 판과 지문이 어긋나면 기억(`memo`)이 틀어지니 이 파일 안에서 판과 함께 센 지문만 넘긴다
+ * 판과 지문이 어긋나면 길과 기억(`Path`)이 틀어지니 이 파일 안에서 판과 함께 센 지문만 넘긴다
  */
 function readRace(
   board: Board,
@@ -797,34 +950,25 @@ function readRace(
   toPlay: Stone,
   depth: number,
   passed: boolean,
-  path: Set<string>,
-  memo: Map<string, RaceWinner>,
+  path: Path<RaceWinner>,
 ): RaceWinner {
   if (board[problem.white] !== 2) return 1;
   if (board[problem.black] !== 1) return 2;
   if (depth <= 0) return 0;
   const key = `${hash}:${toPlay}:${depth}:${passed}`;
-  const known = memo.get(key);
+  const known = path.recall(key);
   if (known !== undefined) return known;
   const rank = (w: RaceWinner) => (w === toPlay ? 2 : w === 0 ? 1 : 0);
+  const outer = path.open();
   // 쉬기: 두 편이 잇달아 쉬면 끝(따낸 편 없음)
   let best: RaceWinner = passed
     ? 0
-    : readRace(
-        board,
-        hash,
-        problem,
-        other(toPlay),
-        depth - 1,
-        true,
-        path,
-        memo,
-      );
+    : readRace(board, hash, problem, other(toPlay), depth - 1, true, path);
   for (const at of problem.area) {
     if (rank(best) === 2) break;
     const next = place(board, at, toPlay, path);
     if (!next) continue;
-    path.add(next.key);
+    path.add(next.key, next.board);
     const w = readRace(
       next.board,
       next.key,
@@ -833,13 +977,11 @@ function readRace(
       depth - 1,
       false,
       path,
-      memo,
     );
-    path.delete(next.key);
+    path.delete();
     if (rank(w) > rank(best)) best = w;
   }
-  memo.set(key, best);
-  return best;
+  return path.close(outer, key, best);
 }
 
 /** 흑이 `at`에 두면(null은 쉬기) 수상전이 어떻게 끝나나(그 뒤 백 차례, 두 편 모두 가장 좋게) */
@@ -850,20 +992,11 @@ export function raceAfter(
   depth: number,
 ): RaceWinner | null {
   if (at === null) return raceWinner(board, problem, 2, depth - 1, true);
-  const path = new Set([boardHash(board)]);
+  const path = new Path<RaceWinner>([boardHash(board)]);
   const next = place(board, at, 1, path);
   if (!next) return null;
-  path.add(next.key);
-  return readRace(
-    next.board,
-    next.key,
-    problem,
-    2,
-    depth - 1,
-    false,
-    path,
-    new Map(),
-  );
+  path.add(next.key, next.board);
+  return readRace(next.board, next.key, problem, 2, depth - 1, false, path);
 }
 
 /** 수상전 첫 수 가운데 흑이 먼저 백 무리를 따내게 되는 수들(정한 자리 차례) */
@@ -887,14 +1020,14 @@ export function raceLength(
   problem: RaceProblem,
   toPlay: Stone,
   limit: number,
-  path: Set<string> = new Set([boardHash(board)]),
 ): number | null {
-  return shortestWin(board, problem, toPlay, 1, limit, path, new Map());
+  const path = new Path<RaceWinner>([boardHash(board)]);
+  return shortestWin(board, problem, toPlay, 1, limit, path);
 }
 
 /**
  * `winner`가 이기는 가장 짧은 수(두 편 합). q수 안에 이기면 더 긴 수 안에도 이기므로(같은 길로 이긴다) 반씩 좁혀 찾는다.
- * `limit`수 안에 못 이기면 null. `memo`는 수상전 읽기의 기억이다(열쇠에 남은 수가 들어 있어 깊이가 달라도 함께 쓴다)
+ * `limit`수 안에 못 이기면 null. `path`에 든 기억은 열쇠에 남은 수가 들어 있어 깊이가 달라도 함께 쓴다
  */
 function shortestWin(
   board: Board,
@@ -902,12 +1035,11 @@ function shortestWin(
   toPlay: Stone,
   winner: Stone,
   limit: number,
-  path: ReadonlySet<string>,
-  memo: Map<string, RaceWinner>,
+  path: Path<RaceWinner>,
 ): number | null {
+  const hash = boardHash(board);
   const wins = (q: number) =>
-    raceWinner(board, problem, toPlay, q, false, new Set(path), memo) ===
-    winner;
+    readRace(board, hash, problem, toPlay, q, false, path) === winner;
   if (limit < 1 || !wins(limit)) return null;
   let lo = 1;
   let hi = limit;
@@ -942,8 +1074,8 @@ export function raceDefense(
   // 흑이 따낼 수 없게 되는 수 가운데 백이 가장 빨리 이기는 수(undefined는 아직 없음)
   let winning: number | null | undefined;
   let bestWin = Number.POSITIVE_INFINITY;
-  // 후보마다 같은 판을 다시 읽지 않게 기억을 함께 쓴다(정한 자리 안에 패가 없는 판을 읽는다)
-  const memo = new Map<string, RaceWinner>();
+  // 후보마다 같은 판을 다시 읽지 않게 길과 기억을 함께 쓴다
+  const path = new Path<RaceWinner>(seen);
   const whiteLibs = groupOf(board, problem.white).liberties;
   for (const at of [...problem.area, null]) {
     let next = board;
@@ -955,13 +1087,16 @@ export function raceDefense(
       next = placed.board;
     }
     if (next[problem.black] !== 1) return at;
-    const path = new Set([...seen, boardHash(next)]);
-    const length = shortestWin(next, problem, 1, 1, limit, path, memo);
+    const key = boardHash(next);
+    const placed = !path.has(key);
+    if (placed) path.add(key, next);
+    const length = shortestWin(next, problem, 1, 1, limit, path);
+    const lost =
+      length === null ? shortestWin(next, problem, 1, 2, limit, path) : null;
+    if (placed) path.delete();
     if (length === null) {
       // 흑이 따낼 수 없게 되는 수: 백이 가장 빨리 흑 무리를 따내게 되는 것을 고른다
-      const win =
-        shortestWin(next, problem, 1, 2, limit, path, memo) ??
-        Number.POSITIVE_INFINITY;
+      const win = lost ?? Number.POSITIVE_INFINITY;
       if (winning === undefined || win < bestWin) {
         bestWin = win;
         winning = at;
@@ -1025,8 +1160,7 @@ export interface EndgameChoice {
  * 읽는 길의 같은 판 금지는 `start`부터 센다(`line`은 둔 수의 판을 길에 더한다)
  */
 export function endgameReader(start: Board, area: readonly number[]) {
-  const memo = new Map<string, number>();
-  const path = new Set([boardHash(start)]);
+  const path = new Path<number>([boardHash(start)]);
   const board = start;
   /** 이 편이 둘 수 있는 자리: 정한 자리, 단수인 자기 무리의 활로 가운데 자기 집, 단수인 상대 무리를 따내는 자리 */
   const size = sizeOf(board);
@@ -1067,24 +1201,28 @@ export function endgameReader(start: Board, area: readonly number[]) {
     hash = boardHash(b),
   ): number => {
     const key = `${hash}:${turn}:${afterPass ? 1 : 0}`;
-    const known = memo.get(key);
+    const known = path.recall(key);
     if (known !== undefined) return known;
     const better = (a: number, c: number) =>
       turn === 1 ? Math.max(a, c) : Math.min(a, c);
+    const outer = path.open();
     let result = afterPass ? scoreOf(b) : value(b, other(turn), true, hash);
     for (const at of movesFor(b, turn)) {
       const next = place(b, at, turn, path);
       if (!next) continue;
-      path.add(next.key);
+      path.add(next.key, next.board);
       result = better(result, value(next.board, other(turn), false, next.key));
-      path.delete(next.key);
+      path.delete();
     }
-    memo.set(key, result);
-    return result;
+    return path.close(outer, key, result);
   };
   /** `b`에서 `toPlay`가 둘 수마다의 결과와, 가장 좋은 점수 차와 그 수들(자리 차례, 쉬기는 끝) */
   const choose = (b: Board, toPlay: Stone, passed = false) => {
     const choices: EndgameChoice[] = [];
+    // 묻는 판도 길 위의 판이다(길에 없으면 읽는 동안만 더한다)
+    const here = boardHash(b);
+    const added = !path.has(here);
+    if (added) path.add(here, b);
     for (const at of [...movesFor(b, toPlay), null]) {
       if (at === null) {
         choices.push({
@@ -1095,13 +1233,14 @@ export function endgameReader(start: Board, area: readonly number[]) {
       }
       const next = place(b, at, toPlay, path);
       if (!next) continue;
-      path.add(next.key);
+      path.add(next.key, next.board);
       choices.push({
         at,
         score: value(next.board, other(toPlay), false, next.key),
       });
-      path.delete(next.key);
+      path.delete();
     }
+    if (added) path.delete();
     let score: number | null = null;
     let best: (number | null)[] = [];
     for (const { at, score: v } of choices) {
@@ -1118,7 +1257,7 @@ export function endgameReader(start: Board, area: readonly number[]) {
    */
   const line = (b: Board, toPlay: Stone, passed = false) => {
     const moves: number[] = [];
-    const added: string[] = [];
+    let added = 0;
     let now = b;
     let turn = toPlay;
     let passes = passed ? 1 : 0;
@@ -1128,15 +1267,15 @@ export function endgameReader(start: Board, area: readonly number[]) {
       else {
         const next = place(now, move, turn, path);
         if (!next) throw new Error("끝내기 수순을 둘 수 없다");
-        path.add(next.key);
-        added.push(next.key);
+        path.add(next.key, next.board);
+        added++;
         now = next.board;
         moves.push(move);
         passes = 0;
       }
       turn = other(turn);
     }
-    for (const key of added) path.delete(key);
+    while (added-- > 0) path.delete();
     return { moves, score: scoreOf(now) };
   };
   return { choose, line };
