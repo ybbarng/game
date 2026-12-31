@@ -52,6 +52,7 @@ import {
   type Progress,
   SCREENS_DIFFER,
   SENT_MISMATCH,
+  TIMES_DIFFER,
   verifyFairLog,
 } from "./fair-verify";
 import {
@@ -4075,10 +4076,13 @@ export class GuestRoom<
       // 일반방에서 빠진 것은 내 행동뿐이라 그 까닭(`MOVES_LOST`)으로 말한다
       this.unsaved && this.lostMoves === null ? NOT_SAVED : null,
       // 끝 기록을 본 결과가 같은 까닭을 이미 말했으면 한 번만 쓴다
-      (this.match?.strayed || this.fair?.keptHeard.retimed) &&
-        !(verdict.ok && verdict.unchecked?.includes(SCREENS_DIFFER))
-        ? SCREENS_DIFFER
-        : null,
+      verdict.ok && verdict.unchecked?.includes(SCREENS_DIFFER)
+        ? null
+        : this.match?.strayed
+          ? SCREENS_DIFFER
+          : this.fair?.keptHeard.retimed
+            ? TIMES_DIFFER
+            : null,
     );
     const result: AuditResult =
       verdict.ok && doubt

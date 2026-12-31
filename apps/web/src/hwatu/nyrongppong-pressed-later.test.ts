@@ -13,3 +13,11 @@ it("창이 닫힌 뒤 돌아와 때만 다르게 넘겨도, 게임이 끝까지 
     audits: [{ ok: true, unchecked: SCREENS_DIFFER }],
   });
 });
+
+it("같은 창 앞으로 두 번 돌아와 그때마다 때만 다르게 넘겨도 같다", async () => {
+  expect(await closedThenBack(2000, undefined, { thinksAgain: 1500 })).toEqual({
+    spent: [1500, 1501],
+    incidents: [],
+    audits: [{ ok: true, unchecked: SCREENS_DIFFER }],
+  });
+});

@@ -87,6 +87,21 @@ it("창이 닫힌 화면까지 본 뒤 창 앞으로 돌아와도 확인하지 �
   ).toEqual(DIFFERS);
 });
 
+/** 창이 닫힌 화면까지 본 뒤 창 앞으로 두 번 돌아왔다. 그 사이에는 `between`을 봤고, 두 번째에는 창 앞의 화면부터 다시 받았다 */
+const backTwice = (...between: Screen[]) =>
+  audit([START, OPEN, EARLIER, NEXT, ...between, START, OPEN, PASSED, NEXT], {
+    ...BACK,
+    links: [4, 4 + between.length],
+  });
+
+it("같은 창 앞으로 두 번 돌아와도 확인하지 못한 게임이다", async () => {
+  expect(await backTwice(open(1500, 2), NEXT)).toEqual(DIFFERS);
+});
+
+it("두 번 돌아온 사이에 본 화면에서 넘긴 사람이 다르면 실패다", async () => {
+  expect(await backTwice(open(1500, 0), NEXT)).toMatchObject(FAILED);
+});
+
 it.each<{ name: string; seen: Screen[]; links?: number[] }>([
   { name: "넘긴 사람도", seen: [START, OPEN, open(2000, 0), PASSED, NEXT] },
   {

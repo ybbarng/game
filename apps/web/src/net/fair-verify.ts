@@ -130,6 +130,10 @@ export const SENT_MISMATCH = "기록 속 내 행동이 내가 보낸 것과 달�
 export const SCREENS_DIFFER =
   "방장과 다시 이어진 뒤의 화면이 앞서 본 화면과 달라, 이 게임을 확인하지 못했어요.";
 
+/** 다시 이어진 방장이 같은 걸음을 누른 때만 전과 다르게 말했고, 받은 화면에서는 다른 것을 찾지 못했다 */
+export const TIMES_DIFFER =
+  "방장과 다시 이어진 뒤에 응답한 시간이 전과 다르게 와서, 이 게임을 확인하지 못했어요.";
+
 /** 돌아온 방장에게 같은 차례에 전과 다르게 골랐다. 앞서 고른 것이 방장에게 닿았는지는 가릴 수 없다 */
 export const CHOSE_AGAIN =
   "방장이 돌아온 뒤 전과 다르게 골라, 이 게임을 확인하지 못했어요.";
@@ -742,7 +746,9 @@ export async function verifyFairLog(
     if (back >= 0) return back;
     if (i >= lastLink) return null;
     const mine = plain(view);
-    const at = replayed.findIndex((r, n) => n >= cursor && plain(r) === mine);
+    // 이어진 뒤 처음 적은 화면은 앞에서 찾는다. 방장이 다시 돌아왔으면 그 화면도 이어지기 전에 받은 것이다
+    const from = input.links?.includes(i) ? 0 : cursor;
+    const at = replayed.findIndex((r, n) => n >= from && plain(r) === mine);
     return at < 0 ? null : at;
   };
   /** 다시 계산한 화면 뒤의 진행에 들어섰다 */
