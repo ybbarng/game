@@ -4,7 +4,7 @@ import { create } from "zustand";
 
 import { saidBy } from "./audit-text";
 import { useChat } from "./chat";
-import { SHOUT_TIME_UNSURE } from "./claim";
+import { SHOUT_UNSURE } from "./claim";
 import type { LobbyState } from "./protocol";
 import { randomId } from "./transport";
 
@@ -179,7 +179,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
  */
 export function reportIncident(n: IncidentNoticeLike, names: string[]): void {
   // 부정을 찾은 것이 아니라 확인하지 못한 것이라 채팅에만 남긴다.
-  if (n.own && n.reason === SHOUT_TIME_UNSURE) {
+  if (n.own && SHOUT_UNSURE.includes(n.reason)) {
     useChat.getState().receive({
       id: randomId(8),
       seat: -1,

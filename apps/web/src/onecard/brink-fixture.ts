@@ -21,12 +21,21 @@ import { SHORT_RULES, shortKit } from "./short-game-fixture";
 /** 열다섯 장이면 파산하는 판 */
 const BANKRUPT = { ...SHORT_RULES, bankruptAt: 15 };
 
-/** 암호화방을 열고 시작한다. `bankrupt`면 열다섯 장에 파산하는 판, 아니면 금방 끝나는 짧은 덱 */
+/**
+ * 암호화방(`plain`이면 일반방)을 열고 시작한다. `bankrupt`면 열다섯 장에 파산하는 판, 아니면 금방 끝나는 짧은 덱.
+ * `bots`는 자리(`players`) 가운데 컴퓨터가 앉을 수
+ */
 export async function startOnecard(
-  options: { players?: number; bankrupt?: boolean } = {},
+  options: {
+    players?: number;
+    bots?: number;
+    bankrupt?: boolean;
+    plain?: boolean;
+  } = {},
 ) {
   const players = options.players ?? 2;
   const table = {
+    ...(options.plain ? { plain: true } : {}),
     kit: options.bankrupt ? onecardRoomKit : shortKit,
     rules: { ...(options.bankrupt ? BANKRUPT : SHORT_RULES), players },
     bot: toKitBot(onecardBotFor(1)),
@@ -34,7 +43,7 @@ export async function startOnecard(
   };
   const room = await setupHwatu({
     ...table,
-    guests: players - 1,
+    guests: players - 1 - (options.bots ?? 0),
     HostRoom: HostRoom as never,
     GuestRoom: GuestRoom as never,
     hostStore: true,

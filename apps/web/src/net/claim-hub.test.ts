@@ -963,6 +963,8 @@ describe("ClaimHub", () => {
     linked = true;
     g1.hostBack();
     show(1);
+    // 사람이 새 판을 보고 누르는 데 걸리는 시간
+    clock.advance(200);
     g2.claim({ button: targetOf(1) });
     clock.advance(6_000);
     expect(objections.filter((o) => o.startsWith("g1:"))).toEqual([

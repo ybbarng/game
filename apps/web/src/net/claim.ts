@@ -117,6 +117,16 @@ export const CLAIM_BATCH_MAX = 64;
 /** 참가자 화면 글: 발표의 반응 시간이 내가 잰 때와 맞지 않는다. 누구 탓인지는 가리지 못한다 */
 export const SHOUT_TIME_UNSURE = "외침의 반응 시간을 확인하지 못했어요.";
 
+/** 참가자 화면 글: 받은 외침이 끊긴 사이에 발표됐는지 알 수 없다 */
+export const SHOUT_ANNOUNCE_UNSURE =
+  "외침 하나가 발표됐는지 확인하지 못했어요.";
+
+/** 부정을 찾은 것이 아니라 확인하지 못한 것이라 채팅에만 남기는 글 */
+export const SHOUT_UNSURE: readonly string[] = [
+  SHOUT_TIME_UNSURE,
+  SHOUT_ANNOUNCE_UNSURE,
+];
+
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
