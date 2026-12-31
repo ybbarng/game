@@ -30,6 +30,8 @@ export interface ReleaseCheck {
   decks: readonly DeckOpening[];
   /** 방장 원본 화면을 내 카드로 바꾼다(`KitFairSeat.openView`) */
   openView(view: unknown): unknown;
+  /** 누른 때에 따라 달라지는 칸을 맞춘 화면(`FairReplayGame.untimedView`) */
+  untimedView?: ((view: unknown) => unknown) | undefined;
   /** 다시 계산한 상태들과, 상태마다 만든 내 화면(JSON) */
   states: readonly unknown[];
   replayed: readonly string[];
@@ -101,14 +103,19 @@ export function deckUndoneBy(
  * 못했으면 모른다
  */
 function openedEarly(
-  { by, view }: DeckOpening,
-  { replayed, openView }: ReleaseCheck,
+  { by, view, undone }: DeckOpening,
+  { replayed, openView, untimedView }: ReleaseCheck,
 ): boolean {
   const due = replayed[by.at];
-  return (
-    view !== undefined &&
-    due !== undefined &&
-    JSON.stringify(openView(JSON.parse(view))) !== due
+  if (view === undefined || due === undefined) return false;
+  const seen = openView(JSON.parse(view));
+  if (JSON.stringify(seen) === due) return false;
+  // 방장이 돌아가 이어 하면 같은 걸음도 누른 때가 달라진다
+  return !(
+    undone &&
+    untimedView &&
+    JSON.stringify(untimedView(seen)) ===
+      JSON.stringify(untimedView(JSON.parse(due)))
   );
 }
 

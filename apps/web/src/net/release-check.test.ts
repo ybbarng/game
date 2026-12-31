@@ -104,6 +104,26 @@ describe("방장이 돌아가 되돌려진 것(undone)", () => {
     expect(check(view, release, more)).toEqual(UNNAMED);
   });
 
+  it("더미를 연 화면에서 누른 때에 따른 칸만 다르면 괜찮고, 되돌려지지 않았거나 다른 칸도 다르면 아니다", () => {
+    const untimedView = (view: unknown) => ({ ...(view as object), left: 0 });
+    const opened = (view: object, more: object = undone) =>
+      check(
+        STATES[2] as object,
+        {},
+        {
+          untimedView,
+          decks: [{ ...deck, view: JSON.stringify(view), ...more }],
+        },
+      );
+    const timed = { ...(STATES[1] as object), left: 2000 };
+    expect(opened(timed)).toEqual(PASS);
+    expect(opened({ ...FAKE, left: 2000 })).toEqual(UNNAMED);
+    expect(opened(timed, {})).toMatchObject({
+      seat: 0,
+      reason: DECK_TOO_EARLY,
+    });
+  });
+
   it("기록에 있는 화면이면 괜찮다", () => {
     expect(check(STATES[2] as object, undone)).toEqual(PASS);
   });

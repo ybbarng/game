@@ -53,6 +53,8 @@ export interface FairReplayGame {
       }
     | { ok: false; index: number; seat: number | null; reason: string };
   viewOf(state: unknown, seat: number): unknown;
+  /** 화면에서 누른 때에 따라 달라지는 칸만 같은 값으로 맞춘다(`HwatuFairSpec.untimed`) */
+  untimedView?(view: unknown): unknown;
   realAction(action: unknown, cards: ReadonlyMap<number, unknown>): unknown;
   annotate?(view: unknown, action: unknown): unknown;
   /**
@@ -189,8 +191,8 @@ export interface FairVerifyInput {
   kept?: { screens: number; moves: number };
   /** 이 게임을 하다가 방장과 다시 이어진 적이 있다(이 기기가 스스로 안 것) */
   relinked?: boolean;
-  /** 마지막으로 다시 이어지기 전에 받은 화면 수(`RemoteMatch.beforeLink`) */
-  beforeLink?: number;
+  /** 다시 이어질 때마다, 그 전에 받은 화면 수(`RemoteMatch.links`) */
+  links?: readonly number[];
   /** 방장이 앞자리로 돌아와 보낸 화면(`seen`의 자리, `RemoteMatch.rewinds`) */
   rewinds?: readonly number[];
   /** 방장이 거절한 내 행동. 게임 끝 검증에서만 본다 */
@@ -724,6 +726,25 @@ export async function verifyFairLog(
   const asked =
     unsavedAfter !== undefined ||
     sent.slice(mine.length).includes(JSON.stringify(CONTINUE));
+  const lastLink = input.links?.at(-1) ?? 0;
+  /**
+   * 시간을 재는 게임에서 방장이 앞자리로 돌아오면 모두 전과 같이 두어도 누른 때가 달라진다. 이어지기 전에 받은 화면은 누른
+   * 때에 따라 달라지는 칸만 빼고 차례까지 같아야 하고, 이어진 뒤 처음 적은 화면은 글자까지 같은 것이 앞에 있어야 한다. 그
+   * 자리, 아니면 null
+   */
+  const pressedLater = (i: number): number | null => {
+    const { untimedView } = game;
+    if (!untimedView) return null;
+    const view = input.seen[i] as string;
+    const plain = (text: string) =>
+      JSON.stringify(untimedView(JSON.parse(text)));
+    const back = input.links?.includes(i) ? replayed.indexOf(view) : -1;
+    if (back >= 0) return back;
+    if (i >= lastLink) return null;
+    const mine = plain(view);
+    const at = replayed.findIndex((r, n) => n >= cursor && plain(r) === mine);
+    return at < 0 ? null : at;
+  };
   /** 다시 계산한 화면 뒤의 진행에 들어섰다 */
   let beyond = false;
   for (const [i, view] of input.seen.entries()) {
@@ -754,10 +775,9 @@ export async function verifyFairLog(
     const round = roundOfView(view);
     if (!beyond || (numbered && !(isRound(round) && round > complete))) {
       const at =
-        (wentBack && i >= keptScreens) ||
-        (input.relinked && i < (input.beforeLink ?? 0))
+        ((wentBack && i >= keptScreens) || (input.relinked && i < lastLink)
           ? chosenInOtherOrder(input, states, view)
-          : null;
+          : null) ?? (wentBack && i >= keptScreens ? pressedLater(i) : null);
       if (at !== null) {
         reordered = true;
         beyond = false;
@@ -798,6 +818,7 @@ export async function verifyFairLog(
   if (input.released) {
     const verdict = releaseProblem({
       ...input.released,
+      untimedView: game.untimedView,
       states,
       replayed,
       log,
