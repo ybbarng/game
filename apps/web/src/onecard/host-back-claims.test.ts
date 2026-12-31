@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { until } from "@/hwatu/fair-room-fixture";
+import { type AnyGuest, until } from "@/hwatu/fair-room-fixture";
 import type { ClaimsResolved } from "@/net/claim";
 import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { resultOf } from "@/net/fold-start-fixture";
@@ -50,6 +50,49 @@ async function gathered(room: OnecardRoom) {
     await cryptoIdle();
   }
 }
+
+it("원카드: 방장과 끊긴 사이에 발표된 외침이 이어진 뒤에 닿으면, 발표를 확인하지 못했다고만 알린다", async () => {
+  const room = await startOnecard({ players: 3, plain: true, bankrupt: true });
+  const { net, host, clock } = room;
+  const [caller, watcher] = room.guests as [AnyGuest, AnyGuest];
+  // 외친 사람이 지켜보는 사람에게 보내는 것만 늦는다
+  const { transport } = caller;
+  const send = transport.send.bind(transport);
+  const held: unknown[] = [];
+  let late = true;
+  transport.send = (message, to) => {
+    const toAll = to === undefined;
+    if (!late || !(toAll || to === "g1")) return send(message, to);
+    held.push(message);
+    if (toAll) send(message, host.transport.selfId);
+  };
+  net.keepUnlinked(host.transport.selfId, "g1");
+  net.noticeUnlinked(host.transport.selfId, "g1");
+  await cryptoIdle();
+  const heard = announcements(room);
+  caller.claims?.claim({}, { rtMs: 300 });
+  await gathered(room);
+  expect(heard).toHaveLength(1);
+
+  let linked = false;
+  watcher.on("connection", (state) => {
+    linked = state === "connected";
+  });
+  net.link(host.transport.selfId, "g1");
+  await until(() => linked, "다시 이어짐");
+  // 다시 이어지며 받는 화면까지
+  await cryptoIdle();
+  late = false;
+  for (const message of held) send(message, "g1");
+  for (let i = 0; i < 75; i++) {
+    clock.advance(200);
+    await cryptoIdle();
+  }
+
+  expect(room.incidents.map((n) => n.reason)).toEqual([
+    "외침 하나가 발표됐는지 확인하지 못했어요.",
+  ]);
+});
 
 describe("원카드: 새로고침한 방장에게 닿은 외침", () => {
   it.each([
