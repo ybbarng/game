@@ -7,9 +7,10 @@ import { hiddenSente, unmarkedWeak } from "./endgame-cut-suite";
 import { type Fits, keepsWhole, settleMoves } from "./endgame-proof-suite";
 import { readSente, type SenteCheck, settleSente } from "./endgame-sente-suite";
 import { readWhole, wholeArea } from "./endgame-whole-suite";
+import { newAtari } from "./new-atari";
 import type { BadukPuzzle } from "./puzzles";
 import { endgameArea, PUZZLE_SIZE, puzzleState, solutionOf } from "./study";
-import { compareStory, endgameSpots, newAtari } from "./study-explain";
+import { compareStory, endgameSpots } from "./study-explain";
 
 export type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 

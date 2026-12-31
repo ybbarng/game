@@ -79,7 +79,7 @@ export const RETIRED: readonly Endgame[] = [
   ),
 ];
 
-/** 결과를 정하는 소스: 엔진 판·읽기·수 두기와 처음 판 만들기, 확인 기준과 기록 한 줄을 만드는 계산이 든 다섯 도우미 */
+/** 결과를 정하는 소스: 엔진 판·읽기·수 두기와 처음 판 만들기, 확인 기준과 기록 한 줄을 만드는 계산이 든 다섯 도우미, 읽는 자리에 넣을 단수 찾기 */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
     "../../../../packages/baduk-engine/src/board.ts",
@@ -91,6 +91,7 @@ const SOURCES: Record<string, string> = import.meta.glob(
     "./endgame-proof-suite.ts",
     "./endgame-sente-suite.ts",
     "./endgame-settle-suite.ts",
+    "./new-atari.ts",
   ],
   { query: "?raw", import: "default", eager: true },
 );

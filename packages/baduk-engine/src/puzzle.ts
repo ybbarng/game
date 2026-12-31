@@ -377,13 +377,14 @@ function capturesAfter(
   }
 }
 
-/** `attacker`가 `at`에 두면, 이 수를 포함해 `n`수 안에 노리는 무리를 따내나 */
+/** `attacker`가 `at`에 두면, 이 수를 포함해 `n`수 안에 노리는 무리를 따내나. `history`는 앞에서 지나온 판들(같은 판 금지) */
 export function capturesWithin(
   board: Board,
   attacker: Stone,
   target: CaptureTarget,
   at: number,
   n: number,
+  history: readonly string[] = [],
 ): boolean {
   return capturesAfter(
     board,
@@ -391,7 +392,7 @@ export function capturesWithin(
     target,
     at,
     n,
-    new Path([boardHash(board)]),
+    new Path([...history, boardHash(board)]),
   );
 }
 
@@ -926,7 +927,8 @@ export type RaceWinner = 0 | Stone;
 /**
  * 수상전 읽기: 두 무리를 함께 읽는다. `toPlay` 차례에 시작해 두 편이 정한 자리 안(쉬기 포함)에서 번갈아 두어,
  * 누가 먼저 상대 무리를 따내나. 둘 다 가장 좋게 둔다: 이길 수 있으면 이기고, 못 이기면 지지 않는(0) 쪽을 고른다.
- * 두 편이 잇달아 쉬거나 `depth`수(두 편 합)를 다 두면 0이다. 읽는 길 위에서 같은 판이 다시 나오는 수는 두지 않는다
+ * 두 편이 잇달아 쉬거나 `depth`수(두 편 합)를 다 두면 0이다. 읽는 길 위에서 같은 판이 다시 나오는 수는 두지 않는다.
+ * `history`는 앞에서 지나온 판들이다(그 판이 다시 나오는 수도 두지 않는다)
  */
 export function raceWinner(
   board: Board,
@@ -934,6 +936,7 @@ export function raceWinner(
   toPlay: Stone,
   depth: number,
   passed = false,
+  history: readonly string[] = [],
 ): RaceWinner {
   const hash = boardHash(board);
   return readRace(
@@ -943,7 +946,7 @@ export function raceWinner(
     toPlay,
     depth,
     passed,
-    new Path([hash]),
+    new Path([...history, hash]),
   );
 }
 
@@ -992,15 +995,17 @@ function readRace(
   return path.close(outer, key, best);
 }
 
-/** 흑이 `at`에 두면(null은 쉬기) 수상전이 어떻게 끝나나(그 뒤 백 차례, 두 편 모두 가장 좋게) */
+/** 흑이 `at`에 두면(null은 쉬기) 수상전이 어떻게 끝나나(그 뒤 백 차례, 두 편 모두 가장 좋게). `history`는 앞에서 지나온 판들(같은 판 금지) */
 export function raceAfter(
   board: Board,
   problem: RaceProblem,
   at: number | null,
   depth: number,
+  history: readonly string[] = [],
 ): RaceWinner | null {
-  if (at === null) return raceWinner(board, problem, 2, depth - 1, true);
-  const path = new Path<RaceWinner>([boardHash(board)]);
+  if (at === null)
+    return raceWinner(board, problem, 2, depth - 1, true, history);
+  const path = new Path<RaceWinner>([...history, boardHash(board)]);
   const next = place(board, at, 1, path);
   if (!next) return null;
   path.add(next.key, next.board);
@@ -1143,15 +1148,16 @@ export interface EndgameResult {
  * 또 그 무리가 상대 무리면 마지막 활로에 두어 따낼 수 있다(받지 않은 선수를 벌하는 수).
  * 정한 자리에 붙지 않은 무리는 보지 않는다(끝내기 한 곳만 셀 때 다른 곳이 섞이지 않게)
  * 읽는 길 위에서 같은 판 모양이 다시 나오는 수(패 되따내기)는 두지 않는다.
- * `passed`는 바로 앞 수가 쉬기였는지(이번에도 쉬면 끝난다)
+ * `passed`는 바로 앞 수가 쉬기였는지(이번에도 쉬면 끝난다). `history`는 앞에서 지나온 판들(그 판이 다시 나오는 수도 두지 않는다)
  */
 export function solveEndgame(
   board: Board,
   area: readonly number[],
   toPlay: Stone,
   passed = false,
+  history: readonly string[] = [],
 ): EndgameResult {
-  const reader = endgameReader(board, area);
+  const reader = endgameReader(board, area, history);
   const { score, best } = reader.choose(board, toPlay, passed);
   return { score, best };
 }
@@ -1165,10 +1171,14 @@ export interface EndgameChoice {
 /**
  * 끝내기 읽기 도구(`solveEndgame`과 같은 읽기). 읽은 판을 기억해 두어, 같은 장면에서 첫 수마다의 결과(`choose`)와
  * 두 편이 끝까지 가장 좋게 둔 수순(`line`)을 여러 번 물어도 다시 읽지 않는다.
- * 읽는 길의 같은 판 금지는 `start`부터 센다(`line`은 둔 수의 판을 길에 더한다)
+ * 읽는 길의 같은 판 금지는 `history`(앞에서 지나온 판들)와 `start`부터 센다(`line`은 둔 수의 판을 길에 더한다)
  */
-export function endgameReader(start: Board, area: readonly number[]) {
-  const path = new Path<number>([boardHash(start)]);
+export function endgameReader(
+  start: Board,
+  area: readonly number[],
+  history: readonly string[] = [],
+) {
+  const path = new Path<number>([...history, boardHash(start)]);
   const board = start;
   /** 이 편이 둘 수 있는 자리: 정한 자리, 단수인 자기 무리의 활로 가운데 자기 집, 단수인 상대 무리를 따내는 자리 */
   const size = sizeOf(board);

@@ -1,10 +1,10 @@
 // 시험 도우미(시험 파일에서만 불러 쓴다): 문제를 화면처럼 풀어 푼 순간의 해설을 만든다.
 // study-explain.test.ts(해설 되풀이)와 study-set-terms.test.ts(묶음 글 용어 차례)가 함께 쓴다.
-import { type BadukState, solveEndgame, step } from "@game/baduk-engine";
+import { type BadukState, step } from "@game/baduk-engine";
 import type { BadukPuzzle } from "./puzzles";
 import {
   defenseFor,
-  endgameArea,
+  endgameBest,
   judgeMove,
   koPointOf,
   puzzleState,
@@ -36,9 +36,7 @@ export function solvedLines(p: BadukPuzzle): string[] {
       p.kind === "kofight"
         ? koPointOf(p)
         : p.kind === "endgame"
-          ? (solveEndgame(state.board, endgameArea(p), 1).best.find(
-              (m) => m !== null,
-            ) ?? -1)
+          ? (endgameBest(p, state, 1).find((m) => m !== null) ?? -1)
           : state.board.findIndex(
               (c, at) => c === 0 && judgeMove(p, state, at, i + 1) !== "wrong",
             );

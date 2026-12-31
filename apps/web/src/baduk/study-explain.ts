@@ -10,6 +10,7 @@ import {
   areaOwners,
   areaScore,
   type Board,
+  boardHash,
   captureMoves,
   endgameReader,
   groupOf,
@@ -25,6 +26,7 @@ import {
 
 import { copula, na, obj, ro, subj, topic, wa } from "@/lib/josa";
 import { firstValues } from "./endgame-count";
+import { newAtari } from "./new-atari";
 import {
   BADUK_PUZZLE_SETS,
   type BadukPuzzle,
@@ -1192,33 +1194,6 @@ function koFightFacts(puzzle: KoFight): string[] {
 
 // ── 끝내기 ──────────────────────────────────────────────
 
-/** `mover`가 둔 수로 새로 단수가 된 상대 돌 수와 그 돌의 자리(`at`), 그 무리의 활로(받는 자리) */
-export function newAtari(
-  board: Board,
-  move: number,
-  mover: Stone,
-): { stones: number; at: number[]; replies: number[] } {
-  const placed = tryPlace(board, move, mover);
-  const enemy: Stone = mover === 1 ? 2 : 1;
-  let stones = 0;
-  const at: number[] = [];
-  const replies: number[] = [];
-  if (!placed.ok) return { stones, at, replies };
-  const seen = new Set<number>();
-  for (let p = 0; p < placed.board.length; p++) {
-    if (placed.board[p] !== enemy || seen.has(p)) continue;
-    const g = groupOf(placed.board, p);
-    for (const s of g.stones) seen.add(s);
-    // 처음 판에서 이미 단수였던 돌은 빼고, 이 수로 새로 단수가 된 돌만 센다
-    if (g.liberties.length === 1 && groupOf(board, p).liberties.length > 1) {
-      stones += g.stones.length;
-      at.push(...g.stones);
-      replies.push(g.liberties[0] as number);
-    }
-  }
-  return { stones, at, replies };
-}
-
 /** 끝내기 한 곳에 백이 먼저 둘 때 가장 좋은 첫 수 */
 function whiteSpotMove(board: Board, spot: readonly number[]): number | null {
   const move = solveEndgame(board, spot, 2).best.find((m) => m !== null);
@@ -1648,8 +1623,9 @@ function fourReverseLines(puzzle: Endgame): string[] {
       return `${both(labels)}부터 두면 합이 ${topSum - n}점이라 흑이 ${n}점 손해예요.`;
     });
   return [
-    `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${x === rev ? "백의 선수 자리" : "후수"}`).join(", "))}. 가장 큰 후수 ${topic(big.label)} ${stake}, 끝까지 둔 점수 차가 ${big.size}점 달라요.`,
-    `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어야 해요. 흑이 먼저 막으면 역끝내기예요.`,
+    `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${spotKind(x)}`).join(", "))}. 가장 큰 후수 ${topic(big.label)} ${stake}, 끝까지 둔 점수 차가 ${big.size}점 달라요.`,
+    // 꼭 받아야 하는지 끝까지 읽지 못한 판이 있어(endgame-cut.test.ts `UNREAD`) 확인한 것만 말한다
+    `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되고, 흑이 ${reply}에 잇지 않으면 잡혀요. 흑이 먼저 막으면 역끝내기예요.`,
     `${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${blackTwo(rev.label, second.label)} 먼저 둬요. 합은 ${rev.size} + ${second.size} = ${s.revSum}점이에요.`,
     `가장 큰 후수 ${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${same ? `${pair} 가운데 한 곳` : second.label}에도 두니, 흑은 ${same ? `${wa(big.label)} 남은 한 곳에` : blackTwo(big.label, third.label)} 먼저 둬요. 합은 ${big.size} + ${third.size} = ${s.bigSum}점이에요.`,
     `${topSum}점이 더 커서 ${spotName(best)}부터 ${best === rev ? "막았어요" : "뒀어요"}. ${groups.join(" ")}`,
@@ -1725,12 +1701,17 @@ export function playLine(
   const start = puzzleState(puzzle).board;
   const one = tryPlace(start, first, 1);
   if (!one.ok) throw new Error(`${puzzle.id}: 첫 수를 둘 수 없다`);
-  const w = solveEndgame(one.board, area, 2).best.find((m) => m !== null);
+  const w = solveEndgame(one.board, area, 2, false, [
+    boardHash(start),
+  ]).best.find((m) => m !== null);
   if (w === undefined || w === null)
     throw new Error(`${puzzle.id}: 백이 받지 않는다`);
   const two = tryPlace(one.board, w, 2);
   if (!two.ok) throw new Error(`${puzzle.id}: 백 수를 둘 수 없다`);
-  const b = solveEndgame(two.board, area, 1).best.find((m) => m !== null);
+  const passed = [start, one.board].map(boardHash);
+  const b = solveEndgame(two.board, area, 1, false, passed).best.find(
+    (m) => m !== null,
+  );
   if (b === undefined || b === null)
     throw new Error(`${puzzle.id}: 흑이 둘 곳이 없다`);
   return { white: named(w), black: named(b) };
