@@ -724,3 +724,9 @@ baduk endgame-four-reverse-3 61e6b398c605b138
 baduk endgame-four-reverse-4 52e7ac10517eceda
 baduk endgame-four-reverse-5 13a88d69bc7ee16f
 baduk endgame-four-reverse-6 ef17a0ded032d300
+baduk endgame-bigger-6 bbbed3051f0c2a79
+baduk endgame-bigger-7 bc4b25082fa63f48
+baduk endgame-bigger-8 dc15f38cc934d538
+baduk endgame-bigger-9 9b94d1be70f0a7f4
+baduk endgame-sente-9 6a1d03afa1129737
+baduk endgame-sente-10 2cd72c57abae6953

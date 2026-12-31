@@ -1230,7 +1230,7 @@ test(
     await openStudyUnit(page, "endgame");
     const status = page.getByRole("status");
 
-    // 끝내기 단원: 설명 열둘 → 퀴즈 다섯 → 끝
+    // 끝내기 단원: 설명 → 퀴즈 → 끝
     const lessons = page.getByRole("region", { name: "단원 읽기" });
     await lessons.getByRole("button", { name: "끝내기 기초" }).click();
     await expect(page.getByRole("heading", { name: "끝내기란" })).toBeVisible();
@@ -1239,6 +1239,7 @@ test(
       "몇 점짜리일까",
       "큰 곳부터",
       "선수와 후수",
+      "단수가 아니어도 선수인 수",
       "상대의 선수 자리",
       "누가 두어도 선수인 곳",
       "역끝내기냐 큰 후수냐",

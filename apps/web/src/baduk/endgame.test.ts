@@ -100,6 +100,29 @@ describe.each([
 });
 
 describe("큰 끝내기부터", () => {
+  // 이름 붙은 예외: 크기를 세지 않고 단수인 백 돌을 따내는 곳에 두면 다섯 문제 가운데 넷이 맞는다. 묶음 기준은 3분의 2 이하다.
+  // 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일)
+  const TAKES_WHITE = 4;
+  it("단수인 백 돌을 따내는 곳에만 두는 요령은 예외로 둔 값보다 많이 맞지 않는다. 3분의 2 이하가 되면 예외를 지운다", () => {
+    // 따내는 곳이 없거나 둘 다면 둘 가운데 하나를 찍는다
+    const hits = bigger.map((p) => {
+      const { board } = puzzleState(p);
+      const spots = spotsOf(p).map((s) => spotMoveOf(board, s));
+      const takes = spots.filter((at) => {
+        const placed = tryPlace(board, at, 1);
+        return placed.ok && placed.captured.length > 0;
+      });
+      const picks = takes.length > 0 ? takes : spots;
+      return picks.includes(solutionOf(p)) ? 1 / picks.length : 0;
+    });
+    const sum = hits.reduce((a, b) => a + b, 0);
+    expect(sum).toBeLessThanOrEqual(TAKES_WHITE);
+    expect(
+      sum,
+      "요령이 기준 안으로 들어왔다. 이 예외와 docs/map.json의 남은 일을 지우고 3분의 2 이하를 확인하게 바꾼다",
+    ).toBeGreaterThan((bigger.length * 2) / 3);
+  });
+
   it.each(rows(bigger))(
     "%s: 정답 곳이 더 크고, 두어도 백 돌이 새로 단수가 되지 않으며(후수), 작은 곳부터 두면 백이 큰 곳에 둔다",
     (_id, p) => {
