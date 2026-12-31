@@ -1,6 +1,6 @@
 /*
  * 수상전 응용: 정한 자리를 넓혀 읽어도 결과가 같은지(race-apply-widen-suite.ts). 판마다 수십 초가 걸려
- * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false`로 돈다(단위 시험 밖). 단위 시험 race-apply.test.ts는 기록(race-apply-widened.json)이
+ * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/baduk/race-apply.strength.ts`로 돈다(단위 시험 밖). 단위 시험 race-apply.test.ts는 기록(race-apply-widened.json)이
  * 지금 판 모두와 지금 소스 지문에 맞고 모두 걸림이 없는지 보고, 가장 가벼운 5번은 직접 다시 읽는다.
  *
  * 기록 새로 만들기: 문제나 결과를 정하는 소스(엔진 판·수상전 읽기, 판정, 넓혀 읽기)를 바꾸면 `UPDATE=1`을 주고 돌린다.

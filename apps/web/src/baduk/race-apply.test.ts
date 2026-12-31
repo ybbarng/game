@@ -99,7 +99,7 @@ describe("수상전 응용: 묶음", () => {
     expect(widenSourceCount()).toBe(4);
     expect(
       WIDENED.source,
-      "엔진 판·수상전 읽기, 판정, 넓혀 읽기 소스가 바뀌었어요. `UPDATE=1 pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false`로 기록을 다시 만들어요",
+      "엔진 판·수상전 읽기, 판정, 넓혀 읽기 소스가 바뀌었어요. `UPDATE=1 pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/baduk/race-apply.strength.ts`로 기록을 다시 만들어요",
     ).toBe(widenSourceHash());
     expect(WIDENED.puzzles.map((r) => r.key)).toEqual(
       applies.map(raceApplyKey),

@@ -1356,19 +1356,8 @@ export function fourReverseStory(puzzle: Endgame) {
 }
 
 /** 한 곳에 `first`가 먼저 두어 두 편이 그 곳을 끝까지 가장 좋게 둔 판 */
-function spotEnd(board: Board, spot: readonly number[], first: Stone): Board {
-  const reader = endgameReader(board, spot);
-  let now = board;
-  let turn = first;
-  // 두 편이 잇달아 쉬면 끝난다
-  for (let passes = 0; passes < 2; turn = turn === 1 ? 2 : 1) {
-    const at = reader.choose(now, turn, passes > 0).best[0] ?? null;
-    const placed = at === null ? null : tryPlace(now, at, turn);
-    if (placed?.ok) now = placed.board;
-    passes = placed?.ok ? 0 : passes + 1;
-  }
-  return now;
-}
+const spotEnd = (board: Board, spot: readonly number[], first: Stone): Board =>
+  endgameReader(board, spot).line(board, first).end;
 
 /** 그때 잡히는 상대 돌 */
 function takenBy(

@@ -314,6 +314,7 @@ describe("끝내기 읽기", () => {
     }
     // 둘 다 쉬어 끝났다
     expect(solveEndgame(now, area, turn).best[0]).toBeNull();
+    expect(line.end).toEqual(now);
     expect(line.score).toBe(solved.score);
   });
 });

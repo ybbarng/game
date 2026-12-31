@@ -3,6 +3,7 @@ import {
   boardHash,
   type LifeProblem,
   passAliveStones,
+  ReadingPath,
   type Stone,
   tryPlace,
 } from "@game/baduk-engine";
@@ -20,140 +21,104 @@ const other = (s: Stone): Stone => (s === 1 ? 2 : 1);
 
 /**
  * `freeSide`가 모든 패를 이긴다고 보는 사활 읽기(그 편 수에는 같은 판 모양 금지를 걸지 않는다).
- * `pathInMemo`면 기억 열쇠에 읽는 길(지나온 판 모양들)을 넣는다. 길을 빼면 길마다 막히는 수가 다른 판의 결과가
- * 기억에서 섞일 수 있어, 그 영향이 없는지 견줄 때 쓴다(느리다)
+ * `before`는 읽기 전에 이미 나온 판들의 지문이다
  */
-export function koReader(freeSide: Stone, pathInMemo = false) {
-  const memoKey = (
+function koReader(
+  problem: LifeProblem,
+  freeSide: Stone,
+  before: readonly string[],
+) {
+  const { target, area } = problem;
+  type Path = ReadingPath<boolean>;
+  /** `at`에 둔 판에서 `then`을 읽은 답. 둘 수 없으면 null */
+  const after = (
     board: Board,
-    toPlay: Stone,
-    depth: number,
-    path: Set<string>,
-  ) =>
-    pathInMemo
-      ? `${boardHash(board)}:${toPlay}:${depth}:${[...path].sort().join(",")}`
-      : `${boardHash(board)}:${toPlay}:${depth}`;
-  const place = (board: Board, at: number, stone: Stone, path: Set<string>) => {
+    at: number,
+    stone: Stone,
+    path: Path,
+    then: (next: Board) => boolean,
+  ): boolean | null => {
     const tried = tryPlace(board, at, stone);
     if (!tried.ok) return null;
     const key = boardHash(tried.board);
-    if (stone !== freeSide && path.has(key)) return null;
-    return { board: tried.board, key };
+    const free = stone === freeSide;
+    if (!free && path.blocks(key)) return null;
+    path.add(key, tried.board, free);
+    const answer = then(tried.board);
+    path.delete();
+    return answer;
   };
 
-  const canLive = (
+  const readLive = (
     board: Board,
-    problem: LifeProblem,
     toPlay: Stone,
     depth: number,
-    path: Set<string>,
-    memo: Map<string, boolean>,
+    path: Path,
   ): boolean => {
-    const owner = board[problem.target] as Stone | 0;
+    const owner = board[target] as Stone | 0;
     if (!owner) return false;
-    if (passAliveStones(board, owner).has(problem.target)) return true;
+    if (passAliveStones(board, owner).has(target)) return true;
     if (depth <= 0) return false;
-    const key = memoKey(board, toPlay, depth, path);
-    const known = memo.get(key);
+    const key = `${boardHash(board)}:${toPlay}:${depth}`;
+    const known = path.recall(key);
     if (known !== undefined) return known;
-    let result: boolean;
-    if (toPlay === owner) {
-      result = false;
-      for (const at of problem.area) {
-        const next = place(board, at, toPlay, path);
-        if (!next) continue;
-        path.add(next.key);
-        const ok = canLive(
-          next.board,
-          problem,
-          other(toPlay),
-          depth - 1,
-          path,
-          memo,
-        );
-        path.delete(next.key);
-        if (ok) {
-          result = true;
-          break;
-        }
-      }
-    } else {
-      result = canLive(board, problem, other(toPlay), depth - 1, path, memo);
-      if (result)
-        for (const at of problem.area) {
-          const next = place(board, at, toPlay, path);
-          if (!next) continue;
-          path.add(next.key);
-          const ok =
-            next.board[problem.target] === owner &&
-            canLive(next.board, problem, other(toPlay), depth - 1, path, memo);
-          path.delete(next.key);
-          if (!ok) {
-            result = false;
-            break;
-          }
-        }
-    }
-    memo.set(key, result);
-    return result;
+    const outer = path.open();
+    const lives = (at: number) =>
+      after(
+        board,
+        at,
+        toPlay,
+        path,
+        (next) =>
+          next[target] === owner &&
+          readLive(next, other(toPlay), depth - 1, path),
+      );
+    const result =
+      toPlay === owner
+        ? area.some((at) => lives(at) === true)
+        : readLive(board, other(toPlay), depth - 1, path) &&
+          area.every((at) => lives(at) !== false);
+    return path.close(outer, key, result);
   };
 
-  const canKill = (
+  const readKill = (
     board: Board,
-    problem: LifeProblem,
     toPlay: Stone,
     depth: number,
-    path: Set<string>,
-    memo: Map<string, boolean>,
+    path: Path,
   ): boolean => {
-    const owner = board[problem.target] as Stone | 0;
+    const owner = board[target] as Stone | 0;
     if (!owner) return true;
     if (depth <= 0) return false;
-    if (passAliveStones(board, owner).has(problem.target)) return false;
-    const key = memoKey(board, toPlay, depth, path);
-    const known = memo.get(key);
+    if (passAliveStones(board, owner).has(target)) return false;
+    const key = `${boardHash(board)}:${toPlay}:${depth}`;
+    const known = path.recall(key);
     if (known !== undefined) return known;
-    const killer = other(owner);
-    const after = (at: number | null): boolean | null => {
-      if (at === null)
-        return canKill(board, problem, other(toPlay), depth - 1, path, memo);
-      const next = place(board, at, toPlay, path);
-      if (!next) return null;
-      if (next.board[problem.target] !== owner) return true;
-      path.add(next.key);
-      const ok = canKill(
-        next.board,
-        problem,
-        other(toPlay),
-        depth - 1,
+    const outer = path.open();
+    const dies = (at: number) =>
+      after(
+        board,
+        at,
+        toPlay,
         path,
-        memo,
+        (next) =>
+          next[target] !== owner ||
+          readKill(next, other(toPlay), depth - 1, path),
       );
-      path.delete(next.key);
-      return ok;
-    };
-    const moves: (number | null)[] = [...problem.area, null];
-    let result: boolean;
-    if (toPlay === killer) {
-      result = false;
-      for (const at of moves)
-        if (after(at) === true) {
-          result = true;
-          break;
-        }
-    } else {
-      result = true;
-      for (const at of moves)
-        if (after(at) === false) {
-          result = false;
-          break;
-        }
-    }
-    memo.set(key, result);
-    return result;
+    const passed = () => readKill(board, other(toPlay), depth - 1, path);
+    const result =
+      toPlay !== owner
+        ? area.some((at) => dies(at) === true) || passed()
+        : area.every((at) => dies(at) !== false) && passed();
+    return path.close(outer, key, result);
   };
 
-  return { canLive, canKill };
+  return {
+    canLive: (board: Board, toPlay: Stone, depth: number) =>
+      readLive(board, toPlay, depth, new ReadingPath(before)),
+    canKill: (board: Board, toPlay: Stone, depth: number) =>
+      readKill(board, toPlay, depth, new ReadingPath(before)),
+  };
 }
 
 /**
@@ -166,36 +131,23 @@ export function koSureAfter(
   problem: LifeProblem,
   at: number,
   depth: number,
-  pathInMemo = false,
 ): { goal: boolean; opposite: boolean } | null {
   const placed = tryPlace(board, at, 1);
   if (!placed.ok) return null;
   const after = placed.board;
-  const path = () => new Set([boardHash(board), boardHash(after)]);
-  const owner = board[problem.target];
-  const whiteWins = koReader(2, pathInMemo);
-  const blackWins = koReader(1, pathInMemo);
-  if (owner === 1) {
+  const before = [boardHash(board), boardHash(after)];
+  const whiteWins = koReader(problem, 2, before);
+  const blackWins = koReader(problem, 1, before);
+  if (board[problem.target] === 1) {
     // 사는 문제: 백이 모든 패를 이겨도 산다 / 흑이 모든 패를 이겨도 잡힌다
     return {
-      goal: whiteWins.canLive(after, problem, 2, depth - 1, path(), new Map()),
-      opposite:
-        after[problem.target] !== 1 ||
-        blackWins.canKill(after, problem, 2, depth - 1, path(), new Map()),
+      goal: whiteWins.canLive(after, 2, depth - 1),
+      opposite: blackWins.canKill(after, 2, depth - 1),
     };
   }
   // 잡는 문제: 백이 모든 패를 이겨도 잡힌다 / 흑이 모든 패를 이겨도 백이 산다
   return {
-    goal:
-      after[problem.target] !== 2 ||
-      whiteWins.canKill(after, problem, 2, depth - 1, path(), new Map()),
-    opposite: blackWins.canLive(
-      after,
-      problem,
-      2,
-      depth - 1,
-      path(),
-      new Map(),
-    ),
+    goal: whiteWins.canKill(after, 2, depth - 1),
+    opposite: blackWins.canLive(after, 2, depth - 1),
   };
 }

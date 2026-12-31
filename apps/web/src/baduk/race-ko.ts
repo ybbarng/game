@@ -3,6 +3,7 @@ import {
   boardHash,
   type RaceProblem,
   type RaceWinner,
+  ReadingPath,
   type Stone,
   tryPlace,
 } from "@game/baduk-engine";
@@ -24,9 +25,8 @@ export function raceKoWinner(
   toPlay: Stone,
   depth: number,
   freeSide: Stone,
-  path: Set<string> = new Set([boardHash(board)]),
 ): RaceWinner {
-  const memo = new Map<string, RaceWinner>();
+  const path = new ReadingPath<RaceWinner>([boardHash(board)]);
   const read = (
     b: Board,
     turn: Stone,
@@ -37,8 +37,10 @@ export function raceKoWinner(
     if (b[problem.black] !== 1) return 2;
     if (left <= 0) return 0;
     const key = `${boardHash(b)}:${turn}:${left}:${passed}`;
-    const known = memo.get(key);
+    const known = path.recall(key);
     if (known !== undefined) return known;
+    const outer = path.open();
+    const free = turn === freeSide;
     const rank = (w: RaceWinner) => (w === turn ? 2 : w === 0 ? 1 : 0);
     let best: RaceWinner = passed ? 0 : read(b, other(turn), left - 1, true);
     for (const at of problem.area) {
@@ -46,34 +48,13 @@ export function raceKoWinner(
       const tried = tryPlace(b, at, turn);
       if (!tried.ok) continue;
       const k = boardHash(tried.board);
-      if (turn !== freeSide && path.has(k)) continue;
-      path.add(k);
+      if (!free && path.blocks(k)) continue;
+      path.add(k, tried.board, free);
       const w = read(tried.board, other(turn), left - 1, false);
-      path.delete(k);
+      path.delete();
       if (rank(w) > rank(best)) best = w;
     }
-    memo.set(key, best);
-    return best;
+    return path.close(outer, key, best);
   };
   return read(board, toPlay, depth, false);
-}
-
-/**
- * 흑이 첫 수 `at`을 둔 뒤, 패와 상관없는 결과.
- * `win`: 백이 모든 패를 이겨도 흑이 먼저 백 무리를 따낸다. `lose`: 흑이 모든 패를 이겨도 백이 먼저 흑 무리를 따낸다
- */
-export function raceKoSureAfter(
-  board: Board,
-  problem: RaceProblem,
-  at: number,
-  depth: number,
-): { win: boolean; lose: boolean } | null {
-  const placed = tryPlace(board, at, 1);
-  if (!placed.ok) return null;
-  const after = placed.board;
-  const path = () => new Set([boardHash(board), boardHash(after)]);
-  return {
-    win: raceKoWinner(after, problem, 2, depth - 1, 2, path()) === 1,
-    lose: raceKoWinner(after, problem, 2, depth - 1, 1, path()) === 2,
-  };
 }

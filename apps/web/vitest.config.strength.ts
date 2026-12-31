@@ -2,8 +2,8 @@ import { defineProject } from "vitest/config";
 
 /*
  * 웹 bench: 단위 시험으로 돌리기엔 무거운 확인(`src/**\/*.strength.ts`).
- * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false`로 돈다.
- * 지금은 수상전 응용의 넓혀 읽기 확인 하나다(baduk/race-apply.strength.ts).
+ * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false <파일>`로 하나씩 돈다.
+ * 메모리를 많이 쓰는 바둑 `four-reverse`는 앞에 `NODE_OPTIONS=--max-old-space-size=5500`을 붙인다.
  * 파일 이름이 `.strength.ts`로 끝나 화면 시험 고르기(scripts/affected-e2e.mjs)가 화면에 닿지 않는 파일로 본다.
  * 같은 까닭으로 apps/web package.json에 스크립트를 두지 않는다(그 파일이 바뀌면 화면 시험이 전부 돈다)
  */
