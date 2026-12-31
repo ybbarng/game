@@ -27,16 +27,15 @@ import { endgameArea, PUZZLE_SIZE, puzzleState } from "./study";
 const parsePoint = (name: string) => pointAt(name, PUZZLE_SIZE);
 const checked = CHECKED.puzzles as EndgameCheck[];
 const retired = CHECKED.retired as EndgameCheck[];
-/** 상한 안에서 끝까지 읽지 못해 선수인지 모르는 곳(docs/25에도 적는다). 판을 바꾸거나 읽기가 빨라지면 줄인다 */
+/**
+ * 상한 안에서 끝까지 읽지 못해 선수인지 모르는 곳(docs/25에도 적는다). 판을 바꾸거나 읽기가 빨라지면 줄인다.
+ * 1번 E2는 따내진 자리에 되놓는 수까지 넣어야 답이 나온다. 넣고 읽은 응수(G5·B7·A6·B8·C7)는 모두 2점 이상 손해였다
+ */
 const UNREAD: string[] = [
+  "endgame-four-reverse-1 백 E2",
   "endgame-four-reverse-4 백 H6",
   "endgame-four-reverse-6 백 B3",
 ];
-/**
- * 이름표가 읽은 답과 다른 곳(2027-01-01에 찾음). 흑이 받지 않고 G5에 두어도 손해가 없는데 해설은 백의 선수 자리라고 한다.
- * 판을 바꿔 없앤다(docs/map.json 할 일). 여기에 새로 더하지 않는다
- */
-const WRONG_LABELS: string[] = ["endgame-four-reverse-1 백 E2"];
 /**
  * 표시되지 않은 자리에 먼저 두어도 정답과 점수가 같은 첫 수(2027-01-01에 찾음). 흑 한 점을 버리고(2번은 F2, 백 G2) 다시
  * 정답 자리에 두는 순서다. 화면은 틀린 수라고 하니 판을 바꿔 없앤다(docs/map.json 할 일). 여기에 새로 더하지 않는다
@@ -54,6 +53,7 @@ describe("끝내기 문제의 숨은 선수와 처음부터 잡히는 돌: 기�
       "endgame-settle-suite.ts",
       "endgame-whole-suite.ts",
       "match.ts",
+      "new-atari.ts",
       "puzzle.ts",
       "scenario.ts",
     ]);
@@ -133,12 +133,10 @@ describe("선수인지: 둔 뒤의 판을 읽은 답", () => {
   const rows = checked.flatMap((c) => c.sente.map((s) => ({ ...s, id: c.id })));
   const name = (r: (typeof rows)[number]) => `${r.id} ${r.move}`;
 
-  it("읽어서 답이 나온 곳은 이름 붙은 예외 하나만 빼고 해설의 이름표와 같다", () => {
+  it("읽어서 답이 나온 곳은 해설의 이름표와 같다", () => {
     const known = rows.filter((r) => r.verdict !== "모름");
     expect(known.length).toBeGreaterThan(0);
-    expect(known.filter((r) => r.verdict !== r.told).map(name)).toEqual(
-      WRONG_LABELS,
-    );
+    expect(known.filter((r) => r.verdict !== r.told).map(name)).toEqual([]);
   });
 
   it("선수라는 답은 받는 자리 하나가 다른 모든 수보다 2점 이상 나은 것이다", () => {
@@ -183,12 +181,17 @@ describe("선수인지: 둔 뒤의 판을 읽은 답", () => {
     ];
     const board = [...text.join("")].map((c) => ".XO".indexOf(c) as 0 | 1 | 2);
     const area = ["D9", "E8", "D7", "F2"].map(parsePoint);
-    const read = settleSente(board, area, parsePoint("F2"), 1, 10_000, {
-      receives: ["F3", "C2", "C1"].map(parsePoint),
-      retake: true,
-    });
-    expect([read.verdict, read.loss]).toEqual(["후수", 0]);
-    expect(read.best).toContain("D9");
+    const receives = ["F3", "C2", "C1"].map(parsePoint);
+    const read = (retake: boolean) =>
+      settleSente(board, area, parsePoint("F2"), 1, 10_000, {
+        receives,
+        retake,
+      });
+    const { verdict, loss, best } = read(true);
+    expect([verdict, loss]).toEqual(["후수", 0]);
+    expect(best).toContain("D9");
+    // 따내진 자리에 되놓는 수를 빼고 읽은 후수는 답으로 치지 않는다
+    expect(read(false).verdict).toBe("모름");
   });
 });
 

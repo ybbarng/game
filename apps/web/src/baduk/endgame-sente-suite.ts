@@ -113,7 +113,12 @@ export function settleSente(
       rows.map((r) => ({ at: r.at, score: r.low })),
       receives,
     );
-    return rows.every((r) => r.proven) ? told : { ...told, verdict: "모름" };
+    if (!rows.every((r) => r.proven)) return { ...told, verdict: "모름" };
+    // 되놓기를 빼면, 흑이 따낸 백 돌 자리를 노릴 때 백이 거기서 받지 못해 받지 않은 흑이 실제보다 이득을 본다.
+    // 그래서 이때 나온 후수는 답으로 치지 않는다(2027-01-01, 네 곳의 역끝내기 1번의 백 E2를 후수로 잘못 알았다)
+    return !retake && told.verdict === "후수"
+      ? { verdict: "모름", best: [], loss: 0 }
+      : told;
   } catch {
     return { verdict: "모름", best: [], loss: 0 };
   }

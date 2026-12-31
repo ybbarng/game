@@ -7,15 +7,25 @@ type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 
 /**
  * 틀린 첫 수의 안내 가운데 판마다 다른 것. 없으면 null(묶음의 공통 안내를 쓴다).
+ * - 표시된 곳 밖에 둔 것: 어디에 뒀는지만 말하고 표시된 곳 가운데서 고르라고 한다. 정답과 점수가 같은 수도 있어
+ *   (「선수 끝내기부터」 2번 F2, 6번 D2) 손해나 선수·후수를 말하지 않는다
  * - 「네 곳 끝내기」·「네 곳의 역끝내기」·「역끝내기냐 큰 후수냐」에서 곳은 맞게 골랐는데 그 곳의 다른 자리에 둔 것: 문제마다 가장 좋은 첫 수는
  *   정답 자리 하나뿐이라(four-reverse-checked.json, endgame-checked.json) 같은 곳의 다른 자리는 늘 흑이 손해다
- * - 「역끝내기냐 큰 후수냐」의 모든 틀린 수: 두 순서의 합을 보인다(어느 쪽이 큰지는 스스로 견준다)
+ * - 「역끝내기냐 큰 후수냐」의 표시된 곳에 둔 모든 틀린 수: 두 순서의 합을 보인다(어느 쪽이 큰지는 스스로 견준다)
  */
 export function endgameWrong(
   puzzle: Endgame,
   move: number | null,
 ): { text?: string; hint: string } | null {
   if (move === null) return null;
+  const spots = spotsOf(puzzle);
+  if (!spots.flat().includes(move)) {
+    const names = SPOT_LABELS.slice(0, spots.length).join("·");
+    return {
+      text: `${names} 밖에 뒀어요.`,
+      hint: `${names} 가운데 한 곳에 둬요.`,
+    };
+  }
   const right = rightSpotWrong(puzzle, move);
   if (puzzle.mode !== "compare") return right;
   const sums = compareSums(puzzle, move);
