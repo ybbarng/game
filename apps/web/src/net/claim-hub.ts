@@ -101,6 +101,11 @@ function trim<K>(items: Map<K, unknown> | Set<K>, max: number): void {
   }
 }
 
+/** 두 청구가 글자까지 같나. 모두 `parseClaim`을 거쳐 칸의 차례가 같다 */
+function sameClaim(a: ClaimMessage, b: ClaimMessage): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export interface ClaimHubOptions<View> {
   transport: Transport;
   /** 게임 키트 id(`ClaimMessage.game`) */
@@ -172,7 +177,8 @@ interface Received {
  *   직접 받은 청구를 방장도 받았고 발표할 때가 지났는데 발표에 없음(`answered`·`probeOther`), 내용이 다름, 내가 보내지
  *   않은 내 청구, 순서·판정이 다름, 판 번호(`at`)를 줄이거나 부풀려 말함(`noteAhead`), 발표를 미뤄 내 청구를 "늦음"으로
  *   만듦(`checkStaleDelay`), 확인 요청에 답하지 않음(`acted`).
- * - 기억(받은 청구·발표 사본·내 청구)은 발표로 정리되면 지우고, 판정에 쓸 판보다 한참 옛 판(`keepBoards`)이면 지운다.
+ * - 기억(받은 청구·발표 사본)은 발표로 정리되면 지우고, 판정에 쓸 판보다 한참 옛 판(`keepBoards`)이면 지운다. 내가 낸
+ *   청구는 게임이 끝날 때까지 남긴다.
  * - 각 기기는 판 번호마다 공개 판(`KitClaims.board`)을 남긴다(`observe`). 판정은 늘 청구의 `seen` 판 기준이다.
  */
 export class ClaimHub<View = unknown> {
@@ -213,8 +219,8 @@ export class ClaimHub<View = unknown> {
    * 이것과 견주고 지운다
    */
   private readonly announced = new Map<string, ClaimMessage>();
-  /** 이 게임에서 내가 낸 청구 아이디. 발표가 언제 와도 내가 낸 것으로 알아본다 */
-  private readonly mine = new Set<string>();
+  /** 이 게임에서 내가 낸 청구(아이디 → 보낸 그대로). 발표가 언제 와도 내가 보낸 것과 견준다 */
+  private readonly mine = new Map<string, ClaimMessage>();
   /** 같은 이의를 되풀이하지 않는다 */
   private readonly objected = new Set<string>();
   private readonly resolvedListeners = new Set<
@@ -616,7 +622,7 @@ export class ClaimHub<View = unknown> {
     }
   }
 
-  /** 받아서 기억하고 있는 청구 수(시험이 정리되는지 본다) */
+  /** 정리하며 기억하는 청구 수(시험이 정리되는지 본다). 내가 낸 청구(`mine`)는 게임 내내 남기므로 세지 않는다 */
   memorySize(): number {
     return this.seenIds.size + this.received.size + this.announced.size;
   }
@@ -655,7 +661,7 @@ export class ClaimHub<View = unknown> {
       this.options.spec.isBody(b),
     );
     if (!parsed) return null;
-    this.mine.add(parsed.claimId);
+    this.mine.set(parsed.claimId, parsed);
     this.options.transport.send(parsed, undefined, (peer) => {
       if (this.options.seatOfPeer(peer) === 0) this.unsent(parsed.claimId);
     });
@@ -1010,10 +1016,10 @@ export class ClaimHub<View = unknown> {
     const gotAt = new Map<string, number>();
     for (const entry of resolved.entries.values()) {
       const id = entry.claim.claimId;
+      const sent = this.mine.get(id);
       if (
         entry.claim.seat === me &&
-        !this.mine.has(id) &&
-        !this.unknownMine(entry.claim)
+        !(sent ? sameClaim(entry.claim, sent) : this.unknownMine(entry.claim))
       )
         this.raise(
           `fake:${id}`,
@@ -1027,7 +1033,9 @@ export class ClaimHub<View = unknown> {
         got.cancel = null;
         this.received.delete(id);
         gotAt.set(id, got.at);
-        this.compareContent(entry.claim, got.claim);
+        // 내 자리로 발표된 내 청구는 위에서 보낸 것과 견줬다
+        if (!sent || entry.claim.seat !== me)
+          this.compareContent(entry.claim, got.claim);
         this.checkStaleDelay(entry, got);
       } else if (!this.seenIds.has(id)) {
         // 직접 받은 것이 오면 견준다(이미 받아 정리한 청구가 다시 발표된 것이면 둘 일이 없다).
@@ -1160,7 +1168,7 @@ export class ClaimHub<View = unknown> {
   }
 
   private compareContent(announced: ClaimMessage, direct: ClaimMessage): void {
-    if (JSON.stringify(announced) === JSON.stringify(direct)) return;
+    if (sameClaim(announced, direct)) return;
     // 방장이 바꿨는지, 청구한 사람이 사람마다 다르게 보냈는지 가릴 수 없다.
     this.raise(
       `content:${direct.claimId}`,
