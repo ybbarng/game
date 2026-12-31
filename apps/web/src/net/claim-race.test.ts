@@ -839,6 +839,31 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       expect(t.objections).toEqual([]);
     });
 
+    it.each([
+      [7_900, UNSURE],
+      [8_100, []],
+    ])("앞 핑을 보내고 %dms 뒤에 뒤 핑의 답이 오면 %j", (late, expected) => {
+      let slow = false;
+      const host = {
+        noPong: false,
+        delay: ((from, to, n, message) =>
+          slow && from === "host" && to === "g1" && kindOf(message) !== "claim"
+            ? late - HOST_PING_MS - 60
+            : BASE(from, to, n, message)) as DelayFn,
+      };
+      const t = setup(host);
+      warmUp(t.clock);
+      // 가던 답이 다 닿은 뒤 핑 하나만 답을 받지 못한다
+      t.clock.advance(HOST_PING_MS - 60);
+      host.noPong = true;
+      t.clock.advance(HOST_PING_MS);
+      host.noPong = false;
+      slow = true;
+      t.clock.advance(12_000);
+      for (const hub of Object.values(t.hubs)) hub.observe(1);
+      expect(t.objections).toEqual(expected);
+    });
+
     it("연결이 오래 막혀 사라진 답은 세지 않는다", () => {
       let stuckUntil = 0;
       const host = {
@@ -885,6 +910,87 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       t.showAt(1);
       t.clock.advance(1_000);
       expect(t.objections).toEqual([]);
+    });
+  });
+
+  describe("새로고침한 방장이 남긴 것(`kept`)", () => {
+    /** 방장이 남긴 것만 들고 다시 연다 */
+    const reloadHost = (t: ReturnType<typeof setup>, board: number) => {
+      const kept = JSON.parse(JSON.stringify(t.hubs.host.kept()));
+      t.hubs.host.reopen();
+      t.hubs.host.restore(kept);
+      t.hubs.host.observe(board);
+    };
+
+    it("판은 아직 「늦음」이 아닌 것만 남긴다", () => {
+      const t = setup();
+      for (let board = 1; board <= 20; board++) t.hubs.host.observe(board);
+      expect(t.hubs.host.kept().boards.map(([seen]) => seen)).toEqual([
+        18, 19, 20,
+      ]);
+    });
+
+    it("외침 아이디는 발표한 뒤에 남긴다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      const shout = t.hubs.g1.claim({}, { seen: 0, rtMs: 250 });
+      // 모으는 시간이 지나 순서를 정하는 중이다
+      t.clock.advance(1_000);
+      expect(t.hubs.host.kept().ids).toEqual([]);
+      await until(() => t.resolved.length === 1);
+      expect(t.hubs.host.kept().ids).toEqual([[shout?.claimId, 0]]);
+    });
+
+    it("되살린 아이디는 다시 새로고침해도 남고, 새 게임에는 남지 않는다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      const shout = t.hubs.g1.claim({}, { seen: 0, rtMs: 250 });
+      t.clock.advance(1_000);
+      await until(() => t.resolved.length === 1);
+      reloadHost(t, 0);
+      expect(t.hubs.host.kept().ids).toEqual([[shout?.claimId, 0]]);
+      t.nextGame("host");
+      expect(t.hubs.host.kept().ids).toEqual([]);
+    });
+
+    it("다음 묶음 번호를 이어 쓴다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      t.hubs.g1.claim({}, { seen: 0, rtMs: 250 });
+      t.clock.advance(1_000);
+      await until(() => t.resolved.length === 1);
+      reloadHost(t, 0);
+      t.hubs.g2.claim({}, { seen: 0, rtMs: 250 });
+      t.clock.advance(1_000);
+      await until(() => t.resolved.length === 2);
+      expect(t.resolved.map((r) => r.batch)).toEqual([0, 1]);
+    });
+
+    it("앞 판의 외침도 돌아온 때부터 잰 아래 끝을 씌운다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      t.hubs.host.observe(1);
+      reloadHost(t, 1);
+      t.clock.advance(3_000);
+      t.hubs.g1.claim({}, { seen: 0, rtMs: 10 });
+      t.clock.advance(1_000);
+      await until(() => t.resolved.length === 1);
+      // 3초 + 청구 60 - 누르고 있기 150 - 왕복 120 - 여유 50
+      expect(t.resolved[0]?.race?.rt).toEqual([3_060 - SEND - 120 - 50]);
+    });
+
+    it("아이디는 마지막 예순네 개까지 남긴다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      for (let i = 0; i < 70; i++)
+        t.hubs.host.claim({}, { seen: 0, rtMs: 250 });
+      t.clock.advance(1_000);
+      await until(() => t.resolved.length === 1);
+      const { ids } = t.hubs.host.kept();
+      expect(ids).toHaveLength(64);
+      expect(ids).toEqual(
+        t.resolved[0]?.entries.slice(-64).map((e) => [e.claim.claimId, 0]),
+      );
     });
   });
 

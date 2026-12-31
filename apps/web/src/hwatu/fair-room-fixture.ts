@@ -81,6 +81,8 @@ export function hwatuHostOptions(options: {
   store?: HostStore;
   /** 시험 난수원(`setupHwatu`가 돌려준 `random`). 없으면 기본 씨앗 */
   random?: SeededTestRandom;
+  /** 일반방으로 연다 */
+  plain?: boolean;
 }) {
   const random = options.random ?? seededTestRandom(DEFAULT_FAIR_SEED);
   return {
@@ -90,14 +92,14 @@ export function hwatuHostOptions(options: {
     bot: options.bot,
     botLevel: options.botLevel,
     revealTimeoutMs: 500,
-    fair: { group: "r255" },
+    ...(options.plain ? {} : { fair: { group: "r255" } }),
     clock: options.clock,
     testRandom: random.child("host"),
     ...(options.store ? { store: options.store } : {}),
   };
 }
 
-/** 방장 하나와 참가자 여럿, 빈자리는 컴퓨터. 암호화방(r255) */
+/** 방장 하나와 참가자 여럿, 빈자리는 컴퓨터. 암호화방(r255), `plain`이면 일반방 */
 export async function setupHwatu(options: {
   kit: AnyKit;
   rules: unknown;
@@ -108,6 +110,7 @@ export async function setupHwatu(options: {
   HostRoom: new (o: never) => AnyHost;
   GuestRoom: new (o: never) => AnyGuest;
   hostStore?: boolean;
+  plain?: boolean;
   /** 판을 정하는 씨앗(없으면 `DEFAULT_FAIR_SEED`). 같은 씨앗이면 같은 패·같은 흐름이다 */
   seed?: string;
   /** 기기를 잇는 망(없으면 보낸 차례대로 닿는 `MemoryNetwork`) */
