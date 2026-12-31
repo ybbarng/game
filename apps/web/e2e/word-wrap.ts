@@ -361,6 +361,53 @@ export function kelvinSplits(
   }, widths);
 }
 
+/**
+ * 숫자 셈식의 기호가 줄 끝에 남은 자리를 찾는다(「3×3 + / 2×2」, 2027-01-01). 묶음이 풀린 셈식은 `overflowingGlue`에 보이지
+ * 않으니, 묶음과 상관없이 글에서 숫자 사이의 기호를 찾아 뒤 숫자와 같은 줄인지 잰다. 요소의 최대 폭을 `widths`로 바꿔 가며
+ * 재고, 갈리는 폭은 뒤 숫자 하나의 폭(20px 넘게)만큼 이어지므로 8px 간격이면 놓치지 않는다. `checked`는 잰 기호 수
+ */
+export function signSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[] }> {
+  return locator.evaluate((el, ws) => {
+    const box = el as HTMLElement;
+    const split: string[] = [];
+    let checked = 0;
+    // 굵은 글씨와 묶음이 글 마디를 나누니, 글 마디를 이어 붙인 글에서 찾는다
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    const places: { node: Node; at: number }[] = [];
+    let text = "";
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const own = n.textContent ?? "";
+      for (let at = 0; at < own.length; at++) places.push({ node: n, at });
+      text += own;
+    }
+    const signs = [
+      ...text.matchAll(/(?<=\d\S*\s)[÷×+−=](?=\s(?:약 )?\(*✦?\d)/g),
+    ];
+    const rectOf = (i: number) => {
+      const { node, at } = places[i] as { node: Node; at: number };
+      const r = document.createRange();
+      r.setStart(node, at);
+      r.setEnd(node, at + 1);
+      return r.getBoundingClientRect();
+    };
+    for (const w of ws) {
+      box.style.maxWidth = `${w}px`;
+      for (const { index } of signs) {
+        checked++;
+        if (rectOf(index + 2).top >= rectOf(index).bottom)
+          split.push(
+            `${w}px: ${text.slice(Math.max(0, index - 6), index + 8)}`,
+          );
+      }
+    }
+    box.style.maxWidth = "";
+    return { checked, split };
+  }, widths);
+}
+
 /** `marks`의 글자마다 바로 뒤에 붙은 글자와 같은 줄인지 폭마다 잰다 */
 function splitsAfter(
   locator: Locator,
@@ -431,9 +478,12 @@ export function overflowingGlue(
       if (own !== block) letters.push(gap);
       block = own;
       const glue = parent.closest("[data-keep-josa]");
-      [...(n.textContent ?? "")].forEach((ch, at) => {
+      // 이모지는 글 마디에서 두 자리를 차지하니 몇 번째 글자인지가 아니라 자리를 센다
+      let at = 0;
+      for (const ch of n.textContent ?? "") {
         letters.push({ ch, node: n, at, glue });
-      });
+        at += ch.length;
+      }
     }
     letters.push(gap);
     const letter = (i: number) => letters[i] ?? gap;
@@ -460,7 +510,7 @@ export function overflowingGlue(
       const [first, last] = [letter(reach(i, -1)), letter(reach(end, 1))];
       const range = document.createRange();
       range.setStart(first.node as Node, first.at);
-      range.setEnd(last.node as Node, last.at + 1);
+      range.setEnd(last.node as Node, last.at + last.ch.length);
       // 덩이가 이미 여러 줄로 갈렸어도 줄마다의 폭을 더하면 한 줄일 때의 폭이다
       const width = [...range.getClientRects()].reduce(
         (s, r) => s + r.width,
@@ -562,6 +612,9 @@ export function cutTexts(box: Locator): Promise<string[]> {
 export function everyPixel(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
+
+/** `signSplits`로 잴 폭: 160~280px을 8px 간격으로 */
+export const SIGN_WIDTHS = everyPixel(0, 15).map((n) => 160 + n * 8);
 
 /** 이 맥 한글 글꼴(Apple SD Gothic Neo)의 한 글자 너비는 글자 크기의 0.865배다. 그보다 15% 넓은 글꼴 */
 const WIDE_HANGUL = 0.865 * 1.15;

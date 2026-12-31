@@ -2,7 +2,7 @@
 // `break-keep`도 「카드(손패) / 가」·「「원카드!」 / 를」처럼 닫는 괄호 뒤에서는 줄을 바꾼다(Chrome으로 잼).
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-
+import { EVEN_QUIZZES, OUTSIDE_QUIZZES } from "@/baseball/tutorial-questions";
 import {
   bracketJosaRanges,
   formulaRanges,
@@ -110,6 +110,44 @@ describe("formulaRanges: 숫자 셈식은 기호 뒤에서 줄이 바뀌지 않�
     expect(formulas("1234567 + 123456789")).toEqual(["+ 123456789"]);
     // 「기호 숫자」 하나가 상한을 넘으면 묶지 않는다
     expect(formulas("2 = 43,252,003,274,489,856,000가지예요.")).toEqual([]);
+  });
+
+  it("괄호까지 든 조각이 상한을 넘을 때만 괄호 안의 기호 앞에서도 나눈다", () => {
+    expect(formulas("(3×3 + 2×2 + 1×1 + 1×1 + 2×2) ÷ 9 = 2개예요.")).toEqual([
+      "(3×3 + 2×2 + 1×1",
+      "+ 1×1 + 2×2) ÷ 9",
+      "= 2개예요.",
+    ]);
+    // 괄호 안이라도 줄바꿈 없는 빈칸으로 이은 기호 앞에서는 나누지 않는다
+    expect(formulas("(3×3 + 2×2\xa0+\xa01×1\xa0+\xa01×1 + 2×2) ÷ 9")).toEqual([
+      "+ 2×2\xa0+\xa01×1\xa0+\xa01×1",
+      "+ 2×2) ÷ 9",
+    ]);
+  });
+
+  it("별빛 「✦520」과 어림한 값 「약 2.7개」도 숫자로 보고 기호와 묶는다", () => {
+    expect(formulas("✦520 − ✦300 = ✦220이에요.")).toEqual([
+      "✦520 − ✦300",
+      "= ✦220이에요.",
+    ]);
+    expect(formulas("(4×4 + 1×1) ÷ 7 = 약 2.4개예요.")).toEqual([
+      "(4×4 + 1×1) ÷ 7",
+      "= 약 2.4개예요.",
+    ]);
+    expect(formulas("계약 3장은 약 5분")).toEqual([]);
+  });
+
+  it("숫자야구 질문 풀이의 셈식은 하나도 풀리지 않는다", () => {
+    const loose = [...EVEN_QUIZZES, ...OUTSIDE_QUIZZES].flatMap(({ quiz }) => {
+      const text = quiz.explain.replaceAll("**", "");
+      const ranges = formulaRanges(text);
+      const signs = [...text.matchAll(/ [+÷=] /g)].map((m) => m.index + 2);
+      expect(signs.length).toBeGreaterThan(0);
+      return signs
+        .filter((at) => !ranges.some(([s, e]) => s < at && at < e))
+        .map((at) => text.slice(at - 12, at + 8));
+    });
+    expect(loose).toEqual([]);
   });
 
   it("줄바꿈 없는 빈칸으로 이은 기호 앞은 나누는 자리로 쓰지 않는다", () => {

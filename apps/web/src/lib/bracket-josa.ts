@@ -237,7 +237,9 @@ export function symbolRanges(text: string): [number, number][] {
 }
 
 const OPERATOR = /^[÷×+−=]$/;
-const OPERAND = /^\(*\d/;
+/** 셈식의 숫자. 은하의 별빛 「✦520」과 어림한 값 「약 2.7개예요.」도 숫자로 본다(「약」은 뒤 숫자와 한 낱말로 센다) */
+const OPERAND = /^(약 )?\(*✦?\d/;
+const FORMULA_WORD = /약 (?=✦?\d)\S+|\S+/g;
 
 /**
  * 셈식의 [시작, 끝)이 상한 안인가. 상한 12자는 한글 폭(240px)으로 정한 것인데 셈식은 숫자·기호·빈칸이 많아 훨씬 좁아, 폭을 한글
@@ -245,7 +247,7 @@ const OPERAND = /^\(*\d/;
  */
 const formulaFits = (text: string, from: number, to: number) =>
   [...text.slice(from, to)].reduce(
-    (n, c) => n + (HANGUL.test(c) ? 1 : SPACE.test(c) ? 0.25 : 0.7),
+    (n, c) => n + (/[가-힣✦]/.test(c) ? 1 : SPACE.test(c) ? 0.25 : 0.7),
     0,
   ) <= GLUE_MAX_CHARS;
 
@@ -257,12 +259,13 @@ const openBrackets = (word: string) =>
  * 숫자 셈식(「8 ÷ 15,」·「53 − 10 = 43장이고」)을 묶을 자리 [시작, 끝)들(2026-12-23 마이티 프렌드 단원 「8 / ÷ 15」).
  * 숫자로 시작하는 낱말 사이에 셈 기호가 홀로 선 것만 셈식으로 본다(「1 ÷ 묶음 크기」는 아니다). 셈식의 폭이 한글
  * `GLUE_MAX_CHARS`자를 넘으면 괄호 밖의 기호 앞에서만 나눈다: 앞에서부터 상한까지 이어 붙이고, 넘치면 새 묶음을 시작한다
- * (「(16 − 13) × 2」와 「+ (20 − 16)」). 그래서 기호가 줄 끝에 남지 않고 괄호가 갈리지 않는다. 앞 빈칸이 줄바꿈 없는
- * 빈칸(U+00A0)인 기호 앞은 줄이 바뀌지 않으니 나누는 자리로 쓰지 않는다. 나눈 조각이 그래도 상한을 넘으면 묶지 않는다.
+ * (「(16 − 13) × 2」와 「+ (20 − 16)」). 그래서 기호가 줄 끝에 남지 않는다. 괄호까지 든 조각이 상한을 넘을 때만
+ * 그 괄호 안의 기호 앞에서도 나눈다(「(3×3 + 2×2 + 1×1」과 「+ 1×1 + 2×2) ÷ 9」). 앞 빈칸이 줄바꿈 없는
+ * 빈칸(U+00A0)인 기호 앞은 줄이 바뀌지 않으니 나누는 자리로 쓰지 않는다. 「기호 숫자」 하나가 상한을 넘으면 묶지 않는다.
  * 예전에는 글자 수로 세어 「6 + 6 / = 12점이에요.」로 갈렸다(2026-12-31)
  */
 export function formulaRanges(text: string): [number, number][] {
-  const words = [...text.matchAll(/\S+/g)].map((m) => ({
+  const words = [...text.matchAll(FORMULA_WORD)].map((m) => ({
     text: m[0],
     start: m.index,
     end: m.index + m[0].length,
@@ -273,26 +276,35 @@ export function formulaRanges(text: string): [number, number][] {
     const first = words[i];
     i++;
     if (!first || !OPERAND.test(first.text)) continue;
-    // 더 나누지 않는 조각들. 괄호 밖이고 앞 빈칸이 보통 빈칸인 기호부터 새 조각이다
-    let piece = { from: first.start, to: first.end, signs: 0 };
-    const pieces = [piece];
+    // 앞 빈칸이 보통 빈칸인 기호마다 자른 토막들. 괄호 안의 토막은 앞 토막과 한 조각이다
+    let bit = { from: first.start, to: first.end, signs: 0 };
+    const pieces = [[bit]];
     let depth = openBrackets(first.text);
     for (;;) {
       const sign = words[i];
       const next = words[i + 1];
       if (!sign || !next) break;
       if (!OPERATOR.test(sign.text) || !OPERAND.test(next.text)) break;
-      if (depth <= 0 && text[sign.start - 1] !== "\xa0") {
-        piece = { from: sign.start, to: next.end, signs: 0 };
-        pieces.push(piece);
+      if (text[sign.start - 1] !== "\xa0") {
+        bit = { from: sign.start, to: next.end, signs: 0 };
+        if (depth <= 0) pieces.push([bit]);
+        else pieces[pieces.length - 1]?.push(bit);
       }
-      piece.to = next.end;
-      piece.signs++;
+      bit.to = next.end;
+      bit.signs++;
       depth += openBrackets(next.text);
       i += 2;
     }
-    const runs: (typeof piece)[] = [];
-    for (const p of pieces) {
+    const whole = (bits: (typeof bit)[]) => ({
+      from: (bits[0] as typeof bit).from,
+      to: (bits[bits.length - 1] as typeof bit).to,
+      signs: bits.reduce((s, b) => s + b.signs, 0),
+    });
+    const runs: (typeof bit)[] = [];
+    for (const p of pieces.flatMap((bits) => {
+      const one = whole(bits);
+      return formulaFits(text, one.from, one.to) ? [one] : bits;
+    })) {
       const run = runs[runs.length - 1];
       if (run && formulaFits(text, run.from, p.to)) {
         run.to = p.to;

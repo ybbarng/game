@@ -48,6 +48,8 @@ import {
   overflowingGlue,
   renderedLines,
   renderedLinesAll,
+  SIGN_WIDTHS,
+  signSplits,
   suitSplits,
   tableSpills,
   widenText,
@@ -391,6 +393,8 @@ async function glueFits(p: Locator, what: string): Promise<number> {
   await reaches(p, Math.max(...widths), what);
   const glue = await overflowingGlue(p, widths);
   expect(glue.over, what).toEqual([]);
+  const signs = await signSplits(p, SIGN_WIDTHS);
+  expect(signs.split, `${what} 줄 끝에 남은 셈 기호`).toEqual([]);
   return glue.checked;
 }
 
