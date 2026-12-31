@@ -140,3 +140,114 @@ describe("걸음 밖에서 들은 말", () => {
     expect(back.kept.said).toEqual(kept().said);
   });
 });
+
+describe("누른 때가 든 말", () => {
+  type Said = [to: number, by: { at: number; seat: number; action: object }];
+  const closed = (spent: number): Said => [
+    2,
+    { at: 12, seat: 1, action: { type: "timeout", spent } },
+  ];
+  const said = (back: UndoneWatch, [to, by]: Said, key = "deck:1:3") =>
+    back.differs(
+      key,
+      [to, by],
+      [to, { ...by, action: { ...by.action, spent: 0 } }],
+    );
+  /** 처음 방장에게 듣고, 새 연결의 방장에게 다시 듣는다 */
+  const again = (second: Said, then = "host-2") => {
+    const link = { host: "host" };
+    const found: unknown[] = [];
+    const back = new UndoneWatch({
+      steps: new HeardSteps(),
+      device: { sealed: false, seal: () => {} } as never,
+      incident: (incident) => found.push(incident),
+      hostLink: () => link.host,
+    });
+    said(back, closed(3001));
+    link.host = then;
+    return { changed: said(back, second), found, retimed: back.retimed };
+  };
+  const [to, by] = closed(2001);
+
+  it("끊기지 않은 방장이 다르게 말한 것은 게임 끝 확인에 맡긴다", () => {
+    expect(again(closed(2001), "host")).toEqual({
+      changed: false,
+      found: [],
+      retimed: false,
+    });
+  });
+
+  it("누른 때만 다르면 따르고, 때가 달랐다는 것을 남긴다", () => {
+    const followed = { changed: false, found: [] };
+    expect(again(closed(2001))).toEqual({ ...followed, retimed: true });
+    expect(again(closed(3001))).toEqual({ ...followed, retimed: false });
+  });
+
+  it.each<{ name: string; second: Said }>([
+    { name: "받을 사람", second: [0, by] },
+    { name: "걸음", second: [to, { ...by, at: 13 }] },
+    { name: "누른 사람", second: [to, { ...by, seat: 2 }] },
+    {
+      name: "행동",
+      second: [to, { ...by, action: { type: "call", spent: 2001 } }],
+    },
+  ])("누른 때와 함께 $name 칸도 다르면 이름 없이 멈춘다", ({ second }) => {
+    expect(again(second)).toEqual({
+      changed: true,
+      found: [{ seat: null, reason: UNDONE_DIFFERS }],
+      retimed: false,
+    });
+  });
+
+  it.each([
+    { name: "같으면 따른다", host: "host-2", second: closed(3001) },
+    {
+      name: "방장이 새로 이어져 누른 때만 다르면 따르고, 때가 달랐다는 것을 남긴다",
+      host: "host-2",
+      second: closed(2001),
+      retimed: true,
+    },
+    {
+      name: "누른 사람이 다르면 멈춘다",
+      host: "host-2",
+      second: [to, { ...by, seat: 2 }] as Said,
+      changed: true,
+    },
+    {
+      name: "방장이 끊기지 않았으면 누른 때만 달라도 멈춘다",
+      host: "host",
+      second: closed(2001),
+      changed: true,
+    },
+  ])(
+    "새로고침한 기기: 전과 $name",
+    ({ host, second, changed = false, retimed = false }) => {
+      const before = watch("host");
+      before.steps.repeats(["first"]);
+      said(before.watch, closed(3001));
+      const back = watch(host, before.watch.kept).watch;
+      expect(said(back, second)).toBe(changed);
+      expect(back.retimed).toBe(retimed);
+      expect(watch(host, back.kept).watch.retimed).toBe(retimed);
+    },
+  );
+
+  it("말한 뒤로 방장이 새로 이어졌는지 안다", () => {
+    const before = watch("host");
+    expect(before.watch.relinkedSince("deck:1:3")).toBe(false);
+    said(before.watch, closed(3001));
+    expect(before.watch.relinkedSince("deck:1:3")).toBe(false);
+    const { kept: left } = before.watch;
+    expect(watch("host", left).watch.relinkedSince("deck:1:3")).toBe(false);
+    expect(watch("host-2", left).watch.relinkedSince("deck:1:3")).toBe(true);
+    expect(watch("host-2", left).watch.relinkedSince("deck:1:4")).toBe(false);
+  });
+
+  it("들은 말 그대로를 남긴 탭은 같은 말을 따른다", () => {
+    const before = watch("host");
+    before.watch.differs("deck:1:3", closed(3001));
+    const back = watch("host-2", before.watch.kept);
+    expect(said(back.watch, closed(3001))).toBe(false);
+    expect(back.watch.retimed).toBe(false);
+  });
+});

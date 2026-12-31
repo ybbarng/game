@@ -135,6 +135,11 @@ export interface HwatuFairSpec<
   deckGuard?(view: View, fresh: readonly string[]): boolean;
   /** 진짜 카드 화면을 다시 계산한다(내 패에 따라 달라지는 결정, 손패 정렬). 이미 진짜 화면이면 그대로 */
   refreshView(view: View): View;
+  /**
+   * 누른 때에 따라 달라지는 칸만 같은 값으로 맞춘다(나이롱뽕 응답 창). 방장이 앞자리로 돌아와 이어 하면, 모두 전과 같이 두어도
+   * 누른 때는 달라진다. 시간을 재지 않는 게임은 두지 않는다
+   */
+  untimed?: { view(view: View): View; action(action: Action): Action };
 }
 
 /** 자리 번호: 자리 번호 순서로 손패, 그다음 바닥, 남은 것은 더미(앞이 맨 위) */
@@ -597,6 +602,13 @@ export class HwatuCoordinator<
     this.device.assign(deal, new Map([[slot, to]]));
     this.updateBusy();
     this.keyWait.check();
+  }
+
+  /** 새로 이어진 방장이 이미 연 자리를 같은 걸음에 쓴다고 다시 말했다. 누른 때는 그 말의 것으로 둔다 */
+  retold(deal: number, slot: number, by: StepPromise): void {
+    const ctx = this.byDeal.get(deal);
+    const request = ctx?.requests.find((r) => r.slot === slot);
+    if (request?.by) request.by = by;
   }
 
   /** 판 끝(또는 판이 끝나는 걸음 전): 내 열쇠를 모두 공개한다 */
@@ -1808,7 +1820,15 @@ export class HwatuGuestSeat<
         if (from !== 0) break;
         const { deal, slot, to } = message;
         const by = readStepPromise(message.by);
-        if (by && this.watch.differs(deckKey(deal, slot), [to, by])) break;
+        if (by) {
+          const action =
+            this.spec.untimed?.action(by.action as Action) ?? by.action;
+          const untimed = [to, { ...by, action }];
+          const key = deckKey(deal, slot);
+          const relinked = this.watch.relinkedSince(key);
+          if (this.watch.differs(key, [to, by], untimed)) break;
+          if (relinked) this.coordinator.retold(deal, slot, by);
+        }
         this.releases.deckHeard(
           roundOfDeal(deal),
           message,
