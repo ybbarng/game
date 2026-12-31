@@ -1424,6 +1424,17 @@ function endgameThree(id: string): [string, string, string] {
   return [p.solution, pointName(wrong, SIZE), pointName(next, SIZE)];
 }
 
+/** 「역끝내기냐 큰 후수냐」 첫 문제의 [정답, 다른 곳의 첫 수] */
+function compareFirst(): [string, string] {
+  const p = BADUK_PUZZLE_SETS.find((s) => s.id === "endgame-compare")
+    ?.puzzles[0] as Extract<BadukPuzzle, { kind: "endgame" }>;
+  const { board: start } = puzzleState(p);
+  const other = spotsOf(p)
+    .map((spot) => pointName(spotMoveOf(start, spot), SIZE))
+    .find((at) => at !== p.solution) as string;
+  return [p.solution, other];
+}
+
 test(
   "바둑 수 배우기: 역끝내기는 다른 곳부터 두면 틀리고 백의 선수 자리를 먼저 막아 풀며, 양선수는 먼저 두어 풀고, 역끝내기냐 큰 후수냐는 셈이 큰 쪽부터 둔다",
   { tag: "@only-desktop" },
@@ -1482,7 +1493,7 @@ test(
     });
     await page.getByRole("button", { name: "← 목록" }).click();
 
-    // 역끝내기냐 큰 후수냐: 큰 후수부터 → 틀림, 다시 하기 → 역끝내기 → 백이 둔다 → 이어서 가장 좋은 곳
+    // 역끝내기냐 큰 후수냐: 다른 곳부터 → 틀림과 두 순서의 셈, 다시 하기 → 정답 → 한 수로 풀림과 두 순서의 셈
     await page
       .getByRole("region", { name: "역끝내기냐 큰 후수냐" })
       .getByRole("button", { name: "풀기 시작" })
@@ -1490,20 +1501,18 @@ test(
     await expect(status).toHaveText(
       "끝내기가 세 곳(A·B·C) 남았어요. 먼저 둘 곳에 두세요.",
     );
-    const [first, wrongBig, next] = endgameThree("endgame-compare-1");
-    await placeAt(page, wrongBig, touch);
+    const [first, other] = compareFirst();
+    await placeAt(page, other, touch);
     await expect(status).toHaveText(
       "그곳부터 두면 다른 순서보다 점수 차가 작아요.",
     );
+    await expect(
+      page.getByText(/2 \+ 8 = 10점이에요\. .*만 8점이에요\./),
+    ).toBeVisible();
     await page.getByRole("button", { name: "다시 하기" }).click();
     await placeAt(page, first, touch);
-    await expect(status).toHaveText(
-      "백이 뒀어요. 이어서 가장 좋은 곳에 두세요.",
-      { timeout: 10_000 },
-    );
-    await placeAt(page, next, touch);
     await expect(status).toHaveText("끝내기를 잘 골랐어요!");
-    await expect(page.getByText(/2 \+ 4 = 6점과 4점을 견줘요/)).toBeVisible();
+    await expect(page.getByText(/합은 2 \+ 8 = 10점이에요\./)).toBeVisible();
     await page.screenshot({
       path: info.outputPath("baduk-endgame-compare.png"),
     });

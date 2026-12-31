@@ -303,7 +303,7 @@ export const ENDGAME_DOUBLE_PUZZLE = puzzle("endgame-double-1", "endgame");
 export const REVERSE_STORY = orderStory(ENDGAME_REVERSE_PUZZLE);
 export const DOUBLE_STORY = orderStory(ENDGAME_DOUBLE_PUZZLE);
 /** 역끝내기냐 큰 후수냐 그림(그 묶음 첫 문제) */
-export const ENDGAME_COMPARE_PUZZLE = puzzle("endgame-compare-1", "endgame");
+export const ENDGAME_COMPARE_PUZZLE = puzzle("endgame-compare-7", "endgame");
 /**
  * 역끝내기냐 큰 후수냐 그림의 글에 쓰는 것: 세 곳 이름·자리·크기, 백이 선수로 둘 때 흑이 받는 자리,
  * 두 순서에서 이어 두는 자리, 두 순서의 점수 차 차이. 모두 엔진으로 읽는다(study-lessons.test.ts가 다시 본다)
@@ -1091,7 +1091,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           `${CMP.rev.label}부터 막으면 그 뒤 백이 ${CMP_GOTES} 가운데 ${CMP.big.label}에 먼저 두고, ${CMP.small.label}에는 흑이 먼저 둬요.`,
           `${CMP.big.label}부터 두면 그 뒤 ${[CMP.rev.label, CMP.small.label].sort().join("·")}에 모두 백이 먼저 둬요. 백이 ${CMP.rev.label}에 두면 흑이 ${CMP.reply}에 받아야 해서, 차례가 다시 백에게 가거든요. 흑은 ${CMP.big.label}에 먼저 두는 대신 ${wa(CMP.rev.label)} 남은 ${obj(CMP.small.label)} 백에게 내줘요.`,
           `끝내기 한 곳은 흑이 먼저 두느냐 백이 먼저 두느냐에 따라 점수 차가 그곳 크기만큼 달라져요. ${CMP.rev.label}부터 두면 흑이 ${[CMP.rev.label, CMP.small.label].sort().join("·")}에 먼저 두고, ${CMP.big.label}부터 두면 흑이 ${CMP.big.label}에만 먼저 둬요. 그래서 ${CMP.rev.size} + ${CMP.small.size} = ${CMP_SUM}점과 ${CMP.big.size}점을 견줘요.`,
-          `이 판은 ${CMP.revWins ? `${CMP_SUM}점이 ${CMP.big.size}점보다 커서 ${CMP.rev.label}부터 막아요` : `${CMP.big.size}점이 ${CMP_SUM}점보다 커서 ${CMP.big.label}부터 둬요`}. 반대로 두면 점수 차가 ${CMP.gap}점 작아져요.`,
+          `이 판은 ${CMP.revWins ? `${CMP_SUM}점이 ${CMP.big.size}점보다 커서 ${CMP.rev.label}부터 막아요` : `${CMP.big.size}점이 ${CMP_SUM}점보다 커서 ${CMP.big.label}부터 둬요`}. 반대로 두면 흑이 ${CMP.gap}점 손해예요.`,
         ],
         scene: sceneOf(
           ENDGAME_COMPARE_PUZZLE,
@@ -1105,7 +1105,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           `같은 그림을 다시 봐요. ${topic(CMP.rev.label)} 백의 선수 자리로 ${CMP.rev.size}점짜리, ${topic(CMP_GOTES)} ${CMP.big.size}점짜리 후수예요. 후수 둘의 크기가 같아요.`,
           `${obj(CMP.rev.label)} 그냥 ${CMP.rev.size}점짜리 후수로 치고 세면, ${CMP_ALL} 어느 곳부터 두어도 흑이 먼저 두는 곳의 크기 합이 ${CMP_NAIVE_SUM}점으로 같아요. 어느 곳부터 둬도 괜찮다고 잘못 보게 되죠.`,
           `백의 선수 자리로 제대로 세면, ${CMP.rev.label}부터 막을 때 흑이 먼저 두는 곳은 ${ro(CMP_REV_SIDE)} ${CMP_SUM}점이고 ${CMP.big.label}부터 두면 ${ro(CMP.big.label)} ${CMP.big.size}점이에요. 그래서 ${CMP.rev.label}부터 막아야 점수 차가 ${CMP.gap}점 커요.`,
-          "후수 둘의 크기가 같으면 백의 선수 자리를 후수로 센 셈은 이 차이를 가려요. 그래서 곳마다 선수인지를 정확히 세야 해요.",
+          "후수 둘의 크기가 같을 때 백의 선수 자리를 후수로 잘못 세면 이 차이가 보이지 않아요. 그래서 곳마다 선수인지부터 봐야 해요.",
         ],
         scene: sceneOf(
           ENDGAME_COMPARE_PUZZLE,
@@ -1192,8 +1192,8 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         ],
         answer: CMP.revWins ? 0 : 1,
         explain: CMP.revWins
-          ? `큰 후수에 먼저 두면, 그 대신 백의 선수 자리와 남은 ${CMP.small.size}점짜리 후수에 백이 먼저 둬요. ${CMP.rev.size} + ${CMP.small.size} = ${CMP_SUM}점이 ${CMP.big.size}점보다 커서 백의 선수 자리부터 막아요.`
-          : `큰 후수에 먼저 두면, 그 대신 백의 선수 자리와 남은 ${CMP.small.size}점짜리 후수에 백이 먼저 둬요. 그래도 ${CMP.rev.size} + ${CMP.small.size} = ${CMP_SUM}점보다 ${CMP.big.size}점이 커서 큰 후수부터 둬요.`,
+          ? `큰 후수에 먼저 두면, 그 대신 백의 선수 자리와 남은 ${CMP.small.size}점짜리 후수에 백이 먼저 둬서 흑은 ${CMP.big.size}점이에요. 백의 선수 자리부터 막으면 흑은 ${CMP.rev.size} + ${CMP.small.size} = ${CMP_SUM}점이라 더 커요.`
+          : `큰 후수에 먼저 두면, 그 대신 백의 선수 자리와 남은 ${CMP.small.size}점짜리 후수에 백이 먼저 둬서 흑은 ${CMP.big.size}점이에요. 백의 선수 자리부터 막으면 흑은 ${CMP.rev.size} + ${CMP.small.size} = ${CMP_SUM}점이라 더 작아요.`,
       },
       {
         kind: "quiz",

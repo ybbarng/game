@@ -474,14 +474,14 @@ describe("끝내기 단원", () => {
     expect(areaOwners(start)[reply]).toBe(1);
     const connected = place(white, reply, 1);
     expect(areaScore(connected).black).toBe(areaScore(white).black);
-    // 크기: 역끝내기 2점, 다른 두 곳 4점(글의 「2 + 4 = 6점과 4점」)
+    // 크기: 역끝내기 2점, 다른 두 곳 8점(글의 「2 + 8 = 10점과 8점」)
     const sizes = Object.fromEntries(
       spotsOf(p).map((_spot, i) => [["A", "B", "C"][i], spotSizesOf(p)[i]]),
     );
     expect(sizes).toEqual({
       [s.rev.label]: 2,
-      [s.big.label]: 4,
-      [s.small.label]: 4,
+      [s.big.label]: 8,
+      [s.small.label]: 8,
     });
     // 흑이 B부터 막을 때와 A부터 둘 때의 점수 차 차이가 글의 「2점」
     const area = spotsOf(p).flat();

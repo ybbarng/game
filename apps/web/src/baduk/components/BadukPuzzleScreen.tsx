@@ -14,7 +14,7 @@ import {
   usePuzzleRun,
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
-import { rightSpotWrong } from "../endgame-wrong";
+import { endgameWrong } from "../endgame-wrong";
 import { useBadukStudyProgress } from "../progress";
 import {
   BADUK_PUZZLE_SETS,
@@ -151,7 +151,7 @@ const ENDGAME_TEXT = {
   },
   compare: {
     prompt: "끝내기가 세 곳(A·B·C) 남았어요. 먼저 둘 곳에 두세요.",
-    follow: "백이 뒀어요. 이어서 가장 좋은 곳에 두세요.",
+    follow: "",
     hint: "역끝내기 크기에 남은 작은 후수 크기를 더해, 큰 후수 크기와 견줘 봐요. 큰 쪽부터 둬요.",
     wrong: "그곳부터 두면 다른 순서보다 점수 차가 작아요.",
   },
@@ -322,8 +322,10 @@ function BadukPuzzleRun({
   const capture = puzzle.kind === "capture" ? CAPTURE_TEXT[puzzle.theme] : null;
   const ko = puzzle.kind === "kofight" ? KO_FIGHT_TEXT[puzzle.mode] : null;
   const endgame = puzzle.kind === "endgame" ? ENDGAME_TEXT[puzzle.mode] : null;
-  const rightSpot =
-    puzzle.kind === "endgame" ? rightSpotWrong(puzzle, run.lastMove) : null;
+  const wrongSpot =
+    puzzle.kind === "endgame" && status === "wrong"
+      ? endgameWrong(puzzle, run.lastMove)
+      : null;
   const live = puzzle.kind === "life" && puzzle.goal === "live";
   const shape = puzzle.kind === "life" ? puzzle.shape : undefined;
   const widen = puzzle.kind === "life" && puzzle.widen === true;
@@ -468,7 +470,7 @@ function BadukPuzzleRun({
       }
       wrongText={
         endgame
-          ? (rightSpot?.text ?? endgame.wrong)
+          ? (wrongSpot?.text ?? endgame.wrong)
           : ko
             ? ko.wrong
             : capture
@@ -483,7 +485,7 @@ function BadukPuzzleRun({
       }
       wrongHint={
         endgame
-          ? (rightSpot?.hint ?? endgame.hint)
+          ? (wrongSpot?.hint ?? endgame.hint)
           : ko
             ? ko.hint
             : capture

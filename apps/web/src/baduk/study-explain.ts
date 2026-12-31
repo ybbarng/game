@@ -7,6 +7,7 @@
  * study-explain.test.ts가 묶음 안에서 같은 문장이 되풀이되지 않는지, 뒤 문제가 첫 문제의 개념 문장을 다시 쓰지 않는지 본다.
  */
 import {
+  areaScore,
   type Board,
   captureMoves,
   endgameReader,
@@ -1399,7 +1400,7 @@ function fourReverseLines(puzzle: Endgame): string[] {
     .sort((a, b) => a - b)
     .map((n) => {
       const labels = s.short.filter((x) => x.points === n).map((x) => x.label);
-      return `${both(labels)}부터 두면 합이 ${topSum - n}점이라 점수 차가 ${n}점 작아져요.`;
+      return `${both(labels)}부터 두면 합이 ${topSum - n}점이라 흑이 ${n}점 손해예요.`;
     });
   return [
     `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${x === rev ? "백의 선수 자리" : "후수"}`).join(", "))}. 가장 큰 후수 ${topic(big.label)} ${stake}, 끝까지 둔 점수 차가 ${big.size}점 달라요.`,
@@ -1411,8 +1412,7 @@ function fourReverseLines(puzzle: Endgame): string[] {
 }
 
 function endgameConcept(puzzle: Endgame): string[] {
-  // 역끝내기냐 큰 후수냐는 곳 읽기를 compareStory가 한 번에 한다
-  if (puzzle.mode === "compare") return compareConcept(puzzle);
+  if (puzzle.mode === "compare") return compareLines(puzzle);
   if (puzzle.mode === "four") return fourLines(puzzle, true);
   if (puzzle.mode === "four-reverse") return fourReverseLines(puzzle);
   const spots = endgameSpots(puzzle);
@@ -1495,11 +1495,11 @@ type CompareStory = ReturnType<typeof readCompare>;
 const compareCache = new Map<string, CompareStory>();
 
 /**
- * 역끝내기냐 큰 후수냐: 역끝내기 곳(백의 선수 자리)·큰 후수·작은 후수와, 흑이 역끝내기부터 둘 때·큰 후수부터 둘 때
- * 두 편이 세 곳 안에서 끝까지 가장 좋게 두었을 때(문제 화면과 같은 읽기) 끝난 판의 점수 차.
- * 곳 하나는 누가 먼저 두느냐에 따라 점수 차가 그 크기만큼 달라진다. 두 순서는 세 곳 모두 먼저 두는 쪽이 서로 바뀌는 셈이라,
- * 점수 차의 차이가 (역끝내기 + 작은 후수) − 큰 후수다. 글은 이 셈과 곳마다 먼저 두는 쪽을 말하므로,
- * 판마다 맞는지 endgame-compare.test.ts·endgame-compare-line.test.ts가 엔진으로 본다. 끝까지 읽어 무거우니 문제마다 한 번만 센다
+ * 역끝내기냐 큰 후수냐: 역끝내기 곳(백의 선수 자리)·큰 후수·작은 후수와, 흑이 그곳부터 둘 때 먼저 두는 곳의 크기 합.
+ * 곳 하나는 누가 먼저 두느냐에 따라 점수 차가 그 크기만큼 달라진다. 역끝내기부터 막으면 흑은 역끝내기 곳과 작은 후수에,
+ * 큰 후수부터 두면 큰 후수에만 먼저 둔다. 세 곳의 크기 합은 정해져 있어 두 합의 차이가 두 순서의 점수 차 차이다.
+ * 끝까지 읽은 점수 차와 같은지는 기록(endgame-checked.json)과 endgame-compare.test.ts가 본다. 끝까지 읽기는 몇 초씩 걸려
+ * 화면에서 하지 않는다. 틀린 수 안내가 그릴 때마다 부르므로 문제마다 한 번만 센다
  */
 export function compareStory(puzzle: Endgame): CompareStory {
   const known = compareCache.get(puzzle.id);
@@ -1512,109 +1512,108 @@ export function compareStory(puzzle: Endgame): CompareStory {
 function readCompare(puzzle: Endgame) {
   const spots = endgameSpots(puzzle);
   const rev = spots.find((s) => s.whiteSente && !s.blackSente);
+  // 크기가 같으면 그림에서 앞선 곳을 큰 후수로 부른다(어느 쪽이든 셈은 같다)
   const gotes = spots.filter((s) => s !== rev).sort((a, b) => b.size - a.size);
-  const [first, second] = gotes;
-  if (
-    !rev ||
-    !first ||
-    !second ||
-    gotes.some((g) => g.whiteSente || g.blackSente)
-  )
+  const [big, small] = gotes;
+  if (!rev || !big || !small || gotes.some((g) => g.whiteSente || g.blackSente))
     throw new Error(`${puzzle.id}: 역끝내기 하나와 후수 둘이 아니다`);
-  const area = spotsOf(puzzle).flat();
-  const start = puzzleState(puzzle).board;
-  // 한 읽기 도구로 처음 판의 첫 수마다 결과와 두 순서의 수순을 함께 읽는다(읽은 판을 다시 읽지 않는다)
-  const reader = endgameReader(start, area);
-  /** 흑이 `opening`에 둔 뒤 두 편이 끝까지 가장 좋게 둔 수순(흑의 첫 수 포함)과 끝난 판의 점수 차 */
-  const lineFrom = (opening: number) => {
-    const placed = tryPlace(start, opening, 1);
-    if (!placed.ok) throw new Error(`${puzzle.id}: 첫 수를 둘 수 없다`);
-    const read = reader.line(placed.board, 2);
-    return { moves: [opening, ...read.moves], score: read.score };
-  };
-  const revFirst = lineFrom(rev.move);
-  // 두 후수 크기가 같으면, 역끝내기부터 막은 뒤 백이 먼저 두는 곳을 큰 후수로 부른다(어느 쪽이든 셈은 같다)
-  const reply = revFirst.moves[1];
-  const [big, small] =
-    first.size === second.size &&
-    reply !== undefined &&
-    second.spot.includes(reply)
-      ? [second, first]
-      : [first, second];
-  const bigFirst = lineFrom(big.move);
+  const total = rev.size + big.size + small.size;
+  const values = firstValues(spots);
+  // 셈 값은 흑이 먼저 둔 곳의 합에서 백이 먼저 둔 곳의 합을 뺀 것이다(endgame-count.ts)
+  const sumOf = (s: (typeof spots)[number]) =>
+    (total + (values[spots.indexOf(s)] as number)) / 2;
+  const revSum = sumOf(rev);
+  const bigSum = sumOf(big);
   return {
     rev,
     big,
     small,
-    /**
-     * 처음 판에서 흑의 가장 좋은 첫 수들(`solveEndgame`의 `best`와 같다). 해설에는 쓰지 않아 물을 때 읽는다.
-     * 두 순서의 수순을 읽은 판을 기억하고 있어 처음부터 따로 읽는 것보다 가볍다
-     */
-    best: () => reader.choose(start, 1).best,
-    /** 흑이 역끝내기부터 둘 때 끝까지 둔 수순(흑의 첫 수부터 흑·백 번갈아)과 끝난 판의 점수 차(흑 − 백) */
-    revFirst,
-    /** 흑이 큰 후수부터 둘 때 끝까지 둔 수순과 끝난 판의 점수 차 */
-    bigFirst,
-    revFirstScore: revFirst.score,
-    bigFirstScore: bigFirst.score,
+    revSum,
+    bigSum,
+    smallSum: sumOf(small),
     /** 역끝내기부터 두는 것이 정답인가 */
-    revWins: revFirst.score > bigFirst.score,
+    revWins: revSum > bigSum,
     /** 두 순서의 점수 차 차이(늘 양수) */
-    gap: Math.abs(revFirst.score - bigFirst.score),
+    gap: Math.abs(revSum - bigSum),
   };
 }
 
 /** 곳 이름 둘을 그림 차례로 「A·C」 */
 const both = (labels: string[]) => [...labels].sort().join("·");
 
-function compareConcept(puzzle: Endgame): string[] {
+/** 틀린 첫 수 `move` 뒤에 보이는 두 순서의 셈. 작은 후수부터 두었으면 그 합도 */
+export function compareSums(puzzle: Endgame, move: number): string {
+  const { rev, big, small, revSum, bigSum, smallSum, gap, revWins } =
+    compareStory(puzzle);
+  const [better, worse] = revWins ? [rev, big] : [big, rev];
+  const third = small.spot.includes(move);
+  const told = [
+    `역끝내기 ${rev.label}부터 막으면 흑이 ${rev.label}·${small.label}에 먼저 둬 ${rev.size} + ${small.size} = ${revSum}점이에요.`,
+    `큰 후수 ${big.label}부터 두면 백이 ${rev.label}에 선수로 두고 ${small.label}에도 둬, 흑은 ${big.label}만 ${bigSum}점이에요.`,
+    ...(third
+      ? [
+          `${big.size === small.size ? "남은" : "작은"} 후수 ${small.label}부터 두면 흑은 ${small.label}만 ${smallSum}점이에요.`,
+        ]
+      : []),
+    third
+      ? `${better.label}부터가 ${small.label}부터보다 ${Math.max(revSum, bigSum) - smallSum}점 나아요.`
+      : `${better.label}부터가 ${worse.label}부터보다 ${gap}점 나아요.`,
+  ];
+  return told.join(" ");
+}
+
+/** 정답부터 두 편이 끝까지 가장 좋게 둔 수순과 끝난 판의 점수 */
+function compareLine(puzzle: Endgame): string {
+  const { line } = puzzle;
+  if (!line) throw new Error(`${puzzle.id}: 수순이 없다`);
+  let { board } = puzzleState(puzzle);
+  line.forEach((at, i) => {
+    if (at === "쉬기") return;
+    const placed = tryPlace(
+      board,
+      pointAt(at, PUZZLE_SIZE),
+      i % 2 === 0 ? 1 : 2,
+    );
+    if (!placed.ok) throw new Error(`${puzzle.id}: ${at}에 둘 수 없다`);
+    board = placed.board;
+  });
+  const { black, white } = areaScore(board);
+  const moves = line.map((at, i) => `${i % 2 === 0 ? "흑" : "백"} ${at}`);
+  return `두 편이 끝까지 가장 좋게 두면 ${moves.join(", ")} 차례예요. 흑 ${black}점, 백 ${white}점으로 끝나요.`;
+}
+
+function compareLines(puzzle: Endgame): string[] {
   const c = compareStory(puzzle);
-  const { rev, big, small } = c;
+  const { rev, big, small, revSum, bigSum, smallSum } = c;
   const reply = rev.theirs.replies.map(named).join("·");
-  const sum = rev.size + small.size;
-  // 작은 후수가 역끝내기와 크기가 같은 판에서만 「두 배」라고 말한다
-  const twice =
-    small.size === rev.size
-      ? ` ${subj(small.label)} 역끝내기와 같은 ${rev.size}점짜리라, 역끝내기를 미루면 그 두 배인 ${sum}점을 내주는 셈이에요.`
-      : "";
   const same =
     big.size === small.size
       ? ` ${topic(both([big.label, small.label]))} 크기가 같아 어느 쪽을 큰 후수로 봐도 셈은 같아요.`
       : "";
+  const best = c.revWins ? rev : big;
+  const top = Math.max(revSum, bigSum);
+  const second = top - Math.min(revSum, bigSum);
+  const third = top - smallSum;
+  const other = c.revWins ? big.label : rev.label;
+  const shorter = (label: string, n: number) =>
+    `${label}부터 두면 ${top - n}점이라 흑이 ${n}점 손해예요.`;
+  const others =
+    second === third
+      ? shorter(both([other, small.label]), second)
+      : `${shorter(other, second)} ${shorter(small.label, third)}`;
+  const spots = [rev, big, small].sort((a, b) => (a.label < b.label ? -1 : 1));
   return [
-    `${spotName(rev)}에 백이 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어 받아야 해요. 백의 선수 자리라, 흑이 먼저 막으면 역끝내기예요.`,
-    `${topic(rev.label)} ${rev.size}점짜리, ${topic(spotName(big))} ${big.size}점짜리, ${topic(spotName(small))} ${small.size}점짜리예요. 역끝내기 ${subj(rev.label)} ${small.size > rev.size ? both([big.label, small.label]) : big.label}보다 작아요.${same}`,
-    `${rev.label}부터 막으면 그 뒤 ${big.label}에는 백이, ${small.label}에는 흑이 먼저 둬요. ${big.label}부터 두면 그 뒤 ${both([rev.label, small.label])}에 모두 백이 먼저 둬요. 백이 ${rev.label}에 두면 흑이 ${reply}에 받아야 해서, 차례가 다시 백에게 가거든요.`,
-    `끝내기 한 곳은 누가 먼저 두느냐에 따라 점수 차가 그 크기만큼 달라져요. ${rev.label}부터 두면 흑이 ${both([rev.label, small.label])}에 먼저 두고, ${big.label}부터 두면 흑이 ${big.label}에만 먼저 둬요. 그래서 ${rev.size} + ${small.size} = ${sum}점과 ${big.size}점을 견줘요.${twice}`,
-    c.revWins
-      ? `${sum}점이 더 커서 ${rev.label}부터 막았어요. ${big.label}부터 둘 때보다 점수 차가 ${c.gap}점 더 커요.`
-      : `${big.size}점이 더 커서 ${big.label}부터 뒀어요. ${rev.label}부터 막을 때보다 점수 차가 ${c.gap}점 더 커요.`,
-  ];
-}
-
-function compareFacts(puzzle: Endgame): string[] {
-  const c = compareStory(puzzle);
-  const { rev, big, small } = c;
-  const reply = rev.theirs.replies.map(named).join("·");
-  const sum = rev.size + small.size;
-  return [
-    `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어야 해요. 백의 선수 자리라, 흑이 먼저 막으면 역끝내기예요.`,
-    `${spotName(rev)} ${rev.size}점과 ${spotName(small)} ${small.size}점을 더하면 ${sum}점, ${topic(spotName(big))} ${big.size}점짜리예요.`,
-    // 작은 후수가 역끝내기와 크기가 같은 판에서만 「두 배」라고 말한다
-    ...(small.size === rev.size
-      ? [
-          `${subj(spotName(small))} 역끝내기와 같은 ${rev.size}점짜리라, ${rev.label}부터 막지 않으면 그 두 배인 ${sum}점을 내주는 셈이에요.`,
-        ]
-      : []),
-    c.revWins
-      ? `그래서 ${spotName(rev)}부터 막아 ${both([rev.label, small.label])}에 흑이 먼저 뒀고, ${big.label}부터 둘 때보다 점수 차가 ${c.gap}점 더 커요.`
-      : `그래서 ${spotName(big)}부터 뒀어요. ${both([rev.label, small.label])}에 백이 먼저 두어도 ${rev.label}부터 막을 때보다 점수 차가 ${c.gap}점 더 커요.`,
+    `${copula(spots.map((x) => `${spotName(x)} ${x.size}점 ${x === rev ? "백의 선수 자리" : "후수"}`).join(", "))}. 백이 ${rev.label}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되어 흑은 ${reply}에 이어야 해요. 흑이 먼저 막으면 역끝내기예요.${same}`,
+    `${spotName(rev)}부터 막으면 백이 ${spotName(big)}에 두니, 흑은 ${wa(rev.label)} ${small.label}에 먼저 둬요. 합은 ${rev.size} + ${small.size} = ${revSum}점이에요.`,
+    `큰 후수 ${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${small.label}에도 두니, 흑은 ${big.label}에만 먼저 둬요. ${bigSum}점이에요.`,
+    `${top}점이 더 커서 ${spotName(best)}부터 ${best === rev ? "막았어요" : "뒀어요"}. ${others}`,
+    compareLine(puzzle),
   ];
 }
 
 /** 끝내기 뒤 문제: 이 판의 크기·받는 자리·점수 차만 */
 function endgameFacts(puzzle: Endgame): string[] {
-  if (puzzle.mode === "compare") return compareFacts(puzzle);
+  if (puzzle.mode === "compare") return compareLines(puzzle);
   if (puzzle.mode === "four") return fourLines(puzzle, false);
   if (puzzle.mode === "four-reverse") return fourReverseLines(puzzle);
   const { board } = puzzleState(puzzle);

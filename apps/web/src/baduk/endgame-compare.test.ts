@@ -1,18 +1,23 @@
-// 끝내기 역끝내기냐 큰 후수냐(docs/23 바둑): 크기가 다른 세 곳 안에서 끝까지 읽어, 정답이 하나뿐이고
-// 「역끝내기 + 작은 후수」와 「큰 후수」를 견주는 셈이 그 판에서 맞는지 엔진으로 본다.
-// 화면 판정 흐름은 endgame-compare-flow.test.ts가 본다(판마다 다시 읽어 무거워 나눴다).
+// 끝내기 역끝내기냐 큰 후수냐(docs/23 바둑): 크기가 다른 세 곳에서 「역끝내기 + 작은 후수」와 「큰 후수」를 견주는 셈이
+// 끝까지 읽은 점수 차와 맞는지, 한 값만 보는 요령으로는 풀리지 않는지 본다.
+// 끝까지 읽기는 몇 초씩 걸려 bench endgame-checked.strength.ts가 하고, 여기서는 그 기록을 읽는다(기록이 지금 판·지금 소스의 것인지는
+// endgame-cut.test.ts). 화면 판정과 안내 글은 endgame-compare-flow.test.ts가 본다.
 import {
   areaOwners,
   type Board,
   groupOf,
+  pointAt,
   pointName,
   type Stone,
   solveEndgame,
   tryPlace,
 } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
+
+import CHECKED from "./endgame-checked.json";
+import type { Endgame, EndgameCheck } from "./endgame-checked-suite";
 import { shapeKey } from "./puzzle-shape";
-import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
+import { BADUK_PUZZLE_SETS } from "./puzzles";
 import {
   PUZZLE_SIZE,
   puzzleState,
@@ -23,12 +28,23 @@ import {
 } from "./study";
 import { compareStory } from "./study-explain";
 
-type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
-
 const set = (BADUK_PUZZLE_SETS.find((s) => s.id === "endgame-compare")
   ?.puzzles ?? []) as Endgame[];
 const rows = set.map((p) => [p.id, p] as const);
 const name = (at: number) => pointName(at, PUZZLE_SIZE);
+
+/** 기록: 첫 수마다 끝까지 두었을 때의 점수 차(큰 것부터)와 수순 */
+function recorded(p: Endgame) {
+  const settled = (CHECKED.puzzles as EndgameCheck[]).find(
+    (c) => c.id === p.id,
+  )?.settled;
+  if (!settled) throw new Error(`${p.id}: 기록이 없다`);
+  const scores = settled.scores
+    .split(", ")
+    .map((s) => s.split(" "))
+    .map(([at, score]) => ({ at, score: Number(score) }));
+  return { ...settled, scores };
+}
 
 /** `mover`가 `at`에 두면 새로 단수가 되는 상대 돌이 있나 */
 function makesAtari(board: Board, at: number, mover: Stone): boolean {
@@ -51,18 +67,30 @@ function whiteMove(board: Board, spot: number[]): number {
 }
 
 describe("역끝내기냐 큰 후수냐: 판 모양", () => {
-  it("묶음에 문제가 여섯 개 있고, 역끝내기부터인 판과 큰 후수부터인 판이 둘 이상씩 섞였다", () => {
+  it("묶음에 문제가 여섯 개 있고, 역끝내기부터인 판과 큰 후수부터인 판이 셋씩이다", () => {
     expect(set).toHaveLength(6);
-    const revFirst = set.filter((p) => compareStory(p).revWins).length;
-    expect(revFirst).toBeGreaterThanOrEqual(2);
-    expect(set.length - revFirst).toBeGreaterThanOrEqual(2);
+    expect(set.filter((p) => compareStory(p).revWins)).toHaveLength(3);
   });
 
-  it("정답 자리 둘레 모양이 서로 다른 것이 넷 이상이다(판 대칭으로 돌린 같은 모양은 하나로 센다)", () => {
-    const keys = set.map((p) =>
-      shapeKey(puzzleState(p).board, PUZZLE_SIZE, solutionOf(p)),
+  it("큰 후수가 답인 판은 정답 둘레 모양이 모두 다르고, 되풀이되는 백의 선수 모양은 역끝내기부터인 판과 큰 후수부터인 판에 함께 나온다(판 대칭으로 돌린 같은 모양은 하나로 센다)", () => {
+    const all = set.map((p) => {
+      const { rev, big, revWins } = compareStory(p);
+      const shape = (at: number) =>
+        shapeKey(puzzleState(p).board, PUZZLE_SIZE, at);
+      return { revWins, rev: shape(rev.move), big: shape(big.move) };
+    });
+    const bigs = all.filter((x) => !x.revWins).map((x) => x.big);
+    expect(new Set(bigs).size).toBe(bigs.length);
+    const answers = new Map<string, Set<boolean>>();
+    const seen = new Map<string, number>();
+    for (const x of all) {
+      answers.set(x.rev, (answers.get(x.rev) ?? new Set()).add(x.revWins));
+      seen.set(x.rev, (seen.get(x.rev) ?? 0) + 1);
+    }
+    const repeated = [...seen].filter(([, n]) => n > 1).map(([key]) => key);
+    expect(repeated.map((key) => answers.get(key)?.size)).toEqual(
+      repeated.map(() => 2),
     );
-    expect(new Set(keys).size).toBeGreaterThanOrEqual(4);
   });
 
   it.each(rows)(
@@ -113,62 +141,135 @@ describe("역끝내기냐 큰 후수냐: 판 모양", () => {
 
 describe("역끝내기냐 큰 후수냐: 정답과 셈", () => {
   it.each(rows)(
-    "%s: 세 곳 안에서 끝까지 읽으면 흑의 가장 좋은 첫 수는 정답 하나뿐이고, 그림의 A·B·C 가운데 하나다",
+    "%s: 세 곳 안에서 끝까지 읽어 확정한 가장 좋은 첫 수는 정답 하나이고, 나머지 첫 수보다 2점 넘게 낫거나 2점 낫다",
     (_id, p) => {
-      const state = puzzleState(p);
-      // 읽기 도구(compareStory)가 처음 판에서 읽은 흑의 가장 좋은 첫 수. solveEndgame과 같은 읽기다(엔진 puzzle.test.ts)
-      const best = compareStory(p).best();
-      expect(best.map((m) => (m === null ? "쉬기" : name(m)))).toEqual([
-        p.solution,
-      ]);
-      const marks = spotsOf(p).map((s) => spotMoveOf(state.board, s));
-      expect(marks).toContain(solutionOf(p));
+      const { scores, unproven, lost } = recorded(p);
+      const [top, second] = scores;
+      expect(top?.at).toBe(p.solution);
+      expect(
+        (top?.score as number) - (second?.score as number),
+      ).toBeGreaterThanOrEqual(2);
+      expect(unproven).toBe("");
+      // 상대가 판 어디에 두어도 정답은 그 값을, 다른 첫 수는 둘째 값을 넘지 못한다
+      expect(lost).toEqual([]);
+      const { board } = puzzleState(p);
+      expect(spotsOf(p).map((s) => spotMoveOf(board, s))).toContain(
+        solutionOf(p),
+      );
     },
   );
 
   it.each(rows)(
-    "%s: 두 순서의 점수 차 차이는 (역끝내기 + 작은 후수) − 큰 후수이고 0이 아니며, 정답은 그 셈의 큰 쪽이다",
+    "%s: 곳마다 그곳부터 둘 때의 점수 차가, 해설의 합 차이만큼 다르다",
     (_id, p) => {
       const c = compareStory(p);
-      const diff = c.revFirstScore - c.bigFirstScore;
-      expect(diff).toBe(c.rev.size + c.small.size - c.big.size);
-      expect(diff).not.toBe(0);
-      expect(c.gap).toBe(Math.abs(diff));
-      expect(c.revWins).toBe(diff > 0);
-      expect(p.solution).toBe(name(diff > 0 ? c.rev.move : c.big.move));
+      const { scores } = recorded(p);
+      const read = (s: { move: number }) =>
+        scores.find((x) => x.at === name(s.move))?.score as number;
+      const top = read(c.revWins ? c.rev : c.big);
+      expect(c.revSum).toBe(c.rev.size + c.small.size);
+      expect(c.bigSum).toBe(c.big.size);
+      expect(read(c.rev) - read(c.big)).toBe(c.revSum - c.bigSum);
+      expect(top - read(c.small)).toBe(
+        Math.max(c.revSum, c.bigSum) - c.smallSum,
+      );
+      expect(c.gap).toBe(Math.abs(c.revSum - c.bigSum));
+      expect(p.solution).toBe(name(c.revWins ? c.rev.move : c.big.move));
     },
   );
 
   it.each(rows)(
-    "%s: 역끝내기부터 막으면 큰 후수에 백이, 작은 후수에 흑이 먼저 두고, 큰 후수부터 두면 역끝내기 곳과 작은 후수에 백이 먼저 둔다(세 곳 모두 먼저 두는 쪽이 바뀐다)",
+    "%s: 해설의 수순은 기록과 같고, 해설대로 곳마다 먼저 두는 편이 갈린다",
     (_id, p) => {
+      const line = p.line ?? [];
+      expect(line.join(" ")).toBe(recorded(p).line);
       const c = compareStory(p);
-      /** 수순(흑의 첫 수부터 흑·백 번갈아)에서 곳마다 먼저 둔 쪽(흑 1, 백 2) */
-      const firstBy = (moves: number[]) => {
-        const out: Record<string, Stone> = {};
-        moves.forEach((m, i) => {
-          const s = [c.rev, c.big, c.small].find((x) => x.spot.includes(m));
-          if (s && out[s.label] === undefined)
-            out[s.label] = i % 2 === 0 ? 1 : 2;
-        });
-        return out;
-      };
-      expect(c.revFirst.moves[0]).toBe(c.rev.move);
-      expect(firstBy(c.revFirst.moves)).toEqual({
-        [c.rev.label]: 1,
-        [c.big.label]: 2,
-        [c.small.label]: 1,
+      const first = Object.fromEntries(
+        [c.rev, c.big, c.small].map((s) => {
+          const i = line.findIndex((at) =>
+            s.spot.includes(pointAt(at, PUZZLE_SIZE)),
+          );
+          return [s.label, i < 0 ? "없음" : i % 2 === 0 ? "흑" : "백"];
+        }),
+      );
+      const [mine, theirs] = ["흑", "백"];
+      expect(first).toEqual({
+        [c.rev.label]: c.revWins ? mine : theirs,
+        [c.big.label]: c.revWins ? theirs : mine,
+        [c.small.label]: c.revWins ? mine : theirs,
       });
-      const bigLine = c.bigFirst.moves;
-      expect(bigLine[0]).toBe(c.big.move);
-      expect(firstBy(bigLine)).toEqual({
-        [c.rev.label]: 2,
-        [c.big.label]: 1,
-        [c.small.label]: 2,
-      });
+      if (c.revWins) return;
       // 백이 역끝내기 곳에 처음 둔 수에 흑은 해설의 받는 자리로 이어 받는다
-      const i = bigLine.findIndex((m) => c.rev.spot.includes(m));
-      expect(c.rev.theirs.replies).toContain(bigLine[i + 1]);
+      const i = line.findIndex((at) =>
+        c.rev.spot.includes(pointAt(at, PUZZLE_SIZE)),
+      );
+      expect(c.rev.theirs.replies.map(name)).toContain(line[i + 1]);
     },
   );
+});
+
+describe("역끝내기냐 큰 후수냐: 요령", () => {
+  const all = set.map((p) => {
+    const c = compareStory(p);
+    return {
+      revWins: c.revWins,
+      right: spotsOf(p).findIndex((s) => s.includes(solutionOf(p))),
+      sizes: [c.rev.size, c.big.size, c.small.size] as const,
+      counts: spotsOf(p).map((s) => s.length),
+    };
+  });
+  /** 어떤 조건이면 역끝내기부터라고(또는 거꾸로) 외운 풀이가 맞히는 문제 수 가운데 많은 쪽 */
+  const best = (says: (x: (typeof all)[number]) => boolean) => {
+    const hit = all.filter((x) => says(x) === x.revWins).length;
+    return Math.max(hit, all.length - hit);
+  };
+
+  it("한 값이 얼마보다 크거나 작으면 역끝내기라고 외운 풀이는, 문턱을 답에 맞춰도 넷까지만 맞힌다", () => {
+    const values: Record<string, (x: (typeof all)[number]) => number> = {
+      "역끝내기 크기": ({ sizes: [r] }) => r,
+      "큰 후수 크기": ({ sizes: [, a] }) => a,
+      "작은 후수 크기": ({ sizes: [, , b] }) => b,
+      "두 후수의 차이": ({ sizes: [, a, b] }) => a - b,
+      "큰 후수와 역끝내기의 차이": ({ sizes: [r, a] }) => a - r,
+      "세 곳 크기의 합": ({ sizes: [r, a, b] }) => r + a + b,
+    };
+    const cuts = Array.from({ length: 24 }, (_, i) => 2 * i - 1);
+    for (const [k, value] of Object.entries(values))
+      expect(
+        Math.max(...cuts.map((cut) => best((x) => value(x) > cut))),
+        k,
+      ).toBeLessThanOrEqual(4);
+  });
+
+  it("두 곳의 크기가 같은지만 보거나, 늘 한쪽만 고르는 풀이도 넷까지만 맞힌다", () => {
+    const says: Record<string, (x: (typeof all)[number]) => boolean> = {
+      "후수 둘이 같으면 역끝내기": ({ sizes: [, a, b] }) => a === b,
+      "역끝내기와 작은 후수가 같으면 역끝내기": ({ sizes: [r, , b] }) =>
+        r === b,
+      "늘 역끝내기": () => true,
+    };
+    for (const [k, say] of Object.entries(says))
+      expect(best(say), k).toBeLessThanOrEqual(4);
+  });
+
+  it("같은 이름 자리나 곳의 빈 점 수로는 3분의 2를 맞히지 못한다", () => {
+    const extreme = (sign: number) => (x: (typeof all)[number]) => {
+      const top = Math.max(...x.counts.map((n) => n * sign));
+      return x.counts.flatMap((n, i) => (n * sign === top ? [i] : []));
+    };
+    const picks: Record<string, (x: (typeof all)[number]) => number[]> = {
+      "빈 점이 가장 많은 곳": extreme(1),
+      "빈 점이 가장 적은 곳": extreme(-1),
+      A: () => [0],
+      B: () => [1],
+      C: () => [2],
+    };
+    for (const [k, pick] of Object.entries(picks)) {
+      const rate = all.reduce((n, x) => {
+        const got = pick(x);
+        return n + (got.includes(x.right) ? 1 / got.length : 0);
+      }, 0);
+      expect(rate / all.length, k).toBeLessThan(2 / 3);
+    }
+  });
 });

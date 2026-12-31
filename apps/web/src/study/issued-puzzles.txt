@@ -730,3 +730,9 @@ baduk endgame-bigger-8 dc15f38cc934d538
 baduk endgame-bigger-9 9b94d1be70f0a7f4
 baduk endgame-sente-9 6a1d03afa1129737
 baduk endgame-sente-10 2cd72c57abae6953
+baduk endgame-compare-7 b79393f27238bc82
+baduk endgame-compare-8 2a7e2493a5e4a333
+baduk endgame-compare-9 ec9c78a476009d0a
+baduk endgame-compare-10 d5013e0d797dc781
+baduk endgame-compare-11 a17755fe2a08385a
+baduk endgame-compare-12 6239bbf027728c7c

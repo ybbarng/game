@@ -60,7 +60,7 @@ describe("네 곳의 역끝내기: 기록", () => {
       expect(scores.map((s) => top - s)).toEqual(
         values.map((v) => ((values[right] as number) - v) / 2),
       );
-      // 해설의 「n점 작아져요」
+      // 해설의 「n점 손해예요」
       expect(story.best).toBe(spots[right]);
       expect(story.short).toEqual(
         spots.flatMap((s, k) =>
