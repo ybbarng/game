@@ -7,6 +7,7 @@ import {
 } from "./online-alert-in-view";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
+import { overflowingGlue, SIGN_WIDTHS, signSplits } from "./word-wrap";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -807,6 +808,14 @@ test(
     await page.screenshot({
       path: info.outputPath("baseball-learn-outside-quiz.png"),
     });
+    // 괄호 안의 항이 많은 풀이 셈식도 좁은 칸에서 기호가 줄 끝에 남거나 넘치지 않는다(「(2×2 + 3×3 + / 2×2 …) ÷ 9」)
+    const solution = page
+      .locator("main [data-live-box]")
+      .filter({ hasText: "정답이에요!" });
+    const signs = await signSplits(solution, SIGN_WIDTHS);
+    expect(signs.split).toEqual([]);
+    expect(signs.checked).toBeGreaterThan(0);
+    expect((await overflowingGlue(solution, [160, 200, 240])).over).toEqual([]);
   },
 );
 
