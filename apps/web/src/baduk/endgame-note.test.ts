@@ -36,7 +36,7 @@ import { BADUK_STUDY_LESSONS, COMPARE_STORY } from "./study-lessons";
 
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 const COMPARE = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
-  (p) => p.id === "endgame-compare-1",
+  (p) => p.id === "endgame-compare-7",
 ) as Endgame;
 
 /** 흑이 둘 차례인 판에서 곳마다 그곳의 첫 수로 둔 엔진 점수 차(흑 − 백) */
@@ -90,7 +90,7 @@ describe("곳이 넷이면", () => {
     );
     expect(sameBase(e.scores, firstValues(counts))).toBe(1);
     expect(e.best).toEqual([spots[label(FOUR_NOTE.best)]?.at]);
-    // 글의 「점수 차가 n점 커요」
+    // 글의 「흑이 n점 이득이에요」
     expect(
       (e.scores[label(FOUR_NOTE.best)] as number) -
         (e.scores[label(FOUR_NOTE.rev)] as number),

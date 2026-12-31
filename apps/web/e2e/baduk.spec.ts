@@ -1242,6 +1242,8 @@ test(
       "단수가 아니어도 선수인 수",
       "상대의 선수 자리",
       "누가 두어도 선수인 곳",
+      "주인이 바뀌는 자리 세기",
+      "단수여도 백의 선수가 아닌 곳",
       "역끝내기냐 큰 후수냐",
       "백의 선수 자리를 후수로 세면",
       "곳이 넷이면",
@@ -1254,6 +1256,8 @@ test(
         title === "몇 점짜리일까" ||
         title === "상대의 선수 자리" ||
         title === "누가 두어도 선수인 곳" ||
+        title === "주인이 바뀌는 자리 세기" ||
+        title === "단수여도 백의 선수가 아닌 곳" ||
         title === "역끝내기냐 큰 후수냐" ||
         title === "곳이 넷이면" ||
         title === "선수를 두고 받으면" ||
@@ -1270,7 +1274,7 @@ test(
     await page.getByRole("button", { name: /^선수/ }).click();
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await page
-      .getByRole("button", { name: "백이 두면 흑 돌이 단수가 되는 곳" })
+      .getByRole("button", { name: "백이 두면 흑이 꼭 받아야 하는 곳" })
       .click();
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await page.getByRole("button", { name: "백의 선수 자리 2점짜리" }).click();
@@ -1424,6 +1428,17 @@ function endgameThree(id: string): [string, string, string] {
   return [p.solution, pointName(wrong, SIZE), pointName(next, SIZE)];
 }
 
+/** 「역끝내기냐 큰 후수냐」 첫 문제의 [정답, 다른 곳의 첫 수] */
+function compareFirst(): [string, string] {
+  const p = BADUK_PUZZLE_SETS.find((s) => s.id === "endgame-compare")
+    ?.puzzles[0] as Extract<BadukPuzzle, { kind: "endgame" }>;
+  const { board: start } = puzzleState(p);
+  const other = spotsOf(p)
+    .map((spot) => pointName(spotMoveOf(start, spot), SIZE))
+    .find((at) => at !== p.solution) as string;
+  return [p.solution, other];
+}
+
 test(
   "바둑 수 배우기: 역끝내기는 다른 곳부터 두면 틀리고 백의 선수 자리를 먼저 막아 풀며, 양선수는 먼저 두어 풀고, 역끝내기냐 큰 후수냐는 셈이 큰 쪽부터 둔다",
   { tag: "@only-desktop" },
@@ -1482,28 +1497,28 @@ test(
     });
     await page.getByRole("button", { name: "← 목록" }).click();
 
-    // 역끝내기냐 큰 후수냐: 큰 후수부터 → 틀림, 다시 하기 → 역끝내기 → 백이 둔다 → 이어서 가장 좋은 곳
+    // 역끝내기냐 큰 후수냐: 다른 곳부터 → 틀림과 두 순서의 셈, 다시 하기 → 정답 → 한 수로 풀림과 두 순서의 셈
     await page
       .getByRole("region", { name: "역끝내기냐 큰 후수냐" })
       .getByRole("button", { name: "풀기 시작" })
       .click();
     await expect(status).toHaveText(
-      "끝내기가 세 곳(A·B·C) 남았어요. 먼저 둘 곳에 두세요.",
+      "끝내기가 세 곳(A·B·C) 남았어요. 어디부터 둘지 첫 수만 두세요.",
     );
-    const [first, wrongBig, next] = endgameThree("endgame-compare-1");
-    await placeAt(page, wrongBig, touch);
+    const [first, other] = compareFirst();
+    await placeAt(page, other, touch);
     await expect(status).toHaveText(
-      "그곳부터 두면 다른 순서보다 점수 차가 작아요.",
+      "그곳부터 두면 다른 순서보다 흑이 손해예요.",
     );
+    await expect(
+      page.getByText(/2 \+ 8 = 10점이에요\. .*에만 먼저 둬 8점이에요\./),
+    ).toBeVisible();
     await page.getByRole("button", { name: "다시 하기" }).click();
     await placeAt(page, first, touch);
-    await expect(status).toHaveText(
-      "백이 뒀어요. 이어서 가장 좋은 곳에 두세요.",
-      { timeout: 10_000 },
-    );
-    await placeAt(page, next, touch);
     await expect(status).toHaveText("끝내기를 잘 골랐어요!");
-    await expect(page.getByText(/2 \+ 4 = 6점과 4점을 견줘요/)).toBeVisible();
+    await expect(
+      page.getByText(/막으면 2 \+ 8 = 10점, .*10점이 더 커서 [A-C]\(/),
+    ).toBeVisible();
     await page.screenshot({
       path: info.outputPath("baduk-endgame-compare.png"),
     });
@@ -1527,16 +1542,14 @@ test("바둑 네 곳의 역끝내기: 다른 곳부터 두면 틀리고, 두 합
     .click();
   const status = page.getByRole("status");
   await expect(status).toHaveText(
-    "끝내기가 네 곳(A·B·C·D) 남았어요. 먼저 둘 곳에 두세요.",
+    "끝내기가 네 곳(A·B·C·D) 남았어요. 어디부터 둘지 첫 수만 두세요.",
   );
   await expect(
     board(page).locator(`text[fill="#b91c1c"]`, { hasText: /^D$/ }),
   ).toHaveCount(1);
   const other = p.spots?.find((s) => !s.includes(p.solution))?.[0] as string;
   await placeAt(page, other, touch);
-  await expect(status).toHaveText(
-    "그곳부터 두면 다른 순서보다 점수 차가 작아요.",
-  );
+  await expect(status).toHaveText("그곳부터 두면 다른 순서보다 흑이 손해예요.");
   await page.getByRole("button", { name: "다시 하기" }).click();
   // 정답 곳의 다른 자리: 곳을 잘못 고른 것으로 읽히지 않게 따로 알린다
   const near = p.spots
@@ -1544,7 +1557,7 @@ test("바둑 네 곳의 역끝내기: 다른 곳부터 두면 틀리고, 두 합
     ?.find((at) => at !== p.solution) as string;
   await placeAt(page, near, touch);
   await expect(status).toHaveText(
-    /^[A-D]를 고른 것은 맞지만, 이 점에 두면 정답보다 점수 차가 작아요\.$/,
+    /^[A-D]를 고른 것은 맞지만, 이 점에 두면 정답보다 흑이 손해예요\.$/,
   );
   await page.getByRole("button", { name: "다시 하기" }).click();
   await placeAt(page, p.solution, touch);

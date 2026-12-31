@@ -22,6 +22,7 @@ import {
   spotSizesOf,
   spotsOf,
 } from "./study";
+import { explainSolved } from "./study-explain";
 import {
   AREA_WALLS,
   BADUK_STUDY_LESSONS,
@@ -474,14 +475,14 @@ describe("끝내기 단원", () => {
     expect(areaOwners(start)[reply]).toBe(1);
     const connected = place(white, reply, 1);
     expect(areaScore(connected).black).toBe(areaScore(white).black);
-    // 크기: 역끝내기 2점, 다른 두 곳 4점(글의 「2 + 4 = 6점과 4점」)
+    // 크기: 역끝내기 2점, 다른 두 곳 8점(글의 「2 + 8 = 10점과 8점」)
     const sizes = Object.fromEntries(
       spotsOf(p).map((_spot, i) => [["A", "B", "C"][i], spotSizesOf(p)[i]]),
     );
     expect(sizes).toEqual({
       [s.rev.label]: 2,
-      [s.big.label]: 4,
-      [s.small.label]: 4,
+      [s.big.label]: 8,
+      [s.small.label]: 8,
     });
     // 흑이 B부터 막을 때와 A부터 둘 때의 점수 차 차이가 글의 「2점」
     const area = spotsOf(p).flat();
@@ -499,12 +500,28 @@ describe("끝내기 단원", () => {
     );
     expect(quiz?.kind === "quiz" ? quiz.answer : null).toBe(0);
     // 작은 후수가 역끝내기와 크기가 다른 판이라 「두 배」라고 하지 않는다
-    const step = lesson?.steps.find(
-      (x) => x.kind === "explain" && x.title === "역끝내기냐 큰 후수냐",
+    const bodyOf = (title: string) => {
+      const step = lesson?.steps.find(
+        (x) => x.kind === "explain" && x.title === title,
+      );
+      return step?.kind === "explain" ? step.body : [];
+    };
+    expect(bodyOf("역끝내기냐 큰 후수냐")).toHaveLength(5);
+    expect(bodyOf("역끝내기냐 큰 후수냐").join(" ")).not.toMatch(/두 배/);
+    // 크기를 세는 쪽: 글의 크기가 엔진이 센 크기다
+    for (const [i, label] of ["A", "B", "C"].entries())
+      expect(
+        bodyOf("주인이 바뀌는 자리 세기").find((t) =>
+          t.startsWith(`${label}(`),
+        ),
+      ).toMatch(new RegExp(` × 2 = ${spotSizesOf(p)[i]}점짜리예요\\.$`));
+    // 백의 선수가 아닌 까닭은 후수 두 곳 모두에 있고, 묶음 첫 문제 해설과 같은 글이다
+    const told = explainSolved(p, start, rev, 1);
+    const why = bodyOf("단수여도 백의 선수가 아닌 곳").filter((t) =>
+      / 백의 선수가 아니에요\.$/.test(t),
     );
-    expect(step?.kind === "explain" ? step.body.join(" ") : "").not.toMatch(
-      /두 배/,
-    );
+    expect(why).toHaveLength(2);
+    expect(told).toEqual(expect.arrayContaining(why));
   });
 
   it("퀴즈 보기는 서로 다르다", () => {

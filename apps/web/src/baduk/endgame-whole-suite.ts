@@ -28,30 +28,41 @@ const LIMIT = 2_000_000;
 
 const other = (stone: Stone): Stone => (stone === 1 ? 2 : 1);
 
+/** `own`의 잡히지 않는 돌(`alive`)과, 그 돌로만 둘러싸인 `ROOM`점 이하의 빈 땅(`land`) */
+export function sureLand(
+  board: Board,
+  own: Stone,
+): { alive: ReadonlySet<number>; land: number[] } {
+  const alive = passAliveStones(board, own);
+  const seen = new Set<number>();
+  const closed: number[] = [];
+  for (let p = 0; p < board.length; p++) {
+    if (board[p] !== 0 || seen.has(p)) continue;
+    seen.add(p);
+    const land = [p];
+    let walled = true;
+    for (const q of land)
+      for (const n of neighbors(q, PUZZLE_SIZE)) {
+        if (board[n] !== 0) walled &&= board[n] === own && alive.has(n);
+        else if (!seen.has(n)) {
+          seen.add(n);
+          land.push(n);
+        }
+      }
+    if (walled && land.length <= ROOM) closed.push(...land);
+  }
+  return { alive, land: closed };
+}
+
 /** 두 편이 둘 자리(`open`)와, 상대가 이어 두면 잡힐 수도 있는 돌(`shaky`) */
 export function wholeArea(board: Board): { open: number[]; shaky: number[] } {
   const closed = new Set<number>();
   const shaky: number[] = [];
   for (const own of [1, 2] as const) {
-    const alive = passAliveStones(board, own);
+    const { alive, land } = sureLand(board, own);
+    for (const p of land) closed.add(p);
     for (let p = 0; p < board.length; p++)
       if (board[p] === own && !alive.has(p)) shaky.push(p);
-    const seen = new Set<number>();
-    for (let p = 0; p < board.length; p++) {
-      if (board[p] !== 0 || seen.has(p)) continue;
-      seen.add(p);
-      const land = [p];
-      let walled = true;
-      for (const q of land)
-        for (const n of neighbors(q, PUZZLE_SIZE)) {
-          if (board[n] !== 0) walled &&= board[n] === own && alive.has(n);
-          else if (!seen.has(n)) {
-            seen.add(n);
-            land.push(n);
-          }
-        }
-      if (walled && land.length <= ROOM) for (const q of land) closed.add(q);
-    }
   }
   return {
     open: board.flatMap((c, p) => (c === 0 && !closed.has(p) ? [p] : [])),
@@ -59,48 +70,54 @@ export function wholeArea(board: Board): { open: number[]; shaky: number[] } {
   };
 }
 
-interface Scene {
+export interface Scene {
   board: Board;
   /** 바로 되따낼 수 없는 자리(패). 없으면 -1 */
   ko: number;
   took: boolean;
 }
 
+/** `at`에 둔 뒤의 장면. 둘 수 없거나 바로 되따내는 자리(`ko`)면 null */
+export function playScene(
+  board: Board,
+  at: number,
+  mover: Stone,
+  ko: number,
+): Scene | null {
+  if (at === ko || board[at] !== 0) return null;
+  const placed = tryPlace(board, at, mover);
+  if (!placed.ok) return null;
+  const mine = groupOf(placed.board, at);
+  const single =
+    placed.captured.length === 1 &&
+    mine.stones.length === 1 &&
+    mine.liberties.length === 1;
+  return {
+    board: placed.board,
+    ko: single ? (placed.captured[0] as number) : -1,
+    took: placed.captured.length > 0,
+  };
+}
+
+/** 지금 판을 끝난 판으로 셀 때의 점수 차(흑 − 백) */
+export const scoreOf = (board: Board) => {
+  const { black, white } = areaScore(board);
+  return black - white;
+};
+
 /** 첫 수마다, 두 편이 판 전체에서 끝까지 가장 좋게 두었을 때의 점수 차(흑 − 백). 큰 것부터, null은 쉬기 */
 export function readWhole(
   start: Board,
 ): { at: number | null; score: number }[] {
   const playable = new Set(wholeArea(start).open);
-  const isOpen = (board: Board, p: number) =>
-    board[p] === 0 && (playable.has(p) || start[p] !== 0);
   const memo = new Map<string, boolean>();
   /** 지금 읽는 길 위의 장면과 그 깊이 */
   const path = new Map<string, number>();
   let read = 0;
-  const scoreOf = (board: Board) => {
-    const { black, white } = areaScore(board);
-    return black - white;
-  };
-  const put = (
-    board: Board,
-    at: number,
-    mover: Stone,
-    ko: number,
-  ): Scene | null => {
-    if (at === ko || !isOpen(board, at)) return null;
-    const placed = tryPlace(board, at, mover);
-    if (!placed.ok) return null;
-    const mine = groupOf(placed.board, at);
-    const single =
-      placed.captured.length === 1 &&
-      mine.stones.length === 1 &&
-      mine.liberties.length === 1;
-    return {
-      board: placed.board,
-      ko: single ? (placed.captured[0] as number) : -1,
-      took: placed.captured.length > 0,
-    };
-  };
+  const put = (board: Board, at: number, mover: Stone, ko: number) =>
+    playable.has(at) || start[at] !== 0
+      ? playScene(board, at, mover, ko)
+      : null;
   const idOf = (board: Board, turn: Stone, passed: boolean, ko: number) =>
     `${board.join("")}${turn}${passed ? 1 : 0}${ko}`;
   /**

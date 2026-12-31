@@ -36,7 +36,7 @@
 | 수 배우기 | `lessons` | 단원 읽기: 패로 버티기 · 긴 축과 축머리 · 포석: 귀, 변, 가운데 · 끝내기 기초 · 정석: 귀에서 주고받기 | 강의 5개 | 그림·퀴즈를 시험이 엔진으로 확인 |
 | 수 배우기 | `ko-threat`·`ko-answer`·`ko-connect` | 팻감 쓰기 · 팻감 받기 · 패 잇기 | 6·6·6 | 엔진 증명 |
 | 수 배우기 | `long-ladder`·`breaker`·`blocked-net` | 긴 축 · 축머리 · 축이 막히면 장문 | 5·5·8 | 엔진 증명 |
-| 수 배우기 | `endgame-bigger`·`endgame-sente`·`endgame-reverse`·`endgame-double`·`endgame-compare` | 큰 끝내기부터 · 선수 끝내기부터 · 역끝내기 · 양선수 · 역끝내기냐 큰 후수냐 | 5·8·6·6·6 | 엔진 증명(`solveEndgame`, 두~세 곳) |
+| 수 배우기 | `endgame-bigger`·`endgame-sente`·`endgame-reverse`·`endgame-double`·`endgame-compare` | 큰 끝내기부터 · 선수 끝내기부터 · 역끝내기 · 양선수 · 역끝내기냐 큰 후수냐 | 5·8·6·6·6 | 엔진 증명(`solveEndgame`, 두~세 곳). 「역끝내기냐 큰 후수냐」는 첫 수만 채점하고, 끝까지 읽은 값은 bench 기록(`endgame-checked.json`) |
 | 수 배우기 | `joseki` | 정석 따라 두기: 화점 삼삼 침입 넷, 화점 날일자 걸침 넷, 소목 날일자 걸침 둘, 소목 한 칸 높은 걸침 하나 | 11수순, 갈래 7 | 출처 수순(Sensei's Library) + `joseki.test.ts` |
 | 수 배우기 | `fuseki` | 포석 따라 두기: 이연성 · 삼연성 · 마주 보는 화점 · 소목 굳힘 · 빈 귀 먼저 | 5수순 | 직접 만든 수순(출처 없음), 규칙에 맞는지만 시험 |
 
