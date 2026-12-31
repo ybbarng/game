@@ -77,6 +77,7 @@ function setup(
       clock,
       mySeat: () => seats[id] ?? null,
       seatOfPeer: (peer) => seats[peer] ?? null,
+      gameNo: () => 1,
       object: (seat, reason) => objections.push(`${id}:${seat}:${reason}`),
       newId: () => `${id}x${n++}`,
     });

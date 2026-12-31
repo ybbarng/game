@@ -8,6 +8,8 @@ import {
   type ClaimPing,
   type ClaimRules,
   type ClaimsResolved,
+  claimGameNo,
+  claimIdOf,
   compareClaims,
   isClaimWire,
   parseClaim,
@@ -120,6 +122,8 @@ export interface ClaimHubOptions<View> {
   mySeat(): number | null;
   /** 연결 아이디 → 자리(방장 연결은 0). 모르면 null */
   seatOfPeer(peerId: string): number | null;
+  /** 내가 지금 하는 게임의 번호. 한 판 더로 넘어갈 때 `reopen`과 함께 바뀐다 */
+  gameNo(): number;
   /** 방장: 발표한 묶음을 엔진에 넣는다 */
   apply?(resolved: ClaimsResolved): void;
   /** 참가자: 발표가 내가 받은 청구·내 계산과 다르다(부정 알림으로 이어진다) */
@@ -135,7 +139,7 @@ export interface ClaimHubOptions<View> {
    * 이 통로가 처음 본 판까지의 "내 자리 청구"는 모름으로 보고 가짜 청구 이의를 내지 않는다
    */
   resumed?: boolean;
-  /** 청구 아이디 만들기(시험이 정한 값으로) */
+  /** 청구 아이디의 난수 만들기(시험이 정한 값으로) */
   newId?(): string;
 }
 
@@ -650,7 +654,10 @@ export class ClaimHub<View = unknown> {
       v: 1,
       kind: "claim",
       game: this.options.game,
-      claimId: this.options.newId?.() ?? randomId(16),
+      claimId: claimIdOf(
+        this.options.gameNo(),
+        this.options.newId?.() ?? randomId(16),
+      ),
       seat,
       seen,
       body,
@@ -804,6 +811,9 @@ export class ClaimHub<View = unknown> {
       const claim = parseClaim(message, this.options.game, this.isBody);
       // 남의 자리를 사칭한 청구는 버린다(모든 기기가 같은 연결-자리 표로 본다).
       if (!claim || claim.seat !== sender) return;
+      // 한 판 더로 이미 떠난 게임의 청구가 늦게 왔다.
+      const gameNo = claimGameNo(claim.claimId);
+      if (gameNo !== null && gameNo < this.options.gameNo()) return;
       this.accept(claim, from);
       return;
     }
@@ -887,45 +897,42 @@ export class ClaimHub<View = unknown> {
     this.windowTimer = null;
     if (this.closed || this.pending.length === 0) return;
     const claims = this.pending.splice(0, this.pending.length);
-    const at = this.latest ?? 0;
     const batch = this.batch++;
-    const entries = this.judgeBatch(claims, at);
     const race = this.race;
     if (!race) {
+      const at = this.latest ?? 0;
       this.announce({
         v: 1,
         kind: "claims-resolved",
         game: this.options.game,
         batch,
         at,
-        entries,
+        entries: this.judgeBatch(claims, at),
       });
       return;
     }
     // 2층: 인정 반응 시간(경계·하한)으로 겨루기 순서를 정해 발표한다. 잡는 사람끼리 동점이면 함께 뽑기를 기다린다
-    const items = entries.map((e) => ({
-      entry: e,
-      item: {
-        claim: e.claim,
-        rt: this.hostAllowed(race, e.claim),
-        owner: this.isOwner(race, e.claim),
-      },
+    const items = claims.map((claim) => ({
+      claim,
+      rt: this.hostAllowed(race, claim),
+      owner: this.isOwner(race, claim),
     }));
+    const gameNo = this.options.gameNo();
     this.announcing = this.announcing.then(async () => {
-      const arranged = await raceArrange(
-        items.map((x) => x.item),
-        race.tieMs,
-        `b${batch}`,
+      const arranged = await raceArrange(items, race.tieMs, `b${batch}`);
+      if (this.closed || this.options.gameNo() !== gameNo) return;
+      // 참가자는 그사이 나온 판을 이미 보았을 수 있다. 판 번호와 판정은 발표하는 때의 판으로 정한다.
+      const at = this.latest ?? 0;
+      const judged = new Map(
+        this.judgeBatch(claims, at).map((e) => [e.claim, e]),
       );
-      if (this.closed) return;
-      const byItem = new Map(items.map((x) => [x.item, x.entry]));
       this.announce({
         v: 1,
         kind: "claims-resolved",
         game: this.options.game,
         batch,
         at,
-        entries: arranged.map((i) => byItem.get(i) as ResolvedClaim),
+        entries: arranged.map((i) => judged.get(i.claim) as ResolvedClaim),
         race: { rt: arranged.map((i) => i.rt) },
       });
     });
