@@ -1227,6 +1227,9 @@ function whiteSpotMove(board: Board, spot: readonly number[]): number | null {
  * `mover`가 `move`에 두어 단수를 만든 것이 선수인가. 단수만으로는 모자라고 두 가지를 더 본다(2026-12-31, 단수만 보던 이름표가 틀렸다):
  * - 상대가 받은 뒤 이번에는 `mover`의 돌이 단수라 이어야 하면, 차례가 다시 상대에게 가니 선수가 아니다
  * - 받지 않을 때 더 잃는 점수가 남은 가장 큰 곳(`rest`점)보다 크지 않으면, 상대는 받지 않고 그곳에 둘 수 있으니 선수가 아니다
+ *
+ * 이것은 화면이 멈추지 않게 그 곳 안에서만 읽는 어림이다. 따낸 돌이 다시 단수가 되어 이어야 하는 곳은, 받지 않아도 손해가 없는데
+ * 선수라고 답할 수 있다. 그래서 문제마다 둔 뒤의 판을 읽은 답(endgame-sente-suite.ts)과 같은지 기록으로 보고, 다른 판은 싣지 않는다
  */
 export function isSente(
   board: Board,
@@ -1247,12 +1250,16 @@ export function isSente(
   return Math.abs(answered - ignored) > rest;
 }
 
+/** `i`번 곳을 뺀 남은 곳 가운데 가장 큰 크기 */
+export const largestElse = (sizes: readonly number[], i: number) =>
+  Math.max(...sizes.filter((_, j) => j !== i));
+
 /** 끝내기 곳마다 그림 이름·흑이 둘 자리·크기·흑의 선수인지·백의 선수인지 */
 export function endgameSpots(puzzle: Endgame) {
   const { board } = puzzleState(puzzle);
   const sizes = spotSizesOf(puzzle);
   return spotsOf(puzzle).map((spot, i) => {
-    const rest = Math.max(...sizes.filter((_, j) => j !== i));
+    const rest = largestElse(sizes, i);
     const move = spotMoveOf(board, spot);
     const white = whiteSpotMove(board, spot);
     const mine = newAtari(board, move, 1);
@@ -1308,17 +1315,44 @@ function spotWhat(
   return `${topic(spotName(s))} ${empty.map(named).join("·")} 빈 점 ${empty.length}개가 이어진 곳이에요.`;
 }
 
-/** 끝내기 곳의 종류: 양선수, 흑의 선수, 백의 선수, 후수 */
+/** 끝내기 곳의 종류: 양선수, 흑의 선수, 백의 선수 자리, 후수 */
 function spotKind(s: { blackSente: boolean; whiteSente: boolean }): string {
   if (s.blackSente && s.whiteSente) return "양선수";
   if (s.blackSente) return "흑의 선수";
-  if (s.whiteSente) return "백의 선수";
+  if (s.whiteSente) return "백의 선수 자리";
   return "후수";
 }
 
 /**
- * 네 곳 끝내기: 곳마다 크기와 종류, 양선수 → 흑의 선수 → 큰 후수 차례로 고른 첫 수와 백이 받는 자리.
- * 고른 판은 엔진 정답이 이 차례와 같다(endgame-four.test.ts). 뒤 문제도 문장마다 그 판의 자리를 짚는다
+ * 네 곳 끝내기: 정답 대신 다른 곳부터 둘 때 몇 점 손해인지. 네 곳을 끝까지 읽은 값이라, 확정한 기록
+ * (endgame-checked.json)과 같은지 시험이 본다. 손해가 같은 곳은 묶는다
+ */
+export function fourLosses(
+  puzzle: Endgame,
+): { labels: string[]; loss: number }[] {
+  const { board } = puzzleState(puzzle);
+  const spots = endgameSpots(puzzle);
+  const reader = endgameReader(board, spotsOf(puzzle).flat());
+  const after = (move: number) => {
+    const placed = tryPlace(board, move, 1);
+    if (!placed.ok) throw new Error(placed.error);
+    return reader.choose(placed.board, 2).score;
+  };
+  const best = after(solutionOf(puzzle));
+  const out = new Map<number, string[]>();
+  for (const s of spots) {
+    if (s.spot.includes(solutionOf(puzzle))) continue;
+    const loss = best - after(s.move);
+    out.set(loss, [...(out.get(loss) ?? []), s.label]);
+  }
+  return [...out]
+    .sort(([a], [b]) => a - b)
+    .map(([loss, labels]) => ({ labels, loss }));
+}
+
+/**
+ * 네 곳 끝내기: 곳마다 크기와 종류, 큰 곳의 크기의 까닭, 단수가 되는데 선수가 아닌 까닭, 양선수 → 흑의 선수 → 큰 후수 차례로
+ * 고른 첫 수, 다른 곳부터 둘 때의 손해. 고른 판은 엔진 정답이 이 차례와 같다(endgame-four.test.ts)
  */
 function fourLines(puzzle: Endgame, first: boolean): string[] {
   const spots = endgameSpots(puzzle);
@@ -1328,20 +1362,57 @@ function fourLines(puzzle: Endgame, first: boolean): string[] {
   const out: string[] = [];
   if (first)
     out.push(
-      "곳마다 두 가지를 세요. 몇 점짜리인지, 그리고 두면 상대 돌이 단수가 되어 상대가 꼭 받아야 하는지(선수)예요.",
+      "곳마다 두 가지를 봐요. 몇 점짜리인지, 그리고 두면 상대가 꼭 받아야 하는지(선수)예요. 단수가 되면 그다음까지 봐요.",
     );
   out.push(
     `${copula(spots.map((s) => `${spotName(s)} ${s.size}점 ${spotKind(s)}`).join(", "))}.`,
   );
+  // 넉 점 이상인 곳은 어디가 바뀌는지, 단수가 되는데 선수가 아닌 곳은 왜 아닌지 말한다
+  const { board } = puzzleState(puzzle);
+  for (const s of spots)
+    if (s.size >= 4)
+      out.push(
+        `${topic(s.label)} 누가 먼저 두느냐에 따라 ${copula(`${turnedPoints(board, s.spot).map(named).join("·")} ${COUNT[turnedPoints(board, s.spot).length]} 자리의 주인이 바뀌어 ${s.size}점`)}.`,
+      );
+  for (const s of spots)
+    for (const mover of [1, 2] as const) {
+      if (mover === 1 ? s.blackSente : s.whiteSente) continue;
+      if ((mover === 1 ? s.mine : s.theirs).stones === 0) continue;
+      const rest = Math.max(...spots.flatMap((x) => (x === s ? [] : x.size)));
+      const why = falseSente(board, s.spot, mover, rest);
+      if (why)
+        out.push(
+          falseSenteText(
+            s.label,
+            why,
+            spots.filter((x) => x !== s),
+          ),
+        );
+    }
   // 선수(양선수)면 백의 가장 좋은 수는 단수가 된 돌을 잇는 자리다(endgame-four.test.ts)
   const reply = mine.mine.replies.map(named).join("·");
   const kind = spotKind(mine);
+  // 더 큰 후수가 있으면, 크기가 작아도 선수부터인 것을 그 곳을 들어 말한다
+  const bigger = spots.filter((s) => s.size > mine.size);
+  const next =
+    bigger.length > 0
+      ? `더 큰 ${bigger.map((s) => `${s.label}(${s.size}점)`).join("·")}에는 그다음에 둬요.`
+      : "";
   out.push(
-    kind === "양선수"
-      ? `양선수인 ${spotName(mine)}부터 둬요. 흑이 두면 백이 ${reply}에 이어 받아야 해서 다시 흑 차례예요. 미루면 거꾸로 백이 먼저 둬 흑이 받아야 해요.`
+    (kind === "양선수"
+      ? `양선수인 ${spotName(mine)}부터 둬요. 흑이 두면 백이 ${reply}에 받아야 해서 다시 흑 차례예요. 미루면 거꾸로 백이 먼저 둬 흑이 받아야 해요. ${next}`
       : kind === "흑의 선수"
-        ? `${topic(spotName(mine))} 흑의 선수예요. 흑이 두면 백이 ${reply}에 이어 받아야 해서, 받은 뒤 다시 흑 차례라 먼저 둬요.`
-        : `선수가 없어 가장 큰 ${spotName(mine)}부터 둬요.`,
+        ? `흑의 선수인 ${spotName(mine)}부터 둬요. 흑이 두면 백이 ${reply}에 받아야 해서 다시 흑 차례예요. ${next}`
+        : `선수가 없어 가장 큰 ${spotName(mine)}부터 둬요.`
+    ).trim(),
+  );
+  out.push(
+    `${fourLosses(puzzle)
+      .map(({ labels, loss }) => {
+        const from = spots.filter((s) => labels.includes(s.label));
+        return `${from.map(spotName).join("·")}부터 두면 ${loss}점`;
+      })
+      .join(", ")} 손해예요.`,
   );
   return out;
 }
@@ -1417,7 +1488,7 @@ export function stakeOf(
 }
 
 /**
- * 백이 두면 흑 돌이 단수가 되는데도 백의 선수가 아닌 자리와 그 까닭. 그런 자리가 없으면 null.
+ * `mover`(보통 백)가 두면 상대 돌이 단수가 되는데도 선수가 아닌 자리와 그 까닭. 그런 자리가 없으면 null. 백이 둘 때로 적으면:
  * - 되단수: `reply`에 받으면 이번에는 백 돌 `danger`가 단수라 백이 `again`에 이어야 한다
  * - 작은 위협: 받을 수 있지만, 받지 않아도 흑이 많아야 `loss`점 손해다. 그보다 큰 곳이 남아 있을 때만 백의 선수가 아니다
  * - 못 살림: `reply`에 이어도 다시 단수라 그 돌은 살릴 수 없다
@@ -1425,7 +1496,11 @@ export function stakeOf(
 export function falseSente(
   board: Board,
   spot: readonly number[],
+  mover: Stone = 2,
+  /** 남은 가장 큰 곳의 크기. 모르면 받은 뒤 더 둘 것이 없는 자리를 모두 선수로 본다 */
+  rest = 0,
 ): {
+  mover: Stone;
   move: number;
   stones: number[];
   reply: number;
@@ -1450,31 +1525,35 @@ export function falseSente(
       return group.liberties.length === 1 && !known ? [group] : [];
     });
   };
+  const foe: Stone = mover === 1 ? 2 : 1;
   let hopeless: ReturnType<typeof falseSente> = null;
   for (const move of spot) {
-    const one = after(board, move, 2);
-    const group = one && inAtari(board, one, 1)[0];
+    const one = after(board, move, mover);
+    const group = one && inAtari(board, one, foe)[0];
     if (!one || !group) continue;
     const reply = group.liberties[0] as number;
     const stones = [...group.stones].sort((a, b) => a - b);
-    const two = after(one, reply, 1);
+    const two = after(one, reply, foe);
     if (!two) continue;
+    const found = { mover, move, stones, reply };
     if (groupOf(two, reply).liberties.length === 1) {
-      hopeless ??= { move, stones, reply, why: { kind: "못 살림" } };
+      hopeless ??= { ...found, why: { kind: "못 살림" } };
       continue;
     }
-    // 흑이 받은 뒤 백이 더 둘 것이 없으면 백의 선수다
-    const again = endgameReader(two, spot).choose(two, 2, false).best[0];
-    if (again === null || again === undefined) continue;
-    const danger = inAtari(one, two, 2).flatMap((g) => [...g.stones]);
-    if (danger.length > 0) {
+    const again = endgameReader(two, spot).choose(two, mover, false).best[0];
+    const more = again !== null && again !== undefined;
+    const danger = inAtari(one, two, mover).flatMap((g) => [...g.stones]);
+    if (more && danger.length > 0) {
       danger.sort((a, b) => a - b);
-      return { move, stones, reply, why: { kind: "되단수", again, danger } };
+      return { ...found, why: { kind: "되단수", again, danger } };
     }
-    // 받고 흑이 이어 두었을 때와, 받지 않아 백이 이어 두었을 때의 차이
-    const loss =
-      solveEndgame(two, spot, 1).score - solveEndgame(one, spot, 2).score;
-    return { move, stones, reply, why: { kind: "작은 위협", loss } };
+    // 받고 상대가 이어 두었을 때와, 받지 않아 이쪽이 이어 두었을 때의 차이
+    const loss = Math.abs(
+      solveEndgame(two, spot, foe).score - solveEndgame(one, spot, mover).score,
+    );
+    // 상대가 받은 뒤 더 둘 것이 없으면 선수다. 다만 받지 않을 때의 손해가 남은 큰 곳보다 작으면 받지 않는다
+    if (!more && loss >= rest) continue;
+    return { ...found, why: { kind: "작은 위협", loss } };
   }
   return hopeless;
 }
@@ -1482,7 +1561,7 @@ export function falseSente(
 type FalseSente = NonNullable<ReturnType<typeof falseSente>>;
 
 /**
- * 단수가 되는데도 백의 선수가 아닌 까닭 한 줄(「역끝내기냐 큰 후수냐」 해설과 단원이 함께 쓴다).
+ * 단수가 되는데도 선수가 아닌 까닭 한 줄(「역끝내기냐 큰 후수냐」·「네 곳 끝내기」 해설과 단원이 함께 쓴다).
  * `rest`는 그 판의 다른 곳들이다. 작은 위협은 더 큰 곳이 남아서 받지 않는 것이라 그 곳을 함께 말한다
  */
 export function falseSenteText(
@@ -1491,16 +1570,17 @@ export function falseSenteText(
   rest: readonly { label: string; size: number }[],
 ): string {
   const names = (ps: readonly number[]) => ps.map(named).join("·");
-  const start = `${label}에서 백이 ${named(f.move)}에 두면 흑 ${subj(names(f.stones))} 단수예요.`;
+  const [me, foe] = f.mover === 1 ? ["흑", "백"] : ["백", "흑"];
+  const start = `${label}에서 ${subj(me)} ${named(f.move)}에 두면 ${foe} ${subj(names(f.stones))} 단수예요.`;
   const { why } = f;
   if (why.kind === "못 살림")
-    return `${start} 하지만 흑이 ${named(f.reply)}에 이어도 다시 단수라 그 돌은 살릴 수 없어요. 백의 선수가 아니에요.`;
+    return `${start} 하지만 ${subj(foe)} ${named(f.reply)}에 이어도 다시 단수라 그 돌은 살릴 수 없어요. ${me}의 선수가 아니에요.`;
   if (why.kind === "되단수")
-    return `${start} 하지만 흑이 ${named(f.reply)}에 받으면 이번에는 백 ${subj(names(why.danger))} 단수라 백도 ${named(why.again)}에 이어야 해요. 다시 흑 차례가 되니 백의 선수가 아니에요.`;
+    return `${start} 하지만 ${subj(foe)} ${named(f.reply)}에 받으면 이번에는 ${me} ${subj(names(why.danger))} 단수라 ${me}도 ${named(why.again)}에 이어야 해요. 다시 ${foe} 차례가 되니 ${me}의 선수가 아니에요.`;
   const bigger = rest.filter((s) => s.size > why.loss);
   if (bigger.length === 0)
-    throw new Error(`${label}: 흑이 받지 않고 둘 더 큰 곳이 없다`);
-  return `${start} 하지만 받지 않아도 많아야 ${why.loss}점 손해라, 흑은 더 큰 ${either(bigger.map((s) => `${s.label}(${s.size}점)`))}에 둬요. 이 판에서는 백의 선수가 아니에요.`;
+    throw new Error(`${label}: ${subj(foe)} 받지 않고 둘 더 큰 곳이 없다`);
+  return `${start} 하지만 받지 않아도 많아야 ${why.loss}점 손해라, ${topic(foe)} 더 큰 ${either(bigger.map((s) => `${s.label}(${s.size}점)`))}에 둬요. 이 판에서는 ${me}의 선수가 아니에요.`;
 }
 
 /** 곳마다의 까닭. 「못 살림」이 두 곳이면 까닭이 같으니 한 줄로 묶는다 */

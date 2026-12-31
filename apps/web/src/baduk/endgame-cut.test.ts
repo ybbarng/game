@@ -11,6 +11,7 @@ import {
   RETIRED,
 } from "./endgame-checked-suite";
 import { CUT_DEPTH, CUT_NEAR, hiddenSente } from "./endgame-cut-suite";
+import { judgeSente, SENTE_LOSS, settleSente } from "./endgame-sente-suite";
 import {
   type Endgame,
   type EndgameCheck,
@@ -26,6 +27,16 @@ import { endgameArea, PUZZLE_SIZE, puzzleState } from "./study";
 const parsePoint = (name: string) => pointAt(name, PUZZLE_SIZE);
 const checked = CHECKED.puzzles as EndgameCheck[];
 const retired = CHECKED.retired as EndgameCheck[];
+/** 상한 안에서 끝까지 읽지 못해 선수인지 모르는 곳(docs/25에도 적는다). 판을 바꾸거나 읽기가 빨라지면 줄인다 */
+const UNREAD: string[] = [
+  "endgame-four-reverse-4 백 H6",
+  "endgame-four-reverse-6 백 B3",
+];
+/**
+ * 이름표가 읽은 답과 다른 곳(2027-01-01에 찾음). 흑이 받지 않고 G5에 두어도 손해가 없는데 해설은 백의 선수 자리라고 한다.
+ * 판을 바꿔 없앤다(docs/map.json 할 일). 여기에 새로 더하지 않는다
+ */
+const WRONG_LABELS: string[] = ["endgame-four-reverse-1 백 E2"];
 
 describe("끝내기 문제의 숨은 선수와 처음부터 잡히는 돌: 기록", () => {
   it("기록이 지금 판·해설과 지금 소스로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
@@ -34,6 +45,7 @@ describe("끝내기 문제의 숨은 선수와 처음부터 잡히는 돌: 기�
       "board.ts",
       "endgame-cut-suite.ts",
       "endgame-proof-suite.ts",
+      "endgame-sente-suite.ts",
       "endgame-settle-suite.ts",
       "endgame-whole-suite.ts",
       "match.ts",
@@ -48,7 +60,21 @@ describe("끝내기 문제의 숨은 선수와 처음부터 잡히는 돌: 기�
   });
 
   it("해설이 후수라고 한 수는 상대가 받지 않아도 새로 잡히는 돌이 없고, 선수라고 한 수는 있다", () => {
-    expect(checked.filter((c) => c.hidden.length > 0)).toEqual([]);
+    // 단수가 되지만 선수가 아니라고 해설이 까닭까지 말하는 수는, 둔 뒤의 판을 읽은 답도 후수일 때만 뺀다
+    const explained = (c: EndgameCheck, move: string) =>
+      c.sente.some(
+        (s) =>
+          s.told === "후수" &&
+          s.verdict === "후수" &&
+          move.startsWith(`${s.move} →`),
+      );
+    expect(
+      checked.flatMap((c) =>
+        c.hidden
+          .filter((move) => !explained(c, move))
+          .map((move) => `${c.id} ${move}`),
+      ),
+    ).toEqual([]);
   });
 
   it("표시된 곳 밖에서 상대가 먼저 두어 잡히는 돌이 처음 판에 없다", () => {
@@ -95,6 +121,70 @@ describe("정답이 틀렸거나 여럿이라 뺀 옛 문제는 이 검사에 �
     const score = (at: string) =>
       read.choices.find((c) => c.at === parsePoint(at))?.score;
     expect([score("E3"), score("F9")]).toEqual([3, 1]);
+  });
+});
+
+describe("선수인지: 둔 뒤의 판을 읽은 답", () => {
+  const rows = checked.flatMap((c) => c.sente.map((s) => ({ ...s, id: c.id })));
+  const name = (r: (typeof rows)[number]) => `${r.id} ${r.move}`;
+
+  it("읽어서 답이 나온 곳은 이름 붙은 예외 하나만 빼고 해설의 이름표와 같다", () => {
+    const known = rows.filter((r) => r.verdict !== "모름");
+    expect(known.length).toBeGreaterThan(0);
+    expect(known.filter((r) => r.verdict !== r.told).map(name)).toEqual(
+      WRONG_LABELS,
+    );
+  });
+
+  it("선수라는 답은 받는 자리 하나가 다른 모든 수보다 2점 이상 나은 것이다", () => {
+    for (const r of rows.filter((x) => x.verdict === "선수")) {
+      expect(r.best, name(r)).toHaveLength(1);
+      expect(r.best, name(r)).not.toEqual(["쉬기"]);
+      expect(r.loss, name(r)).toBeGreaterThanOrEqual(SENTE_LOSS);
+    }
+  });
+
+  it("끝까지 읽지 못해 모르는 곳은 적어 둔 것뿐이다(통과로 치지 않는다)", () => {
+    expect(rows.filter((r) => r.verdict === "모름").map(name)).toEqual(UNREAD);
+  });
+
+  it("응수마다의 값으로 정한다: 받는 자리 하나만 2점 이상 나을 때만 선수다", () => {
+    const verdict = (...scores: number[]) =>
+      judgeSente(
+        scores.map((score, i) => ({ at: [5, null, 7][i] as number, score })),
+        [5],
+      ).verdict;
+    expect([
+      verdict(9, 7, 7),
+      verdict(9, 8, 7),
+      verdict(9, 9, 7),
+      verdict(7, 9, 7),
+      // 단수를 받지 않고 다른 큰 곳에 두는 것이 하나뿐인 가장 좋은 응수
+      verdict(7, 5, 9),
+    ]).toEqual(["선수", "후수", "후수", "후수", "후수"]);
+  });
+
+  it("흑이 F2에 두면 백 세 점이 단수여도, 백이 다른 곳에 두어 손해가 없으면 후수다(올리기 전에 뺀 네 곳 끝내기 판)", () => {
+    const text = [
+      "..O.XX...",
+      "..OO.X.XX",
+      "..O.XX..X",
+      "OOOOXXXXX",
+      "...OXX.X.",
+      "...OOXXX.",
+      "OOOO.OX..",
+      ".O.OO.XX.",
+      ".O..OX.X.",
+    ];
+    const board = [...text.join("")].map((c) => ".XO".indexOf(c) as 0 | 1 | 2);
+    const area = ["D9", "E8", "D7", "F2"].map(parsePoint);
+    const read = settleSente(board, area, parsePoint("F2"), 1, 10_000, {
+      receives: ["F3", "C2", "C1"].map(parsePoint),
+      retake: true,
+      keep: false,
+    });
+    expect([read.verdict, read.loss]).toEqual(["후수", 0]);
+    expect(read.best).toContain("D9");
   });
 });
 

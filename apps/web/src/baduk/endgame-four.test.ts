@@ -10,6 +10,8 @@ import {
   tryPlace,
 } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
+import CHECKED from "./endgame-checked.json";
+import { rightSpotWrong } from "./endgame-wrong";
 import { koFree } from "./ko-free";
 import { shapeKey } from "./puzzle-shape";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
@@ -21,7 +23,16 @@ import {
   solutionOf,
   spotsOf,
 } from "./study";
-import { endgameSpots, explainSolved, isSente } from "./study-explain";
+import {
+  endgameSpots,
+  explainSolved,
+  falseSente,
+  falseSenteText,
+  fourLosses,
+  isSente,
+  largestElse,
+  turnedPoints,
+} from "./study-explain";
 
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 
@@ -31,7 +42,7 @@ const rows = set.map((p) => [p.id, p] as const);
 const name = (at: number) => pointName(at, PUZZLE_SIZE);
 
 describe("네 곳 끝내기: 판 모양", () => {
-  it("문제가 여섯 개이고, 정답 둘레 모양이 판 대칭으로도 모두 다르며, 양선수부터·선수부터인 판이 둘 이상씩 섞였다", () => {
+  it("문제가 여섯 개이고, 정답 둘레 모양이 판 대칭으로도 모두 다르며, 양선수·선수·후수부터인 판이 모두 있다", () => {
     expect(set).toHaveLength(6);
     const keys = set.map((p) =>
       shapeKey(puzzleState(p).board, PUZZLE_SIZE, solutionOf(p)),
@@ -45,11 +56,73 @@ describe("네 곳 끝내기: 판 모양", () => {
           ? "sente"
           : "gote";
     });
-    expect(kinds.filter((k) => k === "double").length).toBeGreaterThanOrEqual(
-      2,
-    );
-    expect(kinds.filter((k) => k === "sente").length).toBeGreaterThanOrEqual(2);
+    expect(new Set(kinds)).toEqual(new Set(["double", "sente", "gote"]));
   });
+
+  it("더 큰 후수가 있는데도 작은 선수부터인 판과, 단수가 되지만 선수가 아닌 곳부터 두면 틀리는 판이 있다", () => {
+    const smallFirst = set.filter((p) => {
+      const spots = endgameSpots(p);
+      const mine = spots.find((s) => s.spot.includes(solutionOf(p)));
+      return mine?.blackSente && spots.some((s) => s.size > mine.size);
+    });
+    const falseAtari = set.filter((p) =>
+      endgameSpots(p).some(
+        (s) =>
+          s.mine.stones > 0 && !s.blackSente && !s.spot.includes(solutionOf(p)),
+      ),
+    );
+    expect(smallFirst.length).toBeGreaterThanOrEqual(1);
+    expect(falseAtari.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it.each(rows)(
+    "%s: 곳마다 크기는 해설이 부르는, 주인이 바뀌는 자리의 두 배다",
+    (_id, p) => {
+      const { board } = puzzleState(p);
+      for (const s of endgameSpots(p))
+        expect([s.label, 2 * turnedPoints(board, s.spot).length]).toEqual([
+          s.label,
+          s.size,
+        ]);
+    },
+  );
+
+  it.each(rows)(
+    "%s: 해설이 적은 「다른 곳부터 두면」의 손해는 첫 수마다의 값을 확정한 기록과 같다",
+    (id, p) => {
+      const scores = new Map(
+        (CHECKED.puzzles.find((c) => c.id === id)?.settled?.scores ?? "")
+          .split(", ")
+          .map((s) => s.split(" ") as [string, string]),
+      );
+      const best = Number(scores.get(p.solution));
+      const told = fourLosses(p).flatMap(({ labels, loss }) =>
+        labels.map((label) => [label, loss] as const),
+      );
+      expect(told).toHaveLength(3);
+      const spots = endgameSpots(p);
+      for (const [label, loss] of told) {
+        const move = spots.find((s) => s.label === label)?.move as number;
+        expect([label, best - Number(scores.get(name(move)))]).toEqual([
+          label,
+          loss,
+        ]);
+      }
+    },
+  );
+
+  it.each(rows)(
+    "%s: 정답 곳의 다른 자리에 두면 곳은 맞다고 알리고, 다른 곳이면 알리지 않는다",
+    (_id, p) => {
+      const answer = solutionOf(p);
+      for (const spot of spotsOf(p))
+        for (const at of spot)
+          expect([name(at), rightSpotWrong(p, at) !== null]).toEqual([
+            name(at),
+            spot.includes(answer) && at !== answer,
+          ]);
+    },
+  );
 
   it.each(rows)(
     "%s: 누구 것도 아닌 빈 점은 네 곳에만 있고, 흑 땅·백 땅이 따로 있으며, 처음 판에 단수인 돌이 없다",
@@ -171,6 +244,32 @@ describe("네 곳 끝내기: 단수만 보고 선수로 부르지 않는다", ()
     const { board } = puzzleState(p);
     expect(isSente(board, spot, at("E8"), 2, 2)).toBe(false);
   });
+
+  it("남은 가장 큰 곳은 그 곳 자신을 빼고 고른다", () => {
+    expect([
+      largestElse([2, 2, 2, 4], 3),
+      largestElse([2, 2, 2, 4], 0),
+    ]).toEqual([2, 4]);
+  });
+
+  it("흑이 두면 단수가 되지만 흑의 선수가 아닌 곳은, 받지 않을 때의 손해와 그보다 큰 곳을 들어 까닭을 말한다", () => {
+    const p = set.find((x) =>
+      endgameSpots(x).some((s) => s.mine.stones > 0 && !s.blackSente),
+    ) as Endgame;
+    const spots = endgameSpots(p);
+    const s = spots.find((x) => x.mine.stones > 0 && !x.blackSente);
+    if (!s) throw new Error("없음");
+    const { board } = puzzleState(p);
+    const others = spots.filter((x) => x !== s);
+    const rest = Math.max(...others.map((x) => x.size));
+    const why = falseSente(board, s.spot, 1, rest);
+    expect(why?.why.kind).toBe("작은 위협");
+    if (!why) return;
+    const text = falseSenteText(s.label, why, others);
+    expect(text).toContain(`${s.label}에서 흑이`);
+    expect(text).toContain("이 판에서는 흑의 선수가 아니에요.");
+    expect(explainSolved(p, board, solutionOf(p), 1)).toContain(text);
+  });
 });
 
 describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
@@ -197,6 +296,7 @@ describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
       return {
         right: s.spot.includes(solutionOf(p)),
         sente: s.blackSente,
+        atari: s.mine.stones > 0,
         크기: s.size,
         "빈 점 수": s.spot.length,
         "이름 차례": i,
@@ -217,8 +317,8 @@ describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
   const all = set.map(looks);
   type Look = (typeof all)[number][number];
   const keys = Object.keys(all[0]?.[0] ?? {}).filter(
-    (k): k is Exclude<keyof Look, "right" | "sente"> =>
-      k !== "right" && k !== "sente",
+    (k): k is Exclude<keyof Look, "right" | "sente" | "atari"> =>
+      !["right", "sente", "atari"].includes(k),
   );
   /** 고른 곳이 여럿이면 하나를 찍을 때의 기대값 */
   const hits = (pick: (spots: Look[]) => Look[]) =>
@@ -263,19 +363,28 @@ describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
     expect(most / all.length).toBeLessThanOrEqual(2 / 3 + 1e-9);
   });
 
-  /**
-   * 기준을 지키지 못한 것(docs/map.json 할 일): 「가장 큰 곳부터, 크기가 같으면 흑의 선수」라는 틀린 차례로도 여섯이 모두 풀린다.
-   * 선수보다 큰 후수가 있는 판이 없어서다. 그런 판을 넣어 넷까지로 줄면 이 시험을 위와 같은 기준으로 바꾼다
-   */
-  const BIGGEST_THEN_SENTE = 6;
-  it("이름 붙은 예외: 「가장 큰 곳부터, 같으면 흑의 선수」는 아직 여섯을 모두 맞힌다", () => {
-    const rate = hits((spots) => {
-      const top = Math.max(...spots.map((s) => s.크기));
-      const big = spots.filter((s) => s.크기 === top);
-      const sente = big.filter((s) => s.sente);
-      return sente.length > 0 ? sente : big;
-    });
-    expect(rate).toBe(BIGGEST_THEN_SENTE);
+  const biggest = (spots: Look[]) => {
+    const top = Math.max(...spots.map((s) => s.크기));
+    return spots.filter((s) => s.크기 === top);
+  };
+  it.each([
+    [
+      "가장 큰 곳부터, 크기가 같으면 흑의 선수부터",
+      (spots: Look[]) => {
+        const big = biggest(spots);
+        const sente = big.filter((s) => s.sente);
+        return sente.length > 0 ? sente : big;
+      },
+    ],
+    [
+      "백 돌이 단수가 되는 곳부터, 없으면 가장 큰 곳부터",
+      (spots: Look[]) => {
+        const atari = spots.filter((s) => s.atari);
+        return atari.length > 0 ? atari : biggest(spots);
+      },
+    ],
+  ])("틀린 차례 「%s」로는 3분의 2를 넘게 맞히지 못한다", (_name, pick) => {
+    expect(hits(pick) / all.length).toBeLessThanOrEqual(2 / 3 + 1e-9);
   });
 });
 

@@ -21,11 +21,11 @@
 
 import { ENDGAME_COMPARE } from "./puzzles-endgame-compare";
 import { RACE_EYE_WALLS, RACE_EYES } from "./puzzles-eyes";
+import { ENDGAME_FOUR } from "./puzzles-four";
 import { ENDGAME_FOUR_REVERSE } from "./puzzles-four-reverse";
 import {
   CONNECT_DIES,
   DOUBLE_ATARIS,
-  ENDGAME_FOUR,
   FALSE_EYES,
   NARROWS,
   RACE_APPLIES,
@@ -2341,7 +2341,7 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
   endgameSet(
     "four",
     "네 곳 끝내기",
-    "끝내기가 네 곳 남았어요. 곳마다 몇 점짜리인지, 두면 상대가 꼭 받아야 하는지 세어 봐요. 양선수가 있으면 양선수부터, 그다음 내 선수, 그다음 큰 후수 차례로 둬요.",
+    "끝내기가 네 곳 남았어요. 곳마다 몇 점짜리인지, 두면 상대가 꼭 받아야 하는지 살펴봐요. 양선수가 있으면 양선수부터, 그다음 내 선수, 그다음 큰 후수 차례로 둬요.",
     ENDGAME_FOUR,
   ),
   endgameSet(
