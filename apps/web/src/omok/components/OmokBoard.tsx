@@ -21,7 +21,10 @@ import { pressedHere } from "@/lib/pressed-here";
 
 /** 판 가장자리 여백(칸 단위). 바깥 줄 위 돌이 잘리지 않게 */
 const PAD = 0.7;
-const VIEW = SIZE - 1 + PAD * 2;
+/** 좌표를 붙일 때 왼쪽·위에 더하는 여백. 바깥 줄 돌이 좌표를 가리지 않게 */
+const COORDS_ROOM = 0.16;
+/** 좌표를 붙일 때 오른쪽·아래에서 덜어 내는 여백(판이 거의 작아지지 않게). 해설 고리가 잘리지 않을 만큼만 */
+const COORDS_TRIM = 0.08;
 /** 화점 */
 const STARS = [
   [3, 3],
@@ -91,14 +94,17 @@ export function OmokBoard({
   const blackFill = `url(#${id}-black)`;
   const whiteFill = `url(#${id}-white)`;
   const [hover, setHover] = useState<number | null>(null);
+  /** 보이는 범위의 왼쪽·위 끝과 한 변 */
+  const from = coords ? -COORDS_ROOM : 0;
+  const view = SIZE - 1 + PAD * 2 - from - (coords ? COORDS_TRIM : 0);
 
   /** 화면 좌표 → 가장 가까운 교차점 */
   const pointAt = (clientX: number, clientY: number): number | null => {
     const rect = svg.current?.getBoundingClientRect();
     if (!rect) return null;
-    const unit = rect.width / VIEW;
-    const x = Math.round((clientX - rect.left) / unit - PAD);
-    const y = Math.round((clientY - rect.top) / unit - PAD);
+    const unit = rect.width / view;
+    const x = Math.round((clientX - rect.left) / unit + from - PAD);
+    const y = Math.round((clientY - rect.top) / unit + from - PAD);
     if (x < 0 || x >= SIZE || y < 0 || y >= SIZE) return null;
     return indexOf(x, y);
   };
@@ -164,7 +170,7 @@ export function OmokBoard({
   const picture = (
     <svg
       ref={svg}
-      viewBox={`0 0 ${VIEW} ${VIEW}`}
+      viewBox={`${from} ${from} ${view} ${view}`}
       // 겨눈 자리(화면 시험이 겨눔이 어디 있는지 본다)
       data-aim={aim !== null && canPlay ? aim : undefined}
       role="img"
@@ -221,7 +227,7 @@ export function OmokBoard({
         />
       ))}
 
-      {/* 좌표: 판을 줄이지 않게 바깥 여백(PAD) 안에 작게. 가장자리 돌이 조금 덮을 수 있다 */}
+      {/* 좌표: 바깥 줄 돌에 가리지 않게 판 끝에 붙여 작게 */}
       {coords && (
         <g
           fill={LINE}
@@ -235,10 +241,10 @@ export function OmokBoard({
         >
           {lines.map((p, i) => (
             <g key={`c${p}`}>
-              <text x={p} y={PAD * 0.4}>
+              <text x={p} y={from + 0.2}>
                 {String.fromCharCode(65 + i)}
               </text>
-              <text x={PAD * 0.4} y={p}>
+              <text x={from + 0.2} y={p}>
                 {SIZE - i}
               </text>
             </g>

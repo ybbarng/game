@@ -30,10 +30,9 @@ async function expectSwitchFlips(page: Page, name: string | RegExp) {
 const puzzleCount = (title: string) =>
   setSize(OMOK_PUZZLE_SETS, title, (s) => s.puzzles);
 
-/** 판 한 변 줄 수와 가장자리 여백(OmokBoard의 PAD) */
+/** 판 한 변 줄 수와, 그림에서 첫 줄이 놓이는 자리(OmokBoard의 PAD) */
 const SIZE = 15;
 const PAD = 0.7;
-const VIEW = SIZE - 1 + PAD * 2;
 
 const pointName = (x: number, y: number) =>
   `${String.fromCharCode(65 + x)}${SIZE - y}`;
@@ -51,11 +50,18 @@ const stones = (page: Page) => page.locator("[data-stone]");
 /** 판 위 교차점의 화면 좌표 */
 async function pointXY(page: Page, x: number, y: number) {
   const box = await board(page).boundingBox();
-  if (!box) throw new Error("판이 안 보인다");
-  const unit = box.width / VIEW;
+  const view = await board(page).getAttribute("viewBox");
+  if (!box || !view) throw new Error("판이 안 보인다");
+  // 좌표를 붙인 판은 왼쪽·위로 조금 더 보인다
+  const [left, top, width] = view.split(" ").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const unit = box.width / width;
   return {
-    x: box.x + (x + PAD) * unit,
-    y: box.y + (y + PAD) * unit,
+    x: box.x + (x + PAD - left) * unit,
+    y: box.y + (y + PAD - top) * unit,
   };
 }
 
