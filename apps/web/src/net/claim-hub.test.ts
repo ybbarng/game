@@ -178,6 +178,24 @@ describe("ClaimHub", () => {
     ]);
   });
 
+  it("발표 속 내 청구의 판 번호가 내가 보낸 것과 다르면 나는 방장을 짚는다", () => {
+    const { clock, g1, show, objections } = setup(undefined, (r) => ({
+      ...r,
+      entries: r.entries.map((e) => ({
+        // 판정은 바꾼 판에 맞게 적어 내용이 다른 것만 드러나는지 본다
+        claim: { ...e.claim, seen: 0 },
+        outcome: { status: "judged", verdict: "hit" },
+      })),
+    }));
+    show(1);
+    g1.claim({ button: targetOf(0) });
+    clock.advance(200);
+    expect(objections).toEqual([
+      "g1:0:방장 발표에 내가 보내지 않은 내 청구가 있어요.",
+      "g2:null:방장 발표 속 1번 자리 청구가 내가 직접 받은 것과 달라요.",
+    ]);
+  });
+
   it("방장 발표 속 청구 내용이 직접 받은 것과 다르면 이의(누구 탓인지는 가리지 못함)", () => {
     const { clock, g1, objections } = setup(undefined, (r) => ({
       ...r,

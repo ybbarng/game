@@ -359,6 +359,35 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     expect(t.objections.some((o) => o.startsWith("g2:"))).toBe(false);
   });
 
+  it("내 외침이 방장에게 늦게 닿아 여러 판 뒤에 발표돼도 내가 보낸 것으로 알아본다", async () => {
+    // g1의 외침만 방장에게 1.3초 걸려 닿는다. 그사이 판이 13번까지 간다
+    const t = setup({
+      delay: (from, to, n, message) =>
+        from === "g1" && (message as { kind?: unknown }).kind === "claim"
+          ? 1300
+          : BASE(from, to, n, message),
+    });
+    const heard: ClaimsResolved[] = [];
+    t.hubs.g1.onResolved((r) => heard.push(r));
+    warmUp(t.clock);
+    race(t, [{ id: "g1", rt: 300 }]);
+    // 판 1을 받기까지 60ms, 누르기 300ms, 누르고 있기 확인
+    t.clock.advance(60 + 300 + SEND);
+    for (let board = 2; board <= 13; board++) {
+      t.showAt(board);
+      t.clock.advance(100);
+    }
+    t.clock.advance(1000);
+    await until(() => t.resolved.length === 1);
+    // 발표는 시계를 감은 뒤(마이크로태스크)에 나가므로 손님에게 닿을 시간을 더 준다
+    t.clock.advance(500);
+    await until(() => heard.length === 1);
+    expect(heard[0]?.entries.map((e) => [e.claim.seat, e.outcome])).toEqual([
+      [1, { status: "ignored", reason: "stale" }],
+    ]);
+    expect(t.objections).toEqual([]);
+  });
+
   it("다시 이어진 뒤 놓친 묶음 뒤에서 기다리다 온 판에 외쳐도 정직한 방장을 짚지 않는다", async () => {
     const t = setup();
     warmUp(t.clock);
