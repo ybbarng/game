@@ -196,6 +196,7 @@ describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
         );
       return {
         right: s.spot.includes(solutionOf(p)),
+        sente: s.blackSente,
         크기: s.size,
         "빈 점 수": s.spot.length,
         "이름 차례": i,
@@ -216,7 +217,8 @@ describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
   const all = set.map(looks);
   type Look = (typeof all)[number][number];
   const keys = Object.keys(all[0]?.[0] ?? {}).filter(
-    (k): k is Exclude<keyof Look, "right"> => k !== "right",
+    (k): k is Exclude<keyof Look, "right" | "sente"> =>
+      k !== "right" && k !== "sente",
   );
   /** 고른 곳이 여럿이면 하나를 찍을 때의 기대값 */
   const hits = (pick: (spots: Look[]) => Look[]) =>
@@ -243,6 +245,38 @@ describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
       expect(rate / all.length).toBeLessThanOrEqual(2 / 3 + 1e-9);
     },
   );
+
+  it("네 곳의 크기만 보고는, 합·차이를 어떻게 셈하고 어떤 문턱을 써도 3분의 2를 넘게 맞히지 못한다", () => {
+    // 크기 넷이 이름 차례까지 같은 판끼리는 크기로 가를 수 없어, 그 가운데 가장 많은 정답 이름만큼만 맞는다
+    const answers = new Map<string, number[]>();
+    for (const spots of all) {
+      const sizes = spots.map((s) => s.크기).join("/");
+      const right = spots.findIndex((s) => s.right);
+      answers.set(sizes, [...(answers.get(sizes) ?? []), right]);
+    }
+    const most = [...answers.values()].reduce(
+      (n, xs) =>
+        n +
+        Math.max(...xs.map((x) => xs.filter((other) => other === x).length)),
+      0,
+    );
+    expect(most / all.length).toBeLessThanOrEqual(2 / 3 + 1e-9);
+  });
+
+  /**
+   * 기준을 지키지 못한 것(docs/map.json 할 일): 「가장 큰 곳부터, 크기가 같으면 흑의 선수」라는 틀린 차례로도 여섯이 모두 풀린다.
+   * 선수보다 큰 후수가 있는 판이 없어서다. 그런 판을 넣어 넷까지로 줄면 이 시험을 위와 같은 기준으로 바꾼다
+   */
+  const BIGGEST_THEN_SENTE = 6;
+  it("이름 붙은 예외: 「가장 큰 곳부터, 같으면 흑의 선수」는 아직 여섯을 모두 맞힌다", () => {
+    const rate = hits((spots) => {
+      const top = Math.max(...spots.map((s) => s.크기));
+      const big = spots.filter((s) => s.크기 === top);
+      const sente = big.filter((s) => s.sente);
+      return sente.length > 0 ? sente : big;
+    });
+    expect(rate).toBe(BIGGEST_THEN_SENTE);
+  });
 });
 
 describe("네 곳 끝내기: 화면 판정", () => {
