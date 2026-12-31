@@ -26,6 +26,11 @@ const RETIRED: readonly string[] = [
   "baduk endgame-compare-4",
   "baduk endgame-compare-5",
   "baduk endgame-compare-6",
+  "baduk endgame-four-1",
+  "baduk endgame-four-2",
+  "baduk endgame-four-4",
+  "baduk endgame-four-5",
+  "baduk endgame-four-6",
 ];
 
 /** 수 배우기 기록을 만드는 파일들(`createStudyProgress("omok-study")`) */
