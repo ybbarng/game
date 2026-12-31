@@ -11,7 +11,7 @@
  * - 한글 뒤 빼기 기호 앞(「공약 / −최소」, 2026-12-23): `minusRanges`.
  * - 기호와 한글 사이(「✓ / 예요」·「▶ / 로」, 2026-12-23): `symbolRanges`.
  * 아홉을 합친 것이 `glueRanges`이고, 묶음은 「몇 %일까요?」·「12,500 K」 꼴과 셈식, 띄어 쓴 공약 「♥ 8은」만 빼고 모두 한 낱말(빈칸 사이) 안이며,
- * 어느 것이나 보이는 글자 `GLUE_MAX_CHARS`까지다.
+ * 어느 것이나 보이는 글자 `GLUE_MAX_CHARS`까지다(셈식만 글자 수 대신 폭으로 센다).
  * 글은 그대로 두고 그리는 쪽(`RichText`·`KeepJosa`·큐브 `MoveText`)이 이 자리를 묶음으로 감싼다. 글자를 더 넣지 않으므로
  * (폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
  */
@@ -237,16 +237,35 @@ export function symbolRanges(text: string): [number, number][] {
 }
 
 const OPERATOR = /^[÷×+−=]$/;
-const OPERAND = /^\(*\d/;
+/** 셈식의 숫자. 은하의 별빛 「✦520」과 어림한 값 「약 2.7개예요.」도 숫자로 본다(「약」은 뒤 숫자와 한 낱말로 센다) */
+const OPERAND = /^(약 )?\(*✦?\d/;
+const FORMULA_WORD = /약 (?=✦?\d)\S+|\S+/g;
+
+/**
+ * 셈식의 [시작, 끝)이 상한 안인가. 상한 12자는 한글 폭(240px)으로 정한 것인데 셈식은 숫자·기호·빈칸이 많아 훨씬 좁아, 폭을 한글
+ * 글자 수로 어림해 견준다. 맥 글꼴로 재면 숫자와 기호는 한글의 0.70배(굵은 글씨 0.75배), 빈칸은 0.24배다
+ */
+const formulaFits = (text: string, from: number, to: number) =>
+  [...text.slice(from, to)].reduce(
+    (n, c) => n + (/[가-힣✦]/.test(c) ? 1 : SPACE.test(c) ? 0.25 : 0.7),
+    0,
+  ) <= GLUE_MAX_CHARS;
+
+/** 낱말에서 열린 채 남는 소괄호 수(닫는 것이 더 많으면 음수) */
+const openBrackets = (word: string) =>
+  word.split("(").length - word.split(")").length;
 
 /**
  * 숫자 셈식(「8 ÷ 15,」·「53 − 10 = 43장이고」)을 묶을 자리 [시작, 끝)들(2026-12-23 마이티 프렌드 단원 「8 / ÷ 15」).
- * 숫자로 시작하는 낱말 사이에 셈 기호가 홀로 선 것만 셈식으로 본다(「1 ÷ 묶음 크기」는 아니다). 셈식이 `GLUE_MAX_CHARS`자를
- * 넘으면 기호 앞에서만 나눈다: 앞에서부터 「기호 숫자」를 상한까지 이어 붙이고, 넘치면 새 묶음을 시작한다(「53 − 10」과
- * 「= 43장이고」). 그래서 기호가 줄 끝에 남지 않는다. 「기호 숫자」 하나가 상한을 넘으면 묶지 않는다
+ * 숫자로 시작하는 낱말 사이에 셈 기호가 홀로 선 것만 셈식으로 본다(「1 ÷ 묶음 크기」는 아니다). 셈식의 폭이 한글
+ * `GLUE_MAX_CHARS`자를 넘으면 괄호 밖의 기호 앞에서만 나눈다: 앞에서부터 상한까지 이어 붙이고, 넘치면 새 묶음을 시작한다
+ * (「(16 − 13) × 2」와 「+ (20 − 16)」). 그래서 기호가 줄 끝에 남지 않는다. 괄호까지 든 조각이 상한을 넘을 때만
+ * 그 괄호 안의 기호 앞에서도 나눈다(「(3×3 + 2×2 + 1×1」과 「+ 1×1 + 2×2) ÷ 9」). 앞 빈칸이 줄바꿈 없는
+ * 빈칸(U+00A0)인 기호 앞은 줄이 바뀌지 않으니 나누는 자리로 쓰지 않는다. 「기호 숫자」 하나가 상한을 넘으면 묶지 않는다.
+ * 예전에는 글자 수로 세어 「6 + 6 / = 12점이에요.」로 갈렸다(2026-12-31)
  */
 export function formulaRanges(text: string): [number, number][] {
-  const words = [...text.matchAll(/\S+/g)].map((m) => ({
+  const words = [...text.matchAll(FORMULA_WORD)].map((m) => ({
     text: m[0],
     start: m.index,
     end: m.index + m[0].length,
@@ -257,26 +276,44 @@ export function formulaRanges(text: string): [number, number][] {
     const first = words[i];
     i++;
     if (!first || !OPERAND.test(first.text)) continue;
-    let from = first.start;
-    let to = first.end;
-    let joined = false;
-    const close = () => {
-      if (joined && to - from <= GLUE_MAX_CHARS) out.push([from, to]);
-    };
+    // 앞 빈칸이 보통 빈칸인 기호마다 자른 토막들. 괄호 안의 토막은 앞 토막과 한 조각이다
+    let bit = { from: first.start, to: first.end, signs: 0 };
+    const pieces = [[bit]];
+    let depth = openBrackets(first.text);
     for (;;) {
       const sign = words[i];
       const next = words[i + 1];
       if (!sign || !next) break;
       if (!OPERATOR.test(sign.text) || !OPERAND.test(next.text)) break;
-      if (next.end - from > GLUE_MAX_CHARS) {
-        close();
-        from = sign.start;
+      if (text[sign.start - 1] !== "\xa0") {
+        bit = { from: sign.start, to: next.end, signs: 0 };
+        if (depth <= 0) pieces.push([bit]);
+        else pieces[pieces.length - 1]?.push(bit);
       }
-      to = next.end;
-      joined = true;
+      bit.to = next.end;
+      bit.signs++;
+      depth += openBrackets(next.text);
       i += 2;
     }
-    close();
+    const whole = (bits: (typeof bit)[]) => ({
+      from: (bits[0] as typeof bit).from,
+      to: (bits[bits.length - 1] as typeof bit).to,
+      signs: bits.reduce((s, b) => s + b.signs, 0),
+    });
+    const runs: (typeof bit)[] = [];
+    for (const p of pieces.flatMap((bits) => {
+      const one = whole(bits);
+      return formulaFits(text, one.from, one.to) ? [one] : bits;
+    })) {
+      const run = runs[runs.length - 1];
+      if (run && formulaFits(text, run.from, p.to)) {
+        run.to = p.to;
+        run.signs += p.signs;
+      } else runs.push({ ...p });
+    }
+    for (const r of runs)
+      if (r.signs > 0 && formulaFits(text, r.from, r.to))
+        out.push([r.from, r.to]);
   }
   return out;
 }
