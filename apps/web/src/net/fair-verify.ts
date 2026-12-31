@@ -55,6 +55,7 @@ export interface FairReplayGame {
   viewOf(state: unknown, seat: number): unknown;
   /** 화면에서 누른 때에 따라 달라지는 칸만 같은 값으로 맞춘다(`HwatuFairSpec.untimed`) */
   untimedView?(view: unknown): unknown;
+  untimedAction?(action: unknown): unknown;
   realAction(action: unknown, cards: ReadonlyMap<number, unknown>): unknown;
   annotate?(view: unknown, action: unknown): unknown;
   /**
@@ -129,6 +130,10 @@ export const SENT_MISMATCH = "기록 속 내 행동이 내가 보낸 것과 달�
 /** 다시 이어진 방장이 이미 본 자리에서 전과 다른 화면을 보냈는데, 끝난 기록으로 가릴 수 없다 */
 export const SCREENS_DIFFER =
   "방장과 다시 이어진 뒤의 화면이 앞서 본 화면과 달라, 이 게임을 확인하지 못했어요.";
+
+/** 다시 이어진 방장이 같은 걸음을 누른 때만 전과 다르게 말했다. 화면은 모두 앞서 본 것과 같다 */
+export const TIMES_DIFFER =
+  "방장과 다시 이어진 뒤에 응답한 시간이 전과 다르게 와서, 이 게임을 확인하지 못했어요.";
 
 /** 돌아온 방장에게 같은 차례에 전과 다르게 골랐다. 앞서 고른 것이 방장에게 닿았는지는 가릴 수 없다 */
 export const CHOSE_AGAIN =
@@ -537,7 +542,10 @@ export async function verifyFairLog(
       deckUndoneBy(checked.index, {
         decks: input.released?.decks ?? [],
         log,
-        realAction: (action) => game.realAction(action, new Map()),
+        realAction: (action) => {
+          const real = game.realAction(action, new Map());
+          return game.untimedAction?.(real) ?? real;
+        },
       });
     return {
       ok: false,
@@ -742,7 +750,9 @@ export async function verifyFairLog(
     if (back >= 0) return back;
     if (i >= lastLink) return null;
     const mine = plain(view);
-    const at = replayed.findIndex((r, n) => n >= cursor && plain(r) === mine);
+    // 이어진 뒤 처음 적은 화면은 앞에서 찾는다. 방장이 다시 돌아왔으면 그 화면도 이어지기 전에 받은 것이다
+    const from = input.links?.includes(i) ? 0 : cursor;
+    const at = replayed.findIndex((r, n) => n >= from && plain(r) === mine);
     return at < 0 ? null : at;
   };
   /** 다시 계산한 화면 뒤의 진행에 들어섰다 */

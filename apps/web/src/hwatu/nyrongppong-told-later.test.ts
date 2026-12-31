@@ -2,7 +2,7 @@
 /** 화면은 모두 앞서 본 것과 같지만, 돌아온 방장이 창이 닫힌 때를 다르게 말한 게임의 끝 */
 import { expect, it } from "vitest";
 
-import { SCREENS_DIFFER } from "@/net/fair-verify";
+import { TIMES_DIFFER } from "@/net/fair-verify";
 
 import { closedThenBack } from "./nyrongppong-pressed-later-fixture";
 
@@ -31,6 +31,6 @@ it("받은 화면이 모두 같아도 확인하지 못한 게임이다", async (
   expect(end).toEqual({
     spent: [1000, 2301],
     incidents: [],
-    audits: [{ ok: true, unchecked: SCREENS_DIFFER }],
+    audits: [{ ok: true, unchecked: TIMES_DIFFER }],
   });
 });

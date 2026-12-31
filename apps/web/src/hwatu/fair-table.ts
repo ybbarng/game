@@ -103,7 +103,11 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
         ...(spec.untimed
-          ? { untimedView: (view) => spec.untimed?.view(view as View) ?? view }
+          ? {
+              untimedView: (view) => spec.untimed?.view(view as View) ?? view,
+              untimedAction: (action) =>
+                spec.untimed?.action(action as Action) ?? action,
+            }
           : {}),
         ...(spec.revealBeforeEnd ? { ending } : {}),
         ...(STANDING_KEYS[kit.id]
