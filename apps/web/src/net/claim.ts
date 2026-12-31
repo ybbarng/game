@@ -114,6 +114,9 @@ export const CLAIM_RULES: ClaimRules = {
 /** 한 묶음의 최대 청구 수(받은 발표를 검사할 때 상한) */
 export const CLAIM_BATCH_MAX = 64;
 
+/** 참가자 화면 글: 발표의 반응 시간이 내가 잰 때와 맞지 않는다. 누구 탓인지는 가리지 못한다 */
+export const SHOUT_TIME_UNSURE = "외침의 반응 시간을 확인하지 못했어요.";
+
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**

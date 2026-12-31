@@ -1,7 +1,7 @@
 import { ManualClock } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
-import { CLAIM_RULES, type ClaimsResolved } from "./claim";
+import { CLAIM_RULES, type ClaimsResolved, SHOUT_TIME_UNSURE } from "./claim";
 import { buttonClaims, buttonKit, targetOf } from "./claim-fixture";
 import { ANNOUNCE_DUE_MS } from "./claim-hub";
 import { GuestRoom } from "./guest-room";
@@ -24,8 +24,6 @@ const raceKit: typeof buttonKit = {
     race: { isOwner: () => false, floorMs: FLOOR, tieMs: 10, sendDelayMs: 0 },
   },
 };
-
-const INFLATED = "방장이 내 반응 시간을 늘려 발표했어요.";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -310,7 +308,7 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     await t.sees(1);
 
     await t.shout(1, 250);
-    expect(t.troubles).toEqual([INFLATED]);
+    expect(t.troubles).toEqual([SHOUT_TIME_UNSURE]);
   });
 
   it("끊긴 것을 모르는 정직한 방장이 지금 화면 없이 맞아 줘도, 앞 판과 다음 판의 외침에서 짚지 않는다", async () => {
@@ -366,10 +364,10 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     t.clock.advance(1_000);
     t.net.reconnect("a");
     await t.sees(1);
-    inflate.ms = 400;
+    inflate.ms = 1_000;
 
     await t.shout(1, 250);
-    expect(t.troubles).toEqual([INFLATED]);
+    expect(t.troubles).toEqual([SHOUT_TIME_UNSURE]);
   });
 
   it("고친 방장이 핑 답의 판 번호를 줄여 말해도 끊긴 만큼만 봐준다", async () => {
@@ -387,7 +385,7 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     inflate.ms = 5_000;
 
     await t.shout(2, 250);
-    expect(t.troubles).toEqual([INFLATED]);
+    expect(t.troubles).toEqual([SHOUT_TIME_UNSURE]);
   });
 
   it("고친 방장이 끊긴 시간보다 더 늘리면 짚는다", async () => {
@@ -402,10 +400,10 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     t.clock.advance(3_000);
     t.net.reconnect("a");
     await t.sees(2);
-    inflate.ms = 400;
+    inflate.ms = 1_000;
 
     await t.shout(2, 250);
-    expect(t.troubles).toEqual([INFLATED]);
+    expect(t.troubles).toEqual([SHOUT_TIME_UNSURE]);
   });
 
   it("고친 방장이 재접속을 핑계로 그다음 판까지 늘리면 짚는다", async () => {
@@ -417,12 +415,12 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     t.clock.advance(3_000);
     t.net.reconnect("a");
     await t.sees(1);
-    t.clock.advance(1_000);
+    await t.pass(1_000);
     t.next();
     await t.sees(2);
-    inflate.ms = 400;
+    inflate.ms = 1_000;
 
     await t.shout(2, 250);
-    expect(t.troubles).toEqual([INFLATED]);
+    expect(t.troubles).toEqual([SHOUT_TIME_UNSURE]);
   });
 });
