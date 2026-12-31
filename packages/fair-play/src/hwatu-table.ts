@@ -598,14 +598,19 @@ export class HwatuCoordinator<
       return;
     }
     ctx.deckNext += 1;
-    ctx.requests.push({ slot, to, ...(by ? { by } : {}) });
+    const step = by && (this.toldAgain.get(deckKey(deal, slot)) ?? by);
+    ctx.requests.push({ slot, to, ...(step ? { by: step } : {}) });
     this.device.assign(deal, new Map([[slot, to]]));
     this.updateBusy();
     this.keyWait.check();
   }
 
-  /** 새로 이어진 방장이 이미 연 자리를 같은 걸음에 쓴다고 다시 말했다. 누른 때는 그 말의 것으로 둔다 */
+  /** 새로 이어진 방장이 다시 말한 걸음. 앞서 들은 요청을 아직 처리하지 못했으면 처리할 때 쓴다 */
+  private readonly toldAgain = new Map<string, StepPromise>();
+
+  /** 새로 이어진 방장이 이미 말한 자리를 같은 걸음에 쓴다고 다시 말했다. 누른 때는 그 말의 것으로 둔다 */
   retold(deal: number, slot: number, by: StepPromise): void {
+    this.toldAgain.set(deckKey(deal, slot), by);
     const ctx = this.byDeal.get(deal);
     const request = ctx?.requests.find((r) => r.slot === slot);
     if (request?.by) request.by = by;
