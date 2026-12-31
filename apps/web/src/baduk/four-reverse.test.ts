@@ -13,13 +13,12 @@ import { describe, expect, it } from "vitest";
 
 import { bestSpots, firstValues, REVERSE_AS_GOTE } from "./endgame-count";
 import { rightSpotWrong } from "./endgame-wrong";
+import { FOUR_REVERSE, fourReverseKey } from "./four-reverse-check-suite";
+import CHECKED from "./four-reverse-checked.json";
 import {
-  FOUR_REVERSE,
-  fourReverseKey,
   fourReverseSourceCount,
   fourReverseSourceHash,
-} from "./four-reverse-check-suite";
-import CHECKED from "./four-reverse-checked.json";
+} from "./four-reverse-checked-suite";
 import { shapeKey } from "./puzzle-shape";
 import {
   judgeMove,
@@ -43,7 +42,8 @@ const all = FOUR_REVERSE.map((p) => {
 
 describe("네 곳의 역끝내기: 기록", () => {
   it("기록이 지금 판과 지금 엔진으로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
-    expect(fourReverseSourceCount()).toBe(5);
+    // 엔진 넷, 패 찾기, 확인 기준. 빠지면 그 계산을 잘못 바꿔도 옛 기록이 통과한다
+    expect(fourReverseSourceCount()).toBe(6);
     expect(CHECKED.source).toBe(fourReverseSourceHash());
     expect(CHECKED.puzzles.map((r) => r.key)).toEqual(
       FOUR_REVERSE.map(fourReverseKey),
@@ -329,11 +329,15 @@ describe("네 곳의 역끝내기: 화면 판정과 해설", () => {
         go(board, first, 0);
         return [...out];
       };
-      const line = explainSolved(p, board, solutionOf(p), 1)[0] ?? "";
-      const [, color, stones, fate, size] =
-        /흑이 먼저 두면 ([흑백]) ([A-J\d·]+) \S+ 점[을이] (잡고|살고),.*점수 차가 (\d+)점 달라요/.exec(
+      const line = explainSolved(p, board, solutionOf(p), 1)[1] ?? "";
+      const [, turned, size, color, stones, fate] =
+        /가장 큰 후수 [A-D]는 ([A-J\d·]+) \S+ 자리라 (\d+)점이에요\. 흑이 먼저 두면 ([흑백]) ([A-J\d·]+) \S+ 점[을이] (잡고|살고),/.exec(
           line,
         ) ?? [];
+      // 주인이 바뀌는 자리는 하나가 2점이고, 걸린 돌은 모두 그 자리에 든다
+      const places = (turned ?? "").split("·");
+      expect(places.length * 2).toBe(Number(size));
+      expect(places).toEqual(expect.arrayContaining((stones ?? "").split("·")));
       expect(fate).toBe(color === "백" ? "잡고" : "살고");
       const said = (stones ?? "")
         .split("·")
@@ -358,13 +362,13 @@ describe("네 곳의 역끝내기: 화면 판정과 해설", () => {
     (_id, p) => {
       const { board } = puzzleState(p);
       const lines = explainSolved(p, board, solutionOf(p), 1);
-      expect(lines).toHaveLength(5);
+      expect(lines).toHaveLength(6);
       const { spots, best, rev, revSum, bigSum } = fourReverseStory(p);
       const total = spots.reduce((n, s) => n + s.size, 0);
       // 셈 값은 흑이 먼저 둔 곳의 합에서 백이 먼저 둔 곳의 합을 뺀 것이다
       const sums = firstValues(spots).map((v) => (total + v) / 2);
       const said = [
-        ...(lines[4] ?? "").matchAll(/([A-D·]+)부터 두면 합이 (\d+)점/g),
+        ...(lines[5] ?? "").matchAll(/([A-D·]+)부터 두면 합이 (\d+)점/g),
       ].flatMap((m) =>
         (m[1] as string).split("·").map((label) => [label, Number(m[2])]),
       );
