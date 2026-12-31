@@ -82,13 +82,17 @@ describe("표시된 곳 밖에 둔 끝내기의 안내", () => {
       const at = now.board.findIndex(
         (c, i) => c === 0 && !spots.flat().includes(i),
       );
-      expect(endgameWrong(p, at, now.board), p.id).toEqual({
-        text: `${open.join("·")} 밖에 뒀어요.`,
-        hint:
-          open.length === 1
-            ? `${open[0]}에 둬요.`
-            : `${open.join("·")} 가운데 한 곳에 둬요.`,
-      });
+      expect(endgameWrong(p, at, now.board), p.id).toEqual(
+        open.length === 1
+          ? {
+              text: `${open[0]}가 아닌 곳에 뒀어요.`,
+              hint: `${open[0]}에 둬요.`,
+            }
+          : {
+              text: `${open.join("·")} 밖에 뒀어요.`,
+              hint: `${open.join("·")} 가운데 한 곳에 둬요.`,
+            },
+      );
       left.add(open.length);
     }
     // 선수·역끝내기는 한 곳, 양선수는 두 곳이 남는다

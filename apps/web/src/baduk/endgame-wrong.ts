@@ -1,5 +1,5 @@
 import type { Board } from "@game/baduk-engine";
-import { obj, ra } from "@/lib/josa";
+import { obj, ra, subj } from "@/lib/josa";
 import type { BadukPuzzle } from "./puzzles";
 import { puzzleState, solutionOf, spotMoveOf, spotsOf } from "./study";
 import { compareSums, SPOT_LABELS } from "./study-explain";
@@ -39,13 +39,13 @@ export function endgameWrong(
   if (!spotsOf(puzzle).flat().includes(move)) {
     const left = labelsLeft(puzzle, board).map((s) => s.label);
     const names = left.join("·");
-    return {
-      text: `${names} 밖에 뒀어요.`,
-      hint:
-        left.length === 1
-          ? `${names}에 둬요.`
-          : `${names} 가운데 한 곳에 둬요.`,
-    };
+    // 하나 남은 곳을 「A 밖에 뒀어요」라고 하면 A에만 뒀다고 읽힌다
+    return left.length === 1
+      ? { text: `${subj(names)} 아닌 곳에 뒀어요.`, hint: `${names}에 둬요.` }
+      : {
+          text: `${names} 밖에 뒀어요.`,
+          hint: `${names} 가운데 한 곳에 둬요.`,
+        };
   }
   const right = rightSpotWrong(puzzle, move);
   if (puzzle.mode !== "compare") return right;
