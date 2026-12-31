@@ -2,6 +2,7 @@ import { UNDONE_DIFFERS } from "@game/fair-play";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useChat } from "./chat";
+import { SHOUT_TIME_UNSURE } from "./claim";
 import { lateKeysText, reportIncident, useFairBar } from "./fair-bar";
 
 it("다른 참가자가 알린 부정의 까닭은 그 사람의 말로 읽히게 낫표로 묶는다", () => {
@@ -18,6 +19,25 @@ it("다른 참가자가 알린 부정의 까닭은 그 사람의 말로 읽히�
   expect(useChat.getState().messages.at(-1)?.text).toBe(
     "지호의 알림 — 민준: 「방장이 내가 하지 않은 행동으로 판이 끝난다고 했어요.」 (내 기기 확인과 따로 봐요)",
   );
+});
+
+it("외침의 반응 시간을 확인하지 못한 것은 창을 띄우지 않고 채팅에만 남긴다", () => {
+  useFairBar.getState().reset();
+  reportIncident(
+    {
+      reporter: 1,
+      seat: null,
+      reason: SHOUT_TIME_UNSURE,
+      own: true,
+      halted: false,
+    },
+    ["민준", "지호"],
+  );
+  expect(useChat.getState().messages.at(-1)).toMatchObject({
+    name: "검증",
+    text: "외침의 반응 시간을 확인하지 못했어요.",
+  });
+  expect(useFairBar.getState().incident).toBeNull();
 });
 
 it.each([

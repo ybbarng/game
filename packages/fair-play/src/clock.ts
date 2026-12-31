@@ -1,5 +1,6 @@
 declare function setTimeout(callback: () => void, ms: number): unknown;
 declare function clearTimeout(id: unknown): void;
+declare const performance: { now(): number };
 
 /**
  * 제한 시간을 재는 시계. 제품은 진짜 시계(`realClock`)를 쓴다.
@@ -9,6 +10,11 @@ declare function clearTimeout(id: unknown): void;
 export interface Clock {
   /** 지금 시각(ms) */
   now(): number;
+  /**
+   * 사람이나 기기가 날짜 시계를 고쳐도 뛰지 않는 시계(ms). 0인 때는 정해져 있지 않아 두 값의 차이만 쓴다. 기기가 잠든
+   * 동안 멈출 수 있다. 없으면 `now`를 쓴다
+   */
+  steady?(): number;
   /** `ms` 뒤에 `fn`을 부른다. 끄는 함수를 돌려준다 */
   after(ms: number, fn: () => void): () => void;
 }
@@ -50,6 +56,7 @@ export function outOfTurn(
 
 export const realClock: Clock = {
   now: () => Date.now(),
+  steady: () => performance.now(),
   after(ms, fn) {
     const id = setTimeout(fn, ms);
     return () => clearTimeout(id);

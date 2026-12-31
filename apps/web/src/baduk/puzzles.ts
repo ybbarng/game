@@ -21,11 +21,11 @@
 
 import { ENDGAME_COMPARE } from "./puzzles-endgame-compare";
 import { RACE_EYE_WALLS, RACE_EYES } from "./puzzles-eyes";
+import { ENDGAME_FOUR } from "./puzzles-four";
 import { ENDGAME_FOUR_REVERSE } from "./puzzles-four-reverse";
 import {
   CONNECT_DIES,
   DOUBLE_ATARIS,
-  ENDGAME_FOUR,
   FALSE_EYES,
   NARROWS,
   RACE_APPLIES,
@@ -158,6 +158,8 @@ export type BadukPuzzle = {
       mode: EndgameMode;
       spots: readonly (readonly string[])[];
       line?: readonly string[];
+      /** 네 곳 끝내기: 곳마다, 거기부터 두면 정답보다 몇 점 손해인지(정답인 곳은 0). 읽은 기록 endgame-checked.json과 같다 */
+      losses?: readonly number[];
     }
   | {
       kind: "life";
@@ -221,6 +223,8 @@ type RawEndgame = {
   solution: string;
   /** 끝까지 가장 좋게 둔 수순(「역끝내기냐 큰 후수냐」만) */
   line?: string[];
+  /** 곳마다 거기부터 둘 때의 손해(「네 곳 끝내기」만) */
+  losses?: number[];
 };
 type RawKoFight = {
   black: string[];
@@ -2341,7 +2345,7 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
   endgameSet(
     "four",
     "네 곳 끝내기",
-    "끝내기가 네 곳 남았어요. 곳마다 몇 점짜리인지, 두면 상대가 꼭 받아야 하는지 세어 봐요. 양선수가 있으면 양선수부터, 그다음 내 선수, 그다음 큰 후수 차례로 둬요.",
+    "끝내기가 네 곳 남았어요. 곳마다 몇 점짜리인지, 두면 상대가 꼭 받아야 하는지 살펴봐요. 양선수가 있으면 양선수부터, 그다음 내 선수, 그다음 큰 후수 차례로 둬요.",
     ENDGAME_FOUR,
   ),
   endgameSet(

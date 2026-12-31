@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { KitClaims } from "@/game/kit";
 import type { ClaimMessage, ClaimsResolved } from "./claim";
-import { ClaimHub, RACE_PING_MS } from "./claim-hub";
+import { ClaimHub, HOST_PING_MS, RACE_PING_MS } from "./claim-hub";
 import {
   allowedRt,
   MAX_LATENCY_CREDIT_MS,
@@ -62,10 +62,24 @@ function setup(
     tamper?: (r: ClaimsResolved) => ClaimsResolved;
     /** 이 기기는 핑 답만 늦춘다(망이 느린 척) */
     slowPong?: { id: Id; ms: number };
+    /** 방장이 핑 답에 판 번호를 싣지 않는다. 시험 도중에 바꿀 수 있다 */
+    noBoard?: boolean;
+    /** 메시지가 보낸 차례와 상관없이 제 지연대로 닿는다 */
+    unordered?: boolean;
   } = {},
 ) {
   const clock = new ManualClock();
-  const net = new DelayedNetwork(clock, options.delay ?? BASE);
+  /** 기기 시계가 실제 시간에서 벌어진 만큼(ms). 시험 도중에 바꾼다 */
+  const skew: Record<Id, { date: number; steady: number }> = {
+    host: { date: 0, steady: 0 },
+    g1: { date: 0, steady: 0 },
+    g2: { date: 0, steady: 0 },
+  };
+  const net = new DelayedNetwork(
+    clock,
+    options.delay ?? BASE,
+    !options.unordered,
+  );
   const objections: string[] = [];
   const resolved: ClaimsResolved[] = [];
   const hub = (id: Id) => {
@@ -95,17 +109,32 @@ function setup(
         },
       };
     }
+    if (id === "host" && options.noBoard !== undefined)
+      transport = {
+        ...raw,
+        send: (m, to) => {
+          const { at, ...rest } = m as { kind?: unknown; at?: unknown };
+          const cut = options.noBoard && rest.kind === "claim-pong";
+          raw.send(cut ? rest : m, to);
+        },
+      };
     let n = 0;
     return new ClaimHub<number>({
       transport,
       game: "race",
       spec,
       role: id === "host" ? "host" : "guest",
-      clock,
+      clock: {
+        now: () => clock.now() + skew[id].date,
+        steady: () => clock.now() + skew[id].steady,
+        after: (ms, fn) => clock.after(ms, fn),
+      },
       mySeat: () => seats[id] ?? null,
       seatOfPeer: (peer) => seats[peer] ?? null,
       gameNo: () => games[id],
       object: (seat, reason) => objections.push(`${id}:${seat}:${reason}`),
+      unsure: () => objections.push(`${id}:반응 시간을 확인하지 못함`),
+      hostPeer: () => (id === "host" ? null : "host"),
       newId: () => `${id}x${n++}`,
     });
   };
@@ -137,6 +166,7 @@ function setup(
   };
   const out = {
     clock,
+    skew,
     net,
     hubs,
     objections,
@@ -162,6 +192,10 @@ async function until(cond: () => boolean): Promise<void> {
     }),
   ).toBe(true);
 }
+
+const kindOf = (message: unknown) => (message as { kind?: unknown }).kind;
+const isOrdered = (message: unknown) =>
+  (message as { ordered?: unknown }).ordered === true;
 
 /** 핑을 몇 번 돌려 왕복을 잰다 */
 function warmUp(clock: ManualClock) {
@@ -347,33 +381,36 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     );
   });
 
-  it("방장이 자기 반응 시간을 줄여 발표하면 참가자가 이의를 낸다", async () => {
-    const t = setup({
-      tamper: (r) => ({
-        ...r,
-        ...(r.race
-          ? {
-              race: {
-                rt: r.race.rt.map((rt, i) =>
-                  r.entries[i]?.claim.seat === 0 ? 100 : rt,
-                ),
-              },
-            }
-          : {}),
-      }),
-    });
+  it("방장이 실제보다 빠르다고 적은 외침은 참가자가 반응 시간을 확인하지 못했다고 남긴다", async () => {
+    const t = setup();
     warmUp(t.clock);
-    race(t, [{ id: "host", rt: 600 }]);
-    t.clock.advance(1500);
+    race(t, [{ id: "host", rt: 1_300, report: 300 }]);
+    t.clock.advance(2_000);
     await until(() => t.resolved.length === 1);
     // 발표는 시계를 감은 뒤(마이크로태스크)에 나가므로 손님에게 닿을 시간을 더 준다
     t.clock.advance(500);
-    await until(() =>
-      t.objections.includes("g1:0:방장이 자기 반응 시간을 줄여 발표했어요."),
-    );
+    expect(t.objections.sort()).toEqual([
+      "g1:반응 시간을 확인하지 못함",
+      "g2:반응 시간을 확인하지 못함",
+    ]);
   });
 
-  it("방장이 내 반응 시간을 부풀려 발표하면 내가 이의를 낸다", async () => {
+  it("같은 게임에서 또 확인하지 못해도 한 번만 남긴다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    for (const board of [1, 2]) {
+      t.showAt(board);
+      t.pressAt("host", board, 1_300, 300);
+      t.clock.advance(2_000);
+      await until(() => t.resolved.length === board);
+      t.clock.advance(500);
+    }
+    expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([
+      "g1:반응 시간을 확인하지 못함",
+    ]);
+  });
+
+  it("방장이 내 반응 시간을 늘려 적은 발표는 나만 확인하지 못했다고 남긴다", async () => {
     const t = setup({
       tamper: (r) => ({
         ...r,
@@ -381,7 +418,7 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
           ? {
               race: {
                 rt: r.race.rt.map((rt, i) =>
-                  r.entries[i]?.claim.seat === 1 ? rt + 400 : rt,
+                  r.entries[i]?.claim.seat === 1 ? rt + 1_000 : rt,
                 ),
               },
             }
@@ -394,10 +431,7 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     await until(() => t.resolved.length === 1);
     // 발표는 시계를 감은 뒤(마이크로태스크)에 나가므로 손님에게 닿을 시간을 더 준다
     t.clock.advance(500);
-    await until(() =>
-      t.objections.includes("g1:0:방장이 내 반응 시간을 늘려 발표했어요."),
-    );
-    expect(t.objections.some((o) => o.startsWith("g2:"))).toBe(false);
+    expect(t.objections).toEqual(["g1:반응 시간을 확인하지 못함"]);
   });
 
   it("내 외침이 방장에게 늦게 닿아 여러 판 뒤에 발표돼도 내가 보낸 것으로 알아본다", async () => {
@@ -490,6 +524,174 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     expect(t.objections).toEqual([]);
   });
 
+  it.each([
+    ["날짜 시계가 1초 앞으로 가도", { date: 1_000, steady: 0 }],
+    ["날짜 시계가 1초 뒤로 가도", { date: -1_000, steady: 0 }],
+    ["잠들어 고른 시계가 1초 멈춰도", { date: 0, steady: -1_000 }],
+  ])("내 기기의 %s 방장의 반응 시간을 그대로 확인한다", async (_name, skew) => {
+    const t = setup();
+    warmUp(t.clock);
+    const { host, g1, g2 } = t.hubs;
+    // g1은 판을 1.5초 늦게 받고, 그사이 시계가 벌어진다
+    host.observe(1);
+    g2.observe(1);
+    t.clock.advance(1_000);
+    t.skew.g1 = skew;
+    t.clock.advance(500);
+    g1.observe(1);
+
+    expect(await g1Shouts(t, 1)).toBeGreaterThan(1_500);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("내 기기의 날짜 시계가 1초 앞으로 가도 방장 외침의 반응 시간을 그대로 확인한다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    race(t, [{ id: "host", rt: 1_300 }]);
+    t.clock.advance(700);
+    t.skew.g1 = { date: 1_000, steady: 0 };
+    t.clock.advance(1_300);
+    await until(() => t.resolved.length === 1);
+    t.clock.advance(500);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("방장의 날짜 시계가 1초 앞으로 가도 내 반응 시간은 그대로 발표된다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    t.showAt(1);
+    t.clock.advance(60);
+    t.skew.host = { date: 1_000, steady: 0 };
+
+    expect(await g1Shouts(t, 1)).toBe(250);
+  });
+
+  it("방장이 핑 답에 판 번호를 싣지 않으면 내 외침의 반응 시간을 확인하지 못했다고 남긴다", async () => {
+    const t = setup({ noBoard: true });
+    warmUp(t.clock);
+    t.showAt(1);
+    t.clock.advance(60);
+
+    await g1Shouts(t, 1);
+    expect(t.objections).toEqual(["g1:반응 시간을 확인하지 못함"]);
+  });
+
+  it("앞 게임에서 판 번호를 듣지 못한 것은 새 게임에 남지 않는다", async () => {
+    const answers = { noBoard: true };
+    const t = setup(answers);
+    warmUp(t.clock);
+    answers.noBoard = false;
+    t.nextGame("host", "g1", "g2");
+    t.clock.advance(1_000);
+
+    await g1Shouts(t, 0);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("방장이 첫 판을 내기 전에 한 답에는 판 번호가 없어도 된다", async () => {
+    const t = setup();
+    const { host, g1 } = t.hubs;
+    host.reopen();
+    g1.reopen();
+    t.clock.advance(1_000);
+    host.observe(0);
+    g1.observe(0);
+
+    await g1Shouts(t, 0);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("행동과 함께 줄을 선 핑의 답이 방장의 외침을 앞질러도 방장 외침의 반응 시간을 그대로 확인한다", async () => {
+    let slow = false;
+    const t = setup({
+      unordered: true,
+      // 방장의 말이 g1에게 1.5초 늦게 닿는 동안, 줄을 선 답만 제때 닿는다
+      delay: (from, to, n, message) =>
+        slow && from === "host" && to === "g1" && !isOrdered(message)
+          ? 1_500
+          : BASE(from, to, n, message),
+    });
+    warmUp(t.clock);
+    t.showAt(1);
+    t.clock.advance(60);
+    slow = true;
+    t.pressAt("host", 1, 200);
+    t.clock.advance(1_000);
+    // 외칠 것이 있어야 행동 앞에 핑을 보낸다
+    t.hubs.g1.claim({}, { seen: 1, rtMs: 850 });
+    t.hubs.g1.beforeAct("host", 1);
+    t.clock.advance(3_000);
+    await until(() => t.resolved.length === 2);
+    t.clock.advance(2_000);
+    expect(t.objections).toEqual([]);
+  });
+
+  it("참가자의 핑은 방장에게만 간다", () => {
+    const to = new Set<string>();
+    const t = setup({
+      delay: (from, peer, n, message) => {
+        if (from === "g1" && kindOf(message) === "claim-ping") to.add(peer);
+        return BASE(from, peer, n, message);
+      },
+    });
+    warmUp(t.clock);
+    expect([...to]).toEqual(["host"]);
+  });
+
+  it("참가자의 핑은 첫 화면을 받기 전에는 2초, 그 뒤에는 0.5초마다 간다", () => {
+    let pings = 0;
+    const t = setup({
+      delay: (from, peer, n, message) => {
+        if (from === "g1" && kindOf(message) === "claim-ping") pings++;
+        return BASE(from, peer, n, message);
+      },
+    });
+    // 새 게임을 연다: 아직 누구에게도 화면이 없다
+    for (const hub of Object.values(t.hubs)) hub.reopen();
+    t.clock.advance(6_000);
+    expect(pings).toBe(3);
+    for (const hub of Object.values(t.hubs)) hub.observe(1);
+    // 화면을 받기 전에 정한 핑이 나간 뒤부터 센다
+    t.clock.advance(2_000);
+    pings = 0;
+    t.clock.advance(6_000);
+    expect(pings).toBe(12);
+  });
+
+  it("방장의 핑은 판을 낸 뒤에도 2초마다 간다", () => {
+    let pings = 0;
+    const t = setup({
+      delay: (from, peer, n, message) => {
+        if (
+          from === "host" &&
+          peer === "g1" &&
+          kindOf(message) === "claim-ping"
+        )
+          pings++;
+        return BASE(from, peer, n, message);
+      },
+    });
+    for (const hub of Object.values(t.hubs)) hub.observe(1);
+    t.clock.advance(6_000);
+    expect(pings).toBe(3);
+  });
+
+  it("새로고침한 방장이 다시 본 판에 외치면 다시 본 때부터 잰 반응 시간을 받아들인다", async () => {
+    const t = setup();
+    warmUp(t.clock);
+    t.showAt(1);
+    t.clock.advance(4_000);
+    t.hubs.g1.hostLost();
+    t.hubs.g1.hostBack();
+    t.hubs.g1.observe(1);
+    // 방장은 이 판을 이제 막 다시 보고 0.3초 뒤에 외친다
+    t.pressAt("host", 1, 300);
+    t.clock.advance(1_000);
+    await until(() => t.resolved.length === 1);
+    t.clock.advance(500);
+    expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+  });
+
   it("끊긴 것을 안 뒤 끊기기 전에 보낸 화면이 닿아도, 놓친 판을 늦게 본 것을 봐준다", async () => {
     const t = setup();
     warmUp(t.clock);
@@ -515,13 +717,13 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     // 1번 판 화면이 오지 않는 사이에 핑 둘이 오간다
     host.observe(1);
     g2.observe(1);
-    t.clock.advance(RACE_PING_MS * 2);
+    t.clock.advance(HOST_PING_MS * 3);
     g1.hostLost();
     t.clock.advance(1_000);
     g1.hostBack();
     g1.observe(1);
 
-    expect(await g1Shouts(t, 1)).toBeGreaterThan(RACE_PING_MS * 2 + 1_000);
+    expect(await g1Shouts(t, 1)).toBeGreaterThan(HOST_PING_MS * 3 + 1_000);
     expect(t.objections).toEqual([]);
   });
 

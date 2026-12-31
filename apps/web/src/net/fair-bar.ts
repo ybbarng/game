@@ -4,6 +4,7 @@ import { create } from "zustand";
 
 import { saidBy } from "./audit-text";
 import { useChat } from "./chat";
+import { SHOUT_TIME_UNSURE } from "./claim";
 import type { LobbyState } from "./protocol";
 import { randomId } from "./transport";
 
@@ -177,6 +178,16 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
  * 달라 그 기기가 멈춘 것은 판이 나아가지 않는 까닭이라 화면에도 알린다. 내 판은 멈추지 않는다
  */
 export function reportIncident(n: IncidentNoticeLike, names: string[]): void {
+  // 부정을 찾은 것이 아니라 확인하지 못한 것이라 채팅에만 남긴다.
+  if (n.own && n.reason === SHOUT_TIME_UNSURE) {
+    useChat.getState().receive({
+      id: randomId(8),
+      seat: -1,
+      name: "검증",
+      text: n.reason,
+    });
+    return;
+  }
   const who =
     n.seat === null ? "누군지 모름" : (names[n.seat] ?? `${n.seat}번`);
   const from = `${names[n.reporter] ?? `${n.reporter}번`}의 알림`;

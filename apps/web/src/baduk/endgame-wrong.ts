@@ -7,7 +7,7 @@ type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 
 /**
  * 틀린 첫 수의 안내 가운데 판마다 다른 것. 없으면 null(묶음의 공통 안내를 쓴다).
- * - 「네 곳의 역끝내기」·「역끝내기냐 큰 후수냐」에서 곳은 맞게 골랐는데 그 곳의 다른 자리에 둔 것: 문제마다 가장 좋은 첫 수는
+ * - 「네 곳 끝내기」·「네 곳의 역끝내기」·「역끝내기냐 큰 후수냐」에서 곳은 맞게 골랐는데 그 곳의 다른 자리에 둔 것: 문제마다 가장 좋은 첫 수는
  *   정답 자리 하나뿐이라(four-reverse-checked.json, endgame-checked.json) 같은 곳의 다른 자리는 늘 흑이 손해다
  * - 「역끝내기냐 큰 후수냐」의 모든 틀린 수: 두 순서의 합을 보인다(어느 쪽이 큰지는 스스로 견준다)
  */
@@ -27,7 +27,7 @@ export function rightSpotWrong(
   puzzle: Endgame,
   move: number | null,
 ): { text: string; hint: string } | null {
-  if (puzzle.mode !== "four-reverse" && puzzle.mode !== "compare") return null;
+  if (!["four", "four-reverse", "compare"].includes(puzzle.mode)) return null;
   if (move === null) return null;
   const answer = solutionOf(puzzle);
   const spots = spotsOf(puzzle);

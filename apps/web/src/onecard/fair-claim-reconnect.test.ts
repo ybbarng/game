@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { type AnyGuest, setupHwatu, until } from "@/hwatu/fair-room-fixture";
-import type { ClaimsResolved } from "@/net/claim";
+import { type ClaimsResolved, SHOUT_TIME_UNSURE } from "@/net/claim";
 import { inflateBoards } from "@/net/claim-cheat-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
@@ -33,8 +33,6 @@ const kit: OnecardKit = {
   ...onecardKit,
   fairTable: onecardFairTableOf({ ...onecardFair, deckCards: DECK }),
 };
-
-const INFLATED = "방장이 내 반응 시간을 늘려 발표했어요.";
 
 /** 철수에게 가는 한 사람의 카드 열쇠를 붙잡아 둘 수 있는 망 */
 class HoldingNetwork extends MemoryNetwork {
@@ -289,7 +287,7 @@ describe("암호화방: 화면을 붙잡아 둔 채 끊겼다 돌아온 참가�
     expect(t.reasons()).toEqual([]);
   });
 
-  it("방장이 자기 열쇠를 붙잡아 판을 늦게 보이고 그만큼 늘리면 짚는다", async () => {
+  it("방장의 열쇠가 늦어 판을 늦게 보고 그만큼 늘려 적은 반응 시간은 확인하지 못했다고 남긴다", async () => {
     const t = await setup();
     await t.drawHeldBy("host");
     t.clock.advance(1_000);
@@ -297,18 +295,18 @@ describe("암호화방: 화면을 붙잡아 둔 채 끊겼다 돌아온 참가�
     await t.chulsooSees();
 
     await t.shout(250);
-    expect(t.reasons()).toContain(INFLATED);
+    expect(t.reasons()).toContain(SHOUT_TIME_UNSURE);
   });
 
-  it("다른 참가자의 열쇠가 늦은 것보다 더 늘린 방장은 짚는다", async () => {
+  it("다른 참가자의 열쇠가 늦은 것보다 더 늘려 적은 반응 시간은 확인하지 못했다고 남긴다", async () => {
     const t = await setup();
     await t.drawHeldBy("g1");
     t.clock.advance(1_000);
     t.net.release();
     await t.chulsooSees();
-    t.inflate.ms = 400;
+    t.inflate.ms = 1_000;
 
     await t.shout(250);
-    expect(t.reasons()).toContain(INFLATED);
+    expect(t.reasons()).toContain(SHOUT_TIME_UNSURE);
   });
 });

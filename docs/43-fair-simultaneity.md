@@ -391,14 +391,14 @@ type ClaimsResolved = { v: 1; kind: "claims-resolved"; game: string; batch: numb
 |---|---|---|
 | 겨루기 순서·인정 rt | `apps/web/src/net/claim-race.ts` | `allowedRt`(보고·`claimBound` 아래 경계·하한 중 큰 값, 왕복 최소는 C로 자름), `raceArrange`(먼저 본 판 → 인정 rt, 공정 창 X 안 동점은 본인 우선, 잡는 사람끼리 `jointTiebreak`) |
 | `KitClaims.race` | `apps/web/src/game/kit.ts` | 본인 판별(`isOwner`), 하한 `floorMs`, 공정 창 `tieMs`, 누름에서 보내기까지 `sendDelayMs` |
-| `ClaimHub` 2층 | `apps/web/src/net/claim-hub.ts` | 방 안 앱 핑(`claim-ping`/`pong`, 2초마다)으로 쌍별 왕복, 방장은 첫 청구 뒤 모으는 시간(최근 왕복 최대 + 80ms, 120~600ms)을 `Clock`으로 기다려 겨루기 순서로 발표(`ClaimsResolved.race.rt`), 참가자 `checkRace` |
+| `ClaimHub` 2층 | `apps/web/src/net/claim-hub.ts` | 방 안 앱 핑(`claim-ping`/`pong`, 방장은 2초마다 모두에게, 참가자는 첫 화면을 받은 뒤 0.5초마다 방장에게)으로 쌍별 왕복, 방장은 첫 청구 뒤 모으는 시간(최근 왕복 최대 + 80ms, 120~600ms)을 `Clock`으로 기다려 겨루기 순서로 발표(`ClaimsResolved.race.rt`), 참가자 `checkRace` |
 | 엔진 순서 | `packages/onecard-engine` `raceOrder`·`racePending`·`raceEnd` | 순서는 엔진 밖(방장)에서 정해 `claims`에 그 차례로 넣고, 혼자 하기·방장 기기 컴퓨터 누름은 엔진이 모았다가 같은 규칙으로 처리한다(기록으로 다시 하면 결정적) |
 
 - 값: 하한 `HUMAN_RT_FLOOR_MS` 100(아래는 예측으로 보아 동점), 공정 창 `RACE_TIE_MS` 10, 보정 상한 C `MAX_LATENCY_CREDIT_MS` 150, 여유 `RACE_SLACK_MS` 50, 참가자 확인 여유 100.
-- 경계 식(1-2 바로잡은 방향): 손님 청구는 방장이 `(도착 − 판 낸 시각 − 보냄 지연) − min(RTT_min, C) − 여유`, 방장 청구는 참가자가 `(받은 시각 − 판 받은 시각 − 보냄 지연) − 여유 − 확인 여유`(RTT 0). 어기면 버리지 않고 늘려 인정(8절 9번).
-- 참가자 이의: 인정 rt < 보고·하한, 내 청구를 내 왕복으로 설명할 수 없게 늘림, 방장 청구가 내 경계보다 짧음, 순서가 다름, 발표에 rt가 없음. 1층 확인(빠뜨림·내용·판 번호·늦은 발표)은 그대로다.
+- 경계 식(1-2 바로잡은 방향): 손님 청구는 방장이 `(도착 − 판 낸 시각 − 보냄 지연) − min(RTT_min, C) − 여유`, 어기면 버리지 않고 늘려 인정(8절 9번). 참가자는 방장 청구와 내 청구의 인정 rt가 핑과 답의 차례로 잰 두 끝 안에 있는지 보고, 벗어나면 이름 없이 「외침의 반응 시간을 확인하지 못했어요.」를 남긴다(docs/42 17-3).
+- 참가자 이의: 인정 rt < 보고·하한, 순서가 다름, 발표에 rt가 없음. 1층 확인(빠뜨림·내용·판 번호·늦은 발표)은 그대로다.
 - 동점 본인 우선이라 하한 아래로 거짓 보고를 해도 예측해 바로 친 본인을 못 잡는다. 남는 거짓 이득은 잡는 사람끼리·느린 본인 상대로, 여유(50ms) + 느린 척(최대 C)까지다.
-- 시험: `net/claim-race.test.ts`(`DelayedNetwork` + `ManualClock`: 지연이 큰 손님이 rt가 짧으면 방장을 이김, 모으는 시간, 핑 400ms 부풀리기가 C 기준 경계로 깎임, 하한 동점 본인 승, 잡는 사람 동점 함께 뽑기, 순서 바꾸기·rt 줄이기·부풀리기·rt 빼기 이의), `onecard/room.test.ts`(한 판), 엔진 `race.test.ts`.
+- 시험: `net/claim-race.test.ts`(`DelayedNetwork` + `ManualClock`: 지연이 큰 손님이 rt가 짧으면 방장을 이김, 모으는 시간, 핑 400ms 부풀리기가 C 기준 경계로 깎임, 하한 동점 본인 승, 잡는 사람 동점 함께 뽑기, 순서 바꾸기·rt 빼기 이의, rt 줄이기·부풀리기는 확인하지 못함), `onecard/room.test.ts`(한 판), 엔진 `race.test.ts`.
 
 남은 빈틈:
 
