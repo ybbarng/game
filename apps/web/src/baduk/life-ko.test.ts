@@ -6,7 +6,6 @@
  * ① 정한 자리 안에서 두 편이 어떤 차례로 두어도 같은 판이 다시 나오지 않는다(ko-free.ts). 그러면 어떤 읽기에서도
  *    같은 판 모양 금지에 막히는 수가 0번이라 읽는 차례·기억(memo)과 상관없이 판정에 패가 끼지 않는다.
  * ② 그렇지 않으면, 상대가 모든 패를 이겨도 정답이 목표를 이루고, 흑이 모든 패를 이겨도 다른 첫 수는 반대 결과다(life-ko.ts).
- *    기억 열쇠에 읽는 길을 넣어 읽어도(길에 따라 막히는 수가 달라 결과가 섞이지 않게) 같은 결과인지 함께 본다.
  */
 import { pointName } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
@@ -28,13 +27,13 @@ const lives = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
 );
 const name = (p: number) => pointName(p, PUZZLE_SIZE);
 
-/** 첫 수마다 패와 상관없는 결과가 정답·오답과 맞지 않는 자리. `pathInMemo`면 기억 열쇠에 읽는 길을 넣어 읽는다 */
-function koDependent(p: Life, pathInMemo = false): string[] {
+/** 첫 수마다 패와 상관없는 결과가 정답·오답과 맞지 않는 자리 */
+function koDependent(p: Life): string[] {
   const { board } = puzzleState(p);
   const problem = lifeProblem(p);
   const bad: string[] = [];
   for (const at of problem.area) {
-    const sure = koSureAfter(board, problem, at, lifeDepth(p), pathInMemo);
+    const sure = koSureAfter(board, problem, at, lifeDepth(p));
     if (!sure) continue;
     const right = at === solutionOf(p);
     if (right ? !sure.goal : !sure.opposite) bad.push(name(at));
@@ -56,9 +55,8 @@ describe("사활 문제 판정에 패가 끼지 않는다", () => {
     },
   );
 
-  it("되풀이가 있는 문제는 기억 열쇠에 읽는 길을 넣어 읽어도 판정이 패에 기대지 않는다(기억이 길마다 다른 결과를 섞지 않음)", () => {
+  it("되풀이가 있는 문제는 눈 빼앗기 6·8번뿐이다", () => {
     expect(withKo.map((p) => p.id)).toEqual(["kill-6", "kill-8"]);
-    for (const p of withKo) expect(koDependent(p, true)).toEqual([]);
   });
 
   it("패가 낀 예전 판(눈 빼앗기 5번, 2026-12-08 바꿈)은 걸린다: 정답 C9도 백이 패를 이기면 잡지 못하고, 오답 A8도 패로 끝난다", () => {

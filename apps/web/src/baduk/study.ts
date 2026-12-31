@@ -7,6 +7,7 @@ import {
   boardHash,
   capturesWithin,
   createBadukScenario,
+  endgameReader,
   endgameSize,
   groupOf,
   type LifeProblem,
@@ -144,22 +145,8 @@ export function endgameGain(
   spot: readonly number[],
   first: Stone,
 ): { black: number; white: number } {
-  let now = board;
-  let turn = first;
-  let passes = 0;
-  for (let i = 0; i < 40 && passes < 2; i++) {
-    const move = solveEndgame(now, spot, turn, passes > 0).best[0] ?? null;
-    if (move === null) passes++;
-    else {
-      const placed = tryPlace(now, move, turn);
-      if (!placed.ok) throw new Error("끝내기 수를 둘 수 없다");
-      now = placed.board;
-      passes = 0;
-    }
-    turn = turn === 1 ? 2 : 1;
-  }
   const before = areaScore(board);
-  const after = areaScore(now);
+  const after = areaScore(endgameReader(board, spot).line(board, first).end);
   return {
     black: after.black - before.black,
     white: after.white - before.white,

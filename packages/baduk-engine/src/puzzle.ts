@@ -34,7 +34,8 @@ export function libertyCount(board: Board, at: number): number {
 interface Seen {
   /** 흑이 있는 점, 백이 있는 점, 빈 점(31점씩 비트로) */
   readonly points: readonly number[];
-  onPath: boolean;
+  /** 지금 길에 몇 번 놓였나. 같은 판을 다시 둘 수 있는 읽기(`add`의 `free`)에서만 2가 넘는다 */
+  onPath: number;
 }
 
 /** 한 장면을 읽은 것. 읽는 동안에는 모으고, 다 읽으면 기억한다 */
@@ -118,7 +119,7 @@ class Path<Answer> {
   }
 
   has(key: string): boolean {
-    return this.before.has(key) || this.boards.get(key)?.onPath === true;
+    return this.before.has(key) || !!this.boards.get(key)?.onPath;
   }
 
   /** 둘 수 없는 수인가(길 위의 판이 다시 나온다). 그렇다면 지금 읽는 장면의 답은 그 판에 기댄다 */
@@ -130,15 +131,19 @@ class Path<Answer> {
     return true;
   }
 
-  /** 길 끝에 판을 둔다 */
-  add(key: string, board: Board): void {
+  /**
+   * 길 끝에 판을 둔다. `free`면 길 위에 있는 판이어도 둘 수 있는 수(모든 패를 이긴다고 보는 편의 수)다.
+   * 그 수는 어떤 길에서나 둘 수 있어, 답이 그 판에 기댄다고 적지 않는다
+   */
+  add(key: string, board: Board, free = false): void {
     let seen = this.boards.get(key);
     if (!seen) {
-      seen = { points: pointsOf(board), onPath: false };
+      seen = { points: pointsOf(board), onPath: 0 };
       this.boards.set(key, seen);
     }
-    seen.onPath = true;
+    seen.onPath++;
     this.placed.push(seen);
+    if (free) return;
     this.reading.tried.push(seen);
     this.reading.points = addPoints(this.reading.points, seen.points);
   }
@@ -146,7 +151,7 @@ class Path<Answer> {
   /** 길 끝의 판을 뺀다 */
   delete(): void {
     const last = this.placed.pop();
-    if (last) last.onPath = false;
+    if (last) last.onPath--;
   }
 
   /** 길 끝의 판에서 `key` 장면을 읽어 둔 답. 지금 길에서 쓸 수 있는 것이 없으면 undefined */
@@ -207,6 +212,9 @@ class Path<Answer> {
     return answer;
   }
 }
+
+/** 패를 따로 읽는 수 배우기 확인 도구(apps/web의 race-ko.ts·life-ko.ts)도 같은 기억을 쓴다 */
+export { Path as ReadingPath };
 
 /** 돌을 놓아 본다. 둘 수 없으면 null */
 function place(
@@ -1252,7 +1260,7 @@ export function endgameReader(start: Board, area: readonly number[]) {
     return { score: score ?? scoreOf(b), best, choices };
   };
   /**
-   * `b`에서 `toPlay`부터 두 편이 끝까지 가장 좋게 둔 수순(쉬기는 빼고)과 끝난 판의 점수 차.
+   * `b`에서 `toPlay`부터 두 편이 끝까지 가장 좋게 둔 수순(쉬기는 빼고), 끝난 판과 그 점수 차.
    * 늘 가장 좋은 수 가운데 첫 것(`best[0]`)을 둔다. 문제 화면이 받는 수를 고르는 것과 같다
    */
   const line = (b: Board, toPlay: Stone, passed = false) => {
@@ -1276,7 +1284,7 @@ export function endgameReader(start: Board, area: readonly number[]) {
       turn = other(turn);
     }
     while (added-- > 0) path.delete();
-    return { moves, score: scoreOf(now) };
+    return { moves, end: now, score: scoreOf(now) };
   };
   return { choose, line };
 }
