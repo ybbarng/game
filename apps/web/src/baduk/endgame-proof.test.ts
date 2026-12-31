@@ -11,8 +11,9 @@ import {
 } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 
-import { ENDGAMES, type Endgame, READ_WHOLE } from "./endgame-checked-suite";
+import { ENDGAMES } from "./endgame-checked-suite";
 import { keepsWhole, movesIn, settleMoves } from "./endgame-proof-suite";
+import { type Endgame, READ_WHOLE } from "./endgame-settle-suite";
 import { readWhole } from "./endgame-whole-suite";
 import { endgameArea, PUZZLE_SIZE, puzzleState, solutionOf } from "./study";
 

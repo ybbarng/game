@@ -6,17 +6,19 @@ import { describe, expect, it } from "vitest";
 import CHECKED from "./endgame-checked.json";
 import {
   ENDGAMES,
-  type Endgame,
-  type EndgameCheck,
-  endgameKey,
-  endgameSourceCount,
   endgameSourceHash,
-  isKept,
-  isSettled,
-  READ_WHOLE,
+  endgameSourceNames,
   RETIRED,
 } from "./endgame-checked-suite";
 import { CUT_DEPTH, CUT_NEAR, hiddenSente } from "./endgame-cut-suite";
+import {
+  type Endgame,
+  type EndgameCheck,
+  endgameKey,
+  isKept,
+  isSettled,
+  READ_WHOLE,
+} from "./endgame-settle-suite";
 import { ROOM, readWhole, wholeArea } from "./endgame-whole-suite";
 import { koFree } from "./ko-free";
 import { endgameArea, PUZZLE_SIZE, puzzleState } from "./study";
@@ -27,7 +29,17 @@ const retired = CHECKED.retired as EndgameCheck[];
 
 describe("끝내기 문제의 숨은 선수와 처음부터 잡히는 돌: 기록", () => {
   it("기록이 지금 판·해설과 지금 소스로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
-    expect(endgameSourceCount()).toBe(7);
+    // 확인 기준과 수순 고르기까지 지문에 든다. 빠지면 그 계산을 잘못 바꿔도 옛 기록이 통과한다
+    expect(endgameSourceNames().sort()).toEqual([
+      "board.ts",
+      "endgame-cut-suite.ts",
+      "endgame-proof-suite.ts",
+      "endgame-settle-suite.ts",
+      "endgame-whole-suite.ts",
+      "match.ts",
+      "puzzle.ts",
+      "scenario.ts",
+    ]);
     expect(CHECKED.source).toBe(endgameSourceHash());
     const keys = (ps: readonly Endgame[]) =>
       ps.map((p) => [p.id, endgameKey(p)]);

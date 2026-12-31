@@ -7,12 +7,8 @@ import { writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 import CHECKED from "./endgame-checked.json";
-import {
-  checkEndgame,
-  ENDGAMES,
-  endgameSourceHash,
-  RETIRED,
-} from "./endgame-checked-suite";
+import { ENDGAMES, endgameSourceHash, RETIRED } from "./endgame-checked-suite";
+import { checkEndgame } from "./endgame-settle-suite";
 
 declare const process: { env: Record<string, string | undefined> };
 
