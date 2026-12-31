@@ -391,7 +391,7 @@ type ClaimsResolved = { v: 1; kind: "claims-resolved"; game: string; batch: numb
 |---|---|---|
 | 겨루기 순서·인정 rt | `apps/web/src/net/claim-race.ts` | `allowedRt`(보고·`claimBound` 아래 경계·하한 중 큰 값, 왕복 최소는 C로 자름), `raceArrange`(먼저 본 판 → 인정 rt, 공정 창 X 안 동점은 본인 우선, 잡는 사람끼리 `jointTiebreak`) |
 | `KitClaims.race` | `apps/web/src/game/kit.ts` | 본인 판별(`isOwner`), 하한 `floorMs`, 공정 창 `tieMs`, 누름에서 보내기까지 `sendDelayMs` |
-| `ClaimHub` 2층 | `apps/web/src/net/claim-hub.ts` | 방 안 앱 핑(`claim-ping`/`pong`, 방장은 2초마다 모두에게, 참가자는 0.5초마다 방장에게)으로 쌍별 왕복, 방장은 첫 청구 뒤 모으는 시간(최근 왕복 최대 + 80ms, 120~600ms)을 `Clock`으로 기다려 겨루기 순서로 발표(`ClaimsResolved.race.rt`), 참가자 `checkRace` |
+| `ClaimHub` 2층 | `apps/web/src/net/claim-hub.ts` | 방 안 앱 핑(`claim-ping`/`pong`, 방장은 2초마다 모두에게, 참가자는 첫 화면을 받은 뒤 0.5초마다 방장에게)으로 쌍별 왕복, 방장은 첫 청구 뒤 모으는 시간(최근 왕복 최대 + 80ms, 120~600ms)을 `Clock`으로 기다려 겨루기 순서로 발표(`ClaimsResolved.race.rt`), 참가자 `checkRace` |
 | 엔진 순서 | `packages/onecard-engine` `raceOrder`·`racePending`·`raceEnd` | 순서는 엔진 밖(방장)에서 정해 `claims`에 그 차례로 넣고, 혼자 하기·방장 기기 컴퓨터 누름은 엔진이 모았다가 같은 규칙으로 처리한다(기록으로 다시 하면 결정적) |
 
 - 값: 하한 `HUMAN_RT_FLOOR_MS` 100(아래는 예측으로 보아 동점), 공정 창 `RACE_TIE_MS` 10, 보정 상한 C `MAX_LATENCY_CREDIT_MS` 150, 여유 `RACE_SLACK_MS` 50, 참가자 확인 여유 100.

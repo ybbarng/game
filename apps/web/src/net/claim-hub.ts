@@ -38,7 +38,7 @@ const RTT_SAMPLES = 20;
 /** "최근 최대"를 볼 표본 수 */
 const RTT_RECENT = 5;
 
-/** 2층 참가자가 방장에게 핑을 보내는 간격(ms). 촘촘할수록 반응 시간의 두 끝(`checkRace`)이 좁다 */
+/** 2층 참가자가 첫 화면을 받은 뒤 방장에게 핑을 보내는 간격(ms). 촘촘할수록 반응 시간의 두 끝(`checkRace`)이 좁다 */
 export const HOST_PING_MS = 500;
 /** 답이 오지 않은 것까지 기억하는 핑 수(참가자의 2분쯤) */
 const MAX_PINGS = 256;
@@ -293,7 +293,9 @@ export class ClaimHub<View = unknown> {
 
   /** 2층: 방 안 앱 핑을 드물게 보낸다(서버로 보내지 않는다, docs/43 0-1) */
   private schedulePing(): void {
-    const every = this.options.role === "guest" ? HOST_PING_MS : RACE_PING_MS;
+    // 첫 화면을 받기 전(대기실)에는 잴 반응 시간이 없다
+    const often = this.options.role === "guest" && this.arrivedSeen !== null;
+    const every = often ? HOST_PING_MS : RACE_PING_MS;
     this.pingTimer = this.options.clock.after(every, () => {
       if (this.closed) return;
       this.ping();

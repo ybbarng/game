@@ -381,7 +381,7 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     );
   });
 
-  it("방장이 실제보다 1초 빠르다고 적은 외침은 참가자가 반응 시간을 확인하지 못했다고 남긴다", async () => {
+  it("방장이 실제보다 빠르다고 적은 외침은 참가자가 반응 시간을 확인하지 못했다고 남긴다", async () => {
     const t = setup();
     warmUp(t.clock);
     race(t, [{ id: "host", rt: 1_300, report: 300 }]);
@@ -410,7 +410,7 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     ]);
   });
 
-  it("방장이 내 반응 시간을 1초 늘려 발표하면 나만 확인하지 못했다고 남긴다", async () => {
+  it("방장이 내 반응 시간을 늘려 적은 발표는 나만 확인하지 못했다고 남긴다", async () => {
     const t = setup({
       tamper: (r) => ({
         ...r,
@@ -636,6 +636,44 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     });
     warmUp(t.clock);
     expect([...to]).toEqual(["host"]);
+  });
+
+  it("참가자의 핑은 첫 화면을 받기 전에는 2초, 그 뒤에는 0.5초마다 간다", () => {
+    let pings = 0;
+    const t = setup({
+      delay: (from, peer, n, message) => {
+        if (from === "g1" && kindOf(message) === "claim-ping") pings++;
+        return BASE(from, peer, n, message);
+      },
+    });
+    // 새 게임을 연다: 아직 누구에게도 화면이 없다
+    for (const hub of Object.values(t.hubs)) hub.reopen();
+    t.clock.advance(6_000);
+    expect(pings).toBe(3);
+    for (const hub of Object.values(t.hubs)) hub.observe(1);
+    // 화면을 받기 전에 정한 핑이 나간 뒤부터 센다
+    t.clock.advance(2_000);
+    pings = 0;
+    t.clock.advance(6_000);
+    expect(pings).toBe(12);
+  });
+
+  it("방장의 핑은 판을 낸 뒤에도 2초마다 간다", () => {
+    let pings = 0;
+    const t = setup({
+      delay: (from, peer, n, message) => {
+        if (
+          from === "host" &&
+          peer === "g1" &&
+          kindOf(message) === "claim-ping"
+        )
+          pings++;
+        return BASE(from, peer, n, message);
+      },
+    });
+    for (const hub of Object.values(t.hubs)) hub.observe(1);
+    t.clock.advance(6_000);
+    expect(pings).toBe(3);
   });
 
   it("새로고침한 방장이 다시 본 판에 외치면 다시 본 때부터 잰 반응 시간을 받아들인다", async () => {

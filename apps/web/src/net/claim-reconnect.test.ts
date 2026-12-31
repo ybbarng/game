@@ -388,7 +388,7 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     expect(t.troubles).toEqual([SHOUT_TIME_UNSURE]);
   });
 
-  it("고친 방장이 끊긴 시간보다 더 늘리면 짚는다", async () => {
+  it("반응 시간을 끊긴 시간보다 더 늘려 적은 발표는 확인하지 못했다고 남긴다", async () => {
     const inflate = { ms: 0 };
     const t = await setup(inflate);
     // 끊기기 바로 앞에 판을 받아, 끊긴 시간의 시작을 안다
@@ -406,7 +406,7 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     expect(t.troubles).toEqual([SHOUT_TIME_UNSURE]);
   });
 
-  it("고친 방장이 재접속을 핑계로 그다음 판까지 늘리면 짚는다", async () => {
+  it("다시 이어진 뒤 그다음 판의 반응 시간을 늘려 적은 발표는 확인하지 못했다고 남긴다", async () => {
     const inflate = { ms: 0 };
     const t = await setup(inflate);
     t.net.disconnect("a");
