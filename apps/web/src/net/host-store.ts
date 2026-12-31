@@ -2,6 +2,7 @@ import type { GroupName, HostTableSaved } from "@game/fair-play";
 
 import type { ResumeState } from "@/game/local-match";
 
+import type { ClaimsKept } from "./claim-hub";
 import type { FoldedNotice, Missing } from "./folded-start";
 import { packHex, unpackHex } from "./pack-hex";
 import type { Commitment, FairMessage, Folded } from "./protocol";
@@ -67,6 +68,8 @@ export interface HostSaved {
     resume: ResumeState<unknown, unknown>;
     audited: boolean;
     table: HostTableSaved<unknown> | null;
+    /** 최근 판의 외침(`ClaimHub.kept`). 외침이 없는 게임이거나 이것을 남기기 전 화면이 남긴 것이면 없다 */
+    claims?: ClaimsKept;
   } | null;
   /** 한 판 더를 준비하는 동안: 아직 새 약속을 내지 않은 사람에게 보낼 앞 게임의 끝. 여럿에게 같은 것은 한 번만 남긴다 */
   endings?: SavedEndings;

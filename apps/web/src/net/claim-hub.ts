@@ -32,6 +32,19 @@ import { randomId, type Transport } from "./transport";
 /** 청구 기억(아이디 목록 등)의 상한. 넘치면 오래된 것부터 지운다 */
 const MAX_REMEMBERED = 512;
 
+/** 방장이 새로고침에 대비해 남기는 청구 아이디 수. 여덟 자리가 세 판에 두 번씩 낸 것보다 많다 */
+const MAX_KEPT_IDS = 64;
+
+/** 방장이 새로고침해도 이어 쓸 것(`ClaimHub.kept`). 모두에게 보이는 판과 발표한 청구 아이디뿐이다 */
+export interface ClaimsKept {
+  /** 다음 묶음 번호 */
+  batch: number;
+  /** 최근 판 번호와 공개 판 */
+  boards: [seen: number, board: unknown][];
+  /** 발표한 청구 아이디와 그 판 번호 */
+  ids: [id: string, seen: number][];
+}
+
 /** 2층 앱 핑 간격(ms)과 상대마다 남기는 왕복 표본 수 */
 export const RACE_PING_MS = 2_000;
 const RTT_SAMPLES = 20;
@@ -276,6 +289,8 @@ export class ClaimHub<View = unknown> {
     string,
     { at: number; from: string | null }
   >();
+  /** 방장: 마지막에 발표한 청구들(아이디 → 판 번호) */
+  private readonly landed = new Map<string, number>();
   /** 방장: 발표를 차례대로(겨루기 순서 계산은 함께 뽑기로 기다릴 수 있다) */
   private announcing: Promise<void> = Promise.resolve();
 
@@ -318,7 +333,7 @@ export class ClaimHub<View = unknown> {
     const { hostPeer, hidden, transport } = this.options;
     const ping = this.nextPing();
     const asked = this.pings.get(ping.n);
-    if (asked?.shown && !hidden?.()) {
+    if (this.options.role === "guest" && asked?.shown && !hidden?.()) {
       this.unheard.set(ping.n, asked.sent);
       trim(this.unheard, MAX_PINGS);
     }
@@ -644,6 +659,33 @@ export class ClaimHub<View = unknown> {
     this.prune();
   }
 
+  /**
+   * 방장: 새로고침해도 최근 판을 보고 낸 청구를 같은 판으로 판정하게 남길 것. 판은 「늦음」이 되지 않은 것만 남기고
+   * 아이디는 발표한 것만 남긴다
+   */
+  kept(): ClaimsKept {
+    const floor = (this.latest ?? 0) - this.rules.staleBoards;
+    return {
+      batch: this.batch,
+      boards: [...this.boards].filter(([seen]) => seen >= floor),
+      ids: [...this.landed],
+    };
+  }
+
+  /** 방장: 새로고침 전에 남긴 것(`kept`)을 되살린다. 지금 판을 보기(`observe`) 전에 부른다 */
+  restore({ batch, boards, ids }: ClaimsKept): void {
+    this.batch = batch;
+    for (const [seen, board] of boards) {
+      this.boards.set(seen, board);
+      // 언제 냈는지는 남기지 않는다. 적어도 돌아온 때보다는 먼저 냈다
+      this.shownAt.set(seen, this.stamp());
+    }
+    for (const [id, seen] of ids) {
+      this.seenIds.set(id, seen);
+      this.landed.set(id, seen);
+    }
+  }
+
   /** 판정에 쓸 수 있는 판(`staleBoards`)보다 넉넉히 남긴다. 이보다 옛 판의 청구는 참가자가 받지도 기억하지도 않는다 */
   private get keepBoards(): number {
     return this.rules.staleBoards + 8;
@@ -776,6 +818,7 @@ export class ClaimHub<View = unknown> {
     this.latest = null;
     this.first = null;
     this.seenIds.clear();
+    this.landed.clear();
     this.pending = [];
     this.batch = 0;
     this.received.clear();
@@ -994,6 +1037,9 @@ export class ClaimHub<View = unknown> {
     // 짚이므로, 연결을 닫고 다시 이어 끊긴 사이의 일로 다룬다.
     const { transport } = this.options;
     transport.send(resolved, undefined, (peer) => transport.cut?.(peer));
+    for (const { claim } of resolved.entries)
+      this.landed.set(claim.claimId, claim.seen);
+    trim(this.landed, MAX_KEPT_IDS);
     for (const l of this.resolvedListeners) l(resolved);
     this.options.apply?.(resolved);
   }

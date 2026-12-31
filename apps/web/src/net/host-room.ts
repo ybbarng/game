@@ -418,6 +418,7 @@ export class HostRoom<
           apply: (resolved) => {
             const action = claimSpec.action(resolved) as ActionT | null;
             if (action !== null) this.landClaims(action);
+            this.persist();
           },
           object: (seat, reason) => this.raiseIncident({ seat, reason }),
         })
@@ -566,6 +567,7 @@ export class HostRoom<
               resume: this.match.resumeState() as never,
               audited: this.audited,
               table: this.fair ? (this.fair.snapshot() as never) : null,
+              ...(this.claims ? { claims: this.claims.kept() } : {}),
             }
           : null,
     };
@@ -685,6 +687,7 @@ export class HostRoom<
     if (this.audited) this.stopAtEnd(match);
     this.subscribeGuests(match);
     this.watchEnd(match);
+    if (resumed.claims) this.claims?.restore(resumed.claims);
     this.watchClaims(match);
     match.resumeParked();
     // 더미를 열거나 판을 끝내는 데 쓴다고 약속하고 열쇠를 받던 걸음이 있으면 그 걸음부터 한다.
