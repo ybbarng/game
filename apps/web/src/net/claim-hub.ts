@@ -42,6 +42,8 @@ const RTT_RECENT = 5;
 export const HOST_PING_MS = 500;
 /** 답이 오지 않은 것까지 기억하는 핑 수(참가자의 2분쯤) */
 const MAX_PINGS = 256;
+/** 뒤 핑의 답까지 이만큼 걸렸으면 앞 핑의 답은 막힌 연결에서 사라진 것일 수 있다(연결은 10초 막힌 말을 버린다, ms) */
+export const PONG_LOST_MS = 8_000;
 
 /** 방장이 화면을 낸 뒤 자기 카드 열쇠를 보내기까지 봐주는 시간(ms). 실제 기기에서 재지 않은 어림값이다 */
 export const HOST_KEY_LAG_MS = 500;
@@ -136,6 +138,8 @@ export interface ClaimHubOptions<View> {
   unsure?(): void;
   /** 참가자: 방장의 연결 아이디. 모르면 핑을 모두에게 보낸다 */
   hostPeer?(): string | null;
+  /** 참가자: 내 화면이 가려져 있나 */
+  hidden?(): boolean;
   /**
    * 참가자: 발표의 판 번호(`at`)가 내 마지막 판과 정확히 같아야 하나. 일반 방은 화면이 바로 오므로 true.
    * 화면을 미루는 방(멘탈 포커)은 false로 두고, 줄여 말한 것(`at` < 내 판)은 바로, 늘려 말한 것은 그 판의 화면이
@@ -253,6 +257,12 @@ export class ClaimHub<View = unknown> {
     number,
     { sent: Stamp; ordered: boolean; shown: boolean }
   >();
+  /** 참가자: 보낸 차례로 답이 올 핑 가운데 아직 답이 없는 것(번호 → 보낸 때) */
+  private readonly unheard = new Map<number, Stamp>();
+  /** 참가자: 방장이 핑 답에 실은 마지막 판 번호 */
+  private saidBoard: number | null = null;
+  /** 참가자: 방장이 답을 건너뛰었다. 같은 게임의 다음 화면이 오면 알린다(끝난 게임의 핑에는 답하지 않는다) */
+  private skipped = false;
   private pingSeq = 0;
   private pingTimer: (() => void) | null = null;
   /** 참가자: 내 행동 바로 앞에 보낸 핑 가운데 답도, 그 행동이 든 화면도 아직인 것(보낸 차례대로) */
@@ -305,10 +315,30 @@ export class ClaimHub<View = unknown> {
 
   /** 방장은 모두에게, 참가자는 방장에게 묻는다 */
   private ping(): void {
-    this.options.transport.send(
-      this.nextPing(),
-      this.options.hostPeer?.() ?? undefined,
+    const { hostPeer, hidden, transport } = this.options;
+    const ping = this.nextPing();
+    const asked = this.pings.get(ping.n);
+    if (asked?.shown && !hidden?.()) {
+      this.unheard.set(ping.n, asked.sent);
+      trim(this.unheard, MAX_PINGS);
+    }
+    transport.send(ping, hostPeer?.() ?? undefined, () =>
+      this.unheard.delete(ping.n),
     );
+  }
+
+  /** 참가자: 줄을 서지 않은 핑의 답이 왔다. 답은 보낸 차례로 오므로, 앞 핑의 답이 없으면 방장이 건너뛴 것이다 */
+  private noteOrder(n: number, board: number | null): void {
+    const now = this.stamp();
+    // 판 번호가 줄었으면 방장은 앞 게임을 닫고 새 게임을 열었을 수 있다
+    const same = board !== null && board >= (this.saidBoard ?? 0);
+    for (const [asked, sent] of this.unheard) {
+      if (asked > n) break;
+      this.unheard.delete(asked);
+      if (asked < n && same && longest(sent, now) < PONG_LOST_MS)
+        this.skipped = true;
+    }
+    this.saidBoard = board;
   }
 
   private nextPing(ordered = false) {
@@ -405,6 +435,7 @@ export class ClaimHub<View = unknown> {
    */
   hostLost(): void {
     this.losses++;
+    this.unheard.clear();
     this.seenAtLoss = this.arrivedSeen;
     this.line = "lost";
     this.forgetAsked();
@@ -566,7 +597,14 @@ export class ClaimHub<View = unknown> {
       this.askLater();
     }
     if (this.line === "back") this.line = "steady";
-    this.arrivedSeen = Math.max(this.arrivedSeen ?? seen, seen);
+    const before = this.arrivedSeen;
+    this.arrivedSeen = Math.max(before ?? seen, seen);
+    if (this.skipped && before !== null && seen > before) this.noteUnsure();
+    // 첫 화면부터는 촘촘히 묻는다: 걸어 둔 2초를 기다리지 않는다
+    if (before === null && this.pingTimer) {
+      this.pingTimer();
+      this.schedulePing();
+    }
     return { at, losses: this.losses };
   }
 
@@ -728,6 +766,8 @@ export class ClaimHub<View = unknown> {
     this.ahead = [];
     // 앞 게임에서 보낸 핑의 답에는 앞 게임의 판 번호가 실려 온다
     this.pings.clear();
+    this.unheard.clear();
+    this.skipped = false;
     this.askedOn.clear();
     this.lastAsked = null;
     this.seenAtLoss = null;
@@ -798,6 +838,7 @@ export class ClaimHub<View = unknown> {
         this.heard(ordered ? sent.steady : null);
         if (board !== null) this.noteAhead(board);
         this.noteAsked(asked, n, board);
+        if (this.race && !ordered) this.noteOrder(n, board);
       }
       // 줄에서 기다린 시간은 왕복이 아니다.
       if (ordered) return;
