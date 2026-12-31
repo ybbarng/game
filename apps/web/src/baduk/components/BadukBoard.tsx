@@ -22,6 +22,8 @@ import { pressedHere } from "@/lib/pressed-here";
 
 /** 판 가장자리 여백(칸 단위). 바깥 줄 위 돌이 잘리지 않고 줄 이름이 들어갈 만큼 */
 export const BADUK_PAD = 1;
+/** 판 끝에서 줄 이름 가운데까지. 두 자리 숫자도 바깥 줄 돌에 가리지 않는다 */
+const LABEL_AT = 0.24;
 
 const BOARD = "#dcb35c";
 const LINE = "#3b2a14";
@@ -200,16 +202,16 @@ export function BadukBoard({
       <g textAnchor="middle" dominantBaseline="central">
         {lines.map((p, i) => (
           <g key={`l${p}`}>
-            <text x={p} y={BADUK_PAD * 0.4} {...label}>
+            <text x={p} y={LABEL_AT} {...label}>
               {COLUMNS[i]}
             </text>
-            <text x={p} y={end + BADUK_PAD * 0.6} {...label}>
+            <text x={p} y={view - LABEL_AT} {...label}>
               {COLUMNS[i]}
             </text>
-            <text x={BADUK_PAD * 0.4} y={p} {...label}>
+            <text x={LABEL_AT} y={p} {...label}>
               {size - i}
             </text>
-            <text x={end + BADUK_PAD * 0.6} y={p} {...label}>
+            <text x={view - LABEL_AT} y={p} {...label}>
               {size - i}
             </text>
           </g>
