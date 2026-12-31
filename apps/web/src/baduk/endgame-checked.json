@@ -1,5 +1,5 @@
 {
-  "source": "c7eff4d465df9a94",
+  "source": "d2e3cc7f82d0c9bb",
   "puzzles": [
     {
       "id": "endgame-bigger-1",
@@ -819,8 +819,8 @@
         {
           "move": "백 E2",
           "told": "선수",
-          "verdict": "후수",
-          "best": ["G5", "F1"],
+          "verdict": "모름",
+          "best": [],
           "loss": 0
         }
       ]

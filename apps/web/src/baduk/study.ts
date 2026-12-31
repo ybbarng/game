@@ -271,6 +271,7 @@ export function judgeRaceApply(
     raceProblem(puzzle),
     move,
     raceDepth(puzzle),
+    state.positions,
   );
   const firstOk =
     step > 0 || puzzle.eyes !== undefined || move === solutionOf(puzzle);
@@ -357,7 +358,7 @@ export function judgeMove(
         ? "next"
         : "solved";
     }
-    const best = solveEndgame(state.board, endgameArea(puzzle, state), 1).best;
+    const best = endgameBest(puzzle, state, 1);
     return best.includes(move) ? "solved" : "wrong";
   }
   if (puzzle.kind === "kofight") {
@@ -382,9 +383,26 @@ export function judgeMove(
     );
     return n !== null && n <= puzzle.within - step ? "next" : "wrong";
   }
-  return capturesWithin(state.board, 1, targets, move, puzzle.within - step)
+  return capturesWithin(
+    state.board,
+    1,
+    targets,
+    move,
+    puzzle.within - step,
+    state.positions,
+  )
     ? "next"
     : "wrong";
+}
+
+/** 문제 화면에서 지금 `toPlay`가 둘 가장 좋은 끝내기 수들(null은 쉬기). 앞에서 지나온 판이 다시 나오는 수는 들지 않는다 */
+export function endgameBest(
+  puzzle: Extract<BadukPuzzle, { kind: "endgame" }>,
+  state: BadukState,
+  toPlay: 1 | 2,
+): (number | null)[] {
+  const area = endgameArea(puzzle, state);
+  return solveEndgame(state.board, area, toPlay, false, state.positions).best;
 }
 
 /**
@@ -399,7 +417,7 @@ export function defenseFor(
 ): Action {
   if (puzzle.kind === "endgame") {
     // 백은 두 곳 안에서 가장 좋은 수로 받는다(같은 판은 늘 같은 수: 자리 차례대로 첫 것)
-    const best = solveEndgame(state.board, endgameArea(puzzle, state), 2).best;
+    const best = endgameBest(puzzle, state, 2);
     const first = best.find((m) => m !== null);
     return first === undefined || first === null
       ? { type: "pass" }

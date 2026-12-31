@@ -40,4 +40,11 @@ describe("패를 되따낼 수 있는 판", () => {
       expect(raceKoWinner(race, problem, turn, depth, free)).toBe(free);
     },
   );
+
+  it("수상전: 둘 수 없던 되따내기에 기댄 답을 다른 길에서 다시 쓰지 않는다(기억 없이 읽으면 아무도 못 따낸다)", () => {
+    const race = boardOf(".XOO", "XXX.", ".XOO", "..O.");
+    const area = race.flatMap((c, i) => (c === 0 ? [i] : []));
+    const problem = { black: 5, white: 10, area };
+    expect(raceKoWinner(race, problem, 2, 7, 1)).toBe(0);
+  });
 });
