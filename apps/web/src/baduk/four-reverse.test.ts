@@ -1,5 +1,5 @@
 // 네 곳의 역끝내기(docs/25 7-1 「곳이 넷일 때의 역끝내기 셈」): 판 모양, 엔진으로 끝까지 읽은 기록과 셈·해설의 값,
-// 겉모습이나 한 값만 보는 요령으로는 풀리지 않는지, 화면 판정을 본다. 끝까지 읽기는 bench four-reverse.strength.ts가 한다.
+// 겉모습이나 한 값만 보는 요령이 몇 문제를 맞히는지, 화면 판정을 본다. 끝까지 읽기는 bench four-reverse.strength.ts가 한다.
 import {
   areaOwners,
   areaScore,
@@ -60,7 +60,7 @@ describe("네 곳의 역끝내기: 기록", () => {
       expect(scores.map((s) => top - s)).toEqual(
         values.map((v) => ((values[right] as number) - v) / 2),
       );
-      // 해설의 「n점 작아져요」
+      // 해설의 「n점 손해예요」
       expect(story.best).toBe(spots[right]);
       expect(story.short).toEqual(
         spots.flatMap((s, k) =>
@@ -217,25 +217,47 @@ describe("네 곳의 역끝내기: 요령", () => {
       expect(rate(pick), k).toBeLessThan(2 / 3);
   });
 
-  it("한 크기나 두 후수의 크기 차이가 얼마보다 크거나 작으면 역끝내기라고 외운 풀이는, 문턱을 답에 맞춰도 넷까지만 맞힌다", () => {
-    const sizes = all.map(({ story: s, right, rev }) => ({
-      reverse: right === rev,
-      of: [
-        ...[s.rev, s.big, s.second, s.third].map((x) => x.size),
-        s.big.size - s.second.size,
-      ],
-    }));
-    const most = [0, 1, 2, 3, 4].map((k) =>
-      Math.max(
-        ...[1, 3, 5, 7, 9, 11].flatMap((cut) => {
-          const hit = sizes.filter(
-            (x) => (x.of[k] as number) > cut === x.reverse,
+  // 여섯 판 모두 가장 큰 후수가 8점이고, 역끝내기부터인 두 판의 크기가 같아(6/8·6·2) 이름 붙은 예외가 남는다.
+  // 가장 큰 후수와 역끝내기 판의 크기를 넓혀 없앤다(docs/map.json 바둑 next)
+  it("한 크기나 두 크기의 합·차이가 얼마 이상이거나 얼마와 같으면 역끝내기라고 외운 풀이는, 문턱을 답에 맞춰도 이름 붙은 예외 말고는 넷까지만 맞힌다", () => {
+    const names = ["역끝내기", "첫째 후수", "둘째 후수", "셋째 후수"];
+    const sizes = all.map(({ story: s }) =>
+      [s.rev, s.big, s.second, s.third].map((x) => x.size),
+    );
+    const values: [string, number[]][] = names.flatMap((a, i) => [
+      [a, sizes.map((v) => v[i] as number)] as [string, number[]],
+      ...names
+        .slice(i + 1)
+        .flatMap((b, j) =>
+          [1, -1].map((sign): [string, number[]] => [
+            `${a} ${sign > 0 ? "+" : "−"} ${b}`,
+            sizes.map(
+              (v) => (v[i] as number) + sign * (v[i + 1 + j] as number),
+            ),
+          ]),
+        ),
+    ]);
+    const most = values.map(([k, xs]) => {
+      const hits = xs.flatMap((cut) =>
+        [
+          (x: number) => x >= cut,
+          (x: number) => x > cut,
+          (x: number) => x === cut,
+        ].flatMap((says) => {
+          const hit = all.filter(
+            ({ right, rev }, i) => says(xs[i] as number) === (right === rev),
           ).length;
           return [hit, all.length - hit];
         }),
-      ),
-    );
-    expect(most).toEqual([4, 4, 4, 4, 4]);
+      );
+      return [k, Math.max(...hits)] as const;
+    });
+    expect(Object.fromEntries(most.filter(([, n]) => n > 4))).toEqual({
+      "역끝내기 + 둘째 후수": 6,
+      "역끝내기 − 둘째 후수": 6,
+      "역끝내기 − 셋째 후수": 5,
+      "둘째 후수 − 셋째 후수": 5,
+    });
   });
 });
 
@@ -269,7 +291,7 @@ describe("네 곳의 역끝내기: 화면 판정과 해설", () => {
       const right = spotsOf(p).find((s) => s.includes(answer)) ?? [];
       const near = right.find((at) => at !== answer) as number;
       expect(rightSpotWrong(p, near)?.text).toBe(
-        `${fourReverseStory(p).best.label}를 고른 것은 맞지만, 이 점에 두면 정답보다 점수 차가 작아요.`,
+        `${fourReverseStory(p).best.label}를 고른 것은 맞지만, 이 점에 두면 정답보다 흑이 손해예요.`,
       );
       // 힌트가 가리키는 글자가 정답 점에 놓인다
       expect(rightSpotWrong(p, near)?.hint).toBe(

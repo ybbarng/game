@@ -1,20 +1,24 @@
 // 끝내기 문제 모두: 단수가 아니어도 끊겨서 받아야 하는 숨은 선수와, 처음부터 잡히는데 표시되지 않은 돌이 없는지 본다.
 // 이런 판이라 정답이 틀렸거나 여럿이던 문제 여섯을 뺐다(2026-12-31, docs/25). 읽는 법과 보지 못하는 것은 endgame-cut-suite.ts,
-// 판 전체를 끝까지 읽는 법은 endgame-whole-suite.ts. 모두 다시 읽기는 bench endgame-checked.strength.ts가 한다
+// 판 전체를 끝까지 읽는 법은 endgame-whole-suite.ts, 첫 수마다의 값을 확정하는 법은 endgame-proof-suite.ts. 모두 다시 읽기는 bench endgame-checked.strength.ts가 한다
 import { endgameReader, groupOf, neighbors, pointAt } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 import CHECKED from "./endgame-checked.json";
 import {
   ENDGAMES,
-  type Endgame,
-  type EndgameCheck,
-  endgameKey,
-  endgameSourceCount,
   endgameSourceHash,
-  READ_WHOLE,
+  endgameSourceNames,
   RETIRED,
 } from "./endgame-checked-suite";
 import { CUT_DEPTH, CUT_NEAR, hiddenSente } from "./endgame-cut-suite";
+import {
+  type Endgame,
+  type EndgameCheck,
+  endgameKey,
+  isKept,
+  isSettled,
+  READ_WHOLE,
+} from "./endgame-settle-suite";
 import { ROOM, readWhole, wholeArea } from "./endgame-whole-suite";
 import { koFree } from "./ko-free";
 import { endgameArea, PUZZLE_SIZE, puzzleState } from "./study";
@@ -25,7 +29,17 @@ const retired = CHECKED.retired as EndgameCheck[];
 
 describe("끝내기 문제의 숨은 선수와 처음부터 잡히는 돌: 기록", () => {
   it("기록이 지금 판·해설과 지금 소스로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
-    expect(endgameSourceCount()).toBe(6);
+    // 확인 기준과 수순 고르기까지 지문에 든다. 빠지면 그 계산을 잘못 바꿔도 옛 기록이 통과한다
+    expect(endgameSourceNames().sort()).toEqual([
+      "board.ts",
+      "endgame-cut-suite.ts",
+      "endgame-proof-suite.ts",
+      "endgame-settle-suite.ts",
+      "endgame-whole-suite.ts",
+      "match.ts",
+      "puzzle.ts",
+      "scenario.ts",
+    ]);
     expect(CHECKED.source).toBe(endgameSourceHash());
     const keys = (ps: readonly Endgame[]) =>
       ps.map((p) => [p.id, endgameKey(p)]);
@@ -81,6 +95,37 @@ describe("정답이 틀렸거나 여럿이라 뺀 옛 문제는 이 검사에 �
     const score = (at: string) =>
       read.choices.find((c) => c.at === parsePoint(at))?.score;
     expect([score("E3"), score("F9")]).toEqual([3, 1]);
+  });
+});
+
+describe("첫 수마다의 값을 확정한 문제", () => {
+  const settled = checked.filter((c) => c.settled);
+
+  it("네 곳의 역끝내기를 뺀 끝내기 문제는 모두 확정한다", () => {
+    expect(settled.map((c) => c.id)).toEqual(
+      ENDGAMES.filter((p) => p.mode !== "four-reverse").map((p) => p.id),
+    );
+  });
+
+  it.each(ENDGAMES.filter(isSettled).map((p) => [p.id, p] as const))(
+    "%s: 표시된 곳 안에서 정답 하나가 다른 모든 첫 수보다 2점 이상 낫다",
+    (id, p) => {
+      const now = settled.find((c) => c.id === id)?.settled;
+      const [top, second] = (now?.scores ?? "")
+        .split(", ")
+        .map((s) => s.split(" "));
+      expect(top?.[0]).toBe(p.solution);
+      expect(Number(top?.[1]) - Number(second?.[1])).toBeGreaterThanOrEqual(2);
+      expect(now?.unproven).toBe("");
+    },
+  );
+
+  it("상대가 판 어디에 두어도 정답이 그대로인지 보는 문제에는 걸린 첫 수가 없다", () => {
+    const kept = settled.filter((c) => c.settled?.lost);
+    expect(kept.map((c) => c.id)).toEqual(
+      ENDGAMES.filter(isKept).map((p) => p.id),
+    );
+    expect(kept.filter((c) => c.settled?.lost?.length)).toEqual([]);
   });
 });
 
