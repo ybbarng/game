@@ -14,6 +14,7 @@ import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { puzzleState, solutionOf, spotSizesOf, spotsOf } from "./study";
 import {
   endgameSpots,
+  equalStakes,
   isFirstInSet,
   sameStakes,
   sharedRest,
@@ -144,6 +145,13 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
     // 걸린 돌이 두 점과 한 점
     const other = sized("endgame-bigger-12");
     expect(sameStakes(other.board, other.b, other.a)).toBe("");
+    // 돌이 걸리지 않은 곳끼리는 같은 것으로 치지 않는다
+    const bare = sized("endgame-sente-1");
+    expect([bare.a, bare.b].map((s) => stakeOf(bare.board, s.spot))).toEqual([
+      null,
+      null,
+    ]);
+    expect(equalStakes(bare.board, [bare.a.spot, bare.b.spot])).toBe("");
   });
 
   it("큰 끝내기: 작은 곳에 빈 점이 여럿이면 흑의 이득이 나오는 자리를 부르고, 그 자리는 흑이 그곳에 둔 판에서 새로 흑 것이다", () => {

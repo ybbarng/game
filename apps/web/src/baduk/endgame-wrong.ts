@@ -1,5 +1,5 @@
 import type { Board } from "@game/baduk-engine";
-import { obj, ra, subj } from "@/lib/josa";
+import { copula, obj, ra, subj } from "@/lib/josa";
 import type { BadukPuzzle } from "./puzzles";
 import { puzzleState, solutionOf, spotMoveOf, spotsOf } from "./study";
 import { compareSums, equalStakes, SPOT_LABELS } from "./study-explain";
@@ -53,7 +53,7 @@ export function endgameWrong(
     const held = equalStakes(puzzleState(puzzle).board, spotsOf(puzzle));
     return held
       ? {
-          hint: `걸린 돌은 두 곳 모두 ${held}이에요. 빈 점까지 세어 견줘 봐요.`,
+          hint: `걸린 돌은 두 곳 모두 ${copula(held)}. 빈 점까지 세어 견줘 봐요.`,
         }
       : null;
   }
