@@ -217,6 +217,17 @@ describe("상대가 판 어디에 두어도 정답이 그 값을 지키는지 �
     },
   );
 
+  it("「큰 끝내기부터」 9번: 정답이 흑 −3, 둘째가 −5이고, 어느 쪽이든 한 점만 틀려도 걸린다", () => {
+    const p = ENDGAMES.find((x) => x.id === "endgame-bigger-9");
+    if (!p) throw new Error("문제가 없다");
+    const best = solutionOf(p);
+    expect(lostOf(p, { best, score: -3, rest: -5 })).toEqual([]);
+    expect(lostOf(p, { best, score: -2, rest: -5 })).toEqual([best]);
+    expect(lostOf(p, { best, score: -3, rest: -6 })).toContain(
+      pointAt("E3", PUZZLE_SIZE),
+    );
+  });
+
   it("틀린 정답을 넣으면 그 수와 진짜 정답이 함께 걸린다", () => {
     const p = ENDGAMES.find((x) => x.id === "endgame-bigger-9");
     if (!p) throw new Error("문제가 없다");
