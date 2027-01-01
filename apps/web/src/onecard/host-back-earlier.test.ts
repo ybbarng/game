@@ -52,6 +52,27 @@ it.each([
   },
 );
 
+it("원카드 일반방: 새 판의 화면이 닿기 전에 방장이 앞 판으로 돌아와도 방장을 짚지 않는다", async () => {
+  const room = await startOnecard({ plain: true, bankrupt: true });
+  const { host } = room;
+  for (let i = 0; i < 2; i++) await toNextBoard(room);
+  keepStore(room.store as never);
+  const { turnNo } = stateOf(host);
+  const send = host.transport.send.bind(host.transport);
+  host.transport.send = (message, to) => {
+    if ((message as { t?: string }).t !== "snapshot") send(message, to);
+  };
+  host.match?.submit({ type: "draw" });
+  await until(() => stateOf(host).turnNo > turnNo, "방장이 둠");
+  // 참가자가 보낸 핑의 답에는 새 판의 번호가 실려 온다
+  await gathered(room);
+
+  await reloadHost(room);
+  expect(stateOf(room.host).turnNo).toBe(turnNo);
+  for (let i = 0; i < 3; i++) await gathered(room);
+  expect(room.incidents).toEqual([]);
+});
+
 describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다른 판에서 외침을 판정했다", () => {
   /** 참가자는 돌아온 방장에게서 한 판 앞의 화면과 발표를 받고, 그 뒤에 지금 화면을 받는다 */
   async function rejudged() {
