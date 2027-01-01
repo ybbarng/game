@@ -270,6 +270,9 @@ async function numberTableFits(page: Page, has: boolean, what: string) {
   await atBothWidths(page, async (size) => {
     expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
   });
+  // 앞서 창을 몇 번 바꿨는지와 상관없이, 더 빠듯한 좁은 폭에서 본다
+  if (page.viewportSize()?.width !== NARROW.width)
+    await page.setViewportSize(NARROW);
   await widenText(table);
   expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
   // 표가 있는 쪽이 이어지면 같은 요소를 다시 써서, 키운 글자가 다음 쪽에 남는다
@@ -492,13 +495,16 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       await expect(
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
-    await atBothWidths(page, async (size) => {
-      if (step.kind === "explain") await breaksAtWords(page, `${what} ${size}`);
-      await page.screenshot({
-        path: shotPath(lesson.id, i + 1, size),
-        fullPage: true,
+    // 문제 쪽은 여기서 스크린샷만 남긴다. 찍지 않는 CI에서는 쪽마다 창을 두 번 바꾸지 않는다
+    if (step.kind === "explain" || SAVE_SCREENSHOTS)
+      await atBothWidths(page, async (size) => {
+        if (step.kind === "explain")
+          await breaksAtWords(page, `${what} ${size}`);
+        await page.screenshot({
+          path: shotPath(lesson.id, i + 1, size),
+          fullPage: true,
+        });
       });
-    });
     await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain") {
       if (page.viewportSize()?.width !== WIDE.width)
