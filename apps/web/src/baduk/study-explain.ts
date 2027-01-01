@@ -2032,21 +2032,24 @@ function compareLines(puzzle: Endgame): string[] {
 }
 
 /**
- * 걸린 돌 수가 같은데 크기가 다른 까닭: 「걸린 돌은 두 곳 모두 한 점이지만, 주인이 바뀌는 빈 점이 B는 H2·J1 2개이고 A는
- * E7 1개예요. 」 걸린 돌 수가 다르면 빈 글
+ * 걸린 돌 수가 같은데 크기가 다른 까닭: 「걸린 돌은 J2와 F7 한 점씩으로 같지만, 먼저 둔 쪽이 차지하는 빈 점이 B는 H2·J1
+ * 두 점이고 A는 E7 한 점이에요. 」 걸린 돌 수가 다르면 빈 글
  */
 function sameStakes(
   board: Board,
   mine: { label: string; spot: readonly number[] },
   other: { label: string; spot: readonly number[] },
 ): string {
-  const count = stakeOf(board, mine.spot)?.stones.length;
-  if (!count || stakeOf(board, other.spot)?.stones.length !== count) return "";
+  const [held, less] = [mine, other].map(
+    (s) => stakeOf(board, s.spot)?.stones ?? [],
+  ) as [number[], number[]];
+  if (held.length === 0 || less.length !== held.length) return "";
+  const at = (ps: readonly number[]) => ps.map(named).join("·");
   const empties = (s: { spot: readonly number[] }) => {
-    const at = turnedPoints(board, s.spot).filter((p) => board[p] === 0);
-    return `${at.map(named).join("·")} ${at.length}개`;
+    const turned = turnedPoints(board, s.spot).filter((p) => board[p] === 0);
+    return `${at(turned)} ${points(turned.length)}`;
   };
-  return `걸린 돌은 두 곳 모두 ${points(count)}이지만, 주인이 바뀌는 빈 점이 ${topic(mine.label)} ${empties(mine)}이고 ${topic(other.label)} ${copula(empties(other))}. `;
+  return `걸린 돌은 ${wa(at(held))} ${at(less)} ${points(held.length)}씩으로 같지만, 먼저 둔 쪽이 차지하는 빈 점이 ${topic(mine.label)} ${empties(mine)}이고 ${topic(other.label)} ${copula(empties(other))}. `;
 }
 
 /** 작은 곳의 크기: 「A(E7)는 1 + 3 = 4점짜리라 더 작아요.」 빈 점이 여럿 이어진 곳은 눈으로 세기 어려워 이득이 어디서 나오는지도 말한다 */
