@@ -62,8 +62,22 @@ function holdsScreens({ net }: OnecardRoom) {
   };
   return () => {
     holding = false;
-    for (const pass of held) pass();
+    for (const pass of held.splice(0)) pass();
   };
+}
+
+/** 참가자가 끊긴 사이 `meanwhile`을 하고, 같은 방장과 다시 이어진다. 끊기기 전에 붙잡힌 화면은 닿지 않는다 */
+async function cutsWhile(
+  { net }: OnecardRoom,
+  arrive: () => void,
+  meanwhile: () => Promise<void>,
+) {
+  net.disconnect("g0");
+  await cryptoIdle();
+  await meanwhile();
+  arrive();
+  await cryptoIdle();
+  net.reconnect("g0");
 }
 
 /** 방장이 지금 판에 외치고, 참가자가 들은 발표의 판 번호를 모두 낸다 */
@@ -118,21 +132,32 @@ it.each([
   },
 );
 
-it("돌아온 방장의 화면을 받지 못한 채 방장이 한 판 더 나아가 다시 새로고침한다", async () => {
-  const room = await startOnecard({ bankrupt: true });
-  while (stateOf(room.host).turn !== 0) await toNextBoard(room);
-  const { turnNo } = stateOf(room.host);
-  holdsScreens(room);
-  await reloadHost(room);
-  expect(await hostShouts(room)).toEqual([turnNo]);
-  room.host.match?.submit({ type: "draw" });
-  await until(() => stateOf(room.host).turnNo > turnNo, "방장이 둠");
+it.each([
+  ["다시 새로고침한다", true],
+  ["같은 연결로 다시 이어진다", false],
+])(
+  "돌아온 방장의 화면을 받지 못한 채 방장이 한 판 더 나아가 %s",
+  async (_how, again) => {
+    const room = await startOnecard({ bankrupt: true });
+    while (stateOf(room.host).turn !== 0) await toNextBoard(room);
+    const { turnNo } = stateOf(room.host);
+    const arrive = holdsScreens(room);
+    await reloadHost(room);
+    expect(await hostShouts(room)).toEqual([turnNo]);
+    const moves = async () => {
+      room.host.match?.submit({ type: "draw" });
+      await until(() => stateOf(room.host).turnNo > turnNo, "방장이 둠");
+    };
+    if (again) {
+      await moves();
+      await reloadHost(room);
+    } else await cutsWhile(room, arrive, moves);
 
-  await reloadHost(room);
-  await until(() => viewOf(room.guest).turnNo > turnNo, "나아간 화면");
-  await gathered(room);
-  expect(named(room)).toEqual([]);
-});
+    await until(() => viewOf(room.guest).turnNo > turnNo, "나아간 화면");
+    await gathered(room);
+    expect(named(room)).toEqual([]);
+  },
+);
 
 it("한 판 더의 첫 판들에서 들은 발표를 앞 게임의 판과 견주지 않는다", async () => {
   const room = await startOnecard({ bankrupt: true });

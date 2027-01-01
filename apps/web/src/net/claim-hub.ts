@@ -252,7 +252,7 @@ export class ClaimHub<View = unknown> {
    * 닿은 뒤에 본다. 아니면 null
    */
   private early: ClaimsResolved[] | null = null;
-  /** 참가자: 그 첫 화면 앞에 본 발표. 판 번호는 그 화면이 닿은 뒤에 한 번 더 본다 */
+  /** 참가자: 그 첫 화면 앞에 본 발표 */
   private seenEarly: ClaimsResolved[] = [];
   /** 참가자: 지금까지 받은 발표의 가장 뒤 판 */
   private judgedAt = Number.NEGATIVE_INFINITY;
@@ -654,14 +654,14 @@ export class ClaimHub<View = unknown> {
   hostBack(restarted = false): void {
     if (this.line !== "lost") return;
     this.line = "back";
+    // 끊긴 사이 정직한 방장이 다음 판으로 나아갔을 수 있다
+    this.seenEarly = [];
     if (!restarted) return;
     const told = this.ahead.map((a) => a.board);
     // 첫 화면을 받기 전에 또 새로고침했다
     if (this.early) told.push(this.toldBefore);
     this.toldBefore = Math.max(this.judgedAt, ...told);
     this.early ??= [];
-    // 그 앞 연결에서 온 발표는 이 연결의 첫 화면과 견줄 수 없다
-    this.seenEarly = [];
     // 돌아온 방장은 그 판까지 가지 않았을 수 있다
     this.ahead = [];
   }
@@ -1281,7 +1281,7 @@ export class ClaimHub<View = unknown> {
 
   /**
    * 참가자: 발표의 판 번호가 내가 받은 판과 맞는가. 방장 화면은 내 화면보다 늦을 수 없다. 줄여 말하면 옛 판 청구를 받아
-   * 주려는 것이다. 새로고침한 방장의 첫 화면을 기다리는 동안은 닿은 화면이 새로고침 전의 것이라 보이는 판과 견준다
+   * 주려는 것이다. 정직한 방장도 새로고침하면 앞 판으로 돌아올 수 있다
    */
   private checkAt({ batch, at }: ClaimsResolved): boolean {
     const shown = this.latest ?? Number.NEGATIVE_INFINITY;

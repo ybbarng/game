@@ -1317,6 +1317,36 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       },
     );
 
+    it.each([
+      ["같은 연결로 다시 이어져 다음 판을", false],
+      ["또 새로고침해 다음 판을", true],
+      ["새 게임을 열어 그 게임의 2번 판을", null],
+    ])(
+      "지금 판의 발표를 들은 뒤, 방장이 %s 첫 화면으로 보여도 이의하지 않는다",
+      async (_how, restarted) => {
+        const t = setup();
+        warmUp(t.clock);
+        const { g1, g2 } = t.hubs;
+        for (const hub of Object.values(t.hubs)) hub.observe(1);
+        g1.hostLost();
+        g1.hostBack(true);
+        const heard: number[] = [];
+        g1.onResolved((r) => heard.push(r.at));
+        g2.claim({}, { seen: 1, rtMs: 250 });
+        t.clock.advance(1_000);
+        await until(() => t.resolved.length === 1);
+        t.clock.advance(100);
+        expect(heard).toEqual([1]);
+        if (restarted === null) g1.reopen();
+        else {
+          g1.hostLost();
+          g1.hostBack(restarted);
+        }
+        g1.observe(2);
+        expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+      },
+    );
+
     it("한 판 더에서는 앞 게임에서 먼저 온 발표를 보지 않는다", async () => {
       const { t, heard } = await beforeScreen();
       t.nextGame("host", "g1", "g2");
