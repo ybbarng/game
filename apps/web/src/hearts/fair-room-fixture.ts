@@ -12,6 +12,7 @@ import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom, type IncidentNotice } from "@/net/host-room";
 import type { HostStore } from "@/net/host-store";
+import { rememberPow } from "@/net/remember-pow-fixture";
 import { MemoryNetwork } from "@/net/transport";
 
 import { heartsRoomKit } from "./fair-table";
@@ -21,7 +22,7 @@ import { heartsRoomKit } from "./fair-table";
  * fair-room-reload)로 나눠 동시에 돌게 한다
  */
 
-await prepareGroup("r255");
+rememberPow(await prepareGroup("r255"));
 
 /**
  * 방장 대국에서 끝난 판 수를 센다. 게임 끝(끝 점수)까지 두면 판 수가 섞기 운에 달려(끝 점수는 10보다 작게 못

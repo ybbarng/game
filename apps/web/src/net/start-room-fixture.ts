@@ -13,10 +13,11 @@ import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import type { HostStore } from "./host-store";
 import type { Commitment, HostMessage, LobbyState, Reveal } from "./protocol";
+import { rememberPow } from "./remember-pow-fixture";
 import { roomRandom } from "./room-random-fixture";
 import { MemoryNetwork } from "./transport";
 
-await prepareGroup("r255");
+rememberPow(await prepareGroup("r255"));
 
 export const rules = presetRules("standard5");
 export const random = roomRandom("attacks");
