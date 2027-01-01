@@ -215,8 +215,15 @@ describe("정답이 함께 구한 기물", () => {
       "45",
       "49",
     ],
+    [
+      "노리던 마를 묶음(되잡을 수도 있지만 한이 잡지 못한다)",
+      { "94": "cK", "61": "cR", "66": "cN", "35": "hK", "45": "hN" },
+      "61-65",
+      "45",
+      "66",
+    ],
   ])(
-    "옮긴 기물이 되잡지 못하면 그 기물이 지킨다고 하지 않는다: %s",
+    "옮긴 기물이 되잡아 지킨 것이 아니면 지킨다고 하지 않는다: %s",
     (_name, pieces, text, by, at) => {
       const { board } = createJanggiScenario({ pieces });
       const threat = { at: pointAt(at), attackers: [pointAt(by)] };
