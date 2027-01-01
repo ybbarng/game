@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { until } from "@/hwatu/fair-room-fixture";
+import { type AnyGuest, until } from "@/hwatu/fair-room-fixture";
+import type { ClaimsResolved } from "@/net/claim";
+import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { SCREENS_DIFFER } from "@/net/fair-verify";
 import { resultOf } from "@/net/fold-start-fixture";
 import { keepStore } from "@/net/stale-store-fixture";
@@ -143,5 +145,129 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
       "새 게임 첫 화면",
     );
     expect(await endResult(room)).toEqual([{ ok: true }]);
+  });
+
+  describe("외침의 순서를 견주는 해시가 아직 끝나지 않았다", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /**
+     * 방장이 한 판 앞으로 돌아와, 그보다 앞 판에 난 동점 외침 둘을 참가자가 아는 것과 다른 순서로 발표하고 게임을
+     * 끝까지 둔다. 참가자가 순서를 견주는 해시는 돌려준 함수를 부를 때까지 끝나지 않는다. `heard`는 발표를 들은 첫
+     * 참가자로 한 번 부른다
+     */
+    async function endsWhileHashing(heard?: (guest: AnyGuest) => void) {
+      const room = await startOnecard({
+        players: 3,
+        plain: true,
+        bankrupt: true,
+      });
+      for (let i = 0; i < 3; i++) await toNextBoard(room);
+      keepStore(room.store as never);
+      const back = stateOf(room.host).turnNo;
+      await toNextBoard(room);
+      const host = await reloadHost(room);
+      await until(
+        () => room.guests.every((g) => viewOf(g).turnNo === back),
+        "앞 판의 화면",
+      );
+      // 전과 같은 수를 두면 참가자가 본 화면이 모두 기록에 있다
+      await toNextBoard(room);
+
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      let announced = false;
+      let release = () => {};
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      vi.spyOn(crypto.subtle, "digest").mockImplementation(
+        async (name, data) => {
+          const text = new TextDecoder().decode(data as Uint8Array);
+          if (announced && text.includes("claim-race")) await released;
+          return digest(name, data);
+        },
+      );
+      const hub = host.claims as unknown as {
+        announce(resolved: ClaimsResolved): void;
+      };
+      const announce = hub.announce.bind(hub);
+      hub.announce = (resolved) => {
+        announced = true;
+        announce({ ...resolved, entries: [...resolved.entries].reverse() });
+      };
+      for (const g of room.guests)
+        g.claims?.claim({}, { seen: back - 1, rtMs: 300 });
+      await gathered(room);
+      expect(announced).toBe(true);
+      heard?.(room.guest);
+
+      while (stateOf(room.host).phase !== "over") await toNextBoard(room);
+      await until(
+        () =>
+          room.guests.every(
+            (g) => (g as unknown as { endHeard: boolean }).endHeard,
+          ),
+        "끝 기록",
+      );
+      await cryptoIdle();
+      return { room, release };
+    }
+
+    it.each([
+      ["끝나면", "release"],
+      ["끝나지 않아도", "advance"],
+    ] as const)(
+      "해시가 %s 끝 결과는 「확인하지 못함」으로 나온다",
+      async (_when, how) => {
+        const { room, release } = await endsWhileHashing();
+        // 결과를 내기 전에 기다린다
+        expect(room.audits).toEqual([]);
+        if (how === "release") release();
+        else room.clock.advance(5_000);
+        await until(() => room.audits.length === 2, "두 참가자의 끝 결과");
+        // 결과를 낸 뒤에 끝난 해시는 결과를 다시 알리지 않는다
+        release();
+        await cryptoIdle();
+        expect(room.audits).toEqual([...UNCHECKED, ...UNCHECKED]);
+      },
+    );
+
+    it.each([
+      ["해시를 기다리다", false],
+      ["끝 기록을 듣자마자", true],
+    ])("참가자가 %s 방을 나가면 더 기다리지 않는다", async (_when, atOnce) => {
+      const { room } = await endsWhileHashing((guest) => {
+        const { claims } = guest;
+        if (!atOnce || !claims) return;
+        // 끝 기록을 들으면 외침 통로부터 닫는다
+        const close = claims.close.bind(claims);
+        claims.close = () => {
+          claims.close = close;
+          close();
+          guest.leave();
+        };
+      });
+      if (!atOnce) room.guest.leave();
+      // 시계를 감지 않아도 나온다
+      await until(() => room.audits.length > 0, "나간 참가자의 끝 결과");
+      expect(room.audits).toEqual(UNCHECKED);
+    });
+
+    it("한 판 더는 앞 게임의 끝 결과가 나온 뒤에 시작하고, 새 게임의 끝 결과는 「문제없음」이다", async () => {
+      const { room, release } = await endsWhileHashing();
+      const again = resultOf(room.host.rematch());
+      await cryptoIdle();
+      expect(room.audits).toEqual([]);
+      release();
+      expect(await again).toBe("시작");
+      expect(room.audits.splice(0)).toEqual([...UNCHECKED, ...UNCHECKED]);
+      await until(
+        () =>
+          room.guests.every((g) => g.match !== null && viewOf(g).turnNo === 0),
+        "새 게임 첫 화면",
+      );
+      while (stateOf(room.host).phase !== "over") await toNextBoard(room);
+      await until(() => room.audits.length === 2, "새 게임의 끝 결과");
+      expect(room.audits).toEqual([{ ok: true }, { ok: true }]);
+    });
   });
 });

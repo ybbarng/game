@@ -116,15 +116,11 @@ async function drawCatchers(
   return order.flatMap((s) => bySeat.get(s) ?? []);
 }
 
-/**
- * 겨루기 순서(엔진 `raceOrder`와 같은 규칙). 잡는 사람끼리 동점이 없으면 함께 뽑기 없이 바로 끝난다.
- * `label`은 묶음 번호(같은 청구라도 묶음마다 다른 뽑기)
- */
-export async function raceArrange(
+/** 겨루기 순서대로 늘어놓은 동점 묶음. 누가 본인인지는 묶음 안의 차례만 정한다 */
+export function raceGroups(
   items: readonly RaceItem[],
   tieMs: number,
-  label: string,
-): Promise<RaceItem[]> {
+): RaceItem[][] {
   const left = items
     .map((item, i) => ({ item, i }))
     .sort(
@@ -135,14 +131,29 @@ export async function raceArrange(
         a.i - b.i,
     )
     .map((x) => x.item);
-  const out: RaceItem[] = [];
-  let g = 0;
+  const groups: RaceItem[][] = [];
   while (left.length > 0) {
     const head = left[0] as RaceItem;
     const group = left.filter(
       (x) => x.claim.seen === head.claim.seen && x.rt <= head.rt + tieMs,
     );
     for (const x of group) left.splice(left.indexOf(x), 1);
+    groups.push(group);
+  }
+  return groups;
+}
+
+/**
+ * 겨루기 순서(엔진 `raceOrder`와 같은 규칙). 잡는 사람끼리 동점이 없으면 함께 뽑기 없이 바로 끝난다.
+ * `label`은 묶음 번호(같은 청구라도 묶음마다 다른 뽑기)
+ */
+export async function raceArrange(
+  items: readonly RaceItem[],
+  tieMs: number,
+  label: string,
+): Promise<RaceItem[]> {
+  const out: RaceItem[] = [];
+  for (const [g, group] of raceGroups(items, tieMs).entries()) {
     const owners = group.filter((x) => x.owner);
     const catchers = group.filter((x) => !x.owner);
     out.push(
@@ -151,7 +162,6 @@ export async function raceArrange(
         ? await drawCatchers(catchers, `${label}:${g}`)
         : catchers),
     );
-    g++;
   }
   return out;
 }

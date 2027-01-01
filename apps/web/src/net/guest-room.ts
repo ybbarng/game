@@ -210,6 +210,9 @@ export const UNSEEN =
 /** 다시 이어진 방장이 놓친 화면을 다시 보내기를 기다리는 시간. 화면은 환영 바로 뒤에 오므로 느린 기기에도 넉넉하다 */
 const LOST_SCREEN_WAIT_MS = 30_000;
 
+/** 끝 결과를 내기 전에, 받은 외침 발표의 순서를 맞춰 보는 해시를 기다리는 시간 */
+const ORDER_WAIT_MS = 5_000;
+
 /** 돌아온 방에서 다시 누른 행동을, 전에 이 행동 바로 앞에 본 화면이 올 때까지 맡아 두는 시간. 다른 사람이 다시 고를 만큼 둔다 */
 const HOLD_MS = 15_000;
 
@@ -2118,6 +2121,7 @@ export class GuestRoom<
     this.stopWaiting();
     this.dealAsk?.stop();
     this.stopScreenWait?.();
+    this.stopOrderWait?.();
     for (const { stop } of [...this.answerWaits]) stop();
     for (const cancel of this.resends.values()) cancel();
     this.transport.leave();
@@ -4094,7 +4098,8 @@ export class GuestRoom<
   ): Promise<void> {
     const gameNo = this.playing();
     const place = this.place();
-    const { rejudged } = this;
+    const { rejudged: known } = this;
+    const ordered = this.claims?.ordered();
     const checked = await this.checkEnd(message, place).catch(
       // 모양이 틀린 기록으로 다시 계산이 멈춰도 결과 없이 끝나지 않는다.
       (error: unknown): AuditResult => {
@@ -4102,6 +4107,7 @@ export class GuestRoom<
         return { ok: false, reason: UNREADABLE_END };
       },
     );
+    const rejudged = known || (ordered && (await this.orderChecked(ordered)));
     // 게임 중에 내 기기가 부정을 찾았으면, 그 뒤에 끝낸 기록이 맞아떨어져도 통과가 아니다. 끝 기록까지 어긋나도 게임
     // 중에 알린 까닭 그대로 말한다.
     const found = this.foundIncident;
@@ -4145,6 +4151,26 @@ export class GuestRoom<
       this.tellSeat();
     }
   }
+
+  /** 받은 외침 발표를 모두 맞춰 본 결과(`ClaimHub.ordered`). `ORDER_WAIT_MS`까지 나오지 않으면 참으로 본다 */
+  private orderChecked(ordered: Promise<boolean>): Promise<boolean> {
+    // 확인하는 사이 나갔으면 지금까지 나온 결과만 본다
+    if (this.left) return Promise.race([ordered, Promise.resolve(true)]);
+    return new Promise((resolve) => {
+      const cancel = this.clock.after(ORDER_WAIT_MS, () => resolve(true));
+      this.stopOrderWait = () => {
+        cancel();
+        resolve(true);
+      };
+      void ordered.then((found) => {
+        cancel();
+        resolve(found);
+      });
+    });
+  }
+
+  /** 발표 순서를 기다리는 일(`orderChecked`)을 그때까지 모른 채로 끝내는 함수. 방을 나가면 더 기다리지 않는다 */
+  private stopOrderWait: (() => void) | null = null;
 
   /** 끝 기록을 다시 계산한다 */
   private async checkEnd(
