@@ -35,7 +35,7 @@ function lostUpTo({ at, forgotten }: Cursor): number[] {
  *   차례대로 들어 있는지만 본다.
  * - 빠진 것은 끝에서만 안다(`verifyUnsignedDone`). `complete`가 아니면(판마다 검증) 끝 확인은 건너뛴다.
  * - 판 번호는 줄지 않으므로 정직한 발표의 판 번호(`at`)는 마지막 판보다 클 수 없다. 크면 정직한 청구를 "늦음"으로
- *   버리려고 부풀린 것이다. 끊겼는지, 화면을 받았는지와 상관없다.
+ *   버리려고 부풀린 것이다. 끊겼는지, 화면을 받았는지와 상관없다. 돌아온 방장에게 없을 수 있는 발표(`forgotten`)는 뺀다.
  * 같은 `context`로 차례대로 부르는 동안의 진행 위치는 `context`를 열쇠로 든다
  */
 export function claimsVerifier<Action>(
@@ -129,7 +129,15 @@ export function claimsVerifier<Action>(
       else if (c.at < end)
         return "방장이 발표한 청구 묶음이 기록에서 빠졌어요.";
       const resolved = (context.claimsResolved ?? []) as ClaimsResolved[];
-      const ahead = resolved.find((r) => r.at > lastBoard);
+      const ahead = resolved.find((r, i) => {
+        if (r.at <= lastBoard) return false;
+        // 돌아온 방장이 그 판까지 다시 가지 않고 끝냈을 수 있다
+        const lost = context.forgotten?.some(
+          ({ from, to, reached }) => from <= i && i < to && reached(),
+        );
+        if (lost) context.onForgotten?.();
+        return !lost;
+      });
       return ahead
         ? `방장 발표의 판 번호(${ahead.at})가 게임의 마지막 판(${lastBoard})보다 커요(없는 판을 댔어요).`
         : null;

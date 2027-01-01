@@ -177,4 +177,37 @@ describe("claimsVerifier: 앞 판으로 돌아온 방장", () => {
       lost: true,
     });
   });
+
+  /** 발표 셋 가운데 1번만 돌아온 방장에게 없을 수 있다. `ahead`번의 판 번호가 마지막 판보다 크다 */
+  function endsEarly(ahead: number, reached = true) {
+    let lost = false;
+    const problem = run(
+      [],
+      {
+        claimsResolved: [0, 1, 2].map((batch) => ({
+          ...resolved(batch, true),
+          at: batch === ahead ? 9 : 5,
+        })),
+        complete: true,
+        forgotten: [{ from: 1, to: 2, reached: () => reached }],
+        onForgotten: () => {
+          lost = true;
+        },
+      },
+      5,
+    );
+    return { problem, lost };
+  }
+
+  it("돌아간 뒤의 발표는 게임이 그 판에 닿기 전에 끝나도 통과하고 알린다", () => {
+    expect(endsEarly(1)).toEqual({ problem: null, lost: true });
+  });
+
+  it.each([
+    ["그 앞의 발표", 0, true],
+    ["그 뒤의 발표", 2, true],
+    ["돌아간 화면이 기록에 없을 때의 발표", 1, false],
+  ])("%s가 마지막 판보다 뒤라고 하면 짚는다", (_name, ahead, reached) => {
+    expect(endsEarly(ahead, reached).problem).toContain("없는 판을 댔어요");
+  });
 });
