@@ -431,6 +431,23 @@ export function explainDefend(board: Board, move: Move): string[] {
           : `${obj(mover)} ${ro(pointName(move.to))} 옮겨 노리는 길을 막아요.`,
     );
   }
+  // 비킨 기물이 장군과 함께 노린 기물을 한이 어떻게 받아도 잡을 수 있을 때
+  const prize = pseudoTargets(after, move.to).filter(
+    (t) => after[t]?.startsWith("h") && after[t] !== "hK",
+  );
+  const [target] = prize;
+  if (
+    move.from === threat.at &&
+    prize.length === 1 &&
+    target !== undefined &&
+    pseudoTargets(after, move.to).includes(after.indexOf("hK")) &&
+    forkHolds(board, move)
+  ) {
+    const word = pieceAt(after, target);
+    lines.push(
+      `비키면서 장군을 부르고 ${word}도 함께 노려요. 한이 장군을 푸는 사이 ${obj(word)} 잡을 수 있어요.`,
+    );
+  }
   lines.push(
     move.from === threat.at
       ? "비킬 곳마다 또 잡히지 않는지, 다른 기물을 잃지 않는지 살펴요."

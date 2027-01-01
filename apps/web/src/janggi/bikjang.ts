@@ -132,7 +132,7 @@ export function explainBarred(board: Board, move: Move): string[] {
 export function scoreLine(board: Board): string {
   const cho = materialScore(board, "c");
   const han = materialScore(board, "h");
-  return `초는 ${cho}점, 한은 덤 ${HAN_BONUS}점을 더해 ${han}점이에요. ${subj(cho > han ? "초" : "한")} 앞서요.`;
+  return `남은 기물을 세면 초는 ${cho}점, 한은 덤 ${HAN_BONUS}점을 더해 ${han}점이에요. ${subj(cho > han ? "초" : "한")} 앞서요.`;
 }
 
 /** 장군을 받았는데, 두 궁 사이에 하나뿐인 내 기물이 장군 부른 기물을 잡으면 빅장이 되는 수 */
@@ -193,6 +193,10 @@ export interface WrongText {
 
 export const CALLED = "빅장이 되어 점수로 졌어요.";
 
+/** 빅장을 배우지 않는 묶음에서 빅장을 말할 때 붙이는 풀이 */
+export const FACING =
+  "두 궁이 같은 세로줄에서 사이에 기물 없이 마주 보면 빅장이고, 그 자리에서 판이 점수로 끝나요.";
+
 /** 이 수 뒤에 한이 빅장을 부르는 길 */
 export function hanCalls(after: Board): string | null {
   const calls = facingMoves(after, "h");
@@ -202,6 +206,39 @@ export function hanCalls(after: Board): string | null {
   return king.length > 0
     ? `한의 궁이 ${ro(names(king))} 가서 빅장을 부를 수 있어요.`
     : `한의 ${subj(pieceName(after, first.from))} 비켜서 빅장을 부를 수 있어요.`;
+}
+
+/**
+ * 내가 둔 뒤(`after`) 한이 빅장으로 점수에서 이기는 수순을 말한다. 수순은 한의 수부터 두 궁이 마주 볼 때까지고,
+ * 내 수로 끝나면 장군을 피한 내 궁이 마주 서는 것이다. 점수는 빅장이 된 판의 것이다
+ */
+export function calledText(after: Board, line: readonly Move[]): WrongText {
+  const [first] = line as [Move];
+  const end = line.reduce(applyMove, after);
+  const taken = after[first.to] !== "";
+  const took = `${pointName(first.to)}의 ${taken ? obj(pieceName(after, first.to)) : ""}`;
+  const mover = pieceName(after, first.from);
+  const to = ro(pointName(first.to));
+  const score = `그때 ${scoreLine(end)}`;
+  if (line.length % 2 === 0) {
+    const fled = line[line.length - 1] as Move;
+    return {
+      wrong: "빅장이 되어 한이 점수로 이겨요.",
+      wrongHint: `한이 ${taken ? `${took} 잡으며` : `${obj(mover)} ${to} 옮겨`} 장군을 부를 수 있어요. 내 궁이 ${ro(pointName(fled.to))} 피하면 두 궁이 마주 봐 빅장이 돼요. ${FACING} ${score}`,
+    };
+  }
+  const calls =
+    line.length > 1
+      ? `한이 먼저 ${taken ? `${took} 잡고` : `${obj(mover)} ${to} 옮기고`}, 그다음 빅장을 부를 수 있어요.`
+      : taken
+        ? `한이 ${took} 잡으면서 빅장을 부를 수 있어요.`
+        : after[first.from] === "hK"
+          ? `한의 궁이 ${to} 가서 빅장을 부를 수 있어요.`
+          : `한의 ${subj(mover)} ${to} 비켜서 빅장을 부를 수 있어요.`;
+  return {
+    wrong: "한이 빅장을 불러 점수로 이겨요.",
+    wrongHint: `${calls} ${FACING} ${score}`,
+  };
 }
 
 /**

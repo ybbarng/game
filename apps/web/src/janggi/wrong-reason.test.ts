@@ -1,19 +1,33 @@
-import { type Board, pointAt } from "@game/janggi-engine";
+import {
+  applyMove,
+  type Board,
+  inCheck,
+  kingsFacing,
+  legalMoves,
+  type Move,
+  pointAt,
+  pointName,
+} from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
+import { choLead } from "./bikjang";
 import { BY_SCORE, MATED, materialAfter } from "./material-read";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import { parseMove, puzzleState } from "./study";
-import { lostBy, materialWrong } from "./wrong-reason";
+import { materialWrong, type ReasonKind } from "./wrong-reason";
+import RECORDED from "./wrong-reason-moves.json";
+import { calledLine, isRead, reasonKind } from "./wrong-reason-suite";
 
+const PUZZLES = JANGGI_PUZZLE_SETS.flatMap(
+  (s): readonly JanggiPuzzle[] => s.puzzles,
+);
 const puzzleOf = (id: string) =>
-  JANGGI_PUZZLE_SETS.flatMap((s): readonly JanggiPuzzle[] => s.puzzles).find(
-    (p) => p.id === id,
-  ) as JanggiPuzzle;
+  PUZZLES.find((p) => p.id === id) as JanggiPuzzle;
+const boardOfPuzzle = (id: string) => puzzleState(puzzleOf(id)).board;
 
 /** 화면이 고르는 까닭. null이면 묶음의 기본 글 */
 const reasonOf = (id: string, move: string) =>
-  materialWrong(puzzleOf(id), puzzleState(puzzleOf(id)).board, parseMove(move));
+  materialWrong(puzzleOf(id), boardOfPuzzle(id), parseMove(move));
 
 const boardOf = (pieces: Record<string, string>): Board => {
   const board: string[] = Array(90).fill("");
@@ -38,62 +52,170 @@ describe("기물 점수 읽기", () => {
     expect(materialAfter(facing, "c", 3)).toBe(BY_SCORE);
     expect(materialAfter(facing, "h", 3)).toBe(-BY_SCORE);
   });
+
+  it("두 궁이 마주 본 판이 외통이기도 하면 엔진처럼 외통이 먼저다", () => {
+    // 한 궁(15)은 차 셋에 갇혔고, 초 궁(95)과 마주 본다
+    const both = boardOf({
+      "15": "hK",
+      "95": "cK",
+      "11": "cR",
+      "21": "cR",
+      "31": "cR",
+    });
+    expect(materialAfter(both, "h", 3)).toBe(-MATED);
+  });
 });
 
-describe("기물을 얻거나 지키는 문제에서 틀린 수의 까닭", () => {
+/** 까닭마다 그 까닭인 수. 적어 둔 기록이 아니라 판에서 다시 센다(모두 세는 것은 bench `wrong-reason.strength.ts`) */
+const SAMPLES: readonly [string, string, ReasonKind | null][] = [
+  ["defend-8", "76-99", "mated"],
+  ["defend-3", "04-05", "called"],
+  ["defend-2", "47-55", "even"],
+  ["defend-5", "75-54", "more"],
+  ["trade-6", "43-33", "more"],
+  ["palace-6", "16-19", "mate"],
+  // 정답이 두 수 만에 외통
+  ["palace-3", "14-13", "mate"],
+  ["defend-6", "82-87", "other"],
+  // 잃은 뒤 다음 수에 되찾는다
+  ["block-3", "94-84", "leg"],
+  // 한의 다음 수에는 그대로고, 그다음 수에 기물을 잃는다
+  ["defend-8", "76-59", null],
+  ["defend-10", "35-25", null],
+  // 잃지도 얻지도 않는 수. 「바로 얻는 이득이 없어요」는 참이다
+  ["trade-3", "94-95", null],
+  // 두자마자 빅장인 수는 화면이 바로 안다
+  ["defend-2", "76-68", null],
+];
+
+describe("틀린 수의 까닭 가리기", () => {
+  it.each(SAMPLES)("%s에서 %s: %s", (id, move, kind) => {
+    expect(reasonKind(puzzleOf(id), boardOfPuzzle(id), parseMove(move))).toBe(
+      kind,
+    );
+    const recorded = (RECORDED as Record<string, Record<string, string>>)[id];
+    expect(
+      Object.keys(recorded ?? {}).find((k) =>
+        recorded?.[k]?.split(" ").some((word) => word.split(">")[0] === move),
+      ) ?? null,
+    ).toBe(kind);
+  });
+
+  it("까닭을 가리는 묶음의 문제는 모두 세어 적어 두었고, 적은 수는 그 판에서 둘 수 있는 틀린 수다", () => {
+    expect(Object.keys(RECORDED)).toEqual(
+      PUZZLES.filter(isRead).map((p) => p.id),
+    );
+    for (const [id, found] of Object.entries(RECORDED)) {
+      const wrong = legalMoves(boardOfPuzzle(id), "c")
+        .map((m) => `${pointName(m.from)}-${pointName(m.to)}`)
+        .filter((m) => m !== puzzleOf(id).solution);
+      const moves = Object.values(found).flatMap((line) =>
+        line.split(" ").map((word) => word.split(">")[0] as string),
+      );
+      expect(moves.filter((m) => !wrong.includes(m))).toEqual([]);
+      expect(new Set(moves).size).toBe(moves.length);
+    }
+  });
+
+  it("한이 빅장으로 이기는 수마다 적은 수순은 둘 수 있는 수로 이어지고, 마지막 수에서야 두 궁이 마주 보며 한이 앞선다", () => {
+    const wrong: string[] = [];
+    let count = 0;
+    const recorded = RECORDED as Record<string, Record<string, string>>;
+    for (const [id, found] of Object.entries(recorded))
+      for (const word of found.called?.split(" ") ?? []) {
+        count++;
+        const [mine, ...line] = word.split(">").map(parseMove) as [Move];
+        let board = applyMove(boardOfPuzzle(id), mine);
+        let legal = line.length > 0;
+        for (const [i, m] of (line as Move[]).entries()) {
+          legal &&=
+            !kingsFacing(board) &&
+            legalMoves(board, i % 2 === 0 ? "h" : "c").some(
+              (l) => l.from === m.from && l.to === m.to,
+            );
+          // 내 궁이 피해서 마주 보는 길은 장군을 받았을 때뿐이다
+          if (i % 2 === 1 && i === line.length - 1)
+            legal &&= inCheck(board, "c") && board[m.from] === "cK";
+          board = applyMove(board, m);
+        }
+        if (!legal || !kingsFacing(board) || choLead(board) >= 0)
+          wrong.push(`${id} ${word}`);
+      }
+    expect(wrong).toEqual([]);
+    expect(count).toBeGreaterThan(0);
+  });
+
+  it("한이 빅장으로 이기는 수순을 판에서 다시 찾는다", () => {
+    const line = (id: string, move: string) =>
+      calledLine(boardOfPuzzle(id), parseMove(move)).map(
+        (m) => `${pointName(m.from)}-${pointName(m.to)}`,
+      );
+    expect(line("defend-3", "04-05")).toEqual(["26-25"]);
+    expect(line("defend-1", "39-36")).toEqual(["26-36", "17-77", "36-35"]);
+    expect(line("escape-7", "53-54")).toEqual(["24-54", "04-05"]);
+  });
+});
+
+describe("기물을 얻거나 지키는 문제에서 틀린 수의 글", () => {
   it.each([
-    // 두자마자 빅장
     ["defend-2", "76-68", "빅장이 되어 점수로 졌어요."],
-    ["escape-7", "04-05", "빅장이 되어 점수로 졌어요."],
     ["block-7", "86-85", "이 문제에서 찾는 수가 아니에요."],
-    // 기물을 세기 전에 판이 끝난다
     ["defend-8", "76-99", "그 수로는 외통을 당해요."],
     ["defend-3", "04-05", "한이 빅장을 불러 점수로 이겨요."],
-    // 기물을 잃지 않는다
     ["defend-2", "47-55", "기물을 얻는 수가 있어요."],
-    ["defend-5", "75-54", "기물을 더 많이 얻는 수가 있어요."],
-    ["defend-6", "82-87", "이 문제에서 찾는 수가 아니에요."],
-    ["block-5", "98-68", "멱을 막는 수가 아니에요."],
-    // 잃은 뒤 다음 수에 되찾는다
-    ["block-3", "94-95", "멱을 막는 수가 아니에요."],
     ["trade-6", "43-33", "기물을 더 많이 얻는 수가 있어요."],
     ["palace-6", "16-19", "외통으로 이기는 수가 있어요."],
+    ["block-5", "98-68", "멱을 막는 수가 아니에요."],
   ])("%s에서 %s: %s", (id, move, wrong) => {
     expect(reasonOf(id, move)?.wrong).toBe(wrong);
   });
 
+  it("기본 글이 참인 수와 까닭을 가리지 않는 묶음은 화면의 글을 그대로 쓴다", () => {
+    expect(reasonOf("defend-2", "47-39")).toBeNull();
+    expect(reasonOf("fork-1", puzzleOf("fork-1").solution)).toBeNull();
+  });
+
+  it("빅장으로 지는 까닭은 어떻게 빅장이 되는지, 빅장의 뜻, 두 편 점수를 차례로 말한다", () => {
+    const SCORE =
+      /남은 기물을 세면 초는 .+점, 한은 덤 1\.5점을 더해 .+점이에요\. 한이 앞서요\.$/;
+    const mine = reasonOf("defend-2", "76-68")?.wrongHint;
+    expect(mine).toMatch(/^두 궁이 같은 세로줄에서/);
+    expect(mine).toMatch(SCORE);
+    const theirs = reasonOf("defend-3", "04-05")?.wrongHint;
+    expect(theirs).toMatch(
+      /^한의 궁이 25로 가서 빅장을 부를 수 있어요\. 두 궁이 같은 세로줄에서/,
+    );
+    expect(theirs).toMatch(SCORE);
+  });
+
+  // 둔 직후에는 초가 앞서도, 점수는 빅장이 되는 판의 것이다
   it.each([
-    ["defend-2", "47-39"],
-    ["defend-10", "86-85"],
-    // 한의 다음 수에는 그대로고, 그다음 수에 기물을 잃는다
-    ["defend-8", "76-59"],
-    ["escape-1", "84-85"],
-    ["trade-4", "39-35"],
-    // 잃지도 얻지도 않는 수. 「바로 얻는 이득이 없어요」는 참이다
-    ["trade-3", "94-95"],
-  ])("%s에서 %s: 기본 글이 참이라 그대로 둔다", (id, move) => {
-    expect(reasonOf(id, move)).toBeNull();
+    [
+      "defend-1",
+      "39-36",
+      "한이 먼저 36의 차를 잡고, 그다음 빅장을 부를 수 있어요.",
+    ],
+    [
+      "defend-3",
+      "84-94",
+      "한이 먼저 차를 03으로 옮기고, 그다음 빅장을 부를 수 있어요.",
+    ],
+    ["palace-3", "14-15", "한이 15의 차를 잡으면서 빅장을 부를 수 있어요."],
+    ["block-6", "04-05", "한의 졸이 64로 비켜서 빅장을 부를 수 있어요."],
+    [
+      "escape-7",
+      "53-54",
+      "한이 54의 차를 잡으며 장군을 부를 수 있어요. 내 궁이 05로 피하면 두 궁이 마주 봐 빅장이 돼요.",
+    ],
+  ])("%s에서 %s: %s", (id, move, calls) => {
+    const hint = reasonOf(id, move)?.wrongHint ?? "";
+    expect(hint.startsWith(`${calls} 두 궁이 같은 세로줄에서`)).toBe(true);
+    expect(hint).toMatch(/그때 남은 기물을 세면 .+ 한이 앞서요\.$/);
   });
 
-  it("빅장으로 끝나는 까닭은 빅장이 무엇인지와 두 편 점수를 함께 말한다", () => {
-    const hint = reasonOf("defend-2", "76-68")?.wrongHint;
-    expect(hint).toContain("두 궁이 같은 세로줄에서");
-    expect(hint).toMatch(/초는 .+점, 한은 덤 1\.5점을 더해 .+점이에요\./);
-  });
-
-  it("까닭을 읽지 않는 묶음은 화면의 글을 그대로 쓴다", () => {
-    const fork = puzzleOf("fork-1");
-    expect(
-      materialWrong(fork, puzzleState(fork).board, parseMove(fork.solution)),
-    ).toBeNull();
-  });
-
-  it("외통과 빅장은 기물 차이와 섞이지 않는다", () => {
-    const { board } = puzzleState(puzzleOf("defend-8"));
-    expect(lostBy(board, parseMove("76-99"))).toBeGreaterThan(MATED - 100);
-    const called = puzzleState(puzzleOf("defend-3")).board;
-    const lost = lostBy(called, parseMove("04-05"));
-    expect(lost).toBeGreaterThan(BY_SCORE - 100);
-    expect(lost).toBeLessThan(BY_SCORE + 100);
+  it("한이 빅장을 부르지 않고 내 궁이 마주 서는 수는 「불러」라고 하지 않는다", () => {
+    expect(reasonOf("escape-7", "53-54")?.wrong).toBe(
+      "빅장이 되어 한이 점수로 이겨요.",
+    );
   });
 });

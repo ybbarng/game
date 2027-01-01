@@ -324,8 +324,8 @@ function JanggiPuzzleRun({
           onSelect={setSelected}
           onMove={(m) => {
             setSelected(null);
-            setWhy(wrongReason(puzzle, state, m, run.step));
             run.play(m);
+            setWhy(wrongReason(puzzle, state, m, run.step));
           }}
           // 수 보기 뒤에는 매 수 둘 기물과 갈 곳에 초록 고리를 둘러, 한이 받은 뒤에도 둘 수를 보인다
           hint={shown}

@@ -15,6 +15,7 @@ import { choLead } from "./bikjang";
 
 /*
  * 기물 점수만 보는 읽기(자리 값 없음). 수 배우기에서 틀린 수의 안내가 「기물을 잃어요」라고 말해도 되는지 잰다.
+ * 수 하나에 길게는 몇 초라 화면은 부르지 않고, 미리 세어 적어 둔 것(`wrong-reason-moves.json`)을 읽는다.
  * 컴퓨터가 쓰는 판 값(`@game/janggi-ai` `evaluate`)은 자리 값까지 세어, 기물을 하나도 잃지 않아도 값이 달라진다
  */
 
@@ -57,10 +58,11 @@ export function materialAfter(
   low = Number.NEGATIVE_INFINITY,
   high = Number.POSITIVE_INFINITY,
 ): number {
-  if (kingsFacing(board)) return leadOf(board, side) > 0 ? BY_SCORE : -BY_SCORE;
   const checked = inCheck(board, side);
   const moves = legalMoves(board, side);
+  // 엔진처럼 외통을 빅장보다 먼저 본다
   if (checked && moves.length === 0) return -MATED;
+  if (kingsFacing(board)) return leadOf(board, side) > 0 ? BY_SCORE : -BY_SCORE;
   const now = leadOf(board, side);
   if (steps <= -CAPTURES) return now;
   const quiet = steps <= 0;
