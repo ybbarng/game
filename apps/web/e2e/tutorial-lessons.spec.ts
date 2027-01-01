@@ -270,6 +270,9 @@ async function numberTableFits(page: Page, has: boolean, what: string) {
   await atBothWidths(page, async (size) => {
     expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
   });
+  // 앞서 창을 몇 번 바꿨는지와 상관없이, 더 빠듯한 좁은 폭에서 본다
+  if (page.viewportSize()?.width !== NARROW.width)
+    await page.setViewportSize(NARROW);
   await widenText(table);
   expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
   // 표가 있는 쪽이 이어지면 같은 요소를 다시 써서, 키운 글자가 다음 쪽에 남는다
