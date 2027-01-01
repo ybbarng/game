@@ -76,7 +76,7 @@ describe("벽이 끊긴 예전 판", () => {
     expect(surely(pushed, at("E9"), "lives", 2)).toBe(true);
   });
 
-  it("눈 빼앗기 4번은 정답을 둬도 잡는 길을 보이지 못했고, 벽을 이으면 보인다", () => {
+  it("눈 빼앗기 4번은 정답을 둬도 잡는 길을 찾지 못했고, 벽을 이으면 찾는다", () => {
     const answer = at("A9");
     expect(surely(broken("kill-11"), answer, "dies", 8)).toBe(false);
     expect(surely(lifeOf("kill-11"), answer, "dies", 8)).toBe(true);

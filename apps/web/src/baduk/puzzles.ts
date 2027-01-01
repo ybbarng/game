@@ -1823,7 +1823,7 @@ const ENDGAME_DOUBLE: readonly RawEndgame[] = [
 /**
  * 판을 바꾼 문제의 새 번호. 적지 않으면 차례가 번호다.
  * 2027-01-02에 아홉 문제의 둘레 벽을 한 무리로 이었다. 벽이 끊겨 있으면 밖에서 단수로 몰아 한 수를 벌 수 있어,
- * 정답이 아닌 수로도 살거나 정답을 둬도 잡지 못했다(docs/25 7절 「정한 자리 밖의 단수」, life-outside.test.ts)
+ * 정답이 아닌 수로도 살거나 정답을 둬도 잡는 길을 찾지 못했다(docs/25 7절 「정한 자리 밖의 단수」, life-outside.test.ts)
  */
 type Renumbered = { no?: number };
 

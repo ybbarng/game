@@ -415,6 +415,38 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
     ]);
   });
 
+  it("사활: 해설이 말한 활로는 말한 판의 활로다(조건이 없으면 정답을 둔 판, 「백이 E9에 두면」이면 백이 그 자리에 둔 판)", () => {
+    const LIBERTY =
+      /^(?:백이 (?<when>[A-HJ][1-9])에 두면 |눈 자리 안의 )(?<stones>[A-HJ1-9·]+) (?<color>[흑백]) 돌은 활로가 (?<lib>[A-HJ][1-9]) 하나/;
+    const seen: string[] = [];
+    for (const p of BADUK_PUZZLE_SETS.flatMap(
+      (set): readonly BadukPuzzle[] => set.puzzles,
+    )) {
+      if (p.kind !== "life") continue;
+      for (const line of linesFor(p).filter((l) => l.includes("활로가"))) {
+        const said = LIBERTY.exec(line)?.groups;
+        if (!said) throw new Error(`${p.id}: 읽지 못한 활로 문장 「${line}」`);
+        const { board } = puzzleState(p);
+        const told = said.when
+          ? tryPlace(board, pointAt(said.when, 9), 2)
+          : tryPlace(board, solutionOf(p), 1);
+        if (!told.ok) throw new Error(`${p.id}: 둘 수 없는 수`);
+        for (const name of (said.stones as string).split("·")) {
+          const stone = pointAt(name, 9);
+          expect(told.board[stone], `${p.id} ${name}`).toBe(
+            said.color === "흑" ? 1 : 2,
+          );
+          expect(
+            groupOf(told.board, stone).liberties.map((l) => pointName(l, 9)),
+            `${p.id} 「${line}」`,
+          ).toEqual([said.lib]);
+        }
+        seen.push(p.goal);
+      }
+    }
+    expect(new Set(seen)).toEqual(new Set(["live", "kill"]));
+  });
+
   it("두 눈 만들기: 급소에 두면 어느 돌을 따내며 눈 자리가 어디로 나뉘는지, 안에 남은 백 돌, 다른 자리에 두면 잡힌다", () => {
     expect(linesOf("live-4")).toEqual([
       "흑이 B8에 두면 B7 백 돌을 따내며 눈 자리가 A9·A8 두 칸과 B7 한 칸으로 나뉘어요.",

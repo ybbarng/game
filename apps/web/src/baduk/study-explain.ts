@@ -690,8 +690,11 @@ function eyeSplitLines(puzzle: Life, owner: Stone): string[] {
       const capture = tryPlace(mine.board, lib, owner);
       if (!capture.ok || capture.board[p] !== 0) continue;
       const names = [...g.stones].sort((a, b) => a - b).map(named);
+      // 잡는 문제에서 이 활로는 백이 급소에 둔 판의 것이다. 맞힌 화면에는 흑이 둔 판이 보이므로 조건을 앞에 적는다
       out.push(
-        `눈 자리 안의 ${names.join("·")} ${enemy} 돌은 활로가 ${named(lib)} 하나뿐이라, ${subj(who)} ${named(lib)}에 두면 따내요.`,
+        owner === 1
+          ? `눈 자리 안의 ${names.join("·")} 백 돌은 활로가 ${named(lib)} 하나뿐이라, 흑이 ${named(lib)}에 두면 따내요.`
+          : `백이 ${named(vital)}에 두면 ${names.join("·")} 흑 돌은 활로가 ${named(lib)} 하나만 남아, 백이 ${named(lib)}에 두어 따낼 수 있어요.`,
       );
     }
   }
