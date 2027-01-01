@@ -112,7 +112,7 @@ describe("길을 연 틀린 수의 도움말", () => {
     ]);
   });
 
-  it("정답은 어느 까닭에도 들지 않는다", () => {
+  it("정답은 8번만 빼고 어느 까닭에도 들지 않는다", () => {
     expect(
       PUZZLES.filter((p) =>
         failing(puzzleState(p).board, parseMove(p.solution)),

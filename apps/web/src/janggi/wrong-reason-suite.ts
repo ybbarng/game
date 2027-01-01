@@ -23,10 +23,21 @@ import { GAINLESS, LOSING, type ReasonKind } from "./wrong-reason";
 const REPLY_STEPS = 3;
 /** 기물을 잃는지 다시 볼 때. 바로 잃어도 다음 수에 되찾는 수가 있다 */
 const DEEPER = 5;
+/** 3·5걸음에서 잃는 수도 여기까지 읽어 손해가 없어지면 잃는다고 하지 않는다 */
+const DEEPEST = 7;
 
 /** 이 수 뒤 두 편이 가장 좋게 둘 때 초가 잃는 점수. 음수면 얻는다. 외통과 빅장은 `MATED`·`BY_SCORE`만큼 벌어진다 */
 export const lostBy = (board: Board, move: Move, steps = REPLY_STEPS) =>
   choLead(board) + materialAfter(applyMove(board, move), "h", steps);
+
+/** `DEEPEST`까지 읽어도 잃나. 얼마나 잃는지는 세지 않아 빠르다 */
+const losesAtLast = (board: Board, move: Move) => {
+  const even = -choLead(board);
+  return (
+    materialAfter(applyMove(board, move), "h", DEEPEST, even, even + 0.25) >
+    even
+  );
+};
 
 /** 기물만으로는 나올 수 없는 차이인지. 외통은 빅장보다 크다 */
 const byMate = (points: number) => points > (MATED + BY_SCORE) / 2;
@@ -48,7 +59,8 @@ export function reasonKind(
   const lost = near <= 0 && far > 0 ? far : near;
   if (byMate(lost)) return "mated";
   if (byScore(lost)) return "called";
-  if (lost > 0 && far > 0) return losing ? null : "lost";
+  if (lost > 0 && far > 0 && losesAtLast(board, move))
+    return losing ? null : "lost";
   if (puzzle.kind === "block" && !legBlock(board, move)) return "leg";
   if (lost > 0) return losing ? "other" : null;
   if (lost === 0 && !losing) return null;

@@ -91,6 +91,8 @@ const SAMPLES: readonly [string, string, ReasonKind | null][] = [
   // 한의 다음 수에는 그대로고, 그다음 수에 기물을 잃는다
   ["defend-8", "76-59", null],
   ["defend-10", "35-25", null],
+  // 3·5걸음에서는 잃지만 7걸음까지 읽으면 손해가 없다
+  ["discover-2", "13-14", null],
   // 잃지도 얻지도 않는 수. 「바로 얻는 이득이 없어요」는 참이다
   ["trade-3", "94-95", null],
   // 두자마자 빅장인 수는 화면이 바로 안다

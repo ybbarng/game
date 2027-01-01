@@ -202,7 +202,7 @@ describe("정답이 함께 구한 기물", () => {
   });
 
   it.each(told.map((s) => [s.id, s] as const))(
-    "%s: 적은 기물이 정말 노리고 있었고, 정답을 두면 잡혀도 손해가 없으며, 다른 수로는 그대로 위험하다",
+    "%s: 적은 기물이 정말 노리고 있었고, 정답을 두면 잡혀도 손해가 없으며, 다른 수로는(장군 풀기는 모두, 멱 막기는 절반 가까이) 그대로 위험하다",
     (_id, s) => {
       const aimers = hangingPieces(s.board).find((t) => t.at === s.at);
       expect(

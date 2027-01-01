@@ -368,7 +368,7 @@ function savedHow(
 ): string | null {
   const [by] = threat.attackers;
   if (by === undefined || threat.attackers.length > 1) return null;
-  if (threat.at === move.from || by === move.to) return null;
+  if (threat.at === move.from) return null;
   const after = applyMove(board, move);
   const saver = `${pointName(move.to)}의 ${subj(nameAt(after, move.to))}`;
   if (pseudoTargets(after, by).includes(threat.at)) return `${saver} 지켜서`;
