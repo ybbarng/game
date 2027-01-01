@@ -1,9 +1,16 @@
 // 바둑 문제 해설(study-explain.ts): 묶음 첫 문제는 개념을 풀어 쓰고, 뒤 문제는 같은 문장을 되풀이하지 않고 그 판의 사실을 짚는다.
 // 처음 보는 독자 검토의 「해설이 문제마다 거의 같은 세 문장」 지적(2026-11-17)을 다시 받지 않게 본다.
+import {
+  type Board,
+  groupOf,
+  pointAt,
+  type Stone,
+  tryPlace,
+} from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
-import { spotSizesOf } from "./study";
-import { isFirstInSet } from "./study-explain";
+import { puzzleState, solutionOf, spotSizesOf, spotsOf } from "./study";
+import { isFirstInSet, sharedRest, stakeOf } from "./study-explain";
 import { solvedLines } from "./study-solved";
 
 /** 판 위 자리 이름(「F6」) */
@@ -89,9 +96,84 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
   it("큰 끝내기: 단수인 흑 돌을 잇는 곳이면 먼저 두는 편에 따라 살거나 따이는 흑 돌", () => {
     expect(linesOf("endgame-bigger-9")).toEqual([
       "A(F9)에 흑이 두면 단수인 D9·E9 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요.",
-      "A(F9)에 흑이 먼저 두면 흑 점수가 1점 늘어, 흑이 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어, 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.",
-      "B(E3)는 3 + 1 = 4점짜리라 A가 2점 더 커요.",
+      "점수로 세어 봐요. 흑이 F9에 먼저 두면 흑 점수가 1점 늘어 흑이 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.",
+      "B(E3)는 3 + 1 = 4점짜리라 더 작아요.",
     ]);
+  });
+
+  it("큰 끝내기: 두어도 바로 따내지 못하는 곳이면 걸린 돌과, 어디에 이어도 따내는 수순", () => {
+    expect(linesOf("endgame-bigger-12")[0]).toBe(
+      "B(G4)에 흑이 먼저 두면 흑 F3·F2 두 점이 살아요. 남은 F4·G3에는 백과 흑이 하나씩 둬요. 백이 먼저 두면 그 두 점이 잡혀요. 그 뒤 흑이 F4에 두면 백이 G3에, 흑이 G3에 두면 백이 F4에 두어 따내요.",
+    );
+    expect(linesOf("endgame-bigger-13")[0]).toBe(
+      "B(D6)에 흑이 먼저 두면 백 C5·C4 두 점을 잡아요. 백이 C6에 두면 흑이 D5에, 백이 D5에 두면 흑이 C6에 두어 따내요. 백이 먼저 두면 그 두 점이 살고, 남은 C6·D5에는 흑과 백이 하나씩 둬요.",
+    );
+  });
+
+  it("따내는 수순을 말한 문제마다, 걸린 쪽이 판 어디에 두어도(쉬어도) 그 돌은 따인다", () => {
+    /** `owner` 차례에서 `held`가 벗어나지 못하는지: 어디에 두든 `catcher`가 바로, 또는 `more`수 안에 모두 따낸다 */
+    const doomed = (
+      board: Board,
+      held: readonly number[],
+      owner: Stone,
+      more: number,
+    ): boolean => {
+      const catcher = owner === 1 ? 2 : 1;
+      const boards = [board];
+      board.forEach((c, at) => {
+        const run = c === 0 ? tryPlace(board, at, owner) : null;
+        if (run?.ok) boards.push(run.board);
+      });
+      return boards.every((now) =>
+        [...new Set(held.flatMap((q) => groupOf(now, q).liberties))].some(
+          (to) => {
+            const take = tryPlace(now, to, catcher);
+            if (!take.ok) return false;
+            if (held.every((q) => take.captured.includes(q))) return true;
+            return more > 0 && doomed(take.board, held, owner, more - 1);
+          },
+        ),
+      );
+    };
+    const told: string[] = [];
+    for (const p of BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles)) {
+      if (p.kind !== "endgame" || !/두어 따내요/.test(linesFor(p)[0] ?? ""))
+        continue;
+      told.push(p.id);
+      const { board } = puzzleState(p);
+      const spot = spotsOf(p).find((s) => s.includes(solutionOf(p))) ?? [];
+      const held = stakeOf(board, spot);
+      if (!held) throw new Error(p.id);
+      const catcher = held.kind === "잡는다" ? 1 : 2;
+      const first = tryPlace(board, solutionOf(p), catcher);
+      if (!first.ok) throw new Error(p.id);
+      expect(
+        doomed(first.board, held.stones, catcher === 1 ? 2 : 1, 1),
+        p.id,
+      ).toBe(true);
+    }
+    expect(told).toEqual(["endgame-bigger-12", "endgame-bigger-13"]);
+  });
+
+  it("남은 두 점에 하나씩 둔다는 말은, 누가 어디에 먼저 두어도 다른 하나가 상대 몫으로 남을 때만 한다", () => {
+    const spotAt = (id: string, move: string) => {
+      const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+        (x) => x.id === id,
+      );
+      if (p?.kind !== "endgame") throw new Error(id);
+      const at = pointAt(move, 9);
+      const spot = spotsOf(p).find((s) => s.includes(at));
+      if (!spot) throw new Error(move);
+      return [puzzleState(p).board, { move: at, spot }] as const;
+    };
+    expect(sharedRest(...spotAt("endgame-bigger-12", "G4"), 1)).toBe("F4·G3");
+    expect(sharedRest(...spotAt("endgame-bigger-13", "D6"), 2)).toBe("C6·D5");
+    // 백 두 점이 잡힌 뒤라 남은 두 점은 흑 몫이다
+    expect(sharedRest(...spotAt("endgame-bigger-13", "D6"), 1)).toBeNull();
+    // 막고 나면 안쪽 두 점이 모두 흑 집이다
+    expect(sharedRest(...spotAt("endgame-bigger-13", "D9"), 1)).toBeNull();
+    // 남는 빈 점이 없다
+    expect(sharedRest(...spotAt("endgame-bigger-9", "F9"), 1)).toBeNull();
   });
 
   it("큰 끝내기: 흑의 이득과 손해를 더한 값이 그 곳의 크기다", () => {

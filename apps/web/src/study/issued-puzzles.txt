@@ -743,3 +743,5 @@ baduk endgame-four-13 32e96944785a0072
 baduk endgame-four-15 3f522c8b6788630d
 baduk endgame-sente-12 da4a640fbe6c5e53
 baduk endgame-sente-11 f7ad2dbdc37fa21b
+baduk endgame-bigger-12 8228cf32bd533b32
+baduk endgame-bigger-13 0063412bfb0717b3

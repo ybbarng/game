@@ -121,8 +121,10 @@ const LOOKS: Record<
   "단수인 돌이 걸린 곳": (b, at) => Number(takes(b, at, 1) || takes(b, at, 2)),
   "빈 점이 많은 곳": (b, _at, spot) => empties(b, spot),
   "빈 점이 적은 곳": (b, _at, spot) => -empties(b, spot),
-  "위쪽 곳": (_b, at) => -at,
-  "아래쪽 곳": (_b, at) => at,
+  "위쪽 곳": (_b, at) => -Math.floor(at / PUZZLE_SIZE),
+  "아래쪽 곳": (_b, at) => Math.floor(at / PUZZLE_SIZE),
+  "왼쪽 곳": (_b, at) => -(at % PUZZLE_SIZE),
+  "오른쪽 곳": (_b, at) => at % PUZZLE_SIZE,
   "가장자리에 가까운 곳": (_b, at) => -inward(at),
   "가장자리에서 먼 곳": (_b, at) => inward(at),
   "맨 끝 줄에 있는 곳": (_b, at) => Number(inward(at) === 0),
@@ -145,12 +147,7 @@ const lookHits = (
   }, 0);
 
 /** 이름 붙은 예외: 문제의 3분의 2 넘게 맞히는 요령과 맞히는 수. 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일) */
-const BIGGER_LOOKS: Record<string, number> = {
-  "백 돌을 따내는 곳": 4,
-  "단수인 돌이 걸린 곳": 4.5,
-  "위쪽 곳": 4,
-  "맨 끝 줄에 있는 곳": 3.5,
-};
+const BIGGER_LOOKS: Record<string, number> = {};
 const SENTE_LOOKS: Record<string, number> = {
   "가장자리에서 먼 곳": 7.5,
   "맨 끝 줄이 아닌 곳": 7,
@@ -203,7 +200,7 @@ describe("큰 끝내기부터", () => {
       expect(judgeMove(p, state, small, 0)).toBe("wrong");
       const lines = explainSolved(p, state.board, solutionOf(p), 1);
       const sizes = spotSizesOf(p);
-      // 첫 문제는 두 곳 크기를 함께 알리고, 뒤 문제는 정답 곳의 크기와 견준 차이를 말한다(study-explain.ts)
+      // 첫 문제는 두 곳 크기를 함께 알리고, 뒤 문제는 정답 곳의 크기와 작은 곳의 크기를 차례로 말한다(study-explain.ts)
       if (p === bigger[0])
         expect(lines[0]).toBe(
           `A는 ${sizes[0]}점짜리, B는 ${sizes[1]}점짜리 후수 끝내기예요.`,
@@ -212,7 +209,7 @@ describe("큰 끝내기부터", () => {
         const mine = sizes[spotIndex(p, solutionOf(p))] as number;
         const other = sizes[1 - spotIndex(p, solutionOf(p))] as number;
         expect(lines.join(" ")).toContain(`${mine}점짜리예요.`);
-        expect(lines.join(" ")).toContain(`${mine - other}점 더 커요.`);
+        expect(lines.at(-1)).toContain(`= ${other}점짜리라 더 작아요.`);
       }
     },
   );

@@ -1289,6 +1289,10 @@ function spotWhat(
     const saved = [...white.captured].sort((a, b) => a - b).map(named);
     return `${spotName(s)}에 흑이 두면 단수인 ${saved.join("·")} 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요.`;
   }
+  // 바로 따내지는 못해도 돌이 걸려 있으면 어느 돌이 왜 잡히는지 말한다
+  const held = stakeOf(board, s.spot);
+  if (held)
+    return `${spotName(s)}에 ${stakeText(held, caughtHow(board, s, held), sharedRest(board, s, held.kind === "잡는다" ? 2 : 1))}`;
   const empty = s.spot.filter((p) => board[p] === 0);
   if (empty.length === 1)
     return `${topic(spotName(s))} 흑 돌과 백 돌 사이에 낀 빈 점 하나예요.`;
@@ -1484,14 +1488,14 @@ function sizeParts(board: Board, spot: readonly number[]) {
 
 /**
  * 끝내기 한 곳의 크기가 어디서 나오는지. 흑이 지는 판에서는 「점수 차가 늘어요」가 거꾸로 읽혀, 흑의 이득과 손해로 말한다:
- * 「A(F9)에 흑이 먼저 두면 흑 점수가 1점 늘어, 흑이 1점 이득이에요. 백이 먼저 두면 … 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.」
+ * 「점수로 세어 봐요. 흑이 F9에 먼저 두면 흑 점수가 1점 늘어 흑이 1점 이득이에요. 백이 먼저 두면 … 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.」
  */
 function sizeFrom(
   board: Board,
   s: { label: string; move: number; spot: readonly number[] },
 ): string {
   const { black, white, up, down, sum } = sizeParts(board, s.spot);
-  return `${spotName(s)}에 흑이 먼저 두면 ${gainText(black, true)}, 흑이 ${up}점 이득이에요. 백이 먼저 두면 ${gainText(white, true)}, 흑이 ${down}점 손해예요. ${sum}점짜리예요.`;
+  return `점수로 세어 봐요. 흑이 ${named(s.move)}에 먼저 두면 ${gainText(black, true)} 흑이 ${up}점 이득이에요. 백이 먼저 두면 ${gainText(white, true)} 흑이 ${down}점 손해예요. ${sum}점짜리예요.`;
 }
 
 /**
@@ -1514,6 +1518,100 @@ export function stakeOf(
   if (catches.length > 0) return { kind: "잡는다", stones: catches };
   const saves = takenBy(board, spot, 2);
   return saves.length > 0 ? { kind: "산다", stones: saves } : null;
+}
+
+type Stake = NonNullable<ReturnType<typeof stakeOf>>;
+
+/**
+ * 「흑이 먼저 두면 백 D3·D2 두 점을 잡고, 백이 먼저 두면 그 두 점이 살아요.」 `how`(잡는 수순)가 있으면 잡는 편의 말 뒤에 잇는다:
+ * 「흑이 먼저 두면 백 D3·D2 두 점을 잡아요. 백이 E2에 두면 흑이 E3에 … 두어 따내요. 백이 먼저 두면 그 두 점이 살아요.」
+ * `rest`(돌이 산 뒤 두 편이 하나씩 두는 빈 점)가 있으면 산다는 말 뒤에 잇는다. 산 편만이 아니라 두 편 점수가 모두 느는 까닭이다
+ */
+function stakeText(
+  held: Stake,
+  how: string | null = null,
+  rest: string | null = null,
+): string {
+  const count = points(held.stones.length);
+  const stones = held.stones.map(named).join("·");
+  if (held.kind === "잡는다") {
+    const lives = `백이 먼저 두면 그 ${subj(count)} ${rest ? `살고, 남은 ${rest}에는 흑과 백이 하나씩 둬요.` : "살아요."}`;
+    return how
+      ? `흑이 먼저 두면 백 ${stones} ${obj(count)} 잡아요. ${how} ${lives}`
+      : `흑이 먼저 두면 백 ${stones} ${obj(count)} 잡고, ${lives}`;
+  }
+  const caught = `백이 먼저 두면 그 ${subj(count)} 잡혀요.${how ? ` 그 뒤 ${how}` : ""}`;
+  return rest
+    ? `흑이 먼저 두면 흑 ${stones} ${subj(count)} 살아요. 남은 ${rest}에는 백과 흑이 하나씩 둬요. ${caught}`
+    : `흑이 먼저 두면 흑 ${stones} ${subj(count)} 살고, ${caught}`;
+}
+
+/**
+ * 걸린 돌의 주인 `owner`가 먼저 두어 살린 뒤, 그 곳에 남은 빈 점 둘에 두 편이 하나씩 두는지. 누가 어느 점에 먼저 두어도 다른 하나가
+ * 상대 몫으로 남고, 따내는 돌이 없고, 그 곳을 끝까지 가장 좋게 둔 판과 점수가 같을 때만 그 두 점을 「D4·C3」로 돌려준다
+ */
+export function sharedRest(
+  board: Board,
+  s: { move: number; spot: readonly number[] },
+  owner: Stone,
+): string | null {
+  const first = tryPlace(board, s.move, owner);
+  if (!first.ok || first.captured.length > 0) return null;
+  const rest = s.spot.filter((p) => first.board[p] === 0);
+  const [a, b] = rest;
+  if (rest.length !== 2 || a === undefined || b === undefined) return null;
+  const score = (end: Board) =>
+    areaOwners(end).reduce<number>(
+      (sum, c) => sum + (c === 1 ? 1 : c === 2 ? -1 : 0),
+      0,
+    );
+  const best = score(spotEnd(board, s.spot, owner));
+  const split = ([1, 2] as const).every((mover) =>
+    [
+      [a, b],
+      [b, a],
+    ].every(([at, left]) => {
+      const one = tryPlace(first.board, at as number, mover);
+      if (!one.ok || one.captured.length > 0) return false;
+      const two = tryPlace(one.board, left as number, mover === 1 ? 2 : 1);
+      return two.ok && two.captured.length === 0 && score(two.board) === best;
+    }),
+  );
+  return split ? rest.map(named).join("·") : null;
+}
+
+/**
+ * 두어도 바로 따내지 못하는 돌을 왜 잡는지: 걸린 돌의 활로 어디에 이어도 다음 수에 모두 따낸다. 활로마다 따내는 자리를 부른다:
+ * 「백이 E2에 두면 흑이 E3에, 백이 E3에 두면 흑이 E2에 두어 따내요.」 한 수에 모두 따내지 못하는 갈래가 있으면 null
+ */
+function caughtHow(
+  board: Board,
+  s: { move: number },
+  held: Stake,
+): string | null {
+  const [catcher, owner]: [Stone, Stone] =
+    held.kind === "잡는다" ? [1, 2] : [2, 1];
+  const names = { 1: "흑", 2: "백" } as const;
+  const takesAll = (b: Board, at: number) => {
+    const placed = tryPlace(b, at, catcher);
+    return placed.ok && held.stones.every((q) => placed.captured.includes(q));
+  };
+  const first = tryPlace(board, s.move, catcher);
+  if (!first.ok || first.captured.length > 0) return null;
+  const exits = [
+    ...new Set(held.stones.flatMap((q) => groupOf(first.board, q).liberties)),
+  ].sort((a, b) => a - b);
+  const ways: string[] = [];
+  for (const at of exits) {
+    const run = tryPlace(first.board, at, owner);
+    if (!run.ok) continue;
+    const take = exits.find((to) => to !== at && takesAll(run.board, to));
+    if (take === undefined) return null;
+    ways.push(
+      `${subj(names[owner])} ${named(at)}에 두면 ${subj(names[catcher])} ${named(take)}에`,
+    );
+  }
+  return ways.length > 0 ? `${ways.join(", ")} 두어 따내요.` : null;
 }
 
 /**
@@ -1650,12 +1748,7 @@ function fourReverseLines(puzzle: Endgame): string[] {
   const { board } = puzzleState(puzzle);
   const held = stakeOf(board, big.spot);
   if (!held) throw new Error(`${puzzle.id}: 가장 큰 후수에 걸린 돌이 없다`);
-  const count = points(held.stones.length);
-  const stones = held.stones.map(named).join("·");
-  const stake =
-    held.kind === "잡는다"
-      ? `흑이 먼저 두면 백 ${stones} ${obj(count)} 잡고, 백이 먼저 두면 그 ${subj(count)} 살아요.`
-      : `흑이 먼저 두면 흑 ${stones} ${subj(count)} 살고, 백이 먼저 두면 그 ${subj(count)} 잡혀요.`;
+  const stake = stakeText(held);
   const reply = rev.theirs.replies.map(named).join("·");
   // 둘째와 셋째 후수의 크기가 같으면 어느 쪽이 둘째인지 가르지 않는다
   const same = second.size === third.size;
@@ -1701,7 +1794,7 @@ function endgameConcept(puzzle: Endgame): string[] {
     case "bigger":
       return [
         `${spots.map((s) => `${topic(s.label)} ${s.size}점짜리`).join(", ")} 후수 끝내기예요.`,
-        sizeFrom(puzzleState(puzzle).board, mine),
+        `${obj(mine.label)} ${sizeFrom(puzzleState(puzzle).board, mine)}`,
         `큰 곳 ${sol}부터 둬요. 작은 ${other.label}부터 두면 백이 ${mine.label}에 먼저 둬요.`,
       ];
     case "sente": {
@@ -1925,7 +2018,7 @@ function endgameFacts(puzzle: Endgame): string[] {
       return [
         spotWhat(board, mine),
         sizeFrom(board, mine),
-        `${topic(spotName(big))} ${sizeParts(board, big.spot).sum}점짜리라 ${subj(mine.label)} ${mine.size - big.size}점 더 커요.`,
+        `${topic(spotName(big))} ${sizeParts(board, big.spot).sum}점짜리라 더 작아요.`,
       ];
     case "sente":
       return [
