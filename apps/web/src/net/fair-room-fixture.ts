@@ -16,10 +16,12 @@ import { type FairSaved, GuestRoom } from "./guest-room";
 
 import { HostRoom, type IncidentNotice } from "./host-room";
 import type { HostStore } from "./host-store";
+import { rememberPow } from "./remember-pow-fixture";
 import { MemoryNetwork } from "./transport";
 
 // 실제 방과 같은 타원곡선 군(r255). 앱에서는 방에 들어갈 때(openTransport) 준비한다.
-await prepareGroup("r255");
+// 같은 거듭제곱을 기기마다·시험마다 다시 계산하지 않게 기억한다(remember-pow-fixture.ts)
+rememberPow(await prepareGroup("r255"));
 
 /**
  * 조건이 맞을 때까지 기다린다. 상한은 멈춘 시험을 잡는 안전장치일 뿐이라 시험 상한(180초) 바로 아래로 둔다.

@@ -1,11 +1,18 @@
 // @vitest-environment node
 import {
+  type FairDevice,
+  PROOF_DEFER_MS,
+  prepareGroup,
+  SHUFFLE_ROUNDS,
+  type ShuffleAnswer,
+} from "@game/fair-play";
+import {
   type Action,
   type OnecardState,
   type OnecardView,
   STANDARD_ONECARD_RULES,
 } from "@game/onecard-engine";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import {
   type AnyGuest,
@@ -16,10 +23,12 @@ import {
 } from "@/hwatu/fair-room-fixture";
 import { inflateBoards } from "@/net/claim-cheat-fixture";
 import { RACE_GATHER } from "@/net/claim-race";
+import { settleDevices } from "@/net/fair-room-fixture";
 import type { AuditResult } from "@/net/guest-room";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { FALSE_REJECTION } from "@/net/rejection";
+import { forgetPow, rememberedPows } from "@/net/remember-pow-fixture";
 import { hostRejects } from "@/net/unopened-round-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
@@ -33,7 +42,13 @@ import { type OnecardKit, onecardKit } from "./kit";
  * 섞기는 시험 난수원 씨앗으로 정해져 실행마다 같고(fair-room-fixture), 확인하는 것(다시 섞기가 일어남, 검증 통과·실패)은
  * 패와도 상관없다: 더미가 석 장뿐이고 방장은 손패가 많을 때만 내 참가자가 다 내기 전에 더미가 바닥난다.
  * 시간은 `ManualClock`이고, 기다림은 모두 조건(엔진 기록 길이·화면)으로 한다(실제 시간으로 기다리지 않는다).
+ *
+ * 다른 암호화방 시험은 한 번 계산한 거듭제곱을 기억해 쓴다(net/remember-pow-fixture.ts). 이 파일은 진짜 계산만으로 한 판을
+ * 끝까지 돈다: 섞기 증명·열쇠 증명·판 끝 검증을 모두 지나면서 가장 빠르다. `forgetPow()`를 지우지 않는다
  */
+forgetPow();
+const group = await prepareGroup("r255");
+
 const SHORT = [
   "H3",
   "H4",
@@ -230,6 +245,7 @@ async function playFair(
     state: raw(),
     shouted,
     windowClosed,
+    clock,
   };
 }
 
@@ -255,11 +271,72 @@ function resolvedSeen(guest: AnyGuest): number {
   return seenResolved.get(claims) ?? 0;
 }
 
+/** 진짜 `pow`를 그대로 부르며 지수마다 몇 번 계산했는지 센다 */
+function countExponents() {
+  const real = group.pow;
+  const calls = new Map<bigint, number>();
+  group.pow = (x, e) => {
+    calls.set(e, (calls.get(e) ?? 0) + 1);
+    return real(x, e);
+  };
+  onTestFinished(() => {
+    group.pow = real;
+  });
+  return (hex: string) => calls.get(BigInt(`0x${hex}`)) ?? 0;
+}
+
+/** 기기가 들고 있는 섞기 증명(밖으로 내지 않는 것이라 시험만 들여다본다) */
+interface SeenShuffle {
+  answers: Map<number, ShuffleAnswer[]>;
+  checked: Map<number, Promise<boolean>>;
+}
+
+/**
+ * 이 기기가 확인한 상대의 섞기 증명. `recomputed`는 상대의 응답 값으로 정말 다시 계산한 회의 수다. 확인하지 않고 참이라고
+ * 적으면 0이 된다: 도전 0의 t는 섞은 사람이 카드 수만큼 쓰고 확인하는 사람이 그만큼 더 쓴다. 도전 1의 z는 확인하는 사람만
+ * 지수로 쓴다(두 번).
+ */
+async function checkedShuffles(
+  device: FairDevice | undefined,
+  timesUsed: (hex: string) => number,
+) {
+  const { deals } = device as unknown as {
+    deals: Map<number, { shuffles: Map<string, SeenShuffle> }>;
+  };
+  const seen = [];
+  for (const [nth, { shuffles }] of [...deals.values()].entries())
+    for (const { answers, checked } of shuffles.values())
+      for (const [from, check] of checked)
+        seen.push({
+          // 처음 섞기가 0, 다시 섞을 때마다 하나씩
+          nth,
+          from,
+          ok: await check,
+          recomputed: (answers.get(from) ?? []).filter((a) =>
+            a.b === 0
+              ? timesUsed(a.t) >= 2 * a.sigma.length
+              : timesUsed(a.proof.z) >= 2,
+          ).length,
+        });
+  return seen;
+}
+
 describe("원카드 암호화방", () => {
   // 정직한 판 하나에 마지막 카드 직전 청구(판이 끝나는 걸음과 묶음 창이 겹침)까지 함께 일으킨다
   it("판 도중 뽑기·다시 섞기(새 사슬)·외침 청구·마지막 카드 직전 청구를 거쳐 끝나고, 방장 엔진에는 남의 손패·더미가 자리 표뿐이며 판 끝 검증을 통과한다", async () => {
-    const { host, guest, incidents, audits, state, shouted, windowClosed } =
-      await playFair(undefined, { claimBeforeLast: true });
+    const timesUsed = countExponents();
+    const {
+      host,
+      guest,
+      incidents,
+      audits,
+      state,
+      shouted,
+      windowClosed,
+      clock,
+    } = await playFair(undefined, { claimBeforeLast: true });
+    // 기억한 답 없이, 진짜 거듭제곱만으로 여기까지 왔다
+    expect(rememberedPows()).toBe(0);
     expect(incidents).toEqual([]);
     expect(state.phase).toBe("over");
     expect(shouted).toBe(true);
@@ -280,6 +357,25 @@ describe("원카드 암호화방", () => {
     for (const h of end.result?.hands ?? [])
       expect(h.some((c) => c.startsWith("?_"))).toBe(false);
     expect(audits).toEqual([{ ok: true }]);
+    // 판 끝 검증은 섞기 증명을 기다리지 않으니, 두 기기가 처음 섞기와 다시 섞기의 상대 증명을 모두 확인했는지 따로 본다.
+    // 내 카드가 없는 사슬의 증명은 미뤄 두므로 그 시간도 지나게 한다
+    await settleDevices(host, [guest]);
+    clock.advance(PROOF_DEFER_MS);
+    await settleDevices(host, [guest]);
+    const allChecked = (from: number) =>
+      Array.from({ length: 1 + (state.reshuffles ?? 0) }, (_, nth) => ({
+        nth,
+        from,
+        ok: true,
+        recomputed: SHUFFLE_ROUNDS,
+      }));
+    expect(await checkedShuffles(host.fair?.device, timesUsed)).toEqual(
+      allChecked(1),
+    );
+    expect(await checkedShuffles(guest.fair?.device, timesUsed)).toEqual(
+      allChecked(0),
+    );
+    expect(incidents).toEqual([]);
   }, 60_000);
 
   // 방장이 기록 속 청구를 고치는 경우의 판정(kit.verifyUnsigned)은 일반방이 모두 본다(room.test.ts: 지어낸 외침,

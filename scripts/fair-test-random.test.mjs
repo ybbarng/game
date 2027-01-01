@@ -37,7 +37,17 @@ function sources(dir, out = []) {
 }
 
 function importsSeeded(text) {
+  // 두 꼴 모두 이 글자가 있어야 맞는다. 대부분의 파일에는 없으니 `import`마다 되짚는 정규식을 돌리지 않는다
+  if (!text.includes("test-random")) return false;
   return VALUE_IMPORT.test(text) || DYNAMIC_IMPORT.test(text);
+}
+
+/** 거듭제곱을 기억하는 시험 틀을 부르는 꼴(확장자를 붙인 것도) */
+function usesRememberedPow(text) {
+  return (
+    text.includes("remember-pow-fixture") &&
+    /["'][^"']*\/remember-pow-fixture(\.[cm]?[jt]s)?["']/.test(text)
+  );
 }
 
 describe("멘탈 포커 시험 난수원", () => {
@@ -60,6 +70,14 @@ describe("멘탈 포커 시험 난수원", () => {
     expect(users).toContain("apps/web/src/hwatu/fair-room-fixture.ts");
     expect(users).toContain("apps/web/src/net/fair-room-fixture.ts");
     expect(users).toContain("apps/web/src/net/room-random-fixture.ts");
+  });
+
+  it("거듭제곱을 기억하는 시험 틀도 시험·시험 틀만 부른다", () => {
+    const users = files.filter((f) =>
+      usesRememberedPow(readFileSync(path.join(ROOT, f), "utf8")),
+    );
+    expect(users).toContain("apps/web/src/net/fair-room-fixture.ts");
+    expect(users.filter((f) => !TEST_ONLY.test(f))).toEqual([]);
   });
 
   it("묶음 `@game/fair-play`은 만드는 함수를 내보내지 않는다(타입만)", () => {
@@ -86,5 +104,15 @@ describe("멘탈 포커 시험 난수원", () => {
     expect(
       importsSeeded('import type { SeededTestRandom } from "./test-random";'),
     ).toBe(false);
+    for (const from of [
+      "./remember-pow-fixture",
+      "./remember-pow-fixture.ts",
+      "@/net/remember-pow-fixture",
+    ])
+      expect(usesRememberedPow(`import { rememberPow } from "${from}";`)).toBe(
+        true,
+      );
+    // 주석에 적은 이름은 부르는 것이 아니다
+    expect(usesRememberedPow("// net/remember-pow-fixture.ts")).toBe(false);
   });
 });
