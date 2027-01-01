@@ -10,6 +10,7 @@ import {
   until,
 } from "@/hwatu/fair-room-fixture";
 import { closeWhenDone } from "@/net/close-when-done";
+import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { reloadTab } from "@/net/reload-tab";
@@ -74,6 +75,36 @@ export async function turnShown(host: AnyHost, guests: AnyGuest[]) {
       viewOf(players[turn] as AnyHost | AnyGuest).decision === "turn"
     );
   }, "둘 사람의 차례 화면");
+}
+
+/** 둘 사람이 카드를 먹어(`plays`면 낼 카드가 있으면 내) 다음 판이 모두의 화면에 나올 때까지 */
+export async function toNextBoard(room: OnecardRoom, plays = false) {
+  const before = stateOf(room.host).turnNo;
+  const players = [room.host, ...room.guests];
+  let acted = -1;
+  await until(() => {
+    const { turnNo, version, phase } = stateOf(room.host);
+    if (turnNo > before || phase === "over")
+      return players.every((p) => p.match && viewOf(p).version === version);
+    const mover = players.find((p) => viewOf(p).decision === "turn");
+    // 컴퓨터는 시계가 가야 둔다
+    if (!mover) room.clock.advance(100);
+    else if (viewOf(mover).version !== acted) {
+      const { version: now, moves } = viewOf(mover);
+      acted = now;
+      const card = plays && moves.find((m) => m.type === "play");
+      mover.match?.submit(card || { type: "draw" });
+    }
+    return false;
+  }, "다음 판");
+}
+
+/** 모인 외침을 방장이 발표할 때까지 시계를 감는다 */
+export async function gathered(room: OnecardRoom) {
+  for (let i = 0; i < 10; i++) {
+    room.clock.advance(200);
+    await cryptoIdle();
+  }
 }
 
 /** `seat`의 파산하는 걸음 */

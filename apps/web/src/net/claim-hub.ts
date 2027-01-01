@@ -147,10 +147,12 @@ export interface ClaimHubOptions<View> {
   apply?(resolved: ClaimsResolved): void;
   /** 참가자: 발표가 내가 받은 청구·내 계산과 다르다(부정 알림으로 이어진다) */
   object(seat: number | null, reason: string): void;
-  /** 참가자: 발표의 반응 시간이 내가 잰 때와 맞지 않는다. 연결 탓인지 방장 탓인지 가리지 못한다. 한 게임에 한 번만 부른다 */
+  /** 참가자: 발표의 반응 시간이 내가 잰 때와 맞지 않는다. 연결 탓인지 방장 탓인지 가리지 못한다 */
   unsure?(): void;
   /** 참가자: 받은 청구가 발표됐는지 확인하지 못했다 */
   unannounced?(): void;
+  /** 참가자: 새로고침한 방장이 내가 본 것과 다른 판에서 판정했다 */
+  rejudged?(): void;
   /** 참가자: 방장의 연결 아이디. 모르면 핑을 모두에게 보낸다 */
   hostPeer?(): string | null;
   /** 참가자: 내 화면이 가려져 있나 */
@@ -235,6 +237,13 @@ export class ClaimHub<View = unknown> {
   private back: { seen: number; ping: number } | null = null;
   /** 참가자: 다시 이어진 뒤 보낸 핑에 답한 연결. 이 뒤로 오는 청구는 다시 이어진 뒤에 낸 것이다 */
   private readonly heardBack = new Set<string>();
+  /**
+   * 참가자: 연결 아이디가 바뀐 방장(새로고침)의 첫 화면을 기다린다. 그 앞에 온, 내가 본 판보다 앞 판의 발표는 그 화면이
+   * 닿은 뒤에 본다. 아니면 null
+   */
+  private early: ClaimsResolved[] | null = null;
+  /** 참가자: 새로고침한 방장이 돌아오기 전에 내가 본 가장 뒤 판과, 그때 잊은 판들. 앞 판으로 돌아온 적이 없으면 null */
+  private rewound: { from: number; boards: Map<number, unknown> } | null = null;
   /** 참가자: 화면을 낸 방장이 핑 답에 판 번호를 싣지 않았다 */
   private boardless = false;
   /** 참가자: 닿은 화면의 가장 뒤 판(아직 보이지 않은 것도) */
@@ -596,7 +605,7 @@ export class ClaimHub<View = unknown> {
       counted = true;
       if (a.steps < AHEAD_STEPS) return true;
       this.raise(
-        // 번호마다 내면 판마다 알림이 뜬다. 한 게임에 한 번만 낸다
+        // 번호마다 내면 판마다 알림이 뜬다
         "ahead",
         0,
         `방장이 나오지 않은 판 번호(${a.board})를 말했어요.`,
@@ -606,9 +615,45 @@ export class ClaimHub<View = unknown> {
     if (counted && this.ahead.length > 0) this.askLater();
   }
 
-  /** 참가자: 끊겼던 방장이 나를 다시 맞았다. 이 뒤로 나온 판은 놓치지 않지만 놓친 것 묶음 뒤에서 기다린다 */
-  hostBack(): void {
-    if (this.line === "lost") this.line = "back";
+  /**
+   * 참가자: 끊겼던 방장이 나를 다시 맞았다. 이 뒤로 나온 판은 놓치지 않지만 놓친 것 묶음 뒤에서 기다린다.
+   * `restarted`: 연결 아이디가 바뀌었다(방장이 새로고침했다)
+   */
+  hostBack(restarted = false): void {
+    if (this.line !== "lost") return;
+    this.line = "back";
+    if (restarted) this.early ??= [];
+  }
+
+  /** 참가자: 새로고침한 방장이 `seen`번 판으로 돌아왔다. 그 뒤 판은 새로 나오므로 잊는다 */
+  private rewind(seen: number): void {
+    const { boards, shownAt, keyWaits, askedOn, rewound } = this;
+    const forgotten = new Map(rewound?.boards);
+    for (const [board, value] of boards)
+      if (board > seen && !forgotten.has(board)) forgotten.set(board, value);
+    this.rewound = {
+      from: Math.max(rewound?.from ?? seen, this.latest ?? seen),
+      boards: forgotten,
+    };
+    this.arrivedSeen = seen;
+    this.latest = seen;
+    for (const byBoard of [boards, shownAt, keyWaits, askedOn])
+      for (const board of byBoard.keys())
+        if (board > seen) byBoard.delete(board);
+  }
+
+  /** 참가자: 이 발표는 앞서 본 판으로는 맞춰 볼 수 없는가 */
+  private judgedAnew({ at, entries }: ClaimsResolved): boolean {
+    const { rewound } = this;
+    if (!rewound) return false;
+    if (at < rewound.from) return true;
+    return entries.some(({ claim }) => {
+      const before = rewound.boards.get(claim.seen);
+      return (
+        before !== undefined &&
+        JSON.stringify(before) !== JSON.stringify(this.boards.get(claim.seen))
+      );
+    });
   }
 
   /** 참가자: 끊긴 뒤 방장의 지금 화면을 아직 받지 못했다 */
@@ -643,6 +688,11 @@ export class ClaimHub<View = unknown> {
     if (returned) {
       this.back = { seen: this.arrivedSeen, ping: this.pingSeq };
       this.ping();
+      const { early } = this;
+      this.early = null;
+      if (early && this.latest !== null && seen < this.latest)
+        this.rewind(seen);
+      for (const resolved of early ?? []) this.check(resolved);
     }
     if (this.skipped && before !== null && seen > before) this.noteUnsure();
     // 첫 화면부터는 촘촘히 묻는다: 걸어 둔 2초를 기다리지 않는다
@@ -844,6 +894,8 @@ export class ClaimHub<View = unknown> {
     this.lastAsked = null;
     this.seenAtLoss = null;
     this.back = null;
+    this.early = null;
+    this.rewound = null;
     this.boardless = false;
     this.forgetAsked();
     this.latest = null;
@@ -946,7 +998,11 @@ export class ClaimHub<View = unknown> {
     const resolved = parseResolved(message, this.options.game, this.isBody);
     if (!resolved) return;
     this.heard();
-    this.check(resolved);
+    if (this.early && resolved.at < (this.latest ?? 0)) {
+      this.early.push(resolved);
+      // 화면이 끝내 오지 않으면 맞춰 보지 못한다
+      this.options.rejudged?.();
+    } else this.check(resolved);
   }
 
   /** 청구 하나를 받아들인다(내 것도, 그때 `from`은 null) */
@@ -1128,6 +1184,7 @@ export class ClaimHub<View = unknown> {
   /** 참가자: 방장 발표를 맞춰 본다 */
   private check(resolved: ClaimsResolved): void {
     const tag = `batch${resolved.batch}`;
+    if (this.judgedAnew(resolved)) this.options.rejudged?.();
     // 판 번호: 방장 화면은 내 화면보다 늦을 수 없다. 줄여 말하면 옛 판 청구를 받아 주려는 것이다.
     if (this.latest !== null) {
       // 끊긴 뒤 화면을 다시 받기 전이면 발표가 그 화면보다 먼저 올 수 있다
@@ -1252,7 +1309,7 @@ export class ClaimHub<View = unknown> {
     );
   }
 
-  /** 참가자: 발표의 반응 시간을 확인하지 못했다. 한 게임에 한 번만 알린다 */
+  /** 참가자: 발표의 반응 시간을 확인하지 못했다 */
   private noteUnsure(): void {
     if (this.objected.has("time")) return;
     this.objected.add("time");

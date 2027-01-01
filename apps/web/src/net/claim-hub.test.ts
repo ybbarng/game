@@ -496,7 +496,7 @@ describe("ClaimHub", () => {
       }
     }
 
-    it("발표했더라도, 외친 뒤 둔 두 수가 반영됐는데 답이 없으면 한 게임에 한 번 이의", () => {
+    it("발표했더라도, 외친 뒤 둔 두 수가 반영됐는데 답이 없으면 이의", () => {
       const t = setup(undefined, undefined, { mutes: () => true });
       const got: ClaimsResolved[] = [];
       t.g1.onResolved((r) => got.push(r));
@@ -826,7 +826,7 @@ describe("ClaimHub", () => {
     expect(objections).toEqual([omit("g1"), omit("g2")]);
   });
 
-  it("판 번호를 판마다 부풀려도 이의는 한 게임에 한 번만 낸다", () => {
+  it("판 번호를 판마다 부풀려도 같은 이의를 되풀이하지 않는다", () => {
     const t = setup(undefined, undefined, {
       loose: true,
       tamperPong: (at) => at + 100,

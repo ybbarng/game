@@ -1132,6 +1132,8 @@ export interface FairSaved {
   refusedAfterEnd?: string;
   /** 끊긴 줄 모르는 채로 끝 화면을 받았다(`GuestRoom.endedHere`) */
   endedHere?: true;
+  /** 새로고침한 방장이 내가 본 것과 다른 판에서 외침을 판정했다(`GuestRoom.rejudged`) */
+  rejudged?: true;
   /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
@@ -1679,6 +1681,7 @@ export class GuestRoom<
     this.removed = false;
     this.sawLive = false;
     this.endedHere = false;
+    this.rejudged = false;
   }
 
   /**
@@ -1969,6 +1972,7 @@ export class GuestRoom<
     this.noteLost = saved?.noteLost === true;
     this.lastTold = saved?.lastTold ?? null;
     this.unplayed = this.startUnheard && saved?.unplayed === true;
+    this.rejudged = this.loadSaved()?.rejudged === true;
     this.claims = this.kit.claims
       ? new ClaimHub<View>({
           transport: this.transport,
@@ -1982,6 +1986,10 @@ export class GuestRoom<
           object: (seat, reason) => this.raiseIncident({ seat, reason }),
           unsure: () => this.noteUnsure(SHOUT_TIME_UNSURE),
           unannounced: () => this.noteUnsure(SHOUT_ANNOUNCE_UNSURE),
+          rejudged: () => {
+            this.rejudged = true;
+            this.persistFair();
+          },
           hostPeer: () => this.hostId,
           hidden: () => this.hidden,
           // 멘탈 포커 방은 카드를 열 때까지 화면을 미룰 수 있어 판 번호가 방장보다 늦을 수 있다.
@@ -2722,6 +2730,8 @@ export class GuestRoom<
   private sawLive = false;
   /** 그렇게 이어진 채로 끝 화면을 받았다: 끝나는 동안 끊긴 줄 몰랐다 */
   private endedHere = false;
+  /** 새로고침한 방장이 내가 본 것과 다른 판에서 외침을 판정했다. 이 게임은 끝까지 맞아도 확인하지 못한 게임이다 */
+  private rejudged = false;
   /** 마지막으로 이어진 뒤에 내가 행동을 보냈다 */
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
@@ -2895,6 +2905,7 @@ export class GuestRoom<
         ? { refusedAfterEnd: this.match.refusedAfterEnd }
         : {}),
       ...(this.endedHere ? { endedHere: true as const } : {}),
+      ...(this.rejudged ? { rejudged: true as const } : {}),
       rejections: this.match
         ? [...this.match.rejections]
         : this.restoredRejections,
@@ -3738,7 +3749,7 @@ export class GuestRoom<
           this.markClaimGap();
           this.arrivals.breakSegment();
         }
-        this.claims?.hostBack();
+        this.claims?.hostBack(restarted);
         this.welcomedWith = myHash;
         this.seat = this.seatInGame(message.gameNo, myHash) ?? message.seat;
         this.nextSeat = message.seat;
@@ -4083,6 +4094,7 @@ export class GuestRoom<
   ): Promise<void> {
     const gameNo = this.playing();
     const place = this.place();
+    const { rejudged } = this;
     const checked = await this.checkEnd(message, place).catch(
       // 모양이 틀린 기록으로 다시 계산이 멈춰도 결과 없이 끝나지 않는다.
       (error: unknown): AuditResult => {
@@ -4103,7 +4115,7 @@ export class GuestRoom<
       // 끝 기록을 본 결과가 같은 까닭을 이미 말했으면 한 번만 쓴다
       verdict.ok && verdict.unchecked?.includes(SCREENS_DIFFER)
         ? null
-        : this.match?.strayed
+        : this.match?.strayed || rejudged
           ? SCREENS_DIFFER
           : this.fair?.keptHeard.retimed
             ? TIMES_DIFFER
