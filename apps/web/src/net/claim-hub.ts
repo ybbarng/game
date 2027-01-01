@@ -1184,12 +1184,7 @@ export class ClaimHub<View = unknown> {
       rt: this.hostAllowed(race, claim),
     }));
     const gameNo = this.options.gameNo();
-    this.announcing = this.announcing.then(async () => {
-      const arranged = await raceSettle(items, race.tieMs, `b${batch}`, {
-        isOwner: (claim) => this.isOwner(race, claim),
-        gone: () => this.closed || this.options.gameNo() !== gameNo,
-      });
-      if (!arranged) return;
+    const settled = (arranged: RaceItem[]) => {
       // 참가자는 그사이 나온 판을 이미 보았을 수 있다. 판 번호와 판정은 발표하는 때의 판으로 정한다.
       const at = this.latest ?? 0;
       const judged = new Map(
@@ -1204,7 +1199,14 @@ export class ClaimHub<View = unknown> {
         entries: arranged.map((i) => judged.get(i.claim) as ResolvedClaim),
         race: { rt: arranged.map((i) => i.rt) },
       });
-    });
+    };
+    this.announcing = this.announcing.then(() =>
+      raceSettle(items, race.tieMs, `b${batch}`, {
+        isOwner: (claim) => this.isOwner(race, claim),
+        gone: () => this.closed || this.options.gameNo() !== gameNo,
+        settled,
+      }),
+    );
   }
 
   private announce(resolved: ClaimsResolved): void {

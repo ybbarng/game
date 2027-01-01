@@ -168,22 +168,27 @@ export async function raceArrange(
 
 /**
  * 방장: 지금 판으로 본인을 가려 줄 세운다. 줄 세우는 사이 새 판이 나와 본인이 달라졌으면 다시 줄 세운다.
- * 판마다 본인은 그 판이 나올 때와 잊을 때만 달라지므로 되풀이는 끝난다. 그사이 발표할 일이 없어졌으면(`gone`) null
+ * 판마다 본인은 그 판이 나올 때와 잊을 때만 달라지므로 되풀이는 끝난다. 정해지면 본인을 확인한 그 자리에서 `settled`를
+ * 부른다(기다렸다 부르면 그사이 새 판이 나올 수 있다). 그사이 발표할 일이 없어졌으면(`gone`) 부르지 않는다
  */
 export async function raceSettle(
   items: readonly Omit<RaceItem, "owner">[],
   tieMs: number,
   label: string,
-  now: { isOwner: (claim: ClaimMessage) => boolean; gone: () => boolean },
-): Promise<RaceItem[] | null> {
+  now: {
+    isOwner: (claim: ClaimMessage) => boolean;
+    gone: () => boolean;
+    settled: (arranged: RaceItem[]) => void;
+  },
+): Promise<void> {
   for (;;) {
     const arranged = await raceArrange(
       items.map((i) => ({ ...i, owner: now.isOwner(i.claim) })),
       tieMs,
       label,
     );
-    if (now.gone()) return null;
+    if (now.gone()) return;
     if (arranged.every((i) => i.owner === now.isOwner(i.claim)))
-      return arranged;
+      return now.settled(arranged);
   }
 }
