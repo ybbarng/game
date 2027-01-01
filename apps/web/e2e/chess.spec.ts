@@ -1032,9 +1032,7 @@ test(
     );
     await tapSquare(page, "e5", false);
     await tapSquare(page, "e6", false);
-    await expect(page.getByRole("status")).toHaveText(
-      "그 수는 흑이 막아 비겨요.",
-    );
+    await expect(page.getByRole("status")).toHaveText("그 수로는 비겨요.");
     await page.getByRole("button", { name: "다시 하기" }).click();
     await tapSquare(page, "c5", false);
     await tapSquare(page, "d6", false);
