@@ -198,7 +198,6 @@ describe("틀린 수의 까닭 가리기", () => {
 describe("기물을 얻거나 지키는 문제에서 틀린 수의 글", () => {
   it.each([
     ["defend-2", "76-68", "빅장이 되어 점수로 졌어요."],
-    ["pin-2", "65-64", "이 문제에서 찾는 수가 아니에요."],
     ["defend-8", "76-99", "그 수로는 외통을 당해요."],
     ["defend-3", "04-05", "한이 빅장을 불러 점수로 이겨요."],
     ["defend-2", "47-55", "기물을 얻는 수가 있어요."],
@@ -211,7 +210,24 @@ describe("기물을 얻거나 지키는 문제에서 틀린 수의 글", () => {
 
   it("기본 글이 참인 수와 까닭을 가리지 않는 묶음은 화면의 글을 그대로 쓴다", () => {
     expect(reasonOf("defend-2", "47-39")).toBeNull();
-    expect(reasonOf("fork-1", puzzleOf("fork-1").solution)).toBeNull();
+    expect(reasonOf("fork-2", puzzleOf("fork-2").solution)).toBeNull();
+  });
+
+  it("두자마자 빅장이 되어 점수로 이기는 수는, 이기지만 찾는 수가 아니라고 말한다", () => {
+    // 까닭을 가리는 묶음의 지금 문제에는 이런 수가 없다. 2027-01-01에 바꾼 묶인 기물 2의 옛 판이다
+    const puzzle: JanggiPuzzle = {
+      id: "pin-old",
+      kind: "pin",
+      pieces: { "23": "hN", "25": "hK", "62": "cR", "65": "cP", "95": "cK" },
+      solution: "62-22",
+    };
+    const text = materialWrong(
+      puzzle,
+      puzzleState(puzzle).board,
+      parseMove("65-64"),
+    );
+    expect(text?.wrong).toBe("이 문제에서 찾는 수가 아니에요.");
+    expect(text?.wrongHint).toMatch(/^빅장이 되어 점수로는 이겨요\./);
   });
 
   it("빅장으로 지는 까닭은 어떻게 빅장이 되는지, 빅장의 뜻, 두 편 점수를 차례로 말한다", () => {

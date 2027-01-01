@@ -37,7 +37,7 @@ export type JanggiPuzzle = {
   | { kind: "facing" }
   | { kind: "fork" }
   | { kind: "trade"; trap: string }
-  | { kind: "cannon" }
+  | { kind: "cannon"; why?: string }
   | { kind: "block" }
   | { kind: "escape" }
   | { kind: "counter" }
@@ -255,11 +255,13 @@ const MATE_IN_ONE: readonly Raw[] = [
  */
 const FORKS: readonly Raw[] = [
   {
+    no: 13,
     pieces: {
       "22": "hE",
       "35": "hK",
       "48": "hR",
       "64": "hP",
+      "65": "cN",
       "77": "cN",
       "86": "cA",
       "94": "cK",
@@ -279,14 +281,15 @@ const FORKS: readonly Raw[] = [
     solution: "45-33",
   },
   {
+    no: 14,
     pieces: {
       "14": "hK",
+      "23": "cP",
       "38": "cN",
       "47": "hC",
       "58": "hC",
       "86": "cK",
       "04": "cA",
-      "05": "cP",
     },
     solution: "38-26",
   },
@@ -303,6 +306,7 @@ const FORKS: readonly Raw[] = [
     solution: "55-34",
   },
   {
+    no: 15,
     pieces: {
       "11": "hC",
       "36": "hK",
@@ -310,20 +314,21 @@ const FORKS: readonly Raw[] = [
       "44": "hC",
       "49": "hN",
       "53": "cN",
+      "86": "cN",
       "04": "cK",
     },
     solution: "53-32",
   },
   {
+    no: 16,
     pieces: {
       "24": "hA",
       "26": "hK",
-      "35": "hP",
+      "55": "hP",
       "58": "cN",
       "66": "cN",
       "68": "hN",
       "85": "cK",
-      "02": "cN",
     },
     solution: "66-47",
   },
@@ -341,13 +346,14 @@ const FORKS: readonly Raw[] = [
     solution: "45-15",
   },
   {
+    no: 17,
     pieces: {
       "13": "hR",
       "25": "hA",
       "34": "hK",
       "51": "cR",
       "64": "hN",
-      "95": "cN",
+      "87": "cN",
       "96": "cK",
     },
     solution: "51-54",
@@ -378,6 +384,7 @@ const FORKS: readonly Raw[] = [
     solution: "79-47",
   },
   {
+    no: 18,
     pieces: {
       "24": "hK",
       "25": "hA",
@@ -385,8 +392,8 @@ const FORKS: readonly Raw[] = [
       "37": "hC",
       "42": "hN",
       "51": "hC",
+      "57": "cP",
       "86": "cK",
-      "89": "cP",
     },
     solution: "33-65",
   },
@@ -607,24 +614,27 @@ const MATE_IN_TWO: readonly Raw[] = [
  * 한의 모든 받는 수(쉬기 포함)에서 초가 잃지 않고, 포 장군이면 얻는지도 본다(puzzle-themes.test.ts `worstGain`).
  * 처음에는 1·7·10번이 다리를 공짜로 잡히거나 장군으로 되받히고, 8번이 해설과 달리 얻는 것이 없었고,
  * 2·5·6번은 네 수 앞을 읽으면 정답과 맞먹는 다른 수가 있었다(study-deep-tactics.test.ts).
- * 2026-11-25 기물 한두 개만 옮기거나 더하거나 빼서 같은 정답 수로 다시 골랐다
+ * 2026-11-25 기물 한두 개만 옮기거나 더하거나 빼서 같은 정답 수로 다시 골랐다. 1·7·10번은 정답이 아닌 수도 빅장이나
+ * 외통으로 이겨 2027-01-01 새로 만들었다.
+ * `why`는 노린 기물을 왜 얻는지, 비슷한 다른 수는 왜 안 되는지의 한 줄(cannon-words.test.ts가 엔진으로 본다)
  */
-const CANNONS: readonly Raw[] = [
+const CANNONS: readonly (Raw & { why?: string })[] = [
   {
+    no: 11,
+    why: "58의 차가 비키면 상(59)이 한의 궁을 잡아서, 차는 달아나지 못해요. 차가 상을 잡아도 포가 다시 잡아요.",
     pieces: {
-      "19": "cP",
-      "25": "hK",
-      "43": "hR",
-      "68": "cE",
-      "72": "cP",
-      "74": "hP",
-      "76": "cC",
-      "93": "cC",
-      "96": "cK",
-      "04": "cA",
-      "09": "hP",
+      "16": "hA",
+      "29": "cP",
+      "36": "hK",
+      "51": "cC",
+      "58": "hR",
+      "59": "cE",
+      "62": "hP",
+      "65": "cP",
+      "76": "hP",
+      "05": "cK",
     },
-    solution: "72-73",
+    solution: "65-55",
   },
   {
     pieces: {
@@ -703,18 +713,18 @@ const CANNONS: readonly Raw[] = [
     solution: "84-56",
   },
   {
+    no: 12,
+    why: "93의 차는 어디로 가도 내 포·마·궁 가운데 하나가 잡을 수 있어요.",
     pieces: {
-      "22": "hN",
-      "24": "cE",
-      "25": "hK",
-      "45": "cP",
-      "59": "cP",
-      "62": "cC",
-      "77": "cP",
-      "85": "cK",
-      "86": "cA",
+      "36": "hK",
+      "42": "hP",
+      "76": "cN",
+      "83": "hE",
+      "84": "cK",
+      "93": "hR",
+      "98": "cC",
     },
-    solution: "24-52",
+    solution: "76-95",
   },
   {
     pieces: {
@@ -747,19 +757,19 @@ const CANNONS: readonly Raw[] = [
     solution: "58-48",
   },
   {
+    no: 13,
+    why: "졸을 64로 비켜도 포 길은 열려요. 하지만 한의 궁이 36으로 오면 두 궁이 사이에 아무것도 없이 마주 봐요. 그러면 판이 바로 점수로 끝나고, 점수가 앞선 한이 이겨요. 66의 졸은 두 궁 사이를 막아요.",
     pieces: {
-      "26": "hA",
-      "36": "hK",
-      "42": "cN",
-      "43": "cC",
-      "64": "cP",
-      "78": "hE",
-      "81": "cC",
-      "85": "cK",
-      "93": "hR",
-      "06": "cA",
+      "25": "hA",
+      "35": "hK",
+      "45": "hR",
+      "65": "cP",
+      "85": "hE",
+      "95": "cC",
+      "04": "hP",
+      "06": "cK",
     },
-    solution: "64-63",
+    solution: "65-66",
   },
 ];
 
@@ -1508,7 +1518,15 @@ const PINS: readonly Raw[] = [
     solution: "66-64",
   },
   {
-    pieces: { "23": "hN", "25": "hK", "62": "cR", "65": "cP", "95": "cK" },
+    no: 9,
+    pieces: {
+      "23": "hN",
+      "25": "hK",
+      "45": "hP",
+      "62": "cR",
+      "65": "cP",
+      "95": "cK",
+    },
     solution: "62-22",
   },
   {
@@ -1534,23 +1552,25 @@ const PINS: readonly Raw[] = [
     solution: "71-74",
   },
   {
+    no: 10,
     pieces: {
       "22": "hN",
       "24": "hK",
       "35": "hA",
       "51": "cR",
-      "85": "cK",
+      "96": "cK",
       "05": "cN",
     },
     solution: "51-21",
   },
   {
+    no: 11,
     pieces: {
       "12": "hN",
       "14": "hK",
       "21": "cR",
       "34": "hA",
-      "36": "hA",
+      "45": "hE",
       "52": "cE",
       "86": "cK",
     },
@@ -1570,13 +1590,14 @@ const PINS: readonly Raw[] = [
     solution: "49-29",
   },
   {
+    no: 12,
     pieces: {
       "15": "hK",
       "24": "hA",
-      "27": "cP",
       "34": "hA",
       "44": "cN",
       "55": "hN",
+      "64": "cP",
       "69": "cR",
       "94": "cK",
       "95": "cA",
@@ -2195,8 +2216,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     title: "양수겸장",
     summary:
       "기물 하나를 옮겨 한의 기물 둘 이상을 한꺼번에 노려요. 한은 한 번에 하나만 살릴 수 있어서, 하나를 살리면 다른 하나를 잡아요. 이런 수를 양수겸장이라고 해요.",
-    puzzles: FORKS.map((p, i) => ({
-      id: `fork-${i + 1}`,
+    puzzles: FORKS.map(({ no, ...p }, i) => ({
+      id: `fork-${no ?? i + 1}`,
       kind: "fork",
       ...p,
     })),
@@ -2217,8 +2238,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     title: "포 길 열기",
     summary:
       "포는 하나를 넘어야 가요. 다리를 놓거나 치워 포가 큰 기물을 노리게 해요.",
-    puzzles: CANNONS.map((p, i) => ({
-      id: `cannon-${i + 1}`,
+    puzzles: CANNONS.map(({ no, ...p }, i) => ({
+      id: `cannon-${no ?? i + 1}`,
       kind: "cannon",
       ...p,
     })),
@@ -2249,7 +2270,11 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     title: "묶인 기물",
     summary:
       "한의 기물 하나가 내 차와 한의 궁 사이에 같은 줄로 서 있으면, 그 기물이 비키는 순간 차가 궁을 잡을 수 있어요. 한은 자기 궁이 잡히는 수를 둘 수 없으니 그 기물은 제자리에서 움직이지 못해요. 이렇게 내 차와 한의 궁 사이를 막느라 움직이지 못하는 기물을 묶인 기물이라고 해요. 묶인 기물은 노려도 도망가지 못해요. 차를 옮겨 한의 마나 포를 묶으면서 노리는 수를 찾아요. 한의 궁·사나 다른 기물이 그 기물을 지키러 올 수 없는지도 봐요.",
-    puzzles: PINS.map((p, i) => ({ id: `pin-${i + 1}`, kind: "pin", ...p })),
+    puzzles: PINS.map(({ no, ...p }, i) => ({
+      id: `pin-${no ?? i + 1}`,
+      kind: "pin",
+      ...p,
+    })),
   },
   {
     id: "discover",

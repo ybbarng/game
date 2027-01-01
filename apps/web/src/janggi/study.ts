@@ -468,7 +468,10 @@ export function explainSolved(
     case "fork":
       return explainFork(board, move);
     case "cannon":
-      return explainCannon(board, move);
+      return [
+        ...explainCannon(board, move),
+        ...(puzzle.why ? [puzzle.why] : []),
+      ];
     case "block":
       return explainBlock(board, move);
     case "facing":
@@ -503,7 +506,7 @@ export function explainSolved(
 }
 
 /** 큰 기물(차·포·마)이나 궁인가: 포 길·멱 문제에서 노리거나 지킬 만한 기물 */
-const isBig = (cell: string | undefined) => {
+export const isBig = (cell: string | undefined) => {
   const kind = cell?.[1] as Kind | undefined;
   return kind !== undefined && (kind === "K" || PIECE_VALUE[kind] >= 5);
 };

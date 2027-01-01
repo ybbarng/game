@@ -1,0 +1,148 @@
+// @vitest-environment node
+// 포 길 열기의 글: 틀린 수의 안내가 포 길이 열렸는지와 맞는지, 문제에 단 까닭 한 줄(`why`)이 판에서 참인지
+import {
+  applyMove,
+  type Board,
+  kingsFacing,
+  legalMoves,
+  type Move,
+  PIECE_VALUE,
+  pointAt,
+  pointName,
+  pseudoTargets,
+} from "@game/janggi-engine";
+import { describe, expect, it } from "vitest";
+
+import { choLead } from "./bikjang";
+import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
+import { cannonOpening, explainSolved, parseMove, puzzleState } from "./study";
+import { materialWrong } from "./wrong-reason";
+
+const PUZZLES = JANGGI_PUZZLE_SETS.flatMap(
+  (s): readonly JanggiPuzzle[] => s.puzzles,
+).filter((p) => p.kind === "cannon");
+const nameOf = (m: Move) => `${pointName(m.from)}-${pointName(m.to)}`;
+
+/** 포를 뺀 값 5점 넘는 한의 기물과 궁. 포는 포를 잡지 못한다 */
+const big = (cell: string | undefined) =>
+  cell === "hK" || cell === "hR" || cell === "hN";
+
+/** 이 수 뒤 초의 포마다 새로 노리는 한의 큰 기물을 센다. 포가 옮겨 갔으면 떠난 자리에서 노리던 것과 견준다 */
+function newAims(board: Board, move: Move) {
+  const after = applyMove(board, move);
+  return after.flatMap((cell, at) => {
+    if (cell !== "cC") return [];
+    const before = pseudoTargets(board, at === move.to ? move.from : at);
+    return pseudoTargets(after, at)
+      .filter((t) => big(after[t]) && !before.includes(t))
+      .map(() => (at === move.to ? "self" : "opened"));
+  });
+}
+
+describe("포 길 열기에서 틀린 수의 글", () => {
+  it("큰 기물은 차·마와 궁이다", () => {
+    expect([PIECE_VALUE.R, PIECE_VALUE.N, PIECE_VALUE.E]).toEqual([13, 5, 3]);
+  });
+
+  it("모든 문제의 모든 틀린 수에서, 길이 열렸다·열리지 않았다는 글이 판과 맞는다", () => {
+    const seen = { opened: [] as string[], self: [] as string[], none: 0 };
+    for (const p of PUZZLES) {
+      const { board } = puzzleState(p);
+      for (const move of legalMoves(board, "c")) {
+        if (nameOf(move) === p.solution) continue;
+        const aims = newAims(board, move);
+        const wrong = materialWrong(p, board, move)?.wrong;
+        const at = `${p.id} ${nameOf(move)}`;
+        if (aims.includes("opened")) {
+          expect(wrong, at).toBe(
+            "포 길은 열렸지만, 이 문제에서 찾는 수가 아니에요.",
+          );
+          seen.opened.push(at);
+        } else if (aims.includes("self")) {
+          expect(wrong, at).toBe("이 문제에서 찾는 수가 아니에요.");
+          seen.self.push(at);
+        } else {
+          // 화면의 기본 글 「그 수로는 포 길이 열리지 않아요.」
+          expect(wrong, at).toBeUndefined();
+          seen.none++;
+        }
+      }
+    }
+    expect(seen.opened).toEqual([
+      "cannon-5 96-86",
+      "cannon-12 76-97",
+      "cannon-8 36-19",
+      "cannon-8 36-59",
+      "cannon-8 36-68",
+      "cannon-13 65-64",
+    ]);
+    expect(seen.self).toHaveLength(6);
+    expect(seen.none).toBeGreaterThan(100);
+  });
+});
+
+describe("포 길 열기 해설에 단 까닭", () => {
+  const find = (id: string) => {
+    const puzzle = PUZZLES.find((p) => p.id === id) as JanggiPuzzle;
+    const { board } = puzzleState(puzzle);
+    const move = parseMove(puzzle.solution);
+    return {
+      board,
+      after: applyMove(board, move),
+      target: cannonOpening(board, move)?.target ?? -1,
+      last: explainSolved(puzzle, board, move).at(-1),
+    };
+  };
+  /** 노린 기물이 갈 수 있는 곳마다, 거기서 잡을 수 있는 초 기물 */
+  const chased = ({ after, target }: ReturnType<typeof find>) =>
+    legalMoves(after, "h")
+      .filter((m) => m.from === target)
+      .map((m) => {
+        const next = applyMove(after, m);
+        return {
+          to: pointName(m.to),
+          by: legalMoves(next, "c")
+            .filter((c) => c.to === m.to)
+            .map((c) => next[c.from]),
+        };
+      });
+
+  it("cannon-11: 차가 비키면 상이 궁을 잡고, 상을 잡으면 포가 다시 잡는다", () => {
+    const at = find("cannon-11");
+    expect(at.last).toContain("58의 차가 비키면 상(59)이 한의 궁을 잡아서");
+    expect(pointName(at.target)).toBe("58");
+    const lifted = [...at.after];
+    lifted[at.target] = "";
+    expect(pseudoTargets(lifted as Board, pointAt("59"))).toContain(
+      at.after.indexOf("hK"),
+    );
+    expect(chased(at)).toEqual([{ to: "59", by: ["cC"] }]);
+  });
+
+  it("cannon-12: 차가 가는 곳마다 포·마·궁 가운데 하나가 잡는다", () => {
+    const at = find("cannon-12");
+    expect(at.last).toContain("93의 차는 어디로 가도 내 포·마·궁");
+    expect(pointName(at.target)).toBe("93");
+    const runs = chased(at);
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs.filter((r) => r.by.length === 0)).toEqual([]);
+    expect(new Set(runs.flatMap((r) => r.by))).toEqual(
+      new Set(["cC", "cN", "cK"]),
+    );
+  });
+
+  it("cannon-13: 졸이 64로 비키면 한의 궁이 36으로 와 빅장으로 이기고, 66으로 비키면 빅장이 없다", () => {
+    const at = find("cannon-13");
+    expect(at.last).toContain("졸을 64로 비켜도 포 길은 열려요.");
+    const other = parseMove("65-64");
+    expect(cannonOpening(at.board, other)?.target).toBe(at.target);
+    const calls = (board: Board) =>
+      legalMoves(board, "h")
+        .map((m) => ({ name: nameOf(m), next: applyMove(board, m) }))
+        .filter(({ next }) => kingsFacing(next));
+    const called = calls(applyMove(at.board, other));
+    expect(called.map((c) => c.name)).toEqual(["35-36"]);
+    expect(choLead(called[0]?.next as Board)).toBeLessThan(0);
+    expect(calls(at.after)).toEqual([]);
+  });
+});
