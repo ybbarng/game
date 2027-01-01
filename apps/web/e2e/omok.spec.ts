@@ -665,7 +665,7 @@ test(
       .getByRole("button", { name: "풀기 시작" })
       .click();
     const status = page.getByRole("status");
-    await expect(status).toHaveText("넷으로 몰아붙여 세 수 안에 이기세요.");
+    await expect(status).toHaveText("넷으로 몰아붙여 세 번 안에 이기세요.");
     await page.getByRole("button", { name: "정답 보기" }).click();
     // 시험은 자리를 미리 알지 않고, 화면에 보인 고리(`data-hint`)를 읽어 둔다
     for (let i = 0; i < 3; i++) {
@@ -706,7 +706,7 @@ test(
         "black",
       );
       await expect(status).toHaveText(
-        /^(백이 막는 중…|계속 넷으로 몰아 다섯을 만드세요\.|다섯!)$/,
+        /^(백이 막는 중…|계속 넷으로 몰아 남은 두 번 안에 다섯을 만드세요\.|이제 한 번 남았어요\. 다섯을 만드세요\.|다섯!)$/,
       );
       if ((await status.textContent()) === "다섯!") break;
     }
@@ -737,7 +737,7 @@ test(
     // 흑 H8·H7·H6·H5, 백이 H9를 막았다. 위(H9)가 아니라 아래 H4가 다섯 자리다.
     await play("A1");
     await expect(page.getByRole("status")).toHaveText(
-      "그 수로는 몰아붙일 수 없어요.",
+      "그 자리에 두어도 다섯이 되지 않아요.",
     );
     await page.getByRole("button", { name: "다시 하기" }).click();
     // 힌트는 다섯 자리를 겨눠 두고, 대국 화면처럼 「여기 두기」로 둔다.
@@ -758,7 +758,7 @@ test(
       .click();
     await play("G9");
     await expect(page.getByRole("status")).toHaveText(
-      "계속 넷으로 몰아 다섯을 만드세요.",
+      "이제 한 번 남았어요. 다섯을 만드세요.",
       { timeout: 10_000 },
     );
     const blocked = await page.locator("[data-last]").getAttribute("data-last");
@@ -804,7 +804,7 @@ test(
     );
     await play("B11");
     await expect(page.getByRole("status")).toHaveText(
-      "계속 넷으로 몰아 다섯을 만드세요.",
+      "이제 한 번 남았어요. 다섯을 만드세요.",
       { timeout: 10_000 },
     );
     const renjuBlock = await page
@@ -831,7 +831,7 @@ test(
     await expect(set.getByText(`0/${total}`)).toBeVisible();
     await set.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
-      "넷과 열린 셋으로 몰아붙여 네 수 안에 이기세요.",
+      "넷과 열린 셋으로 몰아붙여 네 번 안에 이기세요.",
     );
 
     // J9는 열린 셋 둘이 한 번에 생겨 흑에게 3·3 금지다. 안내만 하고 틀린 것으로 치지 않는다.
@@ -840,7 +840,7 @@ test(
     // F9로 열린 셋 하나를 만들면 백이 E9를 막는다.
     await play("F9");
     await expect(page.getByRole("status")).toHaveText(
-      "계속 넷과 열린 셋으로 몰아 다섯을 만드세요.",
+      "계속 넷과 열린 셋으로 몰아 남은 세 번 안에 다섯을 만드세요.",
       { timeout: 10_000 },
     );
     await expect.poll(last).toBe("E9");
@@ -881,7 +881,7 @@ test(
     await expect(win.getByText(/^0\/\d+$/)).toBeVisible();
     await win.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
-      "백 차례예요. 흑이 막아야 할 자리를 금지 자리로 만들어 두 수 안에 이기세요.",
+      "백 차례예요. 흑이 막아야 할 자리를 금지 자리로 만들어 두 번 안에 이기세요.",
     );
     await play("K11");
     await expect.poll(last, { timeout: 10_000 }).toBe("J13");
