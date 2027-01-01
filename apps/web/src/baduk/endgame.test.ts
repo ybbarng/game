@@ -123,6 +123,8 @@ const LOOKS: Record<
   "빈 점이 적은 곳": (b, _at, spot) => -empties(b, spot),
   "위쪽 곳": (_b, at) => -Math.floor(at / PUZZLE_SIZE),
   "아래쪽 곳": (_b, at) => Math.floor(at / PUZZLE_SIZE),
+  "왼쪽 곳": (_b, at) => -(at % PUZZLE_SIZE),
+  "오른쪽 곳": (_b, at) => at % PUZZLE_SIZE,
   "가장자리에 가까운 곳": (_b, at) => -inward(at),
   "가장자리에서 먼 곳": (_b, at) => inward(at),
   "맨 끝 줄에 있는 곳": (_b, at) => Number(inward(at) === 0),
@@ -198,7 +200,7 @@ describe("큰 끝내기부터", () => {
       expect(judgeMove(p, state, small, 0)).toBe("wrong");
       const lines = explainSolved(p, state.board, solutionOf(p), 1);
       const sizes = spotSizesOf(p);
-      // 첫 문제는 두 곳 크기를 함께 알리고, 뒤 문제는 정답 곳의 크기와 견준 차이를 말한다(study-explain.ts)
+      // 첫 문제는 두 곳 크기를 함께 알리고, 뒤 문제는 정답 곳의 크기와 작은 곳의 크기를 차례로 말한다(study-explain.ts)
       if (p === bigger[0])
         expect(lines[0]).toBe(
           `A는 ${sizes[0]}점짜리, B는 ${sizes[1]}점짜리 후수 끝내기예요.`,
@@ -207,7 +209,7 @@ describe("큰 끝내기부터", () => {
         const mine = sizes[spotIndex(p, solutionOf(p))] as number;
         const other = sizes[1 - spotIndex(p, solutionOf(p))] as number;
         expect(lines.join(" ")).toContain(`${mine}점짜리예요.`);
-        expect(lines.join(" ")).toContain(`${mine - other}점 더 커요.`);
+        expect(lines.at(-1)).toContain(`= ${other}점짜리라 더 작아요.`);
       }
     },
   );
