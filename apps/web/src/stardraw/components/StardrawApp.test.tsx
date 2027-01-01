@@ -20,6 +20,7 @@ vi.mock("../services", async (original) => ({
   useLedger: () => ledgerOf.current,
 }));
 
+import { cryptoIdle } from "@/net/crypto-idle-fixture";
 import { beforeSend, skipNextPageview } from "@/stats/analytics";
 import { browserRelayStore, LocalConfirmRelay } from "../confirm-relay";
 import { LocalLedger } from "../local-ledger";
@@ -205,8 +206,13 @@ describe("예측서 접수", () => {
     play.mockClear();
     await comeTo("/stardraw");
     await act(async () => accept());
-    // 떠난 뒤에도 신분증 연출의 남은 차례가 지나야 저장한다
-    for (let s = 0; s < 10; s++) await act(async () => clock.advance(1000));
+    // 떠난 뒤에도 신분증 연출의 남은 차례가 지나야 저장한다. 접수증의 서명·확인이 끝난 뒤에 시계를 감는다
+    for (let s = 0; s < 10; s++)
+      await act(async () => {
+        await cryptoIdle();
+        clock.advance(1000);
+      });
+    await act(cryptoIdle);
     expect(wallet.loadTickets()).toHaveLength(1);
     expect(play).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/stardraw");
