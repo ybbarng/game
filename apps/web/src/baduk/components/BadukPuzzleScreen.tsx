@@ -58,7 +58,7 @@ const CAPTURE_TEXT: Record<CaptureTheme, { hint: string; follow?: string }> = {
     hint: "계속 단수를 치며 몰아요. 백이 뻗을 때마다 활로가 둘을 넘지 않아야 해요.",
   },
   net: {
-    hint: "바로 단수를 치면 백이 뻗어 활로가 늘어요. 한 칸 떨어져 길을 막아 봐요.",
+    hint: "바로 단수를 치면 백이 뻗어 단수에서 벗어나요. 한 칸 떨어져 길을 막아 봐요.",
   },
   snapback: {
     hint: "백 무리에 붙은 빈 자리에 일부러 들어가 봐요. 따이더라도 다시 두면 더 많이 따내요.",
@@ -277,12 +277,13 @@ function BadukPuzzleRun({
             text: captureWrongText(
               captureWrong(puzzle, state, move, at),
               puzzle.within - at,
+              at,
             ),
             hint:
               at === 0
                 ? CAPTURE_TEXT[puzzle.theme].hint
                 : captureMidHintText(
-                    captureMidHint(puzzle, state),
+                    captureMidHint(puzzle, state, at),
                     targetsOf(puzzle).length > 1,
                   ),
           });

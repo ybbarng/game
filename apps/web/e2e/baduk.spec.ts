@@ -512,7 +512,7 @@ test(
     // G1에서 단수 치면 백이 F2로 뻗어 활로가 는다.
     await placeAt(page, "G1", touch);
     await expect(page.getByRole("status")).toHaveText(
-      "그 수로는 두 번 만에 따낼 수 없어요.",
+      "그 수로는 두 번 안에 따낼 수 없어요.",
     );
     await page.getByRole("button", { name: "다시 하기" }).click();
 
@@ -642,14 +642,14 @@ test("바둑 수 배우기 양단수(수읽기와 맥): 한쪽만 단수를 치�
   await set.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText(
-    "양단수로 두 번 만에 △ 백 돌 가운데 하나를 따내세요.",
+    "양단수로 두 번 안에 △ 백 돌 가운데 하나를 따내세요.",
   );
   // △ 표시가 두 무리 모두에
   await expect(board(page).locator("text", { hasText: "△" })).toHaveCount(2);
   await page.screenshot({ path: info.outputPath("baduk-double-atari.png") });
   // E4 한쪽만 단수(F4)
   await placeAt(page, "F4", touch);
-  await expect(status).toHaveText("그 수로는 두 번 만에 따낼 수 없어요.");
+  await expect(status).toHaveText("그 수로는 두 번 안에 따낼 수 없어요.");
   await page.getByRole("button", { name: "다시 하기" }).click();
   await placeAt(page, "E3", touch);
   await expect(status).toHaveText("백이 한쪽을 살렸어요. 남은 쪽을 따내세요.");
@@ -1339,7 +1339,7 @@ test(
       .getByRole("button", { name: "풀기 시작" })
       .click();
     await expect(status).toHaveText(
-      "□ 축머리가 두 쪽에 있어요. 장문으로 세 번 만에 △ 백 돌을 따내세요.",
+      "□ 축머리가 두 쪽에 있어요. 장문으로 세 번 안에 △ 백 돌을 따내세요.",
     );
     const net = netLine("blocked-net-1");
     // 둘째 수를 틀리면 첫 수 이야기가 아니라 지금 판의 활로를 말한다
@@ -1348,7 +1348,9 @@ test(
       timeout: 10_000,
     });
     await placeAt(page, "A9", touch);
-    await expect(status).toHaveText("그 수로는 두 번 만에 따낼 수 없어요.");
+    await expect(status).toHaveText(
+      "그 수로는 남은 두 번 안에 따낼 수 없어요.",
+    );
     await expect(
       page.getByText(/백이 남은 활로로 뻗어도 활로가 둘을 넘지 않는 쪽/),
     ).toBeVisible();

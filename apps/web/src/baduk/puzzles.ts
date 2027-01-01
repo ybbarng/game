@@ -49,11 +49,18 @@ export type CaptureTheme =
   | "double-atari"
   | "connect-die";
 
-/** 축 읽기(`ladderMoves`)로 판정하는 모양. 나머지는 `captureMoves`로 읽는다 */
+/**
+ * 첫 수를 축 읽기(`ladderMoves`)로 확인하는 모양. 나머지는 `captureMoves`로 읽는다.
+ * 짧은 축(「축」)은 첫 수를 둘 다로 확인하고, 둘째 수부터는 함께 축 읽기로 판정한다(`isLadder`)
+ */
 export const LADDER_THEMES: readonly CaptureTheme[] = [
   "long-ladder",
   "breaker",
 ];
+
+/** 축으로 잡으라고 묻는 문제인가 */
+export const isLadder = (puzzle: { readonly theme: CaptureTheme }) =>
+  puzzle.theme === "ladder" || LADDER_THEMES.includes(puzzle.theme);
 
 /** 패로 버티기: 팻감 쓰기(패를 따인 쪽), 팻감 받기·패 잇기(패를 따낸 쪽) */
 export type KoFightMode = "threat" | "answer" | "connect";

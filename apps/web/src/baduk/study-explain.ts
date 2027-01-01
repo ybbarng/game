@@ -174,7 +174,7 @@ export function explainSolved(
     return first ? endgameConcept(puzzle) : endgameFacts(puzzle);
   return first
     ? captureConcept(puzzle, before, move, movesPlayed)
-    : captureFacts(puzzle, before, move);
+    : captureFacts(puzzle, before, move, movesPlayed);
 }
 
 // ── 잡기 ──────────────────────────────────────────────
@@ -448,7 +448,12 @@ function ladderBreakText(board: Board, target: number): string {
 }
 
 /** 뒤 문제: 그 문제만의 모양 */
-function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
+function captureFacts(
+  puzzle: Capture,
+  before: Board,
+  move: number,
+  movesPlayed: number,
+): string[] {
   const { board: start } = puzzleState(puzzle);
   const target = targetOf(puzzle);
   const right = solutionOf(puzzle);
@@ -482,7 +487,8 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
     }
     case "ladder":
     case "long-ladder": {
-      const grown = size - startSize;
+      // 처음부터 있던 백 돌과 이어지면 그 돌은 뻗은 수가 아니다
+      const grown = finalGroup.stones.filter((s) => start[s] === 0).length;
       const wall = finalGroup.stones.some(onEdge)
         ? "판 끝 줄에 닿아"
         : "흑 돌에 막혀";
@@ -495,7 +501,6 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
     }
     case "breaker": {
       const breaker = puzzle.breaker ? at(puzzle.breaker) : null;
-      const rightLen = ladderMoves(start, 1, target, right);
       if (breaker !== null)
         for (const w of wrongSides(puzzle)) {
           const without = [...start];
@@ -508,9 +513,7 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
           break;
         }
       out.push(
-        rightLen === null
-          ? `${firstMove} 쪽 길에는 축머리가 없어 잡혀요.`
-          : `${firstMove} 쪽 길에는 축머리가 없어 ${timesText(rightLen)} 만에 백 돌 ${size}개를 따냈어요.`,
+        `${firstMove} 쪽 길에는 축머리가 없어 ${timesText(movesPlayed)} 만에 백 돌 ${size}개를 따냈어요.`,
       );
       return out;
     }
@@ -588,7 +591,7 @@ function directAtariLines(puzzle: Capture): string[] {
   }
   if (slow.length > 0)
     out.push(
-      `${slow.map((s, i) => (i < slow.length - 1 ? `${na(named(s))} ` : named(s))).join("")}에서 바로 단수를 치면 계속 단수를 쳐서 잡을 수 있지만, ${timesText(puzzle.within)} 만에는 따내지 못해요.`,
+      `${slow.map((s, i) => (i < slow.length - 1 ? `${na(named(s))} ` : named(s))).join("")}에서 바로 단수를 치면 계속 단수를 쳐서 잡을 수 있지만, ${timesText(puzzle.within)} 안에는 따내지 못해요.`,
     );
   return out;
 }
