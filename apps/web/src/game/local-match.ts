@@ -546,16 +546,19 @@ export class LocalMatch<
     landed: () => void;
   }>();
 
-  /** 기다리던 `submitHost` 행동을 모두 기록에 넣는다. 끝난 대국에만 부른다 */
+  /**
+   * 기다리던 `submitHost` 행동을 모두 기록에 넣는다. 끝난 대국에만 부른다. `apply`가 다시 이것을 부를 수 있어 사본을 돌지
+   * 않는다(안쪽에서 넣은 것을 또 넣지 않게)
+   */
   private landWaiting(): void {
-    for (const waiting of [...this.hostWaiting]) {
+    for (const waiting of this.hostWaiting) {
       this.hostWaiting.delete(waiting);
       this.apply(waiting.seat, waiting.action);
       waiting.landed();
     }
   }
 
-  /** 멈추기 전에 게임이 이미 끝났으면 `end`가 오지 않으므로 바로 넣는다 */
+  /** 멈춘 대국의 게임이 이미 끝났으면 `end`가 오지 않으므로 바로 넣는다 */
   private landIfOver(): void {
     if (this.kit.isOver(this.kit.viewOf(this.state, this.seat)))
       this.landWaiting();
@@ -635,19 +638,20 @@ export class LocalMatch<
   end(): SubmitResult {
     if (this.ended) return { ok: false, error: "이미 끝냈어요." };
     this.ending = true;
-    const result = this.apply(this.seat, this.kit.retireAction);
-    if (!result.ok) {
+    let result: SubmitResult;
+    try {
+      result = this.apply(this.seat, this.kit.retireAction);
+      if (!result.ok) return result;
+      this.ended = true;
+      this.haltedReason = QUIT_STATUS;
+      this.stopThinking();
+      this.clearTimers();
+      for (const seat of [...this.held.keys()]) this.deliver(seat);
+      // 이미 발표한 것은 기록에 남긴다. 줄과 함께 버리면 참가자가 「발표한 청구 묶음이 기록에서 빠졌다」로 방장을 짚는다
+      this.landWaiting();
+    } finally {
       this.ending = false;
-      return result;
     }
-    this.ended = true;
-    this.haltedReason = QUIT_STATUS;
-    this.stopThinking();
-    this.clearTimers();
-    for (const seat of [...this.held.keys()]) this.deliver(seat);
-    // 이미 발표한 것은 기록에 남긴다. 줄과 함께 버리면 참가자가 「발표한 청구 묶음이 기록에서 빠졌다」로 방장을 짚는다
-    this.landWaiting();
-    this.ending = false;
     for (const l of this.appliedListeners) l();
     // 준비하던 다른 사람의 행동은 버렸다고 바로 답한다. 답이 없으면 그 사람 기기는 방장이 행동을 삼켰다고 본다
     const dropped = [...this.preparing.keys()].filter((s) => s !== this.seat);
@@ -1067,7 +1071,11 @@ export class LocalMatch<
     }
     // 이 걸음의 판을 먼저 남기고(ClaimHub), 차례 밖 반응을 묻고(이 걸음 사건 그대로), 창 시계를 맞춘 뒤,
     // 바로 넣을 행동(다시 섞기)을 넣는다. 다시 섞기는 걸음을 하나 더 두므로 판 남기기가 걸음 순서와 맞는다.
-    if (!this.ending) for (const l of this.appliedListeners) l();
+    if (!this.ending) {
+      // 멈추기 전에 준비를 마친 수가 게임을 끝냈을 수 있다
+      if (this.haltedReason !== null) this.landIfOver();
+      for (const l of this.appliedListeners) l();
+    }
     this.scheduleReactions(result.events);
     this.syncTimers();
     this.runAuto();

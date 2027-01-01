@@ -112,6 +112,21 @@ describe("판이 멈춘 뒤의 청구 발표", () => {
     expect(log()).toEqual([PLAY, FIRST, SECOND]);
   });
 
+  it("멈추기 전에 준비하던 수가 게임을 끝내면 기다리던 청구를 한 번씩 이어 넣고 알린다", async () => {
+    const { match, log, held, release } = table("play", ["S3"]);
+    const told: Action[][] = [];
+    match.onApplied(() => told.push(log()));
+    match.submit(PLAY);
+    const landed = match.submitHost(0, FIRST);
+    await held();
+    match.halt("멈춤");
+    match.submitHost(0, SECOND);
+    release();
+    await landed;
+    expect(log()).toEqual([PLAY, FIRST, SECOND]);
+    expect(told[0]).toEqual([PLAY, FIRST, SECOND]);
+  });
+
   it("다른 참가자의 틀린 카드 값으로 멈춘 방: 방장이 새로고침한 뒤 끝내도 발표한 외침이 기록에 있다", async () => {
     const room = await startOnecard({ players: 3, bankrupt: true });
     const { guest } = room;
