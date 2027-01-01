@@ -1562,7 +1562,11 @@ test("바둑 네 곳의 역끝내기: 다른 곳부터 두면 틀리고, 두 합
   await page.getByRole("button", { name: "다시 하기" }).click();
   await placeAt(page, p.solution, touch);
   await expect(status).toHaveText("끝내기를 잘 골랐어요!");
-  await expect(page.getByText(/점이 더 커서 [A-D]\(/)).toBeVisible();
+  await expect(
+    page.getByText(
+      /^흑이 먼저 두는 두 곳의 크기를 더하면 C\(G5\)부터 둘 때 10점, .*C부터 둬요\.$/,
+    ),
+  ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("baduk-endgame-four-reverse.png"),
   });
