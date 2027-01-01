@@ -1582,7 +1582,8 @@ export function sharedRest(
 
 /**
  * 두어도 바로 따내지 못하는 돌을 왜 잡는지: 걸린 돌의 활로 어디에 이어도 다음 수에 모두 따낸다. 활로마다 따내는 자리를 부른다:
- * 「백이 E2에 두면 흑이 E3에, 백이 E3에 두면 흑이 E2에 두어 따내요.」 한 수에 모두 따내지 못하는 갈래가 있으면 null
+ * 「백이 E2에 두면 흑이 E3에, 백이 E3에 두면 흑이 E2에 두어 따내요.」 활로가 하나뿐이면 「흑이 J1에 이으면 백이
+ * G1에 두어 세 점을 따내요.」 한 수에 모두 따내지 못하는 갈래가 있으면 null
  */
 function caughtHow(
   board: Board,
@@ -1605,8 +1606,16 @@ function caughtHow(
   for (const at of exits) {
     const run = tryPlace(first.board, at, owner);
     if (!run.ok) continue;
-    const take = exits.find((to) => to !== at && takesAll(run.board, to));
+    // 활로가 하나뿐이면 이은 뒤에 새로 생긴 활로에서 따낸다
+    const take = [
+      ...new Set(held.stones.flatMap((q) => groupOf(run.board, q).liberties)),
+    ].find((to) => takesAll(run.board, to));
     if (take === undefined) return null;
+    if (exits.length === 1) {
+      const last = tryPlace(run.board, take, catcher);
+      const taken = last.ok ? last.captured.length : 0;
+      return `${subj(names[owner])} ${named(at)}에 이으면 ${subj(names[catcher])} ${named(take)}에 두어 ${obj(points(taken))} 따내요.`;
+    }
     ways.push(
       `${subj(names[owner])} ${named(at)}에 두면 ${subj(names[catcher])} ${named(take)}에`,
     );
@@ -2027,6 +2036,62 @@ function compareLines(puzzle: Endgame): string[] {
   ];
 }
 
+/**
+ * 걸린 돌 수가 같은데 크기가 다른 까닭: 「걸린 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 B는
+ * J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.」
+ * 걸린 돌 수가 다르거나, 주인이 바뀌는 자리 수의 두 배가 크기가 아닌 곳이 있으면 빈 글
+ */
+export function sameStakes(
+  board: Board,
+  mine: SizedSpot,
+  other: SizedSpot,
+): string {
+  const held = [mine, other].map((s) => stakeOf(board, s.spot)?.stones.length);
+  if (!held[0] || held[0] !== held[1]) return "";
+  const [more, less] = [mine, other].map((s) => {
+    const turned = turnedPoints(board, s.spot);
+    // 걸린 돌부터 부른다
+    const at = [
+      ...turned.filter((p) => board[p] !== 0),
+      ...turned.filter((p) => board[p] === 0),
+    ];
+    return {
+      twice: at.length * 2 === s.size,
+      text: `${topic(s.label)} ${at.map(named).join("·")} ${COUNT[at.length] ?? at.length} 곳`,
+    };
+  }) as [{ twice: boolean; text: string }, { twice: boolean; text: string }];
+  if (!more.twice || !less.twice) return "";
+  return `걸린 돌은 ${points(held[0])}씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 ${more.text}, ${copula(less.text)}. 한 곳에 2점씩이라 ${topic(mine.label)} ${mine.size}점, ${topic(spotName(other))} ${other.size}점짜리예요.`;
+}
+
+type SizedSpot = {
+  label: string;
+  move: number;
+  spot: readonly number[];
+  size: number;
+};
+
+/**
+ * 작은 곳의 크기: 「A(E3)는 3 + 1 = 4점짜리라 더 작아요.」 빈 점이 여럿 이어진 곳은 눈으로 세기 어려워, 흑의 이득이 모두 새로 흑 것이
+ * 된 자리에서 나오면 그 자리도 부른다: 「A(D9)는 흑이 먼저 두면 D9·C9·D8 세 점이 흑 것이 되어 흑이 3점 이득이에요. …」
+ */
+function smallerText(board: Board, s: SizedSpot): string {
+  const { black, up, down, sum } = sizeParts(board, s.spot);
+  const before = areaOwners(board);
+  const won = areaOwners(spotEnd(board, s.spot, 1)).flatMap((who, p) =>
+    who === 1 && before[p] !== 1 ? [p] : [],
+  );
+  const from = [...new Set([s.move, ...won])];
+  if (
+    s.spot.filter((p) => board[p] === 0).length < 2 ||
+    black.white !== 0 ||
+    from.length !== up ||
+    won.length !== up
+  )
+    return `${topic(spotName(s))} ${sum}점짜리라 더 작아요.`;
+  return `${topic(spotName(s))} 흑이 먼저 두면 ${from.map(named).join("·")} ${subj(points(up))} 흑 것이 되어 흑이 ${up}점 이득이에요. 백이 먼저 두면 흑이 ${down}점 손해예요. ${sum}점짜리라 더 작아요.`;
+}
+
 /** 끝내기 뒤 문제: 이 판의 크기·받는 자리·점수 차만 */
 function endgameFacts(puzzle: Endgame): string[] {
   if (puzzle.mode === "compare") return compareLines(puzzle);
@@ -2045,7 +2110,7 @@ function endgameFacts(puzzle: Endgame): string[] {
       return [
         spotWhat(board, mine),
         sizeFrom(board, mine),
-        `${topic(spotName(big))} ${sizeParts(board, big.spot).sum}점짜리라 더 작아요.`,
+        sameStakes(board, mine, big) || smallerText(board, big),
       ];
     case "sente":
       return [
