@@ -50,6 +50,13 @@ export type ReasonKind =
 /** 까닭을 하나로 말할 수 없을 때. 나쁜 수라고 단정하지 않는다 */
 const NOT_THIS = "이 문제에서 찾는 수가 아니에요.";
 
+/** 묶음의 글 대신 보일 것. `hintFirst`는 도움말 앞에 덧붙일 문장 */
+export type WrongReason = Partial<WrongText> & { hintFirst?: string };
+
+/** 한이 바로 잡는 수가 대부분이지만, 장군을 부르거나 둘을 노린 뒤 다음 수에 잡는 수도 있다 */
+const LOOK_FOR_LOSS =
+  "둔 뒤 한이 내 기물 가운데 무엇을 잡을 수 있는지, 바로 다음 수와 그다음 수까지 먼저 봐요.";
+
 const TEXT: Record<
   Exclude<ReasonKind, "called">,
   { wrong: string; wrongHint?: string }
@@ -108,7 +115,7 @@ export function materialWrong(
   puzzle: JanggiPuzzle,
   board: Board,
   move: Move,
-): Partial<WrongText> | null {
+): WrongReason | null {
   if (puzzle.kind === "cannon") return cannonWrong(board, move);
   if (!LOSING.includes(puzzle.kind) && !GAINLESS.includes(puzzle.kind))
     return null;
@@ -130,9 +137,13 @@ export function materialWrong(
       .map((word) => word.split(">"))
       .find(([first]) => first === name);
     if (!found) continue;
-    return kind === "called"
-      ? calledText(after, found.slice(1).map(parseMove))
-      : TEXT[kind as keyof typeof TEXT];
+    if (kind === "called")
+      return calledText(after, found.slice(1).map(parseMove));
+    const text = TEXT[kind as keyof typeof TEXT];
+    // 잡을까 말까의 도움말은 이미 무엇을 잃는지 보라고 한다
+    return kind === "lost" && puzzle.kind !== "trade"
+      ? { ...text, hintFirst: LOOK_FOR_LOSS }
+      : text;
   }
   return null;
 }

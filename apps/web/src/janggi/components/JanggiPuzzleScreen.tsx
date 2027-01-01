@@ -18,7 +18,7 @@ import {
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
 import { useJanggiStudyProgress } from "@/study/progress";
-import { facingWrong, mateBehindWrong, type WrongText } from "../bikjang";
+import { facingWrong, mateBehindWrong } from "../bikjang";
 import { useEndgameReady } from "../endgame-load";
 import {
   JANGGI_PUZZLE_SETS,
@@ -38,7 +38,7 @@ import {
   parseMove,
   puzzleState,
 } from "../study";
-import { materialWrong } from "../wrong-reason";
+import { materialWrong, type WrongReason } from "../wrong-reason";
 import { JanggiBoard } from "./JanggiBoard";
 
 /** 문제 종류마다 보이는 글 */
@@ -69,7 +69,7 @@ const TEXT: Record<
     solved: "포 길이 열렸어요!",
     wrong: "그 수로는 포 길이 열리지 않아요.",
     wrongHint:
-      "포는 꼭 하나를 넘어야 가요. 포와 상대 기물 사이가 비었으면 넘을 기물(다리)을 놓고, 둘이 막고 있으면 하나를 치워요.",
+      "포는 꼭 기물 하나를 넘어야 가요. 포와 상대 기물 사이가 비었으면 넘을 기물(다리)을 놓고, 둘이 막고 있으면 하나를 치워요.",
   },
   escape: {
     prompt: "장군을 손해 없이 푸세요.",
@@ -141,7 +141,7 @@ const TEXT: Record<
     solved: "멱을 막았어요!",
     wrong: "그 수로는 기물을 잃어요.",
     wrongHint:
-      "상대 마·상이 지나는 칸(멱)으로 기물을 옮기면 못 와요. 마는 곧게 가는 첫 칸, 상은 그 칸과 이어서 비스듬히 지나는 칸을 봐요.",
+      "상대 마·상이 지나는 칸(멱)으로 기물을 옮기면 못 와요. 마는 곧게 가는 첫 칸을 봐요. 상은 그 첫 칸과, 그다음 비스듬히 지나는 칸을 둘 다 봐요.",
   },
 };
 
@@ -165,7 +165,7 @@ function wrongReason(
   state: JanggiState,
   move: Move,
   step: number,
-): Partial<WrongText> | null {
+): WrongReason | null {
   if (puzzle.kind === "endgame")
     return endgameVerdict(state, move, puzzle.rule) === "ended"
       ? ENDGAME_ENDED
@@ -238,7 +238,7 @@ function JanggiPuzzleRun({
   const rule = puzzle.kind === "endgame" ? puzzle.rule : "score";
   const ready = useEndgameReady(endgame, rule);
   // 틀린 까닭이 종류마다 하나가 아닌 문제의 안내 글. 판정은 늘 judgeMove로 하고, 까닭은 두는 순간 둔 앞 판에서 따로 센다
-  const [why, setWhy] = useState<Partial<WrongText> | null>(null);
+  const [why, setWhy] = useState<WrongReason | null>(null);
   const run = usePuzzleRun<JanggiState, Move>({
     initial: () => puzzleState(puzzle),
     judge: (state, move, at) => judgeMove(puzzle, state, move, at),
@@ -347,7 +347,7 @@ function JanggiPuzzleRun({
       waitingText="한이 받는 중…"
       solvedText={text.solved}
       wrongText={why?.wrong ?? text.wrong}
-      wrongHint={why?.wrongHint ?? text.wrongHint}
+      wrongHint={`${why?.hintFirst ? `${why.hintFirst} ` : ""}${why?.wrongHint ?? text.wrongHint}`}
       shown={run.revealed}
       explain={run.explain}
       canHint={puzzle.kind === "endgame" ? best !== null : run.step === 0}

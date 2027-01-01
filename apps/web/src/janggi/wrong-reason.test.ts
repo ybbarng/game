@@ -211,6 +211,23 @@ describe("기물을 얻거나 지키는 문제에서 틀린 수의 글", () => {
     expect(reasonOf(id, move)?.wrong).toBe(wrong);
   });
 
+  it("기물을 잃는 수는 묶음의 도움말 앞에 무엇을 잃는지부터 보라고 한다. 잡을까 말까는 도움말이 이미 그 말이라 붙이지 않는다", () => {
+    expect(reasonOf("pin-11", "21-22")).toEqual({
+      wrong: "그 수로는 기물을 잃어요.",
+      hintFirst: expect.stringContaining("무엇을 잡을 수 있는지"),
+    });
+    const trades = Object.keys(RECORDED).filter((id) =>
+      id.startsWith("trade-"),
+    );
+    const lost = trades.flatMap((id) => {
+      const moves = (RECORDED as Record<string, { lost?: string }>)[id]?.lost;
+      return (moves?.split(" ") ?? []).map((move) => reasonOf(id, move));
+    });
+    expect(lost.length).toBeGreaterThan(0);
+    for (const text of lost)
+      expect(text).toEqual({ wrong: "그 수로는 기물을 잃어요." });
+  });
+
   it("기본 글이 참인 수와 까닭을 가리지 않는 묶음은 화면의 글을 그대로 쓴다", () => {
     expect(reasonOf("defend-2", "47-39")).toBeNull();
     expect(reasonOf("fork-2", puzzleOf("fork-2").solution)).toBeNull();

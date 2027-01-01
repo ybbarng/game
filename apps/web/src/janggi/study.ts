@@ -322,9 +322,8 @@ export function explainEscape(board: Board, move: Move): string[] {
   return [
     `${subj(by)} 장군을 불렀어요.`,
     `${how}. 풀고 나서 무엇을 잃는지까지 견줘 골라요.`,
-    ...alsoSaved(board, move).map(
-      (t) =>
-        `${alsoAimed(board, t)} 이 수로 장군을 풀면서 ${nameAt(board, t.at)}도 구해요.`,
+    ...alsoSaved(board, move).map((t) =>
+      alsoSavedLine(board, move, t, "이 수로 장군을 풀면서"),
     ),
   ];
 }
@@ -346,9 +345,41 @@ export function alsoSaved(
   );
 }
 
-/** "한의 마(93)가 내 차(74)도 노리고 있었어요." */
-const alsoAimed = (board: Board, threat: { at: number; attackers: number[] }) =>
-  `한의 ${subj(threat.attackers.map((at) => pieceAt(board, at)).join("·"))} 내 ${pieceAt(board, threat.at)}도 노리고 있었어요.`;
+/**
+ * "한의 마(93)가 내 차(74)도 노리고 있었어요. 이 수로 내 차도 구해요."
+ * 옮긴 기물이 다른 기물을 구했으면 어떻게 구했는지(멱 막기·길 막기·지키기) 말한다. `plain`은 그 밖의 경우의 말머리
+ */
+export function alsoSavedLine(
+  board: Board,
+  move: Move,
+  threat: { at: number; attackers: number[] },
+  plain: string,
+): string {
+  const mine = `내 ${nameAt(board, threat.at)}`;
+  const aimed = `한의 ${subj(threat.attackers.map((at) => pieceAt(board, at)).join("·"))} 내 ${pieceAt(board, threat.at)}도 노리고 있었어요.`;
+  return `${aimed} ${savedHow(board, move, threat) ?? plain} ${mine}도 구해요.`;
+}
+
+/** 옮긴 기물이 그 자리에서 다른 기물을 구한 방법. 구한 기물이 스스로 움직였거나 하나로 말할 수 없으면 null */
+function savedHow(
+  board: Board,
+  move: Move,
+  threat: { at: number; attackers: number[] },
+): string | null {
+  const [by] = threat.attackers;
+  if (by === undefined || threat.attackers.length > 1) return null;
+  if (threat.at === move.from || by === move.to) return null;
+  const after = applyMove(board, move);
+  const saver = `${pointName(move.to)}의 ${subj(nameAt(after, move.to))}`;
+  if (pseudoTargets(after, by).includes(threat.at)) return `${saver} 지켜서`;
+  const lifted = [...after];
+  lifted[move.to] = "";
+  if (!pseudoTargets(lifted, by).includes(threat.at)) return null;
+  const aimer = nameAt(board, by);
+  return aimer === "마" || aimer === "상"
+    ? `${saver} 그 ${aimer}의 멱을 막아`
+    : `${saver} 그 ${aimer}의 길을 막아`;
+}
 
 /** 한 궁성의 대각선 위 점(모서리 넷과 가운데) */
 const HAN_PALACE_DIAGONAL = new Set(["14", "16", "25", "34", "36"]);
@@ -487,7 +518,7 @@ export function explainSolved(
     case "fork":
       return explainFork(board, move);
     case "cannon":
-      return [...explainCannon(board, move), ...(puzzle.why ?? [])];
+      return explainCannon(board, move, puzzle.why);
     case "block":
       return explainBlock(board, move);
     case "facing":
@@ -588,8 +619,12 @@ export function legBlock(
   return null;
 }
 
-/** 포 길 열기를 말로 풀어 준다. 장면에서 엔진으로 만든다 */
-export function explainCannon(board: Board, move: Move): string[] {
+/** 포 길 열기를 말로 풀어 준다. 장면에서 엔진으로 만든다. `why`가 있으면 묶음 소개와 같은 둘째 줄 대신 보인다 */
+export function explainCannon(
+  board: Board,
+  move: Move,
+  why?: readonly string[],
+): string[] {
   const open = cannonOpening(board, move);
   if (!open) return [];
   const after = applyMove(board, move);
@@ -601,9 +636,11 @@ export function explainCannon(board: Board, move: Move): string[] {
     open.bridge
       ? `${moved}: ${subj(mover)} 다리가 되어 ${cannon} ${target} 노려요.`
       : `${moved} 비키면 다리가 하나만 남아 ${cannon} ${target} 노려요.`,
-    after[open.target] === "hK"
-      ? "포 장군이에요. 한은 궁부터 지켜야 해서 그사이 다른 기물을 얻어요."
-      : "포는 꼭 하나를 넘어야 움직여요. 다리를 놓거나 치우면 길이 열려요.",
+    ...(why ?? [
+      after[open.target] === "hK"
+        ? "포 장군이에요. 한은 궁부터 지켜야 해서 그사이 다른 기물을 얻어요."
+        : "포는 꼭 기물 하나를 넘어야 움직여요. 다리를 놓거나 치우면 길이 열려요.",
+    ]),
   ];
 }
 
@@ -986,11 +1023,11 @@ export function explainBlock(board: Board, move: Move): string[] {
   const saved = obj(block.saved.map((t) => pieceAt(after, t)).join("·"));
   return [
     `${obj(nameAt(after, move.to))} ${wayTo(board, move)}: 한의 ${pieceAt(after, block.attacker)}의 멱을 막아 ${saved} 지켜요.`,
-    ...alsoSaved(board, move, block.saved).map(
-      (t) => `${alsoAimed(board, t)} 이 수로 ${nameAt(board, t.at)}도 구해요.`,
-    ),
     attackerKind === "N"
       ? "마는 곧게 한 칸 간 뒤 비스듬히 가요. 곧게 가는 첫 칸(멱)이 막히면 못 가요."
       : "상은 곧게 한 칸, 비스듬히 두 칸 가요. 지나는 칸 하나라도 막히면 못 가요.",
+    ...alsoSaved(board, move, block.saved).map((t) =>
+      alsoSavedLine(board, move, t, "이 수로"),
+    ),
   ];
 }

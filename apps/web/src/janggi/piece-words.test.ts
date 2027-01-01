@@ -3,6 +3,7 @@
 // 정답이 함께 구한 기물을 빠짐없이 말하는지를 모든 문제의 해설에서 판과 견준다.
 import {
   applyMove,
+  type Board,
   createJanggiScenario,
   type Kind,
   legalMoves,
@@ -10,12 +11,14 @@ import {
   type Piece,
   pointAt,
   pointName,
+  pseudoTargets,
 } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
 import { diagonalWay, pieceName, wayTo } from "./piece-words";
 import { JANGGI_PUZZLE_SETS } from "./puzzles";
 import {
+  alsoSavedLine,
   explainSolved,
   hangingPieces,
   parseMove,
@@ -118,7 +121,7 @@ describe("궁성 대각선으로 간 수", () => {
 
 describe("정답이 함께 구한 기물", () => {
   const TOLD =
-    /한의 (.+)[이가] 내 (.)\((\d\d)\)도 노리고 있었어요\. 이 수로 .*도 구해요\.$/;
+    /한의 (.+)[이가] 내 (.)\((\d\d)\)도 노리고 있었어요\. .*내 .도 구해요\.$/;
   const told = solved.flatMap((s) =>
     s.lines.flatMap((l) => {
       const [, by, , at] = TOLD.exec(l) ?? [];
@@ -140,6 +143,46 @@ describe("정답이 함께 구한 기물", () => {
       "block-2 68",
       "block-12 98",
     ]);
+  });
+
+  it("구한 기물이 스스로 움직이지 않았으면 옮긴 기물이 어떻게 구했는지 말한다", () => {
+    expect(
+      told
+        .filter((s) => s.at !== s.move.from)
+        .map((s) => `${s.id} ${s.lines.at(-1)}`),
+    ).toEqual([
+      "escape-16 한의 마(06)가 내 차(85)도 노리고 있었어요. 96의 궁이 그 마의 멱을 막아 내 차도 구해요.",
+    ]);
+  });
+
+  // 지금 문제에는 멱을 막은 것뿐이라, 나머지는 작은 판으로 본다. 한의 기물이 초의 차 55를 노린다
+  it.each([
+    ["상의 멱", { "87": "hE" }, "85-66", "cN", "66의 마가 그 상의 멱을 막아"],
+    ["차의 길", { "51": "hR" }, "63-53", "cP", "53의 졸이 그 차의 길을 막아"],
+    [
+      "포의 길",
+      { "51": "hC", "52": "hP" },
+      "63-53",
+      "cP",
+      "53의 졸이 그 포의 길을 막아",
+    ],
+    ["지키기", { "34": "hN" }, "75-65", "cP", "65의 졸이 지켜서"],
+    ["스스로 비킴", { "34": "hN" }, "55-15", "cR", "이 수로"],
+    ["노린 기물을 잡음", { "34": "hN" }, "37-34", "cR", "이 수로"],
+    ["포의 다리를 치움", { "51": "hC", "53": "cP" }, "53-43", "cP", "이 수로"],
+  ])("구한 까닭: %s", (_name, pieces, text, moved, how) => {
+    const move = parseMove(text);
+    const board: string[] = Array(90).fill("");
+    board[pointAt("55")] = "cR";
+    for (const [at, piece] of Object.entries(pieces))
+      board[pointAt(at)] = piece;
+    board[move.from] = moved;
+    const at = pointAt("55");
+    const by = pointAt(Object.keys(pieces)[0] as string);
+    expect(pseudoTargets(board as Board, by)).toContain(at);
+    expect(
+      alsoSavedLine(board as Board, move, { at, attackers: [by] }, "이 수로"),
+    ).toMatch(new RegExp(`도 노리고 있었어요\\. ${how} 내 차도 구해요\\.$`));
   });
 
   it("장군 풀기·멱 막기는 정답으로 위험을 벗어난 큰 기물을 모두 해설에 적는다", () => {
