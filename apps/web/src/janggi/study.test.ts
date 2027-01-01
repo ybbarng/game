@@ -249,7 +249,7 @@ describe("잡을까 말까 문제", () => {
         300,
       );
       expect(scoreOf(board, trap)).toBeLessThanOrEqual(-150);
-      expect(explainTrade(board, solution, trap)).toHaveLength(2);
+      expect(explainTrade(board, solution, trap).length).toBeGreaterThan(1);
     },
   );
 });

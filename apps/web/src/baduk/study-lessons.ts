@@ -554,7 +554,7 @@ export const JOSEKI_WALL_GAP = {
 } as const;
 
 /** 수상전 그림(수상전 첫 문제): 백의 바깥 공배(정답), 공동 공배, 흑의 바깥 공배 */
-export const RACE_LESSON_PUZZLE = puzzle("race-1", "race");
+export const RACE_LESSON_PUZZLE = puzzle("race-9", "race");
 export const RACE_POINTS = (() => {
   const p = RACE_LESSON_PUZZLE;
   const { board } = puzzleState(p);
@@ -582,7 +582,7 @@ export const SHAPE_POINTS = {
 } as const;
 
 /*
- * 수상전 「유가무가·큰 눈」 단원 그림과 글: 문제 자료(race-eyes-1·5)에서 판을 만들고, 공배와 수는 race-eyes.ts 셈(`judgeByCount`)으로 센다.
+ * 수상전 「유가무가·큰 눈」 단원 그림과 글: 문제 자료(race-eyes-9·5)에서 판을 만들고, 공배와 수는 race-eyes.ts 셈(`judgeByCount`)으로 센다.
  * 그 셈의 판단이 엔진 수상전 읽기와 같은지는 bench race-eyes.strength.ts가 본다
  */
 type Race = Extract<BadukPuzzle, { kind: "race" }>;
@@ -604,7 +604,7 @@ function eyesCount(p: Race, rules: CountRules = FULL_RULES) {
 }
 
 /** 유가무가 그림(유가무가·큰 눈 1번): 흑에만 한 칸 눈 */
-export const EYES_YUGA_PUZZLE = puzzle("race-eyes-1", "race");
+export const EYES_YUGA_PUZZLE = puzzle("race-eyes-9", "race");
 export const EYES_YUGA = eyesCount(EYES_YUGA_PUZZLE);
 export const EYES_YUGA_NAIVE = eyesCount(EYES_YUGA_PUZZLE, {
   ...FULL_RULES,

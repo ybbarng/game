@@ -10,6 +10,7 @@ import type { RaceEyeConcept } from "./puzzles";
  * 정한 자리의 첫 점을 적어 둔다
  */
 export const RACE_EYES: readonly {
+  no?: number;
   concept: RaceEyeConcept;
   black: string[];
   white: string[];
@@ -20,6 +21,7 @@ export const RACE_EYES: readonly {
 }[] = [
   // 흑 눈(A9), 흑 3수(바깥 A7·공동 C9·눈) 대 백 3수: 흑 차례라 흑 승
   {
+    no: 9,
     concept: "yugamuga",
     black: ["A8", "B9", "B8", "B7", "C8", "C7"],
     white: ["D9", "D8", "D7"],
@@ -104,7 +106,7 @@ export const RACE_EYES: readonly {
 export const RACE_EYE_WALLS: readonly { black: string[]; white: string[] }[] = [
   {
     black: ["D6", "E6", "F6", "F7", "F8", "F9"],
-    white: ["A6", "B6", "C6"],
+    white: ["A6", "B6", "C6", "C5"],
   },
   {
     black: ["F4", "E4", "D4", "D3", "D2", "D1"],

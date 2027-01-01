@@ -30,6 +30,7 @@ import {
   NARROWS,
   RACE_APPLIES,
   RACES,
+  type Renumbered,
   THROW_INS,
   WIDEN,
 } from "./puzzles-more";
@@ -204,7 +205,7 @@ export interface BadukPuzzleSet {
   puzzles: readonly BadukPuzzle[];
 }
 
-type RawCapture = {
+type RawCapture = Renumbered & {
   black: string[];
   white: string[];
   target: string;
@@ -392,8 +393,10 @@ const LADDERS: readonly RawCapture[] = [
     within: 6,
   },
   {
+    // 2027-01-02 바꿈: C6이 비어 있으면 F3으로 몰아도 아홉 수짜리 축이 되어 답이 둘이었다
+    no: 6,
     black: ["F4", "D3", "E2"],
-    white: ["E3", "J2"],
+    white: ["C6", "E3", "J2"],
     target: "E3",
     solution: "E4",
     within: 5,
@@ -1820,24 +1823,30 @@ const ENDGAME_DOUBLE: readonly RawEndgame[] = [
   },
 ];
 
-const LIVE: readonly RawLife[] = [
+const LIVE: readonly (RawLife & Renumbered)[] = [
   {
+    no: 9,
     black: ["C9", "D9", "G9", "C8", "F8", "G8", "C7", "D7", "E7", "F7"],
-    white: ["B9", "E9", "H9", "B8", "H8", "B7", "G7", "C6", "D6", "E6", "F6"],
+    white: [
+      ...["B9", "E9", "H9", "B8", "H8", "B7", "G7", "H7"],
+      ...["B6", "C6", "D6", "E6", "F6", "G6"],
+    ],
     target: "D9",
     area: ["E9", "E8", "F9", "D8"],
     solution: "E8",
   },
   {
+    no: 10,
     black: ["A9", "D9", "A8", "C8", "D8", "A7", "B7", "C7"],
-    white: ["E9", "E8", "D7", "A6", "B6", "C6"],
+    white: ["E9", "E8", "D7", "E7", "A6", "B6", "C6", "D6"],
     target: "C8",
     area: ["C9", "B9", "B8"],
     solution: "B9",
   },
   {
+    no: 11,
     black: ["C9", "D9", "A8", "D8", "A7", "B7", "C7", "D7"],
-    white: ["E9", "B8", "E8", "E7", "A6", "B6", "C6", "D6"],
+    white: ["E9", "B8", "E8", "E7", "A6", "B6", "C6", "D6", "E6"],
     target: "C9",
     area: ["A9", "B9", "B8", "A8", "C8"],
     solution: "B9",
@@ -1857,30 +1866,36 @@ const LIVE: readonly RawLife[] = [
     solution: "A8",
   },
   {
+    no: 12,
     black: ["D9", "G9", "D8", "F8", "G8", "D7", "E7", "F7"],
-    white: ["C9", "F9", "H9", "C8", "H8", "C7", "G7", "D6", "E6", "F6"],
+    white: [
+      ...["C9", "F9", "H9", "C8", "H8", "C7", "G7", "H7"],
+      ...["C6", "D6", "E6", "F6", "G6"],
+    ],
     target: "D9",
     area: ["E9", "F9", "E8"],
     solution: "E9",
   },
   {
     // 2026-12-08 바꿈: 예전 판은 오답 B8이 패로 끝나 「다른 수는 잡힌다」가 패를 흑이 이기면 맞지 않았다(docs/25 7절 「패가 끼는 사활 문제」)
+    no: 13,
     black: ["B9", "C9", "C8", "D8", "B7", "C7"],
-    white: ["D9", "E9", "E8", "A7", "D7", "A6", "B6", "C6", "D6"],
+    white: ["D9", "E9", "E8", "A7", "D7", "E7", "A6", "B6", "C6", "D6"],
     target: "B9",
     area: ["A9", "A8", "B8"],
     solution: "A8",
   },
   {
+    no: 14,
     black: ["A9", "B9", "D9", "E9", "A8", "E8", "A7", "B7", "C7", "D7", "E7"],
-    white: ["F9", "B8", "F8", "F7", "A6", "B6", "C6", "D6", "E6"],
+    white: ["F9", "B8", "F8", "F7", "A6", "B6", "C6", "D6", "E6", "F6"],
     target: "B9",
     area: ["C9", "D9", "C8", "D8", "B8"],
     solution: "C8",
   },
 ];
 
-const KILL: readonly RawLife[] = [
+const KILL: readonly (RawLife & Renumbered)[] = [
   {
     black: ["C9", "C8", "C7", "C6", "A5", "B5"],
     white: ["B9", "B8", "B7", "A6", "B6"],
@@ -1889,21 +1904,43 @@ const KILL: readonly RawLife[] = [
     solution: "A8",
   },
   {
-    black: ["B9", "F9", "J9", "B8", "J8", "C7", "G7", "H7", "D6", "E6", "F6"],
+    no: 9,
+    black: [
+      ...["B9", "F9", "J9", "B8", "J8", "B7", "C7", "G7", "H7", "J7"],
+      ...["C6", "D6", "E6", "F6", "G6"],
+    ],
     white: ["C9", "H9", "C8", "D8", "E8", "F8", "G8", "H8", "D7", "E7", "F7"],
     target: "C9",
     area: ["D9", "E9", "F9", "E8", "G9"],
     solution: "E9",
   },
   {
-    black: ["B9", "G9", "B8", "G8", "C7", "G7", "D6", "E6", "F6"],
+    // 2027-01-02 바꿈: 예전 판은 백 무리가 처음부터 단수라, 눈을 빼앗지 않아도 B8 한 수에 따였다.
+    // 단수인 내 돌을 이어 푸는 문제(이것과 7·8번)가 잇달아 나오지 않게 여기 둔다
+    no: 12,
+    black: [
+      ...["C9", "E9", "E8", "D7", "E7"],
+      ...["C6", "D6", "A5", "B5", "C5"],
+    ],
+    white: ["D9", "C8", "D8", "A7", "B7", "C7", "A6", "B6"],
+    target: "B7",
+    area: ["A9", "A8", "B8", "B9", "C9"],
+    solution: "B9",
+  },
+  {
+    no: 10,
+    black: [
+      ...["B9", "G9", "B8", "G8", "B7", "C7", "G7"],
+      ...["C6", "D6", "E6", "F6", "G6"],
+    ],
     white: ["C9", "F9", "C8", "D8", "F8", "D7", "E7", "F7"],
     target: "C9",
     area: ["D9", "E9", "E8"],
     solution: "E9",
   },
   {
-    black: ["D9", "D8", "C7", "A6", "B6"],
+    no: 11,
+    black: ["D9", "D8", "C7", "D7", "A6", "B6", "C6"],
     white: ["C9", "B8", "C8", "A7", "B7"],
     target: "B8",
     area: ["A9", "A8", "B9"],
@@ -1911,18 +1948,12 @@ const KILL: readonly RawLife[] = [
   },
   {
     // 2026-12-08 바꿈: 예전 판은 정답 C9 뒤 읽기에 패가 끼어, 패를 백이 이기면 잡히지 않았다(docs/25 7절 「패가 끼는 사활 문제」)
+    no: 5,
     black: ["D9", "E9", "E8", "A7", "D7", "A6", "B6", "C6", "D6"],
     white: ["B9", "C9", "C8", "D8", "B7", "C7"],
     target: "B9",
     area: ["A9", "A8", "B8"],
     solution: "A8",
-  },
-  {
-    black: ["C9", "E9", "E8", "A7", "D7", "C6", "A5", "B5"],
-    white: ["D9", "C8", "D8", "B7", "C7", "A6", "B6"],
-    target: "B7",
-    area: ["A9", "A8", "A7", "B8", "B9", "C9"],
-    solution: "B8",
   },
   {
     black: [
@@ -2281,8 +2312,8 @@ const captureSet = (
   id,
   title,
   summary,
-  puzzles: raws.map((p, i) => ({
-    id: `${id}-${i + 1}`,
+  puzzles: raws.map(({ no, ...p }, i) => ({
+    id: `${id}-${no ?? i + 1}`,
     kind: "capture",
     theme: id,
     ...p,
@@ -2328,13 +2359,13 @@ const lifeSet = (
   goal: "live" | "kill",
   title: string,
   summary: string,
-  raws: readonly RawLife[],
+  raws: readonly (RawLife & Renumbered)[],
 ): BadukPuzzleSet => ({
   id: goal,
   title,
   summary,
-  puzzles: raws.map((p, i) => ({
-    id: `${goal}-${i + 1}`,
+  puzzles: raws.map(({ no, ...p }, i) => ({
+    id: `${goal}-${no ?? i + 1}`,
     kind: "life",
     goal,
     ...p,
@@ -2395,13 +2426,13 @@ const killSet = (
 const raceSet = (
   title: string,
   summary: string,
-  raws: readonly RawRace[],
+  raws: readonly (RawRace & Renumbered)[],
 ): BadukPuzzleSet => ({
   id: "race",
   title,
   summary,
-  puzzles: raws.map((p, i) => ({
-    id: `race-${i + 1}`,
+  puzzles: raws.map(({ no, ...p }, i) => ({
+    id: `race-${no ?? i + 1}`,
     kind: "race",
     ...p,
   })),
@@ -2416,8 +2447,8 @@ const raceApplySet = (
   id: "race-apply",
   title,
   summary,
-  puzzles: raws.map(({ lead, ...p }, i) => ({
-    id: `race-apply-${i + 1}`,
+  puzzles: raws.map(({ no, lead, ...p }, i) => ({
+    id: `race-apply-${no ?? i + 1}`,
     kind: "race",
     playOut: lead,
     ...p,
@@ -2425,7 +2456,7 @@ const raceApplySet = (
 });
 
 /**
- * 수상전 「유가무가·큰 눈」을 보이는 차례(문제 번호). 번호는 `RACE_EYES`에 적은 차례 그대로라 확인 기록과 푼 기록이 이어진다.
+ * 수상전 「유가무가·큰 눈」을 보이는 차례. 숫자는 `RACE_EYES`에 적은 차례이고, 판을 바꾼 문제(`no`)만 번호가 다르다.
  * 번호대로 보이면 흑·백이 번갈아 따내고 유가무가 넷의 백 수가 모두 3수라, 앞 문제 답만 보고 맞힌다(race-eyes.test.ts)
  */
 const RACE_EYES_ORDER = [1, 2, 5, 3, 7, 4, 6, 8] as const;
@@ -2437,8 +2468,8 @@ const raceEyesSet = (
   raws: typeof RACE_EYES,
 ): BadukPuzzleSet => {
   const made = raws.map(
-    ({ concept, black, white, ...p }, i): BadukPuzzle => ({
-      id: `race-eyes-${i + 1}`,
+    ({ no, concept, black, white, ...p }, i): BadukPuzzle => ({
+      id: `race-eyes-${no ?? i + 1}`,
       kind: "race",
       eyes: { concept },
       black: [...black, ...(RACE_EYE_WALLS[i]?.black ?? [])],

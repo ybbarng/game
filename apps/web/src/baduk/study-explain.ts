@@ -403,9 +403,47 @@ function wrongSideLine(puzzle: Capture): string | null {
     if (ladderMoves(board, 1, target, w) !== null) continue;
     return libs >= 3
       ? `반대쪽 ${named(w)}에서 치면 백이 ${ro(named(right))} 뻗어 활로가 ${ro(libsText(libs))} 늘고 빠져나가요.`
-      : `반대쪽 ${named(w)}에서 치면 백이 ${ro(named(right))} 뻗고, 그 뒤로 어느 쪽에서 단수를 쳐도 축이 이어지지 않아 빠져나가요.`;
+      : `반대쪽 ${named(w)}에서 치면 백이 ${ro(named(right))} 뻗어요. ${ladderBreakText(out.board, target)}`;
   }
   return null;
+}
+
+/**
+ * 백이 뻗어 활로가 둘인 판(`board`, 흑 차례)에서 계속 단수로 몰면 축이 어디서 끊기나. 흑의 두 쪽 단수와 백의 뻗기를
+ * 모두 따라가, 활로가 셋이 될 때 처음부터 떨어져 있던 백 돌과 이어졌는지 모은다. 뻗기만으로 끊기지 않으면 까닭을 말하지 않는다
+ */
+function ladderBreakText(board: Board, target: number): string {
+  const own = new Set(groupOf(board, target).stones);
+  const apart = board.flatMap((c, i) => (c === 2 && !own.has(i) ? [i] : []));
+  const helpers = new Set<number>();
+  let open = false;
+  const seen = new Set<string>();
+  /** 흑 차례. 어느 쪽에서 몰아도 활로가 셋 이상이 되나 */
+  const breaks = (b: Board): boolean => {
+    const key = b.join("");
+    if (seen.has(key)) return true;
+    seen.add(key);
+    const g = groupOf(b, target);
+    if (g.liberties.length > 2) {
+      const joined = apart.filter((s) => g.stones.includes(s));
+      if (joined.length === 0) open = true;
+      for (const s of joined) helpers.add(s);
+      return true;
+    }
+    return g.liberties.every((at) => {
+      const hit = tryPlace(b, at, 1);
+      if (!hit.ok) return true;
+      const exit = groupOf(hit.board, target).liberties[0];
+      const out = exit === undefined ? null : tryPlace(hit.board, exit, 2);
+      return out?.ok === true && breaks(out.board);
+    });
+  };
+  if (!breaks(board) || helpers.size === 0)
+    return "그 뒤로 어느 쪽에서 단수를 쳐도 축이 이어지지 않아요.";
+  const stones = wa(whiteStones([...helpers]));
+  return open
+    ? `계속 몰아도 ${stones} 이어지거나 활로가 셋으로 늘어 축에서 빠져나가요.`
+    : `계속 몰아도 ${stones} 이어져 축에서 빠져나가요.`;
 }
 
 /** 뒤 문제: 그 문제만의 모양 */
@@ -690,8 +728,11 @@ function eyeSplitLines(puzzle: Life, owner: Stone): string[] {
       const capture = tryPlace(mine.board, lib, owner);
       if (!capture.ok || capture.board[p] !== 0) continue;
       const names = [...g.stones].sort((a, b) => a - b).map(named);
+      // 잡는 문제에서 이 활로는 백이 급소에 둔 판의 것이다. 맞힌 화면에는 흑이 둔 판이 보이므로 조건을 앞에 적는다
       out.push(
-        `눈 자리 안의 ${names.join("·")} ${enemy} 돌은 활로가 ${named(lib)} 하나뿐이라, ${subj(who)} ${named(lib)}에 두면 따내요.`,
+        owner === 1
+          ? `눈 자리 안의 ${names.join("·")} 백 돌은 활로가 ${named(lib)} 하나뿐이라, 흑이 ${named(lib)}에 두면 따내요.`
+          : `백이 ${named(vital)}에 두면 ${names.join("·")} 흑 돌은 활로가 ${named(lib)} 하나만 남아, 백이 ${named(lib)}에 두어 따낼 수 있어요.`,
       );
     }
   }

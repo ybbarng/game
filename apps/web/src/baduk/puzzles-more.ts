@@ -23,6 +23,13 @@ import type { RaceLead } from "./puzzles";
 
 type Stones = { black: string[]; white: string[] };
 
+/**
+ * 판을 바꾼 문제의 새 번호. 적지 않으면 차례가 번호다.
+ * 2027-01-02에 사활·수상전·축의 여러 판에 돌을 더했다. 둘레 벽이 끊기거나 활로가 적으면 밖에서 단수로 몰아 한 수를 벌 수 있어,
+ * 정답이 아닌 수로도 이기거나 정답을 둬도 잡는 길을 찾지 못했다(docs/25 7절 「정한 자리 밖의 단수」, life-outside.test.ts·race-outside.test.ts)
+ */
+export type Renumbered = { no?: number };
+
 export const WIDEN: readonly (Stones & {
   target: string;
   area: string[];
@@ -175,15 +182,17 @@ export const THROW_INS: readonly (Stones & {
   },
 ];
 
-export const RACES: readonly (Stones & {
-  target: string;
-  mine: string;
-  area: string[];
-  solution: string;
-})[] = [
+export const RACES: readonly (Stones &
+  Renumbered & {
+    target: string;
+    mine: string;
+    area: string[];
+    solution: string;
+  })[] = [
   {
+    no: 9,
     black: ["C3", "D3", "E3", "F3", "B2", "F2", "A1", "B1", "F1"],
-    white: ["A3", "B3", "C2", "D2", "D1", "E1"],
+    white: ["B4", "A3", "B3", "C2", "D2", "D1", "E1"],
     target: "C2",
     mine: "B2",
     area: ["A2", "E2", "C1"],
@@ -198,24 +207,27 @@ export const RACES: readonly (Stones & {
     solution: "E1",
   },
   {
+    no: 10,
     black: ["F9", "A8", "B8", "F8", "C7", "D7", "E7", "F7"],
-    white: ["C9", "D9", "C8", "D8", "E8", "A7", "B7"],
+    white: ["C9", "D9", "C8", "D8", "E8", "A7", "B7", "B6"],
     target: "C8",
     mine: "A8",
     area: ["A9", "B9", "E9"],
     solution: "E9",
   },
   {
+    no: 11,
     black: ["D9", "D8", "H8", "J8", "D7", "E7", "F7", "G7"],
-    white: ["E9", "F9", "G9", "E8", "G8", "H7", "J7"],
+    white: ["E9", "F9", "G9", "E8", "G8", "H7", "J7", "H6"],
     target: "G8",
     mine: "J8",
     area: ["H9", "J9", "F8"],
     solution: "F8",
   },
   {
+    no: 12,
     black: ["H9", "H8", "G7", "G6", "G5", "G4", "H4", "J4"],
-    white: ["G9", "G8", "H7", "J7", "H6", "J6", "J5"],
+    white: ["G9", "F8", "G8", "H7", "J7", "H6", "J6", "J5"],
     target: "H7",
     mine: "H9",
     area: ["J9", "J8", "H5"],
@@ -230,6 +242,7 @@ export const RACES: readonly (Stones & {
     solution: "B5",
   },
   {
+    no: 13,
     black: [
       "F6",
       "G6",
@@ -244,7 +257,7 @@ export const RACES: readonly (Stones & {
       "H1",
       "J1",
     ],
-    white: ["G5", "H5", "J5", "H4", "J4", "G3", "H3", "F2", "F1"],
+    white: ["G5", "H5", "J5", "H4", "J4", "G3", "H3", "E2", "F2", "F1"],
     target: "G3",
     mine: "G2",
     area: ["G4", "J3", "G1"],
@@ -274,13 +287,14 @@ export const RACES: readonly (Stones & {
  * (대칭에 따라 백 응수의 차례가 달라져 흑에게 남는 수가 생기는 놓임은 뺐다). 1번은 정한 자리를 넓혀 읽으니 막은 돌이 약해
  * 가르치는 수가 지는 판이라, 길목 오른쪽(J2)을 열고 J열 흑 돌을 뺐다
  */
-export const RACE_APPLIES: readonly (Stones & {
-  lead: RaceLead;
-  target: string;
-  mine: string;
-  area: string[];
-  solution: string;
-})[] = [
+export const RACE_APPLIES: readonly (Stones &
+  Renumbered & {
+    lead: RaceLead;
+    target: string;
+    mine: string;
+    area: string[];
+    solution: string;
+  })[] = [
   {
     lead: "block",
     black: ["E3", "F3", "G3", "B2", "C2", "D2", "D1", "H1"],
@@ -399,9 +413,13 @@ export const RACE_APPLIES: readonly (Stones & {
     solution: "J7",
   },
   {
+    no: 9,
     lead: "block",
     black: ["A9", "A8", "E8", "F8", "G8", "H8", "A7", "C7", "D7"],
-    white: ["D9", "J9", "B8", "C8", "D8", "J8", "E7", "F7", "G7", "H7", "J7"],
+    white: [
+      ...["D9", "J9", "B8", "C8", "D8", "J8"],
+      ...["E7", "F7", "G7", "H7", "J7", "E6"],
+    ],
     target: "D8",
     mine: "H8",
     area: ["B9", "C9", "E9", "F9", "G9", "H9", "B7"],
