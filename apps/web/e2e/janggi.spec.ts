@@ -1131,6 +1131,18 @@ test(
       .getByRole("button", { name: "풀기 시작" })
       .click();
     await expect(page.getByRole("status")).toHaveText("묶인 기물을 노리세요.");
+    // 차를 잃는 수: 무엇을 잃는지부터 보라는 말이 묶음의 도움말 앞에 붙는다
+    await tapPoint(page, "66", touch);
+    await tapPoint(page, "62", touch);
+    await expect(page.getByRole("status")).toHaveText(
+      "그 수로는 기물을 잃어요.",
+    );
+    await expect(
+      page.getByText(
+        /^둔 뒤 한이 내 기물 가운데 .+ 먼저 봐요\. 내 차와 한의 궁/,
+      ),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "다시 하기" }).click();
     await tapPoint(page, "66", touch);
     await tapPoint(page, "64", touch);
     await expect(page.getByRole("status")).toHaveText("묶었어요!");

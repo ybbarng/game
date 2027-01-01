@@ -1,24 +1,19 @@
 import {
   applyMove,
   type Board,
-  KIND_NAMES,
   type Kind,
   type Move,
   other,
   PIECE_VALUE,
-  pointName,
   type Side,
 } from "@game/janggi-engine";
 
 import { obj, subj } from "@/lib/josa";
 
 import { type DangerOptions, threatenedPieces } from "./danger";
+import { pieceAt, pieceName } from "./piece-words";
 
 const kindAt = (board: Board, at: number) => (board[at] as string)[1] as Kind;
-
-/** "차(59)"처럼 기물 이름과 자리 */
-const label = (board: Board, at: number) =>
-  `${KIND_NAMES[kindAt(board, at)]}(${pointName(at)})`;
 
 /** 큰 기물부터 */
 const byValue = (board: Board) => (a: { at: number }, b: { at: number }) =>
@@ -39,17 +34,17 @@ export function reviewNotes(
 ): string[] {
   const notes: string[] = [];
   const taken = board[move.to] ?? "";
-  if (taken !== "") {
-    const kind = taken[1] as Kind;
-    notes.push(`${obj(KIND_NAMES[kind])} 잡았어요(${PIECE_VALUE[kind]}점).`);
-  }
+  if (taken !== "")
+    notes.push(
+      `${obj(pieceName(taken))} 잡았어요(${PIECE_VALUE[taken[1] as Kind]}점).`,
+    );
   // 놓친 공짜: 두기 전 위험한 상대 기물이 있는데 아무것도 잡지 않았으면 가장 큰 것 하나
   const free = threatenedPieces(board, other(side), options).sort(
     byValue(board),
   )[0];
   if (free && taken === "")
     notes.push(
-      `공짜로 잡을 수 있던 ${obj(label(board, free.at))} 두고 다른 수를 뒀어요.`,
+      `공짜로 잡을 수 있던 ${obj(pieceAt(board, free.at))} 두고 다른 수를 뒀어요.`,
     );
   // 새 위험: 두기 전에는 안전했는데 이 수 뒤 잡힐 위험이 생긴 내 기물(가장 큰 것 하나).
   // 옮긴 기물은 출발 자리에서 위험했는지로 견준다.
@@ -62,7 +57,7 @@ export function reviewNotes(
     .sort(byValue(after))[0];
   if (risky)
     notes.push(
-      `이 수 뒤 ${subj(label(after, risky.at))} 잡힐 위험에 놓였어요.`,
+      `이 수 뒤 ${subj(pieceAt(after, risky.at))} 잡힐 위험에 놓였어요.`,
     );
   return notes;
 }

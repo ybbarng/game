@@ -34,12 +34,13 @@ export const GAINLESS: readonly string[] = [
 ];
 
 /**
- * 외통을 당함 · 한이 빅장을 부름 · 멱을 막지 않음 · 잃지도 얻지도 않음 · 얻지만 정답이 더 얻음 · 정답이 외통 · 하나로 말할 수 없음.
- * 여기에 없는 틀린 수는 기본 글이 참이다
+ * 외통을 당함 · 한이 빅장을 부름 · 기물을 잃음(기본 글이 「얻는 게 없어요」인 묶음만) · 멱을 막지 않음 · 잃지도 얻지도 않음 ·
+ * 얻지만 정답이 더 얻음 · 정답이 외통 · 하나로 말할 수 없음. 여기에 없는 틀린 수는 기본 글이 참이다
  */
 export type ReasonKind =
   | "mated"
   | "called"
+  | "lost"
   | "leg"
   | "even"
   | "more"
@@ -48,6 +49,13 @@ export type ReasonKind =
 
 /** 까닭을 하나로 말할 수 없을 때. 나쁜 수라고 단정하지 않는다 */
 const NOT_THIS = "이 문제에서 찾는 수가 아니에요.";
+
+/** 묶음의 글 대신 보일 것. `hintFirst`는 도움말 앞에 덧붙일 문장 */
+export type WrongReason = Partial<WrongText> & { hintFirst?: string };
+
+/** 한이 바로 잡는 수가 대부분이지만, 장군을 부르거나 둘을 노린 뒤 다음 수에 잡는 수도 있다 */
+const LOOK_FOR_LOSS =
+  "둔 뒤 한이 내 기물 가운데 무엇을 잡을 수 있는지, 바로 다음 수와 그다음 수까지 먼저 봐요.";
 
 const TEXT: Record<
   Exclude<ReasonKind, "called">,
@@ -58,6 +66,7 @@ const TEXT: Record<
     wrongHint:
       "한이 장군을 부르면 풀 길이 없어 져요. 둔 뒤 내 궁이 피할 곳이 남는지 봐요.",
   },
+  lost: { wrong: "그 수로는 기물을 잃어요." },
   leg: { wrong: "멱을 막는 수가 아니에요." },
   even: {
     wrong: "기물을 얻는 수가 있어요.",
@@ -86,7 +95,7 @@ function cannonWrong(board: Board, move: Move): Partial<WrongText> | null {
     return {
       wrong: `포 길은 열렸지만, ${NOT_THIS}`,
       wrongHint:
-        "둔 뒤 한이 어떻게 받는지 봐요. 노린 기물이 달아나거나, 한이 내 기물을 잡거나, 두 궁이 마주 보게 만들 수 있으면 다른 수를 찾아요.",
+        "둔 뒤 한이 어떻게 받는지 봐요. 노린 기물이 달아나 얻는 것이 없거나, 한이 내 기물을 잡아도 되잡지 못하거나, 한이 두 궁을 마주 보게 해 판을 점수로 끝낼 수 있으면 다른 수를 찾아요.",
     };
   const after = applyMove(board, move);
   // 이 묶음의 판에는 처음부터 잡을 수 있는 기물이 없어, 옮긴 포가 노리는 것은 모두 새로 노리는 것이다
@@ -106,7 +115,7 @@ export function materialWrong(
   puzzle: JanggiPuzzle,
   board: Board,
   move: Move,
-): Partial<WrongText> | null {
+): WrongReason | null {
   if (puzzle.kind === "cannon") return cannonWrong(board, move);
   if (!LOSING.includes(puzzle.kind) && !GAINLESS.includes(puzzle.kind))
     return null;
@@ -128,9 +137,13 @@ export function materialWrong(
       .map((word) => word.split(">"))
       .find(([first]) => first === name);
     if (!found) continue;
-    return kind === "called"
-      ? calledText(after, found.slice(1).map(parseMove))
-      : TEXT[kind as keyof typeof TEXT];
+    if (kind === "called")
+      return calledText(after, found.slice(1).map(parseMove));
+    const text = TEXT[kind as keyof typeof TEXT];
+    // 잡을까 말까의 도움말은 이미 무엇을 잃는지 보라고 한다
+    return kind === "lost" && puzzle.kind !== "trade"
+      ? { ...text, hintFirst: LOOK_FOR_LOSS }
+      : text;
   }
   return null;
 }

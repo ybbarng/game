@@ -16,7 +16,7 @@ function notesOf(pieces: Record<string, Piece>, from: string, to: string) {
 describe("다시 보기 짚기", () => {
   it("잡은 기물과 점수", () => {
     expect(notesOf({ "51": "cR", "41": "hP" }, "51", "41")).toEqual([
-      "졸을 잡았어요(2점).",
+      "병을 잡았어요(2점).",
     ]);
   });
 

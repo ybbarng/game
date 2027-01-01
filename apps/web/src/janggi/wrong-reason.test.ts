@@ -80,6 +80,8 @@ const SAMPLES: readonly [string, string, ReasonKind | null][] = [
   ["defend-2", "47-55", "even"],
   ["defend-5", "75-54", "more"],
   ["trade-6", "43-33", "more"],
+  // 한의 상(45)이 22의 차를 바로 잡는다. 「얻는 게 없어요」도 참이지만 잃는다는 말이 먼저다
+  ["pin-11", "21-22", "lost"],
   ["palace-6", "16-19", "mate"],
   // 정답이 두 수 만에 외통
   ["palace-3", "14-13", "mate"],
@@ -89,6 +91,8 @@ const SAMPLES: readonly [string, string, ReasonKind | null][] = [
   // 한의 다음 수에는 그대로고, 그다음 수에 기물을 잃는다
   ["defend-8", "76-59", null],
   ["defend-10", "35-25", null],
+  // 3·5걸음에서는 잃지만 7걸음까지 읽으면 손해가 없다
+  ["discover-2", "13-14", null],
   // 잃지도 얻지도 않는 수. 「바로 얻는 이득이 없어요」는 참이다
   ["trade-3", "94-95", null],
   // 두자마자 빅장인 수는 화면이 바로 안다
@@ -202,10 +206,28 @@ describe("기물을 얻거나 지키는 문제에서 틀린 수의 글", () => {
     ["defend-3", "04-05", "한이 빅장을 불러 점수로 이겨요."],
     ["defend-2", "47-55", "기물을 얻는 수가 있어요."],
     ["trade-6", "43-33", "기물을 더 많이 얻는 수가 있어요."],
+    ["pin-11", "21-22", "그 수로는 기물을 잃어요."],
     ["palace-6", "16-19", "외통으로 이기는 수가 있어요."],
     ["block-12", "98-68", "멱을 막는 수가 아니에요."],
   ])("%s에서 %s: %s", (id, move, wrong) => {
     expect(reasonOf(id, move)?.wrong).toBe(wrong);
+  });
+
+  it("기물을 잃는 수는 묶음의 도움말 앞에 무엇을 잃는지부터 보라고 한다. 잡을까 말까는 도움말이 이미 그 말이라 붙이지 않는다", () => {
+    expect(reasonOf("pin-11", "21-22")).toEqual({
+      wrong: "그 수로는 기물을 잃어요.",
+      hintFirst: expect.stringContaining("무엇을 잡을 수 있는지"),
+    });
+    const trades = Object.keys(RECORDED).filter((id) =>
+      id.startsWith("trade-"),
+    );
+    const lost = trades.flatMap((id) => {
+      const moves = (RECORDED as Record<string, { lost?: string }>)[id]?.lost;
+      return (moves?.split(" ") ?? []).map((move) => reasonOf(id, move));
+    });
+    expect(lost.length).toBeGreaterThan(0);
+    for (const text of lost)
+      expect(text).toEqual({ wrong: "그 수로는 기물을 잃어요." });
   });
 
   it("기본 글이 참인 수와 까닭을 가리지 않는 묶음은 화면의 글을 그대로 쓴다", () => {
