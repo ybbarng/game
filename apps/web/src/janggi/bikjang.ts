@@ -3,8 +3,6 @@ import {
   type Board,
   HAN_BONUS,
   inCheck,
-  KIND_NAMES,
-  type Kind,
   kingOf,
   kingsFacing,
   legalMoves,
@@ -16,6 +14,8 @@ import {
 } from "@game/janggi-engine";
 
 import { obj, ro, subj } from "@/lib/josa";
+
+import { pieceName, wayTo } from "./piece-words";
 
 /*
  * 빅장을 부르거나 막는 수(기본 규칙: 빅장이 되면 점수로 판이 끝난다). 수 배우기 「빅장, 부를까 피할까」와
@@ -89,8 +89,7 @@ export function barsBikjang(board: Board, move: Move): Barred | null {
   return { how: "guard", squares, shut };
 }
 
-const pieceName = (board: Board, at: number) =>
-  KIND_NAMES[(board[at] as string)[1] as Kind];
+const nameAt = (board: Board, at: number) => pieceName(board[at] as string);
 
 const names = (squares: readonly number[]) =>
   squares.map(pointName).sort().join("·");
@@ -100,8 +99,8 @@ export function explainBarred(board: Board, move: Move): string[] {
   const barred = barsBikjang(board, move);
   if (!barred) return [];
   const { how, squares, shut } = barred;
-  const to = ro(pointName(move.to));
-  const mover = pieceName(board, move.from);
+  const to = wayTo(board, move);
+  const mover = nameAt(board, move.from);
   if (how === "leave")
     return [`궁을 ${to} 비켜, 한이 다음 수에 두 궁을 마주 보게 할 수 없어요.`];
   if (how === "second")
@@ -156,13 +155,13 @@ export const chasedSquares = (board: Board): number[] =>
 /** 「빅장, 부를까 피할까」 해설: 점수를 견주고, 부른 까닭이나 막은 까닭을 말한다 */
 export function explainFacing(board: Board, move: Move): string[] {
   const lead = choLead(board);
-  const to = ro(pointName(move.to));
-  const mover = pieceName(board, move.from);
+  const to = wayTo(board, move);
+  const mover = nameAt(board, move.from);
   if (lead > 0)
     return [
       scoreLine(board),
       `${
-        mover === KIND_NAMES.K
+        board[move.from] === "cK"
           ? `궁을 ${to} 옮기면 두 궁이 마주 봐`
           : `두 궁 사이에 하나뿐이던 ${obj(mover)} ${to} 비키면 두 궁이 마주 봐`
       } 빅장이에요. 판이 점수로 끝나 초가 이겨요.`,
@@ -177,8 +176,8 @@ export function explainFacing(board: Board, move: Move): string[] {
     "빅장이 되면 한이 이기니, 내가 불러도 안 되고 한이 부르게 두어도 안 돼요.",
     ...(bait
       ? [
-          `두 궁 사이에는 내 ${pieceName(board, bait.from)} 하나뿐이에요. 장군을 부른 ${obj(pieceName(board, bait.to))} ${ro(pieceName(board, bait.from))} 잡으면 그 자리가 비어 빅장이 돼요.`,
-          `장군은 궁으로 피해요. ${ro(names(chasedSquares(board)))} 가면 한의 궁이 따라와 마주 봐요. ${to} 가면 두 궁 사이에 ${subj(pieceName(board, bait.from))} 그대로 있어 빅장이 안 돼요.`,
+          `두 궁 사이에는 내 ${nameAt(board, bait.from)} 하나뿐이에요. 장군을 부른 ${obj(nameAt(board, bait.to))} ${ro(nameAt(board, bait.from))} 잡으면 그 자리가 비어 빅장이 돼요.`,
+          `장군은 궁으로 피해요. ${ro(names(chasedSquares(board)))} 가면 한의 궁이 따라와 마주 봐요. ${to} 가면 두 궁 사이에 ${subj(nameAt(board, bait.from))} 그대로 있어 빅장이 안 돼요.`,
         ]
       : explainBarred(board, move)),
     "다음에는 한의 기물을 잡아 점수를 뒤집거나 외통을 노려요.",
@@ -205,7 +204,7 @@ export function hanCalls(after: Board): string | null {
   const king = calls.filter((m) => after[m.from] === "hK").map((m) => m.to);
   return king.length > 0
     ? `한의 궁이 ${ro(names(king))} 가서 빅장을 부를 수 있어요.`
-    : `한의 ${subj(pieceName(after, first.from))} 비켜서 빅장을 부를 수 있어요.`;
+    : `한의 ${subj(nameAt(after, first.from))} 비켜서 빅장을 부를 수 있어요.`;
 }
 
 /**
@@ -216,9 +215,9 @@ export function calledText(after: Board, line: readonly Move[]): WrongText {
   const [first] = line as [Move];
   const end = line.reduce(applyMove, after);
   const taken = after[first.to] !== "";
-  const took = `${pointName(first.to)}의 ${taken ? obj(pieceName(after, first.to)) : ""}`;
-  const mover = pieceName(after, first.from);
-  const to = ro(pointName(first.to));
+  const took = `${pointName(first.to)}의 ${taken ? obj(nameAt(after, first.to)) : ""}`;
+  const mover = nameAt(after, first.from);
+  const to = wayTo(after, first);
   const score = `그때 ${scoreLine(end)}`;
   if (line.length % 2 === 0) {
     const fled = line[line.length - 1] as Move;

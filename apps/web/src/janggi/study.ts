@@ -16,7 +16,6 @@ import {
   inCheck,
   isCheckmate,
   type JanggiState,
-  KIND_NAMES,
   type Kind,
   kingsFacing,
   legalMoves,
@@ -37,6 +36,7 @@ import { obj, ro, subj, topic, wa } from "@/lib/josa";
 
 import { explainBarred, explainFacing } from "./bikjang";
 import { threatenedPieces } from "./danger";
+import { diagonalWay, pieceAt, pieceName, wayTo } from "./piece-words";
 import type { JanggiPuzzle } from "./puzzles";
 import { ladderMoves } from "./rook-ladder";
 
@@ -191,17 +191,18 @@ export function defenseOffThread(state: JanggiState): Promise<Action> {
   );
 }
 
-function attackers(board: Board, at: number, side: "c" | "h" = "c"): Kind[] {
-  const kinds: Kind[] = [];
-  board.forEach((cell, from) => {
-    if (cell.startsWith(side) && pseudoTargets(board, from).includes(at))
-      kinds.push(cell[1] as Kind);
-  });
-  return kinds;
+/** 이 자리를 노리는 그 편 기물들(판의 칸 글자) */
+function attackers(board: Board, at: number, side: "c" | "h" = "c"): string[] {
+  return board.filter(
+    (cell, from) =>
+      cell.startsWith(side) && pseudoTargets(board, from).includes(at),
+  );
 }
 
-const names = (kinds: Kind[]) =>
-  [...new Set(kinds)].map((k) => KIND_NAMES[k]).join("·");
+const names = (cells: readonly string[]) =>
+  [...new Set(cells.map(pieceName))].join("·");
+
+const nameAt = (board: Board, at: number) => pieceName(board[at] as string);
 
 /**
  * 외통이 된 판을 말로 풀어 준다: 누가 장군을 불렀고, 궁이 갈 수 있는 곳을 누가 지키나.
@@ -210,10 +211,7 @@ const names = (kinds: Kind[]) =>
 export function explainMate(board: Board, move: Move): string[] {
   const after = applyMove(board, move);
   const king = after.indexOf("hK");
-  const mover = after[move.to] as string;
-  const lines = [
-    `${obj(KIND_NAMES[mover[1] as Kind])} ${ro(pointName(move.to))}: 장군!`,
-  ];
+  const lines = [`${obj(nameAt(after, move.to))} ${wayTo(board, move)}: 장군!`];
   const checkers = attackers(after, king);
   if (checkers.length > 1)
     lines.push(`${subj(names(checkers))} 함께 궁을 노려요(양수겸장).`);
@@ -236,21 +234,20 @@ export function explainMate(board: Board, move: Move): string[] {
 /** 양수겸장을 말로 풀어 준다: 옮긴 기물이 노리는 상대 기물들 */
 export function explainFork(board: Board, move: Move): string[] {
   const after = applyMove(board, move);
-  const mover = after[move.to] as string;
+  const king = after.indexOf("hK");
   const targets = pseudoTargets(after, move.to)
     .filter((t) => after[t]?.startsWith("h"))
-    .map((t) => ({ at: t, kind: (after[t] as string)[1] as Kind }))
-    .sort((a, b) => (b.kind === "K" ? 1 : 0) - (a.kind === "K" ? 1 : 0));
+    .sort((a, b) => (b === king ? 1 : 0) - (a === king ? 1 : 0));
   // "차(26)와 궁(15)을"처럼 앞 낱말 받침에 맞춰 와/과, 끝 낱말에 맞춰 을/를을 붙인다.
   const list = targets
     .map((t, i) => {
-      const word = `${KIND_NAMES[t.kind]}(${pointName(t.at)})`;
+      const word = pieceAt(after, t);
       return i === targets.length - 1 ? obj(word) : wa(word);
     })
     .join(" ");
-  const check = targets.some((t) => t.kind === "K");
+  const check = targets.includes(king);
   return [
-    `${obj(KIND_NAMES[mover[1] as Kind])} ${ro(pointName(move.to))}: ${list} 함께 노려요.`,
+    `${obj(nameAt(after, move.to))} ${wayTo(board, move)}: ${list} 함께 노려요.`,
     check
       ? "장군이라 한은 장군부터 풀어야 해요. 그사이 함께 노린 다른 기물을 잡을 수 있어요."
       : "한이 하나를 지키거나 피하면 다른 하나를 잡아요.",
@@ -264,22 +261,21 @@ export function explainFork(board: Board, move: Move): string[] {
 export function explainTrade(board: Board, move: Move, trap: Move): string[] {
   const takenKind = (board[move.to] as string)[1] as Kind;
   const after = applyMove(board, move);
-  const mover = KIND_NAMES[(after[move.to] as string)[1] as Kind];
-  const taken = KIND_NAMES[takenKind];
+  const take = `${ro(nameAt(after, move.to))} ${diagonalWay(board, move)}${obj(nameAt(board, move.to))} 잡아요(${PIECE_VALUE[takenKind]}점).`;
   const recapture = names(attackers(after, move.to, "h"));
   const lines = [
     recapture
-      ? `${ro(mover)} ${obj(taken)} 잡아요(${PIECE_VALUE[takenKind]}점). ${subj(recapture)} 다시 잡아도 이득이에요.`
-      : `${ro(mover)} ${obj(taken)} 잡아요(${PIECE_VALUE[takenKind]}점). 지키는 기물이 없어 공짜예요.`,
+      ? `${take} ${subj(recapture)} 다시 잡아도 이득이에요.`
+      : `${take} 지키는 기물이 없어 공짜예요.`,
   ];
-  const trapKind = (board[trap.to] as string)[1] as Kind;
+  const bait = `${pointName(trap.to)}의 ${obj(nameAt(board, trap.to))}`;
   const trapAfter = applyMove(board, trap);
-  const trapper = KIND_NAMES[(trapAfter[trap.to] as string)[1] as Kind];
+  const trapper = nameAt(trapAfter, trap.to);
   const guard = names(attackers(trapAfter, trap.to, "h"));
   lines.push(
     guard
-      ? `${pointName(trap.to)}의 ${obj(KIND_NAMES[trapKind])} ${ro(trapper)} 잡으면 ${subj(guard)} 다시 잡아 ${obj(trapper)} 잃어요.`
-      : `${pointName(trap.to)}의 ${obj(KIND_NAMES[trapKind])} 잡으면 그사이 더 큰 기물을 잃어요.`,
+      ? `${bait} ${ro(trapper)} 잡으면 ${subj(guard)} 다시 잡아 ${obj(trapper)} 잃어요.`
+      : `${bait} 잡으면 그사이 더 큰 기물을 잃어요.`,
   );
   return lines;
 }
@@ -292,21 +288,25 @@ export function explainEscape(board: Board, move: Move): string[] {
   const king = board.indexOf("cK");
   const checkers = attackers(board, king, "h");
   const by = names(checkers);
-  const mover = KIND_NAMES[(board[move.from] as string)[1] as Kind];
+  const mover = nameAt(board, move.from);
   const target = board[move.to] ?? "";
   let how: string;
-  const takenKind = target === "" ? null : (target[1] as Kind);
+  const taken =
+    target === ""
+      ? null
+      : { name: pieceName(target), value: PIECE_VALUE[target[1] as Kind] };
+  const way = diagonalWay(board, move);
   // 잡은 기물이 장군을 부른 기물인가(아니면 그 기물을 잡으며 장군 길을 막은 것이다)
   const takesChecker =
     target !== "" && pseudoTargets(board, move.to).includes(king);
   if (move.from === king)
-    how = takenKind
-      ? `궁으로 ${obj(KIND_NAMES[takenKind])} 잡으며 ${ro(pointName(move.to))} 비켜요(${PIECE_VALUE[takenKind]}점)`
+    how = taken
+      ? `궁으로 ${obj(taken.name)} 잡으며 ${ro(pointName(move.to))} 비켜요(${taken.value}점)`
       : `궁을 ${ro(pointName(move.to))} 비켜요`;
-  else if (takenKind && takesChecker)
-    how = `${ro(mover)} 장군 부른 ${obj(KIND_NAMES[takenKind])} 잡아요(${PIECE_VALUE[takenKind]}점)`;
-  else if (takenKind)
-    how = `${ro(mover)} ${obj(KIND_NAMES[takenKind])} 잡으며 장군 길을 막아요(${PIECE_VALUE[takenKind]}점)`;
+  else if (taken && takesChecker)
+    how = `${ro(mover)} ${way}장군 부른 ${obj(taken.name)} 잡아요(${taken.value}점)`;
+  else if (taken)
+    how = `${ro(mover)} ${way}${obj(taken.name)} 잡으며 장군 길을 막아요(${taken.value}점)`;
   else {
     // 장군 부른 포와 궁 사이에서 비킨 기물이면 포의 다리를 치운 것이다.
     const bridge = board.some(
@@ -316,14 +316,39 @@ export function explainEscape(board: Board, move: Move): string[] {
         between(at, king, move.from),
     );
     how = bridge
-      ? `${obj(mover)} ${ro(pointName(move.to))} 옮겨 포의 다리를 치워요`
-      : `${obj(mover)} ${ro(pointName(move.to))} 옮겨 길을 막아요`;
+      ? `${obj(mover)} ${wayTo(board, move)} 옮겨 포의 다리를 치워요`
+      : `${obj(mover)} ${wayTo(board, move)} 옮겨 길을 막아요`;
   }
   return [
     `${subj(by)} 장군을 불렀어요.`,
     `${how}. 풀고 나서 무엇을 잃는지까지 견줘 골라요.`,
+    ...alsoSaved(board, move).map(
+      (t) =>
+        `${alsoAimed(board, t)} 이 수로 장군을 풀면서 ${nameAt(board, t.at)}도 구해요.`,
+    ),
   ];
 }
+
+/**
+ * 두기 전에는 공짜로 잡힐 위험이던 내 큰 기물 가운데, 이 수로 그 위험이 없어진 것(옮긴 기물도 센다).
+ * `told`는 해설이 이미 지킨다고 말한 기물 자리
+ */
+export function alsoSaved(
+  board: Board,
+  move: Move,
+  told: readonly number[] = [],
+): { at: number; attackers: number[] }[] {
+  const left = hangingPieces(applyMove(board, move)).map((t) => t.at);
+  return hangingPieces(board).filter(
+    (t) =>
+      !told.includes(t.at) &&
+      !left.includes(t.at === move.from ? move.to : t.at),
+  );
+}
+
+/** "한의 마(93)가 내 차(74)도 노리고 있었어요." */
+const alsoAimed = (board: Board, threat: { at: number; attackers: number[] }) =>
+  `한의 ${subj(threat.attackers.map((at) => pieceAt(board, at)).join("·"))} 내 ${pieceAt(board, threat.at)}도 노리고 있었어요.`;
 
 /** 한 궁성의 대각선 위 점(모서리 넷과 가운데) */
 const HAN_PALACE_DIAGONAL = new Set(["14", "16", "25", "34", "36"]);
@@ -346,14 +371,14 @@ export function palaceDiagonalMove(board: Board, move: Move): boolean {
 export function explainPalace(board: Board, move: Move): string[] {
   const after = applyMove(board, move);
   const moverKind = (board[move.from] as string)[1] as Kind;
-  const mover = KIND_NAMES[moverKind];
+  const mover = nameAt(board, move.from);
   const [fx] = xyOf(move.from);
   const [tx] = xyOf(move.to);
   // 모서리에서 모서리로 가면 가운데(25)를 지난다. 포는 그 기물을 넘는다.
   const jumped = Math.abs(tx - fx) === 2 ? (board[pointAt("25")] ?? "") : "";
   const path =
     moverKind === "C" && jumped !== ""
-      ? `가운데 ${obj(KIND_NAMES[jumped[1] as Kind])} 넘어`
+      ? `가운데 ${obj(pieceName(jumped))} 넘어`
       : "";
   const lines = [
     `${obj(mover)} ${pointName(move.from)}에서 ${ro(pointName(move.to))}: 궁성 대각선을 따라 ${path ? `${path} ` : ""}가요.`,
@@ -363,18 +388,14 @@ export function explainPalace(board: Board, move: Move): string[] {
   if (isCheckmate(after, "h")) {
     lines.push("장군! 궁이 피할 곳도, 막거나 잡을 길도 없어 외통이에요.");
   } else if (taken !== "") {
-    const kind = taken[1] as Kind;
     lines.push(
-      `${obj(KIND_NAMES[kind])} 잡아요(${PIECE_VALUE[kind]}점).${check ? " 장군도 함께 불러요." : ""}`,
+      `${obj(pieceName(taken))} 잡아요(${PIECE_VALUE[taken[1] as Kind]}점).${check ? " 장군도 함께 불러요." : ""}`,
     );
   } else {
     const next = pseudoTargets(after, move.to)
-      .filter(
-        (t) =>
-          after[t]?.startsWith("h") && after[t] !== "hK" && isBig(after[t]),
-      )
-      .map((t) => KIND_NAMES[(after[t] as string)[1] as Kind]);
-    const word = [...new Set(next)].join("·");
+      .map((t) => after[t] ?? "")
+      .filter((c) => c.startsWith("h") && c !== "hK" && isBig(c));
+    const word = names(next);
     lines.push(
       word
         ? `장군! ${obj(word)} 함께 노려서, 한이 궁을 지키는 사이 잡아요.`
@@ -405,16 +426,14 @@ export function hangingPieces(
 export function explainDefend(board: Board, move: Move): string[] {
   const threat = hangingPieces(board)[0];
   if (!threat) return [];
-  const by = names(
-    threat.attackers.map((at) => (board[at] as string)[1] as Kind),
-  );
+  const by = names(threat.attackers.map((at) => board[at] as string));
   const lines = [
-    `한 ${subj(by)} ${obj(pieceAt(board, threat.at))} 공짜로 노려요.`,
+    `한의 ${subj(by)} ${obj(pieceAt(board, threat.at))} 공짜로 노려요.`,
   ];
   const after = applyMove(board, move);
-  const mover = KIND_NAMES[(board[move.from] as string)[1] as Kind];
+  const moved = `${obj(nameAt(board, move.from))} ${wayTo(board, move)}`;
   if (move.from === threat.at) {
-    lines.push(`${obj(mover)} ${ro(pointName(move.to))} 비켜요.`);
+    lines.push(`${moved} 비켜요.`);
   } else {
     const still = threat.attackers.some((from) =>
       pseudoTargets(after, from).includes(threat.at),
@@ -425,10 +444,10 @@ export function explainDefend(board: Board, move: Move): string[] {
     );
     lines.push(
       still
-        ? `${obj(mover)} ${ro(pointName(move.to))} 옮겨 지켜요. 잡으면 다시 잡아 한이 손해예요.`
+        ? `${moved} 옮겨 지켜요. 잡으면 다시 잡아 한이 손해예요.`
         : bridge
-          ? `${obj(mover)} ${ro(pointName(move.to))} 옮겨 포의 다리를 치워요.`
-          : `${obj(mover)} ${ro(pointName(move.to))} 옮겨 노리는 길을 막아요.`,
+          ? `${moved} 옮겨 포의 다리를 치워요.`
+          : `${moved} 옮겨 노리는 길을 막아요.`,
     );
   }
   // 비킨 기물이 장군과 함께 노린 기물을 한이 어떻게 받아도 잡을 수 있을 때
@@ -468,10 +487,7 @@ export function explainSolved(
     case "fork":
       return explainFork(board, move);
     case "cannon":
-      return [
-        ...explainCannon(board, move),
-        ...(puzzle.why ? [puzzle.why] : []),
-      ];
+      return [...explainCannon(board, move), ...(puzzle.why ?? [])];
     case "block":
       return explainBlock(board, move);
     case "facing":
@@ -572,22 +588,19 @@ export function legBlock(
   return null;
 }
 
-/** "차(14)"처럼 기물과 자리 */
-const pieceAt = (board: Board, at: number) =>
-  `${KIND_NAMES[(board[at] as string)[1] as Kind]}(${pointName(at)})`;
-
 /** 포 길 열기를 말로 풀어 준다. 장면에서 엔진으로 만든다 */
 export function explainCannon(board: Board, move: Move): string[] {
   const open = cannonOpening(board, move);
   if (!open) return [];
   const after = applyMove(board, move);
-  const mover = KIND_NAMES[(after[move.to] as string)[1] as Kind];
+  const mover = nameAt(after, move.to);
+  const moved = `${obj(mover)} ${wayTo(board, move)}`;
   const target = obj(pieceAt(after, open.target));
   const cannon = subj(pieceAt(after, open.cannon));
   return [
     open.bridge
-      ? `${obj(mover)} ${ro(pointName(move.to))}: ${subj(mover)} 다리가 되어 ${cannon} ${target} 노려요.`
-      : `${obj(mover)} ${ro(pointName(move.to))} 비키면 다리가 하나만 남아 ${cannon} ${target} 노려요.`,
+      ? `${moved}: ${subj(mover)} 다리가 되어 ${cannon} ${target} 노려요.`
+      : `${moved} 비키면 다리가 하나만 남아 ${cannon} ${target} 노려요.`,
     after[open.target] === "hK"
       ? "포 장군이에요. 한은 궁부터 지켜야 해서 그사이 다른 기물을 얻어요."
       : "포는 꼭 하나를 넘어야 움직여요. 다리를 놓거나 치우면 길이 열려요.",
@@ -630,12 +643,11 @@ export function explainPin(board: Board, move: Move): string[] {
   if (!pin) return [];
   const after = applyMove(board, move);
   const king = after.indexOf("hK");
-  const mover = KIND_NAMES[(after[move.to] as string)[1] as Kind];
   const pinnedKind = (after[pin.pinned] as string)[1] as Kind;
-  const pinnedName = KIND_NAMES[pinnedKind];
+  const pinnedName = nameAt(after, pin.pinned);
   const line = xyOf(king)[0] === xyOf(pin.pinned)[0] ? "세로줄" : "가로줄";
   const lines = [
-    `${obj(mover)} ${ro(pointName(move.to))}: 한의 ${obj(pieceAt(after, pin.pinned))} 노려요.`,
+    `${obj(nameAt(after, move.to))} ${wayTo(board, move)}: 한의 ${obj(pieceAt(after, pin.pinned))} 노려요.`,
     `${topic(pieceAt(after, pin.pinned))} 초 ${wa(pieceAt(after, pin.pinner))} 한의 궁(${pointName(king)}) 사이, 같은 ${line}에 서 있어요. 비키면 궁이 잡혀서 움직일 수 없어요.`,
   ];
   // 그 판의 사실: 한이 어떻게 받아도 잡은 뒤 다시 잡히지 않는지(문제는 그런 판만 고른다), 궁성 밖이라 궁·사가 못 오는지
@@ -648,7 +660,7 @@ export function explainPin(board: Board, move: Move): string[] {
     const advisors = at(["hA"]);
     const others = after.flatMap((c, i) =>
       c.startsWith("h") && c !== "hK" && c !== "hA" && i !== pin.pinned
-        ? [`${KIND_NAMES[c[1] as Kind]}(${pointName(i)})`]
+        ? [pieceAt(after, i)]
         : [],
     );
     // 그 판에서 지키러 오지 못하는 한의 기물을 짚는다(궁성 밖이면 궁·사, 그 밖의 기물은 이름과 자리)
@@ -803,9 +815,10 @@ export function explainDiscovered(board: Board, move: Move): string[] {
   if (!found) return [];
   const after = applyMove(board, move);
   const moverKind = (after[move.to] as string)[1] as Kind;
-  const mover = KIND_NAMES[moverKind];
-  const gainKind = (found.captured ? board : after)[found.gain]?.[1] as Kind;
-  const gain = KIND_NAMES[gainKind];
+  const mover = nameAt(after, move.to);
+  const gained = (found.captured ? board : after)[found.gain] as string;
+  const gainKind = gained[1] as Kind;
+  const gain = pieceName(gained);
   // 그 판의 사실: 한이 장군을 푸는 길(궁 비키기·사이 막기·장군 부른 차 잡기)
   const king = after.indexOf("hK");
   const ways = new Set<number>(
@@ -825,8 +838,8 @@ export function explainDiscovered(board: Board, move: Move): string[] {
     .join(" ");
   return [
     found.captured
-      ? `${ro(mover)} ${obj(pieceAt(board, found.gain))} 잡으며 비켜요(${PIECE_VALUE[gainKind]}점).`
-      : `${obj(mover)} ${ro(pointName(move.to))} 비켜 한의 ${obj(pieceAt(after, found.gain))} 노려요.`,
+      ? `${ro(mover)} ${diagonalWay(board, move)}${obj(pieceAt(board, found.gain))} 잡으며 비켜요(${PIECE_VALUE[gainKind]}점).`
+      : `${obj(mover)} ${wayTo(board, move)} 비켜 한의 ${obj(pieceAt(after, found.gain))} 노려요.`,
     `${subj(pieceAt(board, move.from))} 막고 있던 길이 열려 ${subj(pieceAt(after, found.checker))} 장군을 불러요.`,
     found.captured
       ? `한은 ${answer} 장군부터 풀어야 해서, ${obj(mover)} 다시 잡을 틈이 없어요.`
@@ -927,18 +940,19 @@ export function explainCounter(board: Board, move: Move): string[] {
   const found = counterCheck(board, move);
   if (!found) return [];
   const after = applyMove(board, move);
-  const mover = KIND_NAMES[(board[move.from] as string)[1] as Kind];
+  const mover = nameAt(board, move.from);
   const checkerKind = (board[found.checker] as string)[1] as Kind;
-  const at = pointName(move.to);
+  const checker = pieceName(board[found.checker] as string);
+  const to = wayTo(board, move);
   const hanKing = `한의 궁(${pointName(after.indexOf("hK"))})에`;
   // 초와 한에 같은 이름의 기물이 있어 초 기물은 「내」, 한 기물은 「한의」를 붙인다(「한 포」는 숫자 「하나」로 읽힌다).
   // 장기는 판의 기물을 옮겨 두니 「놓다」(새 기물을 올림) 대신 「옮기다」로 쓴다.
   const block =
     checkerKind === "C"
-      ? `내 ${obj(mover)} ${ro(at)} 옮기면 한의 포가 넘을 기물이 둘이 되어 장군이 풀려요.`
+      ? `내 ${obj(mover)} ${to} 옮기면 한의 포가 넘을 기물이 둘이 되어 장군이 풀려요.`
       : checkerKind === "N" || checkerKind === "E"
-        ? `내 ${obj(mover)} ${ro(at)} 옮겨 한의 ${KIND_NAMES[checkerKind]}의 멱을 막아요.`
-        : `내 ${obj(mover)} ${ro(at)} 옮겨 한의 ${subj(KIND_NAMES[checkerKind])} 오는 길을 막아요.`;
+        ? `내 ${obj(mover)} ${to} 옮겨 한의 ${checker}의 멱을 막아요.`
+        : `내 ${obj(mover)} ${to} 옮겨 한의 ${subj(checker)} 오는 길을 막아요.`;
   const giver = subj(pieceAt(after, found.giver));
   const check =
     found.how === "self"
@@ -954,7 +968,7 @@ export function explainCounter(board: Board, move: Move): string[] {
   const target = counterTarget(board, move);
   if (target !== null) {
     const kind = (after[target] as string)[1] as Kind;
-    const name = KIND_NAMES[kind];
+    const name = nameAt(after, target);
     lines.push(
       `한은 장군을 푸느라 ${pointName(target)}의 ${obj(name)} 지킬 수 없어요. 다음 차례에 그 ${obj(name)} 잡아요(${PIECE_VALUE[kind]}점).`,
     );
@@ -968,11 +982,13 @@ export function explainBlock(board: Board, move: Move): string[] {
   const block = legBlock(board, move);
   if (!block) return [];
   const after = applyMove(board, move);
-  const mover = KIND_NAMES[(after[move.to] as string)[1] as Kind];
   const attackerKind = (after[block.attacker] as string)[1] as Kind;
   const saved = obj(block.saved.map((t) => pieceAt(after, t)).join("·"));
   return [
-    `${obj(mover)} ${ro(pointName(move.to))}: 한 ${pieceAt(after, block.attacker)}의 멱을 막아 ${saved} 지켜요.`,
+    `${obj(nameAt(after, move.to))} ${wayTo(board, move)}: 한의 ${pieceAt(after, block.attacker)}의 멱을 막아 ${saved} 지켜요.`,
+    ...alsoSaved(board, move, block.saved).map(
+      (t) => `${alsoAimed(board, t)} 이 수로 ${nameAt(board, t.at)}도 구해요.`,
+    ),
     attackerKind === "N"
       ? "마는 곧게 한 칸 간 뒤 비스듬히 가요. 곧게 가는 첫 칸(멱)이 막히면 못 가요."
       : "상은 곧게 한 칸, 비스듬히 두 칸 가요. 지나는 칸 하나라도 막히면 못 가요.",

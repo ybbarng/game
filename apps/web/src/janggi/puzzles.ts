@@ -37,7 +37,7 @@ export type JanggiPuzzle = {
   | { kind: "facing" }
   | { kind: "fork" }
   | { kind: "trade"; trap: string }
-  | { kind: "cannon"; why?: string }
+  | { kind: "cannon"; why?: readonly string[] }
   | { kind: "block" }
   | { kind: "escape" }
   | { kind: "counter" }
@@ -616,12 +616,14 @@ const MATE_IN_TWO: readonly Raw[] = [
  * 2·5·6번은 네 수 앞을 읽으면 정답과 맞먹는 다른 수가 있었다(study-deep-tactics.test.ts).
  * 2026-11-25 기물 한두 개만 옮기거나 더하거나 빼서 같은 정답 수로 다시 골랐다. 1·7·10번은 정답이 아닌 수도 빅장이나
  * 외통으로 이겨 2027-01-01 새로 만들었다.
- * `why`는 노린 기물을 왜 얻는지, 비슷한 다른 수는 왜 안 되는지의 한 줄(cannon-words.test.ts가 엔진으로 본다)
+ * `why`는 노린 기물을 왜 얻는지, 비슷한 다른 수는 왜 안 되는지를 한 줄씩(cannon-words.test.ts가 엔진으로 본다)
  */
-const CANNONS: readonly (Raw & { why?: string })[] = [
+const CANNONS: readonly (Raw & { why?: readonly string[] })[] = [
   {
     no: 11,
-    why: "58의 차가 비키면 상(59)이 한의 궁을 잡아서, 차는 달아나지 못해요. 차가 상을 잡아도 포가 다시 잡아요.",
+    why: [
+      "58의 차가 상(59)의 길을 막고 있어요. 차가 비키면 상이 한의 궁을 잡을 수 있어서, 차는 달아나지 못해요. 차가 상을 잡아도 포가 다시 잡아요.",
+    ],
     pieces: {
       "16": "hA",
       "29": "cP",
@@ -714,7 +716,7 @@ const CANNONS: readonly (Raw & { why?: string })[] = [
   },
   {
     no: 12,
-    why: "93의 차는 어디로 가도 내 포·마·궁 가운데 하나가 잡을 수 있어요.",
+    why: ["93의 차는 어디로 가도 내 포·마·궁 가운데 하나가 잡을 수 있어요."],
     pieces: {
       "36": "hK",
       "42": "hP",
@@ -758,7 +760,10 @@ const CANNONS: readonly (Raw & { why?: string })[] = [
   },
   {
     no: 13,
-    why: "졸을 64로 비켜도 포 길은 열려요. 하지만 한의 궁이 36으로 오면 두 궁이 사이에 아무것도 없이 마주 봐요. 그러면 판이 바로 점수로 끝나고, 점수가 앞선 한이 이겨요. 66의 졸은 두 궁 사이를 막아요.",
+    why: [
+      "45의 차가 옆으로 비키면 포가 한의 궁을 잡을 수 있어서, 차는 달아나지 못해요.",
+      "졸을 64로 비켜도 포 길은 열려요. 하지만 한의 궁이 36으로 오면 두 궁이 사이에 아무것도 없이 마주 봐요. 그러면 판이 바로 점수로 끝나고, 점수가 앞선 한이 이겨요. 66의 졸은 두 궁 사이를 막아요.",
+    ],
     pieces: {
       "25": "hA",
       "35": "hK",
@@ -1564,17 +1569,19 @@ const PINS: readonly Raw[] = [
     solution: "51-21",
   },
   {
-    no: 11,
+    no: 12,
     pieces: {
-      "12": "hN",
-      "14": "hK",
-      "21": "cR",
+      "15": "hK",
+      "24": "hA",
       "34": "hA",
-      "45": "hE",
-      "52": "cE",
-      "86": "cK",
+      "44": "cN",
+      "55": "hN",
+      "64": "cP",
+      "69": "cR",
+      "94": "cK",
+      "95": "cA",
     },
-    solution: "21-11",
+    solution: "69-65",
   },
   {
     pieces: {
@@ -1590,19 +1597,18 @@ const PINS: readonly Raw[] = [
     solution: "49-29",
   },
   {
-    no: 12,
+    // 바로 앞 문제들과 떼어 놓는다: 다섯째 문제와 차로 가로줄의 마를 묶는 모양이 닮았다
+    no: 11,
     pieces: {
-      "15": "hK",
-      "24": "hA",
+      "12": "hN",
+      "14": "hK",
+      "21": "cR",
       "34": "hA",
-      "44": "cN",
-      "55": "hN",
-      "64": "cP",
-      "69": "cR",
-      "94": "cK",
-      "95": "cA",
+      "45": "hE",
+      "52": "cE",
+      "86": "cK",
     },
-    solution: "69-65",
+    solution: "21-11",
   },
 ];
 
@@ -1644,6 +1650,20 @@ const COUNTERS: readonly Raw[] = [
     },
     solution: "26-25",
   },
+  // 포의 장군이 셋 이어지지 않게 상의 장군(4)을 12 앞에 둔다
+  {
+    no: 4,
+    pieces: {
+      "34": "hK",
+      "37": "cC",
+      "44": "cC",
+      "65": "cN",
+      "74": "hE",
+      "77": "hC",
+      "06": "cK",
+    },
+    solution: "44-84",
+  },
   {
     no: 12,
     pieces: {
@@ -1657,18 +1677,6 @@ const COUNTERS: readonly Raw[] = [
       "06": "cK",
     },
     solution: "86-04",
-  },
-  {
-    pieces: {
-      "34": "hK",
-      "37": "cC",
-      "44": "cC",
-      "65": "cN",
-      "74": "hE",
-      "77": "hC",
-      "06": "cK",
-    },
-    solution: "44-84",
   },
   {
     pieces: {
@@ -2237,7 +2245,7 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     id: "cannon",
     title: "포 길 열기",
     summary:
-      "포는 하나를 넘어야 가요. 다리를 놓거나 치워 포가 큰 기물을 노리게 해요.",
+      "포는 하나를 넘어야 가요. 이렇게 넘는 기물을 다리라고 해요. 다리를 놓거나 치워 포가 큰 기물을 노리게 해요.",
     puzzles: CANNONS.map(({ no, ...p }, i) => ({
       id: `cannon-${no ?? i + 1}`,
       kind: "cannon",

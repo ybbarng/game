@@ -62,19 +62,19 @@ const FACTS: Record<
     how: "self",
     target: ["15", "hC"],
   },
-  "counter-12": {
-    checker: ["03", "hC"],
-    block: "04",
-    giver: ["04", "cR"],
-    how: "self",
-    target: ["03", "hC"],
-  },
   "counter-4": {
     checker: ["74", "hE"],
     block: "84",
     giver: ["84", "cC"],
     how: "self",
     target: ["77", "hC"],
+  },
+  "counter-12": {
+    checker: ["03", "hC"],
+    block: "04",
+    giver: ["04", "cR"],
+    how: "self",
+    target: ["03", "hC"],
   },
   "counter-5": {
     checker: ["89", "hR"],
@@ -426,8 +426,10 @@ describe("막으며 장군 되받기 묶음", () => {
       expect(lines[0]).toMatch(
         new RegExp(`^한의 .\\(${f.checker[0]}\\)[이가] 장군을 불렀어요\\.$`),
       );
+      // 차 86-04만 궁성 대각선으로 간다
+      const way = p.id === "counter-12" ? "궁성 대각선을 따라 " : "";
       expect(lines[1]).toMatch(
-        new RegExp(`^내 .[을를] ${f.block}(으로|로) 옮`),
+        new RegExp(`^내 .[을를] ${way}${f.block}(으로|로) 옮`),
       );
       if (f.how === "self")
         expect(lines[2]).toMatch(/^막은 .[이가] 바로 한의 궁/);

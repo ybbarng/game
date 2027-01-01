@@ -10,8 +10,6 @@ import {
   type JanggiRules,
   type JanggiState,
   type JanggiView,
-  KIND_NAMES,
-  type Kind,
   other,
   PLAYER_COUNT,
   pendingSeats,
@@ -30,6 +28,7 @@ import type { Commentary, GameKit, KitStats, Verdict } from "@/game/kit";
 import { obj } from "@/lib/josa";
 import { anyRound } from "@/stats/achievements";
 import type { RoundRecord } from "@/stats/records";
+import { pieceName } from "./piece-words";
 import { reviewNotes } from "./review-notes";
 
 export type JanggiKit = GameKit<
@@ -125,8 +124,8 @@ function moveValue(state: JanggiState, from: number, to: number): number {
 }
 
 function moveText(state: JanggiState, from: number, to: number): string {
-  const kind = state.board[from]?.[1] as Kind | undefined;
-  return `${kind ? KIND_NAMES[kind] : ""} ${pointName(from)}→${pointName(to)}`;
+  const cell = state.board[from];
+  return `${cell ? pieceName(cell) : ""} ${pointName(from)}→${pointName(to)}`;
 }
 
 /** 다시 보기 해설: 둔 수를 고수가 고르는 수와 견준다 */

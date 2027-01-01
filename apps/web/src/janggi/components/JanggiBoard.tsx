@@ -17,7 +17,7 @@ import { BoardVoice, cursorNote } from "@/components/board-game/BoardVoice";
 import { cn } from "@/lib/cn";
 import { pressedHere } from "@/lib/pressed-here";
 import { fitGlyph, PIECE_GLYPHS } from "../piece-glyphs";
-import { pieceName } from "../replay";
+import { pieceName } from "../piece-words";
 import type { PieceLabels } from "../settings";
 import "@/components/board-game/piece-slide.css";
 

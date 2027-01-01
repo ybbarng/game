@@ -34,12 +34,13 @@ export const GAINLESS: readonly string[] = [
 ];
 
 /**
- * 외통을 당함 · 한이 빅장을 부름 · 멱을 막지 않음 · 잃지도 얻지도 않음 · 얻지만 정답이 더 얻음 · 정답이 외통 · 하나로 말할 수 없음.
- * 여기에 없는 틀린 수는 기본 글이 참이다
+ * 외통을 당함 · 한이 빅장을 부름 · 기물을 잃음(기본 글이 「얻는 게 없어요」인 묶음만) · 멱을 막지 않음 · 잃지도 얻지도 않음 ·
+ * 얻지만 정답이 더 얻음 · 정답이 외통 · 하나로 말할 수 없음. 여기에 없는 틀린 수는 기본 글이 참이다
  */
 export type ReasonKind =
   | "mated"
   | "called"
+  | "lost"
   | "leg"
   | "even"
   | "more"
@@ -58,6 +59,7 @@ const TEXT: Record<
     wrongHint:
       "한이 장군을 부르면 풀 길이 없어 져요. 둔 뒤 내 궁이 피할 곳이 남는지 봐요.",
   },
+  lost: { wrong: "그 수로는 기물을 잃어요." },
   leg: { wrong: "멱을 막는 수가 아니에요." },
   even: {
     wrong: "기물을 얻는 수가 있어요.",
@@ -86,7 +88,7 @@ function cannonWrong(board: Board, move: Move): Partial<WrongText> | null {
     return {
       wrong: `포 길은 열렸지만, ${NOT_THIS}`,
       wrongHint:
-        "둔 뒤 한이 어떻게 받는지 봐요. 노린 기물이 달아나거나, 한이 내 기물을 잡거나, 두 궁이 마주 보게 만들 수 있으면 다른 수를 찾아요.",
+        "둔 뒤 한이 어떻게 받는지 봐요. 노린 기물이 달아나 얻는 것이 없거나, 한이 내 기물을 잡아도 되잡지 못하거나, 한이 두 궁을 마주 보게 해 판을 점수로 끝낼 수 있으면 다른 수를 찾아요.",
     };
   const after = applyMove(board, move);
   // 이 묶음의 판에는 처음부터 잡을 수 있는 기물이 없어, 옮긴 포가 노리는 것은 모두 새로 노리는 것이다

@@ -1,7 +1,6 @@
 import {
   applyMove,
   type Board,
-  KIND_NAMES,
   type Kind,
   type Move,
   PIECE_VALUE,
@@ -10,6 +9,8 @@ import {
   SIDE_NAMES,
   type Side,
 } from "@game/janggi-engine";
+
+import { pieceName } from "./piece-words";
 
 /*
  * 배우기 판 그림의 「다음 수」 넘겨 보기와 따라 두기가 함께 쓰는 계산(판·화면을 모르는 순수 함수).
@@ -35,11 +36,6 @@ export function replayBoards(start: Board, moves: readonly string[]): Board[] {
   for (const text of moves)
     boards.push(applyMove(boards[boards.length - 1] as Board, parseMove(text)));
   return boards;
-}
-
-/** 한의 졸은 병이라 부른다(배우기 글과 같게) */
-export function pieceName(cell: string): string {
-  return cell === "hP" ? "병" : KIND_NAMES[cell[1] as Kind];
 }
 
 /** "한 차 11→41 · 초 차 잃음"처럼 넘긴 수를 말로. `before`는 그 수를 두기 전 판 */

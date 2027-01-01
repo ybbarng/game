@@ -44,13 +44,13 @@ export function reasonKind(
   if (byMate(near)) return "mated";
   if (byScore(near)) return "called";
   // 진다는 말과 얻는다는 말은 바로 보이는 만큼만 하고, 잃는다는 말은 더 읽어도 잃을 때만 한다
-  const far = losing ? lostBy(board, move, DEEPER) : near;
+  const far = losing || near > 0 ? lostBy(board, move, DEEPER) : near;
   const lost = near <= 0 && far > 0 ? far : near;
   if (byMate(lost)) return "mated";
   if (byScore(lost)) return "called";
-  if (lost > 0 && far > 0) return null;
+  if (lost > 0 && far > 0) return losing ? null : "lost";
   if (puzzle.kind === "block" && !legBlock(board, move)) return "leg";
-  if (lost > 0) return "other";
+  if (lost > 0) return losing ? "other" : null;
   if (lost === 0 && !losing) return null;
   const gain = -lostBy(board, parseMove(puzzle.solution));
   if (byMate(gain)) return "mate";
