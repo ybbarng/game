@@ -10,6 +10,7 @@ import {
   KIND_NAMES,
   type Kind,
   kingOf,
+  legalMoves,
   type Move,
   moveToSan,
   type Position,
@@ -300,30 +301,20 @@ export function explainMatePuzzle(
  * 승패표(`@game/chess-ai`의 `kpk.ts`)로 판단해 문제 데이터와 어긋나지 않는다
  */
 export function explainEndgame(pos: Position, move: Move): string[] {
-  const after = applyMove(pos, move);
-  const wk = kingOf(after.board, "w");
-  const bk = kingOf(after.board, "b");
-  const [wx, wy] = [wk % 8, Math.floor(wk / 8)];
-  const [bx, by] = [bk % 8, Math.floor(bk / 8)];
   const pawn = pos.board.indexOf("wP");
+  const way = kingWay(pos, move);
   const lines = [
     `킹을 ${ro(squareName(move.to))}(${moveToSan(pos, move)}): 이 수만 이겨요.`,
   ];
-  const facing =
-    (wx === bx && Math.abs(wy - by) === 2) ||
-    (wy === by && Math.abs(wx - bx) === 2);
-  const farFacing =
-    (wx === bx && Math.abs(wy - by) === 4) ||
-    (wy === by && Math.abs(wx - bx) === 4);
-  if (facing)
+  if (way === "facing")
     lines.push(
       "킹끼리 한 칸 띄우고 마주 섰어요(마주 보기). 흑 차례라 흑 킹이 비켜야 하고, 그 틈으로 백 킹이 나아가요.",
     );
-  else if (farFacing)
+  else if (way === "farFacing")
     lines.push(
       "킹끼리 세 칸 띄우고 마주 섰어요(먼 마주 보기). 흑 킹이 다가오면 백 킹도 마주 보며 다가가요. 그러면 한 칸 띄우고 마주 서게 되고, 흑 킹이 비켜야 해요.",
     );
-  else if (wy < Math.floor(pawn / 8))
+  else if (way === "ahead")
     lines.push(
       "백 킹이 폰보다 앞 칸을 먼저 차지해요. 흑 킹은 폰 앞을 막지 못하고 밀려나요.",
     );
@@ -332,12 +323,52 @@ export function explainEndgame(pos: Position, move: Move): string[] {
       "흑 킹이 막는 쪽을 피해 옆으로 돌아 나가요. 다음 수에 폰 앞 칸으로 들어가 흑 킹을 밀어내요.",
     );
   const push = sanToMove(pos, squareName(pawn - 8));
-  if (push)
+  if (push) {
+    const taken = canTake(applyMove(pos, push), push.to);
     lines.push(
-      `폰부터 밀면(${moveToSan(pos, push)}) 흑 킹이 폰 앞을 막아 비겨요. 킹이 앞서고 폰은 뒤따라가요.`,
+      `폰부터 밀면(${moveToSan(pos, push)}) 흑 킹이 ${taken ? "바로 폰을 잡아" : "폰 앞을 막아"} 비겨요. 킹이 앞서고 폰은 뒤따라가요.`,
     );
+  }
   return lines;
 }
+
+/** 둘 차례인 쪽이 `at`의 기물을 바로 잡을 수 있나 */
+export const canTake = (pos: Position, at: number): boolean =>
+  legalMoves(pos).some((m) => m.to === at);
+
+/**
+ * 킹과 폰 문제에서 킹이 가는 방법: 한 칸 띄운 마주 보기, 세 칸 띄운 마주 보기, 폰보다 앞 가로줄로 나서기,
+ * 옆으로 돌아 나가기. 해설과 도움말이 함께 쓴다
+ */
+export type KingWay = "facing" | "farFacing" | "ahead" | "around";
+
+export function kingWay(pos: Position, move: Move): KingWay {
+  const { board } = applyMove(pos, move);
+  const wk = kingOf(board, "w");
+  const bk = kingOf(board, "b");
+  const dx = Math.abs((wk % 8) - (bk % 8));
+  const dy = Math.abs((wk >> 3) - (bk >> 3));
+  const gap = dx === 0 ? dy : dy === 0 ? dx : 0;
+  if (gap === 2) return "facing";
+  if (gap === 4) return "farFacing";
+  return wk >> 3 < board.indexOf("wP") >> 3 ? "ahead" : "around";
+}
+
+/** 킹과 폰 문제의 틀린 뒤 도움말. 정답이 가는 방법만 말하고 칸은 말하지 않는다 */
+export const KING_WAY_HINT: Record<KingWay, string> = {
+  facing:
+    "폰보다 킹이 먼저예요. 흑 킹과 같은 줄에서 한 칸을 띄우고 마주 서면 흑 킹이 비켜야 해요.",
+  farFacing:
+    "폰보다 킹이 먼저예요. 흑 킹과 같은 줄에서 세 칸을 띄우고 마주 서요. 흑 킹이 다가오면 한 칸만 띄우고 마주 설 수 있어요.",
+  ahead:
+    "폰보다 킹이 먼저예요. 흑 킹이 폰 앞을 막지 못하게 내 킹이 폰보다 앞 가로줄에 서요.",
+  around:
+    "폰보다 킹이 먼저예요. 흑 킹이 막는 쪽을 피해 옆으로 돌아, 다음 수에 폰 바로 앞 칸에 들어갈 수 있는 자리로 가요.",
+};
+
+/** 바깥 패스 폰 문제의 틀린 뒤 도움말 */
+export const OUTSIDE_HINT =
+  "바깥 패스 폰이 흑 킹을 붙잡아 두는 사이 내 킹이 반대쪽 흑 폰을 잡으러 가요. 흑 킹이 다음 수에 그 폰을 잡을 수 있고, 폰을 밀면 잡히지 않을 때는 먼저 한 칸 밀어 흑 킹을 더 멀리 끌고 가요.";
 
 /** 백의 바깥 패스 폰: 앞쪽 같은·옆 세로줄에 흑 폰이 없는 백 폰 가운데 흑 폰들에서 가장 먼 것 */
 export function outsidePawnOf(board: Board): number | null {
