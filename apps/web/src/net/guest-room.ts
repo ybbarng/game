@@ -76,6 +76,7 @@ import {
 import type { FoldedNotice } from "./folded-start";
 import { HeldFairs } from "./held-fair";
 import { isWellFormed } from "./host-message-shape";
+import { firstUnmatched, type HostReturn, sentInLog } from "./host-returns";
 import { maxViewChars } from "./host-view-size";
 import {
   type Refusal,
@@ -290,6 +291,12 @@ export interface SentAction {
   picked?: string;
 }
 
+/** 돌아온 방장과, 그 방장에게 없을 수 있는 행동·발표(`ClaimsResolved`의 자리, `to` 앞까지) */
+interface Returned extends HostReturn {
+  readonly lost: ReadonlySet<SentAction>;
+  readonly claims: { readonly from: number; readonly to: number };
+}
+
 /** 보낸 행동으로 낸 카드. 예전 판이 남긴 행동에는 적혀 있지 않아 행동에 적힌 카드로 본다 */
 function cardsOf({ action, context }: SentAction): readonly string[] {
   if (context?.cards) return context.cards;
@@ -423,6 +430,19 @@ export class RemoteMatch<
   private shownAgain: number | null = null;
   /** 방장과 다시 이어질 때마다, 그 전에 받은 화면 수 */
   readonly links: number[] = [];
+
+  /** 방장이 지금 보인 자리까지의 화면 수 */
+  get place(): number {
+    return this.replayed === null ? this.seen.length : this.replayed + 1;
+  }
+
+  /** 마지막 화면보다 앞에서 본 화면이면 그 자리와, 그 뒤에 보낸 행동. 아니면 null */
+  returnTo(view: View): (HostReturn & { lost: Set<SentAction> }) | null {
+    const at = this.seen.lastIndexOf(JSON.stringify(view));
+    if (at < 0 || at === this.seen.length - 1) return null;
+    const lost = new Set(this.outbox.slice(this.sentSeen[at]));
+    return { kept: at + 1, seen: this.seen.length, lost };
+  }
   private resumed = false;
   /** 바로 앞에 받은 화면의 걸음 */
   private lastStep: number | undefined;
@@ -645,6 +665,8 @@ export class RemoteMatch<
 
   /** `seen`의 화면마다 그때 기록에 든 내 행동 수 */
   private readonly minesSeen: number[] = [];
+  /** `seen`의 화면마다, 그때까지 보내 결과를 받은 내 행동 수 */
+  private readonly sentSeen: number[] = [];
   /** `seen`의 화면마다 방장이 알린 몇 번째 걸음의 것인지. 걸음을 세지 않는 일반방이면 모른다 */
   private readonly steps: (number | undefined)[] = [];
 
@@ -652,6 +674,9 @@ export class RemoteMatch<
     if (late) this.late.set(this.seen.length, late);
     this.seen.push(text);
     this.minesSeen.push(this.mine ?? 0);
+    const { inFlight, latest, outbox } = this;
+    const waiting = inFlight && latest ? outbox.indexOf(latest) : -1;
+    this.sentSeen.push(waiting < 0 ? outbox.length : waiting);
     this.steps.push(step);
   }
 
@@ -1793,6 +1818,26 @@ export class GuestRoom<
    * 다시 이어진 뒤 받은 첫 발표가 그 구간을 닫는다(발표는 차례대로 온다)
    */
   private readonly claimGaps: number[] = [];
+  /** 발표마다 들을 때 방장이 보인 자리까지의 화면 수. 이어진 뒤 첫 화면을 기다리는 동안이면 알 수 없다(무한대) */
+  private readonly claimPlaces: number[] = [];
+  /** 새로고침한 방장과 이어졌을 때까지 들은 발표 수. 그 방장의 첫 화면을 받으면 null */
+  private claimsAtRestart: number | null = null;
+  /** 새로고침한 방장이 앞서 본 화면으로 돌아온 때마다 */
+  private readonly returns: Returned[] = [];
+  /** 이 게임에서 내 기기가 방장의 이름으로 알린 것이 있다 */
+  private hostBlamed = false;
+
+  /** 새로고침한 방장에게서 처음 받은 화면이 앞서 본 화면이면, 그 방장에게 없을 수 있는 것을 적는다 */
+  private noteReturn(view: View): void {
+    const to = this.claimsAtRestart;
+    this.claimsAtRestart = null;
+    const back = to === null ? null : this.match?.returnTo(view);
+    if (to === null || !back) return;
+    let from = to;
+    while (from > 0 && (this.claimPlaces[from - 1] as number) >= back.kept)
+      from--;
+    this.returns.push({ ...back, claims: { from, to } });
+  }
 
   /** 방장과 끊겼다(또는 방장이 바뀌었다): 지금까지 받은 발표 뒤에 받지 못한 발표가 낄 수 있다 */
   private markClaimGap(): void {
@@ -2014,7 +2059,12 @@ export class GuestRoom<
     // 새로고침 전에 받은 발표는 모른다: 처음부터 다시 받은 첫 발표까지가 끊긴 구간이다.
     if (this.resumedClaims) this.claimGaps.push(0);
     // 들은 발표를 남긴다(판 끝 다시 계산에서 `kit.verifyUnsigned`가 기록 속 청구 묶음과 맞춰 본다).
-    this.claims?.onHeard((resolved) => this.resolvedClaims.push(resolved));
+    this.claims?.onHeard((resolved) => {
+      this.resolvedClaims.push(resolved);
+      this.claimPlaces.push(
+        this.screenLost ? Number.POSITIVE_INFINITY : (this.match?.place ?? 0),
+      );
+    });
 
     this.transport.onPeerJoin((peerId) => {
       const thoughtLinked = this.peers.has(peerId);
@@ -3029,6 +3079,7 @@ export class GuestRoom<
    */
   private raiseIncident(incident: Incident, halted = false): void {
     if (this.seat === null) return;
+    if (incident.seat === 0) this.hostBlamed = true;
     const report: IncidentReport = {
       t: "incident",
       gameNo: this.playing(),
@@ -3093,6 +3144,7 @@ export class GuestRoom<
     if (this.match) {
       // 이미 본 화면이면 처음 닿은 때를 그대로 둔다(`match.seen`과 같은 차례로 적는다).
       const { withdrew } = this.match;
+      if (resync && relinked) this.noteReturn(snapshot.view);
       const fresh = this.match.receive(
         snapshot,
         mine,
@@ -3763,6 +3815,7 @@ export class GuestRoom<
           for (const notice of this.notices) this.transport.send(notice, from);
           // 끊김을 알기 전에 새로고침한 방장이 먼저 보였을 수 있다: 받지 못한 발표는 지금까지 받은 것 뒤에 낀다.
           this.markClaimGap();
+          if (restarted) this.claimsAtRestart = this.resolvedClaims.length;
           this.arrivals.breakSegment();
         }
         this.claims?.hostBack(restarted);
@@ -4381,6 +4434,10 @@ export class GuestRoom<
     this.lostMoves = null;
     this.resolvedClaims.length = 0;
     this.claimGaps.length = 0;
+    this.claimPlaces.length = 0;
+    this.claimsAtRestart = null;
+    this.returns.length = 0;
+    this.hostBlamed = false;
     this.resumedClaims = false;
     this.forgetEnd();
     this.auditMissing = false;
@@ -4637,7 +4694,20 @@ export class GuestRoom<
     /** 맨 끝 기록 앞의 상태 */
     let before = state;
     const replayedViews = [JSON.stringify(this.kit.viewOf(state, this.seat))];
-    const context = this.verifyContext(true);
+    const { match } = this;
+    const returns = this.hostBlamed ? [] : this.returns;
+    /** 돌아온 방장에게 없는 것이 있었다 */
+    let behind = false;
+    const context: VerifyContext = {
+      ...this.verifyContext(true),
+      forgotten: returns.map(({ claims, kept }) => ({
+        ...claims,
+        reached: () => replayedViews.includes(match.seen[kept - 1] as string),
+      })),
+      onForgotten: () => {
+        behind = true;
+      },
+    };
     // 손님 시계 확인에 쓸 상태마다의 시계 차례·열린 시간 창과 기록마다의 쓴 시간(`witnessTimes`)
     const timing = this.kit.timing;
     const clockKey = this.kit.clockKey;
@@ -4741,7 +4811,17 @@ export class GuestRoom<
     };
     const { sent, refusedAfterEnd } = this.match;
     const retired = endsWithRetire(log);
-    const allLogged = matches(sent);
+    let allLogged = matches(sent);
+    if (
+      !allLogged &&
+      this.lostMoves === null &&
+      sentInLog(sent, mineInLog, (i) =>
+        returns.some((r) => r.lost.has(match.outbox[i] as SentAction)),
+      )
+    ) {
+      allLogged = true;
+      behind = true;
+    }
     /** 끝난 뒤에 거절돼 보낸 목록에서 빠진 것이거나, 아직 답을 듣지 못한 것 */
     const unheard = allLogged
       ? refusedAfterEnd
@@ -4767,15 +4847,15 @@ export class GuestRoom<
     const forgotten =
       this.lostMoves !== null && !(this.startUnheard && this.lostMoves === 0);
     // 게임 중 받은 화면이 모두 다시 돌린 화면 중에 차례대로 있어야 한다(중간 화면 조작).
-    let cursor = 0;
-    for (const [i, seen] of this.match.seen.entries()) {
-      while (cursor < replayedViews.length && replayedViews[cursor] !== seen)
-        cursor++;
-      if (cursor === replayedViews.length)
+    const missed = firstUnmatched(match.seen, replayedViews);
+    if (missed !== null) {
+      const unmatched = firstUnmatched(match.seen, replayedViews, returns);
+      if (unmatched !== null)
         return {
           ok: false,
-          reason: `게임 중 받은 ${i + 1}번째 화면이 기록과 맞지 않아요.`,
+          reason: `게임 중 받은 ${unmatched + 1}번째 화면이 기록과 맞지 않아요.`,
         };
+      behind = true;
     }
     // 방장이 적은 시간(쓴 시간·시간패·시간 상한)이 내 기기에서 잰 사이와 맞는가(손님 시계 확인, docs/50 3-2)
     if (timing || timers) {
@@ -4804,7 +4884,12 @@ export class GuestRoom<
         : null;
     return this.passed(
       this.endOf(log, this.kit.viewOf(state, this.seat)),
-      joinUnchecked(doubt, forgotten ? MOVES_LOST : null, unchecked),
+      joinUnchecked(
+        doubt,
+        forgotten ? MOVES_LOST : null,
+        behind ? SCREENS_DIFFER : null,
+        unchecked,
+      ),
     );
   }
 }

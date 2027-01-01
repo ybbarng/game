@@ -124,3 +124,57 @@ describe("claimsVerifier: 끊긴 구간", () => {
     expect(run([7, 0, 8, 3, 9], context)).toBeNull();
   });
 });
+
+describe("claimsVerifier: 앞 판으로 돌아온 방장", () => {
+  /** 0~4번을 듣고, 그 가운데 1·2번은 돌아온 방장에게 없을 수 있다 */
+  function back(
+    log: number[],
+    { forgotten = [{ from: 1, to: 3 }], gaps = [3], reached = true } = {},
+  ) {
+    let lost = false;
+    const problem = run(log, {
+      claimsResolved: [0, 1, 2, 3, 4].map((batch) => resolved(batch)),
+      partial: true,
+      gaps,
+      complete: true,
+      forgotten: forgotten.map((f) => ({ ...f, reached: () => reached })),
+      onForgotten: () => {
+        lost = true;
+      },
+    });
+    return { problem, lost };
+  }
+
+  it.each([
+    ["둘 다 없다", [0, 3, 4], true],
+    ["뒤의 것만 없다", [0, 1, 3, 4], true],
+    ["없고, 끊긴 사이 듣지 못한 묶음이 있다", [0, 9, 3, 4], true],
+    ["모두 있다", [0, 1, 2, 3, 4], false],
+  ])("돌아간 뒤의 발표가 %s: 통과하고, 없으면 알린다", (_name, log, lost) => {
+    expect(back(log)).toEqual({ problem: null, lost });
+  });
+
+  it.each([
+    ["그 앞의 발표", [3, 4], "방장 발표와 달라요"],
+    ["그 뒤의 발표", [0, 4], "기록에서 빠졌어요"],
+  ])("%s가 기록에 없으면 짚는다", (_name, log, reason) => {
+    expect(back(log).problem).toContain(reason);
+  });
+
+  it("돌아간 화면까지 아직 다시 계산하지 않았으면 짚는다", () => {
+    expect(back([0, 3, 4], { reached: false }).problem).toContain(
+      "방장 발표와 달라요",
+    );
+  });
+
+  it("거듭 돌아와 이어진 발표가 끝까지 없어도 통과한다", () => {
+    const forgotten = [
+      { from: 1, to: 3 },
+      { from: 3, to: 5 },
+    ];
+    expect(back([0], { forgotten, gaps: [3, 5] })).toEqual({
+      problem: null,
+      lost: true,
+    });
+  });
+});

@@ -2,6 +2,26 @@ import type { KitClaims, VerifyContext } from "@/game/kit";
 
 import type { ClaimsResolved } from "./claim";
 
+/** 기록 속 청구 묶음과 맞춰 보는 자리. 수는 모두 `expected`의 자리다 */
+interface Cursor {
+  expected: string[];
+  at: number;
+  gaps: Set<number> | null;
+  forgotten: NonNullable<VerifyContext["forgotten"]>;
+}
+
+/** 지금 자리부터 돌아온 방장에게 없을 수 있는 발표의 끝. 방장이 거듭 돌아왔으면 이어진 만큼 여럿이다 */
+function lostUpTo({ at, forgotten }: Cursor): number[] {
+  const ends: number[] = [];
+  let end = at;
+  for (const { from, to, reached } of forgotten) {
+    if (from > end || end >= to || !reached()) continue;
+    end = to;
+    ends.push(end);
+  }
+  return ends;
+}
+
 /**
  * 실시간 청구를 쓰는 게임의 `GameKit.verifyUnsigned`·`verifyUnsignedDone`(판 끝 다시 계산, docs/43 7-1·docs/42 16절).
  *
@@ -22,10 +42,7 @@ export function claimsVerifier<Action>(
   // biome-ignore lint/suspicious/noExplicitAny: 청구 내용·판·판정 모양은 게임마다 다르다
   spec: KitClaims<any, Action, any, any, any>,
 ) {
-  const cursors = new WeakMap<
-    VerifyContext,
-    { expected: string[]; at: number; gaps: Set<number> | null }
-  >();
+  const cursors = new WeakMap<VerifyContext, Cursor>();
   const cursorOf = (context: VerifyContext) => {
     let c = cursors.get(context);
     if (!c) {
@@ -49,6 +66,11 @@ export function claimsVerifier<Action>(
               ),
             )
           : null,
+        forgotten: (context.forgotten ?? []).map(({ from, to, reached }) => ({
+          from: before[from] ?? 0,
+          to: before[to] ?? 0,
+          reached,
+        })),
       };
       cursors.set(context, c);
     }
@@ -72,6 +94,18 @@ export function claimsVerifier<Action>(
         c.at++;
         return null;
       }
+      const ends = lostUpTo(c);
+      const next = c.expected.indexOf(text, c.at);
+      // 그 뒤에 들은 발표이거나, 끊긴 사이에 듣지 못한 발표
+      const until =
+        next >= 0 && next <= (ends.at(-1) ?? -1)
+          ? next + 1
+          : ends.find((end) => c.gaps?.has(end));
+      if (until !== undefined) {
+        c.at = until;
+        context.onForgotten?.();
+        return null;
+      }
       if (context.partial) {
         // 받지 못한 발표의 묶음일 수 있다: 끊긴 구간 안이면 넘긴다(구간을 모르면 어디서든)
         if (!c.gaps || c.gaps.has(c.at)) return null;
@@ -90,7 +124,9 @@ export function claimsVerifier<Action>(
     ): string | null {
       if (!context.complete) return null;
       const c = cursorOf(context);
-      if (c.at < c.expected.length)
+      const end = c.expected.length;
+      if (lostUpTo(c).at(-1) === end) context.onForgotten?.();
+      else if (c.at < end)
         return "방장이 발표한 청구 묶음이 기록에서 빠졌어요.";
       const resolved = (context.claimsResolved ?? []) as ClaimsResolved[];
       const ahead = resolved.find((r) => r.at > lastBoard);
