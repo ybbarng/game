@@ -1,5 +1,5 @@
 {
-  "source": "dccd6c8980d193d9",
+  "source": "05db800a3962a378",
   "puzzles": [
     {
       "id": "endgame-bigger-1",
@@ -103,6 +103,33 @@
       }
     },
     {
+      "id": "endgame-sente-13",
+      "key": "E9 B8 C8 D8 E8 A7 B7 E7 F7 B6 E6 F6 B5 E5 F5 C4 D4 E4 C3 D3 A2 B2 C2 D2 E2 E1|G9 F8 H8 J8 G7 H7 G6 G5 F4 G4 H4 J4 F3 G3 F2 G2 H2 J2 F1|F9|E3|F9 2 흑 선수, E3 2|F9 E3",
+      "hidden": [],
+      "weak": [],
+      "sente": [
+        {
+          "move": "흑 F9",
+          "told": "선수",
+          "verdict": "선수",
+          "best": ["G8"],
+          "loss": 2
+        }
+      ],
+      "settled": {
+        "scores": "F9 17, E3 15, 쉬기 15",
+        "unproven": "",
+        "scenes": [126, 71],
+        "line": "F9 G8 E3",
+        "lost": []
+      },
+      "whole": {
+        "shaky": "G9 F8",
+        "open": "F9 H9 J9 G8 E3",
+        "scores": "F9 17, H9 15, J9 15, E3 15, 쉬기 15"
+      }
+    },
+    {
       "id": "endgame-sente-12",
       "key": "A9 D9 E9 G9 A8 D8 E8 G8 A7 D7 E7 G7 A6 B6 C6 D6 E6 F6 G6 H6 J6 B5 D5 E5 G5 H5 J5|C5 F5 A4 B4 C4 D4 E4 F4 G4 J4 B3 D3 E3 G3 H3 B2 C2 D2 E2 G2 J2 B1 D1 E1 G1 H1|A5|H4|A5 2, H4 2 흑 선수|A5 H4",
       "hidden": [],
@@ -127,26 +154,6 @@
         "shaky": "J4",
         "open": "A5 H4 J3",
         "scores": "H4 7, A5 5, 쉬기 5"
-      }
-    },
-    {
-      "id": "endgame-sente-3",
-      "key": "D9 E9 D8 D7 D6 E6 D5 E5 D4 E4 D3 E3 D2 E2 D1|F9 F8 E7 F7 F6 F5 F4 F3 G2 E1 F1|E8|F2|E8 2, F2 2 흑 선수|E8 F2",
-      "hidden": [],
-      "weak": [],
-      "sente": [
-        {
-          "move": "흑 F2",
-          "told": "선수",
-          "verdict": "선수",
-          "best": ["G1"],
-          "loss": 29
-        }
-      ],
-      "settled": {
-        "scores": "F2 7, E8 5, G1 5, 쉬기 5",
-        "unproven": "",
-        "scenes": [258]
       }
     },
     {
@@ -177,23 +184,30 @@
       }
     },
     {
-      "id": "endgame-sente-5",
-      "key": "E9 F9 E8 F8 E7 F7 F6 F5 F4 F3 F2 F1|D9 D8 D7 E6 D5 D4 E4 D3 E3 D2 E2 D1|E5|E1|E5 2 흑 선수, E1 2|E5 E1",
+      "id": "endgame-sente-15",
+      "key": "C9 D9 E9 C8 D8 B7 C7 D7 B6 D6 A5 B5 C5 B4 C4 B3 C3 B2 B1|F9 F8 G8 H8 E7 H7 E6 H6 J6 D5 G5 H5 D4 F4 G4 D3 E3 F3 H3 C2 E2 F2 G2 J2 D1 G1 H1|E8|C1|E8 2, C1 2 흑 선수|E8 C1",
       "hidden": [],
       "weak": [],
       "sente": [
         {
-          "move": "흑 E5",
+          "move": "흑 C1",
           "told": "선수",
           "verdict": "선수",
-          "best": ["D6"],
-          "loss": 29
+          "best": ["D2"],
+          "loss": 2
         }
       ],
       "settled": {
-        "scores": "E5 1, E1 -1, D6 -1, 쉬기 -1",
+        "scores": "C1 -17, E8 -19, 쉬기 -19",
         "unproven": "",
-        "scenes": [158]
+        "scenes": [126, 29359],
+        "line": "C1 D2 E8",
+        "lost": []
+      },
+      "whole": {
+        "shaky": "E7 E6 C2 D1",
+        "open": "E8 F7 G7 F6 G6 E5 F5 E4 D2 C1 E1 F1",
+        "scores": "C1 -17, E8 -19, F7 -19, G7 -19, F6 -19, G6 -19, E5 -19, F5 -19, E4 -19, E1 -19, F1 -19, 쉬기 -19"
       }
     },
     {
@@ -224,23 +238,30 @@
       }
     },
     {
-      "id": "endgame-sente-7",
-      "key": "F9 E8 F8 E7 F7 E6 F6 E5 F5 E4 F4 E3 F3 F2 F1|D9 E9 C8 D7 D6 D5 D4 D3 D2 E2 D1|D8|E1|D8 2 흑 선수, E1 2|D8 E1",
+      "id": "endgame-sente-14",
+      "key": "C9 C8 C7 D7 A6 B6 C6 D6 C5 D5 B4 C4 D4 E4 B3 E3 B2 E2 B1 E1 F1|E9 H9 D8 F8 G8 H8 E7 H7 J7 E6 F6 G6 E5 H5 J5 F4 G4 H4 G3 H3 F2 G2 G1|D9|F3|D9 2 흑 선수, F3 2|D9 F3",
       "hidden": [],
       "weak": [],
       "sente": [
         {
-          "move": "흑 D8",
+          "move": "흑 D9",
           "told": "선수",
           "verdict": "선수",
-          "best": ["C9"],
-          "loss": 29
+          "best": ["E8"],
+          "loss": 2
         }
       ],
       "settled": {
-        "scores": "D8 7, E1 5, C9 5, 쉬기 5",
+        "scores": "D9 1, F3 -1, 쉬기 -1",
         "unproven": "",
-        "scenes": [258]
+        "scenes": [126, 71],
+        "line": "D9 E8 F3",
+        "lost": []
+      },
+      "whole": {
+        "shaky": "E9 D8",
+        "open": "D9 F9 G9 E8 F3",
+        "scores": "D9 1, F9 -1, G9 -1, F3 -1, 쉬기 -1"
       }
     },
     {
