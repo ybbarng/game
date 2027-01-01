@@ -107,6 +107,8 @@ async function cutAtStart(noticed: boolean, { game, rules, kit } = HEARTS) {
     () => seat()?.textContent?.includes("들어옴") === true,
     "친구가 앉음",
   );
+  // 환영을 받기 전에 끊기면 그 친구 없이 시작한다
+  await until(() => guest.seat !== null, "친구가 환영을 받음");
   fireEvent.click(getByRole("button", { name: "시작하기" }));
   network.disconnect("friend", noticed ? "both" : "none");
   await until(() => game.session.host?.told === true, "시작을 알림");
