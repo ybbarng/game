@@ -1267,6 +1267,188 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       expect(t.rejudged.has("g1")).toBe(true);
     });
 
+    /** 모두 1번 판을 보았고, g1에게 닿은 2번 판이 아직 보이지 않는 사이 방장이 1번 판으로 돌아왔다. 그 뒤 2번 판이 보인다 */
+    const shownLate = (options: { ones: number[] }) => {
+      const t = setup(options);
+      warmUp(t.clock);
+      const { g1 } = t.hubs;
+      for (const hub of Object.values(t.hubs)) hub.observe(1);
+      const before = g1.arrive(2);
+      comesBack(t);
+      t.hubs.host.observe(1);
+      const back = g1.arrive(1);
+      g1.observe(2, before);
+      g1.observe(1, back);
+      return t;
+    };
+
+    it("돌아오기 전에 닿은 화면이 늦게 보여도, 발표는 돌아온 판으로 본다", async () => {
+      const t = shownLate({ ones: [OWNER] });
+      await g1Shouts(t, 1);
+      expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+      expect(t.rejudged.has("g1")).toBe(true);
+    });
+
+    it("돌아오기 전에 닿은 화면이 아직 보이지 않아도, 그 앞 판의 발표는 다른 판에서 판정한 것으로 센다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      for (const hub of Object.values(t.hubs)) hub.observe(1);
+      t.hubs.g1.arrive(2);
+      comesBack(t, 1);
+      await g1Shouts(t, 1);
+      expect(t.rejudged.has("g1")).toBe(true);
+    });
+
+    it("돌아오기 전에 닿아 늦게 보인 판이 다르게 다시 나오면, 그 판의 외침은 다른 판에서 판정한 것으로 센다", async () => {
+      const options = { ones: [OWNER] };
+      const t = shownLate(options);
+      options.ones = [1];
+      for (const id of ["host", "g1"] as const) t.hubs[id].observe(2);
+      await g1Shouts(t, 2);
+      expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+      expect(t.rejudged.has("g1")).toBe(true);
+    });
+
+    it("돌아온 판보다 앞의 판은 돌아온 뒤에 늦게 보여도 그대로 견준다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      const { host, g1, g2 } = t.hubs;
+      const [one, two] = [g1.arrive(1), g1.arrive(2)];
+      g1.arrive(3);
+      comesBack(t);
+      for (const board of [1, 2])
+        for (const hub of [host, g2]) hub.observe(board);
+      const back = g1.arrive(2);
+      g1.observe(1, one);
+      g1.observe(2, two);
+      g1.observe(2, back);
+      for (const hub of [host, g1, g2]) hub.observe(3);
+      await g1Shouts(t, 1);
+      expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+      expect(t.rejudged.has("g1")).toBe(false);
+    });
+
+    it("거듭 돌아온 방장이면, 처음 돌아오기 전에 닿아 늦게 보인 판과도 견준다", async () => {
+      const options = { ones: [OWNER] };
+      const t = setup(options);
+      warmUp(t.clock);
+      const { host, g1 } = t.hubs;
+      const before = g1.arrive(2);
+      comesBack(t);
+      g1.arrive(0);
+      for (const board of [1, 2, 3]) g1.arrive(board);
+      comesBack(t);
+      const back = g1.arrive(2);
+      g1.observe(2, before);
+      options.ones = [1];
+      host.observe(2);
+      g1.observe(2, back);
+      await g1Shouts(t, 2);
+      expect(t.rejudged.has("g1")).toBe(true);
+    });
+
+    it("거듭 돌아온 방장의 판이 늦게 보여도, 처음 본 판과 견준다", async () => {
+      const options = { ones: [OWNER] };
+      const t = setup(options);
+      warmUp(t.clock);
+      const { host, g1 } = t.hubs;
+      for (const hub of [host, g1]) hub.observe(1);
+      comesBack(t, 0);
+      const again = g1.arrive(1);
+      comesBack(t, 0);
+      options.ones = [1];
+      g1.observe(1, again);
+      for (const hub of [host, g1]) hub.observe(1);
+      await g1Shouts(t, 1);
+      expect(t.rejudged.has("g1")).toBe(true);
+    });
+
+    /** 방장이 2번 판을 냈지만 g1에게는 1번 판까지만 닿았다 */
+    const screenBehind = () => {
+      const t = setup();
+      warmUp(t.clock);
+      for (const hub of Object.values(t.hubs)) hub.observe(1);
+      t.hubs.host.observe(2);
+      return t;
+    };
+
+    it.each([
+      ["새로고침한 방장이면 기다리지 않는다", true, []],
+      [
+        "같은 연결의 방장이면 이의한다",
+        false,
+        ["g1:0:방장이 나오지 않은 판 번호(2)를 말했어요."],
+      ],
+    ])(
+      "끊기기 전에 들은 판의 화면이 다시 이어진 뒤에도 오지 않을 때, %s",
+      (_who, restarted, objections) => {
+        const t = screenBehind();
+        t.clock.advance(HOST_PING_MS * 2);
+        t.hubs.g1.hostLost();
+        // 돌아온 방장은 1번 판에 있다
+        t.hubs.host.reopen();
+        t.hubs.host.observe(1);
+        t.clock.advance(200);
+        t.hubs.g1.hostBack(restarted);
+        t.hubs.g1.observe(1);
+        for (let i = 0; i < 20; i++) t.clock.advance(RACE_PING_MS);
+        expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual(
+          objections,
+        );
+      },
+    );
+
+    it.each([
+      ["그 앞 판으로 돌아오면 다른 판에서 판정한 것으로 센다", 1, true],
+      ["그 판으로 돌아오면 세지 않는다", 2, false],
+    ])(
+      "2번 판에서 외침을 발표한 방장이 새로고침해 %s",
+      async (_where, shows, rejudged) => {
+        const t = screenBehind();
+        await g1Shouts(t, 1);
+        t.hubs.g1.observe(2);
+        t.hubs.g1.hostLost();
+        t.hubs.g1.hostBack(true);
+        t.hubs.g1.observe(shows);
+        expect(t.rejudged.has("g1")).toBe(rejudged);
+      },
+    );
+
+    it.each([
+      ["그 앞 판으로 돌아오면 다른 판에서 판정한 것으로 센다", 1, 1, true],
+      ["거듭 새로고침해 그 앞 판으로 돌아와도 센다", 2, 1, true],
+      ["그 판으로 돌아오면 세지 않는다", 1, 2, false],
+    ])(
+      "핑 답에서 들은 판의 화면이 오기 전에 방장이 새로고침해, %s",
+      (_where, times, shows, rejudged) => {
+        const t = screenBehind();
+        t.clock.advance(HOST_PING_MS * 2);
+        for (let i = 0; i < times; i++) {
+          t.hubs.g1.hostLost();
+          t.hubs.g1.hostBack(true);
+        }
+        t.hubs.g1.observe(shows);
+        expect(t.rejudged.has("g1")).toBe(rejudged);
+      },
+    );
+
+    it("돌아온 방장의 발표가 그 판의 화면보다 먼저 와도, 다른 판에서 판정한 것으로 세지 않는다", async () => {
+      const t = screenBehind();
+      t.hubs.g1.hostLost();
+      t.hubs.g1.hostBack(true);
+      await g1Shouts(t, 1);
+      t.hubs.g1.observe(1);
+      expect(t.rejudged.has("g1")).toBe(false);
+    });
+
+    it("한 판 더에서는 앞 게임에서 발표한 판을 잊는다", async () => {
+      const t = screenBehind();
+      await g1Shouts(t, 1);
+      t.nextGame("host", "g1", "g2");
+      comesBack(t, 0);
+      expect(t.rejudged.has("g1")).toBe(false);
+    });
+
     it("한 판 더에서는 앞 게임에서 돌아온 판을 잊는다", async () => {
       const t = replayed([1]);
       t.nextGame("host", "g1", "g2");

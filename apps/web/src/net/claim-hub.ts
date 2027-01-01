@@ -86,6 +86,8 @@ export interface ScreenArrival {
   at: Stamp;
   /** 그때까지 방장과 끊긴 횟수 */
   losses: number;
+  /** 그때까지 새로고침한 방장이 앞 판으로 돌아온 횟수 */
+  rewinds: number;
 }
 
 /**
@@ -242,8 +244,20 @@ export class ClaimHub<View = unknown> {
    * 닿은 뒤에 본다. 아니면 null
    */
   private early: ClaimsResolved[] | null = null;
-  /** 참가자: 새로고침한 방장이 돌아오기 전에 내가 본 가장 뒤 판과, 그때 잊은 판들. 앞 판으로 돌아온 적이 없으면 null */
-  private rewound: { from: number; boards: Map<number, unknown> } | null = null;
+  /** 참가자: 지금까지 받은 발표의 가장 뒤 판 */
+  private judgedAt = Number.NEGATIVE_INFINITY;
+  /** 참가자: 새로고침한 방장이 그 전에 말한 가장 뒤 판(발표한 판이나, 화면이 닿지 않은 판) */
+  private toldBefore = Number.NEGATIVE_INFINITY;
+  /**
+   * 참가자: 새로고침한 방장이 돌아온 가장 앞 판(`to`)과, 그 전에 닿은 가장 뒤 판(`from`), 그때 잊은 판들.
+   * 앞 판으로 돌아온 적이 없으면 null
+   */
+  private rewound: {
+    to: number;
+    from: number;
+    boards: Map<number, unknown>;
+  } | null = null;
+  private rewinds = 0;
   /** 참가자: 화면을 낸 방장이 핑 답에 판 번호를 싣지 않았다 */
   private boardless = false;
   /** 참가자: 닿은 화면의 가장 뒤 판(아직 보이지 않은 것도) */
@@ -622,19 +636,30 @@ export class ClaimHub<View = unknown> {
   hostBack(restarted = false): void {
     if (this.line !== "lost") return;
     this.line = "back";
-    if (restarted) this.early ??= [];
+    if (!restarted) return;
+    const told = this.ahead.map((a) => a.board);
+    // 첫 화면을 받기 전에 또 새로고침했다
+    if (this.early) told.push(this.toldBefore);
+    this.toldBefore = Math.max(this.judgedAt, ...told);
+    this.early ??= [];
+    // 돌아온 방장은 그 판까지 가지 않았을 수 있다
+    this.ahead = [];
   }
 
-  /** 참가자: 새로고침한 방장이 `seen`번 판으로 돌아왔다. 그 뒤 판은 새로 나오므로 잊는다 */
-  private rewind(seen: number): void {
+  /**
+   * 참가자: `before`번 판까지 닿았는데 새로고침한 방장이 `seen`번 판으로 돌아왔다. 그 뒤 판은 새로 나오므로 잊는다
+   */
+  private rewind(seen: number, before: number): void {
     const { boards, shownAt, keyWaits, askedOn, rewound } = this;
     const forgotten = new Map(rewound?.boards);
     for (const [board, value] of boards)
       if (board > seen && !forgotten.has(board)) forgotten.set(board, value);
     this.rewound = {
-      from: Math.max(rewound?.from ?? seen, this.latest ?? seen),
+      to: Math.min(rewound?.to ?? seen, seen),
+      from: Math.max(rewound?.from ?? before, before),
       boards: forgotten,
     };
+    this.rewinds++;
     this.arrivedSeen = seen;
     this.latest = seen;
     for (const byBoard of [boards, shownAt, keyWaits, askedOn])
@@ -690,8 +715,8 @@ export class ClaimHub<View = unknown> {
       this.ping();
       const { early } = this;
       this.early = null;
-      if (early && this.latest !== null && seen < this.latest)
-        this.rewind(seen);
+      if (early && before !== null && seen < before) this.rewind(seen, before);
+      if (early && seen < this.toldBefore) this.options.rejudged?.();
       for (const resolved of early ?? []) this.check(resolved);
     }
     if (this.skipped && before !== null && seen > before) this.noteUnsure();
@@ -700,7 +725,7 @@ export class ClaimHub<View = unknown> {
       this.pingTimer();
       this.schedulePing();
     }
-    return { at, losses: this.losses };
+    return { at, losses: this.losses, rewinds: this.rewinds };
   }
 
   /**
@@ -726,12 +751,17 @@ export class ClaimHub<View = unknown> {
     othersUntil: number | null = null,
   ): void {
     const seen = this.options.spec.stimulusOf(view);
+    const board = () =>
+      JSON.parse(JSON.stringify(this.options.spec.board(view))) as unknown;
+    const { rewound } = this;
+    if (rewound && arrival.rewinds !== this.rewinds && seen > rewound.to) {
+      // 방장이 앞 판으로 돌아오기 전에 닿은 화면이 이제 보였다
+      if (!rewound.boards.has(seen)) rewound.boards.set(seen, board());
+      return;
+    }
     if (!this.boards.has(seen)) {
       this.keyWaits.set(seen, this.keyWaitOf(arrival, othersUntil));
-      this.boards.set(
-        seen,
-        JSON.parse(JSON.stringify(this.options.spec.board(view))) as unknown,
-      );
+      this.boards.set(seen, board());
       this.shownAt.set(seen, this.stamp());
     }
     this.first ??= seen;
@@ -895,6 +925,7 @@ export class ClaimHub<View = unknown> {
     this.seenAtLoss = null;
     this.back = null;
     this.early = null;
+    this.judgedAt = Number.NEGATIVE_INFINITY;
     this.rewound = null;
     this.boardless = false;
     this.forgetAsked();
@@ -998,6 +1029,7 @@ export class ClaimHub<View = unknown> {
     const resolved = parseResolved(message, this.options.game, this.isBody);
     if (!resolved) return;
     this.heard();
+    this.judgedAt = Math.max(this.judgedAt, resolved.at);
     if (this.early && resolved.at < (this.latest ?? 0)) {
       this.early.push(resolved);
       // 화면이 끝내 오지 않으면 맞춰 보지 못한다

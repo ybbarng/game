@@ -4378,6 +4378,7 @@ export class GuestRoom<
     this.screenLost = false;
     this.screensBehind = 0;
     this.arrivals = new ArrivalBook(this.clock);
+    this.arrivals.setHidden(this.hidden);
     this.claims?.reopen();
     this.clearFairStore();
   }
