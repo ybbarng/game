@@ -762,3 +762,16 @@ janggi block-13 84c6893a75d8ed1e
 janggi block-14 b305ffc5b3330757
 janggi block-15 832e18340527235a
 janggi block-16 cd2b6ead4e31ba07
+janggi fork-13 993f79e75b210fcd
+janggi fork-14 6cbe3f6959ae16a1
+janggi fork-15 033acd86612e0026
+janggi fork-16 98382e93faea3efd
+janggi fork-17 da9ce3d36af6f42d
+janggi fork-18 769aa5ab4665669f
+janggi cannon-11 c46f265b3d630c27
+janggi cannon-12 438adbfbad8ecf4b
+janggi cannon-13 83593e46c1a12394
+janggi pin-9 3f3e309a55d4f33e
+janggi pin-10 bb44a25a46cfd724
+janggi pin-11 c2b7a0a454b32296
+janggi pin-12 74c457f2d049e854
