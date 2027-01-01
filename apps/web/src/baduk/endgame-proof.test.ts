@@ -11,10 +11,16 @@ import {
 } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 
+import CHECKED from "./endgame-checked.json";
 import { ENDGAMES } from "./endgame-checked-suite";
 import { keepsWhole, movesIn, settleMoves } from "./endgame-proof-suite";
-import { type Endgame, QUICK_WHOLE } from "./endgame-settle-suite";
-import { readWhole } from "./endgame-whole-suite";
+import {
+  type Endgame,
+  type EndgameCheck,
+  keepsEdges,
+  QUICK_WHOLE,
+  READ_WHOLE,
+} from "./endgame-settle-suite";
 import { endgameArea, PUZZLE_SIZE, puzzleState, solutionOf } from "./study";
 
 const LIMIT = 100_000;
@@ -122,7 +128,8 @@ describe("표시된 곳 안에서 첫 수마다의 값을 확정한다", () => {
   });
 
   it("둘 수 있는 자리가 엔진 끝내기 읽기와 같다", () => {
-    for (const p of ENDGAMES.filter((x) => QUICK_WHOLE.includes(x.id))) {
+    const ids = [...QUICK_WHOLE, "endgame-sente-15"];
+    for (const p of ENDGAMES.filter((x) => ids.includes(x.id))) {
       const { board } = puzzleState(p);
       const area = endgameArea(p);
       expect(
@@ -173,34 +180,40 @@ describe("표시된 곳 안에서 첫 수마다의 값을 확정한다", () => {
 });
 
 describe("상대가 판 어디에 두어도 정답이 그 값을 지키는지 본다", () => {
-  const whole = ENDGAMES.filter((p) => QUICK_WHOLE.includes(p.id)).map(
+  const whole = ENDGAMES.filter((p) => READ_WHOLE.includes(p.id)).map(
     (p) => [p.id, p] as const,
   );
 
   type Claim = { best: number; score: number; rest: number };
-  /** 지키지 못한 첫 수. `guided`가 아니면 먼저 볼 수를 알려 주지 않는다 */
-  const lostOf = (p: Endgame, claim: Claim, limit = LIMIT, guided = true) => {
+  /** 지키지 못한 첫 수 */
+  const lostOf = (p: Endgame, claim: Claim, limit = LIMIT) => {
     const { board } = puzzleState(p);
     const area = endgameArea(p);
     const { guide } = settleMoves(board, area, 1, LIMIT);
-    const none = () => () => [];
-    return keepsWhole(board, area, claim, guided ? guide : none, limit).lost;
+    return keepsWhole(board, area, claim, guide, limit).lost;
   };
 
+  // 판 전체를 끝까지 읽은 값은 판 하나에 몇 초씩 걸려 기록에서 읽는다. 무거운 문제는 걸린 수도 기록에서 읽는다.
+  // 판이나 읽는 소스가 바뀌었는데 기록이 옛것이면 endgame-cut.test.ts의 지문 시험이 실패한다
   it.each(whole)(
     "%s: 판 전체를 끝까지 읽은 값으로는 모두 지키고, 정답을 한 점 높이거나 나머지를 한 점 낮추면 그 수가 걸린다. 먼저 볼 수를 알려 주지 않아도 같다",
-    (_id, p) => {
-      const [top, second] = readWhole(puzzleState(p).board);
-      const best = solutionOf(p);
-      const score = top?.score as number;
-      const rest = second?.score as number;
-      expect(top?.at).toBe(best);
-      for (const guided of [true, false]) {
-        const lost = (claim: Claim) => lostOf(p, claim, LIMIT, guided);
-        expect(lost({ best, score, rest })).toEqual([]);
-        expect(lost({ best, score: score + 1, rest })).toEqual([best]);
-        expect(lost({ best, score, rest: rest - 1 })).toContain(second?.at);
-      }
+    (id, p) => {
+      const read = (CHECKED.puzzles as EndgameCheck[]).find(
+        (c) => c.id === id,
+      )?.whole;
+      const [top, second] = (read?.scores ?? "")
+        .split(", ")
+        .map((s) => s.split(" ")) as [string[], string[]];
+      expect(top[0]).toBe(p.solution);
+      const edges = QUICK_WHOLE.includes(id)
+        ? keepsEdges(p, Number(top[1]), Number(second[1]), LIMIT)
+        : read?.edges;
+      expect(edges?.exact).toEqual(["", ""]);
+      expect(edges?.higher).toEqual([p.solution, p.solution]);
+      expect(edges?.lower.map((lost) => lost.split(" "))).toEqual([
+        expect.arrayContaining([second[0]]),
+        expect.arrayContaining([second[0]]),
+      ]);
     },
   );
 

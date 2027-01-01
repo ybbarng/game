@@ -14,7 +14,10 @@ import { compareStory, endgameSpots } from "./study-explain";
 
 export type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 
-/** 판 전체를 끝까지 읽는 문제 가운데 단위 시험이 그때그때 다시 읽을 만큼 가벼운 것 */
+/**
+ * 판 전체를 끝까지 읽는 문제 가운데, 한 점 틀린 값이 걸리는지(`keepsEdges`)를 단위 시험이 그때그때 다시 읽을 만큼 가벼운 것.
+ * 나머지는 그 결과를 기록에 적고 단위 시험은 기록을 본다
+ */
 export const QUICK_WHOLE: readonly string[] = [
   "endgame-bigger-14",
   "endgame-bigger-12",
@@ -23,7 +26,6 @@ export const QUICK_WHOLE: readonly string[] = [
   "endgame-sente-12",
   "endgame-sente-13",
   "endgame-sente-9",
-  "endgame-sente-15",
   "endgame-sente-11",
   "endgame-sente-14",
   "endgame-sente-10",
@@ -36,6 +38,7 @@ export const QUICK_WHOLE: readonly string[] = [
  */
 export const READ_WHOLE: readonly string[] = [
   ...QUICK_WHOLE,
+  "endgame-sente-15",
   "endgame-four-12",
   "endgame-four-13",
   "endgame-four-14",
@@ -85,7 +88,19 @@ export interface EndgameCheck {
     open: string;
     /** 첫 수마다 끝까지 가장 좋게 두었을 때의 점수 차(흑 − 백), 큰 것부터 */
     scores: string;
+    /** `QUICK_WHOLE`이 아닌 문제만 적는다 */
+    edges?: KeepsEdges;
   };
+}
+
+/** 지키지 못한 첫 수(「E7 쉬기」, 없으면 빈 글). 둘씩인 것은 먼저 볼 수를 알려 줄 때와 알려 주지 않을 때다 */
+export interface KeepsEdges {
+  /** 판 전체를 끝까지 읽은 값 그대로 */
+  exact: string[];
+  /** 정답의 값을 한 점 높였을 때 */
+  higher: string[];
+  /** 나머지의 값을 한 점 낮췄을 때 */
+  lower: string[];
 }
 
 export interface SenteRow extends SenteCheck {
@@ -96,6 +111,8 @@ export interface SenteRow extends SenteCheck {
 
 const names = (points: readonly number[]) =>
   points.map((p) => pointName(p, PUZZLE_SIZE)).join(" ");
+const eachMove = (moves: readonly (number | null)[]) =>
+  moves.map((at) => (at === null ? "쉬기" : names([at])));
 
 export const endgameKey = (p: Endgame) =>
   [
@@ -183,15 +200,13 @@ function settleEndgame(p: Endgame): EndgameCheck["settled"] {
   const rest = Math.max(...rows.flatMap((r) => (r.at === best ? [] : r.high)));
   const claim = { best, score, rest };
   const { lost, read } = keepsWhole(board, area, claim, guide, KEEP_LIMIT);
-  const each = (moves: readonly (number | null)[]) =>
-    moves.map((at) => (at === null ? "쉬기" : names([at])));
   return {
     ...settled,
     scenes: [scenes, read],
-    line: each(
+    line: eachMove(
       lineFrom(best, p.mode === "compare" ? storyOrder(p) : undefined),
     ).join(" "),
-    lost: each(lost),
+    lost: eachMove(lost),
   };
 }
 
@@ -229,6 +244,31 @@ export function checkSente(p: Endgame): SenteRow[] {
   );
 }
 
+/**
+ * `keepsWhole`이 맞는 값은 지킨다고, 한 점 틀린 값은 못 지킨다고 하는지. `score`·`rest`는 판 전체를 끝까지 읽은 정답의 값과 둘째 값이다
+ */
+export function keepsEdges(
+  p: Endgame,
+  score: number,
+  rest: number,
+  limit = KEEP_LIMIT,
+): KeepsEdges {
+  const { board } = puzzleState(p);
+  const area = endgameArea(p);
+  const best = solutionOf(p);
+  const { guide } = settleMoves(board, area, 1, SETTLE_LIMIT);
+  const untold: typeof guide = () => () => [];
+  const lost = (claim: { best: number; score: number; rest: number }) =>
+    [guide, untold].map((tell) =>
+      eachMove(keepsWhole(board, area, claim, tell, limit).lost).join(" "),
+    );
+  return {
+    exact: lost({ best, score, rest }),
+    higher: lost({ best, score: score + 1, rest }),
+    lower: lost({ best, score, rest: rest - 1 }),
+  };
+}
+
 export function checkEndgame(p: Endgame): EndgameCheck {
   const { board } = puzzleState(p);
   const check: EndgameCheck = {
@@ -241,12 +281,17 @@ export function checkEndgame(p: Endgame): EndgameCheck {
   };
   if (!READ_WHOLE.includes(p.id)) return check;
   const { open, shaky } = wholeArea(board);
+  const scores = readWhole(board);
+  const [top, second] = scores.map((m) => m.score) as [number, number];
   return {
     ...check,
     whole: {
       shaky: names(shaky),
       open: names(open),
-      scores: scoreText(readWhole(board)),
+      scores: scoreText(scores),
+      ...(QUICK_WHOLE.includes(p.id)
+        ? {}
+        : { edges: keepsEdges(p, top, second) }),
     },
   };
 }
