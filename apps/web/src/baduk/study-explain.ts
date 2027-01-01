@@ -1604,8 +1604,8 @@ function fourReverseLines(puzzle: Endgame): string[] {
   const stones = held.stones.map(named).join("·");
   const stake =
     held.kind === "잡는다"
-      ? `흑이 먼저 두면 백 ${stones} ${obj(count)} 잡고, 백이 먼저 두면 그 ${subj(count)} 살아서`
-      : `흑이 먼저 두면 흑 ${stones} ${subj(count)} 살고, 백이 먼저 두면 그 ${subj(count)} 잡혀서`;
+      ? `흑이 먼저 두면 백 ${stones} ${obj(count)} 잡고, 백이 먼저 두면 그 ${subj(count)} 살아요.`
+      : `흑이 먼저 두면 흑 ${stones} ${subj(count)} 살고, 백이 먼저 두면 그 ${subj(count)} 잡혀요.`;
   const reply = rev.theirs.replies.map(named).join("·");
   // 둘째와 셋째 후수의 크기가 같으면 어느 쪽이 둘째인지 가르지 않는다
   const same = second.size === third.size;
@@ -1623,7 +1623,9 @@ function fourReverseLines(puzzle: Endgame): string[] {
       return `${both(labels)}부터 두면 합이 ${topSum - n}점이라 흑이 ${n}점 손해예요.`;
     });
   return [
-    `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${spotKind(x)}`).join(", "))}. 가장 큰 후수 ${topic(big.label)} ${stake}, 끝까지 둔 점수 차가 ${big.size}점 달라요.`,
+    `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${spotKind(x)}`).join(", "))}.`,
+    // 걸린 돌만 말하면 돌 하나를 몇 점으로 읽게 된다. 크기는 돌과 빈 점을 합친, 주인이 바뀌는 자리에서 나온다
+    `누가 먼저 두느냐에 따라 주인이 바뀌는 자리는 하나가 2점이에요. 가장 큰 후수 ${topic(big.label)} ${copula(sizeWhy(board, big.spot))}. ${stake}`,
     // 꼭 받아야 하는지 끝까지 읽지 못한 판이 있어(endgame-cut.test.ts `UNREAD`) 확인한 것만 말한다
     `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되고, 흑이 ${reply}에 잇지 않으면 잡혀요. 흑이 먼저 막으면 역끝내기예요.`,
     `${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${blackTwo(rev.label, second.label)} 먼저 둬요. 합은 ${rev.size} + ${second.size} = ${s.revSum}점이에요.`,

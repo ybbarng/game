@@ -1,9 +1,25 @@
-import { obj, ra } from "@/lib/josa";
+import type { Board } from "@game/baduk-engine";
+import { obj, ra, subj } from "@/lib/josa";
 import type { BadukPuzzle } from "./puzzles";
-import { solutionOf, spotsOf } from "./study";
+import { puzzleState, solutionOf, spotMoveOf, spotsOf } from "./study";
 import { compareSums, SPOT_LABELS } from "./study-explain";
 
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
+
+/**
+ * 판에 아직 적혀 있는 곳의 이름(A·B…)과 그 자리. 이름은 처음 판에서 흑이 그 곳에 두는 가장 좋은 점에 놓이고,
+ * 그 점에 돌이 놓이면 지운다
+ */
+export function labelsLeft(
+  puzzle: Endgame,
+  board: Board,
+): { label: string; at: number }[] {
+  const first = puzzleState(puzzle).board;
+  return spotsOf(puzzle).flatMap((spot, i) => {
+    const at = spotMoveOf(first, spot);
+    return board[at] === 0 ? [{ label: SPOT_LABELS[i] as string, at }] : [];
+  });
+}
 
 /**
  * 틀린 첫 수의 안내 가운데 판마다 다른 것. 없으면 null(묶음의 공통 안내를 쓴다).
@@ -16,15 +32,20 @@ type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 export function endgameWrong(
   puzzle: Endgame,
   move: number | null,
+  /** 지금 판. 이미 둔 곳의 이름은 부르지 않는다 */
+  board: Board,
 ): { text?: string; hint: string } | null {
   if (move === null) return null;
-  const spots = spotsOf(puzzle);
-  if (!spots.flat().includes(move)) {
-    const names = SPOT_LABELS.slice(0, spots.length).join("·");
-    return {
-      text: `${names} 밖에 뒀어요.`,
-      hint: `${names} 가운데 한 곳에 둬요.`,
-    };
+  if (!spotsOf(puzzle).flat().includes(move)) {
+    const left = labelsLeft(puzzle, board).map((s) => s.label);
+    const names = left.join("·");
+    // 하나 남은 곳을 「A 밖에 뒀어요」라고 하면 A에만 뒀다고 읽힌다
+    return left.length === 1
+      ? { text: `${subj(names)} 아닌 곳에 뒀어요.`, hint: `${names}에 둬요.` }
+      : {
+          text: `${names} 밖에 뒀어요.`,
+          hint: `${names} 가운데 한 곳에 둬요.`,
+        };
   }
   const right = rightSpotWrong(puzzle, move);
   if (puzzle.mode !== "compare") return right;

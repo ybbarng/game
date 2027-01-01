@@ -14,7 +14,6 @@ import {
   tryPlace,
 } from "@game/baduk-engine";
 
-import { sourceHash } from "../lib/source-hash-suite";
 import { koFree } from "./ko-free";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { endgameArea, PUZZLE_SIZE, puzzleState, spotsOf } from "./study";
@@ -164,18 +163,3 @@ export function checkFourReverse(p: Endgame): FourReverseCheck {
     ),
   };
 }
-
-/** 결과를 정하는 소스: 엔진 판·끝내기 읽기·수 두기·처음 판 만들기, 문제의 곳 읽기 */
-const SOURCES: Record<string, string> = import.meta.glob(
-  [
-    "../../../../packages/baduk-engine/src/board.ts",
-    "../../../../packages/baduk-engine/src/puzzle.ts",
-    "../../../../packages/baduk-engine/src/match.ts",
-    "../../../../packages/baduk-engine/src/scenario.ts",
-    "./ko-free.ts",
-  ],
-  { query: "?raw", import: "default", eager: true },
-);
-
-export const fourReverseSourceHash = () => sourceHash(SOURCES);
-export const fourReverseSourceCount = () => Object.keys(SOURCES).length;

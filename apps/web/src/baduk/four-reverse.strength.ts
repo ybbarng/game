@@ -7,12 +7,9 @@
 import { writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-import {
-  checkFourReverse,
-  FOUR_REVERSE,
-  fourReverseSourceHash,
-} from "./four-reverse-check-suite";
+import { checkFourReverse, FOUR_REVERSE } from "./four-reverse-check-suite";
 import CHECKED from "./four-reverse-checked.json";
+import { fourReverseSourceHash } from "./four-reverse-checked-suite";
 
 declare const console: { log(...args: unknown[]): void };
 declare const process: { env: Record<string, string | undefined> };
