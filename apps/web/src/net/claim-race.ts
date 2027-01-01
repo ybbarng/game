@@ -165,3 +165,25 @@ export async function raceArrange(
   }
   return out;
 }
+
+/**
+ * 방장: 지금 판으로 본인을 가려 줄 세운다. 줄 세우는 사이 새 판이 나와 본인이 달라졌으면 다시 줄 세운다.
+ * 판마다 본인은 그 판이 나올 때와 잊을 때만 달라지므로 되풀이는 끝난다. 그사이 발표할 일이 없어졌으면(`gone`) null
+ */
+export async function raceSettle(
+  items: readonly Omit<RaceItem, "owner">[],
+  tieMs: number,
+  label: string,
+  now: { isOwner: (claim: ClaimMessage) => boolean; gone: () => boolean },
+): Promise<RaceItem[] | null> {
+  for (;;) {
+    const arranged = await raceArrange(
+      items.map((i) => ({ ...i, owner: now.isOwner(i.claim) })),
+      tieMs,
+      label,
+    );
+    if (now.gone()) return null;
+    if (arranged.every((i) => i.owner === now.isOwner(i.claim)))
+      return arranged;
+  }
+}

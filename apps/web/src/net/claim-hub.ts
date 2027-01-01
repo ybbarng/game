@@ -28,6 +28,7 @@ import {
   type RaceItem,
   raceArrange,
   raceGroups,
+  raceSettle,
 } from "./claim-race";
 import { randomId, type Transport } from "./transport";
 
@@ -1181,12 +1182,14 @@ export class ClaimHub<View = unknown> {
     const items = claims.map((claim) => ({
       claim,
       rt: this.hostAllowed(race, claim),
-      owner: this.isOwner(race, claim),
     }));
     const gameNo = this.options.gameNo();
     this.announcing = this.announcing.then(async () => {
-      const arranged = await raceArrange(items, race.tieMs, `b${batch}`);
-      if (this.closed || this.options.gameNo() !== gameNo) return;
+      const arranged = await raceSettle(items, race.tieMs, `b${batch}`, {
+        isOwner: (claim) => this.isOwner(race, claim),
+        gone: () => this.closed || this.options.gameNo() !== gameNo,
+      });
+      if (!arranged) return;
       // 참가자는 그사이 나온 판을 이미 보았을 수 있다. 판 번호와 판정은 발표하는 때의 판으로 정한다.
       const at = this.latest ?? 0;
       const judged = new Map(

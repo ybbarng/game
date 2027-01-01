@@ -10,6 +10,7 @@ import {
   RACE_GATHER,
   type RaceItem,
   raceArrange,
+  raceSettle,
 } from "./claim-race";
 import { cryptoIdle } from "./crypto-idle-fixture";
 import { DelayedNetwork, type DelayFn } from "./delayed-network";
@@ -302,6 +303,56 @@ describe("allowedRt: 인정 반응 시간", () => {
     };
     expect(allowedRt({ ...input, rttMinMs: 400 })).toBe(570 - 150 - 150 - 50);
     expect(allowedRt({ ...input, rttMinMs: 120 })).toBe(570 - 150 - 120 - 50);
+  });
+});
+
+describe("raceSettle: 지금 판으로 줄 세우기", () => {
+  const claim = (seat: number): ClaimMessage => ({
+    v: 1,
+    kind: "claim",
+    game: "onecard",
+    claimId: `claim-${seat}`,
+    seat,
+    seen: 2,
+    body: {},
+  });
+  const items = [1, 2].map((seat) => ({ claim: claim(seat), rt: 300 }));
+  /** 줄을 `rounds.length - 1`번 다시 세우는 동안의 본인. 마지막 값이 그대로 이어진다 */
+  const settle = async (rounds: (number | null)[], closeAt = Infinity) => {
+    let round = 0;
+    return {
+      arranged: await raceSettle(items, 10, "b0", {
+        isOwner: ({ seat }) =>
+          seat === rounds[Math.min(round, rounds.length - 1)],
+        gone: () => ++round >= closeAt,
+      }),
+      rounds: () => round,
+    };
+  };
+  const seatsOf = (arranged: RaceItem[] | null) =>
+    arranged?.map((i) => i.claim.seat);
+
+  it.each([1, 2])(
+    "줄 세우는 사이 %i번이 본인인 판이 나오면 그 사람을 앞에 둔다",
+    async (owner) => {
+      const { arranged, rounds } = await settle([null, owner]);
+      expect(seatsOf(arranged)).toEqual([owner, 3 - owner]);
+      expect(rounds()).toBe(2);
+    },
+  );
+
+  it("다시 줄 세우는 사이 또 달라지면 마지막 판으로 정한다", async () => {
+    const { arranged, rounds } = await settle([null, 1, 2]);
+    expect(seatsOf(arranged)).toEqual([2, 1]);
+    expect(rounds()).toBe(3);
+  });
+
+  it("본인이 그대로면 한 번만 줄 세운다", async () => {
+    expect((await settle([1])).rounds()).toBe(1);
+  });
+
+  it("다시 줄 세우는 사이 청구를 닫으면 순서를 내지 않는다", async () => {
+    expect((await settle([null, 1], 2)).arranged).toBeNull();
   });
 });
 
@@ -1747,6 +1798,20 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
         ["g2", 0],
       ];
       expect(await partlySeen({ to: 11, seen: [9], shouts })).toEqual({
+        objections: [],
+        unordered: false,
+        order: null,
+      });
+    });
+
+    it("아직 나오지 않은 판의 동점 외침은 순서가 다르게 나와도 세지 않는다", async () => {
+      const shouts: [Id, number][] = [
+        ["g1", 3],
+        ["g2", 3],
+      ];
+      expect(
+        await partlySeen({ to: 2, seen: [2], shouts, reversed: true }),
+      ).toEqual({
         objections: [],
         unordered: false,
         order: null,
