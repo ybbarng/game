@@ -1820,24 +1820,37 @@ const ENDGAME_DOUBLE: readonly RawEndgame[] = [
   },
 ];
 
-const LIVE: readonly RawLife[] = [
+/**
+ * 판을 바꾼 문제의 새 번호. 적지 않으면 차례가 번호다.
+ * 2027-01-02에 아홉 문제의 둘레 벽을 한 무리로 이었다. 벽이 끊겨 있으면 밖에서 단수로 몰아 한 수를 벌 수 있어,
+ * 정답이 아닌 수로도 살거나 정답을 둬도 잡지 못했다(docs/25 7절 「정한 자리 밖의 단수」, life-outside.test.ts)
+ */
+type Renumbered = { no?: number };
+
+const LIVE: readonly (RawLife & Renumbered)[] = [
   {
+    no: 9,
     black: ["C9", "D9", "G9", "C8", "F8", "G8", "C7", "D7", "E7", "F7"],
-    white: ["B9", "E9", "H9", "B8", "H8", "B7", "G7", "C6", "D6", "E6", "F6"],
+    white: [
+      ...["B9", "E9", "H9", "B8", "H8", "B7", "G7", "H7"],
+      ...["B6", "C6", "D6", "E6", "F6", "G6"],
+    ],
     target: "D9",
     area: ["E9", "E8", "F9", "D8"],
     solution: "E8",
   },
   {
+    no: 10,
     black: ["A9", "D9", "A8", "C8", "D8", "A7", "B7", "C7"],
-    white: ["E9", "E8", "D7", "A6", "B6", "C6"],
+    white: ["E9", "E8", "D7", "E7", "A6", "B6", "C6", "D6"],
     target: "C8",
     area: ["C9", "B9", "B8"],
     solution: "B9",
   },
   {
+    no: 11,
     black: ["C9", "D9", "A8", "D8", "A7", "B7", "C7", "D7"],
-    white: ["E9", "B8", "E8", "E7", "A6", "B6", "C6", "D6"],
+    white: ["E9", "B8", "E8", "E7", "A6", "B6", "C6", "D6", "E6"],
     target: "C9",
     area: ["A9", "B9", "B8", "A8", "C8"],
     solution: "B9",
@@ -1857,30 +1870,36 @@ const LIVE: readonly RawLife[] = [
     solution: "A8",
   },
   {
+    no: 12,
     black: ["D9", "G9", "D8", "F8", "G8", "D7", "E7", "F7"],
-    white: ["C9", "F9", "H9", "C8", "H8", "C7", "G7", "D6", "E6", "F6"],
+    white: [
+      ...["C9", "F9", "H9", "C8", "H8", "C7", "G7", "H7"],
+      ...["C6", "D6", "E6", "F6", "G6"],
+    ],
     target: "D9",
     area: ["E9", "F9", "E8"],
     solution: "E9",
   },
   {
     // 2026-12-08 바꿈: 예전 판은 오답 B8이 패로 끝나 「다른 수는 잡힌다」가 패를 흑이 이기면 맞지 않았다(docs/25 7절 「패가 끼는 사활 문제」)
+    no: 13,
     black: ["B9", "C9", "C8", "D8", "B7", "C7"],
-    white: ["D9", "E9", "E8", "A7", "D7", "A6", "B6", "C6", "D6"],
+    white: ["D9", "E9", "E8", "A7", "D7", "E7", "A6", "B6", "C6", "D6"],
     target: "B9",
     area: ["A9", "A8", "B8"],
     solution: "A8",
   },
   {
+    no: 14,
     black: ["A9", "B9", "D9", "E9", "A8", "E8", "A7", "B7", "C7", "D7", "E7"],
-    white: ["F9", "B8", "F8", "F7", "A6", "B6", "C6", "D6", "E6"],
+    white: ["F9", "B8", "F8", "F7", "A6", "B6", "C6", "D6", "E6", "F6"],
     target: "B9",
     area: ["C9", "D9", "C8", "D8", "B8"],
     solution: "C8",
   },
 ];
 
-const KILL: readonly RawLife[] = [
+const KILL: readonly (RawLife & Renumbered)[] = [
   {
     black: ["C9", "C8", "C7", "C6", "A5", "B5"],
     white: ["B9", "B8", "B7", "A6", "B6"],
@@ -1889,21 +1908,30 @@ const KILL: readonly RawLife[] = [
     solution: "A8",
   },
   {
-    black: ["B9", "F9", "J9", "B8", "J8", "C7", "G7", "H7", "D6", "E6", "F6"],
+    no: 9,
+    black: [
+      ...["B9", "F9", "J9", "B8", "J8", "B7", "C7", "G7", "H7", "J7"],
+      ...["C6", "D6", "E6", "F6", "G6"],
+    ],
     white: ["C9", "H9", "C8", "D8", "E8", "F8", "G8", "H8", "D7", "E7", "F7"],
     target: "C9",
     area: ["D9", "E9", "F9", "E8", "G9"],
     solution: "E9",
   },
   {
-    black: ["B9", "G9", "B8", "G8", "C7", "G7", "D6", "E6", "F6"],
+    no: 10,
+    black: [
+      ...["B9", "G9", "B8", "G8", "B7", "C7", "G7"],
+      ...["C6", "D6", "E6", "F6", "G6"],
+    ],
     white: ["C9", "F9", "C8", "D8", "F8", "D7", "E7", "F7"],
     target: "C9",
     area: ["D9", "E9", "E8"],
     solution: "E9",
   },
   {
-    black: ["D9", "D8", "C7", "A6", "B6"],
+    no: 11,
+    black: ["D9", "D8", "C7", "D7", "A6", "B6", "C6"],
     white: ["C9", "B8", "C8", "A7", "B7"],
     target: "B8",
     area: ["A9", "A8", "B9"],
@@ -2328,13 +2356,13 @@ const lifeSet = (
   goal: "live" | "kill",
   title: string,
   summary: string,
-  raws: readonly RawLife[],
+  raws: readonly (RawLife & Renumbered)[],
 ): BadukPuzzleSet => ({
   id: goal,
   title,
   summary,
-  puzzles: raws.map((p, i) => ({
-    id: `${goal}-${i + 1}`,
+  puzzles: raws.map(({ no, ...p }, i) => ({
+    id: `${goal}-${no ?? i + 1}`,
     kind: "life",
     goal,
     ...p,
