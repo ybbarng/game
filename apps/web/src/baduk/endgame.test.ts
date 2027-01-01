@@ -249,24 +249,19 @@ describe("큰 끝내기부터", () => {
       expect(judgeMove(p, state, small, 0)).toBe("wrong");
       const lines = explainSolved(p, state.board, solutionOf(p), 1);
       const sizes = spotSizesOf(p);
-      // 첫 문제는 두 곳 크기를 함께 알리고, 뒤 문제는 정답 곳의 크기와 작은 곳의 크기를 차례로 말한다(study-explain.ts)
+      // 모든 문제가 두 곳의 크기부터 말한다. 뒤 문제는 큰 곳을 먼저 부르고, 나머지 글은 그 까닭이다(study-explain.ts)
       if (p === bigger[0])
         expect(lines[0]).toBe(
           `A는 ${sizes[0]}점짜리, B는 ${sizes[1]}점짜리 후수 끝내기예요.`,
         );
       else {
-        const mine = sizes[spotIndex(p, solutionOf(p))] as number;
-        const other = sizes[1 - spotIndex(p, solutionOf(p))] as number;
-        expect(lines.join(" ")).toContain(`${mine}점짜리예요.`);
-        // 걸린 돌 수가 같은 문제는 작은 곳만이 아니라 두 곳의 크기를 나란히 말한다
-        const last = lines.at(-1) ?? "";
-        if (last.startsWith("잡히거나 살아나는 돌은")) {
-          const at = (i: number) => topic("AB"[i] as string);
-          expect(last).toContain(`이라 ${at(spotIndex(p, solutionOf(p)))} `);
-          expect(last).toMatch(
-            new RegExp(` ${mine}점, \\S+ ${other}점짜리예요\\.$`),
-          );
-        } else expect(last).toContain(`= ${other}점짜리라 더 작아요.`);
+        const at = (i: number, move: number) =>
+          topic(`${"AB"[i]}(${name(move)})`);
+        expect(lines[0]).toBe(
+          `${at(mine, solutionOf(p))} ${sizes[mine]}점, ${at(1 - mine, small)} ${sizes[1 - mine]}점짜리예요.`,
+        );
+        // 결론은 한 번만 말한다
+        expect(lines.slice(1).join(" ")).not.toMatch(/점짜리|더 작아요/);
       }
     },
   );

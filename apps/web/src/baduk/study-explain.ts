@@ -24,7 +24,7 @@ import {
   xyOf,
 } from "@game/baduk-engine";
 
-import { copula, na, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, na, obj, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { firstValues } from "./endgame-count";
 import { newAtari } from "./new-atari";
 import {
@@ -1265,7 +1265,7 @@ export function endgameSpots(puzzle: Endgame) {
 const spotName = (s: { label: string; move: number }) =>
   `${s.label}(${named(s.move)})`;
 
-/** 끝내기 한 곳이 어떤 곳인지: 따내는 곳인지, 빈 점 몇 개가 이어진 곳인지 */
+/** 끝내기 한 곳이 어떤 곳인지: 따내는 곳인지, 빈 점 몇 개가 이어진 곳인지. 자리는 앞 문장이 이미 알려 이름(A·B)으로만 부른다 */
 function spotWhat(
   board: Board,
   s: { label: string; move: number; spot: readonly number[] },
@@ -1276,8 +1276,8 @@ function spotWhat(
     // 백이 먼저 그 자리에 두면 단수인 돌을 이어 살린다(백이 고르는 수가 같은 자리일 때만 말한다)
     const saves = whiteSpotMove(board, s.spot) === s.move;
     return saves
-      ? `${spotName(s)}에 흑이 두면 단수인 ${taken.join("·")} 백 돌을 따내고, 백이 먼저 두면 그 돌을 이어 살려요.`
-      : `${spotName(s)}에 흑이 두면 단수인 ${taken.join("·")} 백 돌을 따내요.`;
+      ? `${s.label}에 흑이 두면 단수인 ${taken.join("·")} 백 돌을 따내고, 백이 먼저 두면 그 돌을 이어 살려요.`
+      : `${s.label}에 흑이 두면 단수인 ${taken.join("·")} 백 돌을 따내요.`;
   }
   // 백이 먼저 그 자리에 두면 따내는, 단수인 흑 돌
   const white = tryPlace(board, s.move, 2);
@@ -1287,16 +1287,16 @@ function spotWhat(
     whiteSpotMove(board, s.spot) === s.move
   ) {
     const saved = [...white.captured].sort((a, b) => a - b).map(named);
-    return `${spotName(s)}에 흑이 두면 단수인 ${saved.join("·")} 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요.`;
+    return `${s.label}에 흑이 두면 단수인 ${saved.join("·")} 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요.`;
   }
   // 바로 따내지는 못해도 돌이 걸려 있으면 어느 돌이 왜 잡히는지 말한다
   const held = stakeOf(board, s.spot);
   if (held)
-    return `${spotName(s)}에 ${stakeText(held, caughtHow(board, s, held), sharedRest(board, s, held.kind === "잡는다" ? 2 : 1))}`;
+    return `${s.label}에 ${stakeText(held, caughtHow(board, s, held), sharedRest(board, s, held.kind === "잡는다" ? 2 : 1))}`;
   const empty = s.spot.filter((p) => board[p] === 0);
   if (empty.length === 1)
-    return `${topic(spotName(s))} 흑 돌과 백 돌 사이에 낀 빈 점 하나예요.`;
-  return `${topic(spotName(s))} ${empty.map(named).join("·")} 빈 점 ${empty.length}개가 이어진 곳이에요.`;
+    return `${topic(s.label)} 흑 돌과 백 돌 사이에 낀 빈 점 하나예요.`;
+  return `${topic(s.label)} ${empty.map(named).join("·")} 빈 점 ${empty.length}개가 이어진 곳이에요.`;
 }
 
 /** 끝내기 곳의 종류: 양선수, 흑의 선수, 백의 선수 자리, 후수 */
@@ -1305,6 +1305,22 @@ function spotKind(s: { blackSente: boolean; whiteSente: boolean }): string {
   if (s.blackSente) return "흑의 선수";
   if (s.whiteSente) return "백의 선수 자리";
   return "후수";
+}
+
+/** 네 곳을 종류별로 묶어 부른다: 「백의 선수 자리는 2점짜리 D(E2)이고, 후수는 A(B7) 6점, B(A6) 2점, C(G5) 8점이에요.」 */
+function kindsText(spots: ReturnType<typeof endgameSpots>): string {
+  const groups = ["양선수", "흑의 선수", "백의 선수 자리", "후수"].flatMap(
+    (kind) => {
+      const own = spots.filter((s) => spotKind(s) === kind);
+      const names = own.map((s) =>
+        own.length === 1
+          ? `${s.size}점짜리 ${spotName(s)}`
+          : `${spotName(s)} ${s.size}점`,
+      );
+      return names.length > 0 ? [`${topic(kind)} ${names.join(", ")}`] : [];
+    },
+  );
+  return `${copula(groups.join("이고, "))}.`;
 }
 
 /**
@@ -1327,22 +1343,37 @@ export function fourLosses(
 }
 
 /**
- * 네 곳 끝내기: 곳마다 크기와 종류, 큰 곳의 크기의 까닭, 단수가 되는데 선수가 아닌 까닭, 양선수 → 흑의 선수 → 큰 후수 차례로
- * 고른 첫 수, 다른 곳부터 둘 때의 손해. 고른 판은 엔진 정답이 이 차례와 같다(endgame-four.test.ts)
+ * 네 곳 끝내기: 양선수 → 흑의 선수 → 큰 후수 차례로 고른 첫 수, 곳마다 크기와 종류, 큰 곳의 크기의 까닭, 단수가 되는데 선수가
+ * 아닌 까닭, 다른 곳부터 둘 때의 손해. 고른 판은 엔진 정답이 이 차례와 같다(endgame-four.test.ts)
  */
 function fourLines(puzzle: Endgame, first: boolean): string[] {
   const spots = endgameSpots(puzzle);
   const right = solutionOf(puzzle);
   const mine = spots.find((s) => s.spot.includes(right));
   if (!mine) return [];
-  const out: string[] = [];
+  // 선수(양선수)면 백의 가장 좋은 수는 단수가 된 돌을 잇는 자리다(endgame-four.test.ts)
+  const reply = mine.mine.replies.map(named).join("·");
+  const kind = spotKind(mine);
+  // 더 큰 후수가 있으면, 크기가 작아도 선수부터인 것을 그 곳을 들어 말한다
+  const bigger = spots.filter((s) => s.size > mine.size);
+  const next =
+    bigger.length > 0
+      ? `더 큰 ${bigger.map((s) => `${s.label}(${s.size}점)`).join("·")}에는 그다음에 둬요.`
+      : "";
+  // 어디부터 두는지와 그 까닭을 먼저 말한다
+  const out = [
+    (kind === "양선수"
+      ? `양선수인 ${spotName(mine)}부터 둬요. 흑이 두면 백이 ${reply}에 받아야 해서 다시 흑 차례예요. 미루면 거꾸로 백이 먼저 둬 흑이 받아야 해요. ${next}`
+      : kind === "흑의 선수"
+        ? `흑의 선수인 ${spotName(mine)}부터 둬요. 흑이 두면 백이 ${reply}에 받아야 해서 다시 흑 차례예요. ${next}`
+        : `선수가 없어 가장 큰 ${spotName(mine)}부터 둬요.`
+    ).trim(),
+  ];
   if (first)
     out.push(
       "곳마다 두 가지를 봐요. 몇 점짜리인지, 그리고 두면 상대가 꼭 받아야 하는지(선수)예요. 단수가 되면 그다음까지 봐요.",
     );
-  out.push(
-    `${copula(spots.map((s) => `${spotName(s)} ${s.size}점 ${spotKind(s)}`).join(", "))}.`,
-  );
+  out.push(kindsText(spots));
   // 넉 점 이상인 곳은 어디가 바뀌는지, 단수가 되는데 선수가 아닌 곳은 왜 아닌지 말한다
   const { board } = puzzleState(puzzle);
   for (const s of spots)
@@ -1373,23 +1404,6 @@ function fourLines(puzzle: Endgame, first: boolean): string[] {
           ),
         );
     }
-  // 선수(양선수)면 백의 가장 좋은 수는 단수가 된 돌을 잇는 자리다(endgame-four.test.ts)
-  const reply = mine.mine.replies.map(named).join("·");
-  const kind = spotKind(mine);
-  // 더 큰 후수가 있으면, 크기가 작아도 선수부터인 것을 그 곳을 들어 말한다
-  const bigger = spots.filter((s) => s.size > mine.size);
-  const next =
-    bigger.length > 0
-      ? `더 큰 ${bigger.map((s) => `${s.label}(${s.size}점)`).join("·")}에는 그다음에 둬요.`
-      : "";
-  out.push(
-    (kind === "양선수"
-      ? `양선수인 ${spotName(mine)}부터 둬요. 흑이 두면 백이 ${reply}에 받아야 해서 다시 흑 차례예요. 미루면 거꾸로 백이 먼저 둬 흑이 받아야 해요. ${next}`
-      : kind === "흑의 선수"
-        ? `흑의 선수인 ${spotName(mine)}부터 둬요. 흑이 두면 백이 ${reply}에 받아야 해서 다시 흑 차례예요. ${next}`
-        : `선수가 없어 가장 큰 ${spotName(mine)}부터 둬요.`
-    ).trim(),
-  );
   out.push(
     `${fourLosses(puzzle)
       .map(({ labels, loss }) => {
@@ -1488,14 +1502,19 @@ function sizeParts(board: Board, spot: readonly number[]) {
 
 /**
  * 끝내기 한 곳의 크기가 어디서 나오는지. 흑이 지는 판에서는 「점수 차가 늘어요」가 거꾸로 읽혀, 흑의 이득과 손해로 말한다:
- * 「점수로 세어 봐요. 흑이 F9에 먼저 두면 흑 점수가 1점 늘어 흑이 1점 이득이에요. 백이 먼저 두면 … 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.」
+ * 「흑이 F9에 두면 흑 점수가 1점 늘어 흑이 1점 이득이에요. 백이 먼저 두면 …흑이 5점 손해예요. 1 + 5 = 6점이에요.」
+ * `small`을 주면 작은 곳의 셈을 끝에 잇는다: 「… A는 1 + 5 = 6점, B는 3 + 1 = 4점이에요.」
  */
 function sizeFrom(
   board: Board,
   s: { label: string; move: number; spot: readonly number[] },
+  small?: { label: string; spot: readonly number[] },
 ): string {
   const { black, white, up, down, sum } = sizeParts(board, s.spot);
-  return `점수로 세어 봐요. 흑이 ${named(s.move)}에 먼저 두면 ${gainText(black, true)} 흑이 ${up}점 이득이에요. 백이 먼저 두면 ${gainText(white, true)} 흑이 ${down}점 손해예요. ${sum}점짜리예요.`;
+  const end = small
+    ? `${topic(s.label)} ${sum}점, ${topic(small.label)} ${sizeParts(board, small.spot).sum}점`
+    : `${sum}점`;
+  return `흑이 ${named(s.move)}에 두면 ${gainText(black, true)} 흑이 ${up}점 이득이에요. 백이 먼저 두면 ${gainText(white, true)} 흑이 ${down}점 손해예요. ${copula(end)}.`;
 }
 
 /**
@@ -1768,21 +1787,36 @@ function fourReverseLines(puzzle: Endgame): string[] {
       : `${wa(one)} ${other}에`;
   const topSum = Math.max(s.revSum, s.bigSum);
   // 모든 곳의 크기 합은 정해져 있어, 흑이 먼저 두는 곳의 합이 작은 만큼 점수 차가 작아진다
-  const groups = [...new Set(s.short.map((x) => x.points))]
+  // 가장 큰 후수부터가 정답이 아니면 그 손해는 그곳의 셈에 바로 잇고, 나머지 곳만 따로 말한다
+  const others = s.short.filter((x) => best === big || x.label !== big.label);
+  const groups = [...new Set(others.map((x) => x.points))]
     .sort((a, b) => a - b)
-    .map((n) => {
-      const labels = s.short.filter((x) => x.points === n).map((x) => x.label);
-      return `${both(labels)}부터 두면 합이 ${topSum - n}점이라 흑이 ${n}점 손해예요.`;
+    .map((n, i) => {
+      const labels = others.filter((x) => x.points === n).map((x) => x.label);
+      const [sum, side] =
+        i === 0 && best === big ? ["합이 ", "흑이 "] : ["", ""];
+      return `${labels.join("·")}부터 두면 ${sum}${topSum - n}점이라 ${side}${n}점 손해`;
     });
+  const bigEnd =
+    best === big
+      ? "점이에요. "
+      : `점이에요. 흑이 ${topSum - s.bigSum}점 손해예요. `;
+  const turned = turnedPoints(board, big.spot);
+  const ways = [
+    { s: rev, from: "막을", sum: s.revSum },
+    { s: big, from: "둘", sum: s.bigSum },
+  ]
+    .sort((a, b) => b.sum - a.sum)
+    .map((w) => `${spotName(w.s)}부터 ${w.from} 때 ${w.sum}점`);
   return [
-    `${copula(s.spots.map((x) => `${spotName(x)} ${x.size}점 ${spotKind(x)}`).join(", "))}.`,
+    `흑이 먼저 두는 두 곳의 크기를 더하면 ${ra(ways.join(", "))} ${best.label}부터 ${best === rev ? "막아요" : "둬요"}.`,
+    kindsText(s.spots),
     // 걸린 돌만 말하면 돌 하나를 몇 점으로 읽게 된다. 크기는 돌과 빈 점을 합친, 주인이 바뀌는 자리에서 나온다
-    `누가 먼저 두느냐에 따라 주인이 바뀌는 자리는 하나가 2점이에요. 가장 큰 후수 ${topic(big.label)} ${copula(sizeWhy(board, big.spot))}. ${stake}`,
+    `가장 큰 후수 ${topic(big.label)} 주인이 바뀌는 자리가 ${turned.map(named).join("·")} ${COUNT[turned.length]} 곳이라 2점씩 ${2 * turned.length}점이에요. ${stake}`,
     // 꼭 받아야 하는지 끝까지 읽지 못한 판이 있어(endgame-cut.test.ts `UNREAD`) 확인한 것만 말한다
-    `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되고, 흑이 ${reply}에 잇지 않으면 잡혀요. 흑이 먼저 막으면 역끝내기예요.`,
-    `${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${blackTwo(rev.label, second.label)} 먼저 둬요. 합은 ${rev.size} + ${second.size} = ${s.revSum}점이에요.`,
-    `가장 큰 후수 ${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${same ? `${pair} 가운데 한 곳` : second.label}에도 두니, 흑은 ${same ? `${wa(big.label)} 남은 한 곳에` : blackTwo(big.label, third.label)} 먼저 둬요. 합은 ${big.size} + ${third.size} = ${s.bigSum}점이에요.`,
-    `${topSum}점이 더 커서 ${spotName(best)}부터 ${best === rev ? "막았어요" : "뒀어요"}. ${groups.join(" ")}`,
+    `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되고, 흑이 ${reply}에 잇지 않으면 잡혀요.`,
+    `역끝내기로 ${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${blackTwo(rev.label, second.label)} 먼저 둬 ${rev.size} + ${second.size} = ${s.revSum}점이에요.`,
+    `${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${same ? `${pair} 가운데 한 곳` : second.label}에도 두니, 흑은 ${same ? `${wa(big.label)} 남은 한 곳에` : blackTwo(big.label, third.label)} 먼저 둬 ${big.size} + ${third.size} = ${s.bigSum}${bigEnd}${copula(groups.join(", "))}.`,
   ];
 }
 
@@ -1834,7 +1868,7 @@ function endgameConcept(puzzle: Endgame): string[] {
     case "bigger":
       return [
         `${spots.map((s) => `${topic(s.label)} ${s.size}점짜리`).join(", ")} 후수 끝내기예요.`,
-        `${obj(mine.label)} ${sizeFrom(puzzleState(puzzle).board, mine)}`,
+        `${obj(mine.label)} 점수로 세어 봐요. ${sizeFrom(puzzleState(puzzle).board, mine)}`,
         `큰 곳 ${sol}부터 둬요. 작은 ${other.label}부터 두면 백이 ${mine.label}에 먼저 둬요.`,
       ];
     case "sente": {
@@ -2050,7 +2084,7 @@ export function equalStakes(
 
 /**
  * 걸린 돌 수가 같은데 크기가 다른 까닭: 「잡히거나 살아나는 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는
- * 자리가 B는 J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.」
+ * 자리가 B는 J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 자리 하나가 2점이라 B는 3 × 2 = 6점, A는 2 × 2 = 4점이에요.」
  * 걸린 돌 수가 다르거나, 주인이 바뀌는 자리 수의 두 배가 크기가 아닌 곳이 있으면 빈 글
  */
 export function sameStakes(
@@ -2073,7 +2107,7 @@ export function sameStakes(
     };
   }) as [{ twice: boolean; text: string }, { twice: boolean; text: string }];
   if (!more.twice || !less.twice) return "";
-  return `잡히거나 살아나는 돌은 ${held}씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 ${more.text}, ${copula(less.text)}. 한 곳에 2점씩이라 ${topic(mine.label)} ${mine.size}점, ${topic(spotName(other))} ${other.size}점짜리예요.`;
+  return `잡히거나 살아나는 돌은 ${held}씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 ${more.text}, ${copula(less.text)}. 자리 하나가 2점이라 ${topic(mine.label)} ${mine.size / 2} × 2 = ${mine.size}점, ${topic(other.label)} ${other.size / 2} × 2 = ${other.size}점이에요.`;
 }
 
 type SizedSpot = {
@@ -2084,8 +2118,8 @@ type SizedSpot = {
 };
 
 /**
- * 작은 곳의 크기: 「A(E3)는 3 + 1 = 4점짜리라 더 작아요.」 빈 점이 여럿 이어진 곳은 눈으로 세기 어려워, 흑의 이득이 모두 새로 흑 것이
- * 된 자리에서 나오면 그 자리도 부른다: 「A(D9)는 흑이 먼저 두면 D9·C9·D8 세 점이 흑 것이 되어 흑이 3점 이득이에요. …」
+ * 작은 곳에 빈 점이 여럿 이어져 눈으로 세기 어렵고, 흑의 이득이 모두 새로 흑 것이 된 자리에서 나오면 그 자리를 부른다:
+ * 「A(D9)는 흑이 먼저 두면 D9·C9·D8 세 점이 흑 것이 되어 흑이 3점 이득이에요. …」 그 밖에는 빈 글이고, 셈만 큰 곳의 셈에 잇는다(`sizeFrom`)
  */
 function smallerText(board: Board, s: SizedSpot): string {
   const { black, up, down, sum } = sizeParts(board, s.spot);
@@ -2100,8 +2134,8 @@ function smallerText(board: Board, s: SizedSpot): string {
     from.length !== up ||
     won.length !== up
   )
-    return `${topic(spotName(s))} ${sum}점짜리라 더 작아요.`;
-  return `${topic(spotName(s))} 흑이 먼저 두면 ${from.map(named).join("·")} ${subj(points(up))} 흑 것이 되어 흑이 ${up}점 이득이에요. 백이 먼저 두면 흑이 ${down}점 손해예요. ${sum}점짜리라 더 작아요.`;
+    return "";
+  return `${topic(spotName(s))} 흑이 먼저 두면 ${from.map(named).join("·")} ${subj(points(up))} 흑 것이 되어 흑이 ${up}점 이득이에요. 백이 먼저 두면 흑이 ${down}점 손해예요. ${sum}점이에요.`;
 }
 
 /** 끝내기 뒤 문제: 이 판의 크기·받는 자리·점수 차만 */
@@ -2118,12 +2152,16 @@ function endgameFacts(puzzle: Endgame): string[] {
   const big = rest.reduce((a, b) => (b.size > a.size ? b : a), rest[0] ?? mine);
   const reply = (r: number[]) => r.map(named).join("·");
   switch (puzzle.mode) {
-    case "bigger":
+    case "bigger": {
+      // 첫 문제처럼 두 곳의 크기를 먼저 말하고, 나머지는 그 까닭이다
+      const why = sameStakes(board, mine, big) || smallerText(board, big);
       return [
+        `${topic(spotName(mine))} ${mine.size}점, ${topic(spotName(big))} ${big.size}점짜리예요.`,
         spotWhat(board, mine),
-        sizeFrom(board, mine),
-        sameStakes(board, mine, big) || smallerText(board, big),
+        sizeFrom(board, mine, why ? undefined : big),
+        ...(why ? [why] : []),
       ];
+    }
     case "sente":
       return [
         `${spotName(mine)}에 두면 백 ${subj(hitStones(mine.mine))} 단수가 되어 백은 ${reply(mine.mine.replies)}에 이어야 해요.`,
