@@ -320,7 +320,7 @@ export function explainEndgame(pos: Position, move: Move): string[] {
     );
   else
     lines.push(
-      "흑 킹이 막는 쪽을 피해 옆으로 돌아 나가요. 다음 수에 폰 앞 칸으로 들어가 흑 킹을 밀어내요.",
+      "흑 킹이 막는 쪽을 피해 옆으로 돌아 나가요. 흑이 어떻게 받아도 다음 수에 폰보다 앞 가로줄로 나가 이겨요.",
     );
   const push = sanToMove(pos, squareName(pawn - 8));
   if (push) {
@@ -335,6 +335,12 @@ export function explainEndgame(pos: Position, move: Move): string[] {
 /** 둘 차례인 쪽이 `at`의 기물을 바로 잡을 수 있나 */
 export const canTake = (pos: Position, at: number): boolean =>
   legalMoves(pos).some((m) => m.to === at);
+
+/** `pawn`의 백 폰을 한 칸 밀면 흑이 바로 잡을 수 있나(밀 수 없으면 아니다) */
+const pushTaken = (pos: Position, pawn: number): boolean => {
+  const push = sanToMove(pos, squareName(pawn - 8));
+  return push !== null && canTake(applyMove(pos, push), push.to);
+};
 
 /**
  * 킹과 폰 문제에서 킹이 가는 방법: 한 칸 띄운 마주 보기, 세 칸 띄운 마주 보기, 폰보다 앞 가로줄로 나서기,
@@ -357,18 +363,18 @@ export function kingWay(pos: Position, move: Move): KingWay {
 /** 킹과 폰 문제의 틀린 뒤 도움말. 정답이 가는 방법만 말하고 칸은 말하지 않는다 */
 export const KING_WAY_HINT: Record<KingWay, string> = {
   facing:
-    "폰보다 킹이 먼저예요. 흑 킹과 같은 줄에서 한 칸을 띄우고 마주 서면 흑 킹이 비켜야 해요.",
+    "폰보다 킹이 먼저예요. 흑 킹과 같은 가로줄이나 세로줄에서 한 칸을 띄우고 마주 서면 흑 킹이 비켜야 해요.",
   farFacing:
-    "폰보다 킹이 먼저예요. 흑 킹과 같은 줄에서 세 칸을 띄우고 마주 서요. 흑 킹이 다가오면 한 칸만 띄우고 마주 설 수 있어요.",
+    "폰보다 킹이 먼저예요. 흑 킹과 같은 가로줄이나 세로줄에서 세 칸을 띄우고 마주 서요. 흑 킹이 다가오면 한 칸만 띄우고 마주 설 수 있어요.",
   ahead:
-    "폰보다 킹이 먼저예요. 흑 킹이 폰 앞을 막지 못하게 내 킹이 폰보다 앞 가로줄에 서요.",
+    "폰보다 킹이 먼저예요. 흑 킹이 폰 앞을 막지 못하게, 내 킹이 폰 바로 옆 세로줄에서 폰보다 앞 칸에 서요.",
   around:
-    "폰보다 킹이 먼저예요. 흑 킹이 막는 쪽을 피해 옆으로 돌아, 다음 수에 폰 바로 앞 칸에 들어갈 수 있는 자리로 가요.",
+    "폰보다 킹이 먼저예요. 흑 킹이 막는 쪽을 피해 옆으로 돌아, 다음 수에 폰보다 앞 가로줄로 나갈 수 있는 자리로 가요.",
 };
 
 /** 바깥 패스 폰 문제의 틀린 뒤 도움말 */
 export const OUTSIDE_HINT =
-  "바깥 패스 폰이 흑 킹을 붙잡아 두는 사이 내 킹이 반대쪽 흑 폰을 잡으러 가요. 흑 킹이 다음 수에 그 폰을 잡을 수 있고, 폰을 밀면 잡히지 않을 때는 먼저 한 칸 밀어 흑 킹을 더 멀리 끌고 가요.";
+  "바깥 패스 폰이 흑 킹을 붙잡아 두는 사이 내 킹이 반대쪽 흑 폰을 잡으러 가요. 흑 킹이 바깥 패스 폰을 바로 잡을 수 있으면, 한 칸 밀어 피할 수 있는지 먼저 봐요.";
 
 /** 백의 바깥 패스 폰: 앞쪽 같은·옆 세로줄에 흑 폰이 없는 백 폰 가운데 흑 폰들에서 가장 먼 것 */
 export function outsidePawnOf(board: Board): number | null {
@@ -416,7 +422,7 @@ export function explainOutside(pos: Position, move: Move): string[] {
     );
   else if (beside)
     lines.push(
-      `${obj(file)} 흑 킹에게 내줘요. 흑 킹이 판 가장자리 쪽에서 ${obj(file)} 잡는 사이, 백 킹은 반대쪽 흑 폰(${blackPawns})을 잡으러 가요.`,
+      `${pushTaken(pos, outside) ? `${topic(file)} 한 칸 밀어도 흑 킹에게 바로 잡혀요. 그래서 ` : ""}${obj(file)} 흑 킹에게 내줘요. 흑 킹이 판 가장자리 쪽에서 ${obj(file)} 잡는 사이, 백 킹은 반대쪽 흑 폰(${blackPawns})을 잡으러 가요.`,
     );
   else
     lines.push(
