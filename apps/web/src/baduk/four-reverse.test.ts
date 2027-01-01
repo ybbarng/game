@@ -372,19 +372,26 @@ describe("네 곳의 역끝내기: 화면 판정과 해설", () => {
       const total = spots.reduce((n, s) => n + s.size, 0);
       // 셈 값은 흑이 먼저 둔 곳의 합에서 백이 먼저 둔 곳의 합을 뺀 것이다
       const sums = firstValues(spots).map((v) => (total + v) / 2);
+      const topSum = Math.max(revSum, bigSum);
       const said = [
         ...(lines[5] ?? "").matchAll(
-          /([A-D·]+)부터 두면 (?:합이 )?(\d+)점이라/g,
+          /([A-D·]+)부터 두면 (?:합이 )?(\d+)점이라 (?:흑이 )?(\d+)점 손해/g,
         ),
-      ].flatMap((m) =>
-        (m[1] as string).split("·").map((label) => [label, Number(m[2])]),
+      ].flatMap((m) => {
+        // 그곳부터 둘 때의 합과 손해를 더하면 정답의 합이다
+        expect(Number(m[2]) + Number(m[3])).toBe(topSum);
+        return (m[1] as string)
+          .split("·")
+          .map((label) => [label, Number(m[2])]);
+      });
+      // 정답이 아닌 가장 큰 후수의 손해는 그곳의 셈 바로 뒤에 말한다
+      const own = (lines[5] ?? "").match(
+        / = (\d+)점이에요\. 흑이 (\d+)점 손해예요\./,
       );
-      // 정답이 아닌 가장 큰 후수의 합과 손해는 그곳의 셈에 바로 이어 말한다
-      const own = (lines[5] ?? "").match(/ = (\d+)점이라 흑이 (\d+)점 손해/);
       expect(own !== null).toBe(best === rev);
       if (own) {
         said.push([big.label, Number(own[1])]);
-        expect(Number(own[2])).toBe(revSum - bigSum);
+        expect(Number(own[1]) + Number(own[2])).toBe(topSum);
       }
       said.push([best.label, best === rev ? revSum : bigSum]);
       const real = Object.fromEntries(spots.map((s, i) => [s.label, sums[i]]));

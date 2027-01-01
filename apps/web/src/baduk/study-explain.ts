@@ -1798,7 +1798,9 @@ function fourReverseLines(puzzle: Endgame): string[] {
       return `${labels.join("·")}부터 두면 ${sum}${topSum - n}점이라 ${side}${n}점 손해`;
     });
   const bigEnd =
-    best === big ? "점이에요. " : `점이라 흑이 ${topSum - s.bigSum}점 손해, `;
+    best === big
+      ? "점이에요. "
+      : `점이에요. 흑이 ${topSum - s.bigSum}점 손해예요. `;
   const turned = turnedPoints(board, big.spot);
   const ways = [
     { s: rev, from: "막을", sum: s.revSum },
@@ -1807,13 +1809,13 @@ function fourReverseLines(puzzle: Endgame): string[] {
     .sort((a, b) => b.sum - a.sum)
     .map((w) => `${spotName(w.s)}부터 ${w.from} 때 ${w.sum}점`);
   return [
-    `흑이 먼저 두는 곳의 크기를 더하면 ${ra(ways.join(", "))} ${best.label}부터 ${best === rev ? "막아요" : "둬요"}.`,
+    `흑이 먼저 두는 두 곳의 크기를 더하면 ${ra(ways.join(", "))} ${best.label}부터 ${best === rev ? "막아요" : "둬요"}.`,
     kindsText(s.spots),
     // 걸린 돌만 말하면 돌 하나를 몇 점으로 읽게 된다. 크기는 돌과 빈 점을 합친, 주인이 바뀌는 자리에서 나온다
     `가장 큰 후수 ${topic(big.label)} 주인이 바뀌는 자리가 ${turned.map(named).join("·")} ${COUNT[turned.length]} 곳이라 2점씩 ${2 * turned.length}점이에요. ${stake}`,
     // 꼭 받아야 하는지 끝까지 읽지 못한 판이 있어(endgame-cut.test.ts `UNREAD`) 확인한 것만 말한다
     `백이 ${spotName(rev)}에 두면 흑 ${subj(points(rev.theirs.stones))} 단수가 되고, 흑이 ${reply}에 잇지 않으면 잡혀요.`,
-    `${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${blackTwo(rev.label, second.label)} 먼저 둬 ${rev.size} + ${second.size} = ${s.revSum}점이에요.`,
+    `역끝내기로 ${spotName(rev)}부터 막으면 백이 ${big.label}에 두니, 흑은 ${blackTwo(rev.label, second.label)} 먼저 둬 ${rev.size} + ${second.size} = ${s.revSum}점이에요.`,
     `${spotName(big)}부터 두면 백이 ${rev.label}에 두고 흑이 받은 뒤 백이 ${same ? `${pair} 가운데 한 곳` : second.label}에도 두니, 흑은 ${same ? `${wa(big.label)} 남은 한 곳에` : blackTwo(big.label, third.label)} 먼저 둬 ${big.size} + ${third.size} = ${s.bigSum}${bigEnd}${copula(groups.join(", "))}.`,
   ];
 }

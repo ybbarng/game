@@ -297,10 +297,10 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
       "선수가 없어 가장 큰 C(F5)부터 둬요.",
     );
     expect(linesOf("endgame-four-reverse-1")[0]).toBe(
-      "흑이 먼저 두는 곳의 크기를 더하면 C(G5)부터 둘 때 10점, D(E2)부터 막을 때 8점이라 C부터 둬요.",
+      "흑이 먼저 두는 두 곳의 크기를 더하면 C(G5)부터 둘 때 10점, D(E2)부터 막을 때 8점이라 C부터 둬요.",
     );
     expect(linesOf("endgame-four-reverse-2")[0]).toBe(
-      "흑이 먼저 두는 곳의 크기를 더하면 A(C8)부터 막을 때 12점, D(H3)부터 둘 때 10점이라 A부터 막아요.",
+      "흑이 먼저 두는 두 곳의 크기를 더하면 A(C8)부터 막을 때 12점, D(H3)부터 둘 때 10점이라 A부터 막아요.",
     );
     expect(fours).toHaveLength(12);
     for (const p of fours) {
