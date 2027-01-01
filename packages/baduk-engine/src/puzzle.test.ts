@@ -5,6 +5,7 @@ import {
   boardHash,
   type Cell,
   emptyBoard,
+  groupOf,
   pointAt,
   tryPlace,
 } from "./board";
@@ -14,6 +15,7 @@ import {
   canKill,
   canLive,
   captureMoves,
+  capturesWithin,
   endgameReader,
   endgameSize,
   koRecapturePoint,
@@ -63,11 +65,14 @@ describe("잡기 읽기", () => {
     expect(canCapture(b, 1, p("E5"), 3)).toBe(false);
   });
 
-  it("받는 쪽은 활로에 닿은 다른 자기 돌을 미리 이어 달아날 수 있다", () => {
-    // H8 백의 활로 J8 옆에 J7이 있다. J7과 J5를 J6으로 이으면 그쪽으로 빠져나간다
-    const b = board(["G8", "H7", "H6"], ["H8", "J7", "J5"]);
-    expect(canCapture(b, 1, p("H8"), 4)).toBe(true);
-    expect(bestDefense(b, 1, p("H8"), 4)).toBe(p("J6"));
+  it("받는 쪽은 활로가 아닌 자리로도 미리 길을 만들어 달아날 수 있다", () => {
+    // 흑 H6으로 가두려 해도, 백이 J6으로 J7과 J5를 잇거나 활로 옆 G9에 두면 세 번 안에 못 따낸다
+    const b = board(["G8", "H7"], ["H8", "J7", "J5"]);
+    expect(capturesWithin(b, 1, p("H8"), p("H6"), 4)).toBe(false);
+    const h6 = board(["G8", "H7", "H6"], ["H8", "J7", "J5"]);
+    const reply = bestDefense(h6, 1, p("H8"), 3);
+    expect(groupOf(h6, p("H8")).liberties).not.toContain(reply);
+    expect([p("J6"), p("G9")]).toContain(reply);
   });
 
   it("노리는 무리가 둘이면 하나만 따내도 된다: 두 백 돌 사이에 두는 양단수만 두 수 안에 따내고, 한 무리만 노리면 못 따낸다", () => {

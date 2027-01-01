@@ -31,6 +31,9 @@ import {
   explainMatePuzzle,
   explainOutside,
   judgeMove,
+  KING_WAY_HINT,
+  kingWay,
+  OUTSIDE_HINT,
   puzzleState,
   solutionMove,
 } from "../study";
@@ -257,16 +260,16 @@ function ChessPuzzleRun({
           : puzzle.kind === "outside"
             ? "그 수로는 이기지 못해요."
             : endgame
-              ? "그 수는 흑이 막아 비겨요."
+              ? "그 수로는 비겨요."
               : "메이트가 아니에요."
       }
       wrongHint={
         tactic
           ? TACTIC_HINT[tactic]
           : puzzle.kind === "outside"
-            ? "바깥 패스 폰이 흑 킹을 붙잡아 두는 사이 내 킹이 반대쪽 흑 폰을 잡으러 가요. 흑 킹이 그 폰 바로 옆이면 폰을 한 칸 더 밀어 흑 킹을 더 멀리 끌고 가요."
+            ? OUTSIDE_HINT
             : endgame
-              ? "폰보다 킹이 먼저예요. 흑 킹과 한 칸 띄우고 마주 서거나, 폰 바로 앞 칸을 내 킹으로 차지해요."
+              ? KING_WAY_HINT[kingWay(puzzleState(puzzle).position, answer)]
               : "체크를 걸고, 킹이 피할 칸을 모두 막아야 해요."
       }
       shown={run.revealed}
