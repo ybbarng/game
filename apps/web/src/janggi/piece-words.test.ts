@@ -84,7 +84,7 @@ describe("기물 이름", () => {
       solved.find((s) => s.id === id)?.lines.join(" ") ?? "";
     // 포를 노리는 것도(defend-11), 그사이 잡는 것도(trade-25), 미끼도(trade-27) 한의 병이다
     expect(text("defend-11")).toContain("한의 병이 포(82)를");
-    expect(text("trade-25")).toContain("한의 병이 내 차(48)를");
+    expect(text("trade-25")).toContain("한의 병이 처음부터 내 차(48)를");
     expect(text("trade-27")).toContain("69의 병을");
   });
 });

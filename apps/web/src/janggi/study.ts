@@ -261,17 +261,17 @@ export function explainFork(board: Board, move: Move): string[] {
 }
 
 /**
- * 잡을까 말까를 말로 풀어 준다: 정답 잡기가 왜 이득인지, 함정 잡기는 누가 다시 잡거나 그사이 무엇을 잡는지.
+ * 잡을까 말까를 말로 풀어 준다: 정답 잡기가 왜 이득인지, 함정 잡기는 누가 다시 잡거나 그사이 무엇을 잃는지.
+ * 그사이 잃는 기물은 두기 전부터 노려지고 있었으면 그렇다고 말하고, 정답을 두면 왜 괜찮은지 덧붙인다.
  * 장면에서 엔진으로 만들어 문제 데이터와 어긋나지 않는다
  */
 export function explainTrade(board: Board, move: Move, trap: Move): string[] {
-  const takenKind = (board[move.to] as string)[1] as Kind;
   const after = applyMove(board, move);
-  const take = `${ro(nameAt(after, move.to))} ${diagonalWay(board, move)}${obj(nameAt(board, move.to))} 잡아요(${PIECE_VALUE[takenKind]}점).`;
+  const take = `${ro(nameAt(after, move.to))} ${diagonalWay(board, move)}${obj(nameAt(board, move.to))} 잡아요(${valueAt(board, move.to)}점).`;
   const recapture = names(attackers(after, move.to, "h"));
   const lines = [
     recapture
-      ? `${take} ${subj(recapture)} 다시 잡아도 이득이에요.`
+      ? `${take} ${subj(recapture)} ${obj(withValue(after, move.to))} 다시 잡아도 이득이에요.`
       : `${take} 지키는 기물이 없어 공짜예요.`,
   ];
   const bait = `${pointName(trap.to)}의 ${obj(nameAt(board, trap.to))}`;
@@ -283,11 +283,80 @@ export function explainTrade(board: Board, move: Move, trap: Move): string[] {
     lines.push(
       `${bait} ${ro(trapper)} 잡으면 ${subj(guard)} 다시 잡아 ${obj(trapper)} 잃어요.`,
     );
-  else if (hit)
+  else if (hit) {
+    const at = hit.move.to;
+    const by = nameAt(trapAfter, hit.move.from);
+    const points = `(${valueAt(trapAfter, at)}점)`;
+    const aimers = hanAimers(board, at);
+    if (aimers.length === 0)
+      lines.push(
+        `${bait} ${ro(trapper)} 잡으면 한의 ${subj(by)} 내 ${obj(pieceAt(trapAfter, at))} 잡아요${points}.`,
+      );
+    else
+      lines.push(
+        `한의 ${subj(names(aimers.map((from) => board[from] as string)))} 처음부터 내 ${obj(pieceAt(board, at))} 노리고 있었어요. ${
+          aimers.length > 1
+            ? `${bait} ${ro(trapper)} 잡아도 ${subj(by)} 그사이 ${obj(nameAt(board, at))} 잡아요${points}.`
+            : `${bait} ${ro(trapper)} 잡으면 그사이 ${obj(nameAt(board, at))} 잃어요${points}.`
+        }`,
+        ...whySafe(board, move, at, aimers),
+      );
+  }
+  const other = biggerBait(board, move, trap);
+  if (other)
     lines.push(
-      `${bait} ${ro(trapper)} 잡으면 한의 ${subj(nameAt(trapAfter, hit.move.from))} 내 ${obj(pieceAt(trapAfter, hit.move.to))} 잡아요(${PIECE_VALUE[(trapAfter[hit.move.to] as string)[1] as Kind]}점).`,
+      `${pointName(other.to)}의 ${obj(nameAt(board, other.to))} 잡아도 그사이 내 ${obj(nameAt(board, other.lost))} 잃어 이득이 없어요.`,
     );
   return lines;
+}
+
+const valueAt = (board: Board, at: number) =>
+  PIECE_VALUE[(board[at] as string)[1] as Kind];
+
+const withValue = (board: Board, at: number) =>
+  `${nameAt(board, at)}(${valueAt(board, at)}점)`;
+
+/** 그 자리를 다음 수에 잡을 수 있는 한의 기물 자리 */
+const hanAimers = (board: Board, at: number) =>
+  legalMoves(board, "h")
+    .filter((m) => m.to === at)
+    .map((m) => m.from);
+
+/** 처음부터 노려지던 내 기물(`at`)이 있어도 정답이 괜찮은 까닭. 셋 가운데 하나가 아니면 비운다 */
+function whySafe(
+  board: Board,
+  move: Move,
+  at: number,
+  aimers: readonly number[],
+): string[] {
+  const mine = nameAt(board, at);
+  const taken = nameAt(board, move.to);
+  if (move.from === at)
+    return [`${ro(mine)} ${obj(taken)} 잡으면 ${mine}도 함께 피해요.`];
+  if (aimers.every((from) => from === move.to))
+    return [`그 ${obj(taken)} 잡으면 ${mine}도 안전해요.`];
+  return inCheck(applyMove(board, move), "h")
+    ? [
+        `${obj(taken)} 잡으면 장군이라, 한이 장군을 푸는 사이 내 ${obj(mine)} 피할 수 있어요.`,
+      ]
+    : [];
+}
+
+/** 정답·함정보다 큰 기물을 다시 잡히지 않고 잡을 수 있지만, 그사이 그만큼 잃는 수 */
+function biggerBait(
+  board: Board,
+  move: Move,
+  trap: Move,
+): { to: number; lost: number } | null {
+  const least = Math.max(valueAt(board, move.to), valueAt(board, trap.to));
+  for (const { from, to } of legalMoves(board, "c")) {
+    if (board[to] === "" || valueAt(board, to) <= least) continue;
+    const after = applyMove(board, { from, to });
+    const hit = biggestHit(after);
+    if (hit && hit.move.to !== to && hit.gain >= valueAt(board, to))
+      return { to, lost: hit.move.to };
+  }
+  return null;
 }
 
 /** 한이 바로 다음 수에 잡아 가장 많이 얻는 수와 그 값. 초가 되잡을 수 있으면 잡은 기물의 값을 뺀다 */

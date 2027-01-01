@@ -9,18 +9,22 @@ import {
   legalMoves,
   type Move,
   PIECE_VALUE,
+  pointName,
   pseudoTargets,
 } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
 import { guessMissesEnough } from "@/tutorial/option-shortcuts";
 
+import { pieceAt, pieceName } from "./piece-words";
 import {
   JANGGI_PUZZLE_SETS,
   type JanggiPuzzle,
   type TradeWay,
 } from "./puzzles";
 import { biggestHit, explainTrade, parseMove, puzzleState } from "./study";
+import READ_REPLIES from "./trade-reply-checked.json";
+import { losesMoreThan, replyKeys } from "./trade-reply-suite";
 
 type Trade = Extract<JanggiPuzzle, { kind: "trade" }>;
 
@@ -137,15 +141,108 @@ describe("잡을까 말까의 갈래", () => {
     expect(biggestHit(board)).toEqual({ move: parseMove("41-71"), gain: 2 });
   });
 
-  it("함정이 다시 잡히지 않으면 해설은 그사이 무엇이 내 무엇을 잡는지 이름으로 말한다", () => {
-    const lines = problems
-      .filter((q) => !q.trap.back)
-      .map((q) => explainTrade(q.board, q.answer.move, q.trap.move)[1]);
-    expect(lines.length).toBeGreaterThan(0);
-    for (const line of lines)
-      expect(line).toMatch(
-        /잡으면 한의 [차포마상사병궁][이가] 내 [차포마상사졸]\(\d\d\)[을를] 잡아요\(\d+점\)\.$/,
+  it("갈래의 차례를 외워서는 맞히지 못한다: 둘·셋·넷마다 되풀이된다고 보고 자리마다 가장 잘 맞는 갈래를 골라도 3분의 2를 넘지 않는다", () => {
+    const ways = TRADES.map((p) => p.way);
+    for (const period of [2, 3, 4]) {
+      let hits = 0;
+      for (let at = 0; at < period; at++) {
+        const here = ways.filter((_, i) => i % period === at);
+        hits += Math.max(
+          ...here.map((way) => here.filter((w) => w === way).length),
+        );
+      }
+      expect(guessMissesEnough(hits, ways.length), `${period}마다`).toBe(true);
+    }
+  });
+});
+
+/** 함정을 잡으면 그사이 내 다른 기물을 잃는 문제. 그 기물 자리와 그것을 잡는 한의 수 */
+const meanwhile = problems
+  .filter((q) => !q.trap.back)
+  .map((q) => {
+    const hit = biggestHit(applyMove(q.board, q.trap.move))?.move;
+    if (!hit) throw new Error(`${q.p.id}: 그사이 잃는 기물이 없다`);
+    return { ...q, hit };
+  });
+
+describe("그사이 잃는 기물의 해설", () => {
+  it("두기 전부터 그 기물을 노리던 한의 기물을 모두 말하고, 잃는 점수와 정답이 괜찮은 까닭을 말한다", () => {
+    expect(meanwhile.length).toBeGreaterThan(0);
+    for (const { p, board, answer, trap, hit } of meanwhile) {
+      const [, lost, safe] = explainTrade(board, answer.move, trap.move);
+      const aimers = legalMoves(board, "h")
+        .filter((m) => m.to === hit.to)
+        .map((m) => pieceName(board[m.from] as string));
+      expect(aimers.length, p.id).toBeGreaterThan(0);
+      const first = lost?.split(" 처음부터 내 ")[0] ?? "";
+      for (const name of aimers) expect(first, p.id).toContain(name);
+      expect(lost, p.id).toContain(pieceAt(board, hit.to));
+      expect(lost, p.id).toContain(`(${valueAt(board, hit.to)}점)`);
+      expect(safe, p.id).toMatch(
+        /도 함께 피해요\.$|도 안전해요\.$|피할 수 있어요\.$/,
       );
+    }
+  });
+
+  it("해설이 말한 한의 수가 함정 뒤 한의 가장 좋은 받기인지 다섯 걸음 읽어 본 판 그대로다", () => {
+    expect(
+      READ_REPLIES,
+      "판이나 읽는 방법이 바뀌었다. bench trade-reply.strength.ts를 UPDATE=1로 돌려 다시 읽는다",
+    ).toEqual(replyKeys());
+  });
+
+  it("정답을 두면 한은 그 기물을 바로 잡지 못하고, 한이 어떻게 받아도 초는 그 기물을 지키거나 피할 수 있다", () => {
+    /** 한이 `at`을 잡아 얻는가. 초가 되잡으면 잡은 기물의 값을 뺀다 */
+    const hangs = (board: Board, at: number) =>
+      legalMoves(board, "h").some(
+        (m) =>
+          m.to === at &&
+          valueAt(board, at) >
+            (legalMoves(applyMove(board, m), "c").some((b) => b.to === at)
+              ? valueAt(board, m.from)
+              : 0),
+      );
+    for (const { p, board, answer, hit } of meanwhile) {
+      const after = applyMove(board, answer.move);
+      const at = answer.move.from === hit.to ? answer.move.to : hit.to;
+      const replies = legalMoves(after, "h");
+      expect(
+        replies.filter((m) => m.to === at),
+        p.id,
+      ).toEqual([]);
+      for (const reply of replies) {
+        const next = applyMove(after, reply);
+        const saved =
+          !hangs(next, at) ||
+          legalMoves(next, "c").some(
+            (m) => !hangs(applyMove(next, m), m.from === at ? m.to : at),
+          );
+        expect(
+          saved,
+          `${p.id}: ${pointName(reply.from)}-${pointName(reply.to)}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("정답과 함정보다 큰 기물이 미끼로 있으면 그것을 잡아도 이득이 없다고 말하고, 다섯 걸음을 읽어도 그렇다", () => {
+    const said = problems.flatMap(({ p, board, captures, answer, trap }) => {
+      const line = explainTrade(board, answer.move, trap.move).find((text) =>
+        text.endsWith("잃어 이득이 없어요."),
+      );
+      if (!line) return [];
+      const baits = captures.filter((c) =>
+        line.startsWith(
+          `${pointName(c.move.to)}의 ${pieceName(board[c.move.to] as string)}`,
+        ),
+      );
+      expect(baits.length, p.id).toBeGreaterThan(0);
+      // 점수는 반 점 단위라, 얻지 못한다는 것은 -0.5점보다 많이 잃는다는 것이다
+      for (const { move } of baits)
+        expect(losesMoreThan(board, move, -0.5), p.id).toBe(true);
+      return [p.id];
+    });
+    expect(said).toEqual(["trade-29"]);
   });
 });
 
@@ -161,6 +258,8 @@ const TRICKS: Record<string, (c: Capture) => number> = {
   "내 가장 비싼 기물로 잡는다": (c) => c.mine,
   "잡는 값에서 내 기물 값을 뺀다": (c) => c.taken - c.mine,
   "다시 잡힐 때만 내 기물 값을 뺀다": (c) => c.taken - (c.back ? c.mine : 0),
+  "차를 잡을 수 있으면 차, 없으면 마를 잡는다": (c) =>
+    c.target === "R" ? 2 : c.target === "N" ? 1 : 0,
   ...Object.fromEntries(
     (["R", "C", "N", "E", "A", "P"] as const).flatMap((kind) => [
       [`${kind}로 잡는다`, (c: Capture) => (c.by === kind ? 1 : 0)],
