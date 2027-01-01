@@ -14,6 +14,13 @@ import {
   usePuzzleRun,
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
+import {
+  captureMidHint,
+  captureMidHintText,
+  capturePrompt,
+  captureWrong,
+  captureWrongText,
+} from "../capture-words";
 import { endgameWrong, labelsLeft } from "../endgame-wrong";
 import { useBadukStudyProgress } from "../progress";
 import {
@@ -37,63 +44,56 @@ import {
   type RaceWrong,
   solutionOf,
   targetOf,
+  targetsOf,
 } from "../study";
 import { explainSolved } from "../study-explain";
 import { BadukBoard } from "./BadukBoard";
 
-/** 잡기 문제 모양마다 보이는 글. `follow`는 둘째 수부터의 안내(없으면 "계속 몰아 따내세요.") */
-const CAPTURE_TEXT: Record<
-  CaptureTheme,
-  { prompt: string; hint: string; follow?: string }
-> = {
+/** 잡기 문제 모양마다 보이는 글(물음은 `capture-words.ts`). `follow`는 둘째 수부터의 안내(없으면 "계속 몰아 따내세요.") */
+const CAPTURE_TEXT: Record<CaptureTheme, { hint: string; follow?: string }> = {
   atari: {
-    prompt: "△ 백 돌을 따내세요.",
     hint: "단수를 어느 쪽에서 치느냐가 중요해요. 백이 넓은 쪽으로 못 나오게 막아요.",
   },
   ladder: {
-    prompt: "축으로 △ 백 돌을 잡으세요.",
-    hint: "계속 단수를 치며 몰아요. 백이 뻗을 때마다 활로가 하나뿐이어야 해요.",
+    hint: "계속 단수를 치며 몰아요. 백이 뻗을 때마다 활로가 둘을 넘지 않아야 해요.",
   },
   net: {
-    prompt: "장문으로 △ 백 돌을 잡으세요.",
-    hint: "바로 단수 치면 달아나요. 한 칸 떨어져 길을 막아 봐요.",
+    hint: "바로 단수를 치면 백이 뻗어 활로가 늘어요. 한 칸 떨어져 길을 막아 봐요.",
   },
   snapback: {
-    prompt: "한 점을 내주고 △ 백 돌을 되따내세요.",
     hint: "백 무리에 붙은 빈 자리에 일부러 들어가 봐요. 따이더라도 다시 두면 더 많이 따내요.",
     follow: "같은 자리에 다시 두어 되따내세요.",
   },
   ko: {
-    prompt: "패를 따내며 △ 백 돌을 잡으세요.",
     hint: "백 돌 하나를 따내면서 △ 백 돌을 단수로 만드는 자리를 찾아요.",
     follow: "백은 되따내지 못했어요. 이제 따내세요.",
   },
   "long-ladder": {
-    prompt: "축으로 △ 백 돌을 판 끝까지 몰아 잡으세요.",
     hint: "단수를 치면 백은 남은 활로로 뻗어요. 그 자리의 위·아래·왼쪽·오른쪽에 흑 돌이 있어야 뻗어도 활로가 둘뿐이라 다시 단수를 칠 수 있어요.",
   },
   "blocked-net": {
-    prompt: "□ 축머리가 두 쪽에 있어요. 장문으로 △ 백 돌을 잡으세요.",
     hint: "두 쪽 단수 모두 축머리에 막혀요. 바로 단수 치지 않고 한 칸 떨어져 백이 나올 길을 막아 봐요.",
   },
   breaker: {
-    prompt: "□ 축머리를 피해 축으로 △ 백 돌을 잡으세요.",
     hint: "단수와 뻗기를 번갈아 둔다고 생각하며 두 쪽 길을 따라가 봐요. 길 위나 바로 옆에 □ 돌이 나오는 쪽은 안 돼요.",
   },
   "throw-in": {
-    prompt: "한 점을 내주고 △ 백 돌을 잡으세요.",
     hint: "바로 단수를 치면 백이 이어 나가요. 백이 이어 나갈 자리에 먼저 한 점을 넣어 봐요.",
   },
   "double-atari": {
-    prompt: "양단수로 △ 백 돌 가운데 하나를 따내세요.",
     hint: "△ 두 무리의 활로를 하나씩 세어 봐요. 두 무리 모두에 붙은 빈 자리에 두면 둘 다 단수가 돼요.",
     follow: "백이 한쪽을 살렸어요. 남은 쪽을 따내세요.",
   },
   "connect-die": {
-    prompt: "촉촉수로 △ 백 돌을 잡으세요.",
     hint: "△ 백 돌의 활로 둘 가운데 한쪽에서 단수를 쳐요. 백이 남은 활로에 두어 이어도, 이어진 무리의 활로가 하나뿐인 쪽을 골라요.",
     follow: "백이 받았어요. 이제 따내세요.",
   },
+};
+
+/** 팻감 쓰기에서 백이 받은 뒤(둘째 수)에 틀렸을 때의 글 */
+const KO_RETAKE_MISS = {
+  wrong: "그 수로는 패를 되따내지 못해요.",
+  hint: "팻감을 쓰기 전에 × 표시가 있던 자리에 이제 둘 수 있어요. 그곳에 두면 패를 되따내요.",
 };
 
 /** 패로 버티기 글. `follow`는 백이 받은 뒤 */
@@ -257,6 +257,8 @@ function BadukPuzzleRun({
   const [placed, setPlaced] = useState(0);
   // 수상전 응용: 마지막 틀린 수의 까닭(화면 글을 고른다)
   const [raceWrong, setRaceWrong] = useState<RaceWrong>("lose");
+  // 따내기: 마지막 틀린 수의 글
+  const [captureMiss, setCaptureMiss] = useState({ text: "", hint: "" });
   // 유가무가·큰 눈: 판단 고르기를 맞혔나
   const [judgedOk, setJudgedOk] = useState(false);
   const eyes =
@@ -268,6 +270,24 @@ function BadukPuzzleRun({
     initial: () => puzzleState(puzzle),
     sounds: { move: "stone", capture: "badukCapture" },
     judge: (state, move, at) => {
+      if (puzzle.kind === "capture") {
+        const verdict = judgeMove(puzzle, state, move, at);
+        if (verdict === "wrong")
+          setCaptureMiss({
+            text: captureWrongText(
+              captureWrong(puzzle, state, move, at),
+              puzzle.within - at,
+            ),
+            hint:
+              at === 0
+                ? CAPTURE_TEXT[puzzle.theme].hint
+                : captureMidHintText(
+                    captureMidHint(puzzle, state),
+                    targetsOf(puzzle).length > 1,
+                  ),
+          });
+        return verdict;
+      }
       if (puzzle.kind !== "race" || !isPlayOutRace(puzzle))
         return judgeMove(puzzle, state, move, at);
       const judged = puzzle.eyes
@@ -319,6 +339,7 @@ function BadukPuzzleRun({
   };
   const capture = puzzle.kind === "capture" ? CAPTURE_TEXT[puzzle.theme] : null;
   const ko = puzzle.kind === "kofight" ? KO_FIGHT_TEXT[puzzle.mode] : null;
+  const koMiss = ko && run.step > 0 ? KO_RETAKE_MISS : ko;
   const endgame = puzzle.kind === "endgame" ? ENDGAME_TEXT[puzzle.mode] : null;
   const wrongSpot =
     puzzle.kind === "endgame" && status === "wrong"
@@ -342,10 +363,10 @@ function BadukPuzzleRun({
     ? run.step === 0
       ? turnText.prompt
       : turnText.follow
-    : capture
+    : puzzle.kind === "capture"
       ? run.step === 0
-        ? capture.prompt
-        : (capture.follow ?? "계속 몰아 따내세요.")
+        ? capturePrompt(puzzle)
+        : (capture?.follow ?? "계속 몰아 따내세요.")
       : race
         ? run.step > 0 && "follow" in race
           ? race.follow
@@ -465,10 +486,10 @@ function BadukPuzzleRun({
       wrongText={
         endgame
           ? (wrongSpot?.text ?? endgame.wrong)
-          : ko
-            ? ko.wrong
+          : koMiss
+            ? koMiss.wrong
             : capture
-              ? "그 수로는 못 따내요."
+              ? captureMiss.text
               : race
                 ? "wrong" in race
                   ? race.wrong
@@ -480,10 +501,10 @@ function BadukPuzzleRun({
       wrongHint={
         endgame
           ? (wrongSpot?.hint ?? endgame.hint)
-          : ko
-            ? ko.hint
+          : koMiss
+            ? koMiss.hint
             : capture
-              ? capture.hint
+              ? captureMiss.hint
               : race
                 ? race.hint
                 : shape

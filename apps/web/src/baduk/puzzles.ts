@@ -319,14 +319,9 @@ const NETS: readonly RawCapture[] = [
     solution: "F7",
     within: 3,
   },
+  // 수가 적은 문제부터. 앞 문제와 △ 돌에서 본 정답 방향이 같은 곳이 늘지 않게 놓고, 모양이 다른 9번을 끝에 둔다
   {
-    black: ["J4", "J3", "G2", "H2"],
-    white: ["H3", "E1"],
-    target: "H3",
-    solution: "G4",
-    within: 3,
-  },
-  {
+    no: 4,
     black: ["A4", "A3", "B2", "C2"],
     white: ["B3"],
     target: "B3",
@@ -334,13 +329,15 @@ const NETS: readonly RawCapture[] = [
     within: 3,
   },
   {
-    black: ["D9", "E9", "E8", "E7"],
-    white: ["D8", "E5"],
-    target: "D8",
-    solution: "C7",
-    within: 4,
+    no: 3,
+    black: ["J4", "J3", "G2", "H2"],
+    white: ["H3", "E1"],
+    target: "H3",
+    solution: "G4",
+    within: 3,
   },
   {
+    no: 6,
     black: ["C3", "C2", "C1", "D1"],
     white: ["D2"],
     target: "D2",
@@ -348,19 +345,28 @@ const NETS: readonly RawCapture[] = [
     within: 4,
   },
   {
-    // 2027-01-02 바꿈: 예전 판은 정답 뒤에 백이 떨어진 두 돌을 이으면 잡히지 않았다
+    no: 5,
+    black: ["D9", "E9", "E8", "E7"],
+    white: ["D8", "E5"],
+    target: "D8",
+    solution: "C7",
+    within: 4,
+  },
+  {
+    no: 8,
+    black: ["D3", "D2", "D1", "E1"],
+    white: ["A6", "E2"],
+    target: "E2",
+    solution: "F3",
+    within: 4,
+  },
+  {
+    // 2027-01-02 바꿈: 예전 판은 정답 뒤에 백이 떨어진 두 돌을 이으면 잡는 길을 찾지 못했다
     no: 9,
     black: ["G8", "H8", "F7", "J7", "J5"],
     white: ["G7", "H7", "H5"],
     target: "G7",
     solution: "G5",
-    within: 4,
-  },
-  {
-    black: ["D3", "D2", "D1", "E1"],
-    white: ["A6", "E2"],
-    target: "E2",
-    solution: "F3",
     within: 4,
   },
 ];

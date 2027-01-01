@@ -16,7 +16,8 @@ import {
  * 바둑 문제(수 배우기, docs/23)를 풀고 검증하는 도우미. 작은 장면에서 "정답이 하나뿐인지"를 엔진으로 본다.
  *
  * 1. 잡기(따내기·축·장문): 노리는 돌 무리를 `n`수 안에 따낼 수 있나.
- *    받는 쪽 후보는 그 무리 활로로 뻗기, 무리에 붙은 상대 돌 따내기·단수 치기, 쉬기로 좁힌다(돌 주위 싸움만 본다).
+ *    받는 쪽 후보는 그 무리 활로로 뻗기, 활로 옆에 미리 두기, 무리에 붙은 상대 돌 따내기·단수 치기, 쉬기로
+ *    좁힌다(돌 주위 싸움만 본다. 정확한 자리는 `defenseCandidates`).
  *    공격하는 쪽은 첫 수는 판 전체를, 그다음은 무리 활로와 그 둘레만 본다.
  * 2. 사활(두 눈 만들기·눈 빼앗기): 둘러싸인 무리가 정해진 빈 자리 안에서만 두어 "두 눈으로 산 모양"이 되나.
  *    산 모양은 벤슨(Benson) 방법으로 가린다: 상대가 몇 수를 두어도 잡히지 않는 무리(쉬어도 사는 무리).
@@ -262,8 +263,8 @@ function anyCaptured(board: Board, attacker: Stone, target: CaptureTarget) {
 }
 
 /**
- * 받는 쪽 후보: 활로로 뻗기, 붙은 상대 무리 따내기·단수 치기, 그리고 활로에 닿은 다른 자기 무리를 늘리기.
- * 마지막 것은 떨어진 자기 돌끼리 미리 이어, 노리는 무리가 그쪽으로 뻗어 나갈 길을 만드는 수다
+ * 받는 쪽 후보: 활로로 뻗기, 활로 옆 빈자리에 두기, 붙은 상대 무리 따내기·단수 치기, 그리고 활로에 닿은 다른 자기 무리를
+ * 늘리기. 활로 옆과 마지막 것은 노리는 무리가 뻗어 나갈 길을 미리 만드는 수다
  */
 function defenseCandidates(board: Board, target: CaptureTarget): number[] {
   const size = sizeOf(board);
@@ -273,7 +274,8 @@ function defenseCandidates(board: Board, target: CaptureTarget): number[] {
     for (const l of liberties) set.add(l);
     for (const l of liberties)
       for (const n of neighbors(l, size))
-        if (board[n] === board[t] && !stones.includes(n))
+        if (board[n] === 0) set.add(n);
+        else if (board[n] === board[t] && !stones.includes(n))
           for (const m of groupOf(board, n).liberties) set.add(m);
     for (const e of adjacentEnemies(board, t))
       if (e.liberties.length <= 2) for (const l of e.liberties) set.add(l);
@@ -484,7 +486,7 @@ function safeStones(board: Board, target: CaptureTarget): number {
 /**
  * 축 읽기(긴 축·축머리 문제): `attacker`가 `at`에 두어 단수를 치고, 그 뒤로도 **단수만** 쳐서 노리는 무리를 따내면
  * 공격하는 쪽이 둘 수(이 수 포함, 받는 쪽이 가장 오래 버틸 때). 축으로 못 잡으면 null.
- * 받는 쪽은 `defenseCandidates`(활로로 뻗기, 붙은 공격 돌 따내기·단수 치기)와 쉬기를 모두 둬 본다.
+ * 받는 쪽은 `defenseCandidates`의 자리(활로, 활로 옆, 붙은 공격 돌의 활로)와 쉬기를 모두 둬 본다.
  * 공격하는 쪽을 단수로만 좁혔으니, 수가 나오면 정말 잡히고(받는 쪽은 어떻게 해도 못 빠져나간다),
  * null이면 "축으로는" 안 잡힌다(장문 같은 다른 길은 `captureMoves`로 따로 본다).
  * 공격 후보가 늘 둘 이하라 판 끝까지 가는 긴 축도 금방 읽는다. 같은 판 모양 금지를 지킨다
