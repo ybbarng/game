@@ -1,6 +1,7 @@
 // @vitest-environment node
 /*
- * 수상전·따내기 문제의 답이 정한 자리 밖까지 넣어도 하나인지 본다(docs/25 7절 「정한 자리 밖의 단수」). 사활은 life-outside.test.ts.
+ * 수상전·축 문제의 답이 정한 자리 밖까지 넣어도 하나인지 본다(docs/25 7절 「정한 자리 밖의 단수」). 사활은 life-outside.test.ts,
+ * 나머지 따내기는 capture-midgame.test.ts.
  * 오래 걸리는 수상전은 race-outside.strength.ts가 같은 방법으로 읽는다. 판을 바꾸면 번호도 바뀌어(issued-puzzles.test.ts)
  * 아래 목록 시험이 실패하니, 그때 bench를 다시 돌리고 번호를 적는다
  */
@@ -10,7 +11,6 @@ import { describe, expect, it } from "vitest";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import {
   type Capture,
-  capturesWithin,
   laddersFrom,
   type Race,
   raceOutside,
@@ -71,17 +71,7 @@ describe("끝까지 두는 수상전의 도중 판", () => {
   });
 });
 
-describe("따내기의 밖의 단수", () => {
-  it.each(captures.filter((p) => !isLadder(p)).map((p) => [p.id, p]))(
-    "%s: 둘레 약한 돌의 활로까지 읽어도 정한 수 안에 따내는 첫 수는 정답뿐이다",
-    (_id, p) => {
-      const found = legalPoints(puzzleState(p)).filter((first) =>
-        capturesWithin(p, first, p.within),
-      );
-      expect(named(found)).toEqual(named([solutionOf(p)]));
-    },
-  );
-
+describe("축의 첫 수", () => {
   it.each(captures.filter(isLadder).map((p) => [p.id, p]))(
     "%s: 단수만 이어 잡는 첫 수는 정답뿐이다",
     (_id, p) => {

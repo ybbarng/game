@@ -348,10 +348,12 @@ const NETS: readonly RawCapture[] = [
     within: 4,
   },
   {
-    black: ["G8", "H7"],
-    white: ["H8", "J7", "J5"],
-    target: "H8",
-    solution: "H6",
+    // 2027-01-02 바꿈: 예전 판은 정답 뒤에 백이 떨어진 두 돌을 이으면 잡히지 않았다
+    no: 9,
+    black: ["G8", "H8", "F7", "J7", "J5"],
+    white: ["G7", "H7", "H5"],
+    target: "G7",
+    solution: "G5",
     within: 4,
   },
   {

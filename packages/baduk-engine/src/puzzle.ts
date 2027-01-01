@@ -261,11 +261,20 @@ function anyCaptured(board: Board, attacker: Stone, target: CaptureTarget) {
   return targetList(target).some((t) => board[t] !== other(attacker));
 }
 
-/** 받는 쪽 후보: 활로로 뻗기, 붙은 상대 무리 따내기·단수 치기 */
+/**
+ * 받는 쪽 후보: 활로로 뻗기, 붙은 상대 무리 따내기·단수 치기, 그리고 활로에 닿은 다른 자기 무리를 늘리기.
+ * 마지막 것은 떨어진 자기 돌끼리 미리 이어, 노리는 무리가 그쪽으로 뻗어 나갈 길을 만드는 수다
+ */
 function defenseCandidates(board: Board, target: CaptureTarget): number[] {
+  const size = sizeOf(board);
   const set = new Set<number>();
   for (const t of targetList(target)) {
-    for (const l of groupOf(board, t).liberties) set.add(l);
+    const { stones, liberties } = groupOf(board, t);
+    for (const l of liberties) set.add(l);
+    for (const l of liberties)
+      for (const n of neighbors(l, size))
+        if (board[n] === board[t] && !stones.includes(n))
+          for (const m of groupOf(board, n).liberties) set.add(m);
     for (const e of adjacentEnemies(board, t))
       if (e.liberties.length <= 2) for (const l of e.liberties) set.add(l);
   }
