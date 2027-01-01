@@ -1,7 +1,7 @@
 /** 새로고침하고 돌아온 방장이 판을 새로 섞으면 누구 탓으로도 돌리지 않고 멈춘다 */
 import { describe, expect, it } from "vitest";
 
-import type { FairWire } from "./device";
+import type { FairDevice, FairWire } from "./device";
 import { network } from "./device-fixture";
 import {
   type Chain,
@@ -61,6 +61,59 @@ describe("돌아온 방장이 판을 새로 섞으면", () => {
       [0, UNDONE_DIFFERS, null],
     ]);
   });
+
+  /** 방장이 섞는 도중에 `time` 돌아와 이어 섞는다. 기기마다 처음 찾은 것 */
+  async function shufflesOn(time: "처음" | "두 번째", ids: readonly number[]) {
+    const link = { now: "h1" };
+    const said: [FairWire, number][] = [];
+    const found: Found[] = [];
+    const { devices, reload, settle } = network([...ids], {
+      hostLink: () => link.now,
+      rewrite: (message, from) => {
+        said.push([message, from]);
+        return message;
+      },
+    });
+    const start = (d: FairDevice) => {
+      d.on("problem", (_deal, reason, culprit) =>
+        found.push([d.id, reason, culprit]),
+      );
+      d.start(1, [...ids], DECK);
+    };
+    // 방장이 첫 차례만 마쳤을 때 남긴 것을 적어 둔다.
+    const host = time === "처음" ? (devices[0] as FairDevice) : reload(0, {});
+    let tab: Record<number, PartySnapshot> = {};
+    host.on("persist", () => {
+      const now = host.snapshotAll();
+      if (now[1]?.sent?.join() === "0:shuffle:0")
+        tab = JSON.parse(JSON.stringify(now));
+    });
+    for (const d of devices) start(d);
+    await settle();
+    expect(found).toEqual([]);
+
+    link.now = "h2";
+    const again = said.filter(([, from]) => from !== 0);
+    const back = reload(0, tab);
+    start(back);
+    for (const [message, from] of again) back.receive(message, from);
+    await settle();
+    return firstFound(found, ids);
+  }
+
+  it.each([
+    ["처음", [0, 1]],
+    ["처음", [0, 1, 2]],
+    ["두 번째", [0, 1]],
+    ["두 번째", [0, 1, 2]],
+  ] as const)(
+    "방장이 %s 새로고침한 판에서도 정직한 참가자를 짚지 않는다(기기 %j)",
+    async (time, ids) => {
+      expect(await shufflesOn(time, ids)).toEqual(
+        ids.map((id) => [id, UNDONE_DIFFERS, null]),
+      );
+    },
+  );
 
   it("방장의 앞 덱을 듣지 못한 참가자도, 다른 참가자가 그 덱을 이어 한 것을 보면 이름 없이 멈춘다", async () => {
     const link = { now: "h1" };

@@ -1650,7 +1650,9 @@ export class FairDevice {
       const remade = ctx.remade.has(before);
       const device = ctx.devices[Number(key.split(":")[2])] as number;
       if ((await this.chainPrint(ctx, before, round)) === print) {
-        if (remade) this.caughtUp.add(device);
+        // 이어받은 내 차례가 같은 것은, 이번에 새로 계산할 차례까지 따라왔다는 뜻이 아니다.
+        const kept = this.restored.get(ctx.id)?.remade?.includes(before);
+        if (remade && !kept) this.caughtUp.add(device);
       } else if (remade && !this.caughtUp.has(device)) this.stopUndone(ctx);
       else this.reportSplit(ctx);
     }
