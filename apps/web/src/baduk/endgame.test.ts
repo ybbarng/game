@@ -148,10 +148,7 @@ const lookHits = (
 
 /** 이름 붙은 예외: 문제의 3분의 2 넘게 맞히는 요령과 맞히는 수. 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일) */
 const BIGGER_LOOKS: Record<string, number> = {};
-const SENTE_LOOKS: Record<string, number> = {
-  "가장자리에서 먼 곳": 7.5,
-  "맨 끝 줄이 아닌 곳": 7,
-};
+const SENTE_LOOKS: Record<string, number> = {};
 
 describe.each([
   ["큰 끝내기부터", bigger, BIGGER_LOOKS],
