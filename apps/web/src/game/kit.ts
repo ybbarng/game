@@ -368,6 +368,10 @@ export interface VerifyContext {
    * `partial`이어도 이 자리 밖의 기록 속 청구 묶음은 받은 발표와 같아야 한다
    */
   gaps?: readonly number[];
+  /** 돌아온 방장에게 없을 수 있는 발표들(`claimsResolved` 안의 위치, `to` 앞까지) */
+  forgotten?: readonly { from: number; to: number; reached(): boolean }[];
+  /** `forgotten` 안의 발표가 기록에 없었다 */
+  onForgotten?: () => void;
   /** 기록이 끝까지다(게임 끝 검증). 아니면(판마다 검증) 뒤따를 기록이 있어 앞부분만 본다 */
   complete?: boolean;
 }
