@@ -765,7 +765,7 @@ test(
     await play(blocked === "E9" ? "J9" : "E9");
     await expect(page.getByRole("status")).toHaveText("다섯!");
     await expect(
-      page.getByText(/두 곳이 되어 한 번에 다 막을 수 없어요/),
+      page.getByText(/두 곳 생겨 한 번에 다 막을 수 없어요/),
     ).toBeVisible();
     await page.screenshot({
       path: info.outputPath("omok-study-open-four.png"),

@@ -68,14 +68,24 @@ export function attackWrongText(
   step: number,
 ): string {
   if (kind === "noFive") return "그 자리에 두어도 다섯이 되지 않아요.";
-  if (kind === "late") return "그 수로도 이길 수 있지만 더 늦어요.";
   const left = puzzle.moves - step;
-  const times = `${step > 0 ? "남은 " : ""}${countWord(left)} 번 안에`;
-  // 넷으로만 모는 문제는 열린 셋으로 같은 횟수에 이기는 수가 있어(fours4-2), 넷으로 모는 길만 말한다
-  return left >= 3 && !puzzle.threes && !puzzle.race
-    ? `그 수는 넷으로 몰아 ${times} 이기는 수가 아니에요.`
-    : `그 수로는 ${times} 이기지 못해요.`;
+  // 먼저 이기기의 물음에는 횟수가 없다
+  if (puzzle.race && step === 0)
+    return `흑이 ${countWord(left)} 번 안에 이기는 길이 있어요.`;
+  const times = `${step > 0 ? "남은 " : ""}${countWord(left)} 번`;
+  if (kind === "late") return `이길 수 있지만 ${times} 안에는 안 돼요.`;
+  // 네 번이 남으면 다른 수단으로 네 번 안에 이기는 수가 있다(fours4-2의 N8·L6·L4, threes-1의 L9). 물음이 말한 수단만 말한다.
+  // 세 번 이하이거나 백이면 그런 수가 없다(긴 점검이 모든 수로 본다)
+  return left >= 4 && !puzzle.asWhite
+    ? `그 수는 ${meansOf(puzzle)} 몰아 ${times} 안에 이기는 수가 아니에요.`
+    : `그 수로는 ${times} 안에 이기지 못해요.`;
 }
+
+/** 첫 수를 틀렸을 때의 도움말. 묶음의 도움말이면 null */
+export const attackFirstHint = (puzzle: Attack): string | null =>
+  puzzle.race
+    ? "넷으로 몰아 이기는 길을 찾아요. 넷을 두면 백은 그 넷부터 막아야 해요."
+    : null;
 
 /**
  * 둘째 수부터 틀렸을 때의 도움말 갈래: 다섯 자리가 있음, 이번에 막을 수 없는 넷을 만들어야 함(남은 두 번),

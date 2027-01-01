@@ -22,7 +22,35 @@ afterEach(() => {
   cues.length = 0;
 });
 
+const board = () => screen.getByRole("img", { name: "오목 판, 내 차례" });
+
+/** 왼쪽 위 구석(A15)에 둔다 */
+const placeAtCorner = () => {
+  for (let i = 0; i < 15; i++) {
+    fireEvent.keyDown(board(), { key: "ArrowLeft" });
+    fireEvent.keyDown(board(), { key: "ArrowUp" });
+  }
+  fireEvent.keyDown(board(), { key: "Enter" });
+};
+
 describe("오목 문제 화면", () => {
+  it("먼저 이기기의 첫 수를 틀리면 이기는 길이 있다고 하고, 묶음 대신 그 판의 도움말을 보인다", () => {
+    const race = OMOK_PUZZLE_SETS.find((s) => s.id === "good")?.puzzles.find(
+      (p) => p.kind === "attack",
+    );
+    if (!race) throw new Error("문제가 없다");
+    render(
+      <OmokPuzzleScreen
+        puzzleId={race.id}
+        onExit={() => {}}
+        onOpen={() => {}}
+      />,
+    );
+    placeAtCorner();
+    screen.getByText("흑이 세 번 안에 이기는 길이 있어요.");
+    screen.getByText(/^넷으로 몰아 이기는 길을 찾아요\./);
+  });
+
   it("돌을 두면 장기·체스 기물 소리가 아니라 돌 소리를 낸다", () => {
     const first = OMOK_PUZZLE_SETS[0]?.puzzles[0];
     if (!first) throw new Error("문제가 없다");
@@ -50,17 +78,9 @@ describe("오목 문제 화면", () => {
         onOpen={() => {}}
       />,
     );
-    const board = () => screen.getByRole("img", { name: "오목 판, 내 차례" });
-    const placeAtCorner = () => {
-      for (let i = 0; i < 15; i++) {
-        fireEvent.keyDown(board(), { key: "ArrowLeft" });
-        fireEvent.keyDown(board(), { key: "ArrowUp" });
-      }
-      fireEvent.keyDown(board(), { key: "Enter" });
-    };
     placeAtCorner();
     screen.getByText("그 수로는 두 번 안에 이기지 못해요.");
-    screen.getByText(/^다섯 자리가 두 곳 생기는 수를 찾아요\./);
+    screen.getByText(/^다섯이 되는 자리가 두 곳 생기는 수를 찾아요\./);
 
     fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
     fireEvent.click(screen.getByRole("button", { name: "힌트" }));

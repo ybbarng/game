@@ -18,6 +18,7 @@ import type { ReviewRun } from "@/components/study/review-run";
 import { subj } from "@/lib/josa";
 
 import {
+  attackFirstHint,
   attackMidHint,
   attackMidHintText,
   attackPrompt,
@@ -109,7 +110,7 @@ function OmokPuzzleRun({
           ),
           hint:
             at === 0
-              ? set.hint
+              ? (attackFirstHint(puzzle) ?? set.hint)
               : attackMidHintText(
                   puzzle,
                   attackMidHint(puzzle, state.board, at),

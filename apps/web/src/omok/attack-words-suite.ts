@@ -1,7 +1,7 @@
 /**
  * 공격 문제의 틀린 수 글과 둘째 수부터의 도움말이 판에서 참인지 보는 틀. 단위 시험(`attack-words.test.ts`)은 두 번
  * 이하로 남은 판을, 긴 점검(`attack-words.strength.ts`)은 닿는 판 모두를 본다.
- * 넷으로만 모는 세 번·네 번 문제에서 열린 셋으로 이기는 수가 있는지는 보지 않는다(글이 넷으로 모는 길만 말한다)
+ * 「몇 번 안에 이기지 못해요」라고 잘라 말한 수는 조용한 수와 상대의 모든 응수까지 읽는다(`forced-win-suite.ts`)
  */
 import {
   type Cell,
@@ -18,7 +18,13 @@ import {
   winningFirstMoves,
 } from "@game/omok-engine";
 
-import { type AttackMidHint, attackMidHint, attackWrong } from "./attack-words";
+import {
+  type AttackMidHint,
+  attackMidHint,
+  attackWrong,
+  attackWrongText,
+} from "./attack-words";
+import { forcedWinAfter } from "./forced-win-suite";
 import { OMOK_PUZZLE_SETS, type OmokPuzzle } from "./puzzles";
 import {
   firstWins,
@@ -87,11 +93,21 @@ export function checkReasons(
   const variant = variantOf(puzzle);
   const fives = fivePoints(board, me, variant);
   const later = left > 1 ? winningFirstMoves(board, me, variant, left + 1) : [];
-  // 「몇 번 안에 이기지 못해요」라고 잘라 말하는 판에서는 열린 셋으로도 못 이겨야 한다
-  const byThrees =
-    !puzzle.threes && (left === 2 || (puzzle.race && left === 3))
-      ? threatWinFirstMoves(board, me, variant, left)
-      : [];
+  /** 물음이 말한 수단(넷, 또는 넷과 열린 셋)으로 남은 횟수 안에 이기는 첫 수 */
+  const byMeans = puzzle.threes
+    ? threatWinFirstMoves(board, me, variant, left)
+    : winningFirstMoves(board, me, variant, left);
+  /** 글이 말하는 것마다, 이 수에서 참인가. 잘라 말하면 조용한 수와 상대의 모든 응수까지 읽는다 */
+  const claims: [RegExp, (at: number) => boolean][] = [
+    [/다섯이 되지 않아요/, (at) => left === 1 && !fives.includes(at)],
+    [/이길 수 있지만/, (at) => later.includes(at)],
+    [
+      /이기지 못해요|안에는 안 돼요/,
+      (at) => !forcedWinAfter(board, me, variant, at, left).wins,
+    ],
+    [/몰아 .* 이기는 수가 아니에요/, (at) => !byMeans.includes(at)],
+    [/이기는 길이 있어요/, () => right.every((at) => byMeans.includes(at))],
+  ];
   const wrong: string[] = [];
   const counts: Record<string, number> = {};
   let misses = legalMoves(board, me, variant).filter(
@@ -105,12 +121,15 @@ export function checkReasons(
   for (const at of misses) {
     const kind = attackWrong(puzzle, board, at, step);
     counts[kind] = (counts[kind] ?? 0) + 1;
-    const truth = {
-      noFive: left === 1 && !fives.includes(at),
-      late: later.includes(at),
-      notInTime: !later.includes(at) && !byThrees.includes(at),
-    }[kind];
-    if (!truth) wrong.push(`${step + 1}번째 수 ${pointName(at)} ${kind}`);
+    const text = attackWrongText(puzzle, kind, step);
+    const said = claims.filter(([words]) => words.test(text));
+    if (
+      said.length === 0 ||
+      said.some(([, holds]) => !holds(at)) ||
+      // 늦게라도 이기는 수를 못 이긴다고만 하지 않는다
+      (kind === "notInTime" && later.includes(at))
+    )
+      wrong.push(`${step + 1}번째 수 ${pointName(at)} ${text}`);
   }
   return { wrong, counts };
 }

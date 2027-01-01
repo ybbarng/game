@@ -2,10 +2,15 @@
  * 공격 문제의 틀린 수 글과 둘째 수부터의 도움말이 판에서 참인지(`attack-words-suite.ts`). 틀린 수의 까닭은 두 번
  * 이하로 남은 판에서, 넷이 되는 수와 넷이 되지 않는 수 하나만 본다. 모든 판의 모든 수는 `attack-words.strength.ts`가 본다
  */
-import { pointName } from "@game/omok-engine";
+import { fivePoints, fourMoves, pointName } from "@game/omok-engine";
 import { describe, expect, it } from "vitest";
 
-import { attackPrompt, attackWrong, attackWrongText } from "./attack-words";
+import {
+  attackFirstHint,
+  attackPrompt,
+  attackWrong,
+  attackWrongText,
+} from "./attack-words";
 import {
   ATTACKS,
   type Attack,
@@ -14,7 +19,7 @@ import {
   spotsOf,
 } from "./attack-words-suite";
 import { OMOK_PUZZLE_SETS } from "./puzzles";
-import { puzzleState } from "./study";
+import { puzzleState, solutionOf, variantOf } from "./study";
 
 const find = (id: string): Attack => {
   const puzzle = ATTACKS.find((p) => p.id === id);
@@ -62,17 +67,38 @@ describe("횟수를 말하는 글", () => {
   });
 
   it("더 늦게 이기는 첫 수에는 이길 수 있다고 한다", () => {
-    const race = find("good-8");
-    const { board } = puzzleState(race);
+    const fours = find("fours3-2");
+    const { board } = puzzleState(fours);
     const late = board.flatMap((stone, at) =>
-      stone === 0 && attackWrong(race, board, at, 0) === "late"
+      stone === 0 && attackWrong(fours, board, at, 0) === "late"
         ? [pointName(at)]
         : [],
     );
-    expect(late).toEqual(expect.arrayContaining(["L10", "M10"]));
-    expect(attackWrongText(race, "late", 0)).toBe(
-      "그 수로도 이길 수 있지만 더 늦어요.",
-    );
+    expect(late).toContain("G10");
+    expect([
+      attackWrongText(fours, "late", 0),
+      attackWrongText(fours, "late", 1),
+    ]).toEqual([
+      "이길 수 있지만 세 번 안에는 안 돼요.",
+      "이길 수 있지만 남은 두 번 안에는 안 돼요.",
+    ]);
+  });
+
+  it("먼저 이기기의 첫 수를 틀리면 이기는 길이 있다고 하고, 넷을 두면 백이 막아야 한다는 도움말이 판마다 참이다", () => {
+    const races = ATTACKS.filter((p) => p.race);
+    expect(races.length).toBeGreaterThan(0);
+    for (const p of races) {
+      expect([
+        attackWrongText(p, "late", 0),
+        attackWrongText(p, "notInTime", 0),
+      ]).toEqual(Array(2).fill("흑이 세 번 안에 이기는 길이 있어요."));
+      expect(attackFirstHint(p)).toContain("백은 그 넷부터 막아야 해요.");
+      const { board } = puzzleState(p);
+      const fours = fourMoves(board, 1, variantOf(p));
+      expect(fours, p.id).toContain(solutionOf(p));
+      // 백에게 다섯이 되는 자리가 없어, 흑이 넷을 두면 막지 않고 이기는 길이 없다
+      expect(fivePoints(board, 2, variantOf(p)), p.id).toEqual([]);
+    }
   });
 
   it("틀린 수의 글도 첫 수에는 정한 횟수를, 그다음은 남은 횟수를 말한다", () => {
@@ -80,12 +106,16 @@ describe("횟수를 말하는 글", () => {
       attackWrongText(find("fours4-2"), "notInTime", 0),
       attackWrongText(find("fours4-2"), "notInTime", 2),
       attackWrongText(find("threes-1"), "notInTime", 1),
-      attackWrongText(find("good-8"), "notInTime", 0),
+      attackWrongText(find("threes-1"), "notInTime", 0),
+      attackWrongText(find("fours3-1"), "notInTime", 0),
+      attackWrongText(find("forbidden-win-7"), "notInTime", 0),
     ]).toEqual([
       "그 수는 넷으로 몰아 네 번 안에 이기는 수가 아니에요.",
       "그 수로는 남은 두 번 안에 이기지 못해요.",
       "그 수로는 남은 세 번 안에 이기지 못해요.",
+      "그 수는 넷과 열린 셋으로 몰아 네 번 안에 이기는 수가 아니에요.",
       "그 수로는 세 번 안에 이기지 못해요.",
+      "그 수로는 네 번 안에 이기지 못해요.",
     ]);
   });
 });
