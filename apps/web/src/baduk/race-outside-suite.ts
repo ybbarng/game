@@ -114,29 +114,34 @@ export function raceOutside(
 }
 
 /**
- * 흑이 `first`부터 `moves`번 두는 동안, 백이 아래 자리 어디에 두어도 노리는 돌 가운데 하나를 따내나.
- * 흑은 노리는 돌의 활로와 그 옆, 둘레 약한 돌의 활로에 두고, 백은 노리는 돌과 둘레 약한 돌의 활로에 둔다.
- * 백이 떨어져 있는 자기 무리를 늘려 노리는 돌과 잇는 수는 보지 않는다(그래서 장문 7번의 J6을 놓친다)
+ * 흑이 `first`부터 `moves`번 두는 동안, 백이 어떻게 받아도 노리는 돌 가운데 하나를 따내나.
+ * 두 편 모두 돌에 닿은 모든 빈자리에 두고, 흑은 노리는 돌의 활로 옆에도 둔다. 백은 쉴 수도 있다.
+ * 백은 어느 돌에도 닿지 않은 자리에는 두지 않는다
  */
 export function capturesWithin(
   p: Capture,
   first: number,
   moves: number,
 ): boolean {
-  const { board } = puzzleState(p);
+  return captureReader(p)(puzzleState(p).board, first, moves);
+}
+
+/** `capturesWithin`을 도중의 판에서도 쓰게 한 것. 한 문제의 판들을 읽은 기억을 함께 쓴다 */
+export function captureReader(
+  p: Capture,
+): (board: Board, first: number, moves: number) => boolean {
   const targets = targetsOf(p);
   const spots = (b: Board, toPlay: Stone): number[] => {
     const out = new Set<number>();
-    for (const t of targets) {
-      const g = groupOf(b, t);
-      for (const l of g.liberties) {
+    for (const t of targets)
+      for (const l of groupOf(b, t).liberties) {
         out.add(l);
-        if (toPlay === 1 && g.liberties.length >= 2)
+        if (toPlay === 1)
           for (const n of neighbors(l, PUZZLE_SIZE)) if (!b[n]) out.add(n);
       }
-      const walls = around(g.stones).filter((n) => b[n] === 1);
-      weakLiberties(b, walls, 2, out);
-    }
+    for (let i = 0; i < b.length; i++)
+      if (b[i])
+        for (const n of neighbors(i, PUZZLE_SIZE)) if (!b[n]) out.add(n);
     return [...out];
   };
   const memo = new Map<string, Known>();
@@ -166,9 +171,11 @@ export function capturesWithin(
     memo.set(key, known);
     return result;
   };
-  const start = tryPlace(board, first, 1);
-  if (!start.ok) throw new Error(`${p.id}: 둘 수 없는 첫 수 ${first}`);
-  return wins(start.board, 2, 2 * (moves - 1), boardHash(board));
+  return (board, first, moves) => {
+    const start = tryPlace(board, first, 1);
+    if (!start.ok) throw new Error(`${p.id}: 둘 수 없는 첫 수 ${first}`);
+    return wins(start.board, 2, 2 * (moves - 1), boardHash(board));
+  };
 }
 
 /**

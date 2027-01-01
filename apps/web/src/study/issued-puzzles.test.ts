@@ -56,6 +56,7 @@ const RETIRED: readonly string[] = [
   "janggi pin-8",
   "janggi mate-behind-6",
   "baduk ladder-5",
+  "baduk net-7",
   "baduk live-1",
   "baduk live-2",
   "baduk live-3",
