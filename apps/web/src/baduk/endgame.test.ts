@@ -121,8 +121,8 @@ const LOOKS: Record<
   "단수인 돌이 걸린 곳": (b, at) => Number(takes(b, at, 1) || takes(b, at, 2)),
   "빈 점이 많은 곳": (b, _at, spot) => empties(b, spot),
   "빈 점이 적은 곳": (b, _at, spot) => -empties(b, spot),
-  "위쪽 곳": (_b, at) => -at,
-  "아래쪽 곳": (_b, at) => at,
+  "위쪽 곳": (_b, at) => -Math.floor(at / PUZZLE_SIZE),
+  "아래쪽 곳": (_b, at) => Math.floor(at / PUZZLE_SIZE),
   "가장자리에 가까운 곳": (_b, at) => -inward(at),
   "가장자리에서 먼 곳": (_b, at) => inward(at),
   "맨 끝 줄에 있는 곳": (_b, at) => Number(inward(at) === 0),
@@ -145,12 +145,7 @@ const lookHits = (
   }, 0);
 
 /** 이름 붙은 예외: 문제의 3분의 2 넘게 맞히는 요령과 맞히는 수. 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일) */
-const BIGGER_LOOKS: Record<string, number> = {
-  "백 돌을 따내는 곳": 4,
-  "단수인 돌이 걸린 곳": 4.5,
-  "위쪽 곳": 4,
-  "맨 끝 줄에 있는 곳": 3.5,
-};
+const BIGGER_LOOKS: Record<string, number> = {};
 const SENTE_LOOKS: Record<string, number> = {
   "가장자리에서 먼 곳": 7.5,
   "맨 끝 줄이 아닌 곳": 7,
