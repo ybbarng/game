@@ -104,26 +104,27 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
 
   it("큰 끝내기: 단수인 흑 돌을 잇는 곳이면 먼저 두는 편에 따라 살거나 따이는 흑 돌", () => {
     expect(linesOf("endgame-bigger-9")).toEqual([
-      "A(F9)에 흑이 두면 단수인 D9·E9 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요.",
-      "점수로 세어 봐요. 흑이 F9에 먼저 두면 흑 점수가 1점 늘어 흑이 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.",
-      "B(E3)는 3 + 1 = 4점짜리라 더 작아요.",
+      "A(F9)는 6점, B(E3)는 4점짜리예요.",
+      "A에 흑이 두면 단수인 D9·E9 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요.",
+      "흑이 F9에 먼저 두면 흑 점수가 1점 늘어 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어 흑이 5점 손해예요. 1 + 5 = 6점이고, B는 3 + 1 = 4점이에요.",
     ]);
   });
 
   it("큰 끝내기: 두어도 바로 따내지 못하는 곳이면 걸린 돌과, 어디에 이어도 따내는 수순", () => {
-    expect(linesOf("endgame-bigger-12")[0]).toBe(
-      "B(G4)에 흑이 먼저 두면 흑 F3·F2 두 점이 살아요. 남은 F4·G3에는 백과 흑이 하나씩 둬요. 백이 먼저 두면 그 두 점이 잡혀요. 그 뒤 흑이 F4에 두면 백이 G3에, 흑이 G3에 두면 백이 F4에 두어 따내요.",
+    expect(linesOf("endgame-bigger-12")[1]).toBe(
+      "B에 흑이 먼저 두면 흑 F3·F2 두 점이 살아요. 남은 F4·G3에는 백과 흑이 하나씩 둬요. 백이 먼저 두면 그 두 점이 잡혀요. 그 뒤 흑이 F4에 두면 백이 G3에, 흑이 G3에 두면 백이 F4에 두어 따내요.",
     );
-    expect(linesOf("endgame-bigger-13")[0]).toBe(
-      "B(D6)에 흑이 먼저 두면 백 C5·C4 두 점을 잡아요. 백이 C6에 두면 흑이 D5에, 백이 D5에 두면 흑이 C6에 두어 따내요. 백이 먼저 두면 그 두 점이 살고, 남은 C6·D5에는 흑과 백이 하나씩 둬요.",
+    expect(linesOf("endgame-bigger-13")[1]).toBe(
+      "B에 흑이 먼저 두면 백 C5·C4 두 점을 잡아요. 백이 C6에 두면 흑이 D5에, 백이 D5에 두면 흑이 C6에 두어 따내요. 백이 먼저 두면 그 두 점이 살고, 남은 C6·D5에는 흑과 백이 하나씩 둬요.",
     );
   });
 
   it("큰 끝내기: 걸린 돌 수가 같으면 주인이 바뀌는 자리 수를 견주고, 활로가 하나뿐인 돌은 이으면 몇 점을 따내는지 말한다", () => {
     expect(linesOf("endgame-bigger-14")).toEqual([
-      "B(H2)에 흑이 먼저 두면 흑 J2 한 점이 살고, 백이 먼저 두면 그 한 점이 잡혀요. 그 뒤 흑이 J1에 이으면 백이 G1에 두어 세 점을 따내요.",
-      "점수로 세어 봐요. 흑이 H2에 먼저 두면 흑 점수가 1점 늘어 흑이 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.",
-      "잡히거나 살아나는 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 B는 J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.",
+      "B(H2)는 6점, A(E7)는 4점짜리예요.",
+      "B에 흑이 먼저 두면 흑 J2 한 점이 살고, 백이 먼저 두면 그 한 점이 잡혀요. 그 뒤 흑이 J1에 이으면 백이 G1에 두어 세 점을 따내요.",
+      "흑이 H2에 먼저 두면 흑 점수가 1점 늘어 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어 흑이 5점 손해예요. 1 + 5 = 6점이에요.",
+      "잡히거나 살아나는 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 B는 J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이에요.",
     ]);
   });
 
@@ -158,7 +159,7 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
 
   it("큰 끝내기: 작은 곳에 빈 점이 여럿이면 흑의 이득이 나오는 자리를 부르고, 그 자리는 흑이 그곳에 둔 판에서 새로 흑 것이다", () => {
     expect(linesOf("endgame-bigger-13").at(-1)).toBe(
-      "A(D9)는 흑이 먼저 두면 D9·C9·D8 세 점이 흑 것이 되어 흑이 3점 이득이에요. 백이 먼저 두면 흑이 1점 손해예요. 3 + 1 = 4점짜리라 더 작아요.",
+      "A(D9)는 흑이 먼저 두면 D9·C9·D8 세 점이 흑 것이 되어 흑이 3점 이득이에요. 백이 먼저 두면 흑이 1점 손해예요. 3 + 1 = 4점이에요.",
     );
     const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
       (x) => x.id === "endgame-bigger-13",
@@ -203,7 +204,8 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
     for (const p of BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles)) {
       if (
         p.kind !== "endgame" ||
-        !/두어 (\S+ 점을 )?따내요/.test(linesFor(p)[0] ?? "")
+        p.mode !== "bigger" ||
+        !/두어 (\S+ 점을 )?따내요/.test(linesFor(p).join(" "))
       )
         continue;
       told.push(p.id);
@@ -253,8 +255,9 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
     for (const p of puzzles) {
       if (p.kind !== "endgame") throw new Error(p.id);
       const sizes = linesFor(p).flatMap((line) => {
-        const sum = line.match(/(\d+) \+ (\d+) = (\d+)점짜리/);
-        return sum ? [sum.slice(1).map(Number)] : [];
+        return [...line.matchAll(/(\d+) \+ (\d+) = (\d+)점이[에고]/g)].map(
+          (sum) => sum.slice(1).map(Number),
+        );
       }) as [number, number, number][];
       for (const [up, down, size] of sizes) expect(up + down, p.id).toBe(size);
       // 첫 문제는 개념을 풀어 쓰느라, 걸린 돌 수가 같은 문제는 주인이 바뀌는 자리로 견주느라 큰 곳만 이 셈을 보인다
@@ -264,6 +267,45 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
       const all = [...spotSizesOf(p)].sort();
       expect(sizes.map((s) => s[2]).sort(), p.id).toEqual(
         isFirstInSet(p) || turned ? [Math.max(...all)] : all,
+      );
+    }
+  });
+
+  it("네 곳 묶음: 첫 줄은 네 곳을 종류별로 묶어, 곳마다 종류와 크기를 한 번씩 말한다", () => {
+    expect(linesOf("endgame-four-13")[0]).toBe(
+      "양선수는 A(E8) 2점이고, 후수는 B(E5) 2점, C(F4) 2점, D(F1) 4점이에요.",
+    );
+    expect(linesOf("endgame-four-reverse-4")[0]).toBe(
+      "백의 선수 자리는 C(H6) 4점이고, 후수는 A(A8) 4점, B(F6) 6점, D(D4) 8점이에요.",
+    );
+    for (const p of BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles)) {
+      if (
+        p.kind !== "endgame" ||
+        (p.mode !== "four" && p.mode !== "four-reverse") ||
+        isFirstInSet(p)
+      )
+        continue;
+      const said = (linesFor(p)[0] ?? "").split("이고, ").flatMap((group) => {
+        const kind = group.match(/^(.+?)[은는] /)?.[1];
+        return [...group.matchAll(/([A-D])\(\S+\) (\d+)점/g)].map((m) => [
+          m[1],
+          kind,
+          Number(m[2]),
+        ]);
+      });
+      const sizes = spotSizesOf(p);
+      expect(said.sort(), p.id).toEqual(
+        endgameSpots(p).map((s, i) => [
+          s.label,
+          s.blackSente && s.whiteSente
+            ? "양선수"
+            : s.blackSente
+              ? "흑의 선수"
+              : s.whiteSente
+                ? "백의 선수 자리"
+                : "후수",
+          sizes[i],
+        ]),
       );
     }
   });
