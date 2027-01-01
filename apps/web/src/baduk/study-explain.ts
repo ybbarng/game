@@ -77,7 +77,8 @@ const COUNT = [
   "열",
 ];
 /** 「네 번」·「12번」 */
-const times = (n: number) => (COUNT[n] ? `${COUNT[n]} 번` : `${n}번`);
+export const timesText = (n: number) =>
+  COUNT[n] ? `${COUNT[n]} 번` : `${n}번`;
 /** 「한 점」·「12점」 */
 const points = (n: number) => (COUNT[n] ? `${COUNT[n]} 점` : `${n}점`);
 /** 「세 수」·「12수」 */
@@ -173,15 +174,15 @@ export function explainSolved(
     return first ? endgameConcept(puzzle) : endgameFacts(puzzle);
   return first
     ? captureConcept(puzzle, before, move, movesPlayed)
-    : captureFacts(puzzle, before, move);
+    : captureFacts(puzzle, before, move, movesPlayed);
 }
 
 // ── 잡기 ──────────────────────────────────────────────
 
-/** 「두 수 만에 백 돌 3개를 따냈어요.」 조사는 끝 낱말에 맞춘다 */
+/** 「두 번 만에 백 돌 3개를 따냈어요.」 흑이 둔 횟수라 물음(`capture-words.ts`)과 같이 「번」으로 센다 */
 function capturedLine(size: number, movesPlayed: number) {
   const stones = size > 1 ? `백 돌 ${size}개를` : "백 돌을";
-  return `${movesText(movesPlayed)} 만에 ${stones} 따냈어요.`;
+  return `${timesText(movesPlayed)} 만에 ${stones} 따냈어요.`;
 }
 
 /** 묶음 첫 문제: 그 수가 무엇인지 풀어 쓴다 */
@@ -225,14 +226,14 @@ function captureConcept(
     ],
     "long-ladder": [
       `${firstMove}에서 단수를 쳐 백을 판 끝까지 몰았어요(긴 축).`,
-      "반대쪽에서 단수를 치면 백이 뻗은 자리 옆에 흑 돌이 없어 활로가 셋이 되고 빠져나가요.",
+      "반대쪽에서 단수를 치면 백이 뻗은 자리 옆에 흑 돌이 없어 활로가 셋이 되고 축에서 빠져나가요.",
     ],
     "blocked-net": [
       `${(puzzle.breakers ?? []).join("·")} 백 돌이 축머리예요. 어느 쪽에서 단수를 쳐도 백이 뻗다가 축머리와 이어져 축으로는 못 잡아요.`,
       `${firstMove}에 둬요. 바로 단수 치지 않고 한 칸 떨어져 길을 막아요(장문). 백이 달아나려고 뻗어도 흑이 막아 따내요.`,
     ],
     breaker: [
-      `${puzzle.breaker ?? ""} 백 돌이 축머리예요. 그쪽으로 몰면 백이 이 돌과 이어져 활로가 늘고 빠져나가요.`,
+      `${puzzle.breaker ?? ""} 백 돌이 축머리예요. 그쪽으로 몰면 백이 이 돌과 이어져 활로가 늘고 축에서 빠져나가요.`,
       `${firstMove}에서 단수를 치면 백이 뻗어 가는 길에 축머리가 없어 잡혀요.`,
     ],
     "throw-in": throwInLines(puzzle, true),
@@ -402,7 +403,7 @@ function wrongSideLine(puzzle: Capture): string | null {
     }
     if (ladderMoves(board, 1, target, w) !== null) continue;
     return libs >= 3
-      ? `반대쪽 ${named(w)}에서 치면 백이 ${ro(named(right))} 뻗어 활로가 ${ro(libsText(libs))} 늘고 빠져나가요.`
+      ? `반대쪽 ${named(w)}에서 치면 백이 ${ro(named(right))} 뻗어 활로가 ${ro(libsText(libs))} 늘고 축에서 빠져나가요.`
       : `반대쪽 ${named(w)}에서 치면 백이 ${ro(named(right))} 뻗어요. ${ladderBreakText(out.board, target)}`;
   }
   return null;
@@ -447,7 +448,12 @@ function ladderBreakText(board: Board, target: number): string {
 }
 
 /** 뒤 문제: 그 문제만의 모양 */
-function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
+function captureFacts(
+  puzzle: Capture,
+  before: Board,
+  move: number,
+  movesPlayed: number,
+): string[] {
   const { board: start } = puzzleState(puzzle);
   const target = targetOf(puzzle);
   const right = solutionOf(puzzle);
@@ -481,12 +487,13 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
     }
     case "ladder":
     case "long-ladder": {
-      const grown = size - startSize;
+      // 처음부터 있던 백 돌과 이어지면 그 돌은 뻗은 수가 아니다
+      const grown = finalGroup.stones.filter((s) => start[s] === 0).length;
       const wall = finalGroup.stones.some(onEdge)
         ? "판 끝 줄에 닿아"
         : "흑 돌에 막혀";
       out.push(
-        `${firstMove}에서 몰자 백은 ${times(grown)} 뻗었어요.`,
+        `${firstMove}에서 몰자 백은 ${timesText(grown)} 뻗었어요.`,
         `${wall} 더 뻗을 곳이 없어, ${named(move)}에 두어 백 돌 ${size}개를 따냈어요.`,
       );
       push(wrongSideLine(puzzle));
@@ -494,7 +501,6 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
     }
     case "breaker": {
       const breaker = puzzle.breaker ? at(puzzle.breaker) : null;
-      const rightLen = ladderMoves(start, 1, target, right);
       if (breaker !== null)
         for (const w of wrongSides(puzzle)) {
           const without = [...start];
@@ -502,20 +508,19 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
           const n = ladderMoves(without, 1, target, w);
           if (n === null) continue;
           out.push(
-            `${named(w)}에서 몰면 백이 ${named(breaker)} 축머리와 이어져 빠져나가요. 그 돌이 없었다면 ${named(w)}에서도 ${movesText(n)} 만에 잡혔어요.`,
+            `${named(w)}에서 몰면 백이 ${named(breaker)} 축머리와 이어져 축에서 빠져나가요. 그 돌이 없었다면 ${named(w)}에서도 ${timesText(n)} 만에 잡혔어요.`,
           );
           break;
         }
       out.push(
-        rightLen === null
-          ? `${firstMove} 쪽 길에는 축머리가 없어 잡혀요.`
-          : `${firstMove} 쪽 길에는 축머리가 없어 ${movesText(rightLen)} 만에 백 돌 ${size}개를 따냈어요.`,
+        `${firstMove} 쪽 길에는 축머리가 없어 ${timesText(movesPlayed)} 만에 백 돌 ${size}개를 따냈어요.`,
       );
       return out;
     }
     case "net":
     case "blocked-net":
       if (puzzle.theme === "blocked-net") push(breakerSidesLine(puzzle));
+      else out.push(...directAtariLines(puzzle));
       out.push(...netLines(puzzle));
       return out;
     case "snapback":
@@ -552,6 +557,43 @@ function breakerSidesLine(puzzle: Capture): string | null {
   }
   if (pairs.length !== 2) return null;
   return `${pairs.join(", ")} 백이 닿아 축이 깨져요.`;
+}
+
+/**
+ * 장문 대신 바로 단수를 치면 어떻게 되는지: 백이 뻗어 활로가 셋 넘게 느는 쪽(떨어진 백 돌과 이어지면 그것도),
+ * 축으로는 잡히지만 정한 횟수를 넘는 쪽(축을 아직 안 배웠을 수 있어 풀어 쓴다). 둘 다 아니면 말하지 않는다
+ */
+function directAtariLines(puzzle: Capture): string[] {
+  const { board } = puzzleState(puzzle);
+  const target = targetOf(puzzle);
+  const own = groupOf(board, target);
+  const out: string[] = [];
+  const slow: number[] = [];
+  for (const side of [...own.liberties].sort((a, b) => a - b)) {
+    const hit = tryPlace(board, side, 1);
+    const exit = hit.ok ? groupOf(hit.board, target).liberties[0] : undefined;
+    if (!hit.ok || exit === undefined) continue;
+    const ran = tryPlace(hit.board, exit, 2);
+    if (!ran.ok) continue;
+    const grown = groupOf(ran.board, target);
+    if (grown.liberties.length > 2) {
+      const joined = grown.stones.filter(
+        (s) => s !== exit && !own.stones.includes(s),
+      );
+      const link =
+        joined.length > 0
+          ? ` ${joined.map(named).join("·")} 백 돌과 이어지고,`
+          : "";
+      out.push(
+        `${named(side)}에서 바로 단수를 치면 백이 ${ro(named(exit))} 뻗어${link} 활로가 ${ro(LIB_WORDS[grown.liberties.length] ?? `${grown.liberties.length}개`)} 늘어요.`,
+      );
+    } else if (ladderMoves(board, 1, target, side) !== null) slow.push(side);
+  }
+  if (slow.length > 0)
+    out.push(
+      `${slow.map((s, i) => (i < slow.length - 1 ? `${na(named(s))} ` : named(s))).join("")}에서 바로 단수를 치면 계속 단수를 쳐서 잡을 수 있지만, ${timesText(puzzle.within)} 안에는 따내지 못해요.`,
+    );
+  return out;
 }
 
 /** 장문 자리와 백이 뻗을 길: 장문 수가 백 돌·활로와 어떻게 닿는지, 백이 뻗으면 흑이 어디로 막는지 */
@@ -603,7 +645,7 @@ function netLines(puzzle: Capture): string[] {
   }
   if (replies.length > 0)
     out.push(
-      `백이 ${replies.map((r) => `${ro(named(r.exit))} 뻗으면 ${named(r.answer)}`).join(", ")}에 두어 ${movesText(puzzle.within)} 안에 따내요.`,
+      `백이 ${replies.map((r) => `${ro(named(r.exit))} 뻗으면 ${named(r.answer)}`).join(", ")}에 두어 ${timesText(puzzle.within)} 안에 따내요.`,
     );
   return out;
 }

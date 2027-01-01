@@ -64,7 +64,7 @@ describe("따내기 문제의 첫 판과 도중 판", () => {
   );
 });
 
-describe("장문 7번의 예전 판", () => {
+describe("장문 net-9를 놓기 전의 판(net-7)", () => {
   const at = (name: string) => pointAt(name, PUZZLE_SIZE);
   const base = captures.find((p) => p.id === "net-9");
   if (!base) throw new Error("net-9 문제가 없다");
@@ -80,12 +80,14 @@ describe("장문 7번의 예전 판", () => {
     expect(capturesWithin(old, at("H6"), 4)).toBe(false);
   });
 
-  it("화면도 H6 뒤에 백이 J6으로 받게 하고, 따냈다고 하지 않는다", () => {
+  it("화면의 백은 H6 뒤에 흑이 남은 세 번 안에 따낼 수 없는 수로 받는다", () => {
     const mine = step(puzzleState(old), 0, { type: "place", at: at("H6") });
     if (!mine.ok) throw new Error(mine.error);
-    expect(defenseFor(old, mine.state, 0)).toEqual({
-      type: "place",
-      at: at("J6"),
-    });
+    const theirs = step(mine.state, 1, defenseFor(old, mine.state, 0));
+    if (!theirs.ok) throw new Error(theirs.error);
+    const reads = captureReader(old);
+    expect(
+      legalPoints(theirs.state).filter((m) => reads(theirs.state.board, m, 3)),
+    ).toEqual([]);
   });
 });

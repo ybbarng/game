@@ -25,7 +25,7 @@ import {
   tryPlace,
 } from "@game/baduk-engine";
 
-import { type BadukPuzzle, LADDER_THEMES } from "./puzzles";
+import { type BadukPuzzle, isLadder } from "./puzzles";
 // 화면 시험(Playwright 노드 로더)도 이 파일을 불러와 JSON 가져오기 속성을 붙인다
 import EYES_PLAY from "./race-eyes-play.json" with { type: "json" };
 
@@ -331,7 +331,7 @@ export function judgeEyesMove(
  * - 수상전 응용(끝까지 두어 따내기): 첫 수는 정답 자리만, 그다음은 정한 자리 안에서 흑이 끝내 백 무리를 따내는 수면 맞고,
  *   백 무리를 따내면 푼 것이다. 메운 흑 돌이 스스로 단수가 되는 수는 틀린 수다(race-apply.test.ts가 모든 수순에서 본다)
  * - 잡기: 노리는 돌을 따내면 푼 것이다. 첫 수는 정답 자리만, 그다음은 남은 수 안에 따내는 수면 맞다.
- *   긴 축·축머리는 그다음 수도 축(단수만 쳐서 잡는 길)으로 남은 수 안에 따내야 맞다
+ *   축 문제는 횟수를 묻지 않아, 그다음 수는 노리는 돌을 단수로 몰아 끝까지 축으로 잡히면 더 오래 걸려도 맞다
  * - 팻감 쓰기: 첫 수는 팻감, 백이 받은 뒤 둘째 수로 되따내면 푼 것이다
  * - 팻감 받기: 첫 수로 받으면 푼 것이다
  */
@@ -374,15 +374,13 @@ export function judgeMove(
   if (!placed.ok) return "wrong";
   if (targets.some((t) => placed.board[t] !== 2)) return "solved";
   if (step === 0) return move === solutionOf(puzzle) ? "next" : "wrong";
-  if (LADDER_THEMES.includes(puzzle.theme)) {
-    const n = ladderMoves(
-      state.board,
-      1,
-      target,
-      move,
-      new Set(state.positions),
-    );
-    return n !== null && n <= puzzle.within - step ? "next" : "wrong";
+  if (isLadder(puzzle)) {
+    // 이미 단수인 돌을 두고 다른 곳에 두는 수도 읽기로는 「축으로 잡힌다」가 되어, 활로에 둔 수만 본다
+    const chases = groupOf(state.board, target).liberties.includes(move);
+    return chases &&
+      ladderMoves(state.board, 1, target, move, state.positions) !== null
+      ? "next"
+      : "wrong";
   }
   return capturesWithin(
     state.board,
@@ -445,7 +443,7 @@ export function defenseFor(
     return d === null ? { type: "pass" } : { type: "place", at: d };
   }
   if (puzzle.kind !== "capture") return { type: "pass" };
-  if (LADDER_THEMES.includes(puzzle.theme)) {
+  if (isLadder(puzzle)) {
     const d = ladderDefense(state.board, 1, targetOf(puzzle), state.positions);
     return d === null ? { type: "pass" } : { type: "place", at: d };
   }

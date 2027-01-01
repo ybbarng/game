@@ -1,12 +1,13 @@
 import {
   type BadukState,
   groupOf,
+  ladderMoves,
   legalPoints,
   tryPlace,
 } from "@game/baduk-engine";
 
 import { nextAccepted } from "../study/next-move";
-import type { BadukPuzzle } from "./puzzles";
+import { type BadukPuzzle, isLadder } from "./puzzles";
 import {
   endgameBest,
   judgeMove,
@@ -43,6 +44,19 @@ export function nextMove(
       ) ?? null
     );
   const targets = targetsOf(puzzle);
+  if (puzzle.kind === "capture" && isLadder(puzzle)) {
+    // 축은 돌아가는 길도 맞다고 하니, 가장 빨리 잡는 쪽을 보인다
+    const target = targets[0] as number;
+    let best: number | null = null;
+    let fewest = Number.POSITIVE_INFINITY;
+    for (const m of groupOf(state.board, target).liberties) {
+      const n = ladderMoves(state.board, 1, target, m, state.positions);
+      if (n === null || n >= fewest) continue;
+      best = m;
+      fewest = n;
+    }
+    return best;
+  }
   const candidates =
     puzzle.kind === "race"
       ? raceProblem(puzzle).area.filter((p) => legal.includes(p))
