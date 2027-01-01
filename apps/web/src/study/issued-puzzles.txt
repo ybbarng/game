@@ -773,5 +773,5 @@ janggi cannon-12 438adbfbad8ecf4b
 janggi cannon-13 83593e46c1a12394
 janggi pin-9 3f3e309a55d4f33e
 janggi pin-10 bb44a25a46cfd724
-janggi pin-11 c2b7a0a454b32296
+janggi pin-11 102cd8a602f531fa
 janggi pin-12 74c457f2d049e854

@@ -37,7 +37,7 @@ export type JanggiPuzzle = {
   | { kind: "facing" }
   | { kind: "fork" }
   | { kind: "trade"; trap: string }
-  | { kind: "cannon" }
+  | { kind: "cannon"; why?: string }
   | { kind: "block" }
   | { kind: "escape" }
   | { kind: "counter" }
@@ -615,11 +615,13 @@ const MATE_IN_TWO: readonly Raw[] = [
  * 처음에는 1·7·10번이 다리를 공짜로 잡히거나 장군으로 되받히고, 8번이 해설과 달리 얻는 것이 없었고,
  * 2·5·6번은 네 수 앞을 읽으면 정답과 맞먹는 다른 수가 있었다(study-deep-tactics.test.ts).
  * 2026-11-25 기물 한두 개만 옮기거나 더하거나 빼서 같은 정답 수로 다시 골랐다. 1·7·10번은 정답이 아닌 수도 빅장이나
- * 외통으로 이겨 2027-01-01 새로 만들었다
+ * 외통으로 이겨 2027-01-01 새로 만들었다.
+ * `why`는 노린 기물을 왜 얻는지, 비슷한 다른 수는 왜 안 되는지의 한 줄(cannon-words.test.ts가 엔진으로 본다)
  */
-const CANNONS: readonly Raw[] = [
+const CANNONS: readonly (Raw & { why?: string })[] = [
   {
     no: 11,
+    why: "58의 차가 비키면 상(59)이 한의 궁을 잡아서, 차는 달아나지 못해요. 차가 상을 잡아도 포가 다시 잡아요.",
     pieces: {
       "16": "hA",
       "29": "cP",
@@ -712,6 +714,7 @@ const CANNONS: readonly Raw[] = [
   },
   {
     no: 12,
+    why: "93의 차는 어디로 가도 내 포·마·궁 가운데 하나가 잡을 수 있어요.",
     pieces: {
       "36": "hK",
       "42": "hP",
@@ -755,6 +758,7 @@ const CANNONS: readonly Raw[] = [
   },
   {
     no: 13,
+    why: "졸을 64로 비켜도 포 길은 열려요. 하지만 한의 궁이 36으로 오면 두 궁이 사이에 아무것도 없이 마주 봐요. 그러면 판이 바로 점수로 끝나고, 점수가 앞선 한이 이겨요. 66의 졸은 두 궁 사이를 막아요.",
     pieces: {
       "25": "hA",
       "35": "hK",
@@ -1566,6 +1570,7 @@ const PINS: readonly Raw[] = [
       "14": "hK",
       "21": "cR",
       "34": "hA",
+      "45": "hE",
       "52": "cE",
       "86": "cK",
     },
