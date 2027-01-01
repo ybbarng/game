@@ -62,8 +62,13 @@ describe("돌아온 방장이 판을 새로 섞으면", () => {
     ]);
   });
 
-  /** 방장이 섞는 도중에 `time` 돌아와 이어 섞는다. 기기마다 처음 찾은 것 */
-  async function shufflesOn(time: "처음" | "두 번째", ids: readonly number[]) {
+  /** 방장이 `round`번째 섞는 도중에 `time` 돌아와 이어 섞는다. 기기마다 처음 찾은 것 */
+  async function shufflesOn(
+    time: "처음" | "두 번째" | "세 번째",
+    ids: readonly number[],
+    round = 0,
+  ) {
+    const first = round === 0 ? "0:shuffle:0" : "1:poolShuffle:0";
     const link = { now: "h1" };
     const said: [FairWire, number][] = [];
     const found: Found[] = [];
@@ -80,36 +85,59 @@ describe("돌아온 방장이 판을 새로 섞으면", () => {
       );
       d.start(1, [...ids], DECK);
     };
-    // 방장이 첫 차례만 마쳤을 때 남긴 것을 적어 둔다.
+    const reshuffle = (d: FairDevice) => {
+      if (round > 0) d.reshuffle(1, [0, 1, 2]);
+    };
+    // 방장이 이 섞기의 첫 차례만 마쳤을 때 남긴 것을 적어 둔다.
     const host = time === "처음" ? (devices[0] as FairDevice) : reload(0, {});
     let tab: Record<number, PartySnapshot> = {};
-    host.on("persist", () => {
-      const now = host.snapshotAll();
-      if (now[1]?.sent?.join() === "0:shuffle:0")
-        tab = JSON.parse(JSON.stringify(now));
-    });
+    let keptAt = 0;
+    const keep = (d: FairDevice) => {
+      const now = d.snapshotAll();
+      if (now[1]?.sent?.at(-1) !== first) return;
+      tab = JSON.parse(JSON.stringify(now));
+      keptAt = said.length;
+    };
+    host.on("persist", () => keep(host));
     for (const d of devices) start(d);
+    await settle();
+    for (const d of devices) reshuffle(d);
     await settle();
     expect(found).toEqual([]);
 
     link.now = "h2";
-    const again = said.filter(([, from]) => from !== 0);
+    // 참가자들은 방장이 그때까지 보낸 것도 함께 돌려준다.
+    const again = said.filter(([, from], i) => from !== 0 || i < keptAt);
+    if (time === "세 번째") {
+      // 참가자들의 것을 다시 받기 전에 또 새로고침했다
+      const twice = reload(0, tab);
+      start(twice);
+      reshuffle(twice);
+      tab = {};
+      keep(twice);
+    }
+    expect(tab[1]?.sent?.at(-1)).toBe(first);
+    expect(tab[1]?.remade?.includes(first) ?? false).toBe(time !== "처음");
     const back = reload(0, tab);
     start(back);
-    for (const [message, from] of again) back.receive(message, from);
+    reshuffle(back);
+    for (const [message, from] of again)
+      back.receive(message, from, from === 0);
     await settle();
     return firstFound(found, ids);
   }
 
   it.each([
-    ["처음", [0, 1]],
-    ["처음", [0, 1, 2]],
-    ["두 번째", [0, 1]],
-    ["두 번째", [0, 1, 2]],
+    ["처음", [0, 1], 0],
+    ["처음", [0, 1, 2], 0],
+    ["두 번째", [0, 1], 0],
+    ["두 번째", [0, 1, 2], 0],
+    ["세 번째", [0, 1], 0],
+    ["두 번째", [0, 1], 1],
   ] as const)(
-    "방장이 %s 새로고침한 판에서도 정직한 참가자를 짚지 않는다(기기 %j)",
-    async (time, ids) => {
-      expect(await shufflesOn(time, ids)).toEqual(
+    "방장이 %s 새로고침한 판에서도 정직한 참가자를 짚지 않는다(기기 %j, 다시 섞기 %i번)",
+    async (time, ids, round) => {
+      expect(await shufflesOn(time, ids, round)).toEqual(
         ids.map((id) => [id, UNDONE_DIFFERS, null]),
       );
     },
@@ -205,8 +233,8 @@ it("이어져 있는 방장이 다른 덱을 다시 보내면 처음 것을 쓰�
   expect(found).toEqual([]);
 });
 
-/** 1번이 `bad`번째 판에서 방장과 다른 덱을 이었다. 방장이 처음 찾은 것 */
-async function hostFinds(bad: number, returned: boolean) {
+/** 방장이 판마다 시작 전에 돌아와(`returns`번까지), 1번이 `bad`번째 판에서 방장과 다른 덱을 이었다. 방장이 처음 찾은 것 */
+async function hostFinds(bad: number, returns: number) {
   const found: Found[] = [];
   const { devices, reload, settle } = network(IDS, {
     rewrite: (message, from) =>
@@ -214,12 +242,17 @@ async function hostFinds(bad: number, returned: boolean) {
         ? ({ ...message, in: "1" } as FairWire)
         : message,
   });
-  if (returned) reload(0, {});
-  devices[0]?.on("problem", (_deal, reason, culprit) =>
-    found.push([0, reason, culprit]),
-  );
+  const watch = (d = devices[0]) =>
+    d?.on("problem", (_deal, reason, culprit) =>
+      found.push([0, reason, culprit]),
+    );
+  if (returns === 0) watch();
   for (let deal = 1; deal <= bad; deal++) {
     expect(found).toEqual([]);
+    if (deal <= returns) {
+      const tab = deal === 1 ? {} : devices[0]?.snapshotAll();
+      watch(reload(0, JSON.parse(JSON.stringify(tab))));
+    }
     for (const d of devices) {
       d.start(deal, IDS, DECK);
       d.assign(deal, OWNERS);
@@ -230,14 +263,14 @@ async function hostFinds(bad: number, returned: boolean) {
 }
 
 it.each([
-  ["새로고침한 적 없는 방장은 참가자가 다른 덱을 이으면", 1, false],
+  ["새로고침한 적 없는 방장은 참가자가 다른 덱을 이으면", 1, 0],
   [
-    "돌아온 방장도 새로 섞은 덱을 이어 한 참가자가 다음 판에서 다른 덱을 이으면",
+    "두 번 돌아온 방장도 새로 섞은 덱을 이어 한 참가자가 다음 판에서 다른 덱을 이으면",
+    3,
     2,
-    true,
   ],
-])("%s, 덱이 사람마다 다르다고 알린다", async (_name, bad, returned) => {
-  expect(await hostFinds(bad, returned)).toEqual([0, SPLIT, null]);
+])("%s, 덱이 사람마다 다르다고 알린다", async (_name, bad, returns) => {
+  expect(await hostFinds(bad, returns)).toEqual([0, SPLIT, null]);
 });
 
 it("판이 시작되기 전에 들어 맡아 둔 덱도 들을 때의 연결로 견준다", async () => {
