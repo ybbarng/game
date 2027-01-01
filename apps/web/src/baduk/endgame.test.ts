@@ -146,6 +146,44 @@ const lookHits = (
     return sum + (picks.includes(solutionOf(p)) ? 1 / picks.length : 0);
   }, 0);
 
+/**
+ * 앞 문제의 정답만 보고 고르는 요령이 맞히는 수. 첫 문제는 볼 앞 문제가 없어 반으로 센다.
+ * 값이 큰 곳에 두고, 같으면 둘 가운데 하나를 찍는다
+ */
+const PREVIOUS: Record<
+  string,
+  (at: number, label: number, before: { at: number; label: number }) => number
+> = {
+  "앞 문제와 같은 글자": (_at, label, before) => Number(label === before.label),
+  "앞 문제와 다른 글자": (_at, label, before) => Number(label !== before.label),
+  "앞 정답에 가까운 곳": (at, _label, before) => -stepsApart(at, before.at),
+  "앞 정답에서 먼 곳": (at, _label, before) => stepsApart(at, before.at),
+};
+/** 두 자리 사이를 줄을 따라 걷는 칸 수 */
+const stepsApart = (a: number, b: number) =>
+  Math.abs((a % PUZZLE_SIZE) - (b % PUZZLE_SIZE)) +
+  Math.abs(Math.floor(a / PUZZLE_SIZE) - Math.floor(b / PUZZLE_SIZE));
+
+const previousHits = (
+  set: readonly Endgame[],
+  look: (typeof PREVIOUS)[string],
+) =>
+  set.reduce((sum, p, i) => {
+    const last = set[i - 1];
+    if (!last) return sum + 1 / 2;
+    const before = {
+      at: solutionOf(last),
+      label: spotIndex(last, solutionOf(last)),
+    };
+    const { board } = puzzleState(p);
+    const values = spotsOf(p).map((spot, label) =>
+      look(spotMoveOf(board, spot), label, before),
+    );
+    const mine = values[spotIndex(p, solutionOf(p))] as number;
+    const other = values[1 - spotIndex(p, solutionOf(p))] as number;
+    return sum + (mine > other ? 1 : mine === other ? 1 / 2 : 0);
+  }, 0);
+
 /** 이름 붙은 예외: 문제의 3분의 2 넘게 맞히는 요령과 맞히는 수. 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일) */
 const BIGGER_LOOKS: Record<string, number> = {};
 const SENTE_LOOKS: Record<string, number> = {};
@@ -155,9 +193,14 @@ describe.each([
   ["선수 끝내기부터", sente, SENTE_LOOKS],
 ] as const)("%s: 겉모습만 보는 요령", (_title, set, exceptions) => {
   it("3분의 2 넘게 맞히는 요령은 이름 붙은 예외뿐이고, 기준 안으로 들어오면 예외를 지운다", () => {
-    const over = Object.entries(LOOKS)
-      .map(([look, value]) => [look, lookHits(set, value)] as const)
-      .filter(([, hits]) => hits > (set.length * 2) / 3);
+    const over = [
+      ...Object.entries(LOOKS).map(
+        ([look, value]) => [look, lookHits(set, value)] as const,
+      ),
+      ...Object.entries(PREVIOUS).map(
+        ([look, value]) => [look, previousHits(set, value)] as const,
+      ),
+    ].filter(([, hits]) => hits > (set.length * 2) / 3);
     expect(Object.fromEntries(over)).toEqual(exceptions);
   });
 });
@@ -213,11 +256,11 @@ describe("큰 끝내기부터", () => {
 });
 
 describe("선수 끝내기부터", () => {
-  it("선수 자리 둘레 모양이 서로 다른 것이 넷 이상이다(판 대칭으로 돌린 같은 모양은 하나로 센다)", () => {
+  it("선수 자리 둘레 두 칸까지의 모양이 모두 다르다(판 대칭으로 돌린 같은 모양은 하나로 센다)", () => {
     const keys = sente.map((p) =>
       shapeKey(puzzleState(p).board, PUZZLE_SIZE, solutionOf(p)),
     );
-    expect(new Set(keys).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(keys).size).toBe(sente.length);
   });
 
   it.each(rows(sente))(
@@ -311,14 +354,27 @@ describe("선수 끝내기부터", () => {
       const answered = play(after, reply.at);
       expect(judgeMove(p, answered, gote, 1)).toBe("solved");
       const lines = explainSolved(p, answered.board, gote, 2);
-      expect(lines.length).toBeGreaterThanOrEqual(2);
-      // 새로 단수가 된 백 돌 수를 낱말로 센다(0이면 「백  점」이 된다). 뒤 문제는 백이 받는 자리(문제 화면의 받는 수)까지 짚는다
-      if (p === sente[0])
-        expect(lines[0]).toMatch(/백 (한|두|세|네) 점이 단수가 돼요\./);
-      else
-        expect(lines[0]).toContain(
-          `점이 단수가 되어 백은 ${name(reply.at)}에 이어야 해요.`,
-        );
+      expect(lines).toHaveLength(3);
+      // 단수가 된 백 돌의 이름과 수는 둔 뒤의 판에서 활로가 하나뿐인 돌을 읽어 견준다. 뒤 문제는 백이 받는 자리까지 짚는다
+      const hit = after.board.flatMap((c, q) =>
+        c === 2 && groupOf(after.board, q).liberties.length === 1
+          ? [name(q)]
+          : [],
+      );
+      const count = ["", "한", "두", "세", "네"][hit.length];
+      expect(lines[0]).toContain(
+        `백 ${hit.join("·")} ${count} 점이 ${
+          p === sente[0]
+            ? "단수가 돼요."
+            : `단수가 되어 백은 ${name(reply.at)}에 이어야 해요.`
+        }`,
+      );
+      // 후수 곳이 왜 선수가 아닌지: 흑이 먼저 두어도 활로가 하나뿐인 백 돌이 없다. 끊겨서 받아야 하는 수가 아닌지는 endgame-cut.test.ts가 본다
+      expect(whiteInAtari(play(state, gote).board)).toBe(0);
+      const label = "AB"[1 - mine];
+      expect(lines[1]).toContain(
+        `${label}(${name(gote)})도 2점짜리지만, 두어도 단수가 되는 백 돌이 없어 후수예요.`,
+      );
     },
   );
 });
