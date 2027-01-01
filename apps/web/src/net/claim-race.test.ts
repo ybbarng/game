@@ -1347,6 +1347,32 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       },
     );
 
+    /** 새로고침한 방장이 첫 화면보다 먼저 `at`번 판에서 발표하고, 첫 화면으로 `shows`번 판을 보인다. g1의 이의 */
+    const firstScreen = async (at: number, shows: number) => {
+      const t = setup({ tamper: (r) => ({ ...r, at }) });
+      warmUp(t.clock);
+      const { g1, g2 } = t.hubs;
+      for (const hub of Object.values(t.hubs)) hub.observe(1);
+      g1.hostLost();
+      g1.hostBack(true);
+      g2.claim({}, { seen: 1, rtMs: 250 });
+      t.clock.advance(1_000);
+      await until(() => t.resolved.length === 1);
+      t.clock.advance(100);
+      g1.observe(shows);
+      return t.objections.filter((o) => o.startsWith("g1"));
+    };
+
+    it("먼저 온 발표의 판 번호가 첫 화면의 판보다 앞이면 이의한다", async () => {
+      expect(await firstScreen(1, 2)).toEqual([
+        "g1:0:방장 발표의 판 번호(1)가 내가 받은 판(2)과 달라요.",
+      ]);
+    });
+
+    it("방장이 첫 화면을 보낸 뒤 나아가 발표한 것이 그 화면보다 먼저 와도 이의하지 않는다", async () => {
+      expect(await firstScreen(2, 1)).toEqual([]);
+    });
+
     it("한 판 더에서는 앞 게임에서 먼저 온 발표를 보지 않는다", async () => {
       const { t, heard } = await beforeScreen();
       t.nextGame("host", "g1", "g2");
