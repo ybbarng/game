@@ -2,7 +2,7 @@
 import { ManualClock } from "@game/fair-play";
 import { omokBotFor } from "@game/omok-ai";
 import { type OmokRules, pointAt } from "@game/omok-engine";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type AuditResult, GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
@@ -134,25 +134,47 @@ async function twoClocks() {
   };
   /** 지금 차례인 쪽이 한 수 두고 그 화면이 참가자에게 닿을 때까지 기다린다 */
   const place = async (name: string) => {
-    const moves = match.current().moves.length;
+    const now = host.match ?? match;
+    const moves = now.current().moves.length;
     const action = { type: "place" as const, at: pointAt(name) };
-    if (match.current().decision) match.submit(action);
+    if (now.current().decision) now.submit(action);
     else guest.match?.submit(action);
     await until(() => guest.match?.current().moves.length === moves + 1);
   };
   const guestTurn = () => guest.match?.current().decision !== null;
+  let heard = 0;
+  /** 이 게임의 판 끝 검증 결과 */
   const audit = async () => {
     await until(() => guest.match?.current().result != null);
     host.finish();
-    await until(() => audits.length === 1);
-    return audits[0];
+    await until(() => audits.length > heard);
+    return audits[heard++];
   };
-  return { net, host, guest, match, seat, pass, place, guestTurn, audit };
+  const again = async () => {
+    await host.rematch();
+    await until(() => guest.match?.current().moves.length === 0);
+  };
+  return {
+    net,
+    host,
+    guest,
+    match,
+    seat,
+    pass,
+    place,
+    guestTurn,
+    audit,
+    again,
+  };
 }
 
 /** 이 자리가 지금부터 쓸 수 있는 시간을 다 쓰는 순간(시간패가 걸린다) */
 const flagIn = (clock: { main: number; periods: number } | undefined) =>
   (clock?.main ?? 0) + (clock?.periods ?? 0) * 30_000 + 1;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("손님 시계 확인: 방장이 적은 시간을 참가자 기기가 맞춰 본다", () => {
   it("정직한 방장: 두 기기 시계가 함께 가면 시간패까지 둔 판도 검증을 통과한다", async () => {
@@ -209,6 +231,24 @@ describe("손님 시계 확인: 방장이 적은 시간을 참가자 기기가 �
         new RegExp(`${1 - room.seat}번 자리 시간을 .*적게 적었어요`),
       ),
     });
+  });
+
+  it("화면이 가려진 참가자는 한 판 더에서도 차례의 시간을 재지 않는다", async () => {
+    vi.stubGlobal(
+      "document",
+      Object.assign(new EventTarget(), { hidden: true }),
+    );
+    const room = await twoClocks();
+    room.guest.match?.submit({ type: "resign" });
+    await room.audit();
+    await room.again();
+    // 가려진 참가자 기기는 멈춰 있다가 화면을 한꺼번에 받는다
+    for (const name of ["H8", "H9"]) {
+      room.pass(60_000, 0);
+      await room.place(name);
+    }
+    room.guest.match?.submit({ type: "resign" });
+    expect(await room.audit()).toEqual({ ok: true });
   });
 
   it("방장과 끊겼다 이어진 차례는 재지 않는다(그사이 닿은 시각을 믿을 수 없다)", async () => {
