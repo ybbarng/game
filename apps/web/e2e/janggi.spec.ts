@@ -1022,7 +1022,7 @@ test(
     );
 
     // 궁을 옮기는 수는 포 길을 열지 않는다.
-    await tapPoint(page, "96", touch);
+    await tapPoint(page, "05", touch);
     const to = await page
       .locator("[data-target]")
       .first()
@@ -1033,9 +1033,9 @@ test(
     );
     await page.getByRole("button", { name: "다시 하기" }).click();
 
-    // 정답: 졸 72 → 73. 졸이 다리가 되어 포가 차를 노린다.
-    await tapPoint(page, "72", touch);
-    await tapPoint(page, "73", touch);
+    // 정답: 졸 65 → 55. 졸이 다리가 되어 포가 차를 노린다.
+    await tapPoint(page, "65", touch);
+    await tapPoint(page, "55", touch);
     await expect(page.getByRole("status")).toHaveText("포 길이 열렸어요!");
     await expect(page.getByText(/졸이 다리가 되어/)).toBeVisible();
     await page.screenshot({ path: info.outputPath("janggi-cannon.png") });

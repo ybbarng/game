@@ -4,6 +4,7 @@ import {
   kingsFacing,
   type Move,
   pointName,
+  pseudoTargets,
 } from "@game/janggi-engine";
 
 import {
@@ -15,7 +16,7 @@ import {
   type WrongText,
 } from "./bikjang";
 import type { JanggiPuzzle } from "./puzzles";
-import { parseMove } from "./study";
+import { cannonOpening, isBig, parseMove } from "./study";
 import RECORDED from "./wrong-reason-moves.json";
 
 /*
@@ -76,12 +77,37 @@ const TEXT: Record<
   other: { wrong: NOT_THIS },
 };
 
+/**
+ * 포 길 열기: 틀린 수인데 포가 큰 기물을 새로 노리면 「포 길이 열리지 않아요」가 거짓이다. 다른 기물로 연 길과
+ * 포가 스스로 옮겨 가 노리는 수를 가른다. 새로 노리는 것이 없으면 null(기본 글이 참이다)
+ */
+function cannonWrong(board: Board, move: Move): Partial<WrongText> | null {
+  if (cannonOpening(board, move))
+    return {
+      wrong: `포 길은 열렸지만, ${NOT_THIS}`,
+      wrongHint:
+        "둔 뒤 한이 어떻게 받는지 봐요. 노린 기물이 달아나거나, 한이 내 기물을 잡거나, 두 궁이 마주 보게 만들 수 있으면 다른 수를 찾아요.",
+    };
+  const after = applyMove(board, move);
+  // 이 묶음의 판에는 처음부터 잡을 수 있는 기물이 없어, 옮긴 포가 노리는 것은 모두 새로 노리는 것이다
+  return after[move.to] === "cC" &&
+    pseudoTargets(after, move.to).some(
+      (at) => after[at]?.startsWith("h") && isBig(after[at]),
+    )
+    ? {
+        wrong: NOT_THIS,
+        wrongHint: "포는 그대로 두고, 다른 기물을 옮겨 포가 갈 길을 열어요.",
+      }
+    : null;
+}
+
 /** 묶음의 기본 글 대신 보일 까닭. 기본 글이 이 수에 참이거나 읽지 않는 묶음이면 null */
 export function materialWrong(
   puzzle: JanggiPuzzle,
   board: Board,
   move: Move,
 ): Partial<WrongText> | null {
+  if (puzzle.kind === "cannon") return cannonWrong(board, move);
   if (!LOSING.includes(puzzle.kind) && !GAINLESS.includes(puzzle.kind))
     return null;
   const after = applyMove(board, move);

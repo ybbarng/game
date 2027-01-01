@@ -8,9 +8,6 @@ import { puzzleState } from "./study";
 
 /** 아직 바꾸지 않은 판. 바꾸는 PR에서 지운다 */
 const NOT_YET: readonly string[] = [
-  "fork-3",
-  "fork-6",
-  "fork-11",
   "trade-2",
   "trade-3",
   "trade-4",
