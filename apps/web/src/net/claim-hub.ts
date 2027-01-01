@@ -135,6 +135,16 @@ function sameClaim(a: ClaimMessage, b: ClaimMessage): boolean {
 /** 발표의 순서를 가리지 못한 까닭. 이름은 알리는 함수(`ClaimHubOptions`)와 같다 */
 export type OrderDoubt = "rejudged" | "unordered";
 
+/** 참가자가 발표를 언제 들었나: 지금 연결에서(`current`), 그 뒤 방장이 새로고침하지 않았다(`sameHost`) */
+interface Told {
+  current: boolean;
+  sameHost: boolean;
+}
+
+interface EarlyResolved extends Told {
+  resolved: ClaimsResolved;
+}
+
 export interface ClaimHubOptions<View> {
   transport: Transport;
   /** 게임 키트 id(`ClaimMessage.game`) */
@@ -249,9 +259,9 @@ export class ClaimHub<View = unknown> {
   private readonly heardBack = new Set<string>();
   /**
    * 참가자: 연결 아이디가 바뀐 방장(새로고침)의 첫 화면을 기다린다. 그 앞에 온, 내가 본 판보다 앞 판의 발표는 그 화면이
-   * 닿은 뒤에 본다. `current`: 지금 연결에서 들었다. 아니면 null
+   * 닿은 뒤에 본다. 아니면 null
    */
-  private early: { resolved: ClaimsResolved; current: boolean }[] | null = null;
+  private early: EarlyResolved[] | null = null;
   /** 참가자: 그 첫 화면 앞에 본 발표 */
   private seenEarly: ClaimsResolved[] = [];
   /** 참가자: 지금까지 받은 발표의 가장 뒤 판 */
@@ -307,6 +317,9 @@ export class ClaimHub<View = unknown> {
   /** 같은 이의를 되풀이하지 않는다 */
   private readonly objected = new Set<string>();
   private readonly resolvedListeners = new Set<
+    (resolved: ClaimsResolved) => void
+  >();
+  private readonly heardListeners = new Set<
     (resolved: ClaimsResolved) => void
   >();
   private closed = false;
@@ -660,7 +673,10 @@ export class ClaimHub<View = unknown> {
     if (this.seenEarly.some(({ at }) => at < arrived))
       this.options.rejudged?.();
     this.seenEarly = [];
-    for (const before of this.early ?? []) before.current = false;
+    for (const before of this.early ?? []) {
+      before.current = false;
+      if (restarted) before.sameHost = false;
+    }
     if (!restarted) return;
     const told = this.ahead.map((a) => a.board);
     // 첫 화면을 받기 전에 또 새로고침했다
@@ -762,8 +778,8 @@ export class ClaimHub<View = unknown> {
         this.midway.set(seen, false);
       if (early && before !== null && seen < before) this.rewind(seen, before);
       if (early && seen < this.toldBefore) this.options.rejudged?.();
-      for (const { resolved, current } of early ?? [])
-        this.check(resolved, current);
+      for (const { resolved, ...told } of early ?? [])
+        this.check(resolved, told);
       for (const resolved of this.seenEarly.splice(0))
         if (resolved.at < this.arrivedSeen) this.checkAt(resolved);
     }
@@ -944,6 +960,12 @@ export class ClaimHub<View = unknown> {
     return () => this.resolvedListeners.delete(listener);
   }
 
+  /** 참가자: 방장의 발표를 들은 차례대로 안다. 맞춰 보는 것은 나중일 수 있다 */
+  onHeard(listener: (resolved: ClaimsResolved) => void): () => void {
+    this.heardListeners.add(listener);
+    return () => this.heardListeners.delete(listener);
+  }
+
   /**
    * 더 받지 않는다. 걸린 타이머를 끈다. 방장은 닫지 않은 묶음(발표 전)을 버리고, 참가자는 받은 청구의 빠뜨림 이의를
    * 내지 않는다(판 끝에 모두가 닫아 같은 결론이 된다)
@@ -1088,8 +1110,9 @@ export class ClaimHub<View = unknown> {
     if (!resolved) return;
     this.heard();
     this.judgedAt = Math.max(this.judgedAt, resolved.at);
+    for (const l of this.heardListeners) l(resolved);
     if (this.early && resolved.at < (this.latest ?? 0)) {
-      this.early.push({ resolved, current: true });
+      this.early.push({ resolved, current: true, sameHost: true });
       if (this.early.length > MAX_REMEMBERED) this.early.shift();
       // 발표는 들었다. 직접 받은 것은 그때 견주게 남긴다
       for (const { claim } of resolved.entries) {
@@ -1319,8 +1342,11 @@ export class ClaimHub<View = unknown> {
     return false;
   }
 
-  /** 참가자: 방장 발표를 맞춰 본다. `current`: 지금 연결에서 들었다 */
-  private check(resolved: ClaimsResolved, current = true): void {
+  /** 참가자: 방장 발표를 맞춰 본다 */
+  private check(
+    resolved: ClaimsResolved,
+    { current, sameHost }: Told = { current: true, sameHost: true },
+  ): void {
     const tag = `batch${resolved.batch}`;
     if (this.judgedAnew(resolved)) this.options.rejudged?.();
     if (current && this.checkAt(resolved)) this.noteAhead(resolved.at);
@@ -1372,7 +1398,7 @@ export class ClaimHub<View = unknown> {
       this.compareOutcome(tag, entry, expected.get(id));
     }
     if (this.race) {
-      const checked = this.checkRace(this.race, resolved, direct);
+      const checked = this.checkRace(this.race, resolved, direct, sameHost);
       if (claims.some((c) => this.startUnknown(c.seen, resolved.at)))
         this.ordering = Promise.all([this.ordering, checked]).then(
           ([before, found]) =>
@@ -1459,6 +1485,7 @@ export class ClaimHub<View = unknown> {
     race: ClaimRaceSpec,
     resolved: ClaimsResolved,
     direct: ReadonlyMap<string, Received>,
+    sameHost: boolean,
   ): Promise<OrderDoubt | null> {
     const tag = `batch${resolved.batch}`;
     const info = resolved.race;
@@ -1495,8 +1522,10 @@ export class ClaimHub<View = unknown> {
     for (const group of raceGroups(items, race.tieMs))
       for (const item of group) {
         const { seen } = item.claim;
-        if (this.startUnknown(seen, resolved.at)) loose.set(item, group);
-        if (this.midway.get(seen) === true) redone.add(item);
+        // 그 뒤 새로고침한 방장은 그 판을 다시 뒀을 수 있다
+        if (!sameHost || this.startUnknown(seen, resolved.at))
+          loose.set(item, group);
+        if (!sameHost || this.midway.get(seen) === true) redone.add(item);
       }
     const gameNo = this.options.gameNo();
     const arranged = await raceArrange(items, race.tieMs, `b${resolved.batch}`);

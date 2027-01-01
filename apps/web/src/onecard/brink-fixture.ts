@@ -32,6 +32,7 @@ export async function startOnecard(
     bots?: number;
     bankrupt?: boolean;
     plain?: boolean;
+    seed?: string;
   } = {},
 ) {
   const players = options.players ?? 2;
@@ -44,6 +45,7 @@ export async function startOnecard(
   };
   const room = await setupHwatu({
     ...table,
+    ...(options.seed ? { seed: options.seed } : {}),
     guests: players - 1 - (options.bots ?? 0),
     HostRoom: HostRoom as never,
     GuestRoom: GuestRoom as never,
