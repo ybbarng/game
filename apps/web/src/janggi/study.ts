@@ -261,7 +261,7 @@ export function explainFork(board: Board, move: Move): string[] {
 }
 
 /**
- * 잡을까 말까를 말로 풀어 준다: 정답 잡기가 왜 이득인지, 함정 잡기는 누가 다시 잡는지.
+ * 잡을까 말까를 말로 풀어 준다: 정답 잡기가 왜 이득인지, 함정 잡기는 누가 다시 잡거나 그사이 무엇을 잡는지.
  * 장면에서 엔진으로 만들어 문제 데이터와 어긋나지 않는다
  */
 export function explainTrade(board: Board, move: Move, trap: Move): string[] {
@@ -278,12 +278,32 @@ export function explainTrade(board: Board, move: Move, trap: Move): string[] {
   const trapAfter = applyMove(board, trap);
   const trapper = nameAt(trapAfter, trap.to);
   const guard = names(attackers(trapAfter, trap.to, "h"));
-  lines.push(
-    guard
-      ? `${bait} ${ro(trapper)} 잡으면 ${subj(guard)} 다시 잡아 ${obj(trapper)} 잃어요.`
-      : `${bait} 잡으면 그사이 더 큰 기물을 잃어요.`,
-  );
+  const hit = biggestHit(trapAfter);
+  if (guard)
+    lines.push(
+      `${bait} ${ro(trapper)} 잡으면 ${subj(guard)} 다시 잡아 ${obj(trapper)} 잃어요.`,
+    );
+  else if (hit)
+    lines.push(
+      `${bait} ${ro(trapper)} 잡으면 한의 ${subj(nameAt(trapAfter, hit.move.from))} 내 ${obj(pieceAt(trapAfter, hit.move.to))} 잡아요(${PIECE_VALUE[(trapAfter[hit.move.to] as string)[1] as Kind]}점).`,
+    );
   return lines;
+}
+
+/** 한이 바로 다음 수에 잡아 가장 많이 얻는 수와 그 값. 초가 되잡을 수 있으면 잡은 기물의 값을 뺀다 */
+export function biggestHit(board: Board): { move: Move; gain: number } | null {
+  const value = (at: number) =>
+    PIECE_VALUE[(board[at] as string)[1] as Kind] ?? 0;
+  let best: { move: Move; gain: number } | null = null;
+  for (const move of legalMoves(board, "h")) {
+    if (board[move.to] === "") continue;
+    const back = legalMoves(applyMove(board, move), "c").some(
+      (m) => m.to === move.to,
+    );
+    const gain = value(move.to) - (back ? value(move.from) : 0);
+    if (gain > (best?.gain ?? 0)) best = { move, gain };
+  }
+  return best;
 }
 
 /**

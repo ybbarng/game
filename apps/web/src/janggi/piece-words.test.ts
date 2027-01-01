@@ -82,10 +82,10 @@ describe("기물 이름", () => {
   it("자리를 괄호로 적지 않는 글도 한의 병을 병이라 부른다", () => {
     const text = (id: string) =>
       solved.find((s) => s.id === id)?.lines.join(" ") ?? "";
-    // 포를 노리는 것도(defend-11), 다시 잡는 것도(trade-12), 미끼도(trade-13) 한의 병이다
+    // 포를 노리는 것도(defend-11), 그사이 잡는 것도(trade-25), 미끼도(trade-27) 한의 병이다
     expect(text("defend-11")).toContain("한의 병이 포(82)를");
-    expect(text("trade-12")).toContain("병·차가 다시 잡아");
-    expect(text("trade-13")).toContain("53의 병을");
+    expect(text("trade-25")).toContain("한의 병이 내 차(48)를");
+    expect(text("trade-27")).toContain("69의 병을");
   });
 });
 

@@ -94,7 +94,7 @@ const SAMPLES: readonly [string, string, ReasonKind | null][] = [
   // 3·5걸음에서는 잃지만 7걸음까지 읽으면 손해가 없다
   ["discover-2", "13-14", null],
   // 잃지도 얻지도 않는 수. 「바로 얻는 이득이 없어요」는 참이다
-  ["trade-13", "94-95", null],
+  ["trade-27", "94-04", null],
   // 두자마자 빅장인 수는 화면이 바로 안다
   ["defend-2", "76-68", null],
 ];
