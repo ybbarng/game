@@ -109,6 +109,21 @@ it.each([
   expect(room.incidents).toEqual([]);
 });
 
+it("발표의 판 번호가 이미 닿은 화면의 판보다 앞이면, 그 화면이 보이기 전이어도 이의한다", async () => {
+  const room = await startOnecard({ bankrupt: true });
+  await hostMovesUnseen(room);
+  const { turnNo } = stateOf(room.host);
+  // 방장이 발표에 앞 판의 번호를 적는다
+  (room.host.claims as unknown as { latest: number }).latest = turnNo - 1;
+
+  expect(await hostShouts(room)).toEqual([turnNo - 1]);
+  expect(new Set(named(room))).toEqual(
+    new Set([
+      `방장 발표의 판 번호(${turnNo - 1})가 내가 받은 판(${turnNo})과 달라요.`,
+    ]),
+  );
+});
+
 it.each([
   ["화면이 닿은 뒤", false],
   ["화면이 닿기 전", true],
