@@ -1786,7 +1786,7 @@ export class GuestRoom<
    * 방장이 말하는 행동 수로 늘리지 않는다
    */
   private lostMoves: number | null = null;
-  /** 받아들인 방장 발표로 만든 청구 묶음 행동(JSON, 받은 차례) */
+  /** 방장에게서 들은 발표(들은 차례) */
   private readonly resolvedClaims: ClaimsResolved[] = [];
   /**
    * 받지 못한 발표가 끼어 있을 수 있는 자리(`VerifyContext.gaps`): 방장과 끊길 때(새로고침이면 0)까지 받은 발표 수.
@@ -2013,8 +2013,8 @@ export class GuestRoom<
     this.resumedClaims = options.token !== null;
     // 새로고침 전에 받은 발표는 모른다: 처음부터 다시 받은 첫 발표까지가 끊긴 구간이다.
     if (this.resumedClaims) this.claimGaps.push(0);
-    // 받아들인 발표를 남긴다(판 끝 다시 계산에서 `kit.verifyUnsigned`가 기록 속 청구 묶음과 맞춰 본다).
-    this.claims?.onResolved((resolved) => this.resolvedClaims.push(resolved));
+    // 들은 발표를 남긴다(판 끝 다시 계산에서 `kit.verifyUnsigned`가 기록 속 청구 묶음과 맞춰 본다).
+    this.claims?.onHeard((resolved) => this.resolvedClaims.push(resolved));
 
     this.transport.onPeerJoin((peerId) => {
       const thoughtLinked = this.peers.has(peerId);

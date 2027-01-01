@@ -1501,6 +1501,100 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       expect(await firstScreen(2, 1)).toEqual([]);
     });
 
+    it("발표는 첫 화면을 기다리는 동안에도 들은 차례대로 안다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      const { host, g1 } = t.hubs;
+      g1.observe(2);
+      g1.hostLost();
+      g1.hostBack(true);
+      const heard: number[] = [];
+      const checked: number[] = [];
+      g1.onHeard((r) => heard.push(r.at));
+      g1.onResolved((r) => checked.push(r.at));
+      const { transport } = (
+        host as unknown as { options: { transport: Transport } }
+      ).options;
+      for (const at of [1, 2]) {
+        const told = { v: 1, kind: "claims-resolved", game: "race", at };
+        transport.send({ ...told, batch: at, entries: [], race: { rt: [] } });
+      }
+      t.clock.advance(1_000);
+      expect([heard, checked]).toEqual([[1, 2], [2]]);
+      g1.observe(2);
+      expect([heard, checked]).toEqual([
+        [1, 2],
+        [2, 1],
+      ]);
+    });
+
+    /** 1번 판에서 한 장인 사람이 `ones`일 때의 동점 발표를 들은 뒤, 다시 이어져 처음 본 것과 같은 1번 판을 받는다 */
+    const tieThenSameBoard = async (ones: number[], restarted: boolean) => {
+      const options = { ones: [OWNER] };
+      const t = setup(options);
+      warmUp(t.clock);
+      const { host, g1, g2 } = t.hubs;
+      for (const board of [1, 2])
+        for (const hub of [host, g1, g2]) hub.observe(board);
+      options.ones = ones;
+      for (const g of [g1, g2]) g.hostLost();
+      host.reopen();
+      for (const board of [0, 1]) host.observe(board);
+      for (const g of [g1, g2]) {
+        g.hostBack(true);
+        g.claim({}, { seen: 1, rtMs: 5_000 });
+      }
+      t.clock.advance(1_500);
+      await until(() => t.resolved.length === 1);
+      t.clock.advance(100);
+      expect(order(t.resolved[0])).toEqual([1, OWNER]);
+      options.ones = [OWNER];
+      for (const g of [g1, g2]) {
+        g.hostLost();
+        g.hostBack(restarted);
+        g.observe(1);
+      }
+      await cryptoIdle();
+      return t;
+    };
+
+    it("발표를 들은 뒤 새로고침한 방장과 다시 이어져도, 정직한 방장의 순서를 이의하지 않는다", async () => {
+      const t = await tieThenSameBoard([1], true);
+      expect(t.objections).toEqual([]);
+      expect(t.rejudged.has("g1")).toBe(true);
+      expect(t.unordered.size).toBe(0);
+    });
+
+    it("발표를 들은 뒤 같은 연결로 다시 이어졌으면, 그 순서를 화면의 판과 견준다", async () => {
+      const t = await tieThenSameBoard([1], false);
+      expect(t.objections).toEqual(
+        ["g1", "g2"].map(
+          (id) => `${id}:0:방장 발표의 순서가 반응 시간 겨루기 순서와 달라요.`,
+        ),
+      );
+    });
+
+    it("다시 이어진 뒤 새로 들은 발표만 첫 화면의 판 번호와 견준다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      const { host, g1 } = t.hubs;
+      g1.observe(3);
+      const { transport } = (
+        host as unknown as { options: { transport: Transport } }
+      ).options;
+      for (const [batch, restarted] of [true, false].entries()) {
+        g1.hostLost();
+        g1.hostBack(restarted);
+        const told = { v: 1, kind: "claims-resolved", game: "race", batch };
+        transport.send({ ...told, at: batch, entries: [], race: { rt: [] } });
+        t.clock.advance(1_000);
+      }
+      g1.observe(2);
+      expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([
+        "g1:0:방장 발표의 판 번호(1)가 내가 받은 판(2)과 달라요.",
+      ]);
+    });
+
     it("한 판 더에서는 앞 게임에서 먼저 온 발표를 보지 않는다", async () => {
       const { t, heard } = await beforeScreen();
       t.nextGame("host", "g1", "g2");
