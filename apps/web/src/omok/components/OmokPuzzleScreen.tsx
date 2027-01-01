@@ -17,6 +17,14 @@ import {
 import type { ReviewRun } from "@/components/study/review-run";
 import { subj } from "@/lib/josa";
 
+import {
+  attackFirstHint,
+  attackMidHint,
+  attackMidHintText,
+  attackPrompt,
+  attackWrong,
+  attackWrongText,
+} from "../attack-words";
 import { countWord, escapeWrongText } from "../escape";
 import { useOmokStudyProgress } from "../progress";
 import {
@@ -36,9 +44,6 @@ import {
   solutionOf,
 } from "../study";
 import { OmokBoard } from "./OmokBoard";
-
-/** 몇 수 안인지 보일 때 쓰는 말 */
-const COUNT = ["", "한", "두", "세", "네", "다섯"];
 
 /** 오목 문제 하나. 내가 흑으로 둔다(「금지로 이기기」만 백, `meOf`) */
 export function OmokPuzzleScreen({
@@ -88,11 +93,31 @@ function OmokPuzzleRun({
   const [aim, setAim] = useState<number | null>(null);
   // 금지 자리를 누르면 엔진이 받지 않으므로 까닭을 알린다(틀린 것으로 치지 않는다).
   const [notice, setNotice] = useState<string | null>(null);
+  // 공격: 마지막 틀린 수의 글
+  const [attackMiss, setAttackMiss] = useState({ text: "", hint: "" });
   const run = usePuzzleRun<OmokState, number>({
     // 오목은 돌 놓는 소리(잡기가 없어 둘 다 같다)
     sounds: { move: "stone", capture: "stone" },
     initial: () => puzzleState(puzzle),
-    judge: (state, move, at) => judgeMove(puzzle, state.board, move, at),
+    judge: (state, move, at) => {
+      const verdict = judgeMove(puzzle, state.board, move, at);
+      if (puzzle.kind === "attack" && verdict === "wrong")
+        setAttackMiss({
+          text: attackWrongText(
+            puzzle,
+            attackWrong(puzzle, state.board, move, at),
+            at,
+          ),
+          hint:
+            at === 0
+              ? (attackFirstHint(puzzle) ?? set.hint)
+              : attackMidHintText(
+                  puzzle,
+                  attackMidHint(puzzle, state.board, at),
+                ),
+        });
+      return verdict;
+    },
     apply: (state, move) => {
       const result = step(state, 0, { type: "place", at: move });
       return result.ok ? { state: result.state, capture: false } : null;
@@ -126,21 +151,9 @@ function OmokPuzzleRun({
   const me = meOf(puzzle);
   const foeName = STONE_NAME[other(me)];
 
-  /** 금지로 이기기(목표는 문제마다 `goal`) */
-  const forbiddenPlay = puzzle.kind === "attack" && puzzle.asWhite === true;
-  /** 몰아붙이는 수단: 넷만, 또는 넷과 열린 셋 */
-  const means =
-    puzzle.kind === "attack" && puzzle.threes ? "넷과 열린 셋으로" : "넷으로";
   const goal =
-    puzzle.kind === "attack" && run.step > 0
-      ? forbiddenPlay
-        ? "계속 몰아붙여 다섯을 만드세요."
-        : `계속 ${means} 몰아 다섯을 만드세요.`
-      : puzzle.goal
-        ? puzzle.goal
-        : puzzle.kind === "attack" && puzzle.moves >= 3
-          ? `${means} 몰아붙여 ${COUNT[puzzle.moves] ?? puzzle.moves} 수 안에 이기세요.`
-          : set.prompt;
+    (puzzle.kind === "attack" ? attackPrompt(puzzle, run.step) : puzzle.goal) ??
+    set.prompt;
   // 손가락은 한 번 겨누고 다시 눌러 둔다(대국 화면과 같다).
   /** 금지 자리면 까닭을 알리고 true(틀린 것으로 치지 않는다) */
   const warnForbidden = (at: number): boolean => {
@@ -217,11 +230,7 @@ function OmokPuzzleRun({
       }
       wrongText={
         puzzle.kind === "attack"
-          ? puzzle.race
-            ? "그 수로는 흑이 먼저 이기지 못해요."
-            : forbiddenPlay
-              ? "그 수로는 정해진 수 안에 이기지 못해요."
-              : "그 수로는 몰아붙일 수 없어요."
+          ? attackMiss.text
           : puzzle.kind === "pick"
             ? puzzle.reason === "opening"
               ? "그 자리는 흑이 이긴다고 알려진 모양(화월·포월)이 아니에요."
@@ -230,7 +239,7 @@ function OmokPuzzleRun({
               ? escapeWrongText(puzzle, run.lastMove)
               : "그 수로는 백의 공격을 못 막아요."
       }
-      wrongHint={set.hint}
+      wrongHint={puzzle.kind === "attack" ? attackMiss.hint : set.hint}
       shown={run.revealed}
       explain={run.explain}
       canHint={run.step === 0}

@@ -708,7 +708,7 @@ export const OMOK_LESSONS: readonly OmokLesson[] = [
         check: firstAt("K8"),
         success:
           "흑은 J8을 막을 수 없어요(3·3 금지). 다음 수에 J8로 다섯이에요!",
-        fail: "그 넷은 흑이 막을 수 있어요. 막을 자리가 흑에게 금지가 되게 해 봐요.",
+        fail: "그 수로는 흑이 막을 수 없는 넷이 되지 않아요. 막을 자리가 흑에게 금지가 되게 해 봐요.",
         solution: [place("K8")],
         mistake: [place("J8")],
       },
