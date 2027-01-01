@@ -249,9 +249,9 @@ export class ClaimHub<View = unknown> {
   private readonly heardBack = new Set<string>();
   /**
    * 참가자: 연결 아이디가 바뀐 방장(새로고침)의 첫 화면을 기다린다. 그 앞에 온, 내가 본 판보다 앞 판의 발표는 그 화면이
-   * 닿은 뒤에 본다. 아니면 null
+   * 닿은 뒤에 본다. `current`: 지금 연결에서 들었다. 아니면 null
    */
-  private early: ClaimsResolved[] | null = null;
+  private early: { resolved: ClaimsResolved; current: boolean }[] | null = null;
   /** 참가자: 그 첫 화면 앞에 본 발표 */
   private seenEarly: ClaimsResolved[] = [];
   /** 참가자: 지금까지 받은 발표의 가장 뒤 판 */
@@ -534,6 +534,7 @@ export class ClaimHub<View = unknown> {
    */
   private answered(n: number, sent: number, board: number | null): void {
     for (const entry of this.received.values()) {
+      if (entry.announced) continue;
       if (entry.probe) {
         if (n < entry.probe.n) continue;
         if (entry.probe.last) this.omitted(entry);
@@ -655,7 +656,11 @@ export class ClaimHub<View = unknown> {
     if (this.line !== "lost") return;
     this.line = "back";
     // 끊긴 사이 정직한 방장이 다음 판으로 나아갔을 수 있다
+    const arrived = this.arrivedSeen ?? Number.NEGATIVE_INFINITY;
+    if (this.seenEarly.some(({ at }) => at < arrived))
+      this.options.rejudged?.();
     this.seenEarly = [];
+    for (const before of this.early ?? []) before.current = false;
     if (!restarted) return;
     const told = this.ahead.map((a) => a.board);
     // 첫 화면을 받기 전에 또 새로고침했다
@@ -757,7 +762,8 @@ export class ClaimHub<View = unknown> {
         this.midway.set(seen, false);
       if (early && before !== null && seen < before) this.rewind(seen, before);
       if (early && seen < this.toldBefore) this.options.rejudged?.();
-      for (const resolved of early ?? []) this.check(resolved);
+      for (const { resolved, current } of early ?? [])
+        this.check(resolved, current);
       for (const resolved of this.seenEarly.splice(0))
         if (resolved.at < this.arrivedSeen) this.checkAt(resolved);
     }
@@ -1083,11 +1089,24 @@ export class ClaimHub<View = unknown> {
     this.heard();
     this.judgedAt = Math.max(this.judgedAt, resolved.at);
     if (this.early && resolved.at < (this.latest ?? 0)) {
-      this.early.push(resolved);
+      this.early.push({ resolved, current: true });
+      if (this.early.length > MAX_REMEMBERED) this.early.shift();
+      // 발표는 들었다. 직접 받은 것은 그때 견주게 남긴다
+      for (const { claim } of resolved.entries) {
+        const got = this.received.get(claim.claimId);
+        if (!got) continue;
+        got.announced = true;
+        got.cancel?.();
+        got.cancel = null;
+      }
       // 화면이 끝내 오지 않으면 맞춰 보지 못한다
       this.options.rejudged?.();
     } else {
       if (this.early) this.seenEarly.push(resolved);
+      if (this.seenEarly.length > MAX_REMEMBERED) {
+        this.seenEarly.shift();
+        this.options.rejudged?.();
+      }
       this.check(resolved);
     }
   }
@@ -1300,11 +1319,11 @@ export class ClaimHub<View = unknown> {
     return false;
   }
 
-  /** 참가자: 방장 발표를 맞춰 본다 */
-  private check(resolved: ClaimsResolved): void {
+  /** 참가자: 방장 발표를 맞춰 본다. `current`: 지금 연결에서 들었다 */
+  private check(resolved: ClaimsResolved, current = true): void {
     const tag = `batch${resolved.batch}`;
     if (this.judgedAnew(resolved)) this.options.rejudged?.();
-    if (this.checkAt(resolved)) this.noteAhead(resolved.at);
+    if (current && this.checkAt(resolved)) this.noteAhead(resolved.at);
     const claims = resolved.entries.map((e) => e.claim);
     const ids = new Set(claims.map((c) => c.claimId));
     if (ids.size !== claims.length)
