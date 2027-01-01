@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+
+import { until } from "@/hwatu/fair-room-fixture";
+import { SCREENS_DIFFER } from "@/net/fair-verify";
+import { resultOf } from "@/net/fold-start-fixture";
+import { keepStore } from "@/net/stale-store-fixture";
+
+import {
+  gathered,
+  type OnecardRoom,
+  reloadGuest,
+  reloadHost,
+  startOnecard,
+  stateOf,
+  toNextBoard,
+  viewOf,
+} from "./brink-fixture";
+
+/** 끝까지 두고 첫 참가자가 들은 끝 결과 */
+async function endResult(room: OnecardRoom) {
+  while (stateOf(room.host).phase !== "over") await toNextBoard(room);
+  await until(() => room.audits.length > 0, "끝 결과");
+  return room.audits.splice(0);
+}
+
+it.each([
+  ["사람 둘", { players: 2 }],
+  ["사람 둘과 컴퓨터 둘", { players: 4, bots: 2 }],
+])(
+  "원카드 일반방 %s: 방장이 앞 판으로 돌아와도 그 판의 외침을 판정한다",
+  async (_, seats) => {
+    const room = await startOnecard({ ...seats, plain: true, bankrupt: true });
+    // 참가자의 수가 빠지면 참가자가 다시 보내 판이 바로 나온다. 방장이 둘 차례에서 붙잡는다
+    for (let i = 0; i < 2; i++) await toNextBoard(room);
+    keepStore(room.store as never);
+    await toNextBoard(room);
+    const seen = room.guest.claims?.latestSeen() ?? 0;
+    const heard: unknown[] = [];
+    room.guest.claims?.onResolved((r) => {
+      heard.push(...r.entries.map((e) => [e.claim.seen, e.outcome]));
+    });
+
+    await reloadHost(room);
+    await until(() => viewOf(room.guest).turnNo < seen, "앞 판의 화면");
+    room.guest.claims?.claim({}, { rtMs: 300 });
+    await gathered(room);
+
+    expect(heard).toEqual([
+      [stateOf(room.host).turnNo, { status: "judged", verdict: "shout" }],
+    ]);
+    expect(room.incidents).toEqual([]);
+  },
+);
+
+describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다른 판에서 외침을 판정했다", () => {
+  /** 참가자는 돌아온 방장에게서 한 판 앞의 화면과 발표를 받고, 그 뒤에 지금 화면을 받는다 */
+  async function rejudged() {
+    const room = await startOnecard({ plain: true, bankrupt: true });
+    const { net, host } = room;
+    const send = host.transport.send.bind(host.transport);
+    const screens: { view: { turnNo: number } }[] = [];
+    host.transport.send = (message, to) => {
+      const m = message as { t?: string; view: { turnNo: number } };
+      if (m.t === "snapshot") screens.push(structuredClone(m));
+      send(message, to);
+    };
+    await toNextBoard(room);
+    await toNextBoard(room);
+    const { turnNo } = stateOf(host);
+    const earlier = screens.find((s) => s.view.turnNo === turnNo - 1);
+
+    const join = net.join.bind(net);
+    const later: (() => void)[] = [];
+    let sent = false;
+    let holding = true;
+    net.join = (id) => {
+      const transport = join(id);
+      const pass = transport.send.bind(transport);
+      transport.send = (message, to) => {
+        const m = message as { t?: string; kind?: string; at: number };
+        if (!holding) pass(message, to);
+        else if (m.kind === "claims-resolved") pass({ ...m, at: m.at - 1 }, to);
+        else if (m.t !== "snapshot") pass(message, to);
+        else {
+          if (!sent) pass({ ...earlier, resync: true }, to);
+          sent = true;
+          later.push(() => pass(message, to));
+        }
+      };
+      return transport;
+    };
+    await reloadHost(room);
+    net.join = join;
+    room.guest.claims?.claim({}, { seen: turnNo - 1, rtMs: 300 });
+    await gathered(room);
+    holding = false;
+    for (const pass of later) pass();
+    expect(room.incidents).toEqual([]);
+    return room;
+  }
+
+  const UNCHECKED = [{ ok: true, unchecked: SCREENS_DIFFER }];
+
+  it("끝 기록이 맞아도 끝 결과는 「확인하지 못함」이다", async () => {
+    expect(await endResult(await rejudged())).toEqual(UNCHECKED);
+  });
+
+  it("참가자가 새로고침해도 끝 결과는 「확인하지 못함」이다", async () => {
+    const room = await rejudged();
+    const fresh = reloadGuest(room);
+    room.guests[0] = fresh;
+    await until(() => fresh.match !== null, "돌아온 참가자의 화면");
+    expect(await endResult(room)).toEqual(UNCHECKED);
+  });
+
+  it("한 판 더의 끝 결과는 「문제없음」이다", async () => {
+    const room = await rejudged();
+    await endResult(room);
+    expect(await resultOf(room.host.rematch())).toBe("시작");
+    await until(
+      () => room.guest.match !== null && viewOf(room.guest).turnNo === 0,
+      "새 게임 첫 화면",
+    );
+    expect(await endResult(room)).toEqual([{ ok: true }]);
+  });
+});

@@ -7,48 +7,20 @@ import { resultOf } from "@/net/fold-start-fixture";
 import { holdsFromHost } from "@/net/unopened-round-fixture";
 
 import {
+  gathered,
   type OnecardRoom,
   reloadHost,
   startOnecard,
   stateOf,
+  toNextBoard,
   viewOf,
 } from "./brink-fixture";
-
-/** 둘 사람이 카드를 먹어(`plays`면 낼 카드가 있으면 내) 다음 판이 모두의 화면에 나올 때까지 */
-async function toNextBoard(room: OnecardRoom, plays = false) {
-  const before = stateOf(room.host).turnNo;
-  const players = [room.host, ...room.guests];
-  let acted = -1;
-  await until(() => {
-    const { turnNo, version, phase } = stateOf(room.host);
-    if (turnNo > before || phase === "over")
-      return players.every((p) => p.match && viewOf(p).version === version);
-    const mover = players.find((p) => viewOf(p).decision === "turn");
-    // 컴퓨터는 시계가 가야 둔다
-    if (!mover) room.clock.advance(100);
-    else if (viewOf(mover).version !== acted) {
-      const { version: now, moves } = viewOf(mover);
-      acted = now;
-      const card = plays && moves.find((m) => m.type === "play");
-      mover.match?.submit(card || { type: "draw" });
-    }
-    return false;
-  }, "다음 판");
-}
 
 /** 첫 참가자가 듣는 발표 */
 function announcements(room: OnecardRoom): ClaimsResolved[] {
   const heard: ClaimsResolved[] = [];
   room.guest.claims?.onResolved((r) => heard.push(r));
   return heard;
-}
-
-/** 모인 외침을 방장이 발표할 때까지 시계를 감는다 */
-async function gathered(room: OnecardRoom) {
-  for (let i = 0; i < 10; i++) {
-    room.clock.advance(200);
-    await cryptoIdle();
-  }
 }
 
 it("원카드: 방장과 끊긴 사이에 발표된 외침이 이어진 뒤에 닿으면, 발표를 확인하지 못했다고만 알린다", async () => {
