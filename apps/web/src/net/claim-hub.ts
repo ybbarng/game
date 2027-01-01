@@ -252,6 +252,8 @@ export class ClaimHub<View = unknown> {
    * 닿은 뒤에 본다. 아니면 null
    */
   private early: ClaimsResolved[] | null = null;
+  /** 참가자: 그 첫 화면 앞에 본 발표 */
+  private seenEarly: ClaimsResolved[] = [];
   /** 참가자: 지금까지 받은 발표의 가장 뒤 판 */
   private judgedAt = Number.NEGATIVE_INFINITY;
   /** 참가자: 새로고침한 방장이 그 전에 말한 가장 뒤 판(발표한 판이나, 화면이 닿지 않은 판) */
@@ -652,6 +654,8 @@ export class ClaimHub<View = unknown> {
   hostBack(restarted = false): void {
     if (this.line !== "lost") return;
     this.line = "back";
+    // 끊긴 사이 정직한 방장이 다음 판으로 나아갔을 수 있다
+    this.seenEarly = [];
     if (!restarted) return;
     const told = this.ahead.map((a) => a.board);
     // 첫 화면을 받기 전에 또 새로고침했다
@@ -754,6 +758,8 @@ export class ClaimHub<View = unknown> {
       if (early && before !== null && seen < before) this.rewind(seen, before);
       if (early && seen < this.toldBefore) this.options.rejudged?.();
       for (const resolved of early ?? []) this.check(resolved);
+      for (const resolved of this.seenEarly.splice(0))
+        if (resolved.at < this.arrivedSeen) this.checkAt(resolved);
     }
     if (guest) this.screens.set(screen, seen);
     if (this.skipped && before !== null && seen > before) this.noteUnsure();
@@ -966,6 +972,7 @@ export class ClaimHub<View = unknown> {
     this.seenAtLoss = null;
     this.back = null;
     this.early = null;
+    this.seenEarly = [];
     this.judgedAt = Number.NEGATIVE_INFINITY;
     this.rewound = null;
     this.replayedTo = null;
@@ -1079,7 +1086,10 @@ export class ClaimHub<View = unknown> {
       this.early.push(resolved);
       // 화면이 끝내 오지 않으면 맞춰 보지 못한다
       this.options.rejudged?.();
-    } else this.check(resolved);
+    } else {
+      if (this.early) this.seenEarly.push(resolved);
+      this.check(resolved);
+    }
   }
 
   /** 청구 하나를 받아들인다(내 것도, 그때 `from`은 null) */
@@ -1269,22 +1279,32 @@ export class ClaimHub<View = unknown> {
     });
   }
 
+  /**
+   * 참가자: 발표의 판 번호가 내가 받은 판과 맞는가. 방장 화면은 내 화면보다 늦을 수 없다. 줄여 말하면 옛 판 청구를 받아
+   * 주려는 것이다. 정직한 방장도 새로고침하면 앞 판으로 돌아올 수 있다
+   */
+  private checkAt({ batch, at }: ClaimsResolved): boolean {
+    const shown = this.latest ?? Number.NEGATIVE_INFINITY;
+    const mine = this.early
+      ? shown
+      : Math.max(shown, this.arrivedSeen ?? shown);
+    if (mine === Number.NEGATIVE_INFINITY) return true;
+    // 끊긴 뒤 화면을 다시 받기 전이면 발표가 그 화면보다 먼저 올 수 있다
+    const strict = !this.behind && (this.options.strictAt?.() ?? true);
+    if (at >= mine && !(strict && at !== mine)) return true;
+    this.raise(
+      `batch${batch}:at`,
+      0,
+      `방장 발표의 판 번호(${at})가 내가 받은 판(${mine})과 달라요.`,
+    );
+    return false;
+  }
+
   /** 참가자: 방장 발표를 맞춰 본다 */
   private check(resolved: ClaimsResolved): void {
     const tag = `batch${resolved.batch}`;
     if (this.judgedAnew(resolved)) this.options.rejudged?.();
-    // 판 번호: 방장 화면은 내 화면보다 늦을 수 없다. 줄여 말하면 옛 판 청구를 받아 주려는 것이다.
-    if (this.latest !== null) {
-      // 끊긴 뒤 화면을 다시 받기 전이면 발표가 그 화면보다 먼저 올 수 있다
-      const strict = !this.behind && (this.options.strictAt?.() ?? true);
-      if (resolved.at < this.latest || (strict && resolved.at !== this.latest))
-        this.raise(
-          `${tag}:at`,
-          0,
-          `방장 발표의 판 번호(${resolved.at})가 내가 받은 판(${this.latest})과 달라요.`,
-        );
-      else this.noteAhead(resolved.at);
-    } else this.noteAhead(resolved.at);
+    if (this.checkAt(resolved)) this.noteAhead(resolved.at);
     const claims = resolved.entries.map((e) => e.claim);
     const ids = new Set(claims.map((c) => c.claimId));
     if (ids.size !== claims.length)
