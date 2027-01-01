@@ -481,7 +481,8 @@
   - 일반방(멘탈 포커 아님) 시험도 같다: 방장·참가자 비밀 값이 진짜 난수면 공동 시드가 실행마다 달라, 마이티 일반방 공격 시험이 「모두 포기해 다시 나누는 판이 있을 수 있다」며 판 수를 늘려 가며 돌았다. 게임을 시작하는 일반방 시험은 `net/room-random-fixture.ts`의 `roomRandom(씨앗)`으로 방장(`host`)·i번째 참가자(`guest(i)`) 난수원을 넘긴다(새로고침한 참가자도 같은 i). 대기실·서명만 보는 시험과 시드를 쓰지 않는 시험 게임(`claim-fixture.ts`의 `buttonKit`)은 넘기지 않는다.
   - 제품 난수원은 그대로다: `testRandom`을 넘기지 않으면 `Party`는 `randomBelow`(Web Crypto), 방은 `newSecret`을 쓴다. 씨앗 난수원(splitmix64)은 암호용이 아니라, 만드는 함수는 하위 경로로만 내보내고 묶음 `@game/fair-play`에는 타입만 둔다. 점검: `scripts/fair-test-random.test.mjs`(늘 도는 묶음)가 제품 소스에서 그 경로를 부르지 않는지 본다, `packages/fair-play/src/test-random.test.ts`(이름만으로 정해짐, 넘기지 않으면 매번 다르게 섞음).
 - **멘탈 포커 방 시험은 한 번 계산한 거듭제곱을 기억해 쓴다(2027-01-01).** 가장 느린 방 시험 셋은 시간의 57~66%를 군의 `pow` 하나에 썼다(CPU 프로파일). 씨앗이 같으니 여러 기기가 같은 증명을 확인하고 한 파일의 시험들이 같은 판을 다시 시작하며, `pow` 호출의 58~90%가 이미 계산한 밑과 지수였다(느린 여덟 파일에서 셈). 시험 틀 넷(`net/fair-room-fixture.ts`·`net/start-room-fixture.ts`·`hearts/fair-room-fixture.ts`·`hwatu/fair-room-fixture.ts`)이 `net/remember-pow-fixture.ts`의 `rememberPow`로 군마다 밑과 지수에 대한 답을 기억한다. 섞기·증명의 횟수와 나누는 방식, 판정은 그대로다.
-  - 기억을 쓰면 같은 밑과 지수에 때마다 다른 답을 내는 고장은 못 본다. 그래서 `onecard/fair-room.test.ts`는 `forgetPow()`로 진짜 `pow`만 쓰며 한 판을 끝까지 돈다(섞기·다시 섞기·섞기 증명·열쇠 증명·판 끝 검증). 군 계산을 보는 `packages/fair-play`의 시험에는 기억을 넣지 않는다.
+  - 기억을 쓰면 같은 밑과 지수에 때마다 다른 답을 내는 고장은 못 본다. 그래서 `onecard/fair-room.test.ts`는 `forgetPow()`로 진짜 `pow`만 쓰며 한 판을 끝까지 돈다(섞기·다시 섞기·섞기 증명·열쇠 증명·판 끝 검증). 판 끝 검증은 섞기 증명을 기다리지 않으니, 두 기기가 상대의 증명을 회마다 다시 계산해 참으로 끝냈는지도 센다. 군 계산을 보는 `packages/fair-play`의 시험에는 기억을 넣지 않는다.
+  - 제품이 같은 계산을 더 많이 하게 되어 느려진 것은 이 시험들의 시간에 거의 나타나지 않는다(기억한 답을 돌려준다).
   - 제품 코드는 이 파일을 부르지 않는다. 점검: `scripts/fair-test-random.test.mjs`, 기억 자체는 `net/remember-pow.test.ts`.
 - `packages/fair-play`: 메시지로 하는 섞기·나눠 주기(`device.test.ts`), 6마 다시 섞기(`protocol.test.ts`)
 - `apps/web/src/net/fair-room.test.ts`(메모리 네트워크, 1024비트):

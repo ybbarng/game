@@ -42,6 +42,14 @@ function importsSeeded(text) {
   return VALUE_IMPORT.test(text) || DYNAMIC_IMPORT.test(text);
 }
 
+/** 거듭제곱을 기억하는 시험 틀을 부르는 꼴(확장자를 붙인 것도) */
+function usesRememberedPow(text) {
+  return (
+    text.includes("remember-pow-fixture") &&
+    /["'][^"']*\/remember-pow-fixture(\.[cm]?[jt]s)?["']/.test(text)
+  );
+}
+
 describe("멘탈 포커 시험 난수원", () => {
   const files = [...sources("apps"), ...sources("packages")];
 
@@ -66,9 +74,7 @@ describe("멘탈 포커 시험 난수원", () => {
 
   it("거듭제곱을 기억하는 시험 틀도 시험·시험 틀만 부른다", () => {
     const users = files.filter((f) =>
-      /["'][^"']*\/remember-pow-fixture["']/.test(
-        readFileSync(path.join(ROOT, f), "utf8"),
-      ),
+      usesRememberedPow(readFileSync(path.join(ROOT, f), "utf8")),
     );
     expect(users).toContain("apps/web/src/net/fair-room-fixture.ts");
     expect(users.filter((f) => !TEST_ONLY.test(f))).toEqual([]);
@@ -98,5 +104,15 @@ describe("멘탈 포커 시험 난수원", () => {
     expect(
       importsSeeded('import type { SeededTestRandom } from "./test-random";'),
     ).toBe(false);
+    for (const from of [
+      "./remember-pow-fixture",
+      "./remember-pow-fixture.ts",
+      "@/net/remember-pow-fixture",
+    ])
+      expect(usesRememberedPow(`import { rememberPow } from "${from}";`)).toBe(
+        true,
+      );
+    // 주석에 적은 이름은 부르는 것이 아니다
+    expect(usesRememberedPow("// net/remember-pow-fixture.ts")).toBe(false);
   });
 });
