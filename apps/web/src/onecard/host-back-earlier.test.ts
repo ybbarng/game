@@ -240,11 +240,17 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
     afterEach(() => vi.restoreAllMocks());
 
     /**
-     * 방장이 한 판 앞으로 돌아와, 그보다 앞 판에 난 동점 외침 둘을 참가자가 아는 것과 다른 순서로 발표하고 게임을
-     * 끝까지 둔다. 참가자가 순서를 견주는 해시는 돌려준 함수를 부를 때까지 끝나지 않는다. `heard`는 발표를 들은 첫
-     * 참가자로 한 번 부른다
+     * 방장이 한 판 앞으로 돌아와, 그보다 앞 판에 난 동점 외침 둘을 참가자가 아는 것과 다른 순서로(`same`이면 같은
+     * 순서로) 발표하고 게임을 끝까지 둔다. 참가자가 순서를 견주는 해시는 돌려준 함수를 부를 때까지 끝나지 않는다.
+     * `heard`는 발표를 들은 첫 참가자로 한 번 부른다
      */
-    async function endsWhileHashing(heard?: (guest: AnyGuest) => void) {
+    async function endsWhileHashing({
+      same = false,
+      heard,
+    }: {
+      same?: boolean;
+      heard?: (guest: AnyGuest) => void;
+    } = {}) {
       const room = await startOnecard({
         players: 3,
         plain: true,
@@ -281,7 +287,8 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
       const announce = hub.announce.bind(hub);
       hub.announce = (resolved) => {
         announced = true;
-        announce({ ...resolved, entries: [...resolved.entries].reverse() });
+        const entries = [...resolved.entries];
+        announce({ ...resolved, entries: same ? entries : entries.reverse() });
       };
       for (const g of room.guests)
         g.claims?.claim({}, { seen: back - 1, rtMs: 300 });
@@ -302,12 +309,13 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
     }
 
     it.each([
-      ["끝나면", "release", SCREENS_DIFFER],
-      ["끝나지 않아도", "advance", SHOUTS_UNORDERED],
+      ["순서가 다르면 「확인하지 못함」", false, "release", SHOUTS_UNORDERED],
+      ["순서가 같으면 「문제없음」", true, "release", null],
+      ["끝나지 않으면 「확인하지 못함」", true, "advance", SHOUTS_UNORDERED],
     ] as const)(
-      "해시가 %s 끝 결과는 「확인하지 못함」으로 나온다",
-      async (_when, how, unchecked) => {
-        const { room, release } = await endsWhileHashing();
+      "끝 결과는 해시를 기다렸다가 나온다(%s)",
+      async (_when, same, how, unchecked) => {
+        const { room, release } = await endsWhileHashing({ same });
         // 결과를 내기 전에 기다린다
         expect(room.audits).toEqual([]);
         if (how === "release") release();
@@ -316,7 +324,7 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
         // 결과를 낸 뒤에 끝난 해시는 결과를 다시 알리지 않는다
         release();
         await cryptoIdle();
-        const result = { ok: true, unchecked };
+        const result = { ok: true, ...(unchecked ? { unchecked } : {}) };
         expect(room.audits).toEqual([result, result]);
       },
     );
@@ -325,7 +333,7 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
       ["해시를 기다리다", false],
       ["끝 기록을 듣자마자", true],
     ])("참가자가 %s 방을 나가면 더 기다리지 않는다", async (_when, atOnce) => {
-      const { room } = await endsWhileHashing((guest) => {
+      const heard = (guest: AnyGuest) => {
         const { claims } = guest;
         if (!atOnce || !claims) return;
         // 끝 기록을 들으면 외침 통로부터 닫는다
@@ -335,7 +343,8 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
           close();
           guest.leave();
         };
-      });
+      };
+      const { room } = await endsWhileHashing({ heard });
       if (!atOnce) room.guest.leave();
       // 시계를 감지 않아도 나온다
       await until(() => room.audits.length > 0, "나간 참가자의 끝 결과");
@@ -349,7 +358,8 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
       expect(room.audits).toEqual([]);
       release();
       expect(await again).toBe("시작");
-      expect(room.audits.splice(0)).toEqual([...UNCHECKED, ...UNCHECKED]);
+      const last = { ok: true, unchecked: SHOUTS_UNORDERED };
+      expect(room.audits.splice(0)).toEqual([last, last]);
       await until(
         () =>
           room.guests.every((g) => g.match !== null && viewOf(g).turnNo === 0),
