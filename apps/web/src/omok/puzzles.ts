@@ -1091,7 +1091,8 @@ const RENJU = [
 const OPENING_GOAL =
   "흑 셋째 수예요. 흑이 이긴다고 알려진 모양(화월·포월)을 만드세요.";
 const BUILD_GOAL = "백의 열린 셋을 막으면서 흑 열린 셋도 만드세요.";
-const RACE_GOAL = "백에게 열린 셋이 있어요. 이 판에서 가장 좋은 수는?";
+const RACE_GOAL =
+  "백에게 열린 셋이 있어요. 이길 수 있으면 가장 빨리 이기는 수를, 없으면 막는 수를 두세요.";
 
 const opening = (white: string, answers: string[]) => ({
   kind: "pick" as const,
@@ -1355,7 +1356,7 @@ const THREES = [
   },
 ];
 
-/** 몇 수 안인지(목표 글) */
+/** 백이 몇 번 두는지(목표 글) */
 const MOVE_COUNT_WORDS = ["", "한", "두", "세", "네"];
 
 type ForbiddenScene = Scene & { answer: string; moves: number };
@@ -1714,7 +1715,7 @@ const forbiddenWin = [...FORBIDDEN_WIN]
       moves: s.moves,
       black: s.black,
       white: s.white,
-      goal: `백 차례예요. 흑이 막아야 할 자리를 금지 자리로 만들어 ${MOVE_COUNT_WORDS[s.moves]} 수 안에 이기세요.`,
+      goal: `백 차례예요. 흑이 막아야 할 자리를 금지 자리로 만들어 ${MOVE_COUNT_WORDS[s.moves]} 번 안에 이기세요.`,
       solution: s.answer,
     }),
   );
@@ -1878,16 +1879,16 @@ export const OMOK_PUZZLE_SETS: readonly OmokPuzzleSet[] = [
     id: "open-four",
     title: "열린 넷",
     summary:
-      "양쪽이 다 열린 넷을 만들면 상대는 한쪽만 막을 수 있어요. 두 수 만에 이겨요.",
-    prompt: "두 수 안에 이기세요(열린 넷).",
-    hint: "다섯 자리가 두 곳 생기는 수를 찾아요. 한쪽이 막힌 줄은 열린 넷이 되지 않아요.",
+      "양쪽이 다 열린 넷을 만들면 상대는 한쪽만 막을 수 있어요. 두 번 두면 이겨요.",
+    prompt: "두 번 안에 이기세요(열린 넷).",
+    hint: "다섯이 되는 자리가 두 곳 생기는 수를 찾아요. 한쪽이 막힌 줄은 열린 넷이 되지 않아요.",
     puzzles: attack("open-four", 2, OPEN_FOUR),
   },
   {
     id: "fours",
     title: "넷으로 몰아붙이기",
     summary:
-      "넷을 두면 상대는 다섯 자리를 막을 수밖에 없어요. 그렇게 막게 하는 동안 넷과 열린 셋을 한 번에 만들거나 열린 넷을 만들어 이겨요. 앞 8문제는 세 수, 뒤 2문제는 네 수 안에 이겨요.",
+      "넷을 두면 상대는 다섯이 되는 자리를 막을 수밖에 없어요. 그렇게 막게 하는 동안 넷과 열린 셋을 한 번에 만들거나 열린 넷을 만들어 이겨요. 앞 8문제는 세 번, 뒤 2문제는 네 번 안에 이겨요.",
     prompt: "넷으로 몰아붙여 이기세요.",
     hint: "둘 때마다 넷을 만들어 상대가 막기만 하게 해요. 넷과 열린 셋이 한 번에 생기는 자리가 열쇠예요.",
     puzzles: [...attack("fours3", 3, THREE), ...attack("fours4", 4, LONG)],
@@ -1906,7 +1907,7 @@ export const OMOK_PUZZLE_SETS: readonly OmokPuzzleSet[] = [
     title: "렌주 금지 자리 피하기",
     summary:
       "렌주 규칙에서 흑은 3·3, 4·4, 장목(여섯 이상) 자리에 둘 수 없어요. 이길 것 같은 자리가 금지 자리면, 다른 줄에서 열린 넷을 만들어요.",
-    prompt: "렌주 규칙: 금지 자리를 피해 두 수 안에 이기세요.",
+    prompt: "렌주 규칙: 금지 자리를 피해 두 번 안에 이기세요.",
     hint: "× 표시는 흑이 둘 수 없는 자리예요(3·3, 4·4, 장목이 되는 곳). 그 자리 말고, 다른 줄에서 열린 넷을 만드는 자리를 찾아요.",
     puzzles: RENJU.map((s, i) => ({
       id: `renju-${i + 1}`,
@@ -1922,7 +1923,7 @@ export const OMOK_PUZZLE_SETS: readonly OmokPuzzleSet[] = [
     id: "threes",
     title: "3·3 함정 피하기",
     summary:
-      "열린 셋은 한 수 더 두면 열린 넷이 되는 셋이에요. 열린 셋을 두면 백은 바로 막아야 해요. 렌주에서 흑은 열린 셋 둘이 한 번에 생기는 자리(3·3)에 둘 수 없어요. 그 함정을 피해 열린 셋을 한 번에 하나씩만 만들어 백이 막게 하다 보면, 넷과 열린 셋이 한 번에 생기는 자리(4·3)나 열린 넷으로 이겨요. 모두 네 수 안에 이겨요.",
+      "열린 셋은 한 수 더 두면 열린 넷이 되는 셋이에요. 열린 셋을 두면 백은 바로 막아야 해요. 렌주에서 흑은 열린 셋 둘이 한 번에 생기는 자리(3·3)에 둘 수 없어요. 그 함정을 피해 열린 셋을 한 번에 하나씩만 만들어 백이 막게 하다 보면, 넷과 열린 셋이 한 번에 생기는 자리(4·3)나 열린 넷으로 이겨요. 모두 네 번 안에 이겨요.",
     prompt: "넷과 열린 셋으로 몰아붙여 이기세요.",
     hint: "열린 셋 둘이 한 번에 생기는 자리는 흑에게 3·3 금지예요. 열린 셋 하나만 만들어 백이 막게 한 뒤, 넷과 열린 셋이 한 번에 생기는 자리나 열린 넷을 만드는 자리를 찾아요.",
     puzzles: THREES.map((s, i) => ({
