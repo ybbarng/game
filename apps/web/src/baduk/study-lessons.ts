@@ -45,6 +45,7 @@ import {
   endgameSpots,
   falseSente,
   falseSenteText,
+  gainText,
   placeName,
   playLine,
   raceTallyWords,
@@ -219,24 +220,6 @@ export function spotStory(
     down: white.white - white.black,
     size: spotSizesOf(p)[index],
   };
-}
-
-/** 「흑 점수는 2점 늘고, 백 점수는 1점 줄어요」처럼 점수 변화를 글로 */
-export function gainText(g: { black: number; white: number }): string {
-  const verb = (n: number, last: boolean) =>
-    n > 0 ? (last ? "늘어요" : "늘고") : last ? "줄어요" : "줄고";
-  const parts = [
-    ["흑", g.black],
-    ["백", g.white],
-  ].filter(([, n]) => n !== 0) as [string, number][];
-  if (parts.length === 0) return "두 편 점수가 그대로예요";
-  const particle = parts.length === 1 ? "가" : "는";
-  return parts
-    .map(
-      ([who, n], k) =>
-        `${who} 점수${particle} ${Math.abs(n)}점 ${verb(n, k === parts.length - 1)}`,
-    )
-    .join(", ");
 }
 
 export const SIZE_STORY = {
