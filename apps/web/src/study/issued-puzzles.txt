@@ -788,3 +788,14 @@ janggi trade-19 3702ec09fa7eb035
 janggi trade-20 c587ae16947589e4
 janggi cannon-14 0c6c40030738bb6f
 janggi mate-behind-9 97b7951e9f6a1e52
+janggi trade-31 3bbc030388a50619
+janggi trade-32 255783dcbce4c55e
+janggi trade-21 811bd4968d0f2b62
+janggi trade-24 bb69e7e373ed75d5
+janggi trade-30 064f05d387400595
+janggi trade-23 504fd9a86d6ca3b6
+janggi trade-27 6a8f22be7485d834
+janggi trade-25 699fd8e9ee76853b
+janggi trade-28 f20635a78d260acb
+janggi trade-26 affef73b42cf00f5
+janggi trade-29 ef3935300686d328

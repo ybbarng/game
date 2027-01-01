@@ -29,10 +29,12 @@ const RETIRED: readonly string[] = [
   "janggi fork-6",
   "janggi fork-8",
   "janggi fork-11",
+  "janggi trade-1",
   "janggi trade-2",
   "janggi trade-3",
   "janggi trade-4",
   "janggi trade-5",
+  "janggi trade-6",
   "janggi trade-7",
   "janggi trade-8",
   "janggi trade-9",
@@ -78,6 +80,15 @@ const RETIRED: readonly string[] = [
   "baduk endgame-bigger-6",
   "baduk endgame-bigger-7",
   "baduk endgame-bigger-8",
+  "janggi trade-12",
+  "janggi trade-13",
+  "janggi trade-14",
+  "janggi trade-15",
+  "janggi trade-16",
+  "janggi trade-17",
+  "janggi trade-18",
+  "janggi trade-19",
+  "janggi trade-20",
 ];
 
 /** 수 배우기 기록을 만드는 파일들(`createStudyProgress("omok-study")`) */

@@ -7,6 +7,15 @@ import type { Bikjang, Piece } from "@game/janggi-engine";
  */
 
 /**
+ * 잡을까 말까의 갈래: 그 문제에서 따질 것 하나
+ * - free: 가장 큰 기물이 공짜다. 함정은 지켜져 있다
+ * - guarded: 더 큰 기물은 지켜져 있고(함정), 작은 기물이 공짜다
+ * - swap: 다시 잡혀도 내 기물보다 비싼 기물을 잡아 이득이다. 함정은 다시 잡히지 않지만 그사이 더 큰 기물을 잃는다
+ * - lure: 다시 잡히지 않는 더 큰 기물을 잡으면(함정) 그사이 더 큰 기물을 잃는다. 작은 기물이 공짜다
+ */
+export type TradeWay = "free" | "guarded" | "swap" | "lure";
+
+/**
  * 문제 하나. 늘 초가 둘 차례다.
  * - mate: `mateIn`수 만에 외통(마지막 수는 외통이면 어느 수든 정답)
  * - fork: 한 수로 두 곳을 함께 노려(양수겸장) 기물을 얻는다. 정답 수 하나뿐
@@ -36,7 +45,7 @@ export type JanggiPuzzle = {
   | { kind: "mate"; mateIn: 1 | 2 | 3; behind?: true }
   | { kind: "facing" }
   | { kind: "fork" }
-  | { kind: "trade"; trap: string }
+  | { kind: "trade"; trap: string; way: TradeWay }
   | { kind: "cannon"; why?: readonly string[] }
   | { kind: "block" }
   | { kind: "escape" }
@@ -161,7 +170,7 @@ const ENDGAMES: readonly Raw[] = [
     solution: "95-96",
   },
 ];
-type RawTrade = Raw & { trap: string };
+type RawTrade = Raw & { trap: string; way: TradeWay };
 
 const MATE_IN_ONE: readonly Raw[] = [
   {
@@ -410,11 +419,17 @@ const FORKS: readonly Raw[] = [
   },
 ];
 
-/** 잡을까 말까: 이득인 잡기 하나와, 지켜져서 손해인 잡기(함정) */
+/**
+ * 잡을까 말까: 이득인 잡기 하나와 손해인 잡기(함정). 처음에는 열한 문제 모두 「가장 큰 기물 잡기」로 풀려, 2027-01-02
+ * 네 갈래(`TradeWay`)를 섞어 다시 골랐다. 갈래마다 판의 사실과 한 가지 요령으로 풀리지 않는지는 trade-kinds.test.ts가 본다
+ */
 const TRADES: readonly RawTrade[] = [
   {
+    no: 31,
+    way: "free",
     pieces: {
       "18": "hR",
+      "34": "hA",
       "36": "hK",
       "37": "cN",
       "41": "cN",
@@ -427,66 +442,8 @@ const TRADES: readonly RawTrade[] = [
     trap: "37-58",
   },
   {
-    no: 12,
-    pieces: {
-      "16": "hK",
-      "39": "cN",
-      "46": "cN",
-      "64": "hP",
-      "65": "hP",
-      "67": "hR",
-      "75": "cE",
-      "04": "cK",
-    },
-    solution: "46-67",
-    trap: "46-65",
-  },
-  {
-    no: 13,
-    pieces: {
-      "24": "hA",
-      "36": "hK",
-      "43": "hP",
-      "47": "hP",
-      "53": "hP",
-      "55": "cR",
-      "65": "hN",
-      "94": "cK",
-    },
-    solution: "55-65",
-    trap: "55-53",
-  },
-  {
-    no: 14,
-    pieces: {
-      "21": "hE",
-      "25": "hK",
-      "35": "hA",
-      "39": "cR",
-      "43": "hP",
-      "62": "hC",
-      "94": "cE",
-      "06": "cK",
-    },
-    solution: "94-62",
-    trap: "39-35",
-  },
-  {
-    no: 15,
-    pieces: {
-      "25": "hA",
-      "26": "hK",
-      "36": "hA",
-      "42": "hP",
-      "66": "cR",
-      "67": "hN",
-      "87": "cN",
-      "05": "cK",
-    },
-    solution: "66-67",
-    trap: "66-36",
-  },
-  {
+    no: 32,
+    way: "free",
     pieces: {
       "26": "hK",
       "28": "hN",
@@ -495,89 +452,187 @@ const TRADES: readonly RawTrade[] = [
       "43": "cP",
       "48": "hP",
       "56": "hP",
-      "86": "cK",
+      "85": "cK",
     },
     solution: "38-28",
     trap: "38-36",
   },
   {
-    no: 16,
+    no: 21,
+    way: "guarded",
+    pieces: {
+      "23": "cC",
+      "25": "hK",
+      "54": "hR",
+      "55": "hC",
+      "57": "hN",
+      "67": "cP",
+      "68": "hP",
+      "85": "cR",
+      "93": "cN",
+      "96": "cK",
+    },
+    solution: "67-57",
+    trap: "85-55",
+  },
+  {
+    no: 24,
+    way: "guarded",
+    pieces: {
+      "14": "hK",
+      "23": "cN",
+      "34": "hA",
+      "42": "cN",
+      "52": "hC",
+      "55": "hN",
+      "56": "cR",
+      "58": "hC",
+      "73": "hP",
+      "74": "cP",
+      "83": "hP",
+      "95": "cK",
+    },
+    solution: "56-55",
+    trap: "56-58",
+  },
+  {
+    no: 30,
+    way: "swap",
+    pieces: {
+      "24": "hK",
+      "25": "hA",
+      "34": "hA",
+      "37": "hN",
+      "48": "cP",
+      "49": "hC",
+      "52": "hP",
+      "69": "cN",
+      "75": "cP",
+      "76": "hP",
+      "85": "cK",
+      "97": "cN",
+      "99": "cR",
+    },
+    solution: "48-49",
+    trap: "97-76",
+  },
+  {
+    no: 23,
+    way: "lure",
+    pieces: {
+      "25": "hA",
+      "26": "hK",
+      "31": "hC",
+      "32": "cP",
+      "35": "cR",
+      "53": "hP",
+      "55": "hE",
+      "57": "cP",
+      "61": "hP",
+      "84": "cK",
+    },
+    solution: "35-55",
+    trap: "32-31",
+  },
+  {
+    no: 27,
+    way: "free",
+    pieces: {
+      "26": "hK",
+      "39": "hN",
+      "46": "hE",
+      "56": "cN",
+      "62": "hP",
+      "64": "hC",
+      "68": "cP",
+      "69": "hP",
+      "94": "cK",
+      "99": "cR",
+    },
+    solution: "56-64",
+    trap: "99-69",
+  },
+  {
+    no: 25,
+    way: "swap",
+    pieces: {
+      "14": "hC",
+      "15": "hK",
+      "25": "hA",
+      "34": "hR",
+      "47": "hP",
+      "48": "cR",
+      "55": "cN",
+      "59": "cP",
+      "63": "hC",
+      "69": "cP",
+      "84": "cA",
+      "94": "cK",
+      "03": "cC",
+    },
+    solution: "55-34",
+    trap: "55-63",
+  },
+  {
+    no: 28,
+    way: "guarded",
     pieces: {
       "14": "hA",
       "16": "hK",
-      "25": "hN",
-      "32": "hE",
-      "45": "cR",
-      "49": "hC",
-      "66": "hP",
-      "94": "cK",
-      "97": "cN",
-    },
-    solution: "45-49",
-    trap: "45-25",
-  },
-  {
-    no: 17,
-    pieces: {
-      "25": "hA",
-      "33": "hR",
-      "35": "hK",
-      "45": "cN",
-      "46": "cN",
-      "68": "hP",
-      "74": "cP",
-      "94": "cK",
-    },
-    solution: "45-33",
-    trap: "46-25",
-  },
-  {
-    no: 18,
-    pieces: {
-      "15": "hK",
-      "24": "hA",
+      "21": "cR",
+      "24": "hN",
       "26": "hA",
-      "36": "hC",
-      "44": "cR",
-      "53": "cE",
-      "65": "hP",
-      "71": "hN",
-      "96": "cK",
+      "32": "hN",
+      "51": "cN",
+      "54": "cC",
+      "74": "hP",
+      "78": "hC",
+      "86": "cA",
+      "95": "cK",
     },
-    solution: "53-36",
-    trap: "44-24",
+    solution: "54-14",
+    trap: "21-24",
   },
   {
-    no: 19,
+    no: 26,
+    way: "lure",
     pieces: {
-      "26": "hK",
-      "35": "hA",
-      "44": "hP",
-      "52": "hR",
-      "61": "cP",
-      "62": "hE",
-      "66": "cP",
-      "72": "cC",
-      "05": "cK",
+      "14": "hK",
+      "17": "hE",
+      "34": "hA",
+      "41": "cE",
+      "42": "hE",
+      "45": "cC",
+      "48": "hC",
+      "61": "hN",
+      "67": "cR",
+      "76": "hP",
+      "77": "cP",
+      "78": "hN",
+      "85": "cK",
     },
-    solution: "72-52",
-    trap: "61-62",
+    solution: "67-17",
+    trap: "67-61",
   },
   {
-    no: 20,
+    no: 29,
+    way: "swap",
     pieces: {
-      "24": "hK",
-      "36": "hA",
-      "46": "hP",
-      "54": "cP",
-      "62": "hP",
-      "67": "hR",
-      "82": "cR",
-      "86": "cK",
-      "99": "cE",
+      "16": "hK",
+      "22": "hC",
+      "25": "hN",
+      "35": "cP",
+      "53": "hR",
+      "62": "cR",
+      "65": "hE",
+      "82": "cE",
+      "84": "cA",
+      "88": "hP",
+      "93": "cC",
+      "94": "cK",
     },
-    solution: "99-67",
-    trap: "82-62",
+    solution: "35-25",
+    trap: "62-65",
   },
 ];
 
@@ -2251,7 +2306,7 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     id: "trade",
     title: "잡을까 말까",
     summary:
-      "잡을 수 있다고 다 잡지 않아요. 다시 잡히지 않는 이득인 잡기를 골라요.",
+      "잡을 수 있다고 다 잡지 않아요. 다시 잡혀도 이득인지, 잡는 사이 다른 기물을 잃지 않는지 따져 골라요.\n기물 점수는 차 13·포 7·마 5·상 3·사 3·졸(병) 2점이에요.",
     puzzles: TRADES.map(({ no, ...p }, i) => ({
       id: `trade-${no ?? i + 1}`,
       kind: "trade",
