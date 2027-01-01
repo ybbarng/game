@@ -237,8 +237,15 @@ function stateBlock(state) {
   return `${STATE_OPEN}\n${json}\n${STATE_CLOSE}`;
 }
 
-const fileId = (file) =>
-  createHash("sha1").update(file).digest("hex").slice(0, 8);
+/** 실행과 시험을 짝지을 때마다 같은 파일을 묻는다(시험이 많으면 수십만 번). 해시는 파일마다 한 번만 센다 */
+const idOfFile = new Map();
+function fileId(file) {
+  const known = idOfFile.get(file);
+  if (known) return known;
+  const id = createHash("sha1").update(file).digest("hex").slice(0, 8);
+  idOfFile.set(file, id);
+  return id;
+}
 
 const KIND_GROUP = { "unit-file": "unit", "unit-test": "unit", e2e: "e2e" };
 const GROUPS = ["unit", "e2e"];

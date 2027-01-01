@@ -98,7 +98,7 @@ describe("정답이 틀렸거나 여럿이라 뺀 옛 문제는 이 검사에 �
     expect(found("endgame-bigger-2")?.hidden).toEqual(["백 F9 → G9"]);
   });
 
-  it("「큰 끝내기부터」 옛 3번:흑 D1 뒤에 백 D3과 C2·C1을 함께 노려 어느 하나를 잡는다", () => {
+  it("「큰 끝내기부터」 옛 3번: 흑 D1 뒤에 백 D3과 C2·C1을 함께 노려 어느 하나를 잡는다", () => {
     expect(found("endgame-bigger-3")?.hidden).toEqual(["흑 D1 → D3·C2·C1"]);
     const p = RETIRED.find((x) => x.id === "endgame-bigger-3") as Endgame;
     expect(hiddenSente(p)).toEqual(found("endgame-bigger-3")?.hidden);
