@@ -41,6 +41,7 @@ import {
   type RaceTally,
 } from "./race-eyes";
 import {
+  endgameGain,
   koLossOf,
   PUZZLE_SIZE,
   puzzleState,
@@ -1444,6 +1445,55 @@ function takenBy(
   return board.flatMap((c, p) => (c && c !== first && end[p] !== c ? [p] : []));
 }
 
+/** 「흑 점수는 2점 늘고, 백 점수는 1점 줄어요」처럼 점수 변화를 글로. `joined`면 「…줄어」로 뒷말에 잇는다 */
+export function gainText(
+  g: { black: number; white: number },
+  joined = false,
+): string {
+  const verb = (n: number, last: boolean) =>
+    `${n > 0 ? "늘" : "줄"}${last ? (joined ? "어" : "어요") : "고"}`;
+  const parts = [
+    ["흑", g.black],
+    ["백", g.white],
+  ].filter(([, n]) => n !== 0) as [string, number][];
+  if (parts.length === 0) return `두 편 점수가 그대로${joined ? "라" : "예요"}`;
+  const particle = parts.length === 1 ? "가" : "는";
+  return parts
+    .map(
+      ([who, n], k) =>
+        `${who} 점수${particle} ${Math.abs(n)}점 ${verb(n, k === parts.length - 1)}`,
+    )
+    .join(", ");
+}
+
+/** 한 곳을 흑·백이 먼저 둘 때의 점수 변화와, 둘을 더한 크기 셈(「1 + 5 = 6」) */
+function sizeParts(board: Board, spot: readonly number[]) {
+  const black = endgameGain(board, spot, 1);
+  const white = endgameGain(board, spot, 2);
+  /** 흑이 먼저 두면 흑이 이득 보는 만큼, 백이 먼저 두면 흑이 손해 보는 만큼 */
+  const up = black.black - black.white;
+  const down = white.white - white.black;
+  return {
+    black,
+    white,
+    up,
+    down,
+    sum: `${up} + ${down} = ${up + down}`,
+  };
+}
+
+/**
+ * 끝내기 한 곳의 크기가 어디서 나오는지. 흑이 지는 판에서는 「점수 차가 늘어요」가 거꾸로 읽혀, 흑의 이득과 손해로 말한다:
+ * 「A(F9)에 흑이 먼저 두면 흑 점수가 1점 늘어, 흑이 1점 이득이에요. 백이 먼저 두면 … 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.」
+ */
+function sizeFrom(
+  board: Board,
+  s: { label: string; move: number; spot: readonly number[] },
+): string {
+  const { black, white, up, down, sum } = sizeParts(board, s.spot);
+  return `${spotName(s)}에 흑이 먼저 두면 ${gainText(black, true)}, 흑이 ${up}점 이득이에요. 백이 먼저 두면 ${gainText(white, true)}, 흑이 ${down}점 손해예요. ${sum}점짜리예요.`;
+}
+
 /**
  * 누가 먼저 두느냐에 따라 주인이 바뀌는 자리. 흑 것과 백 것 사이로 바뀌는 자리마다 점수 차가 2점 달라진다. 누구 것도 아닌 점으로
  * 남는 자리는 1점만 달라지는데, 「역끝내기냐 큰 후수냐」에는 그런 자리가 없다(endgame-compare.test.ts가 두 배가 크기인지 본다)
@@ -1651,6 +1701,7 @@ function endgameConcept(puzzle: Endgame): string[] {
     case "bigger":
       return [
         `${spots.map((s) => `${topic(s.label)} ${s.size}점짜리`).join(", ")} 후수 끝내기예요.`,
+        sizeFrom(puzzleState(puzzle).board, mine),
         `큰 곳 ${sol}부터 둬요. 작은 ${other.label}부터 두면 백이 ${mine.label}에 먼저 둬요.`,
       ];
     case "sente": {
@@ -1872,8 +1923,9 @@ function endgameFacts(puzzle: Endgame): string[] {
   switch (puzzle.mode) {
     case "bigger":
       return [
-        `${spotWhat(board, mine)} 누가 먼저 두느냐에 따라 점수 차가 ${mine.size}점 달라져 ${mine.size}점짜리예요.`,
-        `${topic(spotName(big))} ${big.size}점짜리라 ${subj(mine.label)} ${mine.size - big.size}점 더 커요.`,
+        spotWhat(board, mine),
+        sizeFrom(board, mine),
+        `${topic(spotName(big))} ${sizeParts(board, big.spot).sum}점짜리라 ${subj(mine.label)} ${mine.size - big.size}점 더 커요.`,
       ];
     case "sente":
       return [

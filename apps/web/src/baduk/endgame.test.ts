@@ -99,30 +99,76 @@ describe.each([
   );
 });
 
-describe("큰 끝내기부터", () => {
-  // 이름 붙은 예외: 크기를 세지 않고 단수인 백 돌을 따내는 곳에 두면 다섯 문제 가운데 넷이 맞는다. 묶음 기준은 3분의 2 이하다.
-  // 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일)
-  const TAKES_WHITE = 4;
-  it("단수인 백 돌을 따내는 곳에만 두는 요령은 예외로 둔 값보다 많이 맞지 않는다. 3분의 2 이하가 되면 예외를 지운다", () => {
-    // 따내는 곳이 없거나 둘 다면 둘 가운데 하나를 찍는다
-    const hits = bigger.map((p) => {
-      const { board } = puzzleState(p);
-      const spots = spotsOf(p).map((s) => spotMoveOf(board, s));
-      const takes = spots.filter((at) => {
-        const placed = tryPlace(board, at, 1);
-        return placed.ok && placed.captured.length > 0;
-      });
-      const picks = takes.length > 0 ? takes : spots;
-      return picks.includes(solutionOf(p)) ? 1 / picks.length : 0;
-    });
-    const sum = hits.reduce((a, b) => a + b, 0);
-    expect(sum).toBeLessThanOrEqual(TAKES_WHITE);
-    expect(
-      sum,
-      "요령이 기준 안으로 들어왔다. 이 예외와 docs/map.json의 남은 일을 지우고 3분의 2 이하를 확인하게 바꾼다",
-    ).toBeGreaterThan((bigger.length * 2) / 3);
-  });
+/** `side`가 `at`에 두면 상대 돌을 따내는지 */
+const takes = (board: Board, at: number, side: 1 | 2) => {
+  const placed = tryPlace(board, at, side);
+  return placed.ok && placed.captured.length > 0;
+};
+/** 가장 가까운 판 끝 줄까지 몇 줄인지(끝 줄이면 0) */
+const inward = (at: number) => {
+  const [x, y] = [at % PUZZLE_SIZE, Math.floor(at / PUZZLE_SIZE)];
+  return Math.min(x, y, PUZZLE_SIZE - 1 - x, PUZZLE_SIZE - 1 - y);
+};
+const empties = (board: Board, spot: readonly number[]) =>
+  spot.filter((at) => board[at] === 0).length;
 
+/** 크기도 선수도 세지 않고 두 곳의 겉모습만 보는 요령. 값이 큰 곳에 두고, 같으면 둘 가운데 하나를 찍는다 */
+const LOOKS: Record<
+  string,
+  (board: Board, at: number, spot: readonly number[]) => number
+> = {
+  "백 돌을 따내는 곳": (b, at) => Number(takes(b, at, 1)),
+  "단수인 돌이 걸린 곳": (b, at) => Number(takes(b, at, 1) || takes(b, at, 2)),
+  "빈 점이 많은 곳": (b, _at, spot) => empties(b, spot),
+  "빈 점이 적은 곳": (b, _at, spot) => -empties(b, spot),
+  "위쪽 곳": (_b, at) => -at,
+  "아래쪽 곳": (_b, at) => at,
+  "가장자리에 가까운 곳": (_b, at) => -inward(at),
+  "가장자리에서 먼 곳": (_b, at) => inward(at),
+  "맨 끝 줄에 있는 곳": (_b, at) => Number(inward(at) === 0),
+  "맨 끝 줄이 아닌 곳": (_b, at) => Number(inward(at) > 0),
+};
+
+const lookHits = (
+  set: readonly Endgame[],
+  look: (board: Board, at: number, spot: readonly number[]) => number,
+) =>
+  set.reduce((sum, p) => {
+    const { board } = puzzleState(p);
+    const spots = spotsOf(p).map((spot) => {
+      const at = spotMoveOf(board, spot);
+      return { at, value: look(board, at, spot) };
+    });
+    const best = Math.max(...spots.map((s) => s.value));
+    const picks = spots.filter((s) => s.value === best).map((s) => s.at);
+    return sum + (picks.includes(solutionOf(p)) ? 1 / picks.length : 0);
+  }, 0);
+
+/** 이름 붙은 예외: 문제의 3분의 2 넘게 맞히는 요령과 맞히는 수. 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일) */
+const BIGGER_LOOKS: Record<string, number> = {
+  "백 돌을 따내는 곳": 4,
+  "단수인 돌이 걸린 곳": 4.5,
+  "위쪽 곳": 4,
+  "맨 끝 줄에 있는 곳": 3.5,
+};
+const SENTE_LOOKS: Record<string, number> = {
+  "가장자리에서 먼 곳": 7.5,
+  "맨 끝 줄이 아닌 곳": 7,
+};
+
+describe.each([
+  ["큰 끝내기부터", bigger, BIGGER_LOOKS],
+  ["선수 끝내기부터", sente, SENTE_LOOKS],
+] as const)("%s: 겉모습만 보는 요령", (_title, set, exceptions) => {
+  it("3분의 2 넘게 맞히는 요령은 이름 붙은 예외뿐이고, 기준 안으로 들어오면 예외를 지운다", () => {
+    const over = Object.entries(LOOKS)
+      .map(([look, value]) => [look, lookHits(set, value)] as const)
+      .filter(([, hits]) => hits > (set.length * 2) / 3);
+    expect(Object.fromEntries(over)).toEqual(exceptions);
+  });
+});
+
+describe("큰 끝내기부터", () => {
   it.each(rows(bigger))(
     "%s: 정답 곳이 더 크고, 두어도 백 돌이 새로 단수가 되지 않으며(후수), 작은 곳부터 두면 백이 큰 곳에 둔다",
     (_id, p) => {
