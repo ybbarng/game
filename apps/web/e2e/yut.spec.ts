@@ -1225,7 +1225,7 @@ test(
     // 연출을 켜고 시계를 잡는다: 연출은 실제 시간으로 기다리지 않고 조건까지 시계를 감는다
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.clock.install();
-    await page.goto("/yut");
+    await page.goto(MY_THROW_FIRST);
     await speedUpAnimations(page);
     await startSolo(page);
     await toss3dReady(page);
@@ -1233,7 +1233,6 @@ test(
     expect(await sceneNow(page)).toBe("throw");
     await page.screenshot({ path: info.outputPath("yut-3d-ready.png") });
 
-    // 컴퓨터가 먼저 던졌을 수 있다: 그 연출이 끝나 내 차례가 될 때까지 감는다
     await fastForwardUntil(page, () => throwButton(page).isVisible(), {
       step: 200,
     });

@@ -1,6 +1,12 @@
 import { step } from "./fair-step";
 import { prepareFast } from "./fast";
-import { expect, type Locator, type Page, test } from "./test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  speedUpAnimations,
+  test,
+} from "./test";
 import { widenText } from "./word-wrap";
 
 /*
@@ -21,12 +27,16 @@ const SIZES = [
   [568, 320],
 ] as const;
 
-/** 알림이 다 나타났는지와, 손패·바닥 카드마다 알림이 덮은 몫(%). 알림이 없을 때 보이는 점만 센다 */
-const coveredCards = (page: Page) =>
-  page.evaluate(() => {
+/**
+ * 알림이 다 나타났는지와, 손패·바닥 카드마다 알림이 덮은 몫(%). 알림이 없을 때 보이는 점만 센다. 장수만 볼 때는
+ * `measure`를 꺼 몫을 세지 않는다(카드마다 점 백 개를 짚어 느리다)
+ */
+const coveredCards = (page: Page, measure = true) =>
+  page.evaluate((measure) => {
     const notices = [...document.querySelectorAll("[data-fair-notice]")];
     const inNotice = (el: Element) => notices.some((n) => n.contains(el));
     const share = (card: Element) => {
+      if (!measure) return null;
       const r = card.getBoundingClientRect();
       let seen = 0;
       let hidden = 0;
@@ -82,7 +92,7 @@ const coveredCards = (page: Page) =>
         ...(hand.length > 0 ? [] : stage.filter(isPlayed)),
       ].map(share),
     };
-  });
+  }, measure);
 
 /** 위쪽 막대나 다른 표에 걸친 자리 판의 표(「연결 끊김」 등). 화투는 자리 판에 표가 없다 */
 const crowdedTags = (page: Page) =>
@@ -116,7 +126,7 @@ const crowdedTags = (page: Page) =>
  */
 async function playUntilAcross(host: Page, friends: Page[], players: number) {
   await expect(async () => {
-    const { myPlay, floor } = await coveredCards(host);
+    const { myPlay, floor } = await coveredCards(host, false);
     if (myPlay && floor.length >= players - 2 && floor.length < players) return;
     // 방장은 방금 본 바닥에서만 카드를 낸다. 그사이 친구 카드가 닿아 기다리던 때가 되면 지나치지 않는다
     await step(host, false, { tricks: "avoid", play: myPlay });
@@ -162,6 +172,8 @@ for (const { path, title, hand, floor, players } of [
   }, async ({ context }) => {
     const host = await context.newPage();
     await prepareFast(host);
+    // 창 크기를 바꿀 때마다 판이 흐려졌다 나타나는 연출을 실제 시간으로 기다리지 않는다
+    await speedUpAnimations(host);
     await host.goto(`${path}?net=local&voteDelay=1`);
     await host
       .getByRole("button", { name: new RegExp(`다함께 ${title}`) })
@@ -183,7 +195,7 @@ for (const { path, title, hand, floor, players } of [
     await host.getByRole("button", { name: "시작하기" }).click();
     if (players) await playUntilAcross(host, friends, players);
     await expect(async () => {
-      const dealt = await coveredCards(host);
+      const dealt = await coveredCards(host, false);
       expect(dealt.hand.length).toBeGreaterThanOrEqual(hand);
       expect(dealt.floor.length).toBeGreaterThanOrEqual(floor);
     }).toPass({ timeout: 60_000 });
@@ -213,7 +225,7 @@ for (const { path, title, hand, floor, players } of [
           floor: covered.floor.map(() => 0),
         });
         expect(await crowdedTags(host)).toEqual([]);
-      }).toPass({ timeout: 10_000 });
+      }).toPass({ timeout: 10_000, intervals: [50] });
       await host.screenshot({
         path: test.info().outputPath(`notice-${width}x${height}.png`),
       });

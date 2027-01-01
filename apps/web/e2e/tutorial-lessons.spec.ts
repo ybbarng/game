@@ -492,13 +492,16 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       await expect(
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
-    await atBothWidths(page, async (size) => {
-      if (step.kind === "explain") await breaksAtWords(page, `${what} ${size}`);
-      await page.screenshot({
-        path: shotPath(lesson.id, i + 1, size),
-        fullPage: true,
+    // 문제 쪽은 여기서 스크린샷만 남긴다. 찍지 않는 CI에서는 쪽마다 창을 두 번 바꾸지 않는다
+    if (step.kind === "explain" || SAVE_SCREENSHOTS)
+      await atBothWidths(page, async (size) => {
+        if (step.kind === "explain")
+          await breaksAtWords(page, `${what} ${size}`);
+        await page.screenshot({
+          path: shotPath(lesson.id, i + 1, size),
+          fullPage: true,
+        });
       });
-    });
     await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain") {
       if (page.viewportSize()?.width !== WIDE.width)
