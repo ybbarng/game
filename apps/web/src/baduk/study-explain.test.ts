@@ -1,16 +1,24 @@
 // 바둑 문제 해설(study-explain.ts): 묶음 첫 문제는 개념을 풀어 쓰고, 뒤 문제는 같은 문장을 되풀이하지 않고 그 판의 사실을 짚는다.
 // 처음 보는 독자 검토의 「해설이 문제마다 거의 같은 세 문장」 지적(2026-11-17)을 다시 받지 않게 본다.
 import {
+  areaOwners,
   type Board,
   groupOf,
   pointAt,
+  pointName,
   type Stone,
   tryPlace,
 } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { puzzleState, solutionOf, spotSizesOf, spotsOf } from "./study";
-import { isFirstInSet, sharedRest, stakeOf } from "./study-explain";
+import {
+  endgameSpots,
+  isFirstInSet,
+  sameStakes,
+  sharedRest,
+  stakeOf,
+} from "./study-explain";
 import { solvedLines } from "./study-solved";
 
 /** 판 위 자리 이름(「F6」) */
@@ -110,6 +118,52 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
     );
   });
 
+  it("큰 끝내기: 걸린 돌 수가 같으면 주인이 바뀌는 자리 수를 견주고, 활로가 하나뿐인 돌은 이으면 몇 점을 따내는지 말한다", () => {
+    expect(linesOf("endgame-bigger-14")).toEqual([
+      "B(H2)에 흑이 먼저 두면 흑 J2 한 점이 살고, 백이 먼저 두면 그 한 점이 잡혀요. 그 뒤 흑이 J1에 이으면 백이 G1에 두어 세 점을 따내요.",
+      "점수로 세어 봐요. 흑이 H2에 먼저 두면 흑 점수가 1점 늘어 흑이 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.",
+      "걸린 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 B는 J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.",
+    ]);
+  });
+
+  it("큰 끝내기: 주인이 바뀌는 자리로 견주는 말은 걸린 돌 수가 같고, 두 곳 모두 자리 수의 두 배가 크기일 때만 한다", () => {
+    const sized = (id: string) => {
+      const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+        (x) => x.id === id,
+      );
+      if (p?.kind !== "endgame") throw new Error(id);
+      const { board } = puzzleState(p);
+      const [a, b] = endgameSpots(p);
+      if (!a || !b) throw new Error(id);
+      return { board, a, b };
+    };
+    const { board, a, b } = sized("endgame-bigger-14");
+    expect(sameStakes(board, b, a)).toMatch(/^걸린 돌은 한 점씩으로/);
+    expect(sameStakes(board, { ...b, size: b.size - 1 }, a)).toBe("");
+    expect(sameStakes(board, b, { ...a, size: a.size + 1 })).toBe("");
+    // 걸린 돌이 두 점과 한 점
+    const other = sized("endgame-bigger-12");
+    expect(sameStakes(other.board, other.b, other.a)).toBe("");
+  });
+
+  it("큰 끝내기: 작은 곳에 빈 점이 여럿이면 흑의 이득이 나오는 자리를 부르고, 그 자리는 흑이 그곳에 둔 판에서 새로 흑 것이다", () => {
+    expect(linesOf("endgame-bigger-13").at(-1)).toBe(
+      "A(D9)는 흑이 먼저 두면 D9·C9·D8 세 점이 흑 것이 되어 흑이 3점 이득이에요. 백이 먼저 두면 흑이 1점 손해예요. 3 + 1 = 4점짜리라 더 작아요.",
+    );
+    const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+      (x) => x.id === "endgame-bigger-13",
+    );
+    if (!p) throw new Error("endgame-bigger-13");
+    const { board } = puzzleState(p);
+    const put = tryPlace(board, pointAt("D9", 9), 1);
+    if (!put.ok) throw new Error("D9");
+    const before = areaOwners(board);
+    const won = areaOwners(put.board).flatMap((who, at) =>
+      who === 1 && before[at] !== 1 ? [pointName(at, 9)] : [],
+    );
+    expect(won.sort()).toEqual(["C9", "D8", "D9"]);
+  });
+
   it("따내는 수순을 말한 문제마다, 걸린 쪽이 판 어디에 두어도(쉬어도) 그 돌은 따인다", () => {
     /** `owner` 차례에서 `held`가 벗어나지 못하는지: 어디에 두든 `catcher`가 바로, 또는 `more`수 안에 모두 따낸다 */
     const doomed = (
@@ -137,7 +191,10 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
     };
     const told: string[] = [];
     for (const p of BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles)) {
-      if (p.kind !== "endgame" || !/두어 따내요/.test(linesFor(p)[0] ?? ""))
+      if (
+        p.kind !== "endgame" ||
+        !/두어 (\S+ 점을 )?따내요/.test(linesFor(p)[0] ?? "")
+      )
         continue;
       told.push(p.id);
       const { board } = puzzleState(p);
@@ -152,7 +209,11 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
         p.id,
       ).toBe(true);
     }
-    expect(told).toEqual(["endgame-bigger-12", "endgame-bigger-13"]);
+    expect(told).toEqual([
+      "endgame-bigger-14",
+      "endgame-bigger-12",
+      "endgame-bigger-13",
+    ]);
   });
 
   it("남은 두 점에 하나씩 둔다는 말은, 누가 어디에 먼저 두어도 다른 하나가 상대 몫으로 남을 때만 한다", () => {
@@ -186,10 +247,11 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
         return sum ? [sum.slice(1).map(Number)] : [];
       }) as [number, number, number][];
       for (const [up, down, size] of sizes) expect(up + down, p.id).toBe(size);
-      // 첫 문제는 개념을 풀어 쓰느라 큰 곳만 셈을 보인다
+      // 첫 문제는 개념을 풀어 쓰느라, 걸린 돌 수가 같은 문제는 주인이 바뀌는 자리로 견주느라 큰 곳만 이 셈을 보인다
+      const turned = linesFor(p).some((line) => line.startsWith("걸린 돌은"));
       const all = [...spotSizesOf(p)].sort();
       expect(sizes.map((s) => s[2]).sort(), p.id).toEqual(
-        isFirstInSet(p) ? [Math.max(...all)] : all,
+        isFirstInSet(p) || turned ? [Math.max(...all)] : all,
       );
     }
   });

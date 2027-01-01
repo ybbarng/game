@@ -24,7 +24,7 @@ import {
   spotSizesOf,
   spotsOf,
 } from "./study";
-import { explainSolved } from "./study-explain";
+import { explainSolved, stakeOf, turnedPoints } from "./study-explain";
 
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 
@@ -130,6 +130,11 @@ const LOOKS: Record<
   "가장자리에서 먼 곳": (_b, at) => inward(at),
   "맨 끝 줄에 있는 곳": (_b, at) => Number(inward(at) === 0),
   "맨 끝 줄이 아닌 곳": (_b, at) => Number(inward(at) > 0),
+  // 돌 하나가 2점이라 크기를 세는 일과 겹치지만, 빈 점까지 세지 않아도 풀리는지 본다
+  "걸린 돌이 많은 곳": (b, _at, spot) => stakeOf(b, spot)?.stones.length ?? 0,
+  // 위의 짝: 걸린 돌은 세지 않고 먼저 둔 쪽이 차지하는 빈 점만 센다
+  "주인이 바뀌는 빈 점이 많은 곳": (b, _at, spot) =>
+    empties(b, turnedPoints(b, spot)),
 };
 
 const lookHits = (
@@ -186,7 +191,10 @@ const previousHits = (
   }, 0);
 
 /** 이름 붙은 예외: 문제의 3분의 2 넘게 맞히는 요령과 맞히는 수. 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일) */
-const BIGGER_LOOKS: Record<string, number> = {};
+const BIGGER_LOOKS: Record<string, number> = {
+  "걸린 돌이 많은 곳": 4.5,
+  "주인이 바뀌는 빈 점이 많은 곳": 3.5,
+};
 const SENTE_LOOKS: Record<string, number> = {};
 
 describe.each([
@@ -250,7 +258,15 @@ describe("큰 끝내기부터", () => {
         const mine = sizes[spotIndex(p, solutionOf(p))] as number;
         const other = sizes[1 - spotIndex(p, solutionOf(p))] as number;
         expect(lines.join(" ")).toContain(`${mine}점짜리예요.`);
-        expect(lines.at(-1)).toContain(`= ${other}점짜리라 더 작아요.`);
+        // 걸린 돌 수가 같은 문제는 작은 곳만이 아니라 두 곳의 크기를 나란히 말한다
+        const last = lines.at(-1) ?? "";
+        if (last.startsWith("걸린 돌은")) {
+          const at = (i: number) => topic("AB"[i] as string);
+          expect(last).toContain(`이라 ${at(spotIndex(p, solutionOf(p)))} `);
+          expect(last).toMatch(
+            new RegExp(` ${mine}점, \\S+ ${other}점짜리예요\\.$`),
+          );
+        } else expect(last).toContain(`= ${other}점짜리라 더 작아요.`);
       }
     },
   );
