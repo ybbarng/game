@@ -123,7 +123,7 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
     expect(linesOf("endgame-bigger-14")).toEqual([
       "B(H2)에 흑이 먼저 두면 흑 J2 한 점이 살고, 백이 먼저 두면 그 한 점이 잡혀요. 그 뒤 흑이 J1에 이으면 백이 G1에 두어 세 점을 따내요.",
       "점수로 세어 봐요. 흑이 H2에 먼저 두면 흑 점수가 1점 늘어 흑이 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.",
-      "걸린 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 B는 J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.",
+      "잡히거나 살아나는 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 B는 J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.",
     ]);
   });
 
@@ -139,7 +139,9 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
       return { board, a, b };
     };
     const { board, a, b } = sized("endgame-bigger-14");
-    expect(sameStakes(board, b, a)).toMatch(/^걸린 돌은 한 점씩으로/);
+    expect(sameStakes(board, b, a)).toMatch(
+      /^잡히거나 살아나는 돌은 한 점씩으로/,
+    );
     expect(sameStakes(board, { ...b, size: b.size - 1 }, a)).toBe("");
     expect(sameStakes(board, b, { ...a, size: a.size + 1 })).toBe("");
     // 걸린 돌이 두 점과 한 점
@@ -256,7 +258,9 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
       }) as [number, number, number][];
       for (const [up, down, size] of sizes) expect(up + down, p.id).toBe(size);
       // 첫 문제는 개념을 풀어 쓰느라, 걸린 돌 수가 같은 문제는 주인이 바뀌는 자리로 견주느라 큰 곳만 이 셈을 보인다
-      const turned = linesFor(p).some((line) => line.startsWith("걸린 돌은"));
+      const turned = linesFor(p).some((line) =>
+        line.startsWith("잡히거나 살아나는 돌은"),
+      );
       const all = [...spotSizesOf(p)].sort();
       expect(sizes.map((s) => s[2]).sort(), p.id).toEqual(
         isFirstInSet(p) || turned ? [Math.max(...all)] : all,

@@ -2049,8 +2049,8 @@ export function equalStakes(
 }
 
 /**
- * 걸린 돌 수가 같은데 크기가 다른 까닭: 「걸린 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 B는
- * J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.」
+ * 걸린 돌 수가 같은데 크기가 다른 까닭: 「잡히거나 살아나는 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는
+ * 자리가 B는 J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.」
  * 걸린 돌 수가 다르거나, 주인이 바뀌는 자리 수의 두 배가 크기가 아닌 곳이 있으면 빈 글
  */
 export function sameStakes(
@@ -2073,7 +2073,7 @@ export function sameStakes(
     };
   }) as [{ twice: boolean; text: string }, { twice: boolean; text: string }];
   if (!more.twice || !less.twice) return "";
-  return `걸린 돌은 ${held}씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 ${more.text}, ${copula(less.text)}. 한 곳에 2점씩이라 ${topic(mine.label)} ${mine.size}점, ${topic(spotName(other))} ${other.size}점짜리예요.`;
+  return `잡히거나 살아나는 돌은 ${held}씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 ${more.text}, ${copula(less.text)}. 한 곳에 2점씩이라 ${topic(mine.label)} ${mine.size}점, ${topic(spotName(other))} ${other.size}점짜리예요.`;
 }
 
 type SizedSpot = {

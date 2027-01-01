@@ -51,9 +51,10 @@ export function endgameWrong(
   const right = rightSpotWrong(puzzle, move);
   if (puzzle.mode === "bigger" && !right) {
     const held = equalStakes(puzzleState(puzzle).board, spotsOf(puzzle));
+    // 「한 / 점」·「빈 / 점」으로 줄이 갈리지 않게 줄바꿈 없는 빈칸으로 잇는다
     return held
       ? {
-          hint: `걸린 돌은 두 곳 모두 ${copula(held)}. 빈 점까지 세어 견줘 봐요.`,
+          hint: `잡히거나 살아나는 돌은 두 곳 모두 ${copula(held.replace(" ", "\u00a0"))}. 누가 먼저 두느냐에 따라 주인이 바뀌는 빈\u00a0점까지 세어 견줘 봐요.`,
         }
       : null;
   }
