@@ -371,7 +371,17 @@ function savedHow(
   if (threat.at === move.from) return null;
   const after = applyMove(board, move);
   const saver = `${pointName(move.to)}의 ${subj(nameAt(after, move.to))}`;
-  if (pseudoTargets(after, by).includes(threat.at)) return `${saver} 지켜서`;
+  if (pseudoTargets(after, by).includes(threat.at)) {
+    // 한이 잡을 수 있고, 옮긴 기물이 그 자리를 되잡을 때만 지킨 것이다
+    const take = { from: by, to: threat.at };
+    if (!legalMoves(after, "h").some((m) => sameMove(m, take))) return null;
+    const back = { from: move.to, to: threat.at };
+    return legalMoves(applyMove(after, take), "c").some((m) =>
+      sameMove(m, back),
+    )
+      ? `${saver} 지켜서`
+      : null;
+  }
   const lifted = [...after];
   lifted[move.to] = "";
   if (!pseudoTargets(lifted, by).includes(threat.at)) return null;
