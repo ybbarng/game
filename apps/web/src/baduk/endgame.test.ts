@@ -10,6 +10,7 @@ import {
   tryPlace,
 } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
+import { topic } from "@/lib/josa";
 import { shapeKey } from "./puzzle-shape";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import {
@@ -373,7 +374,7 @@ describe("선수 끝내기부터", () => {
       expect(whiteInAtari(play(state, gote).board)).toBe(0);
       const label = "AB"[1 - mine];
       expect(lines[1]).toContain(
-        `${label}(${name(gote)})도 2점짜리지만, 두어도 단수가 되는 백 돌이 없어 후수예요.`,
+        `두 곳 모두 2점짜리지만, ${topic(`${label}(${name(gote)})`)} 두어도 단수가 되는 백 돌이 없어 백이 받지 않아도 돼요. 그래서 후수예요.`,
       );
     },
   );
