@@ -2036,6 +2036,18 @@ function compareLines(puzzle: Endgame): string[] {
   ];
 }
 
+/** 모든 곳에 걸린 돌 수가 같으면 그 수(「한 점」), 다르거나 돌이 걸리지 않은 곳이 있으면 빈 글 */
+export function equalStakes(
+  board: Board,
+  spots: readonly (readonly number[])[],
+): string {
+  const held = new Set(
+    spots.map((spot) => stakeOf(board, spot)?.stones.length ?? 0),
+  );
+  const [count = 0] = held;
+  return held.size === 1 && count > 0 ? points(count) : "";
+}
+
 /**
  * 걸린 돌 수가 같은데 크기가 다른 까닭: 「걸린 돌은 한 점씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 B는
  * J2·H2·J1 세 곳, A는 F7·E7 두 곳이에요. 한 곳에 2점씩이라 B는 6점, A(E7)는 4점짜리예요.」
@@ -2046,8 +2058,8 @@ export function sameStakes(
   mine: SizedSpot,
   other: SizedSpot,
 ): string {
-  const held = [mine, other].map((s) => stakeOf(board, s.spot)?.stones.length);
-  if (!held[0] || held[0] !== held[1]) return "";
+  const held = equalStakes(board, [mine.spot, other.spot]);
+  if (!held) return "";
   const [more, less] = [mine, other].map((s) => {
     const turned = turnedPoints(board, s.spot);
     // 걸린 돌부터 부른다
@@ -2061,7 +2073,7 @@ export function sameStakes(
     };
   }) as [{ twice: boolean; text: string }, { twice: boolean; text: string }];
   if (!more.twice || !less.twice) return "";
-  return `걸린 돌은 ${points(held[0])}씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 ${more.text}, ${copula(less.text)}. 한 곳에 2점씩이라 ${topic(mine.label)} ${mine.size}점, ${topic(spotName(other))} ${other.size}점짜리예요.`;
+  return `걸린 돌은 ${held}씩으로 같지만, 누가 먼저 두느냐에 따라 주인이 바뀌는 자리가 ${more.text}, ${copula(less.text)}. 한 곳에 2점씩이라 ${topic(mine.label)} ${mine.size}점, ${topic(spotName(other))} ${other.size}점짜리예요.`;
 }
 
 type SizedSpot = {

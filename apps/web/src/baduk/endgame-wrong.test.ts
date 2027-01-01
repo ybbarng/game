@@ -86,6 +86,27 @@ describe("표시된 곳 밖에 둔 끝내기의 안내", () => {
     expect(seen.get("bigger")).toBe(4);
   });
 
+  it("큰 끝내기: 두 곳에 걸린 돌 수가 같은 판에서만, 작은 곳에 두면 빈 점까지 세라고 한다. 정답 곳이나 그 점은 부르지 않는다", () => {
+    /** 작은 곳에 둔 수마다 나오는 안내 */
+    const told = ENDGAMES.filter((p) => p.mode === "bigger").map((p) => {
+      const small = spotsOf(p).filter((s) => !s.includes(solutionOf(p)));
+      const hints = small
+        .flat()
+        .map((at) => endgameWrong(p, at, puzzleState(p).board));
+      expect(hints.length, p.id).toBeGreaterThan(0);
+      return [p.id, hints] as const;
+    });
+    expect(
+      Object.fromEntries(told.filter(([, hints]) => hints.some(Boolean))),
+    ).toEqual({
+      "endgame-bigger-14": [
+        {
+          hint: "걸린 돌은 두 곳 모두 한 점이에요. 빈 점까지 세어 견줘 봐요.",
+        },
+      ],
+    });
+  });
+
   it("둘째 수를 밖에 두면 아직 두지 않은 곳만 부른다", () => {
     const left = new Set<number>();
     for (const p of ENDGAMES) {
