@@ -12,7 +12,7 @@ import { realStore } from "./full-tab-fixture";
 import { type FairSaved, MOVES_LOST, NOT_SAVED } from "./guest-room";
 import { FALSE_REJECTION } from "./rejection";
 import { openRoom, type StartRoom } from "./start-room-fixture";
-import { hostRejects } from "./unopened-round-fixture";
+import { holdsFromHost, hostRejects } from "./unopened-round-fixture";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -176,11 +176,17 @@ it("탭 저장소가 도중에 꽉 찼으면 모두 확인하지는 못했다고
 it("첫 게임에서 섞은 덱을 보내고 증명을 마치기 전에 꽉 찼으면, 새로고침한 뒤 이름 없이 멈춘다", async () => {
   const room = await openRoom({ fair: true });
   const { store, fill } = realStore(room.a);
+  // 방장의 증명 약속이 철수의 것보다 먼저 닿으면 꽉 차기 전에 그 약속을 남긴다. 철수가 덱과 약속을 모두 낸 뒤에 닿게 한다
+  const proofs = holdsFromHost(room.host, ({ k }) => k === "sproof");
   const { transport } = room.a;
   const send = transport.send.bind(transport);
+  const given = new Set<string>();
   transport.send = (message, to) => {
-    if ((message as { k?: string }).k === "sproof") fill();
+    const { k, stage } = message as { k?: string; stage?: string };
+    if (k === "sproof" || (k === "chain" && stage === "relock")) given.add(k);
+    if (given.size === 2) fill();
     send(message, to);
+    if (given.size === 2) proofs.release();
   };
   const named: unknown[] = [];
   room.host.onIncident(({ seat }) => seat !== null && named.push(seat));
