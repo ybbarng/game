@@ -8,21 +8,35 @@ import { writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
+import CHECKED from "./wrong-reason-checked.json";
+import { puzzleKey, reasonSourceHash } from "./wrong-reason-hash-suite";
 import RECORDED from "./wrong-reason-moves.json";
 import { isRead, reasonMoves } from "./wrong-reason-suite";
 
 declare const process: { env: Record<string, string | undefined> };
 
 it("적어 둔 까닭은 엔진으로 다시 센 것과 같다", () => {
+  const puzzles = JANGGI_PUZZLE_SETS.flatMap(
+    (s): readonly JanggiPuzzle[] => s.puzzles,
+  ).filter(isRead);
   const counted = Object.fromEntries(
-    JANGGI_PUZZLE_SETS.flatMap((s): readonly JanggiPuzzle[] => s.puzzles)
-      .filter(isRead)
-      .map((p) => [p.id, reasonMoves(p)]),
+    puzzles.map((p) => [p.id, reasonMoves(p)]),
   );
+  const checked = {
+    source: reasonSourceHash(),
+    puzzles: Object.fromEntries(puzzles.map((p) => [p.id, puzzleKey(p)])),
+  };
   if (process.env.UPDATE === "1")
-    writeFileSync(
-      new URL("./wrong-reason-moves.json", import.meta.url),
-      `${JSON.stringify(counted, null, 2)}\n`,
-    );
-  else expect(RECORDED).toEqual(counted);
+    for (const [file, value] of [
+      ["./wrong-reason-moves.json", counted],
+      ["./wrong-reason-checked.json", checked],
+    ] as const)
+      writeFileSync(
+        new URL(file, import.meta.url),
+        `${JSON.stringify(value, null, 2)}\n`,
+      );
+  else {
+    expect(RECORDED).toEqual(counted);
+    expect(CHECKED).toEqual(checked);
+  }
 });

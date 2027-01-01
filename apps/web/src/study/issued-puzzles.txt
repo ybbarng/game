@@ -749,3 +749,16 @@ baduk endgame-sente-13 2482b36489cde1bc
 baduk endgame-sente-15 b407ef1fbd1577f1
 baduk endgame-sente-14 573cc649f4ce30a7
 baduk endgame-bigger-14 b030d7a0ed4e2ac0
+janggi escape-16 4f361d175a428515
+janggi escape-17 2674b3d8f0c395c0
+janggi escape-18 882d9bd2798d5d64
+janggi escape-19 3ccce247123ed0db
+janggi counter-11 f619dd6f3a6f3e41
+janggi counter-12 21f242992282fbc7
+janggi defend-11 9c6058d5fecfce03
+janggi block-11 bc8e1893ef431d47
+janggi block-12 e372dfbc7058c1f4
+janggi block-13 84c6893a75d8ed1e
+janggi block-14 b305ffc5b3330757
+janggi block-15 832e18340527235a
+janggi block-16 cd2b6ead4e31ba07

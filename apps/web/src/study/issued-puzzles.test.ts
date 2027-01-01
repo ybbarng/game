@@ -14,6 +14,19 @@ import {
 
 /** 바꾸거나 뺀 문제의 「게임 번호」. 옛 기록이 새 문제에 붙지 않게 다시 쓰지 않는다 */
 const RETIRED: readonly string[] = [
+  "janggi escape-5",
+  "janggi escape-9",
+  "janggi escape-13",
+  "janggi escape-14",
+  "janggi counter-2",
+  "janggi counter-3",
+  "janggi defend-6",
+  "janggi block-1",
+  "janggi block-5",
+  "janggi block-6",
+  "janggi block-7",
+  "janggi block-8",
+  "janggi block-9",
   "baduk endgame-bigger-2",
   "baduk endgame-bigger-3",
   "baduk endgame-bigger-4",

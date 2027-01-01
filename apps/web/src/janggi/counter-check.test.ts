@@ -21,6 +21,7 @@ import {
 } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
+import { placementProblems } from "./placement-suite";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import {
   counterCheck,
@@ -54,19 +55,19 @@ const FACTS: Record<
     how: "self",
     target: ["72", "hR"],
   },
-  "counter-2": {
+  "counter-11": {
     checker: ["15", "hC"],
     block: "25",
     giver: ["25", "cP"],
     how: "self",
     target: ["15", "hC"],
   },
-  "counter-3": {
-    checker: ["05", "hN"],
-    block: "95",
-    giver: ["95", "cR"],
+  "counter-12": {
+    checker: ["03", "hC"],
+    block: "04",
+    giver: ["04", "cR"],
     how: "self",
-    target: ["05", "hN"],
+    target: ["03", "hC"],
   },
   "counter-4": {
     checker: ["74", "hE"],
@@ -174,30 +175,6 @@ function legs(from: number, to: number, kind: "N" | "E"): number[] {
   return [at(...first), at(...diag)];
 }
 
-/** 처음 판이 실제 장기에서 나올 수 있는 놓임인가: 궁·사는 제 궁성, 졸은 제 출발 줄보다 뒤로 가지 않고, 기물 수는 상차림을 넘지 않는다 */
-function legalPlacement(board: Board): string[] {
-  const problems: string[] = [];
-  const count = new Map<string, number>();
-  board.forEach((cell, at) => {
-    if (cell === "") return;
-    count.set(cell, (count.get(cell) ?? 0) + 1);
-    const [x, y] = xyOf(at);
-    const side = cell[0];
-    const kind = cell[1];
-    const palace = x >= 3 && x <= 5 && (side === "h" ? y <= 2 : y >= 7);
-    if ((kind === "K" || kind === "A") && !palace)
-      problems.push(`${pointName(at)} ${cell}: 궁성 밖`);
-    if (kind === "P" && (side === "c" ? y > 6 : y < 3))
-      problems.push(`${pointName(at)} ${cell}: 졸이 출발 줄보다 뒤`);
-  });
-  for (const [cell, n] of count) {
-    const max = cell[1] === "K" ? 1 : cell[1] === "P" ? 5 : 2;
-    if (n > max) problems.push(`${cell} ${n}개`);
-  }
-  if (!count.has("cK") || !count.has("hK")) problems.push("궁이 없다");
-  return problems;
-}
-
 /** 초가 이 자리의 한 기물을 잡을 수 있고 지키는 한 기물이 없나 */
 function freeToTake(board: Board, at: number, piece: Cell): boolean {
   if (board[at] !== piece) return false;
@@ -265,7 +242,7 @@ describe("막으며 장군 되받기 묶음", () => {
     (_id, p) => {
       const { board } = setup(p);
       const f = facts(p);
-      expect(legalPlacement(board)).toEqual([]);
+      expect(placementProblems(board)).toEqual([]);
       expect(kingsFacing(board)).toBe(false);
       expect(inCheck(board, "h")).toBe(false);
       expect(attackersOf(board, board.indexOf("cK"), "h")).toEqual([

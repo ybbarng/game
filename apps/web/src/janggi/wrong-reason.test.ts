@@ -15,6 +15,13 @@ import { BY_SCORE, MATED, materialAfter } from "./material-read";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import { parseMove, puzzleState } from "./study";
 import { materialWrong, type ReasonKind } from "./wrong-reason";
+import CHECKED from "./wrong-reason-checked.json";
+import {
+  declarationOf,
+  puzzleKey,
+  reasonSourceCount,
+  reasonSourceHash,
+} from "./wrong-reason-hash-suite";
 import RECORDED from "./wrong-reason-moves.json";
 import { calledLine, isRead, reasonKind } from "./wrong-reason-suite";
 
@@ -76,7 +83,7 @@ const SAMPLES: readonly [string, string, ReasonKind | null][] = [
   ["palace-6", "16-19", "mate"],
   // 정답이 두 수 만에 외통
   ["palace-3", "14-13", "mate"],
-  ["defend-6", "82-87", "other"],
+  ["discover-2", "15-36", "other"],
   // 잃은 뒤 다음 수에 되찾는다
   ["block-3", "94-84", "leg"],
   // 한의 다음 수에는 그대로고, 그다음 수에 기물을 잃는다
@@ -89,6 +96,38 @@ const SAMPLES: readonly [string, string, ReasonKind | null][] = [
 ];
 
 describe("틀린 수의 까닭 가리기", () => {
+  it("기록은 지금 문제의 판과 지금 읽는 방법으로 적은 것이다", () => {
+    const again =
+      "까닭을 가리는 방법이나 문제의 판이 바뀌었다. bench wrong-reason.strength.ts를 UPDATE=1로 돌려 기록을 다시 적는다";
+    expect(reasonSourceCount()).toBe(5);
+    expect(CHECKED.source, again).toBe(reasonSourceHash());
+    expect(CHECKED.puzzles, again).toEqual(
+      Object.fromEntries(
+        PUZZLES.filter(isRead).map((p) => [p.id, puzzleKey(p)]),
+      ),
+    );
+  });
+
+  it("지문에 넣는 선언은 그 선언의 코드만 통째로 뽑고, 이름이 없으면 던진다", () => {
+    const source = [
+      "const before = 1;",
+      "/** 설명 */",
+      "export function read(",
+      "  a: number,",
+      ") {",
+      "  const b = a;",
+      "",
+      "  return b;",
+      "}",
+      "export const after = 2;",
+    ].join("\n");
+    expect(declarationOf(source, "read")).toBe(
+      "export function read(\n  a: number,\n) {\n  const b = a;\n  return b;\n}",
+    );
+    expect(declarationOf(source, "after")).toBe("export const after = 2;");
+    expect(() => declarationOf(source, "gone")).toThrow("gone");
+  });
+
   it.each(SAMPLES)("%s에서 %s: %s", (id, move, kind) => {
     expect(reasonKind(puzzleOf(id), boardOfPuzzle(id), parseMove(move))).toBe(
       kind,
@@ -159,13 +198,13 @@ describe("틀린 수의 까닭 가리기", () => {
 describe("기물을 얻거나 지키는 문제에서 틀린 수의 글", () => {
   it.each([
     ["defend-2", "76-68", "빅장이 되어 점수로 졌어요."],
-    ["block-7", "86-85", "이 문제에서 찾는 수가 아니에요."],
+    ["pin-2", "65-64", "이 문제에서 찾는 수가 아니에요."],
     ["defend-8", "76-99", "그 수로는 외통을 당해요."],
     ["defend-3", "04-05", "한이 빅장을 불러 점수로 이겨요."],
     ["defend-2", "47-55", "기물을 얻는 수가 있어요."],
     ["trade-6", "43-33", "기물을 더 많이 얻는 수가 있어요."],
     ["palace-6", "16-19", "외통으로 이기는 수가 있어요."],
-    ["block-5", "98-68", "멱을 막는 수가 아니에요."],
+    ["block-12", "98-68", "멱을 막는 수가 아니에요."],
   ])("%s에서 %s: %s", (id, move, wrong) => {
     expect(reasonOf(id, move)?.wrong).toBe(wrong);
   });
@@ -201,7 +240,7 @@ describe("기물을 얻거나 지키는 문제에서 틀린 수의 글", () => {
       "한이 먼저 차를 03으로 옮기고, 그다음 빅장을 부를 수 있어요.",
     ],
     ["palace-3", "14-15", "한이 15의 차를 잡으면서 빅장을 부를 수 있어요."],
-    ["block-6", "04-05", "한의 졸이 64로 비켜서 빅장을 부를 수 있어요."],
+    ["block-2", "68-69", "한의 마가 68로 비켜서 빅장을 부를 수 있어요."],
     [
       "escape-7",
       "53-54",
