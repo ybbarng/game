@@ -485,10 +485,10 @@
   - 제품이 같은 계산을 더 많이 하게 되어 느려진 것은 이 시험들의 시간에 거의 나타나지 않는다(기억한 답을 돌려준다).
   - 제품 코드는 이 파일을 부르지 않는다. 점검: `scripts/fair-test-random.test.mjs`, 기억 자체는 `net/remember-pow.test.ts`.
 - `packages/fair-play`: 메시지로 하는 섞기·나눠 주기(`device.test.ts`), 6마 다시 섞기(`protocol.test.ts`)
-- `apps/web/src/net/fair-room.test.ts`(메모리 네트워크, 1024비트):
-  - 5마(참가자 2)·6마(참가자 3)를 두 판 끝까지. 방장 엔진에는 참가자 카드가 자리 표로만 있고, 참가자가 받은 메시지에 손패 전체가 없다. 끝까지 둔 판마다 모든 참가자가 다시 계산해 통과
-  - 새로고침한 참가자가 같은 자리에서 이어 가고 검증까지 통과
-  - 고친 프로그램: 무늬 안 따르기(그 자리가 찍힘), 남의 자리 열쇠로 다른 카드 내기(방장이 바로 잡음), 6마 죽이기에 "없다" 거짓말(마지막 턴에 그 자리가 찍힘)
+- `apps/web/src/net/fair-room*.test.ts`(메모리 네트워크, r255):
+  - 2마 두 판(`fair-room.test.ts`)과 6마 한 판(`fair-room-six.test.ts`)을 참가자 한 명과 끝까지. 방장 엔진에는 참가자 카드가 자리 표로만 있고, 참가자가 받은 메시지에 손패 전체가 없다. 끝까지 둔 판마다 모든 참가자가 다시 계산해 통과
+  - 새로고침한 참가자가 같은 자리에서 이어 가고 검증까지 통과(`fair-room-reconnect.test.ts`)
+  - 고친 프로그램(`fair-room-cheat*.test.ts`): 무늬 안 따르기(그 자리가 찍힘), 남의 자리 열쇠로 다른 카드 내기(방장이 바로 잡음), 6마 죽이기에 "없다" 거짓말(마지막 턴에 그 자리가 찍힘)
 - 고친 방장(`net/fair-room-host-hides-fixture.ts` `dropFirstYes`: 참가자의 첫 「있다」를 「없다」로 받는다): 정직한 프렌드를 숨기기(`fair-room-host-hides-friend.test.ts`, 경기 5마 참가자 둘 씨앗 「c」), 6마 죽이기 대상을 실패로 내기(`fair-room-host-hides-kill.test.ts`). 본인 기기는 방장을, 다른 참가자 기기는 그 자리를 짚는다. 거짓말한 자리 본인 기기가 자기를 짚는 것은 `fair-room-cheat-friend`·`fair-room-cheat-kill`이 본다. 답이 닿았는지 가리기는 `guest-seat-answers.test.ts`, 본인 답 판정 갈래는 `audit.test.ts`
 - 만들면서 실제로 이 감지가 버그를 찾았다: 방장 쪽 코드가 컴퓨터 자리의 조커를 못 찾자, 마지막 턴 다시 계산이 "5번 자리: 죽이기에 불린 JK를 갖고 있으면서 없다고 했다"를 띄웠다.
 - `apps/web/e2e/online.spec.ts`: 실제 브라우저 두 탭으로 2048비트 한 판, 새로고침 뒤 같은 자리
