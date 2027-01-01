@@ -88,29 +88,27 @@ describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => 
 
   it("큰 끝내기: 단수인 흑 돌을 잇는 곳이면 먼저 두는 편에 따라 살거나 따이는 흑 돌", () => {
     expect(linesOf("endgame-bigger-9")).toEqual([
-      "A(F9)에 흑이 두면 단수인 D9·E9 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요. 지금보다 흑이 먼저 두면 흑이 1점 이득이고, 백이 먼저 두면 흑이 5점 손해라 1 + 5 = 6점짜리예요.",
-      "B(E3)는 4점짜리라 A가 2점 더 커요.",
+      "A(F9)에 흑이 두면 단수인 D9·E9 흑 돌을 이어 살리고, 백이 먼저 두면 그 돌을 따내요.",
+      "A(F9)에 흑이 먼저 두면 흑 점수가 1점 늘어, 흑이 1점 이득이에요. 백이 먼저 두면 흑 점수는 2점 줄고, 백 점수는 3점 늘어, 흑이 5점 손해예요. 1 + 5 = 6점짜리예요.",
+      "B(E3)는 3 + 1 = 4점짜리라 A가 2점 더 커요.",
     ]);
   });
 
-  it("큰 끝내기: 단수인 돌이 없어도 돌이 걸린 곳이면 먼저 두는 편에 따라 잡히거나 사는 돌", () => {
-    expect(linesOf("endgame-bigger-11")).toEqual([
-      "B(E1)에 흑이 먼저 두면 백 D3·D2 두 점을 잡고, 백이 먼저 두면 그 두 점이 살아요. 지금보다 흑이 먼저 두면 흑이 7점 이득이고, 백이 먼저 두면 흑이 1점 손해라 7 + 1 = 8점짜리예요.",
-      "A(E7)는 4점짜리라 B가 4점 더 커요.",
-    ]);
-  });
-
-  it("큰 끝내기: 지금보다 늘고 주는 점수의 합이 그 곳의 크기다", () => {
+  it("큰 끝내기: 흑의 이득과 손해를 더한 값이 그 곳의 크기다", () => {
     const { puzzles = [] } =
       BADUK_PUZZLE_SETS.find((s) => s.id === "endgame-bigger") ?? {};
-    for (const p of puzzles.slice(1)) {
+    for (const p of puzzles) {
       if (p.kind !== "endgame") throw new Error(p.id);
-      const [, up, down, sum] =
-        linesFor(p)[0]?.match(/손해라 (\d+) \+ (\d+) = (\d+)점짜리예요\.$/) ??
-        [];
-      expect(Number(up), p.id).toBeGreaterThan(0);
-      expect(Number(down), p.id).toBeGreaterThan(0);
-      expect(Number(sum), p.id).toBe(Math.max(...spotSizesOf(p)));
+      const sizes = linesFor(p).flatMap((line) => {
+        const sum = line.match(/(\d+) \+ (\d+) = (\d+)점짜리/);
+        return sum ? [sum.slice(1).map(Number)] : [];
+      }) as [number, number, number][];
+      for (const [up, down, size] of sizes) expect(up + down, p.id).toBe(size);
+      // 첫 문제는 개념을 풀어 쓰느라 큰 곳만 셈을 보인다
+      const all = [...spotSizesOf(p)].sort();
+      expect(sizes.map((s) => s[2]).sort(), p.id).toEqual(
+        isFirstInSet(p) ? [Math.max(...all)] : all,
+      );
     }
   });
 

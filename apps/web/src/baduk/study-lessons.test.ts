@@ -22,7 +22,7 @@ import {
   spotSizesOf,
   spotsOf,
 } from "./study";
-import { explainSolved } from "./study-explain";
+import { explainSolved, gainText } from "./study-explain";
 import {
   AREA_WALLS,
   BADUK_STUDY_LESSONS,
@@ -38,7 +38,6 @@ import {
   ENDGAME_REVERSE_PUZZLE,
   ENDGAME_SENTE_PUZZLE,
   ENDGAME_SIZE_PUZZLE,
-  gainText,
   KO_CONNECT_LESSON_PUZZLE,
   KO_CONNECT_LOST,
   KO_CONNECT_THREATENED,
@@ -293,6 +292,9 @@ describe("끝내기 단원", () => {
       "흑 점수는 2점 늘고, 백 점수는 1점 줄어요",
     );
     expect(gainText({ black: 0, white: 1 })).toBe("백 점수가 1점 늘어요");
+    expect(gainText({ black: -2, white: 3 }, true)).toBe(
+      "흑 점수는 2점 줄고, 백 점수는 3점 늘어",
+    );
   });
 
   it("선수 그림: 선수 곳에 두면 백 돌이 새로 단수가 되고, 후수 곳에 두면 새로 단수가 되는 백 돌이 없다. 선수가 크지 않다", () => {

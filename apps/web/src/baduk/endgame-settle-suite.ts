@@ -17,11 +17,9 @@ export type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 /** 판 전체를 끝까지 읽는 문제 가운데 단위 시험이 그때그때 다시 읽을 만큼 가벼운 것 */
 export const QUICK_WHOLE: readonly string[] = [
   "endgame-bigger-9",
-  "endgame-bigger-10",
-  "endgame-bigger-11",
-  "endgame-sente-11",
-  "endgame-sente-9",
   "endgame-sente-12",
+  "endgame-sente-9",
+  "endgame-sente-11",
   "endgame-sente-10",
   "endgame-four-9",
 ];

@@ -1,5 +1,5 @@
 {
-  "source": "1f1dc9af8c6f9e8d",
+  "source": "fb55601c11491978",
   "puzzles": [
     {
       "id": "endgame-bigger-1",
@@ -9,6 +9,18 @@
       "sente": [],
       "settled": {
         "scores": "E9 -3, E2 -5, 쉬기 -5",
+        "unproven": "",
+        "scenes": [22]
+      }
+    },
+    {
+      "id": "endgame-bigger-6",
+      "key": "G9 F8 G8 F7 F6 F5 F4 G3 E2 F2 G2 F1|E9 D9 E8 E7 D7 E6 E5 E4 F3 D3 D2 C2 D1 E1|F9|E3|F9 2, E3 4|F9 E3",
+      "hidden": [],
+      "weak": [],
+      "sente": [],
+      "settled": {
+        "scores": "E3 -7, F9 -9, 쉬기 -9",
         "unproven": "",
         "scenes": [22]
       }
@@ -33,6 +45,18 @@
       }
     },
     {
+      "id": "endgame-bigger-7",
+      "key": "F9 F8 G8 E8 G7 F6 F5 F4 F3 F2 G2 G1|D9 E9 D8 C8 F7 D7 E6 E5 E4 E3 C3 D2 F1 E1 D1|E7|E2|E7 4, E2 2|E7 E2",
+      "hidden": [],
+      "weak": [],
+      "sente": [],
+      "settled": {
+        "scores": "E7 -7, E2 -9, 쉬기 -9",
+        "unproven": "",
+        "scenes": [22]
+      }
+    },
+    {
       "id": "endgame-bigger-8",
       "key": "D1 D2 C3 D3 D4 D5 D6 D7 E7 D8 E8 F8 C9 C8|E1 E2 F2 F3 G3 E4 E5 E6 F6 F7 G7 G8 D9 E9 G9|E3|F9|E3 2, F9 6|E3 F9",
       "hidden": [],
@@ -42,44 +66,6 @@
         "scores": "F9 1, E3 -3, 쉬기 -3",
         "unproven": "",
         "scenes": [22]
-      }
-    },
-    {
-      "id": "endgame-bigger-10",
-      "key": "A9 B9 C9 D9 C8 D8 E8 A7 B7 C7 A6 B6 C6 D6 C5 C4 E4 A3 B3 C3 E3 A2 B2 C2 D2 B1 D1 E1|E9 F9 G9 H9 J9 F8 G8 D7 F7 G7 H7 J7 E6 F6 D5 E5 F5 G5 H5 J5 D4 F4 D3 F3 G3 F2 G2 H2 J2 F1|E2|E7|E2 6, E7 4|E2 E7",
-      "hidden": [],
-      "weak": [],
-      "sente": [],
-      "settled": {
-        "scores": "E2 -7, E7 -9, 쉬기 -9",
-        "unproven": "",
-        "scenes": [22, 2],
-        "line": "E2 E7",
-        "lost": []
-      },
-      "whole": {
-        "shaky": "D7 E4 E3",
-        "open": "E7 E2",
-        "scores": "E2 -7, E7 -9, 쉬기 -9"
-      }
-    },
-    {
-      "id": "endgame-bigger-11",
-      "key": "A9 B9 C9 D9 C8 D8 E8 A7 B7 C7 A6 B6 C6 D6 A5 B5 C5 D5 E5 A4 B4 C4 D4 E4 B3 C3 F3 A2 B2 C2 F2 B1 C1 D1|E9 F9 G9 H9 J9 F8 G8 H8 J8 D7 F7 G7 H7 J7 E6 F6 F5 F4 G4 H4 J4 D3 G3 H3 D2 G2 H2 J2 F1 G1 H1|E7|E1 E2 E3|E7 4, E1 8|E7 E1 E2 E3",
-      "hidden": [],
-      "weak": [],
-      "sente": [],
-      "settled": {
-        "scores": "E1 5, E2 3, E3 3, E7 1, 쉬기 -1",
-        "unproven": "",
-        "scenes": [2678, 30],
-        "line": "E1 E2 E3 E7",
-        "lost": []
-      },
-      "whole": {
-        "shaky": "D7 D3 F3 D2 F2",
-        "open": "E7 E3 E2 E1",
-        "scores": "E1 5, E3 3, E2 3, E7 1, 쉬기 -1"
       }
     },
     {
@@ -103,30 +89,30 @@
       }
     },
     {
-      "id": "endgame-sente-11",
-      "key": "A9 B9 C9 D9 D8 A7 B7 C7 A6 B6 C6 D6 D5 D4 A3 B3 C3 D3 E3 F3 A2 B2 C2 D2 E2 F2 B1 C1 D1|F9 E8 F8 G8 H8 J8 D7 E7 F7 E6 F6 E5 F5 G5 H5 J5 E4 F4 G4 H4 J4 G3 H3 J3 H2 J2 E1 F1 G1|E9|G2|E9 2, G2 2 흑 선수|E9 G2",
+      "id": "endgame-sente-12",
+      "key": "A9 D9 E9 G9 A8 D8 E8 G8 A7 D7 E7 G7 A6 B6 C6 D6 E6 F6 G6 H6 J6 B5 D5 E5 G5 H5 J5|C5 F5 A4 B4 C4 D4 E4 F4 G4 J4 B3 D3 E3 G3 H3 B2 C2 D2 E2 G2 J2 B1 D1 E1 G1 H1|A5|H4|A5 2, H4 2 흑 선수|A5 H4",
       "hidden": [],
       "weak": [],
       "sente": [
         {
-          "move": "흑 G2",
+          "move": "흑 H4",
           "told": "선수",
           "verdict": "선수",
-          "best": ["H1"],
-          "loss": 4
+          "best": ["J3"],
+          "loss": 2
         }
       ],
       "settled": {
-        "scores": "G2 1, E9 -1, H1 -1, 쉬기 -1",
+        "scores": "H4 7, A5 5, 쉬기 5",
         "unproven": "",
-        "scenes": [562, 586],
-        "line": "G2 H1 E9",
+        "scenes": [70, 8],
+        "line": "H4 J3 A5",
         "lost": []
       },
       "whole": {
-        "shaky": "A9 B9 C9 D9 D8 E1 F1 G1",
-        "open": "E9 A8 B8 C8 G2 H1 J1",
-        "scores": "G2 1, E9 -1, A8 -1, B8 -1, C8 -1, H1 -1, J1 -1, 쉬기 -1"
+        "shaky": "J4",
+        "open": "A5 H4 J3",
+        "scores": "H4 7, A5 5, 쉬기 5"
       }
     },
     {
@@ -197,30 +183,30 @@
       }
     },
     {
-      "id": "endgame-sente-12",
-      "key": "A9 D9 E9 G9 A8 D8 E8 G8 A7 D7 E7 G7 A6 B6 C6 D6 E6 F6 G6 H6 J6 B5 D5 E5 G5 H5 J5|C5 F5 A4 B4 C4 D4 E4 F4 G4 J4 B3 D3 E3 G3 H3 B2 C2 D2 E2 G2 J2 B1 D1 E1 G1 H1|A5|H4|A5 2, H4 2 흑 선수|A5 H4",
+      "id": "endgame-sente-11",
+      "key": "A9 B9 C9 D9 D8 A7 B7 C7 A6 B6 C6 D6 D5 D4 A3 B3 C3 D3 E3 F3 A2 B2 C2 D2 E2 F2 B1 C1 D1|F9 E8 F8 G8 H8 J8 D7 E7 F7 E6 F6 E5 F5 G5 H5 J5 E4 F4 G4 H4 J4 G3 H3 J3 H2 J2 E1 F1 G1|E9|G2|E9 2, G2 2 흑 선수|E9 G2",
       "hidden": [],
       "weak": [],
       "sente": [
         {
-          "move": "흑 H4",
+          "move": "흑 G2",
           "told": "선수",
           "verdict": "선수",
-          "best": ["J3"],
-          "loss": 2
+          "best": ["H1"],
+          "loss": 4
         }
       ],
       "settled": {
-        "scores": "H4 7, A5 5, 쉬기 5",
+        "scores": "G2 1, E9 -1, H1 -1, 쉬기 -1",
         "unproven": "",
-        "scenes": [70, 8],
-        "line": "H4 J3 A5",
+        "scenes": [562, 586],
+        "line": "G2 H1 E9",
         "lost": []
       },
       "whole": {
-        "shaky": "J4",
-        "open": "A5 H4 J3",
-        "scores": "H4 7, A5 5, 쉬기 5"
+        "shaky": "A9 B9 C9 D9 D8 E1 F1 G1",
+        "open": "E9 A8 B8 C8 G2 H1 J1",
+        "scores": "G2 1, E9 -1, A8 -1, B8 -1, C8 -1, H1 -1, J1 -1, 쉬기 -1"
       }
     },
     {
