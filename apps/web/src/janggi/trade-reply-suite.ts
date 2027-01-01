@@ -6,15 +6,12 @@ import {
   type Board,
   legalMoves,
   type Move,
-  pointName,
 } from "@game/janggi-engine";
 
-import { sourceHash } from "../lib/source-hash-suite";
 import { choLead } from "./bikjang";
 import { materialAfter } from "./material-read";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import { biggestHit, parseMove, puzzleState } from "./study";
-import { puzzleKey, reasonSourceHash } from "./wrong-reason-hash-suite";
 
 type Trade = Extract<JanggiPuzzle, { kind: "trade" }>;
 
@@ -31,22 +28,6 @@ export const meanwhileTrades = () =>
       if (!hit) throw new Error(`${puzzle.id}: 그사이 잃는 기물이 없다`);
       return [{ puzzle, board, answer: parseMove(puzzle.solution), trap, hit }];
     });
-
-/** 읽은 판의 지문: 읽는 소스, 판과 정답, 함정, 해설이 말하는 한의 수 */
-export const replyKeys = () => {
-  const source = reasonSourceHash();
-  return Object.fromEntries(
-    meanwhileTrades().map(({ puzzle, hit }) => [
-      puzzle.id,
-      sourceHash({
-        source,
-        puzzle: puzzleKey(puzzle),
-        trap: puzzle.trap,
-        hit: `${pointName(hit.from)}-${pointName(hit.to)}`,
-      }),
-    ]),
-  );
-};
 
 /** 한의 받기부터 읽는 걸음 */
 const STEPS = 5;

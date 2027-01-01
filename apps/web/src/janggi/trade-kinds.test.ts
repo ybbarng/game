@@ -24,7 +24,8 @@ import {
 } from "./puzzles";
 import { biggestHit, explainTrade, parseMove, puzzleState } from "./study";
 import READ_REPLIES from "./trade-reply-checked.json";
-import { losesMoreThan, replyKeys } from "./trade-reply-suite";
+import { replyKeys, replyReaderCount } from "./trade-reply-hash-suite";
+import { losesMoreThan } from "./trade-reply-suite";
 
 type Trade = Extract<JanggiPuzzle, { kind: "trade" }>;
 
@@ -172,19 +173,20 @@ describe("그사이 잃는 기물의 해설", () => {
       const [, lost, safe] = explainTrade(board, answer.move, trap.move);
       const aimers = legalMoves(board, "h")
         .filter((m) => m.to === hit.to)
-        .map((m) => pieceName(board[m.from] as string));
+        .map((m) => pieceAt(board, m.from));
       expect(aimers.length, p.id).toBeGreaterThan(0);
       const first = lost?.split(" 처음부터 내 ")[0] ?? "";
       for (const name of aimers) expect(first, p.id).toContain(name);
       expect(lost, p.id).toContain(pieceAt(board, hit.to));
       expect(lost, p.id).toContain(`(${valueAt(board, hit.to)}점)`);
       expect(safe, p.id).toMatch(
-        /도 함께 피해요\.$|도 안전해요\.$|피할 수 있어요\.$/,
+        /도 함께 피해요\.$|도 안전해요\.$|옮기면 돼요\.$/,
       );
     }
   });
 
   it("해설이 말한 한의 수가 함정 뒤 한의 가장 좋은 받기인지 다섯 걸음 읽어 본 판 그대로다", () => {
+    expect(replyReaderCount()).toBe(2);
     expect(
       READ_REPLIES,
       "판이나 읽는 방법이 바뀌었다. bench trade-reply.strength.ts를 UPDATE=1로 돌려 다시 읽는다",
@@ -221,6 +223,30 @@ describe("그사이 잃는 기물의 해설", () => {
           saved,
           `${p.id}: ${pointName(reply.from)}-${pointName(reply.to)}`,
         ).toBe(true);
+      }
+    }
+  });
+
+  it("다음 차례에 옮기면 된다고 말한 기물은 한이 장군을 어떻게 풀어도 공격받지 않는 자리로 옮길 수 있다", () => {
+    const said = meanwhile.filter(({ board, answer, trap }) =>
+      explainTrade(board, answer.move, trap.move).some((text) =>
+        text.endsWith("옮기면 돼요."),
+      ),
+    );
+    expect(said.map(({ p }) => p.id)).toEqual(["trade-25", "trade-29"]);
+    for (const { p, board, answer, hit } of said) {
+      const after = applyMove(board, answer.move);
+      for (const reply of legalMoves(after, "h")) {
+        const next = applyMove(after, reply);
+        const safe = legalMoves(next, "c").filter(
+          (m) =>
+            m.from === hit.to &&
+            !legalMoves(applyMove(next, m), "h").some((h) => h.to === m.to),
+        );
+        expect(
+          safe.length,
+          `${p.id}: ${pointName(reply.from)}-${pointName(reply.to)}`,
+        ).toBeGreaterThan(0);
       }
     }
   });

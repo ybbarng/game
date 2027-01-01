@@ -294,7 +294,7 @@ export function explainTrade(board: Board, move: Move, trap: Move): string[] {
       );
     else
       lines.push(
-        `한의 ${subj(names(aimers.map((from) => board[from] as string)))} 처음부터 내 ${obj(pieceAt(board, at))} 노리고 있었어요. ${
+        `한의 ${subj(aimers.map((from) => pieceAt(board, from)).join("·"))} 처음부터 내 ${obj(pieceAt(board, at))} 노리고 있었어요. ${
           aimers.length > 1
             ? `${bait} ${ro(trapper)} 잡아도 ${subj(by)} 그사이 ${obj(nameAt(board, at))} 잡아요${points}.`
             : `${bait} ${ro(trapper)} 잡으면 그사이 ${obj(nameAt(board, at))} 잃어요${points}.`
@@ -305,7 +305,7 @@ export function explainTrade(board: Board, move: Move, trap: Move): string[] {
   const other = biggerBait(board, move, trap);
   if (other)
     lines.push(
-      `${pointName(other.to)}의 ${obj(nameAt(board, other.to))} 잡아도 그사이 내 ${obj(nameAt(board, other.lost))} 잃어 이득이 없어요.`,
+      `${pointName(other.to)}의 ${obj(nameAt(board, other.to))} 잡아도 그사이 내 ${obj(pieceAt(board, other.lost))} 잃어 이득이 없어요.`,
     );
   return lines;
 }
@@ -333,11 +333,12 @@ function whySafe(
   const taken = nameAt(board, move.to);
   if (move.from === at)
     return [`${ro(mine)} ${obj(taken)} 잡으면 ${mine}도 함께 피해요.`];
+  const spot = `${pointName(move.to)}의 ${obj(taken)}`;
   if (aimers.every((from) => from === move.to))
-    return [`그 ${obj(taken)} 잡으면 ${mine}도 안전해요.`];
+    return [`${spot} 잡으면 ${mine}도 안전해요.`];
   return inCheck(applyMove(board, move), "h")
     ? [
-        `${obj(taken)} 잡으면 장군이라, 한이 장군을 푸는 사이 내 ${obj(mine)} 피할 수 있어요.`,
+        `${spot} 잡으면 장군이에요. 한이 장군을 푸느라 내 ${obj(mine)} 못 잡으니, 다음 차례에 내 ${obj(mine)} 옮기면 돼요.`,
       ]
     : [];
 }

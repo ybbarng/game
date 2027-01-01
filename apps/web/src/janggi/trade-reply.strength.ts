@@ -8,12 +8,8 @@ import { applyMove, legalMoves } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
 import CHECKED from "./trade-reply-checked.json";
-import {
-  costOf,
-  losesMoreThan,
-  meanwhileTrades,
-  replyKeys,
-} from "./trade-reply-suite";
+import { replyKeys } from "./trade-reply-hash-suite";
+import { costOf, losesMoreThan, meanwhileTrades } from "./trade-reply-suite";
 
 declare const process: { env: Record<string, string | undefined> };
 
