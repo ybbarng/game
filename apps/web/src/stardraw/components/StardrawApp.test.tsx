@@ -182,9 +182,10 @@ describe("예측서 접수", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // 마감이 가까우면 별이 하나씩 날아가지 않고 바로 용지를 낸다
     const { view, clock, wallet, submit, accept } = await picked("enter", 25);
-    /** 화면 연출 시계만 감으며 기다린다. 끝내 되지 않으면 무엇을 기다렸는지로 실패한다 */
+    /** 서명·확인이 끝난 뒤에만 화면 연출 시계를 감으며 기다린다. 끝내 되지 않으면 무엇을 기다렸는지로 실패한다 */
     const until = async (what: string, done: () => boolean) => {
       for (let step = 0; step < MAX_STEPS; step++) {
+        await act(cryptoIdle);
         if (done()) return;
         await act(() => vi.advanceTimersByTimeAsync(100));
       }

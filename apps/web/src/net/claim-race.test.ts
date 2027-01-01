@@ -320,14 +320,16 @@ describe("raceSettle: 지금 판으로 줄 세우기", () => {
   /** 줄을 `rounds.length - 1`번 다시 세우는 동안의 본인. 마지막 값이 그대로 이어진다 */
   const settle = async (rounds: (number | null)[], closeAt = Infinity) => {
     let round = 0;
-    return {
-      arranged: await raceSettle(items, 10, "b0", {
-        isOwner: ({ seat }) =>
-          seat === rounds[Math.min(round, rounds.length - 1)],
-        gone: () => ++round >= closeAt,
-      }),
-      rounds: () => round,
-    };
+    let arranged: RaceItem[] | null = null;
+    await raceSettle(items, 10, "b0", {
+      isOwner: ({ seat }) =>
+        seat === rounds[Math.min(round, rounds.length - 1)],
+      gone: () => ++round >= closeAt,
+      settled: (r) => {
+        arranged = r;
+      },
+    });
+    return { arranged: arranged as RaceItem[] | null, rounds: () => round };
   };
   const seatsOf = (arranged: RaceItem[] | null) =>
     arranged?.map((i) => i.claim.seat);
@@ -349,6 +351,23 @@ describe("raceSettle: 지금 판으로 줄 세우기", () => {
 
   it("본인이 그대로면 한 번만 줄 세운다", async () => {
     expect((await settle([1])).rounds()).toBe(1);
+  });
+
+  it("정한 순서는 본인을 확인한 그 판에서 낸다", async () => {
+    let board = 1;
+    let settledAt = 0;
+    await raceSettle(items, 10, "b0", {
+      isOwner: () => false,
+      // 줄 세우기가 끝난 바로 다음에 새 판이 나온다
+      gone: () => {
+        queueMicrotask(() => board++);
+        return false;
+      },
+      settled: () => {
+        settledAt = board;
+      },
+    });
+    expect([settledAt, board]).toEqual([1, 2]);
   });
 
   it("다시 줄 세우는 사이 청구를 닫으면 순서를 내지 않는다", async () => {
@@ -470,6 +489,28 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     await new Promise((r) => setTimeout(r, 5));
     expect(t.objections).toEqual([]);
   });
+
+  it.each([1, 2])(
+    "동점을 가르는 사이 %i번이 본인인 판이 열리면 그 사람을 앞에 두고 발표한다",
+    async (owner) => {
+      const t = setup({ ones: [owner] });
+      warmUp(t.clock);
+      t.showAt(1);
+      t.clock.advance(300);
+      for (const id of ["g1", "g2"] as const)
+        t.hubs[id].claim({}, { seen: 2, rtMs: 300 });
+      // 묶음을 닫은 바로 뒤, 뽑기(해시)가 끝나기 전에 외친 판이 열린다
+      t.clock.advance(60 + 2 * 60 + RACE_GATHER.marginMs);
+      expect(t.resolved).toHaveLength(0);
+      t.showAt(2);
+      await until(() => t.resolved.length === 1);
+      expect(t.resolved[0]?.at).toBe(2);
+      expect(order(t.resolved[0])).toEqual([owner, 3 - owner]);
+      t.clock.advance(6_000);
+      await cryptoIdle();
+      expect(t.objections).toEqual([]);
+    },
+  );
 
   it("방장이 순서를 바꿔 발표하면 참가자가 이의를 낸다", async () => {
     const t = setup({
