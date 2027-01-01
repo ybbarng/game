@@ -20,6 +20,7 @@ import type { AuditResult } from "@/net/guest-room";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { FALSE_REJECTION } from "@/net/rejection";
+import { forgetPow, rememberedPows } from "@/net/remember-pow-fixture";
 import { hostRejects } from "@/net/unopened-round-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
@@ -33,7 +34,12 @@ import { type OnecardKit, onecardKit } from "./kit";
  * 섞기는 시험 난수원 씨앗으로 정해져 실행마다 같고(fair-room-fixture), 확인하는 것(다시 섞기가 일어남, 검증 통과·실패)은
  * 패와도 상관없다: 더미가 석 장뿐이고 방장은 손패가 많을 때만 내 참가자가 다 내기 전에 더미가 바닥난다.
  * 시간은 `ManualClock`이고, 기다림은 모두 조건(엔진 기록 길이·화면)으로 한다(실제 시간으로 기다리지 않는다).
+ *
+ * 다른 암호화방 시험은 한 번 계산한 거듭제곱을 기억해 쓴다(net/remember-pow-fixture.ts). 이 파일은 진짜 계산만으로 한 판을
+ * 끝까지 돈다: 섞기 증명·열쇠 증명·판 끝 검증을 모두 지나면서 가장 빠르다. `forgetPow()`를 지우지 않는다
  */
+forgetPow();
+
 const SHORT = [
   "H3",
   "H4",
@@ -260,6 +266,8 @@ describe("원카드 암호화방", () => {
   it("판 도중 뽑기·다시 섞기(새 사슬)·외침 청구·마지막 카드 직전 청구를 거쳐 끝나고, 방장 엔진에는 남의 손패·더미가 자리 표뿐이며 판 끝 검증을 통과한다", async () => {
     const { host, guest, incidents, audits, state, shouted, windowClosed } =
       await playFair(undefined, { claimBeforeLast: true });
+    // 기억한 답 없이, 진짜 거듭제곱만으로 여기까지 왔다
+    expect(rememberedPows()).toBe(0);
     expect(incidents).toEqual([]);
     expect(state.phase).toBe("over");
     expect(shouted).toBe(true);

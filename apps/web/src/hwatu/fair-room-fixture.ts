@@ -15,9 +15,10 @@ import type { AuditResult, FairSaved, GuestRoom } from "@/net/guest-room";
 import type { HostRoom, IncidentNotice } from "@/net/host-room";
 import { type HostStore, memoryHostStore } from "@/net/host-store";
 import { reloadTab } from "@/net/reload-tab";
+import { rememberPow } from "@/net/remember-pow-fixture";
 import { MemoryNetwork } from "@/net/transport";
 
-await prepareGroup("r255");
+rememberPow(await prepareGroup("r255"));
 
 /**
  * 조건이 맞을 때까지 기다린다. 상한은 멈춘 시험을 잡는 안전장치라 시험 상한(180초) 바로 아래로 둔다. 조건 안에서 시계를
