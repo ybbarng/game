@@ -82,10 +82,10 @@ describe("기물 이름", () => {
   it("자리를 괄호로 적지 않는 글도 한의 병을 병이라 부른다", () => {
     const text = (id: string) =>
       solved.find((s) => s.id === id)?.lines.join(" ") ?? "";
-    // 포를 노리는 것도(defend-11), 다시 잡는 것도(trade-9), 미끼도(trade-3) 한의 병이다
+    // 포를 노리는 것도(defend-11), 다시 잡는 것도(trade-12), 미끼도(trade-13) 한의 병이다
     expect(text("defend-11")).toContain("한의 병이 포(82)를");
-    expect(text("trade-9")).toContain("병이 다시 잡아도");
-    expect(text("trade-3")).toContain("35의 병을");
+    expect(text("trade-12")).toContain("병·차가 다시 잡아");
+    expect(text("trade-13")).toContain("53의 병을");
   });
 });
 
@@ -134,7 +134,7 @@ describe("정답이 함께 구한 기물", () => {
       "escape-1 59",
       "escape-3 76",
       "escape-16 85",
-      "escape-6 95",
+      "escape-20 95",
       "escape-17 74",
       "escape-12 83",
       "escape-18 45",
@@ -184,6 +184,54 @@ describe("정답이 함께 구한 기물", () => {
       alsoSavedLine(board as Board, move, { at, attackers: [by] }, "이 수로"),
     ).toMatch(new RegExp(`도 노리고 있었어요\\. ${how} 내 차도 구해요\\.$`));
   });
+
+  it.each<[string, Record<string, Piece>, string, string, string]>([
+    [
+      "길을 비켜 줘 뒤의 차가 지킴",
+      {
+        "94": "cK",
+        "95": "cR",
+        "75": "cP",
+        "55": "cN",
+        "15": "hK",
+        "24": "hA",
+        "51": "hR",
+      },
+      "75-76",
+      "51",
+      "55",
+    ],
+    [
+      "노리던 차를 묶음",
+      {
+        "94": "cK",
+        "61": "cR",
+        "85": "cA",
+        "49": "cN",
+        "35": "hK",
+        "45": "hR",
+      },
+      "61-65",
+      "45",
+      "49",
+    ],
+    [
+      "노리던 마를 묶음(되잡을 수도 있지만 한이 잡지 못한다)",
+      { "94": "cK", "61": "cR", "66": "cN", "35": "hK", "45": "hN" },
+      "61-65",
+      "45",
+      "66",
+    ],
+  ])(
+    "옮긴 기물이 되잡아 지킨 것이 아니면 지킨다고 하지 않는다: %s",
+    (_name, pieces, text, by, at) => {
+      const { board } = createJanggiScenario({ pieces });
+      const threat = { at: pointAt(at), attackers: [pointAt(by)] };
+      expect(
+        alsoSavedLine(board, parseMove(text), threat, "이 수로"),
+      ).toContain("노리고 있었어요. 이 수로 내 마도 구해요.");
+    },
+  );
 
   it("장군 풀기·멱 막기는 정답으로 위험을 벗어난 큰 기물을 모두 해설에 적는다", () => {
     const missing = solved

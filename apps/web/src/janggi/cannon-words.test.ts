@@ -3,6 +3,7 @@
 import {
   applyMove,
   type Board,
+  inCheck,
   kingsFacing,
   legalMoves,
   type Move,
@@ -73,18 +74,15 @@ describe("포 길 열기에서 틀린 수의 글", () => {
     expect(seen.opened).toEqual([
       "cannon-5 96-86",
       "cannon-12 76-97",
-      "cannon-8 36-19",
-      "cannon-8 36-59",
-      "cannon-8 36-68",
+      "cannon-14 36-19",
+      "cannon-14 36-59",
+      "cannon-14 36-68",
       "cannon-13 65-64",
     ]);
     expect(seen.self).toHaveLength(6);
     expect(seen.none).toBeGreaterThan(100);
   });
 });
-
-/** 정답도 기물을 얻지 못하는 판. 새 판으로 바꾸면 지운다(docs/map.json 장기 「바꿀 문제」) */
-const GAINLESS_ANSWER = ["cannon-8"];
 
 describe("길을 연 틀린 수의 도움말", () => {
   /** 도움말이 말하는 세 까닭 가운데 이 수가 드는 것. 어느 것에도 들지 않으면 null(기물을 얻는다) */
@@ -105,19 +103,19 @@ describe("길을 연 틀린 수의 도움말", () => {
     expect(found).toEqual([
       "cannon-5 96-86 얻는 것 없음",
       "cannon-12 76-97 되잡지 못함",
-      "cannon-8 36-19 되잡지 못함",
-      "cannon-8 36-59 되잡지 못함",
-      "cannon-8 36-68 되잡지 못함",
+      "cannon-14 36-19 얻는 것 없음",
+      "cannon-14 36-59 얻는 것 없음",
+      "cannon-14 36-68 얻는 것 없음",
       "cannon-13 65-64 점수로 짐",
     ]);
   });
 
-  it("정답은 8번만 빼고 어느 까닭에도 들지 않는다", () => {
+  it("정답은 어느 까닭에도 들지 않는다", () => {
     expect(
       PUZZLES.filter((p) =>
         failing(puzzleState(p).board, parseMove(p.solution)),
       ).map((p) => p.id),
-    ).toEqual(GAINLESS_ANSWER);
+    ).toEqual([]);
   });
 });
 
@@ -200,5 +198,42 @@ describe("포 길 열기 해설에 단 까닭", () => {
     expect(called.map((c) => c.name)).toEqual(["35-36"]);
     expect(choLead(called[0]?.next as Board)).toBeLessThan(0);
     expect(calls(at.after)).toEqual([]);
+  });
+
+  it("cannon-14: 한이 어떻게 장군을 풀어도 상이 41의 차를 잡고 되잡히지 않는다. 다음에 잃는 것은 많아야 포 하나다", () => {
+    const at = find("cannon-14");
+    expect(at.lines.slice(1)).toEqual([
+      expect.stringContaining("한의 차(41)도 함께 노려서"),
+      expect.stringContaining("한이 75의 포를 잡아도(7점)"),
+      expect.stringContaining("상을 19·59·68로 비켜도"),
+    ]);
+    const replies = legalMoves(at.after, "h");
+    expect(replies.length).toBeGreaterThan(0);
+    for (const reply of replies) {
+      const board = applyMove(at.after, reply);
+      const take = legalMoves(board, "c").find((m) => nameOf(m) === "64-41");
+      expect(take && board[take.to], nameOf(reply)).toBe("hR");
+      const taken = applyMove(board, take as Move);
+      const lost = legalMoves(taken, "h")
+        .filter((m) => taken[m.to] !== "")
+        .map((m) => `${pointName(m.to)} ${taken[m.to]}`);
+      expect([...new Set(lost)], nameOf(reply)).toEqual(["75 cC"]);
+    }
+  });
+
+  it("cannon-14: 상이 비켜 포 장군이 되는 다른 자리는 19·59·68뿐이고, 어디서도 얻는 기물이 없다", () => {
+    const { board } = find("cannon-14");
+    const others = legalMoves(board, "c").filter(
+      (m) => nameOf(m) !== "36-64" && cannonOpening(board, m),
+    );
+    expect(others.map(nameOf)).toEqual(["36-19", "36-59", "36-68"]);
+    expect(others.map((m) => inCheck(applyMove(board, m), "h"))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    // 얻은 값이 없다(잃은 값이 0 이상)
+    for (const m of others)
+      expect(lostBy(board, m), nameOf(m)).toBeGreaterThanOrEqual(0);
   });
 });

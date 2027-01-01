@@ -6,23 +6,6 @@ import { placementProblems, previousHanMove } from "./placement-suite";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import { puzzleState } from "./study";
 
-/** 아직 바꾸지 않은 판. 바꾸는 PR에서 지운다 */
-const NOT_YET: readonly string[] = [
-  "trade-2",
-  "trade-3",
-  "trade-4",
-  "trade-5",
-  "trade-7",
-  "trade-8",
-  "trade-9",
-  "trade-10",
-  "trade-11",
-  "mate-behind-6",
-];
-
-/** 놓임은 맞지만 한의 바로 앞 수가 없는 판. 바꾸는 PR에서 지운다 */
-const NO_PREVIOUS: readonly string[] = ["escape-6", "counter-10"];
-
 const boardOf = (pieces: Record<string, string>): Board => {
   const board: string[] = Array(90).fill("");
   for (const [at, piece] of Object.entries(pieces)) board[pointAt(at)] = piece;
@@ -30,21 +13,25 @@ const boardOf = (pieces: Record<string, string>): Board => {
 };
 
 describe("장기 문제의 놓임", () => {
-  it("모든 문제는 실제 장기에서 나올 수 있는 판이다(아직 바꾸지 않은 판은 이름으로 뺀다)", () => {
-    const broken = JANGGI_PUZZLE_SETS.flatMap(
-      (s): readonly JanggiPuzzle[] => s.puzzles,
-    ).filter((p) => placementProblems(puzzleState(p).board).length > 0);
-    expect(broken.map((p) => p.id).sort()).toEqual([...NOT_YET].sort());
+  const puzzles = JANGGI_PUZZLE_SETS.flatMap(
+    (s): readonly JanggiPuzzle[] => s.puzzles,
+  );
+
+  it("모든 문제는 실제 장기에서 나올 수 있는 판이다", () => {
+    expect(puzzles.length).toBeGreaterThan(0);
+    expect(
+      puzzles.flatMap((p) =>
+        placementProblems(puzzleState(p).board).map((why) => `${p.id} ${why}`),
+      ),
+    ).toEqual([]);
   });
 
-  it("모든 문제는 한의 바로 앞 수가 있는 판이다(아직 바꾸지 않은 판은 이름으로 뺀다)", () => {
-    const stuck = JANGGI_PUZZLE_SETS.flatMap(
-      (s): readonly JanggiPuzzle[] => s.puzzles,
-    ).filter((p) => !previousHanMove(puzzleState(p).board));
-    // 놓임부터 잘못된 판은 되돌린 판도 잘못이라 함께 걸린다
-    expect(stuck.map((p) => p.id).sort()).toEqual(
-      [...NOT_YET, ...NO_PREVIOUS].sort(),
-    );
+  it("모든 문제는 한의 바로 앞 수가 있는 판이다", () => {
+    expect(
+      puzzles
+        .filter((p) => !previousHanMove(puzzleState(p).board))
+        .map((p) => p.id),
+    ).toEqual([]);
   });
 
   // 초 궁이 포 03의 장군을 받고 있다

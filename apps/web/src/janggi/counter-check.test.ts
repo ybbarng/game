@@ -111,7 +111,7 @@ const FACTS: Record<
     how: "open",
     target: ["54", "hR"],
   },
-  "counter-10": {
+  "counter-13": {
     checker: ["16", "hC"],
     block: "66",
     giver: ["04", "cR"],

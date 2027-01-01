@@ -427,40 +427,43 @@ const TRADES: readonly RawTrade[] = [
     trap: "37-58",
   },
   {
+    no: 12,
     pieces: {
       "16": "hK",
-      "18": "hP",
       "39": "cN",
       "46": "cN",
       "64": "hP",
+      "65": "hP",
       "67": "hR",
       "75": "cE",
       "04": "cK",
     },
     solution: "46-67",
-    trap: "39-18",
+    trap: "46-65",
   },
   {
+    no: 13,
     pieces: {
       "24": "hA",
-      "35": "hP",
       "36": "hK",
       "43": "hP",
       "47": "hP",
+      "53": "hP",
       "55": "cR",
       "65": "hN",
       "94": "cK",
     },
     solution: "55-65",
-    trap: "55-35",
+    trap: "55-53",
   },
   {
+    no: 14,
     pieces: {
-      "17": "hP",
       "21": "hE",
       "25": "hK",
       "35": "hA",
       "39": "cR",
+      "43": "hP",
       "62": "hC",
       "94": "cE",
       "06": "cK",
@@ -469,11 +472,12 @@ const TRADES: readonly RawTrade[] = [
     trap: "39-35",
   },
   {
+    no: 15,
     pieces: {
       "25": "hA",
       "26": "hK",
-      "29": "hP",
-      "36": "hP",
+      "36": "hA",
+      "42": "hP",
       "66": "cR",
       "67": "hN",
       "87": "cN",
@@ -497,14 +501,15 @@ const TRADES: readonly RawTrade[] = [
     trap: "38-36",
   },
   {
+    no: 16,
     pieces: {
       "14": "hA",
       "16": "hK",
-      "21": "hP",
       "25": "hN",
       "32": "hE",
       "45": "cR",
       "49": "hC",
+      "66": "hP",
       "94": "cK",
       "97": "cN",
     },
@@ -512,8 +517,8 @@ const TRADES: readonly RawTrade[] = [
     trap: "45-25",
   },
   {
+    no: 17,
     pieces: {
-      "12": "hP",
       "25": "hA",
       "33": "hR",
       "35": "hK",
@@ -527,14 +532,15 @@ const TRADES: readonly RawTrade[] = [
     trap: "46-25",
   },
   {
+    no: 18,
     pieces: {
       "15": "hK",
-      "21": "hP",
       "24": "hA",
-      "26": "hP",
+      "26": "hA",
       "36": "hC",
       "44": "cR",
       "53": "cE",
+      "65": "hP",
       "71": "hN",
       "96": "cK",
     },
@@ -542,25 +548,27 @@ const TRADES: readonly RawTrade[] = [
     trap: "44-24",
   },
   {
+    no: 19,
     pieces: {
-      "11": "hP",
       "26": "hK",
       "35": "hA",
+      "44": "hP",
       "52": "hR",
       "61": "cP",
       "62": "hE",
+      "66": "cP",
       "72": "cC",
-      "93": "cP",
       "05": "cK",
     },
     solution: "72-52",
     trap: "61-62",
   },
   {
+    no: 20,
     pieces: {
       "24": "hK",
-      "33": "hP",
       "36": "hA",
+      "46": "hP",
       "54": "cP",
       "62": "hP",
       "67": "hR",
@@ -729,16 +737,22 @@ const CANNONS: readonly (Raw & { why?: readonly string[] })[] = [
     solution: "76-95",
   },
   {
+    no: 14,
+    why: [
+      "포 장군이라 한은 궁부터 지켜야 해요. 64의 상이 한의 차(41)도 함께 노려서, 한이 장군을 푸는 사이 그 차를 다시 잡히지 않고 잡아요(13점).",
+      "그다음 한이 75의 포를 잡아도(7점) 이득이에요.",
+      "상을 19·59·68로 비켜도 포 장군은 되지만, 얻는 기물이 없어요.",
+    ],
     pieces: {
       "24": "hA",
       "26": "hK",
       "35": "hA",
       "36": "cE",
       "39": "cP",
+      "41": "hR",
       "43": "hE",
       "66": "hP",
       "75": "cC",
-      "87": "hP",
       "95": "cK",
       "96": "cC",
     },
@@ -1090,14 +1104,15 @@ const ESCAPES: readonly Raw[] = [
     solution: "86-96",
   },
   {
+    no: 20,
     pieces: {
       "21": "cE",
       "34": "hK",
       "59": "hP",
       "63": "hC",
+      "64": "cN",
       "86": "cK",
       "95": "cR",
-      "98": "cN",
       "07": "hN",
     },
     solution: "95-97",
@@ -1749,10 +1764,11 @@ const COUNTERS: readonly Raw[] = [
     solution: "65-64",
   },
   {
+    no: 13,
     pieces: {
-      "14": "hK",
       "15": "hR",
       "16": "hC",
+      "24": "hK",
       "31": "cC",
       "86": "cA",
       "94": "cE",
@@ -2110,9 +2126,10 @@ const MATES_BEHIND: readonly Raw[] = [
     solution: "43-45",
   },
   {
+    no: 9,
     pieces: {
       "15": "hK",
-      "39": "hP",
+      "49": "hP",
       "65": "cE",
       "75": "cR",
       "79": "hN",
@@ -2235,8 +2252,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     title: "잡을까 말까",
     summary:
       "잡을 수 있다고 다 잡지 않아요. 다시 잡히지 않는 이득인 잡기를 골라요.",
-    puzzles: TRADES.map((p, i) => ({
-      id: `trade-${i + 1}`,
+    puzzles: TRADES.map(({ no, ...p }, i) => ({
+      id: `trade-${no ?? i + 1}`,
       kind: "trade",
       ...p,
     })),
@@ -2333,8 +2350,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     title: "빅장 길을 막고 외통하기",
     summary:
       "모두 초가 점수로 뒤지는 판이에요. 판이 점수로 끝나면 지니, 두 수 만에 외통해서 이겨요.\n그런데 몰린 한의 궁은 내 궁과 같은 세로줄로 옮겨 빅장을 부를 수 있어요. 그러면 외통 바로 앞에서 점수로 져요. 그래서 첫 수는 외통으로 몰면서 한이 빅장도 부르지 못하게 막아야 해요.\n이 묶음에서 막는 법은 둘이에요. 하나는 「빅장, 부를까 피할까」에서처럼 두 궁이 마주 볼 세로줄에 기물을 세우는 것이에요. 다른 하나는 한의 궁이 옮겨 갈 자리를 옆에서 내 기물로 지키는 것이에요. 궁은 잡히는 자리로 갈 수 없어서, 그 자리로는 빅장을 부르러 오지 못해요.",
-    puzzles: MATES_BEHIND.map((p, i) => ({
-      id: `mate-behind-${i + 1}`,
+    puzzles: MATES_BEHIND.map(({ no, ...p }, i) => ({
+      id: `mate-behind-${no ?? i + 1}`,
       kind: "mate",
       mateIn: 2,
       behind: true,
