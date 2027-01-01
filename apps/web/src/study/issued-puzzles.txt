@@ -748,3 +748,4 @@ baduk endgame-bigger-13 0063412bfb0717b3
 baduk endgame-sente-13 2482b36489cde1bc
 baduk endgame-sente-15 b407ef1fbd1577f1
 baduk endgame-sente-14 573cc649f4ce30a7
+baduk endgame-bigger-14 b030d7a0ed4e2ac0
