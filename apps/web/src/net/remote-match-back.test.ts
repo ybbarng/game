@@ -87,6 +87,43 @@ function played(options?: Parameters<typeof open>[0]) {
   return room;
 }
 
+describe("returnTo: 돌아온 방장의 화면을 앞서 본 화면에서 찾는다", () => {
+  const found = (match: Match, at: string) => {
+    const back = match.returnTo(viewOf(at));
+    return (
+      back && { ...back, lost: [...back.lost].map(({ action }) => action) }
+    );
+  };
+
+  it("그 화면까지의 수와, 그 뒤에 보낸 행동을 돌려준다", () => {
+    const { match } = played();
+    expect(found(match, "나")).toEqual({ kept: 2, seen: 3, lost: ['"둘"'] });
+  });
+
+  it("같은 화면을 여러 번 봤으면 가장 뒤의 것으로 본다", () => {
+    const { match, next } = played();
+    next("나", 2);
+    match.submit("셋");
+    next("라", 3);
+    expect(found(match, "나")).toEqual({ kept: 4, seen: 5, lost: ['"셋"'] });
+  });
+
+  it("결과를 받지 못한 채 그 화면을 본 행동은 그 뒤에 보낸 것으로 친다", () => {
+    const { match, next } = open();
+    match.submit("하나");
+    next("나", 0);
+    next("다", 1);
+    expect(found(match, "나")?.lost).toEqual(['"하나"']);
+  });
+
+  it.each([
+    ["마지막 화면", "다"],
+    ["본 적 없는 화면", "라"],
+  ])("%s이면 null이다", (_what, at) => {
+    expect(found(played().match, at)).toBeNull();
+  });
+});
+
 describe("같은 화면이 같은 차례로 다시 온다", () => {
   it("보냈던 행동을 글자와 이름까지 그대로, 그때 화면마다 하나씩 다시 보낸다", () => {
     const { match, sent, back, next } = played();

@@ -85,11 +85,12 @@ describe("앞 판으로 돌아온 방장의 화면을 받지 못한 채 발표�
 });
 
 it.each([
-  ["일반방", true, "tie-4"],
-  ["암호화방", false, "tie-15"],
+  ["일반방", true, "tie-4", false],
+  ["암호화방", false, "tie-15", false],
+  ["일반방, 화면을 받기 전에 한 번 더 이어짐", true, "tie-4", true],
 ])(
   "새로고침한 방장과 다시 이어져도 동점 외침의 순서를 그대로 받아들인다: %s",
-  async (_room, plain, seed) => {
+  async (_room, plain, seed, cut) => {
     const room = await startOnecard({ bankrupt: true, plain, seed });
     const lastCard = () =>
       viewOf(room.host).moves.find((m) => m.type === "play");
@@ -98,8 +99,11 @@ it.each([
       stateOf(room.host).turn !== 0 ||
       viewOf(room.host).hand.length !== 2 ||
       !lastCard()
-    )
+    ) {
+      if (stateOf(room.host).phase === "over")
+        throw new Error("방장이 한 장을 남길 차례가 오지 않은 채 끝났어요.");
       await toNextBoard(room, true);
+    }
     const back = stateOf(room.host).turnNo;
     const before = savedIn(room);
     await toNextBoard(room);
@@ -126,7 +130,9 @@ it.each([
     // 한 장인 방장이 먼저다. 참가자가 처음 본 판에서는 아무도 한 장이 아니다
     expect(orders).toEqual([[0, 1]]);
 
+    const arrive = cut ? holdsScreens(room) : () => {};
     await returnsWith(room, seen);
+    if (cut) await cutsWhile(room, arrive, async () => {});
     await until(
       () => viewOf(room.guest).version === stateOf(room.host).version,
       "이어진 화면",
@@ -155,5 +161,8 @@ it("끊긴 사이 발표된 외침은 듣지 못한 것으로 보고 끝 기록�
   expect(announced).toEqual([back, back]);
   while (stateOf(room.host).phase !== "over") await toNextBoard(room);
   await until(() => room.audits.length > 0, "끝 결과");
-  expect(JSON.stringify(room.audits)).not.toContain("청구 묶음");
+  // 돌아온 방장의 첫 화면이 닿지 않아, 참가자는 방장이 어느 화면으로 돌아왔는지 모른다
+  expect(room.audits).toEqual([
+    { ok: false, reason: "게임 중 받은 2번째 화면이 기록과 맞지 않아요." },
+  ]);
 });

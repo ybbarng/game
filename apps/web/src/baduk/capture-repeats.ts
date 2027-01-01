@@ -11,7 +11,7 @@ import {
  * 잡기 읽기(engine puzzle.ts `captureMoves`·`canCapture`)가 훑는 수순 나무에서, 읽는 길에 이미 나온 판이 다시 나오는 수
  * (그래서 읽기가 둘 수 없는 수로 막는 수)가 몇 번 나오는지 센다. 0이면 그 문제의 읽기 결과에 패·되풀이가 끼지 않는다.
  * 후보는 엔진과 같다: 공격하는 쪽 첫 수는 판 전체, 그다음은 노리는 무리의 활로와(활로가 둘 이상이면) 활로 둘레 빈 자리,
- * 받는 쪽은 활로로 뻗기, 활로에 닿은 다른 자기 무리의 활로, 노리는 무리에 붙은 활로 둘 이하 상대 무리의 활로, 그리고 쉬기.
+ * 받는 쪽은 활로로 뻗기, 활로 옆 빈자리, 활로에 닿은 다른 자기 무리의 활로, 노리는 무리에 붙은 활로 둘 이하 상대 무리의 활로, 그리고 쉬기.
  * 노리는 무리가 여럿이면(양단수) 엔진처럼 무리마다의 후보를 합치고, 하나라도 따내면 읽기를 멈춘다.
  * 엔진 후보 규칙이 바뀌면 여기도 함께 고친다(widen-race.test.ts·tesuji-more.test.ts가 이 함수로 먹여치기·양단수·촉촉수 문제를 본다)
  */
@@ -40,7 +40,8 @@ function defenseCandidates(board: Board, targets: readonly number[]): number[] {
     for (const l of g.liberties) set.add(l);
     for (const l of g.liberties)
       for (const n of neighbors(l, size))
-        if (board[n] === color && !g.stones.includes(n))
+        if (board[n] === 0) set.add(n);
+        else if (board[n] === color && !g.stones.includes(n))
           for (const m of groupOf(board, n).liberties) set.add(m);
     const seen = new Set<number>();
     for (const s of g.stones)
