@@ -244,11 +244,12 @@ export class ClaimHub<View = unknown> {
    * 닿은 뒤에 본다. 아니면 null
    */
   private early: ClaimsResolved[] | null = null;
-  /** 참가자: 지금까지 받은 발표의 가장 뒤 판과, 방장이 마지막으로 새로고침하기 전까지의 그 값 */
+  /** 참가자: 지금까지 받은 발표의 가장 뒤 판 */
   private judgedAt = Number.NEGATIVE_INFINITY;
-  private judgedBefore = Number.NEGATIVE_INFINITY;
+  /** 참가자: 새로고침한 방장이 그 전에 말한 가장 뒤 판(발표한 판이나, 화면이 닿지 않은 판) */
+  private toldBefore = Number.NEGATIVE_INFINITY;
   /**
-   * 참가자: 새로고침한 방장이 돌아온 가장 앞 판(`to`)과, 그 전에 내가 본 가장 뒤 판(`from`), 그때 잊은 판들.
+   * 참가자: 새로고침한 방장이 돌아온 가장 앞 판(`to`)과, 그 전에 닿은 가장 뒤 판(`from`), 그때 잊은 판들.
    * 앞 판으로 돌아온 적이 없으면 null
    */
   private rewound: {
@@ -636,21 +637,26 @@ export class ClaimHub<View = unknown> {
     if (this.line !== "lost") return;
     this.line = "back";
     if (!restarted) return;
+    const told = this.ahead.map((a) => a.board);
+    // 첫 화면을 받기 전에 또 새로고침했다
+    if (this.early) told.push(this.toldBefore);
+    this.toldBefore = Math.max(this.judgedAt, ...told);
     this.early ??= [];
-    this.judgedBefore = this.judgedAt;
     // 돌아온 방장은 그 판까지 가지 않았을 수 있다
     this.ahead = [];
   }
 
-  /** 참가자: 새로고침한 방장이 `seen`번 판으로 돌아왔다. 그 뒤 판은 새로 나오므로 잊는다 */
-  private rewind(seen: number): void {
+  /**
+   * 참가자: `before`번 판까지 닿았는데 새로고침한 방장이 `seen`번 판으로 돌아왔다. 그 뒤 판은 새로 나오므로 잊는다
+   */
+  private rewind(seen: number, before: number): void {
     const { boards, shownAt, keyWaits, askedOn, rewound } = this;
     const forgotten = new Map(rewound?.boards);
     for (const [board, value] of boards)
       if (board > seen && !forgotten.has(board)) forgotten.set(board, value);
     this.rewound = {
       to: Math.min(rewound?.to ?? seen, seen),
-      from: Math.max(rewound?.from ?? seen, this.latest ?? seen),
+      from: Math.max(rewound?.from ?? before, before),
       boards: forgotten,
     };
     this.rewinds++;
@@ -709,8 +715,8 @@ export class ClaimHub<View = unknown> {
       this.ping();
       const { early } = this;
       this.early = null;
-      if (early && before !== null && seen < before) this.rewind(seen);
-      if (early && seen < this.judgedBefore) this.options.rejudged?.();
+      if (early && before !== null && seen < before) this.rewind(seen, before);
+      if (early && seen < this.toldBefore) this.options.rejudged?.();
       for (const resolved of early ?? []) this.check(resolved);
     }
     if (this.skipped && before !== null && seen > before) this.noteUnsure();
@@ -750,7 +756,6 @@ export class ClaimHub<View = unknown> {
     const { rewound } = this;
     if (rewound && arrival.rewinds !== this.rewinds && seen > rewound.to) {
       // 방장이 앞 판으로 돌아오기 전에 닿은 화면이 이제 보였다
-      rewound.from = Math.max(rewound.from, seen);
       if (!rewound.boards.has(seen)) rewound.boards.set(seen, board());
       return;
     }
@@ -921,7 +926,6 @@ export class ClaimHub<View = unknown> {
     this.back = null;
     this.early = null;
     this.judgedAt = Number.NEGATIVE_INFINITY;
-    this.judgedBefore = Number.NEGATIVE_INFINITY;
     this.rewound = null;
     this.boardless = false;
     this.forgetAsked();

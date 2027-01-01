@@ -1289,6 +1289,16 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       expect(t.rejudged.has("g1")).toBe(true);
     });
 
+    it("돌아오기 전에 닿은 화면이 아직 보이지 않아도, 그 앞 판의 발표는 다른 판에서 판정한 것으로 센다", async () => {
+      const t = setup();
+      warmUp(t.clock);
+      for (const hub of Object.values(t.hubs)) hub.observe(1);
+      t.hubs.g1.arrive(2);
+      comesBack(t, 1);
+      await g1Shouts(t, 1);
+      expect(t.rejudged.has("g1")).toBe(true);
+    });
+
     it("돌아오기 전에 닿아 늦게 보인 판이 다르게 다시 나오면, 그 판의 외침은 다른 판에서 판정한 것으로 센다", async () => {
       const options = { ones: [OWNER] };
       const t = shownLate(options);
@@ -1312,6 +1322,7 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       g1.observe(1, one);
       g1.observe(2, two);
       g1.observe(2, back);
+      for (const hub of [host, g1, g2]) hub.observe(3);
       await g1Shouts(t, 1);
       expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
       expect(t.rejudged.has("g1")).toBe(false);
@@ -1395,8 +1406,27 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       async (_where, shows, rejudged) => {
         const t = screenBehind();
         await g1Shouts(t, 1);
+        t.hubs.g1.observe(2);
         t.hubs.g1.hostLost();
         t.hubs.g1.hostBack(true);
+        t.hubs.g1.observe(shows);
+        expect(t.rejudged.has("g1")).toBe(rejudged);
+      },
+    );
+
+    it.each([
+      ["그 앞 판으로 돌아오면 다른 판에서 판정한 것으로 센다", 1, 1, true],
+      ["거듭 새로고침해 그 앞 판으로 돌아와도 센다", 2, 1, true],
+      ["그 판으로 돌아오면 세지 않는다", 1, 2, false],
+    ])(
+      "핑 답에서 들은 판의 화면이 오기 전에 방장이 새로고침해, %s",
+      (_where, times, shows, rejudged) => {
+        const t = screenBehind();
+        t.clock.advance(HOST_PING_MS * 2);
+        for (let i = 0; i < times; i++) {
+          t.hubs.g1.hostLost();
+          t.hubs.g1.hostBack(true);
+        }
         t.hubs.g1.observe(shows);
         expect(t.rejudged.has("g1")).toBe(rejudged);
       },
