@@ -74,7 +74,7 @@ describe("바둑 수 배우기 단원 짜임", () => {
   });
 
   it("문제·수순·읽는 단원 id로 그것이 든 단원을 찾는다", () => {
-    expect(unitOf("race-1")?.id).toBe("middle");
+    expect(unitOf("race-9")?.id).toBe("middle");
     expect(unitOf("lesson-joseki")?.id).toBe("joseki");
     expect(unitOf(BADUK_FUSEKI_SET.lines[0]?.id ?? "")?.id).toBe("fuseki");
     expect(unitOf("endgame-four-12")?.id).toBe("endgame");

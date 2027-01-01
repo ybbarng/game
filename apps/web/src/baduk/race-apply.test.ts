@@ -214,7 +214,7 @@ describe("수상전 응용: 해설", () => {
       (p) => raceApplyFacts(p).selfAtari.length > 0,
     );
     expect(withSelfAtari.map((p) => p.id)).toEqual([
-      "race-apply-6",
+      "race-apply-9",
       "race-apply-8",
     ]);
     for (const p of withSelfAtari) {

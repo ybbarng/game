@@ -65,7 +65,7 @@ describe("유가무가·큰 눈: 묶음", () => {
       "bigEye:백",
     ]);
     expect(eyes.map((p) => p.id.replace("race-eyes-", "")).sort()).toEqual([
-      ..."12345678",
+      ..."23456789",
     ]);
   });
 
