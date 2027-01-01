@@ -46,6 +46,14 @@ import {
 /** 이름이 `title`인 문제 묶음의 문제 수 */
 const puzzleCount = (title: string) =>
   setSize(BADUK_PUZZLE_SETS, title, (s) => s.puzzles);
+/** 묶음에서 한 문제만 빼고 모두의 번호. 판을 바꾸면 번호가 바뀌어 차례로 만들지 않는다 */
+const idsExcept = (title: string, left: string) => {
+  const ids = BADUK_PUZZLE_SETS.find((s) => s.title === title)?.puzzles.map(
+    (p) => p.id,
+  );
+  if (!ids?.includes(left)) throw new Error(`${title}에 ${left}가 없다`);
+  return ids.filter((id) => id !== left);
+};
 
 /** 9줄 판과 가장자리 여백(BadukBoard의 BADUK_PAD) */
 const SIZE = 9;
@@ -698,8 +706,8 @@ test("바둑 수 배우기 수상전 응용 8번: 메운 돌이 스스로 단수
     JSON.stringify({
       state: {
         records: Object.fromEntries(
-          [1, 2, 3, 4, 5, 6, 7].map((i) => [
-            `race-apply-${i}`,
+          idsExcept("수상전 응용", "race-apply-8").map((id) => [
+            id,
             { solvedAt: Date.now(), misses: 0 },
           ]),
         ),
@@ -861,8 +869,8 @@ test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「�
     JSON.stringify({
       state: {
         records: Object.fromEntries(
-          [1, 2, 3, 4, 5, 6].map((i) => [
-            `race-eyes-${i}`,
+          idsExcept("유가무가·큰 눈", "race-eyes-7").map((id) => [
+            id,
             { solvedAt: Date.now(), misses: 0 },
           ]),
         ),

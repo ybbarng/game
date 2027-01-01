@@ -92,6 +92,22 @@ describe("따내기의 밖의 단수", () => {
   );
 });
 
+describe("축 읽기", () => {
+  it("단수에 몰린 백이 단수인 둘레 흑 돌을 따내며 벗어나면 축이 아니다", () => {
+    const base = find(captures, "ladder-6");
+    const p = {
+      ...base,
+      black: ["C5", "D6", "C4", "D3"],
+      white: ["D5", "D7"],
+      target: "D5",
+    };
+    expect(laddersFrom(p, at("E5"))).toBe(true);
+    // 백 C6이 있으면 흑 D6이 단수라, 흑 E5에 백이 E6으로 D6을 따낸다
+    const held = { ...p, white: [...p.white, "C6"] };
+    expect(laddersFrom(held, at("E5"))).toBe(false);
+  });
+});
+
 describe("돌을 더하기 전의 예전 판", () => {
   const without = <T extends Race | Capture>(p: T, stone: string): T => ({
     ...p,
