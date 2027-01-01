@@ -1777,6 +1777,37 @@ function fourReverseLines(puzzle: Endgame): string[] {
   ];
 }
 
+/** 새로 단수가 된 돌을 자리와 함께 부른다: 「F8 한 점」·「E1·F1·G1 세 점」 */
+const hitStones = (hit: { at: readonly number[]; stones: number }) =>
+  `${[...hit.at]
+    .sort((a, b) => a - b)
+    .map(named)
+    .join("·")} ${points(hit.stones)}`;
+
+/**
+ * 선수 끝내기의 다른 곳이 크기가 같거나 더 큰데도 후수인 까닭: 「두 곳 모두 2점짜리지만, B(E3)는 두어도 단수가 되는
+ * 백 돌이 없어 백이 받지 않아도 돼요. 그래서 후수예요.」 단수가 되는 돌이 있으면 까닭을 말하지 않는다. 단수가 아니어도 끊겨서 받아야 하는 수인지는 화면에서 읽기에 무거워, 그런 판을 싣지
+ * 않는 것을 기록으로 본다(endgame-cut.test.ts 「해설이 후수라고 한 수는 …」)
+ */
+function goteText(
+  mine: { size: number },
+  other: {
+    label: string;
+    move: number;
+    size: number;
+    mine: { stones: number };
+  },
+): string {
+  const name = topic(spotName(other));
+  const size =
+    mine.size < other.size
+      ? `${name} ${other.size}점짜리라 더 크지만,`
+      : `두 곳 모두 ${other.size}점짜리지만, ${name}`;
+  return other.mine.stones === 0
+    ? `${size} 두어도 단수가 되는 백 돌이 없어 백이 받지 않아도 돼요. 그래서 후수예요.`
+    : `${size} 후수예요.`;
+}
+
 function endgameConcept(puzzle: Endgame): string[] {
   if (puzzle.mode === "compare") return compareLines(puzzle);
   if (puzzle.mode === "four") return fourLines(puzzle, true);
@@ -1798,14 +1829,10 @@ function endgameConcept(puzzle: Endgame): string[] {
         `큰 곳 ${sol}부터 둬요. 작은 ${other.label}부터 두면 백이 ${mine.label}에 먼저 둬요.`,
       ];
     case "sente": {
-      const compare =
-        mine.size < other.size
-          ? `${other.label}(${other.size}점짜리)보다 작은 ${mine.size}점짜리지만`
-          : `${wa(other.label)} 같은 ${mine.size}점짜리지만`;
       return [
-        `${sol}에 두면 백 ${subj(points(mine.mine.stones))} 단수가 돼요. 백이 받지 않으면 흑이 따내니 백이 받아야 해요. 그래서 선수예요.`,
-        `${compare}, 선수라 먼저 뒀어요. 백이 받은 사이 ${other.label}도 흑이 뒀어요.`,
-        `${other.label}부터 두면 후수라 차례가 백에게 넘어가고, 백이 ${mine.label}에 먼저 둬요.`,
+        `${sol}에 두면 백 ${subj(hitStones(mine.mine))} 단수가 돼요. 백이 받지 않으면 흑이 따내니 백이 받아야 해요. 그래서 선수예요.`,
+        `${goteText(mine, other)} ${mine.label}부터 뒀으니 백이 받은 뒤 ${other.label}까지 흑이 뒀어요.`,
+        `${other.label}부터 두면 차례가 백에게 넘어가고, 백이 ${mine.label}에 먼저 둬요.`,
       ];
     }
     case "reverse": {
@@ -2022,8 +2049,9 @@ function endgameFacts(puzzle: Endgame): string[] {
       ];
     case "sente":
       return [
-        `${spotName(mine)}에 두면 백 ${subj(points(mine.mine.stones))} 단수가 되어 백은 ${reply(mine.mine.replies)}에 이어야 해요.`,
-        `${topic(spotName(big))} ${big.size}점짜리로 ${mine.size < big.size ? `${mine.size}점짜리 ${mine.label}보다 크지만` : `${wa(mine.label)} 크기가 같지만`}, 선수인 ${mine.label}부터 두면 백이 ${reply(mine.mine.replies)}에 받은 뒤 다시 흑 차례라 ${big.label}까지 흑이 둬요.`,
+        `${spotName(mine)}에 두면 백 ${subj(hitStones(mine.mine))} 단수가 되어 백은 ${reply(mine.mine.replies)}에 이어야 해요.`,
+        goteText(mine, big),
+        `백이 받으면 흑 차례라 ${spotName(big)}까지 둬요.`,
       ];
     case "reverse": {
       const line = playLine(puzzle, mine.move);
