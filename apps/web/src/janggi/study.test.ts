@@ -376,6 +376,34 @@ describe("잡힐 기물 지키기 문제", () => {
     },
   );
 
+  it("비키며 함께 노린 기물을 잡을 수 있다는 해설은, 한이 어떻게 받아도 정말 잡을 수 있는 문제에만 나온다", () => {
+    const told = all.filter(
+      (p) =>
+        p.kind === "defend" &&
+        explainDefend(puzzleState(p).board, parseMove(p.solution)).some((l) =>
+          l.includes("함께 노려요"),
+        ),
+    );
+    expect(told.map((p) => p.id)).toEqual(["defend-2", "defend-5"]);
+    for (const p of told) {
+      const board = puzzleState(p).board;
+      const move = parseMove(p.solution);
+      const after = applyMove(board, move);
+      expect(inCheck(after, "h")).toBe(true);
+      const [target] = pseudoTargets(after, move.to).filter(
+        (t) => after[t] !== "hK" && after[t]?.startsWith("h"),
+      );
+      const replies = legalMoves(after, "h");
+      expect(replies.length).toBeGreaterThan(0);
+      for (const reply of replies) {
+        const takes = legalMoves(applyMove(after, reply), "c");
+        // 노린 차가 비켰으면 그 자리로 따라가 잡는다
+        const at = reply.from === target ? reply.to : target;
+        expect(takes.some((m) => m.from === move.to && m.to === at)).toBe(true);
+      }
+    }
+  });
+
   it("피하기·지키기가 섞여 있다", () => {
     const defends = all.filter((p) => p.kind === "defend");
     const away = defends.filter((p) => {

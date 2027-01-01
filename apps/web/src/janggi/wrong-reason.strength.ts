@@ -1,0 +1,28 @@
+/*
+ * 기물을 얻거나 지키는 문제의 틀린 수마다 까닭을 모두 세어, 화면이 읽는 기록(wrong-reason-moves.json)과 같은지 본다.
+ * 수가 천 개를 넘고 다섯 걸음까지 읽어 단위 시험 밖에서
+ * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/janggi/wrong-reason.strength.ts`
+ * 로 돈다(이 맥에서 5분쯤). 문제를 더하거나 까닭을 가리는 방법을 바꾸면 `UPDATE=1`을 주고 돌려 기록을 다시 쓴다.
+ */
+import { writeFileSync } from "node:fs";
+import { expect, it } from "vitest";
+
+import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
+import RECORDED from "./wrong-reason-moves.json";
+import { isRead, reasonMoves } from "./wrong-reason-suite";
+
+declare const process: { env: Record<string, string | undefined> };
+
+it("적어 둔 까닭은 엔진으로 다시 센 것과 같다", () => {
+  const counted = Object.fromEntries(
+    JANGGI_PUZZLE_SETS.flatMap((s): readonly JanggiPuzzle[] => s.puzzles)
+      .filter(isRead)
+      .map((p) => [p.id, reasonMoves(p)]),
+  );
+  if (process.env.UPDATE === "1")
+    writeFileSync(
+      new URL("./wrong-reason-moves.json", import.meta.url),
+      `${JSON.stringify(counted, null, 2)}\n`,
+    );
+  else expect(RECORDED).toEqual(counted);
+});

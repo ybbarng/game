@@ -321,7 +321,7 @@ export function explainEscape(board: Board, move: Move): string[] {
   }
   return [
     `${subj(by)} 장군을 불렀어요.`,
-    `${how}. 다른 풀기는 두 수 안에 기물을 잃거나 몰려요.`,
+    `${how}. 풀고 나서 무엇을 잃는지까지 견줘 골라요.`,
   ];
 }
 
@@ -431,10 +431,27 @@ export function explainDefend(board: Board, move: Move): string[] {
           : `${obj(mover)} ${ro(pointName(move.to))} 옮겨 노리는 길을 막아요.`,
     );
   }
+  // 비킨 기물이 장군과 함께 노린 기물을 한이 어떻게 받아도 잡을 수 있을 때
+  const prize = pseudoTargets(after, move.to).filter(
+    (t) => after[t]?.startsWith("h") && after[t] !== "hK",
+  );
+  const [target] = prize;
+  if (
+    move.from === threat.at &&
+    prize.length === 1 &&
+    target !== undefined &&
+    pseudoTargets(after, move.to).includes(after.indexOf("hK")) &&
+    forkHolds(board, move)
+  ) {
+    const word = pieceAt(after, target);
+    lines.push(
+      `비키면서 장군을 부르고 ${word}도 함께 노려요. 한이 장군을 푸는 사이 ${obj(word)} 잡을 수 있어요.`,
+    );
+  }
   lines.push(
     move.from === threat.at
-      ? "다른 곳으로 비키면 또 잡히거나 다른 기물을 잃어요. 비킬 곳이 안전한지 살펴요."
-      : "다른 수는 두 수 안에 기물을 잃어요.",
+      ? "비킬 곳마다 또 잡히지 않는지, 다른 기물을 잃지 않는지 살펴요."
+      : "지킨 뒤에 다른 기물을 잃지 않는지도 살펴요.",
   );
   return lines;
 }

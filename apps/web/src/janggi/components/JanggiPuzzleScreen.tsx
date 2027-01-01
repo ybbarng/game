@@ -38,6 +38,7 @@ import {
   parseMove,
   puzzleState,
 } from "../study";
+import { materialWrong } from "../wrong-reason";
 import { JanggiBoard } from "./JanggiBoard";
 
 /** 문제 종류마다 보이는 글 */
@@ -60,7 +61,7 @@ const TEXT: Record<
   trade: {
     prompt: "이득인 잡기를 고르세요.",
     solved: "이득!",
-    wrong: "그 수로는 이득이 없어요.",
+    wrong: "그 수로는 바로 얻는 이득이 없어요.",
     wrongHint: "잡은 뒤 상대가 다시 잡는지, 무엇을 잃는지 따져 봐요.",
   },
   cannon: {
@@ -94,21 +95,21 @@ const TEXT: Record<
   palace: {
     prompt: "궁성 대각선을 타고 공격하세요.",
     solved: "궁성 공격!",
-    wrong: "그 수로는 얻는 게 없어요.",
+    wrong: "그 수로는 바로 얻는 게 없어요.",
     wrongHint:
       "궁성 안에는 대각선 길이 있어요. 차·포·졸이 그 길로 장군을 부르거나 기물을 잡을 수 있는지 봐요.",
   },
   pin: {
     prompt: "묶인 기물을 노리세요.",
     solved: "묶었어요!",
-    wrong: "그 수로는 얻는 게 없어요.",
+    wrong: "그 수로는 바로 얻는 게 없어요.",
     wrongHint:
       "내 차와 한의 궁 사이를 막고 있어 비키면 궁이 잡히는 기물을 찾아요. 그 기물을 노리면 도망가지 못해요.",
   },
   discover: {
     prompt: "비켜 부르는 장군으로 기물을 얻으세요.",
     solved: "비켜 장군!",
-    wrong: "그 수로는 얻는 게 없어요.",
+    wrong: "그 수로는 바로 얻는 게 없어요.",
     wrongHint:
       "내 차 앞을 막고 있는 내 기물을 찾아요. 그 기물이 비키며 한의 기물을 잡거나 노리면, 열린 길로 차가 장군을 불러요.",
   },
@@ -163,7 +164,7 @@ function wrongReason(
   state: JanggiState,
   move: Move,
   step: number,
-): WrongText | null {
+): Partial<WrongText> | null {
   if (puzzle.kind === "endgame")
     return endgameVerdict(state, move, puzzle.rule) === "ended"
       ? ENDGAME_ENDED
@@ -171,7 +172,10 @@ function wrongReason(
   if (puzzle.kind === "facing") return facingWrong(state.board, move);
   if (puzzle.kind === "mate" && puzzle.behind && step === 0)
     return mateBehindWrong(state.board, move);
-  return null;
+  // 맞는 수면 까닭을 읽지 않는다
+  return judgeMove(puzzle, state, move, step) === "wrong"
+    ? materialWrong(puzzle, state.board, move)
+    : null;
 }
 
 /** 수 세기 낱말 */
@@ -233,7 +237,7 @@ function JanggiPuzzleRun({
   const rule = puzzle.kind === "endgame" ? puzzle.rule : "score";
   const ready = useEndgameReady(endgame, rule);
   // 틀린 까닭이 종류마다 하나가 아닌 문제의 안내 글. 판정은 늘 judgeMove로 하고, 까닭은 두는 순간 둔 앞 판에서 따로 센다
-  const [why, setWhy] = useState<WrongText | null>(null);
+  const [why, setWhy] = useState<Partial<WrongText> | null>(null);
   const run = usePuzzleRun<JanggiState, Move>({
     initial: () => puzzleState(puzzle),
     judge: (state, move, at) => judgeMove(puzzle, state, move, at),
@@ -320,8 +324,8 @@ function JanggiPuzzleRun({
           onSelect={setSelected}
           onMove={(m) => {
             setSelected(null);
-            setWhy(wrongReason(puzzle, state, m, run.step));
             run.play(m);
+            setWhy(wrongReason(puzzle, state, m, run.step));
           }}
           // 수 보기 뒤에는 매 수 둘 기물과 갈 곳에 초록 고리를 둘러, 한이 받은 뒤에도 둘 수를 보인다
           hint={shown}

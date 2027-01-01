@@ -152,7 +152,7 @@ describe("「빅장, 부를까 피할까」", () => {
     (_id, { p, board, answer }) => {
       const lines = explainSolved(p, board, answer);
       expect(lines[0]).toBe(
-        `초는 ${materialScore(board, "c")}점, 한은 덤 1.5점을 더해 ${materialScore(board, "h")}점이에요. ${choLead(board) > 0 ? "초가" : "한이"} 앞서요.`,
+        `남은 기물을 세면 초는 ${materialScore(board, "c")}점, 한은 덤 1.5점을 더해 ${materialScore(board, "h")}점이에요. ${choLead(board) > 0 ? "초가" : "한이"} 앞서요.`,
       );
       const bait = baitMoves(board)[0];
       expect(lines.join(" ")).toContain(
