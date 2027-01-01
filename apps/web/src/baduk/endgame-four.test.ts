@@ -401,6 +401,27 @@ describe("네 곳 끝내기: 셈하지 않고 쓰는 요령", () => {
   ])("틀린 차례 「%s」로는 3분의 2를 넘게 맞히지 못한다", (_name, pick) => {
     expect(hits(pick) / all.length).toBeLessThanOrEqual(2 / 3 + 1e-9);
   });
+
+  // 배운 것은 「선수면 크기와 상관없이 먼저」인데, 단수를 몇 점으로 쳐서 더하는 풀이가 기준(넷)을 넘는다.
+  // 15번을 선수 없이 가장 큰 후수가 4점이고 단수가 되지만 선수가 아닌 2점짜리 곳이 있는 판으로 바꾸거나(그런 곳이 없으면 3점 이상에서
+  // 모두 다섯이 된다), 13번을 양선수 2점에 후수 8점인 판으로 바꾸면 없어진다(docs/map.json 바둑 next)
+  it("흑이 두면 백이 단수가 되는 곳에 몇 점을 더해 가장 큰 곳을 고르면, 이름 붙은 예외 말고는 넷까지만 맞힌다", () => {
+    const found = Array.from({ length: 13 }, (_, plus) => {
+      const rate = hits((spots) => {
+        const value = (s: Look) => s.크기 + (s.atari ? plus : 0);
+        const top = Math.max(...spots.map(value));
+        return spots.filter((s) => value(s) === top);
+      });
+      return [`${plus}점`, rate] as const;
+    });
+    expect(Object.fromEntries(found.filter(([, n]) => n > 4))).toEqual({
+      "2점": 4.5,
+      "3점": 5,
+      "4점": 5,
+      "5점": 5,
+      "6점": 4.5,
+    });
+  });
 });
 
 describe("네 곳 끝내기: 화면 판정", () => {

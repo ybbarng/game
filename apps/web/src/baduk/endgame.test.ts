@@ -260,7 +260,7 @@ describe("큰 끝내기부터", () => {
         expect(lines.join(" ")).toContain(`${mine}점짜리예요.`);
         // 걸린 돌 수가 같은 문제는 작은 곳만이 아니라 두 곳의 크기를 나란히 말한다
         const last = lines.at(-1) ?? "";
-        if (last.startsWith("걸린 돌은")) {
+        if (last.startsWith("잡히거나 살아나는 돌은")) {
           const at = (i: number) => topic("AB"[i] as string);
           expect(last).toContain(`이라 ${at(spotIndex(p, solutionOf(p)))} `);
           expect(last).toMatch(
