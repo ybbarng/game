@@ -1392,6 +1392,74 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
       t.clock.advance(100);
       await cryptoIdle();
       expect(t.objections).toEqual([]);
+      expect([...t.rejudged].sort()).toEqual(["g1", "g2"]);
+    });
+
+    /** 모두 1번 판을 본 뒤, 돌아온 방장이 1번 판을 다시 두고 2번 판에서 g1과 이어진다 */
+    const meetsLater = (options: Parameters<typeof setup>[0]) => {
+      const t = setup(options);
+      const { host, g1, g2 } = t.hubs;
+      warmUp(t.clock);
+      for (const hub of [host, g1, g2]) hub.observe(1);
+      comesBack(t);
+      for (const board of [0, 1, 2]) host.observe(board);
+      g1.observe(2);
+      return t;
+    };
+
+    it("동점 묶음이 다른 두 외침의 차례를 바꿔 발표하면 이의한다", async () => {
+      // 258은 250과 한 묶음이고, 266은 250과 동점이 아니라 다음 묶음이다
+      const swapLast = <T>([a, b, c]: T[]) => [a, c, b] as T[];
+      const t = meetsLater({
+        ones: [0],
+        tamper: (r) => ({
+          ...r,
+          entries: swapLast(r.entries),
+          race: { rt: swapLast(r.race?.rt ?? []) },
+        }),
+      });
+      t.pressAt("host", 1, 250);
+      t.pressAt("g2", 1, 258);
+      t.pressAt("g1", 1, 266);
+      t.clock.advance(1_500);
+      await until(() => t.resolved.length === 1);
+      expect(t.resolved[0]?.race?.rt).toEqual([250, 258, 266]);
+      t.clock.advance(100);
+      await cryptoIdle();
+      expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([
+        "g1:0:방장 발표의 순서가 반응 시간 겨루기 순서와 달라요.",
+      ]);
+    });
+
+    it("뒤의 발표가 맞아도 앞의 발표를 다른 판에서 판정한 것으로 센 것은 남는다", async () => {
+      const t = meetsLater({
+        tamper: (r) =>
+          r.batch === 0 ? { ...r, entries: [...r.entries].reverse() } : r,
+      });
+      for (const batch of [0, 1]) {
+        for (const id of ["host", "g1"] as const) t.pressAt(id, 1, 250);
+        t.clock.advance(1_500);
+        await until(() => t.resolved.length === batch + 1);
+        t.clock.advance(100);
+      }
+      expect(await t.hubs.g1.ordered()).toBe(true);
+    });
+
+    it("순서를 견주는 사이 시작된 새 게임은 앞 게임의 발표로 세지 않는다", async () => {
+      const t = meetsLater({
+        tamper: (r) => ({ ...r, entries: [...r.entries].reverse() }),
+      });
+      const { g1 } = t.hubs;
+      for (const id of ["host", "g1"] as const) t.pressAt(id, 1, 250);
+      t.clock.advance(1_500);
+      await until(() => t.resolved.length === 1);
+      // 발표가 닿아 해시가 도는 사이
+      t.clock.advance(100);
+      const last = g1.ordered();
+      t.nextGame("g1");
+      expect(await last).toBe(true);
+      expect(await g1.ordered()).toBe(false);
+      expect(t.rejudged.has("g1")).toBe(false);
     });
 
     it("거듭 돌아온 방장의 판은 처음 본 판과 견준다", async () => {

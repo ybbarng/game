@@ -26,6 +26,7 @@ import {
   RACE_SLACK_MS,
   type RaceItem,
   raceArrange,
+  raceGroups,
 } from "./claim-race";
 import { randomId, type Transport } from "./transport";
 
@@ -263,6 +264,8 @@ export class ClaimHub<View = unknown> {
    * 내가 본 것과 달라졌으면(`changed`) 그 판이다
    */
   private replayed: { first: number; changed: boolean } | null = null;
+  /** 참가자: 그런 판의 발표 순서를 모두 맞춰 본 결과(`ordered`) */
+  private ordering: Promise<boolean> = Promise.resolve(false);
   /** 참가자: 화면을 낸 방장이 핑 답에 판 번호를 싣지 않았다 */
   private boardless = false;
   /** 참가자: 닿은 화면의 가장 뒤 판(아직 보이지 않은 것도) */
@@ -945,6 +948,7 @@ export class ClaimHub<View = unknown> {
     this.judgedAt = Number.NEGATIVE_INFINITY;
     this.rewound = null;
     this.replayed = null;
+    this.ordering = Promise.resolve(false);
     this.boardless = false;
     this.forgetAsked();
     this.latest = null;
@@ -1190,6 +1194,14 @@ export class ClaimHub<View = unknown> {
     this.options.apply?.(resolved);
   }
 
+  /**
+   * 참가자: 새로고침한 방장이 다시 뒀을 수 있는 판의 발표는 순서까지 모두 맞춰 본 뒤에 안다. 앞서 본 것과 다른 판에서
+   * 판정한 것이 있으면 참
+   */
+  ordered(): Promise<boolean> {
+    return this.ordering;
+  }
+
   /** 발표를 다 냈을 때(시험·판 끝이 기다린다) */
   settled(): Promise<void> {
     return this.announcing;
@@ -1294,7 +1306,13 @@ export class ClaimHub<View = unknown> {
       }
       this.compareOutcome(tag, entry, expected.get(id));
     }
-    if (this.race) void this.checkRace(this.race, resolved, direct);
+    if (this.race) {
+      const checked = this.checkRace(this.race, resolved, direct);
+      if (claims.some((c) => this.maybeReplayed(c.seen)))
+        this.ordering = Promise.all([this.ordering, checked]).then((found) =>
+          found.includes(true),
+        );
+    }
     this.prune();
     for (const l of this.resolvedListeners) l(resolved);
   }
@@ -1368,18 +1386,19 @@ export class ClaimHub<View = unknown> {
 
   /**
    * 2층 확인: 인정 반응 시간이 보고·하한보다 짧지 않나, 방장 자기 청구와 내 청구의 반응 시간이 핑으로 잰 두 끝 안에
-   * 있나, 순서가 겨루기 순서(동점 본인 우선, 잡는 사람끼리 함께 뽑기)와 같나
+   * 있나, 순서가 겨루기 순서(동점 본인 우선, 잡는 사람끼리 함께 뽑기)와 같나. 앞서 본 것과 다른 판에서 판정한 것으로
+   * 셌으면 참
    */
   private async checkRace(
     race: ClaimRaceSpec,
     resolved: ClaimsResolved,
     direct: ReadonlyMap<string, Received>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const tag = `batch${resolved.batch}`;
     const info = resolved.race;
     if (!info) {
       this.raise(`${tag}:race`, 0, "방장 발표에 반응 시간이 없어요.");
-      return;
+      return false;
     }
     const me = this.options.mySeat();
     const now = this.stamp();
@@ -1407,27 +1426,30 @@ export class ClaimHub<View = unknown> {
       return { claim, rt, owner: this.isOwner(race, claim) };
     });
     // 판을 모르면(늦게 들어옴) 본인 여부를 몰라 순서는 맞춰 보지 않는다
-    if (!boardsKnown) return;
+    if (!boardsKnown) return false;
+    // 다시 둔 판에서 누가 한 장이었는지에 따라 자리가 바뀔 수 있는 외침 → 그 동점 묶음
+    const loose = new Map<RaceItem, RaceItem[]>();
+    for (const group of raceGroups(items, race.tieMs))
+      for (const item of group)
+        if (this.maybeReplayed(item.claim.seen)) loose.set(item, group);
+    const gameNo = this.options.gameNo();
     const arranged = await raceArrange(items, race.tieMs, `b${resolved.batch}`);
     const moved = arranged.flatMap((item, i) => {
       const told = items[i] as RaceItem;
       return item === told ? [] : [{ item, told }];
     });
-    if (moved.length === 0) return;
-    // 다시 둔 판에서 누가 한 장이었는지에 따라 자리가 바뀔 수 있는 외침들인가
-    const unsure = moved.every(
-      ({ item, told }) =>
-        item.claim.seen === told.claim.seen &&
-        Math.abs(item.rt - told.rt) <= race.tieMs &&
-        this.maybeReplayed(item.claim.seen),
+    if (moved.length === 0) return false;
+    if (moved.every(({ item, told }) => loose.get(item)?.includes(told))) {
+      // 그사이 새 게임이 시작됐으면 그 게임의 일이 아니다
+      if (gameNo === this.options.gameNo()) this.options.rejudged?.();
+      return true;
+    }
+    this.raise(
+      `${tag}:race-order`,
+      0,
+      "방장 발표의 순서가 반응 시간 겨루기 순서와 달라요.",
     );
-    if (unsure) this.options.rejudged?.();
-    else
-      this.raise(
-        `${tag}:race-order`,
-        0,
-        "방장 발표의 순서가 반응 시간 겨루기 순서와 달라요.",
-      );
+    return false;
   }
 
   /** 참가자: 새로고침한 방장이 이 판을 다시 뒀을 수 있는가 */
