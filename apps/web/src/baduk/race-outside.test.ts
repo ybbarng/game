@@ -22,6 +22,7 @@ import {
   raceAnswers,
 } from "./race-outside-table";
 import { PUZZLE_SIZE, puzzleState, solutionOf } from "./study";
+import { explainSolved } from "./study-explain";
 
 const puzzles = BADUK_PUZZLE_SETS.flatMap(
   (s): readonly BadukPuzzle[] => s.puzzles,
@@ -108,6 +109,16 @@ describe("축 읽기", () => {
   });
 });
 
+describe("축 5번의 해설", () => {
+  it("F3에서 몰면 멀리 있는 C6 백 돌 때문에 축이 끊긴다고 말한다", () => {
+    const p = find(captures, "ladder-6");
+    const { board } = puzzleState(p);
+    expect(explainSolved(p, board, solutionOf(p), 1)).toContain(
+      "반대쪽 F3에서 치면 백이 E4로 뻗어요. 계속 몰아도 C6 백 돌과 이어지거나 활로가 셋으로 늘어 축에서 빠져나가요.",
+    );
+  });
+});
+
 describe("돌을 더하기 전의 예전 판", () => {
   const without = <T extends Race | Capture>(p: T, stone: string): T => ({
     ...p,
@@ -130,7 +141,7 @@ describe("돌을 더하기 전의 예전 판", () => {
     },
   );
 
-  it("축 6번에서 백 C6을 빼면 F3으로 몰아도 축이 된다", () => {
+  it("축 5번(ladder-6)에서 백 C6을 빼면 F3으로 몰아도 축이 된다", () => {
     const p = find(captures, "ladder-6");
     expect(laddersFrom(without(p, "C6"), at("F3"))).toBe(true);
     expect(laddersFrom(p, at("F3"))).toBe(false);
