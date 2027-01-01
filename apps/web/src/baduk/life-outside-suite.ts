@@ -60,7 +60,9 @@ function outsideMoves(p: Life, board: Board, problem: LifeProblem): number {
 
 /**
  * 둘러싼 벽이 든든한가. 벽 무리마다 산 돌이거나, 정한 자리 밖의 활로가 그사이 상대가 밖에 둘 수 있는 수보다 많다.
- * 까닭: 상대가 밖에만 두어도 벽을 따내기 전에 잡혀, 벽을 지키느라 안쪽 수를 미룰 일이 없다. 그래서 안쪽만 읽은 결과가 판 전체에서도 맞다
+ * 까닭: 상대가 밖에만 두어도 벽을 따내기 전에 잡혀, 벽을 지키느라 안쪽 수를 미룰 일이 없다. 그래서 안쪽만 읽은 결과가 판 전체에서도 맞다.
+ * 노리는 무리와 떨어진 같은 편 돌이 정한 자리 밖에 있으면 거짓이다. 그 돌을 따내도 빈자리에 되두어 안쪽 돌을 되따낼 수 있는데,
+ * 안쪽만 읽으면 그 자리를 보지 않는다(옥집 문제)
  */
 export function firmWalls(p: Life): boolean {
   const { board } = puzzleState(p);
@@ -68,8 +70,10 @@ export function firmWalls(p: Life): boolean {
   const owner = board[problem.target] as Stone;
   const killer = (3 - owner) as Stone;
   const inside = new Set(problem.area);
-  if (groupOf(board, problem.target).liberties.some((l) => !inside.has(l)))
-    return false;
+  const group = groupOf(board, problem.target);
+  if (group.liberties.some((l) => !inside.has(l))) return false;
+  const apart = (at: number) => !inside.has(at) && !group.stones.includes(at);
+  if (board.some((cell, at) => cell === owner && apart(at))) return false;
   const alive = passAliveStones(board, killer);
   const walls = board.flatMap((cell, at) =>
     cell === killer && !inside.has(at) && !alive.has(at) ? [at] : [],

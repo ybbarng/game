@@ -20,8 +20,14 @@ const lifeOf = (id: string) => {
 };
 const at = (name: string) => pointAt(name, PUZZLE_SIZE);
 
-/** 벽이 든든하지 않아 밖까지 읽는 문제. 읽어 보니 모두 답이 하나다 */
-const READ_OUTSIDE = ["live-4", "live-5", "kill-1", "kill-7", "kill-8"];
+/**
+ * 벽이 든든하지 않거나 떨어진 같은 편 돌이 밖에 있어(옥집 여덟) 밖까지 읽는 문제. 읽어 보니 모두 답이 하나다.
+ * 차례는 문제 목록 차례다
+ */
+const READ_OUTSIDE = [
+  ...["live-4", "live-5", "kill-1", "kill-7", "kill-8"],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `false-eye-${n}`),
+];
 const DEPTH = 11;
 
 describe("사활 문제의 정한 자리 밖", () => {
