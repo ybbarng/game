@@ -321,7 +321,7 @@ export function explainEscape(board: Board, move: Move): string[] {
   }
   return [
     `${subj(by)} 장군을 불렀어요.`,
-    `${how}. 다른 풀기는 두 수 안에 기물을 잃거나 몰려요.`,
+    `${how}. 풀고 나서 무엇을 잃는지까지 견줘 골라요.`,
   ];
 }
 
@@ -433,8 +433,8 @@ export function explainDefend(board: Board, move: Move): string[] {
   }
   lines.push(
     move.from === threat.at
-      ? "다른 곳으로 비키면 또 잡히거나 다른 기물을 잃어요. 비킬 곳이 안전한지 살펴요."
-      : "다른 수는 두 수 안에 기물을 잃어요.",
+      ? "비킬 곳마다 또 잡히지 않는지, 다른 기물을 잃지 않는지 살펴요."
+      : "지킨 뒤에 다른 기물을 잃지 않는지도 살펴요.",
   );
   return lines;
 }

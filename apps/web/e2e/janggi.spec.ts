@@ -1514,11 +1514,11 @@ test(
       "노림을 받는 기물을 지키세요.",
     );
 
-    // 첫 문제(defend-1): 한 상이 차(39)를 노린다. 49로 비키면 손해이고, 29가 정답이다.
+    // 첫 문제(defend-1): 한 상이 차(39)를 노린다. 49로 비키면 외통을 당하고, 29가 정답이다.
     await tapPoint(page, "39", false);
     await tapPoint(page, "49", false);
     await expect(page.getByRole("status")).toHaveText(
-      "그 수로는 기물을 잃어요.",
+      "그 수로는 외통을 당해요.",
     );
     await page.getByRole("button", { name: "다시 하기" }).click();
 

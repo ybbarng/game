@@ -129,7 +129,7 @@ export function explainBarred(board: Board, move: Move): string[] {
 }
 
 /** 두 편 점수와 앞선 편 */
-function scoreLine(board: Board): string {
+export function scoreLine(board: Board): string {
   const cho = materialScore(board, "c");
   const han = materialScore(board, "h");
   return `초는 ${cho}점, 한은 덤 ${HAN_BONUS}점을 더해 ${han}점이에요. ${subj(cho > han ? "초" : "한")} 앞서요.`;
@@ -153,7 +153,7 @@ export const chasedSquares = (board: Board): number[] =>
     })
     .map((m) => m.to);
 
-/** 「빅장, 부를까 피할까」 해설:점수를 견주고, 부른 까닭이나 막은 까닭을 말한다 */
+/** 「빅장, 부를까 피할까」 해설: 점수를 견주고, 부른 까닭이나 막은 까닭을 말한다 */
 export function explainFacing(board: Board, move: Move): string[] {
   const lead = choLead(board);
   const to = ro(pointName(move.to));
@@ -191,10 +191,10 @@ export interface WrongText {
   wrongHint: string;
 }
 
-const CALLED = "빅장이 되어 점수로 졌어요.";
+export const CALLED = "빅장이 되어 점수로 졌어요.";
 
 /** 이 수 뒤에 한이 빅장을 부르는 길 */
-function hanCalls(after: Board): string | null {
+export function hanCalls(after: Board): string | null {
   const calls = facingMoves(after, "h");
   const [first] = calls;
   if (!first) return null;
