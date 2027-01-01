@@ -18,7 +18,9 @@ const RETIRED: readonly string[] = [
   "baduk endgame-bigger-3",
   "baduk endgame-bigger-4",
   "baduk endgame-bigger-5",
+  "baduk endgame-sente-2",
   "baduk endgame-sente-4",
+  "baduk endgame-sente-6",
   "baduk endgame-sente-8",
   "baduk endgame-compare-1",
   "baduk endgame-compare-2",
@@ -31,6 +33,8 @@ const RETIRED: readonly string[] = [
   "baduk endgame-four-4",
   "baduk endgame-four-5",
   "baduk endgame-four-6",
+  "baduk endgame-bigger-6",
+  "baduk endgame-bigger-7",
 ];
 
 /** 수 배우기 기록을 만드는 파일들(`createStudyProgress("omok-study")`) */

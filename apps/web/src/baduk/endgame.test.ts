@@ -100,27 +100,39 @@ describe.each([
 });
 
 describe("큰 끝내기부터", () => {
-  // 이름 붙은 예외: 크기를 세지 않고 단수인 백 돌을 따내는 곳에 두면 다섯 문제 가운데 넷이 맞는다. 묶음 기준은 3분의 2 이하다.
-  // 판을 바꿔 없앤다(docs/map.json 「바둑 수 배우기」 남은 일)
-  const TAKES_WHITE = 4;
-  it("단수인 백 돌을 따내는 곳에만 두는 요령은 예외로 둔 값보다 많이 맞지 않는다. 3분의 2 이하가 되면 예외를 지운다", () => {
-    // 따내는 곳이 없거나 둘 다면 둘 가운데 하나를 찍는다
+  /** `side`가 `at`에 두면 상대 돌을 따내는지 */
+  const takes = (board: Board, at: number, side: 1 | 2) => {
+    const placed = tryPlace(board, at, side);
+    return placed.ok && placed.captured.length > 0;
+  };
+  const empties = (board: Board, spot: readonly number[]) =>
+    spot.filter((at) => board[at] === 0).length;
+  // 크기를 세지 않고 두 곳의 겉모습만 보는 요령. 고를 곳이 없거나 둘 다면 둘 가운데 하나를 찍는다
+  it.each<
+    [string, (board: Board, spot: readonly number[], at: number) => number]
+  >([
+    ["단수인 백 돌을 따내는 곳", (b, _spot, at) => Number(takes(b, at, 1))],
+    [
+      "단수인 돌이 걸린 곳(따내거나 잇는 곳)",
+      (b, _spot, at) => Number(takes(b, at, 1) || takes(b, at, 2)),
+    ],
+    ["빈 점이 많은 곳", (b, spot) => empties(b, spot)],
+    ["빈 점이 적은 곳", (b, spot) => -empties(b, spot)],
+    ["위쪽 곳", (_b, _spot, at) => -at],
+    ["아래쪽 곳", (_b, _spot, at) => at],
+  ])("%s에만 두는 요령은 3분의 2 넘게 맞지 않는다", (_name, value) => {
     const hits = bigger.map((p) => {
       const { board } = puzzleState(p);
-      const spots = spotsOf(p).map((s) => spotMoveOf(board, s));
-      const takes = spots.filter((at) => {
-        const placed = tryPlace(board, at, 1);
-        return placed.ok && placed.captured.length > 0;
+      const spots = spotsOf(p).map((s) => {
+        const at = spotMoveOf(board, s);
+        return { at, value: value(board, s, at) };
       });
-      const picks = takes.length > 0 ? takes : spots;
+      const best = Math.max(...spots.map((s) => s.value));
+      const picks = spots.filter((s) => s.value === best).map((s) => s.at);
       return picks.includes(solutionOf(p)) ? 1 / picks.length : 0;
     });
     const sum = hits.reduce((a, b) => a + b, 0);
-    expect(sum).toBeLessThanOrEqual(TAKES_WHITE);
-    expect(
-      sum,
-      "요령이 기준 안으로 들어왔다. 이 예외와 docs/map.json의 남은 일을 지우고 3분의 2 이하를 확인하게 바꾼다",
-    ).toBeGreaterThan((bigger.length * 2) / 3);
+    expect(sum).toBeLessThanOrEqual((bigger.length * 2) / 3);
   });
 
   it.each(rows(bigger))(

@@ -1,5 +1,5 @@
-// 끝내기 문제에서 표시된 곳 밖에 두었을 때의 안내. 표시된 곳 밖의 수는 정답과 점수가 같은 것도 있어
-// (선수 끝내기 2번 F2, 6번 D2), 점수나 선수·후수를 말하면 거짓이 될 수 있다
+// 끝내기 문제에서 표시된 곳 밖에 두었을 때의 안내. 둘째 수에서는 그 수가 정답보다 나쁜지 확정하지 않았으므로
+// 점수나 선수·후수를 말하면 거짓이 될 수 있다
 import { type Action, type BadukState, step } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 
