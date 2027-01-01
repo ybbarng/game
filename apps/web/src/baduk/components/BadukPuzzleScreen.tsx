@@ -14,7 +14,7 @@ import {
   usePuzzleRun,
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
-import { endgameWrong } from "../endgame-wrong";
+import { endgameWrong, labelsLeft } from "../endgame-wrong";
 import { useBadukStudyProgress } from "../progress";
 import {
   BADUK_PUZZLE_SETS,
@@ -36,11 +36,9 @@ import {
   puzzleState,
   type RaceWrong,
   solutionOf,
-  spotMoveOf,
-  spotsOf,
   targetOf,
 } from "../study";
-import { explainSolved, SPOT_LABELS } from "../study-explain";
+import { explainSolved } from "../study-explain";
 import { BadukBoard } from "./BadukBoard";
 
 /** 잡기 문제 모양마다 보이는 글. `follow`는 둘째 수부터의 안내(없으면 "계속 몰아 따내세요.") */
@@ -324,7 +322,7 @@ function BadukPuzzleRun({
   const endgame = puzzle.kind === "endgame" ? ENDGAME_TEXT[puzzle.mode] : null;
   const wrongSpot =
     puzzle.kind === "endgame" && status === "wrong"
-      ? endgameWrong(puzzle, run.lastMove)
+      ? endgameWrong(puzzle, run.lastMove, state.board)
       : null;
   const live = puzzle.kind === "life" && puzzle.goal === "live";
   const shape = puzzle.kind === "life" ? puzzle.shape : undefined;
@@ -357,12 +355,8 @@ function BadukPuzzleRun({
           : "△ 백 무리를 잡으세요.";
   const marks: Record<number, string> = {};
   if (puzzle.kind === "endgame") {
-    // 끝내기 두 곳에서 흑이 둘 자리를 A·B로(처음 판에서 엔진이 고른다). 두어진 곳은 지운다
-    const first = puzzleState(puzzle).board;
-    spotsOf(puzzle).forEach((spot, i) => {
-      const p = spotMoveOf(first, spot);
-      if (state.board[p] === 0) marks[p] = SPOT_LABELS[i] ?? "";
-    });
+    for (const { label, at } of labelsLeft(puzzle, state.board))
+      marks[at] = label;
   } else if (puzzle.kind === "kofight") {
     // 팻감 쓰기: 첫 수 앞에는 되따낼 수 없는 자리를 ×로. 팻감 받기: 노림받은 흑 돌을 △로
     if (puzzle.mode === "threat" && run.step === 0 && status !== "solved")

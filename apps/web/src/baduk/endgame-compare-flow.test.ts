@@ -39,7 +39,7 @@ describe("역끝내기냐 큰 후수냐: 화면 판정", () => {
       for (const spot of spotsOf(p))
         for (const at of spot) {
           if (at === answer) continue;
-          const told = endgameWrong(p, at);
+          const told = endgameWrong(p, at, puzzleState(p).board);
           expect(told?.hint).toContain(
             "글자가 적힌 점에 둔다고 치고 세어 봐요.",
           );

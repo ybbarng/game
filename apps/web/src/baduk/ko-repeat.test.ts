@@ -3,11 +3,12 @@
  * 패를 되따낼 수 있는 작은 판에서도 지나온 판을 이어 읽는지 본다(엔진 쪽은 packages/baduk-engine의 puzzle-repeat.test.ts).
  * 한 수마다 지금 판만 넘겨 다시 읽으면 되따내기가 막히지 않아 두 편이 끝없이 되따낸다
  */
-import type { Board, Stone } from "@game/baduk-engine";
+import { type Board, pointAt, type Stone } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
+import type { BadukPuzzle } from "./puzzles";
 import { raceKoWinner } from "./race-ko";
 import { endgameGain } from "./study";
-import { stakeOf, turnedPoints } from "./study-explain";
+import { playLine, stakeOf, turnedPoints } from "./study-explain";
 
 /** 위 줄부터 적은 판. X 흑, O 백 */
 const boardOf = (...rows: string[]): Board =>
@@ -25,6 +26,24 @@ describe("패를 되따낼 수 있는 판", () => {
 
   it("끝내기 한 곳에서 는 점수도 되따내기가 막힌 판에서 센다", () => {
     expect(endgameGain(board, spot, 2)).toEqual({ black: 2, white: -1 });
+  });
+
+  it("해설의 「백이 둔 뒤 흑이 두는 곳」은 방금 따낸 패를 백이 바로 되따낸다고 하지 않는다", () => {
+    // 흑 E5가 백 D5를 따낸다. 백이 D5에 되따내면 처음 판이 다시 나오니 남은 D1에 둔다
+    const puzzle: Extract<BadukPuzzle, { kind: "endgame" }> = {
+      id: "ko-line",
+      kind: "endgame",
+      mode: "reverse",
+      black: ["D9", "D8", "D7", "D6", "C5", "D4", "D3", "D2", "C1"],
+      white: ["E9", "E8", "E7", "E6", "D5", "F5", "E4", "E3", "E2", "E1"],
+      spots: [["D5", "E5"], ["D1"]],
+      target: "E9",
+      solution: "E5",
+    };
+    expect(playLine(puzzle, pointAt("E5", 9))).toEqual({
+      white: "D1",
+      black: "D5",
+    });
   });
 
   it.each<[string, Board, number, number, Stone, number, Stone]>([

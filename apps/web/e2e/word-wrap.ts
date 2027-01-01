@@ -364,7 +364,8 @@ export function kelvinSplits(
 /**
  * 숫자 셈식의 기호가 줄 끝에 남은 자리를 찾는다(「3×3 + / 2×2」, 2027-01-01). 묶음이 풀린 셈식은 `overflowingGlue`에 보이지
  * 않으니, 묶음과 상관없이 글에서 숫자 사이의 기호를 찾아 뒤 숫자와 같은 줄인지 잰다. 요소의 최대 폭을 `widths`로 바꿔 가며
- * 재고, 갈리는 폭은 뒤 숫자 하나의 폭(20px 넘게)만큼 이어지므로 8px 간격이면 놓치지 않는다. `checked`는 잰 기호 수
+ * 잰다. 갈리는 폭은 빈칸과 뒤 숫자를 더한 폭만큼 이어지고, 한 자리 수도 빈칸까지 더하면 10px이 넘어 8px 간격이면 놓치지 않는다.
+ * `checked`는 잰 기호 수
  */
 export function signSplits(
   locator: Locator,
