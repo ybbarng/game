@@ -26,7 +26,7 @@ type Stones = { black: string[]; white: string[] };
 /**
  * 판을 바꾼 문제의 새 번호. 적지 않으면 차례가 번호다.
  * 2027-01-02에 사활·수상전·축의 여러 판에 돌을 더했다. 둘레 벽이 끊기거나 활로가 적으면 밖에서 단수로 몰아 한 수를 벌 수 있어,
- * 정답이 아닌 수로도 이기거나 정답을 둬도 잡는 길을 찾지 못했다(docs/25 7절 「정한 자리 밖의 단수」, reading-outside.test.ts)
+ * 정답이 아닌 수로도 이기거나 정답을 둬도 잡는 길을 찾지 못했다(docs/25 7절 「정한 자리 밖의 단수」, life-outside.test.ts·race-outside.test.ts)
  */
 export type Renumbered = { no?: number };
 

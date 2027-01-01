@@ -227,7 +227,8 @@ export const raceProblem = (puzzle: Race): RaceProblem => ({
 /**
  * 수상전 응용에서 틀린 수의 까닭. 화면은 까닭마다 다른 글을 보인다(BadukPuzzleScreen `RACE_APPLY_WRONG`).
  * - lose: 두 편이 가장 좋게 두면 백이 먼저 흑 무리를 따낸다(`raceAfter`가 2)
- * - noCapture: 어느 쪽도 상대를 따내지 못한다(`raceAfter`가 0)
+ * - noCapture: `raceAfter`가 0. 정한 자리 밖의 수를 쉬기로 읽어, 이긴 판에서 백도 쉬면 거기서 읽기가 끝난 것이다.
+ *   흑은 다음 수로 이어 이길 수 있으니 못 따낸다고 말하지 않는다(race-outside-table.ts가 도중의 판마다 본다)
  * - selfAtari: 그 수로도 흑이 이기지만, 메운 흑 돌이 스스로 단수가 되어 백이 바로 그 돌을 따낼 수 있다
  */
 export type RaceWrong = "lose" | "noCapture" | "selfAtari";

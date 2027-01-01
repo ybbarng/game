@@ -808,3 +808,12 @@ baduk live-14 4a9ebf5140691c2f
 baduk kill-9 f0e0420c88cfbf94
 baduk kill-10 702362954ab1c985
 baduk kill-11 ef79cbab3a492a3d
+baduk ladder-6 1e098011193c3c5f
+baduk kill-12 e5b095202a6c42a4
+baduk race-9 0e2cd1b091a37586
+baduk race-10 682fad1248b7a8aa
+baduk race-11 244a2b8e86442bd0
+baduk race-12 92b492d6c75cf600
+baduk race-13 aedd77ce1ba525e2
+baduk race-apply-9 3545899aed5b4bd8
+baduk race-eyes-9 675d5f2621d73312

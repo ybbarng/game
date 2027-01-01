@@ -1,35 +1,26 @@
 {
   "source": "b06c943ab136bb5e",
   "puzzles": {
-    "race-eyes-1": {
+    "race-eyes-9": {
       "judge": {
-        "77424556": { "C9": "solved", "pass": "noCapture" },
-        "31e2189e": { "E9": "next", "E8": "next", "E7": "next" },
-        "9eb84586": { "E8": "next", "E7": "next" },
-        "db5aa44b": { "E7": "next", "pass": "noCapture" },
-        "0f26a9d6": { "E8": "next", "pass": "noCapture" },
-        "815e0945": { "E9": "next", "E7": "next" },
-        "88197fce": { "E9": "next", "pass": "noCapture" },
-        "6fed84ab": { "E9": "next", "E8": "next" }
+        "af807592": { "E9": "next", "E8": "next", "E7": "next" },
+        "a7356e26": { "E8": "next", "E7": "next" },
+        "4a9ad3fc": { "E7": "next", "pass": "noCapture" },
+        "dd946703": { "C9": "solved", "pass": "noCapture" },
+        "46ff81c8": { "E8": "next", "pass": "noCapture" },
+        "b92f4f6b": { "E9": "next", "E7": "next" },
+        "03dceed7": { "E9": "next", "pass": "noCapture" },
+        "9e6fbdf1": { "E9": "next", "E8": "next" }
       },
       "reply": {
-        "77424556": null,
-        "54e0e871": "A7",
-        "db5aa44b": null,
-        "0f26a9d6": null,
-        "4218d85a": "A7",
-        "88197fce": null,
-        "f9038b16": "A7"
+        "e45a9670": "A7",
+        "4a9ad3fc": null,
+        "dd946703": null,
+        "46ff81c8": null,
+        "f874069f": "A7",
+        "03dceed7": null,
+        "f305e4ed": "A7"
       }
-    },
-    "race-eyes-3": {
-      "judge": {
-        "c2409ad7": { "C1": "next", "A3": "next" },
-        "3d1059c0": { "A3": "next" },
-        "f0ee1c22": { "A1": "solved" },
-        "753899a2": { "C1": "next" }
-      },
-      "reply": { "c0ed9561": "E1", "577a4575": "E2", "6b477041": "E1" }
     },
     "race-eyes-5": {
       "judge": {
@@ -151,6 +142,15 @@
         "d25a7ef8": "E9",
         "3931122f": "D9"
       }
+    },
+    "race-eyes-3": {
+      "judge": {
+        "c2409ad7": { "C1": "next", "A3": "next" },
+        "3d1059c0": { "A3": "next" },
+        "f0ee1c22": { "A1": "solved" },
+        "753899a2": { "C1": "next" }
+      },
+      "reply": { "c0ed9561": "E1", "577a4575": "E2", "6b477041": "E1" }
     },
     "race-eyes-7": {
       "judge": {

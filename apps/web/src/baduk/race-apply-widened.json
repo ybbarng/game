@@ -27,7 +27,7 @@
       "problems": []
     },
     {
-      "key": "race-apply-6|A7,A8,A9,C7,D7,E8,F8,G8,H8|B8,C8,D8,D9,E7,F7,G7,H7,J7,J8,J9|B7,B9,C9,E9,F9,G9,H9|B7",
+      "key": "race-apply-9|A7,A8,A9,C7,D7,E8,F8,G8,H8|B8,C8,D8,D9,E6,E7,F7,G7,H7,J7,J8,J9|B7,B9,C9,E9,F9,G9,H9|B7",
       "widened": ["A6", "B6", "C6", "B5"],
       "problems": []
     },

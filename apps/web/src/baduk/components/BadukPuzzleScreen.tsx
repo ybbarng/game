@@ -203,7 +203,7 @@ const JUDGE_FEEDBACK = { right: "맞았어요.", wrong: "다시 세어 봐요." 
  */
 const RACE_APPLY_WRONG: Record<RaceWrong, string> = {
   lose: "그 수로는 백이 먼저 흑 무리를 따내요.",
-  noCapture: "그 수로는 어느 쪽도 상대 무리를 따낼 수 없어요.",
+  noCapture: "그 수는 백 무리의 공배를 메우지 않아요.",
   selfAtari:
     "그 자리를 지금 메우면 메운 흑 돌이 단수가 되어 백이 따낼 수 있어요.",
 };

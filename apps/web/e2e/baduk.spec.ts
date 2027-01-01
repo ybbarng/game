@@ -792,7 +792,7 @@ test("바둑 수 배우기 유가무가·큰 눈(중반): 수를 세어 판단�
   );
   await page.screenshot({ path: info.outputPath("baduk-race-eyes.png") });
   // 1번: 물음은 차례로 열린다. 흑 수를 맞혀야 백 수가, 백 수를 맞혀야 누가 따내나가 보인다
-  const first = raceEyesQuestions("race-eyes-1");
+  const first = raceEyesQuestions("race-eyes-9");
   const [blackQ, whiteQ, winnerQ] = first;
   if (!blackQ || !whiteQ || !winnerQ) throw new Error("물음이 셋이 아니다");
   await expect(page.locator("p", { hasText: whiteQ.q })).toHaveCount(0);
@@ -810,7 +810,7 @@ test("바둑 수 배우기 유가무가·큰 눈(중반): 수를 세어 판단�
       page.evaluate(
         () =>
           JSON.parse(localStorage.getItem("baduk-study") ?? "{}").state
-            ?.records?.["race-eyes-1"]?.misses,
+            ?.records?.["race-eyes-9"]?.misses,
       ),
     )
     .toBe(1);
@@ -819,7 +819,7 @@ test("바둑 수 배우기 유가무가·큰 눈(중반): 수를 세어 판단�
   await expect(status).toHaveText(
     "판단대로 흑이 먼저 따내요. 끝까지 두어 △ 백 무리를 따내세요.",
   );
-  const line = raceEyesLine("race-eyes-1");
+  const line = raceEyesLine("race-eyes-9");
   for (const [i, move] of line.entries()) {
     await placeAt(page, move, touch);
     await expect(status).toHaveText(
