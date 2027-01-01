@@ -258,6 +258,11 @@ export class ClaimHub<View = unknown> {
     boards: Map<number, unknown>;
   } | null = null;
   private rewinds = 0;
+  /**
+   * 참가자: 새로고침한 방장이 다시 뒀을 수 있어 내가 아는 것과 다를 수 있는 판. 다시 이어진 첫 화면(`first`)보다 앞 판과,
+   * 내가 본 것과 달라졌으면(`changed`) 그 판이다
+   */
+  private replayed: { first: number; changed: boolean } | null = null;
   /** 참가자: 화면을 낸 방장이 핑 답에 판 번호를 싣지 않았다 */
   private boardless = false;
   /** 참가자: 닿은 화면의 가장 뒤 판(아직 보이지 않은 것도) */
@@ -715,6 +720,18 @@ export class ClaimHub<View = unknown> {
       this.ping();
       const { early } = this;
       this.early = null;
+      if (early) {
+        const known = this.boards.get(seen);
+        const shown = this.options.spec.board(view);
+        this.replayed = {
+          first: seen,
+          // 앞서 돌아왔을 때 달라진 판은 다시 같아 보여도 달라진 판이다
+          changed:
+            this.maybeReplayed(seen) ||
+            (known !== undefined &&
+              JSON.stringify(known) !== JSON.stringify(shown)),
+        };
+      }
       if (early && before !== null && seen < before) this.rewind(seen, before);
       if (early && seen < this.toldBefore) this.options.rejudged?.();
       for (const resolved of early ?? []) this.check(resolved);
@@ -927,6 +944,7 @@ export class ClaimHub<View = unknown> {
     this.early = null;
     this.judgedAt = Number.NEGATIVE_INFINITY;
     this.rewound = null;
+    this.replayed = null;
     this.boardless = false;
     this.forgetAsked();
     this.latest = null;
@@ -1391,12 +1409,34 @@ export class ClaimHub<View = unknown> {
     // 판을 모르면(늦게 들어옴) 본인 여부를 몰라 순서는 맞춰 보지 않는다
     if (!boardsKnown) return;
     const arranged = await raceArrange(items, race.tieMs, `b${resolved.batch}`);
-    if (arranged.some((item, i) => item !== items[i]))
+    const moved = arranged.flatMap((item, i) => {
+      const told = items[i] as RaceItem;
+      return item === told ? [] : [{ item, told }];
+    });
+    if (moved.length === 0) return;
+    // 다시 둔 판에서 누가 한 장이었는지에 따라 자리가 바뀔 수 있는 외침들인가
+    const unsure = moved.every(
+      ({ item, told }) =>
+        item.claim.seen === told.claim.seen &&
+        Math.abs(item.rt - told.rt) <= race.tieMs &&
+        this.maybeReplayed(item.claim.seen),
+    );
+    if (unsure) this.options.rejudged?.();
+    else
       this.raise(
         `${tag}:race-order`,
         0,
         "방장 발표의 순서가 반응 시간 겨루기 순서와 달라요.",
       );
+  }
+
+  /** 참가자: 새로고침한 방장이 이 판을 다시 뒀을 수 있는가 */
+  private maybeReplayed(seen: number): boolean {
+    const { replayed } = this;
+    if (!replayed) return false;
+    return (
+      seen < replayed.first || (seen === replayed.first && replayed.changed)
+    );
   }
 
   /**
