@@ -17,6 +17,7 @@ import { parseMove, puzzleState } from "./study";
 import { materialWrong, type ReasonKind } from "./wrong-reason";
 import CHECKED from "./wrong-reason-checked.json";
 import {
+  declarationOf,
   puzzleKey,
   reasonSourceCount,
   reasonSourceHash,
@@ -98,13 +99,33 @@ describe("틀린 수의 까닭 가리기", () => {
   it("기록은 지금 문제의 판과 지금 읽는 방법으로 적은 것이다", () => {
     const again =
       "까닭을 가리는 방법이나 문제의 판이 바뀌었다. bench wrong-reason.strength.ts를 UPDATE=1로 돌려 기록을 다시 적는다";
-    expect(reasonSourceCount()).toBe(4);
+    expect(reasonSourceCount()).toBe(5);
     expect(CHECKED.source, again).toBe(reasonSourceHash());
     expect(CHECKED.puzzles, again).toEqual(
       Object.fromEntries(
         PUZZLES.filter(isRead).map((p) => [p.id, puzzleKey(p)]),
       ),
     );
+  });
+
+  it("지문에 넣는 선언은 그 선언의 코드만 통째로 뽑고, 이름이 없으면 던진다", () => {
+    const source = [
+      "const before = 1;",
+      "/** 설명 */",
+      "export function read(",
+      "  a: number,",
+      ") {",
+      "  const b = a;",
+      "",
+      "  return b;",
+      "}",
+      "export const after = 2;",
+    ].join("\n");
+    expect(declarationOf(source, "read")).toBe(
+      "export function read(\n  a: number,\n) {\n  const b = a;\n  return b;\n}",
+    );
+    expect(declarationOf(source, "after")).toBe("export const after = 2;");
+    expect(() => declarationOf(source, "gone")).toThrow("gone");
   });
 
   it.each(SAMPLES)("%s에서 %s: %s", (id, move, kind) => {

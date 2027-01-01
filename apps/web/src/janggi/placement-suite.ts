@@ -1,5 +1,14 @@
 /* 시험이 쓰는 도우미: 판의 놓임이 실제 장기에서 나올 수 있는지 */
-import { type Board, pointName, xyOf } from "@game/janggi-engine";
+import {
+  type Board,
+  type Cell,
+  inCheck,
+  kingsFacing,
+  type Move,
+  pointName,
+  pseudoTargets,
+  xyOf,
+} from "@game/janggi-engine";
 
 /** 편마다 상차림의 기물 수 */
 const MOST: Record<string, number> = {
@@ -32,4 +41,35 @@ export function placementProblems(board: Board): string[] {
     if (n > (MOST[cell[1] as string] ?? 0)) problems.push(`${cell} ${n}개`);
   if (!count.has("cK") || !count.has("hK")) problems.push("궁이 없다");
   return problems;
+}
+
+/** 한이 그 자리로 오며 잡았을 수 있는 것. 궁은 잡히기 전에 판이 끝난다 */
+const TAKEN: readonly Cell[] = ["", "cP", "cA", "cE", "cN", "cC", "cR"];
+
+/**
+ * 초가 둘 차례인 이 판을 만든 한의 바로 앞 수 하나. 없으면 대국에서 나올 수 없는 판이라 null.
+ * 한 기물 하나를 옛 자리로 되돌려(초 기물을 잡으며 왔으면 그 기물도 되살려) 그 수를 둘 수 있는지 본다.
+ * 되돌린 판은 놓임이 맞고, 두 궁이 마주 보지 않고, 한의 차례인데 초가 장군을 받고 있지 않아야 한다.
+ * 한이 쉰 경우는 세지 않는다
+ */
+export function previousHanMove(board: Board): (Move & { taken: Cell }) | null {
+  for (const [to, piece] of board.entries()) {
+    if (!piece.startsWith("h")) continue;
+    for (const [from, cell] of board.entries()) {
+      if (cell !== "") continue;
+      for (const taken of TAKEN) {
+        const before = [...board];
+        before[from] = piece;
+        before[to] = taken;
+        if (
+          pseudoTargets(before, from).includes(to) &&
+          !kingsFacing(before) &&
+          !inCheck(before, "c") &&
+          placementProblems(before).length === 0
+        )
+          return { from, to, taken };
+      }
+    }
+  }
+  return null;
 }

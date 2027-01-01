@@ -1,8 +1,8 @@
 // 장기 수 배우기의 모든 문제가 실제 장기에서 나올 수 있는 놓임인지
-import { type Board, pointAt } from "@game/janggi-engine";
+import { type Board, pointAt, pointName } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
-import { placementProblems } from "./placement-suite";
+import { placementProblems, previousHanMove } from "./placement-suite";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import { puzzleState } from "./study";
 
@@ -23,6 +23,9 @@ const NOT_YET: readonly string[] = [
   "mate-behind-6",
 ];
 
+/** 놓임은 맞지만 한의 바로 앞 수가 없는 판. 바꾸는 PR에서 지운다 */
+const NO_PREVIOUS: readonly string[] = ["escape-6", "counter-10"];
+
 const boardOf = (pieces: Record<string, string>): Board => {
   const board: string[] = Array(90).fill("");
   for (const [at, piece] of Object.entries(pieces)) board[pointAt(at)] = piece;
@@ -35,6 +38,57 @@ describe("장기 문제의 놓임", () => {
       (s): readonly JanggiPuzzle[] => s.puzzles,
     ).filter((p) => placementProblems(puzzleState(p).board).length > 0);
     expect(broken.map((p) => p.id).sort()).toEqual([...NOT_YET].sort());
+  });
+
+  it("모든 문제는 한의 바로 앞 수가 있는 판이다(아직 바꾸지 않은 판은 이름으로 뺀다)", () => {
+    const stuck = JANGGI_PUZZLE_SETS.flatMap(
+      (s): readonly JanggiPuzzle[] => s.puzzles,
+    ).filter((p) => !previousHanMove(puzzleState(p).board));
+    // 놓임부터 잘못된 판은 되돌린 판도 잘못이라 함께 걸린다
+    expect(stuck.map((p) => p.id).sort()).toEqual(
+      [...NOT_YET, ...NO_PREVIOUS].sort(),
+    );
+  });
+
+  // 초 궁이 포 03의 장군을 받고 있다
+  const checked = {
+    "14": "hK",
+    "35": "hN",
+    "69": "hE",
+    "86": "cR",
+    "03": "hC",
+    "05": "cN",
+    "06": "cK",
+  };
+
+  it.each([
+    ["포가 넘어올 기물이 없다", { ...checked, "55": "hP" }, null],
+    ["포가 53을 넘어왔다", { ...checked, "53": "hP" }, ["13-03", ""]],
+    [
+      "병이 75에서 내려왔다",
+      { "14": "hK", "85": "hP", "95": "cK" },
+      ["75-85", ""],
+    ],
+    [
+      "병이 내려올 자리가 막혔고, 옆에서는 이미 장군이었다",
+      { "14": "hK", "75": "cP", "85": "hP", "95": "cK" },
+      null,
+    ],
+    [
+      "차가 궁성 대각선으로 그냥 왔으면 두 궁이 마주 보고 있었다. 초 졸을 잡으며 왔다",
+      { "24": "hK", "34": "hR", "84": "cK" },
+      ["16-34", "cP"],
+    ],
+    [
+      "놓임부터 잘못된 판은 되돌려도 나올 수 없다",
+      { "15": "hK", "31": "hP", "95": "cK", "55": "cP" },
+      null,
+    ],
+  ])("바로 앞 한의 수: %s", (_name, pieces, found) => {
+    const move = previousHanMove(boardOf(pieces));
+    expect(
+      move && [`${pointName(move.from)}-${pointName(move.to)}`, move.taken],
+    ).toEqual(found);
   });
 
   const kings = { "15": "hK", "95": "cK" };
