@@ -799,3 +799,12 @@ janggi trade-25 699fd8e9ee76853b
 janggi trade-28 f20635a78d260acb
 janggi trade-26 affef73b42cf00f5
 janggi trade-29 ef3935300686d328
+baduk live-9 8905e5bed96c32a0
+baduk live-10 0dd5b28657367a22
+baduk live-11 a81fda04c9a337da
+baduk live-12 ee002256fc98b7e6
+baduk live-13 4f7532642dfb4448
+baduk live-14 4a9ebf5140691c2f
+baduk kill-9 f0e0420c88cfbf94
+baduk kill-10 702362954ab1c985
+baduk kill-11 ef79cbab3a492a3d
