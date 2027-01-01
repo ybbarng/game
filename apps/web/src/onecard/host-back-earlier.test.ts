@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AnyGuest, until } from "@/hwatu/fair-room-fixture";
 import type { ClaimsResolved } from "@/net/claim";
 import { cryptoIdle } from "@/net/crypto-idle-fixture";
-import { SCREENS_DIFFER } from "@/net/fair-verify";
+import { SCREENS_DIFFER, SHOUTS_UNORDERED } from "@/net/fair-verify";
 import { resultOf } from "@/net/fold-start-fixture";
 import { keepStore } from "@/net/stale-store-fixture";
 
@@ -23,6 +23,22 @@ async function endResult(room: OnecardRoom) {
   while (stateOf(room.host).phase !== "over") await toNextBoard(room);
   await until(() => room.audits.length > 0, "끝 결과");
   return room.audits.splice(0);
+}
+
+/** 참가자가 새로고침하고 지금 화면을 받는다 */
+async function guestReloads(room: OnecardRoom) {
+  const fresh = reloadGuest(room);
+  room.guests[0] = fresh;
+  await until(() => fresh.match !== null, "돌아온 참가자의 화면");
+}
+
+/** 한 판 더를 시작해 첫 화면을 받는다 */
+async function rematch(room: OnecardRoom) {
+  expect(await resultOf(room.host.rematch())).toBe("시작");
+  await until(
+    () => room.guest.match !== null && viewOf(room.guest).turnNo === 0,
+    "새 게임 첫 화면",
+  );
 }
 
 it.each([
@@ -53,6 +69,28 @@ it.each([
     expect(room.incidents).toEqual([]);
   },
 );
+
+it("원카드 일반방: 앞 판으로 돌아온 방장이 전과 같은 수를 두고 그 앞 판의 외침을 판정해도 끝 결과는 「문제없음」이다", async () => {
+  const room = await startOnecard({ plain: true, bankrupt: true });
+  for (let i = 0; i < 2; i++) await toNextBoard(room);
+  keepStore(room.store as never);
+  const back = stateOf(room.host).turnNo;
+  await toNextBoard(room);
+  await reloadHost(room);
+  await until(() => viewOf(room.guest).turnNo === back, "앞 판의 화면");
+  await toNextBoard(room);
+
+  const heard: unknown[] = [];
+  room.guest.claims?.onResolved((r) => {
+    heard.push(...r.entries.map((e) => [e.claim.seen, e.outcome.status]));
+  });
+  room.guest.claims?.claim({}, { seen: back, rtMs: 300 });
+  await gathered(room);
+
+  expect(heard).toEqual([[back, "judged"]]);
+  expect(await endResult(room)).toEqual([{ ok: true }]);
+  expect(room.incidents).toEqual([]);
+});
 
 it("원카드 일반방: 새 판의 화면이 닿기 전에 방장이 앞 판으로 돌아와도 방장을 짚지 않는다", async () => {
   const room = await startOnecard({ plain: true, bankrupt: true });
@@ -130,21 +168,72 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
 
   it("참가자가 새로고침해도 끝 결과는 「확인하지 못함」이다", async () => {
     const room = await rejudged();
-    const fresh = reloadGuest(room);
-    room.guests[0] = fresh;
-    await until(() => fresh.match !== null, "돌아온 참가자의 화면");
+    await guestReloads(room);
     expect(await endResult(room)).toEqual(UNCHECKED);
   });
 
   it("한 판 더의 끝 결과는 「문제없음」이다", async () => {
     const room = await rejudged();
     await endResult(room);
-    expect(await resultOf(room.host.rematch())).toBe("시작");
-    await until(
-      () => room.guest.match !== null && viewOf(room.guest).turnNo === 0,
-      "새 게임 첫 화면",
-    );
+    await rematch(room);
     expect(await endResult(room)).toEqual([{ ok: true }]);
+  });
+
+  describe("끊긴 사이 나온 판의 외침 순서가 참가자가 아는 것과 다르다", () => {
+    /** 참가자가 끊긴 사이 방장이 둔 판에, 이어진 뒤 방장과 참가자가 같은 때 외친다 */
+    async function unordered(room: OnecardRoom) {
+      const { net, guest } = room;
+      while (stateOf(room.host).turn !== 0) await toNextBoard(room);
+      const { turnNo } = stateOf(room.host);
+      net.disconnect("g0", "both");
+      room.host.match?.submit({ type: "draw" });
+      await until(() => stateOf(room.host).turnNo > turnNo, "방장이 둠");
+      net.reconnect("g0");
+      await until(() => viewOf(guest).turnNo > turnNo, "이어진 화면");
+
+      const hub = room.host.claims as unknown as {
+        announce(resolved: ClaimsResolved): void;
+      };
+      const announce = hub.announce.bind(hub);
+      hub.announce = (resolved) => {
+        hub.announce = announce;
+        expect(resolved.entries.length).toBe(2);
+        announce({ ...resolved, entries: [...resolved.entries].reverse() });
+      };
+      room.clock.advance(300);
+      for (const { claims } of [room.host, guest])
+        claims?.claim({}, { seen: turnNo + 1, rtMs: 300 });
+      // 참가자의 외침이 닿은 뒤에 시계를 감아야 한 묶음이 된다
+      await cryptoIdle();
+      await gathered(room);
+      expect(room.incidents).toEqual([]);
+      return room;
+    }
+    const open = () => startOnecard({ plain: true, bankrupt: true });
+    const UNORDERED = [{ ok: true, unchecked: SHOUTS_UNORDERED }];
+
+    it("끝 결과는 순서를 맞춰 보지 못한 「확인하지 못함」이다", async () => {
+      expect(await endResult(await unordered(await open()))).toEqual(UNORDERED);
+    });
+
+    it("참가자가 새로고침해도 끝 결과가 같다", async () => {
+      const room = await unordered(await open());
+      await guestReloads(room);
+      expect(await endResult(room)).toEqual(UNORDERED);
+    });
+
+    it("한 판 더의 끝 결과는 「문제없음」이다", async () => {
+      const room = await unordered(await open());
+      await endResult(room);
+      await rematch(room);
+      expect(await endResult(room)).toEqual([{ ok: true }]);
+    });
+
+    it("참가자가 본 것과 다른 판에서도 판정했으면 그 까닭만 나온다", async () => {
+      expect(await endResult(await unordered(await rejudged()))).toEqual(
+        UNCHECKED,
+      );
+    });
   });
 
   describe("외침의 순서를 견주는 해시가 아직 끝나지 않았다", () => {
@@ -213,11 +302,11 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
     }
 
     it.each([
-      ["끝나면", "release"],
-      ["끝나지 않아도", "advance"],
+      ["끝나면", "release", SCREENS_DIFFER],
+      ["끝나지 않아도", "advance", SHOUTS_UNORDERED],
     ] as const)(
       "해시가 %s 끝 결과는 「확인하지 못함」으로 나온다",
-      async (_when, how) => {
+      async (_when, how, unchecked) => {
         const { room, release } = await endsWhileHashing();
         // 결과를 내기 전에 기다린다
         expect(room.audits).toEqual([]);
@@ -227,7 +316,8 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
         // 결과를 낸 뒤에 끝난 해시는 결과를 다시 알리지 않는다
         release();
         await cryptoIdle();
-        expect(room.audits).toEqual([...UNCHECKED, ...UNCHECKED]);
+        const result = { ok: true, unchecked };
+        expect(room.audits).toEqual([result, result]);
       },
     );
 
@@ -249,7 +339,7 @@ describe("원카드 일반방: 돌아온 방장이 참가자가 본 것과 다�
       if (!atOnce) room.guest.leave();
       // 시계를 감지 않아도 나온다
       await until(() => room.audits.length > 0, "나간 참가자의 끝 결과");
-      expect(room.audits).toEqual(UNCHECKED);
+      expect(room.audits).toEqual([{ ok: true, unchecked: SHOUTS_UNORDERED }]);
     });
 
     it("한 판 더는 앞 게임의 끝 결과가 나온 뒤에 시작하고, 새 게임의 끝 결과는 「문제없음」이다", async () => {

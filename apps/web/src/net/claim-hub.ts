@@ -130,6 +130,9 @@ function sameClaim(a: ClaimMessage, b: ClaimMessage): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** 발표의 순서를 가리지 못한 까닭. 이름은 알리는 함수(`ClaimHubOptions`)와 같다 */
+export type OrderDoubt = "rejudged" | "unordered";
+
 export interface ClaimHubOptions<View> {
   transport: Transport;
   /** 게임 키트 id(`ClaimMessage.game`) */
@@ -156,6 +159,8 @@ export interface ClaimHubOptions<View> {
   unannounced?(): void;
   /** 참가자: 새로고침한 방장이 내가 본 것과 다른 판에서 판정했다 */
   rejudged?(): void;
+  /** 참가자: 발표의 순서를 맞춰 보지 못했다 */
+  unordered?(): void;
   /** 참가자: 방장의 연결 아이디. 모르면 핑을 모두에게 보낸다 */
   hostPeer?(): string | null;
   /** 참가자: 내 화면이 가려져 있나 */
@@ -259,13 +264,14 @@ export class ClaimHub<View = unknown> {
     boards: Map<number, unknown>;
   } | null = null;
   private rewinds = 0;
-  /**
-   * 참가자: 새로고침한 방장이 다시 뒀을 수 있어 내가 아는 것과 다를 수 있는 판. 다시 이어진 첫 화면(`first`)보다 앞 판과,
-   * 내가 본 것과 달라졌으면(`changed`) 그 판이다
-   */
-  private replayed: { first: number; changed: boolean } | null = null;
+  /** 참가자: 새로고침한 방장과 다시 이어진 첫 화면의 판. 그보다 앞 판은 방장이 다시 뒀을 수 있다 */
+  private replayedTo: number | null = null;
+  /** 참가자: 도중부터 본 판 → 한 장인 사람이 앞서 본 것과 달랐는가. 누가 한 장으로 시작했는지 모른다 */
+  private readonly midway = new Map<number, boolean>();
+  /** 참가자: 받은 화면의 글자 → 그 판 */
+  private readonly screens = new Map<string, number>();
   /** 참가자: 그런 판의 발표 순서를 모두 맞춰 본 결과(`ordered`) */
-  private ordering: Promise<boolean> = Promise.resolve(false);
+  private ordering: Promise<OrderDoubt | null> = Promise.resolve(null);
   /** 참가자: 화면을 낸 방장이 핑 답에 판 번호를 싣지 않았다 */
   private boardless = false;
   /** 참가자: 닿은 화면의 가장 뒤 판(아직 보이지 않은 것도) */
@@ -701,6 +707,7 @@ export class ClaimHub<View = unknown> {
   arrive(view: View): ScreenArrival {
     const at = this.stamp();
     const seen = this.options.spec.stimulusOf(view);
+    const screen = JSON.stringify(view);
     this.ahead = this.ahead.filter((a) => a.board > seen);
     // 처음 받은 화면이나 다시 이어진 뒤 첫 화면: 앞선 번호를 이제부터 센다
     if (
@@ -724,21 +731,28 @@ export class ClaimHub<View = unknown> {
       const { early } = this;
       this.early = null;
       if (early) {
+        // 뒤 판은 새로 나온다
+        for (const board of this.midway.keys())
+          if (board > seen) this.midway.delete(board);
+        for (const [text, board] of this.screens)
+          if (board > seen) this.screens.delete(text);
         const known = this.boards.get(seen);
         const shown = this.options.spec.board(view);
-        this.replayed = {
-          first: seen,
-          // 앞서 돌아왔을 때 달라진 판은 다시 같아 보여도 달라진 판이다
-          changed:
-            this.maybeReplayed(seen) ||
-            (known !== undefined &&
-              JSON.stringify(known) !== JSON.stringify(shown)),
-        };
-      }
+        // 앞서 돌아왔을 때 다시 둔 판은 다시 같아 보여도 다시 둔 판이다
+        const differed =
+          this.replayedBoard(seen) ||
+          (known !== undefined &&
+            JSON.stringify(known) !== JSON.stringify(shown));
+        if (differed || !this.screens.has(screen))
+          this.midway.set(seen, differed);
+        this.replayedTo = seen;
+      } else if (![...this.screens.values()].includes(seen))
+        this.midway.set(seen, false);
       if (early && before !== null && seen < before) this.rewind(seen, before);
       if (early && seen < this.toldBefore) this.options.rejudged?.();
       for (const resolved of early ?? []) this.check(resolved);
     }
+    this.screens.set(screen, seen);
     if (this.skipped && before !== null && seen > before) this.noteUnsure();
     // 첫 화면부터는 촘촘히 묻는다: 걸어 둔 2초를 기다리지 않는다
     if (before === null && this.pingTimer) {
@@ -831,6 +845,10 @@ export class ClaimHub<View = unknown> {
         this.shownAt.delete(key);
         this.keyWaits.delete(key);
       }
+    for (const [screen, seen] of this.screens)
+      if (seen < floor) this.screens.delete(screen);
+    for (const seen of this.midway.keys())
+      if (seen < floor) this.midway.delete(seen);
     for (const [id, seen] of this.seenIds)
       if (seen < floor) this.seenIds.delete(id);
     for (const [id, copy] of this.announced)
@@ -947,8 +965,10 @@ export class ClaimHub<View = unknown> {
     this.early = null;
     this.judgedAt = Number.NEGATIVE_INFINITY;
     this.rewound = null;
-    this.replayed = null;
-    this.ordering = Promise.resolve(false);
+    this.replayedTo = null;
+    this.midway.clear();
+    this.screens.clear();
+    this.ordering = Promise.resolve(null);
     this.boardless = false;
     this.forgetAsked();
     this.latest = null;
@@ -1195,10 +1215,9 @@ export class ClaimHub<View = unknown> {
   }
 
   /**
-   * 참가자: 새로고침한 방장이 다시 뒀을 수 있는 판의 발표는 순서까지 모두 맞춰 본 뒤에 안다. 앞서 본 것과 다른 판에서
-   * 판정한 것이 있으면 참
+   * 참가자: 내가 아는 것과 다를 수 있는 판의 발표는 순서까지 모두 맞춰 본 뒤에 안다. 가릴 수 없는 것이 있으면 그 까닭
    */
-  ordered(): Promise<boolean> {
+  ordered(): Promise<OrderDoubt | null> {
     return this.ordering;
   }
 
@@ -1308,9 +1327,10 @@ export class ClaimHub<View = unknown> {
     }
     if (this.race) {
       const checked = this.checkRace(this.race, resolved, direct);
-      if (claims.some((c) => this.maybeReplayed(c.seen)))
-        this.ordering = Promise.all([this.ordering, checked]).then((found) =>
-          found.includes(true),
+      if (claims.some((c) => this.startUnknown(c.seen)))
+        this.ordering = Promise.all([this.ordering, checked]).then(
+          ([before, found]) =>
+            before === "rejudged" ? before : (found ?? before),
         );
     }
     this.prune();
@@ -1386,19 +1406,19 @@ export class ClaimHub<View = unknown> {
 
   /**
    * 2층 확인: 인정 반응 시간이 보고·하한보다 짧지 않나, 방장 자기 청구와 내 청구의 반응 시간이 핑으로 잰 두 끝 안에
-   * 있나, 순서가 겨루기 순서(동점 본인 우선, 잡는 사람끼리 함께 뽑기)와 같나. 앞서 본 것과 다른 판에서 판정한 것으로
-   * 셌으면 참
+   * 있나, 순서가 겨루기 순서(동점 본인 우선, 잡는 사람끼리 함께 뽑기)와 같나. 순서를 가릴 수 없으면 그 까닭을
+   * 돌려준다
    */
   private async checkRace(
     race: ClaimRaceSpec,
     resolved: ClaimsResolved,
     direct: ReadonlyMap<string, Received>,
-  ): Promise<boolean> {
+  ): Promise<OrderDoubt | null> {
     const tag = `batch${resolved.batch}`;
     const info = resolved.race;
     if (!info) {
       this.raise(`${tag}:race`, 0, "방장 발표에 반응 시간이 없어요.");
-      return false;
+      return null;
     }
     const me = this.options.mySeat();
     const now = this.stamp();
@@ -1426,38 +1446,51 @@ export class ClaimHub<View = unknown> {
       return { claim, rt, owner: this.isOwner(race, claim) };
     });
     // 판을 모르면(늦게 들어옴) 본인 여부를 몰라 순서는 맞춰 보지 않는다
-    if (!boardsKnown) return false;
-    // 다시 둔 판에서 누가 한 장이었는지에 따라 자리가 바뀔 수 있는 외침 → 그 동점 묶음
+    if (!boardsKnown) return null;
+    // 내가 모르는 판에서 누가 한 장이었는지에 따라 자리가 바뀔 수 있는 외침 → 그 동점 묶음
     const loose = new Map<RaceItem, RaceItem[]>();
+    const replayed = new Set<RaceItem>();
     for (const group of raceGroups(items, race.tieMs))
-      for (const item of group)
-        if (this.maybeReplayed(item.claim.seen)) loose.set(item, group);
+      for (const item of group) {
+        if (this.startUnknown(item.claim.seen)) loose.set(item, group);
+        if (this.replayedBoard(item.claim.seen)) replayed.add(item);
+      }
     const gameNo = this.options.gameNo();
     const arranged = await raceArrange(items, race.tieMs, `b${resolved.batch}`);
     const moved = arranged.flatMap((item, i) => {
       const told = items[i] as RaceItem;
       return item === told ? [] : [{ item, told }];
     });
-    if (moved.length === 0) return false;
+    if (moved.length === 0) return null;
     if (moved.every(({ item, told }) => loose.get(item)?.includes(told))) {
+      const doubt = moved.some(({ item }) => replayed.has(item))
+        ? "rejudged"
+        : "unordered";
       // 그사이 새 게임이 시작됐으면 그 게임의 일이 아니다
-      if (gameNo === this.options.gameNo()) this.options.rejudged?.();
-      return true;
+      if (gameNo === this.options.gameNo()) this.options[doubt]?.();
+      return doubt;
     }
     this.raise(
       `${tag}:race-order`,
       0,
       "방장 발표의 순서가 반응 시간 겨루기 순서와 달라요.",
     );
-    return false;
+    return null;
   }
 
-  /** 참가자: 새로고침한 방장이 이 판을 다시 뒀을 수 있는가 */
-  private maybeReplayed(seen: number): boolean {
-    const { replayed } = this;
-    if (!replayed) return false;
+  /** 참가자: 이 판에서 누가 한 장으로 시작했는지 내가 아는 것과 다를 수 있는가 */
+  private startUnknown(seen: number): boolean {
+    // 돌아온 방장의 첫 화면을 기다리는 동안에는 어느 판이든 그렇다
     return (
-      seen < replayed.first || (seen === replayed.first && replayed.changed)
+      this.early !== null || this.midway.has(seen) || this.replayedBoard(seen)
+    );
+  }
+
+  /** 참가자: 새로고침한 방장이 이 판을 앞서 본 것과 다르게 다시 뒀을 수 있는가 */
+  private replayedBoard(seen: number): boolean {
+    return (
+      (this.replayedTo !== null && seen < this.replayedTo) ||
+      this.midway.get(seen) === true
     );
   }
 
