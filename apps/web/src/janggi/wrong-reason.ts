@@ -55,7 +55,7 @@ export type WrongReason = Partial<WrongText> & { hintFirst?: string };
 
 /** 한이 첫 수에 잡는 것이 대부분이지만, 장군을 부르거나 둘을 노린 뒤 두 번째 수나 더 뒤에 잡는 것도 있다 */
 const LOOK_FOR_LOSS =
-  "먼저 둔 뒤에 한이 내 기물을 잡을 수 있는지 봐요. 한의 첫 수뿐 아니라 두 번째 수까지 봐요.";
+  "둔 뒤에 한이 내 기물을 잡을 수 있는지부터 봐요. 한의 첫 수뿐 아니라 두 번째 수까지 봐요.";
 
 const TEXT: Record<
   Exclude<ReasonKind, "called">,

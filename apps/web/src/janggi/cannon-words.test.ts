@@ -3,6 +3,7 @@
 import {
   applyMove,
   type Board,
+  inCheck,
   kingsFacing,
   legalMoves,
   type Move,
@@ -197,5 +198,42 @@ describe("포 길 열기 해설에 단 까닭", () => {
     expect(called.map((c) => c.name)).toEqual(["35-36"]);
     expect(choLead(called[0]?.next as Board)).toBeLessThan(0);
     expect(calls(at.after)).toEqual([]);
+  });
+
+  it("cannon-14: 한이 어떻게 장군을 풀어도 상이 41의 차를 잡고 되잡히지 않는다. 다음에 잃는 것은 많아야 포 하나다", () => {
+    const at = find("cannon-14");
+    expect(at.lines.slice(1)).toEqual([
+      expect.stringContaining("한의 차(41)도 함께 노려서"),
+      expect.stringContaining("한이 75의 포를 잡아도(7점)"),
+      expect.stringContaining("상을 19·59·68로 비켜도"),
+    ]);
+    const replies = legalMoves(at.after, "h");
+    expect(replies.length).toBeGreaterThan(0);
+    for (const reply of replies) {
+      const board = applyMove(at.after, reply);
+      const take = legalMoves(board, "c").find((m) => nameOf(m) === "64-41");
+      expect(take && board[take.to], nameOf(reply)).toBe("hR");
+      const taken = applyMove(board, take as Move);
+      const lost = legalMoves(taken, "h")
+        .filter((m) => taken[m.to] !== "")
+        .map((m) => `${pointName(m.to)} ${taken[m.to]}`);
+      expect([...new Set(lost)], nameOf(reply)).toEqual(["75 cC"]);
+    }
+  });
+
+  it("cannon-14: 상이 비켜 포 장군이 되는 다른 자리는 19·59·68뿐이고, 어디서도 얻는 기물이 없다", () => {
+    const { board } = find("cannon-14");
+    const others = legalMoves(board, "c").filter(
+      (m) => nameOf(m) !== "36-64" && cannonOpening(board, m),
+    );
+    expect(others.map(nameOf)).toEqual(["36-19", "36-59", "36-68"]);
+    expect(others.map((m) => inCheck(applyMove(board, m), "h"))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    // 얻은 값이 없다(잃은 값이 0 이상)
+    for (const m of others)
+      expect(lostBy(board, m), nameOf(m)).toBeGreaterThanOrEqual(0);
   });
 });

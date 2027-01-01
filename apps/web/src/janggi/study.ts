@@ -204,6 +204,12 @@ const names = (cells: readonly string[]) =>
 
 const nameAt = (board: Board, at: number) => pieceName(board[at] as string);
 
+/** 막는 것의 이름(「~을」까지). 마·상은 멱이 막히고, 그 밖의 기물은 `way`가 막힌다 */
+const blocked = (aimers: readonly string[], way: string) =>
+  aimers.every((c) => c[1] === "N" || c[1] === "E")
+    ? `멱(${subj(names(aimers))} 지나는 칸)을`
+    : obj(way);
+
 /**
  * 외통이 된 판을 말로 풀어 준다: 누가 장군을 불렀고, 궁이 갈 수 있는 곳을 누가 지키나.
  * 장면에서 엔진으로 만들어 문제 데이터와 어긋나지 않는다
@@ -317,7 +323,7 @@ export function explainEscape(board: Board, move: Move): string[] {
     );
     how = bridge
       ? `${obj(mover)} ${wayTo(board, move)} 옮겨 포의 다리를 치워요`
-      : `${obj(mover)} ${wayTo(board, move)} 옮겨 길을 막아요`;
+      : `${obj(mover)} ${wayTo(board, move)} 옮겨 ${blocked(checkers, "길")} 막아요`;
   }
   return [
     `${subj(by)} 장군을 불렀어요.`,
@@ -488,7 +494,10 @@ export function explainDefend(board: Board, move: Move): string[] {
         ? `${moved} 옮겨 지켜요. 잡으면 다시 잡아 한이 손해예요.`
         : bridge
           ? `${moved} 옮겨 포의 다리를 치워요.`
-          : `${moved} 옮겨 노리는 길을 막아요.`,
+          : `${moved} 옮겨 ${blocked(
+              threat.attackers.map((at) => board[at] as string),
+              "노리는 길",
+            )} 막아요.`,
     );
   }
   // 비킨 기물이 장군과 함께 노린 기물을 한이 어떻게 받아도 잡을 수 있을 때

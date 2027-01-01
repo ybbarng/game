@@ -1139,7 +1139,7 @@ test(
     );
     await expect(
       page.getByText(
-        /^먼저 둔 뒤에 한이 내 기물을 .+ 두 번째 수까지 봐요\. 내 차와 한의 궁/,
+        /^둔 뒤에 한이 내 기물을 .+ 두 번째 수까지 봐요\. 내 차와 한의 궁/,
       ),
     ).toBeVisible();
     await page.getByRole("button", { name: "다시 하기" }).click();
