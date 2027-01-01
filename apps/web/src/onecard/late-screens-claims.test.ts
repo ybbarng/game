@@ -1,9 +1,10 @@
 // @vitest-environment node
 /** 화면을 늦게 여는 참가자: 닿은 화면이 아직 보이지 않아도 정직한 방장의 외침 발표를 그대로 받아들인다 */
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { type AnyGuest, until } from "@/hwatu/fair-room-fixture";
 import { cryptoIdle } from "@/net/crypto-idle-fixture";
+import { SCREENS_DIFFER } from "@/net/fair-verify";
 import { resultOf } from "@/net/fold-start-fixture";
 import { keepStore } from "@/net/stale-store-fixture";
 
@@ -173,6 +174,61 @@ it.each([
     expect(named(room)).toEqual([]);
   },
 );
+
+describe("앞 판으로 돌아온 방장의 화면을 받지 못한 채 발표를 듣고, 나아간 방장과 다시 이어진다", () => {
+  const WAYS = [
+    ["암호화방, 다시 새로고침", false, true],
+    ["암호화방, 같은 연결", false, false],
+    ["일반방, 다시 새로고침", true, true],
+    ["일반방, 같은 연결", true, false],
+  ] as const;
+  /** 참가자는 앞서 본 마지막 판에 외친다 */
+  async function returnsTwice(plain: boolean, again: boolean) {
+    const room = await startOnecard({ bankrupt: true, plain });
+    while (stateOf(room.host).turn !== 0) await toNextBoard(room);
+    const { store, guest } = room;
+    if (!store) throw new Error("방장의 저장소가 없어요.");
+    const load = store.load.bind(store);
+    const kept = structuredClone(load());
+    const back = stateOf(room.host).turnNo;
+    await toNextBoard(room);
+    const heard: number[] = [];
+    guest.claims?.onResolved((r) => heard.push(r.at));
+
+    const arrive = holdsScreens(room);
+    store.load = () => kept;
+    await reloadHost(room);
+    store.load = load;
+    room.clock.advance(300);
+    guest.claims?.claim({}, { seen: back + 1, rtMs: 300 });
+    await gathered(room);
+    // 화면이 닿은 뒤에 본다
+    expect(heard).toEqual([]);
+    const moves = async () => {
+      room.host.match?.submit({ type: "draw" });
+      await until(() => stateOf(room.host).turnNo > back, "방장이 둠");
+    };
+    if (again) {
+      await moves();
+      await reloadHost(room);
+    } else await cutsWhile(room, arrive, moves);
+    await until(() => heard.length > 0, "발표");
+    expect(heard).toEqual([back]);
+    await gathered(room);
+    return room;
+  }
+
+  it.each(WAYS)(
+    "%s: 이의하지 않고, 끝 결과는 「확인하지 못함」이다",
+    async (_way, plain, again) => {
+      const room = await returnsTwice(plain, again);
+      while (stateOf(room.host).phase !== "over") await toNextBoard(room);
+      await until(() => room.audits.length > 0, "끝 결과");
+      expect(room.audits).toEqual([{ ok: true, unchecked: SCREENS_DIFFER }]);
+      expect(room.incidents).toEqual([]);
+    },
+  );
+});
 
 it("한 판 더의 첫 판들에서 들은 발표를 앞 게임의 판과 견주지 않는다", async () => {
   const room = await startOnecard({ bankrupt: true });

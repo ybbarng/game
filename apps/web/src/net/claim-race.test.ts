@@ -1285,22 +1285,78 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
     });
 
     /** g1은 2번 판까지 보았고, 1번 판으로 돌아온 방장의 첫 화면보다 1번 판의 발표가 먼저 닿았다 */
-    const beforeScreen = async () => {
-      const t = setup();
+    const beforeScreen = async (
+      by: "g1" | "g2" = "g2",
+      tamper: (r: ClaimsResolved) => ClaimsResolved = (r) => r,
+    ) => {
+      const t = setup({ tamper });
       warmUp(t.clock);
-      const { g1, g2 } = t.hubs;
+      const { g1 } = t.hubs;
       for (const hub of Object.values(t.hubs)) hub.observe(1);
       g1.observe(2);
       g1.hostLost();
       g1.hostBack(true);
       const heard: number[] = [];
       g1.onResolved((r) => heard.push(r.at));
-      g2.claim({}, { seen: 1, rtMs: 250 });
+      t.hubs[by].claim({}, { seen: 1, rtMs: 250 });
       t.clock.advance(1_000);
       await until(() => t.resolved.length === 1);
       t.clock.advance(100);
       return { t, heard };
     };
+
+    it.each(["g1", "g2"] as const)(
+      "첫 화면이 늦어도, 먼저 온 발표에 든 %s의 외침은 발표된 것으로 안다",
+      async (by) => {
+        const { t, heard } = await beforeScreen(by);
+        t.clock.advance(15_000);
+        t.hubs.g1.observe(1);
+        expect(heard).toEqual([1]);
+        expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+      },
+    );
+
+    it("발표와 핑 답이 오래 밀렸다가 첫 화면보다 먼저 와도, 그 외침은 발표된 것으로 안다", async () => {
+      const options = {
+        noPong: false,
+        unordered: true,
+        delay: ((from, to, n, m) =>
+          to === "g1" && kindOf(m) === "claims-resolved"
+            ? 12_000
+            : BASE(from, to, n, m)) as DelayFn,
+      };
+      const t = setup(options);
+      warmUp(t.clock);
+      const { g1 } = t.hubs;
+      for (const hub of Object.values(t.hubs)) hub.observe(1);
+      g1.observe(2);
+      g1.hostLost();
+      g1.hostBack(true);
+      g1.claim({}, { seen: 1, rtMs: 250 });
+      t.clock.advance(1_000);
+      await until(() => t.resolved.length === 1);
+      options.noPong = true;
+      t.clock.advance(12_000);
+      options.noPong = false;
+      t.clock.advance(15_000);
+      g1.observe(1);
+      expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+    });
+
+    it("첫 화면이 늦어도, 먼저 온 발표의 내용은 직접 받은 외침과 견준다", async () => {
+      const { t } = await beforeScreen("g2", (r) => ({
+        ...r,
+        entries: r.entries.map((e) => ({
+          ...e,
+          claim: { ...e.claim, rtMs: 290 },
+        })),
+      }));
+      t.clock.advance(15_000);
+      t.hubs.g1.observe(1);
+      expect(t.objections).toContain(
+        "g1:null:방장 발표 속 2번 자리 청구가 내가 직접 받은 것과 달라요.",
+      );
+    });
 
     it.each([
       ["같은 연결로", false],
@@ -1314,6 +1370,78 @@ describe("ClaimHub 2층: 반응 시간 겨루기", () => {
         t.hubs.g1.observe(1);
         expect(heard).toEqual([1]);
         expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+      },
+    );
+
+    it.each([
+      ["같은 연결로", false],
+      ["또 새로고침해", true],
+    ])(
+      "먼저 온 발표를 듣고 %s 다시 이어져 다음 판을 받으면, 이의하지 않고 다른 판에서 판정한 것으로 센다",
+      async (_how, restarted) => {
+        const { t, heard } = await beforeScreen();
+        t.hubs.g1.hostLost();
+        t.hubs.g1.hostBack(restarted);
+        t.hubs.g1.observe(2);
+        expect(heard).toEqual([1]);
+        expect(t.objections.filter((o) => o.startsWith("g1"))).toEqual([]);
+        expect(t.rejudged.has("g1")).toBe(true);
+      },
+    );
+
+    it.each([
+      ["보인 판까지만 닿았으면 세지 않는다", false],
+      ["뒤 판이 닿아 있었으면 다른 판에서 판정한 것으로 센다", true],
+    ])(
+      "새로고침한 방장의 발표를 듣고 첫 화면이 오기 전에 다시 이어질 때, %s",
+      async (_what, arrived) => {
+        const t = setup();
+        warmUp(t.clock);
+        const { g1, g2 } = t.hubs;
+        for (const hub of Object.values(t.hubs)) hub.observe(1);
+        if (arrived) g1.arrive(2);
+        g1.hostLost();
+        g1.hostBack(true);
+        g2.claim({}, { seen: 1, rtMs: 250 });
+        t.clock.advance(1_000);
+        await until(() => t.resolved.length === 1);
+        t.clock.advance(100);
+        g1.hostLost();
+        g1.hostBack();
+        expect(t.rejudged.has("g1")).toBe(arrived);
+      },
+    );
+
+    it.each([
+      ["내가 본 판의", 1],
+      ["내가 본 판보다 앞 판의", 2],
+    ])(
+      "첫 화면을 기다리는 동안 들은 %s 발표는 512개까지 기억하고, 넘으면 맞춰 보지 못한 것으로 센다",
+      (_which, mine) => {
+        const t = setup();
+        warmUp(t.clock);
+        const { host, g1 } = t.hubs;
+        for (const hub of Object.values(t.hubs)) hub.observe(1);
+        g1.observe(mine);
+        g1.hostLost();
+        g1.hostBack(true);
+        const { transport } = (
+          host as unknown as { options: { transport: Transport } }
+        ).options;
+        const heard: number[] = [];
+        g1.onResolved((r) => heard.push(r.batch));
+        const tell = (batch: number) => {
+          const told = { v: 1, kind: "claims-resolved", game: "race", batch };
+          transport.send({ ...told, at: 1, entries: [], race: { rt: [] } });
+        };
+        for (let batch = 0; batch < 512; batch++) tell(batch);
+        t.clock.advance(1_000);
+        expect(t.rejudged.has("g1")).toBe(mine === 2);
+        tell(512);
+        t.clock.advance(1_000);
+        expect(t.rejudged.has("g1")).toBe(true);
+        g1.observe(1);
+        expect(heard).toHaveLength(mine === 2 ? 512 : 513);
       },
     );
 
