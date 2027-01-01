@@ -56,7 +56,12 @@ export interface JanggiPuzzleSet {
   puzzles: readonly JanggiPuzzle[];
 }
 
-type Raw = { pieces: Record<string, Piece>; solution: string };
+type Raw = {
+  /** 문제 번호. 없으면 묶음 안 차례. 판을 바꾼 문제는 옛 기록이 붙지 않게 쓰지 않은 번호를 새로 받는다 */
+  no?: number;
+  pieces: Record<string, Piece>;
+  solution: string;
+};
 
 /*
  * 끝내기 「남은 기물로 외통할 수 있나」 연습(기본 규칙, 한에 궁만). 외통하는 조합마다 셋, 외통까지 짧은 판부터.
@@ -764,16 +769,17 @@ const CANNONS: readonly Raw[] = [
  */
 const BLOCKS: readonly Raw[] = [
   {
+    no: 11,
     pieces: {
       "12": "cN",
       "25": "hK",
       "27": "cC",
       "44": "hE",
+      "46": "hN",
       "53": "hP",
       "65": "hP",
       "81": "cN",
       "84": "cK",
-      "99": "hN",
       "05": "cA",
       "06": "cA",
     },
@@ -825,8 +831,10 @@ const BLOCKS: readonly Raw[] = [
     solution: "84-85",
   },
   {
+    no: 12,
     pieces: {
       "26": "hK",
+      "56": "hP",
       "58": "hC",
       "63": "cP",
       "68": "hN",
@@ -836,11 +844,11 @@ const BLOCKS: readonly Raw[] = [
       "98": "cR",
       "04": "cA",
       "05": "hN",
-      "07": "hP",
     },
     solution: "98-95",
   },
   {
+    no: 13,
     pieces: {
       "35": "hK",
       "36": "hA",
@@ -849,15 +857,17 @@ const BLOCKS: readonly Raw[] = [
       "54": "hN",
       "57": "cC",
       "65": "hP",
+      "76": "cN",
       "04": "cK",
     },
     solution: "57-53",
   },
   {
+    no: 14,
     pieces: {
       "27": "cC",
       "32": "hN",
-      "35": "hK",
+      "34": "hK",
       "44": "hE",
       "56": "cP",
       "62": "hP",
@@ -870,6 +880,7 @@ const BLOCKS: readonly Raw[] = [
     solution: "73-45",
   },
   {
+    no: 15,
     pieces: {
       "16": "hA",
       "17": "hE",
@@ -879,20 +890,21 @@ const BLOCKS: readonly Raw[] = [
       "36": "hA",
       "44": "hE",
       "68": "cP",
+      "85": "cN",
       "92": "cR",
-      "94": "cN",
       "04": "cK",
     },
     solution: "92-32",
   },
   {
+    no: 16,
     pieces: {
       "15": "hE",
       "34": "hK",
       "45": "hN",
       "49": "cC",
       "53": "cC",
-      "94": "hP",
+      "64": "hP",
       "96": "cK",
     },
     solution: "49-44",
@@ -1049,15 +1061,15 @@ const ESCAPES: readonly Raw[] = [
     solution: "64-87",
   },
   {
+    no: 16,
     pieces: {
       "34": "hK",
       "36": "cE",
-      "47": "cR",
       "48": "hC",
       "57": "cC",
       "67": "hN",
+      "85": "cR",
       "86": "cK",
-      "99": "hN",
       "06": "hN",
     },
     solution: "86-96",
@@ -1103,9 +1115,10 @@ const ESCAPES: readonly Raw[] = [
     solution: "86-95",
   },
   {
+    no: 17,
     pieces: {
       "26": "hK",
-      "41": "cE",
+      "46": "cE",
       "52": "cP",
       "74": "cR",
       "85": "hC",
@@ -1161,8 +1174,10 @@ const ESCAPES: readonly Raw[] = [
     solution: "83-84",
   },
   {
+    no: 18,
     pieces: {
       "24": "hK",
+      "35": "cN",
       "39": "cC",
       "45": "cC",
       "48": "hR",
@@ -1174,18 +1189,17 @@ const ESCAPES: readonly Raw[] = [
     solution: "45-75",
   },
   {
+    no: 19,
     pieces: {
-      "21": "cN",
       "24": "hK",
       "42": "cR",
-      "57": "hN",
       "61": "hN",
       "64": "hR",
       "84": "cA",
       "94": "cK",
-      "08": "cC",
       "02": "hN",
-      "04": "hN",
+      "05": "cN",
+      "08": "cC",
     },
     solution: "42-02",
   },
@@ -1279,7 +1293,15 @@ const DEFENDS: readonly Raw[] = [
     solution: "55-47",
   },
   {
-    pieces: { "16": "hK", "24": "hA", "82": "cC", "83": "hP", "95": "cK" },
+    no: 11,
+    pieces: {
+      "16": "hK",
+      "24": "hA",
+      "82": "cC",
+      "83": "hP",
+      "86": "cE",
+      "95": "cK",
+    },
     solution: "82-85",
   },
   // 지키기·막기·다리 치우기
@@ -1587,6 +1609,7 @@ const COUNTERS: readonly Raw[] = [
     solution: "66-54",
   },
   {
+    no: 11,
     pieces: {
       "15": "hC",
       "17": "cN",
@@ -1594,24 +1617,25 @@ const COUNTERS: readonly Raw[] = [
       "24": "hK",
       "26": "cP",
       "45": "hP",
+      "64": "hP",
       "79": "cE",
-      "81": "hP",
       "85": "cK",
     },
     solution: "26-25",
   },
   {
+    no: 12,
     pieces: {
-      "24": "hA",
-      "25": "hK",
-      "33": "hE",
-      "41": "hN",
-      "76": "cC",
-      "86": "cK",
-      "97": "cR",
-      "05": "hN",
+      "14": "hK",
+      "35": "hN",
+      "55": "hP",
+      "69": "hE",
+      "86": "cR",
+      "03": "hC",
+      "05": "cN",
+      "06": "cK",
     },
-    solution: "97-95",
+    solution: "86-04",
   },
   {
     pieces: {
@@ -2127,8 +2151,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     title: "장군 풀기",
     summary:
       "궁 비키기·사이 막기·장군 부른 기물 잡기 가운데 손해 없는 풀기를 골라요.",
-    puzzles: ESCAPES.map((p, i) => ({
-      id: `escape-${i + 1}`,
+    puzzles: ESCAPES.map(({ no, ...p }, i) => ({
+      id: `escape-${no ?? i + 1}`,
       kind: "escape",
       ...p,
     })),
@@ -2138,8 +2162,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     title: "막으며 장군 되받기",
     summary:
       "장군을 받으면 장군 부른 기물과 내 궁 사이로 내 기물을 옮겨 막을 수 있어요. 마·상의 장군은 멱으로 옮겨 막아요. 포의 장군은 사이에 기물을 하나 더 두어, 포가 넘을 기물이 둘이 되게 해서 막아요. 그렇게 막는 수로 내가 한의 궁에 장군을 부를 수도 있어요. 옮긴 기물이 바로 장군을 부르거나, 옮긴 기물이 내 포의 다리가 되거나, 옮긴 기물이 비킨 자리로 내 차·포가 한의 궁까지 지나가게 돼요. 한은 장군을 푸느라 다른 기물을 지킬 수 없어서, 다음 차례에 한의 기물을 잡아요. 장군을 푸는 여러 수 가운데 막으면서 장군을 부르는 수를 찾아요.",
-    puzzles: COUNTERS.map((p, i) => ({
-      id: `counter-${i + 1}`,
+    puzzles: COUNTERS.map(({ no, ...p }, i) => ({
+      id: `counter-${no ?? i + 1}`,
       kind: "counter",
       ...p,
     })),
@@ -2149,8 +2173,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     title: "잡힐 기물 지키기",
     summary:
       "상대가 내 큰 기물을 공짜로 노려요. 안전한 곳으로 비키거나 다시 잡을 수 있게 지켜요.",
-    puzzles: DEFENDS.map((p, i) => ({
-      id: `defend-${i + 1}`,
+    puzzles: DEFENDS.map(({ no, ...p }, i) => ({
+      id: `defend-${no ?? i + 1}`,
       kind: "defend",
       ...p,
     })),
@@ -2203,8 +2227,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     id: "block",
     title: "멱 막기",
     summary: "상대 마·상이 지나는 칸(멱)을 막아 노림을 받는 기물을 지켜요.",
-    puzzles: BLOCKS.map((p, i) => ({
-      id: `block-${i + 1}`,
+    puzzles: BLOCKS.map(({ no, ...p }, i) => ({
+      id: `block-${no ?? i + 1}`,
       kind: "block",
       ...p,
     })),
