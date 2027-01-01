@@ -87,7 +87,8 @@ export function captureWrongText(
     case "lateCapture":
       return "그 수로도 따낼 수 있지만 더 늦어요.";
     case "notInTime":
-      if (left === 1) return "그 수로는 따낼 수 없어요. 이제 한 번 남았어요.";
+      if (left === 1)
+        return "그 수로는 바로 따내지 못해요. 이제 한 번 남았어요.";
       return `그 수로는 ${step > 0 ? "남은 " : ""}${timesText(left)} 안에 따낼 수 없어요.`;
   }
 }
