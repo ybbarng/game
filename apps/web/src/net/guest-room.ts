@@ -46,7 +46,7 @@ import {
   SHOUT_ANNOUNCE_UNSURE,
   SHOUT_TIME_UNSURE,
 } from "./claim";
-import { ClaimHub, type ScreenArrival } from "./claim-hub";
+import { ClaimHub, type OrderDoubt, type ScreenArrival } from "./claim-hub";
 import { watchFairDevice } from "./diag";
 import { FAIR_TABLE_MISSING, type KitFairSeat } from "./fair-table";
 import {
@@ -56,6 +56,7 @@ import {
   type Progress,
   SCREENS_DIFFER,
   SENT_MISMATCH,
+  SHOUTS_UNORDERED,
   TIMES_DIFFER,
   verifyFairLog,
 } from "./fair-verify";
@@ -1137,6 +1138,8 @@ export interface FairSaved {
   endedHere?: true;
   /** 새로고침한 방장이 내가 본 것과 다른 판에서 외침을 판정했다(`GuestRoom.rejudged`) */
   rejudged?: true;
+  /** 외침 발표의 순서를 맞춰 보지 못했다(`GuestRoom.unordered`) */
+  unordered?: true;
   /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
@@ -1685,6 +1688,7 @@ export class GuestRoom<
     this.sawLive = false;
     this.endedHere = false;
     this.rejudged = false;
+    this.unordered = false;
   }
 
   /**
@@ -1976,6 +1980,7 @@ export class GuestRoom<
     this.lastTold = saved?.lastTold ?? null;
     this.unplayed = this.startUnheard && saved?.unplayed === true;
     this.rejudged = this.loadSaved()?.rejudged === true;
+    this.unordered = this.loadSaved()?.unordered === true;
     this.claims = this.kit.claims
       ? new ClaimHub<View>({
           transport: this.transport,
@@ -1991,6 +1996,10 @@ export class GuestRoom<
           unannounced: () => this.noteUnsure(SHOUT_ANNOUNCE_UNSURE),
           rejudged: () => {
             this.rejudged = true;
+            this.persistFair();
+          },
+          unordered: () => {
+            this.unordered = true;
             this.persistFair();
           },
           hostPeer: () => this.hostId,
@@ -2736,6 +2745,8 @@ export class GuestRoom<
   private endedHere = false;
   /** 새로고침한 방장이 내가 본 것과 다른 판에서 외침을 판정했다. 이 게임은 끝까지 맞아도 확인하지 못한 게임이다 */
   private rejudged = false;
+  /** 외침 발표의 순서를 맞춰 보지 못했다. 이 게임은 끝까지 맞아도 확인하지 못한 게임이다 */
+  private unordered = false;
   /** 마지막으로 이어진 뒤에 내가 행동을 보냈다 */
   private sentHere = false;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
@@ -2910,6 +2921,7 @@ export class GuestRoom<
         : {}),
       ...(this.endedHere ? { endedHere: true as const } : {}),
       ...(this.rejudged ? { rejudged: true as const } : {}),
+      ...(this.unordered ? { unordered: true as const } : {}),
       rejections: this.match
         ? [...this.match.rejections]
         : this.restoredRejections,
@@ -4098,7 +4110,7 @@ export class GuestRoom<
   ): Promise<void> {
     const gameNo = this.playing();
     const place = this.place();
-    const { rejudged: known } = this;
+    const { rejudged, unordered } = this;
     const ordered = this.claims?.ordered();
     const checked = await this.checkEnd(message, place).catch(
       // 모양이 틀린 기록으로 다시 계산이 멈춰도 결과 없이 끝나지 않는다.
@@ -4107,7 +4119,8 @@ export class GuestRoom<
         return { ok: false, reason: UNREADABLE_END };
       },
     );
-    const rejudged = known || (ordered && (await this.orderChecked(ordered)));
+    const order =
+      rejudged || !ordered ? null : await this.orderChecked(ordered);
     // 게임 중에 내 기기가 부정을 찾았으면, 그 뒤에 끝낸 기록이 맞아떨어져도 통과가 아니다. 끝 기록까지 어긋나도 게임
     // 중에 알린 까닭 그대로 말한다.
     const found = this.foundIncident;
@@ -4121,11 +4134,13 @@ export class GuestRoom<
       // 끝 기록을 본 결과가 같은 까닭을 이미 말했으면 한 번만 쓴다
       verdict.ok && verdict.unchecked?.includes(SCREENS_DIFFER)
         ? null
-        : this.match?.strayed || rejudged
+        : this.match?.strayed || rejudged || order === "rejudged"
           ? SCREENS_DIFFER
-          : this.fair?.keptHeard.retimed
-            ? TIMES_DIFFER
-            : null,
+          : unordered || order === "unordered"
+            ? SHOUTS_UNORDERED
+            : this.fair?.keptHeard.retimed
+              ? TIMES_DIFFER
+              : null,
     );
     const result: AuditResult =
       verdict.ok && doubt
@@ -4152,15 +4167,18 @@ export class GuestRoom<
     }
   }
 
-  /** 받은 외침 발표를 모두 맞춰 본 결과(`ClaimHub.ordered`). `ORDER_WAIT_MS`까지 나오지 않으면 참으로 본다 */
-  private orderChecked(ordered: Promise<boolean>): Promise<boolean> {
+  /** 받은 외침 발표를 모두 맞춰 본 결과(`ClaimHub.ordered`). `ORDER_WAIT_MS`까지 나오지 않으면 맞춰 보지 못한 것이다 */
+  private orderChecked(
+    ordered: Promise<OrderDoubt | null>,
+  ): Promise<OrderDoubt | null> {
+    const late: OrderDoubt = "unordered";
     // 확인하는 사이 나갔으면 지금까지 나온 결과만 본다
-    if (this.left) return Promise.race([ordered, Promise.resolve(true)]);
+    if (this.left) return Promise.race([ordered, Promise.resolve(late)]);
     return new Promise((resolve) => {
-      const cancel = this.clock.after(ORDER_WAIT_MS, () => resolve(true));
+      const cancel = this.clock.after(ORDER_WAIT_MS, () => resolve(late));
       this.stopOrderWait = () => {
         cancel();
-        resolve(true);
+        resolve(late);
       };
       void ordered.then((found) => {
         cancel();
