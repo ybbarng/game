@@ -2121,6 +2121,7 @@ export class GuestRoom<
     this.stopWaiting();
     this.dealAsk?.stop();
     this.stopScreenWait?.();
+    this.stopOrderWait?.();
     for (const { stop } of [...this.answerWaits]) stop();
     for (const cancel of this.resends.values()) cancel();
     this.transport.leave();
@@ -4153,14 +4154,23 @@ export class GuestRoom<
 
   /** 받은 외침 발표를 모두 맞춰 본 결과(`ClaimHub.ordered`). `ORDER_WAIT_MS`까지 나오지 않으면 참으로 본다 */
   private orderChecked(ordered: Promise<boolean>): Promise<boolean> {
+    // 확인하는 사이 나갔으면 지금까지 나온 결과만 본다
+    if (this.left) return Promise.race([ordered, Promise.resolve(true)]);
     return new Promise((resolve) => {
       const cancel = this.clock.after(ORDER_WAIT_MS, () => resolve(true));
+      this.stopOrderWait = () => {
+        cancel();
+        resolve(true);
+      };
       void ordered.then((found) => {
         cancel();
         resolve(found);
       });
     });
   }
+
+  /** 발표 순서를 기다리는 일(`orderChecked`)을 그때까지 모른 채로 끝내는 함수. 방을 나가면 더 기다리지 않는다 */
+  private stopOrderWait: (() => void) | null = null;
 
   /** 끝 기록을 다시 계산한다 */
   private async checkEnd(
