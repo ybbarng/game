@@ -73,18 +73,15 @@ describe("포 길 열기에서 틀린 수의 글", () => {
     expect(seen.opened).toEqual([
       "cannon-5 96-86",
       "cannon-12 76-97",
-      "cannon-8 36-19",
-      "cannon-8 36-59",
-      "cannon-8 36-68",
+      "cannon-14 36-19",
+      "cannon-14 36-59",
+      "cannon-14 36-68",
       "cannon-13 65-64",
     ]);
     expect(seen.self).toHaveLength(6);
     expect(seen.none).toBeGreaterThan(100);
   });
 });
-
-/** 정답도 기물을 얻지 못하는 판. 새 판으로 바꾸면 지운다(docs/map.json 장기 「바꿀 문제」) */
-const GAINLESS_ANSWER = ["cannon-8"];
 
 describe("길을 연 틀린 수의 도움말", () => {
   /** 도움말이 말하는 세 까닭 가운데 이 수가 드는 것. 어느 것에도 들지 않으면 null(기물을 얻는다) */
@@ -105,19 +102,19 @@ describe("길을 연 틀린 수의 도움말", () => {
     expect(found).toEqual([
       "cannon-5 96-86 얻는 것 없음",
       "cannon-12 76-97 되잡지 못함",
-      "cannon-8 36-19 되잡지 못함",
-      "cannon-8 36-59 되잡지 못함",
-      "cannon-8 36-68 되잡지 못함",
+      "cannon-14 36-19 얻는 것 없음",
+      "cannon-14 36-59 얻는 것 없음",
+      "cannon-14 36-68 얻는 것 없음",
       "cannon-13 65-64 점수로 짐",
     ]);
   });
 
-  it("정답은 8번만 빼고 어느 까닭에도 들지 않는다", () => {
+  it("정답은 어느 까닭에도 들지 않는다", () => {
     expect(
       PUZZLES.filter((p) =>
         failing(puzzleState(p).board, parseMove(p.solution)),
       ).map((p) => p.id),
-    ).toEqual(GAINLESS_ANSWER);
+    ).toEqual([]);
   });
 });
 

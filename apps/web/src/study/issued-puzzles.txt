@@ -775,3 +775,16 @@ janggi pin-9 3f3e309a55d4f33e
 janggi pin-10 bb44a25a46cfd724
 janggi pin-11 102cd8a602f531fa
 janggi pin-12 74c457f2d049e854
+janggi escape-20 cb926227b6c5f9cb
+janggi counter-13 6d6099d33cab4af3
+janggi trade-12 cd7d42c92f29eca5
+janggi trade-13 f074fd9733100be5
+janggi trade-14 fe71b880caa30856
+janggi trade-15 390b51d3e3f87b53
+janggi trade-16 305944d15a21c2f5
+janggi trade-17 5d52a29e96fcbcf4
+janggi trade-18 d3e48e93d64461cd
+janggi trade-19 3702ec09fa7eb035
+janggi trade-20 c587ae16947589e4
+janggi cannon-14 0c6c40030738bb6f
+janggi mate-behind-9 97b7951e9f6a1e52

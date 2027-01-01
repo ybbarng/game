@@ -94,7 +94,7 @@ const SAMPLES: readonly [string, string, ReasonKind | null][] = [
   // 3·5걸음에서는 잃지만 7걸음까지 읽으면 손해가 없다
   ["discover-2", "13-14", null],
   // 잃지도 얻지도 않는 수. 「바로 얻는 이득이 없어요」는 참이다
-  ["trade-3", "94-95", null],
+  ["trade-13", "94-95", null],
   // 두자마자 빅장인 수는 화면이 바로 안다
   ["defend-2", "76-68", null],
 ];
@@ -216,7 +216,7 @@ describe("기물을 얻거나 지키는 문제에서 틀린 수의 글", () => {
   it("기물을 잃는 수는 묶음의 도움말 앞에 무엇을 잃는지부터 보라고 한다. 잡을까 말까는 도움말이 이미 그 말이라 붙이지 않는다", () => {
     expect(reasonOf("pin-11", "21-22")).toEqual({
       wrong: "그 수로는 기물을 잃어요.",
-      hintFirst: expect.stringContaining("무엇을 잡을 수 있는지"),
+      hintFirst: expect.stringContaining("내 기물을 잡을 수 있는지"),
     });
     const trades = Object.keys(RECORDED).filter((id) =>
       id.startsWith("trade-"),
