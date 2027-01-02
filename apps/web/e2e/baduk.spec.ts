@@ -839,7 +839,7 @@ test("바둑 수 배우기 유가무가·큰 눈(중반): 수를 세어 판단�
     await expect(status).toHaveText(
       i === line.length - 1
         ? "수상전을 끝까지 두어 이겼어요!"
-        : "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
+        : "계속 두어 △ 백 무리를 따내세요.",
     );
   }
   await expect(page.getByText(/유가무가를 모르고 공동 공배/)).toBeVisible();
@@ -905,9 +905,7 @@ test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「�
   await page.getByRole("button", { name: "정답 보기" }).click();
   await expect(page.locator("[data-hint]")).toHaveAttribute("data-hint", "E8");
   await page.getByRole("button", { name: "여기 두기" }).click();
-  await expect(status).toHaveText(
-    "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
-  );
+  await expect(status).toHaveText("계속 두어 △ 백 무리를 따내세요.");
   // 그 뒤로는 화면이 매 수 고리를 두른 자리를 읽어 둔다
   for (let i = 1; i < 30; i++) {
     const ring = page.locator("[data-hint]");
@@ -915,7 +913,7 @@ test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「�
     const name = (await ring.getAttribute("data-hint")) as string;
     await placeAimed(page, name, touch);
     await expect(status).toHaveText(
-      /^(수상전을 끝까지 두어 이겼어요!|백이 받았어요\. 계속 두어 △ 백 무리를 따내세요\.)$/,
+      /^(수상전을 끝까지 두어 이겼어요!|계속 두어 △ 백 무리를 따내세요\.)$/,
     );
     if ((await status.textContent()) === "수상전을 끝까지 두어 이겼어요!")
       break;

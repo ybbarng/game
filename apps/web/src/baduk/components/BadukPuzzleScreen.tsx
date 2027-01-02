@@ -24,11 +24,22 @@ import {
 import { ENDGAME_TEXT, endgameWrong, labelsLeft } from "../endgame-wrong";
 import { useBadukStudyProgress } from "../progress";
 import {
+  CAPTURE_FOLLOW,
+  CAPTURE_TEXT,
+  eyesHint,
+  KO_FIGHT_TEXT,
+  KO_RETAKE_MISS,
+  LIFE_WRONG,
+  lifeHint,
+  RACE_APPLY_TEXT,
+  RACE_APPLY_WRONG,
+  RACE_EYES_TEXT,
+  RACE_TEXT,
+} from "../puzzle-words";
+import {
   BADUK_PUZZLE_SETS,
   type BadukPuzzle,
   type BadukPuzzleSet,
-  type CaptureTheme,
-  LIFE_SHAPE_NAMES,
 } from "../puzzles";
 import { eyesJudgment, eyesQuestions } from "../race-eyes-quiz";
 import { nextMove } from "../reveal";
@@ -49,118 +60,8 @@ import {
 import { explainSolved } from "../study-explain";
 import { BadukBoard } from "./BadukBoard";
 
-/** 잡기 문제 모양마다 보이는 글(물음은 `capture-words.ts`). `follow`는 둘째 수부터의 안내(없으면 "계속 몰아 따내세요.") */
-const CAPTURE_TEXT: Record<CaptureTheme, { hint: string; follow?: string }> = {
-  atari: {
-    hint: "단수를 어느 쪽에서 치느냐가 중요해요. 백이 넓은 쪽으로 못 나오게 막아요.",
-  },
-  ladder: {
-    hint: "계속 단수를 치며 몰아요. 백이 뻗을 때마다 활로가 둘을 넘지 않아야 해요.",
-  },
-  net: {
-    hint: "바로 단수를 치면 백이 뻗어 단수에서 벗어나요. 한 칸 떨어져 길을 막아 봐요.",
-  },
-  snapback: {
-    hint: "백 무리에 붙은 빈 자리에 일부러 들어가 봐요. 따이더라도 다시 두면 더 많이 따내요.",
-    follow: "같은 자리에 다시 두어 되따내세요.",
-  },
-  ko: {
-    hint: "백 돌 하나를 따내면서 △ 백 돌을 단수로 만드는 자리를 찾아요.",
-    follow: "백은 되따내지 못했어요. 이제 따내세요.",
-  },
-  "long-ladder": {
-    hint: "단수를 치면 백은 남은 활로로 뻗어요. 그 자리의 위·아래·왼쪽·오른쪽에 흑 돌이 있어야 뻗어도 활로가 둘뿐이라 다시 단수를 칠 수 있어요.",
-  },
-  "blocked-net": {
-    hint: "두 쪽 단수 모두 축머리에 막혀요. 바로 단수 치지 않고 한 칸 떨어져 백이 나올 길을 막아 봐요.",
-  },
-  breaker: {
-    hint: "단수와 뻗기를 번갈아 둔다고 생각하며 두 쪽 길을 따라가 봐요. 길 위나 바로 옆에 □ 돌이 나오는 쪽은 안 돼요.",
-  },
-  "throw-in": {
-    hint: "바로 단수를 치면 백이 이어 나가요. 백이 이어 나갈 자리에 먼저 한 점을 넣어 봐요.",
-  },
-  "double-atari": {
-    hint: "△ 두 무리의 활로를 하나씩 세어 봐요. 두 무리 모두에 붙은 빈 자리에 두면 둘 다 단수가 돼요.",
-    follow: "백이 한쪽을 살렸어요. 남은 쪽을 따내세요.",
-  },
-  "connect-die": {
-    hint: "△ 백 돌의 활로 둘 가운데 한쪽에서 단수를 쳐요. 백이 남은 활로에 두어 이어도, 이어진 무리의 활로가 하나뿐인 쪽을 골라요.",
-    follow: "백이 받았어요. 이제 따내세요.",
-  },
-};
-
-/** 팻감 쓰기에서 백이 받은 뒤(둘째 수)에 틀렸을 때의 글 */
-const KO_RETAKE_MISS = {
-  wrong: "그 수로는 패를 되따내지 못해요.",
-  hint: "팻감을 쓰기 전에 × 표시가 있던 자리에 이제 둘 수 있어요. 그곳에 두면 패를 되따내요.",
-};
-
-/** 패로 버티기 글. `follow`는 백이 받은 뒤 */
-const KO_FIGHT_TEXT = {
-  threat: {
-    prompt: "× 자리는 지금 되따낼 수 없어요. 팻감을 쓰세요.",
-    follow: "백이 받았어요. 이제 패를 되따내세요.",
-    hint: "활로가 둘인 백 돌을 찾아 단수를 쳐요. 백이 받지 않으면 따낼 수 있어야 팻감이에요.",
-    solved: "되따냈어요!",
-    wrong: "그 수는 팻감이 아니에요.",
-  },
-  answer: {
-    prompt: "백이 팻감을 썼어요. △ 흑 돌을 살려 받으세요.",
-    follow: "",
-    hint: "△ 흑 돌은 활로가 하나뿐이에요. 그 활로에 두어 이웃 흑 돌과 이어요.",
-    solved: "받았어요!",
-    wrong: "그 수로는 △ 흑 돌을 잃어요.",
-  },
-  connect: {
-    prompt: "백이 팻감을 썼어요. 받을지, 패를 이을지 골라 두세요.",
-    follow: "",
-    hint: "△ 흑 돌 수와, 백이 패를 되따내면 잃는 흑 돌 수를 세어 봐요. 잃는 돌이 더 많으면 패를 이어요.",
-    solved: "패를 이었어요!",
-    wrong: "그 수로는 패를 지고 돌을 더 많이 잃어요.",
-  },
-} as const;
-
-/** 수상전 글 */
-const RACE_TEXT = {
-  prompt: "수상전이에요. △ 백 무리를 먼저 따내세요.",
-  solved: "수상전에서 이겼어요!",
-  wrong: "그 수로는 백이 먼저 흑 무리를 따내요.",
-  hint: "두 무리가 함께 쓰는 공동 공배를 메우면 흑 공배도 줄어요. 백 무리에만 붙은 바깥 공배를 찾아요.",
-} as const;
-
-/** 수상전 응용(끝까지 두어 따내기): 백이 받은 뒤에도 흑이 따낼 때까지 둔다 */
-const RACE_APPLY_TEXT = {
-  prompt: "수상전을 끝까지 두어 △ 백 무리를 따내세요.",
-  follow: "백이 흑 공배를 메웠어요. 계속 두어 △ 백 무리를 따내세요.",
-  solved: "수상전을 끝까지 두어 이겼어요!",
-  hint: "백이 두면 넓은 빈 곳으로 나가거나 약한 백 돌과 이어지는 자리, 흑이 두면 약한 흑 돌과 이어져 흑 공배가 느는 자리를 먼저 찾아요. 그다음은 메운 돌이 단수가 되지 않는 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
-} as const;
-
-/** 유가무가·큰 눈: 먼저 수를 세어 판단하고, 흑이 따내는 판이면 이어서 끝까지 둔다 */
-const RACE_EYES_TEXT = {
-  judge:
-    "흑이 먼저 둘 때 □ 흑 무리와 △ 백 무리의 수를 세고, 누가 먼저 따낼지 골라요.",
-  prompt: "판단대로 흑이 먼저 따내요. 끝까지 두어 △ 백 무리를 따내세요.",
-  follow: "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
-  solved: "수상전을 끝까지 두어 이겼어요!",
-  judged: "수를 바르게 세어 판단했어요!",
-  hint: "백 공배를 하나씩 메워요. 둘 때마다 두 무리의 수를 다시 세어, 흑 수가 백 수보다 적어지지 않는 수를 골라요. 내 눈은 메우지 않아요.",
-} as const;
-
 /** 유가무가·큰 눈 판단 고르기의 맞음·틀림 말 */
 const JUDGE_FEEDBACK = { right: "맞았어요.", wrong: "다시 세어 봐요." };
-
-/**
- * 수상전 응용의 틀린 수 글: 판정이 돌려준 까닭(`judgeRaceApply`)마다 다르다.
- * 까닭과 읽기 결과가 맞는지는 race-apply-play-suite.ts가 모든 수순에서 본다
- */
-const RACE_APPLY_WRONG: Record<RaceWrong, string> = {
-  lose: "그 수로는 백이 먼저 흑 무리를 따내요.",
-  noCapture: "그 수는 백 무리의 공배를 메우지 않아요.",
-  selfAtari:
-    "그 자리를 지금 메우면 메운 흑 돌이 단수가 되어 백이 따낼 수 있어요.",
-};
 
 /** 바둑 문제 하나. 흑이 둔다 */
 export function BadukPuzzleScreen({
@@ -211,6 +112,8 @@ function BadukPuzzleRun({
   const [placed, setPlaced] = useState(0);
   // 수상전 응용: 마지막 틀린 수의 까닭(화면 글을 고른다)
   const [raceWrong, setRaceWrong] = useState<RaceWrong>("lose");
+  // 유가무가·큰 눈: 마지막 틀린 수를 두기 앞 판의 도움말
+  const [eyesMiss, setEyesMiss] = useState("");
   // 따내기: 마지막 틀린 수의 글
   const [captureMiss, setCaptureMiss] = useState({ text: "", hint: "" });
   // 유가무가·큰 눈: 판단 고르기를 맞혔나
@@ -248,7 +151,10 @@ function BadukPuzzleRun({
       const judged = puzzle.eyes
         ? judgeEyesMove(puzzle, state, move, at)
         : judgeRaceApply(puzzle, state, move, at);
-      if (judged.reason) setRaceWrong(judged.reason);
+      if (judged.reason) {
+        setRaceWrong(judged.reason);
+        setEyesMiss(eyesHint(puzzle, state.board));
+      }
       return judged.verdict;
     },
     apply: (state, move) => {
@@ -301,10 +207,6 @@ function BadukPuzzleRun({
       ? endgameWrong(puzzle, run.lastMove, state.board)
       : null;
   const live = puzzle.kind === "life" && puzzle.goal === "live";
-  const shape = puzzle.kind === "life" ? puzzle.shape : undefined;
-  const widen = puzzle.kind === "life" && puzzle.widen === true;
-  const narrow = puzzle.kind === "life" && puzzle.narrow === true;
-  const falseEye = puzzle.kind === "life" && puzzle.falseEye === true;
   const race =
     puzzle.kind !== "race"
       ? null
@@ -321,7 +223,7 @@ function BadukPuzzleRun({
     : puzzle.kind === "capture"
       ? run.step === 0
         ? capturePrompt(puzzle)
-        : (capture?.follow ?? "계속 몰아 따내세요.")
+        : (capture?.follow ?? CAPTURE_FOLLOW)
       : race
         ? run.step > 0 && "follow" in race
           ? race.follow
@@ -449,9 +351,7 @@ function BadukPuzzleRun({
                 ? "wrong" in race
                   ? race.wrong
                   : RACE_APPLY_WRONG[raceWrong]
-                : live
-                  ? "그 수로는 살 수 없어요."
-                  : "그 수로는 백이 살아요."
+                : LIFE_WRONG[live ? "live" : "kill"]
       }
       wrongHint={
         endgame
@@ -461,18 +361,12 @@ function BadukPuzzleRun({
             : capture
               ? captureMiss.hint
               : race
-                ? race.hint
-                : shape
-                  ? `${LIFE_SHAPE_NAMES[shape]}의 급소를 먼저 차지해요.`
-                  : widen
-                    ? "눈 자리가 좁아요. 판 맨 끝 줄에서 백이 들어올 길목을 먼저 막아요."
-                    : narrow
-                      ? "백이 판 맨 끝 줄에 두면 눈 자리가 넓어져요. 그 길목을 먼저 막아요."
-                      : falseEye
-                        ? "사방이 백 돌로 막힌 빈 자리 둘레를 봐요. 둘레 백 돌이 이어질 자리에 흑이 먼저 둬요."
-                        : live
-                          ? "눈 자리를 둘로 나누는 곳을 찾아요."
-                          : "백이 두면 두 눈이 되는 자리(급소)를 먼저 차지해요."
+                ? "hint" in race
+                  ? race.hint
+                  : eyesMiss
+                : puzzle.kind === "life"
+                  ? lifeHint(puzzle)
+                  : ""
       }
       shown={run.revealed}
       explain={
