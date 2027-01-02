@@ -20,6 +20,8 @@ import type { ReviewRun } from "@/components/study/review-run";
 import { useJanggiStudyProgress } from "@/study/progress";
 import { facingWrong, mateBehindWrong } from "../bikjang";
 import { useEndgameReady } from "../endgame-load";
+import { matePrompt, mateWrong } from "../mate-words";
+import { DEFEND_HINT, FORK_WRONG, PIN_HINT, TRADE_HINT } from "../puzzle-words";
 import {
   JANGGI_PUZZLE_SETS,
   type JanggiPuzzle,
@@ -41,29 +43,22 @@ import {
 import { materialWrong, type WrongReason } from "../wrong-reason";
 import { JanggiBoard } from "./JanggiBoard";
 
-/** 문제 종류마다 보이는 글 */
+/** 문제 종류마다 보이는 글. 외통 문제는 남은 수마다 달라 mate-words.ts가 낸다 */
 const TEXT: Record<
-  JanggiPuzzle["kind"],
+  Exclude<JanggiPuzzle["kind"], "mate">,
   { prompt: string; solved: string; wrong: string; wrongHint: string }
 > = {
-  mate: {
-    prompt: "한 수로 외통을 만드세요.",
-    solved: "외통!",
-    wrong: "외통이 아니에요.",
-    wrongHint: "장군을 부르고, 궁이 피할 곳을 모두 막아야 해요.",
-  },
   fork: {
     prompt: "한 수로 두 곳을 함께 노리세요.",
     solved: "양수겸장!",
-    wrong: "두 곳을 노리는 수가 아니에요.",
+    wrong: FORK_WRONG,
     wrongHint: "큰 기물 둘(또는 궁과 큰 기물)을 한 번에 노리는 자리를 찾아요.",
   },
   trade: {
     prompt: "이득인 잡기를 고르세요.",
     solved: "이득!",
     wrong: "그 수로는 바로 얻는 이득이 없어요.",
-    wrongHint:
-      "상대가 다시 잡는지, 처음부터 노려지던 내 다른 기물을 그사이 잃지 않는지 따져 봐요.",
+    wrongHint: TRADE_HINT,
   },
   cannon: {
     prompt: "포 길을 열어 큰 기물을 노리세요.",
@@ -90,8 +85,7 @@ const TEXT: Record<
     prompt: "노림을 받는 기물을 지키세요.",
     solved: "잘 지켰어요!",
     wrong: "그 수로는 기물을 잃어요.",
-    wrongHint:
-      "상대가 무엇을 노리는지 먼저 찾아요. 안전한 곳으로 비키거나, 잡히면 다시 잡을 수 있게 지켜요.",
+    wrongHint: DEFEND_HINT,
   },
   palace: {
     prompt: "궁성 대각선을 타고 공격하세요.",
@@ -104,8 +98,7 @@ const TEXT: Record<
     prompt: "묶인 기물을 노리세요.",
     solved: "묶었어요!",
     wrong: "그 수로는 바로 얻는 게 없어요.",
-    wrongHint:
-      "내 차와 한의 궁 사이를 막고 있어 비키면 궁이 잡히는 기물을 찾아요. 그 기물을 노리면 도망가지 못해요.",
+    wrongHint: PIN_HINT,
   },
   discover: {
     prompt: "비켜 부르는 장군으로 기물을 얻으세요.",
@@ -146,13 +139,6 @@ const TEXT: Record<
   },
 };
 
-/** 두 수 외통에서 첫 수가 외통 모양부터 아닐 때의 글(점수로 뒤지는 묶음) */
-const BEHIND_WRONG = {
-  wrong: "그 수로는 두 수 만에 외통할 수 없어요.",
-  wrongHint:
-    "한이 어떻게 받아도 다음 수에 외통이 되는 첫 수를 먼저 찾아요. 그다음 한의 궁이 빅장을 부를 수 있는지 봐요.",
-};
-
 /** 끝내기 연습에서 외통하는 길은 지켰지만 같은 판 세 번·200수로 판이 점수로 끝나는 수의 글 */
 const ENDGAME_ENDED = {
   wrong: "그 수로는 판이 점수로 끝나요.",
@@ -179,9 +165,6 @@ function wrongReason(
     ? materialWrong(puzzle, state.board, move)
     : null;
 }
-
-/** 수 세기 낱말 */
-const COUNT: Record<number, string> = { 1: "한", 2: "두", 3: "세" };
 
 /** 장기 문제 하나. 초가 둘 차례다 */
 export function JanggiPuzzleScreen({
@@ -271,8 +254,18 @@ function JanggiPuzzleRun({
   });
   const { state, status, shown } = run;
   const text =
-    puzzle.kind === "mate" && puzzle.behind && run.step === 0
-      ? { ...TEXT.mate, ...BEHIND_WRONG }
+    puzzle.kind === "mate"
+      ? {
+          prompt: matePrompt(puzzle.mateIn, run.step),
+          solved: "외통!",
+          // 틀린 수를 둔 뒤의 판(`state`)으로 글을 고른다. 다른 때는 보이지 않는다
+          ...mateWrong(
+            puzzle.mateIn,
+            run.step,
+            state.board,
+            puzzle.behind === true,
+          ),
+        }
       : TEXT[puzzle.kind];
   const nextId = set.puzzles[index + 1]?.id ?? null;
   const answer = parseMove(puzzle.solution);
@@ -295,15 +288,9 @@ function JanggiPuzzleRun({
         ? run.step === 0
           ? text.prompt
           : "방법대로 이어 두세요."
-        : puzzle.kind !== "mate" || puzzle.mateIn === 1
-          ? puzzle.kind === "facing" && inCheck(state.board, "c")
-            ? `장군을 받았어요. ${text.prompt}`
-            : text.prompt
-          : run.step === 0
-            ? `${COUNT[puzzle.mateIn]} 수 만에 외통: 첫 수를 두세요.`
-            : run.step < puzzle.mateIn - 1
-              ? `외통까지 ${COUNT[puzzle.mateIn - run.step]} 수 남았어요.`
-              : "이제 외통을 만드세요.";
+        : puzzle.kind === "facing" && inCheck(state.board, "c")
+          ? `장군을 받았어요. ${text.prompt}`
+          : text.prompt;
 
   return (
     <PuzzleScreen
