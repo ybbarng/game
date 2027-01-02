@@ -21,7 +21,7 @@ import { useJanggiStudyProgress } from "@/study/progress";
 import { facingWrong, mateBehindWrong } from "../bikjang";
 import { useEndgameReady } from "../endgame-load";
 import { matePrompt, mateWrong } from "../mate-words";
-import { DEFEND_HINT, FORK_WRONG } from "../puzzle-words";
+import { DEFEND_HINT, FORK_WRONG, PIN_HINT, TRADE_HINT } from "../puzzle-words";
 import {
   JANGGI_PUZZLE_SETS,
   type JanggiPuzzle,
@@ -58,8 +58,7 @@ const TEXT: Record<
     prompt: "이득인 잡기를 고르세요.",
     solved: "이득!",
     wrong: "그 수로는 바로 얻는 이득이 없어요.",
-    wrongHint:
-      "상대가 다시 잡는지, 처음부터 노려지던 내 다른 기물을 그사이 잃지 않는지 따져 봐요.",
+    wrongHint: TRADE_HINT,
   },
   cannon: {
     prompt: "포 길을 열어 큰 기물을 노리세요.",
@@ -99,8 +98,7 @@ const TEXT: Record<
     prompt: "묶인 기물을 노리세요.",
     solved: "묶었어요!",
     wrong: "그 수로는 바로 얻는 게 없어요.",
-    wrongHint:
-      "내 차와 한의 궁 사이를 막고 있어 비키면 궁이 잡히는 기물을 찾아요. 그 기물을 노리면 도망가지 못해요.",
+    wrongHint: PIN_HINT,
   },
   discover: {
     prompt: "비켜 부르는 장군으로 기물을 얻으세요.",

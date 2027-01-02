@@ -2312,7 +2312,7 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     id: "trade",
     title: "잡을까 말까",
     summary:
-      "잡을 수 있다고 다 잡지 않아요. 다시 잡혀도 이득인지, 잡는 사이 다른 기물을 잃지 않는지 따져 골라요.\n기물 점수는 차 13·포 7·마 5·상 3·사 3·졸(병) 2점이에요.",
+      "잡을 수 있다고 다 잡지 않아요. 다시 잡히거나 그사이 다른 기물을 잃어도 이득인지 따져 골라요.\n기물 점수는 차 13·포 7·마 5·상 3·사 3·졸(병) 2점이에요.",
     puzzles: TRADES.map(({ no, ...p }, i) => ({
       id: `trade-${no ?? i + 1}`,
       kind: "trade",

@@ -1,4 +1,4 @@
-/** 잡힐 기물 지키기의 도움말과 양수겸장의 틀린 수 글이 모든 문제에서 참인지 */
+/** 잡힐 기물 지키기·잡을까 말까·묶인 기물의 도움말과 양수겸장의 틀린 수 글이 모든 문제에서 참인지 */
 import {
   applyMove,
   type Board,
@@ -7,10 +7,11 @@ import {
   PIECE_VALUE,
   pointName,
   pseudoTargets,
+  xyOf,
 } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
-import { DEFEND_HINT, FORK_WRONG } from "./puzzle-words";
+import { DEFEND_HINT, FORK_WRONG, PIN_HINT, TRADE_HINT } from "./puzzle-words";
 import { JANGGI_PUZZLE_SETS } from "./puzzles";
 import { hangingPieces, parseMove, puzzleState } from "./study";
 
@@ -73,6 +74,100 @@ describe("잡힐 기물 지키기", () => {
       // 멱을 막는 수와, 포의 다리를 치우는 수
       cut: ["defend-9", "defend-10"],
     });
+  });
+});
+
+const valueAt = (board: Board, at: number) => {
+  const cell = board[at];
+  return cell ? PIECE_VALUE[cell[1] as Kind] : 0;
+};
+
+describe("잡을까 말까", () => {
+  it("정답도 다시 잡히거나 노려지던 다른 기물을 내주지만, 주고받은 점수는 어느 답에도 내가 더 얻는다", () => {
+    expect(TRADE_HINT).toBe(
+      "잡은 뒤 상대가 무엇을 잡아 갈지 봐요. 방금 옮긴 내 기물일 수도, 처음부터 노려지던 다른 기물일 수도 있어요. 주고받은 점수를 견줘 내가 더 얻는 수를 찾아요.",
+    );
+    expect(setOf("trade").summary).toContain(
+      "다시 잡히거나 그사이 다른 기물을 잃어도 이득인지 따져 골라요.",
+    );
+    const back: string[] = [];
+    const other: string[] = [];
+    for (const p of setOf("trade").puzzles) {
+      const board = puzzleState(p).board;
+      const move = parseMove(p.solution);
+      const after = applyMove(board, move);
+      const aimed = new Set(legalMoves(board, "h").map((m) => m.to));
+      for (const reply of legalMoves(after, "h")) {
+        if (!after[reply.to]?.startsWith("c")) continue;
+        // 잡혀도 되잡을 수 있으면 잡으러 온 기물의 점수를 돌려받는다
+        const taken = applyMove(after, reply);
+        const again = legalMoves(taken, "c").some((m) => m.to === reply.to)
+          ? valueAt(taken, reply.to)
+          : 0;
+        const net = valueAt(board, move.to) - valueAt(after, reply.to) + again;
+        expect(net, `${p.id} ${pointName(reply.to)}`).toBeGreaterThan(0);
+        if (reply.to === move.to) back.push(p.id);
+        else {
+          expect(aimed.has(reply.to), `${p.id} 처음부터 노려짐`).toBe(true);
+          other.push(p.id);
+        }
+      }
+    }
+    expect([...new Set(back)]).toEqual(["trade-30", "trade-25", "trade-29"]);
+    expect([...new Set(other)]).toEqual([
+      "trade-24",
+      "trade-30",
+      "trade-27",
+      "trade-28",
+    ]);
+  });
+});
+
+describe("묶인 기물", () => {
+  /** 이 차와 한의 궁이 한 줄이고 사이에 기물이 하나뿐이면 그 기물의 자리 */
+  const between = (board: Board, rook: number): number | null => {
+    const king = board.indexOf("hK");
+    const [rx, ry] = xyOf(rook);
+    const [kx, ky] = xyOf(king);
+    if (rx !== kx && ry !== ky) return null;
+    const inside = board.flatMap((cell, at) => {
+      const [x, y] = xyOf(at);
+      return cell !== "" &&
+        at !== rook &&
+        at !== king &&
+        x >= Math.min(rx, kx) &&
+        x <= Math.max(rx, kx) &&
+        y >= Math.min(ry, ky) &&
+        y <= Math.max(ry, ky)
+        ? [at]
+        : [];
+    });
+    return inside.length === 1 ? (inside[0] as number) : null;
+  };
+
+  it("두기 전에는 묶인 기물이 없고, 정답으로 옮긴 차가 한의 기물 하나를 묶으며 노린다", () => {
+    expect(PIN_HINT).toBe(
+      "차와 한의 궁 사이에 한의 기물 하나만 놓이게 차를 옮겨요. 그 기물은 비키면 궁이 잡혀 도망가지 못해요.",
+    );
+    const { puzzles } = setOf("pin");
+    expect(puzzles.length).toBeGreaterThan(0);
+    for (const p of puzzles) {
+      const board = puzzleState(p).board;
+      const move = parseMove(p.solution);
+      for (const [at, cell] of board.entries()) {
+        const wall = cell === "cR" ? between(board, at) : null;
+        expect(wall !== null && board[wall]?.startsWith("h"), p.id).toBe(false);
+      }
+      const after = applyMove(board, move);
+      const pinned = between(after, move.to);
+      if (pinned === null) throw new Error(`${p.id}: 묶은 기물이 없다`);
+      expect(after[pinned]?.startsWith("h"), p.id).toBe(true);
+      expect(pseudoTargets(after, move.to), p.id).toContain(pinned);
+      expect(
+        legalMoves(after, "h").filter((m) => m.from === pinned),
+        p.id,
+      ).toEqual([]);
+    }
   });
 });
 
