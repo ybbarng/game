@@ -1,5 +1,11 @@
 import { coreDrawn, goStep, no3d } from "./cube";
-import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  SAVE_SCREENSHOTS,
+  test,
+} from "./test";
 
 /**
  * 큐브의 기초(`/cube/basics`, docs/47 16-27): 맨 위 분해한 큐브의 속(3D, 못 그리면 SVG), 기초 단원 셋(이름과 ✓),
@@ -339,6 +345,9 @@ test(
     await page.emulateMedia({ reducedMotion: "reduce" });
     // 2×2는 주소로 열고, 나머지는 탭을 눌러 바꾼다. 장면 하나에 모델만 바꿔 끼우므로 앞 크기의 것이 남지 않는지도 함께 본다
     await page.goto("/cube/basics?n=2");
+    const picture = (canvas: Locator) =>
+      canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+    let first = "";
     // 멈춘 각(core-spin.ts REST_YAW_DEG)과 재질 수(검은 플라스틱 + 쇠 + 스티커 면 색, core-model-sizes.ts)
     for (const [n, deg, calls] of [
       ["2", 150, "5"],
@@ -356,6 +365,37 @@ test(
         .toBeCloseTo((deg * Math.PI) / 180, 2);
       await expect(canvas).toHaveAttribute("data-core-calls", calls);
       await shot(page, `basics-3d-${n}`, info.project.name);
+      if (n === "2") first = await picture(canvas);
     }
+    // 처음 크기로 돌아오면 처음과 똑같은 그림이다
+    await page.locator('[data-basics-size="2"]').click();
+    const canvas = page.locator(
+      '[data-basics-model="2"] [data-core-cube="live"]',
+    );
+    await coreDrawn(canvas);
+    expect((await picture(canvas)) === first, "처음 그림과 같음").toBe(true);
   },
 );
+
+test("큐브의 기초 3D: 3D를 못 그리면 그림으로 보이고, 다른 크기를 고르면 3D를 다시 그려 본다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await no3d(page);
+  await page.goto("/cube/basics?n=2");
+  await expect(page.locator('[data-cube-exploded="2"]')).toBeVisible();
+
+  await page.evaluate(() => {
+    (window as { __cubeNo3d?: boolean }).__cubeNo3d = false;
+  });
+  await page.locator('[data-basics-size="4"]').click();
+  const canvas = page.locator('[data-core-cube="live"]');
+  await coreDrawn(canvas);
+  await expect(canvas).toHaveAttribute("data-core-size", "4");
+  await expect(page.locator("[data-cube-exploded]")).toHaveCount(0);
+
+  // 그리다가 문맥을 잃어도 그 크기의 그림으로 바뀐다
+  await canvas.dispatchEvent("webglcontextlost");
+  await expect(page.locator('[data-cube-exploded="4"]')).toBeVisible();
+  await expect(canvas).toHaveCount(0);
+});

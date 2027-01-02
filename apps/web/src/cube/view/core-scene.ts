@@ -206,12 +206,9 @@ export class CoreScene {
     const model = buildSizedCoreModel(n);
     // 크기마다 그림 범위가 달라 3×3과 같은 크기로 맞추고, 제 가운데를 축으로 돌게 한다(3×3은 그대로)
     const fit = new THREE.Group();
-    this.group.scale.setScalar(1);
-    if (n !== 3) {
-      const s = modelBounds(model);
-      fit.position.copy(s.center).negate();
-      this.group.scale.setScalar(FIT_RADIUS / s.radius);
-    }
+    const bounds = n === 3 ? null : modelBounds(model);
+    if (bounds) fit.position.copy(bounds.center).negate();
+    this.group.scale.setScalar(bounds ? FIT_RADIUS / bounds.radius : 1);
     this.group.add(fit);
     fit.add(new THREE.Mesh(model.body, this.materials.body));
     if (model.metal) fit.add(new THREE.Mesh(model.metal, this.materials.metal));
