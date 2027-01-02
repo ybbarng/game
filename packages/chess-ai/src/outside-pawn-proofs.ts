@@ -6,4 +6,4 @@
 import data from "./outside-pawn-proofs.json";
 import type { PawnProofRecord } from "./queen-ending";
 
-export const OUTSIDE_PAWN_PROOFS: readonly PawnProofRecord[] = data;
+export const OUTSIDE_PAWN_PROOFS: readonly PawnProofRecord[] = data.records;
