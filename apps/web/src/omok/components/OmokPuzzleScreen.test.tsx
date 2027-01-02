@@ -51,6 +51,26 @@ describe("오목 문제 화면", () => {
     screen.getByText(/^넷으로 몰아 이기는 길을 찾아요\./);
   });
 
+  it("먼저 이기기와 물음이 같지만 막아야 하는 판을 틀리면, 이기는 길이 없다고 하고 막을 곳을 알린다", () => {
+    const stop = OMOK_PUZZLE_SETS.find((s) => s.id === "good")?.puzzles.find(
+      (p) => p.kind === "pick" && p.reason === "stop",
+    );
+    if (!stop) throw new Error("문제가 없다");
+    render(
+      <OmokPuzzleScreen
+        puzzleId={stop.id}
+        onExit={() => {}}
+        onOpen={() => {}}
+      />,
+    );
+    screen.getByText(
+      "백에게 열린 셋이 있어요. 이길 수 있으면 가장 빨리 이기는 수를, 없으면 막는 수를 두세요.",
+    );
+    placeAtCorner();
+    screen.getByText("그 수로는 이기지도, 백의 열린 셋을 막지도 못해요.");
+    screen.getByText(/^이 판에는 흑이 넷으로 몰아 이기는 길이 없어요\./);
+  });
+
   it("돌을 두면 장기·체스 기물 소리가 아니라 돌 소리를 낸다", () => {
     const first = OMOK_PUZZLE_SETS[0]?.puzzles[0];
     if (!first) throw new Error("문제가 없다");
