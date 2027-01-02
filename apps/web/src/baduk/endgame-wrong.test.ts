@@ -1,9 +1,20 @@
-// 끝내기 문제에서 표시된 곳 밖에 두었을 때의 안내. 둘째 수에서는 그 수가 정답보다 나쁜지 확정하지 않았으므로
-// 점수나 선수·후수를 말하면 거짓이 될 수 있다
-import { type Action, type BadukState, step } from "@game/baduk-engine";
+// 끝내기 문제에서 틀린 수를 두었을 때의 안내.
+// - 표시된 곳 밖: 둘째 수에서는 그 수가 정답보다 나쁜지 확정하지 않았으므로 점수나 선수·후수를 말하면 거짓이 될 수 있다
+// - 표시된 곳 안: 「백이 선수로 두고 남은 곳까지 가져가요」 같은 공통 안내가 틀린 수마다 참인지 판으로 본다
+import {
+  type Action,
+  type BadukState,
+  type Board,
+  type Stone,
+  step,
+  tryPlace,
+} from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 
+import { settleMoves } from "./endgame-proof-suite";
+import type { Endgame } from "./endgame-settle-suite";
 import { endgameWrong } from "./endgame-wrong";
+import { newAtari } from "./new-atari";
 import { BADUK_PUZZLE_SETS } from "./puzzles";
 import {
   defenseFor,
@@ -137,5 +148,102 @@ describe("표시된 곳 밖에 둔 끝내기의 안내", () => {
     }
     // 선수·역끝내기는 한 곳, 양선수는 두 곳이 남는다
     expect([...left].sort()).toEqual([1, 2]);
+  });
+});
+
+/** 그 편이 둘 때 가장 좋은 수(쉬기는 null)와, 그다음으로 좋은 수보다 몇 점 나은지. 확정하지 못하면 오류 */
+function bestFor(p: Endgame, board: Board, who: Stone) {
+  const marked = spotsOf(p).flat();
+  // 표시된 곳에 두어 단수가 되는 돌의 자리와 활로까지 본다
+  const near = marked.flatMap((move) =>
+    ([1, 2] as const).flatMap((mover) => {
+      if (board[move] !== 0) return [];
+      const { at, replies } = newAtari(board, move, mover);
+      return [...at, ...replies];
+    }),
+  );
+  const { rows } = settleMoves(
+    board,
+    [...new Set([...marked, ...near])],
+    who,
+    100_000,
+  );
+  if (rows.some((r) => !r.proven)) throw new Error(`${p.id}: 모르는 수`);
+  const mine = rows.map((r) => ({
+    at: r.at,
+    score: who === 1 ? r.low : -r.low,
+  }));
+  const top = Math.max(...mine.map((r) => r.score));
+  return {
+    moves: mine.flatMap((r) => (r.score === top ? [r.at] : [])),
+    ahead: top - Math.max(...mine.map((r) => r.score).filter((s) => s < top)),
+  };
+}
+
+describe("표시된 곳 안에 둔 틀린 수의 공통 안내가 판에서 참이다", () => {
+  const put = (board: Board, at: number, who: Stone) => {
+    const placed = tryPlace(board, at, who);
+    if (!placed.ok) throw new Error("둘 수 없는 수");
+    return placed.board;
+  };
+  /** 선수·역끝내기·양선수의 틀린 첫 수마다: 흑이 둔 판과, 백이 노리는 정답 곳의 수, 아직 남은 곳 */
+  const misses = (mode: Endgame["mode"]) =>
+    ENDGAMES.filter((p) => p.mode === mode).flatMap((p) => {
+      const first = puzzleState(p);
+      const spots = spotsOf(p);
+      const key = spots.find((s) => s.includes(solutionOf(p))) as number[];
+      return spots.flat().flatMap((at) => {
+        if (judgeMove(p, first, at, 0) !== "wrong") return [];
+        const board = put(first.board, at, 1);
+        const white = bestFor(p, board, 2).moves.find(
+          (m) => m !== null && key.includes(m),
+        );
+        const rest = spots.filter((s) => s !== key && !s.includes(at)).flat();
+        return [{ p, board, white, rest }];
+      });
+    });
+
+  it("선수 끝내기: 틀린 수 뒤에는 백이 남은 곳(흑의 선수 자리)에 두는 것이 가장 좋다", () => {
+    const rows = misses("sente");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const { p, white } of rows) expect(white, p.id).toBeDefined();
+  });
+
+  it.each(["reverse", "double"] as const)(
+    "%s: 틀린 수 뒤에는 백이 정답 곳에 선수로 두고, 흑이 받으면 남은 곳에도 백이 둔다",
+    (mode) => {
+      const rows = misses(mode);
+      expect(rows.length).toBeGreaterThan(0);
+      for (const { p, board, white, rest } of rows) {
+        const sente = put(board, white as number, 2);
+        const answer = bestFor(p, sente, 1);
+        // 선수: 흑이 받는 자리 하나가 다른 모든 수보다 2점 이상 낫고, 그 자리는 남은 곳이 아니다
+        expect(answer.moves, p.id).toHaveLength(1);
+        expect(answer.ahead, p.id).toBeGreaterThanOrEqual(2);
+        const [reply] = answer.moves;
+        expect(rest, p.id).not.toContain(reply);
+        const after = bestFor(p, put(sente, reply as number, 1), 2).moves;
+        expect(
+          after.every((m) => m !== null && rest.includes(m)),
+          p.id,
+        ).toBe(true);
+      }
+    },
+  );
+
+  it("둘째 수를 남은 곳에 두면 어디든 맞아, 첫 수를 두고 하는 안내가 둘째 수에 나오지 않는다", () => {
+    let seen = 0;
+    for (const p of ENDGAMES) {
+      const first = puzzleState(p);
+      if (judgeMove(p, first, solutionOf(p), 0) !== "next") continue;
+      const mine = played(first, 0, { type: "place", at: solutionOf(p) });
+      const now = played(mine, 1, defenseFor(p, mine, 0));
+      for (const at of spotsOf(p).flat()) {
+        if (now.board[at] !== 0) continue;
+        expect(judgeMove(p, now, at, 1), p.id).toBe("solved");
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 });

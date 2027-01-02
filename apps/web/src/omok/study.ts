@@ -266,7 +266,7 @@ function describe(
   if (block !== undefined && blockable.length === 0)
     return `${name}: 넷을 만들어요. 백이 막을 ${topic(pointName(block))} 백에게 3·3 금지라 막을 수 없어요.`;
   if (threats.length >= 2)
-    return `${name}: 다섯 자리가 ${threats.map(pointName).join("·")} 두 곳이 되어 한 번에 다 막을 수 없어요.`;
+    return `${name}: 다섯이 되는 자리가 ${threats.map(pointName).join("·")} 두 곳 생겨 한 번에 다 막을 수 없어요.`;
   return `${name}: 넷을 만들어요. 백은 ${block === undefined ? "막을 곳을" : obj(pointName(block))} 막을 수밖에 없어요.`;
 }
 
@@ -363,7 +363,7 @@ function describeThreatMove(
   if (theirs.includes(move))
     return `${name}: 백의 넷을 막아요. 앞서 만든 셋은 그대로 살아 있어요.${whiteText}`;
   if (threats.length >= 2)
-    return `${name}: 다섯 자리가 ${threats.map(pointName).join("·")} 두 곳이 되어 한 번에 다 막을 수 없어요.`;
+    return `${name}: 다섯이 되는 자리가 ${threats.map(pointName).join("·")} 두 곳 생겨 한 번에 다 막을 수 없어요.`;
   if (threats.length === 1) {
     const three = winPointsOf(
       placed(after, threats[0] as number, 2),
@@ -633,7 +633,7 @@ function describeForbiddenMove(
     reply !== undefined &&
     fivePoints(placed(after, reply, foe), foe, variant).length > 0;
   if (fives.length >= 2)
-    return `${name}: ${lead}다섯 자리가 ${fives.map(pointName).join("·")} 두 곳이 되어 한 번에 다 막을 수 없어요.`;
+    return `${name}: ${lead}다섯이 되는 자리가 ${fives.map(pointName).join("·")} 두 곳 생겨 한 번에 다 막을 수 없어요.`;
   if (fives.length === 1) {
     const five = fives[0] as number;
     if (kills.length > 0)
