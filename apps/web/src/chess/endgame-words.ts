@@ -56,7 +56,7 @@ export function missText(
   if (miss === "lost" && piece === "RR")
     return {
       status: `흑 킹이 ${obj(word)} 잡을 수 있어요.`,
-      hint: "흑 킹 바로 옆에는 내 킹이나 다른 룩이 지킬 때만 룩을 둬요.",
+      hint: "흑 킹 바로 옆의 룩은 내 킹이나 다른 룩이 지켜야 안전해요.",
     };
   if (miss === "lost")
     return {

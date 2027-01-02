@@ -60,7 +60,7 @@ describe("룩 둘 연습", () => {
   it("흑 킹 바로 옆 룩은 내 킹이나 다른 룩이 지킬 때만 안전하고, 잃어도 룩 하나가 남는다", () => {
     expect(text("RR", "lost")).toEqual({
       status: "흑 킹이 룩을 잡을 수 있어요.",
-      hint: "흑 킹 바로 옆에는 내 킹이나 다른 룩이 지킬 때만 룩을 둬요.",
+      hint: "흑 킹 바로 옆의 룩은 내 킹이나 다른 룩이 지켜야 안전해요.",
     });
     const count = { lost: 0, byKing: 0, byRook: 0 };
     for (const board of rookBoards())
@@ -91,7 +91,7 @@ describe("스테일메이트", () => {
     for (const { piece } of ENDGAME_SETS)
       expect(text(piece, "stalemate"), piece).toEqual({
         status: "스테일메이트예요. 비겼어요.",
-        hint: "흑이 체크가 아닌데 둘 수 있는 수가 하나도 없으면 비겨요. 두기 전에 흑이 둘 수 있는 수가 하나라도 남는지 세어 봐요.",
+        hint: "흑이 체크가 아닌데 둘 수 있는 수가 하나도 없으면 비겨요. 체크가 아닌 수를 두기 전에는, 흑이 둘 수 있는 수가 하나라도 남는지 찾아봐요.",
       });
   });
 });

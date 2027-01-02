@@ -23,10 +23,10 @@ const mates = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
 
 const LAST = {
   status: "메이트가 아니에요.",
-  hint: "체크를 걸되, 흑이 킹을 피하거나 사이를 막거나 체크한 기물을 잡을 수 없어야 해요.",
+  hint: "체크하면서, 흑이 킹을 피할 수도, 사이를 막을 수도, 체크한 기물을 잡을 수도 없는 수를 찾아요.",
 };
 const NEXT =
-  "흑이 무엇을 두어도 다음 수에 메이트가 되는 수를 찾아요. 체크하는 수와 체크하지 않는 수를 모두 봐요.";
+  "수를 두기 전에 흑이 둘 수 있는 답을 하나씩 떠올려요. 어느 답에도 다음 수에 메이트할 수 있어야 해요. 체크하는 수와 체크하지 않는 수를 모두 봐요.";
 
 /** 몇 수 문제의 몇째 수인지마다 안내, 스테일메이트가 아닌 틀린 수의 글 */
 const TEXT: Record<
@@ -46,7 +46,7 @@ const TEXT: Record<
     prompt: "세 수 만에 메이트: 첫 수를 두세요.",
     wrong: {
       status: "그 수로는 세 수 안에 메이트할 수 없어요.",
-      hint: "흑이 무엇을 두어도 그다음 두 수 안에 메이트가 되는 수를 찾아요. 체크하는 수와 체크하지 않는 수를 모두 봐요.",
+      hint: "수를 두기 전에 흑이 둘 수 있는 답을 하나씩 떠올려요. 어느 답에도 그다음 두 수 안에 메이트할 수 있어야 해요. 체크하는 수와 체크하지 않는 수를 모두 봐요.",
     },
   },
   "3-2": {
@@ -103,6 +103,9 @@ function look(mateIn: number): Record<string, Count> {
       }
       right++;
       c[check ? "check" : "quiet"]++;
+      // 스테일메이트 도움말: 체크가 아닌 맞는 수 뒤에는 흑이 둘 수 있는 수가 남는다
+      if (!check && replies.length === 0)
+        bad.push(`${p.id} ${key} ${moveToSan(state.position, move)}`);
       if (verdict === "next")
         for (const reply of replies)
           walk(p, { ...state, position: applyMove(after, reply) }, at + 1);
@@ -110,7 +113,7 @@ function look(mateIn: number): Record<string, Count> {
       else if (!check || replies.length > 0)
         bad.push(`${p.id} ${key} ${moveToSan(state.position, move)}`);
     }
-    // 「흑이 무엇을 두어도 …」: 맞는 수 뒤에는 흑의 어느 답에도 맞는 수가 있다
+    // 「어느 답에도 …」: 맞는 수 뒤에는 흑의 어느 답에도 맞는 수가 있다
     if (right === 0) bad.push(`${p.id} ${key} 맞는 수가 없다`);
   };
   for (const p of mates) if (p.mateIn === mateIn) walk(p, puzzleState(p), 0);
