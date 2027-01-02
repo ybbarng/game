@@ -69,6 +69,18 @@ describe("핀 해설", () => {
       ).toEqual([]);
     }
   });
+
+  it("묶인 기물이 그 자리에서 잡힌다는 말은, 흑이 어떻게 받아도 잡을 수 있을 때만 한다", () => {
+    for (const { id, after, front, text } of pins) {
+      if (!text.includes("묶인 채로 잡혀요")) continue;
+      expect(
+        legalMoves(after)
+          .filter((m) => !takenAt(after, m, front))
+          .map((m) => moveToSan(after, m)),
+        id,
+      ).toEqual([]);
+    }
+  });
 });
 
 describe("스큐어 해설", () => {
