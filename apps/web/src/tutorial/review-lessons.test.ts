@@ -19,15 +19,15 @@ import {
 } from "./option-shortcuts";
 import AGAIN_RECORD from "./review-again.json";
 import {
-  reviewAgainSourceCount,
   reviewAgainSourceHash,
+  reviewAgainSources,
 } from "./review-again-hash-suite";
+import { gradeIndex } from "./review-grade";
 import {
   BID_AGAIN,
   bestOf,
   chosenOf,
   gapOf,
-  gradeIndex,
   pairGap,
   pairOf,
   REVIEW_LESSON_ID,
@@ -410,7 +410,19 @@ describe("글", () => {
   });
 
   it("다시 추측한 기록은 지금 소스 지문으로 만든 것이다(다르면 review-again.strength.ts를 UPDATE=1로 다시 돌린다)", () => {
-    expect(reviewAgainSourceCount()).toBeGreaterThan(30);
+    // 폴더째 넣은 엔진·컴퓨터 말고, 하나씩 적은 파일
+    expect(reviewAgainSources()).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/core\/src\/rng\.ts$/),
+        "../game/shown-money.ts",
+        "../game/verdict-steps.ts",
+        "../review/mean.ts",
+        "./mighty-record.ts",
+        "./review-again-suite.ts",
+        "./review-grade.ts",
+      ]),
+    );
+    expect(reviewAgainSources().length).toBeGreaterThan(30);
     expect(AGAIN_RECORD.source).toBe(reviewAgainSourceHash());
   });
 

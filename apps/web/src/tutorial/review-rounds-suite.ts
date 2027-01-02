@@ -14,10 +14,10 @@ import {
 
 import { explainMighty } from "@/game/mighty-commentary";
 import { shownMoney } from "@/game/shown-money";
-import { MIGHTY_VERDICT_STEPS } from "@/game/verdict-steps";
-import { mean } from "@/review/commentary";
+import { mean } from "@/review/mean";
 
 import { goalOf, ME, playAction, RECORD_RULES } from "./mighty-record";
+import { lossIn } from "./review-grade";
 import { whenOf } from "./review-lessons";
 import { REVIEW_ROUNDS, type ReviewRound } from "./review-record-suite";
 import {
@@ -131,11 +131,6 @@ export const valuesOf = (move: ReviewMove): Record<string, number> =>
 export const choseOf = (move: ReviewMove): string =>
   move.kind === "bid" ? move.chose : (Object.keys(move.values)[0] as string);
 
-export const lossIn = (
-  values: ReadonlyMap<string, number>,
-  key: string,
-): number => Math.max(...values.values()) - (values.get(key) as number);
-
 /** 해설이 돈을 셈한 내 걸음마다 가장 좋은 것과의 차이. 고를 것이 하나뿐이거나 돈을 셈하지 않는 걸음은 뺀다 */
 export const myLosses = (played: Played): number[] =>
   played.steps.flatMap(({ state, seat, action }, i) => {
@@ -157,9 +152,6 @@ export const myLosses = (played: Played): number[] =>
 /* ---------- 단원의 장면 ---------- */
 
 export const GRADE_ORDER = ["good", "fine", "slip", "bad"] as const;
-/** 반올림하지 않은 차이로 매긴 평가의 차례 */
-export const realGrade = (loss: number) =>
-  MIGHTY_VERDICT_STEPS.filter((edge) => loss >= shownMoney(edge)).length;
 
 type Named<T> = [string, T];
 type OneMove = { round: number; move: ReviewMove };

@@ -21,12 +21,6 @@ export function verdictOf(
   return "bad";
 }
 
-export function mean(values: readonly number[]): number {
-  return values.length === 0
-    ? 0
-    : values.reduce((a, b) => a + b, 0) / values.length;
-}
-
 /**
  * 해설이 가장 좋은 수를 말하는 글. 해설(마이티는 「수」, 하트는 「카드」)과 상황판을 견주는 시험이 함께 쓴다
  * (글을 바꾸면 시험이 그 글을 못 찾아 아무것도 견주지 않고 지나가지 않게, docs/standing-rules.md 4절)

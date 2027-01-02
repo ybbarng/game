@@ -16,11 +16,10 @@ import {
 } from "@game/mighty-engine";
 
 import { shownMoney } from "@/game/shown-money";
-import { mean } from "@/review/commentary";
+import { mean } from "@/review/mean";
 
 import { ME, RECORD_RULES } from "./mighty-record";
-import { gradeIndex } from "./review-lessons";
-import { lossIn, realGrade } from "./review-rounds-suite";
+import { gradeIndex, lossIn } from "./review-grade";
 
 const SEEDS = { from: 1001, count: 1800 };
 /** 한 평가에서 뽑는 걸음 수와, 걸음마다 다시 추측하는 횟수 */
@@ -85,7 +84,7 @@ function moveAt(
   const gap = best - Math.round(means.get(chose) as number);
   const loss = lossIn(means, chose);
   const clear =
-    gradeIndex(gap) === realGrade(loss) &&
+    gradeIndex(gap) === gradeIndex(loss) &&
     (gap === 0 ? loss <= 0.5 : rounded.filter((v) => v === best).length === 1);
   return clear ? { state, index, kind, chose, means, gap } : null;
 }
@@ -190,7 +189,7 @@ export function measureReviewAgain(say: (row: AgainRow) => void): AgainRow[] {
     const row = {
       band,
       moves: picked.length,
-      same: losses.filter((l) => realGrade(l.loss) === l.grade).length,
+      same: losses.filter((l) => gradeIndex(l.loss) === l.grade).length,
       better: losses.filter((l) => l.loss > 0).length,
     };
     say(row);

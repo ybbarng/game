@@ -7,25 +7,18 @@ import { describe, expect, it } from "vitest";
 import { shownMoney } from "@/game/shown-money";
 import { LESSONS } from "./lessons";
 import { goalOf, ME } from "./mighty-record";
-import {
-  bestOf,
-  chosenOf,
-  gapOf,
-  gradeIndex,
-  REVIEW_LESSON_ID,
-} from "./review-lessons";
+import { gradeIndex, lossIn } from "./review-grade";
+import { bestOf, chosenOf, gapOf, REVIEW_LESSON_ID } from "./review-lessons";
 import { REVIEW_ROUNDS } from "./review-record-suite";
 import {
   choseOf,
   explained,
   GRADE_ORDER,
   indexOf,
-  lossIn,
   MONEY_ROUNDS,
   MOVES,
   meansOf,
   playedOf,
-  realGrade,
   SINGLES,
   valuesOf,
 } from "./review-rounds-suite";
@@ -45,7 +38,7 @@ describe("해설 값", () => {
         expect(Math.round(real.get(key) as number) + 0, key).toBe(value);
       // 정수로 뺀 차이로 매긴 평가가 반올림 전 평가와 같다
       const grade = gradeIndex(gapOf(move));
-      expect(grade).toBe(realGrade(lossIn(real, choseOf(move))));
+      expect(grade).toBe(gradeIndex(lossIn(real, choseOf(move))));
     },
   );
 
