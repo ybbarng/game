@@ -1157,6 +1157,8 @@ export interface FairSaved {
   keptMoves?: number;
   /** 돌아간 방장에게 전과 다른 행동을 고른 적이 있다(`RemoteMatch.withdrew`) */
   withdrew?: true;
+  /** 개인 시간이 있는 게임: 마지막에 받은 화면이 언제부터의 상태인가(`ArrivalBook.lastSince`). 모르면 없다 */
+  screenSince?: number;
   /** 게임이 끝난 뒤에 거절된 내 행동(`RemoteMatch.refusedAfterEnd`) */
   refusedAfterEnd?: string;
   /** 끊긴 줄 모르는 채로 끝 화면을 받았다(`GuestRoom.endedHere`) */
@@ -1837,6 +1839,7 @@ export class GuestRoom<
     while (from > 0 && (this.claimPlaces[from - 1] as number) >= back.kept)
       from--;
     this.returns.push({ ...back, claims: { from, to } });
+    this.arrivals.forget(back.kept);
   }
 
   /** 방장과 끊겼다(또는 방장이 바뀌었다): 지금까지 받은 발표 뒤에 받지 못한 발표가 낄 수 있다 */
@@ -2957,8 +2960,11 @@ export class GuestRoom<
     const keptMoves = this.match
       ? this.match.keptUpTo(this.fair?.hostSteps.kept ?? null)?.moves
       : this.restoredKeptMoves;
+    const since =
+      this.kit.timing && !this.fair ? this.arrivals.lastSince : null;
     this.fairStore.save({
       ...(keptMoves === undefined ? {} : { keptMoves }),
+      ...(since === null ? {} : { screenSince: since }),
       ...((this.match?.withdrew ?? this.restoredWithdrew)
         ? { withdrew: true as const }
         : {}),
@@ -3145,25 +3151,20 @@ export class GuestRoom<
       // 이미 본 화면이면 처음 닿은 때를 그대로 둔다(`match.seen`과 같은 차례로 적는다).
       const { withdrew } = this.match;
       if (resync && relinked) this.noteReturn(snapshot.view);
-      const fresh = this.match.receive(
-        snapshot,
-        mine,
-        late,
-        resync,
-        step,
-        relinked,
-        oneLink,
-      );
+      this.match.receive(snapshot, mine, late, resync, step, relinked, oneLink);
       if (this.match.withdrew !== withdrew) this.persistFair();
-      if (fresh) this.arrivals.record();
+      this.arrivals.record(this.match.place - 1, relinked);
+      if (this.kit.timing && !this.fair) this.persistFair();
       return;
     }
-    this.arrivals.record();
     if (this.reloaded && !this.fair) {
       // 새로고침하는 사이 컴퓨터가 대신 뒀을 수 있다.
       this.everDisconnected = true;
       this.resumeMoves(mine);
+      const { screenSince } = this.loadSaved() ?? {};
+      if (screenSince !== undefined) this.arrivals.resume(screenSince);
     }
+    this.arrivals.record(0, relinked || this.reloaded !== false);
     this.match = new RemoteMatch<View, ActionT, Event>(
       this.seat,
       snapshot,
