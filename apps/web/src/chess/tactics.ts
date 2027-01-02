@@ -1815,12 +1815,39 @@ export function explainTactic(
       ? `${example} ${then}`
       : `${only ? `${only} ` : ""}${example}${sum}${guard}${last && !win ? alsoText(last) : ""}`,
     ...(retake ? [retake] : []),
+    ...(tactic === "interference" ? kingAwayText(pos, move, line) : []),
     ...(block ? [block] : []),
     ...(others ? [others] : []),
     ...(tactic === "overload" ? otherFirstText(pos, move) : []),
     ...(tactic === "xray" ? guardFirstText(pos, move) : []),
     ...(tactic === "decoy" ? otherLuresText(pos, move, line) : []),
   ];
+}
+
+/**
+ * 사이에 끼우기의 주된 수순에서 지키는 기물을 잃은 흑 기물이 달아나면(interference-9 Nc7), 그 기물이 남아 있을 때 무엇이 잡는지가
+ * 보이지 않는다. 흑 킹이 어디로 피해도 백의 같은 기물이 그 자리에서 잡으면 한 문장으로 말한다
+ */
+function kingAwayText(pos: Position, move: Move, line: MainLine): string[] {
+  const after = applyMove(pos, move);
+  const held = tacticsOf(pos, move).find((s) => s.tactic === "interference")
+    ?.targets[0];
+  if (held === undefined || sanToMove(after, line[0])?.from !== held) return [];
+  const away = legalMoves(after).filter((r) => after.board[r.from] === "bK");
+  const takes = away.map((r) => {
+    const next = applyMove(after, r);
+    return legalMoves(next)
+      .filter((m) => m.to === held)
+      .map((m) => ({ from: m.from, san: moveToSan(next, m) }));
+  });
+  const take = takes[0]?.find((t) =>
+    takes.every((all) => all.some((o) => o.from === t.from && o.san === t.san)),
+  );
+  return take
+    ? [
+        `흑이 킹을 피하면 백 ${subj(named(after.board, take.from))} 흑 ${obj(named(after.board, held))} 잡아요(${take.san}).`,
+      ]
+    : [];
 }
 
 /**
@@ -2336,7 +2363,7 @@ function shapeText(
                 (r) => r.from === shape.targets[0],
               )
             ? "뒤에 킹이 있으면 앞 기물은 그 줄을 벗어날 수 없어요. 줄을 따라 옮겨도 백이 그 칸에서 잡아요."
-            : "뒤에 킹이 있으면 앞 기물은 그 줄 위로만 갈 수 있는데, 갈 칸이 없어 아예 움직일 수 없어요. 묶인 채로 잡혀요.",
+            : "뒤에 킹이 있으면 앞 기물은 그 줄 위로만 갈 수 있는데, 갈 칸이 없어 아예 움직일 수 없어요.",
       ];
     case "skewer":
       return [
