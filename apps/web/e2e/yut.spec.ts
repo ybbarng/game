@@ -1248,9 +1248,7 @@ test(
     await fastForwardUntil(
       page,
       async () => (await tossNow(page)) === "playing",
-      {
-        step: 50,
-      },
+      { step: 50 },
     );
     // 굴러가는 동안은 결과가 나왔어도 던지는 장면에 머물고 말을 고를 수 없다
     expect(await sceneNow(page)).toBe("throw");
@@ -1259,6 +1257,9 @@ test(
     await page.screenshot({ path: info.outputPath("yut-3d-flight.png") });
     await page.clock.fastForward(900);
     await page.screenshot({ path: info.outputPath("yut-3d-land.png") });
+    // 아래에서 그린 장수를 보니 열두 번에 나눠 감는다
+    await almostLanded(page, 12);
+    expect(await plays(), "끝나기 전에 멈춘다").toBe(playsBefore);
     // 내 윷이 다 멈출 때까지. 차례가 넘어가면 컴퓨터가 곧(약 70ms) 이어 던지므로 그보다 짧게 감는다
     await fastForwardUntil(page, async () => (await plays()) > playsBefore, {
       step: 50,
@@ -1331,11 +1332,28 @@ test(
     if (await throwButton(page).isVisible()) return;
     await page.clock.fastForward(450);
     await page.screenshot({ path: info.outputPath("yut-3d-other.png") });
+    await almostLanded(page, 1);
+    expect(await tossNow(page), "끝나기 전에는 구른다").toBe("playing");
     await fastForwardUntil(page, async () => (await tossNow(page)) === "done", {
-      step: 200,
+      step: 50,
     });
   },
 );
+
+/**
+ * 지금 구르는 윷이 다 멈추기 20ms 앞까지 시계를 `steps`번에 나눠 감는다. 감을 때마다 멍석을 한 장 그려, GPU 없는 CI에서는
+ * 조금씩 오래 감을수록 느리다. 연출이 끝나는 시각은 멍석이 굴리기 시작할 때 남긴다(`TossMat` `recordEnd`)
+ */
+async function almostLanded(page: Page, steps: number): Promise<void> {
+  const left = await page.evaluate(
+    () =>
+      ((window as unknown as { __yutTossEndsAt?: number }).__yutTossEndsAt ??
+        Number.NaN) - performance.now(),
+  );
+  expect(left, "연출이 끝날 때까지 남은 시간(ms)").toBeGreaterThan(50);
+  for (let i = 0; i < steps; i++)
+    await page.clock.fastForward(Math.floor((left - 20) / steps));
+}
 
 test("윷놀이: WebGL이 없으면 멍석에 2D 윷가락으로 결과를 보인다", {
   tag: "@only-desktop",
