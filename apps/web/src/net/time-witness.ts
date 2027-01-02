@@ -49,14 +49,23 @@ export interface Arrival {
   since: number;
 }
 
+/** 화면이 닿은 순간. 바로 적지 못하는 화면이면 들고 있다가 `ArrivalBook.record`에 준다 */
+export interface Moment extends Pick<Arrival, "at" | "hidden"> {
+  /** 그때까지 화면이 가려지거나 다시 보인 횟수 */
+  readonly flips: number;
+}
+
 /**
- * 받은 화면마다 닿은 시각을 적는다(`RemoteMatch.seen`과 같은 차례). 끊기거나 화면이 가려지면 `breakSegment`.
+ * 받은 화면마다 닿은 시각을 적는다(`RemoteMatch.seen`과 같은 차례). 끊기면 `breakSegment`, 가려지면 `setHidden`.
  */
 export class ArrivalBook {
   /** 화면마다 닿은 때. 돌아온 방장이 아직 다시 보내지 않은 화면은 null */
   readonly arrivals: (Arrival | null)[] = [];
   private segment = 0;
   private hidden = false;
+  /** 화면이 가려지거나 다시 보인 횟수와, 마지막에 적은 화면이 닿은 때의 횟수 */
+  private flips = 0;
+  private lastFlips = 0;
   /** 마지막에 받은 화면. 새로고침했으면 그 전에 받은 것 */
   private last: Pick<Arrival, "at" | "since" | "hidden"> | null = null;
 
@@ -73,18 +82,27 @@ export class ArrivalBook {
     this.last = { at: since, since, hidden: false };
   }
 
+  /** 지금 닿은 화면의 때 */
+  moment(): Moment {
+    return { at: this.clock.now(), hidden: this.hidden, flips: this.flips };
+  }
+
   /**
    * `index`번째 화면을 받았다. 이미 적은 화면이면 처음 닿은 때를 그대로 둔다. `rejoined`는 내 기기가 방장과 다시 이어진 뒤
-   * 처음 받은 화면인가: 끊긴 사이에 나온 화면은 그 상태가 된 때보다 늦게 닿는다
+   * 처음 받은 화면인가: 끊긴 사이에 나온 화면은 그 상태가 된 때보다 늦게 닿는다. 모아 두었다가 이제 처리하는 화면이면
+   * `moment`로 닿은 때를 준다
    */
-  record(index: number, rejoined = false): void {
-    const at = this.clock.now();
+  record(index: number, rejoined = false, moment = this.moment()): void {
+    const { at, hidden, flips } = moment;
+    // 앞에 적은 화면과 이 화면이 닿는 사이에 가려지거나 다시 보였다.
+    if (flips !== this.lastFlips) this.segment++;
+    this.lastFlips = flips;
     const { last } = this;
     const before = last && !last.hidden ? last.at : Number.NEGATIVE_INFINITY;
     this.last = this.arrivals[index] ??= {
       at,
       segment: this.segment,
-      hidden: this.hidden,
+      hidden,
       // 그사이 기기 시계를 뒤로 맞췄으면 앞 화면이 더 늦은 때로 적혀 있다.
       since: rejoined ? Math.min(before, at) : at,
     };
@@ -104,7 +122,7 @@ export class ArrivalBook {
   setHidden(hidden: boolean): void {
     if (hidden === this.hidden) return;
     this.hidden = hidden;
-    this.segment++;
+    this.flips++;
   }
 }
 
