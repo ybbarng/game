@@ -1,6 +1,6 @@
 /**
  * 기본 엔드게임 연습이 실패했을 때의 글이 판에서 참인지(기물을 잃음, 스테일메이트, 방법을 가리키는 도움말).
- * 흑 폰을 막는 연습의 스테일메이트는 endgame-stop.test.ts가 본다
+ * 흑 폰을 막는 연습의 스테일메이트는 endgame-stop.test.ts가, 비김 도움말은 stop-hint.test.ts가 본다
  */
 import {
   kbnkBlackMoves,
@@ -8,18 +8,13 @@ import {
   kbnkLineBoard,
   kbnkWhiteMoves,
   playRook,
-  qpFind,
   qpLineState,
   qpMoves,
   qpPlay,
-  qpPromotionSquare,
   rookMoves,
-  rpCutOff,
-  rpFind,
   rpLineState,
   rpMoves,
   rpPlay,
-  tbInCheck,
 } from "@game/chess-ai";
 import { describe, expect, it } from "vitest";
 
@@ -321,66 +316,6 @@ describe("흑 폰을 막는 연습", () => {
       expect(Object.values(count).every((n) => n > 0)).toBe(true);
     },
   );
-
-  it("퀸 대 폰: 수순의 퀸 수는 체크하거나 폰·승급 칸을 노리고, 킹 수는 흑 킹이 승급 칸에 있거나 승급한 기물을 바로 잡을 수 있을 때다", () => {
-    expect(text("QP", "draw").hint).toBe(
-      "퀸으로 체크하거나 폰이나 승급 칸을 노려요. 흑 킹이 승급 칸에 서 있거나, 흑이 승급해도 그 기물을 바로 잡을 수 있을 때 내 킹을 데려와요.",
-    );
-    const bad: string[] = [];
-    const count = { queen: 0, king: 0 };
-    for (const line of qpDrillLines())
-      for (const [i, m] of line.white.entries()) {
-        if (m.stage === "finish") continue;
-        const before = qpLineState(line, i);
-        const move = qpFind(before, m.from, m.to);
-        if (!move) throw new Error("수순의 수를 둘 수 없다");
-        const after = qpPlay(before, move);
-        const promo = qpPromotionSquare(before.s);
-        const king = m.from === before.s.wk;
-        count[king ? "king" : "queen"]++;
-        const ok = king
-          ? before.s.bk === promo ||
-            qpMoves(after)
-              .filter((r) => r.promotion)
-              .every((r) => qpMoves(qpPlay(after, r)).some((w) => w.capture))
-          : tbInCheck(after.m, after.s) ||
-            qpMoves({ ...after, s: { ...after.s, stm: "w" } }).some(
-              (w) =>
-                w.from === after.s.a && (w.to === after.s.b || w.to === promo),
-            );
-        if (!ok) bad.push(`${i + 1}수 ${m.stage}`);
-      }
-    expect(bad).toEqual([]);
-    expect(count.queen).toBeGreaterThan(0);
-    expect(count.king).toBeGreaterThan(0);
-  });
-
-  it("룩 대 폰: 자른 연습은 룩을 두고 킹만 다가가고, 자르지 못한 연습은 킹을 데려오다 폰 앞을 막거나 룩을 폰 뒤로 옮긴다", () => {
-    expect(text("RP", "draw").hint).toBe(
-      "룩이 흑 킹을 폰에서 잘랐으면 룩은 두고 내 킹을 폰 쪽으로 데려가요. 자르지 못했으면 내 킹을 승급 칸 쪽으로 데려와 폰 앞을 막거나, 룩을 폰 뒤로 옮겨 승급한 기물을 잡아요.",
-    );
-    const sameFile = (a: number, b: number) => (a & 7) === (b & 7);
-    const seen = rpDrillLines().map((line) => {
-      const stages = line.white.map((m) => m.stage);
-      if (rpCutOff(line.start.s))
-        return stages.slice(0, -1).every((s) => s === "king")
-          ? "자름: 킹만"
-          : "자름: 룩도";
-      const after = line.white.map((m, i) => {
-        const st = rpLineState(line, i);
-        const move = rpFind(st, m.from, m.to);
-        if (!move) throw new Error("수순의 수를 둘 수 없다");
-        return rpPlay(st, move).s;
-      });
-      if (stages[0] !== "king") return "킹부터가 아님";
-      if (after.some((s) => s.b >= 0 && sameFile(s.wk, s.b) && s.wk > s.b))
-        return "폰 앞을 막음";
-      return after.some((s) => s.b >= 0 && sameFile(s.a, s.b) && s.a < s.b)
-        ? "룩을 폰 뒤로"
-        : "그 밖";
-    });
-    expect(seen).toEqual(["폰 앞을 막음", "룩을 폰 뒤로", "자름: 킹만"]);
-  });
 });
 
 describe("룩 끝내기", () => {
