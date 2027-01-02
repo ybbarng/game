@@ -21,6 +21,10 @@ import { DRILL_GOAL, ENDGAME_LIMIT, methodSteps } from "./endgame";
 import { missText } from "./endgame-words";
 import { qpDrillLines } from "./kqkp-lesson";
 import { rpDrillLines } from "./krkp-lesson";
+import {
+  stopHintSourceCount,
+  stopHintSourceHash,
+} from "./stop-hint-hash-suite";
 import RECORD from "./stop-hint-moves.json";
 import {
   type HintMoves,
@@ -28,7 +32,6 @@ import {
   pairs,
   STOP_RULES,
   type StopPiece,
-  stopHintSourceHash,
   whyNot,
 } from "./stop-hint-suite";
 
@@ -68,6 +71,7 @@ function outcomes(
 }
 
 it("기록은 지금 표·판정·수순으로 만든 것이다(다르면 bench stop-hint.strength.ts를 `-u`로 다시 돌린다)", () => {
+  expect(stopHintSourceCount()).toBe(4);
   expect(RECORD.source).toBe(stopHintSourceHash());
 });
 
@@ -96,6 +100,9 @@ describe("퀸 대 폰", () => {
     const method = Object.fromEntries(
       methodSteps("QP").map((s) => [s.rule, s.text]),
     );
+    const blocked = "폰이 승급하며 막을 수 있는 체크는 피해요.";
+    expect(hint("QP")).toContain(blocked);
+    expect(method["qp-approach"]).toContain(blocked);
     const clean = "흑이 승급해도 그 기물을 되잡히지 않고 잡을 수 있";
     expect(method["qp-approach"]).toContain(`체크가 아닌 수는 ${clean}을 때만`);
     expect(method["qp-king"]).toContain(`${clean}으면 내 킹을`);
