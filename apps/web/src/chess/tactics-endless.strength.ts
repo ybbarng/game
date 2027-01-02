@@ -2,7 +2,7 @@
  * 기물을 얻는 전술 문제마다 흑이 체크만 이어 백이 못 벗어나는 자리가 있는지 센다(`tactic-endless-suite.ts`).
  * `UPDATE=1 pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/chess/tactics-endless.strength.ts`가
  * 모든 문제를 다시 세어 기록(`tactics-endless-checked.json`)을 고치고, 그냥 돌리면 기록과 같은지 본다. `ONLY`에 번호를 주면 그것만 센다.
- * 상한이나 기준값이 기록과 다르면 옛 기록을 버리니, 그때는 `ONLY` 없이 모두 센다.
+ * 소스 지문이 기록과 다르면 옛 기록을 버리니, 그때는 `ONLY` 없이 모두 센다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,7 @@ import {
   endlessRead,
   endlessText,
 } from "./tactic-endless-suite";
+import { tacticsEndlessSourceHash } from "./tactics-endless-hash-suite";
 
 declare const console: { log(...args: unknown[]): void };
 declare const process: { env: Record<string, string | undefined> };
@@ -33,6 +34,7 @@ interface EndlessCase extends EndlessRead {
 }
 
 interface EndlessRecord {
+  source: string;
   boards: number;
   gain: number;
   puzzles: EndlessCase[];
@@ -46,8 +48,12 @@ const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).flatMap((p) =>
 describe("기물을 얻는 전술 문제: 끝없는 체크", () => {
   it("문제마다 정답 뒤, 해설의 수 뒤, 흑의 받기마다 센다", () => {
     const old = JSON.parse(readFileSync(FILE, "utf8")) as EndlessRecord;
-    const same = old.boards === ENDLESS_BOARDS && old.gain === ENDLESS_GAIN;
-    const kept = new Map((same ? old.puzzles : []).map((c) => [c.id, c]));
+    const source = tacticsEndlessSourceHash();
+    const update = process.env.UPDATE === "1";
+    if (!update) expect(old.source).toBe(source);
+    const kept = new Map(
+      (old.source === source ? old.puzzles : []).map((c) => [c.id, c]),
+    );
     for (const p of puzzles) {
       if (only && !only.includes(p.id)) continue;
       const from = Date.now();
@@ -61,9 +67,10 @@ describe("기물을 얻는 전술 문제: 끝없는 체크", () => {
       console.log(
         `${p.id} ${p.solution} ${endlessText(now) || "벗어남"} ${Date.now() - from}ms`,
       );
-      if (process.env.UPDATE === "1") {
+      if (update) {
         kept.set(p.id, now);
         const record: EndlessRecord = {
+          source,
           boards: ENDLESS_BOARDS,
           gain: ENDLESS_GAIN,
           puzzles: puzzles.flatMap((q) => kept.get(q.id) ?? []),
