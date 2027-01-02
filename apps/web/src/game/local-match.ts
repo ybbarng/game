@@ -431,6 +431,7 @@ export class LocalMatch<
     this.recheck();
     this.stopThinking();
     this.clearTimers();
+    this.landIfOver();
   }
 
   /** 더 쓰지 않는다(무르기·새 판·떠나기). 세는 중인 컴퓨터 수는 버린다 */
@@ -506,10 +507,16 @@ export class LocalMatch<
   /**
    * 방장 기기가 정해 넣는 행동(실시간 청구 발표를 엔진에 넣기). 사람 행동(`submitAs`)과 달리 그 자리의 앞 행동을
    * 준비 중이거나 화면을 미뤄 두었어도 거절하지 않고 준비 줄 끝에 세운다(발표한 외침이 사라지지 않게).
-   * 줄에 세웠으면 그 행동을 처리한 뒤 풀리는 약속을 돌려준다(판 끝 기록을 공개하기 전에 기다린다). 바로 넣었으면 null
+   * 줄에 세웠으면 그 행동을 처리한 뒤 풀리는 약속을 돌려준다(판 끝 기록을 공개하기 전에 기다린다). 바로 넣었거나, 대국이
+   * 멈춰 끝낼 때까지 두었으면 null
    */
   submitHost(seat: number, action: ActionT): Promise<void> | null {
-    if (this.disposed || (this.haltedReason && !this.ended)) return null;
+    if (this.disposed) return null;
+    if (this.haltedReason && !this.ended) {
+      this.hostWaiting.add({ seat, action, landed: () => {} });
+      this.landIfOver();
+      return null;
+    }
     if (this.ended || !this.options.prepare) {
       // 게임을 끝낸 뒤(`end`)에 닿은 발표도 기록에 남긴다(엔진은 끝난 판의 청구 묶음을 아무 일 없이 받는다)
       if (this.apply(seat, action).ok) this.runBots();
@@ -519,7 +526,8 @@ export class LocalMatch<
       const waiting = { seat, action, landed: resolve };
       this.hostWaiting.add(waiting);
       const settle = () => {
-        this.hostWaiting.delete(waiting);
+        // 멈춘 대국은 넣지 않고 둔다
+        if (this.haltedReason === null) this.hostWaiting.delete(waiting);
         resolve();
       };
       void this.enqueue(seat, action, "host", () =>
@@ -529,14 +537,32 @@ export class LocalMatch<
   }
 
   /**
-   * 준비 줄에서 기다리는 `submitHost` 행동(차례대로). 기록에 넣기 바로 전에 뺀다: 저장본이 같은 행동을 여기와 기록 둘 다에
-   * 담으면 되살릴 때 두 번 들어간다
+   * 준비 줄에서 기다리거나 대국이 멈춰 넣지 않은 `submitHost` 행동(차례대로). 기록에 넣기 바로 전에 뺀다: 저장본이 같은
+   * 행동을 여기와 기록 둘 다에 담으면 되살릴 때 두 번 들어간다
    */
   private readonly hostWaiting = new Set<{
     seat: number;
     action: ActionT;
     landed: () => void;
   }>();
+
+  /**
+   * 기다리던 `submitHost` 행동을 모두 기록에 넣는다. 끝난 대국에만 부른다. `apply`가 다시 이것을 부를 수 있어 사본을 돌지
+   * 않는다(안쪽에서 넣은 것을 또 넣지 않게)
+   */
+  private landWaiting(): void {
+    for (const waiting of this.hostWaiting) {
+      this.hostWaiting.delete(waiting);
+      this.apply(waiting.seat, waiting.action);
+      waiting.landed();
+    }
+  }
+
+  /** 멈춘 대국의 게임이 이미 끝났으면 `end`가 오지 않으므로 바로 넣는다 */
+  private landIfOver(): void {
+    if (this.kit.isOver(this.kit.viewOf(this.state, this.seat)))
+      this.landWaiting();
+  }
 
   /** 대국을 돌리는 기기가 바로 넣는 행동(`kit.autoAction`, 원카드 다시 섞기) */
   private runAuto(): void {
@@ -611,19 +637,22 @@ export class LocalMatch<
    */
   end(): SubmitResult {
     if (this.ended) return { ok: false, error: "이미 끝냈어요." };
-    const result = this.apply(this.seat, this.kit.retireAction);
-    if (!result.ok) return result;
-    this.ended = true;
-    this.haltedReason = QUIT_STATUS;
-    this.stopThinking();
-    this.clearTimers();
-    for (const seat of [...this.held.keys()]) this.deliver(seat);
-    // 이미 발표한 것은 기록에 남긴다. 줄과 함께 버리면 참가자가 「발표한 청구 묶음이 기록에서 빠졌다」로 방장을 짚는다
-    for (const waiting of [...this.hostWaiting]) {
-      this.hostWaiting.delete(waiting);
-      this.apply(waiting.seat, waiting.action);
-      waiting.landed();
+    this.ending = true;
+    let result: SubmitResult;
+    try {
+      result = this.apply(this.seat, this.kit.retireAction);
+      if (!result.ok) return result;
+      this.ended = true;
+      this.haltedReason = QUIT_STATUS;
+      this.stopThinking();
+      this.clearTimers();
+      for (const seat of [...this.held.keys()]) this.deliver(seat);
+      // 이미 발표한 것은 기록에 남긴다. 줄과 함께 버리면 참가자가 「발표한 청구 묶음이 기록에서 빠졌다」로 방장을 짚는다
+      this.landWaiting();
+    } finally {
+      this.ending = false;
     }
+    for (const l of this.appliedListeners) l();
     // 준비하던 다른 사람의 행동은 버렸다고 바로 답한다. 답이 없으면 그 사람 기기는 방장이 행동을 삼켰다고 본다
     const dropped = [...this.preparing.keys()].filter((s) => s !== this.seat);
     this.preparing.clear();
@@ -877,7 +906,8 @@ export class LocalMatch<
     }
     debug("준비 끝", seat, JSON.stringify(prepared).slice(0, 200));
     if (auto) this.autoQueued = false;
-    if (this.ended) {
+    // 준비하는 사이 멈췄으면 `hostWaiting`에 남겨 둔다
+    if (this.ended || (who === "host" && this.haltedReason !== null)) {
       if (!byClock) this.preparing.delete(seat);
       return;
     }
@@ -1041,7 +1071,11 @@ export class LocalMatch<
     }
     // 이 걸음의 판을 먼저 남기고(ClaimHub), 차례 밖 반응을 묻고(이 걸음 사건 그대로), 창 시계를 맞춘 뒤,
     // 바로 넣을 행동(다시 섞기)을 넣는다. 다시 섞기는 걸음을 하나 더 두므로 판 남기기가 걸음 순서와 맞는다.
-    for (const l of this.appliedListeners) l();
+    if (!this.ending) {
+      // 멈추기 전에 준비를 마친 수가 게임을 끝냈을 수 있다
+      if (this.haltedReason !== null) this.landIfOver();
+      for (const l of this.appliedListeners) l();
+    }
     this.scheduleReactions(result.events);
     this.syncTimers();
     this.runAuto();
@@ -1049,6 +1083,8 @@ export class LocalMatch<
   }
 
   private readonly appliedListeners = new Set<() => void>();
+  /** 끝내는 중이다. 기다리던 행동까지 넣은 뒤 한 번 알린다: 알림을 들은 방장이 바로 판 끝 기록을 공개한다 */
+  private ending = false;
 
   /**
    * 엔진 걸음이 기록에 들어가고 모든 자리에 화면을 보낸 뒤에 부른다. 실시간 청구가 판 번호마다 판을 남기고(`ClaimHub`),
