@@ -127,6 +127,7 @@ import {
 import {
   ArrivalBook,
   arrivalsByState,
+  type Moment,
   spentOf,
   witnessTimes,
 } from "./time-witness";
@@ -1139,7 +1140,7 @@ interface QueuedScreen {
   /** 그 가운데 이 기기가 방장과 다시 이어진 뒤 처음 받은 것 */
   relinked: boolean;
   /** 환영을 확인할 때까지 모아 둔 화면이면 닿은 때 */
-  heldAt?: ReturnType<ArrivalBook["moment"]> | undefined;
+  heldAt?: Moment | undefined;
   /** 암호화방: 방장이 알린 몇 번째 걸음의 화면인가 */
   step?: number;
   /** 암호화방: 끊긴 적 없는 방장 연결 하나에서만 받아 왔나 */
@@ -1399,11 +1400,8 @@ export class GuestRoom<
     string,
     HostMessage<View, Event, ActionT>[]
   >();
-  /** `heldFromHost`에 모은 말이 닿은 때 */
-  private readonly heldAt = new WeakMap<
-    object,
-    ReturnType<ArrivalBook["moment"]>
-  >();
+  /** `heldFromHost`에 모은 말이 처음 닿은 때 */
+  private readonly heldAt = new WeakMap<object, Moment>();
   /** `heldFromHost`에 모은 말을 한 기기(`SameDevice.deviceOf`) */
   private readonly heldBy = new Map<string, unknown>();
   /**
@@ -3644,7 +3642,9 @@ export class GuestRoom<
     const held = this.heldFromHost.get(from) ?? [];
     // 방장이 아닌 연결이 쏟아 내도 끝없이 쌓이지 않게 한 연결에 일정 수까지만
     if (held.length < 500) held.push(message);
-    this.heldAt.set(message, this.arrivals.moment());
+    // 환영을 또 확인하는 중이면 풀어 준 것이 다시 모인다.
+    if (!this.heldAt.has(message))
+      this.heldAt.set(message, this.arrivals.moment());
     this.heldFromHost.set(from, held);
     this.heldBy.set(from, this.sameDevice.deviceOf(from));
     return true;

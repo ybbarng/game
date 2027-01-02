@@ -6,6 +6,7 @@ import {
   type Arrival,
   ArrivalBook,
   arrivalsByState,
+  type Moment,
   spentOf,
   TURN_SLACK_MS,
   WINDOW_SLACK_MS,
@@ -417,19 +418,36 @@ describe("닿은 시각 적기", () => {
     expect(book.arrivals).toEqual([at(1_000, 0), at(21_000, 1, false, 1_000)]);
   });
 
-  it("모아 두었다가 나중에 처리하는 화면은 닿은 때와 그때 가려져 있었는지로 적는다", () => {
+  it("모아 두었다가 나중에 처리하는 화면도 닿은 때 바로 적은 것과 같다", () => {
     const clock = new ManualClock();
-    const book = new ArrivalBook(clock);
-    clock.advance(1_000);
+    const atOnce = new ArrivalBook(clock);
+    const later = new ArrivalBook(clock);
+    const moments: Moment[] = [];
+    // 화면이 닿을 때마다 가려져 있었나
+    for (const hidden of [false, true, false, false]) {
+      clock.advance(1_000);
+      for (const book of [atOnce, later]) book.setHidden(hidden);
+      atOnce.record(moments.length);
+      moments.push(later.moment());
+    }
+    for (const [i, moment] of moments.entries()) later.record(i, false, moment);
+    expect(later.arrivals).toEqual([
+      at(1_000, 0),
+      at(2_000, 1, true),
+      at(3_000, 2),
+      at(4_000, 2),
+    ]);
+    expect(later.arrivals).toEqual(atOnce.arrivals);
+  });
+
+  it("모아 둔 화면 뒤에 잠깐이라도 가려졌으면 다음 화면부터 구간을 나눈다", () => {
+    const book = new ArrivalBook(new ManualClock());
     const first = book.moment();
-    clock.advance(20_000);
     book.setHidden(true);
-    const second = book.moment();
-    clock.advance(5_000);
     book.setHidden(false);
     book.record(0, false, first);
-    book.record(1, false, second);
-    expect(book.arrivals).toEqual([at(1_000, 2), at(21_000, 2, true)]);
+    book.record(1);
+    expect(book.arrivals).toEqual([at(0, 0), at(0, 1)]);
   });
 
   it("앞 화면이 없거나 가려진 채 닿았으면 언제부터의 상태인지 모른다고 적는다", () => {

@@ -200,15 +200,21 @@ async function twoClocks() {
       net.reconnect("a");
       return linked(true);
     },
-    /** 방장의 환영만 참가자에게 닿지 않는다. 돌려준 함수를 부르면 그 뒤 것은 닿는다 */
-    loseWelcomes: () => {
+    /** 방장의 환영만 참가자에게 늦게 닿는다. `deliver`를 부르면 그때까지의 것이 한꺼번에 닿는다 */
+    lateWelcomes: () => {
       const { transport } = host;
       const { send } = transport;
+      const late: (() => void)[] = [];
       transport.send = (message, to) => {
         if ((message as { t?: string }).t !== "welcome") send(message, to);
+        else late.push(() => send(message, to));
       };
-      return () => {
-        transport.send = send;
+      return {
+        count: () => late.length,
+        deliver: () => {
+          transport.send = send;
+          for (const arrive of late) arrive();
+        },
       };
     },
     reloadGuest: async () => {
@@ -230,6 +236,23 @@ async function twoClocks() {
       await until(() => guest.match?.current().moves.length === moves);
     },
   };
+}
+
+/**
+ * 참가자가 마지막 초읽기 30초만 남긴 뒤 연결이 끊겼다 이어진다. 방장의 환영은 늦고, 방장이 한 수 둔 화면은 먼저 닿아
+ * 참가자의 차례다
+ */
+async function lastPeriod(room: Awaited<ReturnType<typeof twoClocks>>) {
+  if (!room.guestTurn()) await room.place("H8");
+  room.pass(245_000);
+  await room.place("H9");
+  const welcomes = room.lateWelcomes();
+  await room.disconnect();
+  await room.reconnect();
+  room.pass(2_000);
+  room.match.submit({ type: "place", at: pointAt("G8") });
+  await flush();
+  return welcomes;
 }
 
 /** 이 자리가 지금부터 쓸 수 있는 시간을 다 쓰는 순간(시간패가 걸린다) */
@@ -347,27 +370,33 @@ describe("다시 이어진 방의 시간 확인", () => {
     expect(await room.audit()).toEqual({ ok: true });
   });
 
-  it("다시 이어졌지만 환영이 늦어, 그사이 온 화면을 시간패 뒤에야 본 참가자", async () => {
+  it("방장의 환영이 늦게 닿아도, 그사이 방장이 바르게 적은 시간은 통과한다", async () => {
     const room = await twoClocks();
-    // 참가자가 기본 시간과 초읽기 두 번을 쓰고 마지막 30초만 남긴다
-    if (!room.guestTurn()) await room.place("H8");
-    room.pass(245_000);
-    await room.place("H9");
-    const welcome = room.loseWelcomes();
-    await room.disconnect();
-    await room.reconnect();
-    room.pass(2_000);
-    room.match.submit({ type: "place", at: pointAt("G8") });
-    await flush();
+    const welcomes = await lastPeriod(room);
     room.pass(30_001);
     await until(() => room.match.current().result !== null);
-    await flush();
-    welcome();
-    // 참가자가 10초마다 다시 청해 환영을 받는다
-    await until(() => {
-      room.pass(1_000);
-      return room.guest.match?.current().result != null;
-    });
+    // 참가자가 10초마다 다시 청해, 환영 여럿이 잇달아 닿는다
+    await until(() => welcomes.count() > 1);
+    welcomes.deliver();
+    expect(await room.audit()).toEqual({ ok: true });
+  });
+
+  it("환영을 기다리는 사이 화면을 껐다 켜도, 방장이 바르게 적은 시간은 통과한다", async () => {
+    const screen = Object.assign(new EventTarget(), { hidden: false });
+    vi.stubGlobal("document", screen);
+    const show = (shown: boolean) => {
+      screen.hidden = !shown;
+      screen.dispatchEvent(new Event("visibilitychange"));
+    };
+    const room = await twoClocks();
+    const welcomes = await lastPeriod(room);
+    // 꺼 둔 기기는 깨어난 뒤에야 다음 화면을 받는다
+    show(false);
+    room.pass(30_001, 50_001);
+    show(true);
+    await until(() => room.match.current().result !== null);
+    await until(() => welcomes.count() > 1);
+    welcomes.deliver();
     expect(await room.audit()).toEqual({ ok: true });
   });
 
