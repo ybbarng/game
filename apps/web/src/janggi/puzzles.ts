@@ -2278,7 +2278,7 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
     id: "defend",
     title: "잡힐 기물 지키기",
     summary:
-      "상대가 내 큰 기물을 공짜로 노려요. 안전한 곳으로 비키거나 다시 잡을 수 있게 지켜요.",
+      "상대가 내 큰 기물을 공짜로 노려요. 그 기물을 비키거나, 다시 잡을 수 있게 지키거나, 잡으러 오는 길을 끊어요.",
     puzzles: DEFENDS.map(({ no, ...p }, i) => ({
       id: `defend-${no ?? i + 1}`,
       kind: "defend",
@@ -2288,7 +2288,8 @@ export const JANGGI_PUZZLE_SETS: readonly JanggiPuzzleSet[] = [
   {
     id: "mate1",
     title: "한 수 외통",
-    summary: "한 수로 장군을 불러 궁이 피할 곳을 없애요.",
+    summary:
+      "한 수로 외통해요. 한이 궁을 피하지도, 장군이 오는 길을 끊지도, 장군 부른 기물을 잡지도 못하게 장군을 불러요.",
     puzzles: MATE_IN_ONE.map((p, i) => ({
       id: `mate1-${i + 1}`,
       kind: "mate",
