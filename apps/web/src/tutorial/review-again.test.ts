@@ -2,21 +2,9 @@
 // 바뀌는 문제는 내지 않는다. 작은 차이를 묻는 문제만 정답인 두 카드의 순서가 바뀐다.
 import { describe, expect, it } from "vitest";
 
-import {
-  BID_AGAIN,
-  bestOf,
-  gapOf,
-  gradeIndex,
-  pairGap,
-} from "./review-lessons";
-import {
-  choseOf,
-  indexOf,
-  lossIn,
-  meansOf,
-  playedOf,
-  realGrade,
-} from "./review-rounds-suite";
+import { gradeIndex, lossIn } from "./review-grade";
+import { BID_AGAIN, bestOf, gapOf, pairGap } from "./review-lessons";
+import { choseOf, indexOf, meansOf, playedOf } from "./review-rounds-suite";
 import {
   AGAIN_SCENE,
   CLOSE_SCENES,
@@ -42,7 +30,7 @@ describe("추측을 새로 해도 답이 같다", () => {
       (s, i) => [`평가 문제 ${i + 1}`, s] as const,
     ),
   )("%s", (_n, { round, move }) => {
-    expect(realGrade(loss(round, move))).toBe(gradeIndex(gapOf(move)));
+    expect(gradeIndex(loss(round, move))).toBe(gradeIndex(gapOf(move)));
   });
 
   it.each(FIRST_SCENES.map((s, i) => [`먼저 볼 곳 ${i + 1}`, s] as const))(

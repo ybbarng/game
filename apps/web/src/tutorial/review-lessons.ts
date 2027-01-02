@@ -3,9 +3,7 @@
  * 평가, 이긴 판의 나쁜 수와 진 판의 좋은 수, 어디부터 다시 볼지를 가르친다. 해설 값은 컴퓨터의 의견이라, 문제는 그 값이 맞는지가
  * 아니라 해설이 무엇이라고 말하는지만 묻는다.
  */
-import { shownMoney } from "@/game/shown-money";
 import { cardLabel, goalName } from "@/game/terms";
-import { MIGHTY_VERDICT_STEPS } from "@/game/verdict-steps";
 import { copula, obj, pastCopula, ra, ro, subj, topic, wa } from "@/lib/josa";
 import { signed } from "@/lib/signed";
 import { VERDICT_LABEL } from "@/review/commentary";
@@ -14,6 +12,7 @@ import { REVIEW_PAGE_LINK } from "@/review/lesson-links";
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
 import { goalOf, playAction } from "./mighty-record";
+import { GRADE_EDGES, gradeIndex } from "./review-grade";
 import {
   AGAIN_SCENE,
   type BidMove,
@@ -100,11 +99,7 @@ const largest = <T>(list: readonly T[], of: (item: T) => number): T =>
 /* ---------- 평가 ---------- */
 
 const GRADES = ["good", "fine", "slip", "bad"] as const;
-const [GOOD, FINE, SLIP] = MIGHTY_VERDICT_STEPS.map(shownMoney) as [
-  number,
-  number,
-  number,
-];
+const [GOOD, FINE, SLIP] = GRADE_EDGES;
 /** 공약 단계는 차이가 이만큼 나야 다시 보라고 한다. 그보다 작으면 다시 추측했을 때 평가가 자주 바뀐다(잰 값은 docs/60 고급 5) */
 export const BID_AGAIN = 30;
 const GRADE_RANGE = [
@@ -115,8 +110,6 @@ const GRADE_RANGE = [
 ] as const;
 /** 평가를 묻는 표 아래 적는 경계. 문제는 경계를 외웠는지가 아니라 무엇에서 무엇을 빼는지를 묻는다 */
 export const GRADE_NOTE = `차이가 ${GOOD} 미만이면 ${VERDICT_LABEL.good}, ${FINE} 미만이면 ${VERDICT_LABEL.fine}, ${SLIP} 미만이면 ${VERDICT_LABEL.slip}, 그 이상이면 ${copula(VERDICT_LABEL.bad)}.`;
-export const gradeIndex = (gap: number) =>
-  [GOOD, FINE, SLIP].filter((edge) => gap >= edge).length;
 const gradeName = (gap: number) =>
   VERDICT_LABEL[GRADES[gradeIndex(gap)] as (typeof GRADES)[number]];
 
