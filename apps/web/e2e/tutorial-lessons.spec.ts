@@ -263,17 +263,16 @@ for (const entry of RECORD_LESSONS)
     await finishRecordLesson(page, entry);
   });
 
-/** 수를 견주는 표가 있는 쪽이면 두 폭에서, 그리고 글꼴이 넓은 기기(CI)처럼 넓혀서도 표가 상자 안에 든다(2026-12-25) */
-async function numberTableFits(page: Page, has: boolean, what: string) {
-  const table = page.locator("[data-number-table] table");
-  await expect(table).toHaveCount(has ? 1 : 0);
-  if (!has) return;
-  await atBothWidths(page, async (size) => {
-    expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
-  });
-  // 앞서 창을 몇 번 바꿨는지와 상관없이, 더 빠듯한 좁은 폭에서 본다
-  if (page.viewportSize()?.width !== NARROW.width)
-    await page.setViewportSize(NARROW);
+const numberTable = (page: Page) => page.locator("[data-number-table] table");
+
+/**
+ * 수를 견주는 표가 상자 안에 든다. `atBothWidths` 안에서 불러 두 폭을 모두 재고, 더 빠듯한 좁은 폭에서는 글꼴이 넓은
+ * 기기(CI)처럼 글자를 넓혀서도 잰다(2026-12-25)
+ */
+async function numberTableFits(page: Page, what: string, size: string) {
+  const table = numberTable(page);
+  expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
+  if (page.viewportSize()?.width !== NARROW.width) return;
   await widenText(table);
   expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
   // 표가 있는 쪽이 이어지면 같은 요소를 다시 써서, 키운 글자가 다음 쪽에 남는다
@@ -320,9 +319,17 @@ async function finishRecordLesson(
       await expect(
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
+    const numbers = step.kind !== "mission" && step.table !== undefined;
+    if (step.kind !== "mission")
+      await expect(numberTable(page)).toHaveCount(numbers ? 1 : 0);
     await atBothWidths(page, async (size) => {
       if (table) await recordFits(page, `${what} ${size}`);
-      if (step.kind === "explain") await breaksAtWords(page, `${what} ${size}`);
+      if (numbers) await numberTableFits(page, what, size);
+      if (step.kind === "explain") {
+        await breaksAtWords(page, `${what} ${size}`);
+        if (size === "desktop")
+          suitsChecked += await gluedAtAnyWidth(page, step.title, what);
+      }
       // 「몇 %일까요?」가 「% / 일까요?」로도 「몇 / %일까요?」로도 갈리지 않는다
       if (step.kind === "quiz" && step.question.includes("몇 %")) {
         const lines = await renderedLines(page.locator("main h2"));
@@ -333,10 +340,6 @@ async function finishRecordLesson(
         fullPage: true,
       });
     });
-    if (step.kind !== "mission")
-      await numberTableFits(page, step.table !== undefined, what);
-    if (step.kind === "explain")
-      suitsChecked += await gluedAtAnyWidth(page, step.title, what);
     if (step.kind === "quiz") {
       if (step.outcomes && !wrongTried) {
         // 틀린 카드를 고르면 그 카드 뒤로 판이 어떻게 무너지는지 표로 보이고, 다시 풀 수 있다
@@ -415,7 +418,7 @@ async function solutionFits(page: Page, what: string) {
 
 /**
  * 문단 폭을 직접 바꿔 가며, 묶어 둔 자리(셈식, 무늬와 뒤 글)가 갈리거나 넘치지 않는지 잰다. 320px 창에서는 문단이 246px쯤에서 더
- * 넓어지지 않아, 문단이 320px까지 넓어지는 넓은 창에서 잰다. 잰 무늬 자리 수를 돌려준다
+ * 넓어지지 않아, 문단이 320px까지 넓어지는 넓은 창에서 부른다(`reaches`가 본다). 잰 무늬 자리 수를 돌려준다
  */
 async function gluedAtAnyWidth(
   page: Page,
@@ -424,8 +427,6 @@ async function gluedAtAnyWidth(
 ): Promise<number> {
   const formula = FORMULA_LINES[title];
   const suitText = SUIT_LINES[title];
-  if ((formula || suitText) && page.viewportSize()?.width !== WIDE.width)
-    await page.setViewportSize(WIDE);
   // 셈식을 묶은 자리는 더 좁은 칸에서도 넘치지 않는다
   const ps = page.locator("main p");
   await expect(ps).not.toHaveCount(0);
@@ -494,9 +495,12 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       await expect(
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
-    // 문제 쪽은 여기서 스크린샷만 남긴다. 찍지 않는 CI에서는 쪽마다 창을 두 번 바꾸지 않는다
-    if (step.kind === "explain" || SAVE_SCREENSHOTS)
+    const numbers = step.table !== undefined;
+    await expect(numberTable(page)).toHaveCount(numbers ? 1 : 0);
+    // 수 표가 없는 문제 쪽은 여기서 스크린샷만 남긴다. 찍지 않는 CI에서는 쪽마다 창을 두 번 바꾸지 않는다
+    if (step.kind === "explain" || numbers || SAVE_SCREENSHOTS)
       await atBothWidths(page, async (size) => {
+        if (numbers) await numberTableFits(page, what, size);
         if (step.kind === "explain")
           await breaksAtWords(page, `${what} ${size}`);
         await page.screenshot({
@@ -504,7 +508,6 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
           fullPage: true,
         });
       });
-    await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain") {
       await glueFits(page.locator("main p"), what);
     } else {
