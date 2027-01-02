@@ -4,8 +4,11 @@ import { omokBotFor } from "@game/omok-ai";
 import { type OmokRules, pointAt } from "@game/omok-engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { memoryFairStore } from "@/hwatu/fair-room-fixture";
 import { type AuditResult, GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
+import { type HostRestore, memoryHostStore } from "@/net/host-store";
+import { reloadTab } from "@/net/reload-tab";
 import { roomRandom } from "@/net/room-random-fixture";
 import { MemoryNetwork } from "@/net/transport";
 
@@ -103,30 +106,48 @@ async function twoClocks() {
   const net = new MemoryNetwork();
   // 방장·참가자 비밀 값을 정해 공동 시드(흑백)가 실행마다 같다
   const random = roomRandom("omok-time");
-  const host = new HostRoom({
-    kit: omokKit,
-    transport: net.join("host"),
-    clock: hostClock,
-    hostName: "방장",
-    rules: FAST,
-    testRandom: random.host,
-  });
-  const guest = new GuestRoom({
-    kit: omokKit,
-    transport: net.join("a"),
-    clock: guestClock,
-    name: "철수",
-    token: null,
-    testRandom: random.guest(0),
-  });
-  await until(() => guest.seat !== null && guest.lobby !== null);
+  const store = memoryHostStore();
+  const fairStore = memoryFairStore();
+  let tab = reloadTab(store);
+  const openHost = (id: string, restore?: HostRestore) =>
+    new HostRoom({
+      kit: omokKit,
+      transport: net.join(id),
+      clock: hostClock,
+      hostName: "방장",
+      rules: FAST,
+      testRandom: restore ? random.host.child(id) : random.host,
+      store: tab.store,
+      ...(restore ? { restore } : {}),
+    });
+  let host = openHost("host");
   const audits: AuditResult[] = [];
-  guest.on("audit", (r) => audits.push(r));
+  const openGuest = (
+    id: string,
+    old?: Pick<GuestRoom, "token" | "secret" | "startFacts">,
+  ) => {
+    const room = new GuestRoom({
+      kit: omokKit,
+      transport: net.join(id),
+      clock: guestClock,
+      name: "철수",
+      token: old?.token ?? null,
+      ...(old ? { secret: old.secret, startFacts: old.startFacts } : {}),
+      fairStore,
+      testRandom: random.guest(old ? 1 : 0),
+    });
+    room.on("audit", (r) => audits.push(r));
+    return room;
+  };
+  let guest = openGuest("a");
+  await until(() => guest.seat !== null && guest.lobby !== null);
   await host.start();
   await until(() => guest.match !== null);
   const match = host.match;
   if (!match) throw new Error("시작하지 않았다");
   const seat = guest.seat as number;
+  const linked = (on: boolean) =>
+    until(() => host.lobby().seats[seat]?.connected === on);
   /** 두 기기 시계를 옮긴다(`guestMs`를 따로 주면 참가자 시계는 그만큼) */
   const pass = (hostMs: number, guestMs = hostMs) => {
     hostClock.advance(hostMs);
@@ -155,16 +176,48 @@ async function twoClocks() {
     await until(() => guest.match?.current().moves.length === 0);
   };
   return {
-    net,
-    host,
-    guest,
+    get guest() {
+      return guest;
+    },
     match,
     seat,
     pass,
     place,
     guestTurn,
+    /** 방장 차례가 아니면 참가자가 한 수 둬 방장 차례로 만든다 */
+    toHostTurn: async () => {
+      if (!guestTurn()) return;
+      pass(2_000);
+      await place("H8");
+    },
     audit,
     again,
+    disconnect: () => {
+      net.disconnect("a");
+      return linked(false);
+    },
+    reconnect: () => {
+      net.reconnect("a");
+      return linked(true);
+    },
+    reloadGuest: async () => {
+      net.disconnect("a");
+      guest.leave();
+      await linked(false);
+      guest = openGuest("a-reloaded", guest);
+      await until(() => guest.match !== null);
+    },
+    saved: () => structuredClone(store.load()) as HostRestore,
+    /** 방장이 저장본 `saved`로 돌아온다 */
+    reloadHost: async (saved: HostRestore) => {
+      net.disconnect("host");
+      tab.reload(host);
+      tab = reloadTab(store);
+      host = openHost("host-reloaded", saved);
+      await linked(true);
+      const moves = host.match?.current().moves.length;
+      await until(() => guest.match?.current().moves.length === moves);
+    },
   };
 }
 
@@ -258,12 +311,74 @@ describe("손님 시계 확인: 방장이 적은 시간을 참가자 기기가 �
       await room.place("H8");
     }
     // 방장 차례에 참가자 기기가 끊겼다 이어진다. 그사이 두 시계가 어긋나도(기기가 잠듦) 잡지 않는다.
-    room.net.disconnect("a");
-    await until(() => room.host.lobby().seats[room.seat]?.connected === false);
+    await room.disconnect();
     room.pass(1_000, 30_000);
-    room.net.reconnect("a");
-    await until(() => room.host.lobby().seats[room.seat]?.connected === true);
+    await room.reconnect();
     await room.place("H9");
+    room.guest.match?.submit({ type: "resign" });
+    expect(await room.audit()).toEqual({ ok: true });
+  });
+});
+
+describe("다시 이어진 방의 시간 확인", () => {
+  it("끊긴 사이 방장이 둔 수를 20초 뒤에 받은 참가자", async () => {
+    const room = await twoClocks();
+    await room.toHostTurn();
+    await room.disconnect();
+    room.pass(2_000);
+    room.match.submit({ type: "place", at: pointAt("H9") });
+    room.pass(20_000);
+    await room.reconnect();
+    room.pass(3_000);
+    await room.place("G8");
+    await room.place("G9");
+    room.guest.match?.submit({ type: "resign" });
+    expect(await room.audit()).toEqual({ ok: true });
+  });
+
+  it("20초 생각하다 새로고침하고 둔 참가자", async () => {
+    const room = await twoClocks();
+    await room.toHostTurn();
+    room.pass(2_000);
+    await room.place("H9");
+    room.pass(20_000);
+    await room.reloadGuest();
+    room.pass(3_000);
+    await room.place("G8");
+    await room.place("G9");
+    room.guest.match?.submit({ type: "resign" });
+    expect(await room.audit()).toEqual({ ok: true });
+  });
+
+  it("새로고침한 참가자도 그 차례의 시간이 20초 더 적혔으면 받아들이지 않는다", async () => {
+    const room = await twoClocks();
+    await room.toHostTurn();
+    await room.place("H9");
+    room.pass(25_000, 5_000);
+    await room.reloadGuest();
+    await room.place("G8");
+    await room.place("G9");
+    room.guest.match?.submit({ type: "resign" });
+    expect(await room.audit()).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/20\.0초 많이 적었어요/),
+    });
+  });
+
+  it("초읽기에서 새로고침한 방장이 같은 수를 더 오래 생각하고 다시 둔 대국", async () => {
+    const room = await twoClocks();
+    await room.toHostTurn();
+    // 방장이 기본 시간을 다 써 초읽기에 들어간다
+    room.pass(181_000);
+    await room.place("H9");
+    room.pass(2_000);
+    await room.place("G8");
+    const saved = room.saved();
+    room.pass(3_000);
+    await room.place("G9");
+    await room.reloadHost(saved);
+    room.pass(20_000);
+    await room.place("G9");
     room.guest.match?.submit({ type: "resign" });
     expect(await room.audit()).toEqual({ ok: true });
   });
