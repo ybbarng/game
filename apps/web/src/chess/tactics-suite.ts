@@ -154,7 +154,7 @@ export function tacticSuite(
     // 단위 시험은 기록이 지금 소스·문제 판으로 센 것인지와 기록의 값을 본다
     if (material)
       it("기물 셈 기록은 지금 소스 지문과 문제 판·정답·주된 수순으로 센 것이다", () => {
-        expect(tacticsMaterialSourceCount()).toBe(4);
+        expect(tacticsMaterialSourceCount()).toBe(9);
         expect(MATERIAL_CHECKED.source).toBe(tacticsMaterialSourceHash());
         const now = rows.map(([, p]) => [
           p.id,

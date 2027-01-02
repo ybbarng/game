@@ -101,8 +101,8 @@ const kingSquares = (c: DdCase) => {
 };
 
 describe("증명: 비기는 수는 하나뿐이고 다른 수는 모두 진다", () => {
-  it("기록은 지금 소스로 만든 것이다(지문 여섯 파일)", () => {
-    expect(drawDefenseSourceCount()).toBe(6);
+  it("기록은 지금 소스로 만든 것이다", () => {
+    expect(drawDefenseSourceCount()).toBe(7);
     expect(RECORD.source).toBe(drawDefenseSourceHash());
   });
 

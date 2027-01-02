@@ -3,9 +3,14 @@
 
 import { sourceHash } from "../lib/source-hash-suite";
 
-/** 결과를 정하는 소스: 표 만들기, 연습 판정과 수순, 연습 수순·출처 판·문제 판과 이기는 칸 규칙, 확인 도구 */
+/**
+ * 결과를 정하는 소스: 칸 이름 읽기(엔진), 표 만들기, 연습 판정과 수순, 연습 수순·출처 판·문제 판과 이기는 칸 규칙, 확인 도구.
+ * 강의 글(kqkp-lesson.ts)에서 오는 것은 연습마다 정해진 수뿐이고, 단위 시험이 지금 값(`qpDrillLimits`)과 견준다.
+ * 엔진의 rules.ts는 판 크기 상수만 써서 넣지 않는다
+ */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
+    "../../../../packages/chess-engine/src/board.ts",
     "../../../../packages/chess-ai/src/tablebase.ts",
     "../../../../packages/chess-ai/src/kqkp.ts",
     "../../../../packages/chess-ai/src/kqkp-line.ts",

@@ -10,12 +10,11 @@
  * 소스 지문이 그대로면 판이 바뀌거나 새로 든 문제만 세고 나머지는 기록에서 가져온다(`FRESH=1`이면 모두 센다).
  * 그냥 돌리면 모두 다시 세어 기록과 같은지 본다.
  */
-import { moveToSan } from "@game/chess-engine";
+import { moveToSan, parseFen, sanToMove } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { materialGain } from "./material-line";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
-import { puzzleState, solutionMove } from "./study";
 import { lineProblems, moreProblems, tacticLine } from "./tactic-gain";
 import type { LineMore } from "./tactics";
 import CHECKED from "./tactics-material-checked.json";
@@ -73,8 +72,9 @@ function record() {
       const kept = UPDATE ? reusable(p) : null;
       if (kept) return [kept];
       const t = performance.now();
-      const { position } = puzzleState(p);
-      const move = solutionMove(p);
+      const position = parseFen(p.fen);
+      const move = sanToMove(position, p.solution);
+      if (!move) throw new Error(`둘 수 없는 정답: ${p.id}`);
       const gain = materialGain(position, move);
       const problems = [
         ...lineProblems(

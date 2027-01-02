@@ -24,17 +24,9 @@ import { describe, expect, it } from "vitest";
 
 import { ENDGAME_SETS, endgamePages, methodSteps } from "./endgame";
 import CHECKED from "./krkp-checked.json";
-import { RP_DRILL_TEXTS } from "./krkp-drills";
+import { RP_DRILL_TEXTS, rpDrillLines, rpSourceState } from "./krkp-drills";
 import { krkpSourceCount, krkpSourceHash } from "./krkp-hash-suite";
-import {
-  RP_LIMIT,
-  rpDrillLimits,
-  rpDrillLines,
-  rpFen,
-  rpGuide,
-  rpRace,
-  rpSourceState,
-} from "./krkp-lesson";
+import { RP_LIMIT, rpDrillLimits, rpFen, rpGuide, rpRace } from "./krkp-lesson";
 import { RP_DRILL_FILES } from "./krkp-load";
 
 const name = (i: number) =>
@@ -63,7 +55,7 @@ function playOnEngine(line: RpLine): string[] {
 }
 
 describe("룩 대 폰 bench 기록", () => {
-  it("기록이 지금 소스(표·판정·수순·문제 판·확인 도구 여덟 파일)로 만든 것이다", () => {
+  it("기록이 지금 소스(표·판정·수순·문제 판·확인 도구)로 만든 것이다", () => {
     expect(krkpSourceCount()).toBe(8);
     expect(CHECKED.source).toBe(krkpSourceHash());
   });

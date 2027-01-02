@@ -21,11 +21,9 @@ import {
   qpLineState,
   qpMated,
   qpMoves,
-  qpParseLine,
   qpPlay,
   qpPromotionSquare,
   qpSquareName,
-  qpStart,
   type TbMove,
   tbInCheck,
 } from "@game/chess-ai";
@@ -34,7 +32,7 @@ import { type Cell, parseFen, squareAt } from "@game/chess-engine";
 import { copula, obj, ro } from "@/lib/josa";
 
 import type { EndgamePage, MethodStep } from "./endgame";
-import { QP_DRILL_TEXTS, QP_SOURCE } from "./kqkp-drills";
+import { qpDrillLines, qpSourceLine } from "./kqkp-drills";
 import { qpCorner, qpTargets } from "./kqkp-quiz";
 
 /** 단계 이름(수 보기가 보이는 단계 글) */
@@ -209,25 +207,6 @@ export function qpGuide(
         note: qpMoveNote(st, fast),
       }
     : null;
-}
-
-/* ───────────────────────── 연습 수순 ───────────────────────── */
-
-/** 연습 수순들(`kqkp-drills.ts`의 글) */
-let lines: QpLine[] | null = null;
-export function qpDrillLines(): QpLine[] {
-  lines ??= QP_DRILL_TEXTS.map((d) => qpParseLine(qpStart(...d.start), d.text));
-  return lines;
-}
-
-/** 출처 수순(강의 그림, `QP_SOURCE`) */
-export function qpSourceLine(key: keyof typeof QP_SOURCE): QpLine {
-  const src = QP_SOURCE[key];
-  const start = qpStart(...src.start);
-  const st = { ...start, s: { ...start.s, stm: src.turn } };
-  return src.text
-    ? qpParseLine(st, src.text)
-    : { start: st, white: [], black: [] };
 }
 
 /* ───────────────────────── 강의 글 ───────────────────────── */

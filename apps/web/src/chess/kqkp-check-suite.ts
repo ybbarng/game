@@ -26,8 +26,12 @@ import {
 import { squareAt } from "@game/chess-engine";
 
 import { QP_CASES, qpKingNear } from "./kqkp-cases";
-import { QP_DRILL_TEXTS, QP_SOURCE } from "./kqkp-drills";
-import { qpDrillLines, qpSourceLine } from "./kqkp-lesson";
+import {
+  QP_DRILL_TEXTS,
+  QP_SOURCE,
+  qpDrillLines,
+  qpSourceLine,
+} from "./kqkp-drills";
 
 /** 판을 표 판으로(칸 이름) */
 const board = (

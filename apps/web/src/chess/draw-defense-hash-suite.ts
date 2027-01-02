@@ -3,9 +3,13 @@
 
 import { sourceHash } from "../lib/source-hash-suite";
 
-/** 결과를 정하는 소스: 증명 탐색, 표 만들기와 표 읽기, 메이트 값, 문제 판, 확인 도구(화면 판정은 결과를 정하지 않아 뺀다) */
+/**
+ * 결과를 정하는 소스: 엔진의 둘 수 있는 수, 증명 탐색, 표 만들기와 표 읽기, 메이트 값, 문제 판, 확인 도구
+ * (화면 판정은 결과를 정하지 않아 뺀다). 엔진의 rules.ts는 판 크기 상수만 써서 넣지 않는다
+ */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
+    "../../../../packages/chess-engine/src/board.ts",
     "../../../../packages/chess-ai/src/proof.ts",
     "../../../../packages/chess-ai/src/tablebase.ts",
     "../../../../packages/chess-ai/src/tablebase-probe.ts",

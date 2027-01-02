@@ -4,11 +4,13 @@
 import { sourceHash } from "../lib/source-hash-suite";
 
 /**
- * 결과를 정하는 소스: 메이트 거리 표, 수순과 연습 판정, 확인 도구. 연습마다 정해진 수는 기록에 함께 남기고
- * 단위 시험이 지금 값(`kbnkDrillLimits`)과 견준다
+ * 결과를 정하는 소스: 표와 견주는 엔진의 한 수 메이트(둘 수 있는 수·메이트 판정), 메이트 거리 표, 수순과 연습 판정, 확인 도구.
+ * 연습마다 정해진 수는 기록에 함께 남기고 단위 시험이 지금 값(`kbnkDrillLimits`)과 견준다. 엔진의 rules.ts는 판 크기 상수만 써서 넣지 않는다
  */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
+    "../../../../packages/chess-engine/src/board.ts",
+    "../../../../packages/chess-engine/src/puzzle.ts",
     "../../../../packages/chess-ai/src/kbnk.ts",
     "../../../../packages/chess-ai/src/kbnk-line.ts",
     "./kbnk-check-suite.ts",

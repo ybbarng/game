@@ -13,6 +13,13 @@
  * 2026-12-10 리뷰에서 연습 2(h5·b6 대 c4·d5, 첫 수 Kg5가 승급 칸 걸음을 줄이지 못함)와 연습 3(a8·f8 대 h4·d5, 흑 킹이 룩
  * 세로줄 옆에 와 자르기가 풀리고 룩이 퀸을 잡아 끝남)이 강의 셈과 맞지 않아 바꿨다
  */
+import {
+  type RpLine,
+  type RpState,
+  rpParseLine,
+  rpStart,
+} from "@game/chess-ai";
+
 export const RP_DRILL_TEXTS: readonly {
   start: readonly [string, string, string, string];
   text: string;
@@ -50,3 +57,17 @@ export const RP_SOURCE: Readonly<
   draw: { start: ["c6", "f6", "c4", "d3"], turn: "w", expect: "draw" },
   knight: { start: ["f3", "h2", "f1", "e2"], turn: "b", expect: "draw" },
 };
+
+let lines: RpLine[] | null = null;
+/** 연습 수순들(`RP_DRILL_TEXTS`의 글) */
+export function rpDrillLines(): RpLine[] {
+  lines ??= RP_DRILL_TEXTS.map((d) => rpParseLine(rpStart(...d.start), d.text));
+  return lines;
+}
+
+/** 그림 판(`RP_SOURCE`) */
+export function rpSourceState(key: keyof typeof RP_SOURCE): RpState {
+  const src = RP_SOURCE[key];
+  const st = rpStart(...src.start);
+  return { ...st, s: { ...st.s, stm: src.turn } };
+}

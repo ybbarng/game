@@ -99,25 +99,25 @@ import {
   kbnkPages,
   kbnkSteps,
 } from "./kbnk-lesson";
+import { qpDrillLines } from "./kqkp-drills";
 import {
   QP_LIMIT,
   type QpRule,
   qpCells,
   qpDrillFen,
   qpDrillLimits,
-  qpDrillLines,
   qpFromFen,
   qpGuide,
   qpPages,
   qpSteps,
 } from "./kqkp-lesson";
+import { rpDrillLines } from "./krkp-drills";
 import {
   RP_LIMIT,
   type RpRule,
   rpCells,
   rpDrillFen,
   rpDrillLimits,
-  rpDrillLines,
   rpFromFen,
   rpGuide,
   rpPages,
