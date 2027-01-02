@@ -819,3 +819,4 @@ baduk race-apply-9 3545899aed5b4bd8
 baduk race-eyes-9 675d5f2621d73312
 baduk net-9 341c9da33fca309f
 janggi trade-33 320d5483a90b6adb
+omok good-11 e1c8d7cc5ce4b190

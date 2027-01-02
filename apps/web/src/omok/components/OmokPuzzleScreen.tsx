@@ -26,6 +26,7 @@ import {
   attackWrongText,
 } from "../attack-words";
 import { countWord, escapeWrongText } from "../escape";
+import { PICK_WRONG, pickHint } from "../pick-words";
 import { useOmokStudyProgress } from "../progress";
 import {
   OMOK_PUZZLE_SETS,
@@ -232,14 +233,16 @@ function OmokPuzzleRun({
         puzzle.kind === "attack"
           ? attackMiss.text
           : puzzle.kind === "pick"
-            ? puzzle.reason === "opening"
-              ? "그 자리는 흑이 이긴다고 알려진 모양(화월·포월)이 아니에요."
-              : "그 수는 백 열린 셋을 못 막거나, 막아도 흑 열린 셋이 생기지 않아요."
+            ? PICK_WRONG[puzzle.reason]
             : puzzle.kind === "escape"
               ? escapeWrongText(puzzle, run.lastMove)
               : "그 수로는 백의 공격을 못 막아요."
       }
-      wrongHint={puzzle.kind === "attack" ? attackMiss.hint : set.hint}
+      wrongHint={
+        puzzle.kind === "attack"
+          ? attackMiss.hint
+          : ((puzzle.kind === "pick" ? pickHint(puzzle) : null) ?? set.hint)
+      }
       shown={run.revealed}
       explain={run.explain}
       canHint={run.step === 0}
