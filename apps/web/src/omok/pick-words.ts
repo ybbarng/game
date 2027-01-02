@@ -14,5 +14,5 @@ export const PICK_WRONG: Record<Pick["reason"], string> = {
 /** 틀렸을 때의 도움말. 묶음의 도움말이면 null */
 export const pickHint = (puzzle: Pick): string | null =>
   puzzle.reason === "stop"
-    ? "이 판에는 흑이 넷으로 몰아 이기는 길이 없어요. 백 열린 셋의 두 끝 가운데 한 곳을 막아요."
+    ? "이 판에는 흑이 넷으로 몰아 이기는 길이 없어요. 백 돌 셋이 나란하고 양쪽 끝이 빈 줄을 찾아 막아요."
     : null;

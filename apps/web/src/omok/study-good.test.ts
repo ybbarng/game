@@ -169,13 +169,62 @@ describe("좋은 수 고르기 묶음", () => {
           "그 수로는 이기지도, 백의 열린 셋을 막지도 못해요.",
         );
         expect(pickHint(p)).toBe(
-          "이 판에는 흑이 넷으로 몰아 이기는 길이 없어요. 백 열린 셋의 두 끝 가운데 한 곳을 막아요.",
+          "이 판에는 흑이 넷으로 몰아 이기는 길이 없어요. 백 돌 셋이 나란하고 양쪽 끝이 빈 줄을 찾아 막아요.",
         );
       });
 
-      it("해설은 백이 노리는 두 자리와 막을 자리를 말한다", () => {
+      it("백 돌 셋이 나란하고 양쪽 끝이 빈 줄은 판에 하나뿐이고, 그 두 끝이 정답이다", () => {
+        const at = (x: number, y: number) =>
+          x < 0 || x > 14 || y < 0 || y > 14 ? null : board[indexOf(x, y)];
+        const ends: number[][] = [];
+        for (let y = 0; y < 15; y++)
+          for (let x = 0; x < 15; x++)
+            for (const [dx, dy] of [
+              [1, 0],
+              [0, 1],
+              [1, 1],
+              [1, -1],
+            ] as const) {
+              const line = [0, 1, 2, 3, 4].map((k) =>
+                at(x + k * dx, y + k * dy),
+              );
+              if (line.join() === "0,2,2,2,0")
+                ends.push([indexOf(x, y), indexOf(x + 4 * dx, y + 4 * dy)]);
+            }
+        expect(ends).toHaveLength(1);
+        expect(new Set(ends[0])).toEqual(new Set(answers));
+      });
+
+      it("넷을 어떤 차례로 몰아도 백이 짝을 막으면 그것으로 끝이고, 새로 넷을 만들 자리는 생기지 않는다", () => {
+        const first = fourMoves(board, 1, v);
+        let lines = 0;
+        const drive = (b: readonly Cell[], left: readonly number[]) => {
+          const fours = fourMoves(b, 1, v);
+          expect(new Set(fours)).toEqual(new Set(left));
+          if (fours.length === 0) lines++;
+          for (const at of fours) {
+            const four = put(b, at, 1);
+            expect(fivePoints(four, 1, v)).toHaveLength(1);
+            const block = blockFor(four, 1, v) as number;
+            expect(left).toContain(block);
+            const next = put(four, block, 2);
+            // 백이 막으면서 넷이 되지도 않아 흑의 차례가 이어진다
+            expect(fivePoints(next, 2, v)).toEqual([]);
+            drive(
+              next,
+              left.filter((x) => x !== at && x !== block),
+            );
+          }
+        };
+        drive(board, first);
+        // 세 짝의 차례 6가지 × 짝마다 어느 쪽에 두나 8가지
+        expect(lines).toBe(48);
+      });
+
+      it("해설은 흑이 넷을 만들 짝, 백이 노리는 두 자리, 막을 자리를 말한다", () => {
         expect(explainSolved(p)).toEqual([
-          "흑이 넷으로 몰아도 백이 그때마다 막으면 다섯까지 가지 못해요. 바로 이길 길이 없으니 백의 열린 셋부터 막아요.",
+          "흑은 D14·E13, J12·I11, B8·C8에서 넷을 만들 수 있어요. 하지만 한쪽에 두면 백이 그 짝을 막고, 그 뒤로 새로 넷을 만들 자리가 생기지 않아요.",
+          "이렇게 넷으로 몰아 이길 길이 없으면 백의 열린 셋부터 막아요.",
           "그냥 두면 백이 I10·E6 가운데 한 곳에 두어 다섯이 되는 자리를 두 곳 만들어요. 흑은 한 곳만 막을 수 있어요.",
           "I10 또는 E6: 열린 셋의 한쪽 끝을 막아요. 백이 다음에 넷을 만들어도 다섯이 되는 자리가 한 곳뿐이라 흑이 막을 수 있어요.",
         ]);

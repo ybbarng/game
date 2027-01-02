@@ -753,7 +753,12 @@ function explainPick(
   }
   if (puzzle.reason === "stop")
     return [
-      "흑이 넷으로 몰아도 백이 그때마다 막으면 다섯까지 가지 못해요. 바로 이길 길이 없으니 백의 열린 셋부터 막아요.",
+      `흑은 ${fourPairs(start, variant)
+        .map((pair) => pair.map(pointName).join("·"))
+        .join(
+          ", ",
+        )}에서 넷을 만들 수 있어요. 하지만 한쪽에 두면 백이 그 짝을 막고, 그 뒤로 새로 넷을 만들 자리가 생기지 않아요.`,
+      "이렇게 넷으로 몰아 이길 길이 없으면 백의 열린 셋부터 막아요.",
       `그냥 두면 백이 ${winningFirstMoves(start, 2, variant, 2).map(pointName).join("·")} 가운데 한 곳에 두어 다섯이 되는 자리를 두 곳 만들어요. 흑은 한 곳만 막을 수 있어요.`,
       `${answers}: 열린 셋의 한쪽 끝을 막아요. 백이 다음에 넷을 만들어도 다섯이 되는 자리가 한 곳뿐이라 흑이 막을 수 있어요.`,
     ];
@@ -767,7 +772,19 @@ function explainPick(
   ];
 }
 
-/** 막으며 키우기 문제: 정답, 다른 막는 자리, 정답 뒤 흑이 막을 수 없는 넷을 두는 자리 */
+/** 흑이 두면 넷이 되는 자리와 그때 백이 막는 자리의 짝. 막는 자리에 두어도 넷이 되면 한 짝으로 묶인다 */
+function fourPairs(start: readonly Cell[], variant: Variant): number[][] {
+  const pairs = new Map<string, number[]>();
+  for (const at of fourMoves(start, 1, variant)) {
+    const block = blockFor(placed(start, at, 1), 1, variant);
+    if (block === null) continue;
+    const pair = [at, block].sort((a, b) => a - b);
+    pairs.set(pair.join(), pair);
+  }
+  return [...pairs.values()];
+}
+
+/** 막으며 키우기 문제: 정답, 다른 막는 자리,정답 뒤 흑이 막을 수 없는 넷을 두는 자리 */
 function buildPoints(puzzle: Pick, start: readonly Cell[], variant: Variant) {
   const answer = pointAt(puzzle.answers[0] as string);
   const others = blockingMoves(start, variant).filter((at) => at !== answer);
@@ -799,7 +816,10 @@ export function explainMarks(puzzle: OmokPuzzle): {
         other: puzzle.white.map(pointAt),
       };
     if (puzzle.reason === "stop")
-      return { main: puzzle.answers.map(pointAt), other: [] };
+      return {
+        main: puzzle.answers.map(pointAt),
+        other: fourPairs(start, variant).flat(),
+      };
     const { answer, others, next } = buildPoints(puzzle, start, variant);
     return { main: [answer], other: [...others, ...next] };
   }
