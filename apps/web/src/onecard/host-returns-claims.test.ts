@@ -31,16 +31,22 @@ it.each([
   expect(room.incidents).toEqual([]);
 });
 
-it("돌아온 판에서 더 두지 않고 끝내도, 그 뒤의 발표를 들었으면 「확인하지 못함」이다", async () => {
-  const room = await startOnecard({ bankrupt: true, plain: true });
-  await returnsAfterShouts(room, false, true, 2);
-  room.host.abandon();
-  await until(() => room.audits.length > 0, "끝 결과");
-  expect(room.audits).toEqual([{ ok: true, unchecked: SCREENS_DIFFER }]);
-  expect(room.incidents).toEqual([]);
-});
+it.each([
+  ["사람 둘인 방", { players: 2 }],
+  ["컴퓨터가 낀 방", { players: 3, bots: 1 }],
+])(
+  "%s: 돌아온 판에서 더 두지 않고 끝내도, 그 뒤의 발표를 들었으면 「확인하지 못함」이다",
+  async (_name, seats) => {
+    const room = await startOnecard({ bankrupt: true, plain: true, ...seats });
+    await returnsAfterShouts(room, false, true, 2);
+    room.host.abandon();
+    await until(() => room.audits.length > 0, "끝 결과");
+    expect(room.audits).toEqual([{ ok: true, unchecked: SCREENS_DIFFER }]);
+    expect(room.incidents).toEqual([]);
+  },
+);
 
-it("돌아온 뒤에 들은 발표의 판 번호가 게임의 마지막 판보다 크면 실패다", async () => {
+it("돌아온 방장이 아직 없는 판 번호로 발표하면 바로 알리고, 끝 결과도 실패다", async () => {
   const room = await startOnecard({ bankrupt: true, plain: true });
   await returnsAfterShouts(room, false, false);
   inflateBoards(room.host.claims, 40);
@@ -50,17 +56,20 @@ it("돌아온 뒤에 들은 발표의 판 번호가 게임의 마지막 판보�
   expect(room.audits).toEqual([
     { ok: false, reason: expect.stringContaining("없는 판을 댔어요") },
   ]);
+  // 참가자가 알린 것과 방장이 전해 들은 것
+  expect(room.incidents.map((i) => i.seat)).toEqual([0, 0]);
 });
 
-it("참가자가 둘이면, 돌아온 화면을 받은 사람은 「확인하지 못함」이고 그다음 화면부터 받은 사람은 실패다", async () => {
+it("참가자가 둘이면, 돌아온 화면을 받은 사람도 그다음 화면부터 받은 사람도 「확인하지 못함」이다", async () => {
   const room = await startOnecard({ bankrupt: true, plain: true, players: 3 });
   const { store, net } = room;
   const [first, second] = room.guests;
   if (!store || !first || !second) throw new Error("참가자 둘이 없어요.");
   const card = () => viewOf(room.host).moves.find((m) => m.type === "play");
   while (stateOf(room.host).turn !== 0 || !card()) await toNextBoard(room);
-  const kept = store.load();
+  const kept = structuredClone(store.load());
   await toNextBoard(room);
+  expect(await hostShouts(room)).toHaveLength(1);
 
   // 둘째 참가자는 방장이 전과 다른 수를 둔 뒤에 이어진다
   const late = second.transport.selfId;
@@ -91,10 +100,7 @@ it("참가자가 둘이면, 돌아온 화면을 받은 사람은 「확인하지
   await until(() => results.size === 2, "끝 결과");
   expect(Object.fromEntries(results)).toEqual({
     먼저: { ok: true, unchecked: SCREENS_DIFFER },
-    나중: {
-      ok: false,
-      reason: expect.stringContaining("화면이 기록과 맞지 않아요"),
-    },
+    나중: { ok: true, unchecked: SCREENS_DIFFER },
   });
   expect(room.incidents).toEqual([]);
 });

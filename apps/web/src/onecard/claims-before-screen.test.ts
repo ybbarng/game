@@ -142,7 +142,7 @@ it.each([
   },
 );
 
-it("끊긴 사이 발표된 외침은 듣지 못한 것으로 보고 끝 기록과 맞춰 본다", async () => {
+it("돌아온 방장의 첫 화면을 받기 전에 또 끊겼다 이어져도, 끝 결과는 「확인하지 못함」이다", async () => {
   const room = await startOnecard({ bankrupt: true, plain: true });
   while (stateOf(room.host).turn !== 0) await toNextBoard(room);
   const kept = savedIn(room);
@@ -161,8 +161,5 @@ it("끊긴 사이 발표된 외침은 듣지 못한 것으로 보고 끝 기록�
   expect(announced).toEqual([back, back]);
   while (stateOf(room.host).phase !== "over") await toNextBoard(room);
   await until(() => room.audits.length > 0, "끝 결과");
-  // 돌아온 방장의 첫 화면이 닿지 않아, 참가자는 방장이 어느 화면으로 돌아왔는지 모른다
-  expect(room.audits).toEqual([
-    { ok: false, reason: "게임 중 받은 2번째 화면이 기록과 맞지 않아요." },
-  ]);
+  expect(room.audits).toEqual([{ ok: true, unchecked: SCREENS_DIFFER }]);
 });

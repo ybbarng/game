@@ -127,6 +127,7 @@ import {
 import {
   ArrivalBook,
   arrivalsByState,
+  type Moment,
   spentOf,
   witnessTimes,
 } from "./time-witness";
@@ -297,6 +298,15 @@ interface Returned extends HostReturn {
   readonly claims: { readonly from: number; readonly to: number };
 }
 
+/** 돌아온 방장의 첫 화면을 앞서 본 적이 없어, 그대로 남은 화면을 아직 모른다 */
+interface Unplaced {
+  readonly kept: null;
+  readonly seen: number;
+  /** 그때까지 보낸 행동과 들은 발표 수 */
+  readonly sent: readonly SentAction[];
+  readonly to: number;
+}
+
 /** 보낸 행동으로 낸 카드. 예전 판이 남긴 행동에는 적혀 있지 않아 행동에 적힌 카드로 본다 */
 function cardsOf({ action, context }: SentAction): readonly string[] {
   if (context?.cards) return context.cards;
@@ -440,9 +450,21 @@ export class RemoteMatch<
   returnTo(view: View): (HostReturn & { lost: Set<SentAction> }) | null {
     const at = this.seen.lastIndexOf(JSON.stringify(view));
     if (at < 0 || at === this.seen.length - 1) return null;
-    const lost = new Set(this.outbox.slice(this.sentSeen[at]));
-    return { kept: at + 1, seen: this.seen.length, lost };
+    const kept = at + 1;
+    const lost = this.sentAfter(kept, this.outbox);
+    return { kept, seen: this.seen.length, lost };
   }
+
+  /** 마지막에 받은 화면인가 */
+  isLastSeen(view: View): boolean {
+    return this.seen.at(-1) === JSON.stringify(view);
+  }
+
+  /** `sent` 가운데 `kept`번째 화면을 받은 뒤에 보낸 행동 */
+  sentAfter(kept: number, sent: readonly SentAction[]): Set<SentAction> {
+    return new Set(sent.slice(this.sentSeen[kept - 1]));
+  }
+
   private resumed = false;
   /** 바로 앞에 받은 화면의 걸음 */
   private lastStep: number | undefined;
@@ -1138,6 +1160,8 @@ interface QueuedScreen {
   resync: boolean;
   /** 그 가운데 이 기기가 방장과 다시 이어진 뒤 처음 받은 것 */
   relinked: boolean;
+  /** 환영을 확인할 때까지 모아 둔 화면이면 닿은 때 */
+  heldAt?: Moment | undefined;
   /** 암호화방: 방장이 알린 몇 번째 걸음의 화면인가 */
   step?: number;
   /** 암호화방: 끊긴 적 없는 방장 연결 하나에서만 받아 왔나 */
@@ -1397,6 +1421,8 @@ export class GuestRoom<
     string,
     HostMessage<View, Event, ActionT>[]
   >();
+  /** `heldFromHost`에 모은 말이 처음 닿은 때 */
+  private readonly heldAt = new WeakMap<object, Moment>();
   /** `heldFromHost`에 모은 말을 한 기기(`SameDevice.deviceOf`) */
   private readonly heldBy = new Map<string, unknown>();
   /**
@@ -1824,22 +1850,64 @@ export class GuestRoom<
   private readonly claimPlaces: number[] = [];
   /** 새로고침한 방장과 이어졌을 때까지 들은 발표 수. 그 방장의 첫 화면을 받으면 null */
   private claimsAtRestart: number | null = null;
-  /** 새로고침한 방장이 앞서 본 화면으로 돌아온 때마다 */
-  private readonly returns: Returned[] = [];
+  /** 새로고침한 방장의 첫 화면이 내가 마지막에 본 것과 다를 때마다 */
+  private readonly returns: (Returned | Unplaced)[] = [];
   /** 이 게임에서 내 기기가 방장의 이름으로 알린 것이 있다 */
   private hostBlamed = false;
 
-  /** 새로고침한 방장에게서 처음 받은 화면이 앞서 본 화면이면, 그 방장에게 없을 수 있는 것을 적는다 */
+  /**
+   * 새로고침한 방장에게서 처음 받은 화면으로, 그 방장에게 없을 수 있는 것을 적는다. 앞서 본 적 없는 화면이면 내가 이어지기
+   * 전에 다른 사람이 둔 것이라, 어디서 갈라졌는지는 끝 기록에서 찾는다(`placeReturns`)
+   */
   private noteReturn(view: View): void {
     const to = this.claimsAtRestart;
     this.claimsAtRestart = null;
-    const back = to === null ? null : this.match?.returnTo(view);
-    if (to === null || !back) return;
+    const { match } = this;
+    if (to === null || !match || match.isLastSeen(view)) return;
+    const back = match.returnTo(view);
+    if (back) {
+      this.returns.push({ ...back, claims: this.claimsAfter(back.kept, to) });
+      this.arrivals.forget(back.kept);
+    } else
+      this.returns.push({
+        kept: null,
+        seen: match.seen.length,
+        sent: [...match.outbox],
+        to,
+      });
+  }
+
+  /** `to`번째 앞까지 들은 발표 가운데 `kept`번째 화면부터 들은 것 */
+  private claimsAfter(kept: number, to: number): Returned["claims"] {
     let from = to;
-    while (from > 0 && (this.claimPlaces[from - 1] as number) >= back.kept)
-      from--;
-    this.returns.push({ ...back, claims: { from, to } });
-    this.arrivals.forget(back.kept);
+    while (from > 0 && (this.claimPlaces[from - 1] as number) >= kept) from--;
+    return { from, to };
+  }
+
+  /** 돌아온 방장마다 그대로 남은 화면. 첫 화면으로 알 수 없었으면 끝 기록(`replayed`)과 맞는 데까지다 */
+  private placeReturns(
+    match: RemoteMatch<View, ActionT, Event>,
+    replayed: () => readonly string[],
+  ): Returned[] {
+    const placed: Returned[] = [];
+    for (const r of this.returns) {
+      if (r.kept !== null) {
+        placed.push(r);
+        continue;
+      }
+      const { seen } = r;
+      const kept =
+        firstUnmatched(match.seen.slice(0, seen), replayed(), placed) ?? seen;
+      // 시작 화면은 방장이 돌아와도 그대로다.
+      if (kept === 0) continue;
+      placed.push({
+        kept,
+        seen,
+        lost: match.sentAfter(kept, r.sent),
+        claims: this.claimsAfter(kept, r.to),
+      });
+    }
+    return placed;
   }
 
   /** 방장과 끊겼다(또는 방장이 바뀌었다): 지금까지 받은 발표 뒤에 받지 못한 발표가 낄 수 있다 */
@@ -3140,7 +3208,7 @@ export class GuestRoom<
     late?: LateView<View>,
   ): void {
     if (this.seat === null) return;
-    const { mine, arrival, resync, step, relinked, oneLink } =
+    const { mine, arrival, resync, step, relinked, oneLink, heldAt } =
       this.screenQueue.shift() ?? {};
     this.claims?.observe(
       snapshot.view,
@@ -3153,7 +3221,7 @@ export class GuestRoom<
       if (resync && relinked) this.noteReturn(snapshot.view);
       this.match.receive(snapshot, mine, late, resync, step, relinked, oneLink);
       if (this.match.withdrew !== withdrew) this.persistFair();
-      this.arrivals.record(this.match.place - 1, relinked);
+      this.arrivals.record(this.match.place - 1, relinked, heldAt);
       if (this.kit.timing && !this.fair) this.persistFair();
       return;
     }
@@ -3164,7 +3232,7 @@ export class GuestRoom<
       const { screenSince } = this.loadSaved() ?? {};
       if (screenSince !== undefined) this.arrivals.resume(screenSince);
     }
-    this.arrivals.record(0, relinked || this.reloaded !== false);
+    this.arrivals.record(0, relinked || this.reloaded !== false, heldAt);
     this.match = new RemoteMatch<View, ActionT, Event>(
       this.seat,
       snapshot,
@@ -3637,6 +3705,9 @@ export class GuestRoom<
     const held = this.heldFromHost.get(from) ?? [];
     // 방장이 아닌 연결이 쏟아 내도 끝없이 쌓이지 않게 한 연결에 일정 수까지만
     if (held.length < 500) held.push(message);
+    // 환영을 또 확인하는 중이면 풀어 준 것이 다시 모인다.
+    if (!this.heldAt.has(message))
+      this.heldAt.set(message, this.arrivals.moment());
     this.heldFromHost.set(from, held);
     this.heldBy.set(from, this.sameDevice.deviceOf(from));
     return true;
@@ -3967,6 +4038,7 @@ export class GuestRoom<
           arrival: this.claims?.arrive(message.view),
           resync: message.resync === true,
           relinked,
+          heldAt: this.heldAt.get(message),
         };
         this.screenQueue.push(queued);
         // 암호화방의 방장은 언제나 시드를 먼저 공개한다. 시드 없이 화면이 왔으면 방장 기기가 섞은 일반방이다.
@@ -4656,6 +4728,23 @@ export class GuestRoom<
     );
   }
 
+  /** 기록을 처음부터 다시 돌려 본 그 자리의 화면들. 규칙에 맞지 않는 행동 앞까지 */
+  private screensOf(
+    from: State,
+    log: readonly KitLoggedAction<ActionT>[],
+    seat: number,
+  ): string[] {
+    let state = from;
+    const screens = [JSON.stringify(this.kit.viewOf(state, seat))];
+    for (const entry of log) {
+      const next = this.kit.step(state, entry.seat, entry.action);
+      if (!next.ok) break;
+      state = next.state;
+      screens.push(JSON.stringify(this.kit.viewOf(state, seat)));
+    }
+    return screens;
+  }
+
   /**
    * 방장이 공개한 값으로 시드와 진행을 다시 계산해 내가 본 것과 맞춰 본다. `answer`는 결과를 듣지 못한 내 행동의 답을
    * 기다린 끝이다(아직 기다리지 않았으면 없다)
@@ -4696,7 +4785,11 @@ export class GuestRoom<
     let before = state;
     const replayedViews = [JSON.stringify(this.kit.viewOf(state, this.seat))];
     const { match } = this;
-    const returns = this.hostBlamed ? [] : this.returns;
+    const returns = this.hostBlamed
+      ? []
+      : this.placeReturns(match, () =>
+          this.screensOf(state, log, this.seat as number),
+        );
     /** 돌아온 방장에게 없는 것이 있었다 */
     let behind = false;
     const context: VerifyContext = {

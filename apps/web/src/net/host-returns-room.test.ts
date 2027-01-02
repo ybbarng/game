@@ -86,11 +86,20 @@ async function openRoom() {
         () =>
           (moves(now.host) ?? 0) >= count && moves(guest) === moves(now.host),
       ),
-    /** 방장이 저장본 `kept`로 돌아온다 */
-    async returnsWith(kept: ReturnType<typeof saved.load>) {
+    /** 방장이 저장본 `kept`로 돌아온다. `first`가 있으면 철수가 이어지기 전에 방장이 거기에 둔다 */
+    async returnsWith(kept: ReturnType<typeof saved.load>, first?: string) {
+      const id = `${now.host.transport.selfId}-reloaded`;
+      if (first) net.keepUnlinked(id, "g0");
       net.disconnect(now.host.transport.selfId);
       now.tab.reload(now.host);
-      now = openHost(`${now.host.transport.selfId}-reloaded`, kept);
+      now = openHost(id, kept);
+      if (first) {
+        await until(() => now.host.match?.current().decision);
+        expect(
+          now.host.match?.submit({ type: "place", at: pointAt(first) }),
+        ).toEqual({ ok: true });
+        net.link(id, "g0");
+      }
       await until(() => now.host.lobby().seats[1]?.connected === true);
       await synced();
     },
@@ -121,13 +130,13 @@ function blamesHost({ guest }: Room) {
   room.raiseIncident({ seat: 0, reason: "방장의 말이 전과 달라요." });
 }
 
-/** 돌 넷을 둔 뒤 방장이 둘을 둔 화면으로 돌아온다 */
-async function returned(room?: Room): Promise<Room> {
+/** 돌 넷을 둔 뒤 방장이 둘을 둔 화면으로 돌아온다. `first`는 철수가 이어지기 전에 방장이 두는 수 */
+async function returned(room?: Room, first?: string): Promise<Room> {
   room ??= await openRoom();
   await room.place("H8", "H9");
   const kept = room.save();
   await room.place("J9", "J10");
-  await room.returnsWith(kept);
+  await room.returnsWith(kept, first);
   return room;
 }
 
@@ -149,6 +158,20 @@ it.each([
     { ok: true, midway: true, unchecked: SCREENS_DIFFER },
   ]);
 });
+
+it.each([
+  ["이어서 두면", ["K10", "L9"]],
+  ["더 두지 않으면", []],
+])(
+  "참가자가 이어지기 전에 방장이 다른 수를 두었어도, %s 「확인하지 못함」이다",
+  async (_name, more) => {
+    const room = await returned(undefined, "K9");
+    await room.place(...more);
+    expect(await room.end()).toEqual([
+      { ok: true, midway: true, unchecked: SCREENS_DIFFER },
+    ]);
+  },
+);
 
 it("내 기기가 방장의 이름으로 알린 게임은 기록이 본 것과 같아야 통과한다", async () => {
   const room = await returned();
