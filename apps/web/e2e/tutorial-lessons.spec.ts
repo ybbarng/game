@@ -45,11 +45,11 @@ import {
 } from "./test";
 import {
   everyPixel,
-  overflowingGlue,
+  overflowingGlueAll,
   renderedLines,
   renderedLinesAll,
   SIGN_WIDTHS,
-  signSplits,
+  signSplitsAll,
   suitSplits,
   tableSpills,
   widenText,
@@ -376,8 +376,8 @@ async function finishRecordLesson(
 }
 
 /**
- * 문단 폭을 바꿔 재기 전에, 그 문단이 `width`까지 정말 넓어지는지 본다. 도우미는 최대 폭만 정해서, 창이 좁으면 문단이 더 넓어지지
- * 않은 채 같은 폭만 되풀이해 재고도 통과한다
+ * 최대 폭만 바꿔 재기(`suitSplits`, 짧은 셈식) 전에, 그 문단이 `width`까지 정말 넓어지는지 본다. 창이 좁으면 문단이 더 넓어지지
+ * 않은 채 같은 폭만 되풀이해 재고도 통과한다. 폭을 직접 정하는 `glueFits`의 도우미는 스스로 본다
  */
 async function reaches(p: Locator, width: number, what: string) {
   const actual = await p.evaluate((el, px) => {
@@ -390,21 +390,23 @@ async function reaches(p: Locator, width: number, what: string) {
   expect(actual, `${what} 문단 폭`).toBe(width);
 }
 
-/** 문단을 이 폭들로 바꿔 가며, 묶어 둔 자리가 넘치지 않는지 잰다. 넓은 창에서 부른다. 잰 묶음 수를 돌려준다 */
-async function glueFits(p: Locator, what: string): Promise<number> {
-  const widths = [160, 200, 240];
-  await reaches(p, Math.max(...widths), what);
-  const glue = await overflowingGlue(p, widths);
+const GLUE_WIDTHS = [160, 200, 240];
+
+/**
+ * 문단들을 이 폭들로 바꿔 가며, 묶어 둔 자리가 넘치지 않는지 한 번에 잰다. 문단 폭을 직접 정하니 창이 좁아도 된다. 잰 묶음 수를
+ * 돌려준다
+ */
+async function glueFits(ps: Locator, what: string): Promise<number> {
+  await expect(ps).not.toHaveCount(0);
+  const glue = await overflowingGlueAll(ps, GLUE_WIDTHS);
   expect(glue.over, what).toEqual([]);
-  const signs = await signSplits(p, SIGN_WIDTHS);
+  const signs = await signSplitsAll(ps, SIGN_WIDTHS);
   expect(signs.split, `${what} 줄 끝에 남은 셈 기호`).toEqual([]);
   return glue.checked;
 }
 
 /** 정답을 고른 뒤의 풀이 상자도 같은 폭들로 잰다. 상자 안쪽이라 휴대폰에서는 문단보다 24px 좁다 */
 async function solutionFits(page: Page, what: string) {
-  if (page.viewportSize()?.width !== WIDE.width)
-    await page.setViewportSize(WIDE);
   const box = page
     .locator("main [data-live-box]")
     .filter({ hasText: "정답이에요!" });
@@ -420,14 +422,15 @@ async function gluedAtAnyWidth(
   title: string,
   what: string,
 ): Promise<number> {
-  if (page.viewportSize()?.width !== WIDE.width)
+  const formula = FORMULA_LINES[title];
+  const suitText = SUIT_LINES[title];
+  if ((formula || suitText) && page.viewportSize()?.width !== WIDE.width)
     await page.setViewportSize(WIDE);
   // 셈식을 묶은 자리는 더 좁은 칸에서도 넘치지 않는다
   for (const p of await atLeastOne(page.locator("main p")))
     if (/\d [÷×+−=] \d/.test(await p.innerText()))
       expect(await glueFits(p, what), what).toBeGreaterThan(0);
   // 짧은 셈식은 「8 / ÷ 15」로 갈리지 않는다. 갈리는 폭은 30px쯤 이어지므로 8px씩 바꿔 잰다
-  const formula = FORMULA_LINES[title];
   if (formula) {
     const line = page.locator("main p", { hasText: formula });
     await reaches(line, 320, what);
@@ -443,7 +446,6 @@ async function gluedAtAnyWidth(
     });
   }
   // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬가 많은 문단에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
-  const suitText = SUIT_LINES[title];
   if (!suitText) return 0;
   const line = page.locator("main p", { hasText: suitText });
   await reaches(line, 320, what);
@@ -507,10 +509,7 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       });
     await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain") {
-      if (page.viewportSize()?.width !== WIDE.width)
-        await page.setViewportSize(WIDE);
-      for (const p of await atLeastOne(page.locator("main p")))
-        await glueFits(p, what);
+      await glueFits(page.locator("main p"), what);
     } else {
       await press(page, step.options[step.answer] as string);
       await expect(page.getByText("정답이에요!")).toBeVisible();

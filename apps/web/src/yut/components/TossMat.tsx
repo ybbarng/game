@@ -165,6 +165,11 @@ function recordStats(scene: TossScene): void {
   };
 }
 
+/** 지금부터 굴리는 연출이 끝날 시각을 남긴다(화면 시험이 그 앞까지 시계를 감는다) */
+function recordEnd(plan: TossPlan): void {
+  window.__yutTossEndsAt = performance.now() + plan.duration * 1000;
+}
+
 /** 가락이 멍석에 닿는 소리(세기 세 단계) */
 function impactSound(_stick: number, strength: number): void {
   playUiCue("yutHit", {
@@ -265,6 +270,8 @@ declare global {
   interface Window {
     /** 화면 시험·성능 재기: 마지막 연출의 그리기 시간 */
     __yutToss?: FrameStats & { plays: number };
+    /** 화면 시험: 지금(또는 마지막) 연출이 끝나는 시각(performance.now 기준 ms) */
+    __yutTossEndsAt?: number;
   }
 }
 
@@ -342,6 +349,7 @@ export function TossMat({
       scene.setActive(true);
       setPlaying(true);
       rolling3d.current = index;
+      recordEnd(plan);
       scene.play(plan, {
         onImpact: impactSound,
         onStop: () => buzz("stick"),
@@ -483,6 +491,7 @@ export function ReplayMat({
     const bonus = isBonus(viewRef.current.lastThrow);
     scene.setActive(true);
     setPlaying(true);
+    recordEnd(cue.plan);
     scene.play(cue.plan, {
       onImpact: impactSound,
       onDone: () => {
