@@ -1939,7 +1939,7 @@ export const OMOK_PUZZLE_SETS: readonly OmokPuzzleSet[] = [
     summary:
       "백이 넷으로 몰아붙여 이기는 길이 숨어 있어요. 그 길에서 백이 꼭 지나야 하는 자리를 먼저 막아요.",
     prompt: "백의 공격을 미리 막으세요.",
-    hint: "백이 넷을 이어 만들 수 있는 줄을 따라가 봐요. 그런 줄 두 개가 만나는 자리를 막아요.",
+    hint: "백이 넷을 이어 만들어 이기는 길을 끝까지 따라가 봐요. 길이 여럿이면, 그 길을 모두 끊는 자리를 찾아요.",
     puzzles: defend("defend", DEFEND),
   },
   {

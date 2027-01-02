@@ -32,6 +32,24 @@ describe("막기 문제(백의 몰아붙이기 끊기)", () => {
       expect(explainSolved(p).length).toBeGreaterThan(0);
     },
   );
+
+  it("도움말: 백이 이기는 길은 판마다 둘 이상의 자리에서 시작하고, 정답은 그 길을 모두 끊는다", () => {
+    expect(OMOK_PUZZLE_SETS.find((s) => s.id === "defend")?.hint).toBe(
+      "백이 넷을 이어 만들어 이기는 길을 끝까지 따라가 봐요. 길이 여럿이면, 그 길을 모두 끊는 자리를 찾아요.",
+    );
+    expect(defends.length).toBeGreaterThan(0);
+    for (const p of defends) {
+      const { board } = puzzleState(p);
+      const firsts = (b: typeof board) =>
+        names(winningFirstMoves(b, 2, variantOf(p), p.within));
+      expect(firsts(board).length, p.id).toBeGreaterThan(1);
+      for (const answer of p.answers) {
+        const after = [...board];
+        after[pointAt(answer)] = 1;
+        expect(firsts(after), `${p.id} ${answer}`).toEqual([]);
+      }
+    }
+  });
 });
 
 /** 자리 번호 순서(`stopsOf`가 돌려주는 순서) */
