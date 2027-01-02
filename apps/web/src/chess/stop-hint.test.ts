@@ -18,7 +18,12 @@ import {
 } from "@game/chess-ai";
 import { describe, expect, it } from "vitest";
 
-import { DRILL_GOAL, ENDGAME_LIMIT, methodSteps } from "./endgame";
+import {
+  DRILL_GOAL,
+  ENDGAME_LIMIT,
+  endgamePages,
+  methodSteps,
+} from "./endgame";
 import { missText } from "./endgame-words";
 import { qpDrillLines } from "./kqkp-drills";
 import { rpDrillLines } from "./krkp-drills";
@@ -154,7 +159,7 @@ describe("룩 대 폰", () => {
 
   it("자른 연습은 룩을 두고 킹만 다가가고, 자르지 못한 연습은 킹을 데려오다 폰 앞을 막거나 룩을 폰 뒤로 옮긴다", () => {
     expect(hint("RP")).toBe(
-      "룩이 흑 킹을 폰에서 잘랐으면 룩은 두고 내 킹을 폰 쪽으로 데려가요. 자르지 못했으면 내 킹으로 폰 앞을 막고, 룩으로 흑 킹을 밀어낸 뒤 룩이 잡히지 않게 폰을 잡아요. 막기 전에 폰이 승급 칸 바로 앞까지 오면, 룩을 폰 뒤로 옮겨 승급한 기물을 잡아요.",
+      "룩이 흑 킹을 폰에서 잘랐으면 내 킹만 폰 쪽으로 데려가요. 자르지 못했으면 내 킹을 승급 칸 쪽으로 데려와 폰 앞을 막아요. 막기 전에 폰이 승급 칸 바로 앞까지 오면, 룩을 폰 뒤로 옮겨 승급한 기물을 잡아요. 막은 뒤에는 룩으로 흑 킹을 밀어내고, 룩이 잡히지 않는지 보고 폰을 잡아요.",
     );
     const seen = rpDrillLines().map((line) => {
       const stages = line.white.map((m) => m.stage);
@@ -178,26 +183,38 @@ describe("룩 대 폰", () => {
     expect(seen).toEqual(["폰 앞을 막음", "룩을 폰 뒤로", "자름: 킹만"]);
   });
 
+  it("폰 앞을 막은 뒤 할 일은 강의의 「내 킹이 폰 앞으로」 쪽과 같은 말이다", () => {
+    const said =
+      "룩으로 흑 킹을 밀어내고, 룩이 잡히지 않는지 보고 폰을 잡아요.";
+    expect(hint("RP")).toContain(said);
+    const page = endgamePages("RP").find((p) =>
+      p.title.includes("내 킹이 폰 앞으로"),
+    );
+    expect(page?.body.join(" ")).toContain(said);
+  });
+
+  /** 글대로 둔 수인가 */
+  const follows = (st: StopState, move: Move) => {
+    const { s } = st;
+    const king = move.from === s.wk;
+    const front = (at: number) => sameFile(at, s.b) && at > s.b;
+    const behind = (at: number) => sameFile(at, s.b) && at < s.b;
+    // 폰 앞을 막았으면 룩을 움직이고(잃는 수는 `outcomes`가 뺀다), 폰은 룩이 되잡히지 않을 때 잡는다
+    if (!rpCutOff(s) && front(s.wk))
+      return move.capture
+        ? !rpMoves(rpPlay(st, move)).some((r) => r.capture)
+        : !king;
+    if (move.capture) return false;
+    if (rpCutOff(s)) return king && steps(move.to, s.b) < steps(s.wk, s.b);
+    // 폰이 승급 칸 바로 앞이면 룩부터 폰 뒤로. 이미 뒤에 있으면 다시 킹
+    if (s.b >> 3 === 6 && !behind(s.a)) return !king && behind(move.to);
+    const promo = 56 + (s.b & 7);
+    return (
+      king && (steps(move.to, promo) < steps(s.wk, promo) || front(move.to))
+    );
+  };
+
   it("글대로 둔 수는 수순의 판에서 비기지 않는다. 벗어난 판에서는 셋째 연습에서만 비긴다", () => {
-    const follows = (st: StopState, move: Move) => {
-      const { s } = st;
-      const king = move.from === s.wk;
-      const front = (at: number) => sameFile(at, s.b) && at > s.b;
-      const behind = (at: number) => sameFile(at, s.b) && at < s.b;
-      // 폰 앞을 막았으면 룩을 움직이고(잃는 수는 `outcomes`가 뺀다), 폰은 룩이 되잡히지 않을 때 잡는다
-      if (!rpCutOff(s) && front(s.wk))
-        return move.capture
-          ? !rpMoves(rpPlay(st, move)).some((r) => r.capture)
-          : !king;
-      if (move.capture) return false;
-      if (rpCutOff(s)) return king && steps(move.to, s.b) < steps(s.wk, s.b);
-      // 폰이 승급 칸 바로 앞이면 룩부터 폰 뒤로. 이미 뒤에 있으면 다시 킹
-      if (s.b >> 3 === 6 && !behind(s.a)) return !king && behind(move.to);
-      const promo = 56 + (s.b & 7);
-      return (
-        king && (steps(move.to, promo) < steps(s.wk, promo) || front(move.to))
-      );
-    };
     const all = (part: "line" | "later") =>
       RECORD.RP.map((d) => outcomes("RP", [d[part] as HintMoves], follows));
     const next = expect.any(Number);
@@ -215,5 +232,15 @@ describe("룩 대 폰", () => {
         move.capture && !rpCutOff(s) && sameFile(s.wk, s.b) && s.wk > s.b,
     );
     expect(takes).toEqual({ next: 13 });
+  });
+
+  it("막은 뒤에도 흑 킹이 지키는 폰을 룩으로 잡으면 룩이 잡혀 비긴다. 글대로 둔 수에는 들지 않는다", () => {
+    // 기록의 판에는 되잡히는 잡기가 없어 판을 직접 놓는다: 내 킹 e2, 룩 e7, 흑 킹 d5, 흑 폰 e4(표로 백이 이기는 판)
+    const st = hintState("RP", "e2e7d5e4");
+    const take = rpMoves(st).find((m) => m.capture);
+    if (!take) throw new Error("폰을 잡을 수 없다");
+    expect(name(take.from) + name(take.to)).toBe("e7e4");
+    expect(whyNot("RP", st, take)).toBe("draw");
+    expect(follows(st, take)).toBe(false);
   });
 });

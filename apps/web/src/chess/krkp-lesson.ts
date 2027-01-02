@@ -347,7 +347,7 @@ export function rpPages(): EndgamePage[] {
     },
     drillPage(front, "경주: 내 킹이 폰 앞으로", [
       `그림은 흑 폰이 ${name(front.start.s.b)}, 흑 킹이 폰 곁 ${name(front.start.s.bk)}, 내 룩이 ${name(front.start.s.a)}에 있는 판이에요. 폰은 승급 칸 ${r1.promo}까지 ${r1.pawn}수가 남았고, 내 킹은 ${name(front.start.s.wk)}에서 ${r1.promo}까지 ${r1.king}걸음이라 늦지 않아요.`,
-      "내 킹이 폰 앞을 막으면 폰은 더 나가지 못해요. 그때 룩으로 흑 킹을 밀어낸 뒤 룩이 잡히지 않게 폰을 잡아요.",
+      "내 킹이 폰 앞을 막으면 폰은 더 나가지 못해요. 그때 룩으로 흑 킹을 밀어내고, 룩이 잡히지 않는지 보고 폰을 잡아요.",
     ]),
     drillPage(behind, "경주: 룩을 폰 뒤로", [
       `그림은 흑 폰이 ${name(behind.start.s.b)}, 흑 킹이 폰 곁 ${name(behind.start.s.bk)}, 내 룩이 ${name(behind.start.s.a)}에 있는 판이에요. 폰은 ${r2.promo}까지 ${r2.pawn}수, 내 킹은 ${name(behind.start.s.wk)}에서 ${r2.king}걸음이라 ${r2.king - r2.pawn}수 늦어요.`,
