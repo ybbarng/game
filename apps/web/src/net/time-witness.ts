@@ -73,18 +73,24 @@ export class ArrivalBook {
     this.last = { at: since, since, hidden: false };
   }
 
+  /** 지금 닿은 화면의 때 */
+  moment(): Pick<Arrival, "at" | "hidden"> {
+    return { at: this.clock.now(), hidden: this.hidden };
+  }
+
   /**
    * `index`번째 화면을 받았다. 이미 적은 화면이면 처음 닿은 때를 그대로 둔다. `rejoined`는 내 기기가 방장과 다시 이어진 뒤
-   * 처음 받은 화면인가: 끊긴 사이에 나온 화면은 그 상태가 된 때보다 늦게 닿는다
+   * 처음 받은 화면인가: 끊긴 사이에 나온 화면은 그 상태가 된 때보다 늦게 닿는다. 모아 두었다가 이제 처리하는 화면이면
+   * `moment`로 닿은 때를 준다
    */
-  record(index: number, rejoined = false): void {
-    const at = this.clock.now();
+  record(index: number, rejoined = false, moment = this.moment()): void {
+    const { at, hidden } = moment;
     const { last } = this;
     const before = last && !last.hidden ? last.at : Number.NEGATIVE_INFINITY;
     this.last = this.arrivals[index] ??= {
       at,
       segment: this.segment,
-      hidden: this.hidden,
+      hidden,
       // 그사이 기기 시계를 뒤로 맞췄으면 앞 화면이 더 늦은 때로 적혀 있다.
       since: rejoined ? Math.min(before, at) : at,
     };

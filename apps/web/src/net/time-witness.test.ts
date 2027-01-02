@@ -417,6 +417,21 @@ describe("닿은 시각 적기", () => {
     expect(book.arrivals).toEqual([at(1_000, 0), at(21_000, 1, false, 1_000)]);
   });
 
+  it("모아 두었다가 나중에 처리하는 화면은 닿은 때와 그때 가려져 있었는지로 적는다", () => {
+    const clock = new ManualClock();
+    const book = new ArrivalBook(clock);
+    clock.advance(1_000);
+    const first = book.moment();
+    clock.advance(20_000);
+    book.setHidden(true);
+    const second = book.moment();
+    clock.advance(5_000);
+    book.setHidden(false);
+    book.record(0, false, first);
+    book.record(1, false, second);
+    expect(book.arrivals).toEqual([at(1_000, 2), at(21_000, 2, true)]);
+  });
+
   it("앞 화면이 없거나 가려진 채 닿았으면 언제부터의 상태인지 모른다고 적는다", () => {
     const clock = new ManualClock();
     const book = new ArrivalBook(clock);

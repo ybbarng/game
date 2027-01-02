@@ -200,6 +200,17 @@ async function twoClocks() {
       net.reconnect("a");
       return linked(true);
     },
+    /** 방장의 환영만 참가자에게 닿지 않는다. 돌려준 함수를 부르면 그 뒤 것은 닿는다 */
+    loseWelcomes: () => {
+      const { transport } = host;
+      const { send } = transport;
+      transport.send = (message, to) => {
+        if ((message as { t?: string }).t !== "welcome") send(message, to);
+      };
+      return () => {
+        transport.send = send;
+      };
+    },
     reloadGuest: async () => {
       net.disconnect("a");
       guest.leave();
@@ -333,6 +344,30 @@ describe("다시 이어진 방의 시간 확인", () => {
     await room.place("G8");
     await room.place("G9");
     room.guest.match?.submit({ type: "resign" });
+    expect(await room.audit()).toEqual({ ok: true });
+  });
+
+  it("다시 이어졌지만 환영이 늦어, 그사이 온 화면을 시간패 뒤에야 본 참가자", async () => {
+    const room = await twoClocks();
+    // 참가자가 기본 시간과 초읽기 두 번을 쓰고 마지막 30초만 남긴다
+    if (!room.guestTurn()) await room.place("H8");
+    room.pass(245_000);
+    await room.place("H9");
+    const welcome = room.loseWelcomes();
+    await room.disconnect();
+    await room.reconnect();
+    room.pass(2_000);
+    room.match.submit({ type: "place", at: pointAt("G8") });
+    await flush();
+    room.pass(30_001);
+    await until(() => room.match.current().result !== null);
+    await flush();
+    welcome();
+    // 참가자가 10초마다 다시 청해 환영을 받는다
+    await until(() => {
+      room.pass(1_000);
+      return room.guest.match?.current().result != null;
+    });
     expect(await room.audit()).toEqual({ ok: true });
   });
 
