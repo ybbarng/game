@@ -29,8 +29,12 @@ import {
 import { squareAt } from "@game/chess-engine";
 
 import { RP_CASES, rpCut, rpCutAnswer, rpJudge, rpLooseOf } from "./krkp-cases";
-import { RP_DRILL_TEXTS, RP_SOURCE } from "./krkp-drills";
-import { rpDrillLines, rpSourceState } from "./krkp-lesson";
+import {
+  RP_DRILL_TEXTS,
+  RP_SOURCE,
+  rpDrillLines,
+  rpSourceState,
+} from "./krkp-drills";
 
 declare const console: { log(...args: unknown[]): void };
 

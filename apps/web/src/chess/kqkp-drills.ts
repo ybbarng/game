@@ -6,6 +6,8 @@
  * 정확한 표의 값과 흑의 수가 같은지 본다.
  * 차례: 가운데(e) 폰 → 나이트(b) 폰(내 킹이 h8에서 걸어온다) → 비숍(c) 폰·룩(a) 폰(내 킹이 가까워 이긴다)
  */
+import { type QpLine, qpParseLine, qpStart } from "@game/chess-ai";
+
 /**
  * 강의 그림에 쓰는 출처 판과 수순(영어 위키백과 「Queen versus pawn endgame」). 시작 판은 [백 킹, 퀸, 흑 킹, 흑 폰], 차례는
  * `turn`. bench가 수순이 규칙에 맞는지와 정확한 표의 결과(`expect`)를 본다.
@@ -65,3 +67,20 @@ export const QP_DRILL_TEXTS: readonly {
     text: "Qe5 Kb1 Qe1 Kb2 Qc3 Kb1 Qc2 Ka1 Qc1",
   },
 ];
+
+let lines: QpLine[] | null = null;
+/** 연습 수순들(`QP_DRILL_TEXTS`의 글) */
+export function qpDrillLines(): QpLine[] {
+  lines ??= QP_DRILL_TEXTS.map((d) => qpParseLine(qpStart(...d.start), d.text));
+  return lines;
+}
+
+/** 출처 수순(강의 그림, `QP_SOURCE`) */
+export function qpSourceLine(key: keyof typeof QP_SOURCE): QpLine {
+  const src = QP_SOURCE[key];
+  const start = qpStart(...src.start);
+  const st = { ...start, s: { ...start.s, stm: src.turn } };
+  return src.text
+    ? qpParseLine(st, src.text)
+    : { start: st, white: [], black: [] };
+}

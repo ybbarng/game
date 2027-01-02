@@ -70,7 +70,7 @@ if (!set) throw new Error("비숍과 나이트 묶음이 없다");
 
 describe("확인 기록(bench)", () => {
   it("기록이 지금 소스로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
-    expect(kbnkSourceCount()).toBe(3);
+    expect(kbnkSourceCount()).toBe(5);
     expect(CHECKED.source).toBe(kbnkSourceHash());
     expect(CHECKED.limits).toEqual(kbnkDrillLimits());
   });
