@@ -543,7 +543,7 @@ describe("수상전", () => {
         } else {
           count.fill++;
           expect(text).toBe(FILL);
-          // 흑 눈이 둘 넘게 갈린 판은 눈을 가리지 못한다. 그 판에서는 눈을 빼지 않고 메울 자리 모두로 본다
+          // 한 무리에 눈이 둘 이상인 판은 눈을 가리지 못한다. 그 판에서는 눈을 빼지 않고 메울 자리 모두로 본다
           if (!split) count.noEye++;
           const spots = legalPoints(state)
             .filter((m) => fills.includes(m) && !eye.includes(m))
