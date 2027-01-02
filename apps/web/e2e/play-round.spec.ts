@@ -148,7 +148,10 @@ test(
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
-    await prepareFast(page);
+    // 사건 사이의 기다림을 거의 없앤다(진행 순서는 같다). 판 끝 띠가 떠 있는 시간은 이 속도를 따르지 않는다
+    await prepareFast(page, {
+      "mighty-settings": { state: { speed: 1000, sound: false }, version: 0 },
+    });
     await page.clock.install();
     // 판을 씨앗으로 고정한다(사람 자리는 늘 출마하고 낼 수 있는 첫 카드를 내니 판 전체가 같다). 내가 주공이 되고, 복기의
     // 상황판·해설 견주기가 운에 따라 견줄 걸음을 못 찾는 일이 없게
@@ -165,10 +168,11 @@ test(
     await expectHandFits(page, 10);
 
     const did: string[] = [];
-    await endHeld(page, async () => {
-      let tookTrickShot = false;
+    const cardsPlayed = () => did.filter((d) => d === "카드").length;
+    let tookTrickShot = false;
+    const playUntil = async (done: () => boolean) => {
       // 내 할 일은 공약, 버리기, 프렌드, 카드 열 장과 이어 묻는 것뿐이라 한 판에 서른 번이 안 된다
-      while (did.at(-1) !== "판 끝") {
+      while (!done()) {
         expect(did.length, `판이 끝난다: ${did}`).toBeLessThan(60);
         await resizeFor(page, did.length);
         did.push(await stepOnce(page));
@@ -183,7 +187,11 @@ test(
           tookTrickShot = true;
         }
       }
-    });
+    };
+    // 시계는 판 끝 띠를 놓치지 않게 마지막 카드를 낼 때만 멈춘다. 판 내내 멈춰 두면 컴퓨터가 둘 때마다 도는 타이머를 밖에서 하나씩
+    // 감아야 해, 오가는 데만 몇 초가 걸린다
+    await playUntil(() => cardsPlayed() === 9);
+    await endHeld(page, () => playUntil(() => did.at(-1) === "판 끝"));
 
     // 내가 주공인 판이라 공약부터 마지막 카드까지 내 할 일을 모두 지났다
     expect(did, "내가 주공이 되지 못했으면 `?seed=`를 다시 고른다").toEqual(
