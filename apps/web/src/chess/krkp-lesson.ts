@@ -20,10 +20,8 @@ import {
   rpLineMove,
   rpLineState,
   rpMated,
-  rpParseLine,
   rpPlay,
   rpSquareName,
-  rpStart,
   type TbMove,
   tbInCheck,
 } from "@game/chess-ai";
@@ -34,7 +32,7 @@ import { obj, ro, subj } from "@/lib/josa";
 import type { EndgamePage, MethodStep } from "./endgame";
 import { rpKingSteps, rpPawnMoves, rpPromotionSquare } from "./krkp-cases";
 import CHECKED from "./krkp-checked.json" with { type: "json" };
-import { RP_DRILL_TEXTS, RP_SOURCE } from "./krkp-drills";
+import { rpDrillLines, rpSourceState } from "./krkp-drills";
 
 /** 단계 이름(수 보기가 보이는 단계 글) */
 export type RpRule = "rp-rook" | "rp-king" | "rp-finish" | "rp-fast";
@@ -200,22 +198,6 @@ export function rpGuide(
         note: rpMoveNote(st, fast),
       }
     : null;
-}
-
-/* ───────────────────────── 연습 수순 ───────────────────────── */
-
-let lines: RpLine[] | null = null;
-/** 연습 수순들(`krkp-drills.ts`의 글) */
-export function rpDrillLines(): RpLine[] {
-  lines ??= RP_DRILL_TEXTS.map((d) => rpParseLine(rpStart(...d.start), d.text));
-  return lines;
-}
-
-/** 그림 판(`RP_SOURCE`) */
-export function rpSourceState(key: keyof typeof RP_SOURCE): RpState {
-  const src = RP_SOURCE[key];
-  const st = rpStart(...src.start);
-  return { ...st, s: { ...st.s, stm: src.turn } };
 }
 
 /* ───────────────────────── 강의 글 ───────────────────────── */

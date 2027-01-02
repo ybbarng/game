@@ -5,13 +5,21 @@
 
 import { sourceHash } from "../lib/source-hash-suite";
 
-/** 결과를 정하는 소스: 기물 값만 센 탐색, 주된 수순 확인, 전술 판정, 기물 값 */
+/**
+ * 결과를 정하는 소스: 기물 값만 센 탐색, 주된 수순 확인, 전술 판정, 기록을 만드는 bench, 엔진의 둘 수 있는 수와 메이트 판정,
+ * 얕은 탐색과 기물 값·메이트 값, 한 칸에서 주고받는 셈. 엔진의 rules.ts는 판 크기 상수만 써서 넣지 않는다
+ */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
     "./material-line.ts",
     "./tactic-gain.ts",
     "./tactics.ts",
+    "./tactics-material.strength.ts",
+    "../../../../packages/chess-engine/src/board.ts",
+    "../../../../packages/chess-engine/src/puzzle.ts",
+    "../../../../packages/chess-ai/src/mate.ts",
     "../../../../packages/chess-ai/src/search.ts",
+    "../../../../packages/chess-ai/src/see.ts",
   ],
   { query: "?raw", import: "default", eager: true },
 );

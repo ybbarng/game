@@ -25,16 +25,14 @@ import { describe, expect, it } from "vitest";
 
 import { ENDGAME_SETS, endgamePages, methodSteps } from "./endgame";
 import CHECKED from "./kqkp-checked.json";
-import { QP_DRILL_TEXTS } from "./kqkp-drills";
+import { QP_DRILL_TEXTS, qpDrillLines, qpSourceLine } from "./kqkp-drills";
 import { kqkpSourceCount, kqkpSourceHash } from "./kqkp-hash-suite";
 import {
   qpCycles,
   qpDrillLimits,
-  qpDrillLines,
   qpFen,
   qpGuide,
   qpKingRing,
-  qpSourceLine,
 } from "./kqkp-lesson";
 
 const name = (i: number) =>
@@ -63,8 +61,8 @@ function playOnEngine(line: QpLine): string[] {
 }
 
 describe("퀸 대 폰 bench 기록", () => {
-  it("기록이 지금 소스(표·판정·수순·문제 판·확인 도구 일곱 파일)로 만든 것이다", () => {
-    expect(kqkpSourceCount()).toBe(7);
+  it("기록이 지금 소스(표·판정·수순·문제 판·확인 도구)로 만든 것이다", () => {
+    expect(kqkpSourceCount()).toBe(8);
     expect(CHECKED.source).toBe(kqkpSourceHash());
   });
 

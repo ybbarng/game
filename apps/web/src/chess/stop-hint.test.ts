@@ -19,8 +19,8 @@ import { describe, expect, it } from "vitest";
 
 import { DRILL_GOAL, ENDGAME_LIMIT, methodSteps } from "./endgame";
 import { missText } from "./endgame-words";
-import { qpDrillLines } from "./kqkp-lesson";
-import { rpDrillLines } from "./krkp-lesson";
+import { qpDrillLines } from "./kqkp-drills";
+import { rpDrillLines } from "./krkp-drills";
 import {
   stopHintSourceCount,
   stopHintSourceHash,

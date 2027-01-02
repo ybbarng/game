@@ -33,8 +33,8 @@ import {
   methodSteps,
 } from "./endgame";
 import { missText } from "./endgame-words";
-import { qpDrillLines } from "./kqkp-lesson";
-import { rpDrillLines } from "./krkp-lesson";
+import { qpDrillLines } from "./kqkp-drills";
+import { rpDrillLines } from "./krkp-drills";
 
 const text = (piece: EndgamePiece, miss: Parameters<typeof missText>[0]) =>
   missText(miss, ENDGAME_LIMIT[piece], DRILL_GOAL[piece], piece);
