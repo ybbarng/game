@@ -450,6 +450,25 @@ describe("닿은 시각 적기", () => {
     expect(book.arrivals).toEqual([at(4_000, 0, false, 1_000)]);
   });
 
+  it("끊긴 사이 기기 시계를 1분 뒤로 맞췄으면 다시 받은 때부터의 상태로 적는다", () => {
+    const clock = new ManualClock();
+    const book = new ArrivalBook(clock);
+    clock.advance(100_000);
+    book.record(0);
+    clock.advance(-55_000);
+    book.record(1, true);
+    expect(book.arrivals[1]).toEqual(at(45_000));
+  });
+
+  it("새로고침하는 사이 기기 시계를 1분 뒤로 맞춰도 다시 받은 때부터의 상태로 적는다", () => {
+    const clock = new ManualClock();
+    const book = new ArrivalBook(clock);
+    book.resume(100_000);
+    clock.advance(45_000);
+    book.record(0, true);
+    expect(book.arrivals[0]).toEqual(at(45_000));
+  });
+
   it("가려진 채 받은 화면은 언제부터의 상태인지 남기지 않는다", () => {
     const book = new ArrivalBook(new ManualClock());
     expect(book.lastSince).toBeNull();

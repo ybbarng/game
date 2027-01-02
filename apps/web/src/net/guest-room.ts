@@ -2960,7 +2960,8 @@ export class GuestRoom<
     const keptMoves = this.match
       ? this.match.keptUpTo(this.fair?.hostSteps.kept ?? null)?.moves
       : this.restoredKeptMoves;
-    const since = this.kit.timing ? this.arrivals.lastSince : null;
+    const since =
+      this.kit.timing && !this.fair ? this.arrivals.lastSince : null;
     this.fairStore.save({
       ...(keptMoves === undefined ? {} : { keptMoves }),
       ...(since === null ? {} : { screenSince: since }),
@@ -3153,7 +3154,7 @@ export class GuestRoom<
       this.match.receive(snapshot, mine, late, resync, step, relinked, oneLink);
       if (this.match.withdrew !== withdrew) this.persistFair();
       this.arrivals.record(this.match.place - 1, relinked);
-      if (this.kit.timing) this.persistFair();
+      if (this.kit.timing && !this.fair) this.persistFair();
       return;
     }
     if (this.reloaded && !this.fair) {

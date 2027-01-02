@@ -85,7 +85,8 @@ export class ArrivalBook {
       at,
       segment: this.segment,
       hidden: this.hidden,
-      since: rejoined ? before : at,
+      // 그사이 기기 시계를 뒤로 맞췄으면 앞 화면이 더 늦은 때로 적혀 있다.
+      since: rejoined ? Math.min(before, at) : at,
     };
   }
 
