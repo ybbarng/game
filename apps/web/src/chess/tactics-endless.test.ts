@@ -21,6 +21,10 @@ import {
 } from "./tactic-endless-suite";
 import DEEP from "./tactics-deep-checked.json";
 import CHECKED from "./tactics-endless-checked.json";
+import {
+  tacticsEndlessSourceCount,
+  tacticsEndlessSourceHash,
+} from "./tactics-endless-hash-suite";
 
 const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).flatMap((p) =>
   p.kind === "tactic" ? [p] : [],
@@ -59,6 +63,11 @@ describe("전술 문제: 끝없는 체크 기록", () => {
         shownMoves(p).map((l) => l.join(" ")),
       ]),
     );
+  });
+
+  it("지금 소스로 센 기록이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
+    expect(tacticsEndlessSourceCount()).toBe(4);
+    expect(CHECKED.source).toBe(tacticsEndlessSourceHash());
   });
 
   it("지금 상한과 기준값으로 센 기록이다", () => {

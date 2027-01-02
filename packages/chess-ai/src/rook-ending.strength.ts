@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { type RookEnding, rookCells, rookKey, toRookEnding } from "./krpkr";
 import { buildLucenaTable, lucenaValue } from "./lucena-table";
+import { rookProofSource } from "./proof-source-suite";
 import {
   lucenaDefinition,
   lucenaStarts,
@@ -155,6 +156,7 @@ describe("룩 끝내기 방법 확인", () => {
     console.log(
       JSON.stringify(
         {
+          source: rookProofSource(),
           philidor: {
             starts: ph.length,
             nodes: { first: pf.nodes, last: pl.nodes },
