@@ -113,7 +113,7 @@ export function BasicsApp() {
           className="mx-auto w-full max-w-sm overflow-hidden rounded-3xl bg-[radial-gradient(circle_at_50%_45%,#4a4a52_0%,#2a2a30_55%,#1f1f23_100%)]"
           data-basics-model={n}
         >
-          <CoreCube key={n} colors={settings.colors} n={n as ModelSize} />
+          <CoreCube colors={settings.colors} n={n as ModelSize} />
         </div>
         <section className="flex flex-col gap-1.5">
           <h2 className="px-1 font-semibold text-white/50 text-xs">강</h2>
