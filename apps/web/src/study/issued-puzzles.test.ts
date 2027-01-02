@@ -108,6 +108,7 @@ const RETIRED: readonly string[] = [
   "janggi trade-18",
   "janggi trade-19",
   "janggi trade-20",
+  "janggi trade-21",
 ];
 
 /** 수 배우기 기록을 만드는 파일들(`createStudyProgress("omok-study")`) */

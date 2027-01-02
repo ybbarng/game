@@ -11,6 +11,7 @@ import {
   PIECE_VALUE,
   pointName,
   pseudoTargets,
+  xyOf,
 } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
@@ -286,6 +287,8 @@ const TRICKS: Record<string, (c: Capture) => number> = {
   "다시 잡힐 때만 내 기물 값을 뺀다": (c) => c.taken - (c.back ? c.mine : 0),
   "차를 잡을 수 있으면 차, 없으면 마를 잡는다": (c) =>
     c.target === "R" ? 2 : c.target === "N" ? 1 : 0,
+  "가장 위 줄의 기물을 잡는다": (c) => -xyOf(c.move.to)[1],
+  "가장 아래 줄의 기물을 잡는다": (c) => xyOf(c.move.to)[1],
   ...Object.fromEntries(
     (["R", "C", "N", "E", "A", "P"] as const).flatMap((kind) => [
       [`${kind}로 잡는다`, (c: Capture) => (c.by === kind ? 1 : 0)],
