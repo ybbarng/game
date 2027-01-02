@@ -8,7 +8,8 @@ import {
 
 import { copula, ro, subj } from "@/lib/josa";
 import { signed } from "@/lib/signed";
-import { BEST_WORDS, mean, verdictOf } from "@/review/commentary";
+import { BEST_WORDS, verdictOf } from "@/review/commentary";
+import { mean } from "@/review/mean";
 
 import type { Commentary, Verdict } from "./kit";
 import { shownMoney } from "./shown-money";
