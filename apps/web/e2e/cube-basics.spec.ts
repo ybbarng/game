@@ -337,13 +337,15 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
+    // 2×2는 주소로 열고, 나머지는 탭을 눌러 바꾼다. 장면 하나에 모델만 바꿔 끼우므로 앞 크기의 것이 남지 않는지도 함께 본다
+    await page.goto("/cube/basics?n=2");
     // 멈춘 각(core-spin.ts REST_YAW_DEG)과 재질 수(검은 플라스틱 + 쇠 + 스티커 면 색, core-model-sizes.ts)
     for (const [n, deg, calls] of [
       ["2", 150, "5"],
       ["4", 240, "4"],
       ["5", 240, "8"],
     ] as const) {
-      await page.goto(`/cube/basics?n=${n}`);
+      if (n !== "2") await page.locator(`[data-basics-size="${n}"]`).click();
       const canvas = page.locator(
         `[data-basics-model="${n}"] [data-core-cube="live"]`,
       );
