@@ -45,25 +45,53 @@ export interface Arrival {
   segment: number;
   /** 닿을 때 화면이 가려져 있었다(닿은 시각이 늦게 적혔을 수 있다) */
   hidden: boolean;
+  /** 아무리 일러도 이때부터 그 상태다. 다시 이어진 뒤 처음 받은 화면은 그 앞 화면이 닿은 때(모르면 음의 무한대), 아니면 `at` */
+  since: number;
 }
 
 /**
  * 받은 화면마다 닿은 시각을 적는다(`RemoteMatch.seen`과 같은 차례). 끊기거나 화면이 가려지면 `breakSegment`.
  */
 export class ArrivalBook {
-  readonly arrivals: Arrival[] = [];
+  /** 화면마다 닿은 때. 돌아온 방장이 아직 다시 보내지 않은 화면은 null */
+  readonly arrivals: (Arrival | null)[] = [];
   private segment = 0;
   private hidden = false;
+  /** 마지막에 받은 화면. 새로고침했으면 그 전에 받은 것 */
+  private last: Pick<Arrival, "at" | "since" | "hidden"> | null = null;
 
   constructor(private readonly clock: Clock) {}
 
-  /** 화면 하나를 받았다 */
-  record(): void {
-    this.arrivals.push({
-      at: this.clock.now(),
+  /** 마지막에 받은 화면은 아무리 일러도 이때부터다(새로고침에 대비해 탭에 남긴다). 모르면 null */
+  get lastSince(): number | null {
+    const since = this.last && !this.last.hidden ? this.last.since : null;
+    return since === Number.NEGATIVE_INFINITY ? null : since;
+  }
+
+  /** 새로고침하기 전에 남긴 `lastSince`부터 잇는다 */
+  resume(since: number): void {
+    this.last = { at: since, since, hidden: false };
+  }
+
+  /**
+   * `index`번째 화면을 받았다. 이미 적은 화면이면 처음 닿은 때를 그대로 둔다. `rejoined`는 내 기기가 방장과 다시 이어진 뒤
+   * 처음 받은 화면인가: 끊긴 사이에 나온 화면은 그 상태가 된 때보다 늦게 닿는다
+   */
+  record(index: number, rejoined = false): void {
+    const at = this.clock.now();
+    const { last } = this;
+    const before = last && !last.hidden ? last.at : Number.NEGATIVE_INFINITY;
+    this.last = this.arrivals[index] ??= {
+      at,
       segment: this.segment,
       hidden: this.hidden,
-    });
+      since: rejoined ? before : at,
+    };
+  }
+
+  /** 새로고침한 방장이 앞 화면으로 돌아왔다: `from`번째 화면부터는 다시 오면 그때를 적는다 */
+  forget(from: number): void {
+    this.arrivals.fill(null, from);
   }
 
   /** 여기서 앞뒤로 사이를 재지 않는다(방장과 끊김, 방장이 바뀜, 다시 맞춘 화면) */
@@ -131,8 +159,8 @@ export function witnessTimes(input: WitnessInput): string | null {
       const a = arrivalOf.get(from);
       const b = arrivalOf.get(i + 1);
       // 앞 시각이 늦게 적혔으면(가려진 동안 닿음) 사이가 짧게 잰다: 믿지 않는다. 뒤가 늦은 것은 길어질 뿐이다.
-      if (a && b && !a.hidden && b.at - a.at < ms - WINDOW_SLACK_MS)
-        return `기록 ${i + 1}번째: 시간 창이 내 기기에서 ${seconds(ms - (b.at - a.at))}초 일찍 닫혔어요.`;
+      if (a && b && !a.hidden && b.at - a.since < ms - WINDOW_SLACK_MS)
+        return `기록 ${i + 1}번째: 시간 창이 내 기기에서 ${seconds(ms - (b.at - a.since))}초 일찍 닫혔어요.`;
     }
 
     const before = turns[i] ?? null;
@@ -140,7 +168,10 @@ export function witnessTimes(input: WitnessInput): string | null {
       const a = arrivalOf.get(start);
       const b = arrivalOf.get(i + 1);
       if (a && b && a.segment === b.segment && !a.hidden && !b.hidden) {
-        const off = entry.spent - (b.at - a.at);
+        // 차례는 `since`와 `at` 사이에 시작했다. 그 사이 어느 때로 봐도 맞지 않는 만큼만 어긋남이다.
+        const late = entry.spent - (b.at - a.at);
+        const off =
+          late > 0 ? Math.max(0, entry.spent - (b.at - a.since)) : late;
         const bot = botSeats.has(entry.seat);
         if (bot ? off > TURN_SLACK_MS : Math.abs(off) > TURN_SLACK_MS)
           return differs(i, entry.seat, off);
@@ -187,20 +218,22 @@ function seconds(ms: number): string {
 
 /**
  * 받은 화면(차례대로)을 다시 돌린 화면(상태 차례)에 맞춘다. 판 끝 검증의 화면 대조와 같은 방식이다: 앞에서부터
- * 처음 같은 화면에 놓는다. 같은 화면이 이어지면 첫 것만 쓴다(닿은 시각도 처음 닿은 때)
+ * 처음 같은 화면에 놓는다. 같은 화면이 이어지면 첫 것만 쓴다(닿은 시각도 처음 닿은 때). 돌아온 방장이 다시 보내지 않은
+ * 화면은 그 방장의 기록에 없을 수 있어 건너뛴다
  */
 export function arrivalsByState(
   seen: readonly string[],
-  arrivals: readonly Arrival[],
+  arrivals: readonly (Arrival | null)[],
   replayed: readonly string[],
 ): Map<number, Arrival> {
   const out = new Map<number, Arrival>();
   let cursor = 0;
   for (const [i, view] of seen.entries()) {
+    const arrival = arrivals[i];
+    if (!arrival) continue;
     while (cursor < replayed.length && replayed[cursor] !== view) cursor++;
     if (cursor === replayed.length) break;
-    const arrival = arrivals[i];
-    if (arrival && !out.has(cursor)) out.set(cursor, arrival);
+    if (!out.has(cursor)) out.set(cursor, arrival);
   }
   return out;
 }
