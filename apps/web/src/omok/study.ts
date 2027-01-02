@@ -751,6 +751,12 @@ function explainPick(
       "렌주 연구에서 흑이 이긴다고 밝혀진 첫 세 수 모양이에요.",
     ];
   }
+  if (puzzle.reason === "stop")
+    return [
+      "흑이 넷으로 몰아도 백이 그때마다 막으면 다섯까지 가지 못해요. 바로 이길 길이 없으니 백의 열린 셋부터 막아요.",
+      `그냥 두면 백이 ${winningFirstMoves(start, 2, variant, 2).map(pointName).join("·")} 가운데 한 곳에 두어 다섯이 되는 자리를 두 곳 만들어요. 흑은 한 곳만 막을 수 있어요.`,
+      `${answers}: 열린 셋의 한쪽 끝을 막아요. 백이 다음에 넷을 만들어도 다섯이 되는 자리가 한 곳뿐이라 흑이 막을 수 있어요.`,
+    ];
   const { answer, others, next } = buildPoints(puzzle, start, variant);
   return [
     `${answers}: 백 열린 셋을 막으면서 흑 열린 셋도 만들어요. 다음에 ${next.map(pointName).join("·")}에 두면 열린 넷이라, 이번엔 백이 막아야 해요.`,
@@ -792,6 +798,8 @@ export function explainMarks(puzzle: OmokPuzzle): {
         main: puzzle.answers.map(pointAt),
         other: puzzle.white.map(pointAt),
       };
+    if (puzzle.reason === "stop")
+      return { main: puzzle.answers.map(pointAt), other: [] };
     const { answer, others, next } = buildPoints(puzzle, start, variant);
     return { main: [answer], other: [...others, ...next] };
   }
