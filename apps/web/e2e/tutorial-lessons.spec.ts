@@ -376,8 +376,8 @@ async function finishRecordLesson(
 }
 
 /**
- * 문단 폭을 바꿔 재기 전에, 그 문단이 `width`까지 정말 넓어지는지 본다. 도우미는 최대 폭만 정해서, 창이 좁으면 문단이 더 넓어지지
- * 않은 채 같은 폭만 되풀이해 재고도 통과한다
+ * 최대 폭만 바꿔 재기(`suitSplits`, 짧은 셈식) 전에, 그 문단이 `width`까지 정말 넓어지는지 본다. 창이 좁으면 문단이 더 넓어지지
+ * 않은 채 같은 폭만 되풀이해 재고도 통과한다. 폭을 직접 정하는 `glueFits`의 도우미는 스스로 본다
  */
 async function reaches(p: Locator, width: number, what: string) {
   const actual = await p.evaluate((el, px) => {
@@ -393,16 +393,14 @@ async function reaches(p: Locator, width: number, what: string) {
 const GLUE_WIDTHS = [160, 200, 240];
 
 /**
- * 문단들을 이 폭들로 바꿔 가며, 묶어 둔 자리가 넘치지 않는지 한 번에 잰다. 문단 폭을 직접 정하니 창이 좁아도 된다(정말 그 폭이
- * 되었는지는 `missed`가 본다). 잰 묶음 수를 돌려준다
+ * 문단들을 이 폭들로 바꿔 가며, 묶어 둔 자리가 넘치지 않는지 한 번에 잰다. 문단 폭을 직접 정하니 창이 좁아도 된다. 잰 묶음 수를
+ * 돌려준다
  */
 async function glueFits(ps: Locator, what: string): Promise<number> {
   await expect(ps).not.toHaveCount(0);
   const glue = await overflowingGlueAll(ps, GLUE_WIDTHS);
-  expect(glue.missed, `${what} 문단 폭`).toEqual([]);
   expect(glue.over, what).toEqual([]);
   const signs = await signSplitsAll(ps, SIGN_WIDTHS);
-  expect(signs.missed, `${what} 문단 폭`).toEqual([]);
   expect(signs.split, `${what} 줄 끝에 남은 셈 기호`).toEqual([]);
   return glue.checked;
 }

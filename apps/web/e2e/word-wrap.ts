@@ -365,7 +365,7 @@ export function kelvinSplits(
  * 숫자 셈식의 기호가 줄 끝에 남은 자리를 찾는다(「3×3 + / 2×2」, 2027-01-01). 묶음이 풀린 셈식은 `overflowingGlue`에 보이지
  * 않으니, 묶음과 상관없이 글에서 숫자 사이의 기호를 찾아 뒤 숫자와 같은 줄인지 잰다. 요소의 폭을 `widths`로 바꿔 가며
  * 잰다. 갈리는 폭은 빈칸과 뒤 숫자를 더한 폭만큼 이어지고, 한 자리 수도 빈칸까지 더하면 10px이 넘어 8px 간격이면 놓치지 않는다.
- * `checked`는 잰 기호 수, `missed`는 요소가 그 폭이 되지 않아 재지 못한 것
+ * 요소가 그 폭이 되지 않으면 실패한다. `checked`는 잰 기호 수
  */
 export function signSplits(
   locator: Locator,
@@ -385,7 +385,6 @@ export function signSplitsAll(
 interface SignSplits {
   checked: number;
   split: string[];
-  missed: string[];
 }
 
 function measureSigns(
@@ -393,7 +392,6 @@ function measureSigns(
   ws: readonly number[],
 ): SignSplits {
   const split: string[] = [];
-  const missed: string[] = [];
   let checked = 0;
   for (const el of Array.isArray(target) ? target : [target]) {
     const box = el as HTMLElement;
@@ -420,7 +418,8 @@ function measureSigns(
       // 최대 폭만 정하면 좁은 창에서는 요소가 더 넓어지지 않아 같은 폭만 되풀이해 잰다
       box.style.width = box.style.maxWidth = `${w}px`;
       const { width } = box.getBoundingClientRect();
-      if (Math.abs(width - w) > 0.5) missed.push(`${w}px: ${width}px`);
+      if (Math.abs(width - w) > 0.5)
+        throw new Error(`글 상자를 ${w}px로 정했는데 ${width}px이 되었다`);
       for (const { index } of signs) {
         checked++;
         if (rectOf(index + 2).top >= rectOf(index).bottom)
@@ -431,7 +430,7 @@ function measureSigns(
     }
     box.style.width = box.style.maxWidth = "";
   }
-  return { checked, split, missed };
+  return { checked, split };
 }
 
 /** `marks`의 글자마다 바로 뒤에 붙은 글자와 같은 줄인지 폭마다 잰다 */
@@ -480,8 +479,7 @@ function splitsAfter(
 
 /**
  * 줄바꿈 없는 묶음(`[data-keep-josa]`)이 글 상자보다 넓어 넘친 자리를 찾는다(2026-12-09 큐브 ZZ 강 24자 괄호 묶음이 200px
- * 본문에서 261px). 요소의 폭을 `widths`로 바꿔 가며 견준다. `checked`는 잰 묶음 수, `missed`는 요소가 그 폭이 되지 않아
- * 재지 못한 것.
+ * 본문에서 261px). 요소의 폭을 `widths`로 바꿔 가며 견준다. 요소가 그 폭이 되지 않으면 실패한다. `checked`는 잰 묶음 수.
  * 묶음 바로 옆이 줄바꿈 없는 빈칸(U+00A0)이면 그 너머까지 끊을 곳 없는 한 덩이라, 묶음 하나가 아니라 덩이 전체의 폭을 본다
  * (2026-12-31 셈식 묶음 둘이 U+00A0으로 이어져 259px이 되었는데 하나씩만 재서 놓쳤다)
  */
@@ -503,7 +501,6 @@ export function overflowingGlueAll(
 interface GlueWidths {
   checked: number;
   over: string[];
-  missed: string[];
 }
 
 function measureGlue(
@@ -511,7 +508,6 @@ function measureGlue(
   ws: readonly number[],
 ): GlueWidths {
   const over: string[] = [];
-  const missed: string[] = [];
   let checked = 0;
   for (const el of Array.isArray(target) ? target : [target]) {
     const box = el as HTMLElement;
@@ -570,7 +566,8 @@ function measureGlue(
     for (const w of ws) {
       box.style.width = box.style.maxWidth = `${w}px`;
       const { width } = box.getBoundingClientRect();
-      if (Math.abs(width - w) > 0.5) missed.push(`${w}px: ${width}px`);
+      if (Math.abs(width - w) > 0.5)
+        throw new Error(`글 상자를 ${w}px로 정했는데 ${width}px이 되었다`);
       const style = getComputedStyle(box);
       const room =
         box.clientWidth -
@@ -584,7 +581,7 @@ function measureGlue(
     }
     box.style.width = box.style.maxWidth = "";
   }
-  return { checked, over, missed };
+  return { checked, over };
 }
 
 /**
