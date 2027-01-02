@@ -32,6 +32,29 @@ describe("막기 문제(백의 몰아붙이기 끊기)", () => {
       expect(explainSolved(p).length).toBeGreaterThan(0);
     },
   );
+
+  it("도움말: 백이 세 번 안에 이기는 길은 판마다 둘 이상의 자리에서 시작하고, 정답은 그 길을 모두 끊는다", () => {
+    const set = OMOK_PUZZLE_SETS.find((s) => s.id === "defend");
+    expect(set?.hint).toBe(
+      "백이 넷으로 몰아붙여 세 번 안에 이기는 길을 따라가 봐요. 길이 여럿이면, 그 길을 모두 끊는 자리를 찾아요.",
+    );
+    expect(set?.summary).toBe(
+      "백이 넷으로 몰아붙여 세 번 안에 이기는 길이 숨어 있어요. 그 길에서 백이 꼭 지나야 하는 자리를 먼저 막아요.",
+    );
+    // 더 긴 길을 끊는 문제를 더하면 「세 번 안에」를 문제마다 맞게 고친다
+    expect(new Set(defends.map((p) => p.within))).toEqual(new Set([3]));
+    for (const p of defends) {
+      const { board } = puzzleState(p);
+      const firsts = (b: typeof board) =>
+        names(winningFirstMoves(b, 2, variantOf(p), p.within));
+      expect(firsts(board).length, p.id).toBeGreaterThan(1);
+      for (const answer of p.answers) {
+        const after = [...board];
+        after[pointAt(answer)] = 1;
+        expect(firsts(after), `${p.id} ${answer}`).toEqual([]);
+      }
+    }
+  });
 });
 
 /** 자리 번호 순서(`stopsOf`가 돌려주는 순서) */

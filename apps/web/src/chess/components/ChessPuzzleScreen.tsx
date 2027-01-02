@@ -17,6 +17,7 @@ import {
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
 
+import { matePrompt, mateWrong } from "../mate-words";
 import { useChessStudyProgress } from "../progress";
 import {
   CHESS_PUZZLE_SETS,
@@ -85,9 +86,6 @@ const TACTIC_PROMPT: Record<Tactic, string> = {
   battery: "룩·비숍·퀸을 한 줄로 겹쳐 세워 기물을 얻으세요(겹쳐 노리기).",
   desperado: "잡힐 기물로 먼저 흑 기물을 잡으세요(데스페라도).",
 };
-
-/** 메이트까지 남은 수를 말로 */
-const MATE_IN_WORDS: Record<number, string> = { 2: "두 수", 3: "세 수" };
 
 /** 체스 문제 하나. 백이 둘 차례다 */
 export function ChessPuzzleScreen({
@@ -198,17 +196,14 @@ function ChessPuzzleRun({
   const tactic = puzzle.kind === "tactic" ? puzzle.tactic : null;
   /** 킹과 폰·바깥 패스 폰: 이기는 수 하나를 찾는 끝내기 문제 */
   const endgame = puzzle.kind === "endgame" || puzzle.kind === "outside";
+  const mateIn = puzzle.kind === "mate" ? puzzle.mateIn : 1;
   const prompt = tactic
     ? TACTIC_PROMPT[tactic]
     : endgame
       ? "백이 이기는 단 하나의 수를 찾으세요."
-      : puzzle.kind === "mate" && puzzle.mateIn === 1
-        ? "한 수로 체크메이트하세요."
-        : puzzle.kind === "mate" && run.step === 0
-          ? `${MATE_IN_WORDS[puzzle.mateIn]} 만에 메이트: 첫 수를 두세요.`
-          : puzzle.kind === "mate" && run.step < puzzle.mateIn - 1
-            ? `메이트까지 ${MATE_IN_WORDS[puzzle.mateIn - run.step]}: 다음 수를 두세요.`
-            : "이제 체크메이트하세요.";
+      : matePrompt(mateIn, run.step);
+  // 틀린 수를 둔 뒤의 판(`state`)으로 글을 고른다. 다른 때는 보이지 않는다
+  const mate = mateWrong(mateIn, run.step, state.position);
 
   return (
     <PuzzleScreen
@@ -261,7 +256,7 @@ function ChessPuzzleRun({
             ? "그 수로는 이기지 못해요."
             : endgame
               ? "그 수로는 비겨요."
-              : "메이트가 아니에요."
+              : mate.status
       }
       wrongHint={
         tactic
@@ -270,7 +265,7 @@ function ChessPuzzleRun({
             ? OUTSIDE_HINT
             : endgame
               ? KING_WAY_HINT[kingWay(puzzleState(puzzle).position, answer)]
-              : "체크를 걸고, 킹이 피할 칸을 모두 막아야 해요."
+              : mate.hint
       }
       shown={run.revealed}
       explain={run.explain}

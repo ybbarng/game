@@ -20,7 +20,7 @@ import {
   type TbMaterial,
   type TbMove,
 } from "@game/chess-ai";
-import { setTbTable } from "@game/chess-ai/tablebase";
+import { setTbTable, tbMoves } from "@game/chess-ai/tablebase";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { type DrillBoard, judgeDrill } from "./endgame";
@@ -158,6 +158,21 @@ describe.each(UNITS)("$name 판정", (u) => {
       verdict: "wrong",
       miss: "stalemate",
     });
+  });
+
+  it("흑 킹이 갈 칸이 없어도 흑 폰이 움직일 수 있으면 비기지 않는다", () => {
+    // 흑 킹 a8은 b7 룩(또는 c7 퀸)과 c6 킹에 갈 칸이 없다
+    const st = u.start("c6", "h7", "a8", u.pawn);
+    const to = u.letter === "R" ? "b7" : "c7";
+    u.setAfter(u.play(st, move(st, "h7", to)), 9);
+    expect(judge(st, "h7", to)).toEqual({ verdict: "next" });
+    // 폰까지 막히면 비긴다: 같은 자리에서 흑 폰만 없앤 판은 흑이 둘 수가 없다
+    const bare: StopState = {
+      m: { white: u.letter, black: null },
+      s: { ...st.s, b: -1 },
+      since: 0,
+    };
+    expect(tbMoves(bare.m, u.play(bare, move(bare, "h7", to)).s)).toEqual([]);
   });
 
   it("흑이 퀸으로 승급한 뒤 그 퀸을 잡지도 메이트하지도 못한 수는 실패 「promoted」다", () => {
