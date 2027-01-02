@@ -41,7 +41,10 @@ export function mateWrong(
           wrong,
           wrongHint: `빅장이 되어 점수로는 이겨요. 하지만 여기서는 외통으로 이기는 수를 찾아요. ${FACING}`,
         }
-      : { wrong: CALLED, wrongHint: `${FACING} ${scoreLine(after)}` };
+      : {
+          wrong: CALLED,
+          wrongHint: `${FACING} ${scoreLine(after)} 빅장이 되지 않게 두면서 외통을 찾아요.`,
+        };
   if (left === 1)
     return {
       wrong,
@@ -49,8 +52,9 @@ export function mateWrong(
         "장군을 부르면서, 한이 궁을 피할 수도, 장군이 오는 길을 끊을 수도, 장군 부른 기물을 잡을 수도 없는 수를 찾아요.",
     };
   const next = left === 2 ? "다음 수에" : `그다음 ${COUNT[left - 1]} 안에`;
+  // 한이 쉬는 답에만 외통이 되지 않는 틀린 수가 있어, 쉬기도 답으로 세라고 알린다
   const replies =
-    "수를 두기 전에 한이 둘 수 있는 답을 하나씩 떠올려요. 어느 답에도";
+    "수를 두기 전에 한이 둘 수 있는 답을 하나씩 떠올려요. 장군이 아니면 한은 쉴 수도 있어요. 어느 답에도";
   return {
     wrong,
     wrongHint: behind

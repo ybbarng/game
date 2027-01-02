@@ -24,7 +24,7 @@ const setOf = (id: string) => {
 describe("잡힐 기물 지키기", () => {
   it("모든 정답이 비키기, 다시 잡을 수 있게 지키기, 길 끊기 가운데 꼭 하나다", () => {
     expect(DEFEND_HINT).toBe(
-      "상대가 무엇을 노리는지 먼저 찾아요. 그 기물을 비키거나, 잡히면 다시 잡을 수 있게 지키거나, 잡으러 오는 길을 끊어요.",
+      "상대가 내 기물 가운데 무엇을 노리는지 먼저 찾아요. 그 기물을 비키거나, 잡히면 다시 잡을 수 있게 지키거나, 잡으러 오는 길을 끊어요.",
     );
     expect(setOf("defend").summary).toBe(
       "상대가 내 큰 기물을 공짜로 노려요. 그 기물을 비키거나, 다시 잡을 수 있게 지키거나, 잡으러 오는 길을 끊어요.",
@@ -145,9 +145,9 @@ describe("묶인 기물", () => {
     return inside.length === 1 ? (inside[0] as number) : null;
   };
 
-  it("두기 전에는 묶인 기물이 없고, 정답으로 옮긴 차가 한의 기물 하나를 묶으며 노린다", () => {
+  it("두기 전에는 묶인 기물이 없고, 차와 궁 사이에 한의 마나 포 하나만 놓이게 옮기는 수는 정답뿐이다", () => {
     expect(PIN_HINT).toBe(
-      "차와 한의 궁 사이에 한의 기물 하나만 놓이게 차를 옮겨요. 그 기물은 비키면 궁이 잡혀 도망가지 못해요.",
+      "내 차와 한의 궁 사이에 한의 마나 포 하나만 놓이게 차를 옮겨요. 그 기물은 비키면 궁이 잡혀 도망가지 못해요.",
     );
     const { puzzles } = setOf("pin");
     expect(puzzles.length).toBeGreaterThan(0);
@@ -158,10 +158,19 @@ describe("묶인 기물", () => {
         const wall = cell === "cR" ? between(board, at) : null;
         expect(wall !== null && board[wall]?.startsWith("h"), p.id).toBe(false);
       }
+      const fits = legalMoves(board, "c").filter((m) => {
+        if (board[m.from] !== "cR") return false;
+        const moved = applyMove(board, m);
+        const wall = between(moved, m.to);
+        return wall !== null && ["hN", "hC"].includes(moved[wall] ?? "");
+      });
+      expect(
+        fits.map((m) => `${pointName(m.from)}-${pointName(m.to)}`),
+        p.id,
+      ).toEqual([p.solution]);
       const after = applyMove(board, move);
       const pinned = between(after, move.to);
       if (pinned === null) throw new Error(`${p.id}: 묶은 기물이 없다`);
-      expect(after[pinned]?.startsWith("h"), p.id).toBe(true);
       expect(pseudoTargets(after, move.to), p.id).toContain(pinned);
       expect(
         legalMoves(after, "h").filter((m) => m.from === pinned),
@@ -182,8 +191,8 @@ describe("양수겸장", () => {
     }).length;
   };
 
-  it("두 곳을 함께 노리는 수는 문제마다 정답뿐이다", () => {
-    expect(FORK_WRONG).toBe("두 곳을 노리는 수가 아니에요.");
+  it("큰 기물 둘이나 궁과 큰 기물을 함께 노리는 수는 문제마다 정답뿐이다", () => {
+    expect(FORK_WRONG).toBe("큰 기물 둘을 함께 노리지 못해요.");
     for (const p of setOf("fork").puzzles) {
       const board = puzzleState(p).board;
       const both = legalMoves(board, "c")
