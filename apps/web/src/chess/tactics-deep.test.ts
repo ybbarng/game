@@ -17,7 +17,13 @@ import {
   shownMoves,
   shownProblems,
 } from "./tactic-deep-suite";
-import CHECKED from "./tactics-deep-checked.json";
+import RECORD from "./tactics-deep-checked.json";
+import {
+  tacticsDeepSourceCount,
+  tacticsDeepSourceHash,
+} from "./tactics-deep-hash-suite";
+
+const CHECKED = RECORD.puzzles;
 
 const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).flatMap((p) =>
   p.kind === "tactic" ? [p] : [],
@@ -52,6 +58,11 @@ describe("전술 문제: 깊은 읽기 기록", () => {
     expect(
       CHECKED.map(({ id, fen, solution }) => ({ id, fen, solution })),
     ).toEqual(puzzles.map(({ id, fen, solution }) => ({ id, fen, solution })));
+  });
+
+  it("지금 소스로 읽은 기록이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
+    expect(tacticsDeepSourceCount()).toBe(10);
+    expect(RECORD.source).toBe(tacticsDeepSourceHash());
   });
 
   it("다른 수로 세 수 안에 메이트가 되거나, 정답이 비기거나 지는데 더 나은 수가 있는 문제가 없다", () => {
