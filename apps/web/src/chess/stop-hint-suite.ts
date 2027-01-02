@@ -40,13 +40,12 @@ export interface HintBoards {
   later: HintMoves;
 }
 
-const SELF: Record<string, string> = import.meta.glob("./stop-hint-suite.ts", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+const SELF: Record<string, string> = import.meta.glob(
+  ["./stop-hint-suite.ts", "./endgame.ts"],
+  { query: "?raw", import: "default", eager: true },
+);
 
-/** 기록이 기댄 소스의 지문: 두 표·판정·연습 수순과 이 파일 */
+/** 기록이 기댄 소스의 지문: 두 표·연습 수순, 연습의 판정·흑의 응수·방법(`endgame.ts`)과 이 파일 */
 export const stopHintSourceHash = () =>
   [kqkpSourceHash(), krkpSourceHash(), sourceHash(SELF)].join("-");
 

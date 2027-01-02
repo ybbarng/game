@@ -96,6 +96,9 @@ describe("퀸 대 폰", () => {
     const method = Object.fromEntries(
       methodSteps("QP").map((s) => [s.rule, s.text]),
     );
+    const blocked = "폰이 승급하며 막을 수 있는 체크는 피해요.";
+    expect(hint("QP")).toContain(blocked);
+    expect(method["qp-approach"]).toContain(blocked);
     const clean = "흑이 승급해도 그 기물을 되잡히지 않고 잡을 수 있";
     expect(method["qp-approach"]).toContain(`체크가 아닌 수는 ${clean}을 때만`);
     expect(method["qp-king"]).toContain(`${clean}으면 내 킹을`);
