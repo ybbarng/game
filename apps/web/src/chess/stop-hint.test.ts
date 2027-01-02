@@ -187,7 +187,7 @@ describe("룩 대 폰", () => {
       RECORD.RP.map((d) => outcomes("RP", [d[part] as HintMoves], follows));
     const next = expect.any(Number);
     expect(all("line")).toEqual([{ next }, { next }, { next }]);
-    // 셋째 연습의 28개: 흑 킹이 룩을 노려 자른 것이 풀려 룩부터 옮겨야 하거나, 킹이 먼 길로 돌아간 수다
+    // 셋째 연습의 28개: 룩부터 옮겨야 하는 판 14, 흑 킹이 노린 룩으로 폰을 잡아야 하는 판 3, 다른 킹 수가 이기는 판 11
     expect(all("later")).toEqual([{ next }, { next }, { next, draw: 28 }]);
   });
 });
