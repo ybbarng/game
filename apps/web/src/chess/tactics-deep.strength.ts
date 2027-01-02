@@ -1,6 +1,6 @@
 /*
  * 기물을 얻는 전술 문제 모두를 깊게 읽어(`tactic-deep-suite.ts`) 문제로 둘 수 없는 까닭이 없는지, 해설이 보이는 백의 수를 그대로
- * 두면 손해가 아닌지 센다. 문제 하나에 15초에서 10분이 걸려(모두 네 시간쯤) 단위 시험 밖에서
+ * 두면 손해가 아닌지 센다. 문제 하나에 15초에서 10분이 걸려(모두 다섯 시간쯤) 단위 시험 밖에서
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/chess/tactics-deep.strength.ts`로 돈다.
  * 단위 시험(`tactics-deep.test.ts`)은 기록(`tactics-deep-checked.json`)이 지금 소스와 문제 판·정답의 것인지와 그 값만 본다.
  *
