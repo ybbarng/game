@@ -5,13 +5,14 @@
  *
  * 기록 새로 만들기: 문제를 더하거나 판정을 바꾸면 `UPDATE=1`을 주고 돌린다. 기록의 판·정답마다
  * 처음부터 되풀이 증명(`provePawnPuzzle`, 확인까지 함)을 해서 새 기록 JSON을 찍는다. 그것으로 기록 파일을 바꾼다.
- * 문제를 더할 때는 기록 파일에 `{ "fen", "answer", "refuted": [], "leaves": 0, "digest": "" }`를 먼저 더한다.
+ * 문제를 더할 때는 기록 파일의 `records`에 `{ "fen", "answer", "refuted": [], "leaves": 0, "digest": "" }`를 먼저 더한다.
  */
 import { parseFen, sanToMove } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { OUTSIDE_PAWN_PROOFS } from "./outside-pawn-proofs";
 import { toPawnEnding } from "./pawn-ending";
+import { outsideProofSource } from "./proof-source-suite";
 import {
   EndingProver,
   type PawnProofRecord,
@@ -83,6 +84,8 @@ describe.runIf(UPDATE)("바깥 패스 폰 증명 기록 새로 만들기", () =>
       );
       return proved;
     });
-    console.log(`새 기록:\n${JSON.stringify(records, null, 2)}`);
+    console.log(
+      `새 기록:\n${JSON.stringify({ source: outsideProofSource(), records }, null, 2)}`,
+    );
   });
 });

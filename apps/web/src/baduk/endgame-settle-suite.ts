@@ -61,7 +61,7 @@ const SENTE_LIMIT = 1_500_000;
 
 export interface EndgameCheck {
   id: string;
-  /** 판(흑·백 돌과 곳)과, 해설이 곳마다 부르는 자리·크기·선수인지, 읽을 때 두는 자리 */
+  /** 판(흑·백 돌과 곳)과, 해설이 곳마다 부르는 자리·크기·선수인지, 읽을 때 두는 자리. 「역끝내기냐 큰 후수냐」는 해설이 말하는 순서도 */
   key: string;
   hidden: string[];
   weak: string[];
@@ -124,7 +124,15 @@ export const endgameKey = (p: Endgame) =>
       )
       .join(", "),
     names(endgameArea(p)),
+    ...(p.mode === "compare" ? [storyKey(p)] : []),
   ].join("|");
+
+/** 수순을 고르는 데 쓰는 해설의 셈(`storyOrder`): 어느 곳이 역끝내기·큰 후수·작은 후수이고 무엇부터 두는지 */
+function storyKey(p: Endgame): string {
+  const { rev, big, small, revWins } = compareStory(p);
+  const at = (s: { move: number }) => names([s.move]);
+  return `역끝내기 ${at(rev)}, 큰 후수 ${at(big)}, 작은 후수 ${at(small)}, ${revWins ? "역끝내기" : "큰 후수"}부터`;
+}
 
 /** 첫 수마다의 점수 차, 큰 것부터 */
 const scoreText = (rows: readonly { at: number | null; score: number }[]) =>
