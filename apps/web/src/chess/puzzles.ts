@@ -1024,7 +1024,8 @@ export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
   {
     id: "mate1",
     title: "한 수 메이트",
-    summary: "한 수로 체크를 걸어 킹이 피할 곳을 없애요.",
+    summary:
+      "한 수로 체크메이트해요. 흑이 피하지도, 막지도, 잡지도 못하게 체크해요.",
     puzzles: MATE_IN_ONE.map((p, i) => ({
       id: `mate1-${i + 1}`,
       kind: "mate",
