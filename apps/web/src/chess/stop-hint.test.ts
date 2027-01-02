@@ -21,6 +21,10 @@ import { DRILL_GOAL, ENDGAME_LIMIT, methodSteps } from "./endgame";
 import { missText } from "./endgame-words";
 import { qpDrillLines } from "./kqkp-lesson";
 import { rpDrillLines } from "./krkp-lesson";
+import {
+  stopHintSourceCount,
+  stopHintSourceHash,
+} from "./stop-hint-hash-suite";
 import RECORD from "./stop-hint-moves.json";
 import {
   type HintMoves,
@@ -28,7 +32,6 @@ import {
   pairs,
   STOP_RULES,
   type StopPiece,
-  stopHintSourceHash,
   whyNot,
 } from "./stop-hint-suite";
 
@@ -68,6 +71,7 @@ function outcomes(
 }
 
 it("기록은 지금 표·판정·수순으로 만든 것이다(다르면 bench stop-hint.strength.ts를 `-u`로 다시 돌린다)", () => {
+  expect(stopHintSourceCount()).toBe(4);
   expect(RECORD.source).toBe(stopHintSourceHash());
 });
 

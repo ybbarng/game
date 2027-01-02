@@ -6,7 +6,8 @@
  * (`-u`를 파일 이름 앞에 두면 파일 이름을 `-u`의 값으로 읽어 bench가 모두 돈다).
  */
 import { expect, it } from "vitest";
-import { buildStopHints, stopHintSourceHash } from "./stop-hint-suite";
+import { stopHintSourceHash } from "./stop-hint-hash-suite";
+import { buildStopHints } from "./stop-hint-suite";
 
 it("흑 폰을 막는 연습: 기록한 판과 이어지는 수가 연습 표로 다시 센 것과 같다", async () => {
   const now = {

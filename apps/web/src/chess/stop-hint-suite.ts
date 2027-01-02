@@ -15,7 +15,6 @@ import {
   type StopState,
   tbInCheck,
 } from "@game/chess-ai";
-import { sourceHash } from "../lib/source-hash-suite";
 import {
   blackReply,
   type DrillBoard,
@@ -26,8 +25,6 @@ import {
   ENDGAME_SETS,
   judgeDrill,
 } from "./endgame";
-import { kqkpSourceHash } from "./kqkp-hash-suite";
-import { krkpSourceHash } from "./krkp-hash-suite";
 
 export type StopPiece = "QP" | "RP";
 
@@ -39,15 +36,6 @@ export interface HintBoards {
   line: HintMoves;
   later: HintMoves;
 }
-
-const SELF: Record<string, string> = import.meta.glob(
-  ["./stop-hint-suite.ts", "./endgame.ts"],
-  { query: "?raw", import: "default", eager: true },
-);
-
-/** 기록이 기댄 소스의 지문: 두 표·연습 수순, 연습의 판정·흑의 응수·방법(`endgame.ts`)과 이 파일 */
-export const stopHintSourceHash = () =>
-  [kqkpSourceHash(), krkpSourceHash(), sourceHash(SELF)].join("-");
 
 const name = (i: number) => `${"abcdefgh"[i & 7]}${8 - (i >> 3)}`;
 
