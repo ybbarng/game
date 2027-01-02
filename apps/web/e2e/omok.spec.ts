@@ -16,7 +16,7 @@ import { startSticks } from "./lobby-start";
 import { setSize } from "./set-size";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
-import { brokenWords, everyPixel, renderedLines } from "./word-wrap";
+import { brokenWords, everyPixel, renderedLinesAt } from "./word-wrap";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -327,19 +327,11 @@ test(
     );
     // 줄이 바뀌어도 「·」가 줄 첫머리에 오지 않는다
     const line = guest.locator("[data-rule-list] > p");
-    const heads: string[] = [];
-    for (const width of everyPixel(150, 220)) {
-      await line.evaluate((p, w) => {
-        p.style.maxWidth = `${w}px`;
-      }, width);
-      const lines = await renderedLines(line);
-      expect(lines.length).toBeGreaterThan(1);
-      heads.push(...lines.map((l) => l.trim().charAt(0)));
-    }
-    expect(heads).not.toContain("·");
-    await line.evaluate((p) => {
-      p.style.maxWidth = "";
-    });
+    const wrapped = await renderedLinesAt(line, everyPixel(150, 220));
+    expect(Math.min(...wrapped.map((lines) => lines.length))).toBeGreaterThan(
+      1,
+    );
+    expect(wrapped.flat().map((l) => l.charAt(0))).not.toContain("·");
     await guest.screenshot({ path: info.outputPath("omok-rules-playing.png") });
   },
 );

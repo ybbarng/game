@@ -35,7 +35,6 @@ import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { SEAT_LESSON_ID } from "../src/tutorial/seat-lessons";
 import { TWO_LESSON_ID } from "../src/tutorial/two-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
-import { atLeastOne } from "./at-least-one";
 import {
   expect,
   type Locator,
@@ -48,6 +47,7 @@ import {
   overflowingGlueAll,
   renderedLines,
   renderedLinesAll,
+  renderedLinesAt,
   SIGN_WIDTHS,
   signSplitsAll,
   suitSplits,
@@ -122,9 +122,10 @@ const next = (page: Page) =>
 
 /** 판 기록 표: 모든 카드가 제 칸 안에 있고, 화면이 옆으로 넘치지 않는다 */
 async function recordFits(page: Page, what: string) {
-  await expect(page.locator("[data-trick-record]")).not.toHaveCount(0);
+  // 표는 쪽과 함께 그려지니(쪽 번호나 풀이를 먼저 기다린다) 따로 기다리지 않고, 없으면 실패한다
   const spilled = await page.evaluate(() => {
     const out: string[] = [];
+    if (!document.querySelector("[data-trick-record]")) out.push("표가 없다");
     // 고른 보기의 이어지는 판까지 표가 둘일 수 있다
     for (const cell of document.querySelectorAll(
       "[data-trick-record] :is(td, th)",
@@ -262,17 +263,16 @@ for (const entry of RECORD_LESSONS)
     await finishRecordLesson(page, entry);
   });
 
-/** 수를 견주는 표가 있는 쪽이면 두 폭에서, 그리고 글꼴이 넓은 기기(CI)처럼 넓혀서도 표가 상자 안에 든다(2026-12-25) */
-async function numberTableFits(page: Page, has: boolean, what: string) {
-  const table = page.locator("[data-number-table] table");
-  await expect(table).toHaveCount(has ? 1 : 0);
-  if (!has) return;
-  await atBothWidths(page, async (size) => {
-    expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
-  });
-  // 앞서 창을 몇 번 바꿨는지와 상관없이, 더 빠듯한 좁은 폭에서 본다
-  if (page.viewportSize()?.width !== NARROW.width)
-    await page.setViewportSize(NARROW);
+const numberTable = (page: Page) => page.locator("[data-number-table] table");
+
+/**
+ * 수를 견주는 표가 상자 안에 든다. `atBothWidths` 안에서 불러 두 폭을 모두 재고, 더 빠듯한 좁은 폭에서는 글꼴이 넓은
+ * 기기(CI)처럼 글자를 넓혀서도 잰다(2026-12-25)
+ */
+async function numberTableFits(page: Page, what: string, size: string) {
+  const table = numberTable(page);
+  expect(await tableSpills(table), `${what} 표 ${size}`).toEqual([]);
+  if (page.viewportSize()?.width !== NARROW.width) return;
   await widenText(table);
   expect(await tableSpills(table), `${what} 표, 넓은 글꼴`).toEqual([]);
   // 표가 있는 쪽이 이어지면 같은 요소를 다시 써서, 키운 글자가 다음 쪽에 남는다
@@ -319,9 +319,17 @@ async function finishRecordLesson(
       await expect(
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
+    const numbers = step.kind !== "mission" && step.table !== undefined;
+    if (step.kind !== "mission")
+      await expect(numberTable(page)).toHaveCount(numbers ? 1 : 0);
     await atBothWidths(page, async (size) => {
       if (table) await recordFits(page, `${what} ${size}`);
-      if (step.kind === "explain") await breaksAtWords(page, `${what} ${size}`);
+      if (numbers) await numberTableFits(page, what, size);
+      if (step.kind === "explain") {
+        await breaksAtWords(page, `${what} ${size}`);
+        if (size === "desktop")
+          suitsChecked += await gluedAtAnyWidth(page, step.title, what);
+      }
       // 「몇 %일까요?」가 「% / 일까요?」로도 「몇 / %일까요?」로도 갈리지 않는다
       if (step.kind === "quiz" && step.question.includes("몇 %")) {
         const lines = await renderedLines(page.locator("main h2"));
@@ -332,10 +340,6 @@ async function finishRecordLesson(
         fullPage: true,
       });
     });
-    if (step.kind !== "mission")
-      await numberTableFits(page, step.table !== undefined, what);
-    if (step.kind === "explain")
-      suitsChecked += await gluedAtAnyWidth(page, step.title, what);
     if (step.kind === "quiz") {
       if (step.outcomes && !wrongTried) {
         // 틀린 카드를 고르면 그 카드 뒤로 판이 어떻게 무너지는지 표로 보이고, 다시 풀 수 있다
@@ -394,10 +398,9 @@ const GLUE_WIDTHS = [160, 200, 240];
 
 /**
  * 문단들을 이 폭들로 바꿔 가며, 묶어 둔 자리가 넘치지 않는지 한 번에 잰다. 문단 폭을 직접 정하니 창이 좁아도 된다. 잰 묶음 수를
- * 돌려준다
+ * 돌려준다. 문단이 하나도 없으면 도우미가 실패한다
  */
 async function glueFits(ps: Locator, what: string): Promise<number> {
-  await expect(ps).not.toHaveCount(0);
   const glue = await overflowingGlueAll(ps, GLUE_WIDTHS);
   expect(glue.over, what).toEqual([]);
   const signs = await signSplitsAll(ps, SIGN_WIDTHS);
@@ -415,7 +418,7 @@ async function solutionFits(page: Page, what: string) {
 
 /**
  * 문단 폭을 직접 바꿔 가며, 묶어 둔 자리(셈식, 무늬와 뒤 글)가 갈리거나 넘치지 않는지 잰다. 320px 창에서는 문단이 246px쯤에서 더
- * 넓어지지 않아, 문단이 320px까지 넓어지는 넓은 창에서 잰다. 잰 무늬 자리 수를 돌려준다
+ * 넓어지지 않아, 문단이 320px까지 넓어지는 넓은 창에서 부른다(`reaches`가 본다). 잰 무늬 자리 수를 돌려준다
  */
 async function gluedAtAnyWidth(
   page: Page,
@@ -424,26 +427,21 @@ async function gluedAtAnyWidth(
 ): Promise<number> {
   const formula = FORMULA_LINES[title];
   const suitText = SUIT_LINES[title];
-  if ((formula || suitText) && page.viewportSize()?.width !== WIDE.width)
-    await page.setViewportSize(WIDE);
   // 셈식을 묶은 자리는 더 좁은 칸에서도 넘치지 않는다
-  for (const p of await atLeastOne(page.locator("main p")))
-    if (/\d [÷×+−=] \d/.test(await p.innerText()))
-      expect(await glueFits(p, what), what).toBeGreaterThan(0);
+  const ps = page.locator("main p");
+  await expect(ps).not.toHaveCount(0);
+  for (const [i, text] of (await ps.allInnerTexts()).entries())
+    if (/\d [÷×+−=] \d/.test(text))
+      expect(await glueFits(ps.nth(i), what), what).toBeGreaterThan(0);
   // 짧은 셈식은 「8 / ÷ 15」로 갈리지 않는다. 갈리는 폭은 30px쯤 이어지므로 8px씩 바꿔 잰다
   if (formula) {
     const line = page.locator("main p", { hasText: formula });
     await reaches(line, 320, what);
-    for (let width = 120; width <= 320; width += 8) {
-      await line.evaluate((el, px) => {
-        el.style.maxWidth = `${px}px`;
-      }, width);
-      const lines = await renderedLines(line);
-      expect(lines.join("|"), `${width}px`).toContain(formula);
-    }
-    await line.evaluate((el) => {
-      el.style.maxWidth = "";
-    });
+    const widths = everyPixel(0, 25).map((n) => 120 + n * 8);
+    const split = (await renderedLinesAt(line, widths))
+      .map((lines, i) => `${widths[i]}px: ${lines.join("|")}`)
+      .filter((lines) => !lines.includes(formula));
+    expect(split, what).toEqual([]);
   }
   // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬가 많은 문단에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
   if (!suitText) return 0;
@@ -497,9 +495,12 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       await expect(
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
-    // 문제 쪽은 여기서 스크린샷만 남긴다. 찍지 않는 CI에서는 쪽마다 창을 두 번 바꾸지 않는다
-    if (step.kind === "explain" || SAVE_SCREENSHOTS)
+    const numbers = step.table !== undefined;
+    await expect(numberTable(page)).toHaveCount(numbers ? 1 : 0);
+    // 수 표가 없는 문제 쪽은 여기서 스크린샷만 남긴다. 찍지 않는 CI에서는 쪽마다 창을 두 번 바꾸지 않는다
+    if (step.kind === "explain" || numbers || SAVE_SCREENSHOTS)
       await atBothWidths(page, async (size) => {
+        if (numbers) await numberTableFits(page, what, size);
         if (step.kind === "explain")
           await breaksAtWords(page, `${what} ${size}`);
         await page.screenshot({
@@ -507,7 +508,6 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
           fullPage: true,
         });
       });
-    await numberTableFits(page, step.table !== undefined, what);
     if (step.kind === "explain") {
       await glueFits(page.locator("main p"), what);
     } else {

@@ -7,9 +7,15 @@ interface RenderedText {
   note: string;
 }
 
-/** 브라우저 안에서 도는 재기(`evaluate`·`evaluateAll`이 함께 쓴다). 바깥 값을 쓰지 않는다 */
-function measureLines(target: Element | Element[]): RenderedText[] {
-  return (Array.isArray(target) ? target : [target]).map((el) => {
+/**
+ * 브라우저 안에서 도는 재기(`evaluate`·`evaluateAll`이 함께 쓴다). 바깥 값을 쓰지 않는다. `widths`를 주면 요소의 최대 폭을
+ * 그 값으로 바꿔 가며 폭마다 잰다
+ */
+function measureLines(
+  target: Element | Element[],
+  widths?: readonly number[],
+): RenderedText[] {
+  const measure = (el: Element): RenderedText => {
     const lines: string[] = [];
     let line = "";
     let top: number | null = null;
@@ -45,6 +51,17 @@ function measureLines(target: Element | Element[]): RenderedText[] {
       text: (el as HTMLElement).innerText,
       note: el.querySelector("[data-name-note]")?.textContent ?? "",
     };
+  };
+  const els = Array.isArray(target) ? target : [target];
+  if (!widths) return els.map(measure);
+  return els.flatMap((el) => {
+    const box = el as HTMLElement;
+    const out = widths.map((w) => {
+      box.style.maxWidth = `${w}px`;
+      return measure(el);
+    });
+    box.style.maxWidth = "";
+    return out;
   });
 }
 
@@ -55,6 +72,17 @@ function measureLines(target: Element | Element[]): RenderedText[] {
  */
 export async function renderedLines(locator: Locator): Promise<string[]> {
   return (await locator.evaluate(measureLines))[0]?.lines ?? [];
+}
+
+/**
+ * 요소의 최대 폭을 `widths`로 바꿔 가며 잰 `renderedLines`(폭마다 하나). 폭마다 브라우저를 오가지 않는다: 시험은 trace를 남기며
+ * 돌아 부를 때마다 화면을 통째로 떠 둔다(2027-01-02)
+ */
+export async function renderedLinesAt(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<string[][]> {
+  return (await locator.evaluate(measureLines, widths)).map((t) => t.lines);
 }
 
 /** `renderedLines`를 맞는 요소 모두에 한 번에(요소마다 브라우저를 오가지 않는다). 기다리지 않으니 뜬 뒤에 부른다 */
@@ -393,6 +421,8 @@ function measureSigns(
 ): SignSplits {
   const split: string[] = [];
   let checked = 0;
+  if (Array.isArray(target) && target.length === 0)
+    throw new Error("잴 글 상자가 하나도 없다");
   for (const el of Array.isArray(target) ? target : [target]) {
     const box = el as HTMLElement;
     // 굵은 글씨와 묶음이 글 마디를 나누니, 글 마디를 이어 붙인 글에서 찾는다
@@ -509,6 +539,8 @@ function measureGlue(
 ): GlueWidths {
   const over: string[] = [];
   let checked = 0;
+  if (Array.isArray(target) && target.length === 0)
+    throw new Error("잴 글 상자가 하나도 없다");
   for (const el of Array.isArray(target) ? target : [target]) {
     const box = el as HTMLElement;
     // 글자마다 어느 글 마디의 몇째인지, 어느 묶음 안인지. 문단이 바뀌면 사이에 보통 빈칸을 둔다
