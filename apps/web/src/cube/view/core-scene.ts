@@ -54,6 +54,18 @@ export class CoreScene {
   private readonly disposables: { dispose(): void }[] = [];
   private raf = 0;
   private visible = true;
+  /** 마지막으로 맞춘 캔버스 크기와 배율 */
+  private size = "";
+  /** 크기를 바꿔도 그대로 쓰는 재질(스티커는 면 번호별) */
+  private readonly materials: {
+    body: THREE.Material;
+    metal: THREE.Material;
+    stickers: THREE.MeshPhysicalMaterial[];
+  };
+  /** 지금 모델의 도형 */
+  private parts: THREE.BufferGeometry[] = [];
+  /** 모델을 놓은 횟수(`waitFirstDraw`가 마지막 것인지 본다) */
+  private shown = 0;
   private last = performance.now();
   private readonly spin: SpinState;
   /** 끌고 있는 손가락. 다른 손가락은 받지 않는다 */
@@ -128,32 +140,18 @@ export class CoreScene {
     });
     this.disposables.push(body, metal);
 
-    const model = buildSizedCoreModel(n);
-    // 크기마다 그림 범위가 달라 3×3과 같은 크기로 맞추고, 제 가운데를 축으로 돌게 한다(3×3은 그대로)
-    const fit = new THREE.Group();
-    if (n !== 3) {
-      const s = modelBounds(model);
-      fit.position.copy(s.center).negate();
-      this.group.scale.setScalar(FIT_RADIUS / s.radius);
-    }
-    this.group.add(fit);
-    this.disposables.push(model.body);
-    fit.add(new THREE.Mesh(model.body, body));
-    if (model.metal) {
-      this.disposables.push(model.metal);
-      fit.add(new THREE.Mesh(model.metal, metal));
-    }
-    for (const [face, g] of model.stickers) {
-      const m = new THREE.MeshPhysicalMaterial({
-        color: o.colors[face] ?? 0xffffff,
-        roughness: 0.4,
-        metalness: 0,
-        clearcoat: 0.35,
-        clearcoatRoughness: 0.22,
-      });
-      this.disposables.push(g, m);
-      fit.add(new THREE.Mesh(g, m));
-    }
+    const stickers = o.colors.map(
+      () =>
+        new THREE.MeshPhysicalMaterial({
+          roughness: 0.4,
+          metalness: 0,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.22,
+        }),
+    );
+    this.disposables.push(...stickers);
+    this.materials = { body, metal, stickers };
+    this.putModel(o.colors, n);
 
     // 위·앞·오른쪽이 보이는 비스듬한 각(큐브 장면 기본 각과 비슷하게). 큐브가 도니 멀찍이
     const yaw = THREE.MathUtils.degToRad(36);
@@ -185,21 +183,63 @@ export class CoreScene {
     this.waitFirstDraw();
   }
 
-  /** 방 환경과 첫 장의 GPU 일이 끝나면 캔버스를 보이고, 화면에 나간 뒤 `data-core-drawn`을 붙인다(`lib/first-draw.ts`) */
+  /**
+   * 다른 크기나 색으로 바꾼다. 장면을 새로 만들지 않고 모델만 바꿔 끼운다: 방 환경 지도와 셰이더를 다시 만드는 데 첫 장의
+   * 거의 모든 시간이 든다(docs/47 16-36)
+   */
+  show(colors: readonly number[], n: ModelSize): void {
+    delete this.canvas.dataset.coreDrawn;
+    this.putModel(colors, n);
+    this.spin.yaw = restYawFor(n);
+    this.spin.releasedAt = null;
+    this.spin.dragging = false;
+    this.canvas.style.cursor = "grab";
+    this.draw();
+    this.loop();
+    this.waitFirstDraw();
+  }
+
+  /** 그리던 모델을 치우고 크기 `n`의 모델을 놓는다. 재질은 그대로 쓰고 색만 바꾼다 */
+  private putModel(colors: readonly number[], n: ModelSize): void {
+    for (const g of this.parts) g.dispose();
+    this.group.clear();
+    const model = buildSizedCoreModel(n);
+    // 크기마다 그림 범위가 달라 3×3과 같은 크기로 맞추고, 제 가운데를 축으로 돌게 한다(3×3은 그대로)
+    const fit = new THREE.Group();
+    const bounds = n === 3 ? null : modelBounds(model);
+    if (bounds) fit.position.copy(bounds.center).negate();
+    this.group.scale.setScalar(bounds ? FIT_RADIUS / bounds.radius : 1);
+    this.group.add(fit);
+    fit.add(new THREE.Mesh(model.body, this.materials.body));
+    if (model.metal) fit.add(new THREE.Mesh(model.metal, this.materials.metal));
+    for (const [face, g] of model.stickers) {
+      const m = this.materials.stickers[face];
+      if (!m) continue;
+      m.color.set(colors[face] ?? 0xffffff);
+      fit.add(new THREE.Mesh(g, m));
+    }
+    this.parts = [
+      model.body,
+      ...(model.metal ? [model.metal] : []),
+      ...model.stickers.values(),
+    ];
+  }
+
+  /**
+   * 지금까지 시킨 GPU 일(방 환경, 첫 장, 바꾼 모델)이 끝나면 캔버스를 보이고, 화면에 나간 뒤 `data-core-drawn`을 붙인다
+   * (`lib/first-draw.ts`). 기다리는 사이 모델을 또 바꿨으면 마지막 것만 붙인다
+   */
   private waitFirstDraw(): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    whenGpuDone(
-      gl,
-      () => !this.disposed,
-      (ok) => {
-        if (!ok) return;
-        this.canvas.style.opacity = "";
-        afterShownFrames(() => {
-          if (!this.disposed && !gl.isContextLost())
-            this.canvas.dataset.coreDrawn = "";
-        });
-      },
-    );
+    const turn = ++this.shown;
+    const mine = () => !this.disposed && turn === this.shown;
+    whenGpuDone(gl, mine, (ok) => {
+      if (!ok) return;
+      this.canvas.style.opacity = "";
+      afterShownFrames(() => {
+        if (mine() && !gl.isContextLost()) this.canvas.dataset.coreDrawn = "";
+      });
+    });
   }
 
   /** 끌어 돌리기(가로만, 세로로 밀면 페이지가 내려간다) */
@@ -246,11 +286,15 @@ export class CoreScene {
     return this.spin.yaw;
   }
 
-  /** 캔버스 크기에 맞춘다 */
+  /** 캔버스 크기에 맞춘다. 크기 관찰은 시작할 때도 한 번 알리므로, 크기가 그대로면 다시 그리지 않는다 */
   resize(): void {
     const w = this.canvas.clientWidth || this.canvas.width || 1;
     const h = this.canvas.clientHeight || this.canvas.height || 1;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const size = `${w}x${h}@${ratio}`;
+    if (size === this.size) return;
+    this.size = size;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -265,14 +309,11 @@ export class CoreScene {
     this.canvas.dataset.coreCalls = String(this.renderer.info.render.calls);
   }
 
-  /** 보일 때만, 움직일 때만 다음 장을 그린다 */
+  /** 보일 때만, 움직일 때만 다음 장을 그린다. 멈춰 있으면 마지막으로 그린 장이 그대로 남는다 */
   private loop(): void {
     cancelAnimationFrame(this.raf);
     const reduced = this.reduced?.matches ?? false;
-    if (!this.visible || (reduced && !this.spin.dragging)) {
-      this.draw();
-      return;
-    }
+    if (!this.visible || (reduced && !this.spin.dragging)) return;
     this.last = performance.now();
     const tick = (now: number) => {
       this.spin.yaw = nextYaw(this.spin, now, now - this.last, reduced);
@@ -291,7 +332,7 @@ export class CoreScene {
     cancelAnimationFrame(this.raf);
     this.io?.disconnect();
     this.offPointer();
-    for (const d of this.disposables) d.dispose();
+    for (const d of [...this.disposables, ...this.parts]) d.dispose();
     this.renderer.dispose();
   }
 }
