@@ -75,7 +75,7 @@ export async function renderedLines(locator: Locator): Promise<string[]> {
 }
 
 /**
- * 요소의 최대 폭을 `widths`로 바꿔 가며 잰 `renderedLines`(폭마다 하나). 폭마다 브라우저를 오가지 않는다: CI는 trace를 남기며
+ * 요소의 최대 폭을 `widths`로 바꿔 가며 잰 `renderedLines`(폭마다 하나). 폭마다 브라우저를 오가지 않는다: 시험은 trace를 남기며
  * 돌아 부를 때마다 화면을 통째로 떠 둔다(2027-01-02)
  */
 export async function renderedLinesAt(
