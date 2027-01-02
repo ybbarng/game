@@ -363,18 +363,40 @@ export function kelvinSplits(
 
 /**
  * 숫자 셈식의 기호가 줄 끝에 남은 자리를 찾는다(「3×3 + / 2×2」, 2027-01-01). 묶음이 풀린 셈식은 `overflowingGlue`에 보이지
- * 않으니, 묶음과 상관없이 글에서 숫자 사이의 기호를 찾아 뒤 숫자와 같은 줄인지 잰다. 요소의 최대 폭을 `widths`로 바꿔 가며
+ * 않으니, 묶음과 상관없이 글에서 숫자 사이의 기호를 찾아 뒤 숫자와 같은 줄인지 잰다. 요소의 폭을 `widths`로 바꿔 가며
  * 잰다. 갈리는 폭은 빈칸과 뒤 숫자를 더한 폭만큼 이어지고, 한 자리 수도 빈칸까지 더하면 10px이 넘어 8px 간격이면 놓치지 않는다.
- * `checked`는 잰 기호 수
+ * `checked`는 잰 기호 수, `missed`는 요소가 그 폭이 되지 않아 재지 못한 것
  */
 export function signSplits(
   locator: Locator,
   widths: readonly number[],
-): Promise<{ checked: number; split: string[] }> {
-  return locator.evaluate((el, ws) => {
+): Promise<SignSplits> {
+  return locator.evaluate(measureSigns, widths);
+}
+
+/** `signSplits`를 맞는 요소 모두에 한 번에(요소마다 브라우저를 오가지 않는다). 기다리지 않으니 뜬 뒤에 부른다 */
+export function signSplitsAll(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<SignSplits> {
+  return locator.evaluateAll(measureSigns, widths);
+}
+
+interface SignSplits {
+  checked: number;
+  split: string[];
+  missed: string[];
+}
+
+function measureSigns(
+  target: Element | Element[],
+  ws: readonly number[],
+): SignSplits {
+  const split: string[] = [];
+  const missed: string[] = [];
+  let checked = 0;
+  for (const el of Array.isArray(target) ? target : [target]) {
     const box = el as HTMLElement;
-    const split: string[] = [];
-    let checked = 0;
     // 굵은 글씨와 묶음이 글 마디를 나누니, 글 마디를 이어 붙인 글에서 찾는다
     const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
     const places: { node: Node; at: number }[] = [];
@@ -395,7 +417,10 @@ export function signSplits(
       return r.getBoundingClientRect();
     };
     for (const w of ws) {
-      box.style.maxWidth = `${w}px`;
+      // 최대 폭만 정하면 좁은 창에서는 요소가 더 넓어지지 않아 같은 폭만 되풀이해 잰다
+      box.style.width = box.style.maxWidth = `${w}px`;
+      const { width } = box.getBoundingClientRect();
+      if (Math.abs(width - w) > 0.5) missed.push(`${w}px: ${width}px`);
       for (const { index } of signs) {
         checked++;
         if (rectOf(index + 2).top >= rectOf(index).bottom)
@@ -404,9 +429,9 @@ export function signSplits(
           );
       }
     }
-    box.style.maxWidth = "";
-    return { checked, split };
-  }, widths);
+    box.style.width = box.style.maxWidth = "";
+  }
+  return { checked, split, missed };
 }
 
 /** `marks`의 글자마다 바로 뒤에 붙은 글자와 같은 줄인지 폭마다 잰다 */
@@ -455,18 +480,41 @@ function splitsAfter(
 
 /**
  * 줄바꿈 없는 묶음(`[data-keep-josa]`)이 글 상자보다 넓어 넘친 자리를 찾는다(2026-12-09 큐브 ZZ 강 24자 괄호 묶음이 200px
- * 본문에서 261px). 요소의 최대 폭을 `widths`로 바꿔 가며 견준다. `checked`는 잰 묶음 수.
+ * 본문에서 261px). 요소의 폭을 `widths`로 바꿔 가며 견준다. `checked`는 잰 묶음 수, `missed`는 요소가 그 폭이 되지 않아
+ * 재지 못한 것.
  * 묶음 바로 옆이 줄바꿈 없는 빈칸(U+00A0)이면 그 너머까지 끊을 곳 없는 한 덩이라, 묶음 하나가 아니라 덩이 전체의 폭을 본다
  * (2026-12-31 셈식 묶음 둘이 U+00A0으로 이어져 259px이 되었는데 하나씩만 재서 놓쳤다)
  */
 export function overflowingGlue(
   locator: Locator,
   widths: readonly number[],
-): Promise<{ checked: number; over: string[] }> {
-  return locator.evaluate((el, ws) => {
+): Promise<GlueWidths> {
+  return locator.evaluate(measureGlue, widths);
+}
+
+/** `overflowingGlue`를 맞는 요소 모두에 한 번에(요소마다 브라우저를 오가지 않는다). 기다리지 않으니 뜬 뒤에 부른다 */
+export function overflowingGlueAll(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<GlueWidths> {
+  return locator.evaluateAll(measureGlue, widths);
+}
+
+interface GlueWidths {
+  checked: number;
+  over: string[];
+  missed: string[];
+}
+
+function measureGlue(
+  target: Element | Element[],
+  ws: readonly number[],
+): GlueWidths {
+  const over: string[] = [];
+  const missed: string[] = [];
+  let checked = 0;
+  for (const el of Array.isArray(target) ? target : [target]) {
     const box = el as HTMLElement;
-    const over: string[] = [];
-    let checked = 0;
     // 글자마다 어느 글 마디의 몇째인지, 어느 묶음 안인지. 문단이 바뀌면 사이에 보통 빈칸을 둔다
     type Letter = { ch: string; node: Node | null; at: number; glue: unknown };
     const letters: Letter[] = [];
@@ -520,7 +568,9 @@ export function overflowingGlue(
       units.push({ text: range.toString(), width });
     });
     for (const w of ws) {
-      box.style.maxWidth = `${w}px`;
+      box.style.width = box.style.maxWidth = `${w}px`;
+      const { width } = box.getBoundingClientRect();
+      if (Math.abs(width - w) > 0.5) missed.push(`${w}px: ${width}px`);
       const style = getComputedStyle(box);
       const room =
         box.clientWidth -
@@ -532,9 +582,9 @@ export function overflowingGlue(
           over.push(`${w}px: ${text} ${Math.round(width)}px`);
       }
     }
-    box.style.maxWidth = "";
-    return { checked, over };
-  }, widths);
+    box.style.width = box.style.maxWidth = "";
+  }
+  return { checked, over, missed };
 }
 
 /**
