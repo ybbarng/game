@@ -511,7 +511,7 @@ describe("수상전", () => {
       judged: "수를 바르게 세어 판단했어요!",
     });
     const FILL =
-      "백 공배를 하나씩 메워요. 메울 자리가 여럿이면, 둔 돌과 거기 이어진 흑 돌의 활로를 세어 가장 많이 남는 자리를 골라요. 내 눈은 메우지 않아요.";
+      "△ 백 무리의 공배를 하나씩 메워요. 메울 자리가 여럿이면, 자리마다 흑 돌을 놓았을 때 그 돌의 활로를 세어 봐요. 이어진 흑 돌의 활로도 함께 세고, 가장 많은 자리를 골라요. 내 눈은 메우지 않아요.";
     const TAKE = "흑 무리가 단수예요. 흑 눈 안에 들어온 백 돌을 먼저 따내요.";
     const count = { take: 0, fill: 0, trap: 0, noEye: 0, played: 0, passed: 0 };
     for (const p of some(
@@ -525,6 +525,8 @@ describe("수상전", () => {
         const key = playKey(state.board);
         if (seen.has(key)) return;
         seen.add(key);
+        // 글이 부르는 △ 백 무리의 표시는 이 돌에 붙는다(BadukPuzzleScreen `marks`)
+        expect(state.board[prob.white], p.id).toBe(2);
         const fills = libs(state.board, prob.white);
         const split = raceLiberties(state.board, prob);
         const eye = split?.black.eye ?? [];

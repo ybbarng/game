@@ -137,7 +137,7 @@ export function eyesHint(puzzle: Race, board: Board): string {
   const left = (at: number) => groupOf(board, at).liberties.length;
   return left(black) === 1 && left(white) > 1
     ? "흑 무리가 단수예요. 흑 눈 안에 들어온 백 돌을 먼저 따내요."
-    : "백 공배를 하나씩 메워요. 메울 자리가 여럿이면, 둔 돌과 거기 이어진 흑 돌의 활로를 세어 가장 많이 남는 자리를 골라요. 내 눈은 메우지 않아요.";
+    : "△ 백 무리의 공배를 하나씩 메워요. 메울 자리가 여럿이면, 자리마다 흑 돌을 놓았을 때 그 돌의 활로를 세어 봐요. 이어진 흑 돌의 활로도 함께 세고, 가장 많은 자리를 골라요. 내 눈은 메우지 않아요.";
 }
 
 /**
