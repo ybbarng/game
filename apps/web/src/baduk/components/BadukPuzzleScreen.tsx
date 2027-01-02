@@ -21,7 +21,7 @@ import {
   captureWrong,
   captureWrongText,
 } from "../capture-words";
-import { endgameWrong, labelsLeft } from "../endgame-wrong";
+import { ENDGAME_TEXT, endgameWrong, labelsLeft } from "../endgame-wrong";
 import { useBadukStudyProgress } from "../progress";
 import {
   BADUK_PUZZLE_SETS,
@@ -118,52 +118,6 @@ const KO_FIGHT_TEXT = {
     hint: "△ 흑 돌 수와, 백이 패를 되따내면 잃는 흑 돌 수를 세어 봐요. 잃는 돌이 더 많으면 패를 이어요.",
     solved: "패를 이었어요!",
     wrong: "그 수로는 패를 지고 돌을 더 많이 잃어요.",
-  },
-} as const;
-
-/** 끝내기 글. `follow`는 선수에 백이 받은 뒤 */
-const ENDGAME_TEXT = {
-  bigger: {
-    prompt: "끝내기가 두 곳(A·B) 남았어요. 큰 곳에 두세요.",
-    follow: "",
-    hint: "A·B에 흑이 먼저 둘 때와 백이 먼저 둘 때를 견줘, 점수 차가 더 많이 나는 곳을 골라요.",
-    wrong: "그곳은 작은 끝내기예요.",
-  },
-  sente: {
-    prompt: "끝내기가 두 곳(A·B) 남았어요. 먼저 둘 곳에 두세요.",
-    follow: "백이 받았어요. 남은 곳에 두세요.",
-    hint: "두면 백 돌이 단수가 되는 곳이 있나 봐요. 백이 받아야 하는 수(선수)부터 둬요.",
-    wrong: "그 수는 후수라 백이 남은 곳을 먼저 둬요.",
-  },
-  reverse: {
-    prompt: "끝내기가 세 곳(A·B·C) 남았어요. 먼저 둘 곳에 두세요.",
-    follow: "백이 뒀어요. 남은 곳에 두세요.",
-    hint: "백이 두면 흑 돌이 단수가 되는 곳(백의 선수)이 있나 봐요. 그곳을 흑이 먼저 막아요.",
-    wrong: "그곳부터 두면 백이 선수로 두고 남은 곳까지 가져가요.",
-  },
-  double: {
-    prompt: "끝내기가 세 곳(A·B·C) 남았어요. 먼저 둘 곳에 두세요.",
-    follow: "백이 받았어요. 남은 곳에 두세요.",
-    hint: "흑이 두어도, 백이 두어도 상대 돌이 단수가 되는 곳을 찾아요. 그곳부터 둬요.",
-    wrong: "그곳부터 두면 백이 양선수 자리에 선수로 둬요.",
-  },
-  compare: {
-    prompt: "끝내기가 세 곳(A·B·C) 남았어요. 어디부터 둘지 첫 수만 두세요.",
-    follow: "",
-    hint: "역끝내기 크기에 남은 작은 후수 크기를 더해, 큰 후수 크기와 견줘 봐요. 큰 쪽부터 둬요.",
-    wrong: "그곳부터 두면 다른 순서보다 흑이 손해예요.",
-  },
-  four: {
-    prompt: "끝내기가 네 곳(A·B·C·D) 남았어요. 어디부터 둘지 첫 수만 두세요.",
-    follow: "",
-    hint: "곳마다 크기와, 두면 상대가 꼭 받아야 하는지 봐요. 양선수, 흑의 선수, 큰 후수 차례로 둬요.",
-    wrong: "그곳부터 두면 다른 순서보다 흑이 손해예요.",
-  },
-  "four-reverse": {
-    prompt: "끝내기가 네 곳(A·B·C·D) 남았어요. 어디부터 둘지 첫 수만 두세요.",
-    follow: "",
-    hint: "백의 선수 자리부터 막을 때와 가장 큰 후수부터 둘 때, 흑이 먼저 두는 두 곳의 크기를 더해 견줘 봐요.",
-    wrong: "그곳부터 두면 다른 순서보다 흑이 손해예요.",
   },
 } as const;
 

@@ -14,8 +14,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
+  type CaptureMidHint,
   type CaptureWrong,
   captureMidHint,
+  captureMidHintText,
   capturePrompt,
   captureWrong,
   captureWrongText,
@@ -167,6 +169,22 @@ describe("따내기의 틀린 수 글", () => {
     const p = find(id);
     const kind = captureWrong(p, puzzleState(p), at(move), 0);
     expect(captureWrongText(kind, p.within, 0)).toBe(text);
+  });
+
+  it("갈래마다 제 까닭만 말한다", () => {
+    /** 위의 `honest`가 갈래마다 보는 것을 글로 */
+    const said: Record<CaptureWrong, string> = {
+      notTaken: "따내지 못해요",
+      noAtari: "단수가 되지 않아요",
+      noLadder: "축으로 잡을 수 없어요",
+      notInTime: "안에 따낼 수 없어요",
+      lateCapture: "따낼 수 있지만 더 늦어요",
+    };
+    const kinds = Object.keys(said) as CaptureWrong[];
+    for (const kind of kinds)
+      expect(
+        kinds.filter((k) => captureWrongText(kind, 2, 1).includes(said[k])),
+      ).toEqual([kind]);
   });
 
   it("둘째 수부터는 남은 횟수라고 밝힌다", () => {
@@ -331,6 +349,29 @@ describe("둘째 수부터 틀렸을 때의 도움말", () => {
     expect(
       midSpots.filter((s) => !hintHolds(s.p, s)).map((s) => s.line),
     ).toEqual([]);
+  });
+
+  it("갈래마다 그 판에서 본 것만 말한다", () => {
+    /** 위의 `hintHolds`가 갈래마다 보는 것을 글로 */
+    const said: Record<CaptureMidHint, string> = {
+      take: "그 활로에 두면 따내요",
+      otherLiberty: "한 점을 넣었던 자리 말고 다른 활로에서 단수를 쳐요",
+      keepTwo: "백이 남은 활로로 뻗어도 활로가 둘을 넘지 않는 쪽",
+      shutIn: "백이 남은 활로로 뻗을 수 없는 쪽",
+      safe: "단수를 친 흑 돌이 바로 따이지 않는 쪽",
+      fewer: "백이 뻗어도 활로가 더 적은 쪽",
+      readOn: "끝까지 단수를 칠 수 있는 쪽",
+    };
+    const kinds = Object.keys(said) as CaptureMidHint[];
+    for (const kind of kinds) {
+      const text = captureMidHintText(kind, true);
+      expect(kinds.filter((k) => text.includes(said[k]))).toEqual([kind]);
+      // 따내는 판이 아니면 △ 돌의 활로가 둘이다
+      expect(/활로(가|는) 둘이에요/.test(text), kind).toBe(kind !== "take");
+    }
+    expect(captureMidHintText("take", false)).toBe(
+      "△ 백 돌의 활로가 하나뿐이에요. 그 활로를 찾아 두면 따내요.",
+    );
   });
 
   it.each([

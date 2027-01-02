@@ -969,11 +969,16 @@ test(
         .click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
       // 풀이의 셈식(「✦520 − ✦300 = ✦220」)도 좁은 칸에서 기호가 줄 끝에 남지 않는다
-      const signs = await signSplits(
-        page.locator("main [data-live-box]").filter({ hasText: "정답이에요!" }),
-        SIGN_WIDTHS,
-      );
+      const solution = page
+        .locator("main [data-live-box]")
+        .filter({ hasText: "정답이에요!" });
+      const signs = await signSplits(solution, SIGN_WIDTHS);
       expect(signs.split, `${shot} 줄 끝에 남은 셈 기호`).toEqual([]);
+      // 단원마다 따로 본다: 풀이에 셈식이 있으면 적어도 그 등호는 모두 쟀다
+      const equals = (await solution.innerText()).match(/\s=\s/g) ?? [];
+      expect(signs.checked, `${shot}에서 잰 셈 기호`).toBeGreaterThanOrEqual(
+        equals.length * SIGN_WIDTHS.length,
+      );
       signsChecked += signs.checked;
       await atBothWidths(async (width) => {
         expect(await noOverflow(page), `${width}px`).toBe(false);

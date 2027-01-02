@@ -22,6 +22,7 @@ import {
   KING_WAY_HINT,
   type KingWay,
   kingWay,
+  OUTSIDE_HINT,
   outsidePawnOf,
   solutionMove,
 } from "./study";
@@ -76,15 +77,35 @@ const stepsAhead = (
   });
 };
 
-/** 도움말마다, 킹 수가 그 말에 맞나 */
-const SAID: Record<KingWay, (pos: Position, m: Move) => boolean> = {
-  facing: facesWith(1),
-  farFacing: facesWith(3),
-  ahead: (pos, m) =>
-    Math.abs((m.to % 8) - (pawnOf(pos) % 8)) === 1 &&
-    row(m.to) < row(pawnOf(pos)),
-  around: (pos, m) => stepsAhead(pos, m),
+/** 갈래마다 도움말(`hint`)과 해설(`told`)이 하는 말, 그리고 킹 수가 그 말에 맞나(`fits`) */
+const SAID: Record<
+  KingWay,
+  { hint: string; told: string; fits: (pos: Position, m: Move) => boolean }
+> = {
+  facing: {
+    hint: "한 칸을 띄우고 마주 서면",
+    told: "한 칸 띄우고 마주 섰어요",
+    fits: facesWith(1),
+  },
+  farFacing: {
+    hint: "세 칸을 띄우고 마주 서요",
+    told: "세 칸 띄우고 마주 섰어요",
+    fits: facesWith(3),
+  },
+  ahead: {
+    hint: "폰 바로 옆 세로줄에서 폰보다 앞 칸에 서요",
+    told: "폰보다 앞 칸을 먼저 차지해요",
+    fits: (pos, m) =>
+      Math.abs((m.to % 8) - (pawnOf(pos) % 8)) === 1 &&
+      row(m.to) < row(pawnOf(pos)),
+  },
+  around: {
+    hint: "다음 수에 폰보다 앞 가로줄로 나갈 수 있는 자리로",
+    told: "흑이 어떻게 받아도 다음 수에 폰보다 앞 가로줄로 나가 이겨요",
+    fits: (pos, m) => stepsAhead(pos, m),
+  },
 };
+const WAYS = Object.keys(SAID) as KingWay[];
 
 describe("킹과 폰", () => {
   it("정답 밖의 모든 첫 수는 백이 이기지 못해 비긴다", () => {
@@ -118,7 +139,7 @@ describe("킹과 폰", () => {
     for (const { id, pos, answer } of kingPawn) {
       const way = kingWay(pos, answer);
       const fits = legalMoves(pos).filter(
-        (m) => pos.board[m.from] === "wK" && SAID[way](pos, m),
+        (m) => pos.board[m.from] === "wK" && SAID[way].fits(pos, m),
       );
       expect({ id, way, fits: sans(pos, fits) }).toEqual({
         id,
@@ -140,15 +161,60 @@ describe("킹과 폰", () => {
       });
   });
 
-  it("도움말은 네 갈래가 모두 나오고 갈래마다 글이 다르다", () => {
+  it("세 칸 띄우고 마주 선 뒤 흑 킹이 다가오면 한 칸 띄우고 마주 서서 이긴다", () => {
+    const far = kingPawn.filter(
+      ({ pos, answer }) => kingWay(pos, answer) === "farFacing",
+    );
+    expect(far.length).toBeGreaterThan(0);
+    for (const { id, pos, answer } of far) {
+      const moved = applyMove(pos, answer);
+      const along = (b: Position["board"]) => {
+        const [w, k] = [kingOf(b, "w"), kingOf(b, "b")];
+        return Math.max(Math.abs((w % 8) - (k % 8)), Math.abs(row(w) - row(k)));
+      };
+      const near = legalMoves(moved).filter(
+        (r) => along(applyMove(moved, r).board) === 3,
+      );
+      expect(near.length, id).toBeGreaterThan(0);
+      for (const reply of near) {
+        const mine = applyMove(moved, reply);
+        const faced = legalMoves(mine).filter(
+          (m) => mine.board[m.from] === "wK" && facesWith(1)(mine, m),
+        );
+        expect(
+          faced.some((m) => whiteWins(applyMove(mine, m))),
+          `${id} ${moveToSan(moved, reply)}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("도움말은 네 갈래가 모두 나오고, 갈래마다 제 말만 한다", () => {
     const ways = new Set(kingPawn.map((p) => kingWay(p.pos, p.answer)));
-    expect([...ways].sort()).toEqual(Object.keys(KING_WAY_HINT).sort());
-    expect(new Set(Object.values(KING_WAY_HINT)).size).toBe(ways.size);
+    expect([...ways].sort()).toEqual([...WAYS].sort());
+    for (const way of WAYS)
+      expect(
+        WAYS.filter((w) => KING_WAY_HINT[way].includes(SAID[w].hint)),
+      ).toEqual([way]);
+  });
+
+  it("해설도 정답이 가는 갈래의 말만 한다", () => {
+    for (const { id, pos, answer } of kingPawn) {
+      const text = explainEndgame(pos, answer).join(" ");
+      expect({
+        id,
+        told: WAYS.filter((w) => text.includes(SAID[w].told)),
+      }).toEqual({ id, told: [kingWay(pos, answer)] });
+    }
   });
 });
 
 describe("바깥 패스 폰", () => {
   it("흑 킹이 폰을 바로 잡을 수 있고 밀면 잡히지 않는 판에서만 정답이 폰 밀기다", () => {
+    // 아래 `hinted`와 `pushes`가 이 말이다
+    expect(OUTSIDE_HINT).toContain(
+      "흑 킹이 바깥 패스 폰을 바로 잡을 수 있으면, 한 칸 밀어 피할 수 있는지 먼저 봐요.",
+    );
     const rows = outside.map(({ id, pos, answer }) => {
       const pawn = outsidePawnOf(pos.board);
       if (pawn === null) throw new Error(`${id}: 바깥 패스 폰이 없다`);

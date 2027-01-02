@@ -6,7 +6,10 @@ import { fivePoints, fourMoves, pointName } from "@game/omok-engine";
 import { describe, expect, it } from "vitest";
 
 import {
+  type AttackMidHint,
   attackFirstHint,
+  attackMidHint,
+  attackMidHintText,
   attackPrompt,
   attackWrong,
   attackWrongText,
@@ -27,10 +30,18 @@ const find = (id: string): Attack => {
   return puzzle;
 };
 
+const walked = new Map<Attack, ReturnType<typeof spotsOf>>();
+/** 문제의 모든 판. 두 시험이 같은 판을 두 번 따라가지 않게 한 번만 센다 */
+const spotsIn = (puzzle: Attack) => {
+  const spots = walked.get(puzzle) ?? spotsOf(puzzle);
+  walked.set(puzzle, spots);
+  return spots;
+};
+
 it.each(ATTACKS)(
   "$id: 틀린 수의 까닭이 참이고, 둘째 수부터의 도움말에 맞는 수와 맞는 수가 꼭 같다",
   (puzzle) => {
-    for (const spot of spotsOf(puzzle)) {
+    for (const spot of spotsIn(puzzle)) {
       const { step, left, right } = spot;
       if (left <= 2)
         expect(checkReasons(puzzle, spot, "fours").wrong).toEqual([]);
@@ -44,6 +55,49 @@ it.each(ATTACKS)(
     }
   },
 );
+
+/** 둘째 수부터의 도움말이 말해야 하는 것. 그 말에 맞는 수는 `saidBy`가 갈래로 센다 */
+const midSaid = (puzzle: Attack, kind: AttackMidHint): string[] =>
+  ({
+    five: ["지금 두면 다섯이 되는 자리가 있어요."],
+    last: puzzle.asWhite
+      ? [
+          "흑이 막을 수 없는 넷을 만들어요.",
+          "다섯이 되는 자리가 두 곳이거나",
+          "그 자리가 흑에게 금지 자리면",
+        ]
+      : ["다섯이 되는 자리가 두 곳 생기는 수", "백은 한 곳만 막을 수"],
+    push: [
+      `${puzzle.threes ? "넷이나 열린 셋을" : "넷을"} 한 번 더 만들어 ${puzzle.asWhite ? "흑이" : "백이"} 막게 해요.`,
+      "막은 뒤에 막을 수 없는 넷을 만들 수 있는 쪽",
+    ],
+  })[kind];
+
+it("둘째 수부터의 도움말은 그 판의 갈래가 말할 것을 말하고, 다른 갈래의 말은 하지 않는다", () => {
+  const seen = new Set<string>();
+  for (const puzzle of ATTACKS)
+    for (const spot of spotsIn(puzzle)) {
+      if (spot.step === 0) continue;
+      const kind = attackMidHint(puzzle, spot.board, spot.step);
+      const text = attackMidHintText(puzzle, kind);
+      for (const words of midSaid(puzzle, kind))
+        expect(text, puzzle.id).toContain(words);
+      for (const other of ["five", "last", "push"] as const)
+        if (other !== kind)
+          expect(text, puzzle.id).not.toContain(midSaid(puzzle, other)[0]);
+      // 셋까지 쓰는 문제가 아니면 셋을 말하지 않는다
+      if (!puzzle.threes) expect(text, puzzle.id).not.toContain("셋");
+      seen.add(`${puzzle.asWhite ? "백" : "흑"} ${kind}`);
+    }
+  expect([...seen].sort()).toEqual([
+    "백 five",
+    "백 last",
+    "백 push",
+    "흑 five",
+    "흑 last",
+    "흑 push",
+  ]);
+});
 
 describe("횟수를 말하는 글", () => {
   it("물음은 첫 수에 정한 횟수를, 그다음은 남은 횟수를 말한다", () => {
@@ -92,7 +146,9 @@ describe("횟수를 말하는 글", () => {
         attackWrongText(p, "late", 0),
         attackWrongText(p, "notInTime", 0),
       ]).toEqual(Array(2).fill("흑이 세 번 안에 이기는 길이 있어요."));
-      expect(attackFirstHint(p)).toContain("백은 그 넷부터 막아야 해요.");
+      expect(attackFirstHint(p)).toBe(
+        "넷으로 몰아 이기는 길을 찾아요. 넷을 두면 백은 그 넷부터 막아야 해요.",
+      );
       const { board } = puzzleState(p);
       const fours = fourMoves(board, 1, variantOf(p));
       expect(fours, p.id).toContain(solutionOf(p));
@@ -102,6 +158,9 @@ describe("횟수를 말하는 글", () => {
   });
 
   it("틀린 수의 글도 첫 수에는 정한 횟수를, 그다음은 남은 횟수를 말한다", () => {
+    expect(attackWrongText(find("fours3-1"), "noFive", 2)).toBe(
+      "그 자리에 두어도 다섯이 되지 않아요.",
+    );
     expect([
       attackWrongText(find("fours4-2"), "notInTime", 0),
       attackWrongText(find("fours4-2"), "notInTime", 2),
