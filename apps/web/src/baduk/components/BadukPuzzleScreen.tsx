@@ -26,6 +26,7 @@ import { useBadukStudyProgress } from "../progress";
 import {
   CAPTURE_FOLLOW,
   CAPTURE_TEXT,
+  eyesFollow,
   eyesHint,
   KO_FIGHT_TEXT,
   KO_RETAKE_MISS,
@@ -226,7 +227,9 @@ function BadukPuzzleRun({
         : (capture?.follow ?? CAPTURE_FOLLOW)
       : race
         ? run.step > 0 && "follow" in race
-          ? race.follow
+          ? eyes
+            ? eyesFollow(state)
+            : race.follow
           : race.prompt
         : live
           ? "△ 흑 무리를 살리세요."

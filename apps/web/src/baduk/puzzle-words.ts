@@ -2,7 +2,7 @@
  * 바둑 문제 화면의 안내·틀린 수 글 가운데 잡기 첫 수, 패, 수상전, 사활. 잡기의 물음과 둘째 수부터는 `capture-words.ts`,
  * 끝내기는 `endgame-wrong.ts`. 글이 나오는 판마다 참인지는 `puzzle-words.test.ts`가 엔진으로 본다
  */
-import { type Board, groupOf } from "@game/baduk-engine";
+import { type BadukState, type Board, groupOf } from "@game/baduk-engine";
 import {
   type BadukPuzzle,
   type CaptureTheme,
@@ -110,23 +110,34 @@ export const RACE_APPLY_TEXT = {
   hint: "백이 두면 넓은 빈 곳으로 나가거나 약한 백 돌과 이어지는 자리, 흑이 두면 약한 흑 돌과 이어져 흑 공배가 느는 자리를 먼저 찾아요. 그다음은 메운 돌이 단수가 되지 않는 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
 } as const;
 
-/** 유가무가·큰 눈: 먼저 수를 세어 판단하고, 흑이 따내는 판이면 이어서 끝까지 둔다. 백이 쉬는 판이 있어 `follow`는 백이 둔 것을 말하지 않는다 */
+/**
+ * 유가무가·큰 눈: 먼저 수를 세어 판단하고, 흑이 따내는 판이면 이어서 끝까지 둔다.
+ * 백이 더 둘 곳이 없어 쉬는 판이 있어, 그 판의 안내(`passed`)는 쉬었다고 알린다(`eyesFollow`)
+ */
 export const RACE_EYES_TEXT = {
   judge:
     "흑이 먼저 둘 때 □ 흑 무리와 △ 백 무리의 수를 세고, 누가 먼저 따낼지 골라요.",
   prompt: "판단대로 흑이 먼저 따내요. 끝까지 두어 △ 백 무리를 따내세요.",
   follow: "계속 두어 △ 백 무리를 따내세요.",
+  passed: "백이 쉬었어요. 계속 두어 △ 백 무리를 따내세요.",
   solved: "수상전을 끝까지 두어 이겼어요!",
   judged: "수를 바르게 세어 판단했어요!",
 } as const;
 
-/** 유가무가·큰 눈의 도움말. 흑 큰 눈에 백이 들어와 흑이 먼저 단수에 몰린 판에서는 눈 안의 백 돌을 따내는 수만 맞다 */
+/** 유가무가·큰 눈에서 백 차례가 지난 뒤의 안내 */
+export const eyesFollow = (state: BadukState): string =>
+  state.passes > 0 ? RACE_EYES_TEXT.passed : RACE_EYES_TEXT.follow;
+
+/**
+ * 유가무가·큰 눈의 도움말. 흑 큰 눈에 백이 들어와 흑이 먼저 단수에 몰린 판에서는 눈 안의 백 돌을 따내는 수만 맞다.
+ * 나머지 판의 도움말은 수를 세어 견주라고 하지 않는다. 수가 많아도 지는 자리가 있다(백의 빈 세 칸 눈 끝, 둔 돌이 바로 따이는 자리)
+ */
 export function eyesHint(puzzle: Race, board: Board): string {
   const { black, white } = raceProblem(puzzle);
   const left = (at: number) => groupOf(board, at).liberties.length;
   return left(black) === 1 && left(white) > 1
     ? "흑 무리가 단수예요. 흑 눈 안에 들어온 백 돌을 먼저 따내요."
-    : "백 공배를 하나씩 메워요. 둘 때마다 두 무리의 수를 다시 세어, 두고 난 뒤 흑 수가 백 수보다 많은 수를 골라요. 내 눈은 메우지 않아요.";
+    : "백 공배를 하나씩 메워요. 메울 자리가 여럿이면, 둔 돌과 거기 이어진 흑 돌의 활로를 세어 가장 많이 남는 자리를 골라요. 내 눈은 메우지 않아요.";
 }
 
 /**

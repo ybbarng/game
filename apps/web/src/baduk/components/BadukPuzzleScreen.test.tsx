@@ -76,32 +76,73 @@ describe("바둑 문제 화면", () => {
     expect(document.body.textContent).toContain(hint);
   });
 
-  it("큰 눈: 백이 받은 뒤에는 계속 두라고 하고, 흑이 단수에 몰린 판에서 틀리면 눈 안의 백 돌을 따내라고 한다", async () => {
-    vi.useFakeTimers();
-    const { set, puzzle } = find("race-eyes-5");
-    if (puzzle.kind !== "race" || !puzzle.eyes)
-      throw new Error("큰 눈이 아니다");
-    open(puzzle.id);
-    for (const q of eyesQuestions(
-      { ...puzzle, eyes: puzzle.eyes },
-      set.puzzles,
-    )) {
-      const named = screen.getAllByRole("button", {
-        name: q.options[q.answer] as string,
-      });
-      fireEvent.click(named[named.length - 1] as HTMLElement);
-    }
-    for (const move of ["J9", "J8", "J6"]) {
-      place(pointAt(move, PUZZLE_SIZE));
-      await act(() => vi.runOnlyPendingTimersAsync());
-      expect(screen.getByRole("status").textContent).toBe(
-        "계속 두어 △ 백 무리를 따내세요.",
+  const go = "계속 두어 △ 백 무리를 따내세요.";
+  const pass = `백이 쉬었어요. ${go}`;
+  const fill =
+    "백 공배를 하나씩 메워요. 메울 자리가 여럿이면, 둔 돌과 거기 이어진 흑 돌의 활로를 세어 가장 많이 남는 자리를 골라요. 내 눈은 메우지 않아요.";
+  const take = "흑 무리가 단수예요. 흑 눈 안에 들어온 백 돌을 먼저 따내요.";
+  it.each([
+    // 백이 흑 눈을 메우다 흑이 먼저 단수에 몰린 판
+    [
+      "race-eyes-5",
+      [
+        ["J9", go],
+        ["J8", go],
+        ["J6", go],
+      ],
+      "J7",
+      take,
+    ],
+    // J7에 두면 백이 J8에 두어 J9를 따낸다
+    ["race-eyes-5", [["J9", go]], "J7", fill],
+    // 백의 빈 세 칸 눈 가운데는 E9이다
+    [
+      "race-eyes-7",
+      [
+        ["E9", go],
+        ["F9", go],
+        ["E8", go],
+      ],
+      "F9",
+      fill,
+    ],
+    // 백이 둘 곳이 없어 쉰다
+    [
+      "race-eyes-9",
+      [
+        ["E9", go],
+        ["E8", pass],
+      ],
+      "C9",
+      fill,
+    ],
+  ] as const)(
+    "%s: 백이 받은 뒤의 안내와 틀린 수의 도움말은 그 판에 맞는 글이다(%j 뒤 %s)",
+    async (id, moves, wrong, hint) => {
+      vi.useFakeTimers();
+      const { set, puzzle } = find(id);
+      if (puzzle.kind !== "race" || !puzzle.eyes)
+        throw new Error("큰 눈이 아니다");
+      open(puzzle.id);
+      for (const q of eyesQuestions(
+        { ...puzzle, eyes: puzzle.eyes },
+        set.puzzles,
+      )) {
+        const named = screen.getAllByRole("button", {
+          name: q.options[q.answer] as string,
+        });
+        fireEvent.click(named[named.length - 1] as HTMLElement);
+      }
+      for (const [move, follow] of moves) {
+        place(pointAt(move, PUZZLE_SIZE));
+        await act(() => vi.runOnlyPendingTimersAsync());
+        expect(screen.getByRole("status").textContent).toBe(follow);
+      }
+      place(pointAt(wrong, PUZZLE_SIZE));
+      expect(document.body.textContent).toContain(
+        "그 수로는 백이 먼저 흑 무리를 따내요.",
       );
-    }
-    place(pointAt("J7", PUZZLE_SIZE));
-    screen.getByText("그 수로는 백이 먼저 흑 무리를 따내요.");
-    screen.getByText(
-      "흑 무리가 단수예요. 흑 눈 안에 들어온 백 돌을 먼저 따내요.",
-    );
-  });
+      expect(document.body.textContent).toContain(hint);
+    },
+  );
 });

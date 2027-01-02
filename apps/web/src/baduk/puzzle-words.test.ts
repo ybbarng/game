@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 import {
   CAPTURE_FOLLOW,
   CAPTURE_TEXT,
+  eyesFollow,
   eyesHint,
   KO_FIGHT_TEXT,
   KO_RETAKE_MISS,
@@ -38,7 +39,7 @@ import {
   type KoFightMode,
   LIFE_SHAPE_NAMES,
 } from "./puzzles";
-import { FULL_RULES, raceCounts, raceLiberties } from "./race-eyes";
+import { raceLiberties } from "./race-eyes";
 import { eyesJudgment } from "./race-eyes-quiz";
 import {
   defenseFor,
@@ -499,21 +500,20 @@ describe("수상전", () => {
     });
   });
 
-  it("유가무가·큰 눈: 흑이 따내는 판을 맞는 수로 모두 따라가면, 도움말대로 고른 수는 맞고 백이 쉬는 판도 있다", () => {
+  it("유가무가·큰 눈: 흑이 따내는 문제를 맞는 수로 모두 따라가면, 어느 판에서든 도움말대로 고른 수는 모두 맞다", () => {
     expect(RACE_EYES_TEXT).toEqual({
       judge:
         "흑이 먼저 둘 때 □ 흑 무리와 △ 백 무리의 수를 세고, 누가 먼저 따낼지 골라요.",
       prompt: "판단대로 흑이 먼저 따내요. 끝까지 두어 △ 백 무리를 따내세요.",
       follow: "계속 두어 △ 백 무리를 따내세요.",
+      passed: "백이 쉬었어요. 계속 두어 △ 백 무리를 따내세요.",
       solved: "수상전을 끝까지 두어 이겼어요!",
       judged: "수를 바르게 세어 판단했어요!",
     });
-    const COUNT =
-      "백 공배를 하나씩 메워요. 둘 때마다 두 무리의 수를 다시 세어, 두고 난 뒤 흑 수가 백 수보다 많은 수를 골라요. 내 눈은 메우지 않아요.";
+    const FILL =
+      "백 공배를 하나씩 메워요. 메울 자리가 여럿이면, 둔 돌과 거기 이어진 흑 돌의 활로를 세어 가장 많이 남는 자리를 골라요. 내 눈은 메우지 않아요.";
     const TAKE = "흑 무리가 단수예요. 흑 눈 안에 들어온 백 돌을 먼저 따내요.";
-    const shown = new Set<string>();
-    let passes = 0;
-    let counted = 0;
+    const count = { take: 0, fill: 0, trap: 0, noEye: 0, played: 0, passed: 0 };
     for (const p of some(
       races.filter(
         (r) => r.eyes && eyesJudgment({ ...r, eyes: r.eyes }).winner === 1,
@@ -526,60 +526,65 @@ describe("수상전", () => {
         if (seen.has(key)) return;
         seen.add(key);
         const fills = libs(state.board, prob.white);
-        const eye = raceLiberties(state.board, prob)?.black.eye ?? [];
+        const split = raceLiberties(state.board, prob);
+        const eye = split?.black.eye ?? [];
+        const right = (m: number) =>
+          judgeEyesMove(p, state, m, at).verdict !== "wrong";
         const text = eyesHint(p, state.board);
-        shown.add(text);
         if (text === TAKE) {
+          count.take++;
           // 흑의 하나뿐인 활로가 흑 눈 안이고, 맞는 수는 거기 두어 백 돌을 따내는 것뿐이다
           const only = libs(state.board, prob.black);
           expect(only, p.id).toHaveLength(1);
           expect(eye, p.id).toContain(only[0]);
           const took = tryPlace(state.board, only[0] as number, 1);
           expect(took.ok && took.captured.length, p.id).toBeGreaterThan(0);
+          expect(legalPoints(state).filter(right), p.id).toEqual(only);
+        } else {
+          count.fill++;
+          expect(text).toBe(FILL);
+          // 흑 눈이 둘 넘게 갈린 판은 눈을 가리지 못한다. 그 판에서는 눈을 빼지 않고 메울 자리 모두로 본다
+          if (!split) count.noEye++;
+          const spots = legalPoints(state)
+            .filter((m) => fills.includes(m) && !eye.includes(m))
+            .map((m) => ({ m, left: libs(put(state.board, m, 1), m).length }));
+          const most = Math.max(...spots.map((s) => s.left));
+          const picked = spots.filter((s) => s.left === most).map((s) => s.m);
+          expect(picked.length, p.id).toBeGreaterThan(0);
           expect(
-            legalPoints(state).filter(
-              (m) => judgeEyesMove(p, state, m, at).verdict !== "wrong",
-            ),
-            p.id,
-          ).toEqual(only);
+            picked.filter((m) => !right(m)),
+            `${p.id} ${[...state.board].join("")}`,
+          ).toEqual([]);
+          if (spots.some((s) => !right(s.m))) count.trap++;
         }
-        let followed = 0;
         for (const move of legalPoints(state)) {
           const { verdict, reason } = judgeEyesMove(p, state, move, at);
-          const hint = fills.includes(move) && !eye.includes(move);
           if (reason === "noCapture") expect(fills, p.id).not.toContain(move);
-          if (hint && verdict !== "wrong") followed++;
-          if (hint) {
-            // 단원이 세는 법을 가르친 판이면, 두고 난 뒤 흑 수가 더 많은 수가 곧 맞는 수다
-            const next = put(state.board, move, 1);
-            const after =
-              next[prob.white] === 2 ? raceLiberties(next, prob) : null;
-            const n = after && raceCounts(after, FULL_RULES);
-            if (n) {
-              counted++;
-              expect([p.id, move, verdict !== "wrong"]).toEqual([
-                p.id,
-                move,
-                n.black > n.white,
-              ]);
-            }
-          }
           if (verdict !== "next") continue;
           const mine = play(state, 0, move);
           const reply = defenseFor(p, mine, at);
-          if (reply.type === "pass") passes++;
           const theirs = step(mine, 1, reply);
           if (!theirs.ok) throw new Error(theirs.error);
+          // 백이 쉰 판에서만 쉬었다고 알린다
+          const passed = reply.type === "pass";
+          count[passed ? "passed" : "played"]++;
+          expect(eyesFollow(theirs.state), p.id).toBe(
+            passed ? RACE_EYES_TEXT.passed : RACE_EYES_TEXT.follow,
+          );
           walk(theirs.state, at + 1);
         }
-        // 공배를 메우라는 도움말이 나오는 판에는 그대로 따른 맞는 수가 있다
-        if (text === COUNT) expect(followed, p.id).toBeGreaterThan(0);
       };
       walk(puzzleState(p), 0);
     }
-    expect([...shown].sort()).toEqual([COUNT, TAKE].sort());
-    expect(counted).toBeGreaterThan(0);
-    expect(passes).toBeGreaterThan(0);
+    // 건너뛴 판은 없다. 본 판의 수: 따내라는 판, 메우라는 판, 그 가운데 메우면 지는 자리도 있는 판과 눈을 가리지 못한 판
+    expect(count).toEqual({
+      take: 9,
+      fill: 160,
+      trap: 22,
+      noEye: 22,
+      played: 231,
+      passed: 25,
+    });
   });
 });
 
