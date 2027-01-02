@@ -91,7 +91,9 @@ describe("전술 문제: 끝없는 체크 기록", () => {
   });
 
   it("깊은 읽기로는 이기는데 흑의 체크에서 못 벗어나는 문제가 없다", () => {
-    const wins = new Set(DEEP.filter((d) => d.answer >= 100).map((d) => d.id));
+    const wins = new Set(
+      DEEP.puzzles.filter((d) => d.answer >= 100).map((d) => d.id),
+    );
     expect(wins.size).toBeGreaterThan(0);
     expect(
       RECORDS.filter((c) => wins.has(c.id) && c.held.length > 0).map(
