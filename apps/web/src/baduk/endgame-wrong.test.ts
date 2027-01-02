@@ -204,7 +204,7 @@ const SAID: Record<
       rest.every(gote),
   },
   double: {
-    hint: "흑이 두어도, 백이 두어도 상대 돌이 단수가 되는 곳",
+    hint: "흑이 두어도, 백이 두어도 상대 돌이 단수가 되는 곳을 찾아요. 그곳부터",
     wrong: "백이 양선수 자리에 선수로 둬요",
     follow: "백이 받았어요",
     fits: (answer, rest) =>

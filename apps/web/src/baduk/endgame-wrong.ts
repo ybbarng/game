@@ -6,7 +6,7 @@ import { compareSums, equalStakes, SPOT_LABELS } from "./study-explain";
 
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 
-/** 묶음의 공통 글. `follow`는 첫 수에 백이 받은 뒤. 판마다 참인지는 `endgame-wrong.test.ts`가 본다 */
+/** 묶음의 공통 글. `follow`는 첫 수에 백이 받은 뒤. `hint`·`wrong`·`follow`의 핵심 말이 판마다 참인지는 `endgame-wrong.test.ts`가 본다 */
 export const ENDGAME_TEXT: Record<
   Endgame["mode"],
   { prompt: string; follow: string; hint: string; wrong: string }
